@@ -16,17 +16,7 @@ namespace UnityMcp.Editor.Models
         public int childCount = 0;
         public string tag = "Untagged";
         public int layer = 0;
-        public List<ComponentInfo> components = new();
-    }
-
-    /// <summary>
-    /// 组件信息
-    /// </summary>
-    [Serializable]
-    public class ComponentInfo
-    {
-        public string type = string.Empty;
-        public Dictionary<string, object> properties = new();
+        public List<string> components = new();
     }
 
     /// <summary>

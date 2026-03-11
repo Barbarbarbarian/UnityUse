@@ -1,0 +1,265 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityMcp.Editor.Models;
+
+namespace UnityMcp.Editor.Commands
+{
+    /// <summary>
+    /// 场景命令处理器
+    /// </summary>
+    public static class SceneCommands
+    {
+        /// <summary>
+        /// 列举场景层级
+        /// </summary>
+        public static HierarchyListResult Ls(string? parametersJson)
+        {
+            var path = "/";
+            var depth = 1;
+            var includeInactive = true;
+
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                var parsed = JsonUtility.FromJson<LsParams>(parametersJson);
+                if (parsed != null)
+                {
+                    if (!string.IsNullOrEmpty(parsed.path)) path = parsed.path;
+                    if (parsed.depth > 0) depth = parsed.depth;
+                    includeInactive = parsed.include_inactive;
+                }
+            }
+
+            var result = new HierarchyListResult { path = path };
+
+            if (path == "/")
+            {
+                result.children = ListRootObjects(depth, includeInactive);
+            }
+            else
+            {
+                var obj = ScenePathUtil.GetGameObject(path);
+                if (obj == null)
+                {
+                    throw new Exception($"Object not found at path: {path}");
+                }
+                result.children = ListChildren(obj.transform, depth, includeInactive);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 获取物体详情
+        /// </summary>
+        public static GameObjectInfo Cat(string? parametersJson)
+        {
+            if (string.IsNullOrEmpty(parametersJson))
+            {
+                throw new Exception("path is required");
+            }
+
+            var parsed = JsonUtility.FromJson<CatParams>(parametersJson);
+            if (parsed == null || string.IsNullOrEmpty(parsed.path))
+            {
+                throw new Exception("path is required");
+            }
+
+            var obj = ScenePathUtil.GetGameObject(parsed.path);
+            if (obj == null)
+            {
+                throw new Exception($"Object not found at path: {parsed.path}");
+            }
+
+            return GetObjectInfo(obj, true);
+        }
+
+        /// <summary>
+        /// 搜索场景物体
+        /// </summary>
+        public static FindResult Find(string? parametersJson)
+        {
+            var query = "";
+            var includeInactive = true;
+            var maxResults = 100;
+
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                var parsed = JsonUtility.FromJson<FindParams>(parametersJson);
+                if (parsed != null)
+                {
+                    query = parsed.query ?? "";
+                    includeInactive = parsed.include_inactive;
+                    maxResults = parsed.max_results;
+                }
+            }
+
+            if (string.IsNullOrEmpty(query))
+            {
+                throw new Exception("query is required");
+            }
+
+            var results = new List<GameObjectInfo>();
+            var count = 0;
+
+            for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+            {
+                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (!scene.isLoaded) continue;
+
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    SearchRecursive(root, query, includeInactive, ref count, maxResults, results);
+                    if (count >= maxResults) break;
+                }
+                if (count >= maxResults) break;
+            }
+
+            return new FindResult { query = query, results = results, count = results.Count };
+        }
+
+        #region Private Methods
+
+        private static List<GameObjectInfo> ListRootObjects(int depth, bool includeInactive)
+        {
+            var list = new List<GameObjectInfo>();
+
+            for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+            {
+                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (!scene.isLoaded) continue;
+
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    if (!includeInactive && !root.activeInHierarchy) continue;
+                    list.Add(GetObjectInfo(root, depth > 0));
+
+                    if (depth > 1)
+                    {
+                        AddChildrenRecursive(root.transform, depth - 1, includeInactive, list);
+                    }
+                }
+            }
+
+            return list;
+        }
+
+        private static List<GameObjectInfo> ListChildren(Transform parent, int depth, bool includeInactive)
+        {
+            var list = new List<GameObjectInfo>();
+
+            foreach (Transform child in parent)
+            {
+                if (!includeInactive && !child.gameObject.activeInHierarchy) continue;
+                list.Add(GetObjectInfo(child.gameObject, depth > 0));
+
+                if (depth > 1)
+                {
+                    AddChildrenRecursive(child, depth - 1, includeInactive, list);
+                }
+            }
+
+            return list;
+        }
+
+        private static void AddChildrenRecursive(Transform parent, int remainingDepth, bool includeInactive, List<GameObjectInfo> list)
+        {
+            foreach (Transform child in parent)
+            {
+                if (!includeInactive && !child.gameObject.activeInHierarchy) continue;
+                list.Add(GetObjectInfo(child.gameObject, remainingDepth > 0));
+
+                if (remainingDepth > 1)
+                {
+                    AddChildrenRecursive(child, remainingDepth - 1, includeInactive, list);
+                }
+            }
+        }
+
+        private static GameObjectInfo GetObjectInfo(GameObject obj, bool includeComponents)
+        {
+            var info = new GameObjectInfo
+            {
+                name = obj.name,
+                path = ScenePathUtil.GetPath(obj),
+                active = obj.activeInHierarchy,
+                childCount = obj.transform.childCount,
+                tag = obj.tag,
+                layer = obj.layer
+            };
+
+            if (includeComponents)
+            {
+                foreach (var comp in obj.GetComponents<Component>())
+                {
+                    if (comp == null) continue;
+                    info.components.Add(comp.GetType().Name);
+                }
+            }
+
+            return info;
+        }
+
+        private static void SearchRecursive(GameObject obj, string query, bool includeInactive, ref int count, int maxResults, List<GameObjectInfo> results)
+        {
+            if (count >= maxResults) return;
+
+            if (!includeInactive && !obj.activeInHierarchy) return;
+
+            // 检查名称是否匹配
+            if (obj.name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                results.Add(GetObjectInfo(obj, false));
+                count++;
+                if (count >= maxResults) return;
+            }
+
+            // 递归搜索子物体
+            foreach (Transform child in obj.transform)
+            {
+                SearchRecursive(child.gameObject, query, includeInactive, ref count, maxResults, results);
+                if (count >= maxResults) return;
+            }
+        }
+
+        #endregion
+    }
+
+    /// <summary>
+    /// 搜索结果
+    /// </summary>
+    [Serializable]
+    public class FindResult
+    {
+        public string query = string.Empty;
+        public List<GameObjectInfo> results = new();
+        public int count = 0;
+    }
+
+    #region Parameter Classes
+
+    [Serializable]
+    public class LsParams
+    {
+        public string path = "/";
+        public int depth = 1;
+        public bool include_inactive = true;
+    }
+
+    [Serializable]
+    public class CatParams
+    {
+        public string path = string.Empty;
+    }
+
+    [Serializable]
+    public class FindParams
+    {
+        public string query = string.Empty;
+        public bool include_inactive = true;
+        public int max_results = 100;
+    }
+
+    #endregion
+}

@@ -10,12 +10,12 @@ namespace UnityMcp.Editor
     /// </summary>
     public class CommandHandler
     {
-        private readonly Dictionary<string, Func<object?, object>> _commands = new();
+        private readonly Dictionary<string, Func<string?, object>> _commands = new();
 
         /// <summary>
-        /// 注册命令
+        /// 注册命令（参数为原始 JSON 字符串）
         /// </summary>
-        public void RegisterCommand(string name, Func<object?, object> handler)
+        public void RegisterCommand(string name, Func<string?, object> handler)
         {
             _commands[name] = handler;
         }
@@ -50,7 +50,7 @@ namespace UnityMcp.Editor
 
             try
             {
-                var result = handler(request.parameters);
+                var result = handler(request.ParametersRaw);
                 return CreateSuccessResponse(request.id, result);
             }
             catch (Exception ex)

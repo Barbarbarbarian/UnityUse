@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using UnityMcp.Editor.Commands;
 using UnityMcp.Editor.Communication.Protocol;
 using UnityEngine;
 
@@ -89,10 +90,14 @@ namespace UnityMcp.Editor
 
             // 注册命令
             _commandHandler.RegisterCommand("ping", HandlePing);
-            // TODO: 注册更多命令
+
+            // 场景命令
+            _commandHandler.RegisterCommand("ls", SceneCommands.Ls);
+            _commandHandler.RegisterCommand("cat", SceneCommands.Cat);
+            _commandHandler.RegisterCommand("find", SceneCommands.Find);
         }
 
-        private object HandlePing(object? parameters)
+        private object HandlePing(string? parametersJson)
         {
             return new PingResult
             {

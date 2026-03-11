@@ -37,7 +37,7 @@ public class ConnectionTools
                 }).ToList()
             };
 
-            var json = JsonSerializer.Serialize(response, UnityMcpJsonContext.Default.ScanResponse);
+            var json = JsonSerializer.Serialize(response);
             Logger.Debug($"Scan result: {json}");
             return json;
         }
@@ -45,7 +45,7 @@ public class ConnectionTools
         {
             Logger.Error("Scan failed", ex);
             var errorResponse = new ErrorResponse { Error = ex.Message };
-            return JsonSerializer.Serialize(errorResponse, UnityMcpJsonContext.Default.ErrorResponse);
+            return JsonSerializer.Serialize(errorResponse);
         }
     }
 
@@ -61,7 +61,7 @@ public class ConnectionTools
                 Success = false,
                 Error = "pipe_name is required"
             };
-            return JsonSerializer.Serialize(errorResponse, UnityMcpJsonContext.Default.ConnectResponse);
+            return JsonSerializer.Serialize(errorResponse);
         }
 
         try
@@ -74,7 +74,7 @@ public class ConnectionTools
                 UnityVersion = result.UnityVersion,
                 Error = result.Error
             };
-            return JsonSerializer.Serialize(response, UnityMcpJsonContext.Default.ConnectResponse);
+            return JsonSerializer.Serialize(response);
         }
         catch (Exception ex)
         {
@@ -84,7 +84,7 @@ public class ConnectionTools
                 Success = false,
                 Error = ex.Message
             };
-            return JsonSerializer.Serialize(errorResponse, UnityMcpJsonContext.Default.ConnectResponse);
+            return JsonSerializer.Serialize(errorResponse);
         }
     }
 
@@ -96,6 +96,6 @@ public class ConnectionTools
         await _connection.DisconnectAsync();
 
         var response = new DisconnectResponse { Success = true };
-        return JsonSerializer.Serialize(response, UnityMcpJsonContext.Default.DisconnectResponse);
+        return JsonSerializer.Serialize(response);
     }
 }

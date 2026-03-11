@@ -10,8 +10,8 @@
 
 | 模块 | 状态 | 计划文件 |
 |------|------|----------|
-| Editor Side Package | 基础完成 | [EditorSidePackage/TODO.md](EditorSidePackage/TODO.md) |
-| Unity MCP Server | 连接层完成 | [UnityMcpServer/TODO.md](UnityMcpServer/TODO.md) |
+| Editor Side Package | 场景命令完成 | [EditorSidePackage/TODO.md](EditorSidePackage/TODO.md) |
+| Unity MCP Server | 场景工具完成 | [UnityMcpServer/TODO.md](UnityMcpServer/TODO.md) |
 | 集成测试 | 待开始 | - |
 
 ---
@@ -51,19 +51,21 @@
 
 ### Editor Side Package 命令实现
 
-- [ ] 实现 `ls` 命令（列举场景物体）
-- [ ] 实现 `cat` 命令（获取物体详情）
-- [ ] 实现 `find` 命令（搜索场景物体）
+- [x] 实现 `ls` 命令（列举场景物体）
+- [x] 实现 `cat` 命令（获取物体详情）
+- [x] 实现 `find` 命令（搜索场景物体）
 
 ### Unity MCP Server 工具实现
 
-- [ ] 实现 `ls` 工具
-- [ ] 实现 `cat` 工具
-- [ ] 实现 `find` 工具
+- [x] 实现 `ls` 工具
+- [x] 实现 `cat` 工具
+- [x] 实现 `find` 工具
 
 ### 联调
 
-- [ ] 场景浏览功能联调
+- [x] 场景浏览功能联调
+
+> **备注**：移除了 AOT 发布配置，改用反射模式 JSON 序列化以简化开发；JSON 序列化统一使用 snake_case 命名策略以兼容 Unity JsonUtility。
 
 ---
 

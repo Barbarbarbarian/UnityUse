@@ -16,6 +16,7 @@ public interface IConnectionManager
     IEnumerable<PipeInfo> ScanPipes(string? query = null);
     Task<ConnectResult> ConnectAsync(string pipeName);
     Task DisconnectAsync();
+    Task<string?> SendCommandAsync(string command, object? parameters = null, int timeoutMs = 5000);
 }
 
 /// <summary>
@@ -25,6 +26,12 @@ public class ConnectionManager : IConnectionManager
 {
     private const int ConnectTimeoutMs = 10000;
     private const int DefaultTimeoutMs = 5000;
+
+    // Snake case JSON 序列化选项（与 Unity 端 JsonUtility 兼容）
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+    };
 
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
     public string? CurrentProject { get; private set; }
@@ -141,6 +148,38 @@ public class ConnectionManager : IConnectionManager
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// 发送命令到 Unity 并等待响应
+    /// </summary>
+    public async Task<string?> SendCommandAsync(string command, object? parameters = null, int timeoutMs = DefaultTimeoutMs)
+    {
+        if (_pipe == null || !_pipe.IsConnected)
+        {
+            throw new InvalidOperationException("Not connected to Unity");
+        }
+
+        // 将参数序列化为 JSON 字符串
+        string? parametersJson = parameters != null
+            ? JsonSerializer.Serialize(parameters, JsonOptions)
+            : null;
+
+        var request = new CommandRequest
+        {
+            Id = Guid.NewGuid().ToString(),
+            Command = command,
+            ParametersJson = parametersJson
+        };
+
+        var json = JsonSerializer.Serialize(request, JsonOptions);
+        Logger.Debug($"[ConnectionManager] Sending command: {json}");
+
+        using var cts = new CancellationTokenSource(timeoutMs);
+        var response = await PipeProtocol.SendAndWaitAsync(_pipe, json, cts.Token);
+        Logger.Debug($"[ConnectionManager] Command response: {response}");
+
+        return response;
+    }
+
     private async Task<bool> SendPingAsync()
     {
         if (_pipe == null || !_pipe.IsConnected) return false;
@@ -153,7 +192,7 @@ public class ConnectionManager : IConnectionManager
                 Command = "ping"
             };
 
-            var json = JsonSerializer.Serialize(request, UnityMcpJsonContext.Default.CommandRequest);
+            var json = JsonSerializer.Serialize(request, JsonOptions);
             Logger.Debug($"[ConnectionManager] Sending ping: {json}");
             var response = await PipeProtocol.SendAndWaitAsync(_pipe, json, CancellationToken.None);
             Logger.Debug($"[ConnectionManager] Ping response: {response}");
