@@ -1,0 +1,52 @@
+using System.Text;
+using UnityEngine;
+
+namespace VSF.DebugTools {
+    public static class GameObjectPathPrinter {
+        
+        public static string GetScenePath(GameObject gameObject) {
+            if (gameObject == null) {
+                return "GameObject is null";
+            }
+
+            var path = new StringBuilder();
+            var transform = gameObject.transform;
+
+            // 构建路径，从当前对象到根对象
+            var names = new System.Collections.Generic.List<string>();
+            while (transform != null) {
+                names.Insert(0, transform.name);
+                transform = transform.parent;
+            }
+
+            // 拼接路径
+            for (int i = 0; i < names.Count; i++) {
+                if (i > 0) {
+                    path.Append("/");
+                }
+                path.Append(names[i]);
+            }
+
+            return path.ToString();
+        }
+
+        public static string[] GetScenePaths(params GameObject[] objects) {
+            if (objects == null || objects.Length == 0) {
+                return new string[0];
+            }
+
+            var paths = new string[objects.Length];
+            for (int i = 0; i < objects.Length; i++) {
+                paths[i] = objects[i] != null ? GetScenePath(objects[i]) : "null";
+            }
+            return paths;
+        }
+
+        public static string GetScenePath(Transform transform) {
+            if (transform == null) {
+                return "Transform is null";
+            }
+            return GetScenePath(transform.gameObject);
+        }
+    }
+}

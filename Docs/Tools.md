@@ -194,7 +194,18 @@ list_hierarchy(path: "/", depth: -1)
   "active": true,
   "layer": 0,
   "tag": "MainCamera",
-  "components": ["Transform", "Camera", "AudioListener"]
+  "child_count": 0,
+  "components": ["Transform", "Camera", "AudioListener"],
+  "component_details": [
+    {
+      "type": "Transform",
+      "properties": "position: (0.00, 1.00, -10.00), rotation: (0.00, 0.00, 0.00), scale: (1.00, 1.00, 1.00)"
+    },
+    {
+      "type": "Camera",
+      "properties": "clear_flags: Skybox, field_of_view: 60.0, near_clip: 0.3, far_clip: 1000, orthographic: false"
+    }
+  ]
 }
 ```
 

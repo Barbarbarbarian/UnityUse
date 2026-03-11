@@ -72,7 +72,7 @@ namespace UnityMcp.Editor.Commands
                 throw new Exception($"Object not found at path: {parsed.path}");
             }
 
-            return GetObjectInfo(obj, true);
+            return GetObjectDetail(obj);
         }
 
         /// <summary>
@@ -195,6 +195,47 @@ namespace UnityMcp.Editor.Commands
                 {
                     if (comp == null) continue;
                     info.components.Add(comp.GetType().Name);
+                }
+            }
+
+            return info;
+        }
+
+        /// <summary>
+        /// 获取物体的详细信息（包含组件属性）
+        /// </summary>
+        private static GameObjectInfo GetObjectDetail(GameObject obj)
+        {
+            var info = new GameObjectInfo
+            {
+                name = obj.name,
+                path = ScenePathUtil.GetPath(obj),
+                active = obj.activeInHierarchy,
+                childCount = obj.transform.childCount,
+                tag = obj.tag,
+                layer = obj.layer
+            };
+
+            foreach (var comp in obj.GetComponents<Component>())
+            {
+                if (comp == null)
+                {
+                    info.components.Add("Missing Script");
+                    continue;
+                }
+
+                var typeName = comp.GetType().Name;
+                info.components.Add(typeName);
+
+                // 获取组件属性
+                var properties = ComponentPropertyPrinter.GetComponentProperties(comp);
+                if (!string.IsNullOrEmpty(properties))
+                {
+                    info.componentDetails.Add(new ComponentDetail
+                    {
+                        type = typeName,
+                        properties = properties
+                    });
                 }
             }
 

@@ -17,6 +17,18 @@ namespace UnityMcp.Editor.Models
         public string tag = "Untagged";
         public int layer = 0;
         public List<string> components = new();
+        // 详细信息（仅 GetObject 时填充）
+        public List<ComponentDetail> componentDetails = new();
+    }
+
+    /// <summary>
+    /// 组件详细信息
+    /// </summary>
+    [Serializable]
+    public class ComponentDetail
+    {
+        public string type = string.Empty;
+        public string properties = string.Empty;
     }
 
     /// <summary>

@@ -34,7 +34,7 @@ AI Agent ──[MCP/stdio]──> UnityMcpServer ──[named pipe]──> Edito
 
 1. **Stateful MCP Server**: Maintains connection state to Unity; does not auto-reconnect
 2. **No Client Wrapper**: `ConnectionManager` directly holds `NamedPipeClientStream`; protocol logic in static `PipeProtocol` class
-3. **AOT Serialization**: Uses `System.Text.Json` Source Generator (`UnityMcpJsonContext`) - never use generic `JsonSerializer.Serialize()` without JsonContext
+3. **Reflection-based JSON Serialization**: Uses `JsonSerializerIsReflectionEnabledByDefault` for simpler development; JSON uses snake_case naming to match Unity's `JsonUtility`
 4. **Thread Model**: Unity API must be called on main thread; `MainThreadDispatcher` schedules operations from background pipe threads
 
 ### Message Protocol
@@ -66,8 +66,7 @@ Transmission mode: `PipeTransmissionMode.Byte`
 
 ### MCP Server (UnityMcpServer)
 
-- Always use `JsonSerializer.Serialize(obj, UnityMcpJsonContext.Default.Type)` - never use generic overload
-- Add new serializable types to `Models/JsonContext.cs`
+- Use `JsonSerializer.Serialize(obj, JsonOptions)` with snake_case naming policy for Unity compatibility
 - Tools return JSON strings; MCP framework handles the response
 
 ### Editor Side Package (Unity)
@@ -77,6 +76,8 @@ Transmission mode: `PipeTransmissionMode.Byte`
 - Pipe server runs in background thread via `Task.Run()`; events are dispatched to main thread
 
 ## Plan Documentation Maintenance
+
+**重要规则：每次提交前均需保证文档与代码同步。**
 
 When starting work on a plan item and after completing it, update the corresponding checkboxes in the plan documents:
 

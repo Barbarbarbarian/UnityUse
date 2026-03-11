@@ -1,0 +1,193 @@
+using System.Text;
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+
+namespace VSF.DebugTools {
+    /// <summary>
+    /// Unity Component 重要属性打印工具
+    /// 用于提取和格式化Unity内置Component的重要属性
+    /// </summary>
+    public static class ComponentPropertyPrinter {
+
+        /// <summary>
+        /// 转义字符串中的特殊字符
+        /// </summary>
+        /// <param name="input">原始字符串</param>
+        /// <returns>转义后的字符串</returns>
+        private static string EscapeString(string input) {
+            if (string.IsNullOrEmpty(input)) {
+                return input;
+            }
+
+            var sb = new StringBuilder();
+            foreach (char c in input) {
+                switch (c) {
+                    case '\n':
+                        sb.Append("\\n");
+                        break;
+                    case '\r':
+                        sb.Append("\\r");
+                        break;
+                    case '\t':
+                        sb.Append("\\t");
+                        break;
+                    case '\\':
+                        sb.Append("\\\\");
+                        break;
+                    case '"':
+                        sb.Append("\\\"");
+                        break;
+                    case '\'':
+                        sb.Append("\\'");
+                        break;
+                    case '[':
+                        sb.Append("\\[");
+                        break;
+                    case ']':
+                        sb.Append("\\]");
+                        break;
+                    case '{':
+                        sb.Append("\\{");
+                        break;
+                    case '}':
+                        sb.Append("\\}");
+                        break;
+                    case '<':
+                        sb.Append("\\<");
+                        break;
+                    case '>':
+                        sb.Append("\\>");
+                        break;
+                    case '|':
+                        sb.Append("\\|");
+                        break;
+                    default:
+                        sb.Append(c);
+                        break;
+                }
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 获取Component的重要属性字符串
+        /// </summary>
+        /// <param name="component">要检查的Component</param>
+        /// <returns>格式化的属性字符串，如果没有重要属性则返回null</returns>
+        public static string GetComponentProperties(Component component) {
+	        if (component == null) return null;
+
+	        return component switch {
+		        RectTransform rectTransform => GetRectTransformProperties(rectTransform),
+		        Transform transform => GetTransformProperties(transform),
+		        MeshRenderer meshRenderer => GetMeshRendererProperties(meshRenderer),
+		        SkinnedMeshRenderer skinnedMeshRenderer => GetSkinnedMeshRendererProperties(skinnedMeshRenderer),
+		        Collider collider => GetColliderProperties(collider),
+		        TMP_Text tmpText => GetTMPTextProperties(tmpText),
+		        Text text => GetTextProperties(text),
+		        Graphic graphic => GetGraphicProperties(graphic),
+		        _ => null
+	        };
+        }
+
+        #region Transform相关
+        private static string GetTransformProperties(Transform transform) {
+            var sb = new StringBuilder();
+            sb.Append($"Position:{transform.position}");
+            sb.Append($", Rotation:{transform.rotation.eulerAngles}");
+            sb.Append($", Scale:{transform.localScale}");
+            return sb.ToString();
+        }
+
+        private static string GetRectTransformProperties(RectTransform rectTransform) {
+            var sb = new StringBuilder();
+            sb.Append($"AnchoredPosition:{rectTransform.anchoredPosition}");
+            sb.Append($", Pivot:{rectTransform.pivot}");
+            sb.Append($", SizeDelta:{rectTransform.sizeDelta}");
+            sb.Append($", AnchorMin:{rectTransform.anchorMin}");
+            sb.Append($", AnchorMax:{rectTransform.anchorMax}");
+            return sb.ToString();
+        }
+        #endregion
+
+        #region Renderer相关
+        private static string GetMeshRendererProperties(MeshRenderer meshRenderer) {
+            var sb = new StringBuilder();
+            if (meshRenderer.bounds != default) {
+                sb.Append($"Bounds:{meshRenderer.bounds}");
+            }
+            if (meshRenderer.material != null) {
+                sb.Append($", Material:{meshRenderer.material.name}");
+            }
+            return sb.Length > 0 ? sb.ToString() : null;
+        }
+
+        private static string GetSkinnedMeshRendererProperties(SkinnedMeshRenderer skinnedMeshRenderer) {
+            var sb = new StringBuilder();
+            if (skinnedMeshRenderer.bounds != default) {
+                sb.Append($"Bounds:{skinnedMeshRenderer.bounds}");
+            }
+            sb.Append($", Bones:{skinnedMeshRenderer.bones.Length}");
+            if (skinnedMeshRenderer.material != null) {
+                sb.Append($", Material:{skinnedMeshRenderer.material.name}");
+            }
+            return sb.ToString();
+        }
+        #endregion
+
+        #region Collider相关
+        private static string GetColliderProperties(Collider collider) {
+            var sb = new StringBuilder();
+            sb.Append($"Bounds:{collider.bounds}");
+            sb.Append($", IsTrigger:{collider.isTrigger}");
+            return sb.ToString();
+        }
+        #endregion
+
+        #region UI相关
+        private static string GetGraphicProperties(Graphic graphic) {
+            var sb = new StringBuilder();
+            sb.Append($"Color:{graphic.color}");
+            sb.Append($", RaycastTarget:{graphic.raycastTarget}");
+            return sb.ToString();
+        }
+
+        private static string GetTMPTextProperties(TMP_Text tmpText) {
+            var sb = new StringBuilder();
+            sb.Append($"Text:\"{EscapeString(tmpText.text)}\"");
+            sb.Append($", FontSize:{tmpText.fontSize}");
+            sb.Append($", FontStyle:{tmpText.fontStyle}");
+            sb.Append($", Alignment:{tmpText.alignment}");
+            sb.Append($", Color:{tmpText.color}");
+            return sb.ToString();
+        }
+
+        private static string GetTextProperties(Text text) {
+            var sb = new StringBuilder();
+            sb.Append($"Text:\"{EscapeString(text.text)}\"");
+            sb.Append($", FontSize:{text.fontSize}");
+            sb.Append($", FontStyle:{text.fontStyle}");
+            sb.Append($", Alignment:{text.alignment}");
+            sb.Append($", Color:{text.color}");
+            return sb.ToString();
+        }
+        #endregion
+
+        /// <summary>
+        /// 获取Component的简短描述（适用于组件列表显示）
+        /// </summary>
+        /// <param name="component">要描述的Component</param>
+        /// <returns>简短描述字符串</returns>
+        public static string GetComponentShortDescription(Component component) {
+            if (component == null) return "Missing Script";
+
+            var properties = GetComponentProperties(component);
+            if (string.IsNullOrEmpty(properties)) {
+                return component.GetType().Name;
+            }
+
+            return $"{component.GetType().Name}({properties})";
+        }
+    }
+}

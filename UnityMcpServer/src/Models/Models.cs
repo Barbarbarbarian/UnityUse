@@ -134,15 +134,17 @@ public class GameObjectInfo
     public int ChildCount { get; set; }
     public string Tag { get; set; } = "Untagged";
     public int Layer { get; set; }
-    public List<ComponentInfo>? Components { get; set; }
+    public List<string> Components { get; set; } = new();
+    public List<ComponentDetail>? ComponentDetails { get; set; }
 }
 
 /// <summary>
-/// 组件信息
+/// 组件详细信息
 /// </summary>
-public class ComponentInfo
+public class ComponentDetail
 {
     public string Type { get; set; } = string.Empty;
+    public string Properties { get; set; } = string.Empty;
 }
 
 /// <summary>

@@ -1,0 +1,204 @@
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using TMPro;
+
+namespace VSF.DebugTools {
+    /// <summary>
+    /// Unity UGUI控件识别和简化输出工具
+    /// 用于识别Unity内置UI控件并提供简化的输出格式
+    /// </summary>
+    public static class UguiControlSimplifier {
+
+        /// <summary>
+        /// 识别Unity UGUI控件类型并返回简化输出
+        /// </summary>
+        /// <param name="gameObject">要检查的GameObject</param>
+        /// <param name="isSimplified">是否已被简化</param>
+        /// <returns>如果识别为UGUI控件，返回简化输出；否则返回null</returns>
+        public static string TryGetSimplifiedOutput(GameObject gameObject, ref bool isSimplified) {
+            if (gameObject == null) return null;
+
+            // 检查Dropdown控件
+            var dropdown = gameObject.GetComponent<TMP_Dropdown>();
+            if (dropdown != null && IsDropdownStructure(gameObject)) {
+                isSimplified = true;
+                return GetDropdownSimplifiedOutput(gameObject, dropdown);
+            }
+
+            // 检查Button控件
+            var button = gameObject.GetComponent<Button>();
+            if (button != null && IsButtonStructure(gameObject)) {
+                isSimplified = true;
+                return GetButtonSimplifiedOutput(gameObject, button);
+            }
+
+            // 检查Toggle控件
+            var toggle = gameObject.GetComponent<Toggle>();
+            if (toggle != null && IsToggleStructure(gameObject)) {
+                isSimplified = true;
+                return GetToggleSimplifiedOutput(gameObject, toggle);
+            }
+
+            // 检查Slider控件
+            var slider = gameObject.GetComponent<Slider>();
+            if (slider != null && IsSliderStructure(gameObject)) {
+                isSimplified = true;
+                return GetSliderSimplifiedOutput(gameObject, slider);
+            }
+
+            // 检查Scrollbar控件
+            var scrollbar = gameObject.GetComponent<Scrollbar>();
+            if (scrollbar != null && IsScrollbarStructure(gameObject)) {
+                isSimplified = true;
+                return GetScrollbarSimplifiedOutput(gameObject, scrollbar);
+            }
+
+            // 检查InputField控件
+            var inputField = gameObject.GetComponent<TMP_InputField>();
+            if (inputField != null && IsInputFieldStructure(gameObject)) {
+                isSimplified = true;
+                return GetInputFieldSimplifiedOutput(gameObject, inputField);
+            }
+
+            return null;
+        }
+
+        #region Dropdown识别和输出
+        private static bool IsDropdownStructure(GameObject gameObject) {
+            var dropdown = gameObject.GetComponent<TMP_Dropdown>();
+            if (dropdown == null) return false;
+
+            // 检查必需的子物体结构
+            bool hasLabel = dropdown.captionText != null && dropdown.captionText.transform.IsChildOf(gameObject.transform);
+            bool hasTemplate = dropdown.template != null && dropdown.template.transform.IsChildOf(gameObject.transform);
+
+            if (!hasLabel || !hasTemplate) return false;
+
+            // 检查Template下的结构
+            var template = dropdown.template;
+            bool hasViewport = template.GetComponent<ScrollRect>() != null;
+            if (!hasViewport) return false;
+
+            var viewport = template.GetComponent<ScrollRect>().viewport;
+            if (viewport == null) return false;
+
+            bool hasContent = viewport.Find("Content") != null;
+            bool hasScrollbar = template.GetComponentInChildren<Scrollbar>() != null;
+
+            return hasContent && hasScrollbar;
+        }
+
+        private static string GetDropdownSimplifiedOutput(GameObject gameObject, TMP_Dropdown dropdown) {
+            var status = gameObject.activeInHierarchy ? "" : "(Inactive) ";
+            var interactable = dropdown.interactable ? "可交互" : "不可交互";
+
+            var optionsText = string.Join("，", dropdown.options.Select(o => o.text));
+            var currentOption = dropdown.options.Count > dropdown.value ? dropdown.options[dropdown.value].text : "无";
+
+            return $"{gameObject.name} ({status}已简化输出层级)[{dropdown.GetType().Name}({interactable}；选项列表：{optionsText}；当前选项：{currentOption})]";
+        }
+        #endregion
+
+        #region Button识别和输出
+        private static bool IsButtonStructure(GameObject gameObject) {
+            var button = gameObject.GetComponent<Button>();
+            if (button == null) return false;
+
+            // 检查是否有Text子物体（通常有，但不是必需的）
+            var textChild = gameObject.GetComponentInChildren<TextMeshProUGUI>();
+            return true; // Button结构相对简单
+        }
+
+        private static string GetButtonSimplifiedOutput(GameObject gameObject, Button button) {
+            var status = gameObject.activeInHierarchy ? "" : "(Inactive) ";
+            var interactable = button.interactable ? "可交互" : "不可交互";
+
+            var textChild = gameObject.GetComponentInChildren<TextMeshProUGUI>();
+            var buttonText = textChild != null ? textChild.text : "";
+
+            return $"{gameObject.name} ({status}已简化输出层级)[{button.GetType().Name}({interactable}；文本标签：{buttonText})]";
+        }
+        #endregion
+
+        #region Toggle识别和输出
+        private static bool IsToggleStructure(GameObject gameObject) {
+            var toggle = gameObject.GetComponent<Toggle>();
+            if (toggle == null) return false;
+
+            // 检查是否有Background和Checkmark子物体
+            bool hasBackground = toggle.graphic != null && toggle.graphic.transform.IsChildOf(gameObject.transform);
+            return hasBackground;
+        }
+
+        private static string GetToggleSimplifiedOutput(GameObject gameObject, Toggle toggle) {
+            var status = gameObject.activeInHierarchy ? "" : "(Inactive) ";
+            var interactable = toggle.interactable ? "可交互" : "不可交互";
+            var isOn = toggle.isOn ? "已启用" : "未启用";
+
+            return $"{gameObject.name} ({status}已简化输出层级)[{toggle.GetType().Name}({interactable}；{isOn})]";
+        }
+        #endregion
+
+        #region Slider识别和输出
+        private static bool IsSliderStructure(GameObject gameObject) {
+            var slider = gameObject.GetComponent<Slider>();
+            if (slider == null) return false;
+
+            // 检查必需的子物体
+            bool hasFillArea = slider.fillRect != null && slider.fillRect.transform.IsChildOf(gameObject.transform);
+            bool hasHandleArea = slider.handleRect != null && slider.handleRect.transform.IsChildOf(gameObject.transform);
+
+            return hasFillArea && hasHandleArea;
+        }
+
+        private static string GetSliderSimplifiedOutput(GameObject gameObject, Slider slider) {
+            var status = gameObject.activeInHierarchy ? "" : "(Inactive) ";
+            var interactable = slider.interactable ? "可交互" : "不可交互";
+
+            return $"{gameObject.name} ({status}已简化输出层级)[{slider.GetType().Name}({interactable}；当前值：{slider.value:F2}；最小值：{slider.minValue}；最大值：{slider.maxValue})]";
+        }
+        #endregion
+
+        #region Scrollbar识别和输出
+        private static bool IsScrollbarStructure(GameObject gameObject) {
+            var scrollbar = gameObject.GetComponent<Scrollbar>();
+            if (scrollbar == null) return false;
+
+            // 检查必需的子物体
+            bool hasHandleArea = scrollbar.handleRect != null && scrollbar.handleRect.transform.IsChildOf(gameObject.transform);
+            return hasHandleArea;
+        }
+
+        private static string GetScrollbarSimplifiedOutput(GameObject gameObject, Scrollbar scrollbar) {
+            var status = gameObject.activeInHierarchy ? "" : "(Inactive) ";
+            var interactable = scrollbar.interactable ? "可交互" : "不可交互";
+
+            return $"{gameObject.name} ({status}已简化输出层级)[{scrollbar.GetType().Name}({interactable}；当前值：{scrollbar.value:F2}；最小值：0；最大值：1)]";
+        }
+        #endregion
+
+        #region InputField识别和输出
+        private static bool IsInputFieldStructure(GameObject gameObject) {
+            var inputField = gameObject.GetComponent<TMP_InputField>();
+            if (inputField == null) return false;
+
+            // 检查必需的子物体
+            bool hasTextArea = inputField.textViewport != null && inputField.textViewport.transform.IsChildOf(gameObject.transform);
+            bool hasPlaceholder = inputField.placeholder != null && inputField.placeholder.transform.IsChildOf(gameObject.transform);
+            bool hasText = inputField.textComponent != null && inputField.textComponent.transform.IsChildOf(gameObject.transform);
+
+            return hasTextArea && hasPlaceholder && hasText;
+        }
+
+        private static string GetInputFieldSimplifiedOutput(GameObject gameObject, TMP_InputField inputField) {
+            var status = gameObject.activeInHierarchy ? "" : "(Inactive) ";
+            var interactable = inputField.interactable ? "可交互" : "不可交互";
+            var text = string.IsNullOrEmpty(inputField.text) ? "空" : inputField.text;
+            var contentType = inputField.contentType.ToString();
+
+            return $"{gameObject.name} ({status}已简化输出层级)[{inputField.GetType().Name}({interactable}；输入框文本：{text}；内容类型：{contentType})]";
+        }
+        #endregion
+    }
+}
