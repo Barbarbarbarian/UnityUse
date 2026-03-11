@@ -1,0 +1,47 @@
+﻿using System;
+using UnityEngine;
+
+namespace StepBased.Misc {
+	public static class ScenePathUtil {
+		/// <summary>
+		/// 用场景路径找到场景物体（包括非活动物体）
+		/// </summary>
+		/// <param name="rootObjName">根物体名（必须为有且为活动物体）</param>
+		/// <param name="scenePath">场景路径（包含根物体名）</param>
+		/// <returns>对应的场景物体（空的话为未找到）</returns>
+		/// <exception cref="ArgumentException">没找到根物体</exception>
+		public static GameObject GetGameObject(string rootObjName, string scenePath) {
+			if (string.IsNullOrEmpty(rootObjName) || string.IsNullOrEmpty(scenePath)) {
+				throw new ArgumentException($"rootObjName and scenePath Must Not Be Null!");
+			}
+			var rootObj = GameObject.Find($"/{rootObjName}");
+			if (!rootObj) {
+				throw new ArgumentException($"Root Object {rootObjName} Not Found!");
+			}
+			
+			var pathFromRoot = scenePath.Remove(0, $"/{rootObjName}/".Length);
+			var t = rootObj.transform.Find(pathFromRoot);
+			return !t ? null : t.gameObject;
+		}
+		
+		public static string PathFrom(GameObject obj) {
+			var path = $"/{obj.name}";
+			while (obj.transform.parent != null)
+			{
+				obj = obj.transform.parent.gameObject;
+				path = $"/{obj.name}{path}";
+			}
+			return path;
+		}
+		
+		public static string PathFrom(Transform t) {
+			var path = $"/{t.name}";
+			while (t.parent != null)
+			{
+				t = t.parent;
+				path = $"/{t.name}{path}";
+			}
+			return path;
+		}
+	}
+}
