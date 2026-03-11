@@ -14,7 +14,7 @@ namespace UnityMcp.Editor.Commands
         /// <summary>
         /// 列举场景层级
         /// </summary>
-        public static HierarchyListResult Ls(string? parametersJson)
+        public static HierarchyListResult ListHierarchy(string? parametersJson)
         {
             var path = "/";
             var depth = 1;
@@ -53,7 +53,7 @@ namespace UnityMcp.Editor.Commands
         /// <summary>
         /// 获取物体详情
         /// </summary>
-        public static GameObjectInfo Cat(string? parametersJson)
+        public static GameObjectInfo GetObject(string? parametersJson)
         {
             if (string.IsNullOrEmpty(parametersJson))
             {
@@ -78,7 +78,7 @@ namespace UnityMcp.Editor.Commands
         /// <summary>
         /// 搜索场景物体
         /// </summary>
-        public static FindResult Find(string? parametersJson)
+        public static FindResult FindObjects(string? parametersJson)
         {
             var query = "";
             var includeInactive = true;

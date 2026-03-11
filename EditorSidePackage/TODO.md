@@ -102,9 +102,9 @@
 ### 4.2 场景命令
 
 - [x] 创建 `SceneCommands.cs`
-  - [x] `ls` - 列举场景物体
-  - [x] `cat` - 获取物体详情
-  - [x] `find` - 搜索场景物体
+  - [x] `list_hierarchy` - 列举场景物体
+  - [x] `get_object` - 获取物体详情
+  - [x] `find_objects` - 搜索场景物体
 
 ### 4.3 资产命令
 

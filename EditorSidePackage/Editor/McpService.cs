@@ -92,9 +92,9 @@ namespace UnityMcp.Editor
             _commandHandler.RegisterCommand("ping", HandlePing);
 
             // 场景命令
-            _commandHandler.RegisterCommand("ls", SceneCommands.Ls);
-            _commandHandler.RegisterCommand("cat", SceneCommands.Cat);
-            _commandHandler.RegisterCommand("find", SceneCommands.Find);
+            _commandHandler.RegisterCommand("list_hierarchy", SceneCommands.ListHierarchy);
+            _commandHandler.RegisterCommand("get_object", SceneCommands.GetObject);
+            _commandHandler.RegisterCommand("find_objects", SceneCommands.FindObjects);
         }
 
         private object HandlePing(string? parametersJson)

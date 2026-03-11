@@ -18,9 +18,9 @@ public class SceneTools
     }
 
     [McpServerTool, Description("列举场景层级。参数 path 为场景路径（默认为根目录 /），depth 为递归深度（默认 1），include_inactive 为是否包含非活动物体（默认 true）。")]
-    public async Task<string> Ls(string? path = null, int depth = 1, bool includeInactive = true)
+    public async Task<string> ListHierarchy(string? path = null, int depth = 1, bool includeInactive = true)
     {
-        Logger.Debug($"Ls called, path={path}, depth={depth}, includeInactive={includeInactive}");
+        Logger.Debug($"ListHierarchy called, path={path}, depth={depth}, includeInactive={includeInactive}");
 
         if (!_connection.IsConnected)
         {
@@ -37,7 +37,7 @@ public class SceneTools
                 IncludeInactive = includeInactive
             };
 
-            var response = await _connection.SendCommandAsync("ls", parameters);
+            var response = await _connection.SendCommandAsync("list_hierarchy", parameters);
             if (response == null)
             {
                 return JsonSerializer.Serialize(new ErrorResponse { Error = "No response from Unity" });
@@ -47,16 +47,16 @@ public class SceneTools
         }
         catch (Exception ex)
         {
-            Logger.Error("Ls failed", ex);
+            Logger.Error("ListHierarchy failed", ex);
             var errorResponse = new ErrorResponse { Error = ex.Message };
             return JsonSerializer.Serialize(errorResponse);
         }
     }
 
     [McpServerTool, Description("获取指定场景物体的详细信息。参数 path 为场景物体路径（如 /Main Camera）。")]
-    public async Task<string> Cat(string path)
+    public async Task<string> GetObject(string path)
     {
-        Logger.Debug($"Cat called, path={path}");
+        Logger.Debug($"GetObject called, path={path}");
 
         if (string.IsNullOrEmpty(path))
         {
@@ -74,7 +74,7 @@ public class SceneTools
         {
             var parameters = new CatParameters { Path = path };
 
-            var response = await _connection.SendCommandAsync("cat", parameters);
+            var response = await _connection.SendCommandAsync("get_object", parameters);
             if (response == null)
             {
                 return JsonSerializer.Serialize(new CatResponse { Error = "No response from Unity" });
@@ -84,16 +84,16 @@ public class SceneTools
         }
         catch (Exception ex)
         {
-            Logger.Error("Cat failed", ex);
+            Logger.Error("GetObject failed", ex);
             var errorResponse = new CatResponse { Error = ex.Message };
             return JsonSerializer.Serialize(errorResponse);
         }
     }
 
     [McpServerTool, Description("搜索场景物体。参数 query 为搜索关键词，include_inactive 为是否包含非活动物体（默认 true），max_results 为最大结果数（默认 100）。")]
-    public async Task<string> Find(string query, bool includeInactive = true, int maxResults = 100)
+    public async Task<string> FindObjects(string query, bool includeInactive = true, int maxResults = 100)
     {
-        Logger.Debug($"Find called, query={query}, includeInactive={includeInactive}, maxResults={maxResults}");
+        Logger.Debug($"FindObjects called, query={query}, includeInactive={includeInactive}, maxResults={maxResults}");
 
         if (string.IsNullOrEmpty(query))
         {
@@ -116,7 +116,7 @@ public class SceneTools
                 MaxResults = maxResults
             };
 
-            var response = await _connection.SendCommandAsync("find", parameters);
+            var response = await _connection.SendCommandAsync("find_objects", parameters);
             if (response == null)
             {
                 return JsonSerializer.Serialize(new FindResponse { Query = query, Results = new List<GameObjectInfo>() });
@@ -126,7 +126,7 @@ public class SceneTools
         }
         catch (Exception ex)
         {
-            Logger.Error("Find failed", ex);
+            Logger.Error("FindObjects failed", ex);
             var errorResponse = new ErrorResponse { Error = ex.Message };
             return JsonSerializer.Serialize(errorResponse);
         }

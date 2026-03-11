@@ -15,9 +15,9 @@
   - [connect](#connect)
   - [disconnect](#disconnect)
 - [场景操作](#场景操作)
-  - [ls](#ls)
-  - [cat](#cat)
-  - [find](#find)
+  - [list_hierarchy](#list_hierarchy)
+  - [get_object](#get_object)
+  - [find_objects](#find_objects)
 - [资产管理](#资产管理)
   - [get_asset_thumbnail](#get_asset_thumbnail)
   - [add_prefab](#add_prefab)
@@ -126,7 +126,7 @@ connect(pipe_name: "unity_mcp_myproject")
 
 ## 场景操作
 
-### ls
+### list_hierarchy
 
 列举指定层级下的场景物体。
 
@@ -164,18 +164,18 @@ connect(pipe_name: "unity_mcp_myproject")
 
 ```
 // 列举根级别物体
-ls()
+list_hierarchy()
 
 // 列举 Canvas 下的直接子物体
-ls(path: "/Canvas")
+list_hierarchy(path: "/Canvas")
 
 // 递归列举所有层级
-ls(path: "/", depth: -1)
+list_hierarchy(path: "/", depth: -1)
 ```
 
 ---
 
-### cat
+### get_object
 
 获取指定场景物体的详细属性。
 
@@ -194,23 +194,7 @@ ls(path: "/", depth: -1)
   "active": true,
   "layer": 0,
   "tag": "MainCamera",
-  "components": [
-    {
-      "type": "Transform",
-      "properties": {
-        "position": { "x": 0, "y": 1, "z": -10 },
-        "rotation": { "x": 0, "y": 0, "z": 0 },
-        "scale": { "x": 1, "y": 1, "z": 1 }
-      }
-    },
-    {
-      "type": "Camera",
-      "properties": {
-        "clearFlags": "Skybox",
-        "fieldOfView": 60
-      }
-    }
-  ]
+  "components": ["Transform", "Camera", "AudioListener"]
 }
 ```
 
@@ -224,27 +208,28 @@ ls(path: "/", depth: -1)
 #### 示例
 
 ```
-cat(path: "/Main Camera")
+get_object(path: "/Main Camera")
 ```
 
 ---
 
-### find
+### find_objects
 
-按名称或组件类型搜索场景物体。
+按名称搜索场景物体。
 
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `name` | string | 否 | 物体名称（支持模糊匹配） |
-| `component` | string | 否 | 组件类型名称 |
+| `query` | string | 是 | 搜索关键词（模糊匹配物体名称） |
 | `include_inactive` | bool | 否 | 是否包含非活动物体。默认为 true |
+| `max_results` | int | 否 | 最大返回结果数。默认为 100 |
 
 #### 返回
 
 ```json
 {
+  "query": "Enemy",
   "results": [
     {
       "name": "Enemy_01",
@@ -260,10 +245,10 @@ cat(path: "/Main Camera")
 
 ```
 // 按名称搜索
-find(name: "Button")
+find_objects(query: "Button")
 
-// 搜索所有带有 Collider 组件的物体
-find(component: "Collider")
+// 搜索并限制结果数
+find_objects(query: "Enemy", max_results: 10)
 ```
 
 ---

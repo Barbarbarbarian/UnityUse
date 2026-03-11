@@ -83,9 +83,9 @@
 ### 3.2 场景工具
 
 - [x] 创建 `SceneTools.cs`
-  - [x] `ls` - 列举场景物体
-  - [x] `cat` - 获取物体详情
-  - [x] `find` - 搜索场景物体
+  - [x] `list_hierarchy` - 列举场景物体
+  - [x] `get_object` - 获取物体详情
+  - [x] `find_objects` - 搜索场景物体
   - [x] 依赖注入 `IConnectionManager`
 
 ### 3.3 资产工具

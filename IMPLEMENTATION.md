@@ -51,15 +51,15 @@
 
 ### Editor Side Package 命令实现
 
-- [x] 实现 `ls` 命令（列举场景物体）
-- [x] 实现 `cat` 命令（获取物体详情）
-- [x] 实现 `find` 命令（搜索场景物体）
+- [x] 实现 `list_hierarchy` 命令（列举场景物体）
+- [x] 实现 `get_object` 命令（获取物体详情）
+- [x] 实现 `find_objects` 命令（搜索场景物体）
 
 ### Unity MCP Server 工具实现
 
-- [x] 实现 `ls` 工具
-- [x] 实现 `cat` 工具
-- [x] 实现 `find` 工具
+- [x] 实现 `list_hierarchy` 工具
+- [x] 实现 `get_object` 工具
+- [x] 实现 `find_objects` 工具
 
 ### 联调
 
