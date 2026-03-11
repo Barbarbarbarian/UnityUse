@@ -47,9 +47,27 @@ Editor Side Package 负责创建和监听命名管道，与 MCP Server 进行通
 
 # 消息协议
 
+## 传输层
+
+Editor Side Package 与 MCP Server 之间使用 **命名管道** 进行通信，采用 **长度前缀 + 内容** 的消息帧格式：
+
+```
+┌──────────────┬───────────────────┐
+│ Length (4B)  │   Content (N B)   │
+│  Int32 LE    │   UTF-8 JSON      │
+└──────────────┴───────────────────┘
+```
+
+- **Length**：4 字节，小端序 Int32，表示 Content 的字节长度
+- **Content**：UTF-8 编码的 JSON 消息体
+- **传输模式**：`PipeTransmissionMode.Byte`（字节流模式）
+
 ## 序列化格式
 
 Editor Side Package 与 MCP Server 之间使用 **JSON** 进行消息序列化。
+
+- **MCP Server 端**：使用 `System.Text.Json` 的 Source Generator（AOT 兼容）
+- **Unity 端**：使用 `UnityEngine.JsonUtility`
 
 ## 消息结构
 

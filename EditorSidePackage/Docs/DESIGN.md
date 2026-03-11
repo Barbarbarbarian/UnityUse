@@ -61,6 +61,10 @@ Editor Side Package 是运行在 Unity 编辑器内部的 C# 包，负责：
 - 处理消息收发
 - 连接状态管理
 
+#### 线程模型
+
+命名管道的监听和消息读取在后台线程（`Task.Run`）中执行，但所有事件回调（`OnConnected`、`OnDisconnected`、`OnMessageReceived`）和日志都通过 `MainThreadDispatcher` 调度到 Unity 主线程执行。
+
 #### 接口
 
 ```csharp
@@ -184,7 +188,38 @@ public static class AssetOperations
 
 ---
 
-### 4. MCP Control Panel (UI)
+### 4. MainThreadDispatcher
+
+负责将后台线程的操作调度到 Unity 主线程执行。
+
+#### 职责
+
+- 提供线程安全的主线程调度机制
+- 使用 `ConcurrentQueue` 存储待执行的操作
+- 通过 `EditorApplication.update` 在主线程执行队列中的操作
+
+#### 使用场景
+
+- 后台线程的日志输出（`Debug.Log`/`Debug.LogError`）
+- 事件触发（`OnConnected`、`OnDisconnected`、`OnMessageReceived`）
+- Unity API 调用（必须在主线程执行）
+
+#### 接口
+
+```csharp
+public static class MainThreadDispatcher
+{
+    // 检查当前是否在主线程
+    public static bool IsMainThread { get; }
+
+    // 在主线程执行操作
+    public static void Dispatch(Action action);
+}
+```
+
+---
+
+### 5. MCP Control Panel (UI)
 
 提供可视化的编辑器面板，用于控制服务和管理连接。
 
@@ -430,16 +465,21 @@ EditorSidePackage/
     ├── McpService.cs            # 服务管理器（单例）
     ├── UI/
     │   └── McpControlPanel.cs   # 编辑器面板
+    ├── Utils/
+    │   └── MainThreadDispatcher.cs  # 主线程调度器
     ├── Communication/
     │   ├── INamedPipeServer.cs  # 命名管道接口
     │   ├── NamedPipeServer.cs   # 命名管道实现
-    │   └── Protocol/            # 消息协议定义
+    │   └── Protocol/             # 消息协议定义
+    │       ├── Request.cs
+    │       ├── Response.cs
+    │       ├── ErrorResponse.cs
+    │       └── PingResult.cs
     ├── Commands/
     │   ├── CommandHandler.cs    # 命令路由
-    │   ├── SceneCommands.cs     # 场景操作命令
-    │   └── AssetCommands.cs     # 资产操作命令
+    │   ├── SceneCommands.cs     # 场景操作命令（待实现）
+    │   └── AssetCommands.cs     # 资产操作命令（待实现）
     └── Models/                  # 数据模型
-        ├── Request.cs
-        ├── Response.cs
-        └── GameObjectInfo.cs
+        ├── GameObjectInfo.cs
+        └── ComponentInfo.cs
 ```

@@ -43,7 +43,7 @@
 - [x] 实现 `scan` 工具（MCP Server）
 - [x] 实现 `connect` 工具（MCP Server）
 - [x] 实现 `disconnect` 工具（MCP Server）
-- [ ] 联调：scan → connect → disconnect 完整流程
+- [x] 联调：scan → connect → disconnect 完整流程
 
 ---
 

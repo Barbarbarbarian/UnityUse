@@ -203,7 +203,7 @@ public static class NamedPipeEnumerator
     {
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
-            // Windows: 使用 PowerShell 枚举命名管道
+            // Windows: 使用 System.IO.Directory 枚举命名管道
             return ListWindowsPipes(query);
         }
         else
@@ -214,6 +214,43 @@ public static class NamedPipeEnumerator
     }
 }
 ```
+
+**注意**：Windows 下直接使用 `Directory.GetFiles(@"\\.\pipe\")` 枚举管道，无需调用 PowerShell。
+
+---
+
+### 4. 数据模型与序列化
+
+使用 `System.Text.Json` 的 Source Generator 进行 AOT 兼容的序列化。
+
+#### JsonContext
+
+```csharp
+[JsonSerializable(typeof(ScanResponse))]
+[JsonSerializable(typeof(PipeInfo))]
+[JsonSerializable(typeof(ConnectResponse))]
+[JsonSerializable(typeof(DisconnectResponse))]
+[JsonSerializable(typeof(ErrorResponse))]
+[JsonSerializable(typeof(CommandRequest))]
+[JsonSerializable(typeof(CommandResponse))]
+[JsonSerializable(typeof(ErrorInfo))]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.SnakeCaseLower)]
+public partial class UnityMcpJsonContext : JsonSerializerContext
+{
+}
+```
+
+#### 使用方式
+
+```csharp
+// 使用 JsonContext 进行序列化
+var json = JsonSerializer.Serialize(request, UnityMcpJsonContext.Default.CommandRequest);
+
+// 使用 JsonContext 进行反序列化
+var response = JsonSerializer.Deserialize(json, UnityMcpJsonContext.Default.CommandResponse);
+```
+
+**注意**：不能使用 `JsonSerializer.Serialize<T>(T value)` 的泛型方法，因为 AOT 模式下不支持反射。必须使用带 `JsonSerializerContext` 参数的重载。
 
 ---
 
