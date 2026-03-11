@@ -33,6 +33,22 @@ namespace UnityMcp.Editor
             PipeName = pipeName;
         }
 
+        /// <summary>
+        /// 线程安全的日志方法（从后台线程调用时调度到主线程）
+        /// </summary>
+        private static void LogDebug(string message)
+        {
+            MainThreadDispatcher.Dispatch(() => Debug.Log(message));
+        }
+
+        /// <summary>
+        /// 线程安全的错误日志方法
+        /// </summary>
+        private static void LogError(string message)
+        {
+            MainThreadDispatcher.Dispatch(() => Debug.LogError(message));
+        }
+
         public void Start()
         {
             if (_isRunning)
@@ -99,22 +115,33 @@ namespace UnityMcp.Editor
             {
                 try
                 {
+                    // 确保旧的管道实例被释放
+                    if (_pipeStream != null)
+                    {
+                        try
+                        {
+                            _pipeStream.Dispose();
+                        }
+                        catch { }
+                        _pipeStream = null;
+                    }
+
                     // 创建新的管道实例
                     _pipeStream = new NamedPipeServerStream(
                         PipeName,
                         PipeDirection.InOut,
                         1,
-                        PipeTransmissionMode.Message,
+                        PipeTransmissionMode.Byte,
                         PipeOptions.Asynchronous
                     );
 
-                    Debug.Log($"{LogPrefix} Waiting for connection on {PipeName}");
+                    LogDebug($"{LogPrefix} Waiting for connection on {PipeName}");
 
                     // 等待客户端连接
                     await _pipeStream.WaitForConnectionAsync(cancellationToken);
 
-                    Debug.Log($"{LogPrefix} Client connected");
-                    OnConnected?.Invoke();
+                    LogDebug($"{LogPrefix} Client connected");
+                    MainThreadDispatcher.Dispatch(() => OnConnected?.Invoke());
 
                     // 开始读取消息
                     await ReadMessagesAsync(cancellationToken);
@@ -125,7 +152,15 @@ namespace UnityMcp.Editor
                 }
                 catch (Exception ex)
                 {
-                    Debug.LogError($"{LogPrefix} Connection error: {ex.Message}");
+                    LogError($"{LogPrefix} Connection error: {ex.Message}");
+
+                    // 释放当前管道实例
+                    try
+                    {
+                        _pipeStream?.Dispose();
+                    }
+                    catch { }
+                    _pipeStream = null;
 
                     // 短暂等待后重试
                     await Task.Delay(1000, cancellationToken);
@@ -138,27 +173,44 @@ namespace UnityMcp.Editor
             var lengthBuffer = new byte[4];
             var messageBuffer = new byte[BufferSize];
 
+            LogDebug($"{LogPrefix} Starting to read messages...");
+
             while (!cancellationToken.IsCancellationRequested && _pipeStream?.IsConnected == true)
             {
                 try
                 {
                     // 读取消息长度
+                    LogDebug($"{LogPrefix} Waiting for message length (4 bytes)...");
                     var bytesRead = await _pipeStream.ReadAsync(lengthBuffer, 0, 4, cancellationToken);
+                    LogDebug($"{LogPrefix} Read {bytesRead} bytes for length");
+
+                    if (bytesRead == 0)
+                    {
+                        LogDebug($"{LogPrefix} Read returned 0, client disconnected");
+                        HandleDisconnection();
+                        break;
+                    }
+
                     if (bytesRead < 4)
                     {
+                        LogError($"{LogPrefix} Incomplete length read: {bytesRead} bytes");
                         HandleDisconnection();
                         break;
                     }
 
                     var messageLength = BitConverter.ToInt32(lengthBuffer, 0);
+                    LogDebug($"{LogPrefix} Message length: {messageLength}");
+
                     if (messageLength > BufferSize)
                     {
-                        Debug.LogError($"{LogPrefix} Message too large: {messageLength}");
+                        LogError($"{LogPrefix} Message too large: {messageLength}");
                         continue;
                     }
 
                     // 读取消息内容
                     bytesRead = await _pipeStream.ReadAsync(messageBuffer, 0, messageLength, cancellationToken);
+                    LogDebug($"{LogPrefix} Read {bytesRead} bytes for content");
+
                     if (bytesRead < messageLength)
                     {
                         HandleDisconnection();
@@ -166,7 +218,9 @@ namespace UnityMcp.Editor
                     }
 
                     var message = Encoding.UTF8.GetString(messageBuffer, 0, messageLength);
-                    OnMessageReceived?.Invoke(message);
+                    LogDebug($"{LogPrefix} Received message: {message}");
+                    var capturedMessage = message;
+                    MainThreadDispatcher.Dispatch(() => OnMessageReceived?.Invoke(capturedMessage));
                 }
                 catch (OperationCanceledException)
                 {
@@ -174,7 +228,7 @@ namespace UnityMcp.Editor
                 }
                 catch (Exception ex)
                 {
-                    Debug.LogError($"{LogPrefix} Read error: {ex.Message}");
+                    LogError($"{LogPrefix} Read error: {ex.Message}");
                     HandleDisconnection();
                     break;
                 }
@@ -190,7 +244,7 @@ namespace UnityMcp.Editor
             catch { }
 
             _pipeStream = null;
-            OnDisconnected?.Invoke();
+            MainThreadDispatcher.Dispatch(() => OnDisconnected?.Invoke());
         }
     }
 }

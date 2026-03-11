@@ -1,7 +1,6 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
-using UnityEditor;
+using UnityMcp.Editor.Communication.Protocol;
 using UnityEngine;
 
 namespace UnityMcp.Editor
@@ -60,14 +59,8 @@ namespace UnityMcp.Editor
             var projectName = Path.GetFileName(projectPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             var safeName = SanitizeName(projectName);
 
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                return $@"\\.\pipe\unity_mcp_{safeName}";
-            }
-            else
-            {
-                return $"/tmp/unity_mcp_{safeName}";
-            }
+            // NamedPipeServerStream 只需要管道名称本身，不需要路径前缀
+            return $"unity_mcp_{safeName}";
         }
 
         /// <summary>
@@ -101,7 +94,11 @@ namespace UnityMcp.Editor
 
         private object HandlePing(object? parameters)
         {
-            return new { status = "ok", timestamp = DateTime.UtcNow.ToString("o") };
+            return new PingResult
+            {
+                status = "ok",
+                timestamp = DateTime.UtcNow.ToString("o")
+            };
         }
 
         /// <summary>
@@ -170,12 +167,9 @@ namespace UnityMcp.Editor
         {
             if (_commandHandler == null) return;
 
-            // 在主线程执行
-            EditorApplication.delayCall += () =>
-            {
-                var response = _commandHandler.Handle(message);
-                SendMessage(response);
-            };
+            // OnMessageReceived 已经由 MainThreadDispatcher 调度到主线程，无需再次调度
+            var response = _commandHandler.Handle(message);
+            SendMessage(response);
         }
 
         private void SendMessage(string message)

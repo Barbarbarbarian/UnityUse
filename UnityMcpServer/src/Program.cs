@@ -1,24 +1,22 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using ModelContextProtocol.Server;
-using System.ComponentModel;
+using UnityMcp.Server.Services;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.AddConsole(consoleLogOptions =>
 {
-	// Configure all logs to go to stderr
-	consoleLogOptions.LogToStandardErrorThreshold = LogLevel.Trace;
+    // Configure all logs to go to stderr
+    consoleLogOptions.LogToStandardErrorThreshold = LogLevel.Trace;
 });
-builder.Services
-	.AddMcpServer()
-	.WithStdioServerTransport()
-	.WithToolsFromAssembly();
-await builder.Build().RunAsync();
 
-[McpServerToolType]
-public static class EchoTool
-{
-	[McpServerTool, Description("Echoes the message back to the client.")]
-	public static string Echo(string message) => $"hello {message}";
-}
+// 注册服务
+builder.Services.AddSingleton<IConnectionManager, ConnectionManager>();
+
+// 配置 MCP Server
+builder.Services
+    .AddMcpServer()
+    .WithStdioServerTransport()
+    .WithToolsFromAssembly();
+
+await builder.Build().RunAsync();

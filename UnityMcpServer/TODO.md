@@ -10,7 +10,7 @@
 
 ## 1. 项目结构整理
 
-- [ ] 整理目录结构
+- [x] 整理目录结构
   ```
   UnityMcpServer/
   ├── UnityMcpServer.csproj
@@ -18,11 +18,13 @@
   └── src/
       ├── Program.cs
       ├── Services/
+      │   ├── ConnectionManager.cs
+      │   ├── NamedPipeEnumerator.cs
+      │   └── PipeProtocol.cs
       ├── Tools/
-      │   ├── ConnectionTools.cs
-      │   ├── SceneTools.cs
-      │   └── AssetTools.cs
+      │   └── ConnectionTools.cs
       └── Models/
+          └── Models.cs
   ```
 
 ---
@@ -31,12 +33,13 @@
 
 ### 2.1 连接管理器
 
-- [ ] 创建 `IConnectionManager.cs`（接口）
+- [x] 创建 `IConnectionManager` 接口（在 ConnectionManager.cs 中）
   ```csharp
   public interface IConnectionManager
   {
       ConnectionState State { get; }
       string? CurrentProject { get; }
+      bool IsConnected { get; }
 
       Task<IEnumerable<PipeInfo>> ScanPipesAsync(string? query = null);
       Task<ConnectResult> ConnectAsync(string pipeName);
@@ -45,26 +48,25 @@
   }
   ```
 
-- [ ] 创建 `ConnectionManager.cs`（实现）
-  - [ ] 状态管理（Disconnected, Connecting, Connected）
-  - [ ] 命名管道客户端
-  - [ ] 连接超时处理
-  - [ ] 断线检测
+- [x] 创建 `ConnectionManager.cs`（实现）
+  - [x] 状态管理（Disconnected, Connecting, Connected）
+  - [x] 直接持有 NamedPipeClientStream（不额外包装）
+  - [x] 连接超时处理
+  - [x] 断线检测
 
 ### 2.2 命名管道枚举
 
-- [ ] 创建 `NamedPipeEnumerator.cs`
-  - [ ] Windows 平台实现（枚举 `\\.\pipe\`）
-  - [ ] Unix 平台实现（扫描 `/tmp`）
-  - [ ] 前缀过滤（`unity_mcp_`）
+- [x] 创建 `NamedPipeEnumerator.cs`
+  - [x] Windows 平台实现（通过 PowerShell 枚举）
+  - [x] Unix 平台实现（扫描 `/tmp`）
+  - [x] 前缀过滤（`unity_mcp_`）
 
-### 2.3 命名管道客户端
+### 2.3 消息协议
 
-- [ ] 创建 `NamedPipeClient.cs`
-  - [ ] 连接到命名管道
-  - [ ] 发送/接收消息
-  - [ ] 超时处理
-  - [ ] 资源清理
+- [x] 创建 `PipeProtocol.cs`（静态工具类）
+  - [x] `SendAsync` - 发送消息（长度前缀 + 内容）
+  - [x] `ReceiveAsync` - 接收消息
+  - [x] `SendAndWaitAsync` - 发送并等待响应
 
 ---
 
@@ -72,11 +74,11 @@
 
 ### 3.1 连接工具
 
-- [ ] 创建 `ConnectionTools.cs`
-  - [ ] `scan` - 扫描可用管道
-  - [ ] `connect` - 连接到 Unity
-  - [ ] `disconnect` - 断开连接
-  - [ ] 状态检查（未连接时返回错误）
+- [x] 创建 `ConnectionTools.cs`
+  - [x] `scan` - 扫描可用管道
+  - [x] `connect` - 连接到 Unity
+  - [x] `disconnect` - 断开连接
+  - [x] 依赖注入 `IConnectionManager`
 
 ### 3.2 场景工具
 
@@ -101,17 +103,19 @@
 
 ## 4. 数据模型
 
-- [ ] 创建 `Models/` 目录
-- [ ] `PipeInfo.cs` - 管道信息
-- [ ] `ConnectResult.cs` - 连接结果
-- [ ] `CommandResponse.cs` - 命令响应
-- [ ] `ErrorResponse.cs` - 错误响应
+- [x] 创建 `Models/` 目录
+- [x] 创建 `Models.cs`（包含以下模型）
+  - [x] `ConnectionState` - 连接状态枚举
+  - [x] `PipeInfo` - 管道信息
+  - [x] `ConnectResult` - 连接结果
+  - [x] `CommandResponse` - 命令响应
+  - [x] `ErrorInfo` - 错误信息
 
 ---
 
 ## 5. 依赖注入配置
 
-- [ ] 配置 DI 容器
+- [x] 配置 DI 容器
   ```csharp
   builder.Services.AddSingleton<IConnectionManager, ConnectionManager>();
   builder.Services.AddMcpServer()
@@ -123,9 +127,9 @@
 
 ## 6. 错误处理
 
-- [ ] 统一错误码定义
-- [ ] 错误响应格式化
-- [ ] 异常捕获与转换
+- [x] 统一错误码定义（在 CommandResponse 中）
+- [x] 错误响应格式化
+- [x] 异常捕获与转换
 
 ---
 
@@ -142,10 +146,22 @@
 
 ## 当前优先级
 
-1. **项目结构整理**
-2. **核心服务**（连接管理器、命名管道客户端）
-3. **连接工具**（scan, connect, disconnect）
-4. **场景工具**
+1. ~~项目结构整理~~
+2. ~~核心服务~~（连接管理器、命名管道枚举、消息协议）
+3. ~~连接工具~~（scan, connect, disconnect）
+4. **场景工具**（下一步）
+
+---
+
+## 架构说明
+
+不使用额外的 Client 包装层，直接在 `ConnectionManager` 中持有 `NamedPipeClientStream`，消息协议逻辑放在静态工具类 `PipeProtocol` 中。
+
+```
+ConnectionManager
+    └── NamedPipeClientStream (直接持有)
+    └── PipeProtocol (静态工具类)
+```
 
 ---
 

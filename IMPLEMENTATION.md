@@ -10,8 +10,8 @@
 
 | 模块 | 状态 | 计划文件 |
 |------|------|----------|
-| Editor Side Package | 进行中 | [EditorSidePackage/TODO.md](EditorSidePackage/TODO.md) |
-| Unity MCP Server | 待开始 | [UnityMcpServer/TODO.md](UnityMcpServer/TODO.md) |
+| Editor Side Package | 基础完成 | [EditorSidePackage/TODO.md](EditorSidePackage/TODO.md) |
+| Unity MCP Server | 连接层完成 | [UnityMcpServer/TODO.md](UnityMcpServer/TODO.md) |
 | 集成测试 | 待开始 | - |
 
 ---
@@ -29,9 +29,10 @@
 
 ### Unity MCP Server
 
-- [ ] 实现命名管道客户端
-- [ ] 实现连接状态管理
-- [ ] 实现命令发送/接收机制
+- [x] 实现命名管道枚举（NamedPipeEnumerator）
+- [x] 实现消息协议（PipeProtocol）
+- [x] 实现连接状态管理（ConnectionManager）
+- [x] 实现连接工具（scan, connect, disconnect）
 
 > 详细计划：[UnityMcpServer/TODO.md](UnityMcpServer/TODO.md)
 
@@ -39,9 +40,9 @@
 
 ## 第二阶段：连接工具
 
-- [ ] 实现 `scan` 工具（MCP Server）
-- [ ] 实现 `connect` 工具（MCP Server）
-- [ ] 实现 `disconnect` 工具（MCP Server）
+- [x] 实现 `scan` 工具（MCP Server）
+- [x] 实现 `connect` 工具（MCP Server）
+- [x] 实现 `disconnect` 工具（MCP Server）
 - [ ] 联调：scan → connect → disconnect 完整流程
 
 ---

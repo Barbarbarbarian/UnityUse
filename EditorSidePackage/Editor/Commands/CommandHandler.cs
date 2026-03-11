@@ -61,13 +61,9 @@ namespace UnityMcp.Editor
 
         private static string CreateSuccessResponse(string id, object? result)
         {
-            var response = new Response
-            {
-                id = id,
-                success = true,
-                result = result
-            };
-            return JsonUtility.ToJson(response);
+            // JsonUtility 无法序列化 object? 类型的字段，需要手动构建 JSON
+            var resultJson = result != null ? JsonUtility.ToJson(result) : "null";
+            return $"{{\"id\":\"{id}\",\"success\":true,\"result\":{resultJson}}}";
         }
 
         private static string CreateErrorResponse(string id, string code, string message)

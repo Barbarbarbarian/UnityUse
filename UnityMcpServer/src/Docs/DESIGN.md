@@ -21,9 +21,9 @@ MCP Server 是 **stateful** 的。其状态包含：
 
 | 状态字段 | 类型 | 说明 |
 |----------|------|------|
-| `connection` | `ConnectionState` | 与编辑器侧插件的连接状态 |
-| `currentProject` | `string?` | 当前连接的项目名称 |
-| `pipeClient` | `NamedPipeClient?` | 命名管道客户端实例 |
+| `State` | `ConnectionState` | 与编辑器侧插件的连接状态 |
+| `CurrentProject` | `string?` | 当前连接的项目名称 |
+| `_pipe` | `NamedPipeClientStream?` | 命名管道流（直接持有，不包装） |
 
 ### 连接状态枚举
 
@@ -70,9 +70,9 @@ public enum ConnectionState
 │  │   Layer     │  │   Layer     │  │   Manager           │ │
 │  │             │  │             │  │                     │ │
 │  │ - stdio     │  │ - scan      │  │ - NamedPipeClient   │ │
-│  │ - protocol  │  │ - connect   │  │ - state tracking    │ │
-│  │   handling  │  │ - ls        │  │ - reconnection      │ │
-│  │             │  │ - cat       │  │   logic             │ │
+│  │ - protocol  │  │ - connect   │  │   Stream (直接持有)  │ │
+│  │   handling  │  │ - ls        │  │ - PipeProtocol      │ │
+│  │             │  │ - cat       │  │   (静态工具类)      │ │
 │  └─────────────┘  └─────────────┘  └─────────────────────┘ │
 │         │                │                   │              │
 │         └────────────────┴───────────────────┘              │
@@ -86,6 +86,8 @@ public enum ConnectionState
                            ▼
                   Editor Side Package
 ```
+
+**设计决策**：不使用额外的 Client 包装层，`ConnectionManager` 直接持有 `NamedPipeClientStream`，消息协议逻辑放在静态工具类 `PipeProtocol` 中。
 
 ---
 
@@ -167,6 +169,7 @@ public interface IConnectionManager
 {
     ConnectionState State { get; }
     string? CurrentProject { get; }
+    bool IsConnected { get; }
 
     Task<IEnumerable<PipeInfo>> ScanPipesAsync(string? query = null);
     Task<ConnectResult> ConnectAsync(string pipeName);
@@ -175,22 +178,38 @@ public interface IConnectionManager
 }
 ```
 
+#### 消息协议
+
+```csharp
+public static class PipeProtocol
+{
+    // 发送消息（长度前缀 + 内容）
+    public static async Task SendAsync(NamedPipeClientStream pipe, string message, CancellationToken cancellationToken = default);
+
+    // 接收消息
+    public static async Task<string?> ReceiveAsync(NamedPipeClientStream pipe, CancellationToken cancellationToken = default);
+
+    // 发送并等待响应
+    public static async Task<string?> SendAndWaitAsync(NamedPipeClientStream pipe, string message, CancellationToken cancellationToken = default);
+}
+```
+
 #### 命名管道枚举
 
 ```csharp
 public static class NamedPipeEnumerator
 {
-    public static IEnumerable<string> ListPipes(string prefix)
+    public static IEnumerable<PipeInfo> ListPipes(string? query = null)
     {
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
-            // 使用 Win32 API 枚举命名管道
-            return ListWindowsPipes(prefix);
+            // Windows: 使用 PowerShell 枚举命名管道
+            return ListWindowsPipes(query);
         }
         else
         {
             // Unix: 扫描 /tmp 目录
-            return ListUnixPipes(prefix);
+            return ListUnixPipes(query);
         }
     }
 }

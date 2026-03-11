@@ -1,0 +1,191 @@
+using System.IO.Pipes;
+using System.Text.Json;
+using UnityMcp.Server.Models;
+
+namespace UnityMcp.Server.Services;
+
+/// <summary>
+/// 连接管理器接口
+/// </summary>
+public interface IConnectionManager
+{
+    ConnectionState State { get; }
+    string? CurrentProject { get; }
+    bool IsConnected { get; }
+
+    IEnumerable<PipeInfo> ScanPipes(string? query = null);
+    Task<ConnectResult> ConnectAsync(string pipeName);
+    Task DisconnectAsync();
+}
+
+/// <summary>
+/// 连接管理器实现
+/// </summary>
+public class ConnectionManager : IConnectionManager
+{
+    private const int ConnectTimeoutMs = 10000;
+    private const int DefaultTimeoutMs = 5000;
+
+    public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
+    public string? CurrentProject { get; private set; }
+    public bool IsConnected => State == ConnectionState.Connected && (_pipe?.IsConnected ?? false);
+
+    private NamedPipeClientStream? _pipe;
+    private readonly object _lock = new();
+
+    /// <summary>
+    /// 扫描可用的命名管道
+    /// </summary>
+    public IEnumerable<PipeInfo> ScanPipes(string? query = null)
+    {
+        return NamedPipeEnumerator.ListPipes(query);
+    }
+
+    /// <summary>
+    /// 连接到 Unity 编辑器
+    /// </summary>
+    public async Task<ConnectResult> ConnectAsync(string pipeName)
+    {
+        lock (_lock)
+        {
+            if (State != ConnectionState.Disconnected)
+            {
+                return new ConnectResult
+                {
+                    Success = false,
+                    Error = "Already connected. Disconnect first."
+                };
+            }
+
+            State = ConnectionState.Connecting;
+        }
+
+        try
+        {
+            // 处理管道名称格式
+            var actualPipeName = pipeName;
+            if (pipeName.StartsWith(@"\\.\pipe\"))
+            {
+                actualPipeName = pipeName.Substring(@"\\.\pipe\".Length);
+            }
+
+            Logger.Debug($"[ConnectionManager] Creating pipe client for {actualPipeName}");
+            _pipe = new NamedPipeClientStream(".", actualPipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+
+            using var cts = new CancellationTokenSource(ConnectTimeoutMs);
+            Logger.Debug("[ConnectionManager] Connecting...");
+            await _pipe.ConnectAsync(cts.Token);
+            Logger.Debug($"[ConnectionManager] Connected! IsConnected={_pipe.IsConnected}");
+
+            // 发送 ping 命令验证连接
+            Logger.Debug("[ConnectionManager] Sending ping...");
+            var pingResult = await SendPingAsync();
+            Logger.Debug($"[ConnectionManager] Ping result: {pingResult}");
+            if (!pingResult)
+            {
+                _pipe.Dispose();
+                _pipe = null;
+                State = ConnectionState.Disconnected;
+
+                return new ConnectResult
+                {
+                    Success = false,
+                    Error = "Failed to communicate with Unity"
+                };
+            }
+
+            CurrentProject = ExtractProjectName(pipeName);
+            State = ConnectionState.Connected;
+
+            return new ConnectResult
+            {
+                Success = true,
+                ProjectName = CurrentProject
+            };
+        }
+        catch (Exception ex)
+        {
+            _pipe?.Dispose();
+            _pipe = null;
+            State = ConnectionState.Disconnected;
+
+            return new ConnectResult
+            {
+                Success = false,
+                Error = ex.Message
+            };
+        }
+    }
+
+    /// <summary>
+    /// 断开连接
+    /// </summary>
+    public Task DisconnectAsync()
+    {
+        lock (_lock)
+        {
+            if (_pipe != null)
+            {
+                try
+                {
+                    _pipe.Dispose();
+                }
+                catch { }
+                _pipe = null;
+            }
+
+            CurrentProject = null;
+            State = ConnectionState.Disconnected;
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task<bool> SendPingAsync()
+    {
+        if (_pipe == null || !_pipe.IsConnected) return false;
+
+        try
+        {
+            var request = new CommandRequest
+            {
+                Id = Guid.NewGuid().ToString(),
+                Command = "ping"
+            };
+
+            var json = JsonSerializer.Serialize(request, UnityMcpJsonContext.Default.CommandRequest);
+            Logger.Debug($"[ConnectionManager] Sending ping: {json}");
+            var response = await PipeProtocol.SendAndWaitAsync(_pipe, json, CancellationToken.None);
+            Logger.Debug($"[ConnectionManager] Ping response: {response}");
+
+            return response != null && response.Contains("\"success\":true");
+        }
+        catch(Exception e)
+        {
+	        Logger.Error(e.ToString());
+            return false;
+        }
+    }
+
+    private static string ExtractProjectName(string pipeName)
+    {
+        const string Prefix = "unity_mcp_";
+        var name = pipeName;
+
+        if (pipeName.StartsWith(@"\\.\pipe\"))
+        {
+            name = pipeName.Substring(@"\\.\pipe\".Length);
+        }
+        else if (pipeName.StartsWith("/tmp/"))
+        {
+            name = pipeName.Substring("/tmp/".Length);
+        }
+
+        if (name.StartsWith(Prefix))
+        {
+            return name.Substring(Prefix.Length);
+        }
+
+        return name;
+    }
+}
