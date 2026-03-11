@@ -20,10 +20,10 @@
 
 ### Editor Side Package
 
-- [ ] 创建包结构（package.json、目录结构）
-- [ ] 实现命名管道服务端
-- [ ] 实现命令处理器框架
-- [ ] 实现 MCP Control Panel（编辑器面板）
+- [x] 创建包结构（package.json、目录结构）
+- [x] 实现命名管道服务端
+- [x] 实现命令处理器框架
+- [x] 实现 MCP Control Panel（编辑器面板）
 
 > 详细计划：[EditorSidePackage/TODO.md](EditorSidePackage/TODO.md)
 

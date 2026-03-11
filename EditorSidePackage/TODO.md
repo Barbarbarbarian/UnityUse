@@ -10,8 +10,8 @@
 
 ## 1. 包结构搭建
 
-- [ ] 创建 `package.json`
-- [ ] 创建目录结构
+- [x] 创建 `package.json`
+- [x] 创建目录结构
   ```
   EditorSidePackage/
   ├── package.json
@@ -24,7 +24,7 @@
       ├── Commands/
       └── Models/
   ```
-- [ ] 创建 ASMDEF（Assembly Definition）
+- [x] 创建 ASMDEF（Assembly Definition）
 
 ---
 
@@ -32,19 +32,19 @@
 
 ### 2.1 包入口
 
-- [ ] 创建 `UnityMcpPackage.cs`
-  - [ ] `[InitializeOnLoad]` 自动初始化
-  - [ ] 创建 `McpService` 单例
-  - [ ] 注册 Unity 关闭事件清理
+- [x] 创建 `UnityMcpPackage.cs`
+  - [x] `[InitializeOnLoad]` 自动初始化
+  - [x] 创建 `McpService` 单例
+  - [x] 注册 Unity 关闭事件清理
 
 ### 2.2 服务管理器
 
-- [ ] 创建 `McpService.cs`（单例）
-  - [ ] 服务状态管理（运行/停止）
-  - [ ] 连接状态管理
-  - [ ] 事件：OnServiceStarted, OnServiceStopped
-  - [ ] 事件：OnClientConnected, OnClientDisconnected
-  - [ ] 事件：OnMessageReceived, OnMessageSent
+- [x] 创建 `McpService.cs`（单例）
+  - [x] 服务状态管理（运行/停止）
+  - [x] 连接状态管理
+  - [x] 事件：OnServiceStarted, OnServiceStopped
+  - [x] 事件：OnClientConnected, OnClientDisconnected
+  - [x] 事件：OnMessageReceived, OnMessageSent
 
 ---
 
@@ -52,7 +52,7 @@
 
 ### 3.1 接口定义
 
-- [ ] 创建 `INamedPipeServer.cs`
+- [x] 创建 `INamedPipeServer.cs`
   ```csharp
   public interface INamedPipeServer
   {
@@ -72,19 +72,19 @@
 
 ### 3.2 命名管道实现
 
-- [ ] 创建 `NamedPipeServer.cs`
-  - [ ] 生成管道名称（平台适配）
-  - [ ] 创建命名管道
-  - [ ] 异步监听连接
-  - [ ] 消息收发（JSON 格式）
-  - [ ] 连接断开检测
-  - [ ] 资源清理
+- [x] 创建 `NamedPipeServer.cs`
+  - [x] 生成管道名称（平台适配）
+  - [x] 创建命名管道
+  - [x] 异步监听连接
+  - [x] 消息收发（JSON 格式）
+  - [x] 连接断开检测
+  - [x] 资源清理
 
 ### 3.3 协议定义
 
-- [ ] 创建 `Request.cs`（请求模型）
-- [ ] 创建 `Response.cs`（响应模型）
-- [ ] 创建 `ErrorResponse.cs`（错误响应模型）
+- [x] 创建 `Request.cs`（请求模型）
+- [x] 创建 `Response.cs`（响应模型）
+- [x] 创建 `ErrorResponse.cs`（错误响应模型）
 
 ---
 
@@ -92,12 +92,12 @@
 
 ### 4.1 命令路由
 
-- [ ] 创建 `CommandHandler.cs`
-  - [ ] 命令注册机制
-  - [ ] JSON 解析
-  - [ ] 命令分发
-  - [ ] 响应序列化
-  - [ ] 错误处理
+- [x] 创建 `CommandHandler.cs`
+  - [x] 命令注册机制
+  - [x] JSON 解析
+  - [x] 命令分发
+  - [x] 响应序列化
+  - [x] 错误处理
 
 ### 4.2 场景命令
 
@@ -121,8 +121,8 @@
 
 ## 5. 数据模型
 
-- [ ] 创建 `GameObjectInfo.cs`（场景物体信息）
-- [ ] 创建 `ComponentInfo.cs`（组件信息）
+- [x] 创建 `GameObjectInfo.cs`（场景物体信息）
+- [x] 创建 `ComponentInfo.cs`（组件信息）
 - [ ] 创建 `AssetInfo.cs`（资产信息）
 
 ---
@@ -131,20 +131,20 @@
 
 ### 6.1 MCP Control Panel
 
-- [ ] 创建 `McpControlPanel.cs`（EditorWindow）
-  - [ ] 菜单项 `Tools/Unity MCP/Control Panel`
-  - [ ] 服务状态显示（运行中/已停止）
-  - [ ] 命名管道名称显示
-  - [ ] MCP Server 连接状态显示
-  - [ ] 启动/停止服务按钮
-  - [ ] 通信日志区域
-  - [ ] 清空日志按钮
+- [x] 创建 `McpControlPanel.cs`（EditorWindow）
+  - [x] 菜单项 `Tools/Unity MCP/Control Panel`
+  - [x] 服务状态显示（运行中/已停止）
+  - [x] 命名管道名称显示
+  - [x] MCP Server 连接状态显示
+  - [x] 启动/停止服务按钮
+  - [x] 通信日志区域
+  - [x] 清空日志按钮
 
 ### 6.2 事件订阅
 
-- [ ] 订阅 `McpService` 事件
-- [ ] UI 状态同步
-- [ ] 日志添加逻辑
+- [x] 订阅 `McpService` 事件
+- [x] UI 状态同步
+- [x] 日志添加逻辑
 
 ---
 
@@ -152,9 +152,9 @@
 
 ### 7.1 场景路径工具
 
-- [ ] 创建 `ScenePathUtil.cs`
-  - [ ] `GetGameObject(path)` - 根据路径获取物体
-  - [ ] `GetPath(gameObject)` - 获取物体路径
+- [x] 创建 `ScenePathUtil.cs`
+  - [x] `GetGameObject(path)` - 根据路径获取物体
+  - [x] `GetPath(gameObject)` - 获取物体路径
 
 ### 7.2 日志工具
 
@@ -175,8 +175,10 @@
 
 ## 当前优先级
 
-1. **包结构搭建** → 2. **核心模块** → 3. **通信层** → 6. **UI 层**
+1. ~~包结构搭建~~ → ~~核心模块~~ → ~~通信层~~ → ~~UI 层~~
 2. 完成基础设施后，再实现命令处理
+
+**下一步**：实现场景命令（`ls`, `cat`, `find`）
 
 ---
 
