@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using UnityMcp.Editor.Commands;
-using UnityMcp.Editor.Commands.ScriptExecutor;
+using UnityMcp.ScriptExecutor;
 using UnityMcp.Editor.Communication.Protocol;
 using UnityEngine;
 

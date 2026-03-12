@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor
+namespace UnityMcp.ScriptExecutor
 {
     /// <summary>
     /// 词法分析器

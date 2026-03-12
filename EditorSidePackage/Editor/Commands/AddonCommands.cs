@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityMcp.Editor.Commands.ScriptExecutor;
-using UnityMcp.Editor.Commands.ScriptExecutor.Models;
+using UnityMcp.ScriptExecutor;
+using UnityMcp.ScriptExecutor.Models;
 using Newtonsoft.Json.Linq;
 
 namespace UnityMcp.Editor.Commands

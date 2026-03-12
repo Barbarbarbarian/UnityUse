@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor.Ast
+namespace UnityMcp.ScriptExecutor.Ast
 {
     /// <summary>
     /// 语句基类

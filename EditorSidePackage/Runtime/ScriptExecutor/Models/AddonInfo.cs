@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor.Models
+namespace UnityMcp.ScriptExecutor.Models
 {
     /// <summary>
     /// 插件参数定义

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
 using UnityEngine;
-using UnityMcp.Editor.Commands.ScriptExecutor.Models;
+using UnityMcp.ScriptExecutor.Models;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor
+namespace UnityMcp.ScriptExecutor
 {
     /// <summary>
     /// MCP Addon 加载器

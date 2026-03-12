@@ -1,6 +1,6 @@
 using NUnit.Framework;
-using UnityMcp.Editor.Commands.ScriptExecutor;
-using UnityMcp.Editor.Commands.ScriptExecutor.Ast;
+using UnityMcp.ScriptExecutor;
+using UnityMcp.ScriptExecutor.Ast;
 
 namespace UnityMcp.Editor.Tests
 {

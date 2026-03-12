@@ -3,11 +3,10 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
-using UnityEditor;
-using UnityMcp.Editor.Commands.ScriptExecutor.Ast;
-using UnityMcp.Editor.Commands.ScriptExecutor.Models;
+using UnityMcp.ScriptExecutor.Ast;
+using UnityMcp.ScriptExecutor.Models;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor
+namespace UnityMcp.ScriptExecutor
 {
     /// <summary>
     /// 执行引擎
@@ -848,7 +847,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             foreach (var line in lines)
             {
                 // 只过滤掉解释器内部的调用栈帧
-                if (line.Contains("UnityMcp.Editor.Commands.ScriptExecutor"))
+                if (line.Contains("UnityMcp.ScriptExecutor"))
                     continue;
                 filtered.Add(line);
             }

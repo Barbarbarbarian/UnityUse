@@ -2,10 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
-using UnityEditor;
-using UnityMcp.Editor.Commands.ScriptExecutor.Models;
+using UnityMcp.ScriptExecutor.Models;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor
+namespace UnityMcp.ScriptExecutor
 {
     /// <summary>
     /// 内置函数和变量注册
@@ -17,13 +16,18 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         /// </summary>
         public static void RegisterVariables(ExecutionContext context)
         {
-            // 获取当前选中物体
-            var selectedObject = Selection.activeGameObject;
+#if UNITY_EDITOR
+            // 编辑器模式：获取当前选中物体
+            var selectedObject = UnityEditor.Selection.activeGameObject;
+            context.BuiltinVariables["Selection"] = new SelectionWrapper();
+#else
+            // 运行时模式：无选中物体
+            GameObject selectedObject = null;
+#endif
 
             // 预定义变量
             context.BuiltinVariables["transform"] = selectedObject?.transform;
             context.BuiltinVariables["gameObject"] = selectedObject;
-            context.BuiltinVariables["Selection"] = new SelectionWrapper();
             context.BuiltinVariables["Time"] = new TimeWrapper();
             context.BuiltinVariables["Debug"] = new DebugWrapper(context);
             context.BuiltinVariables["Input"] = new InputWrapper();
@@ -224,20 +228,22 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
 
     #region Wrapper Classes
 
+#if UNITY_EDITOR
     /// <summary>
-    /// Selection 包装器
+    /// Selection 包装器（仅编辑器模式）
     /// </summary>
     public class SelectionWrapper
     {
-        public GameObject activeGameObject => Selection.activeGameObject;
-        public GameObject[] gameObjects => Selection.gameObjects;
-        public UnityEngine.Object activeObject => Selection.activeObject;
+        public GameObject activeGameObject => UnityEditor.Selection.activeGameObject;
+        public GameObject[] gameObjects => UnityEditor.Selection.gameObjects;
+        public UnityEngine.Object activeObject => UnityEditor.Selection.activeObject;
 
         public void SetActive(GameObject go)
         {
-            Selection.activeGameObject = go;
+            UnityEditor.Selection.activeGameObject = go;
         }
     }
+#endif
 
     /// <summary>
     /// Time 包装器

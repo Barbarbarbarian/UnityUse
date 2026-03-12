@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor
+namespace UnityMcp.ScriptExecutor
 {
     /// <summary>
     /// 反射辅助工具
@@ -20,7 +20,9 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             "UnityEngine.UI",
             "UnityEngine.AI",
             "TMPro",
+#if UNITY_EDITOR
             "UnityEditor",
+#endif
             "System.Collections.Generic",
             "System"
         };

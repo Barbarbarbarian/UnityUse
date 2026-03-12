@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using UnityMcp.Editor.Commands.ScriptExecutor.Ast;
+using UnityMcp.ScriptExecutor.Ast;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor
+namespace UnityMcp.ScriptExecutor
 {
     /// <summary>
     /// 语法分析器

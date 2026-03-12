@@ -1,7 +1,9 @@
 {
     "name": "UnityMcp.Editor",
     "rootNamespace": "UnityMcp.Editor",
-    "references": [],
+    "references": [
+        "GUID:1d5859584175a0f4ebfb7d17eb7a7019"
+    ],
     "includePlatforms": [
         "Editor"
     ],

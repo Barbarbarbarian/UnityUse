@@ -4,7 +4,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
-using UnityMcp.Editor.Commands.ScriptExecutor;
+using UnityMcp.ScriptExecutor;
 
 namespace UnityMcp.Editor.UI
 {

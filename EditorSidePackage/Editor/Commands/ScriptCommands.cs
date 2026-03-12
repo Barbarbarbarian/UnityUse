@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
-using UnityMcp.Editor.Commands.ScriptExecutor.Ast;
-using UnityMcp.Editor.Commands.ScriptExecutor.Models;
+using UnityMcp.ScriptExecutor.Ast;
+using UnityMcp.ScriptExecutor.Models;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor
+namespace UnityMcp.ScriptExecutor
 {
     /// <summary>
     /// 脚本执行命令入口

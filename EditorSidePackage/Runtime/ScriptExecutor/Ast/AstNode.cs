@@ -1,6 +1,6 @@
 using System;
 
-namespace UnityMcp.Editor.Commands.ScriptExecutor.Ast
+namespace UnityMcp.ScriptExecutor.Ast
 {
     /// <summary>
     /// AST 节点基类
