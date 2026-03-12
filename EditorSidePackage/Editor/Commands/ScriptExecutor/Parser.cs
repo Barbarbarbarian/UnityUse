@@ -174,8 +174,9 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             }
 
             Statement initializer = null;
-            if (Match(TokenType.Var) || Match(TokenType.Int) || Match(TokenType.Float))
+            if (Check(TokenType.Var) || Check(TokenType.Int) || Check(TokenType.Float))
             {
+                Advance(); // 消费类型关键字
                 initializer = ParseVarDeclaration();
             }
             else if (!Check(TokenType.Semicolon))

@@ -238,12 +238,12 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             if (IsAtEnd() || Peek() != '"')
             {
                 // 未闭合的字符串
-                AddToken(TokenType.String, startLine, startColumn, sb.ToString());
+                AddToken(TokenType.StringLiteral, startLine, startColumn, sb.ToString());
             }
             else
             {
                 Advance(); // 闭合引号
-                AddToken(TokenType.String, startLine, startColumn, sb.ToString());
+                AddToken(TokenType.StringLiteral, startLine, startColumn, sb.ToString());
             }
         }
 

@@ -10,7 +10,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         // 标识符和字面量
         Identifier,     // 变量名、类型名、方法名
         Number,         // 整数或浮点数
-        String,         // 字符串字面量
+        StringLiteral,  // 字符串字面量 "..."
         Boolean,        // true, false
         Null,           // null
 
@@ -18,7 +18,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         Var,            // var
         Int,            // int
         Float,          // float
-        String,         // string
+        StringKeyword,  // string (类型关键字)
         Bool,           // bool
         If,             // if
         Else,           // else
@@ -76,7 +76,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 { "var", TokenType.Var },
                 { "int", TokenType.Int },
                 { "float", TokenType.Float },
-                { "string", TokenType.String },
+                { "string", TokenType.StringKeyword },
                 { "bool", TokenType.Bool },
                 { "if", TokenType.If },
                 { "else", TokenType.Else },

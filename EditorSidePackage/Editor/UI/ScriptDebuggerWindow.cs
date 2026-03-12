@@ -206,15 +206,84 @@ namespace UnityMcp.Editor.UI
                 {
                     _scriptContent = File.ReadAllText(path);
                     _currentFilePath = path;
-                    _lastResult = $"已加载脚本: {path}";
-                    _lastSuccess = true;
+
+                    // 加载后立即验证
+                    var validationResult = ValidateScript();
+                    if (validationResult.IsValid)
+                    {
+                        _lastResult = $"已加载脚本: {path}\n验证通过";
+                        _lastSuccess = true;
+                        Debug.Log($"[MCP Script Debugger] 脚本验证通过: {path}");
+                    }
+                    else
+                    {
+                        _lastResult = $"已加载脚本: {path}\n验证失败:\n{validationResult.Error}";
+                        _lastSuccess = false;
+                        Debug.LogError($"[MCP Script Debugger] 脚本验证失败:\n{validationResult.Error}");
+                    }
                 }
                 catch (Exception ex)
                 {
                     _lastResult = $"加载失败: {ex.Message}";
                     _lastSuccess = false;
+                    Debug.LogError($"[MCP Script Debugger] 加载失败: {ex.Message}");
                 }
             }
+        }
+
+        private ValidationResult ValidateScript()
+        {
+            if (string.IsNullOrWhiteSpace(_scriptContent))
+            {
+                return new ValidationResult { IsValid = true };
+            }
+
+            try
+            {
+                // 1. 词法分析
+                var lexer = new Lexer(_scriptContent);
+                var tokens = lexer.Tokenize();
+
+                // 2. 语法分析
+                var parser = new Parser(tokens);
+                var program = parser.Parse();
+
+                // 3. 安全检查
+                var safetyChecker = new SafetyChecker();
+                safetyChecker.Check(program);
+
+                return new ValidationResult { IsValid = true };
+            }
+            catch (ScriptParseException ex)
+            {
+                return new ValidationResult
+                {
+                    IsValid = false,
+                    Error = $"语法错误 (Line {ex.Line}, Col {ex.Column}): {ex.Message}"
+                };
+            }
+            catch (ScriptSafetyException ex)
+            {
+                return new ValidationResult
+                {
+                    IsValid = false,
+                    Error = $"安全检查 (Line {ex.Line}, Col {ex.Column}): {ex.Message}"
+                };
+            }
+            catch (Exception ex)
+            {
+                return new ValidationResult
+                {
+                    IsValid = false,
+                    Error = $"验证错误: {ex.Message}"
+                };
+            }
+        }
+
+        private class ValidationResult
+        {
+            public bool IsValid;
+            public string Error;
         }
 
         private void SaveScript()
@@ -285,6 +354,7 @@ namespace UnityMcp.Editor.UI
             {
                 _lastResult = "脚本内容为空";
                 _lastSuccess = false;
+                Debug.LogWarning("[MCP Script Debugger] 脚本内容为空");
                 return;
             }
 
@@ -297,17 +367,20 @@ namespace UnityMcp.Editor.UI
                 {
                     _lastSuccess = true;
                     _lastResult = FormatSuccessResult(result);
+                    Debug.Log($"[MCP Script Debugger] 执行成功\n{_lastResult}");
                 }
                 else
                 {
                     _lastSuccess = false;
                     _lastResult = $"错误: {result.error}";
+                    Debug.LogError($"[MCP Script Debugger] 执行失败:\n{result.error}");
                 }
             }
             catch (Exception ex)
             {
                 _lastSuccess = false;
                 _lastResult = $"执行异常: {ex.Message}";
+                Debug.LogError($"[MCP Script Debugger] 执行异常: {ex.Message}");
             }
         }
 
