@@ -193,13 +193,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             Statement iterator = null;
             if (!Check(TokenType.RightParen))
             {
-                var iterExpr = ParseExpression();
-                iterator = new ExpressionStatement
-                {
-                    Line = iterExpr.Line,
-                    Column = iterExpr.Column,
-                    Expression = iterExpr
-                };
+                iterator = ParseExpressionOrAssignmentStatement();
             }
 
             if (!Match(TokenType.RightParen))
