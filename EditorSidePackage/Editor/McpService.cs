@@ -32,6 +32,11 @@ namespace UnityMcp.Editor
         /// </summary>
         public bool IsConnected => _pipeServer?.IsConnected ?? false;
 
+        /// <summary>
+        /// 是否启用通信日志
+        /// </summary>
+        public bool EnableCommunicationLogs { get; set; } = true;
+
         private INamedPipeServer? _pipeServer;
         private CommandHandler? _commandHandler;
 
@@ -143,7 +148,10 @@ namespace UnityMcp.Editor
 
             _pipeServer.OnMessageReceived += (message) =>
             {
-                Debug.Log($"{LogPrefix} Received: {message}");
+                if (EnableCommunicationLogs)
+                {
+                    Debug.Log($"{LogPrefix} Received: {message}");
+                }
                 OnMessageReceived?.Invoke(message);
                 HandleMessage(message);
             };
@@ -191,7 +199,10 @@ namespace UnityMcp.Editor
             if (_pipeServer == null || !_pipeServer.IsConnected) return;
 
             _pipeServer.SendMessage(message);
-            Debug.Log($"{LogPrefix} Sent: {message}");
+            if (EnableCommunicationLogs)
+            {
+                Debug.Log($"{LogPrefix} Sent: {message}");
+            }
             OnMessageSent?.Invoke(message);
         }
     }

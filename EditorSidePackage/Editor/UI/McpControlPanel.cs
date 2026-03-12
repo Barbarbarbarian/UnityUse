@@ -21,6 +21,9 @@ namespace UnityMcp.Editor.UI
         private bool _clientConnected;
         private string _pipeName = "";
 
+        // 设置
+        private bool _enableCommunicationLogs = true;
+
         // 样式
         private GUIStyle? _statusLabelStyle;
         private GUIStyle? _logAreaStyle;
@@ -39,6 +42,7 @@ namespace UnityMcp.Editor.UI
             _pipeName = service.PipeName;
             _serviceRunning = service.IsRunning;
             _clientConnected = service.IsConnected;
+            _enableCommunicationLogs = service.EnableCommunicationLogs;
 
             // 订阅事件
             service.OnServiceStarted += OnServiceStarted;
@@ -158,6 +162,17 @@ namespace UnityMcp.Editor.UI
             }
 
             GUI.enabled = true;
+
+            GUILayout.FlexibleSpace();
+
+            // 通信日志开关
+            var newLogState = EditorGUILayout.ToggleLeft("通信日志", _enableCommunicationLogs, GUILayout.Width(80));
+            if (newLogState != _enableCommunicationLogs)
+            {
+                _enableCommunicationLogs = newLogState;
+                McpService.Instance.EnableCommunicationLogs = _enableCommunicationLogs;
+            }
+
             EditorGUILayout.EndHorizontal();
         }
 
