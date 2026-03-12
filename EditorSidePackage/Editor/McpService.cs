@@ -97,6 +97,9 @@ namespace UnityMcp.Editor
             _commandHandler.RegisterCommand("find_objects", SceneCommands.FindObjects);
             _commandHandler.RegisterCommand("create_game_object", SceneCommands.CreateGameObject);
             _commandHandler.RegisterCommand("add_component", SceneCommands.AddComponent);
+
+            // 日志命令
+            _commandHandler.RegisterCommand("get_logs", LogCommands.GetLogs);
         }
 
         private object HandlePing(string? parametersJson)

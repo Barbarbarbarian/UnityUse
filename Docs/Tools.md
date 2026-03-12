@@ -20,11 +20,11 @@
   - [find_objects](#find_objects)
   - [create_game_object](#create_game_object)
   - [add_component](#add_component)
+- [日志](#日志)
+  - [get_logs](#get_logs)
 - [资产管理](#资产管理)
   - [get_asset_thumbnail](#get_asset_thumbnail)
   - [add_prefab](#add_prefab)
-- [日志](#日志)
-  - [log](#log)
 
 ---
 
@@ -381,10 +381,54 @@ add_component(path: "/Player", component_type: "PlayerController")
 
 // 添加自定义脚本（指定命名空间）
 add_component(
-  path: "/Enemy",
+  path: "Enemy",
   component_type: "EnemyAI",
   component_namespace: "MyGame.Enemies"
 )
+```
+
+---
+
+### get_logs
+
+获取 Unity Console 日志。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `count` | int | 否 | 返回的最大日志数量。默认为 50 |
+| `level` | string | 否 | 日志级别过滤：`all`/`error`/`warning`/`log`。默认为 `all` |
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "logs": [
+    {
+      "timestamp": "2024-01-15T10:30:00Z",
+      "level": "warning",
+      "message": "Material uses unsupported shader",
+      "stack_trace": "at UnityEngine.Material..."
+    }
+  ],
+  "count": 1
+}
+```
+
+> **注意**：Error 和 Exception 级别的日志会包含 `stack_trace` 字段。
+
+#### 示例
+```
+// 获取最近 100 条日志
+get_logs(count: 100)
+
+// 只获取错误日志
+get_logs(level: "error")
+
+// 获取最近 20 条警告
+get_logs(count: 20, level: "warning")
 ```
 
 ---

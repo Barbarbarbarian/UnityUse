@@ -106,7 +106,8 @@
   - [x] `get_object` - 获取物体详情
   - [x] `find_objects` - 搜索场景物体
   - [x] `create_game_object` - 创建新物体
-  - [x] `add_component` - 添加组件
+  - [x] `add_component` - 添加组件（支持任意 MonoBehaviour，命名空间搜索）
+  - [x] 路径格式统一为不带前导斜杠
 
 ### 4.3 资产命令
 
@@ -114,10 +115,12 @@
   - [ ] `get_asset_thumbnail` - 获取缩略图
   - [ ] `add_prefab` - 实例化 Prefab
 
-### 4.4 其他命令
+### 4.4 日志命令
 
-- [ ] 创建 `EditorCommands.cs`
-  - [ ] `log` - 获取日志
+- [x] 创建 `LogCommands.cs`
+  - [x] `get_logs` - 获取 Unity Console 日志
+  - [x] 支持 Error/Exception 级别包含 StackTrace
+  - [x] `[InitializeOnLoad]` 确保 Editor 启动时注册日志回调
 
 ---
 
@@ -181,7 +184,79 @@
 2. ~~场景命令~~（`ls`, `cat`, `find`）
 3. 完成基础设施后，再实现命令处理
 
-**下一步**：实现资产命令（`get_asset_thumbnail`, `add_prefab`）
+**下一步**:
+1. 实现资产命令（`get_asset_thumbnail`, `add_prefab`）
+2. 实现 Script Executor 模块（脚本执行器）
+
+---
+
+## 9. Script Executor 模块
+
+### 9.1 概述
+
+脚本执行器允许 AI Agent 通过 C# 风格语法操作 Unity 场景，使用反射而非动态编译，避免触发 AppDomain 重载。
+
+> **设计文档**: [Docs/ScriptExecutor/DESIGN.md](Docs/ScriptExecutor/DESIGN.md)
+
+### 9.2 实现任务
+
+- [ ] 创建词法分析器 (`Lexer.cs`)
+  - Token 类型定义
+  - 字符串转 Token 流
+
+- [ ] 创建语法分析器 (`Parser.cs`)
+  - AST 节点定义
+  - 语法树构建
+
+- [ ] 创建执行引擎 (`Executor.cs`)
+  - 变量作用域管理
+  - 表达式求值
+  - 方法调用
+
+- [ ] 创建安全检查器 (`SafetyChecker.cs`)
+  - 危险操作黑名单
+  - 资源限制检查
+
+- [ ] 创建内置函数库 (`BuiltinFunctions.cs`)
+  - 常用 Unity API 封装
+  - 预定义变量
+
+- [ ] 创建命令入口 (`ScriptCommands.cs`)
+  - `execute_script` 命令
+  - 结果序列化
+
+### 9.3 支持的语法
+
+```csharp
+// 变量声明
+var cube = new GameObject("Cube");
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+
+// 属性访问
+transform.position
+cube.transform.position.x
+
+// 属性赋值
+cube.transform.position = new Vector3(0, 5, 0);
+
+// 方法调用
+SetActive(true);
+AddComponent<Rigidbody>();
+GetComponent<Rigidbody>().mass = 10f;
+
+// 控制流
+if (cube != null) {
+    cube.SetActive(true);
+}
+```
+
+### 9.4 安全限制
+
+- 禁止文件操作
+- 禁止网络操作
+- 禁止进程操作
+- 执行超时限制
+- 资源创建限制
 
 ---
 

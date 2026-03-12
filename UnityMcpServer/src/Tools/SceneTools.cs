@@ -233,4 +233,39 @@ public class SceneTools
             return JsonSerializer.Serialize(errorResponse);
         }
     }
+
+    [McpServerTool, Description("获取 Unity Console 日志。参数 count 为返回的最大日志数量（默认 50），level 为日志级别过滤（all/error/warning/log，默认 all）。")]
+    public async Task<string> GetLogs(int count = 50, string level = "all")
+    {
+        Logger.Debug($"GetLogs called, count={count}, level={level}");
+
+        if (!_connection.IsConnected)
+        {
+            var errorResponse = new GetLogsResponse { Error = "Not connected to Unity. Use 'connect' first." };
+            return JsonSerializer.Serialize(errorResponse);
+        }
+
+        try
+        {
+            var parameters = new GetLogsParameters
+            {
+                Count = count,
+                Level = level
+            };
+
+            var response = await _connection.SendCommandAsync("get_logs", parameters);
+            if (response == null)
+            {
+                return JsonSerializer.Serialize(new GetLogsResponse { Error = "No response from Unity" });
+            }
+
+            return response;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("GetLogs failed", ex);
+            var errorResponse = new GetLogsResponse { Error = ex.Message };
+            return JsonSerializer.Serialize(errorResponse);
+        }
+    }
 }

@@ -76,7 +76,7 @@
 
 ## 第四阶段：扩展工具
 
-- [ ] 实现 `log` 工具（获取 Unity 日志）
+- [x] 实现 `get_logs` 工具（获取 Unity 日志）
 - [ ] 实现 `get_asset_thumbnail` 工具
 - [ ] 实现 `add_prefab` 工具
 

@@ -87,8 +87,9 @@
   - [x] `find_objects` - 搜索场景物体
   - [x] `create_game_object` - 创建新物体
   - [x] `add_component` - 添加组件（支持任意 MonoBehaviour，命名空间搜索）
+  - [x] `get_logs` - 获取 Unity Console 日志
   - [x] 依赖注入 `IConnectionManager`
-  - [ ] 路径格式支持带/不带前导斜杠
+  - [x] 路径格式统一为不带前导斜杠
 
 ### 3.3 资产工具
 
@@ -98,8 +99,9 @@
 
 ### 3.4 日志工具
 
-- [ ] 创建 `LogTools.cs`
-  - [ ] `log` - 获取 Unity 日志
+- [x] 在 `SceneTools.cs` 中添加 `GetLogs` 工具
+  - [x] `get_logs` - 获取 Unity Console 日志
+  - [x] 支持 count、level 参数过滤
 
 ---
 

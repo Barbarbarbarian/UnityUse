@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEditor;
+using UnityMcp.Editor;
+
+namespace UnityMcp.Editor.Commands {
+	/// <summary>
+	/// 日志命令处理器
+	/// </summary>
+	[InitializeOnLoad]
+	public static class LogCommands {
+		// 日志缓存
+		private static readonly List<LogEntry> _logHistory = new List<LogEntry>();
+		private static readonly object _lock = new object();
+
+		// 静态构造函数
+		static LogCommands() {
+			// 注册日志回调
+			Application.logMessageReceived += OnLogMessageReceived;
+		}
+
+		/// <summary>
+		/// 获取 Unity Console 日志
+		/// </summary>
+		public static GetLogsResult GetLogs(string? parametersJson) {
+			var count = 50;
+			var level = "all";
+			string? since = null;
+
+			if (!string.IsNullOrEmpty(parametersJson)) {
+				try {
+					var parsed = JsonUtility.FromJson<GetLogsParams>(parametersJson);
+					if (parsed != null) {
+						if (parsed.count > 0) count = Math.Min(parsed.count, 500);
+						if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
+						if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
+					}
+				}
+				catch {
+					// 解析参数失败，使用默认值
+				}
+			}
+
+			var result = new GetLogsResult { success = true };
+
+			try {
+				// 获取缓存的日志
+				lock (_lock) {
+					var logs = new List<LogEntry>();
+
+					// 过滤日志
+					foreach (var entry in _logHistory) {
+						// 过滤级别
+						if (level != "all" && !entry.level.Equals(level, StringComparison.OrdinalIgnoreCase)) {
+							continue;
+						}
+
+						// 过滤时间
+						if (!string.IsNullOrEmpty(since)) {
+							if (DateTime.TryParse(since, out var sinceTime)) {
+								if (DateTime.TryParse(entry.timestamp, out var entryTime)) {
+									if (entryTime < sinceTime) {
+										continue;
+									}
+								}
+							}
+						}
+
+						logs.Add(entry);
+
+						if (logs.Count >= count) break;
+					}
+
+					result.logs = logs;
+					result.count = logs.Count;
+				}
+			}
+			catch (Exception ex) {
+				result.success = false;
+				result.error = ex.Message;
+			}
+
+			return result;
+		}
+
+		/// <summary>
+		/// 清空日志缓存
+		/// </summary>
+		public static void ClearLogs() {
+			lock (_lock) {
+				_logHistory.Clear();
+			}
+		}
+
+		/// <summary>
+		/// 日志回调
+		/// </summary>
+		private static void OnLogMessageReceived(string condition, string stackTrace, LogType type) {
+			lock (_lock) {
+				var entry = new LogEntry {
+					timestamp = DateTime.Now.ToString("o"),
+					level = type.ToString(),
+					message = condition
+				};
+
+				// Error 和 Exception 级别加入 StackTrace
+				if (type == LogType.Error || type == LogType.Exception) {
+					entry.stack_trace = stackTrace;
+				}
+
+				_logHistory.Add(entry);
+
+				// 限制缓存大小
+				while (_logHistory.Count > 1000) {
+					_logHistory.RemoveAt(0);
+				}
+			}
+		}
+
+		#region Models
+
+		[Serializable]
+		public class GetLogsParams {
+			public int count = 50;
+			public string level = "all";
+			public string? since;
+		}
+
+		[Serializable]
+		public class GetLogsResult {
+			public bool success;
+			public List<LogEntry> logs = new();
+			public int count;
+			public string? error;
+		}
+
+		[Serializable]
+		public class LogEntry {
+			public string timestamp;
+			public string level;
+			public string message;
+			public string? stack_trace;
+		}
+
+		#endregion
+	}
+}
