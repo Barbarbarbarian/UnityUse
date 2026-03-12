@@ -22,7 +22,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         private static readonly Regex CategoryRegex = new(@"@category\s+(.+)", RegexOptions.Compiled);
         private static readonly Regex ReturnsRegex = new(@"@returns\s+(.+)", RegexOptions.Compiled);
         private static readonly Regex ParamRegex = new(
-            @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*([^\s""]+|\{[^}]+\}|""[^""]*""))?(?:\s*""([^""]*)"")?",
+            @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*(\{[^}]+\}|""[^""]*""|[^\s""]+))?(?:\s*""([^""]*)"")?",
             RegexOptions.Compiled);
 
         private static bool _loaded = false;

@@ -68,7 +68,7 @@ namespace UnityMcp.Editor.UI
         private static readonly Regex CategoryRegex = new(@"@category\s+(.+)", RegexOptions.Compiled);
         private static readonly Regex ReturnsRegex = new(@"@returns\s+(.+)", RegexOptions.Compiled);
         private static readonly Regex ParamRegex = new(
-            @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*([^\s""]+|\{[^}]+\}|""[^""]*""))?(?:\s*""([^""]*)"")?",
+            @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*(\{[^}]+\}|""[^""]*""|[^\s""]+))?(?:\s*""([^""]*)"")?",
             RegexOptions.Compiled);
 
         [MenuItem(MenuPath)]
@@ -710,8 +710,10 @@ namespace UnityMcp.Editor.UI
                 return type switch
                 {
                     "int" => "0",
-                    "float" => "0.0",
+                    "float" => "0.0f",
                     "bool" => "false",
+                    "Vector2" => "new Vector2(0, 0)",
+                    "Vector3" => "new Vector3(0, 0, 0)",
                     _ => "\"\""
                 };
             }
@@ -720,8 +722,48 @@ namespace UnityMcp.Editor.UI
             {
                 "int" => value,
                 "float" => value.EndsWith("f") ? value : value + "f",
-                "bool" => value,
+                "bool" => value.ToLower(),
+                "Vector2" => ParseVectorToScript(value, 2),
+                "Vector3" => ParseVectorToScript(value, 3),
                 _ => $"\"{EscapeJsonString(value)}\""
+            };
+        }
+
+        /// <summary>
+        /// 将 {x:0, y:1, z:2} 格式转换为 new Vector3(0, 1, 2)
+        /// </summary>
+        private static string ParseVectorToScript(string value, int dimensions)
+        {
+            // 移除花括号
+            value = value.Trim().TrimStart('{').TrimEnd('}');
+
+            // 尝试解析 x, y, z 值
+            float x = 0, y = 0, z = 0;
+            var parts = value.Split(',');
+
+            foreach (var part in parts)
+            {
+                var kv = part.Trim().Split(':');
+                if (kv.Length == 2)
+                {
+                    var key = kv[0].Trim().ToLower();
+                    var val = kv[1].Trim();
+                    if (float.TryParse(val, out var num))
+                    {
+                        switch (key)
+                        {
+                            case "x": x = num; break;
+                            case "y": y = num; break;
+                            case "z": z = num; break;
+                        }
+                    }
+                }
+            }
+
+            return dimensions switch
+            {
+                2 => $"new Vector2({x}f, {y}f)",
+                _ => $"new Vector3({x}f, {y}f, {z}f)"
             };
         }
 
