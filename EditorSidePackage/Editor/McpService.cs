@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using UnityMcp.Editor.Commands;
+using UnityMcp.Editor.Commands.ScriptExecutor;
 using UnityMcp.Editor.Communication.Protocol;
 using UnityEngine;
 
@@ -100,6 +101,9 @@ namespace UnityMcp.Editor
 
             // 日志命令
             _commandHandler.RegisterCommand("get_logs", LogCommands.GetLogs);
+
+            // 脚本执行命令
+            _commandHandler.RegisterCommand("execute_script", ScriptCommands.ExecuteScript);
         }
 
         private object HandlePing(string? parametersJson)

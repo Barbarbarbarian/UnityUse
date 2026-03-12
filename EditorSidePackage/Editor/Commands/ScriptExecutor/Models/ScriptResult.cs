@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityMcp.Editor.Commands.ScriptExecutor.Models
+{
+    /// <summary>
+    /// 脚本执行结果
+    /// </summary>
+    [Serializable]
+    public class ScriptResult
+    {
+        /// <summary>
+        /// 是否成功
+        /// </summary>
+        public bool success;
+
+        /// <summary>
+        /// 结果数据（成功时）
+        /// </summary>
+        public ScriptResultData? result;
+
+        /// <summary>
+        /// 错误信息（失败时）
+        /// </summary>
+        public ScriptError? error;
+
+        public static ScriptResult Success(ScriptResultData data)
+        {
+            return new ScriptResult { success = true, result = data };
+        }
+
+        public static ScriptResult Fail(ScriptError error)
+        {
+            return new ScriptResult { success = false, error = error };
+        }
+
+        public static ScriptResult Fail(int line, int column, string message, string code = null)
+        {
+            return new ScriptResult
+            {
+                success = false,
+                error = new ScriptError
+                {
+                    line = line,
+                    column = column,
+                    message = message,
+                    code = code
+                }
+            };
+        }
+    }
+
+    /// <summary>
+    /// 脚本执行结果数据
+    /// </summary>
+    [Serializable]
+    public class ScriptResultData
+    {
+        /// <summary>
+        /// 结果消息
+        /// </summary>
+        public string message;
+
+        /// <summary>
+        /// 创建/修改的对象列表
+        /// </summary>
+        public List<ScriptObjectInfo> objects = new List<ScriptObjectInfo>();
+
+        /// <summary>
+        /// 输出行（用于调试）
+        /// </summary>
+        public List<string> output = new List<string>();
+
+        /// <summary>
+        /// 返回值（最后一个表达式的值）
+        /// </summary>
+        public object return_value;
+    }
+
+    /// <summary>
+    /// 脚本对象信息
+    /// </summary>
+    [Serializable]
+    public class ScriptObjectInfo
+    {
+        public string name;
+        public string path;
+        public int instance_id;
+    }
+
+    /// <summary>
+    /// 脚本错误信息
+    /// </summary>
+    [Serializable]
+    public class ScriptError
+    {
+        /// <summary>
+        /// 错误行号
+        /// </summary>
+        public int line;
+
+        /// <summary>
+        /// 错误列号
+        /// </summary>
+        public int column;
+
+        /// <summary>
+        /// 错误消息
+        /// </summary>
+        public string message;
+
+        /// <summary>
+        /// 相关代码片段
+        /// </summary>
+        public string code;
+
+        /// <summary>
+        /// 错误阶段（lexer, parser, executor）
+        /// </summary>
+        public string phase;
+    }
+
+    /// <summary>
+    /// 执行上下文（内部使用）
+    /// </summary>
+    public class ExecutionContext
+    {
+        /// <summary>
+        /// 变量作用域
+        /// </summary>
+        public Dictionary<string, object> Variables { get; } = new Dictionary<string, object>();
+
+        /// <summary>
+        /// 预定义变量
+        /// </summary>
+        public Dictionary<string, object> BuiltinVariables { get; } = new Dictionary<string, object>();
+
+        /// <summary>
+        /// 结果数据
+        /// </summary>
+        public ScriptResultData Result { get; } = new ScriptResultData();
+
+        /// <summary>
+        /// 是否已超时
+        /// </summary>
+        public bool IsTimeout { get; set; }
+
+        /// <summary>
+        /// 开始时间
+        /// </summary>
+        public DateTime StartTime { get; set; }
+
+        /// <summary>
+        /// 超时时间（毫秒）
+        /// </summary>
+        public int TimeoutMs { get; set; } = 5000;
+
+        /// <summary>
+        /// 循环计数器
+        /// </summary>
+        public int LoopCount { get; set; }
+
+        /// <summary>
+        /// 最大循环次数
+        /// </summary>
+        public int MaxLoopCount { get; set; } = 10000;
+
+        /// <summary>
+        /// 对象创建计数
+        /// </summary>
+        public int ObjectCreateCount { get; set; }
+
+        /// <summary>
+        /// 最大对象创建数
+        /// </summary>
+        public int MaxObjectCreateCount { get; set; } = 100;
+
+        /// <summary>
+        /// 上下文物体路径（可选）
+        /// </summary>
+        public string ContextObjectPath { get; set; }
+
+        /// <summary>
+        /// 检查是否超时
+        /// </summary>
+        public bool CheckTimeout()
+        {
+            if (IsTimeout) return true;
+            if ((DateTime.Now - StartTime).TotalMilliseconds > TimeoutMs)
+            {
+                IsTimeout = true;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 检查循环限制
+        /// </summary>
+        public bool CheckLoopLimit()
+        {
+            LoopCount++;
+            return LoopCount > MaxLoopCount;
+        }
+
+        /// <summary>
+        /// 检查对象创建限制
+        /// </summary>
+        public bool CheckObjectCreateLimit()
+        {
+            ObjectCreateCount++;
+            return ObjectCreateCount > MaxObjectCreateCount;
+        }
+    }
+}

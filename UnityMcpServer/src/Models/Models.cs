@@ -257,3 +257,45 @@ public class LogEntry
     public string? Message { get; set; }
     public string? StackTrace { get; set; }
 }
+
+/// <summary>
+/// 执行脚本参数
+/// </summary>
+public class ExecuteScriptParameters
+{
+    public string? Script { get; set; }
+    public string? ContextObjectPath { get; set; }
+}
+
+/// <summary>
+/// 执行脚本响应
+/// </summary>
+public class ExecuteScriptResponse
+{
+    public bool Success { get; set; }
+    public ExecuteScriptResultData? Result { get; set; }
+    public List<ScriptObjectInfo>? Objects { get; set; }
+    public List<string>? Output { get; set; }
+    public string? Error { get; set; }
+}
+
+/// <summary>
+/// 执行脚本结果数据
+/// </summary>
+public class ExecuteScriptResultData
+{
+    public string? Message { get; set; }
+    public List<ScriptObjectInfo>? Objects { get; set; }
+    public List<string>? Output { get; set; }
+    public object? ReturnValue { get; set; }
+}
+
+/// <summary>
+/// 脚本对象信息
+/// </summary>
+public class ScriptObjectInfo
+{
+    public string? Name { get; set; }
+    public string? Path { get; set; }
+    public int InstanceId { get; set; }
+}

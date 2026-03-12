@@ -105,12 +105,12 @@
 
 ### 3.5 脚本工具
 
-- [ ] 创建 `ScriptTools.cs`
-  - [ ] `execute_script` - 执行 C# 风格脚本
-  - [ ] 依赖注入 `IConnectionManager`
-- [ ] 更新 `Models.cs`
-  - [ ] `ExecuteScriptParameters` - 脚本执行参数
-  - [ ] `ExecuteScriptResponse` - 脚本执行响应
+- [x] 创建 `ScriptTools.cs`
+  - [x] `execute_script` - 执行 C# 风格脚本
+  - [x] 依赖注入 `IConnectionManager`
+- [x] 更新 `Models.cs`
+  - [x] `ExecuteScriptParameters` - 脚本执行参数
+  - [x] `ExecuteScriptResponse` - 脚本执行响应
 
 ---
 
@@ -163,8 +163,8 @@
 2. ~~核心服务~~（连接管理器、命名管道枚举、消息协议）
 3. ~~连接工具~~（scan, connect, disconnect）
 4. ~~场景工具~~（ls, cat, find, create, add_component, get_logs）
-5. **脚本工具**（execute_script）- 下一步
-6. 资产工具（get_asset_thumbnail, add_prefab）
+5. ~~脚本工具~~（execute_script）
+6. **资产工具**（get_asset_thumbnail, add_prefab）- 下一步
 
 ---
 

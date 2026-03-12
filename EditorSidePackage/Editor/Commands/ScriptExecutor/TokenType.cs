@@ -1,0 +1,91 @@
+using System;
+
+namespace UnityMcp.Editor.Commands.ScriptExecutor
+{
+    /// <summary>
+    /// Token 类型枚举
+    /// </summary>
+    public enum TokenType
+    {
+        // 标识符和字面量
+        Identifier,     // 变量名、类型名、方法名
+        Number,         // 整数或浮点数
+        String,         // 字符串字面量
+        Boolean,        // true, false
+        Null,           // null
+
+        // 关键字
+        Var,            // var
+        If,             // if
+        Else,           // else
+        For,            // for
+        Foreach,        // foreach
+        New,            // new
+        In,             // in (foreach)
+
+        // 运算符
+        Plus,           // +
+        Minus,          // -
+        Asterisk,       // *
+        Slash,          // /
+        Percent,        // %
+        Equal,          // =
+        EqualEqual,     // ==
+        BangEqual,      // !=
+        Less,           // <
+        LessEqual,      // <=
+        Greater,        // >
+        GreaterEqual,   // >=
+        Bang,           // !
+        AmpersandAmpersand,  // &&
+        PipePipe,       // ||
+
+        // 分隔符
+        LeftParen,      // (
+        RightParen,     // )
+        LeftBrace,      // {
+        RightBrace,     // }
+        LeftBracket,    // [
+        RightBracket,   // ]
+        Comma,          // ,
+        Dot,            // .
+        Semicolon,      // ;
+        Colon,          // :
+
+        // 特殊
+        NumberLiteral,  // 数字字面量（内部使用）
+        EOF,            // 文件结束
+        Unknown         // 未知字符
+    }
+
+    /// <summary>
+    /// 关键字映射
+    /// </summary>
+    public static class Keywords
+    {
+        private static readonly System.Collections.Generic.Dictionary<string, TokenType> _keywords =
+            new System.Collections.Generic.Dictionary<string, TokenType>(StringComparer.Ordinal)
+            {
+                { "var", TokenType.Var },
+                { "if", TokenType.If },
+                { "else", TokenType.Else },
+                { "for", TokenType.For },
+                { "foreach", TokenType.Foreach },
+                { "new", TokenType.New },
+                { "in", TokenType.In },
+                { "true", TokenType.Boolean },
+                { "false", TokenType.Boolean },
+                { "null", TokenType.Null }
+            };
+
+        public static bool TryGetKeyword(string text, out TokenType type)
+        {
+            return _keywords.TryGetValue(text, out type);
+        }
+
+        public static bool IsKeyword(string text)
+        {
+            return _keywords.ContainsKey(text);
+        }
+    }
+}

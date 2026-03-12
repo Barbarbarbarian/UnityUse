@@ -1,0 +1,776 @@
+using System;
+using System.Collections.Generic;
+using UnityMcp.Editor.Commands.ScriptExecutor.Ast;
+
+namespace UnityMcp.Editor.Commands.ScriptExecutor
+{
+    /// <summary>
+    /// 语法分析器
+    /// </summary>
+    public class Parser
+    {
+        private readonly List<Token> _tokens;
+        private int _current;
+
+        public Parser(List<Token> tokens)
+        {
+            _tokens = tokens ?? new List<Token>();
+            _current = 0;
+        }
+
+        /// <summary>
+        /// 解析 Token 列表为 AST
+        /// </summary>
+        public Program Parse()
+        {
+            var program = new Program();
+
+            while (!IsAtEnd())
+            {
+                try
+                {
+                    var stmt = ParseStatement();
+                    if (stmt != null)
+                    {
+                        program.Statements.Add(stmt);
+                    }
+                }
+                catch (ScriptParseException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column, ex.Message);
+                }
+            }
+
+            return program;
+        }
+
+        #region Statement Parsing
+
+        private Statement ParseStatement()
+        {
+            if (Match(TokenType.Var)) return ParseVarDeclaration();
+            if (Match(TokenType.If)) return ParseIfStatement();
+            if (Match(TokenType.For)) return ParseForStatement();
+            if (Match(TokenType.Foreach)) return ParseForEachStatement();
+            if (Match(TokenType.LeftBrace)) return ParseBlock();
+
+            return ParseExpressionOrAssignmentStatement();
+        }
+
+        private VarDeclaration ParseVarDeclaration()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+
+            // 变量名
+            if (!Check(TokenType.Identifier))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected variable name after 'var'");
+            }
+            var name = Advance().Value;
+
+            Expression initializer = null;
+            if (Match(TokenType.Equal))
+            {
+                initializer = ParseExpression();
+            }
+
+            // 分号可选
+            Match(TokenType.Semicolon);
+
+            return new VarDeclaration
+            {
+                Line = line,
+                Column = column,
+                Name = name,
+                Initializer = initializer
+            };
+        }
+
+        private Statement ParseExpressionOrAssignmentStatement()
+        {
+            var expr = ParseExpression();
+
+            // 检查是否是赋值
+            if (Match(TokenType.Equal))
+            {
+                var value = ParseExpression();
+                Match(TokenType.Semicolon);
+
+                return new Assignment
+                {
+                    Line = expr.Line,
+                    Column = expr.Column,
+                    Target = expr,
+                    Value = value
+                };
+            }
+
+            Match(TokenType.Semicolon);
+            return new ExpressionStatement
+            {
+                Line = expr.Line,
+                Column = expr.Column,
+                Expression = expr
+            };
+        }
+
+        private IfStatement ParseIfStatement()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+
+            if (!Match(TokenType.LeftParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '(' after 'if'");
+            }
+
+            var condition = ParseExpression();
+
+            if (!Match(TokenType.RightParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected ')' after condition");
+            }
+
+            var thenBranch = ParseStatement();
+            Statement elseBranch = null;
+
+            if (Match(TokenType.Else))
+            {
+                elseBranch = ParseStatement();
+            }
+
+            return new IfStatement
+            {
+                Line = line,
+                Column = column,
+                Condition = condition,
+                ThenBranch = thenBranch,
+                ElseBranch = elseBranch
+            };
+        }
+
+        private ForStatement ParseForStatement()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+
+            if (!Match(TokenType.LeftParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '(' after 'for'");
+            }
+
+            Statement initializer = null;
+            if (Match(TokenType.Var))
+            {
+                initializer = ParseVarDeclaration();
+            }
+            else if (!Check(TokenType.Semicolon))
+            {
+                initializer = ParseExpressionOrAssignmentStatement();
+            }
+            else
+            {
+                Match(TokenType.Semicolon);
+            }
+
+            Expression condition = null;
+            if (!Check(TokenType.Semicolon))
+            {
+                condition = ParseExpression();
+            }
+            Match(TokenType.Semicolon);
+
+            Statement iterator = null;
+            if (!Check(TokenType.RightParen))
+            {
+                var iterExpr = ParseExpression();
+                iterator = new ExpressionStatement
+                {
+                    Line = iterExpr.Line,
+                    Column = iterExpr.Column,
+                    Expression = iterExpr
+                };
+            }
+
+            if (!Match(TokenType.RightParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected ')' after for clauses");
+            }
+
+            var body = ParseStatement();
+
+            return new ForStatement
+            {
+                Line = line,
+                Column = column,
+                Initializer = initializer,
+                Condition = condition,
+                Iterator = iterator,
+                Body = body
+            };
+        }
+
+        private ForEachStatement ParseForEachStatement()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+
+            if (!Match(TokenType.LeftParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '(' after 'foreach'");
+            }
+
+            if (!Match(TokenType.Var))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected 'var' in foreach");
+            }
+
+            if (!Check(TokenType.Identifier))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected variable name in foreach");
+            }
+            var varName = Advance().Value;
+
+            if (!Match(TokenType.In))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected 'in' in foreach");
+            }
+
+            var iterable = ParseExpression();
+
+            if (!Match(TokenType.RightParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected ')' after foreach");
+            }
+
+            var body = ParseStatement();
+
+            return new ForEachStatement
+            {
+                Line = line,
+                Column = column,
+                VariableName = varName,
+                Iterable = iterable,
+                Body = body
+            };
+        }
+
+        private BlockStatement ParseBlock()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+            var block = new BlockStatement { Line = line, Column = column };
+
+            while (!IsAtEnd() && !Check(TokenType.RightBrace))
+            {
+                block.Statements.Add(ParseStatement());
+            }
+
+            if (!Match(TokenType.RightBrace))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '}' after block");
+            }
+
+            return block;
+        }
+
+        #endregion
+
+        #region Expression Parsing
+
+        private Expression ParseExpression()
+        {
+            return ParseOrExpression();
+        }
+
+        private Expression ParseOrExpression()
+        {
+            var left = ParseAndExpression();
+
+            while (Match(TokenType.PipePipe))
+            {
+                var right = ParseAndExpression();
+                left = new BinaryExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Left = left,
+                    Operator = TokenType.PipePipe,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        private Expression ParseAndExpression()
+        {
+            var left = ParseEqualityExpression();
+
+            while (Match(TokenType.AmpersandAmpersand))
+            {
+                var right = ParseEqualityExpression();
+                left = new BinaryExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Left = left,
+                    Operator = TokenType.AmpersandAmpersand,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        private Expression ParseEqualityExpression()
+        {
+            var left = ParseComparisonExpression();
+
+            while (Match(TokenType.EqualEqual) || Match(TokenType.BangEqual))
+            {
+                var op = Previous().Type;
+                var right = ParseComparisonExpression();
+                left = new BinaryExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        private Expression ParseComparisonExpression()
+        {
+            var left = ParseAdditiveExpression();
+
+            while (Match(TokenType.Less) || Match(TokenType.LessEqual) ||
+                   Match(TokenType.Greater) || Match(TokenType.GreaterEqual))
+            {
+                var op = Previous().Type;
+                var right = ParseAdditiveExpression();
+                left = new BinaryExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        private Expression ParseAdditiveExpression()
+        {
+            var left = ParseMultiplicativeExpression();
+
+            while (Match(TokenType.Plus) || Match(TokenType.Minus))
+            {
+                var op = Previous().Type;
+                var right = ParseMultiplicativeExpression();
+                left = new BinaryExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        private Expression ParseMultiplicativeExpression()
+        {
+            var left = ParseUnaryExpression();
+
+            while (Match(TokenType.Asterisk) || Match(TokenType.Slash) || Match(TokenType.Percent))
+            {
+                var op = Previous().Type;
+                var right = ParseUnaryExpression();
+                left = new BinaryExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Left = left,
+                    Operator = op,
+                    Right = right
+                };
+            }
+
+            return left;
+        }
+
+        private Expression ParseUnaryExpression()
+        {
+            if (Match(TokenType.Bang) || Match(TokenType.Minus))
+            {
+                var op = Previous().Type;
+                var operand = ParseUnaryExpression();
+                return new UnaryExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Operator = op,
+                    Operand = operand
+                };
+            }
+
+            return ParsePostfixExpression();
+        }
+
+        private Expression ParsePostfixExpression()
+        {
+            var expr = ParsePrimaryExpression();
+
+            while (true)
+            {
+                if (Match(TokenType.Dot))
+                {
+                    if (!Check(TokenType.Identifier))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected member name after '.'");
+                    }
+                    var memberName = Advance().Value;
+
+                    // 检查是否是泛型方法调用 <Type>
+                    string typeArg = null;
+                    if (Match(TokenType.Less))
+                    {
+                        if (!Check(TokenType.Identifier))
+                        {
+                            throw new ScriptParseException(Peek().Line, Peek().Column,
+                                "Expected type argument");
+                        }
+                        typeArg = Advance().Value;
+
+                        if (!Match(TokenType.Greater))
+                        {
+                            throw new ScriptParseException(Peek().Line, Peek().Column,
+                                "Expected '>' after type argument");
+                        }
+                    }
+
+                    // 检查是否是方法调用
+                    if (Match(TokenType.LeftParen))
+                    {
+                        var args = new List<Expression>();
+                        if (!Check(TokenType.RightParen))
+                        {
+                            do
+                            {
+                                args.Add(ParseExpression());
+                            } while (Match(TokenType.Comma));
+                        }
+
+                        if (!Match(TokenType.RightParen))
+                        {
+                            throw new ScriptParseException(Peek().Line, Peek().Column,
+                                "Expected ')' after arguments");
+                        }
+
+                        expr = new MethodCallExpression
+                        {
+                            Line = expr.Line,
+                            Column = expr.Column,
+                            Target = expr,
+                            MethodName = memberName,
+                            TypeArgument = typeArg
+                        };
+                        ((MethodCallExpression)expr).Arguments.AddRange(args);
+                    }
+                    else
+                    {
+                        expr = new MemberAccessExpression
+                        {
+                            Line = expr.Line,
+                            Column = expr.Column,
+                            Target = expr,
+                            MemberName = memberName
+                        };
+                    }
+                }
+                else if (Match(TokenType.LeftBracket))
+                {
+                    var index = ParseExpression();
+                    if (!Match(TokenType.RightBracket))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected ']' after index");
+                    }
+                    expr = new IndexerExpression
+                    {
+                        Line = expr.Line,
+                        Column = expr.Column,
+                        Target = expr,
+                        Index = index
+                    };
+                }
+                else if (Match(TokenType.LeftParen))
+                {
+                    // 直接方法调用（无目标，全局方法）
+                    var args = new List<Expression>();
+                    if (!Check(TokenType.RightParen))
+                    {
+                        do
+                        {
+                            args.Add(ParseExpression());
+                        } while (Match(TokenType.Comma));
+                    }
+
+                    if (!Match(TokenType.RightParen))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected ')' after arguments");
+                    }
+
+                    var identExpr = expr as IdentifierExpression;
+                    expr = new MethodCallExpression
+                    {
+                        Line = expr.Line,
+                        Column = expr.Column,
+                        Target = null,
+                        MethodName = identExpr?.Name ?? string.Empty
+                    };
+                    ((MethodCallExpression)expr).Arguments.AddRange(args);
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            return expr;
+        }
+
+        private Expression ParsePrimaryExpression()
+        {
+            // 数字
+            if (Match(TokenType.Number))
+            {
+                var value = Previous().Value;
+                var line = Previous().Line;
+                var column = Previous().Column;
+
+                if (value.Contains('.') || value.Contains('e') || value.Contains('E') ||
+                    value.EndsWith("f", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new LiteralExpression
+                    {
+                        Line = line,
+                        Column = column,
+                        Type = LiteralType.Float,
+                        Value = float.Parse(value.TrimEnd('f', 'F'),
+                            System.Globalization.CultureInfo.InvariantCulture)
+                    };
+                }
+                else
+                {
+                    return new LiteralExpression
+                    {
+                        Line = line,
+                        Column = column,
+                        Type = LiteralType.Integer,
+                        Value = int.Parse(value)
+                    };
+                }
+            }
+
+            // 字符串
+            if (Match(TokenType.String))
+            {
+                return new LiteralExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Type = LiteralType.String,
+                    Value = Previous().Value
+                };
+            }
+
+            // 布尔
+            if (Match(TokenType.Boolean))
+            {
+                return new LiteralExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Type = LiteralType.Boolean,
+                    Value = Previous().Value == "true"
+                };
+            }
+
+            // null
+            if (Match(TokenType.Null))
+            {
+                return new LiteralExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Type = LiteralType.Null,
+                    Value = null
+                };
+            }
+
+            // new 表达式
+            if (Match(TokenType.New))
+            {
+                return ParseNewExpression();
+            }
+
+            // 括号表达式
+            if (Match(TokenType.LeftParen))
+            {
+                var expr = ParseExpression();
+                if (!Match(TokenType.RightParen))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected ')' after expression");
+                }
+                return new ParenthesizedExpression
+                {
+                    Line = expr.Line,
+                    Column = expr.Column,
+                    Expression = expr
+                };
+            }
+
+            // 标识符
+            if (Match(TokenType.Identifier))
+            {
+                return new IdentifierExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Name = Previous().Value
+                };
+            }
+
+            throw new ScriptParseException(Peek().Line, Peek().Column,
+                $"Unexpected token: {Peek().Type}");
+        }
+
+        private NewObjectExpression ParseNewExpression()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+
+            if (!Check(TokenType.Identifier))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected type name after 'new'");
+            }
+
+            var typeName = Advance().Value;
+            var newExpr = new NewObjectExpression
+            {
+                Line = line,
+                Column = column,
+                TypeName = typeName
+            };
+
+            // 参数
+            if (Match(TokenType.LeftParen))
+            {
+                if (!Check(TokenType.RightParen))
+                {
+                    do
+                    {
+                        newExpr.Arguments.Add(ParseExpression());
+                    } while (Match(TokenType.Comma));
+                }
+
+                if (!Match(TokenType.RightParen))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected ')' after constructor arguments");
+                }
+            }
+
+            return newExpr;
+        }
+
+        #endregion
+
+        #region Helper Methods
+
+        private bool IsAtEnd()
+        {
+            return Peek().Type == TokenType.EOF;
+        }
+
+        private Token Peek()
+        {
+            return _tokens[_current];
+        }
+
+        private Token Previous()
+        {
+            return _tokens[_current - 1];
+        }
+
+        private bool Check(TokenType type)
+        {
+            if (IsAtEnd()) return false;
+            return Peek().Type == type;
+        }
+
+        private bool Match(TokenType type)
+        {
+            if (Check(type))
+            {
+                Advance();
+                return true;
+            }
+            return false;
+        }
+
+        private Token Advance()
+        {
+            if (!IsAtEnd()) _current++;
+            return Previous();
+        }
+
+        #endregion
+    }
+
+    /// <summary>
+    /// 语法分析异常
+    /// </summary>
+    public class ScriptParseException : Exception
+    {
+        public int Line { get; }
+        public int Column { get; }
+
+        public ScriptParseException(int line, int column, string message)
+            : base(message)
+        {
+            Line = line;
+            Column = column;
+        }
+    }
+}

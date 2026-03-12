@@ -204,29 +204,28 @@
 
 #### Phase 1: 基础设施
 
-- [ ] 创建 `Commands/ScriptExecutor/` 目录
-- [ ] Token 类型定义 (`TokenType.cs`)
-- [ ] AST 节点定义 (`Ast/` 目录)
-- [ ] 结果模型 (`Models/ScriptResult.cs`)
+- [x] 创建 `Commands/ScriptExecutor/` 目录
+- [x] Token 类型定义 (`TokenType.cs`)
+- [x] AST 节点定义 (`Ast/` 目录)
+- [x] 结果模型 (`Models/ScriptResult.cs`)
 
 #### Phase 2: 分析器
 
-- [ ] 词法分析器 (`Lexer.cs`)
-- [ ] 语法分析器 (`Parser.cs`)
+- [x] 词法分析器 (`Lexer.cs`)
+- [x] 语法分析器 (`Parser.cs`)
 
 #### Phase 3: 执行核心
 
-- [ ] 安全检查器 (`SafetyChecker.cs`)
-- [ ] 执行上下文 (`ExecutionContext.cs`)
-- [ ] 执行引擎 (`Executor.cs`)
-- [ ] 反射工具 (`ReflectionHelper.cs`)
+- [x] 安全检查器 (`SafetyChecker.cs`)
+- [x] 执行上下文 (`ExecutionContext.cs`)
+- [x] 执行引擎 (`Executor.cs`)
+- [x] 反射工具 (`ReflectionHelper.cs`)
 
 #### Phase 4: 集成
 
-- [ ] 预定义变量 (`BuiltinVariables.cs`)
-- [ ] 预定义方法 (`BuiltinMethods.cs`)
-- [ ] 命令入口 (`ScriptCommands.cs`)
-- [ ] 注册命令到 `McpService.cs`
+- [x] 预定义变量和方法 (`BuiltinFunctions.cs`)
+- [x] 命令入口 (`ScriptCommands.cs`)
+- [x] 注册命令到 `McpService.cs`
 
 ### 9.3 安全限制
 

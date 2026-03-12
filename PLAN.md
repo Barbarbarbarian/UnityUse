@@ -92,16 +92,16 @@
 
 ### Editor Side Package
 
-- [ ] 实现词法分析器 (Lexer)
-- [ ] 实现语法分析器 (Parser)
-- [ ] 实现执行引擎 (Executor)
-- [ ] 实现安全检查器 (SafetyChecker)
-- [ ] 实现内置函数库
-- [ ] 实现 `execute_script` 命令
+- [x] 实现词法分析器 (Lexer)
+- [x] 实现语法分析器 (Parser)
+- [x] 实现执行引擎 (Executor)
+- [x] 实现安全检查器 (SafetyChecker)
+- [x] 实现内置函数库
+- [x] 实现 `execute_script` 命令
 
 ### Unity MCP Server
 
-- [ ] 实现 `execute_script` 工具
+- [x] 实现 `execute_script` 工具
 
 ---
 
