@@ -231,7 +231,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
     {
         public GameObject activeGameObject => Selection.activeGameObject;
         public GameObject[] gameObjects => Selection.gameObjects;
-        public Object activeObject => Selection.activeObject;
+        public UnityEngine.Object activeObject => Selection.activeObject;
 
         public void SetActive(GameObject go)
         {

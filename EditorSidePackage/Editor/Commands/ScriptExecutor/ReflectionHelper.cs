@@ -109,7 +109,8 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
             if (property != null)
             {
-                return property.GetValue(property.IsStatic ? null : target);
+                var getMethod = property.GetGetMethod(true);
+                return property.GetValue(getMethod?.IsStatic == true ? null : target);
             }
 
             // 尝试字段
@@ -140,7 +141,8 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 try
                 {
                     var convertedValue = ConvertValue(value, property.PropertyType);
-                    property.SetValue(property.IsStatic ? null : target, convertedValue);
+                    var setMethod = property.GetSetMethod(true);
+                    property.SetValue(setMethod?.IsStatic == true ? null : target, convertedValue);
                     return true;
                 }
                 catch
@@ -373,124 +375,6 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         public static bool IsUnityObject(object obj)
         {
             return obj is UnityEngine.Object;
-        }
-
-        /// <summary>
-        /// 调用实例方法
-        /// </summary>
-        public static object InvokeMethod(object target, string methodName, object[] args, string typeArgument = null)
-        {
-            if (target == null) return null;
-
-            var type = target.GetType();
-            var argTypes = args != null ?
-                Array.ConvertAll(args, a => a?.GetType() ?? typeof(object)) :
-                Type.EmptyTypes;
-
-            // 查找方法
-            MethodInfo method = null;
-            foreach (var m in type.GetMethods(BindingFlags.Public | BindingFlags.Instance))
-            {
-                if (m.Name != methodName) continue;
-
-                var parameters = m.GetParameters();
-                if (parameters.Length != argTypes.Length) continue;
-
-                // 简单参数类型匹配
-                bool match = true;
-                for (int i = 0; i < parameters.Length; i++)
-                {
-                    if (argTypes[i] == typeof(object)) continue;
-                    if (!parameters[i].ParameterType.IsAssignableFrom(argTypes[i]))
-                    {
-                        match = false;
-                        break;
-                    }
-                }
-
-                if (match)
-                {
-                    method = m;
-                    break;
-                }
-            }
-
-            if (method == null) return null;
-
-            // 处理泛型方法
-            if (method.IsGenericMethodDefinition && !string.IsNullOrEmpty(typeArgument))
-            {
-                var genericType = ResolveType(typeArgument);
-                if (genericType != null)
-                {
-                    method = method.MakeGenericMethod(genericType);
-                }
-            }
-
-            // 转换参数
-            var parameters2 = method.GetParameters();
-            var convertedArgs = new object[parameters2.Length];
-            for (int i = 0; i < parameters2.Length; i++)
-            {
-                convertedArgs[i] = i < args?.Length ?
-                    ConvertValue(args[i], parameters2[i].ParameterType) :
-                    parameters2[i].HasDefaultValue ? parameters2[i].DefaultValue : null;
-            }
-
-            return method.Invoke(target, convertedArgs);
-        }
-
-        /// <summary>
-        /// 创建实例
-        /// </summary>
-        public static object CreateInstance(string typeName, object[] args)
-        {
-            var type = ResolveType(typeName);
-            if (type == null) return null;
-
-            // 无参构造
-            if (args == null || args.Length == 0)
-            {
-                return Activator.CreateInstance(type);
-            }
-
-            // 查找匹配的构造函数
-            foreach (var ctor in type.GetConstructors())
-            {
-                var parameters = ctor.GetParameters();
-                if (parameters.Length != args.Length) continue;
-
-                bool match = true;
-                var convertedArgs = new object[args.Length];
-
-                for (int i = 0; i < parameters.Length; i++)
-                {
-                    try
-                    {
-                        convertedArgs[i] = ConvertValue(args[i], parameters[i].ParameterType);
-                    }
-                    catch
-                    {
-                        match = false;
-                        break;
-                    }
-                }
-
-                if (match)
-                {
-                    return ctor.Invoke(convertedArgs);
-                }
-            }
-
-            // 尝试默认构造函数（忽略参数）
-            try
-            {
-                return Activator.CreateInstance(type);
-            }
-            catch
-            {
-                return null;
-            }
         }
     }
 }
