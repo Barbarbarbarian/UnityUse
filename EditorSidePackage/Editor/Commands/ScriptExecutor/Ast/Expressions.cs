@@ -151,4 +151,14 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor.Ast
     {
         public Expression Expression { get; set; }
     }
+
+    /// <summary>
+    /// 三元条件表达式 (condition ? trueExpr : falseExpr)
+    /// </summary>
+    public class ConditionalExpression : Expression
+    {
+        public Expression Condition { get; set; }
+        public Expression TrueExpression { get; set; }
+        public Expression FalseExpression { get; set; }
+    }
 }

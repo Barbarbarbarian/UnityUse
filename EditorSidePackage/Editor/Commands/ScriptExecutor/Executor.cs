@@ -320,6 +320,9 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 case ParenthesizedExpression paren:
                     return EvaluateExpression(paren.Expression);
 
+                case ConditionalExpression conditional:
+                    return EvaluateConditionalExpression(conditional);
+
                 default:
                     return null;
             }
@@ -347,6 +350,24 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 评估三元条件表达式
+        /// </summary>
+        private object EvaluateConditionalExpression(ConditionalExpression conditional)
+        {
+            var conditionValue = EvaluateExpression(conditional.Condition);
+
+            // 短路求值：只评估符合条件的分支
+            if (IsTruthy(conditionValue))
+            {
+                return EvaluateExpression(conditional.TrueExpression);
+            }
+            else
+            {
+                return EvaluateExpression(conditional.FalseExpression);
+            }
         }
 
         private object EvaluateBinaryExpression(BinaryExpression binary)

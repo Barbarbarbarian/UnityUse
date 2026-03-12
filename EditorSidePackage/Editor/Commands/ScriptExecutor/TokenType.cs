@@ -58,6 +58,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         Dot,            // .
         Semicolon,      // ;
         Colon,          // :
+        Question,       // ?
 
         // 特殊
         NumberLiteral,  // 数字字面量（内部使用）

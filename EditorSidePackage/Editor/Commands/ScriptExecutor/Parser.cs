@@ -326,7 +326,32 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
 
         private Expression ParseExpression()
         {
-            return ParseOrExpression();
+            return ParseConditionalExpression();
+        }
+
+        /// <summary>
+        /// 解析三元条件表达式 (condition ? true : false)
+        /// </summary>
+        private Expression ParseConditionalExpression()
+        {
+            var condition = ParseOrExpression();
+
+            if (Match(TokenType.Question))
+            {
+                var trueExpr = ParseExpression();  // 右结合，所以递归调用 ParseExpression
+                Expect(TokenType.Colon, "Expected ':' in conditional expression");
+                var falseExpr = ParseConditionalExpression();  // 右结合
+                return new ConditionalExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Condition = condition,
+                    TrueExpression = trueExpr,
+                    FalseExpression = falseExpr
+                };
+            }
+
+            return condition;
         }
 
         private Expression ParseOrExpression()

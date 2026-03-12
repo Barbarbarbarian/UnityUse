@@ -144,6 +144,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 case '.': AddToken(TokenType.Dot, startLine, startColumn); break;
                 case ';': AddToken(TokenType.Semicolon, startLine, startColumn); break;
                 case ':': AddToken(TokenType.Colon, startLine, startColumn); break;
+                case '?': AddToken(TokenType.Question, startLine, startColumn); break;
 
                 // 运算符
                 case '+': AddToken(Match('+') ? TokenType.PlusPlus : TokenType.Plus, startLine, startColumn); break;
