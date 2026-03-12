@@ -1,6 +1,6 @@
 # Unity MCP Server - 实施计划
 
-> **返回**：[项目总计划](../IMPLEMENTATION.md)
+> **返回**：[项目总计划](../PLAN.md)
 >
 > **相关文档**
 > - [设计文档](src/Docs/DESIGN.md)
@@ -103,6 +103,15 @@
   - [x] `get_logs` - 获取 Unity Console 日志
   - [x] 支持 count、level 参数过滤
 
+### 3.5 脚本工具
+
+- [ ] 创建 `ScriptTools.cs`
+  - [ ] `execute_script` - 执行 C# 风格脚本
+  - [ ] 依赖注入 `IConnectionManager`
+- [ ] 更新 `Models.cs`
+  - [ ] `ExecuteScriptParameters` - 脚本执行参数
+  - [ ] `ExecuteScriptResponse` - 脚本执行响应
+
 ---
 
 ## 4. 数据模型
@@ -153,8 +162,9 @@
 1. ~~项目结构整理~~
 2. ~~核心服务~~（连接管理器、命名管道枚举、消息协议）
 3. ~~连接工具~~（scan, connect, disconnect）
-4. ~~场景工具~~（ls, cat, find）
-5. **资产工具**（下一步）
+4. ~~场景工具~~（ls, cat, find, create, add_component, get_logs）
+5. **脚本工具**（execute_script）- 下一步
+6. 资产工具（get_asset_thumbnail, add_prefab）
 
 ---
 

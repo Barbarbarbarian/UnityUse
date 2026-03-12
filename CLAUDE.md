@@ -81,9 +81,9 @@ Transmission mode: `PipeTransmissionMode.Byte`
 
 When starting work on a plan item and after completing it, update the corresponding checkboxes in the plan documents:
 
-- [IMPLEMENTATION.md](IMPLEMENTATION.md) - Main implementation plan
-- [EditorSidePackage/TODO.md](EditorSidePackage/TODO.md) - Editor Side Package tasks
-- [UnityMcpServer/TODO.md](UnityMcpServer/TODO.md) - MCP Server tasks
+- [PLAN.md](PLAN.md) - Main implementation plan
+- [EditorSidePackage/PLAN.md](EditorSidePackage/PLAN.md) - Editor Side Package tasks
+- [UnityMcpServer/PLAN.md](UnityMcpServer/PLAN.md) - MCP Server tasks
 
 Mark items as:
 - `[ ]` - Not started
@@ -93,6 +93,6 @@ Mark items as:
 
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
 - [Tools](Docs/Tools.md) - Available MCP tools
-- [Implementation Plan](IMPLEMENTATION.md) - Progress tracking
+- [Implementation Plan](PLAN.md) - Progress tracking
 - [MCP Server Design](UnityMcpServer/src/Docs/DESIGN.md)
 - [Editor Package Design](EditorSidePackage/Docs/DESIGN.md)

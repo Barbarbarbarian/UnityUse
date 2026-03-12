@@ -1,6 +1,6 @@
 # Editor Side Package - 实施计划
 
-> **返回**：[项目总计划](../IMPLEMENTATION.md)
+> **返回**：[项目总计划](../PLAN.md)
 >
 > **相关文档**
 > - [设计文档](Docs/DESIGN.md)
@@ -171,9 +171,9 @@
 
 ## 8. 测试与调试
 
-- [ ] Unity 控制台日志验证
-- [ ] 命名管道创建验证
-- [ ] 控制面板功能验证
+- [X] Unity 控制台日志验证
+- [X] 命名管道创建验证
+- [X] 控制面板功能验证
 - [ ] 命令处理验证（使用测试客户端）
 
 ---
@@ -185,8 +185,8 @@
 3. 完成基础设施后，再实现命令处理
 
 **下一步**:
-1. 实现资产命令（`get_asset_thumbnail`, `add_prefab`）
-2. 实现 Script Executor 模块（脚本执行器）
+1. **实现 Script Executor 模块**（脚本执行器）
+2. 实现资产命令（`get_asset_thumbnail`, `add_prefab`）
 
 ---
 
@@ -197,60 +197,38 @@
 脚本执行器允许 AI Agent 通过 C# 风格语法操作 Unity 场景，使用反射而非动态编译，避免触发 AppDomain 重载。
 
 > **设计文档**: [Docs/ScriptExecutor/DESIGN.md](Docs/ScriptExecutor/DESIGN.md)
+>
+> **详细计划**: [Docs/ScriptExecutor/PLAN.md](Docs/ScriptExecutor/PLAN.md)
 
 ### 9.2 实现任务
 
-- [ ] 创建词法分析器 (`Lexer.cs`)
-  - Token 类型定义
-  - 字符串转 Token 流
+#### Phase 1: 基础设施
 
-- [ ] 创建语法分析器 (`Parser.cs`)
-  - AST 节点定义
-  - 语法树构建
+- [ ] 创建 `Commands/ScriptExecutor/` 目录
+- [ ] Token 类型定义 (`TokenType.cs`)
+- [ ] AST 节点定义 (`Ast/` 目录)
+- [ ] 结果模型 (`Models/ScriptResult.cs`)
 
-- [ ] 创建执行引擎 (`Executor.cs`)
-  - 变量作用域管理
-  - 表达式求值
-  - 方法调用
+#### Phase 2: 分析器
 
-- [ ] 创建安全检查器 (`SafetyChecker.cs`)
-  - 危险操作黑名单
-  - 资源限制检查
+- [ ] 词法分析器 (`Lexer.cs`)
+- [ ] 语法分析器 (`Parser.cs`)
 
-- [ ] 创建内置函数库 (`BuiltinFunctions.cs`)
-  - 常用 Unity API 封装
-  - 预定义变量
+#### Phase 3: 执行核心
 
-- [ ] 创建命令入口 (`ScriptCommands.cs`)
-  - `execute_script` 命令
-  - 结果序列化
+- [ ] 安全检查器 (`SafetyChecker.cs`)
+- [ ] 执行上下文 (`ExecutionContext.cs`)
+- [ ] 执行引擎 (`Executor.cs`)
+- [ ] 反射工具 (`ReflectionHelper.cs`)
 
-### 9.3 支持的语法
+#### Phase 4: 集成
 
-```csharp
-// 变量声明
-var cube = new GameObject("Cube");
-var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+- [ ] 预定义变量 (`BuiltinVariables.cs`)
+- [ ] 预定义方法 (`BuiltinMethods.cs`)
+- [ ] 命令入口 (`ScriptCommands.cs`)
+- [ ] 注册命令到 `McpService.cs`
 
-// 属性访问
-transform.position
-cube.transform.position.x
-
-// 属性赋值
-cube.transform.position = new Vector3(0, 5, 0);
-
-// 方法调用
-SetActive(true);
-AddComponent<Rigidbody>();
-GetComponent<Rigidbody>().mass = 10f;
-
-// 控制流
-if (cube != null) {
-    cube.SetActive(true);
-}
-```
-
-### 9.4 安全限制
+### 9.3 安全限制
 
 - 禁止文件操作
 - 禁止网络操作

@@ -10,8 +10,8 @@
 
 | 模块 | 状态 | 计划文件 |
 |------|------|----------|
-| Editor Side Package | 场景命令完成 | [EditorSidePackage/TODO.md](EditorSidePackage/TODO.md) |
-| Unity MCP Server | 场景工具完成 | [UnityMcpServer/TODO.md](UnityMcpServer/TODO.md) |
+| Editor Side Package | 场景命令完成 | [EditorSidePackage/PLAN.md](EditorSidePackage/PLAN.md) |
+| Unity MCP Server | 场景工具完成 | [UnityMcpServer/PLAN.md](UnityMcpServer/PLAN.md) |
 | 集成测试 | 待开始 | - |
 
 ---
@@ -25,7 +25,7 @@
 - [x] 实现命令处理器框架
 - [x] 实现 MCP Control Panel（编辑器面板）
 
-> 详细计划：[EditorSidePackage/TODO.md](EditorSidePackage/TODO.md)
+> 详细计划：[EditorSidePackage/PLAN.md](EditorSidePackage/PLAN.md)
 
 ### Unity MCP Server
 
@@ -34,7 +34,7 @@
 - [x] 实现连接状态管理（ConnectionManager）
 - [x] 实现连接工具（scan, connect, disconnect）
 
-> 详细计划：[UnityMcpServer/TODO.md](UnityMcpServer/TODO.md)
+> 详细计划：[UnityMcpServer/PLAN.md](UnityMcpServer/PLAN.md)
 
 ---
 
@@ -82,7 +82,30 @@
 
 ---
 
-## 第五阶段：完善与测试
+## 第五阶段：Script Executor 模块
+
+脚本执行器允许 AI Agent 通过 C# 风格语法操作 Unity 场景。
+
+> **设计文档**: [EditorSidePackage/Docs/ScriptExecutor/DESIGN.md](EditorSidePackage/Docs/ScriptExecutor/DESIGN.md)
+>
+> **详细计划**: [EditorSidePackage/Docs/ScriptExecutor/PLAN.md](EditorSidePackage/Docs/ScriptExecutor/PLAN.md)
+
+### Editor Side Package
+
+- [ ] 实现词法分析器 (Lexer)
+- [ ] 实现语法分析器 (Parser)
+- [ ] 实现执行引擎 (Executor)
+- [ ] 实现安全检查器 (SafetyChecker)
+- [ ] 实现内置函数库
+- [ ] 实现 `execute_script` 命令
+
+### Unity MCP Server
+
+- [ ] 实现 `execute_script` 工具
+
+---
+
+## 第六阶段：完善与测试
 
 - [ ] 错误处理完善
 - [ ] 边界情况测试
