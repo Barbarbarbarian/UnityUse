@@ -1,7 +1,11 @@
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
+
+// TextMesh Pro 条件编译
+#if TMP_PRESENT
 using TMPro;
+#endif
 
 namespace UnityMcp.Editor.Commands
 {
@@ -18,6 +22,7 @@ namespace UnityMcp.Editor.Commands
         {
             if (component == null) return null;
 
+#if TMP_PRESENT
             return component switch
             {
                 RectTransform rectTransform => GetRectTransformProperties(rectTransform),
@@ -36,6 +41,25 @@ namespace UnityMcp.Editor.Commands
                 Canvas canvas => GetCanvasProperties(canvas),
                 _ => null
             };
+#else
+            return component switch
+            {
+                RectTransform rectTransform => GetRectTransformProperties(rectTransform),
+                Transform transform => GetTransformProperties(transform),
+                MeshRenderer meshRenderer => GetMeshRendererProperties(meshRenderer),
+                SkinnedMeshRenderer skinnedMeshRenderer => GetSkinnedMeshRendererProperties(skinnedMeshRenderer),
+                Collider collider => GetColliderProperties(collider),
+                Text text => GetTextProperties(text),
+                Graphic graphic => GetGraphicProperties(graphic),
+                Camera camera => GetCameraProperties(camera),
+                Light light => GetLightProperties(light),
+                AudioSource audioSource => GetAudioSourceProperties(audioSource),
+                Rigidbody rigidbody => GetRigidbodyProperties(rigidbody),
+                Animator animator => GetAnimatorProperties(animator),
+                Canvas canvas => GetCanvasProperties(canvas),
+                _ => null
+            };
+#endif
         }
 
         #region Transform 相关
@@ -122,6 +146,7 @@ namespace UnityMcp.Editor.Commands
 
         #region UI 相关
 
+#if TMP_PRESENT
         private static string GetTMPTextProperties(TMP_Text tmpText)
         {
             var sb = new StringBuilder();
@@ -131,6 +156,7 @@ namespace UnityMcp.Editor.Commands
             sb.Append($", color: {ColorToString(tmpText.color)}");
             return sb.ToString();
         }
+#endif
 
         private static string GetTextProperties(Text text)
         {

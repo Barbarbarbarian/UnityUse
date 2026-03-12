@@ -258,14 +258,14 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             {
                 Advance(); // 消费小数点
                 while (!IsAtEnd() && char.IsDigit(Peek())) Advance();
+            }
 
-                // 科学计数法
-                if (!IsAtEnd() && (Peek() == 'e' || Peek() == 'E'))
-                {
-                    Advance();
-                    if (!IsAtEnd() && (Peek() == '+' || Peek() == '-')) Advance();
-                    while (!IsAtEnd() && char.IsDigit(Peek())) Advance();
-                }
+            // 科学计数法 (支持 1e10 和 1.5e10)
+            if (!IsAtEnd() && (Peek() == 'e' || Peek() == 'E'))
+            {
+                Advance();
+                if (!IsAtEnd() && (Peek() == '+' || Peek() == '-')) Advance();
+                while (!IsAtEnd() && char.IsDigit(Peek())) Advance();
             }
 
             // 后缀 f

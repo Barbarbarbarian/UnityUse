@@ -1,0 +1,36 @@
+// @name 测试算术运算
+// @description 测试脚本执行器的算术运算功能
+// @category 测试
+// @param none
+
+// 基础运算
+var a = 1 + 2 * 3
+var b = (1 + 2) * 3
+var c = 10 / 3
+var d = 10.0 / 3
+var e = 10 % 3
+Debug.Log("算术: a=" + a + " b=" + b + " c=" + c + " d=" + d + " e=" + e)
+
+// 比较运算
+var cmp1 = 5 > 3
+var cmp2 = 5 < 3
+var cmp3 = 5 >= 5
+var cmp4 = 5 <= 4
+var cmp5 = 5 == 5
+var cmp6 = 5 != 5
+Debug.Log("比较: " + cmp1 + " " + cmp2 + " " + cmp3 + " " + cmp4 + " " + cmp5 + " " + cmp6)
+
+// 逻辑运算
+var log1 = true && true
+var log2 = true && false
+var log3 = false || true
+var log4 = !false
+Debug.Log("逻辑: " + log1 + " " + log2 + " " + log3 + " " + log4)
+
+// 三元运算符
+var tern1 = true ? 100 : 200
+var tern2 = false ? 100 : 200
+var tern3 = 5 > 3 ? "yes" : "no"
+Debug.Log("三元: " + tern1 + " " + tern2 + " " + tern3)
+
+Debug.Log("测试完成")

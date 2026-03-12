@@ -1,0 +1,13 @@
+// @name 问好
+// @description 向指定对象问好指定次数
+// @category 测试
+// @param name : string = "World" "要问好的对象名称"
+// @param count : int = 1 "重复次数"
+
+// 使用参数
+var greeting = "Hello, " + name + "!"
+
+// 循环打印
+for (var i = 0; i < count; i++) {
+    Debug.Log(greeting)
+}

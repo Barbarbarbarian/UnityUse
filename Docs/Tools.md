@@ -345,6 +345,9 @@ cube.transform.position = new Vector3(0, 5, 0);
 cube.SetActive(true);
 cube.AddComponent<Rigidbody>();
 
+// 泛型方法
+GetComponent<Rigidbody>();
+
 // 控制流
 if (cube != null) {
     cube.SetActive(true);
@@ -352,6 +355,21 @@ if (cube != null) {
 for (var i = 0; i < 10; i++) {
     var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
 }
+
+// 三元条件表达式
+var result = x > 0 ? "positive" : "non-positive";
+var grade = score >= 90 ? "A" : score >= 80 ? "B" : "C";
+
+// 自增/自减
+i++;
+++i;
+
+// 数值字面量
+var a = 42;        // 整数
+var b = 3.14;      // 浮点数
+var c = 2.5f;      // 浮点数（f 后缀）
+var d = 1e10;      // 科学计数法
+var e = 2.5E+3;    // 科学计数法（带符号）
 ```
 
 #### 返回

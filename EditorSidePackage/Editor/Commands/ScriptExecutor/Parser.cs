@@ -601,6 +601,57 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                         Index = index
                     };
                 }
+                else if (Check(TokenType.Less) && IsGenericMethodCall())
+                {
+                    // 泛型方法调用（直接在标识符后，如 GetComponent<Rigidbody>()）
+                    // 需要用 lookahead 区分泛型调用和比较运算符
+                    Advance(); // 消费 <
+
+                    if (!Check(TokenType.Identifier))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected type argument");
+                    }
+                    var typeArg = Advance().Value;
+
+                    if (!Match(TokenType.Greater))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected '>' after type argument");
+                    }
+
+                    if (!Match(TokenType.LeftParen))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected '(' after type argument in generic method call");
+                    }
+
+                    var args = new List<Expression>();
+                    if (!Check(TokenType.RightParen))
+                    {
+                        do
+                        {
+                            args.Add(ParseExpression());
+                        } while (Match(TokenType.Comma));
+                    }
+
+                    if (!Match(TokenType.RightParen))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected ')' after arguments");
+                    }
+
+                    var identExpr = expr as IdentifierExpression;
+                    expr = new MethodCallExpression
+                    {
+                        Line = expr.Line,
+                        Column = expr.Column,
+                        Target = null,
+                        MethodName = identExpr?.Name ?? string.Empty,
+                        TypeArgument = typeArg
+                    };
+                    ((MethodCallExpression)expr).Arguments.AddRange(args);
+                }
                 else if (Match(TokenType.LeftParen))
                 {
                     // 直接方法调用（无目标，全局方法）
@@ -837,6 +888,33 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         {
             if (!IsAtEnd()) _current++;
             return Previous();
+        }
+
+        /// <summary>
+        /// 检查当前位置是否是泛型方法调用模式: &lt;Identifier&gt;(
+        /// </summary>
+        private bool IsGenericMethodCall()
+        {
+            // 当前位置应该是 '<'，检查后续: Identifier > (
+            if (_current + 2 >= _tokens.Count) return false;
+
+            // <Identifier>
+            if (_tokens[_current + 1].Type != TokenType.Identifier) return false;
+            if (_tokens[_current + 2].Type != TokenType.Greater) return false;
+
+            // 后面必须有 (
+            if (_current + 3 >= _tokens.Count) return false;
+            if (_tokens[_current + 3].Type != TokenType.LeftParen) return false;
+
+            return true;
+        }
+
+        private void Expect(TokenType type, string message)
+        {
+            if (!Match(type))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column, message);
+            }
         }
 
         #endregion

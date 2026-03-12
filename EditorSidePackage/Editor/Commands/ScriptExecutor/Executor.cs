@@ -94,7 +94,8 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                     break;
 
                 case ExpressionStatement exprStmt:
-                    EvaluateExpression(exprStmt.Expression);
+                    var value = EvaluateExpression(exprStmt.Expression);
+                    _context.Result.return_value = value;
                     break;
 
                 case IfStatement ifStmt:

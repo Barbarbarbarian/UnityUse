@@ -1,11 +1,36 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 using UnityMcp.Editor.Commands.ScriptExecutor;
 
 namespace UnityMcp.Editor.UI
 {
+    /// <summary>
+    /// 脚本元数据
+    /// </summary>
+    public class ScriptMetadata
+    {
+        public string name;
+        public string description;
+        public string category;
+        public string returns;
+        public List<ScriptParameter> parameters = new();
+    }
+
+    /// <summary>
+    /// 脚本参数定义
+    /// </summary>
+    public class ScriptParameter
+    {
+        public string name;
+        public string type;
+        public string defaultValue;
+        public string description;
+    }
+
     /// <summary>
     /// MCP 脚本调试器窗口
     /// </summary>
@@ -25,16 +50,32 @@ namespace UnityMcp.Editor.UI
         // 文件路径
         private string _currentFilePath = "";
 
+        // 元数据
+        private ScriptMetadata _metadata;
+        private Dictionary<string, string> _paramValues = new();
+        private bool _showMetadata = true;
+
         // 样式
         private GUIStyle? _scriptTextStyle;
         private GUIStyle? _resultStyleSuccess;
         private GUIStyle? _resultStyleError;
+        private GUIStyle? _metadataStyle;
+        private GUIStyle? _paramLabelStyle;
+
+        // 元数据解析正则
+        private static readonly Regex NameRegex = new(@"@name\s+(.+)", RegexOptions.Compiled);
+        private static readonly Regex DescriptionRegex = new(@"@description\s+(.+)", RegexOptions.Compiled);
+        private static readonly Regex CategoryRegex = new(@"@category\s+(.+)", RegexOptions.Compiled);
+        private static readonly Regex ReturnsRegex = new(@"@returns\s+(.+)", RegexOptions.Compiled);
+        private static readonly Regex ParamRegex = new(
+            @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*([^\s""]+|\{[^}]+\}|""[^""]*""))?(?:\s*""([^""]*)"")?",
+            RegexOptions.Compiled);
 
         [MenuItem(MenuPath)]
         public static void ShowWindow()
         {
             var window = GetWindow<ScriptDebuggerWindow>("MCP Script Debugger");
-            window.minSize = new Vector2(500, 400);
+            window.minSize = new Vector2(500, 500);
             window.Show();
         }
 
@@ -48,6 +89,18 @@ namespace UnityMcp.Editor.UI
             DrawToolbar();
 
             EditorGUILayout.Space(5);
+
+            // 元数据区域（可折叠）
+            DrawMetadataArea();
+
+            EditorGUILayout.Space(5);
+
+            // 参数输入区域
+            if (_metadata != null && _metadata.parameters.Count > 0)
+            {
+                DrawParameterArea();
+                EditorGUILayout.Space(5);
+            }
 
             // 脚本编辑区
             DrawScriptArea();
@@ -92,6 +145,140 @@ namespace UnityMcp.Editor.UI
                     normal = { textColor = new Color(0.8f, 0.2f, 0.2f) }
                 };
             }
+
+            if (_metadataStyle == null)
+            {
+                _metadataStyle = new GUIStyle(EditorStyles.helpBox)
+                {
+                    fontSize = 11,
+                    padding = new RectOffset(10, 10, 5, 5)
+                };
+            }
+
+            if (_paramLabelStyle == null)
+            {
+                _paramLabelStyle = new GUIStyle(EditorStyles.label)
+                {
+                    fontSize = 11,
+                    fontStyle = FontStyle.Bold
+                };
+            }
+        }
+
+        private void DrawMetadataArea()
+        {
+            _showMetadata = EditorGUILayout.Foldout(_showMetadata, "脚本信息", true, EditorStyles.foldoutHeader);
+
+            if (!_showMetadata) return;
+
+            EditorGUILayout.BeginVertical(_metadataStyle);
+
+            if (_metadata == null)
+            {
+                EditorGUILayout.LabelField("未检测到元数据", EditorStyles.centeredGreyMiniLabel);
+            }
+            else
+            {
+                if (!string.IsNullOrEmpty(_metadata.name))
+                    EditorGUILayout.LabelField($"名称: {_metadata.name}");
+
+                if (!string.IsNullOrEmpty(_metadata.description))
+                    EditorGUILayout.LabelField($"描述: {_metadata.description}");
+
+                if (!string.IsNullOrEmpty(_metadata.category))
+                    EditorGUILayout.LabelField($"分类: {_metadata.category}");
+
+                if (!string.IsNullOrEmpty(_metadata.returns))
+                    EditorGUILayout.LabelField($"返回: {_metadata.returns}");
+
+                if (_metadata.parameters.Count > 0)
+                {
+                    EditorGUILayout.Space(3);
+                    EditorGUILayout.LabelField($"参数 ({_metadata.parameters.Count}):", _paramLabelStyle);
+                    foreach (var param in _metadata.parameters)
+                    {
+                        var desc = !string.IsNullOrEmpty(param.description) ? $" - {param.description}" : "";
+                        var defaultVal = !string.IsNullOrEmpty(param.defaultValue) ? $" [默认: {param.defaultValue}]" : "";
+                        EditorGUILayout.LabelField($"  • {param.name}: {param.type}{defaultVal}{desc}");
+                    }
+                }
+            }
+
+            EditorGUILayout.EndVertical();
+        }
+
+        private void DrawParameterArea()
+        {
+            EditorGUILayout.LabelField("参数", EditorStyles.boldLabel);
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+
+            foreach (var param in _metadata.parameters)
+            {
+                EditorGUILayout.BeginHorizontal();
+
+                // 参数名和类型标签
+                var label = $"{param.name} ({param.type})";
+                EditorGUILayout.LabelField(label, GUILayout.Width(120));
+
+                // 输入框
+                if (!_paramValues.ContainsKey(param.name))
+                {
+                    _paramValues[param.name] = param.defaultValue ?? "";
+                }
+
+                // 根据类型显示不同的输入控件
+                var value = _paramValues[param.name];
+
+                if (param.type == "int")
+                {
+                    if (int.TryParse(value, out var intVal))
+                    {
+                        intVal = EditorGUILayout.IntField(intVal, GUILayout.ExpandWidth(true));
+                        _paramValues[param.name] = intVal.ToString();
+                    }
+                    else
+                    {
+                        value = EditorGUILayout.TextField(value, GUILayout.ExpandWidth(true));
+                        _paramValues[param.name] = value;
+                    }
+                }
+                else if (param.type == "float")
+                {
+                    if (float.TryParse(value, out var floatVal))
+                    {
+                        floatVal = EditorGUILayout.FloatField(floatVal, GUILayout.ExpandWidth(true));
+                        _paramValues[param.name] = floatVal.ToString();
+                    }
+                    else
+                    {
+                        value = EditorGUILayout.TextField(value, GUILayout.ExpandWidth(true));
+                        _paramValues[param.name] = value;
+                    }
+                }
+                else if (param.type == "bool")
+                {
+                    var boolVal = value == "true";
+                    boolVal = EditorGUILayout.Toggle(boolVal, GUILayout.ExpandWidth(true));
+                    _paramValues[param.name] = boolVal.ToString().ToLower();
+                }
+                else
+                {
+                    // string 和其他类型
+                    value = EditorGUILayout.TextField(value, GUILayout.ExpandWidth(true));
+                    _paramValues[param.name] = value;
+                }
+
+                EditorGUILayout.EndHorizontal();
+
+                // 描述（如果有）
+                if (!string.IsNullOrEmpty(param.description))
+                {
+                    EditorGUILayout.LabelField($"  {param.description}", EditorStyles.miniLabel);
+                }
+            }
+
+            EditorGUILayout.EndVertical();
         }
 
         private void DrawToolbar()
@@ -136,7 +323,14 @@ namespace UnityMcp.Editor.UI
 
             _scriptScrollPosition = EditorGUILayout.BeginScrollView(_scriptScrollPosition, GUILayout.ExpandHeight(true));
 
-            _scriptContent = EditorGUILayout.TextArea(_scriptContent, _scriptTextStyle, GUILayout.ExpandHeight(true));
+            var newContent = EditorGUILayout.TextArea(_scriptContent, _scriptTextStyle, GUILayout.ExpandHeight(true));
+
+            // 检测内容变化并更新元数据
+            if (newContent != _scriptContent)
+            {
+                _scriptContent = newContent;
+                ParseScriptMetadata();
+            }
 
             EditorGUILayout.EndScrollView();
             EditorGUILayout.EndVertical();
@@ -192,13 +386,15 @@ namespace UnityMcp.Editor.UI
             _scriptContent = "// MCP 脚本\n\n";
             _currentFilePath = "";
             _lastResult = "";
+            _metadata = null;
+            _paramValues.Clear();
         }
 
         private void OpenScript()
         {
             var defaultPath = GetDefaultScriptPath();
 
-            var path = EditorUtility.OpenFilePanel("打开 MCP 脚本", defaultPath, "mcp");
+            var path = EditorUtility.OpenFilePanel("打开 MCP 脚本", defaultPath, "ucmd");
 
             if (!string.IsNullOrEmpty(path))
             {
@@ -206,12 +402,19 @@ namespace UnityMcp.Editor.UI
                 {
                     _scriptContent = File.ReadAllText(path);
                     _currentFilePath = path;
+                    _paramValues.Clear();
+
+                    // 解析元数据
+                    ParseScriptMetadata();
 
                     // 加载后立即验证
                     var validationResult = ValidateScript();
                     if (validationResult.IsValid)
                     {
-                        _lastResult = $"已加载脚本: {path}\n验证通过";
+                        var metaInfo = _metadata != null && !string.IsNullOrEmpty(_metadata.name)
+                            ? $"\n名称: {_metadata.name}"
+                            : "";
+                        _lastResult = $"已加载脚本: {path}{metaInfo}\n验证通过";
                         _lastSuccess = true;
                         Debug.Log($"[MCP Script Debugger] 脚本验证通过: {path}");
                     }
@@ -227,6 +430,73 @@ namespace UnityMcp.Editor.UI
                     _lastResult = $"加载失败: {ex.Message}";
                     _lastSuccess = false;
                     Debug.LogError($"[MCP Script Debugger] 加载失败: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>
+        /// 解析脚本元数据
+        /// </summary>
+        private void ParseScriptMetadata()
+        {
+            _metadata = new ScriptMetadata();
+
+            if (string.IsNullOrWhiteSpace(_scriptContent)) return;
+
+            var lines = _scriptContent.Split('\n');
+
+            foreach (var rawLine in lines)
+            {
+                var line = rawLine.Trim();
+
+                // 只解析注释行中的元数据
+                if (!line.StartsWith("//")) continue;
+
+                var nameMatch = NameRegex.Match(line);
+                if (nameMatch.Success)
+                {
+                    _metadata.name = nameMatch.Groups[1].Value.Trim();
+                    continue;
+                }
+
+                var descMatch = DescriptionRegex.Match(line);
+                if (descMatch.Success)
+                {
+                    _metadata.description = descMatch.Groups[1].Value.Trim();
+                    continue;
+                }
+
+                var catMatch = CategoryRegex.Match(line);
+                if (catMatch.Success)
+                {
+                    _metadata.category = catMatch.Groups[1].Value.Trim();
+                    continue;
+                }
+
+                var retMatch = ReturnsRegex.Match(line);
+                if (retMatch.Success)
+                {
+                    _metadata.returns = retMatch.Groups[1].Value.Trim();
+                    continue;
+                }
+
+                var paramMatch = ParamRegex.Match(line);
+                if (paramMatch.Success)
+                {
+                    var param = new ScriptParameter
+                    {
+                        name = paramMatch.Groups[1].Value,
+                        type = paramMatch.Groups[2].Value,
+                        defaultValue = paramMatch.Groups[3].Success ? paramMatch.Groups[3].Value.Trim('"') : "",
+                        description = paramMatch.Groups[4].Success ? paramMatch.Groups[4].Value : ""
+                    };
+                    _metadata.parameters.Add(param);
+
+                    // 初始化参数值
+                    if (!_paramValues.ContainsKey(param.name))
+                    {
+                        _paramValues[param.name] = param.defaultValue;
+                    }
                 }
             }
         }
@@ -317,7 +587,7 @@ namespace UnityMcp.Editor.UI
                 Directory.CreateDirectory(defaultPath);
             }
 
-            var path = EditorUtility.SaveFilePanel("保存 MCP 脚本", defaultPath, "NewScript", "mcp");
+            var path = EditorUtility.SaveFilePanel("保存 MCP 脚本", defaultPath, "NewScript", "ucmd");
 
             if (!string.IsNullOrEmpty(path))
             {
@@ -360,7 +630,10 @@ namespace UnityMcp.Editor.UI
 
             try
             {
-                var parametersJson = $"{{\"script\":\"{EscapeJsonString(_scriptContent)}\"}}";
+                // 构建带参数的脚本
+                var scriptToExecute = BuildScriptWithParameters();
+
+                var parametersJson = $"{{\"script\":\"{EscapeJsonString(scriptToExecute)}\"}}";
                 var result = ScriptCommands.ExecuteScript(parametersJson);
 
                 if (result.success)
@@ -383,6 +656,73 @@ namespace UnityMcp.Editor.UI
                 _lastResult = $"执行异常: {ex.Message}";
                 Debug.LogError($"[MCP Script Debugger] 执行异常: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// 构建带参数注入的脚本
+        /// </summary>
+        private string BuildScriptWithParameters()
+        {
+            if (_metadata == null || _metadata.parameters.Count == 0)
+            {
+                return _scriptContent;
+            }
+
+            var sb = new System.Text.StringBuilder();
+
+            // 在脚本开头注入参数变量
+            sb.AppendLine("// === 注入的参数 ===");
+            foreach (var param in _metadata.parameters)
+            {
+                if (_paramValues.TryGetValue(param.name, out var value))
+                {
+                    var literalValue = FormatValueForScript(value, param.type);
+                    sb.AppendLine($"var {param.name} = {literalValue};");
+                }
+            }
+            sb.AppendLine("// === 脚本正文 ===");
+
+            // 添加原始脚本（跳过元数据注释）
+            var lines = _scriptContent.Split('\n');
+            var inMetadata = true;
+            foreach (var line in lines)
+            {
+                var trimmed = line.Trim();
+                if (inMetadata && (string.IsNullOrWhiteSpace(trimmed) || trimmed.StartsWith("//")))
+                {
+                    // 跳过元数据注释
+                    continue;
+                }
+                inMetadata = false;
+                sb.AppendLine(line);
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 格式化值为脚本字面量
+        /// </summary>
+        private static string FormatValueForScript(string value, string type)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return type switch
+                {
+                    "int" => "0",
+                    "float" => "0.0",
+                    "bool" => "false",
+                    _ => "\"\""
+                };
+            }
+
+            return type switch
+            {
+                "int" => value,
+                "float" => value.EndsWith("f") ? value : value + "f",
+                "bool" => value,
+                _ => $"\"{EscapeJsonString(value)}\""
+            };
         }
 
         private static string EscapeJsonString(string str)
