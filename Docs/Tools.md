@@ -22,6 +22,10 @@
   - [get_logs](#get_logs)
 - [脚本执行](#脚本执行)
   - [execute_script](#execute_script)
+- [Addon](#addon)
+  - [list_addons](#list_addons)
+  - [call_addon](#call_addon)
+  - [reload_addons](#reload_addons)
 
 ---
 
@@ -389,6 +393,153 @@ execute_script(script_path: 'Scripts/create_cube.mcp')
 // 在指定物体上下文中执行
 execute_script(script: 'SetActive(true);', context_object_path: 'Main Camera')
 ```
+
+---
+
+## Addon
+
+Addon 是可复用的脚本模块，支持参数化调用。
+
+### list_addons
+
+列出所有可用的 Addon。
+
+#### 参数
+
+无
+
+#### 返回
+
+```json
+{
+  "addons": [
+    {
+      "id": "create_game_object",
+      "name": "创建 GameObject",
+      "description": "创建一个新的 GameObject",
+      "category": "场景操作",
+      "parameters": [
+        {
+          "name": "name",
+          "type": "string",
+          "default_value": "GameObject",
+          "description": "新物体名称"
+        }
+      ]
+    }
+  ],
+  "count": 1
+}
+```
+
+#### 示例
+
+```
+list_addons()
+```
+
+---
+
+### call_addon
+
+调用指定的 Addon。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `addon_id` | string | 是 | Addon 标识符（如 `create_game_object`） |
+| `args` | object | 否 | 参数对象 |
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "addon_id": "create_game_object",
+  "addon_name": "创建 GameObject",
+  "result": { ... },
+  "output": ["Created GameObject: Cube"]
+}
+```
+
+#### 示例
+
+```
+// 调用 Addon 创建物体
+call_addon(addon_id: "create_game_object", args: {"name": "Cube", "position": {"x": 0, "y": 1, "z": 0}})
+```
+
+---
+
+### reload_addons
+
+重新加载 Addon 列表。在添加或修改 Addon 文件后调用。
+
+#### 参数
+
+无
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "count": 5
+}
+```
+
+#### 示例
+
+```
+reload_addons()
+```
+
+---
+
+## Addon 文件格式
+
+Addon 文件使用 `.ucmd` 扩展名，放置在项目任意位置的 `Addons` 目录下。
+
+```ucmd
+// @name 创建 GameObject
+// @description 创建一个新的 GameObject
+// @category 场景操作
+// @param name : string = "GameObject" "新物体名称"
+// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+// @param parent_path : string = null "父物体路径（可选）"
+// @returns 创建的 GameObject
+
+var newGo = new GameObject(name);
+newGo.transform.position = position;
+
+if (parent_path != null) {
+    var parent = Find(parent_path);
+    if (parent != null) {
+        newGo.transform.parent = parent.transform;
+    }
+}
+
+return newGo;
+```
+
+### 元数据标签
+
+| 标签 | 用途 | 必需 |
+|------|------|------|
+| `@name` | 显示名称 | ✅ |
+| `@description` | 功能描述 | ✅ |
+| `@param` | 参数定义 | 可选 |
+| `@category` | 分类 | 可选 |
+| `@returns` | 返回值说明 | 可选 |
+
+### 参数格式
+
+```
+@param <name> : <type> [= <default>] ["<description>"]
+```
+
+支持的类型：`string`, `int`, `float`, `bool`, `Vector3`, `Vector2`
 
 ---
 

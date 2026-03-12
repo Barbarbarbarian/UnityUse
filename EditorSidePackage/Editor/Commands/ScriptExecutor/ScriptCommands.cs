@@ -249,12 +249,12 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 return assetsPath;
             }
 
-            // 5. 尝试添加 .mcp 后缀
+            // 5. 尝试添加 .ucmd 后缀
             if (!scriptPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) &&
-                !scriptPath.EndsWith(".mcp", StringComparison.OrdinalIgnoreCase))
+                !scriptPath.EndsWith(".ucmd", StringComparison.OrdinalIgnoreCase))
             {
                 // 先在 McpScripts 目录查找
-                var withExtensionInMcpScripts = Path.Combine(mcpScriptsPath, scriptPath + ".mcp");
+                var withExtensionInMcpScripts = Path.Combine(mcpScriptsPath, scriptPath + ".ucmd");
                 if (File.Exists(withExtensionInMcpScripts))
                 {
                     return withExtensionInMcpScripts;

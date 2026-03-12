@@ -275,3 +275,58 @@ public class SetAssetReferenceResponse
     public string? AssetPath { get; set; }
     public string? Error { get; set; }
 }
+
+/// <summary>
+/// 插件参数定义
+/// </summary>
+public class AddonParameter
+{
+    public string? Name { get; set; }
+    public string? Type { get; set; }
+    public string? DefaultValue { get; set; }
+    public string? Description { get; set; }
+}
+
+/// <summary>
+/// 插件列表项（轻量级，不包含脚本代码）
+/// </summary>
+public class AddonListItem
+{
+    public string? Id { get; set; }
+    public string? Name { get; set; }
+    public string? Description { get; set; }
+    public string? Category { get; set; }
+    public List<AddonParameter>? Parameters { get; set; }
+}
+
+/// <summary>
+/// 插件列表响应
+/// </summary>
+public class AddonListResponse
+{
+    public List<AddonListItem>? Addons { get; set; }
+    public int Count { get; set; }
+    public string? Error { get; set; }
+}
+
+/// <summary>
+/// 调用插件参数
+/// </summary>
+public class CallAddonParameters
+{
+    public string? AddonId { get; set; }
+    public string? ArgsJson { get; set; }
+}
+
+/// <summary>
+/// 调用插件响应
+/// </summary>
+public class CallAddonResponse
+{
+    public bool Success { get; set; }
+    public string? AddonId { get; set; }
+    public string? AddonName { get; set; }
+    public object? Result { get; set; }
+    public List<string>? Output { get; set; }
+    public string? Error { get; set; }
+}

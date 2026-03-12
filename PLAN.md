@@ -77,12 +77,39 @@
 ## 第四阶段：扩展工具
 
 - [x] 实现 `get_logs` 工具（获取 Unity 日志）
+- [x] 实现 `set_asset_reference` 工具（设置组件的 Asset 引用属性）
 - [ ] 实现 `get_asset_thumbnail` 工具
 - [ ] 实现 `add_prefab` 工具
 
 ---
 
-## 第五阶段：Script Executor 模块
+## 第五阶段：Addon 系统
+
+Addon 系统允许用户创建可复用的参数化脚本模块。
+
+### Editor Side Package
+
+- [x] 实现 AddonLoader（自动发现 Addons 目录）
+- [x] 实现 AddonInfo 模型（解析 .ucmd 文件元数据）
+- [x] 实现 AddonCommands（list_addons, call_addon, reload_addons）
+- [x] 支持参数注入和类型转换
+- [x] 使用 Newtonsoft.Json 解析参数
+
+### Unity MCP Server
+
+- [x] 实现 `list_addons` 工具
+- [x] 实现 `call_addon` 工具（支持对象和字符串参数）
+- [x] 实现 `reload_addons` 工具
+
+### 示例 Addon
+
+- [x] `create_game_object.ucmd` - 创建 GameObject 示例
+
+> **Addon 文件格式**：使用 `.ucmd` 扩展名，放置在项目任意位置的 `Addons` 目录下。
+
+---
+
+## 第六阶段：Script Executor 模块
 
 脚本执行器允许 AI Agent 通过 C# 风格语法操作 Unity 场景。
 
@@ -105,7 +132,7 @@
 
 ---
 
-## 第六阶段：完善与测试
+## 第七阶段：完善与测试
 
 - [ ] 错误处理完善
 - [ ] 边界情况测试

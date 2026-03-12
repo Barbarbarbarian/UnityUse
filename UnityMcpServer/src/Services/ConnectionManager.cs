@@ -159,9 +159,20 @@ public class ConnectionManager : IConnectionManager
         }
 
         // 将参数序列化为 JSON 字符串
-        string? parametersJson = parameters != null
-            ? JsonSerializer.Serialize(parameters, JsonOptions)
-            : null;
+        // 如果 parameters 是字符串，直接使用（假设已经是 JSON 格式）
+        string? parametersJson;
+        if (parameters is string str)
+        {
+            parametersJson = str;
+        }
+        else if (parameters != null)
+        {
+            parametersJson = JsonSerializer.Serialize(parameters, JsonOptions);
+        }
+        else
+        {
+            parametersJson = null;
+        }
 
         var request = new CommandRequest
         {
