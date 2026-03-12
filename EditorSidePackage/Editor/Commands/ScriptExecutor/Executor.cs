@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Reflection;
 using UnityEngine;
 using UnityEditor;
 using UnityMcp.Editor.Commands.ScriptExecutor.Ast;
@@ -465,10 +466,19 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             if (target is TypeReference typeRef)
             {
                 // 尝试获取静态属性
-                var prop = typeRef.Type.GetProperty(memberAccess.MemberName);
+                var prop = typeRef.Type.GetProperty(memberAccess.MemberName,
+                    BindingFlags.Public | BindingFlags.Static);
                 if (prop != null)
                 {
                     return prop.GetValue(null);
+                }
+
+                // 尝试获取静态字段（包括枚举值）
+                var field = typeRef.Type.GetField(memberAccess.MemberName,
+                    BindingFlags.Public | BindingFlags.Static);
+                if (field != null)
+                {
+                    return field.GetValue(null);
                 }
 
                 // 返回类型+成员的组合，用于静态方法调用

@@ -365,6 +365,27 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 }
             }
 
+            // 枚举类型转换
+            if (targetType.IsEnum)
+            {
+                if (value is int intValue)
+                {
+                    return Enum.ToObject(targetType, intValue);
+                }
+                if (value is long longValue)
+                {
+                    return Enum.ToObject(targetType, longValue);
+                }
+                if (value is string strValue)
+                {
+                    return Enum.Parse(targetType, strValue);
+                }
+                // 尝试将值转换为基础类型再转换
+                var underlyingType = Enum.GetUnderlyingType(targetType);
+                var convertedValue = Convert.ChangeType(value, underlyingType);
+                return Enum.ToObject(targetType, convertedValue);
+            }
+
             // 基本类型转换
             return Convert.ChangeType(value, targetType);
         }
