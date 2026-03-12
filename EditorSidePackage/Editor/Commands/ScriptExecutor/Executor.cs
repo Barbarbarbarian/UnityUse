@@ -102,6 +102,10 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                     ExecuteForEachStatement(forEachStmt);
                     break;
 
+                case WhileStatement whileStmt:
+                    ExecuteWhileStatement(whileStmt);
+                    break;
+
                 case BlockStatement block:
                     ExecuteBlock(block);
                     break;
@@ -241,6 +245,23 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                     _context.Variables[stmt.VariableName] = item;
                     ExecuteStatement(stmt.Body);
                 }
+            }
+        }
+
+        private void ExecuteWhileStatement(WhileStatement stmt)
+        {
+            while (true)
+            {
+                if (_context.CheckLoopLimit())
+                {
+                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                        "Loop iteration limit exceeded");
+                }
+
+                var condition = EvaluateExpression(stmt.Condition);
+                if (!IsTruthy(condition)) break;
+
+                ExecuteStatement(stmt.Body);
             }
         }
 

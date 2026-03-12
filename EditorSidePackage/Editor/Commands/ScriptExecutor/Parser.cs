@@ -56,6 +56,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             if (Match(TokenType.If)) return ParseIfStatement();
             if (Match(TokenType.For)) return ParseForStatement();
             if (Match(TokenType.Foreach)) return ParseForEachStatement();
+            if (Match(TokenType.While)) return ParseWhileStatement();
             if (Match(TokenType.LeftBrace)) return ParseBlock();
 
             return ParseExpressionOrAssignmentStatement();
@@ -266,6 +267,36 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 Column = column,
                 VariableName = varName,
                 Iterable = iterable,
+                Body = body
+            };
+        }
+
+        private WhileStatement ParseWhileStatement()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+
+            if (!Match(TokenType.LeftParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '(' after 'while'");
+            }
+
+            var condition = ParseExpression();
+
+            if (!Match(TokenType.RightParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected ')' after condition");
+            }
+
+            var body = ParseStatement();
+
+            return new WhileStatement
+            {
+                Line = line,
+                Column = column,
+                Condition = condition,
                 Body = body
             };
         }

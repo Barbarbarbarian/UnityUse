@@ -20,6 +20,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         Else,           // else
         For,            // for
         Foreach,        // foreach
+        While,          // while
         New,            // new
         In,             // in (foreach)
 
@@ -71,6 +72,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 { "else", TokenType.Else },
                 { "for", TokenType.For },
                 { "foreach", TokenType.Foreach },
+                { "while", TokenType.While },
                 { "new", TokenType.New },
                 { "in", TokenType.In },
                 { "true", TokenType.Boolean },

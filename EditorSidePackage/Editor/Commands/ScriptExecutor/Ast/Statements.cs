@@ -125,6 +125,22 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor.Ast
     }
 
     /// <summary>
+    /// while 循环语句
+    /// </summary>
+    public class WhileStatement : Statement
+    {
+        /// <summary>
+        /// 条件表达式
+        /// </summary>
+        public Expression Condition { get; set; }
+
+        /// <summary>
+        /// 循环体
+        /// </summary>
+        public Statement Body { get; set; }
+    }
+
+    /// <summary>
     /// 代码块
     /// </summary>
     public class BlockStatement : Statement
