@@ -54,12 +54,17 @@
 - [x] 实现 `list_hierarchy` 命令（列举场景物体）
 - [x] 实现 `get_object` 命令（获取物体详情）
 - [x] 实现 `find_objects` 命令（搜索场景物体）
+- [x] 实现 `create_game_object` 命令（创建新物体，支持任意父路径格式）
+- [x] 实现 `add_component` 命令（添加组件，支持任意 MonoBehaviour）
+- [x] 路径格式统一为不带前导斜杠
 
 ### Unity MCP Server 工具实现
 
 - [x] 实现 `list_hierarchy` 工具
 - [x] 实现 `get_object` 工具
 - [x] 实现 `find_objects` 工具
+- [x] 实现 `create_game_object` 工具
+- [x] 实现 `add_component` 工具
 
 ### 联调
 

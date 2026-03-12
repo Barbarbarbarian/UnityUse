@@ -105,6 +105,8 @@
   - [x] `list_hierarchy` - 列举场景物体
   - [x] `get_object` - 获取物体详情
   - [x] `find_objects` - 搜索场景物体
+  - [x] `create_game_object` - 创建新物体
+  - [x] `add_component` - 添加组件
 
 ### 4.3 资产命令
 

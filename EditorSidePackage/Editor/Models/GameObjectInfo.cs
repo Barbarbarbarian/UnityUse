@@ -40,4 +40,26 @@ namespace UnityMcp.Editor.Models
         public string path = string.Empty;
         public List<GameObjectInfo> children = new();
     }
+
+    /// <summary>
+    /// 创建 GameObject 结果
+    /// </summary>
+    [Serializable]
+    public class CreateGameObjectResult
+    {
+        public bool success;
+        public GameObjectInfo? game_object;
+        public string? error;
+    }
+
+    /// <summary>
+    /// 添加组件结果
+    /// </summary>
+    [Serializable]
+    public class AddComponentResult
+    {
+        public bool success;
+        public string? component_type;
+        public string? error;
+    }
 }

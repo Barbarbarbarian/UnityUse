@@ -81,12 +81,14 @@
   - [x] 依赖注入 `IConnectionManager`
 
 ### 3.2 场景工具
-
 - [x] 创建 `SceneTools.cs`
   - [x] `list_hierarchy` - 列举场景物体
   - [x] `get_object` - 获取物体详情
   - [x] `find_objects` - 搜索场景物体
+  - [x] `create_game_object` - 创建新物体
+  - [x] `add_component` - 添加组件（支持任意 MonoBehaviour，命名空间搜索）
   - [x] 依赖注入 `IConnectionManager`
+  - [ ] 路径格式支持带/不带前导斜杠
 
 ### 3.3 资产工具
 
@@ -135,11 +137,11 @@
 
 ## 7. 测试与调试
 
-- [ ] 使用 MCP Inspector 测试
+- [X] 使用 MCP Inspector 测试
   ```bash
   npx @modelcontextprotocol/inspector dotnet run
   ```
-- [ ] 连接流程测试
+- [X] 连接流程测试
 - [ ] 工具调用测试
 
 ---

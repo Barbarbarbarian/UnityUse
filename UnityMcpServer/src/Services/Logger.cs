@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace UnityMcp.Server.Services;
 
 /// <summary>
@@ -11,30 +13,71 @@ public static class Logger
     public static bool DebugEnabled { get; set; } = true;
 
     /// <summary>
-    /// 输出调试日志到 stderr
+    /// 日志文件路径（可选）。设置后将日志写入文件。
+    /// </summary>
+    public static string? LogFilePath { get; set; }
+
+    private static readonly object _lock = new();
+
+    /// <summary>
+    /// 输出调试日志
     /// </summary>
     public static void Debug(string message)
     {
         if (DebugEnabled)
         {
+            var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [DEBUG] {message}";
             Console.Error.WriteLine($"[UnityMCP] {message}");
+            WriteToFile(logMessage);
         }
     }
 
     /// <summary>
-    /// 输出错误日志到 stderr
+    /// 输出信息日志
     /// </summary>
-    public static void Error(string message)
+    public static void Info(string message)
     {
-        Console.Error.WriteLine($"[UnityMCP] ERROR: {message}");
+        var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [INFO] {message}";
+        Console.Error.WriteLine($"[UnityMCP] {message}");
+        WriteToFile(logMessage);
     }
 
     /// <summary>
-    /// 输出错误日志（带异常）到 stderr
+    /// 输出错误日志
+    /// </summary>
+    public static void Error(string message)
+    {
+        var stackTrace = Environment.StackTrace;
+        var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [ERROR] {message}\nStackTrace:\n{stackTrace}";
+        Console.Error.WriteLine($"[UnityMCP] ERROR: {message}");
+        WriteToFile(logMessage);
+    }
+
+    /// <summary>
+    /// 输出错误日志（带异常）
     /// </summary>
     public static void Error(string message, Exception ex)
     {
+        var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [ERROR] {message}\nException: {ex}\nStackTrace:\n{ex.StackTrace}";
         Console.Error.WriteLine($"[UnityMCP] ERROR: {message}");
         Console.Error.WriteLine($"[UnityMCP] Exception: {ex}");
+        WriteToFile(logMessage);
+    }
+
+    private static void WriteToFile(string message)
+    {
+        if (string.IsNullOrEmpty(LogFilePath)) return;
+
+        lock (_lock)
+        {
+            try
+            {
+                File.AppendAllText(LogFilePath, message + "\n");
+            }
+            catch
+            {
+                // 忽略文件写入错误
+            }
+        }
     }
 }

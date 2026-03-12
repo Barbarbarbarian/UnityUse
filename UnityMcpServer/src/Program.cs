@@ -3,6 +3,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using UnityMcp.Server.Services;
 
+// 设置日志文件路径（在临时目录下）
+Logger.LogFilePath = Path.Combine(Path.GetTempPath(), "unity_mcp_server.log");
+Logger.DebugEnabled = true;
+
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.AddConsole(consoleLogOptions =>
 {
@@ -19,4 +23,5 @@ builder.Services
     .WithStdioServerTransport()
     .WithToolsFromAssembly();
 
+Logger.Info($"MCP Server starting, log file: {Logger.LogFilePath}");
 await builder.Build().RunAsync();

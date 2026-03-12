@@ -11,7 +11,7 @@ namespace UnityMcp.Editor
         /// <summary>
         /// 根据场景路径获取 GameObject（包括非活动物体）
         /// </summary>
-        /// <param name="path">场景路径，如 "/Parent/Child"</param>
+        /// <param name="path">场景路径，如 "Parent/Child" 或 "/Parent/Child"</param>
         /// <returns>GameObject，未找到返回 null</returns>
         public static GameObject? GetGameObject(string path)
         {
@@ -20,9 +20,12 @@ namespace UnityMcp.Editor
                 return null;
             }
 
+            // 统一处理：移除前导斜杠
+            path = path.TrimStart('/');
+
             // 解析路径
-            var parts = path.TrimStart('/').Split('/');
-            if (parts.Length == 0)
+            var parts = path.Split('/');
+            if (parts.Length == 0 || string.IsNullOrEmpty(parts[0]))
             {
                 return null;
             }
