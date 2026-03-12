@@ -45,7 +45,7 @@ namespace UnityMcp.Editor.Commands
 
             if (string.IsNullOrEmpty(parametersJson))
             {
-                result.error = "parameters are required";
+                result.errors = new List<string> { "parameters are required" };
                 return result;
             }
 
@@ -54,7 +54,7 @@ namespace UnityMcp.Editor.Commands
                 var parsed = JsonUtility.FromJson<CallAddonParams>(parametersJson);
                 if (parsed == null || string.IsNullOrEmpty(parsed.addon_id))
                 {
-                    result.error = "addon_id is required";
+                    result.errors = new List<string> { "addon_id is required" };
                     return result;
                 }
 
@@ -64,7 +64,7 @@ namespace UnityMcp.Editor.Commands
                 var addon = AddonLoader.GetAddon(parsed.addon_id);
                 if (addon == null)
                 {
-                    result.error = $"Addon not found: {parsed.addon_id}";
+                    result.errors = new List<string> { $"Addon not found: {parsed.addon_id}" };
                     return result;
                 }
 
@@ -80,12 +80,12 @@ namespace UnityMcp.Editor.Commands
                     }
                     catch (Exception ex)
                     {
-                        result.error = $"Failed to parse args: {ex.Message}";
+                        result.errors = new List<string> { $"Failed to parse args: {ex.Message}" };
                         return result;
                     }
                 }
 
-                // 构建脚本，注入参数
+                // 构建脚本,注入参数
                 var script = BuildScriptWithArgs(addon, args);
 
                 // 执行脚本 - 手动构建 JSON 避免匿名对象序列化问题
@@ -100,14 +100,14 @@ namespace UnityMcp.Editor.Commands
                 }
                 else
                 {
-                    result.error = FormatScriptError(scriptResult.error);
+                    result.errors = FormatScriptErrors(scriptResult.errors);
                 }
 
                 return result;
             }
             catch (Exception ex)
             {
-                result.error = ex.Message;
+                result.errors = new List<string> { ex.Message };
                 return result;
             }
         }
@@ -350,16 +350,26 @@ namespace UnityMcp.Editor.Commands
         }
 
         /// <summary>
-        /// 格式化脚本错误
+        /// 格式化脚本错误列表
         /// </summary>
-        private static string FormatScriptError(ScriptCommands.ExecuteScriptError? error)
+        private static List<string> FormatScriptErrors(List<ScriptCommands.ExecuteScriptError>? errors)
         {
-            if (error == null) return "Unknown error";
-            if (error.line > 0)
+            if (errors == null || errors.Count == 0)
+                return new List<string> { "Unknown error" };
+
+            var result = new List<string>();
+            foreach (var error in errors)
             {
-                return $"Line {error.line}: {error.message}";
+                if (error.line > 0)
+                {
+                    result.Add($"Line {error.line}: {error.message}");
+                }
+                else
+                {
+                    result.Add(error.message ?? "Unknown error");
+                }
             }
-            return error.message ?? "Unknown error";
+            return result;
         }
 
         /// <summary>

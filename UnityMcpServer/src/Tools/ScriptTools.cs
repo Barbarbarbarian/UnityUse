@@ -25,10 +25,10 @@ public class ScriptTools
 - context_object_path: 上下文物体路径（可选，如 'Main Camera' 或 'Parent/Child'，不带前导斜杠）
 
 脚本路径支持:
-- 绝对路径: C:/Projects/MyProject/Scripts/test.mcp
-- 相对于项目根目录: Scripts/test.mcp
+- 绝对路径: C:/Projects/MyProject/Scripts/test.ucmd
+- 相对于项目根目录: Scripts/test.ucmd
 - 相对于 Assets 目录: Scripts/test.cs
-- 自动添加后缀: test → test.mcp
+- 自动添加后缀: test → test.ucmd
 
 支持的语法:
 - 变量声明: var cube = new GameObject(""Cube"");
@@ -39,7 +39,7 @@ public class ScriptTools
 
 示例:
 - 直接执行: ExecuteScript(script: 'var cube = new GameObject(""Cube"");')
-- 从文件执行: ExecuteScript(script_path: 'Scripts/create_cube.mcp')")]
+- 从文件执行: ExecuteScript(script_path: 'Scripts/create_cube.ucmd')")]
     public async Task<string> ExecuteScript(string? script = null, string? scriptPath = null, string? contextObjectPath = null)
     {
         Logger.Debug($"ExecuteScript called, script length={script?.Length ?? 0}, scriptPath={scriptPath}, contextObjectPath={contextObjectPath}");
@@ -47,13 +47,21 @@ public class ScriptTools
         // 检查参数
         if (string.IsNullOrWhiteSpace(script) && string.IsNullOrWhiteSpace(scriptPath))
         {
-            var errorResponse = new ExecuteScriptResponse { Success = false, Error = "Either 'script' or 'script_path' is required" };
+            var errorResponse = new ExecuteScriptResponse
+            {
+                Success = false,
+                Errors = new List<ScriptError> { new ScriptError { Message = "Either 'script' or 'script_path' is required" } }
+            };
             return JsonSerializer.Serialize(errorResponse);
         }
 
         if (!_connection.IsConnected)
         {
-            var errorResponse = new ExecuteScriptResponse { Success = false, Error = "Not connected to Unity. Use 'connect' first." };
+            var errorResponse = new ExecuteScriptResponse
+            {
+                Success = false,
+                Errors = new List<ScriptError> { new ScriptError { Message = "Not connected to Unity. Use 'connect' first." } }
+            };
             return JsonSerializer.Serialize(errorResponse);
         }
 
@@ -69,7 +77,11 @@ public class ScriptTools
             var response = await _connection.SendCommandAsync("execute_script", parameters);
             if (response == null)
             {
-                return JsonSerializer.Serialize(new ExecuteScriptResponse { Success = false, Error = "No response from Unity" });
+                return JsonSerializer.Serialize(new ExecuteScriptResponse
+                {
+                    Success = false,
+                    Errors = new List<ScriptError> { new ScriptError { Message = "No response from Unity" } }
+                });
             }
 
             return response;
@@ -77,7 +89,11 @@ public class ScriptTools
         catch (Exception ex)
         {
             Logger.Error("ExecuteScript failed", ex);
-            var errorResponse = new ExecuteScriptResponse { Success = false, Error = ex.Message };
+            var errorResponse = new ExecuteScriptResponse
+            {
+                Success = false,
+                Errors = new List<ScriptError> { new ScriptError { Message = ex.Message } }
+            };
             return JsonSerializer.Serialize(errorResponse);
         }
     }

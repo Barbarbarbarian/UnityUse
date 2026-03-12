@@ -52,9 +52,9 @@ namespace UnityMcp.ScriptExecutor
                 catch (Exception ex)
                 {
                     result.success = false;
-                    result.error = new ExecuteScriptError
+                    result.errors = new List<ExecuteScriptError>
                     {
-                        message = $"Failed to load script file: {ex.Message}"
+                        new ExecuteScriptError { message = $"Failed to load script file: {ex.Message}" }
                     };
                     return result;
                 }
@@ -63,9 +63,9 @@ namespace UnityMcp.ScriptExecutor
             if (string.IsNullOrWhiteSpace(script))
             {
                 result.success = false;
-                result.error = new ExecuteScriptError
+                result.errors = new List<ExecuteScriptError>
                 {
-                    message = "Script is empty"
+                    new ExecuteScriptError { message = "Script is empty" }
                 };
                 return result;
             }
@@ -76,9 +76,28 @@ namespace UnityMcp.ScriptExecutor
                 var lexer = new Lexer(script);
                 var tokens = lexer.Tokenize();
 
-                // 2. 语法分析
+                // 2. 语法分析（收集所有错误）
                 var parser = new Parser(tokens);
-                var program = parser.Parse();
+                var parseResult = parser.ParseWithErrors();
+
+                // 如果有语法错误，返回所有错误
+                if (parseResult.HasErrors)
+                {
+                    result.success = false;
+                    result.errors = new List<ExecuteScriptError>();
+                    foreach (var err in parseResult.Errors)
+                    {
+                        result.errors.Add(new ExecuteScriptError
+                        {
+                            line = err.line,
+                            column = err.column,
+                            message = err.message
+                        });
+                    }
+                    return result;
+                }
+
+                var program = parseResult.Program;
 
                 // 3. 安全检查
                 var safetyChecker = new SafetyChecker();
@@ -95,12 +114,15 @@ namespace UnityMcp.ScriptExecutor
 
                 if (scriptResult.error != null)
                 {
-                    result.error = new ExecuteScriptError
+                    result.errors = new List<ExecuteScriptError>
                     {
-                        line = scriptResult.error.line,
-                        column = scriptResult.error.column,
-                        message = scriptResult.error.message,
-                        stack_trace = scriptResult.error.stack_trace
+                        new ExecuteScriptError
+                        {
+                            line = scriptResult.error.line,
+                            column = scriptResult.error.column,
+                            message = scriptResult.error.message,
+                            stack_trace = scriptResult.error.stack_trace
+                        }
                     };
                 }
 
@@ -113,41 +135,53 @@ namespace UnityMcp.ScriptExecutor
             catch (ScriptParseException ex)
             {
                 result.success = false;
-                result.error = new ExecuteScriptError
+                result.errors = new List<ExecuteScriptError>
                 {
-                    line = ex.Line,
-                    column = ex.Column,
-                    message = $"Parse error: {ex.Message}"
+                    new ExecuteScriptError
+                    {
+                        line = ex.Line,
+                        column = ex.Column,
+                        message = $"Parse error: {ex.Message}"
+                    }
                 };
             }
             catch (ScriptSafetyException ex)
             {
                 result.success = false;
-                result.error = new ExecuteScriptError
+                result.errors = new List<ExecuteScriptError>
                 {
-                    line = ex.Line,
-                    column = ex.Column,
-                    message = $"Safety violation: {ex.Message}"
+                    new ExecuteScriptError
+                    {
+                        line = ex.Line,
+                        column = ex.Column,
+                        message = $"Safety violation: {ex.Message}"
+                    }
                 };
             }
             catch (ScriptRuntimeException ex)
             {
                 result.success = false;
-                result.error = new ExecuteScriptError
+                result.errors = new List<ExecuteScriptError>
                 {
-                    line = ex.Line,
-                    column = ex.Column,
-                    message = $"Runtime error: {ex.Message}",
-                    stack_trace = ex.StackTrace
+                    new ExecuteScriptError
+                    {
+                        line = ex.Line,
+                        column = ex.Column,
+                        message = $"Runtime error: {ex.Message}",
+                        stack_trace = ex.StackTrace
+                    }
                 };
             }
             catch (Exception ex)
             {
                 result.success = false;
-                result.error = new ExecuteScriptError
+                result.errors = new List<ExecuteScriptError>
                 {
-                    message = $"Execution error: {ex.Message}",
-                    stack_trace = ex.StackTrace
+                    new ExecuteScriptError
+                    {
+                        message = $"Execution error: {ex.Message}",
+                        stack_trace = ex.StackTrace
+                    }
                 };
             }
 
@@ -171,7 +205,7 @@ namespace UnityMcp.ScriptExecutor
             public ScriptResultData? result;
             public List<ScriptObjectInfo>? objects;
             public List<string>? output;
-            public ExecuteScriptError? error;
+            public List<ExecuteScriptError>? errors;  // 所有错误（统一使用 errors）
             public string? script_path;  // 实际加载的脚本路径
         }
 

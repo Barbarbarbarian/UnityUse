@@ -108,6 +108,6 @@ namespace UnityMcp.ScriptExecutor.Models
         public string? addon_name;
         public object? result;
         public List<string>? output;
-        public string? error;
+        public List<string>? errors;  // 统一使用 errors
     }
 }

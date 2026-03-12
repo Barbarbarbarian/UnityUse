@@ -1,0 +1,31 @@
+// @name 测试多错误收集
+// @description 包含多个语法错误的测试脚本
+// @category 测试
+
+// 错误 1: 缺少右括号（无分号，测试错误恢复）
+var a = (1 + 2
+
+// 正确的语句
+var x = 1;
+
+// 错误 2: 缺少操作数
+var b = 1 +
+
+// 正确的语句
+Debug.Log("test");
+
+// 错误 3: if 缺少右括号
+if (x > 0 {
+    var y = 5;
+}
+
+// 正确的语句
+for (var i = 0; i < 5; i++) {
+    Debug.Log(i);
+}
+
+// 错误 4: new 后缺少类型名
+var obj = new;
+
+// 错误 5: 缺少成员名
+gameObject.

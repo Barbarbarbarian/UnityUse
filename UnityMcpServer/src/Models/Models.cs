@@ -226,8 +226,19 @@ public class ExecuteScriptResponse
     public ExecuteScriptResultData? Result { get; set; }
     public List<ScriptObjectInfo>? Objects { get; set; }
     public List<string>? Output { get; set; }
-    public string? Error { get; set; }
+    public List<ScriptError>? Errors { get; set; }  // 所有错误（统一使用 Errors）
     public string? ScriptPath { get; set; }
+}
+
+/// <summary>
+/// 脚本错误信息
+/// </summary>
+public class ScriptError
+{
+    public int Line { get; set; }
+    public int Column { get; set; }
+    public string? Message { get; set; }
+    public string? StackTrace { get; set; }
 }
 
 /// <summary>

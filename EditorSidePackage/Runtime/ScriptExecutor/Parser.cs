@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityMcp.ScriptExecutor.Ast;
+using UnityMcp.ScriptExecutor.Models;
 
 namespace UnityMcp.ScriptExecutor
 {
@@ -11,15 +12,17 @@ namespace UnityMcp.ScriptExecutor
     {
         private readonly List<Token> _tokens;
         private int _current;
+        private ParseResult _parseResult;
 
         public Parser(List<Token> tokens)
         {
             _tokens = tokens ?? new List<Token>();
             _current = 0;
+            _parseResult = null;
         }
 
         /// <summary>
-        /// 解析 Token 列表为 AST
+        /// 解析 Token 列表为 AST（兼容旧接口，遇到第一个错误就抛出）
         /// </summary>
         public Program Parse()
         {
@@ -46,6 +49,85 @@ namespace UnityMcp.ScriptExecutor
             }
 
             return program;
+        }
+
+        /// <summary>
+        /// 解析 Token 列表为 AST，收集所有错误而非遇到第一个就停止
+        /// </summary>
+        public ParseResult ParseWithErrors()
+        {
+            _parseResult = new ParseResult();
+            var program = new Program();
+
+            while (!IsAtEnd())
+            {
+                try
+                {
+                    var stmt = ParseStatement();
+                    if (stmt != null)
+                    {
+                        program.Statements.Add(stmt);
+                    }
+                }
+                catch (ScriptParseException ex)
+                {
+                    // 记录错误
+                    _parseResult.AddError(ex.Line, ex.Column, ex.Message);
+
+                    // 跳到下一个语句边界，继续解析
+                    Synchronize();
+                }
+                catch (Exception ex)
+                {
+                    // 其他异常也记录
+                    _parseResult.AddError(Peek().Line, Peek().Column, ex.Message);
+                    Synchronize();
+                }
+            }
+
+            _parseResult.Program = program;
+            return _parseResult;
+        }
+
+        /// <summary>
+        /// 错误恢复：跳到下一个语句边界继续解析
+        /// </summary>
+        private void Synchronize()
+        {
+            // 跳过当前 token
+            Advance();
+
+            while (!IsAtEnd())
+            {
+                // 分号表示语句结束
+                if (Previous().Type == TokenType.Semicolon)
+                {
+                    return;
+                }
+
+                // 右花括号表示块结束
+                if (Peek().Type == TokenType.RightBrace)
+                {
+                    return;
+                }
+
+                // 检查是否是下一个语句的开始关键字
+                switch (Peek().Type)
+                {
+                    case TokenType.Var:
+                    case TokenType.Int:
+                    case TokenType.Float:
+                    case TokenType.StringKeyword:
+                    case TokenType.Bool:
+                    case TokenType.If:
+                    case TokenType.For:
+                    case TokenType.Foreach:
+                    case TokenType.While:
+                        return;
+                }
+
+                Advance();
+            }
         }
 
         #region Statement Parsing

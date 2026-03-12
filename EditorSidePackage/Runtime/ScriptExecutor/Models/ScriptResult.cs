@@ -1,8 +1,70 @@
 using System;
 using System.Collections.Generic;
+using UnityMcp.ScriptExecutor.Ast;
 
 namespace UnityMcp.ScriptExecutor.Models
 {
+    /// <summary>
+    /// 语法解析结果（支持多错误收集）
+    /// </summary>
+    public class ParseResult
+    {
+        /// <summary>
+        /// 解析后的 AST 程序
+        /// </summary>
+        public Program Program { get; set; }
+
+        /// <summary>
+        /// 解析错误列表
+        /// </summary>
+        public List<ScriptParseError> Errors { get; } = new List<ScriptParseError>();
+
+        /// <summary>
+        /// 是否有错误
+        /// </summary>
+        public bool HasErrors => Errors.Count > 0;
+
+        /// <summary>
+        /// 添加错误
+        /// </summary>
+        public void AddError(int line, int column, string message)
+        {
+            Errors.Add(new ScriptParseError
+            {
+                line = line,
+                column = column,
+                message = message
+            });
+        }
+    }
+
+    /// <summary>
+    /// 语法解析错误
+    /// </summary>
+    [Serializable]
+    public class ScriptParseError
+    {
+        /// <summary>
+        /// 错误行号
+        /// </summary>
+        public int line;
+
+        /// <summary>
+        /// 错误列号
+        /// </summary>
+        public int column;
+
+        /// <summary>
+        /// 错误消息
+        /// </summary>
+        public string message;
+
+        public override string ToString()
+        {
+            return $"Line {line}, Col {column}: {message}";
+        }
+    }
+
     /// <summary>
     /// 脚本执行结果
     /// </summary>

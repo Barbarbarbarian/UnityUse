@@ -645,7 +645,15 @@ namespace UnityMcp.Editor.UI
                 else
                 {
                     _lastSuccess = false;
-                    _lastResult = FormatErrorResult(result.error);
+                    // 统一使用 errors 字段
+                    if (result.errors != null && result.errors.Count > 0)
+                    {
+                        _lastResult = FormatMultipleErrors(result.errors);
+                    }
+                    else
+                    {
+                        _lastResult = "Unknown error";
+                    }
                     // 使用 NoStacktrace 避免显示 LogError 本身的调用栈
                     Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[MCP Script Debugger] 执行失败:\n{0}", _lastResult);
                 }
@@ -808,25 +816,27 @@ namespace UnityMcp.Editor.UI
             return output.ToString();
         }
 
-        private static string FormatErrorResult(ScriptCommands.ExecuteScriptError error)
+        private static string FormatMultipleErrors(List<ScriptCommands.ExecuteScriptError> errors)
         {
             var output = new System.Text.StringBuilder();
-            output.Append(error.message);
+            output.AppendLine($"发现 {errors.Count} 个错误:\n");
 
-            if (error.line > 0)
+            for (int i = 0; i < errors.Count; i++)
             {
-                output.Append($" (行 {error.line}");
-                if (error.column > 0)
+                var error = errors[i];
+                output.Append($"{i + 1}. {error.message}");
+
+                if (error.line > 0)
                 {
-                    output.Append($", 列 {error.column}");
+                    output.Append($" (行 {error.line}");
+                    if (error.column > 0)
+                    {
+                        output.Append($", 列 {error.column}");
+                    }
+                    output.Append(")");
                 }
-                output.Append(")");
-            }
 
-            if (!string.IsNullOrEmpty(error.stack_trace))
-            {
-                output.AppendLine("\n调用栈:");
-                output.Append(error.stack_trace);
+                output.AppendLine();
             }
 
             return output.ToString();
