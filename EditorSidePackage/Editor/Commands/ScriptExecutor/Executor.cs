@@ -57,11 +57,13 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             }
             catch (ScriptRuntimeException ex)
             {
-                return ScriptResult.Fail(ex.Line, ex.Column, ex.Message, stackTrace: ex.StackTrace);
+                var (message, stackTrace) = UnwrapException(ex);
+                return ScriptResult.Fail(ex.Line, ex.Column, message, stackTrace: stackTrace);
             }
             catch (Exception ex)
             {
-                return ScriptResult.Fail(0, 0, $"Runtime error: {ex.Message}", stackTrace: ex.StackTrace);
+                var (message, stackTrace) = UnwrapException(ex);
+                return ScriptResult.Fail(0, 0, $"Runtime error: {message}", stackTrace: stackTrace);
             }
         }
 
@@ -768,6 +770,31 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         #endregion
 
         #region Helpers
+
+        /// <summary>
+        /// 解包异常，获取真实的错误信息和调用栈
+        /// </summary>
+        private (string message, string stackTrace) UnwrapException(Exception ex)
+        {
+            var message = ex.Message;
+            var stackTrace = ex.StackTrace;
+
+            // 解包 TargetInvocationException 等包装异常
+            var current = ex;
+            while (current.InnerException != null)
+            {
+                current = current.InnerException;
+                // 使用内部异常的消息（更具体）
+                message = current.Message;
+                // 合并调用栈，优先显示内部异常的栈
+                if (!string.IsNullOrEmpty(current.StackTrace))
+                {
+                    stackTrace = current.StackTrace + "\n--- End of inner exception ---\n" + stackTrace;
+                }
+            }
+
+            return (message, stackTrace);
+        }
 
         private bool IsTruthy(object value)
         {
