@@ -250,3 +250,28 @@ public class ScriptObjectInfo
     public string? Path { get; set; }
     public int InstanceId { get; set; }
 }
+
+/// <summary>
+/// 设置 Asset 引用参数
+/// </summary>
+public class SetAssetReferenceParameters
+{
+    public string? Path { get; set; }
+    public string? ComponentType { get; set; }
+    public string? PropertyName { get; set; }
+    public string? AssetPath { get; set; }
+    public string? AssetType { get; set; }
+}
+
+/// <summary>
+/// 设置 Asset 引用响应
+/// </summary>
+public class SetAssetReferenceResponse
+{
+    public bool Success { get; set; }
+    public string? Path { get; set; }
+    public string? ComponentType { get; set; }
+    public string? PropertyName { get; set; }
+    public string? AssetPath { get; set; }
+    public string? Error { get; set; }
+}

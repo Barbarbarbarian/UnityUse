@@ -101,6 +101,7 @@ namespace UnityMcp.Editor
             _commandHandler.RegisterCommand("list_hierarchy", SceneCommands.ListHierarchy);
             _commandHandler.RegisterCommand("get_object", SceneCommands.GetObject);
             _commandHandler.RegisterCommand("find_objects", SceneCommands.FindObjects);
+            _commandHandler.RegisterCommand("set_asset_reference", SceneCommands.SetAssetReference);
 
             // 日志命令
             _commandHandler.RegisterCommand("get_logs", LogCommands.GetLogs);
