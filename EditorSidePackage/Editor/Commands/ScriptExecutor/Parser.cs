@@ -55,7 +55,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             if (Match(TokenType.Var)) return ParseVarDeclaration();
             if (Match(TokenType.Int)) return ParseVarDeclaration();  // int i = 0
             if (Match(TokenType.Float)) return ParseVarDeclaration(); // float f = 0.5f
-            if (Match(TokenType.String)) return ParseVarDeclaration(); // string s = ""
+            if (Match(TokenType.StringKeyword)) return ParseVarDeclaration(); // string s = ""
             if (Match(TokenType.Bool)) return ParseVarDeclaration(); // bool b = true
             if (Match(TokenType.If)) return ParseIfStatement();
             if (Match(TokenType.For)) return ParseForStatement();
@@ -174,7 +174,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             }
 
             Statement initializer = null;
-            if (Match(TokenType.Var))
+            if (Match(TokenType.Var) || Match(TokenType.Int) || Match(TokenType.Float))
             {
                 initializer = ParseVarDeclaration();
             }
@@ -659,7 +659,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             }
 
             // 字符串
-            if (Match(TokenType.String))
+            if (Match(TokenType.StringLiteral))
             {
                 return new LiteralExpression
                 {
