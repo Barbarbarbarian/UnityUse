@@ -6,11 +6,11 @@
 
 本项目实现了一个 MCP (Model Context Protocol) Server，允许 AI Agent（如 Claude、ChatGPT 等）通过标准化协议与 Unity 编辑器进行交互。AI Agent 可以：
 
-- 浏览场景层级结构
-- 查看和修改 GameObject 属性
-- 操作资产（Assets）
-- 执行编辑器命令
-- 获取日志信息
+- **场景操作**：浏览层级、查看/创建 GameObject、添加组件
+- **脚本执行**：通过简化的 C# 语法直接操作 Unity
+- **Addon 系统**：可复用的参数化脚本模块
+- **资产管理**：设置组件的 Asset 引用
+- **日志查看**：获取 Unity Console 日志
 
 ## 架构
 
@@ -29,14 +29,14 @@ Unity Editor ↔ Editor Side Package ↔ MCP Server ↔ AI Agent
 
 ```
 mcp-unity/
-├── Docs/                      # 项目文档
-│   ├── ARCHITECTURE.md        # 架构设计
-│   ├── Tools.md               # 工具说明
-│   └── SampleSource/          # 示例代码
-├── EditorSidePackage/         # Unity 编辑器端包
-│   └── README.md
-└── UnityMcpServer/            # MCP Server 实现
-    └── README.md
+├── Docs/                          # 项目文档
+│   ├── ARCHITECTURE.md            # 架构设计
+│   └── Tools.md                   # 工具说明
+├── EditorSidePackage/             # Unity 编辑器端包
+│   ├── Addons/                    # Addon 脚本目录
+│   └── Editor/                    # 编辑器代码
+├── UnityMcpServer/                # MCP Server 实现
+└── README.md
 ```
 
 ## 快速开始
@@ -71,15 +71,83 @@ mcp-unity/
 
 ## 可用工具
 
+### 连接管理
+
 | 工具 | 说明 |
 |------|------|
 | `scan` | 扫描可用的 Unity 编辑器实例 |
 | `connect` | 连接到指定的 Unity 编辑器 |
 | `disconnect` | 断开当前连接 |
-| `ls` | 列举场景层级 |
-| `cat` | 查看 GameObject 属性 |
 
-完整工具列表请参阅 [Docs/Tools.md](Docs/Tools.md)。
+### 场景操作
+
+| 工具 | 说明 |
+|------|------|
+| `list_hierarchy` | 列举场景层级 |
+| `get_object` | 获取 GameObject 详细属性 |
+| `find_objects` | 搜索场景物体 |
+| `set_asset_reference` | 设置组件的 Asset 引用属性 |
+
+### 脚本执行
+
+| 工具 | 说明 |
+|------|------|
+| `execute_script` | 执行 C# 风格脚本操作 Unity 场景 |
+
+### Addon 系统
+
+| 工具 | 说明 |
+|------|------|
+| `list_addons` | 列出所有可用的 Addon |
+| `call_addon` | 调用 Addon 并传入参数 |
+| `reload_addons` | 重新加载 Addon 列表 |
+
+### 日志
+
+| 工具 | 说明 |
+|------|------|
+| `get_logs` | 获取 Unity Console 日志 |
+
+完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)。
+
+## 脚本执行器
+
+脚本执行器允许 AI Agent 通过简化的 C# 语法直接操作 Unity：
+
+```csharp
+// 创建物体
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+cube.transform.position = new Vector3(0, 5, 0);
+
+// 添加组件
+cube.AddComponent<Rigidbody>();
+
+// 控制流
+for (var i = 0; i < 10; i++) {
+    var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+    sphere.transform.position = new Vector3(i * 2, 0, 0);
+}
+```
+
+## Addon 系统
+
+Addon 是可复用的参数化脚本模块，使用 `.ucmd` 扩展名：
+
+```ucmd
+// @name 创建 GameObject
+// @description 创建一个新的 GameObject
+// @param name : string = "GameObject" "物体名称"
+// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+
+var newGo = new GameObject(name);
+newGo.transform.position = position;
+return newGo;
+```
+
+调用方式：
+```
+call_addon(addon_id: "create_game_object", args: {"name": "Cube", "position": {"x": 0, "y": 1, "z": 0}})
+```
 
 ## 开发
 
@@ -95,9 +163,15 @@ mcp-unity/
 cd UnityMcpServer
 dotnet build
 
-# 运行（用于调试）
-dotnet run
+# 使用 MCP Inspector 测试
+npx @modelcontextprotocol/inspector dotnet run
 ```
+
+## 文档
+
+- [架构设计](Docs/ARCHITECTURE.md)
+- [工具说明](Docs/Tools.md)
+- [实施计划](PLAN.md)
 
 ## 许可证
 
