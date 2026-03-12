@@ -57,11 +57,11 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             }
             catch (ScriptRuntimeException ex)
             {
-                return ScriptResult.Fail(ex.Line, ex.Column, ex.Message);
+                return ScriptResult.Fail(ex.Line, ex.Column, ex.Message, stackTrace: ex.StackTrace);
             }
             catch (Exception ex)
             {
-                return ScriptResult.Fail(0, 0, $"Runtime error: {ex.Message}");
+                return ScriptResult.Fail(0, 0, $"Runtime error: {ex.Message}", stackTrace: ex.StackTrace);
             }
         }
 

@@ -34,7 +34,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor.Models
             return new ScriptResult { success = false, error = error };
         }
 
-        public static ScriptResult Fail(int line, int column, string message, string code = null)
+        public static ScriptResult Fail(int line, int column, string message, string code = null, string stackTrace = null)
         {
             return new ScriptResult
             {
@@ -44,7 +44,8 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor.Models
                     line = line,
                     column = column,
                     message = message,
-                    code = code
+                    code = code,
+                    stack_trace = stackTrace
                 }
             };
         }
@@ -118,6 +119,11 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor.Models
         /// 错误阶段（lexer, parser, executor）
         /// </summary>
         public string phase;
+
+        /// <summary>
+        /// 调用栈（运行时错误时可用）
+        /// </summary>
+        public string stack_trace;
     }
 
     /// <summary>
