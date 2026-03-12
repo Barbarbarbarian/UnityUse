@@ -176,57 +176,6 @@ public class FindResponse
 }
 
 /// <summary>
-/// 创建 GameObject 参数
-/// </summary>
-public class CreateGameObjectParameters
-{
-    public string? Name { get; set; }
-    public Vector3Data? Position { get; set; }
-    public string? ParentPath { get; set; }
-    public List<string>? Components { get; set; }
-}
-
-/// <summary>
-/// Vector3 数据
-/// </summary>
-public class Vector3Data
-{
-    public float X { get; set; }
-    public float Y { get; set; }
-    public float Z { get; set; }
-}
-
-/// <summary>
-/// 创建 GameObject 响应
-/// </summary>
-public class CreateGameObjectResponse
-{
-    public bool Success { get; set; }
-    public GameObjectInfo? GameObject { get; set; }
-    public string? Error { get; set; }
-}
-
-/// <summary>
-/// 添加组件参数
-/// </summary>
-public class AddComponentParameters
-{
-    public required string Path { get; set; }
-    public required string ComponentType { get; set; }
-    public string? ComponentNamespace { get; set; }
-}
-
-/// <summary>
-/// 添加组件响应
-/// </summary>
-public class AddComponentResponse
-{
-    public bool Success { get; set; }
-    public string? ComponentType { get; set; }
-    public string? Error { get; set; }
-}
-
-/// <summary>
 /// 获取日志参数
 /// </summary>
 public class GetLogsParameters
