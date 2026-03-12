@@ -63,7 +63,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             catch (Exception ex)
             {
                 var (message, stackTrace) = UnwrapException(ex);
-                return ScriptResult.Fail(0, 0, $"Runtime error: {message}", stackTrace: stackTrace);
+                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", stackTrace: stackTrace);
             }
         }
 
@@ -72,6 +72,10 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         private void ExecuteStatement(Statement stmt)
         {
             if (stmt == null) return;
+
+            // 更新当前执行位置（用于错误报告）
+            _context.CurrentLine = stmt.Line;
+            _context.CurrentColumn = stmt.Column;
 
             if (_context.CheckTimeout())
             {
@@ -786,14 +790,38 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 current = current.InnerException;
                 // 使用内部异常的消息（更具体）
                 message = current.Message;
-                // 合并调用栈，优先显示内部异常的栈
+                // 只使用内部异常的调用栈（不合并解释器内部的栈）
                 if (!string.IsNullOrEmpty(current.StackTrace))
                 {
-                    stackTrace = current.StackTrace + "\n--- End of inner exception ---\n" + stackTrace;
+                    stackTrace = current.StackTrace;
                 }
             }
 
+            // 过滤掉解释器内部的调用栈帧
+            stackTrace = FilterStackTrace(stackTrace);
+
             return (message, stackTrace);
+        }
+
+        /// <summary>
+        /// 过滤掉脚本解释器内部的调用栈帧
+        /// </summary>
+        private string FilterStackTrace(string stackTrace)
+        {
+            if (string.IsNullOrEmpty(stackTrace)) return stackTrace;
+
+            var lines = stackTrace.Split('\n');
+            var filtered = new System.Collections.Generic.List<string>();
+
+            foreach (var line in lines)
+            {
+                // 只过滤掉解释器内部的调用栈帧
+                if (line.Contains("UnityMcp.Editor.Commands.ScriptExecutor"))
+                    continue;
+                filtered.Add(line);
+            }
+
+            return string.Join("\n", filtered);
         }
 
         private bool IsTruthy(object value)

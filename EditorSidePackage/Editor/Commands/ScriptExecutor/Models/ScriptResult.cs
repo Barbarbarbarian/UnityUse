@@ -187,6 +187,16 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor.Models
         public string ContextObjectPath { get; set; }
 
         /// <summary>
+        /// 当前执行的脚本行号（用于错误报告）
+        /// </summary>
+        public int CurrentLine { get; set; }
+
+        /// <summary>
+        /// 当前执行的脚本列号（用于错误报告）
+        /// </summary>
+        public int CurrentColumn { get; set; }
+
+        /// <summary>
         /// 检查是否超时
         /// </summary>
         public bool CheckTimeout()

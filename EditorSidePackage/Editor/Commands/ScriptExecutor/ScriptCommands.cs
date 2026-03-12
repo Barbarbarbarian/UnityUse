@@ -52,7 +52,10 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 catch (Exception ex)
                 {
                     result.success = false;
-                    result.error = $"Failed to load script file: {ex.Message}";
+                    result.error = new ExecuteScriptError
+                    {
+                        message = $"Failed to load script file: {ex.Message}"
+                    };
                     return result;
                 }
             }
@@ -60,7 +63,10 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             if (string.IsNullOrWhiteSpace(script))
             {
                 result.success = false;
-                result.error = "Script is empty";
+                result.error = new ExecuteScriptError
+                {
+                    message = "Script is empty"
+                };
                 return result;
             }
 
@@ -85,8 +91,18 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 // 5. 返回结果
                 result.success = scriptResult.success;
                 result.result = scriptResult.result;
-                result.error = scriptResult.error?.message;
                 result.script_path = scriptPath;  // 记录脚本路径
+
+                if (scriptResult.error != null)
+                {
+                    result.error = new ExecuteScriptError
+                    {
+                        line = scriptResult.error.line,
+                        column = scriptResult.error.column,
+                        message = scriptResult.error.message,
+                        stack_trace = scriptResult.error.stack_trace
+                    };
+                }
 
                 if (scriptResult.result != null)
                 {
@@ -97,22 +113,42 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             catch (ScriptParseException ex)
             {
                 result.success = false;
-                result.error = $"Parse error at line {ex.Line}, column {ex.Column}: {ex.Message}";
+                result.error = new ExecuteScriptError
+                {
+                    line = ex.Line,
+                    column = ex.Column,
+                    message = $"Parse error: {ex.Message}"
+                };
             }
             catch (ScriptSafetyException ex)
             {
                 result.success = false;
-                result.error = $"Safety violation at line {ex.Line}, column {ex.Column}: {ex.Message}";
+                result.error = new ExecuteScriptError
+                {
+                    line = ex.Line,
+                    column = ex.Column,
+                    message = $"Safety violation: {ex.Message}"
+                };
             }
             catch (ScriptRuntimeException ex)
             {
                 result.success = false;
-                result.error = $"Runtime error at line {ex.Line}, column {ex.Column}: {ex.Message}";
+                result.error = new ExecuteScriptError
+                {
+                    line = ex.Line,
+                    column = ex.Column,
+                    message = $"Runtime error: {ex.Message}",
+                    stack_trace = ex.StackTrace
+                };
             }
             catch (Exception ex)
             {
                 result.success = false;
-                result.error = $"Execution error: {ex.Message}";
+                result.error = new ExecuteScriptError
+                {
+                    message = $"Execution error: {ex.Message}",
+                    stack_trace = ex.StackTrace
+                };
             }
 
             return result;
@@ -135,8 +171,17 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             public ScriptResultData? result;
             public List<ScriptObjectInfo>? objects;
             public List<string>? output;
-            public string? error;
+            public ExecuteScriptError? error;
             public string? script_path;  // 实际加载的脚本路径
+        }
+
+        [Serializable]
+        public class ExecuteScriptError
+        {
+            public int line;
+            public int column;
+            public string message = "";
+            public string? stack_trace;
         }
 
         #endregion

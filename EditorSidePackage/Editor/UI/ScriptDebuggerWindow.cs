@@ -372,8 +372,9 @@ namespace UnityMcp.Editor.UI
                 else
                 {
                     _lastSuccess = false;
-                    _lastResult = $"错误: {result.error}";
-                    Debug.LogError($"[MCP Script Debugger] 执行失败:\n{result.error}");
+                    _lastResult = FormatErrorResult(result.error);
+                    // 使用 NoStacktrace 避免显示 LogError 本身的调用栈
+                    Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[MCP Script Debugger] 执行失败:\n{0}", _lastResult);
                 }
             }
             catch (Exception ex)
@@ -420,6 +421,30 @@ namespace UnityMcp.Editor.UI
             if (!string.IsNullOrEmpty(result.script_path))
             {
                 output.AppendLine($"\n脚本路径: {result.script_path}");
+            }
+
+            return output.ToString();
+        }
+
+        private static string FormatErrorResult(ScriptCommands.ExecuteScriptError error)
+        {
+            var output = new System.Text.StringBuilder();
+            output.Append(error.message);
+
+            if (error.line > 0)
+            {
+                output.Append($" (行 {error.line}");
+                if (error.column > 0)
+                {
+                    output.Append($", 列 {error.column}");
+                }
+                output.Append(")");
+            }
+
+            if (!string.IsNullOrEmpty(error.stack_trace))
+            {
+                output.AppendLine("\n调用栈:");
+                output.Append(error.stack_trace);
             }
 
             return output.ToString();
