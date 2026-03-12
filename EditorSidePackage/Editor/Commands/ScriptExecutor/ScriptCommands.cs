@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 using UnityMcp.Editor.Commands.ScriptExecutor.Ast;
 using UnityMcp.Editor.Commands.ScriptExecutor.Models;
@@ -18,6 +19,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         {
             string script = "";
             string? contextObjectPath = null;
+            string? scriptPath = null;
 
             // 解析参数
             if (!string.IsNullOrEmpty(parametersJson))
@@ -29,6 +31,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                     {
                         script = parsed.script ?? "";
                         contextObjectPath = parsed.context_object_path;
+                        scriptPath = parsed.script_path;
                     }
                 }
                 catch
@@ -38,6 +41,21 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             }
 
             var result = new ExecuteScriptResult { success = true };
+
+            // 如果提供了脚本路径，从文件读取
+            if (!string.IsNullOrWhiteSpace(scriptPath))
+            {
+                try
+                {
+                    script = LoadScriptFromFile(scriptPath);
+                }
+                catch (Exception ex)
+                {
+                    result.success = false;
+                    result.error = $"Failed to load script file: {ex.Message}";
+                    return result;
+                }
+            }
 
             if (string.IsNullOrWhiteSpace(script))
             {
@@ -68,6 +86,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 result.success = scriptResult.success;
                 result.result = scriptResult.result;
                 result.error = scriptResult.error?.message;
+                result.script_path = scriptPath;  // 记录脚本路径
 
                 if (scriptResult.result != null)
                 {
@@ -106,6 +125,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         {
             public string script = "";
             public string? context_object_path;
+            public string? script_path;
         }
 
         [Serializable]
@@ -116,6 +136,88 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             public List<ScriptObjectInfo>? objects;
             public List<string>? output;
             public string? error;
+            public string? script_path;  // 实际加载的脚本路径
+        }
+
+        #endregion
+
+        #region File Loading
+
+        /// <summary>
+        /// 从文件加载脚本
+        /// </summary>
+        private static string LoadScriptFromFile(string scriptPath)
+        {
+            // 支持多种路径格式
+            string fullPath = ResolveScriptPath(scriptPath);
+
+            if (!File.Exists(fullPath))
+            {
+                throw new FileNotFoundException($"Script file not found: {scriptPath}");
+            }
+
+            // 读取文件内容
+            string content = File.ReadAllText(fullPath);
+
+            // 记录实际加载的路径
+            Debug.Log($"[ScriptExecutor] Loaded script from: {fullPath}");
+
+            return content;
+        }
+
+        /// <summary>
+        /// 解析脚本路径
+        /// </summary>
+        private static string ResolveScriptPath(string scriptPath)
+        {
+            // 1. 绝对路径
+            if (Path.IsPathRooted(scriptPath))
+            {
+                return scriptPath;
+            }
+
+            var projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
+            if (projectRoot == null)
+            {
+                return scriptPath;
+            }
+
+            // 2. 默认在 McpScripts 目录下查找
+            var mcpScriptsPath = Path.Combine(projectRoot, "McpScripts");
+            var fullPathInMcpScripts = Path.Combine(mcpScriptsPath, scriptPath);
+            if (File.Exists(fullPathInMcpScripts))
+            {
+                return fullPathInMcpScripts;
+            }
+
+            // 3. 相对于项目根目录
+            var fullPath = Path.Combine(projectRoot, scriptPath);
+            if (File.Exists(fullPath))
+            {
+                return fullPath;
+            }
+
+            // 4. 相对于 Assets 目录
+            var assetsPath = Path.Combine(Application.dataPath, scriptPath);
+            if (File.Exists(assetsPath))
+            {
+                return assetsPath;
+            }
+
+            // 5. 尝试添加 .mcp 后缀
+            if (!scriptPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) &&
+                !scriptPath.EndsWith(".mcp", StringComparison.OrdinalIgnoreCase))
+            {
+                // 先在 McpScripts 目录查找
+                var withExtensionInMcpScripts = Path.Combine(mcpScriptsPath, scriptPath + ".mcp");
+                if (File.Exists(withExtensionInMcpScripts))
+                {
+                    return withExtensionInMcpScripts;
+                }
+            }
+
+            // 6. 返回 McpScripts 目录下的路径（会在后续检查文件是否存在）
+            return fullPathInMcpScripts;
         }
 
         #endregion

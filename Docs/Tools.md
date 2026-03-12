@@ -433,67 +433,64 @@ get_logs(count: 20, level: "warning")
 
 ---
 
-## 资产管理
+## 脚本执行
 
-### get_asset_thumbnail
+### execute_script
 
-获取指定 Asset 的缩略图。
+执行 C# 风格脚本操作 Unity 场景。
 
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `asset_path` | string | 是 | 资产路径（相对于 Assets 目录） |
-| `size` | int | 否 | 缩略图尺寸。默认为 128 |
+| `script` | string | 否* | 脚本内容（与 script_path 二选一） |
+| `script_path` | string | 否* | 脚本文件路径（与 script 二选一） |
+| `context_object_path` | string | 否 | 上下文物体路径（如 'Main Camera'） |
 
-#### 返回
+\* `script` 和 `script_path` 必须提供其中之一
 
-```json
-{
-  "asset_path": "Assets/Prefabs/Player.prefab",
-  "thumbnail": "base64 encoded image data",
-  "width": 128,
-  "height": 128
+#### 支持的语法
+
+```csharp
+// 变量声明
+var cube = new GameObject("Cube");
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+
+// 属性访问
+transform.position
+cube.transform.position.x
+
+// 属性赋值
+cube.transform.position = new Vector3(0, 5, 0);
+
+// 方法调用
+cube.SetActive(true);
+cube.AddComponent<Rigidbody>();
+
+// 控制流
+if (cube != null) {
+    cube.SetActive(true);
+}
+for (var i = 0; i < 10; i++) {
+    var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
 }
 ```
-
-#### 错误
-
-| 错误码 | 说明 |
-|--------|------|
-| `ASSET_NOT_FOUND` | 指定资产不存在 |
-
-#### 示例
-
-```
-get_asset_thumbnail(asset_path: "Assets/Prefabs/Player.prefab")
-```
-
----
-
-### add_prefab
-
-将 Prefab 实例化到场景中。
-
-#### 参数
-
-| 参数 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| `prefab_path` | string | 是 | Prefab 资产路径 |
-| `parent_path` | string | 否 | 父物体路径。默认为根级别 |
-| `position` | object | 否 | 位置 {x, y, z} |
-| `rotation` | object | 否 | 旋转 {x, y, z}（欧拉角） |
-| `name` | string | 否 | 实例名称。默认使用 Prefab 名称 |
 
 #### 返回
 
 ```json
 {
   "success": true,
-  "instance": {
-    "name": "Player",
-    "path": "/Player"
-  }
+  "result": {
+    "message": "Created 3 objects",
+    "objects": [
+      {"name": "Cube", "path": "Cube", "instance_id": 12345}
+    ],
+    "output": [
+      "Created cube at (0, 5, 0)"
+    ]
+  },
+  "script_path": "Scripts/create_objects.mcp"
 }
 ```
 
@@ -501,63 +498,29 @@ get_asset_thumbnail(asset_path: "Assets/Prefabs/Player.prefab")
 
 | 错误码 | 说明 |
 |--------|------|
-| `ASSET_NOT_FOUND` | Prefab 不存在 |
-| `PARENT_NOT_FOUND` | 父物体不存在 |
+| `PARSE_ERROR` | 脚本语法错误 |
+| `SAFETY_VIOLATION` | 脚本包含禁止的操作 |
+| `RUNTIME_ERROR` | 执行时发生错误 |
+| `FILE_NOT_FOUND` | 脚本文件不存在 |
 
 #### 示例
 
 ```
-// 在根级别添加 Prefab
-add_prefab(prefab_path: "Assets/Prefabs/Enemy.prefab")
+// 直接执行脚本
+execute_script(script: 'var cube = new GameObject("Cube"); cube.transform.position = new Vector3(0, 5, 0);')
 
-// 在指定位置添加
-add_prefab(
-  prefab_path: "Assets/Prefabs/Player.prefab",
-  position: { x: 0, y: 1, z: 0 },
-  parent_path: "/Characters"
-)
+// 从文件执行脚本
+execute_script(script_path: 'Scripts/create_cube.mcp')
+
+// 在指定物体上下文中执行
+execute_script(script: 'SetActive(true);', context_object_path: 'Main Camera')
 ```
 
 ---
 
-## 日志
+## 资产管理
 
-### log
-
-获取 Unity 编辑器中的日志。
-
-#### 参数
-
-| 参数 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| `count` | int | 否 | 获取的日志条数。默认为 50 |
-| `level` | string | 否 | 日志级别过滤：`all`、`error`、`warning`、`log`。默认为 `all` |
-| `since` | string | 否 | 起始时间（ISO 8601 格式） |
-
-#### 返回
-
-```json
-{
-  "logs": [
-    {
-      "timestamp": "2024-01-15T10:30:00Z",
-      "level": "warning",
-      "message": "Material uses unsupported shader"
-    }
-  ],
-  "count": 1
-}
-```
-
-#### 示例
-
-```
-// 获取最近 50 条日志
-log()
-
-// 只获取错误日志
-log(level: "error", count: 10)
-```
+### get_asset_thumbnail
 
 ---
 

@@ -18,9 +18,17 @@ public class ScriptTools
     }
 
     [McpServerTool, Description(@"执行 C# 风格脚本操作 Unity 场景。
+
 参数:
-- script: 脚本内容（必需）
+- script: 脚本内容（与 script_path 二选一）
+- script_path: 脚本文件路径（与 script 二选一，支持相对路径）
 - context_object_path: 上下文物体路径（可选，如 'Main Camera' 或 'Parent/Child'，不带前导斜杠）
+
+脚本路径支持:
+- 绝对路径: C:/Projects/MyProject/Scripts/test.mcp
+- 相对于项目根目录: Scripts/test.mcp
+- 相对于 Assets 目录: Scripts/test.cs
+- 自动添加后缀: test → test.mcp
 
 支持的语法:
 - 变量声明: var cube = new GameObject(""Cube"");
@@ -29,20 +37,23 @@ public class ScriptTools
 - 方法调用: cube.SetActive(true), cube.AddComponent<Rigidbody>();
 - 控制流: if, for, foreach
 
-示例: ExecuteScript(script: 'var cube = GameObject.CreatePrimitive(PrimitiveType.Cube); cube.transform.position = new Vector3(0, 5, 0);')")]
-    public async Task<string> ExecuteScript(string script, string? contextObjectPath = null)
+示例:
+- 直接执行: ExecuteScript(script: 'var cube = new GameObject(""Cube"");')
+- 从文件执行: ExecuteScript(script_path: 'Scripts/create_cube.mcp')")]
+    public async Task<string> ExecuteScript(string? script = null, string? scriptPath = null, string? contextObjectPath = null)
     {
-        Logger.Debug($"ExecuteScript called, script length={script?.Length ?? 0}, contextObjectPath={contextObjectPath}");
+        Logger.Debug($"ExecuteScript called, script length={script?.Length ?? 0}, scriptPath={scriptPath}, contextObjectPath={contextObjectPath}");
 
-        if (string.IsNullOrWhiteSpace(script))
+        // 检查参数
+        if (string.IsNullOrWhiteSpace(script) && string.IsNullOrWhiteSpace(scriptPath))
         {
-            var errorResponse = new ExecuteScriptResponse { Error = "script is required" };
+            var errorResponse = new ExecuteScriptResponse { Success = false, Error = "Either 'script' or 'script_path' is required" };
             return JsonSerializer.Serialize(errorResponse);
         }
 
         if (!_connection.IsConnected)
         {
-            var errorResponse = new ExecuteScriptResponse { Error = "Not connected to Unity. Use 'connect' first." };
+            var errorResponse = new ExecuteScriptResponse { Success = false, Error = "Not connected to Unity. Use 'connect' first." };
             return JsonSerializer.Serialize(errorResponse);
         }
 
@@ -51,13 +62,14 @@ public class ScriptTools
             var parameters = new ExecuteScriptParameters
             {
                 Script = script,
+                ScriptPath = scriptPath,
                 ContextObjectPath = contextObjectPath
             };
 
             var response = await _connection.SendCommandAsync("execute_script", parameters);
             if (response == null)
             {
-                return JsonSerializer.Serialize(new ExecuteScriptResponse { Error = "No response from Unity" });
+                return JsonSerializer.Serialize(new ExecuteScriptResponse { Success = false, Error = "No response from Unity" });
             }
 
             return response;
@@ -65,7 +77,7 @@ public class ScriptTools
         catch (Exception ex)
         {
             Logger.Error("ExecuteScript failed", ex);
-            var errorResponse = new ExecuteScriptResponse { Error = ex.Message };
+            var errorResponse = new ExecuteScriptResponse { Success = false, Error = ex.Message };
             return JsonSerializer.Serialize(errorResponse);
         }
     }

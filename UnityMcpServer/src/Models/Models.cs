@@ -264,6 +264,7 @@ public class LogEntry
 public class ExecuteScriptParameters
 {
     public string? Script { get; set; }
+    public string? ScriptPath { get; set; }
     public string? ContextObjectPath { get; set; }
 }
 
@@ -277,6 +278,7 @@ public class ExecuteScriptResponse
     public List<ScriptObjectInfo>? Objects { get; set; }
     public List<string>? Output { get; set; }
     public string? Error { get; set; }
+    public string? ScriptPath { get; set; }
 }
 
 /// <summary>
