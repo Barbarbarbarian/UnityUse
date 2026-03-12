@@ -146,8 +146,8 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 case ':': AddToken(TokenType.Colon, startLine, startColumn); break;
 
                 // 运算符
-                case '+': AddToken(TokenType.Plus, startLine, startColumn); break;
-                case '-': AddToken(TokenType.Minus, startLine, startColumn); break;
+                case '+': AddToken(Match('+') ? TokenType.PlusPlus : TokenType.Plus, startLine, startColumn); break;
+                case '-': AddToken(Match('-') ? TokenType.MinusMinus : TokenType.Minus, startLine, startColumn); break;
                 case '*': AddToken(TokenType.Asterisk, startLine, startColumn); break;
                 case '%': AddToken(TokenType.Percent, startLine, startColumn); break;
 

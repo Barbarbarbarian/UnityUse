@@ -16,6 +16,10 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
 
         // 关键字
         Var,            // var
+        Int,            // int
+        Float,          // float
+        String,         // string
+        Bool,           // bool
         If,             // if
         Else,           // else
         For,            // for
@@ -27,6 +31,8 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         // 运算符
         Plus,           // +
         Minus,          // -
+        PlusPlus,       // ++
+        MinusMinus,     // --
         Asterisk,       // *
         Slash,          // /
         Percent,        // %
@@ -68,6 +74,10 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             new System.Collections.Generic.Dictionary<string, TokenType>(StringComparer.Ordinal)
             {
                 { "var", TokenType.Var },
+                { "int", TokenType.Int },
+                { "float", TokenType.Float },
+                { "string", TokenType.String },
+                { "bool", TokenType.Bool },
                 { "if", TokenType.If },
                 { "else", TokenType.Else },
                 { "for", TokenType.For },

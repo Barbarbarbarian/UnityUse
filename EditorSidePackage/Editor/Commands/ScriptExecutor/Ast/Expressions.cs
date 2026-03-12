@@ -57,6 +57,27 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor.Ast
     }
 
     /// <summary>
+    /// 自增/自减表达式 (i++, ++i, i--, --i)
+    /// </summary>
+    public class IncrementExpression : Expression
+    {
+        /// <summary>
+        /// 操作数（必须是可赋值的目标）
+        /// </summary>
+        public Expression Operand { get; set; }
+
+        /// <summary>
+        /// 运算符类型 (PlusPlus 或 MinusMinus)
+        /// </summary>
+        public TokenType Operator { get; set; }
+
+        /// <summary>
+        /// 是否是前缀形式 (++i vs i++)
+        /// </summary>
+        public bool IsPrefix { get; set; }
+    }
+
+    /// <summary>
     /// 成员访问表达式（a.b.c）
     /// </summary>
     public class MemberAccessExpression : Expression

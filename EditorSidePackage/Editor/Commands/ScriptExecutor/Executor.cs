@@ -295,6 +295,9 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                 case UnaryExpression unary:
                     return EvaluateUnaryExpression(unary);
 
+                case IncrementExpression increment:
+                    return EvaluateIncrementExpression(increment);
+
                 case MemberAccessExpression memberAccess:
                     return EvaluateMemberAccess(memberAccess);
 
@@ -416,6 +419,31 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             }
 
             return operand;
+        }
+
+        private object EvaluateIncrementExpression(IncrementExpression increment)
+        {
+            // 获取当前值
+            var currentValue = EvaluateExpression(increment.Operand);
+            var isFloat = currentValue is float;
+            var currentNum = isFloat ? (float)currentValue : ToInt(currentValue);
+
+            // 计算新值
+            object newValue;
+            if (increment.Operator == TokenType.PlusPlus)
+            {
+                newValue = isFloat ? currentNum + 1f : (object)(ToInt(currentValue) + 1);
+            }
+            else // MinusMinus
+            {
+                newValue = isFloat ? currentNum - 1f : (object)(ToInt(currentValue) - 1);
+            }
+
+            // 赋值
+            AssignValue(increment.Operand, newValue);
+
+            // 前缀返回新值，后缀返回旧值
+            return increment.IsPrefix ? newValue : currentValue;
         }
 
         private object EvaluateMemberAccess(MemberAccessExpression memberAccess)

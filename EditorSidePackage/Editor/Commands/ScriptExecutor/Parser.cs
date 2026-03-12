@@ -53,6 +53,10 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
         private Statement ParseStatement()
         {
             if (Match(TokenType.Var)) return ParseVarDeclaration();
+            if (Match(TokenType.Int)) return ParseVarDeclaration();  // int i = 0
+            if (Match(TokenType.Float)) return ParseVarDeclaration(); // float f = 0.5f
+            if (Match(TokenType.String)) return ParseVarDeclaration(); // string s = ""
+            if (Match(TokenType.Bool)) return ParseVarDeclaration(); // bool b = true
             if (Match(TokenType.If)) return ParseIfStatement();
             if (Match(TokenType.For)) return ParseForStatement();
             if (Match(TokenType.Foreach)) return ParseForEachStatement();
@@ -71,7 +75,7 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
             if (!Check(TokenType.Identifier))
             {
                 throw new ScriptParseException(Peek().Line, Peek().Column,
-                    "Expected variable name after 'var'");
+                    "Expected variable name after type");
             }
             var name = Advance().Value;
 
@@ -451,6 +455,22 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
 
         private Expression ParseUnaryExpression()
         {
+            // 前缀自增/自减 ++i, --i
+            if (Match(TokenType.PlusPlus) || Match(TokenType.MinusMinus))
+            {
+                var op = Previous().Type;
+                var operand = ParseUnaryExpression();
+                return new IncrementExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Operator = op,
+                    Operand = operand,
+                    IsPrefix = true
+                };
+            }
+
+            // 其他一元运算符
             if (Match(TokenType.Bang) || Match(TokenType.Minus))
             {
                 var op = Previous().Type;
@@ -582,6 +602,19 @@ namespace UnityMcp.Editor.Commands.ScriptExecutor
                         MethodName = identExpr?.Name ?? string.Empty
                     };
                     ((MethodCallExpression)expr).Arguments.AddRange(args);
+                }
+                // 后缀自增/自减 i++, i--
+                else if (Match(TokenType.PlusPlus) || Match(TokenType.MinusMinus))
+                {
+                    var op = Previous().Type;
+                    expr = new IncrementExpression
+                    {
+                        Line = Previous().Line,
+                        Column = Previous().Column,
+                        Operator = op,
+                        Operand = expr,
+                        IsPrefix = false
+                    };
                 }
                 else
                 {
