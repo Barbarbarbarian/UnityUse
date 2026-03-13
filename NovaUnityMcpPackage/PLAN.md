@@ -8,7 +8,7 @@
 
 ---
 
-## 1. 包结构搭建
+## 1. 包结构搭建 ✅
 
 - [x] 创建 `package.json`
 - [x] 创建目录结构
@@ -28,7 +28,7 @@
 
 ---
 
-## 2. 核心模块
+## 2. 核心模块 ✅
 
 ### 2.1 包入口
 
@@ -48,7 +48,7 @@
 
 ---
 
-## 3. 通信层
+## 3. 通信层 ✅
 
 ### 3.1 接口定义
 
@@ -88,7 +88,7 @@
 
 ---
 
-## 4. 命令处理
+## 4. 命令处理 ✅
 
 ### 4.1 命令路由
 
@@ -105,17 +105,9 @@
   - [x] `list_hierarchy` - 列举场景物体
   - [x] `get_object` - 获取物体详情
   - [x] `find_objects` - 搜索场景物体
-  - [x] `create_game_object` - 创建新物体
-  - [x] `add_component` - 添加组件（支持任意 MonoBehaviour，命名空间搜索）
   - [x] 路径格式统一为不带前导斜杠
 
-### 4.3 资产命令
-
-- [ ] 创建 `AssetCommands.cs`
-  - [ ] `get_asset_thumbnail` - 获取缩略图
-  - [ ] `add_prefab` - 实例化 Prefab
-
-### 4.4 日志命令
+### 4.3 日志命令
 
 - [x] 创建 `LogCommands.cs`
   - [x] `get_logs` - 获取 Unity Console 日志
@@ -124,15 +116,14 @@
 
 ---
 
-## 5. 数据模型
+## 5. 数据模型 ✅
 
 - [x] 创建 `GameObjectInfo.cs`（场景物体信息）
-- [x] 创建 `ComponentInfo.cs`（组件信息）
-- [ ] 创建 `AssetInfo.cs`（资产信息）
+- [x] 创建 `ComponentPropertyPrinter.cs`（组件属性打印）
 
 ---
 
-## 6. UI 层
+## 6. UI 层 ✅
 
 ### 6.1 MCP Control Panel
 
@@ -153,7 +144,7 @@
 
 ---
 
-## 7. 工具类
+## 7. 工具类 ✅
 
 ### 7.1 场景路径工具
 
@@ -161,73 +152,40 @@
   - [x] `GetGameObject(path)` - 根据路径获取物体
   - [x] `GetPath(gameObject)` - 获取物体路径
 
-### 7.2 日志工具
-
-- [ ] 创建 `LogUtil.cs`
-  - [ ] 统一日志格式 `[UnityMCP]`
-  - [ ] 日志级别支持
-
 ---
 
-## 8. 测试与调试
-
-- [X] Unity 控制台日志验证
-- [X] 命名管道创建验证
-- [X] 控制面板功能验证
-- [ ] 命令处理验证（使用测试客户端）
-
----
-
-## 当前优先级
-
-1. ~~包结构搭建~~ → ~~核心模块~~ → ~~通信层~~ → ~~UI 层~~
-2. ~~场景命令~~（`ls`, `cat`, `find`）
-3. 完成基础设施后，再实现命令处理
-
-**下一步**:
-1. **实现 Script Executor 模块**（脚本执行器）
-2. 实现资产命令（`get_asset_thumbnail`, `add_prefab`）
-
----
-
-## 9. Script Executor 模块
-
-### 9.1 概述
+## 8. Script Executor 模块 ✅
 
 脚本执行器允许 AI Agent 通过 C# 风格语法操作 Unity 场景，使用反射而非动态编译，避免触发 AppDomain 重载。
 
 > **设计文档**: [Docs/ScriptExecutor/DESIGN.md](Docs/ScriptExecutor/DESIGN.md)
->
-> **详细计划**: [Docs/ScriptExecutor/PLAN.md](Docs/ScriptExecutor/PLAN.md)
 
-### 9.2 实现任务
+### Phase 1: 基础设施
 
-#### Phase 1: 基础设施
-
-- [x] 创建 `Commands/ScriptExecutor/` 目录
+- [x] 创建 `Runtime/ScriptExecutor/` 目录
 - [x] Token 类型定义 (`TokenType.cs`)
 - [x] AST 节点定义 (`Ast/` 目录)
 - [x] 结果模型 (`Models/ScriptResult.cs`)
 
-#### Phase 2: 分析器
+### Phase 2: 分析器
 
 - [x] 词法分析器 (`Lexer.cs`)
 - [x] 语法分析器 (`Parser.cs`)
 
-#### Phase 3: 执行核心
+### Phase 3: 执行核心
 
 - [x] 安全检查器 (`SafetyChecker.cs`)
 - [x] 执行上下文 (`ExecutionContext.cs`)
 - [x] 执行引擎 (`Executor.cs`)
 - [x] 反射工具 (`ReflectionHelper.cs`)
 
-#### Phase 4: 集成
+### Phase 4: 集成
 
 - [x] 预定义变量和方法 (`BuiltinFunctions.cs`)
 - [x] 命令入口 (`ScriptCommands.cs`)
 - [x] 注册命令到 `McpService.cs`
 
-### 9.3 安全限制
+### 安全限制
 
 - 禁止文件操作
 - 禁止网络操作
@@ -241,4 +199,4 @@
 
 - Unity 2021.3+
 - System.IO.Pipes
-- Newtonsoft.Json 或 Unity.Json
+- Newtonsoft.Json

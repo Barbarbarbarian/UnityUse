@@ -8,7 +8,7 @@
 
 ---
 
-## 1. 项目结构整理
+## 1. 项目结构整理 ✅
 
 - [x] 整理目录结构
   ```
@@ -22,14 +22,16 @@
       │   ├── NamedPipeEnumerator.cs
       │   └── PipeProtocol.cs
       ├── Tools/
-      │   └── ConnectionTools.cs
+      │   ├── ConnectionTools.cs
+      │   ├── SceneTools.cs
+      │   └── ScriptTools.cs
       └── Models/
           └── Models.cs
   ```
 
 ---
 
-## 2. 核心服务
+## 2. 核心服务 ✅
 
 ### 2.1 连接管理器
 
@@ -70,7 +72,7 @@
 
 ---
 
-## 3. MCP 工具实现
+## 3. MCP 工具实现 ✅
 
 ### 3.1 连接工具
 
@@ -81,52 +83,39 @@
   - [x] 依赖注入 `IConnectionManager`
 
 ### 3.2 场景工具
+
 - [x] 创建 `SceneTools.cs`
   - [x] `list_hierarchy` - 列举场景物体
   - [x] `get_object` - 获取物体详情
   - [x] `find_objects` - 搜索场景物体
-  - [x] `create_game_object` - 创建新物体
-  - [x] `add_component` - 添加组件（支持任意 MonoBehaviour，命名空间搜索）
   - [x] `get_logs` - 获取 Unity Console 日志
   - [x] 依赖注入 `IConnectionManager`
   - [x] 路径格式统一为不带前导斜杠
 
-### 3.3 资产工具
-
-- [ ] 创建 `AssetTools.cs`
-  - [ ] `get_asset_thumbnail` - 获取缩略图
-  - [ ] `add_prefab` - 实例化 Prefab
-
-### 3.4 日志工具
-
-- [x] 在 `SceneTools.cs` 中添加 `GetLogs` 工具
-  - [x] `get_logs` - 获取 Unity Console 日志
-  - [x] 支持 count、level 参数过滤
-
-### 3.5 脚本工具
+### 3.3 脚本工具
 
 - [x] 创建 `ScriptTools.cs`
   - [x] `execute_script` - 执行 C# 风格脚本
+  - [x] `list_addons` - 列出可用脚本（返回 Markdown 表格）
+  - [x] 支持 `args` 参数注入
   - [x] 依赖注入 `IConnectionManager`
-- [x] 更新 `Models.cs`
-  - [x] `ExecuteScriptParameters` - 脚本执行参数
-  - [x] `ExecuteScriptResponse` - 脚本执行响应
 
 ---
 
-## 4. 数据模型
+## 4. 数据模型 ✅
 
-- [x] 创建 `Models/` 目录
-- [x] 创建 `Models.cs`（包含以下模型）
+- [x] 创建 `Models/Models.cs`
   - [x] `ConnectionState` - 连接状态枚举
   - [x] `PipeInfo` - 管道信息
   - [x] `ConnectResult` - 连接结果
   - [x] `CommandResponse` - 命令响应
   - [x] `ErrorInfo` - 错误信息
+  - [x] `ExecuteScriptParameters` - 脚本执行参数
+  - [x] `ExecuteScriptResponse` - 脚本执行响应
 
 ---
 
-## 5. 依赖注入配置
+## 5. 依赖注入配置 ✅
 
 - [x] 配置 DI 容器
   ```csharp
@@ -138,33 +127,11 @@
 
 ---
 
-## 6. 错误处理
+## 6. 错误处理 ✅
 
 - [x] 统一错误码定义（在 CommandResponse 中）
 - [x] 错误响应格式化
 - [x] 异常捕获与转换
-
----
-
-## 7. 测试与调试
-
-- [X] 使用 MCP Inspector 测试
-  ```bash
-  npx @modelcontextprotocol/inspector dotnet run
-  ```
-- [X] 连接流程测试
-- [ ] 工具调用测试
-
----
-
-## 当前优先级
-
-1. ~~项目结构整理~~
-2. ~~核心服务~~（连接管理器、命名管道枚举、消息协议）
-3. ~~连接工具~~（scan, connect, disconnect）
-4. ~~场景工具~~（ls, cat, find, create, add_component, get_logs）
-5. ~~脚本工具~~（execute_script）
-6. **资产工具**（get_asset_thumbnail, add_prefab）- 下一步
 
 ---
 

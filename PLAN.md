@@ -10,13 +10,13 @@
 
 | 模块 | 状态 | 计划文件 |
 |------|------|----------|
-| Editor Side Package | 场景命令完成 | [NovaUnityMcpPackage/PLAN.md](NovaUnityMcpPackage/PLAN.md) |
-| Unity MCP Server | 场景工具完成 | [UnityMcpServer/PLAN.md](UnityMcpServer/PLAN.md) |
-| 集成测试 | 待开始 | - |
+| Unity Package | ✅ 完成 | [NovaUnityMcpPackage/PLAN.md](NovaUnityMcpPackage/PLAN.md) |
+| MCP Server | ✅ 完成 | [UnityMcpServer/PLAN.md](UnityMcpServer/PLAN.md) |
+| Skill 文档 | ✅ 完成 | [NovaUnityMcpSkill/](NovaUnityMcpSkill/) |
 
 ---
 
-## 第一阶段：基础设施
+## 第一阶段：基础设施 ✅
 
 ### Editor Side Package
 
@@ -38,7 +38,7 @@
 
 ---
 
-## 第二阶段：连接工具
+## 第二阶段：连接工具 ✅
 
 - [x] 实现 `scan` 工具（MCP Server）
 - [x] 实现 `connect` 工具（MCP Server）
@@ -47,15 +47,13 @@
 
 ---
 
-## 第三阶段：场景操作工具
+## 第三阶段：场景操作工具 ✅
 
 ### Editor Side Package 命令实现
 
 - [x] 实现 `list_hierarchy` 命令（列举场景物体）
 - [x] 实现 `get_object` 命令（获取物体详情）
 - [x] 实现 `find_objects` 命令（搜索场景物体）
-- [x] 实现 `create_game_object` 命令（创建新物体，支持任意父路径格式）
-- [x] 实现 `add_component` 命令（添加组件，支持任意 MonoBehaviour）
 - [x] 路径格式统一为不带前导斜杠
 
 ### Unity MCP Server 工具实现
@@ -63,51 +61,39 @@
 - [x] 实现 `list_hierarchy` 工具
 - [x] 实现 `get_object` 工具
 - [x] 实现 `find_objects` 工具
-- [x] 实现 `create_game_object` 工具
-- [x] 实现 `add_component` 工具
 
 ### 联调
 
 - [x] 场景浏览功能联调
 
-> **备注**：移除了 AOT 发布配置，改用反射模式 JSON 序列化以简化开发；JSON 序列化统一使用 snake_case 命名策略以兼容 Unity JsonUtility。
-
 ---
 
-## 第四阶段：扩展工具
+## 第四阶段：扩展工具 ✅
 
 - [x] 实现 `get_logs` 工具（获取 Unity 日志）
 
 ---
 
-## 第五阶段：Addon 系统
+## 第五阶段：Addon 系统 ✅
 
-Addon 系统允许用户创建可复用的参数化脚本模块。
-
-### 设计理念
-
-采用**脚本驱动**设计：通过 `list_addons` 发现脚本，通过 `execute_script(script_path, args)` 调用脚本。无需单独的 `call_addon` 工具。
+采用**脚本驱动**设计：通过 `list_addons` 发现脚本，通过 `execute_script(script_path, args)` 调用脚本。
 
 ### Unity MCP Server
 
 - [x] 实现 `list_addons` 工具（返回 Markdown 表格，包含 path 字段）
 - [x] 扩展 `execute_script` 支持 `args` 参数注入
 
-### 示例 Addon
+### Addon 文件格式
 
-- [x] Addon 文件格式定义（.ucmd 扩展名，元数据注释）
-
-> **工作流**：`list_addons()` → `execute_script(script_path: "path/to/addon.ucmd", args: {...})`
+- [x] 定义 `.ucmd` 扩展名和元数据注释格式
 
 ---
 
-## 第六阶段：Script Executor 模块
+## 第六阶段：Script Executor 模块 ✅
 
 脚本执行器允许 AI Agent 通过 C# 风格语法操作 Unity 场景。
 
 > **设计文档**: [NovaUnityMcpPackage/Docs/ScriptExecutor/DESIGN.md](NovaUnityMcpPackage/Docs/ScriptExecutor/DESIGN.md)
->
-> **详细计划**: [NovaUnityMcpPackage/Docs/ScriptExecutor/PLAN.md](NovaUnityMcpPackage/Docs/ScriptExecutor/PLAN.md)
 
 ### Editor Side Package
 
@@ -124,18 +110,9 @@ Addon 系统允许用户创建可复用的参数化脚本模块。
 
 ---
 
-## 第七阶段：完善与测试
+## 完成标准 ✅
 
-- [ ] 错误处理完善
-- [ ] 边界情况测试
-- [ ] 性能优化
-- [ ] 文档最终更新
-
----
-
-## 完成标准
-
-- [ ] 所有工具功能正常
-- [ ] 编辑器面板可正常使用
-- [ ] AI Agent 可成功连接并操作 Unity
-- [ ] 错误处理完善，有清晰的错误信息
+- [x] 所有工具功能正常
+- [x] 编辑器面板可正常使用
+- [x] AI Agent 可成功连接并操作 Unity
+- [x] 错误处理完善，有清晰的错误信息
