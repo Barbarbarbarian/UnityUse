@@ -455,7 +455,7 @@ private JsonObject HandleMyCommand(JsonObject params)
 ## 目录结构
 
 ```
-EditorSidePackage/
+NovaUnityMcpPackage/
 ├── package.json
 ├── README.md
 ├── Docs/

@@ -1,4 +1,4 @@
-# Editor Side Package
+# Nova Unity MCP Package
 
 Unity 编辑器端包，负责与 MCP Server 进行通信并执行 Unity 操作。
 
@@ -33,7 +33,7 @@ Unity 编辑器端包，负责与 MCP Server 进行通信并执行 Unity 操作�
 YourUnityProject/
 ├── Assets/
 ├── Packages/
-│   └── EditorSidePackage/   <-- 复制到这里
+│   └── NovaUnityMcpPackage/   <-- 复制到这里
 └── ProjectSettings/
 ```
 
@@ -66,7 +66,7 @@ YourUnityProject/
 ## 目录结构
 
 ```
-EditorSidePackage/
+NovaUnityMcpPackage/
 ├── package.json
 ├── README.md
 ├── Docs/

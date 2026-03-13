@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Nova Unity MCP enables AI Agents to interact with Unity Editor through the Model Context Protocol (MCP). The project consists of two components:
 
 - **UnityMcpServer**: .NET 8.0 MCP Server (C#) - interfaces with AI Agents via stdio
-- **EditorSidePackage**: Unity Editor plugin (C#) - interfaces with Unity via Editor API
+- **NovaUnityMcpPackage**: Unity Editor plugin (C#) - interfaces with Unity via Editor API
 
 Communication between components uses named pipes with a length-prefixed JSON protocol.
 
@@ -27,7 +27,7 @@ npx @modelcontextprotocol/inspector dotnet run -p UnityMcpServer
 ## Architecture
 
 ```
-AI Agent ──[MCP/stdio]──> UnityMcpServer ──[named pipe]──> EditorSidePackage ──[Unity API]──> Unity Editor
+AI Agent ──[MCP/stdio]──> UnityMcpServer ──[named pipe]──> NovaUnityMcpPackage ──[Unity API]──> Unity Editor
 ```
 
 ### Key Design Decisions
@@ -58,7 +58,7 @@ Transmission mode: `PipeTransmissionMode.Byte`
 ## Adding New Tools
 
 1. Create tool class in `UnityMcpServer/src/Tools/` with `[McpServerToolType]` and `[McpServerTool]` attributes
-2. Register corresponding command in `EditorSidePackage/Editor/McpService.cs` via `_commandHandler.RegisterCommand()`
+2. Register corresponding command in `NovaUnityMcpPackage/Editor/McpService.cs` via `_commandHandler.RegisterCommand()`
 3. Implement command handler that returns serializable results
 4. Update `Docs/Tools.md`
 
@@ -82,7 +82,7 @@ Transmission mode: `PipeTransmissionMode.Byte`
 When starting work on a plan item and after completing it, update the corresponding checkboxes in the plan documents:
 
 - [PLAN.md](PLAN.md) - Main implementation plan
-- [EditorSidePackage/PLAN.md](EditorSidePackage/PLAN.md) - Editor Side Package tasks
+- [NovaUnityMcpPackage/PLAN.md](NovaUnityMcpPackage/PLAN.md) - Editor Side Package tasks
 - [UnityMcpServer/PLAN.md](UnityMcpServer/PLAN.md) - MCP Server tasks
 
 Mark items as:
@@ -95,4 +95,4 @@ Mark items as:
 - [Tools](Docs/Tools.md) - Available MCP tools
 - [Implementation Plan](PLAN.md) - Progress tracking
 - [MCP Server Design](UnityMcpServer/src/Docs/DESIGN.md)
-- [Editor Package Design](EditorSidePackage/Docs/DESIGN.md)
+- [Editor Package Design](NovaUnityMcpPackage/Docs/DESIGN.md)

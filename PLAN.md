@@ -10,7 +10,7 @@
 
 | 模块 | 状态 | 计划文件 |
 |------|------|----------|
-| Editor Side Package | 场景命令完成 | [EditorSidePackage/PLAN.md](EditorSidePackage/PLAN.md) |
+| Editor Side Package | 场景命令完成 | [NovaUnityMcpPackage/PLAN.md](NovaUnityMcpPackage/PLAN.md) |
 | Unity MCP Server | 场景工具完成 | [UnityMcpServer/PLAN.md](UnityMcpServer/PLAN.md) |
 | 集成测试 | 待开始 | - |
 
@@ -25,7 +25,7 @@
 - [x] 实现命令处理器框架
 - [x] 实现 MCP Control Panel（编辑器面板）
 
-> 详细计划：[EditorSidePackage/PLAN.md](EditorSidePackage/PLAN.md)
+> 详细计划：[NovaUnityMcpPackage/PLAN.md](NovaUnityMcpPackage/PLAN.md)
 
 ### Unity MCP Server
 
@@ -110,9 +110,9 @@ Addon 系统允许用户创建可复用的参数化脚本模块。
 
 脚本执行器允许 AI Agent 通过 C# 风格语法操作 Unity 场景。
 
-> **设计文档**: [EditorSidePackage/Docs/ScriptExecutor/DESIGN.md](EditorSidePackage/Docs/ScriptExecutor/DESIGN.md)
+> **设计文档**: [NovaUnityMcpPackage/Docs/ScriptExecutor/DESIGN.md](NovaUnityMcpPackage/Docs/ScriptExecutor/DESIGN.md)
 >
-> **详细计划**: [EditorSidePackage/Docs/ScriptExecutor/PLAN.md](EditorSidePackage/Docs/ScriptExecutor/PLAN.md)
+> **详细计划**: [NovaUnityMcpPackage/Docs/ScriptExecutor/PLAN.md](NovaUnityMcpPackage/Docs/ScriptExecutor/PLAN.md)
 
 ### Editor Side Package
 

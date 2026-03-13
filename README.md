@@ -78,7 +78,7 @@ execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "p
    ```
 
 2. **安装 Editor Side Package**
-   - 将 `EditorSidePackage` 目录复制到 Unity 项目的 `Packages` 目录中
+   - 将 `NovaUnityMcpPackage` 目录复制到 Unity 项目的 `Packages` 目录中
 
 3. **配置 AI Agent**
    - 参考 AI Agent 的 MCP 配置文档

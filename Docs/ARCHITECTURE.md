@@ -3,7 +3,7 @@
 > **相关文档**
 > - [工具说明](Tools.md) - 所有可用工具的详细说明
 > - [MCP Server 设计](../UnityMcpServer/src/Docs/DESIGN.md) - MCP Server 详细设计
-> - [Editor Side Package 设计](../EditorSidePackage/Docs/DESIGN.md) - 编辑器端包设计
+> - [Editor Side Package 设计](../NovaUnityMcpPackage/Docs/DESIGN.md) - 编辑器端包设计
 
 ## 目标
 

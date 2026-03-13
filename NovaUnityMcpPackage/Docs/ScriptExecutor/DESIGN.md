@@ -233,7 +233,7 @@ foreach (var body in bodies) {
 
 ## 文件结构
 ```
-EditorSidePackage/Editor/Commands/ScriptExecutor/
+NovaUnityMcpPackage/Editor/Commands/ScriptExecutor/
 ├── ScriptExecutor.cs      # 主入口
 ├── Lexer.cs               # 词法分析
 ├── Parser.cs              # 语法分析
