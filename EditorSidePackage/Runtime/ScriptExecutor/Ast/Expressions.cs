@@ -1,12 +1,20 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 
 namespace UnityMcp.ScriptExecutor.Ast
 {
     /// <summary>
     /// 表达式基类
     /// </summary>
-    public abstract class Expression : AstNode { }
+    public abstract class Expression : AstNode
+    {
+        public override string ToString()
+        {
+            return $"{GetType().Name}";
+        }
+    }
 
     /// <summary>
     /// 字面量表达式（数字、字符串、布尔、null）
@@ -15,6 +23,17 @@ namespace UnityMcp.ScriptExecutor.Ast
     {
         public object Value { get; set; }
         public LiteralType Type { get; set; }
+
+        public override string ToString()
+        {
+            return Type switch
+            {
+                LiteralType.String => $"Literal(\"{Value}\")",
+                LiteralType.Null => "Literal(null)",
+                LiteralType.Boolean => $"Literal({Value})",
+                _ => $"Literal({Value})"
+            };
+        }
     }
 
     /// <summary>
@@ -35,6 +54,8 @@ namespace UnityMcp.ScriptExecutor.Ast
     public class IdentifierExpression : Expression
     {
         public string Name { get; set; }
+
+        public override string ToString() => $"Id({Name})";
     }
 
     /// <summary>
@@ -45,6 +66,26 @@ namespace UnityMcp.ScriptExecutor.Ast
         public Expression Left { get; set; }
         public TokenType Operator { get; set; }
         public Expression Right { get; set; }
+
+        public override string ToString() => $"Binary({Left} {OpToString(Operator)} {Right})";
+
+        private static string OpToString(TokenType op) => op switch
+        {
+            TokenType.Plus => "+",
+            TokenType.Minus => "-",
+            TokenType.Asterisk => "*",
+            TokenType.Slash => "/",
+            TokenType.Percent => "%",
+            TokenType.EqualEqual => "==",
+            TokenType.BangEqual => "!=",
+            TokenType.Less => "<",
+            TokenType.LessEqual => "<=",
+            TokenType.Greater => ">",
+            TokenType.GreaterEqual => ">=",
+            TokenType.AmpersandAmpersand => "&&",
+            TokenType.PipePipe => "||",
+            _ => op.ToString()
+        };
     }
 
     /// <summary>
@@ -54,6 +95,12 @@ namespace UnityMcp.ScriptExecutor.Ast
     {
         public TokenType Operator { get; set; }
         public Expression Operand { get; set; }
+
+        public override string ToString()
+        {
+            var op = Operator == TokenType.Minus ? "-" : "!";
+            return $"Unary({op}{Operand})";
+        }
     }
 
     /// <summary>
@@ -75,6 +122,12 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// 是否是前缀形式 (++i vs i++)
         /// </summary>
         public bool IsPrefix { get; set; }
+
+        public override string ToString()
+        {
+            var op = Operator == TokenType.PlusPlus ? "++" : "--";
+            return IsPrefix ? $"Inc({op}{Operand})" : $"Inc({Operand}{op})";
+        }
     }
 
     /// <summary>
@@ -91,6 +144,8 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// 成员名
         /// </summary>
         public string MemberName { get; set; }
+
+        public override string ToString() => $"Member({Target}.{MemberName})";
     }
 
     /// <summary>
@@ -117,6 +172,15 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// 参数列表
         /// </summary>
         public List<Expression> Arguments { get; } = new List<Expression>();
+
+        public override string ToString()
+        {
+            var target = Target?.ToString() ?? "";
+            var generic = TypeArgument != null ? $"<{TypeArgument}>" : "";
+            var args = string.Join(", ", Arguments);
+            var prefix = string.IsNullOrEmpty(target) ? "" : $"{target}.";
+            return $"Call({prefix}{MethodName}{generic}({args}))";
+        }
     }
 
     /// <summary>
@@ -133,6 +197,12 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// 参数列表
         /// </summary>
         public List<Expression> Arguments { get; } = new List<Expression>();
+
+        public override string ToString()
+        {
+            var args = string.Join(", ", Arguments);
+            return $"New({TypeName}({args}))";
+        }
     }
 
     /// <summary>
@@ -142,6 +212,8 @@ namespace UnityMcp.ScriptExecutor.Ast
     {
         public Expression Target { get; set; }
         public Expression Index { get; set; }
+
+        public override string ToString() => $"Index({Target}[{Index}])";
     }
 
     /// <summary>
@@ -150,6 +222,8 @@ namespace UnityMcp.ScriptExecutor.Ast
     public class ParenthesizedExpression : Expression
     {
         public Expression Expression { get; set; }
+
+        public override string ToString() => $"Paren({Expression})";
     }
 
     /// <summary>
@@ -160,6 +234,8 @@ namespace UnityMcp.ScriptExecutor.Ast
         public Expression Condition { get; set; }
         public Expression TrueExpression { get; set; }
         public Expression FalseExpression { get; set; }
+
+        public override string ToString() => $"Cond({Condition} ? {TrueExpression} : {FalseExpression})";
     }
 
     /// <summary>
@@ -168,5 +244,11 @@ namespace UnityMcp.ScriptExecutor.Ast
     public class ArrayLiteralExpression : Expression
     {
         public List<Expression> Elements { get; } = new List<Expression>();
+
+        public override string ToString()
+        {
+            var elements = string.Join(", ", Elements);
+            return $"Array([{elements}])";
+        }
     }
 }

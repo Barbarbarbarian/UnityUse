@@ -1,12 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 
 namespace UnityMcp.ScriptExecutor.Ast
 {
     /// <summary>
     /// 语句基类
     /// </summary>
-    public abstract class Statement : AstNode { }
+    public abstract class Statement : AstNode
+    {
+        public override string ToString() => $"{GetType().Name}";
+    }
 
     /// <summary>
     /// 程序（语句列表）
@@ -14,6 +19,89 @@ namespace UnityMcp.ScriptExecutor.Ast
     public class Program : AstNode
     {
         public List<Statement> Statements { get; } = new List<Statement>();
+
+        public override string ToString()
+        {
+            var count = Statements.Count;
+            return $"Program({count} stmt{(count != 1 ? "s" : "")})";
+        }
+
+        /// <summary>
+        /// 生成格式化的 AST 树形输出
+        /// </summary>
+        public string ToTreeString()
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("Program");
+            foreach (var stmt in Statements)
+            {
+                AppendTreeLine(sb, stmt, "", true);
+            }
+            return sb.ToString();
+        }
+
+        private void AppendTreeLine(StringBuilder sb, Statement stmt, string indent, bool isLast)
+        {
+            var prefix = isLast ? "└─ " : "├─ ";
+            sb.AppendLine($"{indent}{prefix}{FormatStatement(stmt)}");
+
+            var childIndent = indent + (isLast ? "   " : "│  ");
+
+            switch (stmt)
+            {
+                case BlockStatement block:
+                    for (int i = 0; i < block.Statements.Count; i++)
+                    {
+                        AppendTreeLine(sb, block.Statements[i], childIndent, i == block.Statements.Count - 1);
+                    }
+                    break;
+
+                case IfStatement ifStmt:
+                    if (ifStmt.ThenBranch != null)
+                    {
+                        AppendTreeLine(sb, ifStmt.ThenBranch, childIndent, ifStmt.ElseBranch == null);
+                    }
+                    if (ifStmt.ElseBranch != null)
+                    {
+                        AppendTreeLine(sb, ifStmt.ElseBranch, childIndent, true);
+                    }
+                    break;
+
+                case ForStatement forStmt:
+                    if (forStmt.Body != null)
+                    {
+                        AppendTreeLine(sb, forStmt.Body, childIndent, true);
+                    }
+                    break;
+
+                case ForEachStatement forEachStmt:
+                    if (forEachStmt.Body != null)
+                    {
+                        AppendTreeLine(sb, forEachStmt.Body, childIndent, true);
+                    }
+                    break;
+
+                case WhileStatement whileStmt:
+                    if (whileStmt.Body != null)
+                    {
+                        AppendTreeLine(sb, whileStmt.Body, childIndent, true);
+                    }
+                    break;
+            }
+        }
+
+        private string FormatStatement(Statement stmt) => stmt switch
+        {
+            VarDeclaration v => $"Var({v.Name} = {v.Initializer})",
+            ExpressionStatement e => $"Expr({e.Expression})",
+            Assignment a => $"Assign({a.Target} = {a.Value})",
+            IfStatement i => $"If({i.Condition})",
+            ForStatement f => $"For({f.Initializer}; {f.Condition}; {f.Iterator})",
+            ForEachStatement fe => $"Foreach({fe.VariableName} in {fe.Iterable})",
+            WhileStatement w => $"While({w.Condition})",
+            BlockStatement b => $"Block({b.Statements.Count})",
+            _ => stmt.ToString()
+        };
     }
 
     /// <summary>
@@ -30,6 +118,8 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// 初始值表达式
         /// </summary>
         public Expression Initializer { get; set; }
+
+        public override string ToString() => $"Var({Name} = {Initializer})";
     }
 
     /// <summary>
@@ -38,6 +128,8 @@ namespace UnityMcp.ScriptExecutor.Ast
     public class ExpressionStatement : Statement
     {
         public Expression Expression { get; set; }
+
+        public override string ToString() => $"Expr({Expression})";
     }
 
     /// <summary>
@@ -54,6 +146,8 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// 值表达式
         /// </summary>
         public Expression Value { get; set; }
+
+        public override string ToString() => $"Assign({Target} = {Value})";
     }
 
     /// <summary>
@@ -75,6 +169,12 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// else 分支（可选）
         /// </summary>
         public Statement ElseBranch { get; set; }
+
+        public override string ToString()
+        {
+            var hasElse = ElseBranch != null;
+            return hasElse ? $"If({Condition}) else" : $"If({Condition})";
+        }
     }
 
     /// <summary>
@@ -101,6 +201,8 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// 循环体
         /// </summary>
         public Statement Body { get; set; }
+
+        public override string ToString() => $"For({Initializer}; {Condition}; {Iterator})";
     }
 
     /// <summary>
@@ -122,6 +224,8 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// 循环体
         /// </summary>
         public Statement Body { get; set; }
+
+        public override string ToString() => $"Foreach({VariableName} in {Iterable})";
     }
 
     /// <summary>
@@ -138,6 +242,8 @@ namespace UnityMcp.ScriptExecutor.Ast
         /// 循环体
         /// </summary>
         public Statement Body { get; set; }
+
+        public override string ToString() => $"While({Condition})";
     }
 
     /// <summary>
@@ -146,5 +252,7 @@ namespace UnityMcp.ScriptExecutor.Ast
     public class BlockStatement : Statement
     {
         public List<Statement> Statements { get; } = new List<Statement>();
+
+        public override string ToString() => $"Block({Statements.Count} stmts)";
     }
 }
