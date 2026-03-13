@@ -4,7 +4,10 @@
       "Bash(dotnet build:*)",
       "Bash(grep:*)",
       "Bash(dotdot build:*)",
-      "Bash(ls:*)"
+      "Bash(ls:*)",
+      "mcp__zread__get_repo_structure",
+      "mcp__zread__read_file",
+      "Bash(git add:*)"
     ]
   }
 }

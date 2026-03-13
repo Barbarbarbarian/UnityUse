@@ -139,50 +139,6 @@ public class SceneTools
         }
     }
 
-    [McpServerTool, Description("设置组件的 Asset 引用属性。参数 path 为物体路径，component_type 为组件类型（如 MeshRenderer），property_name 为属性名（如 material），asset_path 为 Asset 路径（如 Assets/Materials/Red.mat），asset_type 为 Asset 类型（可选，如 Material）。")]
-    public async Task<string> SetAssetReference(string path, string componentType, string propertyName, string assetPath, string? assetType = null)
-    {
-        Logger.Debug($"SetAssetReference called, path={path}, componentType={componentType}, propertyName={propertyName}, assetPath={assetPath}, assetType={assetType}");
-
-        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(componentType) || string.IsNullOrEmpty(propertyName) || string.IsNullOrEmpty(assetPath))
-        {
-            var errorResponse = new SetAssetReferenceResponse { Error = "path, componentType, propertyName, and assetPath are required" };
-            return JsonSerializer.Serialize(errorResponse);
-        }
-
-        if (!_connection.IsConnected)
-        {
-            var errorResponse = new SetAssetReferenceResponse { Error = "Not connected to Unity. Use 'connect' first." };
-            return JsonSerializer.Serialize(errorResponse);
-        }
-
-        try
-        {
-            var parameters = new SetAssetReferenceParameters
-            {
-                Path = path,
-                ComponentType = componentType,
-                PropertyName = propertyName,
-                AssetPath = assetPath,
-                AssetType = assetType
-            };
-
-            var response = await _connection.SendCommandAsync("set_asset_reference", parameters);
-            if (response == null)
-            {
-                return JsonSerializer.Serialize(new SetAssetReferenceResponse { Error = "No response from Unity" });
-            }
-
-            return response;
-        }
-        catch (Exception ex)
-        {
-            Logger.Error("SetAssetReference failed", ex);
-            var errorResponse = new SetAssetReferenceResponse { Error = ex.Message };
-            return JsonSerializer.Serialize(errorResponse);
-        }
-    }
-
     [McpServerTool, Description("获取 Unity Console 日志。参数 count 为返回的最大日志数量（默认 50），level 为日志级别过滤（all/error/warning/log，默认 all）。")]
     public async Task<string> GetLogs(int count = 50, string level = "all")
     {

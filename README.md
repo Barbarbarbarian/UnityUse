@@ -86,7 +86,6 @@ mcp-unity/
 | `list_hierarchy` | 列举场景层级 |
 | `get_object` | 获取 GameObject 详细属性 |
 | `find_objects` | 搜索场景物体 |
-| `set_asset_reference` | 设置组件的 Asset 引用属性 |
 
 ### 脚本执行
 
@@ -98,9 +97,7 @@ mcp-unity/
 
 | 工具 | 说明 |
 |------|------|
-| `list_addons` | 列出所有可用的 Addon |
-| `call_addon` | 调用 Addon 并传入参数 |
-| `reload_addons` | 重新加载 Addon 列表 |
+| `list_addons` | 列出所有可用的 Addon（脚本文件） |
 
 ### 日志
 

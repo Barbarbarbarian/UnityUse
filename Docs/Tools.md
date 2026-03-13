@@ -18,7 +18,6 @@
   - [list_hierarchy](#list_hierarchy)
   - [get_object](#get_object)
   - [find_objects](#find_objects)
-  - [set_asset_reference](#set_asset_reference)
 - [日志](#日志)
   - [get_logs](#get_logs)
 - [脚本执行](#脚本执行)
@@ -258,45 +257,6 @@ find_objects(query: "Button")
 
 // 搜索并限制结果数
 find_objects(query: "Enemy", max_results: 10)
-```
-
----
-
-### set_asset_reference
-
-设置组件的 Asset 引用属性。
-
-#### 参数
-
-| 参数 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| `path` | string | 是 | 场景物体路径 |
-| `component_type` | string | 是 | 组件类型（如 MeshRenderer） |
-| `property_name` | string | 是 | 属性名（如 material） |
-| `asset_path` | string | 是 | Asset 路径（如 Assets/Materials/Red.mat） |
-| `asset_type` | string | 否 | Asset 类型（可选，如 Material） |
-
-#### 返回
-
-```json
-{
-  "success": true,
-  "path": "/Cube",
-  "component_type": "MeshRenderer",
-  "property_name": "material",
-  "asset_path": "Assets/Materials/Red.mat"
-}
-```
-
-#### 示例
-
-```
-set_asset_reference(
-  path: "/Cube",
-  component_type: "MeshRenderer",
-  property_name: "material",
-  asset_path: "Assets/Materials/Red.mat"
-)
 ```
 
 ---

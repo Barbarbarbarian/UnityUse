@@ -120,87 +120,6 @@ namespace UnityMcp.Editor.Commands
             return new FindResult { query = query, results = results, count = results.Count };
         }
 
-        /// <summary>
-        /// 设置组件的 Asset 引用属性
-        /// </summary>
-        public static SetAssetRefResult SetAssetReference(string? parametersJson)
-        {
-            if (string.IsNullOrEmpty(parametersJson))
-            {
-                throw new Exception("parameters are required");
-            }
-
-            var parsed = JsonConvert.DeserializeObject<SetAssetRefParams>(parametersJson);
-            if (parsed == null || string.IsNullOrEmpty(parsed.path))
-            {
-                throw new Exception("path is required");
-            }
-            if (string.IsNullOrEmpty(parsed.component_type))
-            {
-                throw new Exception("component_type is required");
-            }
-            if (string.IsNullOrEmpty(parsed.property_name))
-            {
-                throw new Exception("property_name is required");
-            }
-            if (string.IsNullOrEmpty(parsed.asset_path))
-            {
-                throw new Exception("asset_path is required");
-            }
-
-            // 获取 GameObject
-            var obj = ScenePathUtil.GetGameObject(parsed.path);
-            if (obj == null)
-            {
-                throw new Exception($"Object not found at path: {parsed.path}");
-            }
-
-            // 获取组件
-            var componentType = ScriptExecutor.ReflectionHelper.ResolveType(parsed.component_type);
-            if (componentType == null)
-            {
-                throw new Exception($"Component type not found: {parsed.component_type}");
-            }
-
-            var component = obj.GetComponent(componentType);
-            if (component == null)
-            {
-                throw new Exception($"Component {parsed.component_type} not found on {parsed.path}");
-            }
-
-            // 解析 Asset 路径
-            var assetPath = parsed.asset_path;
-            if (!assetPath.StartsWith("Assets/"))
-            {
-                assetPath = "Assets/" + assetPath;
-            }
-
-            // 加载 Asset
-            var assetType = ScriptExecutor.ReflectionHelper.ResolveType(parsed.asset_type ?? "UnityEngine.Object");
-            var asset = UnityEditor.AssetDatabase.LoadAssetAtPath(assetPath, assetType);
-            if (asset == null)
-            {
-                throw new Exception($"Asset not found at path: {assetPath}");
-            }
-
-            // 设置属性
-            var success = ScriptExecutor.ReflectionHelper.SetProperty(component, parsed.property_name, asset);
-            if (!success)
-            {
-                throw new Exception($"Failed to set property {parsed.property_name}");
-            }
-
-            UnityEditor.EditorUtility.SetDirty(obj);
-
-            return new SetAssetRefResult
-            {
-                success = true,
-                path = parsed.path,
-                component_type = parsed.component_type,
-                property_name = parsed.property_name,
-                asset_path = assetPath
-            };
-        }
 
 
         #region Private Methods
@@ -392,26 +311,6 @@ namespace UnityMcp.Editor.Commands
         public float x = 0f;
         public float y = 0f;
         public float z = 0f;
-    }
-
-    [Serializable]
-    public class SetAssetRefParams
-    {
-        public string path = string.Empty;
-        public string component_type = string.Empty;
-        public string property_name = string.Empty;
-        public string asset_path = string.Empty;
-        public string? asset_type;
-    }
-
-    [Serializable]
-    public class SetAssetRefResult
-    {
-        public bool success;
-        public string path = string.Empty;
-        public string component_type = string.Empty;
-        public string property_name = string.Empty;
-        public string asset_path = string.Empty;
     }
 
     #endregion

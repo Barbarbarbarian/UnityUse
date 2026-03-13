@@ -633,7 +633,13 @@ namespace UnityMcp.Editor.UI
                 // 构建带参数的脚本
                 var scriptToExecute = BuildScriptWithParameters();
 
-                var parametersJson = $"{{\"script\":\"{EscapeJsonString(scriptToExecute)}\"}}";
+                // 保存到临时文件
+                var tempPath = GetTempScriptPath();
+                Directory.CreateDirectory(Path.GetDirectoryName(tempPath)!);
+                File.WriteAllText(tempPath, scriptToExecute);
+
+                // 使用 script_path 调用
+                var parametersJson = $"{{\"script_path\":\"{EscapeJsonString(tempPath)}\"}}";
                 var result = ScriptCommands.ExecuteScript(parametersJson);
 
                 if (result.success)
@@ -664,6 +670,16 @@ namespace UnityMcp.Editor.UI
                 _lastResult = $"执行异常: {ex.Message}";
                 Debug.LogError($"[MCP Script Debugger] 执行异常: {ex.Message}");
             }
+        }
+
+        /// <summary>
+        /// 获取临时脚本路径
+        /// </summary>
+        private static string GetTempScriptPath()
+        {
+            var projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
+            if (projectRoot == null) return Path.Combine(Path.GetTempPath(), "mcp_debug.ucmd");
+            return Path.Combine(projectRoot, "Temp", "mcp_debug.ucmd");
         }
 
         /// <summary>

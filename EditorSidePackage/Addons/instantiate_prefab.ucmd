@@ -1,0 +1,15 @@
+// @name 实例化 Prefab
+// @description 实例化指定的 Prefab
+// @category 场景操作
+// @param prefab_path : string = "" "Prefab 路径"
+// @param position : Vector3 = {x:0, y:0, z:0} "实例化位置"
+
+AssetDatabase.Refresh();
+var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefab_path);
+if (prefab != null) {
+    var instance = PrefabUtility.InstantiatePrefab(prefab) as GameObject;
+    instance.transform.position = position;
+    instance.name = prefab.name;
+} else {
+    Debug.LogError("Prefab not found: " + prefab_path);
+}
