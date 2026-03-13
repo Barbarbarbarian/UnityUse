@@ -1,0 +1,100 @@
+// @name 创建 UI 面板
+// @description 在指定父物体下创建一个 UI 面板（带背景图片）
+// @category UI 模板
+// @param name : string = "Panel" "面板名称"
+// @param parent_path : string = "" "父物体路径（空则在 Canvas 根目录）"
+// @param anchor : string = "stretch" "锚点模式 (stretch/center/top/bottom/left/right/full)"
+// @param offset_left : float = 0 "左边距（stretch 模式）"
+// @param offset_right : float = 0 "右边距（stretch 模式）"
+// @param offset_top : float = 0 "上边距（stretch 模式）"
+// @param offset_bottom : float = 0 "下边距（stretch 模式）"
+// @param offset_x : float = 0 "X 偏移（非 stretch 模式）"
+// @param offset_y : float = 0 "Y 偏移（非 stretch 模式）"
+// @param width : float = 200 "面板宽度（非 stretch 模式）"
+// @param height : float = 150 "面板高度（非 stretch 模式）"
+// @param color_name : string = "dark" "背景颜色 (dark/light/transparent/custom)"
+// @param custom_r : float = 0.2 "自定义颜色 R"
+// @param custom_g : float = 0.2 "自定义颜色 G"
+// @param custom_b : float = 0.2 "自定义颜色 B"
+// @param custom_a : float = 0.9 "自定义颜色 A"
+// @returns 创建的面板物体
+
+// 获取或创建 Canvas
+var canvas = Object.FindObjectOfType<Canvas>();
+if (canvas == null) {
+    var canvasObj = new GameObject("Canvas");
+    canvas = canvasObj.AddComponent<Canvas>();
+    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+    canvasObj.AddComponent<CanvasScaler>();
+    canvasObj.AddComponent<GraphicRaycaster>();
+}
+
+// 确定父物体
+var parent = canvas.transform;
+if (parent_path != null && parent_path != "") {
+    var found = Find(parent_path);
+    if (found != null) {
+        parent = found.transform;
+    }
+}
+
+// 创建面板
+var panelObj = new GameObject(name);
+panelObj.transform.SetParent(parent, false);
+var panelRect = panelObj.AddComponent<RectTransform>();
+var panelImage = panelObj.AddComponent<Image>();
+
+// 设置锚点
+if (anchor == "stretch") {
+    panelRect.anchorMin = Vector2.zero;
+    panelRect.anchorMax = Vector2.one;
+    panelRect.offsetMin = new Vector2(offset_left, offset_bottom);
+    panelRect.offsetMax = new Vector2(-offset_right, -offset_top);
+} else if (anchor == "full") {
+    panelRect.anchorMin = Vector2.zero;
+    panelRect.anchorMax = Vector2.one;
+    panelRect.sizeDelta = Vector2.zero;
+} else if (anchor == "center") {
+    panelRect.anchorMin = new Vector2(0.5f, 0.5f);
+    panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+    panelRect.pivot = new Vector2(0.5f, 0.5f);
+    panelRect.sizeDelta = new Vector2(width, height);
+    panelRect.anchoredPosition = new Vector2(offset_x, offset_y);
+} else if (anchor == "top") {
+    panelRect.anchorMin = new Vector2(0, 1);
+    panelRect.anchorMax = new Vector2(1, 1);
+    panelRect.pivot = new Vector2(0.5f, 1);
+    panelRect.sizeDelta = new Vector2(-offset_left - offset_right, height);
+    panelRect.anchoredPosition = new Vector2((offset_left - offset_right) / 2, -offset_top);
+} else if (anchor == "bottom") {
+    panelRect.anchorMin = new Vector2(0, 0);
+    panelRect.anchorMax = new Vector2(1, 0);
+    panelRect.pivot = new Vector2(0.5f, 0);
+    panelRect.sizeDelta = new Vector2(-offset_left - offset_right, height);
+    panelRect.anchoredPosition = new Vector2((offset_left - offset_right) / 2, offset_bottom);
+} else if (anchor == "left") {
+    panelRect.anchorMin = new Vector2(0, 0);
+    panelRect.anchorMax = new Vector2(0, 1);
+    panelRect.pivot = new Vector2(0, 0.5f);
+    panelRect.sizeDelta = new Vector2(width, -offset_top - offset_bottom);
+    panelRect.anchoredPosition = new Vector2(offset_left, (offset_bottom - offset_top) / 2);
+} else if (anchor == "right") {
+    panelRect.anchorMin = new Vector2(1, 0);
+    panelRect.anchorMax = new Vector2(1, 1);
+    panelRect.pivot = new Vector2(1, 0.5f);
+    panelRect.sizeDelta = new Vector2(width, -offset_top - offset_bottom);
+    panelRect.anchoredPosition = new Vector2(-offset_right, (offset_bottom - offset_top) / 2);
+}
+
+// 设置颜色
+if (color_name == "dark") {
+    panelImage.color = new Color(0.15f, 0.15f, 0.18f, 0.95f);
+} else if (color_name == "light") {
+    panelImage.color = new Color(0.9f, 0.9f, 0.9f, 0.95f);
+} else if (color_name == "transparent") {
+    panelImage.color = new Color(0, 0, 0, 0);
+} else if (color_name == "custom") {
+    panelImage.color = new Color(custom_r, custom_g, custom_b, custom_a);
+}
+
+return panelObj;

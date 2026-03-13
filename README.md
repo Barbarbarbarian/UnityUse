@@ -41,9 +41,9 @@ for (var i = 0; i < 10; i++) {
 2. 调用 `execute_script(script_path: "Temp/xxx.ucmd", delete_on_success: true)`
 3. 执行成功后自动清理临时文件
 
-## Addon 系统
+## 插件系统
 
-Addon 是可复用的参数化脚本模块，使用 `.ucmd` 扩展名：
+插件 (Addon) 是可复用的参数化脚本模块，使用 `.ucmd` 扩展名：
 
 ```ucmd
 // @name 创建 GameObject
