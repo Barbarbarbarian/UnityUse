@@ -54,6 +54,7 @@ namespace UnityMcp.Editor.UI
         private ScriptMetadata _metadata;
         private Dictionary<string, string> _paramValues = new();
         private bool _showMetadata = true;
+        private bool _showParameters = true;
 
         // 样式
         private GUIStyle? _scriptTextStyle;
@@ -85,7 +86,7 @@ namespace UnityMcp.Editor.UI
 
             EditorGUILayout.Space(5);
 
-            // 工具栏
+            // 工具栏（包含执行按钮）
             DrawToolbar();
 
             EditorGUILayout.Space(5);
@@ -95,7 +96,7 @@ namespace UnityMcp.Editor.UI
 
             EditorGUILayout.Space(5);
 
-            // 参数输入区域
+            // 参数输入区域（可折叠）
             if (_metadata != null && _metadata.parameters.Count > 0)
             {
                 DrawParameterArea();
@@ -104,11 +105,6 @@ namespace UnityMcp.Editor.UI
 
             // 脚本编辑区
             DrawScriptArea();
-
-            EditorGUILayout.Space(5);
-
-            // 执行按钮
-            DrawExecutionButtons();
 
             EditorGUILayout.Space(5);
 
@@ -209,9 +205,11 @@ namespace UnityMcp.Editor.UI
 
         private void DrawParameterArea()
         {
-            EditorGUILayout.LabelField("参数", EditorStyles.boldLabel);
+            _showParameters = EditorGUILayout.Foldout(_showParameters, $"参数 ({_metadata.parameters.Count})", true, EditorStyles.foldoutHeader);
 
-            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            if (!_showParameters) return;
+
+            EditorGUILayout.BeginVertical(_metadataStyle);
 
             foreach (var param in _metadata.parameters)
             {
@@ -302,6 +300,30 @@ namespace UnityMcp.Editor.UI
             }
             GUI.enabled = true;
 
+            GUILayout.Space(20);
+
+            // 执行按钮移到工具栏
+            GUI.backgroundColor = new Color(0.4f, 0.8f, 0.4f);
+            if (GUILayout.Button("▶ 执行", EditorStyles.toolbarButton, GUILayout.Width(60)))
+            {
+                ExecuteScript();
+            }
+            GUI.backgroundColor = Color.white;
+
+            if (GUILayout.Button("执行并保存", EditorStyles.toolbarButton, GUILayout.Width(80)))
+            {
+                ExecuteScript();
+                if (!string.IsNullOrEmpty(_currentFilePath))
+                {
+                    SaveScript();
+                }
+            }
+
+            if (GUILayout.Button("清空结果", EditorStyles.toolbarButton, GUILayout.Width(65)))
+            {
+                _lastResult = "";
+            }
+
             GUILayout.Space(10);
 
             if (!string.IsNullOrEmpty(_currentFilePath))
@@ -334,34 +356,6 @@ namespace UnityMcp.Editor.UI
 
             EditorGUILayout.EndScrollView();
             EditorGUILayout.EndVertical();
-        }
-
-        private void DrawExecutionButtons()
-        {
-            EditorGUILayout.BeginHorizontal();
-
-            if (GUILayout.Button("执行脚本", GUILayout.Height(30), GUILayout.Width(100)))
-            {
-                ExecuteScript();
-            }
-
-            if (GUILayout.Button("执行并保存结果", GUILayout.Height(30), GUILayout.Width(120)))
-            {
-                ExecuteScript();
-                if (!string.IsNullOrEmpty(_currentFilePath))
-                {
-                    SaveScript();
-                }
-            }
-
-            GUILayout.FlexibleSpace();
-
-            if (GUILayout.Button("清空结果", GUILayout.Height(30), GUILayout.Width(80)))
-            {
-                _lastResult = "";
-            }
-
-            EditorGUILayout.EndHorizontal();
         }
 
         private void DrawResultArea()
