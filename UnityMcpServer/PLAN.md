@@ -1,4 +1,4 @@
-# Unity MCP Server - 实施计划
+# Nova Unity MCP Server - 实施计划
 
 > **返回**：[项目总计划](../PLAN.md)
 >

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Unity MCP Server enables AI Agents to interact with Unity Editor through the Model Context Protocol (MCP). The project consists of two components:
+Nova Unity MCP enables AI Agents to interact with Unity Editor through the Model Context Protocol (MCP). The project consists of two components:
 
 - **UnityMcpServer**: .NET 8.0 MCP Server (C#) - interfaces with AI Agents via stdio
 - **EditorSidePackage**: Unity Editor plugin (C#) - interfaces with Unity via Editor API

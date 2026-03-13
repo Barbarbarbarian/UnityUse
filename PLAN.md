@@ -1,4 +1,4 @@
-# Unity MCP Server - 实施计划
+# Nova Unity MCP - 实施计划
 
 > **相关文档**
 > - [架构设计](Docs/ARCHITECTURE.md)

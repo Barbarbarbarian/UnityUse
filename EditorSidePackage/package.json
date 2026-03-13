@@ -1,9 +1,9 @@
 {
-  "name": "com.unitymcp.editor",
-  "displayName": "Unity MCP Editor",
+  "name": "com.novaunity.mcp",
+  "displayName": "Nova Unity MCP",
   "version": "0.1.0",
   "unity": "2021.3",
-  "description": "Unity MCP Editor Side Package - 提供 AI Agent 与 Unity 编辑器的通信接口",
+  "description": "Nova Unity MCP - 脚本驱动的 Unity MCP 实现",
   "keywords": [
     "mcp",
     "ai",
@@ -11,7 +11,7 @@
     "editor"
   ],
   "author": {
-    "name": "UnityMCP"
+    "name": "cyberMaestro"
   },
   "dependencies": {},
   "samples": []

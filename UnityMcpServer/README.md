@@ -1,6 +1,6 @@
-# Unity MCP Server
+# Nova Unity MCP Server
 
-MCP Server 实现，作为 AI Agent 与 Unity 编辑器之间的桥梁。
+Nova Unity MCP 的 Server 端，作为 AI Agent 与 Unity 编辑器之间的桥梁。
 
 > **相关文档**
 > - [设计文档](src/Docs/DESIGN.md) - 详细设计说明

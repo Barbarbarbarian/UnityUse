@@ -1,4 +1,4 @@
-# Unity MCP Server
+# Nova Unity MCP
 
 让 AI Agent 通过脚本驱动 Unity 编辑器。
 

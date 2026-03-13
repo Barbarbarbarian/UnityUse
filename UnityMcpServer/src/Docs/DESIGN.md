@@ -1,4 +1,4 @@
-# Unity MCP Server 设计文档
+# Nova Unity MCP Server 设计文档
 
 > **相关文档**
 > - [README](../README.md) - 使用说明

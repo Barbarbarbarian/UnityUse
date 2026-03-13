@@ -1,4 +1,4 @@
-# Unity MCP Server 架构
+# Nova Unity MCP 架构
 
 > **相关文档**
 > - [工具说明](Tools.md) - 所有可用工具的详细说明
