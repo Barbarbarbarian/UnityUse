@@ -92,8 +92,7 @@ execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "p
 ## 架构
 
 ```
-Unity Editor ↔ Editor Side Package ↔ MCP Server ↔ AI Agent
-     │              (命名管道)         (stdio)      (MCP 协议)
+AI Agent ──[MCP/stdio]──> MCP Server ──[命名管道]──> Editor Side Package ──[Unity API]──> Unity Editor
 ```
 
 - **Editor Side Package**: 运行在 Unity 编辑器内部，直接调用 Unity Editor API
