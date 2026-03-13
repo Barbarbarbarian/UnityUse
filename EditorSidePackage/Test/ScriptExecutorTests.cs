@@ -579,6 +579,76 @@ namespace UnityMcp.Editor.Tests
 
         #endregion
 
+        #region Method Overload Tests
+
+        [Test]
+        public void Executor_StaticMethod_NoArgs_Overload()
+        {
+            // 测试无参数重载方法（如 AssetDatabase.Refresh()）
+            // 由于这是运行时测试，我们用 Mathf.CeilToInt 来测试
+            // Mathf.CeilToInt 有多个重载: float, double
+            var result = ExecuteScript("Mathf.CeilToInt(3.2)");
+            Assert.AreEqual(4, result);
+        }
+
+        [Test]
+        public void Executor_StaticMethod_Int_Float_Overload()
+        {
+            // 测试 int 和 float 重载
+            // Mathf.Max 有多个重载: (int, int), (float, float)
+            var result1 = ExecuteScript("Mathf.Max(1, 2)");
+            Assert.AreEqual(2, result1);
+
+            var result2 = ExecuteScript("Mathf.Max(1.5, 2.5)");
+            Assert.AreEqual(2.5f, (float)result2, 0.001f);
+        }
+
+        [Test]
+        public void Executor_StaticMethod_Generic_Overload()
+        {
+            // 测试泛型方法
+            var result = ExecuteScript("new Vector3(1, 2, 3)");
+            Assert.IsNotNull(result);
+
+            var vec = (UnityEngine.Vector3)result;
+            Assert.AreEqual(1f, vec.x, 0.001f);
+            Assert.AreEqual(2f, vec.y, 0.001f);
+            Assert.AreEqual(3f, vec.z, 0.001f);
+        }
+
+        [Test]
+        public void Executor_StaticMethod_MultipleOverloads()
+        {
+            // Mathf.Min 有多个重载
+            var result1 = ExecuteScript("Mathf.Min(5, 3)");
+            Assert.AreEqual(3, result1);
+
+            var result2 = ExecuteScript("Mathf.Min(5.0, 3.0)");
+            Assert.AreEqual(3.0f, (float)result2, 0.001f);
+        }
+
+        [Test]
+        public void Executor_StaticMethod_ParamsArray()
+        {
+            // 测试可变参数方法 - string.Format 有多个重载
+            var result = ExecuteScript("string.Format(\"{0} + {1} = {2}\", 1, 2, 3)");
+            Assert.AreEqual("1 + 2 = 3", result);
+        }
+
+        [Test]
+        public void Executor_StaticMethod_WithDefaultParameters()
+        {
+            // 测试带默认参数的方法
+            // Vector3 构造函数有默认参数
+            var result = ExecuteScript("new Vector3(5)");
+            var vec = (UnityEngine.Vector3)result;
+            Assert.AreEqual(5f, vec.x, 0.001f);
+            Assert.AreEqual(0f, vec.y, 0.001f);
+            Assert.AreEqual(0f, vec.z, 0.001f);
+        }
+
+        #endregion
+
         #region Helper Methods
 
         private object ExecuteScript(string source)

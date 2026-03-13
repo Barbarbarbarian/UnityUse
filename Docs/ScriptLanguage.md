@@ -152,6 +152,11 @@ cube.GetComponent<MeshRenderer>();
 // 静态方法
 GameObject.Find("Main Camera");
 Shader.Find("Standard");
+
+// 使用类型关键字的静态方法（小写类型名也支持）
+string.Format("{0} + {1} = {2}", 1, 2, 3);  // 返回 "1 + 2 = 3"
+int.Parse("42");                             // 返回 42
+float.TryParse("3.14", out var result);      // 解析浮点数
 ```
 
 ### 属性赋值

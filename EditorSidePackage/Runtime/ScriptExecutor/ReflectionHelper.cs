@@ -13,6 +13,35 @@ namespace UnityMcp.ScriptExecutor
         // 类型缓存
         private static readonly Dictionary<string, Type> _typeCache = new Dictionary<string, Type>();
 
+        // C# 类型关键字别名映射
+        private static readonly Dictionary<string, string> TypeAliases = new Dictionary<string, string>
+        {
+            { "int", "Int32" },
+            { "float", "Single" },
+            { "double", "Double" },
+            { "bool", "Boolean" },
+            { "string", "String" },
+            { "object", "Object" },
+            { "long", "Int64" },
+            { "byte", "Byte" },
+            { "short", "Int16" },
+            { "char", "Char" },
+            { "decimal", "Decimal" },
+            { "uint", "UInt32" },
+            { "ulong", "UInt64" },
+            { "ushort", "UInt16" },
+            { "sbyte", "SByte" },
+            { "void", "Void" }
+        };
+
+        /// <summary>
+        /// 将 C# 类型关键字映射到 .NET 类型名称
+        /// </summary>
+        private static string MapTypeAlias(string typeName)
+        {
+            return TypeAliases.TryGetValue(typeName, out var alias) ? alias : typeName;
+        }
+
         // 常用命名空间
         private static readonly string[] CommonNamespaces = new[]
         {
@@ -33,6 +62,9 @@ namespace UnityMcp.ScriptExecutor
         public static Type ResolveType(string typeName)
         {
             if (string.IsNullOrEmpty(typeName)) return null;
+
+            // C# 关键字别名映射
+            typeName = MapTypeAlias(typeName);
 
             // 检查缓存
             if (_typeCache.TryGetValue(typeName, out var cachedType))

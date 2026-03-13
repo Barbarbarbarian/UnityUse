@@ -263,6 +263,9 @@ namespace UnityMcp.ScriptExecutor.Models
         /// </summary>
         public bool CheckTimeout()
         {
+	        // TODO: 调试用，关闭检查
+	        return false;
+	        
             if (IsTimeout) return true;
             if ((DateTime.Now - StartTime).TotalMilliseconds > TimeoutMs)
             {

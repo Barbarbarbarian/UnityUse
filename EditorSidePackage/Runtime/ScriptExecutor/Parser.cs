@@ -134,6 +134,12 @@ namespace UnityMcp.ScriptExecutor
 
         private Statement ParseStatement()
         {
+            // 检查是否是类型关键字的静态方法调用（如 string.Format, int.Parse）
+            if (IsTypeKeywordStaticAccess())
+            {
+                return ParseExpressionOrAssignmentStatement();
+            }
+
             if (Match(TokenType.Var)) return ParseVarDeclaration();
             if (Match(TokenType.Int)) return ParseVarDeclaration();  // int i = 0
             if (Match(TokenType.Float)) return ParseVarDeclaration(); // float f = 0.5f
@@ -146,6 +152,27 @@ namespace UnityMcp.ScriptExecutor
             if (Match(TokenType.LeftBrace)) return ParseBlock();
 
             return ParseExpressionOrAssignmentStatement();
+        }
+
+        /// <summary>
+        /// 检查是否是类型关键字的静态成员访问（如 string.Format, int.Parse）
+        /// </summary>
+        private bool IsTypeKeywordStaticAccess()
+        {
+            var current = Peek();
+            var next = PeekNext();
+
+            // 如果当前是类型关键字，且下一个是 . 则是静态方法调用
+            if ((current.Type == TokenType.Int ||
+                 current.Type == TokenType.Float ||
+                 current.Type == TokenType.StringKeyword ||
+                 current.Type == TokenType.Bool) &&
+                next.Type == TokenType.Dot)
+            {
+                return true;
+            }
+
+            return false;
         }
 
         private VarDeclaration ParseVarDeclaration()
@@ -904,6 +931,32 @@ namespace UnityMcp.ScriptExecutor
                 return arrayExpr;
             }
 
+            // 类型关键字作为静态成员访问（如 string.Format, int.Parse）
+            if (Match(TokenType.Int) || Match(TokenType.Float) ||
+                Match(TokenType.StringKeyword) || Match(TokenType.Bool))
+            {
+                var keyword = Previous();
+                // 返回类型名作为标识符表达式，后续 ParsePostfixExpression 会处理 . 访问
+                return new IdentifierExpression
+                {
+                    Line = keyword.Line,
+                    Column = keyword.Column,
+                    Name = keyword.Value  // "int", "float", "string", "bool"
+                };
+            }
+
+            // 类型关键字作为标识符（用于静态方法调用，如 string.Format）
+            if (Match(TokenType.Int) || Match(TokenType.Float) ||
+                Match(TokenType.StringKeyword) || Match(TokenType.Bool))
+            {
+                return new IdentifierExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Name = Previous().Value
+                };
+            }
+
             // 标识符
             if (Match(TokenType.Identifier))
             {
@@ -971,6 +1024,12 @@ namespace UnityMcp.ScriptExecutor
         private Token Peek()
         {
             return _tokens[_current];
+        }
+
+        private Token PeekNext()
+        {
+            if (_current + 1 >= _tokens.Count) return _tokens[_tokens.Count - 1]; // EOF
+            return _tokens[_current + 1];
         }
 
         private Token Previous()
