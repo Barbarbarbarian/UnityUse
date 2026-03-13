@@ -18,9 +18,12 @@ Nova Unity MCP 包含以下组件：
 
 ## 前置要求
 
-1. **.NET 8.0 SDK** - 用于运行 MCP Server
-2. **Unity 2021.3+** - 目标 Unity 版本
-3. **Claude Code CLI** - AI Agent 客户端
+1. **Unity 2021.3+** - 目标 Unity 版本
+2. **Claude Code CLI** - AI Agent 客户端
+
+> **MCP Server 部署方式**：
+> - **推荐**：使用预编译 Release 版本（无需安装 .NET）
+> - 开发模式：使用 `dotnet run`（需要 .NET 8.0 SDK）
 
 ---
 
@@ -45,7 +48,42 @@ cp -r NovaUnityMcpPackage /path/to/YourUnityProject/Packages/com.nova.unity-mcp
 
 ### 2. 配置 MCP Server
 
-在 Claude Code 的配置文件中添加 MCP Server。
+#### 方式一：使用预编译 Release 版本（推荐）
+
+1. 构建或下载 Release 版本：
+   ```bash
+   # 构建 Windows 版本
+   cd UnityMcpServer
+   build-release.cmd 1.0.0
+   ```
+
+2. 配置 Claude Code 使用预编译可执行文件：
+
+**用户级配置** (`~/.claude/settings.json`)：
+
+```json
+{
+  "mcpServers": {
+    "nova-unity": {
+      "command": "/path/to/UnityMcpServer/releases/v1.0.0/win-x64/UnityMcpServer.exe"
+    }
+  }
+}
+```
+
+**项目级配置** (`.claude/settings.json`)：
+
+```json
+{
+  "mcpServers": {
+    "nova-unity": {
+      "command": "${workspaceFolder}/../UnityMcpServer/releases/v1.0.0/win-x64/UnityMcpServer.exe"
+    }
+  }
+}
+```
+
+#### 方式二：开发模式（需要 .NET 8.0 SDK）
 
 **用户级配置** (`~/.claude/settings.json`)：
 
