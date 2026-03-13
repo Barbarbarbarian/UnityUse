@@ -22,7 +22,14 @@
 Unity Editor、Unity Package、MCP Server 关系如下：
 
 ```
-Unity Editor <--- C# API 直接调用 ---> Nova Unity MCP Package <--- 跨进程通信 ---> MCP Server <--- MCP 协议 ---> AI Agent
+Unity Editor <--- Unity API ---> Nova Unity MCP Package <--- 命名管道 ---> MCP Server <--- MCP/stdio ---> AI Agent
+                                      │
+                                      ├── Scene Commands (list_hierarchy, get_object, find_objects)
+                                      ├── Log Commands (get_logs)
+                                      └── Script Executor (execute_script)
+                                              │
+                                              ├── Lexer → Parser → SafetyChecker → Executor
+                                              └── 反射调用 Unity API
 ```
 
 ---
