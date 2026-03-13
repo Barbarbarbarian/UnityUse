@@ -9,3 +9,6 @@ riderModule.iml
 UnityMcpServer/releases/
 UnityMcpServer/publish*/
 UnityMcpServer/plugin-packs/
+
+# Claude local settings
+.claude/settings.local.json
