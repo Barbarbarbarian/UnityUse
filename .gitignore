@@ -8,3 +8,4 @@ riderModule.iml
 # Release builds
 UnityMcpServer/releases/
 UnityMcpServer/publish*/
+UnityMcpServer/plugin-packs/
