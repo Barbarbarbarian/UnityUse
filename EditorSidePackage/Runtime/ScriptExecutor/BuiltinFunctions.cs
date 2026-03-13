@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityMcp.ScriptExecutor.Models;
@@ -100,27 +101,213 @@ namespace UnityMcp.ScriptExecutor
             // 通用反射调用
             try
             {
-                var method = type.GetMethod(methodName,
-                    BindingFlags.Public | BindingFlags.Static);
+                var method = FindBestMethod(type, methodName, args, typeArgument);
                 if (method != null)
                 {
-                    if (method.IsGenericMethodDefinition && !string.IsNullOrEmpty(typeArgument))
-                    {
-                        var genericType = ReflectionHelper.ResolveType(typeArgument);
-                        if (genericType != null)
-                        {
-                            method = method.MakeGenericMethod(genericType);
-                        }
-                    }
                     return method.Invoke(null, args);
                 }
             }
-            catch
+            catch (Exception e)
             {
-                // 忽略
+                Debug.LogError($"[ScriptExecutor] InvokeStaticMethod failed: {typeName}.{methodName}: {e.Message}");
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 按优先级顺序查找最佳匹配的方法
+        /// </summary>
+        private static MethodInfo FindBestMethod(Type type, string methodName, object[] args, string typeArgument)
+        {
+            var argCount = args?.Length ?? 0;
+            var argTypes = args?.Select(a => a?.GetType()).ToArray() ?? Array.Empty<Type>();
+
+            // 获取所有同名方法
+            var candidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                .Where(m => m.Name == methodName)
+                .ToList();
+
+            // 1. 精确匹配：参数数量和类型都完全匹配
+            foreach (var method in candidates)
+            {
+                var parameters = method.GetParameters();
+                if (parameters.Length != argCount) continue;
+
+                bool exactMatch = true;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (argTypes[i] == null)
+                    {
+                        if (parameters[i].ParameterType.IsValueType)
+                            exactMatch = false;
+                    }
+                    else if (parameters[i].ParameterType != argTypes[i])
+                    {
+                        exactMatch = false;
+                    }
+                }
+
+                if (exactMatch)
+                    return ProcessGenericMethod(method, typeArgument);
+            }
+
+            // 2. 可赋值匹配：参数类型可以赋值
+            foreach (var method in candidates)
+            {
+                var parameters = method.GetParameters();
+                if (parameters.Length != argCount) continue;
+
+                bool assignable = true;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (argTypes[i] == null)
+                    {
+                        if (parameters[i].ParameterType.IsValueType &&
+                            Nullable.GetUnderlyingType(parameters[i].ParameterType) == null)
+                            assignable = false;
+                    }
+                    else if (!parameters[i].ParameterType.IsAssignableFrom(argTypes[i]))
+                    {
+                        assignable = false;
+                    }
+                }
+
+                if (assignable)
+                    return ProcessGenericMethod(method, typeArgument);
+            }
+
+            // 3. 可转换匹配：参数类型可以转换
+            foreach (var method in candidates)
+            {
+                var parameters = method.GetParameters();
+                if (parameters.Length != argCount) continue;
+
+                bool convertible = true;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (argTypes[i] == null)
+                    {
+                        if (parameters[i].ParameterType.IsValueType &&
+                            Nullable.GetUnderlyingType(parameters[i].ParameterType) == null)
+                            convertible = false;
+                    }
+                    else if (!IsConvertibleTo(argTypes[i], parameters[i].ParameterType))
+                    {
+                        convertible = false;
+                    }
+                }
+
+                if (convertible)
+                {
+                    // 转换参数
+                    for (int i = 0; i < args.Length; i++)
+                    {
+                        args[i] = ReflectionHelper.ConvertValue(args[i], parameters[i].ParameterType);
+                    }
+                    return ProcessGenericMethod(method, typeArgument);
+                }
+            }
+
+            // 4. 默认参数匹配：参数数量少于方法参数，但多余参数有默认值
+            foreach (var method in candidates)
+            {
+                var parameters = method.GetParameters();
+                if (parameters.Length < argCount) continue;
+
+                // 检查多余参数是否都有默认值
+                bool hasDefaults = true;
+                for (int i = argCount; i < parameters.Length; i++)
+                {
+                    if (!parameters[i].HasDefaultValue)
+                    {
+                        hasDefaults = false;
+                        break;
+                    }
+                }
+
+                if (!hasDefaults) continue;
+
+                // 检查已有参数是否匹配
+                bool match = true;
+                for (int i = 0; i < argCount; i++)
+                {
+                    if (argTypes[i] == null)
+                    {
+                        if (parameters[i].ParameterType.IsValueType &&
+                            Nullable.GetUnderlyingType(parameters[i].ParameterType) == null)
+                            match = false;
+                    }
+                    else if (!IsConvertibleTo(argTypes[i], parameters[i].ParameterType))
+                    {
+                        match = false;
+                    }
+                }
+
+                if (match)
+                {
+                    // 扩展参数数组，填充默认值
+                    var expandedArgs = new object[parameters.Length];
+                    for (int i = 0; i < argCount; i++)
+                    {
+                        expandedArgs[i] = ReflectionHelper.ConvertValue(args[i], parameters[i].ParameterType);
+                    }
+                    for (int i = argCount; i < parameters.Length; i++)
+                    {
+                        expandedArgs[i] = parameters[i].DefaultValue;
+                    }
+                    args = expandedArgs;
+                    return ProcessGenericMethod(method, typeArgument);
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 处理泛型方法
+        /// </summary>
+        private static MethodInfo ProcessGenericMethod(MethodInfo method, string typeArgument)
+        {
+            if (method.IsGenericMethodDefinition && !string.IsNullOrEmpty(typeArgument))
+            {
+                var genericType = ReflectionHelper.ResolveType(typeArgument);
+                if (genericType != null)
+                {
+                    return method.MakeGenericMethod(genericType);
+                }
+            }
+            return method;
+        }
+
+        /// <summary>
+        /// 检查类型是否可转换
+        /// </summary>
+        private static bool IsConvertibleTo(Type sourceType, Type targetType)
+        {
+            if (targetType.IsAssignableFrom(sourceType))
+                return true;
+
+            // 数值类型互转
+            if (IsNumericType(sourceType) && IsNumericType(targetType))
+                return true;
+
+            // 枚举转换
+            if (targetType.IsEnum && (sourceType == typeof(int) || sourceType == typeof(string)))
+                return true;
+
+            return false;
+        }
+
+        /// <summary>
+        /// 检查是否是数值类型
+        /// </summary>
+        private static bool IsNumericType(Type type)
+        {
+            return type == typeof(int) || type == typeof(long) || type == typeof(short) ||
+                   type == typeof(byte) || type == typeof(float) || type == typeof(double) ||
+                   type == typeof(decimal) || type == typeof(uint) || type == typeof(ulong) ||
+                   type == typeof(ushort) || type == typeof(sbyte);
         }
 
         private static object InvokeGameObjectStaticMethod(string methodName, object[] args, string typeArgument)
