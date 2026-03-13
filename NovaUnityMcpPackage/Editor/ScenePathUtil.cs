@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace UnityMcp.Editor
@@ -30,23 +31,37 @@ namespace UnityMcp.Editor
                 return null;
             }
 
-            // 找到根物体
+            // 找到所有同名根物体，尝试匹配完整路径
             var rootName = parts[0];
-            var rootObject = FindRootObject(rootName);
-            if (rootObject == null)
+            var rootObjects = FindAllRootObjects(rootName);
+
+            foreach (var rootObject in rootObjects)
             {
-                return null;
+                // 如果只有根物体，直接返回第一个匹配
+                if (parts.Length == 1)
+                {
+                    return rootObject;
+                }
+
+                // 尝试遍历子物体路径
+                var result = TryResolvePath(rootObject.transform, parts, 1);
+                if (result != null)
+                {
+                    return result;
+                }
+                // 继续尝试下一个同名根物体
             }
 
-            // 如果只有根物体
-            if (parts.Length == 1)
-            {
-                return rootObject;
-            }
+            return null;
+        }
 
-            // 遍历子物体路径
-            var current = rootObject.transform;
-            for (var i = 1; i < parts.Length; i++)
+        /// <summary>
+        /// 尝试从指定 transform 开始解析剩余路径
+        /// </summary>
+        private static GameObject? TryResolvePath(Transform start, string[] parts, int startIndex)
+        {
+            var current = start;
+            for (var i = startIndex; i < parts.Length; i++)
             {
                 var child = current.Find(parts[i]);
                 if (child == null)
@@ -55,7 +70,6 @@ namespace UnityMcp.Editor
                 }
                 current = child;
             }
-
             return current.gameObject;
         }
 
@@ -96,10 +110,12 @@ namespace UnityMcp.Editor
         }
 
         /// <summary>
-        /// 查找根物体（场景中的顶层物体）
+        /// 查找所有同名根物体（场景中的顶层物体）
         /// </summary>
-        private static GameObject? FindRootObject(string name)
+        private static List<GameObject> FindAllRootObjects(string name)
         {
+            var results = new List<GameObject>();
+
             // 遍历所有已加载的场景
             for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
             {
@@ -110,12 +126,12 @@ namespace UnityMcp.Editor
                 {
                     if (root.name == name)
                     {
-                        return root;
+                        results.Add(root);
                     }
                 }
             }
 
-            return null;
+            return results;
         }
     }
 }
