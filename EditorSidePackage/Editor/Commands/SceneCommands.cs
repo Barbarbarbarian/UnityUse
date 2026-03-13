@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json;
 using UnityEngine;
 using UnityMcp.Editor.Models;
 
@@ -22,7 +23,7 @@ namespace UnityMcp.Editor.Commands
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
-                var parsed = JsonUtility.FromJson<LhParams>(parametersJson);
+                var parsed = JsonConvert.DeserializeObject<LhParams>(parametersJson);
                 if (parsed != null)
                 {
                     if (!string.IsNullOrEmpty(parsed.path)) path = parsed.path;
@@ -60,7 +61,7 @@ namespace UnityMcp.Editor.Commands
                 throw new Exception("path is required");
             }
 
-            var parsed = JsonUtility.FromJson<GetObjParams>(parametersJson);
+            var parsed = JsonConvert.DeserializeObject<GetObjParams>(parametersJson);
             if (parsed == null || string.IsNullOrEmpty(parsed.path))
             {
                 throw new Exception("path is required");
@@ -86,7 +87,7 @@ namespace UnityMcp.Editor.Commands
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
-                var parsed = JsonUtility.FromJson<FindParams>(parametersJson);
+                var parsed = JsonConvert.DeserializeObject<FindParams>(parametersJson);
                 if (parsed != null)
                 {
                     query = parsed.query ?? "";
@@ -129,7 +130,7 @@ namespace UnityMcp.Editor.Commands
                 throw new Exception("parameters are required");
             }
 
-            var parsed = JsonUtility.FromJson<SetAssetRefParams>(parametersJson);
+            var parsed = JsonConvert.DeserializeObject<SetAssetRefParams>(parametersJson);
             if (parsed == null || string.IsNullOrEmpty(parsed.path))
             {
                 throw new Exception("path is required");

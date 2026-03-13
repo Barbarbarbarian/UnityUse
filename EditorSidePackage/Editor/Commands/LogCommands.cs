@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Newtonsoft.Json;
 using UnityEngine;
 using UnityEditor;
 using UnityMcp.Editor;
@@ -30,7 +31,7 @@ namespace UnityMcp.Editor.Commands {
 
 			if (!string.IsNullOrEmpty(parametersJson)) {
 				try {
-					var parsed = JsonUtility.FromJson<GetLogsParams>(parametersJson);
+					var parsed = JsonConvert.DeserializeObject<GetLogsParams>(parametersJson);
 					if (parsed != null) {
 						if (parsed.count > 0) count = Math.Min(parsed.count, 500);
 						if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;

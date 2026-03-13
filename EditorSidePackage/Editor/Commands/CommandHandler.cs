@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
+using Newtonsoft.Json;
 using UnityMcp.Editor.Communication.Protocol;
 
 namespace UnityMcp.Editor
@@ -11,6 +11,12 @@ namespace UnityMcp.Editor
     public class CommandHandler
     {
         private readonly Dictionary<string, Func<string?, object>> _commands = new();
+
+        private static readonly JsonSerializerSettings JsonSettings = new()
+        {
+            NullValueHandling = NullValueHandling.Ignore,
+            Formatting = Formatting.None
+        };
 
         /// <summary>
         /// 注册命令（参数为原始 JSON 字符串）
@@ -27,7 +33,7 @@ namespace UnityMcp.Editor
         {
             try
             {
-                var request = JsonUtility.FromJson<Request>(jsonRequest);
+                var request = JsonConvert.DeserializeObject<Request>(jsonRequest);
                 if (request == null || string.IsNullOrEmpty(request.command))
                 {
                     return CreateErrorResponse("", "INVALID_REQUEST", "Invalid request format");
@@ -61,15 +67,14 @@ namespace UnityMcp.Editor
 
         private static string CreateSuccessResponse(string id, object? result)
         {
-            // JsonUtility 无法序列化 object? 类型的字段，需要手动构建 JSON
-            var resultJson = result != null ? JsonUtility.ToJson(result) : "null";
+            var resultJson = result != null ? JsonConvert.SerializeObject(result, JsonSettings) : "null";
             return $"{{\"id\":\"{id}\",\"success\":true,\"result\":{resultJson}}}";
         }
 
         private static string CreateErrorResponse(string id, string code, string message)
         {
             var response = new ErrorResponse(id, code, message);
-            return JsonUtility.ToJson(response);
+            return JsonConvert.SerializeObject(response, JsonSettings);
         }
     }
 }

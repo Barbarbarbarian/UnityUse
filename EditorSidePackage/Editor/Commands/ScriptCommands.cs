@@ -36,7 +36,7 @@ namespace UnityMcp.ScriptExecutor
                     contextObjectPath = jObj["context_object_path"]?.ToString();
                     scriptPath = jObj["script_path"]?.ToString();
 
-                    // 使用 Newtonsoft.Json 解析 args（JsonUtility 不支持 Dictionary）
+                    // 解析 args 参数
                     var argsToken = jObj["args"];
                     if (argsToken != null && argsToken.Type == JTokenType.Object)
                     {
