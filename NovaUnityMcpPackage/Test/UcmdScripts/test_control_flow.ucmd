@@ -34,4 +34,7 @@ var grade = 85
 var letter = grade >= 90 ? "A" : grade >= 80 ? "B" : grade >= 70 ? "C" : "F"
 Debug.Log("三元运算符 letter = " + letter)
 
+// 转储调试信息
+dump();
+
 Debug.Log("测试完成")
