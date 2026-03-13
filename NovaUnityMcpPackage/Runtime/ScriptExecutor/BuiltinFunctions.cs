@@ -392,10 +392,16 @@ namespace UnityMcp.ScriptExecutor
                         var type = ReflectionHelper.ResolveType(typeArgument);
                         if (type != null)
                         {
-                            var method = typeof(UnityEngine.Object).GetMethod("FindObjectsOfType",
-                                BindingFlags.Public | BindingFlags.Static);
-                            var genericMethod = method.MakeGenericMethod(type);
-                            return genericMethod.Invoke(null, new object[] { false });
+                            // 使用 GetMethods 并筛选带 bool 参数的版本，避免 "Ambiguous match found"
+                            var method = typeof(UnityEngine.Object).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                                .FirstOrDefault(m => m.Name == "FindObjectsOfType" && m.IsGenericMethodDefinition &&
+                                                     m.GetParameters().Length == 1 &&
+                                                     m.GetParameters()[0].ParameterType == typeof(bool));
+                            if (method != null)
+                            {
+                                var genericMethod = method.MakeGenericMethod(type);
+                                return genericMethod.Invoke(null, new object[] { false });
+                            }
                         }
                     }
                     return null;
@@ -406,10 +412,16 @@ namespace UnityMcp.ScriptExecutor
                         var type = ReflectionHelper.ResolveType(typeArgument);
                         if (type != null)
                         {
-                            var method = typeof(UnityEngine.Object).GetMethod("FindObjectOfType",
-                                BindingFlags.Public | BindingFlags.Static);
-                            var genericMethod = method.MakeGenericMethod(type);
-                            return genericMethod.Invoke(null, new object[] { false });
+                            // 使用 GetMethods 并筛选带 bool 参数的版本，避免 "Ambiguous match found"
+                            var method = typeof(UnityEngine.Object).GetMethods(BindingFlags.Public | BindingFlags.Static)
+                                .FirstOrDefault(m => m.Name == "FindObjectOfType" && m.IsGenericMethodDefinition &&
+                                                     m.GetParameters().Length == 1 &&
+                                                     m.GetParameters()[0].ParameterType == typeof(bool));
+                            if (method != null)
+                            {
+                                var genericMethod = method.MakeGenericMethod(type);
+                                return genericMethod.Invoke(null, new object[] { false });
+                            }
                         }
                     }
                     return null;
