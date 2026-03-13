@@ -14,17 +14,21 @@ namespace UnityMcp.ScriptExecutor
     public class Executor
     {
         private ExecutionContext _context;
+        private string[] _sourceLines;
 
         /// <summary>
         /// 执行 AST 程序
         /// </summary>
-        public ScriptResult Execute(Program program, string contextObjectPath = null)
+        public ScriptResult Execute(Program program, string sourceCode = null, string contextObjectPath = null)
         {
             _context = new ExecutionContext
             {
                 StartTime = DateTime.Now,
                 ContextObjectPath = contextObjectPath
             };
+
+            // 保存源代码行用于错误上下文显示
+            _sourceLines = sourceCode?.Split('\n') ?? Array.Empty<string>();
 
             // 设置上下文物体
             if (!string.IsNullOrEmpty(contextObjectPath))
@@ -58,13 +62,46 @@ namespace UnityMcp.ScriptExecutor
             catch (ScriptRuntimeException ex)
             {
                 var (message, stackTrace) = UnwrapException(ex);
-                return ScriptResult.Fail(ex.Line, ex.Column, message, stackTrace: stackTrace);
+                var codeContext = GetCodeContext(ex.Line);
+                return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace);
             }
             catch (Exception ex)
             {
                 var (message, stackTrace) = UnwrapException(ex);
-                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", stackTrace: stackTrace);
+                var codeContext = GetCodeContext(_context.CurrentLine);
+                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace);
             }
+        }
+
+        /// <summary>
+        /// 获取错误位置的代码上下文
+        /// </summary>
+        private string GetCodeContext(int errorLine)
+        {
+            if (_sourceLines.Length == 0 || errorLine <= 0 || errorLine > _sourceLines.Length)
+                return null;
+
+            var sb = new System.Text.StringBuilder();
+            int startLine = Math.Max(1, errorLine - 2);
+            int endLine = Math.Min(_sourceLines.Length, errorLine + 2);
+
+            for (int i = startLine; i <= endLine; i++)
+            {
+                var lineContent = _sourceLines[i - 1];
+                // 移除可能的 \r
+                lineContent = lineContent.TrimEnd('\r');
+
+                if (i == errorLine)
+                {
+                    sb.AppendLine($"> {i,3} | {lineContent}  // ← 这里");
+                }
+                else
+                {
+                    sb.AppendLine($"  {i,3} | {lineContent}");
+                }
+            }
+
+            return sb.ToString().TrimEnd();
         }
 
         #region Statement Execution

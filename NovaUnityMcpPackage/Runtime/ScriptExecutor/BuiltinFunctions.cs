@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -74,9 +75,103 @@ namespace UnityMcp.ScriptExecutor
                         context.Result.output.Add($"[Error] {args[0]}");
                     }
                     return null;
+
+                case "dump":
+                    return DumpVariables(context);
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 输出当前所有变量的值
+        /// </summary>
+        private static object DumpVariables(ExecutionContext context)
+        {
+            var output = new System.Text.StringBuilder();
+            output.AppendLine("=== Variables ===");
+
+            // 输出用户变量
+            if (context.Variables.Count > 0)
+            {
+                foreach (var kvp in context.Variables)
+                {
+                    var valueStr = FormatValue(kvp.Value);
+                    output.AppendLine($"  {kvp.Key} = {valueStr}");
+                }
+            }
+            else
+            {
+                output.AppendLine("  (no user variables)");
+            }
+
+            output.AppendLine("");
+            output.AppendLine("=== Built-in Variables ===");
+
+            // 输出内置变量
+            if (context.BuiltinVariables.Count > 0)
+            {
+                foreach (var kvp in context.BuiltinVariables)
+                {
+                    var valueStr = FormatValue(kvp.Value);
+                    output.AppendLine($"  {kvp.Key} = {valueStr}");
+                }
+            }
+
+            context.Result.output.Add(output.ToString().TrimEnd());
+            return null;
+        }
+
+        /// <summary>
+        /// 格式化变量值用于显示
+        /// </summary>
+        private static string FormatValue(object value)
+        {
+            if (value == null) return "null";
+
+            var type = value.GetType();
+
+            // Unity 类型特殊处理
+            if (value is Vector3 v3)
+                return $"Vector3({v3.x:F2}, {v3.y:F2}, {v3.z:F2})";
+            if (value is Vector2 v2)
+                return $"Vector2({v2.x:F2}, {v2.y:F2})";
+            if (value is Quaternion q)
+                return $"Quaternion({q.x:F2}, {q.y:F2}, {q.z:F2}, {q.w:F2})";
+            if (value is Color c)
+                return $"Color({c.r:F2}, {c.g:F2}, {c.b:F2}, {c.a:F2})";
+            if (value is GameObject go)
+                return $"GameObject(\"{go.name}\")";
+            if (value is Component comp)
+                return $"{comp.GetType().Name}(\"{comp.gameObject.name}\")";
+            if (value is UnityEngine.Object obj)
+                return $"{obj.GetType().Name}(\"{obj.name}\")";
+
+            // 数组
+            if (value is IList list)
+            {
+                var items = new List<string>();
+                int count = Math.Min(list.Count, 5);
+                for (int i = 0; i < count; i++)
+                {
+                    items.Add(FormatValue(list[i]));
+                }
+                var suffix = list.Count > 5 ? ", ..." : "";
+                return $"[{string.Join(", ", items)}{suffix}] ({list.Count} items)";
+            }
+
+            // 字符串
+            if (value is string s)
+                return $"\"{s}\"";
+
+            // 数值
+            if (value is float f)
+                return f.ToString("F2");
+            if (value is double d)
+                return d.ToString("F2");
+
+            // 其他类型
+            return value.ToString();
         }
 
         /// <summary>

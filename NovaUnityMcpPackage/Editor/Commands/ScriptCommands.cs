@@ -121,7 +121,7 @@ namespace UnityMcp.ScriptExecutor
 
                 // 4. 执行
                 var executor = new Executor();
-                var scriptResult = executor.Execute(program, contextObjectPath);
+                var scriptResult = executor.Execute(program, script, contextObjectPath);
 
                 // 5. 返回结果
                 result.success = scriptResult.success;
@@ -137,6 +137,7 @@ namespace UnityMcp.ScriptExecutor
                             line = scriptResult.error.line,
                             column = scriptResult.error.column,
                             message = scriptResult.error.message,
+                            code = scriptResult.error.code,
                             stack_trace = scriptResult.error.stack_trace
                         }
                     };
@@ -237,6 +238,7 @@ namespace UnityMcp.ScriptExecutor
             public int line;
             public int column;
             public string message = "";
+            public string? code;          // 错误上下文代码
             public string? stack_trace;
         }
 

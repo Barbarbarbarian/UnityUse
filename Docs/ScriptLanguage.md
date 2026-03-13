@@ -14,8 +14,8 @@ UCMD 脚本是一种简化的、命令式的 C# 风格语言，用于在 Unity �
 - **安全沙箱**：禁止危险操作（文件、网络、进程等），不会破坏项目
 - **批量执行**：一次调用可完成多个操作，效率高
 - **可复用**：脚本即代码，可保存为 Addon 复用
-- **可调试**：可在 Script Debugger 中手动运行和调试
-- **部分功能可在运行时执行**
+- **可调试**：可在 Script Debugger 中手动运行和调试。系统已拥有基础的调试设施（一次检查多个错误、展示上下文、dump 变量）
+- **部分功能可在运行时执行**：可用于运行时调试、热更新等功能
 
 ### 限制
 
@@ -206,10 +206,10 @@ renderer.material.color = Color.red;
 
 | 函数 | 说明 |
 |------|------|
-| `Find(path)` | 查找场景物体，如 `Find("/Main Camera")` |
-| `Log(message)` | 输出日志到 Unity Console |
-| `Warn(message)` | 输出警告日志 |
-| `Error(message)` | 输出错误日志 |
+| `print(message)` / `log(message)` | 输出日志到结果区 |
+| `warn(message)` / `logWarning(message)` | 输出警告日志 |
+| `error(message)` / `logError(message)` | 输出错误日志 |
+| `dump()` | 输出当前所有变量的值，用于调试 |
 
 ## 注释
 

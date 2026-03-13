@@ -847,6 +847,14 @@ namespace UnityMcp.Editor.UI
                 }
 
                 output.AppendLine();
+
+                // 显示代码上下文
+                if (!string.IsNullOrEmpty(error.code))
+                {
+                    output.AppendLine();
+                    output.AppendLine(error.code);
+                    output.AppendLine();
+                }
             }
 
             return output.ToString();
