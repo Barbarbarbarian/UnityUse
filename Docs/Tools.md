@@ -356,12 +356,17 @@ get_logs(count: 20, level: "warning")
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `script` | string | 否* | 脚本内容（与 script_path 二选一） |
-| `script_path` | string | 否* | 脚本文件路径（与 script 二选一） |
+| `script_path` | string | 是 | 脚本文件路径 |
 | `context_object_path` | string | 否 | 上下文物体路径（如 'Main Camera'） |
 | `args` | object | 否 | 参数字典，在脚本开头注入为对应变量 |
+| `delete_on_success` | bool | 否 | 执行成功后删除脚本文件（用于临时脚本，默认 false） |
 
-\* `script` 和 `script_path` 必须提供其中之一
+#### 脚本路径支持
+
+- 绝对路径: `C:/Projects/MyProject/Scripts/test.ucmd`
+- 相对于项目根目录: `Scripts/test.ucmd`
+- 相对于 Assets 目录: `Scripts/test.cs`
+- 自动添加后缀: `test` → `test.ucmd`
 
 #### 参数注入
 
@@ -430,12 +435,14 @@ var names = ["RedCube", "BlueCube", "YellowCube"];
 #### 示例
 
 ```
-// 直接执行脚本
-execute_script(script: 'var cube = new GameObject("Cube"); cube.transform.position = new Vector3(0, 5, 0);')
 // 从文件执行脚本
-execute_script(script_path: 'Scripts/create_cube.mcp')
+execute_script(script_path: 'Scripts/create_cube.ucmd')
+
 // 带参数执行
 execute_script(script_path: 'create_cube.ucmd', args: { position: {x: 0, y: 5, z: 0} })
+
+// 临时脚本工作流（执行成功后自动删除）
+execute_script(script_path: 'Temp/temp.ucmd', delete_on_success: true)
 ```
 
 ---

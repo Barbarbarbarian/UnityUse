@@ -19,10 +19,11 @@ namespace UnityMcp.ScriptExecutor
         /// </summary>
         public static ExecuteScriptResult ExecuteScript(string? parametersJson)
         {
-            string script = "";
             string? contextObjectPath = null;
             string? scriptPath = null;
             Dictionary<string, object>? args = null;
+            bool deleteOnSuccess = false;
+            string? resolvedScriptPath = null;  // 解析后的完整路径（用于删除）
 
             // 解析参数
             if (!string.IsNullOrEmpty(parametersJson))
@@ -32,9 +33,9 @@ namespace UnityMcp.ScriptExecutor
                     var jObj = JObject.Parse(parametersJson);
 
                     // 提取基本字段
-                    script = jObj["script"]?.ToString() ?? "";
                     contextObjectPath = jObj["context_object_path"]?.ToString();
                     scriptPath = jObj["script_path"]?.ToString();
+                    deleteOnSuccess = jObj["delete_on_success"]?.Value<bool>() ?? false;
 
                     // 解析 args 参数
                     var argsToken = jObj["args"];
@@ -51,38 +52,38 @@ namespace UnityMcp.ScriptExecutor
 
             var result = new ExecuteScriptResult { success = true };
 
-            // 如果提供了脚本路径，从文件读取
-            if (!string.IsNullOrWhiteSpace(scriptPath))
+            // script_path 是必需的
+            if (string.IsNullOrWhiteSpace(scriptPath))
             {
-                try
+                result.success = false;
+                result.errors = new List<ExecuteScriptError>
                 {
-                    script = LoadScriptFromFile(scriptPath);
-                }
-                catch (Exception ex)
+                    new ExecuteScriptError { message = "script_path is required" }
+                };
+                return result;
+            }
+
+            // 从文件加载脚本
+            string script;
+            try
+            {
+                resolvedScriptPath = ResolveScriptPath(scriptPath);
+                script = LoadScriptFromFile(scriptPath);
+            }
+            catch (Exception ex)
+            {
+                result.success = false;
+                result.errors = new List<ExecuteScriptError>
                 {
-                    result.success = false;
-                    result.errors = new List<ExecuteScriptError>
-                    {
-                        new ExecuteScriptError { message = $"Failed to load script file: {ex.Message}" }
-                    };
-                    return result;
-                }
+                    new ExecuteScriptError { message = $"Failed to load script file: {ex.Message}" }
+                };
+                return result;
             }
 
             // 如果提供了 args，注入参数变量
             if (args != null && args.Count > 0)
             {
                 script = InjectParameters(script, args);
-            }
-
-            if (string.IsNullOrWhiteSpace(script))
-            {
-                result.success = false;
-                result.errors = new List<ExecuteScriptError>
-                {
-                    new ExecuteScriptError { message = "Script is empty" }
-                };
-                return result;
             }
 
             try
@@ -145,6 +146,20 @@ namespace UnityMcp.ScriptExecutor
                 {
                     result.objects = scriptResult.result.objects;
                     result.output = scriptResult.result.output;
+                }
+
+                // 6. 成功后删除临时脚本文件
+                if (scriptResult.success && deleteOnSuccess && !string.IsNullOrEmpty(resolvedScriptPath))
+                {
+                    try
+                    {
+                        File.Delete(resolvedScriptPath);
+                        Debug.Log($"[ScriptExecutor] Deleted temporary script: {resolvedScriptPath}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[ScriptExecutor] Failed to delete temporary script: {ex.Message}");
+                    }
                 }
             }
             catch (ScriptParseException ex)

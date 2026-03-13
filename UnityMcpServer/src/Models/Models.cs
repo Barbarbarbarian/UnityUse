@@ -212,10 +212,10 @@ public class LogEntry
 /// </summary>
 public class ExecuteScriptParameters
 {
-    public string? Script { get; set; }
     public string? ScriptPath { get; set; }
     public string? ContextObjectPath { get; set; }
-    public Dictionary<string, object>? Args { get; set; }  // 参数字典
+    public Dictionary<string, object>? Args { get; set; }
+    public bool DeleteOnSuccess { get; set; }
 }
 
 /// <summary>
