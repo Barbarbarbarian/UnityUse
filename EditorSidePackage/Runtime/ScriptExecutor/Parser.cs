@@ -876,6 +876,34 @@ namespace UnityMcp.ScriptExecutor
                 };
             }
 
+            // 数组字面量 [a, b, c]
+            if (Match(TokenType.LeftBracket))
+            {
+                var line = Previous().Line;
+                var column = Previous().Column;
+                var arrayExpr = new ArrayLiteralExpression
+                {
+                    Line = line,
+                    Column = column
+                };
+
+                if (!Check(TokenType.RightBracket))
+                {
+                    do
+                    {
+                        arrayExpr.Elements.Add(ParseExpression());
+                    } while (Match(TokenType.Comma));
+                }
+
+                if (!Match(TokenType.RightBracket))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected ']' after array elements");
+                }
+
+                return arrayExpr;
+            }
+
             // 标识符
             if (Match(TokenType.Identifier))
             {

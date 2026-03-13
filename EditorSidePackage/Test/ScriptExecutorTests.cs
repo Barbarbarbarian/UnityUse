@@ -313,6 +313,74 @@ namespace UnityMcp.Editor.Tests
             Assert.AreEqual(TokenType.MinusMinus, inc2.Operator);
         }
 
+        [Test]
+        public void Parser_Parses_Array_Literal()
+        {
+            var parser = new Parser(new Lexer("[1, 2, 3]").Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            Assert.IsNotNull(exprStmt);
+
+            var arrayLiteral = exprStmt.Expression as ArrayLiteralExpression;
+            Assert.IsNotNull(arrayLiteral, "Should parse as ArrayLiteralExpression");
+            Assert.AreEqual(3, arrayLiteral.Elements.Count);
+        }
+
+        [Test]
+        public void Parser_Parses_Empty_Array()
+        {
+            var parser = new Parser(new Lexer("[]").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var arrayLiteral = exprStmt.Expression as ArrayLiteralExpression;
+
+            Assert.IsNotNull(arrayLiteral);
+            Assert.AreEqual(0, arrayLiteral.Elements.Count);
+        }
+
+        [Test]
+        public void Parser_Parses_Nested_Array()
+        {
+            var parser = new Parser(new Lexer("[[1, 2], [3, 4]]").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var outerArray = exprStmt.Expression as ArrayLiteralExpression;
+
+            Assert.IsNotNull(outerArray);
+            Assert.AreEqual(2, outerArray.Elements.Count);
+
+            var innerArray1 = outerArray.Elements[0] as ArrayLiteralExpression;
+            Assert.IsNotNull(innerArray1);
+            Assert.AreEqual(2, innerArray1.Elements.Count);
+        }
+
+        [Test]
+        public void Parser_Parses_Array_With_Complex_Expressions()
+        {
+            var parser = new Parser(new Lexer("[1 + 2, new Vector3(1, 0, 0), \"test\"]").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var arrayLiteral = exprStmt.Expression as ArrayLiteralExpression;
+
+            Assert.IsNotNull(arrayLiteral);
+            Assert.AreEqual(3, arrayLiteral.Elements.Count);
+
+            // First element should be a binary expression
+            Assert.IsInstanceOf<BinaryExpression>(arrayLiteral.Elements[0]);
+
+            // Second element should be a new expression
+            Assert.IsInstanceOf<NewObjectExpression>(arrayLiteral.Elements[1]);
+
+            // Third element should be a string literal
+            Assert.IsInstanceOf<LiteralExpression>(arrayLiteral.Elements[2]);
+        }
+
         #endregion
 
         #region Executor Tests
@@ -439,6 +507,74 @@ namespace UnityMcp.Editor.Tests
             Assert.AreEqual(1f, vec.Value.x, 0.001f);
             Assert.AreEqual(2f, vec.Value.y, 0.001f);
             Assert.AreEqual(3f, vec.Value.z, 0.001f);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Array_Literal()
+        {
+            var result = ExecuteScript("[1, 2, 3]");
+            Assert.IsNotNull(result);
+
+            var list = result as System.Collections.Generic.List<object>;
+            Assert.IsNotNull(list);
+            Assert.AreEqual(3, list.Count);
+            Assert.AreEqual(1, list[0]);
+            Assert.AreEqual(2, list[1]);
+            Assert.AreEqual(3, list[2]);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Empty_Array()
+        {
+            var result = ExecuteScript("[]");
+            Assert.IsNotNull(result);
+
+            var list = result as System.Collections.Generic.List<object>;
+            Assert.IsNotNull(list);
+            Assert.AreEqual(0, list.Count);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Array_Access()
+        {
+            var result = ExecuteScript("var arr = [10, 20, 30]; arr[1]");
+            Assert.AreEqual(20, result);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Array_With_Expressions()
+        {
+            var result = ExecuteScript("[1 + 1, 2 * 2, 3 - 1]");
+            var list = result as System.Collections.Generic.List<object>;
+
+            Assert.IsNotNull(list);
+            Assert.AreEqual(3, list.Count);
+            Assert.AreEqual(2, list[0]);
+            Assert.AreEqual(4, list[1]);
+            Assert.AreEqual(2, list[2]);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Array_With_Vector3()
+        {
+            var result = ExecuteScript("[new Vector3(1, 0, 0), new Vector3(0, 1, 0)]");
+            var list = result as System.Collections.Generic.List<object>;
+
+            Assert.IsNotNull(list);
+            Assert.AreEqual(2, list.Count);
+
+            var vec1 = (UnityEngine.Vector3)list[0];
+            Assert.AreEqual(1f, vec1.x, 0.001f);
+
+            var vec2 = (UnityEngine.Vector3)list[1];
+            Assert.AreEqual(1f, vec2.y, 0.001f);
+        }
+
+        [Test]
+        public void Executor_Foreach_Over_Array()
+        {
+            var result = ExecuteScript("var sum = 0; foreach (var n in [1, 2, 3, 4, 5]) { sum = sum + n } sum");
+            Assert.AreEqual(15, result);
         }
 
         #endregion

@@ -323,6 +323,9 @@ namespace UnityMcp.ScriptExecutor
                 case ConditionalExpression conditional:
                     return EvaluateConditionalExpression(conditional);
 
+                case ArrayLiteralExpression arrayLiteral:
+                    return EvaluateArrayLiteral(arrayLiteral);
+
                 default:
                     return null;
             }
@@ -368,6 +371,20 @@ namespace UnityMcp.ScriptExecutor
             {
                 return EvaluateExpression(conditional.FalseExpression);
             }
+        }
+
+        /// <summary>
+        /// 评估数组字面量
+        /// </summary>
+        private object EvaluateArrayLiteral(ArrayLiteralExpression arrayLiteral)
+        {
+            var list = new List<object>();
+            foreach (var element in arrayLiteral.Elements)
+            {
+                var value = EvaluateExpression(element);
+                list.Add(value);
+            }
+            return list;
         }
 
         private object EvaluateBinaryExpression(BinaryExpression binary)

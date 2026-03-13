@@ -1,0 +1,342 @@
+# UCMD 脚本语言
+
+UCMD 脚本是一种简化的、命令式的 C# 风格语言，用于在 Unity 编辑器中执行场景操作。
+
+## 概述
+
+脚本执行器采用解释执行模式，经过词法分析 → 语法分析 → 安全检查 → 执行四个阶段。脚本运行在沙箱环境中，有超时限制和循环次数限制，确保不会阻塞 Unity 编辑器。
+
+## 基本语法
+
+### 变量声明
+
+```csharp
+var name = "Cube";
+var count = 10;
+var position = new Vector3(0, 5, 0);
+```
+
+### 数据类型
+
+| 类型 | 示例 |
+|------|------|
+| 整数 | `42`, `0`, `-10` |
+| 浮点数 | `3.14`, `2.5f`, `1e10` |
+| 字符串 | `"hello"`, `"world\n"` |
+| 布尔 | `true`, `false` |
+| 空值 | `null` |
+| 数组 | `[1, 2, 3]`, `["a", "b"]` |
+
+### 数组
+
+```csharp
+// 数组字面量
+var positions = [new Vector3(-2, 0, 0), new Vector3(0, 0, 0), new Vector3(2, 0, 0)];
+var names = ["RedCube", "BlueCube", "YellowCube"];
+var empty = [];
+
+// 数组访问
+var first = positions[0];
+var currentName = names[i];
+
+// 在 foreach 中遍历
+foreach (var name in names) {
+    // ...
+}
+```
+
+### 运算符
+
+```csharp
+// 算术运算
+var sum = 1 + 2;
+var diff = 5 - 3;
+var product = 4 * 2;
+var quotient = 10 / 2;
+var remainder = 7 % 3;
+
+// 比较运算
+var isEqual = a == b;
+var isNotEqual = a != b;
+var isLess = a < b;
+var isLessOrEqual = a <= b;
+var isGreater = a > b;
+var isGreaterOrEqual = a >= b;
+
+// 逻辑运算
+var andResult = true && false;
+var orResult = true || false;
+var notResult = !true;
+
+// 自增/自减
+i++;    // 后缀自增
+++i;    // 前缀自增
+i--;    // 后缀自减
+--i;    // 前缀自减
+```
+
+### 条件表达式
+
+```csharp
+// if 语句
+if (cube != null) {
+    cube.SetActive(true);
+}
+
+// if-else 语句
+if (count > 0) {
+    // ...
+} else {
+    // ...
+}
+
+// 三元条件表达式
+var result = x > 0 ? "positive" : "non-positive";
+```
+
+### 循环
+
+```csharp
+// for 循环
+for (var i = 0; i < 10; i++) {
+    var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+}
+
+// foreach 循环
+foreach (var item in items) {
+    // ...
+}
+
+// while 循环
+while (count > 0) {
+    count--;
+}
+```
+
+### 对象创建
+
+```csharp
+// 创建 GameObject
+var cube = new GameObject("Cube");
+
+// 创建 Unity 内置类型
+var pos = new Vector3(1, 2, 3);
+var rot = new Quaternion(0, 0, 0, 1);
+var color = new Color(1, 0, 0, 1);
+```
+
+### 成员访问
+
+```csharp
+// 属性访问
+transform.position
+cube.transform.position.x
+
+// 静态属性访问
+Color.red
+Vector3.zero
+Time.deltaTime
+```
+
+### 方法调用
+
+```csharp
+// 实例方法
+cube.SetActive(true);
+cube.AddComponent<Rigidbody>();
+
+// 泛型方法
+GetComponent<Rigidbody>();
+cube.GetComponent<MeshRenderer>();
+
+// 静态方法
+GameObject.Find("Main Camera");
+Shader.Find("Standard");
+```
+
+### 属性赋值
+
+```csharp
+cube.transform.position = new Vector3(0, 5, 0);
+cube.name = "NewName";
+renderer.material.color = Color.red;
+```
+
+## 内置变量
+
+| 变量 | 类型 | 说明 |
+|------|------|------|
+| `gameObject` | GameObject | 上下文物体（通过 `context_object_path` 指定） |
+| `transform` | Transform | 上下文物体的 Transform |
+
+## 内置函数
+
+| 函数 | 说明 |
+|------|------|
+| `Find(path)` | 查找场景物体，如 `Find("/Main Camera")` |
+| `Log(message)` | 输出日志到 Unity Console |
+| `Warn(message)` | 输出警告日志 |
+| `Error(message)` | 输出错误日志 |
+
+## 注释
+
+```csharp
+// 单行注释
+
+/*
+ * 多行注释
+ */
+```
+
+## 限制
+
+出于安全考虑，以下操作被禁止：
+
+- 文件系统访问 (`File.*`, `Directory.*`, `Path.*`)
+- 网络操作 (`WebClient`, `HttpClient`, `Socket`)
+- 进程操作 (`Process.*`)
+- 反射操作 (`Reflection.*`, `Type.*`)
+- 动态代码 (`Assembly.*`, `Activator.*`)
+
+## 完整示例
+
+```csharp
+// 创建红、蓝、黄三个立方体
+var positions = [new Vector3(-2, 0, 0), new Vector3(0, 0, 0), new Vector3(2, 0, 0)];
+var colors = [Color.red, Color.blue, Color.yellow];
+var names = ["RedCube", "BlueCube", "YellowCube"];
+
+for (var i = 0; i < 3; i++) {
+    var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+    cube.name = names[i];
+    cube.transform.position = positions[i];
+
+    var renderer = cube.GetComponent<MeshRenderer>();
+    var material = new Material(Shader.Find("Standard"));
+    material.color = colors[i];
+    renderer.material = material;
+}
+```
+
+## 与 C# 的差异
+
+| 特性 | UCMD 脚本 | C# |
+|------|---------|-----|
+| 类型声明 | 仅 `var` | 支持显式类型 |
+| 字典字面量 | 不支持     | `new() { ["key"] = value }` |
+| Lambda 表达式 | 不支持     | 支持 |
+| 类定义 | 不支持     | 支持 |
+| 异常处理 | 不支持     | `try-catch` |
+| 泛型类型参数 | 仅方法     | 类、方法、接口 |
+
+---
+
+## Addon 文件格式
+
+Addon 文件使用 `.ucmd` 扩展名，放置在项目任意位置。文件开头可以添加元数据注释，用于在 `list_addons` 中显示脚本信息。
+
+### 文件结构
+
+```ucmd
+// === 元数据区（注释行） ===
+// @name 显示名称
+// @description 功能描述
+// @category 分类名称
+// @param name : type = default "参数说明"
+// @returns 返回值说明
+
+// === 脚本正文 ===
+var result = DoSomething();
+return result;
+```
+
+### 元数据标签
+
+| 标签 | 用途 | 必需 | 示例 |
+|------|------|------|------|
+| `@name` | 显示名称 | ✅ | `// @name 创建立方体` |
+| `@description` | 功能描述 | ✅ | `// @description 在指定位置创建一个立方体` |
+| `@param` | 参数定义 | 可选 | `// @param position : Vector3 = {x:0,y:0,z:0} "初始位置"` |
+| `@category` | 分类 | 可选 | `// @category 场景操作` |
+| `@returns` | 返回值说明 | 可选 | `// @returns 创建的 GameObject` |
+
+### 参数格式
+
+```
+@param <name> : <type> [= <default>] ["<description>"]
+```
+
+**支持的基本类型：**
+- `string` - 字符串
+- `int` - 整数
+- `float` - 浮点数
+- `bool` - 布尔值
+- `Vector3` - 三维向量
+- `Vector2` - 二维向量
+
+**默认值格式：**
+- 字符串：`"default value"`
+- 数值：`42`, `3.14`
+- 布尔：`true`, `false`
+- 向量：`{x:0, y:1, z:0}`
+
+### 完整示例
+
+```ucmd
+// @name 创建彩色立方体
+// @description 在指定位置创建带有指定颜色的立方体
+// @category 场景操作
+// @param name : string = "Cube" "立方体名称"
+// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+// @param color_name : string = "red" "颜色名称 (red/green/blue)"
+// @returns 创建的 GameObject
+
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+cube.name = name;
+cube.transform.position = position;
+
+var renderer = cube.GetComponent<MeshRenderer>();
+var material = new Material(Shader.Find("Standard"));
+
+// 根据参数选择颜色
+if (color_name == "red") {
+    material.color = Color.red;
+} else if (color_name == "green") {
+    material.color = Color.green;
+} else if (color_name == "blue") {
+    material.color = Color.blue;
+} else {
+    material.color = Color.white;
+}
+
+renderer.material = material;
+return cube;
+```
+
+### 调用带参数的 Addon
+
+通过 `execute_script` 工具调用 Addon 并传入参数：
+
+```
+execute_script(
+  script_path: "McpScripts/create_colored_cube.ucmd",
+  args: {
+    name: "MyCube",
+    position: {x: 5, y: 0, z: 0},
+    color_name: "blue"
+  }
+)
+```
+
+参数会自动注入为脚本变量：
+
+```csharp
+// 自动生成的参数注入代码
+var name = "MyCube";
+var position = Vector3(5, 0, 0);
+var color_name = "blue";
+
+// 脚本正文
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+// ...
+```

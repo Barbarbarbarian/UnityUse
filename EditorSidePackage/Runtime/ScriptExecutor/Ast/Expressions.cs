@@ -161,4 +161,12 @@ namespace UnityMcp.ScriptExecutor.Ast
         public Expression TrueExpression { get; set; }
         public Expression FalseExpression { get; set; }
     }
+
+    /// <summary>
+    /// 数组字面量表达式 [a, b, c]
+    /// </summary>
+    public class ArrayLiteralExpression : Expression
+    {
+        public List<Expression> Elements { get; } = new List<Expression>();
+    }
 }
