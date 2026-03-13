@@ -84,25 +84,20 @@
 
 Addon 系统允许用户创建可复用的参数化脚本模块。
 
-### Editor Side Package
+### 设计理念
 
-- [x] 实现 AddonLoader（自动发现 Addons 目录）
-- [x] 实现 AddonInfo 模型（解析 .ucmd 文件元数据）
-- [x] 实现 AddonCommands（list_addons, call_addon, reload_addons）
-- [x] 支持参数注入和类型转换
-- [x] 使用 Newtonsoft.Json 解析参数
+采用**脚本驱动**设计：通过 `list_addons` 发现脚本，通过 `execute_script(script_path, args)` 调用脚本。无需单独的 `call_addon` 工具。
 
 ### Unity MCP Server
 
-- [x] 实现 `list_addons` 工具
-- [x] 实现 `call_addon` 工具（支持对象和字符串参数）
-- [x] 实现 `reload_addons` 工具
+- [x] 实现 `list_addons` 工具（返回 Markdown 表格，包含 path 字段）
+- [x] 扩展 `execute_script` 支持 `args` 参数注入
 
 ### 示例 Addon
 
-- [x] `create_game_object.ucmd` - 创建 GameObject 示例
+- [x] Addon 文件格式定义（.ucmd 扩展名，元数据注释）
 
-> **Addon 文件格式**：使用 `.ucmd` 扩展名，放置在项目任意位置的 `Addons` 目录下。
+> **工作流**：`list_addons()` → `execute_script(script_path: "path/to/addon.ucmd", args: {...})`
 
 ---
 
