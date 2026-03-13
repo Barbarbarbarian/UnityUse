@@ -109,10 +109,7 @@ namespace UnityMcp.Editor
             // 脚本执行命令
             _commandHandler.RegisterCommand("execute_script", ScriptCommands.ExecuteScript);
 
-            // Addon 命令
-            _commandHandler.RegisterCommand("list_addons", AddonCommands.ListAddons);
-            _commandHandler.RegisterCommand("call_addon", AddonCommands.CallAddon);
-            _commandHandler.RegisterCommand("reload_addons", AddonCommands.ReloadAddons);
+            // Addon 命令已移至 MCP Server 端
         }
 
         private object HandlePing(string? parametersJson)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 using UnityMcp.ScriptExecutor.Ast;
 using UnityMcp.ScriptExecutor.Models;
@@ -20,6 +21,7 @@ namespace UnityMcp.ScriptExecutor
             string script = "";
             string? contextObjectPath = null;
             string? scriptPath = null;
+            Dictionary<string, object>? args = null;
 
             // 解析参数
             if (!string.IsNullOrEmpty(parametersJson))
@@ -32,6 +34,7 @@ namespace UnityMcp.ScriptExecutor
                         script = parsed.script ?? "";
                         contextObjectPath = parsed.context_object_path;
                         scriptPath = parsed.script_path;
+                        args = parsed.args;
                     }
                 }
                 catch
@@ -58,6 +61,12 @@ namespace UnityMcp.ScriptExecutor
                     };
                     return result;
                 }
+            }
+
+            // 如果提供了 args，注入参数变量
+            if (args != null && args.Count > 0)
+            {
+                script = InjectParameters(script, args);
             }
 
             if (string.IsNullOrWhiteSpace(script))
@@ -196,6 +205,7 @@ namespace UnityMcp.ScriptExecutor
             public string script = "";
             public string? context_object_path;
             public string? script_path;
+            public Dictionary<string, object>? args;  // 参数字典
         }
 
         [Serializable]
@@ -297,6 +307,79 @@ namespace UnityMcp.ScriptExecutor
 
             // 6. 返回 McpScripts 目录下的路径（会在后续检查文件是否存在）
             return fullPathInMcpScripts;
+        }
+
+        #endregion
+
+        #region Parameter Injection
+
+        /// <summary>
+        /// 在脚本开头注入参数变量
+        /// </summary>
+        private static string InjectParameters(string script, Dictionary<string, object> args)
+        {
+            var sb = new System.Text.StringBuilder();
+
+            // 在脚本开头注入参数变量
+            sb.AppendLine("// === 注入的参数 ===");
+            foreach (var kvp in args)
+            {
+                var literal = ValueToLiteral(kvp.Value);
+                sb.AppendLine($"var {kvp.Key} = {literal};");
+            }
+
+            sb.AppendLine("// === 脚本正文 ===");
+            sb.Append(script);
+
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 将值转换为脚本字面量
+        /// </summary>
+        private static string ValueToLiteral(object? value)
+        {
+            if (value == null) return "null";
+
+            switch (value)
+            {
+                case string s:
+                    return $"\"{s.Replace("\"", "\\\"")}\"";
+                case bool b:
+                    return b ? "true" : "false";
+                case int i:
+                    return i.ToString();
+                case long l:
+                    return l.ToString();
+                case float f:
+                    return $"{f}f";
+                case double d:
+                    return $"{d}d";
+                case Dictionary<string, object> dict:
+                    // 检查是否是 Vector3
+                    if (dict.ContainsKey("x") && dict.ContainsKey("y") && dict.ContainsKey("z"))
+                    {
+                        var x = dict.TryGetValue("x", out var xv) ? Convert.ToSingle(xv) : 0f;
+                        var y = dict.TryGetValue("y", out var yv) ? Convert.ToSingle(yv) : 0f;
+                        var z = dict.TryGetValue("z", out var zv) ? Convert.ToSingle(zv) : 0f;
+                        return $"Vector3({x}, {y}, {z})";
+                    }
+                    // 检查是否是 Vector2
+                    if (dict.ContainsKey("x") && dict.ContainsKey("y"))
+                    {
+                        var x = dict.TryGetValue("x", out var xv) ? Convert.ToSingle(xv) : 0f;
+                        var y = dict.TryGetValue("y", out var yv) ? Convert.ToSingle(yv) : 0f;
+                        return $"Vector2({x}, {y})";
+                    }
+                    // 其他字典类型转为 JSON 字符串
+                    return $"\"{Newtonsoft.Json.JsonConvert.SerializeObject(dict).Replace("\"", "\\\"")}\"";
+                case List<object?> list:
+                    // 数组类型
+                    var items = string.Join(", ", list.Select(ValueToLiteral));
+                    return $"new[] {{ {items} }}";
+                default:
+                    return $"\"{value.ToString()?.Replace("\"", "\\\"")}\"";
+            }
         }
 
         #endregion

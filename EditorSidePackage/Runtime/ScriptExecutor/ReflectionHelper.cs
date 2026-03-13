@@ -16,13 +16,13 @@ namespace UnityMcp.ScriptExecutor
         // 常用命名空间
         private static readonly string[] CommonNamespaces = new[]
         {
+#if UNITY_EDITOR
+            "UnityEditor",
+#endif
             "UnityEngine",
             "UnityEngine.UI",
             "UnityEngine.AI",
             "TMPro",
-#if UNITY_EDITOR
-            "UnityEditor",
-#endif
             "System.Collections.Generic",
             "System"
         };
