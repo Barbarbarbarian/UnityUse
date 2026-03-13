@@ -371,12 +371,36 @@ namespace UnityMcp.ScriptExecutor
                 case "Destroy":
                     if (args.Length > 0 && args[0] is UnityEngine.Object obj)
                     {
-                        UnityEngine.Object.Destroy(obj);
+#if UNITY_EDITOR
+                        // 编辑器模式：使用 Undo.DestroyObjectImmediate 以支持撤销
+                        if (!Application.isPlaying)
+                        {
+                            UnityEditor.Undo.DestroyObjectImmediate(obj);
+                        }
+                        else
+#endif
+                        {
+                            UnityEngine.Object.Destroy(obj);
+                        }
                     }
                     return null;
 
                 case "DestroyImmediate":
-                    // 安全起见不实现
+                    if (args.Length > 0 && args[0] is UnityEngine.Object objImmediate)
+                    {
+#if UNITY_EDITOR
+                        if (!Application.isPlaying)
+                        {
+                            // 编辑器非播放模式：使用 Undo 版本支持撤销
+                            UnityEditor.Undo.DestroyObjectImmediate(objImmediate);
+                        }
+                        else
+#endif
+                        {
+                            // 运行时：使用标准 DestroyImmediate
+                            UnityEngine.Object.DestroyImmediate(objImmediate);
+                        }
+                    }
                     return null;
 
                 case "Instantiate":

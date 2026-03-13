@@ -54,7 +54,6 @@ namespace UnityMcp.ScriptExecutor
             "GetField",
             "GetConstructor",
             // 危险 Unity API
-            "DestroyImmediate",
             "ExecuteMenuItem",
             "OpenFile",
             "SaveFile",
