@@ -49,19 +49,42 @@ public class ConnectionTools
         }
     }
 
-    [McpServerTool, Description("连接到指定的 Unity 编辑器。参数 pipe_name 是命名管道名称（从 scan 获取）。")]
-    public async Task<string> Connect(string pipeName)
+    [McpServerTool, Description("连接到 Unity 编辑器。参数 pipe_name 是命名管道名称（可选）。如果不提供则自动扫描：仅当发现一个可用连接时自动连接，否则报错。")]
+    public async Task<string> Connect(string? pipeName = null)
     {
         Logger.Debug($"Connect called, pipeName={pipeName}");
 
+        // 如果没有提供 pipeName，自动扫描
         if (string.IsNullOrEmpty(pipeName))
         {
-            var errorResponse = new ConnectResponse
+            Logger.Debug("No pipe specified, auto-scanning...");
+
+            var pipes = _connection.ScanPipes(null).ToList();
+
+            if (pipes.Count == 0)
             {
-                Success = false,
-                Error = "pipe_name is required"
-            };
-            return JsonSerializer.Serialize(errorResponse);
+                var errorResponse = new ConnectResponse
+                {
+                    Success = false,
+                    Error = "No Unity instances found. Please ensure Unity is running with the MCP package loaded."
+                };
+                return JsonSerializer.Serialize(errorResponse);
+            }
+
+            if (pipes.Count > 1)
+            {
+                var projectNames = pipes.Select(p => p.ProjectName).ToList();
+                var errorResponse = new ConnectResponse
+                {
+                    Success = false,
+                    Error = $"Multiple Unity instances found ({pipes.Count}): {string.Join(", ", projectNames)}. Please specify pipe_name to connect to a specific instance."
+                };
+                return JsonSerializer.Serialize(errorResponse);
+            }
+
+            // 只有一个，自动使用
+            pipeName = pipes[0].Name;
+            Logger.Debug($"Auto-connecting to single instance: {pipeName}");
         }
 
         try

@@ -5,6 +5,7 @@ using System.Linq;
 using UnityEngine;
 using UnityMcp.ScriptExecutor.Ast;
 using UnityMcp.ScriptExecutor.Models;
+using Newtonsoft.Json.Linq;
 
 namespace UnityMcp.ScriptExecutor
 {
@@ -28,18 +29,23 @@ namespace UnityMcp.ScriptExecutor
             {
                 try
                 {
-                    var parsed = JsonUtility.FromJson<ExecuteScriptParams>(parametersJson);
-                    if (parsed != null)
+                    var jObj = JObject.Parse(parametersJson);
+
+                    // 提取基本字段
+                    script = jObj["script"]?.ToString() ?? "";
+                    contextObjectPath = jObj["context_object_path"]?.ToString();
+                    scriptPath = jObj["script_path"]?.ToString();
+
+                    // 使用 Newtonsoft.Json 解析 args（JsonUtility 不支持 Dictionary）
+                    var argsToken = jObj["args"];
+                    if (argsToken != null && argsToken.Type == JTokenType.Object)
                     {
-                        script = parsed.script ?? "";
-                        contextObjectPath = parsed.context_object_path;
-                        scriptPath = parsed.script_path;
-                        args = parsed.args;
+                        args = JObjectToDictionary((JObject)argsToken);
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // 解析失败，使用默认值
+                    Debug.LogWarning($"[ScriptExecutor] Failed to parse parameters: {ex.Message}");
                 }
             }
 
@@ -200,15 +206,6 @@ namespace UnityMcp.ScriptExecutor
         #region Models
 
         [Serializable]
-        public class ExecuteScriptParams
-        {
-            public string script = "";
-            public string? context_object_path;
-            public string? script_path;
-            public Dictionary<string, object>? args;  // 参数字典
-        }
-
-        [Serializable]
         public class ExecuteScriptResult
         {
             public bool success;
@@ -307,6 +304,56 @@ namespace UnityMcp.ScriptExecutor
 
             // 6. 返回 McpScripts 目录下的路径（会在后续检查文件是否存在）
             return fullPathInMcpScripts;
+        }
+
+        #endregion
+
+        #region JSON Parsing
+
+        /// <summary>
+        /// 将 JObject 转换为 Dictionary
+        /// </summary>
+        private static Dictionary<string, object> JObjectToDictionary(JObject jObj)
+        {
+            var result = new Dictionary<string, object>();
+            foreach (var kvp in jObj)
+            {
+                result[kvp.Key] = JTokenToValue(kvp.Value);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 将 JToken 转换为对应的值
+        /// </summary>
+        private static object? JTokenToValue(JToken? token)
+        {
+            if (token == null || token.Type == JTokenType.Null)
+                return null;
+
+            switch (token.Type)
+            {
+                case JTokenType.Object:
+                    return JObjectToDictionary((JObject)token);
+                case JTokenType.Array:
+                    var arr = (JArray)token;
+                    var list = new List<object?>();
+                    foreach (var item in arr)
+                    {
+                        list.Add(JTokenToValue(item));
+                    }
+                    return list;
+                case JTokenType.Integer:
+                    return token.Value<long>();
+                case JTokenType.Float:
+                    return token.Value<float>();
+                case JTokenType.String:
+                    return token.Value<string>();
+                case JTokenType.Boolean:
+                    return token.Value<bool>();
+                default:
+                    return token.ToString();
+            }
         }
 
         #endregion

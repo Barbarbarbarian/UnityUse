@@ -139,8 +139,8 @@ public static class AddonLoader
     {
         if (string.IsNullOrWhiteSpace(directory))
         {
-            // 默认使用当前工作目录下的 McpScripts
-            return Path.Combine(Directory.GetCurrentDirectory(), "McpScripts");
+            // 默认使用当前工作目录
+            return Directory.GetCurrentDirectory();
         }
 
         // 如果是相对路径，相对于当前工作目录
