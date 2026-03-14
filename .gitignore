@@ -15,3 +15,6 @@ UnityMcpServer/plugin-packs/
 
 # Unity Use CLI configuration
 .unityuse/
+
+# Published skill packages
+NovaUnityUseSkill/Publish/
