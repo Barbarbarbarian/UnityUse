@@ -2,24 +2,26 @@
 
 namespace CyberMaestro.CommandInterpreter.Core
 {
-	public class Command
-	{
-		public string Name { get; }
-		public string Description { get; }
-		public string Usage { get; }
-		public string? DetailDescription { get; }
-		
-		public Func<string[], bool> Validate { get; }
-		public Action<string[]> Execute { get; }
+    public class Command
+    {
+        public string Name { get; }
+        public string Description { get; }
+        public string Usage { get; }
+        public string? DetailDescription { get; }
+        
+        public Func<string[], bool> Validate { get; }
+        public Action<string[]> Execute { get; }
 
-		public Command(string name, string description, string usage,
-			Func<string[], bool> validator, Action<string[]> action)
-		{
-			Name = name;
-			Description = description;
-			Usage = usage;
-			Validate = validator;
-			Execute = action;
-		}
-	}
+        public Command(string name, string description, string usage,
+            Func<string[], bool> validator, Action<string[]> action,
+            string? detailDescription = null)
+        {
+            Name = name;
+            Description = description;
+            Usage = usage;
+            Validate = validator;
+            Execute = action;
+            DetailDescription = detailDescription;
+        }
+    }
 }

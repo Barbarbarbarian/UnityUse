@@ -13,10 +13,19 @@ public class ConnectCommand : UnityCommandBase
         name: "connect",
         description: "Connect to Unity Editor",
         usage: "connect [pipe_name]",
+        detailDescription: @"Connect to a Unity Editor instance via named pipe.
+
+Parameters:
+- pipe_name: Optional. The pipe name to connect to (e.g. 'UnityTest', 'MyGame').
+  If not specified, scans for available instances and displays a list.
+
+Examples:
+  connect                 - Scan and select Unity instance
+  connect UnityTest       - Connect to UnityTest instance
+  connect MyGame          - Connect to MyGame instance",
         validator: args => args.Length <= 1,
         action: Execute)
-    {
-    }
+    { }
 
     private static void Execute(string[] args)
     {

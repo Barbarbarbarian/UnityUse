@@ -15,6 +15,14 @@ public class GetObjectCommand : UnityCommandBase
         name: "get_object",
         description: "Get detailed info for a scene object",
         usage: "get_object <path>",
+        detailDescription: @"Get detailed information for a scene object.
+
+Parameters:
+- path: Object path (required)
+
+Examples:
+- get_object Main Camera       # Get info for Main Camera object
+- get_object FPS_Controller/MainCamera  # Get info for nested object",
         validator: args => args.Length == 1,
         action: Execute)
     {

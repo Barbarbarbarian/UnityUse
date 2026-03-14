@@ -12,6 +12,14 @@ public class ListAddonsCommand : UnityCommandBase
         name: "list_addons",
         description: "List available UCMD addons",
         usage: "list_addons [dir]",
+        detailDescription: @"List available UCMD addon scripts.
+
+Parameters:
+- dir: Directory to scan (optional, default current directory)
+
+Examples:
+- list_addons               # List addons in current directory
+- list_addons NovaUnityMcpPackage/Addons  # List addons in specific directory",
         validator: args => args.Length <= 1,
         action: Execute)
     {

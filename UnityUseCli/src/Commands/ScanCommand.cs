@@ -13,6 +13,14 @@ public class ScanCommand : UnityCommandBase
         name: "scan",
         description: "Scan for available Unity editor connections",
         usage: "scan [query]",
+        detailDescription: @"Scan for available Unity editor connections.
+
+Parameters:
+- query: Search keyword to filter instances (optional)
+
+Examples:
+- scan                    # List all Unity instances
+- scan MyGameProject      # Filter instances containing 'MyGameProject'",
         validator: args => args.Length <= 1,
         action: Execute)
     {

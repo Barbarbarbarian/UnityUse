@@ -15,6 +15,17 @@ public class ListHierarchyCommand : UnityCommandBase
         name: "list_hierarchy",
         description: "List scene hierarchy",
         usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|false]",
+        detailDescription: @"List scene hierarchy as a tree structure.
+
+Parameters:
+- path: Root object path (optional, default '/' for root-level objects)
+- depth: Depth of traverse (optional, default 1)
+- include-inactive: Include inactive objects (optional, default true)
+
+Examples:
+- list_hierarchy                    # List root objects (depth 1)
+- list_hierarchy --depth=3           # List 3 levels deep
+- list_hierarchy FPS_Controller      # List children of FPS_Controller",
         validator: args => true,
         action: Execute)
     {

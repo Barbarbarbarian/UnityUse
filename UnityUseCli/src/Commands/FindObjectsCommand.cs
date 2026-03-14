@@ -15,6 +15,16 @@ public class FindObjectsCommand : UnityCommandBase
         name: "find_objects",
         description: "Search scene objects",
         usage: "find_objects <query> [--include-inactive] [--max-results=N]",
+        detailDescription: @"Search scene objects by name.
+
+Parameters:
+- query: Search keyword (required)
+- include-inactive: Include inactive objects (optional, default true)
+- max-results: Maximum results (optional, default 100)
+
+Examples:
+- find_objects Camera        # Find all objects with 'Camera' in name
+- find_objects Player --max-results=10  # Find up to 10 objects with 'Player' in name",
         validator: args => args.Length > 0,
         action: Execute)
     {

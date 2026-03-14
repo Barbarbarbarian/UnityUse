@@ -15,6 +15,20 @@ public class GetLogsCommand : UnityCommandBase
         name: "get_logs",
         description: "Get Unity Console logs",
         usage: "get_logs [--count=N] [--level=LEVEL]",
+        detailDescription: @"Get Unity Console logs.
+
+Parameters:
+- count: Maximum number of logs to return (optional, default 50)
+- level: Log level filter (optional, default all)
+  - all: Return all logs
+  - error: Return only errors
+  - warning: Return only warnings
+  - info: Return info and debug logs
+
+Examples:
+- get_logs                    # Get last 50 logs
+- get_logs --count=10 --level=error  # Get last 10 error logs
+- get_logs --level=warning             # Get warnings only",
         validator: args => true,
         action: Execute)
     {

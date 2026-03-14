@@ -15,6 +15,17 @@ public class ExecuteScriptCommand : UnityCommandBase
         name: "execute_script",
         description: "Execute C# style scripts to operate on Unity instance",
         usage: "execute_script <script_path> [--context <path>] [--delete-on-success]",
+        detailDescription: @"Execute C# style scripts to operate Unity instance.
+
+Parameters:
+- script_path: Path to .ucmd script file (required)
+- context: Context object path for variable 'self' binding (optional)
+- delete-on-success: Delete script after successful execution (optional)
+
+Examples:
+- execute_script test.ucmd                     # Execute test.ucmd script
+- execute_script temp.ucmd --delete-on-success  # Execute and delete temp script
+- execute_script create_cube.ucmd --context ""Root/MyObject""  # With context object",
         validator: args => args.Length >= 1,
         action: Execute)
     {
