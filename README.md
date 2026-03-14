@@ -1,4 +1,4 @@
-# Nova Unity MCP
+# Nova Unity Use Skill & CLI & MCP
 
 让 AI Agent 通过脚本驱动 Unity 编辑器。
 
@@ -67,13 +67,12 @@ execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "p
 
 - Unity 2021.3 或更高版本
 - .NET 8.0 SDK
-- 支持 MCP 的 AI Agent（如 Claude Desktop、Cursor、Claude Code）- MCP 方式可选
 
 ### 安装步骤
 
 1. **构建项目**
    ```bash
-   # 构建整个解决方案（包括 MCP Server、CLI 和共享库）
+   # 构建整个解决方案（包括 CLI、MCP Server 和共享库）
    dotnet build
    ```
 
@@ -81,37 +80,46 @@ execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "p
    - 将 `NovaUnityMcpPackage` 目录复制到 Unity 项目的 `Packages` 目录中
    - 确保 Unity 项目可用 JSON.net 库。可以在 Packages/manifest.json 的 dependencies 中添加 "com.unity.nuget.newtonsoft-json": "3.0.2" 来启用 Unity 的 JSON.net 库。
 
-3. **配置 AI Agent（MCP 方式）**
-   - 参考 AI Agent 的 MCP 配置文档
-
 ### 验证安装
 
-**MCP 方式：**
-1. 打开 Unity 编辑器
-2. 在 AI Agent 中调用 `scan` 工具
-3. 应能看到当前打开的 Unity 项目
-
-**CLI 方式：**
+**CLI 方式（推荐）：**
 1. 打开 Unity 编辑器
 2. 运行 `cd UnityUseCli && dotnet run -- scan`
 3. 应能看到当前打开的 Unity 项目
 
+**MCP 方式（可选）：**
+1. 配置 AI Agent 的 MCP 设置
+2. 打开 Unity 编辑器
+3. 在 AI Agent 中调用 `scan` 工具
+
 ## 架构
+
+**两种使用方式：**
+
+### 1. CLI 方式（推荐）
+
+命令行工具，无状态设计，适合脚本、自动化和任何 AI Agent：
+
+```
+Shell / AI Agent ──[CLI]──> UnityUseCli ──[命名管道]──> Editor Side Package ──[Unity API]──> Unity Editor
+                                 ↑
+                                 └── 共享 UnityUseCore (模型、连接管理)
+```
+
+### 2. MCP 方式（可选）
+
+基于 MCP 协议的 AI Agent 接口，有状态设计：
 
 ```
 AI Agent ──[MCP/stdio]──> MCP Server ──[命名管道]──> Editor Side Package ──[Unity API]──> Unity Editor
                               ↑
                               └── 共享 UnityUseCore (模型、连接管理)
-
-Shell ──[CLI]──> UnityUseCli ──[命名管道]──> Editor Side Package ──[Unity API]──> Unity Editor
-                     ↑
-                     └── 共享 UnityUseCore (模型、连接管理)
 ```
 
 **组件说明**：
+- **UnityUseCli**: 命令行工具，无需 MCP 配置即可使用
+- **MCP Server**: 基于 MCP 协议的 AI Agent 接口
 - **Editor Side Package**: 运行在 Unity 编辑器内部，直接调用 Unity Editor API
-- **MCP Server**: AI Agent 接口，基于 MCP 协议，有状态设计
-- **UnityUseCli**: 命令行工具，无状态设计，适合脚本和自动化
 - **UnityUseCore**: 共享类库，提供通用的连接管理和数据模型
 - **命名管道**: 跨进程通信机制
 
@@ -137,34 +145,80 @@ Shell ──[CLI]──> UnityUseCli ──[命名管道]──> Editor Side Pac
 
 调试脚本可使用内置的 [Script Debugger](Docs/ScriptDebugger.md)，支持单步执行、变量监视和代码高亮。
 
+## 使用
+
+### CLI 工具
+
+```bash
+# 扫描可用的 Unity 实例
+cd UnityUseCli && dotnet run -- scan
+
+# 连接到指定 Unity 项目
+cd UnityUseCli && dotnet run -- connect "MyProject"
+
+# 或自动连接到第一个可用项目
+cd UnityUseCli && dotnet run -- connect
+
+# 列出场景层级
+cd UnityUseCli && dotnet run -- list_hierarchy
+
+# 获取物体详情
+cd UnityUseCli && dotnet run -- get_object "Main Camera"
+
+# 执行脚本
+cd UnityUseCli && dotnet run -- execute_script "Temp/myscript.ucmd"
+```
+
+### MCP Server
+
+```bash
+# 构建 MCP Server
+cd UnityMcpServer && dotnet build
+
+# 使用 MCP Inspector 测试
+npx @modelcontextprotocol/inspector dotnet run -p UnityMcpServer
+```
+
 ## 开发
 
 ```bash
 # 构建整个解决方案
 dotnet build
 
-# 仅构建 MCP Server
-cd UnityMcpServer && dotnet build
-
-# 仅构建 CLI 工具
-cd UnityUseCli && dotnet build
-
-# 使用 MCP Inspector 测试 MCP Server
-npx @modelcontextprotocol/inspector dotnet run -p UnityMcpServer
-
-# 测试 CLI 工具
-cd UnityUseCli && dotnet run -- scan
-cd UnityUseCli && dotnet run -- connect
-cd UnityUseCli && dotnet run -- list_hierarchy
+# 运行测试
+dotnet test
 ```
+
+## Agent Skill
+
+提供 **UnityUse Skill** 供 AI Agent 直接使用，无需 MCP 配置：
+
+```
+NovaUnityUseSkill/
+├── Template/SKILL.md          # Skill 定义文件
+├── publish.ps1                # 发布脚本
+└── Publish/
+    └── win-x64/
+        └── unity-use/
+            ├── SKILL.md       # Skill 入口
+            ├── bin/           # CLI 可执行文件
+            └── references/    # 参考文档
+```
+
+**使用方法：**
+1. 将 `NovaUnityUseSkill/Publish/<platform>/unity-use/` 目录配置到 AI Agent 的 skills 目录
+2. AI Agent 自动识别并使用 CLI 工具控制 Unity
+
+Skill 支持所有 CLI 命令：`scan`, `connect`, `list_hierarchy`, `get_object`, `find_objects`, `execute_script`, `get_logs` 等。
 
 ## 文档
 
 - [架构设计](Docs/ARCHITECTURE.md)
-- [工具说明](Docs/Tools.md)
-- [脚本语言](Docs/ScriptLanguage.md)
+- [CLI 工具说明](UnityUseCli/src/DESIGN.md) - UnityUseCli 命令行工具
+- [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
+- [工具说明](Docs/Tools.md) - MCP 工具参考
+- [脚本语言](Docs/ScriptLanguage.md) - UCMD 脚本语法
 - [实施计划](PLAN.md)
-- [CLI 设计文档](UnityUseCli/src/DESIGN.md)
 
 ## 许可证
 
