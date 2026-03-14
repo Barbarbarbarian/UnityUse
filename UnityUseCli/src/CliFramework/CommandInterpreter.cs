@@ -21,15 +21,15 @@ namespace CyberMaestro.CommandInterpreter.Core
         {
             AddCommand(new Command(
                 name: "help",
-                description: "显示帮助信息",
-                usage: "help [命令名]",
+                description: "Show help information",
+                usage: "help [command]",
                 validator: p => p.Length <= 1,
                 action: HelpCommand
             ));
 
             AddCommand(new Command(
                 name: "exit",
-                description: "退出程序",
+                description: "Exit the program",
                 usage: "exit",
                 validator: p => p.Length == 0,
                 action: _ => OnExit?.Invoke()
@@ -37,24 +37,24 @@ namespace CyberMaestro.CommandInterpreter.Core
 
             AddCommand(new Command(
                 name: "run",
-                description: "执行批处理文件",
-                usage: "run <文件路径>",
+                description: "Execute a batch file",
+                usage: "run <file_path>",
                 validator: p => p.Length == 1,
                 action: parameters => RunBatchFile(parameters[0])
             ));
-            
+
             AddCommand(new Command(
 	            name: "cwd",
-	            description: "查看当前工作目录",
+	            description: "Show current working directory",
 	            usage: "cwd",
 	            validator: p => p.Length == 0,
 	            action: _ => OnOutput.Invoke(Environment.CurrentDirectory)
             ));
-            
+
             AddCommand(new Command(
 	            name:"print",
-	            description: "显示提示信息",
-	            usage: "print <信息>",
+	            description: "Print a message",
+	            usage: "print <message>",
 	            validator: p => p.Length > 0,
 	            action: p => OnOutput.Invoke(string.Join(" ", p)))
             );
@@ -77,13 +77,13 @@ namespace CyberMaestro.CommandInterpreter.Core
 
                 if (!_commands.TryGetValue(commandName, out Command cmd))
                 {
-                    OnOutput?.Invoke($"未找到命令 '{commandName}'");
+                    OnOutput?.Invoke($"Command not found: '{commandName}'");
                     return true;
                 }
 
                 if (!cmd.Validate(parameters))
                 {
-                    OnOutput?.Invoke($"参数无效。用法：{cmd.Usage}");
+                    OnOutput?.Invoke($"Invalid arguments. Usage: {cmd.Usage}");
                     return true;
                 }
 
@@ -93,14 +93,14 @@ namespace CyberMaestro.CommandInterpreter.Core
             catch (Exception ex)
             {
 	            if (ex is AggregateException aggEx) {
-		            OnOutput?.Invoke("执行错误：");
+		            OnOutput?.Invoke("Execution error:");
 		            foreach (var innerException in aggEx.InnerExceptions) {
 			            OnOutput?.Invoke(innerException.Message);
 			            OnOutput?.Invoke(innerException.StackTrace);
 			            OnOutput?.Invoke("---");
 		            }
 	            } else {
-					OnOutput?.Invoke($"执行错误: {ex.Message}\n{ex.StackTrace}");
+					OnOutput?.Invoke($"Execution error: {ex.Message}\n{ex.StackTrace}");
 	            }
                 return false;
             }
@@ -110,22 +110,22 @@ namespace CyberMaestro.CommandInterpreter.Core
         {
             if (parameters.Length == 0)
             {
-                OnOutput?.Invoke("可用命令：");
+                OnOutput?.Invoke("Available commands:");
                 foreach (var cmd in _commands.Values)
                 {
                     OnOutput?.Invoke($"  {cmd.Name.PadRight(10)} {cmd.Description}");
                 }
-                OnOutput?.Invoke("\n输入 'help <命令名>' 查看具体命令用法");
+                OnOutput?.Invoke("\nType 'help <command>' for details");
             }
             else if (_commands.TryGetValue(parameters[0], out Command cmd))
             {
-                OnOutput?.Invoke($"命令名称：{cmd.Name}");
-                OnOutput?.Invoke($"功能描述：{cmd.Description}");
-                OnOutput?.Invoke($"命令格式：{cmd.Usage}");
+                OnOutput?.Invoke($"Command: {cmd.Name}");
+                OnOutput?.Invoke($"Description: {cmd.Description}");
+                OnOutput?.Invoke($"Usage: {cmd.Usage}");
             }
             else
             {
-                OnOutput?.Invoke($"找不到命令 '{parameters[0]}' 的帮助信息");
+                OnOutput?.Invoke($"No help available for '{parameters[0]}'");
             }
         }
 
@@ -133,7 +133,7 @@ namespace CyberMaestro.CommandInterpreter.Core
         {
             if (!File.Exists(filePath))
             {
-                OnOutput?.Invoke($"文件不存在：{filePath}");
+                OnOutput?.Invoke($"File not found: {filePath}");
                 return;
             }
 
@@ -144,7 +144,7 @@ namespace CyberMaestro.CommandInterpreter.Core
                 {
                     lineNumber++;
                     string trimmedLine = line.Trim();
-                    
+
                     if (string.IsNullOrEmpty(trimmedLine) || trimmedLine.StartsWith("//"))
                     {
                         continue;
@@ -152,14 +152,14 @@ namespace CyberMaestro.CommandInterpreter.Core
 
                     if (!Execute(trimmedLine))
                     {
-                        OnOutput?.Invoke($"[行号 {lineNumber}] 执行中断");
+                        OnOutput?.Invoke($"[Line {lineNumber}] Execution stopped");
                         break;
                     }
                 }
             }
             catch (Exception ex)
             {
-                OnOutput?.Invoke($"文件操作错误: {ex.Message}");
+                OnOutput?.Invoke($"File error: {ex.Message}");
             }
         }
     }

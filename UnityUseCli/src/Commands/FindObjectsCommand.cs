@@ -6,13 +6,13 @@ using UnityUseCore.Services;
 namespace CyberMaestro.UnityUseCli.Commands;
 
 /// <summary>
-/// find_objects 命令 - 搜索场景物体
+/// find_objects command - Search scene objects
 /// </summary>
 public class FindObjectsCommand : UnityCommandBase
 {
     public FindObjectsCommand() : base(
         name: "find_objects",
-        description: "搜索场景物体",
+        description: "Search scene objects",
         usage: "find_objects <query> [--include-inactive] [--max-results=N]",
         validator: args => args.Length > 0,
         action: Execute)
@@ -49,7 +49,7 @@ public class FindObjectsCommand : UnityCommandBase
         var pipeName = ConfigManager.LoadConnection();
         if (string.IsNullOrEmpty(pipeName))
         {
-            WriteError("未配置 Unity 连接。请先运行 'connect' 命令");
+            WriteError("Unity connection not configured. Run 'connect' command first.");
             Environment.Exit(3);
             return;
         }
@@ -67,7 +67,7 @@ public class FindObjectsCommand : UnityCommandBase
         var response = await connection.SendCommandAsync("find_objects", parameters);
         if (response == null)
         {
-            WriteError("未收到 Unity 响应");
+            WriteError("No response from Unity");
             return;
         }
 

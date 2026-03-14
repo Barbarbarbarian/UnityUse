@@ -6,13 +6,13 @@ using UnityUseCore.Services;
 namespace CyberMaestro.UnityUseCli.Commands;
 
 /// <summary>
-/// get_logs 命令 - 获取 Unity Console 日志
+/// get_logs command - Get Unity Console logs
 /// </summary>
 public class GetLogsCommand : UnityCommandBase
 {
     public GetLogsCommand() : base(
         name: "get_logs",
-        description: "获取 Unity Console 日志",
+        description: "Get Unity Console logs",
         usage: "get_logs [--count=N] [--level=LEVEL]",
         validator: args => true,
         action: Execute)
@@ -51,7 +51,7 @@ public class GetLogsCommand : UnityCommandBase
         var pipeName = ConfigManager.LoadConnection();
         if (string.IsNullOrEmpty(pipeName))
         {
-            WriteError("未配置 Unity 连接。请先运行 'connect' 命令");
+            WriteError("Unity connection not configured. Run 'connect' command first.");
             return;
         }
 
@@ -67,7 +67,7 @@ public class GetLogsCommand : UnityCommandBase
         var response = await connection.SendCommandAsync("get_logs", parameters);
         if (response == null)
         {
-            WriteError("未收到 Unity 噃应");
+            WriteError("No response from Unity");
             return;
         }
 

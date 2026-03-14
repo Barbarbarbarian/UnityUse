@@ -5,7 +5,7 @@ namespace CyberMaestro.UnityUseCli
 {
     class Program
     {
-        private const string PRODUCT_NAME = "UnityUse CLI";
+        private const string PRODUCT_NAME = "UnityUse";
 
         static void Main(string[] args)
         {

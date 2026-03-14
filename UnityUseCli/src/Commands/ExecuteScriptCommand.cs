@@ -6,13 +6,13 @@ using UnityUseCore.Services;
 namespace CyberMaestro.UnityUseCli.Commands;
 
 /// <summary>
-/// execute_script 命令 - 执行 C# 风格脚本
+/// execute_script command - Execute C# style scripts
 /// </summary>
 public class ExecuteScriptCommand : UnityCommandBase
 {
     public ExecuteScriptCommand() : base(
         name: "execute_script",
-        description: "执行 C# 风格脚本操作 Unity 场景",
+        description: "Execute C# style scripts to operate on Unity instance",
         usage: "execute_script <script_path> [--context <path>] [--delete-on-success]",
         validator: args => args.Length >= 1,
         action: Execute)
@@ -23,8 +23,8 @@ public class ExecuteScriptCommand : UnityCommandBase
     {
         if (args.Length == 0)
         {
-            Console.WriteLine("用法: execute_script <script_path> [--context <path>] [--delete-on-success]");
-            Console.WriteLine("示例: execute_script test.ucmd");
+            Console.WriteLine("Usage: execute_script <script_path> [--context <path>] [--delete-on-success]");
+            Console.WriteLine("Example: execute_script test.ucmd");
             return;
         }
 
@@ -55,7 +55,7 @@ public class ExecuteScriptCommand : UnityCommandBase
         var pipeName = ConfigManager.LoadConnection();
         if (string.IsNullOrEmpty(pipeName))
         {
-            WriteError("未配置 Unity 连接。请先运行 'connect' 命令");
+            WriteError("Unity connection not configured. Run 'connect' command first.");
             Environment.Exit(3);
             return;
         }
@@ -64,7 +64,7 @@ public class ExecuteScriptCommand : UnityCommandBase
         var result = await connection.ConnectAsync(pipeName);
         if (!result.Success)
         {
-            WriteError($"连接失败: {result.Error}");
+            WriteError($"Connection failed: {result.Error}");
             return;
         }
 
@@ -78,7 +78,7 @@ public class ExecuteScriptCommand : UnityCommandBase
         var response = await connection.SendCommandAsync("execute_script", parameters);
         if (response == null)
         {
-            WriteError("未收到 Unity 响应");
+            WriteError("No response from Unity");
             return;
         }
 

@@ -7,13 +7,13 @@ using UnityUseCore.Services;
 namespace CyberMaestro.UnityUseCli.Commands;
 
 /// <summary>
-/// list_addons 命令 - 列出可用的 MCP 插件
+/// list_addons command - List available MCP addons
 /// </summary>
 public class ListAddonsCommand : UnityCommandBase
 {
     public ListAddonsCommand() : base(
         name: "list_addons",
-        description: "列出可用的 MCP 插件",
+        description: "List available UCMD addons",
         usage: "list_addons [dir]",
         validator: args => args.Length <= 1,
         action: Execute)
@@ -31,7 +31,7 @@ public class ListAddonsCommand : UnityCommandBase
         var pipeName = ConfigManager.LoadConnection();
         if (string.IsNullOrEmpty(pipeName))
         {
-            WriteError("未配置 Unity 连接。请先运行 connect 卌令");
+            WriteError("Unity connection not configured. Run 'connect' command first.");
             Environment.Exit(3);
             return;
         }
@@ -47,7 +47,7 @@ public class ListAddonsCommand : UnityCommandBase
         var response = await connection.SendCommandAsync("list_addons", parameters);
         if (response == null)
         {
-            WriteError("未收到 Unity 噭应");
+            WriteError("No response from Unity");
             return;
         }
 

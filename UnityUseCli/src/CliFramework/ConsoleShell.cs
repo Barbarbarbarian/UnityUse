@@ -33,7 +33,7 @@ namespace CyberMaestro.CommandInterpreter.Shell
 
         private void InteractiveMode()
         {
-            Console.WriteLine($"{_prompt} 命令解释程序已启动。输入 'help' 查看帮助，输入 'exit' 退出。");
+            Console.WriteLine($"{_prompt} CLI started. Type 'help' for commands, 'exit' to quit.");
             
             while (true)
             {

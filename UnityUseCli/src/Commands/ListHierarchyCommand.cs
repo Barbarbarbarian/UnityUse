@@ -6,13 +6,13 @@ using UnityUseCore.Services;
 namespace CyberMaestro.UnityUseCli.Commands;
 
 /// <summary>
-/// list_hierarchy 命令 - 列举场景层级
+/// list_hierarchy command - List scene hierarchy
 /// </summary>
 public class ListHierarchyCommand : UnityCommandBase
 {
     public ListHierarchyCommand() : base(
         name: "list_hierarchy",
-        description: "列举场景层级",
+        description: "List scene hierarchy",
         usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|]",
         validator: args => true,
         action: Execute)
@@ -58,7 +58,7 @@ public class ListHierarchyCommand : UnityCommandBase
         var pipeName = ConfigManager.LoadConnection();
         if (string.IsNullOrEmpty(pipeName))
         {
-            WriteError("未配置 Unity 连接。请先运行 'connect' 命令");
+            WriteError("Unity connection not configured. Run 'connect' command first.");
             Environment.Exit(3);
             return;
         }
@@ -77,7 +77,7 @@ public class ListHierarchyCommand : UnityCommandBase
             var response = await connection.SendCommandAsync("list_hierarchy", parameters);
             if (response == null)
             {
-                WriteError("未收到 Unity 响应");
+                WriteError("No response from Unity");
                 return;
             }
 

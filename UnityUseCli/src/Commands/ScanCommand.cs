@@ -5,13 +5,13 @@ using UnityUseCore.Services;
 namespace CyberMaestro.UnityUseCli.Commands;
 
 /// <summary>
-/// scan 命令 - 扫描可用的 Unity 编辑器连接
+/// scan command - Scan for available Unity editor connections
 /// </summary>
 public class ScanCommand : UnityCommandBase
 {
     public ScanCommand() : base(
         name: "scan",
-        description: "扫描可用的 Unity 编辑器连接",
+        description: "Scan for available Unity editor connections",
         usage: "scan [query]",
         validator: args => true,
         action: Execute)
@@ -31,11 +31,11 @@ public class ScanCommand : UnityCommandBase
 
         if (pipes.Count == 0)
         {
-            Console.WriteLine("未发现可用的 Unity 实例，请确保 Unity 编辑器已打开");
+            Console.WriteLine("No Unity instances found. Make sure Unity Editor is running.");
             return;
         }
 
-        Console.WriteLine($"发现 {pipes.Count} 个 Unity 实例:");
+        Console.WriteLine($"Found {pipes.Count} Unity instance(s):");
         for (int i = 0; i < pipes.Count; i++)
         {
             Console.WriteLine($"  {i + 1}. {pipes[i].Name} ({pipes[i].ProjectName})");

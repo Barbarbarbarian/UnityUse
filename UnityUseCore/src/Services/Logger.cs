@@ -10,7 +10,7 @@ public static class Logger
     /// <summary>
     /// 是否启用调试日志
     /// </summary>
-    public static bool DebugEnabled { get; set; } = true;
+    public static bool DebugEnabled { get; set; } = false;
 
     /// <summary>
     /// 日志文件路径（可选）。设置后将日志写入文件。

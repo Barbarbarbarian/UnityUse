@@ -5,13 +5,13 @@ using UnityUseCore.Services;
 namespace CyberMaestro.UnityUseCli.Commands;
 
 /// <summary>
-/// connect 命令 - 连接到 Unity 编辑器并保存配置
+/// connect command - Connect to Unity Editor and save configuration
 /// </summary>
 public class ConnectCommand : UnityCommandBase
 {
     public ConnectCommand() : base(
         name: "connect",
-        description: "连接到 Unity 编辑器并保存配置",
+        description: "Connect to Unity Editor",
         usage: "connect [pipe_name]",
         validator: args => args.Length <= 1,
         action: Execute)
@@ -28,50 +28,50 @@ public class ConnectCommand : UnityCommandBase
     {
         using var connection = new ConnectionManager();
 
-        // 如果没有指定管道名， 尝试自动扫描
+        // Auto-scan if no pipe name specified
         if (string.IsNullOrEmpty(pipeName))
         {
             var pipes = connection.ScanPipes(null).ToList();
 
             if (pipes.Count == 0)
             {
-                Console.WriteLine("未发现可用的 Unity 实例，请确保 Unity 编辑器已打开");
+                Console.WriteLine("No Unity instances found. Make sure Unity Editor is running.");
                 return;
             }
 
             if (pipes.Count > 1)
             {
-                Console.WriteLine("发现多个 Unity 实例:");
+                Console.WriteLine("Multiple Unity instances found:");
                 for (int i = 0; i < pipes.Count; i++)
                 {
                     Console.WriteLine($"  {i + 1}. {pipes[i].Name} ({pipes[i].ProjectName})");
                 }
 
-                Console.WriteLine("请使用 'connect <管道名>' 指定实例");
+                Console.WriteLine("Use 'connect <pipe_name>' to specify an instance.");
                 return;
             }
 
-            // 只有一个，自动使用
+            // Auto-connect to the only instance
             pipeName = pipes[0].Name;
-            Console.WriteLine($"自动连接到: {pipes[0].ProjectName}");
+            Console.WriteLine($"Auto-connecting to: {pipes[0].ProjectName}");
         }
 
-        // 连接
+        // Connect
         var result = await connection.ConnectAsync(pipeName);
 
         if (result.Success)
         {
-            // 保存配置
+            // Save configuration
             ConfigManager.SaveConnection(pipeName);
-            Console.WriteLine($"已连接到 Unity 项目: {result.ProjectName}");
+            Console.WriteLine($"Connected to Unity project: {result.ProjectName}");
             if (!string.IsNullOrEmpty(result.UnityVersion))
             {
-                Console.WriteLine($"Unity 版本: {result.UnityVersion}");
+                Console.WriteLine($"Unity version: {result.UnityVersion}");
             }
         }
         else
         {
-            Console.WriteLine($"连接失败: {result.Error}");
+            Console.WriteLine($"Connection failed: {result.Error}");
         }
     }
 }

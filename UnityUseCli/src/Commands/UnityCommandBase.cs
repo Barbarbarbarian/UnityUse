@@ -6,7 +6,7 @@ using UnityUseCore.Services;
 namespace CyberMaestro.UnityUseCli.Commands;
 
 /// <summary>
-/// Unity 命令基类， 提供连接和发送命令的通用逻辑
+/// Base class for Unity commands, providing common connection and command logic
 /// </summary>
 public abstract class UnityCommandBase : Command
 {
@@ -23,14 +23,14 @@ public abstract class UnityCommandBase : Command
     }
 
     /// <summary>
-    /// 执行需要连接的命令（带返回值)
+    /// Execute a command that requires connection (with return value)
     /// </summary>
     protected static async Task<T?> ExecuteWithConnectionAsync<T>(Func<ConnectionManager, Task<T?>> action)
     {
         var pipeName = ConfigManager.LoadConnection();
         if (string.IsNullOrEmpty(pipeName))
         {
-            WriteError("未配置 Unity 连接。请先运行 'connect' 命令");
+            WriteError("Unity connection not configured. Run 'connect' command first.");
             Environment.Exit(3);
             return default;
         }
@@ -39,7 +39,7 @@ public abstract class UnityCommandBase : Command
         var result = await connection.ConnectAsync(pipeName);
         if (!result.Success)
         {
-            WriteError($"连接失败: {result.Error}");
+            WriteError($"Connection failed: {result.Error}");
             return default;
         }
 
@@ -54,14 +54,14 @@ public abstract class UnityCommandBase : Command
     }
 
     /// <summary>
-    /// 执行需要连接的命令
+    /// Execute a command that requires connection
     /// </summary>
     protected static async Task ExecuteWithConnectionAsync(Func<ConnectionManager, Task> action)
     {
         var pipeName = ConfigManager.LoadConnection();
         if (string.IsNullOrEmpty(pipeName))
         {
-            WriteError("未配置 Unity 连接。请先运行 'connect' 命令");
+            WriteError("Unity connection not configured. Run 'connect' command first.");
             Environment.Exit(3);
             return;
         }
@@ -74,7 +74,7 @@ public abstract class UnityCommandBase : Command
         }
         catch (Exception ex)
         {
-            WriteError($"连接错误: {ex.Message}");
+            WriteError($"Connection error: {ex.Message}");
             Environment.Exit(1);
         }
         finally
@@ -84,7 +84,7 @@ public abstract class UnityCommandBase : Command
     }
 
     /// <summary>
-    /// 输出 JSON 结果
+    /// Output JSON result
     /// </summary>
     protected static void WriteJson(object? obj)
     {
@@ -99,13 +99,13 @@ public abstract class UnityCommandBase : Command
     }
 
     /// <summary>
-    /// 输出错误信息
+    /// Output error message
     /// </summary>
     protected static void WriteError(string message)
     {
         var originalColor = Console.ForegroundColor;
         Console.ForegroundColor = ConsoleColor.Red;
-        Console.WriteLine($"错误: {message}");
+        Console.WriteLine($"Error: {message}");
         Console.ForegroundColor = originalColor;
     }
 }
