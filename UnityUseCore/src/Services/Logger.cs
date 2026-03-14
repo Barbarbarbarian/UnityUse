@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace UnityMcp.Server.Services;
+namespace UnityUseCore.Services;
 
 /// <summary>
 /// 简单日志工具
@@ -17,6 +17,11 @@ public static class Logger
     /// </summary>
     public static string? LogFilePath { get; set; }
 
+    /// <summary>
+    /// 日志前缀，用于区分不同组件的输出
+    /// </summary>
+    public static string LogPrefix { get; set; } = "[UnityUseCore]";
+
     private static readonly object _lock = new();
 
     /// <summary>
@@ -27,7 +32,7 @@ public static class Logger
         if (DebugEnabled)
         {
             var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [DEBUG] {message}";
-            Console.Error.WriteLine($"[UnityMCP] {message}");
+            Console.Error.WriteLine($"{LogPrefix} {message}");
             WriteToFile(logMessage);
         }
     }
@@ -38,7 +43,7 @@ public static class Logger
     public static void Info(string message)
     {
         var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [INFO] {message}";
-        Console.Error.WriteLine($"[UnityMCP] {message}");
+        Console.Error.WriteLine($"{LogPrefix} {message}");
         WriteToFile(logMessage);
     }
 
@@ -49,7 +54,7 @@ public static class Logger
     {
         var stackTrace = Environment.StackTrace;
         var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [ERROR] {message}\nStackTrace:\n{stackTrace}";
-        Console.Error.WriteLine($"[UnityMCP] ERROR: {message}");
+        Console.Error.WriteLine($"{LogPrefix} ERROR: {message}");
         WriteToFile(logMessage);
     }
 
@@ -59,8 +64,8 @@ public static class Logger
     public static void Error(string message, Exception ex)
     {
         var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [ERROR] {message}\nException: {ex}\nStackTrace:\n{ex.StackTrace}";
-        Console.Error.WriteLine($"[UnityMCP] ERROR: {message}");
-        Console.Error.WriteLine($"[UnityMCP] Exception: {ex}");
+        Console.Error.WriteLine($"{LogPrefix} ERROR: {message}");
+        Console.Error.WriteLine($"{LogPrefix} Exception: {ex}");
         WriteToFile(logMessage);
     }
 

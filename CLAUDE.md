@@ -4,24 +4,35 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Nova Unity MCP enables AI Agents to interact with Unity Editor through the Model Context Protocol (MCP). The project consists of two components:
+Nova Unity MCP enables AI Agents to interact with Unity Editor through the Model Context Protocol (MCP). The project consists of four components:
 
 - **UnityMcpServer**: .NET 8.0 MCP Server (C#) - interfaces with AI Agents via stdio
 - **NovaUnityMcpPackage**: Unity Editor plugin (C#) - interfaces with Unity via Editor API
+- **UnityUseCore**: .NET 8.0 shared library (C#) - common models and services shared between MCP Server and CLI
+- **UnityUseCli**: .NET 8.0 CLI tool (C#) - command-line interface for controlling Unity without MCP
 
 Communication between components uses named pipes with a length-prefixed JSON protocol.
 
 ## Common Commands
 
 ```bash
-# Build MCP Server
+# Build entire solution
+dotnet build
+
+# Build MCP Server only
 cd UnityMcpServer && dotnet build
 
-# Test with MCP Inspector
+# Build CLI tool only
+cd UnityUseCli && dotnet build
+
+# Test MCP Server with MCP Inspector
 cd UnityMcpServer && npx @modelcontextprotocol/inspector dotnet run
 
 # Or from root:
 npx @modelcontextprotocol/inspector dotnet run -p UnityMcpServer
+
+# Run CLI tool
+cd UnityUseCli && dotnet run -- scan
 ```
 
 ## Architecture
@@ -62,6 +73,25 @@ Transmission mode: `PipeTransmissionMode.Byte`
 3. Implement command handler that returns serializable results
 4. Update `Docs/Tools.md`
 
+## Shared Components (UnityUseCore)
+
+UnityUseCore contains shared models and services used by both MCP Server and CLI:
+
+- **Models**: Data models for commands, responses, and Unity objects
+- **Services**: Connection management, pipe protocol, logging, pipe enumeration
+
+When modifying shared components, ensure both MCP Server and CLI continue to work.
+
+## CLI Tool (UnityUseCli)
+
+UnityUseCli provides a stateless command-line interface for controlling Unity:
+
+- **Design**: See `UnityUseCli/src/DESIGN.md`
+- **Configuration**: Uses `.unityuse/connection` file for persistent connection settings
+- **Commands**: Mirrors MCP tools (`list_hierarchy`, `get_object`, `execute_script`, etc.)
+
+CLI commands should maintain parity with MCP tools where applicable.
+
 ## Important Implementation Notes
 
 ### MCP Server (UnityMcpServer)
@@ -96,3 +126,4 @@ Mark items as:
 - [Implementation Plan](PLAN.md) - Progress tracking
 - [MCP Server Design](UnityMcpServer/src/Docs/DESIGN.md)
 - [Editor Package Design](NovaUnityMcpPackage/Docs/DESIGN.md)
+- [CLI Design](UnityUseCli/src/DESIGN.md) - CLI tool design and usage

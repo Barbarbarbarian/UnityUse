@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using UnityMcp.Server.Models;
+using UnityUseCore.Models;
 
-namespace UnityMcp.Server.Services;
+namespace UnityUseCore.Services;
 
 /// <summary>
 /// 命名管道枚举器
@@ -97,7 +97,7 @@ public static class NamedPipeEnumerator
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[UnityMCP] Failed to enumerate Unix pipes: {ex.Message}");
+            Console.Error.WriteLine($"[UnityUseCore] Failed to enumerate Unix pipes: {ex.Message}");
         }
 
         return pipes;

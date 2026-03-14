@@ -2,7 +2,8 @@ using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol.Server;
 using UnityMcp.Server.Models;
-using UnityMcp.Server.Services;
+using UnityUseCore.Models;
+using UnityUseCore.Services;
 
 namespace UnityMcp.Server.Tools;
 
@@ -28,9 +29,9 @@ public class ConnectionTools
             var pipeList = pipes.ToList();
             Logger.Debug($"Scan found {pipeList.Count} pipes");
 
-            var response = new ScanResponse
+            var response = new Models.ScanResponse
             {
-                Pipes = pipeList.Select(p => new PipeInfo
+                Pipes = pipeList.Select(p => new Models.PipeInfo
                 {
                     Name = p.Name,
                     ProjectName = p.ProjectName
@@ -118,7 +119,7 @@ public class ConnectionTools
 
         await _connection.DisconnectAsync();
 
-        var response = new DisconnectResponse { Success = true };
+        var response = new Models.DisconnectResponse { Success = true };
         return JsonSerializer.Serialize(response);
     }
 }

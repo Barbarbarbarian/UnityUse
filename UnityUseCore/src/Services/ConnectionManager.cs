@@ -1,8 +1,8 @@
 using System.IO.Pipes;
 using System.Text.Json;
-using UnityMcp.Server.Models;
+using UnityUseCore.Models;
 
-namespace UnityMcp.Server.Services;
+namespace UnityUseCore.Services;
 
 /// <summary>
 /// 连接管理器接口
@@ -212,7 +212,7 @@ public class ConnectionManager : IConnectionManager
         }
         catch(Exception e)
         {
-	        Logger.Error(e.ToString());
+            Logger.Error(e.ToString());
             return false;
         }
     }

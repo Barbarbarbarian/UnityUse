@@ -12,3 +12,6 @@ UnityMcpServer/plugin-packs/
 
 # Claude local settings
 .claude/settings.local.json
+
+# Unity Use CLI configuration
+.unityuse/

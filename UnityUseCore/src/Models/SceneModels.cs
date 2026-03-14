@@ -1,0 +1,81 @@
+namespace UnityUseCore.Models;
+
+/// <summary>
+/// ls 命令参数
+/// </summary>
+public class LsParameters
+{
+    public string? Path { get; set; }
+    public int Depth { get; set; } = 1;
+    public bool IncludeInactive { get; set; } = true;
+}
+
+/// <summary>
+/// cat 命令参数
+/// </summary>
+public class CatParameters
+{
+    public required string Path { get; set; }
+}
+
+/// <summary>
+/// find 命令参数
+/// </summary>
+public class FindParameters
+{
+    public required string Query { get; set; }
+    public bool IncludeInactive { get; set; } = true;
+    public int MaxResults { get; set; } = 100;
+}
+
+/// <summary>
+/// GameObject 信息
+/// </summary>
+public class GameObjectInfo
+{
+    public string Name { get; set; } = string.Empty;
+    public string Path { get; set; } = string.Empty;
+    public bool Active { get; set; }
+    public int ChildCount { get; set; }
+    public string Tag { get; set; } = "Untagged";
+    public int Layer { get; set; }
+    public List<string> Components { get; set; } = new();
+    public List<ComponentDetail>? ComponentDetails { get; set; }
+}
+
+/// <summary>
+/// 组件详细信息
+/// </summary>
+public class ComponentDetail
+{
+    public string Type { get; set; } = string.Empty;
+    public string Properties { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// ls 命令响应
+/// </summary>
+public class LsResponse
+{
+    public string Path { get; set; } = string.Empty;
+    public List<GameObjectInfo> Children { get; set; } = new();
+}
+
+/// <summary>
+/// cat 命令响应（单个 GameObject 信息）
+/// </summary>
+public class CatResponse
+{
+    public GameObjectInfo? Object { get; set; }
+    public string? Error { get; set; }
+}
+
+/// <summary>
+/// find 命令响应
+/// </summary>
+public class FindResponse
+{
+    public string Query { get; set; } = string.Empty;
+    public List<GameObjectInfo> Results { get; set; } = new();
+    public int Count { get; set; }
+}

@@ -29,6 +29,7 @@ Unity MCP Server 实现了 [Model Context Protocol (MCP)](https://modelcontextpr
 - **依赖包**:
   - `ModelContextProtocol` - MCP 协议实现
   - `Microsoft.Extensions.Hosting` - 主机服务
+- **共享库**: `UnityUseCore` - 连接管理、管道协议、数据模型
 
 ---
 
@@ -86,11 +87,15 @@ UnityMcpServer/
 ├── UnityMcpServer.csproj
 ├── src/
 │   ├── Program.cs           # 入口点
+│   ├── Models/              # MCP 特有的响应模型
+│   ├── Services/            # MCP 特有的服务（AddonLoader 等）
 │   ├── Tools/               # MCP 工具定义
 │   └── Docs/
 │       └── DESIGN.md        # 设计文档
 └── obj/                     # 构建输出
 ```
+
+**注意**: 通用的连接管理、管道协议和数据模型已迁移到 `UnityUseCore` 共享库。
 
 ---
 

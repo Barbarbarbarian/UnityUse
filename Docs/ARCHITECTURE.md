@@ -14,22 +14,41 @@
 
 # 架构概述
 
-项目分为两个部分：
+项目分为四个部分：
 
-- **Nova Unity MCP Package**：Unity 编辑器内部使用的包。它直接调用 Unity Editor 的 API 来获取 Unity 项目信息、场景信息、操作场景和资产等，并与 MCP Server 进行通信。通信方式为基于命名管道的跨进程通信。
+- **Nova Unity MCP Package**：Unity 编辑器内部使用的包。它直接调用 Unity Editor 的 API 来获取 Unity 项目信息、场景信息、操作场景和资产等，并与 MCP Server/CLI 进行通信。通信方式为基于命名管道的跨进程通信。
 - **Unity MCP Server**：MCP Server 本身，作为 AI Agent 的界面，被 AI Agent 使用。它与 AI Agent 使用基于 stdio 的 MCP 协议进行通信。它是 **stateful** 的：在运行时每次 AI Agent 调用之间保持状态。
+- **Unity Use CLI**：命令行工具，提供与 MCP Server 类似的功能，但是无状态设计。每次执行命令时自动连接、发送命令、接收结果后断开。适合脚本化和自动化场景。
+- **Unity Use Core**：共享类库，包含通用的数据模型、连接管理、管道协议等，被 MCP Server 和 CLI 共同使用。
 
-Unity Editor、Unity Package、MCP Server 关系如下：
+Unity Editor、Unity Package、MCP Server、CLI 关系如下：
 
+**MCP 方式（有状态）：**
 ```
-Unity Editor <--- Unity API ---> Nova Unity MCP Package <--- 命名管道 ---> MCP Server <--- MCP/stdio ---> AI Agent
-                                      │
-                                      ├── Scene Commands (list_hierarchy, get_object, find_objects)
-                                      ├── Log Commands (get_logs)
-                                      └── Script Executor (execute_script)
-                                              │
-                                              ├── Lexer → Parser → SafetyChecker → Executor
-                                              └── 反射调用 Unity API
+AI Agent <--- MCP/stdio ---> MCP Server <--- 命名管道 ---> Nova Unity MCP Package <--- Unity API ---> Unity Editor
+                              │
+                              └── 使用 UnityUseCore (连接管理、数据模型)
+```
+
+**CLI 方式（无状态）：**
+```
+Shell/脚本 <--- CLI ---> UnityUseCli <--- 命名管道 ---> Nova Unity MCP Package <--- Unity API ---> Unity Editor
+                              │
+                              └── 使用 UnityUseCore (连接管理、数据模型)
+                              │
+                              └── .unityuse/connection (配置文件)
+```
+
+Nova Unity MCP Package 内部：
+```
+Nova Unity MCP Package
+    │
+    ├── Scene Commands (list_hierarchy, get_object, find_objects)
+    ├── Log Commands (get_logs)
+    └── Script Executor (execute_script)
+            │
+            ├── Lexer → Parser → SafetyChecker → Executor
+            └── 反射调用 Unity API
 ```
 
 ---

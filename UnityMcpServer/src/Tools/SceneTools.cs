@@ -2,8 +2,8 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol.Server;
-using UnityMcp.Server.Models;
-using UnityMcp.Server.Services;
+using UnityUseCore.Models;
+using UnityUseCore.Services;
 
 namespace UnityMcp.Server.Tools;
 

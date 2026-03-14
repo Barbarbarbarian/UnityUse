@@ -67,36 +67,51 @@ execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "p
 
 - Unity 2021.3 或更高版本
 - .NET 8.0 SDK
-- 支持 MCP 的 AI Agent（如 Claude Desktop、Cursor、Claude Code）
+- 支持 MCP 的 AI Agent（如 Claude Desktop、Cursor、Claude Code）- MCP 方式可选
 
 ### 安装步骤
 
-1. **构建 MCP Server**
+1. **构建项目**
    ```bash
-   cd UnityMcpServer
+   # 构建整个解决方案（包括 MCP Server、CLI 和共享库）
    dotnet build
    ```
 
 2. **安装 Editor Side Package**
    - 将 `NovaUnityMcpPackage` 目录复制到 Unity 项目的 `Packages` 目录中
 
-3. **配置 AI Agent**
+3. **配置 AI Agent（MCP 方式）**
    - 参考 AI Agent 的 MCP 配置文档
 
 ### 验证安装
 
+**MCP 方式：**
 1. 打开 Unity 编辑器
 2. 在 AI Agent 中调用 `scan` 工具
+3. 应能看到当前打开的 Unity 项目
+
+**CLI 方式：**
+1. 打开 Unity 编辑器
+2. 运行 `cd UnityUseCli && dotnet run -- scan`
 3. 应能看到当前打开的 Unity 项目
 
 ## 架构
 
 ```
 AI Agent ──[MCP/stdio]──> MCP Server ──[命名管道]──> Editor Side Package ──[Unity API]──> Unity Editor
+                              ↑
+                              └── 共享 UnityUseCore (模型、连接管理)
+
+Shell ──[CLI]──> UnityUseCli ──[命名管道]──> Editor Side Package ──[Unity API]──> Unity Editor
+                     ↑
+                     └── 共享 UnityUseCore (模型、连接管理)
 ```
 
+**组件说明**：
 - **Editor Side Package**: 运行在 Unity 编辑器内部，直接调用 Unity Editor API
-- **MCP Server**: AI Agent 接口，负责协议转换和状态管理
+- **MCP Server**: AI Agent 接口，基于 MCP 协议，有状态设计
+- **UnityUseCli**: 命令行工具，无状态设计，适合脚本和自动化
+- **UnityUseCore**: 共享类库，提供通用的连接管理和数据模型
 - **命名管道**: 跨进程通信机制
 
 详细架构说明请参阅 [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md)。
@@ -122,11 +137,22 @@ AI Agent ──[MCP/stdio]──> MCP Server ──[命名管道]──> Editor 
 ## 开发
 
 ```bash
-# 构建 MCP Server
+# 构建整个解决方案
+dotnet build
+
+# 仅构建 MCP Server
 cd UnityMcpServer && dotnet build
 
-# 使用 MCP Inspector 测试
-npx @modelcontextprotocol/inspector dotnet run
+# 仅构建 CLI 工具
+cd UnityUseCli && dotnet build
+
+# 使用 MCP Inspector 测试 MCP Server
+npx @modelcontextprotocol/inspector dotnet run -p UnityMcpServer
+
+# 测试 CLI 工具
+cd UnityUseCli && dotnet run -- scan
+cd UnityUseCli && dotnet run -- connect
+cd UnityUseCli && dotnet run -- list_hierarchy
 ```
 
 ## 文档
@@ -135,6 +161,7 @@ npx @modelcontextprotocol/inspector dotnet run
 - [工具说明](Docs/Tools.md)
 - [脚本语言](Docs/ScriptLanguage.md)
 - [实施计划](PLAN.md)
+- [CLI 设计文档](UnityUseCli/src/DESIGN.md)
 
 ## 许可证
 
