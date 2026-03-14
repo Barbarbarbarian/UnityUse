@@ -24,10 +24,10 @@ Examples:
   connect UnityTest       - Connect to UnityTest instance
   connect MyGame          - Connect to MyGame instance",
         validator: args => args.Length <= 1,
-        action: Execute)
+        action: ExecuteConnect)
     { }
 
-    private static void Execute(string[] args)
+    private static void ExecuteConnect(string[] args)
     {
         var pipeName = args.Length > 0 ? args[0] : null;
         ExecuteAsync(pipeName).Wait();

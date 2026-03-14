@@ -26,11 +26,11 @@ Examples:
 - find_objects Camera        # Find all objects with 'Camera' in name
 - find_objects Player --max-results=10  # Find up to 10 objects with 'Player' in name",
         validator: args => args.Length > 0,
-        action: Execute)
+        action: ExecuteFindObjects)
     {
     }
 
-    private static void Execute(string[] args)
+    private static void ExecuteFindObjects(string[] args)
     {
         var query = args[0];
         var includeInactive = true;

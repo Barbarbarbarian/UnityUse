@@ -24,11 +24,11 @@ Examples:
 - get_object Main Camera       # Get info for Main Camera object
 - get_object FPS_Controller/MainCamera  # Get info for nested object",
         validator: args => args.Length == 1,
-        action: Execute)
+        action: ExecuteGetObject)
     {
     }
 
-    private static void Execute(string[] args)
+    private static void ExecuteGetObject(string[] args)
     {
         ExecuteAsync(args[0]).Wait();
     }

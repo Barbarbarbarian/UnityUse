@@ -27,11 +27,11 @@ Examples:
 - list_hierarchy --depth=3           # List 3 levels deep
 - list_hierarchy FPS_Controller      # List children of FPS_Controller",
         validator: args => true,
-        action: Execute)
+        action: ExecuteListHierarchy)
     {
     }
 
-    private static void Execute(string[] args)
+    private static void ExecuteListHierarchy(string[] args)
     {
         string? path = null;
         var depth = 1;

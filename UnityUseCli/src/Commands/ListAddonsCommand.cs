@@ -21,11 +21,11 @@ Examples:
 - list_addons               # List addons in current directory
 - list_addons NovaUnityMcpPackage/Addons  # List addons in specific directory",
         validator: args => args.Length <= 1,
-        action: Execute)
+        action: ExecuteListAddons)
     {
     }
 
-    private static void Execute(string[] args)
+    private static void ExecuteListAddons(string[] args)
     {
         var dir = args.Length > 0 ? args[0] : null;
 

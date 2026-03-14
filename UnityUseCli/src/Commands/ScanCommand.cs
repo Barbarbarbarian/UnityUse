@@ -22,11 +22,11 @@ Examples:
 - scan                    # List all Unity instances
 - scan MyGameProject      # Filter instances containing 'MyGameProject'",
         validator: args => args.Length <= 1,
-        action: Execute)
+        action: ExecuteScan)
     {
     }
 
-    private static void Execute(string[] args)
+    private static void ExecuteScan(string[] args)
     {
         var query = args.Length > 0 ? args[0] : null;
         ExecuteAsync(query).Wait();

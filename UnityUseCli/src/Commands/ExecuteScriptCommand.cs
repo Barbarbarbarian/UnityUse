@@ -27,11 +27,11 @@ Examples:
 - execute_script temp.ucmd --delete-on-success  # Execute and delete temp script
 - execute_script create_cube.ucmd --context ""Root/MyObject""  # With context object",
         validator: args => args.Length >= 1,
-        action: Execute)
+        action: ExecuteScript)
     {
     }
 
-    private static void Execute(string[] args)
+    private static void ExecuteScript(string[] args)
     {
         if (args.Length == 0)
         {

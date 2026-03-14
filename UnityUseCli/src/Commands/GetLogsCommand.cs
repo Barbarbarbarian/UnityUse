@@ -30,11 +30,11 @@ Examples:
 - get_logs --count=10 --level=error  # Get last 10 error logs
 - get_logs --level=warning             # Get warnings only",
         validator: args => true,
-        action: Execute)
+        action: ExecuteGetLogs)
     {
     }
 
-    private static void Execute(string[] args)
+    private static void ExecuteGetLogs(string[] args)
     {
         var count = 50;
         var level = "all";
