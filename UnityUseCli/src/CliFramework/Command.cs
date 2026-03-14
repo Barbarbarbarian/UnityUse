@@ -7,6 +7,8 @@ namespace CyberMaestro.CommandInterpreter.Core
 		public string Name { get; }
 		public string Description { get; }
 		public string Usage { get; }
+		public string? DetailDescription { get; }
+		
 		public Func<string[], bool> Validate { get; }
 		public Action<string[]> Execute { get; }
 

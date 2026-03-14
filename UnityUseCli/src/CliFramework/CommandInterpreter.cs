@@ -122,6 +122,10 @@ namespace CyberMaestro.CommandInterpreter.Core
                 OnOutput?.Invoke($"Command: {cmd.Name}");
                 OnOutput?.Invoke($"Description: {cmd.Description}");
                 OnOutput?.Invoke($"Usage: {cmd.Usage}");
+                if (cmd.DetailDescription != null)
+                {
+                    OnOutput?.Invoke($"Details:\n {cmd.DetailDescription}");
+                }
             }
             else
             {

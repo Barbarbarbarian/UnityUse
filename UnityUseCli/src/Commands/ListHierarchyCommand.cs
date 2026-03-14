@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CyberMaestro.CommandInterpreter.Core;
 using CyberMaestro.UnityUseCli.Services;
 using UnityUseCore.Models;
@@ -13,7 +14,7 @@ public class ListHierarchyCommand : UnityCommandBase
     public ListHierarchyCommand() : base(
         name: "list_hierarchy",
         description: "List scene hierarchy",
-        usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|]",
+        usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|false]",
         validator: args => true,
         action: Execute)
     {
@@ -25,7 +26,7 @@ public class ListHierarchyCommand : UnityCommandBase
         var depth = 1;
         var includeInactive = true;
 
-        // 解析参数
+        // Parse arguments
         for (int i = 0; i < args.Length; i++)
         {
             var arg = args[i];
@@ -81,11 +82,85 @@ public class ListHierarchyCommand : UnityCommandBase
                 return;
             }
 
-            WriteJson(response);
+            PrintHierarchy(response);
         }
         finally
         {
             await connection.DisconnectAsync();
+        }
+    }
+
+    private static void PrintHierarchy(string jsonStr)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonStr);
+            var root = doc.RootElement;
+
+            // Navigate to result.children
+            if (root.TryGetProperty("result", out var result) &&
+                result.ValueKind == JsonValueKind.Object &&
+                result.TryGetProperty("children", out var children) &&
+                children.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var child in children.EnumerateArray())
+                {
+                    PrintObject(child, "", true);
+                }
+            }
+            else
+            {
+                // Fallback: print raw JSON with indentation
+                Console.WriteLine(doc.RootElement.ToString());
+            }
+        }
+        catch (JsonException)
+        {
+                // Fallback: print as-is
+                Console.WriteLine(jsonStr);
+        }
+    }
+
+    private static void PrintObject(JsonElement obj, string prefix, bool isLast)
+    {
+        var name = obj.GetProperty("name").GetString() ?? "?";
+        var active = obj.GetProperty("active").GetBoolean();
+        var childCount = obj.GetProperty("childCount").GetInt32();
+        var components = obj.GetProperty("components");
+
+        // Build component list (exclude Transform)
+        var compList = "";
+        if (components.ValueKind == JsonValueKind.Array)
+        {
+            var compNames = components.EnumerateArray()
+                .Select(c => c.GetString())
+                .Where(c => !string.IsNullOrEmpty(c) && c != "Transform")
+                .ToArray();
+            if (compNames.Length > 0)
+            {
+                compList = $" [{string.Join(", ", compNames)}]";
+            }
+        }
+
+        // Status indicator
+        var status = active == false ? " [inactive]" : "";
+
+        // Tree connector
+        var connector = isLast ? "└── " : "├── ";
+
+        // Print current line
+        Console.WriteLine($"{prefix}{connector}{name}{status}{compList}");
+
+        // Print children
+        if (childCount > 0 && obj.TryGetProperty("children", out var children) &&
+            children.ValueKind == JsonValueKind.Array)
+        {
+            var childList = children.EnumerateArray().ToList();
+            for (int i = 0; i < childList.Count; i++)
+            {
+                var newPrefix = prefix + (isLast ? "    " : "│   ");
+                PrintObject(childList[i], newPrefix, i == childList.Count - 1);
+            }
         }
     }
 }

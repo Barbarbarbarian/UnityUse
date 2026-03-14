@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CyberMaestro.CommandInterpreter.Core;
 using CyberMaestro.UnityUseCli.Services;
 using UnityUseCore.Models;
@@ -71,7 +72,56 @@ public class FindObjectsCommand : UnityCommandBase
             return;
         }
 
-        WriteJson(response);
+        PrintFindResults(response, query);
         await connection.DisconnectAsync();
+    }
+
+    private static void PrintFindResults(string jsonStr, string query)
+    {
+        // Check for error response
+        if (CheckAndWriteError(jsonStr))
+        {
+            return;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonStr);
+            var root = doc.RootElement;
+
+            if (root.TryGetProperty("result", out var result) &&
+                result.ValueKind == JsonValueKind.Object)
+            {
+                var count = 0;
+                if (result.TryGetProperty("count", out var countElem))
+                {
+                    count = countElem.GetInt32();
+                }
+
+                Console.WriteLine($"Found {count} object(s) matching \"{query}\":");
+
+                if (result.TryGetProperty("results", out var results) &&
+                    results.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var obj in results.EnumerateArray())
+                    {
+                        var path = GetStringProperty(obj, "path") ?? "?";
+                        var name = GetStringProperty(obj, "name") ?? "?";
+                        var active = GetBoolProperty(obj, "active");
+
+                        var status = active ? "" : " [inactive]";
+                        Console.WriteLine($"  {path}{status}");
+                    }
+                }
+            }
+            else
+            {
+                Console.WriteLine(doc.RootElement.ToString());
+            }
+        }
+        catch (JsonException)
+        {
+            Console.WriteLine(jsonStr);
+        }
     }
 }

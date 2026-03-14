@@ -108,4 +108,82 @@ public abstract class UnityCommandBase : Command
         Console.WriteLine($"Error: {message}");
         Console.ForegroundColor = originalColor;
     }
+
+    /// <summary>
+    /// Check if JSON response contains an error and write it. Returns true if error found.
+    /// </summary>
+    protected static bool CheckAndWriteError(string jsonStr)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonStr);
+            var root = doc.RootElement;
+
+            // Check for error at root level: {"success": false, "error": {...}}
+            if (root.TryGetProperty("success", out var successElem) &&
+                successElem.ValueKind == JsonValueKind.False)
+            {
+                if (root.TryGetProperty("error", out var errorObj))
+                {
+                    string message;
+                    if (errorObj.ValueKind == JsonValueKind.Object)
+                    {
+                        message = GetStringProperty(errorObj, "message") ?? "Unknown error";
+                    }
+                    else if (errorObj.ValueKind == JsonValueKind.String)
+                    {
+                        message = errorObj.GetString() ?? "Unknown error";
+                    }
+                    else
+                    {
+                        message = "Unknown error";
+                    }
+                    WriteError(message);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Get string property from JSON element
+    /// </summary>
+    protected static string? GetStringProperty(JsonElement obj, string name)
+    {
+        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
+        {
+            return prop.GetString();
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Get boolean property from JSON element
+    /// </summary>
+    protected static bool GetBoolProperty(JsonElement obj, string name)
+    {
+        if (obj.TryGetProperty(name, out var prop))
+        {
+            return prop.ValueKind == JsonValueKind.True;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// Get integer property from JSON element
+    /// </summary>
+    protected static int GetIntProperty(JsonElement obj, string name)
+    {
+        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
+        {
+            return prop.GetInt32();
+        }
+        return 0;
+    }
 }

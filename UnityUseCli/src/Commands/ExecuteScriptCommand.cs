@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CyberMaestro.CommandInterpreter.Core;
 using CyberMaestro.UnityUseCli.Services;
 using UnityUseCore.Models;
@@ -28,17 +29,18 @@ public class ExecuteScriptCommand : UnityCommandBase
             return;
         }
 
-        // 解析参数
+        // Parse arguments
         var scriptPath = args[0];
         string? contextPath = null;
         bool deleteOnSuccess = false;
 
-        // 从第二个参数开始解析
+        // Parse from second argument
         for (int i = 1; i < args.Length; i++)
         {
-            if (args[i] == "--context")
+            if (args[i] == "--context" && i + 1 < args.Length)
             {
                 contextPath = args[i + 1];
+                i++;
             }
             else if (args[i] == "--delete-on-success")
             {
@@ -46,7 +48,7 @@ public class ExecuteScriptCommand : UnityCommandBase
             }
         }
 
-        // 执行脚本
+        // Execute script
         ExecuteAsync(scriptPath, contextPath, deleteOnSuccess).Wait();
     }
 
@@ -82,7 +84,133 @@ public class ExecuteScriptCommand : UnityCommandBase
             return;
         }
 
-        WriteJson(response);
+        PrintScriptResult(response);
         await connection.DisconnectAsync();
+    }
+
+    private static void PrintScriptResult(string jsonStr)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonStr);
+            var root = doc.RootElement;
+
+            if (root.TryGetProperty("result", out var result) &&
+                result.ValueKind == JsonValueKind.Object)
+            {
+                var success = false;
+                if (result.TryGetProperty("success", out var successElem))
+                {
+                    success = successElem.ValueKind == JsonValueKind.True;
+                }
+
+                if (success)
+                {
+                    Console.WriteLine("Script executed successfully.");
+
+                    // Print output
+                    if (result.TryGetProperty("output", out var output) &&
+                        output.ValueKind == JsonValueKind.Array)
+                    {
+                        var outputList = output.EnumerateArray()
+                            .Select(o => o.GetString())
+                            .Where(s => !string.IsNullOrEmpty(s))
+                            .ToList();
+
+                        if (outputList.Count > 0)
+                        {
+                            Console.WriteLine("\nOutput:");
+                            foreach (var line in outputList)
+                            {
+                                Console.WriteLine($"  {line}");
+                            }
+                        }
+                    }
+
+                    // Print objects
+                    if (result.TryGetProperty("objects", out var objects) &&
+                        objects.ValueKind == JsonValueKind.Array)
+                    {
+                        var objList = objects.EnumerateArray().ToList();
+                        if (objList.Count > 0)
+                        {
+                            Console.WriteLine($"\nObjects ({objList.Count}):");
+                            foreach (var obj in objList)
+                            {
+                                var name = GetStringProperty(obj, "name") ?? "?";
+                                var path = GetStringProperty(obj, "path") ?? "?";
+                                Console.WriteLine($"  - {name} ({path})");
+                            }
+                        }
+                    }
+
+                    // Print result data
+                    if (result.TryGetProperty("result", out var resultData) &&
+                        resultData.ValueKind == JsonValueKind.Object)
+                    {
+                        if (resultData.TryGetProperty("returnValue", out var returnValue) &&
+                            returnValue.ValueKind != JsonValueKind.Null &&
+                            returnValue.ValueKind != JsonValueKind.Undefined)
+                        {
+                            Console.WriteLine($"\nReturn value: {returnValue}");
+                        }
+                    }
+                }
+                else
+                {
+                    Console.WriteLine("Script execution failed.");
+
+                    // Print errors
+                    if (result.TryGetProperty("errors", out var errors) &&
+                        errors.ValueKind == JsonValueKind.Array)
+                    {
+                        var errorList = errors.EnumerateArray().ToList();
+                        if (errorList.Count > 0)
+                        {
+                            Console.WriteLine("\nErrors:");
+                            foreach (var error in errorList)
+                            {
+                                var line = GetIntProperty(error, "line");
+                                var column = GetIntProperty(error, "column");
+                                var message = GetStringProperty(error, "message") ?? "Unknown error";
+                                var stackTrace = GetStringProperty(error, "stackTrace");
+
+                                Console.WriteLine($"  Line {line}, Column {column}: {message}");
+                                if (!string.IsNullOrEmpty(stackTrace))
+                                {
+                                    Console.WriteLine($"    {stackTrace}");
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            else
+            {
+                Console.WriteLine(doc.RootElement.ToString());
+            }
+        }
+        catch (JsonException)
+        {
+            Console.WriteLine(jsonStr);
+        }
+    }
+
+    private static string? GetStringProperty(JsonElement obj, string name)
+    {
+        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
+        {
+            return prop.GetString();
+        }
+        return null;
+    }
+
+    private static int GetIntProperty(JsonElement obj, string name)
+    {
+        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
+        {
+            return prop.GetInt32();
+        }
+        return 0;
     }
 }

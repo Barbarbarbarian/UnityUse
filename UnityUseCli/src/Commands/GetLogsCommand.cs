@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CyberMaestro.CommandInterpreter.Core;
 using CyberMaestro.UnityUseCli.Services;
 using UnityUseCore.Models;
@@ -71,7 +72,83 @@ public class GetLogsCommand : UnityCommandBase
             return;
         }
 
-        WriteJson(response);
+        PrintLogs(response);
         await connection.DisconnectAsync();
+    }
+
+    private static void PrintLogs(string jsonStr)
+    {
+        // Check for error response
+        if (CheckAndWriteError(jsonStr))
+        {
+            return;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonStr);
+            var root = doc.RootElement;
+
+            if (root.TryGetProperty("result", out var result) &&
+                result.ValueKind == JsonValueKind.Object)
+            {
+                if (result.TryGetProperty("logs", out var logs) &&
+                    logs.ValueKind == JsonValueKind.Array)
+                {
+                    var logList = logs.EnumerateArray().ToList();
+                    Console.WriteLine($"Logs ({logList.Count} entries):");
+                    Console.WriteLine();
+
+                    foreach (var log in logList)
+                    {
+                        PrintLogEntry(log);
+                    }
+                }
+                else
+                {
+                    Console.WriteLine(doc.RootElement.ToString());
+                }
+            }
+            else
+            {
+                Console.WriteLine(doc.RootElement.ToString());
+            }
+        }
+        catch (JsonException)
+        {
+            Console.WriteLine(jsonStr);
+        }
+    }
+
+    private static void PrintLogEntry(JsonElement log)
+    {
+        var timestamp = GetStringProperty(log, "timestamp") ?? "";
+        var level = GetStringProperty(log, "level") ?? "Info";
+        var message = GetStringProperty(log, "message") ?? "";
+        var stackTrace = GetStringProperty(log, "stackTrace");
+
+        // Format level indicator
+        var levelIndicator = level.ToLower() switch
+        {
+            "error" => "[ERR]",
+            "warning" or "warn" => "[WRN]",
+            "info" => "[INF]",
+            "debug" => "[DBG]",
+            _ => $"[{level.ToUpper()[..Math.Min(3, level.Length)]}]"
+        };
+
+        // Print log line
+        var timeStr = string.IsNullOrEmpty(timestamp) ? "" : $"{timestamp} ";
+        Console.WriteLine($"{timeStr}{levelIndicator} {message}");
+
+        // Print stack trace if available
+        if (!string.IsNullOrEmpty(stackTrace))
+        {
+            var lines = stackTrace.Split('\n');
+            foreach (var line in lines)
+            {
+                Console.WriteLine($"    {line.Trim()}");
+            }
+        }
     }
 }
