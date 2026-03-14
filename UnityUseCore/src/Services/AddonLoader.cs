@@ -2,9 +2,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
-using UnityUseCore.Models;
+using UnityUse.Core.Models;
 
-namespace UnityUseCore.Services;
+namespace UnityUse.Core.Services;
 
 /// <summary>
 /// UCMD Addon loader - scans and parses .ucmd addon files

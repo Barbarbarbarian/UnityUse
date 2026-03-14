@@ -1,6 +1,6 @@
 using System;
 
-namespace UnityMcp.Editor.Communication.Protocol
+namespace UnityUse.Editor.Communication.Protocol
 {
     /// <summary>
     /// 错误响应模型

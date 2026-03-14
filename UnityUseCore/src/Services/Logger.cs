@@ -1,6 +1,6 @@
 using System.IO;
 
-namespace UnityUseCore.Services;
+namespace UnityUse.Core.Services;
 
 /// <summary>
 /// 简单日志工具

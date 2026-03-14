@@ -1,10 +1,7 @@
 using System.Text.Json;
-using CyberMaestro.CommandInterpreter.Core;
-using CyberMaestro.UnityUseCli.Services;
-using UnityUseCore.Models;
-using UnityUseCore.Services;
+using UnityUse.Core.Models;
 
-namespace CyberMaestro.UnityUseCli.Commands;
+namespace UnityUse.Cli.Commands;
 
 /// <summary>
 /// get_object command - Get detailed info for a scene object

@@ -5,9 +5,9 @@ using System.Net;
 using System.Net.Sockets;
 using System.Diagnostics;
 using System.Reflection;
-using UnityMcp.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Ast;
 
-namespace UnityMcp.ScriptExecutor
+namespace UnityUse.ScriptExecutor
 {
     /// <summary>
     /// 安全检查器 - 检查 AST 中的危险操作

@@ -1,6 +1,6 @@
 using System;
 
-namespace UnityMcp.ScriptExecutor
+namespace UnityUse.ScriptExecutor
 {
     /// <summary>
     /// Token 类型枚举

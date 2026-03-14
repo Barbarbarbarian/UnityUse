@@ -5,9 +5,9 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
-using UnityMcp.ScriptExecutor;
+using UnityUse.ScriptExecutor;
 
-namespace UnityMcp.Editor.UI
+namespace UnityUse.Editor.UI
 {
     /// <summary>
     /// 脚本元数据
@@ -33,11 +33,11 @@ namespace UnityMcp.Editor.UI
     }
 
     /// <summary>
-    /// MCP 脚本调试器窗口
+    /// UCMD 脚本调试器窗口
     /// </summary>
     public class ScriptDebuggerWindow : EditorWindow
     {
-        private const string MenuPath = "Tools/Unity MCP/Script Debugger";
+        private const string MenuPath = "Tools/Unity Use/Script Debugger";
 
         // 脚本内容
         private string _scriptContent = "";
@@ -85,7 +85,7 @@ namespace UnityMcp.Editor.UI
         [MenuItem(MenuPath)]
         public static void ShowWindow()
         {
-            var window = GetWindow<ScriptDebuggerWindow>("MCP Script Debugger");
+            var window = GetWindow<ScriptDebuggerWindow>("UCMD Script Debugger");
             window.minSize = new Vector2(500, 500);
             window.Show();
         }
@@ -483,7 +483,7 @@ namespace UnityMcp.Editor.UI
 
         private void NewScript()
         {
-            _scriptContent = "// MCP 脚本\n\n";
+            _scriptContent = "// UCMD 脚本\n\n";
             _currentFilePath = "";
             _lastResult = "";
             _metadata = null;
@@ -494,7 +494,7 @@ namespace UnityMcp.Editor.UI
         {
             var defaultPath = GetDefaultScriptPath();
 
-            var path = EditorUtility.OpenFilePanel("打开 MCP 脚本", defaultPath, "ucmd");
+            var path = EditorUtility.OpenFilePanel("打开 UCMD 脚本", defaultPath, "ucmd");
 
             if (!string.IsNullOrEmpty(path))
             {
@@ -516,20 +516,20 @@ namespace UnityMcp.Editor.UI
                             : "";
                         _lastResult = $"已加载脚本: {path}{metaInfo}\n验证通过";
                         _lastSuccess = true;
-                        Debug.Log($"[MCP Script Debugger] 脚本验证通过: {path}");
+                        Debug.Log($"[UCMD Script Debugger] 脚本验证通过: {path}");
                     }
                     else
                     {
                         _lastResult = $"已加载脚本: {path}\n验证失败:\n{validationResult.Error}";
                         _lastSuccess = false;
-                        Debug.LogError($"[MCP Script Debugger] 脚本验证失败:\n{validationResult.Error}");
+                        Debug.LogError($"[UCMD Script Debugger] 脚本验证失败:\n{validationResult.Error}");
                     }
                 }
                 catch (Exception ex)
                 {
                     _lastResult = $"加载失败: {ex.Message}";
                     _lastSuccess = false;
-                    Debug.LogError($"[MCP Script Debugger] 加载失败: {ex.Message}");
+                    Debug.LogError($"[UCMD Script Debugger] 加载失败: {ex.Message}");
                 }
             }
         }
@@ -687,7 +687,7 @@ namespace UnityMcp.Editor.UI
                 Directory.CreateDirectory(defaultPath);
             }
 
-            var path = EditorUtility.SaveFilePanel("保存 MCP 脚本", defaultPath, "NewScript", "ucmd");
+            var path = EditorUtility.SaveFilePanel("保存 UCMD 脚本", defaultPath, "NewScript", "ucmd");
 
             if (!string.IsNullOrEmpty(path))
             {
@@ -711,7 +711,7 @@ namespace UnityMcp.Editor.UI
             var projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
             if (projectRoot == null) return "";
 
-            return Path.Combine(projectRoot, "McpScripts");
+            return Path.Combine(projectRoot, "UcmdScripts");
         }
 
         #endregion
@@ -907,7 +907,7 @@ namespace UnityMcp.Editor.UI
             {
                 _lastResult = "脚本内容为空";
                 _lastSuccess = false;
-                Debug.LogWarning("[MCP Script Debugger] 脚本内容为空");
+                Debug.LogWarning("[UCMD Script Debugger] 脚本内容为空");
                 return;
             }
 
@@ -929,7 +929,7 @@ namespace UnityMcp.Editor.UI
                 {
                     _lastSuccess = true;
                     _lastResult = FormatSuccessResult(result);
-                    Debug.Log($"[MCP Script Debugger] 执行成功\n{_lastResult}");
+                    Debug.Log($"[UCMD Script Debugger] 执行成功\n{_lastResult}");
                 }
                 else
                 {
@@ -944,14 +944,14 @@ namespace UnityMcp.Editor.UI
                         _lastResult = "Unknown error";
                     }
                     // 使用 NoStacktrace 避免显示 LogError 本身的调用栈
-                    Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[MCP Script Debugger] 执行失败:\n{0}", _lastResult);
+                    Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[UCMD Script Debugger] 执行失败:\n{0}", _lastResult);
                 }
             }
             catch (Exception ex)
             {
                 _lastSuccess = false;
                 _lastResult = $"执行异常: {ex.Message}";
-                Debug.LogError($"[MCP Script Debugger] 执行异常: {ex.Message}");
+                Debug.LogError($"[UCMD Script Debugger] 执行异常: {ex.Message}");
             }
         }
 
@@ -961,8 +961,8 @@ namespace UnityMcp.Editor.UI
         private static string GetTempScriptPath()
         {
             var projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
-            if (projectRoot == null) return Path.Combine(Path.GetTempPath(), "mcp_debug.ucmd");
-            return Path.Combine(projectRoot, "Temp", "mcp_debug.ucmd");
+            if (projectRoot == null) return Path.Combine(Path.GetTempPath(), "ucmd_debug.ucmd");
+            return Path.Combine(projectRoot, "Temp", "ucmd_debug.ucmd");
         }
 
         /// <summary>

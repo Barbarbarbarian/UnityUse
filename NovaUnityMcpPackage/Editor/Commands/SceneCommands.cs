@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using UnityEngine;
-using UnityMcp.Editor.Models;
+using UnityUse.Editor.Models;
 
-namespace UnityMcp.Editor.Commands
+namespace UnityUse.Editor.Commands
 {
     /// <summary>
     /// 场景命令处理器

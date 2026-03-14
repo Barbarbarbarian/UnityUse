@@ -3,14 +3,14 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
-namespace UnityMcp.Editor.UI
+namespace UnityUse.Editor.UI
 {
     /// <summary>
     /// MCP 控制面板
     /// </summary>
-    public class McpControlPanel : EditorWindow
+    public class ControlPanel : EditorWindow
     {
-        private const string MenuPath = "Tools/Unity MCP/Control Panel";
+        private const string MenuPath = "Tools/Unity Use/Control Panel";
 
         private Vector2 _logScrollPosition;
         private readonly List<LogEntry> _logs = new();
@@ -31,7 +31,7 @@ namespace UnityMcp.Editor.UI
         [MenuItem(MenuPath)]
         public static void ShowWindow()
         {
-            var window = GetWindow<McpControlPanel>("Unity MCP");
+            var window = GetWindow<ControlPanel>("Unity Use");
             window.minSize = new Vector2(400, 300);
             window.Show();
         }

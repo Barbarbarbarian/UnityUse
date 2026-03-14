@@ -1,8 +1,8 @@
 using NUnit.Framework;
-using UnityMcp.ScriptExecutor;
-using UnityMcp.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor;
+using UnityUse.ScriptExecutor.Ast;
 
-namespace UnityMcp.Editor.Tests
+namespace UnityUse.Editor.Tests
 {
     /// <summary>
     /// Script Executor 测试套件

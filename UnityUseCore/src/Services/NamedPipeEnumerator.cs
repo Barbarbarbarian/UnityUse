@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
-using UnityUseCore.Models;
+using UnityUse.Core.Models;
 
-namespace UnityUseCore.Services;
+namespace UnityUse.Core.Services;
 
 /// <summary>
 /// 命名管道枚举器

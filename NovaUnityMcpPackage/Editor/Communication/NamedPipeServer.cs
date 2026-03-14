@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace UnityMcp.Editor
+namespace UnityUse.Editor
 {
     /// <summary>
     /// 命名管道服务端实现

@@ -3,7 +3,7 @@ using System.Collections.Concurrent;
 using UnityEditor;
 using UnityEngine;
 
-namespace UnityMcp.Editor
+namespace UnityUse.Editor
 {
     /// <summary>
     /// 主线程调度器，用于从后台线程安全地调度操作到主线程

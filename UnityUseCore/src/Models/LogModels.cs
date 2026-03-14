@@ -1,4 +1,4 @@
-namespace UnityUseCore.Models;
+namespace UnityUse.Core.Models;
 
 /// <summary>
 /// 获取日志参数

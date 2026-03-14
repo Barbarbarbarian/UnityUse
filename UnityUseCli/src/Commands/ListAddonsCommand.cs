@@ -1,7 +1,6 @@
-using CyberMaestro.CommandInterpreter.Core;
-using UnityUseCore.Services;
+using UnityUse.Core.Services;
 
-namespace CyberMaestro.UnityUseCli.Commands;
+namespace UnityUse.Cli.Commands;
 
 /// <summary>
 /// list_addons command - List available UCMD addons
@@ -40,7 +39,7 @@ Examples:
         }
     }
 
-    private static void PrintAddons(List<UnityUseCore.Models.AddonInfo> addons)
+    private static void PrintAddons(List<UnityUse.Core.Models.AddonInfo> addons)
     {
         if (addons.Count == 0)
         {
@@ -57,7 +56,7 @@ Examples:
         }
     }
 
-    private static void PrintAddon(UnityUseCore.Models.AddonInfo addon)
+    private static void PrintAddon(UnityUse.Core.Models.AddonInfo addon)
     {
         Console.WriteLine($"  {addon.Name}");
         if (!string.IsNullOrEmpty(addon.Description))

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 
-namespace UnityMcp.ScriptExecutor.Ast
+namespace UnityUse.ScriptExecutor.Ast
 {
     /// <summary>
     /// 语句基类

@@ -1,4 +1,4 @@
-namespace UnityMcp.Server.Models;
+namespace UnityUse.Mcp.Server.Models;
 
 /// <summary>
 /// 管道信息（MCP 工具返回格式）

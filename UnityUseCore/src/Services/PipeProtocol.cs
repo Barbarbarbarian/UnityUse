@@ -1,7 +1,7 @@
 using System.IO.Pipes;
 using System.Text;
 
-namespace UnityUseCore.Services;
+namespace UnityUse.Core.Services;
 
 /// <summary>
 /// 命名管道消息协议工具类

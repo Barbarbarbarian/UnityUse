@@ -1,8 +1,7 @@
-using CyberMaestro.CommandInterpreter.Core;
-using CyberMaestro.UnityUseCli.Services;
-using UnityUseCore.Services;
+using UnityUse.Cli.Services;
+using UnityUse.Core.Services;
 
-namespace CyberMaestro.UnityUseCli.Commands;
+namespace UnityUse.Cli.Commands;
 
 /// <summary>
 /// connect command - Connect to Unity Editor and save configuration

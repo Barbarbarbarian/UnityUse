@@ -1,11 +1,11 @@
 using System;
 using System.IO;
-using UnityMcp.Editor.Commands;
-using UnityMcp.ScriptExecutor;
-using UnityMcp.Editor.Communication.Protocol;
 using UnityEngine;
+using UnityUse.Editor.Commands;
+using UnityUse.Editor.Communication.Protocol;
+using UnityUse.ScriptExecutor;
 
-namespace UnityMcp.Editor
+namespace UnityUse.Editor
 {
     /// <summary>
     /// MCP 服务管理器（单例），负责命名管道服务的生命周期管理

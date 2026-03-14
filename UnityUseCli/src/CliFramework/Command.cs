@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace CyberMaestro.CommandInterpreter.Core
+﻿namespace UnityUse.Cli.CliFramework
 {
     public class Command
     {

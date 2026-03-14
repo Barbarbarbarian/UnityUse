@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using UnityMcp.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Ast;
 
-namespace UnityMcp.ScriptExecutor.Models
+namespace UnityUse.ScriptExecutor.Models
 {
     /// <summary>
     /// 语法解析结果（支持多错误收集）

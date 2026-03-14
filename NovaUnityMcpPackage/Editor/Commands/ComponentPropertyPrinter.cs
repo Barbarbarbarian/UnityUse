@@ -7,7 +7,7 @@ using UnityEngine.UI;
 using TMPro;
 #endif
 
-namespace UnityMcp.Editor.Commands
+namespace UnityUse.Editor.Commands
 {
     /// <summary>
     /// Unity Component 重要属性打印工具

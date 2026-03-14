@@ -1,4 +1,4 @@
-namespace CyberMaestro.UnityUseCli.Services;
+namespace UnityUse.Cli.Services;
 
 /// <summary>
 /// 配置管理器 - 管理 Unity 连接配置

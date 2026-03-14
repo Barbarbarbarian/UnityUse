@@ -1,7 +1,7 @@
 using UnityEditor;
 using UnityEngine;
 
-namespace UnityMcp.Editor
+namespace UnityUse.Editor
 {
     /// <summary>
     /// Unity MCP 包入口点，在 Unity 启动时自动初始化

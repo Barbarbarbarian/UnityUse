@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace UnityMcp.Editor.Communication.Protocol
+namespace UnityUse.Editor.Communication.Protocol
 {
     /// <summary>
     /// 请求模型（用于 JSON 解析）

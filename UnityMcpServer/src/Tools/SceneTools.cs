@@ -2,10 +2,10 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ModelContextProtocol.Server;
-using UnityUseCore.Models;
-using UnityUseCore.Services;
+using UnityUse.Core.Models;
+using UnityUse.Core.Services;
 
-namespace UnityMcp.Server.Tools;
+namespace UnityUse.Mcp.Server.Tools;
 
 [McpServerToolType]
 public class SceneTools

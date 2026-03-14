@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using UnityMcp.ScriptExecutor.Ast;
-using UnityMcp.ScriptExecutor.Models;
+using UnityUse.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Models;
 
-namespace UnityMcp.ScriptExecutor
+namespace UnityUse.ScriptExecutor
 {
     /// <summary>
     /// 语法分析器

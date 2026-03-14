@@ -1,15 +1,13 @@
-﻿using CyberMaestro.CommandInterpreter.Core;
-
-namespace CyberMaestro.CommandInterpreter.Shell
+﻿namespace UnityUse.Cli.CliFramework
 {
     public class ConsoleShell
     {
-        private readonly Core.CommandInterpreter _interpreter;
+        private readonly CommandInterpreter _interpreter;
         private readonly string _prompt;
         public ConsoleShell(string prompt, params Command[] commands)
         {
 	        _prompt = prompt;
-            _interpreter = new Core.CommandInterpreter();
+            _interpreter = new CommandInterpreter();
             _interpreter.OnOutput += Console.WriteLine;
             _interpreter.OnExit += () => Environment.Exit(0);
 

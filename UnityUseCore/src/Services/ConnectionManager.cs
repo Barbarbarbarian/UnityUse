@@ -1,8 +1,8 @@
 using System.IO.Pipes;
 using System.Text.Json;
-using UnityUseCore.Models;
+using UnityUse.Core.Models;
 
-namespace UnityUseCore.Services;
+namespace UnityUse.Core.Services;
 
 /// <summary>
 /// 连接管理器接口

@@ -1,6 +1,6 @@
 using System;
 
-namespace UnityMcp.Editor.Communication.Protocol
+namespace UnityUse.Editor.Communication.Protocol
 {
     /// <summary>
     /// Ping 命令的响应结果

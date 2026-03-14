@@ -4,9 +4,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
-using UnityMcp.ScriptExecutor.Models;
+using UnityUse.ScriptExecutor.Models;
 
-namespace UnityMcp.ScriptExecutor
+namespace UnityUse.ScriptExecutor
 {
     /// <summary>
     /// 内置函数和变量注册

@@ -1,4 +1,4 @@
-namespace UnityUseCore.Models;
+namespace UnityUse.Core.Models;
 
 /// <summary>
 /// ls 命令参数

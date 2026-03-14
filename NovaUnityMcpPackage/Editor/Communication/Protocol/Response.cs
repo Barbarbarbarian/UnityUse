@@ -1,6 +1,6 @@
 using System;
 
-namespace UnityMcp.Editor.Communication.Protocol
+namespace UnityUse.Editor.Communication.Protocol
 {
     /// <summary>
     /// 响应模型

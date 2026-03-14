@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace UnityMcp.Editor.Models
+namespace UnityUse.Editor.Models
 {
     /// <summary>
     /// GameObject 信息（用于序列化）

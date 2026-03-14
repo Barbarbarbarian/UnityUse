@@ -1,9 +1,9 @@
 using System.Text.Json;
-using CyberMaestro.CommandInterpreter.Core;
-using CyberMaestro.UnityUseCli.Services;
-using UnityUseCore.Services;
+using UnityUse.Cli.CliFramework;
+using UnityUse.Cli.Services;
+using UnityUse.Core.Services;
 
-namespace CyberMaestro.UnityUseCli.Commands;
+namespace UnityUse.Cli.Commands;
 
 /// <summary>
 /// Base class for Unity commands, providing common connection and command logic

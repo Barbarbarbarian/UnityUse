@@ -1,6 +1,6 @@
 using System;
 
-namespace UnityMcp.Editor
+namespace UnityUse.Editor
 {
     /// <summary>
     /// 命名管道服务端接口

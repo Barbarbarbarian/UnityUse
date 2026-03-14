@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEditor;
-using UnityMcp.Editor;
+using UnityUse.Editor;
 
-namespace UnityMcp.Editor.Commands {
+namespace UnityUse.Editor.Commands {
 	/// <summary>
 	/// 日志命令处理器
 	/// </summary>

@@ -1,8 +1,6 @@
-using CyberMaestro.CommandInterpreter.Core;
-using CyberMaestro.UnityUseCli.Services;
-using UnityUseCore.Services;
+using UnityUse.Core.Services;
 
-namespace CyberMaestro.UnityUseCli.Commands;
+namespace UnityUse.Cli.Commands;
 
 /// <summary>
 /// scan command - Scan for available Unity editor connections

@@ -1,4 +1,4 @@
-namespace UnityUseCore.Models;
+namespace UnityUse.Core.Models;
 
 /// <summary>
 /// 执行脚本参数

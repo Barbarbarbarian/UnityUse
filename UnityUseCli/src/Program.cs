@@ -1,7 +1,7 @@
-using CyberMaestro.CommandInterpreter.Shell;
-using CyberMaestro.UnityUseCli.Commands;
+using UnityUse.Cli.CliFramework;
+using UnityUse.Cli.Commands;
 
-namespace CyberMaestro.UnityUseCli
+namespace UnityUse.Cli
 {
     class Program
     {

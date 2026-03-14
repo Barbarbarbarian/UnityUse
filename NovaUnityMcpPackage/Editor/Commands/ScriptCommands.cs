@@ -3,11 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
-using UnityMcp.ScriptExecutor.Ast;
-using UnityMcp.ScriptExecutor.Models;
+using UnityUse.ScriptExecutor.Ast;
 using Newtonsoft.Json.Linq;
+using UnityUse.ScriptExecutor.Models;
 
-namespace UnityMcp.ScriptExecutor
+namespace UnityUse.ScriptExecutor
 {
     /// <summary>
     /// 脚本执行命令入口

@@ -1,6 +1,6 @@
 using System;
 
-namespace UnityMcp.ScriptExecutor
+namespace UnityUse.ScriptExecutor
 {
     /// <summary>
     /// 词法单元

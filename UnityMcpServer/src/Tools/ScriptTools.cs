@@ -1,11 +1,11 @@
 using System.ComponentModel;
 using System.Text.Json;
 using ModelContextProtocol.Server;
-using UnityMcp.Server.Models;
-using UnityUseCore.Models;
-using UnityUseCore.Services;
+using UnityUse.Mcp.Server.Models;
+using UnityUse.Core.Models;
+using UnityUse.Core.Services;
 
-namespace UnityMcp.Server.Tools;
+namespace UnityUse.Mcp.Server.Tools;
 
 [McpServerToolType]
 public class ScriptTools
