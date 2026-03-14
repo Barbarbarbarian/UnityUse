@@ -18,4 +18,8 @@
       <Folder Include="src\Tools\" />
     </ItemGroup>
 
+    <ItemGroup>
+      <ProjectReference Include="..\UnityUseCore\UnityUseCore.csproj" />
+    </ItemGroup>
+
 </Project>
