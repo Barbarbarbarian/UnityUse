@@ -149,6 +149,8 @@ namespace UnityMcp.ScriptExecutor
             if (Match(TokenType.For)) return ParseForStatement();
             if (Match(TokenType.Foreach)) return ParseForEachStatement();
             if (Match(TokenType.While)) return ParseWhileStatement();
+            if (Match(TokenType.Break)) return ParseBreakStatement();
+            if (Match(TokenType.Continue)) return ParseContinueStatement();
             if (Match(TokenType.LeftBrace)) return ParseBlock();
 
             return ParseExpressionOrAssignmentStatement();
@@ -210,7 +212,7 @@ namespace UnityMcp.ScriptExecutor
         {
             var expr = ParseExpression();
 
-            // 检查是否是赋值
+            // 检查是否是简单赋值 (=)
             if (Match(TokenType.Equal))
             {
                 var value = ParseExpression();
@@ -222,6 +224,38 @@ namespace UnityMcp.ScriptExecutor
                     Column = expr.Column,
                     Target = expr,
                     Value = value
+                };
+            }
+
+            // 检查是否是复合赋值 (+=, -=, *=, /=, %=)
+            TokenType compoundOp = TokenType.Unknown;
+            if (Match(TokenType.PlusEqual)) compoundOp = TokenType.Plus;
+            else if (Match(TokenType.MinusEqual)) compoundOp = TokenType.Minus;
+            else if (Match(TokenType.StarEqual)) compoundOp = TokenType.Asterisk;
+            else if (Match(TokenType.SlashEqual)) compoundOp = TokenType.Slash;
+            else if (Match(TokenType.PercentEqual)) compoundOp = TokenType.Percent;
+
+            if (compoundOp != TokenType.Unknown)
+            {
+                var rightValue = ParseExpression();
+                Match(TokenType.Semicolon);
+
+                // 转换为: target = target op value
+                var binaryExpr = new BinaryExpression
+                {
+                    Line = expr.Line,
+                    Column = expr.Column,
+                    Left = expr,
+                    Operator = compoundOp,
+                    Right = rightValue
+                };
+
+                return new Assignment
+                {
+                    Line = expr.Line,
+                    Column = expr.Column,
+                    Target = expr,
+                    Value = binaryExpr
                 };
             }
 
@@ -427,6 +461,30 @@ namespace UnityMcp.ScriptExecutor
             }
 
             return block;
+        }
+
+        private BreakStatement ParseBreakStatement()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+            Match(TokenType.Semicolon); // 可选的分号
+            return new BreakStatement
+            {
+                Line = line,
+                Column = column
+            };
+        }
+
+        private ContinueStatement ParseContinueStatement()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+            Match(TokenType.Semicolon); // 可选的分号
+            return new ContinueStatement
+            {
+                Line = line,
+                Column = column
+            };
         }
 
         #endregion
@@ -962,18 +1020,35 @@ namespace UnityMcp.ScriptExecutor
                 $"Unexpected token: {Peek().Type}");
         }
 
-        private NewObjectExpression ParseNewExpression()
+        private Expression ParseNewExpression()
         {
             var line = Previous().Line;
             var column = Previous().Column;
 
-            if (!Check(TokenType.Identifier))
+            // 支持类型名或类型关键字 (int, float, string, bool)
+            string typeName;
+            if (Check(TokenType.Identifier))
+            {
+                typeName = Advance().Value;
+            }
+            else if (Check(TokenType.Int) || Check(TokenType.Float) ||
+                     Check(TokenType.StringKeyword) || Check(TokenType.Bool))
+            {
+                typeName = Advance().Value;
+            }
+            else
             {
                 throw new ScriptParseException(Peek().Line, Peek().Column,
                     "Expected type name after 'new'");
             }
 
-            var typeName = Advance().Value;
+            // 检查是否是数组初始化: new Type[] { ... }
+            if (Check(TokenType.LeftBracket))
+            {
+                return ParseNewArrayExpression(typeName, line, column);
+            }
+
+            // 普通对象创建: new Type(args)
             var newExpr = new NewObjectExpression
             {
                 Line = line,
@@ -1000,6 +1075,58 @@ namespace UnityMcp.ScriptExecutor
             }
 
             return newExpr;
+        }
+
+        /// <summary>
+        /// 解析数组初始化表达式: new Type[] { elem1, elem2, ... }
+        /// </summary>
+        private Expression ParseNewArrayExpression(string elementTypeName, int line, int column)
+        {
+            // 消费 [ 和 ]
+            if (!Match(TokenType.LeftBracket))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '[' after type name in array creation");
+            }
+
+            if (!Match(TokenType.RightBracket))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected ']' after '[' in array creation");
+            }
+
+            // 必须有 { 初始化器
+            if (!Match(TokenType.LeftBrace))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '{' to start array initializer");
+            }
+
+            var elements = new List<Expression>();
+
+            if (!Check(TokenType.RightBrace))
+            {
+                do
+                {
+                    elements.Add(ParseExpression());
+                } while (Match(TokenType.Comma));
+            }
+
+            if (!Match(TokenType.RightBrace))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '}' to end array initializer");
+            }
+
+            // 创建数组字面量表达式
+            var arrayExpr = new ArrayLiteralExpression
+            {
+                Line = line,
+                Column = column
+            };
+            arrayExpr.Elements.AddRange(elements);
+
+            return arrayExpr;
         }
 
         #endregion

@@ -433,6 +433,40 @@ namespace UnityMcp.Editor.Tests
             Assert.IsInstanceOf<LiteralExpression>(arrayLiteral.Elements[2]);
         }
 
+        [Test]
+        public void Parser_Parses_New_Array_Initializer()
+        {
+            // 测试 C# 风格数组初始化语法: new Type[] { ... }
+            var parser = new Parser(new Lexer("new Vector3[] { new Vector3(-10, 0, -10), new Vector3(10, 0, -10) }").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            Assert.IsNotNull(exprStmt);
+
+            // 应该解析为 ArrayLiteralExpression
+            var arrayLiteral = exprStmt.Expression as ArrayLiteralExpression;
+            Assert.IsNotNull(arrayLiteral, "new Type[] { } should parse as ArrayLiteralExpression");
+            Assert.AreEqual(2, arrayLiteral.Elements.Count);
+
+            // 验证元素是 NewObjectExpression
+            Assert.IsInstanceOf<NewObjectExpression>(arrayLiteral.Elements[0]);
+            Assert.IsInstanceOf<NewObjectExpression>(arrayLiteral.Elements[1]);
+        }
+
+        [Test]
+        public void Parser_Parses_New_Empty_Array_Initializer()
+        {
+            // 测试空数组初始化
+            var parser = new Parser(new Lexer("new int[] {}").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var arrayLiteral = exprStmt.Expression as ArrayLiteralExpression;
+
+            Assert.IsNotNull(arrayLiteral);
+            Assert.AreEqual(0, arrayLiteral.Elements.Count);
+        }
+
         #endregion
 
         #region Executor Tests
