@@ -1,17 +1,17 @@
-// @name 创建 UI 文本
-// @description 在指定父物体下创建一个 UI 文本
-// @category UI 模板
-// @param text : string = "Text" "文本内容"
-// @param parent_path : string = "" "父物体路径（空则在 Canvas 根目录）"
-// @param anchor : string = "center" "锚点位置 (center/top/bottom/left/right/top_left/top_right/bottom_left/bottom_right)"
-// @param offset_x : float = 0 "X 偏移"
-// @param offset_y : float = 0 "Y 偏移"
-// @param width : float = 200 "文本宽度"
-// @param height : float = 40 "文本高度"
-// @param font_size : int = 18 "字体大小"
-// @param alignment : string = "center" "对齐方式 (left/center/right)"
-// @param color_name : string = "white" "文字颜色 (white/black/gray/red/green/blue/yellow)"
-// @returns 创建的文本物体
+// @name Create UI Text
+// @description Create a UI text under the specified parent
+// @category UI Template
+// @param text : string = "Text" "Text content"
+// @param parent_path : string = "" "Parent path (empty for Canvas root)"
+// @param anchor : string = "center" "Anchor position (center/top/bottom/left/right/top_left/top_right/bottom_left/bottom_right)"
+// @param offset_x : float = 0 "X offset"
+// @param offset_y : float = 0 "Y offset"
+// @param width : float = 200 "Text width"
+// @param height : float = 40 "Text height"
+// @param font_size : int = 18 "Font size"
+// @param alignment : string = "center" "Alignment (left/center/right)"
+// @param color_name : string = "white" "Text color (white/black/gray/red/green/blue/yellow)"
+// @returns The created text object
 
 // 获取或创建 Canvas
 var canvas = Object.FindObjectOfType<Canvas>();

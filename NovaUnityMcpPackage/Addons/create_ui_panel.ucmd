@@ -1,23 +1,23 @@
-// @name 创建 UI 面板
-// @description 在指定父物体下创建一个 UI 面板（带背景图片）
-// @category UI 模板
-// @param name : string = "Panel" "面板名称"
-// @param parent_path : string = "" "父物体路径（空则在 Canvas 根目录）"
-// @param anchor : string = "stretch" "锚点模式 (stretch/center/top/bottom/left/right/full)"
-// @param offset_left : float = 0 "左边距（stretch 模式）"
-// @param offset_right : float = 0 "右边距（stretch 模式）"
-// @param offset_top : float = 0 "上边距（stretch 模式）"
-// @param offset_bottom : float = 0 "下边距（stretch 模式）"
-// @param offset_x : float = 0 "X 偏移（非 stretch 模式）"
-// @param offset_y : float = 0 "Y 偏移（非 stretch 模式）"
-// @param width : float = 200 "面板宽度（非 stretch 模式）"
-// @param height : float = 150 "面板高度（非 stretch 模式）"
-// @param color_name : string = "dark" "背景颜色 (dark/light/transparent/custom)"
-// @param custom_r : float = 0.2 "自定义颜色 R"
-// @param custom_g : float = 0.2 "自定义颜色 G"
-// @param custom_b : float = 0.2 "自定义颜色 B"
-// @param custom_a : float = 0.9 "自定义颜色 A"
-// @returns 创建的面板物体
+// @name Create UI Panel
+// @description Create a UI panel under the specified parent (with background image)
+// @category UI Template
+// @param name : string = "Panel" "Panel name"
+// @param parent_path : string = "" "Parent path (empty for Canvas root)"
+// @param anchor : string = "stretch" "Anchor mode (stretch/center/top/bottom/left/right/full)"
+// @param offset_left : float = 0 "Left offset (stretch mode)"
+// @param offset_right : float = 0 "Right offset (stretch mode)"
+// @param offset_top : float = 0 "Top offset (stretch mode)"
+// @param offset_bottom : float = 0 "Bottom offset (stretch mode)"
+// @param offset_x : float = 0 "X offset (non-stretch mode)"
+// @param offset_y : float = 0 "Y offset (non-stretch mode)"
+// @param width : float = 200 "Panel width (non-stretch mode)"
+// @param height : float = 150 "Panel height (non-stretch mode)"
+// @param color_name : string = "dark" "Background color (dark/light/transparent/custom)"
+// @param custom_r : float = 0.2 "Custom color R"
+// @param custom_g : float = 0.2 "Custom color G"
+// @param custom_b : float = 0.2 "Custom color B"
+// @param custom_a : float = 0.9 "Custom color A"
+// @returns The created panel object
 
 // 获取或创建 Canvas
 var canvas = Object.FindObjectOfType<Canvas>();

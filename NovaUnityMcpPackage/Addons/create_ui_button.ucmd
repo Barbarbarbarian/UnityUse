@@ -1,15 +1,15 @@
-// @name 创建 UI 按钮
-// @description 在指定父物体下创建一个 UI 按钮
-// @category UI 模板
-// @param text : string = "Button" "按钮文字"
-// @param parent_path : string = "" "父物体路径（空则在 Canvas 根目录）"
-// @param anchor : string = "center" "锚点位置 (center/top/bottom/left/right/top_left/top_right/bottom_left/bottom_right)"
-// @param offset_x : float = 0 "X 偏移"
-// @param offset_y : float = 0 "Y 偏移"
-// @param width : float = 160 "按钮宽度"
-// @param height : float = 40 "按钮高度"
-// @param color_name : string = "blue" "按钮颜色 (blue/green/red/gray/white)"
-// @returns 创建的按钮物体
+// @name Create UI Button
+// @description Create a UI button under the specified parent
+// @category UI Template
+// @param text : string = "Button" "Button text"
+// @param parent_path : string = "" "Parent path (empty for Canvas root)"
+// @param anchor : string = "center" "Anchor position (center/top/bottom/left/right/top_left/top_right/bottom_left/bottom_right)"
+// @param offset_x : float = 0 "X offset"
+// @param offset_y : float = 0 "Y offset"
+// @param width : float = 160 "Button width"
+// @param height : float = 40 "Button height"
+// @param color_name : string = "blue" "Button color (blue/green/red/gray/white)"
+// @returns The created button object
 
 // 获取或创建 Canvas
 var canvas = Object.FindObjectOfType<Canvas>();

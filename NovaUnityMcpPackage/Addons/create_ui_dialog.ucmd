@@ -1,14 +1,14 @@
-// @name 创建 UI 对话框
-// @description 创建一个带标题、内容、确定/取消按钮的对话框 UI
-// @category UI 模板
-// @param title : string = "提示" "对话框标题"
-// @param content : string = "您确定要执行此操作吗？" "对话框内容"
-// @param confirm_text : string = "确定" "确认按钮文字"
-// @param cancel_text : string = "取消" "取消按钮文字"
-// @param width : float = 400 "对话框宽度"
-// @param height : float = 200 "对话框高度"
-// @param overlay_color : string = "dark" "遮罩颜色 (dark/light/none)"
-// @returns 创建的对话框根物体
+// @name Create UI Dialog
+// @description Create a dialog UI with title, content, confirm and cancel buttons
+// @category UI Template
+// @param title : string = "Confirm" "Dialog title"
+// @param content : string = "Are you sure you want to proceed?" "Dialog content"
+// @param confirm_text : string = "OK" "Confirm button text"
+// @param cancel_text : string = "Cancel" "Cancel button text"
+// @param width : float = 400 "Dialog width"
+// @param height : float = 200 "Dialog height"
+// @param overlay_color : string = "dark" "Overlay color (dark/light/none)"
+// @returns The created dialog root object
 
 // 获取或创建 Canvas
 var canvas = Object.FindObjectOfType<Canvas>();
