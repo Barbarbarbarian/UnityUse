@@ -27,6 +27,8 @@ namespace UnityMcp.ScriptExecutor
         While,          // while
         New,            // new
         In,             // in (foreach)
+        Break,          // break
+        Continue,       // continue
 
         // 运算符
         Plus,           // +
@@ -36,6 +38,11 @@ namespace UnityMcp.ScriptExecutor
         Asterisk,       // *
         Slash,          // /
         Percent,        // %
+        PlusEqual,      // +=
+        MinusEqual,     // -=
+        StarEqual,      // *=
+        SlashEqual,     // /=
+        PercentEqual,   // %=
         Equal,          // =
         EqualEqual,     // ==
         BangEqual,      // !=
@@ -86,6 +93,8 @@ namespace UnityMcp.ScriptExecutor
                 { "while", TokenType.While },
                 { "new", TokenType.New },
                 { "in", TokenType.In },
+                { "break", TokenType.Break },
+                { "continue", TokenType.Continue },
                 { "true", TokenType.Boolean },
                 { "false", TokenType.Boolean },
                 { "null", TokenType.Null }

@@ -9,6 +9,16 @@ using UnityMcp.ScriptExecutor.Models;
 namespace UnityMcp.ScriptExecutor
 {
     /// <summary>
+    /// break 控制流异常
+    /// </summary>
+    internal class BreakException : Exception { }
+
+    /// <summary>
+    /// continue 控制流异常
+    /// </summary>
+    internal class ContinueException : Exception { }
+
+    /// <summary>
     /// 执行引擎
     /// </summary>
     public class Executor
@@ -153,6 +163,12 @@ namespace UnityMcp.ScriptExecutor
                 case BlockStatement block:
                     ExecuteBlock(block);
                     break;
+
+                case BreakStatement:
+                    throw new BreakException();
+
+                case ContinueStatement:
+                    throw new ContinueException();
             }
         }
 
@@ -262,7 +278,18 @@ namespace UnityMcp.ScriptExecutor
                 }
 
                 // 循环体
-                ExecuteStatement(stmt.Body);
+                try
+                {
+                    ExecuteStatement(stmt.Body);
+                }
+                catch (BreakException)
+                {
+                    break;
+                }
+                catch (ContinueException)
+                {
+                    // 继续执行迭代器
+                }
 
                 // 迭代器
                 if (stmt.Iterator != null)
@@ -287,7 +314,18 @@ namespace UnityMcp.ScriptExecutor
                     }
 
                     _context.Variables[stmt.VariableName] = item;
-                    ExecuteStatement(stmt.Body);
+                    try
+                    {
+                        ExecuteStatement(stmt.Body);
+                    }
+                    catch (BreakException)
+                    {
+                        break;
+                    }
+                    catch (ContinueException)
+                    {
+                        // 继续下一次迭代
+                    }
                 }
             }
         }
@@ -305,11 +343,30 @@ namespace UnityMcp.ScriptExecutor
                 var condition = EvaluateExpression(stmt.Condition);
                 if (!IsTruthy(condition)) break;
 
-                ExecuteStatement(stmt.Body);
+                try
+                {
+                    ExecuteStatement(stmt.Body);
+                }
+                catch (BreakException)
+                {
+                    break;
+                }
+                catch (ContinueException)
+                {
+                    // 继续下一次循环
+                }
             }
         }
 
         private void ExecuteBlock(BlockStatement block)
+        {
+            foreach (var stmt in block.Statements)
+            {
+                ExecuteStatement(stmt);
+            }
+        }
+
+        private void ExecuteBlockInLoop(BlockStatement block)
         {
             foreach (var stmt in block.Statements)
             {

@@ -147,13 +147,42 @@ namespace UnityMcp.ScriptExecutor
                 case '?': AddToken(TokenType.Question, startLine, startColumn); break;
 
                 // 运算符
-                case '+': AddToken(Match('+') ? TokenType.PlusPlus : TokenType.Plus, startLine, startColumn); break;
-                case '-': AddToken(Match('-') ? TokenType.MinusMinus : TokenType.Minus, startLine, startColumn); break;
-                case '*': AddToken(TokenType.Asterisk, startLine, startColumn); break;
-                case '%': AddToken(TokenType.Percent, startLine, startColumn); break;
+                case '+':
+                    if (Match('+'))
+                        AddToken(TokenType.PlusPlus, startLine, startColumn);
+                    else if (Match('='))
+                        AddToken(TokenType.PlusEqual, startLine, startColumn);
+                    else
+                        AddToken(TokenType.Plus, startLine, startColumn);
+                    break;
+                case '-':
+                    if (Match('-'))
+                        AddToken(TokenType.MinusMinus, startLine, startColumn);
+                    else if (Match('='))
+                        AddToken(TokenType.MinusEqual, startLine, startColumn);
+                    else
+                        AddToken(TokenType.Minus, startLine, startColumn);
+                    break;
+                case '*':
+                    if (Match('='))
+                        AddToken(TokenType.StarEqual, startLine, startColumn);
+                    else
+                        AddToken(TokenType.Asterisk, startLine, startColumn);
+                    break;
+                case '%':
+                    if (Match('='))
+                        AddToken(TokenType.PercentEqual, startLine, startColumn);
+                    else
+                        AddToken(TokenType.Percent, startLine, startColumn);
+                    break;
 
                 case '/':
-                    AddToken(TokenType.Slash, startLine, startColumn);
+                    // 检查是否是注释（已在 SkipWhitespaceAndComments 中处理）
+                    // 这里只有单个 / 会到达
+                    if (Match('='))
+                        AddToken(TokenType.SlashEqual, startLine, startColumn);
+                    else
+                        AddToken(TokenType.Slash, startLine, startColumn);
                     break;
 
                 case '=':

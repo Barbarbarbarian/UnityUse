@@ -255,4 +255,20 @@ namespace UnityMcp.ScriptExecutor.Ast
 
         public override string ToString() => $"Block({Statements.Count} stmts)";
     }
+
+    /// <summary>
+    /// break 语句
+    /// </summary>
+    public class BreakStatement : Statement
+    {
+        public override string ToString() => "Break";
+    }
+
+    /// <summary>
+    /// continue 语句
+    /// </summary>
+    public class ContinueStatement : Statement
+    {
+        public override string ToString() => "Continue";
+    }
 }

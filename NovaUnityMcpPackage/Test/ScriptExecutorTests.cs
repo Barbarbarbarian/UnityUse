@@ -467,6 +467,61 @@ namespace UnityMcp.Editor.Tests
             Assert.AreEqual(0, arrayLiteral.Elements.Count);
         }
 
+        [Test]
+        public void Parser_Parses_Continue_Statement()
+        {
+            var parser = new Parser(new Lexer("continue").Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+            Assert.IsInstanceOf<ContinueStatement>(program.Statements[0]);
+        }
+
+        [Test]
+        public void Parser_Parses_Break_Statement()
+        {
+            var parser = new Parser(new Lexer("break").Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+            Assert.IsInstanceOf<BreakStatement>(program.Statements[0]);
+        }
+
+        [Test]
+        public void Parser_Parses_If_With_Continue()
+        {
+            // 测试 if 语句中的 continue
+            var parser = new Parser(new Lexer("if (i < 1) continue").Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+            var ifStmt = program.Statements[0] as IfStatement;
+            Assert.IsNotNull(ifStmt);
+            Assert.IsInstanceOf<ContinueStatement>(ifStmt.ThenBranch);
+        }
+
+        [Test]
+        public void Parser_Parses_Compound_Assignment()
+        {
+            // 测试 +=
+            var parser1 = new Parser(new Lexer("i += 2").Tokenize());
+            var program1 = parser1.Parse();
+            var assign1 = program1.Statements[0] as Assignment;
+            Assert.IsNotNull(assign1);
+            var binary1 = assign1.Value as BinaryExpression;
+            Assert.IsNotNull(binary1);
+            Assert.AreEqual(TokenType.Plus, binary1.Operator);
+
+            // 测试 -=
+            var parser2 = new Parser(new Lexer("x -= 5").Tokenize());
+            var program2 = parser2.Parse();
+            var assign2 = program2.Statements[0] as Assignment;
+            Assert.IsNotNull(assign2);
+            var binary2 = assign2.Value as BinaryExpression;
+            Assert.IsNotNull(binary2);
+            Assert.AreEqual(TokenType.Minus, binary2.Operator);
+        }
+
         #endregion
 
         #region Executor Tests
