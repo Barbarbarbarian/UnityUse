@@ -22,7 +22,7 @@ public interface IConnectionManager
 /// <summary>
 /// 连接管理器实现
 /// </summary>
-public class ConnectionManager : IConnectionManager
+public class ConnectionManager : IConnectionManager, IDisposable
 {
     private const int ConnectTimeoutMs = 10000;
     private const int DefaultTimeoutMs = 5000;
@@ -237,5 +237,10 @@ public class ConnectionManager : IConnectionManager
         }
 
         return name;
+    }
+
+    public void Dispose()
+    {
+        DisconnectAsync().Wait();
     }
 }

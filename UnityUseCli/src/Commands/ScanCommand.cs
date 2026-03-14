@@ -1,21 +1,44 @@
 using CyberMaestro.CommandInterpreter.Core;
+using CyberMaestro.UnityUseCli.Services;
+using UnityUseCore.Services;
 
 namespace CyberMaestro.UnityUseCli.Commands;
 
-public class ScanCommand : Command
+/// <summary>
+/// scan 命令 - 扫描可用的 Unity 编辑器连接
+/// </summary>
+public class ScanCommand : UnityCommandBase
 {
     public ScanCommand() : base(
         name: "scan",
-        description: "Scan all available Unity instances",
-        usage: "scan",
-        validator: args => args.Length == 0,
-        action: ExecuteScan)
+        description: "扫描可用的 Unity 编辑器连接",
+        usage: "scan [query]",
+        validator: args => true,
+        action: Execute)
     {
     }
 
-    private static void ExecuteScan(string[] args)
+    private static void Execute(string[] args)
     {
-        Console.WriteLine("Scanning for Unity instances...");
-        // TODO: 扫描所有 Unity 端侧 Package 创建的可用管道连接
+        var query = args.Length > 0 ? args[0] : null;
+        ExecuteAsync(query).Wait();
+    }
+
+    private static async Task ExecuteAsync(string? query)
+    {
+        using var connection = new ConnectionManager();
+        var pipes = connection.ScanPipes(query).ToList();
+
+        if (pipes.Count == 0)
+        {
+            Console.WriteLine("未发现可用的 Unity 实例，请确保 Unity 编辑器已打开");
+            return;
+        }
+
+        Console.WriteLine($"发现 {pipes.Count} 个 Unity 实例:");
+        for (int i = 0; i < pipes.Count; i++)
+        {
+            Console.WriteLine($"  {i + 1}. {pipes[i].Name} ({pipes[i].ProjectName})");
+        }
     }
 }
