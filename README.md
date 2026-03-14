@@ -79,6 +79,7 @@ execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "p
 
 2. **安装 Editor Side Package**
    - 将 `NovaUnityMcpPackage` 目录复制到 Unity 项目的 `Packages` 目录中
+   - 确保 Unity 项目可用 JSON.net 库。可以在 Packages/manifest.json 的 dependencies 中添加 "com.unity.nuget.newtonsoft-json": "3.0.2" 来启用 Unity 的 JSON.net 库。
 
 3. **配置 AI Agent（MCP 方式）**
    - 参考 AI Agent 的 MCP 配置文档

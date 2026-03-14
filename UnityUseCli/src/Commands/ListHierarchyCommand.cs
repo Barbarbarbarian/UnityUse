@@ -103,9 +103,10 @@ public class ListHierarchyCommand : UnityCommandBase
                 result.TryGetProperty("children", out var children) &&
                 children.ValueKind == JsonValueKind.Array)
             {
-                foreach (var child in children.EnumerateArray())
+                var childList = children.EnumerateArray().ToList();
+                for (int i = 0; i < childList.Count; i++)
                 {
-                    PrintObject(child, "", true);
+                    PrintObject(childList[i], "", i == childList.Count - 1);
                 }
             }
             else
@@ -116,8 +117,8 @@ public class ListHierarchyCommand : UnityCommandBase
         }
         catch (JsonException)
         {
-                // Fallback: print as-is
-                Console.WriteLine(jsonStr);
+            // Fallback: print as-is
+            Console.WriteLine(jsonStr);
         }
     }
 

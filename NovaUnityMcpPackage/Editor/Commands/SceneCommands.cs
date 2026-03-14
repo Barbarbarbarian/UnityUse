@@ -136,12 +136,7 @@ namespace UnityMcp.Editor.Commands
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     if (!includeInactive && !root.activeInHierarchy) continue;
-                    list.Add(GetObjectInfo(root, depth > 0));
-
-                    if (depth > 1)
-                    {
-                        AddChildrenRecursive(root.transform, depth - 1, includeInactive, list);
-                    }
+                    list.Add(GetObjectInfo(root, depth - 1, true));
                 }
             }
 
@@ -155,32 +150,15 @@ namespace UnityMcp.Editor.Commands
             foreach (Transform child in parent)
             {
                 if (!includeInactive && !child.gameObject.activeInHierarchy) continue;
-                list.Add(GetObjectInfo(child.gameObject, depth > 0));
-
-                if (depth > 1)
-                {
-                    AddChildrenRecursive(child, depth - 1, includeInactive, list);
-                }
+                // GetObjectInfo already populates nested children when depth > 0
+                list.Add(GetObjectInfo(child.gameObject, depth - 1, true));
             }
 
             return list;
         }
 
-        private static void AddChildrenRecursive(Transform parent, int remainingDepth, bool includeInactive, List<GameObjectInfo> list)
-        {
-            foreach (Transform child in parent)
-            {
-                if (!includeInactive && !child.gameObject.activeInHierarchy) continue;
-                list.Add(GetObjectInfo(child.gameObject, remainingDepth > 0));
 
-                if (remainingDepth > 1)
-                {
-                    AddChildrenRecursive(child, remainingDepth - 1, includeInactive, list);
-                }
-            }
-        }
-
-        private static GameObjectInfo GetObjectInfo(GameObject obj, bool includeComponents)
+        private static GameObjectInfo GetObjectInfo(GameObject obj, int remainingDepth, bool includeComponents)
         {
             var info = new GameObjectInfo
             {
@@ -198,6 +176,16 @@ namespace UnityMcp.Editor.Commands
                 {
                     if (comp == null) continue;
                     info.components.Add(comp.GetType().Name);
+                }
+            }
+
+            // Populate children if there's remaining depth >= 1
+            if (remainingDepth >= 1 && obj.transform.childCount > 0)
+            {
+                info.children = new List<GameObjectInfo>();
+                foreach (Transform child in obj.transform)
+                {
+                    info.children.Add(GetObjectInfo(child.gameObject, remainingDepth - 1, includeComponents));
                 }
             }
 
@@ -254,7 +242,7 @@ namespace UnityMcp.Editor.Commands
             // 检查名称是否匹配
             if (obj.name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
             {
-                results.Add(GetObjectInfo(obj, false));
+                results.Add(GetObjectInfo(obj, 0, false));
                 count++;
                 if (count >= maxResults) return;
             }

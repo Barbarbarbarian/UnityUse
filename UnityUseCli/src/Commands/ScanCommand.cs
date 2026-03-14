@@ -13,7 +13,7 @@ public class ScanCommand : UnityCommandBase
         name: "scan",
         description: "Scan for available Unity editor connections",
         usage: "scan [query]",
-        validator: args => true,
+        validator: args => args.Length <= 1,
         action: Execute)
     {
     }

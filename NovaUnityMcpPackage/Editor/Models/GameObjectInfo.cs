@@ -19,6 +19,8 @@ namespace UnityMcp.Editor.Models
         public List<string> components = new();
         // 详细信息（仅 GetObject 时填充）
         public List<ComponentDetail> componentDetails = new();
+        // 子物体（用于层级树结构）
+        public List<GameObjectInfo>? children;
     }
 
     /// <summary>
