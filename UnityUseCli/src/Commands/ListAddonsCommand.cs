@@ -1,13 +1,10 @@
-using System.Text.Json;
 using CyberMaestro.CommandInterpreter.Core;
-using CyberMaestro.UnityUseCli.Services;
-using UnityUseCore.Models;
 using UnityUseCore.Services;
 
 namespace CyberMaestro.UnityUseCli.Commands;
 
 /// <summary>
-/// list_addons command - List available MCP addons
+/// list_addons command - List available UCMD addons
 /// </summary>
 public class ListAddonsCommand : UnityCommandBase
 {
@@ -23,143 +20,62 @@ public class ListAddonsCommand : UnityCommandBase
     private static void Execute(string[] args)
     {
         var dir = args.Length > 0 ? args[0] : null;
-        ExecuteAsync(dir).Wait();
-    }
 
-    private static async Task ExecuteAsync(string? dir)
-    {
-        var pipeName = ConfigManager.LoadConnection();
-        if (string.IsNullOrEmpty(pipeName))
-        {
-            WriteError("Unity connection not configured. Run 'connect' command first.");
-            Environment.Exit(3);
-            return;
-        }
-
-        using var connection = new ConnectionManager();
-        await connection.ConnectAsync(pipeName);
-
-        var parameters = new Dictionary<string, object?>
-        {
-            ["dir"] = dir
-        };
-
-        var response = await connection.SendCommandAsync("list_addons", parameters);
-        if (response == null)
-        {
-            WriteError("No response from Unity");
-            return;
-        }
-
-        PrintAddons(response);
-        await connection.DisconnectAsync();
-    }
-
-    private static void PrintAddons(string jsonStr)
-    {
         try
         {
-            using var doc = JsonDocument.Parse(jsonStr);
-            var root = doc.RootElement;
-
-            // Check for error at root level
-            if (root.TryGetProperty("success", out var successElem) &&
-                successElem.ValueKind == JsonValueKind.False)
-            {
-                if (root.TryGetProperty("error", out var errorObj) &&
-                    errorObj.ValueKind == JsonValueKind.Object)
-                {
-                    var message = GetStringProperty(errorObj, "message") ?? "Unknown error";
-                    WriteError(message);
-                    return;
-                }
-            }
-
-            if (root.TryGetProperty("result", out var result))
-            {
-                if (result.ValueKind == JsonValueKind.Array)
-                {
-                    var addonList = result.EnumerateArray().ToList();
-                    if (addonList.Count == 0)
-                    {
-                        Console.WriteLine("No addons found.");
-                        return;
-                    }
-
-                    Console.WriteLine($"Available addons ({addonList.Count}):");
-                    Console.WriteLine();
-
-                    foreach (var addon in addonList)
-                    {
-                        PrintAddon(addon);
-                    }
-                }
-                else if (result.ValueKind == JsonValueKind.Object)
-                {
-                    // Check for addons array inside object
-                    if (result.TryGetProperty("addons", out var addons) &&
-                        addons.ValueKind == JsonValueKind.Array)
-                    {
-                        var addonList = addons.EnumerateArray().ToList();
-                        if (addonList.Count == 0)
-                        {
-                            Console.WriteLine("No addons found.");
-                            return;
-                        }
-
-                        Console.WriteLine($"Available addons ({addonList.Count}):");
-                        Console.WriteLine();
-
-                        foreach (var addon in addonList)
-                        {
-                            PrintAddon(addon);
-                        }
-                    }
-                    else
-                    {
-                        Console.WriteLine(doc.RootElement.ToString());
-                    }
-                }
-                else
-                {
-                    Console.WriteLine(doc.RootElement.ToString());
-                }
-            }
-            else
-            {
-                Console.WriteLine(doc.RootElement.ToString());
-            }
+            var addons = AddonLoader.ScanAddons(dir);
+            PrintAddons(addons);
         }
-        catch (JsonException)
+        catch (Exception ex)
         {
-            Console.WriteLine(jsonStr);
+            WriteError($"Failed to scan addons: {ex.Message}");
         }
     }
 
-    private static void PrintAddon(JsonElement addon)
+    private static void PrintAddons(List<UnityUseCore.Models.AddonInfo> addons)
     {
-        var name = GetStringProperty(addon, "name") ?? GetStringProperty(addon, "Name") ?? "?";
-        var path = GetStringProperty(addon, "path") ?? GetStringProperty(addon, "Path") ?? "";
-        var description = GetStringProperty(addon, "description") ?? GetStringProperty(addon, "Description") ?? "";
+        if (addons.Count == 0)
+        {
+            Console.WriteLine("No addons found.");
+            return;
+        }
 
-        Console.WriteLine($"  {name}");
-        if (!string.IsNullOrEmpty(description))
-        {
-            Console.WriteLine($"    {description}");
-        }
-        if (!string.IsNullOrEmpty(path))
-        {
-            Console.WriteLine($"    Path: {path}");
-        }
+        Console.WriteLine($"Available addons ({addons.Count}):");
         Console.WriteLine();
+
+        foreach (var addon in addons)
+        {
+            PrintAddon(addon);
+        }
     }
 
-    private static string? GetStringProperty(JsonElement obj, string name)
+    private static void PrintAddon(UnityUseCore.Models.AddonInfo addon)
     {
-        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
+        Console.WriteLine($"  {addon.Name}");
+        if (!string.IsNullOrEmpty(addon.Description))
         {
-            return prop.GetString();
+            Console.WriteLine($"    {addon.Description}");
         }
-        return null;
+        if (!string.IsNullOrEmpty(addon.Category))
+        {
+            Console.WriteLine($"    Category: {addon.Category}");
+        }
+        Console.WriteLine($"    Path: {addon.Path}");
+
+        if (addon.Parameters != null && addon.Parameters.Count > 0)
+        {
+            var paramStrs = addon.Parameters.Select(p =>
+            {
+                var str = $"{p.Name}: {p.Type}";
+                if (!string.IsNullOrEmpty(p.DefaultValue))
+                {
+                    str += $" = {p.DefaultValue}";
+                }
+                return str;
+            });
+            Console.WriteLine($"    Parameters: {string.Join(", ", paramStrs)}");
+        }
+
+        Console.WriteLine();
     }
 }

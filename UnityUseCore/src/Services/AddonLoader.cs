@@ -2,16 +2,16 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
-using UnityUseCore.Services;
+using UnityUseCore.Models;
 
-namespace UnityMcp.Server.Services;
+namespace UnityUseCore.Services;
 
 /// <summary>
-/// MCP Addon 加载器
+/// UCMD Addon loader - scans and parses .ucmd addon files
 /// </summary>
 public static class AddonLoader
 {
-    // 元数据解析正则
+    // Metadata parsing regex patterns
     private static readonly Regex NameRegex = new(@"@name\s+(.+)", RegexOptions.Compiled);
     private static readonly Regex DescriptionRegex = new(@"@description\s+(.+)", RegexOptions.Compiled);
     private static readonly Regex CategoryRegex = new(@"@category\s+(.+)", RegexOptions.Compiled);
@@ -20,10 +20,8 @@ public static class AddonLoader
         RegexOptions.Compiled);
 
     /// <summary>
-    /// 扫描指定目录下的插件，返回 Markdown 表格
+    /// Scan addons and return as Markdown table
     /// </summary>
-    /// <param name="directory">要扫描的目录（可选，默认扫描当前工作目录下的 McpScripts）</param>
-    /// <returns>Markdown 表格格式的插件列表</returns>
     public static string ScanAddonsAsMarkdown(string? directory = null)
     {
         var addons = ScanAddons(directory, recursive: true);
@@ -31,13 +29,12 @@ public static class AddonLoader
     }
 
     /// <summary>
-    /// 扫描指定目录下的插件
+    /// Scan addons and return list
     /// </summary>
-    private static List<AddonInfo> ScanAddons(string? directory, bool recursive)
+    public static List<AddonInfo> ScanAddons(string? directory = null, bool recursive = true)
     {
         var addons = new List<AddonInfo>();
 
-        // 确定扫描目录
         var searchDir = ResolveSearchDirectory(directory);
         if (searchDir == null || !Directory.Exists(searchDir))
         {
@@ -47,7 +44,6 @@ public static class AddonLoader
 
         Logger.Debug($"[AddonLoader] Scanning directory: {searchDir}");
 
-        // 扫描 .ucmd 文件
         var searchOption = recursive ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly;
         var files = Directory.GetFiles(searchDir, "*.ucmd", searchOption);
 
@@ -72,9 +68,9 @@ public static class AddonLoader
     }
 
     /// <summary>
-    /// 格式化为 Markdown 表格
+    /// Format addons as Markdown table
     /// </summary>
-    private static string FormatAsMarkdownTable(List<AddonInfo> addons)
+    public static string FormatAsMarkdownTable(List<AddonInfo> addons)
     {
         if (addons.Count == 0)
         {
@@ -102,7 +98,7 @@ public static class AddonLoader
     }
 
     /// <summary>
-    /// 格式化参数列表
+    /// Format parameters list
     /// </summary>
     private static string FormatParameters(List<AddonParameter>? parameters)
     {
@@ -126,7 +122,7 @@ public static class AddonLoader
     }
 
     /// <summary>
-    /// 转义 Markdown 特殊字符
+    /// Escape Markdown special characters
     /// </summary>
     private static string EscapeMarkdown(string text)
     {
@@ -134,17 +130,15 @@ public static class AddonLoader
     }
 
     /// <summary>
-    /// 解析搜索目录
+    /// Resolve search directory
     /// </summary>
     private static string? ResolveSearchDirectory(string? directory)
     {
         if (string.IsNullOrWhiteSpace(directory))
         {
-            // 默认使用当前工作目录
             return Directory.GetCurrentDirectory();
         }
 
-        // 如果是相对路径，相对于当前工作目录
         if (!Path.IsPathRooted(directory))
         {
             return Path.Combine(Directory.GetCurrentDirectory(), directory);
@@ -154,7 +148,7 @@ public static class AddonLoader
     }
 
     /// <summary>
-    /// 解析插件文件
+    /// Parse addon file
     /// </summary>
     private static AddonInfo? ParseAddon(string filePath)
     {
@@ -164,18 +158,15 @@ public static class AddonLoader
         var addon = new AddonInfo
         {
             Path = GetRelativePath(filePath),
-            Name = Path.GetFileNameWithoutExtension(filePath) // 默认使用文件名
+            Name = Path.GetFileNameWithoutExtension(filePath)
         };
 
-        // 解析元数据
         foreach (var rawLine in lines)
         {
             var line = rawLine.Trim();
 
-            // 只解析注释行
             if (!line.StartsWith("//"))
             {
-                // 遇到非注释行，停止解析元数据
                 if (!string.IsNullOrWhiteSpace(line))
                 {
                     break;
@@ -190,7 +181,7 @@ public static class AddonLoader
     }
 
     /// <summary>
-    /// 解析元数据行
+    /// Parse metadata line
     /// </summary>
     private static void ParseMetadataLine(string line, AddonInfo addon)
     {
@@ -231,7 +222,7 @@ public static class AddonLoader
     }
 
     /// <summary>
-    /// 获取相对路径（相对于当前工作目录）
+    /// Get relative path (relative to current working directory)
     /// </summary>
     private static string GetRelativePath(string fullPath)
     {
@@ -243,25 +234,4 @@ public static class AddonLoader
         }
         return fullPath;
     }
-
-    #region Internal Models
-
-    private class AddonInfo
-    {
-        public string Path { get; set; } = "";
-        public string Name { get; set; } = "";
-        public string? Description { get; set; }
-        public string? Category { get; set; }
-        public List<AddonParameter>? Parameters { get; set; }
-    }
-
-    private class AddonParameter
-    {
-        public string Name { get; set; } = "";
-        public string Type { get; set; } = "";
-        public string? DefaultValue { get; set; }
-        public string? Description { get; set; }
-    }
-
-    #endregion
 }
