@@ -242,6 +242,58 @@ namespace UnityMcp.Editor.Tests
         }
 
         [Test]
+        public void Parser_Parses_Generic_Method_Call_With_Dotted_Type()
+        {
+            // 测试带命名空间的泛型类型参数
+            var parser = new Parser(new Lexer("AddComponent<UnityEngine.UI.Image>()").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var call = exprStmt.Expression as MethodCallExpression;
+
+            Assert.IsNotNull(call);
+            Assert.AreEqual("AddComponent", call.MethodName);
+            Assert.AreEqual("UnityEngine.UI.Image", call.TypeArgument);
+        }
+
+        [Test]
+        public void Parser_Parses_Generic_Method_Call_With_Dotted_Type_Member_Access()
+        {
+            // 测试成员访问后的泛型调用
+            var parser = new Parser(new Lexer("obj.AddComponent<UnityEngine.UI.Image>()").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var call = exprStmt.Expression as MethodCallExpression;
+
+            Assert.IsNotNull(call);
+            Assert.AreEqual("AddComponent", call.MethodName);
+            Assert.AreEqual("UnityEngine.UI.Image", call.TypeArgument);
+
+            // call.Target 应该是 IdentifierExpression (obj)
+            // 因为解析器将 obj.AddComponent<UnityEngine.UI.Image>() 解析为：
+            // Target = obj (IdentifierExpression), MethodName = "AddComponent"
+            var targetIdentifier = call.Target as IdentifierExpression;
+            Assert.IsNotNull(targetIdentifier, "Target should be IdentifierExpression");
+            Assert.AreEqual("obj", targetIdentifier.Name);
+        }
+
+        [Test]
+        public void Parser_Parses_Generic_Method_Call_With_Two_Part_Dotted_Type()
+        {
+            // 测试两部分命名空间
+            var parser = new Parser(new Lexer("GetComponent<UnityEngine.CanvasRenderer>()").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var call = exprStmt.Expression as MethodCallExpression;
+
+            Assert.IsNotNull(call);
+            Assert.AreEqual("GetComponent", call.MethodName);
+            Assert.AreEqual("UnityEngine.CanvasRenderer", call.TypeArgument);
+        }
+
+        [Test]
         public void Parser_Parses_Var_Declaration()
         {
             var parser = new Parser(new Lexer("var x = 10").Tokenize());

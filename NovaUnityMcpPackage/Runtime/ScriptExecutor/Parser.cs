@@ -641,12 +641,7 @@ namespace UnityMcp.ScriptExecutor
                     string typeArg = null;
                     if (Match(TokenType.Less))
                     {
-                        if (!Check(TokenType.Identifier))
-                        {
-                            throw new ScriptParseException(Peek().Line, Peek().Column,
-                                "Expected type argument");
-                        }
-                        typeArg = Advance().Value;
+                        typeArg = ParseDottedTypeName();
 
                         if (!Match(TokenType.Greater))
                         {
@@ -716,12 +711,7 @@ namespace UnityMcp.ScriptExecutor
                     // 需要用 lookahead 区分泛型调用和比较运算符
                     Advance(); // 消费 <
 
-                    if (!Check(TokenType.Identifier))
-                    {
-                        throw new ScriptParseException(Peek().Line, Peek().Column,
-                            "Expected type argument");
-                    }
-                    var typeArg = Advance().Value;
+                    var typeArg = ParseDottedTypeName();
 
                     if (!Match(TokenType.Greater))
                     {
@@ -1060,22 +1050,60 @@ namespace UnityMcp.ScriptExecutor
         }
 
         /// <summary>
-        /// 检查当前位置是否是泛型方法调用模式: &lt;Identifier&gt;(
+        /// 检查当前位置是否是泛型方法调用模式: &lt;Identifier(.Identifier)*&gt;(
         /// </summary>
         private bool IsGenericMethodCall()
         {
-            // 当前位置应该是 '<'，检查后续: Identifier > (
+            // 当前位置应该是 '<'，检查后续: Identifier (. Identifier)* > (
             if (_current + 2 >= _tokens.Count) return false;
 
-            // <Identifier>
-            if (_tokens[_current + 1].Type != TokenType.Identifier) return false;
-            if (_tokens[_current + 2].Type != TokenType.Greater) return false;
+            // <Identifier
+            int lookAhead = _current + 1;
+            if (_tokens[lookAhead].Type != TokenType.Identifier) return false;
+            lookAhead++;
+
+            // (. Identifier)*
+            while (lookAhead + 1 < _tokens.Count &&
+                   _tokens[lookAhead].Type == TokenType.Dot &&
+                   _tokens[lookAhead + 1].Type == TokenType.Identifier)
+            {
+                lookAhead += 2;
+            }
+
+            // >
+            if (lookAhead >= _tokens.Count || _tokens[lookAhead].Type != TokenType.Greater) return false;
 
             // 后面必须有 (
-            if (_current + 3 >= _tokens.Count) return false;
-            if (_tokens[_current + 3].Type != TokenType.LeftParen) return false;
+            if (lookAhead + 1 >= _tokens.Count || _tokens[lookAhead + 1].Type != TokenType.LeftParen) return false;
 
             return true;
+        }
+
+        /// <summary>
+        /// 解析点分隔的类型名，如 "Rigidbody" 或 "UnityEngine.UI.Image"
+        /// </summary>
+        private string ParseDottedTypeName()
+        {
+            if (!Check(TokenType.Identifier))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected type name");
+            }
+
+            var typeName = Advance().Value;
+
+            // 支持 Namespace.Type 格式
+            while (Match(TokenType.Dot))
+            {
+                if (!Check(TokenType.Identifier))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected identifier after '.' in type name");
+                }
+                typeName += "." + Advance().Value;
+            }
+
+            return typeName;
         }
 
         private void Expect(TokenType type, string message)
