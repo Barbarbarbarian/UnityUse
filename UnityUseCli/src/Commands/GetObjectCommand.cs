@@ -35,27 +35,18 @@ Examples:
 
     private static async Task ExecuteAsync(string path)
     {
-        var pipeName = ConfigManager.LoadConnection();
-        if (string.IsNullOrEmpty(pipeName))
+        await ExecuteWithConnectionAsync(async connection =>
         {
-            WriteError("Unity connection not configured. Run 'connect' command first.");
-            Environment.Exit(3);
-            return;
-        }
+            var parameters = new CatParameters { Path = path };
+            var response = await connection.SendCommandAsync("get_object", parameters);
+            if (response == null)
+            {
+                WriteError("No response from Unity");
+                return;
+            }
 
-        using var connection = new ConnectionManager();
-        await connection.ConnectAsync(pipeName);
-
-        var parameters = new CatParameters { Path = path };
-        var response = await connection.SendCommandAsync("get_object", parameters);
-        if (response == null)
-        {
-            WriteError("No response from Unity");
-            return;
-        }
-
-        PrintObjectInfo(response);
-        await connection.DisconnectAsync();
+            PrintObjectInfo(response);
+        });
     }
 
     private static void PrintObjectInfo(string jsonStr)

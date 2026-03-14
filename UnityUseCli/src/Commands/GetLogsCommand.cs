@@ -63,31 +63,23 @@ Examples:
 
     private static async Task ExecuteAsync(int count, string level)
     {
-        var pipeName = ConfigManager.LoadConnection();
-        if (string.IsNullOrEmpty(pipeName))
+        await ExecuteWithConnectionAsync(async connection =>
         {
-            WriteError("Unity connection not configured. Run 'connect' command first.");
-            return;
-        }
+            var parameters = new GetLogsParameters
+            {
+                Count = count,
+                Level = level
+            };
 
-        using var connection = new ConnectionManager();
-        await connection.ConnectAsync(pipeName);
+            var response = await connection.SendCommandAsync("get_logs", parameters);
+            if (response == null)
+            {
+                WriteError("No response from Unity");
+                return;
+            }
 
-        var parameters = new GetLogsParameters
-        {
-            Count = count,
-            Level = level
-        };
-
-        var response = await connection.SendCommandAsync("get_logs", parameters);
-        if (response == null)
-        {
-            WriteError("No response from Unity");
-            return;
-        }
-
-        PrintLogs(response);
-        await connection.DisconnectAsync();
+            PrintLogs(response);
+        });
     }
 
     private static void PrintLogs(string jsonStr)

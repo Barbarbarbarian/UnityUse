@@ -65,38 +65,24 @@ Examples:
 
     private static async Task ExecuteAsync(string scriptPath, string? contextPath, bool deleteOnSuccess)
     {
-        var pipeName = ConfigManager.LoadConnection();
-        if (string.IsNullOrEmpty(pipeName))
+        await ExecuteWithConnectionAsync(async connection =>
         {
-            WriteError("Unity connection not configured. Run 'connect' command first.");
-            Environment.Exit(3);
-            return;
-        }
+            var parameters = new ExecuteScriptParameters
+            {
+                ScriptPath = scriptPath,
+                ContextObjectPath = contextPath,
+                DeleteOnSuccess = deleteOnSuccess
+            };
 
-        using var connection = new ConnectionManager();
-        var result = await connection.ConnectAsync(pipeName);
-        if (!result.Success)
-        {
-            WriteError($"Connection failed: {result.Error}");
-            return;
-        }
+            var response = await connection.SendCommandAsync("execute_script", parameters);
+            if (response == null)
+            {
+                WriteError("No response from Unity");
+                return;
+            }
 
-        var parameters = new ExecuteScriptParameters
-        {
-            ScriptPath = scriptPath,
-            ContextObjectPath = contextPath,
-            DeleteOnSuccess = deleteOnSuccess
-        };
-
-        var response = await connection.SendCommandAsync("execute_script", parameters);
-        if (response == null)
-        {
-            WriteError("No response from Unity");
-            return;
-        }
-
-        PrintScriptResult(response);
-        await connection.DisconnectAsync();
+            PrintScriptResult(response);
+        });
     }
 
     private static void PrintScriptResult(string jsonStr)

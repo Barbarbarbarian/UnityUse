@@ -24,15 +24,20 @@ public abstract class UnityCommandBase : Command
 
     /// <summary>
     /// Execute a command that requires connection (with return value)
+    /// If no connection configured, auto-connects if exactly one Unity instance is available
     /// </summary>
     protected static async Task<T?> ExecuteWithConnectionAsync<T>(Func<ConnectionManager, Task<T?>> action)
     {
         var pipeName = ConfigManager.LoadConnection();
+
+        // Auto-connect if no connection configured
         if (string.IsNullOrEmpty(pipeName))
         {
-            WriteError("Unity connection not configured. Run 'connect' command first.");
-            Environment.Exit(3);
-            return default;
+            pipeName = await TryAutoConnectAsync();
+            if (pipeName == null)
+            {
+                return default;
+            }
         }
 
         using var connection = new ConnectionManager();
@@ -55,15 +60,20 @@ public abstract class UnityCommandBase : Command
 
     /// <summary>
     /// Execute a command that requires connection
+    /// If no connection configured, auto-connects if exactly one Unity instance is available
     /// </summary>
     protected static async Task ExecuteWithConnectionAsync(Func<ConnectionManager, Task> action)
     {
         var pipeName = ConfigManager.LoadConnection();
+
+        // Auto-connect if no connection configured
         if (string.IsNullOrEmpty(pipeName))
         {
-            WriteError("Unity connection not configured. Run 'connect' command first.");
-            Environment.Exit(3);
-            return;
+            pipeName = await TryAutoConnectAsync();
+            if (pipeName == null)
+            {
+                return;
+            }
         }
 
         using var connection = new ConnectionManager();
@@ -81,6 +91,37 @@ public abstract class UnityCommandBase : Command
         {
             await connection.DisconnectAsync();
         }
+    }
+
+    /// <summary>
+    /// Try to auto-connect if exactly one Unity instance is available
+    /// Returns the pipe name if successful, null otherwise
+    /// </summary>
+    private static async Task<string?> TryAutoConnectAsync()
+    {
+        using var connection = new ConnectionManager();
+        var pipes = connection.ScanPipes().ToList();
+
+        if (pipes.Count == 0)
+        {
+            WriteError("No Unity instances found. Run 'connect' command first.");
+            return null;
+        }
+
+        if (pipes.Count > 1)
+        {
+            WriteError($"Multiple Unity instances found ({pipes.Count}). Run 'connect' command to select one.");
+            return null;
+        }
+
+        // Exactly one instance, auto-connect
+        var pipeName = pipes[0].Name;
+        Console.WriteLine($"Auto-connecting to: {pipes[0].ProjectName} ({pipeName})");
+
+        // Save connection for future use
+        ConfigManager.SaveConnection(pipeName);
+
+        return pipeName;
     }
 
     /// <summary>

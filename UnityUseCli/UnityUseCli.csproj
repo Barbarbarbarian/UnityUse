@@ -5,10 +5,16 @@
         <TargetFramework>net8.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <Company>cyberMaestro</Company>
+        <Product>UnityUse</Product>
+        <!-- 发布为单个可执行文件， 不需要用户安装 .NET Runtime -->
+        <PublishSingleFile>true</PublishSingleFile>
+        <SelfContained>true</SelfContained>
+        <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+        <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     </PropertyGroup>
 
     <ItemGroup>
       <ProjectReference Include="..\UnityUseCore\UnityUseCore.csproj" />
     </ItemGroup>
-
 </Project>

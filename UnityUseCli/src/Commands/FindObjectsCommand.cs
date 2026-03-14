@@ -57,33 +57,24 @@ Examples:
 
     private static async Task ExecuteAsync(string query, bool includeInactive, int maxResults)
     {
-        var pipeName = ConfigManager.LoadConnection();
-        if (string.IsNullOrEmpty(pipeName))
+        await ExecuteWithConnectionAsync(async connection =>
         {
-            WriteError("Unity connection not configured. Run 'connect' command first.");
-            Environment.Exit(3);
-            return;
-        }
+            var parameters = new FindParameters
+            {
+                Query = query,
+                IncludeInactive = includeInactive,
+                MaxResults = maxResults
+            };
 
-        using var connection = new ConnectionManager();
-        await connection.ConnectAsync(pipeName);
+            var response = await connection.SendCommandAsync("find_objects", parameters);
+            if (response == null)
+            {
+                WriteError("No response from Unity");
+                return;
+            }
 
-        var parameters = new FindParameters
-        {
-            Query = query,
-            IncludeInactive = includeInactive,
-            MaxResults = maxResults
-        };
-
-        var response = await connection.SendCommandAsync("find_objects", parameters);
-        if (response == null)
-        {
-            WriteError("No response from Unity");
-            return;
-        }
-
-        PrintFindResults(response, query);
-        await connection.DisconnectAsync();
+            PrintFindResults(response, query);
+        });
     }
 
     private static void PrintFindResults(string jsonStr, string query)

@@ -67,18 +67,8 @@ Examples:
 
     private static async Task ExecuteAsync(string? path, int depth, bool includeInactive)
     {
-        var pipeName = ConfigManager.LoadConnection();
-        if (string.IsNullOrEmpty(pipeName))
+        await ExecuteWithConnectionAsync(async connection =>
         {
-            WriteError("Unity connection not configured. Run 'connect' command first.");
-            Environment.Exit(3);
-            return;
-        }
-
-        using var connection = new ConnectionManager();
-        try
-        {
-            await connection.ConnectAsync(pipeName);
             var parameters = new LsParameters
             {
                 Path = path,
@@ -94,11 +84,7 @@ Examples:
             }
 
             PrintHierarchy(response);
-        }
-        finally
-        {
-            await connection.DisconnectAsync();
-        }
+        });
     }
 
     private static void PrintHierarchy(string jsonStr)
