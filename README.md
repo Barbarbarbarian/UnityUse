@@ -213,12 +213,9 @@ Skill 支持所有 CLI 命令：`scan`, `connect`, `list_hierarchy`, `get_object
 
 ## 文档
 
-- [架构设计](Docs/ARCHITECTURE.md)
-- [CLI 工具说明](UnityUseCli/src/DESIGN.md) - UnityUseCli 命令行工具
 - [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
 - [工具说明](Docs/Tools.md) - MCP 工具参考
 - [脚本语言](Docs/ScriptLanguage.md) - UCMD 脚本语法
-- [实施计划](PLAN.md)
 
 ## 许可证
 
