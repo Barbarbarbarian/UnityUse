@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
@@ -56,12 +57,21 @@ namespace UnityMcp.Editor.UI
         private bool _showMetadata = true;
         private bool _showParameters = true;
 
+        // 单步调试
+        private SteppableExecutor _stepExecutor;
+        private bool _isStepDebugging;
+        private int _currentDebugLine;
+        private VariableSnapshot _lastVariableSnapshot;
+        private bool _showVariables = true;
+        private Vector2 _variableScrollPosition;
+
         // 样式
         private GUIStyle? _scriptTextStyle;
         private GUIStyle? _resultStyleSuccess;
         private GUIStyle? _resultStyleError;
         private GUIStyle? _metadataStyle;
         private GUIStyle? _paramLabelStyle;
+        private GUIStyle? _highlightLineStyle;
 
         // 元数据解析正则
         private static readonly Regex NameRegex = new(@"@name\s+(.+)", RegexOptions.Compiled);
@@ -159,6 +169,22 @@ namespace UnityMcp.Editor.UI
                     fontStyle = FontStyle.Bold
                 };
             }
+
+            if (_highlightLineStyle == null)
+            {
+                _highlightLineStyle = new GUIStyle()
+                {
+                    normal = { background = MakeHighlightTexture() }
+                };
+            }
+        }
+
+        private Texture2D MakeHighlightTexture()
+        {
+            var tex = new Texture2D(1, 1);
+            tex.SetPixel(0, 0, new Color(0.3f, 0.6f, 0.3f, 0.4f));
+            tex.Apply();
+            return tex;
         }
 
         private void DrawMetadataArea()
@@ -319,6 +345,36 @@ namespace UnityMcp.Editor.UI
                 }
             }
 
+            GUILayout.Space(10);
+
+            // 单步调试按钮
+            if (!_isStepDebugging)
+            {
+                GUI.backgroundColor = new Color(0.4f, 0.6f, 0.9f);
+                if (GUILayout.Button("▶▶ 单步调试", EditorStyles.toolbarButton, GUILayout.Width(75)))
+                {
+                    StartStepDebugging();
+                }
+                GUI.backgroundColor = Color.white;
+            }
+            else
+            {
+                GUI.backgroundColor = new Color(0.9f, 0.7f, 0.3f);
+                if (GUILayout.Button("⏭ 下一步", EditorStyles.toolbarButton, GUILayout.Width(65)))
+                {
+                    StepNext();
+                }
+                GUI.backgroundColor = Color.white;
+
+                if (GUILayout.Button("⏹ 停止", EditorStyles.toolbarButton, GUILayout.Width(50)))
+                {
+                    StopStepDebugging();
+                }
+
+                // 显示当前行
+                EditorGUILayout.LabelField($"行 {_currentDebugLine}", EditorStyles.miniLabel, GUILayout.Width(60));
+            }
+
             if (GUILayout.Button("清空结果", EditorStyles.toolbarButton, GUILayout.Width(65)))
             {
                 _lastResult = "";
@@ -341,7 +397,14 @@ namespace UnityMcp.Editor.UI
         {
             EditorGUILayout.LabelField("脚本代码", EditorStyles.boldLabel);
 
-            EditorGUILayout.BeginVertical(EditorStyles.textArea, GUILayout.Height(200));
+            // 获取文本区域矩形
+            Rect textAreaRect = EditorGUILayout.BeginVertical(EditorStyles.textArea, GUILayout.Height(200));
+
+            // 绘制当前行高亮（在滚动视图之前，作为背景）
+            if (_isStepDebugging && _currentDebugLine > 0)
+            {
+                DrawLineHighlight(textAreaRect);
+            }
 
             _scriptScrollPosition = EditorGUILayout.BeginScrollView(_scriptScrollPosition, GUILayout.ExpandHeight(true));
 
@@ -356,6 +419,49 @@ namespace UnityMcp.Editor.UI
 
             EditorGUILayout.EndScrollView();
             EditorGUILayout.EndVertical();
+        }
+
+        /// <summary>
+        /// 绘制当前行高亮
+        /// </summary>
+        private void DrawLineHighlight(Rect textAreaRect)
+        {
+            // 人工 ad-hoc 方式调整行高：
+            float yOffsetAdHoc = -10;
+            
+            // 计算实际行高（基于字体大小）
+            float lineHeight = _scriptTextStyle?.lineHeight ?? EditorGUIUtility.singleLineHeight;
+            if (lineHeight <= 0)
+            {
+                // 根据字体大小估算行高
+                int fontSize = _scriptTextStyle?.fontSize ?? 12;
+                lineHeight = fontSize + 2; // 字体大小 + 行间距
+            }
+
+            float scrollY = _scriptScrollPosition.y;
+
+            // TextArea 的内边距
+            float paddingTop = 2; // EditorStyles.textArea 默认顶部内边距
+
+            // 计算当前行在可视区域的位置
+            float lineY = (_currentDebugLine - 1) * lineHeight - scrollY + textAreaRect.y + paddingTop + yOffsetAdHoc;
+
+            // 只绘制在可视区域内的高亮
+            if (lineY >= textAreaRect.y && lineY < textAreaRect.y + textAreaRect.height)
+            {
+                Rect highlightRect = new Rect(
+                    textAreaRect.x,
+                    lineY,
+                    textAreaRect.width,
+                    lineHeight);
+
+                // 使用 EditorGUI.DrawRect 绘制半透明高亮
+                EditorGUI.DrawRect(highlightRect, new Color(0.3f, 0.6f, 0.3f, 0.3f));
+
+                // 在左侧绘制一个指示条
+                Rect indicatorRect = new Rect(textAreaRect.x, lineY, 3, lineHeight);
+                EditorGUI.DrawRect(indicatorRect, new Color(0.2f, 0.8f, 0.2f, 0.8f));
+            }
         }
 
         private void DrawResultArea()
@@ -606,6 +712,189 @@ namespace UnityMcp.Editor.UI
             if (projectRoot == null) return "";
 
             return Path.Combine(projectRoot, "McpScripts");
+        }
+
+        #endregion
+
+        #region 单步调试
+
+        /// <summary>
+        /// 开始单步调试
+        /// </summary>
+        private void StartStepDebugging()
+        {
+            if (string.IsNullOrWhiteSpace(_scriptContent))
+            {
+                _lastResult = "脚本内容为空";
+                _lastSuccess = false;
+                return;
+            }
+
+            try
+            {
+                // 构建带参数的脚本
+                var scriptToExecute = BuildScriptWithParameters();
+
+                // 创建单步执行器
+                _stepExecutor = new SteppableExecutor();
+                if (!_stepExecutor.Initialize(scriptToExecute))
+                {
+                    _lastResult = "脚本初始化失败";
+                    _lastSuccess = false;
+                    return;
+                }
+
+                _isStepDebugging = true;
+                _currentDebugLine = _stepExecutor.CurrentLine;
+                _lastVariableSnapshot = null;
+
+                // 执行第一行
+                var result = _stepExecutor.Step();
+                UpdateStepDebugState(result);
+
+                _lastSuccess = !result.HasError;
+                Repaint();
+            }
+            catch (Exception ex)
+            {
+                _lastResult = $"启动单步调试失败: {ex.Message}";
+                _lastSuccess = false;
+            }
+        }
+
+        /// <summary>
+        /// 执行下一步
+        /// </summary>
+        private void StepNext()
+        {
+            if (_stepExecutor == null || !_isStepDebugging)
+                return;
+
+            var result = _stepExecutor.Step();
+            UpdateStepDebugState(result);
+
+            _lastSuccess = !result.HasError;
+            Repaint();
+        }
+
+        /// <summary>
+        /// 停止单步调试
+        /// </summary>
+        private void StopStepDebugging()
+        {
+            _isStepDebugging = false;
+            _stepExecutor = null;
+            _currentDebugLine = 0;
+            _lastVariableSnapshot = null;
+            _lastResult = "单步调试已停止";
+            _lastSuccess = true;
+            Repaint();
+        }
+
+        /// <summary>
+        /// 更新单步调试状态
+        /// </summary>
+        private void UpdateStepDebugState(StepResult result)
+        {
+            _currentDebugLine = result.CurrentLine;
+            _lastVariableSnapshot = result.Variables;
+
+            var sb = new System.Text.StringBuilder();
+
+            if (result.HasError)
+            {
+                sb.AppendLine($"❌ 错误 (行 {result.CurrentLine}): {result.ErrorMessage}");
+                _isStepDebugging = false;
+            }
+            else if (result.IsComplete)
+            {
+                sb.AppendLine("✅ 执行完成");
+                _isStepDebugging = false;
+            }
+            else
+            {
+                sb.AppendLine($"▶ 执行: {result.StatementDescription} (行 {result.CurrentLine})");
+            }
+
+            // 添加变量信息
+            sb.AppendLine();
+            sb.AppendLine(FormatVariableSnapshot(result.Variables));
+
+            _lastResult = sb.ToString();
+        }
+
+        /// <summary>
+        /// 格式化变量快照
+        /// </summary>
+        private string FormatVariableSnapshot(VariableSnapshot snapshot)
+        {
+            if (snapshot == null) return "";
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("═══ 变量状态 ═══");
+
+            // 用户变量
+            if (snapshot.UserVariables.Count > 0)
+            {
+                sb.AppendLine("用户变量:");
+                foreach (var kvp in snapshot.UserVariables.OrderBy(x => x.Key))
+                {
+                    sb.AppendLine($"  {kvp.Key} = {FormatValue(kvp.Value)}");
+                }
+            }
+            else
+            {
+                sb.AppendLine("用户变量: (无)");
+            }
+
+            sb.AppendLine();
+
+            // 显示部分内置变量（只显示常用的）
+            var importantBuiltins = new[] { "transform", "gameObject", "Selection" };
+            var displayedBuiltins = snapshot.BuiltinVariables
+                .Where(x => importantBuiltins.Contains(x.Key) || x.Value != null)
+                .OrderBy(x => x.Key)
+                .Take(10);
+
+            if (displayedBuiltins.Any())
+            {
+                sb.AppendLine("内置变量:");
+                foreach (var kvp in displayedBuiltins)
+                {
+                    sb.AppendLine($"  {kvp.Key} = {FormatValue(kvp.Value)}");
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 格式化变量值
+        /// </summary>
+        private string FormatValue(object value)
+        {
+            if (value == null) return "null";
+
+            // Unity 类型特殊处理
+            if (value is UnityEngine.GameObject go)
+                return $"GameObject(\"{go.name}\")";
+            if (value is UnityEngine.Component comp)
+                return $"{comp.GetType().Name}(\"{comp.gameObject.name}\")";
+            if (value is UnityEngine.Vector3 v3)
+                return $"Vector3({v3.x:F2}, {v3.y:F2}, {v3.z:F2})";
+            if (value is UnityEngine.Vector2 v2)
+                return $"Vector2({v2.x:F2}, {v2.y:F2})";
+
+            // 字符串
+            if (value is string s)
+                return $"\"{s}\"";
+
+            // 数值
+            if (value is float f)
+                return f.ToString("F2");
+
+            // 其他
+            return value.ToString();
         }
 
         #endregion

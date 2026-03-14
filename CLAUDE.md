@@ -123,6 +123,8 @@ Mark items as:
 
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
 - [Tools](Docs/Tools.md) - Available MCP tools
+- [Script Language](Docs/ScriptLanguage.md) - Script syntax reference
+- [Script Debugger](Docs/ScriptDebugger.md) - Built-in script debugging tool
 - [Implementation Plan](PLAN.md) - Progress tracking
 - [MCP Server Design](UnityMcpServer/src/Docs/DESIGN.md)
 - [Editor Package Design](NovaUnityMcpPackage/Docs/DESIGN.md)

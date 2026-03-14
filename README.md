@@ -134,6 +134,8 @@ Shell ──[CLI]──> UnityUseCli ──[命名管道]──> Editor Side Pac
 
 完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)，脚本语法请参阅 [Docs/ScriptLanguage.md](Docs/ScriptLanguage.md)。
 
+调试脚本可使用内置的 [Script Debugger](Docs/ScriptDebugger.md)，支持单步执行、变量监视和代码高亮。
+
 ## 开发
 
 ```bash
