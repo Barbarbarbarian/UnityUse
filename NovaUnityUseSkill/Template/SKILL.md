@@ -22,8 +22,11 @@ allowed-tools: Bash(UnityUse *), Read, Write, Edit, Glob, Grep
 # 或添加到 PATH 后直接使用
 UnityUse <command>
 
+# 查看所有命令简介
+UnityUse help
+
 # 查看命令详细用法
-UnityUse <command> --help
+UnityUse help <command>
 ```
 
 ## 工作流程
@@ -69,7 +72,7 @@ UnityUse list_addons
 **优先使用现有 Addon**，避免重复编写：
 ```bash
 # 使用发现的 Addon
-UnityUse execute_script McpScripts/create_game_object.ucmd
+UnityUse execute_script UcmdScripts/create_game_object.ucmd
 ```
 
 ### 4. 执行脚本
@@ -78,14 +81,32 @@ UnityUse execute_script McpScripts/create_game_object.ucmd
 # 从文件执行脚本
 UnityUse execute_script myscript.ucmd
 
-# 带参数执行（通过脚本参数）
-UnityUse execute_script create_cube.ucmd
-
 # 带上下文执行（gameObject 变量绑定到指定物体）
 UnityUse execute_script modify.ucmd --context "Player"
 
 # 执行成功后删除脚本
 UnityUse execute_script temp.ucmd --delete-on-success
+
+# 带参数执行（使用 --args 传递 JSON 参数）
+UnityUse execute_script create_game_object.ucmd --args '{"name": "Cube", "position": {"x": 0, "y": 1, "z": 0}}'
+```
+
+**参数化脚本示例：**
+
+```csharp
+// @name 创建 GameObject
+// @description 创建一个新的 GameObject
+// @param name : string = "GameObject" "物体名称"
+// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+
+var newGo = new GameObject(name);
+newGo.transform.position = position;
+return newGo;
+```
+
+调用：
+```bash
+UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "position": {"x": 10, "y": 0, "z": 5}}'
 ```
 
 ## 可用命令速查
