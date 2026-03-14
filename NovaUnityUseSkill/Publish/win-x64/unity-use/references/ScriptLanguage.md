@@ -63,6 +63,14 @@ var positions = [new Vector3(-2, 0, 0), new Vector3(0, 0, 0), new Vector3(2, 0, 
 var names = ["RedCube", "BlueCube", "YellowCube"];
 var empty = [];
 
+// C# 风格数组初始化（也支持）
+var positions2 = new Vector3[] {
+    new Vector3(-10, 0, -10),
+    new Vector3(10, 0, -10),
+    new Vector3(10, 0, 10),
+    new Vector3(-10, 0, 10)
+};
+
 // 数组访问
 var first = positions[0];
 var currentName = names[i];

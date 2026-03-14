@@ -45,7 +45,7 @@ for (var i = 0; i < 10; i++) {
 
 插件 (Addon) 是可复用的参数化脚本模块，使用 `.ucmd` 扩展名：
 
-```ucmd
+```csharp
 // @name 创建 GameObject
 // @description 创建一个新的 GameObject
 // @param name : string = "GameObject" "物体名称"
@@ -87,6 +87,8 @@ execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "p
 2. 运行 `cd UnityUseCli && dotnet run -- scan`
 3. 应能看到当前打开的 Unity 项目
 
+发布后的可执行文件名为 `UnityUse`。
+
 **MCP 方式（可选）：**
 1. 配置 AI Agent 的 MCP 设置
 2. 打开 Unity 编辑器
@@ -101,9 +103,9 @@ execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "p
 命令行工具，无状态设计，适合脚本、自动化和任何 AI Agent：
 
 ```
-Shell / AI Agent ──[CLI]──> UnityUseCli ──[命名管道]──> Editor Side Package ──[Unity API]──> Unity Editor
-                                 ↑
-                                 └── 共享 UnityUseCore (模型、连接管理)
+Shell / AI Agent ──[CLI]──> UnityUse ──[命名管道]──> Editor Side Package ──[Unity API]──> Unity Editor
+                               ↑
+                               └── 共享 UnityUseCore (模型、连接管理)
 ```
 
 ### 2. MCP 方式（可选）
@@ -117,7 +119,7 @@ AI Agent ──[MCP/stdio]──> MCP Server ──[命名管道]──> Editor 
 ```
 
 **组件说明**：
-- **UnityUseCli**: 命令行工具，无需 MCP 配置即可使用
+- **UnityUse**: 命令行工具，无需 MCP 配置即可使用
 - **MCP Server**: 基于 MCP 协议的 AI Agent 接口
 - **Editor Side Package**: 运行在 Unity 编辑器内部，直接调用 Unity Editor API
 - **UnityUseCore**: 共享类库，提供通用的连接管理和数据模型
@@ -151,22 +153,25 @@ AI Agent ──[MCP/stdio]──> MCP Server ──[命名管道]──> Editor 
 
 ```bash
 # 扫描可用的 Unity 实例
-cd UnityUseCli && dotnet run -- scan
+UnityUse scan
 
 # 连接到指定 Unity 项目
-cd UnityUseCli && dotnet run -- connect "MyProject"
+UnityUse connect "MyProject"
 
 # 或自动连接到第一个可用项目
-cd UnityUseCli && dotnet run -- connect
+UnityUse connect
 
 # 列出场景层级
-cd UnityUseCli && dotnet run -- list_hierarchy
+UnityUse list_hierarchy
 
 # 获取物体详情
-cd UnityUseCli && dotnet run -- get_object "Main Camera"
+UnityUse get_object "Main Camera"
 
 # 执行脚本
-cd UnityUseCli && dotnet run -- execute_script "Temp/myscript.ucmd"
+UnityUse execute_script "Temp/myscript.ucmd"
+
+# 开发时使用 dotnet run
+cd UnityUseCli && dotnet run -- scan
 ```
 
 ### MCP Server
@@ -201,13 +206,13 @@ NovaUnityUseSkill/
     └── win-x64/
         └── unity-use/
             ├── SKILL.md       # Skill 入口
-            ├── bin/           # CLI 可执行文件
+            ├── bin/UnityUse   # CLI 可执行文件
             └── references/    # 参考文档
 ```
 
 **使用方法：**
 1. 将 `NovaUnityUseSkill/Publish/<platform>/unity-use/` 目录配置到 AI Agent 的 skills 目录
-2. AI Agent 自动识别并使用 CLI 工具控制 Unity
+2. AI Agent 自动识别并使用 UnityUse CLI 控制 Unity
 
 Skill 支持所有 CLI 命令：`scan`, `connect`, `list_hierarchy`, `get_object`, `find_objects`, `execute_script`, `get_logs` 等。
 

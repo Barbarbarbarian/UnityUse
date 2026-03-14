@@ -1,7 +1,7 @@
 ---
 name: unity-use
 description: 使用 UnityUse CLI 工具通过命令行控制 Unity 编辑器。Use when 用户需要操作 Unity 场景、创建物体、修改组件、查看层级结构、执行脚本或通过命令行与 Unity 交互时。关键词：Unity, CLI, 命令行, UnityUse, 场景, GameObject, Transform。
-allowed-tools: Bash(UnityUseCli *), Read, Write, Edit, Glob, Grep
+allowed-tools: Bash(UnityUse *), Read, Write, Edit, Glob, Grep
 ---
 
 # Nova Unity Use CLI Skill
@@ -17,13 +17,13 @@ allowed-tools: Bash(UnityUseCli *), Read, Write, Edit, Glob, Grep
 
 ```bash
 # 默认发布路径（相对于 skill 目录）
-<skill_dir>/bin/UnityUseCli.exe
+<skill_dir>/bin/UnityUse.exe
 
 # 或添加到 PATH 后直接使用
-UnityUseCli <command>
+UnityUse <command>
 
 # 查看命令详细用法
-UnityUseCli <command> --help
+UnityUse <command> --help
 ```
 
 ## 工作流程
@@ -32,29 +32,29 @@ UnityUseCli <command> --help
 
 ```bash
 # 扫描可用实例
-UnityUseCli scan
+UnityUse scan
 
 # 自动连接（仅一个实例时）
-UnityUseCli connect
+UnityUse connect
 
 # 连接到指定项目
-UnityUseCli connect unity_mcp_myproject
+UnityUse connect unity_mcp_myproject
 ```
 
 ### 2. 探索场景
 
 ```bash
 # 查看场景层级
-UnityUseCli list_hierarchy
+UnityUse list_hierarchy
 
 # 递归查看所有物体
-UnityUseCli list_hierarchy --depth=-1
+UnityUse list_hierarchy --depth=-1
 
 # 获取物体详情
-UnityUseCli get_object "Main Camera"
+UnityUse get_object "Main Camera"
 
 # 搜索物体
-UnityUseCli find_objects Enemy
+UnityUse find_objects Enemy
 ```
 
 ### 3. 发现可用脚本
@@ -63,29 +63,29 @@ UnityUseCli find_objects Enemy
 
 ```bash
 # 列出所有可用的脚本
-UnityUseCli list_addons
+UnityUse list_addons
 ```
 
 **优先使用现有 Addon**，避免重复编写：
 ```bash
 # 使用发现的 Addon
-UnityUseCli execute_script McpScripts/create_game_object.ucmd
+UnityUse execute_script McpScripts/create_game_object.ucmd
 ```
 
 ### 4. 执行脚本
 
 ```bash
 # 从文件执行脚本
-UnityUseCli execute_script myscript.ucmd
+UnityUse execute_script myscript.ucmd
 
 # 带参数执行（通过脚本参数）
-UnityUseCli execute_script create_cube.ucmd
+UnityUse execute_script create_cube.ucmd
 
 # 带上下文执行（gameObject 变量绑定到指定物体）
-UnityUseCli execute_script modify.ucmd --context "Player"
+UnityUse execute_script modify.ucmd --context "Player"
 
 # 执行成功后删除脚本
-UnityUseCli execute_script temp.ucmd --delete-on-success
+UnityUse execute_script temp.ucmd --delete-on-success
 ```
 
 ## 可用命令速查
@@ -185,7 +185,7 @@ foreach (var body in bodies) {
 ```bash
 # 创建临时脚本 Temp/create_cubes.ucmd
 # 执行并自动删除
-UnityUseCli execute_script Temp/create_cubes.ucmd --delete-on-success
+UnityUse execute_script Temp/create_cubes.ucmd --delete-on-success
 ```
 
 ## 路径格式说明
@@ -195,8 +195,8 @@ UnityUseCli execute_script Temp/create_cubes.ucmd --delete-on-success
 - 包含空格的名称需要用引号包裹
 
 ```bash
-UnityUseCli get_object "Main Camera"
-UnityUseCli get_object "Player/Weapons/Sword"
+UnityUse get_object "Main Camera"
+UnityUse get_object "Player/Weapons/Sword"
 ```
 
 ## 自动连接
@@ -210,13 +210,13 @@ UnityUseCli get_object "Player/Weapons/Sword"
 
 ```bash
 # 获取最近 50 条日志
-UnityUseCli get_logs
+UnityUse get_logs
 
 # 获取最近 10 条错误日志
-UnityUseCli get_logs --count=10 --level=error
+UnityUse get_logs --count=10 --level=error
 
 # 只看警告
-UnityUseCli get_logs --level=warning
+UnityUse get_logs --level=warning
 ```
 
 ## 安全限制
