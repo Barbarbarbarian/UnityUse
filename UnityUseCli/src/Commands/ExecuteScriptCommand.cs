@@ -11,18 +11,20 @@ public class ExecuteScriptCommand : UnityCommandBase
     public ExecuteScriptCommand() : base(
         name: "execute_script",
         description: "Execute C# style scripts to operate on Unity instance",
-        usage: "execute_script <script_path> [--context <path>] [--delete-on-success]",
+        usage: "execute_script <script_path> [--context <path>] [--args <json>] [--delete-on-success]",
         detailDescription: @"Execute C# style scripts to operate Unity instance.
 
 Parameters:
 - script_path: Path to .ucmd script file (required)
 - context: Context object path for variable 'self' binding (optional)
+- args: JSON object with script arguments (optional)
 - delete-on-success: Delete script after successful execution (optional)
 
 Examples:
-- execute_script test.ucmd                     # Execute test.ucmd script
-- execute_script temp.ucmd --delete-on-success  # Execute and delete temp script
-- execute_script create_cube.ucmd --context ""Root/MyObject""  # With context object",
+- execute_script test.ucmd
+- execute_script temp.ucmd --delete-on-success
+- execute_script create_cube.ucmd --context ""Root/MyObject""
+- execute_script create_game_object.ucmd --args '{""name"":""Enemy"",""position"":{""x"":10,""y"":0,""z"":5}}'",
         validator: args => args.Length >= 1,
         action: ExecuteScript)
     {
@@ -32,14 +34,16 @@ Examples:
     {
         if (args.Length == 0)
         {
-            Console.WriteLine("Usage: execute_script <script_path> [--context <path>] [--delete-on-success]");
+            Console.WriteLine("Usage: execute_script <script_path> [--context <path>] [--args <json>] [--delete-on-success]");
             Console.WriteLine("Example: execute_script test.ucmd");
+            Console.WriteLine("         execute_script addon.ucmd --args '{\"name\":\"Test\"}'");
             return;
         }
 
         // Parse arguments
         var scriptPath = args[0];
         string? contextPath = null;
+        string? argsJson = null;
         bool deleteOnSuccess = false;
 
         // Parse from second argument
@@ -50,17 +54,37 @@ Examples:
                 contextPath = args[i + 1];
                 i++;
             }
+            else if (args[i] == "--args" && i + 1 < args.Length)
+            {
+                argsJson = args[i + 1];
+                i++;
+            }
             else if (args[i] == "--delete-on-success")
             {
                 deleteOnSuccess = true;
             }
         }
 
+        // Parse args JSON to dictionary
+        Dictionary<string, object>? scriptArgs = null;
+        if (!string.IsNullOrEmpty(argsJson))
+        {
+            try
+            {
+                scriptArgs = JsonSerializer.Deserialize<Dictionary<string, object>>(argsJson);
+            }
+            catch (JsonException ex)
+            {
+                WriteError($"Invalid JSON for --args: {ex.Message}");
+                return;
+            }
+        }
+
         // Execute script
-        ExecuteAsync(scriptPath, contextPath, deleteOnSuccess).Wait();
+        ExecuteAsync(scriptPath, contextPath, scriptArgs, deleteOnSuccess).Wait();
     }
 
-    private static async Task ExecuteAsync(string scriptPath, string? contextPath, bool deleteOnSuccess)
+    private static async Task ExecuteAsync(string scriptPath, string? contextPath, Dictionary<string, object>? args, bool deleteOnSuccess)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -68,6 +92,7 @@ Examples:
             {
                 ScriptPath = scriptPath,
                 ContextObjectPath = contextPath,
+                Args = args,
                 DeleteOnSuccess = deleteOnSuccess
             };
 
@@ -190,7 +215,7 @@ Examples:
         }
     }
 
-    private static string? GetStringProperty(JsonElement obj, string name)
+    private static string? GetStringValue(JsonElement obj, string name)
     {
         if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
         {
@@ -199,7 +224,7 @@ Examples:
         return null;
     }
 
-    private static int GetIntProperty(JsonElement obj, string name)
+    private static int GetIntValue(JsonElement obj, string name)
     {
         if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
         {

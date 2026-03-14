@@ -109,6 +109,23 @@ return newGo;
 UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "position": {"x": 10, "y": 0, "z": 5}}'
 ```
 
+**Windows CMD.exe 注意:**
+```cmd
+# JSON 字符串用双引号包裹，内部双引号需转义
+UnityUse execute_script create_game_object.ucmd --args "{\"name\":\"Enemy Name\",\"position\":{\"x\":10,\"y\":0,\"z\":5}}"
+```
+
+**Windows PowerShell (推荐):**
+```powershell
+$args = '{"name": "Enemy", "position": {"x": 10, "y": 0, "z": 5}}'
+UnityUse execute_script create_game_object.ucmd --args $args
+```
+
+**Linux/macOS:**
+```bash
+UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "position": {"x": 10, "y": 0, "z": 5}}'
+```
+
 ## 可用命令速查
 
 | 命令 | 说明 |
