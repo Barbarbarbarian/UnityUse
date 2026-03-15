@@ -193,13 +193,27 @@ namespace UnityUse.ScriptExecutor
 
         private void ExecuteVarDeclaration(VarDeclaration stmt)
         {
+            // 检查是否在当前作用域重复声明（同级作用域）
+            if (_context.IsVariableDeclaredInCurrentScope(stmt.Name))
+            {
+                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                    $"Variable '{stmt.Name}' is already declared in the current scope.");
+            }
+
+            // 检查是否在父作用域已声明（子作用域不能隐藏父作用域变量）
+            if (_context.IsVariableDeclaredInParentScopes(stmt.Name))
+            {
+                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                    $"Variable '{stmt.Name}' is already declared in an outer scope and cannot be redeclared.");
+            }
+
             object value = null;
             if (stmt.Initializer != null)
             {
                 value = EvaluateExpression(stmt.Initializer);
             }
 
-            _context.Variables[stmt.Name] = value;
+            _context.DeclareVariable(stmt.Name, value);
         }
 
         private void ExecuteAssignment(Assignment stmt)
@@ -213,10 +227,10 @@ namespace UnityUse.ScriptExecutor
             switch (target)
             {
                 case IdentifierExpression ident:
-                    // 变量赋值
-                    if (_context.Variables.ContainsKey(ident.Name))
+                    // 变量赋值 - 变量必须已声明
+                    if (_context.SetVariable(ident.Name, value))
                     {
-                        _context.Variables[ident.Name] = value;
+                        // 赋值成功
                     }
                     else if (_context.BuiltinVariables.ContainsKey(ident.Name))
                     {
@@ -224,8 +238,9 @@ namespace UnityUse.ScriptExecutor
                     }
                     else
                     {
-                        // 创建新变量
-                        _context.Variables[ident.Name] = value;
+                        // 变量未声明，报错
+                        throw new ScriptRuntimeException(ident.Line, ident.Column,
+                            $"Variable '{ident.Name}' is not declared. Use 'var {ident.Name} = ...' to declare it first.");
                     }
                     break;
 
@@ -274,47 +289,61 @@ namespace UnityUse.ScriptExecutor
 
         private void ExecuteForStatement(ForStatement stmt)
         {
-            // 初始化
-            if (stmt.Initializer != null)
+            // 进入新作用域（用于初始化、条件和迭代器）
+            _context.EnterScope();
+            try
             {
-                ExecuteStatement(stmt.Initializer);
+                // 初始化
+                if (stmt.Initializer != null)
+                {
+                    ExecuteStatement(stmt.Initializer);
+                }
+
+                // 循环
+                while (true)
+                {
+                    if (_context.CheckLoopLimit())
+                    {
+                        throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                            "Loop iteration limit exceeded");
+                    }
+
+                    // 条件
+                    if (stmt.Condition != null)
+                    {
+                        var condition = EvaluateExpression(stmt.Condition);
+                        if (!IsTruthy(condition)) break;
+                    }
+
+                    // 循环体（在新作用域中执行）
+                    _context.EnterScope();
+                    try
+                    {
+                        ExecuteStatement(stmt.Body);
+                    }
+                    catch (BreakException)
+                    {
+                        break;
+                    }
+                    catch (ContinueException)
+                    {
+                        // 继续执行迭代器
+                    }
+                    finally
+                    {
+                        _context.ExitScope();
+                    }
+
+                    // 迭代器
+                    if (stmt.Iterator != null)
+                    {
+                        ExecuteStatement(stmt.Iterator);
+                    }
+                }
             }
-
-            // 循环
-            while (true)
+            finally
             {
-                if (_context.CheckLoopLimit())
-                {
-                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                        "Loop iteration limit exceeded");
-                }
-
-                // 条件
-                if (stmt.Condition != null)
-                {
-                    var condition = EvaluateExpression(stmt.Condition);
-                    if (!IsTruthy(condition)) break;
-                }
-
-                // 循环体
-                try
-                {
-                    ExecuteStatement(stmt.Body);
-                }
-                catch (BreakException)
-                {
-                    break;
-                }
-                catch (ContinueException)
-                {
-                    // 继续执行迭代器
-                }
-
-                // 迭代器
-                if (stmt.Iterator != null)
-                {
-                    ExecuteStatement(stmt.Iterator);
-                }
+                _context.ExitScope();
             }
         }
 
@@ -332,9 +361,13 @@ namespace UnityUse.ScriptExecutor
                             "Loop iteration limit exceeded");
                     }
 
-                    _context.Variables[stmt.VariableName] = item;
+                    // 进入新作用域
+                    _context.EnterScope();
                     try
                     {
+                        // 在当前作用域声明迭代变量
+                        _context.DeclareVariable(stmt.VariableName, item);
+
                         ExecuteStatement(stmt.Body);
                     }
                     catch (BreakException)
@@ -344,6 +377,10 @@ namespace UnityUse.ScriptExecutor
                     catch (ContinueException)
                     {
                         // 继续下一次迭代
+                    }
+                    finally
+                    {
+                        _context.ExitScope();
                     }
                 }
             }
@@ -362,6 +399,8 @@ namespace UnityUse.ScriptExecutor
                 var condition = EvaluateExpression(stmt.Condition);
                 if (!IsTruthy(condition)) break;
 
+                // 循环体在新作用域中执行
+                _context.EnterScope();
                 try
                 {
                     ExecuteStatement(stmt.Body);
@@ -374,19 +413,33 @@ namespace UnityUse.ScriptExecutor
                 {
                     // 继续下一次循环
                 }
+                finally
+                {
+                    _context.ExitScope();
+                }
             }
         }
 
         private void ExecuteBlock(BlockStatement block)
         {
-            foreach (var stmt in block.Statements)
+            // 进入新作用域
+            _context.EnterScope();
+            try
             {
-                ExecuteStatement(stmt);
+                foreach (var stmt in block.Statements)
+                {
+                    ExecuteStatement(stmt);
+                }
+            }
+            finally
+            {
+                _context.ExitScope();
             }
         }
 
         private void ExecuteBlockInLoop(BlockStatement block)
         {
+            // 循环体已经在循环语句中进入新作用域，这里不需要再进入
             foreach (var stmt in block.Statements)
             {
                 ExecuteStatement(stmt);
@@ -446,8 +499,8 @@ namespace UnityUse.ScriptExecutor
 
         private object ResolveIdentifier(string name)
         {
-            // 1. 用户变量
-            if (_context.Variables.TryGetValue(name, out var value))
+            // 1. 用户变量（从当前作用域向上查找）
+            if (_context.TryGetVariable(name, out var value))
             {
                 return value;
             }

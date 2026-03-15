@@ -189,17 +189,30 @@ namespace UnityUse.ScriptExecutor.Models
     }
 
     /// <summary>
+    /// 变量作用域
+    /// </summary>
+    public class VariableScope
+    {
+        public Dictionary<string, object> Variables { get; } = new Dictionary<string, object>();
+    }
+
+    /// <summary>
     /// 执行上下文（内部使用）
     /// </summary>
     public class ExecutionContext
     {
         /// <summary>
-        /// 变量作用域
+        /// 作用域栈
         /// </summary>
-        public Dictionary<string, object> Variables { get; } = new Dictionary<string, object>();
+        public Stack<VariableScope> ScopeStack { get; } = new Stack<VariableScope>();
 
         /// <summary>
-        /// 预定义变量
+        /// 当前作用域（栈顶）
+        /// </summary>
+        public VariableScope CurrentScope => ScopeStack.Peek();
+
+        /// <summary>
+        /// 预定义变量（全局，不参与作用域）
         /// </summary>
         public Dictionary<string, object> BuiltinVariables { get; } = new Dictionary<string, object>();
 
@@ -207,6 +220,110 @@ namespace UnityUse.ScriptExecutor.Models
         /// 结果数据
         /// </summary>
         public ScriptResultData Result { get; } = new ScriptResultData();
+
+        public ExecutionContext()
+        {
+            // 初始化全局作用域
+            ScopeStack.Push(new VariableScope());
+        }
+
+        /// <summary>
+        /// 进入新作用域
+        /// </summary>
+        public void EnterScope()
+        {
+            ScopeStack.Push(new VariableScope());
+        }
+
+        /// <summary>
+        /// 离开当前作用域
+        /// </summary>
+        public void ExitScope()
+        {
+            if (ScopeStack.Count > 1)
+            {
+                ScopeStack.Pop();
+            }
+        }
+
+        /// <summary>
+        /// 检查变量是否在当前作用域已存在（用于检测同级重复声明）
+        /// </summary>
+        public bool IsVariableDeclaredInCurrentScope(string name)
+        {
+            return CurrentScope.Variables.ContainsKey(name);
+        }
+
+        /// <summary>
+        /// 检查变量是否在任何父作用域已存在（用于检测子作用域隐藏父作用域变量）
+        /// </summary>
+        public bool IsVariableDeclaredInParentScopes(string name)
+        {
+            var scopes = ScopeStack.ToArray();
+            for (int i = 1; i < scopes.Length; i++) // 从1开始，跳过当前作用域
+            {
+                if (scopes[i].Variables.ContainsKey(name))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 在当前作用域声明变量
+        /// </summary>
+        public void DeclareVariable(string name, object value)
+        {
+            CurrentScope.Variables[name] = value;
+        }
+
+        /// <summary>
+        /// 设置变量值（从当前作用域向上查找）
+        /// </summary>
+        public bool SetVariable(string name, object value)
+        {
+            foreach (var scope in ScopeStack)
+            {
+                if (scope.Variables.ContainsKey(name))
+                {
+                    scope.Variables[name] = value;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 获取变量值（从当前作用域向上查找）
+        /// </summary>
+        public bool TryGetVariable(string name, out object value)
+        {
+            foreach (var scope in ScopeStack)
+            {
+                if (scope.Variables.TryGetValue(name, out value))
+                    return true;
+            }
+            value = null;
+            return false;
+        }
+
+        /// <summary>
+        /// 检查变量是否存在（从当前作用域向上查找）
+        /// </summary>
+        public bool ContainsVariable(string name)
+        {
+            foreach (var scope in ScopeStack)
+            {
+                if (scope.Variables.ContainsKey(name))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 获取所有变量（用于兼容旧代码）
+        /// </summary>
+        [Obsolete("Use TryGetVariable instead")]
+        public Dictionary<string, object> Variables => CurrentScope.Variables;
 
         /// <summary>
         /// 是否已超时
