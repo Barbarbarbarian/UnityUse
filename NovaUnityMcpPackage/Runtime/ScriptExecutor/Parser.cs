@@ -191,13 +191,31 @@ namespace UnityUse.ScriptExecutor
             var name = Advance().Value;
 
             Expression initializer = null;
+            // 默认使用变量名结束位置
+            var lastToken = Previous();
+            int exprEndLine = lastToken.Line;
+            int exprEndColumn = lastToken.Column + lastToken.Value.Length;
+
             if (Match(TokenType.Equal))
             {
+                var equalLine = Previous().Line;
                 initializer = ParseExpression();
+                // 保存表达式结束位置
+                lastToken = Previous();
+                exprEndLine = lastToken.Line;
+                exprEndColumn = lastToken.Column + lastToken.Value.Length;
+
+                // 检查是否跨行表达式
+                if (exprEndLine != equalLine)
+                {
+                    var equalToken = _tokens[_current - 2]; // '=' token
+                    throw new ScriptParseException(equalToken.Line, equalToken.Column + 1,
+                        "Expression cannot span multiple lines");
+                }
             }
 
-            // 分号可选
-            Match(TokenType.Semicolon);
+            // 检查分号，如果缺失且不在语句边界则报错
+            ConsumeSemicolonOrError(exprEndLine, exprEndColumn);
 
             return new VarDeclaration
             {
@@ -208,7 +226,10 @@ namespace UnityUse.ScriptExecutor
             };
         }
 
-        private Statement ParseExpressionOrAssignmentStatement()
+        /// <summary>
+        /// 解析表达式或赋值（不消费分号），用于 for 循环的初始化和迭代部分
+        /// </summary>
+        private Statement ParseExpressionOrAssignment()
         {
             var expr = ParseExpression();
 
@@ -216,8 +237,6 @@ namespace UnityUse.ScriptExecutor
             if (Match(TokenType.Equal))
             {
                 var value = ParseExpression();
-                Match(TokenType.Semicolon);
-
                 return new Assignment
                 {
                     Line = expr.Line,
@@ -238,7 +257,6 @@ namespace UnityUse.ScriptExecutor
             if (compoundOp != TokenType.Unknown)
             {
                 var rightValue = ParseExpression();
-                Match(TokenType.Semicolon);
 
                 // 转换为: target = target op value
                 var binaryExpr = new BinaryExpression
@@ -259,13 +277,89 @@ namespace UnityUse.ScriptExecutor
                 };
             }
 
-            Match(TokenType.Semicolon);
             return new ExpressionStatement
             {
                 Line = expr.Line,
                 Column = expr.Column,
                 Expression = expr
             };
+        }
+
+        /// <summary>
+        /// 解析表达式或赋值语句（消费分号），用于独立语句
+        /// </summary>
+        private Statement ParseExpressionOrAssignmentStatement()
+        {
+            var result = ParseExpressionOrAssignment();
+            // 获取表达式结束位置
+            var prev = Previous();
+            ConsumeSemicolonOrError(prev.Line, prev.Column + prev.Value.Length);
+            return result;
+        }
+
+        /// <summary>
+        /// 消费分号，如果缺失且不在语句边界则报错。
+        /// 报错时使用传入的表达式结束位置，而非当前 token 的位置。
+        /// </summary>
+        /// <param name="exprEndLine">表达式结束行号</param>
+        /// <param name="exprEndColumn">表达式结束列号</param>
+        private void ConsumeSemicolonOrError(int exprEndLine, int exprEndColumn)
+        {
+            if (Match(TokenType.Semicolon))
+            {
+                return;
+            }
+
+            // 检查是否在语句边界（可以省略分号的情况）
+            if (IsAtStatementBoundary(exprEndLine))
+            {
+                return;
+            }
+
+            // 分号缺失，报错
+            // 使用传入的表达式结束位置
+            throw new ScriptParseException(exprEndLine, exprEndColumn,
+                "Expected ';' after expression");
+        }
+
+        /// <summary>
+        /// 检查当前位置是否是语句边界（可以省略分号）
+        /// </summary>
+        /// <param name="exprEndLine">表达式结束行号</param>
+        private bool IsAtStatementBoundary(int exprEndLine)
+        {
+            if (IsAtEnd()) return true;
+
+            var currentType = Peek().Type;
+            var currentLine = Peek().Line;
+
+            // 右花括号表示块结束
+            if (currentType == TokenType.RightBrace) return true;
+
+            // 跨行表达式不允许省略分号
+            if (currentLine != exprEndLine)
+            {
+                return false;
+            }
+
+            // 下一个语句的开始关键字（且在同一行）
+            switch (currentType)
+            {
+                case TokenType.Var:
+                case TokenType.Int:
+                case TokenType.Float:
+                case TokenType.StringKeyword:
+                case TokenType.Bool:
+                case TokenType.If:
+                case TokenType.For:
+                case TokenType.Foreach:
+                case TokenType.While:
+                case TokenType.Break:
+                case TokenType.Continue:
+                    return true;
+            }
+
+            return false;
         }
 
         private IfStatement ParseIfStatement()
@@ -283,7 +377,8 @@ namespace UnityUse.ScriptExecutor
 
             if (!Match(TokenType.RightParen))
             {
-                throw new ScriptParseException(Peek().Line, Peek().Column,
+                var prev = Previous();
+                throw new ScriptParseException(prev.Line, prev.Column + prev.Value.Length,
                     "Expected ')' after condition");
             }
 
@@ -324,7 +419,7 @@ namespace UnityUse.ScriptExecutor
             }
             else if (!Check(TokenType.Semicolon))
             {
-                initializer = ParseExpressionOrAssignmentStatement();
+                initializer = ParseExpressionOrAssignment();
             }
             else
             {
@@ -341,7 +436,7 @@ namespace UnityUse.ScriptExecutor
             Statement iterator = null;
             if (!Check(TokenType.RightParen))
             {
-                iterator = ParseExpressionOrAssignmentStatement();
+                iterator = ParseExpressionOrAssignment();
             }
 
             if (!Match(TokenType.RightParen))
@@ -428,7 +523,8 @@ namespace UnityUse.ScriptExecutor
 
             if (!Match(TokenType.RightParen))
             {
-                throw new ScriptParseException(Peek().Line, Peek().Column,
+                var prev = Previous();
+                throw new ScriptParseException(prev.Line, prev.Column + prev.Value.Length,
                     "Expected ')' after condition");
             }
 
@@ -690,7 +786,8 @@ namespace UnityUse.ScriptExecutor
                 {
                     if (!Check(TokenType.Identifier))
                     {
-                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                        var prev = Previous();
+                        throw new ScriptParseException(prev.Line, prev.Column + prev.Value.Length,
                             "Expected member name after '.'");
                     }
                     var memberName = Advance().Value;
@@ -940,7 +1037,8 @@ namespace UnityUse.ScriptExecutor
                 var expr = ParseExpression();
                 if (!Match(TokenType.RightParen))
                 {
-                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                    var prev = Previous();
+                    throw new ScriptParseException(prev.Line, prev.Column + prev.Value.Length,
                         "Expected ')' after expression");
                 }
                 return new ParenthesizedExpression

@@ -29,3 +29,9 @@ var obj = new;
 
 // 错误 5: 缺少成员名
 gameObject.
+
+// 错误 6: 跨行表达式
+var c =
+// 注释不会打断语句
+2;
+Debug.Log(c);
