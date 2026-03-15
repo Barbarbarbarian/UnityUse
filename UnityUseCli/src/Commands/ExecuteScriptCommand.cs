@@ -71,6 +71,13 @@ Examples:
         {
             try
             {
+                // Trim surrounding quotes (PowerShell may pass quoted JSON)
+                argsJson = argsJson.Trim();
+                if ((argsJson.StartsWith("'") && argsJson.EndsWith("'")) ||
+                    (argsJson.StartsWith("\"") && argsJson.EndsWith("\"")))
+                {
+                    argsJson = argsJson[1..^1];
+                }
                 scriptArgs = JsonSerializer.Deserialize<Dictionary<string, object>>(argsJson);
             }
             catch (JsonException ex)

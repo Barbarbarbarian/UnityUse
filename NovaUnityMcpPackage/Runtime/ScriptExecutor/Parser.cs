@@ -151,6 +151,7 @@ namespace UnityUse.ScriptExecutor
             if (Match(TokenType.While)) return ParseWhileStatement();
             if (Match(TokenType.Break)) return ParseBreakStatement();
             if (Match(TokenType.Continue)) return ParseContinueStatement();
+            if (Match(TokenType.Return)) return ParseReturnStatement();
             if (Match(TokenType.LeftBrace)) return ParseBlock();
 
             return ParseExpressionOrAssignmentStatement();
@@ -581,6 +582,41 @@ namespace UnityUse.ScriptExecutor
                 Line = line,
                 Column = column
             };
+        }
+
+        private ReturnStatement ParseReturnStatement()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+
+            // 可选的返回值表达式
+            Expression value = null;
+            if (!Check(TokenType.Semicolon) && !IsAtStatementBoundaryForReturn())
+            {
+                value = ParseExpression();
+            }
+
+            // 消费可选的分号
+            Match(TokenType.Semicolon);
+
+            return new ReturnStatement
+            {
+                Line = line,
+                Column = column,
+                Value = value
+            };
+        }
+
+        /// <summary>
+        /// 检查当前位置是否是 return 语句的边界（用于判断是否有返回值表达式）
+        /// </summary>
+        private bool IsAtStatementBoundaryForReturn()
+        {
+            if (IsAtEnd()) return true;
+            var currentType = Peek().Type;
+            // 右花括号表示块结束
+            if (currentType == TokenType.RightBrace) return true;
+            return false;
         }
 
         #endregion

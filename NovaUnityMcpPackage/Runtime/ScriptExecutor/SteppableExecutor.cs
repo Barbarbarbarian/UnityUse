@@ -334,6 +334,16 @@ namespace UnityUse.ScriptExecutor
                         ExecuteSingleStatement(s);
                     }
                     break;
+
+                case ReturnStatement returnStmt:
+                    object returnValue = null;
+                    if (returnStmt.Value != null)
+                    {
+                        returnValue = EvaluateExpression(returnStmt.Value);
+                    }
+                    _context.Result.return_value = returnValue;
+                    _currentIndex = _program.Statements.Count; // 跳转到结束
+                    break;
             }
         }
 

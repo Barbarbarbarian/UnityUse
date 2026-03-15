@@ -271,4 +271,17 @@ namespace UnityUse.ScriptExecutor.Ast
     {
         public override string ToString() => "Continue";
     }
+
+    /// <summary>
+    /// return 语句
+    /// </summary>
+    public class ReturnStatement : Statement
+    {
+        /// <summary>
+        /// 返回值表达式（可选）
+        /// </summary>
+        public Expression Value { get; set; }
+
+        public override string ToString() => Value != null ? $"Return({Value})" : "Return";
+    }
 }

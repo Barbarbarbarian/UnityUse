@@ -29,6 +29,7 @@ namespace UnityUse.ScriptExecutor
         In,             // in (foreach)
         Break,          // break
         Continue,       // continue
+        Return,         // return
 
         // 运算符
         Plus,           // +
@@ -95,6 +96,7 @@ namespace UnityUse.ScriptExecutor
                 { "in", TokenType.In },
                 { "break", TokenType.Break },
                 { "continue", TokenType.Continue },
+                { "return", TokenType.Return },
                 { "true", TokenType.Boolean },
                 { "false", TokenType.Boolean },
                 { "null", TokenType.Null }

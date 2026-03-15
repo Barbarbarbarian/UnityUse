@@ -19,6 +19,11 @@ namespace UnityUse.ScriptExecutor
     internal class ContinueException : Exception { }
 
     /// <summary>
+    /// return 控制流异常
+    /// </summary>
+    internal class ReturnException : Exception { }
+
+    /// <summary>
     /// 执行引擎
     /// </summary>
     public class Executor
@@ -67,6 +72,11 @@ namespace UnityUse.ScriptExecutor
                     ExecuteStatement(stmt);
                 }
 
+                return ScriptResult.Success(_context.Result);
+            }
+            catch (ReturnException)
+            {
+                // return 语句正常结束
                 return ScriptResult.Success(_context.Result);
             }
             catch (ScriptRuntimeException ex)
@@ -169,6 +179,15 @@ namespace UnityUse.ScriptExecutor
 
                 case ContinueStatement:
                     throw new ContinueException();
+
+                case ReturnStatement returnStmt:
+                    object returnValue = null;
+                    if (returnStmt.Value != null)
+                    {
+                        returnValue = EvaluateExpression(returnStmt.Value);
+                    }
+                    _context.Result.return_value = returnValue;
+                    throw new ReturnException();
             }
         }
 
