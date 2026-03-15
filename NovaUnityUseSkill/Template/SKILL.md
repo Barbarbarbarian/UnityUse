@@ -1,121 +1,121 @@
 ---
 name: unity-use
-description: 使用 UnityUse CLI 工具通过命令行控制 Unity 编辑器。Use when 用户需要操作 Unity 场景、创建物体、修改组件、查看层级结构、执行脚本或通过命令行与 Unity 交互时。关键词：Unity, CLI, 命令行, UnityUse, 场景, GameObject, Transform。
+description: Control Unity Editor via UnityUse CLI tool. Use immediately when users mention Unity, scene operations, GameObject manipulation, component modification, hierarchy inspection, script execution, command-line Unity control, or automating Unity workflows. Covers creating/deleting objects, modifying Transforms, adding components, batch operations, scene management, and all Unity Editor automation needs.
 allowed-tools: Bash(UnityUse *), Read, Write, Edit, Glob, Grep
 ---
 
 # Nova Unity Use CLI Skill
 
-此 skill 帮助你使用 UnityUse CLI 工具通过命令行和 UCMD 脚本控制 Unity 编辑器。
+This skill helps you control Unity Editor via command line and UCMD scripts using the UnityUse CLI tool.
 
-## 前置条件
+## Prerequisites
 
-1. Unity 编辑器已打开并加载项目
-2. NovaUnityMcpPackage 已安装到 Unity 项目
+1. Unity Editor is open with a project loaded
+2. NovaUnityMcpPackage is installed in the Unity project
 
-## CLI 路径
+## CLI Path
 
 ```bash
-# 默认发布路径（相对于 skill 目录）
+# Default publish path (relative to skill directory)
 <skill_dir>/bin/UnityUse.exe
 
-# 或添加到 PATH 后直接使用
+# Or use directly if added to PATH
 UnityUse <command>
 
-# 查看所有命令简介
+# List all available commands
 UnityUse help
 
-# 查看命令详细用法
+# Get detailed help for a command
 UnityUse help <command>
 ```
 
-## 工作流程
+## Workflow
 
-### 1. 连接 Unity 编辑器
+### 1. Connect to Unity Editor
 
 ```bash
-# 扫描可用实例
+# Scan for available instances
 UnityUse scan
 
-# 自动连接（仅一个实例时）
+# Auto-connect (when only one instance exists)
 UnityUse connect
 
-# 连接到指定项目
+# Connect to specific project
 UnityUse connect unity_mcp_myproject
 ```
 
-### 2. 探索场景
+### 2. Explore Scene
 
 ```bash
-# 查看场景层级
+# View scene hierarchy
 UnityUse list_hierarchy
 
-# 递归查看所有物体
+# Recursive view of all objects
 UnityUse list_hierarchy --depth=-1
 
-# 获取物体详情
+# Get object details
 UnityUse get_object "Main Camera"
 
-# 搜索物体
+# Search objects
 UnityUse find_objects Enemy
 ```
 
-### 3. 发现可用脚本
+### 3. Discover Available Scripts
 
-**在编写新脚本之前，务必先检查是否有现成的 Addon 可用：**
+**Before writing new scripts, always check for existing Addons:**
 
 ```bash
-# 列出所有可用的脚本
+# List all available scripts
 UnityUse list_addons
 ```
 
-**优先使用现有 Addon**，避免重复编写：
+**Prefer existing Addons** to avoid duplication:
 ```bash
-# 使用发现的 Addon
+# Use discovered Addon
 UnityUse execute_script UcmdScripts/create_game_object.ucmd
 ```
 
-### 4. 执行脚本
+### 4. Execute Scripts
 
 ```bash
-# 从文件执行脚本
+# Execute script from file
 UnityUse execute_script myscript.ucmd
 
-# 带上下文执行（gameObject 变量绑定到指定物体）
+# Execute with context (gameObject variable bound to specified object)
 UnityUse execute_script modify.ucmd --context "Player"
 
-# 执行成功后删除脚本
+# Delete script after successful execution
 UnityUse execute_script temp.ucmd --delete-on-success
 
-# 带参数执行（使用 --args 传递 JSON 参数）
+# Execute with arguments (pass JSON via --args)
 UnityUse execute_script create_game_object.ucmd --args '{"name": "Cube", "position": {"x": 0, "y": 1, "z": 0}}'
 ```
 
-**参数化脚本示例：**
+**Parameterized Script Example:**
 
 ```csharp
-// @name 创建 GameObject
-// @description 创建一个新的 GameObject
-// @param name : string = "GameObject" "物体名称"
-// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+// @name Create GameObject
+// @description Create a new GameObject
+// @param name : string = "GameObject" "Object name"
+// @param position : Vector3 = {x:0, y:0, z:0} "Initial position"
 
 var newGo = new GameObject(name);
 newGo.transform.position = position;
 return newGo;
 ```
 
-调用：
+Invocation:
 ```bash
 UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "position": {"x": 10, "y": 0, "z": 5}}'
 ```
 
-**Windows CMD.exe 注意:**
+**Windows CMD.exe Note:**
 ```cmd
-# JSON 字符串用双引号包裹，内部双引号需转义
+# JSON strings must escape internal double quotes
 UnityUse execute_script create_game_object.ucmd --args "{\"name\":\"Enemy Name\",\"position\":{\"x\":10,\"y\":0,\"z\":5}}"
 ```
 
-**Windows PowerShell (推荐):**
+**Windows PowerShell (Recommended):**
 ```powershell
 $args = '{"name": "Enemy", "position": {"x": 10, "y": 0, "z": 5}}'
 UnityUse execute_script create_game_object.ucmd --args $args
@@ -126,24 +126,24 @@ UnityUse execute_script create_game_object.ucmd --args $args
 UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "position": {"x": 10, "y": 0, "z": 5}}'
 ```
 
-## 可用命令速查
+## Command Quick Reference
 
-| 命令 | 说明 |
-|------|------|
-| `scan` | 扫描本地所有可用的 Unity 实例 |
-| `connect [pipe_name]` | 连接到 Unity 实例 |
-| `list_hierarchy [path] [--depth=N]` | 列出场景层级结构 |
-| `get_object <path>` | 获取场景物体的详细信息 |
-| `find_objects <query> [--max-results=N]` | 按名称搜索场景物体 |
-| `execute_script <path> [--context <path>]` | 执行 C# 风格脚本文件 |
-| `get_logs [--count=N] [--level=LEVEL]` | 获取 Unity Console 日志 |
-| `list_addons [dir]` | 列出可用的 MCP 插件 |
+| Command | Description |
+|---------|-------------|
+| `scan` | Scan for all available local Unity instances |
+| `connect [pipe_name]` | Connect to a Unity instance |
+| `list_hierarchy [path] [--depth=N]` | List scene hierarchy structure |
+| `get_object <path>` | Get detailed info of a scene object |
+| `find_objects <query> [--max-results=N]` | Search scene objects by name |
+| `execute_script <path> [--context <path>]` | Execute C#-style script file |
+| `get_logs [--count=N] [--level=LEVEL]` | Get Unity Console logs |
+| `list_addons [dir]` | List available MCP plugins |
 
-## 脚本语言要点
+## Script Language Essentials
 
-UCMD 脚本是 C# 的简化子集。
+UCMD scripts are a simplified subset of C#.
 
-### 变量声明（仅 var）
+### Variable Declaration (var only)
 
 ```csharp
 var cube = new GameObject("Cube");
@@ -151,46 +151,46 @@ var position = new Vector3(0, 5, 0);
 var count = 10;
 ```
 
-### 常用操作
+### Common Operations
 
 ```csharp
-// 创建基础物体
+// Create basic primitives
 var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
 var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
 
-// 查找物体
+// Find objects
 var player = GameObject.Find("Player");
-var mainCam = GameObject.Find("/Main Camera");  // 使用路径
+var mainCam = GameObject.Find("/Main Camera");  // Use path
 
-// 修改属性
+// Modify properties
 cube.transform.position = new Vector3(0, 5, 0);
 cube.name = "MyCube";
 
-// 添加组件
+// Add components
 cube.AddComponent<Rigidbody>();
 cube.AddComponent<BoxCollider>();
 
-// 获取组件
+// Get components
 var rb = cube.GetComponent<Rigidbody>();
 rb.mass = 10f;
 rb.useGravity = true;
 
-// 设置活动状态
+// Set active state
 cube.SetActive(true);
 
-// 销毁物体
+// Destroy object
 Destroy(cube);
 ```
 
-### 控制流
+### Control Flow
 
 ```csharp
-// 条件
+// Conditionals
 if (cube != null) {
     cube.SetActive(true);
 }
 
-// 循环
+// Loops
 for (var i = 0; i < 10; i++) {
     var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
     sphere.transform.position = new Vector3(i * 2, 0, 0);
@@ -203,95 +203,95 @@ foreach (var body in bodies) {
 }
 ```
 
-### 内置变量和函数
+### Built-in Variables and Functions
 
-| 变量/函数 | 说明 |
-|-----------|------|
-| `gameObject` | 上下文物体（通过 --context 指定） |
-| `transform` | 上下文物体的 Transform |
-| `log(msg)` / `Debug.Log(msg)` | 输出日志 |
-| `warn(msg)` / `Debug.LogWarning(msg)` | 输出警告 |
-| `error(msg)` / `Debug.LogError(msg)` | 输出错误 |
+| Variable/Function | Description |
+|-------------------|-------------|
+| `gameObject` | Context object (specified via --context) |
+| `transform` | Transform of the context object |
+| `log(msg)` / `Debug.Log(msg)` | Output log |
+| `warn(msg)` / `Debug.LogWarning(msg)` | Output warning |
+| `error(msg)` / `Debug.LogError(msg)` | Output error |
 
-## 临时脚本工作流
+## Temporary Script Workflow
 
-对于一次性操作，使用临时脚本：
+For one-time operations, use temporary scripts:
 
-1. 将脚本写入 `Temp/` 目录
-2. 执行并设置 `--delete-on-success`
+1. Write script to `Temp/` directory
+2. Execute with `--delete-on-success`
 
 ```bash
-# 创建临时脚本 Temp/create_cubes.ucmd
-# 执行并自动删除
+# Create temporary script Temp/create_cubes.ucmd
+# Execute and auto-delete
 UnityUse execute_script Temp/create_cubes.ucmd --delete-on-success
 ```
 
-## 路径格式说明
+## Path Format
 
-- 场景路径格式：`ObjectName` 或 `Parent/Child/GrandChild`
-- **不带前导斜杠**
-- 包含空格的名称需要用引号包裹
+- Scene path format: `ObjectName` or `Parent/Child/GrandChild`
+- **No leading slash**
+- Names with spaces must be quoted
 
 ```bash
 UnityUse get_object "Main Camera"
 UnityUse get_object "Player/Weapons/Sword"
 ```
 
-## 自动连接
+## Auto-Connection
 
-如果未配置连接，所有命令会自动尝试连接：
-- 发现 0 个实例：提示用户打开 Unity
-- 发现 1 个实例：自动连接并保存配置
-- 发现多个实例：提示用户使用 `connect` 命令选择
+If not configured, all commands will auto-attempt connection:
+- Found 0 instances: Prompt user to open Unity
+- Found 1 instance: Auto-connect and save config
+- Found multiple instances: Prompt user to use `connect` command to select
 
-## 查看日志
+## Viewing Logs
 
 ```bash
-# 获取最近 50 条日志
+# Get recent 50 logs
 UnityUse get_logs
 
-# 获取最近 10 条错误日志
+# Get recent 10 error logs
 UnityUse get_logs --count=10 --level=error
 
-# 只看警告
+# View warnings only
 UnityUse get_logs --level=warning
 ```
 
-## 安全限制
+## Security Restrictions
 
-脚本**不支持**以下操作：
+Scripts **do NOT support** the following operations:
 
-- 文件系统访问 (`File.*`, `Directory.*`)
-- 网络操作 (`WebClient`, `HttpClient`)
-- 进程操作 (`Process.*`)
-- 反射操作 (`Reflection.*`)
-- 类定义、Lambda、try-catch
+- File system access (`File.*`, `Directory.*`)
+- Network operations (`WebClient`, `HttpClient`)
+- Process operations (`Process.*`)
+- Reflection operations (`Reflection.*`)
+- Class definitions, Lambdas, try-catch
 
-## 调试技巧
+## Debugging Tips
 
-1. 使用 `log()` 或 `Debug.Log()` 输出调试信息
-2. 使用 `get_logs` 查看 Unity Console 日志
-3. 执行脚本后用 `get_logs` 检查是否有错误
+1. Use `log()` or `Debug.Log()` to output debug info
+2. Use `get_logs` to view Unity Console logs
+3. Check for errors with `get_logs` after script execution
 
-## 典型工作流程
+## Typical Workflow
 
 ```
-1. scan                    # 发现可用实例
-2. connect                 # 建立连接
-3. list_hierarchy          # 了解场景结构
-4. get_object <path>       # 查看特定物体
-5. execute_script <file>   # 执行操作脚本
-6. get_logs                # 检查执行结果
+1. scan                    # Discover available instances
+2. connect                 # Establish connection
+3. list_hierarchy          # Understand scene structure
+4. get_object <path>       # Inspect specific object
+5. execute_script <file>   # Execute operation script
+6. get_logs                # Check execution results
 ```
 
-## 错误处理
+## Error Handling
 
-| 退出码 | 含义 |
-|--------|------|
-| 0 | 成功 |
-| 1 | 一般错误（连接失败、命令执行失败）|
-| 2 | 参数错误 |
-| 3 | 配置错误 |
+| Exit Code | Meaning |
+|-----------|---------|
+| 0 | Success |
+| 1 | General error (connection failed, command execution failed) |
+| 2 | Parameter error |
+| 3 | Configuration error |
 
-## 完整参考
-- 脚本语言参考：[references/ScriptLanguage.md](references/ScriptLanguage.md)
+## Full Reference
+- Script Language Reference: [references/ScriptLanguage.md](references/ScriptLanguage.md)
