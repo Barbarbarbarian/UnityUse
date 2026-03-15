@@ -4,37 +4,37 @@
 // @param none
 
 // For 循环
-var sum = 0
+var sum = 0;
 for (var i = 1; i <= 10; i++) {
-    sum = sum + i
+    sum = sum + i;
 }
-Debug.Log("For 循环 sum = " + sum)
+Debug.Log("For 循环 sum = " + sum);
 
 // While 循环
-var count = 0
-var n = 5
+var count = 0;
+var n = 5;
 while (n > 0) {
-    count = count + 1
-    n = n - 1
+    count = count + 1;
+    n = n - 1;
 }
-Debug.Log("While 循环 count = " + count)
+Debug.Log("While 循环 count = " + count);
 
 // If-Else
-var x = 10
-var result = ""
+var x = 10;
+var result = "";
 if (x > 5) {
-    result = "big"
+    result = "big";
 } else {
-    result = "small"
+    result = "small";
 }
-Debug.Log("If-Else result = " + result)
+Debug.Log("If-Else result = " + result);
 
 // 嵌套三元运算符 (右结合)
-var grade = 85
-var letter = grade >= 90 ? "A" : grade >= 80 ? "B" : grade >= 70 ? "C" : "F"
-Debug.Log("三元运算符 letter = " + letter)
+var grade = 85;
+var letter = grade >= 90 ? "A" : grade >= 80 ? "B" : grade >= 70 ? "C" : "F";
+Debug.Log("三元运算符 letter = " + letter);
 
 // 转储调试信息
 dump();
 
-Debug.Log("测试完成")
+Debug.Log("测试完成");

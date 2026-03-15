@@ -5,9 +5,9 @@
 // @param count : int = 1 "重复次数"
 
 // 使用参数
-var greeting = "Hello, " + name + "!"
+var greeting = "Hello, " + name + "!";
 
 // 循环打印
 for (var i = 0; i < count; i++) {
-    Debug.Log(greeting)
+    Debug.Log(greeting);
 }
