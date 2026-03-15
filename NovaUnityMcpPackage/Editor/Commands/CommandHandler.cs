@@ -15,7 +15,9 @@ namespace UnityUse.Editor
         private static readonly JsonSerializerSettings JsonSettings = new()
         {
             NullValueHandling = NullValueHandling.Ignore,
-            Formatting = Formatting.None
+            Formatting = Formatting.None,
+            ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
+            Converters = { new UnityObjectConverter() }
         };
 
         /// <summary>
