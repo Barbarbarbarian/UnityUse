@@ -215,6 +215,19 @@ namespace UnityUse.ScriptExecutor
                     ScanString(startLine, startColumn);
                     break;
 
+                // 插值字符串 $"
+                case '$':
+                    if (Peek() == '"')
+                    {
+                        Advance(); // 消费 "
+                        ScanInterpolatedString(startLine, startColumn);
+                    }
+                    else
+                    {
+                        AddToken(TokenType.Unknown, startLine, startColumn, c.ToString());
+                    }
+                    break;
+
                 default:
                     if (char.IsDigit(c))
                     {
@@ -275,6 +288,145 @@ namespace UnityUse.ScriptExecutor
                 Advance(); // 闭合引号
                 AddToken(TokenType.StringLiteral, startLine, startColumn, sb.ToString());
             }
+        }
+
+        /// <summary>
+        /// 扫描插值字符串 $"..."
+        /// 将解析为一系列 token：文本段和表达式段
+        /// </summary>
+        private void ScanInterpolatedString(int startLine, int startColumn)
+        {
+            // 使用特殊格式存储插值字符串：
+            // 第一个 token 是 InterpolatedString，值是第一个文本段
+            // 后面跟着表达式 tokens
+            // 最后是 InterpolatedStringEnd，值是最后一个文本段
+
+            var sb = new StringBuilder();
+
+            while (!IsAtEnd())
+            {
+                if (Peek() == '"')
+                {
+                    // 字符串结束
+                    Advance(); // 消费闭合引号
+                    AddToken(TokenType.InterpolatedString, startLine, startColumn, sb.ToString());
+                    return;
+                }
+
+                if (Peek() == '{')
+                {
+                    // 保存当前文本段
+                    AddToken(TokenType.InterpolatedString, startLine, startColumn, sb.ToString());
+                    sb.Clear();
+
+                    Advance(); // 消费 {
+
+                    // 检查是否是转义的 {{
+                    if (Peek() == '{')
+                    {
+                        Advance();
+                        sb.Append('{');
+                        continue;
+                    }
+
+                    // 解析嵌入表达式，需要匹配 {}
+                    int braceDepth = 1;
+                    var exprBuilder = new StringBuilder();
+
+                    while (!IsAtEnd() && braceDepth > 0)
+                    {
+                        char c = Peek();
+                        if (c == '{')
+                        {
+                            braceDepth++;
+                            exprBuilder.Append(Advance());
+                        }
+                        else if (c == '}')
+                        {
+                            braceDepth--;
+                            if (braceDepth > 0)
+                            {
+                                exprBuilder.Append(Advance());
+                            }
+                            else
+                            {
+                                Advance(); // 消费匹配的 }
+                            }
+                        }
+                        else if (c == '"')
+                        {
+                            // 表达式中的字符串字面量
+                            Advance();
+                            exprBuilder.Append('"');
+                            while (!IsAtEnd() && Peek() != '"')
+                            {
+                                if (Peek() == '\\')
+                                {
+                                    exprBuilder.Append(Advance());
+                                    if (!IsAtEnd()) exprBuilder.Append(Advance());
+                                }
+                                else
+                                {
+                                    exprBuilder.Append(Advance());
+                                }
+                            }
+                            if (!IsAtEnd())
+                            {
+                                Advance(); // 消费闭合引号
+                                exprBuilder.Append('"');
+                            }
+                        }
+                        else
+                        {
+                            exprBuilder.Append(Advance());
+                        }
+                    }
+
+                    // 将表达式作为独立的 tokens 添加
+                    // 使用特殊标记：在表达式前加一个特殊的 StringLiteral 作为分隔符
+                    var exprSource = exprBuilder.ToString().Trim();
+                    if (!string.IsNullOrEmpty(exprSource))
+                    {
+                        // 递归词法分析表达式
+                        var subLexer = new Lexer(exprSource);
+                        var subTokens = subLexer.Tokenize();
+
+                        // 添加一个标记 token 表示表达式开始
+                        AddToken(TokenType.LeftBrace, startLine, startColumn, "{");
+
+                        // 添加子 tokens（跳过 EOF）
+                        foreach (var token in subTokens)
+                        {
+                            if (token.Type != TokenType.EOF)
+                            {
+                                _tokens.Add(token);
+                            }
+                        }
+
+                        // 添加一个标记 token 表示表达式结束
+                        AddToken(TokenType.RightBrace, startLine, startColumn, "}");
+                    }
+                }
+                else if (Peek() == '\\' && PeekNext() == '"')
+                {
+                    // 转义的引号
+                    Advance();
+                    Advance();
+                    sb.Append('"');
+                }
+                else if (Peek() == '\n')
+                {
+                    // 插值字符串允许换行
+                    sb.Append(Advance());
+                }
+                else
+                {
+                    sb.Append(Advance());
+                }
+            }
+
+            // 未闭合的插值字符串
+            AddToken(TokenType.InterpolatedString, startLine, startColumn, sb.ToString());
         }
 
         private void ScanNumber(int startLine, int startColumn)

@@ -1064,6 +1064,12 @@ namespace UnityUse.ScriptExecutor
                 };
             }
 
+            // 插值字符串
+            if (Check(TokenType.InterpolatedString))
+            {
+                return ParseInterpolatedString();
+            }
+
             // 布尔
             if (Match(TokenType.Boolean))
             {
@@ -1179,6 +1185,68 @@ namespace UnityUse.ScriptExecutor
 
             throw new ScriptParseException(Peek().Line, Peek().Column,
                 $"Unexpected token: {Peek().Type}");
+        }
+
+        /// <summary>
+        /// 解析插值字符串 $"text {expr} text"
+        /// </summary>
+        private Expression ParseInterpolatedString()
+        {
+            var line = Peek().Line;
+            var column = Peek().Column;
+            var result = new InterpolatedStringExpression { Line = line, Column = column };
+
+            // 收集所有段
+            while (Check(TokenType.InterpolatedString) || Check(TokenType.LeftBrace))
+            {
+                if (Match(TokenType.InterpolatedString))
+                {
+                    // 文本段
+                    var text = Previous().Value;
+                    result.Segments.Add(text);
+                }
+                else if (Match(TokenType.LeftBrace))
+                {
+                    // 表达式段 - 解析直到 RightBrace
+                    var expr = ParseExpression();
+                    result.Segments.Add(expr);
+
+                    // 消费 }
+                    if (!Match(TokenType.RightBrace))
+                    {
+                        if (_parseResult != null)
+                        {
+                            _parseResult.AddError(Peek().Line, Peek().Column, "Expected '}' in interpolated string");
+                        }
+                        // 尝试恢复：跳到下一个可能的 token
+                        while (!IsAtEnd() && !Check(TokenType.RightBrace) &&
+                               !Check(TokenType.InterpolatedString) &&
+                               !Check(TokenType.Semicolon))
+                        {
+                            Advance();
+                        }
+                        Match(TokenType.RightBrace);
+                    }
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            // 如果只有一个文本段且没有表达式，简化为普通字符串
+            if (result.Segments.Count == 1 && result.Segments[0] is string onlyText)
+            {
+                return new LiteralExpression
+                {
+                    Line = line,
+                    Column = column,
+                    Type = LiteralType.String,
+                    Value = onlyText
+                };
+            }
+
+            return result;
         }
 
         private Expression ParseNewExpression()

@@ -213,6 +213,26 @@ foreach (var body in bodies) {
 | `warn(msg)` / `Debug.LogWarning(msg)` | Output warning |
 | `error(msg)` / `Debug.LogError(msg)` | Output error |
 
+### Built-in Editor Utilities: PropUtils
+
+Scripts can access and modify serialized fields (including `[SerializeField]` private fields and `[field: SerializeField]` properties) via `PropUtils`:
+
+```csharp
+// Get serialized field value
+var speed = PropUtils.GetProperty(component, "moveSpeed");
+
+// Set serialized field value
+PropUtils.SetProperty(component, "moveSpeed", 10.0f);
+
+// Check if property exists
+if (PropUtils.HasProperty(component, "target")) {
+    PropUtils.SetProperty(component, "target", someObject);
+}
+
+// Get property type
+var propType = PropUtils.GetPropertyType(component, "moveSpeed");  // "Float"
+```
+
 ## Temporary Script Workflow
 
 For one-time operations, use temporary scripts:

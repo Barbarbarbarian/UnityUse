@@ -96,6 +96,9 @@ namespace UnityUse.ScriptExecutor
                 case ArrayLiteralExpression arrayLiteral:
                     return EvaluateArrayLiteral(arrayLiteral);
 
+                case InterpolatedStringExpression interpolated:
+                    return EvaluateInterpolatedString(interpolated);
+
                 default:
                     return null;
             }
@@ -182,6 +185,27 @@ namespace UnityUse.ScriptExecutor
                 list.Add(value);
             }
             return list;
+        }
+
+        /// <summary>
+        /// 评估插值字符串
+        /// </summary>
+        private object EvaluateInterpolatedString(InterpolatedStringExpression interpolated)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var segment in interpolated.Segments)
+            {
+                if (segment is string text)
+                {
+                    sb.Append(text);
+                }
+                else if (segment is Expression expr)
+                {
+                    var value = EvaluateExpression(expr);
+                    sb.Append(value?.ToString() ?? "null");
+                }
+            }
+            return sb.ToString();
         }
 
         private object EvaluateBinaryExpression(BinaryExpression binary)

@@ -11,6 +11,8 @@ namespace UnityUse.ScriptExecutor
         Identifier,     // 变量名、类型名、方法名
         Number,         // 整数或浮点数
         StringLiteral,  // 字符串字面量 "..."
+        InterpolatedString, // 插值字符串 $"..."
+        InterpolatedStringEnd, // 插值字符串结束标记（内部使用）
         Boolean,        // true, false
         Null,           // null
 

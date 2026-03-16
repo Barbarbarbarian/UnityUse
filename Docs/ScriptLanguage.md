@@ -219,6 +219,66 @@ renderer.material.color = Color.red;
 | `error(message)` / `logError(message)` | 输出错误日志 |
 | `dump()` | 输出当前所有变量的值，用于调试 |
 
+## 内置 Editor 工具类
+
+脚本提供 `PropUtils` 工具类，用于访问和修改组件的序列化字段（包括 `[SerializeField]` 标注的私有字段）。这对于配置 Inspector 中暴露的参数非常有用。
+
+### PropUtils 方法
+
+| 方法 | 说明 |
+|------|------|
+| `PropUtils.SetProperty(target, propertyPath, value)` | 设置序列化属性值 |
+| `PropUtils.GetProperty(target, propertyPath)` | 获取序列化属性值 |
+| `PropUtils.HasProperty(target, propertyPath)` | 检查属性是否存在 |
+| `PropUtils.GetPropertyType(target, propertyPath)` | 获取属性类型名称 |
+
+### 使用示例
+
+```csharp
+// 获取组件并设置序列化字段
+var player = Find("/Player").GetComponent<PlayerController>();
+
+// 设置值类型字段
+PropUtils.SetProperty(player, "moveSpeed", 10.0f);
+PropUtils.SetProperty(player, "maxHealth", 100);
+PropUtils.SetProperty(player, "isInvincible", true);
+
+// 设置引用字段
+var target = Find("/Enemy");
+PropUtils.SetProperty(player, "target", target);
+
+// 设置枚举字段（支持 int 或 string）
+PropUtils.SetProperty(player, "difficulty", 2);
+PropUtils.SetProperty(player, "difficulty", "Hard");
+
+// 设置嵌套字段
+PropUtils.SetProperty(player, "config.attackDamage", 25.5f);
+
+// 读取属性值
+var speed = PropUtils.GetProperty(player, "moveSpeed");
+print($"Current speed: {speed}");
+
+// 检查属性是否存在
+if (PropUtils.HasProperty(player, "specialAbility")) {
+    PropUtils.SetProperty(player, "specialAbility", true);
+}
+```
+
+### 支持的属性类型
+
+- 基本类型：`int`, `float`, `bool`, `string`
+- 向量类型：`Vector2`, `Vector3`, `Vector4`
+- 其他类型：`Color`, `Quaternion`, `Rect`, `Bounds`, `AnimationCurve`
+- 整数向量：`Vector2Int`, `Vector3Int`, `BoundsInt`
+- 枚举：支持 `int` 索引或 `string` 名称
+- 引用：`GameObject`, `Component`, `Material` 等 `UnityEngine.Object` 子类
+
+### 注意事项
+
+- 仅在 Unity 编辑器模式下可用
+- 修改会自动注册到 Undo 系统，支持撤销
+- 无法设置 `readonly` 或非序列化字段
+
 ## 注释
 
 ```csharp

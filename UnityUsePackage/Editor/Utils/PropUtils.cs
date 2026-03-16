@@ -1,0 +1,317 @@
+﻿#if UNITY_EDITOR
+using UnityEditor;
+using UnityEngine;
+
+namespace UnityUse.Editor {
+	/// <summary>
+	/// Editor 工具类，用于在脚本中设置组件的序列化字段（包括 [SerializeField] 私有字段）。
+	/// </summary>
+	public class PropUtils
+	{
+		/// <summary>
+		/// 查找序列化属性，自动处理 [field: SerializeField] 的属性（backing field）
+		/// </summary>
+		private static SerializedProperty FindPropertyAuto(SerializedObject serializedObject, string propertyPath)
+		{
+			// 首先尝试直接查找
+			var property = serializedObject.FindProperty(propertyPath);
+			if (property != null)
+				return property;
+
+			// 如果找不到，尝试 backing field 格式：<PropertyName>k__BackingField
+			var backingFieldName = $"<{propertyPath}>k__BackingField";
+			property = serializedObject.FindProperty(backingFieldName);
+			return property;
+		}
+
+		/// <summary>
+		/// 设置对象的序列化属性值。支持 public 字段和 [SerializeField] 私有字段。
+		/// </summary>
+		/// <param name="target">目标对象（Component 或 ScriptableObject）</param>
+		/// <param name="propertyPath">属性路径，支持嵌套如 "config.difficulty"</param>
+		/// <param name="value">新值</param>
+		/// <returns>是否设置成功</returns>
+		public static bool SetProperty(Object target, string propertyPath, object value)
+		{
+			if (target == null)
+			{
+				Debug.LogWarning($"[PropUtils] SetProperty failed: target is null");
+				return false;
+			}
+
+			if (string.IsNullOrEmpty(propertyPath))
+			{
+				Debug.LogWarning($"[PropUtils] SetProperty failed: propertyPath is empty");
+				return false;
+			}
+
+			using var serializedObject = new SerializedObject(target);
+			var property = FindPropertyAuto(serializedObject, propertyPath);
+
+			if (property == null)
+			{
+				Debug.LogWarning($"[PropUtils] SetProperty failed: property '{propertyPath}' not found on {target.GetType().Name}");
+				return false;
+			}
+
+			if (!SetPropertyValue(property, value))
+			{
+				return false;
+			}
+
+			Undo.RecordObject(target, $"Set {propertyPath}");
+			serializedObject.ApplyModifiedProperties();
+			return true;
+		}
+
+		/// <summary>
+		/// 获取对象的序列化属性值。
+		/// </summary>
+		/// <param name="target">目标对象</param>
+		/// <param name="propertyPath">属性路径</param>
+		/// <returns>属性值，如果不存在返回 null</returns>
+		public static object GetProperty(Object target, string propertyPath)
+		{
+			if (target == null || string.IsNullOrEmpty(propertyPath))
+				return null;
+
+			using var serializedObject = new SerializedObject(target);
+			var property = FindPropertyAuto(serializedObject, propertyPath);
+
+			if (property == null)
+				return null;
+
+			return GetPropertyValue(property);
+		}
+
+		/// <summary>
+		/// 检查属性是否存在。
+		/// </summary>
+		public static bool HasProperty(Object target, string propertyPath)
+		{
+			if (target == null || string.IsNullOrEmpty(propertyPath))
+				return false;
+
+			using var serializedObject = new SerializedObject(target);
+			return FindPropertyAuto(serializedObject, propertyPath) != null;
+		}
+
+		/// <summary>
+		/// 获取属性类型名称。
+		/// </summary>
+		public static string GetPropertyType(Object target, string propertyPath)
+		{
+			if (target == null || string.IsNullOrEmpty(propertyPath))
+				return null;
+
+			using var serializedObject = new SerializedObject(target);
+			var property = FindPropertyAuto(serializedObject, propertyPath);
+
+			if (property == null)
+				return null;
+
+			return property.propertyType.ToString();
+		}
+
+		private static bool SetPropertyValue(SerializedProperty property, object value)
+		{
+			if (value == null)
+			{
+				if (property.propertyType == SerializedPropertyType.ObjectReference)
+				{
+					property.objectReferenceValue = null;
+					return true;
+				}
+				Debug.LogWarning($"[PropUtils] Cannot set null for property type {property.propertyType}");
+				return false;
+			}
+
+			switch (property.propertyType)
+			{
+				case SerializedPropertyType.Integer:
+					property.intValue = System.Convert.ToInt32(value);
+					return true;
+
+				case SerializedPropertyType.Boolean:
+					property.boolValue = System.Convert.ToBoolean(value);
+					return true;
+
+				case SerializedPropertyType.Float:
+					property.floatValue = System.Convert.ToSingle(value);
+					return true;
+
+				case SerializedPropertyType.String:
+					property.stringValue = value.ToString();
+					return true;
+
+				case SerializedPropertyType.Color:
+					if (value is Color color)
+					{
+						property.colorValue = color;
+						return true;
+					}
+					if (value is string colorStr && ColorUtility.TryParseHtmlString(colorStr, out var parsedColor))
+					{
+						property.colorValue = parsedColor;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.ObjectReference:
+					property.objectReferenceValue = value as Object;
+					if (property.objectReferenceValue == null && value != null)
+					{
+						Debug.LogWarning($"[PropUtils] Cannot assign {value.GetType().Name} to ObjectReference property");
+						return false;
+					}
+					return true;
+
+				case SerializedPropertyType.LayerMask:
+					property.intValue = System.Convert.ToInt32(value);
+					return true;
+
+				case SerializedPropertyType.Enum:
+					if (value is int enumInt)
+					{
+						property.enumValueIndex = enumInt;
+						return true;
+					}
+					if (value is string enumName)
+					{
+						var index = System.Array.IndexOf(property.enumNames, enumName);
+						if (index >= 0)
+						{
+							property.enumValueIndex = index;
+							return true;
+						}
+						Debug.LogWarning($"[PropUtils] Enum value '{enumName}' not found. Available: {string.Join(", ", property.enumNames)}");
+						return false;
+					}
+					property.enumValueIndex = System.Convert.ToInt32(value);
+					return true;
+
+				case SerializedPropertyType.Vector2:
+					if (value is Vector2 v2)
+					{
+						property.vector2Value = v2;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.Vector3:
+					if (value is Vector3 v3)
+					{
+						property.vector3Value = v3;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.Vector4:
+					if (value is Vector4 v4)
+					{
+						property.vector4Value = v4;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.Rect:
+					if (value is Rect rect)
+					{
+						property.rectValue = rect;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.AnimationCurve:
+					if (value is AnimationCurve curve)
+					{
+						property.animationCurveValue = curve;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.Bounds:
+					if (value is Bounds bounds)
+					{
+						property.boundsValue = bounds;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.Quaternion:
+					if (value is Quaternion quat)
+					{
+						property.quaternionValue = quat;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.Vector2Int:
+					if (value is Vector2Int v2Int)
+					{
+						property.vector2IntValue = v2Int;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.Vector3Int:
+					if (value is Vector3Int v3Int)
+					{
+						property.vector3IntValue = v3Int;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.BoundsInt:
+					if (value is BoundsInt boundsInt)
+					{
+						property.boundsIntValue = boundsInt;
+						return true;
+					}
+					break;
+
+				case SerializedPropertyType.Gradient:
+				case SerializedPropertyType.ExposedReference:
+				case SerializedPropertyType.FixedBufferSize:
+				case SerializedPropertyType.Generic:
+				case SerializedPropertyType.ArraySize:
+				case SerializedPropertyType.Character:
+				case SerializedPropertyType.ManagedReference:
+				case SerializedPropertyType.Hash128:
+				default:
+					Debug.LogWarning($"[PropUtils] SetProperty does not support property type: {property.propertyType}");
+					return false;
+			}
+
+			Debug.LogWarning($"[PropUtils] Type mismatch: expected {property.propertyType}, got {value.GetType().Name}");
+			return false;
+		}
+
+		private static object GetPropertyValue(SerializedProperty property)
+		{
+			return property.propertyType switch
+			{
+				SerializedPropertyType.Integer => property.intValue,
+				SerializedPropertyType.Boolean => property.boolValue,
+				SerializedPropertyType.Float => property.floatValue,
+				SerializedPropertyType.String => property.stringValue,
+				SerializedPropertyType.Color => property.colorValue,
+				SerializedPropertyType.ObjectReference => property.objectReferenceValue,
+				SerializedPropertyType.LayerMask => property.intValue,
+				SerializedPropertyType.Enum => property.enumValueIndex,
+				SerializedPropertyType.Vector2 => property.vector2Value,
+				SerializedPropertyType.Vector3 => property.vector3Value,
+				SerializedPropertyType.Vector4 => property.vector4Value,
+				SerializedPropertyType.Rect => property.rectValue,
+				SerializedPropertyType.AnimationCurve => property.animationCurveValue,
+				SerializedPropertyType.Bounds => property.boundsValue,
+				SerializedPropertyType.Quaternion => property.quaternionValue,
+				SerializedPropertyType.Vector2Int => property.vector2IntValue,
+				SerializedPropertyType.Vector3Int => property.vector3IntValue,
+				SerializedPropertyType.BoundsInt => property.boundsIntValue,
+				_ => null
+			};
+		}
+	}
+#endif
+}

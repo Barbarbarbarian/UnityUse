@@ -73,6 +73,13 @@ namespace UnityUse.ScriptExecutor
             "System.Reflection.",
         };
 
+        // 允许的类型白名单（这些类型的方法不受禁止列表限制）
+        private static readonly HashSet<string> AllowedTypes = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "PropUtils",
+            "EditorUtils",
+        };
+
         /// <summary>
         /// 检查 AST 的安全性
         /// </summary>
@@ -189,8 +196,15 @@ namespace UnityUse.ScriptExecutor
         {
             var methodName = methodCall.MethodName;
 
-            // 检查方法名是否在禁止列表中
-            if (ForbiddenMethods.Contains(methodName))
+            // 检查目标是否在白名单中
+            bool isAllowedTarget = false;
+            if (methodCall.Target is IdentifierExpression ident)
+            {
+                isAllowedTarget = AllowedTypes.Contains(ident.Name);
+            }
+
+            // 检查方法名是否在禁止列表中（白名单类型跳过此检查）
+            if (!isAllowedTarget && ForbiddenMethods.Contains(methodName))
             {
                 throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
                     $"Method '{methodName}' is not allowed");
@@ -201,13 +215,13 @@ namespace UnityUse.ScriptExecutor
             {
                 CheckExpression(methodCall.Target);
 
-                // 检查是否是禁止类型上的方法调用
-                if (methodCall.Target is IdentifierExpression ident)
+                // 检查是否是禁止类型上的方法调用（白名单类型跳过此检查）
+                if (!isAllowedTarget && methodCall.Target is IdentifierExpression targetIdent)
                 {
-                    if (ForbiddenTypes.Contains(ident.Name))
+                    if (ForbiddenTypes.Contains(targetIdent.Name))
                     {
                         throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
-                            $"Cannot call method on type '{ident.Name}'");
+                            $"Cannot call method on type '{targetIdent.Name}'");
                     }
                 }
             }
