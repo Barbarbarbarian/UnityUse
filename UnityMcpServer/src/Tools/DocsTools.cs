@@ -383,6 +383,15 @@ while (count > 0) {
 | `error(msg)` / `logError(msg)` | 输出错误 |
 | `dump()` | 输出所有变量值（调试用） |
 
+### 内置工具类
+
+**PropUtils** - 访问组件的序列化字段（包括 [SerializeField] 私有字段）
+```csharp
+PropUtils.SetProperty(component, ""moveSpeed"", 10.0f);
+var speed = PropUtils.GetProperty(component, ""moveSpeed"");
+```
+详见 `script_ref(section: ""proputils"")`
+
 ### 常用 Unity API
 ```csharp
 // 创建物体
