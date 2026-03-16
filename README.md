@@ -2,24 +2,35 @@
 
 让 AI Agent 通过脚本驱动 Unity 编辑器。
 
-## 核心理念：Script is All You Need
+## 为什么选择 UnityUse
 
-**精简工具 + 脚本驱动 = 最大灵活性**
+### Script is All You Need
 
-- 不为每个 Unity API 包装工具 —— 避免占用上下文空间、稀释 LLM 注意力
-- 少量核心工具 + 灵活的脚本执行 = 覆盖 99% 的使用场景
-- 可批量执行功能，效率更高
-- 脚本即代码，可复用、可调试、可迭代
-- 脚本语法兼容 C#，无需额外学习，方便 LLM 生成且与标准 C# 代码互通
-- 基于脚本的插件系统允许灵活发现、添加、定制脚本
+UnityUse 采用"精简工具 + 脚本驱动"的设计理念。与其为每个 Unity API 包装独立工具，我们提供一个强大的脚本执行器——**一个工具覆盖 99% 的使用场景**。
+
+### 核心优势
+
+| 优势 | 说明                                                 |
+|------|----------------------------------------------------|
+| **上下文精简** | 更少的工具定义，为 LLM 留出更多注意力空间理解你的项目                      |
+| **批量高效** | 一个脚本执行多个操作，无需多次往返通信                                |
+| **C# 原生** | 纯 C#/.NET 技术栈，与 Unity 生态无缝对接，无需 Python 或 NodeJS 环境 |
+| **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用                       |
+| **多种集成方式** | Agent Skill、CLI、MCP —— 选择适合你的方式                    |
+| **脚本即代码** | 可复用、可调试、可迭代，支持参数化和插件化                              |
+
+### 技术特点
+
+- **命名管道通信**：跨平台、无端口占用、基于项目名称自动发现
+- **脚本语法兼容 C#**：LLM 可直接生成，无需学习新语法
+- **内置安全检查**：沙箱执行，防止危险操作
+- **Unity 内置调试器**：在 Unity Editor 中实时调试脚本
 
 ## 使用方式
 
-提供多种使用方式：
-
 ### Agent Skill（推荐）
 
-**UnityUse Skill** 供 AI Agent 直接使用，无需 MCP 配置：
+最简单的集成方式——无需任何配置：
 
 ```
 NovaUnityUseSkill/
@@ -67,7 +78,7 @@ AI Agent ──[MCP/stdio]──> MCP Server ──[命名管道]──> UnityUs
 ### 前置条件
 
 - Unity 2021.3 或更高版本
-- .NET 8.0 SDK
+- .NET 8.0 SDK（仅构建时需要）
 
 ### 安装
 
@@ -99,7 +110,7 @@ cd UnityUseCli && dotnet run -- scan
 
 应能看到当前打开的 Unity 项目。发布后的可执行文件名为 `UnityUse`。
 
-## 可用工具
+## 核心工具
 
 | 工具 | CLI | MCP | 说明 |
 |------|:---:|:---:|------|
@@ -110,20 +121,15 @@ cd UnityUseCli && dotnet run -- scan
 | `list_hierarchy` | ✓ | ✓ | 列举场景层级 |
 | `get_object` | ✓ | ✓ | 获取 GameObject 详细属性 |
 | `find_objects` | ✓ | ✓ | 搜索场景物体 |
-| `execute_script` | ✓ | ✓ | 执行脚本（核心） |
+| `execute_script` | ✓ | ✓ | **执行脚本（核心）** |
 | `list_addons` | ✓ | ✓ | 列出可用的 Addon 脚本 |
 | `get_logs` | ✓ | ✓ | 获取 Unity Console 日志 |
 
 完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)，脚本语法请参阅 [Docs/ScriptLanguage.md](Docs/ScriptLanguage.md)。
 
-## 脚本执行器
+## 脚本执行：一个工具，无限可能
 
-AI Agent 通过 `execute_script` 执行简化的 C# 脚本操作 Unity：
-
-**工作流：**
-1. AI 创建临时脚本文件（如 `Temp/xxx.ucmd`）
-2. 调用 `execute_script(script_path: "Temp/xxx.ucmd", delete_on_success: true)`
-3. 执行成功后自动清理临时文件
+`execute_script` 是 UnityUse 的核心。通过 C# 风格脚本，你可以完成任何 Unity 操作：
 
 ### 示例
 
@@ -139,12 +145,18 @@ cube.AddComponent<Rigidbody>();
 var renderer = cube.GetComponent<MeshRenderer>();
 renderer.material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Red.mat");
 
-// 控制流
+// 批量创建
 for (var i = 0; i < 10; i++) {
     var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
     sphere.transform.position = new Vector3(i * 2, 0, 0);
 }
 ```
+
+### 工作流
+
+1. AI 创建临时脚本文件（如 `Temp/xxx.ucmd`）
+2. 调用 `execute_script(script_path: "Temp/xxx.ucmd", delete_on_success: true)`
+3. 执行成功后自动清理临时文件
 
 ## 插件系统
 
@@ -204,6 +216,7 @@ dotnet test
 ## 文档
 
 - [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
+- [架构设计](Docs/ARCHITECTURE.md) - 系统架构说明
 - [工具说明](Docs/Tools.md) - 工具参考
 - [脚本语言](Docs/ScriptLanguage.md) - UCMD 脚本语法
 - [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
