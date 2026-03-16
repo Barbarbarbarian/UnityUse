@@ -247,10 +247,10 @@ namespace UnityUse.ScriptExecutor
                     return ToInt(left) % ToInt(right);
 
                 case TokenType.EqualEqual:
-                    return Equals(left, right);
+                    return UnityEquals(left, right);
 
                 case TokenType.BangEqual:
-                    return !Equals(left, right);
+                    return !UnityEquals(left, right);
 
                 case TokenType.Less:
                     return ToFloat(left) < ToFloat(right);
@@ -436,6 +436,13 @@ namespace UnityUse.ScriptExecutor
                             {
                                 throw new ScriptRuntimeException(0, 0, "Object creation limit exceeded");
                             }
+#if UNITY_EDITOR
+                            // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
+                            if (!Application.isPlaying)
+                            {
+                                return UnityEditor.Undo.AddComponent(go, type);
+                            }
+#endif
                             return go.AddComponent(type);
                         }
                     }
@@ -529,6 +536,13 @@ namespace UnityUse.ScriptExecutor
                             {
                                 throw new ScriptRuntimeException(0, 0, "Object creation limit exceeded");
                             }
+#if UNITY_EDITOR
+                            // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
+                            if (!Application.isPlaying)
+                            {
+                                return UnityEditor.Undo.AddComponent(comp.gameObject, type);
+                            }
+#endif
                             return comp.gameObject.AddComponent(type);
                         }
                     }
@@ -702,12 +716,54 @@ namespace UnityUse.ScriptExecutor
 
         protected bool IsTruthy(object value)
         {
+            // Unity 对象需要使用特殊的 null 检查
+            if (value is UnityEngine.Object unityObj)
+            {
+                return unityObj != null;
+            }
             if (value == null) return false;
             if (value is bool b) return b;
             if (value is int i) return i != 0;
             if (value is float f) return f != 0;
             if (value is string s) return !string.IsNullOrEmpty(s);
             return true;
+        }
+
+        /// <summary>
+        /// Unity 对象的相等性比较，处理 Unity 的特殊 null 检查逻辑
+        /// </summary>
+        private bool UnityEquals(object left, object right)
+        {
+            // 两者都是 null（包括 Unity 的"假 null"）
+            if (left is UnityEngine.Object leftUnity && right is UnityEngine.Object rightUnity)
+            {
+                // 使用 Unity 的 == 运算符
+                return leftUnity == rightUnity;
+            }
+
+            // 左边是 Unity 对象，右边是 null
+            if (left is UnityEngine.Object leftObj)
+            {
+                // 使用 Unity 的 == 运算符处理 null 比较
+                if (right == null)
+                {
+                    return leftObj == null;
+                }
+                return leftObj == right as UnityEngine.Object;
+            }
+
+            // 右边是 Unity 对象，左边是 null
+            if (right is UnityEngine.Object rightObj)
+            {
+                if (left == null)
+                {
+                    return rightObj == null;
+                }
+                return rightObj == left as UnityEngine.Object;
+            }
+
+            // 非 Unity 对象使用标准比较
+            return Equals(left, right);
         }
 
         protected int ToInt(object value)
