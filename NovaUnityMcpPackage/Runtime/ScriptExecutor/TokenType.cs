@@ -27,6 +27,7 @@ namespace UnityUse.ScriptExecutor
         While,          // while
         New,            // new
         In,             // in (foreach)
+        As,             // as (类型转换)
         Break,          // break
         Continue,       // continue
         Return,         // return
@@ -94,6 +95,7 @@ namespace UnityUse.ScriptExecutor
                 { "while", TokenType.While },
                 { "new", TokenType.New },
                 { "in", TokenType.In },
+                { "as", TokenType.As },
                 { "break", TokenType.Break },
                 { "continue", TokenType.Continue },
                 { "return", TokenType.Return },

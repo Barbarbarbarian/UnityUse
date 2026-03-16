@@ -675,11 +675,11 @@ namespace UnityUse.ScriptExecutor
 
         private Expression ParseAndExpression()
         {
-            var left = ParseEqualityExpression();
+            var left = ParseAsExpression();
 
             while (Match(TokenType.AmpersandAmpersand))
             {
-                var right = ParseEqualityExpression();
+                var right = ParseAsExpression();
                 left = new BinaryExpression
                 {
                     Line = Previous().Line,
@@ -691,6 +691,33 @@ namespace UnityUse.ScriptExecutor
             }
 
             return left;
+        }
+
+        /// <summary>
+        /// 解析 as 类型转换表达式 (expr as TypeName)
+        /// </summary>
+        private Expression ParseAsExpression()
+        {
+            var expr = ParseEqualityExpression();
+
+            while (Match(TokenType.As))
+            {
+                if (!Check(TokenType.Identifier))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected type name after 'as'");
+                }
+                var typeName = Advance().Value;
+                expr = new AsExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Expression = expr,
+                    TypeName = typeName
+                };
+            }
+
+            return expr;
         }
 
         private Expression ParseEqualityExpression()

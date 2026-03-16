@@ -239,6 +239,24 @@ namespace UnityUse.ScriptExecutor.Ast
     }
 
     /// <summary>
+    /// as 类型转换表达式 (expr as TypeName)
+    /// </summary>
+    public class AsExpression : Expression
+    {
+        /// <summary>
+        /// 要转换的表达式
+        /// </summary>
+        public Expression Expression { get; set; }
+
+        /// <summary>
+        /// 目标类型名
+        /// </summary>
+        public string TypeName { get; set; }
+
+        public override string ToString() => $"As({Expression} as {TypeName})";
+    }
+
+    /// <summary>
     /// 数组字面量表达式 [a, b, c]
     /// </summary>
     public class ArrayLiteralExpression : Expression

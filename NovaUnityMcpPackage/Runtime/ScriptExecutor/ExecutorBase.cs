@@ -90,6 +90,9 @@ namespace UnityUse.ScriptExecutor
                 case ConditionalExpression conditional:
                     return EvaluateConditionalExpression(conditional);
 
+                case AsExpression asExpr:
+                    return EvaluateAsExpression(asExpr);
+
                 case ArrayLiteralExpression arrayLiteral:
                     return EvaluateArrayLiteral(arrayLiteral);
 
@@ -138,6 +141,33 @@ namespace UnityUse.ScriptExecutor
             {
                 return EvaluateExpression(conditional.FalseExpression);
             }
+        }
+
+        /// <summary>
+        /// 评估 as 类型转换表达式
+        /// </summary>
+        private object EvaluateAsExpression(AsExpression asExpr)
+        {
+            var value = EvaluateExpression(asExpr.Expression);
+
+            if (value == null)
+            {
+                return null;
+            }
+
+            var targetType = ReflectionHelper.ResolveType(asExpr.TypeName);
+            if (targetType == null)
+            {
+                return null;
+            }
+
+            // 如果类型兼容则返回值，否则返回 null
+            if (targetType.IsAssignableFrom(value.GetType()))
+            {
+                return value;
+            }
+
+            return null;
         }
 
         /// <summary>

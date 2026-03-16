@@ -82,7 +82,7 @@ namespace UnityUse.Editor.Tests
         [Test]
         public void Lexer_Tokenizes_Keywords()
         {
-            var lexer = new Lexer("var if else for foreach while in true false null new");
+            var lexer = new Lexer("var if else for foreach while in true false null new as");
             var tokens = lexer.Tokenize();
 
             Assert.AreEqual(TokenType.Var, tokens[0].Type);
@@ -96,6 +96,7 @@ namespace UnityUse.Editor.Tests
             Assert.AreEqual(TokenType.Boolean, tokens[8].Type);
             Assert.AreEqual(TokenType.Null, tokens[9].Type);
             Assert.AreEqual(TokenType.New, tokens[10].Type);
+            Assert.AreEqual(TokenType.As, tokens[11].Type);
         }
 
         [Test]
@@ -522,6 +523,63 @@ namespace UnityUse.Editor.Tests
             Assert.AreEqual(TokenType.Minus, binary2.Operator);
         }
 
+        [Test]
+        public void Parser_Parses_As_Expression()
+        {
+            var parser = new Parser(new Lexer("obj as GameObject").Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            Assert.IsNotNull(exprStmt);
+
+            var asExpr = exprStmt.Expression as AsExpression;
+            Assert.IsNotNull(asExpr, "Should parse as AsExpression");
+
+            var target = asExpr.Expression as IdentifierExpression;
+            Assert.IsNotNull(target);
+            Assert.AreEqual("obj", target.Name);
+            Assert.AreEqual("GameObject", asExpr.TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_As_Expression_With_Method_Call()
+        {
+            // 测试方法调用后跟 as: PrefabUtility.InstantiatePrefab(prefab) as GameObject
+            var parser = new Parser(new Lexer("PrefabUtility.InstantiatePrefab(prefab) as GameObject").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            Assert.IsNotNull(exprStmt);
+
+            var asExpr = exprStmt.Expression as AsExpression;
+            Assert.IsNotNull(asExpr, "Should parse as AsExpression");
+            Assert.AreEqual("GameObject", asExpr.TypeName);
+
+            var methodCall = asExpr.Expression as MethodCallExpression;
+            Assert.IsNotNull(methodCall);
+            Assert.AreEqual("InstantiatePrefab", methodCall.MethodName);
+        }
+
+        [Test]
+        public void Parser_Parses_As_Expression_Precedence()
+        {
+            // 测试优先级: a || b as T 应该解析为 a || (b as T)
+            var parser = new Parser(new Lexer("true || obj as GameObject").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var binary = exprStmt.Expression as BinaryExpression;
+
+            Assert.IsNotNull(binary);
+            Assert.AreEqual(TokenType.PipePipe, binary.Operator);
+
+            // 右边应该是 AsExpression
+            var asExpr = binary.Right as AsExpression;
+            Assert.IsNotNull(asExpr, "Right side should be AsExpression");
+        }
+
         #endregion
 
         #region Executor Tests
@@ -716,6 +774,35 @@ namespace UnityUse.Editor.Tests
         {
             var result = ExecuteScript("var sum = 0; foreach (var n in [1, 2, 3, 4, 5]) { sum = sum + n } sum");
             Assert.AreEqual(15, result);
+        }
+
+        [Test]
+        public void Executor_Evaluates_As_Expression_With_Vector3()
+        {
+            // 测试 as 类型转换: new Vector3(1, 2, 3) as Vector3
+            var result = ExecuteScript("new Vector3(1, 2, 3) as Vector3");
+            Assert.IsNotNull(result);
+
+            var vec = (UnityEngine.Vector3)result;
+            Assert.AreEqual(1f, vec.x, 0.001f);
+            Assert.AreEqual(2f, vec.y, 0.001f);
+            Assert.AreEqual(3f, vec.z, 0.001f);
+        }
+
+        [Test]
+        public void Executor_Evaluates_As_Expression_Type_Mismatch()
+        {
+            // 测试类型不匹配时返回 null
+            var result = ExecuteScript("42 as Vector3");
+            Assert.IsNull(result, "Type mismatch should return null");
+        }
+
+        [Test]
+        public void Executor_Evaluates_As_Expression_With_Null()
+        {
+            // 测试 null as Type 返回 null
+            var result = ExecuteScript("null as GameObject");
+            Assert.IsNull(result);
         }
 
         #endregion
