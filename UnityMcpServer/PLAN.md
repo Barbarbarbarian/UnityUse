@@ -61,7 +61,7 @@
 - [x] 创建 `NamedPipeEnumerator.cs`
   - [x] Windows 平台实现（通过 PowerShell 枚举）
   - [x] Unix 平台实现（扫描 `/tmp`）
-  - [x] 前缀过滤（`unity_mcp_`）
+  - [x] 前缀过滤（`unity_use_`）
 
 ### 2.3 消息协议
 

@@ -127,7 +127,7 @@ public static class ConnectionTools
     public static async Task<string> Scan(string? queryName = null)
     {
         // 枚举命名管道
-        var pipes = NamedPipeEnumerator.ListPipes("unity_mcp_");
+        var pipes = NamedPipeEnumerator.ListPipes("unity_use_");
 
         // 过滤
         if (!string.IsNullOrEmpty(queryName))

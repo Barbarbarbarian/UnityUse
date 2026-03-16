@@ -1,10 +1,12 @@
 {
-  "name": "com.novaunity.mcp",
-  "displayName": "Nova Unity MCP",
+  "name": "com.novaunity.use",
+  "displayName": "Nova Unity Use",
   "version": "0.1.0",
   "unity": "2021.3",
-  "description": "Nova Unity MCP - 脚本驱动的 Unity MCP 实现",
+  "description": "Nova Unity Use - 让 AI Agent 自动操作 Unity",
   "keywords": [
+    "agent",
+    "cli",
     "mcp",
     "ai",
     "automation",
@@ -13,6 +15,8 @@
   "author": {
     "name": "cyberMaestro"
   },
-  "dependencies": {},
+  "dependencies": { 
+    "com.unity.nuget.newtonsoft-json": "3.0.0"
+  },
   "samples": []
 }

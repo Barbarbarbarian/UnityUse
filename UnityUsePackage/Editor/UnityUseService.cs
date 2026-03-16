@@ -8,14 +8,14 @@ using UnityUse.ScriptExecutor;
 namespace UnityUse.Editor
 {
     /// <summary>
-    /// MCP 服务管理器（单例），负责命名管道服务的生命周期管理
+    /// UnityUse 服务管理器（单例），负责命名管道服务的生命周期管理和命令分发
     /// </summary>
-    public class McpService
+    public class UnityUseService
     {
-        private const string LogPrefix = "[UnityMCP]";
+        private const string LogPrefix = "[UnityUse]";
 
-        private static McpService? _instance;
-        public static McpService Instance => _instance ??= new McpService();
+        private static UnityUseService? _instance;
+        public static UnityUseService Instance => _instance ??= new UnityUseService();
 
         /// <summary>
         /// 命名管道名称
@@ -28,7 +28,7 @@ namespace UnityUse.Editor
         public bool IsRunning => _pipeServer?.IsRunning ?? false;
 
         /// <summary>
-        /// MCP Server 是否已连接
+        /// 客户端是否已连接（CLI 或 MCP Server）
         /// </summary>
         public bool IsConnected => _pipeServer?.IsConnected ?? false;
 
@@ -48,7 +48,7 @@ namespace UnityUse.Editor
         public event Action<string>? OnMessageReceived;
         public event Action<string>? OnMessageSent;
 
-        private McpService()
+        private UnityUseService()
         {
             PipeName = GeneratePipeName();
             InitializeCommandHandler();
@@ -67,7 +67,7 @@ namespace UnityUse.Editor
             var safeName = SanitizeName(projectName);
 
             // NamedPipeServerStream 只需要管道名称本身，不需要路径前缀
-            return $"unity_mcp_{safeName}";
+            return $"unity_use_{safeName}";
         }
 
         /// <summary>

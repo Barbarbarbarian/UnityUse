@@ -44,7 +44,7 @@
 {
   "pipes": [
     {
-      "name": "unity_mcp_myproject",
+      "name": "unity_use_myproject",
       "project_name": "MyProject"
     }
   ]
@@ -98,7 +98,7 @@ scan(query: "demo")
 connect()
 
 // 连接到指定项目
-connect(pipe_name: "unity_mcp_myproject")
+connect(pipe_name: "unity_use_myproject")
 ```
 
 ---

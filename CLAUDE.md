@@ -63,8 +63,8 @@ Transmission mode: `PipeTransmissionMode.Byte`
 
 | Platform | Path Format |
 |----------|-------------|
-| Windows | `\\.\pipe\unity_mcp_<project_name>` |
-| Unix | `/tmp/unity_mcp_<project_name>` |
+| Windows | `\\.\pipe\unity_use_<project_name>` |
+| Unix | `/tmp/unity_use_<project_name>` |
 
 ## Adding New Tools
 

@@ -38,7 +38,7 @@ namespace UnityUse.Editor.UI
 
         private void OnEnable()
         {
-            var service = McpService.Instance;
+            var service = UnityUseService.Instance;
             _pipeName = service.PipeName;
             _serviceRunning = service.IsRunning;
             _clientConnected = service.IsConnected;
@@ -57,7 +57,7 @@ namespace UnityUse.Editor.UI
 
         private void OnDisable()
         {
-            var service = McpService.Instance;
+            var service = UnityUseService.Instance;
             service.OnServiceStarted -= OnServiceStarted;
             service.OnServiceStopped -= OnServiceStopped;
             service.OnClientConnected -= OnClientConnected;
@@ -152,13 +152,13 @@ namespace UnityUse.Editor.UI
             GUI.enabled = !_serviceRunning;
             if (GUILayout.Button("启动服务", GUILayout.Height(30)))
             {
-                McpService.Instance.Start();
+                UnityUseService.Instance.Start();
             }
 
             GUI.enabled = _serviceRunning;
             if (GUILayout.Button("停止服务", GUILayout.Height(30)))
             {
-                McpService.Instance.Stop();
+                UnityUseService.Instance.Stop();
             }
 
             GUI.enabled = true;
@@ -170,7 +170,7 @@ namespace UnityUse.Editor.UI
             if (newLogState != _enableCommunicationLogs)
             {
                 _enableCommunicationLogs = newLogState;
-                McpService.Instance.EnableCommunicationLogs = _enableCommunicationLogs;
+                UnityUseService.Instance.EnableCommunicationLogs = _enableCommunicationLogs;
             }
 
             EditorGUILayout.EndHorizontal();

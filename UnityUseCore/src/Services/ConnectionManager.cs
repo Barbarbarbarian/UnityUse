@@ -219,7 +219,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
     private static string ExtractProjectName(string pipeName)
     {
-        const string Prefix = "unity_mcp_";
+        const string Prefix = "unity_use_";
         var name = pipeName;
 
         if (pipeName.StartsWith(@"\\.\pipe\"))

@@ -71,8 +71,8 @@ Nova Unity MCP Package 负责创建和监听命名管道，与 MCP Server 进行
 
 | 平台 | 路径格式 |
 |------|----------|
-| Windows | `\\.\pipe\unity_mcp_<project_name>` |
-| macOS / Linux | `/tmp/unity_mcp_<project_name>` |
+| Windows | `\\.\pipe\unity_use_<project_name>` |
+| macOS / Linux | `/tmp/unity_use_<project_name>` |
 
 ## 优势
 

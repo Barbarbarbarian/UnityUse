@@ -96,9 +96,9 @@ string GeneratePipeName(string projectPath)
 
     // 3. 平台适配
     #if UNITY_EDITOR_WIN
-        return $@"\\.\pipe\unity_mcp_{safeName}";
+        return $@"\\.\pipe\unity_use_{safeName}";
     #else
-        return $"/tmp/unity_mcp_{safeName}";
+        return $"/tmp/unity_use_{safeName}";
     #endif
 }
 ```
@@ -240,7 +240,7 @@ public static class MainThreadDispatcher
 │                                                  │
 │  服务状态:  ● 运行中                              │
 │                                                  │
-│  命名管道:  \\.\pipe\unity_mcp_myproject         │
+│  命名管道:  \\.\pipe\unity_use_myproject         │
 │                                                  │
 │  MCP Server:  ○ 未连接                           │
 │                                                  │
@@ -390,7 +390,7 @@ public void OnMessageReceived(string message)
 所有操作记录到 Unity 控制台，标记 `[UnityMCP]` 前缀：
 
 ```
-[UnityMCP] Named pipe created: \\.\pipe\unity_mcp_myproject
+[UnityMCP] Named pipe created: \\.\pipe\unity_use_myproject
 [UnityMCP] Client connected
 [UnityMCP] Command received: ls
 [UnityMCP] Command executed successfully

@@ -8,7 +8,7 @@ namespace UnityUse.Core.Services;
 /// </summary>
 public static class NamedPipeEnumerator
 {
-    private const string PipePrefix = "unity_mcp_";
+    private const string PipePrefix = "unity_use_";
 
     /// <summary>
     /// 枚举所有 Unity MCP 命名管道
@@ -105,7 +105,7 @@ public static class NamedPipeEnumerator
 
     private static string ExtractProjectName(string pipeName)
     {
-        // 从 "unity_mcp_projectname" 提取 "projectname"
+        // 从 "unity_use_projectname" 提取 "projectname"
         if (pipeName.StartsWith(PipePrefix))
         {
             return pipeName.Substring(PipePrefix.Length);

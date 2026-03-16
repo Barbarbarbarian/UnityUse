@@ -41,7 +41,7 @@ UnityUse scan
 UnityUse pair
 
 # Pair with specific project
-UnityUse pair unity_mcp_myproject
+UnityUse pair unity_use_myproject
 ```
 
 ### 2. Explore Scene

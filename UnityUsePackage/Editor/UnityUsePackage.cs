@@ -16,7 +16,7 @@ namespace UnityUse.Editor
             Debug.Log($"{LogPrefix} Package initializing...");
 
             // 初始化服务
-            var service = McpService.Instance;
+            var service = UnityUseService.Instance;
 
             // 注册 Unity 关闭事件
             EditorApplication.quitting += OnQuitting;
@@ -27,7 +27,7 @@ namespace UnityUse.Editor
         private static void OnQuitting()
         {
             Debug.Log($"{LogPrefix} Unity is quitting, stopping service...");
-            McpService.Instance.Stop();
+            UnityUseService.Instance.Stop();
         }
     }
 }

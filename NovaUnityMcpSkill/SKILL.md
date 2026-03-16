@@ -20,7 +20,7 @@ connect()
 scan()
 
 // 连接到指定项目
-connect(pipe_name: "unity_mcp_myproject")
+connect(pipe_name: "unity_use_myproject")
 ```
 
 ### 2. 探索场景

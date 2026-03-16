@@ -24,7 +24,7 @@ AI Agent --Shell(UnityUse COMMAND ARGS)--> UnityUse(本程序) --Named Pipe--> U
 
 **文件格式**（纯文本，仅保存管道名称）：
 ```
-unity_mcp_MyProject
+unity_use_MyProject
 ```
 
 **选择理由**：
@@ -62,18 +62,18 @@ unity_mcp_MyProject
 # 无参数 - 自动扫描并配对
 UnityUse pair
 # 发现单个实例：
-#   输出: 已发现 Unity 实例：unity_mcp_MyProject，已记录到 .unityuse/connection
+#   输出: 已发现 Unity 实例：unity_use_MyProject，已记录到 .unityuse/connection
 # 发现多个实例：
 #   输出: 发现多个 Unity 实例：
-#         1. unity_mcp_ProjectA
-#         2. unity_mcp_ProjectB
+#         1. unity_use_ProjectA
+#         2. unity_use_ProjectB
 #         请使用 UnityUse pair <管道名> 指定实例
 # 未发现实例：
 #   输出: 未发现可用的 Unity 实例，请确保 Unity 编辑器已打开
 
 # 带参数 - 指定管道名
-UnityUse pair unity_mcp_MyProject
-# 输出: 已指定 Unity 实例：unity_mcp_MyProject
+UnityUse pair unity_use_MyProject
+# 输出: 已指定 Unity 实例：unity_use_MyProject
 ```
 
 ### 其他命令
@@ -100,7 +100,7 @@ UnityUse run <file>                           # 执行脚本文件（批处理�
 # 1. 初始配置（每个项目只需执行一次）
 cd /path/to/unity/project
 UnityUse pair
-# 输出: 已发现 Unity 实例：unity_mcp_MyProject，已记录到 .unityuse/connection
+# 输出: 已发现 Unity 实例：unity_use_MyProject，已记录到 .unityuse/connection
 
 # 2. 执行各种命令（自动使用已配置的连接）
 UnityUse list_hierarchy                         # 列举场景根层级
@@ -110,7 +110,7 @@ UnityUse find_objects Player                    # 搜索场景中的 Player
 
 # 3. 多项目切换
 cd /path/to/another/project
-UnityUse pair unity_mcp_Other                # 为这个项目配置另一个 Unity 实例
+UnityUse pair unity_use_Other                # 为这个项目配置另一个 Unity 实例
 UnityUse list_hierarchy --depth=2
 ```
 
@@ -183,7 +183,7 @@ UnityUse list_hierarchy
 
 # 配置的管道无法连接
 UnityUse list_hierarchy
-# 输出: 错误：无法连接到 Unity 实例 unity_mcp_MyProject，请确保 Unity 编辑器已打开
+# 输出: 错误：无法连接到 Unity 实例 unity_use_MyProject，请确保 Unity 编辑器已打开
 # 退出码: 1
 
 # 命令执行失败
