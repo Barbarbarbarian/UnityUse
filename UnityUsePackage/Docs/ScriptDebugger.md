@@ -2,7 +2,7 @@
 
 ## 概述
 
-Script Debugger 是 Unity MCP Package 内置的脚本调试工具，提供可视化界面用于编写、测试和调试 MCP 脚本。
+Script Debugger 是 Unity Use Package 内置的脚本调试工具，提供可视化界面用于编写、测试和调试 MCP 脚本。
 
 ![Script Debugger 界面](ScriptDebugger.png)
 
@@ -81,7 +81,7 @@ Debug.Log("算术: a=" + a + " b=" + b + " c=" + c + " d=" + d + " e=" + e)
 ### 保存脚本
 点击 **保存** 或 **执行并保存** 将脚本保存到项目目录。
 
-默认保存位置：`Assets/McpScripts/`
+默认保存位置：`Assets/UcmdScripts/`
 
 ## 脚本格式
 
@@ -169,4 +169,4 @@ var child = GameObject.Find("Player/Hand/Weapon")
 ## 相关文档
 
 - [ScriptLanguage.md](ScriptLanguage.md) - 脚本语言完整语法说明
-- [ScriptExecutor/DESIGN.md](../NovaUnityMcpPackage/Docs/ScriptExecutor/DESIGN.md) - 脚本执行器架构设计
+- [ScriptExecutor/DESIGN.md](ScriptExecutor/DESIGN.md) - 脚本执行器架构设计

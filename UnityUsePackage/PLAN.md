@@ -13,7 +13,7 @@
 - [x] 创建 `package.json`
 - [x] 创建目录结构
   ```
-  NovaUnityMcpPackage/
+  UnityUsePackage/
   ├── package.json
   ├── README.md
   └── Editor/

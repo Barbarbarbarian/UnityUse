@@ -1,20 +1,23 @@
-# Nova Unity MCP Package
+# Unity Use Package
 
-Unity 编辑器端包，负责与 MCP Server 进行通信并执行 Unity 操作。
+Unity 编辑器端包，负责与 Unity Use CLI 和 Unity MCP Server 进行通信并执行 Unity 操作。
 
 > **相关文档**
 > - [设计文档](Docs/DESIGN.md) - 详细设计说明
+> - [脚本调试器](Docs/ScriptDebugger.md) - UCMD 脚本调试工具
+> - [脚本语言](Docs/ScriptLanguage.md) - 脚本语法参考
 > - [项目架构](../Docs/ARCHITECTURE.md) - 整体架构概览
 
 ---
 
 ## 功能
 
-- 创建并监听命名管道，等待 MCP Server 连接
-- 接收并执行来自 MCP Server 的命令
+- 创建并监听命名管道，等待 CLI 或 MCP Server 连接
+- 接收并执行来自 CLI 或 MCP Server 的命令
 - 调用 Unity Editor API 操作场景和资产
-- 返回执行结果给 MCP Server
+- 返回执行结果
 - 提供编辑器面板，可视化控制服务状态
+- 内置 UCMD Script Debugger，支持脚本编写、执行和单步调试
 
 ## 安装
 
@@ -33,7 +36,7 @@ Unity 编辑器端包，负责与 MCP Server 进行通信并执行 Unity 操作�
 YourUnityProject/
 ├── Assets/
 ├── Packages/
-│   └── NovaUnityMcpPackage/   <-- 复制到这里
+│   └── UnityUsePackage/   <-- 复制到这里
 └── ProjectSettings/
 ```
 
@@ -45,9 +48,9 @@ YourUnityProject/
 2. 命名管道名称基于项目名称生成
 3. 在 Unity 控制台中可以看到连接状态日志
 
-### MCP Control Panel
+### Control Panel
 
-通过菜单 `Tools > Unity MCP > Control Panel` 打开控制面板：
+通过菜单 `Tools > Unity Use > Control Panel` 打开控制面板：
 
 - **服务状态**：显示命名管道服务是否运行
 - **命名管道名称**：显示当前使用的命名管道路径
@@ -57,7 +60,7 @@ YourUnityProject/
 
 ### 手动操作
 
-通过菜单 `Tools > Unity MCP` 可以：
+通过菜单 `Tools > Unity Use` 可以：
 - 打开控制面板
 - 查看当前命名管道状态
 - 手动重启命名管道服务
@@ -66,30 +69,36 @@ YourUnityProject/
 ## 目录结构
 
 ```
-NovaUnityMcpPackage/
+UnityUsePackage/
 ├── package.json
 ├── README.md
 ├── Docs/
-│   └── DESIGN.md
-└── Editor/
-    ├── UnityMcpPackage.cs       # 包入口
-    ├── McpService.cs            # 服务管理器
-    ├── UI/
-    │   └── McpControlPanel.cs   # 编辑器面板
-    ├── Communication/
-    │   ├── NamedPipeServer.cs   # 命名管道服务
-    │   └── Protocol/            # 消息协议
-    ├── Commands/
-    │   ├── CommandHandler.cs    # 命令处理器
-    │   ├── SceneCommands.cs     # 场景命令
-    │   └── AssetCommands.cs     # 资产命令
-    └── Models/                  # 数据模型
+│   ├── DESIGN.md
+│   ├── ScriptDebugger.md        # 脚本调试器文档
+│   └── ScriptLanguage.md        # 脚本语言参考
+├── Editor/
+│   ├── UnityMcpPackage.cs       # 包入口
+│   ├── McpService.cs            # 服务管理器
+│   ├── UI/
+│   │   ├── ControlPanel.cs      # 控制面板
+│   │   └── ScriptDebuggerWindow.cs  # 脚本调试器窗口
+│   ├── Communication/
+│   │   ├── NamedPipeServer.cs   # 命名管道服务
+│   │   └── Protocol/            # 消息协议
+│   ├── Commands/
+│   │   ├── CommandHandler.cs    # 命令处理器
+│   │   ├── SceneCommands.cs     # 场景命令
+│   │   └── ScriptCommands.cs    # 脚本命令
+│   └── Models/                  # 数据模型
+└── Runtime/
+    └── ScriptExecutor/          # 脚本执行器
 ```
 
 ## 兼容性
 
 - Unity 2021.3 或更高版本
 - 支持 Windows、macOS、Linux
+- **依赖**：需要 Newtonsoft.Json（可通过 Package Manager 安装 `com.unity.nuget.newtonsoft-json`）
 
 ## 故障排除
 

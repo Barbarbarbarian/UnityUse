@@ -379,7 +379,7 @@ class ScriptError
 ## 文件结构
 
 ```
-NovaUnityMcpPackage/Runtime/ScriptExecutor/
+UnityUsePackage/Runtime/ScriptExecutor/
 ├── Lexer.cs                    # 词法分析器
 ├── Parser.cs                   # 语法分析器
 ├── Executor.cs                 # 执行引擎
