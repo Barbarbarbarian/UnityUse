@@ -9,6 +9,7 @@ public class ListAddonsCommand : UnityCommandBase
 {
     public ListAddonsCommand() : base(
         name: "list_addons",
+        alias: "addons",
         description: "List available UCMD addons",
         usage: "list_addons [dir]",
         detailDescription: @"List available UCMD addon scripts.

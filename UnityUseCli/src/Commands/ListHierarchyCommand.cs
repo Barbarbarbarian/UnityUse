@@ -10,6 +10,7 @@ public class ListHierarchyCommand : UnityCommandBase
 {
     public ListHierarchyCommand() : base(
         name: "list_hierarchy",
+        alias: "lh",
         description: "List scene hierarchy",
         usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|false]",
         detailDescription: @"List scene hierarchy as a tree structure.

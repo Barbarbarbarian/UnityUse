@@ -10,6 +10,7 @@ public class FindObjectsCommand : UnityCommandBase
 {
     public FindObjectsCommand() : base(
         name: "find_objects",
+        alias: "find",
         description: "Search scene objects",
         usage: "find_objects <query> [--include-inactive] [--max-results=N]",
         detailDescription: @"Search scene objects by name.

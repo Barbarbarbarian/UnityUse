@@ -10,6 +10,7 @@ public class GetObjectCommand : UnityCommandBase
 {
     public GetObjectCommand() : base(
         name: "get_object",
+        alias: "go",
         description: "Get detailed info for a scene object",
         usage: "get_object <path>",
         detailDescription: @"Get detailed information for a scene object.

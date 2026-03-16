@@ -17,8 +17,8 @@ public abstract class UnityCommandBase : Command
     };
 
     protected UnityCommandBase(string name, string description, string usage,
-        Func<string[], bool> validator, Action<string[]> action, string? detailDescription = null)
-        : base(name, description, usage, validator, action, detailDescription)
+        Func<string[], bool> validator, Action<string[]> action, string? detailDescription = null, string? alias = null)
+        : base(name, description, usage, validator, action, detailDescription, alias)
     {
     }
 

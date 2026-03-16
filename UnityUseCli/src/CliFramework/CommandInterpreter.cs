@@ -57,6 +57,10 @@
         public void AddCommand(Command cmd)
         {
             _commands.Add(cmd.Name, cmd);
+            if (!string.IsNullOrEmpty(cmd.Alias))
+            {
+                _commands.Add(cmd.Alias, cmd);
+            }
         }
 
         public bool Execute(string input)
@@ -105,15 +109,25 @@
             if (parameters.Length == 0)
             {
                 OnOutput?.Invoke("Available commands:");
-                foreach (var cmd in _commands.Values)
+                var seenCommands = new HashSet<Command>();
+                foreach (var kvp in _commands)
                 {
-                    OnOutput?.Invoke($"  {cmd.Name.PadRight(10)} {cmd.Description}");
+                    var cmd = kvp.Value;
+                    if (seenCommands.Add(cmd))
+                    {
+                        var aliasText = cmd.Alias != null ? $" ({cmd.Alias})" : "";
+                        OnOutput?.Invoke($"  {cmd.Name.PadRight(10)}{aliasText.PadRight(10)} {cmd.Description}");
+                    }
                 }
                 OnOutput?.Invoke("\nType 'help <command>' for details");
             }
             else if (_commands.TryGetValue(parameters[0], out Command cmd))
             {
                 OnOutput?.Invoke($"Command: {cmd.Name}");
+                if (cmd.Alias != null)
+                {
+                    OnOutput?.Invoke($"Alias: {cmd.Alias}");
+                }
                 OnOutput?.Invoke($"Description: {cmd.Description}");
                 OnOutput?.Invoke($"Usage: {cmd.Usage}");
                 if (cmd.DetailDescription != null)

@@ -10,6 +10,7 @@ public class GetLogsCommand : UnityCommandBase
 {
     public GetLogsCommand() : base(
         name: "get_logs",
+        alias: "logs",
         description: "Get Unity Console logs",
         usage: "get_logs [--count=N] [--level=LEVEL]",
         detailDescription: @"Get Unity Console logs.

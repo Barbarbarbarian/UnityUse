@@ -10,6 +10,7 @@ public class ExecuteScriptCommand : UnityCommandBase
 {
     public ExecuteScriptCommand() : base(
         name: "execute_script",
+        alias:"exec",
         description: "Execute C# style scripts to operate on Unity instance",
         usage: "execute_script <script_path> [--context <path>] [--args <json>] [--delete-on-success]",
         detailDescription: @"Execute C# style scripts to operate Unity instance.

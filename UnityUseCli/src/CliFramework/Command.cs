@@ -3,6 +3,7 @@
     public class Command
     {
         public string Name { get; }
+		public string? Alias { get; }
         public string Description { get; }
         public string Usage { get; }
         public string? DetailDescription { get; }
@@ -12,7 +13,7 @@
 
         public Command(string name, string description, string usage,
             Func<string[], bool> validator, Action<string[]> action,
-            string? detailDescription = null)
+            string? detailDescription = null, string? alias = null)
         {
             Name = name;
             Description = description;
@@ -20,6 +21,7 @@
             Validate = validator;
             Execute = action;
             DetailDescription = detailDescription;
+            Alias = alias;
         }
     }
 }
