@@ -55,13 +55,26 @@ public class ConnectionManager : IConnectionManager, IDisposable
     {
         lock (_lock)
         {
+            // 检查连接状态，如果管道已断开则自动清理
             if (State != ConnectionState.Disconnected)
             {
-                return new ConnectResult
+                // 管道实际已断开，自动清理后允许重连
+                if (_pipe == null || !_pipe.IsConnected)
                 {
-                    Success = false,
-                    Error = "Already connected. Disconnect first."
-                };
+                    Logger.Debug("[ConnectionManager] Pipe disconnected, auto-cleanup before reconnect");
+                    try { _pipe?.Dispose(); } catch { }
+                    _pipe = null;
+                    CurrentProject = null;
+                    State = ConnectionState.Disconnected;
+                }
+                else
+                {
+                    return new ConnectResult
+                    {
+                        Success = false,
+                        Error = "Already connected. Disconnect first."
+                    };
+                }
             }
 
             State = ConnectionState.Connecting;
