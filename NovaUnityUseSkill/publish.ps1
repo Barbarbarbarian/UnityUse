@@ -10,16 +10,16 @@ $ErrorActionPreference = "Stop"
 
 $PSScriptRoot 
 
-# 路径定义
+# 路径定义 (使用嵌套 Join-Path 兼容 Windows PowerShell 5.1)
 $RepoRoot = Split-Path $PSScriptRoot
 $SkillRoot = $PSScriptRoot
 $TemplateDir = Join-Path $SkillRoot "Template"
-$PlatformDir = Join-Path $SkillRoot "Publish" $Platform
+$PlatformDir = Join-Path (Join-Path $SkillRoot "Publish") $Platform
 $UnityUseDir = Join-Path $PlatformDir "unity-use"
 $BinDir = Join-Path $UnityUseDir "bin"
 $ReferenceDir = Join-Path $UnityUseDir "references"
 $CliProjectDir = Join-Path $RepoRoot "UnityUseCli"
-$ScriptLangDoc = Join-Path $RepoRoot "Docs" "ScriptLanguage.md"
+$ScriptLangDoc = Join-Path (Join-Path $RepoRoot "Docs") "ScriptLanguage.md"
 
 Write-Host "=== UnityUse Skill Publisher ===" -ForegroundColor Cyan
 Write-Host "Platform: $Platform" -ForegroundColor Gray

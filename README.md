@@ -33,6 +33,15 @@ NovaUnityUseSkill/
             └── references/    # 参考文档
 ```
 
+**发布：**
+```powershell
+# 构建 Skill 发布包（默认 win-x64）
+./NovaUnityUseSkill/publish.ps1
+
+# 指定其他平台
+./NovaUnityUseSkill/publish.ps1 -Platform linux-x64
+```
+
 **使用方法：**
 1. 将 `NovaUnityUseSkill/Publish/<platform>/unity-use/` 目录配置到 AI Agent 的 skills 目录
 2. AI Agent 自动识别并使用 UnityUse CLI 控制 Unity
