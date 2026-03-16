@@ -23,6 +23,9 @@
 - [脚本执行](#脚本执行)
   - [execute_script](#execute_script)
   - [list_addons](#list_addons)
+- [帮助文档](#帮助文档)
+  - [workflow](#workflow)
+  - [script_ref](#script_ref)
 
 ---
 
@@ -499,4 +502,68 @@ return newGo;
     }
   ]
 }
+```
+
+---
+
+## 帮助文档
+
+### workflow
+
+获取 UnityUse MCP 的工作流程指南。当 AI Agent 不知道如何开始使用这个 MCP 时，调用此工具获取详细的使用流程说明。
+
+#### 参数
+
+无
+
+#### 返回
+
+Markdown 格式的工作流程指南，包含：
+- 快速开始步骤
+- 典型工作流程（场景探索、脚本执行、临时脚本）
+- 路径格式说明
+- 常见操作脚本示例
+- 注意事项
+
+#### 示例
+
+```
+workflow()
+```
+
+---
+
+### script_ref
+
+获取 UCMD 脚本语言参考文档。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `section` | string | 否 | 指定要获取的章节。不指定则返回完整参考 |
+
+#### 可用章节
+
+| 章节值 | 说明 |
+|--------|------|
+| `basic` | 基础语法（变量、运算符、成员访问等） |
+| `types` | 数据类型（基本类型、数组、Unity 类型） |
+| `control` | 控制流（条件语句、循环） |
+| `builtin` | 内置功能（内置变量、内置函数、常用 Unity API） |
+| `proputils` | PropUtils 属性工具（序列化字段访问） |
+| `safety` | 安全限制（禁止的操作、语言限制） |
+| `addon` | Addon 文件格式（元数据、参数定义） |
+
+#### 示例
+
+```
+// 获取完整参考
+script_ref()
+
+// 获取基础语法章节
+script_ref(section: "basic")
+
+// 获取 PropUtils 使用说明
+script_ref(section: "proputils")
 ```
