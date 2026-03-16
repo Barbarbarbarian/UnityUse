@@ -56,23 +56,23 @@ unity_mcp_MyProject
 
 ## 命令列表
 
-### connect - 连接配置
+### pair - 配对配置
 
 ```bash
-# 无参数 - 自动扫描并连接
-UnityUse connect
+# 无参数 - 自动扫描并配对
+UnityUse pair
 # 发现单个实例：
 #   输出: 已发现 Unity 实例：unity_mcp_MyProject，已记录到 .unityuse/connection
 # 发现多个实例：
 #   输出: 发现多个 Unity 实例：
 #         1. unity_mcp_ProjectA
 #         2. unity_mcp_ProjectB
-#         请使用 UnityUse connect <管道名> 指定实例
+#         请使用 UnityUse pair <管道名> 指定实例
 # 未发现实例：
 #   输出: 未发现可用的 Unity 实例，请确保 Unity 编辑器已打开
 
 # 带参数 - 指定管道名
-UnityUse connect unity_mcp_MyProject
+UnityUse pair unity_mcp_MyProject
 # 输出: 已指定 Unity 实例：unity_mcp_MyProject
 ```
 
@@ -99,7 +99,7 @@ UnityUse run <file>                           # 执行脚本文件（批处理�
 ```bash
 # 1. 初始配置（每个项目只需执行一次）
 cd /path/to/unity/project
-UnityUse connect
+UnityUse pair
 # 输出: 已发现 Unity 实例：unity_mcp_MyProject，已记录到 .unityuse/connection
 
 # 2. 执行各种命令（自动使用已配置的连接）
@@ -110,7 +110,7 @@ UnityUse find_objects Player                    # 搜索场景中的 Player
 
 # 3. 多项目切换
 cd /path/to/another/project
-UnityUse connect unity_mcp_Other                # 为这个项目配置另一个 Unity 实例
+UnityUse pair unity_mcp_Other                # 为这个项目配置另一个 Unity 实例
 UnityUse list_hierarchy --depth=2
 ```
 
@@ -178,7 +178,7 @@ public class MyCommand : Command
 ```bash
 # 未配置连接时执行命令
 UnityUse list_hierarchy
-# 输出: 错误：未配置 Unity 连接。请先运行 UnityUse connect
+# 输出: 错误：未配置 Unity 连接。请先运行 UnityUse pair
 # 退出码: 1
 
 # 配置的管道无法连接

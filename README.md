@@ -155,11 +155,11 @@ AI Agent ──[MCP/stdio]──> MCP Server ──[命名管道]──> Editor 
 # 扫描可用的 Unity 实例
 UnityUse scan
 
-# 连接到指定 Unity 项目
-UnityUse connect "MyProject"
+# 配对到指定 Unity 项目
+UnityUse pair "MyProject"
 
-# 或自动连接到第一个可用项目
-UnityUse connect
+# 或自动配对到第一个可用项目
+UnityUse pair
 
 # 列出场景层级
 UnityUse list_hierarchy
@@ -214,7 +214,7 @@ NovaUnityUseSkill/
 1. 将 `NovaUnityUseSkill/Publish/<platform>/unity-use/` 目录配置到 AI Agent 的 skills 目录
 2. AI Agent 自动识别并使用 UnityUse CLI 控制 Unity
 
-Skill 支持所有 CLI 命令：`scan`, `connect`, `list_hierarchy`, `get_object`, `find_objects`, `execute_script`, `get_logs` 等。
+Skill 支持所有 CLI 命令：`scan`, `pair`, `list_hierarchy`, `get_object`, `find_objects`, `execute_script`, `get_logs` 等。
 
 ## 文档
 

@@ -12,7 +12,7 @@ namespace UnityUse.Cli
             var shell = new ConsoleShell(
                 PRODUCT_NAME,
                 new ScanCommand(),
-                new ConnectCommand(),
+                new PairCommand(),
                 new ListHierarchyCommand(),
                 new GetObjectCommand(),
                 new FindObjectsCommand(),

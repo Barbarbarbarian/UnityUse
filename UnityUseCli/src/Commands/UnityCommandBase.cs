@@ -104,13 +104,13 @@ public abstract class UnityCommandBase : Command
 
         if (pipes.Count == 0)
         {
-            WriteError("No Unity instances found. Run 'connect' command first.");
+            WriteError("No Unity instances found. Run 'pair' command first.");
             return null;
         }
 
         if (pipes.Count > 1)
         {
-            WriteError($"Multiple Unity instances found ({pipes.Count}). Run 'connect' command to select one.");
+            WriteError($"Multiple Unity instances found ({pipes.Count}). Run 'pair' command to select one.");
             return null;
         }
 

@@ -31,17 +31,17 @@ UnityUse help <command>
 
 ## Workflow
 
-### 1. Connect to Unity Editor
+### 1. Pair with Unity Editor
 
 ```bash
 # Scan for available instances
 UnityUse scan
 
-# Auto-connect (when only one instance exists)
-UnityUse connect
+# Auto-pair (when only one instance exists)
+UnityUse pair
 
-# Connect to specific project
-UnityUse connect unity_mcp_myproject
+# Pair with specific project
+UnityUse pair unity_mcp_myproject
 ```
 
 ### 2. Explore Scene
@@ -131,7 +131,7 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | Command | Description |
 |---------|-------------|
 | `scan` | Scan for all available local Unity instances |
-| `connect [pipe_name]` | Connect to a Unity instance |
+| `pair [pipe_name]` | Pair with a Unity instance |
 | `list_hierarchy [path] [--depth=N]` | List scene hierarchy structure |
 | `get_object <path>` | Get detailed info of a scene object |
 | `find_objects <query> [--max-results=N]` | Search scene objects by name |
@@ -237,12 +237,12 @@ UnityUse get_object "Main Camera"
 UnityUse get_object "Player/Weapons/Sword"
 ```
 
-## Auto-Connection
+## Auto-Pairing
 
-If not configured, all commands will auto-attempt connection:
+If not configured, all commands will auto-attempt pairing:
 - Found 0 instances: Prompt user to open Unity
-- Found 1 instance: Auto-connect and save config
-- Found multiple instances: Prompt user to use `connect` command to select
+- Found 1 instance: Auto-pair and save config
+- Found multiple instances: Prompt user to use `pair` command to select
 
 ## Viewing Logs
 
@@ -277,7 +277,7 @@ Scripts **do NOT support** the following operations:
 
 ```
 1. scan                    # Discover available instances
-2. connect                 # Establish connection
+2. pair                    # Establish pairing
 3. list_hierarchy          # Understand scene structure
 4. get_object <path>       # Inspect specific object
 5. execute_script <file>   # Execute operation script

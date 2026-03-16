@@ -4,29 +4,32 @@ using UnityUse.Core.Services;
 namespace UnityUse.Cli.Commands;
 
 /// <summary>
-/// connect command - Connect to Unity Editor and save configuration
+/// pair command - Pair with Unity Editor and save configuration
 /// </summary>
-public class ConnectCommand : UnityCommandBase
+public class PairCommand : UnityCommandBase
 {
-    public ConnectCommand() : base(
-        name: "connect",
-        description: "Connect to Unity Editor",
-        usage: "connect [pipe_name]",
-        detailDescription: @"Connect to a Unity Editor instance via named pipe.
+    public PairCommand() : base(
+        name: "pair",
+        description: "Pair with Unity Editor",
+        usage: "pair [pipe_name]",
+        detailDescription: @"Pair with a Unity Editor instance via named pipe.
 
 Parameters:
-- pipe_name: Optional. The pipe name to connect to (e.g. 'UnityTest', 'MyGame').
-  If not specified, scans for available instances and displays a list.
+- pipe_name: Optional. The pipe name to pair with (e.g. 'UnityTest', 'MyGame').
+  If not specified, scans for available instances:
+  - 0 found: Shows 'not found' message
+  - 1 found: Auto-pairs with the only instance
+  - Multiple found: Lists all instances (use 'pair <pipe_name>' to select)
 
 Examples:
-  connect                 - Scan and select Unity instance
-  connect UnityTest       - Connect to UnityTest instance
-  connect MyGame          - Connect to MyGame instance",
+  pair                 - Auto-pair or list available instances
+  pair UnityTest       - Pair with UnityTest instance
+  pair MyGame          - Pair with MyGame instance",
         validator: args => args.Length <= 1,
-        action: ExecuteConnect)
+        action: ExecutePair)
     { }
 
-    private static void ExecuteConnect(string[] args)
+    private static void ExecutePair(string[] args)
     {
         var pipeName = args.Length > 0 ? args[0] : null;
         ExecuteAsync(pipeName).Wait();
@@ -55,23 +58,23 @@ Examples:
                     Console.WriteLine($"  {i + 1}. {pipes[i].Name} ({pipes[i].ProjectName})");
                 }
 
-                Console.WriteLine("Use 'connect <pipe_name>' to specify an instance.");
+                Console.WriteLine("Use 'pair <pipe_name>' to specify an instance.");
                 return;
             }
 
-            // Auto-connect to the only instance
+            // Auto-pair to the only instance
             pipeName = pipes[0].Name;
-            Console.WriteLine($"Auto-connecting to: {pipes[0].ProjectName}");
+            Console.WriteLine($"Auto-pairing with: {pipes[0].ProjectName}");
         }
 
-        // Connect
+        // Connect to verify
         var result = await connection.ConnectAsync(pipeName);
 
         if (result.Success)
         {
             // Save configuration
             ConfigManager.SaveConnection(pipeName);
-            Console.WriteLine($"Connected to Unity project: {result.ProjectName}");
+            Console.WriteLine($"Paired with Unity project: {result.ProjectName}");
             if (!string.IsNullOrEmpty(result.UnityVersion))
             {
                 Console.WriteLine($"Unity version: {result.UnityVersion}");
@@ -79,7 +82,7 @@ Examples:
         }
         else
         {
-            Console.WriteLine($"Connection failed: {result.Error}");
+            Console.WriteLine($"Pairing failed: {result.Error}");
         }
     }
 }
