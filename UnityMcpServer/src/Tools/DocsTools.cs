@@ -7,7 +7,7 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class DocsTools
 {
-    [McpServerTool, Description("获取 UnityUse MCP 的工作流程指南。当你不知道如何开始使用这个 MCP 时，调用此工具获取详细的使用流程说明。")]
+    [McpServerTool, Description("获取 UnityUse MCP 的工作流程指南。**建议在开始工作前先调用此工具了解使用流程**。当你不知道如何开始使用这个 MCP 时，调用此工具获取详细的使用流程说明。")]
     public string Workflow()
     {
         var workflow = @"
@@ -150,7 +150,7 @@ rb.useGravity = true;
         return workflow.Trim();
     }
 
-    [McpServerTool, Description("获取 UCMD 脚本语言参考。可选参数 section 指定要获取的章节：basic（基础语法）、types（数据类型）、control（控制流）、builtin（内置功能）、safety（安全限制）、proputils（属性工具）、addon（Addon 格式）。不指定则返回完整参考。")]
+    [McpServerTool, Description("获取 UCMD 脚本语言参考。**建议在编写脚本前先调用此工具了解语法规范**。可选参数 section 指定要获取的章节：basic（基础语法）、types（数据类型）、control（控制流）、builtin（内置功能）、safety（安全限制）、proputils（属性工具）、addon（Addon 格式）。不指定则返回完整参考。")]
     public string ScriptRef(string? section = null)
     {
         var sections = new Dictionary<string, string>
