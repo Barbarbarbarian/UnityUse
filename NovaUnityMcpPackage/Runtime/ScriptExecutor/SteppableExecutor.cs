@@ -96,13 +96,11 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 可单步执行的执行器
     /// </summary>
-    public class SteppableExecutor
+    public class SteppableExecutor : ExecutorBase
     {
         private Program _program;
-        private ExecutionContext _context;
         private int _currentIndex;
         private string[] _sourceLines;
-        private Executor _executor;
 
         /// <summary>
         /// 当前执行的语句索引
@@ -180,9 +178,6 @@ namespace UnityUse.ScriptExecutor
 
                 // 注册预定义变量
                 BuiltinFunctions.RegisterVariables(_context);
-
-                // 创建内部执行器
-                _executor = new Executor();
 
                 // 重置索引
                 _currentIndex = 0;
@@ -298,8 +293,6 @@ namespace UnityUse.ScriptExecutor
             _context.CurrentLine = stmt.Line;
             _context.CurrentColumn = stmt.Column;
 
-            // 使用反射调用 Executor 的私有方法
-            // 这里我们直接实现语句执行逻辑（简化版）
             switch (stmt)
             {
                 case VarDeclaration varDecl:
@@ -347,6 +340,12 @@ namespace UnityUse.ScriptExecutor
                     }
                     break;
 
+                case BreakStatement:
+                    throw new BreakException();
+
+                case ContinueStatement:
+                    throw new ContinueException();
+
                 case ReturnStatement returnStmt:
                     object returnValue = null;
                     if (returnStmt.Value != null)
@@ -363,12 +362,6 @@ namespace UnityUse.ScriptExecutor
 
         private void ExecuteVarDeclaration(VarDeclaration stmt)
         {
-            object value = null;
-            if (stmt.Initializer != null)
-            {
-                value = EvaluateExpression(stmt.Initializer);
-            }
-
             // 检查是否在当前作用域重复声明（同级作用域）
             if (_context.IsVariableDeclaredInCurrentScope(stmt.Name))
             {
@@ -383,6 +376,12 @@ namespace UnityUse.ScriptExecutor
                     $"Variable '{stmt.Name}' is already declared in an outer scope and cannot be redeclared.");
             }
 
+            object value = null;
+            if (stmt.Initializer != null)
+            {
+                value = EvaluateExpression(stmt.Initializer);
+            }
+
             _context.DeclareVariable(stmt.Name, value);
         }
 
@@ -390,47 +389,6 @@ namespace UnityUse.ScriptExecutor
         {
             var value = EvaluateExpression(stmt.Value);
             AssignValue(stmt.Target, value);
-        }
-
-        private void AssignValue(Expression target, object value)
-        {
-            switch (target)
-            {
-                case IdentifierExpression ident:
-                    // 变量赋值 - 变量必须已声明
-                    if (_context.SetVariable(ident.Name, value))
-                    {
-                        // 赋值成功
-                    }
-                    else if (_context.BuiltinVariables.ContainsKey(ident.Name))
-                    {
-                        _context.BuiltinVariables[ident.Name] = value;
-                    }
-                    else
-                    {
-                        // 变量未声明，报错
-                        throw new ScriptRuntimeException(ident.Line, ident.Column,
-                            $"Variable '{ident.Name}' is not declared. Use 'var {ident.Name} = ...' to declare it first.");
-                    }
-                    break;
-
-                case MemberAccessExpression memberAccess:
-                    var targetObj = EvaluateExpression(memberAccess.Target);
-                    if (targetObj != null)
-                    {
-                        ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
-                    }
-                    break;
-
-                case IndexerExpression indexer:
-                    var listObj = EvaluateExpression(indexer.Target);
-                    var indexObj = EvaluateExpression(indexer.Index);
-                    if (listObj is System.Collections.IList list && indexObj is int idx)
-                    {
-                        list[idx] = value;
-                    }
-                    break;
-            }
         }
 
         private void ExecuteIfStatement(IfStatement stmt)
@@ -482,6 +440,14 @@ namespace UnityUse.ScriptExecutor
                     {
                         ExecuteSingleStatement(stmt.Body);
                     }
+                    catch (BreakException)
+                    {
+                        break;
+                    }
+                    catch (ContinueException)
+                    {
+                        // 继续执行迭代器
+                    }
                     finally
                     {
                         _context.ExitScope();
@@ -521,6 +487,14 @@ namespace UnityUse.ScriptExecutor
                         _context.DeclareVariable(stmt.VariableName, item);
                         ExecuteSingleStatement(stmt.Body);
                     }
+                    catch (BreakException)
+                    {
+                        break;
+                    }
+                    catch (ContinueException)
+                    {
+                        // 继续下一次迭代
+                    }
                     finally
                     {
                         _context.ExitScope();
@@ -547,6 +521,14 @@ namespace UnityUse.ScriptExecutor
                 {
                     ExecuteSingleStatement(stmt.Body);
                 }
+                catch (BreakException)
+                {
+                    break;
+                }
+                catch (ContinueException)
+                {
+                    // 继续下一次循环
+                }
                 finally
                 {
                     _context.ExitScope();
@@ -556,499 +538,25 @@ namespace UnityUse.ScriptExecutor
 
         #endregion
 
-        #region Expression Evaluation
-
-        private object EvaluateExpression(Expression expr)
-        {
-            if (expr == null) return null;
-
-            switch (expr)
-            {
-                case LiteralExpression literal:
-                    return literal.Value;
-
-                case IdentifierExpression ident:
-                    return ResolveIdentifier(ident.Name);
-
-                case BinaryExpression binary:
-                    return EvaluateBinaryExpression(binary);
-
-                case UnaryExpression unary:
-                    return EvaluateUnaryExpression(unary);
-
-                case IncrementExpression increment:
-                    return EvaluateIncrementExpression(increment);
-
-                case MemberAccessExpression memberAccess:
-                    return EvaluateMemberAccess(memberAccess);
-
-                case MethodCallExpression methodCall:
-                    return EvaluateMethodCall(methodCall);
-
-                case NewObjectExpression newObj:
-                    return EvaluateNewObject(newObj);
-
-                case IndexerExpression indexer:
-                    return EvaluateIndexer(indexer);
-
-                case ParenthesizedExpression paren:
-                    return EvaluateExpression(paren.Expression);
-
-                case ConditionalExpression conditional:
-                    var condition = EvaluateExpression(conditional.Condition);
-                    return IsTruthy(condition)
-                        ? EvaluateExpression(conditional.TrueExpression)
-                        : EvaluateExpression(conditional.FalseExpression);
-
-                case ArrayLiteralExpression arrayLiteral:
-                    var list = new List<object>();
-                    foreach (var element in arrayLiteral.Elements)
-                    {
-                        list.Add(EvaluateExpression(element));
-                    }
-                    return list;
-            }
-
-            return null;
-        }
-
-        private object ResolveIdentifier(string name)
-        {
-            // 1. 用户变量（从当前作用域向上查找）
-            if (_context.TryGetVariable(name, out var value))
-                return value;
-
-            // 2. 预定义变量
-            if (_context.BuiltinVariables.TryGetValue(name, out var builtinValue))
-                return builtinValue;
-
-            // 3. 类型引用
-            var type = ReflectionHelper.ResolveType(name);
-            if (type != null)
-                return new TypeReference(type);
-
-            return null;
-        }
-
-        private object EvaluateBinaryExpression(BinaryExpression binary)
-        {
-            var left = EvaluateExpression(binary.Left);
-
-            // 短路求值
-            switch (binary.Operator)
-            {
-                case TokenType.AmpersandAmpersand:
-                    if (!IsTruthy(left)) return false;
-                    return IsTruthy(EvaluateExpression(binary.Right));
-
-                case TokenType.PipePipe:
-                    if (IsTruthy(left)) return true;
-                    return IsTruthy(EvaluateExpression(binary.Right));
-            }
-
-            var right = EvaluateExpression(binary.Right);
-
-            switch (binary.Operator)
-            {
-                case TokenType.Plus:
-                    if (left is string str1) return str1 + right?.ToString();
-                    if (left is float || right is float) return ToFloat(left) + ToFloat(right);
-                    return ToInt(left) + ToInt(right);
-
-                case TokenType.Minus:
-                    if (left is float || right is float) return ToFloat(left) - ToFloat(right);
-                    return ToInt(left) - ToInt(right);
-
-                case TokenType.Asterisk:
-                    if (left is float || right is float) return ToFloat(left) * ToFloat(right);
-                    return ToInt(left) * ToInt(right);
-
-                case TokenType.Slash:
-                    return ToFloat(left) / ToFloat(right);
-
-                case TokenType.Percent:
-                    return ToInt(left) % ToInt(right);
-
-                case TokenType.EqualEqual:
-                    return Equals(left, right);
-
-                case TokenType.BangEqual:
-                    return !Equals(left, right);
-
-                case TokenType.Less:
-                    return ToFloat(left) < ToFloat(right);
-
-                case TokenType.LessEqual:
-                    return ToFloat(left) <= ToFloat(right);
-
-                case TokenType.Greater:
-                    return ToFloat(left) > ToFloat(right);
-
-                case TokenType.GreaterEqual:
-                    return ToFloat(left) >= ToFloat(right);
-            }
-
-            return null;
-        }
-
-        private object EvaluateUnaryExpression(UnaryExpression unary)
-        {
-            var operand = EvaluateExpression(unary.Operand);
-
-            switch (unary.Operator)
-            {
-                case TokenType.Minus:
-                    if (operand is float f) return -f;
-                    if (operand is int i) return -i;
-                    return -ToFloat(operand);
-
-                case TokenType.Bang:
-                    return !IsTruthy(operand);
-            }
-
-            return operand;
-        }
-
-        private object EvaluateIncrementExpression(IncrementExpression increment)
-        {
-            var currentValue = EvaluateExpression(increment.Operand);
-            var isFloat = currentValue is float;
-            var currentNum = isFloat ? (float)currentValue : ToInt(currentValue);
-
-            object newValue;
-            if (increment.Operator == TokenType.PlusPlus)
-            {
-                newValue = isFloat ? currentNum + 1f : (object)(ToInt(currentValue) + 1);
-            }
-            else
-            {
-                newValue = isFloat ? currentNum - 1f : (object)(ToInt(currentValue) - 1);
-            }
-
-            AssignValue(increment.Operand, newValue);
-            return increment.IsPrefix ? newValue : currentValue;
-        }
-
-        private object EvaluateMemberAccess(MemberAccessExpression memberAccess)
-        {
-            var target = EvaluateExpression(memberAccess.Target);
-
-            if (target == null) return null;
-
-            if (target is TypeReference typeRef)
-            {
-                var prop = typeRef.Type.GetProperty(memberAccess.MemberName,
-                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-                if (prop != null) return prop.GetValue(null);
-
-                var field = typeRef.Type.GetField(memberAccess.MemberName,
-                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
-                if (field != null) return field.GetValue(null);
-
-                return new StaticMemberReference(typeRef.Type, memberAccess.MemberName);
-            }
-
-            if (target is StaticMemberReference staticRef)
-            {
-                var nestedType = ReflectionHelper.ResolveType($"{staticRef.Type.Name}.{memberAccess.MemberName}");
-                if (nestedType != null) return new TypeReference(nestedType);
-            }
-
-            return ReflectionHelper.GetProperty(target, memberAccess.MemberName);
-        }
-
-        private object EvaluateMethodCall(MethodCallExpression methodCall)
-        {
-            var args = new object[methodCall.Arguments.Count];
-            for (int i = 0; i < methodCall.Arguments.Count; i++)
-            {
-                args[i] = EvaluateExpression(methodCall.Arguments[i]);
-            }
-
-            object target = null;
-
-            if (methodCall.Target != null)
-            {
-                target = EvaluateExpression(methodCall.Target);
-            }
-
-            // 全局方法
-            if (target == null)
-            {
-                var globalResult = BuiltinFunctions.InvokeGlobalMethod(_context, methodCall.MethodName, args, methodCall.TypeArgument);
-                if (globalResult != null) return globalResult;
-            }
-
-            // 静态方法
-            if (target is TypeReference typeRef)
-            {
-                return BuiltinFunctions.InvokeStaticMethod(typeRef.Type.Name, methodCall.MethodName, args, methodCall.TypeArgument);
-            }
-
-            if (target is StaticMemberReference staticRef)
-            {
-                return BuiltinFunctions.InvokeStaticMethod(staticRef.Type.Name, methodCall.MethodName, args, methodCall.TypeArgument);
-            }
-
-            // 实例方法
-            if (target != null)
-            {
-                if (target is UnityEngine.GameObject go)
-                {
-                    return InvokeGameObjectMethod(go, methodCall.MethodName, args, methodCall.TypeArgument);
-                }
-
-                if (target is UnityEngine.Component comp)
-                {
-                    return InvokeComponentMethod(comp, methodCall.MethodName, args, methodCall.TypeArgument);
-                }
-
-                return ReflectionHelper.InvokeMethod(target, methodCall.MethodName, args, methodCall.TypeArgument);
-            }
-
-            return null;
-        }
-
-        private object InvokeGameObjectMethod(UnityEngine.GameObject go, string methodName, object[] args, string typeArgument)
-        {
-            switch (methodName)
-            {
-                case "SetActive":
-                    if (args.Length > 0 && args[0] is bool active)
-                        go.SetActive(active);
-                    return null;
-
-                case "AddComponent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null && typeof(UnityEngine.Component).IsAssignableFrom(type))
-                        {
-                            if (_context.CheckObjectCreateLimit())
-                                throw new ScriptRuntimeException(0, 0, "Object creation limit exceeded");
-                            return go.AddComponent(type);
-                        }
-                    }
-                    return null;
-
-                case "GetComponent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null) return go.GetComponent(type);
-                    }
-                    return null;
-
-                case "Find":
-                    if (args.Length > 0 && args[0] is string name)
-                        return go.transform.Find(name)?.gameObject;
-                    return null;
-            }
-
-            return ReflectionHelper.InvokeMethod(go, methodName, args, typeArgument);
-        }
-
-        private object InvokeComponentMethod(UnityEngine.Component comp, string methodName, object[] args, string typeArgument)
-        {
-            switch (methodName)
-            {
-                case "GetComponent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null) return comp.GetComponent(type);
-                    }
-                    return null;
-
-                case "AddComponent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null && typeof(UnityEngine.Component).IsAssignableFrom(type))
-                        {
-                            if (_context.CheckObjectCreateLimit())
-                                throw new ScriptRuntimeException(0, 0, "Object creation limit exceeded");
-                            return comp.gameObject.AddComponent(type);
-                        }
-                    }
-                    return null;
-            }
-
-            return ReflectionHelper.InvokeMethod(comp, methodName, args, typeArgument);
-        }
-
-        private object EvaluateNewObject(NewObjectExpression newObj)
-        {
-            if (_context.CheckObjectCreateLimit())
-                throw new ScriptRuntimeException(newObj.Line, newObj.Column, "Object creation limit exceeded");
-
-            var args = new object[newObj.Arguments.Count];
-            for (int i = 0; i < newObj.Arguments.Count; i++)
-            {
-                args[i] = EvaluateExpression(newObj.Arguments[i]);
-            }
-
-            switch (newObj.TypeName)
-            {
-                case "GameObject":
-                    var go = args.Length > 0 && args[0] is string name
-                        ? new UnityEngine.GameObject(name)
-                        : new UnityEngine.GameObject();
-                    _context.Result.objects.Add(new ScriptObjectInfo
-                    {
-                        name = go.name,
-                        path = GetGameObjectPath(go),
-                        instance_id = go.GetInstanceID()
-                    });
-                    return go;
-
-                case "Vector3":
-                    return new UnityEngine.Vector3(
-                        args.Length > 0 ? ToFloat(args[0]) : 0,
-                        args.Length > 1 ? ToFloat(args[1]) : 0,
-                        args.Length > 2 ? ToFloat(args[2]) : 0);
-
-                case "Vector2":
-                    return new UnityEngine.Vector2(
-                        args.Length > 0 ? ToFloat(args[0]) : 0,
-                        args.Length > 1 ? ToFloat(args[1]) : 0);
-
-                case "Quaternion":
-                    return new UnityEngine.Quaternion(
-                        args.Length > 0 ? ToFloat(args[0]) : 0,
-                        args.Length > 1 ? ToFloat(args[1]) : 0,
-                        args.Length > 2 ? ToFloat(args[2]) : 0,
-                        args.Length > 3 ? ToFloat(args[3]) : 1);
-
-                case "Color":
-                    return new UnityEngine.Color(
-                        args.Length > 0 ? ToFloat(args[0]) : 1,
-                        args.Length > 1 ? ToFloat(args[1]) : 1,
-                        args.Length > 2 ? ToFloat(args[2]) : 1,
-                        args.Length > 3 ? ToFloat(args[3]) : 1);
-            }
-
-            var obj = ReflectionHelper.CreateInstance(newObj.TypeName, args);
-
-            if (obj is UnityEngine.GameObject createdGo)
-            {
-                _context.Result.objects.Add(new ScriptObjectInfo
-                {
-                    name = createdGo.name,
-                    path = GetGameObjectPath(createdGo),
-                    instance_id = createdGo.GetInstanceID()
-                });
-            }
-
-            return obj;
-        }
-
-        private object EvaluateIndexer(IndexerExpression indexer)
-        {
-            var target = EvaluateExpression(indexer.Target);
-            var index = EvaluateExpression(indexer.Index);
-
-            if (target == null || index == null) return null;
-
-            if (target is System.Collections.IList list && index is int idx)
-            {
-                return idx >= 0 && idx < list.Count ? list[idx] : null;
-            }
-
-            if (target is System.Collections.IDictionary dict)
-            {
-                return dict.Contains(index) ? dict[index] : null;
-            }
-
-            if (target is string str && index is int strIdx)
-            {
-                return strIdx >= 0 && strIdx < str.Length ? str[strIdx].ToString() : null;
-            }
-
-            return null;
-        }
-
-        #endregion
-
         #region Helpers
-
-        private bool IsTruthy(object value)
-        {
-            if (value == null) return false;
-            if (value is bool b) return b;
-            if (value is int i) return i != 0;
-            if (value is float f) return f != 0;
-            if (value is string s) return !string.IsNullOrEmpty(s);
-            return true;
-        }
-
-        private int ToInt(object value)
-        {
-            if (value is int i) return i;
-            if (value is float f) return (int)f;
-            if (value is bool b) return b ? 1 : 0;
-            return 0;
-        }
-
-        private float ToFloat(object value)
-        {
-            if (value is float f) return f;
-            if (value is int i) return i;
-            if (value is bool b) return b ? 1f : 0f;
-            return 0f;
-        }
-
-        private string GetGameObjectPath(UnityEngine.GameObject go)
-        {
-            if (go == null) return string.Empty;
-
-            var path = go.name;
-            var current = go.transform.parent;
-
-            while (current != null)
-            {
-                path = current.name + "/" + path;
-                current = current.parent;
-            }
-
-            return path;
-        }
 
         private string GetStatementDescription(Statement stmt)
         {
             return stmt switch
             {
                 VarDeclaration v => $"var {v.Name} = ...",
-                Assignment a => $"assignment",
-                ExpressionStatement e => $"expression",
+                Assignment a => "assignment",
+                ExpressionStatement e => "expression",
                 IfStatement i => $"if ({i.Condition})",
-                ForStatement f => $"for loop",
+                ForStatement f => "for loop",
                 ForEachStatement fe => $"foreach ({fe.VariableName})",
                 WhileStatement w => $"while ({w.Condition})",
                 BlockStatement b => $"block ({b.Statements.Count} statements)",
+                BreakStatement => "break",
+                ContinueStatement => "continue",
+                ReturnStatement r => r.Value != null ? "return ..." : "return",
                 _ => stmt.GetType().Name
             };
-        }
-
-        #endregion
-
-        #region Helper Types
-
-        private class TypeReference
-        {
-            public Type Type { get; }
-            public TypeReference(Type type) { Type = type; }
-        }
-
-        private class StaticMemberReference
-        {
-            public Type Type { get; }
-            public string MemberName { get; }
-            public StaticMemberReference(Type type, string memberName)
-            {
-                Type = type;
-                MemberName = memberName;
-            }
         }
 
         #endregion
