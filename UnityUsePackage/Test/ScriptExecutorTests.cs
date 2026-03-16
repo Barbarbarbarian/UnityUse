@@ -582,6 +582,181 @@ namespace UnityUse.Editor.Tests
 
         #endregion
 
+        #region Object Literal Tests
+
+        [Test]
+        public void Parser_Parses_Empty_Object_Literal()
+        {
+            var parser = new Parser(new Lexer("{}").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var objLiteral = exprStmt.Expression as ObjectLiteralExpression;
+
+            Assert.IsNotNull(objLiteral, "Should parse as ObjectLiteralExpression");
+            Assert.AreEqual(0, objLiteral.Properties.Count);
+        }
+
+        [Test]
+        public void Parser_Parses_Object_Literal_WithIdentifierKeys()
+        {
+            var parser = new Parser(new Lexer("{ name: \"Player\", health: 100 }").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var objLiteral = exprStmt.Expression as ObjectLiteralExpression;
+
+            Assert.IsNotNull(objLiteral);
+            Assert.AreEqual(2, objLiteral.Properties.Count);
+            Assert.AreEqual("name", objLiteral.Properties[0].Key);
+            Assert.AreEqual("health", objLiteral.Properties[1].Key);
+        }
+
+        [Test]
+        public void Parser_Parses_Object_Literal_WithStringKeys()
+        {
+            var parser = new Parser(new Lexer("{ \"class\": \"warrior\", \"max-level\": 50 }").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var objLiteral = exprStmt.Expression as ObjectLiteralExpression;
+
+            Assert.IsNotNull(objLiteral);
+            Assert.AreEqual(2, objLiteral.Properties.Count);
+            Assert.AreEqual("class", objLiteral.Properties[0].Key);
+            Assert.AreEqual("max-level", objLiteral.Properties[1].Key);
+        }
+
+        [Test]
+        public void Parser_Parses_Nested_Object_Literal()
+        {
+            var parser = new Parser(new Lexer("{ pos: { x: 0, y: 0 } }").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var outer = exprStmt.Expression as ObjectLiteralExpression;
+
+            Assert.IsNotNull(outer);
+            Assert.AreEqual(1, outer.Properties.Count);
+            Assert.AreEqual("pos", outer.Properties[0].Key);
+
+            var inner = outer.Properties[0].Value as ObjectLiteralExpression;
+            Assert.IsNotNull(inner);
+            Assert.AreEqual(2, inner.Properties.Count);
+        }
+
+        [Test]
+        public void Parser_Parses_Object_Literal_With_Complex_Values()
+        {
+            var parser = new Parser(new Lexer("{ pos: new Vector3(1, 2, 3), items: [1, 2, 3] }").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var objLiteral = exprStmt.Expression as ObjectLiteralExpression;
+
+            Assert.IsNotNull(objLiteral);
+            Assert.AreEqual(2, objLiteral.Properties.Count);
+
+            // First value should be NewObjectExpression
+            Assert.IsInstanceOf<NewObjectExpression>(objLiteral.Properties[0].Value);
+
+            // Second value should be ArrayLiteralExpression
+            Assert.IsInstanceOf<ArrayLiteralExpression>(objLiteral.Properties[1].Value);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Empty_Object_Literal()
+        {
+            var result = ExecuteScript("{}");
+            Assert.IsNotNull(result);
+
+            var dict = result as System.Collections.Generic.Dictionary<string, object>;
+            Assert.IsNotNull(dict);
+            Assert.AreEqual(0, dict.Count);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Object_Literal()
+        {
+            var result = ExecuteScript("{ name: \"Hero\", level: 5, active: true }");
+            Assert.IsNotNull(result);
+
+            var dict = result as System.Collections.Generic.Dictionary<string, object>;
+            Assert.IsNotNull(dict);
+            Assert.AreEqual(3, dict.Count);
+            Assert.AreEqual("Hero", dict["name"]);
+            Assert.AreEqual(5, dict["level"]);
+            Assert.AreEqual(true, dict["active"]);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Object_Literal_WithStringKeys()
+        {
+            var result = ExecuteScript("{ \"class\": \"mage\", \"cast-speed\": 1.5 }");
+            Assert.IsNotNull(result);
+
+            var dict = result as System.Collections.Generic.Dictionary<string, object>;
+            Assert.IsNotNull(dict);
+            Assert.AreEqual("mage", dict["class"]);
+            Assert.AreEqual(1.5f, (float)dict["cast-speed"], 0.001f);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Nested_Object_Literal()
+        {
+            var result = ExecuteScript("{ player: { name: \"Test\", stats: { hp: 100 } } }");
+            Assert.IsNotNull(result);
+
+            var outer = result as System.Collections.Generic.Dictionary<string, object>;
+            Assert.IsNotNull(outer);
+
+            var player = outer["player"] as System.Collections.Generic.Dictionary<string, object>;
+            Assert.IsNotNull(player);
+            Assert.AreEqual("Test", player["name"]);
+
+            var stats = player["stats"] as System.Collections.Generic.Dictionary<string, object>;
+            Assert.IsNotNull(stats);
+            Assert.AreEqual(100, stats["hp"]);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Object_Literal_Access()
+        {
+            var result = ExecuteScript("var config = { x: 10, y: 20 }; config[\"x\"]");
+            Assert.AreEqual(10, result);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Object_Literal_With_Vector3()
+        {
+            var result = ExecuteScript("{ position: new Vector3(1, 2, 3) }");
+            Assert.IsNotNull(result);
+
+            var dict = result as System.Collections.Generic.Dictionary<string, object>;
+            Assert.IsNotNull(dict);
+
+            var vec = (UnityEngine.Vector3)dict["position"];
+            Assert.AreEqual(1f, vec.x, 0.001f);
+            Assert.AreEqual(2f, vec.y, 0.001f);
+            Assert.AreEqual(3f, vec.z, 0.001f);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Object_Literal_With_Array()
+        {
+            var result = ExecuteScript("{ items: [1, 2, 3] }");
+            Assert.IsNotNull(result);
+
+            var dict = result as System.Collections.Generic.Dictionary<string, object>;
+            Assert.IsNotNull(dict);
+
+            var list = dict["items"] as System.Collections.Generic.List<object>;
+            Assert.IsNotNull(list);
+            Assert.AreEqual(3, list.Count);
+        }
+
+        #endregion
+
         #region Executor Tests
 
         [Test]

@@ -22,7 +22,6 @@ UCMD 脚本是一种简化的、命令式的 C# 风格语言，用于在 Unity �
 - **无类定义**：不支持自定义类、结构体、接口
 - **无异常处理**：不支持 try-catch-finally
 - **无 Lambda**：不支持匿名函数和委托
-- **无字典字面量**：不支持 `new() { ["key"] = value }`
 - **仅 var 类型声明**：不支持显式类型声明
 
 ### Non-goals（不做的事情）
@@ -54,6 +53,7 @@ var position = new Vector3(0, 5, 0);
 | 布尔 | `true`, `false` |
 | 空值 | `null` |
 | 数组 | `[1, 2, 3]`, `["a", "b"]` |
+| 对象 | `{ name: "Player", hp: 100 }` |
 
 ### 数组
 
@@ -80,6 +80,34 @@ foreach (var name in names) {
     // ...
 }
 ```
+
+### 对象字面量
+
+对象字面量用于创建键值对结构，常用于传递参数或组织数据。
+
+```csharp
+// 基本用法
+var config = { name: "Player", health: 100, speed: 5.0f };
+
+// 字符串键（用于特殊字符或关键字）
+var data = { "class": "warrior", "max-level": 50 };
+
+// 嵌套结构
+var player = {
+    name: "Hero",
+    position: { x: 0, y: 0, z: 0 },
+    stats: { attack: 10, defense: 5 }
+};
+
+// 访问属性（通过索引器）
+var playerName = config["name"];
+var attack = player["stats"]["attack"];
+```
+
+**注意事项：**
+- 键可以是标识符或字符串
+- 对象字面量在运行时表示为 `Dictionary<string, object>`
+- 访问属性使用索引器语法 `obj["key"]`
 
 ### 运算符
 
@@ -324,11 +352,12 @@ for (var i = 0; i < 3; i++) {
 | 特性 | UCMD 脚本 | C# |
 |------|---------|-----|
 | 类型声明 | 仅 `var` | 支持显式类型 |
-| 字典字面量 | 不支持     | `new() { ["key"] = value }` |
-| Lambda 表达式 | 不支持     | 支持 |
-| 类定义 | 不支持     | 支持 |
-| 异常处理 | 不支持     | `try-catch` |
-| 泛型类型参数 | 仅方法     | 类、方法、接口 |
+| 对象字面量 | `{ key: value }` | 无（使用匿名类型或字典） |
+| 字典初始化 | 不支持 `new() { ["key"] = value }` | 支持 |
+| Lambda 表达式 | 不支持 | 支持 |
+| 类定义 | 不支持 | 支持 |
+| 异常处理 | 不支持 | `try-catch` |
+| 泛型类型参数 | 仅方法 | 类、方法、接口 |
 
 ---
 

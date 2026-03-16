@@ -320,6 +320,25 @@ var rot = new Quaternion(0, 0, 0, 1);
 var color = new Color(1, 0, 0, 1);
 var go = new GameObject(""Name"");
 ```
+
+### 对象字面量
+```csharp
+// 基本用法
+var config = { name: ""Player"", health: 100, speed: 5.0f };
+
+// 字符串键（用于特殊字符或关键字）
+var data = { ""class"": ""warrior"", ""max-level"": 50 };
+
+// 嵌套结构
+var player = {
+    name: ""Hero"",
+    position: { x: 0, y: 0, z: 0 },
+    stats: { attack: 10, defense: 5 }
+};
+
+// 访问（通过索引器）
+var playerName = config[""name""];
+```
 ";
     }
 

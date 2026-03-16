@@ -99,6 +99,9 @@ namespace UnityUse.ScriptExecutor
                 case InterpolatedStringExpression interpolated:
                     return EvaluateInterpolatedString(interpolated);
 
+                case ObjectLiteralExpression objectLiteral:
+                    return EvaluateObjectLiteral(objectLiteral);
+
                 default:
                     return null;
             }
@@ -206,6 +209,20 @@ namespace UnityUse.ScriptExecutor
                 }
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// 评估对象字面量
+        /// </summary>
+        private object EvaluateObjectLiteral(ObjectLiteralExpression objectLiteral)
+        {
+            var dict = new Dictionary<string, object>();
+            foreach (var (key, valueExpr) in objectLiteral.Properties)
+            {
+                var value = EvaluateExpression(valueExpr);
+                dict[key] = value;
+            }
+            return dict;
         }
 
         private object EvaluateBinaryExpression(BinaryExpression binary)
@@ -700,6 +717,10 @@ namespace UnityUse.ScriptExecutor
                         if (listObj is IList list && indexObj is int idx)
                         {
                             list[idx] = value;
+                        }
+                        else if (listObj is IDictionary dict && indexObj is string key)
+                        {
+                            dict[key] = value;
                         }
                     }
                     break;

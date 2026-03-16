@@ -152,7 +152,19 @@ namespace UnityUse.ScriptExecutor
             if (Match(TokenType.Break)) return ParseBreakStatement();
             if (Match(TokenType.Continue)) return ParseContinueStatement();
             if (Match(TokenType.Return)) return ParseReturnStatement();
-            if (Match(TokenType.LeftBrace)) return ParseBlock();
+            if (Check(TokenType.LeftBrace))
+            {
+                // 区分对象字面量和代码块
+                if (IsObjectLiteralStart())
+                {
+                    return ParseExpressionOrAssignmentStatement();
+                }
+                else
+                {
+                    Advance(); // consume LeftBrace
+                    return ParseBlock();
+                }
+            }
 
             return ParseExpressionOrAssignmentStatement();
         }
@@ -200,14 +212,18 @@ namespace UnityUse.ScriptExecutor
             if (Match(TokenType.Equal))
             {
                 var equalLine = Previous().Line;
+
+                // 检查是否是允许跨行的表达式（对象字面量或数组字面量）
+                var allowMultiline = Check(TokenType.LeftBrace) || Check(TokenType.LeftBracket);
+
                 initializer = ParseExpression();
                 // 保存表达式结束位置
                 lastToken = Previous();
                 exprEndLine = lastToken.Line;
                 exprEndColumn = lastToken.Column + lastToken.Value.Length;
 
-                // 检查是否跨行表达式
-                if (exprEndLine != equalLine)
+                // 检查是否跨行表达式（对象和数组字面量除外）
+                if (!allowMultiline && exprEndLine != equalLine)
                 {
                     var equalToken = _tokens[_current - 2]; // '=' token
                     throw new ScriptParseException(equalToken.Line, equalToken.Column + 1,
@@ -558,6 +574,50 @@ namespace UnityUse.ScriptExecutor
             }
 
             return block;
+        }
+
+        /// <summary>
+        /// 检查当前的 { 是否是对象字面量的开始
+        /// 启发式规则：
+        /// - 空对象 {} → 对象字面量
+        /// - { "string": 或 { identifier: 模式 → 对象字面量
+        /// - 否则 → 代码块
+        /// </summary>
+        private bool IsObjectLiteralStart()
+        {
+            // 查看第二个 token
+            var nextIndex = _current + 1;
+            if (nextIndex >= _tokens.Count) return false;
+
+            var next = _tokens[nextIndex];
+
+            // 空对象 {}
+            if (next.Type == TokenType.RightBrace)
+            {
+                return true;
+            }
+
+            // 字符串键 { "key":
+            if (next.Type == TokenType.StringLiteral)
+            {
+                var colonIndex = nextIndex + 1;
+                if (colonIndex < _tokens.Count && _tokens[colonIndex].Type == TokenType.Colon)
+                {
+                    return true;
+                }
+            }
+
+            // 标识符键 { key:
+            if (next.Type == TokenType.Identifier)
+            {
+                var colonIndex = nextIndex + 1;
+                if (colonIndex < _tokens.Count && _tokens[colonIndex].Type == TokenType.Colon)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private BreakStatement ParseBreakStatement()
@@ -1146,6 +1206,12 @@ namespace UnityUse.ScriptExecutor
                 return arrayExpr;
             }
 
+            // 对象字面量 { key: value, key2: value2 }
+            if (Match(TokenType.LeftBrace))
+            {
+                return ParseObjectLiteral();
+            }
+
             // 类型关键字作为静态成员访问（如 string.Format, int.Parse）
             if (Match(TokenType.Int) || Match(TokenType.Float) ||
                 Match(TokenType.StringKeyword) || Match(TokenType.Bool))
@@ -1185,6 +1251,61 @@ namespace UnityUse.ScriptExecutor
 
             throw new ScriptParseException(Peek().Line, Peek().Column,
                 $"Unexpected token: {Peek().Type}");
+        }
+
+        /// <summary>
+        /// 解析对象字面量 { key: value, key2: value2 }
+        /// </summary>
+        private Expression ParseObjectLiteral()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+            var objExpr = new ObjectLiteralExpression
+            {
+                Line = line,
+                Column = column
+            };
+
+            if (!Check(TokenType.RightBrace))
+            {
+                do
+                {
+                    // 解析 key：支持标识符或字符串
+                    string key;
+                    if (Match(TokenType.StringLiteral))
+                    {
+                        key = Previous().Value;
+                    }
+                    else if (Match(TokenType.Identifier))
+                    {
+                        key = Previous().Value;
+                    }
+                    else
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected property name (identifier or string) in object literal");
+                    }
+
+                    // 期望冒号
+                    if (!Match(TokenType.Colon))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected ':' after property name in object literal");
+                    }
+
+                    // 解析值表达式
+                    var value = ParseExpression();
+                    objExpr.Properties.Add((key, value));
+                } while (Match(TokenType.Comma));
+            }
+
+            if (!Match(TokenType.RightBrace))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '}' after object properties");
+            }
+
+            return objExpr;
         }
 
         /// <summary>
