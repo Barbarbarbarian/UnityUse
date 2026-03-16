@@ -6,7 +6,7 @@ using UnityEngine;
 namespace UnityUse.Editor.UI
 {
     /// <summary>
-    /// MCP 控制面板
+    /// UnityUse 控制面板
     /// </summary>
     public class ControlPanel : EditorWindow
     {
@@ -129,7 +129,7 @@ namespace UnityUse.Editor.UI
             EditorGUILayout.BeginHorizontal();
             var connectionColor = _clientConnected ? Color.green : Color.gray;
             DrawStatusIndicator(connectionColor);
-            EditorGUILayout.LabelField(_clientConnected ? "MCP Server 已连接" : "MCP Server 未连接", _statusLabelStyle);
+            EditorGUILayout.LabelField(_clientConnected ? "客户端已连接" : "客户端未连接", _statusLabelStyle);
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.EndVertical();
@@ -231,25 +231,33 @@ namespace UnityUse.Editor.UI
         private void OnClientConnected()
         {
             _clientConnected = true;
-            AddLog("MCP Server 已连接", LogType.Success);
-            Repaint();
+            if (_enableCommunicationLogs)
+            {
+                AddLog("客户端已连接", LogType.Success);
+                Repaint();
+            }
         }
 
         private void OnClientDisconnected()
         {
             _clientConnected = false;
-            AddLog("MCP Server 已断开", LogType.Warning);
-            Repaint();
+            if (_enableCommunicationLogs)
+            {
+                AddLog("客户端已断开", LogType.Warning);
+                Repaint();
+            }
         }
 
         private void OnMessageReceived(string message)
         {
+            if (!_enableCommunicationLogs) return;
             AddLog($"收到: {TruncateMessage(message)}", LogType.Info);
             Repaint();
         }
 
         private void OnMessageSent(string message)
         {
+            if (!_enableCommunicationLogs) return;
             AddLog($"发送: {TruncateMessage(message)}", LogType.Info);
             Repaint();
         }
