@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Nova Unity MCP enables AI Agents to interact with Unity Editor through the Model Context Protocol (MCP). The project consists of four components:
 
 - **UnityMcpServer**: .NET 8.0 MCP Server (C#) - interfaces with AI Agents via stdio
-- **NovaUnityMcpPackage**: Unity Editor plugin (C#) - interfaces with Unity via Editor API
+- **UnityUsePackage**: Unity Editor package (C#) - interfaces with Unity via Editor API, contains UCMD script executor
 - **UnityUseCore**: .NET 8.0 shared library (C#) - common models and services shared between MCP Server and CLI
 - **UnityUseCli**: .NET 8.0 CLI tool (C#) - command-line interface for controlling Unity without MCP
 
@@ -38,7 +38,7 @@ cd UnityUseCli && dotnet run -- scan
 ## Architecture
 
 ```
-AI Agent ──[MCP/stdio]──> UnityMcpServer ──[named pipe]──> NovaUnityMcpPackage ──[Unity API]──> Unity Editor
+AI Agent ──[MCP/stdio]──> UnityMcpServer ──[named pipe]──> UnityUsePackage ──[Unity API]──> Unity Editor
 ```
 
 ### Key Design Decisions
@@ -66,10 +66,33 @@ Transmission mode: `PipeTransmissionMode.Byte`
 | Windows | `\\.\pipe\unity_use_<project_name>` |
 | Unix | `/tmp/unity_use_<project_name>` |
 
+## UCMD Script Executor
+
+The script executor in `UnityUsePackage/Runtime/ScriptExecutor/` interprets UCMD scripts:
+
+```
+Source Code ──[Lexer]──> Tokens ──[Parser]──> AST ──[SafetyChecker]──> AST ──[Executor]──> Result
+```
+
+### Key Components
+
+- **Lexer.cs**: Tokenizes source code
+- **Parser.cs**: Builds AST with expression/statement nodes
+- **SafetyChecker.cs**: Validates no dangerous operations (file, network, process)
+- **Executor.cs / SteppableExecutor.cs**: Interprets AST
+- **ReflectionHelper.cs**: Cached reflection for property/method access
+- **EditorPropertyHelper.cs**: SerializedObject-based property access for Unity objects (supports Undo, [SerializeField] private fields)
+
+### Performance Optimizations
+
+- **Reflection caching**: Property/field/method info cached by `(Type, Name)` key
+- **Pre-cached Unity types**: Common types (GameObject, Transform, Vector3, etc.) preloaded
+- **SerializedObject for Unity objects**: Property access uses Unity's serialization system for Undo support
+
 ## Adding New Tools
 
 1. Create tool class in `UnityMcpServer/src/Tools/` with `[McpServerToolType]` and `[McpServerTool]` attributes
-2. Register corresponding command in `NovaUnityMcpPackage/Editor/McpService.cs` via `_commandHandler.RegisterCommand()`
+2. Register corresponding command in `UnityUsePackage/Editor/McpService.cs` via `_commandHandler.RegisterCommand()`
 3. Implement command handler that returns serializable results
 4. Update `Docs/Tools.md`
 
@@ -105,6 +128,13 @@ CLI commands should maintain parity with MCP tools where applicable.
 - All Unity API calls must go through `MainThreadDispatcher.Dispatch()` when invoked from background threads
 - Pipe server runs in background thread via `Task.Run()`; events are dispatched to main thread
 
+### Script Executor
+
+- Only `var` type declarations supported
+- Expression statements require semicolon (except at EOF or before `}`)
+- Object/array literals can span multiple lines
+- Property access on Unity objects uses SerializedObject for Undo support
+
 ## Plan Documentation Maintenance
 
 **重要规则：每次提交前均需保证文档与代码同步。**
@@ -112,7 +142,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 When starting work on a plan item and after completing it, update the corresponding checkboxes in the plan documents:
 
 - [PLAN.md](PLAN.md) - Main implementation plan
-- [NovaUnityMcpPackage/PLAN.md](NovaUnityMcpPackage/PLAN.md) - Editor Side Package tasks
+- [UnityUsePackage/PLAN.md](UnityUsePackage/PLAN.md) - Unity Package tasks
 - [UnityMcpServer/PLAN.md](UnityMcpServer/PLAN.md) - MCP Server tasks
 
 Mark items as:
@@ -124,8 +154,8 @@ Mark items as:
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
 - [Tools](Docs/Tools.md) - Available MCP tools
 - [Script Language](Docs/ScriptLanguage.md) - Script syntax reference
-- [Script Debugger](Docs/ScriptDebugger.md) - Built-in script debugging tool
 - [Implementation Plan](PLAN.md) - Progress tracking
 - [MCP Server Design](UnityMcpServer/src/Docs/DESIGN.md)
-- [Editor Package Design](NovaUnityMcpPackage/Docs/DESIGN.md)
+- [Editor Package Design](UnityUsePackage/Docs/DESIGN.md)
 - [CLI Design](UnityUseCli/src/DESIGN.md) - CLI tool design and usage
+- [Script Debugger](UnityMcpServer/src/Docs/ScriptDebugger.md) - Built-in script debugging tool
