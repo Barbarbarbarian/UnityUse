@@ -108,6 +108,9 @@ namespace UnityUse.Editor
             // 脚本执行命令
             _commandHandler.RegisterCommand("execute_script", ScriptCommands.ExecuteScript);
 
+            // 截图命令
+            _commandHandler.RegisterCommand("capture_screenshot", ScreenshotCommands.CaptureScreenshot);
+
             // Addon 命令已移至 MCP Server 端
         }
 

@@ -18,6 +18,7 @@ namespace UnityUse.Cli
                 new FindObjectsCommand(),
                 new ExecuteScriptCommand(),
                 new GetLogsCommand(),
+                new CaptureScreenshotCommand(),
                 new ListAddonsCommand()
             );
             shell.ProcessCommandLine(args);

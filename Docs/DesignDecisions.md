@@ -72,7 +72,7 @@ UnityUse 的能力分为四层：
 ### 什么是内置工具
 
 内置工具（Builtin Tools）是指 MCP Server 或 CLI 提供的顶层命令：
-- **共有**：`scan`, `list_hierarchy`, `get_object`, `find_objects`, `get_logs`, `list_addons`, `execute_script`, `capture_screenshot`（计划中）
+- **共有**：`scan`, `list_hierarchy`, `get_object`, `find_objects`, `get_logs`, `list_addons`, `execute_script`, `capture_screenshot`
 - **MCP 特有**：`connect`, `disconnect`, `workflow`, `script_ref`
 - **CLI 特有**：`pair`
 
@@ -306,6 +306,22 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 - 用户无需了解 SerializedObject 细节
 - 自动支持 Undo 和 `[SerializeField]` 私有字段
 - 与普通属性访问语法一致
+
+### 2026-03: capture_screenshot 支持双视图
+
+**问题：** 截图功能应支持 Scene View 和 Game View，如何设计参数？
+
+**决策：**
+- 添加 `view` 参数，可选 `scene`（默认）或 `game`
+- Scene View 支持 `target_path`/`target_instance_id` 参数对准物体
+- Game View 忽略 target 参数，使用 Main Camera 渲染
+- 文件名前缀区分视图类型：`scene_screenshot_` vs `game_screenshot_`
+
+**理由：**
+- Game View 截图适合 UI 调试，能看到实际运行效果
+- Scene View 截图适合编辑器操作，支持相机对准物体
+- 统一工具入口，通过参数区分行为，避免工具膨胀
+- 符合"独立使用"的内置工具标准
 
 ---
 

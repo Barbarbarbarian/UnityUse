@@ -126,6 +126,7 @@ cd UnityUseCli && dotnet run -- scan
 | `execute_script` | ✓ | ✓ | **执行脚本（核心）** |
 | `list_addons` | ✓ | ✓ | 列出可用的 Addon 脚本 |
 | `get_logs` | ✓ | ✓ | 获取 Unity Console 日志 |
+| `capture_screenshot` | ✓ | ✓ | 截取 Scene/Game 视图 |
 | `workflow` | - | ✓ | 获取工作流程指南（AI 自助） |
 | `script_ref` | - | ✓ | 获取脚本语言参考（AI 自助） |
 

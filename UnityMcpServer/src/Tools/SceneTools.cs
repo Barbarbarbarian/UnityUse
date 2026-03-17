@@ -177,4 +177,49 @@ public class SceneTools
             return JsonSerializer.Serialize(errorResponse);
         }
     }
+
+    [McpServerTool, Description("捕捉视图截图。参数 view 指定截图视图（scene 或 game，默认 scene）。target_path/target_instance_id 为目标物体（可选，仅 scene 视图有效）。output_path 为保存路径（可选，默认项目 Temp 目录）。width/height 为截图尺寸（默认 1280x720）。")]
+    public async Task<string> CaptureScreenshot(
+        string? targetPath = null,
+        int? targetInstanceId = null,
+        string? outputPath = null,
+        int width = 1280,
+        int height = 720,
+        string view = "scene")
+    {
+        Logger.Debug($"CaptureScreenshot called, targetPath={targetPath}, targetInstanceId={targetInstanceId}, outputPath={outputPath}, width={width}, height={height}, view={view}");
+
+        if (!_connection.IsConnected)
+        {
+            var errorResponse = new ScreenshotResponse { Success = false, Error = "Not connected to Unity. Use 'connect' first." };
+            return JsonSerializer.Serialize(errorResponse);
+        }
+
+        try
+        {
+            var parameters = new ScreenshotParameters
+            {
+                TargetPath = targetPath,
+                TargetInstanceId = targetInstanceId,
+                OutputPath = outputPath,
+                Width = width,
+                Height = height,
+                View = view
+            };
+
+            var response = await _connection.SendCommandAsync("capture_screenshot", parameters);
+            if (response == null)
+            {
+                return JsonSerializer.Serialize(new ScreenshotResponse { Success = false, Error = "No response from Unity" });
+            }
+
+            return response;
+        }
+        catch (Exception ex)
+        {
+            Logger.Error("CaptureScreenshot failed", ex);
+            var errorResponse = new ScreenshotResponse { Success = false, Error = ex.Message };
+            return JsonSerializer.Serialize(errorResponse);
+        }
+    }
 }
