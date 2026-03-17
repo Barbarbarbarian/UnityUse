@@ -404,7 +404,7 @@ while (count > 0) {
 
 ### 内置工具类
 
-**PropUtils** - 访问组件的序列化字段（包括 [SerializeField] 私有字段）
+**PropUtils** - 访问、修改包括标注为 [SerializeField] 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数
 ```csharp
 PropUtils.SetProperty(component, ""moveSpeed"", 10.0f);
 var speed = PropUtils.GetProperty(component, ""moveSpeed"");
@@ -439,7 +439,7 @@ Destroy(cube);
         return @"
 ## PropUtils - 序列化属性访问
 
-用于访问和修改组件的序列化字段（包括 [SerializeField] 私有字段）。
+用于访问、修改包括标注为 [SerializeField] 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。
 
 ### 方法
 | 方法 | 说明 |

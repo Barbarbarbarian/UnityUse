@@ -215,7 +215,7 @@ foreach (var body in bodies) {
 
 ### Built-in Editor Utilities: PropUtils
 
-Scripts can access and modify serialized fields (including `[SerializeField]` private fields and `[field: SerializeField]` properties) via `PropUtils`:
+Scripts can use `PropUtils` to access and modify serialized fields, including `[SerializeField]` private fields, for configuring Inspector-exposed parameters:
 
 ```csharp
 // Get serialized field value

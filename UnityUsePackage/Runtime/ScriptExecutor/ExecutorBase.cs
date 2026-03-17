@@ -372,6 +372,15 @@ namespace UnityUse.ScriptExecutor
             }
 
             // 普通成员访问
+            // 对于 Unity 对象，优先使用 SerializedObject 方式（支持私有序列化字段）
+            if (target is UnityEngine.Object unityObj)
+            {
+                if (EditorPropertyHelper.TryGetProperty(unityObj, memberAccess.MemberName, out var editorValue))
+                {
+                    return editorValue;
+                }
+                // 失败则回退到反射
+            }
             return ReflectionHelper.GetProperty(target, memberAccess.MemberName);
         }
 
@@ -704,6 +713,15 @@ namespace UnityUse.ScriptExecutor
                     var targetObj = EvaluateExpression(memberAccess.Target);
                     if (targetObj != null)
                     {
+                        // 对于 Unity 对象，优先使用 SerializedObject 方式（支持 Undo 和私有字段）
+                        if (targetObj is UnityEngine.Object unityObj)
+                        {
+                            if (EditorPropertyHelper.TrySetProperty(unityObj, memberAccess.MemberName, value))
+                            {
+                                break; // 成功，跳过反射
+                            }
+                            // 失败则回退到反射（可能属性不在序列化中）
+                        }
                         ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
                     }
                     break;

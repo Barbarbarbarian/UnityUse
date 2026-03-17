@@ -249,7 +249,7 @@ renderer.material.color = Color.red;
 
 ## 内置 Editor 工具类
 
-脚本提供 `PropUtils` 工具类，用于访问和修改组件的序列化字段（包括 `[SerializeField]` 标注的私有字段）。这对于配置 Inspector 中暴露的参数非常有用。
+脚本可使用 `PropUtils` 工具类来访问、修改包括标注为 `[SerializeField]` 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。
 
 ### PropUtils 方法
 
