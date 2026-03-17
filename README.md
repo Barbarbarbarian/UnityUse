@@ -6,6 +6,8 @@
 
 ### Script is All You Need
 
+> "Less but Better." — Dieter Rams
+
 UnityUse 采用"精简工具 + 脚本驱动"的设计理念。与其为每个 Unity API 包装独立工具，我们提供一个强大的脚本执行器——**一个工具覆盖 99% 的使用场景**。
 
 ### 核心优势
@@ -217,11 +219,12 @@ dotnet test
 
 ## 文档
 
-- [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
+- [设计决策](Docs/DesignDecisions.md) - 设计理念、架构边界与 Non-Goals
 - [架构设计](Docs/ARCHITECTURE.md) - 系统架构说明
 - [工具说明](Docs/Tools.md) - 工具参考
 - [脚本语言](Docs/ScriptLanguage.md) - UCMD 脚本语法
 - [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
+- [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
 
 ## 许可证
 
