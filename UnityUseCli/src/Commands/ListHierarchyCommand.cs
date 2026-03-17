@@ -12,17 +12,19 @@ public class ListHierarchyCommand : UnityCommandBase
         name: "list_hierarchy",
         alias: "lh",
         description: "List scene hierarchy",
-        usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|false]",
+        usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|false] [--show-id]",
         detailDescription: @"List scene hierarchy as a tree structure.
 
 Parameters:
 - path: Root object path (optional, default '/' for root-level objects)
 - depth: Depth of traverse (optional, default 1)
 - include-inactive: Include inactive objects (optional, default true)
+- --show-id: Show InstanceId for each object (optional)
 
 Examples:
 - list_hierarchy                    # List root objects (depth 1)
 - list_hierarchy --depth=3           # List 3 levels deep
+- list_hierarchy --show-id           # List with InstanceId displayed
 - list_hierarchy FPS_Controller      # List children of FPS_Controller",
         validator: args => true,
         action: ExecuteListHierarchy)
@@ -34,6 +36,7 @@ Examples:
         string? path = null;
         var depth = 1;
         var includeInactive = true;
+        var showId = false;
 
         // Parse arguments
         for (int i = 0; i < args.Length; i++)
@@ -54,16 +57,20 @@ Examples:
             {
                 includeInactive = false;
             }
+            else if (arg == "--show-id")
+            {
+                showId = true;
+            }
             else if (!arg.StartsWith("--"))
             {
                 path = arg;
             }
         }
 
-        ExecuteAsync(path, depth, includeInactive).Wait();
+        ExecuteAsync(path, depth, includeInactive, showId).Wait();
     }
 
-    private static async Task ExecuteAsync(string? path, int depth, bool includeInactive)
+    private static async Task ExecuteAsync(string? path, int depth, bool includeInactive, bool showId)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -81,11 +88,11 @@ Examples:
                 return;
             }
 
-            PrintHierarchy(response);
+            PrintHierarchy(response, showId);
         });
     }
 
-    private static void PrintHierarchy(string jsonStr)
+    private static void PrintHierarchy(string jsonStr, bool showId)
     {
         try
         {
@@ -101,7 +108,7 @@ Examples:
                 var childList = children.EnumerateArray().ToList();
                 for (int i = 0; i < childList.Count; i++)
                 {
-                    PrintObject(childList[i], "", i == childList.Count - 1);
+                    PrintObject(childList[i], "", i == childList.Count - 1, showId);
                 }
             }
             else
@@ -117,9 +124,10 @@ Examples:
         }
     }
 
-    private static void PrintObject(JsonElement obj, string prefix, bool isLast)
+    private static void PrintObject(JsonElement obj, string prefix, bool isLast, bool showId)
     {
         var name = obj.GetProperty("name").GetString() ?? "?";
+        var instanceId = obj.TryGetProperty("instance_id", out var idProp) ? idProp.GetInt32() : 0;
         var active = obj.GetProperty("active").GetBoolean();
         var childCount = obj.GetProperty("childCount").GetInt32();
         var components = obj.GetProperty("components");
@@ -141,21 +149,35 @@ Examples:
         // Status indicator
         var status = active == false ? " [inactive]" : "";
 
+        // InstanceId display (only when --show-id is specified)
+        var idDisplay = showId && instanceId != 0 ? $" [id:{instanceId}]" : "";
+
         // Tree connector
         var connector = isLast ? "└── " : "├── ";
 
         // Print current line
-        Console.WriteLine($"{prefix}{connector}{name}{status}{compList}");
+        Console.WriteLine($"{prefix}{connector}{name}{idDisplay}{status}{compList}");
 
-        // Print children
-        if (childCount > 0 && obj.TryGetProperty("children", out var children) &&
-            children.ValueKind == JsonValueKind.Array)
+        // Print children or child count placeholder
+        if (childCount > 0)
         {
-            var childList = children.EnumerateArray().ToList();
-            for (int i = 0; i < childList.Count; i++)
+            var childPrefix = prefix + (isLast ? "    " : "│   ");
+
+            if (obj.TryGetProperty("children", out var children) &&
+                children.ValueKind == JsonValueKind.Array &&
+                children.GetArrayLength() > 0)
             {
-                var newPrefix = prefix + (isLast ? "    " : "│   ");
-                PrintObject(childList[i], newPrefix, i == childList.Count - 1);
+                // Children are included in response, print them
+                var childList = children.EnumerateArray().ToList();
+                for (int i = 0; i < childList.Count; i++)
+                {
+                    PrintObject(childList[i], childPrefix, i == childList.Count - 1, showId);
+                }
+            }
+            else
+            {
+                // Children not included (depth limit), show count placeholder
+                Console.WriteLine($"{childPrefix}└── ({childCount} children)");
             }
         }
     }

@@ -12,30 +12,56 @@ public class GetObjectCommand : UnityCommandBase
         name: "get_object",
         alias: "go",
         description: "Get detailed info for a scene object",
-        usage: "get_object <path>",
+        usage: "get_object <path> [--id=N]",
         detailDescription: @"Get detailed information for a scene object.
 
 Parameters:
-- path: Object path (required)
+- path: Object path (optional if --id is specified)
+- --id: Unity InstanceId (optional, takes priority over path)
 
 Examples:
 - get_object Main Camera       # Get info for Main Camera object
-- get_object FPS_Controller/MainCamera  # Get info for nested object",
-        validator: args => args.Length == 1,
+- get_object FPS_Controller/MainCamera  # Get info for nested object
+- get_object --id=12345        # Get info by InstanceId",
+        validator: args => args.Length >= 1,
         action: ExecuteGetObject)
     {
     }
 
     private static void ExecuteGetObject(string[] args)
     {
-        ExecuteAsync(args[0]).Wait();
+        string? path = null;
+        int? instanceId = null;
+
+        // Parse arguments
+        for (int i = 0; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (arg.StartsWith("--id="))
+            {
+                if (int.TryParse(arg.Substring(5), out var id))
+                {
+                    instanceId = id;
+                }
+            }
+            else if (!arg.StartsWith("--"))
+            {
+                path = arg;
+            }
+        }
+
+        ExecuteAsync(path, instanceId).Wait();
     }
 
-    private static async Task ExecuteAsync(string path)
+    private static async Task ExecuteAsync(string? path, int? instanceId)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
-            var parameters = new CatParameters { Path = path };
+            var parameters = new CatParameters
+            {
+                Path = path,
+                InstanceId = instanceId
+            };
             var response = await connection.SendCommandAsync("get_object", parameters);
             if (response == null)
             {
@@ -108,6 +134,7 @@ Examples:
     {
         var name = GetStringProperty(obj, "name") ?? "?";
         var path = GetStringProperty(obj, "path") ?? "?";
+        var instanceId = GetIntProperty(obj, "instance_id");
         var active = GetBoolProperty(obj, "active");
         var tag = GetStringProperty(obj, "tag") ?? "Untagged";
         var layer = GetIntProperty(obj, "layer");
@@ -115,6 +142,7 @@ Examples:
 
         Console.WriteLine($"Name: {name}");
         Console.WriteLine($"Path: {path}");
+        Console.WriteLine($"InstanceId: {instanceId}");
         Console.WriteLine($"Active: {active}");
         Console.WriteLine($"Tag: {tag}");
         Console.WriteLine($"Layer: {layer}");

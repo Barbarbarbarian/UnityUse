@@ -58,19 +58,38 @@ namespace UnityUse.Editor.Commands
         {
             if (string.IsNullOrEmpty(parametersJson))
             {
-                throw new Exception("path is required");
+                throw new Exception("path or instance_id is required");
             }
 
             var parsed = JsonConvert.DeserializeObject<GetObjParams>(parametersJson);
-            if (parsed == null || string.IsNullOrEmpty(parsed.path))
+            if (parsed == null)
             {
-                throw new Exception("path is required");
+                throw new Exception("Invalid parameters");
             }
 
-            var obj = ScenePathUtil.GetGameObject(parsed.path);
-            if (obj == null)
+            GameObject? obj = null;
+
+            // 优先使用 instance_id
+            if (parsed.instance_id != 0)
             {
-                throw new Exception($"Object not found at path: {parsed.path}");
+                obj = ScenePathUtil.GetGameObjectById(parsed.instance_id);
+                if (obj == null)
+                {
+                    throw new Exception($"Object not found with instance_id: {parsed.instance_id}");
+                }
+            }
+            // 回退到路径查找
+            else if (!string.IsNullOrEmpty(parsed.path))
+            {
+                obj = ScenePathUtil.GetGameObject(parsed.path);
+                if (obj == null)
+                {
+                    throw new Exception($"Object not found at path: {parsed.path}");
+                }
+            }
+            else
+            {
+                throw new Exception("path or instance_id is required");
             }
 
             return GetObjectDetail(obj);
@@ -162,6 +181,7 @@ namespace UnityUse.Editor.Commands
         {
             var info = new GameObjectInfo
             {
+                instance_id = obj.GetInstanceID(),
                 name = obj.name,
                 path = ScenePathUtil.GetPath(obj),
                 active = obj.activeInHierarchy,
@@ -199,6 +219,7 @@ namespace UnityUse.Editor.Commands
         {
             var info = new GameObjectInfo
             {
+                instance_id = obj.GetInstanceID(),
                 name = obj.name,
                 path = ScenePathUtil.GetPath(obj),
                 active = obj.activeInHierarchy,
@@ -283,6 +304,7 @@ namespace UnityUse.Editor.Commands
     public class GetObjParams
     {
         public string path = string.Empty;
+        public int instance_id = 0;
     }
 
     [Serializable]

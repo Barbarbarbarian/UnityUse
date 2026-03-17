@@ -60,14 +60,14 @@ public class SceneTools
         }
     }
 
-    [McpServerTool, Description("获取指定场景物体的详细信息。参数 path 为场景物体路径（如 'Main Camera' 或 'Parent/Child'，不带前导斜杠）。")]
-    public async Task<string> GetObject(string path)
+    [McpServerTool, Description("获取指定场景物体的详细信息。参数 path 为场景物体路径（如 'Main Camera' 或 'Parent/Child'，不带前导斜杠），instance_id 为 Unity InstanceId（优先使用）。")]
+    public async Task<string> GetObject(string? path = null, int? instanceId = null)
     {
-        Logger.Debug($"GetObject called, path={path}");
+        Logger.Debug($"GetObject called, path={path}, instanceId={instanceId}");
 
-        if (string.IsNullOrEmpty(path))
+        if (string.IsNullOrEmpty(path) && !instanceId.HasValue)
         {
-            var errorResponse = new CatResponse { Error = "path is required" };
+            var errorResponse = new CatResponse { Error = "path or instance_id is required" };
             return JsonSerializer.Serialize(errorResponse);
         }
 
@@ -79,7 +79,11 @@ public class SceneTools
 
         try
         {
-            var parameters = new CatParameters { Path = path };
+            var parameters = new CatParameters
+            {
+                Path = path,
+                InstanceId = instanceId
+            };
 
             var response = await _connection.SendCommandAsync("get_object", parameters);
             if (response == null)

@@ -145,12 +145,14 @@ connect(pipe_name: "unity_use_myproject")
   "path": "/",
   "children": [
     {
+      "instance_id": 12345,
       "name": "Main Camera",
       "path": "/Main Camera",
       "active": true,
       "child_count": 0
     },
     {
+      "instance_id": 12346,
       "name": "Canvas",
       "path": "/Canvas",
       "active": true,
@@ -183,12 +185,16 @@ list_hierarchy(path: "", depth: -1)
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `path` | string | 是 | 场景物体路径 |
+| `path` | string | 否 | 场景物体路径（与 instance_id 二选一） |
+| `instance_id` | int | 否 | Unity InstanceId（优先使用） |
+
+> 注：`path` 和 `instance_id` 至少提供一个。如果同时提供，优先使用 `instance_id`。
 
 #### 返回
 
 ```json
 {
+  "instance_id": 12345,
   "path": "/Main Camera",
   "name": "Main Camera",
   "active": true,
@@ -219,7 +225,11 @@ list_hierarchy(path: "", depth: -1)
 #### 示例
 
 ```
+// 使用路径获取物体
 get_object(path: "/Main Camera")
+
+// 使用 InstanceId 获取物体（推荐）
+get_object(instance_id: 12345)
 ```
 
 ---
@@ -243,6 +253,7 @@ get_object(path: "/Main Camera")
   "query": "Enemy",
   "results": [
     {
+      "instance_id": 12350,
       "name": "Enemy_01",
       "path": "/Enemies/Enemy_01",
       "active": true

@@ -10,6 +10,7 @@ namespace UnityUse.Editor.Models
     [Serializable]
     public class GameObjectInfo
     {
+        public int instance_id;
         public string name = string.Empty;
         public string path = string.Empty;
         public bool active = true;

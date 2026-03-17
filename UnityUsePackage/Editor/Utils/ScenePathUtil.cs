@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEditor;
 
 namespace UnityUse.Editor
 {
@@ -9,6 +10,22 @@ namespace UnityUse.Editor
     /// </summary>
     public static class ScenePathUtil
     {
+        /// <summary>
+        /// 根据 InstanceId 获取 GameObject
+        /// </summary>
+        /// <param name="instanceId">Unity InstanceId</param>
+        /// <returns>GameObject，未找到返回 null</returns>
+        public static GameObject? GetGameObjectById(int instanceId)
+        {
+            if (instanceId == 0)
+            {
+                return null;
+            }
+
+            var obj = EditorUtility.InstanceIDToObject(instanceId);
+            return obj as GameObject;
+        }
+
         /// <summary>
         /// 根据场景路径获取 GameObject（包括非活动物体）
         /// </summary>

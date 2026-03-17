@@ -15,7 +15,8 @@ public class LsParameters
 /// </summary>
 public class CatParameters
 {
-    public required string Path { get; set; }
+    public string? Path { get; set; }
+    public int? InstanceId { get; set; }
 }
 
 /// <summary>
@@ -33,6 +34,7 @@ public class FindParameters
 /// </summary>
 public class GameObjectInfo
 {
+    public int InstanceId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Path { get; set; } = string.Empty;
     public bool Active { get; set; }
