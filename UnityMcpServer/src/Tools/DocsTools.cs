@@ -150,7 +150,7 @@ rb.useGravity = true;
         return workflow.Trim();
     }
 
-    [McpServerTool, Description("获取 UCMD 脚本语言参考。**建议在编写脚本前先调用此工具了解语法规范**。可选参数 section 指定要获取的章节：basic（基础语法）、types（数据类型）、control（控制流）、builtin（内置功能）、safety（安全限制）、proputils（属性工具）、addon（Addon 格式）。不指定则返回完整参考。")]
+    [McpServerTool, Description("获取 UCMD 脚本语言参考。**建议在编写脚本前先调用此工具了解语法规范**。可选参数 section 指定要获取的章节：basic（基础语法）、types（数据类型）、control（控制流）、builtin（内置功能）、safety（安全限制）、addon（Addon 格式）。不指定则返回完整参考。")]
     public string ScriptRef(string? section = null)
     {
         var sections = new Dictionary<string, string>
@@ -160,7 +160,6 @@ rb.useGravity = true;
             ["control"] = GetControlFlowSection(),
             ["builtin"] = GetBuiltinSection(),
             ["safety"] = GetSafetySection(),
-            ["proputils"] = GetPropUtilsSection(),
             ["addon"] = GetAddonSection()
         };
 
@@ -189,10 +188,6 @@ rb.useGravity = true;
 
 ---
 
-{GetPropUtilsSection()}
-
----
-
 {GetSafetySection()}
 
 ---
@@ -207,9 +202,8 @@ rb.useGravity = true;
 - `basic` - 基础语法
 - `types` - 数据类型
 - `control` - 控制流
-- `builtin` - 内置功能
+- `builtin` - 内置功能（如设置序列化私有属性）
 - `safety` - 安全限制
-- `proputils` - PropUtils 属性工具
 - `addon` - Addon 文件格式
 ";
     }
@@ -402,46 +396,10 @@ while (count > 0) {
 | `error(msg)` / `logError(msg)` | 输出错误 |
 | `dump()` | 输出所有变量值（调试用） |
 
-### 内置工具类
+### 内置工具类：PropUtils
 
-**PropUtils** - 访问、修改包括标注为 [SerializeField] 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数
-```csharp
-PropUtils.SetProperty(component, ""moveSpeed"", 10.0f);
-var speed = PropUtils.GetProperty(component, ""moveSpeed"");
-```
-详见 `script_ref(section: ""proputils"")`
+用于访问、修改包括标注为 `[SerializeField]` 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。
 
-### 常用 Unity API
-```csharp
-// 创建物体
-var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-var go = new GameObject(""Name"");
-
-// 查找物体
-var player = GameObject.Find(""Player"");
-var mainCam = GameObject.Find(""/Main Camera"");
-
-// 组件操作
-var rb = cube.AddComponent<Rigidbody>();
-var renderer = cube.GetComponent<MeshRenderer>();
-
-// 激活状态
-cube.SetActive(true);
-
-// 销毁
-Destroy(cube);
-```
-";
-    }
-
-    private static string GetPropUtilsSection()
-    {
-        return @"
-## PropUtils - 序列化属性访问
-
-用于访问、修改包括标注为 [SerializeField] 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。
-
-### 方法
 | 方法 | 说明 |
 |------|------|
 | `SetProperty(target, path, value)` | 设置属性值 |
@@ -449,7 +407,7 @@ Destroy(cube);
 | `HasProperty(target, path)` | 检查属性是否存在 |
 | `GetPropertyType(target, path)` | 获取属性类型名 |
 
-### 示例
+**示例：**
 ```csharp
 var player = Find(""/Player"").GetComponent<PlayerController>();
 
@@ -475,11 +433,32 @@ if (PropUtils.HasProperty(player, ""specialAbility"")) {
 }
 ```
 
-### 支持的类型
+**支持的类型：**
 - 基本类型：`int`, `float`, `bool`, `string`
 - 向量：`Vector2`, `Vector3`, `Vector4`
-- 其他：`Color`, `Quaternion`, `Rect`, `Bounds`
+- 其他：`Color`, `Quaternion`, `Rect`, `Bounds`, `AnimationCurve`
 - 引用：`GameObject`, `Component` 等 UnityEngine.Object
+
+### 常用 Unity API
+```csharp
+// 创建物体
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+var go = new GameObject(""Name"");
+
+// 查找物体
+var player = GameObject.Find(""Player"");
+var mainCam = GameObject.Find(""/Main Camera"");
+
+// 组件操作
+var rb = cube.AddComponent<Rigidbody>();
+var renderer = cube.GetComponent<MeshRenderer>();
+
+// 激活状态
+cube.SetActive(true);
+
+// 销毁
+Destroy(cube);
+```
 ";
     }
 
