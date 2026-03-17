@@ -469,6 +469,82 @@ namespace UnityUse.Editor.Tests
         }
 
         [Test]
+        public void Parser_Parses_Multiline_New_Array_Initializer()
+        {
+            // 测试多行 C# 风格数组初始化
+            var source = @"var positions = new Vector3[] {
+    new Vector3(-10, 0, -10),
+    new Vector3(10, 0, -10),
+    new Vector3(10, 0, 10),
+    new Vector3(-10, 0, 10)
+}";
+            var parser = new Parser(new Lexer(source).Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+
+            var varDecl = program.Statements[0] as VarDeclaration;
+            Assert.IsNotNull(varDecl, "Should parse as VarDeclaration");
+            Assert.AreEqual("positions", varDecl.Name);
+
+            var arrayLiteral = varDecl.Initializer as ArrayLiteralExpression;
+            Assert.IsNotNull(arrayLiteral, "Initializer should be ArrayLiteralExpression");
+            Assert.AreEqual(4, arrayLiteral.Elements.Count);
+
+            // 验证每个元素都是 NewObjectExpression
+            foreach (var element in arrayLiteral.Elements)
+            {
+                Assert.IsInstanceOf<NewObjectExpression>(element);
+            }
+        }
+
+        [Test]
+        public void Parser_Parses_Multiline_Object_Literal()
+        {
+            // 测试多行对象字面量
+            var source = @"var player = {
+    name: ""Hero"",
+    position: { x: 0, y: 0, z: 0 },
+    stats: { attack: 10, defense: 5 }
+}";
+            var parser = new Parser(new Lexer(source).Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+
+            var varDecl = program.Statements[0] as VarDeclaration;
+            Assert.IsNotNull(varDecl);
+            Assert.AreEqual("player", varDecl.Name);
+
+            var objLiteral = varDecl.Initializer as ObjectLiteralExpression;
+            Assert.IsNotNull(objLiteral, "Initializer should be ObjectLiteralExpression");
+            Assert.AreEqual(3, objLiteral.Properties.Count);
+        }
+
+        [Test]
+        public void Parser_Parses_Multiline_Array_Literal()
+        {
+            // 测试多行数组字面量
+            var source = @"var items = [
+    new Vector3(-2, 0, 0),
+    new Vector3(0, 0, 0),
+    new Vector3(2, 0, 0)
+]";
+            var parser = new Parser(new Lexer(source).Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+
+            var varDecl = program.Statements[0] as VarDeclaration;
+            Assert.IsNotNull(varDecl);
+            Assert.AreEqual("items", varDecl.Name);
+
+            var arrayLiteral = varDecl.Initializer as ArrayLiteralExpression;
+            Assert.IsNotNull(arrayLiteral, "Initializer should be ArrayLiteralExpression");
+            Assert.AreEqual(3, arrayLiteral.Elements.Count);
+        }
+
+        [Test]
         public void Parser_Parses_Continue_Statement()
         {
             var parser = new Parser(new Lexer("continue").Tokenize());

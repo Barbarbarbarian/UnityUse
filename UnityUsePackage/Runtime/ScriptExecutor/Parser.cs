@@ -213,8 +213,12 @@ namespace UnityUse.ScriptExecutor
             {
                 var equalLine = Previous().Line;
 
-                // 检查是否是允许跨行的表达式（对象字面量或数组字面量）
-                var allowMultiline = Check(TokenType.LeftBrace) || Check(TokenType.LeftBracket);
+                // 检查是否是允许跨行的表达式
+                // 1. 对象字面量 { ... }
+                // 2. 数组字面量 [ ... ]
+                // 3. C# 风格数组初始化 new Type[] { ... }
+                var allowMultiline = Check(TokenType.LeftBrace) || Check(TokenType.LeftBracket) ||
+                                     IsNewArrayInitialization();
 
                 initializer = ParseExpression();
                 // 保存表达式结束位置
@@ -241,6 +245,46 @@ namespace UnityUse.ScriptExecutor
                 Name = name,
                 Initializer = initializer
             };
+        }
+
+        /// <summary>
+        /// 检查当前位置是否是 C# 风格数组初始化: new Type[] { ... }
+        /// </summary>
+        private bool IsNewArrayInitialization()
+        {
+            if (!Check(TokenType.New)) return false;
+
+            // 向前查看: new Type[] {
+            // 需要至少 5 个 token: new, Type, [, ], {
+            var remaining = _tokens.Count - _current;
+            if (remaining < 5) return false;
+
+            // 检查模式: new Type[] {
+            var idx = _current + 1; // 跳过 new
+            if (idx >= _tokens.Count) return false;
+
+            // 检查类型名（标识符或类型关键字）
+            var token = _tokens[idx];
+            if (token.Type != TokenType.Identifier &&
+                token.Type != TokenType.Int &&
+                token.Type != TokenType.Float &&
+                token.Type != TokenType.StringKeyword &&
+                token.Type != TokenType.Bool)
+                return false;
+
+            idx++;
+            if (idx >= _tokens.Count) return false;
+
+            // 检查 [
+            if (_tokens[idx].Type != TokenType.LeftBracket) return false;
+            idx++;
+
+            // 检查 ]
+            if (_tokens[idx].Type != TokenType.RightBracket) return false;
+            idx++;
+
+            // 检查 {
+            return _tokens[idx].Type == TokenType.LeftBrace;
         }
 
         /// <summary>
