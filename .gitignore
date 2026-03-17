@@ -21,3 +21,6 @@ NovaUnityUseSkill/Publish/
 
 # CLI build outputs
 UnityUseCli/win-x64/
+
+# Total Publish
+Publish/
