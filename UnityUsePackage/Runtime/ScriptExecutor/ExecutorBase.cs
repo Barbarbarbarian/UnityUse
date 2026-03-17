@@ -61,7 +61,7 @@ namespace UnityUse.ScriptExecutor
                     return literal.Value;
 
                 case IdentifierExpression ident:
-                    return ResolveIdentifier(ident.Name);
+                    return ResolveIdentifier(ident);
 
                 case BinaryExpression binary:
                     return EvaluateBinaryExpression(binary);
@@ -107,8 +107,10 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
-        protected object ResolveIdentifier(string name)
+        protected object ResolveIdentifier(IdentifierExpression ident)
         {
+            var name = ident.Name;
+
             // 1. 用户变量（从当前作用域向上查找）
             if (_context.TryGetVariable(name, out var value))
             {
@@ -128,7 +130,12 @@ namespace UnityUse.ScriptExecutor
                 return new TypeReference(type);
             }
 
-            return null;
+            // 4. 无法解析，抛出异常
+            throw new ScriptRuntimeException(
+                ident.Line,
+                ident.Column,
+                $"Use of undeclared variable: '{name}'"
+            );
         }
 
         /// <summary>
