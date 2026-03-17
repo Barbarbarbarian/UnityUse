@@ -361,8 +361,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 33e5bb3e743de074baf426640ea5d394, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  PublicField: 0
-  <SerializedPublicProp>k__BackingField: 0
+  PublicField: 10
+  <SerializedPublicProp>k__BackingField: 10
   SerializedPrivateField: 0
 --- !u!4 &1217400381
 Transform:
