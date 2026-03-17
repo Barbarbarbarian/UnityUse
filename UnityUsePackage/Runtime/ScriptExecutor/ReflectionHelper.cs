@@ -13,6 +13,17 @@ namespace UnityUse.ScriptExecutor
         // 类型缓存
         private static readonly Dictionary<string, Type> _typeCache = new Dictionary<string, Type>();
 
+        // 成员缓存 (Type, MemberName) -> MemberInfo
+        private static readonly Dictionary<(Type, string), PropertyInfo> _propertyCache = new Dictionary<(Type, string), PropertyInfo>();
+        private static readonly Dictionary<(Type, string), FieldInfo> _fieldCache = new Dictionary<(Type, string), FieldInfo>();
+        private static readonly Dictionary<(Type, string, int), MethodInfo> _methodCache = new Dictionary<(Type, string, int), MethodInfo>(); // int = param count
+
+        // 缓存锁（用于线程安全）
+        private static readonly object _cacheLock = new object();
+
+        // 绑定标志
+        private const BindingFlags MemberBindingFlags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
+
         // C# 类型关键字别名映射
         private static readonly Dictionary<string, string> TypeAliases = new Dictionary<string, string>
         {
@@ -55,6 +66,97 @@ namespace UnityUse.ScriptExecutor
             "System.Collections.Generic",
             "System"
         };
+
+        /// <summary>
+        /// 静态构造函数 - 预加载常用 Unity 类型
+        /// </summary>
+        static ReflectionHelper()
+        {
+            // 预缓存常用 Unity 类型的所有公共成员
+            PreCacheType(typeof(GameObject));
+            PreCacheType(typeof(Transform));
+            PreCacheType(typeof(Component));
+            PreCacheType(typeof(Behaviour));
+            PreCacheType(typeof(MonoBehaviour));
+            PreCacheType(typeof(Vector3));
+            PreCacheType(typeof(Vector2));
+            PreCacheType(typeof(Vector4));
+            PreCacheType(typeof(Quaternion));
+            PreCacheType(typeof(Color));
+            PreCacheType(typeof(Rect));
+            PreCacheType(typeof(Bounds));
+            PreCacheType(typeof(Rigidbody));
+            PreCacheType(typeof(Collider));
+            PreCacheType(typeof(MeshRenderer));
+            PreCacheType(typeof(SkinnedMeshRenderer));
+            PreCacheType(typeof(MeshFilter));
+            PreCacheType(typeof(Camera));
+            PreCacheType(typeof(Light));
+            PreCacheType(typeof(Animator));
+            PreCacheType(typeof(Animation));
+            PreCacheType(typeof(AudioSource));
+            PreCacheType(typeof(ParticleSystem));
+            PreCacheType(typeof(Canvas));
+            PreCacheType(typeof(UnityEngine.UI.Image));
+            PreCacheType(typeof(UnityEngine.UI.Text));
+            PreCacheType(typeof(UnityEngine.UI.Button));
+            // TextMeshPro（可能未安装）
+            PreCacheType(Type.GetType("TMPro.TMP_Text, Unity.TextMeshPro"));
+            PreCacheType(Type.GetType("TMPro.TextMeshProUGUI, Unity.TextMeshPro"));
+            PreCacheType(typeof(Material));
+            PreCacheType(typeof(Shader));
+            PreCacheType(typeof(Texture));
+            PreCacheType(typeof(Texture2D));
+            PreCacheType(typeof(RenderTexture));
+            PreCacheType(typeof(ScriptableObject));
+            PreCacheType(typeof(AssetBundle));
+        }
+
+        /// <summary>
+        /// 预缓存类型的所有公共成员
+        /// </summary>
+        private static void PreCacheType(Type type)
+        {
+            if (type == null) return;
+
+            try
+            {
+                // 缓存属性
+                foreach (var prop in type.GetProperties(MemberBindingFlags))
+                {
+                    var key = (type, prop.Name);
+                    if (!_propertyCache.ContainsKey(key))
+                    {
+                        _propertyCache[key] = prop;
+                    }
+                }
+
+                // 缓存字段
+                foreach (var field in type.GetFields(MemberBindingFlags))
+                {
+                    var key = (type, field.Name);
+                    if (!_fieldCache.ContainsKey(key))
+                    {
+                        _fieldCache[key] = field;
+                    }
+                }
+
+                // 缓存方法（按参数数量分组）
+                foreach (var method in type.GetMethods(MemberBindingFlags))
+                {
+                    var paramCount = method.GetParameters().Length;
+                    var key = (type, method.Name, paramCount);
+                    if (!_methodCache.ContainsKey(key))
+                    {
+                        _methodCache[key] = method;
+                    }
+                }
+            }
+            catch
+            {
+                // 忽略无法访问的类型
+            }
+        }
 
         /// <summary>
         /// 解析类型名称
@@ -137,19 +239,54 @@ namespace UnityUse.ScriptExecutor
             if (target == null) return null;
 
             var type = target.GetType();
+            var cacheKey = (type, propertyName);
 
-            // 尝试属性
-            var property = type.GetProperty(propertyName,
-                BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
+            // 尝试从缓存获取属性
+            PropertyInfo property = null;
+            lock (_cacheLock)
+            {
+                _propertyCache.TryGetValue(cacheKey, out property);
+            }
+
+            // 缓存未命中，使用反射查找
+            if (property == null)
+            {
+                property = type.GetProperty(propertyName, MemberBindingFlags);
+                if (property != null)
+                {
+                    lock (_cacheLock)
+                    {
+                        _propertyCache[cacheKey] = property;
+                    }
+                }
+            }
+
             if (property != null)
             {
                 var getMethod = property.GetGetMethod(true);
                 return property.GetValue(getMethod?.IsStatic == true ? null : target);
             }
 
-            // 尝试字段
-            var field = type.GetField(propertyName,
-                BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
+            // 尝试从缓存获取字段
+            FieldInfo field = null;
+            lock (_cacheLock)
+            {
+                _fieldCache.TryGetValue(cacheKey, out field);
+            }
+
+            // 缓存未命中，使用反射查找
+            if (field == null)
+            {
+                field = type.GetField(propertyName, MemberBindingFlags);
+                if (field != null)
+                {
+                    lock (_cacheLock)
+                    {
+                        _fieldCache[cacheKey] = field;
+                    }
+                }
+            }
+
             if (field != null)
             {
                 return field.GetValue(field.IsStatic ? null : target);
@@ -166,10 +303,28 @@ namespace UnityUse.ScriptExecutor
             if (target == null) return false;
 
             var type = target.GetType();
+            var cacheKey = (type, propertyName);
 
-            // 尝试属性
-            var property = type.GetProperty(propertyName,
-                BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
+            // 尝试从缓存获取属性
+            PropertyInfo property = null;
+            lock (_cacheLock)
+            {
+                _propertyCache.TryGetValue(cacheKey, out property);
+            }
+
+            // 缓存未命中，使用反射查找
+            if (property == null)
+            {
+                property = type.GetProperty(propertyName, MemberBindingFlags);
+                if (property != null)
+                {
+                    lock (_cacheLock)
+                    {
+                        _propertyCache[cacheKey] = property;
+                    }
+                }
+            }
+
             if (property != null && property.CanWrite)
             {
                 try
@@ -185,9 +340,26 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            // 尝试字段
-            var field = type.GetField(propertyName,
-                BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
+            // 尝试从缓存获取字段
+            FieldInfo field = null;
+            lock (_cacheLock)
+            {
+                _fieldCache.TryGetValue(cacheKey, out field);
+            }
+
+            // 缓存未命中，使用反射查找
+            if (field == null)
+            {
+                field = type.GetField(propertyName, MemberBindingFlags);
+                if (field != null)
+                {
+                    lock (_cacheLock)
+                    {
+                        _fieldCache[cacheKey] = field;
+                    }
+                }
+            }
+
             if (field != null)
             {
                 try
@@ -213,47 +385,69 @@ namespace UnityUse.ScriptExecutor
             if (target == null) return null;
 
             var type = target.GetType();
-            var argTypes = args != null ?
-                Array.ConvertAll(args, a => a?.GetType() ?? typeof(object)) :
-                Type.EmptyTypes;
+            var argCount = args?.Length ?? 0;
+            var cacheKey = (type, methodName, argCount);
 
-            // 查找方法
+            // 尝试从缓存获取方法
             MethodInfo method = null;
-            foreach (var m in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
+            lock (_cacheLock)
             {
-                if (m.Name != methodName) continue;
+                _methodCache.TryGetValue(cacheKey, out method);
+            }
 
-                var parameters = m.GetParameters();
-                if (parameters.Length != argTypes.Length) continue;
+            // 缓存未命中或需要类型匹配检查
+            if (method == null)
+            {
+                var argTypes = args != null ?
+                    Array.ConvertAll(args, a => a?.GetType() ?? typeof(object)) :
+                    Type.EmptyTypes;
 
-                // 简单参数类型匹配
-                bool match = true;
-                for (int i = 0; i < parameters.Length; i++)
+                // 查找方法
+                foreach (var m in type.GetMethods(MemberBindingFlags))
                 {
-                    if (argTypes[i] == typeof(object)) continue;
-                    if (!parameters[i].ParameterType.IsAssignableFrom(argTypes[i]))
+                    if (m.Name != methodName) continue;
+
+                    var parameters = m.GetParameters();
+                    if (parameters.Length != argTypes.Length) continue;
+
+                    // 简单参数类型匹配
+                    bool match = true;
+                    for (int i = 0; i < parameters.Length; i++)
                     {
-                        match = false;
+                        if (argTypes[i] == typeof(object)) continue;
+                        if (!parameters[i].ParameterType.IsAssignableFrom(argTypes[i]))
+                        {
+                            match = false;
+                            break;
+                        }
+                    }
+
+                    if (match)
+                    {
+                        method = m;
                         break;
                     }
                 }
 
-                if (match)
+                // 如果没找到精确匹配，尝试按参数数量匹配
+                if (method == null)
                 {
-                    method = m;
-                    break;
-                }
-            }
-
-            // 如果没找到精确匹配，尝试按参数数量匹配
-            if (method == null)
-            {
-                foreach (var m in type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static))
-                {
-                    if (m.Name == methodName && m.GetParameters().Length == argTypes.Length)
+                    foreach (var m in type.GetMethods(MemberBindingFlags))
                     {
-                        method = m;
-                        break;
+                        if (m.Name == methodName && m.GetParameters().Length == argCount)
+                        {
+                            method = m;
+                            break;
+                        }
+                    }
+                }
+
+                // 缓存找到的方法
+                if (method != null)
+                {
+                    lock (_cacheLock)
+                    {
+                        _methodCache[cacheKey] = method;
                     }
                 }
             }
@@ -274,13 +468,13 @@ namespace UnityUse.ScriptExecutor
             }
 
             // 转换参数
-            var parameters2 = method.GetParameters();
-            var convertedArgs = new object[parameters2.Length];
-            for (int i = 0; i < parameters2.Length; i++)
+            var methodParams = method.GetParameters();
+            var convertedArgs = new object[methodParams.Length];
+            for (int i = 0; i < methodParams.Length; i++)
             {
                 convertedArgs[i] = i < args?.Length ?
-                    ConvertValue(args[i], parameters2[i].ParameterType) :
-                    parameters2[i].HasDefaultValue ? parameters2[i].DefaultValue : null;
+                    ConvertValue(args[i], methodParams[i].ParameterType) :
+                    methodParams[i].HasDefaultValue ? methodParams[i].DefaultValue : null;
             }
 
             return method.Invoke(method.IsStatic ? null : target, convertedArgs);
