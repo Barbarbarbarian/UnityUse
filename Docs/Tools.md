@@ -221,15 +221,34 @@ get_object(instance_id: 12345)
 
 ### find_objects
 
-按名称搜索场景物体。
+搜索场景物体，支持按名称搜索（子串匹配或正则表达式）和按组件类型过滤。
 
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `query` | string | 是 | 搜索关键词（模糊匹配物体名称） |
+| `query` | string | 否* | 搜索关键词（子串匹配物体名称）或正则表达式 |
+| `use_regex` | bool | 否 | 是否使用正则表达式匹配名称。默认为 false |
+| `type` | string | 否* | 组件类型名称（如 `Rigidbody`、`Camera`、自定义 MonoBehaviour 类名） |
 | `include_inactive` | bool | 否 | 是否包含非活动物体。默认为 true |
 | `max_results` | int | 否 | 最大返回结果数。默认为 100 |
+
+> *至少需要 `query` 或 `type` 其中之一
+
+#### 参数组合行为
+
+| query | type | 行为 |
+|-------|------|------|
+| 有值 | 空 | 仅按名称搜索 |
+| 空 | 有值 | 仅按类型过滤 |
+| 有值 | 有值 | 同时满足名称和类型 |
+
+#### 类型名称格式
+
+- **简单名称**：`MyController` - 匹配任意程序集中的同名类
+- **完整名称**：`MyGame.Controllers.MyController` - 精确匹配
+
+> 注：如果有多个同名类（不同命名空间），简单名称会返回第一个匹配的。建议使用完整名称避免歧义。
 
 #### 返回
 
@@ -251,11 +270,20 @@ get_object(instance_id: 12345)
 #### 示例
 
 ```
-// 按名称搜索
+// 按名称搜索（子串匹配）
 find_objects(query: "Button")
 
 // 搜索并限制结果数
 find_objects(query: "Enemy", max_results: 10)
+
+// 使用正则表达式：匹配以 "Main" 开头的物体
+find_objects(query: "^Main.*", use_regex: true)
+
+// 按组件类型过滤：查找所有带 Camera 组件的物体
+find_objects(type: "Camera")
+
+// 组合过滤：名字包含 "Main" 且有 Camera 组件
+find_objects(query: "Main", type: "Camera")
 ```
 
 ---

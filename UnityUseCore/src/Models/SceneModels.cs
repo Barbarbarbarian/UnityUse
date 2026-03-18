@@ -24,7 +24,9 @@ public class CatParameters
 /// </summary>
 public class FindParameters
 {
-    public required string Query { get; set; }
+    public string Query { get; set; } = "";
+    public bool UseRegex { get; set; } = false;
+    public string? Type { get; set; }
     public bool IncludeInactive { get; set; } = true;
     public int MaxResults { get; set; } = 100;
 }
@@ -80,4 +82,5 @@ public class FindResponse
     public string Query { get; set; } = string.Empty;
     public List<GameObjectInfo> Results { get; set; } = new();
     public int Count { get; set; }
+    public string? Error { get; set; }
 }

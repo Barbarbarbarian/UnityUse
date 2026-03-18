@@ -101,6 +101,8 @@ namespace UnityUse.Editor.Commands
         public static FindResult FindObjects(string? parametersJson)
         {
             var query = "";
+            var useRegex = false;
+            string? typeFilter = null;
             var includeInactive = true;
             var maxResults = 100;
 
@@ -110,14 +112,42 @@ namespace UnityUse.Editor.Commands
                 if (parsed != null)
                 {
                     query = parsed.query ?? "";
+                    useRegex = parsed.use_regex;
+                    typeFilter = parsed.type;
                     includeInactive = parsed.include_inactive;
                     maxResults = parsed.max_results;
                 }
             }
 
-            if (string.IsNullOrEmpty(query))
+            // 至少需要 query 或 type 其中之一
+            if (string.IsNullOrEmpty(query) && string.IsNullOrEmpty(typeFilter))
             {
-                throw new Exception("query is required");
+                throw new Exception("query or type is required");
+            }
+
+            // 解析类型过滤器
+            System.Type? componentType = null;
+            if (!string.IsNullOrEmpty(typeFilter))
+            {
+                componentType = FindComponentType(typeFilter);
+                if (componentType == null)
+                {
+                    throw new Exception($"Type not found: {typeFilter}");
+                }
+            }
+
+            // 预编译正则表达式
+            System.Text.RegularExpressions.Regex? regex = null;
+            if (useRegex && !string.IsNullOrEmpty(query))
+            {
+                try
+                {
+                    regex = new System.Text.RegularExpressions.Regex(query, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                }
+                catch (System.Text.RegularExpressions.RegexException ex)
+                {
+                    throw new Exception($"Invalid regex pattern: {ex.Message}");
+                }
             }
 
             var results = new List<GameObjectInfo>();
@@ -130,13 +160,43 @@ namespace UnityUse.Editor.Commands
 
                 foreach (var root in scene.GetRootGameObjects())
                 {
-                    SearchRecursive(root, query, includeInactive, ref count, maxResults, results);
+                    SearchRecursive(root, query, regex, componentType, includeInactive, ref count, maxResults, results);
                     if (count >= maxResults) break;
                 }
                 if (count >= maxResults) break;
             }
 
             return new FindResult { query = query, results = results, count = results.Count };
+        }
+
+        /// <summary>
+        /// 查找组件类型（支持简单名称和完整名称）
+        /// </summary>
+        private static System.Type? FindComponentType(string typeName)
+        {
+            // 1. 先尝试完整名称（包含命名空间）
+            var type = System.Type.GetType(typeName);
+            if (type != null) return type;
+
+            // 2. 遍历所有已加载程序集，按简单名称查找
+            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    type = asm.GetTypes().FirstOrDefault(t =>
+                        t.Name == typeName ||  // 简单名称匹配
+                        t.FullName == typeName // 完整名称匹配
+                    );
+                    if (type != null) return type;
+                }
+                catch (System.Reflection.ReflectionTypeLoadException)
+                {
+                    // 某些程序集可能无法加载所有类型，跳过
+                    continue;
+                }
+            }
+
+            return null;
         }
 
 
@@ -254,14 +314,31 @@ namespace UnityUse.Editor.Commands
             return info;
         }
 
-        private static void SearchRecursive(GameObject obj, string query, bool includeInactive, ref int count, int maxResults, List<GameObjectInfo> results)
+        private static void SearchRecursive(GameObject obj, string query, System.Text.RegularExpressions.Regex? regex, System.Type? componentType, bool includeInactive, ref int count, int maxResults, List<GameObjectInfo> results)
         {
             if (count >= maxResults) return;
 
             if (!includeInactive && !obj.activeInHierarchy) return;
 
-            // 检查名称是否匹配
-            if (obj.name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+            // 检查类型过滤
+            bool hasComponent = componentType == null || obj.GetComponent(componentType) != null;
+
+            // 检查名称匹配
+            bool nameMatches = string.IsNullOrEmpty(query);
+            if (!nameMatches)
+            {
+                if (regex != null)
+                {
+                    nameMatches = regex.IsMatch(obj.name);
+                }
+                else
+                {
+                    nameMatches = obj.name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+                }
+            }
+
+            // 同时满足名称和类型条件时添加结果
+            if (nameMatches && hasComponent)
             {
                 results.Add(GetObjectInfo(obj, 0, false));
                 count++;
@@ -271,7 +348,7 @@ namespace UnityUse.Editor.Commands
             // 递归搜索子物体
             foreach (Transform child in obj.transform)
             {
-                SearchRecursive(child.gameObject, query, includeInactive, ref count, maxResults, results);
+                SearchRecursive(child.gameObject, query, regex, componentType, includeInactive, ref count, maxResults, results);
                 if (count >= maxResults) return;
             }
         }
@@ -311,6 +388,8 @@ namespace UnityUse.Editor.Commands
     public class FindParams
     {
         public string query = string.Empty;
+        public bool use_regex = false;
+        public string? type = null;
         public bool include_inactive = true;
         public int max_results = 100;
     }

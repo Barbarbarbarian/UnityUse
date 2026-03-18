@@ -61,21 +61,23 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("搜索场景物体。参数 query 为搜索关键词，include_inactive 为是否包含非活动物体（默认 true），max_results 为最大结果数（默认 100）。")]
-    public async Task<string> FindObjects(string query, bool includeInactive = true, int maxResults = 100)
+    [McpServerTool, Description("搜索场景物体。参数 query 为名称搜索关键词（支持子串匹配或正则），use_regex 为是否使用正则表达式匹配名称（默认 false），type 为组件类型名称过滤（如 'Rigidbody', 'Camera'），include_inactive 为是否包含非活动物体（默认 true），max_results 为最大结果数（默认 100）。至少需要 query 或 type 其中之一。")]
+    public async Task<string> FindObjects(string? query = null, bool useRegex = false, string? type = null, bool includeInactive = true, int maxResults = 100)
     {
-        Logger.Debug($"FindObjects called, query={query}, includeInactive={includeInactive}, maxResults={maxResults}");
+        Logger.Debug($"FindObjects called, query={query}, useRegex={useRegex}, type={type}, includeInactive={includeInactive}, maxResults={maxResults}");
 
-        if (string.IsNullOrEmpty(query))
+        if (string.IsNullOrEmpty(query) && string.IsNullOrEmpty(type))
         {
-            return JsonSerializer.Serialize(new FindResponse { Query = query ?? "", Results = new List<GameObjectInfo>() }, JsonOptions);
+            return JsonSerializer.Serialize(new FindResponse { Query = "", Results = new List<GameObjectInfo>(), Count = 0, Error = "query or type is required" }, JsonOptions);
         }
 
         return await ExecuteAsync(async connection =>
         {
             var parameters = new FindParameters
             {
-                Query = query,
+                Query = query ?? "",
+                UseRegex = useRegex,
+                Type = type,
                 IncludeInactive = includeInactive,
                 MaxResults = maxResults
             };
@@ -83,7 +85,7 @@ public class SceneTools : StatelessToolBase
             var response = await connection.SendCommandAsync("find_objects", parameters);
             if (response == null)
             {
-                return JsonSerializer.Serialize(new FindResponse { Query = query, Results = new List<GameObjectInfo>() }, JsonOptions);
+                return JsonSerializer.Serialize(new FindResponse { Query = query ?? "", Results = new List<GameObjectInfo>() }, JsonOptions);
             }
 
             return response;

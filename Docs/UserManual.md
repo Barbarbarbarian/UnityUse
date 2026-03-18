@@ -209,13 +209,16 @@ UnityUse pair unity_use_myproject  # 指定配对
 |------|------|
 | `list_hierarchy` | 查看场景层级 |
 | `get_object` | 获取物体详情 |
-| `find_objects` | 搜索物体 |
+| `find_objects` | 搜索物体（支持正则、类型过滤） |
 
 ```bash
 UnityUse list_hierarchy                    # 根级别
 UnityUse list_hierarchy --depth=-1         # 递归所有层级
 UnityUse get_object "Main Camera"          # 获取物体详情
-UnityUse find_objects Enemy --max-results=10  # 搜索物体
+UnityUse find_objects Enemy --max-results=10  # 按名称搜索
+UnityUse find_objects -r "^Main.*"         # 正则匹配
+UnityUse find_objects -t Camera            # 按组件类型过滤
+UnityUse find_objects Main -t Camera       # 名称 + 类型组合
 ```
 
 ### 日志与截图
