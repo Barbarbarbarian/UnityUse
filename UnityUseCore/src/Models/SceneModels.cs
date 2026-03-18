@@ -39,7 +39,8 @@ public class GameObjectInfo
     public int InstanceId { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Path { get; set; } = string.Empty;
-    public bool Active { get; set; }
+    public bool Active { get; set; }            // activeInHierarchy - 层级中的实际激活状态
+    public bool ActiveSelf { get; set; }        // activeSelf - 物体自身的激活状态
     public int ChildCount { get; set; }
     public string Tag { get; set; } = "Untagged";
     public int Layer { get; set; }

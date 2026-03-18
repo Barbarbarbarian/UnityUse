@@ -136,6 +136,7 @@ Examples:
         var path = GetStringProperty(obj, "path") ?? "?";
         var instanceId = GetIntProperty(obj, "instance_id");
         var active = GetBoolProperty(obj, "active");
+        var activeSelf = GetBoolProperty(obj, "active_self");
         var tag = GetStringProperty(obj, "tag") ?? "Untagged";
         var layer = GetIntProperty(obj, "layer");
         var childCount = GetIntProperty(obj, "childCount");
@@ -143,7 +144,7 @@ Examples:
         Console.WriteLine($"Name: {name}");
         Console.WriteLine($"Path: {path}");
         Console.WriteLine($"InstanceId: {instanceId}");
-        Console.WriteLine($"Active: {active}");
+        Console.WriteLine($"Active: {active} (self: {activeSelf})");
         Console.WriteLine($"Tag: {tag}");
         Console.WriteLine($"Layer: {layer}");
         Console.WriteLine($"Children: {childCount}");

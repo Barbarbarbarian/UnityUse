@@ -144,7 +144,7 @@ namespace UnityUse.Editor.Commands
                 {
                     regex = new System.Text.RegularExpressions.Regex(query, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
                 }
-                catch (System.Text.RegularExpressions.RegexException ex)
+                catch (ArgumentException ex)
                 {
                     throw new Exception($"Invalid regex pattern: {ex.Message}");
                 }
@@ -245,6 +245,7 @@ namespace UnityUse.Editor.Commands
                 name = obj.name,
                 path = ScenePathUtil.GetPath(obj),
                 active = obj.activeInHierarchy,
+                active_self = obj.activeSelf,
                 childCount = obj.transform.childCount,
                 tag = obj.tag,
                 layer = obj.layer
@@ -283,6 +284,7 @@ namespace UnityUse.Editor.Commands
                 name = obj.name,
                 path = ScenePathUtil.GetPath(obj),
                 active = obj.activeInHierarchy,
+                active_self = obj.activeSelf,
                 childCount = obj.transform.childCount,
                 tag = obj.tag,
                 layer = obj.layer

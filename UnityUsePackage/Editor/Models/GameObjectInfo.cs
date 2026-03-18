@@ -13,7 +13,8 @@ namespace UnityUse.Editor.Models
         public int instance_id;
         public string name = string.Empty;
         public string path = string.Empty;
-        public bool active = true;
+        public bool active = true;           // activeInHierarchy - 层级中的实际激活状态
+        public bool active_self = true;      // activeSelf - 物体自身的激活状态
         public int childCount = 0;
         public string tag = "Untagged";
         public int layer = 0;
