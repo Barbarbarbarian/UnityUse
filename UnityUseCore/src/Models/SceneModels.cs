@@ -29,6 +29,14 @@ public class FindParameters
     public string? Type { get; set; }
     public bool IncludeInactive { get; set; } = true;
     public int MaxResults { get; set; } = 100;
+    /// <summary>
+    /// 搜索根节点路径，指定后只在该物体及其子物体中搜索
+    /// </summary>
+    public string? Path { get; set; }
+    /// <summary>
+    /// 搜索根节点的 InstanceId，指定后只在该物体及其子物体中搜索（优先于 Path）
+    /// </summary>
+    public int? InstanceId { get; set; }
 }
 
 /// <summary>

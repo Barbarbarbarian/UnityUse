@@ -230,6 +230,8 @@ get_object(instance_id: 12345)
 | `query` | string | 否* | 搜索关键词（子串匹配物体名称）或正则表达式 |
 | `use_regex` | bool | 否 | 是否使用正则表达式匹配名称。默认为 false |
 | `type` | string | 否* | 组件类型名称（如 `Rigidbody`、`Camera`、自定义 MonoBehaviour 类名） |
+| `path` | string | 否 | 搜索根节点路径。指定后只在该物体及其子物体中搜索 |
+| `instance_id` | int | 否 | 搜索根节点 InstanceId。指定后只在该物体及其子物体中搜索（优先于 path） |
 | `include_inactive` | bool | 否 | 是否包含非活动物体。默认为 true |
 | `max_results` | int | 否 | 最大返回结果数。默认为 100 |
 
@@ -237,11 +239,14 @@ get_object(instance_id: 12345)
 
 #### 参数组合行为
 
-| query | type | 行为 |
-|-------|------|------|
-| 有值 | 空 | 仅按名称搜索 |
-| 空 | 有值 | 仅按类型过滤 |
-| 有值 | 有值 | 同时满足名称和类型 |
+| query | type | path/instance_id | 行为 |
+|-------|------|------|------|
+| 有值 | 空 | 空 | 在全场景按名称搜索 |
+| 空 | 有值 | 空 | 在全场景按类型过滤 |
+| 有值 | 有值 | 空 | 在全场景同时满足名称和类型 |
+| 有值 | 空 | 有值 | 在指定物体下按名称搜索 |
+| 空 | 有值 | 有值 | 在指定物体下按类型过滤 |
+| 有值 | 有值 | 有值 | 在指定物体下同时满足名称和类型 |
 
 #### 类型名称格式
 
@@ -284,6 +289,15 @@ find_objects(type: "Camera")
 
 // 组合过滤：名字包含 "Main" 且有 Camera 组件
 find_objects(query: "Main", type: "Camera")
+
+// 在指定物体下搜索（路径）：只在 Canvas 及其子物体中查找 Button
+find_objects(query: "Button", path: "/Canvas")
+
+// 在指定物体下搜索（InstanceId）：在指定物体及其子物体中查找 Collider
+find_objects(type: "Collider", instance_id: 12345)
+
+// 在指定物体下按类型搜索：在 Player 物体下查找所有 Collider
+find_objects(type: "Collider", path: "/Player")
 ```
 
 ---

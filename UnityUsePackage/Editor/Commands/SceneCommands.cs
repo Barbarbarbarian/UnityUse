@@ -105,6 +105,8 @@ namespace UnityUse.Editor.Commands
             string? typeFilter = null;
             var includeInactive = true;
             var maxResults = 100;
+            string? rootPath = null;
+            var rootInstanceId = 0;
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
@@ -116,6 +118,8 @@ namespace UnityUse.Editor.Commands
                     typeFilter = parsed.type;
                     includeInactive = parsed.include_inactive;
                     maxResults = parsed.max_results;
+                    rootPath = parsed.path;
+                    rootInstanceId = parsed.instance_id;
                 }
             }
 
@@ -153,17 +157,44 @@ namespace UnityUse.Editor.Commands
             var results = new List<GameObjectInfo>();
             var count = 0;
 
-            for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+            // 确定搜索根节点（instance_id 优先于 path）
+            GameObject? rootObj = null;
+            if (rootInstanceId != 0)
             {
-                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
-                if (!scene.isLoaded) continue;
-
-                foreach (var root in scene.GetRootGameObjects())
+                rootObj = ScenePathUtil.GetGameObjectById(rootInstanceId);
+                if (rootObj == null)
                 {
-                    SearchRecursive(root, query, regex, componentType, includeInactive, ref count, maxResults, results);
+                    throw new Exception($"Object not found with instance_id: {rootInstanceId}");
+                }
+            }
+            else if (!string.IsNullOrEmpty(rootPath))
+            {
+                rootObj = ScenePathUtil.GetGameObject(rootPath);
+                if (rootObj == null)
+                {
+                    throw new Exception($"Object not found at path: {rootPath}");
+                }
+            }
+
+            if (rootObj != null)
+            {
+                SearchRecursive(rootObj, query, regex, componentType, includeInactive, ref count, maxResults, results);
+            }
+            else
+            {
+                // 搜索所有已加载场景
+                for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+                {
+                    var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                    if (!scene.isLoaded) continue;
+
+                    foreach (var root in scene.GetRootGameObjects())
+                    {
+                        SearchRecursive(root, query, regex, componentType, includeInactive, ref count, maxResults, results);
+                        if (count >= maxResults) break;
+                    }
                     if (count >= maxResults) break;
                 }
-                if (count >= maxResults) break;
             }
 
             return new FindResult { query = query, results = results, count = results.Count };
@@ -400,6 +431,14 @@ namespace UnityUse.Editor.Commands
         public string? type = null;
         public bool include_inactive = true;
         public int max_results = 100;
+        /// <summary>
+        /// 搜索根节点路径，指定后只在该物体及其子物体中搜索
+        /// </summary>
+        public string? path = null;
+        /// <summary>
+        /// 搜索根节点的 InstanceId，指定后只在该物体及其子物体中搜索（优先于 path）
+        /// </summary>
+        public int instance_id = 0;
     }
 
     [Serializable]

@@ -12,13 +12,15 @@ public class FindObjectsCommand : UnityCommandBase
         name: "find_objects",
         alias: "find",
         description: "Search scene objects",
-        usage: "find_objects [query] [-r|--regex] [-t|--type=<TypeName>] [--include-inactive] [--max-results=N]",
+        usage: "find_objects [query] [-r|--regex] [-t|--type=<TypeName>] [-p|--path=<RootPath>] [--id=<InstanceId>] [--include-inactive] [--max-results=N]",
         detailDescription: @"Search scene objects by name and/or component type.
 
 Parameters:
 - query: Search keyword (optional if type is specified)
 - -r, --regex: Use regex matching for name query (optional, default false)
 - -t, --type: Filter by component type name (optional, e.g., 'Rigidbody', 'Camera')
+- -p, --path: Search root path (optional, search only under this object)
+- --id: Search root InstanceId (optional, takes priority over path)
 - --include-inactive: Include inactive objects (optional, default true)
 - --max-results: Maximum results (optional, default 100)
 
@@ -30,7 +32,9 @@ Examples:
 - find_objects -r '^Main.*'              # Regex: find objects starting with 'Main'
 - find_objects -t Rigidbody              # Find all objects with Rigidbody component
 - find_objects Main -t Camera            # Find objects with 'Main' in name AND Camera component
-- find_objects -t Camera -r '.*Main.*'   # Regex + type filter combined",
+- find_objects -t Camera -r '.*Main.*'   # Regex + type filter combined
+- find_objects Button -p Canvas          # Find Button objects only under Canvas
+- find_objects Button --id=12345         # Find Button objects under object with InstanceId 12345",
         validator: args => args.Length > 0,
         action: ExecuteFindObjects)
     {
@@ -41,6 +45,8 @@ Examples:
         string? query = null;
         var useRegex = false;
         string? type = null;
+        string? path = null;
+        int? instanceId = null;
         var includeInactive = true;
         var maxResults = 100;
 
@@ -75,6 +81,25 @@ Examples:
                     type = args[++i];
                 }
             }
+            else if (arg.StartsWith("-p=") || arg.StartsWith("--path="))
+            {
+                var prefix = arg.StartsWith("-p=") ? 3 : 7;
+                path = arg.Substring(prefix);
+            }
+            else if (arg == "-p" || arg == "--path")
+            {
+                if (i + 1 < args.Length)
+                {
+                    path = args[++i];
+                }
+            }
+            else if (arg.StartsWith("--id="))
+            {
+                if (int.TryParse(arg.Substring(5), out var id))
+                {
+                    instanceId = id;
+                }
+            }
             else if (!arg.StartsWith("-"))
             {
                 // 位置参数：query
@@ -85,10 +110,10 @@ Examples:
             }
         }
 
-        ExecuteAsync(query, useRegex, type, includeInactive, maxResults).Wait();
+        ExecuteAsync(query, useRegex, type, path, instanceId, includeInactive, maxResults).Wait();
     }
 
-    private static async Task ExecuteAsync(string? query, bool useRegex, string? type, bool includeInactive, int maxResults)
+    private static async Task ExecuteAsync(string? query, bool useRegex, string? type, string? path, int? instanceId, bool includeInactive, int maxResults)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -97,6 +122,8 @@ Examples:
                 Query = query ?? "",
                 UseRegex = useRegex,
                 Type = type,
+                Path = path,
+                InstanceId = instanceId,
                 IncludeInactive = includeInactive,
                 MaxResults = maxResults
             };
@@ -108,11 +135,11 @@ Examples:
                 return;
             }
 
-            PrintFindResults(response, query, type);
+            PrintFindResults(response, query, type, path, instanceId);
         });
     }
 
-    private static void PrintFindResults(string jsonStr, string? query, string? type)
+    private static void PrintFindResults(string jsonStr, string? query, string? type, string? path, int? instanceId)
     {
         // Check for error response
         if (CheckAndWriteError(jsonStr))
@@ -146,19 +173,29 @@ Examples:
                 }
                 var descStr = descriptions.Count > 0 ? $" with {string.Join(" and ", descriptions)}" : "";
 
-                Console.WriteLine($"Found {count} object(s){descStr}:");
+                // 添加搜索范围信息
+                string scopeStr = "";
+                if (instanceId.HasValue)
+                {
+                    scopeStr = $" under object (instance_id: {instanceId})";
+                }
+                else if (!string.IsNullOrEmpty(path))
+                {
+                    scopeStr = $" under \"{path}\"";
+                }
+
+                Console.WriteLine($"Found {count} object(s){descStr}{scopeStr}:");
 
                 if (result.TryGetProperty("results", out var results) &&
                     results.ValueKind == JsonValueKind.Array)
                 {
                     foreach (var obj in results.EnumerateArray())
                     {
-                        var path = GetStringProperty(obj, "path") ?? "?";
-                        var name = GetStringProperty(obj, "name") ?? "?";
+                        var objPath = GetStringProperty(obj, "path") ?? "?";
                         var active = GetBoolProperty(obj, "active");
 
                         var status = active ? "" : " [inactive]";
-                        Console.WriteLine($"  {path}{status}");
+                        Console.WriteLine($"  {objPath}{status}");
                     }
                 }
             }

@@ -61,10 +61,10 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("搜索场景物体。参数 query 为名称搜索关键词（支持子串匹配或正则），use_regex 为是否使用正则表达式匹配名称（默认 false），type 为组件类型名称过滤（如 'Rigidbody', 'Camera'），include_inactive 为是否包含非活动物体（默认 true），max_results 为最大结果数（默认 100）。至少需要 query 或 type 其中之一。")]
-    public async Task<string> FindObjects(string? query = null, bool useRegex = false, string? type = null, bool includeInactive = true, int maxResults = 100)
+    [McpServerTool, Description("搜索场景物体。参数 query 为名称搜索关键词（支持子串匹配或正则），use_regex 为是否使用正则表达式匹配名称（默认 false），type 为组件类型名称过滤（如 'Rigidbody', 'Camera'），include_inactive 为是否包含非活动物体（默认 true），max_results 为最大结果数（默认 100），path 为搜索根节点路径（可选），instance_id 为搜索根节点 InstanceId（可选，优先于 path）。至少需要 query 或 type 其中之一。")]
+    public async Task<string> FindObjects(string? query = null, bool useRegex = false, string? type = null, bool includeInactive = true, int maxResults = 100, string? path = null, int? instanceId = null)
     {
-        Logger.Debug($"FindObjects called, query={query}, useRegex={useRegex}, type={type}, includeInactive={includeInactive}, maxResults={maxResults}");
+        Logger.Debug($"FindObjects called, query={query}, useRegex={useRegex}, type={type}, includeInactive={includeInactive}, maxResults={maxResults}, path={path}, instanceId={instanceId}");
 
         if (string.IsNullOrEmpty(query) && string.IsNullOrEmpty(type))
         {
@@ -79,7 +79,9 @@ public class SceneTools : StatelessToolBase
                 UseRegex = useRegex,
                 Type = type,
                 IncludeInactive = includeInactive,
-                MaxResults = maxResults
+                MaxResults = maxResults,
+                Path = path,
+                InstanceId = instanceId
             };
 
             var response = await connection.SendCommandAsync("find_objects", parameters);
