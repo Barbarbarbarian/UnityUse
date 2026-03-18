@@ -144,6 +144,52 @@ namespace UnityUse.Editor.Tests
         }
 
         [Test]
+        public void Parser_Parses_Generic_Method_Call_With_Arguments()
+        {
+            // 测试带参数的泛型方法调用
+            var parser = new Parser(new Lexer("GetComponentsInChildren<Button>(true)").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var call = exprStmt.Expression as MethodCallExpression;
+
+            Assert.IsNotNull(call, "Should parse as MethodCallExpression");
+            Assert.AreEqual("GetComponentsInChildren", call.MethodName);
+            Assert.AreEqual("Button", call.TypeArgument);
+            Assert.AreEqual(1, call.Arguments.Count);
+
+            var arg = call.Arguments[0] as LiteralExpression;
+            Assert.IsNotNull(arg, "Argument should be LiteralExpression");
+            Assert.AreEqual(true, arg.Value);
+            Assert.AreEqual(LiteralType.Boolean, arg.Type);
+        }
+
+        [Test]
+        public void Parser_Parses_Generic_Method_Call_With_Arguments_Member_Access()
+        {
+            // 测试成员访问后的带参数泛型方法调用
+            var parser = new Parser(new Lexer("obj.GetComponentsInChildren<Button>(true)").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var call = exprStmt.Expression as MethodCallExpression;
+
+            Assert.IsNotNull(call, "Should parse as MethodCallExpression");
+            Assert.AreEqual("GetComponentsInChildren", call.MethodName);
+            Assert.AreEqual("Button", call.TypeArgument);
+            Assert.AreEqual(1, call.Arguments.Count);
+
+            var arg = call.Arguments[0] as LiteralExpression;
+            Assert.IsNotNull(arg, "Argument should be LiteralExpression");
+            Assert.AreEqual(true, arg.Value);
+
+            // 验证 Target 是 obj
+            var target = call.Target as IdentifierExpression;
+            Assert.IsNotNull(target, "Target should be IdentifierExpression");
+            Assert.AreEqual("obj", target.Name);
+        }
+
+        [Test]
         public void Parser_Parses_Generic_Method_Call_With_Dotted_Type()
         {
             // 测试带命名空间的泛型类型参数

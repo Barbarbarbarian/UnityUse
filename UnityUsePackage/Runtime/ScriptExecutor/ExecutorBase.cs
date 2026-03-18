@@ -509,7 +509,20 @@ namespace UnityUse.ScriptExecutor
                         var type = ReflectionHelper.ResolveType(typeArgument);
                         if (type != null)
                         {
-                            return go.GetComponentInChildren(type);
+                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
+                            return go.GetComponentInChildren(type, includeInactive);
+                        }
+                    }
+                    return null;
+
+                case "GetComponentsInChildren":
+                    if (!string.IsNullOrEmpty(typeArgument))
+                    {
+                        var type = ReflectionHelper.ResolveType(typeArgument);
+                        if (type != null)
+                        {
+                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
+                            return go.GetComponentsInChildren(type, includeInactive);
                         }
                     }
                     return null;
@@ -520,7 +533,20 @@ namespace UnityUse.ScriptExecutor
                         var type = ReflectionHelper.ResolveType(typeArgument);
                         if (type != null)
                         {
-                            return go.GetComponentInParent(type);
+                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
+                            return go.GetComponentInParent(type, includeInactive);
+                        }
+                    }
+                    return null;
+
+                case "GetComponentsInParent":
+                    if (!string.IsNullOrEmpty(typeArgument))
+                    {
+                        var type = ReflectionHelper.ResolveType(typeArgument);
+                        if (type != null)
+                        {
+                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
+                            return go.GetComponentsInParent(type, includeInactive);
                         }
                     }
                     return null;
@@ -577,6 +603,65 @@ namespace UnityUse.ScriptExecutor
                             }
 #endif
                             return comp.gameObject.AddComponent(type);
+                        }
+                    }
+                    return null;
+
+                case "GetComponents":
+                    if (!string.IsNullOrEmpty(typeArgument))
+                    {
+                        var type = ReflectionHelper.ResolveType(typeArgument);
+                        if (type != null)
+                        {
+                            return comp.GetComponents(type);
+                        }
+                    }
+                    return null;
+
+                case "GetComponentInChildren":
+                    if (!string.IsNullOrEmpty(typeArgument))
+                    {
+                        var type = ReflectionHelper.ResolveType(typeArgument);
+                        if (type != null)
+                        {
+                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
+                            return comp.GetComponentInChildren(type, includeInactive);
+                        }
+                    }
+                    return null;
+
+                case "GetComponentsInChildren":
+                    if (!string.IsNullOrEmpty(typeArgument))
+                    {
+                        var type = ReflectionHelper.ResolveType(typeArgument);
+                        if (type != null)
+                        {
+                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
+                            return comp.GetComponentsInChildren(type, includeInactive);
+                        }
+                    }
+                    return null;
+
+                case "GetComponentInParent":
+                    if (!string.IsNullOrEmpty(typeArgument))
+                    {
+                        var type = ReflectionHelper.ResolveType(typeArgument);
+                        if (type != null)
+                        {
+                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
+                            return comp.GetComponentInParent(type, includeInactive);
+                        }
+                    }
+                    return null;
+
+                case "GetComponentsInParent":
+                    if (!string.IsNullOrEmpty(typeArgument))
+                    {
+                        var type = ReflectionHelper.ResolveType(typeArgument);
+                        if (type != null)
+                        {
+                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
+                            return comp.GetComponentsInParent(type, includeInactive);
                         }
                     }
                     return null;
