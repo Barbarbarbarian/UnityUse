@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityUse.Editor.Commands;
 using UnityUse.Editor.Communication.Protocol;
 using UnityUse.ScriptExecutor;
@@ -124,8 +126,24 @@ namespace UnityUse.Editor
             return new PingResult
             {
                 status = "ok",
-                timestamp = DateTime.UtcNow.ToString("o")
+                timestamp = DateTime.UtcNow.ToString("o"),
+                unity_version = Application.unityVersion,
+                render_pipeline = GetRenderPipelineName(),
+                current_scene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name,
+                is_playing = EditorApplication.isPlaying
             };
+        }
+
+        private static string GetRenderPipelineName()
+        {
+            var rp = GraphicsSettings.currentRenderPipeline;
+            if (rp == null) return "Built-in";
+
+            var rpType = rp.GetType().Name;
+            if (rpType.Contains("Universal")) return "URP";
+            if (rpType.Contains("HD")) return "HDRP";
+
+            return rpType;
         }
 
         /// <summary>

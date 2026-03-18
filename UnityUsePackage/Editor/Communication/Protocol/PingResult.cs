@@ -10,5 +10,9 @@ namespace UnityUse.Editor.Communication.Protocol
     {
         public string status = "ok";
         public string timestamp = string.Empty;
+        public string unity_version = string.Empty;
+        public string render_pipeline = string.Empty;
+        public string current_scene = string.Empty;
+        public bool is_playing = false;
     }
 }

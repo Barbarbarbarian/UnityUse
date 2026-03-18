@@ -35,6 +35,9 @@ public class ConnectResult
     public bool Success { get; set; }
     public string? ProjectName { get; set; }
     public string? UnityVersion { get; set; }
+    public string? RenderPipeline { get; set; }
+    public string? CurrentScene { get; set; }
+    public bool IsPlaying { get; set; }
     public string? Error { get; set; }
 }
 
@@ -52,4 +55,42 @@ public class DisconnectResponse
 public class ErrorResponse
 {
     public string Error { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Ping 响应
+/// </summary>
+public class PingResponse
+{
+    public bool Success { get; set; } = true;
+    public string? Status { get; set; }
+    public string? Timestamp { get; set; }
+    public string? UnityVersion { get; set; }
+    public string? RenderPipeline { get; set; }
+    public string? CurrentScene { get; set; }
+    public bool IsPlaying { get; set; }
+}
+
+/// <summary>
+/// Unity 命令响应包装类（用于解析包装格式）
+/// </summary>
+public class UnityCommandResponse<T>
+{
+    public string? Id { get; set; }
+    public bool Success { get; set; }
+    public T? Result { get; set; }
+    public string? Error { get; set; }
+}
+
+/// <summary>
+/// Ping 结果（与 Unity 端 PingResult 字段对应）
+/// </summary>
+public class PingResult
+{
+    public string? Status { get; set; }
+    public string? Timestamp { get; set; }
+    public string? UnityVersion { get; set; }
+    public string? RenderPipeline { get; set; }
+    public string? CurrentScene { get; set; }
+    public bool IsPlaying { get; set; }
 }

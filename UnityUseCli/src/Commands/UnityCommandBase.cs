@@ -1,6 +1,7 @@
 using System.Text.Json;
 using UnityUse.Cli.CliFramework;
 using UnityUse.Cli.Services;
+using UnityUse.Core.Models;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
@@ -28,17 +29,8 @@ public abstract class UnityCommandBase : Command
     /// </summary>
     protected static async Task<T?> ExecuteWithConnectionAsync<T>(Func<ConnectionManager, Task<T?>> action)
     {
-        var pipeName = ConfigManager.LoadConnection();
-
-        // Auto-connect if no connection configured
-        if (string.IsNullOrEmpty(pipeName))
-        {
-            pipeName = await TryAutoConnectAsync();
-            if (pipeName == null)
-            {
-                return default;
-            }
-        }
+        var (pipeName, isAutoConnect) = await GetPipeNameAsync();
+        if (pipeName == null) return default;
 
         using var connection = new ConnectionManager();
         var result = await connection.ConnectAsync(pipeName);
@@ -46,6 +38,11 @@ public abstract class UnityCommandBase : Command
         {
             WriteError($"Connection failed: {result.Error}");
             return default;
+        }
+
+        if (isAutoConnect)
+        {
+            PrintConnectionInfo(result);
         }
 
         try
@@ -64,27 +61,30 @@ public abstract class UnityCommandBase : Command
     /// </summary>
     protected static async Task ExecuteWithConnectionAsync(Func<ConnectionManager, Task> action)
     {
-        var pipeName = ConfigManager.LoadConnection();
-
-        // Auto-connect if no connection configured
-        if (string.IsNullOrEmpty(pipeName))
-        {
-            pipeName = await TryAutoConnectAsync();
-            if (pipeName == null)
-            {
-                return;
-            }
-        }
+        var (pipeName, isAutoConnect) = await GetPipeNameAsync();
+        if (pipeName == null) return;
 
         using var connection = new ConnectionManager();
         try
         {
-            await connection.ConnectAsync(pipeName);
+            var result = await connection.ConnectAsync(pipeName);
+            if (!result.Success)
+            {
+                WriteError($"Connection failed: {result.Error}");
+                Environment.Exit(1);
+                return;
+            }
+
+            if (isAutoConnect)
+            {
+                PrintConnectionInfo(result);
+            }
+
             await action(connection);
         }
         catch (Exception ex)
         {
-            WriteError($"Connection error: {ex.Message}");
+            WriteError(ex.Message);
             Environment.Exit(1);
         }
         finally
@@ -94,10 +94,26 @@ public abstract class UnityCommandBase : Command
     }
 
     /// <summary>
+    /// Get pipe name from config or auto-detect
+    /// </summary>
+    private static async Task<(string? PipeName, bool IsAutoConnect)> GetPipeNameAsync()
+    {
+        var pipeName = ConfigManager.LoadConnection();
+        if (!string.IsNullOrEmpty(pipeName))
+        {
+            return (pipeName, false);
+        }
+
+        // Auto-connect if no connection configured
+        pipeName = await TryAutoConnectAsync();
+        return (pipeName, pipeName != null);
+    }
+
+    /// <summary>
     /// Try to auto-connect if exactly one Unity instance is available
     /// Returns the pipe name if successful, null otherwise
     /// </summary>
-    private static async Task<string?> TryAutoConnectAsync()
+    private static Task<string?> TryAutoConnectAsync()
     {
         using var connection = new ConnectionManager();
         var pipes = connection.ScanPipes().ToList();
@@ -105,23 +121,46 @@ public abstract class UnityCommandBase : Command
         if (pipes.Count == 0)
         {
             WriteError("No Unity instances found. Run 'pair' command first.");
-            return null;
+            return Task.FromResult<string?>(null);
         }
 
         if (pipes.Count > 1)
         {
             WriteError($"Multiple Unity instances found ({pipes.Count}). Run 'pair' command to select one.");
-            return null;
+            return Task.FromResult<string?>(null);
         }
 
         // Exactly one instance, auto-connect
         var pipeName = pipes[0].Name;
-        Console.WriteLine($"Auto-connecting to: {pipes[0].ProjectName} ({pipeName})");
+        Console.WriteLine($"Auto-connecting to: {pipes[0].ProjectName}");
 
         // Save connection for future use
         ConfigManager.SaveConnection(pipeName);
 
-        return pipeName;
+        return Task.FromResult<string?>(pipeName);
+    }
+
+    /// <summary>
+    /// Print connection info after successful connect
+    /// </summary>
+    private static void PrintConnectionInfo(ConnectResult result)
+    {
+        if (!string.IsNullOrEmpty(result.UnityVersion))
+        {
+            Console.WriteLine($"Unity version: {result.UnityVersion}");
+        }
+        if (!string.IsNullOrEmpty(result.RenderPipeline))
+        {
+            Console.WriteLine($"Render pipeline: {result.RenderPipeline}");
+        }
+        if (!string.IsNullOrEmpty(result.CurrentScene))
+        {
+            Console.WriteLine($"Current scene: {result.CurrentScene}");
+        }
+        if (result.IsPlaying)
+        {
+            Console.WriteLine($"Play mode: Playing");
+        }
     }
 
     /// <summary>

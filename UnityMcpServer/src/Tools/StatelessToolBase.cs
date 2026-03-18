@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using UnityUse.Core.Models;
 using UnityUse.Core.Services;
@@ -28,6 +29,7 @@ public abstract class StatelessToolBase
         // 1. 获取管道名（参数 > 配置文件）
         var savedPipeName = ConfigManager.LoadConnection();
         pipeName ??= savedPipeName;
+        var isAutoConnect = false;
 
         // 2. 如果没有保存的配置，尝试自动扫描
         if (string.IsNullOrEmpty(pipeName))
@@ -38,6 +40,7 @@ public abstract class StatelessToolBase
                 return Error(autoResult.Error);
             }
             pipeName = autoResult.PipeName;
+            isAutoConnect = true;
         }
 
         // 3. 验证保存的管道是否仍然存在
@@ -79,12 +82,78 @@ public abstract class StatelessToolBase
         // 5. 执行操作并断开
         try
         {
-            return await action(connection);
+            var actionResult = await action(connection);
+
+            // 如果是自动配对，附加连接信息到响应中
+            if (isAutoConnect)
+            {
+                return AppendConnectInfo(actionResult, result);
+            }
+
+            return actionResult;
         }
         catch (Exception ex)
         {
             Logger.Error("ExecuteAsync failed", ex);
             return Error(ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// 将连接信息附加到响应 JSON 中
+    /// </summary>
+    private static string AppendConnectInfo(string json, ConnectResult result)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var root = doc.RootElement;
+
+            // 如果响应是对象，添加连接信息
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                using var stream = new MemoryStream();
+                using var writer = new Utf8JsonWriter(stream);
+
+                writer.WriteStartObject();
+
+                // 复制原有属性
+                foreach (var prop in root.EnumerateObject())
+                {
+                    prop.WriteTo(writer);
+                }
+
+                // 添加连接信息
+                writer.WriteString("_auto_connected_to", result.ProjectName);
+                if (!string.IsNullOrEmpty(result.UnityVersion))
+                {
+                    writer.WriteString("_unity_version", result.UnityVersion);
+                }
+                if (!string.IsNullOrEmpty(result.RenderPipeline))
+                {
+                    writer.WriteString("_render_pipeline", result.RenderPipeline);
+                }
+                if (!string.IsNullOrEmpty(result.CurrentScene))
+                {
+                    writer.WriteString("_current_scene", result.CurrentScene);
+                }
+                if (result.IsPlaying)
+                {
+                    writer.WriteBoolean("_is_playing", true);
+                }
+
+                writer.WriteEndObject();
+                writer.Flush();
+
+                return Encoding.UTF8.GetString(stream.ToArray());
+            }
+
+            return json;
+        }
+        catch
+        {
+            // 如果解析失败，返回原始 JSON
+            return json;
         }
     }
 

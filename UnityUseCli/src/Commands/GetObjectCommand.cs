@@ -177,30 +177,4 @@ Examples:
         }
     }
 
-    private static string? GetStringProperty(JsonElement obj, string name)
-    {
-        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
-        {
-            return prop.GetString();
-        }
-        return null;
-    }
-
-    private static bool GetBoolProperty(JsonElement obj, string name)
-    {
-        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.True)
-        {
-            return true;
-        }
-        return false;
-    }
-
-    private static int GetIntProperty(JsonElement obj, string name)
-    {
-        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
-        {
-            return prop.GetInt32();
-        }
-        return 0;
-    }
 }

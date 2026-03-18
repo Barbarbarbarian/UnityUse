@@ -36,6 +36,9 @@ public class PairResponse
     public bool Success { get; set; }
     public string? ProjectName { get; set; }
     public string? UnityVersion { get; set; }
+    public string? RenderPipeline { get; set; }
+    public string? CurrentScene { get; set; }
+    public bool IsPlaying { get; set; }
     public string? PipeName { get; set; }
     public string? Error { get; set; }
 }

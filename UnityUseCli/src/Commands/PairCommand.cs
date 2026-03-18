@@ -79,6 +79,18 @@ Examples:
             {
                 Console.WriteLine($"Unity version: {result.UnityVersion}");
             }
+            if (!string.IsNullOrEmpty(result.RenderPipeline))
+            {
+                Console.WriteLine($"Render pipeline: {result.RenderPipeline}");
+            }
+            if (!string.IsNullOrEmpty(result.CurrentScene))
+            {
+                Console.WriteLine($"Current scene: {result.CurrentScene}");
+            }
+            if (result.IsPlaying)
+            {
+                Console.WriteLine($"Play mode: Playing");
+            }
         }
         else
         {

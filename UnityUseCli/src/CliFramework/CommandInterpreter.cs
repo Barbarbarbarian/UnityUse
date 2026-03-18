@@ -3,8 +3,8 @@
     public class CommandInterpreter
     {
         private readonly Dictionary<string, Command> _commands = new Dictionary<string, Command>(StringComparer.OrdinalIgnoreCase);
-        public Action<string> OnOutput { get; set; }
-        public Action OnExit { get; set; }
+        public Action<string> OnOutput { get; set; } = _ => { };
+        public Action OnExit { get; set; } = () => { };
 
         public CommandInterpreter()
         {
@@ -73,7 +73,7 @@
                 string commandName = parts[0];
                 string[] parameters = parts.Length > 1 ? parts.Skip(1).ToArray() : Array.Empty<string>();
 
-                if (!_commands.TryGetValue(commandName, out Command cmd))
+                if (!_commands.TryGetValue(commandName, out Command? cmd))
                 {
                     OnOutput?.Invoke($"Command not found: '{commandName}'");
                     return true;
@@ -94,7 +94,7 @@
 		            OnOutput?.Invoke("Execution error:");
 		            foreach (var innerException in aggEx.InnerExceptions) {
 			            OnOutput?.Invoke(innerException.Message);
-			            OnOutput?.Invoke(innerException.StackTrace);
+			            OnOutput?.Invoke(innerException.StackTrace ?? string.Empty);
 			            OnOutput?.Invoke("---");
 		            }
 	            } else {
@@ -121,7 +121,7 @@
                 }
                 OnOutput?.Invoke("\nType 'help <command>' for details");
             }
-            else if (_commands.TryGetValue(parameters[0], out Command cmd))
+            else if (_commands.TryGetValue(parameters[0], out Command? cmd))
             {
                 OnOutput?.Invoke($"Command: {cmd.Name}");
                 if (cmd.Alias != null)

@@ -119,6 +119,9 @@ public class ConnectionTools : StatelessToolBase
             Success = true,
             ProjectName = result.ProjectName,
             UnityVersion = result.UnityVersion,
+            RenderPipeline = result.RenderPipeline,
+            CurrentScene = result.CurrentScene,
+            IsPlaying = result.IsPlaying,
             PipeName = pipeName
         };
         return JsonSerializer.Serialize(response, JsonOptions);

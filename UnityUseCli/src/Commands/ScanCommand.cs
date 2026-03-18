@@ -30,7 +30,7 @@ Examples:
         ExecuteAsync(query).Wait();
     }
 
-    private static async Task ExecuteAsync(string? query)
+    private static Task ExecuteAsync(string? query)
     {
         using var connection = new ConnectionManager();
         var pipes = connection.ScanPipes(query).ToList();
@@ -38,7 +38,7 @@ Examples:
         if (pipes.Count == 0)
         {
             Console.WriteLine("No Unity instances found. Make sure Unity Editor is running.");
-            return;
+            return Task.CompletedTask;
         }
 
         Console.WriteLine($"Found {pipes.Count} Unity instance(s):");
@@ -46,5 +46,6 @@ Examples:
         {
             Console.WriteLine($"  {i + 1}. {pipes[i].Name} ({pipes[i].ProjectName})");
         }
+        return Task.CompletedTask;
     }
 }

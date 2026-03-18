@@ -101,7 +101,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
             Logger.Debug("[ConnectionManager] Sending ping...");
             var pingResult = await SendPingAsync();
             Logger.Debug($"[ConnectionManager] Ping result: {pingResult}");
-            if (!pingResult)
+            if (pingResult == null || !pingResult.Success)
             {
                 _pipe.Dispose();
                 _pipe = null;
@@ -120,7 +120,35 @@ public class ConnectionManager : IConnectionManager, IDisposable
             return new ConnectResult
             {
                 Success = true,
-                ProjectName = CurrentProject
+                ProjectName = CurrentProject,
+                UnityVersion = pingResult.UnityVersion,
+                RenderPipeline = pingResult.RenderPipeline,
+                CurrentScene = pingResult.CurrentScene,
+                IsPlaying = pingResult.IsPlaying
+            };
+        }
+        catch (TimeoutException)
+        {
+            _pipe?.Dispose();
+            _pipe = null;
+            State = ConnectionState.Disconnected;
+
+            return new ConnectResult
+            {
+                Success = false,
+                Error = "Connection timed out. The pipe may be busy (another client is connected) or Unity is not responding."
+            };
+        }
+        catch (IOException ex)
+        {
+            _pipe?.Dispose();
+            _pipe = null;
+            State = ConnectionState.Disconnected;
+
+            return new ConnectResult
+            {
+                Success = false,
+                Error = $"Pipe error: {ex.Message}. Another client may be using the connection."
             };
         }
         catch (Exception ex)
@@ -168,7 +196,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
     {
         if (_pipe == null || !_pipe.IsConnected)
         {
-            throw new InvalidOperationException("Not connected to Unity");
+            throw new InvalidOperationException("Connection to Unity was lost. If using multiple clients (MCP + CLI), please avoid concurrent access.");
         }
 
         // 将参数序列化为 JSON 字符串
@@ -204,9 +232,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
         return response;
     }
 
-    private async Task<bool> SendPingAsync()
+    private async Task<PingResponse?> SendPingAsync()
     {
-        if (_pipe == null || !_pipe.IsConnected) return false;
+        if (_pipe == null || !_pipe.IsConnected) return null;
 
         try
         {
@@ -221,12 +249,30 @@ public class ConnectionManager : IConnectionManager, IDisposable
             var response = await PipeProtocol.SendAndWaitAsync(_pipe, json, CancellationToken.None);
             Logger.Debug($"[ConnectionManager] Ping response: {response}");
 
-            return response != null && response.Contains("\"success\":true");
+            if (response == null) return null;
+
+            // 解析包装响应格式: {"id":"...", "success":true, "result":{...}}
+            var wrapper = JsonSerializer.Deserialize<UnityCommandResponse<PingResult>>(response, JsonOptions);
+            if (wrapper == null || !wrapper.Success || wrapper.Result == null)
+            {
+                return null;
+            }
+
+            return new PingResponse
+            {
+                Success = true,
+                Status = wrapper.Result.Status,
+                Timestamp = wrapper.Result.Timestamp,
+                UnityVersion = wrapper.Result.UnityVersion,
+                RenderPipeline = wrapper.Result.RenderPipeline,
+                CurrentScene = wrapper.Result.CurrentScene,
+                IsPlaying = wrapper.Result.IsPlaying
+            };
         }
         catch(Exception e)
         {
             Logger.Error(e.ToString());
-            return false;
+            return null;
         }
     }
 
