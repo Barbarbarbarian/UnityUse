@@ -1,6 +1,7 @@
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEditor;
 
 // TextMesh Pro 条件编译
 #if TMP_PRESENT
@@ -15,6 +16,13 @@ namespace UnityUse.Editor.Commands
     /// </summary>
     public static class ComponentPropertyPrinter
     {
+        // 序列化属性最大深度
+        private const int MaxDepth = 3;
+        // 单个组件最大属性数量
+        private const int MaxProperties = 20;
+        // 字符串最大长度
+        private const int MaxStringLength = 100;
+
         /// <summary>
         /// 获取 Component 的重要属性字符串
         /// </summary>
@@ -22,28 +30,11 @@ namespace UnityUse.Editor.Commands
         {
             if (component == null) return null;
 
+            string result = component switch
+            {
 #if TMP_PRESENT
-            return component switch
-            {
-                RectTransform rectTransform => GetRectTransformProperties(rectTransform),
-                Transform transform => GetTransformProperties(transform),
-                MeshRenderer meshRenderer => GetMeshRendererProperties(meshRenderer),
-                SkinnedMeshRenderer skinnedMeshRenderer => GetSkinnedMeshRendererProperties(skinnedMeshRenderer),
-                Collider collider => GetColliderProperties(collider),
                 TMP_Text tmpText => GetTMPTextProperties(tmpText),
-                Text text => GetTextProperties(text),
-                Graphic graphic => GetGraphicProperties(graphic),
-                Camera camera => GetCameraProperties(camera),
-                Light light => GetLightProperties(light),
-                AudioSource audioSource => GetAudioSourceProperties(audioSource),
-                Rigidbody rigidbody => GetRigidbodyProperties(rigidbody),
-                Animator animator => GetAnimatorProperties(animator),
-                Canvas canvas => GetCanvasProperties(canvas),
-                _ => null
-            };
-#else
-            return component switch
-            {
+#endif
                 RectTransform rectTransform => GetRectTransformProperties(rectTransform),
                 Transform transform => GetTransformProperties(transform),
                 MeshRenderer meshRenderer => GetMeshRendererProperties(meshRenderer),
@@ -59,7 +50,14 @@ namespace UnityUse.Editor.Commands
                 Canvas canvas => GetCanvasProperties(canvas),
                 _ => null
             };
-#endif
+
+            // 对于自定义组件，使用 SerializedObject 遍历序列化字段
+            if (result == null)
+            {
+                result = GetSerializedProperties(component);
+            }
+
+            return result;
         }
 
         #region Transform 相关
@@ -292,6 +290,165 @@ namespace UnityUse.Editor.Commands
                 }
             }
             return sb.ToString();
+        }
+
+        #endregion
+
+        #region SerializedObject 通用属性提取
+
+        /// <summary>
+        /// 使用 SerializedObject 遍历组件的序列化字段
+        /// </summary>
+        private static string GetSerializedProperties(Component component)
+        {
+            try
+            {
+                using var serializedObject = new SerializedObject(component);
+                var property = serializedObject.GetIterator();
+                var sb = new StringBuilder();
+                var count = 0;
+
+                // 进入第一个属性
+                if (property.NextVisible(true))
+                {
+                    do
+                    {
+                        // 跳过 Unity 内部属性（以 m_ 开头）和 script 属性
+                        if (ShouldSkipProperty(property))
+                            continue;
+
+                        if (count > 0)
+                            sb.Append(", ");
+
+                        var propName = property.name;
+                        var propValue = GetSerializedPropertyValue(property, 0);
+
+                        sb.Append($"{propName}: {propValue}");
+                        count++;
+
+                        if (count >= MaxProperties)
+                        {
+                            sb.Append(", ...");
+                            break;
+                        }
+                    }
+                    while (property.NextVisible(false));
+                }
+
+                return sb.Length > 0 ? sb.ToString() : null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 判断是否应跳过某个属性
+        /// </summary>
+        private static bool ShouldSkipProperty(SerializedProperty property)
+        {
+            var name = property.name;
+
+            // 跳过 script 引用
+            if (name == "m_Script" || name == "script")
+                return true;
+
+            // 跳过 Unity 内部属性（以 m_EditorClassIdentifier 等开头）
+            if (name.StartsWith("m_Editor") || name.StartsWith("m_Enabled"))
+                return true;
+
+            return false;
+        }
+
+        /// <summary>
+        /// 获取序列化属性的字符串值
+        /// </summary>
+        private static string GetSerializedPropertyValue(SerializedProperty property, int depth)
+        {
+            if (depth > MaxDepth)
+                return "...";
+
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.Integer:
+                    return property.intValue.ToString();
+
+                case SerializedPropertyType.Boolean:
+                    return property.boolValue ? "true" : "false";
+
+                case SerializedPropertyType.Float:
+                    return property.floatValue.ToString("F2");
+
+                case SerializedPropertyType.String:
+                    var str = property.stringValue;
+                    if (string.IsNullOrEmpty(str))
+                        return "\"\"";
+                    if (str.Length > MaxStringLength)
+                        str = str.Substring(0, MaxStringLength) + "...";
+                    return $"\"{EscapeString(str)}\"";
+
+                case SerializedPropertyType.Color:
+                    var c = property.colorValue;
+                    return $"RGBA({c.r:F2}, {c.g:F2}, {c.b:F2}, {c.a:F2})";
+
+                case SerializedPropertyType.ObjectReference:
+                    if (property.objectReferenceValue == null)
+                        return "null";
+                    return property.objectReferenceValue.name;
+
+                case SerializedPropertyType.LayerMask:
+                    return property.intValue.ToString();
+
+                case SerializedPropertyType.Enum:
+                    return property.enumNames[property.enumValueIndex];
+
+                case SerializedPropertyType.Vector2:
+                    var v2 = property.vector2Value;
+                    return $"({v2.x:F2}, {v2.y:F2})";
+
+                case SerializedPropertyType.Vector3:
+                    var v3 = property.vector3Value;
+                    return $"({v3.x:F2}, {v3.y:F2}, {v3.z:F2})";
+
+                case SerializedPropertyType.Vector4:
+                    var v4 = property.vector4Value;
+                    return $"({v4.x:F2}, {v4.y:F2}, {v4.z:F2}, {v4.w:F2})";
+
+                case SerializedPropertyType.Rect:
+                    var r = property.rectValue;
+                    return $"({r.x:F0}, {r.y:F0}, {r.width:F0}, {r.height:F0})";
+
+                case SerializedPropertyType.Quaternion:
+                    var q = property.quaternionValue;
+                    return $"({q.x:F2}, {q.y:F2}, {q.z:F2}, {q.w:F2})";
+
+                case SerializedPropertyType.Bounds:
+                    var b = property.boundsValue;
+                    return $"center: ({b.center.x:F1}, {b.center.y:F1}, {b.center.z:F1})";
+
+                case SerializedPropertyType.Vector2Int:
+                    var v2i = property.vector2IntValue;
+                    return $"({v2i.x}, {v2i.y})";
+
+                case SerializedPropertyType.Vector3Int:
+                    var v3i = property.vector3IntValue;
+                    return $"({v3i.x}, {v3i.y}, {v3i.z})";
+
+                case SerializedPropertyType.ArraySize:
+                    return $"[{property.intValue}]";
+
+                case SerializedPropertyType.Generic:
+                    // 对于复杂类型，显示类型名和字段数
+                    if (property.hasChildren)
+                    {
+                        return $"{{{property.type}}}";
+                    }
+                    return property.type;
+
+                default:
+                    return property.propertyType.ToString();
+            }
         }
 
         #endregion
