@@ -303,14 +303,20 @@ namespace UnityUse.Editor.Commands
 
                 // 获取组件属性
                 var properties = ComponentPropertyPrinter.GetComponentProperties(comp);
-                if (!string.IsNullOrEmpty(properties))
+
+                // 获取组件 enabled 状态（Behaviour 有 enabled 属性）
+                bool? enabled = null;
+                if (comp is Behaviour behaviour)
                 {
-                    info.componentDetails.Add(new ComponentDetail
-                    {
-                        type = typeName,
-                        properties = properties
-                    });
+                    enabled = behaviour.enabled;
                 }
+
+                info.componentDetails.Add(new ComponentDetail
+                {
+                    type = typeName,
+                    enabled = enabled,
+                    properties = properties ?? string.Empty
+                });
             }
 
             return info;

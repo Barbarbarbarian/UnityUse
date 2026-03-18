@@ -54,6 +54,7 @@ public class GameObjectInfo
 public class ComponentDetail
 {
     public string Type { get; set; } = string.Empty;
+    public bool? Enabled { get; set; }  // null 表示组件没有 enabled 属性（如 Transform）
     public string Properties { get; set; } = string.Empty;
 }
 

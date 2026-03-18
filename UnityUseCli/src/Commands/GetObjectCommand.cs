@@ -168,8 +168,21 @@ Examples:
             foreach (var detail in details.EnumerateArray())
             {
                 var type = GetStringProperty(detail, "type") ?? "?";
+                var enabled = GetNullableBoolProperty(detail, "enabled");
                 var props = GetStringProperty(detail, "properties") ?? "";
-                Console.WriteLine($"  [{type}]");
+
+                var enabledStr = enabled switch
+                {
+                    true => "enabled",
+                    false => "disabled",
+                    null => ""  // 组件没有 enabled 属性
+                };
+
+                var header = string.IsNullOrEmpty(enabledStr)
+                    ? $"  [{type}]"
+                    : $"  [{type}] ({enabledStr})";
+                Console.WriteLine(header);
+
                 if (!string.IsNullOrEmpty(props))
                 {
                     Console.WriteLine($"    {props}");

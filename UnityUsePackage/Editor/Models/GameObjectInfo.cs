@@ -32,6 +32,7 @@ namespace UnityUse.Editor.Models
     public class ComponentDetail
     {
         public string type = string.Empty;
+        public bool? enabled;  // null 表示组件没有 enabled 属性（如 Transform）
         public string properties = string.Empty;
     }
 

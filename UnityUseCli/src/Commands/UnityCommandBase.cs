@@ -256,6 +256,20 @@ public abstract class UnityCommandBase : Command
     }
 
     /// <summary>
+    /// Get nullable boolean property from JSON element
+    /// </summary>
+    protected static bool? GetNullableBoolProperty(JsonElement obj, string name)
+    {
+        if (obj.TryGetProperty(name, out var prop))
+        {
+            if (prop.ValueKind == JsonValueKind.True) return true;
+            if (prop.ValueKind == JsonValueKind.False) return false;
+            if (prop.ValueKind == JsonValueKind.Null) return null;
+        }
+        return null;
+    }
+
+    /// <summary>
     /// Get integer property from JSON element
     /// </summary>
     protected static int GetIntProperty(JsonElement obj, string name)
