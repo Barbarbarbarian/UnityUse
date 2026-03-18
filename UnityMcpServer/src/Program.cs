@@ -14,8 +14,8 @@ builder.Logging.AddConsole(consoleLogOptions =>
     consoleLogOptions.LogToStandardErrorThreshold = LogLevel.Trace;
 });
 
-// 注册服务
-builder.Services.AddSingleton<IConnectionManager, ConnectionManager>();
+// 无状态模式：ConnectionManager 每次工具调用时创建实例，无需注册单例
+// 参见 StatelessToolBase
 
 // 配置 MCP Server
 builder.Services
@@ -23,5 +23,5 @@ builder.Services
     .WithStdioServerTransport()
     .WithToolsFromAssembly();
 
-Logger.Info($"MCP Server starting, log file: {Logger.LogFilePath}");
+Logger.Info($"MCP Server starting (stateless mode), log file: {Logger.LogFilePath}");
 await builder.Build().RunAsync();

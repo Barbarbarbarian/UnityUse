@@ -17,44 +17,47 @@
 
 ## 状态管理
 
-MCP Server 是 **stateful** 的。其状态包含：
+MCP Server 使用 **无状态连接模式**。每次工具调用自动建立连接、执行完毕后断开。
 
-| 状态字段 | 类型 | 说明 |
-|----------|------|------|
-| `State` | `ConnectionState` | 与编辑器侧插件的连接状态 |
-| `CurrentProject` | `string?` | 当前连接的项目名称 |
-| `_pipe` | `NamedPipeClientStream?` | 命名管道流（直接持有，不包装） |
+### 设计优势
 
-### 连接状态枚举
+1. **Unity 编译不影响下次调用** - Unity 重新编译 C# 代码时管道断开，但下次工具调用会自动重连
+2. **与 CLI 模式一致** - 统一的用户体验
+3. **无需手动管理连接** - AI Agent 无需调用 connect/disconnect
+
+### 配置持久化
+
+配对信息保存在项目根目录的 `.unityuse/connection` 文件中：
+
+```
+项目根目录/
+├── .unityuse/
+│   └── connection    # 保存管道名称
+```
+
+### StatelessToolBase
+
+所有需要与 Unity 通信的工具继承此基类：
 
 ```csharp
-public enum ConnectionState
+public abstract class StatelessToolBase
 {
-    Disconnected,   // 未连接
-    Connecting,     // 正在连接
-    Connected       // 已连接
+    protected static async Task<string> ExecuteAsync(
+        Func<ConnectionManager, Task<string>> action,
+        string? pipeName = null)
+    {
+        // 1. 获取管道名（参数 > 配置文件 > 自动扫描）
+        pipeName ??= ConfigManager.LoadConnection();
+
+        // 2. 创建临时连接
+        using var connection = new ConnectionManager();
+        var result = await connection.ConnectAsync(pipeName);
+
+        // 3. 执行操作并断开
+        try { return await action(connection); }
+        finally { await connection.DisconnectAsync(); }
+    }
 }
-```
-
-### 状态机
-
-```
-    Disconnected
-         │
-    [connect]
-         │
-         ▼
-    Connecting ─────[timeout]─────> Disconnected
-         │
-    [pipe connected]
-         │
-         ▼
-      Connected
-         │
-    [disconnect / error]
-         │
-         ▼
-    Disconnected
 ```
 
 ---
@@ -65,29 +68,37 @@ public enum ConnectionState
 ┌────────────────────────────────────────────────────────────┐
 │                      UnityMcpServer                         │
 │                                                             │
-│  ┌─────────────┐  ┌─────────────┐  ┌─────────────────────┐ │
-│  │    MCP      │  │   Tool      │  │   Connection        │ │
-│  │   Layer     │  │   Layer     │  │   Manager           │ │
-│  │             │  │             │  │                     │ │
-│  │ - stdio     │  │ - scan      │  │ - NamedPipeClient   │ │
-│  │ - protocol  │  │ - connect   │  │   Stream (直接持有)  │ │
-│  │   handling  │  │ - ls        │  │ - PipeProtocol      │ │
-│  │             │  │ - cat       │  │   (静态工具类)      │ │
-│  └─────────────┘  └─────────────┘  └─────────────────────┘ │
-│         │                │                   │              │
-│         └────────────────┴───────────────────┘              │
-│                          │                                  │
-│                    [Tool calls]                             │
-│                          │                                  │
-└──────────────────────────│──────────────────────────────────┘
-                           │
-                    [named pipe]
-                           │
-                           ▼
-                  Editor Side Package
+│  ┌─────────────┐  ┌─────────────────────────────────────┐  │
+│  │    MCP      │  │        StatelessToolBase            │  │
+│  │   Layer     │  │                                     │  │
+│  │             │  │  - ExecuteAsync()                   │  │
+│  │ - stdio     │  │  - ConfigManager (读取配对配置)      │  │
+│  │ - protocol  │  │  - 创建临时 ConnectionManager       │  │
+│  │   handling  │  │                                     │  │
+│  └─────────────┘  └─────────────────────────────────────┘  │
+│         │                        │                          │
+│         │                   [Tool calls]                    │
+│         │                        │                          │
+│         │              ┌─────────▼─────────┐               │
+│         │              │ ConnectionManager │               │
+│         │              │   (临时实例)       │               │
+│         │              │ - ConnectAsync()  │               │
+│         │              │ - SendCommandAsync│               │
+│         │              │ - DisconnectAsync │               │
+│         │              └─────────┬─────────┘               │
+│         │                        │                          │
+└─────────│────────────────────────│──────────────────────────┘
+          │                        │
+          │                 [named pipe]
+          │                        │
+          │                        ▼
+          │              Editor Side Package
 ```
 
-**设计决策**：不使用额外的 Client 包装层，`ConnectionManager` 直接持有 `NamedPipeClientStream`，消息协议逻辑放在静态工具类 `PipeProtocol` 中。
+**设计决策**：
+- 不使用单例 ConnectionManager，每次工具调用创建临时实例
+- 配对信息持久化到 `.unityuse/connection` 文件
+- `StatelessToolBase` 提供统一的连接管理逻辑
 
 ---
 
@@ -144,10 +155,10 @@ public static class ConnectionTools
 
 | 类别 | 工具 | 说明 |
 |------|------|------|
-| 连接管理 | `scan`, `connect`, `disconnect` | 管理与 Unity 的连接 |
-| 场景操作 | `ls`, `cat`, `find` | 浏览和查询场景 |
-| 资产管理 | `get_asset_thumbnail`, `add_prefab` | 操作资产 |
-| 日志 | `log` | 获取日志 |
+| 连接管理 | `scan`, `pair` | 扫描和配对 Unity 实例 |
+| 场景操作 | `list_hierarchy`, `get_object`, `find_objects`, `capture_screenshot` | 浏览和查询场景 |
+| 日志 | `get_logs` | 获取 Unity Console 日志 |
+| 脚本执行 | `execute_script`, `list_addons` | 执行 UCMD 脚本 |
 
 ---
 
@@ -358,37 +369,31 @@ public record ErrorResponse(string Code, string Message)
 
 ## 依赖注入
 
+无状态模式下，ConnectionManager 每次工具调用时创建临时实例，无需注册单例。
+
 ```csharp
-// 注册服务
-builder.Services.AddSingleton<IConnectionManager, ConnectionManager>();
-builder.Services.AddMcpServer()
+// Program.cs - 无需注册 ConnectionManager
+builder.Services
+    .AddMcpServer()
     .WithStdioServerTransport()
     .WithToolsFromAssembly();
 ```
 
-### 工具中注入服务
+### 工具实现模式
 
 ```csharp
 [McpServerToolType]
-public class SceneTools
+public class SceneTools : StatelessToolBase
 {
-    private readonly IConnectionManager _connection;
-
-    public SceneTools(IConnectionManager connection)
-    {
-        _connection = connection;
-    }
-
     [McpServerTool, Description("列举场景物体")]
-    public async Task<string> Ls(string? path = null, int depth = 1)
+    public async Task<string> ListHierarchy(string? path = null, int depth = 1)
     {
-        if (_connection.State != ConnectionState.Connected)
+        return await ExecuteAsync(async connection =>
         {
-            return new ErrorResponse("NOT_CONNECTED", "未连接到 Unity 编辑器").ToString();
-        }
-
-        var response = await _connection.SendCommandAsync("ls", new { path, depth });
-        return response.ToString();
+            var parameters = new LsParameters { Path = path, Depth = depth };
+            var response = await connection.SendCommandAsync("list_hierarchy", parameters);
+            return response ?? Error("No response from Unity");
+        });
     }
 }
 ```

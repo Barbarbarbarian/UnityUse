@@ -1,14 +1,14 @@
-# UnityUse
+# NovaUnityUse
 
 让 AI Agent 通过脚本驱动 Unity 编辑器。
 
-## 为什么选择 UnityUse
+## 为什么选择 NovaUnityUse
 
 ### Script is All You Need
 
-> "Less but Better." — Dieter Rams
+> "Less, but Better." — Dieter Rams
 
-UnityUse 采用"精简工具 + 脚本驱动"的设计理念。与其为每个 Unity API 包装独立工具，我们提供一个强大的脚本执行器——**一个工具覆盖 99% 的使用场景**。
+NovaUnityUse 采用"精简工具 + 脚本驱动"的设计理念。与其为每个 Unity API 包装独立工具，我们提供一个强大的脚本执行器——**一个工具覆盖 99% 的使用场景**。
 
 ### 核心优势
 
@@ -59,20 +59,34 @@ NovaUnityUseSkill/
 1. 将 `NovaUnityUseSkill/Publish/<platform>/unity-use/` 目录配置到 AI Agent 的 skills 目录
 2. AI Agent 自动识别并使用 UnityUse CLI 控制 Unity
 
-### CLI 方式
+### CLI & MCP 方式
 
-无状态设计，适合脚本、自动化和任何 AI Agent：
-
-```
-Shell / AI Agent ──[CLI]──> UnityUse ──[命名管道]──> UnityUsePackage ──[Unity API]──> Unity Editor
-```
-
-### MCP 方式
-
-基于 MCP 协议的 AI Agent 接口，有状态设计：
+两种接入方式均为**无状态连接**，每次调用自动建立连接、执行完毕后断开：
 
 ```
-AI Agent ──[MCP/stdio]──> MCP Server ──[命名管道]──> UnityUsePackage ──[Unity API]──> Unity Editor
+┌──────────────┐                             ┌─────────────────────────────────────────┐
+│   AI Agent   │──────[MCP/stdio]───────────>│                                         │
+└──────────────┘                             │          MCP Server / CLI               │
+       │                                     │    ┌─────────────────────────────┐      │
+       ▼                                     │    │ • UnityUseCore              │      │
+┌──────────────┐                             │    │ • .unityuse/connection      │      │
+│ Shell/Script │──────[CLI]─────────────────>│    └─────────────────────────────┘      │
+└──────────────┘                             │                    │                    │
+                                             └────────────────────┼────────────────────┘
+                                                                  │
+                                                            [Named Pipe]
+                                                                  │
+                                                                  ▼
+                                             ┌─────────────────────────────────────────┐
+                                             │           UnityUsePackage               │
+                                             │                    │                    │
+                                             │                [Unity API]              │
+                                             └────────────────────┼────────────────────┘
+                                                                  │
+                                                                  ▼
+                                             ┌─────────────────────────────────────────┐
+                                             │               Unity Editor              │
+                                             └─────────────────────────────────────────┘
 ```
 
 ## 快速开始
@@ -117,9 +131,7 @@ cd UnityUseCli && dotnet run -- scan
 | 工具 | CLI | MCP | 说明 |
 |------|:---:|:---:|------|
 | `scan` | ✓ | ✓ | 扫描可用的 Unity 实例 |
-| `pair` | ✓ | - | 配对到指定 Unity 项目（设置默认连接） |
-| `connect` | - | ✓ | 连接到 Unity 编辑器（有状态） |
-| `disconnect` | - | ✓ | 断开连接 |
+| `pair` | ✓ | ✓ | 配对 Unity 编辑器（保存默认连接配置） |
 | `list_hierarchy` | ✓ | ✓ | 列举场景层级 |
 | `get_object` | ✓ | ✓ | 获取 GameObject 详细属性 |
 | `find_objects` | ✓ | ✓ | 搜索场景物体 |

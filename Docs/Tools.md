@@ -12,8 +12,7 @@
 ## 目录
 - [连接管理](#连接管理)
   - [scan](#scan)
-  - [connect](#connect)
-  - [disconnect](#disconnect)
+  - [pair](#pair)
 - [场景操作](#场景操作)
   - [list_hierarchy](#list_hierarchy)
   - [get_object](#get_object)
@@ -31,6 +30,8 @@
 ---
 
 ## 连接管理
+
+MCP Server 使用无状态连接模式：每次工具调用自动建立连接、执行完毕后断开。这样 Unity 编译代码时不会影响下次调用。
 
 ### scan
 
@@ -67,15 +68,15 @@ scan(query: "demo")
 
 ---
 
-### connect
+### pair
 
-连接到 Unity 编辑器。
+配对 Unity 编辑器。配对后，其他工具会自动连接到已配对的实例。
 
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `pipe_name` | string | 否 | 命名管道名称。如果不指定，则自动扫描并连接（仅当发现一个实例时自动连接） |
+| `pipe_name` | string | 否 | 命名管道名称。如果不指定，则自动扫描并配对（仅当发现一个实例时自动配对） |
 
 #### 返回
 
@@ -83,7 +84,8 @@ scan(query: "demo")
 {
   "success": true,
   "project_name": "MyProject",
-  "unity_version": "2022.3.1f1"
+  "unity_version": "2022.3.1f1",
+  "pipe_name": "unity_use_myproject"
 }
 ```
 
@@ -92,35 +94,17 @@ scan(query: "demo")
 | 错误 | 说明 |
 |------|------|
 | `No Unity instances found` | 未找到 Unity 实例（请确保 Unity 正运行且 MCP Package 已加载） |
-| `Multiple Unity instances found (N): ...` | 发现多个 Unity 实例，请指定 pipe_name 连接 |
-| `Connection failed` | 连接建立失败 |
+| `Multiple Unity instances found (N): ...` | 发现多个 Unity 实例，请指定 pipe_name 配对 |
+| `Connection failed` | 连接验证失败 |
 
 #### 示例
 
 ```
-// 自动连接（只有一个实例时）
-connect()
+// 自动配对（只有一个实例时）
+pair()
 
-// 连接到指定项目
-connect(pipe_name: "unity_use_myproject")
-```
-
----
-
-### disconnect
-
-断开与当前 Unity 编辑器的连接。
-
-#### 参数
-
-无
-
-#### 返回
-
-```json
-{
-  "success": true
-}
+// 配对指定项目
+pair(pipe_name: "unity_use_myproject")
 ```
 
 ---

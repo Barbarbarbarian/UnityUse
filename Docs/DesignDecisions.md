@@ -72,9 +72,8 @@ UnityUse 的能力分为四层：
 ### 什么是内置工具
 
 内置工具（Builtin Tools）是指 MCP Server 或 CLI 提供的顶层命令：
-- **共有**：`scan`, `list_hierarchy`, `get_object`, `find_objects`, `get_logs`, `list_addons`, `execute_script`, `capture_screenshot`
-- **MCP 特有**：`connect`, `disconnect`, `workflow`, `script_ref`
-- **CLI 特有**：`pair`
+- **共有**：`scan`, `pair`, `list_hierarchy`, `get_object`, `find_objects`, `get_logs`, `list_addons`, `execute_script`, `capture_screenshot`
+- **MCP 特有**：`workflow`, `script_ref`
 
 ### 什么是脚本
 

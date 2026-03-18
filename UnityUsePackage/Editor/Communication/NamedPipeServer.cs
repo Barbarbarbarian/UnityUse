@@ -19,6 +19,11 @@ namespace UnityUse.Editor
         public bool IsRunning => _isRunning;
         public bool IsConnected => _pipeStream?.IsConnected ?? false;
 
+        /// <summary>
+        /// 是否启用详细日志（短连接模式下建议关闭）
+        /// </summary>
+        public bool VerboseLogging { get; set; } = false;
+
         public event Action? OnConnected;
         public event Action? OnDisconnected;
         public event Action<string>? OnMessageReceived;
@@ -140,7 +145,10 @@ namespace UnityUse.Editor
                     // 等待客户端连接
                     await _pipeStream.WaitForConnectionAsync(cancellationToken);
 
-                    LogDebug($"{LogPrefix} Client connected");
+                    if (VerboseLogging)
+                    {
+                        LogDebug($"{LogPrefix} Client connected");
+                    }
                     MainThreadDispatcher.Dispatch(() => OnConnected?.Invoke());
 
                     // 开始读取消息
@@ -173,20 +181,32 @@ namespace UnityUse.Editor
             var lengthBuffer = new byte[4];
             var messageBuffer = new byte[BufferSize];
 
-            LogDebug($"{LogPrefix} Starting to read messages...");
+            if (VerboseLogging)
+            {
+                LogDebug($"{LogPrefix} Starting to read messages...");
+            }
 
             while (!cancellationToken.IsCancellationRequested && _pipeStream?.IsConnected == true)
             {
                 try
                 {
                     // 读取消息长度
-                    LogDebug($"{LogPrefix} Waiting for message length (4 bytes)...");
+                    if (VerboseLogging)
+                    {
+                        LogDebug($"{LogPrefix} Waiting for message length (4 bytes)...");
+                    }
                     var bytesRead = await _pipeStream.ReadAsync(lengthBuffer, 0, 4, cancellationToken);
-                    LogDebug($"{LogPrefix} Read {bytesRead} bytes for length");
+                    if (VerboseLogging)
+                    {
+                        LogDebug($"{LogPrefix} Read {bytesRead} bytes for length");
+                    }
 
                     if (bytesRead == 0)
                     {
-                        LogDebug($"{LogPrefix} Read returned 0, client disconnected");
+                        if (VerboseLogging)
+                        {
+                            LogDebug($"{LogPrefix} Read returned 0, client disconnected");
+                        }
                         HandleDisconnection();
                         break;
                     }
@@ -199,7 +219,10 @@ namespace UnityUse.Editor
                     }
 
                     var messageLength = BitConverter.ToInt32(lengthBuffer, 0);
-                    LogDebug($"{LogPrefix} Message length: {messageLength}");
+                    if (VerboseLogging)
+                    {
+                        LogDebug($"{LogPrefix} Message length: {messageLength}");
+                    }
 
                     if (messageLength > BufferSize)
                     {
@@ -209,7 +232,10 @@ namespace UnityUse.Editor
 
                     // 读取消息内容
                     bytesRead = await _pipeStream.ReadAsync(messageBuffer, 0, messageLength, cancellationToken);
-                    LogDebug($"{LogPrefix} Read {bytesRead} bytes for content");
+                    if (VerboseLogging)
+                    {
+                        LogDebug($"{LogPrefix} Read {bytesRead} bytes for content");
+                    }
 
                     if (bytesRead < messageLength)
                     {
@@ -218,7 +244,10 @@ namespace UnityUse.Editor
                     }
 
                     var message = Encoding.UTF8.GetString(messageBuffer, 0, messageLength);
-                    LogDebug($"{LogPrefix} Received message: {message}");
+                    if (VerboseLogging)
+                    {
+                        LogDebug($"{LogPrefix} Received message: {message}");
+                    }
                     var capturedMessage = message;
                     MainThreadDispatcher.Dispatch(() => OnMessageReceived?.Invoke(capturedMessage));
                 }

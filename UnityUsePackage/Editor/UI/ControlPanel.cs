@@ -18,8 +18,8 @@ namespace UnityUse.Editor.UI
 
         // 服务状态
         private bool _serviceRunning;
-        private bool _clientConnected;
         private string _pipeName = "";
+        private DateTime _lastActivityTime;
 
         // 设置
         private bool _enableCommunicationLogs = true;
@@ -41,14 +41,12 @@ namespace UnityUse.Editor.UI
             var service = UnityUseService.Instance;
             _pipeName = service.PipeName;
             _serviceRunning = service.IsRunning;
-            _clientConnected = service.IsConnected;
             _enableCommunicationLogs = service.EnableCommunicationLogs;
+            _lastActivityTime = DateTime.Now;
 
             // 订阅事件
             service.OnServiceStarted += OnServiceStarted;
             service.OnServiceStopped += OnServiceStopped;
-            service.OnClientConnected += OnClientConnected;
-            service.OnClientDisconnected += OnClientDisconnected;
             service.OnMessageReceived += OnMessageReceived;
             service.OnMessageSent += OnMessageSent;
 
@@ -60,8 +58,6 @@ namespace UnityUse.Editor.UI
             var service = UnityUseService.Instance;
             service.OnServiceStarted -= OnServiceStarted;
             service.OnServiceStopped -= OnServiceStopped;
-            service.OnClientConnected -= OnClientConnected;
-            service.OnClientDisconnected -= OnClientDisconnected;
             service.OnMessageReceived -= OnMessageReceived;
             service.OnMessageSent -= OnMessageSent;
         }
@@ -74,11 +70,6 @@ namespace UnityUse.Editor.UI
 
             // 状态区域
             DrawStatusSection();
-
-            EditorGUILayout.Space(10);
-
-            // 控制按钮
-            DrawControlButtons();
 
             EditorGUILayout.Space(10);
 
@@ -112,10 +103,9 @@ namespace UnityUse.Editor.UI
             EditorGUILayout.LabelField("服务状态", EditorStyles.boldLabel);
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
 
-            // 服务状态
+            // 服务状态（无状态模式下始终运行）
             EditorGUILayout.BeginHorizontal();
-            var statusColor = _serviceRunning ? Color.green : Color.gray;
-            DrawStatusIndicator(statusColor);
+            DrawStatusIndicator(_serviceRunning ? Color.green : Color.gray);
             EditorGUILayout.LabelField(_serviceRunning ? "运行中" : "已停止", _statusLabelStyle);
             EditorGUILayout.EndHorizontal();
 
@@ -125,12 +115,20 @@ namespace UnityUse.Editor.UI
             EditorGUILayout.SelectableLabel(_pipeName, EditorStyles.textField, GUILayout.Height(20));
             EditorGUILayout.EndHorizontal();
 
-            // 连接状态
+            // 最近活动时间
             EditorGUILayout.BeginHorizontal();
-            var connectionColor = _clientConnected ? Color.green : Color.gray;
-            DrawStatusIndicator(connectionColor);
-            EditorGUILayout.LabelField(_clientConnected ? "客户端已连接" : "客户端未连接", _statusLabelStyle);
+            EditorGUILayout.LabelField("最近活动:", GUILayout.Width(80));
+            EditorGUILayout.LabelField(_lastActivityTime.ToString("HH:mm:ss"), _statusLabelStyle);
             EditorGUILayout.EndHorizontal();
+
+            // 通信日志开关
+            EditorGUILayout.Space(5);
+            var newLogState = EditorGUILayout.ToggleLeft("启用通信日志", _enableCommunicationLogs, GUILayout.Width(120));
+            if (newLogState != _enableCommunicationLogs)
+            {
+                _enableCommunicationLogs = newLogState;
+                UnityUseService.Instance.EnableCommunicationLogs = _enableCommunicationLogs;
+            }
 
             EditorGUILayout.EndVertical();
         }
@@ -143,37 +141,6 @@ namespace UnityUse.Editor.UI
 
             Handles.color = color;
             Handles.DrawSolidDisc(center, Vector3.forward, radius);
-        }
-
-        private void DrawControlButtons()
-        {
-            EditorGUILayout.BeginHorizontal();
-
-            GUI.enabled = !_serviceRunning;
-            if (GUILayout.Button("启动服务", GUILayout.Height(30)))
-            {
-                UnityUseService.Instance.Start();
-            }
-
-            GUI.enabled = _serviceRunning;
-            if (GUILayout.Button("停止服务", GUILayout.Height(30)))
-            {
-                UnityUseService.Instance.Stop();
-            }
-
-            GUI.enabled = true;
-
-            GUILayout.FlexibleSpace();
-
-            // 通信日志开关
-            var newLogState = EditorGUILayout.ToggleLeft("通信日志", _enableCommunicationLogs, GUILayout.Width(80));
-            if (newLogState != _enableCommunicationLogs)
-            {
-                _enableCommunicationLogs = newLogState;
-                UnityUseService.Instance.EnableCommunicationLogs = _enableCommunicationLogs;
-            }
-
-            EditorGUILayout.EndHorizontal();
         }
 
         private void DrawLogSection()
@@ -223,34 +190,14 @@ namespace UnityUse.Editor.UI
         private void OnServiceStopped()
         {
             _serviceRunning = false;
-            _clientConnected = false;
             AddLog("服务已停止", LogType.Info);
             Repaint();
-        }
-
-        private void OnClientConnected()
-        {
-            _clientConnected = true;
-            if (_enableCommunicationLogs)
-            {
-                AddLog("客户端已连接", LogType.Success);
-                Repaint();
-            }
-        }
-
-        private void OnClientDisconnected()
-        {
-            _clientConnected = false;
-            if (_enableCommunicationLogs)
-            {
-                AddLog("客户端已断开", LogType.Warning);
-                Repaint();
-            }
         }
 
         private void OnMessageReceived(string message)
         {
             if (!_enableCommunicationLogs) return;
+            _lastActivityTime = DateTime.Now;
             AddLog($"收到: {TruncateMessage(message)}", LogType.Info);
             Repaint();
         }
@@ -258,6 +205,7 @@ namespace UnityUse.Editor.UI
         private void OnMessageSent(string message)
         {
             if (!_enableCommunicationLogs) return;
+            _lastActivityTime = DateTime.Now;
             AddLog($"发送: {TruncateMessage(message)}", LogType.Info);
             Repaint();
         }

@@ -7,7 +7,7 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class DocsTools
 {
-    [McpServerTool, Description("获取 UnityUse MCP 的工作流程指南。**建议在开始工作前先调用此工具了解使用流程**。当你不知道如何开始使用这个 MCP 时，调用此工具获取详细的使用流程说明。")]
+    [McpServerTool, Description("获取 UnityUse MCP 的工作流程指南。**重要：在开始工作前先调用此工具了解使用流程**。当你不知道如何开始使用这个 MCP 时，调用此工具获取详细的使用流程说明。")]
     public string Workflow()
     {
         var workflow = @"
@@ -15,19 +15,24 @@ public class DocsTools
 
 ## 快速开始
 
-### 1. 确认 Unity 已启动
-确保 Unity 编辑器正在运行，并且已安装 UnityUse Package。
-
-### 2. 扫描可用连接
+### 1. 扫描可用连接（可选）
 ```
 scan()
 ```
 这会返回所有可用的 Unity 编辑器实例列表。
 
-### 3. 连接到 Unity
+### 2. 配对 Unity 编辑器（可选）
+如果只有一个 Unity 实例，工具会自动配对。如果有多个实例，需要先配对：
 ```
-connect()  // 自动连接（仅当只有一个实例时）
-connect(pipe_name: ""unity_use_myproject"")  // 指定连接
+pair()  // 自动配对（仅当只有一个实例时）
+pair(pipe_name: ""unity_use_myproject"")  // 指定配对
+```
+配对后，其他工具会自动连接到已配对的实例。
+
+### 3. 直接使用工具
+MCP Server 使用无状态连接模式，每次工具调用自动建立连接、执行完毕后断开。你可以直接调用工具，无需手动连接：
+```
+list_hierarchy()  // 自动连接、执行、断开
 ```
 
 ### 4. 探索场景
@@ -62,8 +67,8 @@ get_logs(level: ""error"")  // 只看错误
 
 ### 场景探索流程
 ```
-1. scan() → 发现可用实例
-2. connect() → 建立连接
+1. scan() → 发现可用实例（可选）
+2. pair() → 配对（多个实例时需要）
 3. list_hierarchy(depth: -1) → 了解场景结构
 4. get_object(path: ""..."") → 检查特定物体
 ```
@@ -135,10 +140,72 @@ rb.useGravity = true;
 
 ## 注意事项
 
-1. **必须先连接**：大多数工具需要先调用 `connect()` 建立连接
-2. **脚本路径**：支持绝对路径和相对于项目根目录的路径
-3. **安全限制**：脚本不能访问文件系统、网络、进程等危险操作
-4. **主线程执行**：所有操作都在 Unity 主线程执行，不会阻塞编辑器
+1. **自动连接**：工具会自动连接到已配对的 Unity 实例
+2. **项目名变化**：如果 Unity 项目名称变化，需要重新调用 `pair()` 配对
+3. **脚本路径**：支持绝对路径和相对于项目根目录的路径
+4. **安全限制**：脚本不能访问文件系统、网络、进程等危险操作
+5. **主线程执行**：所有操作都在 Unity 主线程执行，不会阻塞编辑器
+6. **版本控制**：建议在 `.gitignore` 中添加 `.unityuse/` 目录，配对配置是本地环境特定的
+
+---
+
+## 问题排查
+
+### 无法连接到 Unity
+
+**症状**：调用工具返回 ""No Unity instance found"" 或 ""Connection failed""
+
+**排查步骤**：
+1. 确认 Unity 编辑器正在运行
+2. 确认 UnityUsePackage 已安装到 Unity 项目
+3. 调用 `scan()` 检查是否能看到 Unity 实例
+4. 如果看不到，检查 Unity Console 是否有错误日志
+
+**常见原因**：
+- Unity 编辑器未启动或正在编译
+- UnityUsePackage 未正确安装
+- Unity 项目名称包含特殊字符（会被替换为下划线）
+
+### 项目名称变化导致无法连接
+
+**症状**：返回 ""Project name changed from 'xxx' to 'yyy'""
+
+**解决方案**：
+```
+pair(pipe_name: ""unity_use_newprojectname"")
+```
+这会更新配对配置到新的项目名称。
+
+### 多个 Unity 实例不知道选哪个
+
+**症状**：返回 ""Multiple Unity instances found (N): ...""
+
+**解决方案**：
+1. 调用 `scan()` 查看所有可用实例
+2. 选择目标实例的 pipe_name
+3. 调用 `pair(pipe_name: ""unity_use_xxx"")` 配对
+
+### 脚本执行失败
+
+**症状**：`execute_script` 返回错误
+
+**排查步骤**：
+1. 调用 `get_logs(level: ""error"")` 查看详细错误
+2. 检查脚本语法是否正确（调用 `script_ref()` 获取语法参考）
+3. 检查脚本路径是否正确
+4. 检查是否使用了禁止的操作（文件、网络、进程等）
+
+**常见脚本错误**：
+- 变量未声明直接使用
+- 类型不匹配
+- 调用不存在的方法或属性
+- 使用了 `File.*`、`Process.*` 等禁止的 API
+
+### Unity 连接管道断开
+
+**说明**：这是正常现象。可能用户在使用调试器进行单步调试，这会造成管道由于进程无响应而断开。
+
+**解决方案**：无需处理。下次工具调用会自动重新连接。如果项目名称未变化，配对配置仍然有效。
 
 ---
 

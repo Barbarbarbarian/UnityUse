@@ -17,27 +17,39 @@
 项目分为四个部分：
 
 - **Nova Unity MCP Package**：Unity 编辑器内部使用的包。它直接调用 Unity Editor 的 API 来获取 Unity 项目信息、场景信息、操作场景和资产等，并与 MCP Server/CLI 进行通信。通信方式为基于命名管道的跨进程通信。
-- **Unity MCP Server**：MCP Server 本身，作为 AI Agent 的界面，被 AI Agent 使用。它与 AI Agent 使用基于 stdio 的 MCP 协议进行通信。它是 **stateful** 的：在运行时每次 AI Agent 调用之间保持状态。
-- **Unity Use CLI**：命令行工具，提供与 MCP Server 类似的功能，但是无状态设计。每次执行命令时自动连接、发送命令、接收结果后断开。适合脚本化和自动化场景。
-- **Unity Use Core**：共享类库，包含通用的数据模型、连接管理、管道协议等，被 MCP Server 和 CLI 共同使用。
+- **Unity MCP Server**：MCP Server 本身，作为 AI Agent 的界面，被 AI Agent 使用。它与 AI Agent 使用基于 stdio 的 MCP 协议进行通信。它采用 **无状态连接模式**：每次工具调用自动建立连接、执行完毕后断开，Unity 编译代码不会影响下次调用。
+- **Unity Use CLI**：命令行工具，提供与 MCP Server 类似的功能，同样采用无状态设计。每次执行命令时自动连接、发送命令、接收结果后断开。适合脚本化和自动化场景。
+- **Unity Use Core**：共享类库，包含通用的数据模型、连接管理、管道协议、配置管理等，被 MCP Server 和 CLI 共同使用。
 
 Unity Editor、Unity Package、MCP Server、CLI 关系如下：
 
-**MCP 方式（有状态）：**
 ```
-AI Agent <--- MCP/stdio ---> MCP Server <--- 命名管道 ---> Nova Unity MCP Package <--- Unity API ---> Unity Editor
-                              │
-                              └── 使用 UnityUseCore (连接管理、数据模型)
+┌──────────────┐                             ┌─────────────────────────────────────────┐
+│   AI Agent   │──────[MCP/stdio]───────────>│                                         │
+└──────────────┘                             │          MCP Server / CLI               │
+       │                                     │    ┌─────────────────────────────┐      │
+       ▼                                     │    │ • UnityUseCore              │      │
+┌──────────────┐                             │    │ • .unityuse/connection      │      │
+│ Shell/Script │──────[CLI]─────────────────>│    └─────────────────────────────┘      │
+└──────────────┘                             │                    │                    │
+                                             └────────────────────┼────────────────────┘
+                                                                  │
+                                                            [Named Pipe]
+                                                                  │
+                                                                  ▼
+                                             ┌─────────────────────────────────────────┐
+                                             │           Nova Unity MCP Package        │
+                                             │                    │                    │
+                                             │                [Unity API]              │
+                                             └────────────────────┼────────────────────┘
+                                                                  │
+                                                                  ▼
+                                             ┌─────────────────────────────────────────┐
+                                             │               Unity Editor              │
+                                             └─────────────────────────────────────────┘
 ```
 
-**CLI 方式（无状态）：**
-```
-Shell/脚本 <--- CLI ---> UnityUseCli <--- 命名管道 ---> Nova Unity MCP Package <--- Unity API ---> Unity Editor
-                              │
-                              └── 使用 UnityUseCore (连接管理、数据模型)
-                              │
-                              └── .unityuse/connection (配置文件)
-```
+两种接入方式均为**无状态连接**，每次调用自动建立连接、执行完毕后断开。
 
 Nova Unity MCP Package 内部：
 ```
@@ -113,14 +125,14 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | 工具 | 说明 |
 |------|------|
 | `scan` | 扫描可用的 Unity 编辑器实例 |
-| `connect` | 连接到 Unity 编辑器 |
-| `disconnect` | 断开连接 |
+| `pair` | 配对 Unity 编辑器（保存默认连接配置） |
 | `list_hierarchy` | 列举场景层级 |
 | `get_object` | 获取 GameObject 详细属性 |
 | `find_objects` | 搜索场景物体 |
 | `execute_script` | 执行脚本（核心工具） |
 | `list_addons` | 列出可用的 Addon 脚本 |
 | `get_logs` | 获取 Unity Console 日志 |
+| `capture_screenshot` | 截取 Scene/Game 视图 |
 
 详见 [Tools.md](Tools.md)，脚本语法详见 [ScriptLanguage.md](ScriptLanguage.md)。
 
@@ -146,41 +158,48 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 
 # 状态管理
 
-MCP Server 是 **stateful** 的，其状态包含：
+MCP Server 采用 **无状态连接模式**：
 
-| 状态 | 类型 | 说明 |
-|------|------|------|
-| `connection` | `ConnectionState` | 与 Unity Package 的连接状态 |
-| `currentProject` | `string?` | 当前连接的项目名称 |
+## 配对配置
 
-## 连接状态机
+配对信息保存在项目根目录的 `.unityuse/connection` 文件中：
 
 ```
-Disconnected ──[connect]──> Connected ──[disconnect]──> Disconnected
-      │                          │
-      │                          ├──[pipe broken]──> Disconnected
-      │                          │
-      └──[unity crash]───────────┘
+项目根目录/
+├── .unityuse/
+│   └── connection    # 保存管道名称
 ```
 
----
+## 连接流程
 
-# 错误处理
+```
+工具调用
+    │
+    ▼
+读取 .unityuse/connection
+    │
+    ├── [有配置] ──> 验证管道是否存在
+    │                    │
+    │                    ├── [存在] ──> 连接 → 执行 → 断开
+    │                    │
+    │                    └── [不存在] ──> 检查可用管道
+    │                                        │
+    │                                        ├── [1个新管道] ──> 提示项目名变化
+    │                                        ├── [多个管道] ──> 提示重新配对
+    │                                        └── [无管道] ──> 提示无可用实例
+    │
+    └── [无配置] ──> 自动扫描
+                         │
+                         ├── [1个管道] ──> 自动配对 → 连接 → 执行 → 断开
+                         ├── [多个管道] ──> 提示需要配对
+                         └── [无管道] ──> 提示无可用实例
+```
 
-## 连接断开处理
+## 优势
 
-| 场景 | 处理策略 |
-|------|----------|
-| Unity 编辑器正常关闭 | Unity Package 主动发送断开通知，MCP Server 更新状态 |
-| Unity 编辑器崩溃 | 命名管道自动断开，MCP Server 检测到后更新状态 |
-| 管道异常 | MCP Server 检测管道状态，超时后判定为断开 |
-
-## 重连机制
-
-MCP Server **不自动重连**。原因：
-- Unity 编辑器可能已关闭
-- 项目状态可能已改变
-- 需要用户/AI Agent 明确决定是否重连
+- **Unity 编译不影响** - Unity 重新编译 C# 代码时管道断开，但下次工具调用会自动重连
+- **与 CLI 模式一致** - 统一的用户体验
+- **无需手动管理** - AI Agent 无需调用 connect/disconnect
 
 ---
 

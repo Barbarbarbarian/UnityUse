@@ -8,16 +8,8 @@ using UnityUse.Core.Services;
 namespace UnityUse.Mcp.Server.Tools;
 
 [McpServerToolType]
-public class ScriptTools
+public class ScriptTools : StatelessToolBase
 {
-    private readonly IConnectionManager _connection;
-
-    public ScriptTools(IConnectionManager connection)
-    {
-        _connection = connection;
-        Logger.Debug("ScriptTools constructed");
-    }
-
     [McpServerTool, Description("列出所有可用的 MCP 插件。参数 dir 为扫描目录（可选，默认为当前工作目录），递归扫描子目录。返回 Markdown 表格格式。")]
     public Task<string> ListAddons(string? dir = null)
     {
@@ -73,17 +65,7 @@ public class ScriptTools
     {
         Logger.Debug($"ExecuteScript: scriptPath={scriptPath}, deleteOnSuccess={deleteOnSuccess}");
 
-        if (!_connection.IsConnected)
-        {
-            var errorResponse = new ExecuteScriptResponse
-            {
-                Success = false,
-                Errors = new List<ScriptError> { new ScriptError { Message = "Not connected to Unity. Use 'connect' first." } }
-            };
-            return JsonSerializer.Serialize(errorResponse);
-        }
-
-        try
+        return await ExecuteAsync(async connection =>
         {
             var parameters = new ExecuteScriptParameters
             {
@@ -93,27 +75,17 @@ public class ScriptTools
                 DeleteOnSuccess = deleteOnSuccess
             };
 
-            var response = await _connection.SendCommandAsync("execute_script", parameters);
+            var response = await connection.SendCommandAsync("execute_script", parameters);
             if (response == null)
             {
                 return JsonSerializer.Serialize(new ExecuteScriptResponse
                 {
                     Success = false,
                     Errors = new List<ScriptError> { new ScriptError { Message = "No response from Unity" } }
-                });
+                }, JsonOptions);
             }
 
             return response;
-        }
-        catch (Exception ex)
-        {
-            Logger.Error("ExecuteScript failed", ex);
-            var errorResponse = new ExecuteScriptResponse
-            {
-                Success = false,
-                Errors = new List<ScriptError> { new ScriptError { Message = ex.Message } }
-            };
-            return JsonSerializer.Serialize(errorResponse);
-        }
+        });
     }
 }

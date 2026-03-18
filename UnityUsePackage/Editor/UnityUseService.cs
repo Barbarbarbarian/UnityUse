@@ -37,6 +37,11 @@ namespace UnityUse.Editor
         /// </summary>
         public bool EnableCommunicationLogs { get; set; } = true;
 
+        /// <summary>
+        /// 是否启用连接日志（短连接模式下建议关闭）
+        /// </summary>
+        public bool EnableConnectionLogs { get; set; } = false;
+
         private INamedPipeServer? _pipeServer;
         private CommandHandler? _commandHandler;
 
@@ -139,13 +144,19 @@ namespace UnityUse.Editor
             // 订阅事件
             _pipeServer.OnConnected += () =>
             {
-                Debug.Log($"{LogPrefix} Client connected");
+                if (EnableConnectionLogs)
+                {
+                    Debug.Log($"{LogPrefix} Client connected");
+                }
                 OnClientConnected?.Invoke();
             };
 
             _pipeServer.OnDisconnected += () =>
             {
-                Debug.Log($"{LogPrefix} Client disconnected");
+                if (EnableConnectionLogs)
+                {
+                    Debug.Log($"{LogPrefix} Client disconnected");
+                }
                 OnClientDisconnected?.Invoke();
             };
 
