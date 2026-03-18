@@ -145,6 +145,13 @@ namespace UnityUse.ScriptExecutor
             if (Match(TokenType.Float)) return ParseVarDeclaration(); // float f = 0.5f
             if (Match(TokenType.StringKeyword)) return ParseVarDeclaration(); // string s = ""
             if (Match(TokenType.Bool)) return ParseVarDeclaration(); // bool b = true
+
+            // 显式类型声明 (如 Button saveBtn = null;)
+            if (IsExplicitTypeDeclaration())
+            {
+                return ParseExplicitTypeDeclaration();
+            }
+
             if (Match(TokenType.If)) return ParseIfStatement();
             if (Match(TokenType.For)) return ParseForStatement();
             if (Match(TokenType.Foreach)) return ParseForEachStatement();
@@ -190,10 +197,130 @@ namespace UnityUse.ScriptExecutor
             return false;
         }
 
+        /// <summary>
+        /// 检测是否是显式类型声明，如 Button saveBtn = null;
+        /// 模式: Identifier Identifier [Equal | Semicolon | 语句边界]
+        /// </summary>
+        private bool IsExplicitTypeDeclaration()
+        {
+            if (!Check(TokenType.Identifier)) return false;
+
+            var next = PeekNext();
+            if (next.Type != TokenType.Identifier) return false;
+
+            if (_current + 2 >= _tokens.Count) return false;
+            var afterVarName = _tokens[_current + 2];
+
+            // 明确的变量声明
+            if (afterVarName.Type == TokenType.Equal ||
+                afterVarName.Type == TokenType.Semicolon)
+            {
+                return true;
+            }
+
+            // 检查是否是语句边界（可以省略分号）
+            // EOF 或 RightBrace
+            if (afterVarName.Type == TokenType.EOF ||
+                afterVarName.Type == TokenType.RightBrace)
+            {
+                return true;
+            }
+
+            // 换行后的语句关键字
+            var varNameToken = _tokens[_current + 1];
+            if (afterVarName.Line != varNameToken.Line)
+            {
+                // 跨行后是语句开始关键字
+                switch (afterVarName.Type)
+                {
+                    case TokenType.Var:
+                    case TokenType.Int:
+                    case TokenType.Float:
+                    case TokenType.StringKeyword:
+                    case TokenType.Bool:
+                    case TokenType.If:
+                    case TokenType.For:
+                    case TokenType.Foreach:
+                    case TokenType.While:
+                    case TokenType.Break:
+                    case TokenType.Continue:
+                    case TokenType.Return:
+                    case TokenType.Identifier: // 也可能是另一个显式类型声明
+                        return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 解析显式类型声明，如 Button saveBtn = null;
+        /// </summary>
+        private VarDeclaration ParseExplicitTypeDeclaration()
+        {
+            var line = Peek().Line;
+            var column = Peek().Column;
+
+            // 消费类型名
+            var typeName = Advance().Value;
+
+            // 消费变量名
+            var name = Advance().Value;
+
+            Expression initializer = null;
+            // 默认使用变量名结束位置
+            var lastToken = Previous();
+            int exprEndLine = lastToken.Line;
+            int exprEndColumn = lastToken.Column + lastToken.Value.Length;
+
+            if (Match(TokenType.Equal))
+            {
+                var equalLine = Previous().Line;
+
+                // 检查是否是允许跨行的表达式
+                var allowMultiline = Check(TokenType.LeftBrace) || Check(TokenType.LeftBracket) ||
+                                     IsNewArrayInitialization();
+
+                initializer = ParseExpression();
+                // 保存表达式结束位置
+                lastToken = Previous();
+                exprEndLine = lastToken.Line;
+                exprEndColumn = lastToken.Column + lastToken.Value.Length;
+
+                // 检查是否跨行表达式（对象和数组字面量除外）
+                if (!allowMultiline && exprEndLine != equalLine)
+                {
+                    var equalToken = _tokens[_current - 2]; // '=' token
+                    throw new ScriptParseException(equalToken.Line, equalToken.Column + 1,
+                        "Expression cannot span multiple lines");
+                }
+            }
+
+            // 检查分号，如果缺失且不在语句边界则报错
+            ConsumeSemicolonOrError(exprEndLine, exprEndColumn);
+
+            return new VarDeclaration
+            {
+                Line = line,
+                Column = column,
+                TypeName = typeName,
+                Name = name,
+                Initializer = initializer
+            };
+        }
+
         private VarDeclaration ParseVarDeclaration()
         {
             var line = Previous().Line;
             var column = Previous().Column;
+
+            // 获取类型关键字（如果不是 var 则存储类型名）
+            var typeToken = Previous();
+            string? typeName = null;
+            if (typeToken.Type != TokenType.Var)
+            {
+                typeName = typeToken.Value;
+            }
 
             // 变量名
             if (!Check(TokenType.Identifier))
@@ -242,6 +369,7 @@ namespace UnityUse.ScriptExecutor
             {
                 Line = line,
                 Column = column,
+                TypeName = typeName,
                 Name = name,
                 Initializer = initializer
             };
@@ -397,13 +525,7 @@ namespace UnityUse.ScriptExecutor
             // 右花括号表示块结束
             if (currentType == TokenType.RightBrace) return true;
 
-            // 跨行表达式不允许省略分号
-            if (currentLine != exprEndLine)
-            {
-                return false;
-            }
-
-            // 下一个语句的开始关键字（且在同一行）
+            // 下一个语句的开始关键字
             switch (currentType)
             {
                 case TokenType.Var:
@@ -417,7 +539,22 @@ namespace UnityUse.ScriptExecutor
                 case TokenType.While:
                 case TokenType.Break:
                 case TokenType.Continue:
+                case TokenType.Return:
                     return true;
+
+                case TokenType.Identifier:
+                    // 显式类型声明（如 Button btn = ...）也可以作为语句开始
+                    // 检查是否是 Identifier Identifier 模式
+                    if (currentLine != exprEndLine)
+                    {
+                        // 跨行后的 Identifier，检查是否是显式类型声明
+                        var next = PeekNext();
+                        if (next.Type == TokenType.Identifier)
+                        {
+                            return true;
+                        }
+                    }
+                    break;
             }
 
             return false;

@@ -92,7 +92,9 @@ namespace UnityUse.ScriptExecutor.Ast
 
         private string FormatStatement(Statement stmt) => stmt switch
         {
-            VarDeclaration v => $"Var({v.Name} = {v.Initializer})",
+            VarDeclaration v => v.TypeName != null
+                ? $"Var({v.TypeName} {v.Name} = {v.Initializer})"
+                : $"Var({v.Name} = {v.Initializer})",
             ExpressionStatement e => $"Expr({e.Expression})",
             Assignment a => $"Assign({a.Target} = {a.Value})",
             IfStatement i => $"If({i.Condition})",
@@ -110,6 +112,11 @@ namespace UnityUse.ScriptExecutor.Ast
     public class VarDeclaration : Statement
     {
         /// <summary>
+        /// 类型名（null 表示 "var"，否则为显式类型名如 "Button"、"GameObject" 等）
+        /// </summary>
+        public string? TypeName { get; set; }
+
+        /// <summary>
         /// 变量名
         /// </summary>
         public string Name { get; set; }
@@ -119,7 +126,8 @@ namespace UnityUse.ScriptExecutor.Ast
         /// </summary>
         public Expression Initializer { get; set; }
 
-        public override string ToString() => $"Var({Name} = {Initializer})";
+        public override string ToString() =>
+            TypeName != null ? $"Var({TypeName} {Name} = {Initializer})" : $"Var({Name} = {Initializer})";
     }
 
     /// <summary>
