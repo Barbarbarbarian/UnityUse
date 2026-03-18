@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityUse.ScriptExecutor.Ast;
 using Newtonsoft.Json.Linq;
@@ -80,11 +81,8 @@ namespace UnityUse.ScriptExecutor
                 return result;
             }
 
-            // 如果提供了 args，注入参数变量
-            if (args != null && args.Count > 0)
-            {
-                script = InjectParameters(script, args);
-            }
+            // 注入参数变量（包含默认值处理）
+            script = InjectParameters(script, args ?? new Dictionary<string, object>());
 
             try
             {
@@ -377,16 +375,73 @@ namespace UnityUse.ScriptExecutor
 
         #region Parameter Injection
 
+        // Regex for parsing @param metadata
+        private static readonly Regex ParamRegex = new(
+            @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*(\{[^}]+\}|""[^""]*""|[^\s""]+))?(?:\s*""([^""]*)"")?",
+            RegexOptions.Compiled);
+
         /// <summary>
-        /// 在脚本开头注入参数变量
+        /// 解析脚本中的 @param 元数据
+        /// </summary>
+        private static Dictionary<string, (string Type, string? DefaultValue)> ParseParamMetadata(string script)
+        {
+            var result = new Dictionary<string, (string Type, string? DefaultValue)>();
+            var lines = script.Split('\n');
+
+            foreach (var rawLine in lines)
+            {
+                var line = rawLine.Trim();
+                if (!line.StartsWith("//"))
+                {
+                    if (!string.IsNullOrWhiteSpace(line))
+                        break; // Stop at first non-comment, non-empty line
+                    continue;
+                }
+
+                var match = ParamRegex.Match(line);
+                if (match.Success)
+                {
+                    var name = match.Groups[1].Value;
+                    var type = match.Groups[2].Value;
+                    var defaultValue = match.Groups[3].Success ? match.Groups[3].Value.Trim('"') : null;
+                    result[name] = (type, defaultValue);
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 在脚本开头注入参数变量（包含默认值处理）
         /// </summary>
         private static string InjectParameters(string script, Dictionary<string, object> args)
         {
             var sb = new System.Text.StringBuilder();
 
-            // 在脚本开头注入参数变量
-            sb.AppendLine("// === 注入的参数 ===");
+            // 1. 解析脚本的 @param 元数据
+            var paramMetadata = ParseParamMetadata(script);
+
+            // 2. 合并参数：用户参数 + 默认值
+            var finalArgs = new Dictionary<string, object?>();
+
+            // 先添加所有默认值
+            foreach (var kvp in paramMetadata)
+            {
+                if (kvp.Value.DefaultValue != null)
+                {
+                    finalArgs[kvp.Key] = ParseDefaultValue(kvp.Value.Type, kvp.Value.DefaultValue);
+                }
+            }
+
+            // 用户参数覆盖默认值
             foreach (var kvp in args)
+            {
+                finalArgs[kvp.Key] = kvp.Value;
+            }
+
+            // 3. 在脚本开头注入参数变量
+            sb.AppendLine("// === 注入的参数 ===");
+            foreach (var kvp in finalArgs)
             {
                 var literal = ValueToLiteral(kvp.Value);
                 sb.AppendLine($"var {kvp.Key} = {literal};");
@@ -396,6 +451,71 @@ namespace UnityUse.ScriptExecutor
             sb.Append(script);
 
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// 解析默认值字符串为对应的值
+        /// </summary>
+        private static object? ParseDefaultValue(string type, string defaultValue)
+        {
+            if (string.IsNullOrEmpty(defaultValue) || defaultValue == "null")
+                return null;
+
+            switch (type.ToLower())
+            {
+                case "string":
+                    // 移除引号
+                    return defaultValue.Trim('"');
+                case "int":
+                case "long":
+                    if (int.TryParse(defaultValue, out var intVal))
+                        return intVal;
+                    return defaultValue;
+                case "float":
+                case "double":
+                    if (float.TryParse(defaultValue, out var floatVal))
+                        return floatVal;
+                    return defaultValue;
+                case "bool":
+                    if (bool.TryParse(defaultValue, out var boolVal))
+                        return boolVal;
+                    return defaultValue;
+                case "vector3":
+                case "vector2":
+                    // 解析 {x:0, y:0, z:0} 格式
+                    return ParseVectorDefault(defaultValue);
+                default:
+                    return defaultValue;
+            }
+        }
+
+        /// <summary>
+        /// 解析 Vector 默认值
+        /// </summary>
+        private static Dictionary<string, object>? ParseVectorDefault(string value)
+        {
+            // 解析 {x:0, y:0, z:0} 或 {x:0, y:0} 格式
+            if (!value.StartsWith("{") || !value.EndsWith("}"))
+                return null;
+
+            var result = new Dictionary<string, object>();
+            var content = value.Substring(1, value.Length - 2);
+            var parts = content.Split(',');
+
+            foreach (var part in parts)
+            {
+                var kv = part.Split(':');
+                if (kv.Length == 2)
+                {
+                    var key = kv[0].Trim();
+                    if (float.TryParse(kv[1].Trim(), out var val))
+                    {
+                        result[key] = val;
+                    }
+                }
+            }
+
+            return result;
         }
 
         /// <summary>

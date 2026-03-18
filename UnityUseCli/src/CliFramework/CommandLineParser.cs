@@ -6,7 +6,9 @@ namespace UnityUse.Cli.CliFramework
 	{
 		public static string[] SplitArguments(string commandLine)
 		{
-			var regex = new Regex(@"(?:""(?<arg>[^""]*)""|(?<arg>\S+))");
+			// Support both single and double quoted arguments
+			// Matches: "double quoted" | 'single quoted' | unquoted
+			var regex = new Regex(@"(?:""(?<arg>[^""]*)""|'(?<arg>[^']*)'|(?<arg>\S+))");
 			var matches = regex.Matches(commandLine);
 			var args = new List<string>();
             

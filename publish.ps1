@@ -36,7 +36,7 @@ $ErrorActionPreference = "Stop"
 # Project root directory
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $OutputRoot = Join-Path $ScriptDir "Publish"
-$VersionDir = Join-Path $OutputRoot "UnityUse_$Version"
+$VersionDir = Join-Path $OutputRoot "NovaUnityUse_$Version"
 
 # Source file paths
 $CliProject = Join-Path $ScriptDir "UnityUseCli/UnityUseCli.csproj"
@@ -44,8 +44,12 @@ $McpProject = Join-Path $ScriptDir "UnityMcpServer/UnityMcpServer.csproj"
 $CliSkillFile = Join-Path $ScriptDir "NovaUnityUseSkill/Template/SKILL.md"
 $McpSkillFile = Join-Path $ScriptDir "NovaUnityMcpSkill/SKILL.md"
 $ScriptLanguageFile = Join-Path $ScriptDir "Docs/ScriptLanguage.md"
+$UserManualFile = Join-Path $ScriptDir "Docs/UserManual.md"
 $LicenseFile = Join-Path $ScriptDir "LICENSE"
 $UnityPackageDir = Join-Path $ScriptDir "UnityUsePackage"
+
+# Latest directory (without version number)
+$LatestDir = Join-Path $OutputRoot "NovaUnityUse_Latest"
 
 # Determine platforms to build
 $Platforms = if ($Platform -eq "all") {
@@ -172,12 +176,17 @@ foreach ($TargetPlatform in $Platforms) {
     New-Item -ItemType Directory -Path $McpSkillDir -Force | Out-Null
     Copy-Item -Path $McpSkillFile -Destination (Join-Path $McpSkillDir "SKILL.md") -Force
 
-    # 7. Copy ScriptLanguage.md and LICENSE to platform root
+    # 7. Copy ScriptLanguage.md, UserManual.md and LICENSE to platform root
     Copy-Item -Path $ScriptLanguageFile -Destination (Join-Path $PlatformDir "ScriptLanguage.md") -Force
+    Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
 
-    # 8. Compress
-    $ZipFile = Join-Path $OutputRoot "UnityUse_${Version}_${TargetPlatform}.zip"
+    # 8. Copy to Latest directory
+    $LatestPlatformDir = Join-Path $LatestDir $TargetPlatform
+    Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
+
+    # 9. Compress
+    $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}.zip"
     Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile
 
     Write-Host "Done: $TargetPlatform" -ForegroundColor Green
@@ -186,21 +195,22 @@ foreach ($TargetPlatform in $Platforms) {
 Write-Host "`n========================================" -ForegroundColor Cyan
 Write-Host "Publish completed!" -ForegroundColor Cyan
 Write-Host "Output directory: $VersionDir" -ForegroundColor Cyan
+Write-Host "Latest directory: $LatestDir" -ForegroundColor Cyan
 
 if ($Platform -eq "all") {
     Write-Host "Generated zip files:" -ForegroundColor Cyan
     foreach ($TargetPlatform in $Platforms) {
-        $ZipFile = Join-Path $OutputRoot "UnityUse_${Version}_${TargetPlatform}.zip"
+        $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}.zip"
         if (Test-Path $ZipFile) {
             $Size = (Get-Item $ZipFile).Length / 1MB
-            Write-Host "  - UnityUse_${Version}_${TargetPlatform}.zip ($([math]::Round($Size, 2)) MB)" -ForegroundColor White
+            Write-Host "  - NovaUnityUse_${Version}_${TargetPlatform}.zip ($([math]::Round($Size, 2)) MB)" -ForegroundColor White
         }
     }
 } else {
-    $ZipFile = Join-Path $OutputRoot "UnityUse_${Version}_${Platform}.zip"
+    $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${Platform}.zip"
     if (Test-Path $ZipFile) {
         $Size = (Get-Item $ZipFile).Length / 1MB
-        Write-Host "Generated zip file: UnityUse_${Version}_${Platform}.zip ($([math]::Round($Size, 2)) MB)" -ForegroundColor Cyan
+        Write-Host "Generated zip file: NovaUnityUse_${Version}_${Platform}.zip ($([math]::Round($Size, 2)) MB)" -ForegroundColor Cyan
     }
 }
 

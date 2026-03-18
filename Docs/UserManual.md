@@ -1,0 +1,460 @@
+# NovaUnityUse 使用手册
+
+> 本手册面向 NovaUnityUse 的最终使用者，帮助你快速上手并高效使用 NovaUnityUse 控制 Unity 编辑器。
+
+---
+
+## 目录
+
+- [简介](#简介)
+- [模块组成](#模块组成)
+- [安装](#安装)
+- [快速开始](#快速开始)
+- [核心概念](#核心概念)
+- [常用命令](#常用命令)
+- [脚本编写](#脚本编写)
+- [Addon 使用](#addon-使用)
+- [最佳实践](#最佳实践)
+- [问题排查](#问题排查)
+
+---
+
+## 简介
+
+NovaUnityUse 是一个让 AI Agent 通过脚本驱动 Unity 编辑器的工具。你可以让 AI 帮你完成各种 Unity 编辑器操作：
+
+- 创建、修改、删除场景物体
+- 批量操作（批量创建、批量重命名等）
+- 调整组件属性
+- 获取场景信息和日志
+- 截图查看场景状态
+
+### 核心优势
+
+| 特性 | 说明 |
+|------|------|
+| **自动连接** | 无需手动连接，命令执行时自动建立连接 |
+| **批量高效** | 一个脚本完成多个操作 |
+| **C# 风格语法** | 无需学习新语言，与 Unity C# 代码互通 |
+| **安全沙箱** | 禁止危险操作，不会破坏项目 |
+
+---
+
+## 模块组成
+
+NovaUnityUse 发布包包含三个模块，你可以根据使用方式选择：
+
+```
+UnityUse_<version>/<platform>/
+├── unity_use_cli_skill/       # CLI Skill - 命令行工具
+│   ├── bin/UnityUse           # 可执行文件
+│   ├── SKILL.md               # Skill 定义
+│   └── references/            # 参考文档
+│
+├── unity_use_mcp/             # MCP Server - AI Agent 集成
+│   ├── UnityMcpServer         # MCP 服务可执行文件
+│   └── unity_use_mcp_skill/   # MCP Skill 定义
+│
+└── unity_use_package/         # Unity Package - 编辑器端
+    ├── Editor/                # 编辑器代码
+    ├── Runtime/               # 运行时代码
+    ├── Addons/                # 内置 Addon 脚本
+    └── Docs/                  # 文档
+```
+
+### 使用方式
+
+| 方式 | 说明 | 适用场景 |
+|------|------|----------|
+| **CLI Skill** | 通过命令行工具 `UnityUse` 控制 Unity | 脚本自动化、手动操作 |
+| **MCP Server** | 通过 MCP 协议连接 AI Agent | Claude Code 等 AI 助手 |
+| **Unity Package** | 安装到 Unity 项目中 | 必需，提供通信服务 |
+
+---
+
+## 安装
+
+### 前置条件
+
+- Unity 2021.3 或更高版本
+- .NET 8.0 Runtime（仅 CLI/MCP 需要）
+
+### 步骤 1：安装 Unity Package
+
+1. 打开 Unity 项目
+2. 打开 Package Manager（Window > Package Manager）
+3. 点击 `+` 按钮，选择 "Add package from disk..."
+4. 选择 `unity_use_package/package.json` 文件
+
+或者直接将 `unity_use_package` 目录复制到 Unity 项目的 `Packages` 目录中。
+
+### 步骤 2：安装依赖
+
+UnityUsePackage 需要 Newtonsoft.Json。通过 Package Manager 安装 `com.unity.nuget.newtonsoft-json`。
+
+### 步骤 3：配置 AI Agent
+
+如果想让 AI Agent（如 Claude Code）自动控制 Unity，可以配置 MCP Server 或 CLI Skill。
+
+**方式一：MCP Server**
+
+在 AI Agent 的配置文件中添加 MCP Server。以 Claude Code 为例，在项目目录创建 `.claude/settings.local.json` 或 `.mcp.json`，并添加如下配置：
+
+```json
+{
+  "mcpServers": {
+    "unity-use": {
+      "command": "C:/path/to/UnityMcpServer"
+    }
+  }
+}
+```
+MCP 已包含“工作流程”和“语言参考”工具。AI Agent 可借助这两个工具来了解 NovaUnityUse MCP Server 的使用方法，故 unity_use_mcp_skill 为可选安装项。
+
+**方式二：CLI Skill**
+
+将 `unity_use_cli_skill` 目录复制或符号链接到 AI Agent 的 skills 目录中。
+
+> **注意**：MCP 和 CLI Skill 方式二选一即可，无需同时安装。
+
+### 验证安装
+
+在 Unity 中打开菜单 **Tools > UnityUse > Control Panel**，确认服务状态显示为运行中。
+
+---
+
+## 快速开始
+
+### 使用 CLI
+
+```bash
+# 扫描可用的 Unity 实例
+UnityUse scan
+
+# 配对（只有一个实例时自动配对）
+UnityUse pair
+
+# 查看场景层级
+UnityUse list_hierarchy
+
+# 执行脚本
+UnityUse execute_script myscript.ucmd
+```
+
+### 使用 AI Agent
+
+告诉 AI 你想做什么，例如：
+
+- "帮我看看当前场景的结构"
+- "创建一个立方体放在 (0, 5, 0) 位置"
+- "给 Player 添加一个 Rigidbody 组件"
+
+AI 会自动调用相应的工具完成任务。
+
+---
+
+## 核心概念
+
+### 无状态连接
+
+NovaUnityUse 采用**无状态连接模式**：
+
+- 每次命令执行时自动建立连接、执行完毕后断开
+- Unity 编译代码时不会影响下次调用
+- 无需手动管理连接状态
+
+### 场景物体路径
+
+使用路径格式引用场景物体：
+
+| 路径 | 说明 |
+|------|------|
+| `Main Camera` | 根级别的 Main Camera |
+| `Canvas/Panel/Button` | Canvas → Panel → Button |
+| `Player/Weapons/Sword` | 嵌套路径 |
+
+> **注意**：路径不包含前导斜杠 `/`，名称区分大小写。
+
+### UCMD 脚本
+
+UCMD 是一种简化的 C# 风格脚本语言，用于操作 Unity 场景。完整的语法说明请参阅 [脚本语言参考](ScriptLanguage.md)。
+
+```csharp
+// 创建立方体
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+cube.transform.position = new Vector3(0, 5, 0);
+cube.name = "MyCube";
+```
+
+---
+
+## 常用命令（CLI）
+
+### 连接管理
+
+| 命令 | 说明 |
+|------|------|
+| `scan` | 扫描可用的 Unity 实例 |
+| `pair` | 配对 Unity 实例 |
+
+```bash
+UnityUse scan
+UnityUse pair                    # 自动配对
+UnityUse pair unity_use_myproject  # 指定配对
+```
+
+### 场景探索
+
+| 命令 | 说明 |
+|------|------|
+| `list_hierarchy` | 查看场景层级 |
+| `get_object` | 获取物体详情 |
+| `find_objects` | 搜索物体 |
+
+```bash
+UnityUse list_hierarchy                    # 根级别
+UnityUse list_hierarchy --depth=-1         # 递归所有层级
+UnityUse get_object "Main Camera"          # 获取物体详情
+UnityUse find_objects Enemy --max-results=10  # 搜索物体
+```
+
+### 日志与截图
+
+| 命令 | 说明 |
+|------|------|
+| `get_logs` | 获取 Unity Console 日志 |
+| `capture_screenshot` | 截取 Scene/Game 视图 |
+
+```bash
+UnityUse get_logs --count=50 --level=error
+UnityUse capture_screenshot --view=game
+```
+
+### 脚本执行
+
+| 命令 | 说明 |
+|------|------|
+| `execute_script` | 执行 UCMD 脚本 |
+| `list_addons` | 列出可用的 Addon 脚本 |
+
+```bash
+UnityUse execute_script myscript.ucmd
+UnityUse execute_script temp.ucmd --delete-on-success
+UnityUse execute_script create.ucmd --args '{"name": "Cube"}'  # Windows 用户见下方说明
+```
+
+---
+
+## 脚本编写
+
+UCMD 脚本语法是 C# 的子集，完整的语法说明请参阅 [脚本语言参考](ScriptLanguage.md)。
+
+### 快速示例
+
+```csharp
+// 创建物体
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+cube.transform.position = new Vector3(0, 5, 0);
+
+// 查找并修改
+var player = GameObject.Find("Player");
+if (player != null) {
+    player.transform.position = new Vector3(10, 0, 0);
+}
+
+// 批量创建
+for (var i = 0; i < 10; i++) {
+    var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+    sphere.transform.position = new Vector3(i * 2, 0, 0);
+}
+
+// 添加组件
+var rb = cube.AddComponent<Rigidbody>();
+rb.mass = 10f;
+```
+
+### 内置功能
+
+| 功能 | 说明 |
+|------|------|
+| `print(msg)` | 输出日志 |
+| `warn(msg)` | 输出警告 |
+| `error(msg)` | 输出错误 |
+| `PropUtils.SetProperty()` | 设置序列化属性 |
+
+### 安全限制
+
+脚本**不支持**以下操作：
+
+- 文件系统访问（`File.*`, `Directory.*`）
+- 网络操作（`HttpClient`, `Socket`）
+- 进程操作（`Process.*`）
+- 类定义、Lambda、try-catch
+
+---
+
+## Addon 使用
+
+Addon 是可复用的参数化脚本，使用 `.ucmd` 扩展名。
+
+### 查看可用 Addon
+
+```bash
+UnityUse list_addons
+```
+
+### 调用 Addon
+
+**Linux/macOS:**
+```bash
+UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy"}'
+```
+
+**Windows PowerShell:**
+```powershell
+# --% 是 PowerShell 的停止解析符号，防止 JSON 中的引号被错误解析
+UnityUse --% execute_script create_game_object.ucmd --args '{"name": "Enemy"}'
+```
+
+**Windows CMD:**
+```cmd
+UnityUse execute_script create_game_object.ucmd --args "{\"name\":\"Enemy\"}"
+```
+
+### 创建 Addon
+
+在 `.ucmd` 文件开头添加元数据注释：
+
+```ucmd
+// @name 创建游戏物体
+// @description 在指定位置创建物体
+// @param name : string = "GameObject" "物体名称"
+// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+
+var go = new GameObject(name);
+go.transform.position = position;
+return go;
+```
+
+更多 Addon 格式说明请参阅 [脚本语言参考 - Addon 格式](ScriptLanguage.md#addon-文件格式)。
+
+---
+
+## 最佳实践
+
+### 1. 临时脚本工作流
+
+对于一次性操作，使用 `--delete-on-success` 自动清理：
+
+```bash
+# 1. 编写临时脚本到 Temp/temp.ucmd
+# 2. 执行并自动删除
+UnityUse execute_script Temp/temp.ucmd --delete-on-success
+```
+
+### 2. 先查看再操作
+
+执行脚本前，先了解场景结构：
+
+```bash
+UnityUse list_hierarchy --depth=-1
+UnityUse get_object "Player"
+```
+
+### 3. 检查执行结果
+
+脚本执行后，查看日志确认结果：
+
+```bash
+UnityUse get_logs --count=20
+```
+
+### 4. 使用截图验证
+
+对于视觉相关的操作，截图确认效果：
+
+```bash
+UnityUse capture_screenshot --view=game
+```
+
+### 5. 版本控制建议
+
+在 `.gitignore` 中添加：
+
+```
+.unityuse/
+Temp/
+```
+
+---
+
+## 问题排查
+
+### 无法连接到 Unity
+
+**症状**：返回 "No Unity instance found" 或 "Connection failed"
+
+**解决方案**：
+
+1. 确认 Unity 编辑器正在运行
+2. 确认 UnityUsePackage 已正确安装
+3. 运行 `UnityUse scan` 检查是否能看到 Unity 实例
+4. 检查 Unity Console 是否有错误日志
+
+**常见原因**：
+- Unity 编辑器未启动或正在编译
+- UnityUsePackage 未正确安装
+- Unity 项目名称包含特殊字符
+
+### 项目名称变化导致无法连接
+
+**症状**：返回 "Project name changed from 'xxx' to 'yyy'"
+
+**解决方案**：
+
+```bash
+UnityUse pair unity_use_newprojectname
+```
+
+### 多个 Unity 实例
+
+**症状**：返回 "Multiple Unity instances found (N): ..."
+
+**解决方案**：
+
+```bash
+UnityUse scan  # 查看所有实例
+UnityUse pair unity_use_xxx  # 选择目标实例
+```
+
+### 脚本执行失败
+
+**症状**：execute_script 返回错误
+
+**排查步骤**：
+
+1. 运行 `UnityUse get_logs --level=error` 查看详细错误
+2. 检查脚本语法是否正确
+3. 检查脚本路径是否正确
+4. 确认没有使用禁止的 API
+
+**常见脚本错误**：
+- 变量未声明直接使用
+- 类型不匹配
+- 调用不存在的方法或属性
+- 使用了禁止的 API
+
+### Unity 连接管道断开
+
+**说明**：这是正常现象。可能是在使用调试器进行单步调试，导致管道断开。
+
+**解决方案**：无需处理。下次命令执行会自动重新连接。
+
+---
+
+## 更多文档
+
+- [脚本语言参考](ScriptLanguage.md) - 完整的 UCMD 语法说明
+- [工具参考](Tools.md) - 所有可用工具的详细说明
+- [架构设计](ARCHITECTURE.md) - 系统架构说明
+- [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具

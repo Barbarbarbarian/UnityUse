@@ -72,18 +72,14 @@ Examples:
         {
             try
             {
-                // Trim surrounding quotes (PowerShell may pass quoted JSON)
-                argsJson = argsJson.Trim();
-                if ((argsJson.StartsWith("'") && argsJson.EndsWith("'")) ||
-                    (argsJson.StartsWith("\"") && argsJson.EndsWith("\"")))
-                {
-                    argsJson = argsJson[1..^1];
-                }
+                // Normalize JSON string (handle various PowerShell quoting styles)
+                argsJson = NormalizeJsonArgs(argsJson);
                 scriptArgs = JsonSerializer.Deserialize<Dictionary<string, object>>(argsJson);
             }
             catch (JsonException ex)
             {
                 WriteError($"Invalid JSON for --args: {ex.Message}");
+                WriteError($"Received: {argsJson}");
                 return;
             }
         }
@@ -239,5 +235,29 @@ Examples:
             return prop.GetInt32();
         }
         return 0;
+    }
+
+    /// <summary>
+    /// Normalize JSON args string from various PowerShell/CMD quoting styles
+    /// </summary>
+    private static string NormalizeJsonArgs(string argsJson)
+    {
+        argsJson = argsJson.Trim();
+
+        // 1. Remove outer single quotes: '{"name":"Enemy"}' -> {"name":"Enemy"}
+        if (argsJson.StartsWith("'") && argsJson.EndsWith("'"))
+        {
+            argsJson = argsJson[1..^1];
+        }
+        // 2. Remove outer double quotes: "{\"name\":\"Enemy\"}" -> {\"name\":\"Enemy\"}
+        else if (argsJson.StartsWith("\"") && argsJson.EndsWith("\""))
+        {
+            argsJson = argsJson[1..^1];
+        }
+
+        // 3. Unescape backslash-escaped quotes (PowerShell style): {\"name\":\"Enemy\"} -> {"name":"Enemy"}
+        argsJson = argsJson.Replace("\\\"", "\"");
+
+        return argsJson;
     }
 }
