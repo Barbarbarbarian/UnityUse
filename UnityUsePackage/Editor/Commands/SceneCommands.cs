@@ -106,7 +106,7 @@ namespace UnityUse.Editor.Commands
             var includeInactive = true;
             var maxResults = 100;
             string? rootPath = null;
-            var rootInstanceId = 0;
+            int? rootInstanceId = null;
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
@@ -159,12 +159,12 @@ namespace UnityUse.Editor.Commands
 
             // 确定搜索根节点（instance_id 优先于 path）
             GameObject? rootObj = null;
-            if (rootInstanceId != 0)
+            if (rootInstanceId.HasValue && rootInstanceId.Value != 0)
             {
-                rootObj = ScenePathUtil.GetGameObjectById(rootInstanceId);
+                rootObj = ScenePathUtil.GetGameObjectById(rootInstanceId.Value);
                 if (rootObj == null)
                 {
-                    throw new Exception($"Object not found with instance_id: {rootInstanceId}");
+                    throw new Exception($"Object not found with instance_id: {rootInstanceId.Value}");
                 }
             }
             else if (!string.IsNullOrEmpty(rootPath))
@@ -438,7 +438,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 搜索根节点的 InstanceId，指定后只在该物体及其子物体中搜索（优先于 path）
         /// </summary>
-        public int instance_id = 0;
+        public int? instance_id = null;
     }
 
     [Serializable]
