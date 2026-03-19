@@ -9,16 +9,28 @@ namespace UnityUse.Editor.Commands {
 	/// <summary>
 	/// 日志命令处理器
 	/// </summary>
-	[InitializeOnLoad]
+	// [InitializeOnLoad]  // 暂时禁用以测试是否是崩溃原因
 	public static class LogCommands {
 		// 日志缓存
 		private static readonly List<LogEntry> _logHistory = new List<LogEntry>();
 		private static readonly object _lock = new object();
 
+		// 是否已初始化
+		private static bool _initialized;
+
+		/// <summary>
+		/// 手动初始化（延迟初始化，避免域重载时的竞态条件）
+		/// </summary>
+		public static void EnsureInitialized() {
+			if (_initialized) return;
+			_initialized = true;
+			Application.logMessageReceived += OnLogMessageReceived;
+		}
+
 		// 静态构造函数
 		static LogCommands() {
-			// 注册日志回调
-			Application.logMessageReceived += OnLogMessageReceived;
+			// 延迟初始化，不在静态构造函数中注册回调
+			// Application.logMessageReceived += OnLogMessageReceived;
 		}
 
 		/// <summary>
