@@ -167,6 +167,9 @@ namespace UnityUse.ScriptExecutor
                     ContextObjectPath = contextObjectPath
                 };
 
+                // 应用配置回调（用于 Editor 层注入设置）
+                ExecutorBase.OnContextInitialized?.Invoke(_context);
+
                 // 保存源代码行用于显示
                 _sourceLines = scriptContent?.Split('\n') ?? Array.Empty<string>();
 

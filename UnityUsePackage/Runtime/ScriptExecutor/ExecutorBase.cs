@@ -1345,9 +1345,17 @@ namespace UnityUse.ScriptExecutor
                 ContextObjectPath = contextObjectPath
             };
 
+            // 应用配置回调（用于 Editor 层注入设置）
+            OnContextInitialized?.Invoke(_context);
+
             SetupContextObject(contextObjectPath);
             BuiltinFunctions.RegisterVariables(_context);
         }
+
+        /// <summary>
+        /// 上下文初始化回调（用于外部注入配置）
+        /// </summary>
+        public static Action<ExecutionContext> OnContextInitialized;
 
         #endregion
 

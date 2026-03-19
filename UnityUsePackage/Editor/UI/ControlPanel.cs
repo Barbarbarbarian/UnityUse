@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
+using UnityUse.ScriptExecutor;
 
 namespace UnityUse.Editor.UI
 {
@@ -24,6 +25,13 @@ namespace UnityUse.Editor.UI
         // 设置
         private bool _enableCommunicationLogs = true;
 
+        // 执行限制设置（本地缓存）
+        private int _timeoutMs;
+        private int _maxLoopCount;
+        private int _maxObjectCreateCount;
+        private int _slowStatementThresholdMs;
+        private bool _settingsLoaded;
+
         // 样式
         private GUIStyle? _statusLabelStyle;
         private GUIStyle? _logAreaStyle;
@@ -44,6 +52,9 @@ namespace UnityUse.Editor.UI
             _enableCommunicationLogs = service.EnableCommunicationLogs;
             _lastActivityTime = DateTime.Now;
 
+            // 加载执行限制设置
+            LoadSettings();
+
             // 订阅事件
             service.OnServiceStarted += OnServiceStarted;
             service.OnServiceStopped += OnServiceStopped;
@@ -51,6 +62,23 @@ namespace UnityUse.Editor.UI
             service.OnMessageSent += OnMessageSent;
 
             AddLog("Control panel opened", LogType.Info);
+        }
+
+        private void LoadSettings()
+        {
+            _timeoutMs = ExecutorSettings.TimeoutMs;
+            _maxLoopCount = ExecutorSettings.MaxLoopCount;
+            _maxObjectCreateCount = ExecutorSettings.MaxObjectCreateCount;
+            _slowStatementThresholdMs = ExecutorSettings.SlowStatementThresholdMs;
+            _settingsLoaded = true;
+        }
+
+        private void SaveSettings()
+        {
+            ExecutorSettings.TimeoutMs = _timeoutMs;
+            ExecutorSettings.MaxLoopCount = _maxLoopCount;
+            ExecutorSettings.MaxObjectCreateCount = _maxObjectCreateCount;
+            ExecutorSettings.SlowStatementThresholdMs = _slowStatementThresholdMs;
         }
 
         private void OnDisable()
@@ -70,6 +98,11 @@ namespace UnityUse.Editor.UI
 
             // 状态区域
             DrawStatusSection();
+
+            EditorGUILayout.Space(10);
+
+            // 执行限制设置区域
+            DrawLimitsSection();
 
             EditorGUILayout.Space(10);
 
@@ -141,6 +174,71 @@ namespace UnityUse.Editor.UI
 
             Handles.color = color;
             Handles.DrawSolidDisc(center, Vector3.forward, radius);
+        }
+
+        private void DrawLimitsSection()
+        {
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("脚本执行限制", EditorStyles.boldLabel);
+            GUILayout.FlexibleSpace();
+            if (GUILayout.Button("重置默认", GUILayout.Width(70)))
+            {
+                _timeoutMs = ExecutorSettings.DefaultTimeoutMs;
+                _maxLoopCount = ExecutorSettings.DefaultMaxLoopCount;
+                _maxObjectCreateCount = ExecutorSettings.DefaultMaxObjectCreateCount;
+                _slowStatementThresholdMs = ExecutorSettings.DefaultSlowStatementThresholdMs;
+                SaveSettings();
+            }
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+
+            // 超时时间
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("超时时间 (ms):", GUILayout.Width(120));
+            var newTimeout = EditorGUILayout.IntField(_timeoutMs, GUILayout.Width(80));
+            if (newTimeout != _timeoutMs)
+            {
+                _timeoutMs = Mathf.Max(100, newTimeout);
+                SaveSettings();
+            }
+            EditorGUILayout.EndHorizontal();
+
+            // 最大循环次数
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("最大循环次数:", GUILayout.Width(120));
+            var newLoopCount = EditorGUILayout.IntField(_maxLoopCount, GUILayout.Width(80));
+            if (newLoopCount != _maxLoopCount)
+            {
+                _maxLoopCount = Mathf.Max(100, newLoopCount);
+                SaveSettings();
+            }
+            EditorGUILayout.EndHorizontal();
+
+            // 最大对象创建数
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("最大对象创建数:", GUILayout.Width(120));
+            var newObjCount = EditorGUILayout.IntField(_maxObjectCreateCount, GUILayout.Width(80));
+            if (newObjCount != _maxObjectCreateCount)
+            {
+                _maxObjectCreateCount = Mathf.Max(1, newObjCount);
+                SaveSettings();
+            }
+            EditorGUILayout.EndHorizontal();
+
+            // 慢语句警告阈值
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("慢语句阈值 (ms):", GUILayout.Width(120));
+            var newThreshold = EditorGUILayout.IntField(_slowStatementThresholdMs, GUILayout.Width(80));
+            if (newThreshold != _slowStatementThresholdMs)
+            {
+                _slowStatementThresholdMs = Mathf.Max(0, newThreshold);
+                SaveSettings();
+            }
+            EditorGUILayout.LabelField("(0=禁用)", EditorStyles.miniLabel);
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.EndVertical();
         }
 
         private void DrawLogSection()
