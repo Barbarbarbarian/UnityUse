@@ -40,37 +40,68 @@ namespace UnityUse.ScriptExecutor
             // 保存源代码行用于错误上下文显示
             _sourceLines = sourceCode?.Split('\n') ?? Array.Empty<string>();
 
+            // 计时总执行时间
+            var totalStopwatch = System.Diagnostics.Stopwatch.StartNew();
+
             try
             {
                 foreach (var stmt in program.Statements)
                 {
                     if (_context.CheckTimeout())
                     {
+                        totalStopwatch.Stop();
+                        var execTime = totalStopwatch.Elapsed.TotalMilliseconds;
+                        _context.Result.total_execution_time_ms = execTime;
                         return ScriptResult.Fail(stmt?.Line ?? 0, stmt?.Column ?? 0,
-                            "Script execution timeout");
+                            "Script execution timeout", executionTimeMs: execTime);
                     }
 
                     ExecuteStatement(stmt);
                 }
 
+                // 将慢语句警告复制到结果中
+                CopySlowStatementWarnings();
+
+                totalStopwatch.Stop();
+                _context.Result.total_execution_time_ms = totalStopwatch.Elapsed.TotalMilliseconds;
                 return ScriptResult.Success(_context.Result);
             }
             catch (ReturnException)
             {
                 // return 语句正常结束
+                CopySlowStatementWarnings();
+                totalStopwatch.Stop();
+                _context.Result.total_execution_time_ms = totalStopwatch.Elapsed.TotalMilliseconds;
                 return ScriptResult.Success(_context.Result);
             }
             catch (ScriptRuntimeException ex)
             {
+                totalStopwatch.Stop();
+                var execTime = totalStopwatch.Elapsed.TotalMilliseconds;
+                _context.Result.total_execution_time_ms = execTime;
                 var (message, stackTrace) = UnwrapException(ex);
                 var codeContext = GetCodeContext(ex.Line);
-                return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace);
+                return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace, executionTimeMs: execTime);
             }
             catch (Exception ex)
             {
+                totalStopwatch.Stop();
+                var execTime = totalStopwatch.Elapsed.TotalMilliseconds;
+                _context.Result.total_execution_time_ms = execTime;
                 var (message, stackTrace) = UnwrapException(ex);
                 var codeContext = GetCodeContext(_context.CurrentLine);
-                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace);
+                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, executionTimeMs: execTime);
+            }
+        }
+
+        /// <summary>
+        /// 将慢语句警告复制到结果中
+        /// </summary>
+        private void CopySlowStatementWarnings()
+        {
+            if (_context.SlowStatementWarnings.Count > 0)
+            {
+                _context.Result.slow_statement_warnings.AddRange(_context.SlowStatementWarnings);
             }
         }
 
@@ -120,6 +151,9 @@ namespace UnityUse.ScriptExecutor
                 throw new ScriptRuntimeException(0, 0, "Script execution timeout");
             }
 
+            // 计时执行语句
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
             switch (stmt)
             {
                 case VarDeclaration varDecl:
@@ -168,6 +202,41 @@ namespace UnityUse.ScriptExecutor
                     ExecuteUsingStatement(usingStmt);
                     break;
             }
+
+            stopwatch.Stop();
+
+            // 检查慢语句
+            if (_context.SlowStatementThresholdMs > 0 &&
+                stopwatch.Elapsed.TotalMilliseconds > _context.SlowStatementThresholdMs)
+            {
+                _context.SlowStatementWarnings.Add(new SlowStatementWarning
+                {
+                    line = stmt.Line,
+                    column = stmt.Column,
+                    execution_time_ms = stopwatch.Elapsed.TotalMilliseconds,
+                    statement = GetStatementDescription(stmt)
+                });
+            }
+        }
+
+        private string GetStatementDescription(Statement stmt)
+        {
+            return stmt switch
+            {
+                VarDeclaration v => $"var {v.Name} = ...",
+                Assignment a => "assignment",
+                ExpressionStatement e => "expression",
+                IfStatement i => $"if ({i.Condition})",
+                ForStatement f => "for loop",
+                ForEachStatement fe => $"foreach ({fe.VariableName})",
+                WhileStatement w => $"while ({w.Condition})",
+                BlockStatement b => $"block ({b.Statements.Count} statements)",
+                BreakStatement => "break",
+                ContinueStatement => "continue",
+                ReturnStatement r => r.Value != null ? "return ..." : "return",
+                UsingStatement u => $"using {u.Namespace}",
+                _ => stmt.GetType().Name
+            };
         }
 
         #endregion

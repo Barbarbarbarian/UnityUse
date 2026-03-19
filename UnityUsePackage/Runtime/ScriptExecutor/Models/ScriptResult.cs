@@ -86,17 +86,22 @@ namespace UnityUse.ScriptExecutor.Models
         /// </summary>
         public ScriptError? error;
 
+        /// <summary>
+        /// 总执行时间（毫秒）
+        /// </summary>
+        public double total_execution_time_ms;
+
         public static ScriptResult Success(ScriptResultData data)
         {
-            return new ScriptResult { success = true, result = data };
+            return new ScriptResult { success = true, result = data, total_execution_time_ms = data.total_execution_time_ms };
         }
 
-        public static ScriptResult Fail(ScriptError error)
+        public static ScriptResult Fail(ScriptError error, double executionTimeMs = 0)
         {
-            return new ScriptResult { success = false, error = error };
+            return new ScriptResult { success = false, error = error, total_execution_time_ms = executionTimeMs };
         }
 
-        public static ScriptResult Fail(int line, int column, string message, string code = null, string stackTrace = null)
+        public static ScriptResult Fail(int line, int column, string message, string code = null, string stackTrace = null, double executionTimeMs = 0)
         {
             return new ScriptResult
             {
@@ -108,7 +113,8 @@ namespace UnityUse.ScriptExecutor.Models
                     message = message,
                     code = code,
                     stack_trace = stackTrace
-                }
+                },
+                total_execution_time_ms = executionTimeMs
             };
         }
     }
@@ -138,6 +144,16 @@ namespace UnityUse.ScriptExecutor.Models
         /// 返回值（最后一个表达式的值）
         /// </summary>
         public object return_value;
+
+        /// <summary>
+        /// 总执行时间（毫秒）
+        /// </summary>
+        public double total_execution_time_ms;
+
+        /// <summary>
+        /// 慢语句警告列表
+        /// </summary>
+        public List<SlowStatementWarning> slow_statement_warnings = new List<SlowStatementWarning>();
     }
 
     /// <summary>
@@ -194,6 +210,33 @@ namespace UnityUse.ScriptExecutor.Models
     public class VariableScope
     {
         public Dictionary<string, object> Variables { get; } = new Dictionary<string, object>();
+    }
+
+    /// <summary>
+    /// 慢语句警告
+    /// </summary>
+    [Serializable]
+    public class SlowStatementWarning
+    {
+        /// <summary>
+        /// 语句行号
+        /// </summary>
+        public int line;
+
+        /// <summary>
+        /// 语句列号
+        /// </summary>
+        public int column;
+
+        /// <summary>
+        /// 执行时间（毫秒）
+        /// </summary>
+        public double execution_time_ms;
+
+        /// <summary>
+        /// 语句描述
+        /// </summary>
+        public string statement;
     }
 
     /// <summary>
@@ -364,6 +407,16 @@ namespace UnityUse.ScriptExecutor.Models
         /// 最大对象创建数
         /// </summary>
         public int MaxObjectCreateCount { get; set; } = 100;
+
+        /// <summary>
+        /// 慢语句警告阈值（毫秒），0 表示禁用
+        /// </summary>
+        public int SlowStatementThresholdMs { get; set; } = 100;
+
+        /// <summary>
+        /// 慢语句警告列表
+        /// </summary>
+        public List<SlowStatementWarning> SlowStatementWarnings { get; } = new List<SlowStatementWarning>();
 
         /// <summary>
         /// 上下文物体路径（可选）

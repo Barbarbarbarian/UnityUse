@@ -125,6 +125,7 @@ namespace UnityUse.ScriptExecutor
                 result.success = scriptResult.success;
                 result.result = scriptResult.result;
                 result.script_path = scriptPath;  // 记录脚本路径
+                result.total_execution_time_ms = scriptResult.total_execution_time_ms;
 
                 if (scriptResult.error != null)
                 {
@@ -228,6 +229,7 @@ namespace UnityUse.ScriptExecutor
             public List<string>? output;
             public List<ExecuteScriptError>? errors;  // 所有错误（统一使用 errors）
             public string? script_path;  // 实际加载的脚本路径
+            public double total_execution_time_ms;  // 总执行时间（毫秒）
         }
 
         [Serializable]

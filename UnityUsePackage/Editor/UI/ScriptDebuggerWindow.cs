@@ -813,7 +813,7 @@ namespace UnityUse.Editor.UI
             }
             else
             {
-                sb.AppendLine($"▶ 执行: {result.StatementDescription} (行 {result.CurrentLine})");
+                sb.AppendLine($"▶ 执行: {result.StatementDescription} (行 {result.CurrentLine}, {result.ExecutionTimeMs:F2}ms)");
             }
 
             // 添加变量信息
@@ -929,7 +929,7 @@ namespace UnityUse.Editor.UI
                 {
                     _lastSuccess = true;
                     _lastResult = FormatSuccessResult(result);
-                    Debug.Log($"[UCMD Script Debugger] 执行成功\n{_lastResult}");
+                    Debug.Log($"[UCMD Script Debugger] 执行成功 ({result.total_execution_time_ms:F2}ms)\n{_lastResult}");
                 }
                 else
                 {
@@ -944,7 +944,7 @@ namespace UnityUse.Editor.UI
                         _lastResult = "Unknown error";
                     }
                     // 使用 NoStacktrace 避免显示 LogError 本身的调用栈
-                    Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[UCMD Script Debugger] 执行失败:\n{0}", _lastResult);
+                    Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[UCMD Script Debugger] 执行失败 ({0:F2}ms):\n{1}", result.total_execution_time_ms, _lastResult);
                 }
             }
             catch (Exception ex)
@@ -1087,7 +1087,7 @@ namespace UnityUse.Editor.UI
         private static string FormatSuccessResult(ScriptCommands.ExecuteScriptResult result)
         {
             var output = new System.Text.StringBuilder();
-            output.AppendLine("执行成功");
+            output.AppendLine($"执行成功 ({result.total_execution_time_ms:F2}ms)");
 
             if (result.objects != null && result.objects.Count > 0)
             {

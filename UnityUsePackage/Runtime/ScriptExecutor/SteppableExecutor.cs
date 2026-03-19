@@ -50,6 +50,11 @@ namespace UnityUse.ScriptExecutor
         /// 错误信息
         /// </summary>
         public string ErrorMessage { get; set; }
+
+        /// <summary>
+        /// 语句执行时间（毫秒）
+        /// </summary>
+        public double ExecutionTimeMs { get; set; }
     }
 
     /// <summary>
@@ -223,8 +228,10 @@ namespace UnityUse.ScriptExecutor
                     };
                 }
 
-                // 执行单条语句
+                // 执行单条语句并计时
+                var stopwatch = System.Diagnostics.Stopwatch.StartNew();
                 ExecuteSingleStatement(stmt);
+                stopwatch.Stop();
 
                 _currentIndex++;
 
@@ -235,7 +242,8 @@ namespace UnityUse.ScriptExecutor
                     CurrentColumn = IsComplete ? column : CurrentColumn,
                     StatementDescription = GetStatementDescription(stmt),
                     ReturnValue = _context.Result.return_value,
-                    Variables = VariableSnapshot.Create(_context)
+                    Variables = VariableSnapshot.Create(_context),
+                    ExecutionTimeMs = stopwatch.Elapsed.TotalMilliseconds
                 };
             }
             catch (ScriptRuntimeException ex)
