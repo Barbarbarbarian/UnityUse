@@ -282,5 +282,12 @@ namespace UnityUse.ScriptExecutor
             Line = line;
             Column = column;
         }
+
+        public ScriptRuntimeException(string message)
+            : base(message)
+        {
+            Line = -1;
+            Column = -1;
+        }
     }
 }
