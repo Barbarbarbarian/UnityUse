@@ -13,6 +13,9 @@ namespace UnityUse.ScriptExecutor
         // 类型缓存
         private static readonly Dictionary<string, Type> _typeCache = new Dictionary<string, Type>();
 
+        // 预加载标志
+        private static bool _isPreloaded = false;
+
         // 成员缓存 (Type, MemberName) -> MemberInfo
         private static readonly Dictionary<(Type, string), PropertyInfo> _propertyCache = new Dictionary<(Type, string), PropertyInfo>();
         private static readonly Dictionary<(Type, string), FieldInfo> _fieldCache = new Dictionary<(Type, string), FieldInfo>();
@@ -125,6 +128,9 @@ namespace UnityUse.ScriptExecutor
             PreCacheType(typeof(UnityEngine.Screen));
             PreCacheType(typeof(UnityEngine.Resources));
             PreCacheType(typeof(UnityEngine.PlayerPrefs));
+
+            // 预加载所有类型（确保单元测试也能获取类型缓存）
+            PreloadAllTypes();
         }
 
         /// <summary>
@@ -178,6 +184,10 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public static void PreloadAllTypes()
         {
+            // 防止重复执行
+            if (_isPreloaded) return;
+            _isPreloaded = true;
+
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             int typeCount = 0;
 
@@ -187,13 +197,13 @@ namespace UnityUse.ScriptExecutor
                 {
                     foreach (var type in assembly.GetTypes())
                     {
-                        // 缓存全名
+                        // 缓存全名（总是覆盖）
                         if (!string.IsNullOrEmpty(type.FullName))
                         {
                             _typeCache[type.FullName] = type;
                         }
-                        // 缓存短名称（可能覆盖，取最后加载的）
-                        if (!string.IsNullOrEmpty(type.Name))
+                        // 缓存短名称（不覆盖，避免嵌套类型冲突如 String -> SerializedPropertyFilters+String）
+                        if (!string.IsNullOrEmpty(type.Name) && !_typeCache.ContainsKey(type.Name))
                         {
                             _typeCache[type.Name] = type;
                         }
