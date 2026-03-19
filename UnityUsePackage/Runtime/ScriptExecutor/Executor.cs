@@ -34,28 +34,11 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public ScriptResult Execute(Program program, string sourceCode = null, string contextObjectPath = null)
         {
-            _context = new ExecutionContext
-            {
-                StartTime = DateTime.Now,
-                ContextObjectPath = contextObjectPath
-            };
+            // 使用基类的初始化方法
+            InitializeContext(contextObjectPath);
 
             // 保存源代码行用于错误上下文显示
             _sourceLines = sourceCode?.Split('\n') ?? Array.Empty<string>();
-
-            // 设置上下文物体
-            if (!string.IsNullOrEmpty(contextObjectPath))
-            {
-                var contextObj = GameObject.Find(contextObjectPath);
-                if (contextObj != null)
-                {
-                    _context.BuiltinVariables["gameObject"] = contextObj;
-                    _context.BuiltinVariables["transform"] = contextObj.transform;
-                }
-            }
-
-            // 注册预定义变量
-            BuiltinFunctions.RegisterVariables(_context);
 
             try
             {
@@ -148,28 +131,27 @@ namespace UnityUse.ScriptExecutor
                     break;
 
                 case ExpressionStatement exprStmt:
-                    var value = EvaluateExpression(exprStmt.Expression);
-                    _context.Result.return_value = value;
+                    ExecuteExpressionStatement(exprStmt);
                     break;
 
                 case IfStatement ifStmt:
-                    ExecuteIfStatement(ifStmt);
+                    ExecuteIfStatement(ifStmt, ExecuteStatement);
                     break;
 
                 case ForStatement forStmt:
-                    ExecuteForStatement(forStmt);
+                    ExecuteForStatement(forStmt, ExecuteStatement);
                     break;
 
                 case ForEachStatement forEachStmt:
-                    ExecuteForEachStatement(forEachStmt);
+                    ExecuteForEachStatement(forEachStmt, ExecuteStatement);
                     break;
 
                 case WhileStatement whileStmt:
-                    ExecuteWhileStatement(whileStmt);
+                    ExecuteWhileStatement(whileStmt, ExecuteStatement);
                     break;
 
                 case BlockStatement block:
-                    ExecuteBlock(block);
+                    ExecuteBlock(block, ExecuteStatement);
                     break;
 
                 case BreakStatement:
@@ -179,275 +161,13 @@ namespace UnityUse.ScriptExecutor
                     throw new ContinueException();
 
                 case ReturnStatement returnStmt:
-                    object returnValue = null;
-                    if (returnStmt.Value != null)
-                    {
-                        returnValue = EvaluateExpression(returnStmt.Value);
-                    }
-                    _context.Result.return_value = returnValue;
+                    ExecuteReturnStatement(returnStmt);
                     throw new ReturnException();
 
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
                     break;
             }
-        }
-
-        private void ExecuteUsingStatement(UsingStatement stmt)
-        {
-            if (!_context.Usings.Contains(stmt.Namespace))
-            {
-                _context.Usings.Add(stmt.Namespace);
-            }
-        }
-
-        private void ExecuteVarDeclaration(VarDeclaration stmt)
-        {
-            // 检查是否在当前作用域重复声明（同级作用域）
-            if (_context.IsVariableDeclaredInCurrentScope(stmt.Name))
-            {
-                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                    $"Variable '{stmt.Name}' is already declared in the current scope.");
-            }
-
-            // 检查是否在父作用域已声明（子作用域不能隐藏父作用域变量）
-            if (_context.IsVariableDeclaredInParentScopes(stmt.Name))
-            {
-                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                    $"Variable '{stmt.Name}' is already declared in an outer scope and cannot be redeclared.");
-            }
-
-            object value = null;
-            if (stmt.Initializer != null)
-            {
-                value = EvaluateExpression(stmt.Initializer);
-            }
-
-            _context.DeclareVariable(stmt.Name, value);
-        }
-
-        private void ExecuteAssignment(Assignment stmt)
-        {
-            var value = EvaluateExpression(stmt.Value);
-            AssignValue(stmt.Target, value);
-        }
-
-        private void ExecuteIfStatement(IfStatement stmt)
-        {
-            var condition = EvaluateExpression(stmt.Condition);
-            var isTrue = IsTruthy(condition);
-
-            if (isTrue)
-            {
-                ExecuteStatement(stmt.ThenBranch);
-            }
-            else if (stmt.ElseBranch != null)
-            {
-                ExecuteStatement(stmt.ElseBranch);
-            }
-        }
-
-        private void ExecuteForStatement(ForStatement stmt)
-        {
-            // 进入新作用域（用于初始化、条件和迭代器）
-            _context.EnterScope();
-            try
-            {
-                // 初始化
-                if (stmt.Initializer != null)
-                {
-                    ExecuteStatement(stmt.Initializer);
-                }
-
-                // 循环
-                while (true)
-                {
-                    if (_context.CheckLoopLimit())
-                    {
-                        throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                            "Loop iteration limit exceeded");
-                    }
-
-                    // 条件
-                    if (stmt.Condition != null)
-                    {
-                        var condition = EvaluateExpression(stmt.Condition);
-                        if (!IsTruthy(condition)) break;
-                    }
-
-                    // 循环体（在新作用域中执行）
-                    _context.EnterScope();
-                    try
-                    {
-                        ExecuteStatement(stmt.Body);
-                    }
-                    catch (BreakException)
-                    {
-                        break;
-                    }
-                    catch (ContinueException)
-                    {
-                        // 继续执行迭代器
-                    }
-                    finally
-                    {
-                        _context.ExitScope();
-                    }
-
-                    // 迭代器
-                    if (stmt.Iterator != null)
-                    {
-                        ExecuteStatement(stmt.Iterator);
-                    }
-                }
-            }
-            finally
-            {
-                _context.ExitScope();
-            }
-        }
-
-        private void ExecuteForEachStatement(ForEachStatement stmt)
-        {
-            var iterable = EvaluateExpression(stmt.Iterable);
-
-            if (iterable is IEnumerable enumerable)
-            {
-                foreach (var item in enumerable)
-                {
-                    if (_context.CheckLoopLimit())
-                    {
-                        throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                            "Loop iteration limit exceeded");
-                    }
-
-                    // 进入新作用域
-                    _context.EnterScope();
-                    try
-                    {
-                        // 在当前作用域声明迭代变量
-                        _context.DeclareVariable(stmt.VariableName, item);
-
-                        ExecuteStatement(stmt.Body);
-                    }
-                    catch (BreakException)
-                    {
-                        break;
-                    }
-                    catch (ContinueException)
-                    {
-                        // 继续下一次迭代
-                    }
-                    finally
-                    {
-                        _context.ExitScope();
-                    }
-                }
-            }
-        }
-
-        private void ExecuteWhileStatement(WhileStatement stmt)
-        {
-            while (true)
-            {
-                if (_context.CheckLoopLimit())
-                {
-                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                        "Loop iteration limit exceeded");
-                }
-
-                var condition = EvaluateExpression(stmt.Condition);
-                if (!IsTruthy(condition)) break;
-
-                // 循环体在新作用域中执行
-                _context.EnterScope();
-                try
-                {
-                    ExecuteStatement(stmt.Body);
-                }
-                catch (BreakException)
-                {
-                    break;
-                }
-                catch (ContinueException)
-                {
-                    // 继续下一次循环
-                }
-                finally
-                {
-                    _context.ExitScope();
-                }
-            }
-        }
-
-        private void ExecuteBlock(BlockStatement block)
-        {
-            // 进入新作用域
-            _context.EnterScope();
-            try
-            {
-                foreach (var stmt in block.Statements)
-                {
-                    ExecuteStatement(stmt);
-                }
-            }
-            finally
-            {
-                _context.ExitScope();
-            }
-        }
-
-        #endregion
-
-        #region Exception Handling
-
-        /// <summary>
-        /// 解包异常，获取真实的错误信息和调用栈
-        /// </summary>
-        private (string message, string stackTrace) UnwrapException(Exception ex)
-        {
-            var message = ex.Message;
-            var stackTrace = ex.StackTrace;
-
-            // 解包 TargetInvocationException 等包装异常
-            var current = ex;
-            while (current.InnerException != null)
-            {
-                current = current.InnerException;
-                // 使用内部异常的消息（更具体）
-                message = current.Message;
-                // 只使用内部异常的调用栈（不合并解释器内部的栈）
-                if (!string.IsNullOrEmpty(current.StackTrace))
-                {
-                    stackTrace = current.StackTrace;
-                }
-            }
-
-            // 过滤掉解释器内部的调用栈帧
-            stackTrace = FilterStackTrace(stackTrace);
-
-            return (message, stackTrace);
-        }
-
-        /// <summary>
-        /// 过滤掉脚本解释器内部的调用栈帧
-        /// </summary>
-        private string FilterStackTrace(string stackTrace)
-        {
-            if (string.IsNullOrEmpty(stackTrace)) return stackTrace;
-
-            var lines = stackTrace.Split('\n');
-            var filtered = new List<string>();
-
-            foreach (var line in lines)
-            {
-                // 只过滤掉解释器内部的调用栈帧
-                if (line.Contains("UnityUse.ScriptExecutor"))
-                    continue;
-                filtered.Add(line);
-            }
-
-            return string.Join("\n", filtered);
         }
 
         #endregion

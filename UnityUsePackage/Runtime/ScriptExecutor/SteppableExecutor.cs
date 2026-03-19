@@ -309,35 +309,23 @@ namespace UnityUse.ScriptExecutor
                     break;
 
                 case IfStatement ifStmt:
-                    ExecuteIfStatement(ifStmt);
+                    ExecuteIfStatement(ifStmt, ExecuteSingleStatement);
                     break;
 
                 case ForStatement forStmt:
-                    ExecuteForStatement(forStmt);
+                    ExecuteForStatement(forStmt, ExecuteSingleStatement);
                     break;
 
                 case ForEachStatement forEachStmt:
-                    ExecuteForEachStatement(forEachStmt);
+                    ExecuteForEachStatement(forEachStmt, ExecuteSingleStatement);
                     break;
 
                 case WhileStatement whileStmt:
-                    ExecuteWhileStatement(whileStmt);
+                    ExecuteWhileStatement(whileStmt, ExecuteSingleStatement);
                     break;
 
                 case BlockStatement block:
-                    // 进入新作用域
-                    _context.EnterScope();
-                    try
-                    {
-                        foreach (var s in block.Statements)
-                        {
-                            ExecuteSingleStatement(s);
-                        }
-                    }
-                    finally
-                    {
-                        _context.ExitScope();
-                    }
+                    ExecuteBlock(block, ExecuteSingleStatement);
                     break;
 
                 case BreakStatement:
@@ -347,12 +335,7 @@ namespace UnityUse.ScriptExecutor
                     throw new ContinueException();
 
                 case ReturnStatement returnStmt:
-                    object returnValue = null;
-                    if (returnStmt.Value != null)
-                    {
-                        returnValue = EvaluateExpression(returnStmt.Value);
-                    }
-                    _context.Result.return_value = returnValue;
+                    _context.Result.return_value = ExecuteReturnStatement(returnStmt);
                     _currentIndex = _program.Statements.Count; // 跳转到结束
                     break;
 
@@ -361,194 +344,6 @@ namespace UnityUse.ScriptExecutor
                     break;
             }
         }
-
-        private void ExecuteUsingStatement(UsingStatement stmt)
-        {
-            if (!_context.Usings.Contains(stmt.Namespace))
-            {
-                _context.Usings.Add(stmt.Namespace);
-            }
-        }
-
-        #region Statement Execution
-
-        private void ExecuteVarDeclaration(VarDeclaration stmt)
-        {
-            // 检查是否在当前作用域重复声明（同级作用域）
-            if (_context.IsVariableDeclaredInCurrentScope(stmt.Name))
-            {
-                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                    $"Variable '{stmt.Name}' is already declared in the current scope.");
-            }
-
-            // 检查是否在父作用域已声明（子作用域不能隐藏父作用域变量）
-            if (_context.IsVariableDeclaredInParentScopes(stmt.Name))
-            {
-                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                    $"Variable '{stmt.Name}' is already declared in an outer scope and cannot be redeclared.");
-            }
-
-            object value = null;
-            if (stmt.Initializer != null)
-            {
-                value = EvaluateExpression(stmt.Initializer);
-            }
-
-            _context.DeclareVariable(stmt.Name, value);
-        }
-
-        private void ExecuteAssignment(Assignment stmt)
-        {
-            var value = EvaluateExpression(stmt.Value);
-            AssignValue(stmt.Target, value);
-        }
-
-        private void ExecuteIfStatement(IfStatement stmt)
-        {
-            var condition = EvaluateExpression(stmt.Condition);
-            var isTrue = IsTruthy(condition);
-
-            if (isTrue)
-            {
-                ExecuteSingleStatement(stmt.ThenBranch);
-            }
-            else if (stmt.ElseBranch != null)
-            {
-                ExecuteSingleStatement(stmt.ElseBranch);
-            }
-        }
-
-        private void ExecuteForStatement(ForStatement stmt)
-        {
-            // 进入新作用域（用于初始化、条件和迭代器）
-            _context.EnterScope();
-            try
-            {
-                // for 循环在单步模式下作为一个整体执行
-                // 初始化
-                if (stmt.Initializer != null)
-                {
-                    ExecuteSingleStatement(stmt.Initializer);
-                }
-
-                // 循环
-                while (true)
-                {
-                    if (_context.CheckLoopLimit())
-                    {
-                        throw new ScriptRuntimeException(stmt.Line, stmt.Column, "Loop iteration limit exceeded");
-                    }
-
-                    // 条件
-                    if (stmt.Condition != null)
-                    {
-                        var condition = EvaluateExpression(stmt.Condition);
-                        if (!IsTruthy(condition)) break;
-                    }
-
-                    // 循环体（在新作用域中执行）
-                    _context.EnterScope();
-                    try
-                    {
-                        ExecuteSingleStatement(stmt.Body);
-                    }
-                    catch (BreakException)
-                    {
-                        break;
-                    }
-                    catch (ContinueException)
-                    {
-                        // 继续执行迭代器
-                    }
-                    finally
-                    {
-                        _context.ExitScope();
-                    }
-
-                    // 迭代器
-                    if (stmt.Iterator != null)
-                    {
-                        ExecuteSingleStatement(stmt.Iterator);
-                    }
-                }
-            }
-            finally
-            {
-                _context.ExitScope();
-            }
-        }
-
-        private void ExecuteForEachStatement(ForEachStatement stmt)
-        {
-            var iterable = EvaluateExpression(stmt.Iterable);
-
-            if (iterable is System.Collections.IEnumerable enumerable)
-            {
-                foreach (var item in enumerable)
-                {
-                    if (_context.CheckLoopLimit())
-                    {
-                        throw new ScriptRuntimeException(stmt.Line, stmt.Column, "Loop iteration limit exceeded");
-                    }
-
-                    // 进入新作用域
-                    _context.EnterScope();
-                    try
-                    {
-                        // 在当前作用域声明迭代变量
-                        _context.DeclareVariable(stmt.VariableName, item);
-                        ExecuteSingleStatement(stmt.Body);
-                    }
-                    catch (BreakException)
-                    {
-                        break;
-                    }
-                    catch (ContinueException)
-                    {
-                        // 继续下一次迭代
-                    }
-                    finally
-                    {
-                        _context.ExitScope();
-                    }
-                }
-            }
-        }
-
-        private void ExecuteWhileStatement(WhileStatement stmt)
-        {
-            while (true)
-            {
-                if (_context.CheckLoopLimit())
-                {
-                    throw new ScriptRuntimeException(stmt.Line, stmt.Column, "Loop iteration limit exceeded");
-                }
-
-                var condition = EvaluateExpression(stmt.Condition);
-                if (!IsTruthy(condition)) break;
-
-                // 循环体在新作用域中执行
-                _context.EnterScope();
-                try
-                {
-                    ExecuteSingleStatement(stmt.Body);
-                }
-                catch (BreakException)
-                {
-                    break;
-                }
-                catch (ContinueException)
-                {
-                    // 继续下一次循环
-                }
-                finally
-                {
-                    _context.ExitScope();
-                }
-            }
-        }
-
-        #endregion
 
         #region Helpers
 
