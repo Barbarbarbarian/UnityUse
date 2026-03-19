@@ -217,6 +217,11 @@ namespace UnityUse.ScriptExecutor.Models
         public Dictionary<string, object> BuiltinVariables { get; } = new Dictionary<string, object>();
 
         /// <summary>
+        /// using 导入的命名空间列表
+        /// </summary>
+        public List<string> Usings { get; } = new List<string>();
+
+        /// <summary>
         /// 结果数据
         /// </summary>
         public ScriptResultData Result { get; } = new ScriptResultData();

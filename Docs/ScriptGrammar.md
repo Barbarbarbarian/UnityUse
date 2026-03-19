@@ -31,6 +31,7 @@ Keyword ::= "var" | "int" | "float" | "string" | "bool"
           | "for" | "foreach" | "while" | "in"
           | "new" | "as"
           | "break" | "continue" | "return"
+          | "using"
           | "true" | "false" | "null"
 ```
 
@@ -125,7 +126,8 @@ Program ::= Statement*
 ### 语句 (Statements)
 
 ```
-Statement ::= VarDeclaration
+Statement ::= UsingStatement
+            | VarDeclaration
             | IfStatement
             | ForStatement
             | ForEachStatement
@@ -135,6 +137,30 @@ Statement ::= VarDeclaration
             | ReturnStatement
             | Block
             | ExpressionStatement
+```
+
+#### Using 语句
+
+```
+UsingStatement ::= "using" DottedIdentifier ";"
+
+DottedIdentifier ::= Identifier {"." Identifier}*
+```
+
+**说明：**
+- `using` 语句用于导入命名空间，允许使用短类型名
+- 必须在脚本顶部使用
+- 支持点分隔的命名空间（如 `UnityEngine.SceneManagement`）
+
+**示例：**
+```csharp
+// 导入命名空间
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// 导入后可使用短名称
+var scene = SceneManager.GetActiveScene();
+var btn = GetComponent<Button>();
 ```
 
 #### 变量声明
@@ -464,7 +490,8 @@ GetComponent<Rigidbody>()
 Program ::= Statement*
 
 (* === 语句 === *)
-Statement ::= VarDeclaration
+Statement ::= UsingStatement
+            | VarDeclaration
             | IfStatement
             | ForStatement
             | ForEachStatement
@@ -474,6 +501,9 @@ Statement ::= VarDeclaration
             | ReturnStatement
             | Block
             | ExpressionStatement
+
+UsingStatement ::= "using" DottedIdentifier ";"
+DottedIdentifier ::= Identifier {"." Identifier}*
 
 VarDeclaration ::= ("var" | BuiltinType | TypeName) Identifier ["=" Expression] StatementEnd
 BuiltinType ::= "int" | "float" | "string" | "bool"

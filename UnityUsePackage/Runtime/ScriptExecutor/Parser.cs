@@ -146,6 +146,9 @@ namespace UnityUse.ScriptExecutor
             if (Match(TokenType.StringKeyword)) return ParseVarDeclaration(); // string s = ""
             if (Match(TokenType.Bool)) return ParseVarDeclaration(); // bool b = true
 
+            // using 语句
+            if (Match(TokenType.Using)) return ParseUsingStatement();
+
             // 显式类型声明 (如 Button saveBtn = null;)
             if (IsExplicitTypeDeclaration())
             {
@@ -845,6 +848,40 @@ namespace UnityUse.ScriptExecutor
                 Line = line,
                 Column = column,
                 Value = value
+            };
+        }
+
+        /// <summary>
+        /// 解析 using 语句: using Namespace.SubNamespace;
+        /// </summary>
+        private UsingStatement ParseUsingStatement()
+        {
+            var line = Previous().Line;
+            var column = Previous().Column;
+
+            // 解析命名空间名（支持点分隔）
+            if (!Check(TokenType.Identifier))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected namespace name after 'using'");
+            }
+
+            var namespaceName = Advance().Value;
+
+            // 支持点分隔的命名空间: using A.B.C;
+            while (Match(TokenType.Dot) && Check(TokenType.Identifier))
+            {
+                namespaceName += "." + Advance().Value;
+            }
+
+            // 消费可选的分号
+            Match(TokenType.Semicolon);
+
+            return new UsingStatement
+            {
+                Line = line,
+                Column = column,
+                Namespace = namespaceName
             };
         }
 

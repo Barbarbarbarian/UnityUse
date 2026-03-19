@@ -247,6 +247,36 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 解析类型名称（带 using 支持）
+        /// </summary>
+        public static Type ResolveType(string typeName, List<string> usings)
+        {
+            if (string.IsNullOrEmpty(typeName)) return null;
+
+            // 先尝试不带 using 的解析
+            var type = ResolveType(typeName);
+            if (type != null) return type;
+
+            // 如果不是完全限定名，尝试用 using 命名空间组合
+            if (usings != null && !typeName.Contains("."))
+            {
+                foreach (var ns in usings)
+                {
+                    var fullName = $"{ns}.{typeName}";
+                    type = ResolveType(fullName);
+                    if (type != null)
+                    {
+                        // 缓存短名称映射
+                        _typeCache[typeName] = type;
+                        return type;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// 获取属性值
         /// </summary>
         public static object GetProperty(object target, string propertyName)
@@ -502,6 +532,23 @@ namespace UnityUse.ScriptExecutor
         {
             var type = ResolveType(typeName);
             if (type == null) return null;
+
+            return CreateInstanceInternal(type, args);
+        }
+
+        /// <summary>
+        /// 创建实例（带 using 支持）
+        /// </summary>
+        public static object CreateInstance(string typeName, object[] args, List<string> usings)
+        {
+            var type = ResolveType(typeName, usings);
+            if (type == null) return null;
+
+            return CreateInstanceInternal(type, args);
+        }
+
+        private static object CreateInstanceInternal(Type type, object[] args)
+        {
 
             // 无参构造
             if (args == null || args.Length == 0)

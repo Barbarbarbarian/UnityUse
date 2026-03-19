@@ -124,8 +124,8 @@ namespace UnityUse.ScriptExecutor
                 return builtinValue;
             }
 
-            // 3. 尝试解析为类型
-            var type = ReflectionHelper.ResolveType(name);
+            // 3. 尝试解析为类型（支持 using 命名空间）
+            var type = ReflectionHelper.ResolveType(name, _context.Usings);
             if (type != null)
             {
                 return new TypeReference(type);
@@ -169,7 +169,7 @@ namespace UnityUse.ScriptExecutor
                 return null;
             }
 
-            var targetType = ReflectionHelper.ResolveType(asExpr.TypeName);
+            var targetType = ReflectionHelper.ResolveType(asExpr.TypeName, _context.Usings);
             if (targetType == null)
             {
                 return null;
@@ -441,7 +441,7 @@ namespace UnityUse.ScriptExecutor
 
                 // 尝试完整路径作为类型（用于嵌套类型）
                 var fullTypeName = string.Join(".", typeNameParts);
-                var resolvedType = ReflectionHelper.ResolveType(fullTypeName);
+                var resolvedType = ReflectionHelper.ResolveType(fullTypeName, _context.Usings);
                 if (resolvedType != null)
                 {
                     return (resolvedType, null);
@@ -452,7 +452,7 @@ namespace UnityUse.ScriptExecutor
                 {
                     var typeName = string.Join(".", typeNameParts.Take(typeNameParts.Count - 1));
                     var memberName = typeNameParts[typeNameParts.Count - 1];
-                    resolvedType = ReflectionHelper.ResolveType(typeName);
+                    resolvedType = ReflectionHelper.ResolveType(typeName, _context.Usings);
                     if (resolvedType != null)
                     {
                         return (resolvedType, memberName);
@@ -825,7 +825,7 @@ namespace UnityUse.ScriptExecutor
             }
 
             // 通用对象创建
-            var obj = ReflectionHelper.CreateInstance(typeName, args);
+            var obj = ReflectionHelper.CreateInstance(typeName, args, _context.Usings);
 
             if (obj is GameObject createdGo)
             {

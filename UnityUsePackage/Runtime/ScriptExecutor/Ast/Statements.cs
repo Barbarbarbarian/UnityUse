@@ -292,4 +292,17 @@ namespace UnityUse.ScriptExecutor.Ast
 
         public override string ToString() => Value != null ? $"Return({Value})" : "Return";
     }
+
+    /// <summary>
+    /// using 语句（命名空间导入）
+    /// </summary>
+    public class UsingStatement : Statement
+    {
+        /// <summary>
+        /// 命名空间名（如 UnityEngine.SceneManagement）
+        /// </summary>
+        public string Namespace { get; set; }
+
+        public override string ToString() => $"Using({Namespace})";
+    }
 }

@@ -446,5 +446,38 @@ namespace UnityUse.Editor.Tests {
         }
 
         #endregion
+
+        #region Using Statement Tests
+
+        [Test]
+        public void Executor_UsingStatement_ShortName()
+        {
+            // 测试 using 导入命名空间后使用短名称
+            var result = _testHelper.ExecuteScript(@"
+using UnityEngine.SceneManagement;
+SceneManager
+");
+            Assert.IsNotNull(result);
+            Assert.IsInstanceOf<UnityUse.ScriptExecutor.TypeReference>(result);
+            var typeRef = (UnityUse.ScriptExecutor.TypeReference)result;
+            Assert.AreEqual(typeof(UnityEngine.SceneManagement.SceneManager), typeRef.Type);
+        }
+
+        [Test]
+        public void Executor_UsingStatement_CreateObject()
+        {
+            // 测试 using 后创建对象（假设已导入命名空间）
+            var result = _testHelper.ExecuteScript(@"
+using UnityEngine;
+new Vector3(1, 2, 3)
+");
+            Assert.IsNotNull(result);
+            var vec = (UnityEngine.Vector3)result;
+            Assert.AreEqual(1f, vec.x, 0.001f);
+            Assert.AreEqual(2f, vec.y, 0.001f);
+            Assert.AreEqual(3f, vec.z, 0.001f);
+        }
+
+        #endregion
 	}
 }

@@ -186,6 +186,18 @@ namespace UnityUse.ScriptExecutor
                     }
                     _context.Result.return_value = returnValue;
                     throw new ReturnException();
+
+                case UsingStatement usingStmt:
+                    ExecuteUsingStatement(usingStmt);
+                    break;
+            }
+        }
+
+        private void ExecuteUsingStatement(UsingStatement stmt)
+        {
+            if (!_context.Usings.Contains(stmt.Namespace))
+            {
+                _context.Usings.Add(stmt.Namespace);
             }
         }
 
