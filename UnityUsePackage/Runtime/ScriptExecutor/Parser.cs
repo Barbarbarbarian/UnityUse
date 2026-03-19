@@ -1561,6 +1561,11 @@ namespace UnityUse.ScriptExecutor
             if (Check(TokenType.Identifier))
             {
                 typeName = Advance().Value;
+                // 支持完全限定类型名: UnityEngine.Vector3
+                while (Match(TokenType.Dot) && Check(TokenType.Identifier))
+                {
+                    typeName += "." + Advance().Value;
+                }
             }
             else if (Check(TokenType.Int) || Check(TokenType.Float) ||
                      Check(TokenType.StringKeyword) || Check(TokenType.Bool))

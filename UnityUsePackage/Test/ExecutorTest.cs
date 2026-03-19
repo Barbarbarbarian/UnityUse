@@ -396,5 +396,55 @@ namespace UnityUse.Editor.Tests {
         }
 
         #endregion
+
+        #region Fully Qualified Type Name Tests
+
+        [Test]
+        public void Executor_FullyQualifiedTypeName_ShortName_Vector3()
+        {
+            // 测试短类型名创建对象
+            var result = _testHelper.ExecuteScript("new Vector3(1, 2, 3)");
+            Assert.IsNotNull(result);
+            var vec = (UnityEngine.Vector3)result;
+            Assert.AreEqual(1f, vec.x, 0.001f);
+            Assert.AreEqual(2f, vec.y, 0.001f);
+            Assert.AreEqual(3f, vec.z, 0.001f);
+        }
+
+        [Test]
+        public void Executor_FullyQualifiedTypeName_FullPath_Vector3()
+        {
+            // 测试完全限定类型名创建对象
+            var result = _testHelper.ExecuteScript("new UnityEngine.Vector3(1, 2, 3)");
+            Assert.IsNotNull(result);
+            var vec = (UnityEngine.Vector3)result;
+            Assert.AreEqual(1f, vec.x, 0.001f);
+            Assert.AreEqual(2f, vec.y, 0.001f);
+            Assert.AreEqual(3f, vec.z, 0.001f);
+        }
+
+        [Test]
+        public void Executor_FullyQualifiedTypeName_SceneManager_ShortName()
+        {
+            // 测试 SceneManager 短名称解析为 TypeReference
+            var result = _testHelper.ExecuteScript("SceneManager");
+            Assert.IsNotNull(result);
+            Assert.IsInstanceOf<UnityUse.ScriptExecutor.TypeReference>(result);
+            var typeRef = (UnityUse.ScriptExecutor.TypeReference)result;
+            Assert.AreEqual(typeof(UnityEngine.SceneManagement.SceneManager), typeRef.Type);
+        }
+
+        [Test]
+        public void Executor_FullyQualifiedTypeName_SceneManager_FullPath()
+        {
+            // 测试完全限定类型名解析为 TypeReference
+            var result = _testHelper.ExecuteScript("UnityEngine.SceneManagement.SceneManager");
+            Assert.IsNotNull(result);
+            Assert.IsInstanceOf<UnityUse.ScriptExecutor.TypeReference>(result);
+            var typeRef = (UnityUse.ScriptExecutor.TypeReference)result;
+            Assert.AreEqual(typeof(UnityEngine.SceneManagement.SceneManager), typeRef.Type);
+        }
+
+        #endregion
 	}
 }

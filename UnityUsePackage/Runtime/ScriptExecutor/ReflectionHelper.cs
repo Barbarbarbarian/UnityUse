@@ -62,6 +62,7 @@ namespace UnityUse.ScriptExecutor
             "UnityEngine",
             "UnityEngine.UI",
             "UnityEngine.AI",
+            "UnityEngine.SceneManagement",
             "TMPro",
             "System.Collections.Generic",
             "System"
@@ -110,6 +111,20 @@ namespace UnityUse.ScriptExecutor
             PreCacheType(typeof(RenderTexture));
             PreCacheType(typeof(ScriptableObject));
             PreCacheType(typeof(AssetBundle));
+
+            // 常用静态类（用于直接访问，无需完整命名空间）
+            PreCacheType(typeof(UnityEngine.SceneManagement.SceneManager));
+            PreCacheType(typeof(UnityEngine.Object));
+            PreCacheType(typeof(UnityEngine.GameObject));
+            PreCacheType(typeof(UnityEngine.Component));
+            PreCacheType(typeof(UnityEngine.Physics));
+            PreCacheType(typeof(UnityEngine.Input));
+            PreCacheType(typeof(UnityEngine.Time));
+            PreCacheType(typeof(UnityEngine.Debug));
+            PreCacheType(typeof(UnityEngine.Application));
+            PreCacheType(typeof(UnityEngine.Screen));
+            PreCacheType(typeof(UnityEngine.Resources));
+            PreCacheType(typeof(UnityEngine.PlayerPrefs));
         }
 
         /// <summary>
