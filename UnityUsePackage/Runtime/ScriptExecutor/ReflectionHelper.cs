@@ -174,6 +174,43 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 预加载所有已加载程序集中的类型
+        /// </summary>
+        public static void PreloadAllTypes()
+        {
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            int typeCount = 0;
+
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    foreach (var type in assembly.GetTypes())
+                    {
+                        // 缓存全名
+                        if (!string.IsNullOrEmpty(type.FullName))
+                        {
+                            _typeCache[type.FullName] = type;
+                        }
+                        // 缓存短名称（可能覆盖，取最后加载的）
+                        if (!string.IsNullOrEmpty(type.Name))
+                        {
+                            _typeCache[type.Name] = type;
+                        }
+                        typeCount++;
+                    }
+                }
+                catch
+                {
+                    // 忽略无法加载的程序集
+                }
+            }
+
+            stopwatch.Stop();
+            UnityEngine.Debug.Log($"[ReflectionHelper] Preloaded {typeCount} types in {stopwatch.ElapsedMilliseconds}ms");
+        }
+
+        /// <summary>
         /// 解析类型名称
         /// </summary>
         public static Type ResolveType(string typeName)
@@ -183,13 +220,13 @@ namespace UnityUse.ScriptExecutor
             // C# 关键字别名映射
             typeName = MapTypeAlias(typeName);
 
-            // 检查缓存
+            // 检查缓存（预加载后大部分类型都在这里）
             if (_typeCache.TryGetValue(typeName, out var cachedType))
             {
                 return cachedType;
             }
 
-            // 尝试直接获取
+            // 尝试直接获取（处理带程序集名称的完全限定名）
             var type = Type.GetType(typeName);
             if (type != null)
             {
@@ -203,7 +240,7 @@ namespace UnityUse.ScriptExecutor
                 type = Type.GetType($"{ns}.{typeName}, {ns}");
                 if (type == null)
                 {
-                    // 尝试 Assembly-CSharp
+                    // 尝试不带程序集名
                     type = Type.GetType($"{ns}.{typeName}");
                 }
                 if (type != null)
@@ -213,36 +250,7 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            // 尝试从所有已加载的程序集查找
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                try
-                {
-                    type = assembly.GetType(typeName);
-                    if (type == null)
-                    {
-                        // 尝试短名称匹配
-                        foreach (var t in assembly.GetTypes())
-                        {
-                            if (t.Name == typeName || t.FullName == typeName)
-                            {
-                                type = t;
-                                break;
-                            }
-                        }
-                    }
-                    if (type != null)
-                    {
-                        _typeCache[typeName] = type;
-                        return type;
-                    }
-                }
-                catch
-                {
-                    // 忽略无法加载的程序集
-                }
-            }
-
+            // 未找到
             return null;
         }
 

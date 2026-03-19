@@ -360,10 +360,17 @@ namespace UnityUse.ScriptExecutor
             {
                 target = EvaluateExpression(memberAccess.Target);
             }
-            catch (ScriptRuntimeException)
+            catch (ScriptRuntimeException ex)
             {
-                // 如果求值失败，可能是命名空间前缀，返回 null 让后续处理
-                return null;
+                // 只有当目标可能是命名空间前缀时才返回 null
+                // 命名空间通常以大写字母开头（如 UnityEngine, UnityEditor）
+                if (memberAccess.Target is IdentifierExpression ident && IsPotentialNamespace(ident.Name))
+                {
+                    // 可能是命名空间前缀，返回 null 让后续处理
+                    return null;
+                }
+                // 否则重新抛出异常（真正的未定义变量错误）
+                throw;
             }
 
             if (target == null)
@@ -416,6 +423,33 @@ namespace UnityUse.ScriptExecutor
                 // 失败则回退到反射
             }
             return ReflectionHelper.GetProperty(target, memberAccess.MemberName);
+        }
+
+        /// <summary>
+        /// 检查标识符是否可能是命名空间前缀
+        /// 命名空间通常以大写字母开头（如 UnityEngine, UnityEditor, System）
+        /// 或者是已知的常见命名空间前缀
+        /// </summary>
+        private bool IsPotentialNamespace(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+
+            // 检查是否以大写字母开头（PascalCase，常见于命名空间）
+            if (char.IsUpper(name[0]))
+            {
+                // 排除常见的变量命名模式
+                // 小写开头的驼峰命名通常是变量（如 gameObject, transform）
+                return true;
+            }
+
+            // 常见的命名空间前缀（可以扩展）
+            var knownNamespacePrefixes = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "UnityEngine", "UnityEditor", "UnityUse", "System", "Microsoft",
+                "UnityEngine.ProBuilder", "UnityEngine.SceneManagement", "UnityEngine.UI"
+            };
+
+            return knownNamespacePrefixes.Contains(name);
         }
 
         /// <summary>
