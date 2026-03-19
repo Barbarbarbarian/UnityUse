@@ -355,6 +355,18 @@ namespace UnityUse.ScriptExecutor
                     _context.Result.return_value = returnValue;
                     _currentIndex = _program.Statements.Count; // 跳转到结束
                     break;
+
+                case UsingStatement usingStmt:
+                    ExecuteUsingStatement(usingStmt);
+                    break;
+            }
+        }
+
+        private void ExecuteUsingStatement(UsingStatement stmt)
+        {
+            if (!_context.Usings.Contains(stmt.Namespace))
+            {
+                _context.Usings.Add(stmt.Namespace);
             }
         }
 
@@ -555,6 +567,7 @@ namespace UnityUse.ScriptExecutor
                 BreakStatement => "break",
                 ContinueStatement => "continue",
                 ReturnStatement r => r.Value != null ? "return ..." : "return",
+                UsingStatement u => $"using {u.Namespace}",
                 _ => stmt.GetType().Name
             };
         }
