@@ -6,7 +6,7 @@
 
 ## 核心理念：Script is All You Need
 
-> "Less but Better." — Dieter Rams
+> "Less, but Better." — Dieter Rams
 
 UnityUse 采用"精简工具 + 脚本驱动"的设计理念。与其为每个 Unity API 包装独立工具，我们提供一个强大的脚本执行器——**一个工具覆盖 99% 的使用场景**。
 

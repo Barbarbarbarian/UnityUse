@@ -412,8 +412,9 @@ PrimaryExpression ::= Number
 (* new 表达式 *)
 NewExpression ::= "new" TypeName [Arguments | ArrayInitializer]
 
-TypeName ::= Identifier | TypeKeyword
+TypeName ::= Identifier | TypeKeyword | QualifiedTypeName
 TypeKeyword ::= "int" | "float" | "string" | "bool"
+QualifiedTypeName ::= DottedIdentifier  (* 如 UnityEngine.Vector3 *)
 
 Arguments ::= "(" [ArgumentList] ")"
 
@@ -577,7 +578,9 @@ PrimaryExpression ::= Literal
 Literal ::= Number | StringLiteral | InterpolatedString | BooleanLiteral | NullLiteral
 
 NewExpression ::= "new" TypeName [Arguments | ("[" "]" "{" ExpressionList "}")]
-TypeName ::= Identifier | "int" | "float" | "string" | "bool"
+TypeName ::= Identifier | TypeKeyword | QualifiedTypeName
+TypeKeyword ::= "int" | "float" | "string" | "bool"
+QualifiedTypeName ::= DottedIdentifier  (* 如 UnityEngine.SceneManagement.SceneManager *)
 
 ArrayLiteral ::= "[" [ExpressionList] "]"
 ObjectLiteral ::= "{" [PropertyList] "}"
@@ -608,6 +611,8 @@ ExpressionList ::= Expression {"," Expression}*
 | 异常处理 | 不支持 | 支持 |
 | 方法定义 | 不支持 | 支持 |
 | 泛型 | 仅方法调用 `<T>()` | 完整泛型支持 |
+| 可选参数 | 支持 | 支持 |
+| 枚举参数 | 支持 int/string 自动转换 | 需要显式类型 |
 
 ---
 

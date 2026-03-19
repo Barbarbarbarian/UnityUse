@@ -60,7 +60,14 @@ public class ScriptTools : StatelessToolBase
 示例:
 - 从文件执行: ExecuteScript(script_path: 'Scripts/create_cube.ucmd')
 - 临时脚本: ExecuteScript(script_path: 'Temp/temp.ucmd', delete_on_success: true)
-- 带参数执行: ExecuteScript(script_path: 'create_cube.ucmd', args: { position: { x: 0, y: 5, z: 0 } })")]
+- 带参数执行: ExecuteScript(script_path: 'create_cube.ucmd', args: { position: { x: 0, y: 5, z: 0 } })
+
+返回值:
+- success: 是否成功
+- result.total_execution_time_ms: 执行耗时（毫秒）
+- result.slow_statement_warnings: 慢语句警告列表
+- result.return_value: 脚本返回值
+- error: 错误信息（失败时）")]
     public async Task<string> ExecuteScript(string scriptPath, string? contextObjectPath = null, Dictionary<string, object>? args = null, bool deleteOnSuccess = false)
     {
         Logger.Debug($"ExecuteScript: scriptPath={scriptPath}, deleteOnSuccess={deleteOnSuccess}");

@@ -6,6 +6,11 @@ UCMD 脚本是一种简化的、命令式的 C# 风格语言，用于在 Unity �
 
 脚本执行器采用解释执行模式，经过词法分析 → 语法分析 → 安全检查 → 执行四个阶段。脚本运行在沙箱环境中，有超时限制和循环次数限制，确保不会阻塞 Unity 编辑器。
 
+执行完成后，结果包含：
+- `total_execution_time_ms`：总执行时间（毫秒）
+- `slow_statement_warnings`：慢语句警告列表（超过阈值的语句）
+- `return_value`：返回值（最后一个表达式的值）
+
 ## 设计目标
 
 ### 优势
@@ -20,8 +25,8 @@ UCMD 脚本是一种简化的、命令式的 C# 风格语言，用于在 Unity �
 ### 限制
 
 - **无类定义**：不支持自定义类、结构体、接口
+- **无函数相关支持**：不支持函数、方法、匿名函数和委托等
 - **无异常处理**：不支持 try-catch-finally
-- **无 Lambda**：不支持匿名函数和委托
 - **仅 var 类型声明**：不支持显式类型声明
 
 ### Non-goals（不做的事情）
@@ -34,6 +39,30 @@ UCMD 脚本是一种简化的、命令式的 C# 风格语言，用于在 Unity �
 - **不支持复杂类型推断**：泛型、委托等高级特性支持有限
 
 ## 基本语法
+
+### 命名空间导入
+
+使用 `using` 指令导入命名空间，避免重复书写完全限定名：
+
+```csharp
+// 导入命名空间（必须在脚本顶部）
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+// 导入后可使用短名称
+var scene = SceneManager.GetActiveScene();
+var btn = GetComponent<Button>();
+```
+
+**常用命名空间**（自动包含，无需显式导入）：
+- `UnityEngine`
+- `UnityEngine.UI`
+- `UnityEngine.AI`
+- `UnityEngine.SceneManagement`
+- `TMPro`
+- `UnityEditor`（仅编辑器模式）
+- `System`
+- `System.Collections.Generic`
 
 ### 变量声明
 
@@ -187,7 +216,15 @@ var cube = new GameObject("Cube");
 var pos = new Vector3(1, 2, 3);
 var rot = new Quaternion(0, 0, 0, 1);
 var color = new Color(1, 0, 0, 1);
+
+// 使用完全限定类型名（避免命名冲突）
+var obj = new UnityEngine.GameObject("Test");
 ```
+
+**类型解析规则：**
+1. 优先匹配 `using` 导入的命名空间中的类型
+2. 其次匹配常用命名空间（`UnityEngine`, `UnityEngine.UI`, `TMPro` 等）
+3. 支持完全限定名（如 `UnityEngine.SceneManagement.SceneManager`）
 
 ### 成员访问
 
@@ -221,7 +258,18 @@ Shader.Find("Standard");
 string.Format("{0} + {1} = {2}", 1, 2, 3);  // 返回 "1 + 2 = 3"
 int.Parse("42");                             // 返回 42
 float.TryParse("3.14", out var result);      // 解析浮点数
+
+// 可选参数（未提供的参数使用默认值）
+var ray = camera.ScreenPointToRay(position);  // 第三个参数 camera 使用默认值
+
+// 枚举参数（支持 int 或 string）
+cube.GetComponent<Renderer>().shadowCastingMode = 2;      // 使用 int
+cube.GetComponent<Renderer>().shadowCastingMode = "On";   // 使用 string
 ```
+
+**参数解析规则：**
+- 可选参数：未提供时使用方法的默认值
+- 枚举参数：支持 `int` 索引或 `string` 名称
 
 ### 属性赋值
 
@@ -327,6 +375,19 @@ if (PropUtils.HasProperty(player, "specialAbility")) {
 - 反射操作 (`Reflection.*`, `Type.*`)
 - 动态代码 (`Assembly.*`, `Activator.*`)
 
+## 执行限制
+
+脚本执行器有以下限制，可在 Unity 编辑器的 Control Panel 中配置：
+
+| 限制项 | 默认值 | 说明 |
+|--------|--------|------|
+| 超时时间 | 5000ms | 脚本执行的最大时间 |
+| 最大循环次数 | 10000 | 防止无限循环 |
+| 最大对象创建数 | 100 | 防止创建过多对象 |
+| 慢语句阈值 | 100ms | 超过此阈值的语句会产生警告（0 表示禁用） |
+
+配置会持久化保存，重启 Unity 后保持。
+
 ## 完整示例
 
 ```csharp
@@ -358,6 +419,8 @@ for (var i = 0; i < 3; i++) {
 | 类定义 | 不支持 | 支持 |
 | 异常处理 | 不支持 | `try-catch` |
 | 泛型类型参数 | 仅方法 | 类、方法、接口 |
+| 可选参数 | 支持 | 支持 |
+| 枚举参数 | 支持 int/string 转换 | 需要显式类型 |
 
 ---
 

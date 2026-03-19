@@ -544,11 +544,16 @@ Destroy(cube);
 
 ### 语言限制
 - 不支持类定义、结构体、接口
-- 不支持方法（函数）
+- 不支持方法（函数）、Lambda 表达式、委托等
 - 不支持 try-catch 异常处理
-- 不支持 Lambda 表达式
-- 不支持字典字面量 `new() { [""key""] = value }`
-- 仅支持 `var` 类型声明
+- 支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）或显式类型名声明变量
+- 不支持 C# 索引器集合初始化器 `new() { [""key""] = value }`（但支持对象字面量 `{ key: value }`）
+
+### 执行特性
+- 可选参数：未提供的方法参数使用默认值
+- 枚举参数：支持 int 索引或 string 名称
+- 完全限定类型名：支持 `UnityEngine.Vector3` 格式
+- 执行时间报告：返回 `total_execution_time_ms` 和 `slow_statement_warnings`
 ";
     }
 
