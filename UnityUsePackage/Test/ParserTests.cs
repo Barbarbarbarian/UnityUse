@@ -19,7 +19,7 @@ namespace UnityUse.Editor.Tests
         [Test]
         public void Parser_Parses_Literal_Expressions()
         {
-            var parser = new Parser(new Lexer("42").Tokenize());
+            var parser = new Parser(new Lexer("42;").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -35,7 +35,7 @@ namespace UnityUse.Editor.Tests
         [Test]
         public void Parser_Parses_Binary_Expressions()
         {
-            var parser = new Parser(new Lexer("1 + 2 * 3").Tokenize());
+            var parser = new Parser(new Lexer("1 + 2 * 3;").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -54,7 +54,7 @@ namespace UnityUse.Editor.Tests
         [Test]
         public void Parser_Parses_Conditional_Expression()
         {
-            var tokens = new Lexer("true ? 1 : 0").Tokenize();
+            var tokens = new Lexer("true ? 1 : 0;").Tokenize();
             var parser = new Parser(tokens);
             var program = parser.Parse();
 
@@ -80,7 +80,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Nested_Conditional_Expressions()
         {
             // 右结合测试: a ? b : c ? d : e  =>  a ? b : (c ? d : e)
-            var tokens = new Lexer("1 ? 2 : 3 ? 4 : 5").Tokenize();
+            var tokens = new Lexer("1 ? 2 : 3 ? 4 : 5;").Tokenize();
             var parser = new Parser(tokens);
             var program = parser.Parse();
 
@@ -101,7 +101,7 @@ namespace UnityUse.Editor.Tests
         [Test]
         public void Parser_Parses_Member_Access()
         {
-            var parser = new Parser(new Lexer("a.b.c").Tokenize());
+            var parser = new Parser(new Lexer("a.b.c;").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -118,7 +118,7 @@ namespace UnityUse.Editor.Tests
         [Test]
         public void Parser_Parses_Method_Call()
         {
-            var parser = new Parser(new Lexer("obj.Method(1, 2)").Tokenize());
+            var parser = new Parser(new Lexer("obj.Method(1, 2);").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -132,7 +132,7 @@ namespace UnityUse.Editor.Tests
         [Test]
         public void Parser_Parses_Generic_Method_Call()
         {
-            var parser = new Parser(new Lexer("GetComponent<Rigidbody>()").Tokenize());
+            var parser = new Parser(new Lexer("GetComponent<Rigidbody>();").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -147,7 +147,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Generic_Method_Call_With_Arguments()
         {
             // 测试带参数的泛型方法调用
-            var parser = new Parser(new Lexer("GetComponentsInChildren<Button>(true)").Tokenize());
+            var parser = new Parser(new Lexer("GetComponentsInChildren<Button>(true);").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -168,7 +168,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Generic_Method_Call_With_Arguments_Member_Access()
         {
             // 测试成员访问后的带参数泛型方法调用
-            var parser = new Parser(new Lexer("obj.GetComponentsInChildren<Button>(true)").Tokenize());
+            var parser = new Parser(new Lexer("obj.GetComponentsInChildren<Button>(true);").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -193,7 +193,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Generic_Method_Call_With_Dotted_Type()
         {
             // 测试带命名空间的泛型类型参数
-            var parser = new Parser(new Lexer("AddComponent<UnityEngine.UI.Image>()").Tokenize());
+            var parser = new Parser(new Lexer("AddComponent<UnityEngine.UI.Image>();").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -208,7 +208,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Generic_Method_Call_With_Dotted_Type_Member_Access()
         {
             // 测试成员访问后的泛型调用
-            var parser = new Parser(new Lexer("obj.AddComponent<UnityEngine.UI.Image>()").Tokenize());
+            var parser = new Parser(new Lexer("obj.AddComponent<UnityEngine.UI.Image>();").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -230,7 +230,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Generic_Method_Call_With_Two_Part_Dotted_Type()
         {
             // 测试两部分命名空间
-            var parser = new Parser(new Lexer("GetComponent<UnityEngine.CanvasRenderer>()").Tokenize());
+            var parser = new Parser(new Lexer("GetComponent<UnityEngine.CanvasRenderer>();").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -244,7 +244,7 @@ namespace UnityUse.Editor.Tests
         [Test]
         public void Parser_Parses_Var_Declaration()
         {
-            var parser = new Parser(new Lexer("var x = 10").Tokenize());
+            var parser = new Parser(new Lexer("var x = 10;").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -263,7 +263,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Explicit_Type_Declaration()
         {
             // 测试显式类型声明（无初始值）
-            var parser = new Parser(new Lexer("Button saveBtn").Tokenize());
+            var parser = new Parser(new Lexer("Button saveBtn;").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -279,7 +279,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Explicit_Type_Declaration_With_Null_Initializer()
         {
             // 测试显式类型声明（带 null 初始值）
-            var parser = new Parser(new Lexer("Button saveBtn = null").Tokenize());
+            var parser = new Parser(new Lexer("Button saveBtn = null;").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -299,7 +299,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Explicit_Type_Declaration_With_Initializer()
         {
             // 测试带初始值的显式类型声明
-            var parser = new Parser(new Lexer("GameObject obj = new GameObject(\"Test\")").Tokenize());
+            var parser = new Parser(new Lexer("GameObject obj = new GameObject(\"Test\");").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -316,7 +316,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Builtin_Type_Declaration_Stores_TypeName()
         {
             // 测试内置类型声明也存储 TypeName
-            var parser = new Parser(new Lexer("int health = 100").Tokenize());
+            var parser = new Parser(new Lexer("int health = 100;").Tokenize());
             var program = parser.Parse();
 
             var varDecl = program.Statements[0] as VarDeclaration;
@@ -329,7 +329,7 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Var_Declaration_Has_Null_TypeName()
         {
             // 测试 var 声明的 TypeName 为 null
-            var parser = new Parser(new Lexer("var name = \"Player\"").Tokenize());
+            var parser = new Parser(new Lexer("var name = \"Player\";").Tokenize());
             var program = parser.Parse();
 
             var varDecl = program.Statements[0] as VarDeclaration;
@@ -343,7 +343,7 @@ namespace UnityUse.Editor.Tests
         {
             // 测试区分方法调用和类型声明
             // Button(obj) 应该解析为方法调用，不是类型声明
-            var parser = new Parser(new Lexer("Button(obj)").Tokenize());
+            var parser = new Parser(new Lexer("Button(obj);").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -357,9 +357,9 @@ namespace UnityUse.Editor.Tests
         public void Parser_Parses_Multiple_Explicit_Type_Declarations()
         {
             // 测试多个显式类型声明
-            var source = @"Button btn = null
-GameObject go = null
-Transform t = go.transform";
+            var source = @"Button btn = null;
+GameObject go = null;
+Transform t = go.transform;";
             var parser = new Parser(new Lexer(source).Tokenize());
             var program = parser.Parse();
 
@@ -386,7 +386,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_If_Statement()
         {
-            var parser = new Parser(new Lexer("if (true) { 1 } else { 0 }").Tokenize());
+            var parser = new Parser(new Lexer("if (true) { 1; } else { 0; }").Tokenize());
             var program = parser.Parse();
 
             var ifStmt = program.Statements[0] as IfStatement;
@@ -425,14 +425,14 @@ Transform t = go.transform";
         public void Parser_Parses_Increment_Decrement()
         {
             // 前缀
-            var parser1 = new Parser(new Lexer("++i").Tokenize());
+            var parser1 = new Parser(new Lexer("++i;").Tokenize());
             var program1 = parser1.Parse();
             var inc1 = (program1.Statements[0] as ExpressionStatement).Expression as IncrementExpression;
             Assert.IsTrue(inc1.IsPrefix);
             Assert.AreEqual(TokenType.PlusPlus, inc1.Operator);
 
             // 后缀
-            var parser2 = new Parser(new Lexer("i--").Tokenize());
+            var parser2 = new Parser(new Lexer("i--;").Tokenize());
             var program2 = parser2.Parse();
             var inc2 = (program2.Statements[0] as ExpressionStatement).Expression as IncrementExpression;
             Assert.IsFalse(inc2.IsPrefix);
@@ -442,7 +442,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Array_Literal()
         {
-            var parser = new Parser(new Lexer("[1, 2, 3]").Tokenize());
+            var parser = new Parser(new Lexer("[1, 2, 3];").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -458,7 +458,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Empty_Array()
         {
-            var parser = new Parser(new Lexer("[]").Tokenize());
+            var parser = new Parser(new Lexer("[];").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -471,7 +471,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Nested_Array()
         {
-            var parser = new Parser(new Lexer("[[1, 2], [3, 4]]").Tokenize());
+            var parser = new Parser(new Lexer("[[1, 2], [3, 4]];").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -488,7 +488,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Array_With_Complex_Expressions()
         {
-            var parser = new Parser(new Lexer("[1 + 2, new Vector3(1, 0, 0), \"test\"]").Tokenize());
+            var parser = new Parser(new Lexer("[1 + 2, new Vector3(1, 0, 0), \"test\"];").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -511,7 +511,7 @@ Transform t = go.transform";
         public void Parser_Parses_New_Array_Initializer()
         {
             // 测试 C# 风格数组初始化语法: new Type[] { ... }
-            var parser = new Parser(new Lexer("new Vector3[] { new Vector3(-10, 0, -10), new Vector3(10, 0, -10) }").Tokenize());
+            var parser = new Parser(new Lexer("new Vector3[] { new Vector3(-10, 0, -10), new Vector3(10, 0, -10) };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -531,7 +531,7 @@ Transform t = go.transform";
         public void Parser_Parses_New_Empty_Array_Initializer()
         {
             // 测试空数组初始化
-            var parser = new Parser(new Lexer("new int[] {}").Tokenize());
+            var parser = new Parser(new Lexer("new int[] {};").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -550,7 +550,7 @@ Transform t = go.transform";
     new Vector3(10, 0, -10),
     new Vector3(10, 0, 10),
     new Vector3(-10, 0, 10)
-}";
+};";
             var parser = new Parser(new Lexer(source).Tokenize());
             var program = parser.Parse();
 
@@ -579,7 +579,7 @@ Transform t = go.transform";
     name: ""Hero"",
     position: { x: 0, y: 0, z: 0 },
     stats: { attack: 10, defense: 5 }
-}";
+};";
             var parser = new Parser(new Lexer(source).Tokenize());
             var program = parser.Parse();
 
@@ -602,7 +602,7 @@ Transform t = go.transform";
     new Vector3(-2, 0, 0),
     new Vector3(0, 0, 0),
     new Vector3(2, 0, 0)
-]";
+];";
             var parser = new Parser(new Lexer(source).Tokenize());
             var program = parser.Parse();
 
@@ -620,7 +620,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Continue_Statement()
         {
-            var parser = new Parser(new Lexer("continue").Tokenize());
+            var parser = new Parser(new Lexer("continue;").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -630,7 +630,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Break_Statement()
         {
-            var parser = new Parser(new Lexer("break").Tokenize());
+            var parser = new Parser(new Lexer("break;").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -641,7 +641,7 @@ Transform t = go.transform";
         public void Parser_Parses_If_With_Continue()
         {
             // 测试 if 语句中的 continue
-            var parser = new Parser(new Lexer("if (i < 1) continue").Tokenize());
+            var parser = new Parser(new Lexer("if (i < 1) continue;").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -654,7 +654,7 @@ Transform t = go.transform";
         public void Parser_Parses_Compound_Assignment()
         {
             // 测试 +=
-            var parser1 = new Parser(new Lexer("i += 2").Tokenize());
+            var parser1 = new Parser(new Lexer("i += 2;").Tokenize());
             var program1 = parser1.Parse();
             var assign1 = program1.Statements[0] as Assignment;
             Assert.IsNotNull(assign1);
@@ -663,7 +663,7 @@ Transform t = go.transform";
             Assert.AreEqual(TokenType.Plus, binary1.Operator);
 
             // 测试 -=
-            var parser2 = new Parser(new Lexer("x -= 5").Tokenize());
+            var parser2 = new Parser(new Lexer("x -= 5;").Tokenize());
             var program2 = parser2.Parse();
             var assign2 = program2.Statements[0] as Assignment;
             Assert.IsNotNull(assign2);
@@ -675,7 +675,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_As_Expression()
         {
-            var parser = new Parser(new Lexer("obj as GameObject").Tokenize());
+            var parser = new Parser(new Lexer("obj as GameObject;").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -696,7 +696,7 @@ Transform t = go.transform";
         public void Parser_Parses_As_Expression_With_Method_Call()
         {
             // 测试方法调用后跟 as: PrefabUtility.InstantiatePrefab(prefab) as GameObject
-            var parser = new Parser(new Lexer("PrefabUtility.InstantiatePrefab(prefab) as GameObject").Tokenize());
+            var parser = new Parser(new Lexer("PrefabUtility.InstantiatePrefab(prefab) as GameObject;").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -715,7 +715,7 @@ Transform t = go.transform";
         public void Parser_Parses_As_Expression_Precedence()
         {
             // 测试优先级: a || b as T 应该解析为 a || (b as T)
-            var parser = new Parser(new Lexer("true || obj as GameObject").Tokenize());
+            var parser = new Parser(new Lexer("true || obj as GameObject;").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -736,7 +736,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Empty_Object_Literal()
         {
-            var parser = new Parser(new Lexer("{}").Tokenize());
+            var parser = new Parser(new Lexer("{};").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -749,7 +749,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Object_Literal_WithIdentifierKeys()
         {
-            var parser = new Parser(new Lexer("{ name: \"Player\", health: 100 }").Tokenize());
+            var parser = new Parser(new Lexer("{ name: \"Player\", health: 100 };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -764,7 +764,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Object_Literal_WithStringKeys()
         {
-            var parser = new Parser(new Lexer("{ \"class\": \"warrior\", \"max-level\": 50 }").Tokenize());
+            var parser = new Parser(new Lexer("{ \"class\": \"warrior\", \"max-level\": 50 };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -779,7 +779,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Nested_Object_Literal()
         {
-            var parser = new Parser(new Lexer("{ pos: { x: 0, y: 0 } }").Tokenize());
+            var parser = new Parser(new Lexer("{ pos: { x: 0, y: 0 } };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -797,7 +797,7 @@ Transform t = go.transform";
         [Test]
         public void Parser_Parses_Object_Literal_With_Complex_Values()
         {
-            var parser = new Parser(new Lexer("{ pos: new Vector3(1, 2, 3), items: [1, 2, 3] }").Tokenize());
+            var parser = new Parser(new Lexer("{ pos: new Vector3(1, 2, 3), items: [1, 2, 3] };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;

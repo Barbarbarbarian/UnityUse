@@ -467,6 +467,13 @@ namespace UnityUse.ScriptExecutor
                 return (null, null);
             }
 
+            // 如果第一个部分是已知的变量或内置变量，这不是类型限定名
+            var firstName = parts[0];
+            if (_context.TryGetVariable(firstName, out _) || _context.BuiltinVariables.ContainsKey(firstName))
+            {
+                return (null, null);
+            }
+
             // 尝试从最长路径开始匹配（包括最后一个成员）
             // 然后逐步缩短，直到找到类型
             for (int i = 0; i < parts.Count; i++)

@@ -490,77 +490,18 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 消费分号，如果缺失且不在语句边界则报错。
+        /// 消费分号，如果缺失则报错。
         /// 报错时使用传入的表达式结束位置，而非当前 token 的位置。
         /// </summary>
         /// <param name="exprEndLine">表达式结束行号</param>
         /// <param name="exprEndColumn">表达式结束列号</param>
         private void ConsumeSemicolonOrError(int exprEndLine, int exprEndColumn)
         {
-            if (Match(TokenType.Semicolon))
+            if (!Match(TokenType.Semicolon))
             {
-                return;
+                throw new ScriptParseException(exprEndLine, exprEndColumn,
+                    "Expected ';' after expression");
             }
-
-            // 检查是否在语句边界（可以省略分号的情况）
-            if (IsAtStatementBoundary(exprEndLine))
-            {
-                return;
-            }
-
-            // 分号缺失，报错
-            // 使用传入的表达式结束位置
-            throw new ScriptParseException(exprEndLine, exprEndColumn,
-                "Expected ';' after expression");
-        }
-
-        /// <summary>
-        /// 检查当前位置是否是语句边界（可以省略分号）
-        /// </summary>
-        /// <param name="exprEndLine">表达式结束行号</param>
-        private bool IsAtStatementBoundary(int exprEndLine)
-        {
-            if (IsAtEnd()) return true;
-
-            var currentType = Peek().Type;
-            var currentLine = Peek().Line;
-
-            // 右花括号表示块结束
-            if (currentType == TokenType.RightBrace) return true;
-
-            // 下一个语句的开始关键字
-            switch (currentType)
-            {
-                case TokenType.Var:
-                case TokenType.Int:
-                case TokenType.Float:
-                case TokenType.StringKeyword:
-                case TokenType.Bool:
-                case TokenType.If:
-                case TokenType.For:
-                case TokenType.Foreach:
-                case TokenType.While:
-                case TokenType.Break:
-                case TokenType.Continue:
-                case TokenType.Return:
-                    return true;
-
-                case TokenType.Identifier:
-                    // 显式类型声明（如 Button btn = ...）也可以作为语句开始
-                    // 检查是否是 Identifier Identifier 模式
-                    if (currentLine != exprEndLine)
-                    {
-                        // 跨行后的 Identifier，检查是否是显式类型声明
-                        var next = PeekNext();
-                        if (next.Type == TokenType.Identifier)
-                        {
-                            return true;
-                        }
-                    }
-                    break;
-            }
-
-            return false;
         }
 
         private IfStatement ParseIfStatement()
@@ -583,12 +524,12 @@ namespace UnityUse.ScriptExecutor
                     "Expected ')' after condition");
             }
 
-            var thenBranch = ParseStatement();
+            var thenBranch = ParseControlFlowBody();
             Statement elseBranch = null;
 
             if (Match(TokenType.Else))
             {
-                elseBranch = ParseStatement();
+                elseBranch = ParseControlFlowBody();
             }
 
             return new IfStatement
@@ -646,7 +587,7 @@ namespace UnityUse.ScriptExecutor
                     "Expected ')' after for clauses");
             }
 
-            var body = ParseStatement();
+            var body = ParseControlFlowBody();
 
             return new ForStatement
             {
@@ -697,7 +638,7 @@ namespace UnityUse.ScriptExecutor
                     "Expected ')' after foreach");
             }
 
-            var body = ParseStatement();
+            var body = ParseControlFlowBody();
 
             return new ForEachStatement
             {
@@ -729,7 +670,7 @@ namespace UnityUse.ScriptExecutor
                     "Expected ')' after condition");
             }
 
-            var body = ParseStatement();
+            var body = ParseControlFlowBody();
 
             return new WhileStatement
             {
@@ -758,6 +699,20 @@ namespace UnityUse.ScriptExecutor
             }
 
             return block;
+        }
+
+        /// <summary>
+        /// 解析控制流语句的 body（for/foreach/while/if 的分支）。
+        /// 在这些上下文中，{ } 总是被解析为代码块，而不是对象字面量。
+        /// </summary>
+        private Statement ParseControlFlowBody()
+        {
+            if (Check(TokenType.LeftBrace))
+            {
+                Advance(); // consume LeftBrace
+                return ParseBlock();
+            }
+            return ParseStatement();
         }
 
         /// <summary>

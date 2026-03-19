@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
@@ -300,6 +301,32 @@ namespace UnityUse.ScriptExecutor
         public static object GetProperty(object target, string propertyName)
         {
             if (target == null) return null;
+
+            // 数组的 Length/LongLength/Rank 属性需要特殊处理
+            if (target is Array array)
+            {
+                switch (propertyName)
+                {
+                    case "Length":
+                        return array.Length;
+                    case "LongLength":
+                        return array.LongLength;
+                    case "Rank":
+                        return array.Rank;
+                }
+            }
+
+            // ICollection (包括 List<T>) 的 Count 属性，同时支持 Length 作为别名
+            if (target is ICollection collection)
+            {
+                switch (propertyName)
+                {
+                    case "Count":
+                        return collection.Count;
+                    case "Length":
+                        return collection.Count; // Length 作为 Count 的别名
+                }
+            }
 
             var type = target.GetType();
             var cacheKey = (type, propertyName);
