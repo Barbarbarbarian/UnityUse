@@ -8,7 +8,10 @@ namespace UnityUse.Core.Services;
 /// </summary>
 public static class PipeProtocol
 {
-    private const int BufferSize = 65536;
+    /// <summary>
+    /// 最大消息大小（64K tokens ≈ 256KB，约占 LLM 上下文的 1/3）
+    /// </summary>
+    public const int MaxMessageSize = 256 * 1024;
 
     /// <summary>
     /// 发送消息（长度前缀 + 内容）
@@ -35,7 +38,16 @@ public static class PipeProtocol
         if (bytesRead < 4) return null;
 
         var messageLength = BitConverter.ToInt32(lengthBuffer, 0);
-        if (messageLength < 0 || messageLength > BufferSize) return null;
+        if (messageLength < 0)
+        {
+            return $"ERROR: Invalid message length: {messageLength}";
+        }
+        if (messageLength > MaxMessageSize)
+        {
+            var sizeKB = messageLength / 1024;
+            var limitKB = MaxMessageSize / 1024;
+            return $"ERROR: Response too large ({sizeKB}KB > {limitKB}KB limit)";
+        }
 
         var messageBuffer = new byte[messageLength];
         bytesRead = await pipe.ReadAsync(messageBuffer, 0, messageLength, cancellationToken);
