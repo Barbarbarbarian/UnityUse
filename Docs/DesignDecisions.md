@@ -284,7 +284,45 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 
 ## 决策记录
 
-### 2026-03: 未声明变量检查
+### 2026-03-16: workflow 和 script_ref 文档工具
+
+**问题：** AI Agent 如何了解 MCP Server 的使用方法和脚本语法？
+
+**决策：** 添加 `workflow` 和 `script_ref` 两个 MCP 工具，返回内置文档。
+
+**理由：**
+- AI Agent 无法直接访问项目文档文件
+- 通过工具调用获取文档，无需外部依赖
+- 文档与代码同版本，始终保持同步
+- `script_ref` 支持按章节获取（basic、types、control、builtin、safety、addon）
+
+**实现：**
+- `workflow()` - 返回完整使用流程指南
+- `script_ref(section?)` - 返回脚本语言参考，可选指定章节
+
+**替代方案：** 让 Agent 通过 `SKILL.md` 文件了解用法，但需要额外配置 Skill 路径。
+
+### 2026-03-16: PropUtils 内置工具类
+
+**问题：** 如何让脚本访问 `[SerializeField]` 私有字段？
+
+**决策：** 添加 `PropUtils` 内置工具类，封装 `SerializedObject` 操作。
+
+**理由：**
+- 直接使用反射无法访问私有字段（除非使用 `BindingFlags.NonPublic`）
+- `SerializedObject` 是 Unity 编辑器的标准方式，支持 Undo
+- 封装为静态方法后，语法简洁：`PropUtils.SetProperty(comp, "speed", 10.0f)`
+- 同时支持 UCMD 脚本和 C# 代码显式调用
+
+**实现：**
+- `SetProperty(target, path, value)` - 设置属性值
+- `GetProperty(target, path)` - 获取属性值
+- `HasProperty(target, path)` - 检查属性是否存在
+- `GetPropertyType(target, path)` - 获取属性类型名
+
+**后续增强（2026-03-17）：** 通过 EditorPropertyHelper 实现无感集成，普通属性访问语法自动使用 SerializedObject。
+
+### 2026-03-17: 未声明变量检查
 
 **问题：** `Debug.Log(undeclared)` 静默返回 `null` 而不报错
 
@@ -295,7 +333,7 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 - 与 C# 语义一致
 - 帮助用户在开发阶段发现问题
 
-### 2026-03: EditorPropertyHelper 无感集成
+### 2026-03-17: EditorPropertyHelper 无感集成
 
 **问题：** 如何让用户无感使用 SerializedObject 访问属性？
 
@@ -306,11 +344,34 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 - 自动支持 Undo 和 `[SerializeField]` 私有字段
 - 与普通属性访问语法一致
 
-### 2026-03: capture_screenshot 支持双视图
+### 2026-03-17: GameObject InstanceId 支持
 
-**问题：** 截图功能应支持 Scene View 和 Game View，如何设计参数？
+**问题：** 使用路径（如 `Parent/Child`）引用物体时，同名物体无法区分。
+
+**决策：** 添加 `instance_id` 参数，优先于路径使用。
+
+**理由：**
+- `instance_id` 在场景中全局唯一，不会重复
+- 路径在同名物体时可能产生歧义
+- `EditorUtility.InstanceIDToObject` 可直接通过 ID 获取物体
+- 可通过 `list_hierarchy --show-id` 查看 ID
+
+**实现：**
+- `GameObjectInfo` 添加 `instance_id` 字段
+- `get_object` 添加 `instance_id` 参数，优先于 `path`
+- `find_objects` 添加 `instance_id` 返回值
+
+### 2026-03-17: capture_screenshot 相关功能
+
+**问题：** 
+- 是否应支持截图功能？
+- 作为内置工具、还是 ucmd 插件、还是可被插件调用的工具类？
+- 截图功能应支持 Scene View 还是 Game View？
+- 如何设计参数？
 
 **决策：**
+- 应当支持，并以内置工具方式提供
+- 应同时支持 Scene View 和 Game View
 - 添加 `view` 参数，可选 `scene`（默认）或 `game`
 - Scene View 支持 `target_path`/`target_instance_id` 参数对准物体
 - Game View 忽略 target 参数，使用 Main Camera 渲染
@@ -322,7 +383,7 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 - 统一工具入口，通过参数区分行为，避免工具膨胀
 - 符合"独立使用"的内置工具标准
 
-### 2026-03: MCP Server 无状态连接模式
+### 2026-03-18: MCP Server 无状态连接模式
 
 **问题：** MCP Server 使用有状态连接，Unity 编译代码时管道断开，需要手动重连。
 
@@ -339,6 +400,38 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 - `StatelessToolBase` 基类封装自动连接逻辑
 - 自动检测项目名变化并提示重新配对
 - `pair` 工具替代原来的 `connect`，仅保存配置
+
+### 2026-03-20: 脚本语法 C# 兼容性设计
+
+**问题：** UCMD 脚本语法应与 C# 保持多大程度的兼容性？
+
+**决策：** UCMD 脚本语法**尽可能兼容 C#**，在少数情况下为了实用性做出增强。
+
+**兼容性原则：**
+
+1. **语法层面** - 采用 C# 语法：
+   - 变量声明：`var x = 10;` / `int x = 10;`
+   - 数组：`new[] { 1, 2, 3 }` / `new int[] { 1, 2, 3 }`
+   - 匿名对象：`new { name = "Hero", level = 10 }`
+   - 控制流：`if`, `for`, `foreach`, `while`
+   - 运算符：`++`, `--`, `+=`, `? :`, `?.`
+
+2. **行为层面** - 与 Unity C# 行为一致：
+   - 整数除法：`5 / 2` → `2`（int）
+   - 类型检查：条件必须是 bool，`if (obj)` 需要显式 `!= null`（但 Unity 对象支持隐式 bool 转换）
+   - 索引越界：抛出异常而非返回 null
+
+3. **有意的差异** - 为实用性做出的增强：
+   - 匿名对象内部实现为 `Dictionary<string, object>`，支持索引器访问和动态添加键
+   - 编辑器模式下自动添加 Undo 支持（Destroy、AddComponent、属性赋值）
+   - 使用 SerializedObject 访问 `[SerializeField]` 私有字段
+
+**理由：**
+- LLM 已有 C# 知识，无需额外学习
+- 脚本可以直接复制到 C# 中运行（除少数增强功能外）
+- 降低认知负担，提升开发效率
+
+**相关文档：** `Docs/CSharpCompatibility.md`
 
 ---
 

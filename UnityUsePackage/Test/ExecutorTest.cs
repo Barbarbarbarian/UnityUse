@@ -111,6 +111,29 @@ namespace UnityUse.Editor.Tests {
         }
 
         [Test]
+        public void Executor_Evaluates_Unity_Object_Implicit_Bool()
+        {
+            // 测试 Unity 对象的隐式 bool 转换（与 C# 行为一致）
+            // UnityEngine.Object 有 implicit operator bool
+
+            // 非空对象为 true
+            var result1 = _testHelper.ExecuteScript("var go = new GameObject(\"Test\"); if (go) { 1; } else { 0; };");
+            Assert.AreEqual(1, result1);
+
+            // null 为 false
+            var result2 = _testHelper.ExecuteScript("GameObject go = null; if (go) { 1; } else { 0; };");
+            Assert.AreEqual(0, result2);
+
+            // 三元表达式
+            var result3 = _testHelper.ExecuteScript("var go = new GameObject(\"Test\"); go ? \"exists\" : \"null\";");
+            Assert.AreEqual("exists", result3);
+
+            // 逻辑运算
+            var result4 = _testHelper.ExecuteScript("var go = new GameObject(\"Test\"); go && true;");
+            Assert.AreEqual(true, result4);
+        }
+
+        [Test]
         public void Executor_Evaluates_For_Loop()
         {
             var result = _testHelper.ExecuteScript("var sum = 0; for (var i = 1; i <= 5; i++) { sum = sum + i; } sum;");
@@ -138,9 +161,9 @@ namespace UnityUse.Editor.Tests {
         }
 
         [Test]
-        public void Executor_Evaluates_Array_Literal()
+        public void Executor_Evaluates_Implicitly_Typed_Array()
         {
-            var result = _testHelper.ExecuteScript("[1, 2, 3];");
+            var result = _testHelper.ExecuteScript("new[] { 1, 2, 3 };");
             Assert.IsNotNull(result);
 
             var list = result as System.Collections.Generic.List<object>;
@@ -152,9 +175,9 @@ namespace UnityUse.Editor.Tests {
         }
 
         [Test]
-        public void Executor_Evaluates_Empty_Array()
+        public void Executor_Evaluates_Empty_Implicitly_Typed_Array()
         {
-            var result = _testHelper.ExecuteScript("[];");
+            var result = _testHelper.ExecuteScript("new[] { };");
             Assert.IsNotNull(result);
 
             var list = result as System.Collections.Generic.List<object>;
@@ -165,14 +188,14 @@ namespace UnityUse.Editor.Tests {
         [Test]
         public void Executor_Evaluates_Array_Access()
         {
-            var result = _testHelper.ExecuteScript("var arr = [10, 20, 30]; arr[1];");
+            var result = _testHelper.ExecuteScript("var arr = new[] { 10, 20, 30 }; arr[1];");
             Assert.AreEqual(20, result);
         }
 
         [Test]
         public void Executor_Evaluates_Array_With_Expressions()
         {
-            var result = _testHelper.ExecuteScript("[1 + 1, 2 * 2, 3 - 1];");
+            var result = _testHelper.ExecuteScript("new[] { 1 + 1, 2 * 2, 3 - 1 };");
             var list = result as System.Collections.Generic.List<object>;
 
             Assert.IsNotNull(list);
@@ -185,7 +208,7 @@ namespace UnityUse.Editor.Tests {
         [Test]
         public void Executor_Evaluates_Array_With_Vector3()
         {
-            var result = _testHelper.ExecuteScript("[new Vector3(1, 0, 0), new Vector3(0, 1, 0)];");
+            var result = _testHelper.ExecuteScript("new[] { new Vector3(1, 0, 0), new Vector3(0, 1, 0) };");
             var list = result as System.Collections.Generic.List<object>;
 
             Assert.IsNotNull(list);
@@ -201,7 +224,7 @@ namespace UnityUse.Editor.Tests {
         [Test]
         public void Executor_Foreach_Over_Array()
         {
-            var result = _testHelper.ExecuteScript("var sum = 0; foreach (var n in [1, 2, 3, 4, 5]) { sum = sum + n; } sum;");
+            var result = _testHelper.ExecuteScript("var sum = 0; foreach (var n in new[] { 1, 2, 3, 4, 5 }) { sum = sum + n; } sum;");
             Assert.AreEqual(15, result);
         }
 
@@ -235,9 +258,9 @@ namespace UnityUse.Editor.Tests {
         }
         
         [Test]
-        public void Executor_Evaluates_Empty_Object_Literal()
+        public void Executor_Evaluates_Empty_Anonymous_Object()
         {
-            var result = _testHelper.ExecuteScript("{};");
+            var result = _testHelper.ExecuteScript("new { };");
             Assert.IsNotNull(result);
 
             var dict = result as System.Collections.Generic.Dictionary<string, object>;
@@ -246,9 +269,9 @@ namespace UnityUse.Editor.Tests {
         }
 
         [Test]
-        public void Executor_Evaluates_Object_Literal()
+        public void Executor_Evaluates_Anonymous_Object()
         {
-            var result = _testHelper.ExecuteScript("{ name: \"Hero\", level: 5, active: true };");
+            var result = _testHelper.ExecuteScript("new { name = \"Hero\", level = 5, active = true };");
             Assert.IsNotNull(result);
 
             var dict = result as System.Collections.Generic.Dictionary<string, object>;
@@ -259,22 +282,11 @@ namespace UnityUse.Editor.Tests {
             Assert.AreEqual(true, dict["active"]);
         }
 
-        [Test]
-        public void Executor_Evaluates_Object_Literal_WithStringKeys()
-        {
-            var result = _testHelper.ExecuteScript("{ \"class\": \"mage\", \"cast-speed\": 1.5 };");
-            Assert.IsNotNull(result);
-
-            var dict = result as System.Collections.Generic.Dictionary<string, object>;
-            Assert.IsNotNull(dict);
-            Assert.AreEqual("mage", dict["class"]);
-            Assert.AreEqual(1.5f, (float)dict["cast-speed"], 0.001f);
-        }
 
         [Test]
-        public void Executor_Evaluates_Nested_Object_Literal()
+        public void Executor_Evaluates_Nested_Anonymous_Object()
         {
-            var result = _testHelper.ExecuteScript("{ player: { name: \"Test\", stats: { hp: 100 } } };");
+            var result = _testHelper.ExecuteScript("new { player = new { name = \"Test\", stats = new { hp = 100 } } };");
             Assert.IsNotNull(result);
 
             var outer = result as System.Collections.Generic.Dictionary<string, object>;
@@ -290,16 +302,43 @@ namespace UnityUse.Editor.Tests {
         }
 
         [Test]
-        public void Executor_Evaluates_Object_Literal_Access()
+        public void Executor_Evaluates_Anonymous_Object_Access()
         {
-            var result = _testHelper.ExecuteScript("var config = { x: 10, y: 20 }; config[\"x\"];");
+            var result = _testHelper.ExecuteScript("var config = new { x = 10, y = 20 }; config[\"x\"];");
             Assert.AreEqual(10, result);
         }
 
         [Test]
-        public void Executor_Evaluates_Object_Literal_With_Vector3()
+        public void Executor_Evaluates_Anonymous_Object_Dot_Access()
         {
-            var result = _testHelper.ExecuteScript("{ position: new Vector3(1, 2, 3) };");
+            // 测试点号语法访问匿名对象（C# 兼容语法）
+            var result = _testHelper.ExecuteScript("var config = new { x = 10, y = 20 }; config.x;");
+            Assert.AreEqual(10, result);
+
+            var result2 = _testHelper.ExecuteScript("var player = new { name = \"Hero\", level = 5 }; player.name;");
+            Assert.AreEqual("Hero", result2);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Anonymous_Object_Dot_Access_Nested()
+        {
+            // 测试嵌套匿名对象的点号访问
+            var result = _testHelper.ExecuteScript("var obj = new { inner = new { value = 42 } }; obj.inner.value;");
+            Assert.AreEqual(42, result);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Anonymous_Object_Dot_Assignment()
+        {
+            // 测试点号语法修改匿名对象的值
+            var result = _testHelper.ExecuteScript("var config = new { x = 10 }; config.x = 20; config.x;");
+            Assert.AreEqual(20, result);
+        }
+
+        [Test]
+        public void Executor_Evaluates_Anonymous_Object_With_Vector3()
+        {
+            var result = _testHelper.ExecuteScript("new { position = new Vector3(1, 2, 3) };");
             Assert.IsNotNull(result);
 
             var dict = result as System.Collections.Generic.Dictionary<string, object>;
@@ -312,9 +351,9 @@ namespace UnityUse.Editor.Tests {
         }
 
         [Test]
-        public void Executor_Evaluates_Object_Literal_With_Array()
+        public void Executor_Evaluates_Anonymous_Object_With_Array()
         {
-            var result = _testHelper.ExecuteScript("{ items: [1, 2, 3] };");
+            var result = _testHelper.ExecuteScript("new { items = new[] { 1, 2, 3 } };");
             Assert.IsNotNull(result);
 
             var dict = result as System.Collections.Generic.Dictionary<string, object>;
@@ -486,7 +525,7 @@ new Vector3(1, 2, 3);
         public void Executor_List_Length_Property()
         {
             // 测试 List 的 Length 属性（作为 Count 的别名）
-            var result = _testHelper.ExecuteScript("var a = [1, 2, 3]; a.Length;");
+            var result = _testHelper.ExecuteScript("var a = new[] { 1, 2, 3 }; a.Length;");
             Assert.AreEqual(3, result);
         }
 
@@ -494,7 +533,7 @@ new Vector3(1, 2, 3);
         public void Executor_List_Count_Property()
         {
             // 测试 List 的 Count 属性
-            var result = _testHelper.ExecuteScript("var a = [1, 2, 3]; a.Count;");
+            var result = _testHelper.ExecuteScript("var a = new[] { 1, 2, 3 }; a.Count;");
             Assert.AreEqual(3, result);
         }
 
@@ -502,7 +541,7 @@ new Vector3(1, 2, 3);
         public void Executor_EmptyList_Length_Property()
         {
             // 测试空 List 的 Length 属性
-            var result = _testHelper.ExecuteScript("var a = []; a.Length;");
+            var result = _testHelper.ExecuteScript("var a = new[] { }; a.Length;");
             Assert.AreEqual(0, result);
         }
 
@@ -510,7 +549,7 @@ new Vector3(1, 2, 3);
         public void Executor_List_Length_InExpression()
         {
             // 测试在表达式中使用 Length
-            var result = _testHelper.ExecuteScript("var a = [1, 2, 3, 4, 5]; a.Length * 2;");
+            var result = _testHelper.ExecuteScript("var a = new[] { 1, 2, 3, 4, 5 }; a.Length * 2;");
             Assert.AreEqual(10, result);
         }
 
@@ -518,7 +557,7 @@ new Vector3(1, 2, 3);
         public void Executor_List_Length_InCondition()
         {
             // 测试在条件中使用 Length（使用三元表达式返回值）
-            var result = _testHelper.ExecuteScript("var a = [1, 2]; a.Length > 0 ? 1 : 0;");
+            var result = _testHelper.ExecuteScript("var a = new[] { 1, 2 }; a.Length > 0 ? 1 : 0;");
             Assert.AreEqual(1, result);
         }
 
@@ -532,7 +571,7 @@ new Vector3(1, 2, 3);
             // 测试变量成员访问不会被误解析为类型名
             // "Length" 也是一个类型 (UnityEngine.UIElements.Length)
             // 但这里应该解析为变量的属性
-            var result = _testHelper.ExecuteScript("var items = [1, 2, 3]; items.Length;");
+            var result = _testHelper.ExecuteScript("var items = new[] { 1, 2, 3 }; items.Length;");
             Assert.AreEqual(3, result);
             Assert.IsNotInstanceOf<UnityUse.ScriptExecutor.TypeReference>(result);
         }
@@ -541,7 +580,7 @@ new Vector3(1, 2, 3);
         public void Executor_VariableMemberAccess_Chained()
         {
             // 测试链式成员访问（字典用索引器语法）
-            var result = _testHelper.ExecuteScript("var obj = { data: [1, 2, 3] }; obj[\"data\"].Length;");
+            var result = _testHelper.ExecuteScript("var obj = new { data = new[] { 1, 2, 3 } }; obj[\"data\"].Length;");
             Assert.AreEqual(3, result);
         }
 

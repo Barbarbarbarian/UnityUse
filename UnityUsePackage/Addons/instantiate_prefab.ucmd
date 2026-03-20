@@ -2,7 +2,7 @@
 // @description Instantiate the specified Prefab
 // @category Scene Operation
 // @param prefab_path : string = "" "Prefab path"
-// @param position : Vector3 = {x:0, y:0, z:0} "Instance position"
+// @param position : Vector3 = new { x = 0, y = 0, z = 0 } "Instance position"
 
 AssetDatabase.Refresh();
 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(prefab_path);

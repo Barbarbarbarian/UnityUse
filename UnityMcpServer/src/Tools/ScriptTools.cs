@@ -27,7 +27,7 @@ public class ScriptTools : StatelessToolBase
         }
     }
 
-    [McpServerTool, Description(@"执行 C# 风格脚本操作 Unity 场景。
+    [McpServerTool, Description(@"执行高度兼容 C# 语法的脚本操作 Unity 场景。
 
 参数:
 - script_path: 脚本文件路径（必需，支持相对路径）
@@ -56,6 +56,8 @@ public class ScriptTools : StatelessToolBase
 - 属性赋值: cube.transform.position = new Vector3(0, 5, 0);
 - 方法调用: cube.SetActive(true), cube.AddComponent<Rigidbody>();
 - 控制流: if, for, foreach
+不支持函数、方法、闭包、类定义、完整类型系统、泛型类型参数、异常处理、高风险操作（文件系统、网络、反射、进程相关操作）等特性。
+完整语法、特性详见 script_ref 工具。
 
 示例:
 - 从文件执行: ExecuteScript(script_path: 'Scripts/create_cube.ucmd')

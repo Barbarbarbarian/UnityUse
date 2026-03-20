@@ -1,0 +1,54 @@
+// @name 测试匿名对象
+// @description 测试脚本执行器的匿名对象功能（C# 语法）
+// @category 测试
+
+// 1. 空对象
+var empty = new {};
+Debug.Log("空对象: count=" + empty.Count);
+
+// 2. 基本对象 - 点号语法访问（C# 兼容）
+var player = new { name = "Hero", level = 10, active = true };
+Debug.Log("点号访问: name=" + player.name + " level=" + player.level + " active=" + player.active);
+
+// 3. 索引器语法访问（也可用）
+Debug.Log("索引器访问: name=" + player["name"] + " level=" + player["level"]);
+
+// 4. 嵌套对象（跨行）- 点号链式访问
+var character = new {
+    name = "Player",
+    stats = new { hp = 100, mp = 50 },
+    pos = new { x = 0, y = 0, z = 0 }
+};
+Debug.Log("嵌套点号访问: hp=" + character.stats.hp + " pos.x=" + character.pos.x);
+
+// 5. 对象包含数组（跨行）
+var config = new {
+    name = "GameConfig",
+    levels = new[] { 1, 2, 3 },
+    enemies = new[] { "goblin", "orc", "dragon" }
+};
+Debug.Log("对象含数组: levels[0]=" + config.levels[0] + " enemies[2]=" + config.enemies[2]);
+
+// 6. 数组包含对象（跨行）
+var waypoints = new[] {
+    new { x = 0, y = 0 },
+    new { x = 10, y = 5 },
+    new { x = 20, y = 0 }
+};
+Debug.Log("数组含对象: waypoint0.x=" + waypoints[0].x + " waypoint1.y=" + waypoints[1].y);
+
+// 7. 对象作为函数参数（模拟 args 用法，跨行）
+var args = new {
+    position = new { x = 5, y = 2, z = 0 },
+    scale = 2.0,
+    visible = true
+};
+Debug.Log("args 对象: position.x=" + args.position.x + " scale=" + args.scale);
+
+// 8. 动态修改对象 - 点号语法
+var mutable = new { count = 0 };
+mutable.count = 100;
+mutable.newKey = "added";
+Debug.Log("修改后: count=" + mutable.count + " newKey=" + mutable.newKey);
+
+Debug.Log("匿名对象测试完成");

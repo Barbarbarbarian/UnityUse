@@ -79,7 +79,7 @@ namespace UnityUse.Editor.UI
         private static readonly Regex CategoryRegex = new(@"@category\s+(.+)", RegexOptions.Compiled);
         private static readonly Regex ReturnsRegex = new(@"@returns\s+(.+)", RegexOptions.Compiled);
         private static readonly Regex ParamRegex = new(
-            @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*(\{[^}]+\}|""[^""]*""|[^\s""]+))?(?:\s*""([^""]*)"")?",
+            @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*(new\s*\[\]\s*\{[^}]*\}|new\s*\{[^}]*\}|""[^""]*""|[^\s""]+))?(?:\s*""([^""]*)"")?",
             RegexOptions.Compiled);
 
         [MenuItem(MenuPath)]
@@ -1071,12 +1071,20 @@ namespace UnityUse.Editor.UI
         }
 
         /// <summary>
-        /// 将 {x:0, y:1, z:2} 格式转换为 new Vector3(0, 1, 2)
+        /// 将 {x:0, y:1, z:2} 或 new { x = 0, y = 1, z = 2 } 格式转换为 new Vector3(0, 1, 2)
         /// </summary>
         private static string ParseVectorToScript(string value, int dimensions)
         {
+            value = value.Trim();
+
+            // 处理 new { x = 0, y = 1, z = 2 } 格式
+            if (value.StartsWith("new"))
+            {
+                value = value.Substring(3).Trim();
+            }
+
             // 移除花括号
-            value = value.Trim().TrimStart('{').TrimEnd('}');
+            value = value.TrimStart('{').TrimEnd('}');
 
             // 尝试解析 x, y, z 值
             float x = 0, y = 0, z = 0;
@@ -1084,7 +1092,23 @@ namespace UnityUse.Editor.UI
 
             foreach (var part in parts)
             {
-                var kv = part.Trim().Split(':');
+                var trimmedPart = part.Trim();
+
+                // 支持两种格式: "x: 0" 或 "x = 0"
+                string[] kv;
+                if (trimmedPart.Contains('='))
+                {
+                    kv = trimmedPart.Split('=');
+                }
+                else if (trimmedPart.Contains(':'))
+                {
+                    kv = trimmedPart.Split(':');
+                }
+                else
+                {
+                    continue;
+                }
+
                 if (kv.Length == 2)
                 {
                     var key = kv[0].Trim().ToLower();

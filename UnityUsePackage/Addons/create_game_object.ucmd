@@ -1,7 +1,7 @@
 // @name Create GameObject
 // @description Create a new GameObject
 // @param name : string = "GameObject" "Object name"
-// @param position : Vector3 = {x:0, y:0, z:0} "Initial position"
+// @param position : Vector3 = new { x = 0, y = 0, z = 0 } "Initial position"
 // @returns Created object name and path
 
 var newGo = new GameObject(name);

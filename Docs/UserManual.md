@@ -332,7 +332,7 @@ UnityUse execute_script create_game_object.ucmd --args "{\"name\":\"Enemy\"}"
 // @name 创建游戏物体
 // @description 在指定位置创建物体
 // @param name : string = "GameObject" "物体名称"
-// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+// @param position : Vector3 = new { x = 0, y = 0, z = 0 } "初始位置"
 
 var go = new GameObject(name);
 go.transform.position = position;

@@ -1,0 +1,161 @@
+# UCMD 脚本与 C# 兼容性说明
+
+回顾 UCMD 脚本语言的设计理念：
+
+> - 兼容 C# 语法：适配人类已有知识、LLM 训练语料，无需 LLM 和人类额外学习
+> - 与 Unity C# 行为一致：同一段代码，在 UCMD 解析器执行，与作为 C# 源码文件的一部分被 Unity 执行，结果应当一致
+
+但是实际情况与理想状况比更复杂。如对于删除场景物体的任务，LLM 很容易生成类似的语句：
+```csharp
+Object.Destroy("ObjToBeDestroy");
+```
+如果在编辑器下，完全按照 C# 的方式来被执行，ObjToBeDestroy 可能不会从编辑器里消失。脚本执行的行为和结果确实符合相应 C# 代码在被 Unity 执行时的语义，但这是 LLM 所期待的那样吗？ 因此，UCMD 放弃了完全兼容 C# 语法，在少数情况下与 Unity 执行 C# 代码行为不一致，来让脚本的执行更符合实际使用时的预期。
+
+本文档记录 **UCMD 脚本代码移植到 C# 源码文件中执行时，运行结果可能不一致的情况**。
+
+## 1. 匿名对象实现差异（语法兼容，运行时有差异）
+
+```ucmd
+var obj = new { name = "Hero", level = 10 };
+
+// 两种访问方式 UCMD 都支持
+obj.name;        // ✅ 点号语法
+obj["name"];     // ✅ 索引器语法
+```
+
+**差异说明**：
+
+| 特性 | UCMD | C# |
+|------|------|-----|
+| 内部实现 | `Dictionary<string, object>` | 编译器生成的强类型类 |
+| `obj.name` | ✅ 支持（字典键访问） | ✅ 支持（属性访问） |
+| `obj["name"]` | ✅ 支持 | ❌ 编译错误（无索引器） |
+| 运行时类型检查 | 无（值为 object） | 有（强类型属性） |
+| 动态添加键 | ✅ `obj.newKey = value` | ❌ 编译错误 |
+
+**C# 最佳实践**：
+```csharp
+// C# 中只能使用点号语法
+var obj = new { name = "Hero", level = 10 };
+obj.name;        // ✅ 正确
+// obj["name"];  // ❌ 编译错误
+
+// 如需动态键值，使用 Dictionary
+var dict = new Dictionary<string, object> {
+    { "name", "Hero" },
+    { "level", 10 }
+};
+dict["name"];    // ✅ 正确
+dict["newKey"] = "value";  // ✅ 支持动态添加
+```
+
+---
+
+## 2. Unity 对象 null 比较（设计差异）
+
+```ucmd
+var destroyedObj = ...; // 已被 Destroy() 的 Unity 对象
+if (destroyedObj == null) { }
+// UCMD: true
+// C#: 可能是 false（取决于比较方式）
+```
+
+**说明**：这是**正确的设计**。UCMD 使用 Unity 的 `==` 运算符，正确处理 Unity 的"假 null"（被 `Destroy()` 的对象在 C# 引用层面不为 null，但在 Unity 语义中为 null）。
+
+**C# 最佳实践**：
+```csharp
+// 使用 Unity 的 == 运算符（而非 object.ReferenceEquals）
+if (destroyedObj == null) { }  // 正确
+```
+
+---
+
+## 3. 编辑器模式下的撤销支持（行为增强）
+
+UCMD 在 Unity 编辑器非播放模式下，对部分操作自动添加撤销支持：
+
+```ucmd
+// 销毁对象
+Object.Destroy(obj);
+// UCMD (编辑器模式): 使用 Undo.DestroyObjectImmediate，支持 Ctrl+Z 撤销
+// C#: 使用 Object.Destroy，不支持撤销
+
+// 添加组件
+go.AddComponent<Rigidbody>();
+// UCMD (编辑器模式): 使用 Undo.AddComponent，支持撤销
+// C#: 使用 AddComponent，不支持撤销
+
+// 设置属性
+go.transform.position = new Vector3(0, 0, 0);
+// UCMD (编辑器模式): 先调用 Undo.RecordObject，支持撤销
+// C#: 直接设置，不支持撤销
+```
+
+**差异说明**：
+
+| 操作 | UCMD (编辑器模式) | C# |
+|------|-------------------|-----|
+| `Object.Destroy` | `Undo.DestroyObjectImmediate` | `Object.Destroy` |
+| `AddComponent<T>()` | `Undo.AddComponent` | `AddComponent` |
+| 属性赋值 | `Undo.RecordObject` + 赋值 | 直接赋值 |
+
+**C# 最佳实践**：
+```csharp
+// 如需撤销支持，手动使用 Undo API
+Undo.DestroyObjectImmediate(obj);
+Undo.AddComponent<Rigidbody>(go);
+Undo.RecordObject(go.transform, "Set Position");
+go.transform.position = newPos;
+```
+
+---
+
+## 4. 属性访问支持私有字段（行为增强）
+
+```ucmd
+// 访问 [SerializeField] 私有字段
+var rigidbody = go.GetComponent<Rigidbody>();
+rigidbody.mass = 10;  // UCMD: 可访问序列化的私有字段
+```
+
+**说明**：UCMD 对 Unity 对象的属性访问使用 `SerializedObject`，可以访问 `[SerializeField]` 标记的私有字段。普通 C# 反射无法访问私有字段（除非使用 `BindingFlags.NonPublic`）。
+
+**C# 最佳实践**：
+```csharp
+// 使用 SerializedObject 访问私有字段
+var serializedObject = new SerializedObject(component);
+var property = serializedObject.FindProperty("mass");
+property.floatValue = 10;
+serializedObject.ApplyModifiedProperties();
+```
+注：UnityUse 提供了 PropUtil 类，可被 UCMD 和 C# 脚本显式调用来访问、设置属性（包括被序列化的私有字段）
+
+---
+
+## 5. 安全限制（有意限制）
+
+UCMD 出于安全考虑，禁止部分操作：
+
+| 禁止的操作 | 说明 |
+|------------|------|
+| 文件读写 | `File.*`, `StreamReader/Writer` 等 |
+| 网络操作 | `HttpClient`, `WebClient`, `Socket` 等 |
+| 进程操作 | `Process.Start`, `Process.Kill` 等 |
+| 反射操作 | `Assembly.Load`, `Type.GetType` 动态加载 |
+
+**C# 最佳实践**：这些操作在 C# 中可用，但 UCMD 脚本中会被 `SafetyChecker` 拒绝。
+
+---
+
+## 6. 对象创建数量限制（防护措施）
+
+UCMD 有单次执行的对象创建数量限制（默认 100 个），防止意外创建过多对象：
+
+```ucmd
+// 如果循环创建超过限制数量的对象，会抛出异常
+for (var i = 0; i < 200; i++) {
+    new GameObject("Obj" + i);  // 超过限制后抛出异常
+}
+```
+
+**C# 最佳实践**：C# 无此限制，但应注意避免在循环中创建过多对象。

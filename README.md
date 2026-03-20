@@ -1,6 +1,6 @@
 # NovaUnityUse
 
-让 AI Agent 通过脚本驱动 Unity 编辑器。
+让 AI Agent 通过脚本驱动 Unity 编辑器。提供 CLI 和 MCP 两种接入 AI 的方式。
 
 ## 为什么选择 NovaUnityUse
 
@@ -241,4 +241,4 @@ dotnet test
 
 ## 许可证
 
-MIT License
+Apache License Version 2.0

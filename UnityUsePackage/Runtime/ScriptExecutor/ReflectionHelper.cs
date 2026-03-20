@@ -328,6 +328,13 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
+            // IDictionary (包括 Dictionary<string, object>) 支持点号访问键
+            // 使得 obj.key 等价于 obj["key"]，兼容 C# 匿名对象访问语法
+            if (target is IDictionary dict && dict.Contains(propertyName))
+            {
+                return dict[propertyName];
+            }
+
             var type = target.GetType();
             var cacheKey = (type, propertyName);
 
@@ -391,6 +398,13 @@ namespace UnityUse.ScriptExecutor
         public static bool SetProperty(object target, string propertyName, object value)
         {
             if (target == null) return false;
+
+            // IDictionary (包括 Dictionary<string, object>) 支持点号访问设置键值
+            if (target is IDictionary dict)
+            {
+                dict[propertyName] = value;
+                return true;
+            }
 
             var type = target.GetType();
             var cacheKey = (type, propertyName);

@@ -147,7 +147,7 @@ namespace UnityUse.ScriptExecutor
             var conditionValue = EvaluateExpression(conditional.Condition);
 
             // 短路求值：只评估符合条件的分支
-            if (IsTruthy(conditionValue))
+            if (RequireBool(conditionValue, conditional.Line, conditional.Column, "ternary condition"))
             {
                 return EvaluateExpression(conditional.TrueExpression);
             }
@@ -241,12 +241,12 @@ namespace UnityUse.ScriptExecutor
             switch (binary.Operator)
             {
                 case TokenType.AmpersandAmpersand:
-                    if (!IsTruthy(left)) return false;
-                    return IsTruthy(EvaluateExpression(binary.Right));
+                    if (!RequireBool(left, binary.Line, binary.Column, "&& operator")) return false;
+                    return RequireBool(EvaluateExpression(binary.Right), binary.Line, binary.Column, "&& operator");
 
                 case TokenType.PipePipe:
-                    if (IsTruthy(left)) return true;
-                    return IsTruthy(EvaluateExpression(binary.Right));
+                    if (RequireBool(left, binary.Line, binary.Column, "|| operator")) return true;
+                    return RequireBool(EvaluateExpression(binary.Right), binary.Line, binary.Column, "|| operator");
             }
 
             var right = EvaluateExpression(binary.Right);
@@ -254,21 +254,33 @@ namespace UnityUse.ScriptExecutor
             {
                 case TokenType.Plus:
                     if (left is string str1) return str1 + right?.ToString();
-                    if (left is float f1 || right is float) return ToFloat(left) + ToFloat(right);
+                    RequireNumber(left, binary.Line, binary.Column, "+ operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "+ operator (right operand)");
+                    if (left is float || right is float) return ToFloat(left) + ToFloat(right);
                     return ToInt(left) + ToInt(right);
 
                 case TokenType.Minus:
+                    RequireNumber(left, binary.Line, binary.Column, "- operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "- operator (right operand)");
                     if (left is float || right is float) return ToFloat(left) - ToFloat(right);
                     return ToInt(left) - ToInt(right);
 
                 case TokenType.Asterisk:
+                    RequireNumber(left, binary.Line, binary.Column, "* operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "* operator (right operand)");
                     if (left is float || right is float) return ToFloat(left) * ToFloat(right);
                     return ToInt(left) * ToInt(right);
 
                 case TokenType.Slash:
-                    return ToFloat(left) / ToFloat(right);
+                    RequireNumber(left, binary.Line, binary.Column, "/ operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "/ operator (right operand)");
+                    if (left is float || right is float) return ToFloat(left) / ToFloat(right);
+                    return ToInt(left) / ToInt(right);
 
                 case TokenType.Percent:
+                    RequireNumber(left, binary.Line, binary.Column, "% operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "% operator (right operand)");
+                    if (left is float || right is float) return ToFloat(left) % ToFloat(right);
                     return ToInt(left) % ToInt(right);
 
                 case TokenType.EqualEqual:
@@ -278,15 +290,23 @@ namespace UnityUse.ScriptExecutor
                     return !UnityEquals(left, right);
 
                 case TokenType.Less:
+                    RequireNumber(left, binary.Line, binary.Column, "< operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "< operator (right operand)");
                     return ToFloat(left) < ToFloat(right);
 
                 case TokenType.LessEqual:
+                    RequireNumber(left, binary.Line, binary.Column, "<= operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "<= operator (right operand)");
                     return ToFloat(left) <= ToFloat(right);
 
                 case TokenType.Greater:
+                    RequireNumber(left, binary.Line, binary.Column, "> operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "> operator (right operand)");
                     return ToFloat(left) > ToFloat(right);
 
                 case TokenType.GreaterEqual:
+                    RequireNumber(left, binary.Line, binary.Column, ">= operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, ">= operator (right operand)");
                     return ToFloat(left) >= ToFloat(right);
             }
 
@@ -300,12 +320,12 @@ namespace UnityUse.ScriptExecutor
             switch (unary.Operator)
             {
                 case TokenType.Minus:
+                    RequireNumber(operand, unary.Line, unary.Column, "- operator");
                     if (operand is float f) return -f;
-                    if (operand is int i) return -i;
-                    return -ToFloat(operand);
+                    return -ToInt(operand);
 
                 case TokenType.Bang:
-                    return !IsTruthy(operand);
+                    return !RequireBool(operand, unary.Line, unary.Column, "! operator");
             }
 
             return operand;
@@ -891,19 +911,28 @@ namespace UnityUse.ScriptExecutor
             // 数组/列表索引
             if (target is IList list && index is int idx)
             {
-                return idx >= 0 && idx < list.Count ? list[idx] : null;
+                if (idx < 0 || idx >= list.Count)
+                    throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                        $"Index was outside the bounds of the array: {idx}");
+                return list[idx];
             }
 
             // 字典索引
             if (target is IDictionary dict)
             {
-                return dict.Contains(index) ? dict[index] : null;
+                if (!dict.Contains(index))
+                    throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                        $"The given key '{index}' was not present in the dictionary");
+                return dict[index];
             }
 
             // 字符串索引
             if (target is string str && index is int strIdx)
             {
-                return strIdx >= 0 && strIdx < str.Length ? str[strIdx].ToString() : null;
+                if (strIdx < 0 || strIdx >= str.Length)
+                    throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                        $"Index was outside the bounds of the string: {strIdx}");
+                return str[strIdx].ToString();
             }
 
             return null;
@@ -985,17 +1014,28 @@ namespace UnityUse.ScriptExecutor
 
         protected bool IsTruthy(object value)
         {
-            // Unity 对象需要使用特殊的 null 检查
+            if (value is bool b) return b;
+            return false;  // null 或非 bool 类型视为 false（向后兼容，实际条件判断会先调用 RequireBool）
+        }
+
+        /// <summary>
+        /// 要求值为 bool 类型，否则抛出异常
+        /// 支持 Unity 对象的隐式 bool 转换（与 C# 行为一致）
+        /// </summary>
+        protected bool RequireBool(object value, int line, int column, string context = "condition")
+        {
+            if (value is bool b) return b;
+
+            // 支持 Unity 对象的隐式 bool 转换
+            // UnityEngine.Object 有 implicit operator bool，会检查对象是否存在
             if (value is UnityEngine.Object unityObj)
             {
-                return unityObj != null;
+                return unityObj != null;  // 使用 Unity 的 == 运算符处理"假 null"
             }
-            if (value == null) return false;
-            if (value is bool b) return b;
-            if (value is int i) return i != 0;
-            if (value is float f) return f != 0;
-            if (value is string s) return !string.IsNullOrEmpty(s);
-            return true;
+
+            var typeName = value?.GetType().Name ?? "null";
+            throw new ScriptRuntimeException(line, column,
+                $"Cannot implicitly convert '{typeName}' to 'bool' in {context}");
         }
 
         /// <summary>
@@ -1039,7 +1079,6 @@ namespace UnityUse.ScriptExecutor
         {
             if (value is int i) return i;
             if (value is float f) return (int)f;
-            if (value is bool b) return b ? 1 : 0;
             return 0;
         }
 
@@ -1047,8 +1086,18 @@ namespace UnityUse.ScriptExecutor
         {
             if (value is float f) return f;
             if (value is int i) return i;
-            if (value is bool b) return b ? 1f : 0f;
             return 0f;
+        }
+
+        /// <summary>
+        /// 要求值为数值类型，否则抛出异常
+        /// </summary>
+        protected void RequireNumber(object value, int line, int column, string context)
+        {
+            if (value is int || value is float) return;
+            var typeName = value?.GetType().Name ?? "null";
+            throw new ScriptRuntimeException(line, column,
+                $"Cannot apply operator to '{typeName}' in {context}");
         }
 
         protected string GetGameObjectPath(GameObject go)
@@ -1135,7 +1184,7 @@ namespace UnityUse.ScriptExecutor
         protected void ExecuteIfStatement(IfStatement stmt, Action<Statement> executeStatement)
         {
             var condition = EvaluateExpression(stmt.Condition);
-            var isTrue = IsTruthy(condition);
+            var isTrue = RequireBool(condition, stmt.Line, stmt.Column, "if condition");
 
             if (isTrue)
             {
@@ -1175,7 +1224,7 @@ namespace UnityUse.ScriptExecutor
                     if (stmt.Condition != null)
                     {
                         var condition = EvaluateExpression(stmt.Condition);
-                        if (!IsTruthy(condition)) break;
+                        if (!RequireBool(condition, stmt.Line, stmt.Column, "for condition")) break;
                     }
 
                     // 循环体（在新作用域中执行）
@@ -1265,7 +1314,7 @@ namespace UnityUse.ScriptExecutor
                 }
 
                 var condition = EvaluateExpression(stmt.Condition);
-                if (!IsTruthy(condition)) break;
+                if (!RequireBool(condition, stmt.Line, stmt.Column, "while condition")) break;
 
                 // 循环体在新作用域中执行
                 _context.EnterScope();

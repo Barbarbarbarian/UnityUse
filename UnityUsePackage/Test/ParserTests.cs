@@ -440,9 +440,9 @@ Transform t = go.transform;";
         }
 
         [Test]
-        public void Parser_Parses_Array_Literal()
+        public void Parser_Parses_Implicitly_Typed_Array()
         {
-            var parser = new Parser(new Lexer("[1, 2, 3];").Tokenize());
+            var parser = new Parser(new Lexer("new[] { 1, 2, 3 };").Tokenize());
             var program = parser.Parse();
 
             Assert.AreEqual(1, program.Statements.Count);
@@ -456,9 +456,9 @@ Transform t = go.transform;";
         }
 
         [Test]
-        public void Parser_Parses_Empty_Array()
+        public void Parser_Parses_Empty_Implicitly_Typed_Array()
         {
-            var parser = new Parser(new Lexer("[];").Tokenize());
+            var parser = new Parser(new Lexer("new[] { };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -469,9 +469,9 @@ Transform t = go.transform;";
         }
 
         [Test]
-        public void Parser_Parses_Nested_Array()
+        public void Parser_Parses_Nested_Implicitly_Typed_Array()
         {
-            var parser = new Parser(new Lexer("[[1, 2], [3, 4]];").Tokenize());
+            var parser = new Parser(new Lexer("new[] { new[] { 1, 2 }, new[] { 3, 4 } };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -486,9 +486,9 @@ Transform t = go.transform;";
         }
 
         [Test]
-        public void Parser_Parses_Array_With_Complex_Expressions()
+        public void Parser_Parses_Implicitly_Typed_Array_With_Complex_Expressions()
         {
-            var parser = new Parser(new Lexer("[1 + 2, new Vector3(1, 0, 0), \"test\"];").Tokenize());
+            var parser = new Parser(new Lexer("new[] { 1 + 2, new Vector3(1, 0, 0), \"test\" };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -572,13 +572,13 @@ Transform t = go.transform;";
         }
 
         [Test]
-        public void Parser_Parses_Multiline_Object_Literal()
+        public void Parser_Parses_Multiline_Anonymous_Object()
         {
-            // 测试多行对象字面量
-            var source = @"var player = {
-    name: ""Hero"",
-    position: { x: 0, y: 0, z: 0 },
-    stats: { attack: 10, defense: 5 }
+            // 测试多行匿名对象
+            var source = @"var player = new {
+    name = ""Hero"",
+    position = new { x = 0, y = 0, z = 0 },
+    stats = new { attack = 10, defense = 5 }
 };";
             var parser = new Parser(new Lexer(source).Tokenize());
             var program = parser.Parse();
@@ -595,14 +595,14 @@ Transform t = go.transform;";
         }
 
         [Test]
-        public void Parser_Parses_Multiline_Array_Literal()
+        public void Parser_Parses_Multiline_Implicitly_Typed_Array()
         {
-            // 测试多行数组字面量
-            var source = @"var items = [
+            // 测试多行隐式类型数组
+            var source = @"var items = new[] {
     new Vector3(-2, 0, 0),
     new Vector3(0, 0, 0),
     new Vector3(2, 0, 0)
-];";
+};";
             var parser = new Parser(new Lexer(source).Tokenize());
             var program = parser.Parse();
 
@@ -731,12 +731,12 @@ Transform t = go.transform;";
 
         #endregion
 
-        #region Object Literal Tests
+        #region Anonymous Object Tests
 
         [Test]
-        public void Parser_Parses_Empty_Object_Literal()
+        public void Parser_Parses_Empty_Anonymous_Object()
         {
-            var parser = new Parser(new Lexer("{};").Tokenize());
+            var parser = new Parser(new Lexer("new { };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -747,9 +747,9 @@ Transform t = go.transform;";
         }
 
         [Test]
-        public void Parser_Parses_Object_Literal_WithIdentifierKeys()
+        public void Parser_Parses_Anonymous_Object_WithIdentifierKeys()
         {
-            var parser = new Parser(new Lexer("{ name: \"Player\", health: 100 };").Tokenize());
+            var parser = new Parser(new Lexer("new { name = \"Player\", health = 100 };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -761,25 +761,11 @@ Transform t = go.transform;";
             Assert.AreEqual("health", objLiteral.Properties[1].Key);
         }
 
-        [Test]
-        public void Parser_Parses_Object_Literal_WithStringKeys()
-        {
-            var parser = new Parser(new Lexer("{ \"class\": \"warrior\", \"max-level\": 50 };").Tokenize());
-            var program = parser.Parse();
-
-            var exprStmt = program.Statements[0] as ExpressionStatement;
-            var objLiteral = exprStmt.Expression as ObjectLiteralExpression;
-
-            Assert.IsNotNull(objLiteral);
-            Assert.AreEqual(2, objLiteral.Properties.Count);
-            Assert.AreEqual("class", objLiteral.Properties[0].Key);
-            Assert.AreEqual("max-level", objLiteral.Properties[1].Key);
-        }
 
         [Test]
-        public void Parser_Parses_Nested_Object_Literal()
+        public void Parser_Parses_Nested_Anonymous_Object()
         {
-            var parser = new Parser(new Lexer("{ pos: { x: 0, y: 0 } };").Tokenize());
+            var parser = new Parser(new Lexer("new { pos = new { x = 0, y = 0 } };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;
@@ -795,9 +781,9 @@ Transform t = go.transform;";
         }
 
         [Test]
-        public void Parser_Parses_Object_Literal_With_Complex_Values()
+        public void Parser_Parses_Anonymous_Object_With_Complex_Values()
         {
-            var parser = new Parser(new Lexer("{ pos: new Vector3(1, 2, 3), items: [1, 2, 3] };").Tokenize());
+            var parser = new Parser(new Lexer("new { pos = new Vector3(1, 2, 3), items = new[] { 1, 2, 3 } };").Tokenize());
             var program = parser.Parse();
 
             var exprStmt = program.Statements[0] as ExpressionStatement;

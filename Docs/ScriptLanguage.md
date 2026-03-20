@@ -1,8 +1,14 @@
 # UCMD 脚本语言说明
 
-UCMD 脚本是一种简化的、命令式的 C# 风格语言，用于在 Unity 编辑器中执行场景操作。
+UCMD 脚本是一种简单、命令式的、高度兼容 C# 语法的脚本语言，为 LLM 执行 Unity 操作流程优化，用于在 Unity 编辑器中执行场景操作。
 
 ## 概述
+
+UCMD 脚本语言的核心设计理念为：
+
+除了少数例外情况：
+- 兼容 C# 语法：适配人类已有知识、LLM 训练语料，无需 LLM 和人类额外学习
+- 与 Unity C# 行为一致：同一段代码，在 UCMD 解析器执行，与作为 C# 源码文件的一部分被 Unity 执行，结果应当一致
 
 脚本执行器采用解释执行模式，经过词法分析 → 语法分析 → 安全检查 → 执行四个阶段。脚本运行在沙箱环境中，有超时限制和循环次数限制，确保不会阻塞 Unity 编辑器。
 
@@ -81,18 +87,18 @@ var position = new Vector3(0, 5, 0);
 | 字符串 | `"hello"`, `"world\n"` |
 | 布尔 | `true`, `false` |
 | 空值 | `null` |
-| 数组 | `[1, 2, 3]`, `["a", "b"]` |
-| 对象 | `{ name: "Player", hp: 100 }` |
+| 数组 | `new[] { 1, 2, 3 }`, `new Vector3[] { ... }` |
+| 匿名对象 | `new { name = "Player", hp = 100 }` |
 
 ### 数组
 
 ```csharp
-// 数组字面量
-var positions = [new Vector3(-2, 0, 0), new Vector3(0, 0, 0), new Vector3(2, 0, 0)];
-var names = ["RedCube", "BlueCube", "YellowCube"];
-var empty = [];
+// 隐式类型数组（推荐）
+var positions = new[] { new Vector3(-2, 0, 0), new Vector3(0, 0, 0), new Vector3(2, 0, 0) };
+var names = new[] { "RedCube", "BlueCube", "YellowCube" };
+var empty = new object[0];
 
-// C# 风格数组初始化（也支持）
+// 显式类型数组
 var positions2 = new Vector3[] {
     new Vector3(-10, 0, -10),
     new Vector3(10, 0, -10),
@@ -110,22 +116,22 @@ foreach (var name in names) {
 }
 ```
 
-### 对象字面量
+### 匿名对象
 
-对象字面量用于创建键值对结构，常用于传递参数或组织数据。
+匿名对象用于创建键值对结构，常用于传递参数或组织数据。与 C# 语法完全一致。
 
 ```csharp
 // 基本用法
-var config = { name: "Player", health: 100, speed: 5.0f };
+var config = new { name = "Player", health = 100, speed = 5.0f };
 
 // 字符串键（用于特殊字符或关键字）
-var data = { "class": "warrior", "max-level": 50 };
+var data = new { ["class"] = "warrior", ["max-level"] = 50 };
 
 // 嵌套结构
-var player = {
-    name: "Hero",
-    position: { x: 0, y: 0, z: 0 },
-    stats: { attack: 10, defense: 5 }
+var player = new {
+    name = "Hero",
+    position = new { x = 0, y = 0, z = 0 },
+    stats = new { attack = 10, defense = 5 }
 };
 
 // 访问属性（通过索引器）
@@ -134,8 +140,8 @@ var attack = player["stats"]["attack"];
 ```
 
 **注意事项：**
-- 键可以是标识符或字符串
-- 对象字面量在运行时表示为 `Dictionary<string, object>`
+- 属性使用 `=` 分隔（与 C# 一致）
+- 匿名对象在运行时表示为 `Dictionary<string, object>`
 - 访问属性使用索引器语法 `obj["key"]`
 
 ### 运算符
@@ -413,8 +419,8 @@ for (var i = 0; i < 3; i++) {
 | 特性 | UCMD 脚本 | C# |
 |------|---------|-----|
 | 类型声明 | 仅 `var` | 支持显式类型 |
-| 对象字面量 | `{ key: value }` | 无（使用匿名类型或字典） |
-| 字典初始化 | 不支持 `new() { ["key"] = value }` | 支持 |
+| 匿名对象 | `new { key = value }` (返回 Dictionary) | `new { key = value }` (匿名类型) |
+| 隐式类型数组 | `new[] { elem1, elem2 }` | `new[] { elem1, elem2 }` |
 | Lambda 表达式 | 不支持 | 支持 |
 | 类定义 | 不支持 | 支持 |
 | 异常处理 | 不支持 | `try-catch` |

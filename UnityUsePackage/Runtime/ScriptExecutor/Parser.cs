@@ -379,23 +379,45 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 检查当前位置是否是 C# 风格数组初始化: new Type[] { ... }
+        /// 检查当前位置是否是 C# 风格数组/对象初始化，允许跨行：
+        /// - new Type[] { ... }
+        /// - new[] { ... }
+        /// - new { ... }
         /// </summary>
         private bool IsNewArrayInitialization()
         {
             if (!Check(TokenType.New)) return false;
 
-            // 向前查看: new Type[] {
-            // 需要至少 5 个 token: new, Type, [, ], {
             var remaining = _tokens.Count - _current;
-            if (remaining < 5) return false;
+            if (remaining < 3) return false;
 
-            // 检查模式: new Type[] {
             var idx = _current + 1; // 跳过 new
             if (idx >= _tokens.Count) return false;
 
-            // 检查类型名（标识符或类型关键字）
             var token = _tokens[idx];
+
+            // 情况 1: new[] { ... } - 隐式类型数组
+            if (token.Type == TokenType.LeftBracket)
+            {
+                idx++;
+                if (idx >= _tokens.Count) return false;
+                if (_tokens[idx].Type != TokenType.RightBracket) return false;
+                idx++;
+                if (idx >= _tokens.Count) return false;
+                return _tokens[idx].Type == TokenType.LeftBrace;
+            }
+
+            // 情况 2: new { ... } - 匿名对象
+            if (token.Type == TokenType.LeftBrace)
+            {
+                return true;
+            }
+
+            // 情况 3: new Type[] { ... } - 显式类型数组
+            // 需要至少 5 个 token: new, Type, [, ], {
+            if (remaining < 5) return false;
+
+            // 检查类型名（标识符或类型关键字）
             if (token.Type != TokenType.Identifier &&
                 token.Type != TokenType.Int &&
                 token.Type != TokenType.Float &&
@@ -1351,40 +1373,6 @@ namespace UnityUse.ScriptExecutor
                 };
             }
 
-            // 数组字面量 [a, b, c]
-            if (Match(TokenType.LeftBracket))
-            {
-                var line = Previous().Line;
-                var column = Previous().Column;
-                var arrayExpr = new ArrayLiteralExpression
-                {
-                    Line = line,
-                    Column = column
-                };
-
-                if (!Check(TokenType.RightBracket))
-                {
-                    do
-                    {
-                        arrayExpr.Elements.Add(ParseExpression());
-                    } while (Match(TokenType.Comma));
-                }
-
-                if (!Match(TokenType.RightBracket))
-                {
-                    throw new ScriptParseException(Peek().Line, Peek().Column,
-                        "Expected ']' after array elements");
-                }
-
-                return arrayExpr;
-            }
-
-            // 对象字面量 { key: value, key2: value2 }
-            if (Match(TokenType.LeftBrace))
-            {
-                return ParseObjectLiteral();
-            }
-
             // 类型关键字作为静态成员访问（如 string.Format, int.Parse）
             if (Match(TokenType.Int) || Match(TokenType.Float) ||
                 Match(TokenType.StringKeyword) || Match(TokenType.Bool))
@@ -1424,61 +1412,6 @@ namespace UnityUse.ScriptExecutor
 
             throw new ScriptParseException(Peek().Line, Peek().Column,
                 $"Unexpected token: {Peek().Type}");
-        }
-
-        /// <summary>
-        /// 解析对象字面量 { key: value, key2: value2 }
-        /// </summary>
-        private Expression ParseObjectLiteral()
-        {
-            var line = Previous().Line;
-            var column = Previous().Column;
-            var objExpr = new ObjectLiteralExpression
-            {
-                Line = line,
-                Column = column
-            };
-
-            if (!Check(TokenType.RightBrace))
-            {
-                do
-                {
-                    // 解析 key：支持标识符或字符串
-                    string key;
-                    if (Match(TokenType.StringLiteral))
-                    {
-                        key = Previous().Value;
-                    }
-                    else if (Match(TokenType.Identifier))
-                    {
-                        key = Previous().Value;
-                    }
-                    else
-                    {
-                        throw new ScriptParseException(Peek().Line, Peek().Column,
-                            "Expected property name (identifier or string) in object literal");
-                    }
-
-                    // 期望冒号
-                    if (!Match(TokenType.Colon))
-                    {
-                        throw new ScriptParseException(Peek().Line, Peek().Column,
-                            "Expected ':' after property name in object literal");
-                    }
-
-                    // 解析值表达式
-                    var value = ParseExpression();
-                    objExpr.Properties.Add((key, value));
-                } while (Match(TokenType.Comma));
-            }
-
-            if (!Match(TokenType.RightBrace))
-            {
-                throw new ScriptParseException(Peek().Line, Peek().Column,
-                    "Expected '}' after object properties");
-            }
-
-            return objExpr;
         }
 
         /// <summary>
@@ -1548,6 +1481,23 @@ namespace UnityUse.ScriptExecutor
             var line = Previous().Line;
             var column = Previous().Column;
 
+            // 检查是否是隐式类型数组: new[] { ... }
+            if (Match(TokenType.LeftBracket))
+            {
+                if (!Match(TokenType.RightBracket))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected ']' after 'new['");
+                }
+                return ParseImplicitlyTypedArrayInitializer(line, column);
+            }
+
+            // 检查是否是匿名对象: new { ... }
+            if (Check(TokenType.LeftBrace))
+            {
+                return ParseAnonymousObject(line, column);
+            }
+
             // 支持类型名或类型关键字 (int, float, string, bool)
             string typeName;
             if (Check(TokenType.Identifier))
@@ -1603,6 +1553,85 @@ namespace UnityUse.ScriptExecutor
             }
 
             return newExpr;
+        }
+
+        /// <summary>
+        /// 解析隐式类型数组初始化: new[] { elem1, elem2, ... }
+        /// </summary>
+        private Expression ParseImplicitlyTypedArrayInitializer(int line, int column)
+        {
+            if (!Match(TokenType.LeftBrace))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '{' after 'new[]'");
+            }
+
+            var arrayExpr = new ArrayLiteralExpression { Line = line, Column = column };
+
+            if (!Check(TokenType.RightBrace))
+            {
+                do
+                {
+                    arrayExpr.Elements.Add(ParseExpression());
+                } while (Match(TokenType.Comma));
+            }
+
+            if (!Match(TokenType.RightBrace))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '}' after array elements");
+            }
+
+            return arrayExpr;
+        }
+
+        /// <summary>
+        /// 解析匿名对象: new { key = value, key2 = value2 }
+        /// </summary>
+        private Expression ParseAnonymousObject(int line, int column)
+        {
+            Advance(); // 消费 {
+
+            var objExpr = new ObjectLiteralExpression { Line = line, Column = column };
+
+            if (!Check(TokenType.RightBrace))
+            {
+                do
+                {
+                    // key = value 语法（C# 风格）
+                    string key;
+                    if (Match(TokenType.StringLiteral))
+                    {
+                        key = Previous().Value;
+                    }
+                    else if (Match(TokenType.Identifier))
+                    {
+                        key = Previous().Value;
+                    }
+                    else
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected property name in anonymous object");
+                    }
+
+                    if (!Match(TokenType.Equal))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected '=' after property name in anonymous object");
+                    }
+
+                    var value = ParseExpression();
+                    objExpr.Properties.Add((key, value));
+                } while (Match(TokenType.Comma));
+            }
+
+            if (!Match(TokenType.RightBrace))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '}' after anonymous object properties");
+            }
+
+            return objExpr;
         }
 
         /// <summary>

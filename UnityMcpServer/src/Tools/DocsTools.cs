@@ -362,16 +362,17 @@ var msg = $""Hello, {name}!"";  // ""Hello, Player!""
 
 ### 数组
 ```csharp
-// 数组字面量
-var positions = [new Vector3(-2, 0, 0), new Vector3(0, 0, 0)];
-var names = [""Red"", ""Blue"", ""Yellow""];
-var empty = [];
+// C# 风格隐式类型数组
+var positions = new[] { new Vector3(-2, 0, 0), new Vector3(0, 0, 0) };
+var names = new[] { ""Red"", ""Blue"", ""Yellow"" };
+var empty = new[] { };
 
-// C# 风格（也支持）
-var arr = new int[] {1, 2, 3};
+// 显式类型数组（也支持）
+var arr = new int[] { 1, 2, 3 };
 
 // 访问
 var first = positions[0];
+var length = positions.Length;  // 或 .Count
 ```
 
 ### Unity 类型
@@ -382,23 +383,21 @@ var color = new Color(1, 0, 0, 1);
 var go = new GameObject(""Name"");
 ```
 
-### 对象字面量
+### 匿名对象
 ```csharp
-// 基本用法
-var config = { name: ""Player"", health: 100, speed: 5.0f };
-
-// 字符串键（用于特殊字符或关键字）
-var data = { ""class"": ""warrior"", ""max-level"": 50 };
+// C# 风格匿名对象
+var config = new { name = ""Player"", health = 100, speed = 5.0f };
 
 // 嵌套结构
-var player = {
-    name: ""Hero"",
-    position: { x: 0, y: 0, z: 0 },
-    stats: { attack: 10, defense: 5 }
+var player = new {
+    name = ""Hero"",
+    position = new { x = 0, y = 0, z = 0 },
+    stats = new { attack = 10, defense = 5 }
 };
 
-// 访问（通过索引器）
-var playerName = config[""name""];
+// 访问（支持点号和索引器两种方式）
+var playerName = config.name;        // 推荐，C# 兼容
+var playerHealth = config[""health""]; // 也支持
 ```
 ";
     }
@@ -547,7 +546,8 @@ Destroy(cube);
 - 不支持方法（函数）、Lambda 表达式、委托等
 - 不支持 try-catch 异常处理
 - 支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）或显式类型名声明变量
-- 不支持 C# 索引器集合初始化器 `new() { [""key""] = value }`（但支持对象字面量 `{ key: value }`）
+- 不支持泛型类型参数（如 `Dictionary<string, int>`）
+- 匿名对象内部实现为字典，支持点号和索引器两种访问方式
 
 ### 执行特性
 - 可选参数：未提供的方法参数使用默认值
@@ -581,7 +581,7 @@ return result;
 |------|------|------|
 | `@name` | ✅ | `// @name 创建立方体` |
 | `@description` | ✅ | `// @description 创建一个立方体` |
-| `@param` | 可选 | `// @param position : Vector3 = {x:0,y:0,z:0} ""位置""` |
+| `@param` | 可选 | `// @param position : Vector3 = new { x = 0, y = 0, z = 0 } ""位置""` |
 | `@category` | 可选 | `// @category 场景操作` |
 | `@returns` | 可选 | `// @returns 创建的 GameObject` |
 
@@ -593,7 +593,7 @@ return result;
 // @name 创建彩色立方体
 // @description 在指定位置创建彩色立方体
 // @param name : string = ""Cube"" ""立方体名称""
-// @param position : Vector3 = {x:0, y:0, z:0} ""初始位置""
+// @param position : Vector3 = new { x = 0, y = 0, z = 0 } ""初始位置""
 // @param color_name : string = ""red"" ""颜色 (red/green/blue)""
 
 var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -621,7 +621,7 @@ execute_script(
   script_path: ""create_colored_cube.ucmd"",
   args: {
     name: ""MyCube"",
-    position: {x: 5, y: 0, z: 0},
+    position: new { x = 5, y = 0, z = 0 },
     color_name: ""blue""
   }
 )
