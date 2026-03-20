@@ -23,7 +23,7 @@ namespace UnityUse.Editor.UI
         private DateTime _lastActivityTime;
 
         // 设置
-        private bool _enableCommunicationLogs = true;
+        private bool _enableCommunicationLogs = false;
 
         // 执行限制设置（本地缓存）
         private int _timeoutMs;

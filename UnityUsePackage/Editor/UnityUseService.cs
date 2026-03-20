@@ -37,7 +37,7 @@ namespace UnityUse.Editor
         /// <summary>
         /// 是否启用通信日志
         /// </summary>
-        public bool EnableCommunicationLogs { get; set; } = true;
+        public bool EnableCommunicationLogs { get; set; } = false;
 
         /// <summary>
         /// 是否启用连接日志（短连接模式下建议关闭）
