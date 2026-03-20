@@ -11,8 +11,11 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     public static class ReflectionHelper
     {
-        // 类型缓存
-        private static readonly Dictionary<string, Type> _typeCache = new Dictionary<string, Type>();
+        // 全名类型缓存（只缓存完全限定名）
+        private static readonly Dictionary<string, Type> _fullNameCache = new Dictionary<string, Type>();
+
+        // 已解析类型缓存（用于缓存已解析的类型，包括泛型实例如 List&lt;string&gt;）
+        private static readonly Dictionary<string, Type> _resolvedTypeCache = new Dictionary<string, Type>();
 
         // 预加载标志
         private static bool _isPreloaded = false;
@@ -56,21 +59,6 @@ namespace UnityUse.ScriptExecutor
         {
             return TypeAliases.TryGetValue(typeName, out var alias) ? alias : typeName;
         }
-
-        // 常用命名空间
-        private static readonly string[] CommonNamespaces = new[]
-        {
-#if UNITY_EDITOR
-            "UnityEditor",
-#endif
-            "UnityEngine",
-            "UnityEngine.UI",
-            "UnityEngine.AI",
-            "UnityEngine.SceneManagement",
-            "TMPro",
-            "System.Collections.Generic",
-            "System"
-        };
 
         /// <summary>
         /// 静态构造函数 - 预加载常用 Unity 类型
@@ -181,7 +169,7 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 预加载所有已加载程序集中的类型
+        /// 预加载所有已加载程序集中的类型（只缓存完全限定名）
         /// </summary>
         public static void PreloadAllTypes()
         {
@@ -198,15 +186,10 @@ namespace UnityUse.ScriptExecutor
                 {
                     foreach (var type in assembly.GetTypes())
                     {
-                        // 缓存全名（总是覆盖）
+                        // 只缓存完全限定名（避免短名称冲突）
                         if (!string.IsNullOrEmpty(type.FullName))
                         {
-                            _typeCache[type.FullName] = type;
-                        }
-                        // 缓存短名称（不覆盖，避免嵌套类型冲突如 String -> SerializedPropertyFilters+String）
-                        if (!string.IsNullOrEmpty(type.Name) && !_typeCache.ContainsKey(type.Name))
-                        {
-                            _typeCache[type.Name] = type;
+                            _fullNameCache[type.FullName] = type;
                         }
                         typeCount++;
                     }
@@ -223,52 +206,72 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>
         /// 解析类型名称
+        ///
+        /// 查找优先级：
+        /// 1. 已解析缓存（泛型实例）
+        /// 2. 完全限定名（包含 "."）→ 直接从全名缓存获取或尝试 Type.GetType
+        /// 3. 核心短名称 → 从 CoreTypeNames 获取完全限定名
+        /// 4. 泛型类型 → 解析泛型定义并构造
+        /// 5. 非核心短名称 → 返回 null（需要使用 using 或完全限定名）
         /// </summary>
         public static Type ResolveType(string typeName)
         {
             if (string.IsNullOrEmpty(typeName)) return null;
 
-            // C# 关键字别名映射
+            // C# 关键字别名映射（int -> Int32 等）
             typeName = MapTypeAlias(typeName);
 
-            // 检查缓存（预加载后大部分类型都在这里）
-            if (_typeCache.TryGetValue(typeName, out var cachedType))
+            // 检查已解析缓存（泛型实例如 List<string> 会缓存到这里）
+            if (_resolvedTypeCache.TryGetValue(typeName, out var cachedType))
             {
                 return cachedType;
             }
 
-            // 处理泛型类型，如 "List<string>" 或 "Dictionary<string, int>"
+            // 处理泛型类型（优先检查，因为可能包含命名空间）
+            // 如 "List<string>" 或 "System.Collections.Generic.List<string>"
             if (TryResolveGenericType(typeName, out var genericType))
             {
-                _typeCache[typeName] = genericType;
+                _resolvedTypeCache[typeName] = genericType;
                 return genericType;
             }
 
-            // 尝试直接获取（处理带程序集名称的完全限定名）
-            var type = Type.GetType(typeName);
-            if (type != null)
+            // 完全限定名：直接从全名缓存获取
+            if (typeName.Contains("."))
             {
-                _typeCache[typeName] = type;
-                return type;
-            }
-
-            // 尝试常用命名空间
-            foreach (var ns in CommonNamespaces)
-            {
-                type = Type.GetType($"{ns}.{typeName}, {ns}");
-                if (type == null)
+                if (_fullNameCache.TryGetValue(typeName, out var fullNameType))
                 {
-                    // 尝试不带程序集名
-                    type = Type.GetType($"{ns}.{typeName}");
+                    return fullNameType;
                 }
+
+                // 尝试 Type.GetType（处理带程序集名称的情况）
+                var type = Type.GetType(typeName);
                 if (type != null)
                 {
-                    _typeCache[typeName] = type;
+                    _fullNameCache[typeName] = type;
+                    return type;
+                }
+
+                return null;
+            }
+
+            // 短名称：检查核心类型映射
+            if (CoreTypeNames.TryGetFullName(typeName, out var fullName))
+            {
+                // 从全名缓存或 Type.GetType 获取
+                if (_fullNameCache.TryGetValue(fullName, out var coreType))
+                {
+                    return coreType;
+                }
+
+                var type = Type.GetType(fullName);
+                if (type != null)
+                {
+                    _fullNameCache[fullName] = type;
                     return type;
                 }
             }
 
-            // 未找到
+            // 非核心短名称：返回 null（需要使用 using 或完全限定名）
             return null;
         }
 
@@ -329,38 +332,59 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 解析泛型类型定义，优先在 System.Collections.Generic 命名空间中查找
+        /// 解析泛型类型定义
+        ///
+        /// 使用核心短名缓存查找泛型类型定义，确保常用泛型类型（如 List、Dictionary）
+        /// 总是解析到正确的命名空间，不受第三方插件类型污染。
         /// </summary>
         private static Type ResolveGenericTypeDefinition(string baseTypeName, int typeArgCount)
         {
-            // 常用泛型集合类型命名空间
-            var genericNamespaces = new[]
-            {
-                "System.Collections.Generic",
-                "System.Collections.ObjectModel",
-                "System.Collections.Concurrent",
-                "System.Linq"
-            };
-
             // 如果已经包含命名空间，直接解析
             if (baseTypeName.Contains("."))
             {
-                return Type.GetType($"{baseTypeName}`{typeArgCount}");
+                // 检查是否已经包含泛型后缀
+                var fullName = baseTypeName.Contains("`")
+                    ? baseTypeName
+                    : $"{baseTypeName}`{typeArgCount}";
+
+                if (_fullNameCache.TryGetValue(fullName, out var cachedType))
+                {
+                    return cachedType;
+                }
+                return Type.GetType(fullName);
             }
 
-            // 优先在常用泛型命名空间中查找
-            foreach (var ns in genericNamespaces)
+            // 检查核心类型映射
+            if (CoreTypeNames.TryGetFullName(baseTypeName, out var coreFullName))
             {
-                var fullName = $"{ns}.{baseTypeName}`{typeArgCount}";
-                var type = Type.GetType(fullName);
+                // coreFullName 可能已经包含泛型后缀（如 List`1），也可能不包含
+                string genericDefName;
+                if (coreFullName.Contains("`"))
+                {
+                    // 已包含泛型后缀，直接使用
+                    genericDefName = coreFullName;
+                }
+                else
+                {
+                    // 不包含泛型后缀，添加
+                    genericDefName = $"{coreFullName}`{typeArgCount}";
+                }
+
+                if (_fullNameCache.TryGetValue(genericDefName, out var cachedType))
+                {
+                    return cachedType;
+                }
+
+                var type = Type.GetType(genericDefName);
                 if (type != null && type.IsGenericTypeDefinition)
                 {
+                    _fullNameCache[genericDefName] = type;
                     return type;
                 }
             }
 
-            // 回退到通用解析
-            return ResolveType($"{baseTypeName}`{typeArgCount}");
+            // 非核心类型：返回 null（需要使用完全限定名）
+            return null;
         }
 
         /// <summary>
@@ -424,8 +448,8 @@ namespace UnityUse.ScriptExecutor
                     type = ResolveType(fullName);
                     if (type != null)
                     {
-                        // 缓存短名称映射
-                        _typeCache[typeName] = type;
+                        // 缓存已解析的类型（包括 using 解析的结果）
+                        _resolvedTypeCache[typeName] = type;
                         return type;
                     }
                 }

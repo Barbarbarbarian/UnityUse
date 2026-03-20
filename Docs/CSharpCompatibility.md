@@ -193,3 +193,57 @@ if (go != null) { }
 // 隐式检查（仅适用于 Unity 对象）
 if (go) { }
 ```
+
+---
+
+## 8. 类型解析策略（行为差异）
+
+UCMD 使用**核心类型短名缓存**策略，确保常用类型的短名称解析不受第三方插件类型污染影响。
+
+### 类型解析优先级
+
+| 优先级 | 类型名称格式 | 示例 | 说明 |
+|--------|------------|------|------|
+| 1 | 完全限定名 | `System.Collections.Generic.List<string>` | 直接解析，不受缓存影响 |
+| 2 | 核心短名称 | `List`, `Dictionary`, `GameObject` | 从核心类型映射表解析 |
+| 3 | using 命名空间组合 | （需脚本中声明 using） | 扩展非核心类型 |
+
+### 核心类型列表
+
+核心类型包括：
+- **C# 泛型集合**：`List`, `Dictionary`, `HashSet`, `Queue`, `Stack`, `LinkedList` 等
+- **C# 常用类型**：`Tuple`, `Guid`, `DateTime`, `TimeSpan`, `StringBuilder` 等
+- **Unity 核心类型**：`GameObject`, `Transform`, `Vector3`, `Quaternion`, `Color` 等
+- **Unity UI**：`Canvas`, `Image`, `Button`, `Text` 等
+
+完整列表参见 `CoreTypeNames.cs`。
+
+### 非核心类型使用方式
+
+```ucmd
+// ❌ 错误：非核心类型不能直接使用短名
+var obj = new MyCustomType();
+
+// ✅ 正确：使用完全限定名
+var obj = new MyNamespace.MyCustomType();
+
+// ✅ 正确：使用 using 指令（如果脚本支持）
+using MyNamespace;
+var obj = new MyCustomType();
+```
+
+**C# 最佳实践**：
+```csharp
+// C# 中所有类型都可以通过短名访问（如果有 using）
+using MyNamespace;
+var obj = new MyCustomType();  // ✅ 正确
+
+// 或者使用完全限定名
+var obj = new MyNamespace.MyCustomType();  // ✅ 正确
+```
+
+### 设计理由
+
+1. **避免类型污染**：第三方插件可能定义与核心类型同名的类型（如 `List`），短名缓存确保核心类型始终解析正确
+2. **性能优化**：核心类型查找 O(1)，无需遍历命名空间
+3. **显式依赖**：非核心类型需要显式指定命名空间，代码意图更清晰

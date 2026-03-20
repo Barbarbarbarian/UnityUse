@@ -585,5 +585,49 @@ new Vector3(1, 2, 3);
         }
 
         #endregion
+
+        #region Generic Type Instantiation Tests
+
+        [Test]
+        public void Executor_GenericType_List_String()
+        {
+            // 测试 List<string> 实例化
+            var result = _testHelper.ExecuteScript("var list = new List<string>(); list.Add(\"hello\"); list.Add(\"world\"); list.Count;");
+            Assert.AreEqual(2, result);
+        }
+
+        [Test]
+        public void Executor_GenericType_List_Int()
+        {
+            // 测试 List<int> 实例化
+            var result = _testHelper.ExecuteScript("var list = new List<int>(); list.Add(10); list.Add(20); list.Add(30); list.Count;");
+            Assert.AreEqual(3, result);
+        }
+
+        [Test]
+        public void Executor_GenericType_Dictionary()
+        {
+            // 测试 Dictionary<string, int> 实例化
+            var result = _testHelper.ExecuteScript("var dict = new Dictionary<string, int>(); dict[\"one\"] = 1; dict[\"two\"] = 2; dict.Count;");
+            Assert.AreEqual(2, result);
+        }
+
+        [Test]
+        public void Executor_GenericType_List_WithCapacity()
+        {
+            // 测试带构造参数的 List 实例化
+            var result = _testHelper.ExecuteScript("var list = new List<string>(10); list.Add(\"test\"); list.Count;");
+            Assert.AreEqual(1, result);
+        }
+
+        [Test]
+        public void Executor_GenericType_FullName()
+        {
+            // 测试使用完全限定名实例化
+            var result = _testHelper.ExecuteScript("var list = new System.Collections.Generic.List<string>(); list.Add(\"a\"); list.Count;");
+            Assert.AreEqual(1, result);
+        }
+
+        #endregion
 	}
 }
