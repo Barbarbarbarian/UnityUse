@@ -14,6 +14,10 @@ namespace UnityUse.ScriptExecutor
     public static class BuiltinFunctions
     {
         /// <summary>
+        /// 标记对象，用于区分"方法未处理"和"方法返回 null"
+        /// </summary>
+        private static readonly object MethodNotHandled = new object();
+        /// <summary>
         /// 注册所有预定义变量
         /// </summary>
         public static void RegisterVariables(ExecutionContext context)
@@ -185,35 +189,52 @@ namespace UnityUse.ScriptExecutor
                 throw new ScriptRuntimeException($"Type not found: {typeName}");
             }
 
-            // 特殊处理常用 Unity API
+            // 特殊处理常用 Unity API（优化路径）
+            object result;
             switch (typeName)
             {
                 case "GameObject":
-                    return InvokeGameObjectStaticMethod(methodName, args, typeArgument);
+                    result = InvokeGameObjectStaticMethod(methodName, args, typeArgument);
+                    break;
 
                 case "Object":
                 case "UnityEngine.Object":
-                    return InvokeObjectStaticMethod(methodName, args, typeArgument);
+                    result = InvokeObjectStaticMethod(methodName, args, typeArgument);
+                    break;
 
 #if UNITY_EDITOR
                 case "AssetDatabase":
-                    return InvokeAssetDatabaseMethod(methodName, args, typeArgument);
+                    result = InvokeAssetDatabaseMethod(methodName, args, typeArgument);
+                    break;
 
                 case "PrefabUtility":
-                    return InvokePrefabUtilityMethod(methodName, args, typeArgument);
+                    result = InvokePrefabUtilityMethod(methodName, args, typeArgument);
+                    break;
 
                 case "EditorApplication":
-                    return InvokeEditorApplicationMethod(methodName, args);
+                    result = InvokeEditorApplicationMethod(methodName, args);
+                    break;
 
                 case "EditorUtility":
-                    return InvokeEditorUtilityMethod(methodName, args);
+                    result = InvokeEditorUtilityMethod(methodName, args);
+                    break;
 
                 case "Selection":
-                    return InvokeSelectionMethod(methodName, args);
+                    result = InvokeSelectionMethod(methodName, args);
+                    break;
 #endif
+                default:
+                    result = MethodNotHandled;
+                    break;
             }
 
-            // 通用反射调用
+            // 特殊处理成功则直接返回
+            if (result != MethodNotHandled)
+            {
+                return result;
+            }
+
+            // 通用反射调用（作为 fallback）
             var method = FindBestMethod(type, methodName, ref args, typeArgument);
             if (method == null)
             {
@@ -237,8 +258,8 @@ namespace UnityUse.ScriptExecutor
 	            return a?.GetType();
             }).ToArray() ?? Array.Empty<Type>();
 
-            // 获取所有同名方法
-            var candidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+            // 获取所有同名方法（包括基类的静态方法）
+            var candidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
                 .Where(m => m.Name == methodName)
                 .ToList();
 
@@ -489,7 +510,7 @@ namespace UnityUse.ScriptExecutor
                     return null;
             }
 
-            return null;
+            return MethodNotHandled;
         }
 
         private static object InvokeObjectStaticMethod(string methodName, object[] args, string typeArgument)
@@ -579,7 +600,7 @@ namespace UnityUse.ScriptExecutor
                     return null;
             }
 
-            return null;
+            return MethodNotHandled;
         }
 
         private static PrimitiveType ConvertToPrimitiveType(object value)
@@ -698,7 +719,7 @@ namespace UnityUse.ScriptExecutor
                     return null;
             }
 
-            return null;
+            return MethodNotHandled;
         }
 
         /// <summary>
@@ -788,7 +809,7 @@ namespace UnityUse.ScriptExecutor
                     return null;
             }
 
-            return null;
+            return MethodNotHandled;
         }
 
         /// <summary>
@@ -831,7 +852,7 @@ namespace UnityUse.ScriptExecutor
                     return UnityEditor.EditorApplication.timeSinceStartup;
             }
 
-            return null;
+            return MethodNotHandled;
         }
 
         /// <summary>
@@ -902,7 +923,7 @@ namespace UnityUse.ScriptExecutor
                     return null;
             }
 
-            return null;
+            return MethodNotHandled;
         }
 
         /// <summary>
@@ -939,7 +960,7 @@ namespace UnityUse.ScriptExecutor
                     return null;
             }
 
-            return null;
+            return MethodNotHandled;
         }
 #endif
     }
