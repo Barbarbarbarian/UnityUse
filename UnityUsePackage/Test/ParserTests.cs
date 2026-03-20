@@ -799,7 +799,75 @@ Transform t = go.transform;";
             Assert.IsInstanceOf<ArrayLiteralExpression>(objLiteral.Properties[1].Value);
         }
 
-        
+        #endregion
+
+        #region Generic Type Tests
+
+        [Test]
+        public void Parser_Parses_Generic_Type_Instantiation()
+        {
+            var parser = new Parser(new Lexer("new List<string>();").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var newExpr = exprStmt.Expression as NewObjectExpression;
+
+            Assert.IsNotNull(newExpr);
+            Assert.AreEqual("List<string>", newExpr.TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_Generic_Type_With_Multiple_Arguments()
+        {
+            var parser = new Parser(new Lexer("new Dictionary<string, int>();").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var newExpr = exprStmt.Expression as NewObjectExpression;
+
+            Assert.IsNotNull(newExpr);
+            Assert.AreEqual("Dictionary<string, int>", newExpr.TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_Generic_Type_With_Namespace()
+        {
+            var parser = new Parser(new Lexer("new System.Collections.Generic.List<string>();").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var newExpr = exprStmt.Expression as NewObjectExpression;
+
+            Assert.IsNotNull(newExpr);
+            Assert.AreEqual("System.Collections.Generic.List<string>", newExpr.TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_Generic_Type_With_TypeKeyword_Argument()
+        {
+            var parser = new Parser(new Lexer("new List<int>();").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var newExpr = exprStmt.Expression as NewObjectExpression;
+
+            Assert.IsNotNull(newExpr);
+            Assert.AreEqual("List<int>", newExpr.TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_Generic_Type_With_Constructor_Arguments()
+        {
+            var parser = new Parser(new Lexer("new List<string>(10);").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var newExpr = exprStmt.Expression as NewObjectExpression;
+
+            Assert.IsNotNull(newExpr);
+            Assert.AreEqual("List<string>", newExpr.TypeName);
+            Assert.AreEqual(1, newExpr.Arguments.Count);
+        }
 
         #endregion
     }

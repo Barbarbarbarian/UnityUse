@@ -237,6 +237,13 @@ namespace UnityUse.ScriptExecutor
                 return cachedType;
             }
 
+            // 处理泛型类型，如 "List<string>" 或 "Dictionary<string, int>"
+            if (TryResolveGenericType(typeName, out var genericType))
+            {
+                _typeCache[typeName] = genericType;
+                return genericType;
+            }
+
             // 尝试直接获取（处理带程序集名称的完全限定名）
             var type = Type.GetType(typeName);
             if (type != null)
@@ -263,6 +270,138 @@ namespace UnityUse.ScriptExecutor
 
             // 未找到
             return null;
+        }
+
+        /// <summary>
+        /// 尝试解析泛型类型，如 "List<string>" 或 "Dictionary<string, int>"
+        /// </summary>
+        private static bool TryResolveGenericType(string typeName, out Type genericType)
+        {
+            genericType = null;
+
+            // 检查是否是泛型语法：TypeName<Arg1, Arg2, ...>
+            var ltIndex = typeName.IndexOf('<');
+            var gtIndex = typeName.LastIndexOf('>');
+            if (ltIndex < 0 || gtIndex < 0 || gtIndex <= ltIndex)
+            {
+                return false;
+            }
+
+            // 提取基础类型名和类型参数
+            var baseTypeName = typeName.Substring(0, ltIndex);
+            var typeArgsPart = typeName.Substring(ltIndex + 1, gtIndex - ltIndex - 1);
+
+            // 解析类型参数（支持嵌套泛型）
+            var typeArgs = ParseGenericArguments(typeArgsPart);
+            if (typeArgs == null || typeArgs.Count == 0)
+            {
+                return false;
+            }
+
+            // 解析基础泛型类型定义（如 List`1）
+            // 优先在 System.Collections.Generic 命名空间中查找
+            var baseType = ResolveGenericTypeDefinition(baseTypeName, typeArgs.Count);
+            if (baseType == null)
+            {
+                return false;
+            }
+
+            // 如果基础类型是泛型定义，构造具体泛型类型
+            if (baseType.IsGenericTypeDefinition)
+            {
+                // 解析所有类型参数
+                var resolvedTypeArgs = new List<Type>();
+                foreach (var arg in typeArgs)
+                {
+                    var argType = ResolveType(arg.Trim());
+                    if (argType == null)
+                    {
+                        return false;
+                    }
+                    resolvedTypeArgs.Add(argType);
+                }
+
+                genericType = baseType.MakeGenericType(resolvedTypeArgs.ToArray());
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 解析泛型类型定义，优先在 System.Collections.Generic 命名空间中查找
+        /// </summary>
+        private static Type ResolveGenericTypeDefinition(string baseTypeName, int typeArgCount)
+        {
+            // 常用泛型集合类型命名空间
+            var genericNamespaces = new[]
+            {
+                "System.Collections.Generic",
+                "System.Collections.ObjectModel",
+                "System.Collections.Concurrent",
+                "System.Linq"
+            };
+
+            // 如果已经包含命名空间，直接解析
+            if (baseTypeName.Contains("."))
+            {
+                return Type.GetType($"{baseTypeName}`{typeArgCount}");
+            }
+
+            // 优先在常用泛型命名空间中查找
+            foreach (var ns in genericNamespaces)
+            {
+                var fullName = $"{ns}.{baseTypeName}`{typeArgCount}";
+                var type = Type.GetType(fullName);
+                if (type != null && type.IsGenericTypeDefinition)
+                {
+                    return type;
+                }
+            }
+
+            // 回退到通用解析
+            return ResolveType($"{baseTypeName}`{typeArgCount}");
+        }
+
+        /// <summary>
+        /// 解析泛型参数列表，如 "string, int" 或 "Dictionary<string, int>, List<int>"
+        /// </summary>
+        private static List<string> ParseGenericArguments(string argsPart)
+        {
+            var result = new List<string>();
+            var depth = 0;
+            var start = 0;
+
+            for (int i = 0; i < argsPart.Length; i++)
+            {
+                var c = argsPart[i];
+                if (c == '<')
+                {
+                    depth++;
+                }
+                else if (c == '>')
+                {
+                    depth--;
+                }
+                else if (c == ',' && depth == 0)
+                {
+                    var arg = argsPart.Substring(start, i - start).Trim();
+                    if (!string.IsNullOrEmpty(arg))
+                    {
+                        result.Add(arg);
+                    }
+                    start = i + 1;
+                }
+            }
+
+            // 添加最后一个参数
+            var lastArg = argsPart.Substring(start).Trim();
+            if (!string.IsNullOrEmpty(lastArg))
+            {
+                result.Add(lastArg);
+            }
+
+            return result;
         }
 
         /// <summary>

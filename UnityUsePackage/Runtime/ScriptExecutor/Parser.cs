@@ -1520,6 +1520,22 @@ namespace UnityUse.ScriptExecutor
                     "Expected type name after 'new'");
             }
 
+            // 检查是否是泛型类型: new List<string>() 或 new Dictionary<string, int>()
+            if (Match(TokenType.Less))
+            {
+                var typeArgs = new List<string> { ParseDottedTypeName() };
+                while (Match(TokenType.Comma))
+                {
+                    typeArgs.Add(ParseDottedTypeName());
+                }
+                if (!Match(TokenType.Greater))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected '>' after type arguments in generic type");
+                }
+                typeName = typeName + "<" + string.Join(", ", typeArgs) + ">";
+            }
+
             // 检查是否是数组初始化: new Type[] { ... }
             if (Check(TokenType.LeftBracket))
             {
@@ -1764,11 +1780,13 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 解析点分隔的类型名，如 "Rigidbody" 或 "UnityEngine.UI.Image"
+        /// 解析点分隔的类型名，如 "Rigidbody"、"UnityEngine.UI.Image" 或 "string"
         /// </summary>
         private string ParseDottedTypeName()
         {
-            if (!Check(TokenType.Identifier))
+            // 支持类型关键字（int, float, string, bool）或标识符
+            if (!Check(TokenType.Identifier) && !Check(TokenType.Int) &&
+                !Check(TokenType.Float) && !Check(TokenType.StringKeyword) && !Check(TokenType.Bool))
             {
                 throw new ScriptParseException(Peek().Line, Peek().Column,
                     "Expected type name");
