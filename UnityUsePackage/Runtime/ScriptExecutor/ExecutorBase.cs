@@ -362,7 +362,10 @@ namespace UnityUse.ScriptExecutor
 
             // 尝试将成员访问链解析为完全限定类型名
             // 例如: UnityEngine.SceneManagement.SceneManager 或 UnityEngine.SceneManagement.SceneManager.GetActiveScene
-            var (resolvedType, remainingMember) = TryResolveQualifiedType(memberAccess);
+            var (resolvedType, remainingMember) = QualifiedTypeResolver.TryResolveQualifiedType(
+                memberAccess,
+                _context.Usings,
+                name => _context.TryGetVariable(name, out _) || _context.BuiltinVariables.ContainsKey(name));
             if (resolvedType != null)
             {
                 // 找到了类型
@@ -461,83 +464,6 @@ namespace UnityUse.ScriptExecutor
             return ReflectionHelper.GetProperty(target, memberAccess.MemberName);
         }
 
-        /// <summary>
-        /// 尝试将成员访问链解析为完全限定类型名
-        /// 返回 (解析到的类型, 剩余的成员名)
-        /// 例如: UnityEngine.SceneManagement.SceneManager.GetActiveScene -> (SceneManager, "GetActiveScene")
-        /// </summary>
-        private (Type type, string remainingMember) TryResolveQualifiedType(MemberAccessExpression memberAccess)
-        {
-            var parts = new List<string>();
-            CollectMemberAccessParts(memberAccess, parts);
-
-            if (parts.Count < 2)
-            {
-                return (null, null);
-            }
-
-            // 如果第一个部分是已知的变量或内置变量，这不是类型限定名
-            var firstName = parts[0];
-            if (_context.TryGetVariable(firstName, out _) || _context.BuiltinVariables.ContainsKey(firstName))
-            {
-                return (null, null);
-            }
-
-            // 尝试从最长路径开始匹配（包括最后一个成员）
-            // 然后逐步缩短，直到找到类型
-            for (int i = 0; i < parts.Count; i++)
-            {
-                var typeNameParts = parts.Skip(i).ToList();
-
-                // 尝试完整路径作为类型（用于嵌套类型）
-                var fullTypeName = string.Join(".", typeNameParts);
-                var resolvedType = ReflectionHelper.ResolveType(fullTypeName, _context.Usings);
-                if (resolvedType != null)
-                {
-                    return (resolvedType, null);
-                }
-
-                // 尝试去掉最后一个部分作为类型，最后一个部分作为成员
-                if (typeNameParts.Count > 1)
-                {
-                    var typeName = string.Join(".", typeNameParts.Take(typeNameParts.Count - 1));
-                    var memberName = typeNameParts[typeNameParts.Count - 1];
-                    resolvedType = ReflectionHelper.ResolveType(typeName, _context.Usings);
-                    if (resolvedType != null)
-                    {
-                        return (resolvedType, memberName);
-                    }
-                }
-            }
-
-            return (null, null);
-        }
-
-        /// <summary>
-        /// 递归收集成员访问链的所有部分
-        /// </summary>
-        private void CollectMemberAccessParts(MemberAccessExpression memberAccess, List<string> parts)
-        {
-            // 先处理目标
-            if (memberAccess.Target is IdentifierExpression ident)
-            {
-                parts.Add(ident.Name);
-            }
-            else if (memberAccess.Target is MemberAccessExpression nestedAccess)
-            {
-                CollectMemberAccessParts(nestedAccess, parts);
-            }
-            else
-            {
-                // 无法解析的目标类型
-                parts.Clear();
-                return;
-            }
-
-            // 添加当前成员名
-            parts.Add(memberAccess.MemberName);
-        }
-
         private object EvaluateMethodCall(MethodCallExpression methodCall)
         {
             object[] args = new object[methodCall.Arguments.Count];
@@ -580,12 +506,12 @@ namespace UnityUse.ScriptExecutor
                 // 特殊处理 Unity 组件方法
                 if (target is GameObject go)
                 {
-                    return InvokeGameObjectMethod(go, methodCall.MethodName, args, methodCall.TypeArgument);
+                    return UnityMethodInvoker.InvokeGameObjectMethod(go, methodCall.MethodName, args, methodCall.TypeArgument, _context);
                 }
 
                 if (target is Component comp)
                 {
-                    return InvokeComponentMethod(comp, methodCall.MethodName, args, methodCall.TypeArgument);
+                    return UnityMethodInvoker.InvokeComponentMethod(comp, methodCall.MethodName, args, methodCall.TypeArgument, _context);
                 }
 
                 // 通用反射调用
@@ -593,228 +519,6 @@ namespace UnityUse.ScriptExecutor
             }
 
             return null;
-        }
-
-        protected object InvokeGameObjectMethod(GameObject go, string methodName, object[] args, string typeArgument)
-        {
-            switch (methodName)
-            {
-                case "SetActive":
-                    if (args.Length > 0 && args[0] is bool active)
-                    {
-                        go.SetActive(active);
-                    }
-                    return null;
-
-                case "AddComponent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null && typeof(Component).IsAssignableFrom(type))
-                        {
-                            if (_context.CheckObjectCreateLimit())
-                            {
-                                throw new ScriptRuntimeException(0, 0, "Object creation limit exceeded");
-                            }
-#if UNITY_EDITOR
-                            // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
-                            if (!Application.isPlaying)
-                            {
-                                return UnityEditor.Undo.AddComponent(go, type);
-                            }
-#endif
-                            return go.AddComponent(type);
-                        }
-                    }
-                    return null;
-
-                case "GetComponent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            return go.GetComponent(type);
-                        }
-                    }
-                    return null;
-
-                case "GetComponents":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            return go.GetComponents(type);
-                        }
-                    }
-                    return null;
-
-                case "GetComponentInChildren":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
-                            return go.GetComponentInChildren(type, includeInactive);
-                        }
-                    }
-                    return null;
-
-                case "GetComponentsInChildren":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
-                            return go.GetComponentsInChildren(type, includeInactive);
-                        }
-                    }
-                    return null;
-
-                case "GetComponentInParent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
-                            return go.GetComponentInParent(type, includeInactive);
-                        }
-                    }
-                    return null;
-
-                case "GetComponentsInParent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
-                            return go.GetComponentsInParent(type, includeInactive);
-                        }
-                    }
-                    return null;
-
-                case "Find":
-                    if (args.Length > 0 && args[0] is string name)
-                    {
-                        return go.transform.Find(name)?.gameObject;
-                    }
-                    return null;
-
-                case "SendMessage":
-                    if (args.Length > 0)
-                    {
-                        go.SendMessage(args[0]?.ToString(), args.Length > 1 ? args[1] : null);
-                    }
-                    return null;
-            }
-
-            // 通用反射
-            return ReflectionHelper.InvokeMethod(go, methodName, args, typeArgument);
-        }
-
-        protected object InvokeComponentMethod(Component comp, string methodName, object[] args, string typeArgument)
-        {
-            switch (methodName)
-            {
-                case "GetComponent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            return comp.GetComponent(type);
-                        }
-                    }
-                    return null;
-
-                case "AddComponent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null && typeof(Component).IsAssignableFrom(type))
-                        {
-                            if (_context.CheckObjectCreateLimit())
-                            {
-                                throw new ScriptRuntimeException(0, 0, "Object creation limit exceeded");
-                            }
-#if UNITY_EDITOR
-                            // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
-                            if (!Application.isPlaying)
-                            {
-                                return UnityEditor.Undo.AddComponent(comp.gameObject, type);
-                            }
-#endif
-                            return comp.gameObject.AddComponent(type);
-                        }
-                    }
-                    return null;
-
-                case "GetComponents":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            return comp.GetComponents(type);
-                        }
-                    }
-                    return null;
-
-                case "GetComponentInChildren":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
-                            return comp.GetComponentInChildren(type, includeInactive);
-                        }
-                    }
-                    return null;
-
-                case "GetComponentsInChildren":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
-                            return comp.GetComponentsInChildren(type, includeInactive);
-                        }
-                    }
-                    return null;
-
-                case "GetComponentInParent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
-                            return comp.GetComponentInParent(type, includeInactive);
-                        }
-                    }
-                    return null;
-
-                case "GetComponentsInParent":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type != null)
-                        {
-                            var includeInactive = args.Length > 0 && args[0] is bool b && b;
-                            return comp.GetComponentsInParent(type, includeInactive);
-                        }
-                    }
-                    return null;
-            }
-
-            return ReflectionHelper.InvokeMethod(comp, methodName, args, typeArgument);
         }
 
         protected object EvaluateNewObject(NewObjectExpression newObj)
