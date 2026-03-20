@@ -137,6 +137,13 @@ namespace UnityUse.ScriptExecutor
         public bool IsComplete => _currentIndex >= (_program?.Statements.Count ?? 0);
 
         /// <summary>
+        /// 即将执行的语句描述（用于调试器显示）
+        /// </summary>
+        public string PendingStatementDescription => !IsComplete && _program?.Statements != null
+            ? GetStatementDescription(_program.Statements[_currentIndex])
+            : null;
+
+        /// <summary>
         /// 执行上下文（用于获取变量）
         /// </summary>
         public ExecutionContext Context => _context;
@@ -160,32 +167,11 @@ namespace UnityUse.ScriptExecutor
                 var safetyChecker = new SafetyChecker();
                 safetyChecker.Check(_program);
 
-                // 4. 初始化执行上下文
-                _context = new ExecutionContext
-                {
-                    StartTime = DateTime.Now,
-                    ContextObjectPath = contextObjectPath
-                };
-
-                // 应用配置回调（用于 Editor 层注入设置）
-                ExecutorBase.OnContextInitialized?.Invoke(_context);
+                // 4. 初始化执行上下文（使用基类方法，确保与 Executor 行为一致）
+                InitializeContext(contextObjectPath);
 
                 // 保存源代码行用于显示
                 _sourceLines = scriptContent?.Split('\n') ?? Array.Empty<string>();
-
-                // 设置上下文物体
-                if (!string.IsNullOrEmpty(contextObjectPath))
-                {
-                    var contextObj = UnityEngine.GameObject.Find(contextObjectPath);
-                    if (contextObj != null)
-                    {
-                        _context.BuiltinVariables["gameObject"] = contextObj;
-                        _context.BuiltinVariables["transform"] = contextObj.transform;
-                    }
-                }
-
-                // 注册预定义变量
-                BuiltinFunctions.RegisterVariables(_context);
 
                 // 重置索引
                 _currentIndex = 0;
@@ -241,8 +227,10 @@ namespace UnityUse.ScriptExecutor
                 return new StepResult
                 {
                     IsComplete = IsComplete,
+                    // 返回即将被执行的下一条语句行号（调试器标准行为）
                     CurrentLine = IsComplete ? line : CurrentLine,
                     CurrentColumn = IsComplete ? column : CurrentColumn,
+                    // 以下为刚执行的语句信息
                     StatementDescription = GetStatementDescription(stmt),
                     ReturnValue = _context.Result.return_value,
                     Variables = VariableSnapshot.Create(_context),

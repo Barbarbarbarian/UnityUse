@@ -426,8 +426,8 @@ namespace UnityUse.Editor.UI
         /// </summary>
         private void DrawLineHighlight(Rect textAreaRect)
         {
-            // 人工 ad-hoc 方式调整行高：
-            float yOffsetAdHoc = -10;
+            // 人工 ad-hoc 方式调整行高（可手动微调）：
+            float yOffsetAdHoc = 0;
             
             // 计算实际行高（基于字体大小）
             float lineHeight = _scriptTextStyle?.lineHeight ?? EditorGUIUtility.singleLineHeight;
@@ -441,7 +441,7 @@ namespace UnityUse.Editor.UI
             float scrollY = _scriptScrollPosition.y;
 
             // TextArea 的内边距
-            float paddingTop = 2; // EditorStyles.textArea 默认顶部内边距
+            float paddingTop = 2 + 4; // EditorStyles.textArea 默认顶部内边距 + 行高
 
             // 计算当前行在可视区域的位置
             float lineY = (_currentDebugLine - 1) * lineHeight - scrollY + textAreaRect.y + paddingTop + yOffsetAdHoc;
@@ -748,11 +748,10 @@ namespace UnityUse.Editor.UI
                 _currentDebugLine = _stepExecutor.CurrentLine;
                 _lastVariableSnapshot = null;
 
-                // 执行第一行
-                var result = _stepExecutor.Step();
-                UpdateStepDebugState(result);
+                // 显示即将执行的语句（不执行）
+                ShowPendingState();
 
-                _lastSuccess = !result.HasError;
+                _lastSuccess = true;
                 Repaint();
             }
             catch (Exception ex)
@@ -760,6 +759,27 @@ namespace UnityUse.Editor.UI
                 _lastResult = $"启动单步调试失败: {ex.Message}";
                 _lastSuccess = false;
             }
+        }
+
+        /// <summary>
+        /// 显示即将执行的状态（不执行）
+        /// </summary>
+        private void ShowPendingState()
+        {
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine("🎯 单步调试已就绪");
+
+            if (_stepExecutor != null && !_stepExecutor.IsComplete)
+            {
+                sb.AppendLine($"⏳ 即将执行: {_stepExecutor.PendingStatementDescription} (行 {_stepExecutor.CurrentLine})");
+            }
+
+            // 初始状态下没有变量
+            sb.AppendLine();
+            sb.AppendLine("═══ 变量状态 ═══");
+            sb.AppendLine("用户变量: (无)");
+
+            _lastResult = sb.ToString();
         }
 
         /// <summary>
@@ -796,24 +816,38 @@ namespace UnityUse.Editor.UI
         /// </summary>
         private void UpdateStepDebugState(StepResult result)
         {
-            _currentDebugLine = result.CurrentLine;
             _lastVariableSnapshot = result.Variables;
 
             var sb = new System.Text.StringBuilder();
 
             if (result.HasError)
             {
+                // 错误时 CurrentLine 是发生错误的行
+                _currentDebugLine = result.CurrentLine;
                 sb.AppendLine($"❌ 错误 (行 {result.CurrentLine}): {result.ErrorMessage}");
                 _isStepDebugging = false;
             }
             else if (result.IsComplete)
             {
+                // 完成时 CurrentLine 是最后执行的行
+                _currentDebugLine = result.CurrentLine;
                 sb.AppendLine("✅ 执行完成");
+                sb.AppendLine($"   最后执行: {result.StatementDescription} (行 {result.CurrentLine}, {result.ExecutionTimeMs:F2}ms)");
                 _isStepDebugging = false;
             }
             else
             {
-                sb.AppendLine($"▶ 执行: {result.StatementDescription} (行 {result.CurrentLine}, {result.ExecutionTimeMs:F2}ms)");
+                // 未完成时 CurrentLine 是下一条即将执行的语句行号
+                _currentDebugLine = result.CurrentLine;
+
+                // 显示刚执行的语句
+                sb.AppendLine($"✓ 已执行: {result.StatementDescription} ({result.ExecutionTimeMs:F2}ms)");
+
+                // 显示下一条即将执行的语句
+                if (_stepExecutor != null && !_stepExecutor.IsComplete)
+                {
+                    sb.AppendLine($"⏳ 即将执行: {_stepExecutor.PendingStatementDescription} (行 {_stepExecutor.CurrentLine})");
+                }
             }
 
             // 添加变量信息
