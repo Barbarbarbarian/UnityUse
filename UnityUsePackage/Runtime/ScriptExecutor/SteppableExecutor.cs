@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityUse.ScriptExecutor.Ast;
@@ -99,18 +100,90 @@ namespace UnityUse.ScriptExecutor
     }
 
     /// <summary>
-    /// 可单步执行的执行器
+    /// 可单步执行的执行器 - 使用执行栈模型支持 Step Into
     /// </summary>
     public class SteppableExecutor : ExecutorBase
     {
-        private Program _program;
-        private int _currentIndex;
-        private string[] _sourceLines;
+        /// <summary>
+        /// 帧类型
+        /// </summary>
+        private enum FrameType
+        {
+            Program,        // 顶层程序
+            Block,          // 语句块
+            ForLoop,        // for 循环
+            WhileLoop,      // while 循环
+            ForEachLoop,    // foreach 循环
+            IfBranch,       // if 分支
+            ForLoopBody,    // for 循环体（不自动管理作用域）
+            WhileLoopBody,  // while 循环体（不自动管理作用域）
+            ForEachLoopBody // foreach 循环体（不自动管理作用域）
+        }
 
         /// <summary>
-        /// 当前执行的语句索引
+        /// for 循环阶段
         /// </summary>
-        public int CurrentStatementIndex => _currentIndex;
+        private enum ForLoopPhase
+        {
+            Initializer,  // 初始化阶段
+            Condition,    // 条件检查阶段
+            Body,         // 循环体阶段
+            Iterator      // 迭代器阶段
+        }
+
+        /// <summary>
+        /// while 循环阶段
+        /// </summary>
+        private enum WhileLoopPhase
+        {
+            FirstCondition, // 第一次条件检查
+            Body,           // 循环体阶段
+            NextCondition   // 后续条件检查（需要先退出作用域）
+        }
+
+        /// <summary>
+        /// foreach 循环阶段
+        /// </summary>
+        private enum ForEachLoopPhase
+        {
+            Init,           // 获取枚举器
+            FirstCondition, // 第一次条件检查
+            Body,           // 循环体阶段
+            NextCondition   // 后续条件检查（需要先退出作用域）
+        }
+
+        /// <summary>
+        /// 执行帧
+        /// </summary>
+        private class ExecutionFrame
+        {
+            public FrameType Type;
+            public List<Statement> Statements;
+            public int CurrentIndex;
+
+            // For 循环专用
+            public ForStatement ForStmt;
+            public ForLoopPhase ForPhase;
+
+            // While 循环专用
+            public WhileStatement WhileStmt;
+            public WhileLoopPhase WhilePhase;
+
+            // ForEach 循环专用
+            public ForEachStatement ForEachStmt;
+            public ForEachLoopPhase ForEachPhase;
+            public IEnumerator Enumerator;
+
+            // If 专用
+            public bool IsElseBranch;
+
+            // 标记帧是否刚创建（需要执行第一条语句）
+            public bool IsNewFrame = true;
+        }
+
+        private Program _program;
+        private Stack<ExecutionFrame> _frameStack;
+        private string[] _sourceLines;
 
         /// <summary>
         /// 总语句数
@@ -118,30 +191,52 @@ namespace UnityUse.ScriptExecutor
         public int TotalStatements => _program?.Statements.Count ?? 0;
 
         /// <summary>
-        /// 当前行号（1-based，用于高亮）
+        /// 当前执行位置（用于调试器显示）
         /// </summary>
-        public int CurrentLine => _currentIndex < _program?.Statements.Count
-            ? _program.Statements[_currentIndex].Line
-            : 0;
+        public int CurrentLine
+        {
+            get
+            {
+                if (_frameStack == null || _frameStack.Count == 0)
+                    return 0;
+
+                var frame = _frameStack.Peek();
+                return GetCurrentLineFromFrame(frame);
+            }
+        }
 
         /// <summary>
         /// 当前列号（1-based）
         /// </summary>
-        public int CurrentColumn => _currentIndex < _program?.Statements.Count
-            ? _program.Statements[_currentIndex].Column
-            : 0;
+        public int CurrentColumn
+        {
+            get
+            {
+                if (_frameStack == null || _frameStack.Count == 0)
+                    return 0;
+
+                var frame = _frameStack.Peek();
+                return GetCurrentColumnFromFrame(frame);
+            }
+        }
 
         /// <summary>
         /// 是否执行完成
         /// </summary>
-        public bool IsComplete => _currentIndex >= (_program?.Statements.Count ?? 0);
+        public bool IsComplete => _frameStack == null || _frameStack.Count == 0;
 
         /// <summary>
         /// 即将执行的语句描述（用于调试器显示）
         /// </summary>
-        public string PendingStatementDescription => !IsComplete && _program?.Statements != null
-            ? GetStatementDescription(_program.Statements[_currentIndex])
-            : null;
+        public string PendingStatementDescription
+        {
+            get
+            {
+                if (IsComplete) return null;
+                var frame = _frameStack.Peek();
+                return GetStatementDescriptionFromFrame(frame);
+            }
+        }
 
         /// <summary>
         /// 执行上下文（用于获取变量）
@@ -173,8 +268,20 @@ namespace UnityUse.ScriptExecutor
                 // 保存源代码行用于显示
                 _sourceLines = scriptContent?.Split('\n') ?? Array.Empty<string>();
 
-                // 重置索引
-                _currentIndex = 0;
+                // 5. 初始化执行栈
+                _frameStack = new Stack<ExecutionFrame>();
+
+                // 创建顶层帧
+                if (_program.Statements.Count > 0)
+                {
+                    var programFrame = new ExecutionFrame
+                    {
+                        Type = FrameType.Program,
+                        Statements = _program.Statements,
+                        CurrentIndex = 0
+                    };
+                    _frameStack.Push(programFrame);
+                }
 
                 return true;
             }
@@ -198,9 +305,8 @@ namespace UnityUse.ScriptExecutor
                 };
             }
 
-            var stmt = _program.Statements[_currentIndex];
-            var line = stmt.Line;
-            var column = stmt.Column;
+            var frame = _frameStack.Peek();
+            var (line, column) = GetCurrentPosition(frame);
 
             try
             {
@@ -219,19 +325,18 @@ namespace UnityUse.ScriptExecutor
 
                 // 执行单条语句并计时
                 var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-                ExecuteSingleStatement(stmt);
+                var stmtDescription = ExecuteStep();
                 stopwatch.Stop();
 
-                _currentIndex++;
+                // 获取执行后的位置（下一条语句的位置）
+                var (nextLine, nextColumn) = IsComplete ? (line, column) : GetCurrentPosition(_frameStack.Peek());
 
                 return new StepResult
                 {
                     IsComplete = IsComplete,
-                    // 返回即将被执行的下一条语句行号（调试器标准行为）
-                    CurrentLine = IsComplete ? line : CurrentLine,
-                    CurrentColumn = IsComplete ? column : CurrentColumn,
-                    // 以下为刚执行的语句信息
-                    StatementDescription = GetStatementDescription(stmt),
+                    CurrentLine = nextLine,
+                    CurrentColumn = nextColumn,
+                    StatementDescription = stmtDescription,
                     ReturnValue = _context.Result.return_value,
                     Variables = VariableSnapshot.Create(_context),
                     ExecutionTimeMs = stopwatch.Elapsed.TotalMilliseconds
@@ -248,6 +353,16 @@ namespace UnityUse.ScriptExecutor
                     CurrentColumn = ex.Column,
                     Variables = VariableSnapshot.Create(_context)
                 };
+            }
+            catch (BreakException)
+            {
+                // 处理 break，继续执行下一步
+                return Step();
+            }
+            catch (ContinueException)
+            {
+                // 处理 continue，继续执行下一步
+                return Step();
             }
             catch (Exception ex)
             {
@@ -284,14 +399,738 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 执行单条语句
+        /// 执行单步操作
         /// </summary>
-        private void ExecuteSingleStatement(Statement stmt)
+        private string ExecuteStep()
         {
-            // 更新当前执行位置
+            if (_frameStack.Count == 0)
+                return null;
+
+            var frame = _frameStack.Peek();
+
+            // 根据帧类型处理
+            switch (frame.Type)
+            {
+                case FrameType.ForLoop:
+                    return ExecuteForLoopStep(frame);
+
+                case FrameType.WhileLoop:
+                    return ExecuteWhileLoopStep(frame);
+
+                case FrameType.ForEachLoop:
+                    return ExecuteForEachLoopStep(frame);
+
+                default:
+                    return ExecuteNormalStep(frame);
+            }
+        }
+
+        /// <summary>
+        /// 执行普通帧的单步（Program, Block, IfBranch）
+        /// </summary>
+        private string ExecuteNormalStep(ExecutionFrame frame)
+        {
+            if (frame.CurrentIndex >= frame.Statements.Count)
+            {
+                // 帧执行完毕，弹出
+                PopFrame(frame);
+                return null;
+            }
+
+            var stmt = frame.Statements[frame.CurrentIndex];
             _context.CurrentLine = stmt.Line;
             _context.CurrentColumn = stmt.Column;
 
+            string description = GetStatementDescription(stmt);
+
+            // 执行语句
+            ExecuteStatementWithFrameManagement(stmt, frame);
+
+            return description;
+        }
+
+        /// <summary>
+        /// 执行语句，根据类型决定是否创建新帧
+        /// </summary>
+        private void ExecuteStatementWithFrameManagement(Statement stmt, ExecutionFrame currentFrame)
+        {
+            switch (stmt)
+            {
+                case VarDeclaration varDecl:
+                    ExecuteVarDeclaration(varDecl);
+                    AdvanceFrame(currentFrame);
+                    break;
+
+                case Assignment assignment:
+                    ExecuteAssignment(assignment);
+                    AdvanceFrame(currentFrame);
+                    break;
+
+                case ExpressionStatement exprStmt:
+                    var value = EvaluateExpression(exprStmt.Expression);
+                    _context.Result.return_value = value;
+                    AdvanceFrame(currentFrame);
+                    break;
+
+                case IfStatement ifStmt:
+                    // 评估条件，决定进入哪个分支
+                    var condition = EvaluateExpression(ifStmt.Condition);
+                    var isTrue = IsTruthy(condition);
+                    Statement branch = isTrue ? ifStmt.ThenBranch : ifStmt.ElseBranch;
+
+                    if (branch != null)
+                    {
+                        // 推进当前帧索引（下次回到这个帧时执行下一条语句）
+                        currentFrame.CurrentIndex++;
+
+                        // 将分支语句转换为语句列表并压入新帧
+                        var branchStatements = StatementToList(branch);
+                        if (branchStatements.Count > 0)
+                        {
+                            PushBlockFrame(branchStatements, FrameType.IfBranch);
+                        }
+                    }
+                    else
+                    {
+                        // 没有分支可执行，直接推进
+                        AdvanceFrame(currentFrame);
+                    }
+                    break;
+
+                case ForStatement forStmt:
+                    // 推进当前帧索引
+                    currentFrame.CurrentIndex++;
+
+                    // 压入 for 循环帧
+                    PushForFrame(forStmt);
+                    break;
+
+                case WhileStatement whileStmt:
+                    // 推进当前帧索引
+                    currentFrame.CurrentIndex++;
+
+                    // 压入 while 循环帧
+                    PushWhileFrame(whileStmt);
+                    break;
+
+                case ForEachStatement forEachStmt:
+                    // 推进当前帧索引
+                    currentFrame.CurrentIndex++;
+
+                    // 压入 foreach 循环帧
+                    PushForEachFrame(forEachStmt);
+                    break;
+
+                case BlockStatement block:
+                    if (block.Statements.Count > 0)
+                    {
+                        // 推进当前帧索引
+                        currentFrame.CurrentIndex++;
+
+                        // 压入块帧
+                        PushBlockFrame(block.Statements, FrameType.Block);
+                    }
+                    else
+                    {
+                        AdvanceFrame(currentFrame);
+                    }
+                    break;
+
+                case BreakStatement:
+                    // 弹出直到循环帧，并标记需要退出循环
+                    HandleBreak();
+                    break;
+
+                case ContinueStatement:
+                    // 弹出直到循环帧，并标记需要继续下一次迭代
+                    HandleContinue();
+                    break;
+
+                case ReturnStatement returnStmt:
+                    _context.Result.return_value = ExecuteReturnStatement(returnStmt);
+                    // 清空栈，结束执行
+                    _frameStack.Clear();
+                    break;
+
+                case UsingStatement usingStmt:
+                    ExecuteUsingStatement(usingStmt);
+                    AdvanceFrame(currentFrame);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// 推进帧索引
+        /// </summary>
+        private void AdvanceFrame(ExecutionFrame frame)
+        {
+            frame.CurrentIndex++;
+
+            // 检查是否需要弹出帧
+            if (frame.CurrentIndex >= frame.Statements.Count)
+            {
+                PopFrame(frame);
+            }
+        }
+
+        /// <summary>
+        /// 弹出帧
+        /// </summary>
+        private void PopFrame(ExecutionFrame frame)
+        {
+            if (_frameStack.Count > 0 && _frameStack.Peek() == frame)
+            {
+                _frameStack.Pop();
+
+                // Block 和 IfBranch 需要退出作用域
+                // 注意：循环体帧（ForLoopBody, WhileLoopBody, ForEachLoopBody）不在这里退出作用域
+                // 它们的作用域由对应的循环帧管理
+                if (frame.Type == FrameType.Block || frame.Type == FrameType.IfBranch)
+                {
+                    _context.ExitScope();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 压入块帧
+        /// </summary>
+        private void PushBlockFrame(List<Statement> statements, FrameType type)
+        {
+            _context.EnterScope();
+
+            var frame = new ExecutionFrame
+            {
+                Type = type,
+                Statements = statements,
+                CurrentIndex = 0
+            };
+            _frameStack.Push(frame);
+        }
+
+        #region For Loop
+
+        /// <summary>
+        /// 压入 for 循环帧
+        /// </summary>
+        private void PushForFrame(ForStatement forStmt)
+        {
+            // 进入循环作用域
+            _context.EnterScope();
+
+            var frame = new ExecutionFrame
+            {
+                Type = FrameType.ForLoop,
+                ForStmt = forStmt,
+                Statements = new List<Statement>(), // for 循环不使用 Statements
+                CurrentIndex = 0,
+                ForPhase = ForLoopPhase.Initializer
+            };
+            _frameStack.Push(frame);
+        }
+
+        /// <summary>
+        /// 执行 for 循环的单步
+        /// </summary>
+        private string ExecuteForLoopStep(ExecutionFrame frame)
+        {
+            var forStmt = frame.ForStmt;
+
+            switch (frame.ForPhase)
+            {
+                case ForLoopPhase.Initializer:
+                    // 执行初始化
+                    if (forStmt.Initializer != null)
+                    {
+                        _context.CurrentLine = forStmt.Initializer.Line;
+                        _context.CurrentColumn = forStmt.Initializer.Column;
+                        ExecuteStatementDirect(forStmt.Initializer);
+                        frame.ForPhase = ForLoopPhase.Condition;
+                        return GetStatementDescription(forStmt.Initializer);
+                    }
+                    else
+                    {
+                        frame.ForPhase = ForLoopPhase.Condition;
+                        return ExecuteForLoopStep(frame); // 继续下一阶段
+                    }
+
+                case ForLoopPhase.Condition:
+                    // 检查循环限制
+                    if (_context.CheckLoopLimit())
+                    {
+                        throw new ScriptRuntimeException(forStmt.Line, forStmt.Column,
+                            "Loop iteration limit exceeded");
+                    }
+
+                    // 评估条件
+                    if (forStmt.Condition != null)
+                    {
+                        _context.CurrentLine = forStmt.Condition.Line;
+                        _context.CurrentColumn = forStmt.Condition.Column;
+                        var condition = EvaluateExpression(forStmt.Condition);
+                        if (!IsTruthy(condition))
+                        {
+                            // 条件为假，退出循环
+                            ExitForLoop(frame);
+                            return $"for condition (false)";
+                        }
+                    }
+
+                    frame.ForPhase = ForLoopPhase.Body;
+                    return $"for condition (true)";
+
+                case ForLoopPhase.Body:
+                    // 执行循环体
+                    if (forStmt.Body != null)
+                    {
+                        // 进入循环体作用域
+                        _context.EnterScope();
+
+                        // 获取循环体语句列表（展开 BlockStatement）
+                        var bodyStatements = StatementToList(forStmt.Body);
+
+                        if (bodyStatements.Count > 0)
+                        {
+                            // 创建循环体帧（使用 ForLoopBody 类型，不自动管理作用域）
+                            var bodyFrame = new ExecutionFrame
+                            {
+                                Type = FrameType.ForLoopBody,
+                                Statements = bodyStatements,
+                                CurrentIndex = 0
+                            };
+                            _frameStack.Push(bodyFrame);
+                        }
+
+                        // 设置 for 循环帧的下一个阶段
+                        frame.ForPhase = ForLoopPhase.Iterator;
+
+                        return GetStatementDescription(forStmt.Body);
+                    }
+                    else
+                    {
+                        frame.ForPhase = ForLoopPhase.Iterator;
+                        return ExecuteForLoopStep(frame);
+                    }
+
+                case ForLoopPhase.Iterator:
+                    // 执行迭代器
+                    if (forStmt.Iterator != null)
+                    {
+                        _context.CurrentLine = forStmt.Iterator.Line;
+                        _context.CurrentColumn = forStmt.Iterator.Column;
+                        ExecuteStatementDirect(forStmt.Iterator);
+
+                        // 退出循环体作用域
+                        _context.ExitScope();
+
+                        frame.ForPhase = ForLoopPhase.Condition;
+                        return GetStatementDescription(forStmt.Iterator);
+                    }
+                    else
+                    {
+                        // 退出循环体作用域
+                        _context.ExitScope();
+
+                        frame.ForPhase = ForLoopPhase.Condition;
+                        return ExecuteForLoopStep(frame);
+                    }
+
+                default:
+                    ExitForLoop(frame);
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// 退出 for 循环
+        /// </summary>
+        private void ExitForLoop(ExecutionFrame frame)
+        {
+            // 退出循环作用域
+            _context.ExitScope();
+
+            // 弹出 for 循环帧
+            if (_frameStack.Count > 0 && _frameStack.Peek() == frame)
+            {
+                _frameStack.Pop();
+            }
+        }
+
+        #endregion
+
+        #region While Loop
+
+        /// <summary>
+        /// 压入 while 循环帧
+        /// </summary>
+        private void PushWhileFrame(WhileStatement whileStmt)
+        {
+            var frame = new ExecutionFrame
+            {
+                Type = FrameType.WhileLoop,
+                WhileStmt = whileStmt,
+                Statements = new List<Statement>(),
+                CurrentIndex = 0,
+                WhilePhase = WhileLoopPhase.FirstCondition
+            };
+            _frameStack.Push(frame);
+        }
+
+        /// <summary>
+        /// 执行 while 循环的单步
+        /// </summary>
+        private string ExecuteWhileLoopStep(ExecutionFrame frame)
+        {
+            var whileStmt = frame.WhileStmt;
+
+            switch (frame.WhilePhase)
+            {
+                case WhileLoopPhase.FirstCondition:
+                    // 检查循环限制
+                    if (_context.CheckLoopLimit())
+                    {
+                        throw new ScriptRuntimeException(whileStmt.Line, whileStmt.Column,
+                            "Loop iteration limit exceeded");
+                    }
+
+                    // 评估条件
+                    _context.CurrentLine = whileStmt.Condition.Line;
+                    _context.CurrentColumn = whileStmt.Condition.Column;
+                    var condition1 = EvaluateExpression(whileStmt.Condition);
+                    if (!IsTruthy(condition1))
+                    {
+                        // 条件为假，退出循环
+                        ExitWhileLoop(frame);
+                        return $"while condition (false)";
+                    }
+
+                    frame.WhilePhase = WhileLoopPhase.Body;
+                    return $"while condition (true)";
+
+                case WhileLoopPhase.NextCondition:
+                    // 退出上一次循环体的作用域
+                    _context.ExitScope();
+
+                    // 检查循环限制
+                    if (_context.CheckLoopLimit())
+                    {
+                        throw new ScriptRuntimeException(whileStmt.Line, whileStmt.Column,
+                            "Loop iteration limit exceeded");
+                    }
+
+                    // 评估条件
+                    _context.CurrentLine = whileStmt.Condition.Line;
+                    _context.CurrentColumn = whileStmt.Condition.Column;
+                    var condition2 = EvaluateExpression(whileStmt.Condition);
+                    if (!IsTruthy(condition2))
+                    {
+                        // 条件为假，退出循环
+                        ExitWhileLoop(frame);
+                        return $"while condition (false)";
+                    }
+
+                    frame.WhilePhase = WhileLoopPhase.Body;
+                    return $"while condition (true)";
+
+                case WhileLoopPhase.Body:
+                    // 执行循环体
+                    if (whileStmt.Body != null)
+                    {
+                        // 进入循环体作用域
+                        _context.EnterScope();
+
+                        // 获取循环体语句列表（展开 BlockStatement）
+                        var bodyStatements = StatementToList(whileStmt.Body);
+
+                        if (bodyStatements.Count > 0)
+                        {
+                            // 创建循环体帧（使用 WhileLoopBody 类型，不自动管理作用域）
+                            var bodyFrame = new ExecutionFrame
+                            {
+                                Type = FrameType.WhileLoopBody,
+                                Statements = bodyStatements,
+                                CurrentIndex = 0
+                            };
+                            _frameStack.Push(bodyFrame);
+                        }
+
+                        // 设置 while 循环帧的下一个阶段
+                        frame.WhilePhase = WhileLoopPhase.NextCondition;
+
+                        return GetStatementDescription(whileStmt.Body);
+                    }
+                    else
+                    {
+                        frame.WhilePhase = WhileLoopPhase.NextCondition;
+                        return ExecuteWhileLoopStep(frame);
+                    }
+
+                default:
+                    ExitWhileLoop(frame);
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// 退出 while 循环
+        /// </summary>
+        private void ExitWhileLoop(ExecutionFrame frame)
+        {
+            if (_frameStack.Count > 0 && _frameStack.Peek() == frame)
+            {
+                _frameStack.Pop();
+            }
+        }
+
+        #endregion
+
+        #region ForEach Loop
+
+        /// <summary>
+        /// 压入 foreach 循环帧
+        /// </summary>
+        private void PushForEachFrame(ForEachStatement forEachStmt)
+        {
+            var frame = new ExecutionFrame
+            {
+                Type = FrameType.ForEachLoop,
+                ForEachStmt = forEachStmt,
+                Statements = new List<Statement>(),
+                CurrentIndex = 0,
+                ForEachPhase = ForEachLoopPhase.Init
+            };
+            _frameStack.Push(frame);
+        }
+
+        /// <summary>
+        /// 执行 foreach 循环的单步
+        /// </summary>
+        private string ExecuteForEachLoopStep(ExecutionFrame frame)
+        {
+            var forEachStmt = frame.ForEachStmt;
+
+            switch (frame.ForEachPhase)
+            {
+                case ForEachLoopPhase.Init:
+                    // 获取可迭代对象
+                    var iterable = EvaluateExpression(forEachStmt.Iterable);
+                    if (iterable is IEnumerable enumerable)
+                    {
+                        frame.Enumerator = enumerable.GetEnumerator();
+                        frame.ForEachPhase = ForEachLoopPhase.FirstCondition;
+                        return $"foreach (get enumerator)";
+                    }
+                    else
+                    {
+                        throw new ScriptRuntimeException(forEachStmt.Line, forEachStmt.Column,
+                            "Expression is not iterable");
+                    }
+
+                case ForEachLoopPhase.FirstCondition:
+                    // 检查循环限制
+                    if (_context.CheckLoopLimit())
+                    {
+                        throw new ScriptRuntimeException(forEachStmt.Line, forEachStmt.Column,
+                            "Loop iteration limit exceeded");
+                    }
+
+                    // 移动到下一个元素
+                    if (frame.Enumerator.MoveNext())
+                    {
+                        frame.ForEachPhase = ForEachLoopPhase.Body;
+                        return $"foreach (has next)";
+                    }
+                    else
+                    {
+                        // 没有更多元素，退出循环
+                        ExitForEachLoop(frame);
+                        return $"foreach (no more elements)";
+                    }
+
+                case ForEachLoopPhase.NextCondition:
+                    // 退出上一次循环体的作用域
+                    _context.ExitScope();
+
+                    // 检查循环限制
+                    if (_context.CheckLoopLimit())
+                    {
+                        throw new ScriptRuntimeException(forEachStmt.Line, forEachStmt.Column,
+                            "Loop iteration limit exceeded");
+                    }
+
+                    // 移动到下一个元素
+                    if (frame.Enumerator.MoveNext())
+                    {
+                        frame.ForEachPhase = ForEachLoopPhase.Body;
+                        return $"foreach (has next)";
+                    }
+                    else
+                    {
+                        // 没有更多元素，退出循环
+                        ExitForEachLoop(frame);
+                        return $"foreach (no more elements)";
+                    }
+
+                case ForEachLoopPhase.Body:
+                    // 进入新作用域
+                    _context.EnterScope();
+
+                    // 声明迭代变量
+                    _context.DeclareVariable(forEachStmt.VariableName, frame.Enumerator.Current);
+
+                    // 获取循环体语句列表（展开 BlockStatement）
+                    var bodyStatements = StatementToList(forEachStmt.Body);
+
+                    if (bodyStatements.Count > 0)
+                    {
+                        // 创建循环体帧（使用 ForEachLoopBody 类型，不自动管理作用域）
+                        var bodyFrame = new ExecutionFrame
+                        {
+                            Type = FrameType.ForEachLoopBody,
+                            Statements = bodyStatements,
+                            CurrentIndex = 0
+                        };
+                        _frameStack.Push(bodyFrame);
+                    }
+
+                    // 设置 foreach 循环帧的下一个阶段
+                    frame.ForEachPhase = ForEachLoopPhase.NextCondition;
+
+                    return GetStatementDescription(forEachStmt.Body);
+
+                default:
+                    ExitForEachLoop(frame);
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// 退出 foreach 循环
+        /// </summary>
+        private void ExitForEachLoop(ExecutionFrame frame)
+        {
+            // 释放枚举器
+            (frame.Enumerator as IDisposable)?.Dispose();
+
+            if (_frameStack.Count > 0 && _frameStack.Peek() == frame)
+            {
+                _frameStack.Pop();
+            }
+        }
+
+        #endregion
+
+        #region Break/Continue
+
+        /// <summary>
+        /// 处理 break 语句
+        /// </summary>
+        private void HandleBreak()
+        {
+            // 弹出帧直到找到循环帧
+            while (_frameStack.Count > 0)
+            {
+                var frame = _frameStack.Peek();
+
+                if (frame.Type == FrameType.ForLoop)
+                {
+                    ExitForLoop(frame);
+                    throw new BreakException(); // 通知调用者继续执行
+                }
+                else if (frame.Type == FrameType.WhileLoop)
+                {
+                    ExitWhileLoop(frame);
+                    throw new BreakException();
+                }
+                else if (frame.Type == FrameType.ForEachLoop)
+                {
+                    ExitForEachLoop(frame);
+                    throw new BreakException();
+                }
+                else if (frame.Type == FrameType.Block || frame.Type == FrameType.IfBranch)
+                {
+                    // 退出作用域
+                    _context.ExitScope();
+                    _frameStack.Pop();
+                }
+                else
+                {
+                    _frameStack.Pop();
+                }
+            }
+
+            throw new BreakException();
+        }
+
+        /// <summary>
+        /// 处理 continue 语句
+        /// </summary>
+        private void HandleContinue()
+        {
+            // 弹出帧直到找到循环帧
+            while (_frameStack.Count > 0)
+            {
+                var frame = _frameStack.Peek();
+
+                if (frame.Type == FrameType.ForLoop)
+                {
+                    // 跳转到迭代器阶段
+                    // 注意：需要先退出循环体作用域
+                    frame.ForPhase = ForLoopPhase.Iterator;
+                    throw new ContinueException(); // 通知调用者继续执行
+                }
+                else if (frame.Type == FrameType.WhileLoop)
+                {
+                    // 跳转到条件检查阶段
+                    frame.WhilePhase = WhileLoopPhase.NextCondition;
+                    throw new ContinueException();
+                }
+                else if (frame.Type == FrameType.ForEachLoop)
+                {
+                    // 跳转到条件检查阶段
+                    frame.ForEachPhase = ForEachLoopPhase.NextCondition;
+                    throw new ContinueException();
+                }
+                else if (frame.Type == FrameType.Block || frame.Type == FrameType.IfBranch)
+                {
+                    // 退出作用域
+                    _context.ExitScope();
+                    _frameStack.Pop();
+                }
+                else
+                {
+                    _frameStack.Pop();
+                }
+            }
+
+            throw new ContinueException();
+        }
+
+        #endregion
+
+        #region Helpers
+
+        /// <summary>
+        /// 将语句转换为语句列表（如果是 BlockStatement 则展开）
+        /// </summary>
+        private List<Statement> StatementToList(Statement stmt)
+        {
+            if (stmt is BlockStatement block)
+            {
+                return block.Statements;
+            }
+            else if (stmt != null)
+            {
+                return new List<Statement> { stmt };
+            }
+            return new List<Statement>();
+        }
+
+        /// <summary>
+        /// 直接执行语句（不创建新帧）
+        /// </summary>
+        private void ExecuteStatementDirect(Statement stmt)
+        {
             switch (stmt)
             {
                 case VarDeclaration varDecl:
@@ -307,44 +1146,156 @@ namespace UnityUse.ScriptExecutor
                     _context.Result.return_value = value;
                     break;
 
-                case IfStatement ifStmt:
-                    ExecuteIfStatement(ifStmt, ExecuteSingleStatement);
-                    break;
-
-                case ForStatement forStmt:
-                    ExecuteForStatement(forStmt, ExecuteSingleStatement);
-                    break;
-
-                case ForEachStatement forEachStmt:
-                    ExecuteForEachStatement(forEachStmt, ExecuteSingleStatement);
-                    break;
-
-                case WhileStatement whileStmt:
-                    ExecuteWhileStatement(whileStmt, ExecuteSingleStatement);
-                    break;
-
-                case BlockStatement block:
-                    ExecuteBlock(block, ExecuteSingleStatement);
-                    break;
-
-                case BreakStatement:
-                    throw new BreakException();
-
-                case ContinueStatement:
-                    throw new ContinueException();
-
-                case ReturnStatement returnStmt:
-                    _context.Result.return_value = ExecuteReturnStatement(returnStmt);
-                    _currentIndex = _program.Statements.Count; // 跳转到结束
-                    break;
-
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
                     break;
+
+                default:
+                    // 对于复杂语句，递归调用（在 for 初始化和迭代器中通常不会出现）
+                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                        $"Unexpected statement type in direct execution: {stmt.GetType().Name}");
             }
         }
 
-        #region Helpers
+        /// <summary>
+        /// 获取当前帧的行号
+        /// </summary>
+        private int GetCurrentLineFromFrame(ExecutionFrame frame)
+        {
+            switch (frame.Type)
+            {
+                case FrameType.ForLoop:
+                    return frame.ForStmt.Line;
+
+                case FrameType.WhileLoop:
+                    return frame.WhileStmt.Line;
+
+                case FrameType.ForEachLoop:
+                    return frame.ForEachStmt.Line;
+
+                default:
+                    if (frame.Statements != null && frame.CurrentIndex < frame.Statements.Count)
+                    {
+                        return frame.Statements[frame.CurrentIndex].Line;
+                    }
+                    return 0;
+            }
+        }
+
+        /// <summary>
+        /// 获取当前帧的列号
+        /// </summary>
+        private int GetCurrentColumnFromFrame(ExecutionFrame frame)
+        {
+            switch (frame.Type)
+            {
+                case FrameType.ForLoop:
+                    return frame.ForStmt.Column;
+
+                case FrameType.WhileLoop:
+                    return frame.WhileStmt.Column;
+
+                case FrameType.ForEachLoop:
+                    return frame.ForEachStmt.Column;
+
+                default:
+                    if (frame.Statements != null && frame.CurrentIndex < frame.Statements.Count)
+                    {
+                        return frame.Statements[frame.CurrentIndex].Column;
+                    }
+                    return 0;
+            }
+        }
+
+        /// <summary>
+        /// 获取当前帧的语句描述
+        /// </summary>
+        private string GetStatementDescriptionFromFrame(ExecutionFrame frame)
+        {
+            switch (frame.Type)
+            {
+                case FrameType.ForLoop:
+                    return GetForLoopDescription(frame);
+
+                case FrameType.WhileLoop:
+                    return GetWhileLoopDescription(frame);
+
+                case FrameType.ForEachLoop:
+                    return GetForEachLoopDescription(frame);
+
+                default:
+                    if (frame.Statements != null && frame.CurrentIndex < frame.Statements.Count)
+                    {
+                        return GetStatementDescription(frame.Statements[frame.CurrentIndex]);
+                    }
+                    return null;
+            }
+        }
+
+        private string GetForLoopDescription(ExecutionFrame frame)
+        {
+            return frame.ForPhase switch
+            {
+                ForLoopPhase.Initializer => frame.ForStmt.Initializer != null
+                    ? GetStatementDescription(frame.ForStmt.Initializer)
+                    : "for (init)",
+                ForLoopPhase.Condition => $"for ({frame.ForStmt.Condition})",
+                ForLoopPhase.Body => GetStatementDescription(frame.ForStmt.Body),
+                ForLoopPhase.Iterator => frame.ForStmt.Iterator != null
+                    ? GetStatementDescription(frame.ForStmt.Iterator)
+                    : "for iterator",
+                _ => "for loop"
+            };
+        }
+
+        private string GetWhileLoopDescription(ExecutionFrame frame)
+        {
+            return frame.WhilePhase switch
+            {
+                WhileLoopPhase.FirstCondition => $"while ({frame.WhileStmt.Condition})",
+                WhileLoopPhase.NextCondition => $"while ({frame.WhileStmt.Condition})",
+                WhileLoopPhase.Body => GetStatementDescription(frame.WhileStmt.Body),
+                _ => "while loop"
+            };
+        }
+
+        private string GetForEachLoopDescription(ExecutionFrame frame)
+        {
+            return frame.ForEachPhase switch
+            {
+                ForEachLoopPhase.Init => $"foreach (init)",
+                ForEachLoopPhase.FirstCondition => $"foreach (has next)",
+                ForEachLoopPhase.NextCondition => $"foreach (has next)",
+                ForEachLoopPhase.Body => GetStatementDescription(frame.ForEachStmt.Body),
+                _ => "foreach loop"
+            };
+        }
+
+        /// <summary>
+        /// 获取当前执行位置
+        /// </summary>
+        private (int line, int column) GetCurrentPosition(ExecutionFrame frame)
+        {
+            switch (frame.Type)
+            {
+                case FrameType.ForLoop:
+                    return (frame.ForStmt.Line, frame.ForStmt.Column);
+
+                case FrameType.WhileLoop:
+                    return (frame.WhileStmt.Line, frame.WhileStmt.Column);
+
+                case FrameType.ForEachLoop:
+                    return (frame.ForEachStmt.Line, frame.ForEachStmt.Column);
+
+                default:
+                    if (frame.Statements != null && frame.CurrentIndex < frame.Statements.Count)
+                    {
+                        var stmt = frame.Statements[frame.CurrentIndex];
+                        return (stmt.Line, stmt.Column);
+                    }
+                    return (0, 0);
+            }
+        }
 
         private string GetStatementDescription(Statement stmt)
         {

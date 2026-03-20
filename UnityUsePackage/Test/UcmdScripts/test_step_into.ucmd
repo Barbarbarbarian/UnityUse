@@ -1,0 +1,26 @@
+// @name 测试 Step Into
+// @description 测试单步调试的 Step Into 功能
+// @category 测试
+// @param none
+
+// 测试 if 语句 step into
+var x = 10;
+if (x > 5) {
+    var a = 1;
+    var b = 2;
+    Debug.Log(a + b);
+}
+
+// 测试 for 循环 step into
+for (var i = 0; i < 3; i++) {
+    Debug.Log(i);
+}
+
+// 测试 while 循环 step into
+var j = 0;
+while (j < 2) {
+    Debug.Log(j);
+    j = j + 1;
+}
+
+Debug.Log("Step Into 测试完成");
