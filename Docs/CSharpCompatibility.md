@@ -159,3 +159,37 @@ for (var i = 0; i < 200; i++) {
 ```
 
 **C# 最佳实践**：C# 无此限制，但应注意避免在循环中创建过多对象。
+
+---
+
+## 7. null 值在条件中视为 false（行为增强）
+
+```ucmd
+GameObject go = null;
+if (go) { print("not null"); }
+// UCMD: 正常执行，条件为 false
+// C#: 正常执行（Unity 对象有 implicit operator bool）
+```
+
+**技术背景**：Unity 对象通过 `implicit operator bool` 支持 `if (obj)` 语法，编译器会自动调用该运算符。但 UCMD 作为动态类型语言，运行时没有类型信息，无法判断变量是否为 Unity 对象，因此无法触发隐式转换。
+
+**决策**：UCMD 将 `null` 直接视为 `false`，统一处理所有情况。并且这个行为的不一致在绝大多数情况下，不会带来困扰。
+
+**差异说明**：
+
+| 情况 | UCMD | C# |
+|------|------|-----|
+| `if (gameObject)` | ✅ 隐式 bool 转换 | ✅ Unity 对象支持 |
+| `if (null)` | ✅ 视为 `false` | ❌ 编译错误（非 Unity 类型） |
+| `if (destroyedObj)` | ✅ 视为 `false`（Unity "假 null"） | ✅ 视为 `false`（implicit operator） |
+
+**理由**：LLM 容易生成 `if (go)` 这样的代码。UCMD 将 `null` 视为 `false`，确保无论 `go` 是 Unity 对象还是普通对象，代码都能正常运行。
+
+**C# 最佳实践**：
+```csharp
+// 显式检查 null（推荐，适用于所有类型）
+if (go != null) { }
+
+// 隐式检查（仅适用于 Unity 对象）
+if (go) { }
+```

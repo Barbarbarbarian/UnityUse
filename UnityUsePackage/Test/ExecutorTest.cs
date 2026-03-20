@@ -117,11 +117,11 @@ namespace UnityUse.Editor.Tests {
             // UnityEngine.Object 有 implicit operator bool
 
             // 非空对象为 true
-            var result1 = _testHelper.ExecuteScript("var go = new GameObject(\"Test\"); if (go) { 1; } else { 0; };");
+            var result1 = _testHelper.ExecuteScript("var go = new GameObject(\"Test\"); if (go) { 1; } else { 0; }");
             Assert.AreEqual(1, result1);
 
             // null 为 false
-            var result2 = _testHelper.ExecuteScript("GameObject go = null; if (go) { 1; } else { 0; };");
+            var result2 = _testHelper.ExecuteScript("GameObject go = null; if (go) { 1; } else { 0; }");
             Assert.AreEqual(0, result2);
 
             // 三元表达式

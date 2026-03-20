@@ -368,7 +368,23 @@ namespace UnityUse.ScriptExecutor
                 // 找到了类型
                 if (remainingMember != null)
                 {
-                    // 有剩余成员名，返回 StaticMemberReference 供方法调用使用
+                    // 先尝试获取静态属性值
+                    var prop = resolvedType.GetProperty(remainingMember,
+                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (prop != null)
+                    {
+                        return prop.GetValue(null);
+                    }
+
+                    // 再尝试获取静态字段值
+                    var field = resolvedType.GetField(remainingMember,
+                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (field != null)
+                    {
+                        return field.GetValue(null);
+                    }
+
+                    // 不是属性或字段，返回 StaticMemberReference 供方法调用使用
                     return new StaticMemberReference(resolvedType, remainingMember);
                 }
                 // 整个路径就是类型
@@ -1025,6 +1041,12 @@ namespace UnityUse.ScriptExecutor
         protected bool RequireBool(object value, int line, int column, string context = "condition")
         {
             if (value is bool b) return b;
+
+            // null 值视为 false（与 C# 中 Unity 对象的隐式 bool 转换行为一致）
+            if (value == null)
+            {
+                return false;
+            }
 
             // 支持 Unity 对象的隐式 bool 转换
             // UnityEngine.Object 有 implicit operator bool，会检查对象是否存在

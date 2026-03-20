@@ -425,6 +425,7 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
    - 匿名对象内部实现为 `Dictionary<string, object>`，支持索引器访问和动态添加键
    - 编辑器模式下自动添加 Undo 支持（Destroy、AddComponent、属性赋值）
    - 使用 SerializedObject 访问 `[SerializeField]` 私有字段
+   - `null` 值在条件中视为 `false`（`if (go)` 对 null 不报错）
 
 **理由：**
 - LLM 已有 C# 知识，无需额外学习

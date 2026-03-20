@@ -650,7 +650,7 @@ workflow()
 |--------|------|
 | `basic` | 基础语法（变量、运算符、成员访问等） |
 | `types` | 数据类型（基本类型、数组、Unity 类型） |
-| `control` | 控制流（条件语句、循环） |
+| `control` | 控制流（条件语句、循环） 
 | `builtin` | 内置功能（内置变量、内置函数、常用 Unity API） |
 | `proputils` | PropUtils 属性工具（序列化字段访问） |
 | `safety` | 安全限制（禁止的操作、语言限制） |
