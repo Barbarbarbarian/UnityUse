@@ -1,17 +1,17 @@
-﻿using NUnit.Framework;
+using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Ast;
 
 namespace UnityUse.Editor.Tests {
-	/// <summary>
-	/// Executor 测试套件
-	/// 测试执行器功能
-	/// </summary>
-	[TestFixture]
-	public class ExecutorTests {
-		private readonly TestHelper _testHelper = new TestHelper();
+    /// <summary>
+    /// Executor 核心测试
+    /// 包含基本表达式、控制流、变量、匿名对象等测试
+    /// </summary>
+    [TestFixture]
+    public class ExecutorTests {
+        private readonly TestHelper _testHelper = new TestHelper();
 
-		#region Executor Tests
+        #region Basic Expression Tests
 
         [Test]
         public void Executor_Evaluates_Arithmetic()
@@ -74,6 +74,10 @@ namespace UnityUse.Editor.Tests {
             Assert.AreEqual("hello world", result);
         }
 
+        #endregion
+
+        #region Variable Tests
+
         [Test]
         public void Executor_Evaluates_Variables()
         {
@@ -100,6 +104,10 @@ namespace UnityUse.Editor.Tests {
             Assert.AreEqual(6, result2, "Pre-increment returns new value");
         }
 
+        #endregion
+
+        #region Control Flow Tests
+
         [Test]
         public void Executor_Evaluates_If_Statement()
         {
@@ -108,6 +116,44 @@ namespace UnityUse.Editor.Tests {
 
             var result2 = _testHelper.ExecuteScript("var x = 0; if (false) { x = 1; } else { x = 2; } x;");
             Assert.AreEqual(2, result2);
+        }
+
+        [Test]
+        public void Executor_Evaluates_For_Loop()
+        {
+            var result = _testHelper.ExecuteScript("var sum = 0; for (var i = 1; i <= 5; i++) { sum = sum + i; } sum;");
+            Assert.AreEqual(15, result); // 1+2+3+4+5 = 15
+        }
+
+        [Test]
+        public void Executor_Evaluates_While_Loop()
+        {
+            var result = _testHelper.ExecuteScript("var i = 0; var sum = 0; while (i < 5) { sum = sum + i; i++; } sum;");
+            Assert.AreEqual(10, result); // 0+1+2+3+4 = 10
+        }
+
+        [Test]
+        public void Executor_Foreach_Over_Array()
+        {
+            var result = _testHelper.ExecuteScript("var sum = 0; foreach (var n in new[] { 1, 2, 3, 4, 5 }) { sum = sum + n; } sum;");
+            Assert.AreEqual(15, result);
+        }
+
+        #endregion
+
+        #region Unity Object Tests
+
+        [Test]
+        public void Executor_Evaluates_New_Expression()
+        {
+            var result = _testHelper.ExecuteScript("new Vector3(1, 2, 3);");
+            Assert.IsNotNull(result);
+
+            var vec = result as UnityEngine.Vector3?;
+            Assert.IsTrue(vec.HasValue);
+            Assert.AreEqual(1f, vec.Value.x, 0.001f);
+            Assert.AreEqual(2f, vec.Value.y, 0.001f);
+            Assert.AreEqual(3f, vec.Value.z, 0.001f);
         }
 
         [Test]
@@ -133,32 +179,9 @@ namespace UnityUse.Editor.Tests {
             Assert.AreEqual(true, result4);
         }
 
-        [Test]
-        public void Executor_Evaluates_For_Loop()
-        {
-            var result = _testHelper.ExecuteScript("var sum = 0; for (var i = 1; i <= 5; i++) { sum = sum + i; } sum;");
-            Assert.AreEqual(15, result); // 1+2+3+4+5 = 15
-        }
+        #endregion
 
-        [Test]
-        public void Executor_Evaluates_While_Loop()
-        {
-            var result = _testHelper.ExecuteScript("var i = 0; var sum = 0; while (i < 5) { sum = sum + i; i++; } sum;");
-            Assert.AreEqual(10, result); // 0+1+2+3+4 = 10
-        }
-
-        [Test]
-        public void Executor_Evaluates_New_Expression()
-        {
-            var result = _testHelper.ExecuteScript("new Vector3(1, 2, 3);");
-            Assert.IsNotNull(result);
-
-            var vec = result as UnityEngine.Vector3?;
-            Assert.IsTrue(vec.HasValue);
-            Assert.AreEqual(1f, vec.Value.x, 0.001f);
-            Assert.AreEqual(2f, vec.Value.y, 0.001f);
-            Assert.AreEqual(3f, vec.Value.z, 0.001f);
-        }
+        #region Array Tests
 
         [Test]
         public void Executor_Evaluates_Implicitly_Typed_Array()
@@ -221,12 +244,9 @@ namespace UnityUse.Editor.Tests {
             Assert.AreEqual(1f, vec2.y, 0.001f);
         }
 
-        [Test]
-        public void Executor_Foreach_Over_Array()
-        {
-            var result = _testHelper.ExecuteScript("var sum = 0; foreach (var n in new[] { 1, 2, 3, 4, 5 }) { sum = sum + n; } sum;");
-            Assert.AreEqual(15, result);
-        }
+        #endregion
+
+        #region As Expression Tests
 
         [Test]
         public void Executor_Evaluates_As_Expression_With_Vector3()
@@ -256,7 +276,11 @@ namespace UnityUse.Editor.Tests {
             var result = _testHelper.ExecuteScript("null as GameObject;");
             Assert.IsNull(result);
         }
-        
+
+        #endregion
+
+        #region Anonymous Object Tests
+
         [Test]
         public void Executor_Evaluates_Empty_Anonymous_Object()
         {
@@ -365,269 +389,5 @@ namespace UnityUse.Editor.Tests {
         }
 
         #endregion
-        
-        #region Method Overload Tests
-
-        [Test]
-        public void Executor_StaticMethod_NoArgs_Overload()
-        {
-            // 测试无参数重载方法（如 AssetDatabase.Refresh()）
-            // 由于这是运行时测试，我们用 Mathf.CeilToInt 来测试
-            // Mathf.CeilToInt 有多个重载: float, double
-            var result = _testHelper.ExecuteScript("Mathf.CeilToInt(3.2);");
-            Assert.AreEqual(4, result);
-        }
-
-        [Test]
-        public void Executor_StaticMethod_Int_Float_Overload()
-        {
-            // 测试 int 和 float 重载
-            // Mathf.Max 有多个重载: (int, int), (float, float)
-            var result1 = _testHelper.ExecuteScript("Mathf.Max(1, 2);");
-            Assert.AreEqual(2, result1);
-
-            var result2 = _testHelper.ExecuteScript("Mathf.Max(1.5, 2.5);");
-            Assert.AreEqual(2.5f, (float)result2, 0.001f);
-        }
-
-        [Test]
-        public void Executor_StaticMethod_Generic_Overload()
-        {
-            // 测试泛型方法
-            var result = _testHelper.ExecuteScript("new Vector3(1, 2, 3);");
-            Assert.IsNotNull(result);
-
-            var vec = (UnityEngine.Vector3)result;
-            Assert.AreEqual(1f, vec.x, 0.001f);
-            Assert.AreEqual(2f, vec.y, 0.001f);
-            Assert.AreEqual(3f, vec.z, 0.001f);
-        }
-
-        [Test]
-        public void Executor_StaticMethod_MultipleOverloads()
-        {
-            // Mathf.Min 有多个重载
-            var result1 = _testHelper.ExecuteScript("Mathf.Min(5, 3);");
-            Assert.AreEqual(3, result1);
-
-            var result2 = _testHelper.ExecuteScript("Mathf.Min(5.0, 3.0);");
-            Assert.AreEqual(3.0f, (float)result2, 0.001f);
-        }
-
-        [Test]
-        public void Executor_StaticMethod_ParamsArray()
-        {
-            // 测试可变参数方法 - string.Format 有多个重载
-            var result = _testHelper.ExecuteScript("string.Format(\"{0} + {1} = {2}\", 1, 2, 3);");
-            Assert.AreEqual("1 + 2 = 3", result);
-        }
-
-        [Test]
-        public void Executor_StaticMethod_WithDefaultParameters()
-        {
-            // 测试带默认参数的方法
-            // Vector3 构造函数有默认参数
-            var result = _testHelper.ExecuteScript("new Vector3(5);");
-            var vec = (UnityEngine.Vector3)result;
-            Assert.AreEqual(5f, vec.x, 0.001f);
-            Assert.AreEqual(0f, vec.y, 0.001f);
-            Assert.AreEqual(0f, vec.z, 0.001f);
-        }
-
-        #endregion
-
-        #region Fully Qualified Type Name Tests
-
-        [Test]
-        public void Executor_FullyQualifiedTypeName_ShortName_Vector3()
-        {
-            // 测试短类型名创建对象
-            var result = _testHelper.ExecuteScript("new Vector3(1, 2, 3);");
-            Assert.IsNotNull(result);
-            var vec = (UnityEngine.Vector3)result;
-            Assert.AreEqual(1f, vec.x, 0.001f);
-            Assert.AreEqual(2f, vec.y, 0.001f);
-            Assert.AreEqual(3f, vec.z, 0.001f);
-        }
-
-        [Test]
-        public void Executor_FullyQualifiedTypeName_FullPath_Vector3()
-        {
-            // 测试完全限定类型名创建对象
-            var result = _testHelper.ExecuteScript("new UnityEngine.Vector3(1, 2, 3);");
-            Assert.IsNotNull(result);
-            var vec = (UnityEngine.Vector3)result;
-            Assert.AreEqual(1f, vec.x, 0.001f);
-            Assert.AreEqual(2f, vec.y, 0.001f);
-            Assert.AreEqual(3f, vec.z, 0.001f);
-        }
-
-        [Test]
-        public void Executor_FullyQualifiedTypeName_SceneManager_ShortName()
-        {
-            // 测试 SceneManager 短名称解析为 TypeReference
-            var result = _testHelper.ExecuteScript("SceneManager;");
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOf<UnityUse.ScriptExecutor.TypeReference>(result);
-            var typeRef = (UnityUse.ScriptExecutor.TypeReference)result;
-            Assert.AreEqual(typeof(UnityEngine.SceneManagement.SceneManager), typeRef.Type);
-        }
-
-        [Test]
-        public void Executor_FullyQualifiedTypeName_SceneManager_FullPath()
-        {
-            // 测试完全限定类型名解析为 TypeReference
-            var result = _testHelper.ExecuteScript("UnityEngine.SceneManagement.SceneManager;");
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOf<UnityUse.ScriptExecutor.TypeReference>(result);
-            var typeRef = (UnityUse.ScriptExecutor.TypeReference)result;
-            Assert.AreEqual(typeof(UnityEngine.SceneManagement.SceneManager), typeRef.Type);
-        }
-
-        #endregion
-
-        #region Using Statement Tests
-
-        [Test]
-        public void Executor_UsingStatement_ShortName()
-        {
-            // 测试 using 导入命名空间后使用短名称
-            var result = _testHelper.ExecuteScript(@"
-using UnityEngine.SceneManagement;
-SceneManager;
-");
-            Assert.IsNotNull(result);
-            Assert.IsInstanceOf<UnityUse.ScriptExecutor.TypeReference>(result);
-            var typeRef = (UnityUse.ScriptExecutor.TypeReference)result;
-            Assert.AreEqual(typeof(UnityEngine.SceneManagement.SceneManager), typeRef.Type);
-        }
-
-        [Test]
-        public void Executor_UsingStatement_CreateObject()
-        {
-            // 测试 using 后创建对象（假设已导入命名空间）
-            var result = _testHelper.ExecuteScript(@"
-using UnityEngine;
-new Vector3(1, 2, 3);
-");
-            Assert.IsNotNull(result);
-            var vec = (UnityEngine.Vector3)result;
-            Assert.AreEqual(1f, vec.x, 0.001f);
-            Assert.AreEqual(2f, vec.y, 0.001f);
-            Assert.AreEqual(3f, vec.z, 0.001f);
-        }
-
-        #endregion
-
-        #region Collection Property Tests
-
-        [Test]
-        public void Executor_List_Length_Property()
-        {
-            // 测试 List 的 Length 属性（作为 Count 的别名）
-            var result = _testHelper.ExecuteScript("var a = new[] { 1, 2, 3 }; a.Length;");
-            Assert.AreEqual(3, result);
-        }
-
-        [Test]
-        public void Executor_List_Count_Property()
-        {
-            // 测试 List 的 Count 属性
-            var result = _testHelper.ExecuteScript("var a = new[] { 1, 2, 3 }; a.Count;");
-            Assert.AreEqual(3, result);
-        }
-
-        [Test]
-        public void Executor_EmptyList_Length_Property()
-        {
-            // 测试空 List 的 Length 属性
-            var result = _testHelper.ExecuteScript("var a = new[] { }; a.Length;");
-            Assert.AreEqual(0, result);
-        }
-
-        [Test]
-        public void Executor_List_Length_InExpression()
-        {
-            // 测试在表达式中使用 Length
-            var result = _testHelper.ExecuteScript("var a = new[] { 1, 2, 3, 4, 5 }; a.Length * 2;");
-            Assert.AreEqual(10, result);
-        }
-
-        [Test]
-        public void Executor_List_Length_InCondition()
-        {
-            // 测试在条件中使用 Length（使用三元表达式返回值）
-            var result = _testHelper.ExecuteScript("var a = new[] { 1, 2 }; a.Length > 0 ? 1 : 0;");
-            Assert.AreEqual(1, result);
-        }
-
-        #endregion
-
-        #region Variable Member Access Tests
-
-        [Test]
-        public void Executor_VariableMemberAccess_NotConfusedWithType()
-        {
-            // 测试变量成员访问不会被误解析为类型名
-            // "Length" 也是一个类型 (UnityEngine.UIElements.Length)
-            // 但这里应该解析为变量的属性
-            var result = _testHelper.ExecuteScript("var items = new[] { 1, 2, 3 }; items.Length;");
-            Assert.AreEqual(3, result);
-            Assert.IsNotInstanceOf<UnityUse.ScriptExecutor.TypeReference>(result);
-        }
-
-        [Test]
-        public void Executor_VariableMemberAccess_Chained()
-        {
-            // 测试链式成员访问（字典用索引器语法）
-            var result = _testHelper.ExecuteScript("var obj = new { data = new[] { 1, 2, 3 } }; obj[\"data\"].Length;");
-            Assert.AreEqual(3, result);
-        }
-
-        #endregion
-
-        #region Generic Type Instantiation Tests
-
-        [Test]
-        public void Executor_GenericType_List_String()
-        {
-            // 测试 List<string> 实例化
-            var result = _testHelper.ExecuteScript("var list = new List<string>(); list.Add(\"hello\"); list.Add(\"world\"); list.Count;");
-            Assert.AreEqual(2, result);
-        }
-
-        [Test]
-        public void Executor_GenericType_List_Int()
-        {
-            // 测试 List<int> 实例化
-            var result = _testHelper.ExecuteScript("var list = new List<int>(); list.Add(10); list.Add(20); list.Add(30); list.Count;");
-            Assert.AreEqual(3, result);
-        }
-
-        [Test]
-        public void Executor_GenericType_Dictionary()
-        {
-            // 测试 Dictionary<string, int> 实例化
-            var result = _testHelper.ExecuteScript("var dict = new Dictionary<string, int>(); dict[\"one\"] = 1; dict[\"two\"] = 2; dict.Count;");
-            Assert.AreEqual(2, result);
-        }
-
-        [Test]
-        public void Executor_GenericType_List_WithCapacity()
-        {
-            // 测试带构造参数的 List 实例化
-            var result = _testHelper.ExecuteScript("var list = new List<string>(10); list.Add(\"test\"); list.Count;");
-            Assert.AreEqual(1, result);
-        }
-
-        [Test]
-        public void Executor_GenericType_FullName()
-        {
-            // 测试使用完全限定名实例化
-            var result = _testHelper.ExecuteScript("var list = new System.Collections.Generic.List<string>(); list.Add(\"a\"); list.Count;");
-            Assert.AreEqual(1, result);
-        }
-
-        #endregion
-	}
+    }
 }

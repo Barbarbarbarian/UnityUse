@@ -398,7 +398,8 @@ namespace UnityUse.ScriptExecutor
 
             if (target == null)
             {
-                return null;
+                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                    $"Null reference: Cannot access member '{memberAccess.MemberName}' on a null object");
             }
 
             // 类型引用（静态成员访问）
@@ -594,15 +595,6 @@ namespace UnityUse.ScriptExecutor
                 return list[idx];
             }
 
-            // 字典索引
-            if (target is IDictionary dict)
-            {
-                if (!dict.Contains(index))
-                    throw new ScriptRuntimeException(indexer.Line, indexer.Column,
-                        $"The given key '{index}' was not present in the dictionary");
-                return dict[index];
-            }
-
             // 字符串索引
             if (target is string str && index is int strIdx)
             {
@@ -610,6 +602,12 @@ namespace UnityUse.ScriptExecutor
                     throw new ScriptRuntimeException(indexer.Line, indexer.Column,
                         $"Index was outside the bounds of the string: {strIdx}");
                 return str[strIdx].ToString();
+            }
+
+            // 字典索引
+            if (target is IDictionary dict)
+            {
+                return dict[index];
             }
 
             return null;
@@ -672,9 +670,9 @@ namespace UnityUse.ScriptExecutor
                         {
                             list[idx] = value;
                         }
-                        else if (listObj is IDictionary dict && indexObj is string key)
+                        else if (listObj is IDictionary dict)
                         {
-                            dict[key] = value;
+                            dict[indexObj] = value;
                         }
                     }
                     break;
