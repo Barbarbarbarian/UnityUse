@@ -100,8 +100,13 @@ namespace UnityUse.ScriptExecutor
         {
             string typeName = "";
 
-            // 第一个标识符
+            // 第一个标识符或类型关键字 (int, float, string, bool)
             if (Check(TokenType.Identifier))
+            {
+                typeName = Advance().Value;
+            }
+            else if (Check(TokenType.Int) || Check(TokenType.Float) ||
+                     Check(TokenType.StringKeyword) || Check(TokenType.Bool))
             {
                 typeName = Advance().Value;
             }

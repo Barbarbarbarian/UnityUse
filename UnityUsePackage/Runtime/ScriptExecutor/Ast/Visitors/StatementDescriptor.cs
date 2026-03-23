@@ -1,0 +1,62 @@
+namespace UnityUse.ScriptExecutor.Ast.Visitors
+{
+    /// <summary>
+    /// 语句描述器
+    /// <para>
+    /// 将语句转换为简短的描述文本，用于调试和日志输出。
+    /// 实现为单例模式，通过 <see cref="Describe"/> 方法使用。
+    /// </para>
+    /// </summary>
+    public class StatementDescriptor : IStatementVisitor<string>
+    {
+        /// <summary>
+        /// 单例实例
+        /// </summary>
+        public static readonly StatementDescriptor Instance = new();
+
+        private StatementDescriptor() { }
+
+        /// <summary>
+        /// 描述语句
+        /// </summary>
+        /// <param name="stmt">要描述的语句</param>
+        /// <returns>语句的简短描述</returns>
+        public static string Describe(Statement stmt) => stmt.Accept(Instance);
+
+        public string VisitVarDeclaration(VarDeclaration stmt)
+            => $"var {stmt.Name} = ...";
+
+        public string VisitExpressionStatement(ExpressionStatement stmt)
+            => "expression";
+
+        public string VisitAssignment(Assignment stmt)
+            => "assignment";
+
+        public string VisitIf(IfStatement stmt)
+            => $"if ({stmt.Condition})";
+
+        public string VisitFor(ForStatement stmt)
+            => "for loop";
+
+        public string VisitForEach(ForEachStatement stmt)
+            => $"foreach ({stmt.VariableName})";
+
+        public string VisitWhile(WhileStatement stmt)
+            => $"while ({stmt.Condition})";
+
+        public string VisitBlock(BlockStatement stmt)
+            => $"block ({stmt.Statements.Count} statements)";
+
+        public string VisitBreak(BreakStatement stmt)
+            => "break";
+
+        public string VisitContinue(ContinueStatement stmt)
+            => "continue";
+
+        public string VisitReturn(ReturnStatement stmt)
+            => stmt.Value != null ? "return ..." : "return";
+
+        public string VisitUsing(UsingStatement stmt)
+            => $"using {stmt.Namespace}";
+    }
+}

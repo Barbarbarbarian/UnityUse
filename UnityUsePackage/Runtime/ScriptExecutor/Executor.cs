@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityUse.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Ast.Visitors;
 using UnityUse.ScriptExecutor.Models;
 
 namespace UnityUse.ScriptExecutor
@@ -221,22 +222,7 @@ namespace UnityUse.ScriptExecutor
 
         private string GetStatementDescription(Statement stmt)
         {
-            return stmt switch
-            {
-                VarDeclaration v => $"var {v.Name} = ...",
-                Assignment a => "assignment",
-                ExpressionStatement e => "expression",
-                IfStatement i => $"if ({i.Condition})",
-                ForStatement f => "for loop",
-                ForEachStatement fe => $"foreach ({fe.VariableName})",
-                WhileStatement w => $"while ({w.Condition})",
-                BlockStatement b => $"block ({b.Statements.Count} statements)",
-                BreakStatement => "break",
-                ContinueStatement => "continue",
-                ReturnStatement r => r.Value != null ? "return ..." : "return",
-                UsingStatement u => $"using {u.Namespace}",
-                _ => stmt.GetType().Name
-            };
+            return StatementDescriptor.Describe(stmt);
         }
 
         #endregion

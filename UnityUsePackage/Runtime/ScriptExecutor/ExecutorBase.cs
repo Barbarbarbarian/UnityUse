@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityUse.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Ast.Visitors;
 using UnityUse.ScriptExecutor.Models;
 
 namespace UnityUse.ScriptExecutor
@@ -40,7 +41,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 执行器基类 - 包含共享的表达式求值和辅助方法
     /// </summary>
-    public abstract class ExecutorBase
+    public abstract class ExecutorBase : IExpressionVisitor<object>
     {
         /// <summary>
         /// 受保护的执行上下文
@@ -50,63 +51,46 @@ namespace UnityUse.ScriptExecutor
         #region Expression Evaluation
 
         /// <summary>
-        /// 评估表达式
+        /// 评估表达式（使用 Visitor 模式）
         /// </summary>
         protected object EvaluateExpression(Expression expr)
         {
-            if (expr == null) return null;
-
-            switch (expr)
-            {
-                case LiteralExpression literal:
-                    return literal.Value;
-
-                case IdentifierExpression ident:
-                    return ResolveIdentifier(ident);
-
-                case BinaryExpression binary:
-                    return EvaluateBinaryExpression(binary);
-
-                case UnaryExpression unary:
-                    return EvaluateUnaryExpression(unary);
-
-                case IncrementExpression increment:
-                    return EvaluateIncrementExpression(increment);
-
-                case MemberAccessExpression memberAccess:
-                    return EvaluateMemberAccess(memberAccess);
-
-                case MethodCallExpression methodCall:
-                    return EvaluateMethodCall(methodCall);
-
-                case NewObjectExpression newObj:
-                    return EvaluateNewObject(newObj);
-
-                case IndexerExpression indexer:
-                    return EvaluateIndexer(indexer);
-
-                case ParenthesizedExpression paren:
-                    return EvaluateExpression(paren.Expression);
-
-                case ConditionalExpression conditional:
-                    return EvaluateConditionalExpression(conditional);
-
-                case AsExpression asExpr:
-                    return EvaluateAsExpression(asExpr);
-
-                case ArrayLiteralExpression arrayLiteral:
-                    return EvaluateArrayLiteral(arrayLiteral);
-
-                case InterpolatedStringExpression interpolated:
-                    return EvaluateInterpolatedString(interpolated);
-
-                case ObjectLiteralExpression objectLiteral:
-                    return EvaluateObjectLiteral(objectLiteral);
-
-                default:
-                    return null;
-            }
+            return expr?.Accept(this);
         }
+
+        #region IExpressionVisitor Implementation
+
+        public object VisitLiteral(LiteralExpression expr) => expr.Value;
+
+        public object VisitIdentifier(IdentifierExpression expr) => ResolveIdentifier(expr);
+
+        public object VisitBinary(BinaryExpression expr) => EvaluateBinaryExpression(expr);
+
+        public object VisitUnary(UnaryExpression expr) => EvaluateUnaryExpression(expr);
+
+        public object VisitIncrement(IncrementExpression expr) => EvaluateIncrementExpression(expr);
+
+        public object VisitMemberAccess(MemberAccessExpression expr) => EvaluateMemberAccess(expr);
+
+        public object VisitMethodCall(MethodCallExpression expr) => EvaluateMethodCall(expr);
+
+        public object VisitNewObject(NewObjectExpression expr) => EvaluateNewObject(expr);
+
+        public object VisitIndexer(IndexerExpression expr) => EvaluateIndexer(expr);
+
+        public object VisitParenthesized(ParenthesizedExpression expr) => EvaluateExpression(expr.Expression);
+
+        public object VisitConditional(ConditionalExpression expr) => EvaluateConditionalExpression(expr);
+
+        public object VisitAs(AsExpression expr) => EvaluateAsExpression(expr);
+
+        public object VisitArrayLiteral(ArrayLiteralExpression expr) => EvaluateArrayLiteral(expr);
+
+        public object VisitInterpolatedString(InterpolatedStringExpression expr) => EvaluateInterpolatedString(expr);
+
+        public object VisitObjectLiteral(ObjectLiteralExpression expr) => EvaluateObjectLiteral(expr);
+
+        #endregion
 
         protected object ResolveIdentifier(IdentifierExpression ident)
         {
