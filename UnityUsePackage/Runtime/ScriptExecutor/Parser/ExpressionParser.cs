@@ -11,7 +11,30 @@ namespace UnityUse.ScriptExecutor
 
         private Expression ParseExpression()
         {
-            return ParseConditionalExpression();
+            return ParseAssignmentExpression();
+        }
+
+        /// <summary>
+        /// 解析赋值表达式 (a = b)
+        /// <para>赋值表达式是右结合的：a = b = c 解析为 a = (b = c)</para>
+        /// </summary>
+        private Expression ParseAssignmentExpression()
+        {
+            var expr = ParseConditionalExpression();
+
+            if (Match(TokenType.Equal))
+            {
+                var value = ParseAssignmentExpression(); // 右结合，递归调用
+                return new AssignmentExpression
+                {
+                    Line = expr.Line,
+                    Column = expr.Column,
+                    Target = expr,
+                    Value = value
+                };
+            }
+
+            return expr;
         }
 
         /// <summary>

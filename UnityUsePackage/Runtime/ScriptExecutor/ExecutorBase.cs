@@ -90,6 +90,13 @@ namespace UnityUse.ScriptExecutor
 
         public object VisitObjectLiteral(ObjectLiteralExpression expr) => EvaluateObjectLiteral(expr);
 
+        public object VisitAssignment(AssignmentExpression expr)
+        {
+            var value = EvaluateExpression(expr.Value);
+            AssignValue(expr.Target, value);
+            return value;
+        }
+
         #endregion
 
         protected object ResolveIdentifier(IdentifierExpression ident)
