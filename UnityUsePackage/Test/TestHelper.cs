@@ -1,5 +1,7 @@
-﻿using NUnit.Framework;
+﻿using System;
+using NUnit.Framework;
 using UnityUse.ScriptExecutor;
+using UnityUse.ScriptExecutor.Models;
 
 namespace UnityUse.Editor.Tests {
 	public class TestHelper {
@@ -11,8 +13,13 @@ namespace UnityUse.Editor.Tests {
 			var program = parser.Parse();
 			var executor = new Executor();
 			var result = executor.Execute(program);
-
-			Assert.IsTrue(result.success, $"Script execution failed: {result.error?.message}");
+			if (!result.success) {
+				ScriptError error = result.error;
+				if (error == null) {
+					throw new Exception("Script Have Errors but not Has ScriptError Object in the result.");
+				}
+				throw new ScriptRuntimeException(error.line,  error.column, error.message);
+			}
 			return result.result?.return_value;
 		}
 	}
