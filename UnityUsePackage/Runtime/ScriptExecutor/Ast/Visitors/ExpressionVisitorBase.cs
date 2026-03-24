@@ -22,6 +22,7 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         public virtual TResult VisitParenthesized(ParenthesizedExpression expr) => default;
         public virtual TResult VisitConditional(ConditionalExpression expr) => default;
         public virtual TResult VisitAs(AsExpression expr) => default;
+        public virtual TResult VisitCast(CastExpression expr) => default;
         public virtual TResult VisitArrayLiteral(ArrayLiteralExpression expr) => default;
         public virtual TResult VisitInterpolatedString(InterpolatedStringExpression expr) => default;
         public virtual TResult VisitObjectLiteral(ObjectLiteralExpression expr) => default;

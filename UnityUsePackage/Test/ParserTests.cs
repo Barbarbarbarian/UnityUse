@@ -870,5 +870,170 @@ Transform t = go.transform;";
         }
 
         #endregion
+
+        #region Cast Expression Tests
+
+        [Test]
+        public void Parser_Parses_Cast_Expression()
+        {
+            // 基本类型转换 (int)floatVar
+            var parser = new Parser(new Lexer("(int)3.14f;").Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            Assert.IsNotNull(exprStmt);
+
+            var castExpr = exprStmt.Expression as CastExpression;
+            Assert.IsNotNull(castExpr, "Should parse as CastExpression");
+            Assert.AreEqual("int", castExpr.TypeName);
+
+            var literal = castExpr.Expression as LiteralExpression;
+            Assert.IsNotNull(literal);
+            Assert.AreEqual(3.14f, literal.Value);
+        }
+
+        [Test]
+        public void Parser_Parses_Cast_Expression_With_Variable()
+        {
+            // 带变量的类型转换
+            var parser = new Parser(new Lexer("(int)myFloat;").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var castExpr = exprStmt.Expression as CastExpression;
+
+            Assert.IsNotNull(castExpr, "Should parse as CastExpression");
+            Assert.AreEqual("int", castExpr.TypeName);
+
+            var ident = castExpr.Expression as IdentifierExpression;
+            Assert.IsNotNull(ident);
+            Assert.AreEqual("myFloat", ident.Name);
+        }
+
+        [Test]
+        public void Parser_Parses_Cast_Expression_With_Type_Keyword()
+        {
+            // 使用类型关键字 (float)intValue
+            var parser = new Parser(new Lexer("(float)intValue;").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var castExpr = exprStmt.Expression as CastExpression;
+
+            Assert.IsNotNull(castExpr, "Should parse as CastExpression");
+            Assert.AreEqual("float", castExpr.TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_Cast_Expression_Nested()
+        {
+            // 嵌套类型转换 (int)(float)value
+            var parser = new Parser(new Lexer("(int)(float)3.14;").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var outerCast = exprStmt.Expression as CastExpression;
+
+            Assert.IsNotNull(outerCast, "Outer should be CastExpression");
+            Assert.AreEqual("int", outerCast.TypeName);
+
+            var innerCast = outerCast.Expression as CastExpression;
+            Assert.IsNotNull(innerCast, "Inner should be CastExpression");
+            Assert.AreEqual("float", innerCast.TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_Cast_Expression_With_Complex_Expression()
+        {
+            // 复杂表达式类型转换 (int)(1.5 + 2.5)
+            var parser = new Parser(new Lexer("(int)(1.5 + 2.5);").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var castExpr = exprStmt.Expression as CastExpression;
+
+            Assert.IsNotNull(castExpr, "Should parse as CastExpression");
+            Assert.AreEqual("int", castExpr.TypeName);
+
+            var binary = castExpr.Expression as BinaryExpression;
+            Assert.IsNotNull(binary, "Inner should be BinaryExpression");
+        }
+
+        [Test]
+        public void Parser_Parses_Cast_Expression_With_Generic_Type()
+        {
+            // 泛型类型转换 (List<int>)obj
+            var parser = new Parser(new Lexer("(List<int>)obj;").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var castExpr = exprStmt.Expression as CastExpression;
+
+            Assert.IsNotNull(castExpr, "Should parse as CastExpression");
+            Assert.AreEqual("List<int>", castExpr.TypeName);
+        }
+
+        [Test]
+        public void Parser_Distinguishes_Cast_From_Parenthesized()
+        {
+            // 区分括号表达式和类型转换
+            // (a + b) * c 应该是括号表达式
+            var parser = new Parser(new Lexer("(a + b) * c;").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var binary = exprStmt.Expression as BinaryExpression;
+
+            Assert.IsNotNull(binary, "Should parse as BinaryExpression");
+            Assert.AreEqual(TokenType.Asterisk, binary.Operator);
+
+            // 左边应该是括号表达式
+            var paren = binary.Left as ParenthesizedExpression;
+            Assert.IsNotNull(paren, "Left should be ParenthesizedExpression");
+        }
+
+        [Test]
+        public void Parser_Parses_Cast_Then_Member_Access()
+        {
+            // 类型转换后成员访问 ((Component)obj).gameObject
+            var parser = new Parser(new Lexer("((Component)obj).gameObject;").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var memberAccess = exprStmt.Expression as MemberAccessExpression;
+
+            Assert.IsNotNull(memberAccess, "Should parse as MemberAccessExpression");
+            Assert.AreEqual("gameObject", memberAccess.MemberName);
+
+            var paren = memberAccess.Target as ParenthesizedExpression;
+            Assert.IsNotNull(paren);
+
+            var castExpr = paren.Expression as CastExpression;
+            Assert.IsNotNull(castExpr, "Inner should be CastExpression");
+            Assert.AreEqual("Component", castExpr.TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_Cast_And_As_Precedence()
+        {
+            // 类型转换和 as 的优先级测试
+            // (int)obj as float 应该解析为 ((int)obj) as float
+            var parser = new Parser(new Lexer("(int)obj as float;").Tokenize());
+            var program = parser.Parse();
+
+            var exprStmt = program.Statements[0] as ExpressionStatement;
+            var asExpr = exprStmt.Expression as AsExpression;
+
+            Assert.IsNotNull(asExpr, "Should parse as AsExpression");
+            Assert.AreEqual("float", asExpr.TypeName);
+
+            var castExpr = asExpr.Expression as CastExpression;
+            Assert.IsNotNull(castExpr, "Inner should be CastExpression");
+            Assert.AreEqual("int", castExpr.TypeName);
+        }
+
+        #endregion
     }
 }

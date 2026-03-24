@@ -18,6 +18,7 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         TResult VisitParenthesized(ParenthesizedExpression expr);
         TResult VisitConditional(ConditionalExpression expr);
         TResult VisitAs(AsExpression expr);
+        TResult VisitCast(CastExpression expr);
         TResult VisitArrayLiteral(ArrayLiteralExpression expr);
         TResult VisitInterpolatedString(InterpolatedStringExpression expr);
         TResult VisitObjectLiteral(ObjectLiteralExpression expr);

@@ -509,9 +509,16 @@ namespace UnityUse.ScriptExecutor
                 return ParseNewExpression();
             }
 
-            // 括号表达式
+            // 括号表达式或类型转换 (Type)expr
             if (Match(TokenType.LeftParen))
             {
+                // 尝试解析为类型转换 (Type)expr
+                if (TryParseCastExpression(out var castExpr))
+                {
+                    return castExpr;
+                }
+
+                // 回退到普通括号表达式
                 var expr = ParseExpression();
                 if (!Match(TokenType.RightParen))
                 {
@@ -842,6 +849,168 @@ namespace UnityUse.ScriptExecutor
             arrayExpr.Elements.AddRange(elements);
 
             return arrayExpr;
+        }
+
+        /// <summary>
+        /// 尝试解析类型转换表达式 (Type)expr
+        /// <para>
+        /// 需要区分：
+        /// - (expression) - 括号表达式
+        /// - (Type)expression - 类型转换
+        /// </para>
+        /// <para>
+        /// 判断策略：
+        /// 1. 检查 ( 后是否是类型名（标识符或类型关键字）
+        /// 2. 如果是，检查后面是否紧跟着 )
+        /// 3. 如果是，检查 ) 后是否是有效的表达式起始 token
+        /// 4. 如果都满足，则为类型转换；否则为括号表达式
+        /// </para>
+        /// </summary>
+        private bool TryParseCastExpression(out CastExpression castExpr)
+        {
+            castExpr = null;
+            int savedCurrent = _current;
+            int line = Previous().Line;
+            int column = Previous().Column;
+
+            // 检查是否是类型名（标识符或类型关键字）
+            if (!IsTypeNameStart())
+            {
+                return false;
+            }
+
+            // 解析类型名
+            string typeName = ParseCastTypeName();
+            if (string.IsNullOrEmpty(typeName))
+            {
+                _current = savedCurrent;
+                return false;
+            }
+
+            // 检查是否紧跟着 )
+            if (!Check(TokenType.RightParen))
+            {
+                _current = savedCurrent;
+                return false;
+            }
+
+            Advance(); // 消费 )
+
+            // 检查 ) 后是否是有效的表达式起始 token
+            if (!IsExpressionStart())
+            {
+                _current = savedCurrent;
+                return false;
+            }
+
+            // 解析目标表达式（使用一元表达式以支持嵌套类型转换）
+            var expr = ParseUnaryExpression();
+
+            castExpr = new CastExpression
+            {
+                Line = line,
+                Column = column,
+                TypeName = typeName,
+                Expression = expr
+            };
+            return true;
+        }
+
+        /// <summary>
+        /// 检查当前 token 是否是类型名的起始（标识符或类型关键字）
+        /// </summary>
+        private bool IsTypeNameStart()
+        {
+            return Check(TokenType.Identifier) ||
+                   Check(TokenType.Int) ||
+                   Check(TokenType.Float) ||
+                   Check(TokenType.StringKeyword) ||
+                   Check(TokenType.Bool);
+        }
+
+        /// <summary>
+        /// 解析类型转换中的类型名（支持简单类型和泛型类型）
+        /// </summary>
+        private string ParseCastTypeName()
+        {
+            string typeName = "";
+
+            // 第一个标识符或类型关键字
+            if (Check(TokenType.Identifier))
+            {
+                typeName = Advance().Value;
+            }
+            else if (Check(TokenType.Int) || Check(TokenType.Float) ||
+                     Check(TokenType.StringKeyword) || Check(TokenType.Bool))
+            {
+                typeName = Advance().Value;
+            }
+            else
+            {
+                return typeName;
+            }
+
+            // 支持泛型类型: List<int>, Dictionary<string, int>
+            if (Check(TokenType.Less))
+            {
+                typeName += ParseGenericTypeArguments();
+            }
+
+            return typeName;
+        }
+
+        /// <summary>
+        /// 解析泛型类型参数 &lt;T1, T2, ...&gt;
+        /// </summary>
+        private string ParseGenericTypeArguments()
+        {
+            if (!Check(TokenType.Less)) return "";
+
+            var result = "<";
+            Advance(); // 消费 <
+
+            // 解析第一个类型参数
+            result += ParseCastTypeName();
+
+            // 解析后续类型参数
+            while (Check(TokenType.Comma))
+            {
+                Advance(); // 消费 ,
+                result += ", ";
+                result += ParseCastTypeName();
+            }
+
+            if (!Check(TokenType.Greater))
+            {
+                return ""; // 解析失败
+            }
+
+            result += ">";
+            Advance(); // 消费 >
+            return result;
+        }
+
+        /// <summary>
+        /// 检查当前 token 是否是有效表达式的起始
+        /// </summary>
+        private bool IsExpressionStart()
+        {
+            return Check(TokenType.Number) ||
+                   Check(TokenType.StringLiteral) ||
+                   Check(TokenType.InterpolatedString) ||
+                   Check(TokenType.Boolean) ||
+                   Check(TokenType.Null) ||
+                   Check(TokenType.New) ||
+                   Check(TokenType.LeftParen) ||
+                   Check(TokenType.Identifier) ||
+                   Check(TokenType.Int) ||
+                   Check(TokenType.Float) ||
+                   Check(TokenType.StringKeyword) ||
+                   Check(TokenType.Bool) ||
+                   Check(TokenType.Bang) ||
+                   Check(TokenType.Minus) ||
+                   Check(TokenType.PlusPlus) ||
+                   Check(TokenType.MinusMinus);
         }
 
         #endregion

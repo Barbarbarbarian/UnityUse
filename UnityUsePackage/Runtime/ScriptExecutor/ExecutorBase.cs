@@ -84,6 +84,8 @@ namespace UnityUse.ScriptExecutor
 
         public object VisitAs(AsExpression expr) => EvaluateAsExpression(expr);
 
+        public object VisitCast(CastExpression expr) => EvaluateCastExpression(expr);
+
         public object VisitArrayLiteral(ArrayLiteralExpression expr) => EvaluateArrayLiteral(expr);
 
         public object VisitInterpolatedString(InterpolatedStringExpression expr) => EvaluateInterpolatedString(expr);
@@ -170,6 +172,129 @@ namespace UnityUse.ScriptExecutor
             if (targetType.IsAssignableFrom(value.GetType()))
             {
                 return value;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 评估 C 风格强制类型转换表达式 (Type)expr
+        /// <para>
+        /// 与 as 的区别：转换失败时抛出异常而不是返回 null
+        /// </para>
+        /// </summary>
+        private object EvaluateCastExpression(CastExpression castExpr)
+        {
+            var value = EvaluateExpression(castExpr.Expression);
+            var targetType = ReflectionHelper.ResolveType(castExpr.TypeName, _context.Usings);
+
+            if (targetType == null)
+            {
+                throw new ScriptRuntimeException(castExpr.Line, castExpr.Column,
+                    $"Cannot resolve type '{castExpr.TypeName}'");
+            }
+
+            // null 值处理
+            if (value == null)
+            {
+                // null 可以转换为引用类型
+                if (!targetType.IsValueType)
+                {
+                    return null;
+                }
+
+                // null 不能转换为值类型
+                throw new ScriptRuntimeException(castExpr.Line, castExpr.Column,
+                    $"Cannot cast null to value type '{castExpr.TypeName}'");
+            }
+
+            var sourceType = value.GetType();
+
+            // 尝试直接转换（类型兼容）
+            if (targetType.IsAssignableFrom(sourceType))
+            {
+                return value;
+            }
+
+            // 尝试内置转换（int <-> float 等）
+            var converted = TryBuiltinConversion(value, targetType);
+            if (converted != null)
+            {
+                return converted;
+            }
+
+            // 转换失败，抛出异常
+            throw new ScriptRuntimeException(castExpr.Line, castExpr.Column,
+                $"Cannot cast '{sourceType.Name}' to '{castExpr.TypeName}'");
+        }
+
+        /// <summary>
+        /// 尝试内置类型转换（int <-> float 等）
+        /// </summary>
+        /// <returns>转换后的值，如果转换失败返回 null</returns>
+        private object TryBuiltinConversion(object value, Type targetType)
+        {
+            // 数值类型之间的转换
+            if (value is int intValue)
+            {
+                if (targetType == typeof(float)) return (float)intValue;
+                if (targetType == typeof(double)) return (double)intValue;
+                if (targetType == typeof(long)) return (long)intValue;
+                if (targetType == typeof(short)) return (short)intValue;
+                if (targetType == typeof(byte)) return (byte)intValue;
+            }
+            else if (value is float floatValue)
+            {
+                if (targetType == typeof(int)) return (int)floatValue;
+                if (targetType == typeof(double)) return (double)floatValue;
+                if (targetType == typeof(long)) return (long)floatValue;
+                if (targetType == typeof(short)) return (short)floatValue;
+                if (targetType == typeof(byte)) return (byte)floatValue;
+            }
+            else if (value is double doubleValue)
+            {
+                if (targetType == typeof(int)) return (int)doubleValue;
+                if (targetType == typeof(float)) return (float)doubleValue;
+                if (targetType == typeof(long)) return (long)doubleValue;
+                if (targetType == typeof(short)) return (short)doubleValue;
+                if (targetType == typeof(byte)) return (byte)doubleValue;
+            }
+            else if (value is long longValue)
+            {
+                if (targetType == typeof(int)) return (int)longValue;
+                if (targetType == typeof(float)) return (float)longValue;
+                if (targetType == typeof(double)) return (double)longValue;
+                if (targetType == typeof(short)) return (short)longValue;
+                if (targetType == typeof(byte)) return (byte)longValue;
+            }
+
+            // Unity Vector 类型转换
+            if (value is Vector3 v3)
+            {
+                if (targetType == typeof(Vector2))
+                {
+                    return new Vector2(v3.x, v3.y);
+                }
+            }
+            else if (value is Vector2 v2)
+            {
+                if (targetType == typeof(Vector3))
+                {
+                    return new Vector3(v2.x, v2.y, 0);
+                }
+            }
+
+            // 尝试 Convert.ChangeType（支持 IConvertible 类型）
+            if (value is IConvertible)
+            {
+                try
+                {
+                    return Convert.ChangeType(value, targetType);
+                }
+                catch
+                {
+                    // 转换失败，继续尝试其他方式
+                }
             }
 
             return null;

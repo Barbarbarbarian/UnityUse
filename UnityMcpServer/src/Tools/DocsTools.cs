@@ -302,6 +302,21 @@ var result = true && false;
 i++;
 ```
 
+### 类型转换
+```csharp
+// C 风格强制转换（失败抛异常）
+var i = (int)3.14f;         // 3
+var v2 = (Vector2)v3;       // Vector3 -> Vector2
+
+// as 转换（失败返回 null）
+var rb = collider as Rigidbody;
+var t = obj as Transform;
+
+// 数值转换
+var d = (double)10;         // int -> double
+var f = (float)3.14;        // double -> float
+```
+
 ### 成员访问
 ```csharp
 transform.position

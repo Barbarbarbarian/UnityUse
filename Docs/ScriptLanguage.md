@@ -174,6 +174,45 @@ i--;    // 后缀自减
 --i;    // 前缀自减
 ```
 
+### 类型转换
+
+```csharp
+// C 风格强制类型转换（转换失败抛出异常）
+var f = 3.14f;
+var i = (int)f;           // 3
+
+// 数值类型转换
+var d = (double)10;       // 10.0
+var l = (long)3.14f;      // 3
+
+// Unity Vector 转换
+var v3 = new Vector3(1, 2, 3);
+var v2 = (Vector2)v3;     // (1, 2)
+var back = (Vector3)v2;   // (1, 2, 0)
+
+// as 类型转换（转换失败返回 null）
+var rb = collider as Rigidbody;
+var component = obj as Transform;
+
+// 安全转换模式
+if (obj as Collider != null) {
+    // obj 是 Collider 类型
+}
+```
+
+**两种转换的区别：**
+
+| 转换方式 | 失败行为 | 适用场景 |
+|----------|----------|----------|
+| `(Type)expr` | 抛出异常 | 确定类型可以转换时使用 |
+| `expr as Type` | 返回 null | 不确定类型，需要安全检查 |
+
+**支持的转换：**
+- 数值类型：`int` ↔ `float` ↔ `double` ↔ `long` ↔ `short` ↔ `byte`
+- Unity Vector：`Vector2` ↔ `Vector3`
+- 引用类型：组件、GameObject 等类型兼容转换
+- `IConvertible` 类型：支持 `Convert.ChangeType` 的类型
+
 ### 条件表达式
 
 ```csharp

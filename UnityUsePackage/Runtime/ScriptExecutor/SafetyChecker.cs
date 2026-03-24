@@ -179,6 +179,15 @@ namespace UnityUse.ScriptExecutor
                 case ParenthesizedExpression paren:
                     CheckExpression(paren.Expression);
                     break;
+
+                case AsExpression asExpr:
+                    CheckExpression(asExpr.Expression);
+                    break;
+
+                case CastExpression castExpr:
+                    CheckExpression(castExpr.Expression);
+                    CheckCastTarget(castExpr);
+                    break;
             }
         }
 
@@ -248,6 +257,18 @@ namespace UnityUse.ScriptExecutor
             foreach (var arg in newObj.Arguments)
             {
                 CheckExpression(arg);
+            }
+        }
+
+        private void CheckCastTarget(CastExpression castExpr)
+        {
+            var typeName = castExpr.TypeName;
+
+            // 检查是否尝试转换为禁止的类型
+            if (ForbiddenTypes.Contains(typeName))
+            {
+                throw new ScriptSafetyException(castExpr.Line, castExpr.Column,
+                    $"Cannot cast to type '{typeName}'");
             }
         }
     }
