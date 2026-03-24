@@ -266,3 +266,45 @@ var obj = new MyNamespace.MyCustomType();  // ✅ 正确
 1. **避免类型污染**：第三方插件可能定义与核心类型同名的类型（如 `List`），短名缓存确保核心类型始终解析正确
 2. **性能优化**：核心类型查找 O(1)，无需遍历命名空间
 3. **显式依赖**：非核心类型需要显式指定命名空间，代码意图更清晰
+
+---
+
+## 10. 泛型方法的非标准类型参数语法（LLM 兼容性）
+
+UCMD 支持 LLM 常见的非标准 GetComponent/AddComponent 调用语法：
+
+```ucmd
+// LLM 经常生成的非标准写法
+go.GetComponent("Rigidbody");        // 字符串作为类型参数
+go.GetComponent(Rigidbody);          // 类型标识符作为参数（缺少 typeof）
+go.AddComponent("BoxCollider");      // 字符串作为类型参数
+```
+
+**差异说明**：
+
+| 语法 | UCMD | C# |
+|------|------|-----|
+| `GetComponent<T>()` | ✅ 标准泛型语法 | ✅ 标准泛型语法 |
+| `GetComponent(typeof(T))` | ✅ typeof 语法 | ✅ typeof 语法 |
+| `GetComponent("T")` | ✅ 字符串参数（自动解析类型） | ❌ 返回 `Component`（非泛型） |
+| `GetComponent(T)` | ✅ 类型标识符参数（自动提取类型） | ❌ 编译错误 |
+
+**支持的方法**：
+- `GetComponent`, `GetComponents`
+- `GetComponentInChildren`, `GetComponentsInChildren`
+- `GetComponentInParent`, `GetComponentsInParent`
+- `AddComponent`
+
+**C# 最佳实践**：
+```csharp
+// 标准泛型语法（推荐）
+var rb = go.GetComponent<Rigidbody>();
+var collider = go.AddComponent<BoxCollider>();
+
+// typeof 语法（动态类型时使用）
+var type = Type.GetType("UnityEngine.Rigidbody");
+var rb = go.GetComponent(type);
+```
+
+**设计理由**：
+LLM 训练语料中存在 `GetComponent("TypeName")` 这种写法，与其要求 LLM 完全避免，不如兼容这种常见模式，提升用户体验。

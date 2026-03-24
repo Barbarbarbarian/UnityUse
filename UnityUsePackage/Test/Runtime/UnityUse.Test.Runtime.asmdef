@@ -1,13 +1,10 @@
 {
-    "name": "UnityMcp.Editor.Tests",
-    "rootNamespace": "UnityMcp.Editor.Tests",
+    "name": "UnityMcp.Runtime.Tests",
+    "rootNamespace": "UnityUse.Test.Runtime",
     "references": [
-        "UnityMcp.Editor",
         "UnityMcp.Runtime"
     ],
-    "includePlatforms": [
-        "Editor"
-    ],
+    "includePlatforms": [],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": true,

@@ -463,6 +463,52 @@ var x = 1;
 }
 ```
 
+### 2026-03-24: 支持泛型方法的非标准语法（LLM 兼容性）
+
+**问题：** LLM 经常生成以下非标准的 GetComponent 调用语法：
+
+```csharp
+// LLM 常见的非标准写法
+GetComponent("Rigidbody");           // 字符串作为类型参数
+GetComponent(Rigidbody);             // 类型标识符作为参数（缺少 typeof）
+AddComponent("BoxCollider");         // 字符串作为类型参数
+```
+
+标准 C# 语法应该是：
+```csharp
+GetComponent<Rigidbody>();           // 泛型语法
+GetComponent(typeof(Rigidbody));     // typeof 语法
+```
+
+**决策：** 支持从参数中提取类型的非标准语法，让 LLM 生成的代码能正常执行。
+
+**理由：**
+- LLM 训练语料中存在这种写法，难以完全避免
+- 用户复制粘贴的代码可能使用这种格式
+- 与其要求 LLM 记住正确语法，不如兼容常见错误
+- 不影响标准语法的正常使用
+
+**实现：**
+- `UnityMethodInvoker` 检测 `GetComponent` 等方法的首参数类型
+- 如果首参数是字符串，尝试解析为类型名
+- 如果首参数是 `TypeReference`（类型标识符），直接使用该类型
+- 提取类型后，剩余参数继续正常处理
+
+**支持的方法：**
+- `GetComponent`, `GetComponents`
+- `GetComponentInChildren`, `GetComponentsInChildren`
+- `GetComponentInParent`, `GetComponentsInParent`
+- `AddComponent`
+
+**示例：**
+```csharp
+// 以下写法现在都能正常工作
+go.GetComponent("Rigidbody");
+go.GetComponent(Rigidbody);
+go.AddComponent("BoxCollider");
+go.GetComponentInChildren("Collider", true);
+```
+
 ---
 
 ## 附录：设计模式参考

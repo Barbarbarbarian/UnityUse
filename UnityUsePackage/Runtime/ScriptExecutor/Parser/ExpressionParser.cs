@@ -111,12 +111,24 @@ namespace UnityUse.ScriptExecutor
 
             while (Match(TokenType.As))
             {
-                if (!Check(TokenType.Identifier))
+                // 支持标识符和类型关键字（int, float, string, bool）作为类型名
+                // 也支持完全限定类型名（如 UnityUse.Editor.Tests.Dummies.DummyInterface）
+                string typeName;
+                if (Check(TokenType.Identifier))
+                {
+                    typeName = ParseDottedTypeName();
+                }
+                else if (Check(TokenType.Int) || Check(TokenType.Float) ||
+                         Check(TokenType.StringKeyword) || Check(TokenType.Bool))
+                {
+                    typeName = Advance().Value;
+                }
+                else
                 {
                     throw new ScriptParseException(Peek().Line, Peek().Column,
                         "Expected type name after 'as'");
                 }
-                var typeName = Advance().Value;
+
                 expr = new AsExpression
                 {
                     Line = Previous().Line,
@@ -869,6 +881,7 @@ namespace UnityUse.ScriptExecutor
         private bool TryParseCastExpression(out CastExpression castExpr)
         {
             castExpr = null;
+            // 必须在任何检查之前保存位置，以便在早期返回时恢复
             int savedCurrent = _current;
             int line = Previous().Line;
             int column = Previous().Column;
@@ -876,6 +889,7 @@ namespace UnityUse.ScriptExecutor
             // 检查是否是类型名（标识符或类型关键字）
             if (!IsTypeNameStart())
             {
+                _current = savedCurrent;
                 return false;
             }
 
@@ -929,7 +943,7 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 解析类型转换中的类型名（支持简单类型和泛型类型）
+        /// 解析类型转换中的类型名（支持简单类型、完全限定类型名和泛型类型）
         /// </summary>
         private string ParseCastTypeName()
         {
@@ -938,7 +952,7 @@ namespace UnityUse.ScriptExecutor
             // 第一个标识符或类型关键字
             if (Check(TokenType.Identifier))
             {
-                typeName = Advance().Value;
+                typeName = ParseDottedTypeName();  // 支持完全限定类型名
             }
             else if (Check(TokenType.Int) || Check(TokenType.Float) ||
                      Check(TokenType.StringKeyword) || Check(TokenType.Bool))

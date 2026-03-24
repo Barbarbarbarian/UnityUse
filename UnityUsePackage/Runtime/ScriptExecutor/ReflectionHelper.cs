@@ -721,7 +721,7 @@ namespace UnityUse.ScriptExecutor
 
             if (method == null)
             {
-                return null;
+                throw new ScriptRuntimeException($"Method not found: {type.Name}.{methodName}({argCount} args)");
             }
 
             // 处理泛型方法

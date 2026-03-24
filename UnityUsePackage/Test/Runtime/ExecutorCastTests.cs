@@ -220,5 +220,93 @@ comp as Collider;
         }
 
         #endregion
+
+        #region Interface and Custom Type Cast Tests
+
+        [Test]
+        public void Executor_Cast_ToInterface_Succeeds()
+        {
+            // 向接口类型转换（使用完全限定类型名）
+            var result = _testHelper.ExecuteScript(@"
+var go = new GameObject(""Test"");
+var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
+(UnityUse.Editor.Tests.Dummies.DummyInterface)dummy;
+");
+            Assert.IsInstanceOf<Dummies.DummyInterface>(result);
+        }
+
+        [Test]
+        public void Executor_As_ToInterface_Succeeds()
+        {
+            // as 向接口类型转换（使用完全限定类型名）
+            var result = _testHelper.ExecuteScript(@"
+var go = new GameObject(""Test"");
+var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
+dummy as UnityUse.Editor.Tests.Dummies.DummyInterface;
+");
+            Assert.IsInstanceOf<Dummies.DummyInterface>(result);
+        }
+
+        [Test]
+        public void Executor_Cast_ToInterface_IncompatibleType_ThrowsException()
+        {
+            // 不实现接口的类型转换到接口应抛出异常（使用完全限定类型名）
+            var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(@"
+var go = new GameObject(""Test"");
+var rb = go.AddComponent<Rigidbody>();
+(UnityUse.Editor.Tests.Dummies.DummyInterface)rb;
+"));
+            Assert.IsTrue(ex.Message.Contains("Cannot cast"));
+        }
+
+        [Test]
+        public void Executor_As_ToInterface_IncompatibleType_ReturnsNull()
+        {
+            // as 转换到不兼容的接口应返回 null（使用完全限定类型名）
+            var result = _testHelper.ExecuteScript(@"
+var go = new GameObject(""Test"");
+var rb = go.AddComponent<Rigidbody>();
+rb as UnityUse.Editor.Tests.Dummies.DummyInterface;
+");
+            Assert.IsNull(result);
+        }
+
+        [Test]
+        public void Executor_Cast_WithFullyQualifiedName()
+        {
+            // 使用完全限定类型名进行转换
+            var result = _testHelper.ExecuteScript(@"
+var go = new GameObject(""Test"");
+var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
+(UnityUse.Editor.Tests.Dummies.DummyInterface)dummy;
+");
+            Assert.IsInstanceOf<Dummies.DummyInterface>(result);
+        }
+
+        [Test]
+        public void Executor_Cast_PureCsharpClass_AsObject()
+        {
+            // 纯 C# 类作为 object 存储后再转换（使用完全限定类型名）
+            var result = _testHelper.ExecuteScript(@"
+var obj = new UnityUse.Editor.Tests.Dummies.PureCsharpClass();
+obj.PrivateFieldProp = ""Modified"";
+obj.PrivateFieldProp;
+");
+            Assert.AreEqual("Modified", result);
+        }
+
+        [Test]
+        public void Executor_Cast_ComponentToMonoBehaviour()
+        {
+            // Component 转换到 MonoBehaviour（使用完全限定类型名）
+            var result = _testHelper.ExecuteScript(@"
+var go = new GameObject(""Test"");
+var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
+(MonoBehaviour)dummy;
+");
+            Assert.IsInstanceOf<MonoBehaviour>(result);
+        }
+
+        #endregion
     }
 }

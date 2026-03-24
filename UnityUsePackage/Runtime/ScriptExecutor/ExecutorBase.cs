@@ -635,7 +635,9 @@ namespace UnityUse.ScriptExecutor
                 return ReflectionHelper.InvokeMethod(target, methodCall.MethodName, args, methodCall.TypeArgument);
             }
 
-            return null;
+            // 找不到方法时抛出异常
+            throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
+                $"Cannot find method '{methodCall.MethodName}'");
         }
 
         protected object EvaluateNewObject(NewObjectExpression newObj)

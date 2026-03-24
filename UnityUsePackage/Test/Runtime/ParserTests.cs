@@ -948,6 +948,7 @@ Transform t = go.transform;";
         public void Parser_Parses_Cast_Expression_With_Complex_Expression()
         {
             // 复杂表达式类型转换 (int)(1.5 + 2.5)
+            // castExpr.Expression 应该是 ParenthesizedExpression，其中包含 BinaryExpression
             var parser = new Parser(new Lexer("(int)(1.5 + 2.5);").Tokenize());
             var program = parser.Parse();
 
@@ -957,8 +958,13 @@ Transform t = go.transform;";
             Assert.IsNotNull(castExpr, "Should parse as CastExpression");
             Assert.AreEqual("int", castExpr.TypeName);
 
-            var binary = castExpr.Expression as BinaryExpression;
-            Assert.IsNotNull(binary, "Inner should be BinaryExpression");
+            // 内部应该是 ParenthesizedExpression
+            var paren = castExpr.Expression as ParenthesizedExpression;
+            Assert.IsNotNull(paren, "Inner should be ParenthesizedExpression");
+
+            // ParenthesizedExpression 内部是 BinaryExpression
+            var binary = paren.Expression as BinaryExpression;
+            Assert.IsNotNull(binary, "Parenthesized content should be BinaryExpression");
         }
 
         [Test]
