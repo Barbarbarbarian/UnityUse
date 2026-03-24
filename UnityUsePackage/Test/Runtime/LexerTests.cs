@@ -1,7 +1,7 @@
 ﻿using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Ast;
-namespace UnityUse.Editor.Tests {
+namespace UnityUse.Test {
 	public class LexerTests {
 		private readonly TestHelper _testHelper = new TestHelper();
 #region Lexer Tests

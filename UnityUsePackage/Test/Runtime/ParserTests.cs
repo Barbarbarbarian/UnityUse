@@ -2,7 +2,7 @@ using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Ast;
 
-namespace UnityUse.Editor.Tests
+namespace UnityUse.Test
 {
 	/// <summary>
     /// Script Executor 测试套件

@@ -3,7 +3,7 @@ using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 using UnityEngine;
 
-namespace UnityUse.Editor.Tests
+namespace UnityUse.Test
 {
     /// <summary>
     /// Executor C 风格强制类型转换测试
@@ -229,8 +229,8 @@ comp as Collider;
             // 向接口类型转换（使用完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
-(UnityUse.Editor.Tests.Dummies.DummyInterface)dummy;
+var dummy = go.AddComponent<UnityUse.Test.Dummies.DummyMonoBehaviour>();
+(UnityUse.Test.Dummies.DummyInterface)dummy;
 ");
             Assert.IsInstanceOf<Dummies.DummyInterface>(result);
         }
@@ -241,8 +241,8 @@ var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
             // as 向接口类型转换（使用完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
-dummy as UnityUse.Editor.Tests.Dummies.DummyInterface;
+var dummy = go.AddComponent<UnityUse.Test.Dummies.DummyMonoBehaviour>();
+dummy as UnityUse.Test.Dummies.DummyInterface;
 ");
             Assert.IsInstanceOf<Dummies.DummyInterface>(result);
         }
@@ -254,7 +254,7 @@ dummy as UnityUse.Editor.Tests.Dummies.DummyInterface;
             var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
 var rb = go.AddComponent<Rigidbody>();
-(UnityUse.Editor.Tests.Dummies.DummyInterface)rb;
+(UnityUse.Test.Dummies.DummyInterface)rb;
 "));
             Assert.IsTrue(ex.Message.Contains("Cannot cast"));
         }
@@ -266,7 +266,7 @@ var rb = go.AddComponent<Rigidbody>();
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
 var rb = go.AddComponent<Rigidbody>();
-rb as UnityUse.Editor.Tests.Dummies.DummyInterface;
+rb as UnityUse.Test.Dummies.DummyInterface;
 ");
             Assert.IsNull(result);
         }
@@ -277,8 +277,8 @@ rb as UnityUse.Editor.Tests.Dummies.DummyInterface;
             // 使用完全限定类型名进行转换
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
-(UnityUse.Editor.Tests.Dummies.DummyInterface)dummy;
+var dummy = go.AddComponent<UnityUse.Test.Dummies.DummyMonoBehaviour>();
+(UnityUse.Test.Dummies.DummyInterface)dummy;
 ");
             Assert.IsInstanceOf<Dummies.DummyInterface>(result);
         }
@@ -288,7 +288,7 @@ var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
         {
             // 纯 C# 类作为 object 存储后再转换（使用完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
-var obj = new UnityUse.Editor.Tests.Dummies.PureCsharpClass();
+var obj = new UnityUse.Test.Dummies.PureCsharpClass();
 obj.PrivateFieldProp = ""Modified"";
 obj.PrivateFieldProp;
 ");
@@ -301,7 +301,7 @@ obj.PrivateFieldProp;
             // Component 转换到 MonoBehaviour（使用完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-var dummy = go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
+var dummy = go.AddComponent<UnityUse.Test.Dummies.DummyMonoBehaviour>();
 (MonoBehaviour)dummy;
 ");
             Assert.IsInstanceOf<MonoBehaviour>(result);

@@ -344,6 +344,8 @@ renderer.material.color = Color.red;
 
 脚本可使用 `PropUtils` 工具类来访问、修改包括标注为 `[SerializeField]` 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。
 
+> **命名空间**：使用前需添加 `using UnityUse.Editor;` 或使用完全限定名 `UnityUse.Editor.PropUtils`
+
 ### PropUtils 方法
 
 | 方法 | 说明 |
@@ -356,6 +358,9 @@ renderer.material.color = Color.red;
 ### 使用示例
 
 ```csharp
+// 添加 using 语句（或使用完全限定名 UnityUse.Editor.PropUtils）
+using UnityUse.Editor;
+
 // 获取组件并设置序列化字段
 var player = Find("/Player").GetComponent<PlayerController>();
 
@@ -399,6 +404,70 @@ if (PropUtils.HasProperty(player, "specialAbility")) {
 - 仅在 Unity 编辑器模式下可用
 - 修改会自动注册到 Undo 系统，支持撤销
 - 无法设置 `readonly` 或非序列化字段
+
+## 内置运行时工具类
+
+### DebugUtils 方法
+
+> **命名空间**：使用前需添加 `using UnityUse.Runtime;` 或使用完全限定名 `UnityUse.Runtime.DebugUtils`
+
+`DebugUtils` 是运行时调试工具类，使用反射获取对象的内部状态（包括私有字段）。与 `PropUtils` 不同，本类可用于任何 C# 对象，不限于 Unity.Object。
+
+| 方法 | 说明 |
+|------|------|
+| `DebugUtils.GetFieldValue(obj, fieldName)` | 获取字段值（包括私有字段） |
+| `DebugUtils.SetFieldValue(obj, fieldName, value)` | 设置字段值（谨慎使用） |
+| `DebugUtils.HasField(obj, fieldName)` | 检查字段是否存在 |
+| `DebugUtils.GetFieldNames(obj)` | 获取所有字段名称 |
+| `DebugUtils.GetPropertyValue(obj, propertyName)` | 获取属性值 |
+| `DebugUtils.SetPropertyValue(obj, propertyName, value)` | 设置属性值 |
+| `DebugUtils.GetPropertyNames(obj)` | 获取所有属性名称 |
+| `DebugUtils.HasMethod(obj, methodName)` | 检查方法是否存在 |
+| `DebugUtils.GetTypeSummary(obj)` | 获取类型信息摘要 |
+| `DebugUtils.Dump(obj, maxDepth, includeProperties)` | 将对象状态转储为格式化字符串 |
+
+### 使用示例
+
+```csharp
+// 添加 using 语句（或使用完全限定名 UnityUse.Runtime.DebugUtils）
+using UnityUse.Runtime;
+
+// 获取任意对象的私有字段值
+var player = GameObject.Find("Player").GetComponent<PlayerController>();
+var privateSpeed = DebugUtils.GetFieldValue(player, "moveSpeed");
+print($"Private moveSpeed: {privateSpeed}");
+
+// 设置私有字段（谨慎使用）
+DebugUtils.SetFieldValue(player, "moveSpeed", 15.0f);
+
+// 检查字段是否存在
+if (DebugUtils.HasField(player, "secretBonus")) {
+    print("Player has secret bonus!");
+}
+
+// 获取所有字段名称
+var fields = DebugUtils.GetFieldNames(player);
+print($"Player fields: {string.Join(\", \", fields)}");
+
+// 获取类型信息摘要
+var summary = DebugUtils.GetTypeSummary(player);
+print($"Type: {summary.TypeName}, Base: {summary.BaseType}");
+print($"Fields: {summary.FieldCount}, Properties: {summary.PropertyCount}");
+
+// 转储对象完整状态（用于深度调试）
+var dumpResult = DebugUtils.Dump(player, maxDepth: 2);
+print(dumpResult);
+```
+
+### PropUtils vs DebugUtils
+
+| 特性 | PropUtils | DebugUtils |
+|------|-----------|------------|
+| 适用对象 | 仅 Unity.Object | 任意 C# 对象 |
+| 访问方式 | SerializedObject | 反射 |
+| Undo 支持 | ✅ 支持 | ❌ 不支持 |
+| 运行时可用 | ❌ 仅编辑器 | ✅ 可用 |
+| 主要用途 | 配置 Inspector 属性 | 运行时调试/检查 |
 
 ## 注释
 

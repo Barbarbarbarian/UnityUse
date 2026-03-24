@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 
-namespace UnityUse.Editor.Tests {
+namespace UnityUse.Test {
     /// <summary>
     /// Executor 方法相关测试
     /// 包含方法重载、反射回退等测试
@@ -482,8 +482,8 @@ go.GetComponent<Rigidbody>();
             // 使用自定义类型名的字符串参数（完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
-go.GetComponent(""UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour"");
+go.AddComponent<UnityUse.Test.Dummies.DummyMonoBehaviour>();
+go.GetComponent(""UnityUse.Test.Dummies.DummyMonoBehaviour"");
 ");
             Assert.IsNotNull(result);
             Assert.IsInstanceOf<Dummies.DummyMonoBehaviour>(result);
@@ -495,8 +495,8 @@ go.GetComponent(""UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour"");
             // 使用自定义类型标识符（完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
-go.GetComponent(UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour);
+go.AddComponent<UnityUse.Test.Dummies.DummyMonoBehaviour>();
+go.GetComponent(UnityUse.Test.Dummies.DummyMonoBehaviour);
 ");
             Assert.IsNotNull(result);
             Assert.IsInstanceOf<Dummies.DummyMonoBehaviour>(result);
@@ -508,8 +508,8 @@ go.GetComponent(UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour);
             // 使用完全限定类型名
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
-go.GetComponent(""UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour"");
+go.AddComponent<UnityUse.Test.Dummies.DummyMonoBehaviour>();
+go.GetComponent(""UnityUse.Test.Dummies.DummyMonoBehaviour"");
 ");
             Assert.IsNotNull(result);
             Assert.IsInstanceOf<Dummies.DummyMonoBehaviour>(result);
@@ -521,8 +521,8 @@ go.GetComponent(""UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour"");
             // 使用接口类型名的字符串参数（完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
-go.GetComponent(""UnityUse.Editor.Tests.Dummies.DummyInterface"");
+go.AddComponent<UnityUse.Test.Dummies.DummyMonoBehaviour>();
+go.GetComponent(""UnityUse.Test.Dummies.DummyInterface"");
 ");
             Assert.IsNotNull(result);
             Assert.IsInstanceOf<Dummies.DummyInterface>(result);
@@ -534,8 +534,8 @@ go.GetComponent(""UnityUse.Editor.Tests.Dummies.DummyInterface"");
             // 使用接口类型标识符（完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-go.AddComponent<UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour>();
-go.GetComponent(UnityUse.Editor.Tests.Dummies.DummyInterface);
+go.AddComponent<UnityUse.Test.Dummies.DummyMonoBehaviour>();
+go.GetComponent(UnityUse.Test.Dummies.DummyInterface);
 ");
             Assert.IsNotNull(result);
             Assert.IsInstanceOf<Dummies.DummyInterface>(result);
@@ -547,7 +547,7 @@ go.GetComponent(UnityUse.Editor.Tests.Dummies.DummyInterface);
             // 使用字符串参数添加自定义组件（完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-go.AddComponent(""UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour"");
+go.AddComponent(""UnityUse.Test.Dummies.DummyMonoBehaviour"");
 ");
             Assert.IsNotNull(result);
             Assert.IsInstanceOf<Dummies.DummyMonoBehaviour>(result);
@@ -559,7 +559,7 @@ go.AddComponent(""UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour"");
             // 使用类型标识符添加自定义组件（完全限定类型名）
             var result = _testHelper.ExecuteScript(@"
 var go = new GameObject(""Test"");
-go.AddComponent(UnityUse.Editor.Tests.Dummies.DummyMonoBehaviour);
+go.AddComponent(UnityUse.Test.Dummies.DummyMonoBehaviour);
 ");
             Assert.IsNotNull(result);
             Assert.IsInstanceOf<Dummies.DummyMonoBehaviour>(result);

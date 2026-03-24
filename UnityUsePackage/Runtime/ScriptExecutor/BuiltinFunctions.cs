@@ -17,7 +17,8 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 标记对象，用于区分"方法未处理"和"方法返回 null"
         /// </summary>
-        private static readonly object MethodNotHandled = new object();
+        internal static readonly object MethodNotHandled = new object();
+
         /// <summary>
         /// 注册所有预定义变量
         /// </summary>
@@ -85,7 +86,7 @@ namespace UnityUse.ScriptExecutor
                     return DumpVariables(context);
             }
 
-            return null;
+            return MethodNotHandled;
         }
 
         /// <summary>
@@ -190,6 +191,21 @@ namespace UnityUse.ScriptExecutor
                 throw new ScriptRuntimeException($"Type not found: {typeName}");
             }
 
+            return InvokeStaticMethod(type, methodName, args, typeArgument);
+        }
+
+        /// <summary>
+        /// 处理静态类型方法调用（接受已解析的 Type，避免重复解析）
+        /// </summary>
+        public static object InvokeStaticMethod(Type type, string methodName, object[] args, string typeArgument)
+        {
+            if (type == null)
+            {
+                throw new ScriptRuntimeException($"Type is null");
+            }
+
+            var typeName = type.Name;
+
             // 特殊处理常用 Unity API（优化路径）
             object result;
             switch (typeName)
@@ -199,7 +215,6 @@ namespace UnityUse.ScriptExecutor
                     break;
 
                 case "Object":
-                case "UnityEngine.Object":
                     result = InvokeObjectStaticMethod(methodName, args, typeArgument);
                     break;
 
@@ -240,7 +255,7 @@ namespace UnityUse.ScriptExecutor
             if (method == null)
             {
                 var argCount = args?.Length ?? 0;
-                throw new ScriptRuntimeException($"Method not found: {typeName}.{methodName}({argCount} args)");
+                throw new ScriptRuntimeException($"Method not found: {type.FullName}.{methodName}({argCount} args)");
             }
 
             return method.Invoke(null, args);

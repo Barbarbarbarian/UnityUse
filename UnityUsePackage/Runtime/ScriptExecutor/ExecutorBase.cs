@@ -600,7 +600,7 @@ namespace UnityUse.ScriptExecutor
             if (target == null)
             {
                 var globalResult = BuiltinFunctions.InvokeGlobalMethod(_context, methodCall.MethodName, args, methodCall.TypeArgument);
-                if (globalResult != null)
+                if (!object.ReferenceEquals(globalResult, BuiltinFunctions.MethodNotHandled))
                 {
                     return globalResult;
                 }
@@ -609,12 +609,12 @@ namespace UnityUse.ScriptExecutor
             // 静态方法调用
             if (target is TypeReference typeRef)
             {
-                return BuiltinFunctions.InvokeStaticMethod(typeRef.Type.Name, methodCall.MethodName, args, methodCall.TypeArgument);
+                return BuiltinFunctions.InvokeStaticMethod(typeRef.Type, methodCall.MethodName, args, methodCall.TypeArgument);
             }
 
             if (target is StaticMemberReference staticRef)
             {
-                return BuiltinFunctions.InvokeStaticMethod(staticRef.Type.Name, methodCall.MethodName, args, methodCall.TypeArgument);
+                return BuiltinFunctions.InvokeStaticMethod(staticRef.Type, methodCall.MethodName, args, methodCall.TypeArgument);
             }
 
             // 实例方法调用

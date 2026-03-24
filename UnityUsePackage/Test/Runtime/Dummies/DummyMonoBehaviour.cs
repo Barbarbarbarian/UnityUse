@@ -2,7 +2,7 @@
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace UnityUse.Editor.Tests.Dummies {
+namespace UnityUse.Test.Dummies {
 	public class DummyMonoBehaviour : MonoBehaviour, DummyInterface {
 		public string PublicField = "Public Field";
 		private string _privateField = "Private Field";

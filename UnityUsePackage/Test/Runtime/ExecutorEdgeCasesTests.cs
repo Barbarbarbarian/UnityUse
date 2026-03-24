@@ -2,7 +2,7 @@ using System;
 using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 
-namespace UnityUse.Editor.Tests {
+namespace UnityUse.Test {
     /// <summary>
     /// 边缘情况和边界测试
     /// 部分测试用例改编自 Crafting Interpreters 项目

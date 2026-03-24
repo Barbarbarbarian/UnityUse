@@ -3,7 +3,7 @@ using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Models;
 
-namespace UnityUse.Editor.Tests {
+namespace UnityUse.Test {
 	public class TestHelper {
 		public object ExecuteScript(string source)
 		{

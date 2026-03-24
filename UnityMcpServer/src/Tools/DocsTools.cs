@@ -481,6 +481,8 @@ while (count > 0) {
 
 用于访问、修改包括标注为 `[SerializeField]` 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。
 
+> **命名空间**：`using UnityUse.Editor;` 或使用完全限定名
+
 | 方法 | 说明 |
 |------|------|
 | `SetProperty(target, path, value)` | 设置属性值 |
@@ -490,6 +492,8 @@ while (count > 0) {
 
 **示例：**
 ```csharp
+using UnityUse.Editor;
+
 var player = Find(""/Player"").GetComponent<PlayerController>();
 
 // 设置值
@@ -519,6 +523,51 @@ if (PropUtils.HasProperty(player, ""specialAbility"")) {
 - 向量：`Vector2`, `Vector3`, `Vector4`
 - 其他：`Color`, `Quaternion`, `Rect`, `Bounds`, `AnimationCurve`
 - 引用：`GameObject`, `Component` 等 UnityEngine.Object
+
+### 内置工具类：DebugUtils
+
+运行时调试工具类，使用反射获取任意 C# 对象的内部状态（包括私有字段）。
+
+> **命名空间**：`using UnityUse.Runtime;` 或使用完全限定名 `UnityUse.Runtime.DebugUtils`
+
+| 方法 | 说明 |
+|------|------|
+| `GetFieldValue(obj, fieldName)` | 获取字段值（含私有字段） |
+| `SetFieldValue(obj, fieldName, value)` | 设置字段值（谨慎使用） |
+| `HasField(obj, fieldName)` | 检查字段是否存在 |
+| `GetFieldNames(obj)` | 获取所有字段名称 |
+| `GetPropertyValue(obj, propName)` | 获取属性值 |
+| `SetPropertyValue(obj, propName, value)` | 设置属性值 |
+| `GetPropertyNames(obj)` | 获取所有属性名称 |
+| `HasMethod(obj, methodName)` | 检查方法是否存在 |
+| `GetTypeSummary(obj)` | 获取类型信息摘要 |
+| `Dump(obj, maxDepth, includeProps)` | 转储对象状态为字符串 |
+
+**示例：**
+```csharp
+using UnityUse.Runtime;
+
+// 获取私有字段值
+var player = Find(""/Player"").GetComponent<PlayerController>();
+var speed = DebugUtils.GetFieldValue(player, ""moveSpeed"");
+
+// 设置私有字段（谨慎使用）
+DebugUtils.SetFieldValue(player, ""moveSpeed"", 15.0f);
+
+// 获取所有字段名称
+var fields = DebugUtils.GetFieldNames(player);
+
+// 转储对象状态（深度调试）
+var dump = DebugUtils.Dump(player, 2);
+print(dump);
+```
+
+**PropUtils vs DebugUtils：**
+| 特性 | PropUtils | DebugUtils |
+|------|-----------|------------|
+| 适用对象 | 仅 Unity.Object | 任意 C# 对象 |
+| Undo 支持 | ✅ | ❌ |
+| 运行时可用 | ❌ 仅编辑器 | ✅ |
 
 ### 常用 Unity API
 ```csharp

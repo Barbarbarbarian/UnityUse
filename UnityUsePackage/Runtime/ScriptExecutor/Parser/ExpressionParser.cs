@@ -112,7 +112,7 @@ namespace UnityUse.ScriptExecutor
             while (Match(TokenType.As))
             {
                 // 支持标识符和类型关键字（int, float, string, bool）作为类型名
-                // 也支持完全限定类型名（如 UnityUse.Editor.Tests.Dummies.DummyInterface）
+                // 也支持完全限定类型名（如 UnityUse.Test.Dummies.DummyInterface）
                 string typeName;
                 if (Check(TokenType.Identifier))
                 {

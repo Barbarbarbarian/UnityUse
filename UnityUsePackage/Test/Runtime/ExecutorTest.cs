@@ -2,7 +2,7 @@ using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Ast;
 
-namespace UnityUse.Editor.Tests {
+namespace UnityUse.Test {
     /// <summary>
     /// Executor 核心测试
     /// 包含基本表达式、控制流、变量、匿名对象等测试

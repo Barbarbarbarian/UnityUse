@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 
-namespace UnityUse.Editor.Tests {
+namespace UnityUse.Test {
     /// <summary>
     /// Executor 类型相关测试
     /// 包含完全限定名、using 语句、泛型实例化等测试

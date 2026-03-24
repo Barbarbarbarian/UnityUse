@@ -1,7 +1,7 @@
 using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 
-namespace UnityUse.Editor.Tests {
+namespace UnityUse.Test {
     /// <summary>
     /// Executor 集合相关测试
     /// 包含集合属性、变量成员访问等测试
