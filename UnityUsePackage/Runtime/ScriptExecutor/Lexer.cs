@@ -394,12 +394,22 @@ namespace UnityUse.ScriptExecutor
                         // 添加一个标记 token 表示表达式开始
                         AddToken(TokenType.LeftBrace, startLine, startColumn, "{");
 
-                        // 添加子 tokens（跳过 EOF）
+                        // 添加子 tokens（跳过 EOF），并调整行号
+                        // 子词法分析器从行1开始，需要调整为插值字符串的实际行号
+                        int lineOffset = startLine - 1;
                         foreach (var token in subTokens)
                         {
                             if (token.Type != TokenType.EOF)
                             {
-                                _tokens.Add(token);
+                                // 调整行号：子 token 的行号 + 偏移量
+                                // Token 构造函数参数顺序: (TokenType type, string value, int line, int column)
+                                var adjustedToken = new Token(
+                                    token.Type,
+                                    token.Value,
+                                    token.Line + lineOffset,
+                                    token.Column
+                                );
+                                _tokens.Add(adjustedToken);
                             }
                         }
 

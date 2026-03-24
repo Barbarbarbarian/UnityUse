@@ -82,7 +82,9 @@ namespace UnityUse.ScriptExecutor
             }
 
             // 注入参数变量（包含默认值处理）
-            script = InjectParameters(script, args ?? new Dictionary<string, object>());
+            int lineOffset;
+            (script, lineOffset) = InjectParameters(script, args ?? new Dictionary<string, object>());
+            result.line_offset = lineOffset;  // 记录行号偏移量供调用者使用
 
             try
             {
@@ -230,6 +232,7 @@ namespace UnityUse.ScriptExecutor
             public List<ExecuteScriptError>? errors;  // 所有错误（统一使用 errors）
             public string? script_path;  // 实际加载的脚本路径
             public double total_execution_time_ms;  // 总执行时间（毫秒）
+            public int line_offset;  // 参数注入导致的行号偏移量
         }
 
         [Serializable]
@@ -416,10 +419,11 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 在脚本开头注入参数变量（包含默认值处理）
         /// </summary>
-        private static string InjectParameters(string script, Dictionary<string, object> args)
+        /// <param name="script">原始脚本</param>
+        /// <param name="args">参数字典</param>
+        /// <returns>注入后的脚本和注入的行数偏移量</returns>
+        private static (string Script, int LineOffset) InjectParameters(string script, Dictionary<string, object> args)
         {
-            var sb = new System.Text.StringBuilder();
-
             // 1. 解析脚本的 @param 元数据
             var paramMetadata = ParseParamMetadata(script);
 
@@ -441,18 +445,28 @@ namespace UnityUse.ScriptExecutor
                 finalArgs[kvp.Key] = kvp.Value;
             }
 
-            // 3. 在脚本开头注入参数变量
+            // 3. 如果没有参数，直接返回原始脚本
+            if (finalArgs.Count == 0)
+            {
+                return (script, 0);
+            }
+
+            // 4. 在脚本开头注入参数变量
+            var sb = new System.Text.StringBuilder();
+            int lineOffset = 2; // "// === 注入的参数 ===" + 参数行数 + "// === 脚本正文 ==="
+
             sb.AppendLine("// === 注入的参数 ===");
             foreach (var kvp in finalArgs)
             {
                 var literal = ValueToLiteral(kvp.Value);
                 sb.AppendLine($"var {kvp.Key} = {literal};");
+                lineOffset++;
             }
 
             sb.AppendLine("// === 脚本正文 ===");
             sb.Append(script);
 
-            return sb.ToString();
+            return (sb.ToString(), lineOffset);
         }
 
         /// <summary>

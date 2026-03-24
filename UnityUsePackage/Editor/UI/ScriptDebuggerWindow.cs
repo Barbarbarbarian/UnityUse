@@ -971,7 +971,7 @@ namespace UnityUse.Editor.UI
                     // 统一使用 errors 字段
                     if (result.errors != null && result.errors.Count > 0)
                     {
-                        _lastResult = FormatMultipleErrors(result.errors);
+                        _lastResult = FormatMultipleErrors(result.errors, result.line_offset);
                     }
                     else
                     {
@@ -1006,6 +1006,7 @@ namespace UnityUse.Editor.UI
         {
             if (_metadata == null || _metadata.parameters.Count == 0)
             {
+                // 没有参数，直接返回原始脚本（不注入任何内容）
                 return _scriptContent;
             }
 
@@ -1173,7 +1174,7 @@ namespace UnityUse.Editor.UI
             return output.ToString();
         }
 
-        private static string FormatMultipleErrors(List<ScriptCommands.ExecuteScriptError> errors)
+        private static string FormatMultipleErrors(List<ScriptCommands.ExecuteScriptError> errors, int lineOffset = 0)
         {
             var output = new System.Text.StringBuilder();
             output.AppendLine($"发现 {errors.Count} 个错误:\n");
@@ -1183,9 +1184,12 @@ namespace UnityUse.Editor.UI
                 var error = errors[i];
                 output.Append($"{i + 1}. {error.message}");
 
-                if (error.line > 0)
+                // 映射行号回原始脚本
+                int originalLine = error.line > 0 && lineOffset > 0 ? Math.Max(1, error.line - lineOffset) : error.line;
+
+                if (originalLine > 0)
                 {
-                    output.Append($" (行 {error.line}");
+                    output.Append($" (行 {originalLine}");
                     if (error.column > 0)
                     {
                         output.Append($", 列 {error.column}");
@@ -1195,16 +1199,52 @@ namespace UnityUse.Editor.UI
 
                 output.AppendLine();
 
-                // 显示代码上下文
+                // 显示代码上下文（如果行号偏移为0或错误行号小于等于偏移量，显示原始上下文）
                 if (!string.IsNullOrEmpty(error.code))
                 {
                     output.AppendLine();
-                    output.AppendLine(error.code);
+                    // 如果有行号偏移，需要重新映射代码上下文中的行号
+                    if (lineOffset > 0 && error.line > lineOffset)
+                    {
+                        output.AppendLine(RemapCodeContext(error.code, lineOffset));
+                    }
+                    else
+                    {
+                        output.AppendLine(error.code);
+                    }
                     output.AppendLine();
                 }
             }
 
             return output.ToString();
+        }
+
+        /// <summary>
+        /// 重新映射代码上下文中的行号
+        /// </summary>
+        private static string RemapCodeContext(string codeContext, int lineOffset)
+        {
+            var lines = codeContext.Split('\n');
+            var sb = new System.Text.StringBuilder();
+
+            foreach (var line in lines)
+            {
+                // 匹配 "> 123 |" 或 "  123 |" 格式的行号
+                var match = System.Text.RegularExpressions.Regex.Match(line, @"^(\s*)(>?\s*)(\d+)\s*\|");
+                if (match.Success && int.TryParse(match.Groups[3].Value, out int lineNum))
+                {
+                    int newLineNum = Math.Max(1, lineNum - lineOffset);
+                    var prefix = match.Groups[1].Value + match.Groups[2].Value;
+                    var rest = line.Substring(match.Length);
+                    sb.AppendLine($"{prefix}{newLineNum,3} |{rest}");
+                }
+                else
+                {
+                    sb.AppendLine(line);
+                }
+            }
+
+            return sb.ToString().TrimEnd();
         }
 
         #endregion
