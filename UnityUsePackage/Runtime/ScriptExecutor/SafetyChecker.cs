@@ -205,12 +205,8 @@ namespace UnityUse.ScriptExecutor
         {
             var methodName = methodCall.MethodName;
 
-            // 检查目标是否在白名单中
-            bool isAllowedTarget = false;
-            if (methodCall.Target is IdentifierExpression ident)
-            {
-                isAllowedTarget = AllowedTypes.Contains(ident.Name);
-            }
+            // 检查目标是否在白名单中（支持嵌套的 Member 表达式，如 UnityUse.Editor.PropUtils）
+            bool isAllowedTarget = IsAllowedTarget(methodCall.Target);
 
             // 检查方法名是否在禁止列表中（白名单类型跳过此检查）
             if (!isAllowedTarget && ForbiddenMethods.Contains(methodName))
@@ -225,12 +221,13 @@ namespace UnityUse.ScriptExecutor
                 CheckExpression(methodCall.Target);
 
                 // 检查是否是禁止类型上的方法调用（白名单类型跳过此检查）
-                if (!isAllowedTarget && methodCall.Target is IdentifierExpression targetIdent)
+                if (!isAllowedTarget)
                 {
-                    if (ForbiddenTypes.Contains(targetIdent.Name))
+                    var fullTypeName = GetFullTypeName(methodCall.Target);
+                    if (fullTypeName != null && ForbiddenTypes.Contains(fullTypeName))
                     {
                         throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
-                            $"Cannot call method on type '{targetIdent.Name}'");
+                            $"Cannot call method on type '{fullTypeName}'");
                     }
                 }
             }
@@ -239,6 +236,65 @@ namespace UnityUse.ScriptExecutor
             foreach (var arg in methodCall.Arguments)
             {
                 CheckExpression(arg);
+            }
+        }
+
+        /// <summary>
+        /// 检查目标是否在白名单中（支持嵌套的 Member 表达式）
+        /// </summary>
+        private bool IsAllowedTarget(Expression? target)
+        {
+            if (target == null) return false;
+
+            // 获取完整类型名称的最后一部分（如 UnityUse.Editor.PropUtils -> PropUtils）
+            var shortName = GetShortTypeName(target);
+            if (shortName != null && AllowedTypes.Contains(shortName))
+            {
+                return true;
+            }
+
+            // 也检查完整名称
+            var fullTypeName = GetFullTypeName(target);
+            if (fullTypeName != null && AllowedTypes.Contains(fullTypeName))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 获取类型的短名称（最后一部分）
+        /// </summary>
+        private string? GetShortTypeName(Expression expr)
+        {
+            switch (expr)
+            {
+                case IdentifierExpression ident:
+                    return ident.Name;
+                case MemberAccessExpression member:
+                    return member.MemberName;
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
+        /// 获取完整的类型名称（如 UnityUse.Editor.PropUtils）
+        /// </summary>
+        private string? GetFullTypeName(Expression expr)
+        {
+            switch (expr)
+            {
+                case IdentifierExpression ident:
+                    return ident.Name;
+                case MemberAccessExpression member:
+                    var parentName = GetFullTypeName(member.Target);
+                    if (parentName != null)
+                        return $"{parentName}.{member.MemberName}";
+                    return member.MemberName;
+                default:
+                    return null;
             }
         }
 

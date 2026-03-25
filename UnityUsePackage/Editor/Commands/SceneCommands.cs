@@ -70,12 +70,12 @@ namespace UnityUse.Editor.Commands
             GameObject? obj = null;
 
             // 优先使用 instance_id
-            if (parsed.instance_id != 0)
+            if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
             {
-                obj = ScenePathUtil.GetGameObjectById(parsed.instance_id);
+                obj = ScenePathUtil.GetGameObjectById(parsed.instance_id.Value);
                 if (obj == null)
                 {
-                    throw new Exception($"Object not found with instance_id: {parsed.instance_id}");
+                    throw new Exception($"Object not found with instance_id: {parsed.instance_id.Value}");
                 }
             }
             // 回退到路径查找
@@ -420,7 +420,7 @@ namespace UnityUse.Editor.Commands
     public class GetObjParams
     {
         public string path = string.Empty;
-        public int instance_id = 0;
+        public int? instance_id = null;
     }
 
     [Serializable]
