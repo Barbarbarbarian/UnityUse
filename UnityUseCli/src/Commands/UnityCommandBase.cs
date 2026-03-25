@@ -96,38 +96,47 @@ public abstract class UnityCommandBase : Command
     /// <summary>
     /// Get pipe name from config or auto-detect
     /// </summary>
-    private static async Task<(string? PipeName, bool IsAutoConnect)> GetPipeNameAsync()
+    private static Task<(string? PipeName, bool IsAutoConnect)> GetPipeNameAsync()
     {
-        var pipeName = ConfigManager.LoadConnection();
-        if (!string.IsNullOrEmpty(pipeName))
+        var configuredPipeName = ConfigManager.LoadConnection();
+
+        // Scan available pipes to verify or find connection
+        using var connection = new ConnectionManager();
+        var availablePipes = connection.ScanPipes().ToList();
+
+        if (!string.IsNullOrEmpty(configuredPipeName))
         {
-            return (pipeName, false);
+            // Check if configured pipe still exists
+            if (availablePipes.Any(p => p.Name == configuredPipeName))
+            {
+                return Task.FromResult<(string?, bool)>((configuredPipeName, false));
+            }
+
+            // Configured pipe no longer exists, try to find new one
+            Console.WriteLine($"Previously connected Unity instance is no longer available.");
+            ConfigManager.ClearConnection();
         }
 
-        // Auto-connect if no connection configured
-        pipeName = await TryAutoConnectAsync();
-        return (pipeName, pipeName != null);
+        // Auto-connect if no valid connection
+        var pipeName = TryAutoConnectWithPipes(availablePipes);
+        return Task.FromResult<(string?, bool)>((pipeName, pipeName != null));
     }
 
     /// <summary>
-    /// Try to auto-connect if exactly one Unity instance is available
-    /// Returns the pipe name if successful, null otherwise
+    /// Try to auto-connect using pre-scanned pipes
     /// </summary>
-    private static Task<string?> TryAutoConnectAsync()
+    private static string? TryAutoConnectWithPipes(List<PipeInfo> pipes)
     {
-        using var connection = new ConnectionManager();
-        var pipes = connection.ScanPipes().ToList();
-
         if (pipes.Count == 0)
         {
             WriteError("No Unity instances found. Run 'pair' command first.");
-            return Task.FromResult<string?>(null);
+            return null;
         }
 
         if (pipes.Count > 1)
         {
             WriteError($"Multiple Unity instances found ({pipes.Count}). Run 'pair' command to select one.");
-            return Task.FromResult<string?>(null);
+            return null;
         }
 
         // Exactly one instance, auto-connect
@@ -137,7 +146,7 @@ public abstract class UnityCommandBase : Command
         // Save connection for future use
         ConfigManager.SaveConnection(pipeName);
 
-        return Task.FromResult<string?>(pipeName);
+        return pipeName;
     }
 
     /// <summary>
