@@ -23,6 +23,11 @@ namespace UnityUse.Editor.Models
         public List<ComponentDetail> componentDetails = new();
         // 子物体（用于层级树结构）
         public List<GameObjectInfo>? children;
+
+        // 条件序列化：空列表时不输出字段
+        public bool ShouldSerializecomponents() => components.Count > 0;
+        public bool ShouldSerializecomponentDetails() => componentDetails.Count > 0;
+        public bool ShouldSerializechildren() => children != null && children.Count > 0;
     }
 
     /// <summary>

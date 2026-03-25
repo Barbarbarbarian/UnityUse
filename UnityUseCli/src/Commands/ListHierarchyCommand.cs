@@ -130,11 +130,10 @@ Examples:
         var instanceId = obj.TryGetProperty("instance_id", out var idProp) ? idProp.GetInt32() : 0;
         var active = obj.GetProperty("active").GetBoolean();
         var childCount = obj.GetProperty("childCount").GetInt32();
-        var components = obj.GetProperty("components");
-
         // Build component list (exclude Transform)
         var compList = "";
-        if (components.ValueKind == JsonValueKind.Array)
+        if (obj.TryGetProperty("components", out var components) &&
+            components.ValueKind == JsonValueKind.Array)
         {
             var compNames = components.EnumerateArray()
                 .Select(c => c.GetString())
