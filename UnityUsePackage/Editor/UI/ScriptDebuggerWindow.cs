@@ -61,6 +61,8 @@ namespace UnityUse.Editor.UI
         private SteppableExecutor _stepExecutor;
         private bool _isStepDebugging;
         private int _currentDebugLine;
+        private int _debugLineOffset;  // 注入代码产生的行号偏移
+        private string _runToLineInput = "1";  // 用户输入的目标行号
         private VariableSnapshot _lastVariableSnapshot;
         private bool _showVariables = true;
         private Vector2 _variableScrollPosition;
@@ -371,6 +373,17 @@ namespace UnityUse.Editor.UI
                     StepNext();
                 }
                 GUI.backgroundColor = Color.white;
+
+                // 运行到光标处
+                GUI.backgroundColor = new Color(0.6f, 0.8f, 0.6f);
+                if (GUILayout.Button("→| 行", EditorStyles.toolbarButton, GUILayout.Width(40)))
+                {
+                    RunToCursor();
+                }
+                GUI.backgroundColor = Color.white;
+
+                // 行号输入框
+                _runToLineInput = EditorGUILayout.TextField(_runToLineInput, EditorStyles.toolbarTextField, GUILayout.Width(40));
 
                 if (GUILayout.Button("⏹ 停止", EditorStyles.toolbarButton, GUILayout.Width(50)))
                 {
@@ -741,6 +754,9 @@ namespace UnityUse.Editor.UI
                 // 构建带参数的脚本
                 var scriptToExecute = BuildScriptWithParameters();
 
+                // 计算行号偏移（注入的行数）
+                _debugLineOffset = CalculateLineOffset();
+
                 // 创建单步执行器
                 _stepExecutor = new SteppableExecutor();
                 if (!_stepExecutor.Initialize(scriptToExecute))
@@ -768,6 +784,21 @@ namespace UnityUse.Editor.UI
         }
 
         /// <summary>
+        /// 计算注入代码产生的行号偏移
+        /// </summary>
+        private int CalculateLineOffset()
+        {
+            if (_metadata == null || _metadata.parameters.Count == 0)
+                return 0;
+
+            // 注入的行数：
+            // 1. "// === 注入的参数 ==="
+            // 2. 每个参数一行 "var xxx = yyy;"
+            // 3. "// === 脚本正文 ==="
+            return 2 + _metadata.parameters.Count;
+        }
+
+        /// <summary>
         /// 显示即将执行的状态（不执行）
         /// </summary>
         private void ShowPendingState()
@@ -777,7 +808,10 @@ namespace UnityUse.Editor.UI
 
             if (_stepExecutor != null && !_stepExecutor.IsComplete)
             {
-                sb.AppendLine($"⏳ 即将执行: {_stepExecutor.PendingStatementDescription} (行 {_stepExecutor.CurrentLine})");
+                int displayLine = _stepExecutor.CurrentLine > _debugLineOffset
+                    ? _stepExecutor.CurrentLine - _debugLineOffset
+                    : _stepExecutor.CurrentLine;
+                sb.AppendLine($"⏳ 即将执行: {_stepExecutor.PendingStatementDescription} (行 {displayLine})");
             }
 
             // 初始状态下没有变量
@@ -804,6 +838,100 @@ namespace UnityUse.Editor.UI
         }
 
         /// <summary>
+        /// 运行到光标处
+        /// </summary>
+        private void RunToCursor()
+        {
+            if (_stepExecutor == null || !_isStepDebugging)
+                return;
+
+            int userTargetLine = GetCursorLineNumber();  // 用户输入的行号（用户脚本中的行号）
+            if (userTargetLine <= 0)
+            {
+                _lastResult = "无效的行号";
+                _lastSuccess = false;
+                Repaint();
+                return;
+            }
+
+            // 将用户脚本行号转换为内部行号（加上注入代码的偏移）
+            int internalTargetLine = userTargetLine + _debugLineOffset;
+
+            // 计算当前显示行号（用于比较和显示）
+            int currentDisplayLine = _stepExecutor.CurrentLine > _debugLineOffset
+                ? _stepExecutor.CurrentLine - _debugLineOffset
+                : _stepExecutor.CurrentLine;
+
+            // 如果当前行就是目标行，不需要执行
+            if (currentDisplayLine == userTargetLine)
+            {
+                _lastResult = $"已在目标行 {userTargetLine}";
+                _lastSuccess = true;
+                Repaint();
+                return;
+            }
+
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            int stepsExecuted = 0;
+            StepResult result = null;
+
+            // 循环执行直到到达目标行或执行完成/出错
+            while (!_stepExecutor.IsComplete)
+            {
+                result = _stepExecutor.Step();
+                stepsExecuted++;
+
+                if (result.HasError)
+                    break;
+
+                if (_stepExecutor.CurrentLine == internalTargetLine)
+                    break;
+            }
+
+            // 如果没有执行任何步骤（IsComplete 已经为 true），创建一个空结果
+            if (result == null)
+            {
+                result = new StepResult
+                {
+                    IsComplete = true,
+                    CurrentLine = _stepExecutor?.CurrentLine ?? 0
+                };
+            }
+
+            stopwatch.Stop();
+            UpdateStepDebugState(result);
+
+            // 在结果中添加运行到光标的统计信息
+            if (!result.HasError && _stepExecutor.CurrentLine == internalTargetLine)
+            {
+                _lastResult = $"🎯 运行到光标 (行 {userTargetLine})\n" +
+                              $"   执行了 {stepsExecuted} 步, 耗时 {stopwatch.Elapsed.TotalMilliseconds:F2}ms\n\n" +
+                              _lastResult;
+            }
+            else if (!result.HasError && _stepExecutor.IsComplete)
+            {
+                _lastResult = $"⚠️ 执行完成但未命中目标行 {userTargetLine}\n" +
+                              $"   执行了 {stepsExecuted} 步, 耗时 {stopwatch.Elapsed.TotalMilliseconds:F2}ms\n\n" +
+                              _lastResult;
+            }
+
+            _lastSuccess = !result.HasError;
+            Repaint();
+        }
+
+        /// <summary>
+        /// 获取目标行号（从用户输入解析）
+        /// </summary>
+        private int GetCursorLineNumber()
+        {
+            if (int.TryParse(_runToLineInput, out int line) && line > 0)
+            {
+                return line;
+            }
+            return 1;  // 默认第一行
+        }
+
+        /// <summary>
         /// 停止单步调试
         /// </summary>
         private void StopStepDebugging()
@@ -826,25 +954,28 @@ namespace UnityUse.Editor.UI
 
             var sb = new System.Text.StringBuilder();
 
+            // 计算用户脚本中的实际行号（减去注入代码的偏移）
+            int displayLine = result.CurrentLine > _debugLineOffset ? result.CurrentLine - _debugLineOffset : result.CurrentLine;
+
             if (result.HasError)
             {
                 // 错误时 CurrentLine 是发生错误的行
-                _currentDebugLine = result.CurrentLine;
-                sb.AppendLine($"❌ 错误 (行 {result.CurrentLine}): {result.ErrorMessage}");
+                _currentDebugLine = displayLine;
+                sb.AppendLine($"❌ 错误 (行 {displayLine}): {result.ErrorMessage}");
                 _isStepDebugging = false;
             }
             else if (result.IsComplete)
             {
                 // 完成时 CurrentLine 是最后执行的行
-                _currentDebugLine = result.CurrentLine;
+                _currentDebugLine = displayLine;
                 sb.AppendLine("✅ 执行完成");
-                sb.AppendLine($"   最后执行: {result.StatementDescription} (行 {result.CurrentLine}, {result.ExecutionTimeMs:F2}ms)");
+                sb.AppendLine($"   最后执行: {result.StatementDescription} (行 {displayLine}, {result.ExecutionTimeMs:F2}ms)");
                 _isStepDebugging = false;
             }
             else
             {
                 // 未完成时 CurrentLine 是下一条即将执行的语句行号
-                _currentDebugLine = result.CurrentLine;
+                _currentDebugLine = displayLine;
 
                 // 显示刚执行的语句
                 sb.AppendLine($"✓ 已执行: {result.StatementDescription} ({result.ExecutionTimeMs:F2}ms)");
@@ -852,7 +983,8 @@ namespace UnityUse.Editor.UI
                 // 显示下一条即将执行的语句
                 if (_stepExecutor != null && !_stepExecutor.IsComplete)
                 {
-                    sb.AppendLine($"⏳ 即将执行: {_stepExecutor.PendingStatementDescription} (行 {_stepExecutor.CurrentLine})");
+                    int nextDisplayLine = _stepExecutor.CurrentLine > _debugLineOffset ? _stepExecutor.CurrentLine - _debugLineOffset : _stepExecutor.CurrentLine;
+                    sb.AppendLine($"⏳ 即将执行: {_stepExecutor.PendingStatementDescription} (行 {nextDisplayLine})");
                 }
             }
 
