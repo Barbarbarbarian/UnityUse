@@ -130,7 +130,9 @@ namespace UnityUse.Editor.UI
                 {
                     font = EditorStyles.boldFont,
                     fontSize = 12,
-                    wordWrap = false
+                    wordWrap = false,
+                    // 使用更亮的文字颜色，适配暗色背景
+                    normal = { textColor = new Color(0.9f, 0.9f, 0.9f) }
                 };
             }
 
@@ -139,7 +141,8 @@ namespace UnityUse.Editor.UI
                 _resultStyleSuccess = new GUIStyle(EditorStyles.textArea)
                 {
                     fontSize = 11,
-                    normal = { textColor = new Color(0.2f, 0.6f, 0.2f) }
+                    // 更亮的绿色，暗色背景下更易读
+                    normal = { textColor = new Color(0.4f, 0.9f, 0.4f) }
                 };
             }
 
@@ -148,7 +151,8 @@ namespace UnityUse.Editor.UI
                 _resultStyleError = new GUIStyle(EditorStyles.textArea)
                 {
                     fontSize = 11,
-                    normal = { textColor = new Color(0.8f, 0.2f, 0.2f) }
+                    // 更亮的红色，暗色背景下更易读
+                    normal = { textColor = new Color(1.0f, 0.45f, 0.45f) }
                 };
             }
 
@@ -157,7 +161,9 @@ namespace UnityUse.Editor.UI
                 _metadataStyle = new GUIStyle(EditorStyles.helpBox)
                 {
                     fontSize = 11,
-                    padding = new RectOffset(10, 10, 5, 5)
+                    padding = new RectOffset(10, 10, 5, 5),
+                    // 元数据区域也使用更亮的颜色
+                    normal = { textColor = new Color(0.85f, 0.85f, 0.85f) }
                 };
             }
 
