@@ -54,7 +54,7 @@ public class ScriptTools : StatelessToolBase
 - 变量声明: var cube = new GameObject(""Cube"");
 - 属性访问: transform.position, cube.transform.position.x
 - 属性赋值: cube.transform.position = new Vector3(0, 5, 0);
-- 方法调用: cube.SetActive(true), cube.AddComponent<Rigidbody>(), cube.GetComponent<My.Namespace.Player>();
+- 方法调用: cube.SetActive(true), cube.AddComponent<Rigidbody>(), cube.GetComponent<My.Namespace.Player>(), Debug.Log(""Message"");
 - 控制流: if, for, foreach
 不支持函数、方法、闭包、类定义、完整类型系统、泛型类型参数、异常处理、高风险操作（文件系统、网络、反射、进程相关操作）等特性。
 完整语法、特性详见 script_ref 工具。

@@ -461,21 +461,13 @@ while (count > 0) {
     private static string GetBuiltinSection()
     {
         return @"
-## 内置变量和函数
+## 内置变量、工具类
 
 ### 内置变量
 | 变量 | 类型 | 说明 |
 |------|------|------|
 | `gameObject` | GameObject | 上下文物体（通过 context_object_path 指定） |
 | `transform` | Transform | 上下文物体的 Transform |
-
-### 内置函数
-| 函数 | 说明 |
-|------|------|
-| `print(msg)` / `log(msg)` | 输出日志 |
-| `warn(msg)` / `logWarning(msg)` | 输出警告 |
-| `error(msg)` / `logError(msg)` | 输出错误 |
-| `dump()` | 输出所有变量值（调试用） |
 
 ### 内置工具类：PropUtils
 
@@ -559,7 +551,7 @@ var fields = DebugUtils.GetFieldNames(player);
 
 // 转储对象状态（深度调试）
 var dump = DebugUtils.Dump(player, 2);
-print(dump);
+Debug.Log(dump);
 ```
 
 **PropUtils vs DebugUtils：**

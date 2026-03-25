@@ -139,8 +139,10 @@ namespace UnityUse.Editor
                         PipeTransmissionMode.Byte,
                         PipeOptions.Asynchronous
                     );
-
-                    LogDebug($"{LogPrefix} Waiting for connection on {PipeName}");
+					if (VerboseLogging)
+					{
+						LogDebug($"{LogPrefix} Waiting for connection on {PipeName}");
+					}
 
                     // 等待客户端连接
                     await _pipeStream.WaitForConnectionAsync(cancellationToken);

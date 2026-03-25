@@ -511,25 +511,51 @@ namespace UnityUse.ScriptExecutor
             }
 
             // 正常求值
+            ScriptRuntimeException? caughtException = null;
+            bool isPotentialNamespacePrefix = false;
+            target = null; // 初始化，确保在 catch 块后也有值
+
             try
             {
                 target = EvaluateExpression(memberAccess.Target);
             }
             catch (ScriptRuntimeException ex)
             {
+                caughtException = ex;
                 // 只有当目标可能是命名空间前缀时才返回 null
                 // 命名空间通常以大写字母开头（如 UnityEngine, UnityEditor）
                 if (memberAccess.Target is IdentifierExpression ident && ReflectionHelper.IsPotentialNamespace(ident.Name))
                 {
-                    // 可能是命名空间前缀，返回 null 让后续处理
-                    return null;
+                    isPotentialNamespacePrefix = true;
+                    // 可能是命名空间前缀，target 保持 null 让后续处理
                 }
-                // 否则重新抛出异常（真正的未定义变量错误）
-                throw;
+                else
+                {
+                    // 否则重新抛出异常（真正的未定义变量错误）
+                    throw;
+                }
             }
 
             if (target == null)
             {
+                // 如果是因为"可能的命名空间"判断导致的 null，提供原始异常信息
+                if (isPotentialNamespacePrefix && caughtException != null)
+                {
+                    // 检查是否能解析为类型（静态成员访问）
+                    var fullTypeName = GetMemberAccessFullPath(memberAccess);
+                    var typeFromFullPath = ReflectionHelper.ResolveType(fullTypeName, _context.Usings);
+                    if (typeFromFullPath != null)
+                    {
+                        // 是有效的类型路径，返回 TypeReference
+                        return new TypeReference(typeFromFullPath);
+                    }
+
+                    // 无法解析为类型，抛出更准确的错误
+                    throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                        $"Cannot resolve '{GetMemberAccessFirstIdentifier(memberAccess)}' - it is neither a variable, type, nor known namespace. " +
+                        $"Try using the fully qualified name (e.g. 'Namespace.ClassName') or add a 'using' directive.");
+                }
+
                 throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
                     $"Null reference: Cannot access member '{memberAccess.MemberName}' on a null object");
             }
@@ -1184,6 +1210,50 @@ namespace UnityUse.ScriptExecutor
             }
             _context.Result.return_value = returnValue;
             return returnValue;
+        }
+
+        #endregion
+
+        #region Helper Methods for MemberAccess
+
+        /// <summary>
+        /// 获取成员访问表达式的完整路径（如 "UnityEditor.EditorApplication"）
+        /// </summary>
+        private static string GetMemberAccessFullPath(MemberAccessExpression memberAccess)
+        {
+            var parts = new List<string>();
+            CollectMemberAccessPath(memberAccess, parts);
+            return string.Join(".", parts);
+        }
+
+        /// <summary>
+        /// 递归收集成员访问路径的各个部分
+        /// </summary>
+        private static void CollectMemberAccessPath(Expression expr, List<string> parts)
+        {
+            switch (expr)
+            {
+                case MemberAccessExpression member:
+                    CollectMemberAccessPath(member.Target, parts);
+                    parts.Add(member.MemberName);
+                    break;
+                case IdentifierExpression ident:
+                    parts.Add(ident.Name);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// 获取成员访问表达式的第一个标识符名称
+        /// </summary>
+        private static string GetMemberAccessFirstIdentifier(MemberAccessExpression memberAccess)
+        {
+            var current = memberAccess.Target;
+            while (current is MemberAccessExpression nested)
+            {
+                current = nested.Target;
+            }
+            return current is IdentifierExpression ident ? ident.Name : memberAccess.MemberName;
         }
 
         #endregion
