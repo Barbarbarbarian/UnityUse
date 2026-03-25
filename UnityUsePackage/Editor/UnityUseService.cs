@@ -162,9 +162,6 @@ namespace UnityUse.Editor
             // 订阅事件
             _pipeServer.OnConnected += () =>
             {
-                // 在客户端连接时初始化日志捕获（避免域重载时的竞态条件）
-                LogCommands.EnsureInitialized();
-
                 if (EnableConnectionLogs)
                 {
                     Debug.Log($"{LogPrefix} Client connected");

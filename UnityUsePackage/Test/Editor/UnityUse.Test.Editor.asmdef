@@ -3,7 +3,8 @@
     "rootNamespace": "UnityUse.Test.Editor",
     "references": [
         "UnityMcp.Editor",
-        "UnityMcp.Runtime"
+        "UnityMcp.Runtime",
+        "UnityMcp.Runtime.Tests"
     ],
     "includePlatforms": [
         "Editor"
