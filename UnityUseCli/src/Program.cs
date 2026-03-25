@@ -1,3 +1,4 @@
+using System.Text;
 using UnityUse.Cli.CliFramework;
 using UnityUse.Cli.Commands;
 
@@ -9,6 +10,7 @@ namespace UnityUse.Cli
 
         static void Main(string[] args)
         {
+	        Console.OutputEncoding = Encoding.UTF8;
             var shell = new ConsoleShell(
                 PRODUCT_NAME,
                 new ScanCommand(),
