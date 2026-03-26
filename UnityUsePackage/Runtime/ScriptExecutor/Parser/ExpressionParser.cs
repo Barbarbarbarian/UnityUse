@@ -812,55 +812,90 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 解析数组初始化表达式: new Type[] { elem1, elem2, ... }
+        /// 解析数组创建表达式:
+        /// - new Type[size] - 固定/变量大小数组（无初始化器）
+        /// - new Type[] { ... } - 隐式大小数组（带初始化器）
+        /// - new Type[size] { ... } - 指定大小数组（带初始化器）
         /// </summary>
         private Expression ParseNewArrayExpression(string elementTypeName, int line, int column)
         {
-            // 消费 [ 和 ]
+            // 消费 [
             if (!Match(TokenType.LeftBracket))
             {
                 throw new ScriptParseException(Peek().Line, Peek().Column,
                     "Expected '[' after type name in array creation");
             }
 
+            // 解析大小表达式（可以是变量、常量或表达式）
+            // 如果下一个是 ]，则为隐式大小（必须有初始化器）
+            Expression sizeExpr = null;
+            if (!Check(TokenType.RightBracket))
+            {
+                sizeExpr = ParseExpression();
+            }
+
+            // 消费 ]
             if (!Match(TokenType.RightBracket))
             {
                 throw new ScriptParseException(Peek().Line, Peek().Column,
-                    "Expected ']' after '[' in array creation");
+                    "Expected ']' after array size expression");
             }
 
-            // 必须有 { 初始化器
-            if (!Match(TokenType.LeftBrace))
+            // 检查是否有初始化器 { ... }
+            List<Expression> initializers = null;
+            if (Match(TokenType.LeftBrace))
             {
-                throw new ScriptParseException(Peek().Line, Peek().Column,
-                    "Expected '{' to start array initializer");
-            }
+                initializers = new List<Expression>();
 
-            var elements = new List<Expression>();
-
-            if (!Check(TokenType.RightBrace))
-            {
-                do
+                if (!Check(TokenType.RightBrace))
                 {
-                    elements.Add(ParseExpression());
-                } while (Match(TokenType.Comma));
+                    do
+                    {
+                        initializers.Add(ParseExpression());
+                    } while (Match(TokenType.Comma));
+                }
+
+                if (!Match(TokenType.RightBrace))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected '}' to end array initializer");
+                }
             }
 
-            if (!Match(TokenType.RightBrace))
+            // 如果没有大小表达式且没有初始化器，报错
+            if (sizeExpr == null && initializers == null)
             {
                 throw new ScriptParseException(Peek().Line, Peek().Column,
-                    "Expected '}' to end array initializer");
+                    "Array creation must have either a size expression or an initializer");
             }
 
-            // 创建数组字面量表达式
-            var arrayExpr = new ArrayLiteralExpression
+            // 如果只有初始化器（隐式大小），使用 ArrayLiteralExpression 保持向后兼容
+            if (sizeExpr == null && initializers != null)
+            {
+                var arrayExpr = new ArrayLiteralExpression
+                {
+                    Line = line,
+                    Column = column
+                };
+                arrayExpr.Elements.AddRange(initializers);
+                return arrayExpr;
+            }
+
+            // 有大小表达式，创建 NewArrayExpression
+            var newArrayExpr = new NewArrayExpression
             {
                 Line = line,
-                Column = column
+                Column = column,
+                ElementTypeName = elementTypeName,
+                SizeExpression = sizeExpr
             };
-            arrayExpr.Elements.AddRange(elements);
 
-            return arrayExpr;
+            if (initializers != null)
+            {
+                newArrayExpr.Initializers.AddRange(initializers);
+            }
+
+            return newArrayExpr;
         }
 
         /// <summary>

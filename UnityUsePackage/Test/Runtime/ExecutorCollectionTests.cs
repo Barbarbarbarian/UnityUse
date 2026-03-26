@@ -76,5 +76,57 @@ namespace UnityUse.Test {
         }
 
         #endregion
+
+        #region New Array With Size Expression Tests
+
+        [Test]
+        public void Executor_NewArray_FixedSize()
+        {
+            // 测试固定大小数组创建
+            var result = _testHelper.ExecuteScript("var arr = new int[5]; arr.Length;");
+            Assert.AreEqual(5, result);
+        }
+
+        [Test]
+        public void Executor_NewArray_VariableSize()
+        {
+            // 测试变量大小数组创建
+            var result = _testHelper.ExecuteScript("var count = 3; var arr = new int[count]; arr.Length;");
+            Assert.AreEqual(3, result);
+        }
+
+        [Test]
+        public void Executor_NewArray_ExpressionSize()
+        {
+            // 测试表达式大小数组创建
+            var result = _testHelper.ExecuteScript("var base = 2; var arr = new int[base + 3]; arr.Length;");
+            Assert.AreEqual(5, result);
+        }
+
+        [Test]
+        public void Executor_NewArray_WithInitializers()
+        {
+            // 测试带初始化器的大小数组
+            var result = _testHelper.ExecuteScript("var arr = new int[3] { 10, 20, 30 }; arr[1];");
+            Assert.AreEqual(20, result);
+        }
+
+        [Test]
+        public void Executor_NewArray_TypeIsArray()
+        {
+            // 测试创建的是真正的数组类型
+            var result = _testHelper.ExecuteScript("var arr = new int[3]; arr.GetType().IsArray;");
+            Assert.AreEqual(true, result);
+        }
+
+        [Test]
+        public void Executor_NewArray_DefaultValues()
+        {
+            // 测试数组元素默认值
+            var result = _testHelper.ExecuteScript("var arr = new int[3]; arr[0];");
+            Assert.AreEqual(0, result);
+        }
+
+        #endregion
     }
 }

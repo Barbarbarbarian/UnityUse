@@ -88,6 +88,8 @@ namespace UnityUse.ScriptExecutor
 
         public object VisitArrayLiteral(ArrayLiteralExpression expr) => EvaluateArrayLiteral(expr);
 
+        public object VisitNewArray(NewArrayExpression expr) => EvaluateNewArray(expr);
+
         public object VisitInterpolatedString(InterpolatedStringExpression expr) => EvaluateInterpolatedString(expr);
 
         public object VisitObjectLiteral(ObjectLiteralExpression expr) => EvaluateObjectLiteral(expr);
@@ -312,6 +314,74 @@ namespace UnityUse.ScriptExecutor
                 list.Add(value);
             }
             return list;
+        }
+
+        /// <summary>
+        /// 评估数组创建表达式 (new Type[size] 或 new Type[size] { ... })
+        /// </summary>
+        private object EvaluateNewArray(NewArrayExpression newArray)
+        {
+            // 1. 解析元素类型
+            var elementType = ReflectionHelper.ResolveType(newArray.ElementTypeName, _context.Usings);
+            if (elementType == null)
+            {
+                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                    $"Cannot resolve type '{newArray.ElementTypeName}'");
+            }
+
+            // 2. 计算数组大小
+            var sizeValue = EvaluateExpression(newArray.SizeExpression);
+            if (sizeValue == null)
+            {
+                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                    "Array size expression evaluated to null");
+            }
+
+            int size;
+            try
+            {
+                size = Convert.ToInt32(sizeValue);
+            }
+            catch (Exception)
+            {
+                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                    $"Array size must be convertible to int, got '{sizeValue.GetType().Name}'");
+            }
+
+            if (size < 0)
+            {
+                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                    $"Array size cannot be negative: {size}");
+            }
+
+            // 3. 创建强类型数组
+            var array = Array.CreateInstance(elementType, size);
+
+            // 4. 如果有初始化器，填充数组
+            if (newArray.Initializers.Count > 0)
+            {
+                if (newArray.Initializers.Count > size)
+                {
+                    throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                        $"Too many array initializers: expected {size}, got {newArray.Initializers.Count}");
+                }
+
+                for (int i = 0; i < newArray.Initializers.Count; i++)
+                {
+                    var initValue = EvaluateExpression(newArray.Initializers[i]);
+                    try
+                    {
+                        array.SetValue(initValue, i);
+                    }
+                    catch (Exception ex)
+                    {
+                        throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                            $"Cannot assign value to array index {i}: {ex.Message}");
+                    }
+                }
+            }
+
+            return array;
         }
 
         /// <summary>

@@ -20,6 +20,7 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         TResult VisitAs(AsExpression expr);
         TResult VisitCast(CastExpression expr);
         TResult VisitArrayLiteral(ArrayLiteralExpression expr);
+        TResult VisitNewArray(NewArrayExpression expr);
         TResult VisitInterpolatedString(InterpolatedStringExpression expr);
         TResult VisitObjectLiteral(ObjectLiteralExpression expr);
         TResult VisitAssignment(AssignmentExpression expr);

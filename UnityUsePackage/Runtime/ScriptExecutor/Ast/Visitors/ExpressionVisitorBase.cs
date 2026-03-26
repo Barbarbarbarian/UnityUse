@@ -24,6 +24,7 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         public virtual TResult VisitAs(AsExpression expr) => default;
         public virtual TResult VisitCast(CastExpression expr) => default;
         public virtual TResult VisitArrayLiteral(ArrayLiteralExpression expr) => default;
+        public virtual TResult VisitNewArray(NewArrayExpression expr) => default;
         public virtual TResult VisitInterpolatedString(InterpolatedStringExpression expr) => default;
         public virtual TResult VisitObjectLiteral(ObjectLiteralExpression expr) => default;
         public virtual TResult VisitAssignment(AssignmentExpression expr) => default;
