@@ -217,6 +217,19 @@ namespace UnityUse.ScriptExecutor
                 };
             }
 
+            // 脚本执行失败时，将脚本复制到 Temp 目录
+            if (!result.success && !string.IsNullOrEmpty(resolvedScriptPath) && File.Exists(resolvedScriptPath))
+            {
+                try
+                {
+                    CopyFailedScriptToTemp(resolvedScriptPath);
+                }
+                catch (Exception copyEx)
+                {
+                    Debug.LogWarning($"[ScriptExecutor] Failed to copy error script to Temp: {copyEx.Message}");
+                }
+            }
+
             return result;
         }
 
@@ -248,6 +261,27 @@ namespace UnityUse.ScriptExecutor
         #endregion
 
         #region File Loading
+
+        /// <summary>
+        /// 将执行失败的脚本复制到 Temp 目录
+        /// </summary>
+        private static void CopyFailedScriptToTemp(string scriptPath)
+        {
+            var projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
+            if (projectRoot == null) return;
+
+            var tempDir = Path.Combine(projectRoot, "Temp");
+            if (!Directory.Exists(tempDir))
+            {
+                Directory.CreateDirectory(tempDir);
+            }
+
+            var originalName = Path.GetFileNameWithoutExtension(scriptPath);
+            var destPath = Path.Combine(tempDir, $"ERROR_{originalName}.ucmd");
+
+            File.Copy(scriptPath, destPath, overwrite: true);
+            Debug.Log($"[ScriptExecutor] Copied failed script to: {destPath}");
+        }
 
         /// <summary>
         /// 从文件加载脚本
