@@ -230,6 +230,9 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
+            // LLM 提示检查（检查常见错误模式）
+            result.llm_hints = LlmHintChecker.Check(script);
+
             return result;
         }
 
@@ -246,6 +249,7 @@ namespace UnityUse.ScriptExecutor
             public string? script_path;  // 实际加载的脚本路径
             public double total_execution_time_ms;  // 总执行时间（毫秒）
             public int line_offset;  // 参数注入导致的行号偏移量
+            public List<LlmHint>? llm_hints;  // LLM 提示（常见错误模式警告）
         }
 
         [Serializable]

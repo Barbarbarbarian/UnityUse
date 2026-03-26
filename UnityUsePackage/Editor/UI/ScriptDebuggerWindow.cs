@@ -1115,6 +1115,18 @@ namespace UnityUse.Editor.UI
                     {
                         _lastResult = "Unknown error";
                     }
+
+                    // 即使执行失败，也显示 LLM 提示
+                    if (result.llm_hints != null && result.llm_hints.Count > 0)
+                    {
+                        _lastResult += $"\n\n⚠️ LLM 提示 ({result.llm_hints.Count}):";
+                        foreach (var hint in result.llm_hints)
+                        {
+                            _lastResult += $"\n  [{hint.code}] {hint.message}";
+                            _lastResult += $"\n    → {hint.suggestion}";
+                        }
+                    }
+
                     // 使用 NoStacktrace 避免显示 LogError 本身的调用栈
                     Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[UCMD Script Debugger] 执行失败 ({0:F2}ms):\n{1}", result.total_execution_time_ms, _lastResult);
                 }
@@ -1285,6 +1297,17 @@ namespace UnityUse.Editor.UI
         {
             var output = new System.Text.StringBuilder();
             output.AppendLine($"执行成功 ({result.total_execution_time_ms:F2}ms)");
+
+            // LLM 提示警告
+            if (result.llm_hints != null && result.llm_hints.Count > 0)
+            {
+                output.AppendLine($"\n⚠️ LLM 提示 ({result.llm_hints.Count}):");
+                foreach (var hint in result.llm_hints)
+                {
+                    output.AppendLine($"  [{hint.code}] {hint.message}");
+                    output.AppendLine($"    → {hint.suggestion}");
+                }
+            }
 
             if (result.objects != null && result.objects.Count > 0)
             {

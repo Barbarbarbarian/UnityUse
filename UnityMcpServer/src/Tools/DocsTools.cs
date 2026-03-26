@@ -199,7 +199,9 @@ pair(pipe_name: ""unity_use_newprojectname"")
 - 变量未声明直接使用
 - 类型不匹配
 - 调用不存在的方法或属性
+- 类名称使用时忘记添加了 using 或没有使用类型全称
 - 使用了 `File.*`、`Process.*` 等禁止的 API
+- 使用了不支持的语言特性，如函数声明
 
 ### Unity 连接管道断开
 

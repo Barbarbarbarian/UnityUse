@@ -45,6 +45,7 @@ public class ScriptTools : StatelessToolBase
 1. 创建临时脚本文件（如 Temp/xxx.ucmd）
 2. 调用 ExecuteScript(script_path: 'Temp/xxx.ucmd', delete_on_success: true)
 3. 执行成功后自动删除脚本文件
+(建议先使用 `workflow` 工具查看工作流程)
 
 参数注入示例:
 - args: { ""position"": { ""x"": 0, ""y"": 5, ""z"": 0 }, ""name"": ""Cube"" }

@@ -154,6 +154,11 @@ namespace UnityUse.ScriptExecutor.Models
         /// 慢语句警告列表
         /// </summary>
         public List<SlowStatementWarning> slow_statement_warnings = new List<SlowStatementWarning>();
+
+        /// <summary>
+        /// LLM 提示列表（常见错误模式警告）
+        /// </summary>
+        public List<LlmHint> llm_hints = new List<LlmHint>();
     }
 
     /// <summary>
