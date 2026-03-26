@@ -439,6 +439,13 @@ namespace UnityUse.ScriptExecutor
             var type = ResolveType(typeName);
             if (type != null) return type;
 
+            // UCMD 隐式类型别名（允许不加命名空间直接使用）
+            if (!typeName.Contains("."))
+            {
+                var implicitType = ResolveImplicitTypeAlias(typeName);
+                if (implicitType != null) return implicitType;
+            }
+
             // 如果不是完全限定名，尝试用 using 命名空间组合
             if (usings != null && !typeName.Contains("."))
             {
@@ -456,6 +463,20 @@ namespace UnityUse.ScriptExecutor
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 解析 UCMD 隐式类型别名（允许不加命名空间直接使用）
+        /// </summary>
+        private static Type ResolveImplicitTypeAlias(string typeName)
+        {
+            // 隐式类型别名映射
+            return typeName switch
+            {
+                "PropUtils" => ResolveType("UnityUse.Editor.PropUtils"),
+                "DebugUtils" => ResolveType("UnityUse.Runtime.DebugUtils"),
+                _ => null
+            };
         }
 
         /// <summary>

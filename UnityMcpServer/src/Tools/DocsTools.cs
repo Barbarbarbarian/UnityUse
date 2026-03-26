@@ -332,6 +332,8 @@ cube.SetActive(true);
 
 // 泛型方法
 GetComponent<Rigidbody>();
+GetComponent<My.Namespace.Player>();
+
 
 // 静态方法
 GameObject.Find(""Main Camera"");

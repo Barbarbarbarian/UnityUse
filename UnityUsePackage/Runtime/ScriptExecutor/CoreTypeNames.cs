@@ -224,6 +224,7 @@ namespace UnityUse.ScriptExecutor
             { "Canvas", "UnityEngine.Canvas" },
             { "CanvasGroup", "UnityEngine.CanvasGroup" },
             { "CanvasScaler", "UnityEngine.CanvasScaler" },
+            { "RectTransform", "UnityEngine.RectTransform" },
             { "GraphicRaycaster", "UnityEngine.UI.GraphicRaycaster" },
             { "Image", "UnityEngine.UI.Image" },
             { "RawImage", "UnityEngine.UI.RawImage" },
