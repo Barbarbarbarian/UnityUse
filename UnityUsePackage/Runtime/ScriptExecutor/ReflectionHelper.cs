@@ -39,7 +39,7 @@ namespace UnityUse.ScriptExecutor
             { "double", "Double" },
             { "bool", "Boolean" },
             { "string", "String" },
-            { "object", "Object" },
+            { "object", "System.Object" },
             { "long", "Int64" },
             { "byte", "Byte" },
             { "short", "Int16" },
