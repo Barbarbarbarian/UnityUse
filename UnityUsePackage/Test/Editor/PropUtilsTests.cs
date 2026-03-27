@@ -210,6 +210,138 @@ namespace UnityUse.Test.Editor
 
         #endregion
 
+        #region TryGetProperty 测试
+
+        [Test]
+        public void PropUtils_TryGetProperty_NullObjectReference_ReturnsTrue()
+        {
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+
+            try
+            {
+                bool found = PropUtils.TryGetProperty(mono, "_nullableRef", out var value);
+                Assert.That(found, Is.True, "应找到属性，即使值为 null");
+                Assert.That(value, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PropUtils_TryGetProperty_NonExistent_ReturnsFalse()
+        {
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+
+            try
+            {
+                bool found = PropUtils.TryGetProperty(mono, "NonExistentProperty", out var value);
+                Assert.That(found, Is.False);
+                Assert.That(value, Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PropUtils_TryGetProperty_NullTarget_ReturnsFalse()
+        {
+            bool found = PropUtils.TryGetProperty(null, "AnyProperty", out var value);
+            Assert.That(found, Is.False);
+            Assert.That(value, Is.Null);
+        }
+
+        [Test]
+        public void PropUtils_TryGetProperty_ExistingField_ReturnsValue()
+        {
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+
+            try
+            {
+                bool found = PropUtils.TryGetProperty(mono, "PublicField", out var value);
+                Assert.That(found, Is.True);
+                Assert.That(value, Is.EqualTo("Public Field"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        #endregion
+
+        #region TrySetArrayElement 测试
+
+        [Test]
+        public void PropUtils_TrySetArrayElement_SetsStringElement()
+        {
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+
+            try
+            {
+                bool result = PropUtils.TrySetArrayElement(mono, "_stringListSerializeField", 1, "modified");
+                Assert.That(result, Is.True);
+
+                bool found = PropUtils.TryGetProperty(mono, "_stringListSerializeField.Array.data[1]", out var value);
+                Assert.That(found, Is.True);
+                Assert.That(value, Is.EqualTo("modified"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PropUtils_TrySetArrayElement_OutOfRange_ReturnsFalse()
+        {
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+
+            try
+            {
+                bool result = PropUtils.TrySetArrayElement(mono, "_stringListSerializeField", 99, "out");
+                Assert.That(result, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PropUtils_TrySetArrayElement_NullTarget_ReturnsFalse()
+        {
+            bool result = PropUtils.TrySetArrayElement(null, "field", 0, "value");
+            Assert.That(result, Is.False);
+        }
+
+        [Test]
+        public void PropUtils_TrySetArrayElement_NonExistentField_ReturnsFalse()
+        {
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+
+            try
+            {
+                bool result = PropUtils.TrySetArrayElement(mono, "NonExistentList", 0, "value");
+                Assert.That(result, Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        #endregion
+
         #region GetPropertyType 测试
 
         [Test]

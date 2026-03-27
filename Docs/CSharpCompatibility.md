@@ -308,3 +308,29 @@ var rb = go.GetComponent(type);
 
 **设计理由**：
 LLM 训练语料中存在 `GetComponent("TypeName")` 这种写法，与其要求 LLM 完全避免，不如兼容这种常见模式，提升用户体验。
+
+---
+
+## 11. UnityEngine.Object 静态方法的全局回退（LLM 兼容性）
+
+在 C# 中，`Instantiate`、`Destroy`、`FindObjectOfType` 等方法定义在 `UnityEngine.Object` 上，而非 `GameObject`。Unity 脚本通常通过 `using UnityEngine;` 引入后直接调用：
+
+```csharp
+// C# 中通过 using UnityEngine 引入 Object 类
+Object.Destroy(go);
+Object.Instantiate(go);
+Object.FindObjectOfType<Rigidbody>();
+```
+
+UCMD 在解析无目标的全局方法调用时，会依次尝试全局方法、`UnityEngine.Object` 静态方法、`GameObject` 静态方法，确保即使 LLM 没有显式写出 `Object.` 前缀，这些方法也能正常工作：
+
+```ucmd
+// UCMD 中以下两种写法都支持
+Destroy(go);                    // ✅ 全局回退到 UnityEngine.Object.Destroy
+Object.Destroy(go);             // ✅ 通过 Object 类型解析
+
+Instantiate(go);                // ✅ 全局回退到 UnityEngine.Object.Instantiate
+FindObjectOfType<Rigidbody>();  // ✅ 全局回退到 UnityEngine.Object.FindObjectOfType
+```
+
+**注意**：如第 3 节所述，`Destroy` 在编辑器模式下会被自动替换为 `Undo.DestroyObjectImmediate`，此行为同样适用于全局回退路径。

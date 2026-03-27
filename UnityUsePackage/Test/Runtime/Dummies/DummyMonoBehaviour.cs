@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
@@ -7,6 +8,14 @@ namespace UnityUse.Test.Dummies {
 		public string PublicField = "Public Field";
 		private string _privateField = "Private Field";
 		[SerializeField] private string _privateSerializedField = "Private SerializedField";
+
+		// 用于测试 TryGetProperty null sentinel 修复
+		[SerializeField] private GameObject _nullableRef;
+
+		// 用于测试 TrySetArrayElement 索引赋值序列化
+		[SerializeField] private List<string> _stringListSerializeField = new List<string> { "alpha", "beta", "gamma" };
+		
+		public List<string> StringList = new () {"Apple", "Banana", "Orange" };
 		
 		public string PrivateFieldProp {
 			get => _privateField;
