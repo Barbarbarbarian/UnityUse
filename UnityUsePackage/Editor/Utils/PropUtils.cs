@@ -270,13 +270,16 @@ namespace UnityUse.Editor {
 					}
 					break;
 
+				case SerializedPropertyType.Generic:
+				case SerializedPropertyType.ManagedReference:
+					property.boxedValue = value;
+					return true;
+
 				case SerializedPropertyType.Gradient:
 				case SerializedPropertyType.ExposedReference:
 				case SerializedPropertyType.FixedBufferSize:
-				case SerializedPropertyType.Generic:
 				case SerializedPropertyType.ArraySize:
 				case SerializedPropertyType.Character:
-				case SerializedPropertyType.ManagedReference:
 				case SerializedPropertyType.Hash128:
 				default:
 					Debug.LogWarning($"[PropUtils] SetProperty does not support property type: {property.propertyType}");
@@ -309,7 +312,7 @@ namespace UnityUse.Editor {
 				SerializedPropertyType.Vector2Int => property.vector2IntValue,
 				SerializedPropertyType.Vector3Int => property.vector3IntValue,
 				SerializedPropertyType.BoundsInt => property.boundsIntValue,
-				_ => null
+				_ => property.boxedValue
 			};
 		}
 	}
