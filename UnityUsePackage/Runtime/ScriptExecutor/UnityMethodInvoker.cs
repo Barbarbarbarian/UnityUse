@@ -166,7 +166,7 @@ namespace UnityUse.ScriptExecutor
             }
 
             // 通用反射
-            return ReflectionHelper.InvokeMethod(go, methodName, args, typeArgument);
+            return ReflectionHelper.InvokeMethod(go, methodName, args, typeArgument, context.Usings);
         }
 
         /// <summary>
@@ -278,7 +278,7 @@ namespace UnityUse.ScriptExecutor
                     return comp.GetComponentsInParent(resolvedType, includeInactive4);
             }
 
-            return ReflectionHelper.InvokeMethod(comp, methodName, args, typeArgument);
+            return ReflectionHelper.InvokeMethod(comp, methodName, args, typeArgument, context.Usings);
         }
 
         #region Type Extraction Helpers

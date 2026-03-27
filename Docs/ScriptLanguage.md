@@ -310,11 +310,24 @@ var ray = camera.ScreenPointToRay(position);  // 第三个参数 camera 使用�
 // 枚举参数（支持 int 或 string）
 cube.GetComponent<Renderer>().shadowCastingMode = 2;      // 使用 int
 cube.GetComponent<Renderer>().shadowCastingMode = "On";   // 使用 string
+
+// 扩展方法（需先 using 扩展方法所在的命名空间）
+using System.Linq;
+var count = items.Count();                // LINQ Count 扩展方法
+var first = items.FirstOrDefault();        // LINQ FirstOrDefault
+var filtered = items.Where(x => x > 0);   // 注意：Lambda 不支持，此处仅作语法示例
 ```
 
 **参数解析规则：**
 - 可选参数：未提供时使用方法的默认值
 - 枚举参数：支持 `int` 索引或 `string` 名称
+
+**扩展方法：**
+- 扩展方法定义在 `using` 导入的命名空间中的静态类内，与 C# 行为一致
+- 调用语法与实例方法相同，解析器在实例方法查找失败后自动搜索扩展方法
+- 第一个参数（`this` 修饰的参数）自动绑定为目标对象，无需显式传入
+- 支持泛型扩展方法（如 `GetComponent<T>()`）
+- 搜索范围限于脚本中 `using` 导入的命名空间
 
 ### 属性赋值
 
@@ -533,6 +546,7 @@ for (var i = 0; i < 3; i++) {
 | 类定义 | 不支持 | 支持 |
 | 异常处理 | 不支持 | `try-catch` |
 | 泛型类型参数 | 仅方法 | 类、方法、接口 |
+| 扩展方法 | ✅ 支持（需 using 命名空间） | 支持 |
 | 可选参数 | 支持 | 支持 |
 | 枚举参数 | 支持 int/string 转换 | 需要显式类型 |
 

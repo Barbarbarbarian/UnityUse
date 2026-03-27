@@ -25,6 +25,9 @@ namespace UnityUse.ScriptExecutor
         private static readonly Dictionary<(Type, string), FieldInfo> _fieldCache = new Dictionary<(Type, string), FieldInfo>();
         private static readonly Dictionary<(Type, string, int), MethodInfo> _methodCache = new Dictionary<(Type, string, int), MethodInfo>(); // int = param count
 
+        // 扩展方法缓存 (targetType, methodName, argsCount) -> MethodInfo
+        private static readonly Dictionary<(Type, string, int), MethodInfo> _extensionMethodCache = new Dictionary<(Type, string, int), MethodInfo>();
+
         // 缓存锁（用于线程安全）
         private static readonly object _cacheLock = new object();
 
@@ -668,7 +671,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 调用方法
         /// </summary>
-        public static object InvokeMethod(object target, string methodName, object[] args, string typeArgument = null)
+        public static object InvokeMethod(object target, string methodName, object[] args, string typeArgument = null, List<string> usings = null)
         {
             if (target == null) return null;
 
@@ -742,7 +745,36 @@ namespace UnityUse.ScriptExecutor
 
             if (method == null)
             {
-                throw new ScriptRuntimeException($"Method not found: {type.Name}.{methodName}({argCount} args)");
+                // 尝试扩展方法
+                method = FindExtensionMethod(type, methodName, argCount, usings);
+
+                if (method == null)
+                {
+                    throw new ScriptRuntimeException($"Method not found: {type.Name}.{methodName}({argCount} args)");
+                }
+
+                // 扩展方法：处理泛型
+                if (method.IsGenericMethodDefinition && !string.IsNullOrEmpty(typeArgument))
+                {
+                    var genericType = ResolveType(typeArgument);
+                    if (genericType != null)
+                    {
+                        method = method.MakeGenericMethod(genericType);
+                    }
+                }
+
+                // 扩展方法：第一个参数是 this target，需要将 target 插入到参数数组首位
+                var extParams = method.GetParameters();
+                var extArgs = new object[extParams.Length];
+                extArgs[0] = ConvertValue(target, extParams[0].ParameterType);
+                for (int i = 1; i < extParams.Length; i++)
+                {
+                    extArgs[i] = i - 1 < args?.Length ?
+                        ConvertValue(args[i - 1], extParams[i].ParameterType) :
+                        extParams[i].HasDefaultValue ? extParams[i].DefaultValue : null;
+                }
+
+                return method.Invoke(null, extArgs);
             }
 
             // 处理泛型方法
@@ -766,6 +798,88 @@ namespace UnityUse.ScriptExecutor
             }
 
             return method.Invoke(method.IsStatic ? null : target, convertedArgs);
+        }
+
+        /// <summary>
+        /// 在 using 命名空间中搜索扩展方法
+        /// </summary>
+        private static MethodInfo FindExtensionMethod(Type targetType, string methodName, int argCount, List<string> usings)
+        {
+            if (usings == null || usings.Count == 0) return null;
+
+            var cacheKey = (targetType, methodName, argCount);
+            lock (_cacheLock)
+            {
+                if (_extensionMethodCache.TryGetValue(cacheKey, out var cached))
+                    return cached;
+            }
+
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    foreach (var type in assembly.GetTypes())
+                    {
+                        // 跳过非静态类
+                        if (!type.IsSealed || type.IsGenericType || !type.IsAbstract) continue;
+
+                        // 检查类是否在 using 的命名空间中
+                        if (type.Namespace == null) continue;
+                        bool inUsings = false;
+                        foreach (var ns in usings)
+                        {
+                            if (type.Namespace == ns || type.Namespace.StartsWith(ns + "."))
+                            {
+                                inUsings = true;
+                                break;
+                            }
+                        }
+                        if (!inUsings) continue;
+
+                        // 搜索扩展方法
+                        foreach (var method in type.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                        {
+                            if (method.Name != methodName) continue;
+
+                            // 检查 ExtensionAttribute
+                            var isExtension = false;
+                            foreach (var attr in method.GetCustomAttributesData())
+                            {
+                                if (attr.AttributeType.FullName == "System.Runtime.CompilerServices.ExtensionAttribute")
+                                {
+                                    isExtension = true;
+                                    break;
+                                }
+                            }
+                            if (!isExtension) continue;
+
+                            var parameters = method.GetParameters();
+                            // 第一个参数是 this target，后续参数才是调用者传入的 args
+                            if (parameters.Length != argCount + 1) continue;
+
+                            // 检查第一个参数类型是否兼容 target
+                            if (!parameters[0].ParameterType.IsAssignableFrom(targetType)) continue;
+
+                            lock (_cacheLock)
+                            {
+                                _extensionMethodCache[cacheKey] = method;
+                            }
+                            return method;
+                        }
+                    }
+                }
+                catch
+                {
+                    // 忽略无法加载的程序集
+                }
+            }
+
+            // 缓存未找到的结果（使用 null 标记避免重复扫描）
+            lock (_cacheLock)
+            {
+                _extensionMethodCache[cacheKey] = null;
+            }
+            return null;
         }
 
         /// <summary>

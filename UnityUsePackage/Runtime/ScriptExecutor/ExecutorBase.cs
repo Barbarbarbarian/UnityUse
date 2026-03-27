@@ -749,7 +749,7 @@ namespace UnityUse.ScriptExecutor
                 }
 
                 // 通用反射调用
-                return ReflectionHelper.InvokeMethod(target, methodCall.MethodName, args, methodCall.TypeArgument);
+                return ReflectionHelper.InvokeMethod(target, methodCall.MethodName, args, methodCall.TypeArgument, _context.Usings);
             }
 
             // 找不到方法时抛出异常
