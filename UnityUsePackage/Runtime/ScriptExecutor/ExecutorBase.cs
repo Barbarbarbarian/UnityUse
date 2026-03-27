@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
+using UnityUse.Editor;
 using UnityUse.ScriptExecutor.Ast;
 using UnityUse.ScriptExecutor.Ast.Visitors;
 using UnityUse.ScriptExecutor.Models;
@@ -665,16 +666,28 @@ namespace UnityUse.ScriptExecutor
             }
 
             // 普通成员访问
-            // 对于 Unity 对象，优先使用 SerializedObject 方式（支持私有序列化字段）
-            if (target is UnityEngine.Object unityObj)
+            // 仅编辑器非 Play 模式：使用 SerializedObject 方式（支持私有序列化字段）
+#if UNITY_EDITOR
+            if (!Application.isPlaying && target is UnityEngine.Object unityObj)
             {
-                if (EditorPropertyHelper.TryGetProperty(unityObj, memberAccess.MemberName, out var editorValue))
+                if (PropUtils.TryGetProperty(unityObj, memberAccess.MemberName, out var editorValue))
                 {
                     return editorValue;
                 }
-                // 失败则回退到反射
             }
-            return ReflectionHelper.GetProperty(target, memberAccess.MemberName);
+#endif
+            var memberValue = ReflectionHelper.GetProperty(target, memberAccess.MemberName);
+            if (memberValue != null)
+                return memberValue;
+
+            // 反射未找到成员，检查是否为不可访问的成员（私有字段/属性）
+            if (target != null && ReflectionHelper.HasNonPublicMember(target.GetType(), memberAccess.MemberName))
+            {
+                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                    $"Cannot access member '{memberAccess.MemberName}' on {target.GetType().Name}. " +
+                    $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
+            }
+            return null;
         }
 
         private object EvaluateMethodCall(MethodCallExpression methodCall)
@@ -699,6 +712,14 @@ namespace UnityUse.ScriptExecutor
                 if (!object.ReferenceEquals(globalResult, BuiltinFunctions.MethodNotHandled))
                 {
                     return globalResult;
+                }
+
+                // 回退到 UnityEngine.Object 的静态方法（FindObjectOfType、Instantiate、Destroy 等）
+                var objResult = BuiltinFunctions.InvokeStaticMethod(
+                    typeof(UnityEngine.Object), methodCall.MethodName, args, methodCall.TypeArgument);
+                if (!object.ReferenceEquals(objResult, BuiltinFunctions.MethodNotHandled))
+                {
+                    return objResult;
                 }
             }
 
@@ -877,16 +898,23 @@ namespace UnityUse.ScriptExecutor
                     var targetObj = EvaluateExpression(memberAccess.Target);
                     if (targetObj != null)
                     {
-                        // 对于 Unity 对象，优先使用 SerializedObject 方式（支持 Undo 和私有字段）
-                        if (targetObj is UnityEngine.Object unityObj)
+                        bool memberSet = false;
+#if UNITY_EDITOR
+                        // 仅编辑器非 Play 模式：使用 SerializedObject（支持 Undo 和持久化）
+                        if (!Application.isPlaying && targetObj is UnityEngine.Object unityObj)
                         {
-                            if (EditorPropertyHelper.TrySetProperty(unityObj, memberAccess.MemberName, value))
-                            {
-                                break; // 成功，跳过反射
-                            }
-                            // 失败则回退到反射（可能属性不在序列化中）
+                            memberSet = PropUtils.SetProperty(unityObj, memberAccess.MemberName, value);
                         }
-                        ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
+#endif
+                        if (!memberSet)
+                            memberSet = ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
+
+                        if (!memberSet && ReflectionHelper.HasNonPublicMember(targetObj.GetType(), memberAccess.MemberName))
+                        {
+                            throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                                $"Cannot access member '{memberAccess.MemberName}' on {targetObj.GetType().Name}. " +
+                                $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
+                        }
                     }
                     break;
 
@@ -898,7 +926,20 @@ namespace UnityUse.ScriptExecutor
                     {
                         if (listObj is IList list && indexObj is int idx)
                         {
-                            list[idx] = value;
+                            bool assigned = false;
+#if UNITY_EDITOR
+                            // 编辑器非 Play 模式下，obj.Field[index] 形式走 SerializedObject（支持 Undo 和持久化）
+                            if (!Application.isPlaying && indexer.Target is MemberAccessExpression ma)
+                            {
+                                var owner = EvaluateExpression(ma.Target);
+                                if (owner is UnityEngine.Object uObj)
+                                {
+                                    assigned = PropUtils.TrySetArrayElement(uObj, ma.MemberName, idx, value);
+                                }
+                            }
+#endif
+                            if (!assigned)
+                                list[idx] = value;
                         }
                         else if (listObj is IDictionary dict)
                         {
