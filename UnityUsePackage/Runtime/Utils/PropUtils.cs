@@ -1,4 +1,4 @@
-﻿#if UNITY_EDITOR
+#if UNITY_EDITOR
 using UnityEditor;
 using UnityEngine;
 
@@ -8,6 +8,11 @@ namespace UnityUse.Editor {
 	/// </summary>
 	public class PropUtils
 	{
+		/// <summary>
+		/// 内部哨兵对象，用于 TryGetProperty 区分"属性未找到"和"属性值为 null"
+		/// </summary>
+		private static readonly object NotFoundSentinel = new object();
+
 		/// <summary>
 		/// 查找序列化属性，自动处理 [field: SerializeField] 的属性（backing field）
 		/// </summary>
@@ -85,6 +90,56 @@ namespace UnityUse.Editor {
 		}
 
 		/// <summary>
+		/// 尝试获取对象的序列化属性值，区分"未找到"和"值为 null"。
+		/// </summary>
+		/// <param name="target">目标对象</param>
+		/// <param name="propertyPath">属性路径</param>
+		/// <param name="value">属性值</param>
+		/// <returns>是否找到属性</returns>
+		public static bool TryGetProperty(Object target, string propertyPath, out object value)
+		{
+			if (target == null || string.IsNullOrEmpty(propertyPath))
+			{
+				value = null;
+				return false;
+			}
+
+			try
+			{
+				using var serializedObject = new SerializedObject(target);
+				var property = FindPropertyAuto(serializedObject, propertyPath);
+				if (property == null)
+				{
+					value = null;
+					return false;
+				}
+
+				// ObjectReference: null 是合法值，始终返回 true
+				if (property.propertyType == SerializedPropertyType.ObjectReference)
+				{
+					value = property.objectReferenceValue;
+					return true;
+				}
+
+				// Generic（List<T> 等）: SerializedProperty.boxedValue 无法可靠返回托管对象，
+				// 返回 false 以回退到反射
+				if (property.propertyType == SerializedPropertyType.Generic)
+				{
+					value = null;
+					return false;
+				}
+
+				value = GetPropertyValue(property);
+				return true;
+			}
+			catch
+			{
+				value = null;
+				return false;
+			}
+		}
+
+		/// <summary>
 		/// 检查属性是否存在。
 		/// </summary>
 		public static bool HasProperty(Object target, string propertyPath)
@@ -111,6 +166,41 @@ namespace UnityUse.Editor {
 				return null;
 
 			return property.propertyType.ToString();
+		}
+
+		/// <summary>
+		/// 尝试设置数组/列表元素（通过 SerializedObject，支持 Undo 和持久化）。
+		/// </summary>
+		/// <param name="target">目标 Unity 对象</param>
+		/// <param name="fieldPath">数组/列表字段名</param>
+		/// <param name="index">元素索引</param>
+		/// <param name="value">值</param>
+		/// <returns>是否成功</returns>
+		public static bool TrySetArrayElement(Object target, string fieldPath, int index, object value)
+		{
+			if (target == null || string.IsNullOrEmpty(fieldPath))
+				return false;
+
+			try
+			{
+				var elementPath = $"{fieldPath}.Array.data[{index}]";
+				using var serializedObject = new SerializedObject(target);
+				var property = FindPropertyAuto(serializedObject, elementPath);
+
+				if (property == null)
+					return false;
+
+				if (!SetPropertyValue(property, value))
+					return false;
+
+				Undo.RecordObject(target, $"Set {elementPath}");
+				serializedObject.ApplyModifiedProperties();
+				return true;
+			}
+			catch
+			{
+				return false;
+			}
 		}
 
 		private static bool SetPropertyValue(SerializedProperty property, object value)
@@ -316,5 +406,5 @@ namespace UnityUse.Editor {
 			};
 		}
 	}
-#endif
 }
+#endif

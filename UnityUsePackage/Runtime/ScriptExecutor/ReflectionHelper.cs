@@ -955,5 +955,16 @@ namespace UnityUse.ScriptExecutor
 
             return knownNamespacePrefixes.Contains(name);
         }
+
+        /// <summary>
+        /// 检查类型上是否存在指定名称的非公共成员（私有字段或属性）。
+        /// 用于在成员访问失败时判断是否应报错而非静默返回 null。
+        /// </summary>
+        public static bool HasNonPublicMember(Type type, string memberName)
+        {
+            var nonPublicFlags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+            return type.GetField(memberName, nonPublicFlags) != null
+                || type.GetProperty(memberName, nonPublicFlags) != null;
+        }
     }
 }
