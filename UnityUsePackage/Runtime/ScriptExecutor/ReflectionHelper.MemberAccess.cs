@@ -204,6 +204,9 @@ namespace UnityUse.ScriptExecutor
 
             var type = target.GetType();
             var argCount = args?.Length ?? 0;
+            var argTypes = args != null
+                ? Array.ConvertAll(args, a => a?.GetType() ?? typeof(object))
+                : Type.EmptyTypes;
             var cacheKey = (type, methodName, argCount);
 
             // 尝试从缓存获取方法
@@ -213,12 +216,29 @@ namespace UnityUse.ScriptExecutor
                 _methodCache.TryGetValue(cacheKey, out method);
             }
 
-            // 缓存未命中或需要类型匹配检查
+            // 缓存命中时验证参数类型兼容性（处理同参数数量不同类型的重载）
+            if (method != null)
+            {
+                var parameters = method.GetParameters();
+                bool compatible = true;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (argTypes[i] != typeof(object) && !parameters[i].ParameterType.IsAssignableFrom(argTypes[i]))
+                    {
+                        compatible = false;
+                        break;
+                    }
+                }
+
+                if (!compatible)
+                {
+                    method = null;
+                }
+            }
+
+            // 缓存未命中或参数类型不匹配
             if (method == null)
             {
-                var argTypes = args != null
-                    ? Array.ConvertAll(args, a => a?.GetType() ?? typeof(object))
-                    : Type.EmptyTypes;
 
                 // 查找方法
                 foreach (var m in type.GetMethods(MemberBindingFlags))
