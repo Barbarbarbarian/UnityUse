@@ -606,7 +606,7 @@ Destroy(cube);
 - 不支持方法（函数）、Lambda 表达式、委托等
 - 不支持 try-catch 异常处理
 - 支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）或显式类型名声明变量
-- 不支持泛型类型参数（如 `Dictionary<string, int>`）
+- 泛型类型参数支持方法调用和对象创建（如 `GetComponent<T>()`、`new List<string>()`）
 - 匿名对象内部实现为字典，支持点号和索引器两种访问方式
 
 ### 执行特性

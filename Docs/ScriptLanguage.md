@@ -33,7 +33,7 @@ UCMD 脚本语言的核心设计理念为：
 - **无类定义**：不支持自定义类、结构体、接口
 - **无函数相关支持**：不支持函数、方法、匿名函数和委托等
 - **无异常处理**：不支持 try-catch-finally
-- **仅 var 类型声明**：不支持显式类型声明
+- **有限的类型声明**：支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）和显式类型名，不支持泛型类型等复杂类型声明
 
 ### Non-goals（不做的事情）
 
@@ -124,17 +124,8 @@ foreach (var name in names) {
 // 基本用法
 var config = new { name = "Player", health = 100, speed = 5.0f };
 
-// 字符串键（用于特殊字符或关键字）
-var data = new { ["class"] = "warrior", ["max-level"] = 50 };
-
-// 嵌套结构
-var player = new {
-    name = "Hero",
-    position = new { x = 0, y = 0, z = 0 },
-    stats = new { attack = 10, defense = 5 }
-};
-
-// 访问属性（通过索引器）
+// 属性使用 `=` 分隔（与 C# 一致）
+// 访问属性使用索引器语法 `obj["key"]`
 var playerName = config["name"];
 var attack = player["stats"]["attack"];
 ```
@@ -539,15 +530,12 @@ for (var i = 0; i < 3; i++) {
 
 | 特性 | UCMD 脚本 | C# |
 |------|---------|-----|
-| 类型声明 | 仅 `var` | 支持显式类型 |
+| 类型声明 | `var`、基本类型关键字和显式类型名 | 支持所有类型声明语法 |
 | 匿名对象 | `new { key = value }` (返回 Dictionary) | `new { key = value }` (匿名类型) |
-| 隐式类型数组 | `new[] { elem1, elem2 }` | `new[] { elem1, elem2 }` |
 | Lambda 表达式 | 不支持 | 支持 |
 | 类定义 | 不支持 | 支持 |
 | 异常处理 | 不支持 | `try-catch` |
-| 泛型类型参数 | 仅方法 | 类、方法、接口 |
-| 扩展方法 | ✅ 支持（需 using 命名空间） | 支持 |
-| 可选参数 | 支持 | 支持 |
+| 泛型类型参数 | 仅方法调用和对象创建（如 `GetComponent<T>()`、`new List<string>()`） | 类、方法、接口 |
 | 枚举参数 | 支持 int/string 转换 | 需要显式类型 |
 
 ---
