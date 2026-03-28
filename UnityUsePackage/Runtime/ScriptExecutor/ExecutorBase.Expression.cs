@@ -1,0 +1,827 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+using UnityUse.Editor;
+using UnityUse.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Models;
+
+namespace UnityUse.ScriptExecutor
+{
+    public abstract partial class ExecutorBase
+    {
+        #region Expression Evaluation
+
+        /// <summary>
+        /// 评估表达式（使用 Visitor 模式）
+        /// </summary>
+        protected object EvaluateExpression(Expression expr)
+        {
+            return expr?.Accept(this);
+        }
+
+        #region IExpressionVisitor Implementation
+
+        public object VisitLiteral(LiteralExpression expr) => expr.Value;
+        public object VisitIdentifier(IdentifierExpression expr) => ResolveIdentifier(expr);
+        public object VisitBinary(BinaryExpression expr) => EvaluateBinaryExpression(expr);
+        public object VisitUnary(UnaryExpression expr) => EvaluateUnaryExpression(expr);
+        public object VisitIncrement(IncrementExpression expr) => EvaluateIncrementExpression(expr);
+        public object VisitMemberAccess(MemberAccessExpression expr) => EvaluateMemberAccess(expr);
+        public object VisitMethodCall(MethodCallExpression expr) => EvaluateMethodCall(expr);
+        public object VisitNewObject(NewObjectExpression expr) => EvaluateNewObject(expr);
+        public object VisitIndexer(IndexerExpression expr) => EvaluateIndexer(expr);
+        public object VisitParenthesized(ParenthesizedExpression expr) => EvaluateExpression(expr.Expression);
+        public object VisitConditional(ConditionalExpression expr) => EvaluateConditionalExpression(expr);
+        public object VisitAs(AsExpression expr) => EvaluateAsExpression(expr);
+        public object VisitCast(CastExpression expr) => EvaluateCastExpression(expr);
+        public object VisitArrayLiteral(ArrayLiteralExpression expr) => EvaluateArrayLiteral(expr);
+        public object VisitNewArray(NewArrayExpression expr) => EvaluateNewArray(expr);
+        public object VisitInterpolatedString(InterpolatedStringExpression expr) => EvaluateInterpolatedString(expr);
+        public object VisitObjectLiteral(ObjectLiteralExpression expr) => EvaluateObjectLiteral(expr);
+
+        public object VisitAssignment(AssignmentExpression expr)
+        {
+            var value = EvaluateExpression(expr.Value);
+            AssignValue(expr.Target, value);
+            return value;
+        }
+
+        #endregion
+
+        protected object ResolveIdentifier(IdentifierExpression ident)
+        {
+            var name = ident.Name;
+
+            // 1. 用户变量（从当前作用域向上查找）
+            if (_context.TryGetVariable(name, out var value))
+            {
+                return value;
+            }
+
+            // 2. 预定义变量
+            if (_context.BuiltinVariables.TryGetValue(name, out var builtinValue))
+            {
+                return builtinValue;
+            }
+
+            // 3. 尝试解析为类型（支持 using 命名空间）
+            var type = ReflectionHelper.ResolveType(name, _context.Usings);
+            if (type != null)
+            {
+                return new TypeReference(type);
+            }
+
+            // 4. 无法解析，抛出异常
+            throw new ScriptRuntimeException(
+                ident.Line,
+                ident.Column,
+                $"Use of undeclared variable: '{name}'"
+            );
+        }
+
+        /// <summary>
+        /// 评估三元条件表达式
+        /// </summary>
+        private object EvaluateConditionalExpression(ConditionalExpression conditional)
+        {
+            var conditionValue = EvaluateExpression(conditional.Condition);
+
+            // 短路求值：只评估符合条件的分支
+            if (RequireBool(conditionValue, conditional.Line, conditional.Column, "ternary condition"))
+            {
+                return EvaluateExpression(conditional.TrueExpression);
+            }
+            else
+            {
+                return EvaluateExpression(conditional.FalseExpression);
+            }
+        }
+
+        /// <summary>
+        /// 评估 as 类型转换表达式
+        /// </summary>
+        private object EvaluateAsExpression(AsExpression asExpr)
+        {
+            var value = EvaluateExpression(asExpr.Expression);
+
+            if (value == null)
+            {
+                return null;
+            }
+
+            var targetType = ReflectionHelper.ResolveType(asExpr.TypeName, _context.Usings);
+            if (targetType == null)
+            {
+                return null;
+            }
+
+            // 如果类型兼容则返回值，否则返回 null
+            if (targetType.IsAssignableFrom(value.GetType()))
+            {
+                return value;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 评估 C 风格强制类型转换表达式 (Type)expr
+        /// <para>
+        /// 与 as 的区别：转换失败时抛出异常而不是返回 null
+        /// </para>
+        /// </summary>
+        private object EvaluateCastExpression(CastExpression castExpr)
+        {
+            var value = EvaluateExpression(castExpr.Expression);
+            var targetType = ReflectionHelper.ResolveType(castExpr.TypeName, _context.Usings);
+
+            if (targetType == null)
+            {
+                throw new ScriptRuntimeException(castExpr.Line, castExpr.Column,
+                    $"Cannot resolve type '{castExpr.TypeName}'");
+            }
+
+            // null 值处理
+            if (value == null)
+            {
+                // null 可以转换为引用类型
+                if (!targetType.IsValueType)
+                {
+                    return null;
+                }
+
+                // null 不能转换为值类型
+                throw new ScriptRuntimeException(castExpr.Line, castExpr.Column,
+                    $"Cannot cast null to value type '{castExpr.TypeName}'");
+            }
+
+            var sourceType = value.GetType();
+
+            // 尝试直接转换（类型兼容）
+            if (targetType.IsAssignableFrom(sourceType))
+            {
+                return value;
+            }
+
+            // 尝试内置转换（int <-> float 等）
+            var converted = TryBuiltinConversion(value, targetType);
+            if (converted != null)
+            {
+                return converted;
+            }
+
+            // 转换失败，抛出异常
+            throw new ScriptRuntimeException(castExpr.Line, castExpr.Column,
+                $"Cannot cast '{sourceType.Name}' to '{castExpr.TypeName}'");
+        }
+
+        /// <summary>
+        /// 尝试内置类型转换（int <-> float 等）
+        /// </summary>
+        /// <returns>转换后的值，如果转换失败返回 null</returns>
+        private object TryBuiltinConversion(object value, Type targetType)
+        {
+            // 数值类型之间的转换
+            if (value is int intValue)
+            {
+                if (targetType == typeof(float)) return (float)intValue;
+                if (targetType == typeof(double)) return (double)intValue;
+                if (targetType == typeof(long)) return (long)intValue;
+                if (targetType == typeof(short)) return (short)intValue;
+                if (targetType == typeof(byte)) return (byte)intValue;
+            }
+            else if (value is float floatValue)
+            {
+                if (targetType == typeof(int)) return (int)floatValue;
+                if (targetType == typeof(double)) return (double)floatValue;
+                if (targetType == typeof(long)) return (long)floatValue;
+                if (targetType == typeof(short)) return (short)floatValue;
+                if (targetType == typeof(byte)) return (byte)floatValue;
+            }
+            else if (value is double doubleValue)
+            {
+                if (targetType == typeof(int)) return (int)doubleValue;
+                if (targetType == typeof(float)) return (float)doubleValue;
+                if (targetType == typeof(long)) return (long)doubleValue;
+                if (targetType == typeof(short)) return (short)doubleValue;
+                if (targetType == typeof(byte)) return (byte)doubleValue;
+            }
+            else if (value is long longValue)
+            {
+                if (targetType == typeof(int)) return (int)longValue;
+                if (targetType == typeof(float)) return (float)longValue;
+                if (targetType == typeof(double)) return (double)longValue;
+                if (targetType == typeof(short)) return (short)longValue;
+                if (targetType == typeof(byte)) return (byte)longValue;
+            }
+
+            // Unity Vector 类型转换
+            if (value is Vector3 v3)
+            {
+                if (targetType == typeof(Vector2))
+                {
+                    return new Vector2(v3.x, v3.y);
+                }
+            }
+            else if (value is Vector2 v2)
+            {
+                if (targetType == typeof(Vector3))
+                {
+                    return new Vector3(v2.x, v2.y, 0);
+                }
+            }
+
+            // 尝试 Convert.ChangeType（支持 IConvertible 类型）
+            if (value is IConvertible)
+            {
+                try
+                {
+                    return Convert.ChangeType(value, targetType);
+                }
+                catch
+                {
+                    // 转换失败，继续尝试其他方式
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 评估数组字面量
+        /// </summary>
+        private object EvaluateArrayLiteral(ArrayLiteralExpression arrayLiteral)
+        {
+            var list = new List<object>();
+            foreach (var element in arrayLiteral.Elements)
+            {
+                var value = EvaluateExpression(element);
+                list.Add(value);
+            }
+
+            return list;
+        }
+
+        /// <summary>
+        /// 评估数组创建表达式 (new Type[size] 或 new Type[size] { ... })
+        /// </summary>
+        private object EvaluateNewArray(NewArrayExpression newArray)
+        {
+            // 1. 解析元素类型
+            var elementType = ReflectionHelper.ResolveType(newArray.ElementTypeName, _context.Usings);
+            if (elementType == null)
+            {
+                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                    $"Cannot resolve type '{newArray.ElementTypeName}'");
+            }
+
+            // 2. 计算数组大小
+            var sizeValue = EvaluateExpression(newArray.SizeExpression);
+            if (sizeValue == null)
+            {
+                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                    "Array size expression evaluated to null");
+            }
+
+            int size;
+            try
+            {
+                size = Convert.ToInt32(sizeValue);
+            }
+            catch (Exception)
+            {
+                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                    $"Array size must be convertible to int, got '{sizeValue.GetType().Name}'");
+            }
+
+            if (size < 0)
+            {
+                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                    $"Array size cannot be negative: {size}");
+            }
+
+            // 3. 创建强类型数组
+            var array = Array.CreateInstance(elementType, size);
+
+            // 4. 如果有初始化器，填充数组
+            if (newArray.Initializers.Count > 0)
+            {
+                if (newArray.Initializers.Count > size)
+                {
+                    throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                        $"Too many array initializers: expected {size}, got {newArray.Initializers.Count}");
+                }
+
+                for (int i = 0; i < newArray.Initializers.Count; i++)
+                {
+                    var initValue = EvaluateExpression(newArray.Initializers[i]);
+                    try
+                    {
+                        array.SetValue(initValue, i);
+                    }
+                    catch (Exception ex)
+                    {
+                        throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                            $"Cannot assign value to array index {i}: {ex.Message}");
+                    }
+                }
+            }
+
+            return array;
+        }
+
+        /// <summary>
+        /// 评估插值字符串
+        /// </summary>
+        private object EvaluateInterpolatedString(InterpolatedStringExpression interpolated)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var segment in interpolated.Segments)
+            {
+                if (segment is string text)
+                {
+                    sb.Append(text);
+                }
+                else if (segment is Expression expr)
+                {
+                    var value = EvaluateExpression(expr);
+                    sb.Append(value?.ToString() ?? "null");
+                }
+            }
+
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 评估对象字面量
+        /// </summary>
+        private object EvaluateObjectLiteral(ObjectLiteralExpression objectLiteral)
+        {
+            var dict = new Dictionary<string, object>();
+            foreach (var (key, valueExpr) in objectLiteral.Properties)
+            {
+                var value = EvaluateExpression(valueExpr);
+                dict[key] = value;
+            }
+
+            return dict;
+        }
+
+        private object EvaluateBinaryExpression(BinaryExpression binary)
+        {
+            var left = EvaluateExpression(binary.Left);
+
+            // 短路求值
+            switch (binary.Operator)
+            {
+                case TokenType.AmpersandAmpersand:
+                    if (!RequireBool(left, binary.Line, binary.Column, "&& operator")) return false;
+                    return RequireBool(EvaluateExpression(binary.Right), binary.Line, binary.Column, "&& operator");
+
+                case TokenType.PipePipe:
+                    if (RequireBool(left, binary.Line, binary.Column, "|| operator")) return true;
+                    return RequireBool(EvaluateExpression(binary.Right), binary.Line, binary.Column, "|| operator");
+            }
+
+            var right = EvaluateExpression(binary.Right);
+            switch (binary.Operator)
+            {
+                case TokenType.Plus:
+                    if (left is string str1) return str1 + right?.ToString();
+                    RequireNumber(left, binary.Line, binary.Column, "+ operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "+ operator (right operand)");
+                    if (left is float || right is float) return ToFloat(left) + ToFloat(right);
+                    return ToInt(left) + ToInt(right);
+
+                case TokenType.Minus:
+                    RequireNumber(left, binary.Line, binary.Column, "- operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "- operator (right operand)");
+                    if (left is float || right is float) return ToFloat(left) - ToFloat(right);
+                    return ToInt(left) - ToInt(right);
+
+                case TokenType.Asterisk:
+                    RequireNumber(left, binary.Line, binary.Column, "* operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "* operator (right operand)");
+                    if (left is float || right is float) return ToFloat(left) * ToFloat(right);
+                    return ToInt(left) * ToInt(right);
+
+                case TokenType.Slash:
+                    RequireNumber(left, binary.Line, binary.Column, "/ operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "/ operator (right operand)");
+                    if (left is float || right is float) return ToFloat(left) / ToFloat(right);
+                    return ToInt(left) / ToInt(right);
+
+                case TokenType.Percent:
+                    RequireNumber(left, binary.Line, binary.Column, "% operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "% operator (right operand)");
+                    if (left is float || right is float) return ToFloat(left) % ToFloat(right);
+                    return ToInt(left) % ToInt(right);
+
+                case TokenType.EqualEqual:
+                    return UnityEquals(left, right);
+
+                case TokenType.BangEqual:
+                    return !UnityEquals(left, right);
+
+                case TokenType.Less:
+                    RequireNumber(left, binary.Line, binary.Column, "< operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "< operator (right operand)");
+                    return ToFloat(left) < ToFloat(right);
+
+                case TokenType.LessEqual:
+                    RequireNumber(left, binary.Line, binary.Column, "<= operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "<= operator (right operand)");
+                    return ToFloat(left) <= ToFloat(right);
+
+                case TokenType.Greater:
+                    RequireNumber(left, binary.Line, binary.Column, "> operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, "> operator (right operand)");
+                    return ToFloat(left) > ToFloat(right);
+
+                case TokenType.GreaterEqual:
+                    RequireNumber(left, binary.Line, binary.Column, ">= operator (left operand)");
+                    RequireNumber(right, binary.Line, binary.Column, ">= operator (right operand)");
+                    return ToFloat(left) >= ToFloat(right);
+            }
+
+            return null;
+        }
+
+        private object EvaluateUnaryExpression(UnaryExpression unary)
+        {
+            var operand = EvaluateExpression(unary.Operand);
+
+            switch (unary.Operator)
+            {
+                case TokenType.Minus:
+                    RequireNumber(operand, unary.Line, unary.Column, "- operator");
+                    if (operand is float f) return -f;
+                    return -ToInt(operand);
+
+                case TokenType.Bang:
+                    return !RequireBool(operand, unary.Line, unary.Column, "! operator");
+            }
+
+            return operand;
+        }
+
+        private object EvaluateIncrementExpression(IncrementExpression increment)
+        {
+            // 获取当前值
+            var currentValue = EvaluateExpression(increment.Operand);
+            var isFloat = currentValue is float;
+            var currentNum = isFloat ? (float)currentValue : ToInt(currentValue);
+
+            // 计算新值
+            object newValue;
+            if (increment.Operator == TokenType.PlusPlus)
+            {
+                newValue = isFloat ? currentNum + 1f : (object)(ToInt(currentValue) + 1);
+            }
+            else // MinusMinus
+            {
+                newValue = isFloat ? currentNum - 1f : (object)(ToInt(currentValue) - 1);
+            }
+
+            // 赋值
+            AssignValue(increment.Operand, newValue);
+
+            // 前缀返回新值，后缀返回旧值
+            return increment.IsPrefix ? newValue : currentValue;
+        }
+
+        private object EvaluateMemberAccess(MemberAccessExpression memberAccess)
+        {
+            object target;
+
+            // 尝试将成员访问链解析为完全限定类型名
+            // 例如: UnityEngine.SceneManagement.SceneManager 或 UnityEngine.SceneManagement.SceneManager.GetActiveScene
+            var (resolvedType, remainingMember) = QualifiedTypeResolver.TryResolveQualifiedType(
+                memberAccess,
+                _context.Usings,
+                name => _context.TryGetVariable(name, out _) || _context.BuiltinVariables.ContainsKey(name));
+            if (resolvedType != null)
+            {
+                // 找到了类型
+                if (remainingMember != null)
+                {
+                    // 先尝试获取静态属性值
+                    var prop = resolvedType.GetProperty(remainingMember,
+                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (prop != null)
+                    {
+                        return prop.GetValue(null);
+                    }
+
+                    // 再尝试获取静态字段值
+                    var field = resolvedType.GetField(remainingMember,
+                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    if (field != null)
+                    {
+                        return field.GetValue(null);
+                    }
+
+                    // 不是属性或字段，返回 StaticMemberReference 供方法调用使用
+                    return new StaticMemberReference(resolvedType, remainingMember);
+                }
+
+                // 整个路径就是类型
+                return new TypeReference(resolvedType);
+            }
+
+            // 正常求值
+            ScriptRuntimeException caughtException = null;
+            bool isPotentialNamespacePrefix = false;
+            target = null; // 初始化，确保在 catch 块后也有值
+
+            try
+            {
+                target = EvaluateExpression(memberAccess.Target);
+            }
+            catch (ScriptRuntimeException ex)
+            {
+                caughtException = ex;
+                // 只有当目标可能是命名空间前缀时才返回 null
+                // 命名空间通常以大写字母开头（如 UnityEngine, UnityEditor）
+                if (memberAccess.Target is IdentifierExpression ident &&
+                    ReflectionHelper.IsPotentialNamespace(ident.Name))
+                {
+                    isPotentialNamespacePrefix = true;
+                    // 可能是命名空间前缀，target 保持 null 让后续处理
+                }
+                else
+                {
+                    // 否则重新抛出异常（真正的未定义变量错误）
+                    throw;
+                }
+            }
+
+            if (target == null)
+            {
+                // 如果是因为"可能的命名空间"判断导致的 null，提供原始异常信息
+                if (isPotentialNamespacePrefix && caughtException != null)
+                {
+                    // 检查是否能解析为类型（静态成员访问）
+                    var fullTypeName = GetMemberAccessFullPath(memberAccess);
+                    var typeFromFullPath = ReflectionHelper.ResolveType(fullTypeName, _context.Usings);
+                    if (typeFromFullPath != null)
+                    {
+                        // 是有效的类型路径，返回 TypeReference
+                        return new TypeReference(typeFromFullPath);
+                    }
+
+                    // 无法解析为类型，抛出更准确的错误
+                    throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                        $"Cannot resolve '{GetMemberAccessFirstIdentifier(memberAccess)}' - it is neither a variable, type, nor known namespace. " +
+                        $"Try using the fully qualified name (e.g. 'Namespace.ClassName') or add a 'using' directive.");
+                }
+
+                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                    $"Null reference: Cannot access member '{memberAccess.MemberName}' on a null object");
+            }
+
+            // 类型引用（静态成员访问）
+            if (target is TypeReference typeRef)
+            {
+                // 尝试获取静态属性
+                var prop = typeRef.Type.GetProperty(memberAccess.MemberName,
+                    BindingFlags.Public | BindingFlags.Static);
+                if (prop != null)
+                {
+                    return prop.GetValue(null);
+                }
+
+                // 尝试获取静态字段（包括枚举值）
+                var field = typeRef.Type.GetField(memberAccess.MemberName,
+                    BindingFlags.Public | BindingFlags.Static);
+                if (field != null)
+                {
+                    return field.GetValue(null);
+                }
+
+                // 返回类型+成员的组合，用于静态方法调用
+                return new StaticMemberReference(typeRef.Type, memberAccess.MemberName);
+            }
+
+            // 静态成员引用
+            if (target is StaticMemberReference staticRef)
+            {
+                // 嵌套访问，如 Type.SubType.Member
+                var nestedType = ReflectionHelper.ResolveType($"{staticRef.Type.Name}.{memberAccess.MemberName}");
+                if (nestedType != null)
+                {
+                    return new TypeReference(nestedType);
+                }
+            }
+
+            // 普通成员访问
+            // 仅编辑器非 Play 模式：使用 SerializedObject 方式（支持私有序列化字段）
+#if UNITY_EDITOR
+            if (!Application.isPlaying && target is UnityEngine.Object unityObj)
+            {
+                if (PropUtils.TryGetProperty(unityObj, memberAccess.MemberName, out var editorValue))
+                {
+                    return editorValue;
+                }
+            }
+#endif
+            var memberValue = ReflectionHelper.GetProperty(target, memberAccess.MemberName);
+            if (memberValue != null)
+                return memberValue;
+
+            // 反射未找到成员，检查是否为不可访问的成员（私有字段/属性）
+            if (target != null && ReflectionHelper.HasNonPublicMember(target.GetType(), memberAccess.MemberName))
+            {
+                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                    $"Cannot access member '{memberAccess.MemberName}' on {target.GetType().Name}. " +
+                    $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
+            }
+
+            return null;
+        }
+
+        private object EvaluateMethodCall(MethodCallExpression methodCall)
+        {
+            object[] args = new object[methodCall.Arguments.Count];
+            for (int i = 0; i < methodCall.Arguments.Count; i++)
+            {
+                args[i] = EvaluateExpression(methodCall.Arguments[i]);
+            }
+
+            object target = null;
+
+            if (methodCall.Target != null)
+            {
+                target = EvaluateExpression(methodCall.Target);
+            }
+
+            // 全局方法
+            if (target == null)
+            {
+                var globalResult =
+                    BuiltinFunctions.InvokeGlobalMethod(_context, methodCall.MethodName, args, methodCall.TypeArgument);
+                if (!object.ReferenceEquals(globalResult, BuiltinFunctions.MethodNotHandled))
+                {
+                    return globalResult;
+                }
+
+                // 回退到 UnityEngine.Object 的静态方法（FindObjectOfType、Instantiate、Destroy 等）
+                var objResult = BuiltinFunctions.InvokeStaticMethod(
+                    typeof(UnityEngine.Object), methodCall.MethodName, args, methodCall.TypeArgument);
+                if (!object.ReferenceEquals(objResult, BuiltinFunctions.MethodNotHandled))
+                {
+                    return objResult;
+                }
+            }
+
+            // 静态方法调用
+            if (target is TypeReference typeRef)
+            {
+                return BuiltinFunctions.InvokeStaticMethod(typeRef.Type, methodCall.MethodName, args,
+                    methodCall.TypeArgument);
+            }
+
+            if (target is StaticMemberReference staticRef)
+            {
+                return BuiltinFunctions.InvokeStaticMethod(staticRef.Type, methodCall.MethodName, args,
+                    methodCall.TypeArgument);
+            }
+
+            // 实例方法调用
+            if (target != null)
+            {
+                // 特殊处理 Unity 组件方法
+                if (target is GameObject go)
+                {
+                    return UnityMethodInvoker.InvokeGameObjectMethod(go, methodCall.MethodName, args,
+                        methodCall.TypeArgument, _context);
+                }
+
+                if (target is Component comp)
+                {
+                    return UnityMethodInvoker.InvokeComponentMethod(comp, methodCall.MethodName, args,
+                        methodCall.TypeArgument, _context);
+                }
+
+                // 通用反射调用
+                return ReflectionHelper.InvokeMethod(target, methodCall.MethodName, args, methodCall.TypeArgument,
+                    _context.Usings);
+            }
+
+            // 找不到方法时抛出异常
+            throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
+                $"Cannot find method '{methodCall.MethodName}'");
+        }
+
+        protected object EvaluateNewObject(NewObjectExpression newObj)
+        {
+            if (_context.CheckObjectCreateLimit())
+            {
+                throw new ScriptRuntimeException(newObj.Line, newObj.Column,
+                    "Object creation limit exceeded");
+            }
+
+            var args = new object[newObj.Arguments.Count];
+            for (int i = 0; i < newObj.Arguments.Count; i++)
+            {
+                args[i] = EvaluateExpression(newObj.Arguments[i]);
+            }
+
+            var typeName = newObj.TypeName;
+
+            // 特殊处理 Unity 类型
+            switch (typeName)
+            {
+                case "GameObject":
+                    var go = args.Length > 0 && args[0] is string name
+                        ? new GameObject(name)
+                        : new GameObject();
+                    _context.Result.objects.Add(new ScriptObjectInfo
+                    {
+                        name = go.name,
+                        path = GetGameObjectPath(go),
+                        instance_id = go.GetInstanceID()
+                    });
+                    return go;
+
+                case "Vector3":
+                    return new Vector3(
+                        args.Length > 0 ? ToFloat(args[0]) : 0,
+                        args.Length > 1 ? ToFloat(args[1]) : 0,
+                        args.Length > 2 ? ToFloat(args[2]) : 0);
+
+                case "Vector2":
+                    return new Vector2(
+                        args.Length > 0 ? ToFloat(args[0]) : 0,
+                        args.Length > 1 ? ToFloat(args[1]) : 0);
+
+                case "Quaternion":
+                    return new Quaternion(
+                        args.Length > 0 ? ToFloat(args[0]) : 0,
+                        args.Length > 1 ? ToFloat(args[1]) : 0,
+                        args.Length > 2 ? ToFloat(args[2]) : 0,
+                        args.Length > 3 ? ToFloat(args[3]) : 1);
+
+                case "Color":
+                    return new Color(
+                        args.Length > 0 ? ToFloat(args[0]) : 1,
+                        args.Length > 1 ? ToFloat(args[1]) : 1,
+                        args.Length > 2 ? ToFloat(args[2]) : 1,
+                        args.Length > 3 ? ToFloat(args[3]) : 1);
+            }
+
+            // 通用对象创建
+            var obj = ReflectionHelper.CreateInstance(typeName, args, _context.Usings);
+
+            if (obj is GameObject createdGo)
+            {
+                _context.Result.objects.Add(new ScriptObjectInfo
+                {
+                    name = createdGo.name,
+                    path = GetGameObjectPath(createdGo),
+                    instance_id = createdGo.GetInstanceID()
+                });
+            }
+
+            return obj;
+        }
+
+        private object EvaluateIndexer(IndexerExpression indexer)
+        {
+            var target = EvaluateExpression(indexer.Target);
+            var index = EvaluateExpression(indexer.Index);
+
+            if (target == null || index == null) return null;
+
+            // 数组/列表索引
+            if (target is IList list && index is int idx)
+            {
+                if (idx < 0 || idx >= list.Count)
+                    throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                        $"Index was outside the bounds of the array: {idx}");
+                return list[idx];
+            }
+
+            // 字符串索引
+            if (target is string str && index is int strIdx)
+            {
+                if (strIdx < 0 || strIdx >= str.Length)
+                    throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                        $"Index was outside the bounds of the string: {strIdx}");
+                return str[strIdx].ToString();
+            }
+
+            // 字典索引
+            if (target is IDictionary dict)
+            {
+                return dict[index];
+            }
+
+            return null;
+        }
+
+        #endregion
+    }
+}

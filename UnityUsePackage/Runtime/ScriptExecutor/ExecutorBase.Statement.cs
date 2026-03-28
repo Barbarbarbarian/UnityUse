@@ -1,0 +1,264 @@
+﻿using System;
+using UnityUse.ScriptExecutor.Ast;
+
+namespace UnityUse.ScriptExecutor
+{
+    public abstract partial class ExecutorBase
+    {
+        #region Statement Execution (Shared)
+
+        /// <summary>
+        /// 执行 using 语句
+        /// </summary>
+        protected void ExecuteUsingStatement(UsingStatement stmt)
+        {
+            if (!_context.Usings.Contains(stmt.Namespace))
+            {
+                _context.Usings.Add(stmt.Namespace);
+            }
+        }
+
+        /// <summary>
+        /// 执行变量声明语句
+        /// </summary>
+        protected void ExecuteVarDeclaration(VarDeclaration stmt)
+        {
+            // 检查是否在当前作用域重复声明（同级作用域）
+            if (_context.IsVariableDeclaredInCurrentScope(stmt.Name))
+            {
+                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                    $"Variable '{stmt.Name}' is already declared in the current scope.");
+            }
+
+            // 检查是否在父作用域已声明（子作用域不能隐藏父作用域变量）
+            if (_context.IsVariableDeclaredInParentScopes(stmt.Name))
+            {
+                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                    $"Variable '{stmt.Name}' is already declared in an outer scope and cannot be redeclared.");
+            }
+
+            object value = null;
+            if (stmt.Initializer != null)
+            {
+                value = EvaluateExpression(stmt.Initializer);
+            }
+
+            _context.DeclareVariable(stmt.Name, value);
+        }
+
+        /// <summary>
+        /// 执行赋值语句
+        /// </summary>
+        protected void ExecuteAssignment(Assignment stmt)
+        {
+            var value = EvaluateExpression(stmt.Value);
+            AssignValue(stmt.Target, value);
+        }
+
+        /// <summary>
+        /// 执行表达式语句
+        /// </summary>
+        protected object ExecuteExpressionStatement(ExpressionStatement stmt)
+        {
+            var value = EvaluateExpression(stmt.Expression);
+            _context.Result.return_value = value;
+            return value;
+        }
+
+        /// <summary>
+        /// 执行 if 语句
+        /// </summary>
+        protected void ExecuteIfStatement(IfStatement stmt, Action<Statement> executeStatement)
+        {
+            var condition = EvaluateExpression(stmt.Condition);
+            var isTrue = RequireBool(condition, stmt.Line, stmt.Column, "if condition");
+
+            if (isTrue)
+            {
+                executeStatement(stmt.ThenBranch);
+            }
+            else if (stmt.ElseBranch != null)
+            {
+                executeStatement(stmt.ElseBranch);
+            }
+        }
+
+        /// <summary>
+        /// 执行 for 语句
+        /// </summary>
+        protected void ExecuteForStatement(ForStatement stmt, Action<Statement> executeStatement)
+        {
+            // 进入新作用域（用于初始化、条件和迭代器）
+            _context.EnterScope();
+            try
+            {
+                // 初始化
+                if (stmt.Initializer != null)
+                {
+                    executeStatement(stmt.Initializer);
+                }
+
+                // 循环
+                while (true)
+                {
+                    if (_context.CheckLoopLimit())
+                    {
+                        throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                            "Loop iteration limit exceeded");
+                    }
+
+                    // 条件
+                    if (stmt.Condition != null)
+                    {
+                        var condition = EvaluateExpression(stmt.Condition);
+                        if (!RequireBool(condition, stmt.Line, stmt.Column, "for condition")) break;
+                    }
+
+                    // 循环体（在新作用域中执行）
+                    _context.EnterScope();
+                    try
+                    {
+                        executeStatement(stmt.Body);
+                    }
+                    catch (BreakException)
+                    {
+                        break;
+                    }
+                    catch (ContinueException)
+                    {
+                        // 继续执行迭代器
+                    }
+                    finally
+                    {
+                        _context.ExitScope();
+                    }
+
+                    // 迭代器
+                    if (stmt.Iterator != null)
+                    {
+                        executeStatement(stmt.Iterator);
+                    }
+                }
+            }
+            finally
+            {
+                _context.ExitScope();
+            }
+        }
+
+        /// <summary>
+        /// 执行 foreach 语句
+        /// </summary>
+        protected void ExecuteForEachStatement(ForEachStatement stmt, Action<Statement> executeStatement)
+        {
+            var iterable = EvaluateExpression(stmt.Iterable);
+
+            if (iterable is System.Collections.IEnumerable enumerable)
+            {
+                foreach (var item in enumerable)
+                {
+                    if (_context.CheckLoopLimit())
+                    {
+                        throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                            "Loop iteration limit exceeded");
+                    }
+
+                    // 进入新作用域
+                    _context.EnterScope();
+                    try
+                    {
+                        // 在当前作用域声明迭代变量
+                        _context.DeclareVariable(stmt.VariableName, item);
+                        executeStatement(stmt.Body);
+                    }
+                    catch (BreakException)
+                    {
+                        break;
+                    }
+                    catch (ContinueException)
+                    {
+                        // 继续下一次迭代
+                    }
+                    finally
+                    {
+                        _context.ExitScope();
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 执行 while 语句
+        /// </summary>
+        protected void ExecuteWhileStatement(WhileStatement stmt, Action<Statement> executeStatement)
+        {
+            while (true)
+            {
+                if (_context.CheckLoopLimit())
+                {
+                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                        "Loop iteration limit exceeded");
+                }
+
+                var condition = EvaluateExpression(stmt.Condition);
+                if (!RequireBool(condition, stmt.Line, stmt.Column, "while condition")) break;
+
+                // 循环体在新作用域中执行
+                _context.EnterScope();
+                try
+                {
+                    executeStatement(stmt.Body);
+                }
+                catch (BreakException)
+                {
+                    break;
+                }
+                catch (ContinueException)
+                {
+                    // 继续下一次循环
+                }
+                finally
+                {
+                    _context.ExitScope();
+                }
+            }
+        }
+
+        /// <summary>
+        /// 执行 block 语句
+        /// </summary>
+        protected void ExecuteBlock(BlockStatement block, Action<Statement> executeStatement)
+        {
+            // 进入新作用域
+            _context.EnterScope();
+            try
+            {
+                foreach (var stmt in block.Statements)
+                {
+                    executeStatement(stmt);
+                }
+            }
+            finally
+            {
+                _context.ExitScope();
+            }
+        }
+
+        /// <summary>
+        /// 执行 return 语句
+        /// </summary>
+        protected object ExecuteReturnStatement(ReturnStatement stmt)
+        {
+            object returnValue = null;
+            if (stmt.Value != null)
+            {
+                returnValue = EvaluateExpression(stmt.Value);
+            }
+
+            _context.Result.return_value = returnValue;
+            return returnValue;
+        }
+
+        #endregion
+    }
+}

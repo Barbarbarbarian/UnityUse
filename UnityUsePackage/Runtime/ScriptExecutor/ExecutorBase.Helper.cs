@@ -1,0 +1,261 @@
+﻿using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityUse.Editor;
+using UnityUse.ScriptExecutor.Ast;
+
+namespace UnityUse.ScriptExecutor
+{
+    public abstract partial class ExecutorBase
+    {
+        #region Helpers
+
+        /// <summary>
+        /// 赋值操作
+        /// </summary>
+        protected void AssignValue(Expression target, object value)
+        {
+            switch (target)
+            {
+                case IdentifierExpression ident:
+                    // 变量赋值 - 变量必须已声明
+                    if (_context.SetVariable(ident.Name, value))
+                    {
+                        // 赋值成功
+                    }
+                    else if (_context.BuiltinVariables.ContainsKey(ident.Name))
+                    {
+                        _context.BuiltinVariables[ident.Name] = value;
+                    }
+                    else
+                    {
+                        // 变量未声明，报错
+                        throw new ScriptRuntimeException(ident.Line, ident.Column,
+                            $"Variable '{ident.Name}' is not declared. Use 'var {ident.Name} = ...' to declare it first.");
+                    }
+
+                    break;
+
+                case MemberAccessExpression memberAccess:
+                    // 成员赋值
+                    var targetObj = EvaluateExpression(memberAccess.Target);
+                    if (targetObj != null)
+                    {
+                        bool memberSet = false;
+#if UNITY_EDITOR
+                        // 仅编辑器非 Play 模式：使用 SerializedObject（支持 Undo 和持久化）
+                        if (!Application.isPlaying && targetObj is UnityEngine.Object unityObj)
+                        {
+                            memberSet = PropUtils.SetProperty(unityObj, memberAccess.MemberName, value);
+                        }
+#endif
+                        if (!memberSet)
+                            memberSet = ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
+
+                        if (!memberSet &&
+                            ReflectionHelper.HasNonPublicMember(targetObj.GetType(), memberAccess.MemberName))
+                        {
+                            throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                                $"Cannot access member '{memberAccess.MemberName}' on {targetObj.GetType().Name}. " +
+                                $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
+                        }
+                    }
+
+                    break;
+
+                case IndexerExpression indexer:
+                    // 索引器赋值
+                    var listObj = EvaluateExpression(indexer.Target);
+                    var indexObj = EvaluateExpression(indexer.Index);
+                    if (listObj != null && indexObj != null)
+                    {
+                        if (listObj is IList list && indexObj is int idx)
+                        {
+                            bool assigned = false;
+#if UNITY_EDITOR
+                            // 编辑器非 Play 模式下，obj.Field[index] 形式走 SerializedObject（支持 Undo 和持久化）
+                            if (!Application.isPlaying && indexer.Target is MemberAccessExpression ma)
+                            {
+                                var owner = EvaluateExpression(ma.Target);
+                                if (owner is UnityEngine.Object uObj)
+                                {
+                                    assigned = PropUtils.TrySetArrayElement(uObj, ma.MemberName, idx, value);
+                                }
+                            }
+#endif
+                            if (!assigned)
+                                list[idx] = value;
+                        }
+                        else if (listObj is IDictionary dict)
+                        {
+                            dict[indexObj] = value;
+                        }
+                    }
+
+                    break;
+
+                default:
+                    throw new ScriptRuntimeException(target.Line, target.Column,
+                        "Invalid assignment target");
+            }
+        }
+
+        protected bool IsTruthy(object value)
+        {
+            if (value is bool b) return b;
+            return false; // null 或非 bool 类型视为 false（向后兼容，实际条件判断会先调用 RequireBool）
+        }
+
+        /// <summary>
+        /// 要求值为 bool 类型，否则抛出异常
+        /// 支持 Unity 对象的隐式 bool 转换（与 C# 行为一致）
+        /// </summary>
+        protected bool RequireBool(object value, int line, int column, string context = "condition")
+        {
+            if (value is bool b) return b;
+
+            // null 值视为 false（与 C# 中 Unity 对象的隐式 bool 转换行为一致）
+            if (value == null)
+            {
+                return false;
+            }
+
+            // 支持 Unity 对象的隐式 bool 转换
+            // UnityEngine.Object 有 implicit operator bool，会检查对象是否存在
+            if (value is UnityEngine.Object unityObj)
+            {
+                return unityObj != null; // 使用 Unity 的 == 运算符处理"假 null"
+            }
+
+            var typeName = value?.GetType().Name ?? "null";
+            throw new ScriptRuntimeException(line, column,
+                $"Cannot implicitly convert '{typeName}' to 'bool' in {context}");
+        }
+
+        /// <summary>
+        /// Unity 对象的相等性比较，处理 Unity 的特殊 null 检查逻辑
+        /// </summary>
+        private bool UnityEquals(object left, object right)
+        {
+            // 两者都是 null（包括 Unity 的"假 null"）
+            if (left is UnityEngine.Object leftUnity && right is UnityEngine.Object rightUnity)
+            {
+                // 使用 Unity 的 == 运算符
+                return leftUnity == rightUnity;
+            }
+
+            // 左边是 Unity 对象，右边是 null
+            if (left is UnityEngine.Object leftObj)
+            {
+                // 使用 Unity 的 == 运算符处理 null 比较
+                if (right == null)
+                {
+                    return leftObj == null;
+                }
+
+                return leftObj == right as UnityEngine.Object;
+            }
+
+            // 右边是 Unity 对象，左边是 null
+            if (right is UnityEngine.Object rightObj)
+            {
+                if (left == null)
+                {
+                    return rightObj == null;
+                }
+
+                return rightObj == left as UnityEngine.Object;
+            }
+
+            // 非 Unity 对象使用标准比较
+            return Equals(left, right);
+        }
+
+        protected int ToInt(object value)
+        {
+            if (value is int i) return i;
+            if (value is float f) return (int)f;
+            return 0;
+        }
+
+        protected float ToFloat(object value)
+        {
+            if (value is float f) return f;
+            if (value is int i) return i;
+            return 0f;
+        }
+
+        /// <summary>
+        /// 要求值为数值类型，否则抛出异常
+        /// </summary>
+        protected void RequireNumber(object value, int line, int column, string context)
+        {
+            if (value is int || value is float) return;
+            var typeName = value?.GetType().Name ?? "null";
+            throw new ScriptRuntimeException(line, column,
+                $"Cannot apply operator to '{typeName}' in {context}");
+        }
+
+        protected string GetGameObjectPath(GameObject go)
+        {
+            if (go == null) return string.Empty;
+
+            var path = go.name;
+            var current = go.transform.parent;
+
+            while (current != null)
+            {
+                path = current.name + "/" + path;
+                current = current.parent;
+            }
+
+            return path;
+        }
+
+        #endregion
+        
+        #region Helper Methods for MemberAccess
+
+        /// <summary>
+        /// 获取成员访问表达式的完整路径（如 "UnityEditor.EditorApplication"）
+        /// </summary>
+        private static string GetMemberAccessFullPath(MemberAccessExpression memberAccess)
+        {
+            var parts = new List<string>();
+            CollectMemberAccessPath(memberAccess, parts);
+            return string.Join(".", parts);
+        }
+
+        /// <summary>
+        /// 递归收集成员访问路径的各个部分
+        /// </summary>
+        private static void CollectMemberAccessPath(Expression expr, List<string> parts)
+        {
+            switch (expr)
+            {
+                case MemberAccessExpression member:
+                    CollectMemberAccessPath(member.Target, parts);
+                    parts.Add(member.MemberName);
+                    break;
+                case IdentifierExpression ident:
+                    parts.Add(ident.Name);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// 获取成员访问表达式的第一个标识符名称
+        /// </summary>
+        private static string GetMemberAccessFirstIdentifier(MemberAccessExpression memberAccess)
+        {
+            var current = memberAccess.Target;
+            while (current is MemberAccessExpression nested)
+            {
+                current = nested.Target;
+            }
+            return current is IdentifierExpression ident ? ident.Name : memberAccess.MemberName;
+        }
+
+        #endregion
+    }
+}
