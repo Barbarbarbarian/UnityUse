@@ -165,4 +165,4 @@ npx @modelcontextprotocol/inspector dotnet run
 
 ## 许可证
 
-MIT License
+Apache License Version 2.0

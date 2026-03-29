@@ -51,13 +51,14 @@ public class ScriptTools : StatelessToolBase
 - args: { ""position"": { ""x"": 0, ""y"": 5, ""z"": 0 }, ""name"": ""Cube"" }
 - 会在脚本开头生成: var position = Vector3(0, 5, 0); var name = ""Cube"";
 
+UCMD 脚本不支持函数/方法定义、类定义、Lambda、异常处理，所有逻辑必须内联编写。
 支持的语法:
 - 变量声明: var cube = new GameObject(""Cube"");
 - 属性访问: transform.position, cube.transform.position.x
 - 属性赋值: cube.transform.position = new Vector3(0, 5, 0);
 - 方法调用: cube.SetActive(true), cube.AddComponent<Rigidbody>(), cube.GetComponent<My.Namespace.Player>(), Debug.Log(""Message"");
 - 控制流: if, for, foreach
-不支持函数、方法、闭包、类定义、泛型类型声明、异常处理、高风险操作（文件系统、网络、反射、进程相关操作）等特性。
+另不支持闭包、泛型类型声明、高风险操作（文件系统、网络、反射、进程相关操作）等特性。
 完整语法、特性详见 script_ref 工具。
 
 示例:

@@ -44,6 +44,7 @@ $McpProject = Join-Path $ScriptDir "UnityMcpServer/UnityMcpServer.csproj"
 $CliSkillFile = Join-Path $ScriptDir "NovaUnityUseSkill/Template/SKILL.md"
 $McpSkillFile = Join-Path $ScriptDir "NovaUnityMcpSkill/SKILL.md"
 $ScriptLanguageFile = Join-Path $ScriptDir "Docs/ScriptLanguage.md"
+$CSharpCompatibilityFile = Join-Path $ScriptDir "Docs/CSharpCompatibility.md"
 $UserManualFile = Join-Path $ScriptDir "Docs/UserManual.md"
 $LicenseFile = Join-Path $ScriptDir "LICENSE"
 $UnityPackageDir = Join-Path $ScriptDir "UnityUsePackage"
@@ -176,8 +177,9 @@ foreach ($TargetPlatform in $Platforms) {
     New-Item -ItemType Directory -Path $McpSkillDir -Force | Out-Null
     Copy-Item -Path $McpSkillFile -Destination (Join-Path $McpSkillDir "SKILL.md") -Force
 
-    # 7. Copy ScriptLanguage.md, UserManual.md and LICENSE to platform root
+    # 7. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
     Copy-Item -Path $ScriptLanguageFile -Destination (Join-Path $PlatformDir "ScriptLanguage.md") -Force
+    Copy-Item -Path $CSharpCompatibilityFile -Destination (Join-Path $PlatformDir "CSharpCompatibility.md") -Force
     Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
 

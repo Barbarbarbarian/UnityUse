@@ -602,8 +602,10 @@ Destroy(cube);
 - 动态代码：`Assembly.*`, `Activator.*`
 
 ### 语言限制
-- 不支持类定义、结构体、接口
-- 不支持方法（函数）、Lambda 表达式、委托等
+
+**UCMD 脚本不支持函数/方法定义，所有逻辑必须内联编写。** 不要定义函数或使用 Lambda 表达式，请将逻辑直接写在脚本主体中。
+
+- 不支持方法（函数）、Lambda 表达式、委托、类定义、结构体、接口
 - 不支持 try-catch 异常处理
 - 支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）或显式类型名声明变量
 - 泛型类型参数支持方法调用和对象创建（如 `GetComponent<T>()`、`new List<string>()`）

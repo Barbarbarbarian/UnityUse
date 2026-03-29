@@ -215,6 +215,40 @@ if (go) { }
 
 ---
 
+## 8. UCMD 内置全局函数（LLM 兼容性）
+
+UCMD 提供了几个内置全局函数，不属于 C# 或 Unity API。其中 `print`/`log`/`warn`/`error` 主要兼容 LLM 常见输出模式，`dump` 为调试扩展：
+
+```ucmd
+print("Hello");          // 输出到控制台和脚本结果
+log("Hello");            // print 的别名
+warn("Warning!");        // 输出警告（前缀 [Warning]）
+logWarning("Warning!");  // warn 的别名
+error("Error!");         // 输出错误（前缀 [Error]）
+logError("Error!");      // error 的别名
+dump();                  // 输出所有变量名和值
+```
+
+**差异说明**：
+
+| 函数 | UCMD | C# |
+|------|------|----|
+| `print(msg)` | ✅ 全局函数 | 仅 `MonoBehaviour` 子类可用 |
+| `log(msg)` | ✅ 全局函数 | ❌ 不存在 |
+| `warn(msg)` / `logWarning(msg)` | ✅ 全局函数 | ❌ 需 `Debug.LogWarning()` |
+| `error(msg)` / `logError(msg)` | ✅ 全局函数 | ❌ 需 `Debug.LogError()` |
+| `dump()` | ✅ 输出所有变量 | ❌ 不存在 |
+
+**C# 最佳实践**：
+```csharp
+Debug.Log("Hello");
+Debug.LogWarning("Warning!");
+Debug.LogError("Error!");
+// 没有等效的 dump() 功能
+```
+
+---
+
 ## 9. 类型解析策略（行为差异）
 
 UCMD 使用**核心类型短名缓存**策略，确保常用类型的短名称解析不受第三方插件类型污染影响。
@@ -334,3 +368,59 @@ FindObjectOfType<Rigidbody>();  // ✅ 全局回退到 UnityEngine.Object.FindOb
 ```
 
 **注意**：如第 3 节所述，`Destroy` 在编辑器模式下会被自动替换为 `Undo.DestroyObjectImmediate`，此行为同样适用于全局回退路径。
+
+**完整全局回退方法列表**：
+
+| 全局调用 | 回退目标 |
+|---------|---------|
+| `Destroy(obj)` | `UnityEngine.Object.Destroy` |
+| `DestroyImmediate(obj)` | `UnityEngine.Object.DestroyImmediate` |
+| `Instantiate(obj)` | `UnityEngine.Object.Instantiate` |
+| `FindObjectOfType<T>()` | `UnityEngine.Object.FindObjectOfType` |
+| `FindObjectsOfType<T>()` | `UnityEngine.Object.FindObjectsOfType` |
+| `Find(name)` | `GameObject.Find` |
+| `CreatePrimitive(type)` | `GameObject.CreatePrimitive` |
+| `FindGameObjectWithTag(tag)` | `GameObject.FindGameObjectWithTag` |
+| `FindGameObjectsWithTag(tag)` | `GameObject.FindGameObjectsWithTag` |
+
+**C# 最佳实践**：
+```csharp
+// C# 中需要使用完整限定
+UnityEngine.Object.Destroy(go);
+GameObject.Find("Player");
+GameObject.FindGameObjectWithTag("Enemy");
+```
+
+---
+
+## 12. 内置上下文变量（LLM 兼容性）
+
+LLM 常在 MonoBehaviour 上下文中生成代码，UCMD 自动注入这些上下文变量以兼容此类输出：
+
+```ucmd
+// gameObject - 当前上下文 GameObject（来自 contextObjectPath 或选中对象）
+gameObject.SetActive(true);
+gameObject.name;
+
+// transform - 当前上下文 Transform（gameObject.transform 的快捷方式）
+transform.position = new Vector3(0, 5, 0);
+transform.rotation = Quaternion.identity;
+```
+
+**差异说明**：
+
+| 变量 | UCMD | C# |
+|------|------|----|
+| `gameObject` | ✅ 自动可用 | ❌ 仅 `MonoBehaviour` 中可用 |
+| `transform` | ✅ 自动可用 | ❌ 仅 `MonoBehaviour` 中可用 |
+
+**C# 最佳实践**：
+```csharp
+// MonoBehaviour 中
+this.gameObject.SetActive(true);
+this.transform.position = new Vector3(0, 5, 0);
+
+// 编辑器脚本中
+var go = Selection.activeGameObject;
+go.transform.position = new Vector3(0, 5, 0);
+```

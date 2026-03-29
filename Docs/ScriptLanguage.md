@@ -10,6 +10,8 @@ UCMD 脚本语言的核心设计理念为：
 - 兼容 C# 语法：适配人类已有知识、LLM 训练语料，无需 LLM 和人类额外学习
 - 与 Unity C# 行为一致：同一段代码，在 UCMD 解析器执行，与作为 C# 源码文件的一部分被 Unity 执行，结果应当一致
 
+例外情况详见 [UCMD 与 C# 兼容性说明](CSharpCompatibility.md)。
+
 脚本执行器采用解释执行模式，经过词法分析 → 语法分析 → 安全检查 → 执行四个阶段。脚本运行在沙箱环境中，有超时限制和循环次数限制，确保不会阻塞 Unity 编辑器。
 
 执行完成后，结果包含：
@@ -41,7 +43,6 @@ UCMD 脚本语言的核心设计理念为：
 - **不支持声明方法、复杂数据结构、模块**：保持精简，够用就好
 - **不是通用脚本语言**：专用于 Unity 编辑器场景操作，不具备通用性
 - **不追求性能**：脚本主要用于让 LLM 编写并执行以自动化操作 Unity 编辑器，比人工操作快就行
-- **不支持热重载**：脚本修改后需重新执行
 - **不支持复杂类型推断**：泛型、委托等高级特性支持有限
 
 ## 基本语法
@@ -293,7 +294,6 @@ Shader.Find("Standard");
 // 使用类型关键字的静态方法（小写类型名也支持）
 string.Format("{0} + {1} = {2}", 1, 2, 3);  // 返回 "1 + 2 = 3"
 int.Parse("42");                             // 返回 42
-float.TryParse("3.14", out var result);      // 解析浮点数
 
 // 可选参数（未提供的参数使用默认值）
 var ray = camera.ScreenPointToRay(position);  // 第三个参数 camera 使用默认值
@@ -306,7 +306,6 @@ cube.GetComponent<Renderer>().shadowCastingMode = "On";   // 使用 string
 using System.Linq;
 var count = items.Count();                // LINQ Count 扩展方法
 var first = items.FirstOrDefault();        // LINQ FirstOrDefault
-var filtered = items.Where(x => x > 0);   // 注意：Lambda 不支持，此处仅作语法示例
 ```
 
 **参数解析规则：**
@@ -510,9 +509,9 @@ print(dumpResult);
 
 ```csharp
 // 创建红、蓝、黄三个立方体
-var positions = [new Vector3(-2, 0, 0), new Vector3(0, 0, 0), new Vector3(2, 0, 0)];
-var colors = [Color.red, Color.blue, Color.yellow];
-var names = ["RedCube", "BlueCube", "YellowCube"];
+var positions = new[] { new Vector3(-2, 0, 0), new Vector3(0, 0, 0), new Vector3(2, 0, 0) };
+var colors = new[] { Color.red, Color.blue, Color.yellow };
+var names = new[] { "RedCube", "BlueCube", "YellowCube" };
 
 for (var i = 0; i < 3; i++) {
     var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -525,20 +524,6 @@ for (var i = 0; i < 3; i++) {
     renderer.material = material;
 }
 ```
-
-## 与 C# 的差异
-
-| 特性 | UCMD 脚本 | C# |
-|------|---------|-----|
-| 类型声明 | `var`、基本类型关键字和显式类型名 | 支持所有类型声明语法 |
-| 匿名对象 | `new { key = value }` (返回 Dictionary) | `new { key = value }` (匿名类型) |
-| Lambda 表达式 | 不支持 | 支持 |
-| 类定义 | 不支持 | 支持 |
-| 异常处理 | 不支持 | `try-catch` |
-| 泛型类型参数 | 仅方法调用和对象创建（如 `GetComponent<T>()`、`new List<string>()`） | 类、方法、接口 |
-| 枚举参数 | 支持 int/string 转换 | 需要显式类型 |
-
----
 
 ## Addon 文件格式
 
