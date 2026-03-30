@@ -122,7 +122,8 @@ namespace UnityUse.ScriptExecutor
             var targetType = ReflectionHelper.ResolveType(asExpr.TypeName, _context.Usings);
             if (targetType == null)
             {
-                return null;
+                throw new ScriptRuntimeException(asExpr.Line, asExpr.Column,
+                    $"Cannot resolve type '{asExpr.TypeName}'");
             }
 
             // 如果类型兼容则返回值，否则返回 null
@@ -622,6 +623,25 @@ namespace UnityUse.ScriptExecutor
                 {
                     return new TypeReference(nestedType);
                 }
+
+                // 尝试静态属性
+                var prop = staticRef.Type.GetProperty(memberAccess.MemberName,
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                if (prop != null)
+                {
+                    return prop.GetValue(null);
+                }
+
+                // 尝试静态字段
+                var field = staticRef.Type.GetField(memberAccess.MemberName,
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                if (field != null)
+                {
+                    return field.GetValue(null);
+                }
+
+                // 返回新的 StaticMemberReference 供方法调用使用
+                return new StaticMemberReference(staticRef.Type, memberAccess.MemberName);
             }
 
             // 普通成员访问
@@ -647,7 +667,8 @@ namespace UnityUse.ScriptExecutor
                     $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
             }
 
-            return null;
+            throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                $"Member '{memberAccess.MemberName}' not found on type '{target.GetType().Name}'");
         }
 
         private object EvaluateMethodCall(MethodCallExpression methodCall)
@@ -658,15 +679,8 @@ namespace UnityUse.ScriptExecutor
                 args[i] = EvaluateExpression(methodCall.Arguments[i]);
             }
 
-            object target = null;
-
-            if (methodCall.Target != null)
-            {
-                target = EvaluateExpression(methodCall.Target);
-            }
-
-            // 全局方法
-            if (target == null)
+            // AST 无目标 → 全局函数路径（print/log/Destroy/Instantiate 等）
+            if (methodCall.Target == null)
             {
                 var globalResult =
                     BuiltinFunctions.InvokeGlobalMethod(_context, methodCall.MethodName, args, methodCall.TypeArgument);
@@ -682,6 +696,19 @@ namespace UnityUse.ScriptExecutor
                 {
                     return objResult;
                 }
+
+                throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
+                    $"Cannot find global method '{methodCall.MethodName}'");
+            }
+
+            // AST 有目标 → 求值
+            var target = EvaluateExpression(methodCall.Target);
+
+            // 目标求值为 null → NullReferenceException
+            if (target == null)
+            {
+                throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
+                    $"NullReferenceException: Cannot call method '{methodCall.MethodName}' on a null reference");
             }
 
             // 静态方法调用
@@ -697,30 +724,22 @@ namespace UnityUse.ScriptExecutor
                     methodCall.TypeArgument);
             }
 
-            // 实例方法调用
-            if (target != null)
+            // 特殊处理 Unity 组件方法
+            if (target is GameObject go)
             {
-                // 特殊处理 Unity 组件方法
-                if (target is GameObject go)
-                {
-                    return UnityMethodInvoker.InvokeGameObjectMethod(go, methodCall.MethodName, args,
-                        methodCall.TypeArgument, _context, methodCall.Line, methodCall.Column);
-                }
-
-                if (target is Component comp)
-                {
-                    return UnityMethodInvoker.InvokeComponentMethod(comp, methodCall.MethodName, args,
-                        methodCall.TypeArgument, _context, methodCall.Line, methodCall.Column);
-                }
-
-                // 通用反射调用
-                return ReflectionHelper.InvokeMethod(target, methodCall.MethodName, args, methodCall.TypeArgument,
-                    _context.Usings);
+                return UnityMethodInvoker.InvokeGameObjectMethod(go, methodCall.MethodName, args,
+                    methodCall.TypeArgument, _context, methodCall.Line, methodCall.Column);
             }
 
-            // 找不到方法时抛出异常
-            throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
-                $"Cannot find method '{methodCall.MethodName}'");
+            if (target is Component comp)
+            {
+                return UnityMethodInvoker.InvokeComponentMethod(comp, methodCall.MethodName, args,
+                    methodCall.TypeArgument, _context, methodCall.Line, methodCall.Column);
+            }
+
+            // 通用反射调用
+            return ReflectionHelper.InvokeMethod(target, methodCall.MethodName, args, methodCall.TypeArgument,
+                _context.Usings);
         }
 
         protected object EvaluateNewObject(NewObjectExpression newObj)
@@ -782,6 +801,11 @@ namespace UnityUse.ScriptExecutor
 
             // 通用对象创建
             var obj = ReflectionHelper.CreateInstance(typeName, args, _context.Usings);
+            if (obj == null)
+            {
+                throw new ScriptRuntimeException(newObj.Line, newObj.Column,
+                    $"Failed to create instance of type '{typeName}'");
+            }
 
             if (obj is GameObject createdGo)
             {
@@ -801,7 +825,17 @@ namespace UnityUse.ScriptExecutor
             var target = EvaluateExpression(indexer.Target);
             var index = EvaluateExpression(indexer.Index);
 
-            if (target == null || index == null) return null;
+            if (target == null)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    "NullReferenceException: Cannot index into a null reference");
+            }
+
+            if (index == null)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    "NullReferenceException: Index expression evaluated to null");
+            }
 
             // 数组/列表索引
             if (target is IList list && index is int idx)

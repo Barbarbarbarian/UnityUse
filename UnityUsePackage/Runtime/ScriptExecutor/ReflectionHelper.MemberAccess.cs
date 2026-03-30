@@ -13,7 +13,7 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public static object GetProperty(object target, string propertyName)
         {
-            if (target == null) return null;
+            if (target == null) throw new ScriptRuntimeException("Cannot get property from null target");
 
             // 数组的 Length/LongLength/Rank 属性需要特殊处理
             if (target is Array array)
@@ -200,7 +200,7 @@ namespace UnityUse.ScriptExecutor
         public static object InvokeMethod(object target, string methodName, object[] args, string typeArgument = null,
             List<string> usings = null)
         {
-            if (target == null) return null;
+            if (target == null) throw new ScriptRuntimeException("Cannot invoke method on null target");
 
             var type = target.GetType();
             var argCount = args?.Length ?? 0;
@@ -438,7 +438,8 @@ namespace UnityUse.ScriptExecutor
         public static object CreateInstance(string typeName, object[] args)
         {
             var type = ResolveType(typeName);
-            if (type == null) return null;
+            if (type == null)
+                throw new ScriptRuntimeException($"Cannot resolve type '{typeName}'");
 
             return CreateInstanceInternal(type, args);
         }
@@ -449,7 +450,8 @@ namespace UnityUse.ScriptExecutor
         public static object CreateInstance(string typeName, object[] args, List<string> usings)
         {
             var type = ResolveType(typeName, usings);
-            if (type == null) return null;
+            if (type == null)
+                throw new ScriptRuntimeException($"Cannot resolve type '{typeName}'");
 
             return CreateInstanceInternal(type, args);
         }

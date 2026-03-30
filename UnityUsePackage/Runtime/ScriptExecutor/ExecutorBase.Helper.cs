@@ -60,6 +60,11 @@ namespace UnityUse.ScriptExecutor
                                 $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
                         }
                     }
+                    else
+                    {
+                        throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                            $"NullReferenceException: Cannot set member '{memberAccess.MemberName}' on a null object");
+                    }
 
                     break;
 
@@ -67,29 +72,38 @@ namespace UnityUse.ScriptExecutor
                     // 索引器赋值
                     var listObj = EvaluateExpression(indexer.Target);
                     var indexObj = EvaluateExpression(indexer.Index);
-                    if (listObj != null && indexObj != null)
+                    if (listObj == null)
                     {
-                        if (listObj is IList list && indexObj is int idx)
-                        {
-                            bool assigned = false;
+                        throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                            "NullReferenceException: Cannot index into a null reference for assignment");
+                    }
+
+                    if (indexObj == null)
+                    {
+                        throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                            "NullReferenceException: Index expression evaluated to null for assignment");
+                    }
+
+                    if (listObj is IList list && indexObj is int idx)
+                    {
+                        bool assigned = false;
 #if UNITY_EDITOR
-                            // 编辑器非 Play 模式下，obj.Field[index] 形式走 SerializedObject（支持 Undo 和持久化）
-                            if (!Application.isPlaying && indexer.Target is MemberAccessExpression ma)
-                            {
-                                var owner = EvaluateExpression(ma.Target);
-                                if (owner is UnityEngine.Object uObj)
-                                {
-                                    assigned = PropUtils.TrySetArrayElement(uObj, ma.MemberName, idx, value);
-                                }
-                            }
-#endif
-                            if (!assigned)
-                                list[idx] = value;
-                        }
-                        else if (listObj is IDictionary dict)
+                        // 编辑器非 Play 模式下，obj.Field[index] 形式走 SerializedObject（支持 Undo 和持久化）
+                        if (!Application.isPlaying && indexer.Target is MemberAccessExpression ma)
                         {
-                            dict[indexObj] = value;
+                            var owner = EvaluateExpression(ma.Target);
+                            if (owner is UnityEngine.Object uObj)
+                            {
+                                assigned = PropUtils.TrySetArrayElement(uObj, ma.MemberName, idx, value);
+                            }
                         }
+#endif
+                        if (!assigned)
+                            list[idx] = value;
+                    }
+                    else if (listObj is IDictionary dict)
+                    {
+                        dict[indexObj] = value;
                     }
 
                     break;

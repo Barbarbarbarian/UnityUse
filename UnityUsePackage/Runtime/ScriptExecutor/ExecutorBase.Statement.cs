@@ -153,6 +153,12 @@ namespace UnityUse.ScriptExecutor
         {
             var iterable = EvaluateExpression(stmt.Iterable);
 
+            if (iterable == null)
+            {
+                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                    "NullReferenceException: Cannot iterate over a null reference");
+            }
+
             if (iterable is System.Collections.IEnumerable enumerable)
             {
                 foreach (var item in enumerable)
