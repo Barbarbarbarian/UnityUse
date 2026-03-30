@@ -1,18 +1,18 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
-using System.Net;
-using System.Net.Sockets;
-using System.Diagnostics;
-using System.Reflection;
 using UnityUse.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Ast.Visitors;
 
 namespace UnityUse.ScriptExecutor
 {
     /// <summary>
-    /// 安全检查器 - 检查 AST 中的危险操作
+    /// 安全检查器 - 基于 Visitor 模式检查 AST 中的危险操作
+    /// <para>
+    /// 实现 IExpressionVisitor 和 IStatementVisitor，编译器强制要求覆盖所有节点类型，
+    /// 新增 AST 节点时不会遗漏检查。
+    /// </para>
     /// </summary>
-    public class SafetyChecker
+    public class SafetyChecker : IExpressionVisitor<object?>, IStatementVisitor<object?>
     {
         // 禁止的类型（完整名称）
         private static readonly HashSet<string> ForbiddenTypes = new HashSet<string>(StringComparer.Ordinal)
@@ -64,20 +64,12 @@ namespace UnityUse.ScriptExecutor
             "Resources.UnloadUnusedAssets",
         };
 
-        // 禁止的方法前缀（用于目标类型匹配）
-        private static readonly HashSet<string> ForbiddenMethodPrefixes = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "System.IO.",
-            "System.Net.",
-            "System.Diagnostics.",
-            "System.Reflection.",
-        };
-
         // 允许的类型白名单（这些类型的方法不受禁止列表限制）
         private static readonly HashSet<string> AllowedTypes = new HashSet<string>(StringComparer.Ordinal)
         {
             "PropUtils",
             "EditorUtils",
+            "DebugUtils",
         };
 
         /// <summary>
@@ -87,113 +79,220 @@ namespace UnityUse.ScriptExecutor
         {
             foreach (var stmt in program.Statements)
             {
-                CheckStatement(stmt);
+                stmt.Accept(this);
             }
         }
 
-        private void CheckStatement(Statement stmt)
+        #region IStatementVisitor
+
+        public object? VisitVarDeclaration(VarDeclaration stmt)
         {
-            switch (stmt)
-            {
-                case VarDeclaration varDecl:
-                    if (varDecl.Initializer != null)
-                        CheckExpression(varDecl.Initializer);
-                    break;
-
-                case Assignment assignment:
-                    CheckExpression(assignment.Target);
-                    CheckExpression(assignment.Value);
-                    break;
-
-                case ExpressionStatement exprStmt:
-                    CheckExpression(exprStmt.Expression);
-                    break;
-
-                case IfStatement ifStmt:
-                    CheckExpression(ifStmt.Condition);
-                    CheckStatement(ifStmt.ThenBranch);
-                    if (ifStmt.ElseBranch != null)
-                        CheckStatement(ifStmt.ElseBranch);
-                    break;
-
-                case ForStatement forStmt:
-                    if (forStmt.Initializer != null)
-                        CheckStatement(forStmt.Initializer);
-                    if (forStmt.Condition != null)
-                        CheckExpression(forStmt.Condition);
-                    if (forStmt.Iterator != null)
-                        CheckStatement(forStmt.Iterator);
-                    CheckStatement(forStmt.Body);
-                    break;
-
-                case ForEachStatement forEachStmt:
-                    CheckExpression(forEachStmt.Iterable);
-                    CheckStatement(forEachStmt.Body);
-                    break;
-
-                case BlockStatement block:
-                    foreach (var s in block.Statements)
-                        CheckStatement(s);
-                    break;
-            }
+            if (stmt.Initializer != null)
+                CheckExpression(stmt.Initializer);
+            return null;
         }
+
+        public object? VisitExpressionStatement(ExpressionStatement stmt)
+        {
+            CheckExpression(stmt.Expression);
+            return null;
+        }
+
+        public object? VisitAssignment(Assignment stmt)
+        {
+            CheckExpression(stmt.Target);
+            CheckExpression(stmt.Value);
+            return null;
+        }
+
+        public object? VisitIf(IfStatement stmt)
+        {
+            CheckExpression(stmt.Condition);
+            stmt.ThenBranch.Accept(this);
+            if (stmt.ElseBranch != null)
+                stmt.ElseBranch.Accept(this);
+            return null;
+        }
+
+        public object? VisitFor(ForStatement stmt)
+        {
+            if (stmt.Initializer != null)
+                stmt.Initializer.Accept(this);
+            if (stmt.Condition != null)
+                CheckExpression(stmt.Condition);
+            if (stmt.Iterator != null)
+                stmt.Iterator.Accept(this);
+            stmt.Body.Accept(this);
+            return null;
+        }
+
+        public object? VisitForEach(ForEachStatement stmt)
+        {
+            CheckExpression(stmt.Iterable);
+            stmt.Body.Accept(this);
+            return null;
+        }
+
+        public object? VisitWhile(WhileStatement stmt)
+        {
+            CheckExpression(stmt.Condition);
+            stmt.Body.Accept(this);
+            return null;
+        }
+
+        public object? VisitBlock(BlockStatement stmt)
+        {
+            foreach (var s in stmt.Statements)
+                s.Accept(this);
+            return null;
+        }
+
+        public object? VisitBreak(BreakStatement stmt) => null;
+        public object? VisitContinue(ContinueStatement stmt) => null;
+
+        public object? VisitReturn(ReturnStatement stmt)
+        {
+            if (stmt.Value != null)
+                CheckExpression(stmt.Value);
+            return null;
+        }
+
+        public object? VisitUsing(UsingStatement stmt) => null;
+
+        #endregion
+
+        #region IExpressionVisitor
+
+        public object? VisitLiteral(LiteralExpression expr) => null;
+
+        public object? VisitIdentifier(IdentifierExpression expr)
+        {
+            CheckIdentifier(expr.Name, expr.Line, expr.Column);
+            return null;
+        }
+
+        public object? VisitBinary(BinaryExpression expr)
+        {
+            CheckExpression(expr.Left);
+            CheckExpression(expr.Right);
+            return null;
+        }
+
+        public object? VisitUnary(UnaryExpression expr)
+        {
+            CheckExpression(expr.Operand);
+            return null;
+        }
+
+        public object? VisitIncrement(IncrementExpression expr)
+        {
+            CheckExpression(expr.Operand);
+            return null;
+        }
+
+        public object? VisitMemberAccess(MemberAccessExpression expr)
+        {
+            CheckExpression(expr.Target);
+            return null;
+        }
+
+        public object? VisitMethodCall(MethodCallExpression expr)
+        {
+            CheckMethodCall(expr);
+            return null;
+        }
+
+        public object? VisitNewObject(NewObjectExpression expr)
+        {
+            CheckNewObject(expr);
+            return null;
+        }
+
+        public object? VisitIndexer(IndexerExpression expr)
+        {
+            CheckExpression(expr.Target);
+            CheckExpression(expr.Index);
+            return null;
+        }
+
+        public object? VisitParenthesized(ParenthesizedExpression expr)
+        {
+            CheckExpression(expr.Expression);
+            return null;
+        }
+
+        public object? VisitConditional(ConditionalExpression expr)
+        {
+            CheckExpression(expr.Condition);
+            CheckExpression(expr.TrueExpression);
+            CheckExpression(expr.FalseExpression);
+            return null;
+        }
+
+        public object? VisitAs(AsExpression expr)
+        {
+            CheckExpression(expr.Expression);
+            return null;
+        }
+
+        public object? VisitCast(CastExpression expr)
+        {
+            CheckExpression(expr.Expression);
+            CheckCastTarget(expr);
+            return null;
+        }
+
+        public object? VisitArrayLiteral(ArrayLiteralExpression expr)
+        {
+            foreach (var element in expr.Elements)
+                CheckExpression(element);
+            return null;
+        }
+
+        public object? VisitNewArray(NewArrayExpression expr)
+        {
+            if (expr.SizeExpression != null)
+                CheckExpression(expr.SizeExpression);
+            foreach (var initializer in expr.Initializers)
+                CheckExpression(initializer);
+            return null;
+        }
+
+        public object? VisitInterpolatedString(InterpolatedStringExpression expr)
+        {
+            foreach (var segment in expr.Segments)
+            {
+                if (segment is Expression e)
+                    CheckExpression(e);
+            }
+            return null;
+        }
+
+        public object? VisitObjectLiteral(ObjectLiteralExpression expr)
+        {
+            foreach (var kvp in expr.Properties)
+                CheckExpression(kvp.Value);
+            return null;
+        }
+
+        public object? VisitAssignment(AssignmentExpression expr)
+        {
+            CheckExpression(expr.Target);
+            CheckExpression(expr.Value);
+            return null;
+        }
+
+        #endregion
+
+        #region 检查辅助方法
 
         private void CheckExpression(Expression expr)
         {
-            switch (expr)
-            {
-                case LiteralExpression _:
-                    // 字面量安全
-                    break;
-
-                case IdentifierExpression ident:
-                    CheckIdentifier(ident.Name, expr.Line, expr.Column);
-                    break;
-
-                case BinaryExpression binary:
-                    CheckExpression(binary.Left);
-                    CheckExpression(binary.Right);
-                    break;
-
-                case UnaryExpression unary:
-                    CheckExpression(unary.Operand);
-                    break;
-
-                case MemberAccessExpression memberAccess:
-                    CheckExpression(memberAccess.Target);
-                    break;
-
-                case MethodCallExpression methodCall:
-                    CheckMethodCall(methodCall);
-                    break;
-
-                case NewObjectExpression newObj:
-                    CheckNewObject(newObj);
-                    break;
-
-                case IndexerExpression indexer:
-                    CheckExpression(indexer.Target);
-                    CheckExpression(indexer.Index);
-                    break;
-
-                case ParenthesizedExpression paren:
-                    CheckExpression(paren.Expression);
-                    break;
-
-                case AsExpression asExpr:
-                    CheckExpression(asExpr.Expression);
-                    break;
-
-                case CastExpression castExpr:
-                    CheckExpression(castExpr.Expression);
-                    CheckCastTarget(castExpr);
-                    break;
-            }
+            expr.Accept(this);
         }
 
         private void CheckIdentifier(string name, int line, int column)
         {
-            // 检查是否尝试访问禁止的类型
             if (ForbiddenTypes.Contains(name))
             {
                 throw new ScriptSafetyException(line, column,
@@ -205,22 +304,18 @@ namespace UnityUse.ScriptExecutor
         {
             var methodName = methodCall.MethodName;
 
-            // 检查目标是否在白名单中（支持嵌套的 Member 表达式，如 UnityUse.Editor.PropUtils）
             bool isAllowedTarget = IsAllowedTarget(methodCall.Target);
 
-            // 检查方法名是否在禁止列表中（白名单类型跳过此检查）
             if (!isAllowedTarget && ForbiddenMethods.Contains(methodName))
             {
                 throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
                     $"Method '{methodName}' is not allowed");
             }
 
-            // 检查目标
             if (methodCall.Target != null)
             {
                 CheckExpression(methodCall.Target);
 
-                // 检查是否是禁止类型上的方法调用（白名单类型跳过此检查）
                 if (!isAllowedTarget)
                 {
                     var fullTypeName = GetFullTypeName(methodCall.Target);
@@ -232,41 +327,28 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            // 检查参数
             foreach (var arg in methodCall.Arguments)
             {
                 CheckExpression(arg);
             }
         }
 
-        /// <summary>
-        /// 检查目标是否在白名单中（支持嵌套的 Member 表达式）
-        /// </summary>
         private bool IsAllowedTarget(Expression? target)
         {
             if (target == null) return false;
 
-            // 获取完整类型名称的最后一部分（如 UnityUse.Editor.PropUtils -> PropUtils）
             var shortName = GetShortTypeName(target);
             if (shortName != null && AllowedTypes.Contains(shortName))
-            {
                 return true;
-            }
 
-            // 也检查完整名称
             var fullTypeName = GetFullTypeName(target);
             if (fullTypeName != null && AllowedTypes.Contains(fullTypeName))
-            {
                 return true;
-            }
 
             return false;
         }
 
-        /// <summary>
-        /// 获取类型的短名称（最后一部分）
-        /// </summary>
-        private string? GetShortTypeName(Expression expr)
+        private static string? GetShortTypeName(Expression expr)
         {
             switch (expr)
             {
@@ -279,10 +361,7 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
-        /// <summary>
-        /// 获取完整的类型名称（如 UnityUse.Editor.PropUtils）
-        /// </summary>
-        private string? GetFullTypeName(Expression expr)
+        private static string? GetFullTypeName(Expression expr)
         {
             switch (expr)
             {
@@ -300,32 +379,25 @@ namespace UnityUse.ScriptExecutor
 
         private void CheckNewObject(NewObjectExpression newObj)
         {
-            var typeName = newObj.TypeName;
-
-            // 检查类型是否在禁止列表中
-            if (ForbiddenTypes.Contains(typeName))
+            if (ForbiddenTypes.Contains(newObj.TypeName))
             {
                 throw new ScriptSafetyException(newObj.Line, newObj.Column,
-                    $"Cannot create instance of type '{typeName}'");
+                    $"Cannot create instance of type '{newObj.TypeName}'");
             }
 
-            // 检查参数
             foreach (var arg in newObj.Arguments)
-            {
                 CheckExpression(arg);
-            }
         }
 
         private void CheckCastTarget(CastExpression castExpr)
         {
-            var typeName = castExpr.TypeName;
-
-            // 检查是否尝试转换为禁止的类型
-            if (ForbiddenTypes.Contains(typeName))
+            if (ForbiddenTypes.Contains(castExpr.TypeName))
             {
                 throw new ScriptSafetyException(castExpr.Line, castExpr.Column,
-                    $"Cannot cast to type '{typeName}'");
+                    $"Cannot cast to type '{castExpr.TypeName}'");
             }
         }
+
+        #endregion
     }
 }
