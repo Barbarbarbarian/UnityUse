@@ -696,13 +696,13 @@ namespace UnityUse.ScriptExecutor
                 if (target is GameObject go)
                 {
                     return UnityMethodInvoker.InvokeGameObjectMethod(go, methodCall.MethodName, args,
-                        methodCall.TypeArgument, _context);
+                        methodCall.TypeArgument, _context, methodCall.Line, methodCall.Column);
                 }
 
                 if (target is Component comp)
                 {
                     return UnityMethodInvoker.InvokeComponentMethod(comp, methodCall.MethodName, args,
-                        methodCall.TypeArgument, _context);
+                        methodCall.TypeArgument, _context, methodCall.Line, methodCall.Column);
                 }
 
                 // 通用反射调用

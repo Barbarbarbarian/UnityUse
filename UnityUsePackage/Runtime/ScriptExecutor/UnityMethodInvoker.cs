@@ -23,7 +23,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 调用 GameObject 方法
         /// </summary>
-        public static object InvokeGameObjectMethod(GameObject go, string methodName, object[] args, string typeArgument, ExecutionContext context)
+        public static object InvokeGameObjectMethod(GameObject go, string methodName, object[] args, string typeArgument, ExecutionContext context, int line, int column)
         {
             // 尝试从参数中提取类型（支持 LLM 生成的非标准语法）
             Type resolvedType = null;
@@ -43,12 +43,12 @@ namespace UnityUse.ScriptExecutor
                 case "SetActive":
                     if (args.Length == 0)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             "SetActive: 缺少参数。需要传入一个 bool 值，如 SetActive(true) 或 SetActive(false)。");
                     }
                     if (!(args[0] is bool active))
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             $"SetActive: 参数类型错误，期望 bool，实际为 {args[0]?.GetType().Name ?? "null"}。正确用法：SetActive(true) 或 SetActive(false)。");
                     }
                     go.SetActive(active);
@@ -57,17 +57,17 @@ namespace UnityUse.ScriptExecutor
                 case "AddComponent":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("AddComponent", typeArgument, args));
                     }
                     if (!typeof(Component).IsAssignableFrom(resolvedType))
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             $"AddComponent: 类型 '{resolvedType.FullName}' 不是 Component 的子类，无法添加到 GameObject。");
                     }
                     if (context.CheckObjectCreateLimit())
                     {
-                        throw new ScriptRuntimeException(0, 0, "Object creation limit exceeded");
+                        throw new ScriptRuntimeException(line, column, "Object creation limit exceeded");
                     }
 #if UNITY_EDITOR
                     // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
@@ -76,7 +76,7 @@ namespace UnityUse.ScriptExecutor
                         var addedComp = UnityEditor.Undo.AddComponent(go, resolvedType);
                         if (addedComp == null)
                         {
-                            throw new ScriptRuntimeException(0, 0,
+                            throw new ScriptRuntimeException(line, column,
                                 $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
                         }
                         return addedComp;
@@ -85,7 +85,7 @@ namespace UnityUse.ScriptExecutor
                     var result = go.AddComponent(resolvedType);
                     if (result == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
                     }
                     return result;
@@ -93,7 +93,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponent":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponent", typeArgument, args));
                     }
                     return go.GetComponent(resolvedType);
@@ -101,7 +101,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponents":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponents", typeArgument, args));
                     }
                     return go.GetComponents(resolvedType);
@@ -109,7 +109,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponentInChildren":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponentInChildren", typeArgument, args));
                     }
                     var includeInactive1 = remainingArgs.Length > 0 && remainingArgs[0] is bool b1 && b1;
@@ -118,7 +118,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponentsInChildren":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponentsInChildren", typeArgument, args));
                     }
                     var includeInactive2 = remainingArgs.Length > 0 && remainingArgs[0] is bool b2 && b2;
@@ -127,7 +127,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponentInParent":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponentInParent", typeArgument, args));
                     }
                     var includeInactive3 = remainingArgs.Length > 0 && remainingArgs[0] is bool b3 && b3;
@@ -136,7 +136,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponentsInParent":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponentsInParent", typeArgument, args));
                     }
                     var includeInactive4 = remainingArgs.Length > 0 && remainingArgs[0] is bool b4 && b4;
@@ -145,12 +145,12 @@ namespace UnityUse.ScriptExecutor
                 case "Find":
                     if (args.Length == 0)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             "Find: 缺少参数。需要传入一个字符串作为路径，如 Find(\"ChildName\") 或 Find(\"Parent/Child\")。");
                     }
                     if (!(args[0] is string name))
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             $"Find: 参数类型错误，期望 string，实际为 {args[0]?.GetType().Name ?? "null"}。正确用法：Find(\"ChildName\")。");
                     }
                     return go.transform.Find(name)?.gameObject;
@@ -158,7 +158,7 @@ namespace UnityUse.ScriptExecutor
                 case "SendMessage":
                     if (args.Length == 0)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             "SendMessage: 缺少参数。需要传入一个字符串作为消息名称，如 SendMessage(\"OnCustomEvent\")。");
                     }
                     go.SendMessage(args[0]?.ToString(), args.Length > 1 ? args[1] : null);
@@ -172,7 +172,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 调用 Component 方法
         /// </summary>
-        public static object InvokeComponentMethod(Component comp, string methodName, object[] args, string typeArgument, ExecutionContext context)
+        public static object InvokeComponentMethod(Component comp, string methodName, object[] args, string typeArgument, ExecutionContext context, int line, int column)
         {
             // 尝试从参数中提取类型（支持 LLM 生成的非标准语法）
             Type resolvedType = null;
@@ -192,7 +192,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponent":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponent", typeArgument, args));
                     }
                     return comp.GetComponent(resolvedType);
@@ -200,17 +200,17 @@ namespace UnityUse.ScriptExecutor
                 case "AddComponent":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("AddComponent", typeArgument, args));
                     }
                     if (!typeof(Component).IsAssignableFrom(resolvedType))
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             $"AddComponent: 类型 '{resolvedType.FullName}' 不是 Component 的子类，无法添加到 GameObject。");
                     }
                     if (context.CheckObjectCreateLimit())
                     {
-                        throw new ScriptRuntimeException(0, 0, "Object creation limit exceeded");
+                        throw new ScriptRuntimeException(line, column, "Object creation limit exceeded");
                     }
 #if UNITY_EDITOR
                     // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
@@ -219,7 +219,7 @@ namespace UnityUse.ScriptExecutor
                         var addedComp = UnityEditor.Undo.AddComponent(comp.gameObject, resolvedType);
                         if (addedComp == null)
                         {
-                            throw new ScriptRuntimeException(0, 0,
+                            throw new ScriptRuntimeException(line, column,
                                 $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
                         }
                         return addedComp;
@@ -228,7 +228,7 @@ namespace UnityUse.ScriptExecutor
                     var result = comp.gameObject.AddComponent(resolvedType);
                     if (result == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
                     }
                     return result;
@@ -236,7 +236,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponents":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponents", typeArgument, args));
                     }
                     return comp.GetComponents(resolvedType);
@@ -244,7 +244,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponentInChildren":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponentInChildren", typeArgument, args));
                     }
                     var includeInactive1 = remainingArgs.Length > 0 && remainingArgs[0] is bool b1 && b1;
@@ -253,7 +253,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponentsInChildren":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponentsInChildren", typeArgument, args));
                     }
                     var includeInactive2 = remainingArgs.Length > 0 && remainingArgs[0] is bool b2 && b2;
@@ -262,7 +262,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponentInParent":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponentInParent", typeArgument, args));
                     }
                     var includeInactive3 = remainingArgs.Length > 0 && remainingArgs[0] is bool b3 && b3;
@@ -271,7 +271,7 @@ namespace UnityUse.ScriptExecutor
                 case "GetComponentsInParent":
                     if (resolvedType == null)
                     {
-                        throw new ScriptRuntimeException(0, 0,
+                        throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponentsInParent", typeArgument, args));
                     }
                     var includeInactive4 = remainingArgs.Length > 0 && remainingArgs[0] is bool b4 && b4;
