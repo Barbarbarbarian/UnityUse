@@ -656,7 +656,7 @@ namespace UnityUse.ScriptExecutor
             }
 #endif
             var memberValue = ReflectionHelper.GetProperty(target, memberAccess.MemberName);
-            if (memberValue != null)
+            if (!object.ReferenceEquals(memberValue, ReflectionHelper.MemberNotFound))
                 return memberValue;
 
             // 反射未找到成员，检查是否为不可访问的成员（私有字段/属性）
@@ -861,7 +861,8 @@ namespace UnityUse.ScriptExecutor
                 return dict[index];
             }
 
-            return null;
+            throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                $"Type '{target.GetType().Name}' does not support indexing");
         }
 
         #endregion

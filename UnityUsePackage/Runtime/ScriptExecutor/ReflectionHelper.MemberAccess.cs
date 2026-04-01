@@ -102,7 +102,7 @@ namespace UnityUse.ScriptExecutor
                 return field.GetValue(field.IsStatic ? null : target);
             }
 
-            return null;
+            return MemberNotFound;
         }
 
         /// <summary>

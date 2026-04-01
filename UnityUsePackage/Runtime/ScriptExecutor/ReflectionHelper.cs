@@ -31,6 +31,11 @@ namespace UnityUse.ScriptExecutor
         // 缓存锁（用于线程安全）
         private static readonly object _cacheLock = new object();
 
+        /// <summary>
+        /// 标记对象，用于区分"成员未找到"和"成员值为 null"
+        /// </summary>
+        internal static readonly object MemberNotFound = new object();
+
         // 绑定标志
         private const BindingFlags MemberBindingFlags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
 
