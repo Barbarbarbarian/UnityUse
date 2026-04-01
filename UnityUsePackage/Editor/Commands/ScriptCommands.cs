@@ -139,7 +139,8 @@ namespace UnityUse.ScriptExecutor
                             column = scriptResult.error.column,
                             message = scriptResult.error.message,
                             code = scriptResult.error.code,
-                            stack_trace = scriptResult.error.stack_trace
+                            stack_trace = scriptResult.error.stack_trace,
+                            variable_dump = scriptResult.error.variable_dump
                         }
                     };
                 }
@@ -260,6 +261,7 @@ namespace UnityUse.ScriptExecutor
             public string message = "";
             public string? code;          // 错误上下文代码
             public string? stack_trace;
+            public string? variable_dump; // 错误发生时的变量 dump
         }
 
         #endregion

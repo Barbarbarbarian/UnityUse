@@ -90,60 +90,57 @@ namespace UnityUse.ScriptExecutor
         {
             // 进入新作用域（用于初始化、条件和迭代器）
             _context.EnterScope();
-            try
+
+            // 初始化
+            if (stmt.Initializer != null)
             {
-                // 初始化
-                if (stmt.Initializer != null)
+                executeStatement(stmt.Initializer);
+            }
+
+            // 循环
+            while (true)
+            {
+                if (_context.CheckLoopLimit())
                 {
-                    executeStatement(stmt.Initializer);
+                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                        "Loop iteration limit exceeded");
                 }
 
-                // 循环
-                while (true)
+                // 条件
+                if (stmt.Condition != null)
                 {
-                    if (_context.CheckLoopLimit())
-                    {
-                        throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                            "Loop iteration limit exceeded");
-                    }
+                    var condition = EvaluateExpression(stmt.Condition);
+                    if (!RequireBool(condition, stmt.Line, stmt.Column, "for condition")) break;
+                }
 
-                    // 条件
-                    if (stmt.Condition != null)
-                    {
-                        var condition = EvaluateExpression(stmt.Condition);
-                        if (!RequireBool(condition, stmt.Line, stmt.Column, "for condition")) break;
-                    }
+                // 循环体（在新作用域中执行）
+                // Break/Continue 正常退出作用域；非预期异常保留用于诊断
+                _context.EnterScope();
+                try
+                {
+                    executeStatement(stmt.Body);
+                    // 正常完成时退出循环体作用域
+                    _context.ExitScope();
+                }
+                catch (BreakException)
+                {
+                    _context.ExitScope();
+                    break;
+                }
+                catch (ContinueException)
+                {
+                    _context.ExitScope();
+                    // 继续执行迭代器
+                }
 
-                    // 循环体（在新作用域中执行）
-                    _context.EnterScope();
-                    try
-                    {
-                        executeStatement(stmt.Body);
-                    }
-                    catch (BreakException)
-                    {
-                        break;
-                    }
-                    catch (ContinueException)
-                    {
-                        // 继续执行迭代器
-                    }
-                    finally
-                    {
-                        _context.ExitScope();
-                    }
-
-                    // 迭代器
-                    if (stmt.Iterator != null)
-                    {
-                        executeStatement(stmt.Iterator);
-                    }
+                // 迭代器
+                if (stmt.Iterator != null)
+                {
+                    executeStatement(stmt.Iterator);
                 }
             }
-            finally
-            {
-                _context.ExitScope();
-            }
+            // 正常完成时退出 for 循环作用域；非预期异常不退出，保留变量用于诊断
+            _context.ExitScope();
         }
 
         /// <summary>
@@ -170,24 +167,25 @@ namespace UnityUse.ScriptExecutor
                     }
 
                     // 进入新作用域
+                    // 注意：不在 finally 中退出作用域，以便运行时错误时保留变量用于诊断
                     _context.EnterScope();
                     try
                     {
                         // 在当前作用域声明迭代变量
                         _context.DeclareVariable(stmt.VariableName, item);
                         executeStatement(stmt.Body);
+                        // 正常完成时退出作用域
+                        _context.ExitScope();
                     }
                     catch (BreakException)
                     {
+                        _context.ExitScope();
                         break;
                     }
                     catch (ContinueException)
                     {
-                        // 继续下一次迭代
-                    }
-                    finally
-                    {
                         _context.ExitScope();
+                        // 继续下一次迭代
                     }
                 }
             }
@@ -210,22 +208,23 @@ namespace UnityUse.ScriptExecutor
                 if (!RequireBool(condition, stmt.Line, stmt.Column, "while condition")) break;
 
                 // 循环体在新作用域中执行
+                // 注意：不在 finally 中退出作用域，以便运行时错误时保留变量用于诊断
                 _context.EnterScope();
                 try
                 {
                     executeStatement(stmt.Body);
+                    // 正常完成时退出作用域
+                    _context.ExitScope();
                 }
                 catch (BreakException)
                 {
+                    _context.ExitScope();
                     break;
                 }
                 catch (ContinueException)
                 {
-                    // 继续下一次循环
-                }
-                finally
-                {
                     _context.ExitScope();
+                    // 继续下一次循环
                 }
             }
         }
@@ -244,10 +243,18 @@ namespace UnityUse.ScriptExecutor
                     executeStatement(stmt);
                 }
             }
-            finally
+            catch (BreakException)
             {
                 _context.ExitScope();
+                throw;
             }
+            catch (ContinueException)
+            {
+                _context.ExitScope();
+                throw;
+            }
+            // 正常完成时退出作用域；非预期异常不退出，保留变量用于诊断
+            _context.ExitScope();
         }
 
         /// <summary>

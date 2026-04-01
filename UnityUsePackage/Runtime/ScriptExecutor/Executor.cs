@@ -82,7 +82,8 @@ namespace UnityUse.ScriptExecutor
                 _context.Result.total_execution_time_ms = execTime;
                 var (message, stackTrace) = UnwrapException(ex);
                 var codeContext = GetCodeContext(ex.Line);
-                return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace, executionTimeMs: execTime);
+                var dump = GenerateErrorDump();
+                return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime);
             }
             catch (Exception ex)
             {
@@ -91,7 +92,8 @@ namespace UnityUse.ScriptExecutor
                 _context.Result.total_execution_time_ms = execTime;
                 var (message, stackTrace) = UnwrapException(ex);
                 var codeContext = GetCodeContext(_context.CurrentLine);
-                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, executionTimeMs: execTime);
+                var dump = GenerateErrorDump();
+                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime);
             }
         }
 
@@ -223,6 +225,21 @@ namespace UnityUse.ScriptExecutor
         private string GetStatementDescription(Statement stmt)
         {
             return StatementDescriptor.Describe(stmt);
+        }
+
+        /// <summary>
+        /// 生成错误时的变量 dump
+        /// </summary>
+        private string GenerateErrorDump()
+        {
+            try
+            {
+                return BuiltinFunctions.GenerateVariableDump(_context);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         #endregion

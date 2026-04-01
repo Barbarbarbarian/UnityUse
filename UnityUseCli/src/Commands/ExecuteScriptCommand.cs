@@ -203,6 +203,15 @@ Examples:
                                 {
                                     Console.WriteLine($"    {stackTrace}");
                                 }
+                                var variableDump = GetStringProperty(error, "variable_dump");
+                                if (!string.IsNullOrEmpty(variableDump))
+                                {
+                                    Console.WriteLine($"    Variables:");
+                                    foreach (var dumpLine in variableDump.Split('\n'))
+                                    {
+                                        Console.WriteLine($"      {dumpLine.TrimEnd()}");
+                                    }
+                                }
                             }
                         }
                     }

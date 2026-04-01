@@ -33,6 +33,7 @@ public class ScriptError
     public int Column { get; set; }
     public string? Message { get; set; }
     public string? StackTrace { get; set; }
+    public string? VariableDump { get; set; }
 }
 
 /// <summary>

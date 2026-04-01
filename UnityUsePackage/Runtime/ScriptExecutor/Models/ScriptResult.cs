@@ -101,7 +101,7 @@ namespace UnityUse.ScriptExecutor.Models
             return new ScriptResult { success = false, error = error, total_execution_time_ms = executionTimeMs };
         }
 
-        public static ScriptResult Fail(int line, int column, string message, string code = null, string stackTrace = null, double executionTimeMs = 0)
+        public static ScriptResult Fail(int line, int column, string message, string code = null, string stackTrace = null, string variableDump = null, double executionTimeMs = 0)
         {
             return new ScriptResult
             {
@@ -112,7 +112,8 @@ namespace UnityUse.ScriptExecutor.Models
                     column = column,
                     message = message,
                     code = code,
-                    stack_trace = stackTrace
+                    stack_trace = stackTrace,
+                    variable_dump = variableDump
                 },
                 total_execution_time_ms = executionTimeMs
             };
@@ -207,6 +208,11 @@ namespace UnityUse.ScriptExecutor.Models
         /// 调用栈（运行时错误时可用）
         /// </summary>
         public string stack_trace;
+
+        /// <summary>
+        /// 错误发生时的变量 dump（运行时错误时可用）
+        /// </summary>
+        public string variable_dump;
     }
 
     /// <summary>

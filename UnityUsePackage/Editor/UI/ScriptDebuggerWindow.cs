@@ -1375,6 +1375,13 @@ namespace UnityUse.Editor.UI
                     }
                     output.AppendLine();
                 }
+
+                // 显示变量 dump（运行时错误时）
+                if (!string.IsNullOrEmpty(error.variable_dump))
+                {
+                    output.AppendLine(error.variable_dump);
+                    output.AppendLine();
+                }
             }
 
             return output.ToString();

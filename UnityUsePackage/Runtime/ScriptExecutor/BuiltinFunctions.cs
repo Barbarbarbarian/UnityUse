@@ -53,20 +53,39 @@ namespace UnityUse.ScriptExecutor
 
         
         /// <summary>
-        /// 输出当前所有变量的值
+        /// 生成当前所有变量的 dump 字符串（用于错误诊断）
         /// </summary>
-        private static object DumpVariables(ExecutionContext context)
+        public static string GenerateVariableDump(ExecutionContext context)
         {
             var output = new System.Text.StringBuilder();
             output.AppendLine("=== Variables ===");
 
-            // 输出用户变量
-            if (context.Variables.Count > 0)
+            // 收集所有作用域的用户变量
+            var allVars = new Dictionary<string, string>();
+            var scopes = context.ScopeStack.ToArray();
+            for (int i = 0; i < scopes.Length; i++)
             {
-                foreach (var kvp in context.Variables)
+                foreach (var kvp in scopes[i].Variables)
                 {
-                    var valueStr = FormatValue(kvp.Value);
-                    output.AppendLine($"  {kvp.Key} = {valueStr}");
+                    if (!allVars.ContainsKey(kvp.Key))
+                    {
+                        allVars[kvp.Key] = FormatValue(kvp.Value);
+                    }
+                }
+            }
+
+            if (allVars.Count > 0)
+            {
+                foreach (var kvp in allVars)
+                {
+                    try
+                    {
+                        output.AppendLine($"  {kvp.Key} = {kvp.Value}");
+                    }
+                    catch (Exception ex)
+                    {
+                        output.AppendLine($"  {kvp.Key} = <format error: {ex.Message}>");
+                    }
                 }
             }
             else
@@ -74,6 +93,17 @@ namespace UnityUse.ScriptExecutor
                 output.AppendLine("  (no user variables)");
             }
 
+            return output.ToString().TrimEnd();
+        }
+
+        /// <summary>
+        /// 输出当前所有变量的值
+        /// </summary>
+        private static object DumpVariables(ExecutionContext context)
+        {
+            var dump = GenerateVariableDump(context);
+
+            var output = new System.Text.StringBuilder(dump);
             output.AppendLine("");
             output.AppendLine("=== Built-in Variables ===");
 
@@ -97,6 +127,10 @@ namespace UnityUse.ScriptExecutor
         private static string FormatValue(object value)
         {
             if (value == null) return "null";
+
+            // 已销毁的 Unity 对象（C# 对象非 null，但 Unity 侧已销毁）
+            if (value is UnityEngine.Object unityObj && unityObj == null)
+                return $"({value.GetType().Name} destroyed)";
 
             var type = value.GetType();
 
