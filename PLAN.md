@@ -116,3 +116,26 @@
 - [x] 编辑器面板可正常使用
 - [x] AI Agent 可成功连接并操作 Unity
 - [x] 错误处理完善，有清晰的错误信息
+
+---
+
+## 第七阶段：UCMD VSCode DAP 调试器 ✅
+
+通过 VSCode Debug Adapter Protocol 实现可视化调试体验。
+
+> **架构**：VSCode UI ──[DAP]──> Debug Adapter (Node.js) ──[Named Pipe]──> Unity SteppableExecutor
+
+### Unity 端
+
+- [x] SteppableExecutor 增加断点支持（`_breakpoints`、`SetBreakpoints()`、`StepUntilBreakpointOrCompletion()`）
+- [x] 新建 `DebugCommands.cs`（debug_start/step/continue/stop/set_breakpoints/get_state）
+- [x] 在 `UnityUseService.cs` 中注册 6 个调试命令
+- [x] StepResult 添加 `HitBreakpoint` 字段
+
+### VSCode 端
+
+- [x] `unityPipe.ts` — Named Pipe 客户端（长度前缀 JSON 协议）
+- [x] `debugAdapter.ts` — DAP 会话实现（LoggingDebugSession 子类）
+- [x] `extension.ts` — 扩展入口
+- [x] `tsconfig.json` — TypeScript 配置
+- [x] `package.json` 添加 debuggers/breakpoints 贡献点和依赖

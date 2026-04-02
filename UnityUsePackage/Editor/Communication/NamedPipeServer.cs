@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Pipes;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -133,21 +134,17 @@ namespace UnityUse.Editor
                         _pipeStream = null;
                     }
 
-                    // 创建新的管道实例（maxNumberOfServerInstances = 1）
-                    // 如果旧句柄未释放（Domain Reload 或异常断开后 OS 句柄残留），
-                    // 强制 GC 回收孤儿 NamedPipeServerStream 的 Finalizer 以释放 OS 句柄
-                    if (!TryCreatePipe())
-                    {
-                        LogDebug($"{LogPrefix} Pipe busy, forcing GC to release orphaned handle...");
-                        GC.Collect();
-                        GC.WaitForPendingFinalizers();
-                        if (!TryCreatePipe())
-                        {
-                            LogError($"{LogPrefix} Failed to create pipe after GC, retrying in 1s...");
-                            await Task.Delay(1000, cancellationToken);
-                            continue;
-                        }
-                    }
+                    // 创建新的管道实例
+                    _pipeStream = new NamedPipeServerStream(
+                        PipeName,
+                        PipeDirection.InOut,
+                        1,
+                        PipeTransmissionMode.Byte,
+                        PipeOptions.Asynchronous
+                    );
+                    // 禁止子进程继承管道句柄，防止 Unity 子进程（shader 编译等）持有句柄
+                    // 导致父进程 Dispose 后 OS 层面的管道仍无法释放
+                    SetHandleNonInheritable(_pipeStream);
 					if (VerboseLogging)
 					{
 						LogDebug($"{LogPrefix} Waiting for connection on {PipeName}");
@@ -169,19 +166,23 @@ namespace UnityUse.Editor
                 {
                     break;
                 }
+                catch (IOException ioEx)
+                {
+                    LogError($"{LogPrefix} Pipe I/O error: {ioEx.Message}");
+
+                    try { _pipeStream?.Dispose(); } catch { }
+                    _pipeStream = null;
+
+                    // 管道创建失败时等待更久，避免日志刷屏
+                    await Task.Delay(3000, cancellationToken);
+                }
                 catch (Exception ex)
                 {
                     LogError($"{LogPrefix} Connection error: {ex.Message}");
 
-                    // 释放当前管道实例
-                    try
-                    {
-                        _pipeStream?.Dispose();
-                    }
-                    catch { }
+                    try { _pipeStream?.Dispose(); } catch { }
                     _pipeStream = null;
 
-                    // 短暂等待后重试
                     await Task.Delay(1000, cancellationToken);
                 }
             }
@@ -287,27 +288,44 @@ namespace UnityUse.Editor
             MainThreadDispatcher.Dispatch(() => OnDisconnected?.Invoke());
         }
 
+#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || WINDOWS
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool SetHandleInformation(IntPtr hObject, uint dwMask, uint dwFlags);
+
+        private const uint HANDLE_FLAG_INHERIT = 0x00000001;
+
         /// <summary>
-        /// 尝试创建管道实例，成功返回 true，管道已存在返回 false
+        /// 将管道句柄设为不可继承，防止 Unity 子进程持有句柄导致管道无法释放
         /// </summary>
-        private bool TryCreatePipe()
+        private static void SetHandleNonInheritable(NamedPipeServerStream pipe)
         {
             try
             {
-                _pipeStream = new NamedPipeServerStream(
-                    PipeName,
-                    PipeDirection.InOut,
-                    1,
-                    PipeTransmissionMode.Byte,
-                    PipeOptions.Asynchronous
-                );
-                return true;
+                var handle = pipe.SafePipeHandle.DangerousGetHandle();
+                if (handle == IntPtr.Zero || handle == new IntPtr(-1))
+                {
+                    Debug.LogWarning($"{LogPrefix} SetHandleNonInheritable: invalid handle {handle}");
+                    return;
+                }
+
+                if (!SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0))
+                {
+                    var err = Marshal.GetLastWin32Error();
+                    Debug.LogWarning($"{LogPrefix} SetHandleNonInheritable failed, handle={handle}, win32 error={err}");
+                }
+                else
+                {
+                    Debug.Log($"{LogPrefix} SetHandleNonInheritable succeeded, handle={handle}");
+                }
             }
-            catch (IOException)
+            catch (Exception ex)
             {
-                return false;
+                Debug.LogWarning($"{LogPrefix} SetHandleNonInheritable exception: {ex.Message}");
             }
         }
+#else
+        private static void SetHandleNonInheritable(NamedPipeServerStream pipe) { }
+#endif
 
     }
 }

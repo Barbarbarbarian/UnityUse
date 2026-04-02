@@ -1,15 +1,21 @@
 {
   "name": "ucmd-syntax",
   "displayName": "UCMD Script Syntax",
-  "description": "Syntax highlighting for UCMD script language (.ucmd files)",
-  "version": "0.1.0",
+  "description": "Syntax highlighting and debugging support for UCMD script language (.ucmd files)",
+  "version": "0.2.0",
   "publisher": "nova-unity-mcp",
   "engines": {
     "vscode": "^1.50.0"
   },
   "categories": [
-    "Programming Languages"
+    "Programming Languages",
+    "Debuggers"
   ],
+  "activationEvents": [
+    "onLanguage:ucmd",
+    "onDebugResolve:ucmd"
+  ],
+  "main": "./out/extension.js",
   "contributes": {
     "languages": [
       {
@@ -30,6 +36,72 @@
         "scopeName": "source.ucmd",
         "path": "./syntaxes/UCMD.tmLanguage.json"
       }
+    ],
+    "debuggers": [
+      {
+        "type": "ucmd",
+        "languages": [
+          "ucmd"
+        ],
+        "label": "UCMD Debug",
+        "program": "./out/debugAdapter.js",
+        "runtime": "node",
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Absolute path to .ucmd file",
+                "default": "${file}"
+              },
+              "pipeName": {
+                "type": "string",
+                "description": "Unity named pipe name (project name). Auto-detected if omitted."
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Automatically stop after launch",
+                "default": true
+              },
+              "args": {
+                "type": "object",
+                "description": "Script arguments. Overrides @param defaults. Example: {\"name\": \"Cube\", \"count\": 3}",
+                "default": {}
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "ucmd",
+            "request": "launch",
+            "name": "Debug UCMD Script",
+            "program": "${file}",
+            "stopOnEntry": true
+          }
+        ]
+      }
+    ],
+    "breakpoints": [
+      {
+        "language": "ucmd"
+      }
     ]
+  },
+  "dependencies": {
+    "@vscode/debugadapter": "^1.68.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.110.0",
+    "@vscode/debugprotocol": "^1.68.0",
+    "typescript": "^5.0.0"
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./"
   }
 }

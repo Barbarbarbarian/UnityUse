@@ -115,6 +115,14 @@ namespace UnityUse.Editor
             // 脚本执行命令
             _commandHandler.RegisterCommand("execute_script", ScriptCommands.ExecuteScript);
 
+            // 调试命令
+            _commandHandler.RegisterCommand("debug_start", DebugCommands.Start);
+            _commandHandler.RegisterCommand("debug_step", DebugCommands.Step);
+            _commandHandler.RegisterCommand("debug_continue", DebugCommands.Continue);
+            _commandHandler.RegisterCommand("debug_stop", DebugCommands.Stop);
+            _commandHandler.RegisterCommand("debug_set_breakpoints", DebugCommands.SetBreakpoints);
+            _commandHandler.RegisterCommand("debug_get_state", DebugCommands.GetState);
+
             // 截图命令
             _commandHandler.RegisterCommand("capture_screenshot", ScreenshotCommands.CaptureScreenshot);
 

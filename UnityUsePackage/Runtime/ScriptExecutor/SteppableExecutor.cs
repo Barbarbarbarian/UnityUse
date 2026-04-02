@@ -12,6 +12,7 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     public partial class SteppableExecutor : ExecutorBase
     {
+        private HashSet<int> _breakpoints = new();
         /// <summary>
         /// 帧类型
         /// </summary>
@@ -300,6 +301,47 @@ namespace UnityUse.ScriptExecutor
             }
 
             return result ?? new StepResult
+            {
+                IsComplete = true,
+                Variables = VariableSnapshot.Create(_context)
+            };
+        }
+
+        /// <summary>
+        /// 设置断点（替换所有断点）
+        /// </summary>
+        public void SetBreakpoints(List<int> lines)
+        {
+            _breakpoints.Clear();
+            if (lines != null)
+            {
+                foreach (var line in lines)
+                {
+                    _breakpoints.Add(line);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 执行到下一个断点或完成
+        /// </summary>
+        public StepResult StepUntilBreakpointOrCompletion()
+        {
+            while (!IsComplete)
+            {
+                var result = Step();
+                if (result.HasError) return result;
+                if (result.IsComplete) return result;
+
+                // 检查是否命中断点
+                if (_breakpoints.Contains(result.CurrentLine))
+                {
+                    result.HitBreakpoint = true;
+                    return result;
+                }
+            }
+
+            return new StepResult
             {
                 IsComplete = true,
                 Variables = VariableSnapshot.Create(_context)

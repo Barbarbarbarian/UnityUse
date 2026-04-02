@@ -49,5 +49,10 @@ namespace UnityUse.ScriptExecutor
         /// 语句执行时间（毫秒）
         /// </summary>
         public double ExecutionTimeMs { get; set; }
+
+        /// <summary>
+        /// 是否命中断点
+        /// </summary>
+        public bool HitBreakpoint { get; set; }
     }
 }

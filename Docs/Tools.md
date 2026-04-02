@@ -23,6 +23,13 @@
 - [脚本执行](#脚本执行)
   - [execute_script](#execute_script)
   - [list_addons](#list_addons)
+- [调试](#调试)
+  - [debug_start](#debug_start)
+  - [debug_step](#debug_step)
+  - [debug_continue](#debug_continue)
+  - [debug_stop](#debug_stop)
+  - [debug_set_breakpoints](#debug_set_breakpoints)
+  - [debug_get_state](#debug_get_state)
 - [帮助文档](#帮助文档)
   - [workflow](#workflow)
   - [script_ref](#script_ref)
@@ -541,6 +548,155 @@ Found 3 addons:
 list_addons()
 // 扫描指定目录
 list_addons(dir: "Packages/mcp_unity/Addons")
+```
+
+---
+
+## 调试
+
+调试命令用于交互式单步执行 UCMD 脚本，支持断点、单步、变量检查。VSCode Debug Adapter 通过这些命令实现可视化调试体验。
+
+> **注意**：调试命令通过 Named Pipe 直接发送，不在 MCP Server 端封装为工具。可通过 CLI 或自定义客户端使用。
+
+### debug_start
+
+初始化调试会话。解析脚本并创建 `SteppableExecutor` 实例。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `script_content` | string | 是 | 脚本内容 |
+| `context_object_path` | string | 否 | 上下文物体路径 |
+| `breakpoints` | int[] | 否 | 初始断点行号列表 |
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "session_id": "debug_1",
+  "total_statements": 5,
+  "current_line": 1,
+  "current_column": 1,
+  "is_complete": false
+}
+```
+
+---
+
+### debug_step
+
+执行单条语句。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `session_id` | string | 是 | 调试会话 ID |
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "is_complete": false,
+  "current_line": 3,
+  "current_column": 1,
+  "statement_description": "var x = 10",
+  "return_value": null,
+  "hit_breakpoint": false,
+  "has_error": false,
+  "error_message": null,
+  "execution_time_ms": 0.5,
+  "variables": {
+    "user_variables": { "x": "10" },
+    "builtin_variables": {}
+  }
+}
+```
+
+---
+
+### debug_continue
+
+运行到下一个断点或执行完成。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `session_id` | string | 是 | 调试会话 ID |
+
+#### 返回
+
+与 `debug_step` 相同，`hit_breakpoint` 为 true 时表示命中断点。
+
+---
+
+### debug_stop
+
+终止调试会话。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `session_id` | string | 是 | 调试会话 ID |
+
+#### 返回
+
+```json
+{ "success": true }
+```
+
+---
+
+### debug_set_breakpoints
+
+设置断点（替换所有已有断点）。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `session_id` | string | 是 | 调试会话 ID |
+| `breakpoints` | int[] | 是 | 断点行号列表 |
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "breakpoints": [3, 7, 12]
+}
+```
+
+---
+
+### debug_get_state
+
+获取当前调试状态（行号、变量等）。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `session_id` | string | 是 | 调试会话 ID |
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "line": 5,
+  "column": 1,
+  "is_complete": false,
+  "variables": {
+    "user_variables": { "x": "10", "name": "\"Cube\"" },
+    "builtin_variables": {}
+  }
+}
 ```
 
 ---

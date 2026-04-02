@@ -373,7 +373,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 将 JObject 转换为 Dictionary
         /// </summary>
-        private static Dictionary<string, object> JObjectToDictionary(JObject jObj)
+        internal static Dictionary<string, object> JObjectToDictionary(JObject jObj)
         {
             var result = new Dictionary<string, object>();
             foreach (var kvp in jObj)
@@ -386,7 +386,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 将 JToken 转换为对应的值
         /// </summary>
-        private static object? JTokenToValue(JToken? token)
+        internal static object? JTokenToValue(JToken? token)
         {
             if (token == null || token.Type == JTokenType.Null)
                 return null;
@@ -462,7 +462,7 @@ namespace UnityUse.ScriptExecutor
         /// <param name="script">原始脚本</param>
         /// <param name="args">参数字典</param>
         /// <returns>注入后的脚本和注入的行数偏移量</returns>
-        private static (string Script, int LineOffset) InjectParameters(string script, Dictionary<string, object> args)
+        internal static (string Script, int LineOffset) InjectParameters(string script, Dictionary<string, object> args)
         {
             // 1. 解析脚本的 @param 元数据
             var paramMetadata = ParseParamMetadata(script);
