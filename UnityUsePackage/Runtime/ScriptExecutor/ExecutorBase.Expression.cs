@@ -399,6 +399,7 @@ namespace UnityUse.ScriptExecutor
             {
                 case TokenType.Plus:
                     if (left is string str1) return str1 + right?.ToString();
+                    if (right is string str2) return left?.ToString() + str2;
                     RequireNumber(left, binary.Line, binary.Column, "+ operator (left operand)");
                     RequireNumber(right, binary.Line, binary.Column, "+ operator (right operand)");
                     if (left is float || right is float) return ToFloat(left) + ToFloat(right);

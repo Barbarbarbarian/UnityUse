@@ -271,6 +271,22 @@ sum;
             Assert.AreEqual("()", _testHelper.ExecuteScript("\"(\" + \"\" + \")\";"));
         }
 
+        [Test]
+        public void Edge_String_ConcatIntWithString()
+        {
+            // int + string → string concatenation (C# behavior: 0 + ". " → "0. ")
+            Assert.AreEqual("0. ", _testHelper.ExecuteScript("0 + \". \";"));
+            Assert.AreEqual("42items", _testHelper.ExecuteScript("42 + \"items\";"));
+        }
+
+        [Test]
+        public void Edge_String_ConcatFloatWithString()
+        {
+            // float + string → string concatenation
+            var result = _testHelper.ExecuteScript("3.14 + \"px\";");
+            Assert.AreEqual("3.14px", result);
+        }
+
         #endregion
 
         #region Boolean Edge Cases
