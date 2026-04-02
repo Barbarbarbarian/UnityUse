@@ -1,5 +1,6 @@
 using System.Text.Json;
 using UnityUse.Core.Models;
+using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
 
@@ -100,7 +101,7 @@ Examples:
                 DeleteOnSuccess = deleteOnSuccess
             };
 
-            var response = await connection.SendCommandAsync("execute_script", parameters);
+            var response = await connection.SendCommandAsync("execute_script", parameters, ConnectionManager.ScriptExecutionTimeoutMs);
             if (response == null)
             {
                 WriteError("No response from Unity");

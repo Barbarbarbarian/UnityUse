@@ -140,7 +140,7 @@ public class SceneTools : StatelessToolBase
                 View = view
             };
 
-            var response = await connection.SendCommandAsync("capture_screenshot", parameters);
+            var response = await connection.SendCommandAsync("capture_screenshot", parameters, ConnectionManager.ScreenshotTimeoutMs);
             if (response == null)
             {
                 return JsonSerializer.Serialize(new ScreenshotResponse { Success = false, Error = "No response from Unity" }, JsonOptions);

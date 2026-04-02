@@ -24,8 +24,10 @@ public interface IConnectionManager
 /// </summary>
 public class ConnectionManager : IConnectionManager, IDisposable
 {
-    private const int ConnectTimeoutMs = 10000;
-    private const int DefaultTimeoutMs = 5000;
+    public const int ConnectTimeoutMs = 10000;
+    public const int DefaultTimeoutMs = 5000;
+    public const int ScriptExecutionTimeoutMs = 30000;
+    public const int ScreenshotTimeoutMs = 15000;
 
     // Snake case JSON 序列化选项（与 Unity 端 JsonUtility 兼容）
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -246,7 +248,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
             var json = JsonSerializer.Serialize(request, JsonOptions);
             Logger.Debug($"[ConnectionManager] Sending ping: {json}");
-            var response = await PipeProtocol.SendAndWaitAsync(_pipe, json, CancellationToken.None);
+            var response = await PipeProtocol.SendAndWaitAsync(_pipe, json, new CancellationTokenSource(3000).Token);
             Logger.Debug($"[ConnectionManager] Ping response: {response}");
 
             if (response == null) return null;

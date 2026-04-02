@@ -86,7 +86,7 @@ UCMD 脚本不支持函数/方法定义、类定义、Lambda、异常处理，�
                 DeleteOnSuccess = deleteOnSuccess
             };
 
-            var response = await connection.SendCommandAsync("execute_script", parameters);
+            var response = await connection.SendCommandAsync("execute_script", parameters, ConnectionManager.ScriptExecutionTimeoutMs);
             if (response == null)
             {
                 return JsonSerializer.Serialize(new ExecuteScriptResponse

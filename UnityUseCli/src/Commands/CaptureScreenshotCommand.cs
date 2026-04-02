@@ -1,5 +1,6 @@
 using System.Text.Json;
 using UnityUse.Core.Models;
+using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
 
@@ -107,7 +108,7 @@ Examples:
                 View = view
             };
 
-            var response = await connection.SendCommandAsync("capture_screenshot", parameters);
+            var response = await connection.SendCommandAsync("capture_screenshot", parameters, ConnectionManager.ScreenshotTimeoutMs);
             if (response == null)
             {
                 WriteError("No response from Unity");

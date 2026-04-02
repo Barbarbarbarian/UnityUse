@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.IO.Pipes;
 using System.Text;
 using System.Threading;
@@ -131,14 +132,21 @@ namespace UnityUse.Editor
                         _pipeStream = null;
                     }
 
-                    // 创建新的管道实例
-                    _pipeStream = new NamedPipeServerStream(
-                        PipeName,
-                        PipeDirection.InOut,
-                        1,
-                        PipeTransmissionMode.Byte,
-                        PipeOptions.Asynchronous
-                    );
+                    // 创建新的管道实例（maxNumberOfServerInstances = 1）
+                    // 如果旧句柄未释放（Domain Reload 或异常断开后 OS 句柄残留），
+                    // 强制 GC 回收孤儿 NamedPipeServerStream 的 Finalizer 以释放 OS 句柄
+                    if (!TryCreatePipe())
+                    {
+                        LogDebug($"{LogPrefix} Pipe busy, forcing GC to release orphaned handle...");
+                        GC.Collect();
+                        GC.WaitForPendingFinalizers();
+                        if (!TryCreatePipe())
+                        {
+                            LogError($"{LogPrefix} Failed to create pipe after GC, retrying in 1s...");
+                            await Task.Delay(1000, cancellationToken);
+                            continue;
+                        }
+                    }
 					if (VerboseLogging)
 					{
 						LogDebug($"{LogPrefix} Waiting for connection on {PipeName}");
@@ -277,5 +285,28 @@ namespace UnityUse.Editor
             _pipeStream = null;
             MainThreadDispatcher.Dispatch(() => OnDisconnected?.Invoke());
         }
+
+        /// <summary>
+        /// 尝试创建管道实例，成功返回 true，管道已存在返回 false
+        /// </summary>
+        private bool TryCreatePipe()
+        {
+            try
+            {
+                _pipeStream = new NamedPipeServerStream(
+                    PipeName,
+                    PipeDirection.InOut,
+                    1,
+                    PipeTransmissionMode.Byte,
+                    PipeOptions.Asynchronous
+                );
+                return true;
+            }
+            catch (IOException)
+            {
+                return false;
+            }
+        }
+
     }
 }
