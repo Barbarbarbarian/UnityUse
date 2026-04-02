@@ -1,0 +1,135 @@
+{
+  "scopeName": "source.ucmd",
+  "name": "UCMD Script",
+  "fileTypes": ["ucmd"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#interpolated-string" },
+    { "include": "#string" },
+    { "include": "#number" },
+    { "include": "#control-keywords" },
+    { "include": "#type-decl-keywords" },
+    { "include": "#builtin-type-keywords" },
+    { "include": "#constant-literals" },
+    { "include": "#builtin-functions" },
+    { "include": "#unity-types" },
+    { "include": "#builtin-utilities" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        {
+          "name": "comment.line.double-slash.cs",
+          "begin": "//",
+          "end": "$",
+          "patterns": [
+            {
+              "match": "(@name|@description|@category|@returns?)\\b",
+              "name": "meta.annotation.tag.ucmd"
+            },
+            {
+              "match": "(@param)\\s+([a-zA-Z_][a-zA-Z0-9_]*)\\s*(?::\\s*([a-zA-Z_][a-zA-Z0-9_.]*))?\\s*(?:=\\s*(\\S+))?(?:\\s+\"([^\"]*)\")?",
+              "captures": {
+                "1": { "name": "meta.annotation.tag.ucmd" },
+                "2": { "name": "variable.parameter.ucmd" },
+                "3": { "name": "storage.type.cs" },
+                "4": { "name": "constant.numeric.cs" },
+                "5": { "name": "string.quoted.double.cs" }
+              }
+            }
+          ]
+        },
+        {
+          "name": "comment.block.cs",
+          "begin": "/\\*",
+          "end": "\\*/"
+        }
+      ]
+    },
+
+    "interpolated-string": {
+      "name": "string.interpolated.cs",
+      "begin": "\\$\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.cs",
+          "match": "\\{\\{|\\}\\}"
+        },
+        {
+          "name": "meta.interpolation.cs",
+          "begin": "\\{",
+          "end": "\\}",
+          "patterns": [
+            { "include": "#interpolated-string" },
+            { "include": "#string" },
+            { "include": "#number" },
+            { "include": "#control-keywords" },
+            { "include": "#type-decl-keywords" },
+            { "include": "#builtin-type-keywords" },
+            { "include": "#constant-literals" },
+            { "include": "#builtin-functions" },
+            { "include": "#unity-types" },
+            { "include": "#builtin-utilities" }
+          ]
+        },
+        {
+          "name": "constant.character.escape.cs",
+          "match": "\\\\."
+        }
+      ]
+    },
+
+    "string": {
+      "name": "string.quoted.double.cs",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.cs",
+          "match": "\\\\[ntr\"\\\\]"
+        }
+      ]
+    },
+
+    "number": {
+      "name": "constant.numeric.cs",
+      "match": "\\b[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?[fF]?\\b"
+    },
+
+    "control-keywords": {
+      "name": "keyword.control.cs",
+      "match": "\\b(if|else|for|foreach|while|break|continue|return|in)\\b"
+    },
+
+    "type-decl-keywords": {
+      "name": "keyword.other.cs",
+      "match": "\\b(var|new|as|using)\\b"
+    },
+
+    "builtin-type-keywords": {
+      "name": "storage.type.cs",
+      "match": "\\b(int|float|string|bool)\\b"
+    },
+
+    "constant-literals": {
+      "name": "constant.language.cs",
+      "match": "\\b(true|false|null)\\b"
+    },
+
+    "builtin-functions": {
+      "name": "support.function.cs",
+      "match": "\\b(print|log|warn|error|dump|logWarning|logError)\\b"
+    },
+
+    "unity-types": {
+      "name": "support.class.cs",
+      "match": "\\b(GameObject|Transform|Vector2|Vector3|Vector4|Vector2Int|Vector3Int|Quaternion|Matrix4x4|Color|Color32|Rect|RectInt|RectOffset|Bounds|BoundsInt|Ray|Ray2D|RaycastHit|RaycastHit2D|Plane|Math|Mathf|Component|Behaviour|MonoBehaviour|ScriptableObject|Object|Renderer|MeshRenderer|SkinnedMeshRenderer|MeshFilter|Mesh|Material|MaterialPropertyBlock|Shader|Texture|Texture2D|Texture3D|RenderTexture|Sprite|Light|Camera|Skybox|Gizmos|Graphics|GL|Rigidbody|Rigidbody2D|Collider|Collider2D|BoxCollider|BoxCollider2D|SphereCollider|CapsuleCollider|MeshCollider|CharacterController|Physics|Physics2D|Joint|SpringJoint|HingeJoint|FixedJoint|Animator|Animation|AnimationClip|AnimatorController|RuntimeAnimatorController|Avatar|AvatarMask|AudioSource|AudioListener|AudioClip|ParticleSystem|Canvas|CanvasGroup|CanvasScaler|RectTransform|GraphicRaycaster|Image|RawImage|Text|InputField|Button|Toggle|Slider|Scrollbar|ScrollRect|Dropdown|GridLayoutGroup|HorizontalLayoutGroup|VerticalLayoutGroup|LayoutElement|ContentSizeFitter|AspectRatioFitter|Outline|Shadow|Mask|RectMask2D|Selectable|EventSystem|EventTrigger|NavMeshAgent|NavMeshObstacle|OffMeshLink|NavMesh|NavMeshHit|NavMeshPath|Scene|SceneManager|Input|Touch|KeyCode|Resources|AssetBundle|PlayerPrefs|Debug|Application|Screen|Time|QualitySettings|PlayerSettings|EditorGUI|EditorGUILayout|EditorGUIUtility|EditorUtility|Selection|Undo|Handles|SerializedObject|SerializedProperty|PrefabUtility|List|Dictionary|HashSet|Queue|Stack|TMP_Text|TextMeshPro|TextMeshProUGUI|TMP_InputField|TMP_Dropdown|TMP_FontAsset)\\b"
+    },
+
+    "builtin-utilities": {
+      "name": "support.type.cs",
+      "match": "\\b(PropUtils|DebugUtils|EditorUtils)\\b"
+    }
+  }
+}
