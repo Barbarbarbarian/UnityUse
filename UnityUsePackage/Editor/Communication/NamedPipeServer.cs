@@ -92,7 +92,9 @@ namespace UnityUse.Editor
 
         public void SendMessage(string message)
         {
-            if (_pipeStream == null || !_pipeStream.IsConnected)
+            // 捕获到局部变量，避免后台线程 Dispose/置 null 时的竞态 NRE
+            var pipe = _pipeStream;
+            if (pipe == null || !pipe.IsConnected)
             {
                 Debug.LogWarning($"{LogPrefix} Cannot send message: not connected");
                 return;
@@ -103,10 +105,9 @@ namespace UnityUse.Editor
                 var buffer = Encoding.UTF8.GetBytes(message);
                 var lengthBytes = BitConverter.GetBytes(buffer.Length);
 
-                // 先发送长度，再发送内容
-                _pipeStream.Write(lengthBytes, 0, 4);
-                _pipeStream.Write(buffer, 0, buffer.Length);
-                _pipeStream.Flush();
+                pipe.Write(lengthBytes, 0, 4);
+                pipe.Write(buffer, 0, buffer.Length);
+                pipe.Flush();
             }
             catch (Exception ex)
             {
