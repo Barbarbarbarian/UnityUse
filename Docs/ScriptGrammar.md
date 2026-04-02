@@ -35,17 +35,27 @@ Keyword ::= "var" | "int" | "float" | "string" | "bool"
           | "true" | "false" | "null"
 ```
 
+### 注释
+
+```
+Comment ::= "//" {Character}*  (* 单行注释，直到行尾 *)
+          | "/*" {Character} "*/"  (* 多行注释 *)
+```
+
 ### 字面量
 
 ```
 (* 数字：整数或浮点数 *)
-Number ::= Digit+ ["." Digit+] [("e" | "E") ["+" | "-"] Digit+] ["f" | "F"]
+Number ::= Digit+ ["." Digit+] [("e" | "E") ["+" | "-"] Digit+] [("f" | "F")]
 
-(* 字符串：普通字符串或插值字符串 *)
+(* 字符串：不支持换行 *)
 StringLiteral ::= '"' {Character | EscapeSequence} '"'
 
+EscapeSequence ::= '\' ('n' | 't' | 'r' | '\' | '"')
+
+(* 插值字符串：允许换行 *)
 InterpolatedString ::= '$"' {StringPart | Interpolation} '"'
-StringPart ::= (* 非花括号的字符串内容 *)
+StringPart ::= (* 非花括号的字符串内容，支持 {{ 和 }} 转义为字面量 { 和 } *)
 Interpolation ::= '{' Expression '}'
 
 (* 布尔字面量 *)
@@ -58,7 +68,7 @@ NullLiteral ::= "null"
 ### 标识符
 
 ```
-Identifier ::= Letter {Letter | Digit | '_'}*
+Identifier ::= (Letter | '_') {Letter | Digit | '_'}*
 ```
 
 ### 运算符
@@ -96,6 +106,8 @@ Bang ::= "!"
 And ::= "&&"
 Or ::= "||"
 ```
+
+**说明：** 单独的 `&` 和 `|` 不是有效运算符。
 
 ### 分隔符
 
@@ -136,56 +148,43 @@ Statement ::= UsingStatement
             | ContinueStatement
             | ReturnStatement
             | Block
+            | AssignmentStatement
             | ExpressionStatement
 ```
 
 #### Using 语句
 
 ```
-UsingStatement ::= "using" DottedIdentifier ";"
-
-DottedIdentifier ::= Identifier {"." Identifier}*
+UsingStatement ::= "using" DottedIdentifier [";"]
 ```
 
 **说明：**
 - `using` 语句用于导入命名空间，允许使用短类型名
-- 必须在脚本顶部使用
 - 支持点分隔的命名空间（如 `UnityEngine.SceneManagement`）
+- 分号可选
 
 **示例：**
 ```csharp
-// 导入命名空间
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
-
-// 导入后可使用短名称
-var scene = SceneManager.GetActiveScene();
-var btn = GetComponent<Button>();
+using UnityEngine.UI
 ```
 
 #### 变量声明
 
 ```
-VarDeclaration ::= ("var" | BuiltinType | TypeName) Identifier ["=" Expression] StatementEnd
+VarDeclaration ::= ("var" | BuiltinType | TypeName) Identifier ["=" Expression] ";"
 
 BuiltinType ::= "int" | "float" | "string" | "bool"
 
 TypeName ::= Identifier  (* 支持 Button, GameObject 等自定义类型 *)
-
-StatementEnd ::= ";"
-               | (* EOF *)
-               | (* 换行后跟 RightBrace *)
-               | (* 换行后跟 Statement 开始关键字 *)
 ```
 
 **说明：**
 - `var` 表示类型推断，由初始值确定类型
 - 内置类型关键字（`int`、`float`、`string`、`bool`）用于声明对应类型的变量
 - 显式类型名（如 `Button`、`GameObject`）用于声明自定义类型变量
-- 分号在以下情况可省略：
-  - 文件结尾
-  - 右花括号 `}` 前
-  - 换行后跟语句开始关键字（同一行则不可省略）
+- 分号必需
+- 允许跨行的初始化表达式：对象初始化 `new { ... }`、数组初始化 `new Type[] { ... }`、`new[] { ... }`
 
 **示例：**
 ```csharp
@@ -233,9 +232,15 @@ ForStatement ::= "for" "("
                       [ForIterator] ")"
                   Statement
 
-ForInitializer ::= VarDeclaration | AssignmentExpression
-ForIterator ::= AssignmentExpression | ExpressionStatement
+ForInitializer ::= ("var" | "int" | "float") Identifier ["=" Expression] ";"
+                 | AssignmentOrExpression
+
+ForIterator ::= AssignmentOrExpression
+
+AssignmentOrExpression ::= PostfixExpression [("=" | "+=" | "-=" | "*=" | "/=" | "%=") Expression]
 ```
+
+**说明：** `for` 的初始化部分支持 `var`、`int`、`float` 作为变量声明类型，也支持赋值表达式和普通表达式作为初始化和迭代。
 
 **示例：**
 ```csharp
@@ -243,8 +248,12 @@ for (var i = 0; i < 10; i++) {
     CreateCube(i);
 }
 
-for (i = 0; i < count; i += 2) {
+for (int i = 0; i < count; i += 2) {
     Process(i);
+}
+
+for (i = 0; i < count; i++) {
+    DoSomething(i);
 }
 ```
 
@@ -253,6 +262,8 @@ for (i = 0; i < count; i += 2) {
 ```
 ForEachStatement ::= "foreach" "(" "var" Identifier "in" Expression ")" Statement
 ```
+
+**说明：** `foreach` 仅支持 `var` 声明迭代变量。
 
 **示例：**
 ```csharp
@@ -298,11 +309,19 @@ while (true) {
 Block ::= "{" Statement* "}"
 ```
 
-#### 表达式语句
+#### 赋值与表达式语句
 
 ```
-ExpressionStatement ::= Expression StatementEnd
+AssignmentStatement ::= PostfixExpression AssignmentOperator Expression ";"
+
+AssignmentOperator ::= "=" | "+=" | "-=" | "*=" | "/=" | "%="
+
+ExpressionStatement ::= Expression ";"
 ```
+
+**说明：**
+- 赋值语句的复合赋值 `a += b` 等价于 `a = a + b`
+- 分号必需
 
 ---
 
@@ -312,26 +331,28 @@ ExpressionStatement ::= Expression StatementEnd
 
 | 优先级 | 运算符 | 结合性 |
 |--------|--------|--------|
-| 1 (最低) | `?:` (三元条件) | 右结合 |
-| 2 | `\|\|` | 左结合 |
-| 3 | `&&` | 左结合 |
-| 4 | `as` | 左结合 |
-| 5 | `==` `!=` | 左结合 |
-| 6 | `<` `<=` `>` `>=` | 左结合 |
-| 7 | `+` `-` | 左结合 |
-| 8 | `*` `/` `%` | 左结合 |
-| 9 | `!` `-` (前缀一元) `++` `--` (前缀) | 右结合 |
-| 10 (最高) | `.` `[]` `()` `++` `--` (后缀) | 左结合 |
+| 1 (最低) | `=` (赋值) | 右结合 |
+| 2 | `?:` (三元条件) | 右结合 |
+| 3 | `\|\|` | 左结合 |
+| 4 | `&&` | 左结合 |
+| 5 | `as` | 左结合 |
+| 6 | `==` `!=` | 左结合 |
+| 7 | `<` `<=` `>` `>=` | 左结合 |
+| 8 | `+` `-` | 左结合 |
+| 9 | `*` `/` `%` | 左结合 |
+| 10 | `!` `-` (前缀一元) `++` `--` (前缀) `(Type)` (类型转换) | 右结合 |
+| 11 (最高) | `.` `[]` `()` `++` `--` (后缀) | 左结合 |
 
 #### 表达式语法
 
 ```
-Expression ::= ConditionalExpression
-             | AssignmentExpression
+Expression ::= AssignmentExpression
 
-(* 三元条件表达式 *)
-ConditionalExpression ::= OrExpression
-                         [("?" Expression ":" ConditionalExpression)]
+(* 赋值表达式（右结合）：仅在表达式上下文中支持简单赋值 *)
+AssignmentExpression ::= ConditionalExpression ["=" AssignmentExpression]
+
+(* 三元条件表达式（右结合） *)
+ConditionalExpression ::= OrExpression [("?" Expression ":" ConditionalExpression)]
 
 (* 逻辑或 *)
 OrExpression ::= AndExpression {"||" AndExpression}*
@@ -340,7 +361,7 @@ OrExpression ::= AndExpression {"||" AndExpression}*
 AndExpression ::= AsExpression {"&&" AsExpression}*
 
 (* as 类型转换 *)
-AsExpression ::= EqualityExpression {"as" Identifier}*
+AsExpression ::= EqualityExpression {"as" TypeName}*
 
 (* 相等比较 *)
 EqualityExpression ::= ComparisonExpression {("==" | "!=") ComparisonExpression}*
@@ -364,122 +385,143 @@ PostfixExpression ::= PrimaryExpression {PostfixOperator}*
 
 PostfixOperator ::= MemberAccess
                   | IndexerAccess
-                  | MethodCall
+                  | DirectMethodCall
+                  | GenericMethodCall
                   | PostfixIncrement
                   | PostfixDecrement
 
-MemberAccess ::= "." Identifier [GenericArguments] [MethodCall]
+(* 成员访问（属性或方法） *)
+MemberAccess ::= "." Identifier [GenericArguments] [Arguments]
                | "." Identifier  (* 属性访问 *)
 
+(* 索引器访问 *)
 IndexerAccess ::= "[" Expression "]"
 
-MethodCall ::= "(" [ArgumentList] ")"
+(* 直接方法调用（无目标，如全局函数调用） *)
+DirectMethodCall ::= "(" [ArgumentList] ")"
 
+(* 泛型方法调用（标识符后直接跟 <T>，如 GetComponent<Rigidbody>()） *)
+GenericMethodCall ::= GenericArguments "(" [ArgumentList] ")"
+
+(* 后缀自增/自减 *)
 PostfixIncrement ::= "++"
 PostfixDecrement ::= "--"
 
-GenericArguments ::= "<" DottedTypeName ">"
-
-DottedTypeName ::= Identifier {"." Identifier}*
+(* 泛型类型参数 *)
+GenericArguments ::= "<" DottedTypeName {"," DottedTypeName}* ">"
+DottedTypeName ::= (Identifier | TypeKeyword) {"." Identifier}*
+TypeKeyword ::= "int" | "float" | "string" | "bool"
 ```
-
-#### 赋值表达式
-
-```
-AssignmentExpression ::= PostfixExpression AssignmentOperator Expression
-
-AssignmentOperator ::= "=" | "+=" | "-=" | "*=" | "/=" | "%="
-```
-
-**说明：** 复合赋值 `a += b` 等价于 `a = a + b`
 
 #### 基本表达式 (Primary Expressions)
 
 ```
-PrimaryExpression ::= Number
-                     | StringLiteral
-                     | InterpolatedString
-                     | BooleanLiteral
-                     | NullLiteral
+PrimaryExpression ::= Literal
                      | NewExpression
-                     | ArrayLiteral
-                     | ObjectLiteral
+                     | CastExpression
                      | ParenthesizedExpression
-                     | TypeKeywordAsIdentifier
+                     | TypeKeywordAccess
                      | Identifier
-                     | GenericMethodCall
 
-(* new 表达式 *)
-NewExpression ::= "new" TypeName [Arguments | ArrayInitializer]
-
-TypeName ::= Identifier | TypeKeyword | QualifiedTypeName
-TypeKeyword ::= "int" | "float" | "string" | "bool"
-QualifiedTypeName ::= DottedIdentifier  (* 如 UnityEngine.Vector3 *)
-
-Arguments ::= "(" [ArgumentList] ")"
-
-ArgumentList ::= Expression {"," Expression}*
-
-ArrayInitializer ::= "[" "]" "{" [ExpressionList] "}"
-
-(* 数组字面量 *)
-ArrayLiteral ::= "[" [ExpressionList] "]"
-
-ExpressionList ::= Expression {"," Expression}*
-
-(* 对象字面量 *)
-ObjectLiteral ::= "{" [PropertyList] "}"
-
-PropertyList ::= Property {"," Property} [","]  (* 允许尾随逗号 *)
-
-Property ::= PropertyName ":" Expression
-
-PropertyName ::= Identifier | StringLiteral
+Literal ::= Number | StringLiteral | InterpolatedString | BooleanLiteral | NullLiteral
 
 (* 括号表达式 *)
 ParenthesizedExpression ::= "(" Expression ")"
 
-(* 类型关键字作为标识符（用于静态方法调用） *)
-TypeKeywordAsIdentifier ::= ("int" | "float" | "string" | "bool")  (* 后跟 "." *)
-
-(* 泛型方法调用 *)
-GenericMethodCall ::= Identifier GenericArguments "(" [ArgumentList] ")"
+(* 类型关键字作为标识符（用于静态方法调用，后跟 "."） *)
+TypeKeywordAccess ::= ("int" | "float" | "string" | "bool")
 ```
 
+#### 类型转换
+
+```
+(* C 风格强制类型转换（转换失败时抛出异常） *)
+CastExpression ::= "(" TypeName ")" UnaryExpression
+
+(* as 安全类型转换（转换失败时返回 null） *)
+AsExpression ::= ... "as" TypeName  (* 参见上方表达式语法 *)
+```
+
+**说明：**
+- `(Type)expr`：强制类型转换，失败时抛出异常
+- `expr as Type`：安全类型转换，失败时返回 `null`
+- 类型名支持内置类型关键字、标识符、完全限定名和泛型类型（如 `(List<int>)obj`）
+
 **示例：**
-
 ```csharp
-// 字面量
-42
-3.14f
-"Hello"
-$"Value: {x}"
-true
-null
+// C 风格强制转换
+int f = (int)3.14f;
+var obj = (GameObject)collider;
 
-// new 表达式
+// as 安全转换
+var rb = collider as Rigidbody;
+var cam = obj as UnityEngine.Camera;
+```
+
+#### new 表达式
+
+```
+NewExpression ::= "new" NewTarget [Arguments | ArrayInitializer]
+
+NewTarget ::= ImplicitlyTypedArray
+            | AnonymousObject
+            | TypeName [GenericArguments]
+
+(* 隐式类型数组 *)
+ImplicitlyTypedArray ::= "[" "]" "{" [ExpressionList] "}"
+
+(* 匿名对象 *)
+AnonymousObject ::= "{" [PropertyList] "}"
+PropertyList ::= Property {"," Property}
+Property ::= PropertyName "=" Expression
+PropertyName ::= Identifier | StringLiteral
+
+(* 类型名 *)
+TypeName ::= Identifier {"." Identifier}*
+           | TypeKeyword
+
+(* 泛型类型参数（用于构造函数，如 new List<string>()） *)
+GenericArguments ::= "<" DottedTypeName {"," DottedTypeName}* ">"
+
+(* 构造函数参数 *)
+Arguments ::= "(" [ArgumentList] ")"
+
+(* 数组初始化器 *)
+ArrayInitializer ::= "[" [SizeExpression] "]" ["{" [ExpressionList] "}"]
+SizeExpression ::= Expression
+
+ArgumentList ::= Expression {"," Expression}*
+ExpressionList ::= Expression {"," Expression}*
+```
+
+**说明：**
+- `new Type(args)`：构造对象
+- `new Type<T>(args)`：构造泛型对象
+- `new[] { elem1, elem2 }`：隐式类型数组
+- `new Type[] { elem1, elem2 }`：显式类型数组（隐式大小）
+- `new Type[size]`：指定大小的数组
+- `new Type[size] { elem1, elem2 }`：指定大小并带初始化器
+- `new { key = value }`：匿名对象（使用 `=` 语法）
+
+**示例：**
+```csharp
+// 构造对象
 new Vector3(1, 2, 3)
 new GameObject("Enemy")
+
+// 泛型类型构造
+new List<string>()
+new Dictionary<string, int>()
+
+// 数组创建
+new[] { 1, 2, 3 }
 new int[] { 1, 2, 3 }
+new GameObject[5]
+new Vector3[3] { new Vector3(0,0,0), new Vector3(1,1,1), new Vector3(2,2,2) }
 
-// 数组字面量
-[1, 2, 3]
-[new Vector3(0, 0, 0), new Vector3(1, 1, 1)]
-["red", "green", "blue"]
-
-// 对象字面量
-{ name: "Player", health: 100 }
-{ "x": 10, "y": 20 }
-
-// 括号表达式
-(a + b) * c
-
-// 类型关键字静态方法
-int.Parse("42")
-string.Format("{0}", value)
-
-// 泛型方法调用
-GetComponent<Rigidbody>()
+// 匿名对象
+new { name = "Player", health = 100 }
+new { "x": 10, "y": 20 }
 ```
 
 ---
@@ -501,21 +543,23 @@ Statement ::= UsingStatement
             | ContinueStatement
             | ReturnStatement
             | Block
+            | AssignmentStatement
             | ExpressionStatement
 
-UsingStatement ::= "using" DottedIdentifier ";"
+UsingStatement ::= "using" DottedIdentifier [";"]
 DottedIdentifier ::= Identifier {"." Identifier}*
 
-VarDeclaration ::= ("var" | BuiltinType | TypeName) Identifier ["=" Expression] StatementEnd
+VarDeclaration ::= ("var" | BuiltinType | TypeName) Identifier ["=" Expression] ";"
 BuiltinType ::= "int" | "float" | "string" | "bool"
-TypeName ::= Identifier
-StatementEnd ::= [";"]
+TypeName ::= Identifier {"." Identifier}*
 
 IfStatement ::= "if" "(" Expression ")" Statement ["else" Statement]
 
 ForStatement ::= "for" "(" [ForInitializer] ";" [Expression] ";" [ForIterator] ")" Statement
-ForInitializer ::= VarDeclaration | ExpressionStatement
-ForIterator ::= ExpressionStatement
+ForInitializer ::= ("var" | "int" | "float") Identifier ["=" Expression] ";"
+                 | AssignmentOrExpression
+ForIterator ::= AssignmentOrExpression
+AssignmentOrExpression ::= PostfixExpression [("=" | "+=" | "-=" | "*=" | "/=" | "%=") Expression]
 
 ForEachStatement ::= "foreach" "(" "var" Identifier "in" Expression ")" Statement
 
@@ -527,11 +571,13 @@ ReturnStatement ::= "return" [Expression] [";"]
 
 Block ::= "{" Statement* "}"
 
-ExpressionStatement ::= Expression StatementEnd
+AssignmentStatement ::= PostfixExpression ("=" | "+=" | "-=" | "*=" | "/=" | "%=") Expression ";"
+ExpressionStatement ::= Expression ";"
 
 (* === 表达式 === *)
-Expression ::= ConditionalExpression
-             | AssignmentExpression
+Expression ::= AssignmentExpression
+
+AssignmentExpression ::= ConditionalExpression ["=" AssignmentExpression]
 
 ConditionalExpression ::= OrExpression ["?" Expression ":" ConditionalExpression]
 
@@ -539,7 +585,7 @@ OrExpression ::= AndExpression {"||" AndExpression}*
 
 AndExpression ::= AsExpression {"&&" AsExpression}*
 
-AsExpression ::= EqualityExpression {"as" Identifier}*
+AsExpression ::= EqualityExpression {"as" TypeName}*
 
 EqualityExpression ::= ComparisonExpression {("==" | "!=") ComparisonExpression}*
 
@@ -558,43 +604,42 @@ PostfixExpression ::= PrimaryExpression {PostfixOperator}*
 PostfixOperator ::= "." Identifier [GenericArguments] [Arguments]
                   | "[" Expression "]"
                   | Arguments
+                  | GenericArguments Arguments  (* 泛型方法调用 *)
                   | "++"
                   | "--"
 
-GenericArguments ::= "<" DottedTypeName ">"
-DottedTypeName ::= Identifier {"." Identifier}*
+GenericArguments ::= "<" DottedTypeName {"," DottedTypeName}* ">"
+DottedTypeName ::= (Identifier | TypeKeyword) {"." Identifier}*
+TypeKeyword ::= "int" | "float" | "string" | "bool"
+TypeName ::= Identifier {"." Identifier}* | TypeKeyword
 
-AssignmentExpression ::= PostfixExpression ("=" | "+=" | "-=" | "*=" | "/=" | "%=") Expression
+Arguments ::= "(" [ExpressionList] ")"
+ExpressionList ::= Expression {"," Expression}*
 
+(* === 基本表达式 === *)
 PrimaryExpression ::= Literal
                     | NewExpression
-                    | ArrayLiteral
-                    | ObjectLiteral
+                    | CastExpression
                     | ParenthesizedExpression
-                    | GenericMethodCall
                     | TypeKeywordAccess
                     | Identifier
 
 Literal ::= Number | StringLiteral | InterpolatedString | BooleanLiteral | NullLiteral
 
-NewExpression ::= "new" TypeName [Arguments | ("[" "]" "{" ExpressionList "}")]
-TypeName ::= Identifier | TypeKeyword | QualifiedTypeName
-TypeKeyword ::= "int" | "float" | "string" | "bool"
-QualifiedTypeName ::= DottedIdentifier  (* 如 UnityEngine.SceneManagement.SceneManager *)
-
-ArrayLiteral ::= "[" [ExpressionList] "]"
-ObjectLiteral ::= "{" [PropertyList] "}"
+NewExpression ::= "new" NewTarget [Arguments | ArrayInitializer]
+NewTarget ::= "[" "]" "{" [ExpressionList] "}"                    (* 隐式类型数组 *)
+            | "{" [PropertyList] "}"                               (* 匿名对象 *)
+            | TypeName [GenericArguments]                          (* 类型构造 *)
 PropertyList ::= Property {"," Property}
-Property ::= (Identifier | StringLiteral) ":" Expression
+Property ::= (Identifier | StringLiteral) "=" Expression
+
+CastExpression ::= "(" TypeName ")" UnaryExpression
 
 ParenthesizedExpression ::= "(" Expression ")"
 
-GenericMethodCall ::= Identifier GenericArguments Arguments
+TypeKeywordAccess ::= ("int" | "float" | "string" | "bool")  (* 后跟 "." 用于静态成员访问 *)
 
-TypeKeywordAccess ::= ("int" | "float" | "string" | "bool") "." Identifier
-
-Arguments ::= "(" [ExpressionList] ")"
-ExpressionList ::= Expression {"," Expression}*
+ArrayInitializer ::= "[" [Expression] "]" ["{" [ExpressionList] "}"]
 ```
 
 ---
@@ -604,13 +649,15 @@ ExpressionList ::= Expression {"," Expression}*
 | 特性 | UCMD | C# |
 |------|------|-----|
 | 变量声明 | `var`、基本类型关键字或显式类型名 | 支持所有显式类型和泛型 |
-| 对象字面量 | `{ key: value }` | 无（使用匿名类型） |
-| 数组初始化 | `[a, b]` 或 `new T[] { }` | `new T[] { }` 或 `new[] { }` |
+| 匿名对象 | `new { key = value }` | `new { key = value }` |
+| 数组初始化 | `new T[] { }`、`new[] { }`、`new T[n]` | `new T[] { }`、`new[] { }`、`new T[n]` |
+| 对象字面量 | 不支持 | 不支持（使用匿名对象） |
 | Lambda | 不支持 | 支持 |
 | 类定义 | 不支持 | 支持 |
 | 异常处理 | 不支持 | 支持 |
 | 方法定义 | 不支持 | 支持 |
-| 泛型 | 仅方法调用和对象创建（如 `GetComponent<T>()`、`new List<string>()`） | 类、方法、接口、变量类型声明 |
+| 泛型 | 仅方法调用、对象创建和类型转换 | 类、方法、接口、变量类型声明 |
+| 复合赋值 | 仅在语句上下文中支持（`a += b;`） | 表达式和语句均支持 |
 | 扩展方法 | 支持（需先 using 或完全限定名） | 支持 |
 | 枚举参数 | 支持 int/string 自动转换 | 需要显式类型 |
 
@@ -618,7 +665,10 @@ ExpressionList ::= Expression {"," Expression}*
 
 ## 参考文件
 
+- Token 类型：`UnityUsePackage/Runtime/ScriptExecutor/TokenType.cs`
 - 词法分析器：`UnityUsePackage/Runtime/ScriptExecutor/Lexer.cs`
 - 语法分析器：`UnityUsePackage/Runtime/ScriptExecutor/Parser.cs`
-- Token 类型：`UnityUsePackage/Runtime/ScriptExecutor/TokenType.cs`
+- 语句解析：`UnityUsePackage/Runtime/ScriptExecutor/Parser/StatementParser.cs`
+- 表达式解析：`UnityUsePackage/Runtime/ScriptExecutor/Parser/ExpressionParser.cs`
+- AST 节点：`UnityUsePackage/Runtime/ScriptExecutor/Ast/`
 - 语言教程：`Docs/ScriptLanguage.md`

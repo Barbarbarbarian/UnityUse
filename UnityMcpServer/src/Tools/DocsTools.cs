@@ -219,7 +219,7 @@ pair(pipe_name: ""unity_use_newprojectname"")
         return workflow.Trim();
     }
 
-    [McpServerTool, Description("获取 UCMD 脚本语言参考。**建议在编写脚本前先调用此工具了解语法规范**。可选参数 section 指定要获取的章节：basic（基础语法）、types（数据类型）、control（控制流）、builtin（内置功能）、safety（安全限制）、addon（Addon 格式）。不指定则返回完整参考。")]
+    [McpServerTool, Description("获取 UCMD 脚本语言参考。UCMD 是 C# 子集，支持：var/显式类型声明、if-else-for-foreach-while 控制流、(Type)强转和 as 安全转换、泛型方法调用(GetComponent<T>())和泛型对象创建(new List<string>())、匿名对象(new { key = value })、插值字符串($\"{expr}\")、using 命名空间导入。不支持：函数定义、Lambda、类定义、try-catch。运行在沙箱中，禁止文件/网络/进程/反射操作。可选参数 section 获取特定章节：basic、types、control、builtin、safety、addon。")]
     public string ScriptRef(string? section = null)
     {
         var sections = new Dictionary<string, string>
@@ -237,42 +237,82 @@ pair(pipe_name: ""unity_use_newprojectname"")
             return specificSection;
         }
 
-        // 返回完整参考
-        return $@"
-# UCMD 脚本语言完整参考
+        // 返回速览指南
+        return @"
+# UCMD 脚本速览
 
-{GetBasicSyntaxSection()}
+UCMD 是 C# 子集，语法与 C# 几乎一致，下面用一份完整脚本展示核心特性：
 
----
+```csharp
+// using 导入命名空间（常用命名空间已自动导入）
+using UnityEngine.UI;
+using UnityUse.Editor;
 
-{GetTypesSection()}
+// var 类型推断 / 内置类型关键字 / 显式类型名
+var count = 10;
+float speed = 5.0f;
+string msg = ""Hello"";
+GameObject go = new GameObject(""MyObj"");
 
----
+// new 对象（含泛型）、数组、匿名对象
+var pos = new Vector3(1, 2, 3);
+var list = new List<string>();
+var arr = new[] { ""Red"", ""Blue"" };
+var sizes = new int[5];
+var config = new { name = ""Player"", hp = 100 };
 
-{GetControlFlowSection()}
+// 成员访问、方法调用、泛型方法、属性赋值
+var player = GameObject.Find(""Player"");
+var rb = player.GetComponent<Rigidbody>();       // 泛型方法
+player.transform.position = new Vector3(0, 5, 0);
+player.SetActive(false);
 
----
+// 字符串插值
+var info = $""{player.name}: ({pos.x}, {pos.y}, {pos.z})"";
 
-{GetBuiltinSection()}
+// 类型转换：(Type) 强转抛异常，as 失败返回 null
+var f = (int)3.14f;
+var collider = player.GetComponent<Collider>();
+var body = collider as Rigidbody;
 
----
+// if-else / 三元表达式
+if (rb != null) {
+    rb.mass = 10f;
+} else {
+    print(""No Rigidbody"");
+}
+var label = count > 0 ? ""positive"" : ""zero or negative"";
 
-{GetSafetySection()}
+// for / foreach / while
+for (var i = 0; i < 5; i++) {
+    var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+    cube.transform.position = new Vector3(i * 2, 0, 0);
+}
 
----
+foreach (var child in transform) {
+    print(child.name);
+}
 
-{GetAddonSection()}
+// 设置 [SerializeField] 私有字段
+var ctrl = player.GetComponent<PlayerController>();
+PropUtils.SetProperty(ctrl, ""moveSpeed"", 10.0f);
 
----
+// return 返回值
+return player;
+```
+
+## 不支持
+
+函数定义、Lambda、类定义、try-catch。禁止文件/网络/进程/反射操作。
 
 ## 章节索引
 
-调用 `script_ref(section: ""..."")` 获取特定章节：
-- `basic` - 基础语法
-- `types` - 数据类型
-- `control` - 控制流
-- `builtin` - 内置功能（如设置序列化私有属性）
-- `safety` - 安全限制
+调用 `script_ref(section: ""..."")` 获取特定章节的详细参考：
+- `basic` - 变量声明、运算符、类型转换、方法调用
+- `types` - 数据类型、数组、匿名对象
+- `control` - if/for/foreach/while
+- `builtin` - 内置变量、PropUtils、DebugUtils
+- `safety` - 安全限制、语言限制
 - `addon` - Addon 文件格式
 ";
     }
@@ -282,11 +322,23 @@ pair(pipe_name: ""unity_use_newprojectname"")
         return @"
 ## 基础语法
 
-### 变量声明（仅 var）
+### 变量声明
 ```csharp
+// 类型推断（推荐）
 var name = ""Cube"";
 var count = 10;
 var position = new Vector3(0, 5, 0);
+
+// 内置类型关键字
+int health = 100;
+float speed = 5.5f;
+string message = ""Hello"";
+bool isVisible = true;
+
+// 显式类型名（Unity 类型）
+GameObject enemy = new GameObject(""Enemy"");
+Button saveBtn = null;
+Transform playerTransform = player.transform;
 ```
 
 ### 运算符
@@ -389,6 +441,10 @@ var empty = new[] { };
 // 显式类型数组（也支持）
 var arr = new int[] { 1, 2, 3 };
 
+// 指定大小的数组
+var enemies = new GameObject[5];
+var scores = new int[10] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
 // 访问
 var first = positions[0];
 var length = positions.Length;  // 或 .Count
@@ -400,6 +456,10 @@ var pos = new Vector3(1, 2, 3);
 var rot = new Quaternion(0, 0, 0, 1);
 var color = new Color(1, 0, 0, 1);
 var go = new GameObject(""Name"");
+
+// 泛型类型
+var list = new List<string>();
+var dict = new Dictionary<string, int>();
 ```
 
 ### 匿名对象
@@ -595,11 +655,12 @@ Destroy(cube);
 
 以下操作被禁止：
 
-- 文件系统：`File.*`, `Directory.*`, `Path.*`
-- 网络：`WebClient`, `HttpClient`, `Socket`
-- 进程：`Process.*`
-- 反射：`Reflection.*`, `Type.*`
-- 动态代码：`Assembly.*`, `Activator.*`
+- **文件系统**：`File`, `Directory`, `FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
+- **网络**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
+- **进程**：`Process`, `ProcessStartInfo`
+- **反射**：`Assembly`, `MethodInfo`, `TypeInfo`，以及方法 `Invoke`, `InvokeMember`, `GetMethod`, `GetProperty`, `GetField`, `GetConstructor`
+- **不安全类型**：`IntPtr`, `UIntPtr`
+- **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
 
 ### 语言限制
 

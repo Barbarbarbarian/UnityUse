@@ -35,7 +35,7 @@ UCMD 脚本语言的核心设计理念为：
 - **无类定义**：不支持自定义类、结构体、接口
 - **无函数相关支持**：不支持函数、方法、匿名函数和委托等
 - **无异常处理**：不支持 try-catch-finally
-- **有限的类型声明**：支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）和显式类型名，不支持泛型类型等复杂类型声明
+- **有限的类型声明**：支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）和显式类型名，不支持泛型变量类型声明（如 `List<string>` 作为变量类型）
 
 ### Non-goals（不做的事情）
 
@@ -74,10 +74,24 @@ var btn = GetComponent<Button>();
 ### 变量声明
 
 ```csharp
+// 类型推断（推荐）
 var name = "Cube";
 var count = 10;
 var position = new Vector3(0, 5, 0);
+
+// 内置类型
+int health = 100;
+float speed = 5.5f;
+string message = "Hello";
+bool isVisible = true;
+
+// 显式类型（Unity 类型）
+GameObject enemy = new GameObject("Enemy");
+Button saveBtn = null;
+Transform playerTransform = player.transform;
 ```
+
+**说明：** 分号必需。
 
 ### 数据类型
 
@@ -106,6 +120,10 @@ var positions2 = new Vector3[] {
     new Vector3(10, 0, 10),
     new Vector3(-10, 0, 10)
 };
+
+// 指定大小的数组
+var enemies = new GameObject[5];
+var scores = new int[10] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 // 数组访问
 var first = positions[0];
@@ -253,6 +271,10 @@ var cube = new GameObject("Cube");
 var pos = new Vector3(1, 2, 3);
 var rot = new Quaternion(0, 0, 0, 1);
 var color = new Color(1, 0, 0, 1);
+
+// 创建泛型类型
+var list = new List<string>();
+var dict = new Dictionary<string, int>();
 
 // 使用完全限定类型名（避免命名冲突）
 var obj = new UnityEngine.GameObject("Test");
@@ -486,11 +508,13 @@ print(dumpResult);
 
 出于安全考虑，以下操作被禁止：
 
-- 文件系统访问 (`File.*`, `Directory.*`, `Path.*`)
-- 网络操作 (`WebClient`, `HttpClient`, `Socket`)
-- 进程操作 (`Process.*`)
-- 反射操作 (`Reflection.*`, `Type.*`)
-- 动态代码 (`Assembly.*`, `Activator.*`)
+- **文件系统**：`File`, `Directory`, `FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
+- **网络操作**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
+- **进程操作**：`Process`, `ProcessStartInfo`
+- **反射操作**：`Assembly`, `MethodInfo`, `TypeInfo`，以及方法 `Invoke`, `InvokeMember`, `GetMethod`, `GetProperty`, `GetField`, `GetConstructor`
+- **不安全类型**：`IntPtr`, `UIntPtr`
+- **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
+- **资源操作**：`Resources.UnloadUnusedAssets`
 
 ## 执行限制
 
