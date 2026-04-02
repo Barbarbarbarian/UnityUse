@@ -48,6 +48,7 @@ $CSharpCompatibilityFile = Join-Path $ScriptDir "Docs/CSharpCompatibility.md"
 $UserManualFile = Join-Path $ScriptDir "Docs/UserManual.md"
 $LicenseFile = Join-Path $ScriptDir "LICENSE"
 $UnityPackageDir = Join-Path $ScriptDir "UnityUsePackage"
+$IdePluginsDir = Join-Path $ScriptDir "IdePlugins"
 
 # Latest directory (without version number)
 $LatestDir = Join-Path $OutputRoot "NovaUnityUse_Latest"
@@ -183,11 +184,14 @@ foreach ($TargetPlatform in $Platforms) {
     Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
 
-    # 8. Copy to Latest directory
+    # 8. Copy IDE plugins
+    Copy-Directory -Source $IdePluginsDir -Destination (Join-Path $PlatformDir "IdePlugins")
+
+    # 9. Copy to Latest directory
     $LatestPlatformDir = Join-Path $LatestDir $TargetPlatform
     Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
 
-    # 9. Compress
+    # 10. Compress
     $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}.zip"
     Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile
 
