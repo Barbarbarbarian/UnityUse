@@ -18,8 +18,6 @@ public class ExecuteScriptResponse
 {
     public bool Success { get; set; }
     public ExecuteScriptResultData? Result { get; set; }
-    public List<ScriptObjectInfo>? Objects { get; set; }
-    public List<string>? Output { get; set; }
     public List<ScriptError>? Errors { get; set; }
     public string? ScriptPath { get; set; }
 }

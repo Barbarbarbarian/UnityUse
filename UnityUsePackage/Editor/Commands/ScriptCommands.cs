@@ -125,9 +125,8 @@ namespace UnityUse.ScriptExecutor
 
                 // 5. 返回结果
                 result.success = scriptResult.success;
-                result.result = scriptResult.result;
+                result.data = scriptResult.result;
                 result.script_path = scriptPath;  // 记录脚本路径
-                result.total_execution_time_ms = scriptResult.total_execution_time_ms;
 
                 if (scriptResult.error != null)
                 {
@@ -145,11 +144,7 @@ namespace UnityUse.ScriptExecutor
                     };
                 }
 
-                if (scriptResult.result != null)
-                {
-                    result.objects = scriptResult.result.objects;
-                    result.output = scriptResult.result.output;
-                }
+                // result 已包含 output 和 objects，无需额外复制
 
                 // 6. 成功后删除临时脚本文件
                 if (scriptResult.success && deleteOnSuccess && !string.IsNullOrEmpty(resolvedScriptPath))
@@ -232,7 +227,10 @@ namespace UnityUse.ScriptExecutor
             }
 
             // LLM 提示检查（检查常见错误模式）
-            result.llm_hints = LlmHintChecker.Check(script);
+            if (result.data != null)
+            {
+                result.data.llm_hints = LlmHintChecker.Check(script);
+            }
 
             return result;
         }
@@ -243,14 +241,10 @@ namespace UnityUse.ScriptExecutor
         public class ExecuteScriptResult
         {
             public bool success;
-            public ScriptResultData? result;
-            public List<ScriptObjectInfo>? objects;
-            public List<string>? output;
+            public ScriptResultData? data;
             public List<ExecuteScriptError>? errors;  // 所有错误（统一使用 errors）
             public string? script_path;  // 实际加载的脚本路径
-            public double total_execution_time_ms;  // 总执行时间（毫秒）
             public int line_offset;  // 参数注入导致的行号偏移量
-            public List<LlmHint>? llm_hints;  // LLM 提示（常见错误模式警告）
         }
 
         [Serializable]

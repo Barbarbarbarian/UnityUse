@@ -1101,7 +1101,7 @@ namespace UnityUse.Editor.UI
                 {
                     _lastSuccess = true;
                     _lastResult = FormatSuccessResult(result);
-                    Debug.Log($"[UCMD Script Debugger] 执行成功 ({result.total_execution_time_ms:F2}ms)\n{_lastResult}");
+                    Debug.Log($"[UCMD Script Debugger] 执行成功 ({result.data?.total_execution_time_ms:F2}ms)\n{_lastResult}");
                 }
                 else
                 {
@@ -1117,10 +1117,10 @@ namespace UnityUse.Editor.UI
                     }
 
                     // 即使执行失败，也显示 LLM 提示
-                    if (result.llm_hints != null && result.llm_hints.Count > 0)
+                    if (result.data?.llm_hints != null && result.data.llm_hints.Count > 0)
                     {
-                        _lastResult += $"\n\n⚠️ LLM 提示 ({result.llm_hints.Count}):";
-                        foreach (var hint in result.llm_hints)
+                        _lastResult += $"\n\n⚠️ LLM 提示 ({result.data.llm_hints.Count}):";
+                        foreach (var hint in result.data.llm_hints)
                         {
                             _lastResult += $"\n  [{hint.code}] {hint.message}";
                             _lastResult += $"\n    → {hint.suggestion}";
@@ -1128,7 +1128,7 @@ namespace UnityUse.Editor.UI
                     }
 
                     // 使用 NoStacktrace 避免显示 LogError 本身的调用栈
-                    Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[UCMD Script Debugger] 执行失败 ({0:F2}ms):\n{1}", result.total_execution_time_ms, _lastResult);
+                    Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[UCMD Script Debugger] 执行失败 ({0:F2}ms):\n{1}", result.data?.total_execution_time_ms ?? 0, _lastResult);
                 }
             }
             catch (Exception ex)
@@ -1296,32 +1296,32 @@ namespace UnityUse.Editor.UI
         private static string FormatSuccessResult(ScriptCommands.ExecuteScriptResult result)
         {
             var output = new System.Text.StringBuilder();
-            output.AppendLine($"执行成功 ({result.total_execution_time_ms:F2}ms)");
+            output.AppendLine($"执行成功 ({result.data?.total_execution_time_ms:F2}ms)");
 
             // LLM 提示警告
-            if (result.llm_hints != null && result.llm_hints.Count > 0)
+            if (result.data?.llm_hints != null && result.data.llm_hints.Count > 0)
             {
-                output.AppendLine($"\n⚠️ LLM 提示 ({result.llm_hints.Count}):");
-                foreach (var hint in result.llm_hints)
+                output.AppendLine($"\n⚠️ LLM 提示 ({result.data.llm_hints.Count}):");
+                foreach (var hint in result.data.llm_hints)
                 {
                     output.AppendLine($"  [{hint.code}] {hint.message}");
                     output.AppendLine($"    → {hint.suggestion}");
                 }
             }
 
-            if (result.objects != null && result.objects.Count > 0)
+            if (result.data?.objects != null && result.data.objects.Count > 0)
             {
-                output.AppendLine($"\n创建的对象 ({result.objects.Count}):");
-                foreach (var obj in result.objects)
+                output.AppendLine($"\n创建的对象 ({result.data.objects.Count}):");
+                foreach (var obj in result.data.objects)
                 {
                     output.AppendLine($"  - {obj.name} (path: {obj.path})");
                 }
             }
 
-            if (result.output != null && result.output.Count > 0)
+            if (result.data?.output != null && result.data.output.Count > 0)
             {
                 output.AppendLine($"\n输出:");
-                foreach (var line in result.output)
+                foreach (var line in result.data.output)
                 {
                     output.AppendLine($"  {line}");
                 }

@@ -132,11 +132,20 @@ Examples:
                 {
                     Console.WriteLine("Script executed successfully.");
 
+                    // Navigate to nested result data for output/objects
+                    JsonElement resultData = default;
+                    bool hasResultData = result.TryGetProperty("data", out resultData) &&
+                        resultData.ValueKind == JsonValueKind.Object;
+
                     // Print output
-                    if (result.TryGetProperty("output", out var output) &&
-                        output.ValueKind == JsonValueKind.Array)
+                    JsonElement outputElem = default;
+                    bool hasOutput = hasResultData &&
+                        resultData.TryGetProperty("output", out outputElem) &&
+                        outputElem.ValueKind == JsonValueKind.Array;
+
+                    if (hasOutput)
                     {
-                        var outputList = output.EnumerateArray()
+                        var outputList = outputElem.EnumerateArray()
                             .Select(o => o.GetString())
                             .Where(s => !string.IsNullOrEmpty(s))
                             .ToList();
@@ -152,10 +161,14 @@ Examples:
                     }
 
                     // Print objects
-                    if (result.TryGetProperty("objects", out var objects) &&
-                        objects.ValueKind == JsonValueKind.Array)
+                    JsonElement objectsElem = default;
+                    bool hasObjects = hasResultData &&
+                        resultData.TryGetProperty("objects", out objectsElem) &&
+                        objectsElem.ValueKind == JsonValueKind.Array;
+
+                    if (hasObjects)
                     {
-                        var objList = objects.EnumerateArray().ToList();
+                        var objList = objectsElem.EnumerateArray().ToList();
                         if (objList.Count > 0)
                         {
                             Console.WriteLine($"\nObjects ({objList.Count}):");
@@ -168,9 +181,8 @@ Examples:
                         }
                     }
 
-                    // Print result data
-                    if (result.TryGetProperty("result", out var resultData) &&
-                        resultData.ValueKind == JsonValueKind.Object)
+                    // Print result data (return value)
+                    if (hasResultData)
                     {
                         if (resultData.TryGetProperty("returnValue", out var returnValue) &&
                             returnValue.ValueKind != JsonValueKind.Null &&
