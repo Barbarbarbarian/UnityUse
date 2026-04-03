@@ -13,6 +13,7 @@
 - [核心概念](#核心概念)
 - [常用命令](#常用命令)
 - [脚本编写](#脚本编写)
+- [IDE 插件](#ide-插件)
 - [Addon 使用](#addon-使用)
 - [最佳实践](#最佳实践)
 - [问题排查](#问题排查)
@@ -55,11 +56,15 @@ UnityUse_<version>/<platform>/
 │   ├── UnityMcpServer         # MCP 服务可执行文件
 │   └── unity_use_mcp_skill/   # MCP Skill 定义
 │
-└── unity_use_package/         # Unity Package - 编辑器端
-    ├── Editor/                # 编辑器代码
-    ├── Runtime/               # 运行时代码
-    ├── Addons/                # 内置 Addon 脚本
-    └── Docs/                  # 文档
+├── unity_use_package/         # Unity Package - 编辑器端
+│   ├── Editor/                # 编辑器代码
+│   ├── Runtime/               # 运行时代码
+│   ├── Addons/                # 内置 Addon 脚本
+│   └── Docs/                  # 文档
+│
+└── IdePlugins/                # IDE 插件（可选）
+    ├── VSCode/                # VSCode 扩展（.vsix 安装包）
+    └── JetBrains/             # JetBrains TextMate 语法包
 ```
 
 ### 使用方式
@@ -120,6 +125,45 @@ MCP 已包含“工作流程”和“语言参考”工具。AI Agent 可借助�
 ### 验证安装
 
 在 Unity 中打开菜单 **Tools > UnityUse > Control Panel**，确认服务状态显示为运行中。
+
+---
+
+## IDE 插件
+
+发布包中包含 IDE 插件，为 `.ucmd` 文件提供语法高亮和调试支持。插件为可选项，不影响核心功能。
+
+### VSCode
+
+提供语法高亮、括号补全和调试支持（断点、单步执行、变量检查）。
+
+**安装：**
+
+```bash
+code --install-extension IdePlugins/VSCode/ucmd-syntax-0.2.0.vsix
+```
+
+或在 VSCode 中按 `Ctrl+Shift+P`，输入 `Install from VSIX...`，选择 `.vsix` 文件。
+
+**调试：**
+
+1. 确保 Unity Editor 正在运行且已安装 UnityUsePackage
+2. 在 VSCode 中打开 `.ucmd` 文件，设置断点
+3. 按 `F5` 启动调试，选择 "Debug UCMD Script"
+4. 可在 `launch.json` 中配置 `args` 传递脚本参数：
+   ```json
+   {
+     "type": "ucmd",
+     "request": "launch",
+     "name": "Debug UCMD Script",
+     "program": "${file}",
+     "stopOnEntry": true,
+     "args": { "name": "Cube", "count": 3 }
+   }
+   ```
+
+### JetBrains IDE（Rider / IntelliJ）
+
+提供基于 TextMate 的语法高亮。将 `IdePlugins/JetBrains` 目录中的 TextMate bundle 安装到 IDE 中即可。
 
 ---
 

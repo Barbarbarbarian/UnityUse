@@ -48,7 +48,7 @@ $CSharpCompatibilityFile = Join-Path $ScriptDir "Docs/CSharpCompatibility.md"
 $UserManualFile = Join-Path $ScriptDir "Docs/UserManual.md"
 $LicenseFile = Join-Path $ScriptDir "LICENSE"
 $UnityPackageDir = Join-Path $ScriptDir "UnityUsePackage"
-$IdePluginsDir = Join-Path $ScriptDir "IdePlugins"
+$VscodeExtDir = Join-Path $ScriptDir "IdePlugins/VSCode/ucmd-syntax"
 
 # Latest directory (without version number)
 $LatestDir = Join-Path $OutputRoot "NovaUnityUse_Latest"
@@ -144,11 +144,37 @@ function Compress-Output {
     }
 }
 
+# Package VSCode extension as VSIX (platform-independent, only once)
+$VsixOutputPath = $null
+Write-Host "`nPackaging VSCode extension (VSIX)..." -ForegroundColor Yellow
+Push-Location $VscodeExtDir
+try {
+    & npm run compile
+    if ($LASTEXITCODE -ne 0) { throw "VSCode extension compile failed" }
+    & npx @vscode/vsce package --allow-missing-repository
+    if ($LASTEXITCODE -ne 0) { throw "VSIX packaging failed" }
+    $VsixFile = Get-ChildItem -Path $VscodeExtDir -Filter "*.vsix" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($VsixFile) {
+        $VsixOutputPath = $VsixFile.FullName
+        Write-Host "  -> $($VsixFile.Name)" -ForegroundColor Green
+    } else {
+        Write-Warning "VSIX file not found after packaging"
+    }
+}
+finally {
+    Pop-Location
+}
+
 # Process each platform
 foreach ($TargetPlatform in $Platforms) {
     Write-Host "`nProcessing platform: $TargetPlatform" -ForegroundColor Green
 
     $PlatformDir = Join-Path $VersionDir $TargetPlatform
+
+    # Clean previous output
+    if (Test-Path $PlatformDir) {
+        Remove-Item -Path $PlatformDir -Recurse -Force
+    }
 
     # Create directory structure
     $CliBinDir = Join-Path $PlatformDir "unity_use_cli_skill/bin"
@@ -184,14 +210,24 @@ foreach ($TargetPlatform in $Platforms) {
     Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
 
-    # 8. Copy IDE plugins
-    Copy-Directory -Source $IdePluginsDir -Destination (Join-Path $PlatformDir "IdePlugins")
+    # 8. Copy IDE plugins (JetBrains only, VSCode provided as VSIX below)
+    $JetBrainsDir = Join-Path $ScriptDir "IdePlugins/JetBrains"
+    if (Test-Path $JetBrainsDir) {
+        Copy-Directory -Source $JetBrainsDir -Destination (Join-Path $PlatformDir "IdePlugins/JetBrains")
+    }
 
-    # 9. Copy to Latest directory
+    # 9. Copy VSIX (built once before the loop, no source code)
+    if ($VsixOutputPath) {
+        $VscodeOutDir = Join-Path $PlatformDir "IdePlugins/VSCode"
+        New-Item -ItemType Directory -Path $VscodeOutDir -Force | Out-Null
+        Copy-Item -Path $VsixOutputPath -Destination (Join-Path $VscodeOutDir (Split-Path $VsixOutputPath -Leaf)) -Force
+    }
+
+    # 10. Copy to Latest directory
     $LatestPlatformDir = Join-Path $LatestDir $TargetPlatform
     Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
 
-    # 10. Compress
+    # 11. Compress
     $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}.zip"
     Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile
 
