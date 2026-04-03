@@ -1,8 +1,10 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityUse.Editor;
 using UnityUse.ScriptExecutor.Ast;
+#if UNITY_EDITOR
+using UnityUse.Editor;
+#endif
 
 namespace UnityUse.ScriptExecutor
 {

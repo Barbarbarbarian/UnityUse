@@ -3,9 +3,11 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
-using UnityUse.Editor;
 using UnityUse.ScriptExecutor.Ast;
 using UnityUse.ScriptExecutor.Models;
+#if UNITY_EDITOR
+using UnityUse.Editor;
+#endif
 
 namespace UnityUse.ScriptExecutor
 {
