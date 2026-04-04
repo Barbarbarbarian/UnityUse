@@ -533,6 +533,15 @@ while (count > 0) {
 | `gameObject` | GameObject | 上下文物体（通过 context_object_path 指定） |
 | `transform` | Transform | 上下文物体的 Transform |
 
+### 内置函数
+| 函数 | 说明 |
+|------|------|
+| `dump()` | 输出所有变量（用户变量 + 内置变量） |
+| `dump(expr1, expr2, ...)` | 输出指定表达式的值，并显示调用处的源代码上下文（前后各 2 行）。支持多个参数 |
+| `print(expr)` / `log(expr)` | 输出文本 |
+
+> **调试技巧**：脚本报错或结果不如预期时，在关键位置插入 `dump(变量名)` 查看程序状态。
+
 ### 内置工具类：PropUtils
 
 用于访问、修改包括标注为 `[SerializeField]` 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。

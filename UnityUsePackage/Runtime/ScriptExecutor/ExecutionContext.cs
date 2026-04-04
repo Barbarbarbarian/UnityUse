@@ -199,6 +199,42 @@ namespace UnityUse.ScriptExecutor
         public int CurrentColumn { get; set; }
 
         /// <summary>
+        /// 源代码按行拆分的数组（用于代码上下文显示）
+        /// </summary>
+        public string[] SourceLines { get; set; }
+
+        /// <summary>
+        /// 获取指定行号的代码上下文（前后各 2 行）
+        /// </summary>
+        public string GetCodeContext(int line)
+        {
+            var lines = SourceLines;
+            if (lines == null || lines.Length == 0 || line <= 0 || line > lines.Length)
+                return null;
+
+            var sb = new System.Text.StringBuilder();
+            int startLine = System.Math.Max(1, line - 2);
+            int endLine = System.Math.Min(lines.Length, line + 2);
+
+            for (int i = startLine; i <= endLine; i++)
+            {
+                var lineContent = lines[i - 1];
+                lineContent = lineContent.TrimEnd('\r');
+
+                if (i == line)
+                {
+                    sb.AppendLine($"> {i,3} | {lineContent}  // ← here");
+                }
+                else
+                {
+                    sb.AppendLine($"  {i,3} | {lineContent}");
+                }
+            }
+
+            return sb.ToString().TrimEnd();
+        }
+
+        /// <summary>
         /// 检查是否超时
         /// </summary>
         public bool CheckTimeout()

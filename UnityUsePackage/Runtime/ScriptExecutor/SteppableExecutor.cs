@@ -176,6 +176,7 @@ namespace UnityUse.ScriptExecutor
 
                 // 保存源代码行用于显示
                 _sourceLines = scriptContent?.Split('\n') ?? Array.Empty<string>();
+                _context.SourceLines = _sourceLines;
 
                 // 5. 初始化执行栈
                 _frameStack = new Stack<ExecutionFrame>();

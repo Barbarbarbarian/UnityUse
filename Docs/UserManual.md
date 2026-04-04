@@ -327,6 +327,9 @@ rb.mass = 10f;
 | `print(msg)` | 输出日志 |
 | `warn(msg)` | 输出警告 |
 | `error(msg)` | 输出错误 |
+| `dump()` | 输出所有变量 + 代码上下文 |
+| `dump(expr)` | 输出指定表达式的值 + 代码上下文 |
+| `dump(a, b, ...)` | 输出多个变量（带变量名）+ 代码上下文 |
 | `PropUtils.SetProperty()` | 设置序列化属性 |
 
 ### 安全限制
@@ -337,6 +340,61 @@ rb.mass = 10f;
 - 网络操作（`HttpClient`, `Socket`）
 - 进程操作（`Process.*`）
 - 类定义、Lambda、try-catch
+
+---
+
+## 调试脚本
+
+脚本报错或执行结果不如预期时，可通过以下方式排查。
+
+### 使用 dump() 快速调试
+
+在脚本关键位置插入 `dump()` 输出变量值和源代码上下文：
+
+```csharp
+var player = GameObject.Find("Player");
+dump(player);                   // 输出单个变量的值 + 代码上下文
+dump(player, 42, "test");       // 输出多个值
+dump();                         // 输出所有变量
+```
+
+输出示例：
+```
+--- Dump ---
+   11 | var player = GameObject.Find("Player");
+   12 | player.transform.position = new Vector3(0, 5, 0);
+>  13 | dump(player);  // ← here
+   14 |
+   15 | // ...
+player = GameObject("Player")
+  - transform: Transform("Player")
+  - activeSelf: true
+  - layer: 0
+--- End Dump ---
+```
+
+### 使用 Script Debugger（Unity 内置）
+
+通过 Unity 菜单 **Tools > UnityUse > Script Debugger** 打开调试窗口：
+
+- **普通执行**：点击 ▶ 运行脚本，查看输出结果
+- **单步调试**：点击 ▶▶ 逐行执行，观察变量变化
+- **变量监视**：每步自动显示所有变量的当前值
+
+> 详细说明请参阅 [Script Debugger 文档](../UnityUsePackage/Docs/ScriptDebugger.md)。
+
+### 使用 VSCode 调试
+
+安装 VSCode UCMD 扩展后，可直接在 VSCode 中调试 `.ucmd` 脚本：
+
+1. 确保 Unity Editor 正在运行
+2. 在 VSCode 中打开 `.ucmd` 文件，设置断点
+3. 按 `F5` 启动调试，支持断点、单步执行、变量检查
+
+安装方式：
+```bash
+code --install-extension ucmd-syntax-0.2.0.vsix
+```
 
 ---
 
@@ -484,6 +542,12 @@ UnityUse pair unity_use_xxx  # 选择目标实例
 2. 检查脚本语法是否正确
 3. 检查脚本路径是否正确
 4. 确认没有使用禁止的 API
+
+**调试方法**：
+
+- 在关键位置插入 `dump(变量名)` 查看变量值和代码上下文
+- 使用 Unity 内置的 Script Debugger（**Tools > UnityUse > Script Debugger**）单步执行、观察变量
+- 使用 VSCode UCMD 扩展设置断点、单步调试（需 Unity Editor 运行中）
 
 **常见脚本错误**：
 - 变量未声明直接使用

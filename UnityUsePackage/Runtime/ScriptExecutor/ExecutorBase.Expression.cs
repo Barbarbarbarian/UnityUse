@@ -677,16 +677,20 @@ namespace UnityUse.ScriptExecutor
         private object EvaluateMethodCall(MethodCallExpression methodCall)
         {
             object[] args = new object[methodCall.Arguments.Count];
+            string[] argNames = new string[methodCall.Arguments.Count];
             for (int i = 0; i < methodCall.Arguments.Count; i++)
             {
                 args[i] = EvaluateExpression(methodCall.Arguments[i]);
+                // 提取简单变量名（用于 dump 等调试函数显示）
+                if (methodCall.Arguments[i] is IdentifierExpression ident)
+                    argNames[i] = ident.Name;
             }
 
             // AST 无目标 → 全局函数路径（print/log/Destroy/Instantiate 等）
             if (methodCall.Target == null)
             {
                 var globalResult =
-                    BuiltinFunctions.InvokeGlobalMethod(_context, methodCall.MethodName, args, methodCall.TypeArgument);
+                    BuiltinFunctions.InvokeGlobalMethod(_context, methodCall.MethodName, args, methodCall.TypeArgument, argNames);
                 if (!object.ReferenceEquals(globalResult, BuiltinFunctions.MethodNotHandled))
                 {
                     return globalResult;

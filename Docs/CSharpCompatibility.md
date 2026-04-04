@@ -227,6 +227,8 @@ logWarning("Warning!");  // warn 的别名
 error("Error!");         // 输出错误（前缀 [Error]）
 logError("Error!");      // error 的别名
 dump();                  // 输出所有变量名和值
+dump(expr);              // 输出指定表达式的值 + 调用处的代码上下文
+dump(a, b, c);           // 输出多个值（带变量名）+ 代码上下文
 ```
 
 **差异说明**：
@@ -245,6 +247,7 @@ Debug.Log("Hello");
 Debug.LogWarning("Warning!");
 Debug.LogError("Error!");
 // 没有等效的 dump() 功能
+// 可用 DebugUtils.Dump(obj) 做深度对象转储
 ```
 
 ---

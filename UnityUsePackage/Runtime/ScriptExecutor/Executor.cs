@@ -28,8 +28,6 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     public class Executor : ExecutorBase
     {
-        private string[] _sourceLines;
-
         /// <summary>
         /// 执行 AST 程序
         /// </summary>
@@ -39,7 +37,7 @@ namespace UnityUse.ScriptExecutor
             InitializeContext(contextObjectPath);
 
             // 保存源代码行用于错误上下文显示
-            _sourceLines = sourceCode?.Split('\n') ?? Array.Empty<string>();
+            _context.SourceLines = sourceCode?.Split('\n') ?? Array.Empty<string>();
 
             // 计时总执行时间
             var totalStopwatch = System.Diagnostics.Stopwatch.StartNew();
@@ -81,7 +79,7 @@ namespace UnityUse.ScriptExecutor
                 var execTime = totalStopwatch.Elapsed.TotalMilliseconds;
                 _context.Result.total_execution_time_ms = execTime;
                 var (message, stackTrace) = UnwrapException(ex);
-                var codeContext = GetCodeContext(ex.Line);
+                var codeContext = _context.GetCodeContext(ex.Line);
                 var dump = GenerateErrorDump();
                 return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime);
             }
@@ -91,7 +89,7 @@ namespace UnityUse.ScriptExecutor
                 var execTime = totalStopwatch.Elapsed.TotalMilliseconds;
                 _context.Result.total_execution_time_ms = execTime;
                 var (message, stackTrace) = UnwrapException(ex);
-                var codeContext = GetCodeContext(_context.CurrentLine);
+                var codeContext = _context.GetCodeContext(_context.CurrentLine);
                 var dump = GenerateErrorDump();
                 return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime);
             }
@@ -106,37 +104,6 @@ namespace UnityUse.ScriptExecutor
             {
                 _context.Result.slow_statement_warnings.AddRange(_context.SlowStatementWarnings);
             }
-        }
-
-        /// <summary>
-        /// 获取错误位置的代码上下文
-        /// </summary>
-        private string GetCodeContext(int errorLine)
-        {
-            if (_sourceLines.Length == 0 || errorLine <= 0 || errorLine > _sourceLines.Length)
-                return null;
-
-            var sb = new System.Text.StringBuilder();
-            int startLine = Math.Max(1, errorLine - 2);
-            int endLine = Math.Min(_sourceLines.Length, errorLine + 2);
-
-            for (int i = startLine; i <= endLine; i++)
-            {
-                var lineContent = _sourceLines[i - 1];
-                // 移除可能的 \r
-                lineContent = lineContent.TrimEnd('\r');
-
-                if (i == errorLine)
-                {
-                    sb.AppendLine($"> {i,3} | {lineContent}  // ← 这里");
-                }
-                else
-                {
-                    sb.AppendLine($"  {i,3} | {lineContent}");
-                }
-            }
-
-            return sb.ToString().TrimEnd();
         }
 
         #region Statement Execution

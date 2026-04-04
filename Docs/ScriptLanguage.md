@@ -363,7 +363,9 @@ renderer.material.color = Color.red;
 | `print(message)` / `log(message)` | 输出日志到结果区 |
 | `warn(message)` / `logWarning(message)` | 输出警告日志 |
 | `error(message)` / `logError(message)` | 输出错误日志 |
-| `dump()` | 输出当前所有变量的值，用于调试 |
+| `dump()` | 输出当前所有变量的值 + 源代码上下文，用于调试 |
+| `dump(expr)` | 输出指定表达式的值 + 源代码上下文 |
+| `dump(expr1, expr2, ...)` | 输出多个表达式的值（带变量名）+ 源代码上下文 |
 
 ## 内置 Editor 工具类
 

@@ -97,28 +97,160 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 输出当前所有变量的值
+        /// 输出变量值
         /// </summary>
-        private static object DumpVariables(ExecutionContext context)
+        private static object DumpVariables(ExecutionContext context, object[] args, string[] argNames)
         {
-            var dump = GenerateVariableDump(context);
+            var output = new System.Text.StringBuilder();
+            output.AppendLine("--- Dump ---");
 
-            var output = new System.Text.StringBuilder(dump);
-            output.AppendLine("");
-            output.AppendLine("=== Built-in Variables ===");
-
-            // 输出内置变量
-            if (context.BuiltinVariables.Count > 0)
+            // 输出代码上下文
+            var codeContext = context.GetCodeContext(context.CurrentLine);
+            if (codeContext != null)
             {
-                foreach (var kvp in context.BuiltinVariables)
+                output.AppendLine(codeContext);
+            }
+
+            if (args == null || args.Length == 0)
+            {
+                // dump() 无参数：输出所有变量
+                output.AppendLine(GenerateVariableDump(context));
+                output.AppendLine("=== Built-in Variables ===");
+                if (context.BuiltinVariables.Count > 0)
                 {
-                    var valueStr = FormatValue(kvp.Value);
-                    output.AppendLine($"  {kvp.Key} = {valueStr}");
+                    foreach (var kvp in context.BuiltinVariables)
+                    {
+                        output.AppendLine($"  {kvp.Key} = {FormatValue(kvp.Value)}");
+                    }
+                }
+            }
+            else
+            {
+                // dump(expr, ...) 一个或多个参数：输出值
+                for (int i = 0; i < args.Length; i++)
+                {
+                    var name = argNames != null && i < argNames.Length && argNames[i] != null
+                        ? argNames[i] : null;
+                    if (name != null)
+                        output.Append($"{name} = ");
+                    output.Append(FormatValueDetailed(args[i]));
+                    if (i < args.Length - 1)
+                        output.AppendLine();
                 }
             }
 
-            context.Result.output.Add(output.ToString().TrimEnd());
+            output.AppendLine();
+            output.Append("--- End Dump ---");
+            context.Result.output.Add(output.ToString());
             return null;
+        }
+
+        /// <summary>
+        /// 格式化值为详细输出（含类型信息和成员列表）
+        /// </summary>
+        private static string FormatValueDetailed(object value)
+        {
+            if (value == null) return "null";
+
+            // 已销毁的 Unity 对象
+            if (value is UnityEngine.Object unityObj && unityObj == null)
+                return $"({value.GetType().Name} destroyed)";
+
+            var type = value.GetType();
+
+            // 原始类型直接输出
+            if (type.IsPrimitive || value is string || value is decimal)
+                return FormatValue(value);
+
+            // Unity 值类型
+            if (value is Vector3 || value is Vector2 || value is Quaternion || value is Color)
+                return FormatValue(value);
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine(FormatValue(value));
+
+            // 复杂对象：列出成员
+            if (value is GameObject go)
+            {
+                AppendGameObjectMembers(sb, go);
+            }
+            else if (value is Component comp)
+            {
+                AppendComponentMembers(sb, comp);
+            }
+            else if (value is IList list)
+            {
+                AppendListMembers(sb, list);
+            }
+            else if (value is IDictionary dict)
+            {
+                AppendDictMembers(sb, dict);
+            }
+            else
+            {
+                // 通用对象：列出公共属性
+                AppendObjectMembers(sb, value, type);
+            }
+
+            return sb.ToString().TrimEnd();
+        }
+
+        private static void AppendGameObjectMembers(System.Text.StringBuilder sb, GameObject go)
+        {
+            sb.AppendLine($"  - transform: {FormatValue(go.transform)}");
+            sb.AppendLine($"  - activeSelf: {FormatValue(go.activeSelf)}");
+            sb.AppendLine($"  - layer: {go.layer}");
+        }
+
+        private static void AppendComponentMembers(System.Text.StringBuilder sb, Component comp)
+        {
+            sb.AppendLine($"  - gameObject: {FormatValue(comp.gameObject)}");
+            sb.AppendLine($"  - transform: {FormatValue(comp.transform)}");
+            sb.AppendLine($"  - enabled: {(comp is MonoBehaviour mb ? FormatValue(mb.enabled) : "N/A")}");
+        }
+
+        private static void AppendListMembers(System.Text.StringBuilder sb, IList list)
+        {
+            int count = Math.Min(list.Count, 5);
+            for (int i = 0; i < count; i++)
+            {
+                sb.AppendLine($"  - [{i}]: {FormatValue(list[i])}");
+            }
+            if (list.Count > 5)
+                sb.AppendLine($"  - ... ({list.Count} items total)");
+        }
+
+        private static void AppendDictMembers(System.Text.StringBuilder sb, IDictionary dict)
+        {
+            int count = 0;
+            foreach (DictionaryEntry entry in dict)
+            {
+                if (count >= 5) break;
+                sb.AppendLine($"  - [{FormatValue(entry.Key)}]: {FormatValue(entry.Value)}");
+                count++;
+            }
+            if (dict.Count > 5)
+                sb.AppendLine($"  - ... ({dict.Count} items total)");
+        }
+
+        private static void AppendObjectMembers(System.Text.StringBuilder sb, object value, Type type)
+        {
+            var props = type.GetProperties();
+            int count = 0;
+            foreach (var prop in props)
+            {
+                if (count >= 8) break;
+                try
+                {
+                    if (prop.GetIndexParameters().Length > 0) continue;
+                    var val = prop.GetValue(value);
+                    sb.AppendLine($"  - {prop.Name}: {FormatValue(val)}");
+                    count++;
+                }
+                catch { }
+            }
+            if (props.Length > 8)
+                sb.AppendLine($"  - ... ({props.Length} properties total)");
         }
 
         /// <summary>
@@ -131,6 +263,14 @@ namespace UnityUse.ScriptExecutor
             // 已销毁的 Unity 对象（C# 对象非 null，但 Unity 侧已销毁）
             if (value is UnityEngine.Object unityObj && unityObj == null)
                 return $"({value.GetType().Name} destroyed)";
+
+            // bool（统一小写，匹配脚本语法）
+            if (value is bool b)
+                return b ? "true" : "false";
+
+            // 内置 Wrapper 类型（显示类名简称）
+            if (value.GetType().Namespace == "UnityUse.ScriptExecutor.Builtins")
+                return $"<{value.GetType().Name}>";
 
             var type = value.GetType();
 
@@ -180,7 +320,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 调用全局方法
         /// </summary>
-        public static object InvokeGlobalMethod(ExecutionContext context, string methodName, object[] args, string typeArgument)
+        public static object InvokeGlobalMethod(ExecutionContext context, string methodName, object[] args, string typeArgument, string[] argNames = null)
         {
             switch (methodName)
             {
@@ -209,7 +349,7 @@ namespace UnityUse.ScriptExecutor
                     return null;
 
                 case "dump":
-                    return DumpVariables(context);
+                    return DumpVariables(context, args, argNames);
             }
 
             return MethodNotHandled;
