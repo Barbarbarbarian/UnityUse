@@ -219,7 +219,7 @@ pair(pipe_name: ""unity_use_newprojectname"")
         return workflow.Trim();
     }
 
-    [McpServerTool, Description("获取 UCMD 脚本语言参考。UCMD 是 C# 子集，支持：var/显式类型声明、if-else-for-foreach-while 控制流、(Type)强转和 as 安全转换、泛型方法调用(GetComponent<T>())和泛型对象创建(new List<string>())、匿名对象(new { key = value })、插值字符串($\"{expr}\")、using 命名空间导入。不支持：函数定义、Lambda、类定义、try-catch。运行在沙箱中，禁止文件/网络/进程/反射操作。可选参数 section 获取特定章节：basic、types、control、builtin、safety、addon。")]
+    [McpServerTool, Description("获取 UCMD 脚本语言参考。可选参数 section 获取特定章节：basic、types、control、builtin、safety、addon （调用时不提供 section 参数则返回语法速览）。")]
     public string ScriptRef(string? section = null)
     {
         var sections = new Dictionary<string, string>
@@ -303,7 +303,7 @@ return player;
 
 ## 不支持
 
-函数定义、Lambda、类定义、try-catch。禁止文件/网络/进程/反射操作。
+函数定义、Lambda、类定义、try-catch。禁止文件/网络/进程操作。不可直接使用 System.Reflection，但可通过PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。
 
 ## 章节索引
 

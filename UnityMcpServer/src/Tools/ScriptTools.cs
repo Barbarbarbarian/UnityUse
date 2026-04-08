@@ -58,13 +58,13 @@ UCMD 脚本不支持函数/方法定义、类定义、Lambda、异常处理，�
 - 属性赋值: cube.transform.position = new Vector3(0, 5, 0);
 - 方法调用: cube.SetActive(true), cube.AddComponent<Rigidbody>(), cube.GetComponent<My.Namespace.Player>(), Debug.Log(""Message"");
 - 控制流: if, for, foreach
-另不支持闭包、泛型类型声明、高风险操作（文件系统、网络、反射、进程相关操作）等特性。
+另不支持闭包、泛型类型声明、高风险操作(文件系统、网络、进程相关操作)等特性。不可直接使用 System.Reflection，但可通过PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。
 完整语法、特性详见 script_ref 工具。
 
 示例:
-- 从文件执行: ExecuteScript(script_path: 'Scripts/create_cube.ucmd')
+- 从文件执行: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd')
 - 临时脚本: ExecuteScript(script_path: 'Temp/temp.ucmd', delete_on_success: true)
-- 带参数执行: ExecuteScript(script_path: 'create_cube.ucmd', args: { position: { x: 0, y: 5, z: 0 } })
+- 带参数执行: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd', args: { position: { x: 0, y: 5, z: 0 } })
 
 返回值:
 - success: 是否成功
