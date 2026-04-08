@@ -1,5 +1,7 @@
 ﻿using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using UnityEngine;
 using UnityUse.ScriptExecutor.Ast;
 #if UNITY_EDITOR
@@ -210,6 +212,59 @@ namespace UnityUse.ScriptExecutor
             var typeName = value?.GetType().Name ?? "null";
             throw new ScriptRuntimeException(line, column,
                 $"Cannot apply operator to '{typeName}' in {context}");
+        }
+
+        protected static bool IsNumber(object value)
+        {
+            return value is int || value is float;
+        }
+
+        protected static bool IsVector(object value)
+        {
+            return value is Vector2 || value is Vector3 || value is Vector4;
+        }
+
+        /// <summary>
+        /// 运算符名称映射：TokenType → .NET 运算符重载方法名
+        /// </summary>
+        private static readonly Dictionary<TokenType, string> OperatorMethodNames = new Dictionary<TokenType, string>
+        {
+            { TokenType.Plus, "op_Addition" },
+            { TokenType.Minus, "op_Subtraction" },
+            { TokenType.Asterisk, "op_Multiply" },
+            { TokenType.Slash, "op_Division" },
+        };
+
+        /// <summary>
+        /// 尝试通过反射调用运算符重载（如 Vector3 + Vector3）
+        /// </summary>
+        /// <returns>运算结果，如果不支持该运算符重载则返回 null</returns>
+        protected static object TryInvokeOperatorOverload(TokenType op, object left, object right)
+        {
+            if (left == null || right == null) return null;
+            if (!OperatorMethodNames.TryGetValue(op, out var methodName)) return null;
+
+            var leftType = left.GetType();
+            var rightType = right.GetType();
+
+            // 优先在左操作数类型上查找运算符重载
+            var method = leftType.GetMethod(methodName,
+                BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy,
+                null,
+                new[] { leftType, rightType },
+                null);
+
+            // 左操作数上找不到，尝试右操作数类型
+            if (method == null && leftType != rightType)
+            {
+                method = rightType.GetMethod(methodName,
+                    BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy,
+                    null,
+                    new[] { leftType, rightType },
+                    null);
+            }
+
+            return method?.Invoke(null, new[] { left, right });
         }
 
         protected string GetGameObjectPath(GameObject go)

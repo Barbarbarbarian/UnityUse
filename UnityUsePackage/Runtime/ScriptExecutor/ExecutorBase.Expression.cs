@@ -402,28 +402,36 @@ namespace UnityUse.ScriptExecutor
                 case TokenType.Plus:
                     if (left is string str1) return str1 + right?.ToString();
                     if (right is string str2) return left?.ToString() + str2;
-                    RequireNumber(left, binary.Line, binary.Column, "+ operator (left operand)");
-                    RequireNumber(right, binary.Line, binary.Column, "+ operator (right operand)");
-                    if (left is float || right is float) return ToFloat(left) + ToFloat(right);
-                    return ToInt(left) + ToInt(right);
+                    if (IsNumber(left) && IsNumber(right))
+                    {
+                        if (left is float || right is float) return ToFloat(left) + ToFloat(right);
+                        return ToInt(left) + ToInt(right);
+                    }
+                    return TryOperatorOverloadOrThrow(binary, TokenType.Plus, left, right);
 
                 case TokenType.Minus:
-                    RequireNumber(left, binary.Line, binary.Column, "- operator (left operand)");
-                    RequireNumber(right, binary.Line, binary.Column, "- operator (right operand)");
-                    if (left is float || right is float) return ToFloat(left) - ToFloat(right);
-                    return ToInt(left) - ToInt(right);
+                    if (IsNumber(left) && IsNumber(right))
+                    {
+                        if (left is float || right is float) return ToFloat(left) - ToFloat(right);
+                        return ToInt(left) - ToInt(right);
+                    }
+                    return TryOperatorOverloadOrThrow(binary, TokenType.Minus, left, right);
 
                 case TokenType.Asterisk:
-                    RequireNumber(left, binary.Line, binary.Column, "* operator (left operand)");
-                    RequireNumber(right, binary.Line, binary.Column, "* operator (right operand)");
-                    if (left is float || right is float) return ToFloat(left) * ToFloat(right);
-                    return ToInt(left) * ToInt(right);
+                    if (IsNumber(left) && IsNumber(right))
+                    {
+                        if (left is float || right is float) return ToFloat(left) * ToFloat(right);
+                        return ToInt(left) * ToInt(right);
+                    }
+                    return TryOperatorOverloadOrThrow(binary, TokenType.Asterisk, left, right);
 
                 case TokenType.Slash:
-                    RequireNumber(left, binary.Line, binary.Column, "/ operator (left operand)");
-                    RequireNumber(right, binary.Line, binary.Column, "/ operator (right operand)");
-                    if (left is float || right is float) return ToFloat(left) / ToFloat(right);
-                    return ToInt(left) / ToInt(right);
+                    if (IsNumber(left) && IsNumber(right))
+                    {
+                        if (left is float || right is float) return ToFloat(left) / ToFloat(right);
+                        return ToInt(left) / ToInt(right);
+                    }
+                    return TryOperatorOverloadOrThrow(binary, TokenType.Slash, left, right);
 
                 case TokenType.Percent:
                     RequireNumber(left, binary.Line, binary.Column, "% operator (left operand)");
@@ -459,6 +467,21 @@ namespace UnityUse.ScriptExecutor
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 尝试通过反射调用运算符重载，失败则抛出异常
+        /// </summary>
+        private object TryOperatorOverloadOrThrow(BinaryExpression binary, TokenType op, object left, object right)
+        {
+            var result = TryInvokeOperatorOverload(op, left, right);
+            if (result != null) return result;
+
+            var opChar = op == TokenType.Plus ? "+" : op == TokenType.Minus ? "-" : op == TokenType.Asterisk ? "*" : "/";
+            var leftName = left?.GetType().Name ?? "null";
+            var rightName = right?.GetType().Name ?? "null";
+            throw new ScriptRuntimeException(binary.Line, binary.Column,
+                $"Cannot apply operator '{opChar}' to '{leftName}' and '{rightName}'");
         }
 
         private object EvaluateUnaryExpression(UnaryExpression unary)
