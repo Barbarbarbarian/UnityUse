@@ -177,6 +177,13 @@ public static class AddonLoader
             ParseMetadataLine(line, addon);
         }
 
+        // name 和 description 都齐全才视为有效的 addon
+        if (string.IsNullOrWhiteSpace(addon.Name) ||
+            string.IsNullOrWhiteSpace(addon.Description))
+        {
+            return null;
+        }
+
         return addon;
     }
 
