@@ -46,7 +46,7 @@ namespace UnityUse.ScriptExecutor
             if (stmt.TypeName != null)
             {
                 // 显式类型声明：解析类型并记录
-                var type = ReflectionHelper.ResolveType(stmt.TypeName);
+                var type = ReflectionHelper.ResolveType(stmt.TypeName, _context.Usings);
                 if (type == null)
                 {
                     throw new ScriptRuntimeException(stmt.Line, stmt.Column,

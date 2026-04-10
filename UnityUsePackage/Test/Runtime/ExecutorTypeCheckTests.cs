@@ -181,6 +181,14 @@ namespace UnityUse.Test
         }
 
         [Test]
+        public void TypeCheck_ListToIListAllowed()
+        {
+            // List<int> implements IList (non-generic System.Collections.IList)
+            var result = _testHelper.ExecuteScript("IList list = new List<int>(); list;");
+            Assert.IsNotNull(result);
+        }
+
+        [Test]
         public void TypeCheck_UnrelatedTypesRejected()
         {
             // int is not assignable to string

@@ -26,6 +26,13 @@ namespace UnityUse.ScriptExecutor
 
             #region C# 常用泛型集合
 
+            // System.Collections (非泛型接口)
+            { "IList", "System.Collections.IList" },
+            { "ICollection", "System.Collections.ICollection" },
+            { "IEnumerable", "System.Collections.IEnumerable" },
+            { "IDictionary", "System.Collections.IDictionary" },
+            { "IEnumerator", "System.Collections.IEnumerator" },
+
             // System.Collections.Generic
             { "List", "System.Collections.Generic.List`1" },
             { "Dictionary", "System.Collections.Generic.Dictionary`2" },
