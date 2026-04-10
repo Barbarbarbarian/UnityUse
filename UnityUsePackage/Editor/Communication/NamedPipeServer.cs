@@ -88,6 +88,15 @@ namespace UnityUse.Editor
 
             _pipeStream = null;
 
+            // 等待后台任务结束，防止域重载时异步管道回调访问已卸载的托管对象
+            try
+            {
+                _connectionTask?.Wait(TimeSpan.FromSeconds(2));
+            }
+            catch { }
+
+            _connectionTask = null;
+
             Debug.Log($"{LogPrefix} NamedPipeServer stopped");
         }
 

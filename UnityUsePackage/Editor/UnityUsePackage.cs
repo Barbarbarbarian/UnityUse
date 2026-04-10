@@ -29,6 +29,10 @@ namespace UnityUse.Editor
             // 注册 Unity 关闭事件
             EditorApplication.quitting += OnQuitting;
 
+            // 注册域重载事件，确保域重载前停止管道服务器，
+            // 防止后台线程的异步管道回调在域卸载后访问已失效的托管对象
+            AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
+
             Debug.Log($"{LogPrefix} Package initialized. Pipe: {service.PipeName}");
         }
 
@@ -45,8 +49,15 @@ namespace UnityUse.Editor
             return false;
         }
 
+        private static void OnBeforeAssemblyReload()
+        {
+            Debug.Log($"{LogPrefix} Domain reloading, stopping service...");
+            UnityUseService.Instance.Stop();
+        }
+
         private static void OnQuitting()
         {
+            AssemblyReloadEvents.beforeAssemblyReload -= OnBeforeAssemblyReload;
             Debug.Log($"{LogPrefix} Unity is quitting, stopping service...");
             UnityUseService.Instance.Stop();
         }
