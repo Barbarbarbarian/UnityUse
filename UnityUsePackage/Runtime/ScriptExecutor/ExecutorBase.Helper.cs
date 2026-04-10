@@ -1,4 +1,5 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -23,9 +24,18 @@ namespace UnityUse.ScriptExecutor
             {
                 case IdentifierExpression ident:
                     // 变量赋值 - 变量必须已声明
-                    if (_context.SetVariable(ident.Name, value))
+                    if (_context.ContainsVariable(ident.Name))
                     {
-                        // 赋值成功
+                        // 显式类型声明：检查类型兼容性
+                        var declaredType = _context.GetVariableDeclaredType(ident.Name);
+                        if (declaredType != null && !IsTypeCompatible(value, declaredType))
+                        {
+                            var valueType = value?.GetType().Name ?? "null";
+                            throw new ScriptRuntimeException(ident.Line, ident.Column,
+                                $"Cannot implicitly convert '{valueType}' to '{declaredType.Name}'. " +
+                                $"Variable '{ident.Name}' was declared with explicit type.");
+                        }
+                        _context.SetVariable(ident.Name, value);
                     }
                     else if (_context.BuiltinVariables.ContainsKey(ident.Name))
                     {
@@ -222,6 +232,38 @@ namespace UnityUse.ScriptExecutor
         protected static bool IsVector(object value)
         {
             return value is Vector2 || value is Vector3 || value is Vector4;
+        }
+
+        /// <summary>
+        /// 检查值是否与声明的类型兼容
+        /// </summary>
+        private static bool IsTypeCompatible(object value, Type declaredType)
+        {
+            if (value == null)
+            {
+                // null 可以赋给引用类型
+                return !declaredType.IsValueType || Nullable.GetUnderlyingType(declaredType) != null;
+            }
+
+            var valueType = value.GetType();
+
+            // 完全匹配
+            if (valueType == declaredType)
+                return true;
+
+            // 子类 → 父类
+            if (declaredType.IsAssignableFrom(valueType))
+                return true;
+
+            // 数值宽化：int → long → float → double
+            if (declaredType == typeof(long) && valueType == typeof(int))
+                return true;
+            if (declaredType == typeof(float) && (valueType == typeof(int) || valueType == typeof(long)))
+                return true;
+            if (declaredType == typeof(double) && (valueType == typeof(int) || valueType == typeof(long) || valueType == typeof(float)))
+                return true;
+
+            return false;
         }
 
         /// <summary>

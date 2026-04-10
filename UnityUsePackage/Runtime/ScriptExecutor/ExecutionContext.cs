@@ -90,6 +90,28 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 在当前作用域声明变量（带显式类型）
+        /// </summary>
+        public void DeclareVariable(string name, object value, Type declaredType)
+        {
+            CurrentScope.Variables[name] = value;
+            CurrentScope.VariableTypes[name] = declaredType;
+        }
+
+        /// <summary>
+        /// 获取变量的声明类型（从当前作用域向上查找），未找到返回 null
+        /// </summary>
+        public Type GetVariableDeclaredType(string name)
+        {
+            foreach (var scope in ScopeStack)
+            {
+                if (scope.VariableTypes.TryGetValue(name, out var type))
+                    return type;
+            }
+            return null;
+        }
+
+        /// <summary>
         /// 设置变量值（从当前作用域向上查找）
         /// </summary>
         public bool SetVariable(string name, object value)

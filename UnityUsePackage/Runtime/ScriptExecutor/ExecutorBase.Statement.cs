@@ -43,7 +43,21 @@ namespace UnityUse.ScriptExecutor
                 value = EvaluateExpression(stmt.Initializer);
             }
 
-            _context.DeclareVariable(stmt.Name, value);
+            if (stmt.TypeName != null)
+            {
+                // 显式类型声明：解析类型并记录
+                var type = ReflectionHelper.ResolveType(stmt.TypeName);
+                if (type == null)
+                {
+                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                        $"Type not found: {stmt.TypeName}");
+                }
+                _context.DeclareVariable(stmt.Name, value, type);
+            }
+            else
+            {
+                _context.DeclareVariable(stmt.Name, value);
+            }
         }
 
         /// <summary>
