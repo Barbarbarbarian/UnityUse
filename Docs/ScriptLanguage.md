@@ -363,9 +363,42 @@ renderer.material.color = Color.red;
 | `print(message)` / `log(message)` | 输出日志到结果区 |
 | `warn(message)` / `logWarning(message)` | 输出警告日志 |
 | `error(message)` / `logError(message)` | 输出错误日志 |
+| `parseJson(jsonString)` | 解析 JSON 字符串，返回 `Dictionary`/`List`/原始值 |
 | `dump()` | 输出当前所有变量的值 + 源代码上下文，用于调试 |
 | `dump(expr)` | 输出指定表达式的值 + 源代码上下文 |
 | `dump(expr1, expr2, ...)` | 输出多个表达式的值（带变量名）+ 源代码上下文 |
+
+### parseJson
+
+解析 JSON 字符串，递归转换为 UCMD 原生类型：
+
+| JSON 类型 | UCMD 类型 |
+|-----------|-----------|
+| Object | `Dictionary<string, object>` |
+| Array | `List<object>` |
+| String | `string` |
+| Integer | `int`（或 `long`） |
+| Float | `double` |
+| Boolean | `bool` |
+| Null | `null` |
+
+```csharp
+var data = parseJson("{\"name\":\"Hero\",\"level\":10}");
+print(data.name);        // Hero（点号语法）
+print(data["level"]);     // 10（索引器语法）
+print(data.nested.key);   // 嵌套访问
+
+var arr = parseJson("[1, 2, 3]");
+print(arr[0]);            // 1
+foreach (var item in arr) { print(item); }
+
+// 与文件读取配合
+var content = System.IO.File.ReadAllText("Assets/config.json");
+var config = parseJson(content);
+print(config.someKey);
+```
+
+注意：当 JSON key 是 UCMD 关键字（如 `int`、`float`、`bool`、`null`）时，必须使用索引器语法 `data["int"]`，不能用点号语法。
 
 ## 内置 Editor 工具类
 
@@ -513,7 +546,7 @@ print(dumpResult);
 - **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
 - **网络操作**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
 - **进程操作**：`Process`, `ProcessStartInfo`
-- **反射操作**：`Assembly`, `MethodInfo`, `TypeInfo`，以及方法 `Invoke`, `InvokeMember`, `GetMethod`, `GetProperty`, `GetField`, `GetConstructor`
+- **反射操作**：`Assembly`, `MethodInfo`, `TypeInfo`（反射类型已被禁止，调用其方法会被拦截）
 - **不安全类型**：`IntPtr`, `UIntPtr`
 - **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
 - **资源操作**：`Resources.UnloadUnusedAssets`

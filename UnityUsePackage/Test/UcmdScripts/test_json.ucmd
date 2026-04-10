@@ -1,0 +1,56 @@
+// Test: JSON parsing with parseJson and JsonUtility
+// @description Tests JSON parsing capabilities in UCMD
+
+// === 1. parseJson - basic object access ===
+var jsonStr = "{\"name\":\"Test\",\"level\":5,\"nested\":{\"key\":\"value\"},\"items\":[1,2,3]}";
+var data = parseJson(jsonStr);
+print($"parseJson: name={data["name"]}");
+print($"parseJson: level={data["level"]}");
+
+// === 2. parseJson - dot access (same as anonymous objects) ===
+print($"parseJson dot: name={data.name}, level={data.level}");
+
+// === 3. parseJson - nested access ===
+var nested = data.nested;
+print($"parseJson nested: {nested["key"]}");
+print($"parseJson nested dot: {data.nested.key}");
+
+// === 4. parseJson - array access ===
+var items = data.items;
+print($"parseJson items[0]={items[0]}, items[1]={items[1]}, items[2]={items[2]}");
+print($"parseJson items chain: {data.items[0]}");
+
+// === 5. parseJson - array of objects ===
+var jsonArr = "[{\"name\":\"A\"},{\"name\":\"B\"},{\"name\":\"C\"}]";
+var arr = parseJson(jsonArr);
+print($"parseJson arr count: {arr.Count}");
+print($"parseJson arr[0].name={arr[0]["name"]}");
+print($"parseJson arr[1].name={arr[1].name}");
+
+// === 6. parseJson - foreach over array ===
+foreach (var item in arr) {
+    print($"parseJson foreach: {item.name}");
+}
+
+// === 7. parseJson - primitive types ===
+var primitives = "{\"str\":\"hello\",\"int\":42,\"float\":3.14,\"bool\":true,\"null\":null}";
+var p = parseJson(primitives);
+print($"parseJson str={p.str}, int={p["int"]}, float={p["float"]}, bool={p["bool"]}, null={p["null"]}");
+
+// === 8. parseJson - mixed with file read ===
+// (requires a JSON file in the project to test)
+// var fileContent = System.IO.File.ReadAllText("Assets/test.json");
+// var fileData = parseJson(fileContent);
+// print(fileData.someKey);
+
+// === 9. JsonUtility - deserialize to known [Serializable] class ===
+var jsonPlayer = "{\"name\":\"Hero\",\"level\":10,\"health\":99.5,\"isActive\":true,\"position\":{\"x\":1,\"y\":2,\"z\":3},\"inventory\":[\"Sword\",\"Shield\"]}";
+var player = UnityEngine.JsonUtility.FromJson<UnityUse.Test.Dummies.JsonPlayerData>(jsonPlayer);
+print($"JsonUtility: name={player.name}, level={player.level}, health={player.health}");
+print($"JsonUtility: pos=({player.position.x}, {player.position.y}, {player.position.z})");
+
+// === 10. JsonUtility - serialize back ===
+var reSerialized = UnityEngine.JsonUtility.ToJson(player, true);
+print($"JsonUtility re-serialized length: {reSerialized.Length}");
+
+print("All JSON tests completed.");

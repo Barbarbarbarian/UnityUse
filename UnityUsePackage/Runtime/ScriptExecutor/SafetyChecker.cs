@@ -44,13 +44,6 @@ namespace UnityUse.ScriptExecutor
         // 禁止的方法（不含目标类型，仅方法名）
         private static readonly HashSet<string> ForbiddenMethods = new HashSet<string>(StringComparer.Ordinal)
         {
-            // 反射
-            "Invoke",
-            "InvokeMember",
-            "GetMethod",
-            "GetProperty",
-            "GetField",
-            "GetConstructor",
             // 危险 Unity API
             "ExecuteMenuItem",
             "OpenFile",

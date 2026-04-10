@@ -141,7 +141,7 @@ UCMD 出于安全考虑，禁止部分操作：
 | 文件流操作 | `FileStream`, `StreamReader/Writer`, `BinaryReader/Writer` 等 |
 | 网络操作 | `HttpClient`, `WebClient`, `Socket` 等 |
 | 进程操作 | `Process.Start`, `Process.Kill` 等 |
-| 反射操作 | `Assembly.Load`, `Type.GetType` 动态加载 |
+| 反射操作 | `Assembly`, `MethodInfo`, `TypeInfo` 等反射类型被禁止 |
 
 `System.IO.File`/`Directory` 的只读白名单方法已开放（路径限于工程目录），详见第 13 节。
 
@@ -217,9 +217,9 @@ if (go) { }
 
 ---
 
-## 8. UCMD 内置全局函数（LLM 兼容性）
+## 8. UCMD 内置全局函数（LLM 兼容性, 行为增强）
 
-UCMD 提供了几个内置全局函数，不属于 C# 或 Unity API。其中 `print`/`log`/`warn`/`error` 主要兼容 LLM 常见输出模式，`dump` 为调试扩展：
+UCMD 提供了几个内置全局函数，不属于 C# 或 Unity API。其中 `print`/`log`/`warn`/`error` 主要兼容 LLM 常见输出模式，`dump` 为调试扩展，`parseJson` 为数据解析：
 
 ```ucmd
 print("Hello");          // 输出到控制台和脚本结果
@@ -228,6 +228,7 @@ warn("Warning!");        // 输出警告（前缀 [Warning]）
 logWarning("Warning!");  // warn 的别名
 error("Error!");         // 输出错误（前缀 [Error]）
 logError("Error!");      // error 的别名
+parseJson(jsonString);   // 解析 JSON，返回 Dictionary/List/原始值
 dump();                  // 输出所有变量名和值
 dump(expr);              // 输出指定表达式的值 + 调用处的代码上下文
 dump(a, b, c);           // 输出多个值（带变量名）+ 代码上下文
@@ -241,16 +242,8 @@ dump(a, b, c);           // 输出多个值（带变量名）+ 代码上下文
 | `log(msg)` | ✅ 全局函数 | ❌ 不存在 |
 | `warn(msg)` / `logWarning(msg)` | ✅ 全局函数 | ❌ 需 `Debug.LogWarning()` |
 | `error(msg)` / `logError(msg)` | ✅ 全局函数 | ❌ 需 `Debug.LogError()` |
+| `parseJson(json)` | ✅ 全局函数，返回 `Dictionary`/`List` | ❌ 不存在（需 `JsonSerializer`/`JObject.Parse`） |
 | `dump()` | ✅ 输出所有变量 | ❌ 不存在 |
-
-**C# 最佳实践**：
-```csharp
-Debug.Log("Hello");
-Debug.LogWarning("Warning!");
-Debug.LogError("Error!");
-// 没有等效的 dump() 功能
-// 可用 DebugUtils.Dump(obj) 做深度对象转储
-```
 
 ---
 

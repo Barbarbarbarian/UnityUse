@@ -350,6 +350,9 @@ namespace UnityUse.ScriptExecutor
 
                 case "dump":
                     return DumpVariables(context, args, argNames);
+
+                case "parseJson":
+                    return ParseJson(args);
             }
 
             return MethodNotHandled;
@@ -440,6 +443,70 @@ namespace UnityUse.ScriptExecutor
 
             return method.Invoke(null, args);
         }
+
+        #region JSON 解析
+
+        private static object ParseJson(object[] args)
+        {
+            if (args == null || args.Length == 0 || !(args[0] is string json))
+            {
+                throw new ScriptRuntimeException("parseJson requires a string argument");
+            }
+
+            var token = Newtonsoft.Json.Linq.JToken.Parse(json);
+            return ConvertJToken(token);
+        }
+
+        private static object ConvertJToken(Newtonsoft.Json.Linq.JToken token)
+        {
+            switch (token.Type)
+            {
+                case Newtonsoft.Json.Linq.JTokenType.Object:
+                {
+                    var obj = token as Newtonsoft.Json.Linq.JObject;
+                    var dict = new Dictionary<string, object>(obj.Count, StringComparer.Ordinal);
+                    foreach (var prop in obj.Properties())
+                    {
+                        dict[prop.Name] = ConvertJToken(prop.Value);
+                    }
+                    return dict;
+                }
+
+                case Newtonsoft.Json.Linq.JTokenType.Array:
+                {
+                    var arr = token as Newtonsoft.Json.Linq.JArray;
+                    var list = new List<object>(arr.Count);
+                    foreach (var item in arr)
+                    {
+                        list.Add(ConvertJToken(item));
+                    }
+                    return list;
+                }
+
+                case Newtonsoft.Json.Linq.JTokenType.String:
+                    return token.ToObject<string>();
+
+                case Newtonsoft.Json.Linq.JTokenType.Integer:
+                    var longVal = token.ToObject<long>();
+                    if (longVal >= int.MinValue && longVal <= int.MaxValue)
+                        return (int)longVal;
+                    return longVal;
+
+                case Newtonsoft.Json.Linq.JTokenType.Float:
+                    return token.ToObject<double>();
+
+                case Newtonsoft.Json.Linq.JTokenType.Boolean:
+                    return token.ToObject<bool>();
+
+                case Newtonsoft.Json.Linq.JTokenType.Null:
+                    return null;
+
+                default:
+                    return token.ToObject<object>();
+            }
+        }
+
+        #endregion
 
         #region System.IO 只读白名单验证
 

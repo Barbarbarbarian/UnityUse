@@ -539,6 +539,7 @@ while (count > 0) {
 | `dump()` | 输出所有变量（用户变量 + 内置变量） |
 | `dump(expr1, expr2, ...)` | 输出指定表达式的值，并显示调用处的源代码上下文（前后各 2 行）。支持多个参数 |
 | `print(expr)` / `log(expr)` | 输出文本 |
+| `parseJson(jsonString)` | 解析 JSON 字符串，返回 `Dictionary`/`List`/原始值。Object → `Dictionary<string, object>`，Array → `List<object>`，String/Integer/Float/Boolean/Null → 对应原生类型 |
 
 > **调试技巧**：脚本报错或结果不如预期时，在关键位置插入 `dump(变量名)` 查看程序状态。
 
@@ -667,7 +668,7 @@ Destroy(cube);
 - **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
 - **网络**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
 - **进程**：`Process`, `ProcessStartInfo`
-- **反射**：`Assembly`, `MethodInfo`, `TypeInfo`，以及方法 `Invoke`, `InvokeMember`, `GetMethod`, `GetProperty`, `GetField`, `GetConstructor`
+- **反射**：`Assembly`, `MethodInfo`, `TypeInfo`（反射类型已被禁止，调用其方法会被拦截）
 - **不安全类型**：`IntPtr`, `UIntPtr`
 - **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
 
