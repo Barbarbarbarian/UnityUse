@@ -193,9 +193,10 @@ foreach ($TargetPlatform in $Platforms) {
     New-Item -ItemType Directory -Path (Split-Path $CliSkillFile -Parent) -Force | Out-Null
     Copy-Item -Path $CliSkillFile -Destination (Join-Path $PlatformDir "unity_use_cli_skill/SKILL.md") -Force
 
-    # 4. Copy ScriptLanguage.md to CLI references
+    # 4. Copy ScriptLanguage.md and CSharpCompatibility.md to CLI references
     New-Item -ItemType Directory -Path $CliReferencesDir -Force | Out-Null
     Copy-Item -Path $ScriptLanguageFile -Destination (Join-Path $CliReferencesDir "ScriptLanguage.md") -Force
+    Copy-Item -Path $CSharpCompatibilityFile -Destination (Join-Path $CliReferencesDir "CSharpCompatibility.md") -Force
 
     # 5. Copy Unity Package
     Copy-Directory -Source $UnityPackageDir -Destination $PackageDir
