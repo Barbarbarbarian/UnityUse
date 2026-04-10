@@ -275,10 +275,13 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 | 版本控制 | Git CLI 或其他 MCP |
 
 **脚本中禁止的操作：**
-- 文件系统访问（`File.*`, `Directory.*`）
+- 文件流访问（`FileStream`, `StreamReader/Writer` 等）
 - 网络操作（`HttpClient`, `Socket`）
 - 进程操作（`Process.*`）
 - 反射操作（`Reflection.*`）
+
+**脚本中有限允许的操作：**
+- `System.IO.File`/`Directory` 只读白名单方法（路径限于工程目录），详见决策记录
 
 ---
 
@@ -508,6 +511,24 @@ go.GetComponent(Rigidbody);
 go.AddComponent("BoxCollider");
 go.GetComponentInChildren("Collider", true);
 ```
+
+### 2026-04-10: 有限开放 System.IO 只读能力
+
+**问题：** 配置 Unity 时经常需要读取配置文件（如 `ProjectSettings/*.asset`、JSON 配置、Shader 源码等），但 SafetyChecker 完全禁止 `System.IO.File`/`Directory`，导致脚本无法完成这类常见任务。
+
+**决策：** 从 SafetyChecker 移除 `System.IO.File`/`Directory` 的禁令，改为运行时白名单拦截，仅允许只读方法且路径限于工程目录。
+
+**理由：**
+- 只读操作潜在危害有限，不会修改文件或系统状态
+- 配置 Unity 时读取项目文件是高频需求
+- 通过路径沙箱（限制在工程目录内）进一步缓解安全风险
+- LLM Agent 和用户可直接使用 `System.IO.File.ReadAllText(...)` 等 API，无需学习新的工具类
+
+**实现：**
+- SafetyChecker 不再拦截 `File`/`Directory` 类型（流类型仍被禁止）
+- `BuiltinFunctions.InvokeStaticMethod` 在运行时检查方法白名单
+- 白名单：File 9 个方法 + Directory 7 个方法，其余一律拒绝
+- 相对路径按工程根目录（`Assets`/`Packages` 的上级目录）解析，`..` 越界拒绝
 
 ---
 

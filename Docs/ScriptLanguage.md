@@ -24,7 +24,7 @@ UCMD 脚本语言的核心设计理念为：
 ### 优势
 
 - **C# 兼容语法**：无需学习新语言，LLM 生成方便，与 Unity C# 代码互通
-- **安全沙箱**：禁止危险操作（文件、网络、进程等），不会破坏项目
+- **安全沙箱**：禁止危险操作（网络、进程等），文件系统仅允许工程目录内的只读访问
 - **批量执行**：一次调用可完成多个操作，效率高
 - **可复用**：脚本即代码，可保存为 Addon 复用
 - **可调试**：可在 [Script Debugger](ScriptDebugger.md) 中手动运行和调试。系统已拥有基础的调试设施（一次检查多个错误、报错时展示上下文、单步执行、变量监视和行高亮。）
@@ -510,13 +510,25 @@ print(dumpResult);
 
 出于安全考虑，以下操作被禁止：
 
-- **文件系统**：`File`, `Directory`, `FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
+- **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
 - **网络操作**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
 - **进程操作**：`Process`, `ProcessStartInfo`
 - **反射操作**：`Assembly`, `MethodInfo`, `TypeInfo`，以及方法 `Invoke`, `InvokeMember`, `GetMethod`, `GetProperty`, `GetField`, `GetConstructor`
 - **不安全类型**：`IntPtr`, `UIntPtr`
 - **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
 - **资源操作**：`Resources.UnloadUnusedAssets`
+
+### 文件系统只读白名单
+
+`System.IO.File` 和 `System.IO.Directory` 的以下只读方法已开放，路径限制在工程目录（`Assets`/`Packages` 的上级目录）及其子目录内：
+
+**File 允许的方法：**
+`ReadAllText`, `ReadAllLines`, `ReadAllBytes`, `ReadLines`, `Exists`, `GetAttributes`, `GetCreationTime`, `GetLastWriteTime`, `GetLastAccessTime`
+
+**Directory 允许的方法：**
+`Exists`, `GetFiles`, `GetDirectories`, `EnumerateFiles`, `EnumerateDirectories`, `GetParent`, `GetFileSystemEntries`
+
+白名单之外的方法（包括 Async 版本、写操作、流操作等）一律拒绝。
 
 ## 执行限制
 

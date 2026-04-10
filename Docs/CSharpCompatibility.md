@@ -138,12 +138,14 @@ UCMD 出于安全考虑，禁止部分操作：
 
 | 禁止的操作 | 说明 |
 |------------|------|
-| 文件读写 | `File.*`, `StreamReader/Writer` 等 |
+| 文件流操作 | `FileStream`, `StreamReader/Writer`, `BinaryReader/Writer` 等 |
 | 网络操作 | `HttpClient`, `WebClient`, `Socket` 等 |
 | 进程操作 | `Process.Start`, `Process.Kill` 等 |
 | 反射操作 | `Assembly.Load`, `Type.GetType` 动态加载 |
 
-**C# 最佳实践**：这些操作在 C# 中可用，但 UCMD 脚本中会被 `SafetyChecker` 拒绝。
+`System.IO.File`/`Directory` 的只读白名单方法已开放（路径限于工程目录），详见第 13 节。
+
+**C# 最佳实践**：这些操作在 C# 中可用，但 UCMD 脚本中会被 `SafetyChecker` 或运行时检查拒绝。
 
 ---
 
@@ -426,4 +428,52 @@ this.transform.position = new Vector3(0, 5, 0);
 // 编辑器脚本中
 var go = Selection.activeGameObject;
 go.transform.position = new Vector3(0, 5, 0);
+```
+
+---
+
+## 13. System.IO 文件系统只读限制（有意限制）
+
+UCMD 有限开放了 `System.IO.File` 和 `System.IO.Directory` 的只读方法，但有以下限制：
+
+### 白名单方法
+
+仅以下方法被允许，其他方法（包括 Async 版本、写操作等）一律拒绝：
+
+| 类型 | 允许的方法 |
+|------|-----------|
+| `File` | `ReadAllText`, `ReadAllLines`, `ReadAllBytes`, `ReadLines`, `Exists`, `GetAttributes`, `GetCreationTime`, `GetLastWriteTime`, `GetLastAccessTime` |
+| `Directory` | `Exists`, `GetFiles`, `GetDirectories`, `EnumerateFiles`, `EnumerateDirectories`, `GetParent`, `GetFileSystemEntries` |
+
+### 路径限制
+
+所有路径必须在工程目录（`Assets`/`Packages` 的上级目录）及其子目录内：
+
+```ucmd
+// ✅ 正确：相对路径，在工程目录内
+System.IO.File.ReadAllText("Assets/test.txt");
+System.IO.Directory.GetFiles("Assets/Scripts");
+
+// ❌ 错误：路径越界
+System.IO.File.ReadAllText("../../etc/passwd");
+```
+
+### 流类型仍被禁止
+
+`FileStream`、`StreamReader`、`StreamWriter`、`BinaryReader`、`BinaryWriter` 仍被 `SafetyChecker` 拦截。
+
+**差异说明**：
+
+| 特性 | UCMD | C# |
+|------|------|-----|
+| `File.ReadAllText(...)` | ✅ 白名单方法，路径受限 | ✅ 无限制 |
+| `File.WriteAllText(...)` | ❌ 不在白名单 | ✅ 允许 |
+| `File.ReadAllTextAsync(...)` | ❌ 不在白名单 | ✅ 允许 |
+| `new FileStream(...)` | ❌ SafetyChecker 拦截 | ✅ 允许 |
+
+**C# 最佳实践**：
+```csharp
+// C# 中 System.IO 无限制
+var content = System.IO.File.ReadAllText("Assets/test.txt");
+System.IO.File.WriteAllText("output.txt", "data");  // UCMD 中不允许
 ```

@@ -415,6 +415,11 @@ namespace UnityUse.ScriptExecutor
                     break;
 #endif
                 default:
+                    // System.IO 只读白名单拦截
+                    if (type.Namespace == "System.IO" && (type.Name == "File" || type.Name == "Directory"))
+                    {
+                        ValidateIoOperation(type.Name, methodName, args);
+                    }
                     result = MethodNotHandled;
                     break;
             }
@@ -435,5 +440,99 @@ namespace UnityUse.ScriptExecutor
 
             return method.Invoke(null, args);
         }
+
+        #region System.IO 只读白名单验证
+
+        private static readonly HashSet<string> AllowedFileMethods = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "ReadAllText", "ReadAllLines", "ReadAllBytes", "ReadLines", "Exists",
+            "GetAttributes", "GetCreationTime", "GetLastWriteTime", "GetLastAccessTime"
+        };
+
+        private static readonly HashSet<string> AllowedDirectoryMethods = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "Exists", "GetFiles", "GetDirectories", "EnumerateFiles", "EnumerateDirectories",
+            "GetParent", "GetFileSystemEntries"
+        };
+
+        private static void ValidateIoOperation(string typeName, string methodName, object[] args)
+        {
+            var allowed = typeName == "File" ? AllowedFileMethods : AllowedDirectoryMethods;
+            if (!allowed.Contains(methodName))
+            {
+                throw new ScriptRuntimeException(
+                    $"Method '{typeName}.{methodName}' is not allowed. Only read-only methods are permitted.");
+            }
+
+            // 从参数中提取路径（第一个 string 参数）
+            string path = null;
+            if (args != null)
+            {
+                foreach (var arg in args)
+                {
+                    if (arg is string s)
+                    {
+                        path = s;
+                        break;
+                    }
+                }
+            }
+
+            if (path != null)
+            {
+                ValidateProjectPath(path);
+            }
+        }
+
+        private static void ValidateProjectPath(string path)
+        {
+            var fullPath = ResolveProjectPath(path);
+            if (fullPath == null)
+                return;
+
+            var projectRoot = GetProjectRoot();
+            if (projectRoot == null)
+            {
+                throw new ScriptRuntimeException("Cannot determine project root directory.");
+            }
+
+            // 大小写不敏感比较（Windows/macOS）
+            if (!fullPath.StartsWith(projectRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ScriptRuntimeException(
+                    $"Path '{path}' is outside the project directory. File access is restricted to the project directory.");
+            }
+        }
+
+        private static string ResolveProjectPath(string path)
+        {
+            try
+            {
+                var projectRoot = GetProjectRoot();
+                if (projectRoot == null)
+                    return null;
+
+                // 相对路径按工程根目录解析
+                if (!System.IO.Path.IsPathRooted(path))
+                {
+                    path = System.IO.Path.Combine(projectRoot, path);
+                }
+
+                // 消除 .. 和 .
+                return System.IO.Path.GetFullPath(path);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string GetProjectRoot()
+        {
+            // Application.dataPath 指向 Assets 目录，取其上级即为工程根目录
+            return System.IO.Directory.GetParent(UnityEngine.Application.dataPath)?.FullName;
+        }
+
+        #endregion
     }
 }

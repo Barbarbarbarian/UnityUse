@@ -17,9 +17,7 @@ namespace UnityUse.ScriptExecutor
         // 禁止的类型（完整名称）
         private static readonly HashSet<string> ForbiddenTypes = new HashSet<string>(StringComparer.Ordinal)
         {
-            // 文件操作
-            "System.IO.File",
-            "System.IO.Directory",
+            // 文件操作（流类型，难以验证只读）
             "System.IO.FileStream",
             "System.IO.StreamReader",
             "System.IO.StreamWriter",

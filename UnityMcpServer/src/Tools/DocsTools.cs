@@ -143,7 +143,7 @@ rb.useGravity = true;
 1. **自动连接**：工具会自动连接到已配对的 Unity 实例
 2. **项目名变化**：如果 Unity 项目名称变化，需要重新调用 `pair()` 配对
 3. **脚本路径**：支持绝对路径和相对于项目根目录的路径
-4. **安全限制**：脚本不能访问文件系统、网络、进程等危险操作
+4. **安全限制**：`System.IO.File` 和 `System.IO.Directory` 的只读方法已开放（路径限于工程目录），仍禁止网络、进程等危险操作
 5. **主线程执行**：所有操作都在 Unity 主线程执行，不会阻塞编辑器
 6. **版本控制**：建议在 `.gitignore` 中添加 `.unityuse/` 目录，配对配置是本地环境特定的
 
@@ -303,7 +303,7 @@ return player;
 
 ## 不支持
 
-函数定义、Lambda、类定义、try-catch。禁止文件/网络/进程操作。不可直接使用 System.Reflection，但可通过PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。
+函数定义、Lambda、类定义、try-catch。`System.IO.File`/`Directory` 仅允许只读白名单方法（路径限于工程目录），仍禁止网络/进程操作。不可直接使用 System.Reflection，但可通过PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。
 
 ## 章节索引
 
@@ -664,12 +664,27 @@ Destroy(cube);
 
 以下操作被禁止：
 
-- **文件系统**：`File`, `Directory`, `FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
+- **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
 - **网络**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
 - **进程**：`Process`, `ProcessStartInfo`
 - **反射**：`Assembly`, `MethodInfo`, `TypeInfo`，以及方法 `Invoke`, `InvokeMember`, `GetMethod`, `GetProperty`, `GetField`, `GetConstructor`
 - **不安全类型**：`IntPtr`, `UIntPtr`
 - **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
+
+### 文件系统只读白名单
+
+`System.IO.File` 和 `System.IO.Directory` 的以下只读方法已开放，路径限制在工程目录内：
+
+**File 允许的方法：**
+`ReadAllText`, `ReadAllLines`, `ReadAllBytes`, `ReadLines`, `Exists`, `GetAttributes`, `GetCreationTime`, `GetLastWriteTime`, `GetLastAccessTime`
+
+**Directory 允许的方法：**
+`Exists`, `GetFiles`, `GetDirectories`, `EnumerateFiles`, `EnumerateDirectories`, `GetParent`, `GetFileSystemEntries`
+
+**路径规则：**
+- 相对路径按工程根目录（`Assets`/`Packages` 的上级目录）解析
+- 绝对路径必须以工程根目录为前缀
+- 路径中 `..` 会被解析，越界访问会被拒绝
 
 ### 语言限制
 
