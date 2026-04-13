@@ -708,9 +708,9 @@ Destroy(cube);
     private static string GetAddonSection()
     {
         return @"
-## Addon 文件格式
+## 插件（Addon）文件格式
 
-Addon 使用 `.ucmd` 扩展名，可在文件开头添加元数据注释。
+Addon 也是标准的 UCMD 脚本。它以 `.ucmd` 扩展名，但需在文件开头添加元数据注释以被 UnityUse 正确识别。
 
 ### 文件结构
 ```ucmd
