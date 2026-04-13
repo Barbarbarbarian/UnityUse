@@ -322,10 +322,6 @@ namespace UnityUse.Editor
                     var err = Marshal.GetLastWin32Error();
                     Debug.LogWarning($"{LogPrefix} SetHandleNonInheritable failed, handle={handle}, win32 error={err}");
                 }
-                else
-                {
-                    Debug.Log($"{LogPrefix} SetHandleNonInheritable succeeded, handle={handle}");
-                }
             }
             catch (Exception ex)
             {
