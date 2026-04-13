@@ -362,7 +362,11 @@ namespace UnityUse.Editor {
 
 				case SerializedPropertyType.Generic:
 				case SerializedPropertyType.ManagedReference:
+#if UNITY_2022_1_OR_NEWER
 					property.boxedValue = value;
+#else
+					SetBoxedValueFallback(property, value);
+#endif
 					return true;
 
 				case SerializedPropertyType.Gradient:
@@ -402,9 +406,92 @@ namespace UnityUse.Editor {
 				SerializedPropertyType.Vector2Int => property.vector2IntValue,
 				SerializedPropertyType.Vector3Int => property.vector3IntValue,
 				SerializedPropertyType.BoundsInt => property.boundsIntValue,
-				_ => property.boxedValue
+				_ =>
+#if UNITY_2022_1_OR_NEWER
+					property.boxedValue
+#else
+					GetBoxedValueFallback(property)
+#endif
 			};
 		}
+	
+
+#if !UNITY_2022_1_OR_NEWER
+		/// <summary>
+		/// Unity 2021 下替代 boxedValue 的反射读取。
+		/// </summary>
+		private static object GetBoxedValueFallback(SerializedProperty property)
+		{
+			if (TryResolveFieldOwner(property, out var owner, out var field))
+				return field?.GetValue(owner);
+			return null;
+		}
+
+		/// <summary>
+		/// Unity 2021 下替代 boxedValue 的反射写入。
+		/// </summary>
+		private static void SetBoxedValueFallback(SerializedProperty property, object value)
+		{
+			if (TryResolveFieldOwner(property, out var owner, out var field))
+			{
+				field?.SetValue(owner, value);
+				property.serializedObject.Update();
+			}
+		}
+
+		private static readonly System.Reflection.BindingFlags FieldFlags =
+			System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+
+		/// <summary>
+		/// 解析 propertyPath，找到持有该字段的父对象和 FieldInfo。
+		/// 支持嵌套路径（如 "config.difficulty"）和数组路径（如 "items.Array.data[0]"）。
+		/// </summary>
+		private static bool TryResolveFieldOwner(SerializedProperty property, out object owner, out System.Reflection.FieldInfo field)
+		{
+			owner = null;
+			field = null;
+
+			var target = property.serializedObject.targetObject;
+			var segments = property.propertyPath.Split('.');
+			object current = target;
+
+			for (int i = 0; i < segments.Length; i++)
+			{
+				var segment = segments[i];
+
+				// 处理数组元素路径：Array.data[index]
+				if (segment == "Array" && i + 2 < segments.Length && segments[i + 1] == "data")
+				{
+					var match = System.Text.RegularExpressions.Regex.Match(segments[i + 2], @"\[(\d+)\]");
+					if (!match.Success) return false;
+
+					var index = int.Parse(match.Groups[1].Value);
+					if (current is System.Collections.IList list && index < list.Count)
+					{
+						current = list[index];
+						i += 2;
+						continue;
+					}
+					return false;
+				}
+
+				if (i == segments.Length - 1)
+				{
+					// 最后一段 — 目标字段
+					field = current?.GetType().GetField(segment, FieldFlags);
+					owner = current;
+					return field != null;
+				}
+
+				// 中间段 — 导航到嵌套对象
+				var f = current?.GetType().GetField(segment, FieldFlags);
+				current = f?.GetValue(current);
+				if (current == null) return false;
+			}
+
+			return false;
+		}
+#endif
 	}
 }
 #endif
