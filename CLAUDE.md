@@ -135,26 +135,11 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Object/array literals can span multiple lines
 - Property access on Unity objects uses SerializedObject for Undo support
 
-## Plan Documentation Maintenance
-
-**重要规则：每次提交前均需保证文档与代码同步。**
-
-When starting work on a plan item and after completing it, update the corresponding checkboxes in the plan documents:
-
-- [PLAN.md](PLAN.md) - Main implementation plan
-- [UnityUsePackage/PLAN.md](UnityUsePackage/PLAN.md) - Unity Package tasks
-- [UnityMcpServer/PLAN.md](UnityMcpServer/PLAN.md) - MCP Server tasks
-
-Mark items as:
-- `[ ]` - Not started
-- `[x]` - Completed
-
 ## Documentation
 
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
 - [Tools](Docs/Tools.md) - Available MCP tools
 - [Script Language](Docs/ScriptLanguage.md) - Script syntax reference
-- [Implementation Plan](PLAN.md) - Progress tracking
 - [MCP Server Design](UnityMcpServer/src/Docs/DESIGN.md)
 - [Editor Package Design](UnityUsePackage/Docs/DESIGN.md)
 - [CLI Design](UnityUseCli/src/DESIGN.md) - CLI tool design and usage
