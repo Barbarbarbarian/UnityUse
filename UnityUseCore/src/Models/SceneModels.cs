@@ -8,6 +8,7 @@ public class LsParameters
     public string? Path { get; set; }
     public int Depth { get; set; } = 1;
     public bool IncludeInactive { get; set; } = true;
+    public string? AssetPath { get; set; }
 }
 
 /// <summary>

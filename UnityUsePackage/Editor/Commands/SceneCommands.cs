@@ -21,10 +21,11 @@ namespace UnityUse.Editor.Commands
             var path = "/";
             var depth = 1;
             var includeInactive = true;
+            LhParams? parsed = null;
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
-                var parsed = JsonConvert.DeserializeObject<LhParams>(parametersJson);
+                parsed = JsonConvert.DeserializeObject<LhParams>(parametersJson);
                 if (parsed != null)
                 {
                     if (!string.IsNullOrEmpty(parsed.path)) path = parsed.path;
@@ -34,6 +35,20 @@ namespace UnityUse.Editor.Commands
             }
 
             var result = new HierarchyListResult { path = path };
+
+            // asset_path 分支：加载 Prefab 并列举其子物体层级
+            if (!string.IsNullOrEmpty(parsed?.asset_path))
+            {
+                var asset = AssetDatabase.LoadMainAssetAtPath(parsed.asset_path);
+                if (asset == null)
+                    throw new Exception($"Asset not found at path: {parsed.asset_path}");
+                if (asset is not GameObject prefabGo)
+                    throw new Exception($"Not a Prefab (GameObject): {asset.GetType().Name}. asset_path only supports Prefab.");
+                var rootInfo = GetObjectInfo(prefabGo, 0, true);
+                rootInfo.children = ListChildren(prefabGo.transform, depth, includeInactive);
+                result.children = new List<GameObjectInfo> { rootInfo };
+                return result;
+            }
 
             if (path == "/")
             {
@@ -431,6 +446,7 @@ namespace UnityUse.Editor.Commands
         public string path = "/";
         public int depth = 1;
         public bool include_inactive = true;
+        public string asset_path = null;
     }
 
     [Serializable]

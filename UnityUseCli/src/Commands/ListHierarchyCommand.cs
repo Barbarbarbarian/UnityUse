@@ -12,20 +12,22 @@ public class ListHierarchyCommand : UnityCommandBase
         name: "list_hierarchy",
         alias: "lh",
         description: "List scene hierarchy",
-        usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|false] [--show-id]",
+        usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|false] [--asset=PATH] [--show-id]",
         detailDescription: @"List scene hierarchy as a tree structure.
 
 Parameters:
 - path: Root object path (optional, default '/' for root-level objects)
 - depth: Depth of traverse (optional, default 1)
 - include-inactive: Include inactive objects (optional, default true)
+- --asset=PATH: Prefab asset path (e.g. Assets/Prefabs/Player.prefab)
 - --show-id: Show InstanceId for each object (optional)
 
 Examples:
 - list_hierarchy                    # List root objects (depth 1)
 - list_hierarchy --depth=3           # List 3 levels deep
 - list_hierarchy --show-id           # List with InstanceId displayed
-- list_hierarchy FPS_Controller      # List children of FPS_Controller",
+- list_hierarchy FPS_Controller      # List children of FPS_Controller
+- list_hierarchy --asset=Assets/Prefabs/Player.prefab  # List Prefab hierarchy",
         validator: args => true,
         action: ExecuteListHierarchy)
     {
@@ -37,6 +39,7 @@ Examples:
         var depth = 1;
         var includeInactive = true;
         var showId = false;
+        string? assetPath = null;
 
         // Parse arguments
         for (int i = 0; i < args.Length; i++)
@@ -61,16 +64,20 @@ Examples:
             {
                 showId = true;
             }
+            else if (arg.StartsWith("--asset="))
+            {
+                assetPath = arg.Substring(8);
+            }
             else if (!arg.StartsWith("--"))
             {
                 path = arg;
             }
         }
 
-        ExecuteAsync(path, depth, includeInactive, showId).Wait();
+        ExecuteAsync(path, depth, includeInactive, showId, assetPath).Wait();
     }
 
-    private static async Task ExecuteAsync(string? path, int depth, bool includeInactive, bool showId)
+    private static async Task ExecuteAsync(string? path, int depth, bool includeInactive, bool showId, string? assetPath)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -78,7 +85,8 @@ Examples:
             {
                 Path = path,
                 Depth = depth,
-                IncludeInactive = includeInactive
+                IncludeInactive = includeInactive,
+                AssetPath = assetPath
             };
 
             var response = await connection.SendCommandAsync("list_hierarchy", parameters);
@@ -88,11 +96,11 @@ Examples:
                 return;
             }
 
-            PrintHierarchy(response, showId);
+            PrintHierarchy(response, showId, isAssetQuery: !string.IsNullOrEmpty(assetPath));
         });
     }
 
-    private static void PrintHierarchy(string jsonStr, bool showId)
+    private static void PrintHierarchy(string jsonStr, bool showId, bool isAssetQuery)
     {
         try
         {
@@ -106,9 +114,17 @@ Examples:
                 children.ValueKind == JsonValueKind.Array)
             {
                 var childList = children.EnumerateArray().ToList();
-                for (int i = 0; i < childList.Count; i++)
+                if (isAssetQuery && childList.Count == 1)
                 {
-                    PrintObject(childList[i], "", i == childList.Count - 1, showId);
+                    // Asset query: print root item without tree prefix, then its children
+                    PrintObject(childList[0], "", true, showId, isRoot: true);
+                }
+                else
+                {
+                    for (int i = 0; i < childList.Count; i++)
+                    {
+                        PrintObject(childList[i], "", i == childList.Count - 1, showId);
+                    }
                 }
             }
             else
@@ -124,7 +140,7 @@ Examples:
         }
     }
 
-    private static void PrintObject(JsonElement obj, string prefix, bool isLast, bool showId)
+    private static void PrintObject(JsonElement obj, string prefix, bool isLast, bool showId, bool isRoot = false)
     {
         var name = obj.GetProperty("name").GetString() ?? "?";
         var instanceId = obj.TryGetProperty("instance_id", out var idProp) ? idProp.GetInt32() : 0;
@@ -151,8 +167,8 @@ Examples:
         // InstanceId display (only when --show-id is specified)
         var idDisplay = showId && instanceId != 0 ? $" [id:{instanceId}]" : "";
 
-        // Tree connector
-        var connector = isLast ? "└── " : "├── ";
+        // Tree connector (root item in asset query has no prefix)
+        var connector = isRoot ? "" : (isLast ? "└── " : "├── ");
 
         // Print current line
         Console.WriteLine($"{prefix}{connector}{name}{idDisplay}{status}{compList}");
@@ -160,7 +176,7 @@ Examples:
         // Print children or child count placeholder
         if (childCount > 0)
         {
-            var childPrefix = prefix + (isLast ? "    " : "│   ");
+            var childPrefix = isRoot ? "" : prefix + (isLast ? "    " : "│   ");
 
             if (obj.TryGetProperty("children", out var children) &&
                 children.ValueKind == JsonValueKind.Array &&

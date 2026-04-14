@@ -120,7 +120,7 @@ pair(pipe_name: "unity_use_myproject")
 
 ### list_hierarchy
 
-列举指定层级下的场景物体。
+列举指定层级下的场景物体。支持已加载场景和 Prefab 资产。
 
 #### 参数
 
@@ -129,6 +129,7 @@ pair(pipe_name: "unity_use_myproject")
 | `path` | string | 否 | 场景物体路径。默认为 `/`（根级别） |
 | `depth` | int | 否 | 递归深度。默认为 1，-1 表示不限制 |
 | `include_inactive` | bool | 否 | 是否包含非活动物体。默认为 true |
+| `asset_path` | string | 否 | Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。指定后加载 Prefab 并列举其子物体层级 |
 
 #### 返回
 
@@ -154,6 +155,13 @@ pair(pipe_name: "unity_use_myproject")
 }
 ```
 
+#### 错误
+
+| 错误 | 说明 |
+|------|------|
+| `Asset not found` | 指定 asset_path 的资产不存在 |
+| `Not a Prefab` | asset_path 指向的不是 Prefab |
+
 #### 示例
 
 ```
@@ -165,6 +173,12 @@ list_hierarchy(path: "Canvas")
 
 // 递归列举所有层级
 list_hierarchy(path: "", depth: -1)
+
+// 列举 Prefab 的子物体层级
+list_hierarchy(asset_path: "Assets/Prefabs/Player.prefab")
+
+// 递归列举 Prefab 所有层级
+list_hierarchy(asset_path: "Assets/Prefabs/Player.prefab", depth: -1)
 ```
 
 ---
