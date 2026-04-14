@@ -39,7 +39,7 @@ list_hierarchy()  // 自动连接、执行、断开
 ```
 list_hierarchy()  // 查看根级别物体
 list_hierarchy(depth: -1)  // 递归查看所有物体
-get_object(path: ""Main Camera"")  // 获取物体详情
+get_object(scene_path: ""Main Camera"")  // 获取物体详情
 find_objects(query: ""Enemy"")  // 搜索物体
 ```
 
@@ -70,7 +70,7 @@ get_logs(level: ""error"")  // 只看错误
 1. scan() → 发现可用实例（可选）
 2. pair() → 配对（多个实例时需要）
 3. list_hierarchy(depth: -1) → 了解场景结构
-4. get_object(path: ""..."") → 检查特定物体
+4. get_object(scene_path: ""..."") → 检查特定物体
 ```
 
 ### 脚本执行流程
@@ -99,8 +99,9 @@ get_logs(level: ""error"")  // 只看错误
 
 示例：
 ```
-get_object(path: ""Main Camera"")
-get_object(path: ""Player/Weapons/Sword"")
+get_object(scene_path: ""Main Camera"")
+get_object(scene_path: ""Player/Weapons/Sword"")
+get_object(asset_path: ""Assets/Prefabs/Player.prefab"")
 ```
 
 ---

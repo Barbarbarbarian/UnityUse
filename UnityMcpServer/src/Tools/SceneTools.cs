@@ -33,22 +33,23 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("获取指定场景物体的详细信息。参数 path 为场景物体路径（如 'Main Camera' 或 'Parent/Child'，不带前导斜杠），instance_id 为 Unity InstanceId（优先使用）。")]
-    public async Task<string> GetObject(string? path = null, int? instanceId = null)
+    [McpServerTool, Description("获取 GameObject 的详细信息。参数 scene_path 为场景物体路径（如 'Main Camera'），instance_id 为 Unity InstanceId，asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。优先级：asset_path > instance_id > scene_path。")]
+    public async Task<string> GetObject(string? scenePath = null, int? instanceId = null, string? assetPath = null)
     {
-        Logger.Debug($"GetObject called, path={path}, instanceId={instanceId}");
+        Logger.Debug($"GetObject called, scenePath={scenePath}, instanceId={instanceId}, assetPath={assetPath}");
 
-        if (string.IsNullOrEmpty(path) && !instanceId.HasValue)
+        if (string.IsNullOrEmpty(scenePath) && !instanceId.HasValue && string.IsNullOrEmpty(assetPath))
         {
-            return JsonSerializer.Serialize(new CatResponse { Error = "path or instance_id is required" }, JsonOptions);
+            return JsonSerializer.Serialize(new CatResponse { Error = "scene_path, instance_id, or asset_path is required" }, JsonOptions);
         }
 
         return await ExecuteAsync(async connection =>
         {
             var parameters = new CatParameters
             {
-                Path = path,
-                InstanceId = instanceId
+                ScenePath = scenePath,
+                InstanceId = instanceId,
+                AssetPath = assetPath
             };
 
             var response = await connection.SendCommandAsync("get_object", parameters);

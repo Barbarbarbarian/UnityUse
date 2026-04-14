@@ -171,18 +171,21 @@ list_hierarchy(path: "", depth: -1)
 
 ### get_object
 
-获取指定场景物体的详细属性。
+获取 GameObject 的详细属性。支持场景中的物体和项目中的 Prefab。
 
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `path` | string | 否 | 场景物体路径（与 instance_id 二选一） |
-| `instance_id` | int | 否 | Unity InstanceId（优先使用） |
+| `scene_path` | string | 否 | 场景物体路径（如 'Main Camera' 或 'Parent/Child'，不带前导斜杠） |
+| `instance_id` | int | 否 | Unity InstanceId |
+| `asset_path` | string | 否 | Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'） |
 
-> 注：`path` 和 `instance_id` 至少提供一个。如果同时提供，优先使用 `instance_id`。
+> 注：三个参数至少提供一个。优先级：`asset_path` > `instance_id` > `scene_path`。
 
 #### 返回
+
+**场景 GameObject**：
 
 ```json
 {
@@ -207,21 +210,47 @@ list_hierarchy(path: "", depth: -1)
 }
 ```
 
+**Prefab**（额外包含资产元数据）：
+
+```json
+{
+  "instance_id": 12345,
+  "name": "Player",
+  "path": "Player",
+  "active": true,
+  "child_count": 3,
+  "components": ["Transform", "MeshRenderer", "BoxCollider"],
+  "component_details": [
+    {
+      "type": "Transform",
+      "properties": "position: (0.00, 1.00, 0.00), rotation: (0.00, 0.00), scale: (1.00, 1.00, 1.00)"
+    }
+  ],
+  "asset_path": "Assets/Prefabs/Player.prefab",
+  "asset_guid": "a1b2c3d4e5f6...",
+  "asset_type": "prefab"
+}
+```
+
 #### 错误
 
 | 错误 | 说明 |
 |------|------|
 | `OBJECT_NOT_FOUND` | 指定路径的物体不存在 |
-| `INVALID_PATH` | 路径格式无效 |
+| `Asset not found` | 指定 asset_path 的资产不存在 |
+| `Not a Prefab` | asset_path 指向的不是 Prefab |
 
 #### 示例
 
 ```
-// 使用路径获取物体
-get_object(path: "/Main Camera")
+// 使用场景路径获取物体
+get_object(scene_path: "Main Camera")
 
-// 使用 InstanceId 获取物体（推荐）
+// 使用 InstanceId 获取物体
 get_object(instance_id: 12345)
+
+// 获取 Prefab 详情
+get_object(asset_path: "Assets/Prefabs/Player.prefab")
 ```
 
 ---

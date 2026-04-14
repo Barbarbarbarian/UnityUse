@@ -297,13 +297,13 @@ namespace UnityUse.Editor.Commands
         #region SerializedObject 通用属性提取
 
         /// <summary>
-        /// 使用 SerializedObject 遍历组件的序列化字段
+        /// 使用 SerializedObject 遍历 UnityEngine.Object 的序列化字段
         /// </summary>
-        private static string GetSerializedProperties(Component component)
+        public static string GetObjectSerializedProperties(UnityEngine.Object obj)
         {
             try
             {
-                using var serializedObject = new SerializedObject(component);
+                using var serializedObject = new SerializedObject(obj);
                 var property = serializedObject.GetIterator();
                 var sb = new StringBuilder();
                 var count = 0;
@@ -342,6 +342,12 @@ namespace UnityUse.Editor.Commands
                 return null;
             }
         }
+
+        /// <summary>
+        /// 使用 SerializedObject 遍历组件的序列化字段
+        /// </summary>
+        private static string GetSerializedProperties(Component component)
+            => GetObjectSerializedProperties(component);
 
         /// <summary>
         /// 判断是否应跳过某个属性
@@ -439,7 +445,25 @@ namespace UnityUse.Editor.Commands
                     return $"[{property.intValue}]";
 
                 case SerializedPropertyType.Generic:
-                    // 对于复杂类型，显示类型名和字段数
+                    // 数组 / List<T>
+                    if (property.isArray)
+                    {
+                        var size = property.arraySize;
+                        if (size == 0) return "[]";
+                        var sb = new StringBuilder();
+                        sb.Append("[");
+                        var display = System.Math.Min(size, 5);
+                        for (var i = 0; i < display; i++)
+                        {
+                            if (i > 0) sb.Append(", ");
+                            sb.Append(GetSerializedPropertyValue(
+                                property.GetArrayElementAtIndex(i), depth + 1));
+                        }
+                        if (size > display) sb.Append($", ...({size})");
+                        sb.Append("]");
+                        return sb.ToString();
+                    }
+                    // 其他复杂类型
                     if (property.hasChildren)
                     {
                         return $"{{{property.type}}}";

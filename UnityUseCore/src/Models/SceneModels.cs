@@ -15,8 +15,9 @@ public class LsParameters
 /// </summary>
 public class CatParameters
 {
-    public string? Path { get; set; }
+    public string? ScenePath { get; set; }
     public int? InstanceId { get; set; }
+    public string? AssetPath { get; set; }
 }
 
 /// <summary>

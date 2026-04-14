@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Newtonsoft.Json;
 using UnityEngine;
+using UnityEditor;
 using UnityUse.Editor.Models;
 
 namespace UnityUse.Editor.Commands
@@ -52,13 +53,13 @@ namespace UnityUse.Editor.Commands
         }
 
         /// <summary>
-        /// 获取物体详情
+        /// 获取 GameObject 详情（支持场景物体和 Prefab）
         /// </summary>
         public static GameObjectInfo GetObject(string? parametersJson)
         {
             if (string.IsNullOrEmpty(parametersJson))
             {
-                throw new Exception("path or instance_id is required");
+                throw new Exception("scene_path, instance_id, or asset_path is required");
             }
 
             var parsed = JsonConvert.DeserializeObject<GetObjParams>(parametersJson);
@@ -67,32 +68,48 @@ namespace UnityUse.Editor.Commands
                 throw new Exception("Invalid parameters");
             }
 
-            GameObject? obj = null;
+            // 优先级：asset_path > instance_id > scene_path
+            if (!string.IsNullOrEmpty(parsed.asset_path))
+                return GetObjectByAssetPath(parsed.asset_path);
 
-            // 优先使用 instance_id
             if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
             {
-                obj = ScenePathUtil.GetGameObjectById(parsed.instance_id.Value);
+                var obj = EditorUtility.InstanceIDToObject(parsed.instance_id.Value);
                 if (obj == null)
-                {
                     throw new Exception($"Object not found with instance_id: {parsed.instance_id.Value}");
-                }
-            }
-            // 回退到路径查找
-            else if (!string.IsNullOrEmpty(parsed.path))
-            {
-                obj = ScenePathUtil.GetGameObject(parsed.path);
-                if (obj == null)
-                {
-                    throw new Exception($"Object not found at path: {parsed.path}");
-                }
-            }
-            else
-            {
-                throw new Exception("path or instance_id is required");
+                if (obj is not GameObject go)
+                    throw new Exception($"Not a GameObject: {obj.GetType().Name}");
+                return GetObjectDetail(go);
             }
 
-            return GetObjectDetail(obj);
+            if (!string.IsNullOrEmpty(parsed.scene_path))
+            {
+                var obj = ScenePathUtil.GetGameObject(parsed.scene_path);
+                if (obj == null)
+                    throw new Exception($"Object not found at path: {parsed.scene_path}");
+                return GetObjectDetail(obj);
+            }
+
+            throw new Exception("scene_path, instance_id, or asset_path is required");
+        }
+
+        /// <summary>
+        /// 通过资产路径加载 Prefab 并返回详情
+        /// </summary>
+        private static GameObjectInfo GetObjectByAssetPath(string assetPath)
+        {
+            var asset = AssetDatabase.LoadMainAssetAtPath(assetPath);
+            if (asset == null)
+                throw new Exception($"Asset not found at path: {assetPath}");
+
+            if (asset is not GameObject prefabGo)
+                throw new Exception($"Not a Prefab (GameObject): {asset.GetType().Name}. asset_path only supports Prefab.");
+
+            var info = GetObjectDetail(prefabGo);
+            info.asset_path = assetPath;
+            info.asset_guid = AssetDatabase.AssetPathToGUID(assetPath);
+            info.asset_type = "prefab";
+            return info;
         }
 
         /// <summary>
@@ -419,8 +436,9 @@ namespace UnityUse.Editor.Commands
     [Serializable]
     public class GetObjParams
     {
-        public string path = string.Empty;
+        public string scene_path = string.Empty;
         public int? instance_id = null;
+        public string asset_path = null;
     }
 
     [Serializable]

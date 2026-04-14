@@ -24,10 +24,18 @@ namespace UnityUse.Editor.Models
         // 子物体（用于层级树结构）
         public List<GameObjectInfo>? children;
 
+        // 资产元数据（仅 Prefab 等资产物体时填充）
+        public string asset_path;
+        public string asset_guid;
+        public string asset_type;   // "prefab"
+
         // 条件序列化：空列表时不输出字段
         public bool ShouldSerializecomponents() => components.Count > 0;
         public bool ShouldSerializecomponentDetails() => componentDetails.Count > 0;
         public bool ShouldSerializechildren() => children != null && children.Count > 0;
+        public bool ShouldSerializeasset_path() => !string.IsNullOrEmpty(asset_path);
+        public bool ShouldSerializeasset_guid() => !string.IsNullOrEmpty(asset_guid);
+        public bool ShouldSerializeasset_type() => !string.IsNullOrEmpty(asset_type);
     }
 
     /// <summary>
@@ -72,4 +80,5 @@ namespace UnityUse.Editor.Models
         public string? component_type;
         public string? error;
     }
+
 }
