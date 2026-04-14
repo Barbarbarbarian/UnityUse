@@ -24,3 +24,6 @@ UnityUseCli/win-x64/
 
 # Total Publish
 Publish/
+
+# MCP config
+.mcp.json
