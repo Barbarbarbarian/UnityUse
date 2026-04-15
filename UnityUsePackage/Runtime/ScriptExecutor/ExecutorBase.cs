@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityUse.ScriptExecutor.Ast;
 using UnityUse.ScriptExecutor.Ast.Visitors;
 
 namespace UnityUse.ScriptExecutor
@@ -14,6 +15,11 @@ namespace UnityUse.ScriptExecutor
         /// 受保护的执行上下文
         /// </summary>
         protected ExecutionContext _context;
+
+        /// <summary>
+        /// 获取语句执行委托（由子类提供具体的语句执行逻辑）
+        /// </summary>
+        protected abstract Action<Statement> ExecuteStatementForCall { get; }
 
 
         #region Context Setup (Shared)

@@ -194,15 +194,15 @@ pair(pipe_name: ""unity_use_newprojectname"")
 1. 调用 `get_logs(level: ""error"")` 查看详细错误
 2. 检查脚本语法是否正确（调用 `script_ref()` 获取语法参考）
 3. 检查脚本路径是否正确
-4. 检查是否使用了禁止的操作（文件、网络、进程等）
+4. 检查是否使用了禁止的操作（文件修改、网络、进程等）
 
 **常见脚本错误**：
 - 变量未声明直接使用
 - 类型不匹配
 - 调用不存在的方法或属性
 - 类名称使用时忘记添加了 using 或没有使用类型全称
-- 使用了 `File.*`、`Process.*` 等禁止的 API
-- 使用了不支持的语言特性，如函数声明
+- 使用了 `Process.*` 等禁止的 API
+- 使用了不支持的语言特性，如 Lambda、类定义、try-catch
 
 ### Unity 连接管道断开
 
@@ -242,12 +242,12 @@ pair(pipe_name: ""unity_use_newprojectname"")
         return @"
 # UCMD 脚本速览
 
-UCMD 是 C# 子集，语法与 C# 几乎一致，下面用一份完整脚本展示核心特性：
+UCMD 语法被有意设计为尽可能与 C# 一致：
 
 ```csharp
 // using 导入命名空间（常用命名空间已自动导入）
 using UnityEngine.UI;
-using UnityUse.Editor;
+using My.Custom.Namespace;
 
 // var 类型推断 / 内置类型关键字 / 显式类型名
 var count = 10;
@@ -271,10 +271,10 @@ player.SetActive(false);
 // 字符串插值
 var info = $""{player.name}: ({pos.x}, {pos.y}, {pos.z})"";
 
-// 类型转换：(Type) 强转抛异常，as 失败返回 null
-var f = (int)3.14f;
+// 类型转换
+var f = (int)3.14f; // (Type) 强转抛异常，
 var collider = player.GetComponent<Collider>();
-var body = collider as Rigidbody;
+var body = collider as Rigidbody; // as 失败返回 null
 
 // if-else / 三元表达式
 if (rb != null) {
@@ -296,7 +296,7 @@ foreach (var child in transform) {
 
 // 设置 [SerializeField] 私有字段
 var ctrl = player.GetComponent<PlayerController>();
-PropUtils.SetProperty(ctrl, ""moveSpeed"", 10.0f);
+PropUtils.SetProperty(ctrl, ""_moveSpeed"", 10.0f);
 
 // return 返回值
 return player;
@@ -304,7 +304,7 @@ return player;
 
 ## 不支持
 
-函数定义、Lambda、类定义、try-catch。`System.IO.File`/`Directory` 仅允许只读白名单方法（路径限于工程目录），仍禁止网络/进程操作。不可直接使用 System.Reflection，但可通过PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。
+Lambda、类定义、try-catch。`System.IO.File`/`Directory` 仅允许只读白名单方法（路径限于工程目录），仍禁止网络/进程操作。不可直接使用 System.Reflection，但可通过PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。
 
 ## 章节索引
 
@@ -690,10 +690,9 @@ Destroy(cube);
 
 ### 语言限制
 
-**UCMD 脚本不支持函数/方法定义，所有逻辑必须内联编写。** 不要定义函数或使用 Lambda 表达式，请将逻辑直接写在脚本主体中。
-
-- 不支持方法（函数）、Lambda 表达式、委托、类定义、结构体、接口
+- 不支持类定义、结构体、接口
 - 不支持 try-catch 异常处理
+- 支持顶层 C# 风格函数定义，但不支持嵌套函数定义、闭包、`yield`、异步、Lambda 表达式、委托
 - 支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）或显式类型名声明变量
 - 泛型类型参数支持方法调用和对象创建（如 `GetComponent<T>()`、`new List<string>()`）
 - 匿名对象内部实现为字典，支持点号和索引器两种访问方式

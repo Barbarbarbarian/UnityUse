@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityUse.ScriptExecutor.Ast;
 using UnityUse.ScriptExecutor.Ast.Visitors;
 using UnityUse.ScriptExecutor.Models;
@@ -12,6 +13,65 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     public partial class SteppableExecutor : ExecutorBase
     {
+        protected override Action<Statement> ExecuteStatementForCall => stmt =>
+        {
+            // SteppableExecutor 的函数调用：直接执行，不做帧管理
+            // 用户函数体中的语句不需要单步控制
+            switch (stmt)
+            {
+                case VarDeclaration varDecl:
+                    ExecuteVarDeclaration(varDecl);
+                    break;
+                case Assignment assignment:
+                    ExecuteAssignment(assignment);
+                    break;
+                case ExpressionStatement exprStmt:
+                    var value = EvaluateExpression(exprStmt.Expression);
+                    _context.Result.return_value = value;
+                    break;
+                case IfStatement ifStmt:
+                    ExecuteIfStatement(ifStmt, ExecuteStatementForCall);
+                    break;
+                case ForStatement forStmt:
+                    ExecuteForStatement(forStmt, ExecuteStatementForCall);
+                    break;
+                case ForEachStatement forEachStmt:
+                    ExecuteForEachStatement(forEachStmt, ExecuteStatementForCall);
+                    break;
+                case WhileStatement whileStmt:
+                    ExecuteWhileStatement(whileStmt, ExecuteStatementForCall);
+                    break;
+                case BlockStatement block:
+                    ExecuteBlock(block, ExecuteStatementForCall);
+                    break;
+                case BreakStatement:
+                    throw new BreakException();
+                case ContinueStatement:
+                    throw new ContinueException();
+                case ReturnStatement returnStmt:
+                    ExecuteReturnStatement(returnStmt);
+                    throw new ReturnException();
+                case UsingStatement usingStmt:
+                    ExecuteUsingStatement(usingStmt);
+                    break;
+                case FunctionDeclaration funcDecl:
+                    RegisterFunction(funcDecl);
+                    break;
+            }
+        };
+
+        /// <summary>
+        /// 注册用户定义函数
+        /// </summary>
+        private void RegisterFunction(FunctionDeclaration decl)
+        {
+            if (_context.UserFunctions.ContainsKey(decl.Name))
+            {
+                throw new ScriptRuntimeException(decl.Line, decl.Column,
+                    $"Function '{decl.Name}' is already defined.");
+            }
+            _context.UserFunctions[decl.Name] = decl;
+        }
         private HashSet<int> _breakpoints = new();
         /// <summary>
         /// 帧类型
@@ -181,13 +241,24 @@ namespace UnityUse.ScriptExecutor
                 // 5. 初始化执行栈
                 _frameStack = new Stack<ExecutionFrame>();
 
-                // 创建顶层帧
-                if (_program.Statements.Count > 0)
+                // 预扫描：注册所有函数声明（支持前向引用）
+                foreach (var stmt in _program.Statements)
+                {
+                    if (stmt is FunctionDeclaration funcDecl)
+                    {
+                        RegisterFunction(funcDecl);
+                    }
+                }
+
+                // 创建顶层帧（过滤掉函数声明，它们已在预扫描中注册）
+                var executableStatements = _program.Statements
+                    .Where(s => !(s is FunctionDeclaration)).ToList();
+                if (executableStatements.Count > 0)
                 {
                     var programFrame = new ExecutionFrame
                     {
                         Type = FrameType.Program,
-                        Statements = _program.Statements,
+                        Statements = executableStatements,
                         CurrentIndex = 0
                     };
                     _frameStack.Push(programFrame);

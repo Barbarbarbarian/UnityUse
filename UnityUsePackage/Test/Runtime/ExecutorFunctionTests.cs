@@ -1,0 +1,559 @@
+using System;
+using NUnit.Framework;
+using UnityUse.ScriptExecutor;
+using UnityUse.ScriptExecutor.Ast;
+
+namespace UnityUse.Test
+{
+    /// <summary>
+    /// 函数定义和调用测试
+    /// </summary>
+    [TestFixture]
+    public class ExecutorFunctionTests
+    {
+        private readonly TestHelper _testHelper = new TestHelper();
+
+        #region Lexer Tests
+
+        [Test]
+        public void Lexer_Tokenizes_Void_Keyword()
+        {
+            var lexer = new Lexer("void function");
+            var tokens = lexer.Tokenize();
+
+            Assert.AreEqual(TokenType.Void, tokens[0].Type);
+            Assert.AreEqual("void", tokens[0].Value);
+            Assert.AreEqual(TokenType.Function, tokens[1].Type);
+            Assert.AreEqual("function", tokens[1].Value);
+        }
+
+        #endregion
+
+        #region Parser Tests
+
+        [Test]
+        public void Parser_Parses_Void_Function_NoParams()
+        {
+            var parser = new Parser(new Lexer("void Greet() { }").Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+            var func = program.Statements[0] as FunctionDeclaration;
+            Assert.IsNotNull(func);
+            Assert.AreEqual("void", func.ReturnTypeName);
+            Assert.AreEqual("Greet", func.Name);
+            Assert.AreEqual(0, func.Parameters.Count);
+            Assert.IsNotNull(func.Body);
+        }
+
+        [Test]
+        public void Parser_Parses_Void_Function_UntypedParams()
+        {
+            var parser = new Parser(new Lexer("void Create(name, x, y, z) { }").Tokenize());
+            var program = parser.Parse();
+
+            var func = program.Statements[0] as FunctionDeclaration;
+            Assert.IsNotNull(func);
+            Assert.AreEqual("Create", func.Name);
+            Assert.AreEqual(4, func.Parameters.Count);
+            Assert.AreEqual("name", func.Parameters[0].Name);
+            Assert.IsNull(func.Parameters[0].TypeName);
+            Assert.AreEqual("z", func.Parameters[3].Name);
+            Assert.IsNull(func.Parameters[3].TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_Function_Keyword_Style()
+        {
+            var parser = new Parser(new Lexer("function Add(a, b) { return a + b; }").Tokenize());
+            var program = parser.Parse();
+
+            var func = program.Statements[0] as FunctionDeclaration;
+            Assert.IsNotNull(func);
+            Assert.AreEqual("function", func.ReturnTypeName);
+            Assert.AreEqual("Add", func.Name);
+            Assert.AreEqual(2, func.Parameters.Count);
+        }
+
+        [Test]
+        public void Parser_Parses_TypedReturn_Function_TypedParams()
+        {
+            var parser = new Parser(new Lexer("int Add(int a, int b) { return a + b; }").Tokenize());
+            var program = parser.Parse();
+
+            var func = program.Statements[0] as FunctionDeclaration;
+            Assert.IsNotNull(func);
+            Assert.AreEqual("int", func.ReturnTypeName);
+            Assert.AreEqual("Add", func.Name);
+            Assert.AreEqual(2, func.Parameters.Count);
+            Assert.AreEqual("int", func.Parameters[0].TypeName);
+            Assert.AreEqual("a", func.Parameters[0].Name);
+            Assert.AreEqual("int", func.Parameters[1].TypeName);
+            Assert.AreEqual("b", func.Parameters[1].Name);
+        }
+
+        [Test]
+        public void Parser_Parses_Function_WithIdentifierTypeParams()
+        {
+            var parser = new Parser(new Lexer("void Setup(GameObject obj, Transform t) { }").Tokenize());
+            var program = parser.Parse();
+
+            var func = program.Statements[0] as FunctionDeclaration;
+            Assert.IsNotNull(func);
+            Assert.AreEqual(2, func.Parameters.Count);
+            Assert.AreEqual("GameObject", func.Parameters[0].TypeName);
+            Assert.AreEqual("obj", func.Parameters[0].Name);
+            Assert.AreEqual("Transform", func.Parameters[1].TypeName);
+            Assert.AreEqual("t", func.Parameters[1].Name);
+        }
+
+        [Test]
+        public void Parser_Parses_Function_WithGenericTypedParam()
+        {
+            var parser = new Parser(new Lexer("void Process(List<string> items) { }").Tokenize());
+            var program = parser.Parse();
+
+            var func = program.Statements[0] as FunctionDeclaration;
+            Assert.IsNotNull(func);
+            Assert.AreEqual(1, func.Parameters.Count);
+            Assert.AreEqual("List<string>", func.Parameters[0].TypeName);
+            Assert.AreEqual("items", func.Parameters[0].Name);
+        }
+
+        [Test]
+        public void Parser_Parses_Function_WithBody()
+        {
+            var source = @"void CreateCube(name) {
+    var go = new GameObject(name);
+    go.transform.position = new Vector3(0, 1, 0);
+}";
+            var parser = new Parser(new Lexer(source).Tokenize());
+            var program = parser.Parse();
+
+            var func = program.Statements[0] as FunctionDeclaration;
+            Assert.IsNotNull(func);
+            Assert.AreEqual(2, func.Body.Statements.Count);
+            Assert.IsInstanceOf<VarDeclaration>(func.Body.Statements[0]);
+            Assert.IsInstanceOf<ExpressionStatement>(func.Body.Statements[1]);
+        }
+
+        [Test]
+        public void Parser_Parses_Function_NotConfusedWithTypeDeclaration()
+        {
+            // GameObject go = null; 不应被识别为函数声明
+            var parser = new Parser(new Lexer("GameObject go = null;").Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+            Assert.IsInstanceOf<VarDeclaration>(program.Statements[0]);
+            var varDecl = program.Statements[0] as VarDeclaration;
+            Assert.AreEqual("GameObject", varDecl.TypeName);
+            Assert.AreEqual("go", varDecl.Name);
+        }
+
+        [Test]
+        public void Parser_Parses_Function_NotConfusedWithMethodCall()
+        {
+            // Button(obj) 应被解析为方法调用，不是函数声明
+            var parser = new Parser(new Lexer("Button(obj);").Tokenize());
+            var program = parser.Parse();
+
+            Assert.AreEqual(1, program.Statements.Count);
+            Assert.IsInstanceOf<ExpressionStatement>(program.Statements[0]);
+        }
+
+        [Test]
+        public void Parser_Parses_Function_WithKeywordTypeParams()
+        {
+            var parser = new Parser(new Lexer("void Init(string name, float x, bool active) { }").Tokenize());
+            var program = parser.Parse();
+
+            var func = program.Statements[0] as FunctionDeclaration;
+            Assert.IsNotNull(func);
+            Assert.AreEqual(3, func.Parameters.Count);
+            Assert.AreEqual("string", func.Parameters[0].TypeName);
+            Assert.AreEqual("float", func.Parameters[1].TypeName);
+            Assert.AreEqual("bool", func.Parameters[2].TypeName);
+        }
+
+        #endregion
+
+        #region Basic Execution Tests
+
+        [Test]
+        public void Function_Void_NoParams_ExecutesBody()
+        {
+            var result = _testHelper.ExecuteScript(@"
+var x = 0;
+void SetX() { x = 42; }
+SetX();
+x;
+");
+            Assert.AreEqual(42, result);
+        }
+
+        [Test]
+        public void Function_Void_WithUntypedParams_ExecutesBody()
+        {
+            var result = _testHelper.ExecuteScript(@"
+var result = """";
+void Greet(name) { result = ""Hello "" + name; }
+Greet(""World"");
+result;
+");
+            Assert.AreEqual("Hello World", result);
+        }
+
+        [Test]
+        public void Function_ReturnsValue()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Add(a, b) { return a + b; }
+Add(3, 4);
+");
+            Assert.AreEqual(7, result);
+        }
+
+        [Test]
+        public void Function_WithTypedParams_ReturnsValue()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Add(int a, int b) { return a + b; }
+Add(10, 20);
+");
+            Assert.AreEqual(30, result);
+        }
+
+        [Test]
+        public void Function_FunctionKeyword_ReturnsValue()
+        {
+            var result = _testHelper.ExecuteScript(@"
+function Multiply(a, b) { return a * b; }
+Multiply(6, 7);
+");
+            Assert.AreEqual(42, result);
+        }
+
+        [Test]
+        public void Function_ResultStoredInVariable()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Square(x) { return x * x; }
+var s = Square(5);
+s;
+");
+            Assert.AreEqual(25, result);
+        }
+
+        [Test]
+        public void Function_Void_ReturnsNull()
+        {
+            var result = _testHelper.ExecuteScript(@"
+void Noop() {}
+var r = Noop();
+r;
+");
+            Assert.IsNull(result);
+        }
+
+        #endregion
+
+        #region Forward Reference Tests
+
+        [Test]
+        public void Function_ForwardReference_Works()
+        {
+            // 函数定义在调用之后，仍可正常工作（前向引用）
+            var result = _testHelper.ExecuteScript(@"
+var r = Double(21);
+int Double(x) { return x * 2; }
+r;
+");
+            Assert.AreEqual(42, result);
+        }
+
+        [Test]
+        public void Function_MutualRecursion_NotTested()
+        {
+            // 两个函数互相调用（前向引用）
+            var result = _testHelper.ExecuteScript(@"
+bool IsEven(n) { if (n == 0) return true; return IsOdd(n - 1); }
+bool IsOdd(n) { if (n == 0) return false; return IsEven(n - 1); }
+IsEven(4);
+");
+            Assert.AreEqual(true, result);
+        }
+
+        #endregion
+
+        #region Recursion Tests
+
+        [Test]
+        public void Function_Recursion_Fibonacci()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Fib(n) {
+    if (n <= 1) return n;
+    return Fib(n - 1) + Fib(n - 2);
+}
+Fib(10);
+");
+            Assert.AreEqual(55, result);
+        }
+
+        [Test]
+        public void Function_Recursion_Factorial()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Fact(n) {
+    if (n <= 1) return 1;
+    return n * Fact(n - 1);
+}
+Fact(6);
+");
+            Assert.AreEqual(720, result);
+        }
+
+        #endregion
+
+        #region Scope Tests
+
+        [Test]
+        public void Function_ParamsAreLocalToScope()
+        {
+            // 函数参数不应污染外部作用域
+            var result = _testHelper.ExecuteScript(@"
+var x = 10;
+void SetX(x) { x = 99; }
+SetX(5);
+x;
+");
+            Assert.AreEqual(10, result);
+        }
+
+        [Test]
+        public void Function_LocalVarsAreLocalToScope()
+        {
+            var result = _testHelper.ExecuteScript(@"
+var x = 10;
+void Func() { var y = 99; }
+Func();
+x;
+");
+            Assert.AreEqual(10, result);
+        }
+
+        [Test]
+        public void Function_CanReadOuterVariables()
+        {
+            // 函数体可以读取外部变量（非闭包语义，直接访问全局作用域）
+            var result = _testHelper.ExecuteScript(@"
+var multiplier = 3;
+int Scale(x) { return x * multiplier; }
+Scale(7);
+");
+            Assert.AreEqual(21, result);
+        }
+
+        [Test]
+        public void Function_ParamShadowsOuterVariable()
+        {
+            var result = _testHelper.ExecuteScript(@"
+var x = 100;
+int GetX(x) { return x; }
+GetX(42);
+");
+            Assert.AreEqual(42, result);
+        }
+
+        #endregion
+
+        #region Multiple Functions Tests
+
+        [Test]
+        public void Function_MultipleFunctions()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Add(a, b) { return a + b; }
+int Sub(a, b) { return a - b; }
+var r1 = Add(10, 5);
+var r2 = Sub(10, 5);
+r1 + r2;
+");
+            Assert.AreEqual(20, result);
+        }
+
+        [Test]
+        public void Function_OneFunctionCallsAnother()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Double(x) { return x * 2; }
+int DoubleAndAdd(a, b) { return Double(a) + Double(b); }
+DoubleAndAdd(3, 4);
+");
+            Assert.AreEqual(14, result);
+        }
+
+        #endregion
+
+        #region Error Cases
+
+        [Test]
+        public void Function_DuplicateDefinition_ThrowsError()
+        {
+            Assert.Throws<ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(@"
+void Foo() {}
+void Foo() {}
+"));
+        }
+
+        [Test]
+        public void Function_ArgumentCountMismatch_ThrowsError()
+        {
+            Assert.Throws<ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(@"
+void Foo(x) {}
+Foo(1, 2);
+"));
+        }
+
+        [Test]
+        public void Function_ArgumentCountMismatch_TooFew_ThrowsError()
+        {
+            Assert.Throws<ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(@"
+void Foo(x, y) {}
+Foo(1);
+"));
+        }
+
+        [Test]
+        public void Function_CallDepthExceeded_ThrowsError()
+        {
+            Assert.Throws<ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(@"
+void Recurse() { Recurse(); }
+Recurse();
+"));
+        }
+
+        #endregion
+
+        #region Return Statement Tests
+
+        [Test]
+        public void Function_ReturnInsideIf()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Abs(x) {
+    if (x < 0) return -x;
+    return x;
+}
+Abs(-7);
+");
+            Assert.AreEqual(7, result);
+        }
+
+        [Test]
+        public void Function_ReturnInsideLoop()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Sum(n) {
+    var total = 0;
+    for (var i = 1; i <= n; i = i + 1) {
+        total = total + i;
+    }
+    return total;
+}
+Sum(10);
+");
+            Assert.AreEqual(55, result);
+        }
+
+        [Test]
+        public void Function_EarlyReturn()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Early(a) {
+    if (a > 0) return 100;
+    return -1;
+}
+var r1 = Early(5);
+var r2 = Early(-5);
+r1 + r2;
+");
+            Assert.AreEqual(99, result);
+        }
+
+        [Test]
+        public void Function_ReturnString()
+        {
+            var result = _testHelper.ExecuteScript(@"
+string MakeGreeting(name) { return ""Hello, "" + name + ""!""; }
+MakeGreeting(""Unity"");
+");
+            Assert.AreEqual("Hello, Unity!", result);
+        }
+
+        [Test]
+        public void Function_ReturnBool()
+        {
+            var result = _testHelper.ExecuteScript(@"
+bool IsPositive(x) { return x > 0; }
+IsPositive(42);
+");
+            Assert.AreEqual(true, result);
+        }
+
+        #endregion
+
+        #region Complex Scenarios
+
+        [Test]
+        public void Function_UsedInExpression()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Square(x) { return x * x; }
+Square(3) + Square(4);
+");
+            Assert.AreEqual(25, result);
+        }
+
+        [Test]
+        public void Function_NestedCalls()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Inc(x) { return x + 1; }
+Inc(Inc(Inc(0)));
+");
+            Assert.AreEqual(3, result);
+        }
+
+        [Test]
+        public void Function_WithConditionalExpression()
+        {
+            var result = _testHelper.ExecuteScript(@"
+int Clamp(val, min, max) {
+    return val < min ? min : (val > max ? max : val);
+}
+Clamp(15, 0, 10);
+");
+            Assert.AreEqual(10, result);
+        }
+
+        [Test]
+        public void Function_UserOverridesBuiltin()
+        {
+            // 用户函数优先于内置函数
+            var result = _testHelper.ExecuteScript(@"
+string print(msg) { return ""custom: "" + msg; }
+var r = print(""test"");
+r;
+");
+            Assert.AreEqual("custom: test", result);
+        }
+
+        #endregion
+    }
+}

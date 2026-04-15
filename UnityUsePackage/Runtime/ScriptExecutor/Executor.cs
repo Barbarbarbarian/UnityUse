@@ -28,6 +28,7 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     public class Executor : ExecutorBase
     {
+        protected override Action<Statement> ExecuteStatementForCall => ExecuteStatement;
         /// <summary>
         /// 执行 AST 程序
         /// </summary>
@@ -44,6 +45,13 @@ namespace UnityUse.ScriptExecutor
 
             try
             {
+                // 预扫描：注册所有函数声明（支持前向引用）
+                foreach (var stmt in program.Statements)
+                {
+                    if (stmt is FunctionDeclaration funcDecl)
+                        RegisterFunction(funcDecl);
+                }
+
                 foreach (var stmt in program.Statements)
                 {
                     if (_context.CheckTimeout())
@@ -54,6 +62,9 @@ namespace UnityUse.ScriptExecutor
                         return ScriptResult.Fail(stmt?.Line ?? 0, stmt?.Column ?? 0,
                             "Script execution timeout", executionTimeMs: execTime);
                     }
+
+                    // 跳过函数声明（已在预扫描中注册）
+                    if (stmt is FunctionDeclaration) continue;
 
                     ExecuteStatement(stmt);
                 }
@@ -108,6 +119,22 @@ namespace UnityUse.ScriptExecutor
 
         #region Statement Execution
 
+        /// <summary>
+        /// 注册用户定义函数
+        /// </summary>
+        private void RegisterFunction(FunctionDeclaration decl)
+        {
+            if (_context.UserFunctions.ContainsKey(decl.Name))
+            {
+                throw new ScriptRuntimeException(decl.Line, decl.Column,
+                    $"Function '{decl.Name}' is already defined.");
+            }
+            _context.UserFunctions[decl.Name] = decl;
+        }
+
+        /// <summary>
+        /// 执行单条语句
+        /// </summary>
         private void ExecuteStatement(Statement stmt)
         {
             if (stmt == null) return;
@@ -170,6 +197,10 @@ namespace UnityUse.ScriptExecutor
 
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
+                    break;
+
+                case FunctionDeclaration funcDecl:
+                    RegisterFunction(funcDecl);
                     break;
             }
 

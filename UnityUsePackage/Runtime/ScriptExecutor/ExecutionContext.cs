@@ -30,6 +30,21 @@ namespace UnityUse.ScriptExecutor
         public List<string> Usings { get; } = new List<string>();
 
         /// <summary>
+        /// 用户定义的函数（预扫描注册，支持前向引用）
+        /// </summary>
+        public Dictionary<string, Ast.FunctionDeclaration> UserFunctions { get; } = new Dictionary<string, Ast.FunctionDeclaration>();
+
+        /// <summary>
+        /// 当前函数调用深度
+        /// </summary>
+        public int CallDepth { get; set; }
+
+        /// <summary>
+        /// 最大函数调用深度
+        /// </summary>
+        public int MaxCallDepth { get; set; } = 50;
+
+        /// <summary>
         /// 结果数据
         /// </summary>
         public ScriptResultData Result { get; } = new ScriptResultData();

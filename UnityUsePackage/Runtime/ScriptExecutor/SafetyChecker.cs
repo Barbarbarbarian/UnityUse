@@ -148,6 +148,14 @@ namespace UnityUse.ScriptExecutor
             return null;
         }
 
+        public object? VisitFunctionDeclaration(FunctionDeclaration stmt)
+        {
+            // 递归检查函数体中的每条语句
+            foreach (var s in stmt.Body.Statements)
+                s.Accept(this);
+            return null;
+        }
+
         public object? VisitUsing(UsingStatement stmt) => null;
 
         #endregion

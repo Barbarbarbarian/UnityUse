@@ -286,6 +286,60 @@ namespace UnityUse.ScriptExecutor
             return returnValue;
         }
 
+        /// <summary>
+        /// 调用用户定义函数
+        /// </summary>
+        protected object CallUserFunction(FunctionDeclaration func, object[] args, int line, int column, Action<Statement> executeStatement)
+        {
+            // 检查调用深度
+            _context.CallDepth++;
+            if (_context.CallDepth > _context.MaxCallDepth)
+            {
+                throw new ScriptRuntimeException(line, column, "Function call depth limit exceeded");
+            }
+
+            // 保存进入前的 scope 深度，用于 finally 中完整恢复
+            int savedScopeDepth = _context.ScopeStack.Count;
+
+            try
+            {
+                // 检查参数数量
+                if (args.Length != func.Parameters.Count)
+                {
+                    throw new ScriptRuntimeException(line, column,
+                        $"Function '{func.Name}' expects {func.Parameters.Count} arguments, got {args.Length}");
+                }
+
+                // 进入新作用域
+                _context.EnterScope();
+
+                // 绑定参数到局部变量
+                for (int i = 0; i < func.Parameters.Count; i++)
+                {
+                    _context.DeclareVariable(func.Parameters[i].Name, args[i]);
+                }
+
+                // 执行函数体，捕获 ReturnException
+                try
+                {
+                    ExecuteBlock(func.Body, executeStatement);
+                    return null; // 无 return 语句，返回 null
+                }
+                catch (ReturnException)
+                {
+                    return _context.Result.return_value; // return 语句设置的值
+                }
+            }
+            finally
+            {
+                // 恢复 scope 深度：ExecuteBlock 内的 return 会泄漏 block scope，
+                // 逐个弹出直到恢复到进入前的深度
+                while (_context.ScopeStack.Count > savedScopeDepth)
+                    _context.ExitScope();
+                _context.CallDepth--;
+            }
+        }
+
         #endregion
     }
 }

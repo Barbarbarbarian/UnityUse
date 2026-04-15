@@ -1,3 +1,5 @@
+using System.Linq;
+
 namespace UnityUse.ScriptExecutor.Ast.Visitors
 {
     /// <summary>
@@ -55,6 +57,13 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
 
         public string VisitReturn(ReturnStatement stmt)
             => stmt.Value != null ? "return ..." : "return";
+
+        public string VisitFunctionDeclaration(FunctionDeclaration stmt)
+        {
+            var paramStr = string.Join(", ", stmt.Parameters.Select(p =>
+                p.TypeName != null ? $"{p.TypeName} {p.Name}" : p.Name));
+            return $"function {stmt.Name}({paramStr})";
+        }
 
         public string VisitUsing(UsingStatement stmt)
             => $"using {stmt.Namespace}";

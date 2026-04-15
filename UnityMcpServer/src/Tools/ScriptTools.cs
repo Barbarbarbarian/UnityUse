@@ -44,22 +44,14 @@ public class ScriptTools : StatelessToolBase
 临时脚本工作流:
 1. 创建临时脚本文件（如 Temp/xxx.ucmd）
 2. 调用 ExecuteScript(script_path: 'Temp/xxx.ucmd', delete_on_success: true)
-3. 执行成功后自动删除脚本文件
+3. 执行成功后自动删除脚本文件，失败则保留脚本以供更正
 (建议先使用 `workflow` 工具查看工作流程)
 
 参数注入示例:
 - args: { ""position"": { ""x"": 0, ""y"": 5, ""z"": 0 }, ""name"": ""Cube"" }
 - 会在脚本开头生成: var position = Vector3(0, 5, 0); var name = ""Cube"";
 
-UCMD 脚本不支持函数/方法定义、类定义、Lambda、异常处理，所有逻辑必须内联编写。
-支持的语法:
-- 变量声明: var cube = new GameObject(""Cube"");
-- 属性访问: transform.position, cube.transform.position.x
-- 属性赋值: cube.transform.position = new Vector3(0, 5, 0);
-- 方法调用: cube.SetActive(true), cube.AddComponent<Rigidbody>(), cube.GetComponent<My.Namespace.Player>(), Debug.Log(""Message"");
-- 控制流: if, for, foreach
-另不支持闭包、泛型类型声明、高风险操作(网络、进程相关操作)等特性。`System.IO.File`/`Directory` 仅允许只读白名单方法（路径限于工程目录）。不可直接使用 System.Reflection，但可通过PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。
-完整语法、特性详见 script_ref 工具。
+UCMD 语法高度兼容 C#。推荐先尝试使用 C# statements 编写脚本，若出现报错则使用 script_ref 工具来查看完整语法、特性。
 
 示例:
 - 从文件执行: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd')

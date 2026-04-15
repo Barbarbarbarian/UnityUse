@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 using UnityUse.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Ast.Visitors;
 using UnityUse.ScriptExecutor.Models;
 #if UNITY_EDITOR
 using UnityUse.Editor;
@@ -712,6 +713,12 @@ namespace UnityUse.ScriptExecutor
             // AST 无目标 → 全局函数路径（print/log/Destroy/Instantiate 等）
             if (methodCall.Target == null)
             {
+                // 优先查找用户定义函数
+                if (_context.UserFunctions.TryGetValue(methodCall.MethodName, out var userFunc))
+                {
+                    return CallUserFunction(userFunc, args, methodCall.Line, methodCall.Column, ExecuteStatementForCall);
+                }
+
                 var globalResult =
                     BuiltinFunctions.InvokeGlobalMethod(_context, methodCall.MethodName, args, methodCall.TypeArgument, argNames);
                 if (!object.ReferenceEquals(globalResult, BuiltinFunctions.MethodNotHandled))

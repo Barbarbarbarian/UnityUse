@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityUse.ScriptExecutor.Ast;
 
 namespace UnityUse.ScriptExecutor
@@ -10,6 +11,12 @@ namespace UnityUse.ScriptExecutor
 
         private Statement ParseStatement()
         {
+            // 函数声明检测（必须在 IsExplicitTypeDeclaration 之前）
+            if (IsFunctionDeclaration())
+            {
+                return ParseFunctionDeclaration();
+            }
+
             // 检查是否是类型关键字的静态方法调用（如 string.Format, int.Parse）
             if (IsTypeKeywordStaticAccess())
             {
@@ -53,6 +60,299 @@ namespace UnityUse.ScriptExecutor
             }
 
             return ParseExpressionOrAssignmentStatement();
+        }
+
+        /// <summary>
+        /// 检查当前 token 序列是否是函数声明
+        /// <para>
+        /// 匹配模式：
+        /// - void/function Identifier(
+        /// - TypeIdentifier Identifier(
+        /// </para>
+        /// </summary>
+        private bool IsFunctionDeclaration()
+        {
+            var current = Peek();
+            var next = PeekNext();
+
+            // void/function FunctionName(
+            if ((current.Type == TokenType.Void || current.Type == TokenType.Function) &&
+                next.Type == TokenType.Identifier)
+            {
+                if (_current + 2 >= _tokens.Count) return false;
+                return _tokens[_current + 2].Type == TokenType.LeftParen;
+            }
+
+            // TypeKeyword FunctionName( (int Add, float Scale, etc.)
+            if (IsTypeKeyword(current.Type) && next.Type == TokenType.Identifier)
+            {
+                if (_current + 2 >= _tokens.Count) return false;
+                return _tokens[_current + 2].Type == TokenType.LeftParen;
+            }
+
+            // TypeIdentifier FunctionName(
+            if (current.Type == TokenType.Identifier && next.Type == TokenType.Identifier)
+            {
+                if (_current + 2 >= _tokens.Count) return false;
+                return _tokens[_current + 2].Type == TokenType.LeftParen;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 解析函数声明
+        /// </summary>
+        private FunctionDeclaration ParseFunctionDeclaration()
+        {
+            var line = Peek().Line;
+            var column = Peek().Column;
+
+            // 1. 消费返回类型（void、function 或 Identifier）
+            var returnType = Advance().Value;
+
+            // 2. 消费函数名
+            if (!Check(TokenType.Identifier))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected function name");
+            }
+            var name = Advance().Value;
+
+            // 3. 消费 (
+            if (!Match(TokenType.LeftParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '(' after function name");
+            }
+
+            // 4. 判断参数风格（typed 或 untyped）
+            var parameters = new List<FunctionParameter>();
+            if (!Check(TokenType.RightParen))
+            {
+                // 判断第一个参数的风格
+                bool isTyped = IsTypedParameterStyle();
+
+                // 5. 循环解析参数列表
+                do
+                {
+                    parameters.Add(ParseFunctionParameter(isTyped, line, column));
+                }
+                while (Match(TokenType.Comma));
+            }
+
+            // 6. 消费 )
+            if (!Match(TokenType.RightParen))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected ')' after parameter list");
+            }
+
+            // 7. 消费 {，调用 ParseBlock 解析函数体
+            if (!Match(TokenType.LeftBrace))
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected '{' after function parameter list");
+            }
+            var body = ParseBlock();
+
+            return new FunctionDeclaration
+            {
+                Line = line,
+                Column = column,
+                ReturnTypeName = returnType,
+                Name = name,
+                Parameters = parameters,
+                Body = body
+            };
+        }
+
+        /// <summary>
+        /// 判断参数列表的风格：typed 还是 untyped
+        /// <para>
+        /// 查看参数列表前两个 token：
+        /// - 如果是 (TypeKeyword Identifier 或 (Identifier Identifier（且第二个不是 ( 或 <）→ typed
+        /// - 否则 → untyped
+        /// </para>
+        /// </summary>
+        private bool IsTypedParameterStyle()
+        {
+            var first = Peek();
+            var second = PeekNext();
+
+            // (TypeKeyword Identifier → typed 风格
+            if (IsTypeKeyword(first.Type) && second.Type == TokenType.Identifier)
+            {
+                return true;
+            }
+
+            // (Identifier Identifier → 需要进一步区分
+            if (first.Type == TokenType.Identifier && second.Type == TokenType.Identifier)
+            {
+                return true;
+            }
+
+            // (Identifier < → 泛型类型参数 → typed 风格
+            if (first.Type == TokenType.Identifier && second.Type == TokenType.Less)
+            {
+                return true;
+            }
+
+            // (Identifier < → 泛型类型参数 → typed 风格
+            // 但实际上这种情况不太可能出现在第一个参数位置，因为泛型类型前不会只有 Identifier
+
+            return false;
+        }
+
+        /// <summary>
+        /// 检查 token 类型是否是类型关键字
+        /// </summary>
+        private static bool IsTypeKeyword(TokenType type)
+        {
+            return type == TokenType.Int || type == TokenType.Float ||
+                   type == TokenType.StringKeyword || type == TokenType.Bool ||
+                   type == TokenType.Void;
+        }
+
+        /// <summary>
+        /// 解析单个函数参数
+        /// </summary>
+        private FunctionParameter ParseFunctionParameter(bool isTyped, int funcLine, int funcColumn)
+        {
+            if (isTyped)
+            {
+                // typed 风格：TypeAnnotation Identifier
+                var typeName = ParseParameterTypeName();
+
+                if (!Check(TokenType.Identifier))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected parameter name after type annotation");
+                }
+                var paramName = Advance().Value;
+
+                return new FunctionParameter
+                {
+                    Name = paramName,
+                    TypeName = typeName
+                };
+            }
+            else
+            {
+                // untyped 风格：Identifier
+                if (!Check(TokenType.Identifier))
+                {
+                    throw new ScriptParseException(Peek().Line, Peek().Column,
+                        "Expected parameter name");
+                }
+                var paramName = Advance().Value;
+
+                return new FunctionParameter
+                {
+                    Name = paramName,
+                    TypeName = null
+                };
+            }
+        }
+
+        /// <summary>
+        /// 解析参数的类型标注（支持关键字类型、标识符类型、泛型类型）
+        /// <para>
+        /// 在参数上下文中，&lt; 被安全地视为泛型括号而非比较运算符。
+        /// </para>
+        /// </summary>
+        private string ParseParameterTypeName()
+        {
+            string typeName;
+
+            // 关键字类型：int, float, string, bool
+            if (IsTypeKeyword(Peek().Type))
+            {
+                typeName = Advance().Value;
+            }
+            else if (Check(TokenType.Identifier))
+            {
+                typeName = Advance().Value;
+            }
+            else
+            {
+                throw new ScriptParseException(Peek().Line, Peek().Column,
+                    "Expected type annotation in parameter list");
+            }
+
+            // 支持泛型类型：List<string>, Dictionary<string, int> 等
+            if (Check(TokenType.Less))
+            {
+                typeName += ParseGenericArguments();
+            }
+
+            // 支持点分隔类型：UnityEngine.Vector3 等
+            while (Check(TokenType.Dot))
+            {
+                Advance(); // 消费 .
+                if (Check(TokenType.Identifier))
+                {
+                    typeName += "." + Advance().Value;
+
+                    // 泛型可能在点分隔后
+                    if (Check(TokenType.Less))
+                    {
+                        typeName += ParseGenericArguments();
+                    }
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            return typeName;
+        }
+
+        /// <summary>
+        /// 解析泛型参数列表（在参数上下文中安全地将 &lt; 视为泛型括号）
+        /// </summary>
+        private string ParseGenericArguments()
+        {
+            Advance(); // 消费 <
+            var result = "<";
+
+            int depth = 1;
+            while (!IsAtEnd() && depth > 0)
+            {
+                if (Check(TokenType.Less))
+                {
+                    depth++;
+                    Advance();
+                    result += "<";
+                }
+                else if (Check(TokenType.Greater))
+                {
+                    depth--;
+                    Advance();
+                    result += ">";
+                }
+                else if (Check(TokenType.Identifier) || IsTypeKeyword(Peek().Type))
+                {
+                    result += Advance().Value;
+                }
+                else if (Check(TokenType.Comma))
+                {
+                    Advance();
+                    result += ", ";
+                }
+                else if (Check(TokenType.Dot))
+                {
+                    Advance();
+                    result += ".";
+                }
+                else
+                {
+                    result += Advance().Value;
+                }
+            }
+
+            return result;
         }
 
         /// <summary>

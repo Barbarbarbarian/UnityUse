@@ -33,6 +33,8 @@ namespace UnityUse.ScriptExecutor
         Break,          // break
         Continue,       // continue
         Return,         // return
+        Void,           // void
+        Function,       // function
         Using,          // using
 
         // 运算符
@@ -102,6 +104,8 @@ namespace UnityUse.ScriptExecutor
                 { "break", TokenType.Break },
                 { "continue", TokenType.Continue },
                 { "return", TokenType.Return },
+                { "void", TokenType.Void },
+                { "function", TokenType.Function },
                 { "using", TokenType.Using },
                 { "true", TokenType.Boolean },
                 { "false", TokenType.Boolean },

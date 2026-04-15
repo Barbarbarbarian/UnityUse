@@ -470,3 +470,51 @@ System.IO.File.ReadAllText("../../etc/passwd");
 var content = System.IO.File.ReadAllText("Assets/test.txt");
 System.IO.File.WriteAllText("output.txt", "data");  // UCMD 中不允许
 ```
+
+---
+
+## 14. 顶层函数定义（功能子集）
+
+UCMD 支持顶层函数定义，语法类似 C# 的静态方法声明，但存在以下与 C# 的差异：
+
+```ucmd
+// UCMD 支持无类型参数
+void CreateCube(name, x, y, z) { ... }
+
+// UCMD 支持 function 关键字（等同于 void）
+function Greet(name) { ... }
+
+// UCMD 支持带类型参数（类型为装饰性，运行时忽略）
+int Add(int a, int b) { return a + b; }
+
+// 类型标注可以是任意标识符，不做校验
+void Setup(MyCustomType obj) { ... }
+```
+
+**差异说明：**
+
+| 特性 | UCMD | C# |
+|------|------|-----|
+| 无类型参数 `void Foo(x, y)` | ✅ 支持 | ❌ 编译错误（C# 要求所有参数声明类型） |
+| `function` 关键字 | ✅ 等同于 `void` | ❌ 不存在（C# 使用 `void`） |
+| 类型标注为装饰性 | ✅ 运行时忽略，无类型检查 | ❌ 编译器强制类型检查 |
+| 返回类型为装饰性 | ✅ 运行时忽略 | ❌ 编译器强制返回值匹配 |
+| 前向引用 | ✅ 函数可在定义之前调用 | ❌ 方法必须在使用前定义（同一文件内） |
+| 用户函数覆盖内置函数 | ✅ 用户定义同名函数优先 | N/A（C# 无此机制） |
+| 顶层函数 | ✅ 仅顶层，不可嵌套 | ✅ 支持局部函数（C# 7+） |
+| 闭包 | ❌ 不支持 | ✅ 局部函数和 Lambda 支持闭包 |
+| 变量遮蔽 | ❌ 禁止（第 6 节） | ✅ 允许 |
+| 无 `return` 时的返回值 | ✅ 返回 `null` | ❌ `void` 方法不可返回值；非 void 方法编译错误 |
+
+**C# 最佳实践：**
+```csharp
+// C# 要求所有参数和返回值有明确的类型
+void CreateCube(string name, float x, float y, float z) { ... }
+int Add(int a, int b) { return a + b; }
+
+// C# 支持局部函数（嵌套定义）
+void Outer() {
+    int Inner(int x) { return x * 2; }  // ✅ C# 7+ 局部函数
+    Inner(5);
+}
+```
