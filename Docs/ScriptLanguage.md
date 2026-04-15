@@ -630,6 +630,39 @@ for (var i = 0; i < 3; i++) {
 }
 ```
 
+## 编程调用
+
+除了通过 MCP 工具执行，UCMD 脚本也可以从 C# 代码中直接调用。`ScriptRunner` 提供了类似 `LuaEnv.DoFile` 的 API：
+
+```csharp
+using UnityUse.ScriptExecutor;
+
+// 从 StreamingAssets 加载并执行
+var result = ScriptRunner.DoFile("scripts/hello.ucmd");
+
+// 带参数执行
+var result = ScriptRunner.DoFile("scripts/spawn.ucmd", new Dictionary<string, object> {
+    { "count", 10 },
+    { "name", "Enemy" }
+});
+
+// 执行字符串
+var result = ScriptRunner.DoString("Debug.Log(\"hello\");");
+
+// 检查结果
+if (result.success) {
+    Debug.Log($"返回值: {result.result?.return_value}");
+} else {
+    Debug.LogError($"Line {result.error?.line}: {result.error?.message}");
+}
+```
+
+**路径解析规则：**
+- 绝对路径直接使用
+- 相对路径基于 `Application.streamingAssetsPath` 解析
+
+**适用场景：** InGameDebugConsole 等运行时调试工具中的命令执行。
+
 ## Addon 文件格式
 
 Addon 文件使用 `.ucmd` 扩展名，放置在项目任意位置。文件开头可以添加元数据注释，用于在 `list_addons` 中显示脚本信息。
