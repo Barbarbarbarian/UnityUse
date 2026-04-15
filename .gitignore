@@ -27,3 +27,7 @@ Publish/
 
 # MCP config
 .mcp.json
+
+# IDE config
+.vscode/
+*.DotSettings.user

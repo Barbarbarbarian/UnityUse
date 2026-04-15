@@ -41,7 +41,7 @@ namespace UnityUse.Test.Dummies {
 		
 		private async void Start() {
 			await Task.Delay(500);
-			InterfaceMethod("DummyMonoBehaviour.Awake");
+			InterfaceMethod("DummyMonoBehaviour.Start");
 		}
 	}
 }
