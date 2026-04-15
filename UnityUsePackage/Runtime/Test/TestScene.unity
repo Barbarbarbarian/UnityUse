@@ -122,6 +122,86 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
+--- !u!1 &110632399
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 110632401}
+  - component: {fileID: 110632400}
+  - component: {fileID: 110632402}
+  m_Layer: 0
+  m_Name: TestUcmdBehaviour
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &110632400
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 110632399}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed0f9b0b02172734fb740013e3dea600, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _callAwake: 1
+  _callStart: 1
+  _callOnEnable: 0
+  _callOnDisable: 1
+  _callOnDestroy: 0
+  _callUpdate: 1
+  _scriptText: "// @param speed : float = 3.0 \"Rotation speed (deg/frame)\"\n//
+    @param targetName : string = \"Main Camera\" \"Target object name\"\n// @param
+    amplitude : float = 1.0 \"Oscillation amplitude\"\n// @param useLocalSpace :
+    bool = true \"Use local space\"\n\nvar counter = 0;\nvar target = GameObject.Find(targetName);\n\nvoid
+    Start()\n{\n\tDebug.Log(\"UCMD Start - speed: \" + speed + \", target: \" + targetName);\n\tif
+    (target != null)\n\t{\n\t\tDebug.Log(\"Found target: \" + target.name);\n\t}\n\telse\n\t{\n\t\tDebug.LogWarning(\"Target
+    not found: \" + targetName);\n\t}\n}\n\nvoid Update()\n{\n\tcounter = counter
+    + 1;\n\ttransform.Rotate(0, speed, 0);\n\tvar y = Mathf.Sin(counter * 0.05) *
+    amplitude;\n\ttransform.position = new Vector3(0, y, 0);\n}\n\nvoid OnDisable()\n{\n\tDebug.Log(\"Disabled
+    after \" + counter + \" frames\");\n}"
+--- !u!4 &110632401
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 110632399}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &110632402
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 110632399}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ccf1f6adbe83b0e48894c5fbc2c1148e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _callAwake: 1
+  _callStart: 1
+  _callOnEnable: 0
+  _callOnDisable: 0
+  _callOnDestroy: 0
+  _callUpdate: 0
+  _scriptPath: DEBUG.ucmd
 --- !u!1 &796958759
 GameObject:
   m_ObjectHideFlags: 0
@@ -455,3 +535,4 @@ SceneRoots:
   - {fileID: 796958761}
   - {fileID: 1217400381}
   - {fileID: 8416260539486436779}
+  - {fileID: 110632401}

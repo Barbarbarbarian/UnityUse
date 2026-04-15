@@ -322,42 +322,21 @@ namespace UnityUse.ScriptExecutor
                 return scriptPath;
             }
 
-            // 2. 默认在 McpScripts 目录下查找
-            var mcpScriptsPath = Path.Combine(projectRoot, "McpScripts");
-            var fullPathInMcpScripts = Path.Combine(mcpScriptsPath, scriptPath);
-            if (File.Exists(fullPathInMcpScripts))
-            {
-                return fullPathInMcpScripts;
-            }
-
-            // 3. 相对于项目根目录
+            // 2. 相对于项目根目录
             var fullPath = Path.Combine(projectRoot, scriptPath);
             if (File.Exists(fullPath))
             {
                 return fullPath;
             }
 
-            // 4. 相对于 Assets 目录
+            // 3. 相对于 Assets 目录
             var assetsPath = Path.Combine(Application.dataPath, scriptPath);
             if (File.Exists(assetsPath))
             {
                 return assetsPath;
             }
-
-            // 5. 尝试添加 .ucmd 后缀
-            if (!scriptPath.EndsWith(".cs", StringComparison.OrdinalIgnoreCase) &&
-                !scriptPath.EndsWith(".ucmd", StringComparison.OrdinalIgnoreCase))
-            {
-                // 先在 McpScripts 目录查找
-                var withExtensionInMcpScripts = Path.Combine(mcpScriptsPath, scriptPath + ".ucmd");
-                if (File.Exists(withExtensionInMcpScripts))
-                {
-                    return withExtensionInMcpScripts;
-                }
-            }
-
-            // 6. 返回 McpScripts 目录下的路径（会在后续检查文件是否存在）
-            return fullPathInMcpScripts;
+            
+            throw new FileNotFoundException($"Script file not found: {scriptPath}", assetsPath);
         }
 
         #endregion
@@ -412,95 +391,28 @@ namespace UnityUse.ScriptExecutor
 
         #endregion
 
-        #region Parameter Injection
-
-        // Regex for parsing @param metadata
-        private static readonly Regex ParamRegex = new(
-            @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*(\{[^}]+\}|""[^""]*""|[^\s""]+))?(?:\s*""([^""]*)"")?",
-            RegexOptions.Compiled);
+        #region Parameter Injection (delegates to ScriptParameterHelper)
 
         /// <summary>
         /// 解析脚本中的 @param 元数据
         /// </summary>
         private static Dictionary<string, (string Type, string? DefaultValue)> ParseParamMetadata(string script)
         {
+            var parsed = ScriptParameterHelper.ParseParamMetadata(script);
             var result = new Dictionary<string, (string Type, string? DefaultValue)>();
-            var lines = script.Split('\n');
-
-            foreach (var rawLine in lines)
+            foreach (var kvp in parsed)
             {
-                var line = rawLine.Trim();
-                if (!line.StartsWith("//"))
-                {
-                    if (!string.IsNullOrWhiteSpace(line))
-                        break; // Stop at first non-comment, non-empty line
-                    continue;
-                }
-
-                var match = ParamRegex.Match(line);
-                if (match.Success)
-                {
-                    var name = match.Groups[1].Value;
-                    var type = match.Groups[2].Value;
-                    var defaultValue = match.Groups[3].Success ? match.Groups[3].Value.Trim('"') : null;
-                    result[name] = (type, defaultValue);
-                }
+                result[kvp.Key] = (kvp.Value.Type, kvp.Value.DefaultValue);
             }
-
             return result;
         }
 
         /// <summary>
         /// 在脚本开头注入参数变量（包含默认值处理）
         /// </summary>
-        /// <param name="script">原始脚本</param>
-        /// <param name="args">参数字典</param>
-        /// <returns>注入后的脚本和注入的行数偏移量</returns>
         internal static (string Script, int LineOffset) InjectParameters(string script, Dictionary<string, object> args)
         {
-            // 1. 解析脚本的 @param 元数据
-            var paramMetadata = ParseParamMetadata(script);
-
-            // 2. 合并参数：用户参数 + 默认值
-            var finalArgs = new Dictionary<string, object?>();
-
-            // 先添加所有默认值
-            foreach (var kvp in paramMetadata)
-            {
-                if (kvp.Value.DefaultValue != null)
-                {
-                    finalArgs[kvp.Key] = ParseDefaultValue(kvp.Value.Type, kvp.Value.DefaultValue);
-                }
-            }
-
-            // 用户参数覆盖默认值
-            foreach (var kvp in args)
-            {
-                finalArgs[kvp.Key] = kvp.Value;
-            }
-
-            // 3. 如果没有参数，直接返回原始脚本
-            if (finalArgs.Count == 0)
-            {
-                return (script, 0);
-            }
-
-            // 4. 在脚本开头注入参数变量
-            var sb = new System.Text.StringBuilder();
-            int lineOffset = 2; // "// === 注入的参数 ===" + 参数行数 + "// === 脚本正文 ==="
-
-            sb.AppendLine("// === 注入的参数 ===");
-            foreach (var kvp in finalArgs)
-            {
-                var literal = ValueToLiteral(kvp.Value);
-                sb.AppendLine($"var {kvp.Key} = {literal};");
-                lineOffset++;
-            }
-
-            sb.AppendLine("// === 脚本正文 ===");
-            sb.Append(script);
-
-            return (sb.ToString(), lineOffset);
+            return ScriptParameterHelper.InjectParameters(script, args);
         }
 
         /// <summary>
@@ -508,64 +420,7 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private static object? ParseDefaultValue(string type, string defaultValue)
         {
-            if (string.IsNullOrEmpty(defaultValue) || defaultValue == "null")
-                return null;
-
-            switch (type.ToLower())
-            {
-                case "string":
-                    // 移除引号
-                    return defaultValue.Trim('"');
-                case "int":
-                case "long":
-                    if (int.TryParse(defaultValue, out var intVal))
-                        return intVal;
-                    return defaultValue;
-                case "float":
-                case "double":
-                    if (float.TryParse(defaultValue, out var floatVal))
-                        return floatVal;
-                    return defaultValue;
-                case "bool":
-                    if (bool.TryParse(defaultValue, out var boolVal))
-                        return boolVal;
-                    return defaultValue;
-                case "vector3":
-                case "vector2":
-                    // 解析 {x:0, y:0, z:0} 格式
-                    return ParseVectorDefault(defaultValue);
-                default:
-                    return defaultValue;
-            }
-        }
-
-        /// <summary>
-        /// 解析 Vector 默认值
-        /// </summary>
-        private static Dictionary<string, object>? ParseVectorDefault(string value)
-        {
-            // 解析 {x:0, y:0, z:0} 或 {x:0, y:0} 格式
-            if (!value.StartsWith("{") || !value.EndsWith("}"))
-                return null;
-
-            var result = new Dictionary<string, object>();
-            var content = value.Substring(1, value.Length - 2);
-            var parts = content.Split(',');
-
-            foreach (var part in parts)
-            {
-                var kv = part.Split(':');
-                if (kv.Length == 2)
-                {
-                    var key = kv[0].Trim();
-                    if (float.TryParse(kv[1].Trim(), out var val))
-                    {
-                        result[key] = val;
-                    }
-                }
-            }
-
-            return result;
+            return ScriptParameterHelper.ParseDefaultValue(type, defaultValue);
         }
 
         /// <summary>
@@ -573,47 +428,7 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private static string ValueToLiteral(object? value)
         {
-            if (value == null) return "null";
-
-            switch (value)
-            {
-                case string s:
-                    return $"\"{s.Replace("\"", "\\\"")}\"";
-                case bool b:
-                    return b ? "true" : "false";
-                case int i:
-                    return i.ToString();
-                case long l:
-                    return l.ToString();
-                case float f:
-                    return $"{f}f";
-                case double d:
-                    return $"{d}d";
-                case Dictionary<string, object> dict:
-                    // 检查是否是 Vector3
-                    if (dict.ContainsKey("x") && dict.ContainsKey("y") && dict.ContainsKey("z"))
-                    {
-                        var x = dict.TryGetValue("x", out var xv) ? Convert.ToSingle(xv) : 0f;
-                        var y = dict.TryGetValue("y", out var yv) ? Convert.ToSingle(yv) : 0f;
-                        var z = dict.TryGetValue("z", out var zv) ? Convert.ToSingle(zv) : 0f;
-                        return $"Vector3({x}, {y}, {z})";
-                    }
-                    // 检查是否是 Vector2
-                    if (dict.ContainsKey("x") && dict.ContainsKey("y"))
-                    {
-                        var x = dict.TryGetValue("x", out var xv) ? Convert.ToSingle(xv) : 0f;
-                        var y = dict.TryGetValue("y", out var yv) ? Convert.ToSingle(yv) : 0f;
-                        return $"Vector2({x}, {y})";
-                    }
-                    // 其他字典类型转为 JSON 字符串
-                    return $"\"{Newtonsoft.Json.JsonConvert.SerializeObject(dict).Replace("\"", "\\\"")}\"";
-                case List<object?> list:
-                    // 数组类型
-                    var items = string.Join(", ", list.Select(ValueToLiteral));
-                    return $"new[] {{ {items} }}";
-                default:
-                    return $"\"{value.ToString()?.Replace("\"", "\\\"")}\"";
-            }
+            return ScriptParameterHelper.ValueToLiteral(value);
         }
 
         #endregion
