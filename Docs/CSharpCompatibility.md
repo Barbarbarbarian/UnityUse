@@ -518,3 +518,36 @@ void Outer() {
     Inner(5);
 }
 ```
+
+---
+
+## 15. 默认导入 System.Linq（行为增强）
+
+UCMD 默认导入 `System.Linq` 命名空间，脚本中可直接使用 LINQ 扩展方法，无需显式 `using System.Linq;`：
+
+```ucmd
+// 无需 using System.Linq; 即可直接使用
+var arr = new[] { 1, 2, 3, 4, 5 };
+arr.Where(x => x > 3);       // ✅ 返回 { 4, 5 }
+arr.Select(x => x * 2);      // ✅ 返回 { 2, 4, 6, 8, 10 }
+arr.Reverse();                // ✅ 返回 { 5, 4, 3, 2, 1 }
+arr.First();                  // ✅ 返回 1
+arr.Count();                  // ✅ 返回 5
+```
+
+**差异说明**：
+
+| 特性 | UCMD | C# |
+|------|------|-----|
+| 使用 LINQ 方法 | ✅ 无需 using | 需要 `using System.Linq;` |
+| 扩展方法冲突 | 静默选择第一个匹配项 | 编译错误 CS0121（歧义） |
+
+**注意**：如果第三方库在非 `System.Linq` 命名空间中定义了同名扩展方法（如自定义 `First()`），且脚本通过 `using` 导入了该命名空间，UCMD 会静默选择其中一个（取决于程序集加载顺序），而非像 C# 那样报告歧义错误。
+
+**C# 最佳实践**：
+```csharp
+// C# 需要显式 using
+using System.Linq;
+var arr = new[] { 1, 2, 3, 4, 5 };
+arr.Where(x => x > 3).ToList();
+```

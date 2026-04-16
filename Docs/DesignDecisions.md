@@ -512,6 +512,28 @@ go.AddComponent("BoxCollider");
 go.GetComponentInChildren("Collider", true);
 ```
 
+### 2026-04-16: 默认导入 System.Linq
+
+**问题：** LINQ 扩展方法（`Where`、`Select`、`First`、`Reverse` 等）是 C# 中操作集合的基本手段。UCMD 脚本中必须写 `using System.Linq;` 才能使用，增加了 Agent 的认知负担，但并没有安全收益。
+
+**决策：** 将 `System.Linq` 加入 `ExecutionContext` 的默认 using 列表，脚本中无需显式声明即可直接使用 LINQ 扩展方法。
+
+**理由：**
+- UCMD 定位为 Agent 脚本，不是通用编程语言；Agent 生成 `.Where()`、`.Select()` 是自然操作
+- UCMD 已有 implicit 默认命名空间的先例（如 `UnityEngine` 核心类型不需要 using）
+- `System.Linq` 的扩展方法通过 `FindExtensionMethod` 按需发现和缓存，implicit 引入不会影响性能或引入安全问题
+- 省去一行 `using System.Linq;` 减少了 Agent 生成代码时的 token 开销和出错可能
+
+**实现：**
+- `ExecutionContext` 构造函数中初始化 `DefaultNamespaces` 数组，包含 `"System.Linq"`
+- 将默认命名空间添加到 `Usings` 列表
+
+**已知局限：**
+- 扩展方法冲突时 UCMD 采用 first-match-wins 策略（遍历程序集顺序），不像 C# 编译器那样报告歧义错误
+- 这不是本次引入的新问题，而是 `FindExtensionMethod` 本身的设计局限，实际发生概率极低
+
+**相关文档：** `Docs/CSharpCompatibility.md` 第 15 节
+
 ### 2026-04-10: 有限开放 System.IO 只读能力
 
 **问题：** 配置 Unity 时经常需要读取配置文件（如 `ProjectSettings/*.asset`、JSON 配置、Shader 源码等），但 SafetyChecker 完全禁止 `System.IO.File`/`Directory`，导致脚本无法完成这类常见任务。

@@ -189,12 +189,12 @@ namespace UnityUse.Test {
             var result = _testHelper.ExecuteScript("new[] { 1, 2, 3 };");
             Assert.IsNotNull(result);
 
-            var list = result as System.Collections.Generic.List<object>;
-            Assert.IsNotNull(list);
-            Assert.AreEqual(3, list.Count);
-            Assert.AreEqual(1, list[0]);
-            Assert.AreEqual(2, list[1]);
-            Assert.AreEqual(3, list[2]);
+            var array = result as object[];
+            Assert.IsNotNull(array);
+            Assert.AreEqual(3, array.Length);
+            Assert.AreEqual(1, array[0]);
+            Assert.AreEqual(2, array[1]);
+            Assert.AreEqual(3, array[2]);
         }
 
         [Test]
@@ -203,9 +203,9 @@ namespace UnityUse.Test {
             var result = _testHelper.ExecuteScript("new[] { };");
             Assert.IsNotNull(result);
 
-            var list = result as System.Collections.Generic.List<object>;
-            Assert.IsNotNull(list);
-            Assert.AreEqual(0, list.Count);
+            var array = result as object[];
+            Assert.IsNotNull(array);
+            Assert.AreEqual(0, array.Length);
         }
 
         [Test]
@@ -219,28 +219,28 @@ namespace UnityUse.Test {
         public void Executor_Evaluates_Array_With_Expressions()
         {
             var result = _testHelper.ExecuteScript("new[] { 1 + 1, 2 * 2, 3 - 1 };");
-            var list = result as System.Collections.Generic.List<object>;
+            var array = result as object[];
 
-            Assert.IsNotNull(list);
-            Assert.AreEqual(3, list.Count);
-            Assert.AreEqual(2, list[0]);
-            Assert.AreEqual(4, list[1]);
-            Assert.AreEqual(2, list[2]);
+            Assert.IsNotNull(array);
+            Assert.AreEqual(3, array.Length);
+            Assert.AreEqual(2, array[0]);
+            Assert.AreEqual(4, array[1]);
+            Assert.AreEqual(2, array[2]);
         }
 
         [Test]
         public void Executor_Evaluates_Array_With_Vector3()
         {
             var result = _testHelper.ExecuteScript("new[] { new Vector3(1, 0, 0), new Vector3(0, 1, 0) };");
-            var list = result as System.Collections.Generic.List<object>;
+            var array = result as object[];
 
-            Assert.IsNotNull(list);
-            Assert.AreEqual(2, list.Count);
+            Assert.IsNotNull(array);
+            Assert.AreEqual(2, array.Length);
 
-            var vec1 = (UnityEngine.Vector3)list[0];
+            var vec1 = (UnityEngine.Vector3)array[0];
             Assert.AreEqual(1f, vec1.x, 0.001f);
 
-            var vec2 = (UnityEngine.Vector3)list[1];
+            var vec2 = (UnityEngine.Vector3)array[1];
             Assert.AreEqual(1f, vec2.y, 0.001f);
         }
 
@@ -383,9 +383,9 @@ namespace UnityUse.Test {
             var dict = result as System.Collections.Generic.Dictionary<string, object>;
             Assert.IsNotNull(dict);
 
-            var list = dict["items"] as System.Collections.Generic.List<object>;
-            Assert.IsNotNull(list);
-            Assert.AreEqual(3, list.Count);
+            var array = dict["items"] as object[];
+            Assert.IsNotNull(array);
+            Assert.AreEqual(3, array.Length);
         }
 
         #endregion

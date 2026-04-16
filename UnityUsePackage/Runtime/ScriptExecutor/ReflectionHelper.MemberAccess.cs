@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 
@@ -347,6 +348,7 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>
         /// 在 using 命名空间中搜索扩展方法
+        /// 支持泛型扩展方法的类型推断（如 LINQ 的 Where、Select 等）
         /// </summary>
         private static MethodInfo FindExtensionMethod(Type targetType, string methodName, int argCount,
             List<string> usings)
@@ -405,15 +407,31 @@ namespace UnityUse.ScriptExecutor
                             // 第一个参数是 this target，后续参数才是调用者传入的 args
                             if (parameters.Length != argCount + 1) continue;
 
-                            // 检查第一个参数类型是否兼容 target
-                            if (!parameters[0].ParameterType.IsAssignableFrom(targetType)) continue;
+                            var thisParamType = parameters[0].ParameterType;
+
+                            // 非泛型方法：直接检查类型兼容性
+                            if (!method.IsGenericMethodDefinition)
+                            {
+                                if (!thisParamType.IsAssignableFrom(targetType)) continue;
+
+                                lock (_cacheLock)
+                                {
+                                    _extensionMethodCache[cacheKey] = method;
+                                }
+
+                                return method;
+                            }
+
+                            // 泛型方法：尝试从 targetType 推断泛型参数
+                            var constructed = TryMakeGenericMethod(method, thisParamType, targetType);
+                            if (constructed == null) continue;
 
                             lock (_cacheLock)
                             {
-                                _extensionMethodCache[cacheKey] = method;
+                                _extensionMethodCache[cacheKey] = constructed;
                             }
 
-                            return method;
+                            return constructed;
                         }
                     }
                 }
@@ -430,6 +448,122 @@ namespace UnityUse.ScriptExecutor
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 尝试从目标类型推断泛型扩展方法的类型参数，并构造具体泛型方法。
+        /// 例如 Enumerable.Any&lt;T&gt;(this IEnumerable&lt;T&gt;) + List&lt;object&gt; → Any&lt;object&gt;
+        /// </summary>
+        private static MethodInfo TryMakeGenericMethod(MethodInfo genericMethod, Type thisParamType, Type targetType)
+        {
+            var genericArgs = genericMethod.GetGenericArguments();
+            var inferred = new Type[genericArgs.Length];
+
+            if (!InferGenericArgs(thisParamType, targetType, genericArgs, inferred))
+                return null;
+
+            // 确保所有泛型参数都被推断出来
+            foreach (var t in inferred)
+            {
+                if (t == null) return null;
+            }
+
+            try
+            {
+                return genericMethod.MakeGenericMethod(inferred);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 递归推断泛型参数。
+        /// 将 openType（可能包含泛型参数占位符）与 concreteType 匹配，
+        /// 将匹配到的具体类型填入 inferred 数组。
+        /// </summary>
+        private static bool InferGenericArgs(Type openType, Type concreteType, Type[] genericArgs, Type[] inferred)
+        {
+            // openType 本身就是泛型参数 → 推断
+            if (openType.IsGenericParameter)
+            {
+                int idx = Array.IndexOf(genericArgs, openType);
+                if (idx < 0) return false;
+
+                if (!openType.GetGenericParameterConstraints().All(c => c.IsAssignableFrom(concreteType)))
+                    return false;
+
+                if (inferred[idx] == null)
+                {
+                    inferred[idx] = concreteType;
+                    return true;
+                }
+
+                // 已推断过，需要兼容
+                return inferred[idx].IsAssignableFrom(concreteType);
+            }
+
+            // 非 generic：直接检查赋值兼容性
+            if (!openType.IsGenericType)
+            {
+                return openType.IsAssignableFrom(concreteType);
+            }
+
+            // openType 是泛型类型（如 IEnumerable<T>）：检查 concreteType 是否实现了它
+            var openGenericDef = openType.GetGenericTypeDefinition();
+
+            // 在 concreteType 的继承链中查找匹配的泛型接口/基类
+            Type matchingConcrete = null;
+
+            if (concreteType.IsGenericType && concreteType.GetGenericTypeDefinition() == openGenericDef)
+            {
+                matchingConcrete = concreteType;
+            }
+
+            if (matchingConcrete == null)
+            {
+                // 检查接口
+                foreach (var iface in concreteType.GetInterfaces())
+                {
+                    if (iface.IsGenericType && iface.GetGenericTypeDefinition() == openGenericDef)
+                    {
+                        matchingConcrete = iface;
+                        break;
+                    }
+                }
+            }
+
+            if (matchingConcrete == null)
+            {
+                // 检查基类链
+                var baseType = concreteType.BaseType;
+                while (baseType != null)
+                {
+                    if (baseType.IsGenericType && baseType.GetGenericTypeDefinition() == openGenericDef)
+                    {
+                        matchingConcrete = baseType;
+                        break;
+                    }
+                    baseType = baseType.BaseType;
+                }
+            }
+
+            if (matchingConcrete == null) return false;
+
+            // 递归匹配泛型参数
+            var openArgs = openType.GetGenericArguments();
+            var concreteArgs = matchingConcrete.GetGenericArguments();
+
+            if (openArgs.Length != concreteArgs.Length) return false;
+
+            for (int i = 0; i < openArgs.Length; i++)
+            {
+                if (!InferGenericArgs(openArgs[i], concreteArgs[i], genericArgs, inferred))
+                    return false;
+            }
+
+            return true;
         }
 
         /// <summary>

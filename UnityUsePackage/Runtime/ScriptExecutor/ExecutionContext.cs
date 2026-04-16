@@ -49,10 +49,24 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public ScriptResultData Result { get; } = new ScriptResultData();
 
+        /// <summary>
+        /// 默认导入的命名空间（无需脚本中显式 using）
+        /// </summary>
+        private static readonly string[] DefaultNamespaces = new[]
+        {
+            "System.Linq"
+        };
+
         public ExecutionContext()
         {
             // 初始化全局作用域
             ScopeStack.Push(new VariableScope());
+
+            // 导入默认命名空间
+            foreach (var ns in DefaultNamespaces)
+            {
+                Usings.Add(ns);
+            }
         }
 
         /// <summary>

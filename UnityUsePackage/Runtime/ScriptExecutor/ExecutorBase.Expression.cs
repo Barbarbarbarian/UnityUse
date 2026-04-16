@@ -266,14 +266,13 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private object EvaluateArrayLiteral(ArrayLiteralExpression arrayLiteral)
         {
-            var list = new List<object>();
-            foreach (var element in arrayLiteral.Elements)
+            var array = new object[arrayLiteral.Elements.Count];
+            for (int i = 0; i < arrayLiteral.Elements.Count; i++)
             {
-                var value = EvaluateExpression(element);
-                list.Add(value);
+                array[i] = EvaluateExpression(arrayLiteral.Elements[i]);
             }
 
-            return list;
+            return array;
         }
 
         /// <summary>
