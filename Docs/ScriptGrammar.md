@@ -31,6 +31,7 @@ Keyword ::= "var" | "int" | "float" | "string" | "bool"
           | "for" | "foreach" | "while" | "in"
           | "new" | "as"
           | "break" | "continue" | "return"
+          | "void" | "function"
           | "using"
           | "true" | "false" | "null"
 ```
@@ -139,6 +140,7 @@ Program ::= Statement*
 
 ```
 Statement ::= UsingStatement
+            | FunctionDeclaration
             | VarDeclaration
             | IfStatement
             | ForStatement
@@ -167,6 +169,57 @@ UsingStatement ::= "using" DottedIdentifier [";"]
 ```csharp
 using UnityEngine.SceneManagement;
 using UnityEngine.UI
+```
+
+#### 函数声明
+
+```
+FunctionDeclaration ::= ReturnType Identifier "(" [ParameterList] ")" Block
+
+ReturnType ::= "void" | "function" | TypeName
+
+ParameterList ::= Parameter {"," Parameter}*
+
+Parameter ::= TypeName Identifier   (* typed 风格 *)
+            | Identifier             (* untyped 风格 *)
+
+TypeName ::= Identifier {"." Identifier}*
+           | BuiltinType
+           | BuiltinType {"." Identifier}*
+
+BuiltinType ::= "int" | "float" | "string" | "bool"
+```
+
+**说明：**
+- `void` 和 `function` 均可作为返回类型关键字，语义相同（无返回值）
+- 返回类型声明为装饰性，运行时忽略
+- 参数支持两种风格：typed（`int x, string name`）和 untyped（`x, name`），同一函数内不可混用
+- typed 风格的类型标注支持泛型（`List<string> items`）和点分隔类型（`UnityEngine.Vector3 pos`）
+- 函数声明支持前向引用（预扫描注册，可在定义前调用）
+
+**示例：**
+```csharp
+// void 返回类型
+void Start() {
+    Debug.Log("Hello");
+}
+
+// function 返回类型（与 void 等价）
+function Update() {
+    counter++;
+}
+
+// typed 风格参数
+float CalculateDamage(float baseDamage, float multiplier) {
+    return baseDamage * multiplier;
+}
+
+// untyped 风格参数
+function SpawnEnemy(name, count) {
+    for (var i = 0; i < count; i++) {
+        new GameObject(name + "_" + i);
+    }
+}
 ```
 
 #### 变量声明
@@ -549,6 +602,11 @@ Statement ::= UsingStatement
 UsingStatement ::= "using" DottedIdentifier [";"]
 DottedIdentifier ::= Identifier {"." Identifier}*
 
+FunctionDeclaration ::= ReturnType Identifier "(" [ParameterList] ")" Block
+ReturnType ::= "void" | "function" | TypeName
+ParameterList ::= Parameter {"," Parameter}*
+Parameter ::= TypeName Identifier | Identifier
+
 VarDeclaration ::= ("var" | BuiltinType | TypeName) Identifier ["=" Expression] ";"
 BuiltinType ::= "int" | "float" | "string" | "bool"
 TypeName ::= Identifier {"." Identifier}*
@@ -655,8 +713,8 @@ ArrayInitializer ::= "[" [Expression] "]" ["{" [ExpressionList] "}"]
 | Lambda | 不支持 | 支持 |
 | 类定义 | 不支持 | 支持 |
 | 异常处理 | 不支持 | 支持 |
-| 方法定义 | 不支持 | 支持 |
-| 泛型 | 仅方法调用、对象创建和类型转换 | 类、方法、接口、变量类型声明 |
+| 函数定义 | 顶层函数（`void`/`function`/类型名），不支持类方法 | 支持类方法、Lambda、匿名函数和委托 |
+| 泛型 | 方法调用、对象创建、类型转换和函数参数 | 类、方法、接口、变量类型声明 |
 | 复合赋值 | 仅在语句上下文中支持（`a += b;`） | 表达式和语句均支持 |
 | 扩展方法 | 支持（需先 using 或完全限定名） | 支持 |
 | 枚举参数 | 支持 int/string 自动转换 | 需要显式类型 |
