@@ -99,7 +99,7 @@
 
     "control-keywords": {
       "name": "keyword.control.cs",
-      "match": "\\b(if|else|for|foreach|while|break|continue|return|in)\\b"
+      "match": "\\b(if|else|for|foreach|while|break|continue|return|in|void|function)\\b"
     },
 
     "type-decl-keywords": {
