@@ -9,6 +9,7 @@ public class LsParameters
     public int Depth { get; set; } = 1;
     public bool IncludeInactive { get; set; } = true;
     public string? AssetPath { get; set; }
+    public bool ScriptsOnly { get; set; } = false;
 }
 
 /// <summary>

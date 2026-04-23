@@ -21,6 +21,7 @@ namespace UnityUse.Editor.Commands
             var path = "/";
             var depth = 1;
             var includeInactive = true;
+            var scriptsOnly = false;
             LhParams? parsed = null;
 
             if (!string.IsNullOrEmpty(parametersJson))
@@ -31,6 +32,7 @@ namespace UnityUse.Editor.Commands
                     if (!string.IsNullOrEmpty(parsed.path)) path = parsed.path;
                     if (parsed.depth > 0) depth = parsed.depth;
                     includeInactive = parsed.include_inactive;
+                    scriptsOnly = parsed.scripts_only;
                 }
             }
 
@@ -44,15 +46,18 @@ namespace UnityUse.Editor.Commands
                     throw new Exception($"Asset not found at path: {parsed.asset_path}");
                 if (asset is not GameObject prefabGo)
                     throw new Exception($"Not a Prefab (GameObject): {asset.GetType().Name}. asset_path only supports Prefab.");
-                var rootInfo = GetObjectInfo(prefabGo, 0, true);
-                rootInfo.children = ListChildren(prefabGo.transform, depth, includeInactive);
-                result.children = new List<GameObjectInfo> { rootInfo };
+                var rootInfo = GetObjectInfo(prefabGo, 0, true, scriptsOnly);
+                if (rootInfo != null)
+                {
+                    rootInfo.children = ListChildren(prefabGo.transform, depth, includeInactive, scriptsOnly);
+                    result.children = new List<GameObjectInfo> { rootInfo };
+                }
                 return result;
             }
 
             if (path == "/")
             {
-                result.children = ListRootObjects(depth, includeInactive);
+                result.children = ListRootObjects(depth, includeInactive, scriptsOnly);
             }
             else
             {
@@ -61,7 +66,7 @@ namespace UnityUse.Editor.Commands
                 {
                     throw new Exception($"Object not found at path: {path}");
                 }
-                result.children = ListChildren(obj.transform, depth, includeInactive);
+                result.children = ListChildren(obj.transform, depth, includeInactive, scriptsOnly);
             }
 
             return result;
@@ -266,7 +271,7 @@ namespace UnityUse.Editor.Commands
 
         #region Private Methods
 
-        private static List<GameObjectInfo> ListRootObjects(int depth, bool includeInactive)
+        private static List<GameObjectInfo> ListRootObjects(int depth, bool includeInactive, bool scriptsOnly = false)
         {
             var list = new List<GameObjectInfo>();
 
@@ -278,29 +283,30 @@ namespace UnityUse.Editor.Commands
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     if (!includeInactive && !root.activeInHierarchy) continue;
-                    list.Add(GetObjectInfo(root, depth - 1, true));
+                    var info = GetObjectInfo(root, depth - 1, true, scriptsOnly);
+                    if (info != null) list.Add(info);
                 }
             }
 
             return list;
         }
 
-        private static List<GameObjectInfo> ListChildren(Transform parent, int depth, bool includeInactive)
+        private static List<GameObjectInfo> ListChildren(Transform parent, int depth, bool includeInactive, bool scriptsOnly = false)
         {
             var list = new List<GameObjectInfo>();
 
             foreach (Transform child in parent)
             {
                 if (!includeInactive && !child.gameObject.activeInHierarchy) continue;
-                // GetObjectInfo already populates nested children when depth > 0
-                list.Add(GetObjectInfo(child.gameObject, depth - 1, true));
+                var info = GetObjectInfo(child.gameObject, depth - 1, true, scriptsOnly);
+                if (info != null) list.Add(info);
             }
 
             return list;
         }
 
 
-        private static GameObjectInfo GetObjectInfo(GameObject obj, int remainingDepth, bool includeComponents)
+        private static GameObjectInfo? GetObjectInfo(GameObject obj, int remainingDepth, bool includeComponents, bool scriptsOnly = false)
         {
             var info = new GameObjectInfo
             {
@@ -316,21 +322,55 @@ namespace UnityUse.Editor.Commands
 
             if (includeComponents)
             {
-                foreach (var comp in obj.GetComponents<Component>())
+                if (scriptsOnly)
                 {
-                    if (comp == null) continue;
-                    info.components.Add(comp.GetType().Name);
+                    // 只枚举 MonoBehaviour 脚本
+                    foreach (var mb in obj.GetComponents<MonoBehaviour>())
+                    {
+                        if (mb == null)
+                        {
+                            info.components.Add("MISSING SCRIPT");
+                            info.componentDetails.Add(new ComponentDetail { type = "MISSING SCRIPT", enabled = null });
+                            continue;
+                        }
+                        var typeName = mb.GetType().Name;
+                        info.components.Add(typeName);
+                        info.componentDetails.Add(new ComponentDetail
+                        {
+                            type = typeName,
+                            enabled = mb.enabled
+                        });
+                    }
+                }
+                else
+                {
+                    foreach (var comp in obj.GetComponents<Component>())
+                    {
+                        if (comp == null) continue;
+                        info.components.Add(comp.GetType().Name);
+                    }
                 }
             }
 
             // Populate children if there's remaining depth >= 1
             if (remainingDepth >= 1 && obj.transform.childCount > 0)
             {
-                info.children = new List<GameObjectInfo>();
+                var children = new List<GameObjectInfo>();
                 foreach (Transform child in obj.transform)
                 {
-                    info.children.Add(GetObjectInfo(child.gameObject, remainingDepth - 1, includeComponents));
+                    var childInfo = GetObjectInfo(child.gameObject, remainingDepth - 1, includeComponents, scriptsOnly);
+                    if (childInfo != null) children.Add(childInfo);
                 }
+                if (children.Count > 0)
+                {
+                    info.children = children;
+                }
+            }
+
+            // scriptsOnly 模式：剪枝 - 无脚本且无子物体则返回 null
+            if (scriptsOnly && info.components.Count == 0 && (info.children == null || info.children.Count == 0))
+            {
+                return null;
             }
 
             return info;
@@ -447,6 +487,7 @@ namespace UnityUse.Editor.Commands
         public int depth = 1;
         public bool include_inactive = true;
         public string asset_path = null;
+        public bool scripts_only = false;
     }
 
     [Serializable]

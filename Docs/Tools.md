@@ -130,6 +130,7 @@ pair(pipe_name: "unity_use_myproject")
 | `depth` | int | 否 | 递归深度。默认为 1，-1 表示不限制 |
 | `include_inactive` | bool | 否 | 是否包含非活动物体。默认为 true |
 | `asset_path` | string | 否 | Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。指定后加载 Prefab 并列举其子物体层级 |
+| `scripts_only` | bool | 否 | 是否只显示含 MonoBehaviour 脚本的物体。默认为 false。启用后组件列表只含脚本名并附带 enabled 状态，不含脚本的物体被剪枝 |
 
 #### 返回
 
@@ -179,6 +180,15 @@ list_hierarchy(asset_path: "Assets/Prefabs/Player.prefab")
 
 // 递归列举 Prefab 所有层级
 list_hierarchy(asset_path: "Assets/Prefabs/Player.prefab", depth: -1)
+
+// 只列举含 MonoBehaviour 脚本的物体
+list_hierarchy(scripts_only: true)
+
+// 全场景递归枚举所有脚本
+list_hierarchy(depth: -1, scripts_only: true)
+
+// 只枚举 Canvas 子树下的脚本
+list_hierarchy(path: "Canvas", scripts_only: true)
 ```
 
 ---
