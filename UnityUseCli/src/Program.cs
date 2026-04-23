@@ -18,6 +18,7 @@ namespace UnityUse.Cli
                 new ListHierarchyCommand(),
                 new GetObjectCommand(),
                 new FindObjectsCommand(),
+                new FindReferencesCommand(),
                 new ExecuteScriptCommand(),
                 new GetLogsCommand(),
                 new CaptureScreenshotCommand(),

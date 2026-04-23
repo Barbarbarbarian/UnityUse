@@ -17,6 +17,7 @@
   - [list_hierarchy](#list_hierarchy)
   - [get_object](#get_object)
   - [find_objects](#find_objects)
+  - [find_references](#find_references)
   - [capture_screenshot](#capture_screenshot)
 - [日志](#日志)
   - [get_logs](#get_logs)
@@ -358,6 +359,63 @@ find_objects(type: "Collider", instance_id: 12345)
 
 // 在指定物体下按类型搜索：在 Player 物体下查找所有 Collider
 find_objects(type: "Collider", path: "/Player")
+```
+
+---
+
+### find_references
+
+查找引用了指定 GameObject 的所有场景物体。传入 GameObject 时，自动匹配该 GO 及其上所有 Component，可以捕获直接引用 GO 和引用 GO 上某个 Component 的情况。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `target_path` | string | 否* | 目标物体路径（如 'Main Camera' 或 'Parent/Child'） |
+| `target_instance_id` | int | 否* | 目标 InstanceId（优先于 target_path） |
+| `max_results` | int | 否 | 最大返回结果数。默认为 50 |
+
+> *`target_path` 和 `target_instance_id` 至少提供一个
+
+#### 返回
+
+```json
+{
+  "target": {
+    "name": "Main Camera",
+    "path": "/Main Camera",
+    "instance_id": 12345
+  },
+  "references": [
+    {
+      "source": {
+        "name": "CameraFollow",
+        "path": "/CameraFollow",
+        "instance_id": 12350
+      },
+      "component": "CameraController",
+      "property": "targetCamera",
+      "matched_type": "Camera"
+    }
+  ],
+  "count": 1
+}
+```
+
+- `matched_type`：实际匹配到的对象类型（如 `GameObject`、`Camera`、`AudioSource` 等）
+- `property`：SerializedProperty 路径，数组元素格式如 `weapons.Array.data[2]`
+
+#### 示例
+
+```
+// 查找引用 Main Camera 的所有物体
+find_references(target_path: "Main Camera")
+
+// 通过 InstanceId 查找
+find_references(target_instance_id: 12345)
+
+// 限制结果数
+find_references(target_path: "Player", max_results: 20)
 ```
 
 ---

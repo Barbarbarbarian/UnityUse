@@ -97,6 +97,35 @@ public class SceneTools : StatelessToolBase
         });
     }
 
+    [McpServerTool, Description("查找引用了指定 GameObject 的所有场景物体。传入 GameObject 时自动匹配该 GO 及其上所有 Component。参数 target_path 为目标物体路径，target_instance_id 为目标 InstanceId（优先于 target_path），max_results 为最大结果数（默认 50）。")]
+    public async Task<string> FindReferences(string? targetPath = null, int? targetInstanceId = null, int maxResults = 50)
+    {
+        Logger.Debug($"FindReferences called, targetPath={targetPath}, targetInstanceId={targetInstanceId}, maxResults={maxResults}");
+
+        if (string.IsNullOrEmpty(targetPath) && !targetInstanceId.HasValue)
+        {
+            return JsonSerializer.Serialize(new FindReferencesResponse { Error = "target_path or target_instance_id is required" }, JsonOptions);
+        }
+
+        return await ExecuteAsync(async connection =>
+        {
+            var parameters = new FindReferencesParameters
+            {
+                TargetPath = targetPath,
+                TargetInstanceId = targetInstanceId,
+                MaxResults = maxResults
+            };
+
+            var response = await connection.SendCommandAsync("find_references", parameters);
+            if (response == null)
+            {
+                return JsonSerializer.Serialize(new FindReferencesResponse { Error = "No response from Unity" }, JsonOptions);
+            }
+
+            return response;
+        });
+    }
+
     [McpServerTool, Description("获取 Unity Console 日志。参数 count 为返回的最大日志数量（默认 50），level 为日志级别过滤（all/error/warning/log，默认 all）。")]
     public async Task<string> GetLogs(int count = 50, string level = "all")
     {

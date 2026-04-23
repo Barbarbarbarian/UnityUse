@@ -464,6 +464,161 @@ namespace UnityUse.Editor.Commands
             }
         }
 
+        /// <summary>
+        /// 查找引用了指定 GameObject 的所有场景物体
+        /// </summary>
+        public static FindReferencesResult FindReferences(string? parametersJson)
+        {
+            if (string.IsNullOrEmpty(parametersJson))
+            {
+                throw new Exception("target_path or target_instance_id is required");
+            }
+
+            var parsed = JsonConvert.DeserializeObject<XrefParams>(parametersJson);
+            if (parsed == null)
+            {
+                throw new Exception("Invalid parameters");
+            }
+
+            // 定位目标 GameObject（instance_id 优先于 target_path）
+            GameObject? targetGo = null;
+            if (parsed.target_instance_id.HasValue && parsed.target_instance_id.Value != 0)
+            {
+                targetGo = ScenePathUtil.GetGameObjectById(parsed.target_instance_id.Value);
+            }
+            else if (!string.IsNullOrEmpty(parsed.target_path))
+            {
+                targetGo = ScenePathUtil.GetGameObject(parsed.target_path);
+            }
+
+            if (targetGo == null)
+            {
+                throw new Exception("Target object not found");
+            }
+
+            var maxResults = parsed.max_results > 0 ? parsed.max_results : 50;
+
+            // 构建匹配集合：GO 本身 + 所有 Component
+            var matchSet = new HashSet<UnityEngine.Object>();
+            matchSet.Add(targetGo);
+            foreach (var comp in targetGo.GetComponents<Component>())
+            {
+                if (comp != null) matchSet.Add(comp);
+            }
+
+            var references = new List<ReferenceEntry>();
+
+            // 遍历所有已加载场景
+            for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+            {
+                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (!scene.isLoaded) continue;
+
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    SearchReferencesRecursive(root, matchSet, maxResults, references);
+                    if (references.Count >= maxResults) break;
+                }
+                if (references.Count >= maxResults) break;
+            }
+
+            // 截断到 maxResults
+            if (references.Count > maxResults)
+            {
+                references = references.GetRange(0, maxResults);
+            }
+
+            return new FindReferencesResult
+            {
+                target = new ReferenceTargetEntry
+                {
+                    name = targetGo.name,
+                    path = ScenePathUtil.GetPath(targetGo),
+                    instance_id = targetGo.GetInstanceID()
+                },
+                references = references,
+                count = references.Count
+            };
+        }
+
+        /// <summary>
+        /// 递归搜索物体及其子物体的所有属性引用
+        /// </summary>
+        private static void SearchReferencesRecursive(GameObject obj, HashSet<UnityEngine.Object> matchSet, int maxResults, List<ReferenceEntry> results)
+        {
+            if (results.Count >= maxResults) return;
+
+            // 检查该物体每个 Component 的属性
+            foreach (var comp in obj.GetComponents<Component>())
+            {
+                if (comp == null) continue;
+                CheckComponentReferences(comp, matchSet, maxResults, results);
+                if (results.Count >= maxResults) return;
+            }
+
+            // 递归子物体
+            foreach (Transform child in obj.transform)
+            {
+                SearchReferencesRecursive(child.gameObject, matchSet, maxResults, results);
+                if (results.Count >= maxResults) return;
+            }
+        }
+
+        /// <summary>
+        /// 检查单个 Component 的所有序列化属性是否有引用匹配
+        /// </summary>
+        private static void CheckComponentReferences(Component comp, HashSet<UnityEngine.Object> matchSet, int maxResults, List<ReferenceEntry> results)
+        {
+            var so = new SerializedObject(comp);
+            var prop = so.GetIterator();
+
+            // Next(true) 进入第一个属性
+            if (!prop.Next(true)) return;
+
+            do
+            {
+                // 跳过不需要检查的属性
+                if (ShouldSkipProperty(prop)) continue;
+
+                if (prop.propertyType == SerializedPropertyType.ObjectReference)
+                {
+                    var refObj = prop.objectReferenceValue;
+                    if (refObj != null && matchSet.Contains(refObj))
+                    {
+                        var sourceGo = comp.gameObject;
+                        results.Add(new ReferenceEntry
+                        {
+                            source = new ReferenceTargetEntry
+                            {
+                                name = sourceGo.name,
+                                path = ScenePathUtil.GetPath(sourceGo),
+                                instance_id = sourceGo.GetInstanceID()
+                            },
+                            component = comp.GetType().Name,
+                            property = prop.propertyPath,
+                            matched_type = refObj.GetType().Name
+                        });
+
+                        if (results.Count >= maxResults) return;
+                    }
+                }
+            }
+            while (prop.Next(false));
+        }
+
+        /// <summary>
+        /// 判断是否应跳过该属性（编辑器内部属性、脚本引用等）
+        /// </summary>
+        private static bool ShouldSkipProperty(SerializedProperty property)
+        {
+            var name = property.name;
+            if (name == "m_Script" || name == "script") return true;
+            if (name == "m_GameObject") return true;
+            if (name == "m_Father") return true;
+            if (name.StartsWith("m_Editor") || name == "m_Enabled") return true;
+            return false;
+        }
+
         #endregion
     }
 
@@ -522,6 +677,39 @@ namespace UnityUse.Editor.Commands
         public float x = 0f;
         public float y = 0f;
         public float z = 0f;
+    }
+
+    [Serializable]
+    public class XrefParams
+    {
+        public string? target_path = null;
+        public int? target_instance_id = null;
+        public int max_results = 50;
+    }
+
+    [Serializable]
+    public class FindReferencesResult
+    {
+        public ReferenceTargetEntry? target;
+        public List<ReferenceEntry> references = new();
+        public int count = 0;
+    }
+
+    [Serializable]
+    public class ReferenceTargetEntry
+    {
+        public string name = "";
+        public string path = "";
+        public int instance_id = 0;
+    }
+
+    [Serializable]
+    public class ReferenceEntry
+    {
+        public ReferenceTargetEntry source = new();
+        public string component = "";
+        public string property = "";
+        public string matched_type = "";
     }
 
     #endregion

@@ -97,3 +97,45 @@ public class FindResponse
     public int Count { get; set; }
     public string? Error { get; set; }
 }
+
+/// <summary>
+/// find_references (xref) 命令参数
+/// </summary>
+public class FindReferencesParameters
+{
+    public string? TargetPath { get; set; }
+    public int? TargetInstanceId { get; set; }
+    public int MaxResults { get; set; } = 50;
+}
+
+/// <summary>
+/// find_references 命令响应
+/// </summary>
+public class FindReferencesResponse
+{
+    public ReferenceTargetInfo? Target { get; set; }
+    public List<ReferenceInfo> References { get; set; } = new();
+    public int Count { get; set; }
+    public string? Error { get; set; }
+}
+
+/// <summary>
+/// 引用查找的目标物体信息
+/// </summary>
+public class ReferenceTargetInfo
+{
+    public string Name { get; set; } = "";
+    public string Path { get; set; } = "";
+    public int InstanceId { get; set; }
+}
+
+/// <summary>
+/// 单条引用信息
+/// </summary>
+public class ReferenceInfo
+{
+    public ReferenceTargetInfo Source { get; set; } = new();
+    public string Component { get; set; } = "";
+    public string Property { get; set; } = "";
+    public string MatchedType { get; set; } = "";
+}

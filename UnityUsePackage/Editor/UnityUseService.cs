@@ -108,6 +108,7 @@ namespace UnityUse.Editor
             _commandHandler.RegisterCommand("list_hierarchy", SceneCommands.ListHierarchy);
             _commandHandler.RegisterCommand("get_object", SceneCommands.GetObject);
             _commandHandler.RegisterCommand("find_objects", SceneCommands.FindObjects);
+            _commandHandler.RegisterCommand("find_references", SceneCommands.FindReferences);
 
             // 日志命令
             _commandHandler.RegisterCommand("get_logs", LogCommands.GetLogs);
