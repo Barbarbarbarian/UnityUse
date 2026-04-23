@@ -5,7 +5,7 @@ using UnityUse.Core.Services;
 
 // 设置日志文件路径（在临时目录下）
 Logger.LogFilePath = Path.Combine(Path.GetTempPath(), "unity_use_server.log");
-Logger.DebugEnabled = true;
+Logger.DebugEnabled = false;
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.AddConsole(consoleLogOptions =>
