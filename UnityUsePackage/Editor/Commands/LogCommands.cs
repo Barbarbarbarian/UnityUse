@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEditor;
@@ -27,6 +28,7 @@ namespace UnityUse.Editor.Commands {
 			var count = 50;
 			var level = "all";
 			string? since = null;
+			string? filter = null;
 
 			if (!string.IsNullOrEmpty(parametersJson)) {
 				try {
@@ -35,10 +37,21 @@ namespace UnityUse.Editor.Commands {
 						if (parsed.count > 0) count = Math.Min(parsed.count, 500);
 						if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
 						if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
+						if (!string.IsNullOrEmpty(parsed.filter)) filter = parsed.filter;
 					}
 				}
 				catch {
 					// 解析参数失败，使用默认值
+				}
+			}
+
+			Regex? filterRegex = null;
+			if (!string.IsNullOrEmpty(filter)) {
+				try {
+					filterRegex = new Regex(filter, RegexOptions.IgnoreCase);
+				}
+				catch (ArgumentException) {
+					return new GetLogsResult { success = false, error = $"Invalid regex pattern: {filter}" };
 				}
 			}
 
@@ -65,6 +78,11 @@ namespace UnityUse.Editor.Commands {
 									}
 								}
 							}
+						}
+
+						// 按 regex 过滤消息
+						if (filterRegex != null && !filterRegex.IsMatch(entry.message ?? "")) {
+							continue;
 						}
 
 						logs.Add(entry);
@@ -124,6 +142,7 @@ namespace UnityUse.Editor.Commands {
 		public class GetLogsParams {
 			public int count = 50;
 			public string level = "all";
+			public string? filter;
 			public string? since;
 		}
 

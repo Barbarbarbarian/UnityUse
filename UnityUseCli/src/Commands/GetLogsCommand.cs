@@ -12,7 +12,7 @@ public class GetLogsCommand : UnityCommandBase
         name: "get_logs",
         alias: "logs",
         description: "Get Unity Console logs",
-        usage: "get_logs [--count=N] [--level=LEVEL]",
+        usage: "get_logs [--count=N] [--level=LEVEL] [--filter=REGEX]",
         detailDescription: @"Get Unity Console logs.
 
 Parameters:
@@ -22,11 +22,13 @@ Parameters:
   - error: Return only errors
   - warning: Return only warnings
   - info: Return info and debug logs
+- filter: Regex pattern to filter log messages (optional)
 
 Examples:
 - get_logs                    # Get last 50 logs
 - get_logs --count=10 --level=error  # Get last 10 error logs
-- get_logs --level=warning             # Get warnings only",
+- get_logs --level=warning             # Get warnings only
+- get_logs --filter=""NullReference""  # Filter logs matching pattern",
         validator: args => true,
         action: ExecuteGetLogs)
     {
@@ -36,6 +38,7 @@ Examples:
     {
         var count = 50;
         var level = "all";
+        string? filter = null;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -54,19 +57,27 @@ Examples:
                     level = arg.Substring(8);
                 }
             }
+            else if (arg.StartsWith("--filter="))
+            {
+                if (arg.Length >= 9)
+                {
+                    filter = arg.Substring(9);
+                }
+            }
         }
 
-        ExecuteAsync(count, level).Wait();
+        ExecuteAsync(count, level, filter).Wait();
     }
 
-    private static async Task ExecuteAsync(int count, string level)
+    private static async Task ExecuteAsync(int count, string level, string? filter)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
             var parameters = new GetLogsParameters
             {
                 Count = count,
-                Level = level
+                Level = level,
+                Filter = filter
             };
 
             var response = await connection.SendCommandAsync("get_logs", parameters);

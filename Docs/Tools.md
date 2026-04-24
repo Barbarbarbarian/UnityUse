@@ -495,6 +495,7 @@ capture_screenshot(view: "game", width: 1920, height: 1080)
 |------|------|------|------|
 | `count` | int | 否 | 返回的最大日志数量。默认为 50 |
 | `level` | string | 否 | 日志级别过滤：`all`/`error`/`warning`/`log`。默认为 `all` |
+| `filter` | string | 否 | 正则表达式，匹配日志消息内容。大小写不敏感 |
 
 #### 返回
 
@@ -524,6 +525,10 @@ get_logs(count: 100)
 get_logs(level: "error")
 // 获取最近 20 条警告
 get_logs(count: 20, level: "warning")
+// 过滤包含 NullReference 的日志
+get_logs(filter: "NullReference")
+// 组合使用：过滤错误中包含 asset 的日志
+get_logs(level: "error", filter: "asset")
 ```
 
 ---
