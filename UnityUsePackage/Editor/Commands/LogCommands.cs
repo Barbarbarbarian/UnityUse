@@ -58,12 +58,13 @@ namespace UnityUse.Editor.Commands {
 			var result = new GetLogsResult { success = true };
 
 			try {
-				// 获取缓存的日志
+				// 获取缓存的日志（从最新到最旧遍历，取最近 N 条匹配的日志）
 				lock (_lock) {
 					var logs = new List<LogEntry>();
 
-					// 过滤日志
-					foreach (var entry in _logHistory) {
+					for (var i = _logHistory.Count - 1; i >= 0; i--) {
+						var entry = _logHistory[i];
+
 						// 过滤级别
 						if (level != "all" && !entry.level.Equals(level, StringComparison.OrdinalIgnoreCase)) {
 							continue;
@@ -89,6 +90,9 @@ namespace UnityUse.Editor.Commands {
 
 						if (logs.Count >= count) break;
 					}
+
+					// 恢复为时间升序（最旧到最新）
+					logs.Reverse();
 
 					result.logs = logs;
 					result.count = logs.Count;
