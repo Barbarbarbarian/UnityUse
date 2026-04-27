@@ -16,8 +16,9 @@ namespace UnityUse.Editor
             if (go == null) return;
 
             var path = ScenePathUtil.GetPath(go).TrimStart('/');
-            GUIUtility.systemCopyBuffer = path;
-            Debug.Log($"[UnityUse] Copied scene path: {path}");
+            var text = $"{path} (InstanceID: {go.GetInstanceID()})";
+            GUIUtility.systemCopyBuffer = text;
+            Debug.Log($"[UnityUse] Copied: {text}");
         }
 
         [MenuItem("GameObject/Copy Scene Path (UnityUse)", true)]
