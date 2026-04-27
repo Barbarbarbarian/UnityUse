@@ -22,6 +22,8 @@ namespace UnityUse.ScriptExecutor.Ast {
 		/// </summary>
 		public string TypeArgument { get; set; }
 
+		public bool IsConditional { get; set; }
+
 		/// <summary>
 		/// 参数列表
 		/// </summary>

@@ -42,7 +42,7 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private Expression ParseConditionalExpression()
         {
-            var condition = ParseOrExpression();
+            var condition = ParseNullCoalescingExpression();
 
             if (Match(TokenType.Question))
             {
@@ -60,6 +60,24 @@ namespace UnityUse.ScriptExecutor
             }
 
             return condition;
+        }
+
+        private Expression ParseNullCoalescingExpression()
+        {
+            var left = ParseOrExpression();
+            while (Match(TokenType.QuestionQuestion))
+            {
+                var right = ParseOrExpression();
+                left = new BinaryExpression
+                {
+                    Line = Previous().Line,
+                    Column = Previous().Column,
+                    Left = left,
+                    Operator = TokenType.QuestionQuestion,
+                    Right = right
+                };
+            }
+            return left;
         }
 
         private Expression ParseOrExpression()
@@ -266,7 +284,54 @@ namespace UnityUse.ScriptExecutor
 
             while (true)
             {
-                if (Match(TokenType.Dot))
+                if (Match(TokenType.QuestionDot))
+                {
+                    if (!Check(TokenType.Identifier))
+                    {
+                        var prev = Previous();
+                        throw new ScriptParseException(prev.Line, prev.Column + prev.Value.Length,
+                            "Expected member name after '?.'");
+                    }
+                    var memberName = Advance().Value;
+
+                    string typeArg = null;
+                    if (Match(TokenType.Less))
+                    {
+                        typeArg = ParseDottedTypeName();
+                        if (!Match(TokenType.Greater))
+                            throw new ScriptParseException(Peek().Line, Peek().Column,
+                                "Expected '>' after type argument");
+                    }
+
+                    if (Match(TokenType.LeftParen))
+                    {
+                        var args = new List<Expression>();
+                        if (!Check(TokenType.RightParen))
+                        {
+                            do { args.Add(ParseExpression()); } while (Match(TokenType.Comma));
+                        }
+                        if (!Match(TokenType.RightParen))
+                            throw new ScriptParseException(Peek().Line, Peek().Column,
+                                "Expected ')' after arguments");
+                        expr = new MethodCallExpression
+                        {
+                            Line = expr.Line, Column = expr.Column,
+                            Target = expr, MethodName = memberName, TypeArgument = typeArg,
+                            IsConditional = true
+                        };
+                        ((MethodCallExpression)expr).Arguments.AddRange(args);
+                    }
+                    else
+                    {
+                        expr = new MemberAccessExpression
+                        {
+                            Line = expr.Line, Column = expr.Column,
+                            Target = expr, MemberName = memberName,
+                            IsConditional = true
+                        };
+                    }
+                }
+                else if (Match(TokenType.Dot))
                 {
                     if (!Check(TokenType.Identifier))
                     {

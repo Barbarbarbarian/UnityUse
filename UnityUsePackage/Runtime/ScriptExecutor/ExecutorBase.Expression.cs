@@ -394,6 +394,10 @@ namespace UnityUse.ScriptExecutor
                 case TokenType.PipePipe:
                     if (RequireBool(left, binary.Line, binary.Column, "|| operator")) return true;
                     return RequireBool(EvaluateExpression(binary.Right), binary.Line, binary.Column, "|| operator");
+
+                case TokenType.QuestionQuestion:
+                    if (left != null) return left;
+                    return EvaluateExpression(binary.Right);
             }
 
             var right = EvaluateExpression(binary.Right);
@@ -595,6 +599,8 @@ namespace UnityUse.ScriptExecutor
 
             if (target == null)
             {
+                if (memberAccess.IsConditional) return null;
+
                 // 如果是因为"可能的命名空间"判断导致的 null，提供原始异常信息
                 if (isPotentialNamespacePrefix && caughtException != null)
                 {
@@ -740,9 +746,10 @@ namespace UnityUse.ScriptExecutor
             // AST 有目标 → 求值
             var target = EvaluateExpression(methodCall.Target);
 
-            // 目标求值为 null → NullReferenceException
+            // 目标求值为 null → NullReferenceException（?. 短路则返回 null）
             if (target == null)
             {
+                if (methodCall.IsConditional) return null;
                 throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
                     $"NullReferenceException: Cannot call method '{methodCall.MethodName}' on a null reference");
             }

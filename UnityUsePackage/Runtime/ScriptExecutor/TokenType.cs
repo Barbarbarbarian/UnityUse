@@ -73,6 +73,9 @@ namespace UnityUse.ScriptExecutor
         Semicolon,      // ;
         Colon,          // :
         Question,       // ?
+        QuestionDot,            // ?.
+        QuestionQuestion,       // ??
+        QuestionQuestionEqual,  // ??=
 
         // 特殊
         NumberLiteral,  // 数字字面量（内部使用）

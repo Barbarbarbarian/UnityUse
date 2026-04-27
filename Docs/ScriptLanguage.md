@@ -182,6 +182,12 @@ i++;    // 后缀自增
 ++i;    // 前缀自增
 i--;    // 后缀自减
 --i;    // 前缀自减
+
+// null 条件访问（?.）和 null 合并（?? / ??=）
+var name = obj?.name;            // obj 为 null 时返回 null
+var comp = obj?.GetComponent<Rigidbody>();  // 泛型方法也支持
+var result = value ?? "default"; // value 为 null 时取默认值
+x ??= "fallback";                // x 为 null 时才赋值
 ```
 
 ### 类型转换

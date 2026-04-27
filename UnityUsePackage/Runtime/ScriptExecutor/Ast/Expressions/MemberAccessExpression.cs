@@ -16,6 +16,8 @@ namespace UnityUse.ScriptExecutor.Ast {
 		/// </summary>
 		public string MemberName { get; set; }
 
+		public bool IsConditional { get; set; }
+
 		public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
 			=> visitor.VisitMemberAccess(this);
 

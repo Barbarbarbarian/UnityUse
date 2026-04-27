@@ -30,6 +30,7 @@ namespace UnityUse.ScriptExecutor.Ast {
 			TokenType.GreaterEqual => ">=",
 			TokenType.AmpersandAmpersand => "&&",
 			TokenType.PipePipe => "||",
+			TokenType.QuestionQuestion => "??",
 			_ => op.ToString()
 		};
 	}

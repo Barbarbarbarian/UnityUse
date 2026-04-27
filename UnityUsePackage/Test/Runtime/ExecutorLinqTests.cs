@@ -248,18 +248,17 @@ a.Concat(b).Last();
 
         #endregion
 
-        #region Without Using
+        #region Without Using (Auto-Import)
 
         [Test]
-        public void Executor_Linq_WithoutUsing_ThrowsError()
+        public void Executor_Linq_WithoutUsing_Works()
         {
-            // 不写 using System.Linq 时，LINQ 扩展方法不可用
-            var ex = Assert.Throws<ScriptRuntimeException>(() =>
-                _testHelper.ExecuteScript(@"
+            // System.Linq 默认自动导入，无需显式 using
+            var result = _testHelper.ExecuteScript(@"
 var list = new[] { 1, 2, 3 };
 list.First();
-"));
-            Assert.That(ex.Message, Does.Contain("First"));
+");
+            Assert.AreEqual(1, result);
         }
 
         #endregion

@@ -644,6 +644,27 @@ namespace UnityUse.ScriptExecutor
             else if (Match(TokenType.SlashEqual)) compoundOp = TokenType.Slash;
             else if (Match(TokenType.PercentEqual)) compoundOp = TokenType.Percent;
 
+            // null 合并赋值 (??=) — 解糖为 target = target ?? value
+            if (Match(TokenType.QuestionQuestionEqual))
+            {
+                var rightValue = ParseExpression();
+                var binaryExpr = new BinaryExpression
+                {
+                    Line = expr.Line,
+                    Column = expr.Column,
+                    Left = expr,
+                    Operator = TokenType.QuestionQuestion,
+                    Right = rightValue
+                };
+                return new Assignment
+                {
+                    Line = expr.Line,
+                    Column = expr.Column,
+                    Target = expr,
+                    Value = binaryExpr
+                };
+            }
+
             if (compoundOp != TokenType.Unknown)
             {
                 var rightValue = ParseExpression();

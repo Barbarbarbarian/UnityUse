@@ -106,6 +106,11 @@ GreaterEqual ::= ">="
 Bang ::= "!"
 And ::= "&&"
 Or ::= "||"
+
+(* 空条件与空合并运算符 *)
+QuestionDot ::= "?."
+QuestionQuestion ::= "??"
+QuestionQuestionEqual ::= "??="
 ```
 
 **说明：** 单独的 `&` 和 `|` 不是有效运算符。
@@ -386,15 +391,16 @@ ExpressionStatement ::= Expression ";"
 |--------|--------|--------|
 | 1 (最低) | `=` (赋值) | 右结合 |
 | 2 | `?:` (三元条件) | 右结合 |
-| 3 | `\|\|` | 左结合 |
-| 4 | `&&` | 左结合 |
-| 5 | `as` | 左结合 |
-| 6 | `==` `!=` | 左结合 |
-| 7 | `<` `<=` `>` `>=` | 左结合 |
-| 8 | `+` `-` | 左结合 |
-| 9 | `*` `/` `%` | 左结合 |
-| 10 | `!` `-` (前缀一元) `++` `--` (前缀) `(Type)` (类型转换) | 右结合 |
-| 11 (最高) | `.` `[]` `()` `++` `--` (后缀) | 左结合 |
+| **3** | **`??` (null 合并)** | **左结合** |
+| 4 | `\|\|` | 左结合 |
+| 5 | `&&` | 左结合 |
+| 6 | `as` | 左结合 |
+| 7 | `==` `!=` | 左结合 |
+| 8 | `<` `<=` `>` `>=` | 左结合 |
+| 9 | `+` `-` | 左结合 |
+| 10 | `*` `/` `%` | 左结合 |
+| 11 | `!` `-` (前缀一元) `++` `--` (前缀) `(Type)` (类型转换) | 右结合 |
+| 12 (最高) | `.` `?.` `[]` `()` `++` `--` (后缀) | 左结合 |
 
 #### 表达式语法
 
@@ -405,7 +411,10 @@ Expression ::= AssignmentExpression
 AssignmentExpression ::= ConditionalExpression ["=" AssignmentExpression]
 
 (* 三元条件表达式（右结合） *)
-ConditionalExpression ::= OrExpression [("?" Expression ":" ConditionalExpression)]
+ConditionalExpression ::= NullCoalescingExpression [("?" Expression ":" ConditionalExpression)]
+
+(* null 合并（左结合） *)
+NullCoalescingExpression ::= OrExpression {"??" OrExpression}*
 
 (* 逻辑或 *)
 OrExpression ::= AndExpression {"||" AndExpression}*
@@ -437,6 +446,7 @@ UnaryExpression ::= ("!" | "-") UnaryExpression
 PostfixExpression ::= PrimaryExpression {PostfixOperator}*
 
 PostfixOperator ::= MemberAccess
+                  | NullConditionalMemberAccess
                   | IndexerAccess
                   | DirectMethodCall
                   | GenericMethodCall
@@ -446,6 +456,9 @@ PostfixOperator ::= MemberAccess
 (* 成员访问（属性或方法） *)
 MemberAccess ::= "." Identifier [GenericArguments] [Arguments]
                | "." Identifier  (* 属性访问 *)
+
+(* null 条件成员访问 *)
+NullConditionalMemberAccess ::= "?." Identifier [GenericArguments] [Arguments]
 
 (* 索引器访问 *)
 IndexerAccess ::= "[" Expression "]"
@@ -629,7 +642,7 @@ ReturnStatement ::= "return" [Expression] [";"]
 
 Block ::= "{" Statement* "}"
 
-AssignmentStatement ::= PostfixExpression ("=" | "+=" | "-=" | "*=" | "/=" | "%=") Expression ";"
+AssignmentStatement ::= PostfixExpression ("=" | "+=" | "-=" | "*=" | "/=" | "%=" | "??=") Expression ";"
 ExpressionStatement ::= Expression ";"
 
 (* === 表达式 === *)
@@ -637,7 +650,10 @@ Expression ::= AssignmentExpression
 
 AssignmentExpression ::= ConditionalExpression ["=" AssignmentExpression]
 
-ConditionalExpression ::= OrExpression ["?" Expression ":" ConditionalExpression]
+ConditionalExpression ::= NullCoalescingExpression ["?" Expression ":" ConditionalExpression]
+
+(* null 合并（左结合） *)
+NullCoalescingExpression ::= OrExpression {"??" OrExpression}*
 
 OrExpression ::= AndExpression {"||" AndExpression}*
 
@@ -660,6 +676,7 @@ UnaryExpression ::= ("!" | "-") UnaryExpression
 PostfixExpression ::= PrimaryExpression {PostfixOperator}*
 
 PostfixOperator ::= "." Identifier [GenericArguments] [Arguments]
+                  | "?." Identifier [GenericArguments] [Arguments]  (* null 条件访问 *)
                   | "[" Expression "]"
                   | Arguments
                   | GenericArguments Arguments  (* 泛型方法调用 *)
@@ -718,6 +735,7 @@ ArrayInitializer ::= "[" [Expression] "]" ["{" [ExpressionList] "}"]
 | 复合赋值 | 仅在语句上下文中支持（`a += b;`） | 表达式和语句均支持 |
 | 扩展方法 | 支持（需先 using 或完全限定名） | 支持 |
 | 枚举参数 | 支持 int/string 自动转换 | 需要显式类型 |
+| null 安全运算符 | `?.` `??` `??=` | `?.` `??` `??=` `?[` |
 
 ---
 

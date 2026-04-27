@@ -284,6 +284,11 @@ if (rb != null) {
 }
 var label = count > 0 ? ""positive"" : ""zero or negative"";
 
+// null 安全运算符
+var name = obj?.name ?? ""Unnamed"";  // ?. null 条件访问，?? null 合并
+obj?.SetActive(true);                 // ?. null 条件方法调用
+value ??= ""fallback"";               // ??= null 合并赋值
+
 // for / foreach / while
 for (var i = 0; i < 5; i++) {
     var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -355,6 +360,11 @@ var result = true && false;
 
 // 自增/自减：++ --
 i++;
+
+// null 安全：?. ?? ??=
+var name = obj?.name;           // ?. null 条件访问
+var val = input ?? ""default"";   // ?? null 合并
+count ??= 0;                    // ??= null 合并赋值
 ```
 
 ### 类型转换

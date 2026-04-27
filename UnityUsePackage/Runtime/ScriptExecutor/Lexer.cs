@@ -144,7 +144,19 @@ namespace UnityUse.ScriptExecutor
                 case '.': AddToken(TokenType.Dot, startLine, startColumn); break;
                 case ';': AddToken(TokenType.Semicolon, startLine, startColumn); break;
                 case ':': AddToken(TokenType.Colon, startLine, startColumn); break;
-                case '?': AddToken(TokenType.Question, startLine, startColumn); break;
+                case '?':
+                    if (Match('.'))
+                        AddToken(TokenType.QuestionDot, startLine, startColumn);
+                    else if (Match('?'))
+                    {
+                        if (Match('='))
+                            AddToken(TokenType.QuestionQuestionEqual, startLine, startColumn);
+                        else
+                            AddToken(TokenType.QuestionQuestion, startLine, startColumn);
+                    }
+                    else
+                        AddToken(TokenType.Question, startLine, startColumn);
+                    break;
 
                 // 运算符
                 case '+':

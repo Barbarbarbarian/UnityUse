@@ -551,3 +551,37 @@ using System.Linq;
 var arr = new[] { 1, 2, 3, 4, 5 };
 arr.Where(x => x > 3).ToList();
 ```
+
+---
+
+## 16. null 安全运算符（功能子集）
+
+UCMD 支持 `?.`（null 条件访问）、`??`（null 合并）和 `??=`（null 合并赋值），但不支持 `?[`（null 条件索引器）。
+
+```ucmd
+// ?. null 条件成员访问和方法调用
+obj?.name;
+obj?.GetComponent<Rigidbody>();
+
+// ?? null 合并
+var result = value ?? "default";
+
+// ??= null 合并赋值
+x ??= "fallback";
+```
+
+**差异说明：**
+
+| 特性 | UCMD | C# |
+|------|------|-----|
+| `?[` null 条件索引器 | ❌ 不支持 | ✅ 支持 |
+
+`?.`、`??`、`??=` 的行为与 C# 一致。
+
+**C# 最佳实践：**
+```csharp
+// UCMD 和 C# 行为一致
+var name = player?.name ?? "Unnamed";
+var comp = obj?.GetComponent<Rigidbody>();
+x ??= CalculateDefault();
+```
