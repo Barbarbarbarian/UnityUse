@@ -22,6 +22,7 @@ namespace UnityUse.Editor.Commands
             var depth = 1;
             var includeInactive = true;
             var scriptsOnly = false;
+            int? instanceId = null;
             LhParams? parsed = null;
 
             if (!string.IsNullOrEmpty(parametersJson))
@@ -30,6 +31,7 @@ namespace UnityUse.Editor.Commands
                 if (parsed != null)
                 {
                     if (!string.IsNullOrEmpty(parsed.path)) path = parsed.path;
+                    if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0) instanceId = parsed.instance_id;
                     if (parsed.depth > 0) depth = parsed.depth;
                     includeInactive = parsed.include_inactive;
                     scriptsOnly = parsed.scripts_only;
@@ -52,6 +54,19 @@ namespace UnityUse.Editor.Commands
                     rootInfo.children = ListChildren(prefabGo.transform, depth, includeInactive, scriptsOnly);
                     result.children = new List<GameObjectInfo> { rootInfo };
                 }
+                return result;
+            }
+
+            // instance_id 分支：通过 InstanceId 解析物体
+            if (instanceId.HasValue)
+            {
+                var obj = EditorUtility.InstanceIDToObject(instanceId.Value);
+                if (obj == null)
+                    throw new Exception($"Object not found with instance_id: {instanceId.Value}");
+                if (obj is not GameObject go)
+                    throw new Exception($"Not a GameObject: {obj.GetType().Name}");
+                result.path = ScenePathUtil.GetPath(go);
+                result.children = ListChildren(go.transform, depth, includeInactive, scriptsOnly);
                 return result;
             }
 
@@ -639,6 +654,7 @@ namespace UnityUse.Editor.Commands
     public class LhParams
     {
         public string path = "/";
+        public int? instance_id = null;
         public int depth = 1;
         public bool include_inactive = true;
         public string asset_path = null;

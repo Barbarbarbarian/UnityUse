@@ -9,16 +9,17 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class SceneTools : StatelessToolBase
 {
-    [McpServerTool, Description("列举场景层级。参数 path 为场景路径（默认为根目录），depth 为递归深度（默认 1），include_inactive 为是否包含非活动物体（默认 true）。asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'），指定后加载 Prefab 并列举其子物体层级。scripts_only 为是否只显示含 MonoBehaviour 脚本的物体（默认 false），启用后组件列表只含脚本并附带 enabled 状态。路径格式如 'Parent/Child'，不带前导斜杠。")]
-    public async Task<string> ListHierarchy(string? path = null, int depth = 1, bool includeInactive = true, string? assetPath = null, bool scriptsOnly = false)
+    [McpServerTool, Description("列举场景层级。参数 path 为场景路径（默认为根目录），instance_id 为 Unity InstanceId（通过 ID 直接定位物体），depth 为递归深度（默认 1），include_inactive 为是否包含非活动物体（默认 true）。asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'），指定后加载 Prefab 并列举其子物体层级。优先级：asset_path > instance_id > path。scripts_only 为是否只显示含 MonoBehaviour 脚本的物体（默认 false），启用后组件列表只含脚本并附带 enabled 状态。路径格式如 'Parent/Child'，不带前导斜杠。")]
+    public async Task<string> ListHierarchy(string? path = null, int? instanceId = null, int depth = 1, bool includeInactive = true, string? assetPath = null, bool scriptsOnly = false)
     {
-        Logger.Debug($"ListHierarchy called, path={path}, depth={depth}, includeInactive={includeInactive}, assetPath={assetPath}, scriptsOnly={scriptsOnly}");
+        Logger.Debug($"ListHierarchy called, path={path}, instanceId={instanceId}, depth={depth}, includeInactive={includeInactive}, assetPath={assetPath}, scriptsOnly={scriptsOnly}");
 
         return await ExecuteAsync(async connection =>
         {
-            var parameters = new LsParameters
+            var parameters = new ListHierarchyParameters
             {
                 Path = path,
+                InstanceId = instanceId,
                 Depth = depth,
                 IncludeInactive = includeInactive,
                 AssetPath = assetPath,
@@ -42,12 +43,12 @@ public class SceneTools : StatelessToolBase
 
         if (string.IsNullOrEmpty(scenePath) && !instanceId.HasValue && string.IsNullOrEmpty(assetPath))
         {
-            return JsonSerializer.Serialize(new CatResponse { Error = "scene_path, instance_id, or asset_path is required" }, JsonOptions);
+            return JsonSerializer.Serialize(new GetObjectResponse { Error = "scene_path, instance_id, or asset_path is required" }, JsonOptions);
         }
 
         return await ExecuteAsync(async connection =>
         {
-            var parameters = new CatParameters
+            var parameters = new GetObjectParameters
             {
                 ScenePath = scenePath,
                 InstanceId = instanceId,
@@ -57,7 +58,7 @@ public class SceneTools : StatelessToolBase
             var response = await connection.SendCommandAsync("get_object", parameters);
             if (response == null)
             {
-                return JsonSerializer.Serialize(new CatResponse { Error = "No response from Unity" }, JsonOptions);
+                return JsonSerializer.Serialize(new GetObjectResponse { Error = "No response from Unity" }, JsonOptions);
             }
 
             return response;

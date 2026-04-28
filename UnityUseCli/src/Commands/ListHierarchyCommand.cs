@@ -12,21 +12,25 @@ public class ListHierarchyCommand : UnityCommandBase
         name: "list_hierarchy",
         alias: "lh",
         description: "List scene hierarchy",
-        usage: "list_hierarchy [path] [--depth=N] [--include-inactive=true|false] [--asset=PATH] [--show-id] [--scripts-only]",
+        usage: "list_hierarchy [path] [--id=INSTANCE_ID] [--depth=N] [--include-inactive=true|false] [--asset=PATH] [--show-id] [--scripts-only]",
         detailDescription: @"List scene hierarchy as a tree structure.
 
 Parameters:
 - path: Root object path (optional, default '/' for root-level objects)
+- --id=INSTANCE_ID: Look up object by Unity InstanceId (optional)
 - depth: Depth of traverse (optional, default 1)
 - include-inactive: Include inactive objects (optional, default true)
 - --asset=PATH: Prefab asset path (e.g. Assets/Prefabs/Player.prefab)
 - --show-id: Show InstanceId for each object (optional)
 - --scripts-only: Only show GameObjects with MonoBehaviour scripts
 
+Priority: --asset > --id > path
+
 Examples:
 - list_hierarchy                    # List root objects (depth 1)
 - list_hierarchy --depth=3           # List 3 levels deep
 - list_hierarchy --show-id           # List with InstanceId displayed
+- list_hierarchy --id=12345          # List children of object by InstanceId
 - list_hierarchy FPS_Controller      # List children of FPS_Controller
 - list_hierarchy --asset=Assets/Prefabs/Player.prefab  # List Prefab hierarchy
 - list_hierarchy --scripts-only      # Only show GameObjects with scripts",
@@ -38,6 +42,7 @@ Examples:
     private static void ExecuteListHierarchy(string[] args)
     {
         string? path = null;
+        int? instanceId = null;
         var depth = 1;
         var includeInactive = true;
         var showId = false;
@@ -53,6 +58,13 @@ Examples:
                 if (int.TryParse(arg.Substring(8), out var depthVal))
                 {
                     depth = depthVal;
+                }
+            }
+            else if (arg.StartsWith("--id="))
+            {
+                if (int.TryParse(arg.Substring(5), out var idVal))
+                {
+                    instanceId = idVal;
                 }
             }
             else if (arg == "--include-inactive=true")
@@ -81,16 +93,17 @@ Examples:
             }
         }
 
-        ExecuteAsync(path, depth, includeInactive, showId, scriptsOnly, assetPath).Wait();
+        ExecuteAsync(path, instanceId, depth, includeInactive, showId, scriptsOnly, assetPath).Wait();
     }
 
-    private static async Task ExecuteAsync(string? path, int depth, bool includeInactive, bool showId, bool scriptsOnly, string? assetPath)
+    private static async Task ExecuteAsync(string? path, int? instanceId, int depth, bool includeInactive, bool showId, bool scriptsOnly, string? assetPath)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
-            var parameters = new LsParameters
+            var parameters = new ListHierarchyParameters
             {
                 Path = path,
+                InstanceId = instanceId,
                 Depth = depth,
                 IncludeInactive = includeInactive,
                 AssetPath = assetPath,

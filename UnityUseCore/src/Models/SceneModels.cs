@@ -1,11 +1,12 @@
 namespace UnityUse.Core.Models;
 
 /// <summary>
-/// ls 命令参数
+/// list_hierarchy 命令参数
 /// </summary>
-public class LsParameters
+public class ListHierarchyParameters
 {
     public string? Path { get; set; }
+    public int? InstanceId { get; set; }
     public int Depth { get; set; } = 1;
     public bool IncludeInactive { get; set; } = true;
     public string? AssetPath { get; set; }
@@ -13,9 +14,9 @@ public class LsParameters
 }
 
 /// <summary>
-/// cat 命令参数
+/// get_object 命令参数
 /// </summary>
-public class CatParameters
+public class GetObjectParameters
 {
     public string? ScenePath { get; set; }
     public int? InstanceId { get; set; }
@@ -70,18 +71,18 @@ public class ComponentDetail
 }
 
 /// <summary>
-/// ls 命令响应
+/// list_hierarchy 命令响应
 /// </summary>
-public class LsResponse
+public class ListHierarchyResponse
 {
     public string Path { get; set; } = string.Empty;
     public List<GameObjectInfo> Children { get; set; } = new();
 }
 
 /// <summary>
-/// cat 命令响应（单个 GameObject 信息）
+/// get_object 命令响应（单个 GameObject 信息）
 /// </summary>
-public class CatResponse
+public class GetObjectResponse
 {
     public GameObjectInfo? Object { get; set; }
     public string? Error { get; set; }

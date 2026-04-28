@@ -68,7 +68,7 @@ Examples:
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
-            var parameters = new CatParameters
+            var parameters = new GetObjectParameters
             {
                 ScenePath = path,
                 InstanceId = instanceId,
