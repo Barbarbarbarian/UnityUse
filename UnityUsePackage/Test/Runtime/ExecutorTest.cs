@@ -32,6 +32,15 @@ namespace UnityUse.Test {
         }
 
         [Test]
+        public void Executor_Comparison_After_MemberAccess()
+        {
+            // 回归：.Member < expr 不应被误认为泛型方法调用
+            Assert.AreEqual(true, _testHelper.ExecuteScript("var v = new Vector3(1, 2, 3); var t = new Vector3(2, 0, 0); v.x < t.x;"));
+            Assert.AreEqual(false, _testHelper.ExecuteScript("var v = new Vector3(1, 2, 3); v.x > v.x * 2;"));
+            Assert.AreEqual(true, _testHelper.ExecuteScript("var s = \"hello\"; s.Length < 10;"));
+        }
+
+        [Test]
         public void Executor_Evaluates_Logical_Operators()
         {
             Assert.AreEqual(true, _testHelper.ExecuteScript("true && true;"));

@@ -295,8 +295,9 @@ namespace UnityUse.ScriptExecutor
                     var memberName = Advance().Value;
 
                     string typeArg = null;
-                    if (Match(TokenType.Less))
+                    if (Check(TokenType.Less) && IsGenericMethodCall())
                     {
+                        Advance(); // 消费 <
                         typeArg = ParseDottedTypeName();
                         if (!Match(TokenType.Greater))
                             throw new ScriptParseException(Peek().Line, Peek().Column,
@@ -341,10 +342,11 @@ namespace UnityUse.ScriptExecutor
                     }
                     var memberName = Advance().Value;
 
-                    // 检查是否是泛型方法调用 <Type>
+                    // 检查是否是泛型方法调用 <Type>（需 lookahead 区分比较运算符）
                     string typeArg = null;
-                    if (Match(TokenType.Less))
+                    if (Check(TokenType.Less) && IsGenericMethodCall())
                     {
+                        Advance(); // 消费 <
                         typeArg = ParseDottedTypeName();
 
                         if (!Match(TokenType.Greater))
