@@ -419,6 +419,19 @@ Transform t = go.transform;";
             var foreachStmt = program.Statements[0] as ForEachStatement;
             Assert.IsNotNull(foreachStmt);
             Assert.AreEqual("item", foreachStmt.VariableName);
+            Assert.IsNull(foreachStmt.TypeName);
+        }
+
+        [Test]
+        public void Parser_Parses_Foreach_With_Explicit_Type()
+        {
+            var parser = new Parser(new Lexer("foreach (Transform child in transform) { }").Tokenize());
+            var program = parser.Parse();
+
+            var foreachStmt = program.Statements[0] as ForEachStatement;
+            Assert.IsNotNull(foreachStmt);
+            Assert.AreEqual("Transform", foreachStmt.TypeName);
+            Assert.AreEqual("child", foreachStmt.VariableName);
         }
 
         [Test]

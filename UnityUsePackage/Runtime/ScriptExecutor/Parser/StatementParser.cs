@@ -830,10 +830,21 @@ namespace UnityUse.ScriptExecutor
                     "Expected '(' after 'foreach'");
             }
 
-            if (!Match(TokenType.Var))
+            // 支持 var 或显式类型标注（类型标注为装饰性，运行时忽略）
+            string? typeName = null;
+            if (Match(TokenType.Var))
+            {
+                // var 风格：foreach (var x in ...)
+            }
+            else if (IsTypeKeyword(Peek().Type) || Check(TokenType.Identifier))
+            {
+                // 显式类型风格：foreach (Transform child in ...)
+                typeName = ParseParameterTypeName();
+            }
+            else
             {
                 throw new ScriptParseException(Peek().Line, Peek().Column,
-                    "Expected 'var' in foreach");
+                    "Expected 'var' or type name in foreach");
             }
 
             if (!Check(TokenType.Identifier))
@@ -863,6 +874,7 @@ namespace UnityUse.ScriptExecutor
             {
                 Line = line,
                 Column = column,
+                TypeName = typeName,
                 VariableName = varName,
                 Iterable = iterable,
                 Body = body

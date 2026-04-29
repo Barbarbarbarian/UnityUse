@@ -139,6 +139,14 @@ namespace UnityUse.Test {
             Assert.AreEqual(15, result);
         }
 
+        [Test]
+        public void Executor_Foreach_With_Explicit_Type()
+        {
+            // 显式类型标注为装饰性，不影响执行
+            var result = _testHelper.ExecuteScript("var sum = 0; foreach (int n in new[] { 1, 2, 3, 4, 5 }) { sum = sum + n; } sum;");
+            Assert.AreEqual(15, result);
+        }
+
         #endregion
 
         #region Unity Object Tests

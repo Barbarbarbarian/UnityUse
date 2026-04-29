@@ -318,15 +318,21 @@ for (i = 0; i < count; i++) {
 #### Foreach 循环
 
 ```
-ForEachStatement ::= "foreach" "(" "var" Identifier "in" Expression ")" Statement
+ForEachStatement ::= "foreach" "(" ("var" | TypeName) Identifier "in" Expression ")" Statement
 ```
 
-**说明：** `foreach` 仅支持 `var` 声明迭代变量。
+**说明：** `foreach` 支持 `var` 或显式类型标注声明迭代变量。类型标注为装饰性，运行时忽略。
 
 **示例：**
 ```csharp
+// var 风格
 foreach (var child in parent.GetChildren()) {
     child.SetActive(true);
+}
+
+// 显式类型风格
+foreach (Transform child in transform) {
+    child.position = Vector3.zero;
 }
 ```
 
@@ -632,7 +638,7 @@ ForInitializer ::= ("var" | "int" | "float") Identifier ["=" Expression] ";"
 ForIterator ::= AssignmentOrExpression
 AssignmentOrExpression ::= PostfixExpression [("=" | "+=" | "-=" | "*=" | "/=" | "%=") Expression]
 
-ForEachStatement ::= "foreach" "(" "var" Identifier "in" Expression ")" Statement
+ForEachStatement ::= "foreach" "(" ("var" | TypeName) Identifier "in" Expression ")" Statement
 
 WhileStatement ::= "while" "(" Expression ")" Statement
 

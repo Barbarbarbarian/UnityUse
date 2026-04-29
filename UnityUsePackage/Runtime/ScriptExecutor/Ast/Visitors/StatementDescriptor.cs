@@ -41,7 +41,9 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
             => "for loop";
 
         public string VisitForEach(ForEachStatement stmt)
-            => $"foreach ({stmt.VariableName})";
+            => stmt.TypeName != null
+                ? $"foreach ({stmt.TypeName} {stmt.VariableName})"
+                : $"foreach ({stmt.VariableName})";
 
         public string VisitWhile(WhileStatement stmt)
             => $"while ({stmt.Condition})";

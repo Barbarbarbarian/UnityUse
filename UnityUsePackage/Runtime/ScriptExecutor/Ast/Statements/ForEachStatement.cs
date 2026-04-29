@@ -7,6 +7,11 @@ namespace UnityUse.ScriptExecutor.Ast {
 	public class ForEachStatement : Statement
 	{
 		/// <summary>
+		/// 装饰性类型标注（var 时为 null）
+		/// </summary>
+		public string? TypeName { get; set; }
+
+		/// <summary>
 		/// 迭代变量名
 		/// </summary>
 		public string VariableName { get; set; }
@@ -24,6 +29,8 @@ namespace UnityUse.ScriptExecutor.Ast {
 		public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
 			=> visitor.VisitForEach(this);
 
-		public override string ToString() => $"Foreach({VariableName} in {Iterable})";
+		public override string ToString() => TypeName != null
+			? $"Foreach({TypeName} {VariableName} in {Iterable})"
+			: $"Foreach({VariableName} in {Iterable})";
 	}
 }
