@@ -54,7 +54,8 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private static readonly string[] DefaultNamespaces = new[]
         {
-            "System.Linq"
+            "System.Linq",
+            "UnityEngine"
         };
 
         public ExecutionContext()

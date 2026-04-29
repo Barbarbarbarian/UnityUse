@@ -180,6 +180,7 @@ namespace UnityUse.ScriptExecutor
             { "CapsuleCollider", "UnityEngine.CapsuleCollider" },
             { "MeshCollider", "UnityEngine.MeshCollider" },
             { "CharacterController", "UnityEngine.CharacterController" },
+            { "LayerMask", "UnityEngine.LayerMask" },
             { "Physics", "UnityEngine.Physics" },
             { "Physics2D", "UnityEngine.Physics2D" },
             { "Joint", "UnityEngine.Joint" },
