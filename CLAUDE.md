@@ -43,7 +43,7 @@ AI Agent ──[MCP/stdio]──> UnityMcpServer ──[named pipe]──> Unity
 
 ### Key Design Decisions
 
-1. **Stateful MCP Server**: Maintains connection state to Unity; does not auto-reconnect
+1. **Stateless MCP Server**: Each tool call auto-connects and disconnects; no persistent connection maintained
 2. **No Client Wrapper**: `ConnectionManager` directly holds `NamedPipeClientStream`; protocol logic in static `PipeProtocol` class
 3. **Reflection-based JSON Serialization**: Uses `JsonSerializerIsReflectionEnabledByDefault` for simpler development; JSON uses snake_case naming to match Unity's `JsonUtility`
 4. **Thread Model**: Unity API must be called on main thread; `MainThreadDispatcher` schedules operations from background pipe threads
@@ -89,10 +89,14 @@ Source Code ──[Lexer]──> Tokens ──[Parser]──> AST ──[SafetyC
 - **Pre-cached Unity types**: Common types (GameObject, Transform, Vector3, etc.) preloaded
 - **SerializedObject for Unity objects**: Property access uses Unity's serialization system for Undo support
 
+### UCMD Language Features
+
+UCMD is a C#-compatible interpreted scripting language optimized for LLM-generated Unity editor operations. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
+
 ## Adding New Tools
 
 1. Create tool class in `UnityMcpServer/src/Tools/` with `[McpServerToolType]` and `[McpServerTool]` attributes
-2. Register corresponding command in `UnityUsePackage/Editor/McpService.cs` via `_commandHandler.RegisterCommand()`
+2. Register corresponding command in `UnityUsePackage/Editor/UnityUseService.cs` via `_commandHandler.RegisterCommand()`
 3. Implement command handler that returns serializable results
 4. Update `Docs/Tools.md`
 
@@ -109,9 +113,8 @@ When modifying shared components, ensure both MCP Server and CLI continue to wor
 
 UnityUseCli provides a stateless command-line interface for controlling Unity:
 
-- **Design**: See `UnityUseCli/src/DESIGN.md`
 - **Configuration**: Uses `.unityuse/connection` file for persistent connection settings
-- **Commands**: Mirrors MCP tools (`list_hierarchy`, `get_object`, `execute_script`, etc.)
+- **Commands**: Mirrors MCP tools (`list_hierarchy`, `get_object`, `execute_script`, `find_references`, etc.)
 
 CLI commands should maintain parity with MCP tools where applicable.
 
@@ -130,17 +133,22 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 ### Script Executor
 
-- Only `var` type declarations supported
+- `var` type declarations and explicit `foreach` type annotations supported
 - Expression statements require semicolon (except at EOF or before `}`)
 - Object/array literals can span multiple lines
 - Property access on Unity objects uses SerializedObject for Undo support
+- Null safety operators (`?.`, `??`, `??=`) available
+- LINQ extension methods available on collections
 
 ## Documentation
 
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
 - [Tools](Docs/Tools.md) - Available MCP tools
 - [Script Language](Docs/ScriptLanguage.md) - Script syntax reference
-- [MCP Server Design](UnityMcpServer/src/Docs/DESIGN.md)
-- [Editor Package Design](UnityUsePackage/Docs/DESIGN.md)
-- [CLI Design](UnityUseCli/src/DESIGN.md) - CLI tool design and usage
-- [Script Debugger](UnityMcpServer/src/Docs/ScriptDebugger.md) - Built-in script debugging tool
+- [Script Grammar](Docs/ScriptGrammar.md) - Formal UCMD grammar reference
+- [C# Compatibility](Docs/CSharpCompatibility.md) - Behavioral differences from C#
+- [Design Decisions](Docs/DesignDecisions.md) - Design rationale and decision log
+- [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour
+- [User Manual](Docs/UserManual.md) - User-facing manual
+- [Script Debugger](UnityUsePackage/Docs/ScriptDebugger.md) - Built-in script debugging tool
+
