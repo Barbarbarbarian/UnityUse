@@ -15,7 +15,7 @@ namespace UnityUse.Editor
     public class NamedPipeServer : INamedPipeServer
     {
         private const string LogPrefix = "[UnityMCP]";
-        private const int BufferSize = 4096;
+        private const int MaxMessageSize = 256 * 1024; // 256KB，与 PipeProtocol 保持一致
 
         public string PipeName { get; }
         public bool IsRunning => _isRunning;
@@ -200,7 +200,6 @@ namespace UnityUse.Editor
         private async Task ReadMessagesAsync(CancellationToken cancellationToken)
         {
             var lengthBuffer = new byte[4];
-            var messageBuffer = new byte[BufferSize];
 
             if (VerboseLogging)
             {
@@ -211,64 +210,51 @@ namespace UnityUse.Editor
             {
                 try
                 {
-                    // 读取消息长度
-                    if (VerboseLogging)
+                    // 读取 4 字节长度前缀（重试防止部分读）
+                    var totalRead = 0;
+                    while (totalRead < 4)
                     {
-                        LogDebug($"{LogPrefix} Waiting for message length (4 bytes)...");
-                    }
-                    var bytesRead = await _pipeStream.ReadAsync(lengthBuffer, 0, 4, cancellationToken);
-                    if (VerboseLogging)
-                    {
-                        LogDebug($"{LogPrefix} Read {bytesRead} bytes for length");
-                    }
-
-                    if (bytesRead == 0)
-                    {
-                        if (VerboseLogging)
+                        var bytesRead = await _pipeStream.ReadAsync(lengthBuffer, totalRead, 4 - totalRead, cancellationToken);
+                        if (bytesRead == 0)
                         {
-                            LogDebug($"{LogPrefix} Read returned 0, client disconnected");
+                            if (VerboseLogging)
+                                LogDebug($"{LogPrefix} Read returned 0, client disconnected");
+                            HandleDisconnection();
+                            return; // 跳出外层循环
                         }
-                        HandleDisconnection();
-                        break;
+                        totalRead += bytesRead;
                     }
-
-                    if (bytesRead < 4)
-                    {
-                        LogError($"{LogPrefix} Incomplete length read: {bytesRead} bytes");
-                        HandleDisconnection();
-                        break;
-                    }
+                    if (totalRead < 4) break; // 已 disconnect
 
                     var messageLength = BitConverter.ToInt32(lengthBuffer, 0);
                     if (VerboseLogging)
-                    {
                         LogDebug($"{LogPrefix} Message length: {messageLength}");
-                    }
 
-                    if (messageLength > BufferSize)
+                    if (messageLength < 0 || messageLength > MaxMessageSize)
                     {
-                        LogError($"{LogPrefix} Message too large: {messageLength}");
+                        LogError($"{LogPrefix} Invalid message length: {messageLength}");
+                        // 排空管道中该消息的剩余数据，防止协议错位
+                        await DrainPipeAsync(messageLength > 0 ? messageLength : 0, cancellationToken);
                         continue;
                     }
 
-                    // 读取消息内容
-                    bytesRead = await _pipeStream.ReadAsync(messageBuffer, 0, messageLength, cancellationToken);
-                    if (VerboseLogging)
+                    // 动态分配缓冲区 + 重试读取完整消息体
+                    var messageBuffer = new byte[messageLength];
+                    totalRead = 0;
+                    while (totalRead < messageLength)
                     {
-                        LogDebug($"{LogPrefix} Read {bytesRead} bytes for content");
-                    }
-
-                    if (bytesRead < messageLength)
-                    {
-                        HandleDisconnection();
-                        break;
+                        var bytesRead = await _pipeStream.ReadAsync(messageBuffer, totalRead, messageLength - totalRead, cancellationToken);
+                        if (bytesRead == 0)
+                        {
+                            HandleDisconnection();
+                            return;
+                        }
+                        totalRead += bytesRead;
                     }
 
                     var message = Encoding.UTF8.GetString(messageBuffer, 0, messageLength);
                     if (VerboseLogging)
-                    {
                         LogDebug($"{LogPrefix} Received message: {message}");
-                    }
                     var capturedMessage = message;
                     MainThreadDispatcher.Dispatch(() => OnMessageReceived?.Invoke(capturedMessage));
                 }
@@ -282,6 +268,22 @@ namespace UnityUse.Editor
                     HandleDisconnection();
                     break;
                 }
+            }
+        }
+
+        /// <summary>
+        /// 排空管道中指定长度的数据（用于跳过无效/超大消息，防止协议错位）
+        /// </summary>
+        private async Task DrainPipeAsync(int remainingBytes, CancellationToken cancellationToken)
+        {
+            if (_pipeStream == null || remainingBytes <= 0) return;
+            var drainBuffer = new byte[Math.Min(remainingBytes, 8192)];
+            var toDrain = remainingBytes;
+            while (toDrain > 0)
+            {
+                var bytesRead = await _pipeStream.ReadAsync(drainBuffer, 0, Math.Min(drainBuffer.Length, toDrain), cancellationToken);
+                if (bytesRead == 0) break;
+                toDrain -= bytesRead;
             }
         }
 

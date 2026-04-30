@@ -12,6 +12,10 @@ namespace UnityUse.Editor
     {
         private readonly Dictionary<string, Func<string?, object>> _commands = new();
 
+        // 与 PipeProtocol.MaxMessageSize 保持一致（256KB）
+        // 响应超过此大小时返回明确错误，防止管道阻塞 / OOM / 协议错位
+        private const int MaxResponseBytes = 256 * 1024;
+
         private static readonly JsonSerializerSettings JsonSettings = new()
         {
             NullValueHandling = NullValueHandling.Ignore,
@@ -70,7 +74,20 @@ namespace UnityUse.Editor
         private static string CreateSuccessResponse(string id, object? result)
         {
             var resultJson = result != null ? JsonConvert.SerializeObject(result, JsonSettings) : "null";
-            return $"{{\"id\":\"{id}\",\"success\":true,\"result\":{resultJson}}}";
+            var response = $"{{\"id\":\"{id}\",\"success\":true,\"result\":{resultJson}}}";
+
+            // 检查序列化后的响应大小，防止超长结果阻塞管道或导致 OOM
+            var byteCount = System.Text.Encoding.UTF8.GetByteCount(response);
+            if (byteCount > MaxResponseBytes)
+            {
+                var sizeKB = byteCount / 1024;
+                var limitKB = MaxResponseBytes / 1024;
+                return CreateErrorResponse(id, "RESPONSE_TOO_LARGE",
+                    $"Response is {sizeKB}KB (limit: {limitKB}KB). " +
+                    $"Try reducing depth, adding filters, or limiting count to narrow the result scope.");
+            }
+
+            return response;
         }
 
         private static string CreateErrorResponse(string id, string code, string message)
