@@ -145,19 +145,12 @@ Examples:
     private static void PrintObject(JsonElement obj)
     {
         var name = GetStringProperty(obj, "name") ?? "?";
-        var path = GetStringProperty(obj, "path") ?? "?";
         var instanceId = GetIntProperty(obj, "instance_id");
-        var active = GetBoolProperty(obj, "active");
-        var activeSelf = GetBoolProperty(obj, "active_self");
-        var tag = GetStringProperty(obj, "tag") ?? "Untagged";
-        var layer = GetIntProperty(obj, "layer");
-        var childCount = GetIntProperty(obj, "childCount");
         var assetPath = GetStringProperty(obj, "asset_path");
         var assetGuid = GetStringProperty(obj, "asset_guid");
         var assetType = GetStringProperty(obj, "asset_type");
 
         Console.WriteLine($"Name: {name}");
-        Console.WriteLine($"Path: {path}");
         Console.WriteLine($"InstanceId: {instanceId}");
         if (!string.IsNullOrEmpty(assetPath))
             Console.WriteLine($"Asset Path: {assetPath}");
@@ -165,6 +158,22 @@ Examples:
             Console.WriteLine($"Asset GUID: {assetGuid}");
         if (!string.IsNullOrEmpty(assetType))
             Console.WriteLine($"Asset Type: {assetType}");
+
+        if (assetType == "scriptable_object")
+        {
+            PrintScriptableObject(obj);
+            return;
+        }
+
+        // GameObject 专属字段
+        var path = GetStringProperty(obj, "path") ?? "?";
+        var active = GetBoolProperty(obj, "active");
+        var activeSelf = GetBoolProperty(obj, "active_self");
+        var tag = GetStringProperty(obj, "tag") ?? "Untagged";
+        var layer = GetIntProperty(obj, "layer");
+        var childCount = GetIntProperty(obj, "childCount");
+
+        Console.WriteLine($"Path: {path}");
         Console.WriteLine($"Active: {active} (self: {activeSelf})");
         Console.WriteLine($"Tag: {tag}");
         Console.WriteLine($"Layer: {layer}");
@@ -212,4 +221,24 @@ Examples:
         }
     }
 
+    private static void PrintScriptableObject(JsonElement obj)
+    {
+        var soType = GetStringProperty(obj, "so_type");
+        if (!string.IsNullOrEmpty(soType))
+            Console.WriteLine($"Script Type: {soType}");
+
+        if (obj.TryGetProperty("serialized_fields", out var fields) &&
+            fields.ValueKind == JsonValueKind.Array)
+        {
+            Console.WriteLine("\nSerialized Fields:");
+            foreach (var field in fields.EnumerateArray())
+            {
+                var fieldName = GetStringProperty(field, "name") ?? "?";
+                var fieldType = GetStringProperty(field, "type") ?? "?";
+                var fieldValue = GetStringProperty(field, "value") ?? "";
+                Console.WriteLine($"  {fieldName} ({fieldType}): {fieldValue}");
+            }
+        }
+    }
+    
 }

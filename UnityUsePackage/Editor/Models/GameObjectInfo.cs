@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace UnityUse.Editor.Models
 {
@@ -8,10 +7,8 @@ namespace UnityUse.Editor.Models
     /// GameObject 信息（用于序列化）
     /// </summary>
     [Serializable]
-    public class GameObjectInfo
+    public class GameObjectInfo : AssetInfo
     {
-        public int instance_id;
-        public string name = string.Empty;
         public string path = string.Empty;
         public bool active = true;           // activeInHierarchy - 层级中的实际激活状态
         public bool active_self = true;      // activeSelf - 物体自身的激活状态
@@ -24,18 +21,10 @@ namespace UnityUse.Editor.Models
         // 子物体（用于层级树结构）
         public List<GameObjectInfo>? children;
 
-        // 资产元数据（仅 Prefab 等资产物体时填充）
-        public string asset_path;
-        public string asset_guid;
-        public string asset_type;   // "prefab"
-
         // 条件序列化：空列表时不输出字段
         public bool ShouldSerializecomponents() => components.Count > 0;
         public bool ShouldSerializecomponentDetails() => componentDetails.Count > 0;
         public bool ShouldSerializechildren() => children != null && children.Count > 0;
-        public bool ShouldSerializeasset_path() => !string.IsNullOrEmpty(asset_path);
-        public bool ShouldSerializeasset_guid() => !string.IsNullOrEmpty(asset_guid);
-        public bool ShouldSerializeasset_type() => !string.IsNullOrEmpty(asset_type);
     }
 
     /// <summary>

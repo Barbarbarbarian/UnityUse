@@ -44,12 +44,22 @@ public class FindParameters
 }
 
 /// <summary>
-/// GameObject 信息
+/// 资产信息基类（GameObject、ScriptableObject 共享字段）
 /// </summary>
-public class GameObjectInfo
+public class AssetInfo
 {
     public int InstanceId { get; set; }
     public string Name { get; set; } = string.Empty;
+    public string? AssetPath { get; set; }
+    public string? AssetGuid { get; set; }
+    public string? AssetType { get; set; }
+}
+
+/// <summary>
+/// GameObject 信息
+/// </summary>
+public class GameObjectInfo : AssetInfo
+{
     public string Path { get; set; } = string.Empty;
     public bool Active { get; set; }            // activeInHierarchy - 层级中的实际激活状态
     public bool ActiveSelf { get; set; }        // activeSelf - 物体自身的激活状态
@@ -58,6 +68,25 @@ public class GameObjectInfo
     public int Layer { get; set; }
     public List<string> Components { get; set; } = new();
     public List<ComponentDetail>? ComponentDetails { get; set; }
+}
+
+/// <summary>
+/// ScriptableObject 资产信息
+/// </summary>
+public class ScriptableObjectInfo : AssetInfo
+{
+    public string? SoType { get; set; }
+    public List<SoField> SerializedFields { get; set; } = new();
+}
+
+/// <summary>
+/// ScriptableObject 的单个序列化字段
+/// </summary>
+public class SoField
+{
+    public string Name { get; set; } = string.Empty;
+    public string Type { get; set; } = string.Empty;
+    public string Value { get; set; } = string.Empty;
 }
 
 /// <summary>
@@ -80,11 +109,11 @@ public class ListHierarchyResponse
 }
 
 /// <summary>
-/// get_object 命令响应（单个 GameObject 信息）
+/// get_object 命令响应（单个资产或 GameObject 信息）
 /// </summary>
 public class GetObjectResponse
 {
-    public GameObjectInfo? Object { get; set; }
+    public AssetInfo? Object { get; set; }
     public string? Error { get; set; }
 }
 

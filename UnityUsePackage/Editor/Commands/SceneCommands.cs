@@ -88,9 +88,9 @@ namespace UnityUse.Editor.Commands
         }
 
         /// <summary>
-        /// 获取 GameObject 详情（支持场景物体和 Prefab）
+        /// 获取物体详情（支持场景物体、Prefab、ScriptableObject 资产）
         /// </summary>
-        public static GameObjectInfo GetObject(string? parametersJson)
+        public static AssetInfo GetObject(string? parametersJson)
         {
             if (string.IsNullOrEmpty(parametersJson))
             {
@@ -129,22 +129,29 @@ namespace UnityUse.Editor.Commands
         }
 
         /// <summary>
-        /// 通过资产路径加载 Prefab 并返回详情
+        /// 通过资产路径加载资产并返回详情（支持 Prefab 和 ScriptableObject）
         /// </summary>
-        private static GameObjectInfo GetObjectByAssetPath(string assetPath)
+        private static AssetInfo GetObjectByAssetPath(string assetPath)
         {
             var asset = AssetDatabase.LoadMainAssetAtPath(assetPath);
             if (asset == null)
                 throw new Exception($"Asset not found at path: {assetPath}");
 
-            if (asset is not GameObject prefabGo)
-                throw new Exception($"Not a Prefab (GameObject): {asset.GetType().Name}. asset_path only supports Prefab.");
+            if (asset is GameObject go)
+            {
+                var info = GetObjectDetail(go);
+                info.asset_path = assetPath;
+                info.asset_guid = AssetDatabase.AssetPathToGUID(assetPath);
+                info.asset_type = "prefab";
+                return info;
+            }
 
-            var info = GetObjectDetail(prefabGo);
-            info.asset_path = assetPath;
-            info.asset_guid = AssetDatabase.AssetPathToGUID(assetPath);
-            info.asset_type = "prefab";
-            return info;
+            if (asset is ScriptableObject so)
+            {
+                return GetScriptableObjectDetail(so, assetPath);
+            }
+
+            throw new Exception($"Unsupported asset type: {asset.GetType().Name}. Only Prefab (GameObject) and ScriptableObject (.asset) are supported.");
         }
 
         /// <summary>
@@ -438,6 +445,153 @@ namespace UnityUse.Editor.Commands
             }
 
             return info;
+        }
+
+        /// <summary>
+        /// 获取 ScriptableObject 资产的详细信息
+        /// </summary>
+        private static ScriptableObjectInfo GetScriptableObjectDetail(ScriptableObject so, string assetPath)
+        {
+            var info = new ScriptableObjectInfo
+            {
+                instance_id = so.GetInstanceID(),
+                name = so.name,
+                so_type = so.GetType().FullName,
+                asset_path = assetPath,
+                asset_guid = AssetDatabase.AssetPathToGUID(assetPath),
+                asset_type = "scriptable_object"
+            };
+
+            // 用 SerializedObject 遍历序列化字段
+            using var serializedObject = new SerializedObject(so);
+            var prop = serializedObject.GetIterator();
+
+            if (prop.NextVisible(true))
+            {
+                var count = 0;
+                const int maxFields = 50;
+
+                do
+                {
+                    if (ShouldSkipField(prop)) continue;
+
+                    info.serialized_fields.Add(new SoField
+                    {
+                        name = prop.name,
+                        type = GetFieldTypeString(prop, so),
+                        value = GetFieldValueString(prop)
+                    });
+
+                    count++;
+                    if (count >= maxFields) break;
+                }
+                while (prop.NextVisible(false));
+            }
+
+            return info;
+        }
+
+        /// <summary>
+        /// 判断是否跳过 ScriptableObject 的某个序列化字段
+        /// </summary>
+        private static bool ShouldSkipField(SerializedProperty prop)
+        {
+            var name = prop.name;
+            if (name == "m_Script" || name == "script") return true;
+            if (name.StartsWith("m_Editor")) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// 获取序列化字段的类型字符串（对数组/列表使用反射获取元素类型）
+        /// </summary>
+        private static string GetFieldTypeString(SerializedProperty prop, ScriptableObject so)
+        {
+            if (prop.isArray)
+            {
+                // 用反射从目标 ScriptableObject 获取真实 C# 字段/属性类型
+                var memberType = GetMemberType(so.GetType(), prop.name);
+                if (memberType != null)
+                {
+                    return CSharpTypeName(memberType);
+                }
+                return "List";
+            }
+            return prop.type;
+        }
+
+        private static System.Type? GetMemberType(System.Type ownerType, string name)
+        {
+            var flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+            var field = ownerType.GetField(name, flags);
+            if (field != null) return field.FieldType;
+            var prop = ownerType.GetProperty(name, flags);
+            if (prop != null) return prop.PropertyType;
+            return null;
+        }
+
+        private static string CSharpTypeName(System.Type type)
+        {
+            if (type.IsGenericType)
+            {
+                var name = type.Name.Split('`')[0];
+                var genArgs = type.GetGenericArguments();
+                return $"{name}<{string.Join(", ", genArgs.Select(t => CSharpTypeName(t)))}>";
+            }
+            if (type.IsArray)
+            {
+                return $"{CSharpTypeName(type.GetElementType())}[]";
+            }
+            return type.Name;
+        }
+
+        /// <summary>
+        /// 获取序列化字段的字符串值
+        /// </summary>
+        private static string GetFieldValueString(SerializedProperty prop)
+        {
+            switch (prop.propertyType)
+            {
+                case SerializedPropertyType.Integer:
+                    return prop.intValue.ToString();
+                case SerializedPropertyType.Boolean:
+                    return prop.boolValue ? "true" : "false";
+                case SerializedPropertyType.Float:
+                    return prop.floatValue.ToString("F2");
+                case SerializedPropertyType.String:
+                    return prop.stringValue ?? "";
+                case SerializedPropertyType.Color:
+                    return prop.colorValue.ToString();
+                case SerializedPropertyType.Vector2:
+                    return prop.vector2Value.ToString();
+                case SerializedPropertyType.Vector3:
+                    return prop.vector3Value.ToString();
+                case SerializedPropertyType.Vector4:
+                    return prop.vector4Value.ToString();
+                case SerializedPropertyType.Vector2Int:
+                    return prop.vector2IntValue.ToString();
+                case SerializedPropertyType.Vector3Int:
+                    return prop.vector3IntValue.ToString();
+                case SerializedPropertyType.Quaternion:
+                    return prop.quaternionValue.ToString();
+                case SerializedPropertyType.Rect:
+                    return prop.rectValue.ToString();
+                case SerializedPropertyType.Bounds:
+                    return prop.boundsValue.ToString();
+                case SerializedPropertyType.Enum:
+                    return $"{prop.enumDisplayNames[prop.enumValueIndex]} ({prop.enumValueIndex})";
+                case SerializedPropertyType.ObjectReference:
+                    if (prop.objectReferenceValue == null) return "null";
+                    return $"{prop.objectReferenceValue.name} ({prop.objectReferenceValue.GetType().Name})";
+                case SerializedPropertyType.AnimationCurve:
+                    return prop.animationCurveValue?.ToString() ?? "null";
+                case SerializedPropertyType.ArraySize:
+                    return prop.intValue.ToString();
+                case SerializedPropertyType.Generic:
+                    return $"[{prop.arraySize} elements]";
+                default:
+                    return prop.propertyType.ToString();
+            }
         }
 
         private static void SearchRecursive(GameObject obj, string query, System.Text.RegularExpressions.Regex? regex, System.Type? componentType, bool includeInactive, ref int count, int maxResults, List<GameObjectInfo> results)
