@@ -18,15 +18,18 @@ namespace UnityUse.Editor {
 		/// </summary>
 		private static SerializedProperty FindPropertyAuto(SerializedObject serializedObject, string propertyPath)
 		{
-			// 首先尝试直接查找
-			var property = serializedObject.FindProperty(propertyPath);
-			if (property != null)
+			// Unity 2022+ FindProperty 永不返回 null，需通过 propertyPath 一致性验证
+			// 先试 backing field（[field: SerializeField]），再试直接名（[SerializeField]）
+			var backingFieldName = $"<{propertyPath}>k__BackingField";
+			var property = serializedObject.FindProperty(backingFieldName);
+			if (property != null && property.propertyPath == backingFieldName)
 				return property;
 
-			// 如果找不到，尝试 backing field 格式：<PropertyName>k__BackingField
-			var backingFieldName = $"<{propertyPath}>k__BackingField";
-			property = serializedObject.FindProperty(backingFieldName);
-			return property;
+			property = serializedObject.FindProperty(propertyPath);
+			if (property != null && property.propertyPath == propertyPath)
+				return property;
+
+			return null;
 		}
 
 		/// <summary>
