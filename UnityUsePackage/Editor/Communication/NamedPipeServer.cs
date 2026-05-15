@@ -31,6 +31,7 @@ namespace UnityUse.Editor
         public event Action<string>? OnMessageReceived;
 
         private NamedPipeServerStream? _pipeStream;
+        private readonly object _pipeLock = new();
         private bool _isRunning;
         private CancellationTokenSource? _cancellationToken;
         private Task? _connectionTask;
@@ -80,13 +81,16 @@ namespace UnityUse.Editor
             _isRunning = false;
             _cancellationToken?.Cancel();
 
-            try
+            lock (_pipeLock)
             {
-                _pipeStream?.Dispose();
-            }
-            catch { }
+                try
+                {
+                    _pipeStream?.Dispose();
+                }
+                catch { }
 
-            _pipeStream = null;
+                _pipeStream = null;
+            }
 
             // 等待后台任务结束，防止域重载时异步管道回调访问已卸载的托管对象
             try
@@ -102,12 +106,17 @@ namespace UnityUse.Editor
 
         public void SendMessage(string message)
         {
-            // 捕获到局部变量，避免后台线程 Dispose/置 null 时的竞态 NRE
-            var pipe = _pipeStream;
-            if (pipe == null || !pipe.IsConnected)
+            // 仅在锁内捕获 _pipeStream 引用，保证 check-then-capture 原子性。
+            // 写入操作不在锁内——即使 pipe 随后被 Dispose，Write 抛出的异常可安全捕获。
+            NamedPipeServerStream? pipe;
+            lock (_pipeLock)
             {
-                Debug.LogWarning($"{LogPrefix} Cannot send message: not connected");
-                return;
+                pipe = _pipeStream;
+                if (pipe == null || !pipe.IsConnected)
+                {
+                    Debug.LogWarning($"{LogPrefix} Cannot send message: not connected");
+                    return;
+                }
             }
 
             try
@@ -121,7 +130,8 @@ namespace UnityUse.Editor
             }
             catch (Exception ex)
             {
-                Debug.LogError($"{LogPrefix} Failed to send message: {ex.Message}");
+                // 管道已断开通常是客户端超时主动断开，属于正常情况，降级为 Warning
+                Debug.LogWarning($"{LogPrefix} Failed to send message (client may have disconnected): {ex.Message}");
                 HandleDisconnection();
             }
         }
@@ -133,27 +143,28 @@ namespace UnityUse.Editor
                 try
                 {
                     // 确保旧的管道实例被释放
-                    if (_pipeStream != null)
+                    lock (_pipeLock)
                     {
-                        try
+                        if (_pipeStream != null)
                         {
-                            _pipeStream.Dispose();
+                            try
+                            {
+                                _pipeStream.Dispose();
+                            }
+                            catch { }
+                            _pipeStream = null;
                         }
-                        catch { }
-                        _pipeStream = null;
-                    }
 
-                    // 创建新的管道实例
-                    _pipeStream = new NamedPipeServerStream(
-                        PipeName,
-                        PipeDirection.InOut,
-                        1,
-                        PipeTransmissionMode.Byte,
-                        PipeOptions.Asynchronous
-                    );
-                    // 禁止子进程继承管道句柄，防止 Unity 子进程（shader 编译等）持有句柄
-                    // 导致父进程 Dispose 后 OS 层面的管道仍无法释放
-                    SetHandleNonInheritable(_pipeStream);
+                        // 创建新的管道实例
+                        _pipeStream = new NamedPipeServerStream(
+                            PipeName,
+                            PipeDirection.InOut,
+                            1,
+                            PipeTransmissionMode.Byte,
+                            PipeOptions.Asynchronous
+                        );
+                        SetHandleNonInheritable(_pipeStream);
+                    }
 					if (VerboseLogging)
 					{
 						LogDebug($"{LogPrefix} Waiting for connection on {PipeName}");
@@ -179,8 +190,11 @@ namespace UnityUse.Editor
                 {
                     LogError($"{LogPrefix} Pipe I/O error: {ioEx.Message}");
 
-                    try { _pipeStream?.Dispose(); } catch { }
-                    _pipeStream = null;
+                    lock (_pipeLock)
+                    {
+                        try { _pipeStream?.Dispose(); } catch { }
+                        _pipeStream = null;
+                    }
 
                     // 管道创建失败时等待更久，避免日志刷屏
                     await Task.Delay(3000, cancellationToken);
@@ -189,8 +203,11 @@ namespace UnityUse.Editor
                 {
                     LogError($"{LogPrefix} Connection error: {ex.Message}");
 
-                    try { _pipeStream?.Dispose(); } catch { }
-                    _pipeStream = null;
+                    lock (_pipeLock)
+                    {
+                        try { _pipeStream?.Dispose(); } catch { }
+                        _pipeStream = null;
+                    }
 
                     await Task.Delay(1000, cancellationToken);
                 }
@@ -206,25 +223,30 @@ namespace UnityUse.Editor
                 LogDebug($"{LogPrefix} Starting to read messages...");
             }
 
-            while (!cancellationToken.IsCancellationRequested && _pipeStream?.IsConnected == true)
+            while (!cancellationToken.IsCancellationRequested)
             {
+                // 锁内捕获 _pipeStream 引用，防止在读循环内与 HandleDisconnection 产生竞态
+                NamedPipeServerStream? pipe;
+                lock (_pipeLock) { pipe = _pipeStream; }
+                if (pipe == null || !pipe.IsConnected) break;
+
                 try
                 {
                     // 读取 4 字节长度前缀（重试防止部分读）
                     var totalRead = 0;
                     while (totalRead < 4)
                     {
-                        var bytesRead = await _pipeStream.ReadAsync(lengthBuffer, totalRead, 4 - totalRead, cancellationToken);
+                        var bytesRead = await pipe.ReadAsync(lengthBuffer, totalRead, 4 - totalRead, cancellationToken);
                         if (bytesRead == 0)
                         {
                             if (VerboseLogging)
                                 LogDebug($"{LogPrefix} Read returned 0, client disconnected");
                             HandleDisconnection();
-                            return; // 跳出外层循环
+                            return;
                         }
                         totalRead += bytesRead;
                     }
-                    if (totalRead < 4) break; // 已 disconnect
+                    if (totalRead < 4) break;
 
                     var messageLength = BitConverter.ToInt32(lengthBuffer, 0);
                     if (VerboseLogging)
@@ -234,7 +256,7 @@ namespace UnityUse.Editor
                     {
                         LogError($"{LogPrefix} Invalid message length: {messageLength}");
                         // 排空管道中该消息的剩余数据，防止协议错位
-                        await DrainPipeAsync(messageLength > 0 ? messageLength : 0, cancellationToken);
+                        await DrainPipeAsync(pipe, messageLength > 0 ? messageLength : 0, cancellationToken);
                         continue;
                     }
 
@@ -243,7 +265,7 @@ namespace UnityUse.Editor
                     totalRead = 0;
                     while (totalRead < messageLength)
                     {
-                        var bytesRead = await _pipeStream.ReadAsync(messageBuffer, totalRead, messageLength - totalRead, cancellationToken);
+                        var bytesRead = await pipe.ReadAsync(messageBuffer, totalRead, messageLength - totalRead, cancellationToken);
                         if (bytesRead == 0)
                         {
                             HandleDisconnection();
@@ -274,14 +296,14 @@ namespace UnityUse.Editor
         /// <summary>
         /// 排空管道中指定长度的数据（用于跳过无效/超大消息，防止协议错位）
         /// </summary>
-        private async Task DrainPipeAsync(int remainingBytes, CancellationToken cancellationToken)
+        private async Task DrainPipeAsync(NamedPipeServerStream pipe, int remainingBytes, CancellationToken cancellationToken)
         {
-            if (_pipeStream == null || remainingBytes <= 0) return;
+            if (remainingBytes <= 0) return;
             var drainBuffer = new byte[Math.Min(remainingBytes, 8192)];
             var toDrain = remainingBytes;
             while (toDrain > 0)
             {
-                var bytesRead = await _pipeStream.ReadAsync(drainBuffer, 0, Math.Min(drainBuffer.Length, toDrain), cancellationToken);
+                var bytesRead = await pipe.ReadAsync(drainBuffer, 0, Math.Min(drainBuffer.Length, toDrain), cancellationToken);
                 if (bytesRead == 0) break;
                 toDrain -= bytesRead;
             }
@@ -289,13 +311,16 @@ namespace UnityUse.Editor
 
         private void HandleDisconnection()
         {
-            try
+            lock (_pipeLock)
             {
-                _pipeStream?.Dispose();
-            }
-            catch { }
+                try
+                {
+                    _pipeStream?.Dispose();
+                }
+                catch { }
 
-            _pipeStream = null;
+                _pipeStream = null;
+            }
             MainThreadDispatcher.Dispatch(() => OnDisconnected?.Invoke());
         }
 

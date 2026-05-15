@@ -17,6 +17,11 @@ public abstract class StatelessToolBase
     };
 
     /// <summary>
+    /// 全局信号量，确保同一时间只有一个工具调用使用管道，防止并发连接导致 "管道已结束"
+    /// </summary>
+    private static readonly SemaphoreSlim _pipeSemaphore = new(1, 1);
+
+    /// <summary>
     /// 在临时连接中执行操作
     /// </summary>
     /// <param name="action">要执行的操作</param>
@@ -71,31 +76,39 @@ public abstract class StatelessToolBase
             }
         }
 
-        // 4. 创建临时连接
-        using var connection = new ConnectionManager();
-        var result = await connection.ConnectAsync(pipeName!);
-        if (!result.Success)
-        {
-            return Error($"Connection failed: {result.Error}");
-        }
-
-        // 5. 执行操作并断开
+        // 4. 创建临时连接（全局信号量确保同一时间只有一个连接）
+        await _pipeSemaphore.WaitAsync();
         try
         {
-            var actionResult = await action(connection);
-
-            // 如果是自动配对，附加连接信息到响应中
-            if (isAutoConnect)
+            using var connection = new ConnectionManager();
+            var result = await connection.ConnectAsync(pipeName!);
+            if (!result.Success)
             {
-                return AppendConnectInfo(actionResult, result);
+                return Error($"Connection failed: {result.Error}");
             }
 
-            return actionResult;
+            // 5. 执行操作并断开
+            try
+            {
+                var actionResult = await action(connection);
+
+                // 如果是自动配对，附加连接信息到响应中
+                if (isAutoConnect)
+                {
+                    return AppendConnectInfo(actionResult, result);
+                }
+
+                return actionResult;
+            }
+            catch (Exception ex)
+            {
+                Logger.Error("ExecuteAsync failed", ex);
+                return Error(ex.Message);
+            }
         }
-        catch (Exception ex)
+        finally
         {
-            Logger.Error("ExecuteAsync failed", ex);
-            return Error(ex.Message);
+            _pipeSemaphore.Release();
         }
     }
 
