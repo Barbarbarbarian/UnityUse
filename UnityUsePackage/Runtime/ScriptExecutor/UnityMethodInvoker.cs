@@ -58,7 +58,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("AddComponent", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("AddComponent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     if (!typeof(Component).IsAssignableFrom(resolvedType))
                     {
@@ -94,7 +94,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponent", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     return go.GetComponent(resolvedType);
 
@@ -102,7 +102,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponents", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponents", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     return go.GetComponents(resolvedType);
 
@@ -110,7 +110,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponentInChildren", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponentInChildren", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive1 = remainingArgs.Length > 0 && remainingArgs[0] is bool b1 && b1;
                     return go.GetComponentInChildren(resolvedType, includeInactive1);
@@ -119,7 +119,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponentsInChildren", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponentsInChildren", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive2 = remainingArgs.Length > 0 && remainingArgs[0] is bool b2 && b2;
                     return go.GetComponentsInChildren(resolvedType, includeInactive2);
@@ -128,7 +128,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponentInParent", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponentInParent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive3 = remainingArgs.Length > 0 && remainingArgs[0] is bool b3 && b3;
                     return go.GetComponentInParent(resolvedType, includeInactive3);
@@ -137,7 +137,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponentsInParent", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponentsInParent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive4 = remainingArgs.Length > 0 && remainingArgs[0] is bool b4 && b4;
                     return go.GetComponentsInParent(resolvedType, includeInactive4);
@@ -193,7 +193,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponent", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     return comp.GetComponent(resolvedType);
 
@@ -201,7 +201,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("AddComponent", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("AddComponent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     if (!typeof(Component).IsAssignableFrom(resolvedType))
                     {
@@ -237,7 +237,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponents", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponents", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     return comp.GetComponents(resolvedType);
 
@@ -245,7 +245,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponentInChildren", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponentInChildren", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive1 = remainingArgs.Length > 0 && remainingArgs[0] is bool b1 && b1;
                     return comp.GetComponentInChildren(resolvedType, includeInactive1);
@@ -254,7 +254,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponentsInChildren", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponentsInChildren", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive2 = remainingArgs.Length > 0 && remainingArgs[0] is bool b2 && b2;
                     return comp.GetComponentsInChildren(resolvedType, includeInactive2);
@@ -263,7 +263,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponentInParent", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponentInParent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive3 = remainingArgs.Length > 0 && remainingArgs[0] is bool b3 && b3;
                     return comp.GetComponentInParent(resolvedType, includeInactive3);
@@ -272,7 +272,7 @@ namespace UnityUse.ScriptExecutor
                     if (resolvedType == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            BuildTypeNotFoundErrorMessage("GetComponentsInParent", typeArgument, args));
+                            BuildTypeNotFoundErrorMessage("GetComponentsInParent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive4 = remainingArgs.Length > 0 && remainingArgs[0] is bool b4 && b4;
                     return comp.GetComponentsInParent(resolvedType, includeInactive4);
@@ -284,30 +284,69 @@ namespace UnityUse.ScriptExecutor
         #region Type Extraction Helpers
 
         /// <summary>
-        /// 构建类型未找到的错误消息
+        /// Extract the type name string from typeArgument or the first argument in args.
+        /// Returns null if no type name is available.
         /// </summary>
-        private static string BuildTypeNotFoundErrorMessage(string methodName, string typeArgument, object[] args)
+        private static string ExtractTypeNameArgs(string typeArgument, object[] args)
         {
-            // 尝试从参数中提取类型名
-            string typeName = typeArgument;
-            if (string.IsNullOrEmpty(typeName) && args != null && args.Length > 0)
+            if (!string.IsNullOrEmpty(typeArgument))
+                return typeArgument;
+
+            if (args != null && args.Length > 0)
             {
-                if (args[0] is string s)
-                {
-                    typeName = s;
-                }
-                else if (args[0] is TypeReference typeRef)
-                {
-                    typeName = typeRef.Type?.Name ?? typeRef.Type?.FullName ?? "unknown";
-                }
+                if (args[0] is string s) return s;
+                if (args[0] is TypeReference typeRef)
+                    return typeRef.Type?.Name ?? typeRef.Type?.FullName ?? null;
             }
 
+            return null;
+        }
+
+        /// <summary>
+        /// Build a type-not-found error message with root-cause diagnosis.
+        /// Uses DiagnosticFunctions.FindTypeInAssemblies to distinguish:
+        ///   (A) type doesn't exist in any assembly (typo / compile error)
+        ///   (B) type exists in a namespace but can't be resolved by short name
+        ///   (C) unexpected failure for a global-namespace type
+        /// </summary>
+        internal static string BuildTypeNotFoundErrorMessage(string methodName, string typeName)
+        {
+            // Validate input
             if (string.IsNullOrEmpty(typeName))
             {
-                return $"{methodName}: 未指定类型参数。请使用泛型语法（如 {methodName}<Rigidbody>()）或字符串参数（如 {methodName}(\"Rigidbody\")）。";
+                return $"{methodName}: no type specified. Use generic syntax ({methodName}<Rigidbody>()) or string argument ({methodName}(\"Rigidbody\")).";
             }
 
-            return $"{methodName}: 无法解析类型 '{typeName}'。请使用类型的完全限定名（如 'My.Namespace.Class'）或泛型语法（如 {methodName}<Rigidbody>()）。";
+            // Check physical existence
+            var actualType = DiagnosticFunctions.FindTypeInAssemblies(typeName);
+
+            if (actualType == null)
+            {
+                return $"{methodName}: type '{typeName}' not found in any loaded assembly.\n" +
+                       $"  Check spelling or compilation state.\n" +
+                       $"  Tip: use FindType(\"{typeName}\") to search all assemblies.";
+            }
+
+            if (actualType.FullName != null && actualType.FullName.Contains("."))
+            {
+                return $"{methodName}: type '{typeName}' exists as '{actualType.FullName}' but cannot be resolved by short name.\n" +
+                       $"  Reason: the type is in a namespace; sandbox requires the fully qualified name or a using directive.\n" +
+                       $"  Fix: use '{actualType.FullName}' directly, or add 'using {GetNamespace(actualType)}' at the top of your script.";
+            }
+
+            // Global-namespace type that should have been resolvable (defense against #1 regression)
+            return $"{methodName}: unexpected resolution failure for global type '{typeName}'. This type has no namespace and should be resolvable.\n" +
+                   $"  Tip: try FindType(\"{typeName}\") and CanResolveType(\"{typeName}\") to diagnose.";
+        }
+
+        /// <summary>
+        /// Extract the namespace from a Type's FullName (everything before the last dot).
+        /// </summary>
+        private static string GetNamespace(Type type)
+        {
+            if (type.FullName == null) return "?";
+            var lastDot = type.FullName.LastIndexOf('.');
+            return lastDot >= 0 ? type.FullName.Substring(0, lastDot) : "(global)";
         }
 
         /// <summary>

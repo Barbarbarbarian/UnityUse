@@ -125,8 +125,8 @@ namespace UnityUse.ScriptExecutor
             var targetType = ReflectionHelper.ResolveType(asExpr.TypeName, _context.Usings);
             if (targetType == null)
             {
-                throw new ScriptRuntimeException(asExpr.Line, asExpr.Column,
-                    $"Cannot resolve type '{asExpr.TypeName}'");
+                    throw new ScriptRuntimeException(asExpr.Line, asExpr.Column,
+                        UnityMethodInvoker.BuildTypeNotFoundErrorMessage("as", asExpr.TypeName));
             }
 
             // 如果类型兼容则返回值，否则返回 null
@@ -152,7 +152,7 @@ namespace UnityUse.ScriptExecutor
             if (targetType == null)
             {
                 throw new ScriptRuntimeException(castExpr.Line, castExpr.Column,
-                    $"Cannot resolve type '{castExpr.TypeName}'");
+                    UnityMethodInvoker.BuildTypeNotFoundErrorMessage("cast", castExpr.TypeName));
             }
 
             // null 值处理
@@ -285,7 +285,7 @@ namespace UnityUse.ScriptExecutor
             if (elementType == null)
             {
                 throw new ScriptRuntimeException(newArray.Line, newArray.Column,
-                    $"Cannot resolve type '{newArray.ElementTypeName}'");
+                    UnityMethodInvoker.BuildTypeNotFoundErrorMessage("new[]", newArray.ElementTypeName));
             }
 
             // 2. 计算数组大小

@@ -208,7 +208,7 @@ comp as Collider;
         {
             // 转换到无法解析的类型应抛出异常
             var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript("(NonExistentType)1;"));
-            Assert.IsTrue(ex.Message.Contains("Cannot resolve type"));
+            Assert.IsTrue(ex.Message.Contains("not found in any loaded assembly"));
         }
 
         [Test]

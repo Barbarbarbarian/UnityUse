@@ -573,7 +573,8 @@ namespace UnityUse.ScriptExecutor
         {
             var type = ResolveType(typeName);
             if (type == null)
-                throw new ScriptRuntimeException($"Cannot resolve type '{typeName}'");
+                throw new ScriptRuntimeException(
+                    UnityMethodInvoker.BuildTypeNotFoundErrorMessage("new", typeName));
 
             return CreateInstanceInternal(type, args);
         }
@@ -585,7 +586,8 @@ namespace UnityUse.ScriptExecutor
         {
             var type = ResolveType(typeName, usings);
             if (type == null)
-                throw new ScriptRuntimeException($"Cannot resolve type '{typeName}'");
+                throw new ScriptRuntimeException(
+                    UnityMethodInvoker.BuildTypeNotFoundErrorMessage("new", typeName));
 
             return CreateInstanceInternal(type, args);
         }

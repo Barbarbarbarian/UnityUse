@@ -22,6 +22,42 @@ namespace UnityUse.ScriptExecutor
         private const int MaxTypeResults = 100;
 
         /// <summary>
+        /// 按短名或全名在所有已加载的程序集中查找类型。
+        /// <para>匹配优先级：完全限定名精确匹配 > 短名（Name）精确匹配（first-match-wins）</para>
+        /// <para>不做参数解析，供 DiagnosticFunctions 自身和 UnityMethodInvoker 等错误消息构建复用。</para>
+        /// </summary>
+        /// <param name="typeName">类型短名或完全限定名</param>
+        /// <returns>匹配到的 Type，未找到返回 null</returns>
+        internal static Type FindTypeInAssemblies(string typeName)
+        {
+            if (string.IsNullOrEmpty(typeName)) return null;
+
+            Type found = null;
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    foreach (var type in assembly.GetTypes())
+                    {
+                        // 优先匹配全名（精确）
+                        if (type.FullName == typeName)
+                            return type;
+
+                        // 短名匹配（first-match-wins）
+                        if (found == null && type.Name == typeName)
+                            found = type;
+                    }
+                }
+                catch
+                {
+                    // 忽略无法加载的程序集（与 PreloadAllTypes 一致）
+                }
+            }
+
+            return found;
+        }
+
+        /// <summary>
         /// 按短名或全名查找类型，返回完全限定名。
         /// <para>
         /// 匹配优先级：完全限定名精确匹配 > 短名（Name）精确匹配
@@ -38,35 +74,10 @@ namespace UnityUse.ScriptExecutor
             if (!(args[0] is string name) || string.IsNullOrEmpty(name))
             {
                 throw new ScriptRuntimeException(
-                    $"FindType: 参数类型错误，期望 string，实际为 {args[0]?.GetType().Name ?? "null"}。正确用法：FindType(\"TypeName\")。");
+                    $"FindType: argument type error, expected string, got {args[0]?.GetType().Name ?? "null"}. Usage: FindType(\"TypeName\")");
             }
 
-            Type found = null;
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                try
-                {
-                    foreach (var type in assembly.GetTypes())
-                    {
-                        // 优先匹配全名（精确）
-                        if (type.FullName == name)
-                        {
-                            return type.FullName;
-                        }
-
-                        // 短名匹配（first-match-wins）
-                        if (found == null && type.Name == name)
-                        {
-                            found = type;
-                        }
-                    }
-                }
-                catch
-                {
-                    // 忽略无法加载的程序集（与 PreloadAllTypes 一致）
-                }
-            }
-
+            var found = FindTypeInAssemblies(name);
             return found?.FullName;
         }
 

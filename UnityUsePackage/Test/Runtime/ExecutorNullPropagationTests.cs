@@ -70,7 +70,7 @@ sum;
         public void NullPropagation_As_UnknownType_Throws() {
             var ex = Assert.Throws<ScriptRuntimeException>(() =>
                 _testHelper.ExecuteScript("42 as CompletelyUnknownType;"));
-            Assert.That(ex.Message, Does.Contain("Cannot resolve type"));
+            Assert.That(ex.Message, Does.Contain("not found in any loaded assembly"));
         }
 
         [Test]
@@ -213,7 +213,7 @@ go.GetComponent<Transform>();
         public void NullPropagation_NewObject_UnknownType_Throws() {
             var ex = Assert.Throws<ScriptRuntimeException>(() =>
                 _testHelper.ExecuteScript("new UnknownType();"));
-            Assert.That(ex.Message, Does.Contain("Cannot resolve type"));
+            Assert.That(ex.Message, Does.Contain("not found in any loaded assembly"));
         }
 
         [Test]
