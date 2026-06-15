@@ -1,0 +1,244 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityUse.ScriptExecutor
+{
+    /// <summary>
+    /// 诊断内置函数 - 为脚本提供类型探索能力，用于排查类型解析问题。
+    /// <para>
+    /// 这些函数封装了反射操作，作为内置白名单函数不触发 SafetyChecker。
+    /// 设计目标：把"诊断场景"与"操作场景"分开 —— 用户禁止反射主要针对操作，
+    /// 但诊断场景（确认类型是否存在、获取全名）需要这些能力。
+    /// </para>
+    /// <para>
+    /// 所有函数返回字符串/字符串列表，不返回 System.Type 对象，避免序列化风险。
+    /// </para>
+    /// </summary>
+    internal static class DiagnosticFunctions
+    {
+        /// <summary>
+        /// ListTypesInAssembly 的结果上限，防止输出过大触发 RESPONSE_TOO_LARGE
+        /// </summary>
+        private const int MaxTypeResults = 100;
+
+        /// <summary>
+        /// 按短名或全名查找类型，返回完全限定名。
+        /// <para>
+        /// 匹配优先级：完全限定名精确匹配 > 短名（Name）精确匹配
+        /// </para>
+        /// </summary>
+        /// <returns>类型的完全限定名（FullName），未找到返回 null</returns>
+        public static object FindType(object[] args)
+        {
+            if (args == null || args.Length == 0)
+            {
+                throw new ScriptRuntimeException("FindType requires a string argument: FindType(\"TypeName\")");
+            }
+
+            if (!(args[0] is string name) || string.IsNullOrEmpty(name))
+            {
+                throw new ScriptRuntimeException(
+                    $"FindType: 参数类型错误，期望 string，实际为 {args[0]?.GetType().Name ?? "null"}。正确用法：FindType(\"TypeName\")。");
+            }
+
+            Type found = null;
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    foreach (var type in assembly.GetTypes())
+                    {
+                        // 优先匹配全名（精确）
+                        if (type.FullName == name)
+                        {
+                            return type.FullName;
+                        }
+
+                        // 短名匹配（first-match-wins）
+                        if (found == null && type.Name == name)
+                        {
+                            found = type;
+                        }
+                    }
+                }
+                catch
+                {
+                    // 忽略无法加载的程序集（与 PreloadAllTypes 一致）
+                }
+            }
+
+            return found?.FullName;
+        }
+
+        /// <summary>
+        /// 检查沙箱能否解析此类型名。
+        /// 直接调用 ReflectionHelper.ResolveType，与实际类型解析逻辑一致。
+        /// </summary>
+        /// <returns>true 表示可解析，false 表示不可解析</returns>
+        public static object CanResolveType(object[] args, ExecutionContext context)
+        {
+            if (args == null || args.Length == 0)
+            {
+                throw new ScriptRuntimeException("CanResolveType requires a string argument: CanResolveType(\"TypeName\")");
+            }
+
+            if (!(args[0] is string name) || string.IsNullOrEmpty(name))
+            {
+                throw new ScriptRuntimeException(
+                    $"CanResolveType: 参数类型错误，期望 string，实际为 {args[0]?.GetType().Name ?? "null"}。正确用法：CanResolveType(\"TypeName\")。");
+            }
+
+            var type = ReflectionHelper.ResolveType(name, context.Usings);
+            return type != null;
+        }
+
+        /// <summary>
+        /// 列出所有已加载的程序集名称。
+        /// </summary>
+        /// <returns>程序集名称列表（List&lt;string&gt;）</returns>
+        public static object ListAssemblies()
+        {
+            var result = new List<string>();
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    result.Add(assembly.GetName().Name);
+                }
+                catch
+                {
+                    // 忽略无法访问的程序集
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 列出指定程序集中匹配模式的所有类型（完全限定名）。
+        /// </summary>
+        /// <param name="args">
+        /// args[0]: 程序集名称（string，如 "Assembly-CSharp"）
+        /// args[1]: 可选，匹配模式（string，支持 * 通配，如 "Cast*"、"*Button"、"Module.*"）
+        /// </param>
+        /// <returns>匹配类型的完全限定名列表（List&lt;string&gt;），上限 100 条</returns>
+        public static object ListTypesInAssembly(object[] args)
+        {
+            if (args == null || args.Length == 0)
+            {
+                throw new ScriptRuntimeException(
+                    "ListTypesInAssembly requires at least an assembly name: ListTypesInAssembly(\"Assembly-CSharp\")");
+            }
+
+            if (!(args[0] is string asmName) || string.IsNullOrEmpty(asmName))
+            {
+                throw new ScriptRuntimeException(
+                    $"ListTypesInAssembly: 第一个参数类型错误，期望 string（程序集名），实际为 {args[0]?.GetType().Name ?? "null"}。");
+            }
+
+            string pattern = null;
+            if (args.Length > 1 && args[1] is string p && !string.IsNullOrEmpty(p))
+            {
+                pattern = p;
+            }
+
+            var result = new List<string>();
+
+            // 按名称查找目标程序集
+            System.Reflection.Assembly targetAssembly = null;
+            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                try
+                {
+                    if (assembly.GetName().Name == asmName)
+                    {
+                        targetAssembly = assembly;
+                        break;
+                    }
+                }
+                catch
+                {
+                    // 忽略无法访问的程序集
+                }
+            }
+
+            if (targetAssembly == null)
+            {
+                throw new ScriptRuntimeException(
+                    $"ListTypesInAssembly: 未找到程序集 '{asmName}'。可用程序集请用 ListAssemblies() 查看。");
+            }
+
+            try
+            {
+                foreach (var type in targetAssembly.GetTypes())
+                {
+                    if (type.FullName == null) continue;
+
+                    // 应用模式过滤
+                    if (pattern != null && !MatchesPattern(type.FullName, pattern) && !MatchesPattern(type.Name, pattern))
+                    {
+                        continue;
+                    }
+
+                    result.Add(type.FullName);
+                    if (result.Count >= MaxTypeResults)
+                    {
+                        result.Add($"... (达到 {MaxTypeResults} 条上限，请用更精确的 pattern 过滤)");
+                        break;
+                    }
+                }
+            }
+            catch (Exception ex) when (ex is System.Reflection.ReflectionTypeLoadException)
+            {
+                // 部分类型加载失败时，从异常中抢救可用的类型
+                var rtlEx = ex as System.Reflection.ReflectionTypeLoadException;
+                var types = rtlEx?.Types;
+                if (types != null)
+                {
+                    foreach (var type in types)
+                    {
+                        if (type == null || type.FullName == null) continue;
+
+                        if (pattern != null && !MatchesPattern(type.FullName, pattern) && !MatchesPattern(type.Name, pattern))
+                        {
+                            continue;
+                        }
+
+                        result.Add(type.FullName);
+                        if (result.Count >= MaxTypeResults)
+                        {
+                            result.Add($"... (达到 {MaxTypeResults} 条上限，请用更精确的 pattern 过滤)");
+                            break;
+                        }
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 简单通配匹配：支持 * 匹配任意字符序列。
+        /// 如 "Cast*" 匹配 "CastScreenButton"、"*Button" 匹配 "CastScreenButton"。
+        /// </summary>
+        private static bool MatchesPattern(string text, string pattern)
+        {
+            if (string.IsNullOrEmpty(pattern)) return true;
+
+            // 将 pattern 转换为等价的简单匹配逻辑
+            // 仅支持 * 通配，首尾 * 各代表"前缀/后缀任意"
+            if (pattern.StartsWith("*") && pattern.EndsWith("*") && pattern.Length > 1)
+            {
+                return text.IndexOf(pattern.Substring(1, pattern.Length - 2), StringComparison.Ordinal) >= 0;
+            }
+            if (pattern.StartsWith("*"))
+            {
+                return text.EndsWith(pattern.Substring(1), StringComparison.Ordinal);
+            }
+            if (pattern.EndsWith("*"))
+            {
+                return text.StartsWith(pattern.Substring(0, pattern.Length - 1), StringComparison.Ordinal);
+            }
+            return text == pattern;
+        }
+    }
+}

@@ -353,6 +353,19 @@ namespace UnityUse.ScriptExecutor
 
                 case "parseJson":
                     return ParseJson(args);
+
+                // 诊断函数（#3）：用于排查类型解析问题，返回字符串/字符串列表
+                case "FindType":
+                    return DiagnosticFunctions.FindType(args);
+
+                case "CanResolveType":
+                    return DiagnosticFunctions.CanResolveType(args, context);
+
+                case "ListAssemblies":
+                    return DiagnosticFunctions.ListAssemblies();
+
+                case "ListTypesInAssembly":
+                    return DiagnosticFunctions.ListTypesInAssembly(args);
             }
 
             return MethodNotHandled;

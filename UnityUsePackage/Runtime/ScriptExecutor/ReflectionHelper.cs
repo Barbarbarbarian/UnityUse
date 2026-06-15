@@ -17,6 +17,10 @@ namespace UnityUse.ScriptExecutor
         // 已解析类型缓存（用于缓存已解析的类型，包括泛型实例如 List&lt;string&gt;）
         private static readonly Dictionary<string, Type> _resolvedTypeCache = new Dictionary<string, Type>();
 
+        // 全局命名空间类型短名缓存（Namespace == null 的类型，如用户项目里无 namespace 的 QuitButton）
+        // 供 ResolveType 短名分支兜底查找，first-match-wins
+        private static readonly Dictionary<string, Type> _globalTypeCache = new Dictionary<string, Type>();
+
         // 预加载标志
         private static bool _isPreloaded = false;
 
@@ -198,6 +202,17 @@ namespace UnityUse.ScriptExecutor
                         if (!string.IsNullOrEmpty(type.FullName))
                         {
                             _fullNameCache[type.FullName] = type;
+                        }
+
+                        // 全局命名空间类型：用短名建索引，供 ResolveType 兜底解析
+                        // （如用户项目里无 namespace 的 QuitButton，其 Name == FullName）
+                        if (type.Namespace == null && !string.IsNullOrEmpty(type.Name))
+                        {
+                            // first-match-wins，不覆盖已存在的（与项目现有策略一致，不报歧义）
+                            if (!_globalTypeCache.ContainsKey(type.Name))
+                            {
+                                _globalTypeCache[type.Name] = type;
+                            }
                         }
                         typeCount++;
                     }

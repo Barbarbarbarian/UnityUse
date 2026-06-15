@@ -408,6 +408,32 @@ renderer.material.color = Color.red;
 | `dump(expr)` | 输出指定表达式的值 + 源代码上下文 |
 | `dump(expr1, expr2, ...)` | 输出多个表达式的值（带变量名）+ 源代码上下文 |
 
+### 类型诊断函数
+
+用于排查类型解析问题（如 `GetComponent<T>()` 报"无法解析类型"）。所有函数返回字符串或字符串列表，不返回 `Type` 对象。
+
+| 函数 | 说明 |
+|------|------|
+| `FindType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）；未找到返回 `null` |
+| `CanResolveType(name)` | 检查沙箱能否解析此类型名，返回 `true`/`false`（与 `GetComponent<T>()` 使用的解析逻辑一致） |
+| `ListAssemblies()` | 列出所有已加载的程序集名称，返回字符串列表 |
+| `ListTypesInAssembly(asmName, pattern?)` | 列出指定程序集中匹配的类型全名。`pattern` 支持 `*` 通配，结果上限 100 条 |
+
+```csharp
+// 诊断流程：当 GetComponent<T>() 报"无法解析类型"时
+var fullName = FindType("CastScreenButton");
+print(fullName);  // 如 "Modules.CastScreen.CastScreenButton"
+
+if (!CanResolveType("CastScreenButton")) {
+    print("沙箱无法解析，需用全名或加 using");
+}
+
+// 探索程序集内的类型
+foreach (var n in ListTypesInAssembly("Assembly-CSharp", "*Button*")) {
+    print(n);
+}
+```
+
 ### parseJson
 
 解析 JSON 字符串，递归转换为 UCMD 原生类型：

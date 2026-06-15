@@ -257,7 +257,10 @@ UCMD 使用**核心类型短名缓存**策略，确保常用类型的短名称�
 |--------|------------|------|------|
 | 1 | 完全限定名 | `System.Collections.Generic.List<string>` | 直接解析，不受缓存影响 |
 | 2 | 核心短名称 | `List`, `Dictionary`, `GameObject` | 从核心类型映射表解析 |
-| 3 | using 命名空间组合 | （需脚本中声明 using） | 扩展非核心类型 |
+| 3 | 全局命名空间类型 | `QuitButton`, `MyHelper` | 无 `namespace` 声明的全局类型，按短名兜底解析（first-match-wins） |
+| 4 | using 命名空间组合 | （需脚本中声明 using） | 扩展非核心类型 |
+
+> **注意**：核心短名称优先级高于全局命名空间类型，确保核心类型（如 `List`、`Button`）始终解析正确，不受项目自定义的全局类型污染。若同一短名在多个程序集中存在多个全局类型，取第一个找到的（不报歧义）。
 
 ### 核心类型列表
 
@@ -272,8 +275,11 @@ UCMD 使用**核心类型短名缓存**策略，确保常用类型的短名称�
 ### 非核心类型使用方式
 
 ```ucmd
-// ❌ 错误：非核心类型不能直接使用短名
-var obj = new MyCustomType();
+// ✅ 正确：全局命名空间类型（无 namespace 声明）可直接用短名
+var comp = go.GetComponent<MyCustomType>();  // MyCustomType 没有 namespace
+
+// ❌ 错误：有命名空间的非核心类型不能直接使用短名
+var obj = new MyCustomType();  // 若 MyCustomType 在某个 namespace 下
 
 // ✅ 正确：使用完全限定名
 var obj = new MyNamespace.MyCustomType();
@@ -281,6 +287,13 @@ var obj = new MyNamespace.MyCustomType();
 // ✅ 正确：使用 using 指令（如果脚本支持）
 using MyNamespace;
 var obj = new MyCustomType();
+
+// ✅ 正确：类型诊断（不确定类型是否能解析时）
+if (CanResolveType("MyCustomType")) {
+    print("可解析");
+} else {
+    print(FindType("MyCustomType"));  // 查看实际全名
+}
 ```
 
 **C# 最佳实践**：

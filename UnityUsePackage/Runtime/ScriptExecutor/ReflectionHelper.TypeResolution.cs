@@ -72,6 +72,14 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
+            // 兜底：全局命名空间类型（Namespace == null 的类型，如用户项目里无 namespace 的 QuitButton）
+            // 放在 CoreTypeNames 之后，确保核心类型短名优先级，避免与核心类型冲突
+            if (_globalTypeCache.TryGetValue(typeName, out var globalType))
+            {
+                _resolvedTypeCache[typeName] = globalType;
+                return globalType;
+            }
+
             // 非核心短名称：返回 null（需要使用 using 或完全限定名）
             return null;
         }

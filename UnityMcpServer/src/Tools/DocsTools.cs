@@ -552,6 +552,33 @@ while (count > 0) {
 | `print(expr)` / `log(expr)` | 输出文本 |
 | `parseJson(jsonString)` | 解析 JSON 字符串，返回 `Dictionary`/`List`/原始值。Object → `Dictionary<string, object>`，Array → `List<object>`，String/Integer/Float/Boolean/Null → 对应原生类型 |
 
+### 类型诊断函数
+用于排查类型解析问题（如 `GetComponent<T>()` 报无法解析类型）。所有函数返回字符串或字符串列表。
+
+| 函数 | 说明 |
+|------|------|
+| `FindType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）；未找到返回 `null`。如 `FindType(""CastScreenButton"")` → `""Modules.CastScreen.CastScreenButton""` |
+| `CanResolveType(name)` | 检查沙箱能否解析此类型名，返回 `true`/`false`。与实际 `GetComponent<T>()` 等使用的解析逻辑一致 |
+| `ListAssemblies()` | 列出所有已加载的程序集名称，返回字符串列表 |
+| `ListTypesInAssembly(asmName, pattern?)` | 列出指定程序集中匹配的类型全名。`pattern` 支持 `*` 通配（如 `""Cast*""`、`""*Button""`），结果上限 100 条。如 `ListTypesInAssembly(""Assembly-CSharp"", ""Cast*"")` |
+
+**诊断流程**：当 `GetComponent<T>()` 报无法解析类型时：
+```csharp
+// 1. 确认类型是否存在、全名是什么
+var fullName = FindType(""CastScreenButton"");
+print(fullName);  // 如 ""Modules.CastScreen.CastScreenButton""
+
+// 2. 检查沙箱能否解析
+if (!CanResolveType(""CastScreenButton"")) {
+    print(""沙箱无法解析，需用全名或加 using"");
+}
+
+// 3. 探索程序集内的类型
+foreach (var n in ListTypesInAssembly(""Assembly-CSharp"", ""*Button*"")) {
+    print(n);
+}
+```
+
 > **调试技巧**：脚本报错或结果不如预期时，在关键位置插入 `dump(变量名)` 查看程序状态。
 
 ### 内置工具类：PropUtils
