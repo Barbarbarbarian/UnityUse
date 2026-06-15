@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- 集中版本号定义：所有 csproj 自动继承，发布脚本回退读取此处的版本 -->
+    <Version>0.0.8</Version>
+  </PropertyGroup>
+</Project>

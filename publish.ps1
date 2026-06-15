@@ -6,18 +6,19 @@
     Publish Nova Unity MCP project as distributable format, including CLI, MCP Server and Unity Package.
 
 .PARAMETER Version
-    Version number in X.Y.Z format (required)
+    Version number in X.Y.Z format (e.g. 1.0.0), optional.
+    Falls back to the version defined in Directory.Build.props if omitted.
 
 .PARAMETER Platform
     Target platform: win-x64, linux-x64, osx-x64, osx-arm64, all (default: win-x64)
 
 .EXAMPLE
     ./publish.ps1 -Version "0.0.1" -Platform "win-x64"
-    ./publish.ps1 -Version "1.0.0" -Platform "all"
+    ./publish.ps1 -Platform "all"            # version from Directory.Build.props
 #>
 
 param(
-    [Parameter(Mandatory = $true)]
+    [Parameter(Mandatory = $false)]
     [string]$Version,
 
     [Parameter(Mandatory = $false)]
@@ -25,13 +26,25 @@ param(
     [string]$Platform = "win-x64"
 )
 
-# Validate version format
-if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-    Write-Error "Invalid version format, expected X.Y.Z (e.g. 1.0.0)"
-    exit 1
+$ErrorActionPreference = "Stop"
+
+# Version source priority: -Version parameter > Directory.Build.props
+if (-not $Version) {
+    $buildProps = Join-Path $PSScriptRoot "Directory.Build.props"
+    if (Test-Path $buildProps) {
+        $xml = [xml](Get-Content $buildProps)
+        $Version = $xml.Project.PropertyGroup.Version
+    }
 }
 
-$ErrorActionPreference = "Stop"
+# Validate version format (allow optional v prefix)
+$verRegex = [regex]'v?\d+\.\d+\.\d+'
+if ($verRegex.IsMatch($Version)) {
+    $Version = $Version -replace '^v', ''
+} else {
+    Write-Error "Invalid version format: '$Version', expected X.Y.Z (e.g. 1.0.0) or vX.Y.Z. Provide -Version or define <Version> in Directory.Build.props."
+    exit 1
+}
 
 # Project root directory
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
