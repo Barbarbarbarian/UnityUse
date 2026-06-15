@@ -11,7 +11,11 @@ Object.Destroy("ObjToBeDestroy");
 ```
 如果在编辑器下，完全按照 Unity C# 的方式来被执行，ObjToBeDestroy 可能不会从编辑器里消失。脚本执行的行为和结果确实符合相应 C# 代码在被 Unity 执行时的语义，但这是 LLM 所期待的那样吗？ 因此，UCMD 放弃了完全兼容 C# 语法，在少数情况下与 Unity 执行 C# 代码行为不一致，来让脚本的执行更符合实际使用时的预期。
 
-本文档记录 **UCMD 脚本代码移植到 C# 源码文件中执行时，运行结果可能不一致的情况**。
+## 本文档的范围
+
+本文档记录 **在 UCMD 中合法、但移植到 C# 源码文件中执行时不合法或行为不同的情况**——即 C# 开发者把 UCMD 脚本当作 C# 代码时可能踩到的兼容性坑。
+
+> **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如 try-catch、变量遮蔽、安全限制等）属于 UCMD 语言本身的约束，详见 [ScriptLanguage.md](ScriptLanguage.md) 的"安全限制"与"语言特性"章节。
 
 ## 1. 匿名对象实现差异（语法兼容，运行时有差异）
 
@@ -132,58 +136,7 @@ serializedObject.ApplyModifiedProperties();
 
 ---
 
-## 5. 安全限制（有意限制）
-
-UCMD 出于安全考虑，禁止部分操作：
-
-| 禁止的操作 | 说明 |
-|------------|------|
-| 文件流操作 | `FileStream`, `StreamReader/Writer`, `BinaryReader/Writer` 等 |
-| 网络操作 | `HttpClient`, `WebClient`, `Socket` 等 |
-| 进程操作 | `Process.Start`, `Process.Kill` 等 |
-| 反射操作 | `Assembly`, `MethodInfo`, `TypeInfo` 等反射类型被禁止 |
-
-`System.IO.File`/`Directory` 的只读白名单方法已开放（路径限于工程目录），详见第 13 节。
-
-**C# 最佳实践**：这些操作在 C# 中可用，但 UCMD 脚本中会被 `SafetyChecker` 或运行时检查拒绝。
-
----
-
-## 6. 变量遮蔽禁止（有意限制）
-
-UCMD 禁止在嵌套作用域中声明与外层作用域同名的变量：
-
-```ucmd
-var x = 1;
-{
-    var x = 2;  // ❌ 错误：Variable 'x' is already declared in an outer scope and cannot be redeclared.
-}
-```
-
-**差异说明**：
-
-| 特性 | UCMD | C# |
-|------|------|-----|
-| 变量遮蔽 | ❌ 禁止 | ✅ 允许 |
-
-**C# 最佳实践**：
-```csharp
-// C# 允许变量遮蔽，但 UCMD 禁止
-var x = 1;
-{
-    var x = 2;  // ✅ C#: 合法; ❌ UCMD: 错误
-}
-
-// UCMD 需要使用不同的变量名
-var x = 1;
-{
-    var y = 2;  // ✅ 正确
-}
-```
-
----
-
-## 7. null 值在条件中视为 false（行为增强）
+## 5. null 值在条件中视为 false（行为增强）
 
 ```ucmd
 GameObject go = null;
@@ -217,7 +170,7 @@ if (go) { }
 
 ---
 
-## 8. UCMD 内置全局函数（LLM 兼容性, 行为增强）
+## 6. UCMD 内置全局函数（LLM 兼容性, 行为增强）
 
 UCMD 提供了几个内置全局函数，不属于 C# 或 Unity API。其中 `print`/`log`/`warn`/`error` 主要兼容 LLM 常见输出模式，`dump` 为调试扩展，`parseJson` 为数据解析：
 
@@ -247,7 +200,7 @@ dump(a, b, c);           // 输出多个值（带变量名）+ 代码上下文
 
 ---
 
-## 9. 类型解析策略（行为差异）
+## 7. 类型解析策略（行为差异）
 
 UCMD 使用**核心类型短名缓存**策略，确保常用类型的短名称解析不受第三方插件类型污染影响。
 
@@ -314,7 +267,7 @@ var obj = new MyNamespace.MyCustomType();  // ✅ 正确
 
 ---
 
-## 10. 泛型方法的非标准类型参数语法（LLM 兼容性）
+## 8. 泛型方法的非标准类型参数语法（LLM 兼容性）
 
 UCMD 支持 LLM 常见的非标准 GetComponent/AddComponent 调用语法：
 
@@ -356,7 +309,7 @@ LLM 训练语料中存在 `GetComponent("TypeName")` 这种写法，与其要求
 
 ---
 
-## 11. UnityEngine.Object 静态方法的全局回退（LLM 兼容性）
+## 9. UnityEngine.Object 静态方法的全局回退（LLM 兼容性）
 
 在 C# 中，`Instantiate`、`Destroy`、`FindObjectOfType` 等方法定义在 `UnityEngine.Object` 上，而非 `GameObject`。Unity 脚本通常通过 `using UnityEngine;` 引入后直接调用：
 
@@ -404,7 +357,7 @@ GameObject.FindGameObjectWithTag("Enemy");
 
 ---
 
-## 12. 内置上下文变量（LLM 兼容性，行为增强）
+## 10. 内置上下文变量（LLM 兼容性，行为增强）
 
 LLM 常在 MonoBehaviour 上下文中生成代码，UCMD 自动注入这些上下文变量以兼容此类输出，且方便在操作编辑器情景下使用：
 
@@ -438,55 +391,7 @@ go.transform.position = new Vector3(0, 5, 0);
 
 ---
 
-## 13. System.IO 文件系统只读限制（有意限制）
-
-UCMD 有限开放了 `System.IO.File` 和 `System.IO.Directory` 的只读方法，但有以下限制：
-
-### 白名单方法
-
-仅以下方法被允许，其他方法（包括 Async 版本、写操作等）一律拒绝：
-
-| 类型 | 允许的方法 |
-|------|-----------|
-| `File` | `ReadAllText`, `ReadAllLines`, `ReadAllBytes`, `ReadLines`, `Exists`, `GetAttributes`, `GetCreationTime`, `GetLastWriteTime`, `GetLastAccessTime` |
-| `Directory` | `Exists`, `GetFiles`, `GetDirectories`, `EnumerateFiles`, `EnumerateDirectories`, `GetParent`, `GetFileSystemEntries` |
-
-### 路径限制
-
-所有路径必须在工程目录（`Assets`/`Packages` 的上级目录）及其子目录内：
-
-```ucmd
-// ✅ 正确：相对路径，在工程目录内
-System.IO.File.ReadAllText("Assets/test.txt");
-System.IO.Directory.GetFiles("Assets/Scripts");
-
-// ❌ 错误：路径越界
-System.IO.File.ReadAllText("../../etc/passwd");
-```
-
-### 流类型仍被禁止
-
-`FileStream`、`StreamReader`、`StreamWriter`、`BinaryReader`、`BinaryWriter` 仍被 `SafetyChecker` 拦截。
-
-**差异说明**：
-
-| 特性 | UCMD | C# |
-|------|------|-----|
-| `File.ReadAllText(...)` | ✅ 白名单方法，路径受限 | ✅ 无限制 |
-| `File.WriteAllText(...)` | ❌ 不在白名单 | ✅ 允许 |
-| `File.ReadAllTextAsync(...)` | ❌ 不在白名单 | ✅ 允许 |
-| `new FileStream(...)` | ❌ SafetyChecker 拦截 | ✅ 允许 |
-
-**C# 最佳实践**：
-```csharp
-// C# 中 System.IO 无限制
-var content = System.IO.File.ReadAllText("Assets/test.txt");
-System.IO.File.WriteAllText("output.txt", "data");  // UCMD 中不允许
-```
-
----
-
-## 14. 顶层函数定义（功能子集）
+## 11. 顶层函数定义（功能子集）
 
 UCMD 支持顶层函数定义，语法类似 C# 的静态方法声明，但存在以下与 C# 的差异：
 
@@ -516,7 +421,7 @@ void Setup(MyCustomType obj) { ... }
 | 用户函数覆盖内置函数 | ✅ 用户定义同名函数优先 | N/A（C# 无此机制） |
 | 顶层函数 | ✅ 仅顶层，不可嵌套 | ✅ 支持局部函数（C# 7+） |
 | 闭包 | ❌ 不支持 | ✅ 局部函数和 Lambda 支持闭包 |
-| 变量遮蔽 | ❌ 禁止（第 6 节） | ✅ 允许 |
+| 变量遮蔽 | ❌ 禁止 | ✅ 允许 |
 | 无 `return` 时的返回值 | ✅ 返回 `null` | ❌ `void` 方法不可返回值；非 void 方法编译错误 |
 
 **C# 最佳实践：**
@@ -534,18 +439,33 @@ void Outer() {
 
 ---
 
-## 15. 默认导入 System.Linq（行为增强）
+## 12. 默认导入 System.Linq（行为增强）
 
-UCMD 默认导入 `System.Linq` 命名空间，脚本中可直接使用 LINQ 扩展方法，无需显式 `using System.Linq;`：
+UCMD 默认导入 `System.Linq` 命名空间，脚本中可直接使用 LINQ 扩展方法，无需显式 `using System.Linq;`。
+
+> **重要限制**：UCMD **不支持 Lambda 表达式**（`=>` 语法不可解析）。因此只有**无参** LINQ 扩展方法可用，带 Lambda 参数的方法（`Where`/`Select`/`Any(predicate)`/`OrderBy` 等）不可用。详见 [ScriptLanguage.md](ScriptLanguage.md) 的语言特性章节。
 
 ```ucmd
 // 无需 using System.Linq; 即可直接使用
 var arr = new[] { 1, 2, 3, 4, 5 };
-arr.Where(x => x > 3);       // ✅ 返回 { 4, 5 }
-arr.Select(x => x * 2);      // ✅ 返回 { 2, 4, 6, 8, 10 }
 arr.Reverse();                // ✅ 返回 { 5, 4, 3, 2, 1 }
 arr.First();                  // ✅ 返回 1
+arr.Last();                   // ✅ 返回 5
 arr.Count();                  // ✅ 返回 5
+arr.Any();                    // ✅ 返回 true
+arr.Contains(3);              // ✅ 返回 true
+arr.ToArray();                // ✅ 返回数组副本
+
+// ❌ 不可用：需要 Lambda 参数的 LINQ 方法
+arr.Where(x => x > 3);        // ❌ => 无法解析
+arr.Select(x => x * 2);       // ❌ => 无法解析
+arr.Any(x => x > 3);          // ❌ => 无法解析
+
+// ✅ 替代方案：用 for/foreach 循环实现筛选/转换
+var filtered = new List<int>();
+foreach (var x in arr) {
+    if (x > 3) filtered.Add(x);
+}
 ```
 
 **差异说明**：
@@ -553,23 +473,25 @@ arr.Count();                  // ✅ 返回 5
 | 特性 | UCMD | C# |
 |------|------|-----|
 | 使用 LINQ 方法 | ✅ 无需 using | 需要 `using System.Linq;` |
+| 无参 LINQ 方法（`First`/`Count`/`Reverse` 等） | ✅ 支持 | ✅ 支持 |
+| Lambda 参数 LINQ 方法（`Where`/`Select` 等） | ❌ 不支持 | ✅ 支持 |
 | 扩展方法冲突 | 静默选择第一个匹配项 | 编译错误 CS0121（歧义） |
 
 **注意**：如果第三方库在非 `System.Linq` 命名空间中定义了同名扩展方法（如自定义 `First()`），且脚本通过 `using` 导入了该命名空间，UCMD 会静默选择其中一个（取决于程序集加载顺序），而非像 C# 那样报告歧义错误。
 
 **C# 最佳实践**：
 ```csharp
-// C# 需要显式 using
+// C# 需要显式 using，且支持 Lambda
 using System.Linq;
 var arr = new[] { 1, 2, 3, 4, 5 };
-arr.Where(x => x > 3).ToList();
+arr.Where(x => x > 3).ToList();  // C# 支持，UCMD 不支持
 ```
 
 ---
 
-## 16. null 安全运算符（功能子集）
+## 13. null 安全运算符（行为一致）
 
-UCMD 支持 `?.`（null 条件访问）、`??`（null 合并）和 `??=`（null 合并赋值），但不支持 `?[`（null 条件索引器）。
+UCMD 支持 `?.`（null 条件访问）、`??`（null 合并）和 `??=`（null 合并赋值），行为与 C# 一致：
 
 ```ucmd
 // ?. null 条件成员访问和方法调用
@@ -582,14 +504,6 @@ var result = value ?? "default";
 // ??= null 合并赋值
 x ??= "fallback";
 ```
-
-**差异说明：**
-
-| 特性 | UCMD | C# |
-|------|------|-----|
-| `?[` null 条件索引器 | ❌ 不支持 | ✅ 支持 |
-
-`?.`、`??`、`??=` 的行为与 C# 一致。
 
 **C# 最佳实践：**
 ```csharp

@@ -728,11 +728,19 @@ Destroy(cube);
 ### 语言限制
 
 - 不支持类定义、结构体、接口
-- 不支持 try-catch 异常处理
-- 支持顶层 C# 风格函数定义，但不支持嵌套函数定义、闭包、`yield`、异步、Lambda 表达式、委托
+- 不支持 try-catch 异常处理（提前用 if 判断避免异常路径）
+- 支持顶层 C# 风格函数定义，但不支持嵌套函数定义、闭包、`yield`、异步、Lambda 表达式（`=>`）、委托
+- **LINQ 仅支持无参方法**（`First`/`Last`/`Count`/`Reverse`/`Any`/`Contains`/`ToArray` 等）；不支持带 Lambda 的方法（`Where(x => ...)`/`Select(x => ...)` 等），筛选/映射请用 `for`/`foreach` 循环
+- 不支持 `switch`（用 if/else if 链）、`lock`（单线程无需）、`is`、`typeof`、`default`、`using (...) {}`（只支持 using 指令）
 - 支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）或显式类型名声明变量
 - 泛型类型参数支持方法调用和对象创建（如 `GetComponent<T>()`、`new List<string>()`）
 - 匿名对象内部实现为字典，支持点号和索引器两种访问方式
+
+### 执行限制
+- 循环迭代上限：默认 10000 次（`for`/`foreach`/`while` 共享累计，超出报 `Loop iteration limit exceeded`）
+- 对象创建上限：100 个
+- 函数调用深度：50 层
+- 执行超时：5000 ms
 
 ### 执行特性
 - 可选参数：未提供的方法参数使用默认值

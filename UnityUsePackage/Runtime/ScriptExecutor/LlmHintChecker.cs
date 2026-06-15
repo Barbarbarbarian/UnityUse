@@ -56,16 +56,28 @@ namespace UnityUse.ScriptExecutor
                 "使用 new GameObject().AddComponent<TextMeshProUGUI>()"
             ),
             (
-                "FUNCTION_DEFINITION",
-                new Regex(@"\bfunction\s+\w+\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-                "UCMD 脚本不支持函数定义",
-                "直接编写执行语句，或将逻辑拆分为多个脚本文件"
+                "ARROW_FUNCTION",
+                new Regex(@"=>", RegexOptions.Compiled),
+                "UCMD 脚本不支持 Lambda 表达式/箭头函数（包括 LINQ 的 x => x > 0 形式）",
+                "使用普通表达式或显式循环；LINQ 方法如需条件筛选请用 for/foreach 循环代替"
             ),
             (
-                "ARROW_FUNCTION",
-                new Regex(@"=>\s*\{", RegexOptions.Compiled),
-                "UCMD 脚本不支持 Lambda 表达式/箭头函数",
-                "使用普通表达式或拆分为多个语句"
+                "TRY_CATCH",
+                new Regex(@"\b(try|catch|finally|throw)\b", RegexOptions.Compiled),
+                "UCMD 脚本不支持 try-catch/throw 异常处理",
+                "提前用 if 判断避免异常路径；错误会直接终止脚本并返回错误信息"
+            ),
+            (
+                "SWITCH_STATEMENT",
+                new Regex(@"\bswitch\b", RegexOptions.Compiled),
+                "UCMD 脚本不支持 switch 语句",
+                "使用 if-else if-else 链代替"
+            ),
+            (
+                "LOCK_STATEMENT",
+                new Regex(@"\block\b", RegexOptions.Compiled),
+                "UCMD 脚本不支持 lock 语句",
+                "UCMD 脚本单线程执行，无需同步锁"
             ),
         };
 

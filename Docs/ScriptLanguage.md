@@ -636,11 +636,63 @@ print(dumpResult);
 | 限制项 | 默认值 | 说明 |
 |--------|--------|------|
 | 超时时间 | 5000ms | 脚本执行的最大时间 |
-| 最大循环次数 | 10000 | 防止无限循环 |
+| 最大循环次数 | 10000 | `for`/`foreach`/`while` 共享累计，超过抛 `Loop iteration limit exceeded` |
 | 最大对象创建数 | 100 | 防止创建过多对象 |
+| 函数调用深度 | 50 | 防止无限递归 |
 | 慢语句阈值 | 100ms | 超过此阈值的语句会产生警告（0 表示禁用） |
 
 配置会持久化保存，重启 Unity 后保持。
+
+## 语言限制
+
+UCMD 是 C# 语法的子集，出于安全、实现复杂度和单线程执行模型考虑，不支持以下 C# 特性。LLM 在生成脚本时应主动避免，改用替代方案。
+
+> **为什么报错信息不友好**：未注册的关键字（如 `try`/`switch`/`lock`）会被词法分析器当作普通标识符（变量名），因此错误通常表现为 `Unexpected token: {X}` 或 `Variable 'try' is not declared`，而非"不支持该特性"。脚本执行后会附带 `llm_hints` 字段提示常见错误模式。
+
+### 变量遮蔽禁止
+
+UCMD 禁止在嵌套作用域中声明与外层作用域同名的变量：
+
+```ucmd
+var x = 1;
+{
+    var x = 2;  // ❌ 错误：Variable 'x' is already declared in an outer scope and cannot be redeclared.
+}
+
+// ✅ 正确：使用不同的变量名
+var y = 1;
+{
+    var z = 2;
+}
+```
+
+### 不支持的 C# 特性清单
+
+| 不支持的特性 | 典型错误表现 | 替代方案 |
+|------------|---------|---------|
+| **try-catch / throw** | `Unexpected token` 或 `Variable 'try' is not declared` | 提前用 `if` 判断避免异常路径；错误会直接终止脚本 |
+| **Lambda 表达式（`=>`）** | `=>` 被切成 `=` + `>`，导致语法错乱 | 提取为顶层函数，或用显式 `for`/`foreach` 循环 |
+| **LINQ 带 Lambda 方法** | 同上（`Where(x => ...)`/`Select(x => ...)` 不可用） | 无参 LINQ（`First`/`Count`/`Reverse` 等）可用；筛选/映射用循环 |
+| **async / await** | `await` 被当变量名 | UCMD 同步执行，无需异步；用协程或回调 |
+| **switch 语句** | `Variable 'switch' is not declared` | 用 `if` / `else if` / `else` 链 |
+| **lock 语句** | `Variable 'lock' is not declared` | UCMD 单线程执行，无需同步锁 |
+| **嵌套函数（局部函数）** | 解析可能通过但无法调用 | 提取为顶层函数（UCMD 支持顶层函数定义） |
+| **闭包** | 函数内无法捕获外层局部变量 | 通过参数传递所需数据 |
+| **is 运算符（含模式匹配）** | `is` 不被识别 | 用 `GetType()` + 字符串比较，或 `as` + null 检查 |
+| **typeof 运算符** | `typeof` 被当变量名 | 用类型诊断函数 `FindType("X")`，或直接用类型名 |
+| **default 运算符** | `default` 被当变量名 | 显式写默认值（`0`/`null`/`false`） |
+| **delegate / event** | 被当变量名 | 不支持自定义委托/事件 |
+| **yield** | 被当变量名 | 用 `List` 收集结果后返回 |
+| **unsafe / 指针** | 无法书写 | 不支持 |
+| **using 资源语句（IDisposable）** | 只支持 `using Namespace;` 指令，不支持 `using (var x = ...) {}` | 显式调用 `Dispose()`（极少需要） |
+| **`?[` null 条件索引器** | 语法错乱 | 用 `if (x != null) v = x[i];` 显式判空 |
+
+### 已知 LLM 陷阱
+
+1. **LINQ + Lambda**：LLM 训练语料中 LINQ 总与 Lambda 绑定出现，容易写出 `arr.Where(x => x > 3)`。请改用 `foreach` 循环。
+2. **try-catch 包裹**：LLM 习惯用 try-catch 处理可能失败的操作。UCMD 中请用 `if` 预检（如 `File.Exists` 先判断再读）。
+3. **typeof 判断类型**：LLM 会写 `if (x.GetType() == typeof(T))`。UCMD 中用 `x.GetType().Name == "T"` 或 `CanResolveType`。
+4. **switch 分发**：LLM 喜欢用 switch 处理多分支。UCMD 中用 `if`/`else if`/`else` 链。
 
 ## 完整示例
 

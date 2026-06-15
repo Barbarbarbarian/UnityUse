@@ -1,0 +1,144 @@
+using System.Linq;
+using NUnit.Framework;
+using UnityUse.ScriptExecutor;
+
+namespace UnityUse.Test {
+	/// <summary>
+	/// LlmHintChecker 测试。
+	///
+	/// 确保对常见 LLM 错误模式的提示正确触发，且不误报合法用法。
+	/// 特别防止 FUNCTION_DEFINITION 错误提示回归（UCMD 实际支持 function 定义）。
+	/// </summary>
+	[TestFixture]
+	public class LlmHintCheckerTests {
+		/// <summary>
+		/// 断言脚本触发了指定 code 的提示
+		/// </summary>
+		private static void AssertHasHint(string script, string expectedCode) {
+			var hints = LlmHintChecker.Check(script);
+			CollectionAssert.Contains(
+				hints.Select(h => h.code).ToList(),
+				expectedCode,
+				$"脚本应触发 '{expectedCode}' 提示"
+			);
+		}
+
+		/// <summary>
+		/// 断言脚本未触发指定 code 的提示
+		/// </summary>
+		private static void AssertNoHint(string script, string unexpectedCode) {
+			var hints = LlmHintChecker.Check(script);
+			CollectionAssert.DoesNotContain(
+				hints.Select(h => h.code).ToList(),
+				unexpectedCode,
+				$"脚本不应触发 '{unexpectedCode}' 提示"
+			);
+		}
+
+		#region ARROW_FUNCTION
+
+		[Test]
+		public void Hint_ArrowFunction_ExpressionLambda_Detected() {
+			// 表达式 lambda：=> x（之前漏匹配，现已补全）
+			AssertHasHint("var r = arr.Where(x => x > 3);", "ARROW_FUNCTION");
+		}
+
+		[Test]
+		public void Hint_ArrowFunction_StatementLambda_Detected() {
+			// 语句块 lambda：=> {
+			AssertHasHint("var f = (x) => { return x; };", "ARROW_FUNCTION");
+		}
+
+		#endregion
+
+		#region FUNCTION_DEFINITION 不应误报（防回归）
+
+		[Test]
+		public void Hint_FunctionDefinition_NotFlagged() {
+			// UCMD 实际支持 function 定义，不应触发 FUNCTION_DEFINITION 提示。
+			// 该提示此前错误存在，已删除。此测试防止回归。
+			var script = "function Greet(name) { return name; }";
+			var hints = LlmHintChecker.Check(script);
+			Assert.IsEmpty(hints, "UCMD 支持 function 定义，不应产生任何提示");
+		}
+
+		[Test]
+		public void Hint_VoidFunctionDefinition_NotFlagged() {
+			// void 函数定义也是合法的
+			var script = "void DoSomething() { print(\"hi\"); }";
+			AssertNoHint(script, "FUNCTION_DEFINITION");
+		}
+
+		#endregion
+
+		#region TRY_CATCH
+
+		[Test]
+		public void Hint_TryCatch_Try_Detected() {
+			AssertHasHint("try { print(1); }", "TRY_CATCH");
+		}
+
+		[Test]
+		public void Hint_TryCatch_Catch_Detected() {
+			AssertHasHint("try { } catch { }", "TRY_CATCH");
+		}
+
+		[Test]
+		public void Hint_TryCatch_Throw_Detected() {
+			AssertHasHint("throw new System.Exception();", "TRY_CATCH");
+		}
+
+		#endregion
+
+		#region SWITCH_STATEMENT / LOCK_STATEMENT
+
+		[Test]
+		public void Hint_SwitchStatement_Detected() {
+			AssertHasHint("switch (x) { }", "SWITCH_STATEMENT");
+		}
+
+		[Test]
+		public void Hint_LockStatement_Detected() {
+			AssertHasHint("lock (obj) { }", "LOCK_STATEMENT");
+		}
+
+		#endregion
+
+		#region TMP_TEXT（原有提示，确认未被破坏）
+
+		[Test]
+		public void Hint_TmpText_GetComponent_Detected() {
+			AssertHasHint("go.GetComponent<TMP_Text>();", "TMP_TEXT");
+		}
+
+		[Test]
+		public void Hint_TmpText_AddComponent_Detected() {
+			AssertHasHint("go.AddComponent<TMP_Text>();", "ADD_COMPONENT_TMP_TEXT");
+		}
+
+		[Test]
+		public void Hint_TmpText_New_Detected() {
+			AssertHasHint("var t = new TMP_Text();", "NEW_TMP_TEXT");
+		}
+
+		#endregion
+
+		#region 合法脚本不应误报
+
+		[Test]
+		public void Hint_LegalScript_NoHints() {
+			// 完全合法的 UCMD 脚本不应有任何提示
+			var script = @"
+var go = new GameObject(""Test"");
+var rb = go.AddComponent<Rigidbody>();
+rb.mass = 10;
+function Compute(x) { return x * 2; }
+var result = Compute(5);
+";
+			var hints = LlmHintChecker.Check(script);
+			Assert.IsEmpty(hints, "合法脚本不应产生任何提示");
+		}
+
+		#endregion
+	}
+}
