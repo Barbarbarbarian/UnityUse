@@ -333,7 +333,6 @@ namespace UnityUse.ScriptExecutor
                     return null;
 
                 case "warn":
-                case "logWarning":
                     if (args.Length > 0)
                     {
                         context.Result.output.Add($"[Warning] {args[0]}");
@@ -341,7 +340,6 @@ namespace UnityUse.ScriptExecutor
                     return null;
 
                 case "error":
-                case "logError":
                     if (args.Length > 0)
                     {
                         context.Result.output.Add($"[Error] {args[0]}");
@@ -355,16 +353,16 @@ namespace UnityUse.ScriptExecutor
                     return ParseJson(args);
 
                 // 诊断函数（#3）：用于排查类型解析问题，返回字符串/字符串列表
-                case "FindType":
+                case "findType":
                     return DiagnosticFunctions.FindType(args);
 
-                case "CanResolveType":
+                case "canResolveType":
                     return DiagnosticFunctions.CanResolveType(args, context);
 
-                case "ListAssemblies":
+                case "listAssemblies":
                     return DiagnosticFunctions.ListAssemblies();
 
-                case "ListTypesInAssembly":
+                case "listTypesInAssembly":
                     return DiagnosticFunctions.ListTypesInAssembly(args);
             }
 

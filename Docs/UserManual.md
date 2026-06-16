@@ -324,22 +324,25 @@ rb.mass = 10f;
 
 | 功能 | 说明 |
 |------|------|
-| `print(msg)` | 输出日志 |
-| `warn(msg)` | 输出警告 |
-| `error(msg)` | 输出错误 |
+| `print(msg)` / `log(msg)` | 输出日志 |
+| `warn(msg)` / `error(msg)` | 输出警告/错误 |
 | `dump()` | 输出所有变量 + 代码上下文 |
 | `dump(expr)` | 输出指定表达式的值 + 代码上下文 |
-| `dump(a, b, ...)` | 输出多个变量（带变量名）+ 代码上下文 |
-| `PropUtils.SetProperty()` | 设置序列化属性 |
+| `parseJson(json)` | 解析 JSON 字符串 |
+| `PropUtils.SetProperty()` | 设置序列化属性（含 `[SerializeField]` 私有字段） |
+| `findType("X")` | 按短名/全名查找类型，返回全名或 null |
+| `canResolveType("X")` | 检查沙箱能否解析此类型名 |
+| `listTypesInAssembly("Assembly-CSharp", "Cast*")` | 列出程序集内匹配的类型 |
 
 ### 安全限制
 
 脚本**不支持**以下操作：
 
-- 文件系统访问（`File.*`, `Directory.*`）
+- 文件系统写操作（`System.IO.File`/`Directory` 仅开放工程目录内只读白名单方法）
 - 网络操作（`HttpClient`, `Socket`）
 - 进程操作（`Process.*`）
-- 类定义、Lambda、try-catch
+- Lambda 表达式、try-catch、switch、lock、async/await、类定义
+- LINQ 仅支持无参方法（`First`/`Count`/`Reverse` 等），不支持带 Lambda 的方法（`Where(x => ...)`）
 
 ---
 
@@ -553,6 +556,7 @@ UnityUse pair unity_use_xxx  # 选择目标实例
 - 变量未声明直接使用
 - 类型不匹配
 - 调用不存在的方法或属性
+- 类型解析失败（GetComponent/AddComponent/new 报"无法解析类型"）→ 用 `findType("X")` 查全名、`canResolveType("X")` 检查沙箱能否解析
 - 使用了禁止的 API
 
 ### Unity 连接管道断开

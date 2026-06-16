@@ -178,9 +178,7 @@ UCMD 提供了几个内置全局函数，不属于 C# 或 Unity API。其中 `pr
 print("Hello");          // 输出到控制台和脚本结果
 log("Hello");            // print 的别名
 warn("Warning!");        // 输出警告（前缀 [Warning]）
-logWarning("Warning!");  // warn 的别名
 error("Error!");         // 输出错误（前缀 [Error]）
-logError("Error!");      // error 的别名
 parseJson(jsonString);   // 解析 JSON，返回 Dictionary/List/原始值
 dump();                  // 输出所有变量名和值
 dump(expr);              // 输出指定表达式的值 + 调用处的代码上下文
@@ -193,8 +191,8 @@ dump(a, b, c);           // 输出多个值（带变量名）+ 代码上下文
 |------|------|----|
 | `print(msg)` | ✅ 全局函数 | 仅 `MonoBehaviour` 子类可用 |
 | `log(msg)` | ✅ 全局函数 | ❌ 不存在 |
-| `warn(msg)` / `logWarning(msg)` | ✅ 全局函数 | ❌ 需 `Debug.LogWarning()` |
-| `error(msg)` / `logError(msg)` | ✅ 全局函数 | ❌ 需 `Debug.LogError()` |
+| `warn(msg)` | ✅ 全局函数 | ❌ 需 `Debug.LogWarning()` |
+| `error(msg)` | ✅ 全局函数 | ❌ 需 `Debug.LogError()` |
 | `parseJson(json)` | ✅ 全局函数，返回 `Dictionary`/`List` | ❌ 不存在（需 `JsonSerializer`/`JObject.Parse`） |
 | `dump()` | ✅ 输出所有变量 | ❌ 不存在 |
 
@@ -242,10 +240,10 @@ using MyNamespace;
 var obj = new MyCustomType();
 
 // ✅ 正确：类型诊断（不确定类型是否能解析时）
-if (CanResolveType("MyCustomType")) {
+if (canResolveType("MyCustomType")) {
     print("可解析");
 } else {
-    print(FindType("MyCustomType"));  // 查看实际全名
+    print(findType("MyCustomType"));  // 查看实际全名
 }
 ```
 

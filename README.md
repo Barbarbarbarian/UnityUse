@@ -135,6 +135,7 @@ cd UnityUseCli && dotnet run -- scan
 | `list_hierarchy` | ✓ | ✓ | 列举场景层级 |
 | `get_object` | ✓ | ✓ | 获取 GameObject 详细属性 |
 | `find_objects` | ✓ | ✓ | 搜索场景物体 |
+| `find_references` | ✓ | ✓ | 查找引用了指定物体的所有场景物体 |
 | `execute_script` | ✓ | ✓ | **执行脚本（核心）** |
 | `list_addons` | ✓ | ✓ | 列出可用的 Addon 脚本 |
 | `get_logs` | ✓ | ✓ | 获取 Unity Console 日志 |

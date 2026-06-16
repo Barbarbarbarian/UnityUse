@@ -200,9 +200,9 @@ pair(pipe_name: ""unity_use_newprojectname"")
 - 变量未声明直接使用
 - 类型不匹配
 - 调用不存在的方法或属性
-- 类名称使用时忘记添加了 using 或没有使用类型全称
+- 类名缺少 using 或未使用完全限定名 → 用 `findType(""X"")` 查全名，`canResolveType(""X"")` 检查沙箱能否解析
 - 使用了 `Process.*` 等禁止的 API
-- 使用了不支持的语言特性，如 Lambda、类定义、try-catch
+- 使用了不支持的语言特性（Lambda、try-catch、switch、lock 等），详见 `script_ref(section: ""safety"")`
 
 ### Unity 连接管道断开
 
@@ -303,13 +303,17 @@ foreach (var child in transform) {
 var ctrl = player.GetComponent<PlayerController>();
 PropUtils.SetProperty(ctrl, ""_moveSpeed"", 10.0f);
 
+// 类型诊断（GetComponent 报""无法解析类型""时使用）
+var fullName = findType(""PlayerController"");     // 返回全名或 null
+var ok = canResolveType(""PlayerController"");      // 检查沙箱能否解析
+
 // return 返回值
 return player;
 ```
 
 ## 不支持
 
-Lambda、类定义、try-catch。`System.IO.File`/`Directory` 仅允许只读白名单方法（路径限于工程目录），仍禁止网络/进程操作。不可直接使用 System.Reflection，但可通过PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。
+Lambda、try-catch、switch、lock、async/await、类定义。LINQ 仅支持无参方法（`First`/`Count`/`Reverse` 等），不支持带 Lambda 的方法（`Where(x => ...)`）。`System.IO.File`/`Directory` 仅允许工程目录内的只读白名单方法，仍禁止网络/进程操作。不可直接使用 System.Reflection，但可通过 PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。完整清单见 `script_ref(section: ""safety"")`。
 
 ## 章节索引
 
@@ -557,24 +561,24 @@ while (count > 0) {
 
 | 函数 | 说明 |
 |------|------|
-| `FindType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）；未找到返回 `null`。如 `FindType(""CastScreenButton"")` → `""Modules.CastScreen.CastScreenButton""` |
-| `CanResolveType(name)` | 检查沙箱能否解析此类型名，返回 `true`/`false`。与实际 `GetComponent<T>()` 等使用的解析逻辑一致 |
-| `ListAssemblies()` | 列出所有已加载的程序集名称，返回字符串列表 |
-| `ListTypesInAssembly(asmName, pattern?)` | 列出指定程序集中匹配的类型全名。`pattern` 支持 `*` 通配（如 `""Cast*""`、`""*Button""`），结果上限 100 条。如 `ListTypesInAssembly(""Assembly-CSharp"", ""Cast*"")` |
+| `findType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）；未找到返回 `null`。如 `findType(""CastScreenButton"")` → `""Modules.CastScreen.CastScreenButton""` |
+| `canResolveType(name)` | 检查沙箱能否解析此类型名，返回 `true`/`false`。与实际 `GetComponent<T>()` 等使用的解析逻辑一致 |
+| `listAssemblies()` | 列出所有已加载的程序集名称，返回字符串列表 |
+| `listTypesInAssembly(asmName, pattern?)` | 列出指定程序集中匹配的类型全名。`pattern` 支持 `*` 通配（如 `""Cast*""`、`""*Button""`），结果上限 100 条。如 `listTypesInAssembly(""Assembly-CSharp"", ""Cast*"")` |
 
 **诊断流程**：当 `GetComponent<T>()` 报无法解析类型时：
 ```csharp
 // 1. 确认类型是否存在、全名是什么
-var fullName = FindType(""CastScreenButton"");
+var fullName = findType(""CastScreenButton"");
 print(fullName);  // 如 ""Modules.CastScreen.CastScreenButton""
 
 // 2. 检查沙箱能否解析
-if (!CanResolveType(""CastScreenButton"")) {
+if (!canResolveType(""CastScreenButton"")) {
     print(""沙箱无法解析，需用全名或加 using"");
 }
 
 // 3. 探索程序集内的类型
-foreach (var n in ListTypesInAssembly(""Assembly-CSharp"", ""*Button*"")) {
+foreach (var n in listTypesInAssembly(""Assembly-CSharp"", ""*Button*"")) {
     print(n);
 }
 ```

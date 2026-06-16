@@ -401,8 +401,8 @@ renderer.material.color = Color.red;
 | 函数 | 说明 |
 |------|------|
 | `print(message)` / `log(message)` | 输出日志到结果区 |
-| `warn(message)` / `logWarning(message)` | 输出警告日志 |
-| `error(message)` / `logError(message)` | 输出错误日志 |
+| `warn(message)` | 输出警告日志 |
+| `error(message)` | 输出错误日志 |
 | `parseJson(jsonString)` | 解析 JSON 字符串，返回 `Dictionary`/`List`/原始值 |
 | `dump()` | 输出当前所有变量的值 + 源代码上下文，用于调试 |
 | `dump(expr)` | 输出指定表达式的值 + 源代码上下文 |
@@ -414,22 +414,22 @@ renderer.material.color = Color.red;
 
 | 函数 | 说明 |
 |------|------|
-| `FindType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）；未找到返回 `null` |
-| `CanResolveType(name)` | 检查沙箱能否解析此类型名，返回 `true`/`false`（与 `GetComponent<T>()` 使用的解析逻辑一致） |
-| `ListAssemblies()` | 列出所有已加载的程序集名称，返回字符串列表 |
-| `ListTypesInAssembly(asmName, pattern?)` | 列出指定程序集中匹配的类型全名。`pattern` 支持 `*` 通配，结果上限 100 条 |
+| `findType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）；未找到返回 `null` |
+| `canResolveType(name)` | 检查沙箱能否解析此类型名，返回 `true`/`false`（与 `GetComponent<T>()` 使用的解析逻辑一致） |
+| `listAssemblies()` | 列出所有已加载的程序集名称，返回字符串列表 |
+| `listTypesInAssembly(asmName, pattern?)` | 列出指定程序集中匹配的类型全名。`pattern` 支持 `*` 通配，结果上限 100 条 |
 
 ```csharp
 // 诊断流程：当 GetComponent<T>() 报"无法解析类型"时
-var fullName = FindType("CastScreenButton");
+var fullName = findType("CastScreenButton");
 print(fullName);  // 如 "Modules.CastScreen.CastScreenButton"
 
-if (!CanResolveType("CastScreenButton")) {
+if (!canResolveType("CastScreenButton")) {
     print("沙箱无法解析，需用全名或加 using");
 }
 
 // 探索程序集内的类型
-foreach (var n in ListTypesInAssembly("Assembly-CSharp", "*Button*")) {
+foreach (var n in listTypesInAssembly("Assembly-CSharp", "*Button*")) {
     print(n);
 }
 ```
@@ -679,7 +679,7 @@ var y = 1;
 | **嵌套函数（局部函数）** | 解析可能通过但无法调用 | 提取为顶层函数（UCMD 支持顶层函数定义） |
 | **闭包** | 函数内无法捕获外层局部变量 | 通过参数传递所需数据 |
 | **is 运算符（含模式匹配）** | `is` 不被识别 | 用 `GetType()` + 字符串比较，或 `as` + null 检查 |
-| **typeof 运算符** | `typeof` 被当变量名 | 用类型诊断函数 `FindType("X")`，或直接用类型名 |
+| **typeof 运算符** | `typeof` 被当变量名 | 用类型诊断函数 `findType("X")`，或直接用类型名 |
 | **default 运算符** | `default` 被当变量名 | 显式写默认值（`0`/`null`/`false`） |
 | **delegate / event** | 被当变量名 | 不支持自定义委托/事件 |
 | **yield** | 被当变量名 | 用 `List` 收集结果后返回 |
@@ -691,7 +691,7 @@ var y = 1;
 
 1. **LINQ + Lambda**：LLM 训练语料中 LINQ 总与 Lambda 绑定出现，容易写出 `arr.Where(x => x > 3)`。请改用 `foreach` 循环。
 2. **try-catch 包裹**：LLM 习惯用 try-catch 处理可能失败的操作。UCMD 中请用 `if` 预检（如 `File.Exists` 先判断再读）。
-3. **typeof 判断类型**：LLM 会写 `if (x.GetType() == typeof(T))`。UCMD 中用 `x.GetType().Name == "T"` 或 `CanResolveType`。
+3. **typeof 判断类型**：LLM 会写 `if (x.GetType() == typeof(T))`。UCMD 中用 `x.GetType().Name == "T"` 或 `canResolveType`。
 4. **switch 分发**：LLM 喜欢用 switch 处理多分支。UCMD 中用 `if`/`else if`/`else` 链。
 
 ## 完整示例

@@ -592,6 +592,10 @@ var names = ["RedCube", "BlueCube", "YellowCube"];
 
 > 完整语法说明请参阅 [脚本语言文档](ScriptLanguage.md)。
 
+> **类型解析出错时**：GetComponent/AddComponent 报"无法解析类型"时，错误信息会区分原因（类型不存在 / 在命名空间中）。可在脚本中调用诊断函数排查：`findType("X")` 查全名、`canResolveType("X")` 检查能否解析。
+>
+> **LINQ 限制**：仅支持无参方法（`First`/`Count`/`Reverse`/`Contains` 等），不支持带 Lambda 的方法（`Where(x => ...)`/`Select(x => ...)`）。完整语言限制见 `script_ref(section: "safety")`。
+
 #### 返回
 
 ```json
@@ -922,10 +926,9 @@ workflow()
 |--------|------|
 | `basic` | 基础语法（变量、运算符、成员访问等） |
 | `types` | 数据类型（基本类型、数组、Unity 类型） |
-| `control` | 控制流（条件语句、循环） 
-| `builtin` | 内置功能（内置变量、内置函数、常用 Unity API） |
-| `proputils` | PropUtils 属性工具（序列化字段访问） |
-| `safety` | 安全限制（禁止的操作、语言限制） |
+| `control` | 控制流（条件语句、循环） |
+| `builtin` | 内置功能（内置变量、内置函数、PropUtils、DebugUtils、类型诊断函数） |
+| `safety` | 安全限制（禁止的操作、语言限制、执行限制） |
 | `addon` | Addon 文件格式（元数据、参数定义） |
 
 #### 示例

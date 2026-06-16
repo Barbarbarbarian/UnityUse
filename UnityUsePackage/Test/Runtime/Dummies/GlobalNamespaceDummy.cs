@@ -8,7 +8,7 @@ public class GlobalNamespaceDummy {
 	}
 }
 
-// 第二个全局类型，用于测试 FindType 短名匹配（first-match-wins）
+// 第二个全局类型，用于测试 findType 短名匹配（first-match-wins）
 public class GlobalHelper {
 	public int Compute(int x) {
 		return x * 2;

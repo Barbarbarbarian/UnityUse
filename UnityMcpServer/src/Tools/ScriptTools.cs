@@ -51,7 +51,7 @@ public class ScriptTools : StatelessToolBase
 - args: { ""position"": { ""x"": 0, ""y"": 5, ""z"": 0 }, ""name"": ""Cube"" }
 - 会在脚本开头生成: var position = Vector3(0, 5, 0); var name = ""Cube"";
 
-UCMD 语法高度兼容 C#。推荐先尝试使用 C# statements 编写脚本，若出现报错则使用 script_ref 工具来查看完整语法、特性。
+UCMD 语法高度兼容 C#。推荐先尝试使用 C# statements 编写脚本，若出现报错则使用 script_ref 工具来查看完整语法、特性（包括类型解析诊断函数 findType/canResolveType 等）。
 
 示例:
 - 从文件执行: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd')

@@ -13,14 +13,14 @@ allowed-tools: Bash(dotnet *), Read, Write, Edit, Glob, Grep
 ### 1. 连接 Unity 编辑器
 
 ```
-// 自动连接（仅一个 Unity 实例时）
-connect()
+// 自动配对（仅一个 Unity 实例时）
+pair()
 
 // 扫描可用实例
 scan()
 
-// 连接到指定项目
-connect(pipe_name: "unity_use_myproject")
+// 配对到指定项目
+pair(pipe_name: "unity_use_myproject")
 ```
 
 ### 2. 探索场景
@@ -33,10 +33,16 @@ list_hierarchy()
 list_hierarchy(depth: -1)
 
 // 获取物体详情
-get_object(path: "/Main Camera")
+get_object(scene_path: "Main Camera")
 
 // 搜索物体
 find_objects(query: "Enemy")
+
+// 查找引用了某物体的所有场景物体
+find_references(target_path: "Player")
+
+// 截取 Scene/Game 视图截图
+capture_screenshot()
 ```
 
 ### 3. 发现可用脚本
@@ -152,9 +158,13 @@ foreach (var body in bodies) {
 |-----------|------|
 | `gameObject` | 上下文物体（通过 context_object_path 指定） |
 | `transform` | 上下文物体的 Transform |
-| `log(msg)` / `Debug.Log(msg)` | 输出日志 |
-| `warn(msg)` / `Debug.LogWarning(msg)` | 输出警告 |
-| `error(msg)` / `Debug.LogError(msg)` | 输出错误 |
+| `print(msg)` / `log(msg)` | 输出日志 |
+| `warn(msg)` / `error(msg)` | 输出警告/错误 |
+| `dump()` / `dump(expr)` | 输出所有变量或指定表达式值 |
+| `parseJson(json)` | 解析 JSON 字符串 |
+| `findType("X")` | 按短名/全名查找类型，返回全名或 null |
+| `canResolveType("X")` | 检查沙箱能否解析此类型名 |
+| `listTypesInAssembly("Assembly-CSharp", "Cast*")` | 列出程序集内匹配的类型 |
 
 ### 查找物体
 
@@ -275,17 +285,21 @@ transform.position = Vector3.zero;
 
 脚本**不支持**以下操作：
 
-- 文件系统访问 (`File.*`, `Directory.*`)
+- 文件系统写操作（`System.IO.File`/`Directory` 仅开放工程目录内只读白名单方法）
 - 网络操作 (`WebClient`, `HttpClient`)
 - 进程操作 (`Process.*`)
 - 反射操作 (`Reflection.*`)
-- 类定义、Lambda、try-catch
+- Lambda 表达式、try-catch、switch、lock、async/await、类定义
+- LINQ 仅支持无参方法（`First`/`Count`/`Reverse` 等），不支持带 Lambda 的方法（`Where(x => ...)`）
+
+完整限制清单详见 `script_ref(section: "safety")`。
 
 ## 调试技巧
 
 1. 使用 `log()` 或 `Debug.Log()` 输出调试信息
 2. 使用 `get_logs()` 查看 Unity Console 日志
 3. 使用 Script Debugger（Unity 菜单：Tools > Unity MCP > Script Debugger）手动测试脚本
+4. 类型解析出错时（GetComponent/AddComponent/new 报"无法解析类型"），用 `findType("X")` 查全名、`canResolveType("X")` 检查沙箱能否解析
 
 ## 完整参考
 

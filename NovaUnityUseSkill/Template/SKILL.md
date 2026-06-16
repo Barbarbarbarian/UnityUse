@@ -135,8 +135,10 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | `list_hierarchy [path] [--depth=N]` | List scene hierarchy structure |
 | `get_object <path>` | Get detailed info of a scene object |
 | `find_objects <query> [--max-results=N]` | Search scene objects by name |
+| `find_references <target_path>` | Find objects referencing a target |
 | `execute_script <path> [--context <path>]` | Execute C#-style script file |
 | `get_logs [--count=N] [--level=LEVEL]` | Get Unity Console logs |
+| `capture_screenshot [--view=scene\|game]` | Capture Scene/Game view screenshot |
 | `list_addons [dir]` | List available MCP plugins |
 
 ## Script Language Essentials
@@ -281,11 +283,12 @@ UnityUse get_logs --level=warning
 
 Scripts **do NOT support** the following operations:
 
-- File system access (`File.*`, `Directory.*`)
+- File system write operations (`System.IO.File`/`Directory` only allow read-only whitelist methods within project directory)
 - Network operations (`WebClient`, `HttpClient`)
 - Process operations (`Process.*`)
 - Reflection operations (`Reflection.*`)
-- Class definitions, Lambdas, try-catch
+- Lambda expressions, try-catch, switch, lock, async/await, class definitions
+- LINQ only supports parameterless methods (`First`/`Count`/`Reverse`), not Lambda-based (`Where(x => ...)`)
 
 ## Debugging Tips
 
