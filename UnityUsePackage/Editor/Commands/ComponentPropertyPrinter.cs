@@ -1,12 +1,8 @@
+using System;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEditor;
-
-// TextMesh Pro 条件编译
-#if TMP_PRESENT
-using TMPro;
-#endif
 
 namespace UnityUse.Editor.Commands
 {
@@ -32,9 +28,6 @@ namespace UnityUse.Editor.Commands
 
             string result = component switch
             {
-#if TMP_PRESENT
-                TMP_Text tmpText => GetTMPTextProperties(tmpText),
-#endif
                 RectTransform rectTransform => GetRectTransformProperties(rectTransform),
                 Transform transform => GetTransformProperties(transform),
                 MeshRenderer meshRenderer => GetMeshRendererProperties(meshRenderer),
@@ -144,17 +137,55 @@ namespace UnityUse.Editor.Commands
 
         #region UI 相关
 
-#if TMP_PRESENT
-        private static string GetTMPTextProperties(TMP_Text tmpText)
+        /// <summary>
+        /// 运行时反射检测 TMP_Text 并提取属性（不依赖编译期 TMPro 引用）。
+        /// 若 TMP 未安装或组件不是 TMP_Text，返回 null。
+        /// </summary>
+        private static string TryGetTMPTextProperties(Component component)
         {
+            var type = component.GetType();
+            // 检测是否是 TMP_Text 或其子类（TextMeshProUGUI / TextMeshPro）
+            var tmpTextType = Type.GetType("TMPro.TMP_Text, Unity.TextMeshPro");
+            if (tmpTextType == null || !tmpTextType.IsAssignableFrom(type))
+                return null;
+
             var sb = new StringBuilder();
-            sb.Append($"text: \"{EscapeString(tmpText.text)}\"");
-            sb.Append($", font_size: {tmpText.fontSize}");
-            sb.Append($", alignment: {tmpText.alignment}");
-            sb.Append($", color: {ColorToString(tmpText.color)}");
-            return sb.ToString();
+            var flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+
+            // text
+            var textProp = tmpTextType.GetProperty("text", flags);
+            if (textProp != null)
+            {
+                var textVal = textProp.GetValue(component)?.ToString() ?? "";
+                sb.Append($"text: \"{EscapeString(textVal)}\"");
+            }
+
+            // fontSize
+            var fontSizeProp = tmpTextType.GetProperty("fontSize", flags);
+            if (fontSizeProp != null)
+            {
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append($"font_size: {fontSizeProp.GetValue(component)}");
+            }
+
+            // alignment
+            var alignmentProp = tmpTextType.GetProperty("alignment", flags);
+            if (alignmentProp != null)
+            {
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append($"alignment: {alignmentProp.GetValue(component)}");
+            }
+
+            // color
+            var colorProp = tmpTextType.GetProperty("color", flags);
+            if (colorProp != null && colorProp.GetValue(component) is Color color)
+            {
+                if (sb.Length > 0) sb.Append(", ");
+                sb.Append($"color: {ColorToString(color)}");
+            }
+
+            return sb.Length > 0 ? sb.ToString() : null;
         }
-#endif
 
         private static string GetTextProperties(Text text)
         {
@@ -168,6 +199,10 @@ namespace UnityUse.Editor.Commands
 
         private static string GetGraphicProperties(Graphic graphic)
         {
+	        // 先检测是不是 TMP_Text
+	        string tmpProperties = TryGetTMPTextProperties(graphic);
+	        if (tmpProperties != null) { return tmpProperties; }
+	        
             var sb = new StringBuilder();
             sb.Append($"color: {ColorToString(graphic.color)}");
             sb.Append($", raycast_target: {graphic.raycastTarget}");
