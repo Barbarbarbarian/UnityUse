@@ -1117,10 +1117,10 @@ namespace UnityUse.Editor.UI
                     }
 
                     // 即使执行失败，也显示 LLM 提示
-                    if (result.data?.llm_hints != null && result.data.llm_hints.Count > 0)
+                    if (result.llm_hints != null && result.llm_hints.Count > 0)
                     {
-                        _lastResult += $"\n\n⚠️ LLM 提示 ({result.data.llm_hints.Count}):";
-                        foreach (var hint in result.data.llm_hints)
+                        _lastResult += $"\n\n⚠️ LLM 提示 ({result.llm_hints.Count}):";
+                        foreach (var hint in result.llm_hints)
                         {
                             _lastResult += $"\n  [{hint.code}] {hint.message}";
                             _lastResult += $"\n    → {hint.suggestion}";
@@ -1299,10 +1299,10 @@ namespace UnityUse.Editor.UI
             output.AppendLine($"执行成功 ({result.data?.total_execution_time_ms:F2}ms)");
 
             // LLM 提示警告
-            if (result.data?.llm_hints != null && result.data.llm_hints.Count > 0)
+            if (result.llm_hints != null && result.llm_hints.Count > 0)
             {
-                output.AppendLine($"\n⚠️ LLM 提示 ({result.data.llm_hints.Count}):");
-                foreach (var hint in result.data.llm_hints)
+                output.AppendLine($"\n⚠️ LLM 提示 ({result.llm_hints.Count}):");
+                foreach (var hint in result.llm_hints)
                 {
                     output.AppendLine($"  [{hint.code}] {hint.message}");
                     output.AppendLine($"    → {hint.suggestion}");

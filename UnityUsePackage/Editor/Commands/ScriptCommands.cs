@@ -226,11 +226,8 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            // LLM 提示检查（检查常见错误模式）
-            if (result.data != null)
-            {
-                result.data.llm_hints = LlmHintChecker.Check(script);
-            }
+            // LLM 提示检查（检查常见错误模式）——无论成功/失败都返回，语法错误时 LLM 最需要这些提示
+            result.llm_hints = LlmHintChecker.Check(script);
 
             return result;
         }
@@ -245,6 +242,7 @@ namespace UnityUse.ScriptExecutor
             public List<ExecuteScriptError>? errors;  // 所有错误（统一使用 errors）
             public string? script_path;  // 实际加载的脚本路径
             public int line_offset;  // 参数注入导致的行号偏移量
+            public List<LlmHint> llm_hints = new List<LlmHint>();  // LLM 提示（顶层，确保语法错误时也能返回）
         }
 
         [Serializable]
