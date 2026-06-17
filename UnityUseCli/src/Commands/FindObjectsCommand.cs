@@ -42,73 +42,42 @@ Examples:
 
     private static void ExecuteFindObjects(string[] args)
     {
-        string? query = null;
-        var useRegex = false;
-        string? type = null;
-        string? path = null;
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "-r", "--regex", "--use_regex",
+            "-t", "--type",
+            "-p", "--path",
+            "--id", "--instance_id",
+            "--include-inactive",
+            "--max-results", "--max_results"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "-r", "--regex", "--use_regex"
+        };
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
+        if (flags == null) return;
+
+        string? query = positionals.Count > 0 ? positionals[0] : null;
+        var useRegex = GetFlag(flags, "-r", "--regex", "--use_regex") != null;
+        var type = GetFlag(flags, "-t", "--type");
+        var path = GetFlag(flags, "-p", "--path");
         int? instanceId = null;
         var includeInactive = true;
         var maxResults = 100;
 
-        for (int i = 0; i < args.Length; i++)
-        {
-            var arg = args[i];
+        var idStr = GetFlag(flags, "--id", "--instance_id");
+        if (idStr != null && int.TryParse(idStr, out var id))
+            instanceId = id;
 
-            if (arg == "-r" || arg == "--regex")
-            {
-                useRegex = true;
-            }
-            else if (arg == "--include-inactive")
-            {
-                includeInactive = false;
-            }
-            else if (arg.StartsWith("--max-results="))
-            {
-                if (int.TryParse(arg.Substring(14), out var maxResultsVal))
-                {
-                    maxResults = maxResultsVal;
-                }
-            }
-            else if (arg.StartsWith("-t=") || arg.StartsWith("--type="))
-            {
-                var prefix = arg.StartsWith("-t=") ? 3 : 7;
-                type = arg.Substring(prefix);
-            }
-            else if (arg == "-t" || arg == "--type")
-            {
-                if (i + 1 < args.Length)
-                {
-                    type = args[++i];
-                }
-            }
-            else if (arg.StartsWith("-p=") || arg.StartsWith("--path="))
-            {
-                var prefix = arg.StartsWith("-p=") ? 3 : 7;
-                path = arg.Substring(prefix);
-            }
-            else if (arg == "-p" || arg == "--path")
-            {
-                if (i + 1 < args.Length)
-                {
-                    path = args[++i];
-                }
-            }
-            else if (arg.StartsWith("--id="))
-            {
-                if (int.TryParse(arg.Substring(5), out var id))
-                {
-                    instanceId = id;
-                }
-            }
-            else if (!arg.StartsWith("-"))
-            {
-                // 位置参数：query
-                if (query == null)
-                {
-                    query = arg;
-                }
-            }
-        }
+        var inclStr = GetFlag(flags, "--include-inactive");
+        if (inclStr != null && bool.TryParse(inclStr, out var inclVal))
+            includeInactive = inclVal;
+
+        var maxStr = GetFlag(flags, "--max-results", "--max_results");
+        if (maxStr != null && int.TryParse(maxStr, out var maxVal))
+            maxResults = maxVal;
 
         ExecuteAsync(query, useRegex, type, path, instanceId, includeInactive, maxResults).Wait();
     }

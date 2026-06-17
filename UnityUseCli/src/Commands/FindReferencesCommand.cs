@@ -31,41 +31,27 @@ Examples:
 
     private static void ExecuteFindReferences(string[] args)
     {
-        string? targetPath = null;
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--id", "--instance_id", "--max", "--max_results"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
+        if (flags == null) return;
+
+        // 位置参数支持空格拼接（如 "Main Camera" 不带引号时）
+        string? targetPath = positionals.Count > 0 ? string.Join(" ", positionals) : null;
         int? instanceId = null;
         var maxResults = 50;
 
-        for (int i = 0; i < args.Length; i++)
-        {
-            var arg = args[i];
+        var idStr = GetFlag(flags, "--id", "--instance_id");
+        if (idStr != null && int.TryParse(idStr, out var id))
+            instanceId = id;
 
-            if (arg.StartsWith("--id="))
-            {
-                if (int.TryParse(arg.Substring(5), out var id))
-                {
-                    instanceId = id;
-                }
-            }
-            else if (arg.StartsWith("--max="))
-            {
-                if (int.TryParse(arg.Substring(6), out var max))
-                {
-                    maxResults = max;
-                }
-            }
-            else if (!arg.StartsWith("-"))
-            {
-                // 位置参数：target_path（支持带空格的路径，通过后续非 flag 参数拼接）
-                if (targetPath == null)
-                {
-                    targetPath = arg;
-                }
-                else
-                {
-                    targetPath += " " + arg;
-                }
-            }
-        }
+        var maxStr = GetFlag(flags, "--max", "--max_results");
+        if (maxStr != null && int.TryParse(maxStr, out var maxVal))
+            maxResults = maxVal;
 
         ExecuteAsync(targetPath, instanceId, maxResults).Wait();
     }

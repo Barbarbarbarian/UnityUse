@@ -36,30 +36,24 @@ Examples:
 
     private static void ExecuteGetObject(string[] args)
     {
-        string? path = null;
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--id", "--instance_id", "--asset", "--asset_path"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
+        if (flags == null) return;
+
+        string? path = positionals.Count > 0 ? positionals[0] : null;
         int? instanceId = null;
         string? assetPath = null;
 
-        // Parse arguments
-        for (int i = 0; i < args.Length; i++)
-        {
-            var arg = args[i];
-            if (arg.StartsWith("--id="))
-            {
-                if (int.TryParse(arg.Substring(5), out var id))
-                {
-                    instanceId = id;
-                }
-            }
-            else if (arg.StartsWith("--asset="))
-            {
-                assetPath = arg.Substring(8);
-            }
-            else if (!arg.StartsWith("--"))
-            {
-                path = arg;
-            }
-        }
+        var idStr = GetFlag(flags, "--id", "--instance_id");
+        if (idStr != null && int.TryParse(idStr, out var id))
+            instanceId = id;
+
+        assetPath = GetFlag(flags, "--asset", "--asset_path");
 
         ExecuteAsync(path, instanceId, assetPath).Wait();
     }

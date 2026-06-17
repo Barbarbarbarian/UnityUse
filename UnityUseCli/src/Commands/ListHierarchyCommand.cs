@@ -41,57 +41,40 @@ Examples:
 
     private static void ExecuteListHierarchy(string[] args)
     {
-        string? path = null;
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--id", "--instance_id", "--depth", "--include-inactive", "--asset", "--asset_path",
+            "--show-id", "--scripts-only"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--show-id", "--scripts-only"
+        };
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
+        if (flags == null) return;
+
+        string? path = positionals.Count > 0 ? positionals[0] : null;
         int? instanceId = null;
         var depth = 1;
         var includeInactive = true;
-        var showId = false;
-        var scriptsOnly = false;
+        var showId = GetFlag(flags, "--show-id") != null;
+        var scriptsOnly = GetFlag(flags, "--scripts-only") != null;
         string? assetPath = null;
 
-        // Parse arguments
-        for (int i = 0; i < args.Length; i++)
-        {
-            var arg = args[i];
-            if (arg.StartsWith("--depth="))
-            {
-                if (int.TryParse(arg.Substring(8), out var depthVal))
-                {
-                    depth = depthVal;
-                }
-            }
-            else if (arg.StartsWith("--id="))
-            {
-                if (int.TryParse(arg.Substring(5), out var idVal))
-                {
-                    instanceId = idVal;
-                }
-            }
-            else if (arg == "--include-inactive=true")
-            {
-                includeInactive = true;
-            }
-            else if (arg == "--include-inactive=false")
-            {
-                includeInactive = false;
-            }
-            else if (arg == "--show-id")
-            {
-                showId = true;
-            }
-            else if (arg == "--scripts-only")
-            {
-                scriptsOnly = true;
-            }
-            else if (arg.StartsWith("--asset="))
-            {
-                assetPath = arg.Substring(8);
-            }
-            else if (!arg.StartsWith("--"))
-            {
-                path = arg;
-            }
-        }
+        var idStr = GetFlag(flags, "--id", "--instance_id");
+        if (idStr != null && int.TryParse(idStr, out var idVal))
+            instanceId = idVal;
+
+        var depthStr = GetFlag(flags, "--depth");
+        if (depthStr != null && int.TryParse(depthStr, out var depthVal))
+            depth = depthVal;
+
+        var inclStr = GetFlag(flags, "--include-inactive");
+        if (inclStr != null && bool.TryParse(inclStr, out var inclVal))
+            includeInactive = inclVal;
+
+        assetPath = GetFlag(flags, "--asset", "--asset_path");
 
         ExecuteAsync(path, instanceId, depth, includeInactive, showId, scriptsOnly, assetPath).Wait();
     }

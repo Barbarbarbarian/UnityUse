@@ -21,7 +21,7 @@ Parameters:
   - all: Return all logs
   - error: Return only errors
   - warning: Return only warnings
-  - info: Return info and debug logs
+  - log: Return info and debug logs
 - filter: Regex pattern to filter log messages (optional)
 
 Examples:
@@ -36,35 +36,28 @@ Examples:
 
     private static void ExecuteGetLogs(string[] args)
     {
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--count", "--level", "--filter"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out _);
+        if (flags == null) return;
+
         var count = 50;
         var level = "all";
         string? filter = null;
 
-        for (int i = 0; i < args.Length; i++)
-        {
-            var arg = args[i];
-            if (arg.StartsWith("--count="))
-            {
-                if (int.TryParse(arg.Substring(8), out var countVal))
-                {
-                    count = countVal;
-                }
-            }
-            else if (arg.StartsWith("--level="))
-            {
-                if (arg.Length >= 8)
-                {
-                    level = arg.Substring(8);
-                }
-            }
-            else if (arg.StartsWith("--filter="))
-            {
-                if (arg.Length >= 9)
-                {
-                    filter = arg.Substring(9);
-                }
-            }
-        }
+        var countStr = GetFlag(flags, "--count");
+        if (countStr != null && int.TryParse(countStr, out var countVal))
+            count = countVal;
+
+        var levelStr = GetFlag(flags, "--level");
+        if (!string.IsNullOrEmpty(levelStr))
+            level = levelStr;
+
+        filter = GetFlag(flags, "--filter");
 
         ExecuteAsync(count, level, filter).Wait();
     }

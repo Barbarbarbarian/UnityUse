@@ -278,15 +278,163 @@ public abstract class UnityCommandBase : Command
         return null;
     }
 
-    /// <summary>
-    /// Get integer property from JSON element
-    /// </summary>
-    protected static int GetIntProperty(JsonElement obj, string name)
-    {
-        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
+        /// <summary>
+        /// Get integer property from JSON element
+        /// </summary>
+        protected static int GetIntProperty(JsonElement obj, string name)
         {
-            return prop.GetInt32();
+            if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
+            {
+                return prop.GetInt32();
+            }
+            return 0;
         }
-        return 0;
-    }
+
+        /// <summary>
+        /// 解析命令行 flag 参数，支持 --flag=value / --flag value / -x value 三种形式。
+        /// 遇到未识别的 --xxx/-x 时报错并返回 null（调用方应直接 return）。
+        /// </summary>
+        /// <param name="args">原始参数数组（不含命令名）</param>
+        /// <param name="knownFlags">所有已知 flag（含长名和短别名），如 { "--id", "--instance_id", "--asset", "--asset_path" }</param>
+        /// <param name="boolFlags">不接受值的开关 flag（如 "--include-inactive"），解析为 "true"</param>
+        /// <param name="positionals">输出的位置参数列表</param>
+        /// <returns>flag→value 字典；解析失败（有未识别 flag）返回 null</returns>
+        protected static Dictionary<string, string>? ParseFlags(
+            string[] args,
+            HashSet<string> knownFlags,
+            HashSet<string> boolFlags,
+            out List<string> positionals)
+        {
+            var flags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            positionals = new List<string>();
+
+            for (int i = 0; i < args.Length; i++)
+            {
+                var arg = args[i];
+
+                if (arg.StartsWith("--"))
+                {
+                    // --flag=value 形式
+                    var eqIdx = arg.IndexOf('=');
+                    var flagName = eqIdx >= 0 ? arg.Substring(0, eqIdx) : arg;
+
+                    if (!knownFlags.Contains(flagName))
+                    {
+                        WriteUnknownOption(flagName, knownFlags);
+                        return null;
+                    }
+
+                    if (eqIdx >= 0)
+                    {
+                        flags[flagName] = arg.Substring(eqIdx + 1);
+                    }
+                    else if (boolFlags.Contains(flagName))
+                    {
+                        flags[flagName] = "true";
+                    }
+                    else if (i + 1 < args.Length && !args[i + 1].StartsWith("-"))
+                    {
+                        flags[flagName] = args[++i];
+                    }
+                    else
+                    {
+                        // flag 缺少值
+                        WriteError($"Option {flagName} requires a value");
+                        return null;
+                    }
+                }
+                else if (arg.StartsWith("-") && arg.Length > 1)
+                {
+                    // 短名 -x 或 -x=value
+                    if (!knownFlags.Contains(arg))
+                    {
+                        WriteUnknownOption(arg, knownFlags);
+                        return null;
+                    }
+
+                    if (boolFlags.Contains(arg))
+                    {
+                        flags[arg] = "true";
+                    }
+                    else if (i + 1 < args.Length && !args[i + 1].StartsWith("-"))
+                    {
+                        flags[arg] = args[++i];
+                    }
+                    else
+                    {
+                        WriteError($"Option {arg} requires a value");
+                        return null;
+                    }
+                }
+                else
+                {
+                    positionals.Add(arg);
+                }
+            }
+
+            return flags;
+        }
+
+        /// <summary>
+        /// 从 flag 字典中取值，支持多别名（取第一个命中的）。
+        /// </summary>
+        protected static string? GetFlag(Dictionary<string, string> flags, params string[] names)
+        {
+            foreach (var name in names)
+            {
+                if (flags.TryGetValue(name, out var value))
+                    return value;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 报告未识别的选项，附带相似选项建议（"Did you mean ..."）
+        /// </summary>
+        private static void WriteUnknownOption(string option, HashSet<string> knownFlags)
+        {
+            // 简单 Levenshtein 相似度：找编辑距离最小的已知 flag
+            string? suggestion = null;
+            int minDist = int.MaxValue;
+            foreach (var known in knownFlags)
+            {
+                var dist = LevenshteinDistance(option, known);
+                if (dist < minDist && dist <= 3)
+                {
+                    minDist = dist;
+                    suggestion = known;
+                }
+            }
+
+            if (suggestion != null)
+                WriteError($"Unknown option: {option}. Did you mean {suggestion}?");
+            else
+                WriteError($"Unknown option: {option}");
+        }
+
+        /// <summary>
+        /// 计算两个字符串的 Levenshtein 编辑距离（用于 "Did you mean" 建议）
+        /// </summary>
+        private static int LevenshteinDistance(string a, string b)
+        {
+            var m = a.Length;
+            var n = b.Length;
+            var dp = new int[m + 1, n + 1];
+
+            for (int i = 0; i <= m; i++) dp[i, 0] = i;
+            for (int j = 0; j <= n; j++) dp[0, j] = j;
+
+            for (int i = 1; i <= m; i++)
+            {
+                for (int j = 1; j <= n; j++)
+                {
+                    var cost = char.ToLower(a[i - 1]) == char.ToLower(b[j - 1]) ? 0 : 1;
+                    dp[i, j] = Math.Min(
+                        Math.Min(dp[i - 1, j] + 1, dp[i, j - 1] + 1),
+                        dp[i - 1, j - 1] + cost);
+                }
+            }
+
+            return dp[m, n];
+        }
 }

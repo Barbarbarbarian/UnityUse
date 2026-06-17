@@ -4,7 +4,6 @@
     {
         private readonly Dictionary<string, Command> _commands = new Dictionary<string, Command>(StringComparer.OrdinalIgnoreCase);
         public Action<string> OnOutput { get; set; } = _ => { };
-        public Action OnExit { get; set; } = () => { };
 
         public CommandInterpreter()
         {
@@ -22,14 +21,6 @@
             ));
 
             AddCommand(new Command(
-                name: "exit",
-                description: "Exit the program",
-                usage: "exit",
-                validator: p => p.Length == 0,
-                action: _ => OnExit?.Invoke()
-            ));
-
-            AddCommand(new Command(
                 name: "run",
                 description: "Execute a batch file",
                 usage: "run <file_path>",
@@ -38,7 +29,7 @@
             ));
 
             AddCommand(new Command(
-	            name: "cwd",
+	            name:"cwd",
 	            description: "Show current working directory",
 	            usage: "cwd",
 	            validator: p => p.Length == 0,
@@ -72,6 +63,23 @@
 
                 string commandName = parts[0];
                 string[] parameters = parts.Length > 1 ? parts.Skip(1).ToArray() : Array.Empty<string>();
+
+                // P1-4: 顶级 --help / -h
+                if (commandName == "--help" || commandName == "-h")
+                {
+                    HelpCommand(Array.Empty<string>());
+                    return true;
+                }
+
+                // P1-5: 子命令 --help / -h（如 "get_object --help"）
+                if (parameters.Length > 0 && (parameters[^1] == "--help" || parameters[^1] == "-h"))
+                {
+                    if (_commands.TryGetValue(commandName, out _))
+                    {
+                        HelpCommand(new[] { commandName });
+                        return true;
+                    }
+                }
 
                 if (!_commands.TryGetValue(commandName, out Command? cmd))
                 {

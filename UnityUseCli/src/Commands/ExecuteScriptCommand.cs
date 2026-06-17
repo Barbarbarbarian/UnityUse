@@ -42,30 +42,30 @@ Examples:
             return;
         }
 
-        // Parse arguments
-        var scriptPath = args[0];
-        string? contextPath = null;
-        string? argsJson = null;
-        bool deleteOnSuccess = false;
-
-        // Parse from second argument
-        for (int i = 1; i < args.Length; i++)
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            if (args[i] == "--context" && i + 1 < args.Length)
-            {
-                contextPath = args[i + 1];
-                i++;
-            }
-            else if (args[i] == "--args" && i + 1 < args.Length)
-            {
-                argsJson = args[i + 1];
-                i++;
-            }
-            else if (args[i] == "--delete-on-success")
-            {
-                deleteOnSuccess = true;
-            }
+            "--context", "--context_object_path",
+            "--args",
+            "--delete-on-success", "--delete_on_success"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--delete-on-success", "--delete_on_success"
+        };
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
+        if (flags == null) return;
+
+        if (positionals.Count == 0)
+        {
+            WriteError("Missing required parameter: <script_path>");
+            return;
         }
+
+        var scriptPath = positionals[0];
+        string? contextPath = GetFlag(flags, "--context", "--context_object_path");
+        string? argsJson = GetFlag(flags, "--args");
+        bool deleteOnSuccess = GetFlag(flags, "--delete-on-success", "--delete_on_success") != null;
 
         // Parse args JSON to dictionary
         Dictionary<string, object>? scriptArgs = null;

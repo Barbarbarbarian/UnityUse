@@ -13,7 +13,7 @@ public class CaptureScreenshotCommand : UnityCommandBase
         name: "capture_screenshot",
         alias: "ss",
         description: "Capture Scene or Game view screenshot",
-        usage: "capture_screenshot [target] [--output=PATH] [--width=N] [--height=N] [--view=scene|game]",
+        usage: "capture_screenshot [target] [--output=PATH] [--width=N] [--height=N] [--id=N] [--view=scene|game]",
         detailDescription: @"Capture a screenshot of the Unity Scene or Game view.
 
 Parameters:
@@ -41,54 +41,44 @@ Examples:
 
     private static void ExecuteCaptureScreenshot(string[] args)
     {
-        string? targetPath = null;
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--output", "--output_path",
+            "--width", "--height",
+            "--id", "--instance_id",
+            "--view"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
+        if (flags == null) return;
+
+        string? targetPath = positionals.Count > 0 ? positionals[0] : null;
         int? instanceId = null;
-        string? outputPath = null;
         int width = 1280;
         int height = 720;
         string view = "scene";
 
-        // Parse arguments
-        for (int i = 0; i < args.Length; i++)
+        var idStr = GetFlag(flags, "--id", "--instance_id");
+        if (idStr != null && int.TryParse(idStr, out var id))
+            instanceId = id;
+
+        var outputPath = GetFlag(flags, "--output", "--output_path");
+
+        var widthStr = GetFlag(flags, "--width");
+        if (widthStr != null && int.TryParse(widthStr, out var w) && w > 0)
+            width = w;
+
+        var heightStr = GetFlag(flags, "--height");
+        if (heightStr != null && int.TryParse(heightStr, out var h) && h > 0)
+            height = h;
+
+        var viewStr = GetFlag(flags, "--view");
+        if (!string.IsNullOrEmpty(viewStr))
         {
-            var arg = args[i];
-            if (arg.StartsWith("--output="))
-            {
-                outputPath = arg.Substring(9);
-            }
-            else if (arg.StartsWith("--width="))
-            {
-                if (int.TryParse(arg.Substring(8), out var w) && w > 0)
-                {
-                    width = w;
-                }
-            }
-            else if (arg.StartsWith("--height="))
-            {
-                if (int.TryParse(arg.Substring(9), out var h) && h > 0)
-                {
-                    height = h;
-                }
-            }
-            else if (arg.StartsWith("--id="))
-            {
-                if (int.TryParse(arg.Substring(5), out var id))
-                {
-                    instanceId = id;
-                }
-            }
-            else if (arg.StartsWith("--view="))
-            {
-                var v = arg.Substring(7).ToLower();
-                if (v == "scene" || v == "game")
-                {
-                    view = v;
-                }
-            }
-            else if (!arg.StartsWith("--"))
-            {
-                targetPath = arg;
-            }
+            var v = viewStr.ToLower();
+            if (v == "scene" || v == "game")
+                view = v;
         }
 
         ExecuteAsync(targetPath, instanceId, outputPath, width, height, view).Wait();
