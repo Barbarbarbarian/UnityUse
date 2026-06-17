@@ -305,7 +305,7 @@ namespace UnityUse.Editor.Commands
                 foreach (var root in scene.GetRootGameObjects())
                 {
                     if (!includeInactive && !root.activeInHierarchy) continue;
-                    var info = GetObjectInfo(root, depth - 1, true, scriptsOnly);
+                    var info = GetObjectInfo(root, depth, true, scriptsOnly);
                     if (info != null) list.Add(info);
                 }
             }
@@ -320,7 +320,7 @@ namespace UnityUse.Editor.Commands
             foreach (Transform child in parent)
             {
                 if (!includeInactive && !child.gameObject.activeInHierarchy) continue;
-                var info = GetObjectInfo(child.gameObject, depth - 1, true, scriptsOnly);
+                var info = GetObjectInfo(child.gameObject, depth, true, scriptsOnly);
                 if (info != null) list.Add(info);
             }
 

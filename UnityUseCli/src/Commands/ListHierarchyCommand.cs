@@ -58,7 +58,7 @@ Examples:
         int? instanceId = null;
         var depth = 1;
         var includeInactive = true;
-        var showId = GetFlag(flags, "--show-id") != null;
+        var showId = true;  // 默认显示 instance_id（与 MCP 一致），--show-id 保留向后兼容
         var scriptsOnly = GetFlag(flags, "--scripts-only") != null;
         string? assetPath = null;
 

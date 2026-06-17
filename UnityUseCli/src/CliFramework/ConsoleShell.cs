@@ -20,7 +20,7 @@
         {
             if (args.Length > 0)
             {
-                _interpreter.Execute(string.Join(" ", args));
+                _interpreter.Execute(args);
             }
             else
             {

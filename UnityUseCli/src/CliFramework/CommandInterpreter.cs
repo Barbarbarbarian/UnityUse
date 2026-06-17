@@ -54,11 +54,26 @@
             }
         }
 
+        /// <summary>
+        /// 从字符串执行（交互模式/批处理用，走 SplitArguments 解析）
+        /// </summary>
         public bool Execute(string input)
+        {
+            return ExecuteParsed(CommandLineParser.SplitArguments(input));
+        }
+
+        /// <summary>
+        /// 从 OS 已解析的 string[] 执行（命令行入口用，保留引号信息）
+        /// </summary>
+        public bool Execute(string[] args)
+        {
+            return ExecuteParsed(args);
+        }
+
+        private bool ExecuteParsed(string[] parts)
         {
             try
             {
-                string[] parts = CommandLineParser.SplitArguments(input);
                 if (parts.Length == 0) return true;
 
                 string commandName = parts[0];

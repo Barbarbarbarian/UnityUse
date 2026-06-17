@@ -92,7 +92,7 @@ Examples:
             {
                 if (root.TryGetProperty("error", out var errorElem))
                 {
-                    WriteError(errorElem.GetString() ?? "Unknown error");
+                    WriteError(ExtractErrorMessage(errorElem));
                 }
                 else
                 {
@@ -118,7 +118,7 @@ Examples:
                 }
                 else if (result.TryGetProperty("error", out var errorElem2))
                 {
-                    WriteError(errorElem2.GetString() ?? "Unknown error");
+                    WriteError(ExtractErrorMessage(errorElem2));
                 }
                 else
                 {
@@ -134,6 +134,22 @@ Examples:
         {
             Console.WriteLine(jsonStr);
         }
+    }
+
+    /// <summary>
+    /// 从 JSON error 元素提取消息（兼容 String 和 Object 两种结构）
+    /// </summary>
+    private static string ExtractErrorMessage(JsonElement errorElem)
+    {
+        if (errorElem.ValueKind == JsonValueKind.Object)
+        {
+            return GetStringProperty(errorElem, "message") ?? "Unknown error";
+        }
+        if (errorElem.ValueKind == JsonValueKind.String)
+        {
+            return errorElem.GetString() ?? "Unknown error";
+        }
+        return "Unknown error";
     }
 
     private static void PrintObject(JsonElement obj)
