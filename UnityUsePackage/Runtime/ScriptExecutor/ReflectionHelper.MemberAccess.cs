@@ -62,7 +62,7 @@ namespace UnityUse.ScriptExecutor
             // 缓存未命中，使用反射查找
             if (property == null)
             {
-                property = type.GetProperty(propertyName, MemberBindingFlags);
+                property = GetPropertyUnambiguous(type, propertyName, MemberBindingFlags);
                 if (property != null)
                 {
                     lock (_cacheLock)
@@ -107,6 +107,29 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 消歧义的属性查找。Type.GetProperty 在继承链中存在同名属性时会抛
+        /// AmbiguousMatchException，此方法手动遍历，优先返回派生程度最高的声明。
+        /// </summary>
+        private static PropertyInfo GetPropertyUnambiguous(Type type, string name, BindingFlags bindingFlags)
+        {
+            try
+            {
+                // 先尝试直接查找（大多数情况下无歧义，性能最优）
+                return type.GetProperty(name, bindingFlags);
+            }
+            catch (AmbiguousMatchException)
+            {
+                // 歧义场景：手动遍历，取第一个匹配（GetProperties 按派生→基类顺序返回）
+                foreach (var prop in type.GetProperties(bindingFlags))
+                {
+                    if (prop.Name == name)
+                        return prop;
+                }
+                return null;
+            }
+        }
+
+        /// <summary>
         /// 设置属性值
         /// </summary>
         public static bool SetProperty(object target, string propertyName, object value)
@@ -133,7 +156,7 @@ namespace UnityUse.ScriptExecutor
             // 缓存未命中，使用反射查找
             if (property == null)
             {
-                property = type.GetProperty(propertyName, MemberBindingFlags);
+                property = GetPropertyUnambiguous(type, propertyName, MemberBindingFlags);
                 if (property != null)
                 {
                     lock (_cacheLock)
