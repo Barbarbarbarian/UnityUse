@@ -1,0 +1,17 @@
+// Test: Generic type static member access (Bug 1)
+// @description Tests 泛型类<T>.静态成员 parsing and evaluation
+
+// 全限定名 + 泛型 + 静态属性
+var cmp = System.Collections.Generic.Comparer<string>.Default;
+print($"Comparer type: {cmp}");
+
+// 泛型类型的静态属性（EqualityComparer<T>.Default）
+var eq = System.Collections.Generic.EqualityComparer<int>.Default;
+print($"EqualityComparer type: {eq}");
+
+// 使用 using 短名
+using System.Collections.Generic;
+var eq2 = EqualityComparer<string>.Default;
+print($"EqualityComparer via using: {eq2}");
+
+print("All generic static member tests passed");

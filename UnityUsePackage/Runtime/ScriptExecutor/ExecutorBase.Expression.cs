@@ -57,6 +57,15 @@ namespace UnityUse.ScriptExecutor
         {
             var name = ident.Name;
 
+            // 0. 泛型类型引用（如 DBTableBase<NumericData>），直接解析为 TypeReference
+            // 不查变量表/内置变量——泛型类型引用一定是类型，不是变量
+            // ResolveGenericType 在解析失败时会抛 ScriptRuntimeException（不静默返回 null）
+            if (!string.IsNullOrEmpty(ident.TypeArgument))
+            {
+                var genericType = ReflectionHelper.ResolveGenericType(name, ident.TypeArgument, _context.Usings);
+                return new TypeReference(genericType);
+            }
+
             // 1. 用户变量（从当前作用域向上查找）
             if (_context.TryGetVariable(name, out var value))
             {
@@ -531,9 +540,166 @@ namespace UnityUse.ScriptExecutor
             return increment.IsPrefix ? newValue : currentValue;
         }
 
+        /// <summary>
+        /// 尝试将成员访问链解析为泛型类型 + 静态成员访问。
+        /// 递归遍历 MemberAccessExpression 链，找出 TypeArgument 所在的位置，
+        /// 将它之前的部分拼成点分类型名，它之后的拼成成员路径。
+        ///
+        /// 例如：
+        ///   System.Collections.Generic.Comparer&lt;string&gt;.Default
+        ///   → 类型 = System.Collections.Generic.Comparer, TypeArg = string, 成员 = Default
+        ///
+        ///   GenericDummy.Container&lt;int&gt;.Items
+        ///   → 类型 = GenericDummy.Container, TypeArg = int, 成员 = Items
+        /// </summary>
+        /// <returns>true 表示是泛型类型引用且成功求值；false 表示不是（或成员不存在）需回退到常规路径</returns>
+        private bool TryResolveGenericTypeMemberAccess(MemberAccessExpression memberAccess, out object result)
+        {
+            result = null;
+
+            // 收集成员链的所有部分（从最外层到最内层）
+            var chain = new List<(string name, string typeArg)>();
+            int typeArgIdx = -1;
+
+            // 外层是 memberAccess.MemberName（最终要访问的成员）
+            chain.Add((memberAccess.MemberName, memberAccess.TypeArgument));
+
+            // 从 Target 向内遍历（不再从 memberAccess 本身开始，避免重复收集）
+            Expression current = memberAccess.Target;
+            while (current is MemberAccessExpression ma)
+            {
+                chain.Add((ma.MemberName, ma.TypeArgument));
+                current = ma.Target;
+            }
+            if (current is IdentifierExpression ident)
+            {
+                chain.Add((ident.Name, ident.TypeArgument));
+            }
+
+            // chain 现在是 [最外层成员名, ...中间成员名..., 最内层类型名]
+            // 找 TypeArgument 所在的索引
+            for (int i = 1; i < chain.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(chain[i].typeArg))
+                {
+                    typeArgIdx = i;
+                    break;
+                }
+            }
+
+            if (typeArgIdx < 0) return false;  // 没有 TypeArgument，不是泛型类型引用
+
+            // typeArgIdx 及以上构成类型名（反转后按顺序拼接）
+            // chain[typeArgIdx].name 是泛型类型名，chain[typeArgIdx].typeArg 是泛型参数
+            var typeParts = new List<string>();
+            for (int i = chain.Count - 1; i >= typeArgIdx; i--)
+            {
+                typeParts.Add(chain[i].name);
+            }
+            var fullTypeName = string.Join(".", typeParts);
+            var typeArg = chain[typeArgIdx].typeArg;
+
+            // typeArgIdx 以下（chain[0]..chain[typeArgIdx-1]）是要访问的成员路径
+            var memberPath = new List<string>();
+            for (int i = typeArgIdx - 1; i >= 0; i--)
+            {
+                memberPath.Add(chain[i].name);
+            }
+
+            // 解析泛型类型
+            Type genericType;
+            try
+            {
+                genericType = ReflectionHelper.ResolveGenericType(fullTypeName, typeArg, _context.Usings);
+            }
+            catch (ScriptRuntimeException)
+            {
+                return false;  // 类型解析失败，回退到常规路径
+            }
+
+            if (genericType == null) return false;
+
+            // 访问成员路径（可能多层：Type<T>.Member.SubMember）
+            // 大多数情况只有一层（Type<T>.Member）
+            object currentObj = genericType;
+            for (int i = 0; i < memberPath.Count; i++)
+            {
+                var memberName = memberPath[i];
+
+                // 尝试静态属性
+                var prop = ReflectionHelper.GetPropertyUnambiguousPublic(currentObj as Type ?? currentObj.GetType(), memberName);
+                if (prop == null)
+                {
+                    // 兜底：FlattenHierarchy
+                    var t = currentObj as Type ?? currentObj.GetType();
+                    foreach (var p in t.GetProperties(
+                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy))
+                    {
+                        if (p.Name == memberName) { prop = p; break; }
+                    }
+                }
+                if (prop != null)
+                {
+                    currentObj = prop.GetValue(currentObj is Type ? null : currentObj);
+                    continue;
+                }
+
+                // 尝试静态字段
+                var field = (currentObj as Type ?? currentObj.GetType()).GetField(memberName,
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+                if (field != null)
+                {
+                    currentObj = field.GetValue(currentObj is Type ? null : currentObj);
+                    continue;
+                }
+
+                // 成员不存在——可能是静态方法名，返回 TypeReference 供方法调用路径处理
+                if (i == memberPath.Count - 1 && currentObj is Type t2)
+                {
+                    result = new TypeReference(t2);
+                    return true;
+                }
+
+                return false;  // 中间成员不存在，回退
+            }
+
+            // 如果最终结果还是 Type（没被求值），说明是 Type<T> 作为表达式（无成员路径）
+            // 但这种情况不会到这里（memberPath 至少有一个元素 = memberAccess.MemberName）
+            result = currentObj;
+            return true;
+        }
+
+        /// <summary>
+        /// 从 MemberAccessExpression 链提取完整的点分名称（如 System.Collections.Generic.Comparer）。
+        /// 递归拼接 Target.MemberName，直到 Target 不是 MemberAccessExpression/IdentifierExpression。
+        /// </summary>
+        private static string ExtractDottedName(MemberAccessExpression memberAccess)
+        {
+            var names = new List<string> { memberAccess.MemberName };
+            var current = memberAccess.Target;
+            while (current is MemberAccessExpression ma)
+            {
+                names.Add(ma.MemberName);
+                current = ma.Target;
+            }
+            if (current is IdentifierExpression ident)
+            {
+                names.Add(ident.Name);
+            }
+            names.Reverse();
+            return string.Join(".", names);
+        }
+
         private object EvaluateMemberAccess(MemberAccessExpression memberAccess)
         {
             object target;
+
+            // 泛型类型引用的静态成员访问（如 Type<T>.Member 或 NS.Type<T>.Member）
+            // 递归检查成员链中是否有 TypeArgument，统一处理
+            if (TryResolveGenericTypeMemberAccess(memberAccess, out var genericMemberResult))
+            {
+                return genericMemberResult;
+            }
 
             // 尝试将成员访问链解析为完全限定类型名
             // 例如: UnityEngine.SceneManagement.SceneManager 或 UnityEngine.SceneManagement.SceneManager.GetActiveScene
@@ -546,9 +712,21 @@ namespace UnityUse.ScriptExecutor
                 // 找到了类型
                 if (remainingMember != null)
                 {
-                    // 先尝试获取静态属性值
-                    var prop = resolvedType.GetProperty(remainingMember,
-                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                    // 先尝试获取静态属性值（使用消歧义版本，覆盖 abstract 泛型类场景）
+                    var prop = ReflectionHelper.GetPropertyUnambiguousPublic(resolvedType, remainingMember);
+                    if (prop == null)
+                    {
+                        // 兜底：FlattenHierarchy 遍历（abstract 泛型类可能需要）
+                        foreach (var p in resolvedType.GetProperties(
+                            BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy))
+                        {
+                            if (p.Name == remainingMember)
+                            {
+                                prop = p;
+                                break;
+                            }
+                        }
+                    }
                     if (prop != null)
                     {
                         return prop.GetValue(null);
@@ -626,9 +804,22 @@ namespace UnityUse.ScriptExecutor
             // 类型引用（静态成员访问）
             if (target is TypeReference typeRef)
             {
-                // 尝试获取静态属性
-                var prop = typeRef.Type.GetProperty(memberAccess.MemberName,
-                    BindingFlags.Public | BindingFlags.Static);
+                // 尝试获取静态属性（使用消歧义版本，避免泛型类继承链中的 AmbiguousMatchException）
+                var prop = ReflectionHelper.GetPropertyUnambiguousPublic(typeRef.Type, memberAccess.MemberName);
+                if (prop == null)
+                {
+                    // 兜底：abstract 泛型类的静态属性可能需要 FlattenHierarchy 或遍历查找
+                    // （Type.GetProperty 对 abstract 封闭泛型有时找不到直接声明的静态属性）
+                    foreach (var p in typeRef.Type.GetProperties(
+                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy))
+                    {
+                        if (p.Name == memberAccess.MemberName)
+                        {
+                            prop = p;
+                            break;
+                        }
+                    }
+                }
                 if (prop != null)
                 {
                     return prop.GetValue(null);
@@ -636,7 +827,7 @@ namespace UnityUse.ScriptExecutor
 
                 // 尝试获取静态字段（包括枚举值）
                 var field = typeRef.Type.GetField(memberAccess.MemberName,
-                    BindingFlags.Public | BindingFlags.Static);
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
                 if (field != null)
                 {
                     return field.GetValue(null);
@@ -733,7 +924,7 @@ namespace UnityUse.ScriptExecutor
 
                 // 回退到 UnityEngine.Object 的静态方法（FindObjectOfType、Instantiate、Destroy 等）
                 var objResult = BuiltinFunctions.InvokeStaticMethod(
-                    typeof(UnityEngine.Object), methodCall.MethodName, args, methodCall.TypeArgument);
+                    typeof(UnityEngine.Object), methodCall.MethodName, args, methodCall.TypeArgument, _context.Usings);
                 if (!object.ReferenceEquals(objResult, BuiltinFunctions.MethodNotHandled))
                 {
                     return objResult;
@@ -758,13 +949,13 @@ namespace UnityUse.ScriptExecutor
             if (target is TypeReference typeRef)
             {
                 return BuiltinFunctions.InvokeStaticMethod(typeRef.Type, methodCall.MethodName, args,
-                    methodCall.TypeArgument);
+                    methodCall.TypeArgument, _context.Usings);
             }
 
             if (target is StaticMemberReference staticRef)
             {
                 return BuiltinFunctions.InvokeStaticMethod(staticRef.Type, methodCall.MethodName, args,
-                    methodCall.TypeArgument);
+                    methodCall.TypeArgument, _context.Usings);
             }
 
             // 特殊处理 Unity 组件方法

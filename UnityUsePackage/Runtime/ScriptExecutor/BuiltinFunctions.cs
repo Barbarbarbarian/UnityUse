@@ -386,7 +386,7 @@ namespace UnityUse.ScriptExecutor
          /// <summary>
         /// 处理静态类型方法调用（接受已解析的 Type，避免重复解析）
         /// </summary>
-        public static object InvokeStaticMethod(Type type, string methodName, object[] args, string typeArgument)
+        public static object InvokeStaticMethod(Type type, string methodName, object[] args, string typeArgument, List<string> usings = null)
         {
             if (type == null)
             {
@@ -445,7 +445,7 @@ namespace UnityUse.ScriptExecutor
             }
 
             // 通用反射调用（作为 fallback）
-            var method = FindBestMethod(type, methodName, ref args, typeArgument);
+            var method = FindBestMethod(type, methodName, ref args, typeArgument, usings);
             if (method == null)
             {
                 var argCount = args?.Length ?? 0;

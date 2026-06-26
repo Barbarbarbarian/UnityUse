@@ -96,6 +96,44 @@ namespace UnityUse.ScriptExecutor
             return isGenericCall;
         }
 
+        /// <summary>
+        /// 检查是否是泛型类型引用访问: identifier<Type>. 或 identifier<Type>[
+        /// （如 DBTableBase<NumericData>.Table、List<int>.Count）
+        /// 与 IsGenericMethodCall 的区别：后者要求 > 后跟 (，这里要求 > 后跟 . 或 [
+        /// </summary>
+        private bool IsGenericTypeReference()
+        {
+            int savedCurrent = _current;
+
+            if (!Check(TokenType.Less)) return false;
+
+            Advance(); // 消费 <
+
+            int depth = 1;
+            int maxDepth = 10;
+            bool foundClosing = false;
+
+            while (!IsAtEnd() && depth > 0 && maxDepth-- > 0)
+            {
+                if (Check(TokenType.Less))
+                    depth++;
+                else if (Check(TokenType.Greater))
+                {
+                    depth--;
+                    if (depth == 0)
+                        foundClosing = true;
+                }
+                Advance();
+            }
+
+            // > 后跟 . 或 ?. 或 [ 才是泛型类型引用
+            bool isTypeRef = foundClosing &&
+                (Check(TokenType.Dot) || Check(TokenType.QuestionDot) || Check(TokenType.LeftBracket));
+
+            _current = savedCurrent;
+            return isTypeRef;
+        }
+
         private string ParseDottedTypeName()
         {
             string typeName = "";

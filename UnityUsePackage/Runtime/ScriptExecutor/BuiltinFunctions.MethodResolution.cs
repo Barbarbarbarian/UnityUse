@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 
@@ -9,7 +10,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 按优先级顺序查找最佳匹配的方法
         /// </summary>
-        private static MethodInfo FindBestMethod(Type type, string methodName, ref object[] args, string typeArgument)
+        private static MethodInfo FindBestMethod(Type type, string methodName, ref object[] args, string typeArgument, List<string> usings = null)
         {
             var argCount = args?.Length ?? 0;
             var argTypes = args?.Select(a =>
@@ -23,9 +24,39 @@ namespace UnityUse.ScriptExecutor
             }).ToArray() ?? Array.Empty<Type>();
 
             // 获取所有同名方法（包括基类的静态方法）
-            var candidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+            var rawCandidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
                 .Where(m => m.Name == methodName)
                 .ToList();
+
+            // 对泛型方法定义，先填充泛型参数再匹配（否则参数类型 T 无法匹配实参类型）
+            List<MethodInfo> candidates;
+            if (!string.IsNullOrEmpty(typeArgument))
+            {
+                var genericType = ReflectionHelper.ResolveType(typeArgument, usings);
+                candidates = new List<MethodInfo>();
+                foreach (var m in rawCandidates)
+                {
+                    if (m.IsGenericMethodDefinition && genericType != null)
+                    {
+                        try
+                        {
+                            candidates.Add(m.MakeGenericMethod(genericType));
+                        }
+                        catch
+                        {
+                            // 泛型参数约束不满足，跳过此候选
+                        }
+                    }
+                    else
+                    {
+                        candidates.Add(m);
+                    }
+                }
+            }
+            else
+            {
+                candidates = rawCandidates;
+            }
 
             // 1. 精确匹配：参数数量和类型都完全匹配
             foreach (var method in candidates)
@@ -51,7 +82,7 @@ namespace UnityUse.ScriptExecutor
                 {
                     ExpandArgsWithDefaults(ref args, parameters, argCount);
                     ResolveStaticMemberReferences(ref args, parameters);
-                    return ProcessGenericMethod(method, typeArgument);
+                    return ProcessGenericMethod(method, typeArgument, usings);
                 }
             }
 
@@ -80,7 +111,7 @@ namespace UnityUse.ScriptExecutor
                 {
                     ExpandArgsWithDefaults(ref args, parameters, argCount);
                     ResolveStaticMemberReferences(ref args, parameters);
-                    return ProcessGenericMethod(method, typeArgument);
+                    return ProcessGenericMethod(method, typeArgument, usings);
                 }
             }
 
@@ -115,7 +146,7 @@ namespace UnityUse.ScriptExecutor
 
                     ExpandArgsWithDefaults(ref args, parameters, argCount);
                     ResolveStaticMemberReferences(ref args, parameters);
-                    return ProcessGenericMethod(method, typeArgument);
+                    return ProcessGenericMethod(method, typeArgument, usings);
                 }
             }
 
@@ -125,11 +156,11 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 处理泛型方法
         /// </summary>
-        private static MethodInfo ProcessGenericMethod(MethodInfo method, string typeArgument)
+        private static MethodInfo ProcessGenericMethod(MethodInfo method, string typeArgument, List<string> usings = null)
         {
             if (method.IsGenericMethodDefinition && !string.IsNullOrEmpty(typeArgument))
             {
-                var genericType = ReflectionHelper.ResolveType(typeArgument);
+                var genericType = ReflectionHelper.ResolveType(typeArgument, usings);
                 if (genericType != null)
                 {
                     return method.MakeGenericMethod(genericType);

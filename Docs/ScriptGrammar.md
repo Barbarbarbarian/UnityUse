@@ -456,6 +456,7 @@ PostfixOperator ::= MemberAccess
                   | IndexerAccess
                   | DirectMethodCall
                   | GenericMethodCall
+                  | GenericTypeReferenceAccess    (* 泛型类型引用后跟 . 或 [，如 Type<T>.Member *)
                   | PostfixIncrement
                   | PostfixDecrement
 
@@ -475,6 +476,10 @@ DirectMethodCall ::= "(" [ArgumentList] ")"
 (* 泛型方法调用（标识符后直接跟 <T>，如 GetComponent<Rigidbody>()） *)
 GenericMethodCall ::= GenericArguments "(" [ArgumentList] ")"
 
+(* 泛型类型引用访问：Identifier<T> 后跟 . 静态成员或 [ 索引器 *)
+(* 如 List<int>.Count、Dictionary<string,int>.Comparer *)
+GenericTypeReferenceAccess ::= GenericArguments ("." | "?." | "[")
+
 (* 后缀自增/自减 *)
 PostfixIncrement ::= "++"
 PostfixDecrement ::= "--"
@@ -484,6 +489,12 @@ GenericArguments ::= "<" DottedTypeName {"," DottedTypeName}* ">"
 DottedTypeName ::= (Identifier | TypeKeyword) {"." Identifier}*
 TypeKeyword ::= "int" | "float" | "string" | "bool"
 ```
+
+**泛型说明：**
+- 泛型类型参数（`<T>`）可用于方法调用（`GetComponent<Rigidbody>()`）、对象创建（`new List<string>()`）和泛型类型静态成员访问（`Type<T>.StaticMember`）
+- 泛型实参的类型解析**与普通类型一致**：支持完全限定名、核心短名（如 `List`、`GameObject`），以及通过 `using` 导入的命名空间短名（如 `using MyNamespace;` 后可用 `Method<MyType>()`）
+- `Type<T>.Member` 形式中，`Type<T>` 被解析为泛型类型引用，后续可跟 `.` 成员访问或 `[` 索引器
+- 用 lookahead 区分泛型方法调用（`<T>(`）与泛型类型引用（`<T>.` / `<T>[`）
 
 #### 基本表达式 (Primary Expressions)
 
@@ -686,6 +697,7 @@ PostfixOperator ::= "." Identifier [GenericArguments] [Arguments]
                   | "[" Expression "]"
                   | Arguments
                   | GenericArguments Arguments  (* 泛型方法调用 *)
+                  | GenericArguments ("." | "?." | "[")  (* 泛型类型引用访问，如 Type<T>.Member *)
                   | "++"
                   | "--"
 

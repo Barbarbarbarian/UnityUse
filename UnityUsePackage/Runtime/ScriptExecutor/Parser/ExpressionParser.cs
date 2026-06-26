@@ -457,6 +457,33 @@ namespace UnityUse.ScriptExecutor
                     };
                     ((MethodCallExpression)expr).Arguments.AddRange(args);
                 }
+                else if (Check(TokenType.Less) && IsGenericTypeReference())
+                {
+                    // 泛型类型引用访问（如 DBTableBase<NumericData>.Table、List<int>.Count）
+                    // 以及带命名空间的（如 System.Collections.Generic.Comparer<string>.Default）
+                    // <T> 后跟 . 或 [ 而非 (，用 IsGenericTypeReference 区分
+                    Advance(); // 消费 <
+
+                    var typeArg = ParseDottedTypeName();
+
+                    if (!Match(TokenType.Greater))
+                    {
+                        throw new ScriptParseException(Peek().Line, Peek().Column,
+                            "Expected '>' after type argument");
+                    }
+
+                    // 把泛型类型参数附加到表达式上
+                    // 后续的 . / [ 由 MemberAccess / IndexerAccess 正常处理
+                    if (expr is IdentifierExpression identExpr)
+                    {
+                        identExpr.TypeArgument = typeArg;
+                    }
+                    else if (expr is MemberAccessExpression memberExpr)
+                    {
+                        memberExpr.TypeArgument = typeArg;
+                    }
+                    // 其他类型理论上不会到这里（IsGenericTypeReference 已保证前驱是标识符链）
+                }
                 else if (Match(TokenType.LeftParen))
                 {
                     // 直接方法调用（无目标，全局方法）

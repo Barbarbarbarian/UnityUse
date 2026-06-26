@@ -107,6 +107,43 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 消歧义的公开静态属性查找（供执行器使用）。
+        /// 搜索 Public | NonPublic | Static，避免泛型类继承链中的 AmbiguousMatchException。
+        /// </summary>
+        public static PropertyInfo GetPropertyUnambiguousPublic(Type type, string name)
+        {
+            return GetPropertyUnambiguous(type, name,
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+        }
+
+        /// <summary>
+        /// 获取类型的静态成员（属性/字段）。用于泛型类型的静态成员访问，如 EqualityComparer&lt;string&gt;.Default。
+        /// 失败时抛 ScriptRuntimeException（不静默返回）。
+        /// </summary>
+        public static object GetStaticMember(Type type, string memberName, int line, int column)
+        {
+            // 静态属性（消歧义，避免 AmbiguousMatchException）
+            var prop = GetPropertyUnambiguous(type, memberName,
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (prop != null)
+            {
+                var getMethod = prop.GetGetMethod(true);
+                return prop.GetValue(getMethod?.IsStatic == true ? null : null);
+            }
+
+            // 静态字段
+            var field = type.GetField(memberName,
+                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (field != null)
+            {
+                return field.GetValue(null);
+            }
+
+            throw new ScriptRuntimeException(line, column,
+                $"Static member '{memberName}' not found on type '{type.FullName}'.");
+        }
+
+        /// <summary>
         /// 消歧义的属性查找。Type.GetProperty 在继承链中存在同名属性时会抛
         /// AmbiguousMatchException，此方法手动遍历，优先返回派生程度最高的声明。
         /// </summary>
@@ -327,11 +364,14 @@ namespace UnityUse.ScriptExecutor
                 // 扩展方法：处理泛型
                 if (method.IsGenericMethodDefinition && !string.IsNullOrEmpty(typeArgument))
                 {
-                    var genericType = ResolveType(typeArgument);
-                    if (genericType != null)
+                    var genericType = ResolveType(typeArgument, usings);
+                    if (genericType == null)
                     {
-                        method = method.MakeGenericMethod(genericType);
+                        throw new ScriptRuntimeException(
+                            $"Cannot resolve generic type argument '{typeArgument}' for method '{methodName}'. " +
+                            $"Tip: use findType(\"{typeArgument}\") to search, or add a using directive / use the fully qualified name.");
                     }
+                    method = method.MakeGenericMethod(genericType);
                 }
 
                 // 扩展方法：第一个参数是 this target，需要将 target 插入到参数数组首位
@@ -350,11 +390,14 @@ namespace UnityUse.ScriptExecutor
             // 处理泛型方法
             if (method.IsGenericMethodDefinition && !string.IsNullOrEmpty(typeArgument))
             {
-                var genericType = ResolveType(typeArgument);
-                if (genericType != null)
+                var genericType = ResolveType(typeArgument, usings);
+                if (genericType == null)
                 {
-                    method = method.MakeGenericMethod(genericType);
+                    throw new ScriptRuntimeException(
+                        $"Cannot resolve generic type argument '{typeArgument}' for method '{type.Name}.{methodName}'. " +
+                        $"Tip: use findType(\"{typeArgument}\") to search, or add a using directive / use the fully qualified name.");
                 }
+                method = method.MakeGenericMethod(genericType);
             }
 
             // 转换参数

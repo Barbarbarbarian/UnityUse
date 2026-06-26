@@ -1,0 +1,14 @@
+// Test: Generic method with short name argument (Bug 2)
+// @description Tests using 短名作泛型实参的类型解析
+
+// using 导入命名空间后，泛型方法实参用短名
+using System;
+var arr = System.Array.Empty<string>();
+print($"Array length: {arr.Length}");
+print($"Array type: {arr.GetType()}");
+
+// 全限定名作泛型实参（回归保护）
+var vecArr = System.Array.Empty<UnityEngine.Vector3>();
+print($"Vector3 array length: {vecArr.Length}");
+
+print("All generic method shortname tests passed");
