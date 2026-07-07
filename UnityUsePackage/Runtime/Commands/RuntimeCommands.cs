@@ -51,6 +51,7 @@ namespace UnityUse.Runtime
             var depth = 1;
             var includeInactive = true;
             var scriptsOnly = false;
+            int? instanceId = null;
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
@@ -63,6 +64,8 @@ namespace UnityUse.Runtime
                         if (parsed.depth > 0) depth = parsed.depth;
                         includeInactive = parsed.include_inactive;
                         scriptsOnly = parsed.scripts_only;
+                        if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
+                            instanceId = parsed.instance_id;
                     }
                 }
                 catch { }
@@ -70,7 +73,17 @@ namespace UnityUse.Runtime
 
             var children = new List<GameObjectInfo>();
 
-            if (path == "/" || string.IsNullOrEmpty(path))
+            // 优先级：instance_id > path
+            if (instanceId.HasValue)
+            {
+                var go = FindObjectByInstanceId(instanceId.Value);
+                if (go == null)
+                    return new { error = $"Object not found with instance_id: {instanceId.Value}" };
+
+                var info = BuildGameObjectInfo(go, depth, includeInactive, scriptsOnly);
+                if (info != null) children.Add(info);
+            }
+            else if (path == "/" || string.IsNullOrEmpty(path))
             {
                 // 根层级
                 for (var i = 0; i < SceneManager.sceneCount; i++)
@@ -168,6 +181,21 @@ namespace UnityUse.Runtime
             return path;
         }
 
+        /// <summary>
+        /// 通过 InstanceID 反查 GameObject（Runtime 无 EditorUtility.InstanceIDToObject）。
+        /// 用 FindObjectsByType 全量扫描 + GetInstanceID 比对（首次调用建立缓存）。
+        /// </summary>
+        private static GameObject? FindObjectByInstanceId(int instanceId)
+        {
+            var allObjects = Resources.FindObjectsOfTypeAll<GameObject>();
+            foreach (var go in allObjects)
+            {
+                if (go.GetInstanceID() == instanceId)
+                    return go;
+            }
+            return null;
+        }
+
         #endregion
 
         #region execute_script
@@ -237,6 +265,7 @@ namespace UnityUse.Runtime
             public int depth = 1;
             public bool include_inactive = true;
             public bool scripts_only;
+            public int? instance_id;
         }
 
         [Serializable]
