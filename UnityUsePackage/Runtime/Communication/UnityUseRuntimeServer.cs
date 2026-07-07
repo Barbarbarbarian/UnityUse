@@ -61,6 +61,14 @@ namespace UnityUse.Runtime
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
+            // 确保后台运行时游戏循环不暂停，否则管道消息无法处理导致客户端超时
+            // 对调试/巡检场景，这是合理代价（性能影响极小）
+            if (!Application.runInBackground)
+            {
+                Application.runInBackground = true;
+                Debug.Log("[UnityUseRuntime] Enabled runInBackground to keep pipe server responsive.");
+            }
+
             _pipeName = string.IsNullOrEmpty(_pipeNameOverride)
                 ? $"unity_use_runtime_{SanitizePipeName(Application.productName)}"
                 : _pipeNameOverride;
