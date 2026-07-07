@@ -24,7 +24,7 @@ namespace UnityUse.Runtime
         [SerializeField] private string _pipeNameOverride;
 
         private INamedPipeServer? _pipeServer;
-        private CommandHandler? _commandHandler;
+        private UcmdCommandHandler? _commandHandler;
         private string? _pipeName;
 
         private void Awake()
@@ -35,7 +35,7 @@ namespace UnityUse.Runtime
                 ? $"unity_use_runtime_{SanitizePipeName(Application.productName)}"
                 : _pipeNameOverride;
 
-            _commandHandler = new CommandHandler();
+            _commandHandler = new UcmdCommandHandler();
             RegisterCommands(_commandHandler);
 
             _pipeServer = new NamedPipeServer(_pipeName);
@@ -65,7 +65,7 @@ namespace UnityUse.Runtime
         /// <summary>
         /// 注册 Runtime 可用的命令。子类可重写以添加自定义命令。
         /// </summary>
-        protected virtual void RegisterCommands(CommandHandler handler)
+        protected virtual void RegisterCommands(UcmdCommandHandler handler)
         {
             RuntimeCommands.RegisterAll(handler, this);
         }

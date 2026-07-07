@@ -4,6 +4,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityUse.Runtime.Commands;
+using UnityUse.Runtime.Communication;
 using UnityUse.Runtime.Communication.Protocol;
 using UnityUse.ScriptExecutor;
 
@@ -45,7 +46,7 @@ namespace UnityUse.Editor
         public bool EnableConnectionLogs { get; set; } = false;
 
         private INamedPipeServer? _pipeServer;
-        private CommandHandler? _commandHandler;
+        private UcmdCommandHandler? _commandHandler;
 
         // 事件
         public event Action? OnServiceStarted;
@@ -58,7 +59,7 @@ namespace UnityUse.Editor
         private UnityUseService()
         {
             PipeName = GeneratePipeName();
-            InitializeCommandHandler();
+            InitializeUcmdCommandHandler();
 
             // 自动启动服务
             Start();
@@ -97,9 +98,9 @@ namespace UnityUse.Editor
             return result.ToString().ToLowerInvariant();
         }
 
-        private void InitializeCommandHandler()
+        private void InitializeUcmdCommandHandler()
         {
-            _commandHandler = new CommandHandler();
+            _commandHandler = new UcmdCommandHandler();
 
             // 注册命令
             _commandHandler.RegisterCommand("ping", HandlePing);

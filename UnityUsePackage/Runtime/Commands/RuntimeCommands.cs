@@ -17,7 +17,7 @@ namespace UnityUse.Runtime
     /// </summary>
     public static class RuntimeCommands
     {
-        public static void RegisterAll(CommandHandler handler, UnityUseRuntimeServer server)
+        public static void RegisterAll(UcmdCommandHandler handler, UnityUseRuntimeServer server)
         {
             handler.RegisterCommand("ping", _ => HandlePing());
             handler.RegisterCommand("list_hierarchy", HandleListHierarchy);
