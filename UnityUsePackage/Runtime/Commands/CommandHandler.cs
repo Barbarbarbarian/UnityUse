@@ -8,7 +8,7 @@ namespace UnityUse.Runtime.Commands
     /// <summary>
     /// 命令处理器，负责解析和路由命令。Editor/Runtime 共用。
     /// </summary>
-    public class UcmdCommandHandler
+    public class UnityUseCmdHandler
     {
         private readonly Dictionary<string, Func<string?, object>> _commands = new();
 
