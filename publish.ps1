@@ -163,10 +163,10 @@ function Compress-Output {
             # Mark binaries as executable in the archive
             $null = (& tar --version 2>&1)
         } elseif (Get-Command "tar" -ErrorAction SilentlyContinue) {
-            # Windows with tar available (Windows 10 1803+)
+            # Windows with tar (no --mode support); permissions set manually on target after extract
             Push-Location $SourceDir
             try {
-                & tar -czf $OutputFile --mode=755 *
+                & tar -czf $OutputFile *
             }
             finally {
                 Pop-Location
