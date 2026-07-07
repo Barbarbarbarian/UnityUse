@@ -3,8 +3,8 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityUse.Editor.Commands;
-using UnityUse.Editor.Communication.Protocol;
+using UnityUse.Runtime.Commands;
+using UnityUse.Runtime.Communication.Protocol;
 using UnityUse.ScriptExecutor;
 
 namespace UnityUse.Editor

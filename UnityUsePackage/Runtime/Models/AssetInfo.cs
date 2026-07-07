@@ -1,6 +1,6 @@
 using System;
 
-namespace UnityUse.Editor.Models
+namespace UnityUse.Runtime.Models
 {
     /// <summary>
     /// 资产信息基类（GameObject、ScriptableObject 等共享字段）

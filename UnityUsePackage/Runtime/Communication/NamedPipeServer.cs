@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using UnityEngine;
 
-namespace UnityUse.Editor
+namespace UnityUse.Runtime.Communication
 {
     /// <summary>
     /// 命名管道服务端实现。Editor/Runtime 共用——通过 RuntimeThreadDispatcher 调度回调到主线程。
@@ -43,12 +43,12 @@ namespace UnityUse.Editor
 
         private static void LogDebug(string message)
         {
-            Runtime.Communication.RuntimeThreadDispatcher.Dispatch(() => Debug.Log(message));
+            RuntimeThreadDispatcher.Dispatch(() => Debug.Log(message));
         }
 
         private static void LogError(string message)
         {
-            Runtime.Communication.RuntimeThreadDispatcher.Dispatch(() => Debug.LogError(message));
+            RuntimeThreadDispatcher.Dispatch(() => Debug.LogError(message));
         }
 
         public void Start()
@@ -137,7 +137,7 @@ namespace UnityUse.Editor
 
                     if (VerboseLogging)
                         LogDebug($"{LogPrefix} Client connected");
-                    Runtime.Communication.RuntimeThreadDispatcher.Dispatch(() => OnConnected?.Invoke());
+                    RuntimeThreadDispatcher.Dispatch(() => OnConnected?.Invoke());
 
                     await ReadMessagesAsync(cancellationToken);
                 }
@@ -201,7 +201,7 @@ namespace UnityUse.Editor
                     var message = Encoding.UTF8.GetString(messageBuffer, 0, messageLength);
                     if (VerboseLogging) LogDebug($"{LogPrefix} Received message: {message}");
                     var capturedMessage = message;
-                    Runtime.Communication.RuntimeThreadDispatcher.Dispatch(() => OnMessageReceived?.Invoke(capturedMessage));
+                    RuntimeThreadDispatcher.Dispatch(() => OnMessageReceived?.Invoke(capturedMessage));
                 }
                 catch (OperationCanceledException) { break; }
                 catch (Exception ex)
@@ -233,7 +233,7 @@ namespace UnityUse.Editor
                 try { _pipeStream?.Dispose(); } catch { }
                 _pipeStream = null;
             }
-            Runtime.Communication.RuntimeThreadDispatcher.Dispatch(() => OnDisconnected?.Invoke());
+            RuntimeThreadDispatcher.Dispatch(() => OnDisconnected?.Invoke());
         }
 
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN || WINDOWS

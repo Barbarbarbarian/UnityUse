@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
-using UnityUse.Editor.Communication.Protocol;
+using UnityUse.Runtime.Communication.Protocol;
 
-namespace UnityUse.Editor
+namespace UnityUse.Runtime.Commands
 {
     /// <summary>
     /// 命令处理器，负责解析和路由命令。Editor/Runtime 共用。

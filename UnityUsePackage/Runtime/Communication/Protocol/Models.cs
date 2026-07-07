@@ -1,4 +1,4 @@
-namespace UnityUse.Editor.Communication.Protocol
+namespace UnityUse.Runtime.Communication.Protocol
 {
     /// <summary>命令请求</summary>
     public class Request

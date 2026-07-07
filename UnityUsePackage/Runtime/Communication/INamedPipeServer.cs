@@ -1,6 +1,6 @@
 using System;
 
-namespace UnityUse.Editor
+namespace UnityUse.Runtime.Communication
 {
     /// <summary>
     /// 命名管道服务端接口。Editor/Runtime 共用。

@@ -5,7 +5,7 @@ using System.Reflection;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
-using UnityUse.Editor.Models;
+using UnityUse.Runtime.Models;
 
 namespace UnityUse.Editor.Commands
 {

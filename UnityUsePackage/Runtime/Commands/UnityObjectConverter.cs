@@ -2,7 +2,7 @@ using System;
 using Newtonsoft.Json;
 using UnityEngine;
 
-namespace UnityUse.Editor
+namespace UnityUse.Runtime.Commands
 {
     /// <summary>
     /// Custom JSON converter for Unity objects. Editor/Runtime 共用。

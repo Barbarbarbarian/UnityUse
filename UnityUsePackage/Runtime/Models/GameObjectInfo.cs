@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace UnityUse.Editor.Models
+namespace UnityUse.Runtime.Models
 {
     /// <summary>
     /// GameObject 信息（用于序列化）

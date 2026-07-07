@@ -4,7 +4,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEditor;
-using UnityUse.Editor.Models;
+using UnityUse.Runtime.Models;
 
 namespace UnityUse.Editor.Commands
 {
