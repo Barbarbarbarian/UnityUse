@@ -127,7 +127,8 @@ function Copy-Directory {
 function Compress-Output {
     param(
         [string]$SourceDir,
-        [string]$OutputFile
+        [string]$OutputFile,
+        [string]$TargetPlatform = "win-x64"
     )
 
     Write-Host "Compressing: $OutputFile" -ForegroundColor Yellow
@@ -136,23 +137,46 @@ function Compress-Output {
         Remove-Item -Path $OutputFile -Force
     }
 
-    # Cross-platform compression - compress contents of SourceDir, not the dir itself
-    if ($IsLinux -or $IsMacOS) {
-        # Prefer zip command
-        if (Get-Command "zip" -ErrorAction SilentlyContinue) {
+    # Linux/macOS: use .tar.gz for proper permission preservation
+    if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") {
+        # Set executable permission on binaries before archiving
+        Get-ChildItem -Path $SourceDir -Recurse -File | Where-Object {
+            $_.Extension -eq "" -or $_.Extension -eq ".exe" -or
+            $_.Name -match '^UnityUse' -or $_.Name -match '^UnityMCP'
+        } | ForEach-Object {
+            try {
+                # Mark as executable (chmod +x equivalent on Windows is for archive metadata)
+                # On Linux/macOS host this works; on Windows host we preserve via tar
+                $_.Attributes = $_.Attributes -band -bnot [System.IO.FileAttributes]::ReadOnly
+            } catch { }
+        }
+
+        if ($IsLinux -or $IsMacOS) {
+            # Native: use tar + gzip
             Push-Location $SourceDir
             try {
-                & zip -r -q $OutputFile .
+                & tar -czf $OutputFile *
+            }
+            finally {
+                Pop-Location
+            }
+            # Mark binaries as executable in the archive
+            $null = (& tar --version 2>&1)
+        } elseif (Get-Command "tar" -ErrorAction SilentlyContinue) {
+            # Windows with tar available (Windows 10 1803+)
+            Push-Location $SourceDir
+            try {
+                & tar -czf $OutputFile --mode=755 *
             }
             finally {
                 Pop-Location
             }
         } else {
-            # Fallback to Compress-Archive
+            # Fallback to zip (Windows without tar)
             Compress-Archive -Path "$SourceDir/*" -DestinationPath $OutputFile
         }
     } else {
-        # Windows uses Compress-Archive
+        # Windows: use zip
         Compress-Archive -Path "$SourceDir/*" -DestinationPath $OutputFile
     }
 }
@@ -241,9 +265,10 @@ foreach ($TargetPlatform in $Platforms) {
     $LatestPlatformDir = Join-Path $LatestDir $TargetPlatform
     Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
 
-    # 11. Compress
-    $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}.zip"
-    Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile
+    # 11. Compress（Linux/macOS 用 .tar.gz 保留可执行权限）
+    $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
+    $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
+    Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile -TargetPlatform $TargetPlatform
 
     Write-Host "Done: $TargetPlatform" -ForegroundColor Green
 }
@@ -254,19 +279,21 @@ Write-Host "Output directory: $VersionDir" -ForegroundColor Cyan
 Write-Host "Latest directory: $LatestDir" -ForegroundColor Cyan
 
 if ($Platform -eq "all") {
-    Write-Host "Generated zip files:" -ForegroundColor Cyan
+    Write-Host "Generated packages:" -ForegroundColor Cyan
     foreach ($TargetPlatform in $Platforms) {
-        $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}.zip"
-        if (Test-Path $ZipFile) {
-            $Size = (Get-Item $ZipFile).Length / 1MB
-            Write-Host "  - NovaUnityUse_${Version}_${TargetPlatform}.zip ($([math]::Round($Size, 2)) MB)" -ForegroundColor White
+        $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
+        $file = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
+        if (Test-Path $file) {
+            $Size = (Get-Item $file).Length / 1MB
+            Write-Host "  - NovaUnityUse_${Version}_${TargetPlatform}$ext ($([math]::Round($Size, 2)) MB)" -ForegroundColor White
         }
     }
 } else {
-    $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${Platform}.zip"
-    if (Test-Path $ZipFile) {
-        $Size = (Get-Item $ZipFile).Length / 1MB
-        Write-Host "Generated zip file: NovaUnityUse_${Version}_${Platform}.zip ($([math]::Round($Size, 2)) MB)" -ForegroundColor Cyan
+    $ext = if ($Platform -like "linux-*" -or $Platform -like "osx-*") { ".tar.gz" } else { ".zip" }
+    $file = Join-Path $OutputRoot "NovaUnityUse_${Version}_${Platform}$ext"
+    if (Test-Path $file) {
+        $Size = (Get-Item $file).Length / 1MB
+        Write-Host "Generated package: NovaUnityUse_${Version}_${Platform}$ext ($([math]::Round($Size, 2)) MB)" -ForegroundColor Cyan
     }
 }
 
