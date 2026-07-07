@@ -4,6 +4,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using UnityUse.Editor;
 using UnityUse.Editor.Communication.Protocol;
+using UnityUse.Editor.Models;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Models;
 using UnityEngine;
