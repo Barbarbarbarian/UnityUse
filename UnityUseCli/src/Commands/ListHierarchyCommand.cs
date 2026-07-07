@@ -182,17 +182,17 @@ Examples:
             }
         }
 
-        // Status indicator
-        var status = active == false ? " [inactive]" : "";
-
-        // InstanceId display (only when --show-id is specified)
-        var idDisplay = showId && instanceId != 0 ? $" [id:{instanceId}]" : "";
+        // Status + InstanceId 合并为圆括号标注（与组件列表的方括号区分）
+        var infoParts = new List<string>();
+        if (showId && instanceId != 0) infoParts.Add($"id: {instanceId}");
+        if (!active) infoParts.Add("inactive");
+        var infoTag = infoParts.Count > 0 ? $" ({string.Join(", ", infoParts)})" : "";
 
         // Tree connector (root item in asset query has no prefix)
         var connector = isRoot ? "" : (isLast ? "└── " : "├── ");
 
         // Print current line
-        Console.WriteLine($"{prefix}{connector}{name}{idDisplay}{status}{compList}");
+        Console.WriteLine($"{prefix}{connector}{name}{infoTag}{compList}");
 
         // Print children or child count placeholder
         if (childCount > 0)
