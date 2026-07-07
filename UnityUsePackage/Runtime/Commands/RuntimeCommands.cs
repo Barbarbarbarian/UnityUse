@@ -30,9 +30,12 @@ namespace UnityUse.Runtime
         {
             return new PingResult
             {
+                status = "ok",
+                timestamp = DateTime.UtcNow.ToString("o"),
                 product_name = Application.productName,
                 unity_version = Application.unityVersion,
                 scene_name = SceneManager.GetActiveScene().name,
+                current_scene = SceneManager.GetActiveScene().name,
                 is_playing = Application.isPlaying,
                 is_editor = false
             };

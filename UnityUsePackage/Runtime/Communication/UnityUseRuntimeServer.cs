@@ -8,19 +8,28 @@ using UnityEngine;
 namespace UnityUse.Runtime
 {
     /// <summary>
-    /// 运行时管道服务端 MonoBehaviour。
-    /// 挂载到场景中任意 GameObject 上，在 Start 时启动命名管道监听。
-    /// CLI/MCP 可通过相同的管道协议连接打包后的 Player，执行 ping/list_hierarchy/execute_script 等命令。
+    /// 运行时管道服务端 MonoBehaviour（单例）。
+    /// 挂载到场景中任意 GameObject 上，在 Awake 时启动命名管道监听。
+    /// 跨场景持久化（DontDestroyOnLoad），重复挂载自动销毁。
+    ///
+    /// Editor 模式下默认不启动（Editor 已有 UnityUseService 处理命令），
+    /// 可通过 _startInEditor = true 强制开启（仅调试用）。
     ///
     /// 管道路径：unity_use_runtime_&lt;Application.productName&gt;
     /// </summary>
-    [DefaultExecutionOrder(-1000)] // 尽早初始化
+    [DefaultExecutionOrder(-1000)]
     public class UnityUseRuntimeServer : MonoBehaviour
     {
+        /// <summary>单例引用</summary>
+        public static UnityUseRuntimeServer Instance { get; private set; }
+
         /// <summary>是否在 Awake 时自动启动（默认 true）</summary>
         [SerializeField] private bool _autoStart = true;
 
-        /// <summary>自定义管道路径（留空则使用默认：unity_use_runtime_&lt;productName&gt;）</summary>
+        /// <summary>是否在 Editor 模式下也启动（默认 false，避免与 UnityUseService 冲突）</summary>
+        [SerializeField] private bool _startInEditor = false;
+
+        /// <summary>自定义管道路径（留空则使用默认）</summary>
         [SerializeField] private string _pipeNameOverride;
 
         private INamedPipeServer? _pipeServer;
@@ -29,7 +38,28 @@ namespace UnityUse.Runtime
 
         private void Awake()
         {
+            // 单例：重复实例自动销毁
+            if (Instance != null)
+            {
+                Debug.LogWarning("[UnityUseRuntime] Duplicate instance detected, destroying...");
+                Destroy(gameObject);
+                return;
+            }
+
+#if UNITY_EDITOR
+            // Editor 模式默认不启动，除非显式开启
+            if (!_startInEditor)
+            {
+                Debug.Log("[UnityUseRuntime] Skipping start in Editor mode (use UnityUseService instead). Set _startInEditor=true to override.");
+                Destroy(gameObject);
+                return;
+            }
+#endif
+
             if (!_autoStart) return;
+
+            Instance = this;
+            DontDestroyOnLoad(gameObject);
 
             _pipeName = string.IsNullOrEmpty(_pipeNameOverride)
                 ? $"unity_use_runtime_{SanitizePipeName(Application.productName)}"
@@ -60,6 +90,9 @@ namespace UnityUse.Runtime
         {
             _pipeServer?.Stop();
             RuntimeThreadDispatcher.ClearQueue();
+
+            if (Instance == this)
+                Instance = null;
         }
 
         /// <summary>

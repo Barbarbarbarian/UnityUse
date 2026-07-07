@@ -22,12 +22,16 @@ namespace UnityUse.Runtime.Communication.Protocol
         public string Error { get; set; }
     }
 
-    /// <summary>Ping 结果</summary>
+    /// <summary>Ping 结果（Editor/Runtime 共用）</summary>
     public class PingResult
     {
+        public string status { get; set; }
+        public string timestamp { get; set; }
         public string product_name { get; set; }
         public string unity_version { get; set; }
         public string scene_name { get; set; }
+        public string render_pipeline { get; set; }
+        public string current_scene { get; set; }
         public bool is_playing { get; set; }
         public bool is_editor { get; set; }
     }

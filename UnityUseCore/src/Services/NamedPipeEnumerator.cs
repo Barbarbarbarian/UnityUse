@@ -75,25 +75,39 @@ public static class NamedPipeEnumerator
             var tmpPath = "/tmp";
             if (!Directory.Exists(tmpPath)) return pipes;
 
-            var files = Directory.GetFiles(tmpPath, $"{PipePrefix}*");
-
-            foreach (var file in files)
+            // .NET on Linux prepends "CoreFxPipe_" to NamedPipeServerStream names
+            // So we search for both unity_use_* and CoreFxPipe_unity_use_*
+            foreach (var pattern in new[] { $"{PipePrefix}*", $"CoreFxPipe_{PipePrefix}*" })
             {
-                var pipeName = Path.GetFileName(file);
-
-                if (!string.IsNullOrEmpty(query) &&
-                    !pipeName.Contains(query, StringComparison.OrdinalIgnoreCase))
+                var files = Directory.GetFiles(tmpPath, pattern);
+                foreach (var file in files)
                 {
-                    continue;
+                    var fileName = Path.GetFileName(file);
+
+                    // Strip CoreFxPipe_ prefix — clients use the raw pipe name,
+                    // .NET adds CoreFxPipe_ internally on Linux
+                    var pipeName = fileName.StartsWith("CoreFxPipe_")
+                        ? fileName.Substring("CoreFxPipe_".Length)
+                        : fileName;
+
+                    if (!string.IsNullOrEmpty(query) &&
+                        !pipeName.Contains(query, StringComparison.OrdinalIgnoreCase) &&
+                        !fileName.Contains(query, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    var projectName = ExtractProjectName(pipeName);
+                    pipes.Add(new PipeInfo
+                    {
+                        Name = pipeName,
+                        ProjectName = projectName
+                    });
                 }
-
-                var projectName = ExtractProjectName(pipeName);
-                pipes.Add(new PipeInfo
-                {
-                    Name = pipeName,
-                    ProjectName = projectName
-                });
             }
+
+            // 去重（同一个 pipe 可能同时匹配两种 pattern）
+            pipes = pipes.DistinctBy(p => p.Name).ToList();
         }
         catch (Exception ex)
         {
