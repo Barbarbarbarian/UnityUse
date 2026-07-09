@@ -29,24 +29,43 @@ namespace UnityUse.Editor
             return Selection.activeGameObject != null;
         }
 
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)", false, -9)]
-        private static void CopyHierarchy()
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 1", false, -9)]
+        private static void CopyHierarchyDepth1() => CopyHierarchy(1);
+
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 2", false, -9)]
+        private static void CopyHierarchyDepth2() => CopyHierarchy(2);
+
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 3", false, -9)]
+        private static void CopyHierarchyDepth3() => CopyHierarchy(3);
+
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 5", false, -9)]
+        private static void CopyHierarchyDepth5() => CopyHierarchy(5);
+
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/All", false, -9)]
+        private static void CopyHierarchyAll() => CopyHierarchy(int.MaxValue);
+
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 1", true)]
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 2", true)]
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 3", true)]
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 5", true)]
+        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/All", true)]
+        private static bool ValidateCopyHierarchy()
+        {
+            return Selection.activeGameObject != null;
+        }
+
+        private static void CopyHierarchy(int depth)
         {
             var go = Selection.activeGameObject;
             if (go == null) return;
 
             var sb = new StringBuilder();
             sb.AppendLine(go.name);
-            BuildTree(go.transform, "", 3, sb, new HashSet<Transform>());
+            BuildTree(go.transform, "", depth, sb, new HashSet<Transform>());
 
             GUIUtility.systemCopyBuffer = sb.ToString().TrimEnd();
-            Debug.Log($"[UnityUse] Copied hierarchy of '{go.name}' ({CountNodes(go.transform, 3)} objects)");
-        }
-
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)", true)]
-        private static bool ValidateCopyHierarchy()
-        {
-            return Selection.activeGameObject != null;
+            var label = depth == int.MaxValue ? "all" : depth.ToString();
+            Debug.Log($"[UnityUse] Copied hierarchy of '{go.name}' (depth={label}, {CountNodes(go.transform, depth)} objects)");
         }
 
         private static void BuildTree(Transform node, string prefix, int depth, StringBuilder sb, HashSet<Transform> visited)
@@ -96,3 +115,5 @@ namespace UnityUse.Editor
             }
             return count;
         }
+	}
+}
