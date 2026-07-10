@@ -59,12 +59,32 @@ namespace UnityUse.Editor
             var go = Selection.activeGameObject;
             if (go == null) return;
 
+            var path = ScenePathUtil.GetPath(go).TrimStart('/');
             var sb = new StringBuilder();
-            sb.AppendLine(go.name);
+            sb.AppendLine($"# {path}");
+            sb.AppendLine(FormatObjectLine(go));
             BuildTree(go.transform, "", depth, sb, new HashSet<Transform>());
 
             GUIUtility.systemCopyBuffer = sb.ToString().TrimEnd();
             var label = depth == int.MaxValue ? "all" : depth.ToString();
+            Debug.Log($"[UnityUse] Copied hierarchy of '{go.name}' (depth={label}, path={path}, {CountNodes(go.transform, depth)} objects)");
+        }
+
+        private static string FormatObjectLine(GameObject go)
+        {
+            var compNames = new List<string>();
+            foreach (var comp in go.GetComponents<Component>())
+            {
+                if (comp == null) continue;
+                var n = comp.GetType().Name;
+                if (n != "Transform" && n != "RectTransform")
+                    compNames.Add(n);
+            }
+            var compTag = compNames.Count > 0 ? $" [{string.Join(", ", compNames)}]" : "";
+            var status = go.activeSelf ? "" : " (inactive)";
+            var idTag = $" (id: {go.GetInstanceID()})";
+            return $"{go.name}{idTag}{status}{compTag}";
+        }
             Debug.Log($"[UnityUse] Copied hierarchy of '{go.name}' (depth={label}, {CountNodes(go.transform, depth)} objects)");
         }
 
@@ -84,22 +104,7 @@ namespace UnityUse.Editor
                 var connector = isLast ? "└── " : "├── ";
                 var childPrefix = prefix + (isLast ? "    " : "│   ");
 
-                // 组件列表
-                var compNames = new List<string>();
-                foreach (var comp in child.GetComponents<Component>())
-                {
-                    if (comp == null) continue;
-                    var n = comp.GetType().Name;
-                    if (n != "Transform" && n != "RectTransform")
-                        compNames.Add(n);
-                }
-                var compTag = compNames.Count > 0 ? $" [{string.Join(", ", compNames)}]" : "";
-
-                // 状态标注
-                var status = child.gameObject.activeSelf ? "" : " (inactive)";
-                var idTag = $" (id: {child.gameObject.GetInstanceID()})";
-
-                sb.AppendLine($"{prefix}{connector}{child.name}{idTag}{status}{compTag}");
+                sb.AppendLine($"{prefix}{connector}{FormatObjectLine(child.gameObject)}");
 
                 BuildTree(child, childPrefix, depth - 1, sb, visited);
             }
