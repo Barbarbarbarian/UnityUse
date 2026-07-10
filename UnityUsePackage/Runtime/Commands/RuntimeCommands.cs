@@ -81,7 +81,7 @@ namespace UnityUse.Runtime
                 if (go == null)
                     return new { error = $"Object not found with instance_id: {instanceId.Value}" };
 
-                var info = BuildGameObjectInfo(go, depth, includeInactive, scriptsOnly);
+                var info = SceneHierarchy.BuildTree(go, depth, includeInactive, scriptsOnly);
                 if (info != null) children.Add(info);
             }
             else if (path == "/" || string.IsNullOrEmpty(path))
