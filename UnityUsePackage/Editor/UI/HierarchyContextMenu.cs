@@ -86,8 +86,6 @@ namespace UnityUse.Editor
             var idTag = $" (id: {go.GetInstanceID()})";
             return $"{go.name}{idTag}{status}{compTag}";
         }
-            Debug.Log($"[UnityUse] Copied hierarchy of '{go.name}' (depth={label}, {CountNodes(go.transform, depth)} objects)");
-        }
 
         private static void BuildTree(Transform node, string prefix, int depth, StringBuilder sb, HashSet<Transform> visited)
         {

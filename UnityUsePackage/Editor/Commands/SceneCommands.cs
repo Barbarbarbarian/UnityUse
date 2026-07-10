@@ -684,7 +684,6 @@ namespace UnityUse.Editor.Commands
             return false;
         }
 
-        #endregion
     }
 
     /// <summary>
