@@ -5,6 +5,9 @@ using Newtonsoft.Json;
 using UnityEngine;
 using UnityEditor;
 using UnityUse.Runtime.Models;
+using UnityUse.Runtime.Utils;
+using UnityEditor;
+using UnityUse.Runtime.Models;
 
 namespace UnityUse.Editor.Commands
 {
@@ -72,22 +75,16 @@ namespace UnityUse.Editor.Commands
 
             if (path == "/")
             {
-                result.children = ListRootObjects(depth, includeInactive, scriptsOnly);
+                result.children = SceneHierarchy.ListRootObjects(depth, includeInactive, scriptsOnly);
             }
             else
             {
                 var obj = ScenePathUtil.GetGameObject(path);
                 if (obj == null)
-                {
                     throw new Exception($"Object not found at path: {path}");
-                }
-                // 包含目标物体自身作为根节点，再递归列出子物体
-                var rootInfo = GetObjectInfo(obj, depth, true, scriptsOnly);
-                if (rootInfo != null)
-                {
-                    rootInfo.children = ListChildren(obj.transform, depth, includeInactive, scriptsOnly);
-                    result.children = new List<GameObjectInfo> { rootInfo };
-                }
+
+                var rootInfo = SceneHierarchy.BuildTree(obj, depth, includeInactive, scriptsOnly);
+                result.children = rootInfo != null ? new List<GameObjectInfo> { rootInfo } : new List<GameObjectInfo>();
             }
 
             return result;
@@ -296,113 +293,6 @@ namespace UnityUse.Editor.Commands
         }
 
 
-
-        #region Private Methods
-
-        private static List<GameObjectInfo> ListRootObjects(int depth, bool includeInactive, bool scriptsOnly = false)
-        {
-            var list = new List<GameObjectInfo>();
-
-            for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
-            {
-                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
-                if (!scene.isLoaded) continue;
-
-                foreach (var root in scene.GetRootGameObjects())
-                {
-                    if (!includeInactive && !root.activeInHierarchy) continue;
-                    var info = GetObjectInfo(root, depth, true, scriptsOnly);
-                    if (info != null) list.Add(info);
-                }
-            }
-
-            return list;
-        }
-
-        private static List<GameObjectInfo> ListChildren(Transform parent, int depth, bool includeInactive, bool scriptsOnly = false)
-        {
-            var list = new List<GameObjectInfo>();
-
-            foreach (Transform child in parent)
-            {
-                if (!includeInactive && !child.gameObject.activeInHierarchy) continue;
-                var info = GetObjectInfo(child.gameObject, depth, true, scriptsOnly);
-                if (info != null) list.Add(info);
-            }
-
-            return list;
-        }
-
-
-        private static GameObjectInfo? GetObjectInfo(GameObject obj, int remainingDepth, bool includeComponents, bool scriptsOnly = false)
-        {
-            var info = new GameObjectInfo
-            {
-                instance_id = obj.GetInstanceID(),
-                name = obj.name,
-                path = ScenePathUtil.GetPath(obj),
-                active = obj.activeInHierarchy,
-                active_self = obj.activeSelf,
-                childCount = obj.transform.childCount,
-                tag = obj.tag,
-                layer = obj.layer
-            };
-
-            if (includeComponents)
-            {
-                if (scriptsOnly)
-                {
-                    // 只枚举 MonoBehaviour 脚本
-                    foreach (var mb in obj.GetComponents<MonoBehaviour>())
-                    {
-                        if (mb == null)
-                        {
-                            info.components.Add("MISSING SCRIPT");
-                            info.componentDetails.Add(new ComponentDetail { type = "MISSING SCRIPT", enabled = null });
-                            continue;
-                        }
-                        var typeName = mb.GetType().Name;
-                        info.components.Add(typeName);
-                        info.componentDetails.Add(new ComponentDetail
-                        {
-                            type = typeName,
-                            enabled = mb.enabled
-                        });
-                    }
-                }
-                else
-                {
-                    foreach (var comp in obj.GetComponents<Component>())
-                    {
-                        if (comp == null) continue;
-                        info.components.Add(comp.GetType().Name);
-                    }
-                }
-            }
-
-            // Populate children if there's remaining depth >= 1
-            if (remainingDepth >= 1 && obj.transform.childCount > 0)
-            {
-                var children = new List<GameObjectInfo>();
-                foreach (Transform child in obj.transform)
-                {
-                    var childInfo = GetObjectInfo(child.gameObject, remainingDepth - 1, includeComponents, scriptsOnly);
-                    if (childInfo != null) children.Add(childInfo);
-                }
-                if (children.Count > 0)
-                {
-                    info.children = children;
-                }
-            }
-
-            // scriptsOnly 模式：剪枝 - 无脚本且无子物体则返回 null
-            if (scriptsOnly && info.components.Count == 0 && (info.children == null || info.children.Count == 0))
-            {
-                return null;
-            }
-
-            return info;
-        }
 
         /// <summary>
         /// 获取物体的详细信息（包含组件属性）

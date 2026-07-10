@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 using UnityUse.Runtime.Commands;
 using UnityUse.Runtime.Communication.Protocol;
 using UnityUse.Runtime.Models;
+using UnityUse.Runtime.Utils;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Models;
 using UnityEngine;
@@ -85,22 +86,10 @@ namespace UnityUse.Runtime
             }
             else if (path == "/" || string.IsNullOrEmpty(path))
             {
-                // 根层级
-                for (var i = 0; i < SceneManager.sceneCount; i++)
-                {
-                    var scene = SceneManager.GetSceneAt(i);
-                    if (!scene.isLoaded) continue;
-                    foreach (var root in scene.GetRootGameObjects())
-                    {
-                        if (!includeInactive && !root.activeInHierarchy) continue;
-                        var info = BuildGameObjectInfo(root, depth, includeInactive, scriptsOnly);
-                        if (info != null) children.Add(info);
-                    }
-                }
+                children = SceneHierarchy.ListRootObjects(depth, includeInactive, scriptsOnly);
             }
             else
             {
-                // 按路径查找
                 var go = GameObject.Find(path);
                 if (go == null)
                     return new { error = $"Object not found at path: {path}" };
@@ -108,83 +97,13 @@ namespace UnityUse.Runtime
                 if (!includeInactive && !go.activeInHierarchy)
                     return new { error = "Object is inactive" };
 
-                var info = BuildGameObjectInfo(go, depth, includeInactive, scriptsOnly);
+                var info = SceneHierarchy.BuildTree(go, depth, includeInactive, scriptsOnly);
                 if (info != null) children.Add(info);
             }
 
             return new { path, children };
         }
 
-        private static GameObjectInfo? BuildGameObjectInfo(GameObject obj, int remainingDepth, bool includeInactive, bool scriptsOnly)
-        {
-            var info = new GameObjectInfo
-            {
-                name = obj.name,
-                instance_id = obj.GetInstanceID(),
-                path = GetGameObjectPath(obj),
-                active = obj.activeInHierarchy,
-                active_self = obj.activeSelf,
-                childCount = obj.transform.childCount,
-                tag = obj.tag,
-                layer = obj.layer
-            };
-
-            // 收集组件
-            foreach (var comp in obj.GetComponents<Component>())
-            {
-                if (comp == null) { info.components.Add("MISSING SCRIPT"); continue; }
-                var typeName = comp.GetType().Name;
-                if (!scriptsOnly || typeof(MonoBehaviour).IsAssignableFrom(comp.GetType()))
-                {
-                    info.components.Add(typeName);
-                    if (scriptsOnly)
-                    {
-                        info.componentDetails.Add(new ComponentDetail
-                        {
-                            type = typeName,
-                            enabled = (comp is Behaviour b) ? b.enabled : (bool?)null
-                        });
-                    }
-                }
-            }
-
-            // 递归子物体
-            if (remainingDepth > 0 && obj.transform.childCount > 0)
-            {
-                var children = new List<GameObjectInfo>();
-                foreach (Transform child in obj.transform)
-                {
-                    if (!includeInactive && !child.gameObject.activeInHierarchy) continue;
-                    var childInfo = BuildGameObjectInfo(child.gameObject, remainingDepth - 1, includeInactive, scriptsOnly);
-                    if (childInfo != null) children.Add(childInfo);
-                }
-                if (children.Count > 0) info.children = children;
-            }
-
-            // scriptsOnly 剪枝
-            if (scriptsOnly && info.components.Count == 0 && (info.children == null || info.children.Count == 0))
-                return null;
-
-            return info;
-        }
-
-        private static string GetGameObjectPath(GameObject go)
-        {
-            if (go == null) return "";
-            var path = go.name;
-            var current = go.transform.parent;
-            while (current != null)
-            {
-                path = current.name + "/" + path;
-                current = current.parent;
-            }
-            return path;
-        }
-
-        /// <summary>
-        /// 通过 InstanceID 反查 GameObject（Runtime 无 EditorUtility.InstanceIDToObject）。
-        /// 用 FindObjectsByType 全量扫描 + GetInstanceID 比对（首次调用建立缓存）。
-        /// </summary>
         private static GameObject? FindObjectByInstanceId(int instanceId)
         {
             var allObjects = Resources.FindObjectsOfTypeAll<GameObject>();

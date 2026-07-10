@@ -3,6 +3,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 using UnityUse.Editor.Commands;
+using UnityUse.Runtime.Utils;
 
 namespace UnityUse.Editor
 {
@@ -17,7 +18,7 @@ namespace UnityUse.Editor
             var go = Selection.activeGameObject;
             if (go == null) return;
 
-            var path = ScenePathUtil.GetPath(go).TrimStart('/');
+            var path = SceneHierarchy.GetPath(go).TrimStart('/');
             var text = $"{path} (InstanceID: {go.GetInstanceID()})";
             GUIUtility.systemCopyBuffer = text;
             Debug.Log($"[UnityUse] Copied: {text}");
@@ -59,7 +60,7 @@ namespace UnityUse.Editor
             var go = Selection.activeGameObject;
             if (go == null) return;
 
-            var path = ScenePathUtil.GetPath(go).TrimStart('/');
+            var path = SceneHierarchy.GetPath(go).TrimStart('/');
             var sb = new StringBuilder();
             sb.AppendLine($"# {path}");
             sb.AppendLine(FormatObjectLine(go));
