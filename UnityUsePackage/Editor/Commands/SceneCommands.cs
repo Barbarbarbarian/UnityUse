@@ -51,12 +51,9 @@ namespace UnityUse.Editor.Commands
                     throw new Exception($"Asset not found at path: {parsed.asset_path}");
                 if (asset is not GameObject prefabGo)
                     throw new Exception($"Not a Prefab (GameObject): {asset.GetType().Name}. asset_path only supports Prefab.");
-                var rootInfo = GetObjectInfo(prefabGo, 0, true, scriptsOnly);
+                var rootInfo = SceneHierarchy.BuildTree(prefabGo, 0, true, scriptsOnly);
                 if (rootInfo != null)
-                {
-                    rootInfo.children = ListChildren(prefabGo.transform, depth, includeInactive, scriptsOnly);
                     result.children = new List<GameObjectInfo> { rootInfo };
-                }
                 return result;
             }
 
@@ -69,7 +66,8 @@ namespace UnityUse.Editor.Commands
                 if (obj is not GameObject go)
                     throw new Exception($"Not a GameObject: {obj.GetType().Name}");
                 result.path = ScenePathUtil.GetPath(go);
-                result.children = ListChildren(go.transform, depth, includeInactive, scriptsOnly);
+                var rootInfo = SceneHierarchy.BuildTree(go, depth, includeInactive, scriptsOnly);
+                result.children = rootInfo != null ? new List<GameObjectInfo> { rootInfo } : new List<GameObjectInfo>();
                 return result;
             }
 
@@ -516,7 +514,7 @@ namespace UnityUse.Editor.Commands
             // 同时满足名称和类型条件时添加结果
             if (nameMatches && hasComponent)
             {
-                results.Add(GetObjectInfo(obj, 0, false));
+                results.Add(SceneHierarchy.BuildTree(obj, 0, false, false));
                 count++;
                 if (count >= maxResults) return;
             }
