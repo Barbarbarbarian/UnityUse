@@ -81,7 +81,13 @@ namespace UnityUse.Editor.Commands
                 {
                     throw new Exception($"Object not found at path: {path}");
                 }
-                result.children = ListChildren(obj.transform, depth, includeInactive, scriptsOnly);
+                // 包含目标物体自身作为根节点，再递归列出子物体
+                var rootInfo = GetObjectInfo(obj, depth, true, scriptsOnly);
+                if (rootInfo != null)
+                {
+                    rootInfo.children = ListChildren(obj.transform, depth, includeInactive, scriptsOnly);
+                    result.children = new List<GameObjectInfo> { rootInfo };
+                }
             }
 
             return result;
