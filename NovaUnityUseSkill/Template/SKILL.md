@@ -8,10 +8,12 @@ allowed-tools: Bash(UnityUse *), Read, Write, Edit, Glob, Grep
 
 This skill helps you control Unity Editor via command line and UCMD scripts using the UnityUse CLI tool.
 
+It also supports connecting to **built/packaged Unity Players** (standalone builds) for live debugging — see "Runtime Live Debug" section below.
+
 ## Prerequisites
 
-1. Unity Editor is open with a project loaded
-2. NovaUnityMcpPackage is installed in the Unity project
+1. Unity Editor is open with a project loaded, **or** a built Player has the `UnityUseRuntimeServer` component
+2. UnityUsePackage is installed in the Unity project
 
 ## CLI Path
 
@@ -211,9 +213,15 @@ foreach (var body in bodies) {
 |-------------------|-------------|
 | `gameObject` | Context object (specified via --context) |
 | `transform` | Transform of the context object |
-| `log(msg)` / `Debug.Log(msg)` | Output log |
-| `warn(msg)` / `Debug.LogWarning(msg)` | Output warning |
-| `error(msg)` / `Debug.LogError(msg)` | Output error |
+| `print(msg)` / `log(msg)` | Output log |
+| `warn(msg)` / `error(msg)` | Output warning/error |
+| `dump()` / `dump(expr)` | Output all variables or specific expression value + code context |
+| `parseJson(json)` | Parse JSON string, returns Dictionary/List/primitives |
+| `findType("X")` | Find type by short/full name, returns FullName or null |
+| `canResolveType("X")` | Check if sandbox can resolve this type name |
+| `listTypesInAssembly("Assembly-CSharp", "Cast*")` | List types in assembly matching pattern |
+
+> **Type resolution errors**: When `GetComponent<T>()` or `new TypeName()` fails with "cannot resolve type", use `findType("X")` to get the full name, `canResolveType("X")` to check if sandbox can resolve it.
 
 ### Built-in Editor Utilities: PropUtils
 
@@ -292,9 +300,11 @@ Scripts **do NOT support** the following operations:
 
 ## Debugging Tips
 
-1. Use `log()` or `Debug.Log()` to output debug info
-2. Use `get_logs` to view Unity Console logs
-3. Check for errors with `get_logs` after script execution
+1. Use `log()` or `print()` to output debug info
+2. Use `dump()` to inspect all variables at a point in the script
+3. Use `findType("X")` / `canResolveType("X")` when type resolution fails
+4. Use `get_logs` to view Unity Console logs
+5. Check for errors with `get_logs` after script execution
 
 ## Typical Workflow
 
@@ -315,6 +325,31 @@ Scripts **do NOT support** the following operations:
 | 1 | General error (connection failed, command execution failed) |
 | 2 | Parameter error |
 | 3 | Configuration error |
+
+## Runtime Live Debug
+
+UnityUse can connect to **built/packaged Unity Players** (standalone Windows/macOS/Linux) for live debugging — not just the Unity Editor.
+
+### How to enable
+
+1. Add the `UnityUseRuntimeServer` component to any GameObject in your scene
+2. Build and run the Player
+3. Use `UnityUse scan` to discover the runtime pipe (`unity_use_runtime_<productName>`)
+4. Use `UnityUse pair` to connect
+
+### Available commands in Runtime mode
+
+| Command | Supported | Notes |
+|---------|-----------|-------|
+| `scan` / `pair` | ✅ | Same as Editor |
+| `ping` | ✅ | Returns `is_editor: false` |
+| `list_hierarchy` | ✅ | Scene hierarchy (no Prefab/asset_path) |
+| `execute_script` | ✅ | UCMD scripts |
+| `get_object` / `find_objects` | Planned | |
+| `get_logs` | Planned | |
+| `capture_screenshot` | Planned | Game view only |
+
+> **Note**: The runtime server automatically enables `Application.runInBackground` to keep the pipe responsive when the Player window loses focus.
 
 ## Full Reference
 - Script Language Reference: [references/ScriptLanguage.md](references/ScriptLanguage.md)

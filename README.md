@@ -1,6 +1,6 @@
 # NovaUnityUse
 
-让 AI Agent 通过脚本驱动 Unity 编辑器。提供 CLI 和 MCP 两种接入 AI 的方式。
+让 AI Agent 通过脚本驱动 Unity 编辑器。提供 CLI 和 MCP 两种接入 AI 的方式。同时支持连接打包后的 Unity Player 进行运行时调试。
 
 ## 为什么选择 NovaUnityUse
 
@@ -24,6 +24,7 @@ NovaUnityUse 采用"精简工具 + 脚本驱动"的设计理念。与其为每�
 ### 技术特点
 
 - **命名管道通信**：跨平台、无端口占用、基于项目名称自动发现
+- **运行时调试**：连接打包后的 Player 进行 Live Debug（挂载 `UnityUseRuntimeServer` 组件）
 - **脚本语法兼容 C#**：LLM 可直接生成，无需学习新语法
 - **内置安全检查**：沙箱执行，防止危险操作
 - **Unity 内置调试器**：在 Unity Editor 中实时调试脚本
