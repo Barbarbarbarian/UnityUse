@@ -495,6 +495,8 @@ capture_screenshot(view: "game", width: 1920, height: 1080)
 
 获取 Unity Console 日志。
 
+> **可用模式**：Editor ✅ | Runtime ✅ — Runtime 使用环形缓冲区（最近 1000 条），完整历史日志路径见 `ping` 返回的 `log_file_path`。
+
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |

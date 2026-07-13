@@ -1,0 +1,4 @@
+print("Hello from runtime test");
+var logPath = Application.consoleLogPath;
+print("Log file path: " + logPath);
+print("Done");

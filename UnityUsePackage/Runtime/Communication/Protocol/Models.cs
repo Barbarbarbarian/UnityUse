@@ -34,5 +34,6 @@ namespace UnityUse.Runtime.Communication.Protocol
         public string current_scene { get; set; }
         public bool is_playing { get; set; }
         public bool is_editor { get; set; }
+        public string log_file_path { get; set; }
     }
 }

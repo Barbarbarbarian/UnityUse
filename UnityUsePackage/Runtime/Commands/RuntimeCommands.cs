@@ -16,16 +16,42 @@ using UnityEngine.SceneManagement;
 namespace UnityUse.Runtime
 {
     /// <summary>
-    /// Runtime command handlers: ping, list_hierarchy, get_object, find_objects, execute_script.
+    /// Runtime command handlers: ping, list_hierarchy, get_object, find_objects, get_logs, execute_script.
     /// </summary>
     public static class RuntimeCommands
     {
+        // Log ring buffer
+        private static readonly List<LogEntry> _logHistory = new();
+        private static readonly object _logLock = new();
+        private static bool _logInitialized;
+
+        /// <summary>
+        /// Register log callback before any scene Awake() to ensure no logs are missed.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void AutoInitialize()
+        {
+            Initialize();
+        }
+
+        /// <summary>
+        /// Initialize log collection. Idempotent — safe to call from both
+        /// BeforeSceneLoad and Awake().
+        /// </summary>
+        public static void Initialize()
+        {
+            if (_logInitialized) return;
+            _logInitialized = true;
+            Application.logMessageReceived += OnLogMessageReceived;
+        }
+
         public static void RegisterAll(UnityUseCmdHandler handler, UnityUseRuntimeServer server)
         {
             handler.RegisterCommand("ping", _ => HandlePing());
             handler.RegisterCommand("list_hierarchy", HandleListHierarchy);
             handler.RegisterCommand("get_object", HandleGetObject);
             handler.RegisterCommand("find_objects", HandleFindObjects);
+            handler.RegisterCommand("get_logs", HandleGetLogs);
             handler.RegisterCommand("execute_script", HandleExecuteScript);
         }
 
@@ -42,7 +68,8 @@ namespace UnityUse.Runtime
                 scene_name = SceneManager.GetActiveScene().name,
                 current_scene = SceneManager.GetActiveScene().name,
                 is_playing = Application.isPlaying,
-                is_editor = false
+                is_editor = false,
+                log_file_path = Application.consoleLogPath
             };
         }
 
@@ -462,6 +489,118 @@ namespace UnityUse.Runtime
 
         #endregion
 
+        #region get_logs
+
+        private static object HandleGetLogs(string? parametersJson)
+        {
+            var count = 50;
+            var level = "all";
+            string? since = null;
+            string? filter = null;
+
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                try
+                {
+                    var parsed = JsonConvert.DeserializeObject<GetLogsParams>(parametersJson);
+                    if (parsed != null)
+                    {
+                        if (parsed.count > 0) count = Math.Min(parsed.count, 500);
+                        if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
+                        if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
+                        if (!string.IsNullOrEmpty(parsed.filter)) filter = parsed.filter;
+                    }
+                }
+                catch { }
+            }
+
+            Regex? filterRegex = null;
+            if (!string.IsNullOrEmpty(filter))
+            {
+                try
+                {
+                    filterRegex = new Regex(filter, RegexOptions.IgnoreCase);
+                }
+                catch (ArgumentException)
+                {
+                    return new { success = false, error = $"Invalid regex pattern: {filter}" };
+                }
+            }
+
+            try
+            {
+                List<LogEntry> logs;
+                lock (_logLock)
+                {
+                    logs = new List<LogEntry>();
+
+                    for (var i = _logHistory.Count - 1; i >= 0; i--)
+                    {
+                        var entry = _logHistory[i];
+
+                        // Filter by level
+                        if (level != "all" && !entry.level.Equals(level, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        // Filter by time
+                        if (!string.IsNullOrEmpty(since))
+                        {
+                            if (DateTime.TryParse(since, out var sinceTime))
+                            {
+                                if (DateTime.TryParse(entry.timestamp, out var entryTime))
+                                {
+                                    if (entryTime < sinceTime) continue;
+                                }
+                            }
+                        }
+
+                        // Filter by regex
+                        if (filterRegex != null && !filterRegex.IsMatch(entry.message ?? ""))
+                            continue;
+
+                        logs.Add(entry);
+                        if (logs.Count >= count) break;
+                    }
+
+                    logs.Reverse(); // oldest first
+                }
+
+                return new
+                {
+                    success = true,
+                    logs = logs,
+                    count = logs.Count
+                };
+            }
+            catch (Exception ex)
+            {
+                return new { success = false, error = ex.Message };
+            }
+        }
+
+        private static void OnLogMessageReceived(string condition, string stackTrace, LogType type)
+        {
+            lock (_logLock)
+            {
+                var entry = new LogEntry
+                {
+                    timestamp = DateTime.Now.ToString("o"),
+                    level = type.ToString(),
+                    message = condition
+                };
+
+                if (type == LogType.Error || type == LogType.Exception)
+                    entry.stack_trace = stackTrace;
+
+                _logHistory.Add(entry);
+
+                while (_logHistory.Count > 1000)
+                    _logHistory.RemoveAt(0);
+            }
+        }
+
+        #endregion
+
         #region execute_script
 
         private static object HandleExecuteScript(string? parametersJson)
@@ -609,6 +748,24 @@ namespace UnityUse.Runtime
             public int max_results = 100;
             public string? path;
             public int? instance_id;
+        }
+
+        [Serializable]
+        private class GetLogsParams
+        {
+            public int count = 50;
+            public string level = "all";
+            public string? filter;
+            public string? since;
+        }
+
+        [Serializable]
+        private class LogEntry
+        {
+            public string timestamp;
+            public string level;
+            public string message;
+            public string? stack_trace;
         }
 
         #endregion

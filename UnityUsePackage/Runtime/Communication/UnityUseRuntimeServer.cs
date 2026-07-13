@@ -120,6 +120,7 @@ namespace UnityUse.Runtime
 
         protected virtual void RegisterCommands(UnityUseCmdHandler handler)
         {
+            RuntimeCommands.Initialize();
             RuntimeCommands.RegisterAll(handler, this);
         }
 

@@ -342,15 +342,17 @@ UnityUse can connect to **built/packaged Unity Players** (standalone Windows/mac
 | Command | Supported | Notes |
 |---------|-----------|-------|
 | `scan` / `pair` | ✅ | Same as Editor; supports TCP via UDP beacon discovery |
-| `ping` | ✅ | Returns `is_editor: false` |
+| `ping` | ✅ | Returns `is_editor: false` + `log_file_path` (full log via `execute_script` + `File.ReadAllText`) |
 | `list_hierarchy` | ✅ | Scene hierarchy (no Prefab/asset_path) |
 | `execute_script` | ✅ | UCMD scripts |
 | `get_object` | ✅ | `scene_path` / `instance_id` supported; `asset_path` limited to Resources folder |
 | `find_objects` | ✅ | Name (substring/regex) and component type search fully supported |
-| `get_logs` | Planned | |
+| `get_logs` | ✅ | Ring buffer (last 1000 entries); supports level/filter/since/count |
 | `capture_screenshot` | Planned | Game view only |
 
 > **Note**: The runtime server automatically enables `Application.runInBackground` to keep the pipe responsive when the Player window loses focus.
+>
+> **Log file**: For full log history beyond the 1000-entry ring buffer, use `ping` to get `log_file_path`, then `execute_script` with `System.IO.File.ReadAllText(path)` or seek-based partial reads.
 
 ## Full Reference
 - Script Language Reference: [references/ScriptLanguage.md](references/ScriptLanguage.md)
