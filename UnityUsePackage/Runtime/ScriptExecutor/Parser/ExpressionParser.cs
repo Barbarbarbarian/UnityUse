@@ -452,7 +452,7 @@ namespace UnityUse.ScriptExecutor
                     {
                         Line = expr.Line,
                         Column = expr.Column,
-                        Target = null!!,
+                        Target = null!,
                         MethodName = identExpr?.Name ?? string.Empty,
                         TypeArgument = typeArg
                     };
@@ -508,7 +508,7 @@ namespace UnityUse.ScriptExecutor
                     {
                         Line = expr.Line,
                         Column = expr.Column,
-                        Target = null!!,
+                        Target = null!,
                         MethodName = identExpr?.Name ?? string.Empty
                     };
                     ((MethodCallExpression)expr).Arguments.AddRange(args);
