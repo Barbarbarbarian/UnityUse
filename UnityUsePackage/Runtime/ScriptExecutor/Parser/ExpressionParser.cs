@@ -622,7 +622,7 @@ namespace UnityUse.ScriptExecutor
                 // 尝试解析为类型转换 (Type)expr
                 if (TryParseCastExpression(out var castExpr))
                 {
-                    return castExpr;
+                    return castExpr!;
                 }
 
                 // 回退到普通括号表达式

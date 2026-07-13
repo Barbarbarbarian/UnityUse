@@ -7,7 +7,9 @@ namespace UnityUse.Test.Dummies {
 	public class DummyMonoBehaviour : MonoBehaviour, DummyInterface {
 		public string PublicField = "Public Field";
 		private string _privateField = "Private Field";
+		#pragma warning disable CS0414
 		[SerializeField] private string _privateSerializedField = "Private SerializedField";
+		#pragma warning restore CS0414
 
 		// 用于测试 TryGetProperty null sentinel 修复
 		[SerializeField] private GameObject _nullableRef;

@@ -902,13 +902,13 @@ namespace UnityUse.Editor.UI
             UpdateStepDebugState(result);
 
             // 在结果中添加运行到光标的统计信息
-            if (!result!.HasError && _stepExecutor.CurrentLine == internalTargetLine)
+            if (!result!.HasError && _stepExecutor!.CurrentLine == internalTargetLine)
             {
                 _lastResult = $"🎯 运行到光标 (行 {userTargetLine})\n" +
                               $"   执行了 {stepsExecuted} 步, 耗时 {stopwatch.Elapsed.TotalMilliseconds:F2}ms\n\n" +
                               _lastResult;
             }
-            else if (!result!.HasError && _stepExecutor.IsComplete)
+            else if (!result!.HasError && _stepExecutor!.IsComplete)
             {
                 _lastResult = $"⚠️ 执行完成但未命中目标行 {userTargetLine}\n" +
                               $"   执行了 {stepsExecuted} 步, 耗时 {stopwatch.Elapsed.TotalMilliseconds:F2}ms\n\n" +
