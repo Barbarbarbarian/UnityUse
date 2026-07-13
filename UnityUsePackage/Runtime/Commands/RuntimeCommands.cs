@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Text.RegularExpressions;
 using Newtonsoft.Json;
 using UnityUse.Runtime.Commands;
 using UnityUse.Runtime.Communication.Protocol;
@@ -14,7 +16,7 @@ using UnityEngine.SceneManagement;
 namespace UnityUse.Runtime
 {
     /// <summary>
-    /// Runtime 可用的命令处理器。注册 ping / list_hierarchy / execute_script。
+    /// Runtime command handlers: ping, list_hierarchy, get_object, find_objects, execute_script.
     /// </summary>
     public static class RuntimeCommands
     {
@@ -22,6 +24,8 @@ namespace UnityUse.Runtime
         {
             handler.RegisterCommand("ping", _ => HandlePing());
             handler.RegisterCommand("list_hierarchy", HandleListHierarchy);
+            handler.RegisterCommand("get_object", HandleGetObject);
+            handler.RegisterCommand("find_objects", HandleFindObjects);
             handler.RegisterCommand("execute_script", HandleExecuteScript);
         }
 
@@ -74,10 +78,10 @@ namespace UnityUse.Runtime
 
             var children = new List<GameObjectInfo>();
 
-            // 优先级：instance_id > path
+            // Priority: instance_id > path
             if (instanceId.HasValue)
             {
-                var go = FindObjectByInstanceId(instanceId.Value);
+                var go = SceneSearch.FindObjectByInstanceId(instanceId.Value);
                 if (go == null)
                     return new { error = $"Object not found with instance_id: {instanceId.Value}" };
 
@@ -104,15 +108,356 @@ namespace UnityUse.Runtime
             return new { path, children };
         }
 
-        private static GameObject? FindObjectByInstanceId(int instanceId)
+        #endregion
+
+        #region get_object
+
+        private static object HandleGetObject(string? parametersJson)
         {
-            var allObjects = Resources.FindObjectsOfTypeAll<GameObject>();
-            foreach (var go in allObjects)
+            if (string.IsNullOrEmpty(parametersJson))
+                return new { error = "At least one of scene_path, instance_id, or asset_path is required" };
+
+            GetObjParams parsed;
+            try
             {
-                if (go.GetInstanceID() == instanceId)
-                    return go;
+                parsed = JsonConvert.DeserializeObject<GetObjParams>(parametersJson);
+                if (parsed == null)
+                    return new { error = "Invalid parameters" };
+            }
+            catch
+            {
+                return new { error = "Invalid parameters JSON" };
+            }
+
+            // Priority: asset_path > instance_id > scene_path
+            if (!string.IsNullOrEmpty(parsed.asset_path))
+                return HandleGetObjectByAsset(parsed.asset_path);
+
+            if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
+                return HandleGetObjectById(parsed.instance_id.Value);
+
+            if (!string.IsNullOrEmpty(parsed.scene_path))
+                return HandleGetObjectByPath(parsed.scene_path);
+
+            return new { error = "No identifier provided (scene_path, instance_id, or asset_path)" };
+        }
+
+        private static object HandleGetObjectByAsset(string assetPath)
+        {
+            // In Runtime, we can only load from Resources
+            var resourcePath = ConvertToResourcePath(assetPath);
+            if (resourcePath == null)
+                return new { error = $"Asset path '{assetPath}' is outside Resources folder. Runtime only supports Resources-relative paths." };
+
+            // Try loading as GameObject first (Prefab)
+            var go = Resources.Load<GameObject>(resourcePath);
+            if (go != null)
+            {
+                var info = BuildGameObjectDetail(go);
+                info.asset_path = assetPath;
+                info.asset_type = "prefab";
+                return info;
+            }
+
+            // Try loading as ScriptableObject
+            var so = Resources.Load<ScriptableObject>(resourcePath);
+            if (so != null)
+            {
+                return BuildScriptableObjectDetail(so, assetPath);
+            }
+
+            // Try loading as any UnityEngine.Object
+            var obj = Resources.Load(resourcePath);
+            if (obj is GameObject go2)
+            {
+                var info = BuildGameObjectDetail(go2);
+                info.asset_path = assetPath;
+                info.asset_type = "prefab";
+                return info;
+            }
+            if (obj is ScriptableObject so2)
+            {
+                return BuildScriptableObjectDetail(so2, assetPath);
+            }
+
+            return new { error = $"Asset not found in Resources at path: {resourcePath}" };
+        }
+
+        private static object HandleGetObjectById(int instanceId)
+        {
+            var go = SceneSearch.FindObjectByInstanceId(instanceId);
+            if (go == null)
+                return new { error = $"Object not found with instance_id: {instanceId}" };
+
+            return BuildGameObjectDetail(go);
+        }
+
+        private static object HandleGetObjectByPath(string scenePath)
+        {
+            // Try exact path match first
+            var go = GameObject.Find(scenePath);
+            if (go == null)
+            {
+                // Fallback: search all scenes by name (last segment of path)
+                var name = scenePath.Contains('/') ? scenePath.Substring(scenePath.LastIndexOf('/') + 1) : scenePath;
+                go = FindGameObjectByName(name);
+            }
+
+            if (go == null)
+                return new { error = $"Object not found at path: {scenePath}" };
+
+            return BuildGameObjectDetail(go);
+        }
+
+        /// <summary>
+        /// Build detailed GameObjectInfo (like Editor's GetObjectDetail).
+        /// Includes component list, enabled status, and properties.
+        /// </summary>
+        private static GameObjectInfo BuildGameObjectDetail(GameObject obj)
+        {
+            var info = new GameObjectInfo
+            {
+                instance_id = obj.GetInstanceID(),
+                name = obj.name,
+                path = SceneHierarchy.GetPath(obj),
+                active = obj.activeInHierarchy,
+                active_self = obj.activeSelf,
+                childCount = obj.transform.childCount,
+                tag = obj.tag,
+                layer = obj.layer
+            };
+
+            foreach (var comp in obj.GetComponents<Component>())
+            {
+                if (comp == null)
+                {
+                    info.components.Add("Missing Script");
+                    continue;
+                }
+
+                var typeName = comp.GetType().Name;
+                info.components.Add(typeName);
+
+                var properties = RuntimeComponentPrinter.GetComponentProperties(comp);
+
+                bool? enabled = null;
+                if (comp is Behaviour behaviour)
+                {
+                    enabled = behaviour.enabled;
+                }
+
+                info.componentDetails.Add(new ComponentDetail
+                {
+                    type = typeName,
+                    enabled = enabled,
+                    properties = properties ?? string.Empty
+                });
+            }
+
+            return info;
+        }
+
+        /// <summary>
+        /// Build ScriptableObjectInfo with reflected serialized fields.
+        /// </summary>
+        private static ScriptableObjectInfo BuildScriptableObjectDetail(ScriptableObject so, string assetPath)
+        {
+            var info = new ScriptableObjectInfo
+            {
+                instance_id = so.GetInstanceID(),
+                name = so.name,
+                so_type = so.GetType().FullName,
+                asset_path = assetPath,
+                asset_type = "scriptable_object"
+            };
+
+            var type = so.GetType();
+            var fields = type.GetFields(BindingFlags.Public | BindingFlags.Instance);
+            var count = 0;
+            const int maxFields = 50;
+
+            foreach (var field in fields)
+            {
+                if (ShouldSkipSoField(field.Name)) continue;
+
+                var value = field.GetValue(so);
+                info.serialized_fields.Add(new SoField
+                {
+                    name = field.Name,
+                    type = CSharpTypeName(field.FieldType),
+                    value = FormatFieldValue(value)
+                });
+
+                count++;
+                if (count >= maxFields) break;
+            }
+
+            return info;
+        }
+
+        private static bool ShouldSkipSoField(string name)
+        {
+            if (name == "m_Script" || name == "script") return true;
+            if (name.StartsWith("m_Editor")) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Convert an asset path to a Resources-relative path (no extension).
+        /// Returns null if the path is not under a Resources folder.
+        /// </summary>
+        private static string? ConvertToResourcePath(string assetPath)
+        {
+            // Normalize separators
+            var path = assetPath.Replace('\\', '/');
+
+            // Remove extension
+            var dotIndex = path.LastIndexOf('.');
+            if (dotIndex > path.LastIndexOf('/'))
+                path = path.Substring(0, dotIndex);
+
+            // If it starts with "Assets/", find the Resources/ segment
+            const string assetsPrefix = "Assets/";
+            if (path.StartsWith(assetsPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                var relativePath = path.Substring(assetsPrefix.Length);
+                const string resourcesMarker = "Resources/";
+                var idx = relativePath.IndexOf(resourcesMarker, StringComparison.OrdinalIgnoreCase);
+                if (idx >= 0)
+                {
+                    // Strip everything up to and including "Resources/"
+                    return relativePath.Substring(idx + resourcesMarker.Length);
+                }
+                // Not under Resources folder
+                return null;
+            }
+
+            // Already a relative path (no Assets/ prefix) — use as-is
+            return path;
+        }
+
+        /// <summary>
+        /// Find a GameObject by name across all loaded scenes.
+        /// </summary>
+        private static GameObject? FindGameObjectByName(string name)
+        {
+            for (var i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var scene = SceneManager.GetSceneAt(i);
+                if (!scene.isLoaded) continue;
+
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    if (root.name == name) return root;
+
+                    // Search children recursively
+                    var found = FindInChildren(root.transform, name);
+                    if (found != null) return found;
+                }
             }
             return null;
+        }
+
+        private static GameObject? FindInChildren(Transform parent, string name)
+        {
+            foreach (Transform child in parent)
+            {
+                if (child.name == name) return child.gameObject;
+                var found = FindInChildren(child, name);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        #endregion
+
+        #region find_objects
+
+        private static object HandleFindObjects(string? parametersJson)
+        {
+            if (string.IsNullOrEmpty(parametersJson))
+                return new { error = "At least 'query' or 'type' parameter is required" };
+
+            FindParams parsed;
+            try
+            {
+                parsed = JsonConvert.DeserializeObject<FindParams>(parametersJson);
+                if (parsed == null)
+                    return new { error = "Invalid parameters" };
+            }
+            catch
+            {
+                return new { error = "Invalid parameters JSON" };
+            }
+
+            if (string.IsNullOrEmpty(parsed.query) && string.IsNullOrEmpty(parsed.type))
+                return new { error = "At least 'query' or 'type' is required" };
+
+            var maxResults = parsed.max_results > 0 ? parsed.max_results : 100;
+            var includeInactive = parsed.include_inactive;
+            var query = parsed.query ?? string.Empty;
+
+            // Compile regex if requested
+            Regex? regex = null;
+            if (parsed.use_regex && !string.IsNullOrEmpty(query))
+            {
+                try { regex = new Regex(query, RegexOptions.IgnoreCase); }
+                catch { return new { error = $"Invalid regex pattern: {query}" }; }
+            }
+
+            // Resolve component type
+            Type? componentType = null;
+            if (!string.IsNullOrEmpty(parsed.type))
+            {
+                componentType = SceneSearch.FindComponentType(parsed.type);
+                if (componentType == null)
+                    return new { error = $"Component type not found: {parsed.type}" };
+            }
+
+            var results = new List<GameObjectInfo>();
+            var count = 0;
+
+            // Determine search roots
+            if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
+            {
+                // Search from specific object by instance ID
+                var root = SceneSearch.FindObjectByInstanceId(parsed.instance_id.Value);
+                if (root == null)
+                    return new { error = $"Object not found with instance_id: {parsed.instance_id.Value}" };
+
+                SceneSearch.SearchRecursive(root, query, regex, componentType, includeInactive, maxResults, results, ref count);
+            }
+            else if (!string.IsNullOrEmpty(parsed.path))
+            {
+                // Search from specific path
+                var root = GameObject.Find(parsed.path);
+                if (root == null)
+                    return new { error = $"Object not found at path: {parsed.path}" };
+
+                SceneSearch.SearchRecursive(root, query, regex, componentType, includeInactive, maxResults, results, ref count);
+            }
+            else
+            {
+                // Search all loaded scenes
+                for (var i = 0; i < SceneManager.sceneCount && count < maxResults; i++)
+                {
+                    var scene = SceneManager.GetSceneAt(i);
+                    if (!scene.isLoaded) continue;
+
+                    foreach (var root in scene.GetRootGameObjects())
+                    {
+                        SceneSearch.SearchRecursive(root, query, regex, componentType, includeInactive, maxResults, results, ref count);
+                        if (count >= maxResults) break;
+                    }
+                }
+            }
+
+            return new
+            {
+                query = query,
+                results = results,
+                count = results.Count
+            };
         }
 
         #endregion
@@ -146,12 +491,10 @@ namespace UnityUse.Runtime
 
             if (!string.IsNullOrEmpty(code))
             {
-                // 直接执行代码字符串
                 result = ScriptRunner.DoString(code, args, contextObjectPath);
             }
             else if (!string.IsNullOrEmpty(scriptPath))
             {
-                // 从文件执行
                 result = ScriptRunner.DoFile(scriptPath, args, contextObjectPath);
             }
             else
@@ -170,6 +513,58 @@ namespace UnityUse.Runtime
                     message = result.error.message,
                     variable_dump = result.error.variable_dump
                 } : null
+            };
+        }
+
+        #endregion
+
+        #region Helpers
+
+        /// <summary>
+        /// Format a C# type name for display (handles generics and arrays).
+        /// </summary>
+        private static string CSharpTypeName(Type type)
+        {
+            if (type.IsGenericType)
+            {
+                var name = type.Name.Split('`')[0];
+                var genArgs = type.GetGenericArguments();
+                return $"{name}<{string.Join(", ", genArgs.Select(CSharpTypeName))}>";
+            }
+            if (type.IsArray)
+            {
+                var elementType = type.GetElementType();
+                return elementType != null ? $"{CSharpTypeName(elementType)}[]" : "Array";
+            }
+            return type.Name;
+        }
+
+        /// <summary>
+        /// Format a reflected field value to a readable string.
+        /// </summary>
+        private static string FormatFieldValue(object? value)
+        {
+            if (value == null) return "null";
+
+            return value switch
+            {
+                bool b => b ? "true" : "false",
+                int i => i.ToString(),
+                long l => l.ToString(),
+                float f => f.ToString("F2"),
+                double d => d.ToString("F2"),
+                string s => s,
+                Color c => c.ToString(),
+                Vector2 v2 => v2.ToString(),
+                Vector3 v3 => v3.ToString(),
+                Vector4 v4 => v4.ToString(),
+                Vector2Int v2i => v2i.ToString(),
+                Vector3Int v3i => v3i.ToString(),
+                Quaternion q => q.ToString(),
+                Rect r => r.ToString(),
+                Bounds b => b.ToString(),
+                UnityEngine.Object obj => $"{obj.name} ({obj.GetType().Name})",
+                _ => value.ToString() ?? "?"
             };
         }
 
@@ -194,6 +589,26 @@ namespace UnityUse.Runtime
             public string? context_object_path;
             public Dictionary<string, object>? args;
             public string? code;
+        }
+
+        [Serializable]
+        private class GetObjParams
+        {
+            public string? scene_path;
+            public int? instance_id;
+            public string? asset_path;
+        }
+
+        [Serializable]
+        private class FindParams
+        {
+            public string query = string.Empty;
+            public bool use_regex;
+            public string? type;
+            public bool include_inactive = true;
+            public int max_results = 100;
+            public string? path;
+            public int? instance_id;
         }
 
         #endregion

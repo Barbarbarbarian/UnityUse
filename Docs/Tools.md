@@ -123,6 +123,8 @@ pair(pipe_name: "unity_use_myproject")
 
 列举指定层级下的场景物体。支持已加载场景和 Prefab 资产。
 
+> **可用模式**：Editor ✅ | Runtime ✅ — Runtime 中 `asset_path` 不可用（无 AssetDatabase）。
+
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |
@@ -197,6 +199,8 @@ list_hierarchy(path: "Canvas", scripts_only: true)
 ### get_object
 
 获取 GameObject 的详细属性。支持场景中的物体和项目中的 Prefab。
+
+> **可用模式**：Editor ✅ | Runtime ✅ — Runtime 中 `asset_path` 仅支持 Resources 目录内的资产，不含 Prefab GUID 信息。
 
 #### 参数
 
@@ -283,6 +287,8 @@ get_object(asset_path: "Assets/Prefabs/Player.prefab")
 ### find_objects
 
 搜索场景物体，支持按名称搜索（子串匹配或正则表达式）和按组件类型过滤。
+
+> **可用模式**：Editor ✅ | Runtime ✅ — 行为完全一致。
 
 #### 参数
 

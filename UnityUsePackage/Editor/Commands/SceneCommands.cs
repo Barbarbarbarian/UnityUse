@@ -193,7 +193,7 @@ namespace UnityUse.Editor.Commands
             System.Type? componentType = null;
             if (!string.IsNullOrEmpty(typeFilter))
             {
-                componentType = FindComponentType(typeFilter);
+                componentType = SceneSearch.FindComponentType(typeFilter);
                 if (componentType == null)
                 {
                     throw new Exception($"Type not found: {typeFilter}");
@@ -238,7 +238,7 @@ namespace UnityUse.Editor.Commands
 
             if (rootObj != null)
             {
-                SearchRecursive(rootObj, query, regex, componentType, includeInactive, ref count, maxResults, results);
+                SceneSearch.SearchRecursive(rootObj, query, regex, componentType, includeInactive, maxResults, results, ref count);
             }
             else
             {
@@ -250,7 +250,7 @@ namespace UnityUse.Editor.Commands
 
                     foreach (var root in scene.GetRootGameObjects())
                     {
-                        SearchRecursive(root, query, regex, componentType, includeInactive, ref count, maxResults, results);
+                        SceneSearch.SearchRecursive(root, query, regex, componentType, includeInactive, maxResults, results, ref count);
                         if (count >= maxResults) break;
                     }
                     if (count >= maxResults) break;
@@ -258,36 +258,6 @@ namespace UnityUse.Editor.Commands
             }
 
             return new FindResult { query = query, results = results, count = results.Count };
-        }
-
-        /// <summary>
-        /// 查找组件类型（支持简单名称和完整名称）
-        /// </summary>
-        private static System.Type? FindComponentType(string typeName)
-        {
-            // 1. 先尝试完整名称（包含命名空间）
-            var type = System.Type.GetType(typeName);
-            if (type != null) return type;
-
-            // 2. 遍历所有已加载程序集，按简单名称查找
-            foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
-            {
-                try
-                {
-                    type = asm.GetTypes().FirstOrDefault(t =>
-                        t.Name == typeName ||  // 简单名称匹配
-                        t.FullName == typeName // 完整名称匹配
-                    );
-                    if (type != null) return type;
-                }
-                catch (System.Reflection.ReflectionTypeLoadException)
-                {
-                    // 某些程序集可能无法加载所有类型，跳过
-                    continue;
-                }
-            }
-
-            return null;
         }
 
 
@@ -485,45 +455,6 @@ namespace UnityUse.Editor.Commands
                     return $"[{prop.arraySize} elements]";
                 default:
                     return prop.propertyType.ToString();
-            }
-        }
-
-        private static void SearchRecursive(GameObject obj, string query, System.Text.RegularExpressions.Regex? regex, System.Type? componentType, bool includeInactive, ref int count, int maxResults, List<GameObjectInfo> results)
-        {
-            if (count >= maxResults) return;
-
-            if (!includeInactive && !obj.activeInHierarchy) return;
-
-            // 检查类型过滤
-            bool hasComponent = componentType == null || obj.GetComponent(componentType) != null;
-
-            // 检查名称匹配
-            bool nameMatches = string.IsNullOrEmpty(query);
-            if (!nameMatches)
-            {
-                if (regex != null)
-                {
-                    nameMatches = regex.IsMatch(obj.name);
-                }
-                else
-                {
-                    nameMatches = obj.name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-                }
-            }
-
-            // 同时满足名称和类型条件时添加结果
-            if (nameMatches && hasComponent)
-            {
-                results.Add(SceneHierarchy.BuildTree(obj, 0, false, false));
-                count++;
-                if (count >= maxResults) return;
-            }
-
-            // 递归搜索子物体
-            foreach (Transform child in obj.transform)
-            {
-                SearchRecursive(child.gameObject, query, regex, componentType, includeInactive, ref count, maxResults, results);
-                if (count >= maxResults) return;
             }
         }
 

@@ -95,7 +95,20 @@ namespace UnityUse.Runtime.Utils
                 foreach (var comp in obj.GetComponents<Component>())
                 {
                     if (comp == null) continue;
-                    info.components.Add(comp.GetType().Name);
+                    var typeName = comp.GetType().Name;
+                    info.components.Add(typeName);
+
+                    // Populate componentDetails with type + enabled (properties left empty for later fill)
+                    bool? enabled = null;
+                    if (comp is Behaviour behaviour)
+                    {
+                        enabled = behaviour.enabled;
+                    }
+                    info.componentDetails.Add(new ComponentDetail
+                    {
+                        type = typeName,
+                        enabled = enabled
+                    });
                 }
             }
 

@@ -334,18 +334,19 @@ UnityUse can connect to **built/packaged Unity Players** (standalone Windows/mac
 
 1. Add the `UnityUseRuntimeServer` component to any GameObject in your scene
 2. Build and run the Player
-3. Use `UnityUse scan` to discover the runtime pipe (`unity_use_runtime_<productName>`)
-4. Use `UnityUse pair` to connect
+3. Use `UnityUse scan` to discover the runtime instance (NamedPipe locally, or UDP beacon on LAN)
+4. Use `UnityUse pair` to connect (auto-detects NamedPipe vs TCP)
 
 ### Available commands in Runtime mode
 
 | Command | Supported | Notes |
 |---------|-----------|-------|
-| `scan` / `pair` | ✅ | Same as Editor |
+| `scan` / `pair` | ✅ | Same as Editor; supports TCP via UDP beacon discovery |
 | `ping` | ✅ | Returns `is_editor: false` |
 | `list_hierarchy` | ✅ | Scene hierarchy (no Prefab/asset_path) |
 | `execute_script` | ✅ | UCMD scripts |
-| `get_object` / `find_objects` | Planned | |
+| `get_object` | ✅ | `scene_path` / `instance_id` supported; `asset_path` limited to Resources folder |
+| `find_objects` | ✅ | Name (substring/regex) and component type search fully supported |
 | `get_logs` | Planned | |
 | `capture_screenshot` | Planned | Game view only |
 
