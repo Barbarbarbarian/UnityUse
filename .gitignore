@@ -31,3 +31,9 @@ Publish/
 # IDE config
 .vscode/
 *.DotSettings.user
+
+# Test projects
+MockPlayerTest/
+
+# ZCode plan files
+.zcode/
