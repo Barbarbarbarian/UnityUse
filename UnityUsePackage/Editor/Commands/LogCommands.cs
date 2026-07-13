@@ -161,9 +161,9 @@ namespace UnityUse.Editor.Commands {
 
 		[Serializable]
 		public class LogEntry {
-			public string timestamp;
-			public string level;
-			public string message;
+			public string timestamp = null!;
+			public string level = null!;
+			public string message = null!;
 			public string? stack_trace;
 		}
 

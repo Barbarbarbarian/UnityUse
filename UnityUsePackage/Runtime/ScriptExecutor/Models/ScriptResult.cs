@@ -13,7 +13,7 @@ namespace UnityUse.ScriptExecutor.Models
         /// <summary>
         /// 解析后的 AST 程序
         /// </summary>
-        public Program Program { get; set; }
+        public Program Program { get; set; } = null!;
 
         /// <summary>
         /// 解析错误列表
@@ -58,7 +58,7 @@ namespace UnityUse.ScriptExecutor.Models
         /// <summary>
         /// 错误消息
         /// </summary>
-        public string message;
+        public string message = null!;
 
         public override string ToString()
         {
@@ -102,7 +102,7 @@ namespace UnityUse.ScriptExecutor.Models
             return new ScriptResult { success = false, error = error, total_execution_time_ms = executionTimeMs };
         }
 
-        public static ScriptResult Fail(int line, int column, string message, string code = null, string stackTrace = null, string variableDump = null, double executionTimeMs = 0)
+        public static ScriptResult Fail(int line, int column, string message, string? code = null, string? stackTrace = null, string? variableDump = null, double executionTimeMs = 0)
         {
             return new ScriptResult
             {
@@ -130,7 +130,7 @@ namespace UnityUse.ScriptExecutor.Models
         /// <summary>
         /// 结果消息
         /// </summary>
-        public string message;
+        public string message = null!;
 
         /// <summary>
         /// 创建/修改的对象列表
@@ -145,7 +145,7 @@ namespace UnityUse.ScriptExecutor.Models
         /// <summary>
         /// 返回值（最后一个表达式的值）
         /// </summary>
-        public object return_value;
+        public object return_value = null!;
 
         /// <summary>
         /// 总执行时间（毫秒）
@@ -169,8 +169,8 @@ namespace UnityUse.ScriptExecutor.Models
     [Serializable]
     public class ScriptObjectInfo
     {
-        public string name;
-        public string path;
+        public string name = null!;
+        public string path = null!;
         public int instance_id;
     }
 
@@ -193,27 +193,27 @@ namespace UnityUse.ScriptExecutor.Models
         /// <summary>
         /// 错误消息
         /// </summary>
-        public string message;
+        public string message = null!;
 
         /// <summary>
         /// 相关代码片段
         /// </summary>
-        public string code;
+        public string code = null!;
 
         /// <summary>
         /// 错误阶段（lexer, parser, executor）
         /// </summary>
-        public string phase;
+        public string phase = null!;
 
         /// <summary>
         /// 调用栈（运行时错误时可用）
         /// </summary>
-        public string stack_trace;
+        public string stack_trace = null!;
 
         /// <summary>
         /// 错误发生时的变量 dump（运行时错误时可用）
         /// </summary>
-        public string variable_dump;
+        public string variable_dump = null!;
     }
 
     /// <summary>
@@ -253,6 +253,6 @@ namespace UnityUse.ScriptExecutor.Models
         /// <summary>
         /// 语句描述
         /// </summary>
-        public string statement;
+        public string statement = null!;
     }
 }

@@ -15,10 +15,10 @@ namespace UnityUse.Editor.UI
     /// </summary>
     public class ScriptMetadata
     {
-        public string name;
-        public string description;
-        public string category;
-        public string returns;
+        public string name = null!;
+        public string description = null!;
+        public string category = null!;
+        public string returns = null!;
         public List<ScriptParameter> parameters = new();
     }
 
@@ -27,10 +27,10 @@ namespace UnityUse.Editor.UI
     /// </summary>
     public class ScriptParameter
     {
-        public string name;
-        public string type;
-        public string defaultValue;
-        public string description;
+        public string name = null!;
+        public string type = null!;
+        public string defaultValue = null!;
+        public string description = null!;
     }
 
     /// <summary>
@@ -53,18 +53,18 @@ namespace UnityUse.Editor.UI
         private string _currentFilePath = "";
 
         // 元数据
-        private ScriptMetadata _metadata;
+        private ScriptMetadata _metadata = null!;
         private Dictionary<string, string> _paramValues = new();
         private bool _showMetadata = true;
         private bool _showParameters = true;
 
         // 单步调试
-        private SteppableExecutor _stepExecutor;
+        private SteppableExecutor _stepExecutor = null!;
         private bool _isStepDebugging;
         private int _currentDebugLine;
         private int _debugLineOffset;  // 注入代码产生的行号偏移
         private string _runToLineInput = "1";  // 用户输入的目标行号
-        private VariableSnapshot _lastVariableSnapshot;
+        private VariableSnapshot _lastVariableSnapshot = null!;
         private bool _showVariables = true;
         private Vector2 _variableScrollPosition;
 
@@ -673,7 +673,7 @@ namespace UnityUse.Editor.UI
         private class ValidationResult
         {
             public bool IsValid;
-            public string Error;
+            public string Error = null!;
         }
 
         private void SaveScript()

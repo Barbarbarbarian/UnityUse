@@ -15,7 +15,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 受保护的执行上下文
         /// </summary>
-        protected ExecutionContext _context;
+        protected ExecutionContext _context = null!;
 
         /// <summary>
         /// 获取语句执行委托（由子类提供具体的语句执行逻辑）
@@ -61,7 +61,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 上下文初始化回调（用于外部注入配置）
         /// </summary>
-        public static Action<ExecutionContext> OnContextInitialized;
+        public static Action<ExecutionContext>? OnContextInitialized;
 
         #endregion
 

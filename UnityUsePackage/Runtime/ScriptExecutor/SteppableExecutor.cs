@@ -128,21 +128,21 @@ namespace UnityUse.ScriptExecutor
         private class ExecutionFrame
         {
             public FrameType Type;
-            public List<Statement> Statements;
+            public List<Statement> Statements = null!;
             public int CurrentIndex;
 
             // For 循环专用
-            public ForStatement ForStmt;
+            public ForStatement ForStmt = null!;
             public ForLoopPhase ForPhase;
 
             // While 循环专用
-            public WhileStatement WhileStmt;
+            public WhileStatement WhileStmt = null!;
             public WhileLoopPhase WhilePhase;
 
             // ForEach 循环专用
-            public ForEachStatement ForEachStmt;
+            public ForEachStatement ForEachStmt = null!;
             public ForEachLoopPhase ForEachPhase;
-            public IEnumerator Enumerator;
+            public IEnumerator Enumerator = null!;
 
             // If 专用
             public bool IsElseBranch;
@@ -151,9 +151,9 @@ namespace UnityUse.ScriptExecutor
             public bool IsNewFrame = true;
         }
 
-        private Program _program;
-        private Stack<ExecutionFrame> _frameStack;
-        private string[] _sourceLines;
+        private Program _program = null!;
+        private Stack<ExecutionFrame> _frameStack = null!;
+        private string[] _sourceLines = null!;
 
         /// <summary>
         /// 总语句数
@@ -267,7 +267,7 @@ namespace UnityUse.ScriptExecutor
 
                 return true;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 return false;
             }

@@ -21,7 +21,7 @@ namespace UnityUse.Runtime
     public class UnityUseRuntimeServer : MonoBehaviour
     {
         /// <summary>单例引用</summary>
-        public static UnityUseRuntimeServer Instance { get; private set; }
+        public static UnityUseRuntimeServer? Instance { get; private set; }
 
         /// <summary>是否在 Awake 时自动启动（默认 true）</summary>
         [SerializeField] private bool _autoStart = true;
@@ -30,7 +30,7 @@ namespace UnityUse.Runtime
         [SerializeField] private bool _startInEditor = false;
 
         /// <summary>自定义管道路径（留空则使用默认）</summary>
-        [SerializeField] private string _pipeNameOverride;
+        [SerializeField] private string _pipeNameOverride = null!;
 
         /// <summary>TCP 端口（0=禁用 TCP，>0=监听该端口供局域网远程连接）</summary>
         [SerializeField] private int _tcpPort = 62211;
