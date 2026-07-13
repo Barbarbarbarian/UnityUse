@@ -43,7 +43,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 初始化执行上下文
         /// </summary>
-        protected void InitializeContext(string contextObjectPath)
+        protected void InitializeContext(string? contextObjectPath)
         {
             _context = new ExecutionContext
             {

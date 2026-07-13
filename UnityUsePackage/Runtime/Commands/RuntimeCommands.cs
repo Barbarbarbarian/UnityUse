@@ -147,7 +147,7 @@ namespace UnityUse.Runtime
             if (string.IsNullOrEmpty(parametersJson))
                 return new { error = "At least one of scene_path, instance_id, or asset_path is required" };
 
-            GetObjParams parsed;
+            GetObjParams? parsed;
             try
             {
                 parsed = JsonConvert.DeserializeObject<GetObjParams>(parametersJson);
@@ -408,7 +408,7 @@ namespace UnityUse.Runtime
             if (string.IsNullOrEmpty(parametersJson))
                 return new { error = "At least 'query' or 'type' parameter is required" };
 
-            FindParams parsed;
+            FindParams? parsed;
             try
             {
                 parsed = JsonConvert.DeserializeObject<FindParams>(parametersJson);

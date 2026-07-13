@@ -29,7 +29,7 @@ namespace UnityUse.Editor.Commands
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
-                parsed = JsonConvert.DeserializeObject<LhParams>(parametersJson);
+                parsed = JsonConvert.DeserializeObject<LhParams>(parametersJson!);
                 if (parsed != null)
                 {
                     if (!string.IsNullOrEmpty(parsed.path)) path = parsed.path;
@@ -76,7 +76,7 @@ namespace UnityUse.Editor.Commands
             }
             else
             {
-                var obj = ScenePathUtil.GetGameObject(path);
+                var obj = ScenePathUtil.GetGameObject(path!);
                 if (obj == null)
                     throw new Exception($"Object not found at path: {path}");
 
@@ -97,7 +97,7 @@ namespace UnityUse.Editor.Commands
                 throw new Exception("scene_path, instance_id, or asset_path is required");
             }
 
-            var parsed = JsonConvert.DeserializeObject<GetObjParams>(parametersJson);
+            var parsed = JsonConvert.DeserializeObject<GetObjParams>(parametersJson!);
             if (parsed == null)
             {
                 throw new Exception("Invalid parameters");
@@ -169,7 +169,7 @@ namespace UnityUse.Editor.Commands
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
-                var parsed = JsonConvert.DeserializeObject<FindParams>(parametersJson);
+                var parsed = JsonConvert.DeserializeObject<FindParams>(parametersJson!);
                 if (parsed != null)
                 {
                     query = parsed.query ?? "";
@@ -192,7 +192,7 @@ namespace UnityUse.Editor.Commands
             System.Type? componentType = null;
             if (!string.IsNullOrEmpty(typeFilter))
             {
-                componentType = SceneSearch.FindComponentType(typeFilter);
+                componentType = SceneSearch.FindComponentType(typeFilter!);
                 if (componentType == null)
                 {
                     throw new Exception($"Type not found: {typeFilter}");
@@ -467,7 +467,7 @@ namespace UnityUse.Editor.Commands
                 throw new Exception("target_path or target_instance_id is required");
             }
 
-            var parsed = JsonConvert.DeserializeObject<XrefParams>(parametersJson);
+            var parsed = JsonConvert.DeserializeObject<XrefParams>(parametersJson!);
             if (parsed == null)
             {
                 throw new Exception("Invalid parameters");

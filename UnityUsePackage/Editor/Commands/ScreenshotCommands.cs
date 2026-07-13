@@ -30,7 +30,7 @@ namespace UnityUse.Editor.Commands
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
-                var parsed = JsonConvert.DeserializeObject<ScreenshotParams>(parametersJson);
+                var parsed = JsonConvert.DeserializeObject<ScreenshotParams>(parametersJson!);
                 if (parsed != null)
                 {
                     targetPath = parsed.target_path;
@@ -306,7 +306,7 @@ namespace UnityUse.Editor.Commands
             // 使用路径查找
             if (!string.IsNullOrEmpty(path))
             {
-                return ScenePathUtil.GetGameObject(path);
+                return ScenePathUtil.GetGameObject(path!);
             }
 
             return null;

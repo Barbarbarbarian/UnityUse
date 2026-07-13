@@ -32,7 +32,7 @@ namespace UnityUse.ScriptExecutor
             {
                 try
                 {
-                    var jObj = JObject.Parse(parametersJson);
+                    var jObj = JObject.Parse(parametersJson!);
 
                     // 提取基本字段
                     contextObjectPath = jObj["context_object_path"]?.ToString();
@@ -69,7 +69,7 @@ namespace UnityUse.ScriptExecutor
             string script;
             try
             {
-                resolvedScriptPath = ResolveScriptPath(scriptPath);
+                resolvedScriptPath = ResolveScriptPath(scriptPath!);
                 script = LoadScriptFromFile(scriptPath);
             }
             catch (Exception ex)
@@ -288,7 +288,7 @@ namespace UnityUse.ScriptExecutor
         private static string LoadScriptFromFile(string scriptPath)
         {
             // 支持多种路径格式
-            string fullPath = ResolveScriptPath(scriptPath);
+            string fullPath = ResolveScriptPath(scriptPath!);
 
             if (!File.Exists(fullPath))
             {

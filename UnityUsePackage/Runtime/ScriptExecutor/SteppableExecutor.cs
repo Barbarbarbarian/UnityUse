@@ -198,7 +198,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 即将执行的语句描述（用于调试器显示）
         /// </summary>
-        public string PendingStatementDescription
+        public string? PendingStatementDescription
         {
             get
             {
@@ -216,7 +216,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 初始化单步执行器
         /// </summary>
-        public bool Initialize(string scriptContent, string contextObjectPath = null)
+        public bool Initialize(string scriptContent, string? contextObjectPath = null)
         {
             try
             {
@@ -365,7 +365,7 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public StepResult RunToCompletion()
         {
-            StepResult result = null;
+            StepResult? result = null;
 
             while (!IsComplete)
             {
@@ -424,7 +424,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 执行单步操作
         /// </summary>
-        private string ExecuteStep()
+        private string? ExecuteStep()
         {
             if (_frameStack.Count == 0)
                 return null;
@@ -451,7 +451,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 执行普通帧的单步（Program, Block, IfBranch）
         /// </summary>
-        private string ExecuteNormalStep(ExecutionFrame frame)
+        private string? ExecuteNormalStep(ExecutionFrame frame)
         {
             if (frame.CurrentIndex >= frame.Statements.Count)
             {
@@ -499,7 +499,7 @@ namespace UnityUse.ScriptExecutor
                     // 评估条件，决定进入哪个分支
                     var condition = EvaluateExpression(ifStmt.Condition);
                     var isTrue = IsTruthy(condition);
-                    Statement branch = isTrue ? ifStmt.ThenBranch : ifStmt.ElseBranch;
+                    Statement? branch = isTrue ? ifStmt.ThenBranch : ifStmt.ElseBranch;
 
                     if (branch != null)
                     {
