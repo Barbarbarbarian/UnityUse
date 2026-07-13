@@ -9,7 +9,7 @@
 
     // 1
     nodes.Add(("LiteralExpression",
-        new[]{"object Value","LiteralType Type"}, new string[0], new int[0]));
+        new[]{"object Value","LiteralType Type"}, new[]{"Value"}, new int[0]));
     // 2
     nodes.Add(("IdentifierExpression",
         new[]{"string Name","string TypeArgument"}, new[]{"TypeArgument"}, new int[0]));

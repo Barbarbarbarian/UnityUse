@@ -923,7 +923,7 @@ namespace UnityUse.ScriptExecutor
 
             // 解析大小表达式（可以是变量、常量或表达式）
             // 如果下一个是 ]，则为隐式大小（必须有初始化器）
-            Expression sizeExpr = null;
+            Expression? sizeExpr = null;
             if (!Check(TokenType.RightBracket))
             {
                 sizeExpr = ParseExpression();
@@ -937,7 +937,7 @@ namespace UnityUse.ScriptExecutor
             }
 
             // 检查是否有初始化器 { ... }
-            List<Expression> initializers = null;
+            List<Expression>? initializers = null;
             if (Match(TokenType.LeftBrace))
             {
                 initializers = new List<Expression>();
@@ -1008,7 +1008,7 @@ namespace UnityUse.ScriptExecutor
         /// 4. 如果都满足，则为类型转换；否则为括号表达式
         /// </para>
         /// </summary>
-        private bool TryParseCastExpression(out CastExpression castExpr)
+        private bool TryParseCastExpression(out CastExpression? castExpr)
         {
             castExpr = null;
             // 必须在任何检查之前保存位置，以便在早期返回时恢复

@@ -31,7 +31,6 @@ namespace UnityUse.Editor.UI
         private int _maxLoopCount;
         private int _maxObjectCreateCount;
         private int _slowStatementThresholdMs;
-        private bool _settingsLoaded;
 
         // 样式
         private GUIStyle? _statusLabelStyle;
@@ -71,7 +70,6 @@ namespace UnityUse.Editor.UI
             _maxLoopCount = ExecutorSettings.MaxLoopCount;
             _maxObjectCreateCount = ExecutorSettings.MaxObjectCreateCount;
             _slowStatementThresholdMs = ExecutorSettings.SlowStatementThresholdMs;
-            _settingsLoaded = true;
         }
 
         private void SaveSettings()

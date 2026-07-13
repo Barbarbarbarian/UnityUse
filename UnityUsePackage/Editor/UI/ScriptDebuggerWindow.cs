@@ -65,7 +65,6 @@ namespace UnityUse.Editor.UI
         private int _debugLineOffset;  // 注入代码产生的行号偏移
         private string _runToLineInput = "1";  // 用户输入的目标行号
         private VariableSnapshot? _lastVariableSnapshot;
-        private bool _showVariables = true;
         private Vector2 _variableScrollPosition;
 
         // 样式

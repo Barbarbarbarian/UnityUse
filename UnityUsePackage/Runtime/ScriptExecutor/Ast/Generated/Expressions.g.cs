@@ -13,7 +13,7 @@ namespace UnityUse.ScriptExecutor.Ast
 {
     public class LiteralExpression : Expression
     {
-        public object Value { get; set; } = null!;
+        public object? Value { get; set; }
         public LiteralType Type { get; set; }
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
