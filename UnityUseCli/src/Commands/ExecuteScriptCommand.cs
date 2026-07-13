@@ -196,34 +196,49 @@ Examples:
                 {
                     Console.WriteLine("Script execution failed.");
 
-                    // Print errors
-                    if (result.TryGetProperty("errors", out var errors) &&
-                        errors.ValueKind == JsonValueKind.Array)
+                    // Print errors (supports both "errors" array and "error" singular object)
+                    List<JsonElement> errorList = new();
+                    if (result.TryGetProperty("errors", out var errorsElem) &&
+                        errorsElem.ValueKind == JsonValueKind.Array)
                     {
-                        var errorList = errors.EnumerateArray().ToList();
-                        if (errorList.Count > 0)
-                        {
-                            Console.WriteLine("\nErrors:");
-                            foreach (var error in errorList)
-                            {
-                                var line = GetIntProperty(error, "line");
-                                var column = GetIntProperty(error, "column");
-                                var message = GetStringProperty(error, "message") ?? "Unknown error";
-                                var stackTrace = GetStringProperty(error, "stackTrace");
+                        errorList = errorsElem.EnumerateArray().ToList();
+                    }
+                    else if (result.TryGetProperty("error", out var errorElem) &&
+                             errorElem.ValueKind == JsonValueKind.Object)
+                    {
+                        errorList.Add(errorElem);
+                    }
 
-                                Console.WriteLine($"  Line {line}, Column {column}: {message}");
-                                if (!string.IsNullOrEmpty(stackTrace))
+                    if (errorList.Count > 0)
+                    {
+                        Console.WriteLine("\nErrors:");
+                        foreach (var errorItem in errorList)
+                        {
+                            var line = GetIntProperty(errorItem, "line");
+                            var column = GetIntProperty(errorItem, "column");
+                            var message = GetStringProperty(errorItem, "message") ?? "Unknown error";
+                            var stackTrace = GetStringProperty(errorItem, "stack_trace") ?? GetStringProperty(errorItem, "stackTrace");
+                            var code = GetStringProperty(errorItem, "code");
+
+                            var location = line > 0 ? $"Line {line}" : "";
+                            if (column > 0) location += $", Column {column}";
+                            if (!string.IsNullOrEmpty(location))
+                                Console.WriteLine($"  {location}: {message}");
+                            else
+                                Console.WriteLine($"  {message}");
+
+                            if (!string.IsNullOrEmpty(code))
+                                Console.WriteLine($"    Code: {code}");
+                            if (!string.IsNullOrEmpty(stackTrace))
+                                Console.WriteLine($"    {stackTrace}");
+
+                            var variableDump = GetStringProperty(errorItem, "variable_dump");
+                            if (!string.IsNullOrEmpty(variableDump))
+                            {
+                                Console.WriteLine($"    Variables:");
+                                foreach (var dumpLine in variableDump.Split('\n'))
                                 {
-                                    Console.WriteLine($"    {stackTrace}");
-                                }
-                                var variableDump = GetStringProperty(error, "variable_dump");
-                                if (!string.IsNullOrEmpty(variableDump))
-                                {
-                                    Console.WriteLine($"    Variables:");
-                                    foreach (var dumpLine in variableDump.Split('\n'))
-                                    {
-                                        Console.WriteLine($"      {dumpLine.TrimEnd()}");
-                                    }
+                                    Console.WriteLine($"      {dumpLine.TrimEnd()}");
                                 }
                             }
                         }

@@ -562,24 +562,54 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
+        private static readonly string[] AllowedPathRoots = new string[5];
+        private static bool _allowedRootsInitialized;
+        private static readonly object _allowedRootsLock = new();
+
+        private static string[] GetAllowedPathRoots()
+        {
+            if (!_allowedRootsInitialized)
+            {
+                lock (_allowedRootsLock)
+                {
+                    if (!_allowedRootsInitialized)
+                    {
+                        try
+                        {
+                            AllowedPathRoots[0] = GetProjectRoot();
+                            AllowedPathRoots[1] = Application.dataPath;
+                            AllowedPathRoots[2] = Application.persistentDataPath;
+                            AllowedPathRoots[3] = Application.streamingAssetsPath;
+                            AllowedPathRoots[4] = Application.temporaryCachePath;
+                        }
+                        catch
+                        {
+                            // If any path fails, resolve what we can
+                            AllowedPathRoots[0] = GetProjectRoot();
+                        }
+                        _allowedRootsInitialized = true;
+                    }
+                }
+            }
+            return AllowedPathRoots;
+        }
+
         private static void ValidateProjectPath(string path)
         {
             var fullPath = ResolveProjectPath(path);
             if (fullPath == null)
                 return;
 
-            var projectRoot = GetProjectRoot();
-            if (projectRoot == null)
+            // Check against all allowed roots
+            foreach (var root in GetAllowedPathRoots())
             {
-                throw new ScriptRuntimeException("Cannot determine project root directory.");
+                if (root != null && fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                    return; // Allowed
             }
 
-            // 大小写不敏感比较（Windows/macOS）
-            if (!fullPath.StartsWith(projectRoot, StringComparison.OrdinalIgnoreCase))
-            {
-                throw new ScriptRuntimeException(
-                    $"Path '{path}' is outside the project directory. File access is restricted to the project directory.");
-            }
+            throw new ScriptRuntimeException(
+                $"Path '{path}' is outside allowed directories. File access is restricted to the project directory, " +
+                "dataPath, persistentDataPath, streamingAssetsPath, and temporaryCachePath.");
         }
 
         private static string ResolveProjectPath(string path)

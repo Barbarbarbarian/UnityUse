@@ -694,12 +694,15 @@ namespace UnityUse.Runtime
             {
                 success = result.success,
                 result = result.result,
-                error = result.error != null ? new
+                errors = result.error != null ? new[]
                 {
-                    line = result.error.line,
-                    column = result.error.column,
-                    message = result.error.message,
-                    variable_dump = result.error.variable_dump
+                    new
+                    {
+                        line = result.error.line,
+                        column = result.error.column,
+                        message = result.error.message,
+                        variable_dump = result.error.variable_dump
+                    }
                 } : null
             };
         }

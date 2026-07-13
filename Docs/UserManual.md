@@ -346,7 +346,7 @@ rb.mass = 10f;
 
 脚本**不支持**以下操作：
 
-- 文件系统写操作（`System.IO.File`/`Directory` 仅开放工程目录内只读白名单方法）
+- 文件系统写操作（`System.IO.File`/`Directory` 仅开放指定目录内的只读白名单方法：工程目录、dataPath、persistentDataPath、streamingAssetsPath、temporaryCachePath）
 - 网络操作（`HttpClient`, `Socket`）
 - 进程操作（`Process.*`）
 - Lambda 表达式、try-catch、switch、lock、async/await、类定义

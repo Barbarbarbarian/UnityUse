@@ -292,7 +292,7 @@ UnityUse get_logs --level=warning
 
 Scripts **do NOT support** the following operations:
 
-- File system write operations (`System.IO.File`/`Directory` only allow read-only whitelist methods within project directory)
+- File system: read-only whitelist methods on `System.IO.File`/`Directory` allowed within project directory, `dataPath`, `persistentDataPath`, `streamingAssetsPath`, and `temporaryCachePath`
 - Network operations (`WebClient`, `HttpClient`)
 - Process operations (`Process.*`)
 - Reflection operations (`Reflection.*`)

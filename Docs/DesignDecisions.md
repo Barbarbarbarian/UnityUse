@@ -281,7 +281,7 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 - 反射操作（`Reflection.*`）
 
 **脚本中有限允许的操作：**
-- `System.IO.File`/`Directory` 只读白名单方法（路径限于工程目录），详见决策记录
+- `System.IO.File`/`Directory` 只读白名单方法（路径限于工程目录及 Unity 应用数据目录），详见决策记录
 
 ---
 
@@ -538,12 +538,12 @@ go.GetComponentInChildren("Collider", true);
 
 **问题：** 配置 Unity 时经常需要读取配置文件（如 `ProjectSettings/*.asset`、JSON 配置、Shader 源码等），但 SafetyChecker 完全禁止 `System.IO.File`/`Directory`，导致脚本无法完成这类常见任务。
 
-**决策：** 从 SafetyChecker 移除 `System.IO.File`/`Directory` 的禁令，改为运行时白名单拦截，仅允许只读方法且路径限于工程目录。
+**决策：** 从 SafetyChecker 移除 `System.IO.File`/`Directory` 的禁令，改为运行时白名单拦截，仅允许只读方法且路径限于工程目录及四个 Unity 应用路径（dataPath、persistentDataPath、streamingAssetsPath、temporaryCachePath）。
 
 **理由：**
 - 只读操作潜在危害有限，不会修改文件或系统状态
 - 配置 Unity 时读取项目文件是高频需求
-- 通过路径沙箱（限制在工程目录内）进一步缓解安全风险
+- 通过路径沙箱（限制在工程目录及 Unity 应用路径内）进一步缓解安全风险
 - LLM Agent 和用户可直接使用 `System.IO.File.ReadAllText(...)` 等 API，无需学习新的工具类
 
 **实现：**

@@ -24,7 +24,7 @@ UCMD 脚本语言的核心设计理念为：
 ### 优势
 
 - **C# 兼容语法**：无需学习新语言，LLM 生成方便，与 Unity C# 代码互通
-- **安全沙箱**：禁止危险操作（网络、进程等），文件系统仅允许工程目录内的只读访问
+- **安全沙箱**：禁止危险操作（网络、进程等），文件系统仅允许指定目录内的只读访问
 - **批量执行**：一次调用可完成多个操作，效率高
 - **可复用**：脚本即代码，可保存为 Addon 复用
 - **可调试**：可在 [Script Debugger](ScriptDebugger.md) 中手动运行和调试。系统已拥有基础的调试设施（一次检查多个错误、报错时展示上下文、单步执行、变量监视和行高亮。）
@@ -619,7 +619,12 @@ print(dumpResult);
 
 ### 文件系统只读白名单
 
-`System.IO.File` 和 `System.IO.Directory` 的以下只读方法已开放，路径限制在工程目录（`Assets`/`Packages` 的上级目录）及其子目录内：
+`System.IO.File` 和 `System.IO.Directory` 的以下只读方法已开放，路径限制在以下目录内：
+- 工程根目录（`Assets`/`Packages` 的上级目录）
+- `Application.dataPath`
+- `Application.persistentDataPath`
+- `Application.streamingAssetsPath`
+- `Application.temporaryCachePath`
 
 **File 允许的方法：**
 `ReadAllText`, `ReadAllLines`, `ReadAllBytes`, `ReadLines`, `Exists`, `GetAttributes`, `GetCreationTime`, `GetLastWriteTime`, `GetLastAccessTime`
