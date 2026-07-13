@@ -240,7 +240,7 @@ namespace UnityUse.Editor.UI
 
         private void DrawParameterArea()
         {
-            _showParameters = EditorGUILayout.Foldout(_showParameters, $"参数 ({_metadata.parameters.Count})", true, EditorStyles.foldoutHeader);
+            _showParameters = EditorGUILayout.Foldout(_showParameters, $"参数 ({_metadata!.parameters.Count})", true, EditorStyles.foldoutHeader);
 
             if (!_showParameters) return;
 
@@ -909,7 +909,7 @@ namespace UnityUse.Editor.UI
                               $"   执行了 {stepsExecuted} 步, 耗时 {stopwatch.Elapsed.TotalMilliseconds:F2}ms\n\n" +
                               _lastResult;
             }
-            else if (!result.HasError && _stepExecutor.IsComplete)
+            else if (!result!.HasError && _stepExecutor.IsComplete)
             {
                 _lastResult = $"⚠️ 执行完成但未命中目标行 {userTargetLine}\n" +
                               $"   执行了 {stepsExecuted} 步, 耗时 {stopwatch.Elapsed.TotalMilliseconds:F2}ms\n\n" +

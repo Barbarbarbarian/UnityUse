@@ -447,7 +447,7 @@ namespace UnityUse.ScriptExecutor
             // 消费变量名
             var name = Advance().Value;
 
-            Expression initializer = null;
+            Expression? initializer = null;
             // 默认使用变量名结束位置
             var lastToken = Previous();
             int exprEndLine = lastToken.Line;
@@ -510,7 +510,7 @@ namespace UnityUse.ScriptExecutor
             }
             var name = Advance().Value;
 
-            Expression initializer = null;
+            Expression? initializer = null;
             // 默认使用变量名结束位置
             var lastToken = Previous();
             int exprEndLine = lastToken.Line;
@@ -745,7 +745,7 @@ namespace UnityUse.ScriptExecutor
             }
 
             var thenBranch = ParseControlFlowBody();
-            Statement elseBranch = null;
+            Statement? elseBranch = null;
 
             if (Match(TokenType.Else))
             {
@@ -773,7 +773,7 @@ namespace UnityUse.ScriptExecutor
                     "Expected '(' after 'for'");
             }
 
-            Statement initializer = null;
+            Statement? initializer = null;
             if (Check(TokenType.Var) || Check(TokenType.Int) || Check(TokenType.Float))
             {
                 Advance(); // 消费类型关键字
@@ -788,14 +788,14 @@ namespace UnityUse.ScriptExecutor
                 Match(TokenType.Semicolon);
             }
 
-            Expression condition = null;
+            Expression? condition = null;
             if (!Check(TokenType.Semicolon))
             {
                 condition = ParseExpression();
             }
             Match(TokenType.Semicolon);
 
-            Statement iterator = null;
+            Statement? iterator = null;
             if (!Check(TokenType.RightParen))
             {
                 iterator = ParseExpressionOrAssignment();
@@ -1021,7 +1021,7 @@ namespace UnityUse.ScriptExecutor
             var column = Previous().Column;
 
             // 可选的返回值表达式
-            Expression value = null;
+            Expression? value = null;
             if (!Check(TokenType.Semicolon) && !IsAtStatementBoundaryForReturn())
             {
                 value = ParseExpression();

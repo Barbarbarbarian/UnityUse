@@ -28,7 +28,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 设置上下文物体（gameObject 和 transform）
         /// </summary>
-        protected void SetupContextObject(string contextObjectPath)
+        protected void SetupContextObject(string? contextObjectPath)
         {
             if (string.IsNullOrEmpty(contextObjectPath)) return;
 

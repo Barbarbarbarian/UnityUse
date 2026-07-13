@@ -15,7 +15,7 @@ namespace UnityUse.ScriptExecutor.Ast
     {
         public string Name { get; set; } = null!;
         public string? TypeName { get; set; }
-        public Expression Initializer { get; set; } = null!;
+        public Expression? Initializer { get; set; }
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitVarDeclaration(this);
@@ -54,9 +54,9 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class ForStatement : Statement
     {
-        public Statement Initializer { get; set; } = null!;
-        public Expression Condition { get; set; } = null!;
-        public Statement Iterator { get; set; } = null!;
+        public Statement? Initializer { get; set; }
+        public Expression? Condition { get; set; }
+        public Statement? Iterator { get; set; }
         public Statement Body { get; set; } = null!;
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)

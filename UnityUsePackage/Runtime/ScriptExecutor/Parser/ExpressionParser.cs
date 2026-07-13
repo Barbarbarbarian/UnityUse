@@ -295,7 +295,7 @@ namespace UnityUse.ScriptExecutor
                     }
                     var memberName = Advance().Value;
 
-                    string typeArg = null;
+                    string? typeArg = null;
                     if (Check(TokenType.Less) && IsGenericMethodCall())
                     {
                         Advance(); // 消费 <
@@ -344,7 +344,7 @@ namespace UnityUse.ScriptExecutor
                     var memberName = Advance().Value;
 
                     // 检查是否是泛型方法调用 <Type>（需 lookahead 区分比较运算符）
-                    string typeArg = null;
+                    string? typeArg = null;
                     if (Check(TokenType.Less) && IsGenericMethodCall())
                     {
                         Advance(); // 消费 <
@@ -452,7 +452,7 @@ namespace UnityUse.ScriptExecutor
                     {
                         Line = expr.Line,
                         Column = expr.Column,
-                        Target = null,
+                        Target = null!!,
                         MethodName = identExpr?.Name ?? string.Empty,
                         TypeArgument = typeArg
                     };
@@ -508,7 +508,7 @@ namespace UnityUse.ScriptExecutor
                     {
                         Line = expr.Line,
                         Column = expr.Column,
-                        Target = null,
+                        Target = null!!,
                         MethodName = identExpr?.Name ?? string.Empty
                     };
                     ((MethodCallExpression)expr).Arguments.AddRange(args);

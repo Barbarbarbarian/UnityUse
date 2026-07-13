@@ -104,8 +104,8 @@ namespace UnityUse.Editor.Commands
             }
 
             // 优先级：asset_path > instance_id > scene_path
-            if (!string.IsNullOrEmpty(parsed.asset_path))
-                return GetObjectByAssetPath(parsed.asset_path);
+            if (!string.IsNullOrEmpty(parsed!.asset_path))
+                return GetObjectByAssetPath(parsed.asset_path!);
 
             if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
             {
@@ -481,7 +481,7 @@ namespace UnityUse.Editor.Commands
             }
             else if (!string.IsNullOrEmpty(parsed.target_path))
             {
-                targetGo = ScenePathUtil.GetGameObject(parsed!.target_path);
+                targetGo = ScenePathUtil.GetGameObject(parsed!.target_path!);
             }
 
             if (targetGo == null)

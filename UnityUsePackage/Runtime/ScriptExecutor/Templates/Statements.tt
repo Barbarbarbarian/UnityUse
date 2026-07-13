@@ -6,7 +6,7 @@
     var nodes = new List<(string Name, string[] Props, string[] Nullables, int[] Lists)>();
 
     nodes.Add(("VarDeclaration",
-        new[]{"string Name","string TypeName","Expression Initializer"}, new[]{"TypeName"}, new int[0]));
+        new[]{"string Name","string TypeName","Expression Initializer"}, new[]{"TypeName","Initializer"}, new int[0]));
 
     nodes.Add(("ExpressionStatement",
         new[]{"Expression Expression"}, new string[0], new int[0]));
@@ -18,7 +18,7 @@
         new[]{"Expression Condition","Statement ThenBranch","Statement ElseBranch"}, new[]{"ElseBranch"}, new int[0]));
 
     nodes.Add(("ForStatement",
-        new[]{"Statement Initializer","Expression Condition","Statement Iterator","Statement Body"}, new string[0], new int[0]));
+        new[]{"Statement Initializer","Expression Condition","Statement Iterator","Statement Body"}, new[]{"Initializer","Condition","Iterator"}, new int[0]));
 
     nodes.Add(("ForEachStatement",
         new[]{"string VariableName","string TypeName","Expression Iterable","Statement Body"}, new[]{"TypeName"}, new int[0]));
