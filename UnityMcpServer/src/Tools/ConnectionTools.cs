@@ -80,10 +80,11 @@ public class ConnectionTools : StatelessToolBase
             var singlePipeName = pipes[0].Name;
 
             // 检查是否有之前保存的配对，且项目名是否变化
-            var savedPipeName = ConfigManager.LoadConnection();
-            if (!string.IsNullOrEmpty(savedPipeName) && savedPipeName != singlePipeName)
+            var savedConfig = ConfigManager.LoadConnection();
+            var savedName = savedConfig?.Name;
+            if (!string.IsNullOrEmpty(savedName) && savedName != singlePipeName)
             {
-                var oldProject = ExtractProjectName(savedPipeName);
+                var oldProject = ExtractProjectName(savedName);
                 var newProject = pipes[0].ProjectName;
                 var errorResponse = new PairResponse
                 {

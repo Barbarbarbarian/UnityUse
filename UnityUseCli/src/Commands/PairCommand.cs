@@ -63,9 +63,56 @@ Examples:
             }
 
             // Auto-pair to the only instance
-            pipeName = pipes[0].Name;
-            Console.WriteLine($"Auto-pairing with: {pipes[0].ProjectName}");
+            var pipe = pipes[0];
+            pipeName = pipe.Name;
+            Console.WriteLine($"Auto-pairing with: {pipe.ProjectName}" + (pipe.IsRemote ? $" ({pipe.Host}:{pipe.Port})" : ""));
+
+            // Remote TCP instance: use ConnectTcpAsync
+            if (pipe.IsRemote)
+            {
+                var tcpResult = await connection.ConnectTcpAsync(pipe.Host!, pipe.Port!.Value);
+                if (tcpResult.Success)
+                {
+                    ConfigManager.SaveConnection($"{pipe.Host}:{pipe.Port}");
+                    Console.WriteLine($"Paired with remote Player: {tcpResult.ProjectName}");
+                    if (!string.IsNullOrEmpty(tcpResult.UnityVersion))
+                        Console.WriteLine($"Unity version: {tcpResult.UnityVersion}");
+                    if (!string.IsNullOrEmpty(tcpResult.CurrentScene))
+                        Console.WriteLine($"Current scene: {tcpResult.CurrentScene}");
+                    if (tcpResult.IsPlaying)
+                        Console.WriteLine("Play mode: Playing");
+                    return;
+                }
+                Console.WriteLine($"Pairing failed: {tcpResult.Error}");
+                return;
+            }
         }
+
+        // Check if pipeName is host:port format (TCP)
+        if (pipeName != null && pipeName.Contains(":"))
+        {
+            var parts = pipeName.Split(':');
+            if (parts.Length == 2 && int.TryParse(parts[1], out var port))
+            {
+                var tcpResult = await connection.ConnectTcpAsync(parts[0], port);
+                if (tcpResult.Success)
+                {
+                    ConfigManager.SaveConnection(pipeName);
+                    Console.WriteLine($"Paired with remote Player: {tcpResult.ProjectName}");
+                    if (!string.IsNullOrEmpty(tcpResult.UnityVersion))
+                        Console.WriteLine($"Unity version: {tcpResult.UnityVersion}");
+                    if (!string.IsNullOrEmpty(tcpResult.CurrentScene))
+                        Console.WriteLine($"Current scene: {tcpResult.CurrentScene}");
+                    if (tcpResult.IsPlaying)
+                        Console.WriteLine("Play mode: Playing");
+                    return;
+                }
+                Console.WriteLine($"Pairing failed: {tcpResult.Error}");
+                return;
+            }
+        }
+
+        // NamedPipe connection
 
         // Connect to verify
         var result = await connection.ConnectAsync(pipeName);

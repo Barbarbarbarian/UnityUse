@@ -8,14 +8,13 @@ using UnityEngine;
 namespace UnityUse.Runtime
 {
     /// <summary>
-    /// 运行时管道服务端 MonoBehaviour（单例）。
-    /// 挂载到场景中任意 GameObject 上，在 Awake 时启动命名管道监听。
+    /// 运行时服务端 MonoBehaviour（单例）。
+    /// 同时支持 NamedPipe（本地）和 TCP（局域网远程）两种传输方式。
+    /// 挂载到场景中任意 GameObject 上，在 Awake 时启动监听。
     /// 跨场景持久化（DontDestroyOnLoad），重复挂载自动销毁。
     ///
     /// Editor 模式下默认不启动（Editor 已有 UnityUseService 处理命令），
     /// 可通过 _startInEditor = true 强制开启（仅调试用）。
-    ///
-    /// 管道路径：unity_use_runtime_&lt;Application.productName&gt;
     /// </summary>
     [DefaultExecutionOrder(-1000)]
     public class UnityUseRuntimeServer : MonoBehaviour
@@ -26,31 +25,35 @@ namespace UnityUse.Runtime
         /// <summary>是否在 Awake 时自动启动（默认 true）</summary>
         [SerializeField] private bool _autoStart = true;
 
-        /// <summary>是否在 Editor 模式下也启动（默认 false，避免与 UnityUseService 冲突）</summary>
+        /// <summary>是否在 Editor 模式下也启动（默认 false）</summary>
         [SerializeField] private bool _startInEditor = false;
 
         /// <summary>自定义管道路径（留空则使用默认）</summary>
         [SerializeField] private string _pipeNameOverride;
 
+        /// <summary>TCP 端口（0=禁用 TCP，>0=监听该端口供局域网远程连接）</summary>
+        [SerializeField] private int _tcpPort = 62211;
+
+        // 本地 NamedPipe 服务端
         private INamedPipeServer? _pipeServer;
+        // 远程 TCP 服务端
+        private TcpTransportServer? _tcpServer;
+        // UDP 信标广播器
+        private UdpBeacon? _beacon;
         private UnityUseCmdHandler? _commandHandler;
         private string? _pipeName;
 
         private void Awake()
         {
-            // 单例：重复实例自动销毁
             if (Instance != null)
             {
-                Debug.LogWarning("[UnityUseRuntime] Duplicate instance detected, destroying...");
                 Destroy(gameObject);
                 return;
             }
 
 #if UNITY_EDITOR
-            // Editor 模式默认不启动，除非显式开启
             if (!_startInEditor)
             {
-                Debug.Log("[UnityUseRuntime] Skipping start in Editor mode (use UnityUseService instead). Set _startInEditor=true to override.");
                 Destroy(gameObject);
                 return;
             }
@@ -61,13 +64,8 @@ namespace UnityUse.Runtime
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
-            // 确保后台运行时游戏循环不暂停，否则管道消息无法处理导致客户端超时
-            // 对调试/巡检场景，这是合理代价（性能影响极小）
             if (!Application.runInBackground)
-            {
                 Application.runInBackground = true;
-                Debug.Log("[UnityUseRuntime] Enabled runInBackground to keep pipe server responsive.");
-            }
 
             _pipeName = string.IsNullOrEmpty(_pipeNameOverride)
                 ? $"unity_use_runtime_{SanitizePipeName(Application.productName)}"
@@ -76,11 +74,24 @@ namespace UnityUse.Runtime
             _commandHandler = new UnityUseCmdHandler();
             RegisterCommands(_commandHandler);
 
+            // 启动 NamedPipe（本地）
             _pipeServer = new NamedPipeServer(_pipeName);
             _pipeServer.OnMessageReceived += OnMessageReceived;
             _pipeServer.Start();
-
             Debug.Log($"[UnityUseRuntime] Pipe server started: {_pipeName}");
+
+            // 启动 TCP + UDP 信标（远程）
+            if (_tcpPort > 0)
+            {
+                _tcpServer = new TcpTransportServer(_tcpPort);
+                _tcpServer.OnMessageReceived += OnMessageReceived;
+                _tcpServer.Start();
+
+                _beacon = new UdpBeacon(_pipeName, _tcpPort, Application.productName);
+                _beacon.Start();
+
+                Debug.Log($"[UnityUseRuntime] TCP server started on port {_tcpPort}, UDP beacon broadcasting");
+            }
         }
 
         private void Update()
@@ -88,32 +99,30 @@ namespace UnityUse.Runtime
             RuntimeThreadDispatcher.ProcessQueue();
         }
 
-        private void OnApplicationQuit()
-        {
-            _pipeServer?.Stop();
-            RuntimeThreadDispatcher.ClearQueue();
-        }
+        private void OnApplicationQuit() => StopAll();
 
         private void OnDestroy()
         {
-            _pipeServer?.Stop();
-            RuntimeThreadDispatcher.ClearQueue();
-
-            if (Instance == this)
-                Instance = null;
+            StopAll();
+            if (Instance == this) Instance = null;
         }
 
-        /// <summary>
-        /// 注册 Runtime 可用的命令。子类可重写以添加自定义命令。
-        /// </summary>
+        private void StopAll()
+        {
+            _beacon?.Dispose();
+            _beacon = null;
+            _tcpServer?.Stop();
+            _tcpServer = null;
+            _pipeServer?.Stop();
+            _pipeServer = null;
+            RuntimeThreadDispatcher.ClearQueue();
+        }
+
         protected virtual void RegisterCommands(UnityUseCmdHandler handler)
         {
             RuntimeCommands.RegisterAll(handler, this);
         }
 
-        /// <summary>
-        /// 收到客户端消息时回调（已在主线程）
-        /// </summary>
         protected virtual void OnMessageReceived(string message)
         {
             if (_commandHandler == null) return;
@@ -121,18 +130,13 @@ namespace UnityUse.Runtime
             try
             {
                 var response = _commandHandler.Handle(message);
+                // 响应发到所有活跃的传输通道
                 _pipeServer?.SendMessage(response);
+                _tcpServer?.SendMessage(response);
             }
             catch (Exception ex)
             {
                 Debug.LogError($"[UnityUseRuntime] Command error: {ex}");
-                try
-                {
-                    var errorJson = Newtonsoft.Json.JsonConvert.SerializeObject(
-                        new ErrorResponse { Error = $"Internal error: {ex.Message}" });
-                    _pipeServer?.SendMessage(errorJson);
-                }
-                catch { }
             }
         }
 

@@ -1,4 +1,5 @@
 using System.IO.Pipes;
+using System.Net.Sockets;
 using System.Text.Json;
 using UnityUse.Core.Models;
 
@@ -15,6 +16,7 @@ public interface IConnectionManager
 
     IEnumerable<PipeInfo> ScanPipes(string? query = null);
     Task<ConnectResult> ConnectAsync(string pipeName);
+    Task<ConnectResult> ConnectTcpAsync(string host, int port);
     Task DisconnectAsync();
     Task<string?> SendCommandAsync(string command, object? parameters = null, int timeoutMs = 5000);
 }
@@ -37,17 +39,40 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
     public string? CurrentProject { get; private set; }
-    public bool IsConnected => State == ConnectionState.Connected && (_pipe?.IsConnected ?? false);
+    public bool IsConnected => State == ConnectionState.Connected && (_pipe?.IsConnected ?? false) || (_tcpStream?.CanRead ?? false);
 
     private NamedPipeClientStream? _pipe;
+    private TcpClient? _tcpClient;
+    private NetworkStream? _tcpStream;
     private readonly object _lock = new();
 
     /// <summary>
-    /// 扫描可用的命名管道
+    /// 扫描可用的连接（本地 NamedPipe + 远程 UDP 信标合并）
     /// </summary>
     public IEnumerable<PipeInfo> ScanPipes(string? query = null)
     {
-        return NamedPipeEnumerator.ListPipes(query);
+        var localPipes = NamedPipeEnumerator.ListPipes(query);
+
+        // 远程 UDP 信标发现（失败不影响本地结果）
+        List<PipeInfo> remotePipes;
+        try
+        {
+            remotePipes = UdpBeaconListener.Discover(query, timeoutMs: 2000).ToList();
+        }
+        catch
+        {
+            remotePipes = new List<PipeInfo>();
+        }
+
+        // 合并去重（按 Name 去重，本地优先）
+        var seen = new HashSet<string>();
+        var results = new List<PipeInfo>();
+        foreach (var p in localPipes.Concat(remotePipes))
+        {
+            if (seen.Add(p.Name))
+                results.Add(p);
+        }
+        return results;
     }
 
     /// <summary>
@@ -168,27 +193,77 @@ public class ConnectionManager : IConnectionManager, IDisposable
     }
 
     /// <summary>
+    /// 通过 TCP 连接到远程 Unity Player
+    /// </summary>
+    public async Task<ConnectResult> ConnectTcpAsync(string host, int port)
+    {
+        lock (_lock)
+        {
+            // 清理旧连接
+            CleanupConnection();
+            State = ConnectionState.Connecting;
+        }
+
+        try
+        {
+            _tcpClient = new TcpClient();
+            using var cts = new CancellationTokenSource(ConnectTimeoutMs);
+            await _tcpClient.ConnectAsync(host, port, cts.Token);
+            _tcpStream = _tcpClient.GetStream();
+
+            // ping 验证
+            var pingResult = await SendPingTcpAsync();
+            if (pingResult == null || !pingResult.Success)
+            {
+                CleanupConnection();
+                return new ConnectResult { Success = false, Error = "Failed to communicate with remote Player" };
+            }
+
+            CurrentProject = $"{host}:{port}";
+            State = ConnectionState.Connected;
+
+            return new ConnectResult
+            {
+                Success = true,
+                ProjectName = CurrentProject,
+                UnityVersion = pingResult.UnityVersion,
+                RenderPipeline = pingResult.RenderPipeline,
+                CurrentScene = pingResult.CurrentScene,
+                IsPlaying = pingResult.IsPlaying
+            };
+        }
+        catch (Exception ex)
+        {
+            CleanupConnection();
+            return new ConnectResult { Success = false, Error = $"TCP connection failed: {ex.Message}" };
+        }
+    }
+
+    /// <summary>
     /// 断开连接
     /// </summary>
     public Task DisconnectAsync()
     {
         lock (_lock)
         {
-            if (_pipe != null)
-            {
-                try
-                {
-                    _pipe.Dispose();
-                }
-                catch { }
-                _pipe = null;
-            }
-
-            CurrentProject = null;
-            State = ConnectionState.Disconnected;
+            CleanupConnection();
         }
-
         return Task.CompletedTask;
+    }
+
+    private void CleanupConnection()
+    {
+        try { _pipe?.Dispose(); } catch { }
+        _pipe = null;
+
+        try { _tcpStream?.Dispose(); } catch { }
+        _tcpStream = null;
+
+        try { _tcpClient?.Dispose(); } catch { }
+        _tcpClient = null;
+
+        CurrentProject = null;
+        State = ConnectionState.Disconnected;
     }
 
     /// <summary>
@@ -196,10 +271,14 @@ public class ConnectionManager : IConnectionManager, IDisposable
     /// </summary>
     public async Task<string?> SendCommandAsync(string command, object? parameters = null, int timeoutMs = DefaultTimeoutMs)
     {
-        if (_pipe == null || !_pipe.IsConnected)
-        {
-            throw new InvalidOperationException("Connection to Unity was lost. If using multiple clients (MCP + CLI), please avoid concurrent access.");
-        }
+        // 判断连接类型
+        Stream? stream;
+        if (_pipe != null && _pipe.IsConnected)
+            stream = _pipe;
+        else if (_tcpStream != null && _tcpStream.CanRead)
+            stream = _tcpStream;
+        else
+            throw new InvalidOperationException("Connection to Unity was lost. Reconnect and try again.");
 
         // 将参数序列化为 JSON 字符串
         // 如果 parameters 是字符串，直接使用（假设已经是 JSON 格式）
@@ -228,7 +307,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
         Logger.Debug($"[ConnectionManager] Sending command: {json}");
 
         using var cts = new CancellationTokenSource(timeoutMs);
-        var response = await PipeProtocol.SendAndWaitAsync(_pipe, json, cts.Token);
+        var response = await PipeProtocol.SendAndWaitAsync(stream, json, cts.Token);
         Logger.Debug($"[ConnectionManager] Command response: {response}");
 
         return response;
@@ -237,7 +316,17 @@ public class ConnectionManager : IConnectionManager, IDisposable
     private async Task<PingResponse?> SendPingAsync()
     {
         if (_pipe == null || !_pipe.IsConnected) return null;
+        return await DoPing(_pipe);
+    }
 
+    private async Task<PingResponse?> SendPingTcpAsync()
+    {
+        if (_tcpStream == null || !_tcpStream.CanRead) return null;
+        return await DoPing(_tcpStream);
+    }
+
+    private async Task<PingResponse?> DoPing(Stream stream)
+    {
         try
         {
             var request = new CommandRequest
@@ -247,8 +336,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
             };
 
             var json = JsonSerializer.Serialize(request, JsonOptions);
-            Logger.Debug($"[ConnectionManager] Sending ping: {json}");
-            var response = await PipeProtocol.SendAndWaitAsync(_pipe, json, new CancellationTokenSource(3000).Token);
+            var response = await PipeProtocol.SendAndWaitAsync(stream, json, new CancellationTokenSource(3000).Token);
             Logger.Debug($"[ConnectionManager] Ping response: {response}");
 
             if (response == null) return null;
@@ -302,6 +390,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
     public void Dispose()
     {
-        DisconnectAsync().Wait();
+        lock (_lock)
+        {
+            CleanupConnection();
+        }
     }
 }

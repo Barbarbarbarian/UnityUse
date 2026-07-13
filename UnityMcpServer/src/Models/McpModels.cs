@@ -7,6 +7,8 @@ public class PipeInfo
 {
     public required string Name { get; init; }
     public required string ProjectName { get; init; }
+    public string? Host { get; init; }
+    public int? Port { get; init; }
 }
 
 /// <summary>

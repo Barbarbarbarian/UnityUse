@@ -11,12 +11,19 @@ public enum ConnectionState
 }
 
 /// <summary>
-/// 管道信息
+/// 管道信息（本地 NamedPipe 和远程 TCP 共用）
 /// </summary>
 public class PipeInfo
 {
     public required string Name { get; init; }
     public required string ProjectName { get; init; }
+    /// <summary>远程 TCP 主机地址（null = 本地 NamedPipe）</summary>
+    public string? Host { get; init; }
+    /// <summary>远程 TCP 端口（null = 本地 NamedPipe）</summary>
+    public int? Port { get; init; }
+
+    /// <summary>是否是远程 TCP 连接</summary>
+    public bool IsRemote => !string.IsNullOrEmpty(Host) && Port.HasValue;
 }
 
 /// <summary>
