@@ -1,2 +1,0 @@
-print("Hello from runtime");
-print("Log path: " + Application.consoleLogPath);
