@@ -105,11 +105,11 @@ Examples:
                 return;
             }
 
-            PrintScreenshotResult(response);
+            PrintScreenshotResult(response, connection.IsRemote);
         });
     }
 
-    private static void PrintScreenshotResult(string jsonStr)
+    private static void PrintScreenshotResult(string jsonStr, bool isRemote)
     {
         try
         {
@@ -153,7 +153,10 @@ Examples:
                 // 获取文件路径
                 if (result.TryGetProperty("file_path", out var filePathElem))
                 {
-                    Console.WriteLine($"Screenshot saved: {filePathElem.GetString()}");
+                    if (isRemote)
+                        Console.WriteLine($"Screenshot saved (remote): {filePathElem.GetString()}");
+                    else
+                        Console.WriteLine($"Screenshot saved: {filePathElem.GetString()}");
                 }
                 else
                 {
@@ -165,7 +168,10 @@ Examples:
                 // 没有外层包装，直接检查根对象
                 if (root.TryGetProperty("file_path", out var filePathElem))
                 {
-                    Console.WriteLine($"Screenshot saved: {filePathElem.GetString()}");
+                    if (isRemote)
+                        Console.WriteLine($"Screenshot saved (remote): {filePathElem.GetString()}");
+                    else
+                        Console.WriteLine($"Screenshot saved: {filePathElem.GetString()}");
                 }
                 else
                 {

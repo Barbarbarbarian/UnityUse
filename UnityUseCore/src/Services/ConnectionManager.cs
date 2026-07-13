@@ -40,10 +40,13 @@ public class ConnectionManager : IConnectionManager, IDisposable
     public ConnectionState State { get; private set; } = ConnectionState.Disconnected;
     public string? CurrentProject { get; private set; }
     public bool IsConnected => State == ConnectionState.Connected && (_pipe?.IsConnected ?? false) || (_tcpStream?.CanRead ?? false);
+    public bool IsTcp => _tcpStream != null;
+    public bool IsRemote => IsTcp && _tcpHost != null && !IsLocalhost(_tcpHost);
 
     private NamedPipeClientStream? _pipe;
     private TcpClient? _tcpClient;
     private NetworkStream? _tcpStream;
+    private string? _tcpHost;
     private readonly object _lock = new();
 
     /// <summary>
@@ -207,6 +210,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
         try
         {
             _tcpClient = new TcpClient();
+            _tcpHost = host;
             using var cts = new CancellationTokenSource(ConnectTimeoutMs);
             await _tcpClient.ConnectAsync(host, port, cts.Token);
             _tcpStream = _tcpClient.GetStream();
@@ -261,9 +265,32 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
         try { _tcpClient?.Dispose(); } catch { }
         _tcpClient = null;
+        _tcpHost = null;
 
         CurrentProject = null;
         State = ConnectionState.Disconnected;
+    }
+
+    private static bool IsLocalhost(string host)
+    {
+        if (host == "localhost" || host == "127.0.0.1" || host == "::1")
+            return true;
+        // Check if it's a local IP
+        try
+        {
+            var hostEntry = System.Net.Dns.GetHostEntry(host);
+            var localEntry = System.Net.Dns.GetHostEntry(System.Net.Dns.GetHostName());
+            foreach (var addr in hostEntry.AddressList)
+            {
+                foreach (var localAddr in localEntry.AddressList)
+                {
+                    if (addr.Equals(localAddr))
+                        return true;
+                }
+            }
+        }
+        catch { }
+        return false;
     }
 
     /// <summary>
