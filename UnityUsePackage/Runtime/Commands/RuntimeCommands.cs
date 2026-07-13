@@ -640,7 +640,7 @@ namespace UnityUse.Runtime
             {
                 // ScreenCapture.CaptureScreenshot writes asynchronously at end of frame
                 ScreenCapture.CaptureScreenshot(outputPath);
-                return new { success = true, file_path = outputPath };
+                return new { success = true, file_path = outputPath, file_location = "unity_instance" };
             }
             catch (Exception ex)
             {
