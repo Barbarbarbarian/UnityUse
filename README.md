@@ -1,6 +1,6 @@
 # NovaUnityUse
 
-让 AI Agent 通过脚本驱动 Unity。提供 CLI 和 MCP 两种接入方式。同时支持本地 Editor（Named Pipe）和打包后的 Runtime Player（TCP + UDP 信标），覆盖开发期和运行时全场景。
+让 AI Agent 通过脚本驱动 Unity，也提供实用的编辑器增强功能。支持 CLI 和 MCP 两种 AI 接入方式，同时本地 Editor（Named Pipe）和打包后的 Runtime Player（TCP + UDP 信标）均可连接。
 
 ## 为什么选择 NovaUnityUse
 
@@ -21,6 +21,7 @@ NovaUnityUse 采用"精简工具 + 脚本驱动"的设计理念。与其为每�
 | **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用                       |
 | **多种集成方式** | Agent Skill、CLI、MCP —— 选择适合你的方式                    |
 | **脚本即代码** | 可复用、可调试、可迭代，支持参数化和插件化                              |
+| **编辑器增强** | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本，不接 AI 也能用 |
 
 ### 技术特点
 
@@ -135,6 +136,68 @@ cd UnityUseCli && dotnet run -- scan
 
 应能看到当前打开的 Unity 项目。发布后的可执行文件名为 `UnityUse`。
 
+## 即使不接 AI Agent 也有价值
+
+NovaUnityUse 的部分功能本身就是实用的 Unity 编辑器增强，无需任何 AI 接入即可提升日常开发效率。
+
+### Hierarchy 右键菜单
+
+在 Hierarchy 窗口中右键任意 GameObject → `NovaUnityUse/`，可快速复制诊断信息：
+
+| 菜单 | 输出 |
+|------|------|
+| **Copy Scene Path** | 层级路径 + InstanceID，如 `Parent/Child (InstanceID: 12345)` |
+| **Copy Hierarchy** | 树状子物体结构，支持深度 1/2/3/5/All，含组件标签、激活状态、InstanceID |
+| **Copy Object Info** | 完整组件属性清单：每个组件的类型、启用状态、所有属性值 |
+
+常用于：快速获取物体路径给代码使用、导出场景结构做文档、排查组件配置。
+
+### UCMD 脚本系统
+
+内置的 UCMD 脚本引擎可以脱离 Agent 独立使用——直接在 Unity 里写、调、跑：
+
+| 入口 | 说明 |
+|------|------|
+| **Script Debugger** (`Tools/NovaUnityUse/Script Debugger`) | 完整的脚本 IDE：语法校验、多错误收集、执行、**单步调试**（Step Into / Run To Line）、变量快照、参数面板 |
+| **UcmdFileBehaviour** 组件 | 挂载到 GameObject，关联 `.ucmd` 文件，脚本中的 `Awake`/`Start`/`Update` 等函数自动映射到 Unity 生命周期 |
+| **UcmdInlineBehaviour** 组件 | 脚本直接写在 Inspector 的 TextArea 中，无需外部文件，适合快速原型 |
+| **自定义 Inspector** | 两个 Behaviour 组件在 Inspector 中展示脚本元数据、参数覆盖、生命周期开关、函数/变量列表 |
+| **热重载** | 运行时修改脚本后调用 `Reload()`，支持保留变量状态 |
+
+典型场景：快速原型验证逻辑、设计师编写简单交互行为、运行时热修复。
+
+### Addon 系统（可复用脚本）
+
+Addon 是带参数元数据的 `.ucmd` 脚本，**既可在 Script Debugger 中手动执行，也可被 AI Agent 通过 `execute_script` 直接调用**——同一份脚本，两种用法：
+
+```
+// @name Create GameObject
+// @description 创建一个新的 GameObject
+// @param name : string = "GameObject" "物体名称"
+// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+
+var newGo = new GameObject(name);
+newGo.transform.position = position;
+return newGo;
+```
+
+**内置 Addon（7 个）：**
+
+| Addon | 分类 | 说明 |
+|------|------|------|
+| Create GameObject | — | 创建带名称和位置的 GameObject |
+| Create UI Button | UI Template | 创建 UI 按钮（支持文本、锚点、尺寸、颜色） |
+| Create UI Panel | UI Template | 创建 UI 面板（支持拉伸/居中/自定义锚点） |
+| Create UI Dialog | UI Template | 创建对话框（标题、正文、确认/取消按钮） |
+| Create UI Text | UI Template | 创建 UI 文本（字体大小、对齐、颜色） |
+| Instantiate Prefab | Scene Operation | 从指定路径实例化 Prefab |
+| Find Assets | Asset | 按名称和类型搜索项目资产，返回路径列表 |
+
+**发现与使用：**
+- `Tools/NovaUnityUse/Browse Addons...` — 弹窗浏览/搜索所有 Addon，一键打开
+- Script Debugger 中可直接编辑和执行任何 Addon
+- 自己写 `.ucmd` 文件，加上 `@name`/`@param` 元数据即可被自动发现
+
 ## 核心工具
 
 | 工具 | CLI | MCP | Runtime | 说明 |
@@ -184,26 +247,6 @@ for (var i = 0; i < 10; i++) {
 1. AI 创建临时脚本文件（如 `Temp/xxx.ucmd`）
 2. 调用 `execute_script(script_path: "Temp/xxx.ucmd", delete_on_success: true)`
 3. 执行成功后自动清理临时文件
-
-## 插件系统
-
-插件 (Addon) 是可复用的参数化脚本模块，使用 `.ucmd` 扩展名：
-
-```csharp
-// @name 创建 GameObject
-// @description 创建一个新的 GameObject
-// @param name : string = "GameObject" "物体名称"
-// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
-
-var newGo = new GameObject(name);
-newGo.transform.position = position;
-return newGo;
-```
-
-调用方式：
-```
-execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "position": {"x": 0, "y": 1, "z": 0}})
-```
 
 ## CLI 参考
 
