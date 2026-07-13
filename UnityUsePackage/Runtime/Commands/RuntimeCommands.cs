@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -814,9 +815,9 @@ namespace UnityUse.Runtime
         [Serializable]
         private class LogEntry
         {
-            public string timestamp;
-            public string level;
-            public string message;
+            public string timestamp = null!;
+            public string level = null!;
+            public string message = null!;
             public string? stack_trace;
         }
 

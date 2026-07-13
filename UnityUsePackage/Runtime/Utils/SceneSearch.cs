@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -103,7 +104,8 @@ namespace UnityUse.Runtime.Utils
             // Add result if both conditions met
             if (nameMatches && hasComponent)
             {
-                results.Add(SceneHierarchy.BuildTree(obj, 0, false, false));
+                var info = SceneHierarchy.BuildTree(obj, 0, false, false);
+                if (info != null) results.Add(info);
                 count++;
                 if (count >= maxResults) return;
             }

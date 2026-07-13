@@ -13,9 +13,9 @@ namespace UnityUse.ScriptExecutor.Ast
 {
     public class VarDeclaration : Statement
     {
-        public string Name { get; set; }
+        public string Name { get; set; } = null!;
         public string? TypeName { get; set; }
-        public Expression Initializer { get; set; }
+        public Expression Initializer { get; set; } = null!;
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitVarDeclaration(this);
@@ -24,7 +24,7 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class ExpressionStatement : Statement
     {
-        public Expression Expression { get; set; }
+        public Expression Expression { get; set; } = null!;
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitExpressionStatement(this);
@@ -33,8 +33,8 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class Assignment : Statement
     {
-        public Expression Target { get; set; }
-        public Expression Value { get; set; }
+        public Expression Target { get; set; } = null!;
+        public Expression Value { get; set; } = null!;
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitAssignment(this);
@@ -43,8 +43,8 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class IfStatement : Statement
     {
-        public Expression Condition { get; set; }
-        public Statement ThenBranch { get; set; }
+        public Expression Condition { get; set; } = null!;
+        public Statement ThenBranch { get; set; } = null!;
         public Statement? ElseBranch { get; set; }
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
@@ -54,10 +54,10 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class ForStatement : Statement
     {
-        public Statement Initializer { get; set; }
-        public Expression Condition { get; set; }
-        public Statement Iterator { get; set; }
-        public Statement Body { get; set; }
+        public Statement Initializer { get; set; } = null!;
+        public Expression Condition { get; set; } = null!;
+        public Statement Iterator { get; set; } = null!;
+        public Statement Body { get; set; } = null!;
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitFor(this);
@@ -66,10 +66,10 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class ForEachStatement : Statement
     {
-        public string VariableName { get; set; }
+        public string VariableName { get; set; } = null!;
         public string? TypeName { get; set; }
-        public Expression Iterable { get; set; }
-        public Statement Body { get; set; }
+        public Expression Iterable { get; set; } = null!;
+        public Statement Body { get; set; } = null!;
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitForEach(this);
@@ -78,8 +78,8 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class WhileStatement : Statement
     {
-        public Expression Condition { get; set; }
-        public Statement Body { get; set; }
+        public Expression Condition { get; set; } = null!;
+        public Statement Body { get; set; } = null!;
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitWhile(this);
@@ -122,10 +122,10 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class FunctionDeclaration : Statement
     {
-        public string ReturnTypeName { get; set; }
-        public string Name { get; set; }
-        public List<FunctionParameter> Parameters { get; set; }
-        public BlockStatement Body { get; set; }
+        public string ReturnTypeName { get; set; } = null!;
+        public string Name { get; set; } = null!;
+        public List<FunctionParameter> Parameters { get; set; } = null!;
+        public BlockStatement Body { get; set; } = null!;
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitFunctionDeclaration(this);
@@ -134,7 +134,7 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class UsingStatement : Statement
     {
-        public string Namespace { get; set; }
+        public string Namespace { get; set; } = null!;
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitUsing(this);
@@ -144,7 +144,7 @@ namespace UnityUse.ScriptExecutor.Ast
 
     public class FunctionParameter
     {
-        public string Name { get; set; }
+        public string Name { get; set; } = null!;
         public string? TypeName { get; set; }
     }
 }

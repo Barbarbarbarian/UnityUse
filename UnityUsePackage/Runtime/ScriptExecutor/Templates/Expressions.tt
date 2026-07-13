@@ -96,8 +96,16 @@ namespace UnityUse.ScriptExecutor.Ast
         if (IsList(i, Lists)) {
 #>
         public <#= type #> <#= name #> { get; } = new <#= type.Replace("?", "") #>();
-<#     } else { #>
-        public <#= type #> <#= name #> { get; set; }
+<#     } else {
+        var init = "";
+        if (!IsNullable(name, Nullables) && !IsList(i, Lists)) {
+            // Value types that are safe without init
+            if (type != "bool" && type != "int" && type != "long" && type != "float" && type != "double"
+                && type != "TokenType" && type != "LiteralType")
+                init = " = null!;";
+        }
+#>
+        public <#= type #> <#= name #> { get; set; }<#= init #>
 <#     }
     } #>
 

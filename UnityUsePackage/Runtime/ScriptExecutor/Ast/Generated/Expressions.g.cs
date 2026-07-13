@@ -13,7 +13,7 @@ namespace UnityUse.ScriptExecutor.Ast
 {
     public class LiteralExpression : Expression
     {
-        public object Value { get; set; }
+        public object Value { get; set; } = null!;
         public LiteralType Type { get; set; }
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
@@ -23,7 +23,7 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class IdentifierExpression : Expression
     {
-        public string Name { get; set; }
+        public string Name { get; set; } = null!;
         public string? TypeArgument { get; set; }
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
@@ -33,9 +33,9 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class BinaryExpression : Expression
     {
-        public Expression Left { get; set; }
+        public Expression Left { get; set; } = null!;
         public TokenType Operator { get; set; }
-        public Expression Right { get; set; }
+        public Expression Right { get; set; } = null!;
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitBinary(this);
@@ -46,7 +46,7 @@ namespace UnityUse.ScriptExecutor.Ast
     public class UnaryExpression : Expression
     {
         public TokenType Operator { get; set; }
-        public Expression Operand { get; set; }
+        public Expression Operand { get; set; } = null!;
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitUnary(this);
@@ -55,7 +55,7 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class IncrementExpression : Expression
     {
-        public Expression Operand { get; set; }
+        public Expression Operand { get; set; } = null!;
         public TokenType Operator { get; set; }
         public bool IsPrefix { get; set; }
 
@@ -66,8 +66,8 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class MemberAccessExpression : Expression
     {
-        public Expression Target { get; set; }
-        public string MemberName { get; set; }
+        public Expression Target { get; set; } = null!;
+        public string MemberName { get; set; } = null!;
         public bool IsConditional { get; set; }
         public string? TypeArgument { get; set; }
 
@@ -78,8 +78,8 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class MethodCallExpression : Expression
     {
-        public Expression Target { get; set; }
-        public string MethodName { get; set; }
+        public Expression Target { get; set; } = null!;
+        public string MethodName { get; set; } = null!;
         public string? TypeArgument { get; set; }
         public bool IsConditional { get; set; }
         public List<Expression> Arguments { get; } = new List<Expression>();
@@ -91,7 +91,7 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class NewObjectExpression : Expression
     {
-        public string TypeName { get; set; }
+        public string TypeName { get; set; } = null!;
         public List<Expression> Arguments { get; } = new List<Expression>();
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
@@ -101,8 +101,8 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class IndexerExpression : Expression
     {
-        public Expression Target { get; set; }
-        public Expression Index { get; set; }
+        public Expression Target { get; set; } = null!;
+        public Expression Index { get; set; } = null!;
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitIndexer(this);
@@ -111,7 +111,7 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class ParenthesizedExpression : Expression
     {
-        public Expression Expression { get; set; }
+        public Expression Expression { get; set; } = null!;
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitParenthesized(this);
@@ -120,9 +120,9 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class ConditionalExpression : Expression
     {
-        public Expression Condition { get; set; }
-        public Expression TrueExpression { get; set; }
-        public Expression FalseExpression { get; set; }
+        public Expression Condition { get; set; } = null!;
+        public Expression TrueExpression { get; set; } = null!;
+        public Expression FalseExpression { get; set; } = null!;
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitConditional(this);
@@ -131,8 +131,8 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class AsExpression : Expression
     {
-        public Expression Expression { get; set; }
-        public string TypeName { get; set; }
+        public Expression Expression { get; set; } = null!;
+        public string TypeName { get; set; } = null!;
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitAs(this);
@@ -141,8 +141,8 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class CastExpression : Expression
     {
-        public Expression Expression { get; set; }
-        public string TypeName { get; set; }
+        public Expression Expression { get; set; } = null!;
+        public string TypeName { get; set; } = null!;
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitCast(this);
@@ -160,7 +160,7 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class NewArrayExpression : Expression
     {
-        public string ElementTypeName { get; set; }
+        public string ElementTypeName { get; set; } = null!;
         public Expression? SizeExpression { get; set; }
         public List<Expression> Initializers { get; } = new List<Expression>();
 
@@ -189,8 +189,8 @@ namespace UnityUse.ScriptExecutor.Ast
     }
     public class AssignmentExpression : Expression
     {
-        public Expression Target { get; set; }
-        public Expression Value { get; set; }
+        public Expression Target { get; set; } = null!;
+        public Expression Value { get; set; } = null!;
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitAssignment(this);
