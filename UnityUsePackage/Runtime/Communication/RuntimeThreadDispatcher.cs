@@ -13,23 +13,31 @@ namespace UnityUse.Runtime.Communication
     public static class RuntimeThreadDispatcher
     {
         private static readonly ConcurrentQueue<Action> _queue = new ConcurrentQueue<Action>();
-        private static readonly int _mainThreadId = Thread.CurrentThread.ManagedThreadId;
+        /// <summary>
+        /// 主线程 ID，初始 -1（未初始化），首次 EditorApplication.update 时赋值。
+        /// 不能用静态字段初始化器，因为 domain reload 期间可能在 loading thread 上执行。
+        /// </summary>
+        private static int _mainThreadId = -1;
 
         /// <summary>
-        /// 当前是否在主线程
+        /// 当前是否在主线程。_mainThreadId 未初始化时永远返回 false，保证 Dispatch 入队而非直接执行。
         /// </summary>
-        public static bool IsMainThread => Thread.CurrentThread.ManagedThreadId == _mainThreadId;
+        public static bool IsMainThread =>
+            _mainThreadId != -1 && Thread.CurrentThread.ManagedThreadId == _mainThreadId;
 
         static RuntimeThreadDispatcher()
         {
 #if UNITY_EDITOR
-            UnityEditor.EditorApplication.update += ProcessEditorQueue;
+            UnityEditor.EditorApplication.update += InitAndProcessEditorQueue;
 #endif
         }
 
 #if UNITY_EDITOR
-        private static void ProcessEditorQueue()
+        private static void InitAndProcessEditorQueue()
         {
+            // 首次调用时在主线程上捕获真实主线程 ID
+            if (_mainThreadId == -1)
+                _mainThreadId = Thread.CurrentThread.ManagedThreadId;
             ProcessQueue();
         }
 #endif
@@ -49,6 +57,10 @@ namespace UnityUse.Runtime.Communication
         /// </summary>
         public static void ProcessQueue(int maxPerFrame = 20)
         {
+            // Player 路径：首次 ProcessQueue 时初始化主线程 ID（保证在主线程上）
+            if (_mainThreadId == -1)
+                _mainThreadId = Thread.CurrentThread.ManagedThreadId;
+
             var pending = new List<Action>();
             while (_queue.TryDequeue(out var action) && pending.Count < maxPerFrame)
             {

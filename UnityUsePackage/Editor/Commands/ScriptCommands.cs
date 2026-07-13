@@ -209,7 +209,7 @@ namespace UnityUse.ScriptExecutor
                     new ExecuteScriptError
                     {
                         message = $"Execution error: {ex.Message}",
-                        stack_trace = ex.StackTrace
+                        stack_trace = ex.ToString()
                     }
                 };
             }

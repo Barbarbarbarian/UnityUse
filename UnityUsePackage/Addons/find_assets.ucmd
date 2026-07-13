@@ -1,0 +1,48 @@
+// @name Find Assets
+// @category Asset
+// @description Search project assets by name and/or type, returning matching asset paths
+// @param query : string = "" "Asset name to search (partial match, empty = all)"
+// @param type : string = "" "Type filter: Prefab, Scene, Material, Script, Texture, Shader, Animation, AudioClip, Mesh, Sprite, ScriptableObject, Model, AnimatorController"
+// @param max_results : int = 50 "Maximum results to return"
+// @param search_path : string = "" "Limit to folder (e.g. Assets/Prefabs), empty = entire project"
+
+using UnityEditor;
+
+// Map friendly type names to Unity AssetDatabase t: filter
+var typeFilter = type;
+if (type == "Animation") typeFilter = "AnimationClip";
+else if (type == "Audio") typeFilter = "AudioClip";
+else if (type == "Animator") typeFilter = "AnimatorController";
+
+// Build filter: "query t:TypeFilter"
+var assetFilter = query;
+if (!string.IsNullOrEmpty(typeFilter)) {
+    if (!string.IsNullOrEmpty(assetFilter))
+        assetFilter = assetFilter + " ";
+    assetFilter = assetFilter + "t:" + typeFilter;
+}
+
+// Search
+var guids = new string[0];
+if (string.IsNullOrEmpty(search_path))
+    guids = AssetDatabase.FindAssets(assetFilter);
+else
+    guids = AssetDatabase.FindAssets(assetFilter, new[] { search_path });
+var showCount = guids.Length > max_results ? max_results : guids.Length;
+
+var sb = new System.Text.StringBuilder();
+sb.Append("Found ");
+sb.Append(guids.Length);
+sb.AppendLine(" assets.");
+
+for (var i = 0; i < showCount; i++) {
+    sb.AppendLine(AssetDatabase.GUIDToAssetPath(guids[i]));
+}
+
+if (guids.Length > max_results) {
+    sb.Append("... and ");
+    sb.Append(guids.Length - max_results);
+    sb.AppendLine(" more");
+}
+
+return sb.ToString();
