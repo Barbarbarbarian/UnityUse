@@ -53,18 +53,18 @@ namespace UnityUse.Editor.UI
         private string _currentFilePath = "";
 
         // 元数据
-        private ScriptMetadata _metadata = null!;
+        private ScriptMetadata? _metadata;
         private Dictionary<string, string> _paramValues = new();
         private bool _showMetadata = true;
         private bool _showParameters = true;
 
         // 单步调试
-        private SteppableExecutor _stepExecutor = null!;
+        private SteppableExecutor? _stepExecutor;
         private bool _isStepDebugging;
         private int _currentDebugLine;
         private int _debugLineOffset;  // 注入代码产生的行号偏移
         private string _runToLineInput = "1";  // 用户输入的目标行号
-        private VariableSnapshot _lastVariableSnapshot = null!;
+        private VariableSnapshot? _lastVariableSnapshot;
         private bool _showVariables = true;
         private Vector2 _variableScrollPosition;
 
@@ -874,7 +874,7 @@ namespace UnityUse.Editor.UI
 
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             int stepsExecuted = 0;
-            StepResult result = null;
+            StepResult? result = null;
 
             // 循环执行直到到达目标行或执行完成/出错
             while (!_stepExecutor.IsComplete)
@@ -903,7 +903,7 @@ namespace UnityUse.Editor.UI
             UpdateStepDebugState(result);
 
             // 在结果中添加运行到光标的统计信息
-            if (!result.HasError && _stepExecutor.CurrentLine == internalTargetLine)
+            if (!result!.HasError && _stepExecutor.CurrentLine == internalTargetLine)
             {
                 _lastResult = $"🎯 运行到光标 (行 {userTargetLine})\n" +
                               $"   执行了 {stepsExecuted} 步, 耗时 {stopwatch.Elapsed.TotalMilliseconds:F2}ms\n\n" +
@@ -1368,7 +1368,7 @@ namespace UnityUse.Editor.UI
                     // 如果有行号偏移，需要重新映射代码上下文中的行号
                     if (lineOffset > 0 && error.line > lineOffset)
                     {
-                        output.AppendLine(RemapCodeContext(error.code, lineOffset));
+                        output.AppendLine(RemapCodeContext(error.code!, lineOffset));
                     }
                     else
                     {

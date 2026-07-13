@@ -70,7 +70,7 @@ namespace UnityUse.ScriptExecutor
             try
             {
                 resolvedScriptPath = ResolveScriptPath(scriptPath!);
-                script = LoadScriptFromFile(scriptPath);
+                script = LoadScriptFromFile(scriptPath!);
             }
             catch (Exception ex)
             {
@@ -350,7 +350,7 @@ namespace UnityUse.ScriptExecutor
             var result = new Dictionary<string, object>();
             foreach (var kvp in jObj)
             {
-                result[kvp.Key] = JTokenToValue(kvp.Value);
+                result[kvp.Key] = JTokenToValue(kvp.Value)!;
             }
             return result;
         }

@@ -45,7 +45,7 @@ namespace UnityUse.Editor.Commands
             // asset_path 分支：加载 Prefab 并列举其子物体层级
             if (!string.IsNullOrEmpty(parsed?.asset_path))
             {
-                var asset = AssetDatabase.LoadMainAssetAtPath(parsed.asset_path);
+                var asset = AssetDatabase.LoadMainAssetAtPath(parsed!.asset_path);
                 if (asset == null)
                     throw new Exception($"Asset not found at path: {parsed.asset_path}");
                 if (asset is not GameObject prefabGo)
@@ -228,7 +228,7 @@ namespace UnityUse.Editor.Commands
             }
             else if (!string.IsNullOrEmpty(rootPath))
             {
-                rootObj = ScenePathUtil.GetGameObject(rootPath);
+                rootObj = ScenePathUtil.GetGameObject(rootPath!);
                 if (rootObj == null)
                 {
                     throw new Exception($"Object not found at path: {rootPath}");
@@ -481,7 +481,7 @@ namespace UnityUse.Editor.Commands
             }
             else if (!string.IsNullOrEmpty(parsed.target_path))
             {
-                targetGo = ScenePathUtil.GetGameObject(parsed.target_path);
+                targetGo = ScenePathUtil.GetGameObject(parsed!.target_path);
             }
 
             if (targetGo == null)
@@ -634,7 +634,7 @@ namespace UnityUse.Editor.Commands
         public int? instance_id = null;
         public int depth = 1;
         public bool include_inactive = true;
-        public string asset_path = null;
+        public string? asset_path = null;
         public bool scripts_only = false;
     }
 
@@ -643,7 +643,7 @@ namespace UnityUse.Editor.Commands
     {
         public string scene_path = string.Empty;
         public int? instance_id = null;
-        public string asset_path = null;
+        public string? asset_path = null;
     }
 
     [Serializable]

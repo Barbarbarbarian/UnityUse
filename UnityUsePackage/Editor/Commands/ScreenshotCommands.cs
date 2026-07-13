@@ -38,7 +38,7 @@ namespace UnityUse.Editor.Commands
                     outputPath = parsed.output_path;
                     if (parsed.width > 0) width = parsed.width;
                     if (parsed.height > 0) height = parsed.height;
-                    if (!string.IsNullOrEmpty(parsed.view)) view = parsed.view.ToLower();
+                    if (!string.IsNullOrEmpty(parsed!.view)) view = parsed.view!.ToLower();
                 }
             }
 
