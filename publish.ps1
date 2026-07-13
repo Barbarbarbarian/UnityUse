@@ -237,6 +237,8 @@ foreach ($TargetPlatform in $Platforms) {
 
     # 5. Copy Unity Package
     Copy-Directory -Source $UnityPackageDir -Destination $PackageDir
+    # Remove T4 template files (only needed for code generation, not at runtime)
+    Get-ChildItem -Path $PackageDir -Filter "*.tt" -Recurse | Remove-Item -Force
 
     # 6. Copy MCP SKILL
     New-Item -ItemType Directory -Path $McpSkillDir -Force | Out-Null
