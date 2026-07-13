@@ -348,7 +348,7 @@ UnityUse can connect to **built/packaged Unity Players** (standalone Windows/mac
 | `get_object` | ✅ | `scene_path` / `instance_id` supported; `asset_path` limited to Resources folder |
 | `find_objects` | ✅ | Name (substring/regex) and component type search fully supported |
 | `get_logs` | ✅ | Ring buffer (last 1000 entries); supports level/filter/since/count |
-| `capture_screenshot` | Planned | Game view only |
+| `capture_screenshot` | ✅ | Game view only; uses `ScreenCapture.CaptureScreenshot`, output to temp dir |
 
 > **Note**: The runtime server automatically enables `Application.runInBackground` to keep the pipe responsive when the Player window loses focus.
 >

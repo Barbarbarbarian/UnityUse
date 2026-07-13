@@ -430,6 +430,8 @@ find_references(target_path: "Player", max_results: 20)
 
 捕捉 Unity Scene 视图或 Game 视图截图。
 
+> **可用模式**：Editor ✅ | Runtime ✅ — Runtime 仅支持 Game 视图（`ScreenCapture.CaptureScreenshot`），`view`/`target_path` 参数忽略，截图与屏幕显示完全一致。
+
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |

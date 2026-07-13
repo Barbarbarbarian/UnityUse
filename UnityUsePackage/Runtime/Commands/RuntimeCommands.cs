@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -52,6 +53,7 @@ namespace UnityUse.Runtime
             handler.RegisterCommand("get_object", HandleGetObject);
             handler.RegisterCommand("find_objects", HandleFindObjects);
             handler.RegisterCommand("get_logs", HandleGetLogs);
+            handler.RegisterCommand("capture_screenshot", HandleCaptureScreenshot);
             handler.RegisterCommand("execute_script", HandleExecuteScript);
         }
 
@@ -601,6 +603,53 @@ namespace UnityUse.Runtime
 
         #endregion
 
+        #region capture_screenshot
+
+        private static object HandleCaptureScreenshot(string? parametersJson)
+        {
+            string? outputPath = null;
+
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                try
+                {
+                    var parsed = JsonConvert.DeserializeObject<ScreenshotParams>(parametersJson);
+                    if (parsed != null)
+                        outputPath = parsed.output_path;
+                }
+                catch { }
+            }
+
+            // Determine output path
+            if (string.IsNullOrEmpty(outputPath))
+            {
+                outputPath = Path.Combine(Application.temporaryCachePath,
+                    $"screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+            }
+            else if (!Path.IsPathRooted(outputPath))
+            {
+                outputPath = Path.Combine(Application.temporaryCachePath, outputPath);
+            }
+
+            // Ensure directory exists
+            var dir = Path.GetDirectoryName(outputPath);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                Directory.CreateDirectory(dir);
+
+            try
+            {
+                // ScreenCapture.CaptureScreenshot writes asynchronously at end of frame
+                ScreenCapture.CaptureScreenshot(outputPath);
+                return new { success = true, file_path = outputPath };
+            }
+            catch (Exception ex)
+            {
+                return new { success = false, error = ex.Message };
+            }
+        }
+
+        #endregion
+
         #region execute_script
 
         private static object HandleExecuteScript(string? parametersJson)
@@ -766,6 +815,12 @@ namespace UnityUse.Runtime
             public string level;
             public string message;
             public string? stack_trace;
+        }
+
+        [Serializable]
+        private class ScreenshotParams
+        {
+            public string? output_path;
         }
 
         #endregion
