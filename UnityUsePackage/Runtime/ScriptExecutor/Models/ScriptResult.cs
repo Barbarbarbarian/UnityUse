@@ -198,7 +198,7 @@ namespace UnityUse.ScriptExecutor.Models
         /// <summary>
         /// 相关代码片段
         /// </summary>
-        public string code = null!;
+        public string? code;
 
         /// <summary>
         /// 错误阶段（lexer, parser, executor）
@@ -208,12 +208,12 @@ namespace UnityUse.ScriptExecutor.Models
         /// <summary>
         /// 调用栈（运行时错误时可用）
         /// </summary>
-        public string stack_trace = null!;
+        public string? stack_trace;
 
         /// <summary>
         /// 错误发生时的变量 dump（运行时错误时可用）
         /// </summary>
-        public string variable_dump = null!;
+        public string? variable_dump;
     }
 
     /// <summary>
