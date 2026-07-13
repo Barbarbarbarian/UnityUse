@@ -8,11 +8,13 @@ using UnityUse.Runtime.Utils;
 namespace UnityUse.Editor
 {
     /// <summary>
-    /// Hierarchy 窗口右键菜单：复制物体场景路径、查找引用、复制层级
+    /// Hierarchy 窗口右键菜单：NovaUnityUse 子菜单（复制场景路径、复制层级、复制对象信息）
     /// </summary>
     public static class HierarchyContextMenu
     {
-        [MenuItem("GameObject/Copy Scene Path (UnityUse)", false, -10)]
+        private const string MenuRoot = "GameObject/NovaUnityUse/";
+
+        [MenuItem(MenuRoot + "Copy Scene Path", false, 0)]
         private static void CopyScenePath()
         {
             var go = Selection.activeGameObject;
@@ -24,33 +26,88 @@ namespace UnityUse.Editor
             Debug.Log($"[UnityUse] Copied: {text}");
         }
 
-        [MenuItem("GameObject/Copy Scene Path (UnityUse)", true)]
+        [MenuItem(MenuRoot + "Copy Scene Path", true)]
         private static bool ValidateCopyScenePath()
         {
             return Selection.activeGameObject != null;
         }
 
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 1", false, -9)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/Depth 1", false, 1)]
         private static void CopyHierarchyDepth1() => CopyHierarchy(1);
 
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 2", false, -9)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/Depth 2", false, 1)]
         private static void CopyHierarchyDepth2() => CopyHierarchy(2);
 
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 3", false, -9)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/Depth 3", false, 1)]
         private static void CopyHierarchyDepth3() => CopyHierarchy(3);
 
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 5", false, -9)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/Depth 5", false, 1)]
         private static void CopyHierarchyDepth5() => CopyHierarchy(5);
 
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/All", false, -9)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/All", false, 1)]
         private static void CopyHierarchyAll() => CopyHierarchy(int.MaxValue);
 
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 1", true)]
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 2", true)]
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 3", true)]
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/Depth 5", true)]
-        [MenuItem("GameObject/Copy Hierarchy (UnityUse)/All", true)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/Depth 1", true)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/Depth 2", true)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/Depth 3", true)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/Depth 5", true)]
+        [MenuItem(MenuRoot + "Copy Hierarchy/All", true)]
         private static bool ValidateCopyHierarchy()
+        {
+            return Selection.activeGameObject != null;
+        }
+
+        [MenuItem(MenuRoot + "Copy Object Info", false, 2)]
+        private static void CopyObjectInfo()
+        {
+            var go = Selection.activeGameObject;
+            if (go == null) return;
+
+            var sb = new StringBuilder();
+            var path = SceneHierarchy.GetPath(go).TrimStart('/');
+
+            // Header
+            sb.AppendLine($"# {path} (InstanceID: {go.GetInstanceID()})");
+            sb.AppendLine($"Active: {go.activeInHierarchy} (self: {go.activeSelf}) | Tag: {go.tag} | Layer: {go.layer} | Children: {go.transform.childCount}");
+            sb.AppendLine();
+
+            // Components
+            sb.AppendLine("Components:");
+            foreach (var comp in go.GetComponents<Component>())
+            {
+                if (comp == null)
+                {
+                    sb.AppendLine("  Missing Script");
+                    continue;
+                }
+
+                var typeName = comp.GetType().Name;
+                var enabledStr = comp is Behaviour behaviour
+                    ? behaviour.enabled ? "enabled" : "disabled"
+                    : "-";
+
+                sb.AppendLine($"  {typeName} ({enabledStr})");
+
+                // Properties
+                var properties = ComponentPropertyPrinter.GetComponentProperties(comp);
+                if (!string.IsNullOrEmpty(properties))
+                {
+                    foreach (var line in properties.Split('\n'))
+                    {
+                        var trimmed = line.TrimEnd('\r');
+                        if (!string.IsNullOrEmpty(trimmed))
+                            sb.AppendLine($"    {trimmed}");
+                    }
+                }
+            }
+
+            var text = sb.ToString().TrimEnd();
+            GUIUtility.systemCopyBuffer = text;
+            Debug.Log($"[UnityUse] Copied object info of '{go.name}' (path={path}, {go.GetComponents<Component>().Length} components)");
+        }
+
+        [MenuItem(MenuRoot + "Copy Object Info", true)]
+        private static bool ValidateCopyObjectInfo()
         {
             return Selection.activeGameObject != null;
         }
