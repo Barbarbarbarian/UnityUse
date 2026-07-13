@@ -297,10 +297,7 @@ namespace UnityUse.ScriptExecutor
 
             // 读取文件内容
             string content = File.ReadAllText(fullPath);
-
-            // 记录实际加载的路径
-            Debug.Log($"[ScriptExecutor] Loaded script from: {fullPath}");
-
+            
             return content;
         }
 

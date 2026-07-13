@@ -38,7 +38,7 @@ namespace UnityUse.Editor.UI
     /// </summary>
     public class ScriptDebuggerWindow : EditorWindow
     {
-        private const string MenuPath = "Tools/Unity Use/Script Debugger";
+        private const string MenuPath = "Tools/NovaUnityUse/Script Debugger";
 
         // 脚本内容
         private string _scriptContent = "";
@@ -90,6 +90,28 @@ namespace UnityUse.Editor.UI
             var window = GetWindow<ScriptDebuggerWindow>("UCMD Script Debugger");
             window.minSize = new Vector2(500, 500);
             window.Show();
+        }
+
+        private const string LastScriptPathKey = "UnityUse.ScriptDebugger.LastScriptPath";
+
+        private void OnEnable()
+        {
+            // domain reload 后自动恢复上次打开的脚本
+            var lastPath = EditorPrefs.GetString(LastScriptPathKey, "");
+            if (!string.IsNullOrEmpty(lastPath) && File.Exists(lastPath))
+            {
+                try
+                {
+                    _scriptContent = File.ReadAllText(lastPath);
+                    _currentFilePath = lastPath;
+                    ParseScriptMetadata();
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[UCMD Script Debugger] Failed to restore script after domain reload: {ex.Message}");
+                    EditorPrefs.DeleteKey(LastScriptPathKey);
+                }
+            }
         }
 
         private void OnGUI()
@@ -507,6 +529,7 @@ namespace UnityUse.Editor.UI
             _lastResult = "";
             _metadata = null;
             _paramValues.Clear();
+            EditorPrefs.DeleteKey(LastScriptPathKey);
         }
 
         private void OpenScript()
@@ -523,6 +546,9 @@ namespace UnityUse.Editor.UI
                     _currentFilePath = path;
                     _paramValues.Clear();
 
+                    // 持久化路径，domain reload 后可恢复
+                    EditorPrefs.SetString(LastScriptPathKey, path);
+
                     // 解析元数据
                     ParseScriptMetadata();
 
@@ -535,7 +561,6 @@ namespace UnityUse.Editor.UI
                             : "";
                         _lastResult = $"已加载脚本: {path}{metaInfo}\n验证通过";
                         _lastSuccess = true;
-                        Debug.Log($"[UCMD Script Debugger] 脚本验证通过: {path}");
                     }
                     else
                     {
@@ -551,6 +576,35 @@ namespace UnityUse.Editor.UI
                     Debug.LogError($"[UCMD Script Debugger] 加载失败: {ex.Message}");
                 }
             }
+        }
+
+        /// <summary>
+        /// 从外部加载脚本（供 AddonMenu 等调用）
+        /// </summary>
+        internal void LoadScriptFromPath(string path, string content)
+        {
+            _scriptContent = content;
+            _currentFilePath = path;
+            _paramValues.Clear();
+            EditorPrefs.SetString(LastScriptPathKey, path);
+            ParseScriptMetadata();
+
+            var validationResult = ValidateScript();
+            if (validationResult.IsValid)
+            {
+                var metaInfo = _metadata != null && !string.IsNullOrEmpty(_metadata.name)
+                    ? $"\n名称: {_metadata.name}"
+                    : "";
+                _lastResult = $"已加载脚本: {path}{metaInfo}\n验证通过";
+                _lastSuccess = true;
+            }
+            else
+            {
+                _lastResult = $"已加载脚本: {path}\n验证失败:\n{validationResult.Error}";
+                _lastSuccess = false;
+            }
+
+            Repaint();
         }
 
         /// <summary>
@@ -1325,6 +1379,11 @@ namespace UnityUse.Editor.UI
                 {
                     output.AppendLine($"  {line}");
                 }
+            }
+
+            if (result.data?.return_value != null)
+            {
+                output.AppendLine($"\n返回值: {result.data.return_value}");
             }
 
             if (!string.IsNullOrEmpty(result.script_path))
