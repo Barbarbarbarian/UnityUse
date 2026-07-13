@@ -373,6 +373,8 @@ find_objects(type: "Collider", path: "/Player")
 
 查找引用了指定 GameObject 的所有场景物体。传入 GameObject 时，自动匹配该 GO 及其上所有 Component，可以捕获直接引用 GO 和引用 GO 上某个 Component 的情况。
 
+> **可用模式**：Editor ✅ | Runtime ❌ — 依赖 SerializedProperty 遍历，需要 Editor API。
+
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |

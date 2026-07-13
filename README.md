@@ -1,6 +1,6 @@
 # NovaUnityUse
 
-让 AI Agent 通过脚本驱动 Unity 编辑器。提供 CLI 和 MCP 两种接入 AI 的方式。同时支持连接打包后的 Unity Player 进行运行时调试。
+让 AI Agent 通过脚本驱动 Unity。提供 CLI 和 MCP 两种接入方式。同时支持本地 Editor（Named Pipe）和打包后的 Runtime Player（TCP + UDP 信标），覆盖开发期和运行时全场景。
 
 ## 为什么选择 NovaUnityUse
 
@@ -16,6 +16,7 @@ NovaUnityUse 采用"精简工具 + 脚本驱动"的设计理念。与其为每�
 |------|----------------------------------------------------|
 | **上下文精简** | 更少的工具定义，为 LLM 留出更多注意力空间理解你的项目                      |
 | **批量高效** | 一个脚本执行多个操作，无需多次往返通信                                |
+| **双平台支持** | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player，支持局域网远程调试    |
 | **C# 原生** | 纯 C#/.NET 技术栈，与 Unity 生态无缝对接，无需 Python 或 NodeJS 环境 |
 | **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用                       |
 | **多种集成方式** | Agent Skill、CLI、MCP —— 选择适合你的方式                    |
@@ -23,7 +24,7 @@ NovaUnityUse 采用"精简工具 + 脚本驱动"的设计理念。与其为每�
 
 ### 技术特点
 
-- **命名管道通信**：跨平台、无端口占用、基于项目名称自动发现
+- **Named Pipe + TCP 双通道**：本地使用命名管道（零配置自动发现），局域网使用 TCP + UDP 信标发现
 - **运行时调试**：连接打包后的 Player 进行 Live Debug（挂载 `UnityUseRuntimeServer` 组件）
 - **脚本语法兼容 C#**：LLM 可直接生成，无需学习新语法
 - **内置安全检查**：沙箱执行，防止危险操作
@@ -74,19 +75,26 @@ NovaUnityUseSkill/
 │ Shell/Script │──────[CLI]─────────────────>│    └─────────────────────────────┘      │
 └──────────────┘                             │                    │                    │
                                              └────────────────────┼────────────────────┘
-                                                                  │
-                                                            [Named Pipe]
-                                                                  │
-                                                                  ▼
+                                                        ┌─────────┴─────────┐
+                                                        │                   │
+                                                  [Named Pipe]          [TCP]
+                                                  (本地 Editor)      (局域网 Player)
+                                                        │                   │
+                                                        ▼                   ▼
                                              ┌─────────────────────────────────────────┐
                                              │           UnityUsePackage               │
+                                             │    ┌──────────────────────────────┐     │
+                                             │    │  Editor (UnityUseService)    │     │
+                                             │    │  Runtime (UnityUseRuntime    │     │
+                                             │    │           Server + beacon)   │     │
+                                             │    └──────────────────────────────┘     │
                                              │                    │                    │
                                              │                [Unity API]              │
                                              └────────────────────┼────────────────────┘
                                                                   │
                                                                   ▼
                                              ┌─────────────────────────────────────────┐
-                                             │               Unity Editor              │
+                                             │            Unity Editor / Player        │
                                              └─────────────────────────────────────────┘
 ```
 
@@ -129,20 +137,20 @@ cd UnityUseCli && dotnet run -- scan
 
 ## 核心工具
 
-| 工具 | CLI | MCP | 说明 |
-|------|:---:|:---:|------|
-| `scan` | ✓ | ✓ | 扫描可用的 Unity 实例 |
-| `pair` | ✓ | ✓ | 配对 Unity 编辑器（保存默认连接配置） |
-| `list_hierarchy` | ✓ | ✓ | 列举场景层级 |
-| `get_object` | ✓ | ✓ | 获取 GameObject 详细属性 |
-| `find_objects` | ✓ | ✓ | 搜索场景物体 |
-| `find_references` | ✓ | ✓ | 查找引用了指定物体的所有场景物体 |
-| `execute_script` | ✓ | ✓ | **执行脚本（核心）** |
-| `list_addons` | ✓ | ✓ | 列出可用的 Addon 脚本 |
-| `get_logs` | ✓ | ✓ | 获取 Unity Console 日志 |
-| `capture_screenshot` | ✓ | ✓ | 截取 Scene/Game 视图 |
-| `workflow` | - | ✓ | 获取工作流程指南（AI 自助） |
-| `script_ref` | - | ✓ | 获取脚本语言参考（AI 自助） |
+| 工具 | CLI | MCP | Runtime | 说明 |
+|------|:---:|:---:|:-------:|------|
+| `scan` | ✓ | ✓ | ✓ | 扫描可用的 Unity 实例（本地管道 + UDP 信标） |
+| `pair` | ✓ | ✓ | ✓ | 配对 Unity 实例（自动识别 NamedPipe / TCP） |
+| `list_hierarchy` | ✓ | ✓ | ✓ | 列举场景层级 |
+| `get_object` | ✓ | ✓ | ✓ | 获取 GameObject 详细属性 |
+| `find_objects` | ✓ | ✓ | ✓ | 搜索场景物体（名称/组件类型） |
+| `find_references` | ✓ | ✓ | - | 查找引用了指定物体的所有场景物体（Editor only） |
+| `execute_script` | ✓ | ✓ | ✓ | **执行脚本（核心）** |
+| `list_addons` | ✓ | ✓ | - | 列出可用的 Addon 脚本 |
+| `get_logs` | ✓ | ✓ | ✓ | 获取 Unity Console 日志（Runtime 环形缓冲区） |
+| `capture_screenshot` | ✓ | ✓ | ✓ | 截取 Game 视图（Runtime 使用 ScreenCapture） |
+| `workflow` | - | ✓ | - | 获取工作流程指南（AI 自助） |
+| `script_ref` | - | ✓ | - | 获取脚本语言参考（AI 自助） |
 
 完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)，脚本语法请参阅 [Docs/ScriptLanguage.md](Docs/ScriptLanguage.md)。
 
@@ -200,11 +208,14 @@ execute_script(script_path: "create_game_object.ucmd", args: {"name": "Cube", "p
 ## CLI 参考
 
 ```bash
-# 扫描可用的 Unity 实例
+# 扫描可用的 Unity 实例（自动发现本地管道 + 局域网 UDP 信标）
 UnityUse scan
 
-# 配对到指定 Unity 项目
+# 配对到指定 Unity 项目（本地 Editor）
 UnityUse pair "MyProject"
+
+# 配对到局域网 Runtime Player（TCP）
+UnityUse pair 192.168.1.100:62211
 
 # 或自动配对到第一个可用项目
 UnityUse pair

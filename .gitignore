@@ -37,3 +37,6 @@ MockPlayerTest/
 
 # ZCode plan files
 .zcode/
+
+# Accidental Windows device redirects
+nul

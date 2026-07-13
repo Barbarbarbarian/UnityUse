@@ -6,9 +6,7 @@ allowed-tools: Bash(UnityUse *), Read, Write, Edit, Glob, Grep
 
 # Nova Unity Use CLI Skill
 
-This skill helps you control Unity Editor via command line and UCMD scripts using the UnityUse CLI tool.
-
-It also supports connecting to **built/packaged Unity Players** (standalone builds) for live debugging — see "Runtime Live Debug" section below.
+This skill helps you control Unity (Editor + built Runtime Players) via command line and UCMD scripts using the UnityUse CLI tool. Supports both local Named Pipe and LAN TCP connections.
 
 ## Prerequisites
 
@@ -33,17 +31,20 @@ UnityUse help <command>
 
 ## Workflow
 
-### 1. Pair with Unity Editor
+### 1. Pair with Unity
 
 ```bash
-# Scan for available instances
+# Scan for available instances (local NamedPipe + LAN UDP beacon)
 UnityUse scan
 
 # Auto-pair (when only one instance exists)
 UnityUse pair
 
-# Pair with specific project
+# Pair with specific project by name (NamedPipe)
 UnityUse pair unity_use_myproject
+
+# Pair with Runtime Player by host:port (TCP)
+UnityUse pair 192.168.1.100:62211
 ```
 
 ### 2. Explore Scene
@@ -132,16 +133,16 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 
 | Command | Description |
 |---------|-------------|
-| `scan` | Scan for all available local Unity instances |
-| `pair [pipe_name]` | Pair with a Unity instance |
-| `list_hierarchy [path] [--depth=N]` | List scene hierarchy structure |
-| `get_object <path>` | Get detailed info of a scene object |
-| `find_objects <query> [--max-results=N]` | Search scene objects by name |
-| `find_references <target_path>` | Find objects referencing a target |
-| `execute_script <path> [--context <path>]` | Execute C#-style script file |
-| `get_logs [--count=N] [--level=LEVEL]` | Get Unity Console logs |
-| `capture_screenshot [--view=scene\|game]` | Capture Scene/Game view screenshot |
-| `list_addons [dir]` | List available MCP plugins |
+| `scan` | Scan for Unity instances (local NamedPipe + LAN UDP beacon) |
+| `pair [name\|host:port]` | Pair with a Unity instance (auto-detects NamedPipe vs TCP) |
+| `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy |
+| `get_object <path\|--id=N>` | Get detailed info of a scene object (includes component properties) |
+| `find_objects <query> [--type=T] [--regex] [--id=N] [--path=P] [--max-results=N]` | Search scene objects by name/type |
+| `find_references <target_path>` | Find objects referencing a target (Editor only) |
+| `execute_script <path> [--context <path>]` | Execute UCMD script file |
+| `get_logs [--count=N] [--level=LEVEL] [--filter=regex]` | Get Unity Console logs (Runtime: ring buffer) |
+| `capture_screenshot [--view=game] [--output=PATH]` | Capture screenshot |
+| `list_addons [dir]` | List available Addon scripts |
 
 ## Script Language Essentials
 
@@ -270,8 +271,8 @@ UnityUse get_object "Player/Weapons/Sword"
 ## Auto-Pairing
 
 If not configured, all commands will auto-attempt pairing:
-- Found 0 instances: Prompt user to open Unity
-- Found 1 instance: Auto-pair and save config
+- Found 0 instances: Prompt user to open Unity or start the Runtime Player
+- Found 1 instance: Auto-pair and save config (NamedPipe or TCP)
 - Found multiple instances: Prompt user to use `pair` command to select
 
 ## Viewing Logs
@@ -342,17 +343,17 @@ UnityUse can connect to **built/packaged Unity Players** (standalone Windows/mac
 | Command | Supported | Notes |
 |---------|-----------|-------|
 | `scan` / `pair` | ✅ | Same as Editor; supports TCP via UDP beacon discovery |
-| `ping` | ✅ | Returns `is_editor: false` + `log_file_path` (full log via `execute_script` + `File.ReadAllText`) |
+| `ping` | ✅ | Returns `is_editor: false` + `log_file_path` (for local connections, use Read tool on path) |
 | `list_hierarchy` | ✅ | Scene hierarchy (no Prefab/asset_path) |
 | `execute_script` | ✅ | UCMD scripts |
 | `get_object` | ✅ | `scene_path` / `instance_id` supported; `asset_path` limited to Resources folder |
 | `find_objects` | ✅ | Name (substring/regex) and component type search fully supported |
 | `get_logs` | ✅ | Ring buffer (last 1000 entries); supports level/filter/since/count |
-| `capture_screenshot` | ✅ | Game view only; uses `ScreenCapture.CaptureScreenshot`, output to temp dir |
+| `capture_screenshot` | ✅ | Game view only; uses `ScreenCapture.CaptureScreenshot`, output to temp dir. Remote paths marked `(remote)`. |
 
 > **Note**: The runtime server automatically enables `Application.runInBackground` to keep the pipe responsive when the Player window loses focus.
 >
-> **Log file**: For full log history beyond the 1000-entry ring buffer, use `ping` to get `log_file_path`, then `execute_script` with `System.IO.File.ReadAllText(path)` or seek-based partial reads.
+> **Log file**: For full log history beyond the 1000-entry ring buffer, use `ping` to get `log_file_path`. On local connections, use the Read tool to read the file directly. Remote file paths are marked `(remote)` and not directly accessible.
 
 ## Full Reference
 - Script Language Reference: [references/ScriptLanguage.md](references/ScriptLanguage.md)

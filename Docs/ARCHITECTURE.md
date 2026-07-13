@@ -3,12 +3,12 @@
 > **相关文档**
 > - [工具说明](Tools.md) - 所有可用工具的详细说明
 > - [脚本语言](ScriptLanguage.md) - 脚本语法详细说明
-> - [MCP Server 设计](../UnityMcpServer/src/Docs/DESIGN.md) - MCP Server 详细设计
-> - [Unity Package 设计](../NovaUnityMcpPackage/Docs/DESIGN.md) - 编辑器端包设计
+> - [设计决策](DesignDecisions.md) - 设计理念、架构边界
+> - [README](../README.md) - 项目概述和快速开始
 
 ## 目标
 
-让 AI Agent 通过脚本驱动 Unity 编辑器。
+让 AI Agent 通过脚本驱动 Unity。支持 Editor（开发期）和打包后的 Runtime Player（运行时调试），覆盖全场景。
 
 ---
 
@@ -16,12 +16,12 @@
 
 项目分为四个部分：
 
-- **Nova Unity MCP Package**：Unity 编辑器内部使用的包。它直接调用 Unity Editor 的 API 来获取 Unity 项目信息、场景信息、操作场景和资产等，并与 MCP Server/CLI 进行通信。通信方式为基于命名管道的跨进程通信。
-- **Unity MCP Server**：MCP Server 本身，作为 AI Agent 的界面，被 AI Agent 使用。它与 AI Agent 使用基于 stdio 的 MCP 协议进行通信。它采用 **无状态连接模式**：每次工具调用自动建立连接、执行完毕后断开，Unity 编译代码不会影响下次调用。
-- **Unity Use CLI**：命令行工具，提供与 MCP Server 类似的功能，同样采用无状态设计。每次执行命令时自动连接、发送命令、接收结果后断开。适合脚本化和自动化场景。
-- **Unity Use Core**：共享类库，包含通用的数据模型、连接管理、管道协议、配置管理等，被 MCP Server 和 CLI 共同使用。
+- **UnityUsePackage**：Unity 侧包，包含 Editor 端（`UnityUseService`）和 Runtime 端（`UnityUseRuntimeServer`）。Editor 端直接调用 Unity Editor API 操作场景和资产；Runtime 端通过 MonoBehaviour 组件在打包后的 Player 中运行。通信支持 Named Pipe（本地）和 TCP + UDP 信标（局域网）。
+- **Unity MCP Server**：MCP Server，作为 AI Agent 的界面，与 AI Agent 使用基于 stdio 的 MCP 协议通信。采用 **无状态连接模式**：每次工具调用自动建立连接、执行完毕后断开。
+- **Unity Use CLI**：命令行工具，提供与 MCP Server 类似的功能，同样无状态设计。适合脚本化和自动化场景。
+- **Unity Use Core**：共享类库，包含数据模型、连接管理（NamedPipe + TCP）、管道协议（适配 Stream）、配置管理（JSON 格式支持 host:port）、UDP 信标监听等，被 MCP Server 和 CLI 共用。
 
-Unity Editor、Unity Package、MCP Server、CLI 关系如下：
+Unity Editor、UnityUsePackage、MCP Server、CLI 关系如下：
 
 ```
 ┌──────────────┐                             ┌─────────────────────────────────────────┐
@@ -33,34 +33,61 @@ Unity Editor、Unity Package、MCP Server、CLI 关系如下：
 │ Shell/Script │──────[CLI]─────────────────>│    └─────────────────────────────┘      │
 └──────────────┘                             │                    │                    │
                                              └────────────────────┼────────────────────┘
-                                                                  │
-                                                            [Named Pipe]
-                                                                  │
-                                                                  ▼
+                                                        ┌─────────┴─────────┐
+                                                        │                   │
+                                                  [Named Pipe]          [TCP]
+                                                  (本地 Editor)      (局域网 Player)
+                                                        │                   │
+                                                        ▼                   ▼
                                              ┌─────────────────────────────────────────┐
-                                             │           Nova Unity MCP Package        │
+                                             │           UnityUsePackage               │
+                                             │    ┌──────────────────────────────┐     │
+                                             │    │  Editor: UnityUseService     │     │
+                                             │    │  Runtime: UnityUseRuntime    │     │
+                                             │    │           Server + UdpBeacon │     │
+                                             │    └──────────────────────────────┘     │
                                              │                    │                    │
                                              │                [Unity API]              │
                                              └────────────────────┼────────────────────┘
                                                                   │
                                                                   ▼
                                              ┌─────────────────────────────────────────┐
-                                             │               Unity Editor              │
+                                             │            Unity Editor / Player        │
                                              └─────────────────────────────────────────┘
 ```
 
 两种接入方式均为**无状态连接**，每次调用自动建立连接、执行完毕后断开。
 
-Nova Unity MCP Package 内部：
+UnityUsePackage 内部结构：
 ```
-Nova Unity MCP Package
+UnityUsePackage
     │
-    ├── Scene Commands (list_hierarchy, get_object, find_objects)
-    ├── Log Commands (get_logs)
-    └── Script Executor (execute_script)
-            │
-            ├── Lexer → Parser → SafetyChecker → Executor
-            └── 反射调用 Unity API
+    ├── Editor/
+    │   └── Commands/
+    │       ├── SceneCommands   (list_hierarchy, get_object, find_objects, find_references)
+    │       ├── LogCommands     (get_logs)
+    │       ├── ScreenshotCommands (capture_screenshot)
+    │       ├── DebugCommands   (debug_start/step/continue/stop/set_breakpoints/get_state)
+    │       └── ComponentPropertyPrinter (SerializedObject-based)
+    │
+    ├── Runtime/
+    │   ├── Commands/
+    │   │   ├── RuntimeCommands (ping, list_hierarchy, get_object, find_objects, get_logs, capture_screenshot, execute_script)
+    │   │   ├── CommandHandler  (命令注册与分发)
+    │   │   └── UnityObjectConverter (JSON 序列化)
+    │   ├── Communication/
+    │   │   ├── UnityUseRuntimeServer (MonoBehaviour, 入口)
+    │   │   ├── NamedPipeServer
+    │   │   ├── TcpTransportServer
+    │   │   └── UdpBeacon       (UDP 广播信标，端口 19876)
+    │   └── Utils/
+    │       ├── SceneHierarchy  (共享层级遍历)
+    │       ├── SceneSearch     (共享搜索: FindComponentType, SearchRecursive, FindObjectByInstanceId)
+    │       └── RuntimeComponentPrinter (typed handlers + NonPublic 反射回退)
+    │
+    ├── Models/                 (GameObjectInfo, AssetInfo, ScriptableObjectInfo 等)
+    │
+    └── ScriptExecutor/         (UCMD 解释器: Lexer → Parser → SafetyChecker → Executor)
 ```
 
 ---
@@ -75,22 +102,42 @@ Nova Unity MCP Package
 
 ---
 
-# 命名管道
+# 通信方式
 
-Nova Unity MCP Package 负责创建和监听命名管道，与 MCP Server 进行通信。每一个 Unity 工程对应一个命名管道。MCP Server 可以枚举所有可用的命名管道，并返回给 AI Agent 供其选择连接。MCP Server 每次最多连接一个 Unity 项目。
+UnityUsePackage 支持两种通信方式，CLI/MCP 在 `scan` 时自动合并两种来源的结果：
 
-## 命名管道路径
+## Named Pipe（本地）
+
+UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通信。每一个 Unity 项目对应一个命名管道。Editor 端使用项目名称（`unity_use_<project>`），Runtime 端使用产品名称（`unity_use_runtime_<product>`）。
+
+### 管道路径
 
 | 平台 | 路径格式 |
 |------|----------|
-| Windows | `\\.\pipe\unity_use_<project_name>` |
-| macOS / Linux | `/tmp/unity_use_<project_name>` |
+| Windows | `\\.\pipe\unity_use_<name>` |
+| macOS / Linux | `/tmp/CoreFxPipe_unity_use_<name>` |
 
-## 优势
+### 优势
 
-- 基于文本而非数字名称，可做到含义清晰（名称对应项目名称或路径）
+- 基于文本而非数字名称，含义清晰
 - 跨平台、可移植性好
-- 不占用有限数量的网络端口
+- 不占用网络端口
+
+## TCP + UDP 信标（局域网 Runtime）
+
+Runtime Player 可启用 TCP 服务器（默认端口 62211），并周期性地通过 UDP 广播信标（端口 19876）宣告自己的存在。CLI/MCP 的 `scan` 命令监听 UDP 信标，自动发现局域网内的 Runtime 实例。
+
+### 信标格式
+
+```json
+{"name":"unity_use_runtime_watersupply","host":"192.168.1.100","port":62211,"product":"WaterSupply"}
+```
+
+### 连接
+
+- `pair` 命令自动判断：纯文本名称 → NamedPipe，`host:port` 格式 → TCP
+- TCP 连接复用相同的 4 字节长度前缀 + UTF-8 JSON 协议
+- `PipeInfo` 模型通过 `Host`/`Port`/`IsRemote` 字段区分本地和远程实例
 
 ---
 
@@ -98,7 +145,7 @@ Nova Unity MCP Package 负责创建和监听命名管道，与 MCP Server 进行
 
 ## 传输层
 
-Nova Unity MCP Package 与 MCP Server 之间使用 **命名管道** 进行通信，采用 **长度前缀 + 内容** 的消息帧格式：
+UnityUsePackage 与 MCP Server/CLI 之间使用 **Named Pipe 或 TCP** 进行通信。Named Pipe 端使用 `NamedPipeClientStream`/`NamedPipeServerStream`，TCP 端使用 `TcpClient`/`TcpListener` + `NetworkStream`。两种传输共享 `PipeProtocol`（适配 `Stream` 基类），采用相同的 **长度前缀 + 内容** 消息帧格式：
 
 ```
 ┌──────────────┬───────────────────┐
@@ -122,17 +169,20 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 
 # 工具
 
-| 工具 | 说明 |
-|------|------|
-| `scan` | 扫描可用的 Unity 编辑器实例 |
-| `pair` | 配对 Unity 编辑器（保存默认连接配置） |
-| `list_hierarchy` | 列举场景层级 |
-| `get_object` | 获取 GameObject 详细属性 |
-| `find_objects` | 搜索场景物体 |
-| `execute_script` | 执行脚本（核心工具） |
-| `list_addons` | 列出可用的 Addon 脚本 |
-| `get_logs` | 获取 Unity Console 日志 |
-| `capture_screenshot` | 截取 Scene/Game 视图 |
+| 工具 | 说明 | Editor | Runtime |
+|------|------|:------:|:-------:|
+| `scan` | 扫描可用的 Unity 实例（本地管道 + UDP 信标） | ✓ | ✓ |
+| `pair` | 配对 Unity 实例（自动识别 NamedPipe / TCP） | ✓ | ✓ |
+| `ping` | 健康检查，返回版本、场景、log 路径等元信息 | ✓ | ✓ |
+| `list_hierarchy` | 列举场景层级 | ✓ | ✓ |
+| `get_object` | 获取 GameObject 详细属性和组件信息 | ✓ | ✓ |
+| `find_objects` | 搜索场景物体（名称/组件类型） | ✓ | ✓ |
+| `find_references` | 查找引用了指定物体的所有场景物体 | ✓ | - |
+| `execute_script` | 执行 UCMD 脚本（核心工具） | ✓ | ✓ |
+| `get_logs` | 获取 Console 日志（Runtime: 环形缓冲区 + log_file_path） | ✓ | ✓ |
+| `capture_screenshot` | 截取视图（Runtime: ScreenCapture.CaptureScreenshot） | ✓ | ✓ |
+| `list_addons` | 列出可用的 Addon 脚本 | ✓ | - |
+| `debug_start/step/continue/stop` | 脚本调试器 | ✓ | - |
 
 详见 [Tools.md](Tools.md)，脚本语法详见 [ScriptLanguage.md](ScriptLanguage.md)。
 
@@ -162,13 +212,18 @@ MCP Server 采用 **无状态连接模式**：
 
 ## 配对配置
 
-配对信息保存在项目根目录的 `.unityuse/connection` 文件中：
+配对信息保存在项目根目录的 `.unityuse/connection` 文件中，JSON 格式：
 
+```json
+{"name":"unity_use_unityllm"}
 ```
-项目根目录/
-├── .unityuse/
-│   └── connection    # 保存管道名称
+
+远程 Runtime 实例：
+```json
+{"name":"unity_use_runtime_watersupply","host":"192.168.1.100","port":62211}
 ```
+
+向后兼容旧版纯文本格式（仅保存管道名称）。
 
 ## 连接流程
 
@@ -178,7 +233,9 @@ MCP Server 采用 **无状态连接模式**：
     ▼
 读取 .unityuse/connection
     │
-    ├── [有配置] ──> 验证管道是否存在
+    ├── [TCP 配置] ──> ConnectTcpAsync(host, port) → ping 验证 → 执行 → 断开
+    │
+    ├── [NamedPipe 配置] ──> 验证管道是否存在
     │                    │
     │                    ├── [存在] ──> 连接 → 执行 → 断开
     │                    │
@@ -188,11 +245,11 @@ MCP Server 采用 **无状态连接模式**：
     │                                        ├── [多个管道] ──> 提示重新配对
     │                                        └── [无管道] ──> 提示无可用实例
     │
-    └── [无配置] ──> 自动扫描
+    └── [无配置] ──> 自动扫描 (本地管道 + UDP 信标)
                          │
-                         ├── [1个管道] ──> 自动配对 → 连接 → 执行 → 断开
-                         ├── [多个管道] ──> 提示需要配对
-                         └── [无管道] ──> 提示无可用实例
+                         ├── [1个实例] ──> 自动配对 → 连接 → 执行 → 断开
+                         ├── [多个实例] ──> 提示需要配对
+                         └── [无实例] ──> 提示无可用实例
 ```
 
 ## 优势
@@ -208,5 +265,6 @@ MCP Server 采用 **无状态连接模式**：
 ## 添加新工具
 
 1. 在 MCP Server 中定义工具类和方法，添加 `[McpServerTool]` 特性
-2. 在 Nova Unity MCP Package 中实现对应的命令处理
-3. 更新 [Tools.md](Tools.md) 文档
+2. 在 UnityUsePackage 中实现对应的命令处理（Editor 端 `Editor/Commands/`，Runtime 端 `Runtime/Commands/RuntimeCommands.cs`）
+3. 如需在 Editor 和 Runtime 间共享逻辑，放入 `Runtime/Utils/`（如 `SceneSearch`、`SceneHierarchy`）
+4. 更新 [Tools.md](Tools.md) 和本文档

@@ -22,7 +22,7 @@
 
 ## 简介
 
-NovaUnityUse 是一个让 AI Agent 通过脚本驱动 Unity 编辑器的工具。你可以让 AI 帮你完成各种 Unity 编辑器操作：
+NovaUnityUse 是一个让 AI Agent 通过脚本驱动 Unity 的工具，同时支持 Editor（开发期）和打包后的 Runtime Player（运行时调试）：
 
 - 创建、修改、删除场景物体
 - 批量操作（批量创建、批量重命名等）
@@ -35,6 +35,8 @@ NovaUnityUse 是一个让 AI Agent 通过脚本驱动 Unity 编辑器的工具�
 | 特性 | 说明 |
 |------|------|
 | **自动连接** | 无需手动连接，命令执行时自动建立连接 |
+| **双平台支持** | 一套工具同时覆盖 Editor 和 Runtime Player |
+| **Named Pipe + TCP** | 本地用命名管道，局域网用 TCP + UDP 信标发现 |
 | **批量高效** | 一个脚本完成多个操作 |
 | **C# 风格语法** | 无需学习新语言，与 Unity C# 代码互通 |
 | **安全沙箱** | 禁止危险操作，不会破坏项目 |
@@ -172,11 +174,14 @@ code --install-extension IdePlugins/VSCode/ucmd-syntax-0.2.0.vsix
 ### 使用 CLI
 
 ```bash
-# 扫描可用的 Unity 实例
+# 扫描可用的 Unity 实例（自动发现本地管道 + 局域网 UDP 信标）
 UnityUse scan
 
-# 配对（只有一个实例时自动配对）
+# 配对本地 Editor
 UnityUse pair
+
+# 配对局域网 Runtime Player
+UnityUse pair 192.168.1.100:62211
 
 # 查看场景层级
 UnityUse list_hierarchy
@@ -204,6 +209,7 @@ AI 会自动调用相应的工具完成任务。
 NovaUnityUse 采用**无状态连接模式**：
 
 - 每次命令执行时自动建立连接、执行完毕后断开
+- 本地 Editor 使用 Named Pipe，局域网 Runtime 使用 TCP
 - Unity 编译代码时不会影响下次调用
 - 无需手动管理连接状态
 
@@ -238,13 +244,14 @@ cube.name = "MyCube";
 
 | 命令 | 说明 |
 |------|------|
-| `scan` | 扫描可用的 Unity 实例 |
-| `pair` | 配对 Unity 实例 |
+| `scan` | 扫描可用的 Unity 实例（本地命名管道 + 局域网 UDP 信标） |
+| `pair` | 配对 Unity 实例（自动识别 NamedPipe / TCP） |
 
 ```bash
 UnityUse scan
-UnityUse pair                    # 自动配对
-UnityUse pair unity_use_myproject  # 指定配对
+UnityUse pair                        # 自动配对（仅一个实例时）
+UnityUse pair unity_use_myproject    # 按名称配对（NamedPipe）
+UnityUse pair 192.168.1.100:62211   # 按 host:port 配对（TCP）
 ```
 
 ### 场景探索
@@ -269,12 +276,13 @@ UnityUse find_objects Main -t Camera       # 名称 + 类型组合
 
 | 命令 | 说明 |
 |------|------|
-| `get_logs` | 获取 Unity Console 日志 |
-| `capture_screenshot` | 截取 Scene/Game 视图 |
+| `get_logs` | 获取 Unity Console 日志（Runtime: 环形缓冲区最近 1000 条） |
+| `capture_screenshot` | 截取视图（Runtime: 使用 ScreenCapture，输出到临时目录） |
 
 ```bash
 UnityUse get_logs --count=50 --level=error
 UnityUse capture_screenshot --view=game
+# Runtime 截图输出示例: Screenshot saved (remote): C:\...\screenshot_xxx.png
 ```
 
 ### 脚本执行
@@ -504,15 +512,18 @@ Temp/
 
 **解决方案**：
 
-1. 确认 Unity 编辑器正在运行
-2. 确认 UnityUsePackage 已正确安装
+1. 确认 Unity 编辑器正在运行，或 Runtime Player 已启动
+2. 确认 UnityUsePackage 已正确安装（Editor）或 `UnityUseRuntimeServer` 组件已挂载（Runtime）
 3. 运行 `UnityUse scan` 检查是否能看到 Unity 实例
-4. 检查 Unity Console 是否有错误日志
+4. 对于 Runtime Player，确认 TCP 端口（默认 62211）未被防火墙阻止
+5. 检查 Unity Console 是否有错误日志
 
 **常见原因**：
 - Unity 编辑器未启动或正在编译
 - UnityUsePackage 未正确安装
-- Unity 项目名称包含特殊字符
+- Runtime Player 未启用 TCP（`_tcpPort` 设为 0）
+- 防火墙拦截 TCP 连接
+- 局域网 UDP 广播被禁用（信标发现依赖）
 
 ### 项目名称变化导致无法连接
 
