@@ -365,6 +365,11 @@ namespace UnityUse.Editor {
 
 				case SerializedPropertyType.Generic:
 				case SerializedPropertyType.ManagedReference:
+					// 数组/List 类型：boxedValue 不支持，需逐元素赋值
+					if (property.isArray && value is System.Collections.IList list)
+					{
+						return SetArrayValue(property, list);
+					}
 #if UNITY_2022_1_OR_NEWER
 					property.boxedValue = value;
 #else
@@ -385,6 +390,25 @@ namespace UnityUse.Editor {
 
 			Debug.LogWarning($"[PropUtils] Type mismatch: expected {property.propertyType}, got {value.GetType().Name}");
 			return false;
+		}
+
+		/// <summary>
+		/// 逐元素赋值数组/List 到 SerializedProperty（替代 boxedValue 不支持的场景）
+		/// </summary>
+		private static bool SetArrayValue(SerializedProperty property, System.Collections.IList list)
+		{
+			property.ClearArray();
+			for (int i = 0; i < list.Count; i++)
+			{
+				property.arraySize++;
+				var element = property.GetArrayElementAtIndex(i);
+				if (!SetPropertyValue(element, list[i]))
+				{
+					Debug.LogWarning($"[PropUtils] SetArrayValue failed at index {i} for '{property.propertyPath}'");
+					return false;
+				}
+			}
+			return true;
 		}
 
 		private static object GetPropertyValue(SerializedProperty property)
