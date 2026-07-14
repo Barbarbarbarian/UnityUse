@@ -448,8 +448,10 @@ namespace UnityUse.ScriptExecutor
             var method = FindBestMethod(type, methodName, ref args, typeArgument, usings);
             if (method == null)
             {
-                var argCount = args?.Length ?? 0;
-                throw new ScriptRuntimeException($"Method not found: {type.FullName}.{methodName}({argCount} args)");
+                var argTypes = args?.Select(a => a?.GetType().Name ?? "null").ToArray() ?? Array.Empty<string>();
+                var sig = string.Join(", ", argTypes);
+                throw new ScriptRuntimeException(
+                    $"Method not found on type {type.FullName}: static {methodName}({sig})");
             }
 
             return method.Invoke(null, args);
