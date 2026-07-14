@@ -1,17 +1,17 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents when working with code in this repository.
 
 ## Project Overview
 
-Nova Unity MCP enables AI Agents to interact with Unity Editor through the Model Context Protocol (MCP). The project consists of four components:
+NovaUnityUse enables AI Agents to interact with Unity (Editor and Runtime Player) via CLI and MCP. It also provides standalone Unity editor enhancements (hierarchy context menus, UCMD script debugger, addon system). The project consists of four components:
 
 - **UnityMcpServer**: .NET 8.0 MCP Server (C#) - interfaces with AI Agents via stdio
-- **UnityUsePackage**: Unity Editor package (C#) - interfaces with Unity via Editor API, contains UCMD script executor
+- **UnityUsePackage**: Unity package (C#) - interfaces with Unity via Editor API and runtime MonoBehaviour, contains UCMD script executor
 - **UnityUseCore**: .NET 8.0 shared library (C#) - common models and services shared between MCP Server and CLI
 - **UnityUseCli**: .NET 8.0 CLI tool (C#) - command-line interface for controlling Unity without MCP
 
-Communication between components uses named pipes with a length-prefixed JSON protocol.
+Communication uses a length-prefixed JSON protocol over Named Pipes (local Editor) or TCP (local/remote Runtime Player), with UDP beacon for auto-discovery.
 
 ## Common Commands
 
@@ -38,15 +38,38 @@ cd UnityUseCli && dotnet run -- scan
 ## Architecture
 
 ```
-AI Agent ──[MCP/stdio]──> UnityMcpServer ──[named pipe]──> UnityUsePackage ──[Unity API]──> Unity Editor
+                     ┌──[MCP/stdio]─── UnityMcpServer ──┐
+AI Agent ─           └──[CLI]───────── UnityUseCli ─────┤
+                                                         │
+                                           ┌─────────────┴─────────────┐
+                                           │    Named Pipe (local)      │
+                                           │    TCP (local/remote)      │
+                                           │    UDP beacon (discovery)  │
+                                           └─────────────┬─────────────┘
+                                                         │
+                                           ┌─────────────┴─────────────┐
+                                           │     UnityUsePackage        │
+                                           │  ┌──────────────────────┐  │
+                                           │  │ Editor: UnityUseService│  │
+                                           │  │ Runtime: UnityUseRuntime│  │
+                                           │  │         Server + beacon│  │
+                                           │  └──────────────────────┘  │
+                                           │           │                │
+                                           │       [Unity API]          │
+                                           └───────────┬────────────────┘
+                                                       │
+                                           ┌───────────┴────────────────┐
+                                           │   Unity Editor / Player    │
+                                           └────────────────────────────┘
 ```
 
 ### Key Design Decisions
 
-1. **Stateless MCP Server**: Each tool call auto-connects and disconnects; no persistent connection maintained
-2. **No Client Wrapper**: `ConnectionManager` directly holds `NamedPipeClientStream`; protocol logic in static `PipeProtocol` class
+1. **Stateless**: Each tool call auto-connects and disconnects; no persistent connection maintained
+2. **No Client Wrapper**: `ConnectionManager` directly holds `NamedPipeClientStream` or `TcpClient`; protocol logic in static `PipeProtocol` class
 3. **Reflection-based JSON Serialization**: Uses `JsonSerializerIsReflectionEnabledByDefault` for simpler development; JSON uses snake_case naming to match Unity's `JsonUtility`
-4. **Thread Model**: Unity API must be called on main thread; `MainThreadDispatcher` schedules operations from background pipe threads
+4. **Thread Model**: Unity API must be called on main thread; `RuntimeThreadDispatcher` schedules operations from background pipe/TCP threads. `_mainThreadId` is lazily initialized on first `EditorApplication.update` (Editor) or `ProcessQueue` (Player) to avoid domain-reload race conditions
+5. **Dual-transport**: Local Editor uses Named Pipe (zero-config auto-discovery); Runtime Player uses TCP on port 62211 with UDP beacon on port 19876 for LAN discovery. `ConnectionManager.IsRemote` detects localhost for path display
 
 ### Message Protocol
 
@@ -57,14 +80,16 @@ AI Agent ──[MCP/stdio]──> UnityMcpServer ──[named pipe]──> Unity
 └──────────────┴───────────────────┘
 ```
 
-Transmission mode: `PipeTransmissionMode.Byte`
+Transmission mode: `PipeTransmissionMode.Byte` (Named Pipe), standard stream (TCP)
 
-### Named Pipe Paths
+### Transport Paths
 
-| Platform | Path Format |
-|----------|-------------|
-| Windows | `\\.\pipe\unity_use_<project_name>` |
-| Unix | `/tmp/unity_use_<project_name>` |
+| Transport | Path/Port |
+|-----------|-----------|
+| Named Pipe (Windows) | `\\.\pipe\unity_use_<project_name>` |
+| Named Pipe (Unix) | `/tmp/unity_use_<project_name>` |
+| TCP | Port 62211 |
+| UDP Beacon | Port 19876 |
 
 ## UCMD Script Executor
 
@@ -77,26 +102,44 @@ Source Code ──[Lexer]──> Tokens ──[Parser]──> AST ──[SafetyC
 ### Key Components
 
 - **Lexer.cs**: Tokenizes source code
-- **Parser.cs**: Builds AST with expression/statement nodes
-- **SafetyChecker.cs**: Validates no dangerous operations (file, network, process)
-- **Executor.cs / SteppableExecutor.cs**: Interprets AST
+- **Parser.cs**: Builds AST with expression/statement nodes (hand-written recursive descent)
+- **SafetyChecker.cs**: Validates no dangerous operations (file streams, network, process); allows whitelisted read-only File/Directory methods within project root
+- **Executor.cs / SteppableExecutor.cs**: Interprets AST; SteppableExecutor supports step debugging
 - **ReflectionHelper.cs**: Cached reflection for property/method access
 - **EditorPropertyHelper.cs**: SerializedObject-based property access for Unity objects (supports Undo, [SerializeField] private fields)
+- **AST nodes**: Generated by T4 templates in `Templates/Expressions.tt` and `Statements.tt` → output to `Ast/Generated/`
 
 ### Performance Optimizations
 
 - **Reflection caching**: Property/field/method info cached by `(Type, Name)` key
 - **Pre-cached Unity types**: Common types (GameObject, Transform, Vector3, etc.) preloaded
 - **SerializedObject for Unity objects**: Property access uses Unity's serialization system for Undo support
+- **T4 code generation**: AST node boilerplate auto-generated from `.tt` templates (18 expression types, 12 statement types)
 
 ### UCMD Language Features
 
-UCMD is a C#-compatible interpreted scripting language optimized for LLM-generated Unity editor operations. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
+UCMD is a C#-compatible interpreted scripting language optimized for LLM-generated Unity operations. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, `using` directives, `else if` chains, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). `using System.Linq;` is default-imported. See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
+
+## Addon System
+
+Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata comments. Located in `UnityUsePackage/Addons/`. Metadata parsing by `AddonLoader` (in UnityUseCore) and `ScriptDebuggerWindow` (in Editor). Addons are discoverable via `list_addons` (CLI/MCP) or `Tools/NovaUnityUse/Browse Addons...` (Editor menu).
+
+### Editor-side standalone features (no AI agent needed)
+
+- **Hierarchy context menu** (`GameObject/NovaUnityUse/`): Copy Scene Path, Copy Hierarchy, Copy Object Info — implemented in `HierarchyContextMenu.cs`
+- **Script Debugger** (`Tools/NovaUnityUse/Script Debugger`): Full UCMD IDE with syntax validation, execution, step debugging, variable inspection, parameter panel
+- **Addon Browser** (`Tools/NovaUnityUse/Browse Addons...`): `AddonBrowserPopup` scans and lists all addons with search/filter
+- **UcmdBehaviour components**: `UcmdFileBehaviour` (reference .ucmd file) and `UcmdInlineBehaviour` (inline script) — map UCMD functions to Unity lifecycle events, with custom Inspectors
+- **Control Panel** (`Tools/NovaUnityUse/Control Panel`): Service status, execution limit settings
+
+### Runtime Component Printer
+
+`RuntimeComponentPrinter` (`UnityUsePackage/Runtime/Utils/`) is the runtime-safe equivalent of the Editor's `ComponentPropertyPrinter`. Uses reflection with `BindingFlags.NonPublic` to display private fields for debugging, with `PrettifyFieldName` helper for auto-property backing fields.
 
 ## Adding New Tools
 
 1. Create tool class in `UnityMcpServer/src/Tools/` with `[McpServerToolType]` and `[McpServerTool]` attributes
-2. Register corresponding command in `UnityUsePackage/Editor/UnityUseService.cs` via `_commandHandler.RegisterCommand()`
+2. Register corresponding command in `UnityUsePackage/Editor/UnityUseService.cs` (Editor) or `RuntimeCommands.cs` (Runtime) via `_commandHandler.RegisterCommand()`
 3. Implement command handler that returns serializable results
 4. Update `Docs/Tools.md`
 
@@ -105,7 +148,7 @@ UCMD is a C#-compatible interpreted scripting language optimized for LLM-generat
 UnityUseCore contains shared models and services used by both MCP Server and CLI:
 
 - **Models**: Data models for commands, responses, and Unity objects
-- **Services**: Connection management, pipe protocol, logging, pipe enumeration
+- **Services**: Connection management, pipe protocol, logging, pipe enumeration, addon loader
 
 When modifying shared components, ensure both MCP Server and CLI continue to work.
 
@@ -115,6 +158,7 @@ UnityUseCli provides a stateless command-line interface for controlling Unity:
 
 - **Configuration**: Uses `.unityuse/connection` file for persistent connection settings
 - **Commands**: Mirrors MCP tools (`list_hierarchy`, `get_object`, `execute_script`, `find_references`, etc.)
+- **Auto-connection**: Detects Editor (Named Pipe) vs Player (TCP) automatically
 
 CLI commands should maintain parity with MCP tools where applicable.
 
@@ -128,8 +172,10 @@ CLI commands should maintain parity with MCP tools where applicable.
 ### Editor Side Package (Unity)
 
 - `JsonUtility` cannot serialize `object?` fields or anonymous types - use concrete `[Serializable]` classes
-- All Unity API calls must go through `MainThreadDispatcher.Dispatch()` when invoked from background threads
-- Pipe server runs in background thread via `Task.Run()`; events are dispatched to main thread
+- All Unity API calls must go through `RuntimeThreadDispatcher.Dispatch()` when invoked from background threads
+- Pipe/TCP server runs in background thread via `Task.Run()`; events are dispatched to main thread
+- `#nullable enable` is enabled project-wide (~22 files)
+- Error responses use `errors` (plural array) field for consistency between Editor and Runtime
 
 ### Script Executor
 
@@ -138,7 +184,17 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Object/array literals can span multiple lines
 - Property access on Unity objects uses SerializedObject for Undo support
 - Null safety operators (`?.`, `??`, `??=`) available
-- LINQ extension methods available on collections
+- LINQ extension methods available on collections (System.Linq default-imported)
+- `using` directives supported (e.g., `using UnityEditor;`)
+- `else if` chains supported (any number of branches)
+- `System.IO.File`/`Directory` read-only methods whitelisted, path-sandboxed to project root and Unity app data directories
+
+### Threading
+
+- `RuntimeThreadDispatcher.Dispatch()` enqueues actions from background threads; `ProcessQueue()` on main thread processes them
+- `_mainThreadId` lazily initialized on first `EditorApplication.update` (Editor) or `ProcessQueue` call (Player) — NOT in static field initializer, which would capture the wrong thread during domain reload
+- Editor service auto-starts via `[InitializeOnLoad]` in `UnityMcpPackage.cs`; skips subprocesses (AssetImportWorker, etc.)
+- Runtime service auto-starts via `[RuntimeInitializeOnLoadMethod(BeforeSceneLoad)]` in `RuntimeCommands.Initialize()`
 
 ## Documentation
 
@@ -151,4 +207,3 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour
 - [User Manual](Docs/UserManual.md) - User-facing manual
 - [Script Debugger](UnityUsePackage/Docs/ScriptDebugger.md) - Built-in script debugging tool
-
