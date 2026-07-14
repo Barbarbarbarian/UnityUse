@@ -55,6 +55,7 @@ public class ScriptTools : StatelessToolBase
 	- 变量声明用 var，禁止 'string[] x = null;' 等不带初始化器的显式类型声明
 	- Lambda 表达式 (=>) 不支持，请用 foreach/for 循环替代 LINQ 链
 	- 表达式不能跨行（三元运算符、方法链都必须写在一行）
+	- 反射被安全沙箱禁止（typeof/GetType/GetField 等不可用）——访问 Unity 对象的序列化字段请用 PropUtils.GetProperty/SetProperty，检查任意对象的字段/属性/方法请用 DebugUtils.GetFields/GetProperties/Dump
 	- Editor API（AssetDatabase 等）需在脚本首行加 'using UnityEditor;'
 
 示例:

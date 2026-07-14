@@ -151,6 +151,7 @@ UCMD scripts are a simplified subset of C# with these key restrictions:
 - Variable declarations use `var` (no bare type declarations like `string[] x = null`)
 - Lambda expressions (`=>`) are not supported; use `foreach`/`for` loops instead
 - Expressions cannot span multiple lines (ternary operators, chained methods must be on one line)
+- Reflection APIs (typeof/GetType/GetField/get) are blocked by the safety sandbox — use `PropUtils.GetProperty`/`SetProperty` for Unity serialized fields, `DebugUtils.GetFields`/`GetProperties`/`Dump` for object inspection
 - Editor APIs (`AssetDatabase`, etc.) require `using UnityEditor;` at the top of the script
 
 ### Variable Declaration (var only)
