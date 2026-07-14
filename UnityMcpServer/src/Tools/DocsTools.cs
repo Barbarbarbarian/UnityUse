@@ -220,7 +220,7 @@ pair(pipe_name: ""unity_use_newprojectname"")
         return workflow.Trim();
     }
 
-    [McpServerTool, Description("获取 UCMD 脚本语言参考。可选参数 section 获取特定章节：basic、types、control、builtin、safety、addon （调用时不提供 section 参数则返回语法速览）。")]
+    [McpServerTool, Description("获取 UCMD 脚本语言参考。**首次编写脚本前建议调用（无参数返回语法速览，含与 C# 的关键差异）**。涵盖变量声明、控制流、类型系统、内置函数、安全限制、插件编写。可选 section: basic、types、control、builtin、safety、addon。")]
     public string ScriptRef(string? section = null)
     {
         var sections = new Dictionary<string, string>

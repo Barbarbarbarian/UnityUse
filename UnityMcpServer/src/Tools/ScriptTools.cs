@@ -51,7 +51,11 @@ public class ScriptTools : StatelessToolBase
 - args: { ""position"": { ""x"": 0, ""y"": 5, ""z"": 0 }, ""name"": ""Cube"" }
 - 会在脚本开头生成: var position = Vector3(0, 5, 0); var name = ""Cube"";
 
-UCMD 语法高度兼容 C#。推荐先尝试使用 C# statements 编写脚本，若出现报错则使用 script_ref 工具来查看完整语法、特性（包括类型解析诊断函数 findType/canResolveType 等）。
+	UCMD 是 C# 子集，有以下关键差异（首次编写前建议调用 script_ref 获取速览）:
+	- 变量声明用 var，禁止 'string[] x = null;' 等不带初始化器的显式类型声明
+	- Lambda 表达式 (=>) 不支持，请用 foreach/for 循环替代 LINQ 链
+	- 表达式不能跨行（三元运算符、方法链都必须写在一行）
+	- Editor API（AssetDatabase 等）需在脚本首行加 'using UnityEditor;'
 
 示例:
 - 从文件执行: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd')

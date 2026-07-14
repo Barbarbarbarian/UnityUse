@@ -146,7 +146,12 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 
 ## Script Language Essentials
 
-UCMD scripts are a simplified subset of C#.
+UCMD scripts are a simplified subset of C# with these key restrictions:
+
+- Variable declarations use `var` (no bare type declarations like `string[] x = null`)
+- Lambda expressions (`=>`) are not supported; use `foreach`/`for` loops instead
+- Expressions cannot span multiple lines (ternary operators, chained methods must be on one line)
+- Editor APIs (`AssetDatabase`, etc.) require `using UnityEditor;` at the top of the script
 
 ### Variable Declaration (var only)
 
