@@ -152,7 +152,7 @@ UCMD scripts are a simplified subset of C# with these key restrictions:
 - Lambda expressions (`=>`) are not supported; use `foreach`/`for` loops instead
 - Expressions cannot span multiple lines (ternary operators, chained methods must be on one line)
 - Reflection APIs (typeof/GetType/GetField/get) are blocked by the safety sandbox — use `PropUtils.GetProperty`/`SetProperty` for Unity serialized fields, `DebugUtils.GetFields`/`GetProperties`/`Dump` for object inspection
-- Editor APIs (`AssetDatabase`, etc.) require `using UnityEditor;` at the top of the script
+- Only `UnityEngine` and `System.Linq` are auto-imported. All other namespaces (`UnityEditor`, `TMPro`, `UnityEngine.UI`, project-specific namespaces, etc.) require an explicit `using` declaration or fully qualified type names
 
 ### Variable Declaration (var only)
 
