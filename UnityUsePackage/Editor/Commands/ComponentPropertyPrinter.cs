@@ -15,9 +15,9 @@ namespace UnityUse.Editor.Commands
         // 序列化属性最大深度
         private const int MaxDepth = 3;
         // 单个组件最大属性数量
-        private const int MaxProperties = 20;
+        private const int MaxProperties = 50;
         // 字符串最大长度
-        private const int MaxStringLength = 100;
+        private const int MaxStringLength = 200;
 
         /// <summary>
         /// 获取 Component 的重要属性字符串

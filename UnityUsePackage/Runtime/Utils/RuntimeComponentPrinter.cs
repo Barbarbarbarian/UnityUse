@@ -14,8 +14,8 @@ namespace UnityUse.Runtime.Utils
     /// </summary>
     public static class RuntimeComponentPrinter
     {
-        private const int MaxProperties = 20;
-        private const int MaxStringLength = 100;
+        private const int MaxProperties = 50;
+        private const int MaxStringLength = 200;
 
         /// <summary>
         /// Get important properties string for a Component.
