@@ -62,17 +62,17 @@ namespace UnityUse.Editor.Commands
                 return $"{obj.name} (asset: {assetPath})";
             }
 
-            // 场景物体：显示场景层级路径
+            // 场景物体：显示场景层级路径 + InstanceID（与 HierarchyContextMenu 格式一致）
             if (obj is GameObject go)
             {
                 var scenePath = ScenePathUtil.GetPath(go);
-                return $"{obj.name} (scene: {scenePath})";
+                return $"{obj.name} (scene: {scenePath} (InstanceID: {go.GetInstanceID()}))";
             }
 
             if (obj is Component comp)
             {
                 var scenePath = ScenePathUtil.GetPath(comp.gameObject);
-                return $"{obj.name} on {comp.gameObject.name} (scene: {scenePath})";
+                return $"{obj.name} on {comp.gameObject.name} (scene: {scenePath} (InstanceID: {comp.gameObject.GetInstanceID()}))";
             }
 
             return obj.name;
