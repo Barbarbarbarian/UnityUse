@@ -72,7 +72,7 @@ namespace UnityUse.Runtime.Utils
                 active_self = obj.activeSelf,
                 childCount = obj.transform.childCount,
                 tag = obj.tag,
-                layer = obj.layer
+                layer = GameObjectInfo.FormatLayer(obj.layer)
             };
 
             // 收集组件
