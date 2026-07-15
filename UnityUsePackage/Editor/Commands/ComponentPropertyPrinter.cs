@@ -2,6 +2,7 @@ using System;
 using System.Text;
 using UnityEngine;
 using UnityEditor;
+using UnityUse.Editor;
 
 namespace UnityUse.Editor.Commands
 {
@@ -24,11 +25,11 @@ namespace UnityUse.Editor.Commands
 
             var result = GetSerializedProperties(component);
 
-            // 对已知类型追加补充信息
+            // 对已知类型追加补充信息（用独立行与字段列表区分）
             var extra = GetSupplementaryInfo(component);
             if (!string.IsNullOrEmpty(extra))
             {
-                result = (result ?? "") + " | " + extra;
+                result = (result ?? "") + "\n  ── " + extra;
             }
 
             return result;
@@ -41,13 +42,41 @@ namespace UnityUse.Editor.Commands
         {
             return component switch
             {
-                Transform t => $"rotation_euler: {Vector3ToString(t.rotation.eulerAngles)}",
                 RectTransform rt => $"rotation_euler: {Vector3ToString(rt.rotation.eulerAngles)}",
+                Transform t => $"rotation_euler: {Vector3ToString(t.rotation.eulerAngles)}",
                 _ => null
             };
         }
 
         #region 辅助方法
+
+        /// <summary>
+        /// 格式化 ObjectReference：场景物体显示场景路径，资产生显示 Assets 相对路径。
+        /// </summary>
+        private static string FormatObjectReference(UnityEngine.Object obj)
+        {
+            var assetPath = AssetDatabase.GetAssetPath(obj);
+            if (!string.IsNullOrEmpty(assetPath))
+            {
+                // 资产：显示 Assets 相对路径
+                return $"{obj.name} (asset: {assetPath})";
+            }
+
+            // 场景物体：显示场景层级路径
+            if (obj is GameObject go)
+            {
+                var scenePath = ScenePathUtil.GetPath(go).TrimStart('/');
+                return $"{obj.name} (scene: /{scenePath})";
+            }
+
+            if (obj is Component comp)
+            {
+                var scenePath = ScenePathUtil.GetPath(comp.gameObject).TrimStart('/');
+                return $"{obj.name} on {comp.gameObject.name} (scene: /{scenePath})";
+            }
+
+            return obj.name;
+        }
 
         private static string Vector3ToString(Vector3 v)
         {
@@ -183,7 +212,7 @@ namespace UnityUse.Editor.Commands
                 case SerializedPropertyType.ObjectReference:
                     if (property.objectReferenceValue == null)
                         return "null";
-                    return property.objectReferenceValue.name;
+                    return FormatObjectReference(property.objectReferenceValue);
 
                 case SerializedPropertyType.LayerMask:
                     return property.intValue.ToString();
