@@ -78,6 +78,25 @@ namespace UnityUse.Editor.Commands
             return obj.name;
         }
 
+        /// <summary>
+        /// 将 CullingMask/LayerMask 整数转为启用的层名列表
+        /// </summary>
+        private static string FormatLayerMaskNames(int mask)
+        {
+            var sb = new StringBuilder();
+            for (int i = 0; i < 32; i++)
+            {
+                if ((mask & (1 << i)) != 0)
+                {
+                    var name = LayerMask.LayerToName(i);
+                    if (string.IsNullOrEmpty(name)) continue;
+                    if (sb.Length > 0) sb.Append(", ");
+                    sb.Append(name);
+                }
+            }
+            return sb.ToString();
+        }
+
         private static string Vector3ToString(Vector3 v)
         {
             return $"({v.x:F2}, {v.y:F2}, {v.z:F2})";
@@ -189,7 +208,15 @@ namespace UnityUse.Editor.Commands
             switch (property.propertyType)
             {
                 case SerializedPropertyType.Integer:
-                    return property.intValue.ToString();
+                    var intVal = property.intValue;
+                    // 单层字段（如 m_Layer）→ 附加层名
+                    if (property.name.EndsWith("ayer", StringComparison.OrdinalIgnoreCase) &&
+                        !property.name.Contains("Mask") && !property.name.Contains("Sorting"))
+                    {
+                        var layerName = LayerMask.LayerToName(intVal);
+                        return string.IsNullOrEmpty(layerName) ? intVal.ToString() : $"{intVal} ({layerName})";
+                    }
+                    return intVal.ToString();
 
                 case SerializedPropertyType.Boolean:
                     return property.boolValue ? "true" : "false";
@@ -215,7 +242,9 @@ namespace UnityUse.Editor.Commands
                     return FormatObjectReference(property.objectReferenceValue);
 
                 case SerializedPropertyType.LayerMask:
-                    return property.intValue.ToString();
+                    var maskVal = property.intValue;
+                    var enabledLayers = FormatLayerMaskNames(maskVal);
+                    return string.IsNullOrEmpty(enabledLayers) ? maskVal.ToString() : $"{maskVal} ({enabledLayers})";
 
                 case SerializedPropertyType.Enum:
                     return property.enumNames[property.enumValueIndex];
