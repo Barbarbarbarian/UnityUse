@@ -65,14 +65,14 @@ namespace UnityUse.Editor.Commands
             // 场景物体：显示场景层级路径
             if (obj is GameObject go)
             {
-                var scenePath = ScenePathUtil.GetPath(go).TrimStart('/');
-                return $"{obj.name} (scene: /{scenePath})";
+                var scenePath = ScenePathUtil.GetPath(go);
+                return $"{obj.name} (scene: {scenePath})";
             }
 
             if (obj is Component comp)
             {
-                var scenePath = ScenePathUtil.GetPath(comp.gameObject).TrimStart('/');
-                return $"{obj.name} on {comp.gameObject.name} (scene: /{scenePath})";
+                var scenePath = ScenePathUtil.GetPath(comp.gameObject);
+                return $"{obj.name} on {comp.gameObject.name} (scene: {scenePath})";
             }
 
             return obj.name;
