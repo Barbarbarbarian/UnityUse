@@ -10,12 +10,24 @@ namespace UnityUse.Runtime.Models
     [Serializable]
     public class GameObjectInfo : AssetInfo
     {
+        /// <summary>
+        /// 格式化 Layer 数值为 "5 (UI)" 格式
+        /// </summary>
+        public static string FormatLayer(int layer)
+        {
+            var name = UnityEngine.LayerMask.LayerToName(layer);
+            return string.IsNullOrEmpty(name) ? layer.ToString() : $"{layer} ({name})";
+        }
+
         public string path = string.Empty;
         public bool active = true;           // activeInHierarchy - 层级中的实际激活状态
         public bool active_self = true;      // activeSelf - 物体自身的激活状态
         public int childCount = 0;
         public string tag = "Untagged";
-        public int layer = 0;
+        /// <summary>
+        /// Layer 值 + 名称。如 "5 (UI)"。
+        /// </summary>
+        public string layer = "0";
         public List<string> components = new();
         // 详细信息（仅 GetObject 时填充）
         public List<ComponentDetail> componentDetails = new();

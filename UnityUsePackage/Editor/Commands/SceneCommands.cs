@@ -275,7 +275,7 @@ namespace UnityUse.Editor.Commands
                 active_self = obj.activeSelf,
                 childCount = obj.transform.childCount,
                 tag = obj.tag,
-                layer = obj.layer
+                layer = GameObjectInfo.FormatLayer(obj.layer)
             };
 
             foreach (var comp in obj.GetComponents<Component>())
