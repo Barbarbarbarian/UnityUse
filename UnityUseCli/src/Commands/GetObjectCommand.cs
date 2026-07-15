@@ -180,7 +180,7 @@ Examples:
         var active = GetBoolProperty(obj, "active");
         var activeSelf = GetBoolProperty(obj, "active_self");
         var tag = GetStringProperty(obj, "tag") ?? "Untagged";
-        var layer = GetIntProperty(obj, "layer");
+        var layer = GetStringProperty(obj, "layer") ?? "0";
         var childCount = GetIntProperty(obj, "childCount");
 
         Console.WriteLine($"Path: {path}");
