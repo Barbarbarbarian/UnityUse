@@ -20,31 +20,15 @@ namespace UnityUse.Editor.Commands
         private const int MaxStringLength = 200;
 
         /// <summary>
-        /// 获取 Component 的重要属性字符串
+        /// 获取 Component 的全部序列化属性字符串。已知类型用友好名格式化，自定义类型遍历 SerializedObject。
         /// </summary>
         public static string GetComponentProperties(Component component)
         {
             if (component == null) return null;
 
-            string result = component switch
-            {
-                RectTransform rectTransform => GetRectTransformProperties(rectTransform),
-                Transform transform => GetTransformProperties(transform),
-                MeshRenderer meshRenderer => GetMeshRendererProperties(meshRenderer),
-                SkinnedMeshRenderer skinnedMeshRenderer => GetSkinnedMeshRendererProperties(skinnedMeshRenderer),
-                Collider collider => GetColliderProperties(collider),
-                Text text => GetTextProperties(text),
-                Graphic graphic => GetGraphicProperties(graphic),
-                Camera camera => GetCameraProperties(camera),
-                Light light => GetLightProperties(light),
-                AudioSource audioSource => GetAudioSourceProperties(audioSource),
-                Rigidbody rigidbody => GetRigidbodyProperties(rigidbody),
-                Animator animator => GetAnimatorProperties(animator),
-                Canvas canvas => GetCanvasProperties(canvas),
-                _ => null
-            };
+            var result = FormatTypedProperties(component);
 
-            // 对于自定义组件，使用 SerializedObject 遍历序列化字段
+            // 对于自定义组件（无友好名映射），使用 SerializedObject 遍历序列化字段
             if (result == null)
             {
                 result = GetSerializedProperties(component);
@@ -53,235 +37,203 @@ namespace UnityUse.Editor.Commands
             return result;
         }
 
-        #region Transform 相关
-
-        private static string GetTransformProperties(Transform transform)
-        {
-            var sb = new StringBuilder();
-            sb.Append($"position: {Vector3ToString(transform.position)}");
-            sb.Append($", rotation: {Vector3ToString(transform.rotation.eulerAngles)}");
-            sb.Append($", scale: {Vector3ToString(transform.localScale)}");
-            return sb.ToString();
-        }
-
-        private static string GetRectTransformProperties(RectTransform rectTransform)
-        {
-            var sb = new StringBuilder();
-            sb.Append($"anchored_position: {Vector2ToString(rectTransform.anchoredPosition)}");
-            sb.Append($", pivot: {Vector2ToString(rectTransform.pivot)}");
-            sb.Append($", size_delta: {Vector2ToString(rectTransform.sizeDelta)}");
-            sb.Append($", anchor_min: {Vector2ToString(rectTransform.anchorMin)}");
-            sb.Append($", anchor_max: {Vector2ToString(rectTransform.anchorMax)}");
-            return sb.ToString();
-        }
-
-        #endregion
-
-        #region Renderer 相关
-
-        private static string GetMeshRendererProperties(MeshRenderer meshRenderer)
-        {
-            var sb = new StringBuilder();
-            sb.Append($"bounds: {BoundsToString(meshRenderer.bounds)}");
-            if (meshRenderer.sharedMaterial != null)
-            {
-                sb.Append($", material: {meshRenderer.sharedMaterial.name}");
-            }
-            return sb.ToString();
-        }
-
-        private static string GetSkinnedMeshRendererProperties(SkinnedMeshRenderer skinnedMeshRenderer)
-        {
-            var sb = new StringBuilder();
-            sb.Append($"bounds: {BoundsToString(skinnedMeshRenderer.bounds)}");
-            sb.Append($", bones: {skinnedMeshRenderer.bones?.Length ?? 0}");
-            if (skinnedMeshRenderer.sharedMaterial != null)
-            {
-                sb.Append($", material: {skinnedMeshRenderer.sharedMaterial.name}");
-            }
-            return sb.ToString();
-        }
-
-        #endregion
-
-        #region Collider 相关
-
-        private static string GetColliderProperties(Collider collider)
-        {
-            var sb = new StringBuilder();
-            sb.Append($"bounds: {BoundsToString(collider.bounds)}");
-            sb.Append($", is_trigger: {collider.isTrigger}");
-
-            if (collider is BoxCollider boxCollider)
-            {
-                sb.Append($", center: {Vector3ToString(boxCollider.center)}");
-                sb.Append($", size: {Vector3ToString(boxCollider.size)}");
-            }
-            else if (collider is SphereCollider sphereCollider)
-            {
-                sb.Append($", center: {Vector3ToString(sphereCollider.center)}");
-                sb.Append($", radius: {sphereCollider.radius}");
-            }
-            else if (collider is CapsuleCollider capsuleCollider)
-            {
-                sb.Append($", center: {Vector3ToString(capsuleCollider.center)}");
-                sb.Append($", radius: {capsuleCollider.radius}");
-                sb.Append($", height: {capsuleCollider.height}");
-                sb.Append($", direction: {capsuleCollider.direction}");
-            }
-
-            return sb.ToString();
-        }
-
-        #endregion
-
-        #region UI 相关
-
         /// <summary>
-        /// 运行时反射检测 TMP_Text 并提取属性（不依赖编译期 TMPro 引用）。
-        /// 若 TMP 未安装或组件不是 TMP_Text，返回 null。
+        /// 按类型获取组件的序列化属性，用友好名格式化，同时不遗漏任何字段。
+        /// 返回 null 表示该类型没有特殊处理，回退到通用遍历。
         /// </summary>
-        private static string TryGetTMPTextProperties(Component component)
+        private static string FormatTypedProperties(Component component)
         {
-            var type = component.GetType();
-            // 检测是否是 TMP_Text 或其子类（TextMeshProUGUI / TextMeshPro）
-            var tmpTextType = Type.GetType("TMPro.TMP_Text, Unity.TextMeshPro");
-            if (tmpTextType == null || !tmpTextType.IsAssignableFrom(type))
-                return null;
+            using var so = new SerializedObject(component);
+            var prop = so.GetIterator();
+            if (!prop.NextVisible(true)) return null;
+
+            // 类型 → (序列化字段名 → 友好名) 映射
+            var friendlyNames = GetFriendlyNameMap(component);
+            if (friendlyNames == null) return null;
 
             var sb = new StringBuilder();
-            var flags = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+            var count = 0;
 
-            // text
-            var textProp = tmpTextType.GetProperty("text", flags);
-            if (textProp != null)
+            do
             {
-                var textVal = textProp.GetValue(component)?.ToString() ?? "";
-                sb.Append($"text: \"{EscapeString(textVal)}\"");
-            }
+                if (ShouldSkipProperty(prop)) continue;
 
-            // fontSize
-            var fontSizeProp = tmpTextType.GetProperty("fontSize", flags);
-            if (fontSizeProp != null)
-            {
-                if (sb.Length > 0) sb.Append(", ");
-                sb.Append($"font_size: {fontSizeProp.GetValue(component)}");
-            }
+                if (count > 0) sb.Append(", ");
 
-            // alignment
-            var alignmentProp = tmpTextType.GetProperty("alignment", flags);
-            if (alignmentProp != null)
-            {
-                if (sb.Length > 0) sb.Append(", ");
-                sb.Append($"alignment: {alignmentProp.GetValue(component)}");
-            }
+                var name = friendlyNames.TryGetValue(prop.name, out var friendly)
+                    ? friendly : prop.name;
 
-            // color
-            var colorProp = tmpTextType.GetProperty("color", flags);
-            if (colorProp != null && colorProp.GetValue(component) is Color color)
-            {
-                if (sb.Length > 0) sb.Append(", ");
-                sb.Append($"color: {ColorToString(color)}");
+                // 特殊格式化（如 Transform rotation → Euler）
+                var value = TryFormatSpecial(component, prop)
+                    ?? GetSerializedPropertyValue(prop, 0);
+
+                sb.Append($"{name}: {value}");
+                count++;
+
+                if (count >= MaxProperties)
+                {
+                    sb.Append(", ...");
+                    break;
+                }
             }
+            while (prop.NextVisible(false));
 
             return sb.Length > 0 ? sb.ToString() : null;
         }
 
-        private static string GetTextProperties(Text text)
+        /// <summary>
+        /// 获取组件类型的 序列化名→友好名 映射。返回 null 表示无特殊处理。
+        /// </summary>
+        private static Dictionary<string, string> GetFriendlyNameMap(Component component)
         {
-            var sb = new StringBuilder();
-            sb.Append($"text: \"{EscapeString(text.text)}\"");
-            sb.Append($", font_size: {text.fontSize}");
-            sb.Append($", alignment: {text.alignment}");
-            sb.Append($", color: {ColorToString(text.color)}");
-            return sb.ToString();
-        }
-
-        private static string GetGraphicProperties(Graphic graphic)
-        {
-	        // 先检测是不是 TMP_Text
-	        string tmpProperties = TryGetTMPTextProperties(graphic);
-	        if (tmpProperties != null) { return tmpProperties; }
-	        
-            var sb = new StringBuilder();
-            sb.Append($"color: {ColorToString(graphic.color)}");
-            sb.Append($", raycast_target: {graphic.raycastTarget}");
-            return sb.ToString();
-        }
-
-        private static string GetCanvasProperties(Canvas canvas)
-        {
-            var sb = new StringBuilder();
-            sb.Append($"render_mode: {canvas.renderMode}");
-            sb.Append($", sorting_order: {canvas.sortingOrder}");
-            return sb.ToString();
-        }
-
-        #endregion
-
-        #region 其他组件
-
-        private static string GetCameraProperties(Camera camera)
-        {
-            var sb = new StringBuilder();
-            sb.Append($"clear_flags: {camera.clearFlags}");
-            sb.Append($", field_of_view: {camera.fieldOfView:F1}");
-            sb.Append($", near_clip: {camera.nearClipPlane}");
-            sb.Append($", far_clip: {camera.farClipPlane}");
-            sb.Append($", orthographic: {camera.orthographic}");
-            if (camera.orthographic)
+            return component switch
             {
-                sb.Append($", ortho_size: {camera.orthographicSize}");
-            }
-            return sb.ToString();
+                Transform => TransformNames,
+                RectTransform => RectTransformNames,
+                Camera => CameraNames,
+                Light => LightNames,
+                AudioSource => AudioSourceNames,
+                Rigidbody => RigidbodyNames,
+                Animator => AnimatorNames,
+                MeshRenderer => RendererNames,
+                SkinnedMeshRenderer => SkinnedMeshRendererNames,
+                Collider => ColliderNames,
+                Text => TextNames,
+                Graphic => GraphicNames,
+                Canvas => CanvasNames,
+                _ => null
+            };
         }
 
-        private static string GetLightProperties(Light light)
+        /// <summary>
+        /// 对特定组件/字段进行特殊格式化，如 Quaternion→Euler。
+        /// 返回 null 表示不需要特殊处理，使用常规 GetSerializedPropertyValue。
+        /// </summary>
+        private static string TryFormatSpecial(Component component, SerializedProperty prop)
         {
-            var sb = new StringBuilder();
-            sb.Append($"type: {light.type}");
-            sb.Append($", color: {ColorToString(light.color)}");
-            sb.Append($", intensity: {light.intensity:F2}");
-            if (light.type == LightType.Spot)
+            return (component, prop.name) switch
             {
-                sb.Append($", spot_angle: {light.spotAngle}");
-            }
-            return sb.ToString();
+                (Transform, "m_LocalRotation") or
+                (RectTransform, "m_LocalRotation") =>
+                    Vector3ToString(((Transform)component).rotation.eulerAngles),
+                _ => null
+            };
         }
 
-        private static string GetAudioSourceProperties(AudioSource audioSource)
-        {
-            var sb = new StringBuilder();
-            sb.Append($"volume: {audioSource.volume:F2}");
-            sb.Append($", loop: {audioSource.loop}");
-            sb.Append($", play_on_awake: {audioSource.playOnAwake}");
-            if (audioSource.clip != null)
-            {
-                sb.Append($", clip: {audioSource.clip.name}");
-            }
-            return sb.ToString();
-        }
+        #region 友好名映射表
 
-        private static string GetRigidbodyProperties(Rigidbody rigidbody)
+        private static readonly Dictionary<string, string> TransformNames = new()
         {
-            var sb = new StringBuilder();
-            sb.Append($"mass: {rigidbody.mass}");
-            sb.Append($", use_gravity: {rigidbody.useGravity}");
-            sb.Append($", is_kinematic: {rigidbody.isKinematic}");
-            sb.Append($", constraints: {rigidbody.constraints}");
-            return sb.ToString();
-        }
+            ["m_LocalPosition"] = "position",
+            ["m_LocalRotation"] = "rotation",
+            ["m_LocalScale"] = "scale",
+        };
 
-        private static string GetAnimatorProperties(Animator animator)
+        private static readonly Dictionary<string, string> RectTransformNames = new()
         {
-            var sb = new StringBuilder();
-            sb.Append($"enabled: {animator.enabled}");
-            if (animator.runtimeAnimatorController != null)
-            {
-                sb.Append($", controller: {animator.runtimeAnimatorController.name}");
-            }
-            return sb.ToString();
-        }
+            ["m_AnchoredPosition"] = "anchored_position",
+            ["m_SizeDelta"] = "size_delta",
+            ["m_AnchorMin"] = "anchor_min",
+            ["m_AnchorMax"] = "anchor_max",
+            ["m_Pivot"] = "pivot",
+            ["m_LocalPosition"] = "position",
+            ["m_LocalRotation"] = "rotation",
+            ["m_LocalScale"] = "scale",
+        };
+
+        private static readonly Dictionary<string, string> CameraNames = new()
+        {
+            ["field of view"] = "fov",
+            ["near clip plane"] = "near_clip",
+            ["far clip plane"] = "far_clip",
+            ["clearFlags"] = "clear_flags",
+            ["orthographic"] = "orthographic",
+            ["orthographic size"] = "ortho_size",
+        };
+
+        private static readonly Dictionary<string, string> LightNames = new()
+        {
+            ["m_Type"] = "type",
+            ["m_Color"] = "color",
+            ["m_Intensity"] = "intensity",
+            ["m_SpotAngle"] = "spot_angle",
+            ["m_Range"] = "range",
+        };
+
+        private static readonly Dictionary<string, string> AudioSourceNames = new()
+        {
+            ["m_Volume"] = "volume",
+            ["m_Loop"] = "loop",
+            ["m_PlayOnAwake"] = "play_on_awake",
+            ["m_audioClip"] = "clip",
+            ["m_Mute"] = "mute",
+            ["m_Pitch"] = "pitch",
+        };
+
+        private static readonly Dictionary<string, string> RigidbodyNames = new()
+        {
+            ["m_Mass"] = "mass",
+            ["m_UseGravity"] = "use_gravity",
+            ["m_IsKinematic"] = "is_kinematic",
+            ["m_Constraints"] = "constraints",
+            ["m_Drag"] = "drag",
+            ["m_AngularDrag"] = "angular_drag",
+        };
+
+        private static readonly Dictionary<string, string> AnimatorNames = new()
+        {
+            ["m_Enabled"] = "enabled",
+            ["m_Controller"] = "controller",
+            ["m_ApplyRootMotion"] = "apply_root_motion",
+            ["m_CullingMode"] = "culling_mode",
+        };
+
+        private static readonly Dictionary<string, string> RendererNames = new()
+        {
+            ["m_Materials"] = "materials",
+            ["m_CastShadows"] = "cast_shadows",
+            ["m_ReceiveShadows"] = "receive_shadows",
+        };
+
+        private static readonly Dictionary<string, string> SkinnedMeshRendererNames = new()
+        {
+            ["m_Materials"] = "materials",
+            ["m_CastShadows"] = "cast_shadows",
+            ["m_ReceiveShadows"] = "receive_shadows",
+            ["m_Bones"] = "bones",
+        };
+
+        private static readonly Dictionary<string, string> ColliderNames = new()
+        {
+            ["m_IsTrigger"] = "is_trigger",
+            ["m_Material"] = "physic_material",
+            ["m_Center"] = "center",
+            ["m_Size"] = "size",
+            ["m_Radius"] = "radius",
+            ["m_Height"] = "height",
+            ["m_Direction"] = "direction",
+        };
+
+        private static readonly Dictionary<string, string> TextNames = new()
+        {
+            ["m_Text"] = "text",
+            ["m_FontSize"] = "font_size",
+            ["m_Alignment"] = "alignment",
+            ["m_Color"] = "color",
+        };
+
+        private static readonly Dictionary<string, string> GraphicNames = new()
+        {
+            ["m_Color"] = "color",
+            ["m_RaycastTarget"] = "raycast_target",
+        };
+
+        private static readonly Dictionary<string, string> CanvasNames = new()
+        {
+            ["m_RenderMode"] = "render_mode",
+            ["m_SortingOrder"] = "sorting_order",
+            ["m_SortingLayerID"] = "sorting_layer_id",
+        };
 
         #endregion
 
@@ -395,8 +347,13 @@ namespace UnityUse.Editor.Commands
             if (name == "m_Script" || name == "script")
                 return true;
 
-            // 跳过 Unity 内部属性（以 m_EditorClassIdentifier 等开头）
-            if (name.StartsWith("m_Editor") || name.StartsWith("m_Enabled"))
+            // 跳过 Unity 内部属性
+            if (name.StartsWith("m_Editor"))
+                return true;
+
+            // 跳过冗余的内置引用字段（每个组件都有，出现在所有 SerializedObject 中）
+            if (name == "m_GameObject" || name == "m_Father" ||
+                name == "m_Children" || name == "m_LocalEulerAnglesHint")
                 return true;
 
             return false;
