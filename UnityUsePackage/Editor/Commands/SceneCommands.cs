@@ -612,14 +612,36 @@ namespace UnityUse.Editor.Commands
             return false;
         }
 
+        private static bool _refreshPending;
+
         /// <summary>
         /// 强制刷新资产数据库，触发 Unity 重新编译脚本。
         /// 通过 delayCall 异步触发，立即返回避免阻塞管道通信。
         /// </summary>
         public static RefreshAssetsResult RefreshAssets(string? _ = null)
         {
-            EditorApplication.delayCall += AssetDatabase.Refresh;
-            return new RefreshAssetsResult { success = true, message = "Refreshing in progress, that may take a while." };
+            if (_refreshPending)
+            {
+                return new RefreshAssetsResult
+                {
+                    success = true,
+                    compiling = EditorApplication.isCompiling,
+                    already_pending = true
+                };
+            }
+
+            _refreshPending = true;
+            EditorApplication.delayCall += () =>
+            {
+                _refreshPending = false;
+                AssetDatabase.Refresh();
+            };
+
+            return new RefreshAssetsResult
+            {
+                success = true,
+                compiling = EditorApplication.isCompiling
+            };
         }
 
     }
@@ -719,7 +741,8 @@ namespace UnityUse.Editor.Commands
     public class RefreshAssetsResult
     {
         public bool success;
-        public string message = "";
+        public bool compiling;
+        public bool already_pending;
     }
 
     #endregion

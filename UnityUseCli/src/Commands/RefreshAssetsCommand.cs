@@ -47,10 +47,19 @@ Returns whether Unity is currently compiling, so you know whether to wait before
                 if (root.TryGetProperty("result", out var result) &&
                     result.ValueKind == JsonValueKind.Object)
                 {
-                    var message = result.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String
-                        ? m.GetString()
-                        : "Refreshing in progress, that may take a while.";
-                    Console.WriteLine(message);
+                    var success = result.TryGetProperty("success", out var s) && s.GetBoolean();
+                    var compiling = result.TryGetProperty("compiling", out var c) && c.GetBoolean();
+                    var alreadyPending = result.TryGetProperty("already_pending", out var ap) && ap.GetBoolean();
+
+                    if (success)
+                    {
+                        if (alreadyPending)
+                            Console.WriteLine("Asset refresh already in progress. Unity is compiling...");
+                        else if (compiling)
+                            Console.WriteLine("Assets refreshed. Unity is already compiling...");
+                        else
+                            Console.WriteLine("Asset refresh scheduled. Use get_logs --level error to check for compilation errors.");
+                    }
                 }
                 else
                 {
