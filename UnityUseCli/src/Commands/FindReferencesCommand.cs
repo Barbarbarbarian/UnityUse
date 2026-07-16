@@ -115,6 +115,11 @@ Examples:
 
             Console.WriteLine($"References to {targetName} ({targetPath}):");
 
+            if (result.TryGetProperty("truncated", out var truncated) && truncated.GetBoolean())
+            {
+                Console.WriteLine("  (results truncated, try --max-results=N to see more)");
+            }
+
             // 输出引用列表
             if (result.TryGetProperty("references", out var refs) &&
                 refs.ValueKind == JsonValueKind.Array)

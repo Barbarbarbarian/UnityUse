@@ -256,7 +256,7 @@ namespace UnityUse.Editor.Commands
                 }
             }
 
-            return new FindResult { query = query, results = results, count = results.Count };
+            return new FindResult { query = query, results = results, count = results.Count, truncated = results.Count >= maxResults };
         }
 
 
@@ -516,7 +516,8 @@ namespace UnityUse.Editor.Commands
             }
 
             // 截断到 maxResults
-            if (references.Count > maxResults)
+            var wasTruncated = references.Count > maxResults;
+            if (wasTruncated)
             {
                 references = references.GetRange(0, maxResults);
             }
@@ -530,7 +531,8 @@ namespace UnityUse.Editor.Commands
                     instance_id = targetGo.GetInstanceID()
                 },
                 references = references,
-                count = references.Count
+                count = references.Count,
+                truncated = wasTruncated
             };
         }
 
@@ -645,6 +647,10 @@ namespace UnityUse.Editor.Commands
         public string query = string.Empty;
         public List<GameObjectInfo> results = new();
         public int count = 0;
+        /// <summary>
+        /// 结果是否因达到 max_results 上限而被截断（可能有更多未返回的结果）
+        /// </summary>
+        public bool truncated = false;
     }
 
     #region Parameter Classes
@@ -708,6 +714,7 @@ namespace UnityUse.Editor.Commands
         public ReferenceTargetEntry? target;
         public List<ReferenceEntry> references = new();
         public int count = 0;
+        public bool truncated = false;
     }
 
     [Serializable]

@@ -155,6 +155,11 @@ Examples:
 
                 Console.WriteLine($"Found {count} object(s){descStr}{scopeStr}:");
 
+                if (result.TryGetProperty("truncated", out var truncated) && truncated.GetBoolean())
+                {
+                    Console.WriteLine($"  (results truncated, try --max-results=N to see more)");
+                }
+
                 if (result.TryGetProperty("results", out var results) &&
                     results.ValueKind == JsonValueKind.Array)
                 {

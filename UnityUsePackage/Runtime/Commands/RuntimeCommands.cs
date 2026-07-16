@@ -482,11 +482,13 @@ namespace UnityUse.Runtime
                 }
             }
 
+            var totalFound = count;
             return new
             {
                 query = query,
                 results = results,
-                count = results.Count
+                count = results.Count,
+                truncated = totalFound >= maxResults
             };
         }
 
