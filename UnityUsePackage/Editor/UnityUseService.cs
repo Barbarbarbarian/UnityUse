@@ -130,6 +130,9 @@ namespace UnityUse.Editor
             // 截图命令
             _commandHandler.RegisterCommand("capture_screenshot", ScreenshotCommands.CaptureScreenshot);
 
+            // 资产刷新（触发 Unity 重新编译）
+            _commandHandler.RegisterCommand("refresh_assets", SceneCommands.RefreshAssets);
+
             // Addon 命令已移至 MCP Server 端
         }
 

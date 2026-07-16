@@ -22,6 +22,7 @@ namespace UnityUse.Cli
                 new ExecuteScriptCommand(),
                 new GetLogsCommand(),
                 new CaptureScreenshotCommand(),
+                new RefreshAssetsCommand(),
                 new ListAddonsCommand()
             );
             shell.ProcessCommandLine(args);
