@@ -135,7 +135,9 @@ namespace UnityUse.Editor.Commands
                 using var serializedObject = new SerializedObject(obj);
                 var property = serializedObject.GetIterator();
                 var sb = new StringBuilder();
-                var count = 0;
+                var total = 0;
+                var shown = 0;
+                var truncated = false;
 
                 if (property.NextVisible(true))
                 {
@@ -144,23 +146,27 @@ namespace UnityUse.Editor.Commands
                         if (ShouldSkipProperty(property))
                             continue;
 
-                        if (count > 0)
+                        total++;
+                        if (shown >= MaxProperties)
+                        {
+                            truncated = true;
+                            continue;
+                        }
+
+                        if (shown > 0)
                             sb.Append(", ");
 
                         var propName = property.name;
                         var propValue = GetSerializedPropertyValue(property, 0);
 
                         sb.Append($"{propName}: {propValue}");
-                        count++;
-
-                        if (count >= MaxProperties)
-                        {
-                            sb.Append(", ...");
-                            break;
-                        }
+                        shown++;
                     }
                     while (property.NextVisible(false));
                 }
+
+                if (truncated && total > shown)
+                    sb.Append($", ... (+{total - shown} more fields)");
 
                 return sb.Length > 0 ? sb.ToString() : null;
             }
@@ -229,7 +235,10 @@ namespace UnityUse.Editor.Commands
                     if (string.IsNullOrEmpty(str))
                         return "\"\"";
                     if (str.Length > MaxStringLength)
-                        str = str.Substring(0, MaxStringLength) + "...";
+                    {
+                        var remaining = str.Length - MaxStringLength;
+                        str = str.Substring(0, MaxStringLength) + $"...(+{remaining} chars)";
+                    }
                     return $"\"{EscapeString(str)}\"";
 
                 case SerializedPropertyType.Color:
