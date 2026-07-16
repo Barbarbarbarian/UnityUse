@@ -614,12 +614,24 @@ namespace UnityUse.Editor.Commands
 
         /// <summary>
         /// 强制刷新资产数据库，触发 Unity 重新编译脚本。
-        /// 通过 delayCall 异步触发，立即返回避免阻塞管道通信。
+        /// Play 模式下自动停止。通过 delayCall 异步触发，立即返回避免阻塞管道通信。
         /// </summary>
         public static RefreshAssetsResult RefreshAssets(string? _ = null)
         {
+            var stopped = false;
+            if (EditorApplication.isPlaying)
+            {
+                EditorApplication.isPlaying = false;
+                stopped = true;
+            }
+
             EditorApplication.delayCall += AssetDatabase.Refresh;
-            return new RefreshAssetsResult { success = true, message = "Refreshing in progress, that may take a while." };
+
+            var msg = stopped
+                ? "Play mode stopped. Refreshing in progress, that may take a while."
+                : "Refreshing in progress, that may take a while.";
+
+            return new RefreshAssetsResult { success = true, message = msg };
         }
 
     }
