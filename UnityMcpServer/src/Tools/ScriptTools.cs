@@ -96,4 +96,16 @@ public class ScriptTools : StatelessToolBase
             return response;
         });
     }
+
+    [McpServerTool, Description("强制刷新 Unity 资产数据库，触发脚本编译。修改 .cs 文件后调用此命令，再用 get_logs 检查编译错误。返回是否正在编译中。")]
+    public async Task<string> RefreshAssets()
+    {
+        Logger.Debug("RefreshAssets called");
+
+        return await ExecuteAsync(async connection =>
+        {
+            var response = await connection.SendCommandAsync("refresh_assets", null);
+            return response ?? JsonSerializer.Serialize(new { success = false, error = "No response from Unity" }, JsonOptions);
+        });
+    }
 }

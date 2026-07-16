@@ -612,6 +612,20 @@ namespace UnityUse.Editor.Commands
             return false;
         }
 
+        /// <summary>
+        /// 强制刷新资产数据库，触发 Unity 重新编译脚本。
+        /// 用于 Agent 修改 .cs 文件后确保编译已执行。
+        /// </summary>
+        public static RefreshAssetsResult RefreshAssets(string? _ = null)
+        {
+            AssetDatabase.Refresh();
+            return new RefreshAssetsResult
+            {
+                success = true,
+                compiling = EditorApplication.isCompiling
+            };
+        }
+
     }
 
     /// <summary>
@@ -703,6 +717,13 @@ namespace UnityUse.Editor.Commands
         public string component = "";
         public string property = "";
         public string matched_type = "";
+    }
+
+    [Serializable]
+    public class RefreshAssetsResult
+    {
+        public bool success;
+        public bool compiling;
     }
 
     #endregion

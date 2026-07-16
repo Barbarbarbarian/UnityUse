@@ -212,6 +212,7 @@ return newGo;
 | `list_addons` | ✓ | ✓ | - | 列出可用的 Addon 脚本 |
 | `get_logs` | ✓ | ✓ | ✓ | 获取 Unity Console 日志（Runtime 环形缓冲区） |
 | `capture_screenshot` | ✓ | ✓ | ✓ | 截取 Game 视图（Runtime 使用 ScreenCapture） |
+| `refresh_assets` | ✓ | ✓ | - | 强制刷新资产数据库，触发脚本编译（Editor only） |
 | `workflow` | - | ✓ | - | 获取工作流程指南（AI 自助） |
 | `script_ref` | - | ✓ | - | 获取脚本语言参考（AI 自助） |
 
