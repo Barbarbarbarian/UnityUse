@@ -612,31 +612,13 @@ namespace UnityUse.Editor.Commands
             return false;
         }
 
-        private static bool _refreshPending;
-
         /// <summary>
         /// 强制刷新资产数据库，触发 Unity 重新编译脚本。
-        /// 通过 delayCall 异步触发，立即返回避免阻塞管道通信。
+        /// 用于 Agent 修改 .cs 文件后确保编译已执行。
         /// </summary>
         public static RefreshAssetsResult RefreshAssets(string? _ = null)
         {
-            if (_refreshPending)
-            {
-                return new RefreshAssetsResult
-                {
-                    success = true,
-                    compiling = EditorApplication.isCompiling,
-                    already_pending = true
-                };
-            }
-
-            _refreshPending = true;
-            EditorApplication.delayCall += () =>
-            {
-                _refreshPending = false;
-                AssetDatabase.Refresh();
-            };
-
+            AssetDatabase.Refresh();
             return new RefreshAssetsResult
             {
                 success = true,
@@ -742,7 +724,6 @@ namespace UnityUse.Editor.Commands
     {
         public bool success;
         public bool compiling;
-        public bool already_pending;
     }
 
     #endregion
