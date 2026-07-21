@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEditor;
 using UnityUse.Editor;
+using UnityUse.Runtime.Utils;
 
 namespace UnityUse.Editor.Commands
 {
@@ -15,6 +17,10 @@ namespace UnityUse.Editor.Commands
         private const int MaxDepth = 3;
         private const int MaxProperties = 50;
         private const int MaxStringLength = 200;
+        // When a component exposes at least this many fields, put each on its own
+        // line for readability; below the threshold keep the compact single-line
+        // form (short components like CanvasRenderer would just waste vertical space).
+        private const int MultilineFieldThreshold = 3;
 
         /// <summary>
         /// 获取 Component 的全部序列化属性字符串。已知类型附加格式化提示。
@@ -26,9 +32,9 @@ namespace UnityUse.Editor.Commands
             var result = GetSerializedProperties(component);
 
             // 对已知类型追加补充信息（用独立行与字段列表区分）
-            var extra = GetSupplementaryInfo(component);
-            if (!string.IsNullOrEmpty(extra))
+            foreach (var extra in GetSupplementaryInfo(component))
             {
+                if (string.IsNullOrEmpty(extra)) continue;
                 result = (result ?? "") + "\n  ── " + extra;
             }
 
@@ -38,14 +44,18 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 对特定组件类型提供补充格式化信息（不替代序列化字段，仅追加）
         /// </summary>
-        private static string GetSupplementaryInfo(Component component)
+        private static IEnumerable<string> GetSupplementaryInfo(Component component)
         {
-            return component switch
+            switch (component)
             {
-                RectTransform rt => $"rotation_euler: {Vector3ToString(rt.rotation.eulerAngles)}",
-                Transform t => $"rotation_euler: {Vector3ToString(t.rotation.eulerAngles)}",
-                _ => null
-            };
+                case RectTransform rt:
+                    yield return $"rotation_euler: {Vector3ToString(rt.rotation.eulerAngles)}";
+                    yield return $"layout_source: {LayoutSourceAnalyzer.Analyze(rt)}";
+                    break;
+                case Transform t:
+                    yield return $"rotation_euler: {Vector3ToString(t.rotation.eulerAngles)}";
+                    break;
+            }
         }
 
         #region 辅助方法
@@ -126,7 +136,8 @@ namespace UnityUse.Editor.Commands
         #region SerializedObject 通用属性提取
 
         /// <summary>
-        /// 使用 SerializedObject 遍历 UnityEngine.Object 的序列化字段
+        /// 使用 SerializedObject 遍历 UnityEngine.Object 的序列化字段。
+        /// 字段数较少时单行紧凑展示，达到阈值后每字段一行以便阅读。
         /// </summary>
         public static string GetObjectSerializedProperties(UnityEngine.Object obj)
         {
@@ -134,7 +145,7 @@ namespace UnityUse.Editor.Commands
             {
                 using var serializedObject = new SerializedObject(obj);
                 var property = serializedObject.GetIterator();
-                var sb = new StringBuilder();
+                var entries = new List<string>(MaxProperties + 1);
                 var total = 0;
                 var shown = 0;
                 var truncated = false;
@@ -153,22 +164,22 @@ namespace UnityUse.Editor.Commands
                             continue;
                         }
 
-                        if (shown > 0)
-                            sb.Append(", ");
-
                         var propName = property.name;
                         var propValue = GetSerializedPropertyValue(property, 0);
 
-                        sb.Append($"{propName}: {propValue}");
+                        entries.Add($"{propName}: {propValue}");
                         shown++;
                     }
                     while (property.NextVisible(false));
                 }
 
                 if (truncated && total > shown)
-                    sb.Append($", ... (+{total - shown} more fields)");
+                    entries.Add($"... (+{total - shown} more fields)");
 
-                return sb.Length > 0 ? sb.ToString() : null;
+                if (entries.Count == 0) return null;
+
+                var separator = entries.Count >= MultilineFieldThreshold ? "\n" : ", ";
+                return string.Join(separator, entries);
             }
             catch
             {

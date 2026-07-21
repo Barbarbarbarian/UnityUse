@@ -225,7 +225,13 @@ Examples:
 
                 if (!string.IsNullOrEmpty(props))
                 {
-                    Console.WriteLine($"    {props}");
+                    // props may contain embedded newlines (either from the
+                    // ≥3-fields-per-line rule in the printers, or from the
+                    // multi-driver layout_source block). Re-indent every
+                    // continuation line so all field/driver rows align under
+                    // the [Component] header.
+                    var indented = props.Replace("\n", "\n    ");
+                    Console.WriteLine($"    {indented}");
                 }
             }
         }

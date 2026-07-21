@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
 using UnityEngine;
@@ -14,6 +15,10 @@ namespace UnityUse.Runtime.Utils
     {
         private const int MaxProperties = 50;
         private const int MaxStringLength = 200;
+        // When a component exposes at least this many fields, put each on its own
+        // line for readability; below the threshold keep the compact single-line
+        // form (short components like CanvasRenderer would just waste vertical space).
+        private const int MultilineFieldThreshold = 3;
 
         /// <summary>
         /// Get all reflected properties string for a Component.
@@ -24,9 +29,9 @@ namespace UnityUse.Runtime.Utils
 
             var result = GetReflectedFields(component);
 
-            var extra = GetSupplementaryInfo(component);
-            if (!string.IsNullOrEmpty(extra))
+            foreach (var extra in GetSupplementaryInfo(component))
             {
+                if (string.IsNullOrEmpty(extra)) continue;
                 result = (result.Length > 0 ? result + "\n  -- " : "") + extra;
             }
 
@@ -41,20 +46,25 @@ namespace UnityUse.Runtime.Utils
             return GetReflectedFields(so);
         }
 
-        private static string GetSupplementaryInfo(Component component)
+        private static IEnumerable<string> GetSupplementaryInfo(Component component)
         {
-            return component switch
+            switch (component)
             {
-                RectTransform rt => $"rotation_euler: {Vector3ToString(rt.rotation.eulerAngles)}",
-                Transform t => $"rotation_euler: {Vector3ToString(t.rotation.eulerAngles)}",
-                _ => null
-            };
+                case RectTransform rt:
+                    yield return $"rotation_euler: {Vector3ToString(rt.rotation.eulerAngles)}";
+                    yield return $"layout_source: {LayoutSourceAnalyzer.Analyze(rt)}";
+                    break;
+                case Transform t:
+                    yield return $"rotation_euler: {Vector3ToString(t.rotation.eulerAngles)}";
+                    break;
+            }
         }
 
         #region Reflection Field Iteration
 
         /// <summary>
         /// Reflect over all instance fields on a UnityEngine.Object.
+        /// Fields are joined with ", " when few, or one-per-line when many.
         /// </summary>
         private static string GetReflectedFields(UnityEngine.Object obj)
         {
@@ -62,7 +72,7 @@ namespace UnityUse.Runtime.Utils
             {
                 var type = obj.GetType();
                 var fields = type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                var sb = new StringBuilder();
+                var entries = new List<string>(Math.Min(fields.Length, MaxProperties + 1));
                 var total = 0;
                 var shown = 0;
 
@@ -70,13 +80,11 @@ namespace UnityUse.Runtime.Utils
                 {
                     total++;
                     if (ShouldSkipField(field.Name)) continue;
-
-                    if (shown > 0) sb.Append(", ");
                     if (shown >= MaxProperties) continue;
 
                     var value = field.GetValue(obj);
                     var valueStr = FormatValue(value);
-                    sb.Append($"{PrettifyFieldName(field.Name)}: {valueStr}");
+                    entries.Add($"{PrettifyFieldName(field.Name)}: {valueStr}");
                     shown++;
                 }
 
@@ -84,10 +92,13 @@ namespace UnityUse.Runtime.Utils
                 {
                     var skipped = total - shown - CountSkipped(fields);
                     if (skipped > 0)
-                        sb.Append($", ... (+{skipped} more fields)");
+                        entries.Add($"... (+{skipped} more fields)");
                 }
 
-                return sb.Length > 0 ? sb.ToString() : string.Empty;
+                if (entries.Count == 0) return string.Empty;
+
+                var separator = entries.Count >= MultilineFieldThreshold ? "\n" : ", ";
+                return string.Join(separator, entries);
             }
             catch
             {
