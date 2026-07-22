@@ -15,9 +15,12 @@ public class RefreshAssetsCommand : UnityCommandBase
         usage: "refresh_assets",
         detailDescription: @"Force Unity to refresh the asset database, which triggers script compilation.
 
-Use before 'get_logs --level error' to ensure compilation errors from recently modified scripts are captured.
+Asynchronous: returns immediately while the refresh runs on the next editor frame.
+The response includes a 'timestamp' (ISO 8601) taken at return time, which is
+strictly earlier than the moment the actual AssetDatabase.Refresh() begins.
 
-Returns whether Unity is currently compiling, so you know whether to wait before checking logs.",
+After waiting for compilation to finish, pass this timestamp to 'get_logs --since'
+to precisely scope the logs produced by this refresh (compilation errors, etc.).",
         validator: _ => true,
         action: ExecuteRefreshAssets)
     {
@@ -51,6 +54,13 @@ Returns whether Unity is currently compiling, so you know whether to wait before
                         ? m.GetString()
                         : "Refreshing in progress, that may take a while.";
                     Console.WriteLine(message);
+
+                    // 打印 timestamp，提示用户可作为 get_logs --since 的切分起点
+                    if (result.TryGetProperty("timestamp", out var ts) && ts.ValueKind == JsonValueKind.String)
+                    {
+                        Console.WriteLine($"timestamp: {ts.GetString()}");
+                        Console.WriteLine("(pass to: get_logs --since <timestamp> to scope logs after this refresh)");
+                    }
                 }
                 else
                 {

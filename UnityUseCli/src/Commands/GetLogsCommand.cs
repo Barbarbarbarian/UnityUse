@@ -12,7 +12,7 @@ public class GetLogsCommand : UnityCommandBase
         name: "get_logs",
         alias: "logs",
         description: "Get Unity Console logs",
-        usage: "get_logs [--count=N] [--level=LEVEL] [--filter=REGEX]",
+        usage: "get_logs [--count=N] [--level=LEVEL] [--filter=REGEX] [--since=TIMESTAMP]",
         detailDescription: @"Get Unity Console logs.
 
 Parameters:
@@ -23,12 +23,16 @@ Parameters:
   - warning: Return only warnings
   - log: Return info and debug logs
 - filter: Regex pattern to filter log messages (optional)
+- since: ISO 8601 timestamp; return only logs at or after this time (optional).
+  Use the timestamp returned by 'refresh_assets' to scope logs produced by
+  that refresh (e.g. compilation errors from modified scripts).
 
 Examples:
 - get_logs                    # Get last 50 logs
 - get_logs --count=10 --level=error  # Get last 10 error logs
 - get_logs --level=warning             # Get warnings only
-- get_logs --filter=""NullReference""  # Filter logs matching pattern",
+- get_logs --filter=""NullReference""  # Filter logs matching pattern
+- get_logs --since=2026-07-22T15:04:05.1234567+08:00 --level=error  # Errors after a refresh",
         validator: args => true,
         action: ExecuteGetLogs)
     {
@@ -38,7 +42,7 @@ Examples:
     {
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "--count", "--level", "--filter"
+            "--count", "--level", "--filter", "--since"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -48,6 +52,7 @@ Examples:
         var count = 50;
         var level = "all";
         string? filter = null;
+        string? since = null;
 
         var countStr = GetFlag(flags, "--count");
         if (countStr != null && int.TryParse(countStr, out var countVal))
@@ -58,11 +63,12 @@ Examples:
             level = levelStr;
 
         filter = GetFlag(flags, "--filter");
+        since = GetFlag(flags, "--since");
 
-        ExecuteAsync(count, level, filter).Wait();
+        ExecuteAsync(count, level, filter, since).Wait();
     }
 
-    private static async Task ExecuteAsync(int count, string level, string? filter)
+    private static async Task ExecuteAsync(int count, string level, string? filter, string? since)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -70,7 +76,8 @@ Examples:
             {
                 Count = count,
                 Level = level,
-                Filter = filter
+                Filter = filter,
+                Since = since
             };
 
             var response = await connection.SendCommandAsync("get_logs", parameters);

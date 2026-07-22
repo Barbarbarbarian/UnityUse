@@ -97,7 +97,7 @@ public class ScriptTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("强制刷新 Unity 资产数据库，触发脚本编译。修改 .cs 文件后调用此命令，再用 get_logs 检查编译错误。返回是否正在编译中。")]
+    [McpServerTool, Description("强制刷新 Unity 资产数据库，触发脚本编译。异步触发，立即返回。响应中的 timestamp（ISO 8601）早于实际刷新时刻，agent 在等待编译完成后可将其作为 get_logs 的 since 参数，精确切分本次刷新后的编译报错日志。")]
     public async Task<string> RefreshAssets()
     {
         Logger.Debug("RefreshAssets called");

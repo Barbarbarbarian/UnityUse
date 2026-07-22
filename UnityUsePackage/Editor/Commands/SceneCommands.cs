@@ -617,6 +617,9 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 强制刷新资产数据库，触发 Unity 重新编译脚本。
         /// Play 模式下自动停止。通过 delayCall 异步触发，立即返回避免阻塞管道通信。
+        /// 响应中的 timestamp（t0）早于 delayCall 中 marker 日志的时间戳（t1），两者恒满足 t0 &lt; t1，
+        /// agent 可用此 timestamp 作为 get_logs 的 since 参数，marker 日志一定被包含在结果中，
+        /// 作为本次刷新后续编译报错的切分起点。
         /// </summary>
         public static RefreshAssetsResult RefreshAssets(string? _ = null)
         {
@@ -627,13 +630,24 @@ namespace UnityUse.Editor.Commands
                 stopped = true;
             }
 
-            EditorApplication.delayCall += AssetDatabase.Refresh;
+            EditorApplication.delayCall += () =>
+            {
+                // 紧贴 AssetDatabase.Refresh 之前打 marker 日志，精确标记刷新起点
+                var stamp = DateTime.Now.ToString("o");
+                Debug.Log($"[UnityUse] ===== refresh_assets triggered @ {stamp} =====");
+                AssetDatabase.Refresh();
+            };
 
             var msg = stopped
                 ? "Play mode stopped. Refreshing in progress, that may take a while."
                 : "Refreshing in progress, that may take a while.";
 
-            return new RefreshAssetsResult { success = true, message = msg };
+            return new RefreshAssetsResult
+            {
+                success = true,
+                message = msg,
+                timestamp = DateTime.Now.ToString("o"),
+            };
         }
 
     }
@@ -739,6 +753,11 @@ namespace UnityUse.Editor.Commands
     {
         public bool success;
         public string message = "";
+        /// <summary>
+        /// 返回时刻的时间戳（ISO 8601 round-trip，与 get_logs 的 timestamp 格式一致）。
+        /// 早于 marker 日志的时间戳，agent 可直接作为 get_logs 的 since 参数。
+        /// </summary>
+        public string timestamp = "";
     }
 
     #endregion
