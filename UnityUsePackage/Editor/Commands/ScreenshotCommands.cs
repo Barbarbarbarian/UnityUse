@@ -24,8 +24,6 @@ namespace UnityUse.Editor.Commands
             string? targetPath = null;
             int? targetInstanceId = null;
             string? outputPath = null;
-            var width = 1280;
-            var height = 720;
             var view = "scene"; // 默认 Scene View
 
             if (!string.IsNullOrEmpty(parametersJson))
@@ -36,21 +34,17 @@ namespace UnityUse.Editor.Commands
                     targetPath = parsed.target_path;
                     targetInstanceId = parsed.target_instance_id;
                     outputPath = parsed.output_path;
-                    if (parsed.width > 0) width = parsed.width;
-                    if (parsed.height > 0) height = parsed.height;
                     if (!string.IsNullOrEmpty(parsed!.view)) view = parsed.view!.ToLower();
                 }
             }
 
-            return CaptureScreenshotInternal(targetPath, targetInstanceId, outputPath, width, height, view);
+            return CaptureScreenshotInternal(targetPath, targetInstanceId, outputPath, view);
         }
 
         private static ScreenshotResult CaptureScreenshotInternal(
             string? targetPath,
             int? targetInstanceId,
             string? outputPath,
-            int width,
-            int height,
             string view)
         {
             var result = new ScreenshotResult();
@@ -63,11 +57,11 @@ namespace UnityUse.Editor.Commands
                 // 根据视图类型选择截图方式
                 if (view == "game")
                 {
-                    return CaptureGameView(filePath, width, height);
+                    return CaptureGameView(filePath);
                 }
                 else
                 {
-                    return CaptureSceneView(targetPath, targetInstanceId, filePath, width, height);
+                    return CaptureSceneView(targetPath, targetInstanceId, filePath);
                 }
             }
             catch (Exception ex)
@@ -79,9 +73,9 @@ namespace UnityUse.Editor.Commands
         }
 
         /// <summary>
-        /// 截取 Game View
+        /// 截取 Game View（截真实 Game View 输出，包含 Screen Space - Overlay UI 和多相机合成结果）
         /// </summary>
-        private static ScreenshotResult CaptureGameView(string filePath, int width, int height)
+        private static ScreenshotResult CaptureGameView(string filePath)
         {
             var result = new ScreenshotResult();
 
@@ -94,34 +88,13 @@ namespace UnityUse.Editor.Commands
                 return result;
             }
 
-            // 获取 Game View 的相机
-            var camera = Camera.main;
-            if (camera == null)
-            {
-                result.success = false;
-                result.error = "No main camera found for Game view.";
-                return result;
-            }
+            // ScreenCapture.CaptureScreenshot 在帧末异步写盘，分辨率跟随 Game View 当前大小。
+            // 不能用 camera.Render() 手动渲染：Overlay Canvas 不属于任何相机，手动渲染永远拿不到 UI。
+            ScreenCapture.CaptureScreenshot(filePath);
 
-            // 保存原始状态
-            var originalTargetTexture = camera.targetTexture;
-
-            try
-            {
-                DoCapture(camera, filePath, width, height);
-                result.success = true;
-                result.file_path = filePath;
-            }
-            catch (Exception ex)
-            {
-                result.success = false;
-                result.error = $"Game view screenshot failed: {ex.Message}";
-            }
-            finally
-            {
-                camera.targetTexture = originalTargetTexture;
-            }
-
+            result.success = true;
+            result.file_path = filePath;
+            result.message = "Screenshot is written asynchronously at end of frame; the file may not exist yet — wait a moment before reading it.";
             return result;
         }
 
@@ -146,9 +119,7 @@ namespace UnityUse.Editor.Commands
         private static ScreenshotResult CaptureSceneView(
             string? targetPath,
             int? targetInstanceId,
-            string filePath,
-            int width,
-            int height)
+            string filePath)
         {
             var result = new ScreenshotResult();
 
@@ -182,25 +153,26 @@ namespace UnityUse.Editor.Commands
                     return result;
                 }
 
-                // 调整相机对准目标（传入截图尺寸用于计算正确的宽高比）
-                FocusOnTarget(sceneView, targetObject, width, height);
+                // 调整相机对准目标
+                FocusOnTarget(sceneView, targetObject);
 
                 // 延迟一帧截图，等待相机参数生效
-                CaptureSceneWithDelay(sceneView, camera, filePath, width, height);
+                CaptureSceneWithDelay(sceneView, camera, filePath);
 
                 result.success = true;
                 result.file_path = filePath;
+                result.message = "Screenshot is written asynchronously after the camera update; the file may not exist yet — wait a moment before reading it.";
                 return result;
             }
 
             // 无目标物体，直接截图
-            return CaptureSceneImmediate(sceneView, camera, filePath, width, height);
+            return CaptureSceneImmediate(sceneView, camera, filePath);
         }
 
         /// <summary>
         /// 延迟截图 Scene View（等待相机更新）
         /// </summary>
-        private static void CaptureSceneWithDelay(SceneView sceneView, Camera camera, string filePath, int width, int height)
+        private static void CaptureSceneWithDelay(SceneView sceneView, Camera camera, string filePath)
         {
             // 保存原始相机状态
             var originalOrthographic = camera.orthographic;
@@ -214,7 +186,7 @@ namespace UnityUse.Editor.Commands
             {
                 try
                 {
-                    DoCapture(camera, filePath, width, height);
+                    DoCapture(camera, filePath);
                 }
                 finally
                 {
@@ -232,7 +204,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 立即截图 Scene View
         /// </summary>
-        private static ScreenshotResult CaptureSceneImmediate(SceneView sceneView, Camera camera, string filePath, int width, int height)
+        private static ScreenshotResult CaptureSceneImmediate(SceneView sceneView, Camera camera, string filePath)
         {
             var result = new ScreenshotResult();
 
@@ -241,7 +213,7 @@ namespace UnityUse.Editor.Commands
 
             try
             {
-                DoCapture(camera, filePath, width, height);
+                DoCapture(camera, filePath);
                 result.success = true;
                 result.file_path = filePath;
             }
@@ -260,10 +232,13 @@ namespace UnityUse.Editor.Commands
         }
 
         /// <summary>
-        /// 执行截图
+        /// 执行截图（分辨率取相机当前像素大小）
         /// </summary>
-        private static void DoCapture(Camera camera, string filePath, int width, int height)
+        private static void DoCapture(Camera camera, string filePath)
         {
+            var width = Mathf.Max(camera.pixelWidth, 1);
+            var height = Mathf.Max(camera.pixelHeight, 1);
+
             // 渲染到 RenderTexture
             var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
             try
@@ -315,7 +290,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 调整相机对准目标物体
         /// </summary>
-        private static void FocusOnTarget(SceneView sceneView, GameObject target, int screenshotWidth, int screenshotHeight)
+        private static void FocusOnTarget(SceneView sceneView, GameObject target)
         {
             var rectTransform = target.GetComponent<RectTransform>();
             var spriteRenderer = target.GetComponent<SpriteRenderer>();
@@ -327,8 +302,8 @@ namespace UnityUse.Editor.Commands
             // 计算包围盒
             var bounds = CalculateBounds(target);
 
-            // 使用截图的宽高比（而非 Scene 视图的宽高比）
-            var screenshotAspect = (float)screenshotWidth / screenshotHeight;
+            // 使用 Scene 视图相机的实际宽高比
+            var screenshotAspect = sceneView.camera.aspect;
 
             if (is2DObject)
             {
@@ -512,8 +487,6 @@ namespace UnityUse.Editor.Commands
         public string? target_path;
         public int? target_instance_id;
         public string? output_path;
-        public int width = 1280;
-        public int height = 720;
         public string? view; // "scene" or "game"
     }
 
@@ -523,6 +496,10 @@ namespace UnityUse.Editor.Commands
         public bool success;
         public string? file_path;
         public string? error;
+        /// <summary>
+        /// 异步截图时的提示信息（文件在帧末才写盘，需稍候再读取）
+        /// </summary>
+        public string? message;
     }
 
     #endregion

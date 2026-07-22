@@ -21,16 +21,6 @@ public class ScreenshotParameters
     public string? OutputPath { get; set; }
 
     /// <summary>
-    /// 截图宽度（默认 1280）
-    /// </summary>
-    public int Width { get; set; } = 1280;
-
-    /// <summary>
-    /// 截图高度（默认 720）
-    /// </summary>
-    public int Height { get; set; } = 720;
-
-    /// <summary>
     /// 截图视图类型：scene 或 game（默认 scene）
     /// </summary>
     public string? View { get; set; }
@@ -55,4 +45,9 @@ public class ScreenshotResponse
     /// 错误信息
     /// </summary>
     public string? Error { get; set; }
+
+    /// <summary>
+    /// 提示信息（异步截图时提醒文件需稍候才会写盘）
+    /// </summary>
+    public string? Message { get; set; }
 }

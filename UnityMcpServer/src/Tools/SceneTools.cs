@@ -151,16 +151,14 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("捕捉视图截图。参数 view 指定截图视图（scene 或 game，默认 scene）。target_path/target_instance_id 为目标物体（可选，仅 scene 视图有效）。output_path 为保存路径（可选，默认项目 Temp 目录）。width/height 为截图尺寸（默认 1280x720）。")]
+    [McpServerTool, Description("捕捉视图截图。参数 view 指定截图视图（scene 或 game，默认 scene）。target_path/target_instance_id 为目标物体（可选，仅 scene 视图有效）。output_path 为保存路径（可选，默认项目 Temp 目录）。分辨率为视图当前大小。game 视图截图包含 UI，但在帧末异步写盘：命令返回后文件可能尚未生成，需稍候再读取。")]
     public async Task<string> CaptureScreenshot(
         string? targetPath = null,
         int? targetInstanceId = null,
         string? outputPath = null,
-        int width = 1280,
-        int height = 720,
         string view = "scene")
     {
-        Logger.Debug($"CaptureScreenshot called, targetPath={targetPath}, targetInstanceId={targetInstanceId}, outputPath={outputPath}, width={width}, height={height}, view={view}");
+        Logger.Debug($"CaptureScreenshot called, targetPath={targetPath}, targetInstanceId={targetInstanceId}, outputPath={outputPath}, view={view}");
 
         return await ExecuteAsync(async connection =>
         {
@@ -169,8 +167,6 @@ public class SceneTools : StatelessToolBase
                 TargetPath = targetPath,
                 TargetInstanceId = targetInstanceId,
                 OutputPath = outputPath,
-                Width = width,
-                Height = height,
                 View = view
             };
 

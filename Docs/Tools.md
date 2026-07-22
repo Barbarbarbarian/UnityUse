@@ -441,23 +441,25 @@ find_references(target_path: "Player", max_results: 20)
 | `target_path` | string | 否 | 目标物体路径（仅 Scene 视图有效，与 target_instance_id 二选一） |
 | `target_instance_id` | int | 否 | 目标物体 InstanceId（仅 Scene 视图有效，优先使用） |
 | `output_path` | string | 否 | 保存路径（可选，默认项目 Temp 目录） |
-| `width` | int | 否 | 截图宽度。默认为 1280 |
-| `height` | int | 否 | 截图高度。默认为 720 |
 | `view` | string | 否 | 视图类型：`scene` 或 `game`。默认为 `scene` |
 
 > 注：
+> - 分辨率跟随视图当前大小，不支持自定义尺寸
 > - 如果指定了目标物体（仅 Scene 视图），截图前会自动将 Scene 相机对准该物体
 > - 对于 UI 或 2D Sprite 物体，会自动切换为正交模式并调整视口
-> - Game 视图使用 Main Camera 渲染，适合调整 UI 时使用
+> - Game 视图截取真实 Game 视图输出（`ScreenCapture.CaptureScreenshot`），包含 Screen Space - Overlay UI 和多相机合成结果；文件在帧末异步写盘，命令返回后需稍候文件才会出现
 
 #### 返回
 
 ```json
 {
   "success": true,
-  "file_path": "C:/Projects/MyProject/Temp/scene_screenshot_20240115_103000.png"
+  "file_path": "C:/Projects/MyProject/Temp/scene_screenshot_20240115_103000.png",
+  "message": "Screenshot is written asynchronously at end of frame; the file may not exist yet — wait a moment before reading it."
 }
 ```
+
+> `message` 仅在异步截图（Game 视图，或指定了目标物体的 Scene 视图）时返回，提醒文件稍候才会写盘；同步截图无此字段。
 
 #### 错误
 
@@ -465,7 +467,6 @@ find_references(target_path: "Player", max_results: 20)
 |------|------|
 | `No active Scene view` | 没有打开 Scene 视图窗口 |
 | `No Game view found` | 没有打开 Game 视图窗口 |
-| `No main camera found` | Game 视图模式下找不到 Main Camera |
 | `Target object not found` | 指定的目标物体不存在 |
 | `Screenshot failed` | 截图过程中发生错误 |
 
@@ -475,7 +476,7 @@ find_references(target_path: "Player", max_results: 20)
 // 捕捉当前 Scene 视图
 capture_screenshot()
 
-// 捕捉 Game 视图（适合 UI 调试）
+// 捕捉 Game 视图（包含 UI，适合 UI 调试）
 capture_screenshot(view: "game")
 
 // 对准指定物体后截图（Scene 视图）
@@ -484,11 +485,11 @@ capture_screenshot(target_path: "Main Camera")
 // 保存到指定路径
 capture_screenshot(output_path: "./Screenshots/shot.png")
 
-// 使用 InstanceId 和自定义尺寸
-capture_screenshot(target_instance_id: 12345, width: 1920, height: 1080)
+// 使用 InstanceId 指定目标
+capture_screenshot(target_instance_id: 12345)
 
-// Game 视图截图
-capture_screenshot(view: "game", width: 1920, height: 1080)
+// Game 视图截图保存到指定路径
+capture_screenshot(view: "game", output_path: "./Screenshots/game.png")
 ```
 
 ---

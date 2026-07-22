@@ -13,26 +13,25 @@ public class CaptureScreenshotCommand : UnityCommandBase
         name: "capture_screenshot",
         alias: "ss",
         description: "Capture Scene or Game view screenshot",
-        usage: "capture_screenshot [target] [--output=PATH] [--width=N] [--height=N] [--id=N] [--view=scene|game]",
+        usage: "capture_screenshot [target] [--output=PATH] [--id=N] [--view=scene|game]",
         detailDescription: @"Capture a screenshot of the Unity Scene or Game view.
 
 Parameters:
 - target: Target object path or name (optional, Scene view only, focuses camera on this object)
 - --output: Output file path (optional, defaults to project Temp directory)
-- --width: Screenshot width in pixels (default: 1280)
-- --height: Screenshot height in pixels (default: 720)
 - --id: Target object InstanceId (optional, Scene view only)
 - --view: View type - 'scene' or 'game' (default: scene)
 
-The screenshot is saved as PNG format.
+The screenshot is saved as PNG format at the view's current resolution.
+Game view capture is asynchronous (written at end of frame) and includes UI.
 For UI/2D objects in Scene view, the camera automatically switches to orthographic mode.
 
 Examples:
 - ss                              # Capture current Scene view
 - ss MainCamera                   # Focus on MainCamera and capture Scene view
-- ss --view=game                  # Capture Game view
+- ss --view=game                  # Capture Game view (includes UI)
 - ss Canvas --output=./ui.png     # Save to specific path
-- ss --id=12345 --width=1920      # Use InstanceId with custom size
+- ss --id=12345                   # Use InstanceId to focus target
 - ss --view=game --output=game.png # Capture Game view to specific file",
         validator: args => true, // No required args
         action: ExecuteCaptureScreenshot)
@@ -44,7 +43,6 @@ Examples:
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "--output", "--output_path",
-            "--width", "--height",
             "--id", "--instance_id",
             "--view"
         };
@@ -55,8 +53,6 @@ Examples:
 
         string? targetPath = positionals.Count > 0 ? positionals[0] : null;
         int? instanceId = null;
-        int width = 1280;
-        int height = 720;
         string view = "scene";
 
         var idStr = GetFlag(flags, "--id", "--instance_id");
@@ -64,14 +60,6 @@ Examples:
             instanceId = id;
 
         var outputPath = GetFlag(flags, "--output", "--output_path");
-
-        var widthStr = GetFlag(flags, "--width");
-        if (widthStr != null && int.TryParse(widthStr, out var w) && w > 0)
-            width = w;
-
-        var heightStr = GetFlag(flags, "--height");
-        if (heightStr != null && int.TryParse(heightStr, out var h) && h > 0)
-            height = h;
 
         var viewStr = GetFlag(flags, "--view");
         if (!string.IsNullOrEmpty(viewStr))
@@ -81,10 +69,10 @@ Examples:
                 view = v;
         }
 
-        ExecuteAsync(targetPath, instanceId, outputPath, width, height, view).Wait();
+        ExecuteAsync(targetPath, instanceId, outputPath, view).Wait();
     }
 
-    private static async Task ExecuteAsync(string? targetPath, int? instanceId, string? outputPath, int width, int height, string view)
+    private static async Task ExecuteAsync(string? targetPath, int? instanceId, string? outputPath, string view)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -93,8 +81,6 @@ Examples:
                 TargetPath = targetPath,
                 TargetInstanceId = instanceId,
                 OutputPath = outputPath,
-                Width = width,
-                Height = height,
                 View = view
             };
 
@@ -161,6 +147,13 @@ Examples:
                 else
                 {
                     Console.WriteLine("Screenshot captured successfully");
+                }
+
+                // 异步截图的提示信息（文件需稍候才写盘）
+                if (result.TryGetProperty("message", out var messageElem) &&
+                    messageElem.ValueKind == JsonValueKind.String)
+                {
+                    Console.WriteLine($"Note: {messageElem.GetString()}");
                 }
             }
             else
