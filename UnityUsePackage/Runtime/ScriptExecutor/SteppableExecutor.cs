@@ -220,13 +220,13 @@ namespace UnityUse.ScriptExecutor
         {
             try
             {
-                // 1. 词法分析
-                var lexer = new Lexer(scriptContent);
-                var tokens = lexer.Tokenize();
-
-                // 2. 语法分析
-                var parser = new Parser(tokens);
-                _program = parser.Parse();
+                // 1-2. ANTLR 词法/语法分析（产出与旧解析器一致的 AST）
+                var (program, parseErrors) = Antlr.AntlrDriver.Parse(scriptContent);
+                if (parseErrors.Count > 0)
+                {
+                    return false;
+                }
+                _program = program!;
 
                 // 3. 安全检查
                 var safetyChecker = new SafetyChecker();

@@ -683,17 +683,21 @@ namespace UnityUse.Editor.UI
 
             try
             {
-                // 1. 词法分析
-                var lexer = new Lexer(_scriptContent);
-                var tokens = lexer.Tokenize();
-
-                // 2. 语法分析
-                var parser = new Parser(tokens);
-                var program = parser.Parse();
+                // 1-2. ANTLR 词法/语法分析（产出与旧解析器一致的 AST）
+                var (program, parseErrors) = ScriptExecutor.Antlr.AntlrDriver.Parse(_scriptContent);
+                if (parseErrors.Count > 0)
+                {
+                    var first = parseErrors[0];
+                    return new ValidationResult
+                    {
+                        IsValid = false,
+                        Error = $"语法错误 (Line {first.Line}, Col {first.Column}): {first.Message}"
+                    };
+                }
 
                 // 3. 安全检查
                 var safetyChecker = new SafetyChecker();
-                safetyChecker.Check(program);
+                safetyChecker.Check(program!);
 
                 return new ValidationResult { IsValid = true };
             }

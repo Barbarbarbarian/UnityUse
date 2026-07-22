@@ -111,7 +111,7 @@ Source Code ──[Lexer]──> Tokens ──[Parser]──> AST ──[SafetyC
 ### Key Components
 
 - **ANTLR frontend (default in Editor)**: `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4` (source of truth for syntax), generated code at `Runtime/ScriptExecutor/Antlr/Gen/`, AST mapping in `Antlr/AntlrDriver.cs` + `AntlrAstBuilder.cs`. Runtime: `Runtime/Plugins/Antlr/Antlr4.Runtime.Standard.dll`
-- **Lexer.cs / Parser.cs** (legacy): hand-written recursive descent frontend, kept for step debugging, Player fallback, and as the differential-testing reference
+- **Lexer.cs / Parser.cs** (legacy): hand-written recursive descent frontend, frozen — kept only as the `ScriptRunner.ParserImplementation` fallback and as the differential-testing reference (step debugging, UcmdBehaviour/LifecycleExecutor and the Script Debugger all parse via ANTLR)
 - **SafetyChecker.cs**: Validates no dangerous operations (file streams, network, process); allows whitelisted read-only File/Directory methods within project root
 - **Executor.cs / SteppableExecutor.cs**: Interprets AST; SteppableExecutor supports step debugging
 - **ReflectionHelper.cs**: Cached reflection for property/method access
@@ -142,7 +142,7 @@ The `.g4` files are the single source of truth for syntax. Never hand-edit files
 7. **Recompile the Editor**: junctioned package changes are not always picked up by `AssetDatabase.Refresh()` — force-reimport the changed `.cs` files via `AssetDatabase.ImportAsset(..., ForceSynchronousImport)` if the compile doesn't trigger
 8. **Smoke test** in the Editor via `execute_script` (success case + a parse-error case), then update docs (`RELAXATIONS.md`, migration report, `Docs/ScriptGrammar.md` pointer page if behavior changed)
 
-Note: changing syntax only affects the ANTLR frontend — the legacy parser stays frozen as the differential reference and step-debugging frontend. If a change intentionally alters behavior of currently-valid scripts (not just accepting new ones), that is a breaking change: discuss first, then update the legacy parser's corpus expectations explicitly.
+Note: changing syntax only affects the ANTLR frontend — the legacy parser stays frozen as the differential reference and switch fallback. If a change intentionally alters behavior of currently-valid scripts (not just accepting new ones), that is a breaking change: discuss first, then update the legacy parser's corpus expectations explicitly.
 
 ## Addon System
 
@@ -203,7 +203,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 ### Script Executor
 
-- **Parser frontend migrated to ANTLR4** (2026-07): grammars in `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4`, generated code committed at `UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/`, AST mapping in `Antlr/AntlrDriver.cs` + `AntlrAstBuilder.cs`. Runtime DLL: `UnityUsePackage/Runtime/Plugins/Antlr/Antlr4.Runtime.Standard.dll`. `ScriptRunner.ParserImplementation` switches Legacy/Antlr (Editor defaults to Antlr; Player defaults to Legacy until IL2CPP is validated). Regenerate with the command in `tools/antlr/ANTLR-MIGRATION-REPORT.md`; verify changes with the differential harness (`cd tools/UcmdHarness && dotnet run -- corpus`)
+- **Parser frontend migrated to ANTLR4** (2026-07): grammars in `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4`, generated code committed at `UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/`, AST mapping in `Antlr/AntlrDriver.cs` + `AntlrAstBuilder.cs`. Runtime DLL: `UnityUsePackage/Runtime/Plugins/Antlr/Antlr4.Runtime.Standard.dll`. All consumers parse via ANTLR: `ScriptRunner`/`ScriptCommands` (default; `ScriptRunner.ParserImplementation` switches back to Legacy), `SteppableExecutor` (step debugging), `LifecycleExecutor` (UcmdBehaviour), Script Debugger validation. IL2CPP verified on player. Regenerate with the command in `tools/antlr/ANTLR-MIGRATION-REPORT.md`; verify changes with the differential harness (`cd tools/UcmdHarness && dotnet run -- corpus`)
 - `var` type declarations and explicit `foreach` type annotations supported
 - Expression statements always require a semicolon (only `using`/`break`/`continue`/`return` may omit it)
 - Expressions may span multiple lines (ANTLR parser); ternary, method chains, initializers included

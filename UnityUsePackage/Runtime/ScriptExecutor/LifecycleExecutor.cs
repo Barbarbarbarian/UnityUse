@@ -33,22 +33,15 @@ namespace UnityUse.ScriptExecutor
         {
             try
             {
-                // 1. 词法分析
-                var lexer = new Lexer(script);
-                var tokens = lexer.Tokenize();
+                // 1-2. ANTLR 词法/语法分析（收集所有错误）
+                var (program, parseErrors) = Antlr.AntlrDriver.Parse(script);
 
-                // 2. 语法分析
-                var parser = new Parser(tokens);
-                var parseResult = parser.ParseWithErrors();
-
-                if (parseResult.HasErrors)
+                if (parseErrors.Count > 0)
                 {
-                    var errors = string.Join("\n", parseResult.Errors.Select(e => $"Line {e.line}: {e.message}"));
+                    var errors = string.Join("\n", parseErrors.Select(e => $"Line {e.Line}: {e.Message}"));
                     LastError = errors;
                     return errors;
                 }
-
-                var program = parseResult.Program;
 
                 // 3. 安全检查
                 var safetyChecker = new SafetyChecker();
