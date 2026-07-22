@@ -24,15 +24,11 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 选择脚本解析器实现。Editor 默认 ANTLR；Player 在 IL2CPP 验证完成前默认 Legacy。
-        /// 可在运行前修改此静态属性覆盖默认值。
+        /// 选择脚本解析器实现。默认 ANTLR（Editor 与 Player 均适用）；如需回退旧解析器，
+        /// 在启动时（如 RuntimeInitializeOnLoadMethod 或首帧前）将此静态属性设为 Legacy。
+        /// 注意：UCMD 脚本内无法修改该静态字段（静态字段赋值会被当作 StaticMemberReference 忽略）。
         /// </summary>
-        public static UcmdParserImplementation ParserImplementation =
-#if UNITY_EDITOR
-            UcmdParserImplementation.Antlr;
-#else
-            UcmdParserImplementation.Legacy;
-#endif
+        public static UcmdParserImplementation ParserImplementation = UcmdParserImplementation.Antlr;
         /// <summary>
         /// 加载并执行脚本文件
         /// </summary>
