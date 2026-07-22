@@ -33,6 +33,15 @@ npx @modelcontextprotocol/inspector dotnet run -p UnityMcpServer
 
 # Run CLI tool
 cd UnityUseCli && dotnet run -- scan
+
+# Run package tests (inside a connected Editor, via execute_script):
+#   UnityUse.Test.Editor.AntlrTestRunner.RunRuntimeTests()
+# Runs all UnityMcp.Runtime.Tests [Test]s synchronously in EditMode and returns
+# "finished passed=N failed=M" (+ failure list). PlayMode via TestRunnerApi is
+# deliberately avoided — its callbacks do not survive the play-mode domain reload.
+
+# Verify UCMD parser changes (ANTLR vs legacy differential):
+cd tools/UcmdHarness && dotnet run -- corpus   # must end with FAILED=0
 ```
 
 ## Architecture
