@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -57,10 +57,11 @@ namespace UnityUse.ScriptExecutor
                     {
                         bool memberSet = false;
 #if UNITY_EDITOR
-                        // 仅编辑器非 Play 模式：使用 SerializedObject（支持 Undo 和持久化）
+                        // 仅编辑器非 Play 模式：优先使用 SerializedObject（支持 Undo 和持久化）；
+                        // 用 TrySetProperty 避免对非序列化属性（name/position 等）的正常反射回退产生噪音 Warning
                         if (!Application.isPlaying && targetObj is UnityEngine.Object unityObj)
                         {
-                            memberSet = PropUtils.SetProperty(unityObj, memberAccess.MemberName, value);
+                            memberSet = PropUtils.TrySetProperty(unityObj, memberAccess.MemberName, value);
                         }
 #endif
                         if (!memberSet)

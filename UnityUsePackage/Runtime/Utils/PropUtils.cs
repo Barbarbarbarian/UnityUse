@@ -34,22 +34,34 @@ namespace UnityUse.Editor {
 
 		/// <summary>
 		/// 设置对象的序列化属性值。支持 public 字段和 [SerializeField] 私有字段。
+		/// 失败时输出 Warning 日志（供脚本作者直接调用时诊断）。
 		/// </summary>
 		/// <param name="target">目标对象（Component 或 ScriptableObject）</param>
 		/// <param name="propertyPath">属性路径，支持嵌套如 "config.difficulty"</param>
 		/// <param name="value">新值</param>
 		/// <returns>是否设置成功</returns>
 		public static bool SetProperty(Object target, string propertyPath, object value)
+			=> SetProperty(target, propertyPath, value, logWarning: true);
+
+		/// <summary>
+		/// 与 <see cref="SetProperty(Object,string,object)"/> 相同，但失败时不输出日志——
+		/// 供有反射兜底的调用方（如执行器成员赋值链）使用，避免对 'name'/'position'
+		/// 等非 SerializedObject 属性的正常回退产生噪音 Warning。
+		/// </summary>
+		public static bool TrySetProperty(Object target, string propertyPath, object value)
+			=> SetProperty(target, propertyPath, value, logWarning: false);
+
+		private static bool SetProperty(Object target, string propertyPath, object value, bool logWarning)
 		{
 			if (target == null)
 			{
-				Debug.LogWarning($"[PropUtils] SetProperty failed: target is null");
+				if (logWarning) Debug.LogWarning($"[PropUtils] SetProperty failed: target is null");
 				return false;
 			}
 
 			if (string.IsNullOrEmpty(propertyPath))
 			{
-				Debug.LogWarning($"[PropUtils] SetProperty failed: propertyPath is empty");
+				if (logWarning) Debug.LogWarning($"[PropUtils] SetProperty failed: propertyPath is empty");
 				return false;
 			}
 
@@ -58,7 +70,7 @@ namespace UnityUse.Editor {
 
 			if (property == null)
 			{
-				Debug.LogWarning($"[PropUtils] SetProperty failed: property '{propertyPath}' not found on {target.GetType().Name}");
+				if (logWarning) Debug.LogWarning($"[PropUtils] SetProperty failed: property '{propertyPath}' not found on {target.GetType().Name}");
 				return false;
 			}
 
