@@ -34,6 +34,12 @@ npx @modelcontextprotocol/inspector dotnet run -p UnityMcpServer
 # Run CLI tool
 cd UnityUseCli && dotnet run -- scan
 
+# Or the published CLI (no dotnet needed):
+#   Publish/NovaUnityUse_Latest/win-x64/unity_use_cli_skill/bin/UnityUse.exe
+# Notes: `pair` takes the FULL pipe name (e.g. `UnityUse.exe pair unity_use_myproject`);
+# `execute_script` does not echo return_value — Debug.Log it and read via `get_logs --filter`.
+# Connection config: .unityuse/connection in the current working directory (TCP or pipe).
+
 # Run package tests (inside a connected Editor, via execute_script):
 #   UnityUse.Test.Editor.AntlrTestRunner.RunRuntimeTests()
 # Runs all UnityMcp.Runtime.Tests [Test]s synchronously in EditMode and returns

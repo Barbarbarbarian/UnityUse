@@ -33,12 +33,20 @@ namespace UnityUse.Test.Editor
                     .ToArray();
                 if (testMethods.Length == 0) continue;
 
+                var setUpMethods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(m => m.GetCustomAttribute<NUnit.Framework.SetUpAttribute>() != null)
+                    .ToArray();
+                var tearDownMethods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                    .Where(m => m.GetCustomAttribute<NUnit.Framework.TearDownAttribute>() != null)
+                    .ToArray();
+
                 foreach (var method in testMethods)
                 {
                     object? instance = null;
                     try
                     {
                         instance = Activator.CreateInstance(type);
+                        foreach (var setUp in setUpMethods) setUp.Invoke(instance, null);
                         method.Invoke(instance, null);
                         passed++;
                     }
@@ -52,6 +60,16 @@ namespace UnityUse.Test.Editor
                         var msg = inner.Message;
                         if (!string.IsNullOrEmpty(msg))
                             failures.AppendLine($"       {msg}");
+                    }
+                    finally
+                    {
+                        if (instance != null)
+                        {
+                            foreach (var tearDown in tearDownMethods)
+                            {
+                                try { tearDown.Invoke(instance, null); } catch { /* 忽略清理异常 */ }
+                            }
+                        }
                     }
                 }
             }

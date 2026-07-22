@@ -53,6 +53,22 @@ namespace UnityUse.ScriptExecutor
                 case MemberAccessExpression memberAccess:
                     // 成员赋值
                     var targetObj = EvaluateExpression(memberAccess.Target);
+
+                    // 静态成员赋值：目标求值为类型引用（Type.StaticField = x /
+                    // Type.StaticProp = x）。此前会落入实例路径并静默失败。
+                    if (targetObj is TypeReference typeRef)
+                    {
+                        SetStaticMember(typeRef.Type, memberAccess.MemberName, value,
+                            memberAccess.Line, memberAccess.Column);
+                        break;
+                    }
+                    if (targetObj is StaticMemberReference staticRef)
+                    {
+                        SetStaticMember(staticRef.Type, memberAccess.MemberName, value,
+                            memberAccess.Line, memberAccess.Column);
+                        break;
+                    }
+
                     if (targetObj != null)
                     {
                         bool memberSet = false;
@@ -127,6 +143,32 @@ namespace UnityUse.ScriptExecutor
                     throw new ScriptRuntimeException(target.Line, target.Column,
                         "Invalid assignment target");
             }
+        }
+
+        /// <summary>
+        /// 静态成员赋值（Type.StaticField / Type.StaticProp）。
+        /// 找不到可写的静态字段/属性时抛出异常——绝不静默失败。
+        /// </summary>
+        private static void SetStaticMember(Type type, string memberName, object value, int line, int column)
+        {
+            var prop = type.GetProperty(memberName,
+                BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+            if (prop != null && prop.CanWrite)
+            {
+                prop.SetValue(null, ReflectionHelper.ConvertValue(value, prop.PropertyType));
+                return;
+            }
+
+            var field = type.GetField(memberName,
+                BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+            if (field != null && !field.IsInitOnly && !field.IsLiteral)
+            {
+                field.SetValue(null, ReflectionHelper.ConvertValue(value, field.FieldType));
+                return;
+            }
+
+            throw new ScriptRuntimeException(line, column,
+                $"Cannot set static member '{memberName}' on type '{type.Name}': no writable static field or property found.");
         }
 
         protected bool IsTruthy(object value)
