@@ -87,6 +87,10 @@ namespace UnityUse.ScriptExecutor
             (script, lineOffset) = InjectParameters(script, args ?? new Dictionary<string, object>());
             result.line_offset = lineOffset;  // 记录行号偏移量供调用者使用
 
+            // LLM 提示检查（检查常见错误模式）——无论成功/失败/语法错误都返回，
+            // 语法错误时 LLM 最需要这些提示，因此必须在任何提前 return 之前填充
+            result.llm_hints = LlmHintChecker.Check(script);
+
             try
             {
                 Program program;
@@ -255,8 +259,7 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            // LLM 提示检查（检查常见错误模式）——无论成功/失败都返回，语法错误时 LLM 最需要这些提示
-            result.llm_hints = LlmHintChecker.Check(script);
+            // （llm_hints 已在参数注入后、解析之前填充，确保语法错误时也能返回）
 
             return result;
         }

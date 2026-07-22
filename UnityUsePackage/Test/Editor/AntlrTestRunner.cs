@@ -14,16 +14,26 @@ namespace UnityUse.Test.Editor
     /// </summary>
     public static class AntlrTestRunner
     {
-        /// <summary>同步运行 UnityMcp.Runtime.Tests 程序集中的全部 [Test]，返回汇总。</summary>
+        /// <summary>同步运行 UnityMcp.Runtime.Tests + UnityMcp.Editor.Tests 中的全部 [Test]，返回汇总。</summary>
         public static string RunRuntimeTests()
         {
-            var assembly = AppDomain.CurrentDomain.GetAssemblies()
-                .FirstOrDefault(a => a.GetName().Name == "UnityMcp.Runtime.Tests");
-            if (assembly == null) return "assembly UnityMcp.Runtime.Tests not loaded";
-
             int passed = 0, failed = 0;
             var failures = new StringBuilder();
 
+            foreach (var assemblyName in new[] { "UnityMcp.Runtime.Tests", "UnityMcp.Editor.Tests" })
+            {
+                var assembly = AppDomain.CurrentDomain.GetAssemblies()
+                    .FirstOrDefault(a => a.GetName().Name == assemblyName);
+                if (assembly == null) continue;
+                RunAssembly(assembly, ref passed, ref failed, failures);
+            }
+
+            var summary = $"finished passed={passed} failed={failed}";
+            return failures.Length == 0 ? summary : summary + "\n" + failures;
+        }
+
+        private static void RunAssembly(Assembly assembly, ref int passed, ref int failed, StringBuilder failures)
+        {
             foreach (var type in assembly.GetTypes())
             {
                 if (!type.IsClass || type.IsAbstract) continue;
@@ -73,9 +83,6 @@ namespace UnityUse.Test.Editor
                     }
                 }
             }
-
-            var summary = $"finished passed={passed} failed={failed}";
-            return failures.Length == 0 ? summary : summary + "\n" + failures;
         }
     }
 }
