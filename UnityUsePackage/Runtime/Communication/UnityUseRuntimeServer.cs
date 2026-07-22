@@ -75,11 +75,18 @@ namespace UnityUse.Runtime
             _commandHandler = new UnityUseCmdHandler();
             RegisterCommands(_commandHandler);
 
+#if ENABLE_IL2CPP
+            // IL2CPP 无法编组命名管道异步 overlapped IO 的完成回调
+            // （System.Threading.ThreadPoolBoundHandle.OnNativeIOCompleted），
+            // 因此 IL2CPP Player 跳过 Named Pipe，本地连接同样走 TCP（localhost）。
+            Debug.Log("[UnityUseRuntime] Named pipe server skipped on IL2CPP (overlapped IO not marshalable); use TCP instead");
+#else
             // 启动 NamedPipe（本地）
             _pipeServer = new NamedPipeServer(_pipeName);
             _pipeServer.OnMessageReceived += OnMessageReceived;
             _pipeServer.Start();
             Debug.Log($"[UnityUseRuntime] Pipe server started: {_pipeName}");
+#endif
 
             // 启动 TCP + UDP 信标（远程）
             if (_tcpPort > 0)
