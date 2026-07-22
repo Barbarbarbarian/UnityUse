@@ -470,7 +470,7 @@ print(config.someKey);
 
 脚本可使用 `PropUtils` 工具类来访问、修改包括标注为 `[SerializeField]` 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。
 
-> **命名空间**：使用前需添加 `using UnityUse.Editor;` 或使用完全限定名 `UnityUse.Editor.PropUtils`
+> **命名空间**：`PropUtils` 和 `DebugUtils` 都是 UCMD 的**隐式类型别名，可直接使用，无需 `using`**（也可写完全限定名 `UnityUse.Editor.PropUtils` / `UnityUse.Runtime.DebugUtils`）
 
 ### PropUtils 方法
 
