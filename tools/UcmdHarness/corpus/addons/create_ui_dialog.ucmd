@@ -1,0 +1,143 @@
+// @name Create UI Dialog
+// @description Create a dialog UI with title, content, confirm and cancel buttons
+// @category UI Template
+// @param title : string = "Confirm" "Dialog title"
+// @param content : string = "Are you sure you want to proceed?" "Dialog content"
+// @param confirm_text : string = "OK" "Confirm button text"
+// @param cancel_text : string = "Cancel" "Cancel button text"
+// @param width : float = 400 "Dialog width"
+// @param height : float = 200 "Dialog height"
+// @param overlay_color : string = "dark" "Overlay color (dark/light/none)"
+// @returns The created dialog root object
+
+// 获取或创建 Canvas
+var canvas = Object.FindObjectOfType<Canvas>();
+if (canvas == null) {
+    var canvasObj = new GameObject("Canvas");
+    canvas = canvasObj.AddComponent<Canvas>();
+    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+    canvasObj.AddComponent<CanvasScaler>();
+    canvasObj.AddComponent<GraphicRaycaster>();
+}
+
+// 创建遮罩层
+var overlayObj = new GameObject("DialogOverlay");
+overlayObj.transform.SetParent(canvas.transform, false);
+var overlayRect = overlayObj.AddComponent<RectTransform>();
+overlayRect.anchorMin = Vector2.zero;
+overlayRect.anchorMax = Vector2.one;
+overlayRect.sizeDelta = Vector2.zero;
+var overlayImage = overlayObj.AddComponent<Image>();
+
+// 设置遮罩颜色
+if (overlay_color == "dark") {
+    overlayImage.color = new Color(0, 0, 0, 0.5f);
+} else if (overlay_color == "light") {
+    overlayImage.color = new Color(1, 1, 1, 0.5f);
+} else {
+    overlayImage.color = new Color(0, 0, 0, 0);
+}
+
+// 创建对话框面板
+var dialogObj = new GameObject("DialogBox");
+dialogObj.transform.SetParent(overlayObj.transform, false);
+var dialogRect = dialogObj.AddComponent<RectTransform>();
+dialogRect.anchorMin = new Vector2(0.5f, 0.5f);
+dialogRect.anchorMax = new Vector2(0.5f, 0.5f);
+dialogRect.sizeDelta = new Vector2(width, height);
+dialogRect.anchoredPosition = Vector2.zero;
+var dialogImage = dialogObj.AddComponent<Image>();
+dialogImage.color = new Color(0.15f, 0.15f, 0.18f, 1f);
+
+// 创建标题
+var titleObj = new GameObject("Title");
+titleObj.transform.SetParent(dialogObj.transform, false);
+var titleRect = titleObj.AddComponent<RectTransform>();
+titleRect.anchorMin = new Vector2(0, 1);
+titleRect.anchorMax = new Vector2(1, 1);
+titleRect.pivot = new Vector2(0.5f, 1);
+titleRect.sizeDelta = new Vector2(-20, 35);
+titleRect.anchoredPosition = new Vector2(0, -10);
+var titleText = titleObj.AddComponent<Text>();
+titleText.text = title;
+titleText.fontSize = 20;
+titleText.fontStyle = FontStyle.Bold;
+titleText.alignment = TextAnchor.MiddleCenter;
+titleText.color = Color.white;
+
+// 创建内容区
+var contentObj = new GameObject("Content");
+contentObj.transform.SetParent(dialogObj.transform, false);
+var contentRect = contentObj.AddComponent<RectTransform>();
+contentRect.anchorMin = new Vector2(0, 0.5f);
+contentRect.anchorMax = new Vector2(1, 0.5f);
+contentRect.pivot = new Vector2(0.5f, 0.5f);
+contentRect.sizeDelta = new Vector2(-40, 60);
+contentRect.anchoredPosition = new Vector2(0, 10);
+var contentText = contentObj.AddComponent<Text>();
+contentText.text = content;
+contentText.fontSize = 16;
+contentText.alignment = TextAnchor.MiddleCenter;
+contentText.color = new Color(0.85f, 0.85f, 0.85f, 1f);
+
+// 创建按钮容器
+var buttonContainer = new GameObject("ButtonContainer");
+buttonContainer.transform.SetParent(dialogObj.transform, false);
+var buttonContainerRect = buttonContainer.AddComponent<RectTransform>();
+buttonContainerRect.anchorMin = new Vector2(0, 0);
+buttonContainerRect.anchorMax = new Vector2(1, 0);
+buttonContainerRect.pivot = new Vector2(0.5f, 0);
+buttonContainerRect.sizeDelta = new Vector2(-40, 40);
+buttonContainerRect.anchoredPosition = new Vector2(0, 15);
+
+// 创建确认按钮
+var confirmBtn = new GameObject("ConfirmButton");
+confirmBtn.transform.SetParent(buttonContainer.transform, false);
+var confirmRect = confirmBtn.AddComponent<RectTransform>();
+confirmRect.anchorMin = new Vector2(0, 0.5f);
+confirmRect.anchorMax = new Vector2(0.5f, 0.5f);
+confirmRect.pivot = new Vector2(0.5f, 0.5f);
+confirmRect.sizeDelta = new Vector2(-5, 36);
+confirmRect.anchoredPosition = new Vector2(-2.5f, 0);
+var confirmImage = confirmBtn.AddComponent<Image>();
+confirmImage.color = new Color(0.2f, 0.6f, 0.9f, 1f);
+var confirmBtnComponent = confirmBtn.AddComponent<Button>();
+
+var confirmTextObj = new GameObject("Text");
+confirmTextObj.transform.SetParent(confirmBtn.transform, false);
+var confirmTextRect = confirmTextObj.AddComponent<RectTransform>();
+confirmTextRect.anchorMin = Vector2.zero;
+confirmTextRect.anchorMax = Vector2.one;
+confirmTextRect.sizeDelta = Vector2.zero;
+var confirmTxt = confirmTextObj.AddComponent<Text>();
+confirmTxt.text = confirm_text;
+confirmTxt.fontSize = 16;
+confirmTxt.alignment = TextAnchor.MiddleCenter;
+confirmTxt.color = Color.white;
+
+// 创建取消按钮
+var cancelBtn = new GameObject("CancelButton");
+cancelBtn.transform.SetParent(buttonContainer.transform, false);
+var cancelRect = cancelBtn.AddComponent<RectTransform>();
+cancelRect.anchorMin = new Vector2(0.5f, 0.5f);
+cancelRect.anchorMax = new Vector2(1, 0.5f);
+cancelRect.pivot = new Vector2(0.5f, 0.5f);
+cancelRect.sizeDelta = new Vector2(-5, 36);
+cancelRect.anchoredPosition = new Vector2(2.5f, 0);
+var cancelImage = cancelBtn.AddComponent<Image>();
+cancelImage.color = new Color(0.4f, 0.4f, 0.4f, 1f);
+var cancelBtnComponent = cancelBtn.AddComponent<Button>();
+
+var cancelTextObj = new GameObject("Text");
+cancelTextObj.transform.SetParent(cancelBtn.transform, false);
+var cancelTextRect = cancelTextObj.AddComponent<RectTransform>();
+cancelTextRect.anchorMin = Vector2.zero;
+cancelTextRect.anchorMax = Vector2.one;
+cancelTextRect.sizeDelta = Vector2.zero;
+var cancelTxt = cancelTextObj.AddComponent<Text>();
+cancelTxt.text = cancel_text;
+cancelTxt.fontSize = 16;
+cancelTxt.alignment = TextAnchor.MiddleCenter;
+cancelTxt.color = Color.white;
+
+return overlayObj;

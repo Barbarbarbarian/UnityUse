@@ -89,32 +89,60 @@ namespace UnityUse.ScriptExecutor
 
             try
             {
-                // 1. 词法分析
-                var lexer = new Lexer(script);
-                var tokens = lexer.Tokenize();
+                Program program;
 
-                // 2. 语法分析（收集所有错误）
-                var parser = new Parser(tokens);
-                var parseResult = parser.ParseWithErrors();
-
-                // 如果有语法错误，返回所有错误
-                if (parseResult.HasErrors)
+                if (ScriptRunner.ParserImplementation == ScriptRunner.UcmdParserImplementation.Antlr)
                 {
-                    result.success = false;
-                    result.errors = new List<ExecuteScriptError>();
-                    foreach (var err in parseResult.Errors)
-                    {
-                        result.errors.Add(new ExecuteScriptError
-                        {
-                            line = err.line,
-                            column = err.column,
-                            message = err.message
-                        });
-                    }
-                    return result;
-                }
+                    // 1-2. ANTLR 词法/语法分析（收集所有错误）
+                    var (antlrProgram, antlrErrors) = Antlr.AntlrDriver.Parse(script);
 
-                var program = parseResult.Program;
+                    if (antlrErrors.Count > 0)
+                    {
+                        result.success = false;
+                        result.errors = new List<ExecuteScriptError>();
+                        foreach (var err in antlrErrors)
+                        {
+                            result.errors.Add(new ExecuteScriptError
+                            {
+                                line = err.Line,
+                                column = err.Column,
+                                message = err.Message
+                            });
+                        }
+                        return result;
+                    }
+
+                    program = antlrProgram!;
+                }
+                else
+                {
+                    // 1. 词法分析
+                    var lexer = new Lexer(script);
+                    var tokens = lexer.Tokenize();
+
+                    // 2. 语法分析（收集所有错误）
+                    var parser = new Parser(tokens);
+                    var parseResult = parser.ParseWithErrors();
+
+                    // 如果有语法错误，返回所有错误
+                    if (parseResult.HasErrors)
+                    {
+                        result.success = false;
+                        result.errors = new List<ExecuteScriptError>();
+                        foreach (var err in parseResult.Errors)
+                        {
+                            result.errors.Add(new ExecuteScriptError
+                            {
+                                line = err.line,
+                                column = err.column,
+                                message = err.message
+                            });
+                        }
+                        return result;
+                    }
+
+                    program = parseResult.Program;
+                }
 
                 // 3. 安全检查
                 var safetyChecker = new SafetyChecker();

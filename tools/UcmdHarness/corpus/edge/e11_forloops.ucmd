@@ -1,0 +1,3 @@
+for (var i = 0; i < 10; i++) { s += i; }
+for (int j = 10; j > 0; j -= 2) Debug.Log(j);
+for (;;) { break; }

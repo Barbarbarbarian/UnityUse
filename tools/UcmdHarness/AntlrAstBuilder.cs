@@ -1,0 +1,1211 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Antlr4.Runtime;
+using Antlr4.Runtime.Tree;
+using UnityUse.ScriptExecutor;
+using UnityUse.ScriptExecutor.Ast;
+using UcmdHarness.Antlr.Gen;
+using AstProgram = UnityUse.ScriptExecutor.Ast.Program;
+
+namespace UcmdHarness
+{
+    /// <summary>
+    /// Converts the ANTLR parse tree into the existing UCMD AST node types
+    /// (UnityUse.ScriptExecutor.Ast), reproducing the legacy parser's field
+    /// values and line/column semantics exactly.
+    ///
+    /// Position rules (mirroring the legacy recursive-descent parser):
+    ///  - Literals / identifiers / new-expressions / statements: first token.
+    ///  - Binary / unary / prefix-inc / conditional / as: LAST token of the
+    ///    right operand (legacy uses Previous() after parsing the right side).
+    ///  - Member access / method call / indexer / assignment: the target node's
+    ///    own Line/Column (legacy copies expr.Line/expr.Column).
+    ///  - Cast: the '(' token. Parenthesized: the inner node's Line/Column.
+    ///  - Postfix ++/--: the operator token. Compound-assign desugared
+    ///    BinaryExpression: the target node's Line/Column (NOT right-end).
+    ///  - Interpolation-hole expressions: remapped to legacy sub-lexer
+    ///    coordinates (line = interpStartLine + (line - holeStartLine),
+    ///    column = column within the trimmed hole source).
+    /// </summary>
+    internal sealed class AntlrAstBuilder : UcmdParserBaseVisitor<object?>
+    {
+        private readonly CommonTokenStream _tokens;
+        private readonly string _source;
+        private readonly int[] _lineStarts; // char offset of each 1-based line start
+        private readonly List<AntlrParseError> _errors;
+        // INTERP_END token index -> matching INTERP_START token index. Legacy
+        // gives every token of an interpolated string the position of the '$',
+        // so positions derived from an expression's last token must map back.
+        private readonly Dictionary<int, int> _interpEndToStart = new Dictionary<int, int>();
+
+        // Active interpolation-hole coordinate remaps (nested interpolations stack).
+        private readonly Stack<InterpRemap> _remaps = new Stack<InterpRemap>();
+
+        private readonly struct InterpRemap
+        {
+            public readonly int StartLine; // legacy line of the opening $"
+            public readonly int L0;        // natural line of first non-ws char of the hole
+            public readonly int C0;        // natural 1-based column of that char
+            public InterpRemap(int startLine, int l0, int c0) { StartLine = startLine; L0 = l0; C0 = c0; }
+        }
+
+        public AntlrAstBuilder(CommonTokenStream tokens, string source, List<AntlrParseError> errors)
+        {
+            _tokens = tokens;
+            _source = source;
+            _errors = errors;
+
+            var starts = new List<int> { 0 };
+            for (int i = 0; i < source.Length; i++)
+            {
+                if (source[i] == '\n') starts.Add(i + 1);
+            }
+            _lineStarts = starts.ToArray();
+
+            _tokens.Fill();
+            var interpStack = new Stack<int>();
+            for (int i = 0; i < _tokens.Size; i++)
+            {
+                var type = _tokens.Get(i).Type;
+                if (type == UcmdParser.INTERP_START) interpStack.Push(i);
+                else if (type == UcmdParser.INTERP_END && interpStack.Count > 0) _interpEndToStart[i] = interpStack.Pop();
+            }
+        }
+
+        public AstProgram BuildProgram(UcmdParser.ProgramContext ctx)
+        {
+            var program = new AstProgram(); // Line/Column stay 0, like the legacy parser
+            foreach (var stmtCtx in ctx.statement())
+            {
+                var stmt = (Statement?)Visit(stmtCtx);
+                if (stmt != null) program.Statements.Add(stmt);
+            }
+            return program;
+        }
+
+        // ============================ positions ============================
+
+        private (int line, int col) Pos(IToken t)
+        {
+            if (_remaps.Count > 0)
+            {
+                var r = _remaps.Peek();
+                int line = r.StartLine + (t.Line - r.L0);
+                int col = t.Line == r.L0 ? (t.Column + 1) - r.C0 + 1 : t.Column + 1;
+                return (line, col);
+            }
+            return (t.Line, t.Column + 1);
+        }
+
+        private (int line, int col) Start(ParserRuleContext ctx) => Pos(ctx.Start);
+
+        private (int line, int col) Stop(ParserRuleContext ctx) => Pos(EffectiveStop(ctx));
+
+        /// <summary>
+        /// The token the legacy parser would consider the last token of this
+        /// context: INTERP_END maps back to the matching INTERP_START (all of an
+        /// interpolated string's legacy tokens carry the '$' position).
+        /// </summary>
+        private IToken EffectiveStop(ParserRuleContext ctx)
+        {
+            var stop = ctx.Stop;
+            if (stop.Type == UcmdParser.INTERP_END && _interpEndToStart.TryGetValue(stop.TokenIndex, out var startIndex))
+            {
+                return _tokens.Get(startIndex);
+            }
+            return stop;
+        }
+
+        private void SetPos(AstNode node, (int line, int col) pos)
+        {
+            node.Line = pos.line;
+            node.Column = pos.col;
+        }
+
+        /// <summary>Natural (un-remapped) line/column of a char index in the source.</summary>
+        private (int line, int col) LineColOfIndex(int index)
+        {
+            int lo = 0, hi = _lineStarts.Length - 1;
+            while (lo < hi)
+            {
+                int mid = (lo + hi + 1) / 2;
+                if (_lineStarts[mid] <= index) lo = mid; else hi = mid - 1;
+            }
+            return (lo + 1, index - _lineStarts[lo] + 1);
+        }
+
+        // ============================ errors ============================
+
+        private void AddError(int line, int col, string message, bool legacyPrefix = true)
+        {
+            _errors.Add(new AntlrParseError
+            {
+                Line = line,
+                Column = col,
+                Message = legacyPrefix ? $"Line {line}, Column {col}: {message}" : message
+            });
+        }
+
+        // ============================ statements ============================
+
+        public override object? VisitFuncDeclStatement(UcmdParser.FuncDeclStatementContext context)
+            => VisitFunctionDeclaration(context.functionDeclaration());
+
+        public override object? VisitFunctionDeclaration(UcmdParser.FunctionDeclarationContext context)
+        {
+            var parameters = new List<FunctionParameter>();
+            var paramList = context.parameterList();
+            if (paramList is UcmdParser.TypedParametersContext typed)
+            {
+                foreach (var p in typed.typedParameter())
+                {
+                    parameters.Add(new FunctionParameter
+                    {
+                        Name = p.IDENTIFIER().GetText(),
+                        TypeName = BuildParameterTypeName(p.parameterTypeName())
+                    });
+                }
+            }
+            else if (paramList is UcmdParser.UntypedParametersContext untyped)
+            {
+                foreach (var id in untyped.IDENTIFIER())
+                {
+                    parameters.Add(new FunctionParameter { Name = id.GetText(), TypeName = null });
+                }
+            }
+
+            var decl = new FunctionDeclaration
+            {
+                ReturnTypeName = context.returnType().GetText(),
+                Name = context.IDENTIFIER().GetText(),
+                Parameters = parameters,
+                Body = (BlockStatement)VisitBlock(context.block())!
+            };
+            SetPos(decl, Start(context));
+            return decl;
+        }
+
+        private string BuildParameterTypeName(UcmdParser.ParameterTypeNameContext ctx)
+        {
+            // Children: (builtinType | VOID | IDENTIFIER) genericParamArgs?
+            //           (DOT IDENTIFIER genericParamArgs?)*
+            // Legacy concatenates raw token text (dots without spaces).
+            var sb = new System.Text.StringBuilder();
+            foreach (var child in ctx.children)
+            {
+                if (child is UcmdParser.GenericParamArgsContext g)
+                {
+                    sb.Append(BuildGenericParamArgs(g));
+                }
+                else
+                {
+                    // terminals (IDENTIFIER, VOID, DOT) and BuiltinTypeContext alike:
+                    // GetText() concatenates token text without whitespace
+                    sb.Append(child.GetText());
+                }
+            }
+            return sb.ToString();
+        }
+
+        private string BuildGenericParamArgs(UcmdParser.GenericParamArgsContext ctx)
+        {
+            var parts = new List<string>();
+            foreach (var arg in ctx.genericParamArg())
+            {
+                parts.Add(BuildGenericParamArg(arg));
+            }
+            return "<" + string.Join(", ", parts) + ">";
+        }
+
+        private string BuildGenericParamArg(UcmdParser.GenericParamArgContext ctx)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var child in ctx.children)
+            {
+                if (child is UcmdParser.GenericParamArgsContext g) sb.Append(BuildGenericParamArgs(g));
+                else sb.Append(child.GetText());
+            }
+            return sb.ToString();
+        }
+
+        public override object? VisitVarDeclStatement(UcmdParser.VarDeclStatementContext context)
+            => BuildVarDeclaration(context.varDeclaration());
+
+        public override object? VisitVarDeclaration(UcmdParser.VarDeclarationContext context)
+            => BuildVarDeclaration(context);
+
+        private VarDeclaration BuildVarDeclaration(UcmdParser.VarDeclarationContext context)
+        {
+            var typeTok = context.varTypeKeyword().Start;
+            string? typeName = typeTok.Type == UcmdParser.VAR ? null : typeTok.Text;
+
+            Expression? initializer = null;
+            var initCtx = context.expression();
+            if (initCtx != null)
+            {
+                initializer = (Expression?)Visit(initCtx);
+            }
+
+            var decl = new VarDeclaration
+            {
+                TypeName = typeName,
+                Name = context.IDENTIFIER().GetText(),
+                Initializer = initializer
+            };
+            SetPos(decl, Start(context));
+            return decl;
+        }
+
+        public override object? VisitExplicitVarDeclStatement(UcmdParser.ExplicitVarDeclStatementContext context)
+        {
+            var ctx = context.explicitTypeDeclaration();
+            Expression? initializer = null;
+            var initCtx = ctx.expression();
+            if (initCtx != null)
+            {
+                initializer = (Expression?)Visit(initCtx);
+            }
+
+            var decl = new VarDeclaration
+            {
+                TypeName = ctx.IDENTIFIER(0).GetText(),
+                Name = ctx.IDENTIFIER(1).GetText(),
+                Initializer = initializer
+            };
+            SetPos(decl, Start(ctx));
+            return decl;
+        }
+
+        public override object? VisitUsingStmt(UcmdParser.UsingStmtContext context)
+        {
+            var ctx = context.usingStatement();
+            // dottedIdentifier: IDENTIFIER (DOT IDENTIFIER)* DOT?  -- trailing dot dropped by legacy
+            var sb = new System.Text.StringBuilder();
+            sb.Append(ctx.dottedIdentifier().IDENTIFIER(0).GetText());
+            var dots = ctx.dottedIdentifier().DOT();
+            var idents = ctx.dottedIdentifier().IDENTIFIER();
+            for (int i = 0; i < dots.Length && i + 1 < idents.Length; i++)
+            {
+                sb.Append('.').Append(idents[i + 1].GetText());
+            }
+            var stmt = new UsingStatement { Namespace = sb.ToString() };
+            SetPos(stmt, Start(ctx));
+            return stmt;
+        }
+
+        public override object? VisitIfStmt(UcmdParser.IfStmtContext context)
+        {
+            var ctx = context.ifStatement();
+            var stmt = new IfStatement
+            {
+                Condition = (Expression)Visit(ctx.expression())!,
+                ThenBranch = (Statement)Visit(ctx.controlFlowBody(0))!,
+                ElseBranch = ctx.ELSE() != null ? (Statement?)Visit(ctx.controlFlowBody(1)) : null
+            };
+            SetPos(stmt, Start(ctx));
+            return stmt;
+        }
+
+        public override object? VisitControlFlowBody(UcmdParser.ControlFlowBodyContext context)
+            => Visit(context.GetChild(0));
+
+        public override object? VisitForStmt(UcmdParser.ForStmtContext context)
+        {
+            var ctx = context.forStatement();
+
+            Statement? initializer = null;
+            var initCtx = ctx.forInit();
+            if (initCtx is UcmdParser.ForVarDeclInitContext varInit)
+            {
+                initializer = BuildForVarDecl(varInit.forVarDecl());
+            }
+            else if (initCtx is UcmdParser.ForExprInitContext exprInit)
+            {
+                initializer = BuildExpressionOrAssignment(exprInit.expression(0), exprInit.compoundAssignOp(), exprInit.expression().Length > 1 ? exprInit.expression(1) : null);
+            }
+            // ForEmptyInitContext -> null
+
+            Expression? condition = null;
+            var condExpr = ctx.forCond().expression();
+            if (condExpr != null) condition = (Expression)Visit(condExpr)!;
+
+            Statement? iterator = null;
+            var iterExprs = ctx.forIter().expression();
+            if (iterExprs.Length > 0)
+            {
+                iterator = BuildExpressionOrAssignment(iterExprs[0], ctx.forIter().compoundAssignOp(), iterExprs.Length > 1 ? iterExprs[1] : null);
+            }
+
+            var stmt = new ForStatement
+            {
+                Initializer = initializer,
+                Condition = condition,
+                Iterator = iterator,
+                Body = (Statement)Visit(ctx.controlFlowBody())!
+            };
+            SetPos(stmt, Start(ctx));
+            return stmt;
+        }
+
+        private VarDeclaration BuildForVarDecl(UcmdParser.ForVarDeclContext ctx)
+        {
+            var typeTok = ctx.Start;
+            string? typeName = typeTok.Type == UcmdParser.VAR ? null : typeTok.Text;
+
+            Expression? initializer = null;
+            var initCtx = ctx.expression();
+            if (initCtx != null)
+            {
+                initializer = (Expression?)Visit(initCtx);
+            }
+
+            var decl = new VarDeclaration
+            {
+                TypeName = typeName,
+                Name = ctx.IDENTIFIER().GetText(),
+                Initializer = initializer
+            };
+            SetPos(decl, Start(ctx));
+            return decl;
+        }
+
+        public override object? VisitForeachStmt(UcmdParser.ForeachStmtContext context)
+        {
+            var ctx = context.foreachStatement();
+            string? typeName = null;
+            var ptn = ctx.parameterTypeName();
+            if (ptn != null) typeName = BuildParameterTypeName(ptn);
+
+            var stmt = new ForEachStatement
+            {
+                TypeName = typeName,
+                VariableName = ctx.IDENTIFIER().GetText(),
+                Iterable = (Expression)Visit(ctx.expression())!,
+                Body = (Statement)Visit(ctx.controlFlowBody())!
+            };
+            SetPos(stmt, Start(ctx));
+            return stmt;
+        }
+
+        public override object? VisitWhileStmt(UcmdParser.WhileStmtContext context)
+        {
+            var ctx = context.whileStatement();
+            var stmt = new WhileStatement
+            {
+                Condition = (Expression)Visit(ctx.expression())!,
+                Body = (Statement)Visit(ctx.controlFlowBody())!
+            };
+            SetPos(stmt, Start(ctx));
+            return stmt;
+        }
+
+        public override object? VisitBlockStmt(UcmdParser.BlockStmtContext context)
+            => VisitBlock(context.block());
+
+        public override object? VisitBlock(UcmdParser.BlockContext context)
+        {
+            var block = new BlockStatement();
+            SetPos(block, Start(context));
+            foreach (var stmtCtx in context.statement())
+            {
+                var stmt = (Statement?)Visit(stmtCtx);
+                if (stmt != null) block.Statements.Add(stmt);
+            }
+            return block;
+        }
+
+        public override object? VisitBreakStmt(UcmdParser.BreakStmtContext context)
+        {
+            var stmt = new BreakStatement();
+            SetPos(stmt, Start(context));
+            return stmt;
+        }
+
+        public override object? VisitContinueStmt(UcmdParser.ContinueStmtContext context)
+        {
+            var stmt = new ContinueStatement();
+            SetPos(stmt, Start(context));
+            return stmt;
+        }
+
+        public override object? VisitReturnStmt(UcmdParser.ReturnStmtContext context)
+        {
+            var stmt = new ReturnStatement();
+            if (context.returnStatement() is UcmdParser.ReturnWithValueContext withValue)
+            {
+                stmt.Value = (Expression?)Visit(withValue.expression());
+                SetPos(stmt, Start(withValue));
+            }
+            else
+            {
+                SetPos(stmt, Start(context.returnStatement()));
+            }
+            return stmt;
+        }
+
+        public override object? VisitCompoundAssignStmt(UcmdParser.CompoundAssignStmtContext context)
+        {
+            var ctx = context.compoundAssignmentStatement();
+            return BuildExpressionOrAssignment(ctx.expression(0), ctx.compoundAssignOp(), ctx.expression(1));
+        }
+
+        public override object? VisitExprStmt(UcmdParser.ExprStmtContext context)
+        {
+            var expr = (Expression)Visit(context.expressionStatement().expression())!;
+            var stmt = new ExpressionStatement { Expression = expr };
+            stmt.Line = expr.Line;
+            stmt.Column = expr.Column;
+            return stmt;
+        }
+
+        /// <summary>Legacy ParseExpressionOrAssignment: compound assigns desugar to target = target op value.</summary>
+        private Statement BuildExpressionOrAssignment(
+            UcmdParser.ExpressionContext exprCtx,
+            UcmdParser.CompoundAssignOpContext? opCtx,
+            UcmdParser.ExpressionContext? valueCtx)
+        {
+            var expr = (Expression)Visit(exprCtx)!;
+            if (opCtx != null && valueCtx != null)
+            {
+                var right = (Expression)Visit(valueCtx)!;
+                var binOp = opCtx.Start.Type switch
+                {
+                    UcmdParser.PLUS_EQUAL => TokenType.Plus,
+                    UcmdParser.MINUS_EQUAL => TokenType.Minus,
+                    UcmdParser.STAR_EQUAL => TokenType.Asterisk,
+                    UcmdParser.SLASH_EQUAL => TokenType.Slash,
+                    UcmdParser.PERCENT_EQUAL => TokenType.Percent,
+                    UcmdParser.QUESTION_QUESTION_EQUAL => TokenType.QuestionQuestion,
+                    _ => throw new InvalidOperationException("unexpected compound op")
+                };
+                var binary = new BinaryExpression
+                {
+                    Left = expr,
+                    Operator = binOp,
+                    Right = right
+                };
+                binary.Line = expr.Line;
+                binary.Column = expr.Column;
+                var assign = new Assignment { Target = expr, Value = binary };
+                assign.Line = expr.Line;
+                assign.Column = expr.Column;
+                return assign;
+            }
+
+            var stmt = new ExpressionStatement { Expression = expr };
+            stmt.Line = expr.Line;
+            stmt.Column = expr.Column;
+            return stmt;
+        }
+
+
+        // NOTE (phase 2 relaxation): the legacy "Expression cannot span multiple lines"
+        // validation was intentionally dropped — expressions (ternary, method chains,
+        // initializers, argument lists) may span lines in the ANTLR parser.
+        // ============================ expressions ============================
+
+        public override object? VisitAssignmentExpression(UcmdParser.AssignmentExpressionContext context)
+        {
+            var target = (Expression)Visit(context.conditionalExpression())!;
+            if (context.EQUAL() != null)
+            {
+                var value = (Expression)Visit(context.assignmentExpression())!;
+                var assign = new AssignmentExpression { Target = target, Value = value };
+                assign.Line = target.Line;
+                assign.Column = target.Column;
+                return assign;
+            }
+            return target;
+        }
+
+        public override object? VisitConditionalExpression(UcmdParser.ConditionalExpressionContext context)
+        {
+            var condition = (Expression)Visit(context.nullCoalescingExpression())!;
+            if (context.QUESTION() != null)
+            {
+                var trueExpr = (Expression)Visit(context.expression())!;
+                var falseCtx = context.conditionalExpression();
+                var falseExpr = (Expression)Visit(falseCtx)!;
+                var cond = new ConditionalExpression
+                {
+                    Condition = condition,
+                    TrueExpression = trueExpr,
+                    FalseExpression = falseExpr
+                };
+                SetPos(cond, Stop(falseCtx));
+                return cond;
+            }
+            return condition;
+        }
+
+        /// <summary>Builds a left-associative binary chain: operand (op operand)*.</summary>
+        private object BuildBinaryChain(ParserRuleContext ctx)
+        {
+            var left = (Expression)Visit(ctx.GetChild(0))!;
+            for (int i = 1; i + 1 < ctx.ChildCount; i += 2)
+            {
+                var opTok = ((ITerminalNode)ctx.GetChild(i)).Symbol;
+                var rightCtx = (ParserRuleContext)ctx.GetChild(i + 1);
+                var right = (Expression)Visit(rightCtx)!;
+                var binary = new BinaryExpression
+                {
+                    Left = left,
+                    Operator = MapBinaryOp(opTok.Type),
+                    Right = right
+                };
+                SetPos(binary, Stop(rightCtx));
+                left = binary;
+            }
+            return left;
+        }
+
+        private static TokenType MapBinaryOp(int tokenType) => tokenType switch
+        {
+            UcmdParser.PLUS => TokenType.Plus,
+            UcmdParser.MINUS => TokenType.Minus,
+            UcmdParser.ASTERISK => TokenType.Asterisk,
+            UcmdParser.SLASH => TokenType.Slash,
+            UcmdParser.PERCENT => TokenType.Percent,
+            UcmdParser.EQUAL_EQUAL => TokenType.EqualEqual,
+            UcmdParser.BANG_EQUAL => TokenType.BangEqual,
+            UcmdParser.LESS => TokenType.Less,
+            UcmdParser.LESS_EQUAL => TokenType.LessEqual,
+            UcmdParser.GREATER => TokenType.Greater,
+            UcmdParser.GREATER_EQUAL => TokenType.GreaterEqual,
+            UcmdParser.AMP_AMP => TokenType.AmpersandAmpersand,
+            UcmdParser.PIPE_PIPE => TokenType.PipePipe,
+            UcmdParser.QUESTION_QUESTION => TokenType.QuestionQuestion,
+            _ => throw new InvalidOperationException($"unexpected binary operator token {tokenType}")
+        };
+
+        public override object? VisitNullCoalescingExpression(UcmdParser.NullCoalescingExpressionContext context)
+            => BuildBinaryChain(context);
+
+        public override object? VisitOrExpression(UcmdParser.OrExpressionContext context)
+            => BuildBinaryChain(context);
+
+        public override object? VisitAndExpression(UcmdParser.AndExpressionContext context)
+            => BuildBinaryChain(context);
+
+        public override object? VisitEqualityExpression(UcmdParser.EqualityExpressionContext context)
+            => BuildBinaryChain(context);
+
+        public override object? VisitComparisonExpression(UcmdParser.ComparisonExpressionContext context)
+            => BuildBinaryChain(context);
+
+        public override object? VisitAdditiveExpression(UcmdParser.AdditiveExpressionContext context)
+            => BuildBinaryChain(context);
+
+        public override object? VisitMultiplicativeExpression(UcmdParser.MultiplicativeExpressionContext context)
+            => BuildBinaryChain(context);
+
+        public override object? VisitAsExpression(UcmdParser.AsExpressionContext context)
+        {
+            var expr = (Expression)Visit(context.equalityExpression())!;
+            var typeNames = context.asTypeName();
+            for (int i = 0; i < typeNames.Length; i++)
+            {
+                var asExpr = new AsExpression
+                {
+                    Expression = expr,
+                    TypeName = BuildAsTypeName(typeNames[i])
+                };
+                SetPos(asExpr, Stop(typeNames[i]));
+                expr = asExpr;
+            }
+            return expr;
+        }
+
+        private string BuildAsTypeName(UcmdParser.AsTypeNameContext ctx)
+        {
+            if (ctx.builtinType() != null) return ctx.builtinType().GetText();
+            if (ctx.genericParamArgs() != null)
+            {
+                // Dotted base name + legacy-formatted generic args ("<A, B>").
+                var idents = ctx.IDENTIFIER();
+                var text = idents[0].GetText();
+                for (int i = 1; i < idents.Length; i++) text += "." + idents[i].GetText();
+                return text + BuildGenericParamArgs(ctx.genericParamArgs());
+            }
+            return ctx.GetText(); // IDENTIFIER (DOT IDENTIFIER)* -- no whitespace in tokens
+        }
+
+        public override object? VisitUnaryOpExpr(UcmdParser.UnaryOpExprContext context)
+        {
+            var opTok = context.Start;
+            var operandCtx = context.unaryExpression();
+            var operand = (Expression)Visit(operandCtx)!;
+            var unary = new UnaryExpression
+            {
+                Operator = opTok.Type == UcmdParser.BANG ? TokenType.Bang : TokenType.Minus,
+                Operand = operand
+            };
+            SetPos(unary, Stop(operandCtx));
+            return unary;
+        }
+
+        public override object? VisitPrefixIncExpr(UcmdParser.PrefixIncExprContext context)
+        {
+            var opTok = context.Start;
+            var operandCtx = context.unaryExpression();
+            var operand = (Expression)Visit(operandCtx)!;
+            var inc = new IncrementExpression
+            {
+                Operator = opTok.Type == UcmdParser.PLUS_PLUS ? TokenType.PlusPlus : TokenType.MinusMinus,
+                Operand = operand,
+                IsPrefix = true
+            };
+            SetPos(inc, Stop(operandCtx));
+            return inc;
+        }
+
+        public override object? VisitCastExprAlt(UcmdParser.CastExprAltContext context)
+            => VisitCastExpression(context.castExpression());
+
+        public override object? VisitCastExpression(UcmdParser.CastExpressionContext context)
+        {
+            var cast = new CastExpression
+            {
+                TypeName = BuildCastTypeName(context.castTypeName()),
+                Expression = (Expression)Visit(context.unaryExpression())!
+            };
+            SetPos(cast, Start(context)); // the '(' token
+            return cast;
+        }
+
+        private string BuildCastTypeName(UcmdParser.CastTypeNameContext ctx)
+        {
+            string text;
+            if (ctx.builtinType() != null)
+            {
+                text = ctx.builtinType().GetText();
+            }
+            else
+            {
+                var idents = ctx.IDENTIFIER();
+                text = idents[0].GetText();
+                for (int i = 1; i < idents.Length; i++) text += "." + idents[i].GetText();
+            }
+            var generics = ctx.castGenericArgs();
+            if (generics != null)
+            {
+                var parts = new List<string>();
+                foreach (var arg in generics.castTypeName()) parts.Add(BuildCastTypeName(arg));
+                text += "<" + string.Join(", ", parts) + ">";
+            }
+            return text;
+        }
+
+        public override object? VisitPostfixExprAlt(UcmdParser.PostfixExprAltContext context)
+            => VisitPostfixExpression(context.postfixExpression());
+
+        public override object? VisitPostfixExpression(UcmdParser.PostfixExpressionContext context)
+        {
+            var expr = (Expression)Visit(context.primaryExpression())!;
+            foreach (var opCtx in context.postfixOp())
+            {
+                expr = ApplyPostfixOp(expr, opCtx);
+            }
+            return expr;
+        }
+
+        private Expression ApplyPostfixOp(Expression expr, UcmdParser.PostfixOpContext opCtx)
+        {
+            switch (opCtx)
+            {
+                case UcmdParser.ConditionalCallOpContext call:
+                {
+                    var method = NewMethodCall(expr, call.IDENTIFIER().GetText(),
+                        TypeArgText(call.genericParamArgs()), call.argumentList(), conditional: true);
+                    return method;
+                }
+                case UcmdParser.ConditionalMemberOpContext member:
+                {
+                    var node = new MemberAccessExpression
+                    {
+                        Target = expr,
+                        MemberName = member.IDENTIFIER().GetText(),
+                        IsConditional = true
+                    };
+                    CopyPos(node, expr);
+                    return node;
+                }
+                case UcmdParser.MemberCallOpContext call:
+                {
+                    return NewMethodCall(expr, call.IDENTIFIER().GetText(),
+                        TypeArgText(call.genericParamArgs()), call.argumentList(), conditional: false);
+                }
+                case UcmdParser.MemberAccessOpContext member:
+                {
+                    var node = new MemberAccessExpression
+                    {
+                        Target = expr,
+                        MemberName = member.IDENTIFIER().GetText()
+                    };
+                    CopyPos(node, expr);
+                    return node;
+                }
+                case UcmdParser.IndexerOpContext indexer:
+                {
+                    var node = new IndexerExpression
+                    {
+                        Target = expr,
+                        Index = (Expression)Visit(indexer.expression())!
+                    };
+                    CopyPos(node, expr);
+                    return node;
+                }
+                case UcmdParser.GenericCallOpContext call:
+                {
+                    var node = new MethodCallExpression
+                    {
+                        Target = null!,
+                        MethodName = (expr as IdentifierExpression)?.Name ?? string.Empty,
+                        TypeArgument = TypeArgText(call.genericParamArgs())
+                    };
+                    CopyPos(node, expr);
+                    AddArguments(node, call.argumentList());
+                    return node;
+                }
+                case UcmdParser.GenericTypeRefOpContext typeRef:
+                {
+                    var typeArg = TypeArgText(typeRef.genericParamArgs());
+                    if (expr is IdentifierExpression ident) ident.TypeArgument = typeArg;
+                    else if (expr is MemberAccessExpression member) member.TypeArgument = typeArg;
+                    return expr;
+                }
+                case UcmdParser.DirectCallOpContext call:
+                {
+                    var node = new MethodCallExpression
+                    {
+                        Target = null!,
+                        MethodName = (expr as IdentifierExpression)?.Name ?? string.Empty
+                    };
+                    CopyPos(node, expr);
+                    AddArguments(node, call.argumentList());
+                    return node;
+                }
+                case UcmdParser.PostfixIncOpContext inc:
+                {
+                    var node = new IncrementExpression
+                    {
+                        Operand = expr,
+                        Operator = TokenType.PlusPlus,
+                        IsPrefix = false
+                    };
+                    SetPos(node, Pos(inc.PLUS_PLUS().Symbol));
+                    return node;
+                }
+                case UcmdParser.PostfixDecOpContext dec:
+                {
+                    var node = new IncrementExpression
+                    {
+                        Operand = expr,
+                        Operator = TokenType.MinusMinus,
+                        IsPrefix = false
+                    };
+                    SetPos(node, Pos(dec.MINUS_MINUS().Symbol));
+                    return node;
+                }
+                default:
+                    throw new InvalidOperationException("unexpected postfix op " + opCtx.GetType().Name);
+            }
+        }
+
+        private MethodCallExpression NewMethodCall(
+            Expression target, string methodName, string? typeArg,
+            UcmdParser.ArgumentListContext args, bool conditional)
+        {
+            var node = new MethodCallExpression
+            {
+                Target = target,
+                MethodName = methodName,
+                TypeArgument = typeArg,
+                IsConditional = conditional
+            };
+            CopyPos(node, target);
+            AddArguments(node, args);
+            return node;
+        }
+
+        private static void CopyPos(AstNode node, AstNode from)
+        {
+            node.Line = from.Line;
+            node.Column = from.Column;
+        }
+
+        private void AddArguments(MethodCallExpression node, UcmdParser.ArgumentListContext args)
+        {
+            foreach (var argCtx in args.expression())
+            {
+                node.Arguments.Add((Expression)Visit(argCtx)!);
+            }
+        }
+
+        private string TypeArgText(UcmdParser.GenericParamArgsContext? ctx)
+        {
+            if (ctx == null) return null!;
+            // Inner text only (no angle brackets), legacy format: args joined with ", ".
+            var parts = new List<string>();
+            foreach (var arg in ctx.genericParamArg()) parts.Add(BuildGenericParamArg(arg));
+            return string.Join(", ", parts);
+        }
+
+        // ============================ primary ============================
+
+        public override object? VisitNumberLiteral(UcmdParser.NumberLiteralContext context)
+        {
+            var tok = context.NUMBER().Symbol;
+            var text = tok.Text;
+            LiteralExpression literal;
+            try
+            {
+                if (text.Contains('.') || text.Contains('e') || text.Contains('E') ||
+                    text.EndsWith("f", StringComparison.OrdinalIgnoreCase))
+                {
+                    literal = new LiteralExpression
+                    {
+                        Type = LiteralType.Float,
+                        Value = float.Parse(text.TrimEnd('f', 'F'), CultureInfo.InvariantCulture)
+                    };
+                }
+                else
+                {
+                    literal = new LiteralExpression
+                    {
+                        Type = LiteralType.Integer,
+                        Value = int.Parse(text)
+                    };
+                }
+            }
+            catch (Exception ex) when (ex is FormatException || ex is OverflowException)
+            {
+                // Legacy wraps this via ParseWithErrors' generic catch, reporting at
+                // the token AFTER the number with the raw exception message.
+                var after = tok.TokenIndex + 1 < _tokens.Size ? _tokens.Get(tok.TokenIndex + 1) : tok;
+                var (line, col) = Pos(after);
+                AddError(line, col, ex.Message, legacyPrefix: false);
+                literal = new LiteralExpression { Type = LiteralType.Integer, Value = 0 };
+            }
+            SetPos(literal, Pos(tok));
+            return literal;
+        }
+
+        public override object? VisitStringLiteral(UcmdParser.StringLiteralContext context)
+        {
+            var tok = context.STRING().Symbol;
+            var literal = new LiteralExpression
+            {
+                Type = LiteralType.String,
+                Value = UnescapeStringToken(tok.Text)
+            };
+            SetPos(literal, Pos(tok));
+            return literal;
+        }
+
+        /// <summary>Legacy Lexer.ScanString unescaping: \n \t \r \\ \" mapped; other \x becomes x.</summary>
+        private static string UnescapeStringToken(string tokenText)
+        {
+            // Strip the leading quote and the trailing quote (if present).
+            var body = tokenText;
+            if (body.StartsWith("\"")) body = body.Substring(1);
+            if (body.EndsWith("\"")) body = body.Substring(0, body.Length - 1);
+
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < body.Length; i++)
+            {
+                char c = body[i];
+                if (c == '\\' && i + 1 < body.Length)
+                {
+                    char e = body[++i];
+                    sb.Append(e switch
+                    {
+                        'n' => '\n',
+                        't' => '\t',
+                        'r' => '\r',
+                        '\\' => '\\',
+                        '"' => '"',
+                        _ => e
+                    });
+                }
+                else
+                {
+                    sb.Append(c);
+                }
+            }
+            return sb.ToString();
+        }
+
+        public override object? VisitBooleanLiteral(UcmdParser.BooleanLiteralContext context)
+        {
+            var literal = new LiteralExpression
+            {
+                Type = LiteralType.Boolean,
+                Value = context.BOOLEAN().GetText() == "true"
+            };
+            SetPos(literal, Start(context));
+            return literal;
+        }
+
+        public override object? VisitNullLiteral(UcmdParser.NullLiteralContext context)
+        {
+            var literal = new LiteralExpression { Type = LiteralType.Null, Value = null };
+            SetPos(literal, Start(context));
+            return literal;
+        }
+
+        public override object? VisitNewExprAlt(UcmdParser.NewExprAltContext context)
+            => Visit(context.newExpression());
+
+        public override object? VisitParenExpr(UcmdParser.ParenExprContext context)
+        {
+            var inner = (Expression)Visit(context.expression())!;
+            var paren = new ParenthesizedExpression { Expression = inner };
+            paren.Line = inner.Line;
+            paren.Column = inner.Column;
+            return paren;
+        }
+
+        public override object? VisitTypeKeywordIdentifier(UcmdParser.TypeKeywordIdentifierContext context)
+        {
+            var ident = new IdentifierExpression { Name = context.GetText() };
+            SetPos(ident, Start(context));
+            return ident;
+        }
+
+        public override object? VisitIdentifierExpr(UcmdParser.IdentifierExprContext context)
+        {
+            var ident = new IdentifierExpression { Name = context.IDENTIFIER().GetText() };
+            SetPos(ident, Start(context));
+            return ident;
+        }
+
+        // ============================ new expressions ============================
+
+        public override object? VisitImplicitlyTypedArray(UcmdParser.ImplicitlyTypedArrayContext context)
+        {
+            var array = new ArrayLiteralExpression();
+            SetPos(array, Start(context)); // the 'new' token
+            var list = context.expressionList();
+            if (list != null)
+            {
+                foreach (var elem in list.expression()) array.Elements.Add((Expression)Visit(elem)!);
+            }
+            return array;
+        }
+
+        public override object? VisitAnonymousObject(UcmdParser.AnonymousObjectContext context)
+        {
+            var obj = new ObjectLiteralExpression();
+            SetPos(obj, Start(context)); // the 'new' token
+            var list = context.objectPropertyList();
+            if (list != null)
+            {
+                foreach (var prop in list.objectProperty())
+                {
+                    string key = prop.IDENTIFIER() != null
+                        ? prop.IDENTIFIER().GetText()
+                        : UnescapeStringToken(prop.STRING().GetText());
+                    obj.Properties.Add((key, (Expression)Visit(prop.expression())!));
+                }
+            }
+            return obj;
+        }
+
+        public override object? VisitNewArray(UcmdParser.NewArrayContext context)
+        {
+            var sizeCtx = context.expression();
+            var initList = context.expressionList();
+            bool hasInitializerBraces = context.LBRACE() != null;
+
+            if (sizeCtx == null && !hasInitializerBraces)
+            {
+                // Legacy: "Array creation must have either a size expression or an initializer"
+                var after = _tokens.Get(context.RBRACKET().Symbol.TokenIndex + 1);
+                var (line, col) = Pos(after);
+                AddError(line, col, "Array creation must have either a size expression or an initializer");
+            }
+
+            if (sizeCtx == null)
+            {
+                // Legacy keeps ArrayLiteralExpression for new T[] { ... } (element type dropped).
+                var array = new ArrayLiteralExpression();
+                SetPos(array, Start(context));
+                if (initList != null)
+                {
+                    foreach (var elem in initList.expression()) array.Elements.Add((Expression)Visit(elem)!);
+                }
+                return array;
+            }
+
+            var newArray = new NewArrayExpression
+            {
+                ElementTypeName = BuildNewTypeName(context.newTypeName()),
+                SizeExpression = (Expression)Visit(sizeCtx)!
+            };
+            SetPos(newArray, Start(context));
+            if (initList != null)
+            {
+                foreach (var elem in initList.expression()) newArray.Initializers.Add((Expression)Visit(elem)!);
+            }
+            return newArray;
+        }
+
+        public override object? VisitNewObject(UcmdParser.NewObjectContext context)
+        {
+            var node = new NewObjectExpression
+            {
+                TypeName = BuildNewTypeName(context.newTypeName())
+            };
+            SetPos(node, Start(context)); // the 'new' token
+            var args = context.argumentList();
+            if (args != null)
+            {
+                foreach (var arg in args.expression()) node.Arguments.Add((Expression)Visit(arg)!);
+            }
+            return node;
+        }
+
+        private string BuildNewTypeName(UcmdParser.NewTypeNameContext ctx)
+        {
+            string text;
+            if (ctx.builtinType() != null)
+            {
+                text = ctx.builtinType().GetText();
+            }
+            else
+            {
+                var idents = ctx.IDENTIFIER();
+                text = idents[0].GetText();
+                for (int i = 1; i < idents.Length; i++) text += "." + idents[i].GetText();
+            }
+            var generics = ctx.genericParamArgs();
+            if (generics != null)
+            {
+                text += BuildGenericParamArgs(generics);
+            }
+            return text;
+        }
+
+        // ============================ interpolated strings ============================
+
+        public override object? VisitInterpolatedStringLiteral(UcmdParser.InterpolatedStringLiteralContext context)
+            => VisitInterpolatedString(context.interpolatedString());
+
+        public override object? VisitInterpolatedString(UcmdParser.InterpolatedStringContext context)
+        {
+            var startTok = context.INTERP_START().Symbol;
+            var (startLine, startCol) = Pos(startTok);
+
+            var result = new InterpolatedStringExpression { Line = startLine, Column = startCol };
+
+            string? pending = null;
+            foreach (var part in context.interpPart())
+            {
+                var textNode = part.INTERP_TEXT();
+                var escNode = part.INTERP_ESC_LBRACE();
+                var braceNode = part.LBRACE();
+
+                if (textNode != null)
+                {
+                    pending = (pending ?? "") + UnescapeInterpText(textNode.GetText());
+                }
+                else if (escNode != null)
+                {
+                    // Legacy flushes the pending text at EVERY '{', even the first
+                    // half of a '{{' escape, then appends a literal '{'.
+                    result.Segments.Add(pending ?? "");
+                    pending = "{";
+                }
+                else if (braceNode != null)
+                {
+                    result.Segments.Add(pending ?? "");
+                    pending = null;
+
+                    var exprCtx = part.expression();
+                    if (exprCtx != null)
+                    {
+                        PushHoleRemap(braceNode.Symbol, startLine);
+                        Expression holeExpr;
+                        try
+                        {
+                            holeExpr = (Expression)Visit(exprCtx)!;
+                        }
+                        finally
+                        {
+                            _remaps.Pop();
+                        }
+                        result.Segments.Add(holeExpr);
+                    }
+                    else
+                    {
+                        // Empty hole. Legacy drops all-whitespace holes silently,
+                        // but a hole whose trimmed content is non-empty (e.g. only
+                        // a comment) makes the sub-parse fail at the '}' marker.
+                        var raw = HoleRawText(braceNode.Symbol, part.RBRACE().Symbol);
+                        if (raw.Trim().Length > 0)
+                        {
+                            AddError(startLine, startCol, "Unexpected token: RightBrace");
+                        }
+                    }
+                }
+            }
+
+            // INTERP_END flushes the final text segment (possibly empty).
+            result.Segments.Add(pending ?? "");
+
+            if (result.Segments.Count == 1 && result.Segments[0] is string onlyText)
+            {
+                return new LiteralExpression
+                {
+                    Line = startLine,
+                    Column = startCol,
+                    Type = LiteralType.String,
+                    Value = onlyText
+                };
+            }
+            return result;
+        }
+
+        /// <summary>Legacy interpolated-string text: only \" is unescaped.</summary>
+        private static string UnescapeInterpText(string text)
+        {
+            if (!text.Contains('\\')) return text;
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == '\\' && i + 1 < text.Length && text[i + 1] == '"')
+                {
+                    sb.Append('"');
+                    i++;
+                }
+                else
+                {
+                    sb.Append(text[i]);
+                }
+            }
+            return sb.ToString();
+        }
+
+        private string HoleRawText(IToken openBrace, IToken closeBrace)
+        {
+            int from = openBrace.StopIndex + 1;
+            int to = closeBrace.StartIndex - 1;
+            if (to < from) return "";
+            return _source.Substring(from, to - from + 1);
+        }
+
+        /// <summary>
+        /// Reproduces the legacy sub-lexer coordinate system for hole contents:
+        /// the hole source is trimmed, then tokenized from line 1 / column 1.
+        /// </summary>
+        private void PushHoleRemap(IToken openBrace, int interpStartLine)
+        {
+            int index = openBrace.StopIndex + 1;
+            while (index < _source.Length && char.IsWhiteSpace(_source[index])) index++;
+            var (l0, c0) = LineColOfIndex(Math.Min(index, _source.Length));
+            _remaps.Push(new InterpRemap(interpStartLine, l0, c0));
+        }
+    }
+}

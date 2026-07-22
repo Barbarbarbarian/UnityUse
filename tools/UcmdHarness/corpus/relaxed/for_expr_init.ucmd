@@ -1,0 +1,8 @@
+// RELAXED: legacy parser bug — expression for-initializer rejected (quirk 1)
+var i = 0;
+for (i = 0; i < 3; i++) {
+    Debug.Log(i);
+}
+for (i = 10; i > 0; i -= 2) {
+    Debug.Log(i);
+}

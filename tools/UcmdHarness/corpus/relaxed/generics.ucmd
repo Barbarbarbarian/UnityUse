@@ -1,0 +1,8 @@
+// RELAXED: multi-arg & nested generic type args in calls/type-refs/'as'/new (quirks 13, 15)
+var a = Foo<string, int>(x);
+var b = Bar<List<int>>(y);
+var c = obj.Baz<Dictionary<string, List<int>>>();
+var d = obj as List<int>;
+var e = obj as Dictionary<string, int>;
+var f = new Dictionary<string, List<int>>();
+var g = Generic<A, B>.StaticMember;

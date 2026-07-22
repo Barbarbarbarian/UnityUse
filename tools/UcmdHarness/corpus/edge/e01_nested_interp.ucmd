@@ -1,0 +1,1 @@
+var x = $"outer { a + $"inner { b } c" } end";

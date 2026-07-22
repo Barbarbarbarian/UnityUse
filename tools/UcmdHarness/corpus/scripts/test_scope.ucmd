@@ -1,0 +1,11 @@
+// Test for parsing scopes
+var a = 1;
+var b = 2;
+Debug.Log(a);
+for (var i = 0; i < 1; i++) {
+    var a = 2; // Redefine variable a in the subscope.
+    Debug.Log(a);
+    b = 3;
+    Debug.Log(b);
+}
+Debug.Log(a);

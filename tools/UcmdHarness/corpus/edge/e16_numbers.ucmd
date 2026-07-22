@@ -1,0 +1,6 @@
+var n1 = 1e10;
+var n2 = 2.5E+3;
+var n3 = 0.5f;
+var n4 = 42;
+var n5 = 1f;
+var n6 = 3.14;

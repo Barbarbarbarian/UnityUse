@@ -1,0 +1,102 @@
+// @name Create UI Button
+// @description Create a UI button under the specified parent
+// @category UI Template
+// @param text : string = "Button" "Button text"
+// @param parent_path : string = "" "Parent path (empty for Canvas root)"
+// @param anchor : string = "center" "Anchor position (center/top/bottom/left/right/top_left/top_right/bottom_left/bottom_right)"
+// @param offset_x : float = 0 "X offset"
+// @param offset_y : float = 0 "Y offset"
+// @param width : float = 160 "Button width"
+// @param height : float = 40 "Button height"
+// @param color_name : string = "blue" "Button color (blue/green/red/gray/white)"
+// @returns The created button object
+
+// 获取或创建 Canvas
+var canvas = Object.FindObjectOfType<Canvas>();
+if (canvas == null) {
+    var canvasObj = new GameObject("Canvas");
+    canvas = canvasObj.AddComponent<Canvas>();
+    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+    canvasObj.AddComponent<CanvasScaler>();
+    canvasObj.AddComponent<GraphicRaycaster>();
+}
+
+// 确定父物体
+var parent = canvas.transform;
+if (parent_path != null && parent_path != "") {
+    var found = Find(parent_path);
+    if (found != null) {
+        parent = found.transform;
+    }
+}
+
+// 创建按钮
+var buttonObj = new GameObject("Button_" + text);
+buttonObj.transform.SetParent(parent, false);
+var buttonRect = buttonObj.AddComponent<RectTransform>();
+var buttonImage = buttonObj.AddComponent<Image>();
+var button = buttonObj.AddComponent<Button>();
+
+// 设置锚点
+if (anchor == "center") {
+    buttonRect.anchorMin = new Vector2(0.5f, 0.5f);
+    buttonRect.anchorMax = new Vector2(0.5f, 0.5f);
+} else if (anchor == "top") {
+    buttonRect.anchorMin = new Vector2(0.5f, 1);
+    buttonRect.anchorMax = new Vector2(0.5f, 1);
+} else if (anchor == "bottom") {
+    buttonRect.anchorMin = new Vector2(0.5f, 0);
+    buttonRect.anchorMax = new Vector2(0.5f, 0);
+} else if (anchor == "left") {
+    buttonRect.anchorMin = new Vector2(0, 0.5f);
+    buttonRect.anchorMax = new Vector2(0, 0.5f);
+} else if (anchor == "right") {
+    buttonRect.anchorMin = new Vector2(1, 0.5f);
+    buttonRect.anchorMax = new Vector2(1, 0.5f);
+} else if (anchor == "top_left") {
+    buttonRect.anchorMin = new Vector2(0, 1);
+    buttonRect.anchorMax = new Vector2(0, 1);
+} else if (anchor == "top_right") {
+    buttonRect.anchorMin = new Vector2(1, 1);
+    buttonRect.anchorMax = new Vector2(1, 1);
+} else if (anchor == "bottom_left") {
+    buttonRect.anchorMin = new Vector2(0, 0);
+    buttonRect.anchorMax = new Vector2(0, 0);
+} else if (anchor == "bottom_right") {
+    buttonRect.anchorMin = new Vector2(1, 0);
+    buttonRect.anchorMax = new Vector2(1, 0);
+}
+
+buttonRect.pivot = new Vector2(0.5f, 0.5f);
+buttonRect.sizeDelta = new Vector2(width, height);
+buttonRect.anchoredPosition = new Vector2(offset_x, offset_y);
+
+// 设置颜色
+if (color_name == "blue") {
+    buttonImage.color = new Color(0.2f, 0.6f, 0.9f, 1f);
+} else if (color_name == "green") {
+    buttonImage.color = new Color(0.2f, 0.7f, 0.3f, 1f);
+} else if (color_name == "red") {
+    buttonImage.color = new Color(0.8f, 0.2f, 0.2f, 1f);
+} else if (color_name == "gray") {
+    buttonImage.color = new Color(0.5f, 0.5f, 0.5f, 1f);
+} else if (color_name == "white") {
+    buttonImage.color = new Color(0.9f, 0.9f, 0.9f, 1f);
+} else {
+    buttonImage.color = new Color(0.2f, 0.6f, 0.9f, 1f);
+}
+
+// 创建文字
+var textObj = new GameObject("Text");
+textObj.transform.SetParent(buttonObj.transform, false);
+var textRect = textObj.AddComponent<RectTransform>();
+textRect.anchorMin = Vector2.zero;
+textRect.anchorMax = Vector2.one;
+textRect.sizeDelta = Vector2.zero;
+var txt = textObj.AddComponent<Text>();
+txt.text = text;
+txt.fontSize = 16;
+txt.alignment = TextAnchor.MiddleCenter;
+txt.color = Color.white;
+
+return buttonObj;

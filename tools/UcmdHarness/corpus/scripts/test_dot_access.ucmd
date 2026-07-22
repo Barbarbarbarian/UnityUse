@@ -1,0 +1,32 @@
+// @name 测试 Dot 运算符访问
+// @description 使用 dot 运算符直接访问 Unity 组件的序列化字段（测试 EditorPropertyHelper）
+// @category 测试
+
+// 查找场景中所有带有 FieldAccessTest 组件的物体
+var testObjects = Object.FindObjectsOfType<FieldAccessTest>();
+print($"Found {testObjects.Length} objects with FieldAccessTest");
+
+foreach (var obj in testObjects) {
+    var go = obj.gameObject;
+    print($"--- Processing: {go.name} ---");
+
+    // 使用 dot 运算符读取当前值
+    var publicField = obj.PublicField;
+    var serializedPublicProp = obj.SerializedPublicProp;
+
+    print($"  PublicField (dot): {publicField}");
+    print($"  SerializedPublicProp (dot): {serializedPublicProp}");
+
+    // 使用 dot 运算符设置新值（原值 + 10）
+    obj.PublicField = publicField + 10;
+    obj.SerializedPublicProp = serializedPublicProp + 10;
+
+    // 验证新值
+    print($"  -> PublicField (dot): {obj.PublicField}");
+    print($"  -> SerializedPublicProp (dot): {obj.SerializedPublicProp}");
+
+    // 注意：私有字段 SerializedPrivateField 无法通过 dot 运算符访问
+    // 需要使用 PropUtils.GetProperty(obj, "SerializedPrivateField")
+}
+
+print("Done!");

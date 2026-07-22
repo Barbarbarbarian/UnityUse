@@ -1,0 +1,338 @@
+// ANTLR4 parser grammar for the UCMD scripting language.
+//
+// Ground truth is the legacy hand-written frontend:
+//   UnityUsePackage/Runtime/ScriptExecutor/Lexer.cs
+//   UnityUsePackage/Runtime/ScriptExecutor/Parser*.cs
+// (Docs/ScriptGrammar.md is known to be outdated in places; where it disagrees
+//  with the legacy implementation, the implementation wins.)
+//
+// Design notes:
+//  - Expression precedence is encoded as a layered rule hierarchy mirroring the
+//    legacy recursive-descent structure exactly (assignment -> ternary -> ?? ->
+//    || -> && -> as -> equality -> comparison -> additive -> multiplicative ->
+//    unary -> postfix -> primary), rather than betting on ANTLR's left-recursion
+//    precedence semantics.
+//  - Cast vs. parenthesized expression is resolved by ALL(*): the cast
+//    alternative is listed before the postfix/primary path, matching the
+//    legacy "try cast first, backtrack" strategy.
+//  - Semantic predicates replicate legacy statement-dispatch heuristics:
+//      * block vs. object-literal-start detection (IsObjectLiteralAhead)
+//      * type-keyword statement commit (IsNonDottedTypeKeywordAhead)
+//      * for-header var/int/float commit (IsForVarKeywordAhead)
+//      * generic type-reference vs. comparison (GenericTypeRefFollows)
+parser grammar UcmdParser ;
+
+options { tokenVocab = UcmdLexer ; }
+
+@parser::members {
+    // Legacy StatementParser.IsObjectLiteralStart: at statement level a '{' is
+    // treated as (unparseable) object literal when followed by '}', or by
+    // string/identifier + ':'. Otherwise it is a block.
+    private bool IsObjectLiteralAhead()
+    {
+        var t1 = TokenStream.LT(2);
+        if (t1 == null) return false;
+        if (t1.Type == RBRACE) return true;
+        if (t1.Type == STRING || t1.Type == IDENTIFIER)
+        {
+            var t2 = TokenStream.LT(3);
+            return t2 != null && t2.Type == COLON;
+        }
+        return false;
+    }
+
+    // Legacy: a statement starting with int/float/string/bool commits to a
+    // variable declaration unless the next token is '.', in which case it is a
+    // static-member-access expression statement (IsTypeKeywordStaticAccess).
+    private bool IsNonDottedTypeKeywordAhead()
+    {
+        int la = TokenStream.LA(1);
+        if (la != INT && la != FLOAT && la != STRING_KW && la != BOOL) return false;
+        return TokenStream.LA(2) != DOT;
+    }
+
+    // Legacy for-header: var/int/float unconditionally commits to a variable
+    // declaration (even when a valid expression would follow, e.g. int.Parse()).
+    private bool IsForVarKeywordAhead()
+    {
+        int la = TokenStream.LA(1);
+        return la == VAR || la == INT || la == FLOAT;
+    }
+
+    // Legacy StatementParser.IsFunctionDeclaration: only the exact 3-token
+    // patterns (void|function|typeKeyword|Identifier) Identifier '(' commit to
+    // a function declaration.
+    private bool IsFunctionDeclarationAhead()
+    {
+        int t1 = TokenStream.LA(1);
+        bool isReturnType = t1 == VOID || t1 == FUNCTION || t1 == IDENTIFIER ||
+                            t1 == INT || t1 == FLOAT || t1 == STRING_KW || t1 == BOOL;
+        return isReturnType && TokenStream.LA(2) == IDENTIFIER && TokenStream.LA(3) == LPAREN;
+    }
+
+    // Legacy StatementParser.IsExplicitTypeDeclaration: Identifier Identifier
+    // followed by '=', ';', EOF, '}', or a statement keyword on a later line.
+    private bool IsExplicitTypeDeclarationAhead()
+    {
+        if (TokenStream.LA(1) != IDENTIFIER || TokenStream.LA(2) != IDENTIFIER) return false;
+        var t3 = TokenStream.LT(3);
+        if (t3 == null) return false;
+        if (t3.Type == EQUAL || t3.Type == SEMI || t3.Type == TokenConstants.EOF || t3.Type == RBRACE) return true;
+        if (t3.Line != TokenStream.LT(2).Line)
+        {
+            switch (t3.Type)
+            {
+                case VAR: case INT: case FLOAT: case STRING_KW: case BOOL:
+                case IF: case FOR: case FOREACH: case WHILE:
+                case BREAK: case CONTINUE: case RETURN: case IDENTIFIER:
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    // Legacy ParseReturnStatement: a value expression is parsed whenever the
+    // next token is not ';', '}' or EOF.
+    private bool IsReturnBoundaryAhead()
+    {
+        int la = TokenStream.LA(2);
+        return la == SEMI || la == RBRACE || la == TokenConstants.EOF;
+    }
+
+    // Legacy ParserHelpers.IsGenericTypeReference: identifier<T> only counts as
+    // a generic type reference when '>' is followed by '.', '?.' or '['.
+    // Evaluated with the input positioned right after the '>'.
+    private bool GenericTypeRefFollows()
+    {
+        int la = TokenStream.LA(1);
+        return la == DOT || la == QUESTION_DOT || la == LBRACKET;
+    }
+}
+
+// ============================ Program ============================
+
+program : statement* EOF ;
+
+// ============================ Statements ============================
+
+statement
+    : { IsFunctionDeclarationAhead() }? functionDeclaration           # funcDeclStatement
+    | varDeclaration                                                  # varDeclStatement
+    | { IsExplicitTypeDeclarationAhead() }? explicitTypeDeclaration             # explicitVarDeclStatement
+    | usingStatement                                                  # usingStmt
+    | ifStatement                                                     # ifStmt
+    | forStatement                                                    # forStmt
+    | foreachStatement                                                # foreachStmt
+    | whileStatement                                                  # whileStmt
+    | breakStatement                                                  # breakStmt
+    | continueStatement                                               # continueStmt
+    | returnStatement                                                 # returnStmt
+    | { !IsObjectLiteralAhead() }? block                              # blockStmt
+    | { !IsNonDottedTypeKeywordAhead() }? compoundAssignmentStatement # compoundAssignStmt
+    | { !IsNonDottedTypeKeywordAhead() }? expressionStatement         # exprStmt
+    ;
+
+usingStatement : USING dottedIdentifier SEMI? ;
+
+// Legacy quirk: 'using A.;' is accepted (a trailing dot is silently consumed).
+dottedIdentifier : IDENTIFIER (DOT IDENTIFIER)* DOT? ;
+
+functionDeclaration : returnType IDENTIFIER LPAREN parameterList? RPAREN block ;
+
+returnType : VOID | FUNCTION | builtinType | IDENTIFIER ;
+
+parameterList
+    : typedParameter (COMMA typedParameter)*   # typedParameters
+    | IDENTIFIER (COMMA IDENTIFIER)*           # untypedParameters
+    ;
+
+typedParameter : parameterTypeName IDENTIFIER ;
+
+// Legacy ParseParameterTypeName: type keyword (incl. void) or identifier,
+// optional generic args, then dot-separated segments each optionally generic.
+parameterTypeName
+    : (builtinType | VOID | IDENTIFIER) genericParamArgs? (DOT IDENTIFIER genericParamArgs?)*
+    ;
+
+genericParamArgs : LESS genericParamArg (COMMA genericParamArg)* GREATER ;
+genericParamArg : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? ;
+
+builtinType : INT | FLOAT | STRING_KW | BOOL ;
+
+varDeclaration : varTypeKeyword IDENTIFIER (EQUAL expression)? SEMI ;
+varTypeKeyword : VAR | builtinType ;
+
+explicitTypeDeclaration : IDENTIFIER IDENTIFIER (EQUAL expression)? SEMI ;
+
+ifStatement : IF LPAREN expression RPAREN controlFlowBody (ELSE controlFlowBody)? ;
+
+// In control-flow bodies '{' is ALWAYS a block (legacy ParseControlFlowBody
+// never applies the object-literal heuristic).
+controlFlowBody : block | statement ;
+
+// RELAXED (phase 2): the legacy parser had a bug where an expression for-initializer
+// did NOT consume its trailing ';', shifting the remaining header parts one slot to
+// the left (so 'for (i = 0; i < 10; i++)' was a parse error). The ANTLR parser fixes
+// this: the expression initializer consumes its own ';' like forVarDecl does.
+forStatement : FOR LPAREN forInit forCond forIter RPAREN controlFlowBody ;
+
+forInit
+    : forVarDecl                                                                   # forVarDeclInit
+    | { !IsForVarKeywordAhead() }? expression (compoundAssignOp expression)? SEMI  # forExprInit
+    | SEMI                                                                         # forEmptyInit
+    ;
+
+forVarDecl : (VAR | INT | FLOAT) IDENTIFIER (EQUAL expression)? SEMI ;
+
+// Legacy quirk: the second header semicolon is optional (Match result ignored).
+forCond : expression? SEMI? ;
+
+forIter : (expression (compoundAssignOp expression)?)? ;
+
+compoundAssignOp
+    : PLUS_EQUAL
+    | MINUS_EQUAL
+    | STAR_EQUAL
+    | SLASH_EQUAL
+    | PERCENT_EQUAL
+    | QUESTION_QUESTION_EQUAL
+    ;
+
+foreachStatement
+    : FOREACH LPAREN (VAR | parameterTypeName) IDENTIFIER IN expression RPAREN controlFlowBody
+    ;
+
+whileStatement : WHILE LPAREN expression RPAREN controlFlowBody ;
+
+block : LBRACE statement* RBRACE ;
+
+breakStatement : BREAK SEMI? ;
+continueStatement : CONTINUE SEMI? ;
+returnStatement
+    : RETURN expression SEMI?                        # returnWithValue
+    | { IsReturnBoundaryAhead() }? RETURN SEMI?      # returnBare
+    ;
+
+// Simple '=' is never seen here: it is always consumed inside the expression
+// (AssignmentExpression), matching legacy ParseExpressionOrAssignment.
+compoundAssignmentStatement : expression compoundAssignOp expression SEMI ;
+expressionStatement : expression SEMI ;
+
+// ============================ Expressions ============================
+// Layered hierarchy mirroring the legacy parser (weakest binding first).
+
+expression : assignmentExpression ;
+
+assignmentExpression : conditionalExpression (EQUAL assignmentExpression)? ;
+
+conditionalExpression
+    : nullCoalescingExpression (QUESTION expression COLON conditionalExpression)?
+    ;
+
+nullCoalescingExpression : orExpression (QUESTION_QUESTION orExpression)* ;
+
+orExpression : andExpression (PIPE_PIPE andExpression)* ;
+
+andExpression : asExpression (AMP_AMP asExpression)* ;
+
+asExpression : equalityExpression (AS asTypeName)* ;
+
+// RELAXED (phase 2): generic type arguments allowed in 'as' (legacy quirk 15:
+// 'as' bound looser than '<', so 'obj as List<int>' was a parse error).
+asTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? ;
+
+equalityExpression
+    : comparisonExpression ((EQUAL_EQUAL | BANG_EQUAL) comparisonExpression)*
+    ;
+
+comparisonExpression
+    : additiveExpression ((LESS | LESS_EQUAL | GREATER | GREATER_EQUAL) additiveExpression)*
+    ;
+
+additiveExpression
+    : multiplicativeExpression ((PLUS | MINUS) multiplicativeExpression)*
+    ;
+
+multiplicativeExpression
+    : unaryExpression ((ASTERISK | SLASH | PERCENT) unaryExpression)*
+    ;
+
+unaryExpression
+    : (BANG | MINUS) unaryExpression            # unaryOpExpr
+    | (PLUS_PLUS | MINUS_MINUS) unaryExpression # prefixIncExpr
+    | castExpression                            # castExprAlt
+    | postfixExpression                         # postfixExprAlt
+    ;
+
+// Legacy tries cast first and backtracks; listing castExpression before
+// postfixExpression in unaryExpression gives the same preference under ALL(*).
+castExpression : LPAREN castTypeName RPAREN unaryExpression ;
+
+// Legacy ParseCastTypeName + ParseGenericTypeArguments (recursive, ", " join).
+castTypeName : (builtinType | IDENTIFIER (DOT IDENTIFIER)*) castGenericArgs? ;
+castGenericArgs : LESS castTypeName (COMMA castTypeName)* GREATER ;
+
+postfixExpression : primaryExpression postfixOp* ;
+
+// RELAXED (phase 2): legacy allowed only a single dotted type argument in method
+// calls / generic type references (quirk 13) and rejected generics in 'as' types
+// (quirk 15). The full recursive genericParamArgs (multi-arg + nested) is now used
+// for all three, matching what parameter types and casts already supported.
+postfixOp
+    : QUESTION_DOT IDENTIFIER genericParamArgs? argumentList         # conditionalCallOp
+    | QUESTION_DOT IDENTIFIER                                      # conditionalMemberOp
+    | DOT IDENTIFIER genericParamArgs? argumentList                # memberCallOp
+    | DOT IDENTIFIER                                               # memberAccessOp
+    | LBRACKET expression RBRACKET                                 # indexerOp
+    | genericParamArgs argumentList                                # genericCallOp
+    | genericParamArgs { GenericTypeRefFollows() }?                # genericTypeRefOp
+    | argumentList                                                 # directCallOp
+    | PLUS_PLUS                                                    # postfixIncOp
+    | MINUS_MINUS                                                  # postfixDecOp
+    ;
+
+argumentList : LPAREN (expression (COMMA expression)*)? RPAREN ;
+
+primaryExpression
+    : NUMBER                       # numberLiteral
+    | STRING                       # stringLiteral
+    | interpolatedString           # interpolatedStringLiteral
+    | BOOLEAN                      # booleanLiteral
+    | NULL                         # nullLiteral
+    | newExpression                # newExprAlt
+    | LPAREN expression RPAREN     # parenExpr
+    | builtinType                  # typeKeywordIdentifier
+    | IDENTIFIER                   # identifierExpr
+    ;
+
+// 'new' expressions. Legacy: 'new[] {...}' and 'new T[] {...}' (no size, with
+// initializer) both produce ArrayLiteralExpression; 'new T[size]' produces
+// NewArrayExpression; 'new T[]' with neither size nor initializer is an error
+// (enforced in the AstBuilder, like the legacy parser does).
+newExpression
+    : NEW LBRACKET RBRACKET LBRACE expressionList? RBRACE                            # implicitlyTypedArray
+    | NEW LBRACE objectPropertyList? RBRACE                                          # anonymousObject
+    | NEW newTypeName LBRACKET expression? RBRACKET (LBRACE expressionList? RBRACE)? # newArray
+    | NEW newTypeName argumentList?                                                  # newObject
+    ;
+
+// Legacy: dotted name first (identifiers only), then one generic argument list.
+// RELAXED (phase 2): nested generic args allowed (legacy rejected them in 'new').
+newTypeName : (builtinType | IDENTIFIER (DOT IDENTIFIER)*) genericParamArgs? ;
+
+objectPropertyList : objectProperty (COMMA objectProperty)* ;
+// RELAXED (phase 2): ':' accepted as property separator in addition to '='
+// (legacy requires '=', but the docs example used ':').
+objectProperty : (IDENTIFIER | STRING) (EQUAL | COLON) expression ;
+
+expressionList : expression (COMMA expression)* ;
+
+// ============================ String interpolation ============================
+
+interpolatedString : INTERP_START interpPart* INTERP_END ;
+
+interpPart
+    : INTERP_TEXT
+    | INTERP_ESC_LBRACE
+    | LBRACE expression? RBRACE
+    ;

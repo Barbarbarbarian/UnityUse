@@ -1,0 +1,115 @@
+// ANTLR4 lexer grammar for the UCMD scripting language.
+// See UcmdParser.g4 for the parser rules and overall design notes.
+//
+// String interpolation uses a lexer mode. Every '{' in default mode
+// self-pushes DEFAULT_MODE and every '}' pops, so that an interpolation-hole
+// closing brace lands the lexer back in InterpMode while ordinary blocks
+// stay balanced (a stray '}' with an empty mode stack aborts tokenization,
+// which the harness treats as a parse failure -- the legacy parser also
+// rejects unbalanced '}').
+lexer grammar UcmdLexer ;
+
+@lexer::members {
+    // Braces self-push/pop DEFAULT_MODE so interpolation holes nest correctly.
+    // The depth guard keeps a stray '}' (unbalanced input) from throwing a
+    // mode-stack underflow; it then surfaces as a normal syntax error, like
+    // the legacy parser's "Unexpected token: RightBrace".
+    private int _braceDepth;
+    private void PushBrace() { _braceDepth++; PushMode(DEFAULT_MODE); }
+    private void PopBrace() { if (_braceDepth > 0) { _braceDepth--; PopMode(); } }
+}
+
+// Keywords (must precede IDENTIFIER)
+VAR        : 'var' ;
+INT        : 'int' ;
+FLOAT      : 'float' ;
+STRING_KW  : 'string' ;
+BOOL       : 'bool' ;
+IF         : 'if' ;
+ELSE       : 'else' ;
+FOR        : 'for' ;
+FOREACH    : 'foreach' ;
+WHILE      : 'while' ;
+NEW        : 'new' ;
+IN         : 'in' ;
+AS         : 'as' ;
+BREAK      : 'break' ;
+CONTINUE   : 'continue' ;
+RETURN     : 'return' ;
+VOID       : 'void' ;
+FUNCTION   : 'function' ;
+USING      : 'using' ;
+BOOLEAN    : 'true' | 'false' ;
+NULL       : 'null' ;
+
+// Interpolated string opener: switches to InterpMode.
+INTERP_START : '$"' -> pushMode(InterpMode) ;
+
+// Operators (longest first for clarity; ANTLR maximal munch also applies)
+QUESTION_QUESTION_EQUAL : '??=' ;
+QUESTION_DOT            : '?.' ;
+QUESTION_QUESTION       : '??' ;
+PLUS_PLUS               : '++' ;
+MINUS_MINUS             : '--' ;
+PLUS_EQUAL              : '+=' ;
+MINUS_EQUAL             : '-=' ;
+STAR_EQUAL              : '*=' ;
+SLASH_EQUAL             : '/=' ;
+PERCENT_EQUAL           : '%=' ;
+EQUAL_EQUAL             : '==' ;
+BANG_EQUAL              : '!=' ;
+LESS_EQUAL              : '<=' ;
+GREATER_EQUAL           : '>=' ;
+AMP_AMP                 : '&&' ;
+PIPE_PIPE               : '||' ;
+EQUAL                   : '=' ;
+LESS                    : '<' ;
+GREATER                 : '>' ;
+BANG                    : '!' ;
+PLUS                    : '+' ;
+MINUS                   : '-' ;
+ASTERISK                : '*' ;
+SLASH                   : '/' ;
+PERCENT                 : '%' ;
+QUESTION                : '?' ;
+
+// Braces self-push/pop DEFAULT_MODE so interpolation holes nest correctly.
+LPAREN   : '(' ;
+RPAREN   : ')' ;
+LBRACE   : '{' { PushBrace(); } ;
+RBRACE   : '}' { PopBrace(); } ;
+LBRACKET : '[' ;
+RBRACKET : ']' ;
+COMMA    : ',' ;
+DOT      : '.' ;
+SEMI     : ';' ;
+COLON    : ':' ;
+
+// Plain string: no raw newlines; tolerant of a missing closing quote
+// (legacy emits a StringLiteral token for unterminated strings).
+STRING : '"' ( '\\' . | ~["\\\r\n] )* '"'? ;
+
+// Number: legacy ScanNumber semantics -- fraction requires a digit after '.',
+// exponent tolerates missing digits ('1e', '1e+' lex as numbers and fail later
+// during literal conversion, like the legacy parser).
+NUMBER : [0-9]+ ('.' [0-9]+)? ([eE] [+-]? [0-9]*)? [fF]? ;
+
+// Legacy uses char.IsLetter / char.IsLetterOrDigit (Unicode-aware).
+IDENTIFIER : [\p{L}_] [\p{L}\p{Nd}\p{Nl}\p{No}_]* ;
+
+LINE_COMMENT  : '//' ~[\r\n]* -> skip ;
+BLOCK_COMMENT : '/*' .*? ('*/' | EOF) -> skip ;
+WS            : [ \t\r\n]+ -> skip ;
+
+// Any other character (e.g. single '&', '|', '$') becomes an UNKNOWN token,
+// mirroring the legacy lexer's TokenType.Unknown; the parser then rejects it.
+UNKNOWN : . ;
+
+// Interpolation mode. Text runs stop at '{' and '"'; '{{' is a separate token
+// (the legacy lexer flushes the pending text segment at every '{', even the
+// first half of a '{{' escape -- the AstBuilder reproduces that segmentation).
+mode InterpMode ;
+INTERP_ESC_LBRACE : '{{' ;
+INTERP_TEXT       : ( '\\"' | ~[{"] )+ ;
+INTERP_HOLE_START : '{' { PushBrace(); } -> type(LBRACE) ;
+INTERP_END        : '"' -> popMode ;

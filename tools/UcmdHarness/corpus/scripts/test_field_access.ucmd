@@ -1,0 +1,37 @@
+// @name 测试字段访问
+// @description 找到场景中的 FieldAccessTest 组件，读取并修改其字段值
+// @category 测试
+
+// 查找场景中所有带有 FieldAccessTest 组件的物体
+var testObjects = Object.FindObjectsOfType<FieldAccessTest>();
+print($"Found {testObjects.Length} objects with FieldAccessTest");
+
+foreach (var obj in testObjects) {
+    var go = obj.gameObject;
+    print($"--- Processing: {go.name} ---");
+
+    // 读取当前值
+    var publicField = PropUtils.GetProperty(obj, "PublicField");
+    var SerializedPublicProp = PropUtils.GetProperty(obj, "SerializedPublicProp");
+    var serializedPrivateField = PropUtils.GetProperty(obj, "SerializedPrivateField");
+
+    print($"  PublicField: {publicField}");
+    print($"  SerializedPublicProp: {SerializedPublicProp}");
+    print($"  SerializedPrivateField: {serializedPrivateField}");
+
+    // 设置新值（原值 + 1）
+    var newPublicField = System.Convert.ToSingle(publicField) + 1;
+    var newSerializedPublicProp = System.Convert.ToSingle(SerializedPublicProp) + 1;
+    var newSerializedPrivateField = System.Convert.ToSingle(serializedPrivateField) + 1;
+
+    PropUtils.SetProperty(obj, "PublicField", newPublicField);
+    PropUtils.SetProperty(obj, "SerializedPublicProp", newSerializedPublicProp);
+    PropUtils.SetProperty(obj, "SerializedPrivateField", newSerializedPrivateField);
+
+    // 验证新值
+    print($"  -> PublicField: {PropUtils.GetProperty(obj, "PublicField")}");
+    print($"  -> SerializedPublicProp: {PropUtils.GetProperty(obj, "SerializedPublicProp")}");
+    print($"  -> SerializedPrivateField: {PropUtils.GetProperty(obj, "SerializedPrivateField")}");
+}
+
+print("Done!");

@@ -1,0 +1,11 @@
+﻿var nullList = new List<string>();
+nullList.Add("Hello");
+Debug.Log(nullList[0]);
+Debug.Log(nullList.Count);
+nullList = null;
+Debug.Log(nullList.Count); // <- 正确行为是抛出异常，不应输出 null
+
+var nullVar = 1;
+Debug.Log(nullVar + 1);
+nullVar = null;
+// Debug.Log(nullVar + 1); // <- 去掉注释来调试。正确行为是抛出异常，不应输出 null。

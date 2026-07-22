@@ -1,0 +1,2 @@
+﻿// undeclared = new GameObject(); // <- 应该报错
+var t = undeclared.transform; // <- 应该报错

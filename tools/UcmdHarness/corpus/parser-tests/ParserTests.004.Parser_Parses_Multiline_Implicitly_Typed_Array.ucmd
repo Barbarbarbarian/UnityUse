@@ -1,0 +1,5 @@
+var items = new[] {
+    new Vector3(-2, 0, 0),
+    new Vector3(0, 0, 0),
+    new Vector3(2, 0, 0)
+};

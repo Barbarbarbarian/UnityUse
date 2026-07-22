@@ -1,0 +1,4 @@
+var c1 = (int)f;
+var c2 = (UnityEngine.Vector3)obj;
+var c3 = (Dictionary<string, List<int>>)x;
+var c4 = (int)(float)y;

@@ -1,0 +1,1 @@
+void Init(string name, float x, bool active) { }

@@ -1,0 +1,2 @@
+string s = string.Format("{0}", 1);
+int p = int.Parse("42");

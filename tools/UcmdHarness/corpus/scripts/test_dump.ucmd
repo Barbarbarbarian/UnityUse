@@ -1,0 +1,27 @@
+// @name 测试 dump 函数
+// @description 测试 dump() 所有变量、dump(expr) 单值、dump(a, b) 多值
+// @category 测试
+
+// === 1. dump() 输出所有变量 ===
+var x = 42;
+var name = "hello";
+dump();
+
+// === 2. dump(expr) 输出单值 + 代码上下文 ===
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+cube.name = "DumpTestCube";
+dump(cube);
+
+// === 3. dump(literal) 字面量 ===
+dump(42);
+dump("test string");
+dump(null);
+dump(new Vector3(1, 2, 3));
+
+// === 4. dump(a, b, ...) 多个值 ===
+var a = 10;
+var b = 3.14;
+dump(a, b, x);
+
+// === 5. 清理 ===
+Destroy(cube);

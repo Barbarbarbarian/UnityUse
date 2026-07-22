@@ -1,0 +1,4 @@
+var g1 = GetComponent<Rigidbody>();
+var g2 = obj.AddComponent<UnityEngine.UI.Image>();
+var g3 = DBTableBase<NumericData>.Table;
+var g4 = System.Collections.Generic.Comparer<string>.Default;

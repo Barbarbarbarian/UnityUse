@@ -1,0 +1,2 @@
+var v = a ? b : c ? d : e;
+var w = a ? b = 1 : c;

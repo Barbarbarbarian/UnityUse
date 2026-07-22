@@ -1,0 +1,4 @@
+var a = new int[5];
+var b = new Vector3[3] { new Vector3(1,2,3), v, w };
+var c = new List<string>(10);
+var d = new GameObject;

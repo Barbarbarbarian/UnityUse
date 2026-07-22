@@ -40,3 +40,7 @@ MockPlayerTest/
 
 # Accidental Windows device redirects
 nul
+# ANTLR tooling (download jar manually, see tools/antlr/)
+tools/antlr/*.jar
+tools/UcmdHarness/bin/
+tools/UcmdHarness/obj/

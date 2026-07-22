@@ -101,8 +101,8 @@ Source Code ──[Lexer]──> Tokens ──[Parser]──> AST ──[SafetyC
 
 ### Key Components
 
-- **Lexer.cs**: Tokenizes source code
-- **Parser.cs**: Builds AST with expression/statement nodes (hand-written recursive descent)
+- **ANTLR frontend (default in Editor)**: `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4` (source of truth for syntax), generated code at `Runtime/ScriptExecutor/Antlr/Gen/`, AST mapping in `Antlr/AntlrDriver.cs` + `AntlrAstBuilder.cs`. Runtime: `Runtime/Plugins/Antlr/Antlr4.Runtime.Standard.dll`
+- **Lexer.cs / Parser.cs** (legacy): hand-written recursive descent frontend, kept for step debugging, Player fallback, and as the differential-testing reference
 - **SafetyChecker.cs**: Validates no dangerous operations (file streams, network, process); allows whitelisted read-only File/Directory methods within project root
 - **Executor.cs / SteppableExecutor.cs**: Interprets AST; SteppableExecutor supports step debugging
 - **ReflectionHelper.cs**: Cached reflection for property/method access
@@ -119,6 +119,21 @@ Source Code ──[Lexer]──> Tokens ──[Parser]──> AST ──[SafetyC
 ### UCMD Language Features
 
 UCMD is a C#-compatible interpreted scripting language optimized for LLM-generated Unity operations. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, `using` directives, `else if` chains, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). `using System.Linq;` is default-imported. See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
+
+### Adding or Changing UCMD Syntax (workflow)
+
+The `.g4` files are the single source of truth for syntax. Never hand-edit files in `Antlr/Gen/`. Standard workflow:
+
+1. **Edit grammar**: `tools/antlr/UcmdLexer.g4` / `UcmdParser.g4` (codegen needs Java 11+ — Temurin JDK 21 is installed at `C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot\`; fallback: Unity-bundled OpenJDK 11. See the regeneration command in `tools/antlr/ANTLR-MIGRATION-REPORT.md`; jar at `tools/antlr/antlr-4.13.2-complete.jar`, gitignored)
+2. **Regenerate into the harness**: `tools/UcmdHarness/Gen/` and `cd tools/UcmdHarness && dotnet build` (NuGet via the mirror in `tools/UcmdHarness/NuGet.config` — nuget.org is unreachable on this network)
+3. **Update AST mapping** if node shapes changed: `tools/UcmdHarness/AntlrAstBuilder.cs` (maps parse trees to the *existing* AST node types — do not add new AST node types without updating Executor, SteppableExecutor AND SafetyChecker, all are AST visitors)
+4. **Add corpus cases**: positive/negative cases to `tools/UcmdHarness/corpus/`; intentional legacy divergences (relaxations) go to `corpus/relaxed/` and must be recorded in `tools/antlr/RELAXATIONS.md`
+5. **Verify**: `dotnet run -- corpus` must end with `FAILED=0` (accepted inputs produce ASTs structurally identical to the legacy parser, except documented `relaxed` cases)
+6. **Ship to the package**: regenerate with `-package UnityUse.ScriptExecutor.Antlr.Gen` into `UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/`, and sync `AntlrAstBuilder.cs`/`AntlrDriver.cs` (adjust namespace + `#nullable enable`; keep `AntlrDriver`/`AntlrParseError` public — the Editor asmdef needs them)
+7. **Recompile the Editor**: junctioned package changes are not always picked up by `AssetDatabase.Refresh()` — force-reimport the changed `.cs` files via `AssetDatabase.ImportAsset(..., ForceSynchronousImport)` if the compile doesn't trigger
+8. **Smoke test** in the Editor via `execute_script` (success case + a parse-error case), then update docs (`RELAXATIONS.md`, migration report, `Docs/ScriptGrammar.md` pointer page if behavior changed)
+
+Note: changing syntax only affects the ANTLR frontend — the legacy parser stays frozen as the differential reference and step-debugging frontend. If a change intentionally alters behavior of currently-valid scripts (not just accepting new ones), that is a breaking change: discuss first, then update the legacy parser's corpus expectations explicitly.
 
 ## Addon System
 
@@ -179,9 +194,11 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 ### Script Executor
 
+- **Parser frontend migrated to ANTLR4** (2026-07): grammars in `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4`, generated code committed at `UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/`, AST mapping in `Antlr/AntlrDriver.cs` + `AntlrAstBuilder.cs`. Runtime DLL: `UnityUsePackage/Runtime/Plugins/Antlr/Antlr4.Runtime.Standard.dll`. `ScriptRunner.ParserImplementation` switches Legacy/Antlr (Editor defaults to Antlr; Player defaults to Legacy until IL2CPP is validated). Regenerate with the command in `tools/antlr/ANTLR-MIGRATION-REPORT.md`; verify changes with the differential harness (`cd tools/UcmdHarness && dotnet run -- corpus`)
 - `var` type declarations and explicit `foreach` type annotations supported
-- Expression statements require semicolon (except at EOF or before `}`)
-- Object/array literals can span multiple lines
+- Expression statements always require a semicolon (only `using`/`break`/`continue`/`return` may omit it)
+- Expressions may span multiple lines (ANTLR parser); ternary, method chains, initializers included
+- Generic type arguments support multiple/nested args (`Foo<A, B>()`, `new Dictionary<string, List<int>>()`, `obj as List<int>`); anonymous object properties accept both `=` and `:`
 - Property access on Unity objects uses SerializedObject for Undo support
 - Null safety operators (`?.`, `??`, `??=`) available
 - LINQ extension methods available on collections (System.Linq default-imported)
@@ -201,7 +218,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
 - [Tools](Docs/Tools.md) - Available MCP tools
 - [Script Language](Docs/ScriptLanguage.md) - Script syntax reference
-- [Script Grammar](Docs/ScriptGrammar.md) - Formal UCMD grammar reference
+- [Script Grammar](Docs/ScriptGrammar.md) - Grammar pointer page (authoritative grammar: `tools/antlr/*.g4`)
 - [C# Compatibility](Docs/CSharpCompatibility.md) - Behavioral differences from C#
 - [Design Decisions](Docs/DesignDecisions.md) - Design rationale and decision log
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour

@@ -1,0 +1,29 @@
+// Test: Generic type instantiation
+// @description Tests generic type parsing and execution
+
+// Single type parameter
+var list = new List<string>();
+list.Add("hello");
+list.Add("world");
+print($"List count: {list.Count}");
+print($"First: {list[0]}");
+print($"Second: {list[1]}");
+
+// Multiple type parameters
+var dict = new Dictionary<string, int>();
+dict["one"] = 1;
+dict["two"] = 2;
+print($"Dict count: {dict.Count}");
+print($"one = {dict["one"]}");
+print($"two = {dict["two"]}");
+
+// Generic type with type keyword argument
+var intList = new List<int>();
+intList.Add(10);
+intList.Add(20);
+intList.Add(30);
+print($"Int list: {intList[0]}, {intList[1]}, {intList[2]}");
+
+// Generic type with constructor argument
+var capacityList = new List<string>(5);
+print($"Capacity list created");

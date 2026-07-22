@@ -1,0 +1,2 @@
+foreach (var item in items) item++;
+do { x++; } while (x < 5);

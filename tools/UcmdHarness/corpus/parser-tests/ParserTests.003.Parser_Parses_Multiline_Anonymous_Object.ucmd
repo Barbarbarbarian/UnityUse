@@ -1,0 +1,5 @@
+var player = new {
+    name = "Hero",
+    position = new { x = 0, y = 0, z = 0 },
+    stats = new { attack = 10, defense = 5 }
+};

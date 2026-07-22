@@ -1,0 +1,6 @@
+var positions = new Vector3[] {
+    new Vector3(-10, 0, -10),
+    new Vector3(10, 0, -10),
+    new Vector3(10, 0, 10),
+    new Vector3(-10, 0, 10)
+};

@@ -1,0 +1,57 @@
+// @name 测试对象字面量
+// @description 测试脚本执行器的对象字面量功能
+// @category 测试
+
+// 1. 空对象
+var empty = {};
+Debug.Log("空对象: count=" + empty.Count);
+
+// 2. 基本对象
+var player = { name: "Hero", level: 10, active: true };
+Debug.Log("基本对象: name=" + player["name"] + " level=" + player["level"] + " active=" + player["active"]);
+
+// 3. 字符串键（用于特殊字符或关键字）
+var data = { "class": "warrior", "max-level": 50 };
+Debug.Log("字符串键: class=" + data["class"] + " max-level=" + data["max-level"]);
+
+// 4. 嵌套对象（跨行）
+var character = {
+    name: "Player",
+    stats: { hp: 100, mp: 50 },
+    pos: { x: 0, y: 0, z: 0 }
+};
+var stats = character["stats"];
+var pos = character["pos"];
+Debug.Log("嵌套对象: hp=" + stats["hp"] + " mp=" + stats["mp"] + " pos.x=" + pos["x"]);
+
+// 5. 对象包含数组（跨行）
+var config = {
+    name: "GameConfig",
+    levels: [1, 2, 3],
+    enemies: ["goblin", "orc", "dragon"]
+};
+Debug.Log("对象含数组: levels[0]=" + config["levels"][0] + " enemies[2]=" + config["enemies"][2]);
+
+// 6. 数组包含对象（跨行）
+var waypoints = [
+    { x: 0, y: 0 },
+    { x: 10, y: 5 },
+    { x: 20, y: 0 }
+];
+Debug.Log("数组含对象: waypoint0.x=" + waypoints[0]["x"] + " waypoint1.y=" + waypoints[1]["y"]);
+
+// 7. 对象作为函数参数（模拟 args 用法，跨行）
+var args = {
+    position: { x: 5, y: 2, z: 0 },
+    scale: 2.0,
+    visible: true
+};
+Debug.Log("args 对象: position.x=" + args["position"]["x"] + " scale=" + args["scale"]);
+
+// 8. 动态修改对象
+var mutable = { count: 0 };
+mutable["count"] = 100;
+mutable["newKey"] = "added";
+Debug.Log("修改后: count=" + mutable["count"] + " newKey=" + mutable["newKey"]);
+
+Debug.Log("对象字面量测试完成");

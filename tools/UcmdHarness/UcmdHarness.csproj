@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>UcmdHarness</AssemblyName>
+    <RootNamespace>UcmdHarness</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Antlr4.Runtime.Standard" Version="4.13.1" />
+  </ItemGroup>
+
+  <!-- Legacy UCMD frontend sources, compiled directly from the Unity package -->
+  <ItemGroup>
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Lexer.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Token.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/TokenType.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Parser.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Parser/*.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Ast/**/*.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Models/ScriptResult.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/LlmHintChecker.cs" />
+  </ItemGroup>
+
+</Project>

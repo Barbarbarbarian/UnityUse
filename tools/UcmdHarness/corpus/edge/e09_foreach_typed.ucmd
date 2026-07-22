@@ -1,0 +1,2 @@
+foreach (Transform t in parent) { t.SetActive(true); }
+foreach (KeyValuePair<string, int> kv in dict) { Debug.Log(kv); }

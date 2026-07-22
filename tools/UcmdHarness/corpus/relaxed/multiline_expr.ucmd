@@ -1,0 +1,10 @@
+// RELAXED: expressions may span multiple lines (ternary, method chains, initializers)
+var a = veryLongCondition
+    ? valueOne
+    : valueTwo;
+var b = myList
+    .Where(IsEven)
+    .Select(Square);
+var c = 1 +
+    2;
+var d = new Dictionary<string, int>();

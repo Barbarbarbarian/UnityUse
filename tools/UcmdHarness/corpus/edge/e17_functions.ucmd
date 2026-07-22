@@ -1,0 +1,5 @@
+void Start() { Debug.Log("s"); }
+function Update(dt) { counter++; }
+int Add(int a, int b) { return a + b; }
+float Scale(float v, float m) { return v * m; }
+GameObject Make(string n) { return new GameObject(n); }

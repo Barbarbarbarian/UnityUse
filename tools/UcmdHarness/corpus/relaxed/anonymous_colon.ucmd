@@ -1,0 +1,4 @@
+// RELAXED: anonymous object properties accept ':' (docs example used ':')
+var a = new { x: 10, y: 20 };
+var b = new { name: "foo", nested: new { inner: 1 } };
+var c = new { flag: cond ? 1 : 2 };

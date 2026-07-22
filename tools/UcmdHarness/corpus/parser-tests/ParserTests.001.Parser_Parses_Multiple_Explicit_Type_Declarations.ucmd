@@ -1,0 +1,3 @@
+Button btn = null;
+GameObject go = null;
+Transform t = go.transform;
