@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Antlr4.Runtime;
+using Antlr4.Runtime.Misc;
 using AstProgram = UnityUse.ScriptExecutor.Ast.Program;
 using UcmdHarness.Antlr.Gen;
 
@@ -95,6 +96,7 @@ namespace UcmdHarness
 
                 var expectedSet = GetExpectedTokens(recognizer);
                 var expected = expectedSet.ToArray();
+                var exp = ExpectedText(expectedSet, recognizer.Vocabulary);
 
                 // Legacy Expect()-style checks ('(' and identifier names) report at
                 // the current token; "Expected ';'/')' after ..." style errors
@@ -106,7 +108,7 @@ namespace UcmdHarness
                     {
                         Line = cur.Line,
                         Column = cur.Column + 1,
-                        Message = $"missing {{{expectedSet.ToString(recognizer.Vocabulary)}}} at '{GetTokenErrorDisplay(cur)}'"
+                        Message = $"Expected {exp}, got {GetTokenErrorDisplay(cur)}"
                     });
                     return;
                 }
@@ -116,7 +118,7 @@ namespace UcmdHarness
                 {
                     Line = line,
                     Column = column,
-                    Message = $"missing {{{expectedSet.ToString(recognizer.Vocabulary)}}} after '{near}'"
+                    Message = $"Expected {exp} after '{near}'"
                 });
             }
 
@@ -130,6 +132,7 @@ namespace UcmdHarness
                 var expected = e.GetExpectedTokens().ToArray();
                 if (expected.Length == 1)
                 {
+                    var exp = TokenDisplayName(expected[0], recognizer.Vocabulary);
                     // Legacy Expect()-style checks ('(' and identifier names) report
                     // at the offending token; others ("Expected ';'/')' after ...")
                     // report at the end of the previously consumed token.
@@ -139,7 +142,7 @@ namespace UcmdHarness
                         {
                             Line = e.OffendingToken.Line,
                             Column = e.OffendingToken.Column + 1,
-                            Message = $"mismatched input '{GetTokenErrorDisplay(e.OffendingToken)}' expecting {{{e.GetExpectedTokens().ToString(recognizer.Vocabulary)}}}"
+                            Message = $"Expected {exp}, got {GetTokenErrorDisplay(e.OffendingToken)}"
                         });
                         return;
                     }
@@ -148,7 +151,7 @@ namespace UcmdHarness
                     {
                         Line = line,
                         Column = column,
-                        Message = $"mismatched input '{GetTokenErrorDisplay(e.OffendingToken)}' expecting {{{e.GetExpectedTokens().ToString(recognizer.Vocabulary)}}} after '{near}'"
+                        Message = $"Expected {exp} after '{near}', got {GetTokenErrorDisplay(e.OffendingToken)}"
                     });
                 }
                 else
@@ -157,7 +160,7 @@ namespace UcmdHarness
                     {
                         Line = e.OffendingToken.Line,
                         Column = e.OffendingToken.Column + 1,
-                        Message = $"mismatched input '{GetTokenErrorDisplay(e.OffendingToken)}' expecting {{{e.GetExpectedTokens().ToString(recognizer.Vocabulary)}}}"
+                        Message = $"Unexpected token: {GetTokenErrorDisplay(e.OffendingToken)} (expected {ExpectedText(e.GetExpectedTokens(), recognizer.Vocabulary)})"
                     });
                 }
             }
@@ -183,6 +186,7 @@ namespace UcmdHarness
                 // report at the end of the token preceding the dead-end token,
                 // matching the legacy "Expected ... after expression" positions.
                 var offending = e.OffendingToken;
+                var message = $"Unexpected token: {GetTokenErrorDisplay(offending)}";
                 if (offending.TokenIndex > 0)
                 {
                     var prev = recognizer.TokenStream.Get(offending.TokenIndex - 1);
@@ -190,7 +194,7 @@ namespace UcmdHarness
                     {
                         Line = prev.Line,
                         Column = prev.Column + LegacyValueLength(prev) + 1,
-                        Message = $"no viable alternative at input '{GetTokenErrorDisplay(offending)}'"
+                        Message = message
                     });
                 }
                 else
@@ -199,7 +203,7 @@ namespace UcmdHarness
                     {
                         Line = offending.Line,
                         Column = offending.Column + 1,
-                        Message = $"no viable alternative at input '{GetTokenErrorDisplay(offending)}'"
+                        Message = message
                     });
                 }
             }
@@ -218,6 +222,7 @@ namespace UcmdHarness
 
                 var offending = recognizer.CurrentToken;
                 var expected = GetExpectedTokens(recognizer).ToArray();
+                var message = $"Unexpected token: {GetTokenErrorDisplay(offending)} (expected {ExpectedText(GetExpectedTokens(recognizer), recognizer.Vocabulary)})";
 
                 bool atOffending = expected.Length != 1 ||
                                    expected[0] == UcmdParser.IDENTIFIER ||
@@ -228,7 +233,7 @@ namespace UcmdHarness
                     {
                         Line = offending.Line,
                         Column = offending.Column + 1,
-                        Message = $"extraneous input '{GetTokenErrorDisplay(offending)}'"
+                        Message = message
                     });
                 }
                 else
@@ -238,8 +243,60 @@ namespace UcmdHarness
                     {
                         Line = prev.Line,
                         Column = prev.Column + LegacyValueLength(prev) + 1,
-                        Message = $"extraneous input '{GetTokenErrorDisplay(offending)}'"
+                        Message = message
                     });
+                }
+            }
+
+            // ==================== error message formatting ====================
+
+            /// <summary>
+            /// Friendly rendering of an expected-token set: a single token or up to
+            /// three are listed individually; larger sets collapse to a syntactic
+            /// category ("an expression" / "a statement") so messages stay short
+            /// enough for LLM consumers to act on.
+            /// </summary>
+            private static string ExpectedText(IntervalSet set, IVocabulary vocab)
+            {
+                var types = set.ToArray();
+                if (types.Length == 1) return TokenDisplayName(types[0], vocab);
+
+                if (types.Length <= 3)
+                {
+                    var parts = new string[types.Length];
+                    for (int i = 0; i < types.Length; i++) parts[i] = TokenDisplayName(types[i], vocab);
+                    return parts.Length == 2
+                        ? parts[0] + " or " + parts[1]
+                        : parts[0] + ", " + parts[1] + " or " + parts[2];
+                }
+
+                // Large sets: report the syntactic category by signature tokens.
+                bool isExpression = set.Contains(UcmdParser.NEW) &&
+                                    set.Contains(UcmdParser.NUMBER) &&
+                                    set.Contains(UcmdParser.IDENTIFIER);
+                if (isExpression) return "an expression";
+                bool isStatement = set.Contains(UcmdParser.VAR) && set.Contains(UcmdParser.IF);
+                if (isStatement) return "a statement";
+                return "valid syntax";
+            }
+
+            /// <summary>Surface-syntax display name for a token type (keywords quoted).</summary>
+            private static string TokenDisplayName(int tokenType, IVocabulary vocab)
+            {
+                switch (tokenType)
+                {
+                    case UcmdParser.IDENTIFIER: return "identifier";
+                    case UcmdParser.NUMBER: return "number";
+                    case UcmdParser.STRING: return "string";
+                    case UcmdParser.BOOLEAN: return "'true' or 'false'";
+                    case UcmdParser.INTERP_START: return "interpolated string";
+                    case TokenConstants.EOF: return "end of file";
+                    default:
+                        // Keywords/punctuation have literal names like 'int' or ')'.
+                        var literal = vocab.GetLiteralName(tokenType);
+                        if (!string.IsNullOrEmpty(literal)) return literal;
+                        var symbolic = vocab.GetSymbolicName(tokenType);
+                        return symbolic ?? tokenType.ToString();
                 }
             }
 
