@@ -612,7 +612,12 @@ print(dumpResult);
 - **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
 - **网络操作**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
 - **进程操作**：`Process`, `ProcessStartInfo`
-- **反射操作**：`Assembly`, `MethodInfo`, `TypeInfo`（反射类型已被禁止，调用其方法会被拦截）
+- **反射操作**：`Assembly`, `MethodInfo`, `TypeInfo` 等（`GetField`/`GetProperty`/`SetValue`/`BindingFlags` 调用会在运行时被拦截，错误信息会给出替代写法）。**访问私有/序列化字段的正确方式**：
+  ```ucmd
+  PropUtils.SetProperty(light, "m_Intensity", 5);  // Editor，支持 Undo 和 [SerializeField] 私有字段
+  var v = PropUtils.GetProperty(light, "m_Intensity");
+  DebugUtils.Dump(light);                           // 只读查看任意对象的字段/属性/方法
+  ```
 - **不安全类型**：`IntPtr`, `UIntPtr`
 - **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
 - **资源操作**：`Resources.UnloadUnusedAssets`

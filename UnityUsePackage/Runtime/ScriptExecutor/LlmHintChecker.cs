@@ -38,6 +38,12 @@ namespace UnityUse.ScriptExecutor
         private static readonly (string Code, Regex Regex, string Message, string Suggestion)[] Patterns =
         {
             (
+                "REFLECTION_USAGE",
+                new Regex(@"GetType\s*\(\s*\)\s*\.\s*Get(Field|Property|Method)|BindingFlags|System\.Reflection|\.(SetValue|GetValue)\s*\(", RegexOptions.Compiled),
+                "UCMD 不支持反射（GetField/GetProperty/SetValue/BindingFlags 等）",
+                "访问私有/序列化字段请改用 PropUtils.GetProperty(obj, \"fieldName\") / PropUtils.SetProperty(obj, \"fieldName\", value)（Editor，支持 Undo）；只读查看用 DebugUtils.PrintFields(obj)"
+            ),
+            (
                 "TMP_TEXT",
                 new Regex(@"GetComponent\s*<\s*TMP_Text\s*>", RegexOptions.IgnoreCase | RegexOptions.Compiled),
                 "TMP_Text 是抽象基类，GetComponent<TMP_Text>() 会返回 null",

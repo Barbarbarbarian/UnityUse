@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -957,6 +957,10 @@ namespace UnityUse.ScriptExecutor
                 return BuiltinFunctions.InvokeStaticMethod(staticRef.Type, methodCall.MethodName, args,
                     methodCall.TypeArgument, _context.Usings);
             }
+
+            // 反射调用守卫：在误导性失败（NRE 等）之前给出 PropUtils/DebugUtils 指引
+            ReflectionCallGuard.ThrowIfReflectionCall(target, methodCall.MethodName,
+                methodCall.Line, methodCall.Column);
 
             // 特殊处理 Unity 组件方法
             if (target is GameObject go)

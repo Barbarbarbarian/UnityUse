@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -262,6 +262,10 @@ namespace UnityUse.ScriptExecutor
             List<string> usings = null)
         {
             if (target == null) throw new ScriptRuntimeException("Cannot invoke method on null target");
+
+            // 反射调用兜底守卫（GameObject/Component 特判路径也会到达这里）
+            if (ReflectionCallGuard.IsReflectionCall(target, methodName))
+                throw new ScriptRuntimeException(ReflectionCallGuard.BuildMessage(methodName));
 
             var type = target.GetType();
             var argCount = args?.Length ?? 0;

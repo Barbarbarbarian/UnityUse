@@ -122,7 +122,19 @@ var rigidbody = go.GetComponent<Rigidbody>();
 rigidbody.mass = 10;  // UCMD: 可访问序列化的私有字段
 ```
 
-**说明**：UCMD 对 Unity 对象的属性访问使用 `SerializedObject`，可以访问 `[SerializeField]` 标记的私有字段。普通 C# 反射无法访问私有字段（除非使用 `BindingFlags.NonPublic`）。
+**说明**：UCMD 对 Unity 对象的属性访问使用 `SerializedObject`，可以访问 `[SerializeField]` 标记的私有字段。
+
+**反射不可用**：`GetField`/`GetProperty`/`SetValue`/`BindingFlags` 等反射调用会被拦截并报错（错误信息会直接给出替代写法）。请使用以下方式：
+
+```ucmd
+// ✗ 错误写法（会被拦截）：
+// light.GetType().GetField("m_Intensity", BindingFlags.NonPublic).SetValue(light, 5);
+
+// ✓ 正确写法：
+PropUtils.SetProperty(light, "m_Intensity", 5);   // Editor，支持 Undo 和 [SerializeField] 私有字段
+var v = PropUtils.GetProperty(light, "m_Intensity");
+DebugUtils.Dump(light);                            // 只读查看对象的全部字段/属性/方法
+```
 
 **C# 最佳实践**：
 ```csharp

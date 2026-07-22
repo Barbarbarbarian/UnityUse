@@ -54,9 +54,12 @@ public class ScriptTools : StatelessToolBase
 	UCMD 是 C# 子集，有以下关键差异（首次编写前建议调用 script_ref 获取速览）:
 	- 变量声明用 var，禁止 'string[] x = null;' 等不带初始化器的显式类型声明
 	- Lambda 表达式 (=>) 不支持，请用 foreach/for 循环替代 LINQ 链
-	- 表达式不能跨行（三元运算符、方法链都必须写在一行）
-		- 反射被安全沙箱禁止（typeof/GetType/GetField 等不可用）——访问 Unity 对象的序列化字段请用 PropUtils.GetProperty/SetProperty，检查任意对象的字段/属性/方法请用 DebugUtils.GetFields/GetProperties/Dump
-		- 默认仅自动导入 UnityEngine 和 System.Linq。其他命名空间（UnityEditor、TMPro、UnityEngine.UI、项目自定义命名空间等）需在脚本首行加 using 声明，或用完全限定名称（如 UnityEditor.AssetDatabase.FindAssets(...)）
+	- 反射不可用（GetField/GetProperty/SetValue/BindingFlags 会被拦截并报错）——访问私有/序列化字段的正确写法：
+	    ✗ go.GetComponent<Light>().GetType().GetField("m_Intensity").SetValue(light, 5)
+	    ✓ PropUtils.SetProperty(light, "m_Intensity", 5)   // Editor，支持 Undo
+	    ✓ PropUtils.GetProperty(light, "m_Intensity")
+	    ✓ DebugUtils.GetFields/GetProperties/Dump          // 只读检查任意对象
+	- 默认仅自动导入 UnityEngine 和 System.Linq。其他命名空间（UnityEditor、TMPro、UnityEngine.UI、项目自定义命名空间等）需在脚本首行加 using 声明，或用完全限定名称（如 UnityEditor.AssetDatabase.FindAssets(...)）
 
 示例:
 - 从文件执行: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd')

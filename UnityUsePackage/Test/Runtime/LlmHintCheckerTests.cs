@@ -123,6 +123,31 @@ namespace UnityUse.Test {
 
 		#endregion
 
+		#region REFLECTION_USAGE
+
+		[Test]
+		public void Hint_Reflection_GetTypeGetField_Detected() {
+			AssertHasHint("var f = go.GetType().GetField(\"m_Name\");", "REFLECTION_USAGE");
+		}
+
+		[Test]
+		public void Hint_Reflection_BindingFlags_Detected() {
+			AssertHasHint("var f = t.GetField(\"x\", BindingFlags.NonPublic);", "REFLECTION_USAGE");
+		}
+
+		[Test]
+		public void Hint_Reflection_SetValue_Detected() {
+			AssertHasHint("field.SetValue(obj, 5);", "REFLECTION_USAGE");
+		}
+
+		[Test]
+		public void Hint_Reflection_GetTypeAlone_NoHint() {
+			// 仅 GetType().Name 这类基本用法不应触发
+			AssertNoHint("var n = go.GetType().Name;", "REFLECTION_USAGE");
+		}
+
+		#endregion
+
 		#region 合法脚本不应误报
 
 		[Test]

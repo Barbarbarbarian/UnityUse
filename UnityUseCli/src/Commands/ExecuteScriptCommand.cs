@@ -184,7 +184,8 @@ Examples:
                     // Print result data (return value)
                     if (hasResultData)
                     {
-                        if (resultData.TryGetProperty("returnValue", out var returnValue) &&
+                        if ((resultData.TryGetProperty("return_value", out var returnValue) ||
+                             resultData.TryGetProperty("returnValue", out returnValue)) &&
                             returnValue.ValueKind != JsonValueKind.Null &&
                             returnValue.ValueKind != JsonValueKind.Undefined)
                         {
@@ -241,6 +242,26 @@ Examples:
                                     Console.WriteLine($"      {dumpLine.TrimEnd()}");
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Print llm_hints (returned for both success and failure)
+                if (result.TryGetProperty("llm_hints", out var hintsElem) &&
+                    hintsElem.ValueKind == JsonValueKind.Array)
+                {
+                    var hints = hintsElem.EnumerateArray().ToList();
+                    if (hints.Count > 0)
+                    {
+                        Console.WriteLine("\nHints:");
+                        foreach (var hint in hints)
+                        {
+                            var code = GetStringProperty(hint, "code") ?? "";
+                            var message = GetStringProperty(hint, "message") ?? "";
+                            var suggestion = GetStringProperty(hint, "suggestion") ?? "";
+                            Console.WriteLine($"  [{code}] {message}");
+                            if (!string.IsNullOrEmpty(suggestion))
+                                Console.WriteLine($"    → {suggestion}");
                         }
                     }
                 }
