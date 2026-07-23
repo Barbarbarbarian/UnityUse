@@ -38,7 +38,7 @@ Examples:
 
     /// <summary>
     /// 打印连接信息 + 项目 addon 摘要（与 MCP pair 返回内容一致）。
-    /// 仅 Editor 连接（IsEditor）才扫描 addon；Runtime Player 跳过。
+    /// addon 列表由 Unity 端在 ping(include_addons=true) 响应中附带；Runtime Player 无 addon。
     /// </summary>
     private static void PrintConnectionInfo(ConnectResult result)
     {
@@ -54,28 +54,17 @@ Examples:
         if (result.IsPlaying)
             Console.WriteLine("Play mode: Playing");
 
-        // addon 摘要：提示 agent/用户可复用的脚本（与 MCP pair 返回的 Addons 内容一致）
-        if (result.IsEditor && !string.IsNullOrEmpty(result.ProjectPath))
+        // addon 摘要：由 Unity 端扫描 Assets/+Packages/ 返回（与 MCP pair 返回的 Addons 内容一致）
+        if (result.Addons != null && result.Addons.Count > 0)
         {
-            try
+            Console.WriteLine($"\nAddons ({result.Addons.Count}): prefer reusing these via execute_script before writing a new script.");
+            foreach (var a in result.Addons)
             {
-                var addons = AddonLoader.ScanAddonsBrief(result.ProjectPath);
-                if (addons.Count > 0)
-                {
-                    Console.WriteLine($"\nAddons ({addons.Count}): prefer reusing these via execute_script before writing a new script.");
-                    foreach (var a in addons)
-                    {
-                        var cat = !string.IsNullOrEmpty(a.Category) ? $"[{a.Category}] " : "";
-                        var desc = !string.IsNullOrEmpty(a.Description) ? $" - {a.Description}" : "";
-                        Console.WriteLine($"  {cat}{a.Name}{desc}");
-                    }
-                    Console.WriteLine("(run 'list_addons' for parameters and paths)");
-                }
+                var cat = !string.IsNullOrEmpty(a.Category) ? $"[{a.Category}] " : "";
+                var desc = !string.IsNullOrEmpty(a.Description) ? $" - {a.Description}" : "";
+                Console.WriteLine($"  {cat}{a.Name}{desc}");
             }
-            catch
-            {
-                // 扫描失败不影响 pair 主流程
-            }
+            Console.WriteLine("(run 'list_addons' for parameters and paths)");
         }
     }
 
@@ -114,7 +103,7 @@ Examples:
             // Remote TCP instance: use ConnectTcpAsync
             if (pipe.IsRemote)
             {
-                var tcpResult = await connection.ConnectTcpAsync(pipe.Host!, pipe.Port!.Value);
+                var tcpResult = await connection.ConnectTcpAsync(pipe.Host!, pipe.Port!.Value, includeAddons: true);
                 if (tcpResult.Success)
                 {
                     ConfigManager.SaveConnection($"{pipe.Host}:{pipe.Port}");
@@ -132,7 +121,7 @@ Examples:
             var parts = pipeName.Split(':');
             if (parts.Length == 2 && int.TryParse(parts[1], out var port))
             {
-                var tcpResult = await connection.ConnectTcpAsync(parts[0], port);
+                var tcpResult = await connection.ConnectTcpAsync(parts[0], port, includeAddons: true);
                 if (tcpResult.Success)
                 {
                     ConfigManager.SaveConnection(pipeName);
@@ -147,7 +136,7 @@ Examples:
         // NamedPipe connection
 
         // Connect to verify
-        var result = await connection.ConnectAsync(pipeName);
+        var result = await connection.ConnectAsync(pipeName, includeAddons: true);
 
         if (result.Success)
         {

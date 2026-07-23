@@ -98,9 +98,9 @@ public class ConnectionTools : StatelessToolBase
             Logger.Debug($"Auto-pairing with single instance: {pipeName}");
         }
 
-        // 验证连接
+        // 验证连接（includeAddons=true：让 Unity 端在 ping 响应中附带 addon 列表）
         using var connection = new ConnectionManager();
-        var result = await connection.ConnectAsync(pipeName);
+        var result = await connection.ConnectAsync(pipeName, includeAddons: true);
 
         if (!result.Success)
         {
@@ -127,28 +127,15 @@ public class ConnectionTools : StatelessToolBase
             ProjectPath = result.ProjectPath
         };
 
-        // 仅 Editor 连接才扫描 addon：Editor 的 project_path 是项目源码目录，本地可扫描；
-        // Runtime Player 的 project_path 是构建产物路径，本地扫不到，跳过。
-        if (result.IsEditor && !string.IsNullOrEmpty(result.ProjectPath))
+        // addon 列表已由 Unity 端在 ping(include_addons=true) 响应中附带（仅 Editor 才有）
+        if (result.Addons != null && result.Addons.Count > 0)
         {
-            try
+            response.Addons = result.Addons.Select(a => new Models.AddonBrief
             {
-                var addons = AddonLoader.ScanAddonsBrief(result.ProjectPath);
-                if (addons.Count > 0)
-                {
-                    response.Addons = addons.Select(a => new Models.AddonBrief
-                    {
-                        Name = a.Name,
-                        Description = a.Description,
-                        Category = a.Category
-                    }).ToList();
-                }
-            }
-            catch (Exception ex)
-            {
-                // 扫描失败不影响 pair 主流程，仅记录
-                Logger.Error("[Pair] Addon scan failed", ex);
-            }
+                Name = a.Name,
+                Description = a.Description,
+                Category = a.Category
+            }).ToList();
         }
 
         return JsonSerializer.Serialize(response, JsonOptions);

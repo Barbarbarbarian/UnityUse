@@ -2,30 +2,26 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
+using UnityUse.Runtime.Commands;
 
 namespace UnityUse.Editor.UI
 {
     /// <summary>
-    /// Tools/Unity Use/Addons 菜单：扫描工程中的 Addon 并弹窗列出
+    /// Tools/Unity Use/Addons 菜单：扫描工程中的 Addon 并弹窗列出。
+    /// 扫描逻辑复用 Runtime.AddonScanner（与 list_addons 命令、ping include_addons 一致）。
     /// </summary>
     public static class AddonMenu
     {
         private const string MenuPath = "Tools/NovaUnityUse/";
-
-        // 元数据解析正则（与 ScriptDebuggerWindow 保持一致）
-        private static readonly Regex NameRegex = new(@"@name\s+(.+)", RegexOptions.Compiled);
-        private static readonly Regex CategoryRegex = new(@"@category\s+(.+)", RegexOptions.Compiled);
-        private static readonly Regex DescriptionRegex = new(@"@description\s+(.+)", RegexOptions.Compiled);
 
         internal struct AddonEntry
         {
             public string Name;
             public string Category;
             public string Description;
-            public string Path;
+            public string Path; // 绝对路径（用于 OpenAddon 读取文件）
         }
 
         [MenuItem(MenuPath + "Browse Addons...", false, 0)]
@@ -44,57 +40,28 @@ namespace UnityUse.Editor.UI
         [MenuItem(MenuPath + "Browse Addons...", true)]
         private static bool ValidateBrowseAddons() => true;
 
+        /// <summary>
+        /// 扫描工程内 addon（Assets/ + Packages/）。复用 AddonScanner，投影成 UI 用的 AddonEntry（含绝对路径）。
+        /// </summary>
         internal static List<AddonEntry> ScanAddons()
         {
-            var result = new List<AddonEntry>();
             var projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
-            if (projectRoot == null) return result;
+            if (projectRoot == null) return new List<AddonEntry>();
 
-            var ucmdFiles = new List<string>();
-            SearchUcmdFiles(Application.dataPath, ucmdFiles);
-            var packagesDir = Path.Combine(projectRoot, "Packages");
-            if (Directory.Exists(packagesDir))
-                SearchUcmdFiles(packagesDir, ucmdFiles);
-
-            foreach (var file in ucmdFiles)
+            var scanned = AddonScanner.ScanAddons(null);
+            var result = new List<AddonEntry>(scanned.Count);
+            foreach (var a in scanned)
             {
-                try
+                result.Add(new AddonEntry
                 {
-                    var lines = File.ReadAllLines(file);
-                    var entry = new AddonEntry { Path = file };
-
-                    foreach (var line in lines)
-                    {
-                        var trimmed = line.TrimStart();
-                        if (!trimmed.StartsWith("//")) break;
-
-                        var match = NameRegex.Match(line);
-                        if (match.Success) { entry.Name = match.Groups[1].Value.Trim(); continue; }
-
-                        match = CategoryRegex.Match(line);
-                        if (match.Success) { entry.Category = match.Groups[1].Value.Trim(); continue; }
-
-                        match = DescriptionRegex.Match(line);
-                        if (match.Success) { entry.Description = match.Groups[1].Value.Trim(); continue; }
-                    }
-
-                    if (!string.IsNullOrEmpty(entry.Name))
-                        result.Add(entry);
-                }
-                catch { }
+                    Name = a.name,
+                    Category = a.category ?? "",
+                    Description = a.description ?? "",
+                    // AddonScanner 返回相对路径，这里还原成绝对路径供 OpenAddon 读取
+                    Path = Path.IsPathRooted(a.path) ? a.path : Path.Combine(projectRoot, a.path)
+                });
             }
-
-            result.Sort((a, b) => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase));
             return result;
-        }
-
-        private static void SearchUcmdFiles(string directory, List<string> results)
-        {
-            try
-            {
-                results.AddRange(Directory.GetFiles(directory, "*.ucmd", SearchOption.AllDirectories));
-            }
-            catch { }
         }
     }
 

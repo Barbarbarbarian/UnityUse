@@ -10,21 +10,16 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class ScriptTools : StatelessToolBase
 {
-    [McpServerTool, Description("列出所有可用的 MCP 插件。参数 dir 为扫描目录（可选，默认为当前工作目录），query 为按名称/描述/分类模糊过滤的关键字（可选，不区分大小写）。递归扫描子目录，自动排除 package 内测试脚本。返回 Markdown 表格格式。")]
-    public Task<string> ListAddons(string? dir = null, string? query = null)
+    [McpServerTool, Description("列出工程内所有可用的 UCMD 插件（扫描 Assets/ 和 Packages/，自动排除测试脚本）。参数 query 为按名称/描述/分类模糊过滤的关键字（可选，不区分大小写）。返回 JSON：{ count, addons: [{ path, name, description, category, parameters }] }。")]
+    public async Task<string> ListAddons(string? query = null)
     {
-        Logger.Debug($"ListAddons called, dir={dir}, query={query}");
+        Logger.Debug($"ListAddons called, query={query}");
 
-        try
+        return await ExecuteAsync(async connection =>
         {
-            var result = AddonLoader.ScanAddonsAsMarkdown(dir, query);
-            return Task.FromResult(result);
-        }
-        catch (Exception ex)
-        {
-            Logger.Error("ListAddons failed", ex);
-            return Task.FromResult($"Error: {ex.Message}");
-        }
+            var response = await connection.SendCommandAsync("list_addons", new { query });
+            return response ?? "{\"error\": \"No response from Unity\"}";
+        });
     }
 
     [McpServerTool, Description(@"执行高度兼容 C# 语法的脚本操作 Unity 场景。

@@ -50,6 +50,8 @@ public class ConnectResult
     public string? ProjectPath { get; set; }
     /// <summary>是否为 Editor 连接（true=Editor，false=Runtime Player）。用于判断是否值得扫描 addon。</summary>
     public bool IsEditor { get; set; } = true;
+    /// <summary>项目内可复用的 addon 摘要（来自 ping include_addons）。仅 pair 时请求。</summary>
+    public List<AddonInfo>? Addons { get; set; }
 }
 
 /// <summary>
@@ -84,6 +86,8 @@ public class PingResponse
     public string? ProjectPath { get; set; }
     /// <summary>是否为 Editor 连接（true=Editor，false=Runtime Player）。用于判断是否值得扫描 addon。</summary>
     public bool IsEditor { get; set; } = true;
+    /// <summary>项目内可复用的 addon 摘要。仅 ping 带 include_addons=true 时填充。</summary>
+    public List<AddonInfo>? Addons { get; set; }
 }
 
 /// <summary>
@@ -110,4 +114,6 @@ public class PingResult
     public bool IsPlaying { get; set; }
     public string? ProjectPath { get; set; }
     public bool IsEditor { get; set; } = true;
+    /// <summary>项目内可复用的 addon 摘要。仅 ping 带 include_addons=true 时填充。</summary>
+    public List<AddonInfo>? Addons { get; set; }
 }

@@ -1,5 +1,8 @@
 namespace UnityUse.Runtime.Communication.Protocol
 {
+    using System.Collections.Generic;
+    using UnityUse.Runtime.Models;
+
     /// <summary>命令请求</summary>
     public class Request
     {
@@ -37,5 +40,7 @@ namespace UnityUse.Runtime.Communication.Protocol
         public string log_file_path { get; set; }
         /// <summary>Unity 项目根目录（Assets 的父目录）。Editor 才有意义；Runtime Player 为构建路径。</summary>
         public string project_path { get; set; }
+        /// <summary>项目内可复用的 addon 摘要。仅 ping 带 include_addons=true 且为 Editor 时填充。</summary>
+        public List<AddonInfo> addons;
     }
 }

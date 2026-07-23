@@ -1,27 +1,27 @@
+using System.Text.Json;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
 
 /// <summary>
-/// list_addons command - List available UCMD addons
+/// list_addons command - List available UCMD addons (scanned by Unity: Assets/ + Packages/)
 /// </summary>
 public class ListAddonsCommand : UnityCommandBase
 {
     public ListAddonsCommand() : base(
         name: "list_addons",
         alias: "addons",
-        description: "List available UCMD addons",
-        usage: "list_addons [dir] [--query <keyword>]",
-        detailDescription: @"List available UCMD addon scripts.
+        description: "List available UCMD addons (scanned by Unity)",
+        usage: "list_addons [--query <keyword>]",
+        detailDescription: @"List available UCMD addon scripts. Unity scans Assets/ and Packages/ for .ucmd files
+and parses their metadata (@name, @description, @category, @param). Test scripts are excluded.
 
 Parameters:
-- dir: Directory to scan (optional positional, default current directory)
 - --query / -q: Filter by name/description/category (case-insensitive, optional)
 
 Examples:
-- list_addons               # List addons in current directory
-- list_addons NovaUnityMcpPackage/Addons  # List addons in specific directory
-- list_addons --query create           # Filter addons matching 'create'",
+- list_addons                       # List all addons in the project
+- list_addons --query create        # Filter addons matching 'create'",
         validator: _ => true,
         action: ExecuteListAddons)
     {
@@ -33,65 +33,90 @@ Examples:
         {
             "--query", "-q"
         };
-        var flags = ParseFlags(args, knownFlags, new HashSet<string>(), out var positionals);
+        var flags = ParseFlags(args, knownFlags, new HashSet<string>(), out _);
         if (flags == null) return;
 
-        var dir = positionals.Count > 0 ? positionals[0] : null;
         var query = GetFlag(flags, "--query", "-q");
 
+        ExecuteWithConnectionAsync(async connection =>
+        {
+            var response = await connection.SendCommandAsync("list_addons", new { query });
+            if (response == null)
+            {
+                WriteError("No response from Unity");
+                return;
+            }
+            PrintAddons(response);
+        }).Wait();
+    }
+
+    private static void PrintAddons(string jsonStr)
+    {
         try
         {
-            var addons = AddonLoader.ScanAddons(dir, recursive: true, query: query);
-            PrintAddons(addons);
+            using var doc = JsonDocument.Parse(jsonStr);
+            var root = doc.RootElement;
+
+            if (!root.TryGetProperty("result", out var result) ||
+                !result.TryGetProperty("addons", out var addonsEl) ||
+                addonsEl.ValueKind != JsonValueKind.Array)
+            {
+                WriteError("Unexpected response format from Unity");
+                return;
+            }
+
+            var addons = addonsEl.EnumerateArray().ToList();
+            if (addons.Count == 0)
+            {
+                Console.WriteLine("No addons found.");
+                return;
+            }
+
+            Console.WriteLine($"Available addons ({addons.Count}):");
+            Console.WriteLine();
+
+            foreach (var addon in addons)
+            {
+                PrintAddon(addon);
+            }
         }
         catch (Exception ex)
         {
-            WriteError($"Failed to scan addons: {ex.Message}");
+            WriteError($"Failed to parse addon list: {ex.Message}");
         }
     }
 
-    private static void PrintAddons(List<UnityUse.Core.Models.AddonInfo> addons)
+    private static void PrintAddon(JsonElement addon)
     {
-        if (addons.Count == 0)
-        {
-            Console.WriteLine("No addons found.");
-            return;
-        }
+        var name = addon.TryGetProperty("name", out var n) ? n.GetString() : "";
+        Console.WriteLine($"  {name}");
 
-        Console.WriteLine($"Available addons ({addons.Count}):");
-        Console.WriteLine();
+        if (addon.TryGetProperty("description", out var desc) && !string.IsNullOrEmpty(desc.GetString()))
+            Console.WriteLine($"    {desc.GetString()}");
 
-        foreach (var addon in addons)
-        {
-            PrintAddon(addon);
-        }
-    }
+        if (addon.TryGetProperty("category", out var cat) && !string.IsNullOrEmpty(cat.GetString()))
+            Console.WriteLine($"    Category: {cat.GetString()}");
 
-    private static void PrintAddon(UnityUse.Core.Models.AddonInfo addon)
-    {
-        Console.WriteLine($"  {addon.Name}");
-        if (!string.IsNullOrEmpty(addon.Description))
-        {
-            Console.WriteLine($"    {addon.Description}");
-        }
-        if (!string.IsNullOrEmpty(addon.Category))
-        {
-            Console.WriteLine($"    Category: {addon.Category}");
-        }
-        Console.WriteLine($"    Path: {addon.Path}");
+        if (addon.TryGetProperty("path", out var p))
+            Console.WriteLine($"    Path: {p.GetString()}");
 
-        if (addon.Parameters != null && addon.Parameters.Count > 0)
+        if (addon.TryGetProperty("parameters", out var paramsEl) && paramsEl.ValueKind == JsonValueKind.Array)
         {
-            var paramStrs = addon.Parameters.Select(p =>
+            var paramList = paramsEl.EnumerateArray().ToList();
+            if (paramList.Count > 0)
             {
-                var str = $"{p.Name}: {p.Type}";
-                if (!string.IsNullOrEmpty(p.DefaultValue))
+                var paramStrs = new List<string>();
+                foreach (var param in paramList)
                 {
-                    str += $" = {p.DefaultValue}";
+                    var pname = param.TryGetProperty("name", out var pn) ? pn.GetString() : "";
+                    var ptype = param.TryGetProperty("type", out var pt) ? pt.GetString() : "";
+                    var str = $"{pname}: {ptype}";
+                    if (param.TryGetProperty("default_value", out var pdv) && !string.IsNullOrEmpty(pdv.GetString()))
+                        str += $" = {pdv.GetString()}";
+                    paramStrs.Add(str);
                 }
-                return str;
-            });
-            Console.WriteLine($"    Parameters: {string.Join(", ", paramStrs)}");
+                Console.WriteLine($"    Parameters: {string.Join(", ", paramStrs)}");
+            }
         }
 
         Console.WriteLine();

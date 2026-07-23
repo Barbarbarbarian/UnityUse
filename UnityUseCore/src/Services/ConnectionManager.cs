@@ -15,8 +15,8 @@ public interface IConnectionManager
     bool IsConnected { get; }
 
     IEnumerable<PipeInfo> ScanPipes(string? query = null);
-    Task<ConnectResult> ConnectAsync(string pipeName);
-    Task<ConnectResult> ConnectTcpAsync(string host, int port);
+    Task<ConnectResult> ConnectAsync(string pipeName, bool includeAddons = false);
+    Task<ConnectResult> ConnectTcpAsync(string host, int port, bool includeAddons = false);
     Task DisconnectAsync();
     Task<string?> SendCommandAsync(string command, object? parameters = null, int timeoutMs = 5000);
 }
@@ -81,7 +81,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
     /// <summary>
     /// 连接到 Unity 编辑器
     /// </summary>
-    public async Task<ConnectResult> ConnectAsync(string pipeName)
+    public async Task<ConnectResult> ConnectAsync(string pipeName, bool includeAddons = false)
     {
         lock (_lock)
         {
@@ -129,7 +129,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
             // 发送 ping 命令验证连接
             Logger.Debug("[ConnectionManager] Sending ping...");
-            var pingResult = await SendPingAsync();
+            var pingResult = await SendPingAsync(includeAddons);
             Logger.Debug($"[ConnectionManager] Ping result: {pingResult}");
             if (pingResult == null || !pingResult.Success)
             {
@@ -156,7 +156,8 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 CurrentScene = pingResult.CurrentScene,
                 IsPlaying = pingResult.IsPlaying,
                 ProjectPath = pingResult.ProjectPath,
-                IsEditor = pingResult.IsEditor
+                IsEditor = pingResult.IsEditor,
+                Addons = pingResult.Addons
             };
         }
         catch (TimeoutException)
@@ -200,7 +201,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
     /// <summary>
     /// 通过 TCP 连接到远程 Unity Player
     /// </summary>
-    public async Task<ConnectResult> ConnectTcpAsync(string host, int port)
+    public async Task<ConnectResult> ConnectTcpAsync(string host, int port, bool includeAddons = false)
     {
         lock (_lock)
         {
@@ -218,7 +219,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
             _tcpStream = _tcpClient.GetStream();
 
             // ping 验证
-            var pingResult = await SendPingTcpAsync();
+            var pingResult = await SendPingTcpAsync(includeAddons);
             if (pingResult == null || !pingResult.Success)
             {
                 CleanupConnection();
@@ -237,7 +238,8 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 CurrentScene = pingResult.CurrentScene,
                 IsPlaying = pingResult.IsPlaying,
                 ProjectPath = pingResult.ProjectPath,
-                IsEditor = pingResult.IsEditor
+                IsEditor = pingResult.IsEditor,
+                Addons = pingResult.Addons
             };
         }
         catch (Exception ex)
@@ -344,26 +346,28 @@ public class ConnectionManager : IConnectionManager, IDisposable
         return response;
     }
 
-    private async Task<PingResponse?> SendPingAsync()
+    private async Task<PingResponse?> SendPingAsync(bool includeAddons = false)
     {
         if (_pipe == null || !_pipe.IsConnected) return null;
-        return await DoPing(_pipe);
+        return await DoPing(_pipe, includeAddons);
     }
 
-    private async Task<PingResponse?> SendPingTcpAsync()
+    private async Task<PingResponse?> SendPingTcpAsync(bool includeAddons = false)
     {
         if (_tcpStream == null || !_tcpStream.CanRead) return null;
-        return await DoPing(_tcpStream);
+        return await DoPing(_tcpStream, includeAddons);
     }
 
-    private async Task<PingResponse?> DoPing(Stream stream)
+    private async Task<PingResponse?> DoPing(Stream stream, bool includeAddons = false)
     {
         try
         {
             var request = new CommandRequest
             {
                 Id = Guid.NewGuid().ToString(),
-                Command = "ping"
+                Command = "ping",
+                // include_addons=true 时让 Unity 端在 ping 响应中附带 addon 列表（pair 用，普通工具调用不传）
+                ParametersJson = includeAddons ? JsonSerializer.Serialize(new { include_addons = true }, JsonOptions) : null
             };
 
             var json = JsonSerializer.Serialize(request, JsonOptions);
@@ -389,7 +393,8 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 CurrentScene = wrapper.Result.CurrentScene,
                 IsPlaying = wrapper.Result.IsPlaying,
                 ProjectPath = wrapper.Result.ProjectPath,
-                IsEditor = wrapper.Result.IsEditor
+                IsEditor = wrapper.Result.IsEditor,
+                Addons = wrapper.Result.Addons
             };
         }
         catch(Exception e)

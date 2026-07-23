@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.IO;
+using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -8,6 +9,7 @@ using UnityUse.Editor.Commands;
 using UnityUse.Runtime.Commands;
 using UnityUse.Runtime.Communication;
 using UnityUse.Runtime.Communication.Protocol;
+using UnityUse.Runtime.Models;
 using UnityUse.ScriptExecutor;
 
 namespace UnityUse.Editor
@@ -133,12 +135,27 @@ namespace UnityUse.Editor
             // 资产刷新（触发 Unity 重新编译）
             _commandHandler.RegisterCommand("refresh_assets", SceneCommands.RefreshAssets);
 
-            // Addon 命令已移至 MCP Server 端
+            // Addon 列表（扫描工程内 .ucmd 插件）
+            _commandHandler.RegisterCommand("list_addons", AddonCommands.HandleListAddons);
+
+            // Addon 列表命令由 Runtime.AddonCommands 提供（扫描 Assets/+Packages/）
         }
 
         private object HandlePing(string? parametersJson)
         {
-            return new PingResult
+            // 解析可选的 include_addons 参数（pair 时为 true，普通工具调用不传）
+            var includeAddons = false;
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                try
+                {
+                    var parsed = JsonConvert.DeserializeAnonymousType(parametersJson!, new { include_addons = false });
+                    if (parsed != null) includeAddons = parsed.include_addons;
+                }
+                catch { }
+            }
+
+            var result = new PingResult
             {
                 status = "ok",
                 timestamp = DateTime.UtcNow.ToString("o"),
@@ -150,6 +167,15 @@ namespace UnityUse.Editor
                 log_file_path = Application.consoleLogPath,
                 project_path = Directory.GetParent(Application.dataPath)?.FullName ?? ""
             };
+
+            // include_addons=true 时附加工程内 addon 列表（扫描 Assets/+Packages/，排除测试脚本）
+            if (includeAddons)
+            {
+                try { result.addons = AddonScanner.ScanAddons(null); }
+                catch (Exception ex) { Debug.LogWarning($"[UnityUse] ping include_addons scan failed: {ex.Message}"); }
+            }
+
+            return result;
         }
 
         private static string GetRenderPipelineName()
