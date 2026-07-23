@@ -34,6 +34,8 @@ namespace UnityUse.Runtime.Commands
             "💡 Tip: 读写任意 C# 对象的私有字段（不限 Unity 对象）用 DebugUtils——GetFieldValue/SetFieldValue/Dump 适合调试内部状态。详见 script_ref(section: \"builtin\")。",
             "💡 Tip: 脚本里解析 JSON 字符串用 parseJson(str)——返回 Dictionary/List/原始值，addon 传结构化参数（如 fields_json）时关键。",
             "💡 Tip: 常用的脚本别只留在 Temp/——把它移到 Assets/ 或其他持久目录，加上 @name/@description 元数据就变成了可被 list_addons 发现、反复复用的 addon。一次性脚本才放 Temp/。",
+            "💡 Tip: list_hierarchy 和 find_objects 的结果都含 instance_id——用它做 get_object(instance_id: ...) 或 find_references(instance_id: ...) 引用物体，永远不会因重名物体而指错。比路径更可靠。",
+            "💡 Tip: refresh_assets() 返回一个 timestamp——把它传给 get_logs(since: \"<timestamp>\", level: \"error\") 就只看这次刷新引入的新编译错误，不被历史日志淹没。",
         };
 
         public void RegisterCommand(string name, Func<string?, object> handler)
