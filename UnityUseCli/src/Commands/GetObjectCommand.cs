@@ -81,25 +81,12 @@ Examples:
 
     private static void PrintObjectInfo(string jsonStr)
     {
+        if (ProcessResponse(jsonStr)) return;
+
         try
         {
             using var doc = JsonDocument.Parse(jsonStr);
             var root = doc.RootElement;
-
-            // Check for success flag
-            if (root.TryGetProperty("success", out var successElem) &&
-                successElem.ValueKind == JsonValueKind.False)
-            {
-                if (root.TryGetProperty("error", out var errorElem))
-                {
-                    WriteError(ExtractErrorMessage(errorElem));
-                }
-                else
-                {
-                    WriteError("Operation failed");
-                }
-                return;
-            }
 
             // Get result object
             if (root.TryGetProperty("result", out var result) &&
@@ -139,19 +126,6 @@ Examples:
     /// <summary>
     /// 从 JSON error 元素提取消息（兼容 String 和 Object 两种结构）
     /// </summary>
-    private static string ExtractErrorMessage(JsonElement errorElem)
-    {
-        if (errorElem.ValueKind == JsonValueKind.Object)
-        {
-            return GetStringProperty(errorElem, "message") ?? "Unknown error";
-        }
-        if (errorElem.ValueKind == JsonValueKind.String)
-        {
-            return errorElem.GetString() ?? "Unknown error";
-        }
-        return "Unknown error";
-    }
-
     private static void PrintObject(JsonElement obj)
     {
         var name = GetStringProperty(obj, "name") ?? "?";

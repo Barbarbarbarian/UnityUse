@@ -53,6 +53,8 @@ Examples:
 
     private static void PrintAddons(string jsonStr)
     {
+        if (ProcessResponse(jsonStr)) return;
+
         try
         {
             using var doc = JsonDocument.Parse(jsonStr);

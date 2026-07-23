@@ -106,6 +106,8 @@ Examples:
 
     private static void PrintHierarchy(string jsonStr, bool showId, bool scriptsOnly, bool isAssetQuery)
     {
+        if (ProcessResponse(jsonStr)) return;
+
         try
         {
             using var doc = JsonDocument.Parse(jsonStr);

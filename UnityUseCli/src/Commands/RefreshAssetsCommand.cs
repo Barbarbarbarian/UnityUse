@@ -44,6 +44,8 @@ to precisely scope the logs produced by this refresh (compilation errors, etc.).
 
             try
             {
+                if (ProcessResponse(response)) return;
+
                 using var doc = JsonDocument.Parse(response);
                 var root = doc.RootElement;
 

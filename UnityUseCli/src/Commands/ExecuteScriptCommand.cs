@@ -150,6 +150,8 @@ Examples:
 
     private static void PrintScriptResult(string jsonStr)
     {
+        if (ProcessResponse(jsonStr)) return;
+
         try
         {
             using var doc = JsonDocument.Parse(jsonStr);

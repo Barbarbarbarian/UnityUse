@@ -97,31 +97,17 @@ Examples:
 
     private static void PrintScreenshotResult(string jsonStr, bool isRemote)
     {
+        if (ProcessResponse(jsonStr)) return;
+
         try
         {
             using var doc = JsonDocument.Parse(jsonStr);
             var root = doc.RootElement;
 
-            // 响应格式: {"id":"...", "success":true, "result":{...}}
-            // 先检查外层 success
-            if (root.TryGetProperty("success", out var outerSuccessElem) &&
-                outerSuccessElem.ValueKind == JsonValueKind.False)
-            {
-                if (root.TryGetProperty("error", out var errorElem))
-                {
-                    WriteError(errorElem.GetString() ?? "Unknown error");
-                }
-                else
-                {
-                    WriteError("Screenshot failed");
-                }
-                return;
-            }
-
             // 获取 result 对象
             if (root.TryGetProperty("result", out var result))
             {
-                // 检查内层 success
+                // 检查内层 success（截图命令特有的二级状态）
                 if (result.TryGetProperty("success", out var innerSuccess) &&
                     innerSuccess.ValueKind == JsonValueKind.False)
                 {

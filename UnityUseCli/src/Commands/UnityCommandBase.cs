@@ -209,32 +209,59 @@ public abstract class UnityCommandBase : Command
         Console.ForegroundColor = originalColor;
     }
 
-    protected static bool CheckAndWriteError(string jsonStr)
+    /// <summary>
+    /// 统一处理 Unity 响应：显示 reminder（如有）+ 检查外层错误。
+    /// 每个命令在 SendCommandAsync 返回后调用一次。
+    /// 返回 true 表示响应是错误（调用方应 return 不再处理）；false 表示成功。
+    /// </summary>
+    protected static bool ProcessResponse(string jsonStr)
     {
         try
         {
             using var doc = JsonDocument.Parse(jsonStr);
             var root = doc.RootElement;
+
+            // 1. 显示 reminder（Unity 端 10% 概率附加，鼓励复用 addon）
+            if (root.TryGetProperty("_reminder", out var reminderElem) &&
+                reminderElem.ValueKind == JsonValueKind.String)
+            {
+                var reminder = reminderElem.GetString();
+                if (!string.IsNullOrEmpty(reminder))
+                {
+                    var origColor = Console.ForegroundColor;
+                    Console.ForegroundColor = ConsoleColor.DarkGray; // 低对比度，不抢眼
+                    Console.WriteLine(reminder);
+                    Console.ForegroundColor = origColor;
+                }
+            }
+
+            // 2. 检查外层 success
             if (root.TryGetProperty("success", out var successElem) &&
                 successElem.ValueKind == JsonValueKind.False)
             {
                 if (root.TryGetProperty("error", out var errorObj))
-                {
-                    string message;
-                    if (errorObj.ValueKind == JsonValueKind.Object)
-                        message = errorObj.GetProperty("message").GetString() ?? "Unknown error";
-                    else if (errorObj.ValueKind == JsonValueKind.String)
-                        message = errorObj.GetString() ?? "Unknown error";
-                    else
-                        message = "Unknown error";
-                    WriteError(message);
-                    return true;
-                }
+                    WriteError(ExtractErrorMessage(errorObj));
+                return true;
             }
             return false;
         }
         catch { return false; }
     }
+
+    /// <summary>
+    /// 从 error JSON 元素提取消息（兼容 string / {message: ...} / object 格式）。
+    /// </summary>
+    protected static string ExtractErrorMessage(JsonElement errorElem)
+    {
+        if (errorElem.ValueKind == JsonValueKind.Object)
+            return GetStringProperty(errorElem, "message") ?? "Unknown error";
+        if (errorElem.ValueKind == JsonValueKind.String)
+            return errorElem.GetString() ?? "Unknown error";
+        return "Unknown error";
+    }
+
+    /// <summary>旧名兼容：委托到 ProcessResponse（3 个命令已用此名，保持不破坏）。</summary>
+    protected static bool CheckAndWriteError(string jsonStr) => ProcessResponse(jsonStr);
 
     protected static string? GetStringProperty(JsonElement obj, string name)
     {
