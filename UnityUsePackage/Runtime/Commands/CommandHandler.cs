@@ -23,12 +23,17 @@ namespace UnityUse.Runtime.Commands
             NullValueHandling = NullValueHandling.Ignore
         };
 
-        // 概率性 reminder：鼓励 agent 复用已有 addon，避免每次从零写脚本。
-        // 10% 概率在成功响应里附加 _reminder 字段（NullValueHandling.Ignore 会丢弃 null）。
+        // 概率性 reminder：在成功响应里随机附一条提示，帮助 agent 发现内置能力。
+        // 10% 触发概率，从池里随机选一条。NullValueHandling.Ignore 保证不触发时 _reminder=null 被丢弃。
         private static readonly Random ReminderRng = new();
         private const double ReminderProbability = 0.1;
-        private const string ReminderText =
-            "💡 Tip: 写新脚本前先 list_addons 查可用 addon，或看 pair 返回的 addon 清单——复用现成脚本通常比从零写更快更可靠。";
+        private static readonly string[] Reminders =
+        {
+            "💡 Tip: 写新脚本前先 list_addons 查可用 addon，或看 pair 返回的 addon 清单——复用现成脚本通常比从零写更快更可靠。",
+            "💡 Tip: 设置 Unity 对象的 [SerializeField] 私有字段用 PropUtils.SetProperty(obj, \"fieldName\", value)——直接字段访问对私有字段无效，PropUtils 还支持 Undo 和枚举/向量/引用类型。详见 script_ref(section: \"builtin\")。",
+            "💡 Tip: 读写任意 C# 对象的私有字段（不限 Unity 对象）用 DebugUtils——GetFieldValue/SetFieldValue/Dump 适合调试内部状态。详见 script_ref(section: \"builtin\")。",
+            "💡 Tip: 脚本里解析 JSON 字符串用 parseJson(str)——返回 Dictionary/List/原始值，addon 传结构化参数（如 fields_json）时关键。",
+        };
 
         public void RegisterCommand(string name, Func<string?, object> handler)
         {
@@ -59,9 +64,9 @@ namespace UnityUse.Runtime.Commands
                 }
 
                 var response = CreateSuccessResponse(request.id, result);
-                // 10% 概率附加 reminder（NullValueHandling.Ignore 保证不命中时 _reminder=null 被丢弃）
+                // 10% 概率从池里随机选一条 reminder 附加（NullValueHandling.Ignore 保证不命中时 _reminder=null 被丢弃）
                 if (ReminderRng.NextDouble() < ReminderProbability)
-                    response["_reminder"] = ReminderText;
+                    response["_reminder"] = Reminders[ReminderRng.Next(Reminders.Length)];
                 var responseJson = JsonConvert.SerializeObject(response, JsonSettings);
 
                 // 响应大小保护
