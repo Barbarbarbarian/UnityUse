@@ -41,7 +41,7 @@ namespace UnityUse.Editor.UI
         private static bool ValidateBrowseAddons() => true;
 
         /// <summary>
-        /// 扫描工程内 addon（Assets/ + Packages/）。复用 AddonScanner，投影成 UI 用的 AddonEntry（含绝对路径）。
+        /// 扫描工程内 addon（递归工程根，排除 Temp/Library 等）。复用 AddonScanner，投影成 UI 用的 AddonEntry（含绝对路径）。
         /// </summary>
         internal static List<AddonEntry> ScanAddons()
         {

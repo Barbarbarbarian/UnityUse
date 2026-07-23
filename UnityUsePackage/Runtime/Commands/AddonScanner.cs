@@ -26,7 +26,10 @@ namespace UnityUse.Runtime.Commands
             RegexOptions.Compiled);
 
         /// <summary>
-        /// 需要排除的测试目录片段（路径含这些片段的 .ucmd 不算 addon）。
+        /// 需要排除的目录片段（路径含这些片段的 .ucmd 不算 addon）。
+        /// - Runtime/Test/、Test/UcmdScripts/：package 内部测试脚本
+        /// - Temp/：Unity 临时目录（临时脚本 + 编译产物）
+        /// - Library/、Logs/、ProjectSettings/、obj/、Bin/：缓存/配置/构建产物
         /// </summary>
         private static readonly string[] ExcludedPathFragments =
         {
@@ -34,11 +37,24 @@ namespace UnityUse.Runtime.Commands
             "Runtime\\Test\\",
             "Test/UcmdScripts/",
             "Test\\UcmdScripts\\",
+            "Temp/",
+            "Temp\\",
+            "Library/",
+            "Library\\",
+            "Logs/",
+            "Logs\\",
+            "ProjectSettings/",
+            "ProjectSettings\\",
+            "obj/",
+            "obj\\",
+            "Bin/",
+            "Bin\\",
         };
 
         /// <summary>
-        /// 扫描 Assets/ + Packages/ 下的 .ucmd addon，返回元数据列表。
-        /// 自动排除测试目录，可选 query 过滤（name/description/category 不区分大小写包含匹配）。
+        /// 扫描工程根目录下的 .ucmd addon（递归），返回元数据列表。
+        /// 覆盖 Assets/、Packages/ 及用户自定义目录；自动排除 Temp/、Library/ 等非 addon 目录和测试脚本。
+        /// 可选 query 过滤（name/description/category 不区分大小写包含匹配）。
         /// </summary>
         public static List<AddonInfo> ScanAddons(string? query = null)
         {
@@ -47,14 +63,11 @@ namespace UnityUse.Runtime.Commands
             if (projectRoot == null) return result;
 
             var ucmdFiles = new List<string>();
-            SearchUcmdFiles(Application.dataPath, ucmdFiles);
-            var packagesDir = Path.Combine(projectRoot, "Packages");
-            if (Directory.Exists(packagesDir))
-                SearchUcmdFiles(packagesDir, ucmdFiles);
+            SearchUcmdFiles(projectRoot, ucmdFiles);
 
             foreach (var file in ucmdFiles)
             {
-                if (IsExcludedTestPath(file)) continue;
+                if (IsExcludedPath(file)) continue;
 
                 AddonInfo? addon;
                 try { addon = ParseAddon(file, projectRoot); }
@@ -91,7 +104,7 @@ namespace UnityUse.Runtime.Commands
             catch { }
         }
 
-        private static bool IsExcludedTestPath(string filePath)
+        private static bool IsExcludedPath(string filePath)
         {
             foreach (var fragment in ExcludedPathFragments)
             {

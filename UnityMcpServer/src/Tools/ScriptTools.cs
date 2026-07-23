@@ -10,7 +10,7 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class ScriptTools : StatelessToolBase
 {
-    [McpServerTool, Description("列出工程内所有可用的 UCMD 插件（扫描 Assets/ 和 Packages/，自动排除测试脚本）。参数 query 为按名称/描述/分类模糊过滤的关键字（可选，不区分大小写）。返回 JSON：{ count, addons: [{ path, name, description, category, parameters }] }。")]
+    [McpServerTool, Description("列出工程内所有可用的 UCMD 插件（递归扫描工程根目录，覆盖 Assets/、Packages/ 及自定义目录；自动排除 Temp/、Library/ 等非 addon 目录和测试脚本）。参数 query 为按名称/描述/分类模糊过滤的关键字（可选，不区分大小写）。返回 JSON：{ count, addons: [{ path, name, description, category, parameters }] }。")]
     public async Task<string> ListAddons(string? query = null)
     {
         Logger.Debug($"ListAddons called, query={query}");

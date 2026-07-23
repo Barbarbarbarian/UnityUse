@@ -13,8 +13,9 @@ public class ListAddonsCommand : UnityCommandBase
         alias: "addons",
         description: "List available UCMD addons (scanned by Unity)",
         usage: "list_addons [--query <keyword>]",
-        detailDescription: @"List available UCMD addon scripts. Unity scans Assets/ and Packages/ for .ucmd files
-and parses their metadata (@name, @description, @category, @param). Test scripts are excluded.
+        detailDescription: @"List available UCMD addon scripts. Unity recursively scans the project root for .ucmd files
+(covering Assets/, Packages/, and custom directories) and parses their metadata
+(@name, @description, @category, @param). Temp/, Library/, and test scripts are excluded.
 
 Parameters:
 - --query / -q: Filter by name/description/category (case-insensitive, optional)
