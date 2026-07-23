@@ -1,9 +1,27 @@
 // @name Create GameObject
-// @description Create a new GameObject
+// @description Create a new GameObject, optionally add a component and set its scalar fields
 // @param name : string = "GameObject" "Object name"
 // @param position : Vector3 = new { x = 0, y = 0, z = 0 } "Initial position"
-// @returns Created object name and path
+// @param component : string = "" "Optional component type name to add (e.g. Rigidbody, BoxCollider)"
+// @param fields_json : string = "{}" "JSON object of scalar component fields to set, e.g. {mass:10, useGravity:false, drag:0.5}. Only scalar fields (int/float/string/bool) supported."
+// @returns Created GameObject
 
 var newGo = new GameObject(name);
 newGo.transform.position = position;
+
+if (component != null && component != "") {
+    var t = findType(component);
+    if (t == null) {
+        error($"create_game_object: component type not found: {component}");
+        return newGo;
+    }
+    var comp = newGo.AddComponent(t);
+
+    // 解析字段 JSON 并逐个赋值（仅标量；PropUtils 内部用 System.Convert 处理数值强转）
+    var fields = parseJson(fields_json);
+    foreach (var kv in fields) {
+        PropUtils.SetProperty(comp, kv.Key, kv.Value);
+    }
+}
+
 return newGo;

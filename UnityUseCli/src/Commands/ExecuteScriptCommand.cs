@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text.Json;
 using UnityUse.Core.Models;
 using UnityUse.Core.Services;
@@ -13,20 +14,29 @@ public class ExecuteScriptCommand : UnityCommandBase
         name: "execute_script",
         alias:"exec",
         description: "Execute C# style scripts to operate on Unity instance",
-        usage: "execute_script <script_path> [--context <path>] [--args <json>] [--delete-on-success]",
+        usage: "execute_script <script_path> [--context <path>] [--args <json> | --args-file <path>] [--delete-on-success]",
         detailDescription: @"Execute C# style scripts to operate Unity instance.
 
 Parameters:
 - script_path: Path to .ucmd script file (required)
 - context: Context object path for variable 'self' binding (optional)
 - args: JSON object with script arguments (optional)
+- args-file: Path to a JSON file with script arguments (optional)
 - delete-on-success: Delete script after successful execution (optional)
+
+Note on --args vs --args-file:
+  Windows command-line argument parsing (CommandLineToArgvW) consumes backslashes
+  before quotes (\"" -> ""), so a JSON value containing nested escaped quotes (e.g.
+  an addon parameter whose value is itself a JSON string) cannot be reliably passed
+  via --args. Use --args-file to pass such JSON from a file, avoiding shell escaping
+  entirely. If both are given, --args-file takes precedence.
 
 Examples:
 - execute_script test.ucmd
 - execute_script temp.ucmd --delete-on-success
 - execute_script create_cube.ucmd --context ""Root/MyObject""
-- execute_script create_game_object.ucmd --args '{""name"":""Enemy"",""position"":{""x"":10,""y"":0,""z"":5}}'",
+- execute_script create_game_object.ucmd --args '{""name"":""Enemy"",""position"":{""x"":10,""y"":0,""z"":5}}'
+- execute_script create_game_object.ucmd --args-file args.json",
         validator: args => args.Length >= 1,
         action: ExecuteScript)
     {
@@ -36,16 +46,17 @@ Examples:
     {
         if (args.Length == 0)
         {
-            Console.WriteLine("Usage: execute_script <script_path> [--context <path>] [--args <json>] [--delete-on-success]");
+            Console.WriteLine("Usage: execute_script <script_path> [--context <path>] [--args <json> | --args-file <path>] [--delete-on-success]");
             Console.WriteLine("Example: execute_script test.ucmd");
             Console.WriteLine("         execute_script addon.ucmd --args '{\"name\":\"Test\"}'");
+            Console.WriteLine("         execute_script addon.ucmd --args-file args.json");
             return;
         }
 
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "--context", "--context_object_path",
-            "--args",
+            "--args", "--args-file", "--args_file",
             "--delete-on-success", "--delete_on_success"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -64,8 +75,23 @@ Examples:
 
         var scriptPath = positionals[0];
         string? contextPath = GetFlag(flags, "--context", "--context_object_path");
+        string? argsFile = GetFlag(flags, "--args-file", "--args_file");
         string? argsJson = GetFlag(flags, "--args");
         bool deleteOnSuccess = GetFlag(flags, "--delete-on-success", "--delete_on_success") != null;
+
+        // --args-file 优先于 --args：从文件读取 JSON，彻底绕开 Windows 命令行对反斜杠+引号的转义消费
+        if (!string.IsNullOrEmpty(argsFile))
+        {
+            try
+            {
+                argsJson = File.ReadAllText(argsFile);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                WriteError($"Failed to read --args-file '{argsFile}': {ex.Message}");
+                return;
+            }
+        }
 
         // Parse args JSON to dictionary
         Dictionary<string, object>? scriptArgs = null;
@@ -73,15 +99,25 @@ Examples:
         {
             try
             {
-                // Normalize JSON string (handle various PowerShell quoting styles)
-                argsJson = NormalizeJsonArgs(argsJson);
+                // 先直接解析原始 JSON：标准 JSON 自身已支持内嵌转义引号（如 fields_json 值本身是 JSON 字符串）。
+                // 从 --args-file 读入的内容或 MCP 转发的标准 JSON 走这条路径，保持 \" 不被破坏。
                 scriptArgs = JsonSerializer.Deserialize<Dictionary<string, object>>(argsJson);
             }
-            catch (JsonException ex)
+            catch (JsonException)
             {
-                WriteError($"Invalid JSON for --args: {ex.Message}");
-                WriteError($"Received: {argsJson}");
-                return;
+                // Fallback：原始解析失败时，尝试 Normalize 处理 PowerShell/CMD 命令行的外层引号风格
+                // （如 '{\"name\":\"X\"}' 或 "{\"name\":\"X\"}"），再解析一次。
+                try
+                {
+                    var normalized = NormalizeJsonArgs(argsJson);
+                    scriptArgs = JsonSerializer.Deserialize<Dictionary<string, object>>(normalized);
+                }
+                catch (JsonException ex)
+                {
+                    WriteError($"Invalid JSON for --args: {ex.Message}");
+                    WriteError($"Received: {argsJson}");
+                    return;
+                }
             }
         }
 

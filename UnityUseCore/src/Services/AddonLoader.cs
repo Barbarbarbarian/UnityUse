@@ -15,8 +15,10 @@ public static class AddonLoader
     private static readonly Regex NameRegex = new(@"@name\s+(.+)", RegexOptions.Compiled);
     private static readonly Regex DescriptionRegex = new(@"@description\s+(.+)", RegexOptions.Compiled);
     private static readonly Regex CategoryRegex = new(@"@category\s+(.+)", RegexOptions.Compiled);
+    // 与 ScriptDebuggerWindow.ParamRegex 保持一致：支持 new { ... } / new[] { ... } 形式的默认值
+    // （否则 Vector3 等参数的默认值会被截断成 'new'）
     private static readonly Regex ParamRegex = new(
-        @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*(\{[^}]+\}|""[^""]*""|[^\s""]+))?(?:\s*""([^""]*)"")?",
+        @"@param\s+(\w+)\s*:\s*(\w+)(?:\s*=\s*(new\s*\[\]\s*\{[^}]*\}|new\s*\{[^}]*\}|""[^""]*""|[^\s""]+))?(?:\s*""([^""]*)"")?",
         RegexOptions.Compiled);
 
     /// <summary>

@@ -15,6 +15,7 @@ namespace UnityUse.Editor {
 
 		/// <summary>
 		/// 查找序列化属性，自动处理 [field: SerializeField] 的属性（backing field）
+		/// 以及 Unity 内置组件的 m_ 前缀私有序列化字段（如 mass → m_Mass）。
 		/// </summary>
 		private static SerializedProperty FindPropertyAuto(SerializedObject serializedObject, string propertyPath)
 		{
@@ -28,6 +29,18 @@ namespace UnityUse.Editor {
 			property = serializedObject.FindProperty(propertyPath);
 			if (property != null && property.propertyPath == propertyPath)
 				return property;
+
+			// 回退：尝试 Unity 内置组件的 m_ 前缀私有字段约定（mass → m_Mass）。
+			// 用户脚本/agent 通常用公共属性名（mass）而非序列化字段名（m_Mass），
+			// 此回退让 PropUtils 能对内置组件（Rigidbody/Collider 等）按属性名写入。
+			// 仅当原名不以 m_ 开头时尝试，避免对已带前缀的名字做 m_m_ 重复。
+			if (!propertyPath.StartsWith("m_") && propertyPath.Length > 0)
+			{
+				var prefixedName = "m_" + char.ToUpperInvariant(propertyPath[0]) + propertyPath.Substring(1);
+				property = serializedObject.FindProperty(prefixedName);
+				if (property != null && property.propertyPath == prefixedName)
+					return property;
+			}
 
 			return null;
 		}
