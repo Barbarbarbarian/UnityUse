@@ -33,6 +33,7 @@ namespace UnityUse.Runtime.Commands
             "💡 Tip: 设置 Unity 对象的 [SerializeField] 私有字段用 PropUtils.SetProperty(obj, \"fieldName\", value)——直接字段访问对私有字段无效，PropUtils 还支持 Undo 和枚举/向量/引用类型。详见 script_ref(section: \"builtin\")。",
             "💡 Tip: 读写任意 C# 对象的私有字段（不限 Unity 对象）用 DebugUtils——GetFieldValue/SetFieldValue/Dump 适合调试内部状态。详见 script_ref(section: \"builtin\")。",
             "💡 Tip: 脚本里解析 JSON 字符串用 parseJson(str)——返回 Dictionary/List/原始值，addon 传结构化参数（如 fields_json）时关键。",
+            "💡 Tip: 常用的脚本别只留在 Temp/——把它移到 Assets/ 或其他持久目录，加上 @name/@description 元数据就变成了可被 list_addons 发现、反复复用的 addon。一次性脚本才放 Temp/。",
         };
 
         public void RegisterCommand(string name, Func<string?, object> handler)
