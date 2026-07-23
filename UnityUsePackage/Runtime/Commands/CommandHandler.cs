@@ -29,13 +29,13 @@ namespace UnityUse.Runtime.Commands
         private const double ReminderProbability = 0.1;
         private static readonly string[] Reminders =
         {
-            "Tip: Before writing a new script, run list_addons (or check the addon list from pair) — reusing an existing addon is usually faster and more reliable than writing from scratch.",
-            "Tip: Set [SerializeField] private fields on Unity objects with PropUtils.SetProperty(obj, \"fieldName\", value) — direct field access won't work on private fields. PropUtils also supports Undo, enums, vectors, and reference types. See script_ref(section: \"builtin\").",
-            "Tip: Read/write private fields on any C# object (not just Unity objects) with DebugUtils — GetFieldValue/SetFieldValue/Dump are great for inspecting internal state. See script_ref(section: \"builtin\").",
-            "Tip: Parse JSON strings in scripts with parseJson(str) — returns Dictionary/List/primitives. Essential when addons take structured params (e.g. fields_json).",
-            "Tip: Don't leave useful scripts in Temp/ — move them to Assets/ or another persistent directory with @name/@description metadata to turn them into reusable, list_addons-discoverable addons. Temp/ is for one-off scripts only.",
-            "Tip: list_hierarchy and find_objects results include instance_id — use get_object(instance_id: ...) or find_references(instance_id: ...) for unambiguous references that never break on duplicate names. More reliable than paths.",
-            "Tip: refresh_assets() returns a timestamp — pass it to get_logs(since: \"<timestamp>\", level: \"error\") to see only the new compilation errors from your script, not the entire log history.",
+            "Tip: Before writing a new script, run list_addons (or check the addon list from pair) - reusing an existing addon is usually faster and more reliable than writing from scratch.",
+            "Tip: Set [SerializeField] private fields on Unity objects with PropUtils.SetProperty(obj, \"fieldName\", value) - direct field access won't work on private fields. PropUtils also supports Undo, enums, vectors, and reference types. See script_ref(section: \"builtin\").",
+            "Tip: Read/write private fields on any C# object (not just Unity objects) with DebugUtils - GetFieldValue/SetFieldValue/Dump are great for inspecting internal state. See script_ref(section: \"builtin\").",
+            "Tip: Parse JSON strings in scripts with parseJson(str) - returns Dictionary/List/primitives. Essential when addons take structured params (e.g. fields_json).",
+            "Tip: Don't leave useful scripts in Temp/ - move them to Assets/ or another persistent directory with @name/@description metadata to turn them into reusable, list_addons-discoverable addons. Temp/ is for one-off scripts only.",
+            "Tip: list_hierarchy and find_objects results include instance_id - use get_object(instance_id: ...) or find_references(instance_id: ...) for unambiguous references that never break on duplicate names. More reliable than paths.",
+            "Tip: refresh_assets() returns a timestamp - pass it to get_logs(since: \"<timestamp>\", level: \"error\") to see only the new compilation errors from your script, not the entire log history.",
         };
 
         public void RegisterCommand(string name, Func<string?, object> handler)
