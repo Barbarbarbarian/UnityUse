@@ -1,0 +1,43 @@
+// @name Create ScriptableObject
+// @description Create a ScriptableObject .asset file with optional scalar fields
+// @category Asset
+// @param type_name : string "ScriptableObject 类型名（短名或全限定名，如 MyConfig 或 MyApp.MyConfig）"
+// @param asset_path : string "输出资产路径，如 Assets/Settings/MyConfig.asset。父目录必须已存在。"
+// @param fields_json : string = "{}" "JSON object of scalar fields to set, e.g. {value:42,name:Hero,enabled:true}. Only scalar fields (int/float/string/bool) supported."
+// @returns Created ScriptableObject instance
+
+using UnityEditor;
+using System.IO;
+
+// 类型解析
+var t = findType(type_name);
+if (t == null) {
+    error($"create_scriptable_object: type not found: {type_name}");
+    return null;
+}
+
+// 父目录必须已存在（AssetDatabase.CreateFolder 未桥接，无法在脚本内创建目录）
+var dir = System.IO.Path.GetDirectoryName(asset_path);
+if (!string.IsNullOrEmpty(dir) && !System.IO.Directory.Exists(dir)) {
+    error($"create_scriptable_object: parent directory does not exist: {dir} (create it in Unity first)");
+    return null;
+}
+
+// 创建实例（ScriptableObject.CreateInstance(string) 会内部解析类型名）
+var so = ScriptableObject.CreateInstance(t);
+if (so == null) {
+    error($"create_scriptable_object: failed to create instance of: {type_name}");
+    return null;
+}
+
+// 设置标量字段（PropUtils 内部用 System.Convert 处理数值强转）
+var fields = parseJson(fields_json);
+foreach (var kv in fields) {
+    PropUtils.SetProperty(so, kv.Key, kv.Value);
+}
+
+// 写入资产文件并刷新
+AssetDatabase.CreateAsset(so, asset_path);
+AssetDatabase.SaveAssets();
+AssetDatabase.Refresh();
+return so;
