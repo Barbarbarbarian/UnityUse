@@ -552,6 +552,36 @@ go.GetComponentInChildren("Collider", true);
 - 白名单：File 9 个方法 + Directory 7 个方法，其余一律拒绝
 - 相对路径按工程根目录（`Assets`/`Packages` 的上级目录）解析，`..` 越界拒绝
 
+### 2026-07-22: 解析器前端迁移到 ANTLR4
+
+**问题：** 手写递归下降解析器（`Lexer.cs`/`Parser.cs`）逐渐成为演进的瓶颈：
+
+- 每加一项语法都要小心翼翼地改递归下降代码，成本高、易出错
+- 存在一些历史遗留的不合理限制（如三元表达式不可换行、方法链不可跨行），修正它们在手写解析器里同样费劲
+- 报错信息粗糙，行列定位不可靠，Agent 排错困难
+
+**决策：** AST 创建部分替换为 ANTLR4 生成的解析器。`.g4` 文法文件成为语法的唯一事实源；旧手写解析器冻结，仅保留为运行时开关回退（`ScriptRunner.ParserImplementation`）和差分测试基准。
+
+**理由：**
+
+- 文法声明式表达，新增/调整语法只改 `.g4` 再重新生成，远比改手写解析器安全
+- ANTLR 的错误恢复和行列报告更好，为后续精细化报错打底
+- 借迁移之机修复旧限制：不合理的行为（表达式换行等）按"修对"处理，而不是照抄旧行为；有意放松的语法逐项记录在 `tools/antlr/RELAXATIONS.md`
+- 正确性不靠信心而靠差分验证：`tools/UcmdHarness` 用语料库对比新旧解析器输出，接受用例要求 AST 逐字段一致（198 例，仅 8 例有意放松）
+- ANTLR 运行时（`Antlr4.Runtime.Standard.dll`）在 IL2CPP Player 上实测可用
+
+**实现：**
+
+- 文法：`tools/antlr/UcmdLexer.g4` + `UcmdParser.g4`（唯一事实源，重新生成命令见 `tools/antlr/ANTLR-MIGRATION-REPORT.md`）
+- 生成代码提交在 `UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/`（禁止手改）
+- `AntlrDriver` + `AntlrAstBuilder` 把 ANTLR 解析树映射到**既有** AST 节点类型，Executor/SteppableExecutor/SafetyChecker 三个访问者零改动
+- 所有消费方（ScriptRunner、单步调试、UcmdBehaviour、Script Debugger 校验）统一走 ANTLR
+- 语法变更工作流已固化到 `AGENTS.md`（改文法 → 生成 → 语料差分 → 同步包 → 冒烟验证）
+
+**替代方案：** 继续打磨手写解析器——可行但每项改进的收益递减，且无法解决"改语法高风险"的根本问题；改用 Roslyn 等真 C# 编译——曾评估，与 UCMD 的定位（免编译、安全沙箱、LLM 友好的宽松语法）不符。
+
+**后续：** 观察期后计划删除 legacy 解析器，语料期望固化为 golden files。
+
 ---
 
 ## 附录：设计模式参考
