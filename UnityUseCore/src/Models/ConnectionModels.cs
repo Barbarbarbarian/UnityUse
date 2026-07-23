@@ -46,6 +46,10 @@ public class ConnectResult
     public string? CurrentScene { get; set; }
     public bool IsPlaying { get; set; }
     public string? Error { get; set; }
+    /// <summary>Unity 项目根目录（Assets 父目录）。仅 Editor 有意义；Runtime Player 为构建路径。</summary>
+    public string? ProjectPath { get; set; }
+    /// <summary>是否为 Editor 连接（true=Editor，false=Runtime Player）。用于判断是否值得扫描 addon。</summary>
+    public bool IsEditor { get; set; } = true;
 }
 
 /// <summary>
@@ -76,6 +80,10 @@ public class PingResponse
     public string? RenderPipeline { get; set; }
     public string? CurrentScene { get; set; }
     public bool IsPlaying { get; set; }
+    /// <summary>Unity 项目根目录（Assets 父目录）。仅 Editor 有意义；Runtime Player 为构建路径。</summary>
+    public string? ProjectPath { get; set; }
+    /// <summary>是否为 Editor 连接（true=Editor，false=Runtime Player）。用于判断是否值得扫描 addon。</summary>
+    public bool IsEditor { get; set; } = true;
 }
 
 /// <summary>
@@ -100,4 +108,6 @@ public class PingResult
     public string? RenderPipeline { get; set; }
     public string? CurrentScene { get; set; }
     public bool IsPlaying { get; set; }
+    public string? ProjectPath { get; set; }
+    public bool IsEditor { get; set; } = true;
 }

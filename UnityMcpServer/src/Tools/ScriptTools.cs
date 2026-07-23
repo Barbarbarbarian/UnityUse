@@ -10,14 +10,14 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class ScriptTools : StatelessToolBase
 {
-    [McpServerTool, Description("列出所有可用的 MCP 插件。参数 dir 为扫描目录（可选，默认为当前工作目录），递归扫描子目录。返回 Markdown 表格格式。")]
-    public Task<string> ListAddons(string? dir = null)
+    [McpServerTool, Description("列出所有可用的 MCP 插件。参数 dir 为扫描目录（可选，默认为当前工作目录），query 为按名称/描述/分类模糊过滤的关键字（可选，不区分大小写）。递归扫描子目录，自动排除 package 内测试脚本。返回 Markdown 表格格式。")]
+    public Task<string> ListAddons(string? dir = null, string? query = null)
     {
-        Logger.Debug($"ListAddons called, dir={dir}");
+        Logger.Debug($"ListAddons called, dir={dir}, query={query}");
 
         try
         {
-            var result = AddonLoader.ScanAddonsAsMarkdown(dir);
+            var result = AddonLoader.ScanAddonsAsMarkdown(dir, query);
             return Task.FromResult(result);
         }
         catch (Exception ex)

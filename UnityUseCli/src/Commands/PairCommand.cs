@@ -1,4 +1,5 @@
 using UnityUse.Cli.Services;
+using UnityUse.Core.Models;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
@@ -33,6 +34,49 @@ Examples:
     {
         var pipeName = args.Length > 0 ? args[0] : null;
         ExecuteAsync(pipeName).Wait();
+    }
+
+    /// <summary>
+    /// 打印连接信息 + 项目 addon 摘要（与 MCP pair 返回内容一致）。
+    /// 仅 Editor 连接（IsEditor）才扫描 addon；Runtime Player 跳过。
+    /// </summary>
+    private static void PrintConnectionInfo(ConnectResult result)
+    {
+        Console.WriteLine(result.IsEditor
+            ? $"Paired with Unity project: {result.ProjectName}"
+            : $"Paired with remote Player: {result.ProjectName}");
+        if (!string.IsNullOrEmpty(result.UnityVersion))
+            Console.WriteLine($"Unity version: {result.UnityVersion}");
+        if (!string.IsNullOrEmpty(result.RenderPipeline))
+            Console.WriteLine($"Render pipeline: {result.RenderPipeline}");
+        if (!string.IsNullOrEmpty(result.CurrentScene))
+            Console.WriteLine($"Current scene: {result.CurrentScene}");
+        if (result.IsPlaying)
+            Console.WriteLine("Play mode: Playing");
+
+        // addon 摘要：提示 agent/用户可复用的脚本（与 MCP pair 返回的 Addons 内容一致）
+        if (result.IsEditor && !string.IsNullOrEmpty(result.ProjectPath))
+        {
+            try
+            {
+                var addons = AddonLoader.ScanAddonsBrief(result.ProjectPath);
+                if (addons.Count > 0)
+                {
+                    Console.WriteLine($"\nAddons ({addons.Count}): prefer reusing these via execute_script before writing a new script.");
+                    foreach (var a in addons)
+                    {
+                        var cat = !string.IsNullOrEmpty(a.Category) ? $"[{a.Category}] " : "";
+                        var desc = !string.IsNullOrEmpty(a.Description) ? $" - {a.Description}" : "";
+                        Console.WriteLine($"  {cat}{a.Name}{desc}");
+                    }
+                    Console.WriteLine("(run 'list_addons' for parameters and paths)");
+                }
+            }
+            catch
+            {
+                // 扫描失败不影响 pair 主流程
+            }
+        }
     }
 
     private static async Task ExecuteAsync(string? pipeName)
@@ -74,13 +118,7 @@ Examples:
                 if (tcpResult.Success)
                 {
                     ConfigManager.SaveConnection($"{pipe.Host}:{pipe.Port}");
-                    Console.WriteLine($"Paired with remote Player: {tcpResult.ProjectName}");
-                    if (!string.IsNullOrEmpty(tcpResult.UnityVersion))
-                        Console.WriteLine($"Unity version: {tcpResult.UnityVersion}");
-                    if (!string.IsNullOrEmpty(tcpResult.CurrentScene))
-                        Console.WriteLine($"Current scene: {tcpResult.CurrentScene}");
-                    if (tcpResult.IsPlaying)
-                        Console.WriteLine("Play mode: Playing");
+                    PrintConnectionInfo(tcpResult);
                     return;
                 }
                 Console.WriteLine($"Pairing failed: {tcpResult.Error}");
@@ -98,13 +136,7 @@ Examples:
                 if (tcpResult.Success)
                 {
                     ConfigManager.SaveConnection(pipeName);
-                    Console.WriteLine($"Paired with remote Player: {tcpResult.ProjectName}");
-                    if (!string.IsNullOrEmpty(tcpResult.UnityVersion))
-                        Console.WriteLine($"Unity version: {tcpResult.UnityVersion}");
-                    if (!string.IsNullOrEmpty(tcpResult.CurrentScene))
-                        Console.WriteLine($"Current scene: {tcpResult.CurrentScene}");
-                    if (tcpResult.IsPlaying)
-                        Console.WriteLine("Play mode: Playing");
+                    PrintConnectionInfo(tcpResult);
                     return;
                 }
                 Console.WriteLine($"Pairing failed: {tcpResult.Error}");
@@ -121,23 +153,7 @@ Examples:
         {
             // Save configuration
             ConfigManager.SaveConnection(pipeName);
-            Console.WriteLine($"Paired with Unity project: {result.ProjectName}");
-            if (!string.IsNullOrEmpty(result.UnityVersion))
-            {
-                Console.WriteLine($"Unity version: {result.UnityVersion}");
-            }
-            if (!string.IsNullOrEmpty(result.RenderPipeline))
-            {
-                Console.WriteLine($"Render pipeline: {result.RenderPipeline}");
-            }
-            if (!string.IsNullOrEmpty(result.CurrentScene))
-            {
-                Console.WriteLine($"Current scene: {result.CurrentScene}");
-            }
-            if (result.IsPlaying)
-            {
-                Console.WriteLine($"Play mode: Playing");
-            }
+            PrintConnectionInfo(result);
         }
         else
         {

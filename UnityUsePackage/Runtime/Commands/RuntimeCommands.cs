@@ -72,7 +72,9 @@ namespace UnityUse.Runtime
                 current_scene = SceneManager.GetActiveScene().name,
                 is_playing = Application.isPlaying,
                 is_editor = false,
-                log_file_path = Application.consoleLogPath
+                log_file_path = Application.consoleLogPath,
+                // Runtime Player 的 dataPath 是构建产物路径，非项目源码目录；本地 MCP/CLI 无法据此扫描 addon
+                project_path = Application.dataPath
             };
         }
 

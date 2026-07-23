@@ -123,8 +123,34 @@ public class ConnectionTools : StatelessToolBase
             RenderPipeline = result.RenderPipeline,
             CurrentScene = result.CurrentScene,
             IsPlaying = result.IsPlaying,
-            PipeName = pipeName
+            PipeName = pipeName,
+            ProjectPath = result.ProjectPath
         };
+
+        // 仅 Editor 连接才扫描 addon：Editor 的 project_path 是项目源码目录，本地可扫描；
+        // Runtime Player 的 project_path 是构建产物路径，本地扫不到，跳过。
+        if (result.IsEditor && !string.IsNullOrEmpty(result.ProjectPath))
+        {
+            try
+            {
+                var addons = AddonLoader.ScanAddonsBrief(result.ProjectPath);
+                if (addons.Count > 0)
+                {
+                    response.Addons = addons.Select(a => new Models.AddonBrief
+                    {
+                        Name = a.Name,
+                        Description = a.Description,
+                        Category = a.Category
+                    }).ToList();
+                }
+            }
+            catch (Exception ex)
+            {
+                // 扫描失败不影响 pair 主流程，仅记录
+                Logger.Error("[Pair] Addon scan failed", ex);
+            }
+        }
+
         return JsonSerializer.Serialize(response, JsonOptions);
     }
 

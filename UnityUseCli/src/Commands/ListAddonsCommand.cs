@@ -11,27 +11,37 @@ public class ListAddonsCommand : UnityCommandBase
         name: "list_addons",
         alias: "addons",
         description: "List available UCMD addons",
-        usage: "list_addons [dir]",
+        usage: "list_addons [dir] [--query <keyword>]",
         detailDescription: @"List available UCMD addon scripts.
 
 Parameters:
-- dir: Directory to scan (optional, default current directory)
+- dir: Directory to scan (optional positional, default current directory)
+- --query / -q: Filter by name/description/category (case-insensitive, optional)
 
 Examples:
 - list_addons               # List addons in current directory
-- list_addons NovaUnityMcpPackage/Addons  # List addons in specific directory",
-        validator: args => args.Length <= 1,
+- list_addons NovaUnityMcpPackage/Addons  # List addons in specific directory
+- list_addons --query create           # Filter addons matching 'create'",
+        validator: _ => true,
         action: ExecuteListAddons)
     {
     }
 
     private static void ExecuteListAddons(string[] args)
     {
-        var dir = args.Length > 0 ? args[0] : null;
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--query", "-q"
+        };
+        var flags = ParseFlags(args, knownFlags, new HashSet<string>(), out var positionals);
+        if (flags == null) return;
+
+        var dir = positionals.Count > 0 ? positionals[0] : null;
+        var query = GetFlag(flags, "--query", "-q");
 
         try
         {
-            var addons = AddonLoader.ScanAddons(dir);
+            var addons = AddonLoader.ScanAddons(dir, recursive: true, query: query);
             PrintAddons(addons);
         }
         catch (Exception ex)

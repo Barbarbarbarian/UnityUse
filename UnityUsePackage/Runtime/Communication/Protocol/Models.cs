@@ -35,5 +35,7 @@ namespace UnityUse.Runtime.Communication.Protocol
         public bool is_playing { get; set; }
         public bool is_editor { get; set; }
         public string log_file_path { get; set; }
+        /// <summary>Unity 项目根目录（Assets 的父目录）。Editor 才有意义；Runtime Player 为构建路径。</summary>
+        public string project_path { get; set; }
     }
 }

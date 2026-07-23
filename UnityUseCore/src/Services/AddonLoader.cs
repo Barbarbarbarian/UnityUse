@@ -22,18 +22,54 @@ public static class AddonLoader
         RegexOptions.Compiled);
 
     /// <summary>
+    /// 需要排除的测试目录片段（路径规范化后匹配，兼容 / 和 \）。
+    /// 这些目录下的 .ucmd 是 package 内部测试脚本，不是面向用户/agent 的可复用 addon。
+    /// </summary>
+    private static readonly string[] ExcludedPathFragments =
+    {
+        "Runtime/Test/",
+        "Runtime\\Test\\",
+        "Test/UcmdScripts/",
+        "Test\\UcmdScripts\\",
+    };
+
+    /// <summary>
+    /// 判断文件路径是否位于被排除的测试目录下
+    /// </summary>
+    private static bool IsExcludedTestPath(string filePath)
+    {
+        foreach (var fragment in ExcludedPathFragments)
+        {
+            if (filePath.Contains(fragment)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// 按 query 过滤 addon（name/description/category 不区分大小写包含匹配）。query 为空则不过滤。
+    /// </summary>
+    private static bool MatchesQuery(AddonInfo addon, string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return true;
+        var q = query.Trim();
+        return (addon.Name?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (addon.Description?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (addon.Category?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false);
+    }
+
+    /// <summary>
     /// Scan addons and return as Markdown table
     /// </summary>
-    public static string ScanAddonsAsMarkdown(string? directory = null)
+    public static string ScanAddonsAsMarkdown(string? directory = null, string? query = null)
     {
-        var addons = ScanAddons(directory, recursive: true);
+        var addons = ScanAddons(directory, recursive: true, query: query);
         return FormatAsMarkdownTable(addons);
     }
 
     /// <summary>
     /// Scan addons and return list
     /// </summary>
-    public static List<AddonInfo> ScanAddons(string? directory = null, bool recursive = true)
+    public static List<AddonInfo> ScanAddons(string? directory = null, bool recursive = true, string? query = null)
     {
         var addons = new List<AddonInfo>();
 
@@ -51,10 +87,13 @@ public static class AddonLoader
 
         foreach (var file in files)
         {
+            // 排除 package 内部测试脚本
+            if (IsExcludedTestPath(file)) continue;
+
             try
             {
                 var addon = ParseAddon(file);
-                if (addon != null)
+                if (addon != null && MatchesQuery(addon, query))
                 {
                     addons.Add(addon);
                 }
@@ -67,6 +106,22 @@ public static class AddonLoader
 
         Logger.Debug($"[AddonLoader] Found {addons.Count} addons");
         return addons;
+    }
+
+    /// <summary>
+    /// 扫描并返回精简 addon 摘要（仅 name/description/category，用于 pair 返回和 CLI 展示）。
+    /// 自动排除测试目录，可选 query 过滤。path/parameters 不含，详情用 list_addons 查看。
+    /// </summary>
+    public static List<AddonInfo> ScanAddonsBrief(string? directory = null, string? query = null)
+    {
+        var addons = ScanAddons(directory, recursive: true, query: query);
+        // 投影成精简结构，去掉 path/parameters（保持 AddonInfo 类型，置空即可，避免引入新类型）
+        return addons.Select(a => new AddonInfo
+        {
+            Name = a.Name,
+            Description = a.Description,
+            Category = a.Category
+        }).ToList();
     }
 
     /// <summary>

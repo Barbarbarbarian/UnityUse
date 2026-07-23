@@ -146,7 +146,9 @@ namespace UnityUse.Editor
                 render_pipeline = GetRenderPipelineName(),
                 current_scene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name,
                 is_playing = EditorApplication.isPlaying,
-                log_file_path = Application.consoleLogPath
+                is_editor = true,
+                log_file_path = Application.consoleLogPath,
+                project_path = Directory.GetParent(Application.dataPath)?.FullName ?? ""
             };
         }
 

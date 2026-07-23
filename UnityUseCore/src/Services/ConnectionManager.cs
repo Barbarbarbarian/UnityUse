@@ -154,7 +154,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 UnityVersion = pingResult.UnityVersion,
                 RenderPipeline = pingResult.RenderPipeline,
                 CurrentScene = pingResult.CurrentScene,
-                IsPlaying = pingResult.IsPlaying
+                IsPlaying = pingResult.IsPlaying,
+                ProjectPath = pingResult.ProjectPath,
+                IsEditor = pingResult.IsEditor
             };
         }
         catch (TimeoutException)
@@ -233,7 +235,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 UnityVersion = pingResult.UnityVersion,
                 RenderPipeline = pingResult.RenderPipeline,
                 CurrentScene = pingResult.CurrentScene,
-                IsPlaying = pingResult.IsPlaying
+                IsPlaying = pingResult.IsPlaying,
+                ProjectPath = pingResult.ProjectPath,
+                IsEditor = pingResult.IsEditor
             };
         }
         catch (Exception ex)
@@ -383,7 +387,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 UnityVersion = wrapper.Result.UnityVersion,
                 RenderPipeline = wrapper.Result.RenderPipeline,
                 CurrentScene = wrapper.Result.CurrentScene,
-                IsPlaying = wrapper.Result.IsPlaying
+                IsPlaying = wrapper.Result.IsPlaying,
+                ProjectPath = wrapper.Result.ProjectPath,
+                IsEditor = wrapper.Result.IsEditor
             };
         }
         catch(Exception e)

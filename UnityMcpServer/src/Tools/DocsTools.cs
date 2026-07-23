@@ -29,6 +29,11 @@ pair(pipe_name: ""unity_use_myproject"")  // 指定配对
 ```
 配对后，其他工具会自动连接到已配对的实例。
 
+> **💡 先复用，再写脚本**：`pair()` 的返回结果会附带项目内已有的 **Addon 清单**（name/description/category）。
+> 这是了解项目可复用脚本的最快途径——**每次接到新任务，优先对照这个清单**，看是否有现成 Addon 可直接复用。
+> 看到合适的，用 `list_addons(query: ...)` 查它的路径和参数，再用 `execute_script(script_path: ...)` 调用，
+> 避免每次都从零写新脚本（清单不含 package 内测试脚本）。
+
 ### 3. 直接使用工具
 MCP Server 使用无状态连接模式，每次工具调用自动建立连接、执行完毕后断开。你可以直接调用工具，无需手动连接：
 ```
@@ -43,11 +48,13 @@ get_object(scene_path: ""Main Camera"")  // 获取物体详情
 find_objects(query: ""Enemy"")  // 搜索物体
 ```
 
-### 5. 查看可用脚本
-在编写新脚本前，先检查是否有现成的 Addon：
+### 5. 查看可用脚本（强烈建议：写脚本前必看）
+在编写新脚本前，**务必**先检查项目里是否有现成的 Addon 可以直接复用。`pair()` 已返回简要清单，这里可按关键词查路径和参数：
 ```
-list_addons()
+list_addons()                       // 列出全部
+list_addons(query: ""create"")        // 按 name/description/category 模糊过滤
 ```
+找到合适的 Addon 后直接用 `execute_script(script_path: ...)` 复用；只有确实没有匹配的 Addon 时，才考虑写临时脚本（见下方「临时脚本工作流」）。
 
 ### 6. 执行脚本操作
 使用 `execute_script` 执行 UCMD 脚本来操作场景：
@@ -75,8 +82,9 @@ get_logs(level: ""error"")  // 只看错误
 
 ### 脚本执行流程
 ```
-1. list_addons() → 查找现有 Addon
-2. execute_script(script_path: ""..."") → 执行脚本
+0. pair() 的 Addons 清单 → 先扫一眼有无现成可复用的脚本
+1. list_addons(query: ...) → 按关键词查路径和参数（无匹配才写新脚本）
+2. execute_script(script_path: ""..."") → 执行脚本（优先 Addon，其次临时脚本）
 3. get_logs() → 检查执行结果
 ```
 

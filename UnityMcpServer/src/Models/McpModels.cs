@@ -43,4 +43,18 @@ public class PairResponse
     public bool IsPlaying { get; set; }
     public string? PipeName { get; set; }
     public string? Error { get; set; }
+    /// <summary>Unity 项目根目录（仅 Editor 有意义）。</summary>
+    public string? ProjectPath { get; set; }
+    /// <summary>项目中可复用的 addon 摘要（排除测试脚本）。仅 Editor 连接且扫描成功时填充。</summary>
+    public List<AddonBrief>? Addons { get; set; }
+}
+
+/// <summary>
+/// addon 精简摘要（用于 pair 返回，提示 agent 可复用的脚本）
+/// </summary>
+public class AddonBrief
+{
+    public string Name { get; set; } = "";
+    public string? Description { get; set; }
+    public string? Category { get; set; }
 }
