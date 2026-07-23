@@ -23,6 +23,13 @@ namespace UnityUse.Runtime.Commands
             NullValueHandling = NullValueHandling.Ignore
         };
 
+        // 概率性 reminder：鼓励 agent 复用已有 addon，避免每次从零写脚本。
+        // 10% 概率在成功响应里附加 _reminder 字段（NullValueHandling.Ignore 会丢弃 null）。
+        private static readonly Random ReminderRng = new();
+        private const double ReminderProbability = 0.1;
+        private const string ReminderText =
+            "💡 Tip: 写新脚本前先 list_addons 查可用 addon，或看 pair 返回的 addon 清单——复用现成脚本通常比从零写更快更可靠。";
+
         public void RegisterCommand(string name, Func<string?, object> handler)
         {
             _commands[name] = handler;
@@ -52,6 +59,9 @@ namespace UnityUse.Runtime.Commands
                 }
 
                 var response = CreateSuccessResponse(request.id, result);
+                // 10% 概率附加 reminder（NullValueHandling.Ignore 保证不命中时 _reminder=null 被丢弃）
+                if (ReminderRng.NextDouble() < ReminderProbability)
+                    response["_reminder"] = ReminderText;
                 var responseJson = JsonConvert.SerializeObject(response, JsonSettings);
 
                 // 响应大小保护
@@ -71,13 +81,16 @@ namespace UnityUse.Runtime.Commands
             }
         }
 
-        private static object CreateSuccessResponse(string? id, object result)
+        private static Dictionary<string, object?> CreateSuccessResponse(string? id, object result)
         {
-            return new
+            // 用 Dictionary 以便调用方按需追加字段（如 _reminder）。
+            // 键名与协议契约一致（id/success/result）。
+            return new Dictionary<string, object?>
             {
-                id,
-                success = true,
-                result
+                ["id"] = id,
+                ["success"] = true,
+                ["result"] = result,
+                ["_reminder"] = null, // 默认 null，NullValueHandling.Ignore 会丢弃；命中概率时由 Handle() 覆盖
             };
         }
     }
