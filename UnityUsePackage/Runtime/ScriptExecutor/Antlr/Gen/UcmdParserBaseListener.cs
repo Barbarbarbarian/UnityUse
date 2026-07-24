@@ -1083,6 +1083,20 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitStringLiteral([NotNull] UcmdParser.StringLiteralContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by the <c>charLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterCharLiteral([NotNull] UcmdParser.CharLiteralContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>charLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitCharLiteral([NotNull] UcmdParser.CharLiteralContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by the <c>interpolatedStringLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// <para>The default implementation does nothing.</para>
@@ -1308,6 +1322,30 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitInterpPart([NotNull] UcmdParser.InterpPartContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.interpAlignment"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterInterpAlignment([NotNull] UcmdParser.InterpAlignmentContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.interpAlignment"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitInterpAlignment([NotNull] UcmdParser.InterpAlignmentContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.interpFormat"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterInterpFormat([NotNull] UcmdParser.InterpFormatContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.interpFormat"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitInterpFormat([NotNull] UcmdParser.InterpFormatContext context) { }
 
 	/// <inheritdoc/>
 	/// <remarks>The default implementation does nothing.</remarks>

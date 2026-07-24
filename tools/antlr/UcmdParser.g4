@@ -296,6 +296,7 @@ argumentList : LPAREN (expression (COMMA expression)*)? RPAREN ;
 primaryExpression
     : NUMBER                       # numberLiteral
     | STRING                       # stringLiteral
+    | CHAR                         # charLiteral
     | interpolatedString           # interpolatedStringLiteral
     | BOOLEAN                      # booleanLiteral
     | NULL                         # nullLiteral
@@ -334,5 +335,13 @@ interpolatedString : INTERP_START interpPart* INTERP_END ;
 interpPart
     : INTERP_TEXT
     | INTERP_ESC_LBRACE
-    | LBRACE expression? RBRACE
+    | LBRACE expression? interpAlignment? interpFormat? RBRACE
     ;
+
+// RELAXED: C# alignment ({x,5} / {x,-5}) — the legacy parser rejects ',' in holes.
+interpAlignment : COMMA MINUS? NUMBER ;
+
+// RELAXED: C# format specifier ({x:F2}, {x:0.00}, {x:#,##0}) — the legacy parser
+// rejects ':' in holes. Token soup up to the closing brace; the AstBuilder
+// re-concatenates token texts into the format string.
+interpFormat : COLON (~(RBRACE | LBRACE))+ ;

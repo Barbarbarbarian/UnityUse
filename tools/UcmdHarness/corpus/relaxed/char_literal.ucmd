@@ -1,0 +1,6 @@
+// char 字面量（ANTLR-only 放松；legacy 词法器将 ' 视为 Unknown token 拒绝）
+var c = 'x';
+var comma = ',';
+var nl = '\n';
+var parts = "a,b,c".Split(',');
+var join = string.Join(",", parts);

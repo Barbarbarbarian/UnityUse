@@ -556,6 +556,13 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitStringLiteral([NotNull] UcmdParser.StringLiteralContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>charLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitCharLiteral([NotNull] UcmdParser.CharLiteralContext context);
+	/// <summary>
 	/// Visit a parse tree produced by the <c>interpolatedStringLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// </summary>
@@ -668,5 +675,17 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitInterpPart([NotNull] UcmdParser.InterpPartContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.interpAlignment"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitInterpAlignment([NotNull] UcmdParser.InterpAlignmentContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.interpFormat"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitInterpFormat([NotNull] UcmdParser.InterpFormatContext context);
 }
 } // namespace UnityUse.ScriptExecutor.Antlr.Gen

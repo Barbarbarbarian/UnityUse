@@ -916,6 +916,18 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitStringLiteral([NotNull] UcmdParser.StringLiteralContext context);
 	/// <summary>
+	/// Enter a parse tree produced by the <c>charLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterCharLiteral([NotNull] UcmdParser.CharLiteralContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>charLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitCharLiteral([NotNull] UcmdParser.CharLiteralContext context);
+	/// <summary>
 	/// Enter a parse tree produced by the <c>interpolatedStringLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// </summary>
@@ -1107,5 +1119,25 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	void ExitInterpPart([NotNull] UcmdParser.InterpPartContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.interpAlignment"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterInterpAlignment([NotNull] UcmdParser.InterpAlignmentContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.interpAlignment"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitInterpAlignment([NotNull] UcmdParser.InterpAlignmentContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.interpFormat"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterInterpFormat([NotNull] UcmdParser.InterpFormatContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.interpFormat"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitInterpFormat([NotNull] UcmdParser.InterpFormatContext context);
 }
 } // namespace UnityUse.ScriptExecutor.Antlr.Gen

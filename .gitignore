@@ -44,3 +44,9 @@ nul
 tools/antlr/*.jar
 tools/UcmdHarness/bin/
 tools/UcmdHarness/obj/
+
+# ANTLR regeneration byproducts (only generated .cs is committed)
+*.interp
+*.tokens
+*.interp.meta
+*.tokens.meta

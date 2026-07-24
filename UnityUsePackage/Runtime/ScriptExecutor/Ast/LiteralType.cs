@@ -1,4 +1,4 @@
-﻿namespace UnityUse.ScriptExecutor.Ast {
+namespace UnityUse.ScriptExecutor.Ast {
 	/// <summary>
 	/// 字面量类型
 	/// </summary>
@@ -8,6 +8,8 @@
 		Float,
 		String,
 		Boolean,
-		Null
+		Null,
+		/// <summary>char 字面量（ANTLR-only；legacy 解析器不支持）</summary>
+		Char
 	}
 }

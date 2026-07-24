@@ -1,0 +1,8 @@
+// 插值格式说明符与对齐（ANTLR-only 放松；legacy 拒绝洞内的 ':' 和 ','）
+var x = 3.14159;
+var name = "cube";
+Debug.Log($"x={x:F2}");
+Debug.Log($"x={x:0.00}, name={name}");
+Debug.Log($"x={x,10}");
+Debug.Log($"x={x,-10:F1}");
+Debug.Log($"{{{x:F0}}}");

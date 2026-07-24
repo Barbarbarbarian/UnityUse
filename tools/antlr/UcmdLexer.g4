@@ -85,6 +85,10 @@ DOT      : '.' ;
 SEMI     : ';' ;
 COLON    : ':' ;
 
+// Char literal: 'x', '\n', '\'' — ANTLR-only relaxation (the legacy lexer
+// rejects '''). See RELAXATIONS.md.
+CHAR : '\'' ( '\\' . | ~['\\\r\n] ) '\'' ;
+
 // Plain string: no raw newlines; tolerant of a missing closing quote
 // (legacy emits a StringLiteral token for unterminated strings).
 STRING : '"' ( '\\' . | ~["\\\r\n] )* '"'? ;

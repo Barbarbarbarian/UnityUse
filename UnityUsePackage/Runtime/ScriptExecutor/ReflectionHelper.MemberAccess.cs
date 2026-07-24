@@ -281,21 +281,12 @@ namespace UnityUse.ScriptExecutor
                 _methodCache.TryGetValue(cacheKey, out method);
             }
 
-            // 缓存命中时验证参数类型兼容性（处理同参数数量不同类型的重载）
+            // 缓存命中时验证参数类型兼容性（处理同参数数量不同类型的重载）。
+            // 注意：这里必须用严格匹配（仅可赋值），不能用搜索阶段的数值/枚举宽松规则——
+            // 否则 Echo(int) 的调用会复用缓存中的 Echo(float)（数值宽松），选错重载。
             if (method != null)
             {
-                var parameters = method.GetParameters();
-                bool compatible = true;
-                for (int i = 0; i < parameters.Length; i++)
-                {
-                    if (argTypes[i] != typeof(object) && !parameters[i].ParameterType.IsAssignableFrom(argTypes[i]))
-                    {
-                        compatible = false;
-                        break;
-                    }
-                }
-
-                if (!compatible)
+                if (!IsCacheEntryValid(method, argTypes))
                 {
                     method = null;
                 }
@@ -305,34 +296,60 @@ namespace UnityUse.ScriptExecutor
             if (method == null)
             {
 
-                // 查找方法
-                foreach (var m in type.GetMethods(MemberBindingFlags))
+                // 查找方法：先精确个数匹配，再可选参数填充，最后 params 展开
+                foreach (var allowParams in new[] { false, true })
                 {
-                    if (m.Name != methodName) continue;
-
-                    var parameters = m.GetParameters();
-                    if (parameters.Length != argTypes.Length) continue;
-
-                    // 简单参数类型匹配
-                    bool match = true;
-                    for (int i = 0; i < parameters.Length; i++)
+                    foreach (var m in type.GetMethods(MemberBindingFlags))
                     {
-                        if (argTypes[i] == typeof(object)) continue;
-                        if (!parameters[i].ParameterType.IsAssignableFrom(argTypes[i]))
+                        if (m.Name != methodName) continue;
+                        if (IsParamsMethod(m) != allowParams) continue;
+
+                        var parameters = m.GetParameters();
+                        if (parameters.Length != argTypes.Length) continue;
+
+                        // 简单参数类型匹配
+                        bool match = true;
+                        for (int i = 0; i < parameters.Length; i++)
                         {
-                            match = false;
+                            if (argTypes[i] == typeof(object)) continue;
+                            if (!parameters[i].ParameterType.IsAssignableFrom(argTypes[i]))
+                            {
+                                match = false;
+                                break;
+                            }
+                        }
+
+                        if (match)
+                        {
+                            method = m;
                             break;
                         }
                     }
 
-                    if (match)
+                    if (method != null) break;
+                }
+
+                // 宽松匹配：可选参数填充 / params 展开（含数值与枚举转换余地）
+                if (method == null)
+                {
+                    foreach (var allowParams in new[] { false, true })
                     {
-                        method = m;
-                        break;
+                        foreach (var m in type.GetMethods(MemberBindingFlags))
+                        {
+                            if (m.Name != methodName) continue;
+                            if (IsParamsMethod(m) != allowParams) continue;
+                            if (IsMethodCompatible(m, argTypes))
+                            {
+                                method = m;
+                                break;
+                            }
+                        }
+
+                        if (method != null) break;
                     }
                 }
 
-                // 如果没找到精确匹配，尝试按参数数量匹配
+                // 如果没找到，尝试按参数数量匹配（依赖 ConvertValue 的转换能力）
                 if (method == null)
                 {
                     foreach (var m in type.GetMethods(MemberBindingFlags))
@@ -404,17 +421,168 @@ namespace UnityUse.ScriptExecutor
                 method = method.MakeGenericMethod(genericType);
             }
 
-            // 转换参数
+            // 转换参数（含 params 尾部打包）
             var methodParams = method.GetParameters();
-            var convertedArgs = new object[methodParams.Length];
-            for (int i = 0; i < methodParams.Length; i++)
+            object[] convertedArgs;
+            if (IsParamsMethod(method) && args != null && NeedsParamsPacking(methodParams, args))
             {
-                convertedArgs[i] = i < args?.Length ? ConvertValue(args[i], methodParams[i].ParameterType) :
-                    methodParams[i].HasDefaultValue ? methodParams[i].DefaultValue : null;
+                var fixedCount = methodParams.Length - 1;
+                var elementType = methodParams[methodParams.Length - 1].ParameterType.GetElementType()!;
+                var tail = Array.CreateInstance(elementType, args.Length - fixedCount);
+                for (int i = fixedCount; i < args.Length; i++)
+                    tail.SetValue(ConvertValue(args[i], elementType), i - fixedCount);
+
+                convertedArgs = new object[methodParams.Length];
+                for (int i = 0; i < fixedCount; i++)
+                    convertedArgs[i] = ConvertValue(args[i], methodParams[i].ParameterType);
+                convertedArgs[methodParams.Length - 1] = tail;
+            }
+            else
+            {
+                convertedArgs = new object[methodParams.Length];
+                for (int i = 0; i < methodParams.Length; i++)
+                {
+                    convertedArgs[i] = i < args?.Length ? ConvertValue(args[i], methodParams[i].ParameterType) :
+                        methodParams[i].HasDefaultValue ? methodParams[i].DefaultValue : null;
+                }
             }
 
             return method.Invoke(method.IsStatic ? null : target, convertedArgs);
         }
+
+        /// <summary>方法是否为 params 展开形式（末参数带 [ParamArray]）。</summary>
+        private static bool IsParamsMethod(MethodInfo method)
+        {
+            var parameters = method.GetParameters();
+            return parameters.Length > 0 &&
+                   parameters[parameters.Length - 1].IsDefined(typeof(ParamArrayAttribute), false);
+        }
+
+        /// <summary>
+        /// 实参是否需要打包成 params 数组：实参个数超过固定参数个数，
+        /// 且末实参本身不是直接可赋给数组参数的数组（如 Split(new[]{','}) 无需打包）。
+        /// </summary>
+        private static bool NeedsParamsPacking(ParameterInfo[] methodParams, object[] args)
+        {
+            var fixedCount = methodParams.Length - 1;
+            if (args.Length < methodParams.Length) return false;
+            if (args.Length == methodParams.Length)
+            {
+                var lastArg = args[args.Length - 1];
+                if (lastArg == null) return false; // null 直接作为数组实参
+                if (methodParams[methodParams.Length - 1].ParameterType.IsAssignableFrom(lastArg.GetType()))
+                    return false; // 实参本身就是目标数组类型
+            }
+            return args.Length > fixedCount;
+        }
+
+        /// <summary>
+        /// 宽松的方法-实参兼容性判定：支持可选参数填充、params 展开，
+        /// 以及数值间转换、字符串/整数到枚举的转换余地（与 ConvertValue 能力对齐）。
+        /// </summary>
+        private static bool IsMethodCompatible(MethodInfo method, Type[] argTypes)
+        {
+            var parameters = method.GetParameters();
+            var isParams = IsParamsMethod(method);
+            var fixedCount = isParams ? parameters.Length - 1 : parameters.Length;
+
+            if (argTypes.Length < fixedCount)
+            {
+                // 实参少于固定参数：缺口必须全部由可选参数填充
+                for (int i = argTypes.Length; i < fixedCount; i++)
+                    if (!parameters[i].HasDefaultValue) return false;
+            }
+            else if (argTypes.Length > parameters.Length && !isParams)
+            {
+                return false;
+            }
+
+            // 固定参数逐个检查
+            var checkCount = Math.Min(argTypes.Length, fixedCount);
+            for (int i = 0; i < checkCount; i++)
+            {
+                if (!IsArgumentCompatible(parameters[i].ParameterType, argTypes[i])) return false;
+            }
+
+            // params 尾部实参：必须可赋给元素类型（整个数组直接传入的情形除外）
+            if (isParams && argTypes.Length > fixedCount)
+            {
+                var arrayType = parameters[parameters.Length - 1].ParameterType;
+                if (!(argTypes.Length == parameters.Length &&
+                      argTypes[argTypes.Length - 1] != typeof(object) &&
+                      arrayType.IsAssignableFrom(argTypes[argTypes.Length - 1])))
+                {
+                    var elementType = arrayType.GetElementType()!;
+                    for (int i = fixedCount; i < argTypes.Length; i++)
+                    {
+                        if (!IsArgumentCompatible(elementType, argTypes[i])) return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 缓存条目校验（严格版）：仅要求实参可赋值给形参，
+        /// 但容忍可选参数填充与 params 展开的个数差异（不做数值/枚举宽松）。
+        /// </summary>
+        private static bool IsCacheEntryValid(MethodInfo method, Type[] argTypes)
+        {
+            var parameters = method.GetParameters();
+            var isParams = IsParamsMethod(method);
+            var fixedCount = isParams ? parameters.Length - 1 : parameters.Length;
+
+            if (argTypes.Length < fixedCount)
+            {
+                for (int i = argTypes.Length; i < fixedCount; i++)
+                    if (!parameters[i].HasDefaultValue) return false;
+            }
+            else if (argTypes.Length > parameters.Length && !isParams)
+            {
+                return false;
+            }
+
+            var checkCount = Math.Min(argTypes.Length, fixedCount);
+            for (int i = 0; i < checkCount; i++)
+            {
+                if (argTypes[i] == typeof(object)) continue;
+                if (!parameters[i].ParameterType.IsAssignableFrom(argTypes[i])) return false;
+            }
+
+            if (isParams && argTypes.Length > fixedCount)
+            {
+                var arrayType = parameters[parameters.Length - 1].ParameterType;
+                if (!(argTypes.Length == parameters.Length &&
+                      argTypes[argTypes.Length - 1] != typeof(object) &&
+                      arrayType.IsAssignableFrom(argTypes[argTypes.Length - 1])))
+                {
+                    var elementType = arrayType.GetElementType()!;
+                    for (int i = fixedCount; i < argTypes.Length; i++)
+                    {
+                        if (argTypes[i] == typeof(object)) continue;
+                        if (!elementType.IsAssignableFrom(argTypes[i])) return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>单个实参与形参的宽松兼容：可赋值，或数值间/到枚举的可转换。</summary>
+        private static bool IsArgumentCompatible(Type paramType, Type argType)
+        {
+            if (argType == typeof(object)) return true; // null 实参，类型未知，放行
+            if (paramType.IsAssignableFrom(argType)) return true;
+            if (IsNumericType(paramType) && IsNumericType(argType)) return true;
+            if (paramType.IsEnum && (argType == typeof(string) || IsNumericType(argType))) return true;
+            return false;
+        }
+
+        private static bool IsNumericType(Type t)
+            => t == typeof(int) || t == typeof(long) || t == typeof(float) || t == typeof(double)
+               || t == typeof(short) || t == typeof(byte) || t == typeof(uint) || t == typeof(ulong)
+               || t == typeof(ushort) || t == typeof(sbyte) || t == typeof(decimal) || t == typeof(char);
 
         /// <summary>
         /// 在 using 命名空间中搜索扩展方法

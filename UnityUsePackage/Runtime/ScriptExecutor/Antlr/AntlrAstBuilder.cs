@@ -905,6 +905,36 @@ namespace UnityUse.ScriptExecutor.Antlr
             return literal;
         }
 
+        // RELAXED: char 字面量（legacy 词法器将 ' 视为 Unknown token，直接拒绝）。
+        public override object? VisitCharLiteral(UcmdParser.CharLiteralContext context)
+        {
+            var tok = context.CHAR().Symbol;
+            var literal = new LiteralExpression
+            {
+                Type = LiteralType.Char,
+                Value = ParseCharLiteral(tok.Text)
+            };
+            SetPos(literal, Pos(tok));
+            return literal;
+        }
+
+        /// <summary>解析 'x' / '\n' / '\'' 形式的 char 字面量（token 文本含两侧引号）。</summary>
+        private static char ParseCharLiteral(string tokenText)
+        {
+            var body = tokenText.Substring(1, tokenText.Length - 2);
+            if (body.Length == 1) return body[0];
+            // 转义形式：与 UnescapeStringToken 同一映射
+            return body[1] switch
+            {
+                'n' => '\n',
+                't' => '\t',
+                'r' => '\r',
+                '\\' => '\\',
+                '"' => '"',
+                _ => body[1]
+            };
+        }
+
         /// <summary>Legacy Lexer.ScanString unescaping: \n \t \r \\ \" mapped; other \x becomes x.</summary>
         private static string UnescapeStringToken(string tokenText)
         {
@@ -1137,6 +1167,17 @@ namespace UnityUse.ScriptExecutor.Antlr
                         {
                             _remaps.Pop();
                         }
+
+                        // RELAXED: C# 对齐与格式说明符（{x,5} / {x:F2} / {x,-5:0.00}）。
+                        // 不脱糖到 AST 新节点，而是包一层 string.Format("{0,...}", expr)，
+                        // 保持 InterpolatedStringExpression.Segments 结构不变（Executor/
+                        // SafetyChecker 零改动），legacy 解析器对这类输入直接拒绝（relaxed）。
+                        if (part.interpAlignment() != null || part.interpFormat() != null)
+                        {
+                            holeExpr = WrapHoleWithStringFormat(
+                                holeExpr, part.interpAlignment(), part.interpFormat(),
+                                startLine, startCol);
+                        }
                         result.Segments.Add(holeExpr);
                     }
                     else
@@ -1167,6 +1208,39 @@ namespace UnityUse.ScriptExecutor.Antlr
                 };
             }
             return result;
+        }
+
+        /// <summary>
+        /// 把带对齐/格式说明符的插值洞脱糖为 string.Format("{0[,align][:fmt]}", expr)。
+        /// alignment/format 的 GetText() 含前导分隔符（",-5" / ":F2"），直接拼接。
+        /// </summary>
+        private static Expression WrapHoleWithStringFormat(
+            Expression holeExpr,
+            UcmdParser.InterpAlignmentContext? alignment,
+            UcmdParser.InterpFormatContext? format,
+            int line, int col)
+        {
+            var formatString = "{0"
+                + (alignment?.GetText() ?? "")
+                + (format?.GetText() ?? "")
+                + "}";
+
+            var call = new MethodCallExpression
+            {
+                Line = line,
+                Column = col,
+                Target = new IdentifierExpression { Line = line, Column = col, Name = "string" },
+                MethodName = "Format",
+            };
+            call.Arguments.Add(new LiteralExpression
+            {
+                Line = line,
+                Column = col,
+                Type = LiteralType.String,
+                Value = formatString
+            });
+            call.Arguments.Add(holeExpr);
+            return call;
         }
 
         /// <summary>Legacy interpolated-string text: only \" is unescaped.</summary>
