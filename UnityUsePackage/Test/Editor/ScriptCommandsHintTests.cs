@@ -59,5 +59,39 @@ namespace UnityUse.Test.Editor {
 				result.llm_hints.Select(h => h.code).ToList(),
 				"REFLECTION_USAGE");
 		}
+
+		[Test]
+		public void CSharpStyleFunctionDef_ReturnsFunctionHint()
+		{
+			// agent 反馈：写 C# 式函数声明 static string GetPath(Transform t) { ... } 得到
+			// 难以理解的解析错误。应提示改用 UCMD 的 function 语法。
+			var path = WriteTempScript("hint_funcdef_test.ucmd",
+				"static string GetPath(Transform t) { return t.name; }\n");
+
+			var parameters = ParamsJson(path);
+			var result = ScriptCommands.ExecuteScript(parameters);
+
+			Assert.IsFalse(result.success, "C# 式函数声明应执行失败");
+			CollectionAssert.Contains(
+				result.llm_hints.Select(h => h.code).ToList(),
+				"CSHARP_FUNCTION_DEF");
+		}
+
+		[Test]
+		public void TypedLocalFunctionDef_ReturnsFunctionHint()
+		{
+			// 无修饰符的 C# 式本地函数 string GetPath(t) { ... } 同样应命中提示。
+			// （该写法可能被误解析为"类型化变量声明 + 括号表达式"而侥幸执行，
+			//   因此只断言提示存在，不断言执行失败。）
+			var path = WriteTempScript("hint_localfuncdef_test.ucmd",
+				"string GetPath(Transform t) { return t.name; }\n");
+
+			var parameters = ParamsJson(path);
+			var result = ScriptCommands.ExecuteScript(parameters);
+
+			CollectionAssert.Contains(
+				result.llm_hints.Select(h => h.code).ToList(),
+				"CSHARP_FUNCTION_DEF");
+		}
 	}
 }

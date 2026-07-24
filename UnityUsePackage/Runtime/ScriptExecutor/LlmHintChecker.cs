@@ -74,6 +74,18 @@ namespace UnityUse.ScriptExecutor
                 "提前用 if 判断避免异常路径；错误会直接终止脚本并返回错误信息"
             ),
             (
+                "CSHARP_FUNCTION_DEF",
+                new Regex(@"\b(?:public|private|protected|internal|static)\s+[\w<>\[\],]+\s+\w+\s*\([^;{}]*\)\s*\{|\b(?:string|int|float|bool|void)\s+\w+\s*\([^;{}]*\)\s*\{", RegexOptions.Compiled),
+                "UCMD 不支持 C# 式函数声明（访问修饰符/返回类型）",
+                "用 UCMD 的 function 语法定义顶层函数：function GetPath(t) { return t.name; }（无修饰符与类型标注，参数不写类型）"
+            ),
+            (
+                "GAMEOBJECT_FIND_INACTIVE",
+                new Regex(@"\bGameObject\.Find\s*\(", RegexOptions.Compiled),
+                "GameObject.Find 找不到 inactive（未激活）物体",
+                "查找 inactive 物体：用 find_objects 工具（默认 include_inactive=true），或脚本中用 Object.FindObjectsOfType<GameObject>(true)"
+            ),
+            (
                 "SWITCH_STATEMENT",
                 new Regex(@"\bswitch\b", RegexOptions.Compiled),
                 "UCMD 脚本不支持 switch 语句",
