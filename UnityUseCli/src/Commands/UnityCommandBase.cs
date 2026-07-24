@@ -50,20 +50,44 @@ public abstract class UnityCommandBase : Command
 
         if (config != null && !string.IsNullOrEmpty(config.Name) && !config.IsTcp)
         {
-            // 验证已配置的管道是否仍存在
-            using var scanConn = new ConnectionManager();
-            var availablePipes = scanConn.ScanPipes().ToList();
+            // 验证已配置的管道是否仍存在。refresh 触发重编译时管道会短暂消失，
+            // 给一个宽限轮询窗口吸收短编译；绝不静默改连到别的项目——agent 反馈：
+            // refresh 后被自动重连到错误实例，在错误的项目里执行了脚本。
+            const int maxWaitMs = 20000;
+            const int pollMs = 500;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            List<PipeInfo> availablePipes;
 
-            if (availablePipes.Any(p => p.Name == config.Name))
+            while (true)
             {
-                pipeName = config.Name;
+                using var scanConn = new ConnectionManager();
+                availablePipes = scanConn.ScanPipes().ToList();
+
+                if (availablePipes.Any(p => p.Name == config.Name))
+                {
+                    pipeName = config.Name;
+                    break;
+                }
+
+                if (sw.ElapsedMilliseconds >= maxWaitMs) break;
+                await Task.Delay(pollMs);
             }
-            else
+
+            if (pipeName == null)
             {
-                Console.WriteLine($"Previously connected Unity instance is no longer available.");
+                var others = availablePipes.Where(p => !p.IsRemote).Select(p => p.ProjectName).ToList();
+                if (others.Count > 0)
+                {
+                    WriteError($"Paired Unity instance '{config.Name}' is not available (recompiling after refresh?). " +
+                               $"Other instance(s) running: {string.Join(", ", others)}. " +
+                               "Retry in a moment, or run 'pair <pipe_name>' to switch explicitly.");
+                    return null;
+                }
+
+                Console.WriteLine("Previously connected Unity instance is no longer available.");
                 ConfigManager.ClearConnection();
 
-                // 尝试自动连接
+                // 没有任何实例在运行：走自动发现（会报 No local instances 引导 pair）
                 var autoPipe = TryAutoConnect(availablePipes);
                 if (autoPipe != null)
                 {
