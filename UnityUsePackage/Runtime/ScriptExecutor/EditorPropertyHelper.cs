@@ -19,7 +19,9 @@ namespace UnityUse.ScriptExecutor
         public static bool TrySetProperty(Object target, string propertyName, object value)
         {
 #if UNITY_EDITOR
-            return Editor.PropUtils.SetProperty(target, propertyName, value);
+            // 用 TrySetProperty（非抛出变体）保持"Try"语义；
+            // PropUtils.SetProperty 失败时会抛 InvalidOperationException
+            return Editor.PropUtils.TrySetProperty(target, propertyName, value);
 #else
             return false;
 #endif

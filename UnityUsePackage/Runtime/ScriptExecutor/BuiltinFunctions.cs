@@ -450,11 +450,61 @@ namespace UnityUse.ScriptExecutor
             {
                 var argTypes = args?.Select(a => a?.GetType().Name ?? "null").ToArray() ?? Array.Empty<string>();
                 var sig = string.Join(", ", argTypes);
+
+                // 方法名存在但重载不匹配时，列出候选签名并指出不匹配的参数——
+                // 避免"Method not found"被误读为方法不存在（agent 反馈的真实踩坑：
+                // PropUtils.GetProperty(plainCsharpObj, ...) 实为首参类型不匹配）
+                var candidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                    .Where(m => m.Name == methodName).ToArray();
+                if (candidates.Length > 0)
+                {
+                    var sb = new System.Text.StringBuilder();
+                    sb.Append($"Cannot call {type.FullName}.{methodName}({sig}): the method exists but no overload matches these argument types.");
+                    sb.Append(" Available overloads: ");
+                    sb.Append(string.Join("; ", candidates.Select(c =>
+                        $"{methodName}({string.Join(", ", c.GetParameters().Select(p => p.ParameterType.Name))})")));
+                    var mismatch = DescribeFirstMismatch(candidates, args);
+                    if (mismatch != null) sb.Append($". {mismatch}");
+                    throw new ScriptRuntimeException(sb.ToString());
+                }
+
                 throw new ScriptRuntimeException(
                     $"Method not found on type {type.FullName}: static {methodName}({sig})");
             }
 
             return method.Invoke(null, args);
+        }
+
+        /// <summary>
+        /// 找出与实参个数相同的候选重载中第一个不匹配的参数，生成可读说明。
+        /// </summary>
+        private static string DescribeFirstMismatch(MethodInfo[] candidates, object[] args)
+        {
+            var argList = args ?? Array.Empty<object>();
+            foreach (var candidate in candidates)
+            {
+                var parameters = candidate.GetParameters();
+                if (parameters.Length != argList.Length) continue;
+
+                for (var i = 0; i < parameters.Length; i++)
+                {
+                    var arg = argList[i];
+                    if (arg == null)
+                    {
+                        if (parameters[i].ParameterType.IsValueType)
+                            return $"Parameter {i + 1} ('{parameters[i].Name}') expects {parameters[i].ParameterType.Name} but got null";
+                        continue;
+                    }
+                    if (!parameters[i].ParameterType.IsAssignableFrom(arg.GetType()))
+                    {
+                        // 数值间隐式转换是支持的，不算不匹配
+                        if (IsNumericType(parameters[i].ParameterType) && IsNumericType(arg.GetType()))
+                            continue;
+                        return $"Parameter {i + 1} ('{parameters[i].Name}') expects {parameters[i].ParameterType.Name} but got {arg.GetType().Name}";
+                    }
+                }
+            }
+            return null;
         }
 
         #region JSON 解析

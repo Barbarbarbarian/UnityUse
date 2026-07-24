@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using NUnit.Framework;
 using UnityUse.Editor;
+using UnityUse.ScriptExecutor;
 using UnityUse.Test;
 using UnityUse.Test.Dummies;
 using UnityEngine;
@@ -384,6 +385,92 @@ namespace UnityUse.Test.Editor
             {
                 Object.DestroyImmediate(go);
             }
+        }
+
+        #endregion
+
+        #region 内联 class 置 null / 集合读取 / Object 引用置 null（agent 反馈）
+
+        [Test]
+        public void PropUtils_SetProperty_InlineClass_SetNull_ThrowsClearError()
+        {
+            // agent 反馈：对内联 [SerializeField] class 字段 SetProperty(..., null) 静默失败。
+            // Unity 序列化不支持内联 class 为 null，必须响亮报错并说明替代方案。
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+
+            try
+            {
+                var ex = Assert.Throws<System.InvalidOperationException>(() =>
+                    PropUtils.SetProperty(mono, "_inlineConfig", null));
+                Assert.That(ex!.Message, Does.Contain("_inlineConfig"));
+                Assert.That(ex.Message, Does.Contain("SerializeReference"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PropUtils_SetProperty_ObjectReference_SetNull_Succeeds()
+        {
+            // Object 引用字段置 null 是合法的，必须成功
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+
+            try
+            {
+                Assert.That(PropUtils.SetProperty(mono, "_nullableRef", null), Is.True);
+                Assert.That(PropUtils.GetProperty(mono, "_nullableRef"), Is.Null);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PropUtils_GetProperty_ListField_ReturnsElementList()
+        {
+            // agent 反馈：读 List<T>/数组字段时 boxedValue 内部异常，返回 null 被误读为"字段为空"。
+            // 期望：枚举元素返回 IList
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+
+            try
+            {
+                var value = PropUtils.GetProperty(mono, "_stringListSerializeField");
+                Assert.That(value, Is.InstanceOf<System.Collections.IList>());
+                var list = (System.Collections.IList)value!;
+                Assert.That(list.Count, Is.EqualTo(3));
+                Assert.That(list[0], Is.EqualTo("alpha"));
+                Assert.That(list[2], Is.EqualTo("gamma"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        #endregion
+
+        #region 重载解析报错信息（agent 反馈：误导致"方法不存在"）
+
+        [Test]
+        public void PropUtils_Script_GetProperty_WrongTargetType_ExplainsMismatch()
+        {
+            // agent 反馈：PropUtils.GetProperty(plainCsharpObj, ...) 报"Method not found"，
+            // 实际是"第一个参数类型不匹配"。报错应说明重载存在但参数类型不匹配，并给出候选签名。
+            var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                "var plain = new UnityUse.Test.Dummies.PureCsharpClass();" +
+                "UnityUse.Editor.PropUtils.GetProperty(plain, \"PublicField\");"
+            ));
+
+            Assert.That(ex!.Message, Does.Contain("GetProperty"));
+            Assert.That(ex.Message, Does.Contain("PureCsharpClass"));
+            // 候选签名中应能看到期望的参数类型（UnityEngine.Object），帮助用户理解为何不匹配
+            Assert.That(ex.Message, Does.Contain("Object"));
         }
 
         #endregion

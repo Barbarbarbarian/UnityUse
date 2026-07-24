@@ -1,9 +1,15 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 
 namespace UnityUse.Test.Dummies {
+	[Serializable]
+	public class DummyInlineConfig {
+		public int level = 1;
+		public string label = "default";
+	}
+
 	public class DummyMonoBehaviour : MonoBehaviour, DummyInterface {
 		public string PublicField = "Public Field";
 		private string _privateField = "Private Field";
@@ -13,6 +19,9 @@ namespace UnityUse.Test.Dummies {
 
 		// 用于测试 TryGetProperty null sentinel 修复
 		[SerializeField] private GameObject _nullableRef;
+
+		// 用于测试内联 [SerializeField] class 字段的 PropUtils 行为（不能置 null）
+		[SerializeField] private DummyInlineConfig _inlineConfig = new DummyInlineConfig();
 
 		// 用于测试 TrySetArrayElement 索引赋值序列化
 		[SerializeField] private List<string> _stringListSerializeField = new List<string> { "alpha", "beta", "gamma" };

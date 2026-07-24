@@ -47,34 +47,40 @@ namespace UnityUse.Editor {
 
 		/// <summary>
 		/// 设置对象的序列化属性值。支持 public 字段和 [SerializeField] 私有字段。
-		/// 失败时输出 Warning 日志（供脚本作者直接调用时诊断）。
+		/// 失败时抛出 <see cref="System.InvalidOperationException"/>（消息说明原因与替代方案）——
+		/// 直接调用者（如 agent 脚本）必须能感知失败，绝不静默。
 		/// </summary>
 		/// <param name="target">目标对象（Component 或 ScriptableObject）</param>
 		/// <param name="propertyPath">属性路径，支持嵌套如 "config.difficulty"</param>
 		/// <param name="value">新值</param>
-		/// <returns>是否设置成功</returns>
+		/// <returns>设置成功返回 true（失败时抛异常，不会返回 false）</returns>
 		public static bool SetProperty(Object target, string propertyPath, object value)
-			=> SetProperty(target, propertyPath, value, logWarning: true);
+		{
+			if (SetPropertyCore(target, propertyPath, value, out var error))
+				return true;
+			throw new System.InvalidOperationException($"[PropUtils] SetProperty failed: {error}");
+		}
 
 		/// <summary>
-		/// 与 <see cref="SetProperty(Object,string,object)"/> 相同，但失败时不输出日志——
+		/// 与 <see cref="SetProperty(Object,string,object)"/> 相同，但失败时不抛异常、不输出日志——
 		/// 供有反射兜底的调用方（如执行器成员赋值链）使用，避免对 'name'/'position'
-		/// 等非 SerializedObject 属性的正常回退产生噪音 Warning。
+		/// 等非 SerializedObject 属性的正常回退产生噪音。
 		/// </summary>
 		public static bool TrySetProperty(Object target, string propertyPath, object value)
-			=> SetProperty(target, propertyPath, value, logWarning: false);
+			=> SetPropertyCore(target, propertyPath, value, out _);
 
-		private static bool SetProperty(Object target, string propertyPath, object value, bool logWarning)
+		private static bool SetPropertyCore(Object target, string propertyPath, object value, out string error)
 		{
+			error = null;
 			if (target == null)
 			{
-				if (logWarning) Debug.LogWarning($"[PropUtils] SetProperty failed: target is null");
+				error = "target is null";
 				return false;
 			}
 
 			if (string.IsNullOrEmpty(propertyPath))
 			{
-				if (logWarning) Debug.LogWarning($"[PropUtils] SetProperty failed: propertyPath is empty");
+				error = "propertyPath is empty";
 				return false;
 			}
 
@@ -83,11 +89,11 @@ namespace UnityUse.Editor {
 
 			if (property == null)
 			{
-				if (logWarning) Debug.LogWarning($"[PropUtils] SetProperty failed: property '{propertyPath}' not found on {target.GetType().Name}");
+				error = $"property '{propertyPath}' not found on {target.GetType().Name}";
 				return false;
 			}
 
-			if (!SetPropertyValue(property, value))
+			if (!SetPropertyValue(property, value, out error))
 			{
 				return false;
 			}
@@ -218,7 +224,7 @@ namespace UnityUse.Editor {
 				if (property == null)
 					return false;
 
-				if (!SetPropertyValue(property, value))
+				if (!SetPropertyValue(property, value, out _))
 					return false;
 
 				Undo.RecordObject(target, $"Set {elementPath}");
@@ -231,8 +237,9 @@ namespace UnityUse.Editor {
 			}
 		}
 
-		private static bool SetPropertyValue(SerializedProperty property, object value)
+		private static bool SetPropertyValue(SerializedProperty property, object value, out string error)
 		{
+			error = null;
 			if (value == null)
 			{
 				if (property.propertyType == SerializedPropertyType.ObjectReference)
@@ -240,7 +247,22 @@ namespace UnityUse.Editor {
 					property.objectReferenceValue = null;
 					return true;
 				}
-				Debug.LogWarning($"[PropUtils] Cannot set null for property type {property.propertyType}");
+				if (property.propertyType == SerializedPropertyType.ManagedReference)
+				{
+					property.managedReferenceValue = null;
+					return true;
+				}
+				if (property.propertyType == SerializedPropertyType.Generic && !property.isArray)
+				{
+					// 内联 [SerializeField] class：Unity 序列化系统不支持 null（域重载后会被重新实例化），
+					// 必须明确拒绝并给出可行替代，绝不静默失败（agent 反馈的真实踩坑）。
+					error = $"cannot set '{property.propertyPath}' to null: it is an inline [SerializeField] class, " +
+					        "and Unity does not serialize null for inline managed objects (it would be re-instantiated on reload). " +
+					        "Use DebugUtils.SetFieldValue for a runtime-only change (not persisted), " +
+					        "or declare the field with [SerializeReference] to allow null.";
+					return false;
+				}
+				error = $"cannot set null for property type {property.propertyType}";
 				return false;
 			}
 
@@ -279,7 +301,7 @@ namespace UnityUse.Editor {
 					property.objectReferenceValue = value as Object;
 					if (property.objectReferenceValue == null && value != null)
 					{
-						Debug.LogWarning($"[PropUtils] Cannot assign {value.GetType().Name} to ObjectReference property");
+						error = $"cannot assign {value.GetType().Name} to ObjectReference property '{property.propertyPath}'";
 						return false;
 					}
 					return true;
@@ -302,7 +324,7 @@ namespace UnityUse.Editor {
 							property.enumValueIndex = index;
 							return true;
 						}
-						Debug.LogWarning($"[PropUtils] Enum value '{enumName}' not found. Available: {string.Join(", ", property.enumNames)}");
+						error = $"enum value '{enumName}' not found. Available: {string.Join(", ", property.enumNames)}";
 						return false;
 					}
 					property.enumValueIndex = System.Convert.ToInt32(value);
@@ -393,7 +415,7 @@ namespace UnityUse.Editor {
 					// 数组/List 类型：boxedValue 不支持，需逐元素赋值
 					if (property.isArray && value is System.Collections.IList list)
 					{
-						return SetArrayValue(property, list);
+						return SetArrayValue(property, list, out error);
 					}
 #if UNITY_2022_1_OR_NEWER
 					property.boxedValue = value;
@@ -409,27 +431,28 @@ namespace UnityUse.Editor {
 				case SerializedPropertyType.Character:
 				case SerializedPropertyType.Hash128:
 				default:
-					Debug.LogWarning($"[PropUtils] SetProperty does not support property type: {property.propertyType}");
+					error = $"SetProperty does not support property type: {property.propertyType} ('{property.propertyPath}')";
 					return false;
 			}
 
-			Debug.LogWarning($"[PropUtils] Type mismatch: expected {property.propertyType}, got {value.GetType().Name}");
+			error = $"type mismatch for '{property.propertyPath}': expected {property.propertyType}, got {value.GetType().Name}";
 			return false;
 		}
 
 		/// <summary>
 		/// 逐元素赋值数组/List 到 SerializedProperty（替代 boxedValue 不支持的场景）
 		/// </summary>
-		private static bool SetArrayValue(SerializedProperty property, System.Collections.IList list)
+		private static bool SetArrayValue(SerializedProperty property, System.Collections.IList list, out string error)
 		{
+			error = null;
 			property.ClearArray();
 			for (int i = 0; i < list.Count; i++)
 			{
 				property.arraySize++;
 				var element = property.GetArrayElementAtIndex(i);
-				if (!SetPropertyValue(element, list[i]))
+				if (!SetPropertyValue(element, list[i], out error))
 				{
-					Debug.LogWarning($"[PropUtils] SetArrayValue failed at index {i} for '{property.propertyPath}'");
+					error = $"SetArrayValue failed at index {i} for '{property.propertyPath}': {error}";
 					return false;
 				}
 			}
@@ -438,6 +461,17 @@ namespace UnityUse.Editor {
 
 		private static object GetPropertyValue(SerializedProperty property)
 		{
+			// 数组/List 字段：boxedValue 会抛 "is an array so it cannot be read"，
+			// 逐元素枚举返回 List<object>（agent 反馈：返回 null 会被误读为"字段为空"）
+			if (property.isArray && property.propertyType == SerializedPropertyType.Generic)
+			{
+				var count = property.arraySize;
+				var elements = new System.Collections.Generic.List<object>(count);
+				for (int i = 0; i < count; i++)
+					elements.Add(GetPropertyValue(property.GetArrayElementAtIndex(i)));
+				return elements;
+			}
+
 			return property.propertyType switch
 			{
 				SerializedPropertyType.Integer => property.intValue,
