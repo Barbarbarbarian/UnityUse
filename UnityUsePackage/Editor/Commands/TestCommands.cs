@@ -1,0 +1,653 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json;
+using UnityEditor;
+using UnityEditor.TestTools.TestRunner.Api;
+using UnityEngine;
+using UnityUse.Runtime.Models;
+using Debug = UnityEngine.Debug;
+
+namespace UnityUse.Editor.Commands
+{
+    /// <summary>
+    /// 测试命令处理器 — 发现和运行用户项目中的 EditMode NUnit 测试。
+    /// 基于 Unity TestRunnerApi v1.x（实例方法：RetrieveTestList / RegisterCallbacks / Execute）。
+    /// PlayMode 暂不支持（域重载导致回调丢失）。
+    /// </summary>
+    public static class TestCommands
+    {
+        private const string LogPrefix = "[UnityUse]";
+        private const string ScanTestsMarker = "scan_test finished";
+        private const string RunTestsMarker = "run_tests finished";
+
+        private static TestRunnerApi CreateApi()
+        {
+            return ScriptableObject.CreateInstance<TestRunnerApi>();
+        }
+
+        // ──────────────────────────────────────────────
+        // scan_test
+        // ──────────────────────────────────────────────
+
+        /// <summary>
+        /// 扫描项目中的测试。立即返回 stub（含 timestamp），
+        /// 实际扫描通过 RetrieveTestList 异步回调执行（帧驱动，不阻塞主线程），
+        /// 完成后通过 Debug.Log 输出 marker JSON。
+        /// Agent 使用 get_logs --since &lt;timestamp&gt; --filter "scan_test finished" 轮询结果。
+        /// </summary>
+        public static ScanTestsStartedResult ScanTests(string? parametersJson)
+        {
+            // 解析参数
+            string testMode = "edit";
+            string? assemblyName = null;
+            string? categoryName = null;
+
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                var parsed = JsonConvert.DeserializeObject<ScanTestsParams>(parametersJson!);
+                if (parsed != null)
+                {
+                    testMode = (parsed.test_mode ?? "edit").ToLowerInvariant();
+                    assemblyName = parsed.assembly_name;
+                    categoryName = parsed.category_name;
+                }
+            }
+
+            var timestamp = DateTime.Now.ToString("o");
+
+            // 确定要扫描的模式列表
+            var modes = new List<(TestMode unityMode, string label)>();
+            switch (testMode)
+            {
+                case "edit":
+                    modes.Add((TestMode.EditMode, "edit"));
+                    break;
+                case "play":
+                    modes.Add((TestMode.PlayMode, "play"));
+                    break;
+                case "both":
+                    modes.Add((TestMode.EditMode, "edit"));
+                    modes.Add((TestMode.PlayMode, "play"));
+                    break;
+                default:
+                    return new ScanTestsStartedResult
+                    {
+                        success = false,
+                        status = "error",
+                        timestamp = "",
+                        message = $"Unknown test_mode '{testMode}'. Supported values: edit, play, both.",
+                    };
+            }
+
+            // RetrieveTestList 的回调是帧驱动异步的（EditorApplication.update 逐帧推进），
+            // 回调在之后的某一帧才触发——不能同步等待，会死锁。
+            // 正确做法：在回调中完成遍历后打 marker log，让 Agent 通过 get_logs 轮询。
+            // 多模式时需要等待所有回调完成后再打一个合并的 marker。
+            var pendingModes = modes.Count;
+            var partialResults = new List<ScanTestsResult>();
+            var markerLock = new object();
+
+            try
+            {
+                foreach (var (unityMode, label) in modes)
+                {
+                    var capturedLabel = label;
+                    var api = CreateApi();
+                    api.RetrieveTestList(unityMode, testTree =>
+                    {
+                        ScanTestsResult partialResult;
+                        try
+                        {
+                            partialResult = WalkTestTree(testTree, assemblyName, categoryName, capturedLabel);
+                            partialResult.success = true;
+                        }
+                        catch (Exception ex)
+                        {
+                            partialResult = new ScanTestsResult
+                            {
+                                success = false,
+                                error = $"Failed to walk test tree ({capturedLabel}): {ex.Message}",
+                            };
+                        }
+
+                        lock (markerLock)
+                        {
+                            partialResults.Add(partialResult);
+                            pendingModes--;
+
+                            if (pendingModes == 0)
+                            {
+                                // 所有模式扫描完毕，合并结果并输出一个 marker
+                                var merged = MergeScanResults(partialResults);
+                                var resultJson = JsonConvert.SerializeObject(merged);
+                                Debug.Log($"{LogPrefix} ===== {ScanTestsMarker}: {resultJson} =====");
+                            }
+                        }
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                return new ScanTestsStartedResult
+                {
+                    success = false,
+                    status = "error",
+                    timestamp = "",
+                    message = $"Failed to start test scan: {ex.Message}",
+                };
+            }
+
+            var modeLabel = testMode == "both" ? "edit + play" : testMode;
+            return new ScanTestsStartedResult
+            {
+                success = true,
+                status = "started",
+                timestamp = timestamp,
+                message = $"Test scan started (mode: {modeLabel}). Use get_logs --since \"{timestamp}\" --filter \"{ScanTestsMarker}\" to retrieve results when complete.",
+            };
+        }
+
+        /// <summary>
+        /// 合并多个模式的 ScanTestsResult 为一个
+        /// </summary>
+        private static ScanTestsResult MergeScanResults(List<ScanTestsResult> partials)
+        {
+            var merged = new ScanTestsResult { success = true };
+
+            foreach (var p in partials)
+            {
+                if (!p.success)
+                {
+                    merged.success = false;
+                    merged.error = (merged.error != null ? merged.error + "; " : "") + p.error;
+                }
+
+                foreach (var asm in p.assemblies)
+                {
+                    merged.assemblies.Add(asm);
+                    merged.total_test_count += asm.test_count;
+                }
+            }
+
+            return merged;
+        }
+
+        /// <summary>
+        /// 遍历 ITestAdaptor 树，构建 ScanTestsResult。
+        /// 使用 assemblyName / categoryName 做客户端侧过滤（RetrieveTestList 不支持 Filter）。
+        /// </summary>
+        private static ScanTestsResult WalkTestTree(ITestAdaptor root, string? assemblyName, string? categoryName, string testModeLabel)
+        {
+            var result = new ScanTestsResult();
+            if (!root.HasChildren) return result;
+
+            foreach (var child in root.Children)
+            {
+                // 第一层子节点 → 程序集（IsSuite 为 true，包含子节点）
+                if (child.IsSuite && child.HasChildren)
+                {
+                    // 客户端侧过滤：程序集名称（去掉 .dll 后缀比较）
+                    if (assemblyName != null)
+                    {
+                        var nodeName = StripDllSuffix(child.Name);
+                        if (!string.Equals(nodeName, assemblyName, StringComparison.OrdinalIgnoreCase))
+                            continue;
+                    }
+
+                    var asmInfo = WalkAssembly(child, categoryName, testModeLabel);
+                    if (asmInfo.test_count > 0 || asmInfo.fixtures.Count > 0)
+                    {
+                        result.assemblies.Add(asmInfo);
+                        result.total_test_count += asmInfo.test_count;
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 剥掉程序集节点名的 .dll 后缀（如 "UnityMcp.Runtime.Tests.dll" → "UnityMcp.Runtime.Tests"）
+        /// </summary>
+        private static string StripDllSuffix(string name)
+        {
+            if (name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
+                return name.Substring(0, name.Length - 4);
+            return name;
+        }
+
+        private static ScanTestsAssemblyInfo WalkAssembly(ITestAdaptor assembly, string? categoryName, string testModeLabel)
+        {
+            var info = new ScanTestsAssemblyInfo
+            {
+                name = StripDllSuffix(assembly.Name),
+                test_mode = testModeLabel,
+            };
+
+            if (assembly.HasChildren)
+            {
+                foreach (var child in assembly.Children)
+                {
+                    if (child.IsSuite && child.HasChildren)
+                    {
+                        WalkSuiteForFixtures(child, categoryName, info.fixtures);
+                    }
+                }
+            }
+
+            info.test_count = info.fixtures.Sum(f => f.test_count);
+            return info;
+        }
+
+        /// <summary>
+        /// 递归下钻命名空间 suite 层，找到真正的 fixture。
+        /// 判定逻辑：如果某个 suite 节点的 children 中包含非 suite 叶子（IsSuite=false），
+        /// 则该节点是 fixture；否则是命名空间，继续向子节点递归。
+        /// </summary>
+        private static void WalkSuiteForFixtures(ITestAdaptor suite, string? categoryName, List<ScanTestsFixtureInfo> fixtures)
+        {
+            if (!suite.HasChildren) return;
+
+            // 检查是否包含非 suite 的叶子节点 → 这是 fixture
+            bool hasNonSuiteChild = suite.Children.Any(c => !c.IsSuite);
+
+            if (hasNonSuiteChild)
+            {
+                // Category 过滤
+                if (categoryName != null)
+                {
+                    var cats = suite.Categories ?? Array.Empty<string>();
+                    if (!cats.Any(c => string.Equals(c, categoryName, StringComparison.OrdinalIgnoreCase)))
+                        return;
+                }
+
+                fixtures.Add(WalkFixture(suite));
+            }
+            else
+            {
+                // 纯命名空间层 → 继续下钻
+                foreach (var child in suite.Children)
+                {
+                    if (child.IsSuite && child.HasChildren)
+                    {
+                        WalkSuiteForFixtures(child, categoryName, fixtures);
+                    }
+                }
+            }
+        }
+
+        private static ScanTestsFixtureInfo WalkFixture(ITestAdaptor fixture)
+        {
+            var info = new ScanTestsFixtureInfo
+            {
+                name = fixture.Name,
+                full_name = fixture.FullName ?? fixture.Name,
+                test_count = fixture.TestCaseCount,
+                categories = (fixture.Categories ?? Array.Empty<string>()).ToList(),
+            };
+
+            if (fixture.HasChildren)
+            {
+                foreach (var child in fixture.Children)
+                {
+                    // 叶子节点 → 测试用例
+                    if (!child.IsSuite && !child.HasChildren)
+                    {
+                        info.tests.Add(new ScanTestsTestInfo
+                        {
+                            name = child.Name,
+                            full_name = child.FullName ?? child.Name,
+                            categories = (child.Categories ?? Array.Empty<string>()).ToList(),
+                        });
+                    }
+                    // 参数化测试的中间节点（有子节点但不是 suite）
+                    else if (!child.IsSuite && child.HasChildren)
+                    {
+                        WalkParameterizedTest(child, info.tests);
+                    }
+                }
+            }
+
+            return info;
+        }
+
+        /// <summary>
+        /// 处理参数化测试（TestCase/TestCaseSource）的中间节点
+        /// </summary>
+        private static void WalkParameterizedTest(ITestAdaptor node, List<ScanTestsTestInfo> tests)
+        {
+            if (!node.HasChildren) return;
+
+            foreach (var child in node.Children)
+            {
+                if (!child.IsSuite)
+                {
+                    tests.Add(new ScanTestsTestInfo
+                    {
+                        name = child.Name,
+                        full_name = child.FullName ?? child.Name,
+                        categories = (child.Categories ?? Array.Empty<string>()).ToList(),
+                    });
+                }
+            }
+        }
+
+        // ──────────────────────────────────────────────
+        // run_tests
+        // ──────────────────────────────────────────────
+
+        /// <summary>
+        /// 运行 EditMode 测试。立即返回 stub（含 timestamp），
+        /// 实际测试通过 EditorApplication.delayCall 异步启动，
+        /// 完成后通过 Debug.Log 输出 marker JSON。
+        /// Agent 使用 get_logs --since &lt;timestamp&gt; --filter "run_tests finished" 轮询结果。
+        /// </summary>
+        public static RunTestsResult RunTests(string? parametersJson)
+        {
+            // 解析参数
+            string testMode = "edit";
+            string? assemblyName = null;
+            string? fixtureName = null;
+            string? testName = null;
+            string? categoryName = null;
+
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                var parsed = JsonConvert.DeserializeObject<RunTestsParams>(parametersJson!);
+                if (parsed != null)
+                {
+                    testMode = (parsed.test_mode ?? "edit").ToLowerInvariant();
+                    assemblyName = parsed.assembly_name;
+                    fixtureName = parsed.fixture_name;
+                    testName = parsed.test_name;
+                    categoryName = parsed.category_name;
+                }
+            }
+
+            // PlayMode 暂不支持
+            if (testMode != "edit")
+            {
+                return new RunTestsResult
+                {
+                    success = false,
+                    status = "error",
+                    timestamp = "",
+                    message = "PlayMode test support is not yet implemented. Only test_mode=\"edit\" is currently supported.",
+                };
+            }
+
+            // 构建 Filter（供 delayCall 使用）
+            var filter = new Filter
+            {
+                testMode = TestMode.EditMode,
+                assemblyNames = assemblyName != null ? new[] { assemblyName } : null,
+                testNames = testName != null ? new[] { testName } : null,
+                categoryNames = categoryName != null ? new[] { categoryName } : null,
+                groupNames = fixtureName != null ? new[] { $"^{Regex.Escape(fixtureName)}\\..*" } : null,
+            };
+
+            var timestamp = DateTime.Now.ToString("o");
+
+            // 延迟到下一帧异步执行，确保 stub 响应先发回客户端
+            EditorApplication.delayCall += () =>
+            {
+                var sw = System.Diagnostics.Stopwatch.StartNew();
+                var api = CreateApi();
+
+                var callbacks = new RunTestsCallbacks(api, (resultData) =>
+                {
+                    resultData.duration_ms = sw.Elapsed.TotalMilliseconds;
+                    var resultJson = JsonConvert.SerializeObject(resultData);
+                    Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
+                });
+
+                try
+                {
+                    api.RegisterCallbacks(callbacks);
+                    api.Execute(new ExecutionSettings(filter));
+                }
+                catch (Exception ex)
+                {
+                    // 出错时也输出 marker，让 Agent 能检测到
+                    var errorResult = new TestRunResultData
+                    {
+                        passed = 0,
+                        failed = 1,
+                        skipped = 0,
+                        total = 0,
+                        duration_ms = sw.Elapsed.TotalMilliseconds,
+                        failures = new List<TestFailureData>
+                        {
+                            new() { name = "<internal>", message = $"Test run failed to start: {ex.Message}", stack_trace = ex.StackTrace ?? "" },
+                        },
+                    };
+                    var resultJson = JsonConvert.SerializeObject(errorResult);
+                    Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
+                }
+            };
+
+            return new RunTestsResult
+            {
+                success = true,
+                status = "started",
+                timestamp = timestamp,
+                message = $"Test run started (EditMode). Use get_logs --since \"{timestamp}\" --filter \"{RunTestsMarker}\" to retrieve results when complete.",
+            };
+        }
+
+        // ──────────────────────────────────────────────
+        // ICallbacks 实现（inner class）
+        // ──────────────────────────────────────────────
+
+        /// <summary>
+        /// TestRunnerApi 回调适配器 — 在 RunFinished 时收集结果并通过 Action 通知
+        /// </summary>
+        private class RunTestsCallbacks : ICallbacks
+        {
+            private readonly TestRunnerApi _api;
+            private readonly Action<TestRunResultData> _onFinished;
+
+            public RunTestsCallbacks(TestRunnerApi api, Action<TestRunResultData> onFinished)
+            {
+                _api = api;
+                _onFinished = onFinished;
+            }
+
+            public void RunStarted(ITestAdaptor testsToRun) { }
+
+            public void RunFinished(ITestResultAdaptor result)
+            {
+                try
+                {
+                    _api.UnregisterCallbacks(this);
+                }
+                catch
+                {
+                    // 忽略注销失败
+                }
+
+                var data = WalkResultTree(result);
+                if (data.failures == null)
+                    data.failures = new List<TestFailureData>();
+
+                _onFinished(data);
+            }
+
+            public void TestStarted(ITestAdaptor test) { }
+
+            public void TestFinished(ITestResultAdaptor result)
+            {
+                // 每个测试完成时不做处理，在 RunFinished 中统一汇总
+            }
+        }
+
+        /// <summary>
+        /// 递归遍历 ITestResultAdaptor 树，收集测试运行结果
+        /// </summary>
+        private static TestRunResultData WalkResultTree(ITestResultAdaptor root)
+        {
+            var data = new TestRunResultData
+            {
+                passed = root.PassCount,
+                failed = root.FailCount,
+                skipped = root.SkipCount > 0 ? root.SkipCount : (root.InconclusiveCount > 0 ? root.InconclusiveCount : 0),
+                total = root.AssertCount > 0 ? root.AssertCount : (root.PassCount + root.FailCount + root.SkipCount + root.InconclusiveCount),
+                failures = CollectFailures(root),
+            };
+
+            return data;
+        }
+
+        private static List<TestFailureData> CollectFailures(ITestResultAdaptor node)
+        {
+            var failures = new List<TestFailureData>();
+
+            void Recurse(ITestResultAdaptor n)
+            {
+                if (!n.HasChildren)
+                {
+                    // 叶子节点：检查是否失败
+                    if (string.Equals(n.ResultState, "Failed", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n.ResultState, "Error", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n.ResultState, "Inconclusive", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n.ResultState, "Failure", StringComparison.OrdinalIgnoreCase))
+                    {
+                        failures.Add(new TestFailureData
+                        {
+                            name = n.FullName ?? n.Name,
+                            message = n.Message ?? "(no message)",
+                            stack_trace = n.StackTrace ?? "",
+                        });
+                    }
+                    return;
+                }
+
+                foreach (var child in n.Children)
+                {
+                    Recurse(child);
+                }
+            }
+
+            Recurse(node);
+            return failures;
+        }
+    }
+
+    // ──────────────────────────────────────────────
+    // Unity 侧参数 / 结果模型（Newtonsoft + [Serializable]）
+    // ──────────────────────────────────────────────
+
+    #region Parameter Classes
+
+    [Serializable]
+    public class ScanTestsParams
+    {
+        public string? test_mode = "edit";
+        public string? assembly_name = null;
+        public string? category_name = null;
+    }
+
+    [Serializable]
+    public class RunTestsParams
+    {
+        public string? test_mode = "edit";
+        public string? assembly_name = null;
+        public string? fixture_name = null;
+        public string? test_name = null;
+        public string? category_name = null;
+    }
+
+    #endregion
+
+    #region Result Classes (scan_test)
+
+    /// <summary>
+    /// scan_test 即时响应（stub）—— 扫描通过 RetrieveTestList 帧驱动异步执行，结果打在 marker log 中
+    /// </summary>
+    [Serializable]
+    public class ScanTestsStartedResult
+    {
+        public bool success;
+        public string status = "";
+        public string timestamp = "";
+        public string message = "";
+    }
+
+    [Serializable]
+    public class ScanTestsResult
+    {
+        public bool success = false;
+        public string? error = null;
+        public List<ScanTestsAssemblyInfo> assemblies = new();
+        public int total_test_count = 0;
+    }
+
+    [Serializable]
+    public class ScanTestsAssemblyInfo
+    {
+        public string name = "";
+        public string test_mode = "";
+        public int test_count = 0;
+        public List<ScanTestsFixtureInfo> fixtures = new();
+    }
+
+    [Serializable]
+    public class ScanTestsFixtureInfo
+    {
+        public string name = "";
+        public string full_name = "";
+        public int test_count = 0;
+        public List<string> categories = new();
+        public List<ScanTestsTestInfo> tests = new();
+    }
+
+    [Serializable]
+    public class ScanTestsTestInfo
+    {
+        public string name = "";
+        public string full_name = "";
+        public List<string> categories = new();
+    }
+
+    #endregion
+
+    #region Result Classes (run_tests)
+
+    /// <summary>
+    /// run_tests 即时响应（stub）
+    /// </summary>
+    [Serializable]
+    public class RunTestsResult
+    {
+        public bool success;
+        public string status = "";
+        public string timestamp = "";
+        public string message = "";
+    }
+
+    /// <summary>
+    /// 测试运行结果数据，嵌入 marker log JSON 中
+    /// </summary>
+    public class TestRunResultData
+    {
+        public int passed;
+        public int failed;
+        public int skipped;
+        public int total;
+        public double duration_ms;
+        public List<TestFailureData>? failures;
+    }
+
+    [Serializable]
+    public class TestFailureData
+    {
+        public string name = "";
+        public string message = "";
+        public string stack_trace = "";
+    }
+
+    #endregion
+}

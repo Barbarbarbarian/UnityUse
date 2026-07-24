@@ -182,6 +182,9 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `get_logs` | 获取 Console 日志（Runtime: 环形缓冲区 + log_file_path） | ✓ | ✓ |
 | `capture_screenshot` | 截取视图（Runtime: ScreenCapture.CaptureScreenshot） | ✓ | ✓ |
 | `list_addons` | 列出可用的 Addon 脚本 | ✓ | - |
+| `refresh_assets` | 强制刷新资产数据库，触发脚本编译 | ✓ | - |
+| `scan_test` | 扫描 NUnit 测试（异步 stub + marker log 轮询） | ✓ | - |
+| `run_tests` | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） | ✓ | - |
 | `debug_start/step/continue/stop` | 脚本调试器 | ✓ | - |
 
 详见 [Tools.md](Tools.md)，脚本语法详见 [ScriptLanguage.md](ScriptLanguage.md)。

@@ -138,6 +138,10 @@ namespace UnityUse.Editor
             // Addon 列表（扫描工程内 .ucmd 插件）
             _commandHandler.RegisterCommand("list_addons", AddonCommands.HandleListAddons);
 
+            // 测试命令
+            _commandHandler.RegisterCommand("scan_test", TestCommands.ScanTests);
+            _commandHandler.RegisterCommand("run_tests", TestCommands.RunTests);
+
             // Addon 列表命令由 Runtime.AddonCommands 提供（扫描 Assets/+Packages/）
         }
 

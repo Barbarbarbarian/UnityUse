@@ -45,6 +45,11 @@ cd UnityUseCli && dotnet run -- scan
 # Runs all UnityMcp.Runtime.Tests [Test]s synchronously in EditMode and returns
 # "finished passed=N failed=M" (+ failure list). PlayMode via TestRunnerApi is
 # deliberately avoided — its callbacks do not survive the play-mode domain reload.
+#
+# For user project tests, use the scan_test / run_tests tools instead:
+#   scan_test  → stub + get_logs polling (scan_test finished marker)
+#   run_tests  → stub + get_logs polling (run_tests finished marker)
+# These use Unity's TestRunnerApi and support EditMode only (same domain-reload limitation).
 
 # Verify UCMD parser changes (ANTLR vs legacy differential):
 cd tools/UcmdHarness && dotnet run -- corpus   # must end with FAILED=0
@@ -170,8 +175,10 @@ Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata
 
 1. Create tool class in `UnityMcpServer/src/Tools/` with `[McpServerToolType]` and `[McpServerTool]` attributes
 2. Register corresponding command in `UnityUsePackage/Editor/UnityUseService.cs` (Editor) or `RuntimeCommands.cs` (Runtime) via `_commandHandler.RegisterCommand()`
-3. Implement command handler that returns serializable results
-4. Update `Docs/Tools.md`
+3. Implement command handler in `UnityUsePackage/Editor/Commands/` (e.g., `TestCommands.cs`) that returns serializable results
+4. Add shared models in `UnityUseCore/src/Models/` if needed
+5. Add CLI command in `UnityUseCli/src/Commands/` and register in `Program.cs`
+6. Update `Docs/Tools.md` and `Docs/ARCHITECTURE.md`
 
 ## Shared Components (UnityUseCore)
 
@@ -187,7 +194,7 @@ When modifying shared components, ensure both MCP Server and CLI continue to wor
 UnityUseCli provides a stateless command-line interface for controlling Unity:
 
 - **Configuration**: Uses `.unityuse/connection` file for persistent connection settings
-- **Commands**: Mirrors MCP tools (`list_hierarchy`, `get_object`, `execute_script`, `find_references`, etc.)
+- **Commands**: Mirrors MCP tools (`list_hierarchy`, `get_object`, `execute_script`, `find_references`, `scan_test`, `run_tests`, etc.)
 - **Auto-connection**: Detects Editor (Named Pipe) vs Player (TCP) automatically
 
 CLI commands should maintain parity with MCP tools where applicable.

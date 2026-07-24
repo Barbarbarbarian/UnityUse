@@ -143,6 +143,8 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex]` | Get Unity Console logs (Runtime: ring buffer) |
 | `capture_screenshot [--view=game] [--output=PATH]` | Capture screenshot |
 | `list_addons [dir]` | List available Addon scripts |
+| `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
+| `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME]` | Run NUnit tests (async stub + get_logs polling, EditMode only) |
 
 ## Script Language Essentials
 

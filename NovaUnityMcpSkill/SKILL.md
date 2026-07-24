@@ -88,6 +88,36 @@ execute_script(
 )
 ```
 
+### 5. 运行测试
+
+发现和运行项目中的 NUnit 测试。两者都是异步的，先返回 stub（含 timestamp），再通过 `get_logs` 轮询 marker 获取结果：
+
+```
+// 扫描所有 EditMode 测试（返回程序集→夹具→用例树）
+scan_test()
+
+// 扫描所有模式（EditMode + PlayMode）
+scan_test(test_mode: "both")
+
+// 只扫描指定程序集
+scan_test(assembly_name: "MyGame.Tests")
+
+// 运行所有 EditMode 测试
+run_tests()
+
+// 运行指定夹具（使用 scan_test 返回的 full_name）
+run_tests(fixture_name: "MyGame.PlayerTests")
+
+// 运行单个用例
+run_tests(test_name: "MyGame.PlayerTests.TakeDamage_ReducesHealth")
+
+// 轮询结果（用 stub 中的 timestamp）
+get_logs(since: "<timestamp>", filter: "scan_test finished")   // 扫描结果
+get_logs(since: "<timestamp>", filter: "run_tests finished")   // 运行结果
+```
+
+> **注意**：`run_tests` 仅支持 EditMode（PlayMode 域重载导致 TestRunnerApi 回调丢失）。
+
 ## 脚本语言要点
 
 UCMD 脚本是 C# 的简化子集，支持：

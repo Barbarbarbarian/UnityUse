@@ -21,6 +21,9 @@
   - [capture_screenshot](#capture_screenshot)
 - [日志](#日志)
   - [get_logs](#get_logs)
+- [测试](#测试)
+  - [scan_test](#scan_test)
+  - [run_tests](#run_tests)
 - [脚本执行](#脚本执行)
   - [execute_script](#execute_script)
   - [list_addons](#list_addons)
@@ -542,6 +545,148 @@ get_logs(count: 20, level: "warning")
 get_logs(filter: "NullReference")
 // 组合使用：过滤错误中包含 asset 的日志
 get_logs(level: "error", filter: "asset")
+```
+
+---
+
+## 测试
+
+`scan_test` 和 `run_tests` 用于发现和运行用户项目中的 NUnit 测试。两者都采用**异步 stub + marker log 轮询**模式：命令立即返回 stub（含 `timestamp`），实际操作在后台执行，完成后通过 `Debug.Log` 输出 marker JSON，Agent 用 `get_logs --since <timestamp> --filter` 轮询获取结果。
+
+> **注意**：`run_tests` 当前仅支持 EditMode。PlayMode 因 Unity 域重载导致 TestRunnerApi 回调丢失，暂未支持。`scan_test` 可以通过 `test_mode: "play"` 或 `"both"` 扫描 PlayMode 测试元数据（不需要进入 Play 模式）。
+
+### scan_test
+
+扫描项目中的 NUnit 测试，返回程序集→夹具→用例的结构化树。
+
+> **可用模式**：Editor ✅ | Runtime ❌ — Runtime Player 无 `UnityEditor.TestRunner.dll`。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `test_mode` | string | 否 | 扫描模式：`edit`（默认）、`play`、`both`。`both` 会合并两种模式的结果 |
+| `assembly_name` | string | 否 | 程序集名过滤（如 `MyGame.Tests`，不含 `.dll` 后缀） |
+| `category_name` | string | 否 | NUnit `[Category]` 过滤 |
+
+#### 即时响应（stub）
+
+```json
+{
+  "success": true,
+  "status": "started",
+  "timestamp": "2026-07-24T10:30:00.1234567+08:00",
+  "message": "Test scan started (mode: edit). Use get_logs --since \"...\" --filter \"scan_test finished\" to retrieve results when complete."
+}
+```
+
+#### 轮询结果（marker log 内容）
+
+```json
+{
+  "success": true,
+  "assemblies": [
+    {
+      "name": "MyGame.Tests",
+      "test_mode": "edit",
+      "test_count": 42,
+      "fixtures": [
+        {
+          "name": "PlayerTests",
+          "full_name": "MyGame.PlayerTests",
+          "test_count": 5,
+          "categories": ["Unit"],
+          "tests": [
+            {
+              "name": "Move_Forward",
+              "full_name": "MyGame.PlayerTests.Move_Forward",
+              "categories": ["Unit"]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "total_test_count": 42
+}
+```
+
+> **提示**：结果中的 `full_name` 可直接作为 `run_tests` 的 `test_name` 或 `fixture_name` 参数。
+
+#### 示例
+
+```
+// 扫描所有 EditMode 测试
+scan_test
+// 只扫描指定程序集
+scan_test(assembly_name: "MyGame.Tests")
+// 扫描所有模式（EditMode + PlayMode）
+scan_test(test_mode: "both")
+// 轮询结果
+get_logs(since: "<timestamp>", filter: "scan_test finished")
+```
+
+### run_tests
+
+运行 EditMode NUnit 测试。PlayMode 执行暂不支持（传 `test_mode: "play"` 会返回错误）。
+
+> **可用模式**：Editor ✅ | Runtime ❌ — Runtime Player 无 `UnityEditor.TestRunner.dll`。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `test_mode` | string | 否 | 测试模式。当前仅支持 `edit`（默认）。`play` 暂不支持 |
+| `assembly_name` | string | 否 | 程序集名过滤 |
+| `fixture_name` | string | 否 | 夹具全限定名过滤（如 `MyGame.PlayerTests`） |
+| `test_name` | string | 否 | 用例全限定名过滤 |
+| `category_name` | string | 否 | NUnit `[Category]` 过滤 |
+
+#### 即时响应（stub）
+
+```json
+{
+  "success": true,
+  "status": "started",
+  "timestamp": "2026-07-24T10:30:00.1234567+08:00",
+  "message": "Test run started (EditMode). Use get_logs --since \"...\" --filter \"run_tests finished\" to retrieve results when complete."
+}
+```
+
+#### 轮询结果（marker log 内容）
+
+```json
+{
+  "passed": 40,
+  "failed": 2,
+  "skipped": 0,
+  "total": 42,
+  "duration_ms": 3200.0,
+  "failures": [
+    {
+      "name": "MyGame.PlayerTests.TakeDamage_ReducesHealth",
+      "message": "Expected 50 but got 40",
+      "stack_trace": "at MyGame.PlayerTests.TakeDamage_ReducesHealth() in Assets/Tests/PlayerTests.cs:line 42"
+    }
+  ]
+}
+```
+
+#### 示例
+
+```
+// 运行所有 EditMode 测试
+run_tests
+// 运行指定程序集
+run_tests(assembly_name: "MyGame.Tests")
+// 运行指定夹具
+run_tests(fixture_name: "MyGame.PlayerTests")
+// 运行单个用例
+run_tests(test_name: "MyGame.PlayerTests.TakeDamage_ReducesHealth")
+// 按 Category 过滤
+run_tests(category_name: "Unit")
+// 轮询结果
+get_logs(since: "<timestamp>", filter: "run_tests finished")
 ```
 
 ---

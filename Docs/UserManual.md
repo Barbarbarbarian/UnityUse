@@ -298,6 +298,31 @@ UnityUse execute_script temp.ucmd --delete-on-success
 UnityUse execute_script create.ucmd --args '{"name": "Cube"}'  # Windows 用户见下方说明
 ```
 
+### 测试
+
+| 命令 | 说明 |
+|------|------|
+| `scan_test` | 扫描 NUnit 测试（异步 stub + marker log 轮询） |
+| `run_tests` | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） |
+
+```bash
+# 扫描所有 EditMode 测试
+UnityUse scan_test
+# 扫描所有模式（EditMode + PlayMode）
+UnityUse scan_test --test-mode=both
+# 只扫描指定程序集
+UnityUse scan_test --assembly=MyGame.Tests
+
+# 运行所有 EditMode 测试
+UnityUse run_tests
+# 运行指定夹具
+UnityUse run_tests --fixture=MyGame.PlayerTests
+# 运行单个用例
+UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
+```
+
+> **注意**：`scan_test` 和 `run_tests` 都立即返回 stub（含 timestamp），实际结果通过 `get_logs --since <timestamp> --filter` 轮询。详见 [Tools.md](Tools.md#测试)。
+
 ---
 
 ## 脚本编写

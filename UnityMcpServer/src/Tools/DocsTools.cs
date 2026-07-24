@@ -68,6 +68,31 @@ get_logs()  // 查看最近日志
 get_logs(level: ""error"")  // 只看错误
 ```
 
+### 8. 运行测试
+修改代码后，用 `scan_test` 发现相关测试，再用 `run_tests` 验证：
+```
+// 扫描所有 EditMode 测试（返回程序集→夹具→用例树）
+scan_test()
+
+// 扫描所有模式（EditMode + PlayMode 元数据）
+scan_test(test_mode: ""both"")
+
+// 运行所有 EditMode 测试
+run_tests()
+
+// 运行指定夹具（使用 scan_test 返回的 full_name）
+run_tests(fixture_name: ""MyGame.PlayerTests"")
+
+// 运行单个用例
+run_tests(test_name: ""MyGame.PlayerTests.TakeDamage_ReducesHealth"")
+
+// 轮询结果（用 stub 返回的 timestamp）
+get_logs(since: ""<timestamp>"", filter: ""scan_test finished"")   // 扫描结果
+get_logs(since: ""<timestamp>"", filter: ""run_tests finished"")   // 运行结果
+```
+
+> **注意**：`scan_test` 和 `run_tests` 都是异步的——立即返回 stub（含 timestamp），实际结果通过标记日志输出，需用 `get_logs` 轮询。`run_tests` 仅支持 EditMode（PlayMode 域重载导致回调丢失）。
+
 ---
 
 ## 典型工作流程
@@ -94,6 +119,15 @@ get_logs(level: ""error"")  // 只看错误
 1. 编写临时脚本到 Temp/temp.ucmd
 2. execute_script(script_path: ""Temp/temp.ucmd"", delete_on_success: true)
 3. 脚本执行成功后自动删除
+```
+
+### 测试驱动工作流
+修改代码后验证：
+```
+1. scan_test() → 获取 stub timestamp，轮询 get_logs 获取测试树
+2. 在测试树中找到与修改相关的 fixture 或 test case
+3. run_tests(fixture_name: ""...""}) → 获取 stub timestamp，轮询 get_logs 获取运行结果
+4. 检查 passed/failed，有失败则根据 message + stack_trace 定位问题
 ```
 
 ---
@@ -211,6 +245,29 @@ pair(pipe_name: ""unity_use_newprojectname"")
 - 类名缺少 using 或未使用完全限定名 → 用 `findType(""X"")` 查全名，`canResolveType(""X"")` 检查沙箱能否解析
 - 使用了 `Process.*` 等禁止的 API
 - 使用了不支持的语言特性（Lambda、try-catch、switch、lock 等），详见 `script_ref(section: ""safety"")`
+
+### 测试扫描/运行无结果
+
+**症状**：`scan_test` 返回空列表或 `run_tests` 的 marker log 中 `total: 0`
+
+**排查步骤**：
+1. 确认项目中安装了 Unity Test Framework 包（`com.unity.test-framework`）
+2. 确认测试程序集的 `asmdef` 包含 `UNITY_INCLUDE_TESTS` define constraint
+3. `scan_test(test_mode: ""both"")` 尝试两种模式——Runtime 测试程序集（`includePlatforms: []`）属于 PlayMode，默认 `test_mode: ""edit""` 扫不到
+4. `scan_test(assembly_name: ""...""}` 时确认程序集名不含 `.dll` 后缀
+
+### 测试 marker log 一直不出现
+
+**症状**：轮询 `get_logs` 很久都找不到 `scan_test finished` 或 `run_tests finished` marker
+
+**原因**：
+- `scan_test`：`RetrieveTestList` 是帧驱动异步的，如果回调注册后 Unity 主线程被长时间阻塞（编译、大场景加载），回调会延迟
+- `run_tests`：测试运行本身耗时较长；如果测试死循环或阻塞主线程，marker 永远不会出现
+
+**解决方案**：
+- 等待 `refresh_assets` 编译完成后再执行测试
+- 检查 `get_logs(level: ""error"")` 是否有测试框架异常
+- 如果超时，在 Unity Editor 中手动打开 Test Runner 窗口检查测试状态
 
 ### Unity 连接管道断开
 
