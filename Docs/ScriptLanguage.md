@@ -100,10 +100,36 @@ Transform playerTransform = player.transform;
 | 整数 | `42`, `0`, `-10` |
 | 浮点数 | `3.14`, `2.5f`, `1e10` |
 | 字符串 | `"hello"`, `"world\n"` |
+| 字符 | `'a'`, `'\n'`（char 字面量） |
 | 布尔 | `true`, `false` |
 | 空值 | `null` |
 | 数组 | `new[] { 1, 2, 3 }`, `new Vector3[] { ... }` |
 | 匿名对象 | `new { name = "Player", hp = 100 }` |
+
+### 字符串插值
+
+支持 C# 风格的插值字符串，洞内可以是任意表达式：
+
+```csharp
+var name = "Cube";
+var x = 3.14159;
+Debug.Log($"created {name} at {x}");        // created Cube at 3.14159
+
+// 格式说明符（脱糖为 string.Format）
+Debug.Log($"x={x:F2}");                     // x=3.14
+Debug.Log($"hex={255:X2}");                 // hex=FF
+
+// 对齐（正数右对齐，负数左对齐）
+Debug.Log($"[{x,10:F1}]");                  // [       3.1]
+
+// 字面花括号：'{{' 转义为 '{'
+Debug.Log($"{{{name}}}");                   // {Cube}
+```
+
+与 C# 的两点差异（与旧解析器行为保持一致）：
+
+- 插值文本中的转义只处理 `\"`，`\n` 等保持字面两个字符（需要换行请用 `"\n"` 字符串拼接）
+- 单个 `}` 直接是字面量，没有 `}}` 转义（`$"{{{x}}}"` 输出 `{值}}`）
 
 ### 数组
 

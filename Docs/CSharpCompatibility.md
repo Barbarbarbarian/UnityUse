@@ -522,3 +522,18 @@ var name = player?.name ?? "Unnamed";
 var comp = obj?.GetComponent<Rigidbody>();
 x ??= CalculateDefault();
 ```
+
+## 14. 字符串插值的转义差异（行为差异）
+
+UCMD 支持 C# 风格插值字符串，包括格式说明符（`{x:F2}`）和对齐（`{x,5}`，脱糖为 `string.Format`），但转义规则与 C# 有两点差异（与旧手写解析器行为保持一致，避免改变现有脚本的输出）：
+
+1. **插值文本只处理 `\"` 转义**。`\n`、`\t` 等在插值文本中保持字面两个字符，不会像 C# 那样变成控制字符：
+   ```ucmd
+   Debug.Log($"line1\nline2");   // 输出 line1\nline2（C# 会输出两行）
+   // 需要换行时：Debug.Log("line1\n" + $"line2 {x}");
+   ```
+
+2. **单个 `}` 就是字面量，没有 `}}` 转义**。`{{` 转义为 `{`（与 C# 一致），但 `}` 不需要也不能用 `}}` 转义：
+   ```ucmd
+   Debug.Log($"{{{x}}}");   // 输出 {值}}（C# 输出 {值}）
+   ```
