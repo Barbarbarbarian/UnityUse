@@ -5,6 +5,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using UnityEngine;
 using UnityEditor;
+using UnityEditor.Compilation;
 using UnityUse.Runtime.Models;
 using UnityUse.Runtime.Utils;
 
@@ -15,6 +16,34 @@ namespace UnityUse.Editor.Commands
     /// </summary>
     public static class SceneCommands
     {
+        /// <summary>
+        /// refresh_assets 的刷新请求标志。
+        /// 命令处理只设此 flag，真正的 AssetDatabase.Refresh 由 EditorApplication.update 回调执行。
+        /// 不能用 EditorApplication.delayCall：它依赖 Inspector 更新，窗口失焦时可能不触发（薛定谔 bug）。
+        /// update 是主循环 tick，即使窗口在后台也持续触发，更可靠。
+        /// </summary>
+        private static bool _refreshRequested;
+
+        static SceneCommands()
+        {
+            EditorApplication.update += HandleRefreshRequest;
+        }
+
+        private static void HandleRefreshRequest()
+        {
+            if (!_refreshRequested) return;
+            // 等待 Unity 空闲（非编译、非导入）再刷新，避免与进行中的导入冲突
+            if (EditorApplication.isCompiling) return;
+            if (EditorApplication.isUpdating) return;
+
+            _refreshRequested = false;
+            var stamp = DateTime.Now.ToString("o");
+            Debug.Log($"[UnityUse] ===== refresh_assets triggered @ {stamp} =====");
+            AssetDatabase.Refresh();
+            // 兜底：即使 Refresh 未触发编译（无文件变化的边缘情况），显式请求一次脚本编译
+            CompilationPipeline.RequestScriptCompilation();
+        }
+
         /// <summary>
         /// 列举场景层级
         /// </summary>
@@ -616,8 +645,9 @@ namespace UnityUse.Editor.Commands
 
         /// <summary>
         /// 强制刷新资产数据库，触发 Unity 重新编译脚本。
-        /// Play 模式下自动停止。通过 delayCall 异步触发，立即返回避免阻塞管道通信。
-        /// 响应中的 timestamp（t0）早于 delayCall 中 marker 日志的时间戳（t1），两者恒满足 t0 &lt; t1，
+        /// Play 模式下自动停止。通过设置 flag + EditorApplication.update 异步触发，立即返回避免阻塞管道通信。
+        /// 不用 EditorApplication.delayCall（窗口失焦时可能不触发）；update 是主循环 tick，后台也持续运行。
+        /// 响应中的 timestamp（t0）早于 update 回调中 marker 日志的时间戳（t1），两者恒满足 t0 &lt; t1，
         /// agent 可用此 timestamp 作为 get_logs 的 since 参数，marker 日志一定被包含在结果中，
         /// 作为本次刷新后续编译报错的切分起点。
         /// </summary>
@@ -630,13 +660,8 @@ namespace UnityUse.Editor.Commands
                 stopped = true;
             }
 
-            EditorApplication.delayCall += () =>
-            {
-                // 紧贴 AssetDatabase.Refresh 之前打 marker 日志，精确标记刷新起点
-                var stamp = DateTime.Now.ToString("o");
-                Debug.Log($"[UnityUse] ===== refresh_assets triggered @ {stamp} =====");
-                AssetDatabase.Refresh();
-            };
+            // 只设 flag，真正的 Refresh 在 EditorApplication.update 回调里执行
+            _refreshRequested = true;
 
             var msg = stopped
                 ? "Play mode stopped. Refreshing in progress, that may take a while."
