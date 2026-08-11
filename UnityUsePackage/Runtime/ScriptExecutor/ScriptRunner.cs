@@ -94,14 +94,18 @@ namespace UnityUse.ScriptExecutor
 
         private static ScriptResult ExecuteInternal(string script, Dictionary<string, object> args, string contextObjectPath)
         {
-            ScriptResult result;
+            // 防御性初始化：旧版 Unity 编译器（C# 9）的确定性赋值分析无法推断
+            // "program == null 时 result 必已赋值" 的不变量，会报 CS0165；
+            // 正常执行路径（解析成功/失败/异常）总会覆盖此默认值。
+            ScriptResult result = ScriptResult.Fail(0, 0, "Unknown error");
 
             try
             {
                 // 注入参数（放在 try 内：注入失败时变成结构化脚本错误而非逃逸）
                 var (injectedScript, _) = ScriptParameterHelper.InjectParameters(script, args ?? new Dictionary<string, object>());
 
-                Ast.Program program;
+                // 默认 null（引用类型语义不变）；所有分支都会在解析后覆盖
+                Ast.Program program = null!;
 
                 if (ParserImplementation == UcmdParserImplementation.Antlr)
                 {
