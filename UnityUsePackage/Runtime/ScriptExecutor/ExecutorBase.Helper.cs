@@ -83,12 +83,37 @@ namespace UnityUse.ScriptExecutor
                         if (!memberSet)
                             memberSet = ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
 
-                        if (!memberSet &&
-                            ReflectionHelper.HasNonPublicMember(targetObj.GetType(), memberAccess.MemberName))
+                        if (!memberSet)
                         {
+                            var type = targetObj.GetType();
+
+                            // 非公共成员：提示用 PropUtils（原有逻辑）
+                            if (ReflectionHelper.HasNonPublicMember(type, memberAccess.MemberName))
+                            {
+                                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                                    $"Cannot access member '{memberAccess.MemberName}' on {type.Name}. " +
+                                    $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
+                            }
+
+                            // 公共成员：区分"不存在 / 只读 / 赋值失败"，绝不静默丢弃（此前赋值失败会被吞掉且脚本报成功）
+                            var prop = type.GetProperty(memberAccess.MemberName,
+                                BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+                            var field = type.GetField(memberAccess.MemberName,
+                                BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+
+                            if (prop == null && field == null)
+                            {
+                                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                                    $"Member '{memberAccess.MemberName}' not found on type '{type.Name}'");
+                            }
+                            if (prop != null && !prop.CanWrite)
+                            {
+                                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                                    $"Property '{memberAccess.MemberName}' on '{type.Name}' is read-only and cannot be assigned");
+                            }
                             throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
-                                $"Cannot access member '{memberAccess.MemberName}' on {targetObj.GetType().Name}. " +
-                                $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
+                                $"Failed to set member '{memberAccess.MemberName}' on '{type.Name}': value type incompatible with member type " +
+                                $"({value?.GetType().Name ?? "null"} → {(prop != null ? prop.PropertyType.Name : field?.FieldType.Name)}) or setter threw an exception");
                         }
                     }
                     else

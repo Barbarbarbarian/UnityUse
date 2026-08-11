@@ -94,11 +94,13 @@ namespace UnityUse.ScriptExecutor
 
         private static ScriptResult ExecuteInternal(string script, Dictionary<string, object> args, string contextObjectPath)
         {
-            // 注入参数
-            var (injectedScript, _) = ScriptParameterHelper.InjectParameters(script, args ?? new Dictionary<string, object>());
+            ScriptResult result;
 
             try
             {
+                // 注入参数（放在 try 内：注入失败时变成结构化脚本错误而非逃逸）
+                var (injectedScript, _) = ScriptParameterHelper.InjectParameters(script, args ?? new Dictionary<string, object>());
+
                 Ast.Program program;
 
                 if (ParserImplementation == UcmdParserImplementation.Antlr)
@@ -108,11 +110,14 @@ namespace UnityUse.ScriptExecutor
                     if (antlrErrors.Count > 0)
                     {
                         var firstError = antlrErrors[0];
-                        return ScriptResult.Fail(firstError.Line, firstError.Column,
+                        result = ScriptResult.Fail(firstError.Line, firstError.Column,
                             $"Parse error: {firstError.Message}");
+                        program = null!; // 解析失败，跳过执行
                     }
-
-                    program = antlrProgram!;
+                    else
+                    {
+                        program = antlrProgram!;
+                    }
                 }
                 else
                 {
@@ -125,33 +130,62 @@ namespace UnityUse.ScriptExecutor
                     if (parseResult.HasErrors)
                     {
                         var firstError = parseResult.Errors[0];
-                        return ScriptResult.Fail(firstError.line, firstError.column,
+                        result = ScriptResult.Fail(firstError.line, firstError.column,
                             $"Parse error: {firstError.message}");
+                        program = null!; // 解析失败，跳过执行
                     }
-
-                    program = parseResult.Program;
+                    else
+                    {
+                        program = parseResult.Program;
+                    }
                 }
 
-                // 安全检查
-                var safetyChecker = new SafetyChecker();
-                safetyChecker.Check(program);
+                // 解析失败（program 为 null）时跳过安全检查与执行，result 已置为 Fail
+                if (program != null)
+                {
+                    // 安全检查
+                    var safetyChecker = new SafetyChecker();
+                    safetyChecker.Check(program);
 
-                // 执行
-                var executor = new Executor();
-                return executor.Execute(program, injectedScript, contextObjectPath);
+                    // 执行
+                    var executor = new Executor();
+                    result = executor.Execute(program, injectedScript, contextObjectPath);
+                }
             }
             catch (ScriptParseException ex)
             {
-                return ScriptResult.Fail(ex.Line, ex.Column, $"Parse error: {ex.Message}");
+                result = ScriptResult.Fail(ex.Line, ex.Column, $"Parse error: {ex.Message}");
             }
             catch (ScriptSafetyException ex)
             {
-                return ScriptResult.Fail(ex.Line, ex.Column, $"Safety violation: {ex.Message}");
+                result = ScriptResult.Fail(ex.Line, ex.Column, $"Safety violation: {ex.Message}");
             }
             catch (Exception ex)
             {
-                return ScriptResult.Fail(0, 0, $"Error: {ex.Message}");
+                result = ScriptResult.Fail(0, 0, $"Error: {ex.Message}");
             }
+
+            // 失败时打到 Unity 日志（get_logs 只捕获 UnityEngine.Debug 输出）：
+            // 否则脚本解析/运行失败对 get_logs 完全静默，无法判断脚本是否执行、卡在哪一行。
+            LogFailureIfNeeded(result);
+
+            return result;
+        }
+
+        /// <summary>
+        /// 脚本失败时输出错误到 Unity 日志，使 get_logs 可见。
+        /// 不改变返回契约，UcmdBehaviour 等消费者不受影响。
+        /// </summary>
+        private static void LogFailureIfNeeded(ScriptResult result)
+        {
+            if (result == null || result.success || result.error == null) return;
+
+            var err = result.error;
+            var loc = err.line > 0 ? $" L{err.line}" : "";
+            var msg = $"[UCMD] Script failed{loc}: {err.message}";
+            if (!string.IsNullOrEmpty(err.stack_trace))
+                msg += $"\n{err.stack_trace}";
+            Debug.LogError(msg);
         }
     }
 }

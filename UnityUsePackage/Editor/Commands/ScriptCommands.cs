@@ -62,6 +62,7 @@ namespace UnityUse.ScriptExecutor
                 {
                     new ExecuteScriptError { message = "script_path is required" }
                 };
+                LogScriptFailure(result);
                 return result;
             }
 
@@ -79,13 +80,9 @@ namespace UnityUse.ScriptExecutor
                 {
                     new ExecuteScriptError { message = $"Failed to load script file: {ex.Message}" }
                 };
+                LogScriptFailure(result);
                 return result;
             }
-
-            // 注入参数变量（包含默认值处理）
-            int lineOffset;
-            (script, lineOffset) = InjectParameters(script, args ?? new Dictionary<string, object>());
-            result.line_offset = lineOffset;  // 记录行号偏移量供调用者使用
 
             // LLM 提示检查（检查常见错误模式）——无论成功/失败/语法错误都返回，
             // 语法错误时 LLM 最需要这些提示，因此必须在任何提前 return 之前填充
@@ -93,6 +90,12 @@ namespace UnityUse.ScriptExecutor
 
             try
             {
+                // 注入参数变量（包含默认值处理）。放在 try 内：注入失败时变成结构化脚本错误，
+                // 而不是逃逸成 CommandHandler 的泛化 "Handler error"。
+                int lineOffset;
+                (script, lineOffset) = InjectParameters(script, args ?? new Dictionary<string, object>());
+                result.line_offset = lineOffset;  // 记录行号偏移量供调用者使用
+
                 Program program;
 
                 if (ScriptRunner.ParserImplementation == ScriptRunner.UcmdParserImplementation.Antlr)
@@ -245,6 +248,13 @@ namespace UnityUse.ScriptExecutor
                     }
                 };
             }
+            finally
+            {
+                // 失败时把错误打到 Unity 日志（get_logs 只捕获 UnityEngine.Debug 输出）。
+                // 放在 finally 里：无论从哪个路径返回（解析失败提前 return / 异常 / 执行失败）都覆盖，
+                // 否则脚本解析/运行失败在 get_logs 里完全静默，用户无法区分"编译失败 / 脚本未加载 / 运行崩溃"。
+                LogScriptFailure(result);
+            }
 
             // 脚本执行失败时，将脚本复制到 Temp 目录
             if (!result.success && !string.IsNullOrEmpty(resolvedScriptPath) && File.Exists(resolvedScriptPath))
@@ -291,6 +301,26 @@ namespace UnityUse.ScriptExecutor
         #endregion
 
         #region File Loading
+
+        /// <summary>
+        /// 脚本失败时把错误输出到 Unity 日志（get_logs 只捕获 UnityEngine.Debug 输出）。
+        /// 否则脚本解析/运行失败在 get_logs 里完全静默，用户无法判断脚本是否执行、卡在哪一行。
+        /// </summary>
+        private static void LogScriptFailure(ExecuteScriptResult result)
+        {
+            if (result == null || result.success || result.errors == null || result.errors.Count == 0) return;
+
+            foreach (var err in result.errors)
+            {
+                var loc = err.line > 0 ? $" L{err.line}" : "";
+                var msg = $"[UCMD] Script failed{loc}: {err.message}";
+                if (!string.IsNullOrEmpty(err.stack_trace))
+                    msg += $"\n{err.stack_trace}";
+                if (!string.IsNullOrEmpty(err.variable_dump))
+                    msg += $"\n{err.variable_dump}";
+                Debug.LogError(msg);
+            }
+        }
 
         /// <summary>
         /// 将执行失败的脚本复制到 Temp 目录

@@ -891,7 +891,8 @@ namespace UnityUse.ScriptExecutor
             }
 
             throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
-                $"Member '{memberAccess.MemberName}' not found on type '{target.GetType().Name}'");
+                $"Member '{memberAccess.MemberName}' not found on type '{target.GetType().Name}'. " +
+                $"Tip: check the member name spelling; the member must be public. For private serialized fields use PropUtils.GetProperty.");
         }
 
         private object EvaluateMethodCall(MethodCallExpression methodCall)

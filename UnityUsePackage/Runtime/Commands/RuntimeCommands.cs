@@ -713,6 +713,8 @@ namespace UnityUse.Runtime
                         line = result.error.line,
                         column = result.error.column,
                         message = result.error.message,
+                        code = result.error.code,
+                        stack_trace = result.error.stack_trace,
                         variable_dump = result.error.variable_dump
                     }
                 } : null

@@ -379,7 +379,10 @@ namespace UnityUse.ScriptExecutor
 
                 if (method == null)
                 {
-                    throw new ScriptRuntimeException($"Method not found: {type.Name}.{methodName}({argCount} args)");
+                    throw new ScriptRuntimeException(
+                        $"Method not found: {type.Name}.{methodName}({argCount} args). " +
+                        $"Tip: check the method name spelling and argument count (the method must be public). " +
+                        $"List candidate methods via listTypesInAssembly / reflection or consult the type's API documentation.");
                 }
 
                 // 扩展方法：处理泛型
