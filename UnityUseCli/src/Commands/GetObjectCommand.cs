@@ -12,7 +12,7 @@ public class GetObjectCommand : UnityCommandBase
         name: "get_object",
         alias: "go",
         description: "Get detailed info for a GameObject (scene object or Prefab)",
-        usage: "get_object <path> [--id=N] [--asset=PATH]",
+        usage: "get_object <path> [--id=N] [--asset=PATH] [--include-prefab-info] [--include-prefab-overrides]",
         detailDescription: @"Get detailed information for a GameObject.
 
 Supports scene objects and Prefab assets. Returns the same GameObjectInfo structure for both.
@@ -21,6 +21,8 @@ Parameters:
 - path: Scene object path (optional if --id or --asset is specified)
 - --id: Unity InstanceId (optional)
 - --asset: Prefab asset path (optional)
+- --include-prefab-info: Fill prefab instance info (is_prefab_instance/prefab_asset_path/type/status/roots). Editor only.
+- --include-prefab-overrides: Also expand prefab override details (implies --include-prefab-info). Editor only.
 
 Priority: --asset > --id > path
 
@@ -28,7 +30,9 @@ Examples:
 - get_object Main Camera       # Get info for Main Camera object
 - get_object FPS_Controller/MainCamera  # Get info for nested object
 - get_object --id=12345        # Get info by InstanceId
-- get_object --asset=Assets/Prefabs/Player.prefab  # Get Prefab info",
+- get_object --asset=Assets/Prefabs/Player.prefab  # Get Prefab info
+- get_object Player --include-prefab-info  # Show prefab instance status
+- get_object Player --include-prefab-overrides  # List prefab overrides",
         validator: args => args.Length >= 1,
         action: ExecuteGetObject)
     {
@@ -38,9 +42,13 @@ Examples:
     {
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "--id", "--instance_id", "--asset", "--asset_path"
+            "--id", "--instance_id", "--asset", "--asset_path",
+            "--include-prefab-info", "--include-prefab-overrides"
         };
-        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--include-prefab-info", "--include-prefab-overrides"
+        };
 
         var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
         if (flags == null) return;
@@ -48,6 +56,10 @@ Examples:
         string? path = positionals.Count > 0 ? positionals[0] : null;
         int? instanceId = null;
         string? assetPath = null;
+        var includePrefabInfo = GetFlag(flags, "--include-prefab-info") != null;
+        var includePrefabOverrides = GetFlag(flags, "--include-prefab-overrides") != null;
+        // --include-prefab-overrides 隐含 --include-prefab-info
+        if (includePrefabOverrides) includePrefabInfo = true;
 
         var idStr = GetFlag(flags, "--id", "--instance_id");
         if (idStr != null && int.TryParse(idStr, out var id))
@@ -55,10 +67,10 @@ Examples:
 
         assetPath = GetFlag(flags, "--asset", "--asset_path");
 
-        ExecuteAsync(path, instanceId, assetPath).Wait();
+        ExecuteAsync(path, instanceId, assetPath, includePrefabInfo, includePrefabOverrides).Wait();
     }
 
-    private static async Task ExecuteAsync(string? path, int? instanceId, string? assetPath)
+    private static async Task ExecuteAsync(string? path, int? instanceId, string? assetPath, bool includePrefabInfo, bool includePrefabOverrides)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -66,7 +78,9 @@ Examples:
             {
                 ScenePath = path,
                 InstanceId = instanceId,
-                AssetPath = assetPath
+                AssetPath = assetPath,
+                IncludePrefabInfo = includePrefabInfo,
+                IncludePrefabOverrides = includePrefabOverrides
             };
             var response = await connection.SendCommandAsync("get_object", parameters);
             if (response == null)
@@ -163,6 +177,9 @@ Examples:
         Console.WriteLine($"Layer: {layer}");
         Console.WriteLine($"Children: {childCount}");
 
+        // Prefab 实例信息（Editor only，include_prefab_info=true 时才有）
+        PrintPrefabInfo(obj);
+
         // Components
         if (obj.TryGetProperty("components", out var components) &&
             components.ValueKind == JsonValueKind.Array)
@@ -207,6 +224,116 @@ Examples:
                     var indented = props.Replace("\n", "\n    ");
                     Console.WriteLine($"    {indented}");
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 打印 prefab 实例信息（is_prefab_instance / asset_path / type / status / roots / override 摘要 + 详情）。
+    /// 仅当 JSON 含 is_prefab_instance 字段时输出。
+    /// </summary>
+    private static void PrintPrefabInfo(JsonElement obj)
+    {
+        if (!obj.TryGetProperty("is_prefab_instance", out var isInstProp)) return;
+        var isPrefabInstance = isInstProp.ValueKind == JsonValueKind.True;
+        if (!isPrefabInstance) return;
+
+        Console.WriteLine();
+        Console.WriteLine("Prefab Instance Info:");
+        var prefabAssetPath = GetStringProperty(obj, "prefab_asset_path");
+        var prefabAssetType = GetStringProperty(obj, "prefab_asset_type");
+        var prefabStatus = GetStringProperty(obj, "prefab_instance_status");
+        var nearest = GetStringProperty(obj, "nearest_prefab_instance_root");
+        var outermost = GetStringProperty(obj, "outermost_prefab_instance_root");
+
+        if (!string.IsNullOrEmpty(prefabAssetPath))
+            Console.WriteLine($"  Asset Path: {prefabAssetPath}");
+        if (!string.IsNullOrEmpty(prefabAssetType))
+            Console.WriteLine($"  Asset Type: {prefabAssetType}");
+        if (!string.IsNullOrEmpty(prefabStatus))
+            Console.WriteLine($"  Instance Status: {prefabStatus}");
+        if (!string.IsNullOrEmpty(nearest))
+            Console.WriteLine($"  Nearest Instance Root: {nearest}");
+        if (!string.IsNullOrEmpty(outermost))
+            Console.WriteLine($"  Outermost Instance Root: {outermost}");
+
+        // 嵌套 prefab 判断
+        if (!string.IsNullOrEmpty(nearest) && !string.IsNullOrEmpty(outermost)
+            && nearest != outermost)
+        {
+            Console.WriteLine($"  Nested Prefab: true");
+        }
+
+        // Override 摘要（include_prefab_info 或 include_prefab_overrides 时填充，由 override_scope_root 标识）
+        var scopeRoot = GetStringProperty(obj, "override_scope_root");
+        if (!string.IsNullOrEmpty(scopeRoot))
+        {
+            var hasOverrides = obj.TryGetProperty("has_overrides", out var hasOvProp) && hasOvProp.ValueKind == JsonValueKind.True;
+            var addedComp = GetIntProperty(obj, "added_component_count");
+            var removedComp = GetIntProperty(obj, "removed_component_count");
+            var addedGo = GetIntProperty(obj, "added_gameobject_count");
+            var objOv = GetIntProperty(obj, "object_override_count");
+            Console.WriteLine($"  Has Overrides: {hasOverrides}");
+            Console.WriteLine($"  Override Summary: modified={objOv}, added components={addedComp}, removed components={removedComp}, added objects={addedGo}");
+
+            // 归属层级标注：override 总是基于【最外层实例根】计算（Unity API 强制）。
+            // 查询嵌套实例时，scopeRoot != nearest 说明 override 属于外层实例，非该嵌套实例自身。
+            var isNestedQuery = !string.IsNullOrEmpty(nearest) && nearest != scopeRoot;
+            if (isNestedQuery)
+            {
+                Console.WriteLine($"  Override Scope Root: {scopeRoot}");
+                Console.WriteLine($"  (注：override 归属外层实例 {scopeRoot}，非嵌套实例 {nearest} 自身；Unity API 无法查询嵌套实例相对其直接源的 override)");
+            }
+
+            PrintPrefabOverrideDetails(obj);
+        }
+    }
+
+    /// <summary>
+    /// 打印 prefab override 的详情列表（object overrides / added components / removed components / added gameobjects）。
+    /// </summary>
+    private static void PrintPrefabOverrideDetails(JsonElement obj)
+    {
+        if (obj.TryGetProperty("prefab_overrides", out var objOvs) && objOvs.ValueKind == JsonValueKind.Array && objOvs.GetArrayLength() > 0)
+        {
+            Console.WriteLine("  Modified Properties:");
+            foreach (var ov in objOvs.EnumerateArray())
+            {
+                var p = GetStringProperty(ov, "path") ?? "?";
+                Console.WriteLine($"    [modified] {p}");
+            }
+        }
+
+        if (obj.TryGetProperty("prefab_added_components", out var addedComps) && addedComps.ValueKind == JsonValueKind.Array && addedComps.GetArrayLength() > 0)
+        {
+            Console.WriteLine("  Added Components:");
+            foreach (var ac in addedComps.EnumerateArray())
+            {
+                var p = GetStringProperty(ac, "path") ?? "?";
+                var t = GetStringProperty(ac, "type") ?? "?";
+                Console.WriteLine($"    [added comp] {t} (at {p})");
+            }
+        }
+
+        if (obj.TryGetProperty("prefab_removed_components", out var removedComps) && removedComps.ValueKind == JsonValueKind.Array && removedComps.GetArrayLength() > 0)
+        {
+            Console.WriteLine("  Removed Components:");
+            foreach (var rc in removedComps.EnumerateArray())
+            {
+                var p = GetStringProperty(rc, "path") ?? "?";
+                var t = GetStringProperty(rc, "type") ?? "?";
+                Console.WriteLine($"    [removed comp] {t} (at {p})");
+            }
+        }
+
+        if (obj.TryGetProperty("prefab_added_gameobjects", out var addedGos) && addedGos.ValueKind == JsonValueKind.Array && addedGos.GetArrayLength() > 0)
+        {
+            Console.WriteLine("  Added GameObjects:");
+            foreach (var ag in addedGos.EnumerateArray())
+            {
+                var p = GetStringProperty(ag, "path") ?? "?";
+                var n = GetStringProperty(ag, "name") ?? "?";
+                Console.WriteLine($"    [added obj] {n} (at {p})");
             }
         }
     }

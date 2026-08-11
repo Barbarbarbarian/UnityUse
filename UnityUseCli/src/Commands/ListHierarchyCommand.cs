@@ -12,7 +12,7 @@ public class ListHierarchyCommand : UnityCommandBase
         name: "list_hierarchy",
         alias: "lh",
         description: "List scene hierarchy",
-        usage: "list_hierarchy [path] [--id=INSTANCE_ID] [--depth=N] [--include-inactive=true|false] [--asset=PATH] [--show-id] [--scripts-only]",
+        usage: "list_hierarchy [path] [--id=INSTANCE_ID] [--depth=N] [--include-inactive=true|false] [--asset=PATH] [--show-id] [--scripts-only] [--include-prefab-info]",
         detailDescription: @"List scene hierarchy as a tree structure.
 
 Parameters:
@@ -23,6 +23,7 @@ Parameters:
 - --asset=PATH: Prefab asset path (e.g. Assets/Prefabs/Player.prefab)
 - --show-id: Show InstanceId for each object (optional)
 - --scripts-only: Only show GameObjects with MonoBehaviour scripts
+- --include-prefab-info: Tag prefab instance nodes (prefab/prefab variant/nested) + asset path. Editor only.
 
 Priority: --asset > --id > path
 
@@ -33,7 +34,8 @@ Examples:
 - list_hierarchy --id=12345          # List children of object by InstanceId
 - list_hierarchy FPS_Controller      # List children of FPS_Controller
 - list_hierarchy --asset=Assets/Prefabs/Player.prefab  # List Prefab hierarchy
-- list_hierarchy --scripts-only      # Only show GameObjects with scripts",
+- list_hierarchy --scripts-only      # Only show GameObjects with scripts
+- list_hierarchy --include-prefab-info  # Tag prefab instances + asset paths",
         validator: args => true,
         action: ExecuteListHierarchy)
     {
@@ -44,11 +46,11 @@ Examples:
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "--id", "--instance_id", "--depth", "--include-inactive", "--asset", "--asset_path",
-            "--show-id", "--scripts-only"
+            "--show-id", "--scripts-only", "--include-prefab-info"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "--show-id", "--scripts-only"
+            "--show-id", "--scripts-only", "--include-prefab-info"
         };
 
         var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
@@ -60,6 +62,7 @@ Examples:
         var includeInactive = true;
         var showId = true;  // 默认显示 instance_id（与 MCP 一致），--show-id 保留向后兼容
         var scriptsOnly = GetFlag(flags, "--scripts-only") != null;
+        var includePrefabInfo = GetFlag(flags, "--include-prefab-info") != null;
         string? assetPath = null;
 
         var idStr = GetFlag(flags, "--id", "--instance_id");
@@ -76,10 +79,10 @@ Examples:
 
         assetPath = GetFlag(flags, "--asset", "--asset_path");
 
-        ExecuteAsync(path, instanceId, depth, includeInactive, showId, scriptsOnly, assetPath).Wait();
+        ExecuteAsync(path, instanceId, depth, includeInactive, showId, scriptsOnly, assetPath, includePrefabInfo).Wait();
     }
 
-    private static async Task ExecuteAsync(string? path, int? instanceId, int depth, bool includeInactive, bool showId, bool scriptsOnly, string? assetPath)
+    private static async Task ExecuteAsync(string? path, int? instanceId, int depth, bool includeInactive, bool showId, bool scriptsOnly, string? assetPath, bool includePrefabInfo)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -90,7 +93,8 @@ Examples:
                 Depth = depth,
                 IncludeInactive = includeInactive,
                 AssetPath = assetPath,
-                ScriptsOnly = scriptsOnly
+                ScriptsOnly = scriptsOnly,
+                IncludePrefabInfo = includePrefabInfo
             };
 
             var response = await connection.SendCommandAsync("list_hierarchy", parameters);
@@ -100,11 +104,11 @@ Examples:
                 return;
             }
 
-            PrintHierarchy(response, showId, scriptsOnly, isAssetQuery: !string.IsNullOrEmpty(assetPath));
+            PrintHierarchy(response, showId, scriptsOnly, isAssetQuery: !string.IsNullOrEmpty(assetPath), includePrefabInfo);
         });
     }
 
-    private static void PrintHierarchy(string jsonStr, bool showId, bool scriptsOnly, bool isAssetQuery)
+    private static void PrintHierarchy(string jsonStr, bool showId, bool scriptsOnly, bool isAssetQuery, bool includePrefabInfo)
     {
         if (ProcessResponse(jsonStr)) return;
 
@@ -123,13 +127,13 @@ Examples:
                 if (isAssetQuery && childList.Count == 1)
                 {
                     // Asset query: print root item without tree prefix, then its children
-                    PrintObject(childList[0], "", true, showId, scriptsOnly, isRoot: true);
+                    PrintObject(childList[0], "", true, showId, scriptsOnly, includePrefabInfo, isRoot: true);
                 }
                 else
                 {
                     for (int i = 0; i < childList.Count; i++)
                     {
-                        PrintObject(childList[i], "", i == childList.Count - 1, showId, scriptsOnly);
+                        PrintObject(childList[i], "", i == childList.Count - 1, showId, scriptsOnly, includePrefabInfo);
                     }
                 }
             }
@@ -146,7 +150,7 @@ Examples:
         }
     }
 
-    private static void PrintObject(JsonElement obj, string prefix, bool isLast, bool showId, bool scriptsOnly, bool isRoot = false)
+    private static void PrintObject(JsonElement obj, string prefix, bool isLast, bool showId, bool scriptsOnly, bool includePrefabInfo, bool isRoot = false)
     {
         var name = obj.GetProperty("name").GetString() ?? "?";
         var instanceId = obj.TryGetProperty("instance_id", out var idProp) ? idProp.GetInt32() : 0;
@@ -188,13 +192,41 @@ Examples:
         var infoParts = new List<string>();
         if (showId && instanceId != 0) infoParts.Add($"id: {instanceId}");
         if (!active) infoParts.Add("inactive");
+
+        // Prefab 实例标签（include_prefab_info=true 时填充）
+        string? prefabPathTag = null;
+        if (includePrefabInfo && obj.TryGetProperty("is_prefab_instance", out var isInstProp)
+            && isInstProp.ValueKind == JsonValueKind.True)
+        {
+            var prefabType = GetStringProperty(obj, "prefab_asset_type");
+            var status = GetStringProperty(obj, "prefab_instance_status");
+            var nearest = GetStringProperty(obj, "nearest_prefab_instance_root");
+            var outermost = GetStringProperty(obj, "outermost_prefab_instance_root");
+            var isNested = !string.IsNullOrEmpty(nearest) && !string.IsNullOrEmpty(outermost)
+                && nearest != outermost;
+            var tag = prefabType switch
+            {
+                "Variant" => "prefab variant",
+                "Regular" => "prefab",
+                "Model" => "model prefab",
+                _ => "prefab"
+            };
+            if (isNested) tag = "nested " + tag;
+            if (!string.IsNullOrEmpty(status) && status == "Disconnected")
+                tag += ", disconnected";
+            infoParts.Add(tag);
+            // asset 路径作为独立标注，跟在 infoTag 之后
+            prefabPathTag = GetStringProperty(obj, "prefab_asset_path");
+        }
+
         var infoTag = infoParts.Count > 0 ? $" ({string.Join(", ", infoParts)})" : "";
+        var assetTag = prefabPathTag != null ? $"  ({prefabPathTag})" : "";
 
         // Tree connector (root item in asset query has no prefix)
         var connector = isRoot ? "" : (isLast ? "└── " : "├── ");
 
         // Print current line
-        Console.WriteLine($"{prefix}{connector}{name}{infoTag}{compList}");
+        Console.WriteLine($"{prefix}{connector}{name}{infoTag}{compList}{assetTag}");
 
         // Print children or child count placeholder
         if (childCount > 0)
@@ -209,7 +241,7 @@ Examples:
                 var childList = children.EnumerateArray().ToList();
                 for (int i = 0; i < childList.Count; i++)
                 {
-                    PrintObject(childList[i], childPrefix, i == childList.Count - 1, showId, scriptsOnly);
+                    PrintObject(childList[i], childPrefix, i == childList.Count - 1, showId, scriptsOnly, includePrefabInfo);
                 }
             }
             else

@@ -11,6 +11,11 @@ public class ListHierarchyParameters
     public bool IncludeInactive { get; set; } = true;
     public string? AssetPath { get; set; }
     public bool ScriptsOnly { get; set; } = false;
+    /// <summary>
+    /// 是否为每个节点填充 prefab 实例信息（is_prefab_instance / prefab_asset_path / type / status / nearest+outermost root）。
+    /// 仅 Editor（含 Editor Play Mode）支持；Runtime（Player）忽略。默认 false。
+    /// </summary>
+    public bool IncludePrefabInfo { get; set; } = false;
 }
 
 /// <summary>
@@ -21,6 +26,15 @@ public class GetObjectParameters
     public string? ScenePath { get; set; }
     public int? InstanceId { get; set; }
     public string? AssetPath { get; set; }
+    /// <summary>
+    /// 是否填充 prefab 实例信息。仅 Editor（含 Editor Play Mode）支持；Runtime（Player）忽略。默认 false。
+    /// </summary>
+    public bool IncludePrefabInfo { get; set; } = false;
+    /// <summary>
+    /// 是否展开 prefab override 详情（added/removed components、added gameobjects、object overrides 列表 + 摘要计数）。
+    /// 依赖 include_prefab_info=true。仅 Editor。默认 false。
+    /// </summary>
+    public bool IncludePrefabOverrides { get; set; } = false;
 }
 
 /// <summary>

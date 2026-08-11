@@ -9,10 +9,10 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class SceneTools : StatelessToolBase
 {
-    [McpServerTool, Description("列举场景层级。参数 path 为场景路径（默认为根目录），instance_id 为 Unity InstanceId（通过 ID 直接定位物体，优先级高于 path），depth 为递归深度（默认 1），include_inactive 为是否包含非活动物体（默认 true）。asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'），指定后加载 Prefab 并列举其子物体层级。优先级：asset_path > instance_id > path。scripts_only 为是否只显示含 MonoBehaviour 脚本的物体（默认 false），启用后组件列表只含脚本并附带 enabled 状态。路径格式如 'Parent/Child'，不带前导斜杠。返回结果中每个物体会自带 instance_id，可用于后续 get_object/find_references 精确引用。")]
-    public async Task<string> ListHierarchy(string? path = null, int? instanceId = null, int depth = 1, bool includeInactive = true, string? assetPath = null, bool scriptsOnly = false)
+    [McpServerTool, Description("列举场景层级。参数 path 为场景路径（默认为根目录），instance_id 为 Unity InstanceId（通过 ID 直接定位物体，优先级高于 path），depth 为递归深度（默认 1），include_inactive 为是否包含非活动物体（默认 true）。asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'），指定后加载 Prefab 并列举其子物体层级。优先级：asset_path > instance_id > path。scripts_only 为是否只显示含 MonoBehaviour 脚本的物体（默认 false），启用后组件列表只含脚本并附带 enabled 状态。include_prefab_info 为是否为每个节点填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，Runtime Player 忽略，默认 false）。路径格式如 'Parent/Child'，不带前导斜杠。返回结果中每个物体会自带 instance_id，可用于后续 get_object/find_references 精确引用。")]
+    public async Task<string> ListHierarchy(string? path = null, int? instanceId = null, int depth = 1, bool includeInactive = true, string? assetPath = null, bool scriptsOnly = false, bool includePrefabInfo = false)
     {
-        Logger.Debug($"ListHierarchy called, path={path}, instanceId={instanceId}, depth={depth}, includeInactive={includeInactive}, assetPath={assetPath}, scriptsOnly={scriptsOnly}");
+        Logger.Debug($"ListHierarchy called, path={path}, instanceId={instanceId}, depth={depth}, includeInactive={includeInactive}, assetPath={assetPath}, scriptsOnly={scriptsOnly}, includePrefabInfo={includePrefabInfo}");
 
         return await ExecuteAsync(async connection =>
         {
@@ -23,7 +23,8 @@ public class SceneTools : StatelessToolBase
                 Depth = depth,
                 IncludeInactive = includeInactive,
                 AssetPath = assetPath,
-                ScriptsOnly = scriptsOnly
+                ScriptsOnly = scriptsOnly,
+                IncludePrefabInfo = includePrefabInfo
             };
 
             var response = await connection.SendCommandAsync("list_hierarchy", parameters);
@@ -36,10 +37,10 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("获取 GameObject 的详细信息。参数 scene_path 为场景物体路径（如 'Main Camera'），instance_id 为 Unity InstanceId，asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。优先级：asset_path > instance_id > scene_path。")]
-    public async Task<string> GetObject(string? scenePath = null, int? instanceId = null, string? assetPath = null)
+    [McpServerTool, Description("获取 GameObject 的详细信息。参数 scene_path 为场景物体路径（如 'Main Camera'），instance_id 为 Unity InstanceId，asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。优先级：asset_path > instance_id > scene_path。include_prefab_info 为是否填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，默认 false）。include_prefab_overrides 为是否展开 prefab override 详情与摘要计数（added/removed components、added gameobjects、object overrides 列表，依赖 include_prefab_info=true，仅 Editor，默认 false）。")]
+    public async Task<string> GetObject(string? scenePath = null, int? instanceId = null, string? assetPath = null, bool includePrefabInfo = false, bool includePrefabOverrides = false)
     {
-        Logger.Debug($"GetObject called, scenePath={scenePath}, instanceId={instanceId}, assetPath={assetPath}");
+        Logger.Debug($"GetObject called, scenePath={scenePath}, instanceId={instanceId}, assetPath={assetPath}, includePrefabInfo={includePrefabInfo}, includePrefabOverrides={includePrefabOverrides}");
 
         if (string.IsNullOrEmpty(scenePath) && !instanceId.HasValue && string.IsNullOrEmpty(assetPath))
         {
@@ -52,7 +53,9 @@ public class SceneTools : StatelessToolBase
             {
                 ScenePath = scenePath,
                 InstanceId = instanceId,
-                AssetPath = assetPath
+                AssetPath = assetPath,
+                IncludePrefabInfo = includePrefabInfo,
+                IncludePrefabOverrides = includePrefabOverrides
             };
 
             var response = await connection.SendCommandAsync("get_object", parameters);

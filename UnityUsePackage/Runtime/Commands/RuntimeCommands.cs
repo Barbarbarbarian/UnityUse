@@ -783,6 +783,8 @@ namespace UnityUse.Runtime
             public bool include_inactive = true;
             public bool scripts_only;
             public int? instance_id;
+            // Runtime（Player）无法检测 prefab 实例（无 UnityEditor.PrefabUtility），字段解析但不填充
+            public bool include_prefab_info;
         }
 
         [Serializable]
@@ -800,6 +802,9 @@ namespace UnityUse.Runtime
             public string? scene_path;
             public int? instance_id;
             public string? asset_path;
+            // Runtime（Player）无法检测 prefab 实例（无 UnityEditor.PrefabUtility），字段解析但不填充
+            public bool include_prefab_info;
+            public bool include_prefab_overrides;
         }
 
         [Serializable]

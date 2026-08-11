@@ -126,7 +126,7 @@ pair(pipe_name: "unity_use_myproject")
 
 列举指定层级下的场景物体。支持已加载场景和 Prefab 资产。
 
-> **可用模式**：Editor ✅ | Runtime ✅ — Runtime 中 `asset_path` 不可用（无 AssetDatabase）。
+> **可用模式**：Editor ✅ | Runtime ✅ — Runtime 中 `asset_path` 不可用（无 AssetDatabase）；`include_prefab_info` 仅 Editor（含 Play Mode）生效，Runtime 忽略。
 
 #### 参数
 
@@ -137,6 +137,7 @@ pair(pipe_name: "unity_use_myproject")
 | `include_inactive` | bool | 否 | 是否包含非活动物体。默认为 true |
 | `asset_path` | string | 否 | Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。指定后加载 Prefab 并列举其子物体层级 |
 | `scripts_only` | bool | 否 | 是否只显示含 MonoBehaviour 脚本的物体。默认为 false。启用后组件列表只含脚本名并附带 enabled 状态，不含脚本的物体被剪枝 |
+| `include_prefab_info` | bool | 否 | 是否为每个节点填充 prefab 实例信息。默认为 false。启用后每个 prefab 实例节点额外返回 `is_prefab_instance`/`prefab_asset_path`/`prefab_asset_type`/`prefab_instance_status`/`nearest_prefab_instance_root`/`outermost_prefab_instance_root`（CLI 树形输出中以 `prefab`/`prefab variant`/`nested prefab` 等标签标注 + asset 路径）。**仅 Editor（含 Play Mode）支持，Runtime 忽略** |
 
 #### 返回
 
@@ -195,6 +196,9 @@ list_hierarchy(depth: -1, scripts_only: true)
 
 // 只枚举 Canvas 子树下的脚本
 list_hierarchy(path: "Canvas", scripts_only: true)
+
+// 标注 prefab 实例（CLI 输出 prefab/prefab variant/nested prefab 标签 + asset 路径）
+list_hierarchy(include_prefab_info: true)
 ```
 
 ---
@@ -203,7 +207,7 @@ list_hierarchy(path: "Canvas", scripts_only: true)
 
 获取 GameObject 的详细属性。支持场景中的物体和项目中的 Prefab。
 
-> **可用模式**：Editor ✅ | Runtime ✅ — Runtime 中 `asset_path` 仅支持 Resources 目录内的资产，不含 Prefab GUID 信息。
+> **可用模式**：Editor ✅ | Runtime ✅ — Runtime 中 `asset_path` 仅支持 Resources 目录内的资产，不含 Prefab GUID 信息；`include_prefab_info`/`include_prefab_overrides` 仅 Editor（含 Play Mode）生效，Runtime 忽略。
 
 #### 参数
 
@@ -212,8 +216,12 @@ list_hierarchy(path: "Canvas", scripts_only: true)
 | `scene_path` | string | 否 | 场景物体路径（如 'Main Camera' 或 'Parent/Child'，不带前导斜杠） |
 | `instance_id` | int | 否 | Unity InstanceId |
 | `asset_path` | string | 否 | Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'） |
+| `include_prefab_info` | bool | 否 | 是否填充 prefab 实例信息。默认为 false。启用后返回 `is_prefab_instance`/`prefab_asset_path`/`prefab_asset_type`（Regular/Variant/Model）/`prefab_instance_status`（Connected/Disconnected）/`nearest_prefab_instance_root`/`outermost_prefab_instance_root`（两者不同则处于嵌套 prefab 内层）。**仅 Editor（含 Play Mode）支持** |
+| `include_prefab_overrides` | bool | 否 | 是否展开 prefab override 详情。默认为 false。隐含 `include_prefab_info=true`。返回 override 摘要计数（`has_overrides`/`added_component_count`/`removed_component_count`/`added_gameobject_count`/`object_override_count`）+ `override_scope_root`（override 归属的最外层实例根）+ 详情列表（`prefab_overrides`/`prefab_added_components`/`prefab_removed_components`/`prefab_added_gameobjects`）。**仅 Editor 支持** |
 
-> 注：三个参数至少提供一个。优先级：`asset_path` > `instance_id` > `scene_path`。
+> **⚠️ Override 归属层级（嵌套 Prefab）**：Unity 的 `PrefabUtility.GetObjectOverrides`/`GetAddedComponents` 等内部强制走【最外层实例根】（`GetOutermostPrefabInstanceRoot`），没有公开 API 能查询"嵌套实例相对其直接 prefab 源"的 override。因此对嵌套实例查询时，返回的 override 属于外层实例（`override_scope_root` 标明归属）。例如 `MainSceneObj` 内嵌套 `CameraSetup`，查 `CameraSetup` 会显示 `MainSceneObj` 的 override（因为它们修改的对象在 `MainSceneObj` 实例内）。CLI 会在嵌套查询时打印归属说明。若需查"某实例自己持有的 override"，请查 `outermost_prefab_instance_root` 对应的物体。
+
+> 注：三个定位参数至少提供一个。优先级：`asset_path` > `instance_id` > `scene_path`。
 
 #### 返回
 
@@ -264,6 +272,37 @@ list_hierarchy(path: "Canvas", scripts_only: true)
 }
 ```
 
+**场景中的 Prefab 实例**（`include_prefab_info=true` 时额外返回）：
+
+```json
+{
+  "instance_id": 12346,
+  "name": "Enemy",
+  "path": "/Enemy",
+  "is_prefab_instance": true,
+  "prefab_asset_path": "Assets/Prefabs/Enemy.prefab",
+  "prefab_asset_type": "Variant",
+  "prefab_instance_status": "Connected",
+  "nearest_prefab_instance_root": "/Enemy",
+  "outermost_prefab_instance_root": "/Enemy"
+}
+```
+
+**Prefab 实例 + Override 详情**（`include_prefab_overrides=true` 时额外返回）：
+
+```json
+{
+  "is_prefab_instance": true,
+  "has_overrides": true,
+  "added_component_count": 1,
+  "removed_component_count": 0,
+  "added_gameobject_count": 1,
+  "object_override_count": 2,
+  "prefab_added_components": [{"path": "/Enemy", "type": "EnemyHealth"}],
+  "prefab_added_gameobjects": [{"path": "/Enemy/Weapon", "name": "Weapon"}]
+}
+```
+
 #### 错误
 
 | 错误 | 说明 |
@@ -283,6 +322,12 @@ get_object(instance_id: 12345)
 
 // 获取 Prefab 详情
 get_object(asset_path: "Assets/Prefabs/Player.prefab")
+
+// 查询场景物体的 prefab 实例状态（is_prefab_instance / asset_path / type / status）
+get_object(scene_path: "Enemy", include_prefab_info: true)
+
+// 展开 prefab override 详情（隐含 include_prefab_info=true）
+get_object(scene_path: "Enemy", include_prefab_overrides: true)
 ```
 
 ---

@@ -8,6 +8,7 @@ using UnityEditor;
 using UnityEditor.Compilation;
 using UnityUse.Runtime.Models;
 using UnityUse.Runtime.Utils;
+using UnityUse.Editor.Utils;
 
 namespace UnityUse.Editor.Commands
 {
@@ -53,6 +54,7 @@ namespace UnityUse.Editor.Commands
             var depth = 1;
             var includeInactive = true;
             var scriptsOnly = false;
+            var includePrefabInfo = false;
             int? instanceId = null;
             LhParams? parsed = null;
 
@@ -66,6 +68,7 @@ namespace UnityUse.Editor.Commands
                     if (parsed.depth > 0) depth = parsed.depth;
                     includeInactive = parsed.include_inactive;
                     scriptsOnly = parsed.scripts_only;
+                    includePrefabInfo = parsed.include_prefab_info;
                 }
             }
 
@@ -96,6 +99,7 @@ namespace UnityUse.Editor.Commands
                 result.path = ScenePathUtil.GetPath(go);
                 var rootInfo = SceneHierarchy.BuildTree(go, depth, includeInactive, scriptsOnly);
                 result.children = rootInfo != null ? new List<GameObjectInfo> { rootInfo } : new List<GameObjectInfo>();
+                if (includePrefabInfo) ApplyPrefabInfoToTree(result.children, false);
                 return result;
             }
 
@@ -113,7 +117,28 @@ namespace UnityUse.Editor.Commands
                 result.children = rootInfo != null ? new List<GameObjectInfo> { rootInfo } : new List<GameObjectInfo>();
             }
 
+            // Editor 端后处理：遍历结果树填充 prefab 基础信息（override 详情交给 get_object，避免大场景开销）
+            if (includePrefabInfo) ApplyPrefabInfoToTree(result.children, false);
+
             return result;
+        }
+
+        /// <summary>
+        /// 遍历层级树，按 instance_id 反查 GameObject 并填充 prefab 基础信息。
+        /// includeOverrides 通常传 false（lh 不展开 override 详情，交给 get_object）。
+        /// </summary>
+        private static void ApplyPrefabInfoToTree(List<GameObjectInfo>? children, bool includeOverrides)
+        {
+            if (children == null) return;
+            foreach (var node in children)
+            {
+                var go = EditorUtility.InstanceIDToObject(node.instance_id) as GameObject;
+                if (go != null)
+                {
+                    PrefabInfoHelper.FillPrefabInfo(node, go, includeOverrides);
+                }
+                if (node.children != null) ApplyPrefabInfoToTree(node.children, includeOverrides);
+            }
         }
 
         /// <summary>
@@ -133,8 +158,11 @@ namespace UnityUse.Editor.Commands
             }
 
             // 优先级：asset_path > instance_id > scene_path
+            var includePrefabInfo = parsed.include_prefab_info;
+            var includePrefabOverrides = parsed.include_prefab_overrides;
+
             if (!string.IsNullOrEmpty(parsed!.asset_path))
-                return GetObjectByAssetPath(parsed.asset_path!);
+                return GetObjectByAssetPath(parsed.asset_path!, includePrefabInfo, includePrefabOverrides);
 
             if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
             {
@@ -143,7 +171,7 @@ namespace UnityUse.Editor.Commands
                     throw new Exception($"Object not found with instance_id: {parsed.instance_id.Value}");
                 if (obj is not GameObject go)
                     throw new Exception($"Not a GameObject: {obj.GetType().Name}");
-                return GetObjectDetail(go);
+                return GetObjectDetail(go, includePrefabInfo, includePrefabOverrides);
             }
 
             if (!string.IsNullOrEmpty(parsed.scene_path))
@@ -151,7 +179,7 @@ namespace UnityUse.Editor.Commands
                 var obj = ScenePathUtil.GetGameObject(parsed.scene_path);
                 if (obj == null)
                     throw new Exception($"Object not found at path: {parsed.scene_path}");
-                return GetObjectDetail(obj);
+                return GetObjectDetail(obj, includePrefabInfo, includePrefabOverrides);
             }
 
             throw new Exception("scene_path, instance_id, or asset_path is required");
@@ -160,7 +188,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 通过资产路径加载资产并返回详情（支持 Prefab 和 ScriptableObject）
         /// </summary>
-        private static AssetInfo GetObjectByAssetPath(string assetPath)
+        private static AssetInfo GetObjectByAssetPath(string assetPath, bool includePrefabInfo, bool includePrefabOverrides)
         {
             var asset = AssetDatabase.LoadMainAssetAtPath(assetPath);
             if (asset == null)
@@ -168,7 +196,7 @@ namespace UnityUse.Editor.Commands
 
             if (asset is GameObject go)
             {
-                var info = GetObjectDetail(go);
+                var info = GetObjectDetail(go, includePrefabInfo, includePrefabOverrides);
                 info.asset_path = assetPath;
                 info.asset_guid = AssetDatabase.AssetPathToGUID(assetPath);
                 info.asset_type = "prefab";
@@ -293,7 +321,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 获取物体的详细信息（包含组件属性）
         /// </summary>
-        private static GameObjectInfo GetObjectDetail(GameObject obj)
+        private static GameObjectInfo GetObjectDetail(GameObject obj, bool includePrefabInfo = false, bool includePrefabOverrides = false)
         {
             var info = new GameObjectInfo
             {
@@ -334,6 +362,12 @@ namespace UnityUse.Editor.Commands
                     enabled = enabled,
                     properties = properties ?? string.Empty
                 });
+            }
+
+            // Prefab 实例信息（Editor only，include_prefab_info=true 时填充）
+            if (includePrefabInfo)
+            {
+                PrefabInfoHelper.FillPrefabInfo(info, obj, includePrefabOverrides);
             }
 
             return info;
@@ -703,6 +737,7 @@ namespace UnityUse.Editor.Commands
         public bool include_inactive = true;
         public string? asset_path = null;
         public bool scripts_only = false;
+        public bool include_prefab_info = false;
     }
 
     [Serializable]
@@ -711,6 +746,8 @@ namespace UnityUse.Editor.Commands
         public string scene_path = string.Empty;
         public int? instance_id = null;
         public string? asset_path = null;
+        public bool include_prefab_info = false;
+        public bool include_prefab_overrides = false;
     }
 
     [Serializable]
