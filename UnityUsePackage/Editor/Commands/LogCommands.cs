@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 using UnityEngine;
 using UnityEditor;
 using UnityUse.Editor;
+using UnityUse.Editor.Utils;
 
 namespace UnityUse.Editor.Commands {
 	/// <summary>
@@ -19,6 +20,13 @@ namespace UnityUse.Editor.Commands {
 
 		// 静态构造函数 - 在编辑器加载时初始化日志回调
 		static LogCommands() {
+			// 先从落盘文件回灌历史（域重载后内存缓冲为空，回灌保证 --since 轮询契约不断裂）
+			try {
+				_logHistory.AddRange(LogRingPersistence.LoadTail(1000));
+			}
+			catch (Exception) {
+				// 回灌失败不影响启动
+			}
 			Application.logMessageReceived += OnLogMessageReceived;
 		}
 
@@ -114,6 +122,7 @@ namespace UnityUse.Editor.Commands {
 			lock (_lock) {
 				_logHistory.Clear();
 			}
+			LogRingPersistence.Clear();
 		}
 
 		/// <summary>
@@ -138,6 +147,9 @@ namespace UnityUse.Editor.Commands {
 				while (_logHistory.Count > 1000) {
 					_logHistory.RemoveAt(0);
 				}
+
+				// 落盘（防抖批量写入，域重载后可回灌）
+				LogRingPersistence.Append(entry);
 			}
 		}
 

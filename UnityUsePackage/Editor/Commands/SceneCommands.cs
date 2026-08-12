@@ -17,32 +17,28 @@ namespace UnityUse.Editor.Commands
     /// </summary>
     public static class SceneCommands
     {
-        /// <summary>
-        /// refresh_assets 的刷新请求标志。
-        /// 命令处理只设此 flag，真正的 AssetDatabase.Refresh 由 EditorApplication.update 回调执行。
-        /// 不能用 EditorApplication.delayCall：它依赖 Inspector 更新，窗口失焦时可能不触发（薛定谔 bug）。
-        /// update 是主循环 tick，即使窗口在后台也持续触发，更可靠。
-        /// </summary>
-        private static bool _refreshRequested;
+        private const string KindRefreshAssets = "refresh_assets";
+        private const string MarkerRefreshTriggered = "refresh_assets triggered";
 
-        static SceneCommands()
+        // refresh_assets 的执行器登记到 PendingActionQueue（域重载后按 rerun 策略恢复）。
+        // 不能用 EditorApplication.delayCall：它依赖 Inspector 更新，窗口失焦时可能不触发（薛定谔 bug）。
+        // update 是主循环 tick，即使窗口在后台也持续触发，更可靠。
+        // 用 [InitializeOnLoadMethod] 而非静态构造注册：保证首次 update Tick 前执行器必然就绪。
+        [InitializeOnLoadMethod]
+        private static void RegisterPendingExecutor()
         {
-            EditorApplication.update += HandleRefreshRequest;
+            PendingActionQueue.RegisterExecutor(KindRefreshAssets, ExecuteRefresh);
         }
 
-        private static void HandleRefreshRequest()
+        /// <summary>refresh_assets 执行器：打 marker → 刷新 → 兜底请求脚本编译。同步完成，返回 false。</summary>
+        private static bool ExecuteRefresh(PendingActionQueue.PendingIntent _)
         {
-            if (!_refreshRequested) return;
-            // 等待 Unity 空闲（非编译、非导入）再刷新，避免与进行中的导入冲突
-            if (EditorApplication.isCompiling) return;
-            if (EditorApplication.isUpdating) return;
-
-            _refreshRequested = false;
             var stamp = DateTime.Now.ToString("o");
-            Debug.Log($"[UnityUse] ===== refresh_assets triggered @ {stamp} =====");
+            Debug.Log($"[UnityUse] ===== {MarkerRefreshTriggered} @ {stamp} =====");
             AssetDatabase.Refresh();
             // 兜底：即使 Refresh 未触发编译（无文件变化的边缘情况），显式请求一次脚本编译
             CompilationPipeline.RequestScriptCompilation();
+            return false;
         }
 
         /// <summary>
@@ -679,9 +675,10 @@ namespace UnityUse.Editor.Commands
 
         /// <summary>
         /// 强制刷新资产数据库，触发 Unity 重新编译脚本。
-        /// Play 模式下自动停止。通过设置 flag + EditorApplication.update 异步触发，立即返回避免阻塞管道通信。
+        /// Play 模式下自动停止。意图登记到 PendingActionQueue（跨域重载可恢复），
+        /// 由 EditorApplication.update 空闲时执行，立即返回避免阻塞管道通信。
         /// 不用 EditorApplication.delayCall（窗口失焦时可能不触发）；update 是主循环 tick，后台也持续运行。
-        /// 响应中的 timestamp（t0）早于 update 回调中 marker 日志的时间戳（t1），两者恒满足 t0 &lt; t1，
+        /// 响应中的 timestamp（t0）早于执行器打 marker 日志的时间戳（t1），两者恒满足 t0 &lt; t1，
         /// agent 可用此 timestamp 作为 get_logs 的 since 参数，marker 日志一定被包含在结果中，
         /// 作为本次刷新后续编译报错的切分起点。
         /// </summary>
@@ -694,8 +691,8 @@ namespace UnityUse.Editor.Commands
                 stopped = true;
             }
 
-            // 只设 flag，真正的 Refresh 在 EditorApplication.update 回调里执行
-            _refreshRequested = true;
+            // 只登记意图，真正的 Refresh 由 PendingActionQueue 异步执行
+            PendingActionQueue.Enqueue(KindRefreshAssets, null, PendingActionQueue.PolicyRerun, MarkerRefreshTriggered);
 
             var msg = stopped
                 ? "Play mode stopped. Refreshing in progress, that may take a while."

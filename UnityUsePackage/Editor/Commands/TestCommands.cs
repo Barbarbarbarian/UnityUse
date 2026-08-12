@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 using UnityEditor;
 using UnityEditor.TestTools.TestRunner.Api;
 using UnityEngine;
+using UnityUse.Editor.Utils;
 using UnityUse.Runtime.Models;
 using Debug = UnityEngine.Debug;
 
@@ -29,32 +30,25 @@ namespace UnityUse.Editor.Commands
         }
 
         // ──────────────────────────────────────────────
-        // run_tests 的异步启动机制
+        // run_tests / scan_test 的异步启动与看门狗机制
         // ──────────────────────────────────────────────
 
+        private const string KindRunTests = "run_tests";
+        private const string KindScanTest = "scan_test";
+
         /// <summary>
-        /// 待启动的测试运行请求。
-        /// 不能用 EditorApplication.delayCall：它依赖 Inspector 更新，窗口失焦时可能不触发
-        /// （薛定谔 bug，与 refresh_assets 相同，见 SceneCommands）。
-        /// 改用 flag + EditorApplication.update 主循环 tick，后台也持续触发，更可靠。
+        /// 意图统一登记到 PendingActionQueue（域重载后按恢复矩阵处理）。
+        /// 不能用 EditorApplication.delayCall：窗口失焦时可能不触发（薛定谔 bug，见 SceneCommands）。
+        /// run_tests：执行器真正启动测试运行（异步回调完成时 Complete），域重载按 abort-marker 输出终态。
+        /// scan_test：执行器是"看门狗"——扫描由 RetrieveTestList 回调驱动（不经队列），
+        /// 意图保持挂起仅为域重载导致回调丢失时能输出 abort marker。
+        /// 用 [InitializeOnLoadMethod] 注册：保证首次 update Tick 前执行器必然就绪。
         /// </summary>
-        private static Filter? _pendingTestFilter;
-
-        static TestCommands()
+        [InitializeOnLoadMethod]
+        private static void RegisterPendingExecutors()
         {
-            EditorApplication.update += HandlePendingTestRun;
-        }
-
-        private static void HandlePendingTestRun()
-        {
-            if (_pendingTestFilter == null) return;
-            // 等待 Unity 空闲（非编译、非导入）再启动，避免测试在程序集重建中途运行
-            if (EditorApplication.isCompiling) return;
-            if (EditorApplication.isUpdating) return;
-
-            var filter = _pendingTestFilter;
-            _pendingTestFilter = null;
-            ExecuteTestRun(filter);
+            PendingActionQueue.RegisterExecutor(KindRunTests, ExecuteRunTestsIntent);
+            PendingActionQueue.RegisterExecutor(KindScanTest, _ => true);
         }
 
         // ──────────────────────────────────────────────
@@ -119,6 +113,9 @@ namespace UnityUse.Editor.Commands
             var partialResults = new List<ScanTestsResult>();
             var markerLock = new object();
 
+            // 看门狗意图：域重载导致回调丢失时，按 abort-marker 输出终态 marker
+            var watchdogId = PendingActionQueue.Enqueue(KindScanTest, null, PendingActionQueue.PolicyAbortMarker, ScanTestsMarker);
+
             try
             {
                 foreach (var (unityMode, label) in modes)
@@ -153,6 +150,7 @@ namespace UnityUse.Editor.Commands
                                 var merged = MergeScanResults(partialResults);
                                 var resultJson = JsonConvert.SerializeObject(merged);
                                 Debug.Log($"{LogPrefix} ===== {ScanTestsMarker}: {resultJson} =====");
+                                PendingActionQueue.Complete(watchdogId);
                             }
                         }
                     });
@@ -160,6 +158,7 @@ namespace UnityUse.Editor.Commands
             }
             catch (Exception ex)
             {
+                PendingActionQueue.Complete(watchdogId);
                 return new ScanTestsStartedResult
                 {
                     success = false,
@@ -370,18 +369,15 @@ namespace UnityUse.Editor.Commands
 
         /// <summary>
         /// 运行 EditMode 测试。立即返回 stub（含 timestamp），
-        /// 实际测试通过 flag + EditorApplication.update 异步启动（窗口失焦也能触发），
+        /// 意图登记到 PendingActionQueue 后由 EditorApplication.update 空闲时启动（窗口失焦也能触发；
+        /// 域重载导致中断时按 abort-marker 输出终态 marker）。
         /// 完成后通过 Debug.Log 输出 marker JSON。
         /// Agent 使用 get_logs --since &lt;timestamp&gt; --filter "run_tests finished" 轮询结果。
         /// </summary>
         public static RunTestsResult RunTests(string? parametersJson)
         {
-            // 解析参数
+            // 仅解析 test_mode 做校验；完整负载原样入队，由执行器重建 Filter
             string testMode = "edit";
-            string? assemblyName = null;
-            string? fixtureName = null;
-            string? testName = null;
-            string? categoryName = null;
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
@@ -389,10 +385,6 @@ namespace UnityUse.Editor.Commands
                 if (parsed != null)
                 {
                     testMode = (parsed.test_mode ?? "edit").ToLowerInvariant();
-                    assemblyName = parsed.assembly_name;
-                    fixtureName = parsed.fixture_name;
-                    testName = parsed.test_name;
-                    categoryName = parsed.category_name;
                 }
             }
 
@@ -408,20 +400,10 @@ namespace UnityUse.Editor.Commands
                 };
             }
 
-            // 构建 Filter（供 delayCall 使用）
-            var filter = new Filter
-            {
-                testMode = TestMode.EditMode,
-                assemblyNames = assemblyName != null ? new[] { assemblyName } : null,
-                testNames = testName != null ? new[] { testName } : null,
-                categoryNames = categoryName != null ? new[] { categoryName } : null,
-                groupNames = fixtureName != null ? new[] { $"^{Regex.Escape(fixtureName)}\\..*" } : null,
-            };
-
             var timestamp = DateTime.Now.ToString("o");
 
-            // 只登记请求，真正的测试启动由 EditorApplication.update 回调执行（立即返回避免阻塞管道通信）
-            _pendingTestFilter = filter;
+            // 只登记意图，真正的测试启动由 PendingActionQueue 异步执行（立即返回避免阻塞管道通信）
+            PendingActionQueue.Enqueue(KindRunTests, parametersJson, PendingActionQueue.PolicyAbortMarker, RunTestsMarker);
 
             return new RunTestsResult
             {
@@ -432,8 +414,40 @@ namespace UnityUse.Editor.Commands
             };
         }
 
-        /// <summary>实际启动测试运行（由 EditorApplication.update 回调驱动）。</summary>
-        private static void ExecuteTestRun(Filter filter)
+        /// <summary>run_tests 执行器：从意图负载重建 Filter 并启动测试。返回 true（挂起直到 RunFinished 时 Complete）。</summary>
+        private static bool ExecuteRunTestsIntent(PendingActionQueue.PendingIntent intent)
+        {
+            string? assemblyName = null;
+            string? fixtureName = null;
+            string? testName = null;
+            string? categoryName = null;
+
+            if (!string.IsNullOrEmpty(intent.payloadJson))
+            {
+                var parsed = JsonConvert.DeserializeObject<RunTestsParams>(intent.payloadJson!);
+                if (parsed != null)
+                {
+                    assemblyName = parsed.assembly_name;
+                    fixtureName = parsed.fixture_name;
+                    testName = parsed.test_name;
+                    categoryName = parsed.category_name;
+                }
+            }
+
+            var filter = new Filter
+            {
+                testMode = TestMode.EditMode,
+                assemblyNames = assemblyName != null ? new[] { assemblyName } : null,
+                testNames = testName != null ? new[] { testName } : null,
+                categoryNames = categoryName != null ? new[] { categoryName } : null,
+                groupNames = fixtureName != null ? new[] { $"^{Regex.Escape(fixtureName)}\\..*" } : null,
+            };
+
+            return ExecuteTestRun(filter, intent.id);
+        }
+
+        /// <summary>实际启动测试运行。启动成功返回 true（挂起，RunFinished 回调 Complete）；启动异常输出错误 marker 并返回 false。</summary>
+        private static bool ExecuteTestRun(Filter filter, string intentId)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var api = CreateApi();
@@ -443,12 +457,14 @@ namespace UnityUse.Editor.Commands
                 resultData.duration_ms = sw.Elapsed.TotalMilliseconds;
                 var resultJson = JsonConvert.SerializeObject(resultData);
                 Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
+                PendingActionQueue.Complete(intentId);
             });
 
             try
             {
                 api.RegisterCallbacks(callbacks);
                 api.Execute(new ExecutionSettings(filter));
+                return true;
             }
             catch (Exception ex)
             {
@@ -467,6 +483,7 @@ namespace UnityUse.Editor.Commands
                 };
                 var resultJson = JsonConvert.SerializeObject(errorResult);
                 Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
+                return false;
             }
         }
 

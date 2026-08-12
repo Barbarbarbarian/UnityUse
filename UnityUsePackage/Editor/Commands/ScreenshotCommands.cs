@@ -6,6 +6,7 @@ using System.Reflection;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
+using UnityUse.Editor.Utils;
 using UnityUse.Runtime.Models;
 
 namespace UnityUse.Editor.Commands
@@ -15,6 +16,16 @@ namespace UnityUse.Editor.Commands
     /// </summary>
     public static class ScreenshotCommands
     {
+        private const string KindSceneTargetScreenshot = "screenshot_scene_target";
+
+        // scene+target 截图的执行器登记到 PendingActionQueue（域重载可按 rerun 恢复）。
+        // 不能用 EditorApplication.delayCall：窗口失焦时可能不触发（薛定谔 bug，见 SceneCommands）。
+        // 用 [InitializeOnLoadMethod] 注册：保证首次 update Tick 前执行器必然就绪。
+        [InitializeOnLoadMethod]
+        private static void RegisterPendingExecutor()
+        {
+            PendingActionQueue.RegisterExecutor(KindSceneTargetScreenshot, ExecuteSceneTargetScreenshot);
+        }
         /// <summary>
         /// 捕捉视图截图
         /// </summary>
@@ -153,11 +164,15 @@ namespace UnityUse.Editor.Commands
                     return result;
                 }
 
-                // 调整相机对准目标
-                FocusOnTarget(sceneView, targetObject);
-
-                // 延迟一帧截图，等待相机参数生效
-                CaptureSceneWithDelay(sceneView, camera, filePath);
+                // 登记意图：聚焦相机 + 等一帧截图 + 恢复状态，由 PendingActionQueue 执行
+                var payload = new SceneTargetPayload
+                {
+                    file_path = filePath,
+                    target_path = targetPath,
+                    target_instance_id = targetInstanceId ?? 0,
+                };
+                PendingActionQueue.Enqueue(KindSceneTargetScreenshot,
+                    JsonConvert.SerializeObject(payload), PendingActionQueue.PolicyRerun, null);
 
                 result.success = true;
                 result.file_path = filePath;
@@ -169,11 +184,39 @@ namespace UnityUse.Editor.Commands
             return CaptureSceneImmediate(sceneView, camera, filePath);
         }
 
-        /// <summary>
-        /// 延迟截图 Scene View（等待相机更新）
-        /// </summary>
-        private static void CaptureSceneWithDelay(SceneView sceneView, Camera camera, string filePath)
+        [Serializable]
+        private class SceneTargetPayload
         {
+            public string file_path = "";
+            public string? target_path;
+            public int target_instance_id;
+        }
+
+        /// <summary>
+        /// scene+target 截图执行器：聚焦目标 → 等一帧（SceneView 相机参数生效）→ 截图 → 恢复状态。
+        /// 返回 true 直到续帧截图完成（Complete 在续帧里调用）。
+        /// </summary>
+        private static bool ExecuteSceneTargetScreenshot(PendingActionQueue.PendingIntent intent)
+        {
+            var payload = JsonConvert.DeserializeObject<SceneTargetPayload>(intent.payloadJson ?? "{}");
+            if (payload == null) return false;
+
+            var sceneView = SceneView.lastActiveSceneView;
+            if (sceneView == null || sceneView.camera == null)
+            {
+                Debug.LogError("[UnityUse] screenshot_scene_target: no active Scene view.");
+                return false;
+            }
+
+            var camera = sceneView.camera;
+            var target = FindTargetObject(payload.target_path,
+                payload.target_instance_id != 0 ? payload.target_instance_id : null);
+            if (target == null)
+            {
+                Debug.LogError("[UnityUse] screenshot_scene_target: target not found (instance_id 在域重载后会失效，请用路径).");
+                return false;
+            }
+
             // 保存原始相机状态
             var originalOrthographic = camera.orthographic;
             var originalSize = sceneView.size;
@@ -181,12 +224,24 @@ namespace UnityUse.Editor.Commands
             var originalRotation = sceneView.rotation;
             var originalTargetTexture = camera.targetTexture;
 
-            // 延迟到下一帧执行截图
-            EditorApplication.delayCall += () =>
+            // 调整相机对准目标
+            FocusOnTarget(sceneView, target);
+
+            var filePath = payload.file_path;
+            // 等一帧让相机参数生效，再截图并恢复状态
+            EditorApplication.update += CaptureNextFrame;
+            return true;
+
+            void CaptureNextFrame()
             {
+                EditorApplication.update -= CaptureNextFrame;
                 try
                 {
                     DoCapture(camera, filePath);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[UnityUse] screenshot_scene_target capture failed: {ex.Message}");
                 }
                 finally
                 {
@@ -197,8 +252,9 @@ namespace UnityUse.Editor.Commands
                     sceneView.pivot = originalPivot;
                     sceneView.rotation = originalRotation;
                     sceneView.Repaint();
+                    PendingActionQueue.Complete(intent.id);
                 }
-            };
+            }
         }
 
         /// <summary>
