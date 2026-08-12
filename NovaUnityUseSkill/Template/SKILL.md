@@ -340,6 +340,21 @@ UnityUse get_logs --since="<timestamp>" --level=error
 
 > Do **not** rely on `AssetDatabase.Refresh()` inside UCMD scripts — folder-level imports may skip new files, and editor focus states can defer processing. `refresh_assets` is dispatched through the editor main-loop update, works in background, and forces script compilation explicitly.
 
+## Async Commands & Domain Reloads
+
+Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + timestamp + marker** contract: they return immediately with a timestamp; completion is reported as a marker log line. Poll with `get_logs --since "<timestamp>" --filter "<marker>"`.
+
+Compilation and entering Play mode trigger a **domain reload** (static state is wiped). UnityUse survives this:
+
+- **Pending intents persist** across reloads. Idempotent operations (e.g. `refresh_assets`) resume automatically; non-replayable ones emit an **abort marker** — the same marker name with `success:false`:
+  ```
+  [UnityUse] ===== run_tests finished: {"success":false,"error":"aborted by domain reload",...} =====
+  ```
+  Your `--filter` always terminates: either the real result or the abort marker arrives. Never poll indefinitely without a timeout.
+- **Logs persist**: recent history is rehydrated after reload, so `--since` filtering keeps working across the boundary.
+
+State files live in `<projectRoot>/.unityuse/` (`connection`, `session.json`, `logs/`). Add it to your project's `.gitignore`.
+
 ## Security Restrictions
 
 Scripts **do NOT support** the following operations:
