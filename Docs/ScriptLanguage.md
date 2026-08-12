@@ -739,7 +739,10 @@ var y = 1;
 | **嵌套函数（局部函数）** | 解析可能通过但无法调用 | 提取为顶层函数（UCMD 支持顶层函数定义） |
 | **闭包** | 函数内无法捕获外层局部变量 | 通过参数传递所需数据 |
 | **is 运算符（含模式匹配）** | `is` 不被识别 | 用 `GetType()` + 字符串比较，或 `as` + null 检查 |
-| **typeof 运算符** | `typeof` 被当变量名 | 用类型诊断函数 `findType("X")`，或直接用类型名 |
+| **typeof 运算符** | 明确报错 `typeof(T) is not supported in UCMD...` | 用泛型重载（`GetComponent<T>()`、`LoadAssetAtPath<T>()`），或类型诊断函数 `findType("X")` |
+| **对象 / 集合初始化器**（`new T { X = 1 }`、`new List<int> { 1, 2 }`） | `Unexpected token` | 先 `new` 再赋属性 / 逐个 `Add()` |
+| **命名参数**（`Foo(arg: 1)`） | `Unexpected token: ':'` | 按位置传参 |
+| **点分 / 泛型类型声明**（`UnityEngine.UI.Button b`、`List<int> l`） | `Unexpected token` | 用 `var`、短名 + `using`，或 `(T)null` |
 | **default 运算符** | `default` 被当变量名 | 显式写默认值（`0`/`null`/`false`） |
 | **delegate / event** | 被当变量名 | 不支持自定义委托/事件 |
 | **yield** | 被当变量名 | 用 `List` 收集结果后返回 |

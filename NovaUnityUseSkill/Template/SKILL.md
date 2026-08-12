@@ -140,7 +140,8 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | `find_objects <query> [--type=T] [--regex] [--id=N] [--path=P] [--max-results=N]` | Search scene objects by name/type |
 | `find_references <target_path>` | Find objects referencing a target (Editor only) |
 | `execute_script <path> [--context <path>]` | Execute UCMD script file |
-| `get_logs [--count=N] [--level=LEVEL] [--filter=regex]` | Get Unity Console logs (Runtime: ring buffer) |
+| `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP]` | Get Unity Console logs (Runtime: ring buffer) |
+| `refresh_assets` | Force asset refresh + script recompile; returns a timestamp for `get_logs --since` scoping |
 | `capture_screenshot [--view=game] [--output=PATH]` | Capture screenshot |
 | `list_addons [dir]` | List available Addon scripts |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
@@ -150,9 +151,9 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 
 UCMD scripts are a simplified subset of C# with these key restrictions:
 
-- Variable declarations use `var` (no bare type declarations like `string[] x = null`)
+- Variable declarations prefer `var`; explicit declarations also work for primitive keywords (`int`/`string`/…) and using-resolved short type names (`Button b = null;`), but NOT dotted (`UnityEngine.UI.Button b`) or generic (`List<int> l`) type names
 - Lambda expressions (`=>`) are not supported; use `foreach`/`for` loops instead
-- Expressions cannot span multiple lines (ternary operators, chained methods must be on one line)
+- Expressions should stay on one line (continuing after a binary operator works, but is not recommended)
 - Reflection APIs (typeof/GetType/GetField/get) are blocked by the safety sandbox — use `PropUtils.GetProperty`/`SetProperty` for Unity serialized fields, `DebugUtils.GetFields`/`GetProperties`/`Dump` for object inspection
 - Only `UnityEngine` and `System.Linq` are auto-imported. All other namespaces (`UnityEditor`, `TMPro`, `UnityEngine.UI`, project-specific namespaces, etc.) require an explicit `using` declaration or fully qualified type names
 
@@ -163,6 +164,35 @@ var cube = new GameObject("Cube");
 var position = new Vector3(0, 5, 0);
 var count = 10;
 ```
+
+**Declare-then-assign (e.g. find-in-loop):** use a null cast or an explicit short type name:
+
+```csharp
+var target = (UnityEngine.UI.Button)null;
+// 或：using UnityEngine.UI; 之后写 Button target = null;
+foreach (var b in Object.FindObjectsOfType<UnityEngine.UI.Button>()) {
+    if (b.name == "OKButton") { target = b; }
+}
+```
+
+### Syntax Support Matrix
+
+Confirmed working:
+
+- String interpolation `$"..."`, null-conditional `?.`, null-coalescing `??`
+- Ternary `cond ? a : b`, `as` casts, `(T)null` null-cast declarations
+- Explicit declarations with primitive keywords (`int i = 0;`) or using-resolved short names (`Button b = null;`)
+- Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while`, early `return`
+- Enum member access, generic method calls (`GetComponentInChildren<T>(true)`), constructed generics (`new System.Collections.Generic.List<UnityEditor.Foo>()`), including type args resolved via `using` short names
+- `//` comments; expressions may continue on the next line after a binary operator (`1 +\n 2`), but one line per statement is recommended
+
+Not supported (parse or resolution error):
+
+- Object / collection initializers (`new T { X = 1 }`, `new List<int> { 1, 2 }`) — set properties / call `Add()` instead
+- `is` type checks / pattern matching — use `as` + null check
+- Named arguments (`Foo(arg: 1)`) — pass arguments positionally
+- `typeof(T)` — blocked by the sandbox; use generic overloads (`GetComponent<T>()`, `AssetDatabase.LoadAssetAtPath<T>(path)`) or `findType("Name")` for name lookup
+- Dotted / generic type declarations (`UnityEngine.UI.Button b`, `List<int> l`) — use `var`, a short name + `using`, or `(T)null`
 
 ### Common Operations
 
@@ -295,6 +325,20 @@ UnityUse get_logs --count=10 --level=error
 # View warnings only
 UnityUse get_logs --level=warning
 ```
+
+## After Editing .cs Files (Compilation Loop)
+
+Unity does **not** reliably auto-import changes made outside the editor. After creating/editing scripts on disk, always refresh before running scripts that depend on them:
+
+```bash
+# 1. Force refresh + recompile (returns a timestamp; stops Play mode if active)
+UnityUse refresh_assets
+
+# 2. Check only the NEW logs since the refresh (marker log is always included)
+UnityUse get_logs --since="<timestamp>" --level=error
+```
+
+> Do **not** rely on `AssetDatabase.Refresh()` inside UCMD scripts — folder-level imports may skip new files, and editor focus states can defer processing. `refresh_assets` is dispatched through the editor main-loop update, works in background, and forces script compilation explicitly.
 
 ## Security Restrictions
 
