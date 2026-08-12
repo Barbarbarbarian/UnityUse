@@ -29,6 +29,35 @@ namespace UnityUse.Editor.Commands
         }
 
         // ──────────────────────────────────────────────
+        // run_tests 的异步启动机制
+        // ──────────────────────────────────────────────
+
+        /// <summary>
+        /// 待启动的测试运行请求。
+        /// 不能用 EditorApplication.delayCall：它依赖 Inspector 更新，窗口失焦时可能不触发
+        /// （薛定谔 bug，与 refresh_assets 相同，见 SceneCommands）。
+        /// 改用 flag + EditorApplication.update 主循环 tick，后台也持续触发，更可靠。
+        /// </summary>
+        private static Filter? _pendingTestFilter;
+
+        static TestCommands()
+        {
+            EditorApplication.update += HandlePendingTestRun;
+        }
+
+        private static void HandlePendingTestRun()
+        {
+            if (_pendingTestFilter == null) return;
+            // 等待 Unity 空闲（非编译、非导入）再启动，避免测试在程序集重建中途运行
+            if (EditorApplication.isCompiling) return;
+            if (EditorApplication.isUpdating) return;
+
+            var filter = _pendingTestFilter;
+            _pendingTestFilter = null;
+            ExecuteTestRun(filter);
+        }
+
+        // ──────────────────────────────────────────────
         // scan_test
         // ──────────────────────────────────────────────
 
@@ -341,7 +370,7 @@ namespace UnityUse.Editor.Commands
 
         /// <summary>
         /// 运行 EditMode 测试。立即返回 stub（含 timestamp），
-        /// 实际测试通过 EditorApplication.delayCall 异步启动，
+        /// 实际测试通过 flag + EditorApplication.update 异步启动（窗口失焦也能触发），
         /// 完成后通过 Debug.Log 输出 marker JSON。
         /// Agent 使用 get_logs --since &lt;timestamp&gt; --filter "run_tests finished" 轮询结果。
         /// </summary>
@@ -391,43 +420,8 @@ namespace UnityUse.Editor.Commands
 
             var timestamp = DateTime.Now.ToString("o");
 
-            // 延迟到下一帧异步执行，确保 stub 响应先发回客户端
-            EditorApplication.delayCall += () =>
-            {
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                var api = CreateApi();
-
-                var callbacks = new RunTestsCallbacks(api, (resultData) =>
-                {
-                    resultData.duration_ms = sw.Elapsed.TotalMilliseconds;
-                    var resultJson = JsonConvert.SerializeObject(resultData);
-                    Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
-                });
-
-                try
-                {
-                    api.RegisterCallbacks(callbacks);
-                    api.Execute(new ExecutionSettings(filter));
-                }
-                catch (Exception ex)
-                {
-                    // 出错时也输出 marker，让 Agent 能检测到
-                    var errorResult = new TestRunResultData
-                    {
-                        passed = 0,
-                        failed = 1,
-                        skipped = 0,
-                        total = 0,
-                        duration_ms = sw.Elapsed.TotalMilliseconds,
-                        failures = new List<TestFailureData>
-                        {
-                            new() { name = "<internal>", message = $"Test run failed to start: {ex.Message}", stack_trace = ex.StackTrace ?? "" },
-                        },
-                    };
-                    var resultJson = JsonConvert.SerializeObject(errorResult);
-                    Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
-                }
-            };
+            // 只登记请求，真正的测试启动由 EditorApplication.update 回调执行（立即返回避免阻塞管道通信）
+            _pendingTestFilter = filter;
 
             return new RunTestsResult
             {
@@ -436,6 +430,44 @@ namespace UnityUse.Editor.Commands
                 timestamp = timestamp,
                 message = $"Test run started (EditMode). Use get_logs --since \"{timestamp}\" --filter \"{RunTestsMarker}\" to retrieve results when complete.",
             };
+        }
+
+        /// <summary>实际启动测试运行（由 EditorApplication.update 回调驱动）。</summary>
+        private static void ExecuteTestRun(Filter filter)
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var api = CreateApi();
+
+            var callbacks = new RunTestsCallbacks(api, (resultData) =>
+            {
+                resultData.duration_ms = sw.Elapsed.TotalMilliseconds;
+                var resultJson = JsonConvert.SerializeObject(resultData);
+                Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
+            });
+
+            try
+            {
+                api.RegisterCallbacks(callbacks);
+                api.Execute(new ExecutionSettings(filter));
+            }
+            catch (Exception ex)
+            {
+                // 出错时也输出 marker，让 Agent 能检测到
+                var errorResult = new TestRunResultData
+                {
+                    passed = 0,
+                    failed = 1,
+                    skipped = 0,
+                    total = 0,
+                    duration_ms = sw.Elapsed.TotalMilliseconds,
+                    failures = new List<TestFailureData>
+                    {
+                        new() { name = "<internal>", message = $"Test run failed to start: {ex.Message}", stack_trace = ex.StackTrace ?? "" },
+                    },
+                };
+                var resultJson = JsonConvert.SerializeObject(errorResult);
+                Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
+            }
         }
 
         // ──────────────────────────────────────────────

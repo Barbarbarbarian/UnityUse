@@ -1,8 +1,10 @@
 #nullable enable
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using UnityUse.ScriptExecutor;
 
 namespace UnityUse.Test.Editor {
@@ -13,6 +15,11 @@ namespace UnityUse.Test.Editor {
 	/// </summary>
 	[TestFixture]
 	public class ScriptCommandsHintTests {
+		// 本套测试的脚本都是故意写错的：a51e363 起失败会落 Debug.LogError（get_logs 可见），
+		// 不 Expect 会被 Unity 测试框架按未处理日志判失败
+		private static void ExpectFailureLog()
+			=> LogAssert.Expect(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
+
 		private static string WriteTempScript(string name, string content)
 		{
 			var projectRoot = Directory.GetParent(Application.dataPath)!.FullName;
@@ -31,6 +38,7 @@ namespace UnityUse.Test.Editor {
 			var path = WriteTempScript("hint_parse_error_test.ucmd", "var f = (x) => x + 1;\n");
 
 			var parameters = ParamsJson(path);
+			ExpectFailureLog();
 			var result = ScriptCommands.ExecuteScript(parameters);
 
 			Assert.IsFalse(result.success, "脚本应执行失败（语法错误）");
@@ -52,6 +60,7 @@ namespace UnityUse.Test.Editor {
 				"var f = go.GetType().GetField(\"m_Name\");\n");
 
 			var parameters = ParamsJson(path);
+			ExpectFailureLog();
 			var result = ScriptCommands.ExecuteScript(parameters);
 
 			Assert.IsFalse(result.success);
@@ -69,6 +78,7 @@ namespace UnityUse.Test.Editor {
 				"static string GetPath(Transform t) { return t.name; }\n");
 
 			var parameters = ParamsJson(path);
+			ExpectFailureLog();
 			var result = ScriptCommands.ExecuteScript(parameters);
 
 			Assert.IsFalse(result.success, "C# 式函数声明应执行失败");
