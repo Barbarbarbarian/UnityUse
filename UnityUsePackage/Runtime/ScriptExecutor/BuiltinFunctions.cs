@@ -364,6 +364,15 @@ namespace UnityUse.ScriptExecutor
 
                 case "listTypesInAssembly":
                     return DiagnosticFunctions.ListTypesInAssembly(args);
+
+                // typeof 不是函数——走到这里说明脚本写了 typeof(T)。
+                // 不拦截的话会落入 UnityEngine.Object 静态方法 fallback，
+                // 报出误导性的 "Method not found on type UnityEngine.Object: static typeof(...)"。
+                case "typeof":
+                    throw new ScriptRuntimeException(
+                        "typeof(T) is not supported in UCMD (reflection is restricted by the sandbox). " +
+                        "Alternatives: use generic overloads (GetComponent<T>(), AddComponent<T>(), AssetDatabase.LoadAssetAtPath<T>(path)), " +
+                        "or findType(\"TypeName\") to look up a type's full name as a string.");
             }
 
             return MethodNotHandled;

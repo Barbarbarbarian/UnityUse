@@ -317,6 +317,16 @@ namespace UnityUse.ScriptExecutor
                 return $"{methodName}: no type specified. Use generic syntax ({methodName}<Rigidbody>()) or string argument ({methodName}(\"Rigidbody\")).";
             }
 
+            // 泛型构造名（如 List<Foo>）物理上不存在对应类型，FindTypeInAssemblies 必然失败，
+            // 直接按泛型诊断：问题出在基泛型定义或某个实参的解析上
+            if (typeName.Contains("<"))
+            {
+                return $"{methodName}: cannot construct generic type '{typeName}'.\n" +
+                       $"  Reason: the base generic type or one of its type arguments could not be resolved.\n" +
+                       $"  Tip: make sure every type argument resolves — use a fully qualified name (e.g. System.Collections.Generic.List<UnityEditor.Foo>) " +
+                       $"or add the matching using directive; findType(\"ArgName\") can locate a type's namespace.";
+            }
+
             // Check physical existence
             var actualType = DiagnosticFunctions.FindTypeInAssemblies(typeName);
 

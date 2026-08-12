@@ -292,6 +292,16 @@ namespace UnityUse.ScriptExecutor
             var type = ResolveType(typeName);
             if (type != null) return type;
 
+            // 泛型类型：把 using 传入基名与实参一起解析。
+            // 覆盖两条断链路径：基名是短名（List<EditorBuildSettingsScene> 中 List 靠核心映射命中），
+            // 或基名已全限定但实参是短名（System.Collections.Generic.List<EditorBuildSettingsScene>）。
+            if (usings != null && typeName.IndexOf('<') >= 0 &&
+                TryResolveGenericType(typeName, usings, out var genericWithUsings))
+            {
+                _resolvedTypeCache[typeName] = genericWithUsings;
+                return genericWithUsings;
+            }
+
             // UCMD 隐式类型别名（允许不加命名空间直接使用）
             if (!typeName.Contains("."))
             {
