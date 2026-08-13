@@ -38,6 +38,7 @@ namespace UnityUse.Editor.Commands {
 			var level = "all";
 			string? since = null;
 			string? filter = null;
+			string? exclude = null;
 
 			if (!string.IsNullOrEmpty(parametersJson)) {
 				try {
@@ -47,6 +48,7 @@ namespace UnityUse.Editor.Commands {
 						if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
 						if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
 						if (!string.IsNullOrEmpty(parsed.filter)) filter = parsed.filter;
+						if (!string.IsNullOrEmpty(parsed.exclude)) exclude = parsed.exclude;
 					}
 				}
 				catch {
@@ -61,6 +63,17 @@ namespace UnityUse.Editor.Commands {
 				}
 				catch (ArgumentException) {
 					return new GetLogsResult { success = false, error = $"Invalid regex pattern: {filter}" };
+				}
+			}
+
+			// exclude：排除正则（用于过滤掉 "There are 2 audio listeners" 这类每帧重复的噪声日志）
+			Regex? excludeRegex = null;
+			if (!string.IsNullOrEmpty(exclude)) {
+				try {
+					excludeRegex = new Regex(exclude, RegexOptions.IgnoreCase);
+				}
+				catch (ArgumentException) {
+					return new GetLogsResult { success = false, error = $"Invalid exclude regex pattern: {exclude}" };
 				}
 			}
 
@@ -92,6 +105,11 @@ namespace UnityUse.Editor.Commands {
 
 						// 按 regex 过滤消息
 						if (filterRegex != null && !filterRegex.IsMatch(entry.message ?? "")) {
+							continue;
+						}
+
+						// 按 exclude regex 排除消息（去噪：每帧重复的 audio listener / event system 警告）
+						if (excludeRegex != null && excludeRegex.IsMatch(entry.message ?? "")) {
 							continue;
 						}
 
@@ -161,6 +179,7 @@ namespace UnityUse.Editor.Commands {
 			public string level = "all";
 			public string? filter;
 			public string? since;
+			public string? exclude;
 		}
 
 		[Serializable]

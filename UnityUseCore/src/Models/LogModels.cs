@@ -8,6 +8,7 @@ public class GetLogsParameters
     public int? Count { get; set; }
     public string? Level { get; set; }
     public string? Filter { get; set; }
+    public string? Exclude { get; set; }
     public string? Since { get; set; }
 }
 

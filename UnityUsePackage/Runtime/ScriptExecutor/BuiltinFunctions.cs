@@ -326,23 +326,24 @@ namespace UnityUse.ScriptExecutor
             {
                 case "print":
                 case "log":
+                    // 多参数用空格拼接（agent 常写 log("Created", go.name) 期望两段都显示）
                     if (args.Length > 0)
                     {
-                        context.Result.output.Add(args[0]?.ToString() ?? "null");
+                        context.Result.output.Add(string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
                     }
                     return null;
 
                 case "warn":
                     if (args.Length > 0)
                     {
-                        context.Result.output.Add($"[Warning] {args[0]}");
+                        context.Result.output.Add("[Warning] " + string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
                     }
                     return null;
 
                 case "error":
                     if (args.Length > 0)
                     {
-                        context.Result.output.Add($"[Error] {args[0]}");
+                        context.Result.output.Add("[Error] " + string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
                     }
                     return null;
 

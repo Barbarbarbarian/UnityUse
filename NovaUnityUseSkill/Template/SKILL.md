@@ -183,15 +183,18 @@ Confirmed working:
 
 - String interpolation `$"..."`, null-conditional `?.`, null-coalescing `??`
 - Ternary `cond ? a : b`, `as` casts, `(T)null` null-cast declarations
+- Char literals `'x'`, `'\\'`, `'/'` (ANSI escape sequences supported)
 - Explicit declarations with primitive keywords (`int i = 0;`) or using-resolved short names (`Button b = null;`)
 - Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while`, early `return`
 - Enum member access, generic method calls (`GetComponentInChildren<T>(true)`), constructed generics (`new System.Collections.Generic.List<UnityEditor.Foo>()`), including type args resolved via `using` short names
+- `log(a, b, c)` joins all args with spaces (multi-arg print supported)
 - `//` comments; expressions may continue on the next line after a binary operator (`1 +\n 2`), but one line per statement is recommended
 
 Not supported (parse or resolution error):
 
 - Object / collection initializers (`new T { X = 1 }`, `new List<int> { 1, 2 }`) — set properties / call `Add()` instead
 - `is` type checks / pattern matching — use `as` + null check
+- Bitwise operators `& | ^ ~ << >>` (including enum flag OR `A | B`) — single `|`/`&` is an UNKNOWN token; use integer addition + `Enum.ToObject`, or restructure with conditionals
 - Named arguments (`Foo(arg: 1)`) — pass arguments positionally
 - `typeof(T)` — blocked by the sandbox; use generic overloads (`GetComponent<T>()`, `AssetDatabase.LoadAssetAtPath<T>(path)`) or `findType("Name")` for name lookup
 - Dotted / generic type declarations (`UnityEngine.UI.Button b`, `List<int> l`) — use `var`, a short name + `using`, or `(T)null`
@@ -327,7 +330,19 @@ UnityUse get_logs --count=10 --level=error
 
 # View warnings only
 UnityUse get_logs --level=warning
+
+# Silence per-frame noise (audio listener / event system warnings flood the ring buffer)
+UnityUse get_logs --exclude="audio listener|EventSystems|Haptic"
 ```
+
+`--exclude=REGEX` suppresses matching messages — essential when Play mode spams the same warning every frame and pushes real errors out of the 1000-entry buffer. Combine with `--level=error` for clean signal.
+
+## Checking script success
+
+`execute_script` returns `success=true` only when the script ran to completion without throwing. Two things to know:
+
+- **Empty output is normal**: if `log()` was inside a branch that didn't execute, you'll see `Output: (none — script ran but log()/print() was not reached)` instead of an Output section. Don't assume output was lost; re-check the script's conditionals.
+- **Unity may reject an operation without failing the script**: calls like `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script log a Unity Error but don't throw — `execute_script` still returns `success=true`, and the rejection appears under a separate `Unity console errors (N)` section (and the `unity_console_errors` field in the result JSON). Treat that section as "the script ran, but Unity refused an operation — verify the side effect actually happened."
 
 ## After Editing .cs Files (Compilation Loop)
 

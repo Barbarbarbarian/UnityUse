@@ -130,10 +130,10 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("获取 Unity Console 日志。参数 count 为返回的最大日志数量（默认 50），level 为日志级别过滤（all/error/warning/log，默认 all），filter 为正则表达式过滤（匹配消息内容）。")]
-    public async Task<string> GetLogs(int count = 50, string level = "all", string? filter = null)
+    [McpServerTool, Description("获取 Unity Console 日志。参数 count 为返回的最大日志数量（默认 50），level 为日志级别过滤（all/error/warning/log，默认 all），filter 为正则表达式过滤（匹配消息内容，包含），exclude 为正则表达式排除（匹配则不返回，用于消除 'There are 2 audio listeners' 这类每帧重复的噪声日志，避免真错误被挤出环形缓冲区）。")]
+    public async Task<string> GetLogs(int count = 50, string level = "all", string? filter = null, string? exclude = null)
     {
-        Logger.Debug($"GetLogs called, count={count}, level={level}, filter={filter}");
+        Logger.Debug($"GetLogs called, count={count}, level={level}, filter={filter}, exclude={exclude}");
 
         return await ExecuteAsync(async connection =>
         {
@@ -141,7 +141,8 @@ public class SceneTools : StatelessToolBase
             {
                 Count = count,
                 Level = level,
-                Filter = filter
+                Filter = filter,
+                Exclude = exclude
             };
 
             var response = await connection.SendCommandAsync("get_logs", parameters);

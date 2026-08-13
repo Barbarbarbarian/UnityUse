@@ -12,7 +12,7 @@ public class GetLogsCommand : UnityCommandBase
         name: "get_logs",
         alias: "logs",
         description: "Get Unity Console logs",
-        usage: "get_logs [--count=N] [--level=LEVEL] [--filter=REGEX] [--since=TIMESTAMP]",
+        usage: "get_logs [--count=N] [--level=LEVEL] [--filter=REGEX] [--exclude=REGEX] [--since=TIMESTAMP]",
         detailDescription: @"Get Unity Console logs.
 
 Parameters:
@@ -22,7 +22,10 @@ Parameters:
   - error: Return only errors
   - warning: Return only warnings
   - log: Return info and debug logs
-- filter: Regex pattern to filter log messages (optional)
+- filter: Regex pattern to filter log messages (optional, inclusive)
+- exclude: Regex pattern to exclude log messages (optional, suppresses matches —
+  use to silence per-frame noise like ""There are 2 audio listeners"" so real
+  errors aren't pushed out of the ring buffer)
 - since: ISO 8601 timestamp; return only logs at or after this time (optional).
   Use the timestamp returned by 'refresh_assets' to scope logs produced by
   that refresh (e.g. compilation errors from modified scripts).
@@ -32,6 +35,7 @@ Examples:
 - get_logs --count=10 --level=error  # Get last 10 error logs
 - get_logs --level=warning             # Get warnings only
 - get_logs --filter=""NullReference""  # Filter logs matching pattern
+- get_logs --exclude=""audio listener|EventSystems""  # Silence per-frame noise
 - get_logs --since=2026-07-22T15:04:05.1234567+08:00 --level=error  # Errors after a refresh",
         validator: args => true,
         action: ExecuteGetLogs)
@@ -42,7 +46,7 @@ Examples:
     {
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "--count", "--level", "--filter", "--since"
+            "--count", "--level", "--filter", "--exclude", "--since"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -53,6 +57,7 @@ Examples:
         var level = "all";
         string? filter = null;
         string? since = null;
+        string? exclude = null;
 
         var countStr = GetFlag(flags, "--count");
         if (countStr != null && int.TryParse(countStr, out var countVal))
@@ -64,11 +69,12 @@ Examples:
 
         filter = GetFlag(flags, "--filter");
         since = GetFlag(flags, "--since");
+        exclude = GetFlag(flags, "--exclude");
 
-        ExecuteAsync(count, level, filter, since).Wait();
+        ExecuteAsync(count, level, filter, exclude, since).Wait();
     }
 
-    private static async Task ExecuteAsync(int count, string level, string? filter, string? since)
+    private static async Task ExecuteAsync(int count, string level, string? filter, string? exclude, string? since)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -77,6 +83,7 @@ Examples:
                 Count = count,
                 Level = level,
                 Filter = filter,
+                Exclude = exclude,
                 Since = since
             };
 

@@ -196,6 +196,11 @@ Examples:
                                 Console.WriteLine($"  {line}");
                             }
                         }
+                        else
+                        {
+                            // 显式提示无输出，让 agent 能区分"脚本没打日志"和"输出被吞"
+                            Console.WriteLine("\nOutput: (none — script ran but log()/print() was not reached)");
+                        }
                     }
 
                     // Print objects
@@ -228,6 +233,28 @@ Examples:
                             returnValue.ValueKind != JsonValueKind.Undefined)
                         {
                             Console.WriteLine($"\nReturn value: {returnValue}");
+                        }
+
+                        // Unity Console 错误（脚本执行期间 Unity 内部 API 拒绝操作，如保存含 missing script 的 prefab）
+                        if (resultData.TryGetProperty("unity_console_errors", out var unityErrorsElem) &&
+                            unityErrorsElem.ValueKind == JsonValueKind.Array)
+                        {
+                            var unityErrors = unityErrorsElem.EnumerateArray()
+                                .Select(e => e.GetString())
+                                .Where(s => !string.IsNullOrEmpty(s))
+                                .ToList();
+                            if (unityErrors.Count > 0)
+                            {
+                                // 用警告色高亮——脚本逻辑成功了，但 Unity 拒绝了某个操作
+                                var origColor = Console.ForegroundColor;
+                                Console.ForegroundColor = ConsoleColor.Yellow;
+                                Console.WriteLine($"\nUnity console errors ({unityErrors.Count}) — script ran but Unity rejected an operation:");
+                                foreach (var e in unityErrors)
+                                {
+                                    Console.WriteLine($"  ! {e}");
+                                }
+                                Console.ForegroundColor = origColor;
+                            }
                         }
                     }
                 }

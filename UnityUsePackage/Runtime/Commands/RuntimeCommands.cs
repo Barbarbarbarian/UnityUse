@@ -507,6 +507,7 @@ namespace UnityUse.Runtime
             var level = "all";
             string? since = null;
             string? filter = null;
+            string? exclude = null;
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
@@ -519,6 +520,7 @@ namespace UnityUse.Runtime
                         if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
                         if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
                         if (!string.IsNullOrEmpty(parsed.filter)) filter = parsed.filter;
+                        if (!string.IsNullOrEmpty(parsed.exclude)) exclude = parsed.exclude;
                     }
                 }
                 catch { }
@@ -534,6 +536,19 @@ namespace UnityUse.Runtime
                 catch (ArgumentException)
                 {
                     return new { success = false, error = $"Invalid regex pattern: {filter}" };
+                }
+            }
+
+            Regex? excludeRegex = null;
+            if (!string.IsNullOrEmpty(exclude))
+            {
+                try
+                {
+                    excludeRegex = new Regex(exclude, RegexOptions.IgnoreCase);
+                }
+                catch (ArgumentException)
+                {
+                    return new { success = false, error = $"Invalid exclude regex pattern: {exclude}" };
                 }
             }
 
@@ -566,6 +581,10 @@ namespace UnityUse.Runtime
 
                         // Filter by regex
                         if (filterRegex != null && !filterRegex.IsMatch(entry.message ?? ""))
+                            continue;
+
+                        // Exclude by regex (suppress per-frame noise like audio listener warnings)
+                        if (excludeRegex != null && excludeRegex.IsMatch(entry.message ?? ""))
                             continue;
 
                         logs.Add(entry);
@@ -830,6 +849,7 @@ namespace UnityUse.Runtime
             public string level = "all";
             public string? filter;
             public string? since;
+            public string? exclude;
         }
 
         [Serializable]

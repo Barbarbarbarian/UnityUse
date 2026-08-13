@@ -131,6 +131,15 @@ Debug.Log($"{{{name}}}");                   // {Cube}
 - 插值文本中的转义只处理 `\"`，`\n` 等保持字面两个字符（需要换行请用 `"\n"` 字符串拼接）
 - 单个 `}` 直接是字面量，没有 `}}` 转义（`$"{{{x}}}"` 输出 `{值}}`）
 
+### 字符字面量
+
+支持 `'x'`、`'\n'`、`'\\'`、`'/'` 等字符字面量（ANTLR 路径支持，旧 legacy 解析器不支持）。等价于 C# 的 `char`：
+
+```csharp
+var path = "Assets/Foo".Replace('\\', '/');   // '\\' 是 char，等价于 (char)92
+var sep = '/';
+```
+
 ### 数组
 
 ```csharp
@@ -739,6 +748,7 @@ var y = 1;
 | **嵌套函数（局部函数）** | 解析可能通过但无法调用 | 提取为顶层函数（UCMD 支持顶层函数定义） |
 | **闭包** | 函数内无法捕获外层局部变量 | 通过参数传递所需数据 |
 | **is 运算符（含模式匹配）** | `is` 不被识别 | 用 `GetType()` + 字符串比较，或 `as` + null 检查 |
+| **位运算符 `& \| ^ ~ << >>`**（含枚举位或 `A \| B`） | 单 `\|`/`&` 落入 UNKNOWN，报 `Unexpected token` | 枚举位或改用整型相加（`(int)A + (int)B` 后 `Enum.ToObject`），或脚本里不用位运算改条件分支 |
 | **typeof 运算符** | 明确报错 `typeof(T) is not supported in UCMD...` | 用泛型重载（`GetComponent<T>()`、`LoadAssetAtPath<T>()`），或类型诊断函数 `findType("X")` |
 | **对象 / 集合初始化器**（`new T { X = 1 }`、`new List<int> { 1, 2 }`） | `Unexpected token` | 先 `new` 再赋属性 / 逐个 `Add()` |
 | **命名参数**（`Foo(arg: 1)`） | `Unexpected token: ':'` | 按位置传参 |

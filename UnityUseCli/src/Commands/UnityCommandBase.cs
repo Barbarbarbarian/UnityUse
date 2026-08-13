@@ -162,20 +162,46 @@ public abstract class UnityCommandBase : Command
     }
 
     /// <summary>
-    /// Execute a command that requires connection (with return value)
+    /// 判断异常是否属于"管道被域重载断开"——这类瞬时故障值得自动重试一次。
+    /// 业务异常（脚本运行时错误等）会作为响应内容返回，不会以异常形式抛到这里。
+    /// </summary>
+    private static bool IsTransientPipeError(Exception ex)
+    {
+        return ex is OperationCanceledException
+            || ex is System.IO.IOException
+            || ex is TimeoutException
+            || (ex is InvalidOperationException ioe && ioe.Message.Contains("Connection to Unity was lost"));
+    }
+
+    /// <summary>
+    /// Execute a command that requires connection (with return value).
+    /// 域重载（编译/进出 Play）会让管道短暂断开，紧接其后的首次调用常以
+    /// OperationCanceledException/IOException 失败——这里自动重试一次。
     /// </summary>
     protected static async Task<T?> ExecuteWithConnectionAsync<T>(Func<ConnectionManager, Task<T?>> action)
     {
-        var connection = await GetConnectedAsync();
-        if (connection == null) return default;
+        for (var attempt = 0; ; attempt++)
+        {
+            var connection = await GetConnectedAsync();
+            if (connection == null) return default;
 
-        try
-        {
-            return await action(connection);
-        }
-        finally
-        {
-            connection.Dispose();
+            try
+            {
+                return await action(connection);
+            }
+            catch (Exception ex) when (attempt < 1 && IsTransientPipeError(ex))
+            {
+                // 仅连接/通信阶段的瞬时故障重试一次；命令已发到 Unity 但响应丢失时不重试
+                // （因为不知道 Unity 是否已执行——盲目重跑可能重复操作）
+                connection.Dispose();
+                Console.Error.WriteLine($"(transient pipe error: {ex.GetType().Name}; waiting for Unity to recover and retrying once...)");
+                await Task.Delay(3000);
+                continue;
+            }
+            finally
+            {
+                connection.Dispose();
+            }
         }
     }
 
@@ -184,25 +210,37 @@ public abstract class UnityCommandBase : Command
     /// </summary>
     protected static async Task ExecuteWithConnectionAsync(Func<ConnectionManager, Task> action)
     {
-        var connection = await GetConnectedAsync();
-        if (connection == null)
+        for (var attempt = 0; ; attempt++)
         {
-            Environment.Exit(1);
-            return;
-        }
+            var connection = await GetConnectedAsync();
+            if (connection == null)
+            {
+                Environment.Exit(1);
+                return;
+            }
 
-        try
-        {
-            await action(connection);
-        }
-        catch (Exception ex)
-        {
-            WriteError(ex.Message);
-            Environment.Exit(1);
-        }
-        finally
-        {
-            connection.Dispose();
+            try
+            {
+                await action(connection);
+                return;
+            }
+            catch (Exception ex) when (attempt < 1 && IsTransientPipeError(ex))
+            {
+                connection.Dispose();
+                Console.Error.WriteLine($"(transient pipe error: {ex.GetType().Name}; waiting for Unity to recover and retrying once...)");
+                await Task.Delay(3000);
+                continue;
+            }
+            catch (Exception ex)
+            {
+                WriteError(ex.Message);
+                Environment.Exit(1);
+                return;
+            }
+            finally
+            {
+                connection.Dispose();
+            }
         }
     }
 

@@ -71,32 +71,52 @@ public abstract class StatelessToolBase
         await _pipeSemaphore.WaitAsync();
         try
         {
-            using var connection = new ConnectionManager();
-            ConnectResult result;
+            // 域重载（编译/进出 Play）会让管道短暂断开，紧接其后的首次调用常以
+            // OperationCanceledException/IOException 失败——自动重试一次。
+            for (var attempt = 0; ; attempt++)
+            {
+                using var connection = new ConnectionManager();
+                ConnectResult result;
 
-            if (tcpConfig != null)
-            {
-                result = await connection.ConnectTcpAsync(tcpConfig.Host!, tcpConfig.Port!.Value);
-            }
-            else
-            {
-                result = await connection.ConnectAsync(resolvedPipeName!);
-            }
+                if (tcpConfig != null)
+                {
+                    result = await connection.ConnectTcpAsync(tcpConfig.Host!, tcpConfig.Port!.Value);
+                }
+                else
+                {
+                    result = await connection.ConnectAsync(resolvedPipeName!);
+                }
 
-            if (!result.Success)
-                return Error($"Connection failed: {result.Error}");
+                if (!result.Success)
+                {
+                    // 连接失败也走瞬时故障判定：域重载黑障期 ConnectAsync 会超时失败
+                    if (attempt < 1)
+                    {
+                        await Task.Delay(3000);
+                        continue;
+                    }
+                    return Error($"Connection failed: {result.Error}");
+                }
 
-            try
-            {
-                var actionResult = await action(connection);
-                if (isAutoConnect)
-                    return AppendConnectInfo(actionResult, result);
-                return actionResult;
-            }
-            catch (Exception ex)
-            {
-                Logger.Error("ExecuteAsync failed", ex);
-                return Error(ex.Message);
+                try
+                {
+                    var actionResult = await action(connection);
+                    if (isAutoConnect)
+                        return AppendConnectInfo(actionResult, result);
+                    return actionResult;
+                }
+                catch (Exception ex) when (attempt < 1 && IsTransientPipeError(ex))
+                {
+                    // 仅连接/通信阶段瞬时故障重试一次；命令已发到 Unity 但响应丢失时不重试
+                    Logger.Debug($"Transient pipe error on attempt {attempt + 1}: {ex.GetType().Name}; retrying once after 3s");
+                    await Task.Delay(3000);
+                    continue;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Error("ExecuteAsync failed", ex);
+                    return Error(ex.Message);
+                }
             }
         }
         finally
@@ -166,5 +186,16 @@ public abstract class StatelessToolBase
     protected static string Error(string message)
     {
         return JsonSerializer.Serialize(new ErrorResponse { Error = message }, JsonOptions);
+    }
+
+    /// <summary>
+    /// 判断异常是否属于"管道被域重载断开"的瞬时故障——值得自动重试一次。
+    /// </summary>
+    private static bool IsTransientPipeError(Exception ex)
+    {
+        return ex is OperationCanceledException
+            || ex is System.IO.IOException
+            || ex is TimeoutException
+            || (ex is InvalidOperationException ioe && ioe.Message.Contains("Connection to Unity was lost"));
     }
 }

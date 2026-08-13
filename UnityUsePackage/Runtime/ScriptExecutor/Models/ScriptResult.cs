@@ -161,6 +161,14 @@ namespace UnityUse.ScriptExecutor.Models
         /// LLM 提示列表（常见错误模式警告）
         /// </summary>
         public List<LlmHint> llm_hints = new List<LlmHint>();
+
+        /// <summary>
+        /// 脚本执行期间 Unity Console 产生的 Error/Exception 日志（如 PrefabUtility.SaveAsPrefabAsset
+        /// 保存含 missing script 的 prefab 时 Unity 会打 LogError 但不抛异常）。
+        /// Unity 内部 API 的失败不会进 errors（那只捕获脚本层异常），所以单独在此暴露，
+        /// 让调用方得知"Unity 拒绝了这次操作"。仅 Error/Exception 级别（不含 Warning）。
+        /// </summary>
+        public List<string> unity_console_errors = new List<string>();
     }
 
     /// <summary>

@@ -156,13 +156,43 @@ namespace UnityUse.ScriptExecutor
                 safetyChecker.Check(program);
 
                 // 4. 执行
-                var executor = new Executor();
-                var scriptResult = executor.Execute(program, script, contextObjectPath);
+                // 捕获执行窗口内 Unity 内部 API（如 PrefabUtility.SaveAsPrefabAsset）打的
+                // LogError/Exception——这些不抛异常、不影响 success，但意味着 Unity 拒绝了操作。
+                // 没有这一层，agent 会看到 success=true 误以为保存成功。
+                var capturedUnityErrors = new List<string>();
+                void CaptureUnityLog(string condition, string stackTrace, LogType type)
+                {
+                    if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
+                    {
+                        capturedUnityErrors.Add(condition);
+                    }
+                }
+                Application.logMessageReceived += CaptureUnityLog;
+
+                ScriptResult scriptResult;
+                try
+                {
+                    var executor = new Executor();
+                    scriptResult = executor.Execute(program, script, contextObjectPath);
+                }
+                finally
+                {
+                    Application.logMessageReceived -= CaptureUnityLog;
+                }
 
                 // 5. 返回结果
                 result.success = scriptResult.success;
                 result.data = scriptResult.result;
                 result.script_path = scriptPath;  // 记录脚本路径
+
+                // 把 Unity Console 错误挂到结果数据，让调用方得知 Unity 拒绝了操作
+                if (scriptResult.result != null && capturedUnityErrors.Count > 0)
+                {
+                    scriptResult.result.unity_console_errors = capturedUnityErrors;
+                    // 有 Unity 错误但脚本逻辑没报错时，仍然保留 success=true（脚本本身确实跑完了），
+                    // 但通过 unity_console_errors 字段把信息暴露给调用方，由 CLI/agent 决定如何处理。
+                    // 不强行改 success 是为了不破坏"脚本异常 vs Unity 拒绝"的语义区分。
+                }
 
                 if (scriptResult.error != null)
                 {

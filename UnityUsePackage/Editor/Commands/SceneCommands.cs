@@ -30,12 +30,15 @@ namespace UnityUse.Editor.Commands
             PendingActionQueue.RegisterExecutor(KindRefreshAssets, ExecuteRefresh);
         }
 
-        /// <summary>refresh_assets 执行器：打 marker → 刷新 → 兜底请求脚本编译。同步完成，返回 false。</summary>
+        /// <summary>refresh_assets 执行器：打 marker → 强制同步刷新 → 兜底请求脚本编译。同步完成，返回 false。</summary>
         private static bool ExecuteRefresh(PendingActionQueue.PendingIntent _)
         {
             var stamp = DateTime.Now.ToString("o");
             Debug.Log($"[UnityUse] ===== {MarkerRefreshTriggered} @ {stamp} =====");
-            AssetDatabase.Refresh();
+            // ForceSynchronousImport：等待导入管线完成再返回，避免命令返回后 AssetDatabase 还在异步导入、
+            // 紧接着的 LoadMainAssetAtPath 查到旧状态（外部新增/删除文件后"幽灵条目"问题的根因）。
+            // ForceUpdate：忽略时间戳，强制重新导入（覆盖部分导入器对"未变化"的跳过优化）。
+            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
             // 兜底：即使 Refresh 未触发编译（无文件变化的边缘情况），显式请求一次脚本编译
             CompilationPipeline.RequestScriptCompilation();
             return false;

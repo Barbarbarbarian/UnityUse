@@ -123,23 +123,49 @@ Examples:
                 }
 
                 // 获取文件路径
+                string? filePath = null;
                 if (result.TryGetProperty("file_path", out var filePathElem))
                 {
+                    filePath = filePathElem.GetString();
+                }
+
+                // 异步截图（game 视图）的提示信息——文件尚未写盘，需本地校验
+                var hasAsyncNote = result.TryGetProperty("message", out var messageElem) &&
+                                   messageElem.ValueKind == JsonValueKind.String;
+                var asyncNote = hasAsyncNote ? messageElem.GetString() : null;
+
+                if (filePath != null)
+                {
                     if (isRemote)
-                        Console.WriteLine($"Screenshot saved (remote): {filePathElem.GetString()}");
+                    {
+                        // 远程 Player 的文件路径在远端机器，本地无法 File.Exists 校验
+                        Console.WriteLine($"Screenshot saved (remote): {filePath}");
+                    }
+                    else if (asyncNote != null)
+                    {
+                        // 异步写盘：本地 poll File.Exists，落盘失败时明确报错（而非误报 "saved"）
+                        Console.WriteLine($"Screenshot scheduled (async): {filePath}");
+                        Console.WriteLine($"Note: {asyncNote}");
+                        if (!WaitForFileWritten(filePath, timeoutSeconds: 10))
+                        {
+                            var origColor = Console.ForegroundColor;
+                            Console.ForegroundColor = ConsoleColor.Yellow;
+                            Console.WriteLine($"Warning: file was not written within 10s — the game view may not be rendering frames (editor unfocused/minimized, game view closed). Focus the editor and Game view, then retry.");
+                            Console.ForegroundColor = origColor;
+                        }
+                        else
+                        {
+                            Console.WriteLine($"Screenshot saved: {filePath}");
+                        }
+                    }
                     else
-                        Console.WriteLine($"Screenshot saved: {filePathElem.GetString()}");
+                    {
+                        Console.WriteLine($"Screenshot saved: {filePath}");
+                    }
                 }
                 else
                 {
                     Console.WriteLine("Screenshot captured successfully");
-                }
-
-                // 异步截图的提示信息（文件需稍候才写盘）
-                if (result.TryGetProperty("message", out var messageElem) &&
-                    messageElem.ValueKind == JsonValueKind.String)
-                {
-                    Console.WriteLine($"Note: {messageElem.GetString()}");
                 }
             }
             else
@@ -162,5 +188,27 @@ Examples:
         {
             Console.WriteLine(jsonStr);
         }
+    }
+
+    /// <summary>
+    /// 轮询本地文件是否落盘——game 视图截图由 Unity 帧末异步写入，
+    /// 编辑器失焦/最小化时帧回调可能不触发，文件永不生成。
+    /// 返回 true 表示已写入；false 表示超时未出现（调用方应给出明确告警）。
+    /// </summary>
+    private static bool WaitForFileWritten(string path, int timeoutSeconds)
+    {
+        // 首次出现即可（非零字节）——避免抓到半写状态
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < timeoutSeconds)
+        {
+            try
+            {
+                if (System.IO.File.Exists(path) && new System.IO.FileInfo(path).Length > 0)
+                    return true;
+            }
+            catch { /* 文件被占用等瞬时状态，继续轮询 */ }
+            System.Threading.Thread.Sleep(300);
+        }
+        return false;
     }
 }
