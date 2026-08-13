@@ -143,6 +143,8 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP]` | Get Unity Console logs (Runtime: ring buffer) |
 | `refresh_assets` | Force asset refresh + script recompile; returns a timestamp for `get_logs --since` scoping |
 | `capture_screenshot [--view=game] [--output=PATH]` | Capture screenshot |
+| `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls ping until transition completes) |
+| `click_ui <path\|--id=N> [--pos=x,y] [--button=left\|right\|middle] [--no-raycast] [--require-hit]` | Click a UI element (dispatch backend: raycast validation + pointer event sequence; Edit mode supported with raycast skipped) |
 | `list_addons [dir]` | List available Addon scripts |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
 | `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME]` | Run NUnit tests (async stub + get_logs polling, EditMode only) |
@@ -354,6 +356,35 @@ Compilation and entering Play mode trigger a **domain reload** (static state is 
 - **Logs persist**: recent history is rehydrated after reload, so `--since` filtering keeps working across the boundary.
 
 State files live in `<projectRoot>/.unityuse/` (`connection`, `session.json`, `logs/`). Add it to your project's `.gitignore`.
+
+## UI Interaction (click_ui)
+
+`click_ui` clicks uGUI elements without a mouse — for testing and automation:
+
+```bash
+# Click by path (raycast-validated in Play mode)
+UnityUse click_ui "Canvas/Panel/OKButton"
+
+# Click a screen point directly
+UnityUse click_ui --pos=960,540
+
+# Right-click / strict mode (fail if the target is covered by other UI)
+UnityUse click_ui "Canvas/Item" --button=right
+UnityUse click_ui "Canvas/OKButton" --require-hit
+```
+
+How it works (dispatch backend): computes the target's screen center → validates with an `EventSystem` raycast (reports `raycast_top` / `blocked` in the result) → dispatches PointerEnter/Down/Up/Click via `ExecuteEvents`. It exercises handler chains and raycast occlusion, but does **not** go through input modules or drive `Update`-loop `Input.mousePosition` polling — that needs the future `--real` (injected) backend.
+
+**Edit mode:** event dispatch works; raycast validation is skipped (Canvas layout/raycasters only run in Play mode), reported as `raycast_validation: "skipped: ..."` in the result. `--require-hit` fails closed when validation is unavailable.
+
+Typical verify-after-click loop:
+
+```bash
+UnityUse click_ui "Canvas/POI/ButtonPrototype(Clone)"   # click
+UnityUse get_object "Canvas/DetailPanel"                # assert: Active: True
+```
+
+Note: `Destroy()` takes effect at end of frame — split click-then-assert across separate commands (each CLI call pumps frames).
 
 ## Security Restrictions
 
