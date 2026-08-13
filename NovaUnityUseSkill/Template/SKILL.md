@@ -135,17 +135,17 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 |---------|-------------|
 | `scan` | Scan for Unity instances (local NamedPipe + LAN UDP beacon) |
 | `pair [name\|host:port]` | Pair with a Unity instance (auto-detects NamedPipe vs TCP) |
-| `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy |
+| `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy (`--depth` negative = unlimited, 0 = root only) |
 | `get_object <path\|--id=N>` | Get detailed info of a scene object (includes component properties) |
 | `find_objects <query> [--type=T] [--regex] [--id=N] [--path=P] [--max-results=N]` | Search scene objects by name/type |
 | `find_references <target_path>` | Find objects referencing a target (Editor only) |
 | `execute_script <path> [--context <path>]` | Execute UCMD script file |
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP]` | Get Unity Console logs (Runtime: ring buffer) |
 | `refresh_assets` | Force asset refresh + script recompile; returns a timestamp for `get_logs --since` scoping |
-| `capture_screenshot [--view=game] [--output=PATH]` | Capture screenshot |
+| `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default view: scene in Editor, game in Runtime) |
 | `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls ping until transition completes) |
-| `click_ui <path\|--id=N> [--pos=x,y] [--button=left\|right\|middle] [--no-raycast] [--require-hit]` | Click a UI element (dispatch backend: raycast validation + pointer event sequence; Edit mode supported with raycast skipped) |
-| `list_addons [dir]` | List available Addon scripts |
+| `click_ui <path\|--id=N> [--pos=x,y] [--button=left\|right\|middle] [--no-raycast] [--require-hit] [--space=ui\|auto]` | Click a UI element (dispatch backend: raycast validation + pointer event sequence; Edit mode supported with raycast skipped; `--real` accepted but not implemented) |
+| `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
 | `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME]` | Run NUnit tests (async stub + get_logs polling, EditMode only) |
 
@@ -159,7 +159,7 @@ UCMD scripts are a simplified subset of C# with these key restrictions:
 - Reflection APIs (typeof/GetType/GetField/get) are blocked by the safety sandbox — use `PropUtils.GetProperty`/`SetProperty` for Unity serialized fields, `DebugUtils.GetFields`/`GetProperties`/`Dump` for object inspection
 - Only `UnityEngine` and `System.Linq` are auto-imported. All other namespaces (`UnityEditor`, `TMPro`, `UnityEngine.UI`, project-specific namespaces, etc.) require an explicit `using` declaration or fully qualified type names
 
-### Variable Declaration (var only)
+### Variable Declaration
 
 ```csharp
 var cube = new GameObject("Cube");
@@ -260,6 +260,7 @@ foreach (var body in bodies) {
 | `parseJson(json)` | Parse JSON string, returns Dictionary/List/primitives |
 | `findType("X")` | Find type by short/full name, returns FullName or null |
 | `canResolveType("X")` | Check if sandbox can resolve this type name |
+| `listAssemblies()` | List loaded assemblies |
 | `listTypesInAssembly("Assembly-CSharp", "Cast*")` | List types in assembly matching pattern |
 
 > **Type resolution errors**: When `GetComponent<T>()` or `new TypeName()` fails with "cannot resolve type", use `findType("X")` to get the full name, `canResolveType("X")` to check if sandbox can resolve it.
@@ -355,7 +356,7 @@ Compilation and entering Play mode trigger a **domain reload** (static state is 
   Your `--filter` always terminates: either the real result or the abort marker arrives. Never poll indefinitely without a timeout.
 - **Logs persist**: recent history is rehydrated after reload, so `--since` filtering keeps working across the boundary.
 
-State files live in `<projectRoot>/.unityuse/` (`connection`, `session.json`, `logs/`). Add it to your project's `.gitignore`.
+State files live under `.unityuse/` in the CLI's working directory (`connection` — usually the project root) and under `<projectRoot>/.unityuse/` in Unity (`session.json`, `logs/`). Add it to your project's `.gitignore`.
 
 ## UI Interaction (click_ui)
 
@@ -421,9 +422,7 @@ Scripts **do NOT support** the following operations:
 | Exit Code | Meaning |
 |-----------|---------|
 | 0 | Success |
-| 1 | General error (connection failed, command execution failed) |
-| 2 | Parameter error |
-| 3 | Configuration error |
+| 1 | Error (connection failed, command execution failed, invalid arguments) |
 
 ## Runtime Live Debug
 
@@ -441,17 +440,18 @@ UnityUse can connect to **built/packaged Unity Players** (standalone Windows/mac
 | Command | Supported | Notes |
 |---------|-----------|-------|
 | `scan` / `pair` | ✅ | Same as Editor; supports TCP via UDP beacon discovery |
-| `ping` | ✅ | Returns `is_editor: false` + `log_file_path` (for local connections, use Read tool on path) |
 | `list_hierarchy` | ✅ | Scene hierarchy (no Prefab/asset_path) |
 | `execute_script` | ✅ | UCMD scripts |
 | `get_object` | ✅ | `scene_path` / `instance_id` supported; `asset_path` limited to Resources folder |
 | `find_objects` | ✅ | Name (substring/regex) and component type search fully supported |
+| `list_addons` | ✅ | Same scanner as Editor (project files); built Players usually have no source .ucmd, so results may be empty |
+| `click_ui` | ✅ | Dispatch backend, same as Editor |
 | `get_logs` | ✅ | Ring buffer (last 1000 entries); supports level/filter/since/count |
 | `capture_screenshot` | ✅ | Game view only; uses `ScreenCapture.CaptureScreenshot`, output to temp dir. Remote paths marked `(remote)`. |
 
 > **Note**: The runtime server automatically enables `Application.runInBackground` to keep the pipe responsive when the Player window loses focus.
 >
-> **Log file**: For full log history beyond the 1000-entry ring buffer, use `ping` to get `log_file_path`. On local connections, use the Read tool to read the file directly. Remote file paths are marked `(remote)` and not directly accessible.
+> **Log file**: The CLI has no standalone `ping` command (ping is only used internally for connection handshake and `play_mode --wait` polling), and no way to surface the runtime's `log_file_path`. For full log history beyond the 1000-entry ring buffer, read the Player log directly: on Windows it is `<user>/AppData/LocalLow/<company>/<product>/Player.log` (the path returned by `Application.consoleLogPath`).
 
 ## Full Reference
 - Script Language Reference: [references/ScriptLanguage.md](references/ScriptLanguage.md)
