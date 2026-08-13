@@ -100,7 +100,8 @@ namespace UnityUse.Runtime
                     if (parsed != null)
                     {
                         if (!string.IsNullOrEmpty(parsed.path)) path = parsed.path;
-                        if (parsed.depth > 0) depth = parsed.depth;
+                        // depth 语义：负数 = 不限制递归（-1 表示完整层级），0 = 仅根节点自身，正数 = 递归层数
+                        depth = parsed.depth < 0 ? int.MaxValue : parsed.depth;
                         includeInactive = parsed.include_inactive;
                         scriptsOnly = parsed.scripts_only;
                         if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
