@@ -132,6 +132,12 @@ namespace UnityUse.Editor
             // 截图命令
             _commandHandler.RegisterCommand("capture_screenshot", ScreenshotCommands.CaptureScreenshot);
 
+            // 模拟输入（分发后端，实现位于 Runtime 程序集，Editor/Player 共用）
+            _commandHandler.RegisterCommand("click_ui", Runtime.Commands.InputCommands.ClickUi);
+
+            // Play 模式切换（Editor only）
+            _commandHandler.RegisterCommand("play_mode", PlayModeCommands.SetPlayMode);
+
             // 资产刷新（触发 Unity 重新编译）
             _commandHandler.RegisterCommand("refresh_assets", SceneCommands.RefreshAssets);
 

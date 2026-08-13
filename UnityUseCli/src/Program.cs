@@ -27,7 +27,9 @@ namespace UnityUse.Cli
                 new RefreshAssetsCommand(),
                 new ListAddonsCommand(),
                 new ScanTestCommand(),
-                new RunTestsCommand()
+                new RunTestsCommand(),
+                new PlayModeCommand(),
+                new ClickUiCommand()
             );
             shell.ProcessCommandLine(args);
         }

@@ -440,7 +440,7 @@ namespace UnityUse.Editor.Commands
                 assemblyNames = assemblyName != null ? new[] { assemblyName } : null,
                 testNames = testName != null ? new[] { testName } : null,
                 categoryNames = categoryName != null ? new[] { categoryName } : null,
-                groupNames = fixtureName != null ? new[] { $"^{Regex.Escape(fixtureName)}\\..*" } : null,
+                groupNames = fixtureName != null ? new[] { $"^{Regex.Escape(fixtureName)}(\\..*)?$" } : null,
             };
 
             return ExecuteTestRun(filter, intent.id);

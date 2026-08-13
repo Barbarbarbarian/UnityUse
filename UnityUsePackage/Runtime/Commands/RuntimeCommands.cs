@@ -57,6 +57,7 @@ namespace UnityUse.Runtime
             handler.RegisterCommand("capture_screenshot", HandleCaptureScreenshot);
             handler.RegisterCommand("execute_script", HandleExecuteScript);
             handler.RegisterCommand("list_addons", AddonCommands.HandleListAddons);
+            handler.RegisterCommand("click_ui", InputCommands.ClickUi);
         }
 
         #region ping
