@@ -64,15 +64,22 @@ UnityUsePackage
     │
     ├── Editor/
     │   └── Commands/
-    │       ├── SceneCommands   (list_hierarchy, get_object, find_objects, find_references)
+    │       ├── SceneCommands   (list_hierarchy, get_object, find_objects, find_references, refresh_assets)
     │       ├── LogCommands     (get_logs)
     │       ├── ScreenshotCommands (capture_screenshot)
+    │       ├── TestCommands    (scan_test, run_tests)
+    │       ├── PlayModeCommands (play_mode)
     │       ├── DebugCommands   (debug_start/step/continue/stop/set_breakpoints/get_state)
     │       └── ComponentPropertyPrinter (SerializedObject-based)
+    │   └── Utils/
+    │       ├── PendingActionQueue (异步意图队列：SessionState 镜像 + 域重载恢复矩阵)
+    │       ├── LogRingPersistence (日志环落盘 .unityuse/logs，重载后回灌)
+    │       └── SessionInfo     (.unityuse/session.json + Play 模式切换日志)
     │
     ├── Runtime/
     │   ├── Commands/
     │   │   ├── RuntimeCommands (ping, list_hierarchy, get_object, find_objects, get_logs, capture_screenshot, execute_script)
+    │   │   ├── InputCommands   (click_ui — 模拟输入分发后端，Editor/Player 共用)
     │   │   ├── CommandHandler  (命令注册与分发)
     │   │   └── UnityObjectConverter (JSON 序列化)
     │   ├── Communication/
@@ -91,6 +98,15 @@ UnityUsePackage
 ```
 
 ---
+
+# 异步命令与域重载（黑障）
+
+编译与进出 Play 会触发域重载（静态状态清空、管道短暂断开）。异步命令遵循 **stub + timestamp + marker** 契约：立即返回含 timestamp 的 stub，完成时输出 marker 日志，调用方用 `get_logs --since/--filter` 轮询。
+
+- **PendingActionQueue**：挂起意图镜像到 `SessionState`，重载后按恢复矩阵处理（queued+rerun 重跑 / started+rerun 丢弃 / abort-marker 输出同名终态 marker / ignore 丢弃），轮询方永远有终态。执行器经 `[InitializeOnLoadMethod]` 注册，恢复在首次 update Tick 执行（保证日志订阅与执行器就绪）
+- **LogRingPersistence**：日志环防抖落盘到 `.unityuse/logs/editor_ring.jsonl`（超 2000 行轮转留 1000），域加载时回灌，`--since` 契约跨重载不断裂
+- **SessionInfo**：`.unityuse/session.json`（pipe 名/项目/模式/pid），并监听 `playModeStateChanged` 打时间线日志
+- **不用 `EditorApplication.delayCall`**：窗口失焦时可能不触发（薛定谔 bug）；一律经 PendingActionQueue 的 update tick
 
 # 核心设计理念
 
@@ -185,6 +201,8 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `refresh_assets` | 强制刷新资产数据库，触发脚本编译 | ✓ | - |
 | `scan_test` | 扫描 NUnit 测试（异步 stub + marker log 轮询） | ✓ | - |
 | `run_tests` | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） | ✓ | - |
+| `play_mode` | 进入/退出 Play 模式（Editor only；CLI --wait 轮询确认） | ✓ | - |
+| `click_ui` | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列） | ✓ | ✓ |
 | `debug_start/step/continue/stop` | 脚本调试器 | ✓ | - |
 
 详见 [Tools.md](Tools.md)，脚本语法详见 [ScriptLanguage.md](ScriptLanguage.md)。

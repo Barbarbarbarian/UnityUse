@@ -24,6 +24,9 @@
 - [测试](#测试)
   - [scan_test](#scan_test)
   - [run_tests](#run_tests)
+- [模式与交互](#模式与交互)
+  - [play_mode](#play_mode)
+  - [click_ui](#click_ui)
 - [脚本执行](#脚本执行)
   - [execute_script](#execute_script)
   - [list_addons](#list_addons)
@@ -732,6 +735,97 @@ run_tests(test_name: "MyGame.PlayerTests.TakeDamage_ReducesHealth")
 run_tests(category_name: "Unit")
 // 轮询结果
 get_logs(since: "<timestamp>", filter: "run_tests finished")
+```
+
+---
+
+## 模式与交互
+
+### play_mode
+
+进入/退出 Play 模式（仅 Editor）。语义为"先响应、后执行"：命令立即返回 stub，实际切换由 PendingActionQueue 在下一帧执行（进入/退出都会触发域重载，管道短暂断开后自动恢复）。
+
+> **可用模式**：Editor ✅ | Runtime ❌
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `action` | string | 否 | `enter` / `exit` / `toggle`（默认 toggle） |
+
+CLI 附加参数：`--wait`（轮询 `ping.is_playing` 直到切换完成）、`--timeout=SEC`（默认 120）。
+
+#### 即时响应
+
+```json
+{
+  "success": true,
+  "status": "scheduled",
+  "mode": "play",
+  "message": "Play mode switch to 'play' scheduled. Confirm via ping is_playing, or get_logs --filter \"play mode changed\"."
+}
+```
+
+`status` 还可能为 `noop`（已在目标模式）/ `busy`（已有切换在进行中）。
+
+#### 示例
+
+```
+play_mode --action=enter --wait
+play_mode --action=exit --wait --timeout=180
+play_mode                     # toggle
+```
+
+---
+
+### click_ui
+
+点击 uGUI 元素（dispatch 后端）：计算目标屏幕中心 → EventSystem 射线验证（遮挡诊断）→ ExecuteEvents 分发 PointerEnter/Down/Up/Click 事件序列。
+
+**覆盖**：监听器链路、射线遮挡。不经过输入模块，也不驱动 Update 里轮询 `Input.mousePosition` 的逻辑（需后续 `--real` 注入后端，当前返回明确的未实现错误）。
+
+**编辑模式**：事件分发可用；射线验证降级跳过（结果中 `raycast_validation: "skipped: ..."`），`--require-hit` 在无法验证时失败关闭。Play 模式下完整验证。
+
+> **可用模式**：Editor ✅（编辑与 Play 均可） | Runtime ✅
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `path` | string | 条件 | 目标路径（与 `instance_id` / `x,y` 三选一） |
+| `instance_id` | int | 条件 | 目标实例 ID（Editor 精确解析；Runtime 退化为全场景扫描） |
+| `x`, `y` | float | 条件 | 直接指定屏幕坐标（`--pos=x,y`，依赖射线，编辑模式不可用） |
+| `button` | string | 否 | `left`（默认）/ `right` / `middle` |
+| `no_raycast` | bool | 否 | 跳过射线验证，纯分发 |
+| `require_hit` | bool | 否 | 射线未命中目标时失败（默认告警并继续分发） |
+| `real` | bool | 否 | 预留：注入后端（当前返回 not-yet-implemented 错误） |
+| `space` | string | 否 | 预留：`ui`（默认）/ `auto`；`world` 当前返回未支持错误 |
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "backend": "dispatch",
+  "target_path": "Canvas/Panel/OKButton",
+  "screen_pos": [553.0, 289.0],
+  "raycast_validation": "ok",
+  "raycast_top": "Canvas/Panel/OKButton/Text (TMP)",
+  "raycast_hit_target": true,
+  "blocked": false,
+  "handlers_invoked": ["pointerEnter", "pointerDown", "pointerUp", "pointerClick"],
+  "warning": null
+}
+```
+
+#### 示例
+
+```
+click_ui "Canvas/Panel/OKButton"
+click_ui --id=123456
+click_ui --pos=960,540
+click_ui "Canvas/Item" --button=right
+click_ui "Canvas/Blocked" --require-hit
 ```
 
 ---
