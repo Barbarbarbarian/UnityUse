@@ -215,8 +215,8 @@ return newGo;
 | `refresh_assets` | ✓ | ✓ | - | 强制刷新资产数据库，触发脚本编译（Editor only） |
 | `scan_test` | ✓ | ✓ | - | 扫描 NUnit 测试（异步 stub + marker log 轮询，Editor only） |
 | `run_tests` | ✓ | ✓ | - | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） |
-| `play_mode` | ✓ | - | - | 进入/退出 Play 模式（Editor only；`--wait` 轮询确认切换完成） |
-| `click_ui` | ✓ | - | ✓ | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发） |
+| `play_mode` | ✓ | ✓ | - | 进入/退出 Play 模式（Editor only；`--wait` 轮询确认切换完成） |
+| `click_ui` | ✓ | ✓ | ✓ | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发） |
 | `workflow` | - | ✓ | - | 获取工作流程指南（AI 自助） |
 | `script_ref` | - | ✓ | - | 获取脚本语言参考（AI 自助） |
 
