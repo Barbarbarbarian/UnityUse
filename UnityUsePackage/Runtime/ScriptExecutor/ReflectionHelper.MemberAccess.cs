@@ -887,6 +887,16 @@ namespace UnityUse.ScriptExecutor
         {
             if (value == null) return targetType.IsValueType ? Activator.CreateInstance(targetType) : null;
 
+            // 静态成员引用（如 PrefabUnpackMode.Complete）：先解析为实际运行时值（枚举常量/const/静态字段/属性），
+            // 再递归转换。这是实例方法/构造函数/属性赋值/FindBestMethod 策略3 的共同漏斗——
+            // 不在这里收口，SMR 会一路漏到 MethodInfo.Invoke 触发
+            // "Object of type 'StaticMemberReference' cannot be converted to type 'X'"。
+            // 解析出的值不会再是 SMR（字段/属性读取返回的是真实值），递归一层即止。
+            if (value is StaticMemberReference smr && TryResolveStaticMemberValue(smr, out var smrValue))
+            {
+                return ConvertValue(smrValue, targetType);
+            }
+
             var sourceType = value.GetType();
 
             if (targetType.IsAssignableFrom(sourceType))
@@ -966,6 +976,64 @@ namespace UnityUse.ScriptExecutor
 
             // 基本类型转换
             return Convert.ChangeType(value, targetType);
+        }
+
+        /// <summary>
+        /// 将静态成员引用（Type.Member 形式、求值阶段未读出值的占位）解析为运行时值。
+        /// 覆盖：枚举常量（PrefabUnpackMode.Complete）、const、静态字段、静态属性。
+        /// 成员名实际是方法时（方法组）返回 false——交由方法绑定处理。
+        /// 读静态字段/属性/枚举常量是安全操作（不触发反射写），沙箱允许。
+        /// </summary>
+        public static bool TryResolveStaticMemberValue(StaticMemberReference smr, out object value)
+        {
+            value = null;
+            if (smr == null) return false;
+            var type = smr.Type;
+            var memberName = smr.MemberName;
+            if (type == null || string.IsNullOrEmpty(memberName)) return false;
+
+            // 枚举：直接 Enum.Parse（大小写不敏感），不依赖 GetField。
+            // 绑定阶段的兜底：若求值阶段因某种路径仍产出枚举 SMR，这里能稳定解析。
+            // （实战根因复盘：PrefabUnpackMode.Complete 报 SMR 是因为成员名拼错——实为 Completely，
+            // GetField 正确返回 null；现在 member access 阶段对不存在的枚举成员直接报清晰错误。）
+            if (type.IsEnum)
+            {
+                return TryParseEnumValue(type, memberName, out value);
+            }
+
+            var field = type.GetField(memberName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (field != null)
+            {
+                value = field.GetValue(null);
+                return true;
+            }
+
+            var prop = type.GetProperty(memberName, BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (prop != null)
+            {
+                value = prop.GetValue(null);
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 解析枚举成员名为枚举值（Enum.Parse，大小写不敏感）。失败返回 false。
+        /// </summary>
+        public static bool TryParseEnumValue(Type enumType, string memberName, out object value)
+        {
+            value = null;
+            if (enumType == null || !enumType.IsEnum || string.IsNullOrEmpty(memberName)) return false;
+            try
+            {
+                value = Enum.Parse(enumType, memberName, ignoreCase: true);
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
         }
     }
 }

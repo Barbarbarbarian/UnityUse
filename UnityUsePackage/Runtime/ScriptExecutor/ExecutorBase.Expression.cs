@@ -204,6 +204,23 @@ namespace UnityUse.ScriptExecutor
         /// <returns>转换后的值，如果转换失败返回 null</returns>
         private object TryBuiltinConversion(object value, Type targetType)
         {
+            // 枚举转换：int/数值 → Enum.ToObject，string → Enum.Parse
+            // 与 ReflectionHelper.ConvertValue 的枚举分支对齐，修 (PrefabUnpackMode)0 这类强制转换。
+            // 变量名带 enum 前缀，避免与下方数值互转块的 pattern 变量（intValue/longValue/...）冲突 CS0136。
+            if (targetType.IsEnum)
+            {
+                if (value is int enumInt) return Enum.ToObject(targetType, enumInt);
+                if (value is long enumLong) return Enum.ToObject(targetType, enumLong);
+                if (value is short enumShort) return Enum.ToObject(targetType, enumShort);
+                if (value is byte enumByte) return Enum.ToObject(targetType, enumByte);
+                if (value is uint enumUint) return Enum.ToObject(targetType, enumUint);
+                if (value is string enumStr)
+                {
+                    try { return Enum.Parse(targetType, enumStr, ignoreCase: true); }
+                    catch { /* 名称不匹配，转换失败 */ }
+                }
+            }
+
             // 数值类型之间的转换
             if (value is int intValue)
             {
@@ -732,6 +749,22 @@ namespace UnityUse.ScriptExecutor
                         return prop.GetValue(null);
                     }
 
+                    // 枚举成员：Enum.Parse 直接取值（大小写不敏感）。
+                    // 成员名不存在时立即报清晰错误（列出可用成员）——枚举不可能有方法/属性成员，
+                    // 拼错成员名（如实战中的 PrefabUnpackMode.Complete，实为 Completely）若静默产出
+                    // StaticMemberReference，会在方法绑定时报出误导性的类型转换错误。
+                    if (resolvedType.IsEnum)
+                    {
+                        if (ReflectionHelper.TryParseEnumValue(resolvedType, remainingMember, out var enumValue))
+                        {
+                            return enumValue;
+                        }
+                        var availableMembers = string.Join(", ", System.Enum.GetNames(resolvedType));
+                        throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                            $"Enum '{resolvedType.Name}' has no member '{remainingMember}'. " +
+                            $"Available: {availableMembers}. Check the exact member name.");
+                    }
+
                     // 再尝试获取静态字段值
                     var field = resolvedType.GetField(remainingMember,
                         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
@@ -823,6 +856,19 @@ namespace UnityUse.ScriptExecutor
                 if (prop != null)
                 {
                     return prop.GetValue(null);
+                }
+
+                // 枚举成员：Enum.Parse 直接取值；拼错成员名立即报清晰错误（同 qualified 分支）。
+                if (typeRef.Type.IsEnum)
+                {
+                    if (ReflectionHelper.TryParseEnumValue(typeRef.Type, memberAccess.MemberName, out var enumValue))
+                    {
+                        return enumValue;
+                    }
+                    var availableMembers = string.Join(", ", System.Enum.GetNames(typeRef.Type));
+                    throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                        $"Enum '{typeRef.Type.Name}' has no member '{memberAccess.MemberName}'. " +
+                        $"Available: {availableMembers}. Check the exact member name.");
                 }
 
                 // 尝试获取静态字段（包括枚举值）

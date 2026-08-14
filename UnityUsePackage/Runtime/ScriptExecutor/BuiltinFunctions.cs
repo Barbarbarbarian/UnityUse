@@ -372,8 +372,9 @@ namespace UnityUse.ScriptExecutor
                 case "typeof":
                     throw new ScriptRuntimeException(
                         "typeof(T) is not supported in UCMD (reflection is restricted by the sandbox). " +
-                        "Alternatives: use generic overloads (GetComponent<T>(), AddComponent<T>(), AssetDatabase.LoadAssetAtPath<T>(path)), " +
-                        "or findType(\"TypeName\") to look up a type's full name as a string.");
+                        "Alternatives: use generic overloads (GetComponent<T>(), AddComponent<T>(), AssetDatabase.LoadAssetAtPath<T>(path)); " +
+                        "findType(\"TypeName\") to look up a type's full name as a string; " +
+                        "or PropUtils.GetProperty/SetProperty to read/write serialized fields without a Type instance.");
             }
 
             return MethodNotHandled;

@@ -225,23 +225,12 @@ namespace UnityUse.ScriptExecutor
             {
                 if (args[i] is StaticMemberReference smr)
                 {
-                    var targetType = parameters[i].ParameterType;
-                    // 如果 StaticMemberReference 的类型与目标类型匹配（如枚举）
-                    if (smr.Type == targetType || (targetType.IsEnum && smr.Type == targetType))
+                    // 只要该静态成员（枚举常量/const/静态字段/属性）真实可解析就替换为运行时值。
+                    // 解析出的枚举实例天然匹配参数类型；不再要求 smr.Type == 参数类型——
+                    // 否则形如 (基类,子类) 或 using 解析得到不同 Type 实例时会漏解析，SMR 漏到 Invoke。
+                    if (ReflectionHelper.TryResolveStaticMemberValue(smr, out var resolved))
                     {
-                        // 获取静态字段或属性的值
-                        var field = targetType.GetField(smr.MemberName, BindingFlags.Public | BindingFlags.Static);
-                        if (field != null)
-                        {
-                            args[i] = field.GetValue(null);
-                            continue;
-                        }
-
-                        var prop = targetType.GetProperty(smr.MemberName, BindingFlags.Public | BindingFlags.Static);
-                        if (prop != null)
-                        {
-                            args[i] = prop.GetValue(null);
-                        }
+                        args[i] = resolved;
                     }
                 }
             }
