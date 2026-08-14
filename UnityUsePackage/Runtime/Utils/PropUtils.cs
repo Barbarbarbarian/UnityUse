@@ -93,12 +93,14 @@ namespace UnityUse.Editor {
 				return false;
 			}
 
+			// Record 必须先于任何写入（包括 Generic 走 boxedValue 失败后的反射写路径），
+			// 否则 undo 快照到的是修改后的状态
+			Undo.RecordObject(target, $"Set {propertyPath}");
 			if (!SetPropertyValue(property, value, out error))
 			{
 				return false;
 			}
 
-			Undo.RecordObject(target, $"Set {propertyPath}");
 			serializedObject.ApplyModifiedProperties();
 			return true;
 		}
@@ -418,11 +420,20 @@ namespace UnityUse.Editor {
 						return SetArrayValue(property, list, out error);
 					}
 #if UNITY_2022_1_OR_NEWER
-					property.boxedValue = value;
+					try
+					{
+						property.boxedValue = value;
+						return true;
+					}
+					catch (System.Exception)
+					{
+						// boxedValue 的 setter 只支持内置 struct（Vector3/Rect 等）；对自定义
+						// 可序列化 struct（如 RectOffset）抛 "could not be serialized"，走反射兜底
+						return TrySetBoxedValueViaReflection(property, value, out error);
+					}
 #else
-					SetBoxedValueFallback(property, value);
+					return TrySetBoxedValueViaReflection(property, value, out error);
 #endif
-					return true;
 
 				case SerializedPropertyType.Gradient:
 				case SerializedPropertyType.ExposedReference:
@@ -512,17 +523,43 @@ namespace UnityUse.Editor {
 				return field?.GetValue(owner);
 			return null;
 		}
+#endif
 
 		/// <summary>
-		/// Unity 2021 下替代 boxedValue 的反射写入。
+		/// 反射写入 propertyPath 指向的字段。
+		/// SerializedProperty.boxedValue 的 setter 只支持内置 struct 类型，对自定义
+		/// 可序列化 struct（RectOffset 等）会抛 "could not be serialized"——此处兜底。
 		/// </summary>
-		private static void SetBoxedValueFallback(SerializedProperty property, object value)
+		private static bool TrySetBoxedValueViaReflection(SerializedProperty property, object value, out string error)
 		{
-			if (TryResolveFieldOwner(property, out var owner, out var field))
+			error = null;
+			if (!TryResolveFieldOwner(property, out var owner, out var field))
 			{
-				field?.SetValue(owner, value);
-				property.serializedObject.Update();
+				error = $"cannot resolve backing field for '{property.propertyPath}'";
+				return false;
 			}
+
+			if (value == null ? field.FieldType.IsValueType : !field.FieldType.IsInstanceOfType(value))
+			{
+				error = $"type mismatch for '{property.propertyPath}': expected {field.FieldType.Name}, got {value?.GetType().Name ?? "null"}";
+				return false;
+			}
+
+			try
+			{
+				field.SetValue(owner, value);
+			}
+			catch (System.Exception ex)
+			{
+				error = ex.Message;
+				return false;
+			}
+
+			// 让 SerializedObject 与反射写入后的对象同步，随后 ApplyModifiedProperties 无差异可应用；
+			// SetDirty 确保场景/预制体保存时落盘
+			property.serializedObject.Update();
+			EditorUtility.SetDirty(property.serializedObject.targetObject);
+			return true;
 		}
 
 		private static readonly System.Reflection.BindingFlags FieldFlags =
@@ -577,7 +614,6 @@ namespace UnityUse.Editor {
 
 			return false;
 		}
-#endif
 	}
 }
 #endif
