@@ -94,6 +94,8 @@ UnityUse execute_script temp.ucmd --delete-on-success
 UnityUse execute_script create_game_object.ucmd --args '{"name": "Cube", "position": {"x": 0, "y": 1, "z": 0}}'
 ```
 
+> **Checking results:** On success the CLI prints `Output:` (your `log()`/`print()` lines), `Objects:`, and `Return value:`. It also prints a yellow **`Unity console errors`** block when a Unity internal API rejected an operation (e.g. `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script) — `execute_script` still reports success because the script ran, but Unity refused the call. **Always check this block** (or the `result.unity_console_errors` field) before assuming an operation landed.
+
 **Parameterized Script Example:**
 
 ```csharp
@@ -186,7 +188,7 @@ Confirmed working:
 - Char literals `'x'`, `'\\'`, `'/'` (ANSI escape sequences supported)
 - Explicit declarations with primitive keywords (`int i = 0;`) or using-resolved short names (`Button b = null;`)
 - Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while`, early `return`
-- Enum member access, generic method calls (`GetComponentInChildren<T>(true)`), constructed generics (`new System.Collections.Generic.List<UnityEditor.Foo>()`), including type args resolved via `using` short names
+- Enum member access and **enum values as method parameters** — both `EnumType.Member` (e.g. `PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Complete, InteractionMode.AutomatedAction)`) and numeric cast `(EnumType)0` work. Generic method calls (`GetComponentInChildren<T>(true)`), constructed generics (`new System.Collections.Generic.List<UnityEditor.Foo>()`), including type args resolved via `using` short names
 - `log(a, b, c)` joins all args with spaces (multi-arg print supported)
 - `//` comments; expressions may continue on the next line after a binary operator (`1 +\n 2`), but one line per statement is recommended
 

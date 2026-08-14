@@ -62,10 +62,12 @@ public class ScriptTools : StatelessToolBase
 - 带参数执行: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd', args: { position: { x: 0, y: 5, z: 0 } })
 
 返回值:
-- success: 是否成功
+- success: 是否成功（注意：Unity 内部 API 拒绝操作时不抛异常，success 仍为 true——见 result.unity_console_errors）
 - result.total_execution_time_ms: 执行耗时（毫秒）
 - result.slow_statement_warnings: 慢语句警告列表
 - result.return_value: 脚本返回值
+- result.output: 脚本内 log()/print() 的输出行（数组）
+- result.unity_console_errors: 脚本执行期间 Unity Console 产生的 Error/Exception（数组）。典型场景：PrefabUtility.SaveAsPrefabAsset 保存含 missing script 的 prefab 时 Unity 打 LogError 但不抛异常——success=true 但此字段非空，表示 Unity 拒绝了操作。务必检查此字段以确认操作真正落盘
 - error: 错误信息（失败时）")]
     public async Task<string> ExecuteScript(string scriptPath, string? contextObjectPath = null, Dictionary<string, object>? args = null, bool deleteOnSuccess = false)
     {
