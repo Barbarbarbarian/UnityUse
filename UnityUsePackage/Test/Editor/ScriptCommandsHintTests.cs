@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -88,20 +89,19 @@ namespace UnityUse.Test.Editor {
 		}
 
 		[Test]
-		public void TypedLocalFunctionDef_ReturnsFunctionHint()
+		public void TypedFunctionDef_NoModifierHint()
 		{
-			// 无修饰符的 C# 式本地函数 string GetPath(t) { ... } 同样应命中提示。
-			// （该写法可能被误解析为"类型化变量声明 + 括号表达式"而侥幸执行，
-			//   因此只断言提示存在，不断言执行失败。）
-			var path = WriteTempScript("hint_localfuncdef_test.ucmd",
-				"string GetPath(Transform t) { return t.name; }\n");
+			// 无修饰符的类型化函数声明（含递归/嵌套定义）是合法 UCMD 且能执行成功；
+			// 若命中 CSHARP_FUNCTION_DEF，agent 会误以为该写法不被支持而绕开它。
+			var path = WriteTempScript("hint_typedfunc_ok_test.ucmd",
+				"int Twice(int n) { return n * 2; }\n");
 
 			var parameters = ParamsJson(path);
 			var result = ScriptCommands.ExecuteScript(parameters);
 
-			CollectionAssert.Contains(
-				result.llm_hints.Select(h => h.code).ToList(),
-				"CSHARP_FUNCTION_DEF");
+			Assert.IsTrue(result.success, "类型化顶层函数应执行成功");
+			var codes = result.llm_hints?.Select(h => h.code).ToList() ?? new List<string>();
+			CollectionAssert.DoesNotContain(codes, "CSHARP_FUNCTION_DEF");
 		}
 	}
 }

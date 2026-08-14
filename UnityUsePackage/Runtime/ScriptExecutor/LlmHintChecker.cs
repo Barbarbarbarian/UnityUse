@@ -75,9 +75,9 @@ namespace UnityUse.ScriptExecutor
             ),
             (
                 "CSHARP_FUNCTION_DEF",
-                new Regex(@"\b(?:public|private|protected|internal|static)\s+[\w<>\[\],]+\s+\w+\s*\([^;{}]*\)\s*\{|\b(?:string|int|float|bool|void)\s+\w+\s*\([^;{}]*\)\s*\{", RegexOptions.Compiled),
-                "UCMD 不支持 C# 式函数声明（访问修饰符/返回类型）",
-                "用 UCMD 的 function 语法定义顶层函数：function GetPath(t) { return t.name; }（无修饰符与类型标注，参数不写类型）"
+                new Regex(@"\b(?:public|private|protected|internal|static)\s+[\w<>\[\],]+\s+\w+\s*\([^;{}]*\)\s*\{", RegexOptions.Compiled),
+                "UCMD 函数声明不支持访问修饰符（public/private/static 等）",
+                "去掉修饰符即可：返回类型和参数类型都支持，如 int GetCount() { ... } 或 function GetPath(t) { return t.name; }"
             ),
             (
                 "GAMEOBJECT_FIND_INACTIVE",
