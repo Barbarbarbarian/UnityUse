@@ -1,0 +1,5 @@
+int Outer(int n) {
+    int Inner(int m) { return m * 2; }
+    return Inner(n);
+}
+var x = Outer(5);

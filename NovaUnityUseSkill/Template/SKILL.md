@@ -189,12 +189,18 @@ Confirmed working:
 - Explicit declarations with primitive keywords (`int i = 0;`) or using-resolved short names (`Button b = null;`)
 - Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while`, early `return`
 - Enum member access and **enum values as method parameters** — both `EnumType.Member` (e.g. `PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Complete, InteractionMode.AutomatedAction)`) and numeric cast `(EnumType)0` work. Generic method calls (`GetComponentInChildren<T>(true)`), constructed generics (`new System.Collections.Generic.List<UnityEditor.Foo>()`), including type args resolved via `using` short names
+- Arrays: `var a = new int[]{1,2,3};`, `new[]{1,2,3}`, `new GameObject[5]` — element read/write `a[i]`, `.Length`, foreach all work
+- Top-level functions: typed (`int Fib(int n) { ... }`) or `function Fib(n) { ... }`; recursion works (depth limit 50). Defining a function inside another function body also runs — it registers as a global function once the outer function executes, so prefer top-level definitions
+- Assigning custom serializable structs on Unity components, e.g. `vlg.padding = new RectOffset(10, 10, 82, 10)` (SerializedObject write with reflection fallback). On older package versions this fails with "could not be serialized" — then mutate fields in place instead: `vlg.padding.top = 82`
 - `log(a, b, c)` joins all args with spaces (multi-arg print supported)
 - `//` comments; expressions may continue on the next line after a binary operator (`1 +\n 2`), but one line per statement is recommended
 
 Not supported (parse or resolution error):
 
 - Object / collection initializers (`new T { X = 1 }`, `new List<int> { 1, 2 }`) — set properties / call `Add()` instead
+- Array-type declarations (`int[] a = ...`, `string[] names = ...`) are a parse error at the `[` — declare with `var a = new int[]{...}` instead
+- Null-conditional indexing `x?[0]` — use `if (x != null) { ... x[0] ... }`
+- Access modifiers on functions (`public` / `static void F() {...}`) — drop the modifier; typed returns and parameters are fine
 - `is` type checks / pattern matching — use `as` + null check
 - Bitwise operators `& | ^ ~ << >>` (including enum flag OR `A | B`) — single `|`/`&` is an UNKNOWN token; use integer addition + `Enum.ToObject`, or restructure with conditionals
 - Named arguments (`Foo(arg: 1)`) — pass arguments positionally
@@ -403,6 +409,29 @@ UnityUse get_object "Canvas/DetailPanel"                # assert: Active: True
 ```
 
 Note: `Destroy()` takes effect at end of frame — split click-then-assert across separate commands (each CLI call pumps frames).
+
+## Edit Mode vs Play Mode
+
+`execute_script` normally runs in **Edit mode**. Behaviors that silently differ from Play mode:
+
+- **Coroutines never run in Edit mode.** Calling an `IEnumerator` method just builds the enumerator — nothing executes it (there is no player loop). Verify such logic by computing the expected values manually, or enter Play mode (`play_mode --action=enter --wait`) first.
+- **`Destroy()` is deferred and may never land promptly in Edit mode** (it needs frame updates) — the old and new objects coexist, so measurements double-count (e.g. two stacked clones). Use `DestroyImmediate()` in Edit mode scripts; keep `Destroy()` for Play mode.
+- **Canvas/RectTransform layout is not driven in Edit mode** — sizes may read `0×0` or stale template values. That is an environment limitation, not a scene bug; verify layout in Play mode.
+- click_ui in Edit mode dispatches events but skips raycast validation (see the click_ui section above).
+
+## Prefab Assets vs Scene Instances
+
+- A scene instance with hundreds of property overrides is heavily customized — **never bulk-apply** overrides; fix the prefab asset itself or the single property you mean to change.
+- **Fix the prefab asset, not just the scene instance.** A broken asset re-imposes its bad values on every load, so scene-instance patches keep getting wiped — the "same bug keeps coming back after reload" symptom. Fix the asset first, then re-check instances.
+- `PrefabUtility.SaveAsPrefabAsset` **clears nested-instance overrides**: useful for cleaning, but it also unmasks latent prefab bugs those overrides were hiding (verify after saving) and destroys intentional overrides (back up first).
+- A prefab shared as a template (e.g. a `*Prototype.prefab`) affects **every module that instantiates it** — one fix lands everywhere, and one regression breaks everywhere.
+- Persisting changes: prefab asset edits via `SaveAsPrefabAsset` / `refresh_assets`; scene-instance edits need `EditorSceneManager.SaveScene(SceneManager.GetActiveScene())` in the script (or the user saving the scene).
+
+## Before Bulk Modifications
+
+1. **Back up files you rewrite** (`cp Foo.prefab Temp/Foo.prefab.bak`) — script file rewrites cannot be undone.
+2. **Verify old values before writing** (read → compare → write). Scenes often contain several same-name objects (a name search hits multiple `AssemblyModel`s); disambiguate by full scene path or instance id before mutating.
+3. After editing `.cs` files or assets: `refresh_assets` → `get_logs --since <timestamp> --level=error` → continue only when clean (see "After Editing .cs Files").
 
 ## Security Restrictions
 
