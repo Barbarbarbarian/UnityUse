@@ -8,189 +8,107 @@ using UnityUse.ScriptExecutor;
 namespace UcmdHarness
 {
     /// <summary>
-    /// Differential test harness: parses UCMD sources with the legacy hand-written
-    /// parser and the ANTLR-generated parser + AntlrAstBuilder, comparing results.
+    /// UCMD 解析工具。旧手写解析器与差分模式已移除（2026-08：legacy 本身带 bug，
+    /// 作为参照系会锚定错误行为；行为回归由 Unity 侧 Executor 测试约束）。
     ///
-    /// Usage:
-    ///   UcmdHarness <file.ucmd|dir> ...   differential comparison (default)
-    ///   UcmdHarness --dump <file>          print legacy-parser AST serialization
-    ///   UcmdHarness --dump-antlr <file>    print ANTLR-parser AST serialization
+    /// 用法：
+    ///   UcmdHarness --dump <file.ucmd>       打印单文件解析结果（序列化 AST / 全部错误）
+    ///   UcmdHarness --dump-corpus [dir]      打印 dir（默认 corpus/）下所有 .ucmd 的
+    ///                                        解析结果，排序稳定、适合做前后 diff
     ///   UcmdHarness --extract <test.cs> <outdir>
-    ///       extract script string literals from NUnit test sources into corpus files
+    ///       从 NUnit 测试源码提取脚本字面量到 corpus 文件
     ///
-    /// Exit code: 0 when all compared inputs agree (accept/reject parity AND
-    /// structural AST equality on accepted inputs). Rejected inputs additionally
-    /// compare first-error line/column, reported as a warning metric.
+    /// 语法变更工作流（替代旧差分验收）：改 .g4 / AntlrAstBuilder 前后各跑一次
+    /// `dotnet run -- --dump-corpus > before.txt` / `after.txt`，diff 两份输出——
+    /// 变化必须全部是"你想要的"，出现计划外的 accept/reject 翻转或 AST 差异即为回归。
     /// </summary>
     internal static partial class Program
     {
-        private static int _total;
-        private static int _acceptBoth;
-        private static int _rejectBoth;
-        private static int _rejectPosMatch;
-        private static int _rejectPosMismatch;
-        private static int _relaxed;
-        private static int _failed;
-
         private static int Main(string[] args)
         {
             if (args.Length == 0)
             {
-                Console.Error.WriteLine("usage: UcmdHarness [--dump|--dump-antlr|--extract] <file.ucmd|dir> ...");
+                Console.Error.WriteLine("usage: UcmdHarness --dump <file.ucmd|dir> | --dump-corpus [dir] | --extract <test.cs> <outdir>");
                 return 2;
             }
 
             switch (args[0])
             {
                 case "--dump":
-                    return Dump(args[1], useAntlr: false);
-                case "--dump-antlr":
-                    return Dump(args[1], useAntlr: true);
+                    return Dump(args[1], Console.Out);
+                case "--dump-corpus":
+                    return DumpCorpus(args.Length > 1 ? args[1] : "corpus");
                 case "--extract":
                     return Extract(args[1], args[2]);
             }
 
+            // 兼容旧用法：裸路径 = 逐个 dump
+            var rc = 0;
             foreach (var arg in args)
             {
                 if (Directory.Exists(arg))
                 {
-                    foreach (var f in Directory.GetFiles(arg, "*.ucmd", SearchOption.AllDirectories))
-                    {
-                        RunDiff(f);
-                    }
+                    rc |= DumpCorpus(arg);
                 }
                 else
                 {
-                    RunDiff(arg);
+                    rc |= Dump(arg, Console.Out);
                 }
             }
-
-            Console.WriteLine();
-            Console.WriteLine($"total={_total} accept_both={_acceptBoth} reject_both={_rejectBoth} " +
-                              $"reject_pos_match={_rejectPosMatch} reject_pos_mismatch={_rejectPosMismatch} " +
-                              $"relaxed={_relaxed} FAILED={_failed}");
-            return _failed == 0 ? 0 : 1;
+            return rc == 0 ? 0 : 1;
         }
 
-        private static void RunDiff(string path)
-        {
-            _total++;
-            var source = File.ReadAllText(path);
-
-            bool legacyOk;
-            UnityUse.ScriptExecutor.Ast.Program? legacyProgram = null;
-            List<UnityUse.ScriptExecutor.Models.ScriptParseError> legacyErrors;
-            try
-            {
-                (legacyProgram, legacyErrors) = ParseLegacy(source);
-                legacyOk = legacyErrors.Count == 0;
-            }
-            catch (Exception ex)
-            {
-                legacyOk = false;
-                legacyErrors = new List<UnityUse.ScriptExecutor.Models.ScriptParseError>
-                {
-                    new UnityUse.ScriptExecutor.Models.ScriptParseError { line = 0, column = 0, message = ex.GetType().Name + ": " + ex.Message }
-                };
-            }
-
-            var (antlrProgram, antlrErrors) = AntlrDriver.Parse(source);
-            bool antlrOk = antlrErrors.Count == 0;
-
-            if (legacyOk != antlrOk)
-            {
-                // Intentional relaxations: corpus/relaxed/ contains cases where the ANTLR
-                // parser deliberately accepts what the legacy parser rejects (see tools/antlr/RELAXATIONS.md).
-                bool isRelaxedCase = path.Replace('\\', '/').Contains("/relaxed/");
-                if (isRelaxedCase && !legacyOk && antlrOk)
-                {
-                    _relaxed++;
-                    Console.WriteLine($"[RELAXED] {path} (legacy rejects, antlr accepts — intentional)");
-                    return;
-                }
-
-                _failed++;
-                Console.WriteLine($"[PARITY-FAIL] {path}: legacy={(legacyOk ? "accept" : "reject")} antlr={(antlrOk ? "accept" : "reject")}");
-                if (!legacyOk) Console.WriteLine($"    legacy first error: L{legacyErrors[0].line}:{legacyErrors[0].column} {legacyErrors[0].message}");
-                if (!antlrOk) Console.WriteLine($"    antlr  first error: L{antlrErrors[0].Line}:{antlrErrors[0].Column} {antlrErrors[0].Message}");
-                return;
-            }
-
-            if (legacyOk)
-            {
-                _acceptBoth++;
-                var diff = AstSerializer.FindFirstDifference(legacyProgram, antlrProgram);
-                if (diff != null)
-                {
-                    _failed++;
-                    Console.WriteLine($"[AST-DIFF] {path}: {diff}");
-                }
-                else
-                {
-                    Console.WriteLine($"[OK] {path}");
-                }
-            }
-            else
-            {
-                _rejectBoth++;
-                var le = legacyErrors[0];
-                var ae = antlrErrors[0];
-                if (le.line == ae.Line && le.column == ae.Column)
-                {
-                    _rejectPosMatch++;
-                    Console.WriteLine($"[REJECT-OK] {path} (both reject at L{le.line}:{le.column})");
-                }
-                else
-                {
-                    _rejectPosMismatch++;
-                    Console.WriteLine($"[REJECT-pos] {path} (legacy L{le.line}:{le.column} \"{le.message}\" | antlr L{ae.Line}:{ae.Column} \"{ae.Message}\")");
-                    if (Environment.GetEnvironmentVariable("UCMD_HARNESS_VERBOSE") == "1")
-                    {
-                        foreach (var e in antlrErrors) Console.WriteLine($"      antlr error: {e}");
-                        foreach (var e in legacyErrors) Console.WriteLine($"      legacy error: L{e.line}:{e.column} {e.message}");
-                    }
-                }
-            }
-        }
-
-        private static int Dump(string path, bool useAntlr)
+        /// <summary>打印单个脚本的解析结果：ACCEPT + 序列化 AST，或 REJECT + 全部错误。</summary>
+        private static int Dump(string path, TextWriter writer)
         {
             var source = File.ReadAllText(path);
-            if (useAntlr)
-            {
-                var (program, errors) = AntlrDriver.Parse(source);
-                if (errors.Count > 0)
-                {
-                    foreach (var e in errors) Console.WriteLine($"error {e}");
-                    return 1;
-                }
-                Console.WriteLine(AstSerializer.Serialize(program));
-                return 0;
-            }
+            var (program, errors) = AntlrDriver.Parse(source);
 
-            var (legacyProgram, legacyErrors) = ParseLegacy(source);
-            if (legacyErrors.Count > 0)
+            if (errors.Count > 0)
             {
-                foreach (var e in legacyErrors) Console.WriteLine($"error L{e.line}:{e.column} {e.message}");
+                writer.WriteLine($"REJECT {path}");
+                foreach (var e in errors)
+                    writer.WriteLine($"  error {e}");
                 return 1;
             }
-            Console.WriteLine(AstSerializer.Serialize(legacyProgram));
+
+            writer.WriteLine($"ACCEPT {path}");
+            writer.WriteLine(AstSerializer.Serialize(program));
             return 0;
         }
 
-        internal static (UnityUse.ScriptExecutor.Ast.Program? program, List<UnityUse.ScriptExecutor.Models.ScriptParseError> errors) ParseLegacy(string source)
+        /// <summary>
+        /// 逐文件 dump 一个目录（排序稳定）。这是语法变更前后 diff 仪式的实现：
+        /// 输出同时覆盖 accept/reject 翻转与 AST 结构差异两类回归。
+        /// 注意：返回码只表示"存在 REJECT 用例"（corpus 本就含故意拒绝的用例），
+        /// 语法验收看的是 diff 内容，不是返回码。
+        /// </summary>
+        private static int DumpCorpus(string dir)
         {
-            var tokens = new Lexer(source).Tokenize();
-            var parser = new Parser(tokens);
-            var result = parser.ParseWithErrors();
-            return (result.HasErrors ? null : result.Program, result.Errors);
+            if (!Directory.Exists(dir))
+            {
+                Console.Error.WriteLine($"directory not found: {dir}");
+                return 2;
+            }
+
+            var rejected = 0;
+            foreach (var f in Directory.GetFiles(dir, "*.ucmd", SearchOption.AllDirectories))
+            {
+                var rc = Dump(f, Console.Out);
+                if (rc != 0) rejected++;
+            }
+
+            Console.Error.WriteLine($"dumped {Directory.GetFiles(dir, "*.ucmd", SearchOption.AllDirectories).Length} file(s), {rejected} rejected (rejects are expected for negative corpus cases)");
+            return 0;
         }
 
         // ============================ corpus extraction ============================
 
         /// <summary>
-        /// Extracts script literals from a test source file:
-        ///   new Lexer("...") / new Lexer(@"...") and var source = @"..." blocks.
+        /// 从测试源文件提取脚本字面量：
+        ///   new Lexer("...") / new Lexer(@"...") 和 var source = @"..." 块。
+        /// （历史格式：提取目标曾是旧 Lexer 的构造调用；现在提取自 AntlrDriver 测试源，
+        ///  模式保留以兼容既有测试文件的写法。）
         /// </summary>
         private static int Extract(string testFile, string outDir)
         {

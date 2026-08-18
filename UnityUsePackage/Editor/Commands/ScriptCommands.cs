@@ -98,58 +98,26 @@ namespace UnityUse.ScriptExecutor
 
                 Program program;
 
-                if (ScriptRunner.ParserImplementation == ScriptRunner.UcmdParserImplementation.Antlr)
+                // 1-2. ANTLR 词法/语法分析（收集所有错误；2026-08 起唯一前端）
+                var (antlrProgram, antlrErrors) = Antlr.AntlrDriver.Parse(script);
+
+                if (antlrErrors.Count > 0)
                 {
-                    // 1-2. ANTLR 词法/语法分析（收集所有错误）
-                    var (antlrProgram, antlrErrors) = Antlr.AntlrDriver.Parse(script);
-
-                    if (antlrErrors.Count > 0)
+                    result.success = false;
+                    result.errors = new List<ExecuteScriptError>();
+                    foreach (var err in antlrErrors)
                     {
-                        result.success = false;
-                        result.errors = new List<ExecuteScriptError>();
-                        foreach (var err in antlrErrors)
+                        result.errors.Add(new ExecuteScriptError
                         {
-                            result.errors.Add(new ExecuteScriptError
-                            {
-                                line = err.Line,
-                                column = err.Column,
-                                message = err.Message
-                            });
-                        }
-                        return result;
+                            line = err.Line,
+                            column = err.Column,
+                            message = err.Message
+                        });
                     }
-
-                    program = antlrProgram!;
+                    return result;
                 }
-                else
-                {
-                    // 1. 词法分析
-                    var lexer = new Lexer(script);
-                    var tokens = lexer.Tokenize();
 
-                    // 2. 语法分析（收集所有错误）
-                    var parser = new Parser(tokens);
-                    var parseResult = parser.ParseWithErrors();
-
-                    // 如果有语法错误，返回所有错误
-                    if (parseResult.HasErrors)
-                    {
-                        result.success = false;
-                        result.errors = new List<ExecuteScriptError>();
-                        foreach (var err in parseResult.Errors)
-                        {
-                            result.errors.Add(new ExecuteScriptError
-                            {
-                                line = err.line,
-                                column = err.column,
-                                message = err.message
-                            });
-                        }
-                        return result;
-                    }
-
-                    program = parseResult.Program;
-                }
+                program = antlrProgram!;
 
                 // 3. 安全检查
                 var safetyChecker = new SafetyChecker();
@@ -225,19 +193,6 @@ namespace UnityUse.ScriptExecutor
                         Debug.LogWarning($"[ScriptExecutor] Failed to delete temporary script: {ex.Message}");
                     }
                 }
-            }
-            catch (ScriptParseException ex)
-            {
-                result.success = false;
-                result.errors = new List<ExecuteScriptError>
-                {
-                    new ExecuteScriptError
-                    {
-                        line = ex.Line,
-                        column = ex.Column,
-                        message = $"Parse error: {ex.Message}"
-                    }
-                };
             }
             catch (ScriptSafetyException ex)
             {

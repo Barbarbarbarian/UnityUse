@@ -13,29 +13,20 @@ namespace UnityUse.Test
     {
         private readonly TestHelper _testHelper = new TestHelper();
 
-        #region Lexer Tests
-
-        [Test]
-        public void Lexer_Tokenizes_Void_Keyword()
+        /// <summary>ANTLR 解析并断言无错（旧手写解析器 2026-08 移除，结构断言保留）。</summary>
+        private static Program ParseOk(string source)
         {
-            var lexer = new Lexer("void function");
-            var tokens = lexer.Tokenize();
-
-            Assert.AreEqual(TokenType.Void, tokens[0].Type);
-            Assert.AreEqual("void", tokens[0].Value);
-            Assert.AreEqual(TokenType.Function, tokens[1].Type);
-            Assert.AreEqual("function", tokens[1].Value);
+            var (program, errors) = UnityUse.ScriptExecutor.Antlr.AntlrDriver.Parse(source);
+            Assert.AreEqual(0, errors.Count, "parse errors: " + (errors.Count > 0 ? errors[0].ToString() : ""));
+            return program!;
         }
-
-        #endregion
 
         #region Parser Tests
 
         [Test]
         public void Parser_Parses_Void_Function_NoParams()
         {
-            var parser = new Parser(new Lexer("void Greet() { }").Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk("void Greet() { }");
 
             Assert.AreEqual(1, program.Statements.Count);
             var func = program.Statements[0] as FunctionDeclaration;
@@ -49,8 +40,7 @@ namespace UnityUse.Test
         [Test]
         public void Parser_Parses_Void_Function_UntypedParams()
         {
-            var parser = new Parser(new Lexer("void Create(name, x, y, z) { }").Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk("void Create(name, x, y, z) { }");
 
             var func = program.Statements[0] as FunctionDeclaration;
             Assert.IsNotNull(func);
@@ -65,8 +55,7 @@ namespace UnityUse.Test
         [Test]
         public void Parser_Parses_Function_Keyword_Style()
         {
-            var parser = new Parser(new Lexer("function Add(a, b) { return a + b; }").Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk("function Add(a, b) { return a + b; }");
 
             var func = program.Statements[0] as FunctionDeclaration;
             Assert.IsNotNull(func);
@@ -78,8 +67,7 @@ namespace UnityUse.Test
         [Test]
         public void Parser_Parses_TypedReturn_Function_TypedParams()
         {
-            var parser = new Parser(new Lexer("int Add(int a, int b) { return a + b; }").Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk("int Add(int a, int b) { return a + b; }");
 
             var func = program.Statements[0] as FunctionDeclaration;
             Assert.IsNotNull(func);
@@ -95,8 +83,7 @@ namespace UnityUse.Test
         [Test]
         public void Parser_Parses_Function_WithIdentifierTypeParams()
         {
-            var parser = new Parser(new Lexer("void Setup(GameObject obj, Transform t) { }").Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk("void Setup(GameObject obj, Transform t) { }");
 
             var func = program.Statements[0] as FunctionDeclaration;
             Assert.IsNotNull(func);
@@ -110,8 +97,7 @@ namespace UnityUse.Test
         [Test]
         public void Parser_Parses_Function_WithGenericTypedParam()
         {
-            var parser = new Parser(new Lexer("void Process(List<string> items) { }").Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk("void Process(List<string> items) { }");
 
             var func = program.Statements[0] as FunctionDeclaration;
             Assert.IsNotNull(func);
@@ -127,8 +113,7 @@ namespace UnityUse.Test
     var go = new GameObject(name);
     go.transform.position = new Vector3(0, 1, 0);
 }";
-            var parser = new Parser(new Lexer(source).Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk(source);
 
             var func = program.Statements[0] as FunctionDeclaration;
             Assert.IsNotNull(func);
@@ -141,8 +126,7 @@ namespace UnityUse.Test
         public void Parser_Parses_Function_NotConfusedWithTypeDeclaration()
         {
             // GameObject go = null; 不应被识别为函数声明
-            var parser = new Parser(new Lexer("GameObject go = null;").Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk("GameObject go = null;");
 
             Assert.AreEqual(1, program.Statements.Count);
             Assert.IsInstanceOf<VarDeclaration>(program.Statements[0]);
@@ -155,8 +139,7 @@ namespace UnityUse.Test
         public void Parser_Parses_Function_NotConfusedWithMethodCall()
         {
             // Button(obj) 应被解析为方法调用，不是函数声明
-            var parser = new Parser(new Lexer("Button(obj);").Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk("Button(obj);");
 
             Assert.AreEqual(1, program.Statements.Count);
             Assert.IsInstanceOf<ExpressionStatement>(program.Statements[0]);
@@ -165,8 +148,7 @@ namespace UnityUse.Test
         [Test]
         public void Parser_Parses_Function_WithKeywordTypeParams()
         {
-            var parser = new Parser(new Lexer("void Init(string name, float x, bool active) { }").Tokenize());
-            var program = parser.Parse();
+            var program = ParseOk("void Init(string name, float x, bool active) { }");
 
             var func = program.Statements[0] as FunctionDeclaration;
             Assert.IsNotNull(func);

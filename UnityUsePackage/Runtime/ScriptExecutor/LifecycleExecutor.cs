@@ -76,11 +76,6 @@ namespace UnityUse.ScriptExecutor
                 LastError = null;
                 return null;
             }
-            catch (ScriptParseException ex)
-            {
-                LastError = $"Parse error: {ex.Message}";
-                return LastError;
-            }
             catch (ScriptSafetyException ex)
             {
                 LastError = $"Safety violation: {ex.Message}";

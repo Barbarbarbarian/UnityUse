@@ -701,14 +701,6 @@ namespace UnityUse.Editor.UI
 
                 return new ValidationResult { IsValid = true };
             }
-            catch (ScriptParseException ex)
-            {
-                return new ValidationResult
-                {
-                    IsValid = false,
-                    Error = $"语法错误 (Line {ex.Line}, Col {ex.Column}): {ex.Message}"
-                };
-            }
             catch (ScriptSafetyException ex)
             {
                 return new ValidationResult

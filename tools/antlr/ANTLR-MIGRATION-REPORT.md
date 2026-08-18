@@ -287,3 +287,15 @@ namespace adjusted, and force-reimport in the Editor — junctioned package
 changes may not be picked up by a plain `AssetDatabase.Refresh`.)
 
 Still pending: IL2CPP player validation (Player defaults to Legacy until then).
+
+## 2026-08 更新：legacy 前端已删除
+
+上文的 "Player defaults to Legacy" 等表述已过时（IL2CPP 验证早已通过）。2026-08 起
+ANTLR 是唯一前端，旧手写 lexer/parser（`Lexer.cs`/`Token.cs`/`Parser.cs`/`Parser/`）
+连同 `ScriptRunner.ParserImplementation` 回退开关、`LexerTests`/`ParserTests` 与
+TestHelper 的差分断言一并移除。理由：legacy 自身带 bug（本文"relaxations"一节记录
+的就是它们），作为差分参照系会锚定错误行为；行为回归改由 Executor 测试套件约束，
+解析回归改由本 harness 的 `--dump-corpus` 前后 diff 仪式兜底（见 AGENTS.md）。
+
+保留物：`TokenType.cs`（AST 的算符表示，非 legacy 遗物）；`corpus/`（dump 仪式的
+输入集）；本文与 `RELAXATIONS.md`（历史存档）。

@@ -8,25 +8,15 @@ namespace UnityUse.Test {
 	public class TestHelper {
 		public object ExecuteScript(string source)
 		{
-			// 1) 旧手写解析器（参照实现，保留原有失败语义）
-			var lexer = new Lexer(source);
-			var tokens = lexer.Tokenize();
-			var parser = new Parser(tokens);
-			var legacyProgram = parser.Parse();
-
-			// 2) ANTLR 解析器：必须同样接受，且产出结构完全一致的 AST
-			var (antlrProgram, antlrErrors) = UnityUse.ScriptExecutor.Antlr.AntlrDriver.Parse(source);
-			if (antlrErrors.Count > 0) {
-				Assert.Fail($"ANTLR parser rejected a legacy-valid script: {antlrErrors[0]}");
-			}
-			var diff = AstSerializer.FindFirstDifference(legacyProgram, antlrProgram);
-			if (diff != null) {
-				Assert.Fail($"AST mismatch between legacy and ANTLR parsers: {diff}");
+			// ANTLR 解析（2026-08 起唯一前端；旧手写解析器及其差分断言已移除，
+			// 解析回归靠 harness 的 dump-diff 仪式，见 AGENTS.md 工作流）
+			var (program, errors) = UnityUse.ScriptExecutor.Antlr.AntlrDriver.Parse(source);
+			if (errors.Count > 0) {
+				Assert.Fail($"parse error: {errors[0]}");
 			}
 
-			// 3) 执行 ANTLR 产出的 AST，让全部 Executor 测试覆盖 ANTLR→Executor 路径
 			var executor = new Executor();
-			var result = executor.Execute(antlrProgram!);
+			var result = executor.Execute(program!);
 			if (!result.success) {
 				ScriptError error = result.error;
 				if (error == null) {

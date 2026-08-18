@@ -14,13 +14,11 @@
     <PackageReference Include="Antlr4.Runtime.Standard" Version="4.13.1" />
   </ItemGroup>
 
-  <!-- Legacy UCMD frontend sources, compiled directly from the Unity package -->
+  <!-- UCMD frontend sources, compiled directly from the Unity package.
+       The legacy hand-written lexer/parser was removed (2026-08); TokenType stays
+       because it is the AST's operator representation, not a legacy artifact. -->
   <ItemGroup>
-    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Lexer.cs" />
-    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Token.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/TokenType.cs" />
-    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Parser.cs" />
-    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Parser/*.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Ast/**/*.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Models/ScriptResult.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/LlmHintChecker.cs" />

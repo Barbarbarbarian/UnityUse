@@ -21,13 +21,6 @@ namespace UnityUse.Test {
 		{
 			PureCsharpClass.Nested.Value = "nested_initial";
 			PureCsharpClass.EnumField = PureCsharpClass.NestedEnum.Alpha;
-			ScriptRunner.ParserImplementation = ScriptRunner.UcmdParserImplementation.Antlr;
-		}
-
-		[TearDown]
-		public void RestoreParser()
-		{
-			ScriptRunner.ParserImplementation = ScriptRunner.UcmdParserImplementation.Antlr;
 		}
 
 		[Test]
@@ -70,17 +63,6 @@ namespace UnityUse.Test {
 			var result = _testHelper.ExecuteScript(
 				$"return {Outer}.NestedEnum.Alpha == {Outer}.NestedEnum.Alpha;");
 			Assert.AreEqual(true, result);
-		}
-
-		[Test]
-		public void NestedEnum_ParserImplementation_EndToEnd()
-		{
-			// 用户踩过的真实场景：嵌套枚举类型值赋给静态字段
-			_testHelper.ExecuteScript(
-				"using UnityUse.ScriptExecutor;\n" +
-				"ScriptRunner.ParserImplementation = ScriptRunner.UcmdParserImplementation.Legacy;");
-			Assert.AreEqual(ScriptRunner.UcmdParserImplementation.Legacy,
-				ScriptRunner.ParserImplementation);
 		}
 	}
 }

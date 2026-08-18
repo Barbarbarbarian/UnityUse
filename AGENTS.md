@@ -51,8 +51,12 @@ cd UnityUseCli && dotnet run -- scan
 #   run_tests  → stub + get_logs polling (run_tests finished marker)
 # These use Unity's TestRunnerApi and support EditMode only (same domain-reload limitation).
 
-# Verify UCMD parser changes (ANTLR vs legacy differential):
-cd tools/UcmdHarness && dotnet run -- corpus   # must end with FAILED=0
+# Verify UCMD parser changes (dump-diff ritual; the legacy differential mode was removed together with the legacy parser):
+cd tools/UcmdHarness
+dotnet run -- --dump-corpus > before.txt   # BEFORE editing grammar/AstBuilder
+# ...make the change...
+dotnet run -- --dump-corpus > after.txt
+diff before.txt after.txt                  # every change must be intentional; unplanned accept/reject flips or AST diffs are regressions
 ```
 
 ## Architecture
@@ -116,14 +120,13 @@ Transmission mode: `PipeTransmissionMode.Byte` (Named Pipe), standard stream (TC
 The script executor in `UnityUsePackage/Runtime/ScriptExecutor/` interprets UCMD scripts:
 
 ```
-Source Code ──[Lexer]──> Tokens ──[Parser]──> AST ──[SafetyChecker]──> AST ──[Executor]──> Result
+Source Code ──[ANTLR Lexer]──> Tokens ──[ANTLR Parser]──> AST ──[SafetyChecker]──> AST ──[Executor]──> Result
 ```
 
 ### Key Components
 
-- **ANTLR frontend (default in Editor)**: `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4` (source of truth for syntax), generated code at `Runtime/ScriptExecutor/Antlr/Gen/`, AST mapping in `Antlr/AntlrDriver.cs` + `AntlrAstBuilder.cs`. Runtime: `Runtime/Plugins/Antlr/Antlr4.Runtime.Standard.dll`
-- **Lexer.cs / Parser.cs** (legacy): hand-written recursive descent frontend, frozen — kept only as the `ScriptRunner.ParserImplementation` fallback and as the differential-testing reference (step debugging, UcmdBehaviour/LifecycleExecutor and the Script Debugger all parse via ANTLR)
-- **SafetyChecker.cs**: Validates no dangerous operations (file streams, network, process); allows whitelisted read-only File/Directory methods within project root
+- **ANTLR frontend (the only frontend)**: `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4` (source of truth for syntax), generated code at `Runtime/ScriptExecutor/Antlr/Gen/`, AST mapping in `Antlr/AntlrDriver.cs` + `AntlrAstBuilder.cs`. Runtime: `Runtime/Plugins/Antlr/Antlr4.Runtime.Standard.dll`. The hand-written lexer/parser was removed (2026-08); `TokenType.cs` remains because it is the AST's operator representation, not a legacy artifact
+- **SafetyChecker.cs**: Validates no dangerous operations (file streams, network, process, main-thread blocking calls); allows whitelisted read-only File/Directory methods within project root
 - **Executor.cs / SteppableExecutor.cs**: Interprets AST; SteppableExecutor supports step debugging
 - **ReflectionHelper.cs**: Cached reflection for property/method access
 - **EditorPropertyHelper.cs**: SerializedObject-based property access for Unity objects (supports Undo, [SerializeField] private fields)
@@ -147,13 +150,13 @@ The `.g4` files are the single source of truth for syntax. Never hand-edit files
 1. **Edit grammar**: `tools/antlr/UcmdLexer.g4` / `UcmdParser.g4` (codegen needs Java 11+ — Temurin JDK 21 is installed at `C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot\`; fallback: Unity-bundled OpenJDK 11. See the regeneration command in `tools/antlr/ANTLR-MIGRATION-REPORT.md`; jar at `tools/antlr/antlr-4.13.2-complete.jar`, gitignored)
 2. **Regenerate into the harness**: `tools/UcmdHarness/Gen/` and `cd tools/UcmdHarness && dotnet build` (NuGet via the mirror in `tools/UcmdHarness/NuGet.config` — nuget.org is unreachable on this network)
 3. **Update AST mapping** if node shapes changed: `tools/UcmdHarness/AntlrAstBuilder.cs` (maps parse trees to the *existing* AST node types — do not add new AST node types without updating Executor, SteppableExecutor AND SafetyChecker, all are AST visitors)
-4. **Add corpus cases**: positive/negative cases to `tools/UcmdHarness/corpus/`; intentional legacy divergences (relaxations) go to `corpus/relaxed/` and must be recorded in `tools/antlr/RELAXATIONS.md`
-5. **Verify**: `dotnet run -- corpus` must end with `FAILED=0` (accepted inputs produce ASTs structurally identical to the legacy parser, except documented `relaxed` cases)
+4. **Add corpus cases**: positive/negative cases to `tools/UcmdHarness/corpus/` (`corpus/relaxed/` is historical — cases the old legacy parser rejected; they parse like any other case now)
+5. **Verify (dump-diff)**: `dotnet run -- --dump-corpus > after.txt` and diff against a dump taken BEFORE the change — every difference must be an intended one; unplanned accept/reject flips or AST diffs are regressions
 6. **Ship to the package**: regenerate with `-package UnityUse.ScriptExecutor.Antlr.Gen` into `UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/`, and sync `AntlrAstBuilder.cs`/`AntlrDriver.cs` (adjust namespace + `#nullable enable`; keep `AntlrDriver`/`AntlrParseError` public — the Editor asmdef needs them)
 7. **Recompile the Editor**: junctioned package changes are not always picked up by `AssetDatabase.Refresh()` — force-reimport the changed `.cs` files via `AssetDatabase.ImportAsset(..., ForceSynchronousImport)` if the compile doesn't trigger
-8. **Smoke test** in the Editor via `execute_script` (success case + a parse-error case), then update docs (`RELAXATIONS.md`, migration report, `Docs/ScriptGrammar.md` pointer page if behavior changed)
+8. **Smoke test** in the Editor via `execute_script` (success case + a parse-error case), then update docs (migration report, `Docs/ScriptGrammar.md` pointer page if behavior changed)
 
-Note: changing syntax only affects the ANTLR frontend — the legacy parser stays frozen as the differential reference and switch fallback. If a change intentionally alters behavior of currently-valid scripts (not just accepting new ones), that is a breaking change: discuss first, then update the legacy parser's corpus expectations explicitly.
+Note: a change that intentionally alters behavior of currently-valid scripts (not just accepting new ones) is a breaking change — discuss first, and make the intended corpus diffs explicit in the change description.
 
 ## Addon System
 
@@ -216,7 +219,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 ### Script Executor
 
-- **Parser frontend migrated to ANTLR4** (2026-07): grammars in `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4`, generated code committed at `UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/`, AST mapping in `Antlr/AntlrDriver.cs` + `AntlrAstBuilder.cs`. Runtime DLL: `UnityUsePackage/Runtime/Plugins/Antlr/Antlr4.Runtime.Standard.dll`. All consumers parse via ANTLR: `ScriptRunner`/`ScriptCommands` (default; `ScriptRunner.ParserImplementation` switches back to Legacy), `SteppableExecutor` (step debugging), `LifecycleExecutor` (UcmdBehaviour), Script Debugger validation. IL2CPP verified on player. Regenerate with the command in `tools/antlr/ANTLR-MIGRATION-REPORT.md`; verify changes with the differential harness (`cd tools/UcmdHarness && dotnet run -- corpus`)
+- **Parser frontend: ANTLR4, sole implementation** (migrated 2026-07; legacy hand-written frontend removed 2026-08 — it had its own bugs and served only as a frozen differential reference): grammars in `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4`, generated code committed at `UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/`, AST mapping in `Antlr/AntlrDriver.cs` + `AntlrAstBuilder.cs`. Runtime DLL: `UnityUsePackage/Runtime/Plugins/Antlr/Antlr4.Runtime.Standard.dll`. All consumers parse via ANTLR: `ScriptRunner`/`ScriptCommands`, `SteppableExecutor` (step debugging), `LifecycleExecutor` (UcmdBehaviour), Script Debugger validation. IL2CPP verified on player. Regenerate with the command in `tools/antlr/ANTLR-MIGRATION-REPORT.md`; verify changes with the harness dump-diff ritual (`dotnet run -- --dump-corpus` before/after, see workflow above)
 - `var` type declarations and explicit `foreach` type annotations supported
 - Expression statements always require a semicolon (only `using`/`break`/`continue`/`return` may omit it)
 - Expressions may span multiple lines (ANTLR parser); ternary, method chains, initializers included
