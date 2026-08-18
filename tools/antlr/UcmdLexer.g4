@@ -39,6 +39,10 @@ RETURN     : 'return' ;
 VOID       : 'void' ;
 FUNCTION   : 'function' ;
 USING      : 'using' ;
+TRY        : 'try' ;
+CATCH      : 'catch' ;
+FINALLY    : 'finally' ;
+THROW      : 'throw' ;
 BOOLEAN    : 'true' | 'false' ;
 NULL       : 'null' ;
 

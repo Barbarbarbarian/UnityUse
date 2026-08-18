@@ -71,21 +71,18 @@ namespace UnityUse.Test {
 
 		#endregion
 
-		#region TRY_CATCH
+		#region TRY_CATCH（已降级支持，不再提示）
 
 		[Test]
-		public void Hint_TryCatch_Try_Detected() {
-			AssertHasHint("try { print(1); }", "TRY_CATCH");
+		public void Hint_TryCatch_NotFlagged_Anymore() {
+			// try-catch 已"解析接受 + 降级执行"（catch/finally 丢弃，见 UcmdParser.g4），
+			// 不应再触发 TRY_CATCH 提示。此测试防止规则被误恢复。
+			AssertNoHint("try { print(1); } catch { print(2); } finally { print(3); }", "TRY_CATCH");
 		}
 
 		[Test]
-		public void Hint_TryCatch_Catch_Detected() {
-			AssertHasHint("try { } catch { }", "TRY_CATCH");
-		}
-
-		[Test]
-		public void Hint_TryCatch_Throw_Detected() {
-			AssertHasHint("throw new System.Exception();", "TRY_CATCH");
+		public void Hint_Throw_NotFlagged_Anymore() {
+			AssertNoHint("try { throw new System.Exception(\"x\"); } catch (System.Exception ex) { throw; }", "TRY_CATCH");
 		}
 
 		#endregion

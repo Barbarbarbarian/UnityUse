@@ -1,0 +1,1 @@
+try { print(1); } catch (Exception) { print(2); } catch (System.Exception ex) { print(3); } finally { print(4); }

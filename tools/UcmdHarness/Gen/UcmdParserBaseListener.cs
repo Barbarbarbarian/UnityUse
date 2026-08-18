@@ -203,6 +203,34 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitReturnStmt([NotNull] UcmdParser.ReturnStmtContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by the <c>tryStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterTryStmt([NotNull] UcmdParser.TryStmtContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>tryStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitTryStmt([NotNull] UcmdParser.TryStmtContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>throwStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterThrowStmt([NotNull] UcmdParser.ThrowStmtContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>throwStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitThrowStmt([NotNull] UcmdParser.ThrowStmtContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by the <c>blockStmt</c>
 	/// labeled alternative in <see cref="UcmdParser.statement"/>.
 	/// <para>The default implementation does nothing.</para>
@@ -630,6 +658,54 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitReturnBare([NotNull] UcmdParser.ReturnBareContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.tryStatement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterTryStatement([NotNull] UcmdParser.TryStatementContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.tryStatement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitTryStatement([NotNull] UcmdParser.TryStatementContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.catchClause"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterCatchClause([NotNull] UcmdParser.CatchClauseContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.catchClause"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitCatchClause([NotNull] UcmdParser.CatchClauseContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.finallyClause"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterFinallyClause([NotNull] UcmdParser.FinallyClauseContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.finallyClause"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitFinallyClause([NotNull] UcmdParser.FinallyClauseContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.throwStatement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterThrowStatement([NotNull] UcmdParser.ThrowStatementContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.throwStatement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitThrowStatement([NotNull] UcmdParser.ThrowStatementContext context) { }
 	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.compoundAssignmentStatement"/>.
 	/// <para>The default implementation does nothing.</para>

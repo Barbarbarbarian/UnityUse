@@ -116,6 +116,20 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitReturnStmt([NotNull] UcmdParser.ReturnStmtContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>tryStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitTryStmt([NotNull] UcmdParser.TryStmtContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>throwStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitThrowStmt([NotNull] UcmdParser.ThrowStmtContext context);
+	/// <summary>
 	/// Visit a parse tree produced by the <c>blockStmt</c>
 	/// labeled alternative in <see cref="UcmdParser.statement"/>.
 	/// </summary>
@@ -329,6 +343,30 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitReturnBare([NotNull] UcmdParser.ReturnBareContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.tryStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitTryStatement([NotNull] UcmdParser.TryStatementContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.catchClause"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitCatchClause([NotNull] UcmdParser.CatchClauseContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.finallyClause"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitFinallyClause([NotNull] UcmdParser.FinallyClauseContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.throwStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitThrowStatement([NotNull] UcmdParser.ThrowStatementContext context);
 	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.compoundAssignmentStatement"/>.
 	/// </summary>

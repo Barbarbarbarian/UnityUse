@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Antlr;
@@ -100,6 +101,75 @@ namespace UnityUse.Test
             var value = ExecuteAntlr(
                 "var name = \"cube\"; var count = 3; $\"created {count,2} x {name}!\";");
             Assert.That(value, Is.EqualTo("created  3 x cube!"));
+        }
+
+        #endregion
+
+        #region try-catch 降级（解析接受、语义降级）
+
+        [Test]
+        public void TryCatch_TryBodyExecutes_CatchIgnored()
+        {
+            // try 块按普通块执行；catch 永不执行
+            var value = ExecuteAntlr("var x = 1; try { x = 2; } catch { x = 3; } x;");
+            Assert.That(value, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TryFinally_FinallyIgnored()
+        {
+            var value = ExecuteAntlr("var x = 1; try { x = 2; } finally { x = 5; } x;");
+            Assert.That(value, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TryCatch_ThrowDropped_ExecutionContinues()
+        {
+            // throw 被丢弃：try 体内 throw 之后的语句继续执行（降级语义）
+            var value = ExecuteAntlr("var x = 1; try { throw; x = 2; } catch { x = 3; } x;");
+            Assert.That(value, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TryCatch_ExceptionInTryBody_TerminatesScript()
+        {
+            // 降级不等于捕捉：try 体内的真实运行时错误照样终止脚本（catch 不生效）
+            var source = "var z = 0; var y = 10 / z; print(y);";
+            var (program, errors) = AntlrDriver.Parse(source);
+            Assert.That(errors, Is.Empty, "parse should succeed");
+            var result = new Executor().Execute(program!);
+            Assert.That(result.success, Is.False,
+                "runtime exception inside a try body must terminate the script (degraded try-catch does not catch)");
+        }
+
+        [Test]
+        public void TryCatch_ParseEmitsDegradationWarning()
+        {
+            var logs = new System.Collections.Generic.List<string>();
+            void OnLog(string condition, string stackTrace, UnityEngine.LogType type) => logs.Add(condition);
+            UnityEngine.Application.logMessageReceived += OnLog;
+            try
+            {
+                var (program, errors) = AntlrDriver.Parse(
+                    "try { print(1); } catch (System.Exception ex) { print(2); }");
+                Assert.That(errors, Is.Empty);
+                Assert.That(program, Is.Not.Null);
+                Assert.That(logs.Any(m => m.Contains("try-catch") && m.Contains("degraded")), Is.True,
+                    "parse should warn about degradation, logs: " + string.Join(" | ", logs));
+            }
+            finally
+            {
+                UnityEngine.Application.logMessageReceived -= OnLog;
+            }
+        }
+
+        [Test]
+        public void TryCatch_BareTryWithoutCatchOrFinally_Rejected()
+        {
+            var (program, errors) = AntlrDriver.Parse("try { print(1); }");
+            Assert.That(errors, Is.Not.Empty,
+                "'try' without catch/finally must stay a parse error (as in C#)");
+            Assert.That(program, Is.Null);
         }
 
         #endregion

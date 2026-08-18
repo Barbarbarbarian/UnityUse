@@ -445,6 +445,31 @@ namespace UnityUse.ScriptExecutor.Antlr
             return stmt;
         }
 
+        // Degraded try-catch (see tools/antlr/UcmdParser.g4): the try block is
+        // kept as a plain block; catch/finally clauses are validated for syntax
+        // and then discarded. Exceptions are NOT caught at runtime -- a failing
+        // try body terminates the script exactly as if no try-catch had been
+        // written. The warning makes the degradation observable (get_logs).
+        // The harness copy of this file stays log-free (no UnityEngine there).
+        public override object? VisitTryStmt(UcmdParser.TryStmtContext context)
+        {
+            var block = (BlockStatement)VisitBlock(context.tryStatement().block())!;
+            SetPos(block, Start(context));
+            UnityEngine.Debug.LogWarning(
+                $"[ScriptExecutor] try-catch at line {block.Line} is degraded: catch/finally clauses are ignored; " +
+                "exceptions still terminate the script");
+            return block;
+        }
+
+        // Degraded throw (degradation partner of try-catch): parsed, dropped.
+        // Returning null is safe: VisitBlock and the program loop skip nulls.
+        public override object? VisitThrowStmt(UcmdParser.ThrowStmtContext context)
+        {
+            UnityEngine.Debug.LogWarning(
+                "[ScriptExecutor] 'throw' statement is parsed but ignored (try-catch is degraded in UCMD)");
+            return null;
+        }
+
         public override object? VisitCompoundAssignStmt(UcmdParser.CompoundAssignStmtContext context)
         {
             var ctx = context.compoundAssignmentStatement();

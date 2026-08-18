@@ -444,6 +444,23 @@ namespace UcmdHarness
             return stmt;
         }
 
+        // Degraded try-catch (see UcmdParser.g4): the try block is kept as a
+        // plain block; catch/finally clauses are validated for syntax and then
+        // discarded. Exceptions are NOT caught at runtime. The package copy of
+        // this file additionally emits a Debug.LogWarning so agents can observe
+        // the degradation (this harness copy stays log-free -- no UnityEngine).
+        public override object? VisitTryStmt(UcmdParser.TryStmtContext context)
+        {
+            var block = (BlockStatement)VisitBlock(context.tryStatement().block())!;
+            SetPos(block, Start(context));
+            return block;
+        }
+
+        // Degraded throw (degradation partner of try-catch): parsed, dropped.
+        // Returning null is safe: VisitBlock and the program loop skip nulls.
+        public override object? VisitThrowStmt(UcmdParser.ThrowStmtContext context)
+            => null;
+
         public override object? VisitCompoundAssignStmt(UcmdParser.CompoundAssignStmtContext context)
         {
             var ctx = context.compoundAssignmentStatement();

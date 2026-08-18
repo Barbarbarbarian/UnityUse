@@ -1,0 +1,5 @@
+try {
+    try { print(1); } catch { print(2); }
+} catch (System.Exception ex) {
+    try { print(ex.Message); } finally { print(3); }
+}

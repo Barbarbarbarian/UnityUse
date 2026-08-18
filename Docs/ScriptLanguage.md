@@ -34,7 +34,7 @@ UCMD 脚本语言的核心设计理念为：
 
 - **无类定义**：不支持自定义类、结构体、接口
 - **无闭包**：函数只能访问自己的参数、局部变量和全局（顶层）变量，看不到调用者的局部变量——因此调用链上的父子函数可以放心使用同名局部变量（与 C# 直觉一致）
-- **无异常处理**：不支持 try-catch-finally
+- **异常处理降级（无真实捕捉）**：`try`/`catch`/`finally`/`throw` **可解析、可执行**，但语义降级——`try` 块按普通块顺序执行，`catch`/`finally` 子句与 `throw` 语句被丢弃（解析时有 `[ScriptExecutor] ... degraded` 警告日志）。try 体内的运行时错误**照常终止脚本**（不会被捕捉）。目的是让 LLM 生成的含 try-catch 脚本免改写直接执行；需要错误恢复时仍应写 `if` 预检
 - **有限的类型声明**：支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）和显式类型名，不支持泛型变量类型声明（如 `List<string>` 作为变量类型）与数组类型声明（`int[] a`）
 
 ### Non-goals（不做的事情）
@@ -747,12 +747,12 @@ var y = 1;
 }
 ```
 
-### 不支持的 C# 特性清单
+### 不支持（或降级支持）的 C# 特性清单
 
-| 不支持的特性 | 典型错误表现 | 替代方案 |
+| 特性 | 状态 | 说明与替代方案 |
 |------------|---------|---------|
-| **try-catch / throw** | `Unexpected token` 或 `Variable 'try' is not declared` | 提前用 `if` 判断避免异常路径；错误会直接终止脚本 |
-| **Lambda 表达式（`=>`）** | `=>` 被切成 `=` + `>`，导致语法错乱 | 提取为顶层函数，或用显式 `for`/`foreach` 循环 |
+| **try-catch / throw** | **降级支持** | 可解析执行：`try` 块按普通块运行，`catch`/`finally`/`throw` 被丢弃（有降级警告日志），异常照常终止脚本。需要错误恢复时提前用 `if` 判断（如 `File.Exists` 先判断再读） |
+| **Lambda 表达式（`=>`）** | 不支持 | `=>` 被切成 `=` + `>`，导致语法错乱。提取为顶层函数，或用显式 `for`/`foreach` 循环 |
 | **LINQ 带 Lambda 方法** | 同上（`Where(x => ...)`/`Select(x => ...)` 不可用） | 无参 LINQ（`First`/`Count`/`Reverse` 等）可用；筛选/映射用循环 |
 | **async / await** | `await` 被当变量名 | UCMD 同步执行，无需异步；用协程或回调 |
 | **switch 语句** | `Variable 'switch' is not declared` | 用 `if` / `else if` / `else` 链 |
@@ -776,7 +776,7 @@ var y = 1;
 ### 已知 LLM 陷阱
 
 1. **LINQ + Lambda**：LLM 训练语料中 LINQ 总与 Lambda 绑定出现，容易写出 `arr.Where(x => x > 3)`。请改用 `foreach` 循环。
-2. **try-catch 包裹**：LLM 习惯用 try-catch 处理可能失败的操作。UCMD 中请用 `if` 预检（如 `File.Exists` 先判断再读）。
+2. **try-catch 包裹**：LLM 习惯用 try-catch 处理可能失败的操作。现在这类脚本**可以免改写直接执行**（降级：catch/finally/throw 被忽略，异常照常终止脚本并返回错误信息），但**catch 分支里的恢复逻辑不会运行**——若脚本依赖 catch 做回退/清理，请改为 `if` 预检（如 `File.Exists` 先判断再读）。
 3. **typeof 判断类型**：LLM 会写 `if (x.GetType() == typeof(T))`。UCMD 中用 `x.GetType().Name == "T"` 或 `canResolveType`。
 4. **switch 分发**：LLM 喜欢用 switch 处理多分支。UCMD 中用 `if`/`else if`/`else` 链。
 

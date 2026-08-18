@@ -1,0 +1,1 @@
+try { throw new System.Exception("boom"); } catch (System.Exception ex) { print("caught"); }

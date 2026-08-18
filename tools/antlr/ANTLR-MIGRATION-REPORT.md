@@ -29,7 +29,7 @@ Corpus composition (`tools/UcmdHarness/corpus/`):
 | `parser-tests/` | 72 | script literals extracted from `ParserTests.cs` (61) and `ExecutorFunctionTests.cs` (11) via `--extract` |
 | `scripts/` | 18 | `Test/UcmdScripts/*.ucmd` + `Runtime/Test/*.ucmd` (incl. `test_errors.ucmd` multi-error file) |
 | `negative/` | 40 | quirk-pinning probes (for-init bug, bare `{}`, missing `;`, `??=`, interp cases, …) |
-| `edge/` | 58 | hand-written positives/negatives: nested & multi-line interpolation, `{{` escapes, casts, generics, ternary chains, CRLF, tabs, Unicode identifiers, unterminated string/comment/interp, single `&`/`|`/`$`, do-while/switch/lambda/class/try rejects |
+| `edge/` | 67 | hand-written positives/negatives: nested & multi-line interpolation, `{{` escapes, casts, generics, ternary chains, CRLF, tabs, Unicode identifiers, unterminated string/comment/interp, single `&`/`|`/`$`, do-while/switch/lambda/class rejects; **degraded try-catch (2026-08)**: positives e30–e38 (was n20_try, flipped reject→accept by design) + rejects n22 (`try{}` without catch/finally) / n23 (`catch ()`) |
 
 ## Deliverables
 
@@ -299,3 +299,23 @@ TestHelper 的差分断言一并移除。理由：legacy 自身带 bug（本文"
 
 保留物：`TokenType.cs`（AST 的算符表示，非 legacy 遗物）；`corpus/`（dump 仪式的
 输入集）；本文与 `RELAXATIONS.md`（历史存档）。
+
+## 2026-08 更新：try-catch 降级支持（解析接受、语义降级）
+
+为减少 LLM 会话内"解析失败 → 改写 → 重跑"的往返，`tryStatement`/`throwStatement`
+加入语法（`TRY`/`CATCH`/`FINALLY`/`THROW` 关键字）：**只解析、不捕捉**。
+AstBuilder（harness 与包内两份）把 try 语句映射为其 try 块（普通 BlockStatement），
+catch/finally 子句与 throw 语句丢弃；包内副本对每处降级打
+`Debug.LogWarning`（harness 副本无 UnityEngine，保持无日志）。
+
+设计约束（详见 `UcmdParser.g4` 注释与 CSharpCompatibility.md 第 15 节）：
+
+- 与 C# 一致要求至少一个 catch 或 finally（`try{}` 仍拒绝，corpus n22）
+- `catch ()` 空括号仍拒绝（n23）；`catch {}` / `catch (T)` / `catch (T ex)` /
+  多 catch / 嵌套 / `finally` 均接受（e30–e38）
+- 裸 `throw;` 与 `throw expr;` 均接受并丢弃（`throw` 的表达式不求值）
+- 执行器、SafetyChecker、SteppableExecutor、T4/AST 零改动（无新 AST 节点）；
+  `try { break; }` 等控制流经普通块语义自然正确
+
+dump-diff：唯一翻转为 n20_try → e30_try（改名，reject→accept，按设计）；
+其余既有 corpus 零变化。`LlmHintChecker` 的 TRY_CATCH 提示规则移除。

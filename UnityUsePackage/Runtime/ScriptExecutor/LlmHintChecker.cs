@@ -67,12 +67,9 @@ namespace UnityUse.ScriptExecutor
                 "UCMD 脚本不支持 Lambda 表达式/箭头函数（包括 LINQ 的 x => x > 0 形式）",
                 "使用普通表达式或显式循环；LINQ 方法如需条件筛选请用 for/foreach 循环代替"
             ),
-            (
-                "TRY_CATCH",
-                new Regex(@"\b(try|catch|finally|throw)\b", RegexOptions.Compiled),
-                "UCMD 脚本不支持 try-catch/throw 异常处理",
-                "提前用 if 判断避免异常路径；错误会直接终止脚本并返回错误信息"
-            ),
+            // TRY_CATCH 规则已移除（2026-08）：try/catch/finally/throw 现在"解析接受 + 降级执行"——
+            // try 块按普通块执行，catch/finally/throw 被丢弃（解析时有 Debug.LogWarning 提示），
+            // 异常照常终止脚本。不再需要提示 AI 避免写 try-catch。
             (
                 "CSHARP_FUNCTION_DEF",
                 new Regex(@"\b(?:public|private|protected|internal|static)\s+[\w<>\[\],]+\s+\w+\s*\([^;{}]*\)\s*\{", RegexOptions.Compiled),

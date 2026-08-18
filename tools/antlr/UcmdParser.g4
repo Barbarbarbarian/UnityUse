@@ -127,6 +127,8 @@ statement
     | breakStatement                                                  # breakStmt
     | continueStatement                                               # continueStmt
     | returnStatement                                                 # returnStmt
+    | tryStatement                                                    # tryStmt
+    | throwStatement                                                  # throwStmt
     | { !IsObjectLiteralAhead() }? block                              # blockStmt
     | { !IsNonDottedTypeKeywordAhead() }? compoundAssignmentStatement # compoundAssignStmt
     | { !IsNonDottedTypeKeywordAhead() }? expressionStatement         # exprStmt
@@ -212,6 +214,26 @@ returnStatement
     : RETURN expression SEMI?                        # returnWithValue
     | { IsReturnBoundaryAhead() }? RETURN SEMI?      # returnBare
     ;
+
+// Degraded try-catch (2026-08): parsed so AI-written scripts containing
+// try-catch execute without a fix-and-retry round trip, but the AstBuilder
+// keeps ONLY the try block -- catch/finally clauses are validated for syntax
+// and then discarded. Exceptions are NOT caught at runtime: a failing try
+// body terminates the script exactly as if no try-catch had been written.
+// At least one catch or finally is required (as in C#), so 'try {}' alone
+// stays a parse error.
+tryStatement : TRY block (catchClause+ finallyClause? | finallyClause) ;
+
+catchClause
+    : CATCH LPAREN parameterTypeName IDENTIFIER? RPAREN block
+    | CATCH block
+    ;
+
+finallyClause : FINALLY block ;
+
+// Degraded throw (degradation partner of tryStatement): parsed and dropped
+// by the AstBuilder. Bare 'throw;' and 'throw expr;' are both accepted.
+throwStatement : THROW expression? SEMI? ;
 
 // Simple '=' is never seen here: it is always consumed inside the expression
 // (AssignmentExpression), matching legacy ParseExpressionOrAssignment.

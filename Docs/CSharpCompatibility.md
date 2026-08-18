@@ -15,7 +15,7 @@ Object.Destroy("ObjToBeDestroy");
 
 本文档记录 **在 UCMD 中合法、但移植到 C# 源码文件中执行时不合法或行为不同的情况**——即 C# 开发者把 UCMD 脚本当作 C# 代码时可能踩到的兼容性坑。
 
-> **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如 try-catch、变量遮蔽、安全限制等）属于 UCMD 语言本身的约束，详见 [ScriptLanguage.md](ScriptLanguage.md) 的"安全限制"与"语言特性"章节。
+> **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如变量遮蔽、安全限制等；try-catch 自 2026-08 起降级支持，见第 15 节）属于 UCMD 语言本身的约束，详见 [ScriptLanguage.md](ScriptLanguage.md) 的"安全限制"与"语言特性"章节。
 
 ## 1. 匿名对象实现差异（语法兼容，运行时有差异）
 
@@ -537,3 +537,27 @@ UCMD 支持 C# 风格插值字符串，包括格式说明符（`{x:F2}`）和对
    ```ucmd
    Debug.Log($"{{{x}}}");   // 输出 {值}}（C# 输出 {值}）
    ```
+
+## 15. try-catch 降级支持（语法兼容，语义降级，2026-08 起）
+
+LLM 生成的脚本经常带 try-catch 包裹可能失败的操作。为了让这类脚本**免改写直接执行**（省去"解析失败 → 改写 → 重跑"的会话往返），UCMD 自 2026-08 起接受 try/catch/finally/throw 语法，但**不实现任何异常捕捉语义**：
+
+- **`try` 块按普通块顺序执行**，效果等同于去掉 `try { }` 包装
+- **`catch` / `finally` 子句被整体丢弃**——其中的代码（包括恢复、回退、清理逻辑）永远不会执行
+- **`throw` 语句被丢弃**，执行继续到 try 体内的下一条语句（`throw expr;` 的表达式不求值，裸 `throw;` 直接消失）
+- **try 体内的运行时错误照常终止脚本**，错误信息照常返回——不会被 catch 捕捉
+
+```ucmd
+var x = 1;
+try { x = 2; } catch { x = 3; }   // C#: x = 2（无异常）；UCMD 降级: x = 2（catch 永不执行）
+
+var y = 1;
+try { throw; y = 2; } catch { y = 3; }
+// C#: y = 3（throw 被 catch 捕捉）；UCMD 降级: y = 2（throw 被丢弃，继续执行）
+```
+
+解析时每处 try-catch/throw 会输出一条 `[ScriptExecutor] ... degraded ...` 警告日志（可通过 `get_logs` 读取），使降级行为可观察。
+
+**语法边界与 C# 一致**：至少需要一个 `catch` 或 `finally`（`try { }` 单独出现仍是解析错误）；支持 `catch { }`、`catch (Exception)`、`catch (System.Exception ex)` 与多 catch 子句——但无论形式如何，子句内容都会被丢弃。`try`/`catch`/`finally`/`throw` 因此成为保留字，不能再作变量名。
+
+**什么时候仍应改写**：脚本依赖 catch 做错误恢复或 finally 做清理时，降级语义会产生与 C# 显著不同的结果——此时应改用 `if` 预检（如先 `File.Exists` 再读文件）。

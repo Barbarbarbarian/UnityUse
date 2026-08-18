@@ -40,10 +40,13 @@
 
 ## ANTLR 迁移后的关键行为（2026-07 起）
 
-- Editor 默认使用 ANTLR 解析器；`ScriptRunner.ParserImplementation` 可切回旧手写解析器
-  （Player 在 IL2CPP 验证完成前默认旧解析器）
+- ANTLR 是唯一解析前端（2026-08 起旧手写解析器已移除，无切换开关）
 - 已修复/放松：`for (i = 0; ...)` 表达式初始化、泛型多参/嵌套、`as` 泛型、
   匿名对象冒号分隔符、表达式可跨行
+- **try-catch/throw 降级支持（2026-08 起）**：`tryStatement`/`throwStatement` 规则
+  使 `try/catch/finally/throw` 可解析，但 AstBuilder 只保留 try 块——catch/finally/throw
+  被丢弃，异常照常终止脚本（详见 `UcmdParser.g4` 注释与
+  [CSharpCompatibility.md 第 15 节](CSharpCompatibility.md)）
 - 变量声明与表达式语句**总是**需要分号（仅 `using`/`break`/`continue`/`return` 可省略）
 - 函数声明返回类型仅允许单个 token（`void F()`/`int F()`/`MyType F()`）
 - 插值字符串：`{{` 转义为字面量 `{`（会切分文本段）；单个 `}` 即为字面量，无需 `}}`
