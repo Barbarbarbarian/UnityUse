@@ -36,6 +36,20 @@ namespace UnityUse.ScriptExecutor
             "System.Net.WebRequest",
             "System.Net.WebResponse",
             "System.Net.Dns",
+            // 线程/阻塞调用：UCMD 在编辑器主线程解释执行，任何阻塞调用都会冻结编辑器
+            // （协作式超时只在语句边界检查，卡在单次调用内部时永远不触发）
+            "System.Threading.Thread",
+            "System.Threading.Monitor",
+            "System.Threading.Mutex",
+            "System.Threading.Semaphore",
+            "System.Threading.SpinWait",
+            "System.Threading.WaitHandle",
+            "System.Threading.EventWaitHandle",
+            "System.Threading.AutoResetEvent",
+            "System.Threading.ManualResetEvent",
+            // Task 仅拦全限定名——短名 Task 与游戏项目常见的任务系统自有类冲突
+            //（如 GetComponent<Task>()），全限定名则必是 BCL 的 System.Threading.Tasks.Task
+            "System.Threading.Tasks.Task",
             // 进程操作
             "System.Diagnostics.Process",
             "System.Diagnostics.ProcessStartInfo",
@@ -51,8 +65,12 @@ namespace UnityUse.ScriptExecutor
         // 禁止类型的短名（最后一段）。禁止名单按"源码里写的全名"做文本匹配，
         // `using System.IO; new StreamReader(...)` 写短名时若只比全名会漏过——
         // 执行器经 using 解析出的就是这些类型，短名同样必须拒绝。
+        // 例外：System.Threading.Tasks.Task 不参与短名派生（短名 Task 常见于游戏项目的
+        // 任务系统自有类，误伤代价大于收益；全限定用法仍被拦截）。
         private static readonly HashSet<string> ForbiddenTypeShortNames = new HashSet<string>(
-            System.Linq.Enumerable.Select(ForbiddenTypes, n => n.Substring(n.LastIndexOf('.') + 1)),
+            System.Linq.Enumerable.Select(
+                System.Linq.Enumerable.Where(ForbiddenTypes, n => !n.EndsWith(".Task")),
+                n => n.Substring(n.LastIndexOf('.') + 1)),
             StringComparer.Ordinal);
 
         // 禁止的方法（不含目标类型，仅方法名）

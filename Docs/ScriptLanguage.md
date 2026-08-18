@@ -674,6 +674,7 @@ var composer = vc.GetCinemachineComponent<CinemachineComposer>();
 
 - **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
 - **网络操作**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`, `HttpWebRequest`, `HttpWebResponse`, `WebRequest`, `WebResponse`, `Dns`
+- **线程/阻塞调用**：`Thread`, `Monitor`, `Mutex`, `Semaphore`, `SpinWait`, `WaitHandle`, `EventWaitHandle`, `AutoResetEvent`, `ManualResetEvent`（短名/全名都拦）；`System.Threading.Tasks.Task` 仅拦全限定名（短名 `Task` 常是游戏项目任务系统的自有类）。UCMD 在编辑器主线程执行，阻塞调用会冻结编辑器且协作式超时无法触发——**等待请拆分多次 CLI 调用**（Bash `sleep`，期间编辑器照常运行、帧照常推进）
 - **进程操作**：`Process`, `ProcessStartInfo`
 - **反射操作**：`Assembly`, `MethodInfo`, `TypeInfo` 等（`GetField`/`GetProperty`/`SetValue`/`BindingFlags` 调用会在运行时被拦截，错误信息会给出替代写法）。**访问私有/序列化字段的正确方式**：
   ```ucmd

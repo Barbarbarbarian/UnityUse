@@ -80,6 +80,12 @@ namespace UnityUse.ScriptExecutor
                 "去掉修饰符即可：返回类型和参数类型都支持，如 int GetCount() { ... } 或 function GetPath(t) { return t.name; }"
             ),
             (
+                "THREADING_BLOCK",
+                new Regex(@"Thread\.Sleep\s*\(|SpinWait\.SpinUntil|Monitor\.Wait\s*\(|\.WaitOne\s*\(|Task\.Delay\s*\(|new\s+(?:System\.Threading\.)?(?:Mutex|Semaphore|AutoResetEvent|ManualResetEvent|EventWaitHandle)\b", RegexOptions.Compiled),
+                "UCMD 在编辑器主线程解释执行，Thread.Sleep 等阻塞调用会冻结整个编辑器（协作式超时在语句边界检查，卡在单次调用内部时无法触发，连日志都打不出）",
+                "等待请拆分多次调用：UnityUse execute_script a.ucmd; sleep 5; UnityUse execute_script b.ucmd —— Bash sleep 期间编辑器照常运行、帧照常推进，且每次 CLI 调用都会泵帧；等条件满足用 Agent 侧轮询（get_object / get_logs）"
+            ),
+            (
                 "GAMEOBJECT_FIND_INACTIVE",
                 new Regex(@"\bGameObject\.Find\s*\(", RegexOptions.Compiled),
                 "GameObject.Find 找不到 inactive（未激活）物体",
