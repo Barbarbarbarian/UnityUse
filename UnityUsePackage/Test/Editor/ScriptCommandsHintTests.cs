@@ -19,7 +19,18 @@ namespace UnityUse.Test.Editor {
 		// 本套测试的脚本都是故意写错的：a51e363 起失败会落 Debug.LogError（get_logs 可见），
 		// 不 Expect 会被 Unity 测试框架按未处理日志判失败
 		private static void ExpectFailureLog()
-			=> LogAssert.Expect(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
+		{
+			try
+			{
+				LogAssert.Expect(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
+			}
+			catch (System.InvalidOperationException)
+			{
+				// AntlrTestRunner（反射直跑）没有 UTF 执行上下文，LogAssert.Expect 访问
+				// LogScope.Current 时抛 "No log scope is available"（LogScope 是 internal，
+				// 无法提前探测）——此时跳过注册；真实 TestRunnerApi 运行仍然生效
+			}
+		}
 
 		private static string WriteTempScript(string name, string content)
 		{

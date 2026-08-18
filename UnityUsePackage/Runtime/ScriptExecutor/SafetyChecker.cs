@@ -30,6 +30,12 @@ namespace UnityUse.ScriptExecutor
             "System.Net.Sockets.Socket",
             "System.Net.Sockets.TcpClient",
             "System.Net.Sockets.UdpClient",
+            // 网络操作（agent 反馈补漏：HttpWebRequest/WebRequest 系列此前不在名单）
+            "System.Net.HttpWebRequest",
+            "System.Net.HttpWebResponse",
+            "System.Net.WebRequest",
+            "System.Net.WebResponse",
+            "System.Net.Dns",
             // 进程操作
             "System.Diagnostics.Process",
             "System.Diagnostics.ProcessStartInfo",
@@ -42,6 +48,13 @@ namespace UnityUse.ScriptExecutor
             "System.UIntPtr",
         };
 
+        // 禁止类型的短名（最后一段）。禁止名单按"源码里写的全名"做文本匹配，
+        // `using System.IO; new StreamReader(...)` 写短名时若只比全名会漏过——
+        // 执行器经 using 解析出的就是这些类型，短名同样必须拒绝。
+        private static readonly HashSet<string> ForbiddenTypeShortNames = new HashSet<string>(
+            System.Linq.Enumerable.Select(ForbiddenTypes, n => n.Substring(n.LastIndexOf('.') + 1)),
+            StringComparer.Ordinal);
+
         // 禁止的方法（不含目标类型，仅方法名）
         private static readonly HashSet<string> ForbiddenMethods = new HashSet<string>(StringComparer.Ordinal)
         {
@@ -52,8 +65,9 @@ namespace UnityUse.ScriptExecutor
             "SaveFilePanel",
             "OpenFilePanel",
             "OpenFolderPanel",
-            // 资源操作
-            "Resources.UnloadUnusedAssets",
+            // 资源操作（此前写成 "Resources.UnloadUnusedAssets"，方法名匹配是裸名，
+            // 带点的名字永远不会命中——等于没拦）
+            "UnloadUnusedAssets",
         };
 
         // 允许的类型白名单（这些类型的方法不受禁止列表限制）
@@ -293,7 +307,7 @@ namespace UnityUse.ScriptExecutor
 
         private void CheckIdentifier(string name, int line, int column)
         {
-            if (ForbiddenTypes.Contains(name))
+            if (ForbiddenTypes.Contains(name) || ForbiddenTypeShortNames.Contains(name))
             {
                 throw new ScriptSafetyException(line, column,
                     $"Access to type '{name}' is not allowed");
@@ -379,7 +393,7 @@ namespace UnityUse.ScriptExecutor
 
         private void CheckNewObject(NewObjectExpression newObj)
         {
-            if (ForbiddenTypes.Contains(newObj.TypeName))
+            if (ForbiddenTypes.Contains(newObj.TypeName) || ForbiddenTypeShortNames.Contains(newObj.TypeName))
             {
                 throw new ScriptSafetyException(newObj.Line, newObj.Column,
                     $"Cannot create instance of type '{newObj.TypeName}'");
@@ -391,7 +405,7 @@ namespace UnityUse.ScriptExecutor
 
         private void CheckCastTarget(CastExpression castExpr)
         {
-            if (ForbiddenTypes.Contains(castExpr.TypeName))
+            if (ForbiddenTypes.Contains(castExpr.TypeName) || ForbiddenTypeShortNames.Contains(castExpr.TypeName))
             {
                 throw new ScriptSafetyException(castExpr.Line, castExpr.Column,
                     $"Cannot cast to type '{castExpr.TypeName}'");

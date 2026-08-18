@@ -41,7 +41,7 @@ namespace UnityUse.ScriptExecutor
                 "REFLECTION_USAGE",
                 new Regex(@"GetType\s*\(\s*\)\s*\.\s*Get(Field|Property|Method)|BindingFlags|System\.Reflection|\.(SetValue|GetValue)\s*\(", RegexOptions.Compiled),
                 "UCMD 不支持反射（GetField/GetProperty/SetValue/BindingFlags 等）",
-                "访问私有/序列化字段请改用 PropUtils.GetProperty(obj, \"fieldName\") / PropUtils.SetProperty(obj, \"fieldName\", value)（Editor，支持 Undo）；只读查看用 DebugUtils.PrintFields(obj)"
+                "访问私有/序列化字段请改用 PropUtils.GetProperty(obj, \"fieldName\") / PropUtils.SetProperty(obj, \"fieldName\", value)（Editor，支持 Undo）；只读查看用 log(DebugUtils.Dump(obj))"
             ),
             (
                 "TMP_TEXT",

@@ -334,7 +334,7 @@ namespace UnityUse.ScriptExecutor
             {
                 return $"{methodName}: type '{typeName}' not found in any loaded assembly.\n" +
                        $"  Check spelling or compilation state.\n" +
-                       $"  Tip: use FindType(\"{typeName}\") to search all assemblies.";
+                       $"  Tip: use findType(\"{typeName}\") to search all assemblies.";
             }
 
             if (actualType.FullName != null && actualType.FullName.Contains("."))
@@ -346,7 +346,7 @@ namespace UnityUse.ScriptExecutor
 
             // Global-namespace type that should have been resolvable (defense against #1 regression)
             return $"{methodName}: unexpected resolution failure for global type '{typeName}'. This type has no namespace and should be resolvable.\n" +
-                   $"  Tip: try FindType(\"{typeName}\") and CanResolveType(\"{typeName}\") to diagnose.";
+                   $"  Tip: try findType(\"{typeName}\") and canResolveType(\"{typeName}\") to diagnose.";
         }
 
         /// <summary>

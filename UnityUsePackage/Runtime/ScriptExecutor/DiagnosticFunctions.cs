@@ -68,13 +68,13 @@ namespace UnityUse.ScriptExecutor
         {
             if (args == null || args.Length == 0)
             {
-                throw new ScriptRuntimeException("FindType requires a string argument: FindType(\"TypeName\")");
+                throw new ScriptRuntimeException("findType requires a string argument: findType(\"TypeName\")");
             }
 
             if (!(args[0] is string name) || string.IsNullOrEmpty(name))
             {
                 throw new ScriptRuntimeException(
-                    $"FindType: argument type error, expected string, got {args[0]?.GetType().Name ?? "null"}. Usage: FindType(\"TypeName\")");
+                    $"findType: argument type error, expected string, got {args[0]?.GetType().Name ?? "null"}. Usage: findType(\"TypeName\")");
             }
 
             var found = FindTypeInAssemblies(name);

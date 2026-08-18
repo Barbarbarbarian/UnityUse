@@ -56,7 +56,7 @@ namespace UnityUse.ScriptExecutor
                    "To access private/serialized fields, use: " +
                    "PropUtils.GetProperty(obj, \"fieldName\"), PropUtils.SetProperty(obj, \"fieldName\", value) " +
                    "(Editor, supports Undo and [SerializeField] private fields), " +
-                   "or DebugUtils.PrintFields(obj) for read-only inspection.";
+                   "or log(DebugUtils.Dump(obj)) for read-only inspection.";
         }
 
         /// <summary>若是反射调用则抛出带指引的异常，否则什么都不做。</summary>
