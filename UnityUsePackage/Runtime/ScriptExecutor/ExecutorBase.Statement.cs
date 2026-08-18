@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections.Generic;
 using UnityUse.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Models;
 
 namespace UnityUse.ScriptExecutor
 {
@@ -298,8 +300,14 @@ namespace UnityUse.ScriptExecutor
                 throw new ScriptRuntimeException(line, column, "Function call depth limit exceeded");
             }
 
-            // 保存进入前的 scope 深度，用于 finally 中完整恢复
-            int savedScopeDepth = _context.ScopeStack.Count;
+            // C# 语义：函数作用域挂在全局作用域之上，而不是调用者作用域之上——
+            // 调用链上的父子函数可以各自声明同名局部变量（agent 反馈：Main 调 Helper、
+            // 双方都有 for(var i...) 报 "already declared in an outer scope"）。
+            // 函数仍可读取全局（顶层）变量（与 ExecutorFunctionTests 的既有语义一致），
+            // 但看不到调用者的局部变量（本就无闭包）。
+            var savedCallerScopes = new List<VariableScope>();
+            while (_context.ScopeStack.Count > 1)
+                savedCallerScopes.Add(_context.ScopeStack.Pop());
 
             try
             {
@@ -310,7 +318,7 @@ namespace UnityUse.ScriptExecutor
                         $"Function '{func.Name}' expects {func.Parameters.Count} arguments, got {args.Length}");
                 }
 
-                // 进入新作用域
+                // 进入新作用域（此时栈为 [全局, 函数]）
                 _context.EnterScope();
 
                 // 绑定参数到局部变量
@@ -332,10 +340,12 @@ namespace UnityUse.ScriptExecutor
             }
             finally
             {
-                // 恢复 scope 深度：ExecuteBlock 内的 return 会泄漏 block scope，
-                // 逐个弹出直到恢复到进入前的深度
-                while (_context.ScopeStack.Count > savedScopeDepth)
+                // 弹出函数作用域及执行期间泄漏的 block scope（return 穿透 ExecuteBlock 时会泄漏），
+                // 再把调用者的作用域链按原顺序压回
+                while (_context.ScopeStack.Count > 1)
                     _context.ExitScope();
+                for (int i = savedCallerScopes.Count - 1; i >= 0; i--)
+                    _context.ScopeStack.Push(savedCallerScopes[i]);
                 _context.CallDepth--;
             }
         }

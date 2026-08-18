@@ -366,6 +366,45 @@ GetX(42);
             Assert.AreEqual(42, result);
         }
 
+        [Test]
+        public void Function_CallerAndCalleeCanShareLocalNames()
+        {
+            // agent 反馈 P1：调用链上的父子函数各声明同名局部变量（双方都有 total/i）曾报
+            // "Variable 'i' is already declared in an outer scope"。函数作用域现在挂在全局
+            // 作用域之上（隔离于调用者），同名局部变量互不冲突——与 C# 直觉一致。
+            var result = _testHelper.ExecuteScript(@"
+int Helper(n) {
+    var total = 0;
+    for (var i = 0; i < n; i++) { total = total + i; }
+    return total;
+}
+int Main2(n) {
+    var total = 0;
+    for (var i = 0; i < n; i++) { total = total + Helper(i); }
+    return total;
+}
+Main2(3);
+");
+            Assert.AreEqual(0 + 0 + 1, result);
+        }
+
+        [Test]
+        public void Function_CannotReadCallerLocals()
+        {
+            // 隔离语义的另一面：函数看不到调用者的局部变量（无动态作用域）。
+            // 读全局变量仍然合法（见 Function_CanReadOuterVariables）。
+            var ex = Assert.Throws<UnityUse.ScriptExecutor.ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(@"
+int Outer() {
+    var hidden = 7;
+    return ReadHidden();
+}
+int ReadHidden() { return hidden; }
+Outer();
+"));
+            StringAssert.Contains("hidden", ex!.Message);
+        }
+
         #endregion
 
         #region Multiple Functions Tests
