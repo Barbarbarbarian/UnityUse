@@ -116,14 +116,18 @@ namespace UnityUse.Editor.Commands
             // 看门狗意图：域重载导致回调丢失时，按 abort-marker 输出终态 marker
             var watchdogId = PendingActionQueue.Enqueue(KindScanTest, null, PendingActionQueue.PolicyAbortMarker, ScanTestsMarker);
 
-            try
+            // 等待编译沉降后再 RetrieveTestList：紧跟 refresh_assets 的扫描同样可能
+            // 读到旧程序集的测试树（无守卫的旧路径）。超时则尽最大努力照常扫描。
+            EditorCompileGate.RunWhenSettled(() =>
             {
-                foreach (var (unityMode, label) in modes)
+                try
                 {
-                    var capturedLabel = label;
-                    var api = CreateApi();
-                    api.RetrieveTestList(unityMode, testTree =>
+                    foreach (var (unityMode, label) in modes)
                     {
+                        var capturedLabel = label;
+                        var api = CreateApi();
+                        api.RetrieveTestList(unityMode, testTree =>
+                        {
                         ScanTestsResult partialResult;
                         try
                         {
@@ -154,19 +158,20 @@ namespace UnityUse.Editor.Commands
                             }
                         }
                     });
+                    }
                 }
-            }
-            catch (Exception ex)
-            {
-                PendingActionQueue.Complete(watchdogId);
-                return new ScanTestsStartedResult
+                catch (Exception ex)
                 {
-                    success = false,
-                    status = "error",
-                    timestamp = "",
-                    message = $"Failed to start test scan: {ex.Message}",
-                };
-            }
+                    // 启动失败也走 marker 终态（stub 可能已返回 started，Agent 靠 marker 拿结果）
+                    PendingActionQueue.Complete(watchdogId);
+                    var errJson = JsonConvert.SerializeObject(new ScanTestsResult
+                    {
+                        success = false,
+                        error = $"Failed to start test scan: {ex.Message}",
+                    });
+                    Debug.Log($"{LogPrefix} ===== {ScanTestsMarker}: {errJson} =====");
+                }
+            });
 
             var modeLabel = testMode == "both" ? "edit + play" : testMode;
             return new ScanTestsStartedResult
@@ -443,7 +448,37 @@ namespace UnityUse.Editor.Commands
                 groupNames = fixtureName != null ? new[] { $"^{Regex.Escape(fixtureName)}(\\..*)?$" } : null,
             };
 
-            return ExecuteTestRun(filter, intent.id);
+            // 等待编译/域重载沉降后再启动：紧跟 refresh_assets 的运行若在编译前置位
+            // 的同帧窗口里启动，会跑出旧程序集的用例（agent 反馈 28 例而非 32 例）。
+            // 意图保持挂起（返回 true）；沉降后 ExecuteTestRun 启动、RunFinished 时 Complete。
+            // 等待期间若域重载：started+abort-marker 恢复策略输出终态，Agent 重试即可。
+            var intentId = intent.id;
+            EditorCompileGate.RunWhenSettled(
+                () =>
+                {
+                    if (!ExecuteTestRun(filter, intentId))
+                    {
+                        PendingActionQueue.Complete(intentId);
+                    }
+                },
+                onTimeout: () =>
+                {
+                    var timeoutResult = new TestRunResultData
+                    {
+                        passed = 0,
+                        failed = 1,
+                        skipped = 0,
+                        total = 0,
+                        duration_ms = 0,
+                        failures = new List<TestFailureData>
+                        {
+                            new() { name = "<internal>", message = "Test run deferred: compilation did not settle within 120s", stack_trace = "" },
+                        },
+                    };
+                    Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {JsonConvert.SerializeObject(timeoutResult)} =====");
+                    PendingActionQueue.Complete(intentId);
+                });
+            return true;
         }
 
         /// <summary>实际启动测试运行。启动成功返回 true（挂起，RunFinished 回调 Complete）；启动异常输出错误 marker 并返回 false。</summary>
@@ -550,38 +585,67 @@ namespace UnityUse.Editor.Commands
             return data;
         }
 
+        /// <summary>失败明细 message 截断上限（超长截断而非丢弃整条）</summary>
+        private const int MaxFailureMessageChars = 2048;
+
+        /// <summary>失败明细 stack_trace 截断上限</summary>
+        private const int MaxFailureStackChars = 4096;
+
+        /// <summary>
+        /// 收集所有失败节点。NUnit 的 ResultState 形如 "Status[:Label]"——异常失败是
+        /// "Failed:Error"、夹具 SetUp/TearDown 失败是 "Failed:SetUp"/"Failed:TearDown"、
+        /// 中断是 "Failed:Cancelled"——必须按状态前缀判断；旧实现全等匹配四个字面量，
+        /// 导致这些失败计入了 failed 聚合计数、明细却收不进 failures（"failed>0 但
+        /// failures 空"的间歇性根源）。
+        /// 套件节点（如 fixture SetUp 失败）在自身失败且子树未收集到任何明细时也会被
+        /// 收集——只看叶子会丢夹具级失败；子测试已失败时不再收集父套件（防重复计数）。
+        /// Inconclusive 叶子一并附上（result_state 可区分），维持旧有行为但可识别。
+        /// </summary>
         private static List<TestFailureData> CollectFailures(ITestResultAdaptor node)
         {
             var failures = new List<TestFailureData>();
 
-            void Recurse(ITestResultAdaptor n)
+            bool Recurse(ITestResultAdaptor n)
             {
-                if (!n.HasChildren)
-                {
-                    // 叶子节点：检查是否失败
-                    if (string.Equals(n.ResultState, "Failed", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(n.ResultState, "Error", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(n.ResultState, "Inconclusive", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(n.ResultState, "Failure", StringComparison.OrdinalIgnoreCase))
-                    {
-                        failures.Add(new TestFailureData
-                        {
-                            name = n.FullName ?? n.Name,
-                            message = n.Message ?? "(no message)",
-                            stack_trace = n.StackTrace ?? "",
-                        });
-                    }
-                    return;
-                }
-
+                bool subtreeHasFailure = false;
                 foreach (var child in n.Children)
                 {
-                    Recurse(child);
+                    if (Recurse(child)) subtreeHasFailure = true;
                 }
+
+                var status = n.ResultState ?? "";
+                var colon = status.IndexOf(':');
+                if (colon >= 0) status = status.Substring(0, colon);
+
+                bool isFailure = string.Equals(status, "Failed", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(status, "Error", StringComparison.OrdinalIgnoreCase);
+                bool isInconclusive = string.Equals(status, "Inconclusive", StringComparison.OrdinalIgnoreCase);
+
+                bool collect = isFailure && (!subtreeHasFailure || !n.HasChildren)
+                               || (!n.HasChildren && isInconclusive);
+                if (collect)
+                {
+                    failures.Add(new TestFailureData
+                    {
+                        name = n.FullName ?? n.Name,
+                        result_state = n.ResultState ?? "",
+                        message = Truncate(n.Message ?? "(no message)", MaxFailureMessageChars),
+                        stack_trace = Truncate(n.StackTrace ?? "", MaxFailureStackChars),
+                    });
+                    return true;
+                }
+
+                return subtreeHasFailure;
             }
 
             Recurse(node);
             return failures;
+        }
+
+        private static string Truncate(string s, int maxChars)
+        {
+            if (s.Length <= maxChars) return s;
+            return s.Substring(0, maxChars) + $"…(truncated, {s.Length} chars total)";
         }
     }
 
@@ -696,6 +760,10 @@ namespace UnityUse.Editor.Commands
         public string name = "";
         public string message = "";
         public string stack_trace = "";
+
+        /// <summary>NUnit ResultState 原文（"Failed"、"Failed:Error"、"Failed:SetUp"、"Inconclusive" 等），
+        /// 供使用方区分断言失败 / 异常 / 夹具失败 / 未定。</summary>
+        public string result_state = "";
     }
 
     #endregion

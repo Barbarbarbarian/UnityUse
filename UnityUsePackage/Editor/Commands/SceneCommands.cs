@@ -39,7 +39,10 @@ namespace UnityUse.Editor.Commands
             // 紧接着的 LoadMainAssetAtPath 查到旧状态（外部新增/删除文件后"幽灵条目"问题的根因）。
             // ForceUpdate：忽略时间戳，强制重新导入（覆盖部分导入器对"未变化"的跳过优化）。
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-            // 兜底：即使 Refresh 未触发编译（无文件变化的边缘情况），显式请求一次脚本编译
+            // 兜底：即使 Refresh 未触发编译（无文件变化的边缘情况），显式请求一次脚本编译。
+            // 打标必须在请求之前：同一批 Tick 里后续的 run_tests/scan_test 意图靠它感知
+            // "编译已请求但 isCompiling 尚未置位"的同帧窗口（见 EditorCompileGate）
+            EditorCompileGate.MarkRequested();
             CompilationPipeline.RequestScriptCompilation();
             return false;
         }
