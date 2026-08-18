@@ -405,6 +405,27 @@ namespace UnityUse.Editor.Commands
                 };
             }
 
+            // 脏场景预检：UTF 的测试管线里有 SaveModiedSceneTask，会弹阻塞式
+            // "保存场景？"对话框（主循环冻结、管道超时、Agent 干等——真实踩坑两次）。
+            // UTF 没有关闭该对话框的公开开关，这里在入队前显式拒绝并给出指引，
+            // 不替用户决定保存/放弃。如需保存：execute_script 里调
+            // EditorSceneManager.SaveOpenScenes()（保存全部打开场景）。
+            var activeScene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene();
+            if (activeScene.isDirty)
+            {
+                return new RunTestsResult
+                {
+                    success = false,
+                    status = "error",
+                    timestamp = "",
+                    message = "Active scene '" + activeScene.name + "' has unsaved changes. Unity's test " +
+                              "runner would show a BLOCKING save dialog (freezes the editor until a human " +
+                              "answers; CLI calls time out). Save or discard the scene first, then retry. " +
+                              "To save deliberately: execute_script with " +
+                              "\"using UnityEditor.SceneManagement; EditorSceneManager.SaveOpenScenes();\"",
+                };
+            }
+
             var timestamp = DateTime.Now.ToString("o");
 
             // 只登记意图，真正的测试启动由 PendingActionQueue 异步执行（立即返回避免阻塞管道通信）
