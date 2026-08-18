@@ -25,17 +25,20 @@ namespace UnityUse.Runtime.Commands
 
         // 概率性 reminder：在成功响应里随机附一条提示，帮助 agent 发现内置能力。
         // 10% 触发概率，从池里随机选一条。NullValueHandling.Ignore 保证不触发时 _reminder=null 被丢弃。
+        // 文本统一以 "Random tip (unrelated to this result): " 开头——提醒与本次执行结果无关，
+        // 防止 LLM 把随机提示误当作对当前结果的诊断。
         private static readonly Random ReminderRng = new();
         private const double ReminderProbability = 0.1;
+        private const string ReminderPrefix = "Random tip (unrelated to this result): ";
         private static readonly string[] Reminders =
         {
-            "Tip: Before writing a new script, run list_addons (or check the addon list from pair) - reusing an existing addon is usually faster and more reliable than writing from scratch.",
-            "Tip: Set [SerializeField] private fields on Unity objects with PropUtils.SetProperty(obj, \"fieldName\", value) - direct field access won't work on private fields. PropUtils also supports Undo, enums, vectors, and reference types. See script_ref(section: \"builtin\").",
-            "Tip: Read/write private fields on any C# object (not just Unity objects) with DebugUtils - GetFieldValue/SetFieldValue/Dump are great for inspecting internal state. See script_ref(section: \"builtin\").",
-            "Tip: Parse JSON strings in scripts with parseJson(str) - returns Dictionary/List/primitives. Essential when addons take structured params (e.g. fields_json).",
-            "Tip: Don't leave useful scripts in Temp/ - move them to Assets/ or another persistent directory with @name/@description metadata to turn them into reusable, list_addons-discoverable addons. Temp/ is for one-off scripts only.",
-            "Tip: list_hierarchy and find_objects results include instance_id - use get_object(instance_id: ...) or find_references(instance_id: ...) for unambiguous references that never break on duplicate names. More reliable than paths.",
-            "Tip: refresh_assets() returns a timestamp - pass it to get_logs(since: \"<timestamp>\", level: \"error\") to see only the new compilation errors from your script, not the entire log history.",
+            "Before writing a new script, run list_addons (or check the addon list from pair) - reusing an existing addon is usually faster and more reliable than writing from scratch.",
+            "Set [SerializeField] private fields on Unity objects with PropUtils.SetProperty(obj, \"fieldName\", value) - direct field access won't work on private fields. PropUtils also supports Undo, enums, vectors, and reference types. See script_ref(section: \"builtin\").",
+            "Read/write private fields on any C# object (not just Unity objects) with DebugUtils - GetFieldValue/SetFieldValue/Dump are great for inspecting internal state. See script_ref(section: \"builtin\").",
+            "Parse JSON strings in scripts with parseJson(str) - returns Dictionary/List/primitives. Essential when addons take structured params (e.g. fields_json).",
+            "Don't leave useful scripts in Temp/ - move them to Assets/ or another persistent directory with @name/@description metadata to turn them into reusable, list_addons-discoverable addons. Temp/ is for one-off scripts only.",
+            "list_hierarchy and find_objects results include instance_id - use get_object(instance_id: ...) or find_references(instance_id: ...) for unambiguous references that never break on duplicate names. More reliable than paths.",
+            "refresh_assets() returns a timestamp - pass it to get_logs(since: \"<timestamp>\", level: \"error\") to see only the new compilation errors from your script, not the entire log history.",
         };
 
         public void RegisterCommand(string name, Func<string?, object> handler)
@@ -69,7 +72,7 @@ namespace UnityUse.Runtime.Commands
                 var response = CreateSuccessResponse(request.id, result);
                 // 10% 概率从池里随机选一条 reminder 附加（NullValueHandling.Ignore 保证不命中时 _reminder=null 被丢弃）
                 if (ReminderRng.NextDouble() < ReminderProbability)
-                    response["_reminder"] = Reminders[ReminderRng.Next(Reminders.Length)];
+                    response["_reminder"] = ReminderPrefix + Reminders[ReminderRng.Next(Reminders.Length)];
                 var responseJson = JsonConvert.SerializeObject(response, JsonSettings);
 
                 // 响应大小保护
