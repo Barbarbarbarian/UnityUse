@@ -428,6 +428,8 @@ cube.name = "NewName";
 renderer.material.color = Color.red;
 ```
 
+> **Prefab 实例提示**：编辑器非 Play 模式下，对 Unity 对象序列化字段的赋值（含 `PropUtils.SetProperty`）走 `SerializedObject`。若目标是场景中的 prefab 实例，写入会在 Console 输出一条 `[PropUtils] prefab override created/updated: '<属性>' on '<对象>' ...` 日志（可通过 `get_logs --filter` 读取），说明本次赋值使实例偏离 prefab 源（`created` = 新增偏离，`updated` = 该属性本已偏离）。注意：写回与源一致的值并**不会**自动移除 override（SerializedObject 的 Apply 不做该清理），需要还原时用 `PrefabUtility.RevertPrefabInstance`（或 Inspector 右键 Revert）；查询现有 override 用 `get_object` 的 `include_prefab_overrides`；整体应用到 prefab 用 `PrefabUtility.ApplyPrefabInstance`。
+
 ## 内置变量
 
 | 变量 | 类型 | 说明 |

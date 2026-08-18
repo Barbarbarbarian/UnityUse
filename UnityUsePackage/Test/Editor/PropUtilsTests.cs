@@ -1,9 +1,11 @@
 #if UNITY_EDITOR
+using System.Linq;
 using NUnit.Framework;
 using UnityUse.Editor;
 using UnityUse.ScriptExecutor;
 using UnityUse.Test;
 using UnityUse.Test.Dummies;
+using UnityEditor;
 using UnityEngine;
 
 namespace UnityUse.Test.Editor
@@ -471,6 +473,147 @@ namespace UnityUse.Test.Editor
             Assert.That(ex.Message, Does.Contain("PureCsharpClass"));
             // 候选签名中应能看到期望的参数类型（UnityEngine.Object），帮助用户理解为何不匹配
             Assert.That(ex.Message, Does.Contain("Object"));
+        }
+
+        #endregion
+
+        #region Prefab 实例 override 检测（赋值区分 prefab override）
+
+        private const string TempPrefabPath = "Assets/PropUtilsOverrideTest_tmp.prefab";
+
+        /// <summary>用独立的 SerializedObject 查询属性当前是否为 prefab override</summary>
+        private static bool IsPrefabOverride(UnityEngine.Object obj, string propertyPath)
+        {
+            using var so = new UnityEditor.SerializedObject(obj);
+            var prop = so.FindProperty(propertyPath);
+            return prop != null && prop.propertyPath == propertyPath && prop.prefabOverride;
+        }
+
+        [Test]
+        public void PropUtils_SetProperty_OnPrefabInstance_CreatesOverrideAndLogs()
+        {
+            var src = new GameObject("Src");
+            src.AddComponent<DummyMonoBehaviour>();
+            var logs = new System.Collections.Generic.List<string>();
+            void OnLog(string condition, string stackTrace, LogType type) => logs.Add(condition);
+            Application.logMessageReceived += OnLog;
+
+            GameObject instance = null;
+            try
+            {
+                var prefab = PrefabUtility.SaveAsPrefabAsset(src, TempPrefabPath);
+                instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                var instanceMono = instance.GetComponent<DummyMonoBehaviour>();
+
+                var result = PropUtils.SetProperty(instanceMono, "PublicField", "Overridden");
+
+                Assert.That(result, Is.True);
+                Assert.That(IsPrefabOverride(instanceMono, "PublicField"), Is.True,
+                    "对 prefab 实例写入后，属性应成为 override");
+                Assert.That(logs.Any(m => m.Contains("[PropUtils] prefab override created")), Is.True,
+                    "应输出 override 创建日志，实际日志: " + string.Join(" | ", logs));
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+                if (instance != null) Object.DestroyImmediate(instance);
+                Object.DestroyImmediate(src);
+                AssetDatabase.DeleteAsset(TempPrefabPath);
+            }
+        }
+
+        [Test]
+        public void PropUtils_SetProperty_OnPrefabInstance_SecondWrite_LogsUpdatedOverride()
+        {
+            var src = new GameObject("Src");
+            src.AddComponent<DummyMonoBehaviour>();
+            var logs = new System.Collections.Generic.List<string>();
+            void OnLog(string condition, string stackTrace, LogType type) => logs.Add(condition);
+            Application.logMessageReceived += OnLog;
+
+            GameObject instance = null;
+            try
+            {
+                var prefab = PrefabUtility.SaveAsPrefabAsset(src, TempPrefabPath);
+                instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                var instanceMono = instance.GetComponent<DummyMonoBehaviour>();
+
+                PropUtils.SetProperty(instanceMono, "PublicField", "Overridden");
+                Assert.That(IsPrefabOverride(instanceMono, "PublicField"), Is.True);
+                logs.Clear();
+
+                // 已是 override 的属性再次写入偏离值 → 应报告 updated 而非 created
+                var result = PropUtils.SetProperty(instanceMono, "PublicField", "OverriddenAgain");
+
+                Assert.That(result, Is.True);
+                Assert.That(IsPrefabOverride(instanceMono, "PublicField"), Is.True);
+                Assert.That(logs.Any(m => m.Contains("[PropUtils] prefab override updated")), Is.True,
+                    "二次写入应输出 override 更新日志，实际日志: " + string.Join(" | ", logs));
+                Assert.That(logs.Any(m => m.Contains("[PropUtils] prefab override created")), Is.False,
+                    "已存在的 override 再次写入不应报告 created，实际日志: " + string.Join(" | ", logs));
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+                if (instance != null) Object.DestroyImmediate(instance);
+                Object.DestroyImmediate(src);
+                AssetDatabase.DeleteAsset(TempPrefabPath);
+            }
+        }
+
+        [Test]
+        public void PropUtils_TrySetArrayElement_OnPrefabInstance_CreatesOverrideAndLogs()
+        {
+            var src = new GameObject("Src");
+            src.AddComponent<DummyMonoBehaviour>();
+            var logs = new System.Collections.Generic.List<string>();
+            void OnLog(string condition, string stackTrace, LogType type) => logs.Add(condition);
+            Application.logMessageReceived += OnLog;
+
+            GameObject instance = null;
+            try
+            {
+                var prefab = PrefabUtility.SaveAsPrefabAsset(src, TempPrefabPath);
+                instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                var instanceMono = instance.GetComponent<DummyMonoBehaviour>();
+
+                var result = PropUtils.TrySetArrayElement(instanceMono, "_stringListSerializeField", 0, "modified");
+
+                Assert.That(result, Is.True);
+                Assert.That(IsPrefabOverride(instanceMono, "_stringListSerializeField.Array.data[0]"), Is.True,
+                    "对 prefab 实例数组元素写入后，该元素应成为 override");
+                Assert.That(logs.Any(m => m.Contains("[PropUtils] prefab override created")), Is.True,
+                    "应输出 override 创建日志，实际日志: " + string.Join(" | ", logs));
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+                if (instance != null) Object.DestroyImmediate(instance);
+                Object.DestroyImmediate(src);
+                AssetDatabase.DeleteAsset(TempPrefabPath);
+            }
+        }
+
+        [Test]
+        public void PropUtils_SetProperty_OnPlainObject_NoPrefabOverrideLog()
+        {
+            var go = new GameObject("TestObject");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+            var logs = new System.Collections.Generic.List<string>();
+            void OnLog(string condition, string stackTrace, LogType type) => logs.Add(condition);
+            Application.logMessageReceived += OnLog;
+
+            try
+            {
+                Assert.That(PropUtils.SetProperty(mono, "PublicField", "NewValue"), Is.True);
+                Assert.That(logs.Any(m => m.Contains("[PropUtils] prefab override")), Is.False,
+                    "非 prefab 实例的普通写入不应输出 override 日志，实际日志: " + string.Join(" | ", logs));
+            }
+            finally
+            {
+                Application.logMessageReceived -= OnLog;
+                Object.DestroyImmediate(go);
+            }
         }
 
         #endregion

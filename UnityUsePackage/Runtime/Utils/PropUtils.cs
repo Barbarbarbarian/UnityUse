@@ -93,6 +93,11 @@ namespace UnityUse.Editor {
 				return false;
 			}
 
+			// prefab 实例：记录写入前的 override 状态，Apply 后对比并报告变化（见 ReportPrefabOverrideChange）
+			var partOfPrefabInstance = PrefabUtility.IsPartOfPrefabInstance(target);
+			var resolvedPath = property.propertyPath;
+			var wasOverride = partOfPrefabInstance && property.prefabOverride;
+
 			// Record 必须先于任何写入（包括 Generic 走 boxedValue 失败后的反射写路径），
 			// 否则 undo 快照到的是修改后的状态
 			Undo.RecordObject(target, $"Set {propertyPath}");
@@ -101,7 +106,9 @@ namespace UnityUse.Editor {
 				return false;
 			}
 
-			serializedObject.ApplyModifiedProperties();
+			var applied = serializedObject.ApplyModifiedProperties();
+			if (applied && partOfPrefabInstance)
+				ReportPrefabOverrideChange(target, resolvedPath, wasOverride);
 			return true;
 		}
 
@@ -226,16 +233,53 @@ namespace UnityUse.Editor {
 				if (property == null)
 					return false;
 
+				var partOfPrefabInstance = PrefabUtility.IsPartOfPrefabInstance(target);
+				var resolvedPath = property.propertyPath;
+				var wasOverride = partOfPrefabInstance && property.prefabOverride;
+
 				if (!SetPropertyValue(property, value, out _))
 					return false;
 
 				Undo.RecordObject(target, $"Set {elementPath}");
-				serializedObject.ApplyModifiedProperties();
+				var applied = serializedObject.ApplyModifiedProperties();
+				if (applied && partOfPrefabInstance)
+					ReportPrefabOverrideChange(target, resolvedPath, wasOverride);
 				return true;
 			}
 			catch
 			{
 				return false;
+			}
+		}
+
+		/// <summary>
+		/// 写入 prefab 实例属性后报告 override 状态（created / updated）。
+		/// 仅在值确有变化（ApplyModifiedProperties 返回 true）且目标属于 prefab 实例时调用；
+		/// 值未偏离源时不输出。注意 SerializedObject 的 Apply 不会移除已有 override
+		/// （即使写回与源一致的值），还原需走 PrefabUtility.Revert*。报告属非关键路径，
+		/// 失败不影响写入结果。
+		/// </summary>
+		private static void ReportPrefabOverrideChange(Object target, string propertyPath, bool wasOverride)
+		{
+			try
+			{
+				bool isOverride;
+				using (var serializedObject = new SerializedObject(target))
+				{
+					var property = serializedObject.FindProperty(propertyPath);
+					isOverride = property != null && property.propertyPath == propertyPath && property.prefabOverride;
+				}
+
+				if (!isOverride)
+					return;
+
+				var assetPath = PrefabUtility.GetPrefabAssetPathOfNearestInstanceRoot(target);
+				var verb = wasOverride ? "updated" : "created";
+				Debug.Log($"[PropUtils] prefab override {verb}: '{propertyPath}' on '{target.name}' ({target.GetType().Name}), source prefab: {assetPath}");
+			}
+			catch (System.Exception)
+			{
+				// 报告失败绝不影响写入
 			}
 		}
 
