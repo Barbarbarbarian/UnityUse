@@ -137,10 +137,16 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 _pipe = null;
                 State = ConnectionState.Disconnected;
 
+                // 能走到这里说明管道连接已成功（后台线程在应答），但命令没被处理——
+                // 命令处理要经过主线程分发，主循环不转 ping 就永远没有响应。
+                // 与"域重载"（管道直接消失）可区分，如实提示最可能的原因
                 return new ConnectResult
                 {
                     Success = false,
-                    Error = "Failed to communicate with Unity"
+                    Error = "Unity is not processing commands: the pipe is alive and accepts connections, " +
+                            "but the editor main loop is not pumping (modal dialog open in the editor? " +
+                            "heavy import? unfocused/throttled window?). " +
+                            "Focus the Unity window, dismiss any dialog, then retry."
                 };
             }
 

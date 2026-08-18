@@ -84,16 +84,15 @@ public abstract class UnityCommandBase : Command
                     return null;
                 }
 
-                Console.WriteLine("Previously connected Unity instance is no longer available.");
-                ConfigManager.ClearConnection();
-
-                // 没有任何实例在运行：走自动发现（会报 No local instances 引导 pair）
-                var autoPipe = TryAutoConnect(availablePipes);
-                if (autoPipe != null)
-                {
-                    pipeName = autoPipe.Name;
-                    isAutoConnect = true;
-                }
+                // 配对的实例暂时不可见：几乎总是域重载（编译/进出 Play）还没完成，或编辑器
+                // 失焦被节流暂停。保留配对（绝不静默改连别的项目，也绝不抹掉配对——
+                // 抹掉后即使编辑器恢复，后续命令也会退回自动发现流程）。
+                WriteError(
+                    $"Paired Unity instance '{config.Name}' is not responding. Likely causes:\n" +
+                    "  - domain reload in progress (compile / play-mode transition): retry in a few seconds\n" +
+                    "  - editor window unfocused and throttled: focus the editor once, then retry\n" +
+                    "  - project closed: verify the editor is open (pairing is kept; use 'pair' to switch)");
+                return null;
             }
         }
         else
@@ -127,16 +126,42 @@ public abstract class UnityCommandBase : Command
 
         if (pipeName == null) return null;
 
-        var connection = new ConnectionManager();
-        var connectResult = await connection.ConnectAsync(pipeName);
-        if (!connectResult.Success)
+        // 连接 + ping 验证，带限次重试：域重载窗口内管道可能"存在但握手被打断"
+        // （refresh_assets 触发重载后紧接的下一条命令最常见）。仅当配对管道仍存活时
+        // 才重试——存活说明编辑器在恢复中；消失则交给上面的宽限轮询/错误提示。
+        // 此前这里一次失败直接返回 null，绕过了 ExecuteWithConnectionAsync 的瞬态重试。
+        ConnectionManager? connection = null;
+        ConnectResult? connectResult = null;
+        for (var attempt = 0; ; attempt++)
         {
-            WriteError($"Connection failed: {connectResult.Error}");
-            connection.Dispose();
-            return null;
+            var candidate = new ConnectionManager();
+            var result = await candidate.ConnectAsync(pipeName);
+            if (result.Success)
+            {
+                connection = candidate;
+                connectResult = result;
+                break;
+            }
+
+            candidate.Dispose();
+
+            bool pipeStillExists;
+            using (var probe = new ConnectionManager())
+            {
+                pipeStillExists = probe.ScanPipes().Any(p => p.Name == pipeName);
+            }
+
+            if (attempt >= 2 || !pipeStillExists)
+            {
+                WriteError($"Connection failed: {result.Error}");
+                return null;
+            }
+
+            Console.Error.WriteLine($"(connection attempt {attempt + 1} failed during reload window; retrying...)");
+            await Task.Delay(3000);
         }
 
-        if (isAutoConnect)
+        if (isAutoConnect && connectResult != null)
             PrintConnectionInfo(connectResult);
 
         return connection;
@@ -174,6 +199,35 @@ public abstract class UnityCommandBase : Command
     }
 
     /// <summary>
+    /// 重试耗尽后的瞬态失败分类提示。管道仍存活（连接层由后台线程应答）而命令不被处理，
+    /// 是"主循环被堵"的指纹（模态弹窗/重度导入/失焦节流）——与域重载（管道消失）区分开，
+    /// 让 agent 知道该去检查编辑器窗口而不是干等重试。
+    /// </summary>
+    private static string FormatUnresponsiveError(Exception ex)
+    {
+        bool pipeAlive = false;
+        var config = ConfigManager.LoadConnection();
+        var pairedName = config != null && !config.IsTcp ? config.Name : null;
+        if (!string.IsNullOrEmpty(pairedName))
+        {
+            try
+            {
+                using var probe = new ConnectionManager();
+                pipeAlive = probe.ScanPipes().Any(p => p.Name == pairedName);
+            }
+            catch { /* 探测失败不影响提示 */ }
+        }
+
+        var state = pipeAlive
+            ? "the pipe is alive but Unity is not processing commands (main loop blocked — " +
+              "likely a modal dialog in the editor, a heavy import, or an unfocused/throttled window)"
+            : "the Unity listener is gone (domain reload in progress, or the project was closed)";
+
+        return $"Unity is not responding ({ex.GetType().Name}: {ex.Message}). Based on pipe state, {state}.\n" +
+               "If a dialog is open: focus the Unity window, dismiss it, then retry. Pairing is kept.";
+    }
+
+    /// <summary>
     /// Execute a command that requires connection (with return value).
     /// 域重载（编译/进出 Play）会让管道短暂断开，紧接其后的首次调用常以
     /// OperationCanceledException/IOException 失败——这里自动重试一次。
@@ -197,6 +251,12 @@ public abstract class UnityCommandBase : Command
                 Console.Error.WriteLine($"(transient pipe error: {ex.GetType().Name}; waiting for Unity to recover and retrying once...)");
                 await Task.Delay(3000);
                 continue;
+            }
+            catch (Exception ex) when (IsTransientPipeError(ex))
+            {
+                // 重试后仍失败：按管道存活状态分类提示（模态弹窗 vs 域重载）
+                WriteError(FormatUnresponsiveError(ex));
+                return default;
             }
             finally
             {
@@ -230,6 +290,13 @@ public abstract class UnityCommandBase : Command
                 Console.Error.WriteLine($"(transient pipe error: {ex.GetType().Name}; waiting for Unity to recover and retrying once...)");
                 await Task.Delay(3000);
                 continue;
+            }
+            catch (Exception ex) when (IsTransientPipeError(ex))
+            {
+                // 重试后仍失败：按管道存活状态分类提示（模态弹窗 vs 域重载）
+                WriteError(FormatUnresponsiveError(ex));
+                Environment.Exit(1);
+                return;
             }
             catch (Exception ex)
             {
@@ -390,7 +457,7 @@ public abstract class UnityCommandBase : Command
                 {
                     flags[flagName] = "true";
                 }
-                else if (i + 1 < args.Length && !args[i + 1].StartsWith("-"))
+                else if (i + 1 < args.Length && IsArgValue(args[i + 1]))
                 {
                     flags[flagName] = args[++i];
                 }
@@ -400,7 +467,7 @@ public abstract class UnityCommandBase : Command
                     return null;
                 }
             }
-            else if (arg.StartsWith("-") && arg.Length > 1)
+            else if (arg.StartsWith("-") && arg.Length > 1 && !IsNumber(arg))
             {
                 if (!knownFlags.Contains(arg))
                 {
@@ -412,7 +479,7 @@ public abstract class UnityCommandBase : Command
                 {
                     flags[arg] = "true";
                 }
-                else if (i + 1 < args.Length && !args[i + 1].StartsWith("-"))
+                else if (i + 1 < args.Length && IsArgValue(args[i + 1]))
                 {
                     flags[arg] = args[++i];
                 }
@@ -424,12 +491,21 @@ public abstract class UnityCommandBase : Command
             }
             else
             {
+                // 含裸负数（如 get_object -14568）：负的 InstanceId 常见，此前被当成
+                // 未知选项拒绝（agent 反馈）。纯数字 token 一律按位置参数处理
                 positionals.Add(arg);
             }
         }
 
         return flags;
     }
+
+    /// <summary>纯（含负号的）整数 token，如 "-14568" / "12345"。</summary>
+    private static bool IsNumber(string s) => s.Length > 1 && s[0] == '-' && int.TryParse(s, out _)
+                                              || int.TryParse(s, out _);
+
+    /// <summary>选项的空格形式取值是否合法：非 "-" 开头，或负数（如 --id -14568）。</summary>
+    private static bool IsArgValue(string s) => !s.StartsWith("-") || IsNumber(s);
 
     protected static string? GetFlag(Dictionary<string, string> flags, params string[] names)
     {

@@ -67,6 +67,14 @@ Examples:
 
         assetPath = GetFlag(flags, "--asset", "--asset_path");
 
+        // 位置参数是纯数字（含负号）时视为 InstanceId：get_object -14568 等价于 --id=-14568
+        // （负 InstanceId 是 Unity 场景对象的常态；此前裸负数被解析成未知选项）
+        if (instanceId == null && assetPath == null && path != null && int.TryParse(path, out var pid))
+        {
+            instanceId = pid;
+            path = null;
+        }
+
         ExecuteAsync(path, instanceId, assetPath, includePrefabInfo, includePrefabOverrides).Wait();
     }
 
