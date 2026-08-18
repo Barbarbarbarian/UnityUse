@@ -211,6 +211,14 @@ namespace UnityUse.Editor
                 return;
             }
 
+            // 存在但已停止的服务器（监听任务死亡/异常退出）先彻底停掉再替换——
+            // 否则旧任务的残留实例与新服务器会争抢同一管道名（单实例上限）
+            if (_pipeServer != null)
+            {
+                try { _pipeServer.Stop(); } catch { }
+                _pipeServer = null;
+            }
+
             _pipeServer = new NamedPipeServer(PipeName);
 
             // 订阅事件

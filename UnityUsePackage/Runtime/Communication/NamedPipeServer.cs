@@ -118,41 +118,64 @@ namespace UnityUse.Runtime.Communication
 
         private async Task ListenForConnectionsAsync(CancellationToken cancellationToken)
         {
-            while (!cancellationToken.IsCancellationRequested && _isRunning)
+            try
             {
-                try
+                while (!cancellationToken.IsCancellationRequested && _isRunning)
                 {
-                    lock (_pipeLock)
+                    try
                     {
-                        try { _pipeStream?.Dispose(); } catch { }
-                        _pipeStream = new NamedPipeServerStream(
-                            PipeName, PipeDirection.InOut, 1,
-                            PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-                        SetHandleNonInheritable(_pipeStream);
+                        lock (_pipeLock)
+                        {
+                            // Stop() 可能在本循环等待锁的间隙完成——此时绝不能再绑定新的
+                            // 管道实例（maxNumberOfServerInstances=1，泄漏的实例会让新域的
+                            // 服务器持续报 "All pipe instances are busy" 直到 GC 兜底）
+                            if (!_isRunning) return;
+
+                            try { _pipeStream?.Dispose(); } catch { }
+                            _pipeStream = new NamedPipeServerStream(
+                                PipeName, PipeDirection.InOut, 1,
+                                PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                            SetHandleNonInheritable(_pipeStream);
+                        }
+
+                        if (VerboseLogging)
+                            LogDebug($"{LogPrefix} Waiting for connection on {PipeName}");
+
+                        await _pipeStream.WaitForConnectionAsync(cancellationToken);
+
+                        if (VerboseLogging)
+                            LogDebug($"{LogPrefix} Client connected");
+                        RuntimeThreadDispatcher.Dispatch(() => OnConnected?.Invoke());
+
+                        await ReadMessagesAsync(cancellationToken);
                     }
-
-                    if (VerboseLogging)
-                        LogDebug($"{LogPrefix} Waiting for connection on {PipeName}");
-
-                    await _pipeStream.WaitForConnectionAsync(cancellationToken);
-
-                    if (VerboseLogging)
-                        LogDebug($"{LogPrefix} Client connected");
-                    RuntimeThreadDispatcher.Dispatch(() => OnConnected?.Invoke());
-
-                    await ReadMessagesAsync(cancellationToken);
+                    catch (OperationCanceledException)
+                    {
+                        // 刚创建、还没等到连接的实例必须在这里释放，否则管道名被占住
+                        lock (_pipeLock) { try { _pipeStream?.Dispose(); } catch { } _pipeStream = null; }
+                        return;
+                    }
+                    catch (IOException)
+                    {
+                        lock (_pipeLock) { try { _pipeStream?.Dispose(); } catch { } _pipeStream = null; }
+                        await Task.Delay(3000, cancellationToken);
+                    }
+                    catch (Exception ex)
+                    {
+                        LogError($"{LogPrefix} Connection error: {ex.Message}");
+                        lock (_pipeLock) { try { _pipeStream?.Dispose(); } catch { } _pipeStream = null; }
+                        await Task.Delay(1000, cancellationToken);
+                    }
                 }
-                catch (OperationCanceledException) { break; }
-                catch (IOException)
+            }
+            finally
+            {
+                // 监听任务退出而 Stop() 未被调用（意外死亡）时纠正状态位，
+                // 让 IsRunning 如实反映——否则 Start() 的运行守卫会永远拒绝重启
+                if (_isRunning)
                 {
-                    lock (_pipeLock) { try { _pipeStream?.Dispose(); } catch { } _pipeStream = null; }
-                    await Task.Delay(3000, cancellationToken);
-                }
-                catch (Exception ex)
-                {
-                    LogError($"{LogPrefix} Connection error: {ex.Message}");
-                    lock (_pipeLock) { try { _pipeStream?.Dispose(); } catch { } _pipeStream = null; }
-                    await Task.Delay(1000, cancellationToken);
+                    _isRunning = false;
+                    LogError($"{LogPrefix} Listen task exited unexpectedly; server marked stopped (watchdog will restart)");
                 }
             }
         }
