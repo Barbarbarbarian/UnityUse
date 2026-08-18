@@ -33,7 +33,7 @@ UCMD 脚本语言的核心设计理念为：
 ### 限制
 
 - **无类定义**：不支持自定义类、结构体、接口
-- **无词法闭包**：变量按名字在调用时解析（扁平作用域），函数在作用域内调用时能读到当时存在的外层变量，但没有 C# 那种捕获语义（详见[函数定义](#函数定义)）
+- **无闭包**：函数只能访问自己的参数、局部变量和全局（顶层）变量，看不到调用者的局部变量——因此调用链上的父子函数可以放心使用同名局部变量（与 C# 直觉一致）
 - **无异常处理**：不支持 try-catch-finally
 - **有限的类型声明**：支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）和显式类型名，不支持泛型变量类型声明（如 `List<string>` 作为变量类型）与数组类型声明（`int[] a`）
 
@@ -415,7 +415,7 @@ var a = CreateCube("A", 0, 1, 0);
 **限制：**
 - 函数声明不能带访问修饰符（`public`/`private`/`static` 等直接报语法错误）；返回类型与参数类型标注则是支持的
 - 函数体内也可以定义函数（会注册为全局函数，但注册发生在外层函数**执行时**——外层未执行前不可调用，因此推荐一律顶层定义）
-- 变量按名字在调用时解析（扁平作用域）：内层函数在作用域内调用时能读到外层函数的局部变量；但这不是 C# 的词法闭包捕获——在顶层调用时外层局部变量已不存在
+- 函数作用域是隔离的：只能访问自己的参数/局部变量与全局（顶层）变量，看不到调用者的局部变量；调用链上的父子函数各自声明同名局部变量（如各写 `for (var i ...)`)完全合法
 - 不支持 `yield`、异步、`out`/`ref` 参数
 
 与 C# 的差异详见 [CSharpCompatibility.md 第 14 节](CSharpCompatibility.md)。
@@ -673,17 +673,22 @@ var composer = vc.GetCinemachineComponent<CinemachineComposer>();
 出于安全考虑，以下操作被禁止：
 
 - **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
-- **网络操作**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
+- **网络操作**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`, `HttpWebRequest`, `HttpWebResponse`, `WebRequest`, `WebResponse`, `Dns`
 - **进程操作**：`Process`, `ProcessStartInfo`
 - **反射操作**：`Assembly`, `MethodInfo`, `TypeInfo` 等（`GetField`/`GetProperty`/`SetValue`/`BindingFlags` 调用会在运行时被拦截，错误信息会给出替代写法）。**访问私有/序列化字段的正确方式**：
   ```ucmd
   PropUtils.SetProperty(light, "m_Intensity", 5);  // Editor，支持 Undo 和 [SerializeField] 私有字段
   var v = PropUtils.GetProperty(light, "m_Intensity");
-  DebugUtils.Dump(light);                           // 只读查看任意对象的字段/属性/方法
+  log(DebugUtils.Dump(light));                     // 只读查看任意对象的字段/属性/方法
   ```
 - **不安全类型**：`IntPtr`, `UIntPtr`
 - **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
-- **资源操作**：`Resources.UnloadUnusedAssets`
+- **资源操作**：`UnloadUnusedAssets`
+
+> **拦截边界（如实声明）**：类型拦截基于**源码里写出的类型名**（全名或短名，短名 2026-08 起同样拦截）。
+> 它不是符号级的——`File.OpenRead(...)` 返回的流对象上再调用实例方法（如 `stream.Read(...)`）不在
+> 类型名单的覆盖范围内。因此该沙箱面向"防误操作"，**不是对抗恶意脚本的安全边界**；
+> 不要对不可信来源的 UCMD 脚本直接执行。
 
 ### 文件系统只读白名单
 
@@ -750,7 +755,7 @@ var y = 1;
 | **switch 语句** | `Variable 'switch' is not declared` | 用 `if` / `else if` / `else` 链 |
 | **lock 语句** | `Variable 'lock' is not declared` | UCMD 单线程执行，无需同步锁 |
 | **嵌套函数（局部函数）** | 能解析也能执行（外层函数执行后注册为全局函数），但注册时机依赖外层调用，容易误判 | 推荐一律提取为顶层函数 |
-| **闭包** | 作用域内调用能按名字读到外层变量，但没有词法捕获——顶层调用时外层局部变量已不存在 | 明确用参数传递所需数据，不依赖隐式外层变量 |
+| **访问调用者的局部变量** | 函数作用域隔离：只能读自己的参数/局部量与全局（顶层）变量，调用链父子函数同名局部变量互不冲突 | 需要的数据通过参数传入、结果用返回值带出 |
 | **数组类型声明**（`int[] a = ...`、`string[] names = ...`） | `Unexpected token: '['`（报错落在 `[` 上，容易误读为"数组字面量不支持"——`new int[]{...}` 本身是支持的） | 声明用 `var a = new int[]{...}` |
 | **is 运算符（含模式匹配）** | `is` 不被识别 | 用 `GetType()` + 字符串比较，或 `as` + null 检查 |
 | **位运算符 `& \| ^ ~ << >>`**（含枚举位或 `A \| B`） | 单 `\|`/`&` 落入 UNKNOWN，报 `Unexpected token` | 枚举位或改用整型相加（`(int)A + (int)B` 后 `Enum.ToObject`），或脚本里不用位运算改条件分支 |
