@@ -421,6 +421,30 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitVarDeclaration([NotNull] UcmdParser.VarDeclarationContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.declaredVarType"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterDeclaredVarType([NotNull] UcmdParser.DeclaredVarTypeContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.declaredVarType"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitDeclaredVarType([NotNull] UcmdParser.DeclaredVarTypeContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.dottedTypeWithSuffix"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterDottedTypeWithSuffix([NotNull] UcmdParser.DottedTypeWithSuffixContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.dottedTypeWithSuffix"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitDottedTypeWithSuffix([NotNull] UcmdParser.DottedTypeWithSuffixContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.varTypeKeyword"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>

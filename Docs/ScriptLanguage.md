@@ -35,7 +35,7 @@ UCMD 脚本语言的核心设计理念为：
 - **无类定义**：不支持自定义类、结构体、接口
 - **无闭包**：函数只能访问自己的参数、局部变量和全局（顶层）变量，看不到调用者的局部变量——因此调用链上的父子函数可以放心使用同名局部变量（与 C# 直觉一致）
 - **异常处理降级（无真实捕捉）**：`try`/`catch`/`finally`/`throw` **可解析、可执行**，但语义降级——`try` 块按普通块顺序执行，`catch`/`finally` 子句与 `throw` 语句被丢弃（解析时有 `[ScriptExecutor] ... degraded` 警告日志）。try 体内的运行时错误**照常终止脚本**（不会被捕捉）。目的是让 LLM 生成的含 try-catch 脚本免改写直接执行；需要错误恢复时仍应写 `if` 预检
-- **有限的类型声明**：支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）和显式类型名，不支持泛型变量类型声明（如 `List<string>` 作为变量类型）与数组类型声明（`int[] a`）
+- **类型声明（2026-08 扩展）**：支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）、显式类型名，以及**泛型变量声明**（`List<int> l = ...`、`Dictionary<string, int> d`）与**数组类型声明**（`int[] a`、`System.String[] s`，含 `is`/`as` 的 `T[]` 后缀）
 
 ### Non-goals（不做的事情）
 
@@ -170,7 +170,7 @@ foreach (var name in names) {
 }
 ```
 
-> ⚠️ **不支持数组类型声明**：`int[] a = ...`、`string[] names = ...` 直接是语法错误（报错落在类型名后的 `[` 上，容易误读为"数组字面量不支持"）。声明数组一律用 `var a = new int[]{...}`。
+> ✅ **数组类型声明已支持（2026-08）**：`int[] a = new int[]{1,2};`、`string[] names;`（无初始化器为 null）、`System.String[] dotted` 均可。`new T[]{...}` 现在产出强类型 `T[]`（此前为 `object[]`），`Split(new char[]{','})` 等需要具体类型数组的 API 直接可用。
 
 ### 匿名对象
 
@@ -768,13 +768,13 @@ var y = 1;
 | **lock 语句** | `Variable 'lock' is not declared` | UCMD 单线程执行，无需同步锁 |
 | **嵌套函数（局部函数）** | 能解析也能执行（外层函数执行后注册为全局函数），但注册时机依赖外层调用，容易误判 | 推荐一律提取为顶层函数 |
 | **访问调用者的局部变量** | 函数作用域隔离：只能读自己的参数/局部量与全局（顶层）变量，调用链父子函数同名局部变量互不冲突 | 需要的数据通过参数传入、结果用返回值带出 |
-| **数组类型声明**（`int[] a = ...`、`string[] names = ...`） | `Unexpected token: '['`（报错落在 `[` 上，容易误读为"数组字面量不支持"——`new int[]{...}` 本身是支持的） | 声明用 `var a = new int[]{...}` |
+| **数组类型声明** | **已支持（2026-08）**：`int[]`、`System.String[]`（含 is/as 的 `T[]` 后缀） | — |
 | **is 运算符（不带变量绑定）** | **已支持（2026-08）**：`obj is T` 返回 bool（`null is T` 为 false）。带绑定的模式匹配（`obj is T x`）仍不支持 | 模式匹配用 `var t = obj as T; if (t != null) ...` |
 | **位运算符 `& \| ^ ~ << >>`**（含枚举位或 `A \| B`） | 单 `\|`/`&` 落入 UNKNOWN，报 `Unexpected token` | 枚举位或改用整型相加（`(int)A + (int)B` 后 `Enum.ToObject`），或脚本里不用位运算改条件分支 |
 | **typeof 运算符** | 明确报错 `typeof(T) is not supported in UCMD...` | 用泛型重载（`GetComponent<T>()`、`LoadAssetAtPath<T>()`），或类型诊断函数 `findType("X")` |
 | **对象 / 集合初始化器**（`new T { X = 1 }`、`new List<int> { 1, 2 }`） | `Unexpected token` | 先 `new` 再赋属性 / 逐个 `Add()` |
 | **命名参数**（`Foo(arg: 1)`） | `Unexpected token: ':'` | 按位置传参 |
-| **点分 / 泛型类型声明**（`UnityEngine.UI.Button b`、`List<int> l`） | `Unexpected token` | 用 `var`、短名 + `using`，或 `(T)null` |
+| **点分 / 泛型类型声明** | **已支持（2026-08）**：`List<int> l`、`Dictionary<string, int> d`、点分名（`UnityEngine.UI.Button b`，含泛型/数组后缀） | — |
 | **default 运算符** | **已支持（2026-08）**：`default(T)` 返回类型默认值（值类型零值 / 引用 null）。`default` 字面量（不带括号的 C# 7 形式）仍不支持 | 裸 `default` 写 `default(T)` |
 | **delegate / event** | 被当变量名 | 不支持自定义委托/事件 |
 | **yield** | 被当变量名 | 用 `List` 收集结果后返回 |

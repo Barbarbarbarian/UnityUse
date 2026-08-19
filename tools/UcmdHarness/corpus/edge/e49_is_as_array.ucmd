@@ -1,0 +1,5 @@
+var a = new char[]{','};
+var isChar = a is char[];
+var notStr = a is string[];
+var s = a as object[];
+isChar;

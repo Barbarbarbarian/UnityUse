@@ -91,6 +91,49 @@ options { tokenVocab = UcmdLexer ; }
         return false;
     }
 
+    // varDeclaration 的类型形态守卫（2026-08 类型保真批次）：
+    //  1) VAR / builtinType（含 int[] 等数组后缀形态）——原有 varTypeKeyword 语义；
+    //  2) IDENTIFIER '[' ']' IDENTIFIER —— 数组类型声明（Foo[] arr）；
+    //  3) IDENTIFIER '<' ...平衡的 '>'... '>' 后跟 IDENTIFIER —— 泛型变量声明（List<int> l）。
+    // 形态 2/3 必须与比较表达式（a < b、x[y]）区分——条件里的方括号/尖括号后不会紧跟
+    // IDENTIFIER-as-declarator + '='/';'。普通 IDENTIFIER IDENTIFIER 走原有 explicitTypeDeclaration。
+    private bool IsVarDeclTypeAhead()
+    {
+        int la = TokenStream.LA(1);
+        if (la == VAR) return true;
+        if (la == INT || la == FLOAT || la == STRING_KW || la == BOOL) return true;
+        if (la != IDENTIFIER) return false;
+
+        // 跳过点分前缀（System.String[] 的 .String 段）：定位末段之后的 token 位置 k
+        int k = 2;
+        while (TokenStream.LA(k) == DOT && TokenStream.LA(k + 1) == IDENTIFIER)
+            k += 2;
+
+        // 数组声明：TYPE '[' ']' IDENTIFIER
+        if (TokenStream.LA(k) == LBRACKET && TokenStream.LA(k + 1) == RBRACKET &&
+            TokenStream.LA(k + 2) == IDENTIFIER) return true;
+
+        // 泛型声明：TYPE '<' 平衡扫描 '>'，其后必须是 IDENTIFIER（声明符）
+        if (TokenStream.LA(k) == LESS)
+        {
+            int depth = 0;
+            for (int j = k; j < k + 200; j++)
+            {
+                int t = TokenStream.LA(j);
+                if (t == TokenConstants.EOF) return false;
+                if (t == LESS) depth++;
+                else if (t == GREATER)
+                {
+                    depth--;
+                    if (depth == 0)
+                        return TokenStream.LA(j + 1) == IDENTIFIER;
+                }
+                else if (depth == 0) return false; // 尖括号外出现其他 token——是表达式不是类型
+            }
+        }
+        return false;
+    }
+
     // Legacy ParseReturnStatement: a value expression is parsed whenever the
     // next token is not ';', '}' or EOF.
     private bool IsReturnBoundaryAhead()
@@ -117,7 +160,7 @@ program : statement* EOF ;
 
 statement
     : { IsFunctionDeclarationAhead() }? functionDeclaration           # funcDeclStatement
-    | varDeclaration                                                  # varDeclStatement
+    | { IsVarDeclTypeAhead() }? varDeclaration                        # varDeclStatement
     | { IsExplicitTypeDeclarationAhead() }? explicitTypeDeclaration             # explicitVarDeclStatement
     | usingStatement                                                  # usingStmt
     | ifStatement                                                     # ifStmt
@@ -161,7 +204,11 @@ genericParamArg : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs?
 
 builtinType : INT | FLOAT | STRING_KW | BOOL ;
 
-varDeclaration : varTypeKeyword varDeclarator (COMMA varDeclarator)* SEMI ;
+varDeclaration : declaredVarType varDeclarator (COMMA varDeclarator)* SEMI ;
+// 类型保真（2026-08）：builtinType 数组形态（int[]）+ 原有 VAR/builtinType + 点分类型的
+// 泛型/数组后缀形态（List<int>、Foo[]、System.String[]）。谓词 IsVarDeclTypeAhead 守卫。
+declaredVarType : builtinType (LBRACKET RBRACKET)? | VAR | dottedTypeWithSuffix ;
+dottedTypeWithSuffix : dottedIdentifier genericParamArgs? (LBRACKET RBRACKET)? ;
 varTypeKeyword : VAR | builtinType ;
 varDeclarator : IDENTIFIER (EQUAL expression)? ;
 
@@ -262,13 +309,13 @@ andExpression : isExpression (AMP_AMP isExpression)* ;
 // Pattern-matching forms with variable binding ('expr is T x') are NOT supported.
 isExpression : asExpression (IS isTypeName)* ;
 
-isTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? ;
+isTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? (LBRACKET RBRACKET)? ;
 
 asExpression : equalityExpression (AS asTypeName)* ;
 
 // RELAXED (phase 2): generic type arguments allowed in 'as' (legacy quirk 15:
 // 'as' bound looser than '<', so 'obj as List<int>' was a parse error).
-asTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? ;
+asTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? (LBRACKET RBRACKET)? ;
 
 equalityExpression
     : comparisonExpression ((EQUAL_EQUAL | BANG_EQUAL) comparisonExpression)*

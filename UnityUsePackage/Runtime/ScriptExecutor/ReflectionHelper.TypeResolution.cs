@@ -288,6 +288,24 @@ namespace UnityUse.ScriptExecutor
         {
             if (string.IsNullOrEmpty(typeName)) return null;
 
+            // 数组后缀（T[] / T[][]，可与泛型组合 List<int>[]）：剥离后缀解基名再 MakeArrayType。
+            // 2026-08 类型保真批次——is/as 类型名与数组/泛型变量声明依赖此路径。
+            if (typeName.EndsWith("[]", StringComparison.Ordinal))
+            {
+                var rank = 0;
+                var baseName = typeName;
+                while (baseName.EndsWith("[]", StringComparison.Ordinal))
+                {
+                    baseName = baseName.Substring(0, baseName.Length - 2);
+                    rank++;
+                }
+                var elem = ResolveType(baseName, usings);
+                if (elem == null) return null;
+                var arrayType = elem;
+                for (int i = 0; i < rank; i++) arrayType = arrayType.MakeArrayType();
+                return arrayType;
+            }
+
             // 先尝试不带 using 的解析
             var type = ResolveType(typeName);
             if (type != null) return type;

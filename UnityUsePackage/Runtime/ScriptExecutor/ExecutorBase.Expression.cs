@@ -350,23 +350,30 @@ namespace UnityUse.ScriptExecutor
                     UnityMethodInvoker.BuildTypeNotFoundErrorMessage("new[]", newArray.ElementTypeName));
             }
 
-            // 2. 计算数组大小
-            var sizeValue = EvaluateExpression(newArray.SizeExpression);
-            if (sizeValue == null)
-            {
-                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
-                    "Array size expression evaluated to null");
-            }
-
+            // 2. 计算数组大小：无 size 表达式（new T[]{...} 字面量形态）时由初始化器数量决定
             int size;
-            try
+            if (newArray.SizeExpression == null)
             {
-                size = Convert.ToInt32(sizeValue);
+                size = newArray.Initializers.Count;
             }
-            catch (Exception)
+            else
             {
-                throw new ScriptRuntimeException(newArray.Line, newArray.Column,
-                    $"Array size must be convertible to int, got '{sizeValue.GetType().Name}'");
+                var sizeValue = EvaluateExpression(newArray.SizeExpression);
+                if (sizeValue == null)
+                {
+                    throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                        "Array size expression evaluated to null");
+                }
+
+                try
+                {
+                    size = Convert.ToInt32(sizeValue);
+                }
+                catch (Exception)
+                {
+                    throw new ScriptRuntimeException(newArray.Line, newArray.Column,
+                        $"Array size must be convertible to int, got '{sizeValue.GetType().Name}'");
+                }
             }
 
             if (size < 0)

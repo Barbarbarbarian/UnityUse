@@ -30,6 +30,29 @@ namespace UnityUse.ScriptExecutor
                 .Where(m => m.Name == methodName)
                 .ToList();
 
+            // 正常形式优于展开形式（C# 重载规则）：先做泛型推断，若填充后的候选能按
+            // 原始实参形态直接匹配（策略 1/2 级别），则不执行 params 打包——否则
+            // Join(",", list) 会被 params object[] 抢先包成单元素 ToString（静默错误）。
+            var provisional = BuildProvisionalCandidates(rawCandidates0, typeArgument, usings, args, argCount, argTypes);
+            bool hasDirectMatch = false;
+            foreach (var m in provisional)
+            {
+                var ps0 = m.GetParameters();
+                if (!IsParameterCountCompatible(ps0, argCount)) continue;
+                bool assignable0 = true;
+                for (int i = 0; i < argCount; i++)
+                {
+                    if (argTypes[i] == null)
+                    {
+                        if (ps0[i].ParameterType.IsValueType &&
+                            Nullable.GetUnderlyingType(ps0[i].ParameterType) == null) { assignable0 = false; break; }
+                    }
+                    else if (!ps0[i].ParameterType.IsAssignableFrom(argTypes[i])) { assignable0 = false; break; }
+                }
+                if (assignable0) { hasDirectMatch = true; break; }
+            }
+
+            if (!hasDirectMatch)
             foreach (var method in rawCandidates0)
             {
                 var ps = method.GetParameters();
@@ -44,14 +67,28 @@ namespace UnityUse.ScriptExecutor
 
                 var elemType = paramElem.GetElementType();
                 var tail = Array.CreateInstance(elemType, argCount - fixedCount);
+                var packFailed = false;
                 for (int i = fixedCount; i < argCount; i++)
                 {
-                    tail.SetValue(ReflectionHelper.ConvertValue(args[i], elemType), i - fixedCount);
+                    try
+                    {
+                        tail.SetValue(ReflectionHelper.ConvertValue(args[i], elemType), i - fixedCount);
+                    }
+                    catch
+                    {
+                        // 元素不可转换（如 List/数组被当标量转 → IConvertible 异常）：放弃本次打包，
+                        // 还原实参继续三层策略——正确的重载（如 Join<T>(string, IEnumerable<T>)）
+                        // 可能还在后面等着（字符串用例验证暴露的根因 B）
+                        packFailed = true;
+                        break;
+                    }
                 }
+                if (packFailed) continue; // 尝试下一个 params 候选（元素类型可能不同）
+
                 args = args.Take(fixedCount).Concat(new object[] { tail }).ToArray();
                 argCount = args.Length;
                 argTypes = args.Select(a => a?.GetType()).ToArray();
-                break; // 打包一次即足：同型 params 候选共享元素类型语义，重复打包只会浪费
+                break; // 打包成功一次即足
             }
 
             // 获取所有同名方法（包括基类的静态方法）
@@ -76,11 +113,12 @@ namespace UnityUse.ScriptExecutor
                             // 泛型参数约束不满足，跳过此候选
                         }
                     }
-                    else
-                    {
-                        candidates.Add(m);
-                    }
-                }
+            else
+            {
+                // 有限泛型推断（见 BuildProvisionalCandidates 注释）
+                candidates = BuildProvisionalCandidates(rawCandidates, null, usings, args, argCount, argTypes);
+            }
+        }
             }
             else
             {
@@ -202,6 +240,72 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 检查参数数量是否兼容（考虑可选参数）
         /// </summary>
+        /// <summary>
+        /// 构建候选集：无显式 typeArgument 时做有限泛型推断——对"恰好 1 个泛型参数 T
+        /// 且某参数形为 IEnumerable&lt;T&gt;"的泛型定义，从实参运行时类型推断 T。
+        /// 动机：string.Join(",", list) 不推断会被 params object[] 抢先打包成单元素 ToString
+        /// （静默错误）。推断失败保留未填充候选。不做通用合一（过度设计）。
+        /// </summary>
+        private static List<MethodInfo> BuildProvisionalCandidates(List<MethodInfo> raw, string typeArgument, List<string> usings, object[] args, int argCount, Type[] argTypes)
+        {
+            if (!string.IsNullOrEmpty(typeArgument))
+                return raw; // 显式路径由调用方处理（保持原语义）
+
+            var result = new List<MethodInfo>(raw.Count);
+            foreach (var m in raw)
+            {
+                if (m.IsGenericMethodDefinition)
+                {
+                    var inferred = TryInferSingleGenericArgument(m, args);
+                    if (inferred != null)
+                    {
+                        try { result.Add(m.MakeGenericMethod(inferred)); continue; }
+                        catch { /* 约束不满足，保留未填充候选 */ }
+                    }
+                }
+                result.Add(m);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 有限泛型推断（克制版）：方法恰有 1 个泛型参数 T，且存在形为 IEnumerable&lt;T&gt; 的参数时，
+        /// 用对应实参的运行时类型沿接口链推断 T。推断不出返回 null。
+        /// </summary>
+        private static Type? TryInferSingleGenericArgument(MethodInfo method, object[] args)
+        {
+            var genericArgs = method.GetGenericArguments();
+            if (genericArgs.Length != 1) return null;
+            var t = genericArgs[0];
+            var parameters = method.GetParameters();
+
+            for (int i = 0; i < parameters.Length && i < args.Length; i++)
+            {
+                var pt = parameters[i].ParameterType;
+                if (!pt.IsGenericType) continue;
+                if (pt.GetGenericTypeDefinition() != typeof(System.Collections.Generic.IEnumerable<>)) continue;
+
+                var argType = args[i]?.GetType();
+                if (argType == null) continue;
+
+                // 沿接口链找 IEnumerable<X>
+                if (argType.IsGenericType &&
+                    argType.GetGenericTypeDefinition() == typeof(System.Collections.Generic.IEnumerable<>))
+                    return argType.GetGenericArguments()[0];
+                foreach (var itf in argType.GetInterfaces())
+                {
+                    if (itf.IsGenericType &&
+                        itf.GetGenericTypeDefinition() == typeof(System.Collections.Generic.IEnumerable<>))
+                        return itf.GetGenericArguments()[0];
+                }
+                // 数组也实现 IEnumerable<T>（T 为元素类型）
+                if (argType.IsArray) return argType.GetElementType();
+
+                _ = t; // T 仅用于约束说明（单参数），实参接口链即答案
+            }
+            return null;
+        }
+
         private static bool IsParameterCountCompatible(ParameterInfo[] parameters, int argCount)
         {
             // 精确匹配

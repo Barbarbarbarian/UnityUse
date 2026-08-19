@@ -225,6 +225,18 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitVarDeclaration([NotNull] UcmdParser.VarDeclarationContext context);
 	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.declaredVarType"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitDeclaredVarType([NotNull] UcmdParser.DeclaredVarTypeContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.dottedTypeWithSuffix"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitDottedTypeWithSuffix([NotNull] UcmdParser.DottedTypeWithSuffixContext context);
+	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.varTypeKeyword"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

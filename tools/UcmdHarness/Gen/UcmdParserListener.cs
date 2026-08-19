@@ -358,6 +358,26 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitVarDeclaration([NotNull] UcmdParser.VarDeclarationContext context);
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.declaredVarType"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterDeclaredVarType([NotNull] UcmdParser.DeclaredVarTypeContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.declaredVarType"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitDeclaredVarType([NotNull] UcmdParser.DeclaredVarTypeContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.dottedTypeWithSuffix"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterDottedTypeWithSuffix([NotNull] UcmdParser.DottedTypeWithSuffixContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.dottedTypeWithSuffix"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitDottedTypeWithSuffix([NotNull] UcmdParser.DottedTypeWithSuffixContext context);
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.varTypeKeyword"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

@@ -238,8 +238,13 @@ namespace UnityUse.ScriptExecutor.Antlr
 
         private object BuildVarDeclaration(UcmdParser.VarDeclarationContext context)
         {
-            var typeTok = context.varTypeKeyword().Start;
-            string? typeName = typeTok.Type == UcmdParser.VAR ? null : typeTok.Text;
+            // 类型文本：VAR → null（推断）；declaredVarType 完整文本（含泛型参数与 [] 后缀）
+            string? typeName;
+            var dvt = context.declaredVarType();
+            if (dvt.VAR() != null)
+                typeName = null;
+            else
+                typeName = dvt.GetText();
 
             var declarators = context.varDeclarator();
             var decls = new List<VarDeclaration>(declarators.Length);
@@ -670,16 +675,18 @@ namespace UnityUse.ScriptExecutor.Antlr
 
         private string BuildAsTypeName(UcmdParser.AsTypeNameContext ctx)
         {
-            if (ctx.builtinType() != null) return ctx.builtinType().GetText();
+            // 数组后缀（T[]，2026-08 类型保真）：手工拼接分支追加；GetText() 分支已含 []（token 连接）
+            var suffix = ctx.LBRACKET() != null ? "[]" : "";
+            if (ctx.builtinType() != null) return ctx.builtinType().GetText() + suffix;
             if (ctx.genericParamArgs() != null)
             {
                 // Dotted base name + legacy-formatted generic args ("<A, B>").
                 var idents = ctx.IDENTIFIER();
                 var text = idents[0].GetText();
                 for (int i = 1; i < idents.Length; i++) text += "." + idents[i].GetText();
-                return text + BuildGenericParamArgs(ctx.genericParamArgs());
+                return text + BuildGenericParamArgs(ctx.genericParamArgs()) + suffix;
             }
-            return ctx.GetText(); // IDENTIFIER (DOT IDENTIFIER)* -- no whitespace in tokens
+            return ctx.GetText(); // 已含 []（规则 token 连接），追加会得 "char[][]" // IDENTIFIER (DOT IDENTIFIER)* -- no whitespace in tokens
         }
 
         public override object? VisitUnaryOpExpr(UcmdParser.UnaryOpExprContext context)
@@ -1102,15 +1109,17 @@ namespace UnityUse.ScriptExecutor.Antlr
 
         private string BuildIsTypeName(UcmdParser.IsTypeNameContext ctx)
         {
-            if (ctx.builtinType() != null) return ctx.builtinType().GetText();
+            // 数组后缀（T[]，2026-08 类型保真）：手工拼接分支追加；GetText() 分支已含 []（token 连接）
+            var suffix = ctx.LBRACKET() != null ? "[]" : "";
+            if (ctx.builtinType() != null) return ctx.builtinType().GetText() + suffix;
             if (ctx.genericParamArgs() != null)
             {
                 var idents = ctx.IDENTIFIER();
                 var text = idents[0].GetText();
                 for (int i = 1; i < idents.Length; i++) text += "." + idents[i].GetText();
-                return text + BuildGenericParamArgs(ctx.genericParamArgs());
+                return text + BuildGenericParamArgs(ctx.genericParamArgs()) + suffix;
             }
-            return ctx.GetText();
+            return ctx.GetText(); // 已含 []（规则 token 连接），追加会得 "char[][]"
         }
 
         // ============================ new expressions ============================
@@ -1161,14 +1170,21 @@ namespace UnityUse.ScriptExecutor.Antlr
 
             if (sizeCtx == null)
             {
-                // Legacy keeps ArrayLiteralExpression for new T[] { ... } (element type dropped).
-                var array = new ArrayLiteralExpression();
-                SetPos(array, Start(context));
+                // 类型保真（2026-08，曾是 legacy 的元素类型丢弃点）：new T[]{...} 映射为
+                // NewArrayExpression（ElementTypeName=T，无 size 时元素数即大小）——求值产出
+                // 强类型 T[] 而非 object[]。Split(new char[]{','}) 等需要具体类型数组的 API
+                // 依赖这一点。无初始化器时同样映射（空 T[]，语义与 C# 的 new T[]{} 一致）。
+                var typedArray = new NewArrayExpression
+                {
+                    ElementTypeName = BuildNewTypeName(context.newTypeName()),
+                    SizeExpression = null
+                };
+                SetPos(typedArray, Start(context));
                 if (initList != null)
                 {
-                    foreach (var elem in initList.expression()) array.Elements.Add((Expression)Visit(elem)!);
+                    foreach (var elem in initList.expression()) typedArray.Initializers.Add((Expression)Visit(elem)!);
                 }
-                return array;
+                return typedArray;
             }
 
             var newArray = new NewArrayExpression

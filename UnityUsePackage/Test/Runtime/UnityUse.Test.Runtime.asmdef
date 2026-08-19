@@ -2,7 +2,8 @@
     "name": "UnityMcp.Runtime.Tests",
     "rootNamespace": "UnityUse.Test.Runtime",
     "references": [
-        "UnityMcp.Runtime"
+        "UnityMcp.Runtime",
+        "UnityEngine.TestRunner"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

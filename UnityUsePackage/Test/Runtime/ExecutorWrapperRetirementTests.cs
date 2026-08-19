@@ -87,6 +87,18 @@ namespace UnityUse.Test
         [Test]
         public void DebugLog_StillWritesToOutput_AfterWrapperRemoval()
         {
+            // 正式 Unity Test Runner 下 LogAssert 生效：脚本产生的 Unity 日志必须被 Expect，
+            // 否则 Error 级别判测试失败（"Unhandled log message"）。自定义 AntlrTestRunner
+            // 无 log scope，Expect 会抛 "No log scope is available"——防御性包裹，两边兼容。
+            // Console 侧消息为原始参数（output 才带前缀）。
+            try
+            {
+                UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Log, "zz_dual");
+                UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, "zz_warn");
+                UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, "zz_err");
+            }
+            catch (System.InvalidOperationException) { /* 无 log scope（自定义 runner）——不需要日志断言 */ }
+
             var (program, errors) = UnityUse.ScriptExecutor.Antlr.AntlrDriver.Parse(
                 "Debug.Log(\"zz_dual\"); Debug.LogWarning(\"zz_warn\"); Debug.LogError(\"zz_err\");");
             Assert.That(errors, Is.Empty);

@@ -96,7 +96,15 @@ namespace UnityUse.Runtime.Utils
             if (string.IsNullOrEmpty(path) || path == "/") return null;
 
             if (TryParseSceneQualified(path, out var sceneName, out var relativePath))
+            {
                 return ResolveSceneQualified(sceneName, relativePath);
+            }
+
+            // "scene:/x"（空场景名）：TryParse 对空名返回 false，此前静默落到下面的 scheme
+            // 错误，消息自相矛盾（"Unsupported 'scene:' — supported: 'scene:'"）——明确报出真实原因
+            if (path.StartsWith(Scheme, StringComparison.Ordinal))
+                throw new Exception("Scene name is empty in qualified address 'scene:/...'. " +
+                    "Note: Unity's EditMode test runner executes in an unnamed scene (name == \"\").");
 
             if (TryDetectScheme(path, out var scheme))
                 throw new Exception($"Unsupported path scheme '{scheme}' — supported: '{Scheme}'. Assets are addressed via the dedicated asset_path parameter, not path prefixes.");

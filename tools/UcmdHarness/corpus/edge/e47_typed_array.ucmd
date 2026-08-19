@@ -1,0 +1,3 @@
+var a = new char[]{','};
+var s = new string[]{"x", "y"};
+a;

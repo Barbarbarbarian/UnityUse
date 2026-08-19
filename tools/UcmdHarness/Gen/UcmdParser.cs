@@ -54,34 +54,35 @@ public partial class UcmdParser : Parser {
 		RULE_functionDeclaration = 4, RULE_returnType = 5, RULE_parameterList = 6, 
 		RULE_typedParameter = 7, RULE_parameterTypeName = 8, RULE_genericParamArgs = 9, 
 		RULE_genericParamArg = 10, RULE_builtinType = 11, RULE_varDeclaration = 12, 
-		RULE_varTypeKeyword = 13, RULE_varDeclarator = 14, RULE_explicitTypeDeclaration = 15, 
-		RULE_ifStatement = 16, RULE_controlFlowBody = 17, RULE_forStatement = 18, 
-		RULE_forInit = 19, RULE_forVarDecl = 20, RULE_forCond = 21, RULE_forIter = 22, 
-		RULE_compoundAssignOp = 23, RULE_foreachStatement = 24, RULE_whileStatement = 25, 
-		RULE_block = 26, RULE_breakStatement = 27, RULE_continueStatement = 28, 
-		RULE_returnStatement = 29, RULE_tryStatement = 30, RULE_catchClause = 31, 
-		RULE_finallyClause = 32, RULE_throwStatement = 33, RULE_compoundAssignmentStatement = 34, 
-		RULE_expressionStatement = 35, RULE_expression = 36, RULE_assignmentExpression = 37, 
-		RULE_conditionalExpression = 38, RULE_nullCoalescingExpression = 39, RULE_orExpression = 40, 
-		RULE_andExpression = 41, RULE_isExpression = 42, RULE_isTypeName = 43, 
-		RULE_asExpression = 44, RULE_asTypeName = 45, RULE_equalityExpression = 46, 
-		RULE_comparisonExpression = 47, RULE_additiveExpression = 48, RULE_multiplicativeExpression = 49, 
-		RULE_unaryExpression = 50, RULE_castExpression = 51, RULE_castTypeName = 52, 
-		RULE_castGenericArgs = 53, RULE_postfixExpression = 54, RULE_postfixOp = 55, 
-		RULE_argumentList = 56, RULE_primaryExpression = 57, RULE_defaultExpression = 58, 
-		RULE_nameofExpression = 59, RULE_typeNameForDefault = 60, RULE_newExpression = 61, 
-		RULE_newTypeName = 62, RULE_objectPropertyList = 63, RULE_objectProperty = 64, 
-		RULE_expressionList = 65, RULE_interpolatedString = 66, RULE_interpPart = 67, 
-		RULE_interpAlignment = 68, RULE_interpFormat = 69;
+		RULE_declaredVarType = 13, RULE_dottedTypeWithSuffix = 14, RULE_varTypeKeyword = 15, 
+		RULE_varDeclarator = 16, RULE_explicitTypeDeclaration = 17, RULE_ifStatement = 18, 
+		RULE_controlFlowBody = 19, RULE_forStatement = 20, RULE_forInit = 21, 
+		RULE_forVarDecl = 22, RULE_forCond = 23, RULE_forIter = 24, RULE_compoundAssignOp = 25, 
+		RULE_foreachStatement = 26, RULE_whileStatement = 27, RULE_block = 28, 
+		RULE_breakStatement = 29, RULE_continueStatement = 30, RULE_returnStatement = 31, 
+		RULE_tryStatement = 32, RULE_catchClause = 33, RULE_finallyClause = 34, 
+		RULE_throwStatement = 35, RULE_compoundAssignmentStatement = 36, RULE_expressionStatement = 37, 
+		RULE_expression = 38, RULE_assignmentExpression = 39, RULE_conditionalExpression = 40, 
+		RULE_nullCoalescingExpression = 41, RULE_orExpression = 42, RULE_andExpression = 43, 
+		RULE_isExpression = 44, RULE_isTypeName = 45, RULE_asExpression = 46, 
+		RULE_asTypeName = 47, RULE_equalityExpression = 48, RULE_comparisonExpression = 49, 
+		RULE_additiveExpression = 50, RULE_multiplicativeExpression = 51, RULE_unaryExpression = 52, 
+		RULE_castExpression = 53, RULE_castTypeName = 54, RULE_castGenericArgs = 55, 
+		RULE_postfixExpression = 56, RULE_postfixOp = 57, RULE_argumentList = 58, 
+		RULE_primaryExpression = 59, RULE_defaultExpression = 60, RULE_nameofExpression = 61, 
+		RULE_typeNameForDefault = 62, RULE_newExpression = 63, RULE_newTypeName = 64, 
+		RULE_objectPropertyList = 65, RULE_objectProperty = 66, RULE_expressionList = 67, 
+		RULE_interpolatedString = 68, RULE_interpPart = 69, RULE_interpAlignment = 70, 
+		RULE_interpFormat = 71;
 	public static readonly string[] ruleNames = {
 		"program", "statement", "usingStatement", "dottedIdentifier", "functionDeclaration", 
 		"returnType", "parameterList", "typedParameter", "parameterTypeName", 
 		"genericParamArgs", "genericParamArg", "builtinType", "varDeclaration", 
-		"varTypeKeyword", "varDeclarator", "explicitTypeDeclaration", "ifStatement", 
-		"controlFlowBody", "forStatement", "forInit", "forVarDecl", "forCond", 
-		"forIter", "compoundAssignOp", "foreachStatement", "whileStatement", "block", 
-		"breakStatement", "continueStatement", "returnStatement", "tryStatement", 
-		"catchClause", "finallyClause", "throwStatement", "compoundAssignmentStatement", 
+		"declaredVarType", "dottedTypeWithSuffix", "varTypeKeyword", "varDeclarator", 
+		"explicitTypeDeclaration", "ifStatement", "controlFlowBody", "forStatement", 
+		"forInit", "forVarDecl", "forCond", "forIter", "compoundAssignOp", "foreachStatement", 
+		"whileStatement", "block", "breakStatement", "continueStatement", "returnStatement", 
+		"tryStatement", "catchClause", "finallyClause", "throwStatement", "compoundAssignmentStatement", 
 		"expressionStatement", "expression", "assignmentExpression", "conditionalExpression", 
 		"nullCoalescingExpression", "orExpression", "andExpression", "isExpression", 
 		"isTypeName", "asExpression", "asTypeName", "equalityExpression", "comparisonExpression", 
@@ -209,6 +210,49 @@ public partial class UcmdParser : Parser {
 	        return false;
 	    }
 
+	    // varDeclaration 的类型形态守卫（2026-08 类型保真批次）：
+	    //  1) VAR / builtinType（含 int[] 等数组后缀形态）——原有 varTypeKeyword 语义；
+	    //  2) IDENTIFIER '[' ']' IDENTIFIER —— 数组类型声明（Foo[] arr）；
+	    //  3) IDENTIFIER '<' ...平衡的 '>'... '>' 后跟 IDENTIFIER —— 泛型变量声明（List<int> l）。
+	    // 形态 2/3 必须与比较表达式（a < b、x[y]）区分——条件里的方括号/尖括号后不会紧跟
+	    // IDENTIFIER-as-declarator + '='/';'。普通 IDENTIFIER IDENTIFIER 走原有 explicitTypeDeclaration。
+	    private bool IsVarDeclTypeAhead()
+	    {
+	        int la = TokenStream.LA(1);
+	        if (la == VAR) return true;
+	        if (la == INT || la == FLOAT || la == STRING_KW || la == BOOL) return true;
+	        if (la != IDENTIFIER) return false;
+
+	        // 跳过点分前缀（System.String[] 的 .String 段）：定位末段之后的 token 位置 k
+	        int k = 2;
+	        while (TokenStream.LA(k) == DOT && TokenStream.LA(k + 1) == IDENTIFIER)
+	            k += 2;
+
+	        // 数组声明：TYPE '[' ']' IDENTIFIER
+	        if (TokenStream.LA(k) == LBRACKET && TokenStream.LA(k + 1) == RBRACKET &&
+	            TokenStream.LA(k + 2) == IDENTIFIER) return true;
+
+	        // 泛型声明：TYPE '<' 平衡扫描 '>'，其后必须是 IDENTIFIER（声明符）
+	        if (TokenStream.LA(k) == LESS)
+	        {
+	            int depth = 0;
+	            for (int j = k; j < k + 200; j++)
+	            {
+	                int t = TokenStream.LA(j);
+	                if (t == TokenConstants.EOF) return false;
+	                if (t == LESS) depth++;
+	                else if (t == GREATER)
+	                {
+	                    depth--;
+	                    if (depth == 0)
+	                        return TokenStream.LA(j + 1) == IDENTIFIER;
+	                }
+	                else if (depth == 0) return false; // 尖括号外出现其他 token——是表达式不是类型
+	            }
+	        }
+	        return false;
+	    }
+
 	    // Legacy ParseReturnStatement: a value expression is parsed whenever the
 	    // next token is not ';', '}' or EOF.
 	    private bool IsReturnBoundaryAhead()
@@ -273,23 +317,23 @@ public partial class UcmdParser : Parser {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 143;
+			State = 147;
 			ErrorHandler.Sync(this);
 			_alt = Interpreter.AdaptivePredict(TokenStream,0,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 140;
+					State = 144;
 					statement();
 					}
 					} 
 				}
-				State = 145;
+				State = 149;
 				ErrorHandler.Sync(this);
 				_alt = Interpreter.AdaptivePredict(TokenStream,0,Context);
 			}
-			State = 146;
+			State = 150;
 			Match(Eof);
 			}
 		}
@@ -674,16 +718,16 @@ public partial class UcmdParser : Parser {
 		StatementContext _localctx = new StatementContext(Context, State);
 		EnterRule(_localctx, 2, RULE_statement);
 		try {
-			State = 169;
+			State = 174;
 			ErrorHandler.Sync(this);
 			switch ( Interpreter.AdaptivePredict(TokenStream,1,Context) ) {
 			case 1:
 				_localctx = new FuncDeclStatementContext(_localctx);
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 148;
+				State = 152;
 				if (!( IsFunctionDeclarationAhead() )) throw new FailedPredicateException(this, " IsFunctionDeclarationAhead() ");
-				State = 149;
+				State = 153;
 				functionDeclaration();
 				}
 				break;
@@ -691,7 +735,9 @@ public partial class UcmdParser : Parser {
 				_localctx = new VarDeclStatementContext(_localctx);
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 150;
+				State = 154;
+				if (!( IsVarDeclTypeAhead() )) throw new FailedPredicateException(this, " IsVarDeclTypeAhead() ");
+				State = 155;
 				varDeclaration();
 				}
 				break;
@@ -699,9 +745,9 @@ public partial class UcmdParser : Parser {
 				_localctx = new ExplicitVarDeclStatementContext(_localctx);
 				EnterOuterAlt(_localctx, 3);
 				{
-				State = 151;
+				State = 156;
 				if (!( IsExplicitTypeDeclarationAhead() )) throw new FailedPredicateException(this, " IsExplicitTypeDeclarationAhead() ");
-				State = 152;
+				State = 157;
 				explicitTypeDeclaration();
 				}
 				break;
@@ -709,7 +755,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new UsingStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 4);
 				{
-				State = 153;
+				State = 158;
 				usingStatement();
 				}
 				break;
@@ -717,7 +763,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new IfStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 5);
 				{
-				State = 154;
+				State = 159;
 				ifStatement();
 				}
 				break;
@@ -725,7 +771,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new ForStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 6);
 				{
-				State = 155;
+				State = 160;
 				forStatement();
 				}
 				break;
@@ -733,7 +779,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new ForeachStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 7);
 				{
-				State = 156;
+				State = 161;
 				foreachStatement();
 				}
 				break;
@@ -741,7 +787,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new WhileStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 8);
 				{
-				State = 157;
+				State = 162;
 				whileStatement();
 				}
 				break;
@@ -749,7 +795,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new BreakStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 9);
 				{
-				State = 158;
+				State = 163;
 				breakStatement();
 				}
 				break;
@@ -757,7 +803,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new ContinueStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 10);
 				{
-				State = 159;
+				State = 164;
 				continueStatement();
 				}
 				break;
@@ -765,7 +811,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new ReturnStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 11);
 				{
-				State = 160;
+				State = 165;
 				returnStatement();
 				}
 				break;
@@ -773,7 +819,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new TryStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 12);
 				{
-				State = 161;
+				State = 166;
 				tryStatement();
 				}
 				break;
@@ -781,7 +827,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new ThrowStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 13);
 				{
-				State = 162;
+				State = 167;
 				throwStatement();
 				}
 				break;
@@ -789,9 +835,9 @@ public partial class UcmdParser : Parser {
 				_localctx = new BlockStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 14);
 				{
-				State = 163;
+				State = 168;
 				if (!( !IsObjectLiteralAhead() )) throw new FailedPredicateException(this, " !IsObjectLiteralAhead() ");
-				State = 164;
+				State = 169;
 				block();
 				}
 				break;
@@ -799,9 +845,9 @@ public partial class UcmdParser : Parser {
 				_localctx = new CompoundAssignStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 15);
 				{
-				State = 165;
+				State = 170;
 				if (!( !IsNonDottedTypeKeywordAhead() )) throw new FailedPredicateException(this, " !IsNonDottedTypeKeywordAhead() ");
-				State = 166;
+				State = 171;
 				compoundAssignmentStatement();
 				}
 				break;
@@ -809,9 +855,9 @@ public partial class UcmdParser : Parser {
 				_localctx = new ExprStmtContext(_localctx);
 				EnterOuterAlt(_localctx, 16);
 				{
-				State = 167;
+				State = 172;
 				if (!( !IsNonDottedTypeKeywordAhead() )) throw new FailedPredicateException(this, " !IsNonDottedTypeKeywordAhead() ");
-				State = 168;
+				State = 173;
 				expressionStatement();
 				}
 				break;
@@ -864,16 +910,16 @@ public partial class UcmdParser : Parser {
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 171;
+			State = 176;
 			Match(USING);
-			State = 172;
+			State = 177;
 			dottedIdentifier();
-			State = 174;
+			State = 179;
 			ErrorHandler.Sync(this);
 			switch ( Interpreter.AdaptivePredict(TokenStream,2,Context) ) {
 			case 1:
 				{
-				State = 173;
+				State = 178;
 				Match(SEMI);
 				}
 				break;
@@ -931,32 +977,32 @@ public partial class UcmdParser : Parser {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 176;
-			Match(IDENTIFIER);
 			State = 181;
+			Match(IDENTIFIER);
+			State = 186;
 			ErrorHandler.Sync(this);
 			_alt = Interpreter.AdaptivePredict(TokenStream,3,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 177;
+					State = 182;
 					Match(DOT);
-					State = 178;
+					State = 183;
 					Match(IDENTIFIER);
 					}
 					} 
 				}
-				State = 183;
+				State = 188;
 				ErrorHandler.Sync(this);
 				_alt = Interpreter.AdaptivePredict(TokenStream,3,Context);
 			}
-			State = 185;
+			State = 190;
 			ErrorHandler.Sync(this);
 			switch ( Interpreter.AdaptivePredict(TokenStream,4,Context) ) {
 			case 1:
 				{
-				State = 184;
+				State = 189;
 				Match(DOT);
 				}
 				break;
@@ -1018,25 +1064,25 @@ public partial class UcmdParser : Parser {
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 187;
+			State = 192;
 			returnType();
-			State = 188;
+			State = 193;
 			Match(IDENTIFIER);
-			State = 189;
+			State = 194;
 			Match(LPAREN);
-			State = 191;
+			State = 196;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if ((((_la) & ~0x3f) == 0 && ((1L << _la) & 131132L) != 0) || _la==IDENTIFIER) {
 				{
-				State = 190;
+				State = 195;
 				parameterList();
 				}
 			}
 
-			State = 193;
+			State = 198;
 			Match(RPAREN);
-			State = 194;
+			State = 199;
 			block();
 			}
 		}
@@ -1086,20 +1132,20 @@ public partial class UcmdParser : Parser {
 		ReturnTypeContext _localctx = new ReturnTypeContext(Context, State);
 		EnterRule(_localctx, 10, RULE_returnType);
 		try {
-			State = 200;
+			State = 205;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case VOID:
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 196;
+				State = 201;
 				Match(VOID);
 				}
 				break;
 			case FUNCTION:
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 197;
+				State = 202;
 				Match(FUNCTION);
 				}
 				break;
@@ -1109,14 +1155,14 @@ public partial class UcmdParser : Parser {
 			case BOOL:
 				EnterOuterAlt(_localctx, 3);
 				{
-				State = 198;
+				State = 203;
 				builtinType();
 				}
 				break;
 			case IDENTIFIER:
 				EnterOuterAlt(_localctx, 4);
 				{
-				State = 199;
+				State = 204;
 				Match(IDENTIFIER);
 				}
 				break;
@@ -1210,28 +1256,28 @@ public partial class UcmdParser : Parser {
 		EnterRule(_localctx, 12, RULE_parameterList);
 		int _la;
 		try {
-			State = 218;
+			State = 223;
 			ErrorHandler.Sync(this);
 			switch ( Interpreter.AdaptivePredict(TokenStream,9,Context) ) {
 			case 1:
 				_localctx = new TypedParametersContext(_localctx);
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 202;
-				typedParameter();
 				State = 207;
+				typedParameter();
+				State = 212;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				while (_la==COMMA) {
 					{
 					{
-					State = 203;
+					State = 208;
 					Match(COMMA);
-					State = 204;
+					State = 209;
 					typedParameter();
 					}
 					}
-					State = 209;
+					State = 214;
 					ErrorHandler.Sync(this);
 					_la = TokenStream.LA(1);
 				}
@@ -1241,21 +1287,21 @@ public partial class UcmdParser : Parser {
 				_localctx = new UntypedParametersContext(_localctx);
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 210;
-				Match(IDENTIFIER);
 				State = 215;
+				Match(IDENTIFIER);
+				State = 220;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				while (_la==COMMA) {
 					{
 					{
-					State = 211;
+					State = 216;
 					Match(COMMA);
-					State = 212;
+					State = 217;
 					Match(IDENTIFIER);
 					}
 					}
-					State = 217;
+					State = 222;
 					ErrorHandler.Sync(this);
 					_la = TokenStream.LA(1);
 				}
@@ -1309,9 +1355,9 @@ public partial class UcmdParser : Parser {
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 220;
+			State = 225;
 			parameterTypeName();
-			State = 221;
+			State = 226;
 			Match(IDENTIFIER);
 			}
 		}
@@ -1376,7 +1422,7 @@ public partial class UcmdParser : Parser {
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 226;
+			State = 231;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case INT:
@@ -1384,58 +1430,58 @@ public partial class UcmdParser : Parser {
 			case STRING_KW:
 			case BOOL:
 				{
-				State = 223;
+				State = 228;
 				builtinType();
 				}
 				break;
 			case VOID:
 				{
-				State = 224;
+				State = 229;
 				Match(VOID);
 				}
 				break;
 			case IDENTIFIER:
 				{
-				State = 225;
+				State = 230;
 				Match(IDENTIFIER);
 				}
 				break;
 			default:
 				throw new NoViableAltException(this);
 			}
-			State = 229;
+			State = 234;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if (_la==LESS) {
 				{
-				State = 228;
+				State = 233;
 				genericParamArgs();
 				}
 			}
 
-			State = 238;
+			State = 243;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			while (_la==DOT) {
 				{
 				{
-				State = 231;
+				State = 236;
 				Match(DOT);
-				State = 232;
+				State = 237;
 				Match(IDENTIFIER);
-				State = 234;
+				State = 239;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if (_la==LESS) {
 					{
-					State = 233;
+					State = 238;
 					genericParamArgs();
 					}
 				}
 
 				}
 				}
-				State = 240;
+				State = 245;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			}
@@ -1496,27 +1542,27 @@ public partial class UcmdParser : Parser {
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 241;
+			State = 246;
 			Match(LESS);
-			State = 242;
-			genericParamArg();
 			State = 247;
+			genericParamArg();
+			State = 252;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			while (_la==COMMA) {
 				{
 				{
-				State = 243;
+				State = 248;
 				Match(COMMA);
-				State = 244;
+				State = 249;
 				genericParamArg();
 				}
 				}
-				State = 249;
+				State = 254;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			}
-			State = 250;
+			State = 255;
 			Match(GREATER);
 			}
 		}
@@ -1577,7 +1623,7 @@ public partial class UcmdParser : Parser {
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 254;
+			State = 259;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case INT:
@@ -1585,41 +1631,41 @@ public partial class UcmdParser : Parser {
 			case STRING_KW:
 			case BOOL:
 				{
-				State = 252;
+				State = 257;
 				builtinType();
 				}
 				break;
 			case IDENTIFIER:
 				{
-				State = 253;
+				State = 258;
 				Match(IDENTIFIER);
 				}
 				break;
 			default:
 				throw new NoViableAltException(this);
 			}
-			State = 260;
+			State = 265;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			while (_la==DOT) {
 				{
 				{
-				State = 256;
+				State = 261;
 				Match(DOT);
-				State = 257;
+				State = 262;
 				Match(IDENTIFIER);
 				}
 				}
-				State = 262;
+				State = 267;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			}
-			State = 264;
+			State = 269;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if (_la==LESS) {
 				{
-				State = 263;
+				State = 268;
 				genericParamArgs();
 				}
 			}
@@ -1673,7 +1719,7 @@ public partial class UcmdParser : Parser {
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 266;
+			State = 271;
 			_la = TokenStream.LA(1);
 			if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 60L) != 0)) ) {
 			ErrorHandler.RecoverInline(this);
@@ -1696,8 +1742,8 @@ public partial class UcmdParser : Parser {
 	}
 
 	public partial class VarDeclarationContext : ParserRuleContext {
-		[System.Diagnostics.DebuggerNonUserCode] public VarTypeKeywordContext varTypeKeyword() {
-			return GetRuleContext<VarTypeKeywordContext>(0);
+		[System.Diagnostics.DebuggerNonUserCode] public DeclaredVarTypeContext declaredVarType() {
+			return GetRuleContext<DeclaredVarTypeContext>(0);
 		}
 		[System.Diagnostics.DebuggerNonUserCode] public VarDeclaratorContext[] varDeclarator() {
 			return GetRuleContexts<VarDeclaratorContext>();
@@ -1741,28 +1787,198 @@ public partial class UcmdParser : Parser {
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 268;
-			varTypeKeyword();
-			State = 269;
-			varDeclarator();
+			State = 273;
+			declaredVarType();
 			State = 274;
+			varDeclarator();
+			State = 279;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			while (_la==COMMA) {
 				{
 				{
-				State = 270;
+				State = 275;
 				Match(COMMA);
-				State = 271;
+				State = 276;
 				varDeclarator();
 				}
 				}
-				State = 276;
+				State = 281;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			}
-			State = 277;
+			State = 282;
 			Match(SEMI);
+			}
+		}
+		catch (RecognitionException re) {
+			_localctx.exception = re;
+			ErrorHandler.ReportError(this, re);
+			ErrorHandler.Recover(this, re);
+		}
+		finally {
+			ExitRule();
+		}
+		return _localctx;
+	}
+
+	public partial class DeclaredVarTypeContext : ParserRuleContext {
+		[System.Diagnostics.DebuggerNonUserCode] public BuiltinTypeContext builtinType() {
+			return GetRuleContext<BuiltinTypeContext>(0);
+		}
+		[System.Diagnostics.DebuggerNonUserCode] public ITerminalNode LBRACKET() { return GetToken(UcmdParser.LBRACKET, 0); }
+		[System.Diagnostics.DebuggerNonUserCode] public ITerminalNode RBRACKET() { return GetToken(UcmdParser.RBRACKET, 0); }
+		[System.Diagnostics.DebuggerNonUserCode] public ITerminalNode VAR() { return GetToken(UcmdParser.VAR, 0); }
+		[System.Diagnostics.DebuggerNonUserCode] public DottedTypeWithSuffixContext dottedTypeWithSuffix() {
+			return GetRuleContext<DottedTypeWithSuffixContext>(0);
+		}
+		public DeclaredVarTypeContext(ParserRuleContext parent, int invokingState)
+			: base(parent, invokingState)
+		{
+		}
+		public override int RuleIndex { get { return RULE_declaredVarType; } }
+		[System.Diagnostics.DebuggerNonUserCode]
+		public override void EnterRule(IParseTreeListener listener) {
+			IUcmdParserListener typedListener = listener as IUcmdParserListener;
+			if (typedListener != null) typedListener.EnterDeclaredVarType(this);
+		}
+		[System.Diagnostics.DebuggerNonUserCode]
+		public override void ExitRule(IParseTreeListener listener) {
+			IUcmdParserListener typedListener = listener as IUcmdParserListener;
+			if (typedListener != null) typedListener.ExitDeclaredVarType(this);
+		}
+		[System.Diagnostics.DebuggerNonUserCode]
+		public override TResult Accept<TResult>(IParseTreeVisitor<TResult> visitor) {
+			IUcmdParserVisitor<TResult> typedVisitor = visitor as IUcmdParserVisitor<TResult>;
+			if (typedVisitor != null) return typedVisitor.VisitDeclaredVarType(this);
+			else return visitor.VisitChildren(this);
+		}
+	}
+
+	[RuleVersion(0)]
+	public DeclaredVarTypeContext declaredVarType() {
+		DeclaredVarTypeContext _localctx = new DeclaredVarTypeContext(Context, State);
+		EnterRule(_localctx, 26, RULE_declaredVarType);
+		int _la;
+		try {
+			State = 291;
+			ErrorHandler.Sync(this);
+			switch (TokenStream.LA(1)) {
+			case INT:
+			case FLOAT:
+			case STRING_KW:
+			case BOOL:
+				EnterOuterAlt(_localctx, 1);
+				{
+				State = 284;
+				builtinType();
+				State = 287;
+				ErrorHandler.Sync(this);
+				_la = TokenStream.LA(1);
+				if (_la==LBRACKET) {
+					{
+					State = 285;
+					Match(LBRACKET);
+					State = 286;
+					Match(RBRACKET);
+					}
+				}
+
+				}
+				break;
+			case VAR:
+				EnterOuterAlt(_localctx, 2);
+				{
+				State = 289;
+				Match(VAR);
+				}
+				break;
+			case IDENTIFIER:
+				EnterOuterAlt(_localctx, 3);
+				{
+				State = 290;
+				dottedTypeWithSuffix();
+				}
+				break;
+			default:
+				throw new NoViableAltException(this);
+			}
+		}
+		catch (RecognitionException re) {
+			_localctx.exception = re;
+			ErrorHandler.ReportError(this, re);
+			ErrorHandler.Recover(this, re);
+		}
+		finally {
+			ExitRule();
+		}
+		return _localctx;
+	}
+
+	public partial class DottedTypeWithSuffixContext : ParserRuleContext {
+		[System.Diagnostics.DebuggerNonUserCode] public DottedIdentifierContext dottedIdentifier() {
+			return GetRuleContext<DottedIdentifierContext>(0);
+		}
+		[System.Diagnostics.DebuggerNonUserCode] public GenericParamArgsContext genericParamArgs() {
+			return GetRuleContext<GenericParamArgsContext>(0);
+		}
+		[System.Diagnostics.DebuggerNonUserCode] public ITerminalNode LBRACKET() { return GetToken(UcmdParser.LBRACKET, 0); }
+		[System.Diagnostics.DebuggerNonUserCode] public ITerminalNode RBRACKET() { return GetToken(UcmdParser.RBRACKET, 0); }
+		public DottedTypeWithSuffixContext(ParserRuleContext parent, int invokingState)
+			: base(parent, invokingState)
+		{
+		}
+		public override int RuleIndex { get { return RULE_dottedTypeWithSuffix; } }
+		[System.Diagnostics.DebuggerNonUserCode]
+		public override void EnterRule(IParseTreeListener listener) {
+			IUcmdParserListener typedListener = listener as IUcmdParserListener;
+			if (typedListener != null) typedListener.EnterDottedTypeWithSuffix(this);
+		}
+		[System.Diagnostics.DebuggerNonUserCode]
+		public override void ExitRule(IParseTreeListener listener) {
+			IUcmdParserListener typedListener = listener as IUcmdParserListener;
+			if (typedListener != null) typedListener.ExitDottedTypeWithSuffix(this);
+		}
+		[System.Diagnostics.DebuggerNonUserCode]
+		public override TResult Accept<TResult>(IParseTreeVisitor<TResult> visitor) {
+			IUcmdParserVisitor<TResult> typedVisitor = visitor as IUcmdParserVisitor<TResult>;
+			if (typedVisitor != null) return typedVisitor.VisitDottedTypeWithSuffix(this);
+			else return visitor.VisitChildren(this);
+		}
+	}
+
+	[RuleVersion(0)]
+	public DottedTypeWithSuffixContext dottedTypeWithSuffix() {
+		DottedTypeWithSuffixContext _localctx = new DottedTypeWithSuffixContext(Context, State);
+		EnterRule(_localctx, 28, RULE_dottedTypeWithSuffix);
+		int _la;
+		try {
+			EnterOuterAlt(_localctx, 1);
+			{
+			State = 293;
+			dottedIdentifier();
+			State = 295;
+			ErrorHandler.Sync(this);
+			_la = TokenStream.LA(1);
+			if (_la==LESS) {
+				{
+				State = 294;
+				genericParamArgs();
+				}
+			}
+
+			State = 299;
+			ErrorHandler.Sync(this);
+			_la = TokenStream.LA(1);
+			if (_la==LBRACKET) {
+				{
+				State = 297;
+				Match(LBRACKET);
+				State = 298;
+				Match(RBRACKET);
+				}
+			}
+
 			}
 		}
 		catch (RecognitionException re) {
@@ -1807,15 +2023,15 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public VarTypeKeywordContext varTypeKeyword() {
 		VarTypeKeywordContext _localctx = new VarTypeKeywordContext(Context, State);
-		EnterRule(_localctx, 26, RULE_varTypeKeyword);
+		EnterRule(_localctx, 30, RULE_varTypeKeyword);
 		try {
-			State = 281;
+			State = 303;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case VAR:
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 279;
+				State = 301;
 				Match(VAR);
 				}
 				break;
@@ -1825,7 +2041,7 @@ public partial class UcmdParser : Parser {
 			case BOOL:
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 280;
+				State = 302;
 				builtinType();
 				}
 				break;
@@ -1876,21 +2092,21 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public VarDeclaratorContext varDeclarator() {
 		VarDeclaratorContext _localctx = new VarDeclaratorContext(Context, State);
-		EnterRule(_localctx, 28, RULE_varDeclarator);
+		EnterRule(_localctx, 32, RULE_varDeclarator);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 283;
+			State = 305;
 			Match(IDENTIFIER);
-			State = 286;
+			State = 308;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if (_la==EQUAL) {
 				{
-				State = 284;
+				State = 306;
 				Match(EQUAL);
-				State = 285;
+				State = 307;
 				expression();
 				}
 			}
@@ -1944,28 +2160,28 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ExplicitTypeDeclarationContext explicitTypeDeclaration() {
 		ExplicitTypeDeclarationContext _localctx = new ExplicitTypeDeclarationContext(Context, State);
-		EnterRule(_localctx, 30, RULE_explicitTypeDeclaration);
+		EnterRule(_localctx, 34, RULE_explicitTypeDeclaration);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 288;
+			State = 310;
 			Match(IDENTIFIER);
-			State = 289;
+			State = 311;
 			Match(IDENTIFIER);
-			State = 292;
+			State = 314;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if (_la==EQUAL) {
 				{
-				State = 290;
+				State = 312;
 				Match(EQUAL);
-				State = 291;
+				State = 313;
 				expression();
 				}
 			}
 
-			State = 294;
+			State = 316;
 			Match(SEMI);
 			}
 		}
@@ -2020,28 +2236,28 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public IfStatementContext ifStatement() {
 		IfStatementContext _localctx = new IfStatementContext(Context, State);
-		EnterRule(_localctx, 32, RULE_ifStatement);
+		EnterRule(_localctx, 36, RULE_ifStatement);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 296;
+			State = 318;
 			Match(IF);
-			State = 297;
+			State = 319;
 			Match(LPAREN);
-			State = 298;
+			State = 320;
 			expression();
-			State = 299;
+			State = 321;
 			Match(RPAREN);
-			State = 300;
+			State = 322;
 			controlFlowBody();
-			State = 303;
+			State = 325;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,22,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,26,Context) ) {
 			case 1:
 				{
-				State = 301;
+				State = 323;
 				Match(ELSE);
-				State = 302;
+				State = 324;
 				controlFlowBody();
 				}
 				break;
@@ -2092,22 +2308,22 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ControlFlowBodyContext controlFlowBody() {
 		ControlFlowBodyContext _localctx = new ControlFlowBodyContext(Context, State);
-		EnterRule(_localctx, 34, RULE_controlFlowBody);
+		EnterRule(_localctx, 38, RULE_controlFlowBody);
 		try {
-			State = 307;
+			State = 329;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,23,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,27,Context) ) {
 			case 1:
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 305;
+				State = 327;
 				block();
 				}
 				break;
 			case 2:
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 306;
+				State = 328;
 				statement();
 				}
 				break;
@@ -2166,23 +2382,23 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ForStatementContext forStatement() {
 		ForStatementContext _localctx = new ForStatementContext(Context, State);
-		EnterRule(_localctx, 36, RULE_forStatement);
+		EnterRule(_localctx, 40, RULE_forStatement);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 309;
+			State = 331;
 			Match(FOR);
-			State = 310;
+			State = 332;
 			Match(LPAREN);
-			State = 311;
+			State = 333;
 			forInit();
-			State = 312;
+			State = 334;
 			forCond();
-			State = 313;
+			State = 335;
 			forIter();
-			State = 314;
+			State = 336;
 			Match(RPAREN);
-			State = 315;
+			State = 337;
 			controlFlowBody();
 			}
 		}
@@ -2284,17 +2500,17 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ForInitContext forInit() {
 		ForInitContext _localctx = new ForInitContext(Context, State);
-		EnterRule(_localctx, 38, RULE_forInit);
+		EnterRule(_localctx, 42, RULE_forInit);
 		int _la;
 		try {
-			State = 328;
+			State = 350;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,25,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,29,Context) ) {
 			case 1:
 				_localctx = new ForVarDeclInitContext(_localctx);
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 317;
+				State = 339;
 				forVarDecl();
 				}
 				break;
@@ -2302,23 +2518,23 @@ public partial class UcmdParser : Parser {
 				_localctx = new ForExprInitContext(_localctx);
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 318;
+				State = 340;
 				if (!( !IsForVarKeywordAhead() )) throw new FailedPredicateException(this, " !IsForVarKeywordAhead() ");
-				State = 319;
+				State = 341;
 				expression();
-				State = 323;
+				State = 345;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if ((((_la) & ~0x3f) == 0 && ((1L << _la) & 1066225631232L) != 0)) {
 					{
-					State = 320;
+					State = 342;
 					compoundAssignOp();
-					State = 321;
+					State = 343;
 					expression();
 					}
 				}
 
-				State = 325;
+				State = 347;
 				Match(SEMI);
 				}
 				break;
@@ -2326,7 +2542,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new ForEmptyInitContext(_localctx);
 				EnterOuterAlt(_localctx, 3);
 				{
-				State = 327;
+				State = 349;
 				Match(SEMI);
 				}
 				break;
@@ -2379,12 +2595,12 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ForVarDeclContext forVarDecl() {
 		ForVarDeclContext _localctx = new ForVarDeclContext(Context, State);
-		EnterRule(_localctx, 40, RULE_forVarDecl);
+		EnterRule(_localctx, 44, RULE_forVarDecl);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 330;
+			State = 352;
 			_la = TokenStream.LA(1);
 			if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 14L) != 0)) ) {
 			ErrorHandler.RecoverInline(this);
@@ -2393,21 +2609,21 @@ public partial class UcmdParser : Parser {
 				ErrorHandler.ReportMatch(this);
 			    Consume();
 			}
-			State = 331;
+			State = 353;
 			Match(IDENTIFIER);
-			State = 334;
+			State = 356;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if (_la==EQUAL) {
 				{
-				State = 332;
+				State = 354;
 				Match(EQUAL);
-				State = 333;
+				State = 355;
 				expression();
 				}
 			}
 
-			State = 336;
+			State = 358;
 			Match(SEMI);
 			}
 		}
@@ -2453,27 +2669,27 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ForCondContext forCond() {
 		ForCondContext _localctx = new ForCondContext(Context, State);
-		EnterRule(_localctx, 42, RULE_forCond);
+		EnterRule(_localctx, 46, RULE_forCond);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 339;
+			State = 361;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,27,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,31,Context) ) {
 			case 1:
 				{
-				State = 338;
+				State = 360;
 				expression();
 				}
 				break;
 			}
-			State = 342;
+			State = 364;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if (_la==SEMI) {
 				{
-				State = 341;
+				State = 363;
 				Match(SEMI);
 				}
 			}
@@ -2527,26 +2743,26 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ForIterContext forIter() {
 		ForIterContext _localctx = new ForIterContext(Context, State);
-		EnterRule(_localctx, 44, RULE_forIter);
+		EnterRule(_localctx, 48, RULE_forIter);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 350;
+			State = 372;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if ((((_la) & ~0x3f) == 0 && ((1L << _la) & 74872370564696124L) != 0) || ((((_la - 66)) & ~0x3f) == 0 && ((1L << (_la - 66)) & 15L) != 0)) {
 				{
-				State = 344;
+				State = 366;
 				expression();
-				State = 348;
+				State = 370;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if ((((_la) & ~0x3f) == 0 && ((1L << _la) & 1066225631232L) != 0)) {
 					{
-					State = 345;
+					State = 367;
 					compoundAssignOp();
-					State = 346;
+					State = 368;
 					expression();
 					}
 				}
@@ -2600,12 +2816,12 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public CompoundAssignOpContext compoundAssignOp() {
 		CompoundAssignOpContext _localctx = new CompoundAssignOpContext(Context, State);
-		EnterRule(_localctx, 46, RULE_compoundAssignOp);
+		EnterRule(_localctx, 50, RULE_compoundAssignOp);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 352;
+			State = 374;
 			_la = TokenStream.LA(1);
 			if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 1066225631232L) != 0)) ) {
 			ErrorHandler.RecoverInline(this);
@@ -2669,20 +2885,20 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ForeachStatementContext foreachStatement() {
 		ForeachStatementContext _localctx = new ForeachStatementContext(Context, State);
-		EnterRule(_localctx, 48, RULE_foreachStatement);
+		EnterRule(_localctx, 52, RULE_foreachStatement);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 354;
+			State = 376;
 			Match(FOREACH);
-			State = 355;
+			State = 377;
 			Match(LPAREN);
-			State = 358;
+			State = 380;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case VAR:
 				{
-				State = 356;
+				State = 378;
 				Match(VAR);
 				}
 				break;
@@ -2693,22 +2909,22 @@ public partial class UcmdParser : Parser {
 			case VOID:
 			case IDENTIFIER:
 				{
-				State = 357;
+				State = 379;
 				parameterTypeName();
 				}
 				break;
 			default:
 				throw new NoViableAltException(this);
 			}
-			State = 360;
+			State = 382;
 			Match(IDENTIFIER);
-			State = 361;
+			State = 383;
 			Match(IN);
-			State = 362;
+			State = 384;
 			expression();
-			State = 363;
+			State = 385;
 			Match(RPAREN);
-			State = 364;
+			State = 386;
 			controlFlowBody();
 			}
 		}
@@ -2759,19 +2975,19 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public WhileStatementContext whileStatement() {
 		WhileStatementContext _localctx = new WhileStatementContext(Context, State);
-		EnterRule(_localctx, 50, RULE_whileStatement);
+		EnterRule(_localctx, 54, RULE_whileStatement);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 366;
+			State = 388;
 			Match(WHILE);
-			State = 367;
+			State = 389;
 			Match(LPAREN);
-			State = 368;
+			State = 390;
 			expression();
-			State = 369;
+			State = 391;
 			Match(RPAREN);
-			State = 370;
+			State = 392;
 			controlFlowBody();
 			}
 		}
@@ -2821,30 +3037,30 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public BlockContext block() {
 		BlockContext _localctx = new BlockContext(Context, State);
-		EnterRule(_localctx, 52, RULE_block);
+		EnterRule(_localctx, 56, RULE_block);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 372;
+			State = 394;
 			Match(LBRACE);
-			State = 376;
+			State = 398;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,32,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,36,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 373;
+					State = 395;
 					statement();
 					}
 					} 
 				}
-				State = 378;
+				State = 400;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,32,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,36,Context);
 			}
-			State = 379;
+			State = 401;
 			Match(RBRACE);
 			}
 		}
@@ -2888,18 +3104,18 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public BreakStatementContext breakStatement() {
 		BreakStatementContext _localctx = new BreakStatementContext(Context, State);
-		EnterRule(_localctx, 54, RULE_breakStatement);
+		EnterRule(_localctx, 58, RULE_breakStatement);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 381;
+			State = 403;
 			Match(BREAK);
-			State = 383;
+			State = 405;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,33,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,37,Context) ) {
 			case 1:
 				{
-				State = 382;
+				State = 404;
 				Match(SEMI);
 				}
 				break;
@@ -2946,18 +3162,18 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ContinueStatementContext continueStatement() {
 		ContinueStatementContext _localctx = new ContinueStatementContext(Context, State);
-		EnterRule(_localctx, 56, RULE_continueStatement);
+		EnterRule(_localctx, 60, RULE_continueStatement);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 385;
+			State = 407;
 			Match(CONTINUE);
-			State = 387;
+			State = 409;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,34,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,38,Context) ) {
 			case 1:
 				{
-				State = 386;
+				State = 408;
 				Match(SEMI);
 				}
 				break;
@@ -3036,25 +3252,25 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ReturnStatementContext returnStatement() {
 		ReturnStatementContext _localctx = new ReturnStatementContext(Context, State);
-		EnterRule(_localctx, 58, RULE_returnStatement);
+		EnterRule(_localctx, 62, RULE_returnStatement);
 		try {
-			State = 399;
+			State = 421;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,37,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,41,Context) ) {
 			case 1:
 				_localctx = new ReturnWithValueContext(_localctx);
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 389;
+				State = 411;
 				Match(RETURN);
-				State = 390;
+				State = 412;
 				expression();
-				State = 392;
+				State = 414;
 				ErrorHandler.Sync(this);
-				switch ( Interpreter.AdaptivePredict(TokenStream,35,Context) ) {
+				switch ( Interpreter.AdaptivePredict(TokenStream,39,Context) ) {
 				case 1:
 					{
-					State = 391;
+					State = 413;
 					Match(SEMI);
 					}
 					break;
@@ -3065,16 +3281,16 @@ public partial class UcmdParser : Parser {
 				_localctx = new ReturnBareContext(_localctx);
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 394;
+				State = 416;
 				if (!( IsReturnBoundaryAhead() )) throw new FailedPredicateException(this, " IsReturnBoundaryAhead() ");
-				State = 395;
+				State = 417;
 				Match(RETURN);
-				State = 397;
+				State = 419;
 				ErrorHandler.Sync(this);
-				switch ( Interpreter.AdaptivePredict(TokenStream,36,Context) ) {
+				switch ( Interpreter.AdaptivePredict(TokenStream,40,Context) ) {
 				case 1:
 					{
-					State = 396;
+					State = 418;
 					Match(SEMI);
 					}
 					break;
@@ -3134,21 +3350,21 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public TryStatementContext tryStatement() {
 		TryStatementContext _localctx = new TryStatementContext(Context, State);
-		EnterRule(_localctx, 60, RULE_tryStatement);
+		EnterRule(_localctx, 64, RULE_tryStatement);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 401;
+			State = 423;
 			Match(TRY);
-			State = 402;
+			State = 424;
 			block();
-			State = 412;
+			State = 434;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case CATCH:
 				{
-				State = 404;
+				State = 426;
 				ErrorHandler.Sync(this);
 				_alt = 1;
 				do {
@@ -3156,7 +3372,7 @@ public partial class UcmdParser : Parser {
 					case 1:
 						{
 						{
-						State = 403;
+						State = 425;
 						catchClause();
 						}
 						}
@@ -3164,16 +3380,16 @@ public partial class UcmdParser : Parser {
 					default:
 						throw new NoViableAltException(this);
 					}
-					State = 406;
+					State = 428;
 					ErrorHandler.Sync(this);
-					_alt = Interpreter.AdaptivePredict(TokenStream,38,Context);
+					_alt = Interpreter.AdaptivePredict(TokenStream,42,Context);
 				} while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER );
-				State = 409;
+				State = 431;
 				ErrorHandler.Sync(this);
-				switch ( Interpreter.AdaptivePredict(TokenStream,39,Context) ) {
+				switch ( Interpreter.AdaptivePredict(TokenStream,43,Context) ) {
 				case 1:
 					{
-					State = 408;
+					State = 430;
 					finallyClause();
 					}
 					break;
@@ -3182,7 +3398,7 @@ public partial class UcmdParser : Parser {
 				break;
 			case FINALLY:
 				{
-				State = 411;
+				State = 433;
 				finallyClause();
 				}
 				break;
@@ -3239,43 +3455,43 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public CatchClauseContext catchClause() {
 		CatchClauseContext _localctx = new CatchClauseContext(Context, State);
-		EnterRule(_localctx, 62, RULE_catchClause);
+		EnterRule(_localctx, 66, RULE_catchClause);
 		int _la;
 		try {
-			State = 425;
+			State = 447;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,42,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,46,Context) ) {
 			case 1:
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 414;
+				State = 436;
 				Match(CATCH);
-				State = 415;
+				State = 437;
 				Match(LPAREN);
-				State = 416;
+				State = 438;
 				parameterTypeName();
-				State = 418;
+				State = 440;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if (_la==IDENTIFIER) {
 					{
-					State = 417;
+					State = 439;
 					Match(IDENTIFIER);
 					}
 				}
 
-				State = 420;
+				State = 442;
 				Match(RPAREN);
-				State = 421;
+				State = 443;
 				block();
 				}
 				break;
 			case 2:
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 423;
+				State = 445;
 				Match(CATCH);
-				State = 424;
+				State = 446;
 				block();
 				}
 				break;
@@ -3323,13 +3539,13 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public FinallyClauseContext finallyClause() {
 		FinallyClauseContext _localctx = new FinallyClauseContext(Context, State);
-		EnterRule(_localctx, 64, RULE_finallyClause);
+		EnterRule(_localctx, 68, RULE_finallyClause);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 427;
+			State = 449;
 			Match(FINALLY);
-			State = 428;
+			State = 450;
 			block();
 			}
 		}
@@ -3376,28 +3592,28 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ThrowStatementContext throwStatement() {
 		ThrowStatementContext _localctx = new ThrowStatementContext(Context, State);
-		EnterRule(_localctx, 66, RULE_throwStatement);
+		EnterRule(_localctx, 70, RULE_throwStatement);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 430;
+			State = 452;
 			Match(THROW);
-			State = 432;
+			State = 454;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,43,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,47,Context) ) {
 			case 1:
 				{
-				State = 431;
+				State = 453;
 				expression();
 				}
 				break;
 			}
-			State = 435;
+			State = 457;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,44,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,48,Context) ) {
 			case 1:
 				{
-				State = 434;
+				State = 456;
 				Match(SEMI);
 				}
 				break;
@@ -3452,17 +3668,17 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public CompoundAssignmentStatementContext compoundAssignmentStatement() {
 		CompoundAssignmentStatementContext _localctx = new CompoundAssignmentStatementContext(Context, State);
-		EnterRule(_localctx, 68, RULE_compoundAssignmentStatement);
+		EnterRule(_localctx, 72, RULE_compoundAssignmentStatement);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 437;
+			State = 459;
 			expression();
-			State = 438;
+			State = 460;
 			compoundAssignOp();
-			State = 439;
+			State = 461;
 			expression();
-			State = 440;
+			State = 462;
 			Match(SEMI);
 			}
 		}
@@ -3508,13 +3724,13 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ExpressionStatementContext expressionStatement() {
 		ExpressionStatementContext _localctx = new ExpressionStatementContext(Context, State);
-		EnterRule(_localctx, 70, RULE_expressionStatement);
+		EnterRule(_localctx, 74, RULE_expressionStatement);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 442;
+			State = 464;
 			expression();
-			State = 443;
+			State = 465;
 			Match(SEMI);
 			}
 		}
@@ -3559,11 +3775,11 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ExpressionContext expression() {
 		ExpressionContext _localctx = new ExpressionContext(Context, State);
-		EnterRule(_localctx, 72, RULE_expression);
+		EnterRule(_localctx, 76, RULE_expression);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 445;
+			State = 467;
 			assignmentExpression();
 			}
 		}
@@ -3612,20 +3828,20 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public AssignmentExpressionContext assignmentExpression() {
 		AssignmentExpressionContext _localctx = new AssignmentExpressionContext(Context, State);
-		EnterRule(_localctx, 74, RULE_assignmentExpression);
+		EnterRule(_localctx, 78, RULE_assignmentExpression);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 447;
+			State = 469;
 			conditionalExpression();
-			State = 450;
+			State = 472;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,45,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,49,Context) ) {
 			case 1:
 				{
-				State = 448;
+				State = 470;
 				Match(EQUAL);
-				State = 449;
+				State = 471;
 				assignmentExpression();
 				}
 				break;
@@ -3681,24 +3897,24 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ConditionalExpressionContext conditionalExpression() {
 		ConditionalExpressionContext _localctx = new ConditionalExpressionContext(Context, State);
-		EnterRule(_localctx, 76, RULE_conditionalExpression);
+		EnterRule(_localctx, 80, RULE_conditionalExpression);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 452;
+			State = 474;
 			nullCoalescingExpression();
-			State = 458;
+			State = 480;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,46,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,50,Context) ) {
 			case 1:
 				{
-				State = 453;
+				State = 475;
 				Match(QUESTION);
-				State = 454;
+				State = 476;
 				expression();
-				State = 455;
+				State = 477;
 				Match(COLON);
-				State = 456;
+				State = 478;
 				conditionalExpression();
 				}
 				break;
@@ -3753,30 +3969,30 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public NullCoalescingExpressionContext nullCoalescingExpression() {
 		NullCoalescingExpressionContext _localctx = new NullCoalescingExpressionContext(Context, State);
-		EnterRule(_localctx, 78, RULE_nullCoalescingExpression);
+		EnterRule(_localctx, 82, RULE_nullCoalescingExpression);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 460;
+			State = 482;
 			orExpression();
-			State = 465;
+			State = 487;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,47,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,51,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 461;
+					State = 483;
 					Match(QUESTION_QUESTION);
-					State = 462;
+					State = 484;
 					orExpression();
 					}
 					} 
 				}
-				State = 467;
+				State = 489;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,47,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,51,Context);
 			}
 			}
 		}
@@ -3828,30 +4044,30 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public OrExpressionContext orExpression() {
 		OrExpressionContext _localctx = new OrExpressionContext(Context, State);
-		EnterRule(_localctx, 80, RULE_orExpression);
+		EnterRule(_localctx, 84, RULE_orExpression);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 468;
+			State = 490;
 			andExpression();
-			State = 473;
+			State = 495;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,48,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,52,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 469;
+					State = 491;
 					Match(PIPE_PIPE);
-					State = 470;
+					State = 492;
 					andExpression();
 					}
 					} 
 				}
-				State = 475;
+				State = 497;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,48,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,52,Context);
 			}
 			}
 		}
@@ -3903,30 +4119,30 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public AndExpressionContext andExpression() {
 		AndExpressionContext _localctx = new AndExpressionContext(Context, State);
-		EnterRule(_localctx, 82, RULE_andExpression);
+		EnterRule(_localctx, 86, RULE_andExpression);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 476;
+			State = 498;
 			isExpression();
-			State = 481;
+			State = 503;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,49,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,53,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 477;
+					State = 499;
 					Match(AMP_AMP);
-					State = 478;
+					State = 500;
 					isExpression();
 					}
 					} 
 				}
-				State = 483;
+				State = 505;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,49,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,53,Context);
 			}
 			}
 		}
@@ -3981,30 +4197,30 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public IsExpressionContext isExpression() {
 		IsExpressionContext _localctx = new IsExpressionContext(Context, State);
-		EnterRule(_localctx, 84, RULE_isExpression);
+		EnterRule(_localctx, 88, RULE_isExpression);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 484;
+			State = 506;
 			asExpression();
-			State = 489;
+			State = 511;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,50,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,54,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 485;
+					State = 507;
 					Match(IS);
-					State = 486;
+					State = 508;
 					isTypeName();
 					}
 					} 
 				}
-				State = 491;
+				State = 513;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,50,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,54,Context);
 			}
 			}
 		}
@@ -4034,6 +4250,8 @@ public partial class UcmdParser : Parser {
 		[System.Diagnostics.DebuggerNonUserCode] public GenericParamArgsContext genericParamArgs() {
 			return GetRuleContext<GenericParamArgsContext>(0);
 		}
+		[System.Diagnostics.DebuggerNonUserCode] public ITerminalNode LBRACKET() { return GetToken(UcmdParser.LBRACKET, 0); }
+		[System.Diagnostics.DebuggerNonUserCode] public ITerminalNode RBRACKET() { return GetToken(UcmdParser.RBRACKET, 0); }
 		public IsTypeNameContext(ParserRuleContext parent, int invokingState)
 			: base(parent, invokingState)
 		{
@@ -4060,12 +4278,12 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public IsTypeNameContext isTypeName() {
 		IsTypeNameContext _localctx = new IsTypeNameContext(Context, State);
-		EnterRule(_localctx, 86, RULE_isTypeName);
+		EnterRule(_localctx, 90, RULE_isTypeName);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 494;
+			State = 516;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case INT:
@@ -4073,44 +4291,56 @@ public partial class UcmdParser : Parser {
 			case STRING_KW:
 			case BOOL:
 				{
-				State = 492;
+				State = 514;
 				builtinType();
 				}
 				break;
 			case IDENTIFIER:
 				{
-				State = 493;
+				State = 515;
 				Match(IDENTIFIER);
 				}
 				break;
 			default:
 				throw new NoViableAltException(this);
 			}
-			State = 500;
+			State = 522;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,52,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,56,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 496;
+					State = 518;
 					Match(DOT);
-					State = 497;
+					State = 519;
 					Match(IDENTIFIER);
 					}
 					} 
 				}
-				State = 502;
+				State = 524;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,52,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,56,Context);
 			}
-			State = 504;
+			State = 526;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,53,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,57,Context) ) {
 			case 1:
 				{
-				State = 503;
+				State = 525;
 				genericParamArgs();
+				}
+				break;
+			}
+			State = 530;
+			ErrorHandler.Sync(this);
+			switch ( Interpreter.AdaptivePredict(TokenStream,58,Context) ) {
+			case 1:
+				{
+				State = 528;
+				Match(LBRACKET);
+				State = 529;
+				Match(RBRACKET);
 				}
 				break;
 			}
@@ -4167,30 +4397,30 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public AsExpressionContext asExpression() {
 		AsExpressionContext _localctx = new AsExpressionContext(Context, State);
-		EnterRule(_localctx, 88, RULE_asExpression);
+		EnterRule(_localctx, 92, RULE_asExpression);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 506;
+			State = 532;
 			equalityExpression();
-			State = 511;
+			State = 537;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,54,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,59,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 507;
+					State = 533;
 					Match(AS);
-					State = 508;
+					State = 534;
 					asTypeName();
 					}
 					} 
 				}
-				State = 513;
+				State = 539;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,54,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,59,Context);
 			}
 			}
 		}
@@ -4220,6 +4450,8 @@ public partial class UcmdParser : Parser {
 		[System.Diagnostics.DebuggerNonUserCode] public GenericParamArgsContext genericParamArgs() {
 			return GetRuleContext<GenericParamArgsContext>(0);
 		}
+		[System.Diagnostics.DebuggerNonUserCode] public ITerminalNode LBRACKET() { return GetToken(UcmdParser.LBRACKET, 0); }
+		[System.Diagnostics.DebuggerNonUserCode] public ITerminalNode RBRACKET() { return GetToken(UcmdParser.RBRACKET, 0); }
 		public AsTypeNameContext(ParserRuleContext parent, int invokingState)
 			: base(parent, invokingState)
 		{
@@ -4246,12 +4478,12 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public AsTypeNameContext asTypeName() {
 		AsTypeNameContext _localctx = new AsTypeNameContext(Context, State);
-		EnterRule(_localctx, 90, RULE_asTypeName);
+		EnterRule(_localctx, 94, RULE_asTypeName);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 516;
+			State = 542;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case INT:
@@ -4259,44 +4491,56 @@ public partial class UcmdParser : Parser {
 			case STRING_KW:
 			case BOOL:
 				{
-				State = 514;
+				State = 540;
 				builtinType();
 				}
 				break;
 			case IDENTIFIER:
 				{
-				State = 515;
+				State = 541;
 				Match(IDENTIFIER);
 				}
 				break;
 			default:
 				throw new NoViableAltException(this);
 			}
-			State = 522;
+			State = 548;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,56,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,61,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 518;
+					State = 544;
 					Match(DOT);
-					State = 519;
+					State = 545;
 					Match(IDENTIFIER);
 					}
 					} 
 				}
-				State = 524;
+				State = 550;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,56,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,61,Context);
 			}
-			State = 526;
+			State = 552;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,57,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,62,Context) ) {
 			case 1:
 				{
-				State = 525;
+				State = 551;
 				genericParamArgs();
+				}
+				break;
+			}
+			State = 556;
+			ErrorHandler.Sync(this);
+			switch ( Interpreter.AdaptivePredict(TokenStream,63,Context) ) {
+			case 1:
+				{
+				State = 554;
+				Match(LBRACKET);
+				State = 555;
+				Match(RBRACKET);
 				}
 				break;
 			}
@@ -4354,22 +4598,22 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public EqualityExpressionContext equalityExpression() {
 		EqualityExpressionContext _localctx = new EqualityExpressionContext(Context, State);
-		EnterRule(_localctx, 92, RULE_equalityExpression);
+		EnterRule(_localctx, 96, RULE_equalityExpression);
 		int _la;
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 528;
+			State = 558;
 			comparisonExpression();
-			State = 533;
+			State = 563;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,58,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,64,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 529;
+					State = 559;
 					_la = TokenStream.LA(1);
 					if ( !(_la==EQUAL_EQUAL || _la==BANG_EQUAL) ) {
 					ErrorHandler.RecoverInline(this);
@@ -4378,14 +4622,14 @@ public partial class UcmdParser : Parser {
 						ErrorHandler.ReportMatch(this);
 					    Consume();
 					}
-					State = 530;
+					State = 560;
 					comparisonExpression();
 					}
 					} 
 				}
-				State = 535;
+				State = 565;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,58,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,64,Context);
 			}
 			}
 		}
@@ -4449,22 +4693,22 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ComparisonExpressionContext comparisonExpression() {
 		ComparisonExpressionContext _localctx = new ComparisonExpressionContext(Context, State);
-		EnterRule(_localctx, 94, RULE_comparisonExpression);
+		EnterRule(_localctx, 98, RULE_comparisonExpression);
 		int _la;
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 536;
+			State = 566;
 			additiveExpression();
-			State = 541;
+			State = 571;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,59,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,65,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 537;
+					State = 567;
 					_la = TokenStream.LA(1);
 					if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 435406604599296L) != 0)) ) {
 					ErrorHandler.RecoverInline(this);
@@ -4473,14 +4717,14 @@ public partial class UcmdParser : Parser {
 						ErrorHandler.ReportMatch(this);
 					    Consume();
 					}
-					State = 538;
+					State = 568;
 					additiveExpression();
 					}
 					} 
 				}
-				State = 543;
+				State = 573;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,59,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,65,Context);
 			}
 			}
 		}
@@ -4536,22 +4780,22 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public AdditiveExpressionContext additiveExpression() {
 		AdditiveExpressionContext _localctx = new AdditiveExpressionContext(Context, State);
-		EnterRule(_localctx, 96, RULE_additiveExpression);
+		EnterRule(_localctx, 100, RULE_additiveExpression);
 		int _la;
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 544;
+			State = 574;
 			multiplicativeExpression();
-			State = 549;
+			State = 579;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,60,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,66,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 545;
+					State = 575;
 					_la = TokenStream.LA(1);
 					if ( !(_la==PLUS || _la==MINUS) ) {
 					ErrorHandler.RecoverInline(this);
@@ -4560,14 +4804,14 @@ public partial class UcmdParser : Parser {
 						ErrorHandler.ReportMatch(this);
 					    Consume();
 					}
-					State = 546;
+					State = 576;
 					multiplicativeExpression();
 					}
 					} 
 				}
-				State = 551;
+				State = 581;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,60,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,66,Context);
 			}
 			}
 		}
@@ -4627,22 +4871,22 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public MultiplicativeExpressionContext multiplicativeExpression() {
 		MultiplicativeExpressionContext _localctx = new MultiplicativeExpressionContext(Context, State);
-		EnterRule(_localctx, 98, RULE_multiplicativeExpression);
+		EnterRule(_localctx, 102, RULE_multiplicativeExpression);
 		int _la;
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 552;
+			State = 582;
 			unaryExpression();
-			State = 557;
+			State = 587;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,61,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,67,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 553;
+					State = 583;
 					_la = TokenStream.LA(1);
 					if ( !((((_la) & ~0x3f) == 0 && ((1L << _la) & 31525197391593472L) != 0)) ) {
 					ErrorHandler.RecoverInline(this);
@@ -4651,14 +4895,14 @@ public partial class UcmdParser : Parser {
 						ErrorHandler.ReportMatch(this);
 					    Consume();
 					}
-					State = 554;
+					State = 584;
 					unaryExpression();
 					}
 					} 
 				}
-				State = 559;
+				State = 589;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,61,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,67,Context);
 			}
 			}
 		}
@@ -4781,17 +5025,17 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public UnaryExpressionContext unaryExpression() {
 		UnaryExpressionContext _localctx = new UnaryExpressionContext(Context, State);
-		EnterRule(_localctx, 100, RULE_unaryExpression);
+		EnterRule(_localctx, 104, RULE_unaryExpression);
 		int _la;
 		try {
-			State = 566;
+			State = 596;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,62,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,68,Context) ) {
 			case 1:
 				_localctx = new UnaryOpExprContext(_localctx);
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 560;
+				State = 590;
 				_la = TokenStream.LA(1);
 				if ( !(_la==BANG || _la==MINUS) ) {
 				ErrorHandler.RecoverInline(this);
@@ -4800,7 +5044,7 @@ public partial class UcmdParser : Parser {
 					ErrorHandler.ReportMatch(this);
 				    Consume();
 				}
-				State = 561;
+				State = 591;
 				unaryExpression();
 				}
 				break;
@@ -4808,7 +5052,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new PrefixIncExprContext(_localctx);
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 562;
+				State = 592;
 				_la = TokenStream.LA(1);
 				if ( !(_la==PLUS_PLUS || _la==MINUS_MINUS) ) {
 				ErrorHandler.RecoverInline(this);
@@ -4817,7 +5061,7 @@ public partial class UcmdParser : Parser {
 					ErrorHandler.ReportMatch(this);
 				    Consume();
 				}
-				State = 563;
+				State = 593;
 				unaryExpression();
 				}
 				break;
@@ -4825,7 +5069,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new CastExprAltContext(_localctx);
 				EnterOuterAlt(_localctx, 3);
 				{
-				State = 564;
+				State = 594;
 				castExpression();
 				}
 				break;
@@ -4833,7 +5077,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new PostfixExprAltContext(_localctx);
 				EnterOuterAlt(_localctx, 4);
 				{
-				State = 565;
+				State = 595;
 				postfixExpression();
 				}
 				break;
@@ -4885,17 +5129,17 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public CastExpressionContext castExpression() {
 		CastExpressionContext _localctx = new CastExpressionContext(Context, State);
-		EnterRule(_localctx, 102, RULE_castExpression);
+		EnterRule(_localctx, 106, RULE_castExpression);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 568;
+			State = 598;
 			Match(LPAREN);
-			State = 569;
+			State = 599;
 			castTypeName();
-			State = 570;
+			State = 600;
 			Match(RPAREN);
-			State = 571;
+			State = 601;
 			unaryExpression();
 			}
 		}
@@ -4951,12 +5195,12 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public CastTypeNameContext castTypeName() {
 		CastTypeNameContext _localctx = new CastTypeNameContext(Context, State);
-		EnterRule(_localctx, 104, RULE_castTypeName);
+		EnterRule(_localctx, 108, RULE_castTypeName);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 582;
+			State = 612;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case INT:
@@ -4964,27 +5208,27 @@ public partial class UcmdParser : Parser {
 			case STRING_KW:
 			case BOOL:
 				{
-				State = 573;
+				State = 603;
 				builtinType();
 				}
 				break;
 			case IDENTIFIER:
 				{
-				State = 574;
+				State = 604;
 				Match(IDENTIFIER);
-				State = 579;
+				State = 609;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				while (_la==DOT) {
 					{
 					{
-					State = 575;
+					State = 605;
 					Match(DOT);
-					State = 576;
+					State = 606;
 					Match(IDENTIFIER);
 					}
 					}
-					State = 581;
+					State = 611;
 					ErrorHandler.Sync(this);
 					_la = TokenStream.LA(1);
 				}
@@ -4993,12 +5237,12 @@ public partial class UcmdParser : Parser {
 			default:
 				throw new NoViableAltException(this);
 			}
-			State = 585;
+			State = 615;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if (_la==LESS) {
 				{
-				State = 584;
+				State = 614;
 				castGenericArgs();
 				}
 			}
@@ -5055,32 +5299,32 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public CastGenericArgsContext castGenericArgs() {
 		CastGenericArgsContext _localctx = new CastGenericArgsContext(Context, State);
-		EnterRule(_localctx, 106, RULE_castGenericArgs);
+		EnterRule(_localctx, 110, RULE_castGenericArgs);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 587;
+			State = 617;
 			Match(LESS);
-			State = 588;
+			State = 618;
 			castTypeName();
-			State = 593;
+			State = 623;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			while (_la==COMMA) {
 				{
 				{
-				State = 589;
+				State = 619;
 				Match(COMMA);
-				State = 590;
+				State = 620;
 				castTypeName();
 				}
 				}
-				State = 595;
+				State = 625;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			}
-			State = 596;
+			State = 626;
 			Match(GREATER);
 			}
 		}
@@ -5131,28 +5375,28 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public PostfixExpressionContext postfixExpression() {
 		PostfixExpressionContext _localctx = new PostfixExpressionContext(Context, State);
-		EnterRule(_localctx, 108, RULE_postfixExpression);
+		EnterRule(_localctx, 112, RULE_postfixExpression);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 598;
+			State = 628;
 			primaryExpression();
-			State = 602;
+			State = 632;
 			ErrorHandler.Sync(this);
-			_alt = Interpreter.AdaptivePredict(TokenStream,67,Context);
+			_alt = Interpreter.AdaptivePredict(TokenStream,73,Context);
 			while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 				if ( _alt==1 ) {
 					{
 					{
-					State = 599;
+					State = 629;
 					postfixOp();
 					}
 					} 
 				}
-				State = 604;
+				State = 634;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,67,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,73,Context);
 			}
 			}
 		}
@@ -5412,31 +5656,31 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public PostfixOpContext postfixOp() {
 		PostfixOpContext _localctx = new PostfixOpContext(Context, State);
-		EnterRule(_localctx, 110, RULE_postfixOp);
+		EnterRule(_localctx, 114, RULE_postfixOp);
 		int _la;
 		try {
-			State = 634;
+			State = 664;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,70,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,76,Context) ) {
 			case 1:
 				_localctx = new ConditionalCallOpContext(_localctx);
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 605;
+				State = 635;
 				Match(QUESTION_DOT);
-				State = 606;
+				State = 636;
 				Match(IDENTIFIER);
-				State = 608;
+				State = 638;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if (_la==LESS) {
 					{
-					State = 607;
+					State = 637;
 					genericParamArgs();
 					}
 				}
 
-				State = 610;
+				State = 640;
 				argumentList();
 				}
 				break;
@@ -5444,9 +5688,9 @@ public partial class UcmdParser : Parser {
 				_localctx = new ConditionalMemberOpContext(_localctx);
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 611;
+				State = 641;
 				Match(QUESTION_DOT);
-				State = 612;
+				State = 642;
 				Match(IDENTIFIER);
 				}
 				break;
@@ -5454,21 +5698,21 @@ public partial class UcmdParser : Parser {
 				_localctx = new MemberCallOpContext(_localctx);
 				EnterOuterAlt(_localctx, 3);
 				{
-				State = 613;
+				State = 643;
 				Match(DOT);
-				State = 614;
+				State = 644;
 				Match(IDENTIFIER);
-				State = 616;
+				State = 646;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if (_la==LESS) {
 					{
-					State = 615;
+					State = 645;
 					genericParamArgs();
 					}
 				}
 
-				State = 618;
+				State = 648;
 				argumentList();
 				}
 				break;
@@ -5476,9 +5720,9 @@ public partial class UcmdParser : Parser {
 				_localctx = new MemberAccessOpContext(_localctx);
 				EnterOuterAlt(_localctx, 4);
 				{
-				State = 619;
+				State = 649;
 				Match(DOT);
-				State = 620;
+				State = 650;
 				Match(IDENTIFIER);
 				}
 				break;
@@ -5486,11 +5730,11 @@ public partial class UcmdParser : Parser {
 				_localctx = new IndexerOpContext(_localctx);
 				EnterOuterAlt(_localctx, 5);
 				{
-				State = 621;
+				State = 651;
 				Match(LBRACKET);
-				State = 622;
+				State = 652;
 				expression();
-				State = 623;
+				State = 653;
 				Match(RBRACKET);
 				}
 				break;
@@ -5498,9 +5742,9 @@ public partial class UcmdParser : Parser {
 				_localctx = new GenericCallOpContext(_localctx);
 				EnterOuterAlt(_localctx, 6);
 				{
-				State = 625;
+				State = 655;
 				genericParamArgs();
-				State = 626;
+				State = 656;
 				argumentList();
 				}
 				break;
@@ -5508,9 +5752,9 @@ public partial class UcmdParser : Parser {
 				_localctx = new GenericTypeRefOpContext(_localctx);
 				EnterOuterAlt(_localctx, 7);
 				{
-				State = 628;
+				State = 658;
 				genericParamArgs();
-				State = 629;
+				State = 659;
 				if (!( GenericTypeRefFollows() )) throw new FailedPredicateException(this, " GenericTypeRefFollows() ");
 				}
 				break;
@@ -5518,7 +5762,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new DirectCallOpContext(_localctx);
 				EnterOuterAlt(_localctx, 8);
 				{
-				State = 631;
+				State = 661;
 				argumentList();
 				}
 				break;
@@ -5526,7 +5770,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new PostfixIncOpContext(_localctx);
 				EnterOuterAlt(_localctx, 9);
 				{
-				State = 632;
+				State = 662;
 				Match(PLUS_PLUS);
 				}
 				break;
@@ -5534,7 +5778,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new PostfixDecOpContext(_localctx);
 				EnterOuterAlt(_localctx, 10);
 				{
-				State = 633;
+				State = 663;
 				Match(MINUS_MINUS);
 				}
 				break;
@@ -5590,40 +5834,40 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ArgumentListContext argumentList() {
 		ArgumentListContext _localctx = new ArgumentListContext(Context, State);
-		EnterRule(_localctx, 112, RULE_argumentList);
+		EnterRule(_localctx, 116, RULE_argumentList);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 636;
+			State = 666;
 			Match(LPAREN);
-			State = 645;
+			State = 675;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if ((((_la) & ~0x3f) == 0 && ((1L << _la) & 74872370564696124L) != 0) || ((((_la - 66)) & ~0x3f) == 0 && ((1L << (_la - 66)) & 15L) != 0)) {
 				{
-				State = 637;
+				State = 667;
 				expression();
-				State = 642;
+				State = 672;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				while (_la==COMMA) {
 					{
 					{
-					State = 638;
+					State = 668;
 					Match(COMMA);
-					State = 639;
+					State = 669;
 					expression();
 					}
 					}
-					State = 644;
+					State = 674;
 					ErrorHandler.Sync(this);
 					_la = TokenStream.LA(1);
 				}
 				}
 			}
 
-			State = 647;
+			State = 677;
 			Match(RPAREN);
 			}
 		}
@@ -5908,16 +6152,16 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public PrimaryExpressionContext primaryExpression() {
 		PrimaryExpressionContext _localctx = new PrimaryExpressionContext(Context, State);
-		EnterRule(_localctx, 114, RULE_primaryExpression);
+		EnterRule(_localctx, 118, RULE_primaryExpression);
 		try {
-			State = 664;
+			State = 694;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case NUMBER:
 				_localctx = new NumberLiteralContext(_localctx);
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 649;
+				State = 679;
 				Match(NUMBER);
 				}
 				break;
@@ -5925,7 +6169,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new StringLiteralContext(_localctx);
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 650;
+				State = 680;
 				Match(STRING);
 				}
 				break;
@@ -5933,7 +6177,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new CharLiteralContext(_localctx);
 				EnterOuterAlt(_localctx, 3);
 				{
-				State = 651;
+				State = 681;
 				Match(CHAR);
 				}
 				break;
@@ -5941,7 +6185,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new InterpolatedStringLiteralContext(_localctx);
 				EnterOuterAlt(_localctx, 4);
 				{
-				State = 652;
+				State = 682;
 				interpolatedString();
 				}
 				break;
@@ -5949,7 +6193,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new BooleanLiteralContext(_localctx);
 				EnterOuterAlt(_localctx, 5);
 				{
-				State = 653;
+				State = 683;
 				Match(BOOLEAN);
 				}
 				break;
@@ -5957,7 +6201,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new NullLiteralContext(_localctx);
 				EnterOuterAlt(_localctx, 6);
 				{
-				State = 654;
+				State = 684;
 				Match(NULL);
 				}
 				break;
@@ -5965,7 +6209,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new NewExprAltContext(_localctx);
 				EnterOuterAlt(_localctx, 7);
 				{
-				State = 655;
+				State = 685;
 				newExpression();
 				}
 				break;
@@ -5973,11 +6217,11 @@ public partial class UcmdParser : Parser {
 				_localctx = new ParenExprContext(_localctx);
 				EnterOuterAlt(_localctx, 8);
 				{
-				State = 656;
+				State = 686;
 				Match(LPAREN);
-				State = 657;
+				State = 687;
 				expression();
-				State = 658;
+				State = 688;
 				Match(RPAREN);
 				}
 				break;
@@ -5988,7 +6232,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new TypeKeywordIdentifierContext(_localctx);
 				EnterOuterAlt(_localctx, 9);
 				{
-				State = 660;
+				State = 690;
 				builtinType();
 				}
 				break;
@@ -5996,7 +6240,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new DefaultExprAltContext(_localctx);
 				EnterOuterAlt(_localctx, 10);
 				{
-				State = 661;
+				State = 691;
 				defaultExpression();
 				}
 				break;
@@ -6004,7 +6248,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new NameofExprAltContext(_localctx);
 				EnterOuterAlt(_localctx, 11);
 				{
-				State = 662;
+				State = 692;
 				nameofExpression();
 				}
 				break;
@@ -6012,7 +6256,7 @@ public partial class UcmdParser : Parser {
 				_localctx = new IdentifierExprContext(_localctx);
 				EnterOuterAlt(_localctx, 12);
 				{
-				State = 663;
+				State = 693;
 				Match(IDENTIFIER);
 				}
 				break;
@@ -6064,17 +6308,17 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public DefaultExpressionContext defaultExpression() {
 		DefaultExpressionContext _localctx = new DefaultExpressionContext(Context, State);
-		EnterRule(_localctx, 116, RULE_defaultExpression);
+		EnterRule(_localctx, 120, RULE_defaultExpression);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 666;
+			State = 696;
 			Match(DEFAULT);
-			State = 667;
+			State = 697;
 			Match(LPAREN);
-			State = 668;
+			State = 698;
 			typeNameForDefault();
-			State = 669;
+			State = 699;
 			Match(RPAREN);
 			}
 		}
@@ -6122,17 +6366,17 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public NameofExpressionContext nameofExpression() {
 		NameofExpressionContext _localctx = new NameofExpressionContext(Context, State);
-		EnterRule(_localctx, 118, RULE_nameofExpression);
+		EnterRule(_localctx, 122, RULE_nameofExpression);
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 671;
+			State = 701;
 			Match(NAMEOF);
-			State = 672;
+			State = 702;
 			Match(LPAREN);
-			State = 673;
+			State = 703;
 			dottedIdentifier();
-			State = 674;
+			State = 704;
 			Match(RPAREN);
 			}
 		}
@@ -6188,12 +6432,12 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public TypeNameForDefaultContext typeNameForDefault() {
 		TypeNameForDefaultContext _localctx = new TypeNameForDefaultContext(Context, State);
-		EnterRule(_localctx, 120, RULE_typeNameForDefault);
+		EnterRule(_localctx, 124, RULE_typeNameForDefault);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 678;
+			State = 708;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case INT:
@@ -6201,41 +6445,41 @@ public partial class UcmdParser : Parser {
 			case STRING_KW:
 			case BOOL:
 				{
-				State = 676;
+				State = 706;
 				builtinType();
 				}
 				break;
 			case IDENTIFIER:
 				{
-				State = 677;
+				State = 707;
 				Match(IDENTIFIER);
 				}
 				break;
 			default:
 				throw new NoViableAltException(this);
 			}
-			State = 684;
+			State = 714;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			while (_la==DOT) {
 				{
 				{
-				State = 680;
+				State = 710;
 				Match(DOT);
-				State = 681;
+				State = 711;
 				Match(IDENTIFIER);
 				}
 				}
-				State = 686;
+				State = 716;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			}
-			State = 688;
+			State = 718;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if (_la==LESS) {
 				{
-				State = 687;
+				State = 717;
 				genericParamArgs();
 				}
 			}
@@ -6380,35 +6624,35 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public NewExpressionContext newExpression() {
 		NewExpressionContext _localctx = new NewExpressionContext(Context, State);
-		EnterRule(_localctx, 122, RULE_newExpression);
+		EnterRule(_localctx, 126, RULE_newExpression);
 		int _la;
 		try {
-			State = 723;
+			State = 753;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,83,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,89,Context) ) {
 			case 1:
 				_localctx = new ImplicitlyTypedArrayContext(_localctx);
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 690;
+				State = 720;
 				Match(NEW);
-				State = 691;
+				State = 721;
 				Match(LBRACKET);
-				State = 692;
+				State = 722;
 				Match(RBRACKET);
-				State = 693;
+				State = 723;
 				Match(LBRACE);
-				State = 695;
+				State = 725;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if ((((_la) & ~0x3f) == 0 && ((1L << _la) & 74872370564696124L) != 0) || ((((_la - 66)) & ~0x3f) == 0 && ((1L << (_la - 66)) & 15L) != 0)) {
 					{
-					State = 694;
+					State = 724;
 					expressionList();
 					}
 				}
 
-				State = 697;
+				State = 727;
 				Match(RBRACE);
 				}
 				break;
@@ -6416,21 +6660,21 @@ public partial class UcmdParser : Parser {
 				_localctx = new AnonymousObjectContext(_localctx);
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 698;
+				State = 728;
 				Match(NEW);
-				State = 699;
+				State = 729;
 				Match(LBRACE);
-				State = 701;
+				State = 731;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if (_la==STRING || _la==IDENTIFIER) {
 					{
-					State = 700;
+					State = 730;
 					objectPropertyList();
 					}
 				}
 
-				State = 703;
+				State = 733;
 				Match(RBRACE);
 				}
 				break;
@@ -6438,42 +6682,42 @@ public partial class UcmdParser : Parser {
 				_localctx = new NewArrayContext(_localctx);
 				EnterOuterAlt(_localctx, 3);
 				{
-				State = 704;
+				State = 734;
 				Match(NEW);
-				State = 705;
+				State = 735;
 				newTypeName();
-				State = 706;
+				State = 736;
 				Match(LBRACKET);
-				State = 708;
+				State = 738;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if ((((_la) & ~0x3f) == 0 && ((1L << _la) & 74872370564696124L) != 0) || ((((_la - 66)) & ~0x3f) == 0 && ((1L << (_la - 66)) & 15L) != 0)) {
 					{
-					State = 707;
+					State = 737;
 					expression();
 					}
 				}
 
-				State = 710;
+				State = 740;
 				Match(RBRACKET);
-				State = 716;
+				State = 746;
 				ErrorHandler.Sync(this);
-				switch ( Interpreter.AdaptivePredict(TokenStream,81,Context) ) {
+				switch ( Interpreter.AdaptivePredict(TokenStream,87,Context) ) {
 				case 1:
 					{
-					State = 711;
+					State = 741;
 					Match(LBRACE);
-					State = 713;
+					State = 743;
 					ErrorHandler.Sync(this);
 					_la = TokenStream.LA(1);
 					if ((((_la) & ~0x3f) == 0 && ((1L << _la) & 74872370564696124L) != 0) || ((((_la - 66)) & ~0x3f) == 0 && ((1L << (_la - 66)) & 15L) != 0)) {
 						{
-						State = 712;
+						State = 742;
 						expressionList();
 						}
 					}
 
-					State = 715;
+					State = 745;
 					Match(RBRACE);
 					}
 					break;
@@ -6484,16 +6728,16 @@ public partial class UcmdParser : Parser {
 				_localctx = new NewObjectContext(_localctx);
 				EnterOuterAlt(_localctx, 4);
 				{
-				State = 718;
+				State = 748;
 				Match(NEW);
-				State = 719;
+				State = 749;
 				newTypeName();
-				State = 721;
+				State = 751;
 				ErrorHandler.Sync(this);
-				switch ( Interpreter.AdaptivePredict(TokenStream,82,Context) ) {
+				switch ( Interpreter.AdaptivePredict(TokenStream,88,Context) ) {
 				case 1:
 					{
-					State = 720;
+					State = 750;
 					argumentList();
 					}
 					break;
@@ -6554,12 +6798,12 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public NewTypeNameContext newTypeName() {
 		NewTypeNameContext _localctx = new NewTypeNameContext(Context, State);
-		EnterRule(_localctx, 124, RULE_newTypeName);
+		EnterRule(_localctx, 128, RULE_newTypeName);
 		try {
 			int _alt;
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 734;
+			State = 764;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case INT:
@@ -6567,43 +6811,43 @@ public partial class UcmdParser : Parser {
 			case STRING_KW:
 			case BOOL:
 				{
-				State = 725;
+				State = 755;
 				builtinType();
 				}
 				break;
 			case IDENTIFIER:
 				{
-				State = 726;
+				State = 756;
 				Match(IDENTIFIER);
-				State = 731;
+				State = 761;
 				ErrorHandler.Sync(this);
-				_alt = Interpreter.AdaptivePredict(TokenStream,84,Context);
+				_alt = Interpreter.AdaptivePredict(TokenStream,90,Context);
 				while ( _alt!=2 && _alt!=global::Antlr4.Runtime.Atn.ATN.INVALID_ALT_NUMBER ) {
 					if ( _alt==1 ) {
 						{
 						{
-						State = 727;
+						State = 757;
 						Match(DOT);
-						State = 728;
+						State = 758;
 						Match(IDENTIFIER);
 						}
 						} 
 					}
-					State = 733;
+					State = 763;
 					ErrorHandler.Sync(this);
-					_alt = Interpreter.AdaptivePredict(TokenStream,84,Context);
+					_alt = Interpreter.AdaptivePredict(TokenStream,90,Context);
 				}
 				}
 				break;
 			default:
 				throw new NoViableAltException(this);
 			}
-			State = 737;
+			State = 767;
 			ErrorHandler.Sync(this);
-			switch ( Interpreter.AdaptivePredict(TokenStream,86,Context) ) {
+			switch ( Interpreter.AdaptivePredict(TokenStream,92,Context) ) {
 			case 1:
 				{
-				State = 736;
+				State = 766;
 				genericParamArgs();
 				}
 				break;
@@ -6658,26 +6902,26 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ObjectPropertyListContext objectPropertyList() {
 		ObjectPropertyListContext _localctx = new ObjectPropertyListContext(Context, State);
-		EnterRule(_localctx, 126, RULE_objectPropertyList);
+		EnterRule(_localctx, 130, RULE_objectPropertyList);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 739;
+			State = 769;
 			objectProperty();
-			State = 744;
+			State = 774;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			while (_la==COMMA) {
 				{
 				{
-				State = 740;
+				State = 770;
 				Match(COMMA);
-				State = 741;
+				State = 771;
 				objectProperty();
 				}
 				}
-				State = 746;
+				State = 776;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			}
@@ -6728,12 +6972,12 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ObjectPropertyContext objectProperty() {
 		ObjectPropertyContext _localctx = new ObjectPropertyContext(Context, State);
-		EnterRule(_localctx, 128, RULE_objectProperty);
+		EnterRule(_localctx, 132, RULE_objectProperty);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 747;
+			State = 777;
 			_la = TokenStream.LA(1);
 			if ( !(_la==STRING || _la==IDENTIFIER) ) {
 			ErrorHandler.RecoverInline(this);
@@ -6742,7 +6986,7 @@ public partial class UcmdParser : Parser {
 				ErrorHandler.ReportMatch(this);
 			    Consume();
 			}
-			State = 748;
+			State = 778;
 			_la = TokenStream.LA(1);
 			if ( !(_la==EQUAL || _la==COLON) ) {
 			ErrorHandler.RecoverInline(this);
@@ -6751,7 +6995,7 @@ public partial class UcmdParser : Parser {
 				ErrorHandler.ReportMatch(this);
 			    Consume();
 			}
-			State = 749;
+			State = 779;
 			expression();
 			}
 		}
@@ -6803,26 +7047,26 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public ExpressionListContext expressionList() {
 		ExpressionListContext _localctx = new ExpressionListContext(Context, State);
-		EnterRule(_localctx, 130, RULE_expressionList);
+		EnterRule(_localctx, 134, RULE_expressionList);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 751;
+			State = 781;
 			expression();
-			State = 756;
+			State = 786;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			while (_la==COMMA) {
 				{
 				{
-				State = 752;
+				State = 782;
 				Match(COMMA);
-				State = 753;
+				State = 783;
 				expression();
 				}
 				}
-				State = 758;
+				State = 788;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			}
@@ -6874,28 +7118,28 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public InterpolatedStringContext interpolatedString() {
 		InterpolatedStringContext _localctx = new InterpolatedStringContext(Context, State);
-		EnterRule(_localctx, 132, RULE_interpolatedString);
+		EnterRule(_localctx, 136, RULE_interpolatedString);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 759;
+			State = 789;
 			Match(INTERP_START);
-			State = 763;
+			State = 793;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			while (((((_la - 58)) & ~0x3f) == 0 && ((1L << (_la - 58)) & 196609L) != 0)) {
 				{
 				{
-				State = 760;
+				State = 790;
 				interpPart();
 				}
 				}
-				State = 765;
+				State = 795;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			}
-			State = 766;
+			State = 796;
 			Match(INTERP_END);
 			}
 		}
@@ -6950,62 +7194,62 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public InterpPartContext interpPart() {
 		InterpPartContext _localctx = new InterpPartContext(Context, State);
-		EnterRule(_localctx, 134, RULE_interpPart);
+		EnterRule(_localctx, 138, RULE_interpPart);
 		int _la;
 		try {
-			State = 781;
+			State = 811;
 			ErrorHandler.Sync(this);
 			switch (TokenStream.LA(1)) {
 			case INTERP_TEXT:
 				EnterOuterAlt(_localctx, 1);
 				{
-				State = 768;
+				State = 798;
 				Match(INTERP_TEXT);
 				}
 				break;
 			case INTERP_ESC_LBRACE:
 				EnterOuterAlt(_localctx, 2);
 				{
-				State = 769;
+				State = 799;
 				Match(INTERP_ESC_LBRACE);
 				}
 				break;
 			case LBRACE:
 				EnterOuterAlt(_localctx, 3);
 				{
-				State = 770;
+				State = 800;
 				Match(LBRACE);
-				State = 772;
+				State = 802;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if ((((_la) & ~0x3f) == 0 && ((1L << _la) & 74872370564696124L) != 0) || ((((_la - 66)) & ~0x3f) == 0 && ((1L << (_la - 66)) & 15L) != 0)) {
 					{
-					State = 771;
+					State = 801;
 					expression();
 					}
 				}
 
-				State = 775;
+				State = 805;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if (_la==COMMA) {
 					{
-					State = 774;
+					State = 804;
 					interpAlignment();
 					}
 				}
 
-				State = 778;
+				State = 808;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 				if (_la==COLON) {
 					{
-					State = 777;
+					State = 807;
 					interpFormat();
 					}
 				}
 
-				State = 780;
+				State = 810;
 				Match(RBRACE);
 				}
 				break;
@@ -7054,24 +7298,24 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public InterpAlignmentContext interpAlignment() {
 		InterpAlignmentContext _localctx = new InterpAlignmentContext(Context, State);
-		EnterRule(_localctx, 136, RULE_interpAlignment);
+		EnterRule(_localctx, 140, RULE_interpAlignment);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 783;
+			State = 813;
 			Match(COMMA);
-			State = 785;
+			State = 815;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			if (_la==MINUS) {
 				{
-				State = 784;
+				State = 814;
 				Match(MINUS);
 				}
 			}
 
-			State = 787;
+			State = 817;
 			Match(NUMBER);
 			}
 		}
@@ -7122,20 +7366,20 @@ public partial class UcmdParser : Parser {
 	[RuleVersion(0)]
 	public InterpFormatContext interpFormat() {
 		InterpFormatContext _localctx = new InterpFormatContext(Context, State);
-		EnterRule(_localctx, 138, RULE_interpFormat);
+		EnterRule(_localctx, 142, RULE_interpFormat);
 		int _la;
 		try {
 			EnterOuterAlt(_localctx, 1);
 			{
-			State = 789;
+			State = 819;
 			Match(COLON);
-			State = 791;
+			State = 821;
 			ErrorHandler.Sync(this);
 			_la = TokenStream.LA(1);
 			do {
 				{
 				{
-				State = 790;
+				State = 820;
 				_la = TokenStream.LA(1);
 				if ( _la <= 0 || (_la==LBRACE || _la==RBRACE) ) {
 				ErrorHandler.RecoverInline(this);
@@ -7146,7 +7390,7 @@ public partial class UcmdParser : Parser {
 				}
 				}
 				}
-				State = 793;
+				State = 823;
 				ErrorHandler.Sync(this);
 				_la = TokenStream.LA(1);
 			} while ( (((_la) & ~0x3f) == 0 && ((1L << _la) & -864691128455135234L) != 0) || ((((_la - 64)) & ~0x3f) == 0 && ((1L << (_la - 64)) & 8191L) != 0) );
@@ -7166,43 +7410,44 @@ public partial class UcmdParser : Parser {
 	public override bool Sempred(RuleContext _localctx, int ruleIndex, int predIndex) {
 		switch (ruleIndex) {
 		case 1: return statement_sempred((StatementContext)_localctx, predIndex);
-		case 19: return forInit_sempred((ForInitContext)_localctx, predIndex);
-		case 29: return returnStatement_sempred((ReturnStatementContext)_localctx, predIndex);
-		case 55: return postfixOp_sempred((PostfixOpContext)_localctx, predIndex);
+		case 21: return forInit_sempred((ForInitContext)_localctx, predIndex);
+		case 31: return returnStatement_sempred((ReturnStatementContext)_localctx, predIndex);
+		case 57: return postfixOp_sempred((PostfixOpContext)_localctx, predIndex);
 		}
 		return true;
 	}
 	private bool statement_sempred(StatementContext _localctx, int predIndex) {
 		switch (predIndex) {
 		case 0: return  IsFunctionDeclarationAhead() ;
-		case 1: return  IsExplicitTypeDeclarationAhead() ;
-		case 2: return  !IsObjectLiteralAhead() ;
-		case 3: return  !IsNonDottedTypeKeywordAhead() ;
+		case 1: return  IsVarDeclTypeAhead() ;
+		case 2: return  IsExplicitTypeDeclarationAhead() ;
+		case 3: return  !IsObjectLiteralAhead() ;
 		case 4: return  !IsNonDottedTypeKeywordAhead() ;
+		case 5: return  !IsNonDottedTypeKeywordAhead() ;
 		}
 		return true;
 	}
 	private bool forInit_sempred(ForInitContext _localctx, int predIndex) {
 		switch (predIndex) {
-		case 5: return  !IsForVarKeywordAhead() ;
+		case 6: return  !IsForVarKeywordAhead() ;
 		}
 		return true;
 	}
 	private bool returnStatement_sempred(ReturnStatementContext _localctx, int predIndex) {
 		switch (predIndex) {
-		case 6: return  IsReturnBoundaryAhead() ;
+		case 7: return  IsReturnBoundaryAhead() ;
 		}
 		return true;
 	}
 	private bool postfixOp_sempred(PostfixOpContext _localctx, int predIndex) {
 		switch (predIndex) {
-		case 7: return  GenericTypeRefFollows() ;
+		case 8: return  GenericTypeRefFollows() ;
 		}
 		return true;
 	}
 
 	private static int[] _serializedATN = {
-		4,1,76,796,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,6,2,7,
+		4,1,76,826,2,0,7,0,2,1,7,1,2,2,7,2,2,3,7,3,2,4,7,4,2,5,7,5,2,6,7,6,2,7,
 		7,7,2,8,7,8,2,9,7,9,2,10,7,10,2,11,7,11,2,12,7,12,2,13,7,13,2,14,7,14,
 		2,15,7,15,2,16,7,16,2,17,7,17,2,18,7,18,2,19,7,19,2,20,7,20,2,21,7,21,
 		2,22,7,22,2,23,7,23,2,24,7,24,2,25,7,25,2,26,7,26,2,27,7,27,2,28,7,28,
@@ -7211,270 +7456,281 @@ public partial class UcmdParser : Parser {
 		2,43,7,43,2,44,7,44,2,45,7,45,2,46,7,46,2,47,7,47,2,48,7,48,2,49,7,49,
 		2,50,7,50,2,51,7,51,2,52,7,52,2,53,7,53,2,54,7,54,2,55,7,55,2,56,7,56,
 		2,57,7,57,2,58,7,58,2,59,7,59,2,60,7,60,2,61,7,61,2,62,7,62,2,63,7,63,
-		2,64,7,64,2,65,7,65,2,66,7,66,2,67,7,67,2,68,7,68,2,69,7,69,1,0,5,0,142,
-		8,0,10,0,12,0,145,9,0,1,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-		1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,3,1,170,8,1,1,2,1,2,1,2,3,
-		2,175,8,2,1,3,1,3,1,3,5,3,180,8,3,10,3,12,3,183,9,3,1,3,3,3,186,8,3,1,
-		4,1,4,1,4,1,4,3,4,192,8,4,1,4,1,4,1,4,1,5,1,5,1,5,1,5,3,5,201,8,5,1,6,
-		1,6,1,6,5,6,206,8,6,10,6,12,6,209,9,6,1,6,1,6,1,6,5,6,214,8,6,10,6,12,
-		6,217,9,6,3,6,219,8,6,1,7,1,7,1,7,1,8,1,8,1,8,3,8,227,8,8,1,8,3,8,230,
-		8,8,1,8,1,8,1,8,3,8,235,8,8,5,8,237,8,8,10,8,12,8,240,9,8,1,9,1,9,1,9,
-		1,9,5,9,246,8,9,10,9,12,9,249,9,9,1,9,1,9,1,10,1,10,3,10,255,8,10,1,10,
-		1,10,5,10,259,8,10,10,10,12,10,262,9,10,1,10,3,10,265,8,10,1,11,1,11,1,
-		12,1,12,1,12,1,12,5,12,273,8,12,10,12,12,12,276,9,12,1,12,1,12,1,13,1,
-		13,3,13,282,8,13,1,14,1,14,1,14,3,14,287,8,14,1,15,1,15,1,15,1,15,3,15,
-		293,8,15,1,15,1,15,1,16,1,16,1,16,1,16,1,16,1,16,1,16,3,16,304,8,16,1,
-		17,1,17,3,17,308,8,17,1,18,1,18,1,18,1,18,1,18,1,18,1,18,1,18,1,19,1,19,
-		1,19,1,19,1,19,1,19,3,19,324,8,19,1,19,1,19,1,19,3,19,329,8,19,1,20,1,
-		20,1,20,1,20,3,20,335,8,20,1,20,1,20,1,21,3,21,340,8,21,1,21,3,21,343,
-		8,21,1,22,1,22,1,22,1,22,3,22,349,8,22,3,22,351,8,22,1,23,1,23,1,24,1,
-		24,1,24,1,24,3,24,359,8,24,1,24,1,24,1,24,1,24,1,24,1,24,1,25,1,25,1,25,
-		1,25,1,25,1,25,1,26,1,26,5,26,375,8,26,10,26,12,26,378,9,26,1,26,1,26,
-		1,27,1,27,3,27,384,8,27,1,28,1,28,3,28,388,8,28,1,29,1,29,1,29,3,29,393,
-		8,29,1,29,1,29,1,29,3,29,398,8,29,3,29,400,8,29,1,30,1,30,1,30,4,30,405,
-		8,30,11,30,12,30,406,1,30,3,30,410,8,30,1,30,3,30,413,8,30,1,31,1,31,1,
-		31,1,31,3,31,419,8,31,1,31,1,31,1,31,1,31,1,31,3,31,426,8,31,1,32,1,32,
-		1,32,1,33,1,33,3,33,433,8,33,1,33,3,33,436,8,33,1,34,1,34,1,34,1,34,1,
-		34,1,35,1,35,1,35,1,36,1,36,1,37,1,37,1,37,3,37,451,8,37,1,38,1,38,1,38,
-		1,38,1,38,1,38,3,38,459,8,38,1,39,1,39,1,39,5,39,464,8,39,10,39,12,39,
-		467,9,39,1,40,1,40,1,40,5,40,472,8,40,10,40,12,40,475,9,40,1,41,1,41,1,
-		41,5,41,480,8,41,10,41,12,41,483,9,41,1,42,1,42,1,42,5,42,488,8,42,10,
-		42,12,42,491,9,42,1,43,1,43,3,43,495,8,43,1,43,1,43,5,43,499,8,43,10,43,
-		12,43,502,9,43,1,43,3,43,505,8,43,1,44,1,44,1,44,5,44,510,8,44,10,44,12,
-		44,513,9,44,1,45,1,45,3,45,517,8,45,1,45,1,45,5,45,521,8,45,10,45,12,45,
-		524,9,45,1,45,3,45,527,8,45,1,46,1,46,1,46,5,46,532,8,46,10,46,12,46,535,
-		9,46,1,47,1,47,1,47,5,47,540,8,47,10,47,12,47,543,9,47,1,48,1,48,1,48,
-		5,48,548,8,48,10,48,12,48,551,9,48,1,49,1,49,1,49,5,49,556,8,49,10,49,
-		12,49,559,9,49,1,50,1,50,1,50,1,50,1,50,1,50,3,50,567,8,50,1,51,1,51,1,
-		51,1,51,1,51,1,52,1,52,1,52,1,52,5,52,578,8,52,10,52,12,52,581,9,52,3,
-		52,583,8,52,1,52,3,52,586,8,52,1,53,1,53,1,53,1,53,5,53,592,8,53,10,53,
-		12,53,595,9,53,1,53,1,53,1,54,1,54,5,54,601,8,54,10,54,12,54,604,9,54,
-		1,55,1,55,1,55,3,55,609,8,55,1,55,1,55,1,55,1,55,1,55,1,55,3,55,617,8,
-		55,1,55,1,55,1,55,1,55,1,55,1,55,1,55,1,55,1,55,1,55,1,55,1,55,1,55,1,
-		55,1,55,1,55,3,55,635,8,55,1,56,1,56,1,56,1,56,5,56,641,8,56,10,56,12,
-		56,644,9,56,3,56,646,8,56,1,56,1,56,1,57,1,57,1,57,1,57,1,57,1,57,1,57,
-		1,57,1,57,1,57,1,57,1,57,1,57,1,57,1,57,3,57,665,8,57,1,58,1,58,1,58,1,
-		58,1,58,1,59,1,59,1,59,1,59,1,59,1,60,1,60,3,60,679,8,60,1,60,1,60,5,60,
-		683,8,60,10,60,12,60,686,9,60,1,60,3,60,689,8,60,1,61,1,61,1,61,1,61,1,
-		61,3,61,696,8,61,1,61,1,61,1,61,1,61,3,61,702,8,61,1,61,1,61,1,61,1,61,
-		1,61,3,61,709,8,61,1,61,1,61,1,61,3,61,714,8,61,1,61,3,61,717,8,61,1,61,
-		1,61,1,61,3,61,722,8,61,3,61,724,8,61,1,62,1,62,1,62,1,62,5,62,730,8,62,
-		10,62,12,62,733,9,62,3,62,735,8,62,1,62,3,62,738,8,62,1,63,1,63,1,63,5,
-		63,743,8,63,10,63,12,63,746,9,63,1,64,1,64,1,64,1,64,1,65,1,65,1,65,5,
-		65,755,8,65,10,65,12,65,758,9,65,1,66,1,66,5,66,762,8,66,10,66,12,66,765,
-		9,66,1,66,1,66,1,67,1,67,1,67,1,67,3,67,773,8,67,1,67,3,67,776,8,67,1,
-		67,3,67,779,8,67,1,67,3,67,782,8,67,1,68,1,68,3,68,786,8,68,1,68,1,68,
-		1,69,1,69,4,69,792,8,69,11,69,12,69,793,1,69,0,0,70,0,2,4,6,8,10,12,14,
-		16,18,20,22,24,26,28,30,32,34,36,38,40,42,44,46,48,50,52,54,56,58,60,62,
-		64,66,68,70,72,74,76,78,80,82,84,86,88,90,92,94,96,98,100,102,104,106,
-		108,110,112,114,116,118,120,122,124,126,128,130,132,134,136,138,0,12,1,
-		0,2,5,1,0,1,3,2,0,30,30,35,39,1,0,40,41,2,0,42,43,47,48,1,0,50,51,1,0,
-		52,54,2,0,49,49,51,51,1,0,33,34,2,0,67,67,69,69,2,0,46,46,65,65,1,0,58,
-		59,862,0,143,1,0,0,0,2,169,1,0,0,0,4,171,1,0,0,0,6,176,1,0,0,0,8,187,1,
-		0,0,0,10,200,1,0,0,0,12,218,1,0,0,0,14,220,1,0,0,0,16,226,1,0,0,0,18,241,
-		1,0,0,0,20,254,1,0,0,0,22,266,1,0,0,0,24,268,1,0,0,0,26,281,1,0,0,0,28,
-		283,1,0,0,0,30,288,1,0,0,0,32,296,1,0,0,0,34,307,1,0,0,0,36,309,1,0,0,
-		0,38,328,1,0,0,0,40,330,1,0,0,0,42,339,1,0,0,0,44,350,1,0,0,0,46,352,1,
-		0,0,0,48,354,1,0,0,0,50,366,1,0,0,0,52,372,1,0,0,0,54,381,1,0,0,0,56,385,
-		1,0,0,0,58,399,1,0,0,0,60,401,1,0,0,0,62,425,1,0,0,0,64,427,1,0,0,0,66,
-		430,1,0,0,0,68,437,1,0,0,0,70,442,1,0,0,0,72,445,1,0,0,0,74,447,1,0,0,
-		0,76,452,1,0,0,0,78,460,1,0,0,0,80,468,1,0,0,0,82,476,1,0,0,0,84,484,1,
-		0,0,0,86,494,1,0,0,0,88,506,1,0,0,0,90,516,1,0,0,0,92,528,1,0,0,0,94,536,
-		1,0,0,0,96,544,1,0,0,0,98,552,1,0,0,0,100,566,1,0,0,0,102,568,1,0,0,0,
-		104,582,1,0,0,0,106,587,1,0,0,0,108,598,1,0,0,0,110,634,1,0,0,0,112,636,
-		1,0,0,0,114,664,1,0,0,0,116,666,1,0,0,0,118,671,1,0,0,0,120,678,1,0,0,
-		0,122,723,1,0,0,0,124,734,1,0,0,0,126,739,1,0,0,0,128,747,1,0,0,0,130,
-		751,1,0,0,0,132,759,1,0,0,0,134,781,1,0,0,0,136,783,1,0,0,0,138,789,1,
-		0,0,0,140,142,3,2,1,0,141,140,1,0,0,0,142,145,1,0,0,0,143,141,1,0,0,0,
-		143,144,1,0,0,0,144,146,1,0,0,0,145,143,1,0,0,0,146,147,5,0,0,1,147,1,
-		1,0,0,0,148,149,4,1,0,0,149,170,3,8,4,0,150,170,3,24,12,0,151,152,4,1,
-		1,0,152,170,3,30,15,0,153,170,3,4,2,0,154,170,3,32,16,0,155,170,3,36,18,
-		0,156,170,3,48,24,0,157,170,3,50,25,0,158,170,3,54,27,0,159,170,3,56,28,
-		0,160,170,3,58,29,0,161,170,3,60,30,0,162,170,3,66,33,0,163,164,4,1,2,
-		0,164,170,3,52,26,0,165,166,4,1,3,0,166,170,3,68,34,0,167,168,4,1,4,0,
-		168,170,3,70,35,0,169,148,1,0,0,0,169,150,1,0,0,0,169,151,1,0,0,0,169,
-		153,1,0,0,0,169,154,1,0,0,0,169,155,1,0,0,0,169,156,1,0,0,0,169,157,1,
-		0,0,0,169,158,1,0,0,0,169,159,1,0,0,0,169,160,1,0,0,0,169,161,1,0,0,0,
-		169,162,1,0,0,0,169,163,1,0,0,0,169,165,1,0,0,0,169,167,1,0,0,0,170,3,
-		1,0,0,0,171,172,5,19,0,0,172,174,3,6,3,0,173,175,5,64,0,0,174,173,1,0,
-		0,0,174,175,1,0,0,0,175,5,1,0,0,0,176,181,5,69,0,0,177,178,5,63,0,0,178,
-		180,5,69,0,0,179,177,1,0,0,0,180,183,1,0,0,0,181,179,1,0,0,0,181,182,1,
-		0,0,0,182,185,1,0,0,0,183,181,1,0,0,0,184,186,5,63,0,0,185,184,1,0,0,0,
-		185,186,1,0,0,0,186,7,1,0,0,0,187,188,3,10,5,0,188,189,5,69,0,0,189,191,
-		5,56,0,0,190,192,3,12,6,0,191,190,1,0,0,0,191,192,1,0,0,0,192,193,1,0,
-		0,0,193,194,5,57,0,0,194,195,3,52,26,0,195,9,1,0,0,0,196,201,5,17,0,0,
-		197,201,5,18,0,0,198,201,3,22,11,0,199,201,5,69,0,0,200,196,1,0,0,0,200,
-		197,1,0,0,0,200,198,1,0,0,0,200,199,1,0,0,0,201,11,1,0,0,0,202,207,3,14,
-		7,0,203,204,5,62,0,0,204,206,3,14,7,0,205,203,1,0,0,0,206,209,1,0,0,0,
-		207,205,1,0,0,0,207,208,1,0,0,0,208,219,1,0,0,0,209,207,1,0,0,0,210,215,
-		5,69,0,0,211,212,5,62,0,0,212,214,5,69,0,0,213,211,1,0,0,0,214,217,1,0,
-		0,0,215,213,1,0,0,0,215,216,1,0,0,0,216,219,1,0,0,0,217,215,1,0,0,0,218,
-		202,1,0,0,0,218,210,1,0,0,0,219,13,1,0,0,0,220,221,3,16,8,0,221,222,5,
-		69,0,0,222,15,1,0,0,0,223,227,3,22,11,0,224,227,5,17,0,0,225,227,5,69,
-		0,0,226,223,1,0,0,0,226,224,1,0,0,0,226,225,1,0,0,0,227,229,1,0,0,0,228,
-		230,3,18,9,0,229,228,1,0,0,0,229,230,1,0,0,0,230,238,1,0,0,0,231,232,5,
-		63,0,0,232,234,5,69,0,0,233,235,3,18,9,0,234,233,1,0,0,0,234,235,1,0,0,
-		0,235,237,1,0,0,0,236,231,1,0,0,0,237,240,1,0,0,0,238,236,1,0,0,0,238,
-		239,1,0,0,0,239,17,1,0,0,0,240,238,1,0,0,0,241,242,5,47,0,0,242,247,3,
-		20,10,0,243,244,5,62,0,0,244,246,3,20,10,0,245,243,1,0,0,0,246,249,1,0,
-		0,0,247,245,1,0,0,0,247,248,1,0,0,0,248,250,1,0,0,0,249,247,1,0,0,0,250,
-		251,5,48,0,0,251,19,1,0,0,0,252,255,3,22,11,0,253,255,5,69,0,0,254,252,
-		1,0,0,0,254,253,1,0,0,0,255,260,1,0,0,0,256,257,5,63,0,0,257,259,5,69,
-		0,0,258,256,1,0,0,0,259,262,1,0,0,0,260,258,1,0,0,0,260,261,1,0,0,0,261,
-		264,1,0,0,0,262,260,1,0,0,0,263,265,3,18,9,0,264,263,1,0,0,0,264,265,1,
-		0,0,0,265,21,1,0,0,0,266,267,7,0,0,0,267,23,1,0,0,0,268,269,3,26,13,0,
-		269,274,3,28,14,0,270,271,5,62,0,0,271,273,3,28,14,0,272,270,1,0,0,0,273,
-		276,1,0,0,0,274,272,1,0,0,0,274,275,1,0,0,0,275,277,1,0,0,0,276,274,1,
-		0,0,0,277,278,5,64,0,0,278,25,1,0,0,0,279,282,5,1,0,0,280,282,3,22,11,
-		0,281,279,1,0,0,0,281,280,1,0,0,0,282,27,1,0,0,0,283,286,5,69,0,0,284,
-		285,5,46,0,0,285,287,3,72,36,0,286,284,1,0,0,0,286,287,1,0,0,0,287,29,
-		1,0,0,0,288,289,5,69,0,0,289,292,5,69,0,0,290,291,5,46,0,0,291,293,3,72,
-		36,0,292,290,1,0,0,0,292,293,1,0,0,0,293,294,1,0,0,0,294,295,5,64,0,0,
-		295,31,1,0,0,0,296,297,5,6,0,0,297,298,5,56,0,0,298,299,3,72,36,0,299,
-		300,5,57,0,0,300,303,3,34,17,0,301,302,5,7,0,0,302,304,3,34,17,0,303,301,
-		1,0,0,0,303,304,1,0,0,0,304,33,1,0,0,0,305,308,3,52,26,0,306,308,3,2,1,
-		0,307,305,1,0,0,0,307,306,1,0,0,0,308,35,1,0,0,0,309,310,5,8,0,0,310,311,
-		5,56,0,0,311,312,3,38,19,0,312,313,3,42,21,0,313,314,3,44,22,0,314,315,
-		5,57,0,0,315,316,3,34,17,0,316,37,1,0,0,0,317,329,3,40,20,0,318,319,4,
-		19,5,0,319,323,3,72,36,0,320,321,3,46,23,0,321,322,3,72,36,0,322,324,1,
-		0,0,0,323,320,1,0,0,0,323,324,1,0,0,0,324,325,1,0,0,0,325,326,5,64,0,0,
-		326,329,1,0,0,0,327,329,5,64,0,0,328,317,1,0,0,0,328,318,1,0,0,0,328,327,
-		1,0,0,0,329,39,1,0,0,0,330,331,7,1,0,0,331,334,5,69,0,0,332,333,5,46,0,
-		0,333,335,3,72,36,0,334,332,1,0,0,0,334,335,1,0,0,0,335,336,1,0,0,0,336,
-		337,5,64,0,0,337,41,1,0,0,0,338,340,3,72,36,0,339,338,1,0,0,0,339,340,
-		1,0,0,0,340,342,1,0,0,0,341,343,5,64,0,0,342,341,1,0,0,0,342,343,1,0,0,
-		0,343,43,1,0,0,0,344,348,3,72,36,0,345,346,3,46,23,0,346,347,3,72,36,0,
-		347,349,1,0,0,0,348,345,1,0,0,0,348,349,1,0,0,0,349,351,1,0,0,0,350,344,
-		1,0,0,0,350,351,1,0,0,0,351,45,1,0,0,0,352,353,7,2,0,0,353,47,1,0,0,0,
-		354,355,5,9,0,0,355,358,5,56,0,0,356,359,5,1,0,0,357,359,3,16,8,0,358,
-		356,1,0,0,0,358,357,1,0,0,0,359,360,1,0,0,0,360,361,5,69,0,0,361,362,5,
-		12,0,0,362,363,3,72,36,0,363,364,5,57,0,0,364,365,3,34,17,0,365,49,1,0,
-		0,0,366,367,5,10,0,0,367,368,5,56,0,0,368,369,3,72,36,0,369,370,5,57,0,
-		0,370,371,3,34,17,0,371,51,1,0,0,0,372,376,5,58,0,0,373,375,3,2,1,0,374,
-		373,1,0,0,0,375,378,1,0,0,0,376,374,1,0,0,0,376,377,1,0,0,0,377,379,1,
-		0,0,0,378,376,1,0,0,0,379,380,5,59,0,0,380,53,1,0,0,0,381,383,5,14,0,0,
-		382,384,5,64,0,0,383,382,1,0,0,0,383,384,1,0,0,0,384,55,1,0,0,0,385,387,
-		5,15,0,0,386,388,5,64,0,0,387,386,1,0,0,0,387,388,1,0,0,0,388,57,1,0,0,
-		0,389,390,5,16,0,0,390,392,3,72,36,0,391,393,5,64,0,0,392,391,1,0,0,0,
-		392,393,1,0,0,0,393,400,1,0,0,0,394,395,4,29,6,0,395,397,5,16,0,0,396,
-		398,5,64,0,0,397,396,1,0,0,0,397,398,1,0,0,0,398,400,1,0,0,0,399,389,1,
-		0,0,0,399,394,1,0,0,0,400,59,1,0,0,0,401,402,5,20,0,0,402,412,3,52,26,
-		0,403,405,3,62,31,0,404,403,1,0,0,0,405,406,1,0,0,0,406,404,1,0,0,0,406,
-		407,1,0,0,0,407,409,1,0,0,0,408,410,3,64,32,0,409,408,1,0,0,0,409,410,
-		1,0,0,0,410,413,1,0,0,0,411,413,3,64,32,0,412,404,1,0,0,0,412,411,1,0,
-		0,0,413,61,1,0,0,0,414,415,5,21,0,0,415,416,5,56,0,0,416,418,3,16,8,0,
-		417,419,5,69,0,0,418,417,1,0,0,0,418,419,1,0,0,0,419,420,1,0,0,0,420,421,
-		5,57,0,0,421,422,3,52,26,0,422,426,1,0,0,0,423,424,5,21,0,0,424,426,3,
-		52,26,0,425,414,1,0,0,0,425,423,1,0,0,0,426,63,1,0,0,0,427,428,5,22,0,
-		0,428,429,3,52,26,0,429,65,1,0,0,0,430,432,5,23,0,0,431,433,3,72,36,0,
-		432,431,1,0,0,0,432,433,1,0,0,0,433,435,1,0,0,0,434,436,5,64,0,0,435,434,
-		1,0,0,0,435,436,1,0,0,0,436,67,1,0,0,0,437,438,3,72,36,0,438,439,3,46,
-		23,0,439,440,3,72,36,0,440,441,5,64,0,0,441,69,1,0,0,0,442,443,3,72,36,
-		0,443,444,5,64,0,0,444,71,1,0,0,0,445,446,3,74,37,0,446,73,1,0,0,0,447,
-		450,3,76,38,0,448,449,5,46,0,0,449,451,3,74,37,0,450,448,1,0,0,0,450,451,
-		1,0,0,0,451,75,1,0,0,0,452,458,3,78,39,0,453,454,5,55,0,0,454,455,3,72,
-		36,0,455,456,5,65,0,0,456,457,3,76,38,0,457,459,1,0,0,0,458,453,1,0,0,
-		0,458,459,1,0,0,0,459,77,1,0,0,0,460,465,3,80,40,0,461,462,5,32,0,0,462,
-		464,3,80,40,0,463,461,1,0,0,0,464,467,1,0,0,0,465,463,1,0,0,0,465,466,
-		1,0,0,0,466,79,1,0,0,0,467,465,1,0,0,0,468,473,3,82,41,0,469,470,5,45,
-		0,0,470,472,3,82,41,0,471,469,1,0,0,0,472,475,1,0,0,0,473,471,1,0,0,0,
-		473,474,1,0,0,0,474,81,1,0,0,0,475,473,1,0,0,0,476,481,3,84,42,0,477,478,
-		5,44,0,0,478,480,3,84,42,0,479,477,1,0,0,0,480,483,1,0,0,0,481,479,1,0,
-		0,0,481,482,1,0,0,0,482,83,1,0,0,0,483,481,1,0,0,0,484,489,3,88,44,0,485,
-		486,5,26,0,0,486,488,3,86,43,0,487,485,1,0,0,0,488,491,1,0,0,0,489,487,
-		1,0,0,0,489,490,1,0,0,0,490,85,1,0,0,0,491,489,1,0,0,0,492,495,3,22,11,
-		0,493,495,5,69,0,0,494,492,1,0,0,0,494,493,1,0,0,0,495,500,1,0,0,0,496,
-		497,5,63,0,0,497,499,5,69,0,0,498,496,1,0,0,0,499,502,1,0,0,0,500,498,
-		1,0,0,0,500,501,1,0,0,0,501,504,1,0,0,0,502,500,1,0,0,0,503,505,3,18,9,
-		0,504,503,1,0,0,0,504,505,1,0,0,0,505,87,1,0,0,0,506,511,3,92,46,0,507,
-		508,5,13,0,0,508,510,3,90,45,0,509,507,1,0,0,0,510,513,1,0,0,0,511,509,
-		1,0,0,0,511,512,1,0,0,0,512,89,1,0,0,0,513,511,1,0,0,0,514,517,3,22,11,
-		0,515,517,5,69,0,0,516,514,1,0,0,0,516,515,1,0,0,0,517,522,1,0,0,0,518,
-		519,5,63,0,0,519,521,5,69,0,0,520,518,1,0,0,0,521,524,1,0,0,0,522,520,
-		1,0,0,0,522,523,1,0,0,0,523,526,1,0,0,0,524,522,1,0,0,0,525,527,3,18,9,
-		0,526,525,1,0,0,0,526,527,1,0,0,0,527,91,1,0,0,0,528,533,3,94,47,0,529,
-		530,7,3,0,0,530,532,3,94,47,0,531,529,1,0,0,0,532,535,1,0,0,0,533,531,
-		1,0,0,0,533,534,1,0,0,0,534,93,1,0,0,0,535,533,1,0,0,0,536,541,3,96,48,
-		0,537,538,7,4,0,0,538,540,3,96,48,0,539,537,1,0,0,0,540,543,1,0,0,0,541,
-		539,1,0,0,0,541,542,1,0,0,0,542,95,1,0,0,0,543,541,1,0,0,0,544,549,3,98,
-		49,0,545,546,7,5,0,0,546,548,3,98,49,0,547,545,1,0,0,0,548,551,1,0,0,0,
-		549,547,1,0,0,0,549,550,1,0,0,0,550,97,1,0,0,0,551,549,1,0,0,0,552,557,
-		3,100,50,0,553,554,7,6,0,0,554,556,3,100,50,0,555,553,1,0,0,0,556,559,
-		1,0,0,0,557,555,1,0,0,0,557,558,1,0,0,0,558,99,1,0,0,0,559,557,1,0,0,0,
-		560,561,7,7,0,0,561,567,3,100,50,0,562,563,7,8,0,0,563,567,3,100,50,0,
-		564,567,3,102,51,0,565,567,3,108,54,0,566,560,1,0,0,0,566,562,1,0,0,0,
-		566,564,1,0,0,0,566,565,1,0,0,0,567,101,1,0,0,0,568,569,5,56,0,0,569,570,
-		3,104,52,0,570,571,5,57,0,0,571,572,3,100,50,0,572,103,1,0,0,0,573,583,
-		3,22,11,0,574,579,5,69,0,0,575,576,5,63,0,0,576,578,5,69,0,0,577,575,1,
-		0,0,0,578,581,1,0,0,0,579,577,1,0,0,0,579,580,1,0,0,0,580,583,1,0,0,0,
-		581,579,1,0,0,0,582,573,1,0,0,0,582,574,1,0,0,0,583,585,1,0,0,0,584,586,
-		3,106,53,0,585,584,1,0,0,0,585,586,1,0,0,0,586,105,1,0,0,0,587,588,5,47,
-		0,0,588,593,3,104,52,0,589,590,5,62,0,0,590,592,3,104,52,0,591,589,1,0,
-		0,0,592,595,1,0,0,0,593,591,1,0,0,0,593,594,1,0,0,0,594,596,1,0,0,0,595,
-		593,1,0,0,0,596,597,5,48,0,0,597,107,1,0,0,0,598,602,3,114,57,0,599,601,
-		3,110,55,0,600,599,1,0,0,0,601,604,1,0,0,0,602,600,1,0,0,0,602,603,1,0,
-		0,0,603,109,1,0,0,0,604,602,1,0,0,0,605,606,5,31,0,0,606,608,5,69,0,0,
-		607,609,3,18,9,0,608,607,1,0,0,0,608,609,1,0,0,0,609,610,1,0,0,0,610,635,
-		3,112,56,0,611,612,5,31,0,0,612,635,5,69,0,0,613,614,5,63,0,0,614,616,
-		5,69,0,0,615,617,3,18,9,0,616,615,1,0,0,0,616,617,1,0,0,0,617,618,1,0,
-		0,0,618,635,3,112,56,0,619,620,5,63,0,0,620,635,5,69,0,0,621,622,5,60,
-		0,0,622,623,3,72,36,0,623,624,5,61,0,0,624,635,1,0,0,0,625,626,3,18,9,
-		0,626,627,3,112,56,0,627,635,1,0,0,0,628,629,3,18,9,0,629,630,4,55,7,0,
-		630,635,1,0,0,0,631,635,3,112,56,0,632,635,5,33,0,0,633,635,5,34,0,0,634,
-		605,1,0,0,0,634,611,1,0,0,0,634,613,1,0,0,0,634,619,1,0,0,0,634,621,1,
-		0,0,0,634,625,1,0,0,0,634,628,1,0,0,0,634,631,1,0,0,0,634,632,1,0,0,0,
-		634,633,1,0,0,0,635,111,1,0,0,0,636,645,5,56,0,0,637,642,3,72,36,0,638,
-		639,5,62,0,0,639,641,3,72,36,0,640,638,1,0,0,0,641,644,1,0,0,0,642,640,
-		1,0,0,0,642,643,1,0,0,0,643,646,1,0,0,0,644,642,1,0,0,0,645,637,1,0,0,
-		0,645,646,1,0,0,0,646,647,1,0,0,0,647,648,5,57,0,0,648,113,1,0,0,0,649,
-		665,5,68,0,0,650,665,5,67,0,0,651,665,5,66,0,0,652,665,3,132,66,0,653,
-		665,5,27,0,0,654,665,5,28,0,0,655,665,3,122,61,0,656,657,5,56,0,0,657,
-		658,3,72,36,0,658,659,5,57,0,0,659,665,1,0,0,0,660,665,3,22,11,0,661,665,
-		3,116,58,0,662,665,3,118,59,0,663,665,5,69,0,0,664,649,1,0,0,0,664,650,
-		1,0,0,0,664,651,1,0,0,0,664,652,1,0,0,0,664,653,1,0,0,0,664,654,1,0,0,
-		0,664,655,1,0,0,0,664,656,1,0,0,0,664,660,1,0,0,0,664,661,1,0,0,0,664,
-		662,1,0,0,0,664,663,1,0,0,0,665,115,1,0,0,0,666,667,5,24,0,0,667,668,5,
-		56,0,0,668,669,3,120,60,0,669,670,5,57,0,0,670,117,1,0,0,0,671,672,5,25,
-		0,0,672,673,5,56,0,0,673,674,3,6,3,0,674,675,5,57,0,0,675,119,1,0,0,0,
-		676,679,3,22,11,0,677,679,5,69,0,0,678,676,1,0,0,0,678,677,1,0,0,0,679,
-		684,1,0,0,0,680,681,5,63,0,0,681,683,5,69,0,0,682,680,1,0,0,0,683,686,
-		1,0,0,0,684,682,1,0,0,0,684,685,1,0,0,0,685,688,1,0,0,0,686,684,1,0,0,
-		0,687,689,3,18,9,0,688,687,1,0,0,0,688,689,1,0,0,0,689,121,1,0,0,0,690,
-		691,5,11,0,0,691,692,5,60,0,0,692,693,5,61,0,0,693,695,5,58,0,0,694,696,
-		3,130,65,0,695,694,1,0,0,0,695,696,1,0,0,0,696,697,1,0,0,0,697,724,5,59,
-		0,0,698,699,5,11,0,0,699,701,5,58,0,0,700,702,3,126,63,0,701,700,1,0,0,
-		0,701,702,1,0,0,0,702,703,1,0,0,0,703,724,5,59,0,0,704,705,5,11,0,0,705,
-		706,3,124,62,0,706,708,5,60,0,0,707,709,3,72,36,0,708,707,1,0,0,0,708,
-		709,1,0,0,0,709,710,1,0,0,0,710,716,5,61,0,0,711,713,5,58,0,0,712,714,
-		3,130,65,0,713,712,1,0,0,0,713,714,1,0,0,0,714,715,1,0,0,0,715,717,5,59,
-		0,0,716,711,1,0,0,0,716,717,1,0,0,0,717,724,1,0,0,0,718,719,5,11,0,0,719,
-		721,3,124,62,0,720,722,3,112,56,0,721,720,1,0,0,0,721,722,1,0,0,0,722,
-		724,1,0,0,0,723,690,1,0,0,0,723,698,1,0,0,0,723,704,1,0,0,0,723,718,1,
-		0,0,0,724,123,1,0,0,0,725,735,3,22,11,0,726,731,5,69,0,0,727,728,5,63,
-		0,0,728,730,5,69,0,0,729,727,1,0,0,0,730,733,1,0,0,0,731,729,1,0,0,0,731,
-		732,1,0,0,0,732,735,1,0,0,0,733,731,1,0,0,0,734,725,1,0,0,0,734,726,1,
-		0,0,0,735,737,1,0,0,0,736,738,3,18,9,0,737,736,1,0,0,0,737,738,1,0,0,0,
-		738,125,1,0,0,0,739,744,3,128,64,0,740,741,5,62,0,0,741,743,3,128,64,0,
-		742,740,1,0,0,0,743,746,1,0,0,0,744,742,1,0,0,0,744,745,1,0,0,0,745,127,
-		1,0,0,0,746,744,1,0,0,0,747,748,7,9,0,0,748,749,7,10,0,0,749,750,3,72,
-		36,0,750,129,1,0,0,0,751,756,3,72,36,0,752,753,5,62,0,0,753,755,3,72,36,
-		0,754,752,1,0,0,0,755,758,1,0,0,0,756,754,1,0,0,0,756,757,1,0,0,0,757,
-		131,1,0,0,0,758,756,1,0,0,0,759,763,5,29,0,0,760,762,3,134,67,0,761,760,
-		1,0,0,0,762,765,1,0,0,0,763,761,1,0,0,0,763,764,1,0,0,0,764,766,1,0,0,
-		0,765,763,1,0,0,0,766,767,5,76,0,0,767,133,1,0,0,0,768,782,5,75,0,0,769,
-		782,5,74,0,0,770,772,5,58,0,0,771,773,3,72,36,0,772,771,1,0,0,0,772,773,
-		1,0,0,0,773,775,1,0,0,0,774,776,3,136,68,0,775,774,1,0,0,0,775,776,1,0,
-		0,0,776,778,1,0,0,0,777,779,3,138,69,0,778,777,1,0,0,0,778,779,1,0,0,0,
-		779,780,1,0,0,0,780,782,5,59,0,0,781,768,1,0,0,0,781,769,1,0,0,0,781,770,
-		1,0,0,0,782,135,1,0,0,0,783,785,5,62,0,0,784,786,5,51,0,0,785,784,1,0,
-		0,0,785,786,1,0,0,0,786,787,1,0,0,0,787,788,5,68,0,0,788,137,1,0,0,0,789,
-		791,5,65,0,0,790,792,8,11,0,0,791,790,1,0,0,0,792,793,1,0,0,0,793,791,
-		1,0,0,0,793,794,1,0,0,0,794,139,1,0,0,0,96,143,169,174,181,185,191,200,
-		207,215,218,226,229,234,238,247,254,260,264,274,281,286,292,303,307,323,
-		328,334,339,342,348,350,358,376,383,387,392,397,399,406,409,412,418,425,
-		432,435,450,458,465,473,481,489,494,500,504,511,516,522,526,533,541,549,
-		557,566,579,582,585,593,602,608,616,634,642,645,664,678,684,688,695,701,
-		708,713,716,721,723,731,734,737,744,756,763,772,775,778,781,785,793
+		2,64,7,64,2,65,7,65,2,66,7,66,2,67,7,67,2,68,7,68,2,69,7,69,2,70,7,70,
+		2,71,7,71,1,0,5,0,146,8,0,10,0,12,0,149,9,0,1,0,1,0,1,1,1,1,1,1,1,1,1,
+		1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+		3,1,175,8,1,1,2,1,2,1,2,3,2,180,8,2,1,3,1,3,1,3,5,3,185,8,3,10,3,12,3,
+		188,9,3,1,3,3,3,191,8,3,1,4,1,4,1,4,1,4,3,4,197,8,4,1,4,1,4,1,4,1,5,1,
+		5,1,5,1,5,3,5,206,8,5,1,6,1,6,1,6,5,6,211,8,6,10,6,12,6,214,9,6,1,6,1,
+		6,1,6,5,6,219,8,6,10,6,12,6,222,9,6,3,6,224,8,6,1,7,1,7,1,7,1,8,1,8,1,
+		8,3,8,232,8,8,1,8,3,8,235,8,8,1,8,1,8,1,8,3,8,240,8,8,5,8,242,8,8,10,8,
+		12,8,245,9,8,1,9,1,9,1,9,1,9,5,9,251,8,9,10,9,12,9,254,9,9,1,9,1,9,1,10,
+		1,10,3,10,260,8,10,1,10,1,10,5,10,264,8,10,10,10,12,10,267,9,10,1,10,3,
+		10,270,8,10,1,11,1,11,1,12,1,12,1,12,1,12,5,12,278,8,12,10,12,12,12,281,
+		9,12,1,12,1,12,1,13,1,13,1,13,3,13,288,8,13,1,13,1,13,3,13,292,8,13,1,
+		14,1,14,3,14,296,8,14,1,14,1,14,3,14,300,8,14,1,15,1,15,3,15,304,8,15,
+		1,16,1,16,1,16,3,16,309,8,16,1,17,1,17,1,17,1,17,3,17,315,8,17,1,17,1,
+		17,1,18,1,18,1,18,1,18,1,18,1,18,1,18,3,18,326,8,18,1,19,1,19,3,19,330,
+		8,19,1,20,1,20,1,20,1,20,1,20,1,20,1,20,1,20,1,21,1,21,1,21,1,21,1,21,
+		1,21,3,21,346,8,21,1,21,1,21,1,21,3,21,351,8,21,1,22,1,22,1,22,1,22,3,
+		22,357,8,22,1,22,1,22,1,23,3,23,362,8,23,1,23,3,23,365,8,23,1,24,1,24,
+		1,24,1,24,3,24,371,8,24,3,24,373,8,24,1,25,1,25,1,26,1,26,1,26,1,26,3,
+		26,381,8,26,1,26,1,26,1,26,1,26,1,26,1,26,1,27,1,27,1,27,1,27,1,27,1,27,
+		1,28,1,28,5,28,397,8,28,10,28,12,28,400,9,28,1,28,1,28,1,29,1,29,3,29,
+		406,8,29,1,30,1,30,3,30,410,8,30,1,31,1,31,1,31,3,31,415,8,31,1,31,1,31,
+		1,31,3,31,420,8,31,3,31,422,8,31,1,32,1,32,1,32,4,32,427,8,32,11,32,12,
+		32,428,1,32,3,32,432,8,32,1,32,3,32,435,8,32,1,33,1,33,1,33,1,33,3,33,
+		441,8,33,1,33,1,33,1,33,1,33,1,33,3,33,448,8,33,1,34,1,34,1,34,1,35,1,
+		35,3,35,455,8,35,1,35,3,35,458,8,35,1,36,1,36,1,36,1,36,1,36,1,37,1,37,
+		1,37,1,38,1,38,1,39,1,39,1,39,3,39,473,8,39,1,40,1,40,1,40,1,40,1,40,1,
+		40,3,40,481,8,40,1,41,1,41,1,41,5,41,486,8,41,10,41,12,41,489,9,41,1,42,
+		1,42,1,42,5,42,494,8,42,10,42,12,42,497,9,42,1,43,1,43,1,43,5,43,502,8,
+		43,10,43,12,43,505,9,43,1,44,1,44,1,44,5,44,510,8,44,10,44,12,44,513,9,
+		44,1,45,1,45,3,45,517,8,45,1,45,1,45,5,45,521,8,45,10,45,12,45,524,9,45,
+		1,45,3,45,527,8,45,1,45,1,45,3,45,531,8,45,1,46,1,46,1,46,5,46,536,8,46,
+		10,46,12,46,539,9,46,1,47,1,47,3,47,543,8,47,1,47,1,47,5,47,547,8,47,10,
+		47,12,47,550,9,47,1,47,3,47,553,8,47,1,47,1,47,3,47,557,8,47,1,48,1,48,
+		1,48,5,48,562,8,48,10,48,12,48,565,9,48,1,49,1,49,1,49,5,49,570,8,49,10,
+		49,12,49,573,9,49,1,50,1,50,1,50,5,50,578,8,50,10,50,12,50,581,9,50,1,
+		51,1,51,1,51,5,51,586,8,51,10,51,12,51,589,9,51,1,52,1,52,1,52,1,52,1,
+		52,1,52,3,52,597,8,52,1,53,1,53,1,53,1,53,1,53,1,54,1,54,1,54,1,54,5,54,
+		608,8,54,10,54,12,54,611,9,54,3,54,613,8,54,1,54,3,54,616,8,54,1,55,1,
+		55,1,55,1,55,5,55,622,8,55,10,55,12,55,625,9,55,1,55,1,55,1,56,1,56,5,
+		56,631,8,56,10,56,12,56,634,9,56,1,57,1,57,1,57,3,57,639,8,57,1,57,1,57,
+		1,57,1,57,1,57,1,57,3,57,647,8,57,1,57,1,57,1,57,1,57,1,57,1,57,1,57,1,
+		57,1,57,1,57,1,57,1,57,1,57,1,57,1,57,1,57,3,57,665,8,57,1,58,1,58,1,58,
+		1,58,5,58,671,8,58,10,58,12,58,674,9,58,3,58,676,8,58,1,58,1,58,1,59,1,
+		59,1,59,1,59,1,59,1,59,1,59,1,59,1,59,1,59,1,59,1,59,1,59,1,59,1,59,3,
+		59,695,8,59,1,60,1,60,1,60,1,60,1,60,1,61,1,61,1,61,1,61,1,61,1,62,1,62,
+		3,62,709,8,62,1,62,1,62,5,62,713,8,62,10,62,12,62,716,9,62,1,62,3,62,719,
+		8,62,1,63,1,63,1,63,1,63,1,63,3,63,726,8,63,1,63,1,63,1,63,1,63,3,63,732,
+		8,63,1,63,1,63,1,63,1,63,1,63,3,63,739,8,63,1,63,1,63,1,63,3,63,744,8,
+		63,1,63,3,63,747,8,63,1,63,1,63,1,63,3,63,752,8,63,3,63,754,8,63,1,64,
+		1,64,1,64,1,64,5,64,760,8,64,10,64,12,64,763,9,64,3,64,765,8,64,1,64,3,
+		64,768,8,64,1,65,1,65,1,65,5,65,773,8,65,10,65,12,65,776,9,65,1,66,1,66,
+		1,66,1,66,1,67,1,67,1,67,5,67,785,8,67,10,67,12,67,788,9,67,1,68,1,68,
+		5,68,792,8,68,10,68,12,68,795,9,68,1,68,1,68,1,69,1,69,1,69,1,69,3,69,
+		803,8,69,1,69,3,69,806,8,69,1,69,3,69,809,8,69,1,69,3,69,812,8,69,1,70,
+		1,70,3,70,816,8,70,1,70,1,70,1,71,1,71,4,71,822,8,71,11,71,12,71,823,1,
+		71,0,0,72,0,2,4,6,8,10,12,14,16,18,20,22,24,26,28,30,32,34,36,38,40,42,
+		44,46,48,50,52,54,56,58,60,62,64,66,68,70,72,74,76,78,80,82,84,86,88,90,
+		92,94,96,98,100,102,104,106,108,110,112,114,116,118,120,122,124,126,128,
+		130,132,134,136,138,140,142,0,12,1,0,2,5,1,0,1,3,2,0,30,30,35,39,1,0,40,
+		41,2,0,42,43,47,48,1,0,50,51,1,0,52,54,2,0,49,49,51,51,1,0,33,34,2,0,67,
+		67,69,69,2,0,46,46,65,65,1,0,58,59,897,0,147,1,0,0,0,2,174,1,0,0,0,4,176,
+		1,0,0,0,6,181,1,0,0,0,8,192,1,0,0,0,10,205,1,0,0,0,12,223,1,0,0,0,14,225,
+		1,0,0,0,16,231,1,0,0,0,18,246,1,0,0,0,20,259,1,0,0,0,22,271,1,0,0,0,24,
+		273,1,0,0,0,26,291,1,0,0,0,28,293,1,0,0,0,30,303,1,0,0,0,32,305,1,0,0,
+		0,34,310,1,0,0,0,36,318,1,0,0,0,38,329,1,0,0,0,40,331,1,0,0,0,42,350,1,
+		0,0,0,44,352,1,0,0,0,46,361,1,0,0,0,48,372,1,0,0,0,50,374,1,0,0,0,52,376,
+		1,0,0,0,54,388,1,0,0,0,56,394,1,0,0,0,58,403,1,0,0,0,60,407,1,0,0,0,62,
+		421,1,0,0,0,64,423,1,0,0,0,66,447,1,0,0,0,68,449,1,0,0,0,70,452,1,0,0,
+		0,72,459,1,0,0,0,74,464,1,0,0,0,76,467,1,0,0,0,78,469,1,0,0,0,80,474,1,
+		0,0,0,82,482,1,0,0,0,84,490,1,0,0,0,86,498,1,0,0,0,88,506,1,0,0,0,90,516,
+		1,0,0,0,92,532,1,0,0,0,94,542,1,0,0,0,96,558,1,0,0,0,98,566,1,0,0,0,100,
+		574,1,0,0,0,102,582,1,0,0,0,104,596,1,0,0,0,106,598,1,0,0,0,108,612,1,
+		0,0,0,110,617,1,0,0,0,112,628,1,0,0,0,114,664,1,0,0,0,116,666,1,0,0,0,
+		118,694,1,0,0,0,120,696,1,0,0,0,122,701,1,0,0,0,124,708,1,0,0,0,126,753,
+		1,0,0,0,128,764,1,0,0,0,130,769,1,0,0,0,132,777,1,0,0,0,134,781,1,0,0,
+		0,136,789,1,0,0,0,138,811,1,0,0,0,140,813,1,0,0,0,142,819,1,0,0,0,144,
+		146,3,2,1,0,145,144,1,0,0,0,146,149,1,0,0,0,147,145,1,0,0,0,147,148,1,
+		0,0,0,148,150,1,0,0,0,149,147,1,0,0,0,150,151,5,0,0,1,151,1,1,0,0,0,152,
+		153,4,1,0,0,153,175,3,8,4,0,154,155,4,1,1,0,155,175,3,24,12,0,156,157,
+		4,1,2,0,157,175,3,34,17,0,158,175,3,4,2,0,159,175,3,36,18,0,160,175,3,
+		40,20,0,161,175,3,52,26,0,162,175,3,54,27,0,163,175,3,58,29,0,164,175,
+		3,60,30,0,165,175,3,62,31,0,166,175,3,64,32,0,167,175,3,70,35,0,168,169,
+		4,1,3,0,169,175,3,56,28,0,170,171,4,1,4,0,171,175,3,72,36,0,172,173,4,
+		1,5,0,173,175,3,74,37,0,174,152,1,0,0,0,174,154,1,0,0,0,174,156,1,0,0,
+		0,174,158,1,0,0,0,174,159,1,0,0,0,174,160,1,0,0,0,174,161,1,0,0,0,174,
+		162,1,0,0,0,174,163,1,0,0,0,174,164,1,0,0,0,174,165,1,0,0,0,174,166,1,
+		0,0,0,174,167,1,0,0,0,174,168,1,0,0,0,174,170,1,0,0,0,174,172,1,0,0,0,
+		175,3,1,0,0,0,176,177,5,19,0,0,177,179,3,6,3,0,178,180,5,64,0,0,179,178,
+		1,0,0,0,179,180,1,0,0,0,180,5,1,0,0,0,181,186,5,69,0,0,182,183,5,63,0,
+		0,183,185,5,69,0,0,184,182,1,0,0,0,185,188,1,0,0,0,186,184,1,0,0,0,186,
+		187,1,0,0,0,187,190,1,0,0,0,188,186,1,0,0,0,189,191,5,63,0,0,190,189,1,
+		0,0,0,190,191,1,0,0,0,191,7,1,0,0,0,192,193,3,10,5,0,193,194,5,69,0,0,
+		194,196,5,56,0,0,195,197,3,12,6,0,196,195,1,0,0,0,196,197,1,0,0,0,197,
+		198,1,0,0,0,198,199,5,57,0,0,199,200,3,56,28,0,200,9,1,0,0,0,201,206,5,
+		17,0,0,202,206,5,18,0,0,203,206,3,22,11,0,204,206,5,69,0,0,205,201,1,0,
+		0,0,205,202,1,0,0,0,205,203,1,0,0,0,205,204,1,0,0,0,206,11,1,0,0,0,207,
+		212,3,14,7,0,208,209,5,62,0,0,209,211,3,14,7,0,210,208,1,0,0,0,211,214,
+		1,0,0,0,212,210,1,0,0,0,212,213,1,0,0,0,213,224,1,0,0,0,214,212,1,0,0,
+		0,215,220,5,69,0,0,216,217,5,62,0,0,217,219,5,69,0,0,218,216,1,0,0,0,219,
+		222,1,0,0,0,220,218,1,0,0,0,220,221,1,0,0,0,221,224,1,0,0,0,222,220,1,
+		0,0,0,223,207,1,0,0,0,223,215,1,0,0,0,224,13,1,0,0,0,225,226,3,16,8,0,
+		226,227,5,69,0,0,227,15,1,0,0,0,228,232,3,22,11,0,229,232,5,17,0,0,230,
+		232,5,69,0,0,231,228,1,0,0,0,231,229,1,0,0,0,231,230,1,0,0,0,232,234,1,
+		0,0,0,233,235,3,18,9,0,234,233,1,0,0,0,234,235,1,0,0,0,235,243,1,0,0,0,
+		236,237,5,63,0,0,237,239,5,69,0,0,238,240,3,18,9,0,239,238,1,0,0,0,239,
+		240,1,0,0,0,240,242,1,0,0,0,241,236,1,0,0,0,242,245,1,0,0,0,243,241,1,
+		0,0,0,243,244,1,0,0,0,244,17,1,0,0,0,245,243,1,0,0,0,246,247,5,47,0,0,
+		247,252,3,20,10,0,248,249,5,62,0,0,249,251,3,20,10,0,250,248,1,0,0,0,251,
+		254,1,0,0,0,252,250,1,0,0,0,252,253,1,0,0,0,253,255,1,0,0,0,254,252,1,
+		0,0,0,255,256,5,48,0,0,256,19,1,0,0,0,257,260,3,22,11,0,258,260,5,69,0,
+		0,259,257,1,0,0,0,259,258,1,0,0,0,260,265,1,0,0,0,261,262,5,63,0,0,262,
+		264,5,69,0,0,263,261,1,0,0,0,264,267,1,0,0,0,265,263,1,0,0,0,265,266,1,
+		0,0,0,266,269,1,0,0,0,267,265,1,0,0,0,268,270,3,18,9,0,269,268,1,0,0,0,
+		269,270,1,0,0,0,270,21,1,0,0,0,271,272,7,0,0,0,272,23,1,0,0,0,273,274,
+		3,26,13,0,274,279,3,32,16,0,275,276,5,62,0,0,276,278,3,32,16,0,277,275,
+		1,0,0,0,278,281,1,0,0,0,279,277,1,0,0,0,279,280,1,0,0,0,280,282,1,0,0,
+		0,281,279,1,0,0,0,282,283,5,64,0,0,283,25,1,0,0,0,284,287,3,22,11,0,285,
+		286,5,60,0,0,286,288,5,61,0,0,287,285,1,0,0,0,287,288,1,0,0,0,288,292,
+		1,0,0,0,289,292,5,1,0,0,290,292,3,28,14,0,291,284,1,0,0,0,291,289,1,0,
+		0,0,291,290,1,0,0,0,292,27,1,0,0,0,293,295,3,6,3,0,294,296,3,18,9,0,295,
+		294,1,0,0,0,295,296,1,0,0,0,296,299,1,0,0,0,297,298,5,60,0,0,298,300,5,
+		61,0,0,299,297,1,0,0,0,299,300,1,0,0,0,300,29,1,0,0,0,301,304,5,1,0,0,
+		302,304,3,22,11,0,303,301,1,0,0,0,303,302,1,0,0,0,304,31,1,0,0,0,305,308,
+		5,69,0,0,306,307,5,46,0,0,307,309,3,76,38,0,308,306,1,0,0,0,308,309,1,
+		0,0,0,309,33,1,0,0,0,310,311,5,69,0,0,311,314,5,69,0,0,312,313,5,46,0,
+		0,313,315,3,76,38,0,314,312,1,0,0,0,314,315,1,0,0,0,315,316,1,0,0,0,316,
+		317,5,64,0,0,317,35,1,0,0,0,318,319,5,6,0,0,319,320,5,56,0,0,320,321,3,
+		76,38,0,321,322,5,57,0,0,322,325,3,38,19,0,323,324,5,7,0,0,324,326,3,38,
+		19,0,325,323,1,0,0,0,325,326,1,0,0,0,326,37,1,0,0,0,327,330,3,56,28,0,
+		328,330,3,2,1,0,329,327,1,0,0,0,329,328,1,0,0,0,330,39,1,0,0,0,331,332,
+		5,8,0,0,332,333,5,56,0,0,333,334,3,42,21,0,334,335,3,46,23,0,335,336,3,
+		48,24,0,336,337,5,57,0,0,337,338,3,38,19,0,338,41,1,0,0,0,339,351,3,44,
+		22,0,340,341,4,21,6,0,341,345,3,76,38,0,342,343,3,50,25,0,343,344,3,76,
+		38,0,344,346,1,0,0,0,345,342,1,0,0,0,345,346,1,0,0,0,346,347,1,0,0,0,347,
+		348,5,64,0,0,348,351,1,0,0,0,349,351,5,64,0,0,350,339,1,0,0,0,350,340,
+		1,0,0,0,350,349,1,0,0,0,351,43,1,0,0,0,352,353,7,1,0,0,353,356,5,69,0,
+		0,354,355,5,46,0,0,355,357,3,76,38,0,356,354,1,0,0,0,356,357,1,0,0,0,357,
+		358,1,0,0,0,358,359,5,64,0,0,359,45,1,0,0,0,360,362,3,76,38,0,361,360,
+		1,0,0,0,361,362,1,0,0,0,362,364,1,0,0,0,363,365,5,64,0,0,364,363,1,0,0,
+		0,364,365,1,0,0,0,365,47,1,0,0,0,366,370,3,76,38,0,367,368,3,50,25,0,368,
+		369,3,76,38,0,369,371,1,0,0,0,370,367,1,0,0,0,370,371,1,0,0,0,371,373,
+		1,0,0,0,372,366,1,0,0,0,372,373,1,0,0,0,373,49,1,0,0,0,374,375,7,2,0,0,
+		375,51,1,0,0,0,376,377,5,9,0,0,377,380,5,56,0,0,378,381,5,1,0,0,379,381,
+		3,16,8,0,380,378,1,0,0,0,380,379,1,0,0,0,381,382,1,0,0,0,382,383,5,69,
+		0,0,383,384,5,12,0,0,384,385,3,76,38,0,385,386,5,57,0,0,386,387,3,38,19,
+		0,387,53,1,0,0,0,388,389,5,10,0,0,389,390,5,56,0,0,390,391,3,76,38,0,391,
+		392,5,57,0,0,392,393,3,38,19,0,393,55,1,0,0,0,394,398,5,58,0,0,395,397,
+		3,2,1,0,396,395,1,0,0,0,397,400,1,0,0,0,398,396,1,0,0,0,398,399,1,0,0,
+		0,399,401,1,0,0,0,400,398,1,0,0,0,401,402,5,59,0,0,402,57,1,0,0,0,403,
+		405,5,14,0,0,404,406,5,64,0,0,405,404,1,0,0,0,405,406,1,0,0,0,406,59,1,
+		0,0,0,407,409,5,15,0,0,408,410,5,64,0,0,409,408,1,0,0,0,409,410,1,0,0,
+		0,410,61,1,0,0,0,411,412,5,16,0,0,412,414,3,76,38,0,413,415,5,64,0,0,414,
+		413,1,0,0,0,414,415,1,0,0,0,415,422,1,0,0,0,416,417,4,31,7,0,417,419,5,
+		16,0,0,418,420,5,64,0,0,419,418,1,0,0,0,419,420,1,0,0,0,420,422,1,0,0,
+		0,421,411,1,0,0,0,421,416,1,0,0,0,422,63,1,0,0,0,423,424,5,20,0,0,424,
+		434,3,56,28,0,425,427,3,66,33,0,426,425,1,0,0,0,427,428,1,0,0,0,428,426,
+		1,0,0,0,428,429,1,0,0,0,429,431,1,0,0,0,430,432,3,68,34,0,431,430,1,0,
+		0,0,431,432,1,0,0,0,432,435,1,0,0,0,433,435,3,68,34,0,434,426,1,0,0,0,
+		434,433,1,0,0,0,435,65,1,0,0,0,436,437,5,21,0,0,437,438,5,56,0,0,438,440,
+		3,16,8,0,439,441,5,69,0,0,440,439,1,0,0,0,440,441,1,0,0,0,441,442,1,0,
+		0,0,442,443,5,57,0,0,443,444,3,56,28,0,444,448,1,0,0,0,445,446,5,21,0,
+		0,446,448,3,56,28,0,447,436,1,0,0,0,447,445,1,0,0,0,448,67,1,0,0,0,449,
+		450,5,22,0,0,450,451,3,56,28,0,451,69,1,0,0,0,452,454,5,23,0,0,453,455,
+		3,76,38,0,454,453,1,0,0,0,454,455,1,0,0,0,455,457,1,0,0,0,456,458,5,64,
+		0,0,457,456,1,0,0,0,457,458,1,0,0,0,458,71,1,0,0,0,459,460,3,76,38,0,460,
+		461,3,50,25,0,461,462,3,76,38,0,462,463,5,64,0,0,463,73,1,0,0,0,464,465,
+		3,76,38,0,465,466,5,64,0,0,466,75,1,0,0,0,467,468,3,78,39,0,468,77,1,0,
+		0,0,469,472,3,80,40,0,470,471,5,46,0,0,471,473,3,78,39,0,472,470,1,0,0,
+		0,472,473,1,0,0,0,473,79,1,0,0,0,474,480,3,82,41,0,475,476,5,55,0,0,476,
+		477,3,76,38,0,477,478,5,65,0,0,478,479,3,80,40,0,479,481,1,0,0,0,480,475,
+		1,0,0,0,480,481,1,0,0,0,481,81,1,0,0,0,482,487,3,84,42,0,483,484,5,32,
+		0,0,484,486,3,84,42,0,485,483,1,0,0,0,486,489,1,0,0,0,487,485,1,0,0,0,
+		487,488,1,0,0,0,488,83,1,0,0,0,489,487,1,0,0,0,490,495,3,86,43,0,491,492,
+		5,45,0,0,492,494,3,86,43,0,493,491,1,0,0,0,494,497,1,0,0,0,495,493,1,0,
+		0,0,495,496,1,0,0,0,496,85,1,0,0,0,497,495,1,0,0,0,498,503,3,88,44,0,499,
+		500,5,44,0,0,500,502,3,88,44,0,501,499,1,0,0,0,502,505,1,0,0,0,503,501,
+		1,0,0,0,503,504,1,0,0,0,504,87,1,0,0,0,505,503,1,0,0,0,506,511,3,92,46,
+		0,507,508,5,26,0,0,508,510,3,90,45,0,509,507,1,0,0,0,510,513,1,0,0,0,511,
+		509,1,0,0,0,511,512,1,0,0,0,512,89,1,0,0,0,513,511,1,0,0,0,514,517,3,22,
+		11,0,515,517,5,69,0,0,516,514,1,0,0,0,516,515,1,0,0,0,517,522,1,0,0,0,
+		518,519,5,63,0,0,519,521,5,69,0,0,520,518,1,0,0,0,521,524,1,0,0,0,522,
+		520,1,0,0,0,522,523,1,0,0,0,523,526,1,0,0,0,524,522,1,0,0,0,525,527,3,
+		18,9,0,526,525,1,0,0,0,526,527,1,0,0,0,527,530,1,0,0,0,528,529,5,60,0,
+		0,529,531,5,61,0,0,530,528,1,0,0,0,530,531,1,0,0,0,531,91,1,0,0,0,532,
+		537,3,96,48,0,533,534,5,13,0,0,534,536,3,94,47,0,535,533,1,0,0,0,536,539,
+		1,0,0,0,537,535,1,0,0,0,537,538,1,0,0,0,538,93,1,0,0,0,539,537,1,0,0,0,
+		540,543,3,22,11,0,541,543,5,69,0,0,542,540,1,0,0,0,542,541,1,0,0,0,543,
+		548,1,0,0,0,544,545,5,63,0,0,545,547,5,69,0,0,546,544,1,0,0,0,547,550,
+		1,0,0,0,548,546,1,0,0,0,548,549,1,0,0,0,549,552,1,0,0,0,550,548,1,0,0,
+		0,551,553,3,18,9,0,552,551,1,0,0,0,552,553,1,0,0,0,553,556,1,0,0,0,554,
+		555,5,60,0,0,555,557,5,61,0,0,556,554,1,0,0,0,556,557,1,0,0,0,557,95,1,
+		0,0,0,558,563,3,98,49,0,559,560,7,3,0,0,560,562,3,98,49,0,561,559,1,0,
+		0,0,562,565,1,0,0,0,563,561,1,0,0,0,563,564,1,0,0,0,564,97,1,0,0,0,565,
+		563,1,0,0,0,566,571,3,100,50,0,567,568,7,4,0,0,568,570,3,100,50,0,569,
+		567,1,0,0,0,570,573,1,0,0,0,571,569,1,0,0,0,571,572,1,0,0,0,572,99,1,0,
+		0,0,573,571,1,0,0,0,574,579,3,102,51,0,575,576,7,5,0,0,576,578,3,102,51,
+		0,577,575,1,0,0,0,578,581,1,0,0,0,579,577,1,0,0,0,579,580,1,0,0,0,580,
+		101,1,0,0,0,581,579,1,0,0,0,582,587,3,104,52,0,583,584,7,6,0,0,584,586,
+		3,104,52,0,585,583,1,0,0,0,586,589,1,0,0,0,587,585,1,0,0,0,587,588,1,0,
+		0,0,588,103,1,0,0,0,589,587,1,0,0,0,590,591,7,7,0,0,591,597,3,104,52,0,
+		592,593,7,8,0,0,593,597,3,104,52,0,594,597,3,106,53,0,595,597,3,112,56,
+		0,596,590,1,0,0,0,596,592,1,0,0,0,596,594,1,0,0,0,596,595,1,0,0,0,597,
+		105,1,0,0,0,598,599,5,56,0,0,599,600,3,108,54,0,600,601,5,57,0,0,601,602,
+		3,104,52,0,602,107,1,0,0,0,603,613,3,22,11,0,604,609,5,69,0,0,605,606,
+		5,63,0,0,606,608,5,69,0,0,607,605,1,0,0,0,608,611,1,0,0,0,609,607,1,0,
+		0,0,609,610,1,0,0,0,610,613,1,0,0,0,611,609,1,0,0,0,612,603,1,0,0,0,612,
+		604,1,0,0,0,613,615,1,0,0,0,614,616,3,110,55,0,615,614,1,0,0,0,615,616,
+		1,0,0,0,616,109,1,0,0,0,617,618,5,47,0,0,618,623,3,108,54,0,619,620,5,
+		62,0,0,620,622,3,108,54,0,621,619,1,0,0,0,622,625,1,0,0,0,623,621,1,0,
+		0,0,623,624,1,0,0,0,624,626,1,0,0,0,625,623,1,0,0,0,626,627,5,48,0,0,627,
+		111,1,0,0,0,628,632,3,118,59,0,629,631,3,114,57,0,630,629,1,0,0,0,631,
+		634,1,0,0,0,632,630,1,0,0,0,632,633,1,0,0,0,633,113,1,0,0,0,634,632,1,
+		0,0,0,635,636,5,31,0,0,636,638,5,69,0,0,637,639,3,18,9,0,638,637,1,0,0,
+		0,638,639,1,0,0,0,639,640,1,0,0,0,640,665,3,116,58,0,641,642,5,31,0,0,
+		642,665,5,69,0,0,643,644,5,63,0,0,644,646,5,69,0,0,645,647,3,18,9,0,646,
+		645,1,0,0,0,646,647,1,0,0,0,647,648,1,0,0,0,648,665,3,116,58,0,649,650,
+		5,63,0,0,650,665,5,69,0,0,651,652,5,60,0,0,652,653,3,76,38,0,653,654,5,
+		61,0,0,654,665,1,0,0,0,655,656,3,18,9,0,656,657,3,116,58,0,657,665,1,0,
+		0,0,658,659,3,18,9,0,659,660,4,57,8,0,660,665,1,0,0,0,661,665,3,116,58,
+		0,662,665,5,33,0,0,663,665,5,34,0,0,664,635,1,0,0,0,664,641,1,0,0,0,664,
+		643,1,0,0,0,664,649,1,0,0,0,664,651,1,0,0,0,664,655,1,0,0,0,664,658,1,
+		0,0,0,664,661,1,0,0,0,664,662,1,0,0,0,664,663,1,0,0,0,665,115,1,0,0,0,
+		666,675,5,56,0,0,667,672,3,76,38,0,668,669,5,62,0,0,669,671,3,76,38,0,
+		670,668,1,0,0,0,671,674,1,0,0,0,672,670,1,0,0,0,672,673,1,0,0,0,673,676,
+		1,0,0,0,674,672,1,0,0,0,675,667,1,0,0,0,675,676,1,0,0,0,676,677,1,0,0,
+		0,677,678,5,57,0,0,678,117,1,0,0,0,679,695,5,68,0,0,680,695,5,67,0,0,681,
+		695,5,66,0,0,682,695,3,136,68,0,683,695,5,27,0,0,684,695,5,28,0,0,685,
+		695,3,126,63,0,686,687,5,56,0,0,687,688,3,76,38,0,688,689,5,57,0,0,689,
+		695,1,0,0,0,690,695,3,22,11,0,691,695,3,120,60,0,692,695,3,122,61,0,693,
+		695,5,69,0,0,694,679,1,0,0,0,694,680,1,0,0,0,694,681,1,0,0,0,694,682,1,
+		0,0,0,694,683,1,0,0,0,694,684,1,0,0,0,694,685,1,0,0,0,694,686,1,0,0,0,
+		694,690,1,0,0,0,694,691,1,0,0,0,694,692,1,0,0,0,694,693,1,0,0,0,695,119,
+		1,0,0,0,696,697,5,24,0,0,697,698,5,56,0,0,698,699,3,124,62,0,699,700,5,
+		57,0,0,700,121,1,0,0,0,701,702,5,25,0,0,702,703,5,56,0,0,703,704,3,6,3,
+		0,704,705,5,57,0,0,705,123,1,0,0,0,706,709,3,22,11,0,707,709,5,69,0,0,
+		708,706,1,0,0,0,708,707,1,0,0,0,709,714,1,0,0,0,710,711,5,63,0,0,711,713,
+		5,69,0,0,712,710,1,0,0,0,713,716,1,0,0,0,714,712,1,0,0,0,714,715,1,0,0,
+		0,715,718,1,0,0,0,716,714,1,0,0,0,717,719,3,18,9,0,718,717,1,0,0,0,718,
+		719,1,0,0,0,719,125,1,0,0,0,720,721,5,11,0,0,721,722,5,60,0,0,722,723,
+		5,61,0,0,723,725,5,58,0,0,724,726,3,134,67,0,725,724,1,0,0,0,725,726,1,
+		0,0,0,726,727,1,0,0,0,727,754,5,59,0,0,728,729,5,11,0,0,729,731,5,58,0,
+		0,730,732,3,130,65,0,731,730,1,0,0,0,731,732,1,0,0,0,732,733,1,0,0,0,733,
+		754,5,59,0,0,734,735,5,11,0,0,735,736,3,128,64,0,736,738,5,60,0,0,737,
+		739,3,76,38,0,738,737,1,0,0,0,738,739,1,0,0,0,739,740,1,0,0,0,740,746,
+		5,61,0,0,741,743,5,58,0,0,742,744,3,134,67,0,743,742,1,0,0,0,743,744,1,
+		0,0,0,744,745,1,0,0,0,745,747,5,59,0,0,746,741,1,0,0,0,746,747,1,0,0,0,
+		747,754,1,0,0,0,748,749,5,11,0,0,749,751,3,128,64,0,750,752,3,116,58,0,
+		751,750,1,0,0,0,751,752,1,0,0,0,752,754,1,0,0,0,753,720,1,0,0,0,753,728,
+		1,0,0,0,753,734,1,0,0,0,753,748,1,0,0,0,754,127,1,0,0,0,755,765,3,22,11,
+		0,756,761,5,69,0,0,757,758,5,63,0,0,758,760,5,69,0,0,759,757,1,0,0,0,760,
+		763,1,0,0,0,761,759,1,0,0,0,761,762,1,0,0,0,762,765,1,0,0,0,763,761,1,
+		0,0,0,764,755,1,0,0,0,764,756,1,0,0,0,765,767,1,0,0,0,766,768,3,18,9,0,
+		767,766,1,0,0,0,767,768,1,0,0,0,768,129,1,0,0,0,769,774,3,132,66,0,770,
+		771,5,62,0,0,771,773,3,132,66,0,772,770,1,0,0,0,773,776,1,0,0,0,774,772,
+		1,0,0,0,774,775,1,0,0,0,775,131,1,0,0,0,776,774,1,0,0,0,777,778,7,9,0,
+		0,778,779,7,10,0,0,779,780,3,76,38,0,780,133,1,0,0,0,781,786,3,76,38,0,
+		782,783,5,62,0,0,783,785,3,76,38,0,784,782,1,0,0,0,785,788,1,0,0,0,786,
+		784,1,0,0,0,786,787,1,0,0,0,787,135,1,0,0,0,788,786,1,0,0,0,789,793,5,
+		29,0,0,790,792,3,138,69,0,791,790,1,0,0,0,792,795,1,0,0,0,793,791,1,0,
+		0,0,793,794,1,0,0,0,794,796,1,0,0,0,795,793,1,0,0,0,796,797,5,76,0,0,797,
+		137,1,0,0,0,798,812,5,75,0,0,799,812,5,74,0,0,800,802,5,58,0,0,801,803,
+		3,76,38,0,802,801,1,0,0,0,802,803,1,0,0,0,803,805,1,0,0,0,804,806,3,140,
+		70,0,805,804,1,0,0,0,805,806,1,0,0,0,806,808,1,0,0,0,807,809,3,142,71,
+		0,808,807,1,0,0,0,808,809,1,0,0,0,809,810,1,0,0,0,810,812,5,59,0,0,811,
+		798,1,0,0,0,811,799,1,0,0,0,811,800,1,0,0,0,812,139,1,0,0,0,813,815,5,
+		62,0,0,814,816,5,51,0,0,815,814,1,0,0,0,815,816,1,0,0,0,816,817,1,0,0,
+		0,817,818,5,68,0,0,818,141,1,0,0,0,819,821,5,65,0,0,820,822,8,11,0,0,821,
+		820,1,0,0,0,822,823,1,0,0,0,823,821,1,0,0,0,823,824,1,0,0,0,824,143,1,
+		0,0,0,102,147,174,179,186,190,196,205,212,220,223,231,234,239,243,252,
+		259,265,269,279,287,291,295,299,303,308,314,325,329,345,350,356,361,364,
+		370,372,380,398,405,409,414,419,421,428,431,434,440,447,454,457,472,480,
+		487,495,503,511,516,522,526,530,537,542,548,552,556,563,571,579,587,596,
+		609,612,615,623,632,638,646,664,672,675,694,708,714,718,725,731,738,743,
+		746,751,753,761,764,767,774,786,793,802,805,808,811,815,823
 	};
 
 	public static readonly ATN _ATN =

@@ -1,0 +1,5 @@
+int[] nums = new int[]{1, 2};
+string[] names;
+List<int> l;
+System.String[] dotted;
+nums;

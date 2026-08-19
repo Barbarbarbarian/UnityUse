@@ -91,13 +91,18 @@ namespace UnityUse.Test.Editor
         [Test]
         public void Resolve_SceneQualified_ActiveSceneName()
         {
-            // 编辑态即可验证限定语法：活动场景按名寻址
+            // 正式 runner 的 EditMode 活动场景未命名且未保存（Additive 建场景会被拒）——
+            // 改为把测试对象移入已存在的具名场景（MoveGameObjectToScene 编辑态可用）。
+            var target = FirstNamedLoadedScene();
+            if (target == null)
+                Assert.Ignore("no named loaded scene (EditMode test runner uses an unnamed scene)");
+
             var go = new GameObject("ZZ_QualifiedRoot");
+            UnityEditor.SceneManagement.EditorSceneManager.MoveGameObjectToScene(go, target.Value.Scene);
             try
             {
-                var sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-                var found = SceneAddress.Resolve($"scene:{sceneName}/ZZ_QualifiedRoot");
-                Assert.That(found, Is.SameAs(go), "scene:<活动场景名>/<路径> 应解析成功");
+                var found = SceneAddress.Resolve("scene:" + target.Value.Name + "/ZZ_QualifiedRoot");
+                Assert.That(found, Is.SameAs(go), "scene:<场景名>/<路径> 应解析成功");
             }
             finally
             {
@@ -108,9 +113,20 @@ namespace UnityUse.Test.Editor
         [Test]
         public void Resolve_SceneQualified_EmptyRelative_ReturnsNull()
         {
+            var target = FirstNamedLoadedScene();
+            if (target == null)
+                Assert.Ignore("no named loaded scene (EditMode test runner uses an unnamed scene)");
             // 场景根浏览语义归 list_hierarchy，单对象寻址返回 null
-            var sceneName = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
-            Assert.That(SceneAddress.Resolve($"scene:{sceneName}"), Is.Null);
+            Assert.That(SceneAddress.Resolve("scene:" + target.Value.Name), Is.Null);
+        }
+
+        [Test]
+        public void Resolve_EmptySceneName_ThrowsClearError()
+        {
+            // "scene:/x"（空场景名）——曾静默落入自相矛盾的 scheme 错误
+            //（"Unsupported 'scene:' — supported: 'scene:'"）
+            var ex = Assert.Throws<System.Exception>(() => SceneAddress.Resolve("scene:/Root"));
+            Assert.That(ex!.Message, Does.Contain("Scene name is empty"));
         }
 
         [Test]
@@ -185,6 +201,17 @@ namespace UnityUse.Test.Editor
         }
 
         #endregion
+
+        /// <summary>第一个具名的已加载场景（正式 EditMode runner 的活动场景未命名）</summary>
+        private static (UnityEngine.SceneManagement.Scene Scene, string Name)? FirstNamedLoadedScene()
+        {
+            for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++)
+            {
+                var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (s.isLoaded && !string.IsNullOrEmpty(s.name)) return (s, s.name);
+            }
+            return null;
+        }
     }
 }
 #endif
