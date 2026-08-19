@@ -43,6 +43,9 @@ TRY        : 'try' ;
 CATCH      : 'catch' ;
 FINALLY    : 'finally' ;
 THROW      : 'throw' ;
+DEFAULT    : 'default' ;
+NAMEOF     : 'nameof' ;
+IS         : 'is' ;
 BOOLEAN    : 'true' | 'false' ;
 NULL       : 'null' ;
 

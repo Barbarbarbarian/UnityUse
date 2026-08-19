@@ -161,8 +161,9 @@ genericParamArg : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs?
 
 builtinType : INT | FLOAT | STRING_KW | BOOL ;
 
-varDeclaration : varTypeKeyword IDENTIFIER (EQUAL expression)? SEMI ;
+varDeclaration : varTypeKeyword varDeclarator (COMMA varDeclarator)* SEMI ;
 varTypeKeyword : VAR | builtinType ;
+varDeclarator : IDENTIFIER (EQUAL expression)? ;
 
 explicitTypeDeclaration : IDENTIFIER IDENTIFIER (EQUAL expression)? SEMI ;
 
@@ -255,7 +256,13 @@ nullCoalescingExpression : orExpression (QUESTION_QUESTION orExpression)* ;
 
 orExpression : andExpression (PIPE_PIPE andExpression)* ;
 
-andExpression : asExpression (AMP_AMP asExpression)* ;
+andExpression : isExpression (AMP_AMP isExpression)* ;
+
+// 'is' type check (2026-08, degraded C#): 'expr is T' returns bool.
+// Pattern-matching forms with variable binding ('expr is T x') are NOT supported.
+isExpression : asExpression (IS isTypeName)* ;
+
+isTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? ;
 
 asExpression : equalityExpression (AS asTypeName)* ;
 
@@ -325,8 +332,19 @@ primaryExpression
     | newExpression                # newExprAlt
     | LPAREN expression RPAREN     # parenExpr
     | builtinType                  # typeKeywordIdentifier
+    | defaultExpression            # defaultExprAlt
+    | nameofExpression             # nameofExprAlt
     | IDENTIFIER                   # identifierExpr
     ;
+
+// default(T) — type default value (0/false/null), like C#.
+defaultExpression : DEFAULT LPAREN typeNameForDefault RPAREN ;
+
+// nameof(x) — compile-time string of the identifier/member name, like C#.
+nameofExpression : NAMEOF LPAREN dottedIdentifier RPAREN ;
+
+// Shared dotted type name for default(T) (includes generics).
+typeNameForDefault : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? ;
 
 // 'new' expressions. Legacy: 'new[] {...}' and 'new T[] {...}' (no size, with
 // initializer) both produce ArrayLiteralExpression; 'new T[size]' produces

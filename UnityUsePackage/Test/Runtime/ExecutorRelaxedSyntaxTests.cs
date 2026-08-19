@@ -202,6 +202,56 @@ namespace UnityUse.Test
         }
 
         #endregion
+
+        #region default / nameof / is / 多变量声明（2026-08 新增语法）
+
+        [Test]
+        public void Default_ValueTypes_AndReference()
+        {
+            Assert.That(ExecuteAntlr("default(int);"), Is.EqualTo(0));
+            Assert.That(ExecuteAntlr("default(bool);"), Is.EqualTo(false));
+            Assert.That(ExecuteAntlr("default(string);"), Is.Null);
+            Assert.That(ExecuteAntlr("default(UnityEngine.Vector3);"), Is.EqualTo(UnityEngine.Vector3.zero));
+        }
+
+        [Test]
+        public void Nameof_ReturnsIdentifierName()
+        {
+            Assert.That(ExecuteAntlr("var items = 1; nameof(items);"), Is.EqualTo("items"));
+            Assert.That(ExecuteAntlr("nameof(System.Collections.Generic.List);"), Is.EqualTo("List"),
+                "nameof 取点分名最后一段");
+        }
+
+        [Test]
+        public void Is_TypeCheck_ReturnsBool()
+        {
+            Assert.That(ExecuteAntlr("\"hello\" is string;"), Is.True);
+            Assert.That(ExecuteAntlr("\"hello\" is int;"), Is.False);
+            Assert.That(ExecuteAntlr("null is string;"), Is.False, "null is T 应为 false");
+            Assert.That(ExecuteAntlr("42 is int;"), Is.True);
+        }
+
+        [Test]
+        public void MultiVarDeclaration_DeclaresInOrder()
+        {
+            var value = ExecuteAntlr("var a = 1, b = 2, c = 3; a + b + c;");
+            Assert.That(value, Is.EqualTo(6));
+            var value2 = ExecuteAntlr("int x = 10, y = 20; x + y;");
+            Assert.That(value2, Is.EqualTo(30));
+        }
+
+        [Test]
+        public void IncrementExpression_InExpressionPosition()
+        {
+            // 已支持（验证回归）：arr[i++]、var n = count++、++count
+            Assert.That(ExecuteAntlr(
+                "var items = new List<string>(); items.Add(\"a\"); items.Add(\"b\"); var i = 0; var first = items[i++]; first;"),
+                Is.EqualTo("a"));
+            Assert.That(ExecuteAntlr("var c = 10; var n = c++; n;"), Is.EqualTo(10));
+            Assert.That(ExecuteAntlr("var c = 10; var m = ++c; m;"), Is.EqualTo(11));
+        }
+
+        #endregion
     }
 
     /// <summary>
