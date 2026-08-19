@@ -101,6 +101,48 @@ namespace UnityUse.Test {
 
 		#endregion
 
+		#region DOMAIN_RELOAD（域重载触发操作）
+
+		[Test]
+		public void Hint_IsPlayingAssignment_Detected() {
+			AssertHasHint("UnityEditor.EditorApplication.isPlaying = true;", "DOMAIN_RELOAD");
+		}
+
+		[Test]
+		public void Hint_AssetDatabaseImport_Detected() {
+			AssertHasHint("UnityEditor.AssetDatabase.ImportAsset(\"a.cs\");", "DOMAIN_RELOAD");
+		}
+
+		[Test]
+		public void Hint_AssetDatabaseRefresh_Detected() {
+			AssertHasHint("UnityEditor.AssetDatabase.Refresh();", "DOMAIN_RELOAD");
+		}
+
+		[Test]
+		public void Hint_CompilationPipeline_Detected() {
+			AssertHasHint("UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation();", "DOMAIN_RELOAD");
+		}
+
+		[Test]
+		public void Hint_PackageAddRemove_Detected() {
+			AssertHasHint("UnityEditor.PackageManager.Client.Add(\"com.x\");", "DOMAIN_RELOAD");
+			AssertHasHint("Client.Remove(\"com.x\");", "DOMAIN_RELOAD");
+		}
+
+		[Test]
+		public void Hint_PlayerSettingsAssignment_Detected() {
+			AssertHasHint("UnityEditor.PlayerSettings.productName = \"x\";", "DOMAIN_RELOAD");
+			AssertHasHint("PlayerSettings.colorSpace = 1;", "DOMAIN_RELOAD"); // 裸前缀 + 属性赋值
+		}
+
+		[Test]
+		public void Hint_IsPlayingRead_NotFlagged() {
+			// 仅读取 isPlaying（== true 比较、if 条件）不触发域重载，不应误报
+			AssertNoHint("if (UnityEditor.EditorApplication.isPlaying) { print(1); }", "DOMAIN_RELOAD");
+		}
+
+		#endregion
+
 		#region TMP_TEXT（原有提示，确认未被破坏）
 
 		[Test]

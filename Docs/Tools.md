@@ -858,6 +858,8 @@ click_ui "Canvas/Blocked" --require-hit
 
 执行 C# 风格脚本操作 Unity 场景。详细的语法说明请参阅 [脚本语言文档](ScriptLanguage.md)。
 
+> **⚠️ 域重载警告**：脚本内直接做播放态切换（`isPlaying = true/false`）或资产导入/保存（`AssetDatabase.ImportAsset/Refresh/SaveAssets`）等操作会触发 Unity 域重载（重新编译），**中止本次 execute_script 调用**——后续行不执行、调用可能看似挂起。播放态切换请改用 [`play_mode`](#play_mode) 工具（立即返回 stub、域重载后安全续跑）；资产操作建议拆分多次调用，用 `refresh_assets` 返回的时间戳 + `get_logs(since:)` 收集新编译错误。带此类操作的脚本执行时会附 DOMAIN_RELOAD 提示。
+
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |

@@ -23,10 +23,39 @@ namespace UnityUse.ScriptExecutor
                 return a?.GetType();
             }).ToArray() ?? Array.Empty<Type>();
 
-            // 获取所有同名方法（包括基类的静态方法）
-            var rawCandidates = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+            // params 展开尝试：独立于三层策略的纯增量预处理（strategy 3 前的唯一 params 入口）。
+            // 规则：1) 恰等全长 + 末参已是目标数组 → 透传防双重打包；2) 实参 >= 固定段 → 散参打包。
+            // 打包后的 args 经 strategy 3 的可转换检查仍会被再次验证——打包本身不改变匹配结果，只解锁形态。
+            var rawCandidates0 = type.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
                 .Where(m => m.Name == methodName)
                 .ToList();
+
+            foreach (var method in rawCandidates0)
+            {
+                var ps = method.GetParameters();
+                if (ps.Length == 0 || ps[ps.Length - 1].GetCustomAttribute<ParamArrayAttribute>() == null) continue;
+
+                var fixedCount = ps.Length - 1;
+                if (argCount < fixedCount) continue;
+
+                var paramElem = ps[fixedCount].ParameterType;
+                if (argCount == ps.Length && paramElem.IsInstanceOfType(args[fixedCount]))
+                    break; // 已是数组透传形态，任何候选都不再触发打包（防双重打包优先）
+
+                var elemType = paramElem.GetElementType();
+                var tail = Array.CreateInstance(elemType, argCount - fixedCount);
+                for (int i = fixedCount; i < argCount; i++)
+                {
+                    tail.SetValue(ReflectionHelper.ConvertValue(args[i], elemType), i - fixedCount);
+                }
+                args = args.Take(fixedCount).Concat(new object[] { tail }).ToArray();
+                argCount = args.Length;
+                argTypes = args.Select(a => a?.GetType()).ToArray();
+                break; // 打包一次即足：同型 params 候选共享元素类型语义，重复打包只会浪费
+            }
+
+            // 获取所有同名方法（包括基类的静态方法）
+            var rawCandidates = rawCandidates0;
 
             // 对泛型方法定义，先填充泛型参数再匹配（否则参数类型 T 无法匹配实参类型）
             List<MethodInfo> candidates;

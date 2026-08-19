@@ -89,6 +89,16 @@ namespace UnityUse.ScriptExecutor
                 "查找 inactive 物体：用 find_objects 工具（默认 include_inactive=true），或脚本中用 Object.FindObjectsOfType<GameObject>(true)"
             ),
             (
+                "DOMAIN_RELOAD",
+                // 单条字面量（避免 Roslyn 对 @"..." + 多行连接的行为分歧——
+                // 曾实测部分段在 Unity 编译产物里静默丢失，见 2026-08 调试记录）
+                new Regex(
+                    @"isPlaying\s*=\s*(?:true|false)|isPlayingOrWillChangePlaymode\s*=\s*|AssetDatabase\.(?:ImportAsset|Refresh|SaveAssets|MoveAsset|DeleteAsset)\s*\(|CompilationPipeline\.RequestScriptCompilation\s*\(|EditorBuildSettings\.scenes\s*=|ProjectSettings\.Save\s*\(|Client\.(?:Add|Remove|Embed|Reset)\s*\(|PlayerSettings\.[\w.]+\s*=",
+                    RegexOptions.Compiled),
+                "检测到域重载触发操作：脚本中的 isPlaying 赋值、AssetDatabase 导入/保存、CompilationPipeline、包管理/PlayerSettings 修改都可能触发 Unity 域重载（重新编译）",
+                "域重载会中止本次 execute_script 调用（后续行不执行、调用可能看似挂起）。播放态切换请用 play_mode 工具（立即返回 stub、域重载后安全续跑；确认用 --wait 或 get_logs 'play mode changed'）；资产导入等操作建议拆分多次调用，并用 refresh_assets 返回的时间戳 + get_logs(since:) 收集新编译错误"
+            ),
+            (
                 "SWITCH_STATEMENT",
                 new Regex(@"\bswitch\b", RegexOptions.Compiled),
                 "UCMD 脚本不支持 switch 语句",

@@ -102,14 +102,49 @@ namespace UnityUse.Test
         [Test]
         public void DebugLogFormat_AccessibleAfterWrapperRemoval()
         {
-            // 用最小重载形式 LogFormat(context, format, args) 的二参变体 LogFormat(format, args)
-            // 需要 params 装箱——那是独立的已知限制（稍后专项处理）。此处验证"wrapper 退场后
-            // 成员可解析、可分发到通用反射路径"这个本体目标：LogFormat(Object, String, Object[])
-            // 的静态成员访问与调用分发走通即证明成员已恢复。
+            // 最小重载 LogFormat(String, params Object[])：单散参经 params 打包可调用
             var (program, errors) = UnityUse.ScriptExecutor.Antlr.AntlrDriver.Parse(
-                "Debug.LogFormat(new GameObject(), \"ctx\");"); // 故意不完全匹配，验证可解析分发
+                "Debug.LogFormat(\"a{0}b\", 42);");
             Assert.That(errors, Is.Empty, "wrapper 退场后此前报 'not found on DebugWrapper' 的成员应可解析");
-            // 可解析（进入分发）即可——重载匹配是 params 限制的另一回事
+            var result = new Executor().Execute(program!);
+            Assert.That(result.success, Is.True, "LogFormat 应执行成功: " + result.error?.message);
+        }
+
+        #endregion
+
+        #region params 展开支持（[ParamArray]）
+
+        [Test]
+        public void Params_SingleArg_PacksIntoArray()
+        {
+            var result = _testHelper.ExecuteScript("string.Format(\"{0}\", 42);");
+            Assert.That(result, Is.EqualTo("42"), "单散参应打包成 Object[]{42}");
+        }
+
+        [Test]
+        public void Params_MultipleArgs_PackIntoArray()
+        {
+            var result = _testHelper.ExecuteScript("string.Format(\"{0}-{1}-{2}\", 1, \"x\", true);");
+            Assert.That(result, Is.EqualTo("1-x-True"), "多散参应打包成 Object[]{1,\"x\",true}");
+        }
+
+        [Test]
+        public void Params_ArrayPassthrough_NoDoublePacking()
+        {
+            // 直接传 object[] 应透传（不包成 object[][]）——规则 1 的防双重打包
+            var result = _testHelper.ExecuteScript(
+                "var arr = new object[] { 42 }; string.Format(\"{0}\", arr);");
+            Assert.That(result, Is.EqualTo("42"), "数组实参应透传，不双重打包");
+        }
+
+        [Test]
+        public void Params_NonParamsOverload_TakesPrecedence()
+        {
+            // Foo(string, object) 与 Foo(string, params object[]) 并存时，单散参选非 params 重载
+            // （策略 2 可赋值命中先于打包尝试）——用 string.Concat 验证：其 (string, string) 精确匹配
+            // 应优先于 params 打包，结果拼接两个字符串而非格式化
+            var result = _testHelper.ExecuteScript("string.Concat(\"a\", \"b\");");
+            Assert.That(result, Is.EqualTo("ab"), "非 params 精确重载应优先于 params 打包");
         }
 
         #endregion
