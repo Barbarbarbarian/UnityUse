@@ -123,6 +123,7 @@ public class ConnectionTools : StatelessToolBase
             RenderPipeline = result.RenderPipeline,
             CurrentScene = result.CurrentScene,
             IsPlaying = result.IsPlaying,
+            RunInBackground = result.RunInBackground,
             PipeName = pipeName,
             ProjectPath = result.ProjectPath
         };

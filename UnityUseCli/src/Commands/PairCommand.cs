@@ -53,6 +53,10 @@ Examples:
             Console.WriteLine($"Current scene: {result.CurrentScene}");
         if (result.IsPlaying)
             Console.WriteLine("Play mode: Playing");
+        // runInBackground=false 时编辑器失焦即暂停播放循环——后台采样/自动化前必须知道
+        // （可用 execute_script 设 Application.runInBackground = true 开启）
+        if (!result.RunInBackground)
+            Console.WriteLine("Run in background: DISABLED - play mode pauses when the editor window loses focus");
 
         // addon 摘要：由 Unity 端扫描 Assets/+Packages/ 返回（与 MCP pair 返回的 Addons 内容一致）
         if (result.Addons != null && result.Addons.Count > 0)

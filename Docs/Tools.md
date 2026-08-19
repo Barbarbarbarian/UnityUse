@@ -99,9 +99,12 @@ scan(query: "demo")
   "success": true,
   "project_name": "MyProject",
   "unity_version": "2022.3.1f1",
-  "pipe_name": "unity_use_myproject"
+  "pipe_name": "unity_use_myproject",
+  "run_in_background": false
 }
 ```
+
+> `run_in_background`（即 `Application.runInBackground`）：为 `false` 时编辑器/播放器**失焦即暂停播放循环**——后台采样、自动化测试、远程驱动等场景必须先开启，否则拿到的帧数据是冻结的。可用 `execute_script` 执行 `Application.runInBackground = true;` 开启（仅影响本次运行，不修改 PlayerSettings）。
 
 #### 错误
 

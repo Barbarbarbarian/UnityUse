@@ -174,6 +174,7 @@ namespace UnityUse.Editor
                 current_scene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name,
                 is_playing = EditorApplication.isPlaying,
                 is_editor = true,
+                run_in_background = Application.runInBackground,
                 log_file_path = Application.consoleLogPath,
                 project_path = Directory.GetParent(Application.dataPath)?.FullName ?? ""
             };

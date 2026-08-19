@@ -161,6 +161,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 RenderPipeline = pingResult.RenderPipeline,
                 CurrentScene = pingResult.CurrentScene,
                 IsPlaying = pingResult.IsPlaying,
+                RunInBackground = pingResult.RunInBackground,
                 ProjectPath = pingResult.ProjectPath,
                 IsEditor = pingResult.IsEditor,
                 Addons = pingResult.Addons
@@ -243,6 +244,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 RenderPipeline = pingResult.RenderPipeline,
                 CurrentScene = pingResult.CurrentScene,
                 IsPlaying = pingResult.IsPlaying,
+                RunInBackground = pingResult.RunInBackground,
                 ProjectPath = pingResult.ProjectPath,
                 IsEditor = pingResult.IsEditor,
                 Addons = pingResult.Addons
@@ -398,6 +400,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 RenderPipeline = wrapper.Result.RenderPipeline,
                 CurrentScene = wrapper.Result.CurrentScene,
                 IsPlaying = wrapper.Result.IsPlaying,
+                RunInBackground = wrapper.Result.RunInBackground,
                 ProjectPath = wrapper.Result.ProjectPath,
                 IsEditor = wrapper.Result.IsEditor,
                 Addons = wrapper.Result.Addons

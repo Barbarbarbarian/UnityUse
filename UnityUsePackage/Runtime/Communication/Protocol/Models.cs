@@ -37,6 +37,8 @@ namespace UnityUse.Runtime.Communication.Protocol
         public string current_scene { get; set; }
         public bool is_playing { get; set; }
         public bool is_editor { get; set; }
+        /// <summary>Application.runInBackground——false 时编辑器/播放器失焦即暂停播放循环（后台采样/自动化必须知道）</summary>
+        public bool run_in_background { get; set; }
         public string log_file_path { get; set; }
         /// <summary>Unity 项目根目录（Assets 的父目录）。Editor 才有意义；Runtime Player 为构建路径。</summary>
         public string project_path { get; set; }

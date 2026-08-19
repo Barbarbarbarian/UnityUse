@@ -41,6 +41,8 @@ public class PairResponse
     public string? RenderPipeline { get; set; }
     public string? CurrentScene { get; set; }
     public bool IsPlaying { get; set; }
+    /// <summary>Application.runInBackground——false 时失焦即暂停播放循环，后台采样/自动化前必须确认（可用 execute_script 开启）</summary>
+    public bool RunInBackground { get; set; }
     public string? PipeName { get; set; }
     public string? Error { get; set; }
     /// <summary>Unity 项目根目录（仅 Editor 有意义）。</summary>
