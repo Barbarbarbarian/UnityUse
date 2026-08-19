@@ -148,36 +148,43 @@ serializedObject.ApplyModifiedProperties();
 
 ---
 
-## 5. null 值在条件中视为 false（行为增强）
+## 5. 条件位置的完整 truthiness（行为增强，2026-08 扩展）
+
+所有条件位置（`if`/`while`/`for`/三元 `?:`/`&&`/`||`/`!`）统一按以下规则求值：
+
+| 值 | 真假 |
+|----|------|
+| `bool` | 本身 |
+| `null` | false |
+| Unity 对象（`UnityEngine.Object`） | 非"假 null"（含已销毁检查，走 Unity 重载的 `==`） |
+| `string` | 非空 |
+| 数值（int/float/double/...） | 非 0 |
+| 集合（`ICollection`/数组/`IEnumerable`） | 有元素 |
+| 其余非 null 对象 | **true** |
 
 ```ucmd
 GameObject go = null;
-if (go) { print("not null"); }
-// UCMD: 正常执行，条件为 false
-// C#: 正常执行（Unity 对象有 implicit operator bool）
+if (go) { print("not null"); }        // false（Unity 假 null）
+if ("hello") { }                       // true（非空字符串）
+var l = new List<int>();
+if (l) { }                             // false（空集合）；Add 后为 true
+if (count) { }                         // count > 0 时 true（非 0 数值）
 ```
 
-**技术背景**：Unity 对象通过 `implicit operator bool` 支持 `if (obj)` 语法，编译器会自动调用该运算符。但 UCMD 作为动态类型语言，运行时没有类型信息，无法判断变量是否为 Unity 对象，因此无法触发隐式转换。
+**与 C# 的关系**：这是**有意放松**——C# 仅允许有 `implicit operator bool` 的类型（如 Unity 对象）直接做条件；`if (str)`、`if (list)`、`if (count)` 在 C# 里是编译错误，在 UCMD 里按 Python/JS 风格的 truthiness 运行。动机：LLM 高频生成这些写法（历史版本仅支持 bool/null/Unity 对象，其余抛 "Cannot implicitly convert"）。
 
-**决策**：UCMD 将 `null` 直接视为 `false`，统一处理所有情况。并且这个行为的不一致在绝大多数情况下，不会带来困扰。
+**技术背景**：Unity 对象通过 `implicit operator bool` 支持 `if (obj)` 语法，编译器会自动调用该运算符。UCMD 作为动态类型语言，运行时按上表显式判定。
 
-**差异说明**：
+**技术背景**：Unity 对象通过 `implicit operator bool` 支持 `if (obj)` 语法，编译器会自动调用该运算符。UCMD 作为动态类型语言，运行时按上方 truthiness 表显式判定。
 
-| 情况 | UCMD | C# |
-|------|------|-----|
-| `if (gameObject)` | ✅ 隐式 bool 转换 | ✅ Unity 对象支持 |
-| `if (null)` | ✅ 视为 `false` | ❌ 编译错误（非 Unity 类型） |
-| `if (destroyedObj)` | ✅ 视为 `false`（Unity "假 null"） | ✅ 视为 `false`（implicit operator） |
-
-**理由**：LLM 容易生成 `if (go)` 这样的代码。UCMD 将 `null` 视为 `false`，确保无论 `go` 是 Unity 对象还是普通对象，代码都能正常运行。
-
-**C# 最佳实践**：
+**C# 最佳实践（写回 C# 时注意）**：
 ```csharp
 // 显式检查 null（推荐，适用于所有类型）
 if (go != null) { }
+if (list != null && list.Count > 0) { }
 
-// 隐式检查（仅适用于 Unity 对象）
-if (go) { }
+// 隐式检查仅适用于 Unity 对象；string/list/数值的隐式条件是 C# 编译错误
+if (unityObj) { }
 ```
 
 ---

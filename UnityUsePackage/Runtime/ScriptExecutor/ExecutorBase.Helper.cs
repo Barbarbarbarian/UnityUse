@@ -197,35 +197,47 @@ namespace UnityUse.ScriptExecutor
         }
 
         protected bool IsTruthy(object value)
+            => Truthiness(value);
+
+        /// <summary>
+        /// 条件位置的完整 truthiness 规则（2026-08 扩展，原为"仅 bool/null/Unity 对象"）：
+        /// bool → 本身；null → false；Unity 对象 → 假 null 检查；string → 非空；
+        /// 数值 → 非 0；集合 → 有元素；其余非 null 对象 → true。
+        /// 这是对 C# 的有意放松（C# 仅 Unity 对象等有 implicit operator bool 的类型支持 if (x)），
+        /// 动机是 LLM 高频写 if (str)/if (list)/if (count)——见 CSharpCompatibility.md §5。
+        /// </summary>
+        private static bool Truthiness(object value)
         {
             if (value is bool b) return b;
-            return false; // null 或非 bool 类型视为 false（向后兼容，实际条件判断会先调用 RequireBool）
+            if (value == null) return false;
+
+            // Unity 对象：走 Unity 重载的 ==（假 null 检查，含已销毁）
+            if (value is UnityEngine.Object unityObj)
+                return unityObj != null;
+
+            if (value is string str) return str.Length > 0;
+
+            // 数值：非 0 为真（Python/JS 语义；C# 不允许）
+            if (value.GetType().IsPrimitive && value is IConvertible)
+                return System.Convert.ToDouble(value) != 0d;
+
+            // 集合：有元素为真
+            if (value is System.Collections.ICollection col) return col.Count > 0;
+            if (value is System.Collections.IEnumerable enumerable)
+                return enumerable.GetEnumerator().MoveNext();
+
+            // 其余对象：非 null 即真
+            return true;
         }
 
         /// <summary>
-        /// 要求值为 bool 类型，否则抛出异常
-        /// 支持 Unity 对象的隐式 bool 转换（与 C# 行为一致）
+        /// 条件求值（if/while/for/三元/&amp;&amp;/||/!）统一入口。
+        /// 2026-08 起为完整 truthiness（见 Truthiness）——不再对非 bool 抛异常。
+        /// line/column 参数保留以兼容调用方签名（truthiness 全域有定义，无异常路径）。
         /// </summary>
         protected bool RequireBool(object value, int line, int column, string context = "condition")
         {
-            if (value is bool b) return b;
-
-            // null 值视为 false（与 C# 中 Unity 对象的隐式 bool 转换行为一致）
-            if (value == null)
-            {
-                return false;
-            }
-
-            // 支持 Unity 对象的隐式 bool 转换
-            // UnityEngine.Object 有 implicit operator bool，会检查对象是否存在
-            if (value is UnityEngine.Object unityObj)
-            {
-                return unityObj != null; // 使用 Unity 的 == 运算符处理"假 null"
-            }
-
-            var typeName = value?.GetType().Name ?? "null";
-            throw new ScriptRuntimeException(line, column,
-                $"Cannot implicitly convert '{typeName}' to 'bool' in {context}");
+            return Truthiness(value);
         }
 
         /// <summary>
