@@ -95,6 +95,14 @@ namespace UnityUse.ScriptExecutor.Ast
             => visitor.VisitTry(this);
 
     }
+    public class MultiVarDeclaration : Statement
+    {
+        public List<VarDeclaration> Declarations { get; } = new List<VarDeclaration>();
+
+        public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
+            => visitor.VisitMultiVarDeclaration(this);
+
+    }
     public class BlockStatement : Statement
     {
         public List<Statement> Statements { get; } = new List<Statement>();

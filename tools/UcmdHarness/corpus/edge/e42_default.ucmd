@@ -1,0 +1,4 @@
+var d = default(int);
+var ds = default(string);
+var dv = default(UnityEngine.Vector3);
+d;

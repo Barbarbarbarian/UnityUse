@@ -1,0 +1,4 @@
+var items = new List<string>();
+var name = nameof(items);
+var full = nameof(System.Collections.Generic.List);
+name;

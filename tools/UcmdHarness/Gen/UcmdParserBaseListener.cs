@@ -433,6 +433,18 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitVarTypeKeyword([NotNull] UcmdParser.VarTypeKeywordContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.varDeclarator"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterVarDeclarator([NotNull] UcmdParser.VarDeclaratorContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.varDeclarator"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitVarDeclarator([NotNull] UcmdParser.VarDeclaratorContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.explicitTypeDeclaration"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>
@@ -802,6 +814,30 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitAndExpression([NotNull] UcmdParser.AndExpressionContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.isExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterIsExpression([NotNull] UcmdParser.IsExpressionContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.isExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitIsExpression([NotNull] UcmdParser.IsExpressionContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.isTypeName"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterIsTypeName([NotNull] UcmdParser.IsTypeNameContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.isTypeName"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitIsTypeName([NotNull] UcmdParser.IsTypeNameContext context) { }
 	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.asExpression"/>.
 	/// <para>The default implementation does nothing.</para>
@@ -1257,6 +1293,34 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitTypeKeywordIdentifier([NotNull] UcmdParser.TypeKeywordIdentifierContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by the <c>defaultExprAlt</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterDefaultExprAlt([NotNull] UcmdParser.DefaultExprAltContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>defaultExprAlt</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitDefaultExprAlt([NotNull] UcmdParser.DefaultExprAltContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>nameofExprAlt</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterNameofExprAlt([NotNull] UcmdParser.NameofExprAltContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>nameofExprAlt</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitNameofExprAlt([NotNull] UcmdParser.NameofExprAltContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by the <c>identifierExpr</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// <para>The default implementation does nothing.</para>
@@ -1270,6 +1334,42 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitIdentifierExpr([NotNull] UcmdParser.IdentifierExprContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.defaultExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterDefaultExpression([NotNull] UcmdParser.DefaultExpressionContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.defaultExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitDefaultExpression([NotNull] UcmdParser.DefaultExpressionContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.nameofExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterNameofExpression([NotNull] UcmdParser.NameofExpressionContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.nameofExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitNameofExpression([NotNull] UcmdParser.NameofExpressionContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.typeNameForDefault"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterTypeNameForDefault([NotNull] UcmdParser.TypeNameForDefaultContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.typeNameForDefault"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitTypeNameForDefault([NotNull] UcmdParser.TypeNameForDefaultContext context) { }
 	/// <summary>
 	/// Enter a parse tree produced by the <c>implicitlyTypedArray</c>
 	/// labeled alternative in <see cref="UcmdParser.newExpression"/>.

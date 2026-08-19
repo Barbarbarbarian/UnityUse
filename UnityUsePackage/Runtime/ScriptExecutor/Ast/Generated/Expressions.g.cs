@@ -197,4 +197,29 @@ namespace UnityUse.ScriptExecutor.Ast
 
         public override string ToString() => $"Assign({Target} = {Value})";
     }
+    public class IsExpression : Expression
+    {
+        public Expression Expression { get; set; } = null!;
+        public string TypeName { get; set; } = null!;
+
+        public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
+            => visitor.VisitIs(this);
+
+    }
+    public class DefaultExpression : Expression
+    {
+        public string TypeName { get; set; } = null!;
+
+        public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
+            => visitor.VisitDefault(this);
+
+    }
+    public class NameofExpression : Expression
+    {
+        public string Name { get; set; } = null!;
+
+        public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
+            => visitor.VisitNameof(this);
+
+    }
 }

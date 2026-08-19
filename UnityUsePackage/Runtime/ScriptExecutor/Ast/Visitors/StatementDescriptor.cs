@@ -55,6 +55,9 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         public string VisitTry(TryStatement stmt)
             => stmt.FinallyBlock != null ? "try-finally (degraded: no catch)" : "try (degraded)";
 
+        public string VisitMultiVarDeclaration(MultiVarDeclaration stmt)
+            => $"var {string.Join(", ", stmt.Declarations.Select(d => d.Name))}";
+
         public string VisitBreak(BreakStatement stmt)
             => "break";
 

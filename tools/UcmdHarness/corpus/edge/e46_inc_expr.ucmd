@@ -1,0 +1,7 @@
+var i = 0;
+var arr = new List<string>();
+arr.Add("a");
+arr.Add("b");
+var first = arr[i++];
+var n = i++;
+first;

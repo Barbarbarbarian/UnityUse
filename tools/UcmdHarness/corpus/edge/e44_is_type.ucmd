@@ -1,0 +1,5 @@
+var s = "hello";
+var b1 = s is string;
+var b2 = s is int;
+var b3 = null is string;
+b1;

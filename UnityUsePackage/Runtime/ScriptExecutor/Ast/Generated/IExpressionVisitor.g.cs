@@ -24,5 +24,8 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         TResult VisitInterpolatedString(InterpolatedStringExpression expr);
         TResult VisitObjectLiteral(ObjectLiteralExpression expr);
         TResult VisitAssignment(AssignmentExpression expr);
+        TResult VisitIs(IsExpression expr);
+        TResult VisitDefault(DefaultExpression expr);
+        TResult VisitNameof(NameofExpression expr);
     }
 }

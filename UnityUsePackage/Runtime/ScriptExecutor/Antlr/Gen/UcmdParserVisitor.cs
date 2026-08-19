@@ -231,6 +231,12 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitVarTypeKeyword([NotNull] UcmdParser.VarTypeKeywordContext context);
 	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.varDeclarator"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitVarDeclarator([NotNull] UcmdParser.VarDeclaratorContext context);
+	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.explicitTypeDeclaration"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
@@ -415,6 +421,18 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitAndExpression([NotNull] UcmdParser.AndExpressionContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.isExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitIsExpression([NotNull] UcmdParser.IsExpressionContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.isTypeName"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitIsTypeName([NotNull] UcmdParser.IsTypeNameContext context);
 	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.asExpression"/>.
 	/// </summary>
@@ -643,12 +661,44 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitTypeKeywordIdentifier([NotNull] UcmdParser.TypeKeywordIdentifierContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>defaultExprAlt</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitDefaultExprAlt([NotNull] UcmdParser.DefaultExprAltContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>nameofExprAlt</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitNameofExprAlt([NotNull] UcmdParser.NameofExprAltContext context);
+	/// <summary>
 	/// Visit a parse tree produced by the <c>identifierExpr</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitIdentifierExpr([NotNull] UcmdParser.IdentifierExprContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.defaultExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitDefaultExpression([NotNull] UcmdParser.DefaultExpressionContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.nameofExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitNameofExpression([NotNull] UcmdParser.NameofExpressionContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.typeNameForDefault"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitTypeNameForDefault([NotNull] UcmdParser.TypeNameForDefaultContext context);
 	/// <summary>
 	/// Visit a parse tree produced by the <c>implicitlyTypedArray</c>
 	/// labeled alternative in <see cref="UcmdParser.newExpression"/>.

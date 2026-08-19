@@ -61,6 +61,15 @@
     // 18
     nodes.Add(("AssignmentExpression",
         new[]{"Expression Target","Expression Value"}, new string[0], new int[0]));
+    // 19
+    nodes.Add(("IsExpression",
+        new[]{"Expression Expression","string TypeName"}, new string[0], new int[0]));
+    // 20
+    nodes.Add(("DefaultExpression",
+        new[]{"string TypeName"}, new string[0], new int[0]));
+    // 21
+    nodes.Add(("NameofExpression",
+        new[]{"string Name"}, new string[0], new int[0]));
 
     bool IsNullable(string name, string[] nuls) {
         foreach (var n in nuls) if (n == name) return true;

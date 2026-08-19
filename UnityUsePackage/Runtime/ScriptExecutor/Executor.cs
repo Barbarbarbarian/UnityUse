@@ -203,6 +203,12 @@ namespace UnityUse.ScriptExecutor
                     ExecuteTryStatement(tryStmt);
                     break;
 
+                case MultiVarDeclaration multiDecl:
+                    // 多变量声明（var a = 1, b = 2;）：逐个声明，无额外作用域（与 C# 一致）
+                    foreach (var decl in multiDecl.Declarations)
+                        ExecuteVarDeclaration(decl);
+                    break;
+
                 case FunctionDeclaration funcDecl:
                     RegisterFunction(funcDecl);
                     break;

@@ -179,6 +179,13 @@ namespace UnityUse.ScriptExecutor
             return null;
         }
 
+        public object? VisitMultiVarDeclaration(MultiVarDeclaration stmt)
+        {
+            foreach (var decl in stmt.Declarations)
+                decl.Accept(this);
+            return null;
+        }
+
         public object? VisitBreak(BreakStatement stmt) => null;
         public object? VisitContinue(ContinueStatement stmt) => null;
 
@@ -274,6 +281,16 @@ namespace UnityUse.ScriptExecutor
             CheckExpression(expr.Expression);
             return null;
         }
+
+        public object? VisitIs(IsExpression expr)
+        {
+            CheckExpression(expr.Expression);
+            return null;
+        }
+
+        public object? VisitDefault(DefaultExpression expr) => null;
+
+        public object? VisitNameof(NameofExpression expr) => null;
 
         public object? VisitCast(CastExpression expr)
         {

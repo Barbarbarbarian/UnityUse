@@ -38,6 +38,9 @@ namespace UnityUse.ScriptExecutor
         public object VisitParenthesized(ParenthesizedExpression expr) => EvaluateExpression(expr.Expression);
         public object VisitConditional(ConditionalExpression expr) => EvaluateConditionalExpression(expr);
         public object VisitAs(AsExpression expr) => EvaluateAsExpression(expr);
+        public object VisitIs(IsExpression expr) => EvaluateIsExpression(expr);
+        public object VisitDefault(DefaultExpression expr) => EvaluateDefaultExpression(expr);
+        public object VisitNameof(NameofExpression expr) => expr.Name;
         public object VisitCast(CastExpression expr) => EvaluateCastExpression(expr);
         public object VisitArrayLiteral(ArrayLiteralExpression expr) => EvaluateArrayLiteral(expr);
         public object VisitNewArray(NewArrayExpression expr) => EvaluateNewArray(expr);
@@ -145,6 +148,39 @@ namespace UnityUse.ScriptExecutor
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 评估 is 类型判断表达式（expr is T → bool）。与 as 共享类型解析。
+        /// </summary>
+        private object EvaluateIsExpression(IsExpression isExpr)
+        {
+            var value = EvaluateExpression(isExpr.Expression);
+            if (value == null) return false; // null is T → false（C# 语义）
+
+            var targetType = ReflectionHelper.ResolveType(isExpr.TypeName, _context.Usings);
+            if (targetType == null)
+            {
+                throw new ScriptRuntimeException(isExpr.Line, isExpr.Column,
+                    UnityMethodInvoker.BuildTypeNotFoundErrorMessage("is", isExpr.TypeName));
+            }
+
+            return targetType.IsInstanceOfType(value);
+        }
+
+        /// <summary>
+        /// 评估 default(T)：值类型返回零值，引用类型返回 null。
+        /// </summary>
+        private object? EvaluateDefaultExpression(DefaultExpression defaultExpr)
+        {
+            var targetType = ReflectionHelper.ResolveType(defaultExpr.TypeName, _context.Usings);
+            if (targetType == null)
+            {
+                throw new ScriptRuntimeException(defaultExpr.Line, defaultExpr.Column,
+                    UnityMethodInvoker.BuildTypeNotFoundErrorMessage("default", defaultExpr.TypeName));
+            }
+
+            return targetType.IsValueType ? Activator.CreateInstance(targetType) : null;
         }
 
         /// <summary>

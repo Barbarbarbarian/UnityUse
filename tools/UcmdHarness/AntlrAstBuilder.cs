@@ -235,26 +235,42 @@ namespace UcmdHarness
         public override object? VisitVarDeclaration(UcmdParser.VarDeclarationContext context)
             => BuildVarDeclaration(context);
 
-        private VarDeclaration BuildVarDeclaration(UcmdParser.VarDeclarationContext context)
+        private object BuildVarDeclaration(UcmdParser.VarDeclarationContext context)
         {
             var typeTok = context.varTypeKeyword().Start;
             string? typeName = typeTok.Type == UcmdParser.VAR ? null : typeTok.Text;
 
-            Expression? initializer = null;
-            var initCtx = context.expression();
-            if (initCtx != null)
+            var declarators = context.varDeclarator();
+            var decls = new List<VarDeclaration>(declarators.Length);
+            foreach (var declarator in declarators)
             {
-                initializer = (Expression?)Visit(initCtx);
+                Expression? initializer = null;
+                var initCtx = declarator.expression();
+                if (initCtx != null)
+                {
+                    initializer = (Expression?)Visit(initCtx);
+                }
+
+                var decl = new VarDeclaration
+                {
+                    TypeName = typeName,
+                    Name = declarator.IDENTIFIER().GetText(),
+                    Initializer = initializer
+                };
+                SetPos(decl, Start(context));
+                decls.Add(decl);
             }
 
-            var decl = new VarDeclaration
-            {
-                TypeName = typeName,
-                Name = context.IDENTIFIER().GetText(),
-                Initializer = initializer
-            };
-            SetPos(decl, Start(context));
-            return decl;
+            // 单变量：直接返回 VarDeclaration（保持现有行为/AST 形态不变）
+            if (decls.Count == 1) return decls[0];
+
+            // 多变量（var a = 1, b = 2;）：返回 MultiVarDeclaration——ExecuteBlock 会
+            // 给 BlockStatement 开作用域，声明会随块结束销毁，故不能用 BlockStatement 包裹。
+            // MultiVarDeclaration 在 Executor 的语句分发里逐个声明（无额外作用域，与 C# 一致）。
+            var multi = new MultiVarDeclaration();
+            multi.Declarations.AddRange(decls);
+            SetPos(multi, Start(context));
+            return multi;
         }
 
         public override object? VisitExplicitVarDeclStatement(UcmdParser.ExplicitVarDeclStatementContext context)
@@ -1034,6 +1050,58 @@ namespace UcmdHarness
             var ident = new IdentifierExpression { Name = context.IDENTIFIER().GetText() };
             SetPos(ident, Start(context));
             return ident;
+        }
+
+        public override object? VisitDefaultExprAlt(UcmdParser.DefaultExprAltContext context)
+        {
+            var d = new DefaultExpression
+            {
+                TypeName = context.defaultExpression().typeNameForDefault().GetText()
+            };
+            SetPos(d, Start(context));
+            return d;
+        }
+
+        public override object? VisitNameofExprAlt(UcmdParser.NameofExprAltContext context)
+        {
+            // nameof 取点分名的最后一段（C# 语义：nameof(a.b.c) == "c"）
+            var dotted = context.nameofExpression().dottedIdentifier();
+            var idents = dotted.IDENTIFIER();
+            var name = idents[idents.Length - 1].GetText();
+            var n = new NameofExpression { Name = name };
+            SetPos(n, Start(context));
+            return n;
+        }
+
+        // isExpression 的左结合访问：'expr is T1 is T2' → IsExpression(IsExpression(expr, T1), T2)
+        public override object? VisitIsExpression(UcmdParser.IsExpressionContext context)
+        {
+            var expr = (Expression)Visit(context.asExpression())!;
+            var typeNames = context.isTypeName();
+            for (int i = 0; i < typeNames.Length; i++)
+            {
+                var isExpr = new IsExpression
+                {
+                    Expression = expr,
+                    TypeName = BuildIsTypeName(typeNames[i])
+                };
+                SetPos(isExpr, Stop(typeNames[i]));
+                expr = isExpr;
+            }
+            return expr;
+        }
+
+        private string BuildIsTypeName(UcmdParser.IsTypeNameContext ctx)
+        {
+            if (ctx.builtinType() != null) return ctx.builtinType().GetText();
+            if (ctx.genericParamArgs() != null)
+            {
+                var idents = ctx.IDENTIFIER();
+                var text = idents[0].GetText();
+                for (int i = 1; i < idents.Length; i++) text += "." + idents[i].GetText();
+                return text + BuildGenericParamArgs(ctx.genericParamArgs());
+            }
+            return ctx.GetText();
         }
 
         // ============================ new expressions ============================

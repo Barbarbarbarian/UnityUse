@@ -214,11 +214,20 @@ var andResult = true && false;
 var orResult = true || false;
 var notResult = !true;
 
-// 自增/自减
+// 自增/自减（语句与表达式位置均可：arr[i++]、var n = count++）
 i++;    // 后缀自增
 ++i;    // 前缀自增
 i--;    // 后缀自减
 --i;    // 前缀自减
+
+// 类型判断与默认值（2026-08）
+var isStr = obj is string;        // is T → bool（null is T 为 false；不支持 is T x 绑定）
+var zero = default(int);          // default(T) → 类型默认值
+var name = nameof(items);         // nameof(x) → 标识符名字符串（点分名取最后一段）
+
+// 多变量声明（2026-08）
+var a = 1, b = 2, c = 3;
+int x = 10, y = 20;
 
 // null 条件访问（?.）和 null 合并（?? / ??=）
 var name = obj?.name;            // obj 为 null 时返回 null
@@ -760,13 +769,13 @@ var y = 1;
 | **嵌套函数（局部函数）** | 能解析也能执行（外层函数执行后注册为全局函数），但注册时机依赖外层调用，容易误判 | 推荐一律提取为顶层函数 |
 | **访问调用者的局部变量** | 函数作用域隔离：只能读自己的参数/局部量与全局（顶层）变量，调用链父子函数同名局部变量互不冲突 | 需要的数据通过参数传入、结果用返回值带出 |
 | **数组类型声明**（`int[] a = ...`、`string[] names = ...`） | `Unexpected token: '['`（报错落在 `[` 上，容易误读为"数组字面量不支持"——`new int[]{...}` 本身是支持的） | 声明用 `var a = new int[]{...}` |
-| **is 运算符（含模式匹配）** | `is` 不被识别 | 用 `GetType()` + 字符串比较，或 `as` + null 检查 |
+| **is 运算符（不带变量绑定）** | **已支持（2026-08）**：`obj is T` 返回 bool（`null is T` 为 false）。带绑定的模式匹配（`obj is T x`）仍不支持 | 模式匹配用 `var t = obj as T; if (t != null) ...` |
 | **位运算符 `& \| ^ ~ << >>`**（含枚举位或 `A \| B`） | 单 `\|`/`&` 落入 UNKNOWN，报 `Unexpected token` | 枚举位或改用整型相加（`(int)A + (int)B` 后 `Enum.ToObject`），或脚本里不用位运算改条件分支 |
 | **typeof 运算符** | 明确报错 `typeof(T) is not supported in UCMD...` | 用泛型重载（`GetComponent<T>()`、`LoadAssetAtPath<T>()`），或类型诊断函数 `findType("X")` |
 | **对象 / 集合初始化器**（`new T { X = 1 }`、`new List<int> { 1, 2 }`） | `Unexpected token` | 先 `new` 再赋属性 / 逐个 `Add()` |
 | **命名参数**（`Foo(arg: 1)`） | `Unexpected token: ':'` | 按位置传参 |
 | **点分 / 泛型类型声明**（`UnityEngine.UI.Button b`、`List<int> l`） | `Unexpected token` | 用 `var`、短名 + `using`，或 `(T)null` |
-| **default 运算符** | `default` 被当变量名 | 显式写默认值（`0`/`null`/`false`） |
+| **default 运算符** | **已支持（2026-08）**：`default(T)` 返回类型默认值（值类型零值 / 引用 null）。`default` 字面量（不带括号的 C# 7 形式）仍不支持 | 裸 `default` 写 `default(T)` |
 | **delegate / event** | 被当变量名 | 不支持自定义委托/事件 |
 | **yield** | 被当变量名 | 用 `List` 收集结果后返回 |
 | **unsafe / 指针** | 无法书写 | 不支持 |

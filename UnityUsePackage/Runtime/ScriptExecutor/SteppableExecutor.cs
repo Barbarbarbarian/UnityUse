@@ -58,6 +58,10 @@ namespace UnityUse.ScriptExecutor
                 case TryStatement tryStmt:
                     ExecuteTryStatement(tryStmt);
                     break;
+                case MultiVarDeclaration multiDecl:
+                    foreach (var decl in multiDecl.Declarations)
+                        ExecuteVarDeclaration(decl);
+                    break;
                 case FunctionDeclaration funcDecl:
                     RegisterFunction(funcDecl);
                     break;
@@ -588,6 +592,13 @@ namespace UnityUse.ScriptExecutor
                     // 且降级语义下"观察执行过程"的等价手段是用户直接去掉 try-catch 再单步。
                     // 复用主执行器的 ExecuteTryStatement（C# try/finally，穿透语义正确）。
                     ExecuteTryStatement(tryStmt);
+                    AdvanceFrame(currentFrame);
+                    break;
+
+                case MultiVarDeclaration multiDecl:
+                    // 多变量声明逐个执行（无额外作用域）；单步粒度上视为一条语句
+                    foreach (var decl in multiDecl.Declarations)
+                        ExecuteVarDeclaration(decl);
                     AdvanceFrame(currentFrame);
                     break;
             }
