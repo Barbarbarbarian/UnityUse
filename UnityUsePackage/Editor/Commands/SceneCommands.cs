@@ -106,7 +106,21 @@ namespace UnityUse.Editor.Commands
                 return result;
             }
 
-            if (path == "/")
+            // scene:Name 不带相对路径 = 浏览该场景的根列表（含 DontDestroyOnLoad 保留名）
+            if (SceneAddress.TryParseSceneQualified(path!, out var sceneName, out var sceneRel) && sceneRel.Length == 0)
+            {
+                var roots = new List<GameObject>();
+                if (!SceneAddress.TryCollectSceneRoots(sceneName, roots))
+                    throw new Exception($"Scene not found: '{sceneName}' (loaded scenes + DontDestroyOnLoad are addressable)");
+
+                foreach (var root in roots)
+                {
+                    if (!includeInactive && !root.activeInHierarchy) continue;
+                    var rootInfo = SceneHierarchy.BuildTree(root, depth, includeInactive, scriptsOnly);
+                    if (rootInfo != null) result.children.Add(rootInfo);
+                }
+            }
+            else if (path == "/")
             {
                 result.children = SceneHierarchy.ListRootObjects(depth, includeInactive, scriptsOnly);
             }
@@ -314,6 +328,18 @@ namespace UnityUse.Editor.Commands
                     }
                     if (count >= maxResults) break;
                 }
+
+                // DontDestroyOnLoad 场景不在 SceneManager 场景列表中，单独枚举（播放态有内容）
+                if (count < maxResults)
+                {
+                    var ddolRoots = new List<GameObject>();
+                    SceneAddress.CollectDontDestroyOnLoadRoots(ddolRoots);
+                    foreach (var root in ddolRoots)
+                    {
+                        SceneSearch.SearchRecursive(root, query, regex, componentType, includeInactive, maxResults, results, ref count);
+                        if (count >= maxResults) break;
+                    }
+                }
             }
 
             return new FindResult { query = query, results = results, count = results.Count, truncated = results.Count >= maxResults };
@@ -331,6 +357,7 @@ namespace UnityUse.Editor.Commands
                 instance_id = obj.GetInstanceID(),
                 name = obj.name,
                 path = ScenePathUtil.GetPath(obj),
+                scene = obj.scene.IsValid() ? obj.scene.name : "",
                 active = obj.activeInHierarchy,
                 active_self = obj.activeSelf,
                 childCount = obj.transform.childCount,
@@ -581,6 +608,18 @@ namespace UnityUse.Editor.Commands
                 if (references.Count >= maxResults) break;
             }
 
+            // DontDestroyOnLoad 场景不在 SceneManager 场景列表中，单独枚举（播放态有内容）
+            if (references.Count < maxResults)
+            {
+                var ddolRoots = new List<GameObject>();
+                SceneAddress.CollectDontDestroyOnLoadRoots(ddolRoots);
+                foreach (var root in ddolRoots)
+                {
+                    SearchReferencesRecursive(root, matchSet, maxResults, references);
+                    if (references.Count >= maxResults) break;
+                }
+            }
+
             // 截断到 maxResults
             var wasTruncated = references.Count > maxResults;
             if (wasTruncated)
@@ -608,6 +647,9 @@ namespace UnityUse.Editor.Commands
         private static void SearchReferencesRecursive(GameObject obj, HashSet<UnityEngine.Object> matchSet, int maxResults, List<ReferenceEntry> results)
         {
             if (results.Count >= maxResults) return;
+
+            // 防御：对象可能在遍历中途被所属系统销毁重建（如 Imposter Camera），跳过而不是让整个搜索失败
+            if (obj == null) return;
 
             // 检查该物体每个 Component 的属性
             foreach (var comp in obj.GetComponents<Component>())

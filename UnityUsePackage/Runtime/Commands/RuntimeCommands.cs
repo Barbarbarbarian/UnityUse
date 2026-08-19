@@ -124,13 +124,28 @@ namespace UnityUse.Runtime
                 var info = SceneHierarchy.BuildTree(go, depth, includeInactive, scriptsOnly);
                 if (info != null) children.Add(info);
             }
+            // scene:Name 不带相对路径 = 浏览该场景的根列表（含 DontDestroyOnLoad 保留名）
+            if (SceneAddress.TryParseSceneQualified(path, out var sceneName, out var sceneRel) && sceneRel.Length == 0)
+            {
+                var roots = new List<GameObject>();
+                if (!SceneAddress.TryCollectSceneRoots(sceneName, roots))
+                    return new { error = $"Scene not found: '{sceneName}' (loaded scenes + DontDestroyOnLoad are addressable)" };
+
+                foreach (var root in roots)
+                {
+                    if (!includeInactive && !root.activeInHierarchy) continue;
+                    var info = SceneHierarchy.BuildTree(root, depth, includeInactive, scriptsOnly);
+                    if (info != null) children.Add(info);
+                }
+            }
             else if (path == "/" || string.IsNullOrEmpty(path))
             {
                 children = SceneHierarchy.ListRootObjects(depth, includeInactive, scriptsOnly);
             }
             else
             {
-                var go = GameObject.Find(path);
+                // 统一解析器：scene: 限定地址（含 DontDestroyOnLoad）+ 普通路径（含 inactive）
+                var go = SceneAddress.Resolve(path);
                 if (go == null)
                     return new { error = $"Object not found at path: {path}" };
 
@@ -230,8 +245,8 @@ namespace UnityUse.Runtime
 
         private static object HandleGetObjectByPath(string scenePath)
         {
-            // Try exact path match first
-            var go = GameObject.Find(scenePath);
+            // 统一解析器：scene: 限定地址（含 DontDestroyOnLoad）+ 普通路径（含 inactive，比 GameObject.Find 覆盖广）
+            var go = SceneAddress.Resolve(scenePath);
             if (go == null)
             {
                 // Fallback: search all scenes by name (last segment of path)
@@ -256,6 +271,7 @@ namespace UnityUse.Runtime
                 instance_id = obj.GetInstanceID(),
                 name = obj.name,
                 path = SceneHierarchy.GetPath(obj),
+                scene = obj.scene.IsValid() ? obj.scene.name : "",
                 active = obj.activeInHierarchy,
                 active_self = obj.activeSelf,
                 childCount = obj.transform.childCount,
@@ -465,8 +481,8 @@ namespace UnityUse.Runtime
             }
             else if (!string.IsNullOrEmpty(parsed.path))
             {
-                // Search from specific path
-                var root = GameObject.Find(parsed.path);
+                // Search from specific path（统一解析器：scene: 限定地址 + 普通路径含 inactive）
+                var root = SceneAddress.Resolve(parsed.path);
                 if (root == null)
                     return new { error = $"Object not found at path: {parsed.path}" };
 
@@ -481,6 +497,18 @@ namespace UnityUse.Runtime
                     if (!scene.isLoaded) continue;
 
                     foreach (var root in scene.GetRootGameObjects())
+                    {
+                        SceneSearch.SearchRecursive(root, query, regex, componentType, includeInactive, maxResults, results, ref count);
+                        if (count >= maxResults) break;
+                    }
+                }
+
+                // DontDestroyOnLoad 场景不在 SceneManager 场景列表中，单独枚举（播放态有内容）
+                if (count < maxResults)
+                {
+                    var ddolRoots = new List<GameObject>();
+                    SceneAddress.CollectDontDestroyOnLoadRoots(ddolRoots);
+                    foreach (var root in ddolRoots)
                     {
                         SceneSearch.SearchRecursive(root, query, regex, componentType, includeInactive, maxResults, results, ref count);
                         if (count >= maxResults) break;

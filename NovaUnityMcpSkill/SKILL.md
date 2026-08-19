@@ -35,7 +35,13 @@ list_hierarchy(depth: -1)
 // 获取物体详情
 get_object(scene_path: "Main Camera")
 
-// 搜索物体
+// 获取播放态常驻对象（DontDestroyOnLoad 场景，如 Enviro 等管理器）
+get_object(scene_path: "scene:DontDestroyOnLoad/Enviro 3")
+
+// 列出 DontDestroyOnLoad 场景的根对象
+list_hierarchy(path: "scene:DontDestroyOnLoad")
+
+// 搜索物体（范围含所有已加载场景与 DontDestroyOnLoad；DDOL 结果的 path 为 scene: 限定形式，可直接回查）
 find_objects(query: "Enemy")
 
 // 查找引用了某物体的所有场景物体

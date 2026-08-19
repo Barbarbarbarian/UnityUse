@@ -44,7 +44,9 @@ namespace UnityUse.Runtime.Utils
         }
 
         /// <summary>
-        /// 获取 GameObject 在场景层级中的路径（如 Parent/Child/Grandchild）
+        /// 获取 GameObject 在场景层级中的路径（如 Parent/Child/Grandchild）。
+        /// DontDestroyOnLoad 场景对象返回 scene: 限定形式（如 scene:DontDestroyOnLoad/Enviro 3），
+        /// 保证路径可回查（普通路径解析不覆盖该场景）。
         /// </summary>
         public static string GetPath(GameObject go)
         {
@@ -56,7 +58,7 @@ namespace UnityUse.Runtime.Utils
                 path = current.name + "/" + path;
                 current = current.parent;
             }
-            return path;
+            return SceneAddress.Qualify(go, path);
         }
 
         private static GameObjectInfo? BuildNode(GameObject obj, int remainingDepth, bool includeInactive, bool scriptsOnly, HashSet<Transform> visited)
@@ -68,6 +70,7 @@ namespace UnityUse.Runtime.Utils
                 instance_id = obj.GetInstanceID(),
                 name = obj.name,
                 path = GetPath(obj),
+                scene = obj.scene.IsValid() ? obj.scene.name : "",
                 active = obj.activeInHierarchy,
                 active_self = obj.activeSelf,
                 childCount = obj.transform.childCount,

@@ -14,12 +14,15 @@ public class FindObjectsCommand : UnityCommandBase
         description: "Search scene objects",
         usage: "find_objects [query] [-r|--regex] [-t|--type=<TypeName>] [-p|--path=<RootPath>] [--id=<InstanceId>] [--include-inactive] [--max-results=N]",
         detailDescription: @"Search scene objects by name and/or component type.
+Search scope covers all loaded scenes AND the DontDestroyOnLoad scene (play-mode
+persistent objects like managers are found; their paths return as
+'scene:DontDestroyOnLoad/...' qualified addresses that can be fed back directly).
 
 Parameters:
 - query: Search keyword (optional if type is specified)
 - -r, --regex: Use regex matching for name query (optional, default false)
 - -t, --type: Filter by component type name (optional, e.g., 'Rigidbody', 'Camera')
-- -p, --path: Search root path (optional, search only under this object)
+- -p, --path: Search root path (optional, search only under this object; supports 'scene:<SceneName>/<path>' qualified addresses incl. DontDestroyOnLoad)
 - --id: Search root InstanceId (optional, takes priority over path)
 - --include-inactive: Include inactive objects (optional, default true)
 - --max-results: Maximum results (optional, default 100)

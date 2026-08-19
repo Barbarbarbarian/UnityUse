@@ -9,7 +9,7 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class SceneTools : StatelessToolBase
 {
-    [McpServerTool, Description("列举场景层级。参数 path 为场景路径（默认为根目录），instance_id 为 Unity InstanceId（通过 ID 直接定位物体，优先级高于 path），depth 为递归深度（默认 1），include_inactive 为是否包含非活动物体（默认 true）。asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'），指定后加载 Prefab 并列举其子物体层级。优先级：asset_path > instance_id > path。scripts_only 为是否只显示含 MonoBehaviour 脚本的物体（默认 false），启用后组件列表只含脚本并附带 enabled 状态。include_prefab_info 为是否为每个节点填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，Runtime Player 忽略，默认 false）。路径格式如 'Parent/Child'，不带前导斜杠。返回结果中每个物体会自带 instance_id，可用于后续 get_object/find_references 精确引用。")]
+    [McpServerTool, Description("列举场景层级。参数 path 为场景路径（默认为根目录），instance_id 为 Unity InstanceId（通过 ID 直接定位物体，优先级高于 path），depth 为递归深度（默认 1），include_inactive 为是否包含非活动物体（默认 true）。asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'），指定后加载 Prefab 并列举其子物体层级。优先级：asset_path > instance_id > path。scripts_only 为是否只显示含 MonoBehaviour 脚本的物体（默认 false），启用后组件列表只含脚本并附带 enabled 状态。include_prefab_info 为是否为每个节点填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，Runtime Player 忽略，默认 false）。路径格式如 'Parent/Child'，不带前导斜杠；支持 scene: 限定地址（'scene:<场景名>/<路径>' 限定单场景解析，保留名 'scene:DontDestroyOnLoad' 不带子路径时列出该场景根——播放态常驻对象如 Enviro 等管理器都在其中）。返回结果中每个物体会自带 instance_id 与 scene 字段，可用于后续 get_object/find_references 精确引用。")]
     public async Task<string> ListHierarchy(string? path = null, int? instanceId = null, int depth = 1, bool includeInactive = true, string? assetPath = null, bool scriptsOnly = false, bool includePrefabInfo = false)
     {
         Logger.Debug($"ListHierarchy called, path={path}, instanceId={instanceId}, depth={depth}, includeInactive={includeInactive}, assetPath={assetPath}, scriptsOnly={scriptsOnly}, includePrefabInfo={includePrefabInfo}");
@@ -37,7 +37,7 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("获取 GameObject 的详细信息。参数 scene_path 为场景物体路径（如 'Main Camera'），instance_id 为 Unity InstanceId，asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。优先级：asset_path > instance_id > scene_path。include_prefab_info 为是否填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，默认 false）。include_prefab_overrides 为是否展开 prefab override 详情与摘要计数（added/removed components、added gameobjects、object overrides 列表，依赖 include_prefab_info=true，仅 Editor，默认 false）。")]
+    [McpServerTool, Description("获取 GameObject 的详细信息。参数 scene_path 为场景物体路径（如 'Main Camera'；支持 scene: 限定地址，如 'scene:DontDestroyOnLoad/Enviro 3' 寻址播放态常驻对象），instance_id 为 Unity InstanceId，asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。优先级：asset_path > instance_id > scene_path。include_prefab_info 为是否填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，默认 false）。include_prefab_overrides 为是否展开 prefab override 详情与摘要计数（added/removed components、added gameobjects、object overrides 列表，依赖 include_prefab_info=true，仅 Editor，默认 false）。")]
     public async Task<string> GetObject(string? scenePath = null, int? instanceId = null, string? assetPath = null, bool includePrefabInfo = false, bool includePrefabOverrides = false)
     {
         Logger.Debug($"GetObject called, scenePath={scenePath}, instanceId={instanceId}, assetPath={assetPath}, includePrefabInfo={includePrefabInfo}, includePrefabOverrides={includePrefabOverrides}");
@@ -68,7 +68,7 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("搜索场景物体。参数 query 为名称搜索关键词（支持子串匹配或正则），use_regex 为是否使用正则表达式匹配名称（默认 false），type 为组件类型名称过滤（如 'Rigidbody', 'Camera'），include_inactive 为是否包含非活动物体（默认 true），max_results 为最大结果数（默认 100），path 为搜索根节点路径（可选），instance_id 为搜索根节点 InstanceId（可选，优先于 path）。至少需要 query 或 type 其中之一。")]
+    [McpServerTool, Description("搜索场景物体（范围含所有已加载场景与 DontDestroyOnLoad 场景，播放态常驻对象如各类管理器可直接搜到；结果的 path 字段对 DDOL 对象为 'scene:DontDestroyOnLoad/...' 限定形式，可直接回查）。参数 query 为名称搜索关键词（支持子串匹配或正则），use_regex 为是否使用正则表达式匹配名称（默认 false），type 为组件类型名称过滤（如 'Rigidbody', 'Camera'），include_inactive 为是否包含非活动物体（默认 true），max_results 为最大结果数（默认 100），path 为搜索根节点路径（可选，支持 scene: 限定地址），instance_id 为搜索根节点 InstanceId（可选，优先于 path）。至少需要 query 或 type 其中之一。")]
     public async Task<string> FindObjects(string? query = null, bool useRegex = false, string? type = null, bool includeInactive = true, int maxResults = 100, string? path = null, int? instanceId = null)
     {
         Logger.Debug($"FindObjects called, query={query}, useRegex={useRegex}, type={type}, includeInactive={includeInactive}, maxResults={maxResults}, path={path}, instanceId={instanceId}");
@@ -101,7 +101,7 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("查找引用了指定 GameObject 的所有场景物体。传入 GameObject 时自动匹配该 GO 及其上所有 Component。参数 target_path 为目标物体路径，target_instance_id 为目标 InstanceId（优先于 target_path），max_results 为最大结果数（默认 50）。")]
+    [McpServerTool, Description("查找引用了指定 GameObject 的所有场景物体（搜索范围含所有已加载场景与 DontDestroyOnLoad 场景）。传入 GameObject 时自动匹配该 GO 及其上所有 Component。参数 target_path 为目标物体路径，target_instance_id 为目标 InstanceId（优先于 target_path），max_results 为最大结果数（默认 50）。")]
     public async Task<string> FindReferences(string? targetPath = null, int? targetInstanceId = null, int maxResults = 50)
     {
         Logger.Debug($"FindReferences called, targetPath={targetPath}, targetInstanceId={targetInstanceId}, maxResults={maxResults}");

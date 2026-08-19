@@ -219,11 +219,26 @@ list_hierarchy(include_prefab_info: true)
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `scene_path` | string | 否 | 场景物体路径（如 'Main Camera' 或 'Parent/Child'，不带前导斜杠） |
+| `scene_path` | string | 否 | 场景物体路径（如 'Main Camera' 或 'Parent/Child'，不带前导斜杠；也支持 `scene:` 限定地址，见下） |
 | `instance_id` | int | 否 | Unity InstanceId |
 | `asset_path` | string | 否 | Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'） |
 | `include_prefab_info` | bool | 否 | 是否填充 prefab 实例信息。默认为 false。启用后返回 `is_prefab_instance`/`prefab_asset_path`/`prefab_asset_type`（Regular/Variant/Model）/`prefab_instance_status`（Connected/Disconnected）/`nearest_prefab_instance_root`/`outermost_prefab_instance_root`（两者不同则处于嵌套 prefab 内层）。**仅 Editor（含 Play Mode）支持** |
 | `include_prefab_overrides` | bool | 否 | 是否展开 prefab override 详情。默认为 false。隐含 `include_prefab_info=true`。返回 override 摘要计数（`has_overrides`/`added_component_count`/`removed_component_count`/`added_gameobject_count`/`object_override_count`）+ `override_scope_root`（override 归属的最外层实例根）+ 详情列表（`prefab_overrides`/`prefab_added_components`/`prefab_removed_components`/`prefab_added_gameobjects`）。**仅 Editor 支持** |
+
+#### 路径地址语法（所有接受场景路径的参数通用）
+
+`get_object`/`find_objects`/`find_references`/`list_hierarchy`/`execute_script(context)` 等的场景路径参数统一支持：
+
+| 形式 | 语义 |
+|------|------|
+| `Parent/Child` 或 `/Parent/Child` | 普通路径：在所有**已加载场景**的根对象中解析（含 inactive，同名根逐一尝试；不含 DontDestroyOnLoad） |
+| `scene:<场景名>/<相对路径>` | 限定地址：只在指定已加载场景内解析。解决多场景同名根的歧义 |
+| `scene:DontDestroyOnLoad/<相对路径>` | DDOL 场景对象寻址（播放态）。如 `EnviroManager` 这类常驻管理器 |
+| `scene:<场景名>`（不带相对路径） | 仅 `list_hierarchy`：浏览该场景的根列表（如 `list_hierarchy scene:DontDestroyOnLoad`） |
+
+- 返回结果中的 `scene` 字段标明对象归属场景（DDOL 对象为 `"DontDestroyOnLoad"`）；DDOL 对象的 `path` 直接返回限定形式，可原样回查。
+- 未知前缀（如 `asset:`）会**报错并给出指引**（资产用 `asset_path` 参数寻址），不会静默失败。
+- 边界：名字含冒号的根对象（如命名为 `a:b` 的物体）会被误判为 scheme 前缀；重名场景取第一个加载的。
 
 > **⚠️ Override 归属层级（嵌套 Prefab）**：Unity 的 `PrefabUtility.GetObjectOverrides`/`GetAddedComponents` 等内部强制走【最外层实例根】（`GetOutermostPrefabInstanceRoot`），没有公开 API 能查询"嵌套实例相对其直接 prefab 源"的 override。因此对嵌套实例查询时，返回的 override 属于外层实例（`override_scope_root` 标明归属）。例如 `MainSceneObj` 内嵌套 `CameraSetup`，查 `CameraSetup` 会显示 `MainSceneObj` 的 override（因为它们修改的对象在 `MainSceneObj` 实例内）。CLI 会在嵌套查询时打印归属说明。若需查"某实例自己持有的 override"，请查 `outermost_prefab_instance_root` 对应的物体。
 
@@ -344,6 +359,8 @@ get_object(scene_path: "Enemy", include_prefab_overrides: true)
 
 > **可用模式**：Editor ✅ | Runtime ✅ — 行为完全一致。
 
+> **场景覆盖**：全场景搜索包含所有已加载场景**和 DontDestroyOnLoad 场景**（播放态；如各类管理器 `EnviroManager`、`[Debug Updater]` 等常驻对象）。`scene` 字段标明结果归属，DDOL 场景对象的 `path` 为 `scene:DontDestroyOnLoad/...` 限定形式（可直接回查）。
+
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |
@@ -428,6 +445,8 @@ find_objects(type: "Collider", path: "/Player")
 查找引用了指定 GameObject 的所有场景物体。传入 GameObject 时，自动匹配该 GO 及其上所有 Component，可以捕获直接引用 GO 和引用 GO 上某个 Component 的情况。
 
 > **可用模式**：Editor ✅ | Runtime ❌ — 依赖 SerializedProperty 遍历，需要 Editor API。
+
+> **场景覆盖**：搜索范围包含所有已加载场景**和 DontDestroyOnLoad 场景**（播放态）。
 
 #### 参数
 

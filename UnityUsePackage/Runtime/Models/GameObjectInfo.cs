@@ -20,6 +20,8 @@ namespace UnityUse.Runtime.Models
         }
 
         public string path = string.Empty;
+        /// <summary>所属场景名（DontDestroyOnLoad 场景的对象为 "DontDestroyOnLoad"，可用 scene: 限定地址寻址）。</summary>
+        public string scene = string.Empty;
         public bool active = true;           // activeInHierarchy - 层级中的实际激活状态
         public bool active_self = true;      // activeSelf - 物体自身的激活状态
         public int childCount = 0;

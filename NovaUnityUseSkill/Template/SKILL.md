@@ -137,9 +137,9 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 |---------|-------------|
 | `scan` | Scan for Unity instances (local NamedPipe + LAN UDP beacon) |
 | `pair [name\|host:port]` | Pair with a Unity instance (auto-detects NamedPipe vs TCP) |
-| `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy (`--depth` negative = unlimited, 0 = root only) |
-| `get_object <path\|--id=N>` | Get detailed info of a scene object (includes component properties) |
-| `find_objects <query> [--type=T] [--regex] [--id=N] [--path=P] [--max-results=N]` | Search scene objects by name/type |
+| `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy (`--depth` negative = unlimited, 0 = root only; `scene:<Name>` lists that scene's roots incl. DontDestroyOnLoad) |
+| `get_object <path\|--id=N>` | Get detailed info of a scene object (includes component properties; path supports `scene:DontDestroyOnLoad/...` qualified addresses) |
+| `find_objects <query> [--type=T] [--regex] [--id=N] [--path=P] [--max-results=N]` | Search scene objects by name/type (scope includes DontDestroyOnLoad; DDOL paths return qualified) |
 | `find_references <target_path>` | Find objects referencing a target (Editor only) |
 | `execute_script <path> [--context <path>]` | Execute UCMD script file |
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP]` | Get Unity Console logs (Runtime: ring buffer) |
@@ -314,10 +314,13 @@ UnityUse execute_script Temp/create_cubes.ucmd --delete-on-success
 - Scene path format: `ObjectName` or `Parent/Child/GrandChild`
 - **No leading slash**
 - Names with spaces must be quoted
+- Scene-qualified address: `scene:<SceneName>/<path>` restricts resolution to one loaded scene; reserved name `DontDestroyOnLoad` addresses play-mode persistent objects (e.g. managers like Enviro). `find_objects`/`find_references` search DDOL automatically; DDOL results return qualified paths you can feed back directly. `list_hierarchy "scene:DontDestroyOnLoad"` lists that scene's roots. Unknown prefixes (e.g. `asset:`) are rejected with guidance — assets use `--asset`/`asset_path`.
 
 ```bash
 UnityUse get_object "Main Camera"
 UnityUse get_object "Player/Weapons/Sword"
+UnityUse get_object "scene:DontDestroyOnLoad/Enviro 3"
+UnityUse list_hierarchy "scene:DontDestroyOnLoad"
 ```
 
 ## Auto-Pairing

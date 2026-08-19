@@ -82,6 +82,10 @@ namespace UnityUse.Runtime.Utils
         {
             if (count >= maxResults) return;
 
+            // 防御：DDOL/场景对象可能在遍历中途被所属系统销毁重建（如 Imposter Camera），
+            // Unity 的假 null 在此处捕获已销毁引用，跳过而不是让整个搜索失败
+            if (obj == null) return;
+
             if (!includeInactive && !obj.activeInHierarchy) return;
 
             // Check component type filter
