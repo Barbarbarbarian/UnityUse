@@ -1,0 +1,3 @@
+var log = new List<string>();
+try { log.Add("try"); } finally { log.Add("finally"); }
+log.Count;

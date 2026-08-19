@@ -55,6 +55,9 @@ namespace UnityUse.ScriptExecutor
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
                     break;
+                case TryStatement tryStmt:
+                    ExecuteTryStatement(tryStmt);
+                    break;
                 case FunctionDeclaration funcDecl:
                     RegisterFunction(funcDecl);
                     break;
@@ -577,6 +580,14 @@ namespace UnityUse.ScriptExecutor
 
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
+                    AdvanceFrame(currentFrame);
+                    break;
+
+                case TryStatement tryStmt:
+                    // try-finally 整块原子执行（内部不单步/不断点）：异常路由与步进帧栈模型不合，
+                    // 且降级语义下"观察执行过程"的等价手段是用户直接去掉 try-catch 再单步。
+                    // 复用主执行器的 ExecuteTryStatement（C# try/finally，穿透语义正确）。
+                    ExecuteTryStatement(tryStmt);
                     AdvanceFrame(currentFrame);
                     break;
             }

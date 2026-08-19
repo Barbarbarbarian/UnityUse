@@ -445,20 +445,30 @@ namespace UnityUse.ScriptExecutor.Antlr
             return stmt;
         }
 
-        // Degraded try-catch (see tools/antlr/UcmdParser.g4): the try block is
-        // kept as a plain block; catch/finally clauses are validated for syntax
-        // and then discarded. Exceptions are NOT caught at runtime -- a failing
-        // try body terminates the script exactly as if no try-catch had been
-        // written. The warning makes the degradation observable (get_logs).
-        // The harness copy of this file stays log-free (no UnityEngine there).
+        // Degraded try-finally（见 tools/antlr/UcmdParser.g4 与 CSharpCompatibility.md §15）：
+        // try 块与 finally 块进入 AST（TryStatement）；catch 子句仍被丢弃——
+        // 异常不被捕捉，但 finally 在 try 块正常完成、出错或控制流穿透时均执行。
+        // 降级可观察：catch 被丢弃时打警告（harness 副本无 UnityEngine，保持无日志）。
         public override object? VisitTryStmt(UcmdParser.TryStmtContext context)
         {
-            var block = (BlockStatement)VisitBlock(context.tryStatement().block())!;
-            SetPos(block, Start(context));
-            UnityEngine.Debug.LogWarning(
-                $"[ScriptExecutor] try-catch at line {block.Line} is degraded: catch/finally clauses are ignored; " +
-                "exceptions still terminate the script");
-            return block;
+            var ctx = context.tryStatement();
+            var stmt = new TryStatement
+            {
+                TryBlock = (BlockStatement)VisitBlock(ctx.block())!
+            };
+            if (ctx.finallyClause() != null)
+            {
+                stmt.FinallyBlock = (BlockStatement)VisitBlock(ctx.finallyClause().block())!;
+            }
+            SetPos(stmt, Start(context));
+
+            if (ctx.catchClause().Length > 0)
+            {
+                UnityEngine.Debug.LogWarning(
+                    $"[ScriptExecutor] try-catch at line {stmt.Line} is degraded: catch clauses are ignored (exceptions still terminate the script); " +
+                    (stmt.FinallyBlock != null ? "finally will still execute." : "no finally present."));
+            }
+            return stmt;
         }
 
         // Degraded throw (degradation partner of try-catch): parsed, dropped.

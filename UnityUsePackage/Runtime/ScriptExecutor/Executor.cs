@@ -199,6 +199,10 @@ namespace UnityUse.ScriptExecutor
                     ExecuteUsingStatement(usingStmt);
                     break;
 
+                case TryStatement tryStmt:
+                    ExecuteTryStatement(tryStmt);
+                    break;
+
                 case FunctionDeclaration funcDecl:
                     RegisterFunction(funcDecl);
                     break;

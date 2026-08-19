@@ -52,6 +52,9 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         public string VisitBlock(BlockStatement stmt)
             => $"block ({stmt.Statements.Count} statements)";
 
+        public string VisitTry(TryStatement stmt)
+            => stmt.FinallyBlock != null ? "try-finally (degraded: no catch)" : "try (degraded)";
+
         public string VisitBreak(BreakStatement stmt)
             => "break";
 

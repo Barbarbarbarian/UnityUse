@@ -171,6 +171,14 @@ namespace UnityUse.ScriptExecutor
             return null;
         }
 
+        public object? VisitTry(TryStatement stmt)
+        {
+            // try 块与 finally 块都需安全检查（catch 已被 AstBuilder 丢弃，无对应节点）
+            stmt.TryBlock.Accept(this);
+            stmt.FinallyBlock?.Accept(this);
+            return null;
+        }
+
         public object? VisitBreak(BreakStatement stmt) => null;
         public object? VisitContinue(ContinueStatement stmt) => null;
 

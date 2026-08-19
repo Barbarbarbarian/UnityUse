@@ -751,7 +751,7 @@ var y = 1;
 
 | 特性 | 状态 | 说明与替代方案 |
 |------------|---------|---------|
-| **try-catch / throw** | **降级支持** | 可解析执行：`try` 块按普通块运行，`catch`/`finally`/`throw` 被丢弃（有降级警告日志），异常照常终止脚本。需要错误恢复时提前用 `if` 判断（如 `File.Exists` 先判断再读） |
+| **try-catch / throw** | **降级支持** | 可解析执行：`try` 块按普通块运行，`catch` 被丢弃（有降级警告日志）、异常照常终止脚本；**`finally` 是真语义**——try 块正常完成、出错或控制流穿透时均执行。需要错误恢复时提前用 `if` 判断（如 `File.Exists` 先判断再读） |
 | **Lambda 表达式（`=>`）** | 不支持 | `=>` 被切成 `=` + `>`，导致语法错乱。提取为顶层函数，或用显式 `for`/`foreach` 循环 |
 | **LINQ 带 Lambda 方法** | 同上（`Where(x => ...)`/`Select(x => ...)` 不可用） | 无参 LINQ（`First`/`Count`/`Reverse` 等）可用；筛选/映射用循环 |
 | **async / await** | `await` 被当变量名 | UCMD 同步执行，无需异步；用协程或回调 |
@@ -776,7 +776,7 @@ var y = 1;
 ### 已知 LLM 陷阱
 
 1. **LINQ + Lambda**：LLM 训练语料中 LINQ 总与 Lambda 绑定出现，容易写出 `arr.Where(x => x > 3)`。请改用 `foreach` 循环。
-2. **try-catch 包裹**：LLM 习惯用 try-catch 处理可能失败的操作。现在这类脚本**可以免改写直接执行**（降级：catch/finally/throw 被忽略，异常照常终止脚本并返回错误信息），但**catch 分支里的恢复逻辑不会运行**——若脚本依赖 catch 做回退/清理，请改为 `if` 预检（如 `File.Exists` 先判断再读）。
+2. **try-catch 包裹**：LLM 习惯用 try-catch 处理可能失败的操作。现在这类脚本**可以免改写直接执行**（catch 被忽略、异常照常终止脚本并返回错误信息；**finally 会真执行**——正常/出错/控制流穿透时均运行），但**catch 分支里的恢复逻辑不会运行**——若脚本依赖 catch 做回退，请改为 `if` 预检（如 `File.Exists` 先判断再读）；finally 用于清理的场景可保留。
 3. **typeof 判断类型**：LLM 会写 `if (x.GetType() == typeof(T))`。UCMD 中用 `x.GetType().Name == "T"` 或 `canResolveType`。
 4. **switch 分发**：LLM 喜欢用 switch 处理多分支。UCMD 中用 `if`/`else if`/`else` 链。
 

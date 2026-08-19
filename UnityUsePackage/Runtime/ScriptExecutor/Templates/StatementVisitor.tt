@@ -6,7 +6,7 @@
         "VarDeclaration", "ExpressionStatement", "Assignment", "IfStatement",
         "ForStatement", "ForEachStatement", "WhileStatement", "BlockStatement",
         "BreakStatement", "ContinueStatement", "ReturnStatement",
-        "FunctionDeclaration", "UsingStatement"
+        "FunctionDeclaration", "UsingStatement", "TryStatement"
     };
 
     string VisitName(string className) {

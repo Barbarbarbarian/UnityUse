@@ -444,16 +444,24 @@ namespace UcmdHarness
             return stmt;
         }
 
-        // Degraded try-catch (see UcmdParser.g4): the try block is kept as a
-        // plain block; catch/finally clauses are validated for syntax and then
-        // discarded. Exceptions are NOT caught at runtime. The package copy of
-        // this file additionally emits a Debug.LogWarning so agents can observe
-        // the degradation (this harness copy stays log-free -- no UnityEngine).
+        // Degraded try-finally（见 UcmdParser.g4 与 CSharpCompatibility.md §15）：
+        // try 块与 finally 块进入 AST（TryStatement）；catch 子句仍被丢弃——
+        // 异常不被捕捉，但 finally 在 try 块正常完成、出错或控制流穿透时均执行
+        // （主 Executor 用 C# try/finally 实现，穿透语义天然正确）。
+        // 包内副本对降级打 Debug.LogWarning（harness 无 UnityEngine，保持无日志）。
         public override object? VisitTryStmt(UcmdParser.TryStmtContext context)
         {
-            var block = (BlockStatement)VisitBlock(context.tryStatement().block())!;
-            SetPos(block, Start(context));
-            return block;
+            var ctx = context.tryStatement();
+            var stmt = new TryStatement
+            {
+                TryBlock = (BlockStatement)VisitBlock(ctx.block())!
+            };
+            if (ctx.finallyClause() != null)
+            {
+                stmt.FinallyBlock = (BlockStatement)VisitBlock(ctx.finallyClause().block())!;
+            }
+            SetPos(stmt, Start(context));
+            return stmt;
         }
 
         // Degraded throw (degradation partner of try-catch): parsed, dropped.

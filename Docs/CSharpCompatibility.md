@@ -543,7 +543,8 @@ UCMD 支持 C# 风格插值字符串，包括格式说明符（`{x:F2}`）和对
 LLM 生成的脚本经常带 try-catch 包裹可能失败的操作。为了让这类脚本**免改写直接执行**（省去"解析失败 → 改写 → 重跑"的会话往返），UCMD 自 2026-08 起接受 try/catch/finally/throw 语法，但**不实现任何异常捕捉语义**：
 
 - **`try` 块按普通块顺序执行**，效果等同于去掉 `try { }` 包装
-- **`catch` / `finally` 子句被整体丢弃**——其中的代码（包括恢复、回退、清理逻辑）永远不会执行
+- **`catch` 子句被整体丢弃**——其中的代码（恢复、回退、重试逻辑）永远不会执行
+- **`finally` 块是真语义（2026-08 起）**：try 块正常完成、出错、或控制流（break/continue/return）穿透时**均执行**。try 块出错时脚本仍终止（catch 不捕捉），但 finally 先运行——主执行器用 C# `try/finally` 实现，穿透语义天然正确
 - **`throw` 语句被丢弃**，执行继续到 try 体内的下一条语句（`throw expr;` 的表达式不求值，裸 `throw;` 直接消失）
 - **try 体内的运行时错误照常终止脚本**，错误信息照常返回——不会被 catch 捕捉
 
@@ -554,10 +555,18 @@ try { x = 2; } catch { x = 3; }   // C#: x = 2（无异常）；UCMD 降级: x =
 var y = 1;
 try { throw; y = 2; } catch { y = 3; }
 // C#: y = 3（throw 被 catch 捕捉）；UCMD 降级: y = 2（throw 被丢弃，继续执行）
+
+// finally 真语义：
+var log = new List<string>();
+try { log.Add("try"); } finally { log.Add("finally"); }   // log = ["try", "finally"]
+try { 出错; } finally { print("cleanup"); }               // 打印 cleanup 后脚本终止
+foreach (var i in items) { try { break; } finally { print("f"); } }  // 每次迭代打印 f
 ```
 
-解析时每处 try-catch/throw 会输出一条 `[ScriptExecutor] ... degraded ...` 警告日志（可通过 `get_logs` 读取），使降级行为可观察。
+解析时每处带 catch 的 try-catch 会输出一条 `[ScriptExecutor] ... degraded ...` 警告日志（可通过 `get_logs` 读取），使降级行为可观察；纯 try-finally（无 catch）不降级、不警告。
 
 **语法边界与 C# 一致**：至少需要一个 `catch` 或 `finally`（`try { }` 单独出现仍是解析错误）；支持 `catch { }`、`catch (Exception)`、`catch (System.Exception ex)` 与多 catch 子句——但无论形式如何，子句内容都会被丢弃。`try`/`catch`/`finally`/`throw` 因此成为保留字，不能再作变量名。
 
-**什么时候仍应改写**：脚本依赖 catch 做错误恢复或 finally 做清理时，降级语义会产生与 C# 显著不同的结果——此时应改用 `if` 预检（如先 `File.Exists` 再读文件）。
+**什么时候仍应改写**：脚本依赖 catch 做错误恢复时，降级语义会产生与 C# 显著不同的结果——此时应改用 `if` 预检（如先 `File.Exists` 再读文件）。finally 用于清理的场景可保留（出错路径也执行）。
+
+**步进调试器限制**：`try`/`finally` 块在 SteppableExecutor 中**整块原子执行**（内部不单步/不断点）——异常路由与步进帧栈模型不合。要观察 try 内部执行过程，去掉 try-catch 再单步即可（降级语义下等价）。

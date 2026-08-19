@@ -274,6 +274,32 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 执行 try-finally 语句（降级 try-catch 的 finally 部分）。
+        /// C# 的 try/finally 块结构天然给出正确语义：
+        ///  - try 块正常完成 → finally 执行
+        ///  - try 块出错（ScriptRuntimeException/CLR 异常）→ finally 执行后异常继续上抛
+        ///    （脚本照常终止——catch 已被 AstBuilder 丢弃，不捕捉）
+        ///  - 控制流（BreakException/ContinueException/ReturnException）→ finally 执行后继续传播
+        /// 作用域说明：try 块异常路径 ExecuteBlock 不退作用域（诊断保留），finally 在其内执行；
+        /// finally 块自身的作用域由 ExecuteBlock 管理。try 块若异常，其未退作用域由
+        /// finally 的 ExecuteBlock 的 ExitScope 叠调吸收（EnterScope/ExitScope 均有下界保护）。
+        /// </summary>
+        protected void ExecuteTryStatement(TryStatement stmt)
+        {
+            try
+            {
+                ExecuteBlock(stmt.TryBlock, ExecuteStatementForCall);
+            }
+            finally
+            {
+                if (stmt.FinallyBlock != null)
+                {
+                    ExecuteBlock(stmt.FinallyBlock, ExecuteStatementForCall);
+                }
+            }
+        }
+
+        /// <summary>
         /// 执行 return 语句
         /// </summary>
         protected object ExecuteReturnStatement(ReturnStatement stmt)

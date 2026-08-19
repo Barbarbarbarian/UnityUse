@@ -116,10 +116,39 @@ namespace UnityUse.Test
         }
 
         [Test]
-        public void TryFinally_FinallyIgnored()
+        public void TryFinally_FinallyExecutesOnNormalPath()
         {
+            // finally 在 try 块正常完成时执行（2026-08 起真语义）
             var value = ExecuteAntlr("var x = 1; try { x = 2; } finally { x = 5; } x;");
-            Assert.That(value, Is.EqualTo(2));
+            Assert.That(value, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void TryFinally_FinallyExecutesOnError()
+        {
+            // finally 在 try 块出错时也执行（脚本仍终止，catch 不捕捉）。
+            // 验证方式：finally 写入一个全局可观测的副作用——用静态字段（脚本终止后仍可查）。
+            // 简化：分两段脚本，第一段跑 try-finally（预期失败），第二段读副作用确认 finally 执行过。
+            // 等价且更简单：用一个脚本内 finally 之后的语句是否能"在出错前"执行来证明——
+            // 但出错即终止，故改用静态标记。
+            var marker = "finally-marker";
+            var setSource = "try { var z = 0; var y = 10 / z; } finally { UnityUse.Test.FinallyErrorProbe.Hit = \"" + marker + "\"; }";
+            var (program, errors) = AntlrDriver.Parse(setSource);
+            Assert.That(errors, Is.Empty);
+            var result = new Executor().Execute(program!);
+            Assert.That(result.success, Is.False, "try 出错脚本仍应终止（catch 不捕捉）");
+            Assert.That(FinallyErrorProbe.Hit, Is.EqualTo(marker),
+                "finally 应在出错路径执行后再终止");
+        }
+
+        [Test]
+        public void TryFinally_ControlFlowThroughFinally()
+        {
+            // break 穿透 try 时 finally 先执行（C# try/finally 穿透语义）
+            var value = ExecuteAntlr(
+                "var items = new List<int>(); items.Add(1); var hits = 0; " +
+                "foreach (var i in items) { try { hits = 1; break; } finally { hits = 2; } } hits;");
+            Assert.That(value, Is.EqualTo(2), "break 穿透时 finally 应先执行");
         }
 
         [Test]
@@ -173,5 +202,13 @@ namespace UnityUse.Test
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// finally 出错路径执行的探针（静态字段在脚本终止后仍可被测试读取）
+    /// </summary>
+    public static class FinallyErrorProbe
+    {
+        public static string Hit;
     }
 }

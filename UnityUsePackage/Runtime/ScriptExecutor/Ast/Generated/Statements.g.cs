@@ -86,6 +86,15 @@ namespace UnityUse.ScriptExecutor.Ast
 
         public override string ToString() => $"While({Condition})";
     }
+    public class TryStatement : Statement
+    {
+        public BlockStatement TryBlock { get; set; } = null!;
+        public BlockStatement? FinallyBlock { get; set; }
+
+        public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
+            => visitor.VisitTry(this);
+
+    }
     public class BlockStatement : Statement
     {
         public List<Statement> Statements { get; } = new List<Statement>();

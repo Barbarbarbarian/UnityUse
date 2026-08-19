@@ -19,5 +19,6 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         TResult VisitReturn(ReturnStatement stmt);
         TResult VisitFunctionDeclaration(FunctionDeclaration stmt);
         TResult VisitUsing(UsingStatement stmt);
+        TResult VisitTry(TryStatement stmt);
     }
 }
