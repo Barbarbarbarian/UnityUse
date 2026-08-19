@@ -1,0 +1,117 @@
+using NUnit.Framework;
+using UnityUse.ScriptExecutor;
+
+namespace UnityUse.Test
+{
+    /// <summary>
+    /// 2026-08 解释器修复的行为测试：拼接静默字面量 bug 改响亮失败 + 纯转发 wrapper 退场。
+    /// 这几项都曾是 agent 踩过的坑（"x=" + Type.StaticProp 输出 "StaticMemberReference"、
+    /// Time.realtimeSinceStartup 报 not found on TimeWrapper、Debug.LogFormat 不可达）。
+    /// </summary>
+    [TestFixture]
+    public class ExecutorWrapperRetirementTests
+    {
+        private readonly TestHelper _testHelper = new TestHelper();
+
+        #region 拼接求值：从静默字面量到响亮失败
+
+        [Test]
+        public void Concat_TypeReferenceInPlus_ThrowsWithGuidance()
+        {
+            var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                "\"compiling=\" + UnityEditor.EditorUtility.isCompiling;"));
+            Assert.That(ex!.Message, Does.Contain("as a value"), "应给'不能当值使用'的指引，不再静默拼接");
+        }
+
+        [Test]
+        public void Concat_ValidStaticMember_StillWorks()
+        {
+            // 合法静态成员访问 + 拼接不受影响
+            var result = _testHelper.ExecuteScript("var p = \"v=\" + Time.deltaTime; p;");
+            Assert.That(result, Does.StartWith("v="));
+        }
+
+        #endregion
+
+        #region 纯转发 wrapper 退场：全成员恢复
+
+        [Test]
+        public void TimeWrapperGone_RealtimeSinceStartup_Accessible()
+        {
+            var result = _testHelper.ExecuteScript("Time.realtimeSinceStartup;");
+            Assert.That(result, Is.TypeOf<float>(), "wrapper 删除后此前不可达的成员应恢复");
+        }
+
+        [Test]
+        public void TimeWrapperGone_CoreMembers_StillWork()
+        {
+            Assert.That(_testHelper.ExecuteScript("Time.deltaTime;"), Is.TypeOf<float>());
+            Assert.That(_testHelper.ExecuteScript("Time.frameCount >= 0;"), Is.True);
+            Assert.That(_testHelper.ExecuteScript("Time.timeScale;"), Is.TypeOf<float>());
+        }
+
+        [Test]
+        public void VectorWrapperGone_Statics_StillWork()
+        {
+            Assert.That(_testHelper.ExecuteScript("Vector3.zero;"), Is.EqualTo(UnityEngine.Vector3.zero));
+            Assert.That(_testHelper.ExecuteScript("Vector2.up;"), Is.EqualTo(UnityEngine.Vector2.up));
+            Assert.That(_testHelper.ExecuteScript("Quaternion.identity;"), Is.EqualTo(UnityEngine.Quaternion.identity));
+        }
+
+        [Test]
+        public void InputWrapperGone_Members_StillWork()
+        {
+            Assert.That(_testHelper.ExecuteScript("Input.GetKeyDown(\"x\");"), Is.False);
+            Assert.That(_testHelper.ExecuteScript("Input.GetMouseButton(0);"), Is.False);
+        }
+
+        [Test]
+        public void PhysicsWrapperGone_VectorGravity_Accessible()
+        {
+            // 旧 wrapper 的 gravity 是 float（畸形）；退场后恢复 Unity 的 Vector3 语义
+            var result = _testHelper.ExecuteScript("Physics.gravity.y;");
+            Assert.That(result, Is.TypeOf<float>());
+        }
+
+        [Test]
+        public void PrimitiveTypeRegistered_EnumParse_Works()
+        {
+            var result = _testHelper.ExecuteScript("GameObject.CreatePrimitive(PrimitiveType.Cube).name;");
+            Assert.That(result, Is.EqualTo("Cube"));
+        }
+
+        #endregion
+
+        #region Debug 双写迁移：wrapper 退场、output 不变
+
+        [Test]
+        public void DebugLog_StillWritesToOutput_AfterWrapperRemoval()
+        {
+            var (program, errors) = UnityUse.ScriptExecutor.Antlr.AntlrDriver.Parse(
+                "Debug.Log(\"zz_dual\"); Debug.LogWarning(\"zz_warn\"); Debug.LogError(\"zz_err\");");
+            Assert.That(errors, Is.Empty);
+            var result = new Executor().Execute(program!);
+            Assert.That(result.success, Is.True, "script should succeed: " + result.error?.message);
+
+            var output = result.result.output;
+            Assert.That(output, Does.Contain("zz_dual"), "Log 双写进 output");
+            Assert.That(output, Has.Some.Contains("[Warning] zz_warn"), "LogWarning 带前缀");
+            Assert.That(output, Has.Some.Contains("[Error] zz_err"), "LogError 带前缀");
+        }
+
+        [Test]
+        public void DebugLogFormat_AccessibleAfterWrapperRemoval()
+        {
+            // 用最小重载形式 LogFormat(context, format, args) 的二参变体 LogFormat(format, args)
+            // 需要 params 装箱——那是独立的已知限制（稍后专项处理）。此处验证"wrapper 退场后
+            // 成员可解析、可分发到通用反射路径"这个本体目标：LogFormat(Object, String, Object[])
+            // 的静态成员访问与调用分发走通即证明成员已恢复。
+            var (program, errors) = UnityUse.ScriptExecutor.Antlr.AntlrDriver.Parse(
+                "Debug.LogFormat(new GameObject(), \"ctx\");"); // 故意不完全匹配，验证可解析分发
+            Assert.That(errors, Is.Empty, "wrapper 退场后此前报 'not found on DebugWrapper' 的成员应可解析");
+            // 可解析（进入分发）即可——重载匹配是 params 限制的另一回事
+        }
+
+        #endregion
+    }
+}

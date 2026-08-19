@@ -44,11 +44,47 @@ namespace UnityUse.ScriptExecutor
             return MethodNotHandled;
         }
 
-        private static object InvokeObjectStaticMethod(string methodName, object[] args, string typeArgument)
+        /// <summary>
+        /// Debug 静态方法拦截（DebugWrapper 退役的迁移点，2026-08）：Log/LogWarning/LogError
+        /// 双写——进 Console 同时进脚本结果 output（execute_script 返回给 agent 的可见输出）。
+        /// 其余成员（LogFormat/Assert/Break 等）由通用反射路径透传。
+        /// </summary>
+        private static object InvokeDebugMethod(ExecutionContext context, string methodName, object[] args)
         {
             switch (methodName)
             {
-                case "Destroy":
+                case "Log":
+                    if (args.Length > 0)
+                    {
+                        context.Result.output.Add(args[0]?.ToString() ?? "null");
+                    }
+                    UnityEngine.Debug.Log(args.Length > 0 ? args[0] : null);
+                    return null;
+
+                case "LogWarning":
+                    if (args.Length > 0)
+                    {
+                        context.Result.output.Add($"[Warning] {args[0]}");
+                    }
+                    UnityEngine.Debug.LogWarning(args.Length > 0 ? args[0] : null);
+                    return null;
+
+                case "LogError":
+                    if (args.Length > 0)
+                    {
+                        context.Result.output.Add($"[Error] {args[0]}");
+                    }
+                    UnityEngine.Debug.LogError(args.Length > 0 ? args[0] : null);
+                    return null;
+            }
+
+            return MethodNotHandled;
+        }
+
+        private static object InvokeObjectStaticMethod(string methodName, object[] args, string typeArgument)
+        {
+            switch (methodName)
+            {                case "Destroy":
                     if (args.Length > 0 && args[0] is UnityEngine.Object obj)
                     {
 #if UNITY_EDITOR

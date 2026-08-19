@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
-using UnityUse.ScriptExecutor.Builtins;
 using UnityUse.ScriptExecutor.Models;
 
 namespace UnityUse.ScriptExecutor
@@ -27,7 +26,6 @@ namespace UnityUse.ScriptExecutor
 #if UNITY_EDITOR
             // 编辑器模式：获取当前选中物体
             var selectedObject = UnityEditor.Selection.activeGameObject;
-            context.BuiltinVariables["Selection"] = new SelectionWrapper();
 #else
             // 运行时模式：无选中物体
             GameObject selectedObject = null;
@@ -36,19 +34,10 @@ namespace UnityUse.ScriptExecutor
             // 预定义变量
             context.BuiltinVariables["transform"] = selectedObject?.transform;
             context.BuiltinVariables["gameObject"] = selectedObject;
-            context.BuiltinVariables["Time"] = new TimeWrapper();
-            context.BuiltinVariables["Debug"] = new DebugWrapper(context);
-            context.BuiltinVariables["Input"] = new InputWrapper();
-            context.BuiltinVariables["Physics"] = new PhysicsWrapper();
-
-            // 常用静态值
-            context.BuiltinVariables["Vector3"] = new Vector3Wrapper();
-            context.BuiltinVariables["Vector2"] = new Vector2Wrapper();
-            context.BuiltinVariables["Quaternion"] = new QuaternionWrapper();
-            context.BuiltinVariables["Color"] = new ColorWrapper();
-
-            // Unity 类型枚举
-            context.BuiltinVariables["PrimitiveType"] = new PrimitiveTypeWrapper();
+            // Debug.Log/LogWarning/LogError 的双写行为已迁移到 InvokeDebugMethod 拦截
+            // （BuiltinFunctions.Runtime.cs），DebugWrapper 于 2026-08 删除——Debug 走 TypeReference，
+            // 全成员（LogFormat/Assert/Break...）恢复可用。Time/Input/Vector3/Vector2/Quaternion/
+            // Color/PrimitiveType/Selection/Physics 的纯转发 wrapper 同批删除（CoreTypeNames 已收录）。
         }
 
         
@@ -398,6 +387,12 @@ namespace UnityUse.ScriptExecutor
         /// 处理静态类型方法调用（接受已解析的 Type，避免重复解析）
         /// </summary>
         public static object InvokeStaticMethod(Type type, string methodName, object[] args, string typeArgument, List<string> usings = null)
+            => InvokeStaticMethod(null, type, methodName, args, typeArgument, usings);
+
+         /// <summary>
+        /// 处理静态类型方法调用（带 ExecutionContext，供需要写脚本结果 output 的拦截使用，如 Debug）
+        /// </summary>
+        public static object InvokeStaticMethod(ExecutionContext context, Type type, string methodName, object[] args, string typeArgument, List<string> usings = null)
         {
             if (type == null)
             {
@@ -416,6 +411,10 @@ namespace UnityUse.ScriptExecutor
 
                 case "Object":
                     result = InvokeObjectStaticMethod(methodName, args, typeArgument);
+                    break;
+
+                case "Debug":
+                    result = InvokeDebugMethod(context, methodName, args);
                     break;
 
 #if UNITY_EDITOR

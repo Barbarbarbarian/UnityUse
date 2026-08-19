@@ -430,6 +430,16 @@ namespace UnityUse.ScriptExecutor
             switch (binary.Operator)
             {
                 case TokenType.Plus:
+                    // 内部引用对象流入拼接 = 成员解析/访问失败的下游表现（如被 SafetyChecker 拦的类型
+                    // 会退化为引用对象）。此前静默 ToString 出字面量——按"绝不静默失败"给出精确指引。
+                    if (left is TypeReference || left is StaticMemberReference || right is TypeReference || right is StaticMemberReference)
+                    {
+                        var which = (left is TypeReference || left is StaticMemberReference) ? left : right;
+                        throw new ScriptRuntimeException(binary.Line, binary.Column,
+                            $"Cannot use '{which}' as a value in string concatenation. " +
+                            "The type/member reference was not resolved to a value — check the member name spelling and that the type is resolvable in the sandbox (not blocked by the safety checker; use findType(\"Name\") to locate it). " +
+                            "Static member access like 'Type.StaticMember' must resolve at parse time.");
+                    }
                     if (left is string str1) return str1 + right?.ToString();
                     if (right is string str2) return left?.ToString() + str2;
                     if (IsNumber(left) && IsNumber(right))
@@ -992,16 +1002,16 @@ namespace UnityUse.ScriptExecutor
                     $"NullReferenceException: Cannot call method '{methodCall.MethodName}' on a null reference");
             }
 
-            // 静态方法调用
+            // 静态方法调用（带 context：Debug.Log 等拦截需要写脚本结果 output）
             if (target is TypeReference typeRef)
             {
-                return BuiltinFunctions.InvokeStaticMethod(typeRef.Type, methodCall.MethodName, args,
+                return BuiltinFunctions.InvokeStaticMethod(_context, typeRef.Type, methodCall.MethodName, args,
                     methodCall.TypeArgument, _context.Usings);
             }
 
             if (target is StaticMemberReference staticRef)
             {
-                return BuiltinFunctions.InvokeStaticMethod(staticRef.Type, methodCall.MethodName, args,
+                return BuiltinFunctions.InvokeStaticMethod(_context, staticRef.Type, methodCall.MethodName, args,
                     methodCall.TypeArgument, _context.Usings);
             }
 

@@ -129,6 +129,7 @@ namespace UnityUse.ScriptExecutor
             { "Color", "UnityEngine.Color" },
             { "Color32", "UnityEngine.Color32" },
             { "Rect", "UnityEngine.Rect" },
+            { "PrimitiveType", "UnityEngine.PrimitiveType" },
             { "RectInt", "UnityEngine.RectInt" },
             { "RectOffset", "UnityEngine.RectOffset" },
             { "Bounds", "UnityEngine.Bounds" },
