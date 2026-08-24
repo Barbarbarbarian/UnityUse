@@ -1,0 +1,31 @@
+// @name List Missing Scripts
+// @category Debug
+// @description 枚举当前场景（含未激活物体）中所有带 Missing Script 的 GameObject 及缺失组件数量
+// @returns 文本报告（场景路径 + 各物体缺失数 + 汇总）
+
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+var sb = new System.Text.StringBuilder();
+var scene = SceneManager.GetActiveScene();
+sb.AppendLine("Scene: " + scene.path);
+
+int total = 0;
+int objects = 0;
+foreach (var t in Object.FindObjectsOfType<Transform>(true))
+{
+    int count = 0;
+    foreach (var c in t.GetComponents<Component>())
+        if (c == null) count++;
+    if (count > 0)
+    {
+        string path = t.name;
+        var p = t.parent;
+        while (p != null) { path = p.name + "/" + path; p = p.parent; }
+        sb.AppendLine($"MissingScript x{count}: {path}");
+        total += count;
+        objects++;
+    }
+}
+sb.AppendLine($"Objects with missing scripts: {objects}, total missing components: {total}");
+return sb.ToString();
