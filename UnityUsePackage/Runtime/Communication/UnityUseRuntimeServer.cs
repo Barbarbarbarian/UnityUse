@@ -63,6 +63,9 @@ namespace UnityUse.Runtime
             if (!_autoStart) return;
 
             Instance = this;
+            // DontDestroyOnLoad 仅对根物体生效：若被挂在子物体上（如 Prefab 内的调试物体），先脱离父级
+            if (transform.parent != null)
+                transform.SetParent(null, true);
             DontDestroyOnLoad(gameObject);
 
             if (!Application.runInBackground)
