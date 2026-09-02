@@ -40,10 +40,25 @@ cd UnityUseCli && dotnet run -- scan
 # `execute_script` does not echo return_value — Debug.Log it and read via `get_logs --filter`.
 # Connection config: .unityuse/connection in the current working directory (TCP or pipe).
 
+# Run package tests HEADLESS (no GUI, no connected editor; run before pushing executor/grammar changes):
+pwsh tools/headless-tests/run-tests.ps1
+# (Windows PowerShell 5.1 also works: powershell -ExecutionPolicy Bypass -File ...; scripts stay dual-compatible.)
+# Unity batchmode against tools/HeadlessTestProject (junction to this package, recreated by setup.ps1).
+# Reflectively runs ALL UnityMcp.Runtime.Tests + UnityMcp.Editor.Tests [Test]s via
+# -executeMethod UnityUse.Test.Editor.AntlrTestRunner.RunHeadless — bypasses the TestRunnerApi
+# discovery gap (Runtime.Tests is invisible to run_tests) and its LogAssert policing.
+# Results -> Temp/headless-results.txt; failures exit with code 1. First run imports the
+# host project (slow, one-time); later runs reuse the Library cache (~seconds).
+# NUnit Assert.Ignore counts as ignored, not failed (e.g. SceneAddressTests under unnamed scene).
+# Params: -UnityPath <exe> (default: newest 2022.3 in Hub), -WithGraphics (drop -nographics if a
+# test needs a GPU), -SkipSetup. Note: use Start-Process -Wait to launch Unity.exe from either
+# PowerShell — plain & does not wait for GUI-subsystem binaries (verified pitfall on 5.1); the
+# scripts already do this, keep the pattern when editing them.
+
 # Run package tests (inside a connected Editor, via execute_script):
 #   UnityUse.Test.Editor.AntlrTestRunner.RunRuntimeTests()
 # Runs all UnityMcp.Runtime.Tests [Test]s synchronously in EditMode and returns
-# "finished passed=N failed=M" (+ failure list). PlayMode via TestRunnerApi is
+# "finished passed=N failed=M [ignored=K]" (+ failure list). PlayMode via TestRunnerApi is
 # deliberately avoided — its callbacks do not survive the play-mode domain reload.
 #
 # For user project tests, use the scan_test / run_tests tools instead:

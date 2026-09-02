@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
@@ -11,13 +12,57 @@ namespace UnityUse.Test.Editor
     /// Runtime.Tests 是纯逻辑测试，不需要 PlayMode；PlayMode 运行会触发域重载，
     /// 导致 TestRunnerApi 回调丢失，因此这里直接在 EditMode 下反射执行。
     /// 支持 [TestFixture] + [Test]（本包测试未使用 SetUp/TearDown/TestCase）。
+    ///
+    /// 无头入口：Unity batchmode -executeMethod UnityUse.Test.Editor.AntlrTestRunner.RunHeadless
+    /// （tools/headless-tests/run-tests.ps1）。不经管道（-batchMode 下服务主动跳过），
+    /// 结果写文件、失败以退出码 1 结束——反射执行不依赖 TestRunnerApi 的发现树与
+    /// LogAssert 管制，覆盖两个测试程序集的全部用例。
     /// </summary>
     public static class AntlrTestRunner
     {
         /// <summary>同步运行 UnityMcp.Runtime.Tests + UnityMcp.Editor.Tests 中的全部 [Test]，返回汇总。</summary>
         public static string RunRuntimeTests()
         {
-            int passed = 0, failed = 0;
+            return RunAllTests(out _, out _);
+        }
+
+        /// <summary>
+        /// 无头入口（batchmode -executeMethod 调用）：跑全部测试，写结果文件，按失败数设退出码。
+        /// 结果路径从命令行 -unityuseResults=&lt;path&gt; 解析，缺省 &lt;project&gt;/Temp/unityuse-headless-results.txt。
+        /// </summary>
+        public static void RunHeadless()
+        {
+            var resultsPath = ParseArg("unityuseResults")
+                ?? Path.Combine(Directory.GetParent(UnityEngine.Application.dataPath)!.FullName,
+                    "Temp", "unityuse-headless-results.txt");
+
+            var summary = RunAllTests(out var passed, out var failed);
+
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(resultsPath)!);
+                var sb = new StringBuilder();
+                sb.AppendLine($"# NovaUnityUse headless test run");
+                sb.AppendLine($"# finished: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+                sb.AppendLine($"passed={passed} failed={failed}");
+                sb.AppendLine();
+                sb.Append(summary);
+                File.WriteAllText(resultsPath, sb.ToString());
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogError($"[AntlrTestRunner] failed to write results file '{resultsPath}': {ex.Message}");
+            }
+
+            UnityEngine.Debug.Log($"[AntlrTestRunner] headless run: passed={passed} failed={failed}, results -> {resultsPath}");
+            UnityEditor.EditorApplication.Exit(failed > 0 ? 1 : 0);
+        }
+
+        internal static string RunAllTests(out int passed, out int failed)
+        {
+            passed = 0;
+            failed = 0;
+            var ignored = 0;
             var failures = new StringBuilder();
 
             foreach (var assemblyName in new[] { "UnityMcp.Runtime.Tests", "UnityMcp.Editor.Tests" })
@@ -25,14 +70,27 @@ namespace UnityUse.Test.Editor
                 var assembly = AppDomain.CurrentDomain.GetAssemblies()
                     .FirstOrDefault(a => a.GetName().Name == assemblyName);
                 if (assembly == null) continue;
-                RunAssembly(assembly, ref passed, ref failed, failures);
+                RunAssembly(assembly, ref passed, ref failed, ref ignored, failures);
             }
 
             var summary = $"finished passed={passed} failed={failed}";
+            if (ignored > 0) summary += $" ignored={ignored}"; // 常见场景保持旧格式字节级不变
             return failures.Length == 0 ? summary : summary + "\n" + failures;
         }
 
-        private static void RunAssembly(Assembly assembly, ref int passed, ref int failed, StringBuilder failures)
+        /// <summary>解析 Unity 命令行参数 -key=value（前缀 '-' 不区分）。</summary>
+        private static string? ParseArg(string key)
+        {
+            var prefix = "-" + key + "=";
+            foreach (var arg in Environment.GetCommandLineArgs())
+            {
+                if (arg.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    return arg.Substring(prefix.Length);
+            }
+            return null;
+        }
+
+        private static void RunAssembly(Assembly assembly, ref int passed, ref int failed, ref int ignored, StringBuilder failures)
         {
             foreach (var type in assembly.GetTypes())
             {
@@ -62,14 +120,29 @@ namespace UnityUse.Test.Editor
                     }
                     catch (Exception ex)
                     {
-                        failed++;
                         var inner = ex is TargetInvocationException tie && tie.InnerException != null
                             ? tie.InnerException
                             : ex;
-                        failures.AppendLine($"[FAIL] {type.FullName}.{method.Name}");
-                        var msg = inner.Message;
-                        if (!string.IsNullOrEmpty(msg))
-                            failures.AppendLine($"       {msg}");
+
+                        // NUnit 控制流异常：不是失败。
+                        // Ignore（如 SceneAddressTests 对未命名场景的 Assert.Ignore——batchmode/无头
+                        // 环境的活动场景无名字）/Inconclusive 计为 ignored；Success 是显式通过。
+                        if (inner is NUnit.Framework.IgnoreException || inner is NUnit.Framework.InconclusiveException)
+                        {
+                            ignored++;
+                        }
+                        else if (inner is NUnit.Framework.SuccessException)
+                        {
+                            passed++;
+                        }
+                        else
+                        {
+                            failed++;
+                            failures.AppendLine($"[FAIL] {type.FullName}.{method.Name}");
+                            var msg = inner.Message;
+                            if (!string.IsNullOrEmpty(msg))
+                                failures.AppendLine($"       {msg}");
+                        }
                     }
                     finally
                     {
