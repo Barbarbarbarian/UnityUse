@@ -338,12 +338,18 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
-        public void Fire_ScriptFailure_AbortsRemainingActions()
+        public void Fire_ActionFailure_AbortsRemainingActions()
         {
             var rule = MakeRule("delay_realtime", 9999);
             rule.actions.Clear();
-            // UCMD 表达式语句必须有分号——"1 +" 是解析错误
-            rule.actions.Add(new ActionSpec { type = "run_script", code = "1 +" });
+            // 失败源用 schedule 嵌套动作缺 trigger（登记校验抛错）：不打 Debug.LogError，
+            // 避免触发 Unity TestRunnerApi 的 LogAssert 管制（run_tests 无过滤会跑到包内测试；
+            // AntlrTestRunner 无此管制，但两边都绿才是真绿）。abort 语义与具体动作类型无关
+            rule.actions.Add(new ActionSpec
+            {
+                type = "schedule",
+                spec = new Dictionary<string, object> { ["name"] = "invalid_child" },
+            });
             rule.actions.Add(new ActionSpec { type = "log", message = "should not run" });
 
             var payload = TriggerRuleManager.FireForTest(rule);
@@ -359,7 +365,11 @@ namespace UnityUse.Test.Editor
             var rule = MakeRule("delay_realtime", 9999);
             rule.actions.Clear();
             rule.on_error = "continue";
-            rule.actions.Add(new ActionSpec { type = "run_script", code = "1 +" });
+            rule.actions.Add(new ActionSpec
+            {
+                type = "schedule",
+                spec = new Dictionary<string, object> { ["name"] = "invalid_child" },
+            });
             rule.actions.Add(new ActionSpec { type = "log", message = "still runs" });
 
             var payload = TriggerRuleManager.FireForTest(rule);
