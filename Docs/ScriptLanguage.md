@@ -457,6 +457,9 @@ renderer.material.color = Color.red;
 | `dump()` | 输出当前所有变量的值 + 源代码上下文，用于调试 |
 | `dump(expr)` | 输出指定表达式的值 + 源代码上下文 |
 | `dump(expr1, expr2, ...)` | 输出多个表达式的值（带变量名）+ 源代码上下文 |
+| `Schedule(spec)` | **Editor only** 登记触发规则（延时/帧号/条件 → 原子动作序列），返回规则 id，详见下节 |
+| `CancelRules(names或ids)` / `CancelRules()` | **Editor only** 取消规则（按名字/id；无参清除全部），返回取消数 |
+| `ListRules()` | **Editor only** 返回活跃规则的 JSON 快照 |
 
 ### 类型诊断函数
 
@@ -515,6 +518,62 @@ print(config.someKey);
 ```
 
 注意：当 JSON key 是 UCMD 关键字（如 `int`、`float`、`bool`、`null`）时，必须使用索引器语法 `data["int"]`，不能用点号语法。
+
+### 触发规则：Schedule / CancelRules / ListRules（Editor only）
+
+登记"当 X 成立时，原子执行一串动作并留下可轮询证据"的规则。触发器与动作都在 **Unity 主线程逐帧判定**，锚点在登记时刻由服务端快照——脚本的执行时机即锚点，agent 的轮询延迟不影响触发精度。触发时输出 marker 日志 `[UnityUse] ===== <规则名>: {结果 JSON} =====`，用 `get_logs --filter <规则名>` 轮询终态。
+
+```csharp
+// 进入 play 后第 5 秒暂停编辑器并停止采样、分析 Profiler 数据
+// （操作与登记同上下文 = 零窗口期锚点）
+var stress = new GameObject("Stress");
+// ... 生成负载 ...
+
+Schedule(new {
+    name = "sample_5s",
+    anchor = "play_start",
+    trigger = new { type = "delay_seconds", value = 5.0 },
+    actions = new object[] {
+        "pause_editor",
+        "profiler_stop",
+        new { type = "profile_analyze", dump_path = ".unityuse/profiles/sample.txt" }
+    }
+});
+```
+
+**触发器**（`trigger`）：
+
+| type | 判定 | 说明 |
+|------|------|------|
+| `delay_seconds` | `Time.time - 锚点 >= value` | 游戏时间（受 timescale 影响，仅 play 中推进） |
+| `delay_realtime` | 墙钟 >= value | 不受 timescale 影响，任何模式可用 |
+| `delay_frames` | `帧数差 >= value` | 帧边界精确 |
+| `frame_index` | `Time.frameCount >= value` | 当前域的绝对帧号（注意：编辑器的帧计数器随域重载归零） |
+| `condition` | UCMD bool 表达式为真 | `expr` 必填；`every_frames` 节流求值；`expire_frames` 超时保护（到期未触发按失败终结） |
+
+**锚点**（顶层 `anchor` 字段，默认 `"registration"`）：`"play_start"` 用 EnteredPlayMode 快照——晚登记不影响"play 第 X 帧/X 秒"语义；目标已过则登记立即报错（换更大的目标重试），不会静默错过。
+
+**动作**（`actions`，字符串简写或对象）：`pause_editor`（`value` 默认 true）、`stop_play`、`profiler_record`（`session_file` 给路径则录 .data 文件——需 Unity 2023.1+，旧版本自动降级内存缓冲并在 marker 里注明；不给路径为内存缓冲模式）、`profiler_stop`、`profile_analyze`（`frames`/`top`/`dump_path`，同 profile_analyze 命令）、`run_script`（`code`）、`schedule`（`spec` 嵌套登记下一条规则，时间线编排）、`log`（`message`/`level`）。
+
+**其他字段**：`repeat = { interval_frames, count }` 触发后冷却重判（count>0 为总次数上限，默认一次性）；`on_error = "abort_rest"|"continue"` 动作失败策略（默认中止剩余动作）。同名规则**替换**（幂等重跑语义）。规则表镜像 `SessionState`，域重载后恢复；条件表达式在登记时即做 parse + 安全检查，错误当场抛出。
+
+```csharp
+// 条件式：帧耗时超过 40ms 时暂停并定格取证
+Schedule(new {
+    name = "catch_spike",
+    trigger = new {
+        type = "condition",
+        expr = "Time.deltaTime > 0.04",
+        every_frames = 5,
+        expire_frames = 3000
+    },
+    actions = new [] { "pause_editor", "profiler_stop" }
+});
+
+// 查询与取消
+print(ListRules());
+CancelRules("catch_spike");
+```
 
 ## 内置 Editor 工具类
 

@@ -19,6 +19,15 @@ namespace UnityUse.ScriptExecutor
         internal static readonly object MethodNotHandled = new object();
 
         /// <summary>
+        /// Editor 专属全局 builtin 的转发钩子，由 Editor 程序集 [InitializeOnLoad] 注入
+        /// （UnityUse.Editor.Utils.TriggerRuleBuiltins：Schedule / CancelRules / ListRules）。
+        /// Runtime 程序集不能引用 Editor 程序集，依赖方向在此反转；Player 构建中恒为 null。
+        /// 约定：name 已在 InvokeGlobalMethod 的 case 中匹配，args 原样传递，
+        /// 返回值直接作为 builtin 结果，失败以 ScriptRuntimeException 抛出。
+        /// </summary>
+        public static Func<string, object[], object> EditorBuiltinHook;
+
+        /// <summary>
         /// 注册所有预定义变量
         /// </summary>
         public static void RegisterVariables(ExecutionContext context)
@@ -354,6 +363,15 @@ namespace UnityUse.ScriptExecutor
 
                 case "listTypesInAssembly":
                     return DiagnosticFunctions.ListTypesInAssembly(args);
+
+                // 触发规则引擎（Editor only；实现在 Editor 程序集，经 EditorBuiltinHook 转发）
+                case "Schedule":
+                case "CancelRules":
+                case "ListRules":
+                    if (EditorBuiltinHook == null)
+                        throw new ScriptRuntimeException(
+                            $"'{methodName}' is only available in the Unity Editor.");
+                    return EditorBuiltinHook(methodName, args);
 
                 // typeof 不是函数——走到这里说明脚本写了 typeof(T)。
                 // 不拦截的话会落入 UnityEngine.Object 静态方法 fallback，

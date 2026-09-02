@@ -69,11 +69,17 @@ UnityUsePackage
     │       ├── ScreenshotCommands (capture_screenshot)
     │       ├── TestCommands    (scan_test, run_tests)
     │       ├── PlayModeCommands (play_mode)
+    │       ├── ProfilerCommands (profile_analyze — 只读 Profiler 缓冲的最差帧归因，不控制采集)
     │       ├── DebugCommands   (debug_start/step/continue/stop/set_breakpoints/get_state)
     │       └── ComponentPropertyPrinter (SerializedObject-based)
     │   └── Utils/
     │       ├── PendingActionQueue (异步意图队列：SessionState 镜像 + 域重载恢复矩阵)
+    │       ├── TriggerRuleManager (触发规则引擎：延时/帧号/条件 → 原子动作序列 + marker)
+    │       │   └── TriggerConditionEvaluator / TriggerRuleActions / TriggerRuleBuiltins (条件求值缓存 / 动作词表 / UCMD builtin 钩子)
     │       ├── LogRingPersistence (日志环落盘 .unityuse/logs，重载后回灌)
+    │       ├── ProfilerDriverAdapter (UnityEditorInternal.ProfilerDriver 唯一入口，版本漂移防御)
+    │       ├── ProfilerFrameAnalyzer (纯聚合：最热路径/self 榜/GC 榜，可单测)
+    │       ├── ProfileDumpWriter (文本报告渲染 + 项目根路径沙箱落盘)
     │       └── SessionInfo     (.unityuse/session.json + Play 模式切换日志)
     │
     ├── Runtime/
@@ -104,6 +110,7 @@ UnityUsePackage
 编译与进出 Play 会触发域重载（静态状态清空、管道短暂断开）。异步命令遵循 **stub + timestamp + marker** 契约：立即返回含 timestamp 的 stub，完成时输出 marker 日志，调用方用 `get_logs --since/--filter` 轮询。
 
 - **PendingActionQueue**：挂起意图镜像到 `SessionState`，重载后按恢复矩阵处理（queued+rerun 重跑 / started+rerun 丢弃 / abort-marker 输出同名终态 marker / ignore 丢弃），轮询方永远有终态。执行器经 `[InitializeOnLoadMethod]` 注册，恢复在首次 update Tick 执行（保证日志订阅与执行器就绪）
+- **TriggerRuleManager**：触发规则引擎（Editor only）——规则 = 触发器（delay_seconds/delay_realtime/delay_frames/frame_index/UCMD 条件表达式）+ 动作序列（暂停编辑器、开关 Profiler 录制、profile_analyze、run_script、嵌套 schedule 等）+ marker 名。锚点在登记时刻快照进规则（play_start 锚由 EnteredPlayMode 写 SessionState），agent 的登记延迟不影响触发精度；规则表镜像 `SessionState` 跨域重载，条件 AST 缓存按源码重建；触发帧同一 update 回调内原子执行全部动作。入口是 UCMD 全局 builtin `Schedule`/`CancelRules`/`ListRules`（`BuiltinFunctions.EditorBuiltinHook` 反转 Runtime→Editor 依赖方向），不新增命令/MCP/CLI 工具
 - **LogRingPersistence**：日志环防抖落盘到 `.unityuse/logs/editor_ring.jsonl`（超 2000 行轮转留 1000），域加载时回灌，`--since` 契约跨重载不断裂
 - **SessionInfo**：`.unityuse/session.json`（pipe 名/项目/模式/pid），并监听 `playModeStateChanged` 打时间线日志
 - **不用 `EditorApplication.delayCall`**：窗口失焦时可能不触发（薛定谔 bug）；一律经 PendingActionQueue 的 update tick
