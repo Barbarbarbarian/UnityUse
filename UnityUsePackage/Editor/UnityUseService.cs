@@ -148,6 +148,9 @@ namespace UnityUse.Editor
             _commandHandler.RegisterCommand("scan_test", TestCommands.ScanTests);
             _commandHandler.RegisterCommand("run_tests", TestCommands.RunTests);
 
+            // 性能分析（Editor only，只读 Profiler 缓冲；采样时机由人工决定）
+            _commandHandler.RegisterCommand("profile_analyze", ProfilerCommands.ProfileAnalyze);
+
             // Addon 列表命令由 Runtime.AddonCommands 提供（扫描 Assets/+Packages/）
         }
 

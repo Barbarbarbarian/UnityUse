@@ -323,6 +323,22 @@ UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 
 > **注意**：`scan_test` 和 `run_tests` 都立即返回 stub（含 timestamp），实际结果通过 `get_logs --since <timestamp> --filter` 轮询。详见 [Tools.md](Tools.md#测试)。
 
+### 性能分析
+
+| 命令 | 说明 |
+|------|------|
+| `profile_analyze` | 读取 Unity Profiler 缓冲，分析最差几帧的调用路径与 GC（仅 Editor） |
+
+```bash
+# 前置：先在 Unity 的 Profiler 窗口录制并复现到目标场景（工具只读，不控制录制）
+UnityUse profile_analyze                        # 最近 120 帧，最差 3 帧详情
+UnityUse profile_analyze --frames=60 --top=2    # 自定义窗口与详情帧数
+UnityUse profile_analyze --dump                 # 生成文本深读报告到 Logs/（供 agent grep/分段读取）
+UnityUse profile_analyze --dump=Reports/slow.txt  # 指定项目内相对路径
+```
+
+> **读榜规则**：marker 的 total 含子级时间（父子重叠），归因以 self 为主；`WaitForPresent` 主导 → GPU 瓶颈；Editor 数字不可外推真机。详见 [Tools.md](Tools.md#性能分析)。
+
 ---
 
 ## 脚本编写

@@ -29,7 +29,8 @@ namespace UnityUse.Cli
                 new ScanTestCommand(),
                 new RunTestsCommand(),
                 new PlayModeCommand(),
-                new ClickUiCommand()
+                new ClickUiCommand(),
+                new ProfileAnalyzeCommand()
             );
             shell.ProcessCommandLine(args);
         }

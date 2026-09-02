@@ -24,6 +24,8 @@
 - [测试](#测试)
   - [scan_test](#scan_test)
   - [run_tests](#run_tests)
+- [性能分析](#性能分析)
+  - [profile_analyze](#profile_analyze)
 - [模式与交互](#模式与交互)
   - [play_mode](#play_mode)
   - [click_ui](#click_ui)
@@ -757,6 +759,109 @@ run_tests(test_name: "MyGame.PlayerTests.TakeDamage_ReducesHealth")
 run_tests(category_name: "Unit")
 // 轮询结果
 get_logs(since: "<timestamp>", filter: "run_tests finished")
+```
+
+---
+
+## 性能分析
+
+### profile_analyze
+
+读取 Unity Profiler 缓冲，分析窗口内主线程耗时最高的几帧并给出归因详情（最热调用路径 / self-time 榜 / GC 分配榜）。**半自动流程——采样时机由人工决定**：需先在 Unity 的 Profiler 窗口录制并复现到目标场景，本工具只读缓冲、不控制采集（开/关录制都不做）。三个需要请求人工协助的时点：**缓冲无帧数据** → 请用户在 Profiler 窗口录制目标场景后重试；**`is_recording=false` 但有数据** → 数据可能陈旧，与用户确认录制的场景与时间；**`gpu_time_available=false` 且需要 GPU 侧归因** → 请用户在 Profiler 窗口开启 GPU Profiler 模块后重新录制。与 `get_logs` 同级的同步读，无异步轮询。
+
+> **可用模式**：Editor ✅ | Runtime ❌（Runtime 未注册该命令）
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `frames` | int | 否 | 扫描最近多少帧（默认 120，上限 300；按缓冲实际存量截断，Profiler 缓冲默认约 300 帧，录制太久旧帧会被滚掉） |
+| `top` | int | 否 | 输出最差几帧的详情（默认 3，上限 5） |
+| `dump_path` | string | 否 | 生成文本深读报告到项目内（**受众是 agent**：摘要 JSON 不够定位时，对报告文件做 grep/分段读取；人类分析直接看 Profiler 窗口更直观）。`"auto"`（CLI 裸 `--dump`）→ `Logs/profile_analyze_<时间戳>.txt`；相对路径按项目根解析，目录不存在会创建；**解析后必须位于项目根内，`..` 逃逸与越界绝对路径会被拒绝**（返回 `dump_error`，不影响主结果） |
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "capture": {
+    "frames_scanned": 120, "first_frame": 41234, "last_frame": 41353,
+    "unity_version": "2022.3.62f1", "is_recording": true, "gpu_time_available": false
+  },
+  "window": { "min_ms": 13.5, "avg_ms": 16.7, "max_ms": 59.0 },
+  "worst_frames": [
+    {
+      "frame_index": 41297, "total_ms": 59.03, "gpu_ms": 0.0,
+      "wait_ms": 0.5, "wait_pct_of_frame": 0.8, "wait_dominant": false,
+      "hot_path": [
+        { "depth": 0, "marker": "Main Thread",       "total_ms": 59.03, "self_ms": 0.02, "pct_of_frame": 100.0 },
+        { "depth": 1, "marker": "EditorLoop",        "total_ms": 49.75, "self_ms": 49.75, "pct_of_frame": 84.3 }
+      ],
+      "top_self_time": [
+        { "marker": "EditorLoop",  "count": 2,   "total_ms": 49.89, "self_ms": 49.89, "gc_bytes": 0 },
+        { "marker": "GC.Alloc",    "count": 2110, "total_ms": 0.16, "self_ms": 0.16,  "gc_bytes": 1471468 }
+      ],
+      "top_gc_alloc": [ ],
+      "user_markers": [
+        { "marker": "Assembly-CSharp.dll!Modules.Foo::Bar.Update() [Invoke]", "count": 1, "total_ms": 12.0, "self_ms": 0.3, "gc_bytes": 1024 }
+      ],
+      "neighbor_frames": [
+        { "frame_index": 41292, "ms": 16.2 }, { "frame_index": 41293, "ms": 15.9 },
+        { "frame_index": 41294, "ms": 16.1 }, { "frame_index": 41295, "ms": 15.7 },
+        { "frame_index": 41296, "ms": 58.4 }, { "frame_index": 41297, "ms": 59.03 },
+        { "frame_index": 41298, "ms": 17.0 }
+      ]
+    }
+  ],
+  "truncated": false,
+  "dump_path": "C:\\...\\Logs\\profile_analyze_20260825_161015.txt"
+}
+```
+
+字段说明：
+- `window`：扫描窗口的主线程帧时间统计——`max` 与 `avg` 差距大说明窗口内有尖刺
+- `capture.gpu_time_available`：false 时各帧 `gpu_ms=0` 只表示未测（GPU Profiler 模块未开等），不代表 GPU 真没花时间
+- `worst_frames[].hot_path`：最热路径脊柱——从线程根沿"最重子级"一路下钻，直接回答"这帧的时间花在谁身上"
+- `worst_frames[].top_self_time` / `top_gc_alloc`：按 marker 名跨树聚合的平铺榜（每帧 top 10；入榜阈值 self ≥ max(0.5ms, 帧时间 1%)，极快帧退化为按总耗时取 3 条）
+- `worst_frames[].user_markers`：用户程序集热点小榜（过滤 Unity/系统程序集后 top 5，按 total 降序）——用户代码 self 往往很小排不进平铺榜，但这里直接回答"我的哪些函数参与了这个帧"
+- `worst_frames[].wait_ms` / `wait_pct_of_frame` / `wait_dominant`：呈现等待（WaitForPresent/Semaphore 族）占比；`wait_dominant=true` 的正确读法见下方规则 2
+- `worst_frames[].render_thread_available` / `render_thread_ms` / `render_markers`：渲染线程侧读——主线程在 WaitForPresent 时，渲染线程才是真正干活的一方（纹理上传等）；`render_markers` 为该线程 self 榜 top 10（`Gfx.UploadTexture` 之类会在这里现形），线程枚举不可用时 `available=false`
+- `worst_frames[].neighbor_frames`：该帧 ±5 帧的时间序列——单帧尖刺还是持续抬升、恢复用了几帧，一眼可见
+- `truncated`：扫描提前停止（超过 ~500ms 预算或缓冲滚动），数据是部分窗口
+- `dump_path` / `dump_error`：仅当传了 `dump_path` 参数时出现；dump 报告比 JSON 更全（平铺榜 top 50 + 全量 marker 聚合表，`marker|calls|total_ms|self_ms|gc` 管道分隔），是 agent 的深读数据源——建议 grep/分段定位而非全文载入（全量表可达数千行）
+
+**读榜规则**（重要，写进 agent 的推理依据）：
+1. marker 的 `total_ms` 含子级时间，父子条目会重叠——定位"谁吃的时间"以 `self_ms` 为主；`count` 为该 marker 此帧内采样次数（跨树位置合计）
+2. `wait_dominant=true`（WaitForPresent/Semaphore 主导）时：**先看 `neighbor_frames` 里相邻前一帧**——若前一帧也是耗时高峰，元凶在前一帧的 CPU 提交（本帧只是等渲染线程追完上一帧的工作）；整个窗口普遍等待才是真 GPU bound。再看**两个最差帧的 `render_markers`**：等待帧渲染线程很薄 + 前一帧渲染线程很厚（如 `Gfx.UploadTexture` 上千次）→ 一次性纹理上传是主体；渲染线程也薄 → 查 GPU/驱动侧
+3. `count / frames` 比值高（如每帧几十次）→ 循环内的重复调用，配合代码检索定位
+4. Editor 里的数字不可外推真机（CPU/GC/IL2CPP 全不同），只做相对排名归因；堆栈提取、Console 写入、JIT 都是 Editor 放大项
+
+#### 错误
+
+| 错误 | 说明 |
+|------|------|
+| `Profiler 缓冲中无帧数据。这是半自动流程：请让用户在 Unity 的 Profiler 窗口启用录制...` | Profiler 无数据——请求用户录制目标场景后重试（agent 转述此信息，不要自行开启录制） |
+| `Profiler API unavailable: ...` | `UnityEditorInternal.ProfilerDriver`（2019.1+）在当前 Unity 版本不可用；包内由 `ProfilerDriverAdapter` 统一防御 |
+| `dump_path escapes the project root ...` | dump 路径越界被沙箱拒绝 |
+
+#### 示例
+
+```
+// 人工在 Profiler 录制后，读取最近 120 帧、最差 3 帧的归因
+profile_analyze()
+// 只看最近 60 帧、最差 2 帧
+profile_analyze(frames: 60, top: 2)
+// 同时导出完整文本报告
+profile_analyze(dump_path: "auto")
+```
+
+CLI：
+
+```bash
+UnityUse profile_analyze                        # 120 帧 / top 3
+UnityUse profile_analyze --frames=60 --top=2
+UnityUse profile_analyze --dump                 # 自动名落 Logs/
+UnityUse profile_analyze --dump=Reports/slow.txt
 ```
 
 ---
