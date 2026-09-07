@@ -310,9 +310,11 @@ go.AddComponent("BoxCollider");      // 字符串作为类型参数
 | 语法 | UCMD | C# |
 |------|------|-----|
 | `GetComponent<T>()` | ✅ 标准泛型语法 | ✅ 标准泛型语法 |
-| `GetComponent(typeof(T))` | ✅ typeof 语法 | ✅ typeof 语法 |
-| `GetComponent("T")` | ✅ 字符串参数（自动解析类型） | ❌ 返回 `Component`（非泛型） |
+| `GetComponent("T")` | ✅ 字符串参数（自动解析类型，消费脚本 `using`） | ❌ 返回 `Component`（非泛型） |
 | `GetComponent(T)` | ✅ 类型标识符参数（自动提取类型） | ❌ 编译错误 |
+| `GetComponent(typeInstance)` | ✅ 运行时 `System.Type` 实例（如 `Type.GetType(...)` 的返回值） | ✅ `Type` 重载 |
+
+注：`typeof(T)` 在 UCMD 中不受支持（沙箱限制），动态类型请用 `Type.GetType(...)` 取实例后传入，或直接用泛型/字符串语法。
 
 **支持的方法**：
 - `GetComponent`, `GetComponents`
@@ -369,10 +371,8 @@ FindObjectOfType<Rigidbody>();  // ✅ 全局回退到 UnityEngine.Object.FindOb
 | `Instantiate(obj)` | `UnityEngine.Object.Instantiate` |
 | `FindObjectOfType<T>()` | `UnityEngine.Object.FindObjectOfType` |
 | `FindObjectsOfType<T>()` | `UnityEngine.Object.FindObjectsOfType` |
-| `Find(name)` | `GameObject.Find` |
-| `CreatePrimitive(type)` | `GameObject.CreatePrimitive` |
-| `FindGameObjectWithTag(tag)` | `GameObject.FindGameObjectWithTag` |
-| `FindGameObjectsWithTag(tag)` | `GameObject.FindGameObjectsWithTag` |
+
+注意：全局回退只挂在 `UnityEngine.Object` 上。`GameObject.Find` / `CreatePrimitive` / `FindGameObjectWithTag` 等静态方法必须写显式前缀（`GameObject.Find("Player")`），裸写 `Find("Player")` 会报 "Method not found on type UnityEngine.Object"。
 
 **C# 最佳实践**：
 ```csharp

@@ -1,0 +1,64 @@
+using NUnit.Framework;
+
+namespace UnityUse.Test {
+	/// <summary>
+	/// 静态 Unity API 泛型调用的 using 消费测试。
+	///
+	/// 回归背景：Object.FindObjectOfType&lt;T&gt;() / FindObjectsOfType&lt;T&gt;()（以及
+	/// AssetDatabase.LoadAssetAtPath&lt;T&gt; 等）曾走单参 ReflectionHelper.ResolveType(typeArgument)，
+	/// 不消费脚本 using，导致 using 正确的项目命名空间类型报 "Type not found"。
+	/// 实例方法路径（UnityMethodInvoker）一直正确，本文件锁定静态路径与其一致。
+	/// </summary>
+	[TestFixture]
+	public class ExecutorStaticGenericUsingTests {
+		private readonly TestHelper _testHelper = new TestHelper();
+
+		[Test]
+		public void Executor_StaticGeneric_Using_ResolvesNamespacedType_FindObjectOfType() {
+			var result = _testHelper.ExecuteScript(@"
+using UnityUse.Test.Dummies;
+var go = new GameObject(""t"");
+go.AddComponent<DummyMonoBehaviour>();
+var found = Object.FindObjectOfType<DummyMonoBehaviour>();
+return found != null;
+");
+			Assert.IsTrue((bool)result);
+		}
+
+		[Test]
+		public void Executor_StaticGeneric_Using_ResolvesNamespacedType_FindObjectsOfType() {
+			var result = _testHelper.ExecuteScript(@"
+using UnityUse.Test.Dummies;
+var go = new GameObject(""t"");
+go.AddComponent<DummyMonoBehaviour>();
+var found = Object.FindObjectsOfType<DummyMonoBehaviour>();
+return found.Length >= 1;
+");
+			Assert.IsTrue((bool)result);
+		}
+
+		[Test]
+		public void Executor_StaticGeneric_UnityEngineType_WithoutUsing_Unaffected() {
+			// UnityEngine 是默认导入命名空间：不写 using 也必须照常解析（回归约束）
+			var result = _testHelper.ExecuteScript(@"
+var go = new GameObject(""t"");
+go.AddComponent<LineRenderer>();
+var found = Object.FindObjectsOfType<LineRenderer>();
+return found.Length >= 1;
+");
+			Assert.IsTrue((bool)result);
+		}
+
+		[Test]
+		public void Executor_AddComponent_AcceptsRuntimeTypeInstance() {
+			// AddComponent(Type) 与 C# 重载语义一致：接受运行时 System.Type 实例
+			var result = _testHelper.ExecuteScript(@"
+var t = System.Type.GetType(""UnityUse.Test.Dummies.DummyMonoBehaviour, UnityMcp.Runtime.Tests"");
+var go = new GameObject(""t"");
+var c = go.AddComponent(t);
+return c != null;
+");
+			Assert.IsTrue((bool)result);
+		}
+	}
+}

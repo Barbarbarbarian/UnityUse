@@ -390,9 +390,9 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 处理静态类型方法调用（如 GameObject.Find）
         /// </summary>
-        public static object InvokeStaticMethod(string typeName, string methodName, object[] args, string typeArgument)
+        public static object InvokeStaticMethod(string typeName, string methodName, object[] args, string typeArgument, List<string> usings = null)
         {
-            var type = ReflectionHelper.ResolveType(typeName);
+            var type = ReflectionHelper.ResolveType(typeName, usings);
             if (type == null)
             {
                 throw new ScriptRuntimeException($"Type not found: {typeName}");
@@ -419,43 +419,22 @@ namespace UnityUse.ScriptExecutor
 
             var typeName = type.Name;
 
-            // 特殊处理常用 Unity API（优化路径）
+            // 特殊拦截：只保留"通用反射给不出等价行为"的少数特例（2026-09 拦截器瘦身）：
+            // - Object：Destroy/DestroyImmediate 的编辑器 Undo 改写、Instantiate 的无显式 <T> 泛型分发
+            // - Debug：Log/LogWarning/LogError 双写脚本结果 output
+            // 其余静态类型（GameObject/AssetDatabase/PrefabUtility/EditorApplication/EditorUtility/Selection 等）
+            // 一律走下方通用反射路径（FindBestMethod：重载匹配/枚举与默认值/params/显式 <T> + using）。
             object result;
             switch (typeName)
             {
-                case "GameObject":
-                    result = InvokeGameObjectStaticMethod(methodName, args, typeArgument);
-                    break;
-
                 case "Object":
-                    result = InvokeObjectStaticMethod(methodName, args, typeArgument);
+                    result = InvokeObjectStaticMethod(methodName, args);
                     break;
 
                 case "Debug":
                     result = InvokeDebugMethod(context, methodName, args);
                     break;
 
-#if UNITY_EDITOR
-                case "AssetDatabase":
-                    result = InvokeAssetDatabaseMethod(methodName, args, typeArgument);
-                    break;
-
-                case "PrefabUtility":
-                    result = InvokePrefabUtilityMethod(methodName, args, typeArgument);
-                    break;
-
-                case "EditorApplication":
-                    result = InvokeEditorApplicationMethod(methodName, args);
-                    break;
-
-                case "EditorUtility":
-                    result = InvokeEditorUtilityMethod(methodName, args);
-                    break;
-
-                case "Selection":
-                    result = InvokeSelectionMethod(methodName, args);
-                    break;
-#endif
                 default:
                     // System.IO 只读白名单拦截
                     if (type.Namespace == "System.IO" && (type.Name == "File" || type.Name == "Directory"))

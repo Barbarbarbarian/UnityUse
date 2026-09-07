@@ -582,6 +582,31 @@ go.GetComponentInChildren("Collider", true);
 
 **后续：** 观察期后计划删除 legacy 解析器，语料期望固化为 golden files。
 
+### 2026-09-07: 静态 API 拦截器瘦身（只保留行为增强型特例）
+
+**问题：** `BuiltinFunctions` 对 GameObject/AssetDatabase/PrefabUtility/EditorApplication/EditorUtility/Selection/Object 的静态方法做逐 case 拦截，其中约七成是纯转发——用一份**更差的平行实现**复刻了通用反射路径（`FindBestMethod`）已有的能力（三层重载匹配、枚举/默认值/params 处理、显式 `<T>` + using 消费）。这批平行实现是错误温床：using bug（静态泛型不消费脚本 `using`）、`FindObjectOfType<T>(true)` 的 `includeInactive` 被吞、`Instantiate` 多参重载静默丢 `position/rotation/parent`、`Destroy(obj, delay)` 丢延迟、`SaveAsPrefabAsset`/`SaveFilePanel` 守卫越界、`GetPrefabAssetType` 把枚举磨成 string 等，全部只存在于拦截器侧——反射侧从来没坏过。
+
+**决策：** 删除全部纯转发拦截器（`BuiltinFunctions.Editor.cs` 整个文件 + `InvokeGameObjectStaticMethod` + Object 的 `FindObjectOfType`/`FindObjectsOfType` case），这些 API 统一走 `FindBestMethod`。只保留三个"反射给不出等价行为"的特例：
+
+- **Debug.Log/LogWarning/LogError**：双写 Console + 脚本结果 output（需要 ExecutionContext，反射拿不到）
+- **Destroy/DestroyImmediate**：编辑器非播放模式改调 `Undo.DestroyObjectImmediate`（换 API 换撤销语义）
+- **Instantiate**：泛型方法且脚本通常不写显式 `<T>`，通用反射空类型实参时无法实例化泛型定义（保留手写的 5 个重载分发）
+
+`UnityMethodInvoker` 的类型提取（`GetComponent("字符串")`/`GetComponent(标识符)`/`GetComponent(Type实例)`）不在本轮范围——那是 LLM 非标准语法的入口，有独立存在价值。
+
+**理由：**
+
+- 一份实现 = 一份错误面；拦截器侧缺测试覆盖、靠 case-by-case 打补丁生长
+- 反射路径的错误提示更全（列候选重载 + 指出首个不匹配参数），拦截器的静默降级（丢参/丢返回值）是"预期不符"的直接来源
+- Unity API 演进时零维护成本（反射自适应新重载）
+- 历史包袱可弃：属性当方法调用的死代码（`Selection.get_*`、`EditorApplication.isPlaying()`）无任何调用方
+
+**验证：** 650 条 headless 全量回归通过（含删除前新增的 Find*/Instantiate/CreatePrimitive 反射路径等价性用例），KMLG 实测 repro/addon/parity 脚本全部通过。
+
+**行为变更（有意）：** `PrefabUtility.GetPrefabAssetType/GetPrefabInstanceStatus` 返回枚举而非字符串（与 C# 一致）；未匹配任何重载的调用现在报"方法存在但重载不匹配"而非静默降级；裸全局 `Find(...)` 等此前文档宣称的 GameObject 回退实际从未生效（回退只挂 UnityEngine.Object），文档表格已修正。
+
+**替代方案：** 逐个修拦截器的参数透传（已作为独立一轮完成并验证）——但平行实现的问题会反复再生；给 `FindBestMethod` 加通用泛型推断后连 `Instantiate` 拦截也可删——与 `MethodResolution.cs` 已记录的"不做通用合一（过度设计）"决策冲突，未采纳。
+
 ---
 
 ## 附录：设计模式参考

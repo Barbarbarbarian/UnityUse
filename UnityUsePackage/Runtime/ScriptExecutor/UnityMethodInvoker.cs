@@ -297,6 +297,8 @@ namespace UnityUse.ScriptExecutor
                 if (args[0] is string s) return s;
                 if (args[0] is TypeReference typeRef)
                     return typeRef.Type?.Name ?? typeRef.Type?.FullName ?? null;
+                if (args[0] is Type typeInstance)
+                    return typeInstance.FullName ?? typeInstance.Name;
             }
 
             return null;
@@ -374,9 +376,10 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 尝试从第一个参数中提取类型
         /// <para>
-        /// 支持两种 LLM 常见的非标准语法：
+        /// 支持三种 LLM 常见的非标准语法：
         /// 1. GetComponent("My.Namespace.Class") - 字符串作为类型名
         /// 2. GetComponent(My.Namespace.Class) - 类型标识符作为参数
+        /// 3. GetComponent(typeInstance) - 运行时 System.Type 实例（如 Type.GetType(...) 的返回值，与 C# 的 GetComponent(Type) 重载语义一致）
         /// </para>
         /// </summary>
         /// <returns>
@@ -402,6 +405,11 @@ namespace UnityUse.ScriptExecutor
             else if (firstArg is string typeName)
             {
                 resolvedType = ReflectionHelper.ResolveType(typeName, context.Usings);
+            }
+            // 情况 3: 参数是运行时 System.Type 实例（如 Type.GetType(...) 的返回值）
+            else if (firstArg is Type runtimeType)
+            {
+                resolvedType = runtimeType;
             }
 
             if (resolvedType != null)

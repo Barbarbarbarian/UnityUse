@@ -1,49 +1,10 @@
-﻿using System;
-using System.Linq;
-using System.Reflection;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace UnityUse.ScriptExecutor
 {
     public static partial class BuiltinFunctions
     {
-        private static object InvokeGameObjectStaticMethod(string methodName, object[] args, string typeArgument)
-        {
-            switch (methodName)
-            {
-                case "Find":
-                    if (args.Length > 0 && args[0] is string name)
-                    {
-                        return GameObject.Find(name);
-                    }
-                    return null;
-
-                case "CreatePrimitive":
-                    if (args.Length > 0)
-                    {
-                        var primitiveType = ConvertToPrimitiveType(args[0]);
-                        return GameObject.CreatePrimitive(primitiveType);
-                    }
-                    return null;
-
-                case "FindGameObjectWithTag":
-                    if (args.Length > 0 && args[0] is string tag)
-                    {
-                        return GameObject.FindGameObjectWithTag(tag);
-                    }
-                    return null;
-
-                case "FindGameObjectsWithTag":
-                    if (args.Length > 0 && args[0] is string tag2)
-                    {
-                        return GameObject.FindGameObjectsWithTag(tag2);
-                    }
-                    return null;
-            }
-
-            return MethodNotHandled;
-        }
-
         /// <summary>
         /// Debug 静态方法拦截（DebugWrapper 退役的迁移点，2026-08）：Log/LogWarning/LogError
         /// 双写——进 Console 同时进脚本结果 output（execute_script 返回给 agent 的可见输出）。
@@ -51,6 +12,8 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private static object InvokeDebugMethod(ExecutionContext context, string methodName, object[] args)
         {
+            // context 实参透传（Debug.Log(message, contextObj) 影响 Console 中的 ping 关联）
+            var logContext = args != null && args.Length > 1 && args[1] is UnityEngine.Object ctx ? ctx : null;
             switch (methodName)
             {
                 case "Log":
@@ -58,7 +21,7 @@ namespace UnityUse.ScriptExecutor
                     {
                         context.Result.output.Add(args[0]?.ToString() ?? "null");
                     }
-                    UnityEngine.Debug.Log(args.Length > 0 ? args[0] : null);
+                    UnityEngine.Debug.Log(args.Length > 0 ? args[0] : null, logContext);
                     return null;
 
                 case "LogWarning":
@@ -66,7 +29,7 @@ namespace UnityUse.ScriptExecutor
                     {
                         context.Result.output.Add($"[Warning] {args[0]}");
                     }
-                    UnityEngine.Debug.LogWarning(args.Length > 0 ? args[0] : null);
+                    UnityEngine.Debug.LogWarning(args.Length > 0 ? args[0] : null, logContext);
                     return null;
 
                 case "LogError":
@@ -74,19 +37,30 @@ namespace UnityUse.ScriptExecutor
                     {
                         context.Result.output.Add($"[Error] {args[0]}");
                     }
-                    UnityEngine.Debug.LogError(args.Length > 0 ? args[0] : null);
+                    UnityEngine.Debug.LogError(args.Length > 0 ? args[0] : null, logContext);
                     return null;
             }
 
             return MethodNotHandled;
         }
 
-        private static object InvokeObjectStaticMethod(string methodName, object[] args, string typeArgument)
+        /// <summary>
+        /// UnityEngine.Object 静态方法中"通用反射给不出等价行为"的特例（2026-09 拦截器瘦身，
+        /// 纯转发拦截器已删除、由 FindBestMethod 统一处理）：
+        /// - Destroy/DestroyImmediate：编辑器非播放模式改调 Undo.DestroyObjectImmediate 以支持撤销
+        /// - Instantiate：泛型方法且脚本通常不写显式 &lt;T&gt;，通用反射空类型实参时无法实例化泛型定义
+        /// 其余 Object 静态成员（含 FindObjectOfType/FindObjectsOfType，含 bool includeInactive）
+        /// 由通用反射路径按实参匹配，using 消费走 MethodResolution 的既有关路径。
+        /// </summary>
+        private static object InvokeObjectStaticMethod(string methodName, object[] args)
         {
             switch (methodName)
-            {                case "Destroy":
+            {
+                case "Destroy":
                     if (args.Length > 0 && args[0] is UnityEngine.Object obj)
                     {
+                        // Object.Destroy(obj, float t = 0)：延迟秒数透传，不再静默丢弃
+                        var delay = GetFloatArg(args, 1);
 #if UNITY_EDITOR
                         // 编辑器模式：使用 Undo.DestroyObjectImmediate 以支持撤销
                         if (!Application.isPlaying)
@@ -96,7 +70,7 @@ namespace UnityUse.ScriptExecutor
                         else
 #endif
                         {
-                            UnityEngine.Object.Destroy(obj);
+                            UnityEngine.Object.Destroy(obj, delay);
                         }
                     }
                     return null;
@@ -104,83 +78,68 @@ namespace UnityUse.ScriptExecutor
                 case "DestroyImmediate":
                     if (args.Length > 0 && args[0] is UnityEngine.Object objImmediate)
                     {
+                        // Object.DestroyImmediate(obj, bool allowDestroyingAssets = false)：实参透传
+                        var allowDestroyingAssets = args.Length > 1 && args[1] is bool allow && allow;
 #if UNITY_EDITOR
                         if (!Application.isPlaying)
                         {
-                            // 编辑器非播放模式：使用 Undo 版本支持撤销
                             UnityEditor.Undo.DestroyObjectImmediate(objImmediate);
                         }
                         else
 #endif
                         {
                             // 运行时：使用标准 DestroyImmediate
-                            UnityEngine.Object.DestroyImmediate(objImmediate);
+                            UnityEngine.Object.DestroyImmediate(objImmediate, allowDestroyingAssets);
                         }
                     }
                     return null;
 
                 case "Instantiate":
-                    if (args.Length > 0 && args[0] is UnityEngine.Object original)
-                    {
-                        return UnityEngine.Object.Instantiate(original);
-                    }
-                    return null;
-
-                case "FindObjectsOfType":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type == null)
-                            throw new ScriptRuntimeException($"Type not found: {typeArgument}. Try adding 'using <namespace>;' or use the fully qualified type name.");
-
-                        // 使用 GetMethods 并筛选带 bool 参数的版本，避免 "Ambiguous match found"
-                        var method = typeof(UnityEngine.Object).GetMethods(BindingFlags.Public | BindingFlags.Static)
-                            .FirstOrDefault(m => m.Name == "FindObjectsOfType" && m.IsGenericMethodDefinition &&
-                                                 m.GetParameters().Length == 1 &&
-                                                 m.GetParameters()[0].ParameterType == typeof(bool));
-                        if (method != null)
-                        {
-                            var genericMethod = method.MakeGenericMethod(type);
-                            return genericMethod.Invoke(null, new object[] { false });
-                        }
-                    }
-                    return null;
-
-                case "FindObjectOfType":
-                    if (!string.IsNullOrEmpty(typeArgument))
-                    {
-                        var type = ReflectionHelper.ResolveType(typeArgument);
-                        if (type == null)
-                            throw new ScriptRuntimeException($"Type not found: {typeArgument}. Try adding 'using <namespace>;' or use the fully qualified type name.");
-
-                        // 使用 GetMethods 并筛选带 bool 参数的版本，避免 "Ambiguous match found"
-                        var method = typeof(UnityEngine.Object).GetMethods(BindingFlags.Public | BindingFlags.Static)
-                            .FirstOrDefault(m => m.Name == "FindObjectOfType" && m.IsGenericMethodDefinition &&
-                                                 m.GetParameters().Length == 1 &&
-                                                 m.GetParameters()[0].ParameterType == typeof(bool));
-                        if (method != null)
-                        {
-                            var genericMethod = method.MakeGenericMethod(type);
-                            return genericMethod.Invoke(null, new object[] { false });
-                        }
-                    }
-                    return null;
+                    return InstantiateOverload(args);
             }
 
             return MethodNotHandled;
         }
 
-        private static PrimitiveType ConvertToPrimitiveType(object value)
+        /// <summary>
+        /// Object.Instantiate 的全部 5 个重载分发。此前只实现 1 参形式，
+        /// position/rotation/parent 会被静默丢弃、实例落到原点；现按实参形态完整透传，
+        /// 不匹配任何重载时返回 MethodNotHandled 走通用报错，不再静默降级。
+        /// </summary>
+        private static object InstantiateOverload(object[] args)
         {
-            if (value is PrimitiveType pt) return pt;
-            if (value is int intVal) return (PrimitiveType)intVal;
-            if (value is string strVal && Enum.TryParse<PrimitiveType>(strVal, out var result))
+            if (args != null && args.Length > 0 && args[0] is UnityEngine.Object original)
             {
-                return result;
+                if (args.Length == 1)
+                    return UnityEngine.Object.Instantiate(original);
+
+                if (args.Length == 2 && args[1] is Transform parent)
+                    return UnityEngine.Object.Instantiate(original, parent);
+
+                if (args.Length == 3 && args[1] is Transform parentWithStays && args[2] is bool worldPositionStays)
+                    return UnityEngine.Object.Instantiate(original, parentWithStays, worldPositionStays);
+
+                if (args.Length == 3 && args[1] is Vector3 position && args[2] is Quaternion rotation)
+                    return UnityEngine.Object.Instantiate(original, position, rotation);
+
+                if (args.Length == 4 && args[1] is Vector3 positionWithParent &&
+                    args[2] is Quaternion rotationWithParent && args[3] is Transform parent4)
+                    return UnityEngine.Object.Instantiate(original, positionWithParent, rotationWithParent, parent4);
             }
-            return PrimitiveType.Cube;
+
+            return MethodNotHandled;
         }
 
-       
+        /// <summary>
+        /// 取数值实参（float/double/int 均可），越界或非数值返回 0f。
+        /// </summary>
+        private static float GetFloatArg(object[] args, int index)
+        {
+            if (args == null || args.Length <= index || args[index] == null) return 0f;
+            if (args[index] is float f) return f;
+            if (args[index] is double d) return (float)d;
+            if (args[index] is int i) return i;
+            return 0f;
+        }
     }
 }
