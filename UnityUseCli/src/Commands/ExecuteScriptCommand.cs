@@ -140,7 +140,7 @@ Examples:
             var response = await connection.SendCommandAsync("execute_script", parameters, ConnectionManager.ScriptExecutionTimeoutMs);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
@@ -150,6 +150,7 @@ Examples:
 
     private static void PrintScriptResult(string jsonStr)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
         if (ProcessResponse(jsonStr)) return;
 
         try
@@ -201,6 +202,11 @@ Examples:
                             // 显式提示无输出，让 agent 能区分"脚本没打日志"和"输出被吞"
                             Console.WriteLine("\nOutput: (none — script ran but log()/print() was not reached)");
                         }
+
+                        // 输出超上限被丢弃（脚本正常执行完，只是 log 行数/体积超过捕获预算）
+                        var outputTruncated = GetIntProperty(resultData, "output_truncated");
+                        if (outputTruncated > 0)
+                            Console.WriteLine($"  (+{outputTruncated} more output lines not captured — per-script capture cap reached; narrow the logging to see all)");
                     }
 
                     // Print objects
@@ -221,6 +227,11 @@ Examples:
                                 var path = GetStringProperty(obj, "path") ?? "?";
                                 Console.WriteLine($"  - {name} ({path})");
                             }
+
+                            // 记录超上限被丢弃（对象已真实创建，只是不进列表）
+                            var objectsTruncated = GetIntProperty(resultData, "objects_truncated");
+                            if (objectsTruncated > 0)
+                                Console.WriteLine($"  (+{objectsTruncated} more objects created but not listed — tracking cap reached)");
                         }
                     }
 

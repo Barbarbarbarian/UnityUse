@@ -64,12 +64,13 @@ Examples:
             var response = await connection.SendCommandAsync("play_mode", parameters);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return false;
             }
 
             try
             {
+                if (EmitRawJsonIfEnabled(response)) return true;
                 if (ProcessResponse(response)) return false;
 
                 using var doc = JsonDocument.Parse(response);
@@ -98,7 +99,8 @@ Examples:
     {
         var expectPlaying = targetMode == "play";
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        Console.WriteLine($"Waiting for play mode = {targetMode} (timeout {timeoutSec}s)...");
+        // 轮询进度是闲聊信息：走 stderr，stdout 只保留命令数据
+        Console.Error.WriteLine($"Waiting for play mode = {targetMode} (timeout {timeoutSec}s)...");
         while (sw.Elapsed.TotalSeconds < timeoutSec)
         {
             await Task.Delay(1000);
@@ -118,13 +120,13 @@ Examples:
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: exception {ex.GetType().Name}: {ex.Message}");
+                Console.Error.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: exception {ex.GetType().Name}: {ex.Message}");
                 continue;
             }
 
             if (!connectResult.Success || pingResponse == null)
             {
-                Console.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: connect={connectResult.Success} (reloading?)");
+                Console.Error.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: connect={connectResult.Success} (reloading?)");
                 continue;
             }
 
@@ -135,26 +137,26 @@ Examples:
                     pingResult.TryGetProperty("is_playing", out var playingElem))
                 {
                     var isPlaying = playingElem.ValueKind == JsonValueKind.True;
-                    Console.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: is_playing={isPlaying} (expect {expectPlaying})");
+                    Console.Error.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: is_playing={isPlaying} (expect {expectPlaying})");
                     if (isPlaying == expectPlaying)
                     {
-                        Console.WriteLine($"Play mode is now: {targetMode} (took {sw.Elapsed.TotalSeconds:F1}s)");
+                        Console.Error.WriteLine($"Play mode is now: {targetMode} (took {sw.Elapsed.TotalSeconds:F1}s)");
                         return;
                     }
                 }
                 else
                 {
-                    Console.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: ping response missing is_playing");
+                    Console.Error.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: ping response missing is_playing");
                 }
             }
             catch
             {
-                Console.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: ping parse failed");
+                Console.Error.WriteLine($"  poll {sw.Elapsed.TotalSeconds:F0}s: ping parse failed");
             }
         }
 
         WriteError($"Timeout after {timeoutSec}s waiting for play mode = {targetMode}. " +
-                   "Check get_logs for details.");
+                   "Check get_logs for details.", "timeout");
         Environment.Exit(1);
     }
 }

@@ -44,7 +44,7 @@ Examples:
             var response = await connection.SendCommandAsync("list_addons", new { query });
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
             PrintAddons(response);
@@ -53,6 +53,7 @@ Examples:
 
     private static void PrintAddons(string jsonStr)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
         if (ProcessResponse(jsonStr)) return;
 
         try

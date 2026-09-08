@@ -37,10 +37,10 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("获取 GameObject 的详细信息。参数 scene_path 为场景物体路径（如 'Main Camera'；支持 scene: 限定地址，如 'scene:DontDestroyOnLoad/Enviro 3' 寻址播放态常驻对象），instance_id 为 Unity InstanceId，asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。优先级：asset_path > instance_id > scene_path。include_prefab_info 为是否填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，默认 false）。include_prefab_overrides 为是否展开 prefab override 详情与摘要计数（added/removed components、added gameobjects、object overrides 列表，依赖 include_prefab_info=true，仅 Editor，默认 false）。")]
-    public async Task<string> GetObject(string? scenePath = null, int? instanceId = null, string? assetPath = null, bool includePrefabInfo = false, bool includePrefabOverrides = false)
+    [McpServerTool, Description("获取 GameObject 的详细信息。参数 scene_path 为场景物体路径（如 'Main Camera'；支持 scene: 限定地址，如 'scene:DontDestroyOnLoad/Enviro 3' 寻址播放态常驻对象），instance_id 为 Unity InstanceId，asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。优先级：asset_path > instance_id > scene_path。include_prefab_info 为是否填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，默认 false）。include_prefab_overrides 为是否展开 prefab override 详情与摘要计数（added/removed components、added gameobjects、object overrides 列表，依赖 include_prefab_info=true，仅 Editor，默认 false）。children 为是否附带子物体导航摘要 children_summary（total/truncated/items：一页子物体 stub，含 id/name/active/childCount/components，items 上限 100，超限 truncated=true 且回传真实 total；默认 false，此时仅 childCount + children_truncated）。")]
+    public async Task<string> GetObject(string? scenePath = null, int? instanceId = null, string? assetPath = null, bool includePrefabInfo = false, bool includePrefabOverrides = false, bool children = false)
     {
-        Logger.Debug($"GetObject called, scenePath={scenePath}, instanceId={instanceId}, assetPath={assetPath}, includePrefabInfo={includePrefabInfo}, includePrefabOverrides={includePrefabOverrides}");
+        Logger.Debug($"GetObject called, scenePath={scenePath}, instanceId={instanceId}, assetPath={assetPath}, includePrefabInfo={includePrefabInfo}, includePrefabOverrides={includePrefabOverrides}, children={children}");
 
         if (string.IsNullOrEmpty(scenePath) && !instanceId.HasValue && string.IsNullOrEmpty(assetPath))
         {
@@ -55,7 +55,8 @@ public class SceneTools : StatelessToolBase
                 InstanceId = instanceId,
                 AssetPath = assetPath,
                 IncludePrefabInfo = includePrefabInfo,
-                IncludePrefabOverrides = includePrefabOverrides
+                IncludePrefabOverrides = includePrefabOverrides,
+                Children = children
             };
 
             var response = await connection.SendCommandAsync("get_object", parameters);

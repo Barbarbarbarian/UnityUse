@@ -1,3 +1,4 @@
+using UnityUse.Cli.CliFramework;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
@@ -34,6 +35,20 @@ Examples:
     {
         using var connection = new ConnectionManager();
         var pipes = connection.ScanPipes(query).ToList();
+
+        // JSON 模式：结构化实例列表（空数组 = 没有实例，不是错误）
+        if (CliOptions.JsonMode)
+        {
+            WriteJson(pipes.Select(p => new
+            {
+                name = p.Name,
+                project = p.ProjectName,
+                is_remote = p.IsRemote,
+                host = p.Host,
+                port = p.Port
+            }).ToList());
+            return Task.CompletedTask;
+        }
 
         if (pipes.Count == 0)
         {

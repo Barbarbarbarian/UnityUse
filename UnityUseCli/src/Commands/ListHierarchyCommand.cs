@@ -100,7 +100,7 @@ Examples:
             var response = await connection.SendCommandAsync("list_hierarchy", parameters);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
@@ -110,6 +110,7 @@ Examples:
 
     private static void PrintHierarchy(string jsonStr, bool showId, bool scriptsOnly, bool isAssetQuery, bool includePrefabInfo)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
         if (ProcessResponse(jsonStr)) return;
 
         try
@@ -246,8 +247,13 @@ Examples:
             }
             else
             {
-                // Children not included (depth limit), show count placeholder
-                Console.WriteLine($"{childPrefix}└── ({childCount} children)");
+                // Children not included (depth limit or filtered out)
+                var depthLimited = obj.TryGetProperty("children_truncated", out var truncProp)
+                                   && truncProp.ValueKind == JsonValueKind.True;
+                var note = depthLimited
+                    ? ", depth-limited — increase --depth to expand"
+                    : ", filtered out by --include-inactive/--scripts-only";
+                Console.WriteLine($"{childPrefix}└── ({childCount} children{note})");
             }
         }
     }

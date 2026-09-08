@@ -90,7 +90,7 @@ Examples:
             var response = await connection.SendCommandAsync("get_logs", parameters);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
@@ -100,6 +100,8 @@ Examples:
 
     private static void PrintLogs(string jsonStr)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
+
         // Check for error response
         if (CheckAndWriteError(jsonStr))
         {
@@ -118,7 +120,21 @@ Examples:
                     logs.ValueKind == JsonValueKind.Array)
                 {
                     var logList = logs.EnumerateArray().ToList();
-                    Console.WriteLine($"Logs ({logList.Count} entries):");
+
+                    // 截断可见性：total_matches 是缓冲区内满足全部过滤条件的总数，
+                    // truncated=true 说明还有匹配未返回（缩小 --since/--filter 或接受现状）
+                    var totalMatches = GetIntProperty(result, "total_matches");
+                    var truncated = GetBoolProperty(result, "truncated");
+                    var header = truncated
+                        ? $"Logs ({logList.Count} of {totalMatches} matching entries — buffer has more; narrow with --since/--filter):"
+                        : $"Logs ({logList.Count} entries):";
+
+                    // 请求的 count 超过单次上限 500 时提醒（返回被静默削减，别按 2000 重试）
+                    var requestedCount = GetIntProperty(result, "requested_count");
+                    if (requestedCount > 500)
+                        header += $" [requested {requestedCount}, count is capped at 500 per call]";
+
+                    Console.WriteLine(header);
                     Console.WriteLine();
 
                     foreach (var log in logList)

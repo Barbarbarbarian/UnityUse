@@ -35,6 +35,7 @@ namespace UnityUse.Editor.Commands {
 		/// </summary>
 		public static GetLogsResult GetLogs(string? parametersJson) {
 			var count = 50;
+			var requestedCount = 50;
 			var level = "all";
 			string? since = null;
 			string? filter = null;
@@ -44,7 +45,11 @@ namespace UnityUse.Editor.Commands {
 				try {
 					var parsed = JsonConvert.DeserializeObject<GetLogsParams>(parametersJson!);
 					if (parsed != null) {
-						if (parsed.count > 0) count = Math.Min(parsed.count, 500);
+						if (parsed.count > 0) {
+							requestedCount = parsed.count;
+							// 钳制上限 500：requested_count 回显原始请求，让调用方能看出返回被削减
+							count = Math.Min(parsed.count, 500);
+						}
 						if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
 						if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
 						if (!string.IsNullOrEmpty(parsed.filter)) filter = parsed.filter;
@@ -80,9 +85,12 @@ namespace UnityUse.Editor.Commands {
 			var result = new GetLogsResult { success = true };
 
 			try {
-				// 获取缓存的日志（从最新到最旧遍历，取最近 N 条匹配的日志）
+				// 获取缓存的日志（从最新到最旧遍历）。匹配计数扫满整个缓冲区：
+				// total_matches 让"返回 N 条"和"缓冲区里共有 M 条匹配"可区分（截断可见），
+				// 缓冲区上限 1000 条，多扫一遍的代价可忽略
 				lock (_lock) {
 					var logs = new List<LogEntry>();
+					var totalMatches = 0;
 
 					for (var i = _logHistory.Count - 1; i >= 0; i--) {
 						var entry = _logHistory[i];
@@ -113,9 +121,8 @@ namespace UnityUse.Editor.Commands {
 							continue;
 						}
 
-						logs.Add(entry);
-
-						if (logs.Count >= count) break;
+						totalMatches++;
+						if (logs.Count < count) logs.Add(entry);
 					}
 
 					// 恢复为时间升序（最旧到最新）
@@ -123,6 +130,9 @@ namespace UnityUse.Editor.Commands {
 
 					result.logs = logs;
 					result.count = logs.Count;
+					result.requested_count = requestedCount;
+					result.total_matches = totalMatches;
+					result.truncated = totalMatches > logs.Count;
 				}
 			}
 			catch (Exception ex) {
@@ -187,6 +197,12 @@ namespace UnityUse.Editor.Commands {
 			public bool success;
 			public List<LogEntry> logs = new();
 			public int count;
+			/// <summary>调用方请求的条数（钳制前；单次上限 500，超出部分静默削减——此字段让削减可见）。</summary>
+			public int requested_count;
+			/// <summary>缓冲区内满足全部过滤条件的日志总数（可能大于返回条数）。</summary>
+			public int total_matches;
+			/// <summary>true = 缓冲区里还有更多匹配未返回（total_matches > count）。</summary>
+			public bool truncated;
 			public string? error;
 		}
 

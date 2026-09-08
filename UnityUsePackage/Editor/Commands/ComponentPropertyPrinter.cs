@@ -4,6 +4,7 @@ using System.Text;
 using UnityEngine;
 using UnityEditor;
 using UnityUse.Editor;
+using UnityUse.Runtime.Models;
 using UnityUse.Runtime.Utils;
 
 namespace UnityUse.Editor.Commands
@@ -57,6 +58,173 @@ namespace UnityUse.Editor.Commands
                     break;
             }
         }
+
+        #region 结构化属性条目（--json 契约：key/value/display）
+
+        /// <summary>结构化 value 中数组元素的数量上限（与文本展示的 5 个预览不同，
+        /// 这里给脚本断言用的完整度更高；超出部分 display 侧仍有 ... (N) 标记）。</summary>
+        private const int MaxArrayValueElements = 50;
+
+        /// <summary>value 侧字符串的裸值长度上限（防止超长字符串撑爆响应；display 侧沿用 MaxStringLength）。</summary>
+        private const int MaxRawStringLength = 500;
+
+        /// <summary>
+        /// 遍历组件序列化字段，产出结构化条目（key=字段名，value=裸值，display=装饰文本）。
+        /// 与 GetObjectSerializedProperties 同一套遍历/跳过/截断规则；文本路径保持独立实现，
+        /// 两者永远 byte-identical 于改动前的文本输出（文本模式零回归）。
+        /// </summary>
+        public static List<PropertyEntry> GetComponentPropertyEntries(Component component)
+        {
+            var entries = new List<PropertyEntry>();
+            if (component == null) return entries;
+
+            try
+            {
+                using var serializedObject = new SerializedObject(component);
+                var property = serializedObject.GetIterator();
+                var total = 0;
+                var shown = 0;
+
+                if (property.NextVisible(true))
+                {
+                    do
+                    {
+                        if (ShouldSkipProperty(property)) continue;
+
+                        total++;
+                        if (shown >= MaxProperties) continue;
+
+                        entries.Add(new PropertyEntry
+                        {
+                            key = property.name,
+                            value = GetSerializedPropertyRawValue(property, 0),
+                            display = GetSerializedPropertyValue(property, 0)
+                        });
+                        shown++;
+                    }
+                    while (property.NextVisible(false));
+                }
+
+                if (total > shown)
+                    entries.Add(new PropertyEntry { key = "_truncated", value = total - shown, display = $"+{total - shown} more fields" });
+            }
+            catch
+            {
+                // 序列化遍历失败（非常规组件）：返回已收集的部分
+            }
+
+            // 补充信息（Transform/RectTransform 的 rotation_euler 等）作为条目追加，
+            // 与文本模式 "── rotation_euler: ..." 行对应
+            switch (component)
+            {
+                case RectTransform rt:
+                    entries.Add(new PropertyEntry
+                    {
+                        key = "rotation_euler",
+                        value = new List<object> { (double)rt.rotation.eulerAngles.x, (double)rt.rotation.eulerAngles.y, (double)rt.rotation.eulerAngles.z },
+                        display = Vector3ToString(rt.rotation.eulerAngles)
+                    });
+                    entries.Add(new PropertyEntry { key = "layout_source", value = null, display = LayoutSourceAnalyzer.Analyze(rt) });
+                    break;
+                case Transform t:
+                    entries.Add(new PropertyEntry
+                    {
+                        key = "rotation_euler",
+                        value = new List<object> { (double)t.rotation.eulerAngles.x, (double)t.rotation.eulerAngles.y, (double)t.rotation.eulerAngles.z },
+                        display = Vector3ToString(t.rotation.eulerAngles)
+                    });
+                    break;
+            }
+
+            return entries;
+        }
+
+        /// <summary>
+        /// 提取序列化属性的裸值（无装饰、无引号）：标量直接返回原生类型，
+        /// 数组返回元素裸值列表（上限 MaxArrayValueElements），对象引用返回 InstanceId，
+        /// 无法忠实表达的类型返回 null（display 侧有完整信息）。
+        /// </summary>
+        private static object? GetSerializedPropertyRawValue(SerializedProperty property, int depth)
+        {
+            if (depth > MaxDepth)
+                return null;
+
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.Integer:
+                case SerializedPropertyType.LayerMask:
+                    return property.longValue;
+
+                case SerializedPropertyType.Boolean:
+                    return property.boolValue;
+
+                case SerializedPropertyType.Float:
+                    return (double)property.floatValue;
+
+                case SerializedPropertyType.String:
+                    var str = property.stringValue;
+                    return str.Length > MaxRawStringLength ? str.Substring(0, MaxRawStringLength) : str;
+
+                case SerializedPropertyType.Color:
+                    var c = property.colorValue;
+                    return new List<object> { (double)c.r, (double)c.g, (double)c.b, (double)c.a };
+
+                case SerializedPropertyType.ObjectReference:
+                    return property.objectReferenceValue == null ? null : property.objectReferenceValue.GetInstanceID();
+
+                case SerializedPropertyType.Enum:
+                    // intValue 是枚举底层值；display 侧是枚举名
+                    return property.intValue;
+
+                case SerializedPropertyType.Vector2:
+                    var v2 = property.vector2Value;
+                    return new List<object> { (double)v2.x, (double)v2.y };
+
+                case SerializedPropertyType.Vector3:
+                    var v3 = property.vector3Value;
+                    return new List<object> { (double)v3.x, (double)v3.y, (double)v3.z };
+
+                case SerializedPropertyType.Vector4:
+                    var v4 = property.vector4Value;
+                    return new List<object> { (double)v4.x, (double)v4.y, (double)v4.z, (double)v4.w };
+
+                case SerializedPropertyType.Quaternion:
+                    var q = property.quaternionValue;
+                    return new List<object> { (double)q.x, (double)q.y, (double)q.z, (double)q.w };
+
+                case SerializedPropertyType.Rect:
+                    var r = property.rectValue;
+                    return new List<object> { (double)r.x, (double)r.y, (double)r.width, (double)r.height };
+
+                case SerializedPropertyType.Vector2Int:
+                    var v2i = property.vector2IntValue;
+                    return new List<object> { v2i.x, v2i.y };
+
+                case SerializedPropertyType.Vector3Int:
+                    var v3i = property.vector3IntValue;
+                    return new List<object> { v3i.x, v3i.y, v3i.z };
+
+                case SerializedPropertyType.ArraySize:
+                    return property.intValue;
+
+                case SerializedPropertyType.Generic:
+                    if (property.isArray)
+                    {
+                        var size = property.arraySize;
+                        var list = new List<object>(Math.Min(size, MaxArrayValueElements));
+                        var read = System.Math.Min(size, MaxArrayValueElements);
+                        for (var i = 0; i < read; i++)
+                            list.Add(GetSerializedPropertyRawValue(property.GetArrayElementAtIndex(i), depth + 1));
+                        return list;
+                    }
+                    return null;
+
+                default:
+                    return null;
+            }
+        }
+
+        #endregion
 
         #region 辅助方法
 

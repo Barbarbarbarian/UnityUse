@@ -38,12 +38,13 @@ to precisely scope the logs produced by this refresh (compilation errors, etc.).
             var response = await connection.SendCommandAsync("refresh_assets", null);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
             try
             {
+                if (EmitRawJsonIfEnabled(response)) return;
                 if (ProcessResponse(response)) return;
 
                 using var doc = JsonDocument.Parse(response);

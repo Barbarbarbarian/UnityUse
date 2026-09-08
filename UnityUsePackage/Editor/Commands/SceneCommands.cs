@@ -177,9 +177,10 @@ namespace UnityUse.Editor.Commands
             // 优先级：asset_path > instance_id > scene_path
             var includePrefabInfo = parsed.include_prefab_info;
             var includePrefabOverrides = parsed.include_prefab_overrides;
+            var includeChildren = parsed.children;
 
             if (!string.IsNullOrEmpty(parsed!.asset_path))
-                return GetObjectByAssetPath(parsed.asset_path!, includePrefabInfo, includePrefabOverrides);
+                return GetObjectByAssetPath(parsed.asset_path!, includePrefabInfo, includePrefabOverrides, includeChildren);
 
             if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
             {
@@ -188,7 +189,7 @@ namespace UnityUse.Editor.Commands
                     throw new Exception($"Object not found with instance_id: {parsed.instance_id.Value}");
                 if (obj is not GameObject go)
                     throw new Exception($"Not a GameObject: {obj.GetType().Name}");
-                return GetObjectDetail(go, includePrefabInfo, includePrefabOverrides);
+                return GetObjectDetail(go, includePrefabInfo, includePrefabOverrides, includeChildren);
             }
 
             if (!string.IsNullOrEmpty(parsed.scene_path))
@@ -196,7 +197,7 @@ namespace UnityUse.Editor.Commands
                 var obj = ScenePathUtil.GetGameObject(parsed.scene_path);
                 if (obj == null)
                     throw new Exception($"Object not found at path: {parsed.scene_path}");
-                return GetObjectDetail(obj, includePrefabInfo, includePrefabOverrides);
+                return GetObjectDetail(obj, includePrefabInfo, includePrefabOverrides, includeChildren);
             }
 
             throw new Exception("scene_path, instance_id, or asset_path is required");
@@ -205,7 +206,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 通过资产路径加载资产并返回详情（支持 Prefab 和 ScriptableObject）
         /// </summary>
-        private static AssetInfo GetObjectByAssetPath(string assetPath, bool includePrefabInfo, bool includePrefabOverrides)
+        private static AssetInfo GetObjectByAssetPath(string assetPath, bool includePrefabInfo, bool includePrefabOverrides, bool includeChildren = false)
         {
             var asset = AssetDatabase.LoadMainAssetAtPath(assetPath);
             if (asset == null)
@@ -213,7 +214,7 @@ namespace UnityUse.Editor.Commands
 
             if (asset is GameObject go)
             {
-                var info = GetObjectDetail(go, includePrefabInfo, includePrefabOverrides);
+                var info = GetObjectDetail(go, includePrefabInfo, includePrefabOverrides, includeChildren);
                 info.asset_path = assetPath;
                 info.asset_guid = AssetDatabase.AssetPathToGUID(assetPath);
                 info.asset_type = "prefab";
@@ -350,7 +351,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 获取物体的详细信息（包含组件属性）
         /// </summary>
-        private static GameObjectInfo GetObjectDetail(GameObject obj, bool includePrefabInfo = false, bool includePrefabOverrides = false)
+        private static GameObjectInfo GetObjectDetail(GameObject obj, bool includePrefabInfo = false, bool includePrefabOverrides = false, bool includeChildren = false)
         {
             var info = new GameObjectInfo
             {
@@ -364,6 +365,14 @@ namespace UnityUse.Editor.Commands
                 tag = obj.tag,
                 layer = GameObjectInfo.FormatLayer(obj.layer)
             };
+
+            // get_object 按设计不返回子树；childCount>0 时置位，与 list_hierarchy 的 depth 截断
+            // 共用同一约定（"有子物体但未展开"），消费者不必依赖 children 缺席的隐式推断。
+            // children=true 时改为填充 children_summary 导航摘要，此时不再置截断标记
+            if (includeChildren && obj.transform.childCount > 0)
+                FillChildrenSummary(info, obj);
+            else
+                info.children_truncated = obj.transform.childCount > 0;
 
             foreach (var comp in obj.GetComponents<Component>())
             {
@@ -390,7 +399,8 @@ namespace UnityUse.Editor.Commands
                 {
                     type = typeName,
                     enabled = enabled,
-                    properties = properties ?? string.Empty
+                    properties = properties ?? string.Empty,
+                    property_entries = ComponentPropertyPrinter.GetComponentPropertyEntries(comp)
                 });
             }
 
@@ -401,6 +411,40 @@ namespace UnityUse.Editor.Commands
             }
 
             return info;
+        }
+
+        /// <summary>children 摘要的 items 上限——超限置 truncated 并保留真实 total。</summary>
+        private const int MaxChildStubs = 100;
+
+        /// <summary>
+        /// 填充子物体导航摘要（get_object children=true）：一页 stub（id/name/active/childCount/components），
+        /// 让调用方一次拿到下钻句柄，不必对每个子物体再发一次查询。
+        /// </summary>
+        private static void FillChildrenSummary(GameObjectInfo info, GameObject obj)
+        {
+            var summary = new ChildrenSummary { total = obj.transform.childCount };
+            foreach (Transform child in obj.transform)
+            {
+                if (summary.items.Count >= MaxChildStubs)
+                {
+                    summary.truncated = true;
+                    break;
+                }
+
+                var childGo = child.gameObject;
+                summary.items.Add(new ChildObjectStub
+                {
+                    id = childGo.GetInstanceID(),
+                    name = childGo.name,
+                    active = childGo.activeInHierarchy,
+                    childCount = child.childCount,
+                    components = childGo.GetComponents<Component>()
+                        .Where(c => c != null)
+                        .Select(c => c.GetType().Name)
+                        .ToList()
+                });
+            }
+            info.children_summary = summary;
         }
 
         /// <summary>
@@ -794,6 +838,8 @@ namespace UnityUse.Editor.Commands
         public string? asset_path = null;
         public bool include_prefab_info = false;
         public bool include_prefab_overrides = false;
+        /// <summary>附带子物体导航摘要（children_summary：total/truncated/items，items 上限 100）。默认 false。</summary>
+        public bool children = false;
     }
 
     [Serializable]

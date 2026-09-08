@@ -143,6 +143,7 @@
                     }
                 }
                 OnOutput?.Invoke("\nType 'help <command>' for details");
+                OnOutput?.Invoke(GlobalOptionsHelp);
             }
             else if (_commands.TryGetValue(parameters[0], out Command? cmd))
             {
@@ -163,6 +164,19 @@
                 OnOutput?.Invoke($"No help available for '{parameters[0]}'");
             }
         }
+
+        /// <summary>
+        /// 全局 --json 选项说明（help / --help 共用）。与 UnityCommandBase.EmitRawJsonIfEnabled
+        /// 的实际契约保持一致——改动输出契约时同步更新这里。
+        /// </summary>
+        private const string GlobalOptionsHelp =
+            "\nGlobal option --json (or --format=json, or env UNITYUSE_JSON=1), usable with ANY command:\n" +
+            "  stdout is always a single JSON document. Success -> {\"id\",\"success\":true,\"result\",...}, exit 0.\n" +
+            "  Any failure (Unity handler error, business error, connection, protocol limit) ->\n" +
+            "  {\"id\",\"success\":false,\"error\":{\"message\",\"type\"},\"_reminder\"}, exit 1. type is one of\n" +
+            "  unity|connection|cli|protocol|timeout. Local failures (connection/usage) print the envelope\n" +
+            "  on stderr and leave stdout empty. get_object --json additionally maps componentDetails[].\n" +
+            "  properties to the structured [{key,value,display}] array and renames children_summary to children.";
 
         private void RunBatchFile(string filePath)
         {

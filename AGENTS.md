@@ -39,6 +39,13 @@ cd UnityUseCli && dotnet run -- scan
 # Notes: `pair` takes the FULL pipe name (e.g. `UnityUse.exe pair unity_use_myproject`);
 # `execute_script` does not echo return_value — Debug.Log it and read via `get_logs --filter`.
 # Connection config: .unityuse/connection in the current working directory (TCP or pipe).
+# Global `--json` (or env UNITYUSE_JSON=1) on ANY command: Unity JSON response on stdout.
+# Contract: success -> {"id","success":true,"result",...} (exit 0); ANY failure (Unity handler
+# exception, business error like invalid regex, connection failure, protocol limit) ->
+# {"id","success":false,"error":{"message","type"},"_reminder",...original fields like result}
+# (exit 1). type: unity|connection|cli|protocol|timeout. Errors go to stderr; stdout stays a
+# single parseable JSON document. get_object --json additionally transforms componentDetails[].properties
+# into the structured [{key,value,display}] array and renames children_summary -> children.
 
 # Run package tests HEADLESS (no GUI, no connected editor; run before pushing executor/grammar changes):
 pwsh tools/headless-tests/run-tests.ps1

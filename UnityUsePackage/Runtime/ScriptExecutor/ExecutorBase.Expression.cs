@@ -1103,7 +1103,7 @@ namespace UnityUse.ScriptExecutor
                     var go = args.Length > 0 && args[0] is string name
                         ? new GameObject(name)
                         : new GameObject();
-                    _context.Result.objects.Add(new ScriptObjectInfo
+                    _context.AddObject(new ScriptObjectInfo
                     {
                         name = go.name,
                         path = GetGameObjectPath(go),
@@ -1147,7 +1147,7 @@ namespace UnityUse.ScriptExecutor
 
             if (obj is GameObject createdGo)
             {
-                _context.Result.objects.Add(new ScriptObjectInfo
+                _context.AddObject(new ScriptObjectInfo
                 {
                     name = createdGo.name,
                     path = GetGameObjectPath(createdGo),

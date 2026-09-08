@@ -90,7 +90,7 @@ Examples:
             var response = await connection.SendCommandAsync("profile_analyze", parameters);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
@@ -100,6 +100,8 @@ Examples:
 
     private static void PrintAnalysis(string jsonStr)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
+
         if (CheckAndWriteError(jsonStr))
         {
             return;

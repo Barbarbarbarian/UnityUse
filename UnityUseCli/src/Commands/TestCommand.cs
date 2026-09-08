@@ -65,7 +65,7 @@ Full qualified names (full_name) can be used directly with run_tests --fixture o
             var response = await connection.SendCommandAsync("scan_test", parameters);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
@@ -75,6 +75,7 @@ Full qualified names (full_name) can be used directly with run_tests --fixture o
 
     private static void PrintScanTestsResult(string jsonStr)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
         if (CheckAndWriteError(jsonStr)) return;
 
         try
@@ -176,7 +177,7 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
             var response = await connection.SendCommandAsync("run_tests", parameters);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
@@ -186,6 +187,7 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
 
     private static void PrintRunTestsResult(string jsonStr)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
         if (CheckAndWriteError(jsonStr)) return;
 
         try

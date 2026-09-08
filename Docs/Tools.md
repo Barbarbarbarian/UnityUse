@@ -165,11 +165,17 @@ pair(pipe_name: "unity_use_myproject")
       "name": "Canvas",
       "path": "/Canvas",
       "active": true,
-      "child_count": 3
+      "child_count": 3,
+      "children_truncated": true
     }
   ]
 }
 ```
+
+**层级截断约定**（`children` 字段按条件序列化，未展开时不输出）：
+
+- 节点带 `children_truncated: true`：有子物体但未随本次响应展开（`depth` 截断）。`child_count` 始终是真实子物体数，加大 `depth` 重新调用即可展开。
+- `child_count > 0` 但无 `children_truncated` 且 `children` 缺席/条数少于 `child_count`：子物体被 `include_inactive` / `scripts_only` 过滤掉了，加深 `depth` 不会出现更多。
 
 #### 错误
 
@@ -226,6 +232,7 @@ list_hierarchy(include_prefab_info: true)
 | `asset_path` | string | 否 | Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'） |
 | `include_prefab_info` | bool | 否 | 是否填充 prefab 实例信息。默认为 false。启用后返回 `is_prefab_instance`/`prefab_asset_path`/`prefab_asset_type`（Regular/Variant/Model）/`prefab_instance_status`（Connected/Disconnected）/`nearest_prefab_instance_root`/`outermost_prefab_instance_root`（两者不同则处于嵌套 prefab 内层）。**仅 Editor（含 Play Mode）支持** |
 | `include_prefab_overrides` | bool | 否 | 是否展开 prefab override 详情。默认为 false。隐含 `include_prefab_info=true`。返回 override 摘要计数（`has_overrides`/`added_component_count`/`removed_component_count`/`added_gameobject_count`/`object_override_count`）+ `override_scope_root`（override 归属的最外层实例根）+ 详情列表（`prefab_overrides`/`prefab_added_components`/`prefab_removed_components`/`prefab_added_gameobjects`）。**仅 Editor 支持** |
+| `children` | bool | 否 | 是否附带子物体导航摘要 `children_summary`：`{"total": N, "truncated": bool, "items": [{id, name, active, childCount, components}]}`。items 为一页 stub（`id` 是 InstanceId，可直接 `get_object --id=` 下钻），上限 100，超限 `truncated=true` 且回传真实 `total`。默认 false（仅 `childCount` + `children_truncated`）。**CLI `--json` 模式下该字段重命名为 `children`** |
 
 #### 路径地址语法（所有接受场景路径的参数通用）
 
@@ -272,6 +279,10 @@ list_hierarchy(include_prefab_info: true)
   ]
 }
 ```
+
+> **子树约定**：`get_object` 按设计不返回子物体层级。`child_count > 0` 时响应带 `children_truncated: true`（与 `list_hierarchy` 的 depth 截断共用该约定），用 `list_hierarchy(path, depth)` 或 `children: true` 下钻。
+>
+> **结构化属性条目**（仅 Editor）：每个 `component_details[]` 条目附带 `property_entries: [{key, value, display}]`——`key` 为序列化字段名，`value` 为裸值（int/float/bool/string；数组为元素裸值数组，上限 50；对象引用为 InstanceId；无法忠实表达的类型为 `null`），`display` 为人类可读装饰文本（含层名/截断标记）。字段数超 50 时追加 `{"key": "_truncated", "value": 剩余数}` 元条目。CLI `--json` 模式下 `properties` 字段直接替换为该数组。
 
 **Prefab**（额外包含资产元数据）：
 
@@ -581,9 +592,11 @@ capture_screenshot(view: "game", output_path: "./Screenshots/game.png")
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `count` | int | 否 | 返回的最大日志数量。默认为 50 |
+| `count` | int | 否 | 返回的最大日志数量。默认为 50，**单次上限 500**（超出按 500 执行，`requested_count` 回显原始请求） |
 | `level` | string | 否 | 日志级别过滤：`all`/`error`/`warning`/`log`。默认为 `all` |
 | `filter` | string | 否 | 正则表达式，匹配日志消息内容。大小写不敏感 |
+| `exclude` | string | 否 | 正则表达式，排除匹配的日志（用于压制每帧重复噪声） |
+| `since` | string | 否 | ISO 8601 时间戳，只返回此时间之后的日志（配合 `refresh_assets` 返回的 timestamp 使用） |
 
 #### 返回
 
@@ -598,11 +611,20 @@ capture_screenshot(view: "game", output_path: "./Screenshots/game.png")
       "stack_trace": "at UnityEngine.Material..."
     }
   ],
-  "count": 1
+  "count": 1,
+  "requested_count": 50,
+  "total_matches": 1,
+  "truncated": false
 }
 ```
 
 > **注意**：Error 和 Exception 级别的日志会包含 `stack_trace` 字段。
+
+**截断字段**：
+
+- `total_matches`：缓冲区内满足全部过滤条件的日志总数（环形缓冲上限 1000 条，更早的已被物理丢弃）。
+- `truncated`：`true` 表示缓冲区里还有更多匹配未返回（`total_matches > count`），缩小 `since`/`filter`/`level` 范围可聚焦。
+- `requested_count`：调用方请求的条数（钳制前）。与 `count` 不一致说明请求超过了单次上限 500。
 
 #### 示例
 
@@ -1039,6 +1061,8 @@ var names = ["RedCube", "BlueCube", "YellowCube"];
   "script_path": "Scripts/create_objects.mcp"
 }
 ```
+
+> **捕获上限**：`output`（`log`/`print`/`dump` 输出）最多捕获 **500 行且累计 64KB**，`objects`（创建对象记录）最多 **200 条**——防止超大响应撞协议 256KB 上限导致整个命令失败。超限部分被丢弃且不影响脚本执行，分别通过 `output_truncated`/`objects_truncated` 字段（仅截断时出现）回显被丢弃的数量。
 
 #### 错误
 

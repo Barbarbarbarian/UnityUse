@@ -128,6 +128,12 @@ namespace UnityUse.Runtime.Utils
                 }
                 if (children.Count > 0) info.children = children;
             }
+            else if (obj.transform.childCount > 0)
+            {
+                // depth 用尽但确有子物体：显式标记截断。不标记时"children 缺席但 childCount > 0"
+                // 只可能来自 include_inactive / scripts_only 过滤——消费者据此区分两种成因
+                info.children_truncated = true;
+            }
 
             // scriptsOnly 剪枝：无脚本且无子物体则返回 null
             if (scriptsOnly && info.components.Count == 0 && (info.children == null || info.children.Count == 0))

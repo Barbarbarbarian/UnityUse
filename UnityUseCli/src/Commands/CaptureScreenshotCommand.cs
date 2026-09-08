@@ -87,7 +87,7 @@ Examples:
             var response = await connection.SendCommandAsync("capture_screenshot", parameters, ConnectionManager.ScreenshotTimeoutMs);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
@@ -97,6 +97,7 @@ Examples:
 
     private static void PrintScreenshotResult(string jsonStr, bool isRemote)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
         if (ProcessResponse(jsonStr)) return;
 
         try

@@ -92,12 +92,13 @@ Examples:
             var response = await connection.SendCommandAsync("click_ui", parameters);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
             try
             {
+                if (EmitRawJsonIfEnabled(response)) return;
                 if (ProcessResponse(response)) return;
 
                 using var doc = JsonDocument.Parse(response);
@@ -110,7 +111,7 @@ Examples:
                 var success = GetBoolProperty(result, "success");
                 if (!success)
                 {
-                    WriteError(GetStringProperty(result, "error") ?? "click failed");
+                    WriteError(GetStringProperty(result, "error") ?? "click failed", "unity");
                     Environment.Exit(1);
                     return;
                 }

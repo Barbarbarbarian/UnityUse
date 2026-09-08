@@ -35,6 +35,11 @@ public class GetObjectParameters
     /// 依赖 include_prefab_info=true。仅 Editor。默认 false。
     /// </summary>
     public bool IncludePrefabOverrides { get; set; } = false;
+    /// <summary>
+    /// 是否附带子物体导航摘要（children_summary：total/truncated/items，items 为一页 stub，
+    /// 上限 100）。替代"childCount>0 但无子物体信息"的下钻盲区。默认 false。
+    /// </summary>
+    public bool Children { get; set; } = false;
 }
 
 /// <summary>

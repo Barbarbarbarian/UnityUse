@@ -49,6 +49,38 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public ScriptResultData Result { get; } = new ScriptResultData();
 
+        /// <summary>已捕获输出行的累计字符数（预算记账，不序列化）。</summary>
+        private int _outputChars;
+
+        /// <summary>
+        /// 捕获一行脚本输出（log()/print()/dump()）。超过行数或字符预算时丢弃并计数，
+        /// 防止大量/超长输出把响应撑过协议 256KB 上限——那样整个命令会失败而不是降级。
+        /// </summary>
+        public void AddOutput(string line)
+        {
+            if (Result.output.Count >= ScriptResultData.MaxOutputEntries ||
+                _outputChars + line.Length > ScriptResultData.MaxOutputTotalChars)
+            {
+                Result.output_truncated++;
+                return;
+            }
+            Result.output.Add(line);
+            _outputChars += line.Length;
+        }
+
+        /// <summary>
+        /// 记录一个脚本创建的对象。超过条目上限时丢弃并计数（对象已真实创建，只是不进列表）。
+        /// </summary>
+        public void AddObject(ScriptObjectInfo info)
+        {
+            if (Result.objects.Count >= ScriptResultData.MaxObjectEntries)
+            {
+                Result.objects_truncated++;
+                return;
+            }
+            Result.objects.Add(info);
+        }
+
         /// <summary>
         /// 默认导入的命名空间（无需脚本中显式 using）
         /// </summary>

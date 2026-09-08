@@ -1,3 +1,6 @@
+using System.IO;
+using System.Text;
+using System.Text.Encodings.Web;
 using System.Text.Json;
 using UnityUse.Cli.CliFramework;
 using UnityUse.Cli.Services;
@@ -39,7 +42,7 @@ public abstract class UnityCommandBase : Command
             var result = await conn.ConnectTcpAsync(config.Host!, config.Port!.Value);
             if (result.Success) return conn;
 
-            WriteError($"TCP connection failed: {result.Error}");
+            WriteError($"TCP connection failed: {result.Error}", "connection");
             conn.Dispose();
             return null;
         }
@@ -80,7 +83,7 @@ public abstract class UnityCommandBase : Command
                 {
                     WriteError($"Paired Unity instance '{config.Name}' is not available (recompiling after refresh?). " +
                                $"Other instance(s) running: {string.Join(", ", others)}. " +
-                               "Retry in a moment, or run 'pair <pipe_name>' to switch explicitly.");
+                               "Retry in a moment, or run 'pair <pipe_name>' to switch explicitly.", "connection");
                     return null;
                 }
 
@@ -91,7 +94,8 @@ public abstract class UnityCommandBase : Command
                     $"Paired Unity instance '{config.Name}' is not responding. Likely causes:\n" +
                     "  - domain reload in progress (compile / play-mode transition): retry in a few seconds\n" +
                     "  - editor window unfocused and throttled: focus the editor once, then retry\n" +
-                    "  - project closed: verify the editor is open (pairing is kept; use 'pair' to switch)");
+                    "  - project closed: verify the editor is open (pairing is kept; use 'pair' to switch)",
+                    "connection");
                 return null;
             }
         }
@@ -111,7 +115,7 @@ public abstract class UnityCommandBase : Command
                     ConfigManager.SaveConnection($"{availablePipes[0].Host}:{availablePipes[0].Port}");
                     return conn;
                 }
-                WriteError($"Connection failed: {result.Error}");
+                WriteError($"Connection failed: {result.Error}", "connection");
                 conn.Dispose();
                 return null;
             }
@@ -153,7 +157,7 @@ public abstract class UnityCommandBase : Command
 
             if (attempt >= 2 || !pipeStillExists)
             {
-                WriteError($"Connection failed: {result.Error}");
+                WriteError($"Connection failed: {result.Error}", "connection");
                 return null;
             }
 
@@ -172,16 +176,17 @@ public abstract class UnityCommandBase : Command
         var localPipes = pipes.Where(p => !p.IsRemote).ToList();
         if (localPipes.Count == 0)
         {
-            WriteError("No local Unity instances found. Run 'pair' command first.");
+            WriteError("No local Unity instances found. Run 'pair' command first.", "connection");
             return null;
         }
         if (localPipes.Count > 1)
         {
-            WriteError($"Multiple Unity instances found ({pipes.Count}). Run 'pair' command to select one.");
+            WriteError($"Multiple Unity instances found ({pipes.Count}). Run 'pair' command to select one.", "connection");
             return null;
         }
 
-        Console.WriteLine($"Auto-connecting to: {localPipes[0].ProjectName}");
+        // 连接进度提示走 stderr（stdout 只保留命令数据）
+        Console.Error.WriteLine($"Auto-connecting to: {localPipes[0].ProjectName}");
         ConfigManager.SaveConnection(localPipes[0].Name);
         return localPipes[0];
     }
@@ -255,7 +260,7 @@ public abstract class UnityCommandBase : Command
             catch (Exception ex) when (IsTransientPipeError(ex))
             {
                 // 重试后仍失败：按管道存活状态分类提示（模态弹窗 vs 域重载）
-                WriteError(FormatUnresponsiveError(ex));
+                WriteError(FormatUnresponsiveError(ex), "connection");
                 return default;
             }
             finally
@@ -294,7 +299,7 @@ public abstract class UnityCommandBase : Command
             catch (Exception ex) when (IsTransientPipeError(ex))
             {
                 // 重试后仍失败：按管道存活状态分类提示（模态弹窗 vs 域重载）
-                WriteError(FormatUnresponsiveError(ex));
+                WriteError(FormatUnresponsiveError(ex), "connection");
                 Environment.Exit(1);
                 return;
             }
@@ -313,14 +318,15 @@ public abstract class UnityCommandBase : Command
 
     private static void PrintConnectionInfo(ConnectResult result)
     {
+        // 连接上下文是闲聊信息：走 stderr，不混入命令数据（stdout）
         if (!string.IsNullOrEmpty(result.UnityVersion))
-            Console.WriteLine($"Unity version: {result.UnityVersion}");
+            Console.Error.WriteLine($"Unity version: {result.UnityVersion}");
         if (!string.IsNullOrEmpty(result.RenderPipeline))
-            Console.WriteLine($"Render pipeline: {result.RenderPipeline}");
+            Console.Error.WriteLine($"Render pipeline: {result.RenderPipeline}");
         if (!string.IsNullOrEmpty(result.CurrentScene))
-            Console.WriteLine($"Current scene: {result.CurrentScene}");
+            Console.Error.WriteLine($"Current scene: {result.CurrentScene}");
         if (result.IsPlaying)
-            Console.WriteLine("Play mode: Playing");
+            Console.Error.WriteLine("Play mode: Playing");
     }
 
     protected static void WriteJson(object? obj)
@@ -330,11 +336,296 @@ public abstract class UnityCommandBase : Command
         Console.WriteLine(json);
     }
 
-    protected static void WriteError(string message)
+    /// <summary>
+    /// JSON 模式输出管线：Unity 原始响应归一化后输出。三种失败形态统一提升为标准信封——
+    /// 1) 旧式异常包装 {"Error": "..."}（CommandHandler 捕获 handler 异常 / 未知命令 / 响应超限）
+    /// 2) 顶层 success=false（防御：兼容未来/历史的顶层失败形态）
+    /// 3) 业务失败藏在 result 里（result.success=false，或 result 带 error 且无 success 护栏——
+    ///    如 get_logs 的非法 regex、Runtime 端 {error: ...} 匿名返回、execute_script 的 errors[]）
+    /// 失败信封 {"id","success":false,"error":{"message","type"},"_reminder"}，错误细节不再留在顶层
+    /// Error 字段；result 等原字段保留在信封之后（execute_script 失败时的 errors/llm_hints 仍可读）。
+    /// 成功路径做两个契约变换：componentDetails[].property_entries → properties（结构化数组替代拼接文本）、
+    /// children_summary → children（get_object --children 的导航摘要）。失败置退出码 1。
+    /// 无需归一/变换的响应原样输出（保持与 Unity 响应 byte-identical）。
+    /// </summary>
+    protected static bool EmitRawJsonIfEnabled(string jsonStr)
     {
+        if (!CliOptions.JsonMode) return false;
+
+        // 协议层客户端错误串（PipeProtocol 的 "ERROR: Response too large ..."）不是 JSON，包成失败信封
+        if (jsonStr.StartsWith("ERROR:", StringComparison.Ordinal))
+        {
+            Environment.ExitCode = 1;
+            WriteJsonErrorEnvelope(jsonStr, "protocol");
+            return true;
+        }
+
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(jsonStr); }
+        catch (JsonException)
+        {
+            Console.WriteLine(jsonStr); // 非法 JSON 原样输出，交由调用方排查
+            return true;
+        }
+
+        using (doc)
+        {
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                Console.WriteLine(jsonStr);
+                return true;
+            }
+
+            var failed = DetectResponseFailure(root, out var errorMessage);
+            if (!failed && !ResultNeedsTransform(root))
+            {
+                Console.WriteLine(jsonStr);
+                return true;
+            }
+
+            if (failed) Environment.ExitCode = 1;
+
+            using var ms = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(ms, RelaxedWriterOptions))
+            {
+                WriteNormalizedResponse(writer, root, failed, errorMessage);
+            }
+            Console.WriteLine(Encoding.UTF8.GetString(ms.ToArray()));
+        }
+        return true;
+    }
+
+    /// <summary>非 ASCII 不转义（与 Unity 端 Newtonsoft 输出一致），避免中文物体名变成 \uXXXX。</summary>
+    private static readonly JsonWriterOptions RelaxedWriterOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    /// <summary>
+    /// 判定响应是否失败（三种形态，见 EmitRawJsonIfEnabled 注释），失败时提取 message。
+    /// </summary>
+    private static bool DetectResponseFailure(JsonElement root, out string message)
+    {
+        if (root.TryGetProperty("Error", out var legacy) && legacy.ValueKind == JsonValueKind.String)
+        {
+            message = legacy.GetString() ?? "Unknown error";
+            return true;
+        }
+
+        if (root.TryGetProperty("success", out var rootSuccess) && rootSuccess.ValueKind == JsonValueKind.False)
+        {
+            message = ExtractErrorMessageFrom(root) ?? "command failed";
+            return true;
+        }
+
+        if (root.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.Object)
+        {
+            var hasSuccess = result.TryGetProperty("success", out var businessSuccess);
+            var businessFail = hasSuccess && businessSuccess.ValueKind == JsonValueKind.False;
+            if (!businessFail && !hasSuccess &&
+                result.TryGetProperty("error", out var resultError) &&
+                resultError.ValueKind != JsonValueKind.Null)
+            {
+                businessFail = true; // Runtime 端 {error: ...} 匿名返回没有 success 字段
+            }
+
+            if (businessFail)
+            {
+                message = ExtractErrorMessageFrom(result) ?? ExtractFirstError(result) ?? "command failed";
+                return true;
+            }
+        }
+
+        message = "";
+        return false;
+    }
+
+    /// <summary>从元素的 error 属性提取消息（string / {message} 兼容），无则 null。</summary>
+    private static string? ExtractErrorMessageFrom(JsonElement elem)
+    {
+        if (!elem.TryGetProperty("error", out var error)) return null;
+        if (error.ValueKind == JsonValueKind.String) return error.GetString();
+        if (error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m) &&
+            m.ValueKind == JsonValueKind.String)
+            return m.GetString();
+        return null;
+    }
+
+    /// <summary>execute_script 风格：errors[0].message。</summary>
+    private static string? ExtractFirstError(JsonElement result)
+    {
+        if (result.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var e in errors.EnumerateArray())
+            {
+                var m = GetStringProperty(e, "message");
+                if (!string.IsNullOrEmpty(m)) return m;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>result 是否含需要 --json 契约变换的结构（结构化属性条目 / 子物体摘要）。</summary>
+    private static bool ResultNeedsTransform(JsonElement root)
+    {
+        if (!root.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object)
+            return false;
+
+        if (result.TryGetProperty("children_summary", out _)) return true;
+
+        if (result.TryGetProperty("componentDetails", out var details) && details.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var d in details.EnumerateArray())
+                if (d.TryGetProperty("property_entries", out _)) return true;
+        }
+        return false;
+    }
+
+    private static void WriteNormalizedResponse(Utf8JsonWriter writer, JsonElement root, bool failed, string errorMessage)
+    {
+        writer.WriteStartObject();
+        if (failed)
+        {
+            // 固定信封顺序：id / success / error / _reminder；result 及其余原字段随后保留（信息不丢）
+            if (root.TryGetProperty("id", out var id))
+            {
+                writer.WritePropertyName("id");
+                id.WriteTo(writer);
+            }
+            else
+            {
+                writer.WriteNull("id");
+            }
+
+            writer.WriteBoolean("success", false);
+
+            writer.WritePropertyName("error");
+            writer.WriteStartObject();
+            writer.WriteString("message", errorMessage);
+            writer.WriteString("type", "unity");
+            writer.WriteEndObject();
+
+            foreach (var prop in root.EnumerateObject())
+            {
+                if (prop.Name is "id" or "success" or "error" or "Error" or "_reminder") continue;
+                writer.WritePropertyName(prop.Name);
+                WriteValueTransformed(writer, prop.Value);
+            }
+
+            writer.WriteNull("_reminder");
+        }
+        else
+        {
+            foreach (var prop in root.EnumerateObject())
+            {
+                writer.WritePropertyName(prop.Name);
+                WriteValueTransformed(writer, prop.Value);
+            }
+        }
+        writer.WriteEndObject();
+    }
+
+    /// <summary>
+    /// --json 契约变换（对象值）：children_summary → children；componentDetails[].property_entries → properties。
+    /// 不含目标结构的值原样写出。
+    /// </summary>
+    private static void WriteValueTransformed(Utf8JsonWriter writer, JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            value.WriteTo(writer);
+            return;
+        }
+
+        var hasChildrenSummary = value.TryGetProperty("children_summary", out _);
+        var hasComponentDetails = value.TryGetProperty("componentDetails", out var details) &&
+                                  details.ValueKind == JsonValueKind.Array;
+        if (!hasChildrenSummary && !hasComponentDetails)
+        {
+            value.WriteTo(writer);
+            return;
+        }
+
+        writer.WriteStartObject();
+        foreach (var prop in value.EnumerateObject())
+        {
+            if (prop.Name == "children_summary")
+            {
+                writer.WritePropertyName("children");
+                prop.Value.WriteTo(writer);
+            }
+            else if (prop.Name == "componentDetails" && prop.Value.ValueKind == JsonValueKind.Array)
+            {
+                writer.WritePropertyName("componentDetails");
+                writer.WriteStartArray();
+                foreach (var detail in prop.Value.EnumerateArray())
+                    WriteComponentDetailTransformed(writer, detail);
+                writer.WriteEndArray();
+            }
+            else
+            {
+                writer.WritePropertyName(prop.Name);
+                prop.Value.WriteTo(writer);
+            }
+        }
+        writer.WriteEndObject();
+    }
+
+    /// <summary>properties 拼接文本被 property_entries 结构化数组取代（重命名为 properties）。</summary>
+    private static void WriteComponentDetailTransformed(Utf8JsonWriter writer, JsonElement detail)
+    {
+        if (detail.ValueKind != JsonValueKind.Object ||
+            !detail.TryGetProperty("property_entries", out var entries) ||
+            entries.ValueKind != JsonValueKind.Array)
+        {
+            detail.WriteTo(writer);
+            return;
+        }
+
+        writer.WriteStartObject();
+        foreach (var prop in detail.EnumerateObject())
+        {
+            if (prop.Name is "properties" or "property_entries") continue;
+            writer.WritePropertyName(prop.Name);
+            prop.Value.WriteTo(writer);
+        }
+        // 契约形态：properties = [{key, value, display}]，value 为裸值（null = 该类型无法忠实表达，读 display）
+        writer.WritePropertyName("properties");
+        entries.WriteTo(writer);
+        writer.WriteEndObject();
+    }
+
+    /// <summary>失败信封（--json 模式的本地错误：连接失败 / 参数错误 / 协议错误），走 stderr。</summary>
+    private static void WriteJsonErrorEnvelope(string message, string type)
+    {
+        var envelope = new
+        {
+            id = (string?)null,
+            success = false,
+            error = new { message, type },
+            _reminder = (string?)null
+        };
+        Console.Error.WriteLine(JsonSerializer.Serialize(envelope, JsonOptions));
+    }
+
+    protected static void WriteError(string message, string type = "cli")
+    {
+        // 错误必须反映到退出码：脚本/管道依赖它判断成败（此前业务错误退出码是 0）
+        Environment.ExitCode = 1;
+
+        if (CliOptions.JsonMode)
+        {
+            // JSON 模式：错误输出完整信封（{"id","success","error":{"message","type"},"_reminder"}），
+            // 走 stderr——stdout 恒为响应文档，可被 jq 无条件解析
+            WriteJsonErrorEnvelope(message, type);
+            return;
+        }
+
         var originalColor = Console.ForegroundColor;
         Console.ForegroundColor = ConsoleColor.Red;
-        Console.WriteLine($"Error: {message}");
+        // 错误走 stderr：stdout 只剩数据，| grep / | jq 管道不被毒化
+        Console.Error.WriteLine($"Error: {message}");
         Console.ForegroundColor = originalColor;
     }
 
@@ -350,7 +641,8 @@ public abstract class UnityCommandBase : Command
             using var doc = JsonDocument.Parse(jsonStr);
             var root = doc.RootElement;
 
-            // 1. 显示 reminder（Unity 端 10% 概率附加，鼓励复用 addon）
+            // 1. 显示 reminder（Unity 端 10% 概率附加，鼓励复用 addon）。
+            //    走 stderr：stdout 只保留命令数据，机器消费者（jq/行数统计）不被随机插行毒化
             if (root.TryGetProperty("_reminder", out var reminderElem) &&
                 reminderElem.ValueKind == JsonValueKind.String)
             {
@@ -359,7 +651,7 @@ public abstract class UnityCommandBase : Command
                 {
                     var origColor = Console.ForegroundColor;
                     Console.ForegroundColor = ConsoleColor.DarkGray; // 低对比度，不抢眼
-                    Console.WriteLine(reminder);
+                    Console.Error.WriteLine(reminder);
                     Console.ForegroundColor = origColor;
                 }
             }

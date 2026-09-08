@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using Newtonsoft.Json;
 
 namespace UnityUse.Runtime.Models
 {
@@ -25,6 +26,13 @@ namespace UnityUse.Runtime.Models
         public bool active = true;           // activeInHierarchy - 层级中的实际激活状态
         public bool active_self = true;      // activeSelf - 物体自身的激活状态
         public int childCount = 0;
+        /// <summary>
+        /// 有子物体但未随响应展开：list_hierarchy 的 depth 截断，或 get_object 按设计不含子树。
+        /// true 时 childCount 是真实子物体数——用更大的 depth 重新 list_hierarchy，或按路径下钻。
+        /// false 且 childCount > 0 而 children 缺席/少于 childCount，则是 include_inactive / scripts_only
+        /// 过滤所致，加深 depth 也不会出现更多。
+        /// </summary>
+        public bool children_truncated;
         public string tag = "Untagged";
         /// <summary>
         /// Layer 值 + 名称。如 "5 (UI)"。
@@ -35,6 +43,12 @@ namespace UnityUse.Runtime.Models
         public List<ComponentDetail> componentDetails = new();
         // 子物体（用于层级树结构）
         public List<GameObjectInfo>? children;
+        /// <summary>
+        /// 子物体导航摘要（get_object 带 children=true 时填充）：一页 stub 列表 + 真实总数。
+        /// 与 children 树互斥——list_hierarchy 用 children，get_object 用本摘要下钻。
+        /// CLI --json 模式会把本字段重命名为 children。
+        /// </summary>
+        public ChildrenSummary? children_summary;
 
         // === Prefab 实例信息（Editor only，include_prefab_info=true 时填充）===
         // 是否为 Prefab 实例的一部分（场景中被实例化的 prefab）
@@ -74,6 +88,8 @@ namespace UnityUse.Runtime.Models
         public bool ShouldSerializecomponents() => components.Count > 0;
         public bool ShouldSerializecomponentDetails() => componentDetails.Count > 0;
         public bool ShouldSerializechildren() => children != null && children.Count > 0;
+        public bool ShouldSerializechildren_truncated() => children_truncated;
+        public bool ShouldSerializechildren_summary() => children_summary != null;
         // Prefab 字段仅在 is_prefab_instance=true 且有内容时序列化；非 prefab 物体与 Runtime 端零膨胀
         public bool ShouldSerializeis_prefab_instance() => is_prefab_instance;
         public bool ShouldSerializeprefab_asset_path() => !string.IsNullOrEmpty(prefab_asset_path);
@@ -145,6 +161,57 @@ namespace UnityUse.Runtime.Models
         public string type = string.Empty;
         public bool? enabled;  // null 表示组件没有 enabled 属性（如 Transform）
         public string properties = string.Empty;
+        /// <summary>
+        /// 结构化属性条目（仅 Editor get_object 填充）：key=序列化字段名，value=裸值
+        /// （int/float/bool/string/数组/对象引用 InstanceId），display=人类可读装饰文本（含截断标记）。
+        /// 与 properties 拼接文本并存：文本模式读 properties，--json 下游读本字段。
+        /// </summary>
+        public List<PropertyEntry>? property_entries;
+    }
+
+    /// <summary>
+    /// 结构化属性条目。字段名即 --json 契约（key/value/display），下游会写死。
+    /// </summary>
+    [Serializable]
+    public class PropertyEntry
+    {
+        /// <summary>序列化字段名（如 m_GroundMask；截断标记行以 _ 开头，如 _truncated）。</summary>
+        public string key = string.Empty;
+        /// <summary>
+        /// 裸值：int/long/bool/double/string/数组（List&lt;object&gt;）/对象引用为 InstanceId(int)。
+        /// 无法忠实表达的类型为 null（读 display）。
+        /// </summary>
+        [JsonProperty(NullValueHandling = NullValueHandling.Include)] // 全局 Ignore 会丢弃 null，契约要求 value 键恒存在
+        public object? value;
+        /// <summary>带装饰与截断标记的人类可读文本（与 properties 拼接串中的展示一致）。</summary>
+        public string display = string.Empty;
+    }
+
+    /// <summary>
+    /// 子物体导航摘要（get_object children=true）。字段名即 --json 契约。
+    /// </summary>
+    [Serializable]
+    public class ChildrenSummary
+    {
+        /// <summary>真实子物体总数（可能大于 items 条数）。</summary>
+        public int total;
+        /// <summary>true = items 因上限截断（上限 100），total 才是真实数。</summary>
+        public bool truncated;
+        public List<ChildObjectStub> items = new();
+    }
+
+    /// <summary>
+    /// 子物体 stub——足够导航（id/name/active/childCount/components），不带属性。
+    /// 注意 id 是 InstanceId（与 --json 契约一致，区别于其他结构的 instance_id 命名）。
+    /// </summary>
+    [Serializable]
+    public class ChildObjectStub
+    {
+        public int id;
+        public string name = string.Empty;
+        public bool active;
+        public int childCount;
+        public List<string> components = new();
     }
 
     /// <summary>

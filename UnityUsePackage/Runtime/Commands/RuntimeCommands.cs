@@ -185,10 +185,10 @@ namespace UnityUse.Runtime
                 return HandleGetObjectByAsset(parsed.asset_path);
 
             if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
-                return HandleGetObjectById(parsed.instance_id.Value);
+                return HandleGetObjectById(parsed.instance_id.Value, parsed.children);
 
             if (!string.IsNullOrEmpty(parsed.scene_path))
-                return HandleGetObjectByPath(parsed.scene_path);
+                return HandleGetObjectByPath(parsed.scene_path, parsed.children);
 
             return new { error = "No identifier provided (scene_path, instance_id, or asset_path)" };
         }
@@ -234,16 +234,16 @@ namespace UnityUse.Runtime
             return new { error = $"Asset not found in Resources at path: {resourcePath}" };
         }
 
-        private static object HandleGetObjectById(int instanceId)
+        private static object HandleGetObjectById(int instanceId, bool includeChildren = false)
         {
             var go = SceneSearch.FindObjectByInstanceId(instanceId);
             if (go == null)
                 return new { error = $"Object not found with instance_id: {instanceId}" };
 
-            return BuildGameObjectDetail(go);
+            return BuildGameObjectDetail(go, includeChildren);
         }
 
-        private static object HandleGetObjectByPath(string scenePath)
+        private static object HandleGetObjectByPath(string scenePath, bool includeChildren = false)
         {
             // 统一解析器：scene: 限定地址（含 DontDestroyOnLoad）+ 普通路径（含 inactive，比 GameObject.Find 覆盖广）
             var go = SceneAddress.Resolve(scenePath);
@@ -257,14 +257,14 @@ namespace UnityUse.Runtime
             if (go == null)
                 return new { error = $"Object not found at path: {scenePath}" };
 
-            return BuildGameObjectDetail(go);
+            return BuildGameObjectDetail(go, includeChildren);
         }
 
         /// <summary>
         /// Build detailed GameObjectInfo (like Editor's GetObjectDetail).
         /// Includes component list, enabled status, and properties.
         /// </summary>
-        private static GameObjectInfo BuildGameObjectDetail(GameObject obj)
+        private static GameObjectInfo BuildGameObjectDetail(GameObject obj, bool includeChildren = false)
         {
             var info = new GameObjectInfo
             {
@@ -278,6 +278,12 @@ namespace UnityUse.Runtime
                 tag = obj.tag,
                 layer = GameObjectInfo.FormatLayer(obj.layer)
             };
+
+            // 与 Editor 端同一约定：children=true 填充导航摘要，否则置截断标记
+            if (includeChildren && obj.transform.childCount > 0)
+                FillChildrenSummary(info, obj);
+            else
+                info.children_truncated = obj.transform.childCount > 0;
 
             foreach (var comp in obj.GetComponents<Component>())
             {
@@ -307,6 +313,37 @@ namespace UnityUse.Runtime
             }
 
             return info;
+        }
+
+        /// <summary>children 摘要的 items 上限（与 Editor 端一致）。</summary>
+        private const int MaxChildStubs = 100;
+
+        /// <summary>填充子物体导航摘要——与 Editor 端 SceneCommands.FillChildrenSummary 同一契约。</summary>
+        private static void FillChildrenSummary(GameObjectInfo info, GameObject obj)
+        {
+            var summary = new ChildrenSummary { total = obj.transform.childCount };
+            foreach (Transform child in obj.transform)
+            {
+                if (summary.items.Count >= MaxChildStubs)
+                {
+                    summary.truncated = true;
+                    break;
+                }
+
+                var childGo = child.gameObject;
+                summary.items.Add(new ChildObjectStub
+                {
+                    id = childGo.GetInstanceID(),
+                    name = childGo.name,
+                    active = childGo.activeInHierarchy,
+                    childCount = child.childCount,
+                    components = childGo.GetComponents<Component>()
+                        .Where(c => c != null)
+                        .Select(c => c.GetType().Name)
+                        .ToList()
+                });
+            }
+            info.children_summary = summary;
         }
 
         /// <summary>
@@ -533,6 +570,7 @@ namespace UnityUse.Runtime
         private static object HandleGetLogs(string? parametersJson)
         {
             var count = 50;
+            var requestedCount = 50;
             var level = "all";
             string? since = null;
             string? filter = null;
@@ -545,7 +583,12 @@ namespace UnityUse.Runtime
                     var parsed = JsonConvert.DeserializeObject<GetLogsParams>(parametersJson);
                     if (parsed != null)
                     {
-                        if (parsed.count > 0) count = Math.Min(parsed.count, 500);
+                        if (parsed.count > 0)
+                        {
+                            requestedCount = parsed.count;
+                            // 钳制上限 500：requested_count 回显原始请求，让调用方能看出返回被削减
+                            count = Math.Min(parsed.count, 500);
+                        }
                         if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
                         if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
                         if (!string.IsNullOrEmpty(parsed.filter)) filter = parsed.filter;
@@ -584,10 +627,12 @@ namespace UnityUse.Runtime
             try
             {
                 List<LogEntry> logs;
+                var totalMatches = 0;
                 lock (_logLock)
                 {
                     logs = new List<LogEntry>();
 
+                    // 扫满整个缓冲区统计匹配总数（上限 1000 条，代价可忽略），截断对调用方可见
                     for (var i = _logHistory.Count - 1; i >= 0; i--)
                     {
                         var entry = _logHistory[i];
@@ -616,8 +661,8 @@ namespace UnityUse.Runtime
                         if (excludeRegex != null && excludeRegex.IsMatch(entry.message ?? ""))
                             continue;
 
-                        logs.Add(entry);
-                        if (logs.Count >= count) break;
+                        totalMatches++;
+                        if (logs.Count < count) logs.Add(entry);
                     }
 
                     logs.Reverse(); // oldest first
@@ -627,7 +672,10 @@ namespace UnityUse.Runtime
                 {
                     success = true,
                     logs = logs,
-                    count = logs.Count
+                    count = logs.Count,
+                    requested_count = requestedCount,
+                    total_matches = totalMatches,
+                    truncated = totalMatches > logs.Count
                 };
             }
             catch (Exception ex)
@@ -857,6 +905,8 @@ namespace UnityUse.Runtime
             // Runtime（Player）无法检测 prefab 实例（无 UnityEditor.PrefabUtility），字段解析但不填充
             public bool include_prefab_info;
             public bool include_prefab_overrides;
+            /// <summary>附带子物体导航摘要（children_summary），与 Editor 行为一致。默认 false。</summary>
+            public bool children;
         }
 
         [Serializable]

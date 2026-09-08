@@ -127,6 +127,15 @@ namespace UnityUse.ScriptExecutor.Models
     [Serializable]
     public class ScriptResultData
     {
+        /// <summary>output 列表的行数上限：超出的 log()/print()/dump() 不捕获，计入 output_truncated。</summary>
+        public const int MaxOutputEntries = 500;
+
+        /// <summary>output 列表的累计字符预算：防止少数超长行（大对象 dump）撑爆响应。</summary>
+        public const int MaxOutputTotalChars = 64 * 1024;
+
+        /// <summary>objects 列表的条目上限：超出的创建对象不计入，计入 objects_truncated。</summary>
+        public const int MaxObjectEntries = 200;
+
         /// <summary>
         /// 结果消息
         /// </summary>
@@ -141,6 +150,16 @@ namespace UnityUse.ScriptExecutor.Models
         /// 输出行（用于调试）
         /// </summary>
         public List<string> output = new List<string>();
+
+        /// <summary>
+        /// 因 MaxOutputEntries/MaxOutputTotalChars 上限未捕获的输出行数（脚本本身正常执行完毕）。
+        /// </summary>
+        public int output_truncated;
+
+        /// <summary>
+        /// 因 MaxObjectEntries 上限未记录的创建对象数（对象确实创建了，只是不进列表）。
+        /// </summary>
+        public int objects_truncated;
 
         /// <summary>
         /// 返回值（最后一个表达式的值）
@@ -169,6 +188,10 @@ namespace UnityUse.ScriptExecutor.Models
         /// 让调用方得知"Unity 拒绝了这次操作"。仅 Error/Exception 级别（不含 Warning）。
         /// </summary>
         public List<string> unity_console_errors = new List<string>();
+
+        // 条件序列化：未发生截断时不输出字段，正常响应零膨胀
+        public bool ShouldSerializeoutput_truncated() => output_truncated > 0;
+        public bool ShouldSerializeobjects_truncated() => objects_truncated > 0;
     }
 
     /// <summary>

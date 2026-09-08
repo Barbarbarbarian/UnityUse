@@ -139,7 +139,7 @@ namespace UnityUse.ScriptExecutor
 
             output.AppendLine();
             output.Append("--- End Dump ---");
-            context.Result.output.Add(output.ToString());
+            context.AddOutput(output.ToString());
             return null;
         }
 
@@ -327,21 +327,21 @@ namespace UnityUse.ScriptExecutor
                     // 多参数用空格拼接（agent 常写 log("Created", go.name) 期望两段都显示）
                     if (args.Length > 0)
                     {
-                        context.Result.output.Add(string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
+                        context.AddOutput(string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
                     }
                     return null;
 
                 case "warn":
                     if (args.Length > 0)
                     {
-                        context.Result.output.Add("[Warning] " + string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
+                        context.AddOutput("[Warning] " + string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
                     }
                     return null;
 
                 case "error":
                     if (args.Length > 0)
                     {
-                        context.Result.output.Add("[Error] " + string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
+                        context.AddOutput("[Error] " + string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
                     }
                     return null;
 

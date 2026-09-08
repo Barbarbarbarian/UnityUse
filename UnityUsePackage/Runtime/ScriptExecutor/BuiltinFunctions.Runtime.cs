@@ -19,7 +19,7 @@ namespace UnityUse.ScriptExecutor
                 case "Log":
                     if (args.Length > 0)
                     {
-                        context.Result.output.Add(args[0]?.ToString() ?? "null");
+                        context.AddOutput(args[0]?.ToString() ?? "null");
                     }
                     UnityEngine.Debug.Log(args.Length > 0 ? args[0] : null, logContext);
                     return null;
@@ -27,7 +27,7 @@ namespace UnityUse.ScriptExecutor
                 case "LogWarning":
                     if (args.Length > 0)
                     {
-                        context.Result.output.Add($"[Warning] {args[0]}");
+                        context.AddOutput($"[Warning] {args[0]}");
                     }
                     UnityEngine.Debug.LogWarning(args.Length > 0 ? args[0] : null, logContext);
                     return null;
@@ -35,7 +35,7 @@ namespace UnityUse.ScriptExecutor
                 case "LogError":
                     if (args.Length > 0)
                     {
-                        context.Result.output.Add($"[Error] {args[0]}");
+                        context.AddOutput($"[Error] {args[0]}");
                     }
                     UnityEngine.Debug.LogError(args.Length > 0 ? args[0] : null, logContext);
                     return null;

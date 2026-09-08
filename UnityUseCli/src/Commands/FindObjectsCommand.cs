@@ -103,7 +103,7 @@ Examples:
             var response = await connection.SendCommandAsync("find_objects", parameters);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
@@ -113,6 +113,8 @@ Examples:
 
     private static void PrintFindResults(string jsonStr, string? query, string? type, string? path, int? instanceId)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
+
         // Check for error response
         if (CheckAndWriteError(jsonStr))
         {

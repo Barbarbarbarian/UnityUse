@@ -83,7 +83,7 @@ Examples:
 
             if (pipes.Count == 0)
             {
-                Console.WriteLine("No Unity instances found. Make sure Unity Editor is running.");
+                WriteError("No Unity instances found. Make sure Unity Editor is running.");
                 return;
             }
 
@@ -102,7 +102,7 @@ Examples:
             // Auto-pair to the only instance
             var pipe = pipes[0];
             pipeName = pipe.Name;
-            Console.WriteLine($"Auto-pairing with: {pipe.ProjectName}" + (pipe.IsRemote ? $" ({pipe.Host}:{pipe.Port})" : ""));
+            Console.Error.WriteLine($"Auto-pairing with: {pipe.ProjectName}" + (pipe.IsRemote ? $" ({pipe.Host}:{pipe.Port})" : ""));
 
             // Remote TCP instance: use ConnectTcpAsync
             if (pipe.IsRemote)
@@ -114,7 +114,7 @@ Examples:
                     PrintConnectionInfo(tcpResult);
                     return;
                 }
-                Console.WriteLine($"Pairing failed: {tcpResult.Error}");
+                WriteError($"Pairing failed: {tcpResult.Error}");
                 return;
             }
         }
@@ -132,7 +132,7 @@ Examples:
                     PrintConnectionInfo(tcpResult);
                     return;
                 }
-                Console.WriteLine($"Pairing failed: {tcpResult.Error}");
+                WriteError($"Pairing failed: {tcpResult.Error}");
                 return;
             }
         }
@@ -150,7 +150,7 @@ Examples:
         }
         else
         {
-            Console.WriteLine($"Pairing failed: {result.Error}");
+            WriteError($"Pairing failed: {result.Error}");
         }
     }
 }

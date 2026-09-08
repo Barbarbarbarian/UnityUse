@@ -25,8 +25,8 @@
             else
             {
                 // 无参数时打印 usage 并退出（不进入交互模式，避免 Agent 子进程挂起）
-                Console.WriteLine($"Usage: {_prompt} <command> [options]");
-                Console.WriteLine($"Type '{_prompt} help' for available commands.");
+                Console.WriteLine($"Usage: {_prompt} <command> [options] [--json]");
+                Console.WriteLine($"Type '{_prompt} help' for available commands and the --json output contract.");
                 Environment.Exit(0);
             }
         }

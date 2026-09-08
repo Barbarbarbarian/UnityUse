@@ -32,7 +32,8 @@ Examples:
 - get_object --id=12345        # Get info by InstanceId
 - get_object --asset=Assets/Prefabs/Player.prefab  # Get Prefab info
 - get_object Player --include-prefab-info  # Show prefab instance status
-- get_object Player --include-prefab-overrides  # List prefab overrides",
+- get_object Player --include-prefab-overrides  # List prefab overrides
+- get_object StateManager --children  # One-page child stubs (id/name/active/components)",
         validator: args => args.Length >= 1,
         action: ExecuteGetObject)
     {
@@ -43,11 +44,11 @@ Examples:
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "--id", "--instance_id", "--asset", "--asset_path",
-            "--include-prefab-info", "--include-prefab-overrides"
+            "--include-prefab-info", "--include-prefab-overrides", "--children"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "--include-prefab-info", "--include-prefab-overrides"
+            "--include-prefab-info", "--include-prefab-overrides", "--children"
         };
 
         var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
@@ -58,6 +59,7 @@ Examples:
         string? assetPath = null;
         var includePrefabInfo = GetFlag(flags, "--include-prefab-info") != null;
         var includePrefabOverrides = GetFlag(flags, "--include-prefab-overrides") != null;
+        var includeChildren = GetFlag(flags, "--children") != null;
         // --include-prefab-overrides 隐含 --include-prefab-info
         if (includePrefabOverrides) includePrefabInfo = true;
 
@@ -75,10 +77,10 @@ Examples:
             path = null;
         }
 
-        ExecuteAsync(path, instanceId, assetPath, includePrefabInfo, includePrefabOverrides).Wait();
+        ExecuteAsync(path, instanceId, assetPath, includePrefabInfo, includePrefabOverrides, includeChildren).Wait();
     }
 
-    private static async Task ExecuteAsync(string? path, int? instanceId, string? assetPath, bool includePrefabInfo, bool includePrefabOverrides)
+    private static async Task ExecuteAsync(string? path, int? instanceId, string? assetPath, bool includePrefabInfo, bool includePrefabOverrides, bool includeChildren)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -88,12 +90,13 @@ Examples:
                 InstanceId = instanceId,
                 AssetPath = assetPath,
                 IncludePrefabInfo = includePrefabInfo,
-                IncludePrefabOverrides = includePrefabOverrides
+                IncludePrefabOverrides = includePrefabOverrides,
+                Children = includeChildren
             };
             var response = await connection.SendCommandAsync("get_object", parameters);
             if (response == null)
             {
-                WriteError("No response from Unity");
+                WriteError("No response from Unity", "connection");
                 return;
             }
 
@@ -103,6 +106,7 @@ Examples:
 
     private static void PrintObjectInfo(string jsonStr)
     {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
         if (ProcessResponse(jsonStr)) return;
 
         try
@@ -183,7 +187,36 @@ Examples:
         Console.WriteLine($"Active: {active} (self: {activeSelf})");
         Console.WriteLine($"Tag: {tag}");
         Console.WriteLine($"Layer: {layer}");
-        Console.WriteLine($"Children: {childCount}");
+        // get_object 按设计不含子树；有子物体时提示用 list_hierarchy 下钻，避免 agent 误以为没有子物体
+        if (obj.TryGetProperty("children_summary", out var summaryElem) && summaryElem.ValueKind == JsonValueKind.Object)
+        {
+            // --children：一页导航 stub（id/name/active/childCount/components）
+            var total = GetIntProperty(summaryElem, "total");
+            Console.WriteLine($"Children: {total}");
+            if (summaryElem.TryGetProperty("items", out var itemsElem) && itemsElem.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in itemsElem.EnumerateArray())
+                {
+                    var cname = GetStringProperty(item, "name") ?? "?";
+                    var cid = GetIntProperty(item, "id");
+                    var cactive = GetBoolProperty(item, "active");
+                    var ccount = GetIntProperty(item, "childCount");
+                    var comps = item.TryGetProperty("components", out var compsElem) && compsElem.ValueKind == JsonValueKind.Array
+                        ? string.Join(", ", compsElem.EnumerateArray().Select(c => c.GetString()))
+                        : "";
+                    var status = cactive ? "" : ", inactive";
+                    var childNote = ccount > 0 ? $", {ccount} children" : "";
+                    Console.WriteLine($"  - {cname} (id: {cid}{status}{childNote}) [{comps}]");
+                }
+            }
+            if (GetBoolProperty(summaryElem, "truncated"))
+                Console.WriteLine($"  (+more children truncated — total {total}, items capped at 100)");
+        }
+        else if (childCount > 0 && obj.TryGetProperty("children_truncated", out var truncProp)
+                           && truncProp.ValueKind == JsonValueKind.True)
+            Console.WriteLine($"Children: {childCount} (not expanded here — use 'list_hierarchy \"{path}\" --depth=N' or --children to inspect)");
+        else
+            Console.WriteLine($"Children: {childCount}");
 
         // Prefab 实例信息（Editor only，include_prefab_info=true 时才有）
         PrintPrefabInfo(obj);
