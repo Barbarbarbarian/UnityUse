@@ -752,12 +752,15 @@ var composer = vc.GetCinemachineComponent<CinemachineComposer>();
 - **网络操作**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`, `HttpWebRequest`, `HttpWebResponse`, `WebRequest`, `WebResponse`, `Dns`
 - **线程/阻塞调用**：`Thread`, `Monitor`, `Mutex`, `Semaphore`, `SpinWait`, `WaitHandle`, `EventWaitHandle`, `AutoResetEvent`, `ManualResetEvent`（短名/全名都拦）；`System.Threading.Tasks.Task` 仅拦全限定名（短名 `Task` 常是游戏项目任务系统的自有类）。UCMD 在编辑器主线程执行，阻塞调用会冻结编辑器且协作式超时无法触发——**等待请拆分多次 CLI 调用**（Bash `sleep`，期间编辑器照常运行、帧照常推进）
 - **进程操作**：`Process`, `ProcessStartInfo`
-- **反射操作**：`Assembly`, `MethodInfo`, `TypeInfo` 等（`GetField`/`GetProperty`/`SetValue`/`BindingFlags` 调用会在运行时被拦截，错误信息会给出替代写法）。**访问私有/序列化字段的正确方式**：
+- **反射操作（2026-09 能力分面）**：**读侧放行**——`typeof(T)`、`GetType()`、`GetField(s)/GetProperty(s)/GetMethod(s)` 等元数据 API、`FieldInfo/PropertyInfo.GetValue` 与反射对象的只读成员（`Name`/`FieldType` 等）。**写侧与调用拦截**——`SetValue`、`MethodInfo.Invoke`、`Type.InvokeMember`、`Assembly` 装载（含 `typeof(X).Assembly.Load(...)` 绕行）。**写入的正确方式**：
   ```ucmd
-  PropUtils.SetProperty(light, "m_Intensity", 5);  // Editor，支持 Undo 和 [SerializeField] 私有字段
-  var v = PropUtils.GetProperty(light, "m_Intensity");
-  log(DebugUtils.Dump(light));                     // 只读查看任意对象的字段/属性/方法
+  PropUtils.SetProperty(light, "m_Intensity", 5);  // Unity 对象+序列化字段：Editor，Undo+持久化
+  DebugUtils.SetFieldValue(mgr, "_cache", v);      // 纯 C# 对象/非序列化字段/Player（失败抛错）
+  var f = light.GetType().GetField("m_Intensity"); // 读反射直接可用
+  var cur = f.GetValue(light);
+  log(DebugUtils.Dump(light));                     // 便捷转储（递归+循环引用保护）
   ```
+  裸写序列化字段会在下次序列化回写时静默回滚（内存镜像 ≠ 序列化数据），这是写路由存在的原因；编辑器非播放模式下 DebugUtils 对此有警告日志。
 - **不安全类型**：`IntPtr`, `UIntPtr`
 - **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
 - **资源操作**：`UnloadUnusedAssets`
@@ -836,7 +839,7 @@ var y = 1;
 | **数组类型声明** | **已支持（2026-08）**：`int[]`、`System.String[]`（含 is/as 的 `T[]` 后缀） | — |
 | **is 运算符（不带变量绑定）** | **已支持（2026-08）**：`obj is T` 返回 bool（`null is T` 为 false）。带绑定的模式匹配（`obj is T x`）仍不支持 | 模式匹配用 `var t = obj as T; if (t != null) ...` |
 | **位运算符 `& \| ^ ~`** | **已支持（2026-09）**：优先级与 C# 一致（`&& < \| < ^ < & < ==`）；枚举按底层类型计算后回填、整数正常、浮点操作数报错；`枚举 \| 整数` 放宽可用（C# 需显式转换） | `<< >>` 移位仍不支持；枚举间 `+`/`-` 按 C# 语义保持拒绝（先 `(int)` 转换） |
-| **typeof 运算符** | 明确报错 `typeof(T) is not supported in UCMD...` | 用泛型重载（`GetComponent<T>()`、`LoadAssetAtPath<T>()`），或类型诊断函数 `findType("X")` |
+| **typeof 运算符** | **已支持（2026-09）**：`typeof(T)` 返回 `System.Type` 实例，读反射链（`.GetFields()`/`.GetField("n", BindingFlags.NonPublic)`/`.Name`）直接可用；写/Invoke 仍被拦截（见"反射操作"行） | 实例的类型用 `obj.GetType()` |
 | **对象 / 集合初始化器**（`new T { X = 1 }`、`new List<int> { 1, 2 }`） | `Unexpected token` | 先 `new` 再赋属性 / 逐个 `Add()` |
 | **命名参数**（`Foo(arg: 1)`） | `Unexpected token: ':'` | 按位置传参 |
 | **点分 / 泛型类型声明** | **已支持（2026-08）**：`List<int> l`、`Dictionary<string, int> d`、点分名（`UnityEngine.UI.Button b`，含泛型/数组后缀） | — |
@@ -851,7 +854,7 @@ var y = 1;
 
 1. **LINQ + Lambda**：LLM 训练语料中 LINQ 总与 Lambda 绑定出现，容易写出 `arr.Where(x => x > 3)`。请改用 `foreach` 循环。
 2. **try-catch 包裹**：LLM 习惯用 try-catch 处理可能失败的操作。现在这类脚本**可以免改写直接执行**（catch 被忽略、异常照常终止脚本并返回错误信息；**finally 会真执行**——正常/出错/控制流穿透时均运行），但**catch 分支里的恢复逻辑不会运行**——若脚本依赖 catch 做回退，请改为 `if` 预检（如 `File.Exists` 先判断再读）；finally 用于清理的场景可保留。
-3. **typeof 判断类型**：LLM 会写 `if (x.GetType() == typeof(T))`。UCMD 中用 `x.GetType().Name == "T"` 或 `canResolveType`。
+3. **typeof 判断类型**：`if (x.GetType() == typeof(T))` 已可直接使用（typeof 2026-09 起支持，Type 实例可比较）；更惯用的替代是 `x is T` 或 `x.GetType().Name == "T"`。
 4. **switch 分发**：LLM 喜欢用 switch 处理多分支。UCMD 中用 `if`/`else if`/`else` 链。
 
 ## 完整示例

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
+using UnityUse.ScriptExecutor;
 
 namespace UnityUse.Runtime
 {
@@ -16,11 +17,10 @@ namespace UnityUse.Runtime
 
         /// <summary>
         /// 获取对象的所有字段信息（包括私有字段）。
+        /// 2026-09 起 internal：返回的 FieldInfo 对脚本半残（成员访问受限），
+        /// 脚本面请用 GetFieldNames；本方法仅供 Dump/GetFieldNames 等 C# 内部使用。
         /// </summary>
-        /// <param name="obj">目标对象</param>
-        /// <param name="includeInherited">是否包含继承的字段</param>
-        /// <returns>字段信息列表</returns>
-        public static List<FieldInfo> GetFields(object obj, bool includeInherited = true)
+        internal static List<FieldInfo> GetFields(object obj, bool includeInherited = true)
         {
             if (obj == null)
                 return new List<FieldInfo>();
@@ -55,32 +55,55 @@ namespace UnityUse.Runtime
         }
 
         /// <summary>
-        /// 设置字段值（谨慎使用）。
+        /// 设置字段值（2026-09：失败显式抛错，不再静默返回 false）。
+        /// 写漏斗说明：Unity 对象的序列化字段优先用 PropUtils.SetProperty（Undo+持久化）；
+        /// 本方法适用于纯 C# 对象、非序列化运行时字段、Player 端。
         /// </summary>
-        /// <param name="obj">目标对象</param>
-        /// <param name="fieldName">字段名称</param>
-        /// <param name="value">新值</param>
-        /// <returns>是否设置成功</returns>
         public static bool SetFieldValue(object obj, string fieldName, object value)
         {
-            if (obj == null || string.IsNullOrEmpty(fieldName))
-                return false;
+            if (obj == null)
+                throw new ScriptRuntimeException("DebugUtils.SetFieldValue: target object is null");
+            if (string.IsNullOrEmpty(fieldName))
+                throw new ScriptRuntimeException("DebugUtils.SetFieldValue: fieldName is null or empty");
 
             var type = obj.GetType();
             var field = type.GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 
             if (field == null)
-                return false;
+                throw new ScriptRuntimeException(
+                    $"DebugUtils.SetFieldValue: field '{fieldName}' not found on type '{type.Name}'. " +
+                    "Use DebugUtils.GetFieldNames(obj) to list available fields.");
 
             try
             {
                 field.SetValue(obj, value);
-                return true;
             }
-            catch
+            catch (Exception ex)
             {
-                return false;
+                throw new ScriptRuntimeException(
+                    $"DebugUtils.SetFieldValue: failed to set '{fieldName}' on '{type.Name}': {ex.Message} " +
+                    $"(field type {field.FieldType.Name}, value type {value?.GetType().Name ?? "null"})");
             }
+
+            WarnIfSerializedFieldWrite(obj, field, fieldName);
+            return true;
+        }
+
+        /// <summary>
+        /// 序列化字段裸写陷阱警告（仅编辑器非播放模式——播放态内存值即真相，无回滚问题）：
+        /// 裸写改的是内存镜像，编辑器下次序列化回写时会静默回滚；需持久化请用 PropUtils.SetProperty。
+        /// </summary>
+        private static void WarnIfSerializedFieldWrite(object obj, FieldInfo field, string fieldName)
+        {
+#if UNITY_EDITOR
+            if (!(obj is UnityEngine.Object unityObj) || UnityEngine.Application.isPlaying) return;
+            var isSerialized = field.IsPublic || field.IsDefined(typeof(UnityEngine.SerializeField), false);
+            if (!isSerialized) return;
+            UnityEngine.Debug.LogWarning(
+                $"[DebugUtils] Raw write to serialized field '{fieldName}' on Unity object '{unityObj.name}': " +
+                "not persisted and will be reverted at the next serialization pass. " +
+                "Use PropUtils.SetProperty(obj, \"fieldName\", value) for a persisted, undoable change (Editor).");
+#endif
         }
 
         /// <summary>
@@ -100,9 +123,9 @@ namespace UnityUse.Runtime
         #region 属性操作
 
         /// <summary>
-        /// 获取对象的所有属性信息。
+        /// 获取对象的所有属性信息（2026-09 起 internal，脚本面请用 GetPropertyNames）。
         /// </summary>
-        public static List<PropertyInfo> GetProperties(object obj, bool includeInherited = true)
+        internal static List<PropertyInfo> GetProperties(object obj, bool includeInherited = true)
         {
             if (obj == null)
                 return new List<PropertyInfo>();
@@ -141,28 +164,38 @@ namespace UnityUse.Runtime
         }
 
         /// <summary>
-        /// 设置属性值。
+        /// 设置属性值（2026-09：失败显式抛错，不再静默返回 false）。
         /// </summary>
         public static bool SetPropertyValue(object obj, string propertyName, object value)
         {
-            if (obj == null || string.IsNullOrEmpty(propertyName))
-                return false;
+            if (obj == null)
+                throw new ScriptRuntimeException("DebugUtils.SetPropertyValue: target object is null");
+            if (string.IsNullOrEmpty(propertyName))
+                throw new ScriptRuntimeException("DebugUtils.SetPropertyValue: propertyName is null or empty");
 
             var type = obj.GetType();
             var property = type.GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
 
-            if (property == null || !property.CanWrite)
-                return false;
+            if (property == null)
+                throw new ScriptRuntimeException(
+                    $"DebugUtils.SetPropertyValue: property '{propertyName}' not found on type '{type.Name}'. " +
+                    "Use DebugUtils.GetPropertyNames(obj) to list available properties.");
+            if (!property.CanWrite)
+                throw new ScriptRuntimeException(
+                    $"DebugUtils.SetPropertyValue: property '{propertyName}' on '{type.Name}' has no setter.");
 
             try
             {
                 property.SetValue(obj, value);
-                return true;
             }
-            catch
+            catch (Exception ex)
             {
-                return false;
+                throw new ScriptRuntimeException(
+                    $"DebugUtils.SetPropertyValue: failed to set '{propertyName}' on '{type.Name}': {ex.Message} " +
+                    $"(property type {property.PropertyType.Name}, value type {value?.GetType().Name ?? "null"})");
             }
+
+            return true;
         }
 
         #endregion
@@ -170,9 +203,9 @@ namespace UnityUse.Runtime
         #region 方法信息
 
         /// <summary>
-        /// 获取对象的所有方法信息。
+        /// 获取对象的所有方法信息（2026-09 起 internal，脚本面请用 HasMethod / Dump）。
         /// </summary>
-        public static List<MethodInfo> GetMethods(object obj, bool includeInherited = true)
+        internal static List<MethodInfo> GetMethods(object obj, bool includeInherited = true)
         {
             if (obj == null)
                 return new List<MethodInfo>();

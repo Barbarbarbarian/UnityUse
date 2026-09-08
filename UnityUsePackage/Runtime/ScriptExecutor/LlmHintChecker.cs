@@ -38,10 +38,13 @@ namespace UnityUse.ScriptExecutor
         private static readonly (string Code, Regex Regex, string Message, string Suggestion)[] Patterns =
         {
             (
+                // 2026-09 能力分面：读反射（Get*/GetValue/typeof/BindingFlags）已放行，不再提示。
+                // 只提示真正会被拦截的形态：SetValue 写、InvokeMember 任意调用、Assembly 装载
+                //（静态文本匹配可能误报项目自有的 SetValue 方法——仅提示，运行时守卫才做准确判定）
                 "REFLECTION_USAGE",
-                new Regex(@"GetType\s*\(\s*\)\s*\.\s*Get(Field|Property|Method)|BindingFlags|System\.Reflection|\.(SetValue|GetValue)\s*\(", RegexOptions.Compiled),
-                "UCMD 不支持反射（GetField/GetProperty/SetValue/BindingFlags 等）",
-                "访问私有/序列化字段请改用 PropUtils.GetProperty(obj, \"fieldName\") / PropUtils.SetProperty(obj, \"fieldName\", value)（Editor，支持 Undo）；只读查看用 log(DebugUtils.Dump(obj))"
+                new Regex(@"\.(SetValue|InvokeMember)\s*\(|Assembly\.Load", RegexOptions.Compiled),
+                "反射读已放行（GetFields/GetField/GetValue/typeof 等），但 SetValue 写、InvokeMember 任意调用、Assembly 装载会被拦截",
+                "字段/属性写入走指定写通道：Unity 对象+序列化字段 → PropUtils.SetProperty(obj, \"fieldName\", value)（Editor，Undo+持久化）；纯 C# 对象/非序列化字段/Player → DebugUtils.SetFieldValue(obj, \"fieldName\", value)；Assembly.Load 禁止"
             ),
             (
                 "TMP_TEXT",

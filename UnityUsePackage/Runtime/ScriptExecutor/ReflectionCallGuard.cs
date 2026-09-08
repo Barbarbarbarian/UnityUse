@@ -5,67 +5,93 @@ using System.Collections.Generic;
 namespace UnityUse.ScriptExecutor
 {
     /// <summary>
-    /// 反射调用守卫：识别脚本中的反射意图（Type.GetField/GetProperty/GetMethod 等
-    /// 以及 System.Reflection.* 类型上的任意方法），抛出带有 PropUtils/DebugUtils
-    /// 替代方案指引的错误，而不是让脚本死在误导性的 NullReferenceException 上。
-    /// GetType() 本身以及 Type 的基本只读属性（Name/FullName 等）不受影响。
+    /// 反射调用守卫（2026-09 能力分面重构）：按"能力"而非"拼写"划界——
+    /// 读侧（元数据 + GetValue）放行，写侧（SetValue）与任意方法调用（Invoke/InvokeMember）拦截。
+    /// <para>
+    /// 边界矩阵：
+    /// - 放行：Type 的 Get*/元数据 API、FieldInfo/PropertyInfo/MethodInfo 的只读成员与 GetValue、
+    ///   typeof(T)、obj.GetType()（这些与 DebugUtils.GetFieldValue 等价暴露，拦截无安全增益）
+    /// - 拦截：FieldInfo/PropertyInfo.SetValue（写走指定写通道：PropUtils=Undo+持久化 /
+    ///   DebugUtils=纯 C# 对象、非序列化字段、Player 端）、MethodInfo/ConstructorInfo.Invoke、
+    ///   Type.InvokeMember（任意私有方法调用，编辑器稳定性风险）、Assembly.Load 系（另由
+    ///   SafetyChecker 静态层拦截）
+    /// </para>
     /// </summary>
     internal static class ReflectionCallGuard
     {
-        /// <summary>System.Type 上属于反射 API 的方法名（其余如 IsAssignableFrom 等放行）。</summary>
-        private static readonly HashSet<string> TypeReflectionMethods = new HashSet<string>(StringComparer.Ordinal)
+        /// <summary>反射对象上属于"写/调用/装载"能力的方法名——唯一被拦截的成员面。</summary>
+        private static readonly HashSet<string> BlockedReflectionMembers = new HashSet<string>(StringComparer.Ordinal)
         {
-            "GetField", "GetFields",
-            "GetProperty", "GetProperties",
-            "GetMethod", "GetMethods",
-            "GetMember", "GetMembers",
-            "GetConstructor", "GetConstructors",
-            "GetEvent", "GetEvents",
-            "GetNestedType", "GetNestedTypes",
-            "GetInterface", "GetInterfaces",
-            "GetCustomAttribute", "GetCustomAttributes",
-            "InvokeMember",
+            "SetValue",      // FieldInfo/PropertyInfo 写
+            "Invoke",        // MethodInfo/ConstructorInfo 任意方法调用
+            "InvokeMember",  // Type.InvokeMember（读写字段+调方法三合一）
+            // Assembly 装载面：静态层拦文本 `Assembly.Load`，这里拦绕行形态
+            // （typeof(X).Assembly.Load(...)——Type.Assembly 属性取到的实例走运行时守卫）
+            "Load", "LoadFrom", "LoadFile", "LoadModule", "UnsafeLoadFrom", "CreateInstance", "GetObject",
         };
 
-        /// <summary>判断 target.methodName 是否属于反射调用。</summary>
-        public static bool IsReflectionCall(object? target, string methodName)
+        /// <summary>判断 target.methodName 是否落在拦截面上（写/任意调用）。</summary>
+        public static bool IsBlockedReflectionCall(object? target, string methodName)
         {
             if (target == null) return false;
 
-            // FieldInfo/PropertyInfo/MethodInfo 等实例（运行时类型命名空间为 System.Reflection）
+            // Type 实例上：InvokeMember 是唯一的写/调用入口（GetField/GetMethod 等读 API 已放行）
+            if (target is Type)
+            {
+                return methodName == "InvokeMember";
+            }
+
+            // System.Reflection 实例（FieldInfo/PropertyInfo/MethodInfo/ConstructorInfo...）：
+            // 只拦 SetValue/Invoke；Name/FieldType/GetValue 等只读面放行
             var runtimeTypeName = target.GetType().Namespace;
             if (runtimeTypeName != null &&
                 runtimeTypeName.StartsWith("System.Reflection", StringComparison.Ordinal))
             {
-                return true;
-            }
-
-            // Type 实例上的反射 API（GetField/GetMethod/...）
-            if (target is Type && TypeReflectionMethods.Contains(methodName))
-            {
-                return true;
+                return BlockedReflectionMembers.Contains(methodName);
             }
 
             return false;
         }
 
-        /// <summary>统一的引导文案（含可直接照抄的替代写法）。</summary>
-        public static string BuildMessage(string methodName)
+        /// <summary>若是被拦截的写/调用则抛出对应文案的异常，否则什么都不做。</summary>
+        public static void ThrowIfBlockedReflectionCall(object? target, string methodName, int line, int column)
         {
-            return $"Reflection is not supported in UCMD ('{methodName}'). " +
-                   "To access private/serialized fields, use: " +
-                   "PropUtils.GetProperty(obj, \"fieldName\"), PropUtils.SetProperty(obj, \"fieldName\", value) " +
-                   "(Editor, supports Undo and [SerializeField] private fields), " +
-                   "or log(DebugUtils.Dump(obj)) for read-only inspection.";
+            if (!IsBlockedReflectionCall(target, methodName)) return;
+
+            throw new ScriptRuntimeException(line, column, methodName == "SetValue"
+                ? BuildWriteMessage()
+                : BuildInvokeMessage(methodName));
         }
 
-        /// <summary>若是反射调用则抛出带指引的异常，否则什么都不做。</summary>
-        public static void ThrowIfReflectionCall(object? target, string methodName, int line, int column)
+        /// <summary>
+        /// 写文案 = 决策树：按目标与字段性质路由到正确的写入口。
+        /// </summary>
+        internal static string BuildWriteMessage()
         {
-            if (IsReflectionCall(target, methodName))
-            {
-                throw new ScriptRuntimeException(line, column, BuildMessage(methodName));
-            }
+            return "Reflection writes are not allowed in UCMD ('SetValue'). " +
+                   "Use the right channel instead:\n" +
+                   "  - Unity object with serialized field (e.g. [SerializeField] private, public on a Component): " +
+                   "PropUtils.SetProperty(obj, \"fieldName\", value) — Undo support and persisted via SerializedObject (Editor).\n" +
+                   "  - Plain C# object, non-serialized runtime field, or Player builds: " +
+                   "DebugUtils.SetFieldValue(obj, \"fieldName\", value).\n" +
+                   "Tip: raw reflection writes on serialized fields are silently reverted at the next serialization pass — " +
+                   "that is why they are routed through the supported write APIs.";
         }
+
+        /// <summary>调用文案：任意私有方法调用不支持。</summary>
+        internal static string BuildInvokeMessage(string methodName)
+        {
+            return $"Arbitrary method invocation via reflection is not supported in UCMD ('{methodName}'). " +
+                   "Calling private/internal APIs can destabilize the editor. " +
+                   "Alternatives: call public methods directly; for private serialized state use PropUtils (Editor) / DebugUtils (any object).";
+        }
+
+        #region 兼容别名（既有调用方）
+
+        /// <summary>旧入口兼容：等价于 IsBlockedReflectionCall。</summary>
+        public static bool IsReflectionCall(object? target, string methodName)
+            => IsBlockedReflectionCall(target, methodName);
+
+        #endregion
     }
 }

@@ -1177,8 +1177,9 @@ namespace UnityUse.ScriptExecutor
                     methodCall.TypeArgument, _context.Usings);
             }
 
-            // 反射调用守卫：在误导性失败（NRE 等）之前给出 PropUtils/DebugUtils 指引
-            ReflectionCallGuard.ThrowIfReflectionCall(target, methodCall.MethodName,
+            // 反射调用守卫（2026-09 能力分面）：读侧（Get*/GetValue/元数据）已放行，
+            // 仅拦截写（SetValue → 决策树文案）与任意调用（Invoke/InvokeMember）
+            ReflectionCallGuard.ThrowIfBlockedReflectionCall(target, methodCall.MethodName,
                 methodCall.Line, methodCall.Column);
 
             // 特殊处理 Unity 组件方法

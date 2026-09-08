@@ -649,3 +649,37 @@ Mathf.Max(0, 32) == 32    // 不再因重载返回 float 而意外失败
 ```
 
 动机：隐式转换命中 float 重载后（如 `Mathf.Max(int, 枚举)`）返回值与整型字面量比较的静默失败。
+
+---
+
+## 17. 反射能力边界（行为增强，2026-09 起）
+
+按**能力**（而非拼写）划界，与 C# 的最大差异是写侧与任意调用：
+
+| 能力 | UCMD | C# |
+|------|------|-----|
+| `typeof(T)` / `obj.GetType()` | ✅（typeof 2026-09 起支持，返回 `System.Type` 实例） | ✅ |
+| `Type.GetField(s)/GetProperty(s)/GetMethod(s)/GetMember(s)/GetInterfaces/GetCustomAttributes` | ✅（含 `BindingFlags.NonPublic`） | ✅ |
+| `FieldInfo/PropertyInfo.GetValue`、反射对象只读成员（`Name`/`FieldType`/`CanRead`/`ReturnType`） | ✅ | ✅ |
+| `FieldInfo/PropertyInfo.SetValue` | ❌ 拦截（决策树文案） | ✅ |
+| `MethodInfo.Invoke` / `ConstructorInfo.Invoke` / `Type.InvokeMember` | ❌ 拦截 | ✅ |
+| `Assembly.Load/LoadFrom/LoadFile`（含 `typeof(X).Assembly.Load(...)` 绕行） | ❌ 双层拦截（静态 + 运行时） | ✅ |
+
+**写入决策树**（拦截错误信息包含同样指引）：
+
+```ucmd
+// Unity 对象 + 序列化字段 → PropUtils（Editor：Undo + 持久化，经 SerializedObject）
+PropUtils.SetProperty(light, "m_Intensity", 5);
+
+// 纯 C# 对象 / 非序列化运行时字段 / Player 构建 → DebugUtils（失败显式抛错）
+DebugUtils.SetFieldValue(manager, "_cache", list);
+```
+
+设计动机：
+
+- **读的边界是神学**——`DebugUtils.GetFieldValue` 与 `field.GetValue` 能力等价，拦拼写只产生改写往返，无安全增益
+- **写的边界是工程**——裸写序列化字段改的是内存镜像，编辑器下次序列化回写时静默回滚（"明明改了又变回去"的灵异现场）；PropUtils 经 SerializedObject 才有 Undo 与持久化。写路由是为了**正确性**，不只是安全
+- **任意 Invoke 是最尖的边缘**——可调任何私有编辑器 API，是崩编辑器的主要风险面
+- DebugUtils.SetFieldValue 对 Unity 对象的序列化字段裸写在编辑器非播放模式下输出回滚警告（不阻断）
+
+注意事项：`GetValue` 可能触发属性 getter 副作用（与 `DebugUtils.GetPropertyValue` 等价暴露）；IL2CPP/Player 构建上被 stripped 的类型读反射可能 `MissingMethodException`（编辑器主战场不受影响）；静态字段的读经 `BindingFlags.Static` 可用，**静态写无通道**（出现真实需求再加指定写 API）。

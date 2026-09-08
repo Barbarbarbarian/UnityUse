@@ -64,12 +64,15 @@ namespace UnityUse.Test.Editor {
 		}
 
 		[Test]
-		public void ReflectionError_ReturnsReflectionHint()
+		public void ReflectionWriteError_ReturnsReflectionHint()
 		{
-			// 反射写法：运行时守卫拦截 + REFLECTION_USAGE 提示
+			// 反射写（2026-09 起读侧放行，本测试改为写形态）：运行时守卫拦截 + REFLECTION_USAGE 提示。
+			// 用 Vector3 声明字段——GameObject.m_Name 是 native 字段，托管 GetField 返回 null
 			var path = WriteTempScript("hint_reflection_test.ucmd",
-				"var go = new GameObject(\"H\");\n" +
-				"var f = go.GetType().GetField(\"m_Name\");\n");
+				"using System.Reflection;\n" +
+				"var v = new Vector3(1, 2, 3);\n" +
+				"var f = v.GetType().GetField(\"x\", BindingFlags.Public | BindingFlags.Instance);\n" +
+				"f.SetValue(v, 5f);\n");
 
 			var parameters = ParamsJson(path);
 			ExpectFailureLog();

@@ -607,6 +607,26 @@ go.GetComponentInChildren("Collider", true);
 
 **替代方案：** 逐个修拦截器的参数透传（已作为独立一轮完成并验证）——但平行实现的问题会反复再生；给 `FindBestMethod` 加通用泛型推断后连 `Instantiate` 拦截也可删——与 `MethodResolution.cs` 已记录的"不做通用合一（过度设计）"决策冲突，未采纳。
 
+### 2026-09-08: 反射系统按能力分面（读放行 / 写走指定写通道 / 调用与装载全拦）
+
+**问题：** LLM 生成的诊断脚本高频携带反射（`BindingFlags`、`GetField`、`typeof`），四层拦截（SafetyChecker 类型名单、ReflectionCallGuard 运行时守卫、LlmHintChecker 提示、typeof 显式报错）全部拒绝——但读侧能力早已通过 `DebugUtils.GetFieldValue` 等白名单等价泄出，边界是"拼写神学"，每次撞墙都是纯改写往返。同时提示系统开始与现实脱节（P1 位运算修复后 `BindingFlags` 已是一等公民，hint 仍在告警"不支持反射"）。
+
+**决策：** 按**能力**而非拼写划界——
+
+- **读放行**：`typeof(T)`（返回原生 Type 实例）、`GetType()`、`Type.Get*` 元数据 API、`FieldInfo/PropertyInfo.GetValue` 与反射对象只读成员。理由：与 DebugUtils 等价暴露，拦拼写无安全增益；读侧的组合价值（遍历/过滤）正是 LLM 诊断脚本的形态
+- **写拦截 + 决策树路由**：`SetValue` 拦截，错误信息给出决策树——Unity 对象+序列化字段 → `PropUtils.SetProperty`（Undo+持久化）；纯 C# 对象/非序列化/Player → `DebugUtils.SetFieldValue`。理由：**写的边界是工程而非神学**——裸写序列化字段改内存镜像，下次序列化回写静默回滚；PropUtils 不是 SetValue 的包装而是语义不同的通道
+- **调用与装载全拦**：`MethodInfo/ConstructorInfo.Invoke`、`Type.InvokeMember`（任意私有编辑器 API = 崩编辑器主风险面）；`Assembly.Load` 系双层拦截（静态文本 + 运行时 `typeof(X).Assembly.Load(...)` 绕行形态）
+- **DebugUtils 修缮**：写失败显式抛错（原静默 `return false` 是静默失败家族成员）；序列化字段裸写在编辑器非播放模式警告回滚风险；`GetFields/GetProperties/GetMethods` 降 internal（返回的反射对象对脚本半残，脚本面用 `GetFieldNames` 等）
+- **LlmHintChecker** 触发正则缩窄到真拦截形态（`SetValue`/`InvokeMember`/`Assembly.Load`），删除 `BindingFlags`/`System.Reflection`/`GetType().GetXxx`/`GetValue` 四个误报源
+
+**威胁模型假设：** 脚本半可信（agent 生成、用户可见结果与可回滚）。若未来纳入"脚本内容不可信"场景（prompt injection），写/调用侧的白名单拼写守门作为集中审计点仍有价值，可重新收紧。
+
+**明确不做：** 静态字段写通道（无真实需求，出现再加指定写 API）；`MethodInfo.Invoke` 任何形式的放行。
+
+**验证：** headless 全量回归（含改写的 Guard/Hint 管线测试与新增 Boundary 套件）；KMLG 实测读链、拦截文案、DebugUtils 抛错；script_ref 文档同步后 republish。
+
+**替代方案：** 全面放行反射（写侧的序列化回滚陷阱与编辑器稳定性不可接受）；维持现状只修提示误报（读侧改写往返的摩擦持续存在，且 hint 与行为的矛盾会训练 agent 忽略提示）。
+
 ---
 
 ## 附录：设计模式参考

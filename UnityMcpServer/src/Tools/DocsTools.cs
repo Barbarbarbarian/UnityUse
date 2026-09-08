@@ -378,7 +378,7 @@ return player;
 
 ## 不支持
 
-Lambda、try-catch、switch、lock、async/await、类定义。LINQ 仅支持无参方法（`First`/`Count`/`Reverse` 等），不支持带 Lambda 的方法（`Where(x => ...)`）。`System.IO.File`/`Directory` 仅允许工程目录内的只读白名单方法，仍禁止网络/进程操作。不可直接使用 System.Reflection，但可通过 PropUtils / DebugUtils 工具类安全地访问私有成员，详见 `script_ref(builtin)`。完整清单见 `script_ref(section: ""safety"")`。
+Lambda、switch、lock、async/await、类定义。LINQ 仅支持无参方法（`First`/`Count`/`Reverse` 等），不支持带 Lambda 的方法（`Where(x => ...)`）。`System.IO.File`/`Directory` 仅允许工程目录内的只读白名单方法，仍禁止网络/进程操作。反射**读**已放行（`typeof` / `GetType()` / `GetField(s)` / `FieldInfo.GetValue` 等）；反射**写**与任意 `Invoke`、`Assembly` 装载被拦——字段写入用 PropUtils（Unity 对象序列化字段，Undo+持久化）或 DebugUtils.SetFieldValue（纯 C# 对象/非序列化/Player），详见 `script_ref(section: ""safety"")`。
 
 ## 章节索引
 
@@ -699,22 +699,24 @@ if (PropUtils.HasProperty(player, ""specialAbility"")) {
 
 ### 内置工具类：DebugUtils
 
-运行时调试工具类，使用反射获取任意 C# 对象的内部状态（包括私有字段）。
+运行时调试工具类，访问任意 C# 对象的内部状态（包括私有字段）。定位：**指定写通道**（PropUtils 覆盖不到的：纯 C# 对象、非序列化运行时字段、Player 构建）+ 便捷读/转储。
 
 > **命名空间**：`using UnityUse.Runtime;` 或使用完全限定名 `UnityUse.Runtime.DebugUtils`
 
 | 方法 | 说明 |
 |------|------|
 | `GetFieldValue(obj, fieldName)` | 获取字段值（含私有字段） |
-| `SetFieldValue(obj, fieldName, value)` | 设置字段值（谨慎使用） |
+| `SetFieldValue(obj, fieldName, value)` | 设置字段值（失败抛错并说明原因；对 Unity 对象的序列化字段裸写会警告可能被回滚，建议 PropUtils） |
 | `HasField(obj, fieldName)` | 检查字段是否存在 |
 | `GetFieldNames(obj)` | 获取所有字段名称 |
 | `GetPropertyValue(obj, propName)` | 获取属性值 |
-| `SetPropertyValue(obj, propName, value)` | 设置属性值 |
+| `SetPropertyValue(obj, propName, value)` | 设置属性值（失败抛错） |
 | `GetPropertyNames(obj)` | 获取所有属性名称 |
 | `HasMethod(obj, methodName)` | 检查方法是否存在 |
 | `GetTypeSummary(obj)` | 获取类型信息摘要 |
-| `Dump(obj, maxDepth, includeProps)` | 转储对象状态为字符串 |
+| `Dump(obj, maxDepth, includeProps)` | 转储对象状态为字符串（递归 + 循环引用保护） |
+
+反射读（`typeof` / `GetType()` / `GetField` / `FieldInfo.GetValue` 等）已直接放行，无需经过 DebugUtils——它保留的是**便捷拼写 + Dump 格式化 + 写通道**的价值。
 
 **示例：**
 ```csharp
@@ -735,12 +737,15 @@ var dump = DebugUtils.Dump(player, 2);
 Debug.Log(dump);
 ```
 
-**PropUtils vs DebugUtils：**
+**PropUtils vs DebugUtils 写入决策：**
 | 特性 | PropUtils | DebugUtils |
 |------|-----------|------------|
-| 适用对象 | 仅 Unity.Object | 任意 C# 对象 |
-| Undo 支持 | ✅ | ❌ |
+| 适用对象 | 仅 Unity.Object（序列化字段） | 任意 C# 对象（含非序列化字段） |
+| Undo 支持 | ✅ | ❌（内存写，不持久化） |
 | 运行时可用 | ❌ 仅编辑器 | ✅ |
+| 失败语义 | 报错并给替代方案 | 抛错并说明原因（2026-09 起） |
+
+> 反射**读**（`typeof`/`GetField`/`GetValue`）已直接放行，两条通道保留的价值是**写侧路由**（正确的持久化/撤销语义）与便捷 API（`Dump` 等）。
 
 ### 常用 Unity API
 ```csharp
@@ -775,9 +780,28 @@ Destroy(cube);
 - **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
 - **网络**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
 - **进程**：`Process`, `ProcessStartInfo`
-- **反射**：`Assembly`, `MethodInfo`, `TypeInfo`（反射类型已被禁止，调用其方法会被拦截）
 - **不安全类型**：`IntPtr`, `UIntPtr`
 - **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
+
+### 反射能力边界（2026-09 能力分面）
+
+按能力（而非拼写）划界：
+
+**允许（读侧）**：
+- `typeof(T)`、`obj.GetType()`
+- `Type` 的元数据 API：`GetField(s)` / `GetProperty(s)` / `GetMethod(s)` / `GetMember(s)` / `GetInterfaces` / `GetCustomAttributes` 等
+- 反射对象只读成员与取值：`FieldInfo.Name / FieldType / GetValue`、`PropertyInfo.PropertyType / CanRead / GetValue`、`MethodInfo.Name / ReturnType`
+
+**禁止（写 / 任意调用 / 装载）**：
+- `FieldInfo/PropertyInfo.SetValue` —— 写走指定写通道（见下方决策树）
+- `MethodInfo.Invoke` / `ConstructorInfo.Invoke` / `Type.InvokeMember`（任意私有方法调用，有编辑器稳定性风险）
+- `Assembly` 类型及一切装载形态（`Assembly.Load/LoadFrom/LoadFile`，含 `typeof(X).Assembly.Load(...)` 绕行形态）
+
+**写入决策树**（运行时拦截文案同样包含此指引）：
+- 目标是 Unity 对象 + 序列化字段（`[SerializeField]` 私有 / 组件公共字段）→ `PropUtils.SetProperty(obj, ""fieldName"", value)`（Editor：Undo + 持久化）
+- 纯 C# 对象 / 非序列化运行时字段 / Player 构建 → `DebugUtils.SetFieldValue(obj, ""fieldName"", value)`
+
+注意：对序列化字段做裸写（非 SerializedObject 路径）改的是内存镜像，编辑器下次序列化回写时会静默回滚——这是写路由存在的原因。`GetValue` 可能触发属性 getter 的副作用；IL2CPP/Player 构建上被 stripped 的类型读反射可能失败（编辑器不受影响）。
 
 ### 文件系统只读白名单
 
@@ -800,7 +824,8 @@ Destroy(cube);
 - 不支持 try-catch 异常处理（提前用 if 判断避免异常路径）
 - 支持顶层 C# 风格函数定义，但不支持嵌套函数定义、闭包、`yield`、异步、Lambda 表达式（`=>`）、委托
 - **LINQ 仅支持无参方法**（`First`/`Last`/`Count`/`Reverse`/`Any`/`Contains`/`ToArray` 等）；不支持带 Lambda 的方法（`Where(x => ...)`/`Select(x => ...)` 等），筛选/映射请用 `for`/`foreach` 循环
-- 不支持 `switch`（用 if/else if 链）、`lock`（单线程无需）、`is`、`typeof`、`default`、`using (...) {}`（只支持 using 指令）
+- 不支持 `switch`（用 if/else if 链）、`lock`（单线程无需）、`using (...) {}`（只支持 using 指令）
+- `is`（2026-08）、`typeof`（2026-09）、`default(T)`（2026-08）已支持；`is T x` 模式绑定不支持
 - 支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）或显式类型名声明变量
 - 泛型类型参数支持方法调用和对象创建（如 `GetComponent<T>()`、`new List<string>()`）
 - 匿名对象内部实现为字典，支持点号和索引器两种访问方式

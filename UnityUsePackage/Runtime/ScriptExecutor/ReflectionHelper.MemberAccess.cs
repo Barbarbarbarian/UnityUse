@@ -263,9 +263,9 @@ namespace UnityUse.ScriptExecutor
         {
             if (target == null) throw new ScriptRuntimeException("Cannot invoke method on null target");
 
-            // 反射调用兜底守卫（GameObject/Component 特判路径也会到达这里）
-            if (ReflectionCallGuard.IsReflectionCall(target, methodName))
-                throw new ScriptRuntimeException(ReflectionCallGuard.BuildMessage(methodName));
+            // 反射调用兜底守卫（GameObject/Component 特判路径也会到达这里）。
+            // 2026-09 能力分面：读侧放行，仅拦截写/任意调用
+            ReflectionCallGuard.ThrowIfBlockedReflectionCall(target, methodName, 0, 0);
 
             var type = target.GetType();
             var argCount = args?.Length ?? 0;

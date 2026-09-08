@@ -33,8 +33,8 @@ namespace UnityUse.Runtime.Commands
         private static readonly string[] Reminders =
         {
             "Before writing a new script, run list_addons (or check the addon list from pair) - reusing an existing addon is usually faster and more reliable than writing from scratch.",
-            "Set [SerializeField] private fields on Unity objects with PropUtils.SetProperty(obj, \"fieldName\", value) - direct field access won't work on private fields. PropUtils also supports Undo, enums, vectors, and reference types. See script_ref(section: \"builtin\").",
-            "Read/write private fields on any C# object (not just Unity objects) with DebugUtils - GetFieldValue/SetFieldValue/Dump are great for inspecting internal state. See script_ref(section: \"builtin\").",
+            "Set [SerializeField] private fields on Unity objects with PropUtils.SetProperty(obj, \"fieldName\", value) - Undo + persisted via SerializedObject. For plain C# objects, non-serialized runtime fields, or Player builds use DebugUtils.SetFieldValue instead. See script_ref(section: \"builtin\").",
+            "Reflection READS are allowed in scripts: typeof(T), GetType(), GetField(s)/GetProperty(s), FieldInfo.GetValue, BindingFlags. Writes and arbitrary Invoke are not - route writes through PropUtils (serialized, Undo) or DebugUtils.SetFieldValue (everything else). DebugUtils.Dump(obj) formats internal state in one call.",
             "Parse JSON strings in scripts with parseJson(str) - returns Dictionary/List/primitives. Essential when addons take structured params (e.g. fields_json).",
             "Don't leave useful scripts in Temp/ - move them to Assets/ or another persistent directory with @name/@description metadata to turn them into reusable, list_addons-discoverable addons. Temp/ is for one-off scripts only.",
             "list_hierarchy and find_objects results include instance_id - use get_object(instance_id: ...) or find_references(instance_id: ...) for unambiguous references that never break on duplicate names. More reliable than paths.",

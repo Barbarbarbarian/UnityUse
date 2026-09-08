@@ -162,17 +162,7 @@ namespace UnityUse.Test {
 
 		#endregion
 
-		#region REFLECTION_USAGE
-
-		[Test]
-		public void Hint_Reflection_GetTypeGetField_Detected() {
-			AssertHasHint("var f = go.GetType().GetField(\"m_Name\");", "REFLECTION_USAGE");
-		}
-
-		[Test]
-		public void Hint_Reflection_BindingFlags_Detected() {
-			AssertHasHint("var f = t.GetField(\"x\", BindingFlags.NonPublic);", "REFLECTION_USAGE");
-		}
+		#region REFLECTION_USAGE（2026-09 能力分面：只提示真正会被拦截的形态）
 
 		[Test]
 		public void Hint_Reflection_SetValue_Detected() {
@@ -180,8 +170,28 @@ namespace UnityUse.Test {
 		}
 
 		[Test]
+		public void Hint_Reflection_InvokeMember_Detected() {
+			AssertHasHint("t.InvokeMember(\"x\", 20, null, o, null);", "REFLECTION_USAGE");
+		}
+
+		[Test]
+		public void Hint_Reflection_AssemblyLoad_Detected() {
+			AssertHasHint("System.Reflection.Assembly.Load(bytes);", "REFLECTION_USAGE");
+		}
+
+		[Test]
+		public void Hint_Reflection_BindingFlags_NoLongerWarned() {
+			// 读反射已放行：BindingFlags / GetField / GetValue 不再提示
+			AssertNoHint("var f = t.GetField(\"x\", BindingFlags.NonPublic);", "REFLECTION_USAGE");
+		}
+
+		[Test]
+		public void Hint_Reflection_GetTypeGetField_NoLongerWarned() {
+			AssertNoHint("var f = go.GetType().GetField(\"m_Name\");", "REFLECTION_USAGE");
+		}
+
+		[Test]
 		public void Hint_Reflection_GetTypeAlone_NoHint() {
-			// 仅 GetType().Name 这类基本用法不应触发
 			AssertNoHint("var n = go.GetType().Name;", "REFLECTION_USAGE");
 		}
 
