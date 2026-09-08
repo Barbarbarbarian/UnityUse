@@ -64,7 +64,7 @@ Examples:
         var viewStr = GetFlag(flags, "--view");
         if (!string.IsNullOrEmpty(viewStr))
         {
-            var v = viewStr.ToLower();
+            var v = viewStr.ToLowerInvariant();
             if (v == "scene" || v == "game")
                 view = v;
         }

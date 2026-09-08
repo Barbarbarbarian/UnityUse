@@ -730,7 +730,7 @@ public abstract class UnityCommandBase : Command
         {
             var arg = args[i];
 
-            if (arg.StartsWith("--"))
+            if (arg.StartsWith("--", StringComparison.Ordinal))
             {
                 var eqIdx = arg.IndexOf('=');
                 var flagName = eqIdx >= 0 ? arg.Substring(0, eqIdx) : arg;
@@ -759,7 +759,7 @@ public abstract class UnityCommandBase : Command
                     return null;
                 }
             }
-            else if (arg.StartsWith("-") && arg.Length > 1 && !IsNumber(arg))
+            else if (arg.StartsWith('-') && arg.Length > 1 && !IsNumber(arg))
             {
                 if (!knownFlags.Contains(arg))
                 {
@@ -797,7 +797,7 @@ public abstract class UnityCommandBase : Command
                                               || int.TryParse(s, out _);
 
     /// <summary>选项的空格形式取值是否合法：非 "-" 开头，或负数（如 --id -14568）。</summary>
-    private static bool IsArgValue(string s) => !s.StartsWith("-") || IsNumber(s);
+    private static bool IsArgValue(string s) => !s.StartsWith('-') || IsNumber(s);
 
     protected static string? GetFlag(Dictionary<string, string> flags, params string[] names)
     {
@@ -842,7 +842,7 @@ public abstract class UnityCommandBase : Command
         {
             for (int j = 1; j <= n; j++)
             {
-                var cost = char.ToLower(a[i - 1]) == char.ToLower(b[j - 1]) ? 0 : 1;
+                var cost = char.ToLowerInvariant(a[i - 1]) == char.ToLowerInvariant(b[j - 1]) ? 0 : 1;
                 dp[i, j] = Math.Min(
                     Math.Min(dp[i - 1, j] + 1, dp[i, j - 1] + 1),
                     dp[i - 1, j - 1] + cost);

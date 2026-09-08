@@ -304,8 +304,8 @@ namespace UcmdHarness
             private static int LegacyStringContentLength(string tokenText)
             {
                 var body = tokenText;
-                if (body.StartsWith("\"")) body = body.Substring(1);
-                if (body.EndsWith("\"")) body = body.Substring(0, body.Length - 1);
+                if (body.StartsWith('"')) body = body.Substring(1);
+                if (body.EndsWith('"')) body = body.Substring(0, body.Length - 1);
                 int length = 0;
                 for (int i = 0; i < body.Length; i++)
                 {

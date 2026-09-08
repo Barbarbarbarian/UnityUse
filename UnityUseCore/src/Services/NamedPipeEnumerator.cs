@@ -86,7 +86,7 @@ public static class NamedPipeEnumerator
 
                     // Strip CoreFxPipe_ prefix — clients use the raw pipe name,
                     // .NET adds CoreFxPipe_ internally on Linux
-                    var pipeName = fileName.StartsWith("CoreFxPipe_")
+                    var pipeName = fileName.StartsWith("CoreFxPipe_", StringComparison.Ordinal)
                         ? fileName.Substring("CoreFxPipe_".Length)
                         : fileName;
 
@@ -120,7 +120,7 @@ public static class NamedPipeEnumerator
     private static string ExtractProjectName(string pipeName)
     {
         // 从 "unity_use_projectname" 提取 "projectname"
-        if (pipeName.StartsWith(PipePrefix))
+        if (pipeName.StartsWith(PipePrefix, StringComparison.Ordinal))
         {
             return pipeName.Substring(PipePrefix.Length);
         }

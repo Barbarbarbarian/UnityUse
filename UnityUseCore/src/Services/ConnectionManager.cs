@@ -114,7 +114,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
         {
             // 处理管道名称格式
             var actualPipeName = pipeName;
-            if (pipeName.StartsWith(@"\\.\pipe\"))
+            if (pipeName.StartsWith(@"\\.\pipe\", StringComparison.Ordinal))
             {
                 actualPipeName = pipeName.Substring(@"\\.\pipe\".Length);
             }
@@ -418,16 +418,16 @@ public class ConnectionManager : IConnectionManager, IDisposable
         const string Prefix = "unity_use_";
         var name = pipeName;
 
-        if (pipeName.StartsWith(@"\\.\pipe\"))
+        if (pipeName.StartsWith(@"\\.\pipe\", StringComparison.Ordinal))
         {
             name = pipeName.Substring(@"\\.\pipe\".Length);
         }
-        else if (pipeName.StartsWith("/tmp/"))
+        else if (pipeName.StartsWith("/tmp/", StringComparison.Ordinal))
         {
             name = pipeName.Substring("/tmp/".Length);
         }
 
-        if (name.StartsWith(Prefix))
+        if (name.StartsWith(Prefix, StringComparison.Ordinal))
         {
             return name.Substring(Prefix.Length);
         }
@@ -441,5 +441,6 @@ public class ConnectionManager : IConnectionManager, IDisposable
         {
             CleanupConnection();
         }
+        GC.SuppressFinalize(this);
     }
 }

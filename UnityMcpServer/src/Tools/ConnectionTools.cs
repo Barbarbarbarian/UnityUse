@@ -148,7 +148,7 @@ public class ConnectionTools : StatelessToolBase
     private static string ExtractProjectName(string pipeName)
     {
         const string Prefix = "unity_use_";
-        if (pipeName.StartsWith(Prefix))
+        if (pipeName.StartsWith(Prefix, StringComparison.Ordinal))
         {
             return pipeName.Substring(Prefix.Length);
         }

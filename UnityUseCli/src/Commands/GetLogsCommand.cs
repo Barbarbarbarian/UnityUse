@@ -166,13 +166,13 @@ Examples:
         var stackTrace = GetStringProperty(log, "stackTrace");
 
         // Format level indicator
-        var levelIndicator = level.ToLower() switch
+        var levelIndicator = level.ToLowerInvariant() switch
         {
             "error" => "[ERR]",
             "warning" or "warn" => "[WRN]",
             "info" => "[INF]",
             "debug" => "[DBG]",
-            _ => $"[{level.ToUpper()[..Math.Min(3, level.Length)]}]"
+            _ => $"[{level.ToUpperInvariant()[..Math.Min(3, level.Length)]}]"
         };
 
         // Print log line

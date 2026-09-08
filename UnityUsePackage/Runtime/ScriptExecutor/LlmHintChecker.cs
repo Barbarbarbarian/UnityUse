@@ -13,17 +13,17 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 提示代码（如 TMP_TEXT）
         /// </summary>
-        public string code;
+        public string code = "";
 
         /// <summary>
         /// 警告信息
         /// </summary>
-        public string message;
+        public string message = "";
 
         /// <summary>
         /// 建议修正方式
         /// </summary>
-        public string suggestion;
+        public string suggestion = "";
     }
 
     /// <summary>

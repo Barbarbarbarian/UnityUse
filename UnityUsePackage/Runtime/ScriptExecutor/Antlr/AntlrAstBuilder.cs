@@ -1012,8 +1012,8 @@ namespace UnityUse.ScriptExecutor.Antlr
         {
             // Strip the leading quote and the trailing quote (if present).
             var body = tokenText;
-            if (body.StartsWith("\"")) body = body.Substring(1);
-            if (body.EndsWith("\"")) body = body.Substring(0, body.Length - 1);
+            if (body.StartsWith('"')) body = body.Substring(1);
+            if (body.EndsWith('"')) body = body.Substring(0, body.Length - 1);
 
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < body.Length; i++)

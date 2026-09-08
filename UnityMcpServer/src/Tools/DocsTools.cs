@@ -298,7 +298,7 @@ pair(pipe_name: ""unity_use_newprojectname"")
             ["addon"] = GetAddonSection()
         };
 
-        if (!string.IsNullOrEmpty(section) && sections.TryGetValue(section.ToLower(), out var specificSection))
+        if (!string.IsNullOrEmpty(section) && sections.TryGetValue(section.ToLowerInvariant(), out var specificSection))
         {
             return specificSection;
         }

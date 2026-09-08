@@ -379,12 +379,12 @@ Examples:
         argsJson = argsJson.Trim();
 
         // 1. Remove outer single quotes: '{"name":"Enemy"}' -> {"name":"Enemy"}
-        if (argsJson.StartsWith("'") && argsJson.EndsWith("'"))
+        if (argsJson.StartsWith('\'') && argsJson.EndsWith('\''))
         {
             argsJson = argsJson[1..^1];
         }
         // 2. Remove outer double quotes: "{\"name\":\"Enemy\"}" -> {\"name\":\"Enemy\"}
-        else if (argsJson.StartsWith("\"") && argsJson.EndsWith("\""))
+        else if (argsJson.StartsWith('"') && argsJson.EndsWith('"'))
         {
             argsJson = argsJson[1..^1];
         }

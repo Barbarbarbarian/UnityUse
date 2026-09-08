@@ -70,7 +70,7 @@ public static class ConfigManager
         if (string.IsNullOrEmpty(content)) return null;
 
         // 检测是否是 JSON（以 { 开头）
-        if (content.StartsWith("{"))
+        if (content.StartsWith('{'))
         {
             try
             {

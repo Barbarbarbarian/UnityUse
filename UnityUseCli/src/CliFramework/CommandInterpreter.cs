@@ -194,7 +194,7 @@
                     lineNumber++;
                     string trimmedLine = line.Trim();
 
-                    if (string.IsNullOrEmpty(trimmedLine) || trimmedLine.StartsWith("//"))
+                    if (string.IsNullOrEmpty(trimmedLine) || trimmedLine.StartsWith("//", StringComparison.Ordinal))
                     {
                         continue;
                     }
