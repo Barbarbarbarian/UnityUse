@@ -587,3 +587,65 @@ foreach (var i in items) { try { break; } finally { print("f"); } }  // 每次�
 **什么时候仍应改写**：脚本依赖 catch 做错误恢复时，降级语义会产生与 C# 显著不同的结果——此时应改用 `if` 预检（如先 `File.Exists` 再读文件）。finally 用于清理的场景可保留（出错路径也执行）。
 
 **步进调试器限制**：`try`/`finally` 块在 SteppableExecutor 中**整块原子执行**（内部不单步/不断点）——异常路由与步进帧栈模型不合。要观察 try 内部执行过程，去掉 try-catch 再单步即可（降级语义下等价）。
+
+---
+
+## 16. 位运算符与转换运算符（行为增强，2026-09 起）
+
+### 16.1 位运算符 `| & ^ ~`
+
+语法与优先级按 C# 规范：`|| < && < | < ^ < & < 相等性`，`~` 为一元运算符。求值语义：
+
+| 操作数组合 | 行为 |
+|-----------|------|
+| 枚举 `|` 枚举 | 按底层类型计算后回填枚举（`E \| E → E`，C# 语义）；flags 组合 `BindingFlags.NonPublic \| BindingFlags.Instance` |
+| 枚举 `|` 整数 | **宽松规则**（C# 需显式转换）：按底层计算返回枚举——LLM 写 layer/mask 组合的常见形态 |
+| 整数 `|` 整数 | byte/short 提升为 int，任一 long 则 long |
+| bool `&` bool | 非短路逻辑（C# 语义，与 `&&` 的短路相对） |
+| 浮点操作数 | **拒绝并报错**（与 C# 一致） |
+| 用户类型 | 走 `op_BitwiseOr`/`op_BitwiseAnd`/`op_ExclusiveOr`/`op_OnesComplement` 运算符重载 |
+
+**保持拒绝**：枚举间 `+`/`-` 在 C# 中本就不合法，UCMD 同样报错（需 `(int)` 转换后运算）。
+
+```ucmd
+using System.Reflection;
+var flags = BindingFlags.NonPublic | BindingFlags.Instance;   // (int)flags == 36
+var masked = flags & ~BindingFlags.Instance;                  // 掩码清除
+var any = p & q | r ^ s;                                      // 与 C# 优先级一致
+```
+
+### 16.2 隐式转换命中重载（binder 层）
+
+方法参数匹配失败时，按以下顺序尝试隐式转换（近似 C# 规则的宽松子集）：
+
+1. 内置数值提升（int→float→double 等，既有行为）
+2. **枚举 → 底层数值**（宽松规则；C# 中为显式转换）：int 参数的 API 可直接接收枚举值
+3. **用户定义 `op_Implicit`**：运算符定义在源或目标类型上（C# 规则），单跳、不与数值提升链式组合
+
+```ucmd
+// LayerMask 定义了 implicit operator int —— 直接命中 CheckCapsule(int layerMask) 重载
+Physics.CheckCapsule(a, b, 0.1f, Physics.DefaultRaycastLayers);
+
+// 枚举值传 int 参数
+Mathf.Max(0, BindingFlags.NonPublic);   // == 32
+```
+
+### 16.3 显式转换 `(T)x`
+
+cast 语法在既有数值互转、int→枚举的基础上新增：
+
+- **枚举 → 数值**：`(int)someEnum` 经底层值
+- **用户定义转换运算符**：`(int)someLayerMask` 等，`op_Implicit` 与 `op_Explicit` 均可（cast 语法权限；op_Implicit 优先）
+
+绕行方案 `someLayerMask.value` 仍可用，但不再需要记忆内部结构。
+
+### 16.4 数值跨类型相等性（行为增强）
+
+`==` / `!=` 对数值操作数按 C# 提升语义比较（任一 double → double、任一 float → float、整数族 → long），不再要求精确类型匹配：
+
+```ucmd
+32f == 32                 // true（此前为 false——装箱 Equals 按精确类型比较）
+Mathf.Max(0, 32) == 32    // 不再因重载返回 float 而意外失败
+```
+
+动机：隐式转换命中 float 重载后（如 `Mathf.Max(int, 枚举)`）返回值与整型字面量比较的静默失败。

@@ -1,0 +1,4 @@
+var flags = BindingFlags.NonPublic | BindingFlags.Instance;
+var masked = flags & ~BindingFlags.Public;
+var xored = a ^ b;
+var logic = p & q | r ^ s;

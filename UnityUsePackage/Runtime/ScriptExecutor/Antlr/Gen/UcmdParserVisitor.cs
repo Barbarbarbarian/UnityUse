@@ -434,6 +434,24 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitAndExpression([NotNull] UcmdParser.AndExpressionContext context);
 	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.bitwiseOrExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitBitwiseOrExpression([NotNull] UcmdParser.BitwiseOrExpressionContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.bitwiseXorExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitBitwiseXorExpression([NotNull] UcmdParser.BitwiseXorExpressionContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.bitwiseAndExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitBitwiseAndExpression([NotNull] UcmdParser.BitwiseAndExpressionContext context);
+	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.isExpression"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

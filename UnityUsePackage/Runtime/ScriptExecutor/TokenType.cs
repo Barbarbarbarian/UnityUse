@@ -60,6 +60,10 @@ namespace UnityUse.ScriptExecutor
         Bang,           // !
         AmpersandAmpersand,  // &&
         PipePipe,       // ||
+        Ampersand,      // & (位与 / bool 非短路逻辑与)
+        Pipe,           // | (位或 / bool 非短路逻辑或)
+        Caret,          // ^ (位异或 / bool 逻辑异或)
+        Tilde,          // ~ (按位取反)
 
         // 分隔符
         LeftParen,      // (

@@ -839,6 +839,42 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitAndExpression([NotNull] UcmdParser.AndExpressionContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.bitwiseOrExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterBitwiseOrExpression([NotNull] UcmdParser.BitwiseOrExpressionContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.bitwiseOrExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitBitwiseOrExpression([NotNull] UcmdParser.BitwiseOrExpressionContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.bitwiseXorExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterBitwiseXorExpression([NotNull] UcmdParser.BitwiseXorExpressionContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.bitwiseXorExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitBitwiseXorExpression([NotNull] UcmdParser.BitwiseXorExpressionContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.bitwiseAndExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterBitwiseAndExpression([NotNull] UcmdParser.BitwiseAndExpressionContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.bitwiseAndExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitBitwiseAndExpression([NotNull] UcmdParser.BitwiseAndExpressionContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.isExpression"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>

@@ -385,6 +385,15 @@ namespace UnityUse.ScriptExecutor
             if (targetType.IsEnum && (sourceType == typeof(int) || sourceType == typeof(string)))
                 return true;
 
+            // 枚举 → 底层数值（2026-09 转换批次，宽松规则）：int 参数的 API 接收枚举值
+            if (sourceType.IsEnum && IsNumericType(targetType))
+                return true;
+
+            // 用户定义隐式转换（2026-09 转换批次）：LayerMask→int 等 op_Implicit，
+            // 定义在源或目标类型上；隐式匹配不认 op_Explicit（那是 cast 语法的权限）
+            if (ReflectionHelper.FindConversionOperator(sourceType, targetType, explicitOnly: false) != null)
+                return true;
+
             return false;
         }
 

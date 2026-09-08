@@ -622,6 +622,9 @@ namespace UcmdHarness
             UcmdParser.GREATER_EQUAL => TokenType.GreaterEqual,
             UcmdParser.AMP_AMP => TokenType.AmpersandAmpersand,
             UcmdParser.PIPE_PIPE => TokenType.PipePipe,
+            UcmdParser.AMP => TokenType.Ampersand,
+            UcmdParser.PIPE => TokenType.Pipe,
+            UcmdParser.CARET => TokenType.Caret,
             UcmdParser.QUESTION_QUESTION => TokenType.QuestionQuestion,
             _ => throw new InvalidOperationException($"unexpected binary operator token {tokenType}")
         };
@@ -633,6 +636,16 @@ namespace UcmdHarness
             => BuildBinaryChain(context);
 
         public override object? VisitAndExpression(UcmdParser.AndExpressionContext context)
+            => BuildBinaryChain(context);
+
+        // 位运算三层（2026-09）：| ^ & 与既有二元链同构，仅优先级层不同
+        public override object? VisitBitwiseOrExpression(UcmdParser.BitwiseOrExpressionContext context)
+            => BuildBinaryChain(context);
+
+        public override object? VisitBitwiseXorExpression(UcmdParser.BitwiseXorExpressionContext context)
+            => BuildBinaryChain(context);
+
+        public override object? VisitBitwiseAndExpression(UcmdParser.BitwiseAndExpressionContext context)
             => BuildBinaryChain(context);
 
         public override object? VisitEqualityExpression(UcmdParser.EqualityExpressionContext context)
@@ -687,7 +700,9 @@ namespace UcmdHarness
             var operand = (Expression)Visit(operandCtx)!;
             var unary = new UnaryExpression
             {
-                Operator = opTok.Type == UcmdParser.BANG ? TokenType.Bang : TokenType.Minus,
+                Operator = opTok.Type == UcmdParser.BANG ? TokenType.Bang
+                    : opTok.Type == UcmdParser.MINUS ? TokenType.Minus
+                    : TokenType.Tilde,
                 Operand = operand
             };
             SetPos(unary, Stop(operandCtx));

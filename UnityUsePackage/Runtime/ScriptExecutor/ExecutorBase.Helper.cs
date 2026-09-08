@@ -275,8 +275,37 @@ namespace UnityUse.ScriptExecutor
                 return rightObj == left as UnityEngine.Object;
             }
 
+            // 数值跨类型比较（2026-09 转换批次）：C# 中 32f == 32 为 true（数值提升），
+            // 而装箱值的 Equals 按精确类型比较会得到 false——反射返回 float/int 混合值
+            // 与字面量比较时会意外失败（如 Mathf.Max(int, LayerMask) 选中 float 重载后 == 32）
+            if (IsNumericValue(left) && IsNumericValue(right))
+            {
+                return NumericEquals(left, right);
+            }
+
             // 非 Unity 对象使用标准比较
             return Equals(left, right);
+        }
+
+        /// <summary>常见数值族判定（int/long/short/byte/uint 系/float/double/decimal）。</summary>
+        private static bool IsNumericValue(object value)
+        {
+            return value is int || value is long || value is short || value is byte ||
+                   value is uint || value is ulong || value is ushort || value is sbyte ||
+                   value is float || value is double || value is decimal;
+        }
+
+        /// <summary>
+        /// 按 C# 数值提升语义比较：任一 double/decimal → double；任一 float → float；整数族 → long。
+        /// 调用方须已确认两侧均为数值（IsNumericValue）。
+        /// </summary>
+        private static bool NumericEquals(object left, object right)
+        {
+            if (left is double || right is double || left is decimal || right is decimal)
+                return Convert.ToDouble(left) == Convert.ToDouble(right);
+            if (left is float || right is float)
+                return Convert.ToSingle(left) == Convert.ToSingle(right);
+            return Convert.ToInt64(left) == Convert.ToInt64(right);
         }
 
         protected int ToInt(object value)
@@ -307,6 +336,17 @@ namespace UnityUse.ScriptExecutor
         protected static bool IsNumber(object value)
         {
             return value is int || value is float;
+        }
+
+        /// <summary>
+        /// 整数族判定（2026-09 位运算批次）：int/long/short/byte/uint/ulong/ushort/sbyte/char。
+        /// IsNumber 只认 int/float（既有语义不动），位运算单独用这个更宽的判定。
+        /// </summary>
+        protected static bool IsIntegerLike(object value)
+        {
+            return value is int || value is long || value is short || value is byte ||
+                   value is uint || value is ulong || value is ushort || value is sbyte ||
+                   value is char;
         }
 
         protected static bool IsVector(object value)
@@ -355,6 +395,9 @@ namespace UnityUse.ScriptExecutor
             { TokenType.Minus, "op_Subtraction" },
             { TokenType.Asterisk, "op_Multiply" },
             { TokenType.Slash, "op_Division" },
+            { TokenType.Pipe, "op_BitwiseOr" },
+            { TokenType.Ampersand, "op_BitwiseAnd" },
+            { TokenType.Caret, "op_ExclusiveOr" },
         };
 
         /// <summary>

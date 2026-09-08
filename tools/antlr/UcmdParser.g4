@@ -303,7 +303,16 @@ nullCoalescingExpression : orExpression (QUESTION_QUESTION orExpression)* ;
 
 orExpression : andExpression (PIPE_PIPE andExpression)* ;
 
-andExpression : isExpression (AMP_AMP isExpression)* ;
+andExpression : bitwiseOrExpression (AMP_AMP bitwiseOrExpression)* ;
+
+// 位运算层级（2026-09 枚举支持批次）：C# 优先级 || < && < | < ^ < & < 相等性。
+// 枚举 flags 组合（BindingFlags.NonPublic | BindingFlags.Instance）与 bool 非短路
+// 逻辑都落在这三层；求值语义在 Executor（枚举按底层类型计算后 Enum.ToObject 回填）。
+bitwiseOrExpression : bitwiseXorExpression (PIPE bitwiseXorExpression)* ;
+
+bitwiseXorExpression : bitwiseAndExpression (CARET bitwiseAndExpression)* ;
+
+bitwiseAndExpression : isExpression (AMP isExpression)* ;
 
 // 'is' type check (2026-08, degraded C#): 'expr is T' returns bool.
 // Pattern-matching forms with variable binding ('expr is T x') are NOT supported.
@@ -334,7 +343,7 @@ multiplicativeExpression
     ;
 
 unaryExpression
-    : (BANG | MINUS) unaryExpression            # unaryOpExpr
+    : (BANG | MINUS | TILDE) unaryExpression   # unaryOpExpr
     | (PLUS_PLUS | MINUS_MINUS) unaryExpression # prefixIncExpr
     | castExpression                            # castExprAlt
     | postfixExpression                         # postfixExprAlt

@@ -69,6 +69,11 @@ LESS_EQUAL              : '<=' ;
 GREATER_EQUAL           : '>=' ;
 AMP_AMP                 : '&&' ;
 PIPE_PIPE               : '||' ;
+// 位运算（2026-09 枚举支持批次）：| & ^ ~，C# 优先级见 UcmdParser.g4 表达式分层
+AMP                     : '&' ;
+PIPE                    : '|' ;
+CARET                   : '^' ;
+TILDE                   : '~' ;
 EQUAL                   : '=' ;
 LESS                    : '<' ;
 GREATER                 : '>' ;
@@ -112,7 +117,7 @@ LINE_COMMENT  : '//' ~[\r\n]* -> skip ;
 BLOCK_COMMENT : '/*' .*? ('*/' | EOF) -> skip ;
 WS            : [ \t\r\n]+ -> skip ;
 
-// Any other character (e.g. single '&', '|', '$') becomes an UNKNOWN token,
+// Any other character (e.g. '$') becomes an UNKNOWN token,
 // mirroring the legacy lexer's TokenType.Unknown; the parser then rejects it.
 UNKNOWN : . ;
 

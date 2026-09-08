@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityUse.ScriptExecutor.Models;
 
@@ -319,14 +320,33 @@ namespace UnityUse.ScriptExecutor
                 return $"{methodName}: no type specified. Use generic syntax ({methodName}<Rigidbody>()) or string argument ({methodName}(\"Rigidbody\")).";
             }
 
-            // 泛型构造名（如 List<Foo>）物理上不存在对应类型，FindTypeInAssemblies 必然失败，
-            // 直接按泛型诊断：问题出在基泛型定义或某个实参的解析上
+            // 泛型构造名（如 List<Foo>）物理上不存在对应类型，FindTypeInAssemblies 必然失败——
+            // 逐个拆出顶层泛型实参做诊断（2026-09）：定位"哪个实参解析不了、它在哪个命名空间"，
+            // 给出可照抄的 using / 全限定名建议（P4 场景：as Stack<IUndoableCommand> 缺 using）
             if (typeName.Contains("<"))
             {
-                return $"{methodName}: cannot construct generic type '{typeName}'.\n" +
-                       $"  Reason: the base generic type or one of its type arguments could not be resolved.\n" +
-                       $"  Tip: make sure every type argument resolves — use a fully qualified name (e.g. System.Collections.Generic.List<UnityEditor.Foo>) " +
-                       $"or add the matching using directive; findType(\"ArgName\") can locate a type's namespace.";
+                var sb = new System.Text.StringBuilder();
+                sb.Append($"{methodName}: cannot construct generic type '{typeName}'.");
+                var diagnosed = false;
+                foreach (var arg in SplitTopLevelGenericArgs(typeName))
+                {
+                    var trimmed = arg.Trim();
+                    if (trimmed.Length == 0 || trimmed.Contains("<")) continue; // 嵌套泛型实参整体交给下方 tip
+
+                    var argType = DiagnosticFunctions.FindTypeInAssemblies(trimmed);
+                    if (argType == null || argType.FullName == null || !argType.FullName.Contains(".")) continue;
+
+                    sb.Append($"\n  Type argument '{trimmed}' exists as '{argType.FullName}' but cannot be resolved by short name.");
+                    sb.Append($"\n  Fix: add 'using {GetNamespace(argType)}' at the top of your script, or use '{typeName.Replace(trimmed, argType.FullName)}'.");
+                    diagnosed = true;
+                }
+                if (!diagnosed)
+                {
+                    sb.Append("\n  Reason: the base generic type or one of its type arguments could not be resolved.");
+                    sb.Append("\n  Tip: make sure every type argument resolves — use a fully qualified name (e.g. System.Collections.Generic.List<UnityEditor.Foo>) " +
+                              "or add the matching using directive; findType(\"ArgName\") can locate a type's namespace.");
+                }
+                return sb.ToString();
             }
 
             // Check physical existence
@@ -359,6 +379,44 @@ namespace UnityUse.ScriptExecutor
             if (type.FullName == null) return "?";
             var lastDot = type.FullName.LastIndexOf('.');
             return lastDot >= 0 ? type.FullName.Substring(0, lastDot) : "(global)";
+        }
+
+        /// <summary>
+        /// 拆出泛型名的顶层实参（"Stack&lt;A&gt;" → ["A"]，"Dictionary&lt;K, V&gt;" → ["K", "V"]）。
+        /// 顶层 = 最外层尖括号内、深度 1 处的逗号分隔；嵌套泛型实参（"List&lt;Dictionary&lt;K,V&gt;&gt;"）
+        /// 作为整体返回，由调用方决定是否继续拆。
+        /// </summary>
+        private static List<string> SplitTopLevelGenericArgs(string typeName)
+        {
+            var result = new List<string>();
+            var lt = typeName.IndexOf('<');
+            if (lt < 0) return result;
+
+            var depth = 0;
+            var start = lt + 1;
+            for (var i = lt; i < typeName.Length; i++)
+            {
+                var c = typeName[i];
+                if (c == '<')
+                {
+                    depth++;
+                }
+                else if (c == '>')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        result.Add(typeName.Substring(start, i - start));
+                        return result;
+                    }
+                }
+                else if (c == ',' && depth == 1)
+                {
+                    result.Add(typeName.Substring(start, i - start));
+                    start = i + 1;
+                }
+            }
+            return result;
         }
 
         /// <summary>

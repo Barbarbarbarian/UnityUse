@@ -214,6 +214,12 @@ var andResult = true && false;
 var orResult = true || false;
 var notResult = !true;
 
+// 位运算（2026-09）：| & ^ ~，优先级与 C# 一致（&& < | < ^ < & < ==）
+var flags = BindingFlags.NonPublic | BindingFlags.Instance;   // 枚举 flags 组合
+var masked = flags & ~BindingFlags.Instance;                  // 掩码清除
+var bits = 5 | 3;
+// 注：<< >> 移位仍不支持；枚举间 + / - 按 C# 语义保持拒绝
+
 // 自增/自减（语句与表达式位置均可：arr[i++]、var n = count++）
 i++;    // 后缀自增
 ++i;    // 前缀自增
@@ -829,7 +835,7 @@ var y = 1;
 | **访问调用者的局部变量** | 函数作用域隔离：只能读自己的参数/局部量与全局（顶层）变量，调用链父子函数同名局部变量互不冲突 | 需要的数据通过参数传入、结果用返回值带出 |
 | **数组类型声明** | **已支持（2026-08）**：`int[]`、`System.String[]`（含 is/as 的 `T[]` 后缀） | — |
 | **is 运算符（不带变量绑定）** | **已支持（2026-08）**：`obj is T` 返回 bool（`null is T` 为 false）。带绑定的模式匹配（`obj is T x`）仍不支持 | 模式匹配用 `var t = obj as T; if (t != null) ...` |
-| **位运算符 `& \| ^ ~ << >>`**（含枚举位或 `A \| B`） | 单 `\|`/`&` 落入 UNKNOWN，报 `Unexpected token` | 枚举位或改用整型相加（`(int)A + (int)B` 后 `Enum.ToObject`），或脚本里不用位运算改条件分支 |
+| **位运算符 `& \| ^ ~`** | **已支持（2026-09）**：优先级与 C# 一致（`&& < \| < ^ < & < ==`）；枚举按底层类型计算后回填、整数正常、浮点操作数报错；`枚举 \| 整数` 放宽可用（C# 需显式转换） | `<< >>` 移位仍不支持；枚举间 `+`/`-` 按 C# 语义保持拒绝（先 `(int)` 转换） |
 | **typeof 运算符** | 明确报错 `typeof(T) is not supported in UCMD...` | 用泛型重载（`GetComponent<T>()`、`LoadAssetAtPath<T>()`），或类型诊断函数 `findType("X")` |
 | **对象 / 集合初始化器**（`new T { X = 1 }`、`new List<int> { 1, 2 }`） | `Unexpected token` | 先 `new` 再赋属性 / 逐个 `Add()` |
 | **命名参数**（`Foo(arg: 1)`） | `Unexpected token: ':'` | 按位置传参 |

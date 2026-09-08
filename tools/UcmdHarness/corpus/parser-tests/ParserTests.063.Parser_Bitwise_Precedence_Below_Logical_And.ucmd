@@ -1,0 +1,3 @@
+// | ^ & bind tighter than && and looser than == (C# precedence)
+var v = a && b | c;
+var w = x == y & z;

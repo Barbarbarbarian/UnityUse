@@ -904,6 +904,22 @@ namespace UnityUse.ScriptExecutor
                 return value;
             }
 
+            // 枚举源 → 数值目标（2026-09 转换批次，宽松规则）：int 参数的 API 接收枚举值
+            // （layer/mask 形态）。C# 中这是显式转换，binder 放宽为可用；经 IConvertible 走底层值。
+            if (sourceType.IsEnum && IsNumericTypeCode(targetType))
+            {
+                try { return Convert.ChangeType(value, targetType); }
+                catch { /* 底层不兼容，继续走后面的路径 */ }
+            }
+
+            // 用户定义隐式转换（2026-09 转换批次）：LayerMask→int、Vector2→Vector3 等 op_Implicit，
+            // 定义在源或目标类型上（C# 规则）。单跳——不与数值提升链式组合。
+            var implicitOp = FindConversionOperator(sourceType, targetType, explicitOnly: false);
+            if (implicitOp != null)
+            {
+                return implicitOp.Invoke(null, new[] { value });
+            }
+
             // 特殊处理 Unity 类型
             if (targetType == typeof(Vector3))
             {
@@ -1034,6 +1050,46 @@ namespace UnityUse.ScriptExecutor
             {
                 return false;
             }
+        }
+
+        /// <summary>
+        /// 数值类型判定（2026-09 转换批次）：SByte..Decimal 的 TypeCode 连续区间，
+        /// 排除 bool(3) 与 char(4)。
+        /// </summary>
+        internal static bool IsNumericTypeCode(Type type)
+        {
+            var code = Type.GetTypeCode(type);
+            return code >= TypeCode.SByte && code <= TypeCode.Decimal;
+        }
+
+        /// <summary>
+        /// 查找 source→target 的用户定义转换运算符（2026-09 转换批次）。
+        /// C# 规则：运算符必须定义在 source 或 target 类型上，返回类型精确等于 target，
+        /// 参数类型可接受 source。explicitOnly=false 时仅接受 op_Implicit（binder 隐式匹配用）；
+        /// true 时 op_Implicit 优先、op_Explicit 兜底（cast 语法两者皆合法）。
+        /// </summary>
+        public static MethodInfo FindConversionOperator(Type sourceType, Type targetType, bool explicitOnly)
+        {
+            if (sourceType == null || targetType == null) return null;
+
+            foreach (var declaring in new[] { sourceType, targetType })
+            {
+                MethodInfo implicitOp = null;
+                MethodInfo explicitOp = null;
+                foreach (var m in declaring.GetMethods(BindingFlags.Public | BindingFlags.Static))
+                {
+                    if (m.ReturnType != targetType) continue;
+                    var ps = m.GetParameters();
+                    if (ps.Length != 1 || !ps[0].ParameterType.IsAssignableFrom(sourceType)) continue;
+
+                    if (m.Name == "op_Implicit") { implicitOp = m; break; }
+                    if (m.Name == "op_Explicit" && explicitOp == null) { explicitOp = m; }
+                }
+                if (implicitOp != null) return implicitOp;
+                if (explicitOnly && explicitOp != null) return explicitOp;
+            }
+
+            return null;
         }
     }
 }

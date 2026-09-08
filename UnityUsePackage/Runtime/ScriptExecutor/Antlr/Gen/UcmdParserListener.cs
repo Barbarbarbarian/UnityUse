@@ -708,6 +708,36 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitAndExpression([NotNull] UcmdParser.AndExpressionContext context);
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.bitwiseOrExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterBitwiseOrExpression([NotNull] UcmdParser.BitwiseOrExpressionContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.bitwiseOrExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitBitwiseOrExpression([NotNull] UcmdParser.BitwiseOrExpressionContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.bitwiseXorExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterBitwiseXorExpression([NotNull] UcmdParser.BitwiseXorExpressionContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.bitwiseXorExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitBitwiseXorExpression([NotNull] UcmdParser.BitwiseXorExpressionContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.bitwiseAndExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterBitwiseAndExpression([NotNull] UcmdParser.BitwiseAndExpressionContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.bitwiseAndExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitBitwiseAndExpression([NotNull] UcmdParser.BitwiseAndExpressionContext context);
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.isExpression"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

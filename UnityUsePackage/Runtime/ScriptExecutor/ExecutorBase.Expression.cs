@@ -257,6 +257,21 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
+            // 枚举源 → 数值目标（2026-09 转换批次）：(int)someEnum，经 IConvertible 走底层值
+            if (value.GetType().IsEnum && ReflectionHelper.IsNumericTypeCode(targetType))
+            {
+                try { return Convert.ChangeType(value, targetType); }
+                catch { /* 底层不兼容，继续走后面的路径 */ }
+            }
+
+            // 用户定义转换运算符（2026-09 转换批次）：(int)someLayerMask 等。
+            // cast 语法按 C# 规则同时接受 op_Implicit 与 op_Explicit（op_Implicit 优先）。
+            var conversionOp = ReflectionHelper.FindConversionOperator(value.GetType(), targetType, explicitOnly: true);
+            if (conversionOp != null)
+            {
+                return conversionOp.Invoke(null, new[] { value });
+            }
+
             // 数值类型之间的转换
             if (value is int intValue)
             {
@@ -522,6 +537,11 @@ namespace UnityUse.ScriptExecutor
                     if (left is float || right is float) return ToFloat(left) % ToFloat(right);
                     return ToInt(left) % ToInt(right);
 
+                case TokenType.Ampersand:
+                case TokenType.Caret:
+                case TokenType.Pipe:
+                    return EvaluateBitwiseBinary(binary, left, right);
+
                 case TokenType.EqualEqual:
                     return UnityEquals(left, right);
 
@@ -560,12 +580,76 @@ namespace UnityUse.ScriptExecutor
             var result = TryInvokeOperatorOverload(op, left, right);
             if (result != null) return result;
 
-            var opChar = op == TokenType.Plus ? "+" : op == TokenType.Minus ? "-" : op == TokenType.Asterisk ? "*" : "/";
+            var opChar = op switch
+            {
+                TokenType.Plus => "+",
+                TokenType.Minus => "-",
+                TokenType.Asterisk => "*",
+                TokenType.Slash => "/",
+                TokenType.Pipe => "|",
+                TokenType.Caret => "^",
+                TokenType.Ampersand => "&",
+                _ => op.ToString()
+            };
             var leftName = left?.GetType().Name ?? "null";
             var rightName = right?.GetType().Name ?? "null";
             throw new ScriptRuntimeException(binary.Line, binary.Column,
                 $"Cannot apply operator '{opChar}' to '{leftName}' and '{rightName}'");
         }
+
+        /// <summary>
+        /// 位运算求值（2026-09 枚举支持批次）：| ^ &。
+        /// - bool × bool：C# 非短路逻辑语义
+        /// - 枚举：按底层类型计算后 Enum.ToObject 回填（E | E → E，C# 语义）；
+        ///   枚举 × 整数按宽松规则同样处理（C# 要求显式转换，UCMD 放宽——LLM 写 layer/mask 组合的常见形态）
+        /// - 整数：byte/short 提升为 int，任一 long 则 long（近似 C# 数值提升）
+        /// - 浮点操作数与其他类型：落到 op_BitwiseOr/op_BitwiseAnd/op_ExclusiveOr 运算符重载，无则报错
+        /// </summary>
+        private object EvaluateBitwiseBinary(BinaryExpression binary, object left, object right)
+        {
+            var op = binary.Operator;
+
+            // bool 非短路逻辑（C# 语义：& | ^ 对 bool 求两边）
+            if (left is bool lb && right is bool rb)
+            {
+                return op == TokenType.Pipe ? (object)(lb | rb)
+                    : op == TokenType.Caret ? (object)(lb ^ rb)
+                    : (object)(lb & rb);
+            }
+
+            if (left != null && right != null)
+            {
+                var leftType = left.GetType();
+                var rightType = right.GetType();
+
+                // 枚举位运算（另一侧须为同/其他枚举或整数——浮点操作数不进此分支，按错误处理）
+                var enumType = leftType.IsEnum ? leftType : rightType.IsEnum ? rightType : null;
+                var otherSide = leftType.IsEnum ? right : left;
+                if (enumType != null && (otherSide.GetType().IsEnum || IsIntegerLike(otherSide)))
+                {
+                    var l = Convert.ToInt64(left);
+                    var r = Convert.ToInt64(right);
+                    return Enum.ToObject(enumType, ApplyBitwiseOp(op, l, r));
+                }
+
+                // 整数位运算
+                if (IsIntegerLike(left) && IsIntegerLike(right))
+                {
+                    var useLong = left is long || right is long;
+                    var result = ApplyBitwiseOp(op, Convert.ToInt64(left), Convert.ToInt64(right));
+                    return useLong ? (object)result : (object)(int)result;
+                }
+            }
+
+            return TryOperatorOverloadOrThrow(binary, op, left, right);
+        }
+
+        private static long ApplyBitwiseOp(TokenType op, long l, long r) => op switch
+        {
+            TokenType.Pipe => l | r,
+            TokenType.Caret => l ^ r,
+            _ => l & r,
+        };
 
         private object EvaluateUnaryExpression(UnaryExpression unary)
         {
@@ -580,9 +664,44 @@ namespace UnityUse.ScriptExecutor
 
                 case TokenType.Bang:
                     return !RequireBool(operand, unary.Line, unary.Column, "! operator");
+
+                case TokenType.Tilde:
+                    return EvaluateBitwiseNot(unary, operand);
             }
 
             return operand;
+        }
+
+        /// <summary>
+        /// 一元 ~ 求值（2026-09 枚举支持批次）：枚举按底层取反后 Enum.ToObject 回填（~E → E，C# 语义）；
+        /// 整数按 int/long 提升；其余走 op_OnesComplement 运算符重载，无则报错。
+        /// </summary>
+        private object EvaluateBitwiseNot(UnaryExpression unary, object operand)
+        {
+            if (operand != null)
+            {
+                var type = operand.GetType();
+                if (type.IsEnum)
+                {
+                    return Enum.ToObject(type, ~Convert.ToInt64(operand));
+                }
+                if (IsIntegerLike(operand))
+                {
+                    var result = ~Convert.ToInt64(operand);
+                    return operand is long ? (object)result : (object)(int)result;
+                }
+
+                var method = type.GetMethod("op_OnesComplement",
+                    BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy,
+                    null, new[] { type }, null);
+                if (method != null)
+                {
+                    return method.Invoke(null, new[] { operand });
+                }
+            }
+
+            throw new ScriptRuntimeException(unary.Line, unary.Column,
+                $"Cannot apply operator '~' to '{operand?.GetType().Name ?? "null"}'");
         }
 
         private object EvaluateIncrementExpression(IncrementExpression increment)
