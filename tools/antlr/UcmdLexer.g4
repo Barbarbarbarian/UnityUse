@@ -108,7 +108,9 @@ STRING : '"' ( '\\' . | ~["\\\r\n] )* '"'? ;
 // Number: legacy ScanNumber semantics -- fraction requires a digit after '.',
 // exponent tolerates missing digits ('1e', '1e+' lex as numbers and fail later
 // during literal conversion, like the legacy parser).
-NUMBER : [0-9]+ ('.' [0-9]+)? ([eE] [+-]? [0-9]*)? [fF]? ;
+// Suffixes (2026-09 float-literal batch, C# alignment): f/F -> float,
+// d/D -> double, none -> int (no '.') or double (has '.'/exponent).
+NUMBER : [0-9]+ ('.' [0-9]+)? ([eE] [+-]? [0-9]*)? [fFdD]? ;
 
 // Legacy uses char.IsLetter / char.IsLetterOrDigit (Unicode-aware).
 IDENTIFIER : [\p{L}_] [\p{L}\p{Nd}\p{Nl}\p{No}_]* ;

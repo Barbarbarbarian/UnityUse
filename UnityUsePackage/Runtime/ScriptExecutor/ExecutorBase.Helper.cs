@@ -318,8 +318,18 @@ namespace UnityUse.ScriptExecutor
         protected float ToFloat(object value)
         {
             if (value is float f) return f;
+            if (value is double d) return (float)d;
             if (value is int i) return i;
             return 0f;
+        }
+
+        /// <summary>double 折算（2026-09 float-literal 批次：无后缀小数字面量改为 double）。</summary>
+        protected double ToDouble(object value)
+        {
+            if (value is double d) return d;
+            if (value is float f) return f;
+            if (value is int i) return i;
+            return 0d;
         }
 
         /// <summary>
@@ -327,7 +337,7 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         protected void RequireNumber(object value, int line, int column, string context)
         {
-            if (value is int || value is float) return;
+            if (value is int || value is float || value is double) return;
             var typeName = value?.GetType().Name ?? "null";
             throw new ScriptRuntimeException(line, column,
                 $"Cannot apply operator to '{typeName}' in {context}");
@@ -335,7 +345,7 @@ namespace UnityUse.ScriptExecutor
 
         protected static bool IsNumber(object value)
         {
-            return value is int || value is float;
+            return value is int || value is float || value is double;
         }
 
         /// <summary>

@@ -182,13 +182,19 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            // 3. 可转换匹配：参数类型可以转换
+            // 3. 可转换匹配：参数类型可以转换。
+            // 多个可转换候选时按数值亲和度评分取最优（2026-09 float-literal 批次）：
+            // double 实参应优先 double/float 形参，而不是声明在前的 int 形参（截断）。
+            MethodInfo bestConvertible = null;
+            ParameterInfo[] bestParams = null;
+            var bestScore = int.MaxValue;
             foreach (var method in candidates)
             {
                 var parameters = method.GetParameters();
                 if (!IsParameterCountCompatible(parameters, argCount)) continue;
 
                 bool convertible = true;
+                var score = 0;
                 for (int i = 0; i < argCount; i++)
                 {
                     if (argTypes[i] == null)
@@ -201,20 +207,36 @@ namespace UnityUse.ScriptExecutor
                     {
                         convertible = false;
                     }
-                }
-
-                if (convertible)
-                {
-                    // 转换参数
-                    for (int i = 0; i < argCount; i++)
+                    else if (!parameters[i].ParameterType.IsAssignableFrom(argTypes[i]) &&
+                             IsNumericType(argTypes[i]) && IsNumericType(parameters[i].ParameterType))
                     {
-                        args[i] = ReflectionHelper.ConvertValue(args[i], parameters[i].ParameterType);
+                        score += ReflectionHelper.NumericConversionPenalty(parameters[i].ParameterType, argTypes[i]);
                     }
-
-                    ExpandArgsWithDefaults(ref args, parameters, argCount);
-                    ResolveStaticMemberReferences(ref args, parameters);
-                    return ProcessGenericMethod(method, typeArgument, usings);
+                    else
+                    {
+                        score += 1;
+                    }
                 }
+
+                if (convertible && score < bestScore)
+                {
+                    bestScore = score;
+                    bestConvertible = method;
+                    bestParams = parameters;
+                }
+            }
+
+            if (bestConvertible != null)
+            {
+                // 转换参数
+                for (int i = 0; i < argCount; i++)
+                {
+                    args[i] = ReflectionHelper.ConvertValue(args[i], bestParams[i].ParameterType);
+                }
+
+                ExpandArgsWithDefaults(ref args, bestParams, argCount);
+                ResolveStaticMemberReferences(ref args, bestParams);
+                return ProcessGenericMethod(bestConvertible, typeArgument, usings);
             }
 
             return null;

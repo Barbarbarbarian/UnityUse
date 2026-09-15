@@ -925,13 +925,27 @@ namespace UcmdHarness
             LiteralExpression literal;
             try
             {
-                if (text.Contains('.') || text.Contains('e') || text.Contains('E') ||
-                    text.EndsWith("f", StringComparison.OrdinalIgnoreCase))
+                // C# 字面量语义（2026-09 float-literal 批次）：f/F -> float，
+                // d/D 或无后缀小数/指数 -> double，无后缀整数 -> int。
+                // 此前无后缀小数被折算为 float，导致字面量以 object 传递时
+                // （序列化/params object[]/反射匹配）出现 Single/Double 精确类型差异。
+                var hasFloatSuffix = text.EndsWith("f", StringComparison.OrdinalIgnoreCase);
+                var body = text.TrimEnd('f', 'F', 'd', 'D');
+                var isDecimal = body.Contains('.') || body.Contains('e') || body.Contains('E');
+                if (hasFloatSuffix)
                 {
                     literal = new LiteralExpression
                     {
                         Type = LiteralType.Float,
-                        Value = float.Parse(text.TrimEnd('f', 'F'), CultureInfo.InvariantCulture)
+                        Value = float.Parse(body, CultureInfo.InvariantCulture)
+                    };
+                }
+                else if (isDecimal)
+                {
+                    literal = new LiteralExpression
+                    {
+                        Type = LiteralType.Double,
+                        Value = double.Parse(body, CultureInfo.InvariantCulture)
                     };
                 }
                 else
@@ -939,7 +953,7 @@ namespace UcmdHarness
                     literal = new LiteralExpression
                     {
                         Type = LiteralType.Integer,
-                        Value = int.Parse(text)
+                        Value = int.Parse(body)
                     };
                 }
             }

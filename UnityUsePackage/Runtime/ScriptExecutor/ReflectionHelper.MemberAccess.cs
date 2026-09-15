@@ -329,23 +329,26 @@ namespace UnityUse.ScriptExecutor
                     if (method != null) break;
                 }
 
-                // 宽松匹配：可选参数填充 / params 展开（含数值与枚举转换余地）
+                // 宽松匹配：可选参数填充 / params 展开（含数值与枚举转换余地）。
+                // 多个可转换候选时按亲和度评分取最优（Echo(3.14)：double→float 优于 double→int 截断）。
                 if (method == null)
                 {
                     foreach (var allowParams in new[] { false, true })
                     {
+                        MethodInfo best = null;
+                        var bestScore = int.MaxValue;
                         foreach (var m in type.GetMethods(MemberBindingFlags))
                         {
                             if (m.Name != methodName) continue;
                             if (IsParamsMethod(m) != allowParams) continue;
-                            if (IsMethodCompatible(m, argTypes))
-                            {
-                                method = m;
-                                break;
-                            }
+                            if (!IsMethodCompatible(m, argTypes)) continue;
+                            var ps = m.GetParameters();
+                            var fixedCount = allowParams ? ps.Length - 1 : ps.Length;
+                            var score = MethodConversionScore(ps, argTypes, fixedCount);
+                            if (score < bestScore) { bestScore = score; best = m; }
                         }
 
-                        if (method != null) break;
+                        if (best != null) { method = best; break; }
                     }
                 }
 
@@ -580,6 +583,45 @@ namespace UnityUse.ScriptExecutor
             if (IsNumericType(paramType) && IsNumericType(argType)) return true;
             if (paramType.IsEnum && (argType == typeof(string) || IsNumericType(argType))) return true;
             return false;
+        }
+
+        /// <summary>
+        /// 数值转换亲和度评分（2026-09 float-literal 批次，越小越优先）：
+        /// 无后缀小数字面量改为 double 后，多个数值重载同时"可转换"时不能按声明序抢跑——
+        /// Echo(3.14) 必须选 Echo(float) 而非声明在前的 Echo(int)（截断 + 精度丢失）。
+        /// 0=同型；1=整数→浮点（宽化）；2=同族窄化（double→float / long→int）；
+        /// 3=浮点→整数（跨族窄化，截断风险最高）。
+        /// </summary>
+        internal static int NumericConversionPenalty(Type paramType, Type argType)
+        {
+            if (paramType == argType) return 0;
+            bool paramFloat = IsFloatingNumeric(paramType);
+            bool argFloat = IsFloatingNumeric(argType);
+            if (paramFloat && argFloat) return 2;
+            if (!paramFloat && !argFloat) return 2;
+            if (argFloat) return 3;
+            return 1;
+        }
+
+        private static bool IsFloatingNumeric(Type t)
+            => t == typeof(float) || t == typeof(double) || t == typeof(decimal);
+
+        /// <summary>重载总分：兼容的候选里挑总分最小者。非数值兼容项计 1 分。</summary>
+        private static int MethodConversionScore(ParameterInfo[] parameters, Type[] argTypes, int fixedCount)
+        {
+            var score = 0;
+            var checkCount = Math.Min(argTypes.Length, fixedCount);
+            for (int i = 0; i < checkCount; i++)
+            {
+                var argType = argTypes[i];
+                var paramType = parameters[i].ParameterType;
+                if (argType == typeof(object) || paramType.IsAssignableFrom(argType)) continue;
+                if (IsNumericType(paramType) && IsNumericType(argType))
+                    score += NumericConversionPenalty(paramType, argType);
+                else
+                    score += 1;
+            }
+            return score;
         }
 
         private static bool IsNumericType(Type t)

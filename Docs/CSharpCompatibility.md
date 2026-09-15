@@ -683,3 +683,19 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 - DebugUtils.SetFieldValue 对 Unity 对象的序列化字段裸写在编辑器非播放模式下输出回滚警告（不阻断）
 
 注意事项：`GetValue` 可能触发属性 getter 副作用（与 `DebugUtils.GetPropertyValue` 等价暴露）；IL2CPP/Player 构建上被 stripped 的类型读反射可能 `MissingMethodException`（编辑器主战场不受影响）；静态字段的读经 `BindingFlags.Static` 可用，**静态写无通道**（出现真实需求再加指定写 API）。
+
+## 18. 浮点字面量类型（行为修正，2026-09 起）
+
+对齐 C# 规范的数值字面量类型（此前无后缀小数被推断为 float）：
+
+| 字面量 | UCMD 类型（2026-09 前） | UCMD 类型（现在，= C#） |
+|---|---|---|
+| `0.0` / `1e10`（无后缀小数/指数） | Single | **Double** |
+| `0.5f` / `0.5F` | Single | Single |
+| `2.5d` / `2.5D`（d/D 后缀，新增支持） | 词法不支持 | Double |
+| `42`（无后缀整数） | Int32 | Int32 |
+
+配套语义：
+- **算术提升**：任一 double 操作数 → double 运算（`1 + 0.5` 是 double，不再静默走整数/float 路径）；任一 float → float；全整 → int（`7 / 3` 仍是 2）
+- **重载解析**：多个数值重载同时可转换时按亲和度评分选最优——`Echo(3.14)` 选 `Echo(float)` 而非声明在前的 `Echo(int)`（截断）；`new Vector3(0.5, 1, 0)` 依赖 binder 的 double→float 隐式收缩，行为不变
+- **动机**：字面量以 object 传递（BinaryFormatter 序列化、`params object[]`、反射参数匹配、C# 拆箱要求精确类型）时 Single/Double 差异会变成远程 InvalidCastException（参见测试项目 Docs/pwcfg_generator.ucmd 存档的事故复盘）。直接 API 调用有 binder 隐式提升兜底，越是隐蔽场景危害越大

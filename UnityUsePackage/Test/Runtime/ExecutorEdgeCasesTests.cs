@@ -45,8 +45,14 @@ namespace UnityUse.Test {
         [Test]
         public void Edge_Division_FloatDivision()
         {
+            // 2026-09 起无后缀小数是 double：这条走 double 除法
             var result = _testHelper.ExecuteScript("7.0 / 3.0;");
+            Assert.AreEqual("Double", _testHelper.ExecuteScript("var r = 7.0 / 3.0; return r.GetType().Name;"));
             Assert.AreEqual(2.333, Convert.ToDouble(result), 0.01);
+            // f 后缀仍走 float 除法
+            var resultF = _testHelper.ExecuteScript("7.0f / 3.0f;");
+            Assert.AreEqual("Single", _testHelper.ExecuteScript("var r = 7.0f / 3.0f; return r.GetType().Name;"));
+            Assert.AreEqual(2.333, Convert.ToDouble(resultF), 0.01);
         }
 
         [Test]
@@ -401,8 +407,12 @@ sum;
         [Test]
         public void Edge_Expression_MixedTypes()
         {
+            // 2026-09 起 2.0 是 double：int + double -> double
             var result = _testHelper.ExecuteScript("1 + 2.0;");
+            Assert.AreEqual("Double", _testHelper.ExecuteScript("var r = 1 + 2.0; return r.GetType().Name;"));
             Assert.AreEqual(3.0, Convert.ToDouble(result), 0.001);
+            // f 后缀：int + float -> float
+            Assert.AreEqual("Single", _testHelper.ExecuteScript("var r = 1 + 2.0f; return r.GetType().Name;"));
         }
 
         #endregion

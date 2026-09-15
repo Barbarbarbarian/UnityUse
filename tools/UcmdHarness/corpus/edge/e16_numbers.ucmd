@@ -3,4 +3,7 @@ var n2 = 2.5E+3;
 var n3 = 0.5f;
 var n4 = 42;
 var n5 = 1f;
-var n6 = 3.14;
+var n6 = 3.14;var n7 = 2.5d;
+var n8 = 1.25D;
+var n9 = 1e3d;
+var n10 = 0.0;

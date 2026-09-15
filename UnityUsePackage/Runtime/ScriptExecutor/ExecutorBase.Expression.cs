@@ -502,6 +502,7 @@ namespace UnityUse.ScriptExecutor
                     if (right is string str2) return left?.ToString() + str2;
                     if (IsNumber(left) && IsNumber(right))
                     {
+                        if (left is double || right is double) return ToDouble(left) + ToDouble(right);
                         if (left is float || right is float) return ToFloat(left) + ToFloat(right);
                         return ToInt(left) + ToInt(right);
                     }
@@ -510,6 +511,7 @@ namespace UnityUse.ScriptExecutor
                 case TokenType.Minus:
                     if (IsNumber(left) && IsNumber(right))
                     {
+                        if (left is double || right is double) return ToDouble(left) - ToDouble(right);
                         if (left is float || right is float) return ToFloat(left) - ToFloat(right);
                         return ToInt(left) - ToInt(right);
                     }
@@ -518,6 +520,7 @@ namespace UnityUse.ScriptExecutor
                 case TokenType.Asterisk:
                     if (IsNumber(left) && IsNumber(right))
                     {
+                        if (left is double || right is double) return ToDouble(left) * ToDouble(right);
                         if (left is float || right is float) return ToFloat(left) * ToFloat(right);
                         return ToInt(left) * ToInt(right);
                     }
@@ -526,6 +529,7 @@ namespace UnityUse.ScriptExecutor
                 case TokenType.Slash:
                     if (IsNumber(left) && IsNumber(right))
                     {
+                        if (left is double || right is double) return ToDouble(left) / ToDouble(right);
                         if (left is float || right is float) return ToFloat(left) / ToFloat(right);
                         return ToInt(left) / ToInt(right);
                     }
@@ -534,6 +538,7 @@ namespace UnityUse.ScriptExecutor
                 case TokenType.Percent:
                     RequireNumber(left, binary.Line, binary.Column, "% operator (left operand)");
                     RequireNumber(right, binary.Line, binary.Column, "% operator (right operand)");
+                    if (left is double || right is double) return ToDouble(left) % ToDouble(right);
                     if (left is float || right is float) return ToFloat(left) % ToFloat(right);
                     return ToInt(left) % ToInt(right);
 
@@ -659,6 +664,7 @@ namespace UnityUse.ScriptExecutor
             {
                 case TokenType.Minus:
                     RequireNumber(operand, unary.Line, unary.Column, "- operator");
+                    if (operand is double d) return -d;
                     if (operand is float f) return -f;
                     return -ToInt(operand);
 
@@ -708,18 +714,20 @@ namespace UnityUse.ScriptExecutor
         {
             // 获取当前值
             var currentValue = EvaluateExpression(increment.Operand);
+            var isDouble = currentValue is double;
             var isFloat = currentValue is float;
             var currentNum = isFloat ? (float)currentValue : ToInt(currentValue);
+            var currentDbl = ToDouble(currentValue);
 
             // 计算新值
             object newValue;
             if (increment.Operator == TokenType.PlusPlus)
             {
-                newValue = isFloat ? currentNum + 1f : (object)(ToInt(currentValue) + 1);
+                newValue = isDouble ? currentDbl + 1d : isFloat ? currentNum + 1f : (object)(ToInt(currentValue) + 1);
             }
             else // MinusMinus
             {
-                newValue = isFloat ? currentNum - 1f : (object)(ToInt(currentValue) - 1);
+                newValue = isDouble ? currentDbl - 1d : isFloat ? currentNum - 1f : (object)(ToInt(currentValue) - 1);
             }
 
             // 赋值
