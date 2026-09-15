@@ -1014,6 +1014,17 @@ public partial class UcmdParserBaseVisitor<Result> : AbstractParseTreeVisitor<Re
 	/// <return>The visitor result.</return>
 	public virtual Result VisitNumberLiteral([NotNull] UcmdParser.NumberLiteralContext context) { return VisitChildren(context); }
 	/// <summary>
+	/// Visit a parse tree produced by the <c>hexLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>
+	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
+	/// on <paramref name="context"/>.
+	/// </para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	public virtual Result VisitHexLiteral([NotNull] UcmdParser.HexLiteralContext context) { return VisitChildren(context); }
+	/// <summary>
 	/// Visit a parse tree produced by the <c>stringLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// <para>

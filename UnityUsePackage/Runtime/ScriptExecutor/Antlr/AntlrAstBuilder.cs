@@ -979,6 +979,39 @@ namespace UnityUse.ScriptExecutor.Antlr
             return literal;
         }
 
+
+        public override object? VisitHexLiteral(UcmdParser.HexLiteralContext context)
+        {
+            var tok = context.HEX_INTEGER().Symbol;
+            var digits = tok.Text.Substring(2); // strip 0x/0X
+            LiteralExpression literal;
+            try
+            {
+                // 十六进制整数字面量（2026-09 hex 批次）：int -> long -> ulong 逐级尝试。
+                // uint 跳过（C# 里 0xFFFFFFFF 是 uint）：UCMD 算术体系只认 int/long/ulong/float/double，
+                // 产出一个 uint 字面量会让 +/== 掉进运算符重载兜底。
+                // 注意：int.TryParse 的 HexNumber 允许符号位回绕（0xdeadBEEF 会得到负数），
+                // 先按 ulong 解析再逐级收窄，保证掩码形态的字面量保持正值。
+                if (!ulong.TryParse(digits, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var u))
+                    throw new OverflowException($"Hex literal '{tok.Text}' does not fit in ulong");
+
+                object value = u <= (ulong)int.MaxValue ? (object)(int)u
+                    : u <= (ulong)long.MaxValue ? (object)(long)u
+                    : u;
+
+                literal = new LiteralExpression { Type = LiteralType.Integer, Value = value };
+            }
+            catch (Exception ex) when (ex is FormatException || ex is OverflowException)
+            {
+                var after = tok.TokenIndex + 1 < _tokens.Size ? _tokens.Get(tok.TokenIndex + 1) : tok;
+                var (line, col) = Pos(after);
+                AddError(line, col, ex.Message, legacyPrefix: false);
+                literal = new LiteralExpression { Type = LiteralType.Integer, Value = 0 };
+            }
+            SetPos(literal, Pos(tok));
+            return literal;
+        }
+
         public override object? VisitStringLiteral(UcmdParser.StringLiteralContext context)
         {
             var tok = context.STRING().Symbol;

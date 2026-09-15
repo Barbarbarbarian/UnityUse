@@ -380,6 +380,7 @@ argumentList : LPAREN (expression (COMMA expression)*)? RPAREN ;
 
 primaryExpression
     : NUMBER                       # numberLiteral
+    | HEX_INTEGER                  # hexLiteral
     | STRING                       # stringLiteral
     | CHAR                         # charLiteral
     | interpolatedString           # interpolatedStringLiteral

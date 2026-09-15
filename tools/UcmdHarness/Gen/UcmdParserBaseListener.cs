@@ -1241,6 +1241,20 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitNumberLiteral([NotNull] UcmdParser.NumberLiteralContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by the <c>hexLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterHexLiteral([NotNull] UcmdParser.HexLiteralContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>hexLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitHexLiteral([NotNull] UcmdParser.HexLiteralContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by the <c>stringLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// <para>The default implementation does nothing.</para>

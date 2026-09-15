@@ -283,6 +283,26 @@ namespace UnityUse.ScriptExecutor
                 return NumericEquals(left, right);
             }
 
+            // 枚举与数值比较（2026-09 hex 批次）：C# 编译器直接拒绝 enum == int，
+            // UCMD 按 binder 已有的宽松枚举规则（枚举形参可收 int，见 ConvertValue 枚举分支）
+            // 取底层值做数值比较——否则 layer/flags 场景里 myEnum == 0x9 会静默 false，
+            // 与 §16.4 数值提升是同一类"装箱精确类型"陷阱。
+            if (left != null && right != null)
+            {
+                var leftIsEnum = left.GetType().IsEnum;
+                var rightIsEnum = right.GetType().IsEnum;
+                if (leftIsEnum != rightIsEnum)
+                {
+                    var enumSide = leftIsEnum ? left : right;
+                    var numSide = leftIsEnum ? right : left;
+                    if (IsNumericValue(numSide))
+                    {
+                        var unwrapped = Convert.ChangeType(enumSide, Enum.GetUnderlyingType(enumSide.GetType()));
+                        return NumericEquals(unwrapped, numSide);
+                    }
+                }
+            }
+
             // 非 Unity 对象使用标准比较
             return Equals(left, right);
         }
@@ -296,8 +316,9 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 按 C# 数值提升语义比较：任一 double/decimal → double；任一 float → float；整数族 → long。
-        /// 调用方须已确认两侧均为数值（IsNumericValue）。
+        /// 按 C# 数值提升语义比较：任一 double/decimal → double；任一 float → float；
+        /// 任一 ulong → ulong（hex 批次：0xFFFFFFFFFFFFFFFF 超出 long，走 ToInt64 会溢出抛错）；
+        /// 其余整数族 → long。调用方须已确认两侧均为数值（IsNumericValue）。
         /// </summary>
         private static bool NumericEquals(object left, object right)
         {
@@ -305,6 +326,8 @@ namespace UnityUse.ScriptExecutor
                 return Convert.ToDouble(left) == Convert.ToDouble(right);
             if (left is float || right is float)
                 return Convert.ToSingle(left) == Convert.ToSingle(right);
+            if (left is ulong || right is ulong)
+                return Convert.ToUInt64(left) == Convert.ToUInt64(right);
             return Convert.ToInt64(left) == Convert.ToInt64(right);
         }
 
@@ -319,6 +342,8 @@ namespace UnityUse.ScriptExecutor
         {
             if (value is float f) return f;
             if (value is double d) return (float)d;
+            if (value is long l) return l;
+            if (value is ulong ul) return ul;
             if (value is int i) return i;
             return 0f;
         }
@@ -328,8 +353,27 @@ namespace UnityUse.ScriptExecutor
         {
             if (value is double d) return d;
             if (value is float f) return f;
+            if (value is long l) return l;
+            if (value is ulong ul) return ul;
             if (value is int i) return i;
             return 0d;
+        }
+
+        /// <summary>long 折算（2026-09 hex 批次：大十六进制字面量参与算术）。</summary>
+        protected long ToLong(object value)
+        {
+            if (value is long l) return l;
+            if (value is int i) return i;
+            return 0L;
+        }
+
+        /// <summary>ulong 折算（2026-09 hex 批次）。</summary>
+        protected ulong ToULong(object value)
+        {
+            if (value is ulong ul) return ul;
+            if (value is int i && i >= 0) return (ulong)i;
+            if (value is long l && l >= 0) return (ulong)l;
+            return 0UL;
         }
 
         /// <summary>
@@ -337,7 +381,7 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         protected void RequireNumber(object value, int line, int column, string context)
         {
-            if (value is int || value is float || value is double) return;
+            if (value is int || value is float || value is double || value is long || value is ulong) return;
             var typeName = value?.GetType().Name ?? "null";
             throw new ScriptRuntimeException(line, column,
                 $"Cannot apply operator to '{typeName}' in {context}");
@@ -345,7 +389,7 @@ namespace UnityUse.ScriptExecutor
 
         protected static bool IsNumber(object value)
         {
-            return value is int || value is float || value is double;
+            return value is int || value is float || value is double || value is long || value is ulong;
         }
 
         /// <summary>

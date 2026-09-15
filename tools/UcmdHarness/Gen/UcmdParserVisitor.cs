@@ -635,6 +635,13 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitNumberLiteral([NotNull] UcmdParser.NumberLiteralContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>hexLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitHexLiteral([NotNull] UcmdParser.HexLiteralContext context);
+	/// <summary>
 	/// Visit a parse tree produced by the <c>stringLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// </summary>

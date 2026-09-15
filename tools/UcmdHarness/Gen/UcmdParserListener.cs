@@ -1048,6 +1048,18 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitNumberLiteral([NotNull] UcmdParser.NumberLiteralContext context);
 	/// <summary>
+	/// Enter a parse tree produced by the <c>hexLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterHexLiteral([NotNull] UcmdParser.HexLiteralContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>hexLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitHexLiteral([NotNull] UcmdParser.HexLiteralContext context);
+	/// <summary>
 	/// Enter a parse tree produced by the <c>stringLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// </summary>

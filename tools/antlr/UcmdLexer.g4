@@ -105,6 +105,12 @@ CHAR : '\'' ( '\\' . | ~['\\\r\n] ) '\'' ;
 // (legacy emits a StringLiteral token for unterminated strings).
 STRING : '"' ( '\\' . | ~["\\\r\n] )* '"'? ;
 
+// Hex integer literal (2026-09 hex batch): 0xFF. Progression int -> long ->
+// ulong handled in the AstBuilder (uint skipped: UCMD arithmetic only knows
+// int/float/double, a uint literal would silently lose +/== support).
+// Must precede NUMBER so '0x' wins over the leading '0'.
+HEX_INTEGER : '0' [xX] [0-9a-fA-F]+ ;
+
 // Number: legacy ScanNumber semantics -- fraction requires a digit after '.',
 // exponent tolerates missing digits ('1e', '1e+' lex as numbers and fail later
 // during literal conversion, like the legacy parser).

@@ -504,6 +504,8 @@ namespace UnityUse.ScriptExecutor
                     {
                         if (left is double || right is double) return ToDouble(left) + ToDouble(right);
                         if (left is float || right is float) return ToFloat(left) + ToFloat(right);
+                        if (left is ulong || right is ulong) return ToULong(left) + ToULong(right);
+                        if (left is long || right is long) return ToLong(left) + ToLong(right);
                         return ToInt(left) + ToInt(right);
                     }
                     return TryOperatorOverloadOrThrow(binary, TokenType.Plus, left, right);
@@ -513,6 +515,8 @@ namespace UnityUse.ScriptExecutor
                     {
                         if (left is double || right is double) return ToDouble(left) - ToDouble(right);
                         if (left is float || right is float) return ToFloat(left) - ToFloat(right);
+                        if (left is ulong || right is ulong) return ToULong(left) - ToULong(right);
+                        if (left is long || right is long) return ToLong(left) - ToLong(right);
                         return ToInt(left) - ToInt(right);
                     }
                     return TryOperatorOverloadOrThrow(binary, TokenType.Minus, left, right);
@@ -522,6 +526,8 @@ namespace UnityUse.ScriptExecutor
                     {
                         if (left is double || right is double) return ToDouble(left) * ToDouble(right);
                         if (left is float || right is float) return ToFloat(left) * ToFloat(right);
+                        if (left is ulong || right is ulong) return ToULong(left) * ToULong(right);
+                        if (left is long || right is long) return ToLong(left) * ToLong(right);
                         return ToInt(left) * ToInt(right);
                     }
                     return TryOperatorOverloadOrThrow(binary, TokenType.Asterisk, left, right);
@@ -531,6 +537,8 @@ namespace UnityUse.ScriptExecutor
                     {
                         if (left is double || right is double) return ToDouble(left) / ToDouble(right);
                         if (left is float || right is float) return ToFloat(left) / ToFloat(right);
+                        if (left is ulong || right is ulong) return ToULong(left) / ToULong(right);
+                        if (left is long || right is long) return ToLong(left) / ToLong(right);
                         return ToInt(left) / ToInt(right);
                     }
                     return TryOperatorOverloadOrThrow(binary, TokenType.Slash, left, right);
@@ -540,6 +548,8 @@ namespace UnityUse.ScriptExecutor
                     RequireNumber(right, binary.Line, binary.Column, "% operator (right operand)");
                     if (left is double || right is double) return ToDouble(left) % ToDouble(right);
                     if (left is float || right is float) return ToFloat(left) % ToFloat(right);
+                    if (left is ulong || right is ulong) return ToULong(left) % ToULong(right);
+                    if (left is long || right is long) return ToLong(left) % ToLong(right);
                     return ToInt(left) % ToInt(right);
 
                 case TokenType.Ampersand:
@@ -666,6 +676,7 @@ namespace UnityUse.ScriptExecutor
                     RequireNumber(operand, unary.Line, unary.Column, "- operator");
                     if (operand is double d) return -d;
                     if (operand is float f) return -f;
+                    if (operand is long l) return -l;
                     return -ToInt(operand);
 
                 case TokenType.Bang:
@@ -716,18 +727,30 @@ namespace UnityUse.ScriptExecutor
             var currentValue = EvaluateExpression(increment.Operand);
             var isDouble = currentValue is double;
             var isFloat = currentValue is float;
+            var isULong = currentValue is ulong;
+            var isLong = currentValue is long;
             var currentNum = isFloat ? (float)currentValue : ToInt(currentValue);
             var currentDbl = ToDouble(currentValue);
+            var currentLong = ToLong(currentValue);
+            var currentULong = ToULong(currentValue);
 
-            // 计算新值
+            // 计算新值（2026-09 hex 批次：long/ulong 自增不再截断回 int）
             object newValue;
             if (increment.Operator == TokenType.PlusPlus)
             {
-                newValue = isDouble ? currentDbl + 1d : isFloat ? currentNum + 1f : (object)(ToInt(currentValue) + 1);
+                newValue = isDouble ? currentDbl + 1d
+                    : isFloat ? currentNum + 1f
+                    : isULong ? currentULong + 1UL
+                    : isLong ? currentLong + 1L
+                    : (object)(ToInt(currentValue) + 1);
             }
             else // MinusMinus
             {
-                newValue = isDouble ? currentDbl - 1d : isFloat ? currentNum - 1f : (object)(ToInt(currentValue) - 1);
+                newValue = isDouble ? currentDbl - 1d
+                    : isFloat ? currentNum - 1f
+                    : isULong ? currentULong - 1UL
+                    : isLong ? currentLong - 1L
+                    : (object)(ToInt(currentValue) - 1);
             }
 
             // 赋值

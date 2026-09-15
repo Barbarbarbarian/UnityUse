@@ -115,6 +115,71 @@ namespace UnityUse.Test
             Assert.AreEqual("instance:C", result);
         }
 
+        #region 十六进制字面量与枚举互转（2026-09 hex 批次）
+
+        [Test]
+        public void Executor_Cast_HexLiteral_ToEnum()
+        {
+            // int 档 hex → 枚举强转：与 (Enum)1 等价，仅字面量形式不同
+            var result = _testHelper.ExecuteScript($"({EnumName})0x1;");
+            Assert.AreEqual(Dummies.EnumDummy.DummyEnum.B, result);
+        }
+
+        [Test]
+        public void Executor_Cast_LongHexLiteral_ToEnum()
+        {
+            // long 档 hex（超 int）→ int 底层枚举：Enum.ToObject(long) 保位，不做范围校验（C# 同样允许越界枚举值）
+            var result = _testHelper.ExecuteScript(
+                $"var big = 0xdeadBEEF; return ({EnumName})big;");
+            var e = (Dummies.EnumDummy.DummyEnum)result;
+            Assert.AreEqual(unchecked((int)0xdeadBEEF), (int)e);
+        }
+
+        [Test]
+        public void Executor_Cast_HexLiteral_ToLongBackedEnum()
+        {
+            // long 底层枚举 + 超出 int 的 hex 字面量（0x100000001 是 long 档）
+            var result = _testHelper.ExecuteScript("return (UnityUse.Test.Dummies.EnumDummy.DummyLongEnum)0x100000001;");
+            Assert.AreEqual(Dummies.EnumDummy.DummyLongEnum.L, result);
+        }
+
+        [Test]
+        public void Executor_Cast_Enum_ToInt_CompareWithHex()
+        {
+            // 枚举 → 数值强转后与 hex 字面量比较
+            var result = _testHelper.ExecuteScript($"var v = (int){EnumName}.B; return v == 0x1;");
+            Assert.AreEqual(true, result);
+        }
+
+        [Test]
+        public void Executor_Enum_Equals_HexLiteral()
+        {
+            // 枚举与 hex 字面量直接 ==：走数值提升路径（§16.4）
+            var result = _testHelper.ExecuteScript($"return {EnumName}.B == 0x1;");
+            Assert.AreEqual(true, result);
+            var resultFalse = _testHelper.ExecuteScript($"return {EnumName}.B == 0x2;");
+            Assert.AreEqual(false, resultFalse);
+        }
+
+        [Test]
+        public void Executor_HexLiteral_AsEnumMethodArg()
+        {
+            // hex → 枚举形参（binder 的 ConvertValue 枚举分支：int → Enum.ToObject）
+            var result = _testHelper.ExecuteScript($"{ClassName}.TakeStaticEnum(({EnumName})0x2);");
+            Assert.AreEqual("static:C", result);
+        }
+
+        [Test]
+        public void Executor_LongHexLiteral_AsLongBackedEnumArg()
+        {
+            // long 档 hex 直达 long 底层枚举形参（ConvertValue → Convert.ChangeType(underlying=Int64)）
+            var result = _testHelper.ExecuteScript(
+                $"{ClassName}.TakeLongEnum((UnityUse.Test.Dummies.EnumDummy.DummyLongEnum)0x100000001);");
+            Assert.AreEqual("longenum:L", result);
+        }
+
+        #endregion
+
         #endregion
 
         #region Unity 内建枚举（复现 PrefabUnpackMode.Complete 失败的根因）
