@@ -1270,6 +1270,52 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitNewObject([NotNull] UcmdParser.NewObjectContext context);
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.newInitializer"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterNewInitializer([NotNull] UcmdParser.NewInitializerContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.newInitializer"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitNewInitializer([NotNull] UcmdParser.NewInitializerContext context);
+	/// <summary>
+	/// Enter a parse tree produced by the <c>pairInitializer</c>
+	/// labeled alternative in <see cref="UcmdParser.initializerElement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterPairInitializer([NotNull] UcmdParser.PairInitializerContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>pairInitializer</c>
+	/// labeled alternative in <see cref="UcmdParser.initializerElement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitPairInitializer([NotNull] UcmdParser.PairInitializerContext context);
+	/// <summary>
+	/// Enter a parse tree produced by the <c>propertyInitializer</c>
+	/// labeled alternative in <see cref="UcmdParser.initializerElement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterPropertyInitializer([NotNull] UcmdParser.PropertyInitializerContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>propertyInitializer</c>
+	/// labeled alternative in <see cref="UcmdParser.initializerElement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitPropertyInitializer([NotNull] UcmdParser.PropertyInitializerContext context);
+	/// <summary>
+	/// Enter a parse tree produced by the <c>expressionInitializer</c>
+	/// labeled alternative in <see cref="UcmdParser.initializerElement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterExpressionInitializer([NotNull] UcmdParser.ExpressionInitializerContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>expressionInitializer</c>
+	/// labeled alternative in <see cref="UcmdParser.initializerElement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitExpressionInitializer([NotNull] UcmdParser.ExpressionInitializerContext context);
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.newTypeName"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

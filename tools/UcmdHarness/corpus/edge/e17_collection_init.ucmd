@@ -1,0 +1,7 @@
+var list = new System.Collections.Generic.List<int> { 1, 2, 3 };
+var set = new System.Collections.Generic.HashSet<string> { "a", "b" };
+var dict = new System.Collections.Generic.Dictionary<string, int> { { "x", 1 }, { "y", 2 } };
+var empty = new System.Collections.Generic.List<int> { };
+var withCtor = new System.Collections.Generic.List<int>(8) { 7, 8 };
+var objInit = new System.Text.StringBuilder { Capacity = 64 };
+return list.Count + set.Count + dict.Count + empty.Count + withCtor.Count;

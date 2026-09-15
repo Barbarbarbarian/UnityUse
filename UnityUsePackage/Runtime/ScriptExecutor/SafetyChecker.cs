@@ -444,6 +444,12 @@ namespace UnityUse.ScriptExecutor
 
             foreach (var arg in newObj.Arguments)
                 CheckExpression(arg);
+
+            // 初始化器子表达式（2026-09 collection-initializer 批次）
+            if (newObj.Initializer != null)
+                foreach (var e in newObj.Initializer) CheckExpression(e);
+            if (newObj.ObjectProperties != null)
+                foreach (var (name, value) in newObj.ObjectProperties) CheckExpression(value);
         }
 
         private void CheckCastTarget(CastExpression castExpr)

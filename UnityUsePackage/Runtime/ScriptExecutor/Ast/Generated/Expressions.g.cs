@@ -93,11 +93,13 @@ namespace UnityUse.ScriptExecutor.Ast
     {
         public string TypeName { get; set; } = null!;
         public List<Expression> Arguments { get; } = new List<Expression>();
+        public List<Expression>? Initializer { get; set; }
+        public List<(string Key, Expression Value)>? ObjectProperties { get; set; }
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitNewObject(this);
 
-        public override string ToString() => $"New({TypeName}({string.Join(", ", Arguments)}))";
+        public override string ToString() => $"New({TypeName}({string.Join(", ", Arguments)}))" + (Initializer != null ? $" Init{{{string.Join(", ", Initializer)}}}" : "") + (ObjectProperties != null ? $" Props{{{string.Join(", ", ObjectProperties.Select(p => $"{p.Key}: {p.Value}"))}}}" : "");
     }
     public class IndexerExpression : Expression
     {

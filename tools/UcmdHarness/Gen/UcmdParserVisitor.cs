@@ -765,6 +765,33 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitNewObject([NotNull] UcmdParser.NewObjectContext context);
 	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.newInitializer"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitNewInitializer([NotNull] UcmdParser.NewInitializerContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>pairInitializer</c>
+	/// labeled alternative in <see cref="UcmdParser.initializerElement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitPairInitializer([NotNull] UcmdParser.PairInitializerContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>propertyInitializer</c>
+	/// labeled alternative in <see cref="UcmdParser.initializerElement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitPropertyInitializer([NotNull] UcmdParser.PropertyInitializerContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>expressionInitializer</c>
+	/// labeled alternative in <see cref="UcmdParser.initializerElement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitExpressionInitializer([NotNull] UcmdParser.ExpressionInitializerContext context);
+	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.newTypeName"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

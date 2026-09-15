@@ -713,5 +713,22 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 - **uint 被有意跳过**：UCMD 算术体系（`+ - * / %`、`==`、`++`）只认 int/long/ulong/float/double，产出一个 uint 字面量会让这些运算掉进运算符重载兜底；升 long 保持掩码形态的字面量为正值（`0xdeadBEEF` = 3735928559，而非符号位回绕的负数）
 - 大十六进制字面量完整参与算术提升（long/ulong 档已并入 double > float > ulong > long > int 递进）、位运算、相等性比较（任一 ulong → ulong 比较）
 - 不支持：U/L 后缀（`0xFFL` 需求出现再加）、十六进制浮点（`0x1.8p3`）、数字分隔符 `_`；`0x` 后无数字是语法错误
-- 枚举与数值（含 hex 字面量）的 `==`/`!=` 取枚举底层值做数值比较（与 binder 的宽松枚举规则一致）：`myEnum == 0x9`、`(int)myEnum == 0x9` 都成立。C# 编译器直接拒绝 `enum == int`，UCMD 选择放行——否则 layer/flags 场景会静默得到 false
+- 枚举与数值（含 hex 字面量）的 `==`/`!=` 取枚举底层值做数值比较
+
+## 19. 集合与对象初始化器（行为增强，2026-09 起）
+
+支持 C# 的 `new T(...) { ... }` 初始化器语法（此前 `{` 直接语法错误）：
+
+| 形式 | 语义 |
+|---|---|
+| `new List<int> { 1, 2, 3 }` | 集合初始化器：逐元素 `Add(item)`（含构造参数并存：`new List<int>(8) { 7, 8 }`） |
+| `new Dictionary<K,V> { { k1, v1 }, { k2, v2 } }` | 二元嵌套 brace → `Add(key, value)` |
+| `new Foo { Prop = value }` | 对象初始化器：属性/公共字段赋值（Unity 对象经 SerializedObject 通道，`new GameObject("x") { tag = "EditorOnly" }` 可用） |
+
+规则与 C# 对齐的要点：
+- 集合初始化器要求类型实现 `IEnumerable` 且有 `Add` 方法（C# 规范判定法），否则报清晰错误
+- 集合元素与属性赋值**不能混用**（C# 同样禁止）：`{ 1, Capacity = 2 }` 解析期报错
+- 对象初始化器的成员必须可写（只读属性/不存在成员 → 运行期清晰报错）；`:` 分隔符只在匿名对象 `new { x : 1 }` 里可用，类型化对象初始化器要求 `=`
+- 元素/属性值可以是任意表达式（变量、算术、索引访问、方法调用）
+- 数组初始化器（`new T[] {...}` / `new[] {...}`）行为不变（与 binder 的宽松枚举规则一致）：`myEnum == 0x9`、`(int)myEnum == 0x9` 都成立。C# 编译器直接拒绝 `enum == int`，UCMD 选择放行——否则 layer/flags 场景会静默得到 false
 - 替代写法（历史兼容）：`System.Convert.ToInt32("FF", 16)`

@@ -1266,6 +1266,64 @@ namespace UcmdHarness
             {
                 foreach (var arg in args.expression()) node.Arguments.Add((Expression)Visit(arg)!);
             }
+
+            // 集合/对象初始化器（2026-09 collection-initializer 批次）：
+            // { e1, e2 }            -> Initializer（逐个 Add）
+            // { {k, v}, {k, v} }    -> Initializer（元素是二元 ArrayLiteral，Add(k, v)）
+            // { Prop = v }          -> ObjectProperties（属性赋值）
+            // C# 不允许两种元素混用；此处静态报错。
+            var init = context.newInitializer();
+            if (init != null)
+            {
+                foreach (var elem in init.initializerElement())
+                {
+                    if (elem is UcmdParser.PairInitializerContext pair)
+                    {
+                        var pairList = (Expression)Visit(pair)!;
+                        (node.Initializer ??= new List<Expression>()).Add(pairList);
+                    }
+                    else if (elem is UcmdParser.PropertyInitializerContext prop)
+                    {
+                        var propCtx = prop.objectProperty();
+                        var value = (Expression)Visit(propCtx.expression())!;
+                        var nameTok = propCtx.IDENTIFIER() != null
+                            ? propCtx.IDENTIFIER().Symbol
+                            : propCtx.STRING().Symbol;
+                        var name = nameTok.Text.Trim('"');
+                        (node.ObjectProperties ??= new List<(string, Expression)>()).Add((name, value));
+                        if (propCtx.COLON() != null)
+                        {
+                            var (line, col) = Pos(nameTok);
+                            AddError(line, col,
+                                "':' is not allowed in a typed object initializer; use 'Prop = value' (anonymous objects accept both)",
+                                legacyPrefix: false);
+                        }
+                    }
+                    else
+                    {
+                        var exprCtx = ((UcmdParser.ExpressionInitializerContext)elem).expression();
+                        (node.Initializer ??= new List<Expression>()).Add((Expression)Visit(exprCtx)!);
+                    }
+                }
+
+                if (node.Initializer != null && node.ObjectProperties != null)
+                {
+                    var (line, col) = Start(context);
+                    AddError(line, col,
+                        "Cannot mix collection initializer elements and object initializer properties in the same '{ }'",
+                        legacyPrefix: false);
+                }
+            }
+            return node;
+        }
+
+        public override object? VisitPairInitializer(UcmdParser.PairInitializerContext context)
+        {
+            // 字典二元组 { k, v }：映射为二元 ArrayLiteral，执行器按 Add(k, v) 处理
+            var node = new ArrayLiteralExpression();
+            SetPos(node, Start(context));
+            foreach (var e in context.expressionList().expression())
+                node.Elements.Add((Expression)Visit(e)!);
             return node;
         }
 

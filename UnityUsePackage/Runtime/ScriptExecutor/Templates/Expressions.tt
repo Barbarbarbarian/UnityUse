@@ -30,7 +30,8 @@
         new[]{"Expression Target","string MethodName","string TypeArgument","bool IsConditional","List<Expression> Arguments"}, new[]{"TypeArgument"}, new[]{4}));
     // 8
     nodes.Add(("NewObjectExpression",
-        new[]{"string TypeName","List<Expression> Arguments"}, new string[0], new[]{1}));
+        new[]{"string TypeName","List<Expression> Arguments","List<Expression> Initializer","List<(string Key, Expression Value)> ObjectProperties"},
+        new[]{"Initializer","ObjectProperties"}, new[]{1}));
     // 9
     nodes.Add(("IndexerExpression",
         new[]{"Expression Target","Expression Index"}, new string[0], new int[0]));
@@ -137,7 +138,7 @@ namespace UnityUse.ScriptExecutor.Ast
 <# } else if (Name == "MethodCallExpression") { #>
         public override string ToString() => $"Call({Target}.{MethodName}<{TypeArgument}>({string.Join(", ", Arguments)}))";
 <# } else if (Name == "NewObjectExpression") { #>
-        public override string ToString() => $"New({TypeName}({string.Join(", ", Arguments)}))";
+        public override string ToString() => $"New({TypeName}({string.Join(", ", Arguments)}))" + (Initializer != null ? $" Init{{{string.Join(", ", Initializer)}}}" : "") + (ObjectProperties != null ? $" Props{{{string.Join(", ", ObjectProperties.Select(p => $"{p.Key}: {p.Value}"))}}}" : "");
 <# } else if (Name == "IndexerExpression") { #>
         public override string ToString() => $"Index({Target}[{Index}])";
 <# } else if (Name == "ParenthesizedExpression") { #>

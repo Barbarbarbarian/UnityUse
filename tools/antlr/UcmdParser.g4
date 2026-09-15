@@ -411,7 +411,22 @@ newExpression
     : NEW LBRACKET RBRACKET LBRACE expressionList? RBRACE                            # implicitlyTypedArray
     | NEW LBRACE objectPropertyList? RBRACE                                          # anonymousObject
     | NEW newTypeName LBRACKET expression? RBRACKET (LBRACE expressionList? RBRACE)? # newArray
-    | NEW newTypeName argumentList?                                                  # newObject
+    | NEW newTypeName argumentList? newInitializer?                                  # newObject
+    ;
+
+// Collection / object initializer on 'new T(...)': C# semantics —
+//   new List<int> { 1, 2 }        -> Add(1), Add(2)
+//   new Dictionary<K,V> { {k,v} } -> Add(k, v)   (nested brace pair)
+//   new Foo { Prop = value }      -> property assignment (object initializer)
+// objectProperty is listed BEFORE expression so '{ X = 1 }' prefers the property
+// reading over an assignment expression (C# resolves by member lookup at bind time;
+// we resolve at build time: any property element => object initializer).
+newInitializer : LBRACE (initializerElement (COMMA initializerElement)*)? RBRACE ;
+
+initializerElement
+    : LBRACE expressionList RBRACE   # pairInitializer
+    | objectProperty                 # propertyInitializer
+    | expression                     # expressionInitializer
     ;
 
 // Legacy: dotted name first (identifiers only), then one generic argument list.

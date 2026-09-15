@@ -1,0 +1,1 @@
+var bad = new System.Collections.Generic.List<int> { 1, Capacity = 2 };

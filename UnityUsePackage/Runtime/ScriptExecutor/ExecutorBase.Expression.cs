@@ -1248,6 +1248,7 @@ namespace UnityUse.ScriptExecutor
             var typeName = newObj.TypeName;
 
             // 特殊处理 Unity 类型
+            object instance;
             switch (typeName)
             {
                 case "GameObject":
@@ -1260,53 +1261,113 @@ namespace UnityUse.ScriptExecutor
                         path = GetGameObjectPath(go),
                         instance_id = go.GetInstanceID()
                     });
-                    return go;
+                    instance = go;
+                    break;
 
                 case "Vector3":
-                    return new Vector3(
+                    instance = new Vector3(
                         args.Length > 0 ? ToFloat(args[0]) : 0,
                         args.Length > 1 ? ToFloat(args[1]) : 0,
                         args.Length > 2 ? ToFloat(args[2]) : 0);
+                    break;
 
                 case "Vector2":
-                    return new Vector2(
+                    instance = new Vector2(
                         args.Length > 0 ? ToFloat(args[0]) : 0,
                         args.Length > 1 ? ToFloat(args[1]) : 0);
+                    break;
 
                 case "Quaternion":
-                    return new Quaternion(
+                    instance = new Quaternion(
                         args.Length > 0 ? ToFloat(args[0]) : 0,
                         args.Length > 1 ? ToFloat(args[1]) : 0,
                         args.Length > 2 ? ToFloat(args[2]) : 0,
                         args.Length > 3 ? ToFloat(args[3]) : 1);
+                    break;
 
                 case "Color":
-                    return new Color(
+                    instance = new Color(
                         args.Length > 0 ? ToFloat(args[0]) : 1,
                         args.Length > 1 ? ToFloat(args[1]) : 1,
                         args.Length > 2 ? ToFloat(args[2]) : 1,
                         args.Length > 3 ? ToFloat(args[3]) : 1);
+                    break;
+
+                default:
+                    // 通用对象创建
+                    var obj = ReflectionHelper.CreateInstance(typeName, args, _context.Usings);
+                    if (obj == null)
+                    {
+                        throw new ScriptRuntimeException(newObj.Line, newObj.Column,
+                            $"Failed to create instance of type '{typeName}'");
+                    }
+
+                    if (obj is GameObject createdGo)
+                    {
+                        _context.AddObject(new ScriptObjectInfo
+                        {
+                            name = createdGo.name,
+                            path = GetGameObjectPath(createdGo),
+                            instance_id = createdGo.GetInstanceID()
+                        });
+                    }
+
+                    instance = obj;
+                    break;
             }
 
-            // 通用对象创建
-            var obj = ReflectionHelper.CreateInstance(typeName, args, _context.Usings);
-            if (obj == null)
+            ApplyNewObjectInitializer(newObj, instance);
+            return instance;
+        }
+
+        /// <summary>
+        /// 'new T(...) { ... }' 的初始化器（2026-09 collection-initializer 批次，C# 语义）：
+        /// - ObjectProperties 非空：对象初始化器，逐属性赋值（ReflectionHelper.SetProperty，
+        ///   Unity 对象走 SerializedObject 通道）
+        /// - Initializer 非空：集合初始化器——要求实例实现 IEnumerable 且有 Add 重载
+        ///   （C# 规范判定法）；元素是二元 ArrayLiteral 时调用 Add(k, v)（字典形态），
+        ///   否则 Add(item)。混用两种元素在 AstBuilder 已静态报错。
+        /// </summary>
+        private void ApplyNewObjectInitializer(NewObjectExpression newObj, object instance)
+        {
+            if (newObj.ObjectProperties != null)
+            {
+                foreach (var (key, valueExpr) in newObj.ObjectProperties)
+                {
+                    var value = EvaluateExpression(valueExpr);
+                    if (!ReflectionHelper.SetProperty(instance, key, value))
+                    {
+                        throw new ScriptRuntimeException(valueExpr.Line, valueExpr.Column,
+                            $"Object initializer failed: no writable property or field '{key}' on '{instance.GetType().Name}'");
+                    }
+                }
+                return;
+            }
+
+            if (newObj.Initializer == null || newObj.Initializer.Count == 0) return;
+
+            var type = instance.GetType();
+            if (!(instance is System.Collections.IEnumerable) ||
+                type.GetMethod("Add") == null)
             {
                 throw new ScriptRuntimeException(newObj.Line, newObj.Column,
-                    $"Failed to create instance of type '{typeName}'");
+                    $"Cannot use a collection initializer on '{type.Name}': the type must implement IEnumerable and expose an Add method (C# collection-initializer rule)");
             }
 
-            if (obj is GameObject createdGo)
+            foreach (var element in newObj.Initializer)
             {
-                _context.AddObject(new ScriptObjectInfo
+                if (element is ArrayLiteralExpression pair && pair.Elements.Count == 2)
                 {
-                    name = createdGo.name,
-                    path = GetGameObjectPath(createdGo),
-                    instance_id = createdGo.GetInstanceID()
-                });
+                    var key = EvaluateExpression(pair.Elements[0]);
+                    var val = EvaluateExpression(pair.Elements[1]);
+                    ReflectionHelper.InvokeMethod(instance, "Add", new[] { key, val }, null, _context.Usings);
+                }
+                else
+                {
+                    var item = EvaluateExpression(element);
+                    ReflectionHelper.InvokeMethod(instance, "Add", new[] { item }, null, _context.Usings);
+                }
             }
-
-            return obj;
         }
 
         private object EvaluateIndexer(IndexerExpression indexer)
