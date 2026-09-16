@@ -117,9 +117,21 @@ get_logs(since: ""<timestamp>"", filter: ""run_tests finished"")   // 运行结�
 对于一次性操作：
 ```
 1. 编写临时脚本到 Temp/temp.ucmd
-2. execute_script(script_path: ""Temp/temp.ucmd"", delete_on_success: true)
+2. execute_script(script_path: 'Temp/temp.ucmd', delete_on_success: true)
 3. 脚本执行成功后自动删除
 ```
+
+### 输入驱动测试流程（UI/游戏交互）
+模拟用户操作（点击/拖拽/等待）时用 UIS 输入脚本——**首次使用先调用 uis_ref() 获取语法速览**：
+```
+1. uis_ref()                              → 速览即全语言（10 个动词的时间线）
+2. run_input_script(code: 'click Canvas/Panel/OKBtn', wait: true)   → 单行动作直接内联
+   或: 写 .uis 到 Temp/ 后 script_path 提交（多行脚本，配 delete_on_success）
+3. get_input_status()                     → 终态/进度/错误四要素（失败会列出父节点子物体）
+4. 需要断言时：get_object 查状态（screen_rect 字段提供屏幕坐标真值）
+```
+要点：坐标=屏幕像素左下原点、目标优先用路径；中间步骤失败默认早停（`?` 容忍/`!` 严格）；
+单发操作（单次点击/填充文本框）继续用 click_ui / fill_inputfield 更省。
 
 ### 测试驱动工作流
 修改代码后验证：
@@ -389,6 +401,238 @@ Lambda、switch、lock、async/await、类定义。LINQ 仅支持无参方法（
 - `builtin` - 内置变量、PropUtils、DebugUtils
 - `safety` - 安全限制、语言限制
 - `addon` - Addon 文件格式
+";
+    }
+
+    [McpServerTool, Description("获取 UIS 输入脚本语言参考。**首次编写输入脚本前调用（无参数返回完整速览——UIS 是刻意保持微小的语言，速览即全部语法）**。可选 section: verbs、targeting、timing、waits、errors、backends、examples。")]
+    public string UisRef(string? section = null)
+    {
+        var sections = new Dictionary<string, string>
+        {
+            ["verbs"] = GetUisVerbsSection(),
+            ["targeting"] = GetUisTargetingSection(),
+            ["timing"] = GetUisTimingSection(),
+            ["waits"] = GetUisWaitsSection(),
+            ["errors"] = GetUisErrorsSection(),
+            ["backends"] = GetUisBackendsSection(),
+            ["examples"] = GetUisExamplesSection()
+        };
+
+        if (!string.IsNullOrEmpty(section) && sections.TryGetValue(section.ToLowerInvariant(), out var specific))
+        {
+            return specific;
+        }
+
+        return @"
+# UIS 输入脚本速览（完整语法）
+
+UIS 是时间线式输入编排语言——无变量、无表达式、无 if（自适应逻辑属于 agent 编排循环）。
+一行一个动作，`//` 注释，唯一块构造是 repeat。
+
+```uis
+click Canvas/Panel/OKBtn              // 路径点击
+click @Canvas/HUD/StartBtn +0,-40     // @path + 偏移（元素中心上方 40px）
+click! @Canvas/OKBtn                  // ! 严格：必须点中（遮挡即失败）
+click? @Canvas/Popup1                 // ? 容忍：失败降级为警告继续跑
+click 960,540                         // 屏幕坐标（像素，左下原点）
+drag @Canvas/Bag/SlotA -> @Canvas/Bag/SlotB over 12f
+wait 30f                              // 30f=30帧 / 500ms / 2s
+wait-until-active Canvas/ResultPanel timeout 5s
+wait-until-log ""saved"" timeout 3s
+repeat 5 click @Canvas/HUD/NextBtn    // 单语句体
+repeat 3 {                            // 块体（换行分隔，无分号）
+    click @Canvas/Slot +0,-60
+    wait 8f
+}
+```
+
+## 帧语义（默认贴近物理真实）
+
+行与行之间隐式隔 1 帧（上一行的结果对下一行可见）；click 的 down/up 分帧跨 2 帧；
+编辑模式的""帧"" = EditorApplication.update 的一个 tick。
+
+## 坐标约定
+
+**屏幕像素，左下原点，y 向上**（与 get_object 的 screen_rect、click_ui 的 --pos 一致）。
+不支持归一化坐标。目标优先用路径；需要坐标时从 get_object 的 screen_rect 取真值，不要视觉估算。
+
+## 执行语义
+
+中间步骤失败**默认早停**（依赖链断裂处世界冻结，便于定位）；`?` 逐行容忍。
+单飞：同一时刻仅一个脚本。提交时同步解析——语法错误全量返回、脚本不启动。
+
+## 章节索引
+
+调用 `uis_ref(section: ""..."")` 获取详情：
+- `verbs` - 全部动词与参数形态
+- `targeting` - 目标语法与坐标系
+- `timing` - 帧语义详解
+- `waits` - 等待原语与状态感知
+- `errors` - 错误四要素与早停/容忍
+- `backends` - 后端能力（dispatch / injected）与 P1 键盘限制
+- `examples` - 完整示例脚本
+";
+    }
+
+    private static string GetUisVerbsSection()
+    {
+        return @"
+## 动词全表
+
+| 动词 | 形态 | 帧语义 |
+|------|------|--------|
+| move | `move <目标>` | 瞬移指针+hover 分发，1 帧 |
+| click | `click [left\\|right\\|middle] <目标>` | down → 1 帧 → up，跨 2 帧 |
+| key | `key down\\|up <键名>` | 各 1 帧（**P2**：需注入后端） |
+| tap | `tap <键名>` | 跨 2 帧（**P2**） |
+| type | `type [@<目标>] ""文本""` | 每字符分帧（**P2**） |
+| drag | `drag <目标> -> <目标> [over Nf]` | down → 插值移动（默认 10 帧）→ up |
+| hold | `hold <键名> <时长>` | down → 时长 → up（**P2**） |
+| wait | `wait <时长>` | 30f=帧 / 500ms / 2s |
+| wait-until-active | `wait-until-active <路径> [timeout 5s]` | 逐帧轮询激活态 |
+| wait-until-log | `wait-until-log ""过滤词"" [timeout 3s]` | 轮询日志 |
+| repeat | `repeat N <单动词>` 或 `repeat N { … }` | 固定次数、无条件退出 |
+
+键名 = Unity KeyCode 枚举名（不带前缀）：`key down LeftControl`、`tap Space`、`hold W`。
+时长必须带单位（f/ms/s）；`wait 5` 是语法错误。
+";
+    }
+
+    private static string GetUisTargetingSection()
+    {
+        return @"
+## 目标语法与坐标系
+
+坐标系**唯一**：屏幕像素，左下原点，y 向上。无归一化、无百分比、无左上原点翻转。
+
+| 写法 | 含义 |
+|------|------|
+| `Canvas/Panel/OKBtn` | 路径（点击其屏幕中心；GameObject.Find 语义，找不到 inactive） |
+| `OKBtn` | 单段路径 |
+| `@Canvas/HUD/StartBtn` | @ 是显式糖，同路径 |
+| `@Canvas/HUD/StartBtn +0,-40` | 元素中心 + 像素偏移（上 40px） |
+| `960,540` | 裸屏幕坐标（点击依赖射线，编辑模式不可用——用路径） |
+
+**优先级**：路径/@path → get_object 的 screen_rect → 带标注截图（最后手段）。
+CanvasScaler/相机换算链只在 Unity 侧发生——永远不要自己换算 UI 局部坐标。
+3D 物体（有 Collider/Renderer）路径同样可用（bounds 投影，报告所用相机）。
+";
+    }
+
+    private static string GetUisTimingSection()
+    {
+        return @"
+## 帧语义
+
+默认时序原则：**贴近物理真实**——复现被测游戏的正常输入分布，不产生变异输入。
+
+- 行与行之间：隐式隔 1 帧。这是""上一行的结果对下一行可见""的构造性保证
+  （Canvas 布局重建在帧末——click → 新 UI 出现 → click 新 UI 需要隔帧）。
+- `click`/`tap`：down、up 分帧。同帧 down+up 会让轮询代码（GetKeyDown）看到
+  低频未测试状态，不产生。
+- `type`：每字符 down/up 分帧。
+- `hold W 30f`：显式时长，覆盖隐式规则。
+- `wait`：叠加在隐式隔帧之上。
+- 吞吐：1-2 帧/行 ≈ 60fps 下每秒 30-60 动作，已是超人速度。
+- 编辑模式：""帧"" = EditorApplication.update 的一个 tick；播放态 = player loop。
+";
+    }
+
+    private static string GetUisWaitsSection()
+    {
+        return @"
+## 等待原语
+
+| 形式 | 语义 |
+|------|------|
+| `wait 30f` / `wait 500ms` / `wait 2s` | 空转等待（帧按 60fps 折算） |
+| `wait-until-active Canvas/ResultPanel [timeout 5s]` | 逐帧轮询物体出现（激活） |
+| `wait-until-log ""saved"" [timeout 3s]` | 轮询 Unity 日志包含过滤词（脚本开始之后的日志） |
+
+超时默认失败（finished_reason=wait_failed）；`?` 后缀降级为容忍继续：
+`wait-until-active? @Boss 3s` = 最多等 3 秒，没出现就跳过。
+";
+    }
+
+    private static string GetUisErrorsSection()
+    {
+        return @"
+## 错误四要素与执行语义
+
+中间步骤失败（目标不存在、`!` 遮挡、wait 超时）**默认早停**：世界冻结在因果链断裂处
+（配 pause_on_finish），后续行不执行——在错误前提下继续点击可能破坏状态。
+
+错误报告四要素（get_input_status 的 error）：
+1. **位置**：行号 + 动词 + 出错参数
+2. **原因**：target_not_found / occluded / wait_timeout ...
+3. **上下文救济**：路径失败列出父节点实际子物体（修正往往就在错误里）
+4. **补救指向**：该调 find_objects 还是加 `?`
+
+严重度修饰符：默认居中（失败早停、遮挡告警）；`?` 降档（失败降级为警告继续）；
+`!` 升档（遮挡也失败——""必须点中""的物理含义：真实点击只会落在射线顶）。
+
+解析错误一次性全报（含最近动词建议），脚本不启动。
+";
+    }
+
+    private static string GetUisBackendsSection()
+    {
+        return @"
+## 后端能力（P2 现状）
+
+| 后端 | 动词 | 状态 |
+|------|------|------|
+| dispatch（ExecuteEvents） | click / drag / move / wait* / repeat | ✅ 恒可用 |
+| injected（Input System 虚拟设备） | 全部（含 key / tap / hold / type） | ✅ 工程含 Input System 包时可用 |
+
+后端选择：`backend` 参数 auto（默认，启发式：脚本含键盘动词→injected；否则场景 EventSystem
+用 InputSystemUIInputModule→injected、legacy 模块→dispatch）/ dispatch / injected。
+能力探测：get_input_status 的 `input_backends` 字段。
+
+injected 覆盖：轮询 Input 的游戏逻辑（Mouse.current / Keyboard.current 直读）+
+InputSystemUIInputModule 驱动的 uGUI。注意：uGUI 文本落框（type）需要工程自身的
+InputSystemUIInputModule 带配置（标准 Input System 工程已具备）；legacy
+StandaloneInputModule 的工程只见设备状态、不见 UI 事件——用 click（dispatch）或
+fill_inputfield 替代。运行期间与真实物理设备并存（不同 device），建议测试会话独占。
+";
+    }
+
+    private static string GetUisExamplesSection()
+    {
+        return @"
+## 完整示例
+
+可运行的示例脚本随包位于 `Packages/<包名>/Samples~/*.uis`（可直接 `run_input_script(script_path: ...)` 试跑），
+构建演练场：执行 `input_playground` addon（list_addons 可见）。
+
+```uis
+// 登录流程（type 需 injected 后端；纯 click 流程任何后端可跑）
+click UisPlayground/MainPanel/OpenDialogBtn
+wait-until-active UisPlayground/MainPanel/DialogPanel timeout 5s
+click UisPlayground/MainPanel/DialogPanel/ConfirmBtn
+```
+
+```uis
+// 批量关弹窗（可选步骤用 ?）+ 主操作
+click? @Canvas/Popup1
+click? @Canvas/Popup2
+click   @Canvas/MainHUD
+```
+
+```uis
+// 背包整理：拖拽 + 循环
+drag @Canvas/Bag/SlotA -> @Canvas/Bag/SlotB over 12f
+repeat 4 {
+    click @Canvas/HUD/SortBtn
+    wait 8f
+}
+```
+
+```uis
+// 等结果并严格确认（遮挡/未出现即失败）
+wait-until-log ""level complete"" timeout 30s
+click! @Canvas/Result/NextBtn
+```
 ";
     }
 

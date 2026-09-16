@@ -29,6 +29,11 @@
 - [模式与交互](#模式与交互)
   - [play_mode](#play_mode)
   - [click_ui](#click_ui)
+  - [fill_inputfield](#fill_inputfield)
+- [输入脚本](#输入脚本)
+  - [run_input_script](#run_input_script)
+  - [get_input_status](#get_input_status)
+  - [abort_input](#abort_input)
 - [脚本执行](#脚本执行)
   - [execute_script](#execute_script)
   - [list_addons](#list_addons)
@@ -283,6 +288,8 @@ list_hierarchy(include_prefab_info: true)
 > **子树约定**：`get_object` 按设计不返回子物体层级。`child_count > 0` 时响应带 `children_truncated: true`（与 `list_hierarchy` 的 depth 截断共用该约定），用 `list_hierarchy(path, depth)` 或 `children: true` 下钻。
 >
 > **结构化属性条目**（仅 Editor）：每个 `component_details[]` 条目附带 `property_entries: [{key, value, display}]`——`key` 为序列化字段名，`value` 为裸值（int/float/bool/string；数组为元素裸值数组，上限 50；对象引用为 InstanceId；无法忠实表达的类型为 `null`），`display` 为人类可读装饰文本（含层名/截断标记）。字段数超 50 时追加 `{"key": "_truncated", "value": 剩余数}` 元条目。CLI `--json` 模式下 `properties` 字段直接替换为该数组。
+>
+> **屏幕几何计算字段**（Editor/Runtime 均有，附属信息、不影响 get_object 成败）：换算好的屏幕坐标，消费方（LLM/agent）不做 CanvasScaler/相机换算。UI 物体（RectTransform）：`screen_pos`（[x,y] 点击点=矩形中心）+ `screen_rect`（[x,y,w,h] 轴对齐外接矩形）；3D 物体（Collider/Renderer bounds 八角投影）：`screen_pos` + `screen_camera`（投影所用相机名，默认 Camera.main）。`screen_size` 为计算时分辨率上下文 [w,h]；`screen_geometry_note` 为降级/边缘标注（编辑模式布局未驱动、相机背后、无 MainCamera 等），空 = 无异常。**坐标约定：屏幕像素，左下原点，y 向上**——与 click_ui 的 `--pos` 及规划中的输入脚本系统（UIS，见 [UISInputScript.md](UISInputScript.md)）一致。prefab 资产（未实例化）与无 RectTransform/Collider/Renderer 的普通空物体不带这些字段。
 
 **Prefab**（额外包含资产元数据）：
 
@@ -975,6 +982,131 @@ click_ui --id=123456
 click_ui --pos=960,540
 click_ui "Canvas/Item" --button=right
 click_ui "Canvas/Blocked" --require-hit
+```
+
+---
+
+### fill_inputfield
+
+填充输入框文本。`TMP_InputField` 与 `UnityEngine.UI.InputField` 双类型透明支持（类型探测自动，响应报告 `field_type`）。
+
+**语义：arrange（状态摆设）**——程序化赋值**绕过字符校验器与长度上限**（validator 在键盘事件处理里跑、characterLimit 钳制在 Append 里，setter 都不走；这是特性不是缺陷）。测试需要"字段已有该值"的前置状态时用它；要验证游戏对输入的处理（校验、长度限制、逐字符逻辑）不要用它——等输入脚本系统的 `type` 动词（规划中，见 [UISInputScript.md](UISInputScript.md) §12）。
+
+**事件语义**：赋值触发 `onValueChanged`（setter 原生通知）；`onEndEdit`/`onSubmit` **不随赋值触发**——大量游戏在 end-edit（失焦/回车）才提交值，此时必须 `submit=true` 补发。相同值不重复赋值、不触发任何事件（`value_changed=false`）。
+
+**编辑模式**：可用（纯数据赋值 + Undo，不依赖 EventSystem）。Editor 侧赋值带 Undo 记录。
+
+> **可用模式**：Editor ✅（编辑与 Play 均可） | Runtime ✅
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `path` | string | 条件 | 目标路径（与 `instance_id` 二选一） |
+| `instance_id` | int | 条件 | 目标实例 ID |
+| `value` | string | 是 | 写入的文本 |
+| `submit` | bool | 否 | 补发 `onEndEdit`/`onSubmit`（默认 false；游戏在 end-edit 提交值时必需） |
+
+#### 返回
+
+```json
+{
+  "success": true,
+  "target_path": "Canvas/Dialog/NameField",
+  "field_type": "tmp",
+  "previous_value": "",
+  "value": "Player One",
+  "value_changed": true,
+  "events_fired": ["onValueChanged", "onEndEdit", "onSubmit"],
+  "note": null
+}
+```
+
+`field_type`：`tmp` / `legacy`。`value_changed=false` 时 `note` 注明"值未变化，未触发事件"。成员不存在的情形（如 legacy 无 `onSubmit`）在 `note` 注明跳过。
+
+#### 示例
+
+```
+fill_inputfield "Canvas/Dialog/NameField" --value="Player One"
+fill_inputfield --id=123456 --value="hello" --submit
+```
+
+MCP：`fill_inputfield(path: "Canvas/Dialog/NameField", value: "Player One", submit: true)`
+
+---
+
+## 输入脚本
+
+UIS（Unity Input Script）——时间线式输入编排：click/drag/move/wait/wait-until-active/wait-until-log/repeat，无变量无表达式（自适应逻辑属于 agent 编排循环）。完整设计与语言规范见 [UISInputScript.md](UISInputScript.md)；agent 侧语法参考走 `uis_ref()` 工具（速览即全语言）。
+
+### run_input_script
+
+提交 UIS 脚本，Unity 侧**逐帧执行**（行间隔 1 帧、click 跨 2 帧贴近物理真实）。提交形态照抄 execute_script；提交时同步解析（语法错误**全量**返回、脚本不启动、文件保留）。单飞：同一时刻仅一个脚本。
+
+**执行语义**：中间步骤失败**默认早停**（世界冻结在断裂处便于定位）；`?` 后缀逐行容忍；`!` 后缀严格要求命中（遮挡即失败——真实点击只落在射线顶）。错误四要素：行号/动词/原因/上下文救济（路径失败列出父节点实际子物体）。
+
+**坐标**：屏幕像素，左下原点。目标优先路径（`Canvas/Panel/Btn`、`@Canvas/Panel/Btn ±dx,dy`）；坐标从 get_object 的 `screen_rect` 取真值。
+
+> **可用模式**：Editor ✅（编辑态 = EditorApplication.update 驱动；播放态 = player loop） | Runtime ✅（自动设 runInBackground）
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `script_path` / `code` | string | 二选一 | 文件（绝对/项目根/自动补 `.uis`）或内联源码 |
+| `timeout_sec` | number | 否 | 调用级超时（默认 60，上限 3600，另受全局上限钳制） |
+| `wait` | bool | 否 | 阻塞到终态（短脚本推荐；MCP 层独立短连接轮询） |
+| `wait_timeout_sec` | int | 否 | 等待超时（默认 120） |
+| `delete_on_success` | bool | 否 | 成功后删除脚本文件（临时脚本工作流） |
+| `pause_on_finish` | bool | 否 | 默认 **true**（Editor 播放态：跑完暂停编辑器——"世界只在脚本驱动期间前进"，回合制断言；下个脚本提交时自动恢复） |
+| `backend` | string | 否 | `auto`（默认，启发式：脚本含 key/tap/hold/type → injected；否则场景 EventSystem 用 InputSystemUIInputModule → injected、legacy StandaloneInputModule 或无模块 → dispatch）/ `dispatch`（ExecuteEvents，uGUI 事件直达）/ `injected`（Input System 虚拟设备，真实输入管线，**覆盖轮询 Input 的游戏逻辑**；需工程含 Input System 包，能力探测见 get_input_status 的 `input_backends`） |
+
+> **键盘动词（P2）**：`key down|up <键名>`、`tap <键名>`、`hold <键名> <时长>`、`type [@目标] "文本"`（大写经 Shift 组合的真实路径）——需要 injected 后端；uGUI 文本落框还需工程的 InputSystemUIInputModule 带配置（标准 Input System 工程已具备；legacy StandaloneInputModule 只见设备状态不见 UI 事件）。
+
+#### 返回（提交）
+
+```json
+{ "success": true, "status": "started", "total_lines": 4, "backend": "dispatch",
+  "script_path": "Temp/login.uis",
+  "message": "Input script started (4 lines, backend: dispatch). Poll get_input_status..." }
+```
+
+解析失败：`status: "parse_error"` + `parse_errors: [{line, column, message, hint}]`（全量，含最近动词建议）。
+
+#### 示例
+
+```
+input_script Temp/login.uis --wait
+input_script --code="click @Canvas/HUD/StartBtn"
+```
+
+```uis
+click UisPlayground/MainPanel/OpenDialogBtn
+wait-until-active UisPlayground/MainPanel/DialogPanel timeout 5s
+click UisPlayground/MainPanel/DialogPanel/ConfirmBtn
+```
+
+---
+
+### get_input_status
+
+查询脚本状态（无参数）。终态字段：`finished_reason`（end/step_failed/wait_failed/timeout/aborted/**domain_reload**——进出 Play 杀死脚本后 status 报 aborted 而非凭空消失）、`error`（四要素）、`failures`（`?` 行降级警告 + 遮挡告警）、`input_state_clean`（任何终态都释放了按住的输入）。
+
+```json
+{ "status": "failed", "finished_reason": "step_failed",
+  "current_line": 2, "total_lines": 1, "events_dispatched": 1, "elapsed_ms": 24.8,
+  "input_state_clean": true,
+  "error": { "line": 2, "verb": "click", "message": "target occluded (raycast top: CancelBtn) — a real click would land on 'CancelBtn'", "remedy": "'!' requires raycast hit..." } }
+```
+
+---
+
+### abort_input
+
+中止运行中的脚本（无参数）：下一帧边界生效，**释放所有按住的键/按钮**（拖拽中途补发 endDrag，不留悬空输入）。对 idle 是无害 no-op。
+
+```
+input_abort
 ```
 
 ---

@@ -1,0 +1,6 @@
+// UIS 示例：背包拖拽 + 批量操作（对 UisPlayground 演练场）
+drag @UisPlayground/MainPanel/SlotA -> @UisPlayground/MainPanel/SlotB over 12f
+repeat 4 {
+    click @UisPlayground/MainPanel/SlotC
+    wait 8f
+}

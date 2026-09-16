@@ -44,6 +44,10 @@ namespace UnityUse.Cli
                 new RunTestsCommand(),
                 new PlayModeCommand(),
                 new ClickUiCommand(),
+                new FillInputFieldCommand(),
+                new InputScriptCommand(),
+                new InputStatusCommand(),
+                new InputAbortCommand(),
                 new ProfileAnalyzeCommand()
             );
             shell.ProcessCommandLine(remaining.ToArray());

@@ -1,0 +1,161 @@
+// @name Input Playground
+// @description 构建 UIS 输入演练场（幂等，重复执行先拆旧）：主面板（开门按钮/计数标签/遮挡对 PanelA-PanelB/可拖拽格子 SlotA-D，挂 UIDragDrop 可见跟随）+ 对话框（TMP 输入框 + 确认/取消）+ 延迟面板（默认 inactive）。作为 click_ui / fill_inputfield / 输入脚本 drag / get_object screen_rect 的狗食靶场（Docs/UISInputScript.md）。按钮行为接线（点击开面板、计数）需要编译组件，随输入系统迭代补。
+// @category Testing
+// @returns Playground 根 Canvas
+
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using TMPro;
+using UnityUse.Editor;
+
+// ── 幂等：拆除旧实例（GameObject.Find 找不到 inactive，旧 LatePanel 残留无害） ──
+var old = GameObject.Find("UisPlayground");
+if (old != null) {
+    if (Application.isPlaying) Destroy(old);
+    else DestroyImmediate(old);
+}
+
+// ── Canvas ──
+var canvasGo = new GameObject("UisPlayground", typeof(Canvas));
+var canvas = canvasGo.GetComponent<Canvas>();
+canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+canvasGo.AddComponent<CanvasScaler>();
+canvasGo.AddComponent<GraphicRaycaster>();
+
+// ── EventSystem（场景没有则建） ──
+if (Object.FindObjectOfType<EventSystem>() == null) {
+    new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+}
+
+// ── 主面板 ──
+var main = MakeRect(canvasGo.transform, "MainPanel", 0, 0, 780, 560);
+var mainImg = main.gameObject.AddComponent<Image>();
+mainImg.color = new Color(0.13f, 0.14f, 0.17f, 0.95f);
+
+MakeButton(main, "OpenDialogBtn", "Open Dialog", -250, 195, 230, 60, new Color(0.20f, 0.55f, 0.90f, 1f));
+MakeLabel(main, "CounterLabel", "Clicks: 0", 16, -250, 255, 360, 40);
+MakeLabel(main, "DisplayText", "Message: (none)", 18, -230, 60, 300, 90);
+
+// 遮挡对：B 是后创建的兄弟 = 渲染在上层，射线验证应报 PanelB 挡住 PanelA
+var panelA = MakeRect(main, "PanelA_Under", 170, -40, 330, 230);
+var imgA = panelA.gameObject.AddComponent<Image>();
+imgA.color = new Color(0.85f, 0.45f, 0.20f, 0.90f);
+MakeLabel(panelA, "Text", "A (under)", 22, 0, 0, 0, 0);
+
+var panelB = MakeRect(main, "PanelB_Over", 300, -40, 330, 230);
+var imgB = panelB.gameObject.AddComponent<Image>();
+imgB.color = new Color(0.20f, 0.75f, 0.45f, 0.90f);
+MakeLabel(panelB, "Text", "B (over)", 22, 0, 0, 0, 0);
+
+// 拖拽格子（P1 的 drag @SlotA -> @SlotB 靶点）；UIDragDrop 让被拖物体可见地跟随。
+// 四色半透明（alpha 0.65）：拖到一起时能看到混色堆叠，谁压着谁一目了然
+var slotNames = new [] { "SlotA", "SlotB", "SlotC", "SlotD" };
+var slotColors = new [] {
+    new Color(0.90f, 0.30f, 0.30f, 0.65f),
+    new Color(0.30f, 0.85f, 0.45f, 0.65f),
+    new Color(0.35f, 0.55f, 0.95f, 0.65f),
+    new Color(0.95f, 0.75f, 0.25f, 0.65f)
+};
+var dragType = findType("UIDragDrop");
+var hoverType = findType("UIHoverLog");
+for (var i = 0; i < 4; i++) {
+    var slot = MakeRect(main, slotNames[i], -240 + i * 110, -210, 85, 85);
+    var slotImg = slot.gameObject.AddComponent<Image>();
+    slotImg.color = slotColors[i];
+    slot.gameObject.AddComponent<CanvasGroup>();
+    if (dragType != null) slot.gameObject.AddComponent(dragType);
+    if (hoverType != null) slot.gameObject.AddComponent(hoverType);
+    MakeLabel(slot, "Text", slotNames[i], 13, 0, 0, 0, 0);
+}
+
+// ── 对话框（默认激活；fill_inputfield 的 TMP 靶） ──
+var dialog = MakeRect(main, "DialogPanel", 0, 0, 480, 320);
+var dlgImg = dialog.gameObject.AddComponent<Image>();
+dlgImg.color = new Color(0.10f, 0.11f, 0.14f, 1f);
+MakeLabel(dialog, "Title", "Input Dialog", 22, 0, 125, 420, 40);
+
+var fieldRect = MakeRect(dialog, "TmpField", 0, 35, 400, 50);
+var fieldImg = fieldRect.gameObject.AddComponent<Image>();
+fieldImg.color = new Color(0.92f, 0.92f, 0.95f, 1f);
+
+var tmpInputType = findType("TMP_InputField");
+var field = fieldRect.gameObject.AddComponent(tmpInputType);
+var area = MakeRect(fieldRect, "TextArea", 0, 0, 386, 42);
+var tmpTextType = findType("TextMeshProUGUI");
+var tmpText = area.gameObject.AddComponent(tmpTextType);
+PropUtils.SetProperty(field, "textViewport", area);
+PropUtils.SetProperty(field, "textComponent", tmpText);
+
+// TMP 默认字体资产存在才设置（工程未导入 TMP Essentials 时文本不渲染，字段功能不受影响）
+var tmpFont = TMP_Settings.defaultFontAsset;
+if (tmpFont != null) PropUtils.SetProperty(tmpText, "m_fontAsset", tmpFont);
+
+MakeButton(dialog, "ConfirmBtn", "Confirm", -105, -55, 180, 52, new Color(0.20f, 0.70f, 0.45f, 1f));
+MakeButton(dialog, "CancelBtn", "Cancel", 105, -55, 180, 52, new Color(0.45f, 0.45f, 0.50f, 1f));
+
+// 对话框初始隐藏（Open Dialog 打开）；UisPlaygroundApp 在 Play 态接线按钮行为
+dialog.gameObject.SetActive(false);
+
+// ── 延迟面板（默认 inactive；wait-until-active 靶，P1 用） ──
+var late = MakeRect(main, "LatePanel", 0, 0, 280, 120);
+var lateImg = late.gameObject.AddComponent<Image>();
+lateImg.color = new Color(0.55f, 0.30f, 0.75f, 0.95f);
+MakeLabel(late, "Text", "Late Panel (wait-until-active target)", 14, 0, 0, 260, 40);
+late.gameObject.SetActive(false);
+
+// 行为接线组件（Play 态 Awake 惰性接线；编辑模式由场景加载时触发）
+var appType = findType("UisPlaygroundApp");
+if (appType != null) canvasGo.AddComponent(appType);
+
+print("Input playground built: MainPanel(btn/label/occlusion/slots) + DialogPanel(TMP field, hidden) + LatePanel(inactive) + App wiring");
+return canvasGo;
+
+// ── 构建辅助（顶层函数；无闭包，字体在函数内取） ──
+
+RectTransform MakeRect(Transform parent, string name, float x, float y, float w, float h) {
+    var go = new GameObject(name, typeof(RectTransform));
+    go.transform.SetParent(parent, false);
+    var rt = (RectTransform)go.transform;
+    rt.anchorMin = new Vector2(0.5f, 0.5f);
+    rt.anchorMax = new Vector2(0.5f, 0.5f);
+    rt.sizeDelta = new Vector2(w, h);
+    rt.anchoredPosition = new Vector2(x, y);
+    return rt;
+}
+
+Text MakeLabel(Transform parent, string name, string txt, int size, float x, float y, float w, float h) {
+    var go = new GameObject(name, typeof(RectTransform));
+    go.transform.SetParent(parent, false);
+    var rt = (RectTransform)go.transform;
+    if (w <= 0f && h <= 0f) {
+        // 零尺寸 = 铺满父级（按钮/面板/格子内嵌标签）。
+        // 此前是中心锚点 + sizeDelta(0,0)：零高度矩形 + Text 默认 Truncate = 标签完全不可见（2026-09-16 修复）
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        rt.sizeDelta = Vector2.zero;
+        rt.anchoredPosition = Vector2.zero;
+    } else {
+        rt.anchorMin = new Vector2(0.5f, 0.5f);
+        rt.anchorMax = new Vector2(0.5f, 0.5f);
+        rt.sizeDelta = new Vector2(w, h);
+        rt.anchoredPosition = new Vector2(x, y);
+    }
+    var t = rt.gameObject.AddComponent<Text>();
+    t.text = txt;
+    t.fontSize = size;
+    t.alignment = TextAnchor.MiddleCenter;
+    t.color = Color.white;
+    t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+    t.raycastTarget = false;
+    return t;
+}
+
+Button MakeButton(Transform parent, string name, string label, float x, float y, float w, float h, Color color) {
+    var rt = MakeRect(parent, name, x, y, w, h);
+    var img = rt.gameObject.AddComponent<Image>();
+    img.color = color;
+    var btn = rt.gameObject.AddComponent<Button>();
+    MakeLabel(rt, "Text", label, 18, 0, 0, 0, 0);
+    return btn;
+}

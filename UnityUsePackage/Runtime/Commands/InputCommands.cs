@@ -1,9 +1,12 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using Newtonsoft.Json;
+using UnityUse.Runtime.Utils;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Events;
 
 namespace UnityUse.Runtime.Commands
 {
@@ -53,10 +56,8 @@ namespace UnityUse.Runtime.Commands
 
                         if (parsed.real)
                         {
-                            result.success = false;
-                            result.error = "backend 'injected' (--real) is not yet implemented. " +
-                                           "Omit --real to use the dispatch backend (ExecuteEvents).";
-                            return result;
+                            // P2：--real = 注入后端，糖化为单行 click 时间线经调度器（异步、跨 2 帧）
+                            return SubmitRealClick(parsed, posX, posY, path, instanceId, buttonName, requireHit);
                         }
                     }
                 }
@@ -208,6 +209,185 @@ namespace UnityUse.Runtime.Commands
             return result;
         }
 
+        /// <summary>
+        /// 填充输入框文本（fill_inputfield，UISInputScript.md §12，P0 单发命令）。
+        ///
+        /// arrange 语义：程序化赋值绕过字符校验器与长度上限（validator 在键盘事件处理里跑、
+        /// characterLimit 钳制在 Append 里，setter 都不走）——测试需要"字段已有该值"的前置状态时用它；
+        /// 要验证游戏对输入的处理（act，走真实逐字符路径）等输入脚本系统的 type 动词。
+        ///
+        /// 事件语义：text setter 触发 onValueChanged（两类输入框均有 SetTextWithoutNotify 作为
+        /// 显式退出口，即为 setter 会通知的证据）；onEndEdit/onSubmit 不随赋值触发——
+        /// submit=true 时补发，大量游戏在 end-edit（失焦/回车）提交值。
+        /// </summary>
+        public static FillInputFieldResult FillInputField(string? parametersJson)
+        {
+            var result = new FillInputFieldResult();
+
+            // ── 参数解析 ──
+            string? path = null;
+            int? instanceId = null;
+            string? value = null;
+            var submit = false;
+
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                try
+                {
+                    var parsed = JsonConvert.DeserializeObject<FillInputFieldParams>(parametersJson!);
+                    if (parsed != null)
+                    {
+                        path = parsed.path;
+                        instanceId = parsed.instance_id;
+                        value = parsed.value;
+                        submit = parsed.submit;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    result.success = false;
+                    result.error = $"Invalid parameters: {ex.Message}";
+                    return result;
+                }
+            }
+
+            if (value == null)
+            {
+                result.success = false;
+                result.error = "value is required.";
+                return result;
+            }
+
+            var go = ResolveTarget(path, instanceId, out var resolveError);
+            if (go == null)
+            {
+                result.success = false;
+                result.error = resolveError;
+                return result;
+            }
+            result.target_path = GetPath(go.transform);
+
+            // ── 类型探测：TMP 优先（现代工程主流，反射探测无硬依赖），legacy 兜底 ──
+            var tmpType = Type.GetType("TMPro.TMP_InputField, Unity.TextMeshPro");
+            Component? field = null;
+            if (tmpType != null)
+                field = go.GetComponent(tmpType);
+            if (field == null)
+                field = go.GetComponent<UnityEngine.UI.InputField>();
+            if (field == null)
+            {
+                result.success = false;
+                result.error = $"'{go.name}' has no TMP_InputField or InputField component. " +
+                               "fill_inputfield targets an input field; for general UI use click_ui.";
+                return result;
+            }
+            result.field_type = tmpType != null && field.GetType() == tmpType ? "tmp" : "legacy";
+            result.value = value;
+
+            // ── 读现值；相同值不重设（setter 对相同值早退、不触发事件） ──
+            var fieldType = field.GetType();
+            var textProp = fieldType.GetProperty("text", BindingFlags.Public | BindingFlags.Instance);
+            if (textProp == null || textProp.GetSetMethod() == null)
+            {
+                result.success = false;
+                result.error = $"Field type '{fieldType.Name}' has no settable 'text' property.";
+                return result;
+            }
+
+            var previous = textProp.GetValue(field) as string;
+            result.previous_value = previous;
+
+            if (previous == value)
+            {
+                result.value_changed = false;
+                result.note = "value unchanged (identical to current text) — no events fired.";
+                result.success = true;
+                return result;
+            }
+
+            // ── 赋值：Editor 侧先 Undo.RecordObject（Undo 支持；setter 本身触发 onValueChanged） ──
+#if UNITY_EDITOR
+            UnityEditor.Undo.RecordObject(field, "fill_inputfield");
+#endif
+            textProp.SetValue(field, value);
+            result.value_changed = true;
+            result.events_fired.Add("onValueChanged");
+
+            // ── submit：补发 onEndEdit / onSubmit（成员不存在则跳过并注明） ──
+            if (submit)
+            {
+                foreach (var memberName in new[] { "onEndEdit", "onSubmit" })
+                {
+                    if (InvokeStringEvent(field, memberName, value))
+                        result.events_fired.Add(memberName);
+                    else
+                        result.note = (result.note == null ? "" : result.note + " ") +
+                                      $"{memberName} not present on {fieldType.Name}; skipped.";
+                }
+            }
+
+            result.success = true;
+            return result;
+        }
+
+        /// <summary>查找并调用字段/属性形式的 UnityEvent&lt;string&gt; 成员。返回是否实际调用。</summary>
+        private static bool InvokeStringEvent(Component target, string memberName, string value)
+        {
+            var type = target.GetType();
+            MemberInfo? member =
+                (MemberInfo?)type.GetField(memberName, BindingFlags.Public | BindingFlags.Instance)
+                ?? type.GetProperty(memberName, BindingFlags.Public | BindingFlags.Instance);
+            if (member == null) return false;
+
+            object? evt = member is FieldInfo f ? f.GetValue(target) : ((PropertyInfo)member).GetValue(target);
+            if (evt is not UnityEvent<string> stringEvent) return false;
+
+            stringEvent.Invoke(value);
+            return true;
+        }
+
+        /// <summary>--real 分支：构造 UisTarget 并经调度器以注入后端执行单行 click（P2 糖化）。</summary>
+        private static ClickUiResult SubmitRealClick(ClickUiParams parsed, float? posX, float? posY,
+            string? path, int? instanceId, string buttonName, bool requireHit)
+        {
+            var target = new InputScript.UisTarget();
+            if (posX.HasValue && posY.HasValue)
+            {
+                target.HasCoord = true;
+                target.X = posX.Value;
+                target.Y = posY.Value;
+            }
+            else if (instanceId.HasValue && instanceId.Value != 0)
+            {
+                var byId = ResolveTarget(null, instanceId, out var idError);
+                if (byId == null)
+                    return new ClickUiResult { success = false, error = idError };
+                target.Path = GetPath(byId.transform);
+            }
+            else if (!string.IsNullOrEmpty(path))
+            {
+                target.Path = path;
+            }
+            else
+            {
+                return new ClickUiResult { success = false, error = "--real requires a target (path / instance_id / pos)" };
+            }
+
+            var buttonIdx = buttonName switch { "right" => 1, "middle" => 2, _ => 0 };
+            var quick = InputScript.InputScriptCommands.SubmitQuickClick(target, buttonIdx, requireHit);
+            var quickResult = (InputScript.InputScriptCommands.RunInputScriptResult)quick;
+
+            var r = new ClickUiResult { backend = "injected (async)" };
+            r.success = quickResult.success;
+            r.error = quickResult.error;
+            if (r.success)
+            {
+                r.warning = quickResult.message;
+                r.handlers_invoked.Add("(dispatched by input module)");
+            }
+            return r;
+        }
+
         /// <summary>PointerEnter → Down → Up → Click 序列，记录实际接手的 handler。</summary>
         private static void DispatchClickSequence(GameObject go, PointerEventData ped, EventSystem? eventSystem, ClickUiResult result)
         {
@@ -259,7 +439,7 @@ namespace UnityUse.Runtime.Commands
             return null;
         }
 
-        /// <summary>计算 UI 元素的屏幕中心点（处理 Canvas 三种渲染模式）。</summary>
+        /// <summary>计算 UI 元素的屏幕中心点（换算链唯一来源 UiScreenGeom，处理 Canvas 三种渲染模式）。</summary>
         private static bool TryGetScreenPoint(GameObject go, out Vector2 screenPos, out string? error)
         {
             screenPos = default;
@@ -271,22 +451,9 @@ namespace UnityUse.Runtime.Commands
                 return false;
             }
 
-            var canvas = go.GetComponentInParent<Canvas>();
-            Camera? cam = null;
-            if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
-            {
-                cam = canvas.worldCamera;
-                if (cam == null)
-                {
-                    error = $"Canvas '{canvas.name}' renderMode={canvas.renderMode} but worldCamera is null.";
-                    return false;
-                }
-            }
+            if (!UiScreenGeom.TryGetUiScreenRect(rt, out _, out screenPos, out error))
+                return false;
 
-            var corners = new Vector3[4];
-            rt.GetWorldCorners(corners);
-            var center = (corners[0] + corners[2]) * 0.5f;
-            screenPos = RectTransformUtility.WorldToScreenPoint(cam, center);
             return true;
         }
 
@@ -337,6 +504,33 @@ namespace UnityUse.Runtime.Commands
             public bool require_hit;
             public bool real;
             public string? space;
+        }
+
+        [Serializable]
+        private class FillInputFieldParams
+        {
+            public string? path;
+            public int? instance_id;
+            public string? value;
+            public bool submit;
+        }
+
+        [Serializable]
+        public class FillInputFieldResult
+        {
+            public bool success;
+            public string? error;
+            public string? target_path;
+            /// <summary>"tmp"（TMP_InputField）/ "legacy"（UnityEngine.UI.InputField）。</summary>
+            public string? field_type;
+            public string? previous_value;
+            /// <summary>实际写入的值（与请求一致，回显便于断言）。</summary>
+            public string? value;
+            /// <summary>false = 与原值相同，未赋值、未触发任何事件。</summary>
+            public bool value_changed;
+            /// <summary>实际触发的事件：onValueChanged（setter 触发）；submit 时补发的 onEndEdit/onSubmit。</summary>
+            public List<string> events_fired = new();
+            public string? note;
         }
 
         [Serializable]

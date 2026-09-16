@@ -145,11 +145,14 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
-        public void Click_Real_ReturnsNotImplemented()
+        public void Click_Real_P2_SubmitsViaScheduler_BatchmodeRejectedHere()
         {
+            // P2 起 --real = 注入后端单行时间线（经调度器异步）；headless 是 batchmode（无 player loop），
+            // 提交被拒——非 batchmode 环境的完整路径由 KMLG 狗食覆盖
             var result = InputCommands.ClickUi(Params("\"path\":\"TestCanvas/TestButton\",\"real\":true"));
             Assert.IsFalse(result.success);
-            StringAssert.Contains("not yet implemented", result.error);
+            Assert.AreEqual("injected (async)", result.backend);
+            StringAssert.Contains("batchmode", result.error);
         }
 
         [Test]

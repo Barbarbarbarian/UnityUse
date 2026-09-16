@@ -36,6 +36,8 @@ namespace UnityUse.Editor.Commands
             int? targetInstanceId = null;
             string? outputPath = null;
             var view = "scene"; // 默认 Scene View
+            int? grid = null;
+            float? atX = null, atY = null;
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
@@ -46,17 +48,23 @@ namespace UnityUse.Editor.Commands
                     targetInstanceId = parsed.target_instance_id;
                     outputPath = parsed.output_path;
                     if (!string.IsNullOrEmpty(parsed!.view)) view = parsed.view!.ToLower();
+                    grid = parsed.grid;
+                    atX = parsed.at_x;
+                    atY = parsed.at_y;
                 }
             }
 
-            return CaptureScreenshotInternal(targetPath, targetInstanceId, outputPath, view);
+            return CaptureScreenshotInternal(targetPath, targetInstanceId, outputPath, view, grid, atX, atY);
         }
 
         private static ScreenshotResult CaptureScreenshotInternal(
             string? targetPath,
             int? targetInstanceId,
             string? outputPath,
-            string view)
+            string view,
+            int? grid = null,
+            float? atX = null,
+            float? atY = null)
         {
             var result = new ScreenshotResult();
 
@@ -68,10 +76,12 @@ namespace UnityUse.Editor.Commands
                 // 根据视图类型选择截图方式
                 if (view == "game")
                 {
-                    return CaptureGameView(filePath);
+                    return CaptureGameView(filePath, grid, atX, atY);
                 }
                 else
                 {
+                    if (grid.HasValue || atX.HasValue)
+                        Debug.LogWarning("[UnityUse] grid/at 标注仅支持 view=game（grounding 标注针对 Game 画面），本次忽略");
                     return CaptureSceneView(targetPath, targetInstanceId, filePath);
                 }
             }
@@ -84,9 +94,11 @@ namespace UnityUse.Editor.Commands
         }
 
         /// <summary>
-        /// 截取 Game View（截真实 Game View 输出，包含 Screen Space - Overlay UI 和多相机合成结果）
+        /// 截取 Game View（截真实 Game View 输出，包含 Screen Space - Overlay UI 和多相机合成结果）。
+        /// grid/at 标注（UISInputScript.md §9.3）：带坐标标签的网格 + (0,0) 原点标记 + 可选十字线校验环，
+        /// 随截图帧渲染、拍完即拆——让视觉 grounding 的坐标约定由图像自身携带。
         /// </summary>
-        private static ScreenshotResult CaptureGameView(string filePath)
+        private static ScreenshotResult CaptureGameView(string filePath, int? grid, float? atX, float? atY)
         {
             var result = new ScreenshotResult();
 
@@ -99,13 +111,41 @@ namespace UnityUse.Editor.Commands
                 return result;
             }
 
+            GameObject? overlay = null;
+            if (grid.HasValue || (atX.HasValue && atY.HasValue))
+            {
+                var crossAt = atX.HasValue && atY.HasValue ? new Vector2(atX.Value, atY.Value) : (Vector2?)null;
+                overlay = InputScript.Editor.UisScreenshotOverlay.Build(grid ?? 100, crossAt, Screen.width, Screen.height);
+                gameView.Repaint();   // 先让 overlay 进入画面，再请求截图
+            }
+
             // ScreenCapture.CaptureScreenshot 在帧末异步写盘，分辨率跟随 Game View 当前大小。
             // 不能用 camera.Render() 手动渲染：Overlay Canvas 不属于任何相机，手动渲染永远拿不到 UI。
             ScreenCapture.CaptureScreenshot(filePath);
+            gameView.Repaint();
+
+            if (overlay != null)
+            {
+                // 拆除：等两轮 editor update（确保截图帧已渲染），不污染后续截图
+                var toDestroy = overlay;
+                EditorApplication.delayCall += () =>
+                {
+                    EditorApplication.delayCall += () =>
+                    {
+                        UnityEngine.Object.DestroyImmediate(toDestroy);
+                        gameView.Repaint();
+                    };
+                };
+                result.message = "Screenshot with grid/crosshair overlay (labels + origin marker, bottom-left origin).";
+            }
+            else
+            {
+                result.message = "Screenshot is written asynchronously at end of frame; the file may not exist yet — wait a moment before reading it.";
+            }
 
             result.success = true;
             result.file_path = filePath;
-            result.message = "Screenshot is written asynchronously at end of frame; the file may not exist yet — wait a moment before reading it.";
+            result.screen_size = new[] { Screen.width, Screen.height };
             return result;
         }
 
@@ -544,6 +584,11 @@ namespace UnityUse.Editor.Commands
         public int? target_instance_id;
         public string? output_path;
         public string? view; // "scene" or "game"
+        /// <summary>网格标注间距（像素，view=game 专属；默认 100）。</summary>
+        public int? grid;
+        /// <summary>十字线校验环坐标（屏幕像素，左下原点）。</summary>
+        public float? at_x;
+        public float? at_y;
     }
 
     [Serializable]
@@ -556,6 +601,8 @@ namespace UnityUse.Editor.Commands
         /// 异步截图时的提示信息（文件在帧末才写盘，需稍候再读取）
         /// </summary>
         public string? message;
+        /// <summary>截图时 Game View 分辨率 [w,h]（grounding 上下文）。</summary>
+        public int[]? screen_size;
     }
 
     #endregion

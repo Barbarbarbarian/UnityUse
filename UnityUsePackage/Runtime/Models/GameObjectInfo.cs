@@ -50,6 +50,17 @@ namespace UnityUse.Runtime.Models
         /// </summary>
         public ChildrenSummary? children_summary;
 
+        // === 屏幕几何计算字段（get_object 填充，UiScreenGeom 计算）===
+        // 坐标约定：屏幕像素，左下原点，y 向上。UI 物体 = RectTransform 四角外接矩形；
+        // 3D 物体 = bounds 八角投影（screen_camera 报告投影所用相机）。
+        // 换算链只在 Unity 侧发生——消费方（LLM/agent）不做 CanvasScaler/相机换算。
+        public float[]? screen_pos;          // [x, y] 点击点：UI=矩形中心，3D=bounds 投影中心
+        public float[]? screen_rect;         // [x, y, w, h] 轴对齐外接矩形（UI 物体）
+        public int[]? screen_size;           // [w, h] 计算时的屏幕分辨率（上下文）
+        public string? screen_camera;        // 3D 投影所用相机名（默认 Camera.main）
+        /// <summary>降级/边缘标注：编辑模式布局未驱动、相机背后等。空 = 无异常。</summary>
+        public string? screen_geometry_note;
+
         // === Prefab 实例信息（Editor only，include_prefab_info=true 时填充）===
         // 是否为 Prefab 实例的一部分（场景中被实例化的 prefab）
         public bool is_prefab_instance;
@@ -90,6 +101,12 @@ namespace UnityUse.Runtime.Models
         public bool ShouldSerializechildren() => children != null && children.Count > 0;
         public bool ShouldSerializechildren_truncated() => children_truncated;
         public bool ShouldSerializechildren_summary() => children_summary != null;
+        // 屏幕几何：仅在计算出值时输出（普通空物体/ prefab 资产不出字段，响应零膨胀）
+        public bool ShouldSerializescreen_pos() => screen_pos != null;
+        public bool ShouldSerializescreen_rect() => screen_rect != null;
+        public bool ShouldSerializescreen_size() => screen_size != null;
+        public bool ShouldSerializescreen_camera() => !string.IsNullOrEmpty(screen_camera);
+        public bool ShouldSerializescreen_geometry_note() => !string.IsNullOrEmpty(screen_geometry_note);
         // Prefab 字段仅在 is_prefab_instance=true 且有内容时序列化；非 prefab 物体与 Runtime 端零膨胀
         public bool ShouldSerializeis_prefab_instance() => is_prefab_instance;
         public bool ShouldSerializeprefab_asset_path() => !string.IsNullOrEmpty(prefab_asset_path);

@@ -1,0 +1,684 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+
+namespace UnityUse.InputScript
+{
+    /// <summary>运行选项（调用级；全局上限在 InputScriptSettings / 命令层钳制）。</summary>
+    public sealed class UisRunOptions
+    {
+        public double TimeoutSec = 60;
+        public int MaxEvents = 10000;
+        /// <summary>终态回调（主线程）：marker 日志、pause_on_finish、delete_on_success 在命令层挂这里。</summary>
+        public Action<UisRunSnapshot>? OnFinished;
+    }
+
+    /// <summary>运行状态快照（命令层直接序列化；字段名即响应契约）。</summary>
+    [Serializable]
+    public sealed class UisRunSnapshot
+    {
+        public string status = "idle";                  // idle | running | completed | failed | aborted
+        public string finished_reason = "";             // end | step_failed | wait_failed | timeout | aborted | domain_reload
+        public int current_line;
+        public int total_lines;
+        public double elapsed_ms;
+        public int events_dispatched;
+        /// <summary>任何终态都执行了输入复位（true）；running 中为 null。</summary>
+        public bool? input_state_clean;
+        public UisFailureInfo? error;
+        /// <summary>? 降级警告与射线告警的记录（行号/动词/信息）。</summary>
+        public List<string> failures = new();
+        /// <summary>环境性告警（编辑模式射线降级等，一次性说明，不逐行刷屏）。</summary>
+        public string? note;
+        public string? script_path;
+        public string backend = "";
+        public double started_at_unix_ms;
+
+        /// <summary>浅复制（failures 列表换新引用，元素共享——命令层即刻序列化，无后续变异）。</summary>
+        public UisRunSnapshot Copy()
+        {
+            var copy = (UisRunSnapshot)MemberwiseClone();
+            copy.failures = new List<string>(failures);
+            return copy;
+        }
+    }
+
+    /// <summary>失败四要素（UISInputScript.md §10.4）：位置 / 原因 / 上下文救济 / 补救指向。</summary>
+    [Serializable]
+    public sealed class UisFailureInfo
+    {
+        public int line;
+        public string verb = "";
+        public string? arg;
+        public string message = "";
+        public string? context;
+        public string? remedy;
+        public bool tolerated;
+    }
+
+    /// <summary>
+    /// 帧调度器：时间线 → 逐 Tick 推进。纯 C# 状态机（不含 UnityEngine 生命周期依赖），
+    /// 双宿主驱动（Player/播放态 = MonoBehaviour.Update；编辑态 = EditorApplication.update）；
+    /// 单测可直接手动 Tick，确定性最好。
+    ///
+    /// 帧语义（§3.5，默认贴近物理真实）：行间隔 1 帧；click/tap 内部 down→1帧→up；
+    /// type 每字符 down/up 分帧；hold 显式时长覆盖；单帧 down+up 是低频未测试状态，不产生。
+    ///
+    /// 退出路径不变量（§5.3）：任何终态（end/step_failed/wait_failed/timeout/aborted/domain_reload）
+    /// 都调用 backend.ReleaseAllHeld() 并上报 input_state_clean=true。
+    ///
+    /// 单飞：同一时刻仅一脚本在跑（一个虚拟鼠标）。所有方法只在主线程调用（命令经
+    /// RuntimeThreadDispatcher 进主线程，宿主 Tick 也在主线程——无需锁）。
+    /// </summary>
+    public sealed class InputScriptScheduler
+    {
+        /// <summary>全局唯一实例（单飞语义所在）。</summary>
+        public static readonly InputScriptScheduler Instance = new();
+
+        private const int MaxExpandedStatements = 100_000;   // repeat 展开上限（跑飞防护第一道）
+
+        private readonly List<UisStmt> _flat = new();
+        private IEnumerator<bool>? _runner;
+        private IUisBackend? _backend;
+        private IUisEnvironment? _env;
+        private UisRunOptions? _options;
+        private UisRunSnapshot _snapshot = new();
+
+        private bool _abortRequested;
+        private double _deadlineSec;
+
+        public UisRunSnapshot Snapshot => CloneSnapshot();
+
+        public bool IsRunning => _snapshot.status == "running";
+
+        private InputScriptScheduler() { }
+
+        /// <summary>提交：repeat 展开 + 展开上限检查。已 running 时拒绝（单飞）。</summary>
+        public bool TrySubmit(UisTimeline timeline, IUisBackend backend, IUisEnvironment env, UisRunOptions options,
+            string? scriptPath, out string? rejectReason)
+        {
+            rejectReason = null;
+            if (IsRunning)
+            {
+                rejectReason = "another input script is already running (single-flight); abort it first or wait for completion";
+                return false;
+            }
+
+            _flat.Clear();
+            if (!ExpandStatements(timeline.Statements, _flat))
+            {
+                rejectReason = $"script too large after repeat expansion (limit {MaxExpandedStatements} statements); reduce repeat counts";
+                return false;
+            }
+
+            _backend = backend;
+            _env = env;
+            _options = options;
+            _abortRequested = false;
+            _deadlineSec = options.TimeoutSec;
+
+            _snapshot = new UisRunSnapshot
+            {
+                status = "running",
+                total_lines = timeline.TotalLines,
+                script_path = scriptPath,
+                backend = backend.Name,
+                started_at_unix_ms = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
+            };
+            _runner = Run();
+            return true;
+        }
+
+        /// <summary>宿主每帧调用；idle 时零开销。手动调用（测试）= 确定性驱动一"帧"。</summary>
+        public void Tick()
+        {
+            if (_snapshot.status != "running" || _runner == null) return;
+
+            // 顺序：超时/中止/事件上限 → 推进
+            if (_env!.NowSeconds() > _deadlineSec)
+            {
+                Terminate("failed", "timeout", $"script exceeded timeout ({_options!.TimeoutSec:F0}s)");
+                return;
+            }
+            if (_abortRequested)
+            {
+                Terminate("aborted", "aborted", null);
+                return;
+            }
+            if (_backend!.EventsDispatched > _options!.MaxEvents)
+            {
+                Terminate("failed", "timeout",
+                    $"event count limit exceeded ({_options.MaxEvents}); a repeat may be runaway — reduce counts or add waits");
+                return;
+            }
+
+            bool more;
+            try
+            {
+                more = _runner.MoveNext();
+            }
+            catch (UisScriptFailure f)
+            {
+                Terminate("failed", f.Reason, null, f.Info);
+                return;
+            }
+            catch (Exception ex)
+            {
+                // 后端/环境意外异常：按 step_failed 收口，绝不静默
+                var info = new UisFailureInfo
+                {
+                    line = _snapshot.current_line,
+                    verb = "internal",
+                    message = ex.Message
+                };
+                Terminate("failed", "step_failed", null, info);
+                return;
+            }
+
+            if (!more && _snapshot.status == "running")
+            {
+                // 迭代器自然结束（正常跑完——Run() 末尾已置终态；此处兜底）
+                Terminate("completed", "end", null);
+            }
+        }
+
+        public void RequestAbort() => _abortRequested = true;
+
+        /// <summary>
+        /// 域重载后合成终态：静态实例随重载归零，Editor 宿主凭 SessionState 标记重建
+        /// aborted/domain_reload 快照——status 不凭空消失（§5.5），下次查询/提交后覆盖。
+        /// </summary>
+        public void SynthesizeDomainReloadTerminal(string? scriptPath)
+        {
+            if (_snapshot.status == "running") return;   // 真在跑（不该发生）不覆盖
+            _snapshot = new UisRunSnapshot
+            {
+                status = "aborted",
+                finished_reason = "domain_reload",
+                script_path = scriptPath,
+                backend = "dispatch",
+                input_state_clean = true
+            };
+        }
+
+        // ── 时间线执行（迭代器：yield return true = 等待 1 帧） ──
+
+        private IEnumerator<bool> Run()
+        {
+            foreach (var stmt in _flat)
+            {
+                _snapshot.current_line = stmt.Line;
+                if (stmt is UisActionStmt act)
+                {
+                    // 操作过程可观测：每条动作带本地时间戳输出（用户/agent 可见模拟时间线）
+                    Debug.Log($"[UIS] {DateTime.Now:HH:mm:ss.fff} L{stmt.Line}: {Summarize(act)}");
+                    var step = RunAction(act);
+                    while (step.MoveNext())
+                        yield return true;
+                }
+                // 行间隔帧（§3.5 隐式隔帧）：上一行的结果对下一行可见（Canvas 布局重建在帧末）
+                yield return true;
+            }
+            Terminate("completed", "end", null);
+        }
+
+        /// <summary>动作摘要（日志用）：动词 + 参数序列，长文本截断。</summary>
+        private static string Summarize(UisActionStmt act)
+        {
+            var parts = new List<string>();
+            foreach (var a in act.Args)
+            {
+                var d = Describe(a) ?? a switch { UisArrowArg => "->", _ => "" };
+                if (a is UisStringArg s && s.Value.Length > 40)
+                    d = d.Substring(0, 40) + "…";
+                if (d.Length > 0) parts.Add(d);
+            }
+            var severity = act.Severity switch
+            {
+                UisSeverity.Tolerant => "?",
+                UisSeverity.Strict => "!",
+                _ => ""
+            };
+            return $"{act.Verb}{severity} {string.Join(" ", parts)}".TrimEnd();
+        }
+
+        private IEnumerator<bool> RunAction(UisActionStmt act)
+        {
+            switch (act.Verb)
+            {
+                case "move":
+                    Apply(_backend!.MoveTo(TargetOf(act)), act);
+                    yield break;
+
+                case "click":
+                {
+                    var (button, target) = ParseClick(act);
+                    Apply(_backend!.PointerDown(target, button), act);
+                    yield return true;                       // down → 1 帧 → up：物理真实跨 2 帧
+                    Apply(_backend.PointerUp(target, button), act);
+                    yield break;
+                }
+
+                case "drag":
+                {
+                    var (from, to, steps) = ParseDrag(act);
+                    if (!UisTargetResolver.TryResolve(from, out var fromPos, out _, out var e1, out var c1))
+                        ThrowFail(act, from, e1 ?? "resolve failed", c1, "check the path (list_hierarchy/find_objects)");
+                    if (!UisTargetResolver.TryResolve(to, out var toPos, out _, out var e2, out var c2))
+                        ThrowFail(act, to, e2 ?? "resolve failed", c2, "check the path (list_hierarchy/find_objects)");
+
+                    Apply(_backend!.DragBegin(from, 0), act);
+                    yield return true;                       // down 后至少 1 帧才开始移动
+                    for (var i = 1; i <= steps; i++)
+                    {
+                        var t = (float)i / steps;
+                        var p = Vector2.Lerp(fromPos, toPos, t);
+                        Apply(_backend.DragMoveTo(p.x, p.y), act);
+                        yield return true;
+                    }
+                    Apply(_backend.DragEnd(), act);
+                    yield break;
+                }
+
+                case "wait":
+                {
+                    var d = (UisNumberArg)act.Args[0];
+                    if (d.Unit == "f")
+                    {
+                        var frames = Math.Max(1, (int)d.Value);
+                        for (var i = 0; i < frames; i++)
+                            yield return true;
+                    }
+                    else
+                    {
+                        var until = _env!.NowSeconds() + ToSeconds(d);
+                        while (_env.NowSeconds() < until)
+                            yield return true;
+                    }
+                    yield break;
+                }
+
+                case "wait-until-active":
+                {
+                    var (path, timeout) = ParseWaitUntil(act, out var target);
+                    var start = _env!.NowSeconds();
+                    while (true)
+                    {
+                        if (_env.IsTargetActive(path)) yield break;
+                        if (_env.NowSeconds() - start > timeout)
+                        {
+                            TolerateOrFail(act, target, "wait_failed",
+                                $"'{path}' not active within {timeout:F0}s",
+                                null,
+                                "the object may never appear — verify with find_objects (include_inactive=true); use '?' to tolerate absence");
+                            yield break;
+                        }
+                        yield return true;
+                    }
+                }
+
+                case "wait-until-log":
+                {
+                    var (filter, timeout) = ParseWaitUntilLog(act);
+                    var start = _env!.NowSeconds();
+                    while (true)
+                    {
+                        if (_env.LogContains(filter, 0)) yield break;
+                        if (_env.NowSeconds() - start > timeout)
+                        {
+                            TolerateOrFail(act, null, "wait_failed",
+                                $"no log containing \"{filter}\" within {timeout:F0}s",
+                                null,
+                                "check the filter text (get_logs to inspect); use '?' to tolerate absence");
+                            yield break;
+                        }
+                        yield return true;
+                    }
+                }
+
+                case "key":
+                {
+                    var mode = ((UisIdentArg)act.Args[0]).Name;
+                    var keyName = ((UisIdentArg)act.Args[1]).Name;
+                    Apply(mode == "down" ? _backend!.KeyDown(keyName) : _backend.KeyUp(keyName), act);
+                    yield break;
+                }
+
+                case "tap":
+                {
+                    var keyName = ((UisIdentArg)act.Args[0]).Name;
+                    Apply(_backend!.KeyDown(keyName), act);
+                    yield return true;                       // down → 1 帧 → up（与 click 同款跨 2 帧）
+                    Apply(_backend.KeyUp(keyName), act);
+                    yield break;
+                }
+
+                case "hold":
+                {
+                    var keyName = ((UisIdentArg)act.Args[0]).Name;
+                    var d = (UisNumberArg)act.Args[1];
+                    Apply(_backend!.KeyDown(keyName), act);
+                    if (d.Unit == "f")
+                    {
+                        var frames = Math.Max(1, (int)d.Value);
+                        for (var i = 0; i < frames; i++)
+                            yield return true;
+                    }
+                    else
+                    {
+                        var until = _env!.NowSeconds() + ToSeconds(d);
+                        while (_env.NowSeconds() < until)
+                            yield return true;
+                    }
+                    Apply(_backend.KeyUp(keyName), act);
+                    yield break;
+                }
+
+                case "type":
+                {
+                    var (typeTarget, text) = ParseType(act);
+
+                    if (typeTarget != null)
+                    {
+                        // 带目标：先点击聚焦（down/up 分帧，与 click 相同）
+                        Apply(_backend!.PointerDown(typeTarget, 0), act);
+                        yield return true;
+                        Apply(_backend.PointerUp(typeTarget, 0), act);
+                        yield return true;
+                    }
+
+                    foreach (var ch in text)
+                    {
+                        // 大写 = Shift 组合（真实打字路径）；字符映射由后端完成（Key 表在注入程序集）
+                        var needShift = char.IsUpper(ch);
+                        var keyName = char.ToLowerInvariant(ch).ToString();
+                        if (needShift)
+                        {
+                            Apply(_backend.KeyDown("LeftShift"), act);
+                            yield return true;
+                        }
+                        Apply(_backend.KeyDown(keyName), act);
+                        yield return true;
+                        Apply(_backend.KeyUp(keyName), act);
+                        yield return true;
+                        if (needShift)
+                        {
+                            Apply(_backend.KeyUp("LeftShift"), act);
+                            yield return true;
+                        }
+                    }
+                    yield break;
+                }
+
+                default:
+                    ThrowFail(act, null,
+                        $"verb '{act.Verb}' is not executable on this backend",
+                        null, "known verbs: " + string.Join(", ", UisDriver.KnownVerbs));
+                    yield break;
+            }
+        }
+
+        private static (UisTarget? target, string text) ParseType(UisActionStmt act)
+        {
+            var text = act.Args.OfType<UisStringArg>().FirstOrDefault()?.Value ?? "";
+            var targetArg = act.Args.FirstOrDefault(a => a is UisPathArg or UisCoordArg);
+            return (targetArg == null ? null : ToTarget(targetArg), text);
+        }
+
+        // ── 严重度裁决（§3.4/§10.1：默认居中，? 降档，! 升档） ──
+
+        private void Apply(UisResult r, UisActionStmt act)
+        {
+            if (r.Error != null)
+            {
+                if (act.Severity == UisSeverity.Tolerant)
+                {
+                    RecordFailure(act, null, r.Error, tolerated: true);
+                    return;
+                }
+                ThrowFail(act, null, r.Error, null,
+                    "check the path (list_hierarchy/find_objects) or coordinates; use '?' on this line to tolerate failure");
+            }
+            if (r.Warning != null)
+            {
+                if (act.Severity == UisSeverity.Strict)
+                    ThrowFail(act, null, r.Warning, null,
+                        "'!' requires raycast hit — target is blocked or validation unavailable; remove '!' or clear the occluder");
+                RecordFailure(act, null, r.Warning, tolerated: act.Severity == UisSeverity.Tolerant);
+            }
+        }
+
+        private void TolerateOrFail(UisActionStmt act, UisArg? arg, string reason, string message, string? context, string remedy)
+        {
+            if (act.Severity == UisSeverity.Tolerant)
+            {
+                RecordFailure(act, arg, message, tolerated: true);
+                return;
+            }
+            ThrowFail(act, arg, message, context, remedy, reason);
+        }
+
+        private void RecordFailure(UisActionStmt act, UisArg? arg, string message, bool tolerated)
+        {
+            // raycast-skip 类环境告警：一次性进快照 note，不逐行刷屏（编辑模式降级属环境状态而非该行问题）
+            if (message.StartsWith("raycast skipped"))
+            {
+                _snapshot.note ??= message;
+                return;
+            }
+            // 每语句只记一条（click 的 down/up 两次解析失败不重复刷屏）
+            if (_lastFailureLine == act.Line) return;
+            _lastFailureLine = act.Line;
+            _snapshot.failures.Add($"line {act.Line} ({act.Verb}{(tolerated ? "?" : "")}): {message}");
+        }
+
+        private int _lastFailureLine = -1;
+
+        private void ThrowFail(UisActionStmt act, object? arg, string message, string? context, string remedy, string reason = "step_failed")
+        {
+            throw new UisScriptFailure(new UisFailureInfo
+            {
+                line = act.Line,
+                verb = act.Verb,
+                arg = Describe(arg),
+                message = message,
+                context = context,
+                remedy = remedy,
+                tolerated = false
+            }, reason);
+        }
+
+        // ── 参数解读 ──
+
+        private static UisTarget TargetOf(UisActionStmt act)
+        {
+            foreach (var a in act.Args)
+            {
+                var t = ToTarget(a);
+                if (t != null) return t;
+            }
+            throw new InvalidOperationException("no target argument");
+        }
+
+        private static (int button, UisTarget target) ParseClick(UisActionStmt act)
+        {
+            var button = 0;
+            UisTarget? target = null;
+            for (var i = 0; i < act.Args.Count; i++)
+            {
+                // 按钮名后跟目标（含单段路径的 IDENT 形态）→ 认作按键修饰
+                if (act.Args[i] is UisIdentArg id && i + 1 < act.Args.Count && IsPotentialTarget(act.Args[i + 1]))
+                {
+                    if (id.Name == "right") button = 1;
+                    else if (id.Name == "middle") button = 2;
+                    i++;
+                }
+                else
+                {
+                    var t = ToTarget(act.Args[i]);
+                    if (t != null) target = t;
+                }
+            }
+            return (button, target ?? throw new InvalidOperationException("click: no target"));
+        }
+
+        private static bool IsPotentialTarget(UisArg a) =>
+            a is UisPathArg or UisCoordArg or UisIdentArg;
+
+        private static (UisTarget from, UisTarget to, int steps) ParseDrag(UisActionStmt act)
+        {
+            var arrow = act.Args.FindIndex(a => a is UisArrowArg);
+            var from = ToTarget(act.Args[arrow - 1]) ?? throw new InvalidOperationException("drag: no from");
+            var to = ToTarget(act.Args[arrow + 1]) ?? throw new InvalidOperationException("drag: no to");
+            var steps = 10;
+            if (act.Args.Count > arrow + 2 && act.Args[arrow + 3] is UisNumberArg n && n.Unit != null)
+                steps = Math.Max(1, (int)(n.Unit == "f" ? n.Value : n.Value / (1.0 / 60)));
+            return (from, to, steps);
+        }
+
+        private static (string path, double timeoutSec) ParseWaitUntil(UisActionStmt act, out UisArg targetArg)
+        {
+            targetArg = act.Args.FirstOrDefault(IsTargetish)
+                        ?? act.Args.FirstOrDefault(a => a is UisIdentArg ia && ia.Name != "timeout")
+                        ?? throw new InvalidOperationException("wait-until-active: no target");
+            var path = targetArg switch
+            {
+                UisPathArg p => p.Path,
+                UisIdentArg id => id.Name,          // 单段路径
+                _ => throw new InvalidOperationException("wait-until-active: target must be a path")
+            };
+            return (path, ParseTimeout(act, 5.0));
+        }
+
+        private static (string filter, double timeoutSec) ParseWaitUntilLog(UisActionStmt act)
+        {
+            var filter = act.Args.FirstOrDefault(a => a is UisStringArg) switch
+            {
+                UisStringArg s => s.Value,
+                UisIdentArg id => id.Name,
+                _ => throw new InvalidOperationException("wait-until-log: no filter")
+            };
+            return (filter, ParseTimeout(act, 5.0));
+        }
+
+        private static double ParseTimeout(UisActionStmt act, double defaultSec)
+        {
+            for (var i = 0; i + 1 < act.Args.Count; i++)
+            {
+                if (act.Args[i] is UisIdentArg id && id.Name == "timeout" && act.Args[i + 1] is UisNumberArg n)
+                    return ToSeconds(n);
+            }
+            return defaultSec;
+        }
+
+        private static double ToSeconds(UisNumberArg n) => n.Unit switch
+        {
+            "f" => n.Value / 60.0,      // 帧按 60fps 折算（编辑态 update 频率不定，统一按参考帧率）
+            "ms" => n.Value / 1000.0,
+            "s" => n.Value,
+            _ => n.Value
+        };
+
+        private static UisTarget? ToTarget(UisArg a) => a switch
+        {
+            UisPathArg p => new UisTarget
+            {
+                Path = p.Path,
+                HasOffset = p.Offset != null,
+                OffX = p.Offset?.X ?? 0,
+                OffY = p.Offset?.Y ?? 0
+            },
+            UisCoordArg c => new UisTarget { HasCoord = true, X = c.X, Y = c.Y },
+            UisIdentArg id => new UisTarget { Path = id.Name },   // 单段路径
+            _ => null
+        };
+
+        private static bool IsTargetish(UisArg a) => a is UisPathArg or UisCoordArg;
+
+        private static string? Describe(object? a) => a switch
+        {
+            UisPathArg p => p.Path,
+            UisCoordArg c => $"{c.X},{c.Y}",
+            UisTarget t => t.HasCoord ? $"{t.X},{t.Y}" : t.Path,
+            UisStringArg s => s.Value,
+            UisIdentArg i => i.Name,
+            UisNumberArg n => n.Unit != null ? $"{n.Value}{n.Unit}" : n.Value.ToString(CultureInfo.InvariantCulture),
+            _ => null
+        };
+
+        // ── 展开 / 终态 ──
+
+        private static bool ExpandStatements(List<UisStmt> source, List<UisStmt> sink)
+        {
+            foreach (var stmt in source)
+            {
+                if (sink.Count >= MaxExpandedStatements) return false;
+                if (stmt is UisRepeatStmt rep)
+                {
+                    for (var i = 0; i < rep.Count; i++)
+                    {
+                        if (!ExpandStatements(rep.Body, sink)) return false;
+                    }
+                }
+                else
+                {
+                    sink.Add(stmt);
+                }
+            }
+            return true;
+        }
+
+        private void Terminate(string status, string reason, string? message, UisFailureInfo? error = null)
+        {
+            if (_snapshot.status != "running") return;
+
+            try
+            {
+                _backend?.ReleaseAllHeld();   // 退出清理不变量：任何终态都不留悬空按键
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[UIS] ReleaseAllHeld failed during cleanup: {ex.Message}");
+            }
+
+            _snapshot.status = status;
+            _snapshot.finished_reason = reason;
+            _snapshot.elapsed_ms = _env?.NowSeconds() * 1000.0 ?? 0;
+            _snapshot.events_dispatched = _backend?.EventsDispatched ?? 0;
+            _snapshot.input_state_clean = true;
+            if (error != null) _snapshot.error = error;
+            if (message != null && _snapshot.error == null)
+                _snapshot.error = new UisFailureInfo { line = _snapshot.current_line, message = message };
+
+            _env?.Dispose();
+
+            var cb = _options?.OnFinished;
+            _runner = null;
+            cb?.Invoke(CloneSnapshot());
+        }
+
+        private UisRunSnapshot CloneSnapshot()
+        {
+            var clone = _snapshot.Copy();
+            if (IsRunning)
+                clone.elapsed_ms = _env?.NowSeconds() * 1000.0 ?? 0;
+            clone.events_dispatched = _backend?.EventsDispatched ?? clone.events_dispatched;
+            return clone;
+        }
+
+        private sealed class UisScriptFailure : Exception
+        {
+            public readonly UisFailureInfo Info;
+            public readonly string Reason;
+
+            public UisScriptFailure(UisFailureInfo info, string reason) : base(info.message)
+            {
+                Info = info;
+                Reason = reason;
+            }
+        }
+    }
+}

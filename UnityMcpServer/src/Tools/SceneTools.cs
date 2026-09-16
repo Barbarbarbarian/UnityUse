@@ -156,14 +156,17 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("捕捉视图截图。参数 view 指定截图视图（scene 或 game，默认 scene）。target_path/target_instance_id 为目标物体（可选，仅 scene 视图有效）。output_path 为保存路径（可选，默认项目 Temp 目录）。分辨率为视图当前大小。game 视图截图包含 UI，但在帧末异步写盘：命令返回后文件可能尚未生成，需稍候再读取。")]
+    [McpServerTool, Description("捕捉视图截图。参数 view 指定截图视图（scene 或 game，默认 scene）。target_path/target_instance_id 为目标物体（可选，仅 scene 视图有效）。output_path 为保存路径（可选，默认项目 Temp 目录）。分辨率为视图当前大小。game 视图截图包含 UI，但在帧末异步写盘：命令返回后文件可能尚未生成，需稍候再读取。**grounding 标注**（仅 game 视图）：grid=间距像素（如 100）绘制带坐标标签的网格 + 左下角 (0,0) 原点标记——图像自身携带坐标系（底部左下原点），据此可直接读出屏幕坐标；atX+atY 在指定坐标画十字线（校验环：预测坐标→目视确认）。响应含 screen_size（截图时分辨率上下文）。坐标约定与 click_ui/输入脚本一致：屏幕像素，左下原点。")]
     public async Task<string> CaptureScreenshot(
         string? targetPath = null,
         int? targetInstanceId = null,
         string? outputPath = null,
-        string view = "scene")
+        string view = "scene",
+        int? grid = null,
+        float? atX = null,
+        float? atY = null)
     {
-        Logger.Debug($"CaptureScreenshot called, targetPath={targetPath}, targetInstanceId={targetInstanceId}, outputPath={outputPath}, view={view}");
+        Logger.Debug($"CaptureScreenshot called, targetPath={targetPath}, targetInstanceId={targetInstanceId}, outputPath={outputPath}, view={view}, grid={grid}, atX={atX}, atY={atY}");
 
         return await ExecuteAsync(async connection =>
         {
@@ -172,7 +175,10 @@ public class SceneTools : StatelessToolBase
                 TargetPath = targetPath,
                 TargetInstanceId = targetInstanceId,
                 OutputPath = outputPath,
-                View = view
+                View = view,
+                Grid = grid,
+                AtX = atX,
+                AtY = atY
             };
 
             var response = await connection.SendCommandAsync("capture_screenshot", parameters, ConnectionManager.ScreenshotTimeoutMs);

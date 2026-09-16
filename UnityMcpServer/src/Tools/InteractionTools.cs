@@ -97,7 +97,164 @@ public class InteractionTools : StatelessToolBase
         return AppendWaitResult(response, false, sw.Elapsed.TotalSeconds);
     }
 
+    [McpServerTool, Description("填充输入框文本（TMP_InputField / InputField 双类型透明支持）。**arrange 语义**：程序化赋值绕过字符校验器与长度上限——测试需要\"字段已有该值\"的前置状态时用它；要验证游戏对输入的处理（校验、长度限制、逐字符逻辑）不要用它，等输入脚本系统的 type 动词（规划中）。事件语义：赋值触发 onValueChanged；onEndEdit/onSubmit 不随赋值触发，submit=true 时补发（游戏在失焦/回车提交值时必需）。相同值不重复赋值、不触发事件（value_changed=false）。目标：path 或 instanceId 二选一。返回 field_type（tmp/legacy）、previous_value、events_fired。编辑模式可用。")]
+    public async Task<string> FillInputField(string? path = null, int? instanceId = null, string? value = null, bool submit = false)
+    {
+        Logger.Debug($"FillInputField called, path={path}, instanceId={instanceId}, value={value}, submit={submit}");
+
+        if (string.IsNullOrEmpty(path) && !instanceId.HasValue)
+        {
+            return Error("path or instanceId is required");
+        }
+
+        if (value == null)
+        {
+            return Error("value is required");
+        }
+
+        return await ExecuteAsync(async connection =>
+        {
+            var parameters = new FillInputFieldParameters
+            {
+                Path = path,
+                InstanceId = instanceId,
+                Value = value,
+                Submit = submit,
+            };
+
+            var response = await connection.SendCommandAsync("fill_inputfield", parameters);
+            if (response == null)
+            {
+                return JsonSerializer.Serialize(new ErrorResponse { Error = "No response from Unity" }, JsonOptions);
+            }
+
+            return response;
+        });
+    }
+
+    [McpServerTool, Description("执行 UIS 输入脚本（.uis，时间线式输入编排：click/drag/move/wait/wait-until-active/wait-until-log/repeat，后端支持时另有 key/tap/hold/type；动词后缀 ? 容忍失败 / ! 严格要求命中）。**首次使用前调用 uis_ref() 获取语言速览**。提交形态同 execute_script：scriptPath（支持项目根相对/自动补 .uis 后缀）或 code 内联二选一；脚本在 Unity 侧逐帧执行（行间隔 1 帧、click 跨 2 帧贴近物理真实），提交时同步解析校验（语法错误全量返回、脚本不启动、文件保留）。单飞：同一时刻仅一个脚本。中间步骤默认失败即早停（依赖链断裂处世界冻结，便于定位）；坐标=屏幕像素左下原点，目标优先用路径（click Canvas/Panel/Btn 或 @Canvas/Panel/Btn ±dx,dy，坐标可从 get_object 的 screen_rect 获取）。timeoutSec 默认 60。wait=true 时阻塞到终态（短脚本推荐；waitTimeoutSec 默认 120），否则立即返回后轮询 get_input_status 或 get_logs --filter \"input_script finished\"。pauseOnFinish 默认 true（Editor 播放态：跑完暂停，世界只在脚本驱动期间前进——回合制断言）。backend：auto（默认，injected 优先——真实输入管线，覆盖轮询 Input 的游戏逻辑）/ dispatch（ExecuteEvents，uGUI 事件监听链）/ injected；key/tap/hold/type 需要 injected（工程含 Input System 包才可用，能力见 get_input_status 的 input_backends 字段）。")]
+    public async Task<string> RunInputScript(string? scriptPath = null, string? code = null, double? timeoutSec = null,
+        bool wait = false, int waitTimeoutSec = 120, bool deleteOnSuccess = false, bool? pauseOnFinish = null,
+        string? backend = null)
+    {
+        Logger.Debug($"RunInputScript called, scriptPath={scriptPath}, code={(code != null ? code.Length + " chars" : "null")}, wait={wait}, backend={backend}");
+
+        if (string.IsNullOrEmpty(scriptPath) && string.IsNullOrEmpty(code))
+        {
+            return Error("scriptPath or code is required");
+        }
+
+        string response = await ExecuteAsync(async connection =>
+        {
+            var parameters = new RunInputScriptParameters
+            {
+                ScriptPath = scriptPath,
+                Code = code,
+                TimeoutSec = timeoutSec,
+                DeleteOnSuccess = deleteOnSuccess,
+                PauseOnFinish = pauseOnFinish,
+                Backend = backend,
+            };
+
+            var resp = await connection.SendCommandAsync("run_input_script", parameters);
+            return resp ?? JsonSerializer.Serialize(new ErrorResponse { Error = "No response from Unity" }, JsonOptions);
+        });
+
+        // 提交失败（解析错误/拒绝/能力错误）直接透传
+        try
+        {
+            using var doc = JsonDocument.Parse(response);
+            if (doc.RootElement.TryGetProperty("result", out var r) &&
+                r.TryGetProperty("success", out var s) && s.ValueKind == JsonValueKind.False)
+                return response;
+            if (doc.RootElement.TryGetProperty("success", out var s2) && s2.ValueKind == JsonValueKind.False)
+                return response;
+        }
+        catch { return response; }
+
+        if (!wait) return response;
+
+        // wait：独立短连接轮询 get_input_status（不走 ExecuteAsync——避免占用全局信号量；
+        // 管道服务器单连接串行，持主连接会让轮询连接全部排队超时）
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        while (sw.Elapsed.TotalSeconds < waitTimeoutSec)
+        {
+            await Task.Delay(300);
+            var config = ConfigManager.LoadConnection();
+            if (config == null || string.IsNullOrEmpty(config.Name)) break;
+            try
+            {
+                using var pollConn = new ConnectionManager();
+                ConnectResult connectResult;
+                if (config.IsTcp)
+                    connectResult = await pollConn.ConnectTcpAsync(config.Host!, config.Port!.Value);
+                else
+                    connectResult = await pollConn.ConnectAsync(config.Name);
+                if (!connectResult.Success) continue;
+
+                var statusResp = await pollConn.SendCommandAsync("get_input_status", null);
+                if (statusResp == null) continue;
+                using var statusDoc = JsonDocument.Parse(statusResp);
+                if (statusDoc.RootElement.TryGetProperty("result", out var st) &&
+                    st.TryGetProperty("status", out var statusElem))
+                {
+                    var status = statusElem.GetString();
+                    if (status is "completed" or "failed" or "aborted" or "idle")
+                        return MergeWaitStatus(response, status, sw.Elapsed.TotalSeconds);
+                }
+            }
+            catch { /* 重载/断连期间继续轮询 */ }
+        }
+        return MergeWaitStatus(response, "wait_timeout", sw.Elapsed.TotalSeconds);
+    }
+
+    [McpServerTool, Description("查询 UIS 输入脚本运行状态（run_input_script 提交后轮询此工具）：status=idle/running/completed/failed/aborted；终态带 finished_reason（end/step_failed/wait_failed/timeout/aborted/domain_reload）、error（四要素：行号/动词/原因/上下文救济——路径失败会列出父节点实际子物体）、failures（? 行的降级警告）、events_dispatched、input_state_clean。")]
+    public async Task<string> GetInputStatus()
+    {
+        Logger.Debug("GetInputStatus called");
+        return await ExecuteAsync(async connection =>
+        {
+            var resp = await connection.SendCommandAsync("get_input_status", null);
+            return resp ?? JsonSerializer.Serialize(new ErrorResponse { Error = "No response from Unity" }, JsonOptions);
+        });
+    }
+
+    [McpServerTool, Description("中止当前运行中的 UIS 输入脚本：下一帧边界生效，释放所有按住的键/按钮（不留悬空输入）。对 idle 状态是无害 no-op。")]
+    public async Task<string> AbortInput()
+    {
+        Logger.Debug("AbortInput called");
+        return await ExecuteAsync(async connection =>
+        {
+            var resp = await connection.SendCommandAsync("abort_input", null);
+            return resp ?? JsonSerializer.Serialize(new ErrorResponse { Error = "No response from Unity" }, JsonOptions);
+        });
+    }
+
     /// <summary>把 wait 结果合并进 stub 响应 JSON。</summary>
+    private static string MergeWaitStatus(string stubJson, string status, double elapsedSec)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(stubJson);
+            using var stream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(stream))
+            {
+                writer.WriteStartObject();
+                if (doc.RootElement.ValueKind == JsonValueKind.Object)
+                    foreach (var prop in doc.RootElement.EnumerateObject())
+                        prop.WriteTo(writer);
+                writer.WriteString("wait_final_status", status);
+                writer.WriteNumber("wait_elapsed_sec", Math.Round(elapsedSec, 1));
+                writer.WriteEndObject();
+            }
+            return System.Text.Encoding.UTF8.GetString(stream.ToArray());
+        }
+        catch
+        {
+            return stubJson;
+        }
+    }
+
     private static string AppendWaitResult(string stubJson, bool reached, double elapsedSec)
     {
         try

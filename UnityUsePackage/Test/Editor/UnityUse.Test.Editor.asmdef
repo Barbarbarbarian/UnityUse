@@ -4,7 +4,9 @@
     "references": [
         "UnityMcp.Editor",
         "UnityMcp.Runtime",
-        "UnityMcp.Runtime.Tests"
+        "UnityMcp.Runtime.Tests",
+        "UnityUse.InputScript.Injection",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"
@@ -20,6 +22,12 @@
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "UNITYUSE_INPUTSYSTEM"
+        }
+    ],
     "noEngineReferences": false
 }

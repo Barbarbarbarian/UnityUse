@@ -1252,9 +1252,33 @@ namespace UnityUse.ScriptExecutor
             switch (typeName)
             {
                 case "GameObject":
-                    var go = args.Length > 0 && args[0] is string name
-                        ? new GameObject(name)
-                        : new GameObject();
+                    // new GameObject(name, params Type[] components)：类型参数经 typeof 求值为 Type 实例。
+                    // 此前只转发 name、静默丢弃组件列表——GetComponent 返回 null 且无任何报错（2026-09-16 狗食发现）。
+                    GameObject go;
+                    if (args.Length > 0 && args[0] is string name)
+                    {
+                        var components = new List<Type>();
+                        for (int i = 1; i < args.Length; i++)
+                        {
+                            if (args[i] is Type componentType)
+                                components.Add(componentType);
+                            else
+                                throw new ScriptRuntimeException(newObj.Line, newObj.Column,
+                                    $"new GameObject: argument {i + 1} must be a Type (typeof(Component)); " +
+                                    $"got {(args[i] == null ? "null" : args[i].GetType().Name)}");
+                        }
+                        go = components.Count > 0 ? new GameObject(name, components.ToArray()) : new GameObject(name);
+                    }
+                    else if (args.Length == 0)
+                    {
+                        go = new GameObject();
+                    }
+                    else
+                    {
+                        throw new ScriptRuntimeException(newObj.Line, newObj.Column,
+                            "new GameObject: first argument must be a string name " +
+                            "(C# has no parameterless-types constructor; components require a name)");
+                    }
                     _context.AddObject(new ScriptObjectInfo
                     {
                         name = go.name,

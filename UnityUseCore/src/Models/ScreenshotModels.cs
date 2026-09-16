@@ -24,6 +24,15 @@ public class ScreenshotParameters
     /// 截图视图类型：scene 或 game（默认 scene）
     /// </summary>
     public string? View { get; set; }
+
+    /// <summary>grounding 网格标注间距（像素，仅 game 视图；默认 100）</summary>
+    public int? Grid { get; set; }
+
+    /// <summary>十字线校验环 X（屏幕像素，左下原点，仅 game 视图）</summary>
+    public float? AtX { get; set; }
+
+    /// <summary>十字线校验环 Y</summary>
+    public float? AtY { get; set; }
 }
 
 /// <summary>

@@ -47,6 +47,21 @@ cd UnityUseCli && dotnet run -- scan
 # single parseable JSON document. get_object --json additionally transforms componentDetails[].properties
 # into the structured [{key,value,display}] array and renames children_summary -> children.
 
+# LIVE-EDITOR COMPILE VERIFICATION PROTOCOL (verified 2026-09-16 after three false "clean" rounds):
+# Plain refresh_assets + "no error logs" is NOT proof — junctioned package changes are often
+# missed by the change scan (compile never runs, so no errors exist to log), and UCMD print()
+# goes to the script result only, NOT the console/get_logs capture (sentinels must use Debug.Log).
+# Reliable sequence when verifying against a connected editor:
+#   1. Force-import every changed .cs/.asmdef via execute_script:
+#      AssetDatabase.ImportAsset("<pkg>/<relpath>", ImportAssetOptions.ForceSynchronousImport)
+#      followed by AssetDatabase.Refresh() and a Debug.Log("SENTINEL ...") — the junction name
+#      differs per host project (read it from compiler error paths or package.json; e.g. KMLG =
+#      "Packages/UnityUsePackage"), do not guess.
+#   2. get_logs --filter "SENTINEL" must show it (proof the import pipeline ran).
+#   3. Only then trust get_logs --level=error — checked twice, a few seconds apart.
+#   4. Entering play mode forces a compile that blocks on errors — check errors after play_mode
+#      timeouts instead of retrying blindly.
+
 # Run package tests HEADLESS (no GUI, no connected editor; run before pushing executor/grammar changes):
 pwsh tools/headless-tests/run-tests.ps1
 # (Windows PowerShell 5.1 also works: powershell -ExecutionPolicy Bypass -File ...; scripts stay dual-compatible.)
@@ -272,3 +287,4 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour
 - [User Manual](Docs/UserManual.md) - User-facing manual
 - [Script Debugger](UnityUsePackage/Docs/ScriptDebugger.md) - Built-in script debugging tool
+- [UIS Input Script](Docs/UISInputScript.md) - Input script (UIS) design spec (planned, not yet implemented)

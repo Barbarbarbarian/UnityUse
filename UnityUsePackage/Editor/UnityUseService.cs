@@ -134,6 +134,12 @@ namespace UnityUse.Editor
 
             // 模拟输入（分发后端，实现位于 Runtime 程序集，Editor/Player 共用）
             _commandHandler.RegisterCommand("click_ui", Runtime.Commands.InputCommands.ClickUi);
+            _commandHandler.RegisterCommand("fill_inputfield", Runtime.Commands.InputCommands.FillInputField);
+
+            // UIS 输入脚本（P1：dispatch 后端 + 帧调度器，单飞三命令）
+            _commandHandler.RegisterCommand("run_input_script", InputScript.InputScriptCommands.RunInputScript);
+            _commandHandler.RegisterCommand("get_input_status", InputScript.InputScriptCommands.GetInputStatus);
+            _commandHandler.RegisterCommand("abort_input", InputScript.InputScriptCommands.AbortInput);
 
             // Play 模式切换（Editor only）
             _commandHandler.RegisterCommand("play_mode", PlayModeCommands.SetPlayMode);

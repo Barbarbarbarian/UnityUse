@@ -58,6 +58,10 @@ namespace UnityUse.Runtime
             handler.RegisterCommand("execute_script", HandleExecuteScript);
             handler.RegisterCommand("list_addons", AddonCommands.HandleListAddons);
             handler.RegisterCommand("click_ui", InputCommands.ClickUi);
+            handler.RegisterCommand("fill_inputfield", InputCommands.FillInputField);
+            handler.RegisterCommand("run_input_script", InputScript.InputScriptCommands.RunInputScript);
+            handler.RegisterCommand("get_input_status", InputScript.InputScriptCommands.GetInputStatus);
+            handler.RegisterCommand("abort_input", InputScript.InputScriptCommands.AbortInput);
         }
 
         #region ping
@@ -284,6 +288,9 @@ namespace UnityUse.Runtime
                 FillChildrenSummary(info, obj);
             else
                 info.children_truncated = obj.transform.childCount > 0;
+
+            // 屏幕几何计算字段（附属信息，失败只写 screen_geometry_note 不影响 get_object 成败）
+            UiScreenGeom.FillScreenGeometry(info, obj);
 
             foreach (var comp in obj.GetComponents<Component>())
             {

@@ -44,9 +44,10 @@ Examples:
         {
             "--output", "--output_path",
             "--id", "--instance_id",
-            "--view"
+            "--view",
+            "--grid", "--at"
         };
-        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "--grid" };
 
         var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
         if (flags == null) return;
@@ -54,6 +55,8 @@ Examples:
         string? targetPath = positionals.Count > 0 ? positionals[0] : null;
         int? instanceId = null;
         string view = "scene";
+        int? grid = null;
+        float? atX = null, atY = null;
 
         var idStr = GetFlag(flags, "--id", "--instance_id");
         if (idStr != null && int.TryParse(idStr, out var id))
@@ -69,10 +72,34 @@ Examples:
                 view = v;
         }
 
-        ExecuteAsync(targetPath, instanceId, outputPath, view).Wait();
+        if (flags.ContainsKey("--grid"))
+        {
+            var g = GetFlag(flags, "--grid");
+            grid = int.TryParse(g, out var step) && step > 0 ? step : 100;
+        }
+
+        var at = GetFlag(flags, "--at");
+        if (!string.IsNullOrEmpty(at))
+        {
+            var parts = at!.Split(',');
+            if (parts.Length == 2 && float.TryParse(parts[0], out var ax) && float.TryParse(parts[1], out var ay))
+            {
+                atX = ax;
+                atY = ay;
+            }
+            else
+            {
+                WriteError($"Invalid --at format '{at}'. Expected --at=x,y (screen pixels, bottom-left origin)");
+                Environment.Exit(1);
+                return;
+            }
+        }
+
+        ExecuteAsync(targetPath, instanceId, outputPath, view, grid, atX, atY).Wait();
     }
 
-    private static async Task ExecuteAsync(string? targetPath, int? instanceId, string? outputPath, string view)
+    private static async Task ExecuteAsync(string? targetPath, int? instanceId, string? outputPath, string view,
+        int? grid, float? atX, float? atY)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -81,7 +108,10 @@ Examples:
                 TargetPath = targetPath,
                 TargetInstanceId = instanceId,
                 OutputPath = outputPath,
-                View = view
+                View = view,
+                Grid = grid,
+                AtX = atX,
+                AtY = atY
             };
 
             var response = await connection.SendCommandAsync("capture_screenshot", parameters, ConnectionManager.ScreenshotTimeoutMs);
