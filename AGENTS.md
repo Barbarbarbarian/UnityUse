@@ -159,7 +159,7 @@ Source Code ──[ANTLR Lexer]──> Tokens ──[ANTLR Parser]──> AST �
 - **Reflection caching**: Property/field/method info cached by `(Type, Name)` key
 - **Pre-cached Unity types**: Common types (GameObject, Transform, Vector3, etc.) preloaded
 - **SerializedObject for Unity objects**: Property access uses Unity's serialization system for Undo support
-- **T4 code generation**: AST node boilerplate auto-generated from `.tt` templates (18 expression types, 12 statement types)
+- **T4 code generation**: AST node boilerplate auto-generated from `.tt` templates (18 expression types, 12 statement types). Regeneration pipeline (2026-09 verified): `dotnet tool install -g dotnet-t4 --add-source https://repo.huaweicloud.com/repository/nuget/v3/index.json` (nuget.org unreachable on this network), then from `UnityUsePackage/Runtime/ScriptExecutor/`: `t4 -o Ast/Generated/Expressions.g.cs Templates/Expressions.tt` and likewise `ExpressionVisitor.tt -> IExpressionVisitor.g.cs`, `Statements.tt -> Statements.g.cs`, `StatementVisitor.tt -> IStatementVisitor.g.cs` (byte-exact, LF, no BOM). VS 2022's TextTransform.exe also works but emits extra blank lines (leading blanks + blank between segments) — don't use it, the noise would pollute diffs
 
 ### UCMD Language Features
 
