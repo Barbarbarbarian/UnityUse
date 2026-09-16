@@ -627,6 +627,17 @@ go.GetComponentInChildren("Collider", true);
 
 **替代方案：** 全面放行反射（写侧的序列化回滚陷阱与编辑器稳定性不可接受）；维持现状只修提示误报（读侧改写往返的摩擦持续存在，且 hint 与行为的矛盾会训练 agent 忽略提示）。
 
+### 2026-09-16: print/log/warn/error 改为双通道输出（行为变更）
+
+**决策**：`print()`/`log()`/`warn()`/`error()` 此前只写 `result.output`（execute_script 响应），不写
+Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行时会漏掉全部 print 输出（真实事故）。
+现与 `Debug.Log` 拦截器的既定双写行为对齐：result.output 保留（向后兼容），同时写
+`Debug.Log` / `Debug.LogWarning` / `Debug.LogError`。
+
+**备选与否决理由**：仅改文档/LLM hint（提示"print 不进 get_logs"）——把一致性缺陷转嫁给
+每个新会话的 agent 去记忆，观测性损失持续存在；控制台刷屏担忧经评估不成立：脚本中 print
+量级通常个位数到几十行，Unity 控制台可折叠、域重载清空。
+
 ### 2026-09-16: 输入脚本系统（UIS）设计定稿
 
 **问题：** agent 驱动的 UI/游戏测试存在时序鸿沟——一轮"观察-决策"往返以秒计，游戏反应窗口以帧计。`click_ui` 这类单发命令无法编排"按住 30 帧、等面板出现再点击"的跨帧序列；UCMD 的同步单帧执行模型（SafetyChecker 封禁阻塞、墙钟超时）表达不了时间语义，塞进去等于把执行器改成协程调度。

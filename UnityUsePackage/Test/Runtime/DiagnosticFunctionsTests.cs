@@ -35,6 +35,44 @@ namespace UnityUse.Test {
 			return list;
 		}
 
+		#region GetType（2026-09 LLM-feedback 批次）
+
+		[Test]
+		public void Diagnostic_GetType_ReturnsRealSystemType() {
+			// 与 findType 的关键差异：返回 System.Type 本体而非全名字符串
+			var result = _testHelper.ExecuteScript("getType(\"PureCsharpClass\");");
+			Assert.IsInstanceOf<System.Type>(result);
+			Assert.AreEqual(typeof(Dummies.PureCsharpClass), result);
+		}
+
+		[Test]
+		public void Diagnostic_GetType_SupportsReadReflectionChain() {
+			// 事故形态：findType(...).GetProperty(...) 必炸（String.GetProperty）；
+			// getType 应可直接接读反射
+			var result = _testHelper.ExecuteScript(
+				"var t = getType(\"PureCsharpClass\"); return t.GetField(\"PublicField\") != null;");
+			Assert.AreEqual(true, result);
+			var name = _testHelper.ExecuteScript(
+				"return getType(\"PureCsharpClass\").GetProperty(\"PrivateFieldProp\").Name;");
+			Assert.AreEqual("PrivateFieldProp", name);
+		}
+
+		[Test]
+		public void Diagnostic_GetType_NotFound_ReturnsNull() {
+			Assert.IsNull(_testHelper.ExecuteScript("return getType(\"NoSuchTypeAnywhere_12345\");"));
+		}
+
+		[Test]
+		public void Diagnostic_GetType_FullyQualifiedNameAndFindTypeCompat() {
+			// 全名同样可解析；findType 保持字符串语义（向后兼容）
+			Assert.IsInstanceOf<System.Type>(_testHelper.ExecuteScript(
+				"getType(\"UnityUse.Test.Dummies.PureCsharpClass\");"));
+			Assert.AreEqual("UnityUse.Test.Dummies.PureCsharpClass",
+				_testHelper.ExecuteScript("return findType(\"PureCsharpClass\");"));
+		}
+
+		#endregion
+
 		#region FindType
 
 		[Test]

@@ -322,26 +322,38 @@ namespace UnityUse.ScriptExecutor
         {
             switch (methodName)
             {
+                // print/log/warn/error 双通道（2026-09 LLM-feedback 批次）：result.output 保留，
+                // 同时写 UnityEngine.Debug.Log* ——与 Debug.Log 拦截器的既定双写行为对齐。
+                // 此前 print 只进 result.output，get_logs（console 通道）永远看不到，
+                // agent 轮询观测脚本执行时会漏掉所有 print 输出（真实事故）。
+                // 代价是控制台可见的行数变多：脚本中 print 量级通常很小、Unity 控制台
+                // 可折叠且域重载清空，观测一致性优先于控制台整洁。
                 case "print":
                 case "log":
                     // 多参数用空格拼接（agent 常写 log("Created", go.name) 期望两段都显示）
                     if (args.Length > 0)
                     {
-                        context.AddOutput(string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
+                        var msg = string.Join(" ", args.Select(a => a?.ToString() ?? "null"));
+                        context.AddOutput(msg);
+                        UnityEngine.Debug.Log(msg);
                     }
                     return null;
 
                 case "warn":
                     if (args.Length > 0)
                     {
-                        context.AddOutput("[Warning] " + string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
+                        var warnMsg = string.Join(" ", args.Select(a => a?.ToString() ?? "null"));
+                        context.AddOutput("[Warning] " + warnMsg);
+                        UnityEngine.Debug.LogWarning(warnMsg);
                     }
                     return null;
 
                 case "error":
                     if (args.Length > 0)
                     {
-                        context.AddOutput("[Error] " + string.Join(" ", args.Select(a => a?.ToString() ?? "null")));
+                        var errMsg = string.Join(" ", args.Select(a => a?.ToString() ?? "null"));
+                        context.AddOutput("[Error] " + errMsg);
+                        UnityEngine.Debug.LogError(errMsg);
                     }
                     return null;
 
@@ -354,6 +366,12 @@ namespace UnityUse.ScriptExecutor
                 // 诊断函数（#3）：用于排查类型解析问题，返回字符串/字符串列表
                 case "findType":
                     return DiagnosticFunctions.FindType(args);
+
+                // 按名字取真实 System.Type（2026-09 LLM-feedback 批次）：findType 返回的是
+                // 完全限定名字符串，LLM 极易误用 t.GetProperty(...)。getType 返回 Type 本体，
+                // 未找到返回 null；读反射放行、写/Invoke 仍被守卫拦截（与 typeof(T) 同一能力分界）。
+                case "getType":
+                    return DiagnosticFunctions.GetType(args, context);
 
                 case "canResolveType":
                     return DiagnosticFunctions.CanResolveType(args, context);

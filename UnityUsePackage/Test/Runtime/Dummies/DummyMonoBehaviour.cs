@@ -25,6 +25,11 @@ namespace UnityUse.Test.Dummies {
 
 		// 用于测试 TrySetArrayElement 索引赋值序列化
 		[SerializeField] private List<string> _stringListSerializeField = new List<string> { "alpha", "beta", "gamma" };
+
+		// PropUtils not-found 诊断测试（2026-09 LLM-feedback 批次）：模拟 Unity 内置组件的
+		// 序列化名约定（m_ 前缀私有字段）与 TMP 风格的小写运行时属性名（font vs m_fontAsset）
+		[SerializeField] private string m_fontAsset = null;
+		public string font => m_fontAsset;
 		
 		public List<string> StringList = new () {"Apple", "Banana", "Orange" };
 		

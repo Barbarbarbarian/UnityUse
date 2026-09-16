@@ -82,6 +82,32 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 按名字解析类型，返回真实的 System.Type 实例（2026-09 LLM-feedback 批次）。
+        /// <para>查找顺序：ReflectionHelper.ResolveType（与沙箱实际解析一致，感知 using 指令
+        /// 与内置短名映射）> FindTypeInAssemblies（跨全部已加载程序集按短名/全名兜底）。
+        /// 未找到返回 null。</para>
+        /// <para>与 findType 的区别：findType 返回完全限定名字符串（诊断用），
+        /// getType 返回 System.Type 本体，可直接 .GetProperty(...) / .GetField(...)——
+        /// 与 2026-09 "反射读已放行" 的能力分界一致（读 OK，写/任意 Invoke 仍由守卫拦截）。</para>
+        /// </summary>
+        public static object GetType(object[] args, ExecutionContext context)
+        {
+            if (args == null || args.Length == 0)
+            {
+                throw new ScriptRuntimeException("getType requires a string argument: getType(\"TypeName\")");
+            }
+
+            if (!(args[0] is string name) || string.IsNullOrEmpty(name))
+            {
+                throw new ScriptRuntimeException(
+                    $"getType: argument type error, expected string, got {args[0]?.GetType().Name ?? "null"}. Usage: getType(\"TypeName\")");
+            }
+
+            return ReflectionHelper.ResolveType(name, context.Usings)
+                ?? (object)FindTypeInAssemblies(name);
+        }
+
+        /// <summary>
         /// 检查沙箱能否解析此类型名。
         /// 直接调用 ReflectionHelper.ResolveType，与实际类型解析逻辑一致。
         /// </summary>

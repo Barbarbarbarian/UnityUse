@@ -1,4 +1,6 @@
 #if UNITY_EDITOR
+using System.Collections.Generic;
+using System.Linq;
 using UnityEditor;
 using UnityEngine;
 
@@ -17,6 +19,60 @@ namespace UnityUse.Editor {
 		/// 查找序列化属性，自动处理 [field: SerializeField] 的属性（backing field）
 		/// 以及 Unity 内置组件的 m_ 前缀私有序列化字段（如 mass → m_Mass）。
 		/// </summary>
+		/// <summary>
+		/// property 找不到时的定向诊断（2026-09 LLM-feedback 批次）：
+		/// 运行时属性名 vs 序列化字段名（m_ 前缀等）的差异此前毫无提示，调用方只能瞎猜。
+		/// 两条线索：同名运行时属性存在（名字对但不是序列化通道）；近似序列化字段（did you mean）。
+		/// </summary>
+		private static string BuildNotFoundDiagnostic(Object target, string propertyPath)
+		{
+			var type = target.GetType();
+			var baseMsg = $"property '{propertyPath}' not found on {type.Name}";
+			var hints = new List<string>();
+
+			// 线索 1：同名运行时属性/公共字段存在——名字是对的，但 PropUtils 走序列化通道
+			try
+			{
+				var runtimeProp = type.GetProperty(propertyPath,
+					System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+					System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.FlattenHierarchy);
+				if (runtimeProp != null)
+					hints.Add($"a runtime property '{propertyPath}' exists but is not a serialized field — PropUtils writes SERIALIZED fields only");
+			}
+			catch (System.Reflection.AmbiguousMatchException) { /* 重载属性，忽略此线索 */ }
+
+			// 线索 2：近似序列化字段（did you mean）。沿继承链收集 public + [SerializeField] 字段，
+			// 剥掉 m_/_ 前缀后做大小写不敏感的包含匹配（font → m_fontAsset）。
+			var query = propertyPath.ToLowerInvariant();
+			var near = new List<string>();
+			for (var t = type; t != null && t != typeof(object); t = t.BaseType)
+			{
+				System.Reflection.FieldInfo[] fields;
+				try { fields = t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly); }
+				catch { continue; }
+				foreach (var f in fields)
+				{
+					if (!f.IsPublic && !f.IsDefined(typeof(SerializeField), false)) continue;
+					var stripped = f.Name;
+					if (stripped.StartsWith("m_")) stripped = stripped.Substring(2);
+					else if (stripped.StartsWith("_")) stripped = stripped.Substring(1);
+					stripped = stripped.ToLowerInvariant();
+
+					var hit = (stripped.Contains(query) && query.Length >= 2) ||
+					          (query.Contains(stripped) && stripped.Length >= 4);
+					if (hit && !near.Contains(f.Name)) near.Add(f.Name);
+				}
+			}
+
+			if (near.Count > 0)
+			{
+				near.Sort((a, b) => a.Length.CompareTo(b.Length));
+				hints.Add($"did you mean '{string.Join("', '", near.Take(3))}'? (PropUtils uses serialized field names; m_-prefixed private fields are common on Unity built-in components)");
+			}
+
+			return hints.Count > 0 ? $"{baseMsg} — {string.Join("; ", hints)}" : baseMsg;
+		}
+
 		private static SerializedProperty FindPropertyAuto(SerializedObject serializedObject, string propertyPath)
 		{
 			// Unity 2022+ FindProperty 永不返回 null，需通过 propertyPath 一致性验证
@@ -89,7 +145,7 @@ namespace UnityUse.Editor {
 
 			if (property == null)
 			{
-				error = $"property '{propertyPath}' not found on {target.GetType().Name}";
+				error = BuildNotFoundDiagnostic(target, propertyPath);
 				return false;
 			}
 

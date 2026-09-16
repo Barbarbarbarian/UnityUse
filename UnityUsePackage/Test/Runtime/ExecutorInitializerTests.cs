@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 
@@ -109,6 +110,50 @@ return o.PrivateFieldProp == ""pp"" && o.PublicField == ""ff"";"));
             // C# 不允许集合元素与属性赋值混用——解析期报错（负例语料 n_col_init_mixed 同源）
             Assert.Throws<NUnit.Framework.AssertionException>(() => _testHelper.ExecuteScript(
                 "var bad = new System.Collections.Generic.List<int> { 1, Capacity = 2 };"));
+        }
+
+        [Test]
+        public void ArrayShorthand_TypedDeclaration()
+        {
+            // T[] x = { ... }; —— 与 new T[] { ... } 等价（2026-09 LLM-feedback 批次）
+            Assert.AreEqual(2, _testHelper.ExecuteScript("string[] files = { \"a\", \"b\" }; return files.Length;"));
+            Assert.AreEqual("b", _testHelper.ExecuteScript("string[] files = { \"a\", \"b\" }; return files[1];"));
+            Assert.AreEqual(6, _testHelper.ExecuteScript("int[] n = { 1, 2, 3 }; return n[0] + n[1] + n[2];"));
+            // 点分类型 + 空数组 + 多声明符（2 + 1 + 2 = 5）
+            Assert.AreEqual(0, _testHelper.ExecuteScript("int[] empty = { }; return empty.Length;"));
+            Assert.AreEqual(5, _testHelper.ExecuteScript("System.String[] d = { \"x\", \"y\" }; int[] a = { 1 }, b = { 2 }; return d.Length + a[0] + b[0];"));
+        }
+
+        [Test]
+        public void ArrayShorthand_NonArrayType_ClearParseError()
+        {
+            // var / 标量类型 + { ... }：定向报错（此前是 "Unexpected token: '{'" 这种无定位价值的错）
+            var ex1 = Assert.Throws<NUnit.Framework.AssertionException>(() => _testHelper.ExecuteScript("var x = { 1, 2 };"));
+            StringAssert.Contains("array type", ex1.Message);
+            var ex2 = Assert.Throws<NUnit.Framework.AssertionException>(() => _testHelper.ExecuteScript("int y = { 1 };"));
+            StringAssert.Contains("int[] y", ex2.Message);
+        }
+
+        [Test]
+        public void Print_WritesBothOutputAndDebugLog()
+        {
+            // 双通道（2026-09 LLM-feedback 批次）：result.output 保留 + Debug.Log 同步
+            var received = new List<string>();
+            UnityEngine.Application.logMessageReceived += OnLog;
+            try
+            {
+                var result = _testHelper.ExecuteScript("print(\"marker-dual-channel\"); return \"done\";");
+                Assert.AreEqual("done", result);
+            }
+            finally
+            {
+                UnityEngine.Application.logMessageReceived -= OnLog;
+            }
+            Assert.IsTrue(received.Any(m => m.Contains("marker-dual-channel")),
+                "print() 应同步写 Debug.Log（get_logs 可见通道）");
+
+            void OnLog(string condition, string stackTrace, UnityEngine.LogType type)
+                => received.Add(condition);
         }
 
         [Test]

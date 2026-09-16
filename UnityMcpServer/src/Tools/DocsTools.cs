@@ -870,7 +870,8 @@ while (count > 0) {
 
 | 函数 | 说明 |
 |------|------|
-| `findType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）；未找到返回 `null`。如 `findType(""CastScreenButton"")` → `""Modules.CastScreen.CastScreenButton""` |
+| `findType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）字符串；未找到返回 `null`。如 `findType(""CastScreenButton"")` → `""Modules.CastScreen.CastScreenButton""` |
+| `getType(name)` | 同 `findType` 的查找逻辑，但返回**真实的 `System.Type` 实例**（未找到返回 `null`），可直接接 `.GetProperty(...)` / `.GetField(...)` 等读反射。需要全名字符串时才用 `findType` |
 | `canResolveType(name)` | 检查沙箱能否解析此类型名，返回 `true`/`false`。与实际 `GetComponent<T>()` 等使用的解析逻辑一致 |
 | `listAssemblies()` | 列出所有已加载的程序集名称，返回字符串列表 |
 | `listTypesInAssembly(asmName, pattern?)` | 列出指定程序集中匹配的类型全名。`pattern` 支持 `*` 通配（如 `""Cast*""`、`""*Button""`），结果上限 100 条。如 `listTypesInAssembly(""Assembly-CSharp"", ""Cast*"")` |
@@ -879,6 +880,7 @@ while (count > 0) {
 ```csharp
 // 1. 确认类型是否存在、全名是什么
 var fullName = findType(""CastScreenButton"");
+var t = getType(""CastScreenButton"");            // 真实 System.Type，可 t.GetProperty(""..."")
 print(fullName);  // 如 ""Modules.CastScreen.CastScreenButton""
 
 // 2. 检查沙箱能否解析

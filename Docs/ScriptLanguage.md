@@ -456,7 +456,7 @@ renderer.material.color = Color.red;
 
 | 函数 | 说明 |
 |------|------|
-| `print(message)` / `log(message)` | 输出日志到结果区 |
+| `print(message)` / `log(message)` | 输出日志到结果区（result.output），并同步写 `Debug.Log`（2026-09 起双通道，`get_logs` 可查） |
 | `warn(message)` | 输出警告日志 |
 | `error(message)` | 输出错误日志 |
 | `parseJson(jsonString)` | 解析 JSON 字符串，返回 `Dictionary`/`List`/原始值 |
@@ -473,7 +473,8 @@ renderer.material.color = Color.red;
 
 | 函数 | 说明 |
 |------|------|
-| `findType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）；未找到返回 `null` |
+| `findType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）**字符串**；未找到返回 `null` |
+| `getType(name)` | 同 `findType` 的查找逻辑，但返回**真实的 `System.Type` 实例**（未找到返回 `null`），可直接 `.GetProperty(...)` / `.GetField(...)`。要拿全名字符串才用 `findType` |
 | `canResolveType(name)` | 检查沙箱能否解析此类型名，返回 `true`/`false`（与 `GetComponent<T>()` 使用的解析逻辑一致） |
 | `listAssemblies()` | 列出所有已加载的程序集名称，返回字符串列表 |
 | `listTypesInAssembly(asmName, pattern?)` | 列出指定程序集中匹配的类型全名。`pattern` 支持 `*` 通配，结果上限 100 条 |
@@ -481,6 +482,7 @@ renderer.material.color = Color.red;
 ```csharp
 // 诊断流程：当 GetComponent<T>() 报"无法解析类型"时
 var fullName = findType("CastScreenButton");
+var t = getType("CastScreenButton");   // System.Type 本体：t.GetProperty("x") 可直接用
 print(fullName);  // 如 "Modules.CastScreen.CastScreenButton"
 
 if (!canResolveType("CastScreenButton")) {

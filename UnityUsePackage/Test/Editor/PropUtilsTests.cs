@@ -15,6 +15,54 @@ namespace UnityUse.Test.Editor
     {
         private readonly TestHelper _testHelper = new TestHelper();
 
+        #region SetProperty 失败诊断（2026-09 LLM-feedback 批次）
+
+        [Test]
+        public void PropUtils_SetProperty_NotFound_HintsSerializedNameAndRuntimeProperty()
+        {
+            // 事故形态：按运行时属性名（font）写入，实际序列化字段是 m_fontAsset——
+            // 报错必须同时给出两条线索（运行时属性存在 + did you mean 序列化名）
+            var go = new GameObject("DiagTest");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+            try
+            {
+                var ex = Assert.Throws<System.InvalidOperationException>(
+                    () => PropUtils.SetProperty(mono, "font", "Arial"));
+                StringAssert.Contains("not found on DummyMonoBehaviour", ex.Message);
+                StringAssert.Contains("runtime property 'font'", ex.Message);
+                StringAssert.Contains("did you mean 'm_fontAsset'", ex.Message);
+
+                // 顺着提示重试成功（这是诊断的最终目的）
+                Assert.That(PropUtils.SetProperty(mono, "m_fontAsset", "Arial"), Is.True);
+                Assert.That(mono.font, Is.EqualTo("Arial"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PropUtils_SetProperty_NotFound_NoFalseHints()
+        {
+            // 完全无关的名字：不产生误导性提示（基础报错保留）
+            var go = new GameObject("DiagTest2");
+            var mono = go.AddComponent<DummyMonoBehaviour>();
+            try
+            {
+                var ex = Assert.Throws<System.InvalidOperationException>(
+                    () => PropUtils.SetProperty(mono, "zzz_nosuch", 1));
+                StringAssert.Contains("'zzz_nosuch' not found", ex.Message);
+                Assert.IsFalse(ex.Message.Contains("did you mean"), ex.Message);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        #endregion
+
         #region SetProperty 测试
 
         [Test]
