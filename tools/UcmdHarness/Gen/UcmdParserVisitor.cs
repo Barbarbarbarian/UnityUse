@@ -249,6 +249,12 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitVarDeclarator([NotNull] UcmdParser.VarDeclaratorContext context);
 	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.arrayInitializerShorthand"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitArrayInitializerShorthand([NotNull] UcmdParser.ArrayInitializerShorthandContext context);
+	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.explicitTypeDeclaration"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

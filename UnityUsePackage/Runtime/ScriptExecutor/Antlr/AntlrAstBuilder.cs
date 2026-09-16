@@ -256,6 +256,35 @@ namespace UnityUse.ScriptExecutor.Antlr
                 {
                     initializer = (Expression?)Visit(initCtx);
                 }
+                else if (declarator.arrayInitializerShorthand() != null)
+                {
+                    // T[] x = { e1, e2 }; —— 映射为与 new T[] { e1, e2 } 等价的 NewArrayExpression。
+                    // 非数组声明类型（含 var）在此定向报错，而不是让 '{' 落到语法层报
+                    // "Unexpected token: '{' (expected an expression)"。
+                    var shorthand = declarator.arrayInitializerShorthand();
+                    if (typeName == null || !typeName.EndsWith("[]"))
+                    {
+                        var (errLine, errCol) = Pos(declarator.IDENTIFIER().Symbol);
+                        AddError(errLine, errCol,
+                            $"Array initializer '{{ ... }}' requires an array type declaration; write '{typeName ?? "T"}[] {declarator.IDENTIFIER().GetText()} = {{ ... }}' or use 'new {typeName ?? "T"}[] {{ ... }}'",
+                            legacyPrefix: false);
+                    }
+                    else
+                    {
+                        var arr = new NewArrayExpression
+                        {
+                            ElementTypeName = typeName.Substring(0, typeName.Length - 2),
+                            SizeExpression = null
+                        };
+                        SetPos(arr, Start(shorthand));
+                        var elems = shorthand.expressionList();
+                        if (elems != null)
+                        {
+                            foreach (var e in elems.expression()) arr.Initializers.Add((Expression)Visit(e)!);
+                        }
+                        initializer = arr;
+                    }
+                }
 
                 var decl = new VarDeclaration
                 {

@@ -469,6 +469,18 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitVarDeclarator([NotNull] UcmdParser.VarDeclaratorContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.arrayInitializerShorthand"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterArrayInitializerShorthand([NotNull] UcmdParser.ArrayInitializerShorthandContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.arrayInitializerShorthand"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitArrayInitializerShorthand([NotNull] UcmdParser.ArrayInitializerShorthandContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.explicitTypeDeclaration"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>

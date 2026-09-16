@@ -1,0 +1,7 @@
+string[] files = { "a", "b" };
+int[] nums = { 1, 2, 3 };
+var total = nums[0] + nums[2];
+int[] empty = { };
+System.String[] dotted = { "x", "y" };
+int[] a = { 1 }, b = { 2, 3 };
+return a[0] + b[1] + total;

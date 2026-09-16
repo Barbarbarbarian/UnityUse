@@ -210,7 +210,11 @@ varDeclaration : declaredVarType varDeclarator (COMMA varDeclarator)* SEMI ;
 declaredVarType : builtinType (LBRACKET RBRACKET)? | VAR | dottedTypeWithSuffix ;
 dottedTypeWithSuffix : dottedIdentifier genericParamArgs? (LBRACKET RBRACKET)? ;
 varTypeKeyword : VAR | builtinType ;
-varDeclarator : IDENTIFIER (EQUAL expression)? ;
+// C# array initializer shorthand（2026-09 LLM-feedback 批次）：T[] x = { e1, e2 };
+// 仅当声明类型是数组形态时合法（AstBuilder 校验并给出定向报错——此前这种写法
+// 直接 "Unexpected token: '{'"，对定位毫无帮助）。'{' 不能起始任何表达式，无二义。
+varDeclarator : IDENTIFIER (EQUAL (arrayInitializerShorthand | expression))? ;
+arrayInitializerShorthand : LBRACE expressionList? RBRACE ;
 
 explicitTypeDeclaration : IDENTIFIER IDENTIFIER (EQUAL expression)? SEMI ;
 

@@ -398,6 +398,16 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitVarDeclarator([NotNull] UcmdParser.VarDeclaratorContext context);
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.arrayInitializerShorthand"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterArrayInitializerShorthand([NotNull] UcmdParser.ArrayInitializerShorthandContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.arrayInitializerShorthand"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitArrayInitializerShorthand([NotNull] UcmdParser.ArrayInitializerShorthandContext context);
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.explicitTypeDeclaration"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
