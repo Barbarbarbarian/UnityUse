@@ -31,6 +31,11 @@ namespace UnityUse.Test.Editor
         [TearDown]
         public void TearDown()
         {
+            // 本 fixture 的拖拽会触发 UIDragDrop 生成世界物体（UisSpawn_ 前缀），一并清理，
+            // 否则同名残留会被后续 fixture 的 GameObject.Find 命中（跨 fixture 污染）
+            foreach (var go in Object.FindObjectsOfType<GameObject>())
+                if (go.name.StartsWith("UisSpawn_"))
+                    Object.DestroyImmediate(go);
             Object.DestroyImmediate(_slot);
         }
 

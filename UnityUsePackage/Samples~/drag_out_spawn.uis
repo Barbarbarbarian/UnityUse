@@ -1,0 +1,4 @@
+// UIS 示例：拖出 UI → 世界生成（对 UisPlayground 演练场，Play 模式）
+// 把红色 SlotA 拖出主面板：出界瞬间在指针世界位置生成红色 Sphere 并跟随，
+// 松手后落位。随后 get_object "UisSpawn_SlotA_1" 可断言其存在与位置。
+drag @UisPlayground/MainPanel/SlotA -> 80,360 over 60f
