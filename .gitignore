@@ -16,6 +16,9 @@ UnityMcpServer/plugin-packs/
 # Unity Use CLI configuration
 .unityuse/
 
+# Local scratch area (headless results, temp .uis/.ucmd scripts)
+/Temp/
+
 # Published skill packages
 NovaUnityUseSkill/Publish/
 
