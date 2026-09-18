@@ -266,10 +266,6 @@ namespace UnityUse.ScriptExecutor
             if (value is bool b)
                 return b ? "true" : "false";
 
-            // 内置 Wrapper 类型（显示类名简称）
-            if (value.GetType().Namespace == "UnityUse.ScriptExecutor.Builtins")
-                return $"<{value.GetType().Name}>";
-
             var type = value.GetType();
 
             // Unity 类型特殊处理

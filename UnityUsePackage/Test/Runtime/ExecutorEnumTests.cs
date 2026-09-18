@@ -192,8 +192,9 @@ namespace UnityUse.Test
             // UnityEditor 程序集枚举的 GetField 在 Unity 反射下不命中 → 求值产出 SMR。
             // 修法：枚举类型统一走 Enum.Parse（member access 与 TryResolveStaticMemberValue 两处）。
             //
-            // 注意：不能用 PrimitiveType.Cube 做「纯枚举成员」用例——PrimitiveType 是注册的内置变量
-            // PrimitiveTypeWrapper，其 .Cube 故意返回 (int)PrimitiveType.Cube 给 CreatePrimitive 用。
+            // 注意：不能用 PrimitiveType.Cube 做「纯枚举成员」用例——它是 CoreTypeNames 里
+            // PrimitiveType -> UnityEngine.PrimitiveType 的真实枚举成员，路径与 Space 相同，
+            // 但历史上曾以 PrimitiveTypeWrapper（.Cube 返回 int）注册，覆盖不到纯枚举语义；
             // PrefabUnpackMode（UnityEditor）无法在本 Runtime 测试程序集里引用，故用 UnityEngine.Space 代表。
             var result = _testHelper.ExecuteScript("Space.World;");
             Assert.AreEqual(Space.World, result);
@@ -202,10 +203,9 @@ namespace UnityUse.Test
         [Test]
         public void Executor_Enum_UnityBuiltinEnum_AsStaticMethodArg()
         {
-            // Unity 内建枚举 + 静态方法参数，端到端复现用户场景。
-            // 注意 PrimitiveType 此处是内置包装器 PrimitiveTypeWrapper.Cube（返回 int），
-            // CreatePrimitive 的特殊处理器接收 int 并 ConvertToPrimitiveType——仍验证了「枚举风格成员作为
-            // 静态方法实参」的端到端链路。PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Complete,
+            // Unity 内建枚举 + 静态方法参数，端到端复现用户场景。PrimitiveType 经 CoreTypeNames
+            // 解析为真实枚举（PrimitiveTypeWrapper 与 CreatePrimitive 特殊处理器均已退役），
+            // 枚举实参走正常 binder 匹配。PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Complete,
             // InteractionMode.AutomatedAction) 由 Enum.Parse 修复，需在 Editor 手动验收。
             var result = _testHelper.ExecuteScript("GameObject.CreatePrimitive(PrimitiveType.Cube);");
             Assert.IsInstanceOf<GameObject>(result);
