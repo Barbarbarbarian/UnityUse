@@ -6,8 +6,10 @@
     Publish Nova Unity MCP project as distributable format, including CLI, MCP Server and Unity Package.
 
 .PARAMETER Version
-    Version number in X.Y.Z format (e.g. 1.0.0), optional.
-    Falls back to the version defined in Directory.Build.props if omitted.
+    Version number in X.Y.Z format (e.g. 1.0.0), optional — overrides ONLY the
+    output directory/zip naming. Assemblies and the Unity package always carry
+    the version from Directory.Build.props (single source of truth); prefer
+    bumping Directory.Build.props and omitting -Version.
 
 .PARAMETER Platform
     Target platform: win-x64, linux-x64, osx-x64, osx-arm64, all (default: win-x64)
@@ -28,13 +30,17 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# Version source priority: -Version parameter > Directory.Build.props
+# Version source of truth: Directory.Build.props. -Version only renames output.
+$buildProps = Join-Path $PSScriptRoot "Directory.Build.props"
+$PropsVersion = $null
+if (Test-Path $buildProps) {
+    $xml = [xml](Get-Content $buildProps)
+    $PropsVersion = $xml.Project.PropertyGroup.Version
+}
 if (-not $Version) {
-    $buildProps = Join-Path $PSScriptRoot "Directory.Build.props"
-    if (Test-Path $buildProps) {
-        $xml = [xml](Get-Content $buildProps)
-        $Version = $xml.Project.PropertyGroup.Version
-    }
+    $Version = $PropsVersion
+} elseif ($PropsVersion -and ($Version.TrimStart('v') -ne $PropsVersion)) {
+    Write-Warning "-Version '$Version' renames the output only; assemblies and the Unity package still carry Directory.Build.props version '$PropsVersion'. Bump Directory.Build.props instead."
 }
 
 # Validate version format (allow optional v prefix)
@@ -45,6 +51,10 @@ if ($verRegex.IsMatch($Version)) {
     Write-Error "Invalid version format: '$Version', expected X.Y.Z (e.g. 1.0.0) or vX.Y.Z. Provide -Version or define <Version> in Directory.Build.props."
     exit 1
 }
+
+# Keep UnityUsePackage/package.json's version field in sync with
+# Directory.Build.props (single source of truth) before the package is copied.
+& (Join-Path $PSScriptRoot "tools/sync-package-version.ps1")
 
 # Project root directory
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
