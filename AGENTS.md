@@ -106,6 +106,14 @@ Repo is hosted on GitHub (`Barbarbarbarian/NovaUnityUseSkillMcp`), so CI is GitH
   3. `t4-codegen` — regenerates `Ast/Generated/*.g.cs` from the .tt templates via `dotnet tool restore` + `dotnet t4` and fails on any drift; if this fails you edited a generated file or forgot to regenerate.
 - **`.github/workflows/unity-tests.yml`** — runs `tools/headless-tests/run-tests.ps1` on a **self-hosted Windows runner** (GitHub-hosted runners have no Unity/license), manual `workflow_dispatch` only so fork PRs can never execute on the self-hosted machine. `checkout` uses `clean:false` to preserve the HeadlessTestProject Library cache between runs.
 
+## Versioning
+
+`Directory.Build.props` (`<Version>`) is the single source of truth for the version number. MSBuild stamps it into all .NET assemblies and publish.ps1 names its output after it. The `version` field in `UnityUsePackage/package.json` is derived — never hand-edit it: after bumping the props run `pwsh tools/sync-package-version.ps1` (publish.ps1 does this automatically before copying the package) and commit both files together. The CI `version-sync` job fails on drift. Release = bump props → sync → `publish.ps1` (no `-Version` override) → commit → `git tag`.
+
+## Changelog
+
+Update CHANGELOG.md in the SAME commit as the code change, never deferred. Add a line to the open (topmost) section under Added / Changed / Fixed whenever a commit changes user-visible behavior: new or changed tools/commands/parameters, UCMD syntax, error messages or observable behavior (especially breaking changes), license, user-facing publish/CI changes. NO entries for internal refactors, doc syncs, or test-only changes. If one commit hides several visible changes behind a vague subject, write one line per change — commit subjects alone lose real content (proven by the 2026-09 backfill audit). On release: date the section and open a new empty one on top, as part of the Versioning ritual above. Released sections are frozen.
+
 ## Architecture
 
 ```
@@ -288,6 +296,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 ## Documentation
 
+- [Changelog](CHANGELOG.md) - Notable changes per version line (Keep a Changelog format; see the Changelog section above for the update rule)
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
 - [Tools](Docs/Tools.md) - Available MCP tools
 - [Script Language](Docs/ScriptLanguage.md) - Script syntax reference

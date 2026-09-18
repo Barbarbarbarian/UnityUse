@@ -1,0 +1,287 @@
+# Changelog
+
+All notable changes to NovaUnityUse are documented in this file. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+History before 0.2.0 was reconstructed from the git log (project started 2026-03-11).
+`v0.0.1-alpha` is the only git tag, so the dates on older sections mark the boundaries of
+each version line (Directory.Build.props bumps, kept in lockstep with package.json before
+it became a derived field), not official release dates.
+
+## [0.2.0] - UNRELEASED (version line since 2026-07-22)
+
+### Added
+
+**UCMD language / executor**
+
+- `try`/`catch`/`finally`/`throw` parse-accepted; `finally` has real semantics (runs on
+  normal completion, error, and control-flow pass-through), `catch` is degraded with
+  per-site warnings
+- `default(T)`, `nameof`, `is T` pattern, multi-variable declarations
+- Bitwise operators, user implicit/explicit conversions, numeric equality across mixed types
+- Hex integer literals (`0xFF`, int -> long -> ulong progression); unsuffixed decimal
+  literals typed as `double` (C# alignment); `char` literals; interpolated-string format
+  specifiers
+- Collection & object initializers on `new T(...) { ... }` and array initializer
+  shorthand `T[] x = { ... }`
+- `params` expansion, full truthiness in condition positions, typed arrays /
+  declarations / generic inference ("type fidelity" batch)
+- `getType` builtin, PropUtils serialized-name hints, dual-channel print
+  (LLM pitfalls 2-4)
+- LLM hints for C#-style function declarations and inactive-object `GameObject.Find`
+  pitfalls
+- Prefab override reporting on serialized writes to prefab instances
+
+**Tools & workflow**
+
+- `scan_test` / `run_tests` - NUnit test discovery and execution (EditMode)
+- `play_mode` and `click_ui` commands (CLI + MCP) for play-mode control and UI interaction
+- `profile_analyze` - read the Profiler buffer, worst-frame attribution, dump reports
+- TriggerRuleManager - condition/delay/frame rules, atomic actions, pollable markers
+- Prefab instance detection (nested / variant / overrides) in `get_object` and
+  `list_hierarchy`
+- Scene qualified addresses + `DontDestroyOnLoad` scene coverage
+- Domain-reload survival for async commands (`refresh_assets`, `run_tests`, ...) and log
+  capture
+- `--json` output contract on the CLI: single JSON document on stdout, typed errors with
+  exit codes, response truncation visibility
+- `unity_console_errors`: Unity console Error/Exception logs captured during
+  `execute_script` and surfaced in the response - Unity-side rejections (e.g.
+  SaveAsPrefabAsset refusing a prefab) are no longer invisible on script success
+- `get_logs --exclude <regex>` filter (Editor/Runtime/CLI/MCP)
+- Addon-reuse loop: `pair` returns the addon list, probabilistic reuse reminders in
+  command responses; new addons `create_game_object` (components + field setup),
+  `create_scriptable_object`, and "List Missing Scripts"
+- UIS input script system (P0-P2) + UI test playground (drag-out spawns a world object
+  that follows the pointer)
+- Executor/SteppableExecutor consistency harness (33-case corpus, zero divergence)
+- Headless batchmode test runner - one-command full regression, no GUI/editor needed
+
+**CI**
+
+- GitHub Actions: .NET build + CLI smoke test, UCMD corpus baseline gate, T4 codegen
+  consistency check, self-hosted Unity test job
+
+### Changed
+
+- Directory.Build.props is now the single source of truth for the version number;
+  `UnityUsePackage/package.json` is a derived field synced by publish.ps1 /
+  tools/sync-package-version.ps1, and CI fails on drift
+- Removed the legacy hand-written lexer/parser; the ANTLR frontend is now the sole
+  implementation (all consumers migrated)
+- Reflection capability split: reads allowed, property writes routed through
+  SerializedObject/PropUtils, `Invoke`/assembly reflection blocked
+- Actionable errors that steer agents away from reflection
+- `PrefabUtility.GetPrefabAssetType`/`GetPrefabInstanceStatus` return enums instead of
+  strings; unmatched static-API overloads raise "no overload matches" instead of silent
+  degradation
+- `Application.runInBackground` reported in ping/pair responses
+
+### Fixed
+
+- Static member assignment no longer silently no-ops
+- Game-view screenshot capture includes overlay UI
+- Editor-side auto-revival of the named-pipe service after failures/domain reloads
+- Function scopes isolated from the caller
+- Sandbox: consistent deny-list matching, main-thread freezing calls blocked with hints
+- `run_tests` refuses a dirty scene instead of hanging on Unity's save dialog
+- Enum parameters usable as method arguments
+- Negative `depth` treated as unlimited recursion
+- `get_logs --since` scoping via refresh marker logs
+- CLI: never silently switches to a different Unity instance; reload-window retry and
+  unresponsive-state hints; negative instance-id arguments parse correctly
+- Culture-invariant string operations across CLI/Core/Server/package
+- `log()` joins all arguments with spaces; CLI prints an explicit empty-output marker
+- CLI/MCP auto-retry once on transient pipe errors (domain-reload window)
+- `refresh_assets` works with the Editor window unfocused and completes imports before
+  returning
+- UCMD script failures emit `[UCMD]` console logs (visible to `get_logs`); public-member
+  assignment failures no longer silently swallowed
+- Static Unity API generics honor script `using` directives; previously-dropped overload
+  arguments passed through (`Instantiate` position/rotation/parent, `Destroy(obj, t)`, ...)
+- PropUtils: loud failure on null-to-inline-class assignment, element-wise collection
+  reads, argument-mismatch diagnostics with candidate signatures
+- Custom serializable structs assignable via reflection fallback (boxedValue rejects
+  them), with an undo snapshot taken before the write
+- Runtime server detaches from its parent before `DontDestroyOnLoad` - the service
+  survives scene changes in Players
+- `run_tests`/`scan_test` collect all failure kinds with messages/stacks and wait for
+  compilation to settle before starting
+
+## [0.1.0] - 2026-03-17 to 2026-07-22
+
+### Added
+
+**UCMD language / executor**
+
+- Explicit type declarations, fully qualified type names, `using` namespace directives
+- `as` casts and parenthesized cast expressions; chained assignment
+- Object literals; `new T[size]`; multiline array initializers
+- Generic instantiation incl. nested/multiple type arguments
+  (`new Dictionary<string, List<int>>()`); dotted generic type arguments
+- Null-conditional operators `?.`, `??`, `??=`
+- LINQ extension methods and general extension-method support
+- `foreach` with explicit type annotations; top-level function definitions
+- Implicit type aliases (`PropUtils`, `DebugUtils`, ...), `UnityEngine` default using,
+  LayerMask/RectTransform in the core type cache
+- Operator overloads via reflection (Vector types and friends)
+- Optional method parameters (defaults filled) and enum argument resolution
+- Qualified static member access (`Physics.gravity`); global-call fallback to
+  `UnityEngine.Object` statics (`Destroy`, `Instantiate`)
+- Type-checked explicit declarations (runtime validation; numeric widening and
+  subclass-to-base allowed)
+- Static members on generic classes (`Foo<T>.Member`); `using` short names as generic
+  type arguments
+- Type diagnostics builtins: `findType`, `canResolveType`, `listAssemblies`,
+  `listTypesInAssembly`; global-namespace types resolvable by short name
+- Read-only whitelist of `System.IO.File`/`Directory`, path-sandboxed to the project root
+  and Unity application-data directories
+- `parseJson` builtin and DebugUtils diagnostics functions
+- LLM hint checker for common error patterns; variable dump attached to runtime errors;
+  root-cause diagnosis and actionable fixes on type-resolution errors
+- Execution timing with slow-statement warnings
+
+**Tools**
+
+- `find_objects`: regex + type filtering, `path`/`instance_id` scoped search
+- `get_object`: `active_self` / component enabled status, auto-included serialized fields
+  for custom components, prefab assets (`scene_path` - renamed from `path`, breaking),
+  ScriptableObject assets (`.asset`)
+- `list_hierarchy`: `scripts_only` filter, `instance_id` parameter, prefab assets
+  (`asset_path`)
+- `find_references` (xref) tool
+- `get_logs`: regex message filter
+- `refresh_assets`: force compilation (auto-stops Play mode first)
+- Truncation flags on `find_objects`/`find_references` results
+- Property printer: iterates all serialized fields, layer names, resolved scene/asset
+  paths for object references, layout_source analysis, higher limits (50 props / 200 chars)
+- PropUtils reads/writes `Generic` and `ManagedReference` (`[SerializeReference]`)
+  serialized property types
+- ping/pair responses report Unity version, render pipeline, current scene, `is_playing`
+
+**Editor integration**
+
+- Hierarchy context menus (NovaUnityUse submenu): Copy Scene Path (+ InstanceID),
+  Copy Hierarchy (depth submenus), Copy Object Info
+- Control Panel execution limit settings UI
+- Script Debugger: step-into, run-to-cursor, VSCode DAP support
+- UcmdBehaviour - bind UCMD functions to MonoBehaviour lifecycle events
+- ScriptRunner API - run UCMD programmatically from C# (`DoFile`/`DoString`)
+- Script Debugger restores script and metadata across domain reloads, shows return values
+- Addon Browser; `find_assets` addon
+- IDE support: VSCode extension + JetBrains TextMate bundle for UCMD syntax highlighting
+- Unity 2021 compatibility (boxedValue fallback)
+
+**Runtime / transport**
+
+- Runtime Live Debug: built players accept commands (pipe listener)
+- TCP transport + UDP beacon discovery - connect to Unity Players over the LAN
+- Runtime implementations of `get_object`/`find_objects` (shared SceneSearch), `get_logs`
+  ring buffer with `log_file_path`, `capture_screenshot` via ScreenCapture
+- `IsRemote` detection (localhost vs remote TCP)
+- IL2CPP players: named-pipe server skipped, ANTLR parser default
+
+### Changed
+
+- License changed from MIT to Apache License 2.0
+- Stateless connection mode: every tool call auto-connects, no persistent connection
+- Expression statements strictly require a semicolon (previously optional)
+- CLI: interactive mode removed, parameter names aligned with MCP tools, `--help`
+  everywhere, command aliases, unrecognized arguments are an error
+- Parser frontend migrated to ANTLR4 (intentional relaxations, human/LLM-friendly parse
+  errors); debug toolchain migrated; executor tests run through the new frontend
+- AST nodes and visitor interfaces generated by T4 templates
+- `#nullable enable` across the package (~22 files, warnings cleared)
+- CLAUDE.md renamed to AGENTS.md
+- Publish pipeline: Linux/macOS `.tar.gz` packaging with executable permissions,
+  version read from Directory.Build.props
+
+### Fixed
+
+- Named-pipe stability: buffer limit + partial reads causing dropped connections, two
+  concurrent-call races ("pipe is ended"), domain-reload NRE, orphaned pipe handles,
+  proper command timeouts
+- Unity 2022+: `FindProperty` never returning null broke property lookup
+- `AmbiguousMatchException` on ambiguous property access
+- `get_logs` count filter returned the oldest N instead of the newest N
+- TMP text extraction never worked (dead conditional compilation) - switched to runtime
+  reflection
+- RuntimeThreadDispatcher main-thread race condition
+- CLI: paths with spaces, `depth` off-by-one, UTF-8 console output, `instance_id` shown
+  by default, stale configured pipe auto-reconnects
+- Linux pipe scanning (`CoreFxPipe_` prefix)
+- Protocol message limit raised 64 KB -> 256 KB, with a descriptive error on oversized
+  responses instead of null
+- Silent null propagation removed: errors thrown at the origin with source location; null
+  `gameObject`/`transform` produce actionable hints instead of downstream NREs
+- `number + string` concatenation in `+`; `.member < expr` no longer misparsed as a
+  generic method call
+- `llm_hints` hoisted to the top level of the execute_script result (returned even on
+  parse errors)
+- Runtime players set `Application.runInBackground = true` (prevents pipe timeouts when
+  the window loses focus)
+- `list_hierarchy` path queries include the target object itself
+- `PropUtils.SetProperty` handles array/`List<T>` serialized properties
+- Method-not-found errors include the actual argument types
+
+## [v0.0.1-alpha] - 2026-03-17
+
+Initial prototype (developed 2026-03-11 to 2026-03-17).
+
+### Added
+
+- MCP Server (.NET 8, stdio) talking to the Unity Editor over Named Pipes with a
+  length-prefixed JSON protocol and auto-discovery
+- Editor package with auto-start service: `list_hierarchy`, `get_object`, `find_objects`,
+  `get_logs`, `execute_script`
+- UCMD script executor core: variables, `while`/`for`/`if`, `break`/`continue`, compound
+  assignment, `++`/`--`, ternary, array literals, enums, `return`, variable scope
+  checking, string interpolation
+- Runtime errors carry MCP script line numbers and a filtered C# stack trace
+- Unified parse-error reporting via an `errors` array (multiple errors collected per run)
+- Static method calls on type keywords (`string.Format`, `int.Parse`) and Editor APIs
+  (`AssetDatabase`, `PrefabUtility`); generic method invocation (`GetComponent<T>()`)
+- Script Debugger window (validation, execution, single-stepping, parameter panel for
+  `@name`/`@param` metadata)
+- Addon system: parameterized `.ucmd` scripts with `@name`/`@param` metadata
+- UnityUseCore shared library + UnityUseCli (full command set, auto-connect, `--args`)
+- UnityUse CLI skill template and self-contained multi-platform publish scripts
+- PropUtils serialized-field access; SerializedObject-based property writes (Undo support)
+- `capture_screenshot` (Scene/Game view)
+- GameObject InstanceID identification
+- MCP documentation tools (workflow, script_ref)
+- Reflection member cache for faster execution
+- MIT License
+
+### Changed
+
+- `execute_script` accepts script file paths only: the inline `script` parameter was
+  removed (JSON-escaping issues), `script_path` is required, `delete_on_success` cleans
+  up temp scripts
+- Editor response serialization switched from `JsonUtility` to Newtonsoft.Json
+
+### Fixed
+
+- Same-name sibling path resolution
+- `Destroy`/`DestroyImmediate` behavior in Editor mode
+- `FindObjectOfType`/`FindObjectsOfType` reflection overload ambiguity
+- Pipe state cleanup after disconnect, enabling reconnect
+- Control panel communication log toggle not taking effect
+- Unity objects returned from scripts failed JSON serialization (circular references) -
+  `UnityObjectConverter` serializes them in summary form
+- Static method overload matching (ordered exact/assignable/convertible/default-arg
+  resolution)
+- `AddComponent` uses `Undo.AddComponent` in Edit mode; `==`/`!=`/truthiness respect Unity
+  fake-null
+- Undeclared variable usage throws with name and location instead of returning null
+- `list_hierarchy` nested-children population
+
+## Updating this file
+
+- When a commit changes user-visible behavior, add a line to the topmost (open) section
+  under Added / Changed / Fixed / Removed. Conventional-style commit subjects
+  (`feat`, `fix`, ...) make this a copy-edit.
+- On release: date the section, bump the version in `Directory.Build.props`, run
+  `tools/sync-package-version.ps1` (updates `UnityUsePackage/package.json`), commit both
+  together, `git tag` it, and open a new empty section on top.
+- Released sections are frozen; correct factual errors in place instead of rewriting.
