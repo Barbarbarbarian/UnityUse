@@ -96,6 +96,16 @@ dotnet run -- --dump-corpus > after.txt
 diff before.txt after.txt                  # every change must be intentional; unplanned accept/reject flips or AST diffs are regressions
 ```
 
+## Continuous Integration (GitHub Actions)
+
+Repo is hosted on GitHub (`Barbarbarbarian/NovaUnityUseSkillMcp`), so CI is GitHub Actions. Two workflows:
+
+- **`.github/workflows/ci.yml`** — runs on every push to master and every PR (GitHub-hosted ubuntu runners, no Unity needed):
+  1. `build` — `dotnet build mcp-unity.sln -c Release` + CLI smoke test (`help`)
+  2. `ucmd-parser` — grammar regression gate: dumps all `tools/UcmdHarness/corpus/**.ucmd` and diffs against the committed baseline `tools/UcmdHarness/corpus-baseline.txt`. After an INTENTIONAL grammar/AstBuilder change, refresh it (from `tools/UcmdHarness/`): `dotnet run -- --dump-corpus > corpus-baseline.txt`, then commit. Review the diff with the same scrutiny as the local dump-diff ritual; never hand-edit the baseline. (CI normalizes CR and path separators and sorts lines before diffing, so regenerating on Windows is fine.)
+  3. `t4-codegen` — regenerates `Ast/Generated/*.g.cs` from the .tt templates via `dotnet tool restore` + `dotnet t4` and fails on any drift; if this fails you edited a generated file or forgot to regenerate.
+- **`.github/workflows/unity-tests.yml`** — runs `tools/headless-tests/run-tests.ps1` on a **self-hosted Windows runner** (GitHub-hosted runners have no Unity/license), manual `workflow_dispatch` only so fork PRs can never execute on the self-hosted machine. `checkout` uses `clean:false` to preserve the HeadlessTestProject Library cache between runs.
+
 ## Architecture
 
 ```

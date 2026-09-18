@@ -1,0 +1,92 @@
+# Core CI — everything that runs on GitHub-hosted runners, no Unity needed.
+#
+#   build       .NET solution (MCP Server / Core / CLI) + CLI smoke test
+#   ucmd-parser UCMD grammar regression gate: corpus dump diffed against the
+#               committed baseline (tools/UcmdHarness/corpus-baseline.txt)
+#   t4-codegen  Ast/Generated/*.g.cs must be byte-identical to what the .tt
+#               templates produce (catches hand-edits and forgot-to-regenerate)
+#
+# Unity package tests are separate: .github/workflows/unity-tests.yml
+# (self-hosted Windows runner with Unity 2022.3, manual trigger only).
+
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build .NET solution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet restore mcp-unity.sln
+      - run: dotnet build mcp-unity.sln -c Release --no-restore
+      - name: CLI smoke test
+        run: dotnet run --project UnityUseCli -c Release --no-build -- help
+
+  ucmd-parser:
+    name: UCMD parser corpus baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      # UcmdHarness/NuGet.config pins the huaweicloud mirror for the local dev
+      # network; on GitHub runners restore straight from nuget.org instead.
+      - run: dotnet restore tools/UcmdHarness/UcmdHarness.csproj --source https://api.nuget.org/v3/index.json
+      - run: dotnet build tools/UcmdHarness/UcmdHarness.csproj -c Release --no-restore
+      - name: Dump corpus
+        run: |
+          cd tools/UcmdHarness
+          dotnet run --no-build -c Release -- --dump-corpus > corpus-dump-actual.txt
+      # DumpCorpus exits 0 even when scripts reject (negative/ corpus cases are
+      # EXPECTED to reject), so the real gate is this diff. Normalization:
+      #   tr  — strip CR, so a baseline regenerated on Windows (CRLF) still matches
+      #   sed — backslash -> slash, Windows dump paths use '\' while Linux uses '/'
+      #   sort — file enumeration order differs between NTFS and ext4
+      # To refresh the baseline after an INTENTIONAL grammar/AstBuilder change,
+      # from tools/UcmdHarness:  dotnet run -- --dump-corpus > corpus-baseline.txt
+      # then review the diff like the local dump-diff ritual. Never hand-edit it.
+      - name: Diff against committed baseline
+        run: |
+          normalize() { tr -d '\r' < "$1" | sed 's|\\|/|g' | LC_ALL=C sort; }
+          diff <(normalize tools/UcmdHarness/corpus-baseline.txt) \
+               <(normalize tools/UcmdHarness/corpus-dump-actual.txt)
+      - name: Upload actual dump (for baseline refresh review)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: corpus-dump-actual
+          path: tools/UcmdHarness/corpus-dump-actual.txt
+
+  t4-codegen:
+    name: T4 generated-code consistency
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet tool restore
+      - name: Regenerate AST boilerplate
+        run: |
+          cd UnityUsePackage/Runtime/ScriptExecutor
+          dotnet t4 -o Ast/Generated/Expressions.g.cs        Templates/Expressions.tt
+          dotnet t4 -o Ast/Generated/IExpressionVisitor.g.cs Templates/ExpressionVisitor.tt
+          dotnet t4 -o Ast/Generated/Statements.g.cs         Templates/Statements.tt
+          dotnet t4 -o Ast/Generated/IStatementVisitor.g.cs  Templates/StatementVisitor.tt
+      # Committed output is byte-exact LF no BOM (see AGENTS.md); t4 reproduces it
+      # on Linux, and checkout does not convert line endings on ubuntu runners.
+      - name: Verify no drift
+        run: git diff --exit-code -- UnityUsePackage/Runtime/ScriptExecutor/Ast/Generated

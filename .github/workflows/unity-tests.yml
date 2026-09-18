@@ -1,0 +1,41 @@
+# Unity package test suite (UnityMcp.Runtime.Tests + UnityMcp.Editor.Tests), headless.
+#
+# Runs exactly what runs locally: tools/headless-tests/run-tests.ps1 (Unity
+# batchmode + UnityUse.Test.Editor.AntlrTestRunner.RunHeadless). NOT suitable
+# for GitHub-hosted runners — they have neither Unity nor a license. Instead,
+# register a self-hosted runner once:
+#   repo Settings → Actions → Runners → New self-hosted runner (Windows)
+#   machine needs Unity 2022.3 LTS via Unity Hub (setup.ps1 discovers it)
+#   and a valid Unity license for batchmode use.
+#
+# Manual trigger (workflow_dispatch) only, on purpose: dispatch requires write
+# access to the repo, so fork PRs can never execute code on the self-hosted
+# machine. The first run creates + imports the host project (minutes); later
+# runs reuse the Library cache — checkout uses clean:false to preserve it.
+
+name: Unity package tests
+
+on:
+  workflow_dispatch:
+
+jobs:
+  headless-tests:
+    runs-on: [self-hosted, Windows]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # keep tools/HeadlessTestProject/Library cache and the package junction
+          clean: false
+      - name: Run headless package tests
+        shell: powershell
+        run: tools/headless-tests/run-tests.ps1
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-headless-results
+          path: |
+            Temp/headless-results.txt
+            Temp/headless-unity.log
+          if-no-files-found: ignore
+          retention-days: 14
