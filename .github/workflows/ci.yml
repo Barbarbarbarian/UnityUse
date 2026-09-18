@@ -23,7 +23,10 @@ concurrency:
 jobs:
   build:
     name: Build .NET solution
-    runs-on: ubuntu-latest
+    # UnityUseCli builds with a win-x64 RID (UnityUse.exe) — the CLI smoke test
+    # must launch it, so this job runs on Windows. The other two jobs stay on
+    # ubuntu (pure .NET / text processing).
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
