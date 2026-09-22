@@ -90,9 +90,15 @@ namespace UnityUse.Test.Editor
         {
             Assert.AreEqual(UnityEngine.InputSystem.Key.LeftCtrl, KeyMapper.Map("LeftControl"));
             Assert.AreEqual(UnityEngine.InputSystem.Key.Enter, KeyMapper.Map("Return"));
+            // 数字行枚举为 Digit1..Digit9 连续、Digit0 殿后（1.7.0 Keyboard.cs）——不能按 Digit0 起始连续偏移
             Assert.AreEqual(UnityEngine.InputSystem.Key.Digit1, KeyMapper.Map("Alpha1"));
+            Assert.AreEqual(UnityEngine.InputSystem.Key.Digit9, KeyMapper.Map("Alpha9"));
+            Assert.AreEqual(UnityEngine.InputSystem.Key.Digit0, KeyMapper.Map("Alpha0"));
             Assert.AreEqual(UnityEngine.InputSystem.Key.NumpadEnter, KeyMapper.Map("KeypadEnter"));
             Assert.AreEqual(UnityEngine.InputSystem.Key.W, KeyMapper.Map("w"));
+            // type 路径：数字字符映射（'5' → Digit5，无 Shift）
+            Assert.AreEqual(UnityEngine.InputSystem.Key.Digit5, KeyMapper.MapChar('5', out var needShift));
+            Assert.IsFalse(needShift);
             Assert.IsNull(KeyMapper.Map("NotAKey"));
         }
 

@@ -37,6 +37,10 @@ it became a derived field), not official release dates.
 - `scan_test` / `run_tests` - NUnit test discovery and execution (EditMode)
 - `play_mode` and `click_ui` commands (CLI + MCP) for play-mode control and UI interaction
 - `profile_analyze` - read the Profiler buffer, worst-frame attribution, dump reports
+- Profiler<->log frame-level linkage: log entries carry the Profiler frame index
+  (`frame` field, Editor, only while recording) and `profile_analyze` worst frames
+  embed `frame_logs` - the logs emitted during that exact frame (joined by frame
+  number, not wall-clock)
 - TriggerRuleManager - condition/delay/frame rules, atomic actions, pollable markers
 - Prefab instance detection (nested / variant / overrides) in `get_object` and
   `list_hierarchy`
@@ -79,6 +83,12 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- UIS injected backend: `type` verb mapped digit characters to wrong keys
+  (Input System's `Key` enum runs Digit1..Digit9 consecutively with Digit0 last,
+  so "Digit0 + n" arithmetic put '1'..'9' on incorrect keys)
+- UIS injected backend: mouse button masks were built from the zero-based
+  `MouseButton` enum, so left clicks pressed nothing and right/middle were
+  shifted one position (surfaced by headless runs without real input devices)
 - Static member assignment no longer silently no-ops
 - Game-view screenshot capture includes overlay UI
 - Editor-side auto-revival of the named-pipe service after failures/domain reloads

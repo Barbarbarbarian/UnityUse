@@ -59,7 +59,7 @@ namespace UnityUse.InputScript.Injection
             if (!ok) return UisResult.Fail(failMsg!);
 
             _pos = pos;
-            _heldButtons |= ButtonOf(button);
+            _heldButtons |= ButtonMaskOf(button);
             WriteMouse();
             EventsDispatched++;
             return UisResult.Ok(warning, raycastTop);
@@ -71,7 +71,7 @@ namespace UnityUse.InputScript.Injection
             if (!ok) return UisResult.Fail(failMsg!);
 
             _pos = pos;
-            _heldButtons &= ~ButtonOf(button);
+            _heldButtons &= ~ButtonMaskOf(button);
             WriteMouse();
             EventsDispatched++;
             return UisResult.Ok(warning, raycastTop);
@@ -149,17 +149,18 @@ namespace UnityUse.InputScript.Injection
             return UisPointerValidator.Prepare(target, ped);
         }
 
-        private static MouseButton ButtonOf(int button) => button switch
-        {
-            1 => MouseButton.Right,
-            2 => MouseButton.Middle,
-            _ => MouseButton.Left
-        };
+        /// <summary>
+        /// 按钮序号（0=左/1=右/2=中）→ MouseState.buttons 位掩码。
+        /// MouseButton 枚举是 0 基的序号而非位掩码（1.7.0 Mouse.cs:126，leftButton 的
+        /// bit=(int)MouseButton.Left=0）——直接把枚举值当掩码会让左键变成"无按键"、
+        /// 右/中各错一位（batchmode 无真实鼠标输入兜底，bug 因此在无头测试暴露）。
+        /// </summary>
+        private static MouseButton ButtonMaskOf(int button) => (MouseButton)(1 << button);
 
         private void WriteMouse()
         {
             if (_mouse == null || !_mouse.added) return;
-            // MouseState.buttons 是 ushort 位掩码；MouseButton 枚举值即位布局（Left=1/Right=2/Middle=4）
+            // MouseState.buttons 是 ushort 位掩码，位序即 MouseButton 枚举序（bit0=左/bit1=右/bit2=中）
             InputState.Change(_mouse, new MouseState
             {
                 position = _pos,
@@ -203,14 +204,23 @@ namespace UnityUse.InputScript.Injection
             ["Esc"] = Key.Escape,
         };
 
+        /// <summary>
+        /// 数字 n（0-9）→ 主键盘数字行的 Key。注意 Input System 枚举顺序为
+        /// Digit1..Digit9 连续、Digit0 殿后（1.7.0 Keyboard.cs:449-494，紧邻 LeftShift），
+        /// 不能按 "Digit0 + n" 连续算——那会把 1..9 全部映射到 Digit0 之后的键
+        /// （Alpha1 实际落在 LeftShift 上）。
+        /// </summary>
+        private static Key DigitKeyOf(int digit) =>
+            digit == 0 ? Key.Digit0 : Key.Digit1 + (digit - 1);
+
         public static Key? Map(string name)
         {
             if (string.IsNullOrEmpty(name)) return null;
             if (Differences.TryGetValue(name, out var mapped)) return mapped;
 
-            // Alpha0-9 → Digit0-9；Keypad0-9 → Numpad0-9
+            // Alpha0-9 → 主键盘数字行；Keypad0-9 → Numpad0-9（Numpad0..9 连续，可直接偏移）
             if (name.StartsWith("Alpha", StringComparison.Ordinal) && name.Length == 6 && char.IsDigit(name[5]))
-                return Key.Digit0 + (name[5] - '0');
+                return DigitKeyOf(name[5] - '0');
             if (name.StartsWith("Keypad", StringComparison.Ordinal) && name.Length == 7 && char.IsDigit(name[6]))
                 return Key.Numpad0 + (name[6] - '0');
 
@@ -219,7 +229,7 @@ namespace UnityUse.InputScript.Injection
             {
                 var c = char.ToLowerInvariant(name[0]);
                 if (c >= 'a' && c <= 'z') return Key.A + (c - 'a');
-                if (c >= '0' && c <= '9') return Key.Digit0 + (c - '0');
+                if (c >= '0' && c <= '9') return DigitKeyOf(c - '0');
                 if (c == ' ') return Key.Space;
             }
 
@@ -234,7 +244,7 @@ namespace UnityUse.InputScript.Injection
             needShift = false;
             if (c >= 'a' && c <= 'z') return Key.A + (c - 'a');
             if (c >= 'A' && c <= 'Z') { needShift = true; return Key.A + (char.ToLowerInvariant(c) - 'a'); }
-            if (c >= '0' && c <= '9') return Key.Digit0 + (c - '0');
+            if (c >= '0' && c <= '9') return DigitKeyOf(c - '0');
             return c switch
             {
                 ' ' => Key.Space,
