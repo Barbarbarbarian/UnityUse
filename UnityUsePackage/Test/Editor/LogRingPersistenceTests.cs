@@ -72,6 +72,32 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
+        public void FrameField_RoundTripsThroughRing_AndOldLinesReadAsNull()
+        {
+            // 新条目带帧号：落盘回读保帧号
+            var withFrame = MakeEntry("framed");
+            withFrame.frame = 41297;
+            var withoutFrame = MakeEntry("frameless");
+            LogRingPersistence.Append(withFrame);
+            LogRingPersistence.Append(withoutFrame);
+            LogRingPersistence.Flush();
+
+            var loaded = LogRingPersistence.LoadTail(10)
+                .Where(e => e.message.Contains(_tag)).ToList();
+            Assert.AreEqual(41297, loaded.First(e => e.message.EndsWith("framed")).frame);
+            Assert.IsNull(loaded.First(e => e.message.EndsWith("frameless")).frame);
+
+            // 旧格式行（无 frame 字段）回读为 null——向后兼容
+            File.AppendAllText(RingPath,
+                "{\"timestamp\":\"2026-01-01T00:00:00\",\"level\":\"Log\",\"message\":\"" + _tag + ":legacy\"}\n");
+            var afterLegacy = LogRingPersistence.LoadTail(10)
+                .Where(e => e.message.Contains(_tag)).ToList();
+            var legacy = afterLegacy.First(e => e.message.EndsWith("legacy"));
+            Assert.IsNull(legacy.frame);
+            Assert.AreEqual("Log", legacy.level);
+        }
+
+        [Test]
         public void LoadTail_MissingFile_ReturnsEmpty()
         {
             var loaded = LogRingPersistence.LoadTail(10);

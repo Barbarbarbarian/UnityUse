@@ -119,6 +119,22 @@ namespace UnityUse.Editor.Utils
                     AppendFlatList(sb, f.render_markers);
                 }
 
+                if (f.frame_logs.Count > 0 || f.frame_logs_total > 0)
+                {
+                    sb.AppendLine($"■ 该帧日志（预览 {f.frame_logs.Count} / 共 {f.frame_logs_total} 条；按 LogEntry.frame 精确 join）");
+                    foreach (var log in f.frame_logs)
+                    {
+                        sb.AppendLine($"  [{log.level}] {log.message}");
+                        if (!string.IsNullOrEmpty(log.stack_trace))
+                        {
+                            var firstLine = log.stack_trace.Split('\n').FirstOrDefault(l => l.Trim().Length > 0);
+                            if (firstLine != null) sb.AppendLine($"      at {firstLine.Trim()}");
+                        }
+                    }
+                    if (f.frame_logs_total > f.frame_logs.Count)
+                        sb.AppendLine($"  ...（其余 {f.frame_logs_total - f.frame_logs.Count} 条见 get_logs）");
+                }
+
                 sb.AppendLine("■ 最热路径（沿最重子级下钻；total 含子级）");
                 foreach (var p in f.hot_path)
                     sb.AppendLine(

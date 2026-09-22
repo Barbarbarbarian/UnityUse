@@ -189,6 +189,22 @@ Examples:
                             Console.WriteLine($"  (render thread not found; probed: {note})");
                     }
 
+                    if (frame.TryGetProperty("frame_logs", out var frameLogs) &&
+                        frameLogs.ValueKind == JsonValueKind.Array &&
+                        (frameLogs.GetArrayLength() > 0 || GetIntProperty(frame, "frame_logs_total") > 0))
+                    {
+                        var total = GetIntProperty(frame, "frame_logs_total");
+                        Console.WriteLine($"Frame logs ({frameLogs.GetArrayLength()}/{total}):");
+                        foreach (var log in frameLogs.EnumerateArray())
+                        {
+                            var level = GetStringProperty(log, "level") ?? "?";
+                            var msg = GetStringProperty(log, "message") ?? "";
+                            Console.WriteLine($"  [{level}] {msg}");
+                        }
+                        if (total > frameLogs.GetArrayLength())
+                            Console.WriteLine($"  ...({total - frameLogs.GetArrayLength()} more — see get_logs)");
+                    }
+
                     if (frame.TryGetProperty("hot_path", out var hotPath) &&
                         hotPath.ValueKind == JsonValueKind.Array)
                     {

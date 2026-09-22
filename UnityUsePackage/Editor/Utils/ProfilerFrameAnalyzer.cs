@@ -112,6 +112,12 @@ namespace UnityUse.Editor.Utils
         public List<MarkerStat> render_markers = new();
         public string? render_thread_note;
 
+        /// <summary>该帧吐出的日志（按 LogEntry.frame == frame_index 精确 join，非时钟估算）。
+        /// 预览上限见 FrameLogsLimit；frame_logs_total 为该帧全部条数（截断可由差值判断）。
+        /// 日志环只有 1000 条——久远帧的日志可能已被滚掉（total=0 属正常）。</summary>
+        public List<UnityUse.Editor.Commands.LogCommands.LogEntry> frame_logs = new();
+        public int frame_logs_total;
+
         /// <summary>全量聚合表（按 total 降序）——dump 专属，不进管道 JSON。</summary>
         [JsonIgnore]
         public List<MarkerStat> all_markers = new();
@@ -136,9 +142,27 @@ namespace UnityUse.Editor.Utils
         /// <summary>全在阈值下（极快的帧）时的兜底榜长度。</summary>
         public const int FallbackTopN = 3;
 
-        /// <summary>选取窗口内主线程耗时最高的 K 帧（ms 降序，帧号升序破平）。</summary>
-        public static List<FrameBrief> SelectWorstFrames(List<FrameBrief> frames, int top)
+        /// <summary>frame_logs 预览上限（全量走日志缓冲/get_logs）。</summary>
+        public const int FrameLogsLimit = 15;
+
+        /// <summary>
+        /// 帧级日志 join（纯函数，可单测）：按 LogEntry.frame == frameIndex 精确匹配，
+        /// 保持存储顺序，total 返回该帧全部条数（预览截断可由 total 与条数差判断）。
+        /// </summary>
+        public static List<UnityUse.Editor.Commands.LogCommands.LogEntry> SelectFrameLogs(
+            List<UnityUse.Editor.Commands.LogCommands.LogEntry> source, int frameIndex, int limit, out int total)
         {
+            var matched = new List<UnityUse.Editor.Commands.LogCommands.LogEntry>();
+            foreach (var e in source)
+            {
+                if (e.frame == frameIndex) matched.Add(e);
+            }
+            total = matched.Count;
+            return matched.Take(Math.Max(1, limit)).ToList();
+        }
+
+        /// <summary>选取窗口内主线程耗时最高的 K 帧（ms 降序，帧号升序破平）。</summary>
+        public static List<FrameBrief> SelectWorstFrames(List<FrameBrief> frames, int top)        {
             if (frames.Count == 0) return new List<FrameBrief>();
             return frames
                 .OrderByDescending(f => f.ms)

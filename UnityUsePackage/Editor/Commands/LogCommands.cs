@@ -154,14 +154,31 @@ namespace UnityUse.Editor.Commands {
 		}
 
 		/// <summary>
+		/// 缓冲区快照（lock 内复制）。供 profiler 帧级 join（frame_logs）用，不改 GetLogs 语义。
+		/// </summary>
+		public static List<LogEntry> SnapshotEntries() {
+			lock (_lock) {
+				return new List<LogEntry>(_logHistory);
+			}
+		}
+
+		/// <summary>
 		/// 日志回调
 		/// </summary>
 		private static void OnLogMessageReceived(string condition, string stackTrace, LogType type) {
+			// 注 Profiler 帧号（录制中才有值；与 profile_analyze 的 frame_index 同域，用于帧级 join）。
+			// 放 lock 外：ProfilerDriver 读取不触碰日志状态，避免无谓持锁
+			int? frame = null;
+			if (UnityUse.Editor.Utils.ProfilerDriverAdapter.TryGetCurrentFrameIndex(out var f)) {
+				frame = f;
+			}
+
 			lock (_lock) {
 				var entry = new LogEntry {
 					timestamp = DateTime.Now.ToString("o"),
 					level = type.ToString(),
-					message = condition
+					message = condition,
+					frame = frame
 				};
 
 				// Error 和 Exception 级别加入 StackTrace
@@ -212,6 +229,10 @@ namespace UnityUse.Editor.Commands {
 			public string level = null!;
 			public string message = null!;
 			public string? stack_trace;
+
+			/// <summary>所属 Profiler 帧号（与 profile_analyze 的 frame_index 同域）。
+			/// 仅录制期间打的日志有值；未录制 / 旧环数据为 null。Editor only。</summary>
+			public int? frame;
 		}
 
 		#endregion

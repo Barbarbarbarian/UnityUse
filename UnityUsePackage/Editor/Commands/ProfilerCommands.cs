@@ -150,7 +150,9 @@ namespace UnityUse.Editor.Commands
                 window = ProfilerFrameAnalyzer.ComputeWindowStats(briefs)
             };
 
-            // 第二步：只对最差 K 帧走树出详情（单帧读失败跳过，不拖垮整个结果）
+            // 第二步：只对最差 K 帧走树出详情（单帧读失败跳过，不拖垮整个结果）。
+            // 日志快照取一次循环外复用（帧级 join 按 LogEntry.frame 精确匹配）
+            var logSnapshot = LogCommands.SnapshotEntries();
             foreach (var brief in ProfilerFrameAnalyzer.SelectWorstFrames(briefs, top))
             {
                 HierarchyFrameDataView view;
@@ -169,6 +171,9 @@ namespace UnityUse.Editor.Commands
                     var detail = ProfilerFrameAnalyzer.AnalyzeFrame(record, WireFlatTopN);
                     detail.neighbor_frames = ProfilerFrameAnalyzer.BuildNeighbors(briefs, brief.frame_index);
                     ReadRenderThread(brief.frame_index, detail);
+                    detail.frame_logs = ProfilerFrameAnalyzer.SelectFrameLogs(
+                        logSnapshot, brief.frame_index, ProfilerFrameAnalyzer.FrameLogsLimit, out var frameLogsTotal);
+                    detail.frame_logs_total = frameLogsTotal;
                     result.worst_frames.Add(detail);
                 }
             }

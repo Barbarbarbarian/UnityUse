@@ -294,6 +294,75 @@ namespace UnityUse.Test.Editor
             var top2 = ProfilerFrameAnalyzer.AggregateTopSelf(root, 2);
             Assert.AreEqual(2, top2.Count);
         }
+
+        [Test]
+        public void SelectFrameLogs_FiltersByFrame_PreservesOrder_Truncates()
+        {
+            LogCommands.LogEntry E(string msg, int? frame) =>
+                new() { timestamp = "t", level = "Log", message = msg, frame = frame };
+
+            var source = new List<LogCommands.LogEntry>
+            {
+                E("a", 100), E("b", null), E("c", 101), E("d", 100), E("e", 100), E("f", null), E("g", 100)
+            };
+
+            // 精确按帧过滤、保持存储顺序
+            var logs = ProfilerFrameAnalyzer.SelectFrameLogs(source, 100, 15, out var total);
+            Assert.AreEqual(4, total);
+            Assert.AreEqual(new[] { "a", "d", "e", "g" }, logs.Select(l => l.message).ToArray());
+
+            // limit 截断：预览 2 条但 total 仍是全量 4
+            var capped = ProfilerFrameAnalyzer.SelectFrameLogs(source, 100, 2, out var totalCapped);
+            Assert.AreEqual(2, capped.Count);
+            Assert.AreEqual(4, totalCapped);
+
+            // 无匹配帧：total=0、空列表（久远帧日志被滚出环的正常形态）
+            var none = ProfilerFrameAnalyzer.SelectFrameLogs(source, 999, 15, out var totalNone);
+            Assert.AreEqual(0, totalNone);
+            Assert.AreEqual(0, none.Count);
+        }
+
+        [Test]
+        public void DumpRender_FrameLogsSection_WithPreviewAndTruncationNote()
+        {
+            var detail = new FrameDetail
+            {
+                frame_index = 41297,
+                total_ms = 87.3,
+                gpu_ms = 0,
+                frame_logs_total = 91
+            };
+            for (var i = 0; i < 3; i++)
+            {
+                detail.frame_logs.Add(new LogCommands.LogEntry
+                {
+                    timestamp = "t", level = "Warning",
+                    message = $"TMP warning #{i} (missing glyph)"
+                });
+            }
+            var errEntry = new LogCommands.LogEntry
+            {
+                timestamp = "t", level = "Error",
+                message = "boom",
+                stack_trace = "at Foo.Bar() in Assets/X.cs:line 1"
+            };
+            detail.frame_logs.Add(errEntry);
+
+            var result = new ProfileAnalyzeResult
+            {
+                success = true,
+                worst_frames = new List<FrameDetail> { detail }
+            };
+
+            var text = ProfileDumpWriter.RenderReport(result);
+
+            StringAssert.Contains("■ 该帧日志（预览 4 / 共 91 条", text);
+            StringAssert.Contains("TMP warning #1 (missing glyph)", text);
+            // Error 条目带 stack trace 首行
+            StringAssert.Contains("at Foo.Bar() in Assets/X.cs:line 1", text);
+            // 截断提示
+            StringAssert.Contains("其余 87 条", text);
+        }
     }
 
     /// <summary>

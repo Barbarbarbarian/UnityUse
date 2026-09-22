@@ -615,7 +615,8 @@ capture_screenshot(view: "game", output_path: "./Screenshots/game.png")
       "timestamp": "2024-01-15T10:30:00Z",
       "level": "warning",
       "message": "Material uses unsupported shader",
-      "stack_trace": "at UnityEngine.Material..."
+      "stack_trace": "at UnityEngine.Material...",
+      "frame": 41297
     }
   ],
   "count": 1,
@@ -626,6 +627,8 @@ capture_screenshot(view: "game", output_path: "./Screenshots/game.png")
 ```
 
 > **注意**：Error 和 Exception 级别的日志会包含 `stack_trace` 字段。
+>
+> **`frame` 字段（Editor）**：日志所属的 Profiler 帧号（与 `profile_analyze` 的 `frame_index` 同域）。**仅录制期间且帧在流动时打的日志有值**（play 模式，或 edit 模式开了 `profileEditor` 的编辑器帧）——未录制、edit 模式仅开 Record 而无帧推进（此时帧号冻结，注帧会把日志堆到陈旧帧号上，已按不注处理）、旧数据均为 null。两个已知边界：①**每个录制会话的第一帧（frame 0）里的日志无法注帧**（首帧完成前 `lastFrameIndex` 尚为 -1，启动日志会缺帧号——属引导期特例）；②注帧以日志回调时刻的 `lastFrameIndex` 为准，与日志实际所在帧可能存在 ±1 帧的系统偏差（Profiler 帧边界语义所致，一帧 ≈ 16ms，对归因影响有限）。配合 `profile_analyze` 的 `frame_logs` 形成 profiler↔log 帧级联动：卡顿帧自动带出它吐的日志预览，日志反查也知道落在哪一帧。
 
 **截断字段**：
 
@@ -855,6 +858,7 @@ get_logs(since: "<timestamp>", filter: "run_tests finished")
 - `worst_frames[].user_markers`：用户程序集热点小榜（过滤 Unity/系统程序集后 top 5，按 total 降序）——用户代码 self 往往很小排不进平铺榜，但这里直接回答"我的哪些函数参与了这个帧"
 - `worst_frames[].wait_ms` / `wait_pct_of_frame` / `wait_dominant`：呈现等待（WaitForPresent/Semaphore 族）占比；`wait_dominant=true` 的正确读法见下方规则 2
 - `worst_frames[].render_thread_available` / `render_thread_ms` / `render_markers`：渲染线程侧读——主线程在 WaitForPresent 时，渲染线程才是真正干活的一方（纹理上传等）；`render_markers` 为该线程 self 榜 top 10（`Gfx.UploadTexture` 之类会在这里现形），线程枚举不可用时 `available=false`
+- `worst_frames[].frame_logs` / `frame_logs_total`：**该帧吐出的日志**（与 log 联动）——按 `LogEntry.frame == frame_index` 帧号精确 join（非时钟估算）；`frame_logs` 为预览 top 15（Error/Exception 带 stack_trace），`frame_logs_total` 为该帧全部条数。日志环只有 1000 条，久远帧的日志可能已被滚掉（`total=0` 属正常而非无日志）；全量查看走 `get_logs`（条目自带 `frame` 字段）
 - `worst_frames[].neighbor_frames`：该帧 ±5 帧的时间序列——单帧尖刺还是持续抬升、恢复用了几帧，一眼可见
 - `truncated`：扫描提前停止（超过 ~500ms 预算或缓冲滚动），数据是部分窗口
 - `dump_path` / `dump_error`：仅当传了 `dump_path` 参数时出现；dump 报告比 JSON 更全（平铺榜 top 50 + 全量 marker 聚合表，`marker|calls|total_ms|self_ms|gc` 管道分隔），是 agent 的深读数据源——建议 grep/分段定位而非全文载入（全量表可达数千行）

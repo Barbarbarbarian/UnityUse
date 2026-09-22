@@ -25,6 +25,31 @@ namespace UnityUse.Editor.Utils
             }
         }
 
+        /// <summary>
+        /// 当前正在采集的帧号（日志注帧用）。必须 enabled 且 lastFrameIndex 有效才返回 true——
+        /// 停止录制后 lastFrameIndex 会残留旧值，直接读会污染之后的日志帧号。
+        /// 另一污染源：edit 模式下仅开 enabled 不产帧（无 profileEditor 时一帧不录），
+        /// lastFrameIndex 冻结在旧值——后续日志会全部堆到陈旧帧号上，故要求帧在流动
+        /// （play 模式，或 profileEditor 开启的编辑器帧）。
+        /// </summary>
+        public static bool TryGetCurrentFrameIndex(out int frame)
+        {
+            frame = -1;
+            try
+            {
+                if (!ProfilerDriver.enabled) return false;
+                var last = ProfilerDriver.lastFrameIndex;
+                if (last < 0) return false;
+                if (!UnityEditor.EditorApplication.isPlaying && !ProfilerDriver.profileEditor) return false;
+                frame = last;
+                return true;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         /// <summary>缓冲内可读帧区间（含端点）。无数据 / API 不可用返回 false。</summary>
         public static bool TryGetBufferRange(out int firstFrame, out int lastFrame)
         {
