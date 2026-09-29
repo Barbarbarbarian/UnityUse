@@ -17,7 +17,6 @@ namespace UnityUse.InputScript.Editor
     {
         private static readonly Color RecColor = new(0.92f, 0.25f, 0.25f);
         private static readonly Color PauseColor = new(0.9f, 0.7f, 0.2f);
-        private bool _startAfterPlay;
         private Vector2 _feedScroll;
 
         [MenuItem("Tools/NovaUnityUse/Input Recorder")]
@@ -45,49 +44,25 @@ namespace UnityUse.InputScript.Editor
         private static void StartRecordingOrAfterPlay()
         {
             var err = UisRecorder.Instance.Start(UisRecorderSettings.ToGeneralization());
-            if (err != null)
+            if (err == null) return;
+
+            if (!Application.isPlaying && err.Contains("requires play mode"))
             {
-                if (!Application.isPlaying)
-                {
-                    // 组合宏：进 Play 后由 playModeStateChanged 延迟启动
-                    var w = GetWindow<InputRecorderWindow>(false, "Input Recorder", false);
-                    w._startAfterPlay = true;
-                    EditorApplication.isPlaying = true;
-                }
-                else Debug.LogWarning($"[Recorder] {err}");
+                // 组合宏：意图走 SessionState（实例字段不跨域重载），进 Play 后由常驻宿主延迟启动
+                SessionState.SetBool(UisEditorHost.PendingPlayStartKey, true);
+                EditorApplication.isPlaying = true;
             }
+            else Debug.LogWarning($"[Recorder] {err}");   // 其余失败（如无 Input System）已进面板 HelpBox
         }
 
         private void OnEnable()
         {
-            EditorApplication.playModeStateChanged += OnPlayModeChanged;
             EditorApplication.update += OnEditorUpdate;
         }
 
         private void OnDisable()
         {
-            EditorApplication.playModeStateChanged -= OnPlayModeChanged;
             EditorApplication.update -= OnEditorUpdate;
-        }
-
-        private static void OnPlayModeChanged(PlayModeStateChange change)
-        {
-            // 组合宏的延迟启动 + 退出 Play 自动收尾（热键/命令入口发起的录制同样被兜底）
-            if (change == PlayModeStateChange.EnteredPlayMode)
-            {
-                var w = HasOpenInstances<InputRecorderWindow>()
-                    ? GetWindow<InputRecorderWindow>(false, "Input Recorder", false) : null;
-                if (w != null && w._startAfterPlay)
-                {
-                    w._startAfterPlay = false;
-                    var err = UisRecorder.Instance.Start(UisRecorderSettings.ToGeneralization());
-                    if (err != null) Debug.LogWarning($"[Recorder] {err}");
-                }
-            }
-            else if (change == PlayModeStateChange.ExitingPlayMode)
-            {
-                UisRecorder.Instance.NotifyExitingPlay();
-            }
         }
 
         private static void AfterStopAction(string path)
@@ -128,6 +103,8 @@ namespace UnityUse.InputScript.Editor
             else
             {
                 EditorGUILayout.LabelField("○ IDLE", style);
+                if (UisRecorder.Instance.LastError is { Length: > 0 } lastErr)
+                    EditorGUILayout.HelpBox(lastErr, MessageType.Warning);
             }
 
             EditorGUILayout.Space(6);

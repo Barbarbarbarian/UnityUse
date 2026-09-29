@@ -21,6 +21,7 @@ namespace UnityUse.InputScript.Editor
         private const string KindInputScript = "input_script";
         private const string MarkerName = "input_script finished";
         private const string WasRunningKey = "UnityUse.UIS.WasRunning";
+        internal const string PendingPlayStartKey = "UnityUse.InputRecorder.PendingPlayStart";
         private const string LastPathKey = "UnityUse.UIS.LastPath";
 
         private static bool _wePaused;
@@ -78,6 +79,23 @@ namespace UnityUse.InputScript.Editor
             UisEditorHooks.GetDefaultBackend = () => UisRecorderSettings.DefaultBackend;
             UisEditorHooks.GetMaxDurationSec = () => InputScriptSettings.MaxDurationSec;
             UisEditorHooks.GetMaxEvents = () => InputScriptSettings.MaxEvents;
+
+            // 录制器的 Play 联动（常驻宿主——面板关闭时延迟启动与退出自动保存仍生效；
+            // 面板实例字段不跨域重载，意图走 SessionState）
+            EditorApplication.playModeStateChanged += change =>
+            {
+                if (change == PlayModeStateChange.EnteredPlayMode
+                    && SessionState.GetBool(PendingPlayStartKey, false))
+                {
+                    SessionState.EraseBool(PendingPlayStartKey);
+                    var err = UisRecorder.Instance.Start(UisRecorderSettings.ToGeneralization());
+                    if (err != null) Debug.LogWarning($"[Recorder] {err}");
+                }
+                else if (change == PlayModeStateChange.ExitingPlayMode)
+                {
+                    UisRecorder.Instance.NotifyExitingPlay();
+                }
+            };
 
             // 热键组合过滤同步：读 ShortcutManager 实际绑定（用户改键后过滤跟随）
             SyncHotkeyFilter();

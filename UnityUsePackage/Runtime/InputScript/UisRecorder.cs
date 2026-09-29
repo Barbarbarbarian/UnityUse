@@ -26,6 +26,9 @@ namespace UnityUse.InputScript
         /// <summary>最近一次完成（保存/丢弃）的输出路径（面板 Reveal 用）。</summary>
         public string? LastOutputPath { get; private set; }
 
+        /// <summary>最近一次动作的失败原因（面板 idle 态显示——能力错误等不再只进 console）。</summary>
+        public string? LastError { get; private set; }
+
         private readonly Stopwatch _clock = new();
         private double _pausedAtMs;
         private GameObject? _captureHost;
@@ -53,12 +56,13 @@ namespace UnityUse.InputScript
         /// <summary>开始录制（仅 Play 模式；Input System 捕获组件经反射创建）。</summary>
         public string? Start(UisGeneralizationSettings settings)
         {
-            if (IsActive) return "recorder is already active";
+            string? Fail(string msg) { LastError = msg; return msg; }
+            if (IsActive) return Fail("recorder is already active");
             if (!Application.isPlaying)
-                return "recording requires play mode (game input pipeline is inactive in edit mode)";
+                return Fail("recording requires play mode (game input pipeline is inactive in edit mode)");
             if (Type.GetType(CaptureTypeName) == null)
-                return "recording requires the Input System package (com.unity.inputsystem) — " +
-                       "the capture assembly is not compiled in this project";
+                return Fail("recording requires the Input System package (com.unity.inputsystem) — " +
+                       "the capture assembly is not compiled in this project");
 
             var captureType = Type.GetType(CaptureTypeName)!;
             var host = new GameObject("UisRecorderCaptureHost");
@@ -76,13 +80,14 @@ namespace UnityUse.InputScript
             Compiler = new UisRecorderCompiler(settings, Context);
             _clock.Restart();
             State = "recording";
+            LastError = null;
             Debug.Log("input_record started");
             return null;
         }
 
         public string? Pause()
         {
-            if (State != "recording") return "not recording";
+            if (State != "recording") { LastError = "not recording"; return "not recording"; }
             State = "paused";
             _clock.Stop();
             _pausedAtMs = _clock.Elapsed.TotalMilliseconds;
@@ -92,7 +97,7 @@ namespace UnityUse.InputScript
 
         public string? Resume()
         {
-            if (State != "paused") return "not paused";
+            if (State != "paused") { LastError = "not paused"; return "not paused"; }
             State = "recording";
             _clock.Start();   // 续走：净时钟自然扣除暂停窗口
             Debug.Log("input_record resumed");
