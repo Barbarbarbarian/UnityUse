@@ -952,7 +952,7 @@ play_mode                     # toggle
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `path` | string | 条件 | 目标路径（与 `instance_id` / `x,y` 三选一） |
+| `path` | string | 条件 | 目标路径（与 `instance_id` / `x,y` 三选一；统一寻址语法见[路径地址语法](#路径地址语法所有接受场景路径的参数通用)，支持 scene: 限定与 DDOL） |
 | `instance_id` | int | 条件 | 目标实例 ID（Editor 精确解析；Runtime 退化为全场景扫描） |
 | `x`, `y` | float | 条件 | 直接指定屏幕坐标（`--pos=x,y`，依赖射线，编辑模式不可用） |
 | `button` | string | 否 | `left`（默认）/ `right` / `middle` |
@@ -1006,7 +1006,7 @@ click_ui "Canvas/Blocked" --require-hit
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `path` | string | 条件 | 目标路径（与 `instance_id` 二选一） |
+| `path` | string | 条件 | 目标路径（与 `instance_id` 二选一；统一寻址语法，支持 scene: 限定与 DDOL） |
 | `instance_id` | int | 条件 | 目标实例 ID |
 | `value` | string | 是 | 写入的文本 |
 | `submit` | bool | 否 | 补发 `onEndEdit`/`onSubmit`（默认 false；游戏在 end-edit 提交值时必需） |
@@ -1049,7 +1049,7 @@ UIS（Unity Input Script）——时间线式输入编排：click/drag/move/wait
 
 **执行语义**：中间步骤失败**默认早停**（世界冻结在断裂处便于定位）；`?` 后缀逐行容忍；`!` 后缀严格要求命中（遮挡即失败——真实点击只落在射线顶）。错误四要素：行号/动词/原因/上下文救济（路径失败列出父节点实际子物体）。
 
-**坐标**：屏幕像素，左下原点。目标优先路径（`Canvas/Panel/Btn`、`@Canvas/Panel/Btn ±dx,dy`）；坐标从 get_object 的 `screen_rect` 取真值。
+**坐标**：屏幕像素，左下原点。目标优先路径（`Canvas/Panel/Btn`、`@Canvas/Panel/Btn ±dx,dy`、`scene:场景名/...` 限定含 DDOL——与 get_object 等[同一寻址语法](#路径地址语法所有接受场景路径的参数通用)，get_object 返回的带斜杠路径可直接用）；坐标从 get_object 的 `screen_rect` 取真值。交互动词要求目标 activeInHierarchy（错误区分未找到/找到但未激活）。
 
 > **可用模式**：Editor ✅（编辑态 = EditorApplication.update 驱动；播放态 = player loop） | Runtime ✅（自动设 runInBackground）
 

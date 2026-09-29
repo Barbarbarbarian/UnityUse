@@ -26,6 +26,7 @@ namespace UnityUse.Test.Editor
         [SetUp]
         public void SetUp()
         {
+            // 不用 HideAndDontSave：隐藏根不进场景枚举，SceneAddress 寻址不到（UisTargetResolver 改走 SceneAddress）
             _canvasGo = new GameObject("UisTestCanvas", typeof(Canvas));
             _canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
             _esGo = new GameObject("UisTestES", typeof(EventSystem), typeof(StandaloneInputModule));
@@ -37,9 +38,6 @@ namespace UnityUse.Test.Editor
             rt.anchoredPosition = Vector2.zero;
             _button = _buttonGo.GetComponent<Button>();
 
-            _canvasGo.hideFlags = HideFlags.HideAndDontSave;
-            _esGo.hideFlags = HideFlags.HideAndDontSave;
-            _buttonGo.hideFlags = HideFlags.HideAndDontSave;
             Canvas.ForceUpdateCanvases();
         }
 
@@ -206,7 +204,6 @@ namespace UnityUse.Test.Editor
             var rt = (RectTransform)go.transform;
             rt.sizeDelta = new Vector2(80, 80);
             rt.anchoredPosition = new Vector2(x, 0);
-            go.hideFlags = HideFlags.HideAndDontSave;
             Canvas.ForceUpdateCanvases();
             return go;
         }

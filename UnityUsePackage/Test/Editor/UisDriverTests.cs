@@ -125,6 +125,35 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
+        public void SceneQualifiedTarget_Parses()
+        {
+            // 冒号进 IDENT 字符集（2026-09 寻址统一）：scene:Foo 首段为一个 IDENT，路径规则天然兼容
+            var act = Single("wait-until-active scene:UisPlayground/MainPanel/LatePanel timeout 5s");
+            var path = (UisPathArg)act.Args[0];
+            Assert.AreEqual("scene:UisPlayground/MainPanel/LatePanel", path.Path);
+        }
+
+        [Test]
+        public void SceneQualified_AtPath_Form_Parses()
+        {
+            var act = Single("click @scene:DontDestroyOnLoad/HUD/Panel");
+            var path = (UisPathArg)act.Args[0];
+            Assert.AreEqual("scene:DontDestroyOnLoad/HUD/Panel", path.Path);
+            Assert.IsTrue(path.AtSign);
+        }
+
+        [Test]
+        public void LeadingSlashPath_Parses()
+        {
+            // get_object 的 path 字段带前导斜杠——复制即用（多段与单段均应可解析）
+            var act = Single("click /Canvas/Panel/OKBtn");
+            Assert.AreEqual("/Canvas/Panel/OKBtn", ((UisPathArg)act.Args[0]).Path);
+
+            var act2 = Single("click /UisPlayground");
+            Assert.AreEqual("/UisPlayground", ((UisPathArg)act2.Args[0]).Path);
+        }
+
+        [Test]
         public void Comments_BlankLines_TotalLines()
         {
             var tl = ParseOk("// header\n\nmove 100,100\n// inline note\nclick A/B\n\n");

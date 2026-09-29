@@ -57,9 +57,11 @@ pathExpr
     : AT p=path offset?
     ;
 
-// 裸路径至少两段（单段词无法与按钮名/键名等 IDENT 参数区分，交给驱动层）
+// 裸路径至少两段（单段词无法与按钮名/键名等 IDENT 参数区分，交给驱动层）；
+// 前导斜杠可选（get_object 的 path 字段复制即用；带斜杠时单段也可，无歧义）
 path
     : seg SLASH seg (SLASH seg)*
+    | SLASH seg (SLASH seg)*
     ;
 
 seg

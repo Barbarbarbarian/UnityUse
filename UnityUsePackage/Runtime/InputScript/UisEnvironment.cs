@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using UnityUse.Runtime.Utils;
 using UnityEngine;
 
 namespace UnityUse.InputScript
@@ -12,7 +13,7 @@ namespace UnityUse.InputScript
     public interface IUisEnvironment : IDisposable
     {
         double NowSeconds();
-        /// <summary>目标出现（找到且激活）——GameObject.Find 语义：只找得到 active，恰好表达"出现"。</summary>
+        /// <summary>目标出现 = 解析成功且激活（SceneAddress 统一寻址，scene:/DDOL 可寻址）。</summary>
         bool IsTargetActive(string path);
         bool LogContains(string filter, double sinceSeconds);
     }
@@ -47,7 +48,17 @@ namespace UnityUse.InputScript
 
         public double NowSeconds() => _clock.Elapsed.TotalSeconds;
 
-        public bool IsTargetActive(string path) => GameObject.Find(path) != null;
+        public bool IsTargetActive(string path)
+        {
+            try
+            {
+                return SceneAddress.Resolve(path) is { activeInHierarchy: true };
+            }
+            catch
+            {
+                return false;   // 未知 scheme 等寻址异常：视为未出现（谓词不抛）
+            }
+        }
 
         public bool LogContains(string filter, double sinceSeconds)
         {

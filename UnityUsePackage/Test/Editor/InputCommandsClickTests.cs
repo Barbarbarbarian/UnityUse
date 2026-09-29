@@ -24,6 +24,7 @@ namespace UnityUse.Test.Editor
         [SetUp]
         public void SetUp()
         {
+            // 不用 HideAndDontSave：隐藏根不进场景枚举，SceneAddress 寻址不到（click_ui 改走 SceneAddress）
             _canvasGo = new GameObject("TestCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             _canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
 
@@ -36,11 +37,6 @@ namespace UnityUse.Test.Editor
             rt.anchoredPosition = Vector2.zero;
             _button = _buttonGo.GetComponent<Button>();
 
-            // HideAndDontSave：测试物体不写入场景、不把用户当前场景标脏
-            // （否则编辑模式测试会触发用户的场景保存对话框）
-            _canvasGo.hideFlags = HideFlags.HideAndDontSave;
-            _eventSystemGo.hideFlags = HideFlags.HideAndDontSave;
-            _buttonGo.hideFlags = HideFlags.HideAndDontSave;
 
             Canvas.ForceUpdateCanvases();
         }

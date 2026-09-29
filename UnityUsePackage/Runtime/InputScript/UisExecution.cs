@@ -56,6 +56,9 @@ namespace UnityUse.InputScript
 
     /// <summary>
     /// 目标解析：路径/坐标 → 屏幕像素（左下原点）。UI 走 UiScreenGeom；3D 走 bounds 投影。
+    /// 路径经 SceneAddress 统一寻址（与 get_object/list_hierarchy 同一语义：scene: 限定
+    /// 含 DDOL、前导斜杠容忍、多场景同名根逐一尝试）；解析与激活正交——交互动词要求
+    /// activeInHierarchy（点不到看不见的 UI），错误分类区分"未找到"与"找到但未激活"。
     /// 解析失败的上下文救济（父节点实际子物体列表）在这里构造——修正往往就在错误信息里（§10.4）。
     /// </summary>
     public static class UisTargetResolver
@@ -77,15 +80,28 @@ namespace UnityUse.InputScript
                 return false;
             }
 
-            var resolved = ResolveGameObject(t.Path!, out var depthReached);
+            // SceneAddress 对未知 scheme（asset: 等）抛异常——转为带指引的错误返回
+            GameObject? resolved;
+            try
+            {
+                resolved = SceneAddress.Resolve(t.Path!);
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return false;
+            }
+
             if (resolved == null)
             {
                 // 上下文救济：全部前缀都在、只差最后一段时，列出父节点的实际子物体——修正往往就在错误里
                 var segments = t.Path!.Split('/');
-                if (depthReached == segments.Length)
+                if (segments.Length > 1)
                 {
                     var parentPath = string.Join("/", segments, 0, segments.Length - 1);
-                    var parent = GameObject.Find(parentPath);
+                    GameObject? parent = null;
+                    try { parent = SceneAddress.Resolve(parentPath); }
+                    catch { /* 父路径本身带 scheme 错误时救济静默跳过，主错误已就位 */ }
                     if (parent != null)
                     {
                         var names = new List<string>();
@@ -94,7 +110,14 @@ namespace UnityUse.InputScript
                         context = $"'{segments[^1]}' not found under {parentPath}; children: [{string.Join(", ", names)}]";
                     }
                 }
-                error = $"target not found at path: {t.Path} (GameObject.Find 找不到 inactive 物体)";
+                error = $"target not found at path: {t.Path}";
+                return false;
+            }
+
+            if (!resolved.activeInHierarchy)
+            {
+                error = $"target '{t.Path}' found but inactive — interaction targets must be activeInHierarchy; " +
+                        "wait for it (wait-until-active) or activate it first";
                 return false;
             }
 
@@ -122,21 +145,6 @@ namespace UnityUse.InputScript
             pos = center;
             go = resolved;
             return true;
-        }
-
-        /// <summary>逐段全路径解析（GameObject.Find 不认 inactive；失败深度用于上下文救济定位父节点）。depthReached = 失败段序号（1-based）。</summary>
-        private static GameObject? ResolveGameObject(string path, out int depthReached)
-        {
-            var segments = path.Split('/');
-            GameObject? current = null;
-            for (var i = 0; i < segments.Length; i++)
-            {
-                var hit = GameObject.Find(string.Join("/", segments, 0, i + 1));
-                if (hit == null) { depthReached = i + 1; return null; }
-                current = hit;
-            }
-            depthReached = segments.Length;
-            return current;
         }
     }
 }

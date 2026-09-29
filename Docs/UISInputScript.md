@@ -101,16 +101,18 @@ AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观�
 
 **坐标系全语言唯一：屏幕像素，左下原点，y 向上。** 不支持归一化/百分比，不翻转成左上原点。约定在工具描述与语法参考两处显式声明。
 
-`<pos>` 的四种形态：
+`<pos>` 的五种形态：
 
 ```
 960,540                     裸屏幕坐标
-Canvas/HUD/StartBtn         路径（点击其屏幕中心）
+Canvas/HUD/StartBtn         路径（默认形态，无需前缀）
+scene:MainScene/Canvas/Btn  场景限定（多场景同名根消歧；DDOL：scene:DontDestroyOnLoad/...）
 @Canvas/HUD/StartBtn        @path：元素屏幕中心（执行时 Unity 侧解析）
 @Canvas/HUD/StartBtn +0,-40 @path + 偏移：中心上方 40 像素
 ```
 
 - 路径与 `@path` 等价（`@` 是显式糖）；裸坐标之外的目标解析全部在 **Unity 侧执行时**进行——CanvasScaler 换算链只活在一处。
+- **路径寻址统一（2026-09）**：经 `SceneAddress` 解析，与 get_object/list_histogram/find_objects 同一语义——前导斜杠容忍（get_object 的 path 字段复制即用）、多场景同名根按加载序取第一个、`scene:` 限定含 DDOL。**解析与激活正交**：交互动词要求 `activeInHierarchy`（错误区分"未找到"与"找到但未激活"，后者提示 wait-until-active）；`wait-until-active` 谓词 = 解析成功 && 激活。语法侧 IDENT 字符集加入冒号以支持 `scene:` 首段。
 - **UI 目标**：RectTransform 世界四角取中心（复用提取自 `InputCommands.TryGetScreenPoint` 的共享助手，见 9.1）。
 - **3D 目标**：`Renderer.bounds`/`Collider.bounds` 八角投影取 min/max 得屏幕矩形、取中心为点击点；默认 `Camera.main` 并在结果报告实际使用的相机；相机背后/视锥外报明确错误。
 - 由此 `click_ui` 预留的 `space: "world"` 参数**退役**（记入退役清单，见 14 P3）：空间永远只有屏幕一种，差异全部内化为解析策略。

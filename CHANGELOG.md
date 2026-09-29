@@ -68,6 +68,10 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- UIS `click_ui`/`fill_inputfield`/input-script target paths now use the unified
+  scene addressing (`scene:` qualifiers incl. DontDestroyOnLoad, leading-slash
+  tolerance, same resolution semantics as get_object); interaction verbs report
+  "found but inactive" instead of a vague not-found
 - Directory.Build.props is now the single source of truth for the version number;
   `UnityUsePackage/package.json` is a derived field synced by publish.ps1 /
   tools/sync-package-version.ps1, and CI fails on drift

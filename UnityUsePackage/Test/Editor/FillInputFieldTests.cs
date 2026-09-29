@@ -25,6 +25,7 @@ namespace UnityUse.Test.Editor
         [SetUp]
         public void SetUp()
         {
+            // 不用 HideAndDontSave：隐藏根不进场景枚举，SceneAddress 寻址不到（fill_inputfield 改走 SceneAddress）
             _canvasGo = new GameObject("FillCanvas", typeof(Canvas));
             _canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;
 
@@ -41,9 +42,6 @@ namespace UnityUse.Test.Editor
             _field = _fieldGo.GetComponent<InputField>();
             _field.textComponent = label;
 
-            _canvasGo.hideFlags = HideFlags.HideAndDontSave;
-            _fieldGo.hideFlags = HideFlags.HideAndDontSave;
-            textGo.hideFlags = HideFlags.HideAndDontSave;
         }
 
         [TearDown]
@@ -123,7 +121,6 @@ namespace UnityUse.Test.Editor
         public void Fill_TargetHasNoInputField_ReturnsError()
         {
             var plainGo = new GameObject("NotAField");
-            plainGo.hideFlags = HideFlags.HideAndDontSave;
             try
             {
                 var result = InputCommands.FillInputField(Params("\"path\":\"NotAField\",\"value\":\"x\""));

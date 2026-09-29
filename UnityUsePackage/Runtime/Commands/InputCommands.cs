@@ -429,10 +429,30 @@ namespace UnityUse.Runtime.Commands
 
             if (!string.IsNullOrEmpty(path))
             {
-                var go = GameObject.Find(path!);
-                if (go != null) return go;
-                error = $"Object not found at path: {path} (GameObject.Find 找不到 inactive 物体)";
-                return null;
+                // SceneAddress 统一寻址（与 get_object 等 / UIS 目标同一语义：scene: 限定、
+                // DDOL、前导斜杠容忍）；交互动词要求激活——错误分类区分未找到/未激活
+                GameObject? go = null;
+                try
+                {
+                    go = SceneAddress.Resolve(path!);
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                    return null;
+                }
+                if (go == null)
+                {
+                    error = $"Object not found at path: {path}";
+                    return null;
+                }
+                if (!go.activeInHierarchy)
+                {
+                    error = $"Object found but inactive at path: {path} — interaction targets must be " +
+                            "activeInHierarchy; activate it first or wait for it (input script wait-until-active)";
+                    return null;
+                }
+                return go;
             }
 
             error = "path or instance_id is required (or use --pos to click a screen point)";
