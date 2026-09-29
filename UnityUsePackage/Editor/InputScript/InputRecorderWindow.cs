@@ -204,7 +204,7 @@ namespace UnityUse.InputScript.Editor
         private bool _settingsOpen;
 
         private static string CombineDefault() =>
-            Path.Combine("‹project›", UisRecorderSettings.OutputDir, "recorded_<timestamp>.uis");
+            $"<project>/{UisRecorderSettings.OutputDir}/recorded_<timestamp>.uis";   // 纯显示串：Path.Combine 会因装饰字符抛异常
 
         private static void DrawSettings()
         {
