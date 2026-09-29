@@ -1,6 +1,7 @@
 #nullable enable
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace UnityUse.InputScript
 {
@@ -119,7 +120,7 @@ namespace UnityUse.InputScript
             ped.position = next;
             if (_dragTarget != null)
             {
-                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.dragHandler) != null)
+                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.dragHandler))
                     EventsDispatched++;
             }
             EventsDispatched++;
@@ -131,9 +132,9 @@ namespace UnityUse.InputScript
             var ped = Ped();
             if (_dragTarget != null)
             {
-                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.endDragHandler) != null)
+                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.endDragHandler))
                     EventsDispatched++;
-                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.pointerUpHandler) != null)
+                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.pointerUpHandler))
                     EventsDispatched++;
                 _dragTarget = null;
             }
@@ -147,14 +148,68 @@ namespace UnityUse.InputScript
         public UisResult KeyUp(string keyName) =>
             UisResult.Fail("dispatch 后端不支持键盘输入（需要 injected 后端）");
 
+        public UisResult Scroll(UisTarget? target, int notches)
+        {
+            var ped = Ped();
+            GameObject? go = null;
+
+            if (target != null)
+            {
+                if (!UisTargetResolver.TryResolve(target, out var pos, out var resolvedGo, out var error, out var context))
+                    return UisResult.Fail(context != null ? $"{error} ({context})" : error ?? "resolve failed");
+                ped.position = pos;
+                go = resolvedGo;
+            }
+            else
+            {
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                FindEventSystem()?.RaycastAll(ped, hits);
+                if (hits.Count > 0) go = hits[0].gameObject;
+            }
+
+            if (go == null)
+                return UisResult.Fail("scroll without a target requires a raycast hit under the pointer " +
+                                      "(unavailable in edit mode / empty UI) — target the ScrollView, e.g. scroll @Canvas/ScrollView +3");
+
+            // ScrollRect 路径：确定性归一化位移（1 刻度 = 可滚范围 10%）。
+            // 不走 OnScroll——其位移 = scrollDelta × sensitivity × deltaTime，帧率相关
+            //（bridge 狗食实测：60fps 下 5 刻度仅 ~0.8px，"刻度"语义不成立）。
+            // injected 后端保持设备级滚动（120/刻度），忠实于真实滚轮——两后端语义差异记录于设计文档。
+            var scrollRect = go.GetComponentInParent<ScrollRect>();
+            if (scrollRect != null && scrollRect.isActiveAndEnabled)
+            {
+                if (scrollRect.vertical && scrollRect.content != null)
+                {
+                    scrollRect.verticalNormalizedPosition = Mathf.Clamp01(
+                        scrollRect.verticalNormalizedPosition + notches * 0.1f);
+                    EventsDispatched++;
+                    return UisResult.Ok();
+                }
+                if (scrollRect.horizontal && scrollRect.content != null)
+                {
+                    scrollRect.horizontalNormalizedPosition = Mathf.Clamp01(
+                        scrollRect.horizontalNormalizedPosition + notches * 0.1f);
+                    EventsDispatched++;
+                    return UisResult.Ok();
+                }
+            }
+
+            // 非 ScrollRect：OnScroll 事件（自定义 IScrollHandler 消费 scrollDelta）
+            ped.scrollDelta = new Vector2(0, notches);
+            if (ExecuteEvents.ExecuteHierarchy(go, ped, ExecuteEvents.scrollHandler) != null)
+                EventsDispatched++;
+            EventsDispatched++;
+            return UisResult.Ok();
+        }
+
         public void ReleaseAllHeld()
         {
             if (!_buttonHeld && _dragTarget == null && _hoverTracker.Current == null) return;
             var ped = Ped();
             if (_dragTarget != null)
             {
-                ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.endDragHandler);
-                ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.pointerUpHandler);
+                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.endDragHandler)) EventsDispatched++;
+                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.pointerUpHandler)) EventsDispatched++;
                 _dragTarget = null;
             }
             else

@@ -488,6 +488,7 @@ repeat 3 {                            // 块体（换行分隔，无分号）
 | type | `type [@<目标>] ""文本""` | 每字符分帧（**P2**） |
 | drag | `drag <目标> -> <目标> [over Nf]` | down → 插值移动（默认 10 帧）→ up |
 | hold | `hold <键名> <时长>` | down → 时长 → up（**P2**） |
+| scroll | `scroll [目标] ±N` | 滚轮 N 刻度（正=向上）；目标缺省=当前指针处，1 帧 |
 | wait | `wait <时长>` | 30f=帧 / 500ms / 2s |
 | wait-until-active | `wait-until-active <路径> [timeout 5s]` | 逐帧轮询激活态 |
 | wait-until-log | `wait-until-log ""过滤词"" [timeout 3s]` | 轮询日志 |
@@ -512,6 +513,7 @@ repeat 3 {                            // 块体（换行分隔，无分号）
 | `scene:MainScene/Canvas/Btn` | 场景限定（多场景同名根消歧；DDOL 管理器用 `scene:DontDestroyOnLoad/...`） |
 | `@Canvas/HUD/StartBtn` | @ 是显式糖，同路径 |
 | `@Canvas/HUD/StartBtn +0,-40` | 元素中心 + 像素偏移（上 40px） |
+| `""Scroll View/Content/SlotA""` | 引号路径：名字含空格/特殊字符（list_hierarchy 复制即用） |
 | `960,540` | 裸屏幕坐标（点击依赖射线，编辑模式不可用——用路径） |
 
 **路径寻址与其他场景命令（get_object/list_hierarchy/find_objects）同一语义**：

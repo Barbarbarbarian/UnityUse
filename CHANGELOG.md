@@ -28,6 +28,8 @@ it became a derived field), not official release dates.
   declarations / generic inference ("type fidelity" batch)
 - `getType` builtin, PropUtils serialized-name hints, dual-channel print
   (LLM pitfalls 2-4)
+- UIS `scroll` verb (wheel notches, optional target) and quoted-path targets
+  (names with spaces, e.g. "Scroll View", copy verbatim from list_hierarchy)
 - LLM hints for C#-style function declarations and inactive-object `GameObject.Find`
   pitfalls
 - Prefab override reporting on serialized writes to prefab instances

@@ -413,12 +413,32 @@ namespace UnityUse.InputScript
                     yield break;
                 }
 
+                case "scroll":
+                {
+                    var (scrollTarget, notches) = ParseScroll(act);
+                    Apply(_backend!.Scroll(scrollTarget, notches), act);
+                    yield break;
+                }
+
                 default:
                     ThrowFail(act, null,
                         $"verb '{act.Verb}' is not executable on this backend",
                         null, "known verbs: " + string.Join(", ", UisDriver.KnownVerbs));
                     yield break;
             }
+        }
+
+        private static (UisTarget? target, int notches) ParseScroll(UisActionStmt act)
+        {
+            UisTarget? target = null;
+            var notches = 1;
+            foreach (var a in act.Args)
+            {
+                var t = ToTarget(a);
+                if (t != null) target = t;
+                else if (a is UisNumberArg n) notches = (int)n.Value;
+            }
+            return (target, notches);
         }
 
         private static (UisTarget? target, string text) ParseType(UisActionStmt act)
@@ -541,13 +561,14 @@ namespace UnityUse.InputScript
 
         private static (string path, double timeoutSec) ParseWaitUntil(UisActionStmt act, out UisArg targetArg)
         {
-            targetArg = act.Args.FirstOrDefault(IsTargetish)
+            targetArg = act.Args.FirstOrDefault(a => a is UisPathArg or UisCoordArg or UisStringArg)
                         ?? act.Args.FirstOrDefault(a => a is UisIdentArg ia && ia.Name != "timeout")
                         ?? throw new InvalidOperationException("wait-until-active: no target");
             var path = targetArg switch
             {
                 UisPathArg p => p.Path,
                 UisIdentArg id => id.Name,          // 单段路径
+                UisStringArg sq => sq.Value,        // 引号路径（含空格名字）
                 _ => throw new InvalidOperationException("wait-until-active: target must be a path")
             };
             return (path, ParseTimeout(act, 5.0));
@@ -591,6 +612,9 @@ namespace UnityUse.InputScript
                 OffX = p.Offset?.X ?? 0,
                 OffY = p.Offset?.Y ?? 0
             },
+            // 引号路径（A2）：名字含空格/特殊字符的路径（如 "Scroll View"）——目标位动词的
+            // STRING 参数按路径解释（type 的文本参数由位置消歧：目标在前、文本在后）
+            UisStringArg sq => new UisTarget { Path = sq.Value, Quoted = true },
             UisCoordArg c => new UisTarget { HasCoord = true, X = c.X, Y = c.Y },
             UisIdentArg id => new UisTarget { Path = id.Name },   // 单段路径
             _ => null

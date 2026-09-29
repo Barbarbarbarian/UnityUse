@@ -90,6 +90,7 @@ AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观�
 | `type` | `type <text>` / `type @<path> <text>` | 每字符 down/up 分帧（每字符跨 2 帧）；带目标先点击聚焦 |
 | `drag` | `drag <pos> -> <pos> [over Nf]` | down → 插值移动（默认 10 帧）→ up |
 | `hold` | `hold <key> <时长>` | down → 等待 → up，显式时序覆盖隐式规则 |
+| `scroll` | `scroll [目标] ±N` | 滚轮 N 刻度（正=向上），目标缺省=当前指针处，1 帧 |
 | `wait` | `wait <时长>` | 空转等待（在隐式隔帧之上叠加） |
 | `wait-until-active` | `wait-until-active <path> [timeout <时长>]` | 逐帧轮询激活态，默认超时 5s |
 | `wait-until-log` | `wait-until-log <filter> [timeout <时长>]` | 轮询日志包含 filter，默认超时 5s |
@@ -109,6 +110,7 @@ Canvas/HUD/StartBtn         路径（默认形态，无需前缀）
 scene:MainScene/Canvas/Btn  场景限定（多场景同名根消歧；DDOL：scene:DontDestroyOnLoad/...）
 @Canvas/HUD/StartBtn        @path：元素屏幕中心（执行时 Unity 侧解析）
 @Canvas/HUD/StartBtn +0,-40 @path + 偏移：中心上方 40 像素
+"Scroll View/Content/SlotA"  引号路径：名字含空格/特殊字符（AST 保持 STRING，执行期按路径寻址）
 ```
 
 - 路径与 `@path` 等价（`@` 是显式糖）；裸坐标之外的目标解析全部在 **Unity 侧执行时**进行——CanvasScaler 换算链只活在一处。

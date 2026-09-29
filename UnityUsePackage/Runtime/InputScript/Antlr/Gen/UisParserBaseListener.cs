@@ -203,6 +203,20 @@ public partial class UisParserBaseListener : IUisParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitBarePathArg([NotNull] UisParser.BarePathArgContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by the <c>signedNumArg</c>
+	/// labeled alternative in <see cref="UisParser.arg"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterSignedNumArg([NotNull] UisParser.SignedNumArgContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>signedNumArg</c>
+	/// labeled alternative in <see cref="UisParser.arg"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitSignedNumArg([NotNull] UisParser.SignedNumArgContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by the <c>identArg</c>
 	/// labeled alternative in <see cref="UisParser.arg"/>.
 	/// <para>The default implementation does nothing.</para>

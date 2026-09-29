@@ -121,6 +121,22 @@ namespace UnityUse.InputScript.Injection
             return UisResult.Ok();
         }
 
+        public UisResult Scroll(UisTarget? target, int notches)
+        {
+            // 目标形态仅用于验证/对齐指针位置；设备级滚动对全部消费者（轮询 scroll、IS UI 模块）可见
+            if (target != null)
+            {
+                if (!UisTargetResolver.TryResolve(target, out var pos, out _, out var error, out var context))
+                    return UisResult.Fail(context != null ? $"{error} ({context})" : error ?? "resolve failed");
+                _pos = pos;
+            }
+
+            // 120/刻度 = Windows raw input 惯例；IS 的 scroll 是 delta 控件，下次更新归零
+            WriteMouse(new Vector2(0, 120f * notches));
+            EventsDispatched++;
+            return UisResult.Ok();
+        }
+
         /// <summary>退出清理不变量 + 设备销毁：任何终态都调用（调度器保证）。</summary>
         public void ReleaseAllHeld()
         {
@@ -157,14 +173,15 @@ namespace UnityUse.InputScript.Injection
         /// </summary>
         private static MouseButton ButtonMaskOf(int button) => (MouseButton)(1 << button);
 
-        private void WriteMouse()
+        private void WriteMouse(Vector2? scroll = null)
         {
             if (_mouse == null || !_mouse.added) return;
-            // MouseState.buttons 是 ushort 位掩码，位序即 MouseButton 枚举序（bit0=左/bit1=右/bit2=中）
+            // MouseState.buttons 是 ushort 位掩码；位序即 MouseButton 枚举序（bit0=左/bit1=右/bit2=中）
             InputState.Change(_mouse, new MouseState
             {
                 position = _pos,
-                buttons = (ushort)_heldButtons
+                buttons = (ushort)_heldButtons,
+                scroll = scroll ?? Vector2.zero
             });
         }
 

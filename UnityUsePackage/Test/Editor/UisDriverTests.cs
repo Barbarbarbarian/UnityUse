@@ -143,6 +143,46 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
+        public void Scroll_Form_Parses()
+        {
+            var act = Single("scroll @Canvas/ListView +3");
+            Assert.AreEqual("scroll", act.Verb);
+            Assert.AreEqual(2, act.Args.Count);
+            Assert.AreEqual(3, ((UisNumberArg)act.Args[1]).Value, 0.001f);
+            Assert.IsNull(((UisNumberArg)act.Args[1]).Unit);
+
+            var act2 = Single("scroll -2");
+            Assert.AreEqual(-2, ((UisNumberArg)act2.Args[0]).Value, 0.001f, "负刻度折入 Value");
+
+            var (_, errs) = UisDriver.Parse("scroll +0");
+            Assert.IsNotEmpty(errs, "0 刻度应被拒");
+            var (_, errs2) = UisDriver.Parse("scroll left +3");
+            Assert.IsNotEmpty(errs, "多余 IDENT 应被拒");
+        }
+
+        [Test]
+        public void QuotedPath_Parses()
+        {
+            // 名字含空格（Scroll View 等）：目标位 STRING 在 AST 保持 UisStringArg，
+            // 引号→路径的转换发生在调度器 ToTarget（执行期寻址）
+            var act = Single("click \"UisPlaygroundUi/MainPanel/Scroll View/Viewport/Content/SlotA\"");
+            var path = (UisStringArg)act.Args[0];
+            Assert.AreEqual("UisPlaygroundUi/MainPanel/Scroll View/Viewport/Content/SlotA", path.Value);
+
+            var act2 = Single("drag \"Scroll View/Content/SlotA\" -> \"Scroll View/Content/SlotD\" over 12f");
+            Assert.AreEqual("Scroll View/Content/SlotA", ((UisStringArg)act2.Args[0]).Value);
+
+            var act3 = Single("wait-until-active \"My Panel/Late\" timeout 5s");
+            Assert.AreEqual("My Panel/Late", ((UisStringArg)act3.Args[0]).Value);
+
+            // type 位置消歧：双 STRING = 引号目标 + 文本；单 STRING = 文本
+            var act4 = Single("type \"Scroll View/Content/TmpField\" \"hello world\"");
+            Assert.AreEqual(2, act4.Args.Count);
+            var act5 = Single("type \"plain text\"");
+            Assert.AreEqual(1, act5.Args.Count);
+        }
+
+        [Test]
         public void LeadingSlashPath_Parses()
         {
             // get_object 的 path 字段带前导斜杠——复制即用（多段与单段均应可解析）

@@ -171,6 +171,17 @@ public partial class UisParserBaseVisitor<Result> : AbstractParseTreeVisitor<Res
 	/// <return>The visitor result.</return>
 	public virtual Result VisitBarePathArg([NotNull] UisParser.BarePathArgContext context) { return VisitChildren(context); }
 	/// <summary>
+	/// Visit a parse tree produced by the <c>signedNumArg</c>
+	/// labeled alternative in <see cref="UisParser.arg"/>.
+	/// <para>
+	/// The default implementation returns the result of calling <see cref="AbstractParseTreeVisitor{Result}.VisitChildren(IRuleNode)"/>
+	/// on <paramref name="context"/>.
+	/// </para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	public virtual Result VisitSignedNumArg([NotNull] UisParser.SignedNumArgContext context) { return VisitChildren(context); }
+	/// <summary>
 	/// Visit a parse tree produced by the <c>identArg</c>
 	/// labeled alternative in <see cref="UisParser.arg"/>.
 	/// <para>

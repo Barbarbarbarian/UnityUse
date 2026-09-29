@@ -14,6 +14,7 @@ namespace UnityUse.InputScript
         public double X, Y;
         public bool HasOffset;                  // @path ±dx,±dy
         public double OffX, OffY;
+        public bool Quoted;                     // 引号路径形态（"Scroll View" 等含空格名字）
     }
 
     /// <summary>后端操作结果：Error = 失败（严重度裁决在调度器）；Warning = 告警（遮挡/降级）；RaycastTop = 遮挡者。</summary>
@@ -47,6 +48,8 @@ namespace UnityUse.InputScript
         UisResult DragEnd();
         UisResult KeyDown(string keyName);
         UisResult KeyUp(string keyName);
+        /// <summary>滚轮：目标可选（null = 当前指针处）；notches = 刻度（正=向上/内容上移）。</summary>
+        UisResult Scroll(UisTarget? target, int notches);
 
         /// <summary>退出清理不变量：释放所有按下的键/按钮（任何终态路径都调用，UISInputScript.md §5.3）。</summary>
         void ReleaseAllHeld();

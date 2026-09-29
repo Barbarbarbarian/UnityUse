@@ -20,7 +20,7 @@ namespace UnityUse.InputScript
         /// <summary>支持的动词表（驱动层语义校验 + 未知动词建议来源）。</summary>
         public static readonly string[] KnownVerbs =
         {
-            "move", "click", "key", "tap", "type", "drag", "hold",
+            "move", "click", "key", "tap", "type", "drag", "hold", "scroll",
             "wait", "wait-until-active", "wait-until-log", "repeat"
         };
 
@@ -115,15 +115,14 @@ namespace UnityUse.InputScript
             {
                 case "move":
                     RequireTarget(act, errors);
-                    if (act.Args.Count > 1)
-                        errors.Add(err(act.Line, $"move: unexpected extra argument (got {DescribeArg(act.Args[1])})",
-                            "form: move <target>"));
+                    if (CountTargets(act) > 1)
+                        errors.Add(err(act.Line, "move: at most one target"));
                     break;
 
                 case "click":
                     // [button] target —— button 是首个 IDENT（left/right/middle）且后面还有目标
                     var first = act.Args.FirstOrDefault();
-                    if (first is UisIdentArg id && IsButtonName(id.Name) && act.Args.Count >= 2 && IsTargetish(act.Args[1]))
+                    if (first is UisIdentArg id && IsButtonName(id.Name) && act.Args.Count >= 2 && IsTargetOrQuoted(act.Args[1]))
                     {
                         if (act.Args.Count > 2)
                             errors.Add(err(act.Line, $"click: unexpected argument after target (got {DescribeArg(act.Args[2])})",
@@ -149,21 +148,23 @@ namespace UnityUse.InputScript
                     break;
 
                 case "type":
-                    // [target] STRING
+                    // 位置消歧（引号路径引入后）：两个 STRING → 第一个是引号目标、第二个是文本；
+                    // 单个 STRING → 文本（目标缺省=当前焦点）
                     var strs = act.Args.Where(a => a is UisStringArg).ToList();
-                    if (strs.Count != 1)
-                        errors.Add(err(act.Line, "type: requires exactly one quoted string", "form: type [@]<target> \"text\" or type \"text\" (focused field)"));
-                    var targets = act.Args.Count(IsTargetish);
+                    if (strs.Count is not (1 or 2))
+                        errors.Add(err(act.Line, "type: requires one quoted text (plus optional quoted-path target)",
+                            "form: type [\"target path\"] \"text\""));
+                    var targets = act.Args.Count(IsTargetish) + Math.Max(0, strs.Count - 1);
                     if (targets > 1)
                         errors.Add(err(act.Line, "type: at most one target"));
-                    if (strs.Count == 1 && targets + strs.Count != act.Args.Count)
-                        errors.Add(err(act.Line, "type: unexpected extra arguments", "form: type [@]<target> \"text\""));
+                    if (strs.Count >= 1 && targets + 1 != act.Args.Count)
+                        errors.Add(err(act.Line, "type: unexpected extra arguments", "form: type [\"target path\"] \"text\""));
                     break;
 
                 case "drag":
                     // target -> target [over duration]
                     var arrowIdx = act.Args.FindIndex(a => a is UisArrowArg);
-                    if (arrowIdx != 1 || act.Args.Count < 3 || !IsTargetish(act.Args[0]) || !IsTargetish(act.Args[2]))
+                    if (arrowIdx != 1 || act.Args.Count < 3 || !IsTargetOrQuoted(act.Args[0]) || !IsTargetOrQuoted(act.Args[2]))
                         errors.Add(err(act.Line, "drag: form is 'drag <from> -> <to> [over Nf]'", "e.g. drag @Canvas/Bag/SlotA -> @Canvas/Bag/SlotB over 12f"));
                     if (act.Args.Count == 5)
                     {
@@ -182,6 +183,22 @@ namespace UnityUse.InputScript
                     else if (act.Args[1] is not UisNumberArg dur || dur.Unit == null)
                         errors.Add(err(act.Line, "hold: requires a duration with unit", "e.g. hold W 30f (f = frames, ms, s)"));
                     break;
+
+                case "scroll":
+                {
+                    // scroll [target] ±N —— 目标可选（缺省=当前指针处），N 为滚轮刻度（带符号）
+                    var notches = act.Args.FindAll(a => a is UisNumberArg);
+                    var scrollTargets = act.Args.FindAll(IsTargetOrQuoted);
+                    var valid = notches.Count == 1
+                                && ((UisNumberArg)notches[0]).Unit == null
+                                && Math.Abs(((UisNumberArg)notches[0]).Value) >= 1
+                                && scrollTargets.Count <= 1
+                                && act.Args.Count == notches.Count + scrollTargets.Count;
+                    if (!valid)
+                        errors.Add(err(act.Line, "scroll: form is 'scroll [<target>] ±N' (N = notches; dispatch moves 10% of scroll range per notch)",
+                            "e.g. scroll @Canvas/ListView +3 / scroll -2"));
+                    break;
+                }
 
                 case "wait":
                     if (act.Args.Count != 1 || act.Args[0] is not UisNumberArg w || w.Unit == null)
@@ -235,13 +252,19 @@ namespace UnityUse.InputScript
 
         private static void RequireTarget(UisActionStmt act, List<UisParseError> errors)
         {
-            if (!act.Args.Any(IsTargetish))
+            if (!act.Args.Any(IsTargetOrQuoted))
                 errors.Add(err(act.Line, $"{act.Verb}: requires a target",
                     "target = path (Canvas/Panel/Btn), @path, @path ±dx,±dy, or x,y screen pixels (bottom-left origin)"));
         }
 
         // 目标判定：路径/坐标 + IDENT（单段路径在语法层就是 IDENT，按动词语境解释）
         private static bool IsTargetish(UisArg a) => a is UisPathArg or UisCoordArg or UisIdentArg;
+
+        // 引号路径扩展：目标位动词的 STRING 参数按路径解释（wait-until-log 的过滤词除外，
+        // type 按位置消歧）
+        private static bool IsTargetOrQuoted(UisArg a) => a is UisPathArg or UisCoordArg or UisIdentArg or UisStringArg;
+
+        private static int CountTargets(UisActionStmt act) => act.Args.Count(IsTargetOrQuoted);
 
         private static bool IsButtonName(string s) => s is "left" or "right" or "middle";
 
@@ -345,6 +368,14 @@ namespace UnityUse.InputScript
                     };
                 case UisParser.BarePathArgContext bp:
                     return new UisPathArg { Line = line, Path = bp.path().GetText(), AtSign = false, Offset = null };
+                case UisParser.SignedNumArgContext sn:
+                    var snVal = double.Parse(sn.n.GetText(), System.Globalization.CultureInfo.InvariantCulture);
+                    return new UisNumberArg
+                    {
+                        Line = line,
+                        Value = sn.s.GetText() == "-" ? -snVal : snVal,
+                        Unit = null   // scroll ±N：刻度数（带符号已折入 Value）
+                    };
                 case UisParser.IdentArgContext id:
                     return new UisIdentArg { Line = line, Name = id.IDENT().GetText() };
                 case UisParser.ArrowArgContext:

@@ -48,6 +48,7 @@ arg
     | coordinate                      # coordArg
     | pathExpr                        # pathArg
     | path                            # barePathArg
+    | s=sign n=number                 # signedNumArg   // scroll ±N 等：必带符号的单数值（无逗号，与 offset/coordinate 区分；无符号数仍走 durationArg）
     | IDENT                           # identArg
     | ARROW                           # arrowArg
     ;

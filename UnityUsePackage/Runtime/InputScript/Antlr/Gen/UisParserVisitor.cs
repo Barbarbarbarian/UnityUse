@@ -116,6 +116,13 @@ public interface IUisParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitBarePathArg([NotNull] UisParser.BarePathArgContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>signedNumArg</c>
+	/// labeled alternative in <see cref="UisParser.arg"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSignedNumArg([NotNull] UisParser.SignedNumArgContext context);
+	/// <summary>
 	/// Visit a parse tree produced by the <c>identArg</c>
 	/// labeled alternative in <see cref="UisParser.arg"/>.
 	/// </summary>
