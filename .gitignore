@@ -19,6 +19,9 @@ UnityMcpServer/plugin-packs/
 # Local scratch area (headless results, temp .uis/.ucmd scripts)
 /Temp/
 
+# UIS input recordings (intermediate artifacts)
+InputRecordings/
+
 # Published skill packages
 NovaUnityUseSkill/Publish/
 

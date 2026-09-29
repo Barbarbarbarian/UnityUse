@@ -30,6 +30,12 @@ it became a derived field), not official release dates.
   (LLM pitfalls 2-4)
 - UIS `scroll` verb (wheel notches, optional target) and quoted-path targets
   (names with spaces, e.g. "Scroll View", copy verbatim from list_hierarchy)
+- UIS input recorder: `record_input` command (start/pause/resume/stop/discard/
+  status), Ctrl+Alt+R hotkey (rebindable, auto-filtered from captures) and
+  Tools/NovaUnityUse/Input Recorder panel (Play & Record combo, live action
+  feed, generalization settings); recordings land in `<project>/InputRecordings/`
+  with a metadata header (scene/viewport/module/frames)
+  (names with spaces, e.g. "Scroll View", copy verbatim from list_hierarchy)
 - LLM hints for C#-style function declarations and inactive-object `GameObject.Find`
   pitfalls
 - Prefab override reporting on serialized writes to prefab instances

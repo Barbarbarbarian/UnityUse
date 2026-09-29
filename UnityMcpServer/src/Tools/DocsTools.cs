@@ -602,6 +602,7 @@ InputSystemUIInputModule 驱动的 uGUI。注意：uGUI 文本落框（type）�
 InputSystemUIInputModule 带配置（标准 Input System 工程已具备）；legacy
 StandaloneInputModule 的工程只见设备状态、不见 UI 事件——用 click（dispatch）或
 fill_inputfield 替代。运行期间与真实物理设备并存（不同 device），建议测试会话独占。
+输入录制（record_input）同样依赖 Input System（捕获层在条件程序集）。
 ";
     }
 

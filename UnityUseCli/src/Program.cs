@@ -48,6 +48,7 @@ namespace UnityUse.Cli
                 new InputScriptCommand(),
                 new InputStatusCommand(),
                 new InputAbortCommand(),
+                new RecordInputCommand(),
                 new ProfileAnalyzeCommand()
             );
             shell.ProcessCommandLine(remaining.ToArray());

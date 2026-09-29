@@ -225,13 +225,11 @@ namespace UnityUse.InputScript
         private static void ValidateWaitUntil(UisActionStmt act, List<UisParseError> errors, bool requirePath)
         {
             // 形态：[target|filter] [timeout duration]
-            var hasTimeout = false;
             var coreArgs = new List<UisArg>();
             for (var i = 0; i < act.Args.Count; i++)
             {
                 if (act.Args[i] is UisIdentArg id && id.Name == "timeout")
                 {
-                    hasTimeout = true;
                     if (i + 1 >= act.Args.Count || act.Args[i + 1] is not UisNumberArg d || d.Unit == null)
                         errors.Add(err(act.Line, "timeout requires a duration with unit", "e.g. timeout 5s"));
                     else

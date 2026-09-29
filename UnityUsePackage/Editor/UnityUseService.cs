@@ -140,6 +140,7 @@ namespace UnityUse.Editor
             _commandHandler.RegisterCommand("run_input_script", InputScript.InputScriptCommands.RunInputScript);
             _commandHandler.RegisterCommand("get_input_status", InputScript.InputScriptCommands.GetInputStatus);
             _commandHandler.RegisterCommand("abort_input", InputScript.InputScriptCommands.AbortInput);
+            _commandHandler.RegisterCommand("record_input", InputScript.InputScriptCommands.RecordInput);
 
             // Play 模式切换（Editor only）
             _commandHandler.RegisterCommand("play_mode", PlayModeCommands.SetPlayMode);

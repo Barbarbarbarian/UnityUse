@@ -22,6 +22,15 @@ namespace UnityUse.InputScript
         /// <summary>全局上限：最大时长秒（InputScriptSettings；null = Runtime 常量）。</summary>
         public static Func<int>? GetMaxDurationSec;
 
+        /// <summary>录制归纳设置（面板/EditorPrefs；null = 默认值）。</summary>
+        public static Func<UisGeneralizationSettings>? GetRecorderSettings;
+
+        /// <summary>录制输出目录（相对工程根；null = 默认 InputRecordings）。</summary>
+        public static Func<string?>? GetRecorderOutputDir;
+
+        /// <summary>run_input_script 的默认后端（面板/EditorPrefs；null = auto）。</summary>
+        public static Func<string?>? GetDefaultBackend;
+
         /// <summary>全局上限：最大事件数。</summary>
         public static Func<int>? GetMaxEvents;
     }

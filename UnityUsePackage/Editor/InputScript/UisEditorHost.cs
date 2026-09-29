@@ -2,6 +2,8 @@
 using UnityUse.Editor.Utils;
 using UnityUse.InputScript;
 using UnityEditor;
+using System.Linq;
+using UnityEditor.ShortcutManagement;
 using UnityEngine;
 
 namespace UnityUse.InputScript.Editor
@@ -70,8 +72,45 @@ namespace UnityUse.InputScript.Editor
             };
             UisEditorHooks.ScriptStarted = OnScriptStarted;
             UisEditorHooks.ScriptFinished = OnScriptFinished;
+
+            UisEditorHooks.GetRecorderSettings = () => UisRecorderSettings.ToGeneralization();
+            UisEditorHooks.GetRecorderOutputDir = () => UisRecorderSettings.OutputDir;
+            UisEditorHooks.GetDefaultBackend = () => UisRecorderSettings.DefaultBackend;
             UisEditorHooks.GetMaxDurationSec = () => InputScriptSettings.MaxDurationSec;
             UisEditorHooks.GetMaxEvents = () => InputScriptSettings.MaxEvents;
+
+            // 热键组合过滤同步：读 ShortcutManager 实际绑定（用户改键后过滤跟随）
+            SyncHotkeyFilter();
+            ShortcutManager.instance.shortcutBindingChanged += _ => SyncHotkeyFilter();
+        }
+
+        /// <summary>把 Toggle Input Recording 的实际绑定（含修饰键）喂给录制器做采样过滤。</summary>
+        private static void SyncHotkeyFilter()
+        {
+            try
+            {
+                var binding = ShortcutManager.instance.GetShortcutBinding("NovaUnityUse/Toggle Input Recording");
+                // API：keyCombinationSequence 是和弦序列；取末个组合做采样过滤（单组合绑定的常态；
+                // 和弦绑定的前缀键仍会入录——已知边界，v1 不处理）
+                var combo = binding.keyCombinationSequence?.LastOrDefault() ?? default;
+                if (combo.keyCode == KeyCode.None)
+                {
+                    UisRecorder.Instance.SetHotkeyFilter(null);
+                    return;
+                }
+                var keys = new System.Collections.Generic.List<string>();
+                var mods = combo.modifiers;
+                if ((mods & ShortcutModifiers.Alt) != 0) keys.Add("LeftAlt");
+                if ((mods & ShortcutModifiers.Shift) != 0) keys.Add("LeftShift");
+                if ((mods & ShortcutModifiers.Control) != 0
+                    || (mods & ShortcutModifiers.Action) != 0) keys.Add("LeftCtrl");
+                keys.Add(combo.keyCode.ToString());
+                UisRecorder.Instance.SetHotkeyFilter(keys.ToArray());
+            }
+            catch
+            {
+                UisRecorder.Instance.SetHotkeyFilter(null);
+            }
         }
 
         private static void OnScriptStarted(string? scriptPath)

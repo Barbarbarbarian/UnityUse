@@ -539,6 +539,49 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 ---
 
+## 17. 录制（2026-09 实现记录）
+
+把用户/脚本的实时输入录成 `.uis` 脚本——record→replay 闭环的"生成"半边。
+
+### 入口与词汇（三入口共享 UisRecorder 单例，单飞）
+
+| 入口 | 形态 |
+|---|---|
+| CLI/MCP | `record_input {action: start\|pause\|resume\|stop\|discard\|status}` |
+| 热键 | `Ctrl+Alt+R`（默认，ShortcutManager 注册为 `NovaUnityUse/Toggle Input Recording`，用户可改键；改键后捕获过滤自动跟随） |
+| 面板 | `Tools/NovaUnityUse/Input Recorder`（Play & Record / Pause⇄Resume / Stop & Save / Discard / Live feed / Settings） |
+
+捕获域词汇四元组：**Record**（开始）/ **Pause⇄Resume**（可逆中止，间隔不记入——拼接语义）/
+**Stop**（原子带保存）/ **Discard**（结束不保存）。Play 仅出现在组合宏 "Play & Record"
+（先进 Play 再延迟启动）。录制中退出 Play 自动保存并注明。
+
+### 架构
+
+- 捕获（Injection 程序集，Input System）：每帧 Update 轮询设备全量状态（指针/按钮/键盘/
+  滚轮 + 焦点输入框 + 指针射线顶部路径）构造 UisSample。轮询式而非 onEvent：主线程安全、
+  帧数原生（与回放帧语义同构）；目标解析在采样当帧完成。无 Input System 工程 start 即报
+  能力错误。热键组合（从 ShortcutManager 读实际绑定）从采样中过滤。
+- 归纳（UisRecorderCompiler，Runtime 纯逻辑，流式）：click（位移 < 阈值）/ drag / tap-hold
+  （时长分档）/ type（焦点输入框累积，Shift 判大写、Backspace 删尾、Enter 提交）/ scroll
+  （连续帧合并 ±N）/ wait（间隙 ≥ 阈值）/ move（可选）/ 组合键（按住中的键在其他动作前后
+  以 key down…key up 配对呈现）。时钟为净捕获时钟（暂停扣除）——暂停间隔天然拼接。
+- 输出：`<工程根>/InputRecordings/recorded_<时间戳>.uis`（面板可改目录），元信息头 2-3 行
+  （recorded/scene/viewport/module/frames，键值格式为将来 # 指令预留）。
+
+### 设置（面板 Settings 折叠区，EditorPrefs）
+
+边界：**可调的是归纳口味与输出行为；执行帧语义/严重度/坐标约定是契约不可调。**
+Generalization：Click max drift（10px）/ Tap-hold threshold（300ms）/ Wait threshold（200ms）/
+Wait unit（ms|帧）；Capture：Record mouse moves（默认关）/ Move settle（400ms）；
+Output：Directory / After stop（Reveal|Open|None）；Execution defaults：Default backend。
+
+### 已知限制
+
+- Ctrl+V 粘贴不产生按键事件，type 漏粘贴文本（将来项：字段文本差值补 type）
+- `--raw` 保真模式（毫秒级精确 waits）后置
+- dblclick 录成两个 click（uGUI clickCount 语义，后置观察）
+- 同帧超快按压可能被轮询合并（同帧 down+up 本就是应避免的变异输入）
+
 ## 16. 非目标
 
 - **OS 级真实输入**（SendInput / 真 AHK 路线）：与无头 agent 定位冲突；注入级方案无焦点需求反而更强（并行多 Player）。
