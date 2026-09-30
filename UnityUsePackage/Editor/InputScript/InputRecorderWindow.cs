@@ -113,19 +113,19 @@ namespace UnityUse.InputScript.Editor
             EditorGUILayout.BeginHorizontal();
             using (new EditorGUI.DisabledScope(rec.IsActive))
             {
-                if (GUILayout.Button("▶ Play & Record", GUILayout.Height(28))) StartRecordingOrAfterPlay();
+                if (GUILayout.Button("Enter Play Mode & Record", GUILayout.Height(28))) StartRecordingOrAfterPlay();
             }
             using (new EditorGUI.DisabledScope(rec.State != "recording" && rec.State != "paused"))
             {
                 if (rec.State == "paused")
                 {
-                    if (GUILayout.Button("▶ Resume", GUILayout.Height(28))) rec.Resume();
+                    if (GUILayout.Button("Resume Recording", GUILayout.Height(28))) rec.Resume();
                 }
                 else
                 {
-                    if (GUILayout.Button("‖ Pause", GUILayout.Height(28))) rec.Pause();
+                    if (GUILayout.Button("Pause Recording", GUILayout.Height(28))) rec.Pause();
                 }
-                if (GUILayout.Button("■ Stop & Save", GUILayout.Height(28)))
+                if (GUILayout.Button("Stop Recording & Save", GUILayout.Height(28)))
                 {
                     var (err, _, path) = rec.Stop(UisRecorderSettings.OutputDir);
                     if (err != null) Debug.LogWarning($"[Recorder] {err}");
