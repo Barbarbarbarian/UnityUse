@@ -153,7 +153,7 @@ Runtime Player 可启用 TCP 服务器（默认端口 62211），并周期性地
 ### 信标格式
 
 ```json
-{"name":"unity_use_runtime_watersupply","host":"192.168.1.100","port":62211,"product":"WaterSupply"}
+{"name":"unity_use_runtime_myapp","host":"192.168.1.100","port":62211,"product":"MyApp"}
 ```
 
 ### 连接
@@ -248,7 +248,7 @@ MCP Server 采用 **无状态连接模式**：
 
 远程 Runtime 实例：
 ```json
-{"name":"unity_use_runtime_watersupply","host":"192.168.1.100","port":62211}
+{"name":"unity_use_runtime_myapp","host":"192.168.1.100","port":62211}
 ```
 
 向后兼容旧版纯文本格式（仅保存管道名称）。

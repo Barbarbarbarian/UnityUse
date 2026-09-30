@@ -55,7 +55,7 @@ cd UnityUseCli && dotnet run -- scan
 #   1. Force-import every changed .cs/.asmdef via execute_script:
 #      AssetDatabase.ImportAsset("<pkg>/<relpath>", ImportAssetOptions.ForceSynchronousImport)
 #      followed by AssetDatabase.Refresh() and a Debug.Log("SENTINEL ...") — the junction name
-#      differs per host project (read it from compiler error paths or package.json; e.g. KMLG =
+#      differs per host project (read it from compiler error paths or package.json; e.g. MyGame =
 #      "Packages/UnityUsePackage"), do not guess.
 #   2. get_logs --filter "SENTINEL" must show it (proof the import pipeline ran).
 #   3. Only then trust get_logs --level=error — checked twice, a few seconds apart.
@@ -306,4 +306,5 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour
 - [User Manual](Docs/UserManual.md) - User-facing manual
 - [Script Debugger](UnityUsePackage/Docs/ScriptDebugger.md) - Built-in script debugging tool
-- [UIS Input Script](Docs/UISInputScript.md) - Input script (UIS) design spec (planned, not yet implemented)
+- [UIS Input Script](Docs/UISInputScript.md) - Input script (UIS) design spec
+- [UIS Input Recorder](Docs/UISInputRecorder.md) - Input recorder guide (record live input to .uis)

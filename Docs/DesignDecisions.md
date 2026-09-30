@@ -601,7 +601,7 @@ go.GetComponentInChildren("Collider", true);
 - Unity API 演进时零维护成本（反射自适应新重载）
 - 历史包袱可弃：属性当方法调用的死代码（`Selection.get_*`、`EditorApplication.isPlaying()`）无任何调用方
 
-**验证：** 650 条 headless 全量回归通过（含删除前新增的 Find*/Instantiate/CreatePrimitive 反射路径等价性用例），KMLG 实测 repro/addon/parity 脚本全部通过。
+**验证：** 650 条 headless 全量回归通过（含删除前新增的 Find*/Instantiate/CreatePrimitive 反射路径等价性用例），MyGame 实测 repro/addon/parity 脚本全部通过。
 
 **行为变更（有意）：** `PrefabUtility.GetPrefabAssetType/GetPrefabInstanceStatus` 返回枚举而非字符串（与 C# 一致）；未匹配任何重载的调用现在报"方法存在但重载不匹配"而非静默降级；裸全局 `Find(...)` 等此前文档宣称的 GameObject 回退实际从未生效（回退只挂 UnityEngine.Object），文档表格已修正。
 
@@ -623,7 +623,7 @@ go.GetComponentInChildren("Collider", true);
 
 **明确不做：** 静态字段写通道（无真实需求，出现再加指定写 API）；`MethodInfo.Invoke` 任何形式的放行。
 
-**验证：** headless 全量回归（含改写的 Guard/Hint 管线测试与新增 Boundary 套件）；KMLG 实测读链、拦截文案、DebugUtils 抛错；script_ref 文档同步后 republish。
+**验证：** headless 全量回归（含改写的 Guard/Hint 管线测试与新增 Boundary 套件）；MyGame 实测读链、拦截文案、DebugUtils 抛错；script_ref 文档同步后 republish。
 
 **替代方案：** 全面放行反射（写侧的序列化回滚陷阱与编辑器稳定性不可接受）；维持现状只修提示误报（读侧改写往返的摩擦持续存在，且 hint 与行为的矛盾会训练 agent 忽略提示）。
 
@@ -644,7 +644,7 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **决策：** 新增与 UCMD 并立的输入脚本系统（Unity Input Script，`.uis`），完整规范见 [UISInputScript.md](UISInputScript.md)。要点：脚本编译为输入事件时间线、帧调度器逐 Tick 推进、可插拔后端（dispatch = ExecuteEvents 复用 click_ui；injected = Input System 虚拟设备 + 绝对 StateEvent）；收敛红线"时间线不是语言"——无变量/表达式/if，自适应逻辑留给 agent 编排循环；坐标系钉死屏幕像素/左下原点 + `@path` 目标糖让坐标成为次要选项；默认时序贴近物理真实（行间隔帧、click 跨 2 帧——单帧 down+up 对轮询代码是低频未测试状态）；中间步骤失败默认早停，`?`/`!` 行级严重度修饰符，无全局续跑无 try 块；`pause_on_finish` 用 `EditorApplication.isPaused`（拒绝 timeScale=EPSILON），配 `paused_by_us` 所有权实现"世界只在脚本驱动期间前进"；单飞三命令接口（run_input_script / get_input_status / abort_input），提交形态照抄 execute_script、执行语义异步（wait 短连接轮询 + marker 日志双通道）；错误四要素（位置/原因/上下文救济/补救指向）+ 解析错误一次性全报。解析走 ANTLR 小语法 + NUnit 单测，不带 UCMD 的 harness/corpus 设施；两语法共享 Antlr4.Runtime.Standard.dll 但互不 import，系统间是单向桥（UIS 经 UCMD 表达式查询状态，UCMD 永不驱动输入）。分期：P0 `fill_inputfield` + `get_object screen_rect`（零依赖先行）→ P1 DSL + 调度器 + dispatch → P2 注入后端 + 能力探测 + 截图标注 → P3 v-later 清单（wait-until-true、addon 复用、step_frame 等）。
 
-**验证：** P0（`fill_inputfield` + `get_object` 的 `screen_rect`/`screen_pos`，含共享助手 `UiScreenGeom`）、P1（ANTLR 语法 + 时间线驱动 + 帧调度器双宿主 + dispatch 后端 + 三命令三层 + `uis_ref`）与 P2（注入后端：Input System 虚拟设备 + StateEvent、条件 asmdef、`key/tap/hold/type`、`backend` 参数、能力探测、`click_ui --real` 糖化、截图 `--grid`/`--at` 标注）已实现：headless 全量回归 762 通过 / 0 失败 / 3 忽略（注入测试条件编译——headless 宿主无 Input System 包自动出局，带包工程跑）；KMLG 演练场 Play 模式狗食通过（成功流 / 严格遮挡检测 / 默认告警 / pause_on_finish 与隐式恢复 / 域重载存活 / InputProbe 证实 hold 30f 帧级精确、tap+type 设备层全可见 / `--real` 异步完成 / 网格标注截图目检）。P3（wait-until-true、addon 复用、step_frame 等）按分期实现后逐段验证（Player 狗食、IL2CPP）。
+**验证：** P0（`fill_inputfield` + `get_object` 的 `screen_rect`/`screen_pos`，含共享助手 `UiScreenGeom`）、P1（ANTLR 语法 + 时间线驱动 + 帧调度器双宿主 + dispatch 后端 + 三命令三层 + `uis_ref`）与 P2（注入后端：Input System 虚拟设备 + StateEvent、条件 asmdef、`key/tap/hold/type`、`backend` 参数、能力探测、`click_ui --real` 糖化、截图 `--grid`/`--at` 标注）已实现：headless 全量回归 762 通过 / 0 失败 / 3 忽略（注入测试条件编译——headless 宿主无 Input System 包自动出局，带包工程跑）；MyGame 演练场 Play 模式狗食通过（成功流 / 严格遮挡检测 / 默认告警 / pause_on_finish 与隐式恢复 / 域重载存活 / InputProbe 证实 hold 30f 帧级精确、tap+type 设备层全可见 / `--real` 异步完成 / 网格标注截图目检）。P3（wait-until-true、addon 复用、step_frame 等）按分期实现后逐段验证（Player 狗食、IL2CPP）。
 
 **替代方案：** 输入编排并入 UCMD（需重构 Executor/SteppableExecutor/SafetyChecker 三个 AST 访问者的执行模型，且时序语法塞进 C# 子集徒增 LLM 生成负担，否决）；手写行式解析器（运输链对空白敏感语法不友好、路线图上的块结构与嵌入式表达式使纯行式前提消失，评审后否决改用 ANTLR）。
 

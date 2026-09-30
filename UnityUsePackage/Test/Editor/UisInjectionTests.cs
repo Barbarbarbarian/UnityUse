@@ -9,7 +9,7 @@ namespace UnityUse.Test.Editor
 {
     /// <summary>
     /// injected 后端测试（条件编译：工程含 com.unity.inputsystem 才编译——headless 宿主
-    /// 无此包时整体编译出局，注入验证由 KMLG 等带 Input System 的工程跑）。
+    /// 无此包时整体编译出局，注入验证由 MyGame 等带 Input System 的工程跑）。
     ///
     /// 验证面：虚拟设备状态写入对轮询代码可见（Mouse.current/Keyboard.current 直读）、
     /// 组合键全量状态、ReleaseAllHeld 清理不变量 + 设备销毁。

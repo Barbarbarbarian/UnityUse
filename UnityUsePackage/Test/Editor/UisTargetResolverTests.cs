@@ -10,7 +10,7 @@ namespace UnityUse.Test.Editor
     /// 覆盖：无前缀普通路径兼容、前导斜杠容忍、找到但未激活的精确错误、
     /// 未找到 + 上下文救济（父节点子物体列表）、未知 scheme 带指引报错。
     /// scene: 限定与 DDOL 解析需要命名场景/播放态——headless 匿名场景无法覆盖
-    /// （SceneAddressTests 同款限制），由 KMLG 狗食验证。
+    /// （SceneAddressTests 同款限制），由 MyGame 狗食验证。
     /// </summary>
     [TestFixture]
     public class UisTargetResolverTests

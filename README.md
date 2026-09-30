@@ -312,6 +312,7 @@ dotnet test
 - [工具说明](Docs/Tools.md) - 工具参考
 - [脚本语言](Docs/ScriptLanguage.md) - UCMD 脚本语法
 - [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
+- [UIS 输入录制器](Docs/UISInputRecorder.md) - 把实时操作录成 .uis 脚本
 - [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
 
 ## 许可证
