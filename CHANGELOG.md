@@ -12,6 +12,35 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**UIS domain-reload / play-mode lifecycle**
+
+- `run_input_script`'s PendingActionQueue intent no longer self-completes one frame after
+  submission: the executor now returns keepPending while the script runs, so a domain
+  reload during playback (e.g. `refresh_assets` mid-script) restores through the
+  abort-marker matrix and the promised `input_script finished` marker actually appears —
+  previously the intent was removed before any reload could observe it and agents polling
+  the marker waited forever
+- domain-reload terminal synthesis now only fires from an `idle` snapshot: a fast script
+  that completed naturally before the reload keeps its `completed` status (previously the
+  snapshot could be overwritten with `aborted/domain_reload`, contradicting the marker)
+- exiting play mode now aborts scripts that were submitted while playing (script
+  lifetime is bound to the play session, per UISInputScript.md §13): the static scheduler
+  instance survives the play exit (no domain reload by default) and used to keep
+  dispatching clicks/drags to edit-mode scene objects until a misleading timeout/step_failed;
+  scripts submitted in edit mode (`submitted_in_play=false`) intentionally keep running
+  across play transitions — unchanged
+- `get_input_status` response carries a new `submitted_in_play` field
+- `UisSchedulerHost.Ensure()` disables stale host components before the deferred
+  `Destroy` — a same-frame double Tick advanced frame-based waits (`wait Nf`) twice per
+  editor frame
+- Play & Record's delayed-start intent (SessionState) is cleared when returning to edit
+  mode: a failed play entry (compile errors) used to leave the key set and the next
+  successful play session would silently auto-start recording
+- UISInputScript.md §3.5 now documents that edit-mode `Nf` frame waits are not a stable
+  wall clock: they follow the editor Interaction Mode (measured: Default/unfocused
+  ~10 ticks/s vs No Throttling 10,000+ ticks/s — three orders of magnitude); use
+  ms/s units when wall-clock determinism matters
+
 **Locale hardening (Roslyn CA1305 sweep)**
 
 - CLI numeric output/parsing is now culture-invariant: input-script status and

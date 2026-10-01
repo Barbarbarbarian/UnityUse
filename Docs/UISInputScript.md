@@ -146,6 +146,8 @@ scene:MainScene/Canvas/Btn  场景限定（多场景同名根消歧；DDOL：sce
 
 **编辑模式的"帧"**：定义为 `EditorApplication.update` 的一个 tick（播放态帧 = player loop）。两种"帧"在文档与 `uis_ref` 中写明。
 
+**编辑态 `Nf` 的墙钟时长随 Interaction Mode 大幅变化（2026-10 实测）**：编辑器 update 的节流由 Preferences > General > Interaction Mode 决定，帧等待不是稳定时钟——Default 模式下编辑器失焦即深度节流（实测 ~10 tick/s，`wait 120f` ≈ 12.5s），控制面板"允许后台运行"开关（No Throttling）下永不空闲（实测 ~10,000+ tick/s，`wait 120f` ≈ 11ms，三个数量级之差）。播放态不受影响（player loop 语义）。**需要墙钟确定的等待用 `ms`/`s` 单位；`Nf` 的语义是"帧边界对齐"（帧语义/隔帧可见性），不是时间**。
+
 ### 3.6 无 `end`/`pause` 动词
 
 无条件 DSL 里 `end` 语义空洞（最后一行即结束）。结束时的输入状态清理是调度器不变量（5.3），暂停是命令参数（第 8 节），都不进语法。

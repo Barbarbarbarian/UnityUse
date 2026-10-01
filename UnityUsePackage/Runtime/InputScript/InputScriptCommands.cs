@@ -231,6 +231,7 @@ namespace UnityUse.InputScript
                 input_state_clean = snap.input_state_clean,
                 script_path = snap.script_path,
                 backend = snap.backend,
+                submitted_in_play = snap.submitted_in_play,
                 failures = snap.failures,
                 error = snap.error,
                 note = snap.note,
@@ -436,6 +437,8 @@ namespace UnityUse.InputScript
             public bool? input_state_clean;
             public string? script_path;
             public string? backend;
+            /// <summary>提交时是否在播放态（退出 Play 的终止裁决用；编辑态提交的脚本跨 Play 继续跑）。</summary>
+            public bool submitted_in_play;
             public List<string>? failures;
             public UisFailureInfo? error;
             public string? note;

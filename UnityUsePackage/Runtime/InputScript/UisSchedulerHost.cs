@@ -17,14 +17,22 @@ namespace UnityUse.InputScript
         {
             if (_instance != null) return;
 
-            // 清理历史泄漏实例（早期版本误用 HideAndDontSave，跨域重载存活）
+            // 清理历史泄漏实例（早期版本误用 HideAndDontSave，跨域重载存活）。
+            // Destroy 延迟到帧末生效——先禁用组件，否则本帧新旧宿主可能双 Tick，
+            // 帧语义等待（wait Nf）会在单个编辑器帧内步进两次
             var stale = UnityEngine.Object.FindObjectsOfType<UisSchedulerHost>(true);
             foreach (var old in stale)
-                if (old != null) UnityEngine.Object.Destroy(old);
+            {
+                if (old == null) continue;
+                old.enabled = false;
+                UnityEngine.Object.Destroy(old);
+            }
 
             var go = new GameObject("UisSchedulerHost");
             _instance = go.AddComponent<UisSchedulerHost>();
-            DontDestroyOnLoad(go);   // 不用 HideAndDontSave：DontSave 对象跨重载存活会干扰 Play 进入
+            // 不用 HideAndDontSave：DontSave 对象跨重载存活会干扰 Play 进入。
+            // DontDestroyOnLoad 在编辑态会抛异常（编辑器限制）——本宿主设计上只在播放态创建
+            if (Application.isPlaying) DontDestroyOnLoad(go);
         }
 
         private void Update() => InputScriptScheduler.Instance.Tick();

@@ -56,13 +56,7 @@ namespace UnityUse.InputScript.Editor
                 _recorderWasActive = false;
             }
 
-            PendingActionQueue.RegisterExecutor(KindInputScript, intent =>
-            {
-                // 重载后意图仍挂着 = 脚本死于域重载（自然结束时已 Complete）
-                InputScriptScheduler.Instance.SynthesizeDomainReloadTerminal(intent.payloadJson);
-                _pendingIntentId = null;
-                return false;   // 同步完成
-            });
+            PendingActionQueue.RegisterExecutor(KindInputScript, intent => ExecutePendingIntent(intent));
 
             EditorApplication.update += () =>
             {
@@ -121,12 +115,28 @@ namespace UnityUse.InputScript.Editor
                 }
                 else if (change == PlayModeStateChange.ExitingPlayMode)
                 {
+                    // 播放态提交的脚本生命周期绑定 Play 会话（UISInputScript.md §13）：
+                    // 默认退出 Play 不触发域重载——静态调度器携后端幸存，编辑宿主恢复
+                    // Tick 后脚本会在编辑态继续对场景派发输入（直到误导性 timeout/step_failed）。
+                    // 终止在下一帧边界生效（Tick 见 _abortRequested → Terminate(aborted)
+                    // + ReleaseAllHeld）；编辑态提交的脚本（submitted_in_play=false）不受影响
+                    var snap = InputScriptScheduler.Instance.Snapshot;
+                    if (snap.submitted_in_play && InputScriptScheduler.Instance.IsRunning)
+                        InputScriptScheduler.Instance.RequestAbort();
+
                     UisRecorder.Instance.NotifyExitingPlay();
                     // 正常退出已 Stop 保存：就绪清掉恢复标记——否则退出引发的域重载后，
                     // static ctor 会把过时的周期转储再捞一份 recovered_*.uis
                     SessionState.EraseBool(RecorderActiveKey);
                     _recorderWasActive = false;
                     TryDeleteFlushFile();
+                }
+                else if (change == PlayModeStateChange.EnteredEditMode)
+                {
+                    // Play & Record 的延迟启动意图：进 Play 失败（编译错误挡下/取消进入）
+                    // 时键会残留，之后任意一次成功进 Play 会意外自动开录——回到编辑态即清。
+                    // 正常路径的键已在 EnteredPlayMode 消费，此处只清残留（幂等）。
+                    SessionState.EraseBool(PendingPlayStartKey);
                 }
             };
 
@@ -163,6 +173,20 @@ namespace UnityUse.InputScript.Editor
                 UisRecorder.Instance.SetHotkeyFilter(null);
             }
         }
+
+        // ── PAQ 执行器（P1-A 修复后的 keepPending 契约） ──
+
+        /// <summary>
+        /// PAQ 执行器契约：脚本运行中 = keepPending（意图留队镜像进 SessionState，
+        /// 域重载后由 abort-marker 恢复矩阵发 "input_script finished" marker；
+        /// 正常/失败收尾由 OnScriptFinished 的 Complete 完成）。
+        /// 不在跑 = 同步完成（快脚本先于 PAQ 分发自然结束——此时 OnScriptFinished 已
+        /// Complete 移除意图，这里只作兜底，不合成任何终态）。
+        /// 旧实现无条件 return false 且当场合成终态：意图在提交后一帧内被移出恢复矩阵，
+        /// 脚本运行中发生域重载时 marker 永不出现——而 run 响应承诺了 marker 轮询路径。
+        /// </summary>
+        public static bool ExecutePendingIntent(PendingActionQueue.PendingIntent intent)
+            => InputScriptScheduler.Instance.IsRunning;
 
         // ── 录制域重载恢复（PollRecorderRecoveryState 驱动标记与周期转储） ──
 

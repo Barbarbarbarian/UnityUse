@@ -35,6 +35,8 @@ namespace UnityUse.InputScript
         public string? note;
         public string? script_path;
         public string backend = "";
+        /// <summary>提交时是否在播放态——退出 Play 的终止裁决用（编辑态提交的脚本跨 Play 继续跑是设计行为）。</summary>
+        public bool submitted_in_play;
         public double started_at_unix_ms;
 
         /// <summary>浅复制（failures 列表换新引用，元素共享——命令层即刻序列化，无后续变异）。</summary>
@@ -134,6 +136,7 @@ namespace UnityUse.InputScript
                 total_lines = timeline.TotalLines,
                 script_path = scriptPath,
                 backend = backend.Name,
+                submitted_in_play = Application.isPlaying,
                 started_at_unix_ms = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             };
             _runner = Run();
@@ -207,10 +210,12 @@ namespace UnityUse.InputScript
         /// <summary>
         /// 域重载后合成终态：静态实例随重载归零，Editor 宿主凭 SessionState 标记重建
         /// aborted/domain_reload 快照——status 不凭空消失（§5.5），下次查询/提交后覆盖。
+        /// 只从 idle（无信息态）合成：任何已有终态不可覆写——快脚本先于重载自然完成的
+        /// completed 必须原样保留（marker 与 get_input_status 两通道一致）。
         /// </summary>
         public void SynthesizeDomainReloadTerminal(string? scriptPath)
         {
-            if (_snapshot.status == "running") return;   // 真在跑（不该发生）不覆盖
+            if (_snapshot.status != "idle") return;
             _snapshot = new UisRunSnapshot
             {
                 status = "aborted",
