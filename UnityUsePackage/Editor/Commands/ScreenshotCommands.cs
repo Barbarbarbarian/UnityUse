@@ -246,11 +246,21 @@ namespace UnityUse.Editor.Commands
             public string file_path = "";
             public string? target_path;
             public int target_instance_id;
+
+            // 域重载重跑支持:首轮聚焦前把用户原始相机状态存进载荷(局部变量活不过重载),
+            // 重跑时先还原孤儿聚焦状态再重新走完整流程;has_original 为 false 表示首轮或已还原
+            public bool has_original;
+            public bool original_orthographic;
+            public float original_size;
+            public Vector3 original_pivot = Vector3.zero;
+            public Quaternion original_rotation = Quaternion.identity;
         }
 
         /// <summary>
         /// scene+target 截图执行器：聚焦目标 → 等一帧（SceneView 相机参数生效）→ 截图 → 恢复状态。
         /// 返回 true 直到续帧截图完成（Complete 在续帧里调用）。
+        /// 域重载后按 PolicyRerun 重新入队:载荷里的原始相机状态先把上一轮的孤儿聚焦还原掉,
+        /// 再重新聚焦重截——而不是把 SceneView 留在对焦状态 + 轮询方无终态。
         /// </summary>
         private static bool ExecuteSceneTargetScreenshot(PendingActionQueue.PendingIntent intent)
         {
@@ -265,6 +275,21 @@ namespace UnityUse.Editor.Commands
                 throw new InvalidOperationException("screenshot_scene_target: no active Scene view.");
             }
 
+            // 域重载重跑:还原上一轮孤儿聚焦的相机状态(重跑本身会重新快照)
+            if (payload.has_original)
+            {
+                try
+                {
+                    sceneView.orthographic = payload.original_orthographic;
+                    sceneView.size = payload.original_size;
+                    sceneView.pivot = payload.original_pivot;
+                    sceneView.rotation = payload.original_rotation;
+                    sceneView.Repaint();
+                }
+                catch { /* 还原尽力而为,不阻断重跑 */ }
+                payload.has_original = false;
+            }
+
             var camera = sceneView.camera;
             var target = FindTargetObject(payload.target_path,
                 payload.target_instance_id != 0 ? payload.target_instance_id : null);
@@ -274,12 +299,19 @@ namespace UnityUse.Editor.Commands
                     "screenshot_scene_target: target not found (instance_id 在域重载后会失效，请用路径).");
             }
 
-            // 保存原始相机状态
+            // 保存原始相机状态(同时写入载荷,域重载后重跑据此还原)
             var originalOrthographic = camera.orthographic;
             var originalSize = sceneView.size;
             var originalPivot = sceneView.pivot;
             var originalRotation = sceneView.rotation;
             var originalTargetTexture = camera.targetTexture;
+
+            payload.has_original = true;
+            payload.original_orthographic = originalOrthographic;
+            payload.original_size = originalSize;
+            payload.original_pivot = originalPivot;
+            payload.original_rotation = originalRotation;
+            PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
 
             // 调整相机对准目标
             FocusOnTarget(sceneView, target);

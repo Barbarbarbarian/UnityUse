@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
@@ -108,6 +109,22 @@ namespace UnityUse.Editor.Utils
             }
         }
 
+        /// <summary>
+        /// 更新意图载荷并落盘。长生命周期执行器(多帧/跨重跑)用它把执行中产生的状态
+        /// 写回载荷——局部变量活不过域重载,载荷可以(screenshot_scene_target 的
+        /// 原始相机状态还原是首个用户)。
+        /// </summary>
+        public static void UpdatePayload(string id, string payloadJson)
+        {
+            lock (_lock)
+            {
+                var intent = _pending.FirstOrDefault(i => i.id == id);
+                if (intent == null) return;
+                intent.payloadJson = payloadJson;
+                Persist();
+            }
+        }
+
         /// <summary>主循环驱动：首次 Tick 先恢复域重载前的意图，之后空闲时执行所有 queued 意图。</summary>
         private static void Tick()
         {
@@ -198,20 +215,34 @@ namespace UnityUse.Editor.Utils
             {
                 foreach (var intent in restored)
                 {
-                    switch (intent.resumePolicy)
+                    // 逐意图防护:一个意图的处理异常不能吞掉其余意图的终态
+                    // (此前 EmitAbortMarker 的订阅者抛异常会让剩余意图既不恢复也无 marker)
+                    try
                     {
-                        case PolicyRerun when intent.status == StatusQueued:
-                            // 重新排队等 Tick 执行
-                            intent.status = StatusQueued;
-                            _pending.Add(intent);
-                            break;
-                        case PolicyRerun:
-                            // started + rerun：重载多半由它自己引发，marker 已发，丢弃
-                            break;
-                        case PolicyAbortMarker:
-                            EmitAbortMarker(intent);
-                            break;
-                        // ignore：静默丢弃
+                        switch (intent.resumePolicy)
+                        {
+                            case PolicyRerun when intent.status == StatusQueued:
+                                // 重新排队等 Tick 执行
+                                intent.status = StatusQueued;
+                                _pending.Add(intent);
+                                break;
+                            case PolicyRerun:
+                                // started + rerun：重载多半由它自己引发，marker 已发，丢弃。
+                                // 但带 markerName 的意图(如 screenshot_scene_target)例外——它们在
+                                // "开始执行"与"续帧完成"之间遇重载时,承诺的终态 marker 还没打,
+                                // 静默丢弃会让轮询方无限等(refresh_assets 无 marker,不受影响)
+                                if (!string.IsNullOrEmpty(intent.markerName))
+                                    EmitAbortMarker(intent);
+                                break;
+                            case PolicyAbortMarker:
+                                EmitAbortMarker(intent);
+                                break;
+                            // ignore：静默丢弃
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogError($"{LogPrefix} recovery of pending action '{intent.kind}' failed: {ex}");
                     }
                 }
                 // 恢复出的 queued 意图需要重新落盘（供再次重载时恢复）
