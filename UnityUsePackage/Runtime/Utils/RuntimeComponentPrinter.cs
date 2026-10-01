@@ -68,11 +68,13 @@ namespace UnityUse.Runtime.Utils
         /// </summary>
         private static string GetReflectedFields(UnityEngine.Object obj)
         {
+            // 声明提升到 try 外:catch 里要报告"失败前已收集多少条"作为失败标记
+            var entries = new List<string>();
             try
             {
                 var type = obj.GetType();
                 var fields = type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
-                var entries = new List<string>(Math.Min(fields.Length, MaxProperties + 1));
+                entries = new List<string>(Math.Min(fields.Length, MaxProperties + 1));
                 var total = 0;
                 var shown = 0;
 
@@ -100,9 +102,14 @@ namespace UnityUse.Runtime.Utils
                 var separator = entries.Count >= MultilineFieldThreshold ? "\n" : ", ";
                 return string.Join(separator, entries);
             }
-            catch
+            catch (Exception ex)
             {
-                return string.Empty;
+                // 失败标记：此前返回空串，遍历失败的组件在 get_object 里显示为"没有属性"——
+                // 与"真的没有可打印字段"无法区分
+                var prefix = entries.Count > 0
+                    ? string.Join(", ", entries) + ", "
+                    : "";
+                return prefix + $"(property traversal failed after {entries.Count} fields: {ex.GetType().Name})";
             }
         }
 

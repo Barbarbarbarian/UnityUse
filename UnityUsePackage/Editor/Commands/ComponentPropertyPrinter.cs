@@ -108,9 +108,16 @@ namespace UnityUse.Editor.Commands
                 if (total > shown)
                     entries.Add(new PropertyEntry { key = "_truncated", value = total - shown, display = $"+{total - shown} more fields" });
             }
-            catch
+            catch (Exception ex)
             {
-                // 序列化遍历失败（非常规组件）：返回已收集的部分
+                // 序列化遍历失败（非常规组件）：返回已收集的部分，但必须带上失败标记——
+                // 此前部分/空结果与"组件本来就没有序列化字段"无法区分
+                entries.Add(new PropertyEntry
+                {
+                    key = "_error",
+                    value = ex.GetType().Name,
+                    display = $"property traversal failed after {entries.Count} entries ({ex.Message.Split('\n')[0]})"
+                });
             }
 
             // 补充信息（Transform/RectTransform 的 rotation_euler 等）作为条目追加，
@@ -311,11 +318,12 @@ namespace UnityUse.Editor.Commands
         /// </summary>
         public static string GetObjectSerializedProperties(UnityEngine.Object obj)
         {
+            // 声明提升到 try 外:catch 里要报告"失败前已收集多少条"作为失败标记
+            var entries = new List<string>(MaxProperties + 1);
             try
             {
                 using var serializedObject = new SerializedObject(obj);
                 var property = serializedObject.GetIterator();
-                var entries = new List<string>(MaxProperties + 1);
                 var total = 0;
                 var shown = 0;
                 var truncated = false;
@@ -351,9 +359,14 @@ namespace UnityUse.Editor.Commands
                 var separator = entries.Count >= MultilineFieldThreshold ? "\n" : ", ";
                 return string.Join(separator, entries);
             }
-            catch
+            catch (Exception ex)
             {
-                return null;
+                // 失败标记（与结构化路径同款）：此前返回 null → 上游 ?? string.Empty 变成空串,
+                // 遍历失败的组件在 get_object 里显示为"没有任何属性"
+                var prefix = entries.Count > 0
+                    ? string.Join(", ", entries) + ", "
+                    : "";
+                return prefix + $"(property traversal failed after {entries.Count} fields: {ex.GetType().Name})";
             }
         }
 

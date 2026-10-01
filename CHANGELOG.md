@@ -12,6 +12,22 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**UDP beacon / property printers (batch 5 wrap-up)**
+
+- beacon host IP selection now prefers UP interfaces with a default gateway (virtual
+  Hyper-V/WSL2/VirtualBox adapters rarely carry one; DNS host-entry order is
+  uncontrolled and previously picked unreachable virtual IPs), recomputes every 30s
+  (DHCP renew / VPN no longer leaves a stale IP in the beacon), and does NOT broadcast
+  at all when no usable LAN IPv4 exists — the 127.0.0.1 fallback made remote scanners
+  pair with a Player on their own machine; 10 consecutive send failures now warn once
+  (empty catch = silent beacon death, indistinguishable from "player not running");
+  the beacon name is JSON-escaped like the product name always was
+- component property traversal failures are marked instead of vanishing: structured
+  results gain an `_error` PropertyEntry, text paths (Editor + Runtime) append
+  "(property traversal failed after N fields: …)" — a component whose serialization
+  walk throws previously showed as "no properties at all", indistinguishable from
+  genuinely empty components
+
 **Addon scanning / connection config (batch 5)**
 
 - AddonScanner walks the project with a manual stack that PRUNES Library/Temp/obj/Bin
