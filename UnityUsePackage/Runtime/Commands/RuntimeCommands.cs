@@ -631,6 +631,12 @@ namespace UnityUse.Runtime
                 }
             }
 
+            // since：解析失败按协议错误返回——静默跳过时间过滤会让轮询方拿到上一轮的同名 marker
+            DateTime sinceTime = DateTime.MinValue;
+            var filterByTime = !string.IsNullOrEmpty(since);
+            if (filterByTime && !DateTime.TryParse(since, out sinceTime))
+                return new { success = false, error = $"Invalid since timestamp: '{since}' (expected ISO 8601, e.g. 2026-01-01T12:00:00.1234567+08:00)" };
+
             try
             {
                 List<LogEntry> logs;
@@ -648,17 +654,11 @@ namespace UnityUse.Runtime
                         if (level != "all" && !entry.level.Equals(level, StringComparison.OrdinalIgnoreCase))
                             continue;
 
-                        // Filter by time
-                        if (!string.IsNullOrEmpty(since))
-                        {
-                            if (DateTime.TryParse(since, out var sinceTime))
-                            {
-                                if (DateTime.TryParse(entry.timestamp, out var entryTime))
-                                {
-                                    if (entryTime < sinceTime) continue;
-                                }
-                            }
-                        }
+                        // Filter by time: keep only entries after since; entries whose timestamp
+                        // fails to parse count as older (better to miss than to hand the poller
+                        // a stale marker from a previous run)
+                        if (filterByTime && (!DateTime.TryParse(entry.timestamp, out var entryTime) || entryTime < sinceTime))
+                            continue;
 
                         // Filter by regex
                         if (filterRegex != null && !filterRegex.IsMatch(entry.message ?? ""))

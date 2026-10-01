@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System;
 using NUnit.Framework;
 using UnityUse.Editor.Commands;
 using UnityEngine;
@@ -74,6 +75,37 @@ namespace UnityUse.Test.Editor
             var result = LogCommands.GetLogs($"{{\"filter\": \"{Tag}\"}}");
 
             Assert.That(result.requested_count, Is.EqualTo(50));
+            Assert.That(result.count, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void InvalidSince_ReturnsProtocolError()
+        {
+            // 静默忽略坏时间戳会让轮询方拿到上一轮的同名 marker——必须显式报错
+            var result = LogCommands.GetLogs($"{{\"since\": \"not-a-timestamp\", \"filter\": \"{Tag}\"}}");
+
+            Assert.That(result.success, Is.False);
+            Assert.That(result.error, Does.Contain("since"));
+        }
+
+        [Test]
+        public void SinceInFuture_FiltersOutAllEntries()
+        {
+            var future = DateTime.Now.AddHours(1).ToString("O");
+            var result = LogCommands.GetLogs($"{{\"since\": \"{future}\", \"filter\": \"{Tag}\"}}");
+
+            Assert.That(result.success, Is.True);
+            Assert.That(result.count, Is.EqualTo(0));
+            Assert.That(result.total_matches, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void SinceInPast_KeepsAllEntries()
+        {
+            var past = DateTime.Now.AddHours(-1).ToString("O");
+            var result = LogCommands.GetLogs($"{{\"since\": \"{past}\", \"filter\": \"{Tag}\"}}");
+
+            Assert.That(result.success, Is.True);
             Assert.That(result.count, Is.EqualTo(3));
         }
     }

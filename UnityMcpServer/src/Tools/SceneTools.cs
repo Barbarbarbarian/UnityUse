@@ -95,7 +95,8 @@ public class SceneTools : StatelessToolBase
             var response = await connection.SendCommandAsync("find_objects", parameters);
             if (response == null)
             {
-                return JsonSerializer.Serialize(new FindResponse { Query = query ?? "", Results = new List<GameObjectInfo>() }, JsonOptions);
+                // 无响应 ≠ 空结果:静默返回空列表会让 agent 误信"场景里没有该物体"(假阴性)
+                return JsonSerializer.Serialize(new FindResponse { Query = query ?? "", Results = new List<GameObjectInfo>(), Count = 0, Error = "No response from Unity" }, JsonOptions);
             }
 
             return response;
@@ -131,10 +132,10 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("获取 Unity Console 日志。参数 count 为返回的最大日志数量（默认 50），level 为日志级别过滤（all/error/warning/log，默认 all），filter 为正则表达式过滤（匹配消息内容，包含），exclude 为正则表达式排除（匹配则不返回，用于消除 'There are 2 audio listeners' 这类每帧重复的噪声日志，避免真错误被挤出环形缓冲区）。")]
-    public async Task<string> GetLogs(int count = 50, string level = "all", string? filter = null, string? exclude = null)
+    [McpServerTool, Description("获取 Unity Console 日志。参数 count 为返回的最大日志数量（默认 50），level 为日志级别过滤（all/error/warning/log，默认 all），filter 为正则表达式过滤（匹配消息内容，包含），exclude 为正则表达式排除（匹配则不返回，用于消除 'There are 2 audio listeners' 这类每帧重复的噪声日志，避免真错误被挤出环形缓冲区），since 为 ISO 8601 时间戳（如 2026-01-01T12:00:00.1234567+08:00），只返回该时刻之后的日志——refresh_assets/run_tests/scan_test 等异步命令响应里的 timestamp 可直接用作 since，精确切分本次操作之后的日志；时间戳格式非法会返回错误而不是静默忽略。")]
+    public async Task<string> GetLogs(int count = 50, string level = "all", string? filter = null, string? exclude = null, string? since = null)
     {
-        Logger.Debug($"GetLogs called, count={count}, level={level}, filter={filter}, exclude={exclude}");
+        Logger.Debug($"GetLogs called, count={count}, level={level}, filter={filter}, exclude={exclude}, since={since}");
 
         return await ExecuteAsync(async connection =>
         {
@@ -143,7 +144,8 @@ public class SceneTools : StatelessToolBase
                 Count = count,
                 Level = level,
                 Filter = filter,
-                Exclude = exclude
+                Exclude = exclude,
+                Since = since
             };
 
             var response = await connection.SendCommandAsync("get_logs", parameters);

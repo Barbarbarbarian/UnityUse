@@ -82,6 +82,14 @@ namespace UnityUse.Editor.Commands {
 				}
 			}
 
+			// since：ISO 8601 时间戳。解析失败按协议错误返回——静默跳过时间过滤会让
+			// stub+marker 轮询方(run_tests/scan_test)拿到上一轮的同名 marker 当本轮结果
+			DateTime sinceTime = DateTime.MinValue;
+			var filterByTime = !string.IsNullOrEmpty(since);
+			if (filterByTime && !DateTime.TryParse(since, out sinceTime)) {
+				return new GetLogsResult { success = false, error = $"Invalid since timestamp: '{since}' (expected ISO 8601, e.g. 2026-01-01T12:00:00.1234567+08:00)" };
+			}
+
 			var result = new GetLogsResult { success = true };
 
 			try {
@@ -100,15 +108,10 @@ namespace UnityUse.Editor.Commands {
 							continue;
 						}
 
-						// 过滤时间
-						if (!string.IsNullOrEmpty(since)) {
-							if (DateTime.TryParse(since, out var sinceTime)) {
-								if (DateTime.TryParse(entry.timestamp, out var entryTime)) {
-									if (entryTime < sinceTime) {
-										continue;
-									}
-								}
-							}
+						// 过滤时间：只保留 since 之后；时间戳无法解析的条目按"早于 since"处理
+						// （宁缺勿旧——旧条目混入会破坏轮询切分契约）
+						if (filterByTime && (!DateTime.TryParse(entry.timestamp, out var entryTime) || entryTime < sinceTime)) {
+							continue;
 						}
 
 						// 按 regex 过滤消息

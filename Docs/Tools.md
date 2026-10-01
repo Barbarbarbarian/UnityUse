@@ -604,7 +604,7 @@ capture_screenshot(view: "game", output_path: "./Screenshots/game.png")
 | `level` | string | 否 | 日志级别过滤：`all`/`error`/`warning`/`log`。默认为 `all` |
 | `filter` | string | 否 | 正则表达式，匹配日志消息内容。大小写不敏感 |
 | `exclude` | string | 否 | 正则表达式，排除匹配的日志（用于压制每帧重复噪声） |
-| `since` | string | 否 | ISO 8601 时间戳，只返回此时间之后的日志（配合 `refresh_assets` 返回的 timestamp 使用） |
+| `since` | string | 否 | ISO 8601 时间戳，只返回此时间之后的日志（配合 `refresh_assets`/`scan_test`/`run_tests` 返回的 timestamp 使用，精确切分本次操作后的日志）。格式非法返回错误（不会静默忽略——否则轮询方可能拿到上一轮的同名 marker 当本轮结果） |
 
 #### 返回
 
@@ -650,6 +650,8 @@ get_logs(count: 20, level: "warning")
 get_logs(filter: "NullReference")
 // 组合使用：过滤错误中包含 asset 的日志
 get_logs(level: "error", filter: "asset")
+// 只取某次 refresh_assets 之后的编译错误（timestamp 来自该命令的响应）
+get_logs(since: "2026-01-01T12:00:00.1234567+08:00", level: "error")
 ```
 
 ---
