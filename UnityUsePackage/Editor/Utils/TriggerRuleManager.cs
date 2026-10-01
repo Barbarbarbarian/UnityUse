@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using Newtonsoft.Json;
 using UnityEditor;
@@ -17,8 +18,12 @@ namespace UnityUse.Editor.Utils
     /// get_logs --filter &lt;规则名&gt; 可轮询。锚点在登记时刻快照进规则（play_start 锚由 EnteredPlayMode
     /// 写入 SessionState），agent 的登记延迟不影响触发精度。
     ///
-    /// 域重载（黑障）存活照 PendingActionQueue 模式：规则表镜像到 SessionState（键 UnityUse.TriggerRules），
-    /// 新域首次 update Tick 时恢复；条件 AST 缓存不可序列化，恢复时按源码重建，失败则发 abort marker 终结。
+    /// 域重载（黑障）存活照 PendingActionQueue 模式：规则表镜像到
+    /// &lt;project&gt;/.unityuse/trigger_rules.json（原子写；SessionState 单值约 62KB 上限,
+    /// run_script 规则内嵌完整脚本文本,几条大脚本就让整表静默蒸发——2026-10 改文件存储），
+    /// 新域首次 update Tick 时恢复并删除文件（会话语义：编辑器干净退出即失效,崩溃残留可恢复）；
+    /// 条件 AST 缓存不可序列化，恢复时按源码重建，失败则发 abort marker 终结。
+    /// 帧计数器随域重载归零:恢复时所有帧域状态（锚/冷却/评估帧）统一重锚(见 Recover)。
     /// 退出 Play 清除所有 play_start 锚规则（play 结束后时序规则无意义，汇总日志即可，不逐条 abort）。
     ///
     /// 入口：UCMD 全局 builtin Schedule/CancelRules/ListRules（见 TriggerRuleBuiltins，经
@@ -28,7 +33,6 @@ namespace UnityUse.Editor.Utils
     public static class TriggerRuleManager
     {
         private const string LogPrefix = "[UnityUse]";
-        private const string SessionStateKey = "UnityUse.TriggerRules";
         private const string PlayAnchorKey = "UnityUse.TriggerRules.PlayStartAnchor";
         private const string AnchorRegistration = "registration";
         private const string AnchorPlayStart = "play_start";
@@ -48,31 +52,27 @@ namespace UnityUse.Editor.Utils
         private static readonly List<TriggerRuleSpec> _rules = new();
         private static readonly object _lock = new();
         private static bool _recovered;
+        private static bool _batchAllowedForTest;
 
         /// <summary>规则触发完成（marker 已发）。测试订阅观察，避免依赖日志捕获。</summary>
         public static event Action<TriggerFireResult>? OnRuleFired;
 
         static TriggerRuleManager()
         {
-            // 与 UnityUsePackage/SessionInfo 相同：AssetImportWorker 等子进程跳过，
-            // 避免子进程误起规则循环或写 SessionState
-            if (IsSubprocess()) return;
+            // 子进程守卫(公共实现见 SessionInfo):AssetImportWorker 等跳过,
+            // 避免子进程误起规则循环或读写规则文件
+            if (SessionInfo.IsSubprocess()) return;
 
             EditorApplication.update += Tick;
             EditorApplication.playModeStateChanged += OnPlayModeChanged;
+            // 干净退出即失效（会话语义,与原 SessionState 存活语义一致）;崩溃残留可在下次启动恢复
+            EditorApplication.quitting += () =>
+            {
+                try { if (File.Exists(PersistPath)) File.Delete(PersistPath); } catch { }
+            };
 
             // 恢复不在静态构造里做，推迟到首次 Tick（照 PendingActionQueue）：
             // 保证日志订阅就绪（abort marker 能进日志缓冲）且所有 [InitializeOnLoad] 先完成
-        }
-
-        private static bool IsSubprocess()
-        {
-            var args = Environment.GetCommandLineArgs();
-            foreach (var arg in args)
-            {
-                if (arg == "-batchMode" || arg == "-adb2") return true;
-            }
-            return false;
         }
 
         #region 登记 / 取消 / 查询（builtin 调用，主线程）
@@ -95,6 +95,13 @@ namespace UnityUse.Editor.Utils
             ValidateTrigger(spec.trigger, nowFrame, nowTime, nowRealtime);
             ValidateActions(spec.actions);
 
+            // batchmode/-adb2 编辑器不驱动 update 循环(静态构造已跳过订阅):规则登记了也永不触发,
+            // 与其静默无效,不如显式拒绝(与 input_script 的 batchmode 拒绝语义对齐)
+            if (SessionInfo.IsSubprocess() && !_batchAllowedForTest)
+                throw new TriggerRuleException(
+                    "trigger rules require a driven editor update loop — batchmode/-adb2 editors never tick; " +
+                    "use an interactive editor session");
+
             // 锚点快照：registration 取当前值；play_start 取 EnteredPlayMode 写入的 SessionState 锚
             if (spec.anchor_kind == AnchorPlayStart)
             {
@@ -102,9 +109,18 @@ namespace UnityUse.Editor.Utils
                     throw new TriggerRuleException(
                         "play_start anchor unavailable: anchor is captured at EnteredPlayMode — " +
                         "either not in play mode, or play started before this feature was loaded");
-                spec.anchor_frame = anchorFrame;
                 spec.anchor_time = anchorTime;
                 spec.anchor_realtime = anchorRealtime;
+
+                // mid-play 域重载(Recompile And Continue Playing)后 frameCount 归零,锚还带着旧域大帧号:
+                // 差值为负时"已过"检查放行、IsDue 要等计数爬回旧域量级——重基到当前帧(延时重新计时)
+                if (anchorFrame > nowFrame)
+                {
+                    anchorFrame = nowFrame;
+                    Debug.LogWarning($"{LogPrefix} play_start frame anchor predates a frame-counter reset " +
+                                     "(mid-play reload) — re-anchored to the current frame; frame-based delays restart");
+                }
+                spec.anchor_frame = anchorFrame;
 
                 // 晚登记竞态：目标时刻已过 → 立即报错（agent 换更大的目标重试），不静默错过/立即触发
                 var pastReason = CheckAnchorAlreadyPast(spec.trigger, anchorFrame, anchorTime, anchorRealtime,
@@ -136,8 +152,10 @@ namespace UnityUse.Editor.Utils
             {
                 if (_rules.Count >= MaxActiveRules && _rules.All(r => r.name != spec.name))
                     throw new TriggerRuleException($"too many active rules (max {MaxActiveRules}); CancelRules(...) first");
-                // 同名替换：移除旧 pending 规则
-                var replaced = _rules.RemoveAll(r => r.name == spec.name);
+                // 同名替换：移除旧 pending 规则,并 Invalidate 其条件 AST 缓存(否则旧 id 的 Program 永久滞留)
+                var replacedIds = _rules.Where(r => r.name == spec.name).Select(r => r.id).ToList();
+                _rules.RemoveAll(r => r.name == spec.name);
+                foreach (var replacedId in replacedIds) TriggerConditionEvaluator.Invalidate(replacedId);
                 _rules.Add(spec);
                 Persist();
             }
@@ -367,33 +385,54 @@ namespace UnityUse.Editor.Utils
 
         #region 域重载存活 / Play 模式锚点
 
+        private static string PersistPath => Path.Combine(
+            Directory.GetParent(Application.dataPath)!.FullName, ".unityuse", "trigger_rules.json");
+
         private static void Persist()
         {
             try
             {
-                SessionState.SetString(SessionStateKey, JsonConvert.SerializeObject(_rules));
+                // 原子写(临时文件+Move):Persist 在登记/取消/触发各路径高频调用,
+                // 半截文件会让恢复端整表反序列化失败
+                var dir = Path.GetDirectoryName(PersistPath)!;
+                if (!Directory.Exists(dir)) Directory.CreateDirectory(dir);
+                var tmp = PersistPath + ".tmp";
+                File.WriteAllText(tmp, JsonConvert.SerializeObject(_rules));
+                // Unity 的 netstandard 配置没有 File.Move(overwrite) 重载:先删后移
+                //(单写者场景,删除与移动之间的窗口无并发写)
+                if (File.Exists(PersistPath)) File.Delete(PersistPath);
+                File.Move(tmp, PersistPath);
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"{LogPrefix} failed to persist trigger rules: {ex.Message}");
+                // 响亮失败:静默降级 = 下一次域重载全量丢规则且无任何 abort marker
+                Debug.LogError($"{LogPrefix} failed to persist trigger rules to {PersistPath}: {ex.Message}");
             }
         }
 
-        /// <summary>域重载后恢复：规则自包含（锚点快照在规则里），条件规则重建求值缓存，失败逐条 abort。</summary>
+        /// <summary>
+        /// 域重载后恢复：规则自包含（锚点快照在规则里），条件规则重建求值缓存，失败逐条 abort。
+        /// 帧计数器随域重载归零:所有帧域状态(锚/冷却/评估帧)统一重锚,否则带着旧域大帧号进新域,
+        /// repeat 冷却/condition 的 every_frames 门/expire 超时会长期恒真或恒假(规则休眠数万帧)。
+        /// </summary>
         private static void RecoverFromSessionState()
         {
             List<TriggerRuleSpec>? restored = null;
             try
             {
-                var json = SessionState.GetString(SessionStateKey, "");
-                if (!string.IsNullOrEmpty(json))
-                    restored = JsonConvert.DeserializeObject<List<TriggerRuleSpec>>(json);
+                if (File.Exists(PersistPath))
+                {
+                    restored = JsonConvert.DeserializeObject<List<TriggerRuleSpec>>(File.ReadAllText(PersistPath));
+                    // 消费即删(会话语语):域重载后规则要么进表、要么按下方逻辑终结,文件不再代表活状态;
+                    // 进表的会在循环尾重新 Persist
+                    File.Delete(PersistPath);
+                }
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"{LogPrefix} failed to restore trigger rules: {ex.Message}");
+                try { if (File.Exists(PersistPath)) File.Delete(PersistPath); } catch { }
             }
-            SessionState.EraseString(SessionStateKey);
 
             if (restored == null || restored.Count == 0) return;
 
@@ -411,16 +450,35 @@ namespace UnityUse.Editor.Utils
                         continue;
                     }
 
-                    // Time.frameCount 在编辑器里随域重载归零：旧帧锚在新域失去意义，
-                    // delay_frames 保守重锚（重新计时整个延时），frame_index 保持原值（新计数下的绝对目标）
+                    // 帧计数器域重置:帧域锚按类型重锚
                     if (rule.anchor_frame > nowFrame)
                     {
-                        if (rule.trigger.type == TriggerDelayFrames)
+                        switch (rule.trigger.type)
                         {
-                            rule.anchor_frame = nowFrame;
-                            reAnchored++;
+                            case TriggerDelayFrames:
+                                // 延时重新计时(保守,与登记侧 play_start 重基同款语义)
+                                rule.anchor_frame = nowFrame;
+                                reAnchored++;
+                                break;
+                            case TriggerFrameIndex:
+                                // 绝对帧号在新计数下无意义:按"登记时的剩余量"重等(保守)
+                                rule.trigger.value = nowFrame + (rule.trigger.value - rule.anchor_frame);
+                                rule.anchor_frame = nowFrame;
+                                reAnchored++;
+                                break;
+                            default:
+                                // condition 的 expire 窗口以 anchor 为基准,负差永不超时——窗口重启;
+                                // delay_seconds/realtime 不用帧锚,重置无副作用
+                                rule.anchor_frame = nowFrame;
+                                reAnchored++;
+                                break;
                         }
                     }
+
+                    // 纯帧域状态无条件钳制:repeat 冷却(旧 last_fired 大帧号 → 冷却恒开)
+                    // 与 condition 的 every_frames 门(旧 last_eval → 恒跳过)在归零后全部冻结
+                    if (rule.last_fired_frame > nowFrame) rule.last_fired_frame = nowFrame;
+                    if (rule.last_eval_frame > nowFrame) rule.last_eval_frame = -1;
 
                     if (rule.trigger.type == TriggerCondition)
                     {
@@ -449,7 +507,8 @@ namespace UnityUse.Editor.Utils
             }
             if (reAnchored > 0)
                 Debug.LogWarning($"{LogPrefix} frame counter reset detected (domain reload): " +
-                                 $"{reAnchored} delay_frames rule(s) re-anchored (delay restarted)");
+                                 $"{reAnchored} rule(s) re-anchored into the new frame domain " +
+                                 "(frame delays restart from now; repeat cooldowns released)");
             if (dropped > 0)
                 Debug.Log($"{LogPrefix} trigger rules recovered: {_rules.Count} active, {dropped} dropped (play ended / invalid)");
         }
@@ -609,8 +668,8 @@ namespace UnityUse.Editor.Utils
             get { lock (_lock) { return _rules.Count; } }
         }
 
-        /// <summary>测试用：SessionState 键名（供测试直接播种恢复场景）。</summary>
-        public static string PersistKey => SessionStateKey;
+        /// <summary>测试用：规则文件路径（供测试直接播种/断言恢复场景）。</summary>
+        public static string PersistKey => PersistPath;
 
         /// <summary>测试用：Play 锚 SessionState 键名。</summary>
         public static string PlayAnchorPersistKey => PlayAnchorKey;
@@ -618,15 +677,17 @@ namespace UnityUse.Editor.Utils
         /// <summary>测试用：手动触发恢复流程（模拟域重载后的恢复）。</summary>
         public static void RecoverForTest() => RecoverFromSessionState();
 
-        /// <summary>测试用：清空规则与 SessionState（测试隔离用）。</summary>
+        /// <summary>测试用：清空规则与持久化文件（测试隔离用），并放开 batchmode 登记
+        /// （headless 测试跑在 -batchmode 下,生产语义是 Schedule 显式拒绝）。</summary>
         public static void ClearForTest()
         {
+            _batchAllowedForTest = true;
             lock (_lock)
             {
                 _rules.Clear();
                 TriggerConditionEvaluator.ClearCache();
-                SessionState.EraseString(SessionStateKey);
                 SessionState.EraseString(PlayAnchorKey);
+                try { if (File.Exists(PersistPath)) File.Delete(PersistPath); } catch { }
             }
         }
 

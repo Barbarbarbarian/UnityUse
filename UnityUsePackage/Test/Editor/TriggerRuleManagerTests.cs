@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -11,7 +12,7 @@ namespace UnityUse.Test.Editor
 {
     /// <summary>
     /// TriggerRuleManager 测试：触发判定（纯函数 IsDue 直喂值）、登记校验、
-    /// SessionState 恢复（手动播种模拟域重载，照 PendingActionQueueTests 模式）、
+    /// 文件镜像恢复（手动播种模拟域重载，照 PendingActionQueueTests 模式）、
     /// 动作执行与 on_error 语义。不驱动 EditorApplication.update、不真实切换 play/pause。
     /// </summary>
     [TestFixture]
@@ -143,7 +144,7 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
-        public void Schedule_ValidRule_PersistsToSessionState()
+        public void Schedule_ValidRule_PersistsToFile()
         {
             var rule = MakeRule("delay_realtime", 9999);
             rule.name = "persist_me";
@@ -151,7 +152,7 @@ namespace UnityUse.Test.Editor
 
             Assert.AreEqual(1, TriggerRuleManager.ActiveCount);
             Assert.AreEqual(id, rule.id, "返回 id 应与规则一致");
-            StringAssert.Contains("persist_me", SessionState.GetString(TriggerRuleManager.PersistKey, ""));
+            StringAssert.Contains("persist_me", File.ReadAllText(TriggerRuleManager.PersistKey));
             StringAssert.Contains("persist_me", TriggerRuleManager.ListRulesJson());
         }
 
@@ -226,9 +227,10 @@ namespace UnityUse.Test.Editor
             TriggerRuleManager.Schedule(good);
 
             // 非法条件规则过不了登记校验，只能以裸 JSON 播种（模拟旧版本/外部写入的残留）
-            SessionState.SetString(TriggerRuleManager.PersistKey,
-                SessionState.GetString(TriggerRuleManager.PersistKey, "[]").TrimEnd(']') +
+            File.WriteAllText(TriggerRuleManager.PersistKey,
+                File.ReadAllText(TriggerRuleManager.PersistKey).TrimEnd(']') +
                 ",{\"id\":\"bad\",\"name\":\"bad_cond\",\"anchor_kind\":\"registration\"," +
+                "\"anchor_frame\":0,\"anchor_time\":0,\"anchor_realtime\":0," +
                 "\"trigger\":{\"type\":\"condition\",\"expr\":\"1 +\",\"every_frames\":1}," +
                 "\"actions\":[{\"type\":\"log\",\"message\":\"x\"}],\"on_error\":\"abort_rest\"," +
                 "\"fire_count\":0,\"last_fired_frame\":0,\"last_eval_frame\":-1,\"status\":\"active\"}]");
@@ -262,7 +264,7 @@ namespace UnityUse.Test.Editor
             // Time.frameCount 随域重载归零：模拟旧域的大帧号锚（未来帧号），
             // 恢复时应重锚到当前帧（延时重新计时），而不是等到新域跑到那个帧号
             var futureAnchor = Time.frameCount + 500;
-            SessionState.SetString(TriggerRuleManager.PersistKey,
+            File.WriteAllText(TriggerRuleManager.PersistKey,
                 "[{\"id\":\"seed_reset\",\"name\":\"reset_rule\",\"anchor_kind\":\"registration\"," +
                 "\"anchor_frame\":" + futureAnchor + ",\"anchor_time\":0,\"anchor_realtime\":0," +
                 "\"trigger\":{\"type\":\"delay_frames\",\"value\":30,\"every_frames\":1}," +
@@ -274,6 +276,59 @@ namespace UnityUse.Test.Editor
             var rule = TriggerRuleManager.RulesForTest().Single();
             Assert.AreEqual("reset_rule", rule.name);
             Assert.GreaterOrEqual(Time.frameCount, rule.anchor_frame, "旧域帧锚应被重锚到当前帧附近");
+        }
+
+        [Test]
+        public void Recover_FrameCounterReset_ReAnchorsFrameIndexByRemainingDelta()
+        {
+            // frame_index 的绝对帧号在新计数下无意义:按"登记时的剩余量"在新域重等
+            var futureAnchor = Time.frameCount + 500;
+            File.WriteAllText(TriggerRuleManager.PersistKey,
+                "[{\"id\":\"seed_fi\",\"name\":\"fi_rule\",\"anchor_kind\":\"registration\"," +
+                "\"anchor_frame\":" + futureAnchor + ",\"anchor_time\":0,\"anchor_realtime\":0," +
+                "\"trigger\":{\"type\":\"frame_index\",\"value\":" + (futureAnchor + 300) + ",\"every_frames\":1}," +
+                "\"actions\":[{\"type\":\"log\",\"message\":\"x\"}],\"on_error\":\"abort_rest\"," +
+                "\"fire_count\":0,\"last_fired_frame\":0,\"last_eval_frame\":-1,\"status\":\"active\"}]");
+
+            TriggerRuleManager.RecoverForTest();
+
+            var rule = TriggerRuleManager.RulesForTest().Single();
+            Assert.AreEqual(Time.frameCount + 300, rule.trigger.value,
+                "frame_index 应按登记剩余量(300 帧)在新域重锚");
+        }
+
+        [Test]
+        public void Recover_FrameCounterReset_ClampsRepeatCooldownAndEvalGate()
+        {
+            // 旧域 last_fired_frame/last_eval_frame 大帧号进新域:repeat 冷却恒开、every_frames 门恒跳过
+            var futureFrame = Time.frameCount + 40000;
+            File.WriteAllText(TriggerRuleManager.PersistKey,
+                "[{\"id\":\"cd\",\"name\":\"cd_rule\",\"anchor_kind\":\"registration\"," +
+                "\"anchor_frame\":0,\"anchor_time\":0,\"anchor_realtime\":0," +
+                "\"trigger\":{\"type\":\"condition\",\"expr\":\"true\",\"every_frames\":5}," +
+                "\"repeat\":{\"count\":5,\"interval_frames\":6000}," +
+                "\"actions\":[{\"type\":\"log\",\"message\":\"x\"}],\"on_error\":\"abort_rest\"," +
+                "\"fire_count\":1,\"last_fired_frame\":" + futureFrame + ",\"last_eval_frame\":" + futureFrame + ",\"status\":\"active\"}]");
+
+            TriggerRuleManager.RecoverForTest();
+
+            var rule = TriggerRuleManager.RulesForTest().Single();
+            Assert.LessOrEqual(rule.last_fired_frame, Time.frameCount, "repeat 冷却帧应钳入新域(不再恒开)");
+            Assert.LessOrEqual(rule.last_eval_frame, Time.frameCount, "every_frames 评估帧应钳入新域(不再恒跳过)");
+        }
+
+        [Test]
+        public void Schedule_PlayStartAnchorAfterFrameReset_RebasesToCurrentFrame()
+        {
+            // mid-play 重编译后登记 play_start 规则:锚带着旧域大帧号时,登记侧就应重基,
+            // 而不是让 IsDue 等新域计数爬回旧域量级
+            TriggerRuleManager.SeedPlayAnchorForTest(Time.frameCount + 30000, 0, 0);
+            var rule = MakeRule("delay_frames", 30);
+            rule.anchor_kind = "play_start";
+            TriggerRuleManager.Schedule(rule);
+
+            Assert.LessOrEqual(TriggerRuleManager.RulesForTest()[0].anchor_frame, Time.frameCount,
+                "旧域 play 锚应被重基到当前帧");
         }
 
         [Test]
