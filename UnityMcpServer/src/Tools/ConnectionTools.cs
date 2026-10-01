@@ -18,8 +18,7 @@ public class ConnectionTools : StatelessToolBase
         try
         {
             using var connection = new ConnectionManager();
-            var pipes = connection.ScanPipes(query);
-            var pipeList = pipes.ToList();
+            var pipeList = connection.ScanPipes(query);
             Logger.Debug($"Scan found {pipeList.Count} pipes");
 
             var response = new Models.ScanResponse
@@ -60,7 +59,7 @@ public class ConnectionTools : StatelessToolBase
             Logger.Debug("No pipe specified, auto-scanning...");
 
             using var scanConnection = new ConnectionManager();
-            var pipes = scanConnection.ScanPipes(null).ToList();
+            var pipes = scanConnection.ScanPipes(null);
 
             if (pipes.Count == 0)
             {

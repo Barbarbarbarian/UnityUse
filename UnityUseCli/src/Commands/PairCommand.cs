@@ -79,7 +79,7 @@ Examples:
         // Auto-scan if no pipe name specified
         if (string.IsNullOrEmpty(pipeName))
         {
-            var pipes = connection.ScanPipes(null).ToList();
+            var pipes = connection.ScanPipes(null);
 
             if (pipes.Count == 0)
             {

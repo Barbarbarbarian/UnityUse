@@ -14,7 +14,7 @@ public interface IConnectionManager
     string? CurrentProject { get; }
     bool IsConnected { get; }
 
-    IEnumerable<PipeInfo> ScanPipes(string? query = null);
+    IReadOnlyList<PipeInfo> ScanPipes(string? query = null);
     Task<ConnectResult> ConnectAsync(string pipeName, bool includeAddons = false);
     Task<ConnectResult> ConnectTcpAsync(string host, int port, bool includeAddons = false);
     Task DisconnectAsync();
@@ -50,9 +50,10 @@ public class ConnectionManager : IConnectionManager, IDisposable
     private readonly object _lock = new();
 
     /// <summary>
-    /// 扫描可用的连接（本地 NamedPipe + 远程 UDP 信标合并）
+    /// 扫描可用的连接（本地 NamedPipe + 远程 UDP 信标合并）。
+    /// IReadOnlyList:急切建表 + 消费方普遍要 Count/索引,免掉各自的 ToList 拷贝
     /// </summary>
-    public IEnumerable<PipeInfo> ScanPipes(string? query = null)
+    public IReadOnlyList<PipeInfo> ScanPipes(string? query = null)
     {
         var localPipes = NamedPipeEnumerator.ListPipes(query);
 

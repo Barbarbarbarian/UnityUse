@@ -59,12 +59,12 @@ public abstract class UnityCommandBase : Command
             const int maxWaitMs = 20000;
             const int pollMs = 500;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            List<PipeInfo> availablePipes;
+            IReadOnlyList<PipeInfo> availablePipes = Array.Empty<PipeInfo>();
 
             while (true)
             {
                 using var scanConn = new ConnectionManager();
-                availablePipes = scanConn.ScanPipes().ToList();
+                availablePipes = scanConn.ScanPipes();
 
                 if (availablePipes.Any(p => p.Name == config.Name))
                 {
@@ -103,7 +103,7 @@ public abstract class UnityCommandBase : Command
         {
             // 无配置，自动发现
             using var scanConn = new ConnectionManager();
-            var availablePipes = scanConn.ScanPipes().ToList();
+            var availablePipes = scanConn.ScanPipes();
 
             // 如果唯一的实例是远程 TCP，自动连接
             if (availablePipes.Count == 1 && availablePipes[0].IsRemote)
@@ -171,7 +171,7 @@ public abstract class UnityCommandBase : Command
         return connection;
     }
 
-    private static PipeInfo? TryAutoConnect(List<PipeInfo> pipes)
+    private static PipeInfo? TryAutoConnect(IReadOnlyList<PipeInfo> pipes)
     {
         var localPipes = pipes.Where(p => !p.IsRemote).ToList();
         if (localPipes.Count == 0)

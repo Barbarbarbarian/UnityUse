@@ -11,9 +11,11 @@ public static class NamedPipeEnumerator
     private const string PipePrefix = "unity_use_";
 
     /// <summary>
-    /// 枚举所有 Unity MCP 命名管道
+    /// 枚举所有 Unity MCP 命名管道。
+    /// IReadOnlyList(2026-10 CA1859):实现急切建表,7/8 消费方拿到后还要 Count/索引,
+    /// IEnumerable 迫使它们再 ToList 拷一份;IReadOnlyList 免拷贝且不暴露可变集合
     /// </summary>
-    public static IEnumerable<PipeInfo> ListPipes(string? query = null)
+    public static IReadOnlyList<PipeInfo> ListPipes(string? query = null)
     {
         Logger.Debug($"ListPipes called, query={query}, isWindows={RuntimeInformation.IsOSPlatform(OSPlatform.Windows)}");
 
@@ -27,7 +29,7 @@ public static class NamedPipeEnumerator
         }
     }
 
-    private static IEnumerable<PipeInfo> ListWindowsPipes(string? query)
+    private static List<PipeInfo> ListWindowsPipes(string? query)
     {
         var pipes = new List<PipeInfo>();
 
@@ -66,7 +68,7 @@ public static class NamedPipeEnumerator
         return pipes;
     }
 
-    private static IEnumerable<PipeInfo> ListUnixPipes(string? query)
+    private static List<PipeInfo> ListUnixPipes(string? query)
     {
         var pipes = new List<PipeInfo>();
 

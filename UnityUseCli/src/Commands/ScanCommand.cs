@@ -34,7 +34,7 @@ Examples:
     private static Task ExecuteAsync(string? query)
     {
         using var connection = new ConnectionManager();
-        var pipes = connection.ScanPipes(query).ToList();
+        var pipes = connection.ScanPipes(query);
 
         // JSON 模式：结构化实例列表（空数组 = 没有实例，不是错误）
         if (CliOptions.JsonMode)
