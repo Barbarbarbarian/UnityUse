@@ -12,6 +12,38 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**Domain-reload survival (batch 6 — review fixes, non-input side)**
+
+- trigger rules: every frame-domain state re-anchors on reload — repeat cooldowns and
+  the condition every_frames gate previously froze (old-domain last_fired/last_eval
+  frames), expire timeouts never fired, frame_index kept unreachable absolute targets;
+  rules slept for tens of thousands of frames. play_start anchors registered after a
+  mid-play reload rebase at Schedule time. Rule persistence moved from SessionState
+  (~62KB/value cap silently evaporated large run_script tables) to an atomic file
+  under `.unityuse/` (session semantics kept: deleted on clean quit; crash leftovers
+  recover). Same-name replacement invalidates the old rule's condition AST cache;
+  Schedule in batchmode/-adb2 editors rejects explicitly (rules never tick there)
+- subprocess guard (AssetImportWorker[-adb2]/batchmode) consolidated into one
+  `SessionInfo.IsSubprocess`; the service watchdog was the unguarded fifth entry point
+  — an import worker could create the project's named pipe during a main-editor
+  reload blackout and briefly receive CLI commands. LogRingPersistence no longer
+  flushes worker-process logs into the shared editor ring file. Dead Editor
+  MainThreadDispatcher deleted (static ctor captured the loading-thread ID)
+- PendingActionQueue recovery: per-intent exception guards (one subscriber failure no
+  longer swallows the remaining intents' markers), and started+rerun intents carrying
+  a markerName now emit an abort marker instead of vanishing silently
+  (screenshot_scene_target between focus and capture)
+- screenshot scene+target: the user's original SceneView camera state rides the intent
+  payload; after a mid-flight domain reload the rerun restores the orphaned focus
+  before re-executing, instead of leaving the SceneView zoomed on the target with no
+  terminal marker. New `PendingActionQueue.UpdatePayload` for long-lived executors
+- UcmdBehaviour: Inspector parameter overrides now survive domain reload / play-mode
+  entry (serialized as parallel key/JSON arrays; the working dictionary was
+  [NonSerialized] and was wiped by every reload — user edits never reached play
+  mode); OnDisable/OnDestroy no longer trigger full lazy initialization (a disabled
+  component destroyed after reload ran parse+safety+top-level execution at destruct
+  time)
+
 **UIS domain-reload / play-mode lifecycle**
 
 - `run_input_script`'s PendingActionQueue intent no longer self-completes one frame after

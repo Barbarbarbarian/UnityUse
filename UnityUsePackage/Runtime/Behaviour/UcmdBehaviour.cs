@@ -21,6 +21,13 @@ namespace UnityUse
         [SerializeField] protected bool _callOnDestroy;
         [SerializeField] protected bool _callUpdate;
 
+        // 参数覆盖值的序列化形态(2026-10):工作副本是 _overrideValues 字典,但它是
+        // [NonSerialized]——域重载/进 Play(默认 Reload Domain On)即清零,Inspector 里
+        // 改的参数从未真正跨过一次重载。键/JSON 值平行数组随组件序列化存活,
+        // InitializeExecutor 重建工作字典。
+        [SerializeField] private string[] _overrideKeys = Array.Empty<string>();
+        [SerializeField] private string[] _overrideValueJson = Array.Empty<string>();
+
         #endregion
 
         #region Non-Serialized State
@@ -125,13 +132,14 @@ namespace UnityUse
         }
 
         /// <summary>
-        /// 设置参数覆盖值（供 Inspector 使用，下次 Reload 时生效）
+        /// 设置参数覆盖值（供 Inspector 使用，下次 Reload 时生效——值随组件序列化存活,跨域重载不丢）
         /// </summary>
         public void SetOverrideValue(string name, object value)
         {
             if (_overrideValues == null)
                 _overrideValues = new Dictionary<string, object>();
             _overrideValues[name] = value;
+            SyncOverrideArrays();
         }
 
         /// <summary>
@@ -140,6 +148,53 @@ namespace UnityUse
         public Dictionary<string, object> GetOverrideValues()
         {
             return _overrideValues;
+        }
+
+        /// <summary>把工作字典同步进序列化数组([SerializeField] 不能直接持字典)。</summary>
+        private void SyncOverrideArrays()
+        {
+            if (_overrideValues == null || _overrideValues.Count == 0)
+            {
+                _overrideKeys = Array.Empty<string>();
+                _overrideValueJson = Array.Empty<string>();
+                return;
+            }
+            _overrideKeys = new string[_overrideValues.Count];
+            _overrideValueJson = new string[_overrideValues.Count];
+            var i = 0;
+            foreach (var kvp in _overrideValues)
+            {
+                _overrideKeys[i] = kvp.Key;
+                _overrideValueJson[i] = Newtonsoft.Json.JsonConvert.SerializeObject(kvp.Value);
+                i++;
+            }
+        }
+
+        /// <summary>域重载后从序列化数组重建工作字典(JSON 值还原为基元/字典/列表,ValueToLiteral 全形态可吃)。</summary>
+        private Dictionary<string, object> RestoreOverrideValues()
+        {
+            if (_overrideKeys == null || _overrideKeys.Length == 0) return new Dictionary<string, object>();
+            var dict = new Dictionary<string, object>(_overrideKeys.Length);
+            for (var i = 0; i < _overrideKeys.Length && i < _overrideValueJson.Length; i++)
+            {
+                if (string.IsNullOrEmpty(_overrideKeys[i])) continue;
+                try
+                {
+                    var token = Newtonsoft.Json.Linq.JToken.Parse(_overrideValueJson[i]);
+                    dict[_overrideKeys[i]] = token.Type switch
+                    {
+                        Newtonsoft.Json.Linq.JTokenType.Object => token.ToObject<Dictionary<string, object>>() ?? new object(),
+                        Newtonsoft.Json.Linq.JTokenType.Array => (object)(token.ToObject<List<object>>() ?? new List<object>()),
+                        _ => ((Newtonsoft.Json.Linq.JValue)token).Value ?? new object(),
+                    };
+                }
+                catch
+                {
+                    // 单个值还原失败:跳过该参数(脚本默认值兜底),不丢整表
+                    Debug.LogWarning($"[UcmdBehaviour] failed to restore parameter override '{_overrideKeys[i]}' on '{GetGameObjectPath()}'");
+                }
+            }
+            return dict;
         }
 
         /// <summary>
@@ -171,12 +226,14 @@ namespace UnityUse
 
         protected virtual void OnDisable()
         {
-            TryCall("OnDisable");
+            // allowInit:false——销毁路径不触发完整初始化(parse+safety+顶层执行):
+            // disabled 组件从未 Enable,重载后直接销毁时不应在析构时刻执行顶层副作用
+            TryCall("OnDisable", allowInit: false);
         }
 
         protected virtual void OnDestroy()
         {
-            TryCall("OnDestroy");
+            TryCall("OnDestroy", allowInit: false);
         }
 
         protected virtual void Update()
@@ -194,6 +251,10 @@ namespace UnityUse
         protected void InitializeExecutor()
         {
             _initializationAttempted = true;
+
+            // 域重载后工作字典为空:从序列化数组恢复 Inspector 设置的覆盖值
+            if (_overrideValues == null || _overrideValues.Count == 0)
+                _overrideValues = RestoreOverrideValues();
 
             try
             {
@@ -253,10 +314,14 @@ namespace UnityUse
             }
         }
 
+        /// <summary>测试用：主动触发初始化（验证覆盖值从序列化数组重建等）。</summary>
+        public void InitializeExecutorForTest() => InitializeExecutor();
+
         /// <summary>
-        /// 尝试调用脚本中的函数
+        /// 尝试调用脚本中的函数（allowInit: 未初始化时是否触发完整初始化——
+        /// 仅"主动生命周期"(Awake/Start/OnEnable/Update)允许,析构路径不允许）
         /// </summary>
-        protected void TryCall(string functionName)
+        protected void TryCall(string functionName, bool allowInit = true)
         {
             // 检查是否启用对应的生命周期调用
             if (!ShouldCall(functionName)) return;
@@ -264,7 +329,7 @@ namespace UnityUse
             // 确保已初始化
             if (_executor == null || !_executor.IsInitialized)
             {
-                if (!_initializationAttempted)
+                if (!_initializationAttempted && allowInit)
                 {
                     InitializeExecutor();
                 }
