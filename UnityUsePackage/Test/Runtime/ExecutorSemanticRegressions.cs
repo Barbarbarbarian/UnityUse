@@ -102,6 +102,62 @@ namespace UnityUse.Test
 			StringAssert.Contains("context_object_path", result.error!.message);
 		}
 
+		// ── 批次五:数值族对称性 / char 数值比较 / Vector 近似相等 ──
+
+		[Test]
+		public void ByteRelational_Color32Component_Works()
+		{
+			// 此前 byte 参与 > 报 "Cannot apply operator to 'Byte'",而 == 却放行(判定不对称)
+			var r = _testHelper.ExecuteScript(
+				"var c = new Color32(10, 200, 30, 255);\n" +
+				"return c.g > 100;");
+			Assert.AreEqual(true, r);
+		}
+
+		[Test]
+		public void ByteArithmetic_PromotesToInt()
+		{
+			var r = _testHelper.ExecuteScript(
+				"var c = new Color32(10, 200, 30, 255);\n" +
+				"return c.g + 100;");
+			Assert.AreEqual(300, r);   // C# 语义:byte + int → int
+		}
+
+		[Test]
+		public void CharEqualsInteger_NumericComparison()
+		{
+			// C#: 'a' == 97 为 true;此前装箱 Equals 按类型比较静默得 false
+			Assert.AreEqual(true, _testHelper.ExecuteScript("return 'a' == 97;"));
+			Assert.AreEqual(false, _testHelper.ExecuteScript("return 'a' == 98;"));
+		}
+
+		[Test]
+		public void CharArithmetic_PromotesToInt()
+		{
+			Assert.AreEqual(98, _testHelper.ExecuteScript("return 'a' + 1;"));
+		}
+
+		[Test]
+		public void Vector3Equality_UnityApproximateSemantics()
+		{
+			// Unity 的 Vector3 == 按 sqrMagnitude 容差(~1e-5):1e-6 量级的偏移应视为相等;
+			// 此前精确 Equals 会得 false,与 C# 行为分叉
+			Assert.AreEqual(true, _testHelper.ExecuteScript(
+				"var p = new Vector3(0.000001f, 0f, 0f);\n" +
+				"return p == Vector3.zero;"));
+			Assert.AreEqual(false, _testHelper.ExecuteScript(
+				"return new Vector3(1, 0, 0) == Vector3.zero;"));
+		}
+
+		[Test]
+		public void Vector2QuaternionEquality_Approximate()
+		{
+			Assert.AreEqual(true, _testHelper.ExecuteScript(
+				"return new Vector2(0.000001f, 0f) == Vector2.zero;"));
+			Assert.AreEqual(true, _testHelper.ExecuteScript(
+				"return Quaternion.identity == new Quaternion(0f, 0f, 0f, 1f);"));
+		}
+
 		// ── 编译期降级备注通道:catch/throw 丢弃随 Program.CompilerNotes 带出 ──
 
 		[Test]

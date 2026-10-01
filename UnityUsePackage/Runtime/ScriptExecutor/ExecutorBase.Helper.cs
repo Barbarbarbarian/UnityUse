@@ -397,6 +397,14 @@ namespace UnityUse.ScriptExecutor
                 return rightObj == left as UnityEngine.Object;
             }
 
+            // Unity 值类型向量的 == 是近似比较(Vector3 按 sqrMagnitude ~1e-5 容差,
+            // Quaternion 按 dot 容差):落到下方精确 Equals 会让
+            // transform.position == Vector3.zero 在 1e-7 量级的值上 UCMD=false、C#=true
+            if (left is Vector3 v3l && right is Vector3 v3r) return v3l == v3r;
+            if (left is Vector2 v2l && right is Vector2 v2r) return v2l == v2r;
+            if (left is Vector4 v4l && right is Vector4 v4r) return v4l == v4r;
+            if (left is Quaternion ql && right is Quaternion qr) return ql == qr;
+
             // 数值跨类型比较（2026-09 转换批次）：C# 中 32f == 32 为 true（数值提升），
             // 而装箱值的 Equals 按精确类型比较会得到 false——反射返回 float/int 混合值
             // 与字面量比较时会意外失败（如 Mathf.Max(int, LayerMask) 选中 float 重载后 == 32）
@@ -429,12 +437,14 @@ namespace UnityUse.ScriptExecutor
             return Equals(left, right);
         }
 
-        /// <summary>常见数值族判定（int/long/short/byte/uint 系/float/double/decimal）。</summary>
+        /// <summary>常见数值族判定（int/long/short/byte/uint 系/float/double/decimal/char）。
+        /// char 参与数值比较(2026-10 批次五):C# 的 char == 整数按数值比较为 true,
+        /// 装箱 Equals 按类型比较会静默得 false</summary>
         private static bool IsNumericValue(object value)
         {
             return value is int || value is long || value is short || value is byte ||
                    value is uint || value is ulong || value is ushort || value is sbyte ||
-                   value is float || value is double || value is decimal;
+                   value is float || value is double || value is decimal || value is char;
         }
 
         /// <summary>
@@ -457,6 +467,18 @@ namespace UnityUse.ScriptExecutor
         {
             if (value is int i) return i;
             if (value is float f) return (int)f;
+            // 全数值族正确折算(2026-10 批次五):此前 byte/short/char 等静默折 0,
+            // 是 Color32 分量参与算术/比较全部出错的根因
+            if (value is double d) return (int)d;
+            if (value is long l) return (int)l;
+            if (value is ulong ul) return unchecked((int)ul);
+            if (value is byte b) return b;
+            if (value is sbyte sb) return sb;
+            if (value is short s) return s;
+            if (value is ushort us) return us;
+            if (value is uint ui) return unchecked((int)ui);
+            if (value is char c) return c;
+            if (value is decimal m) return (int)m;
             return 0;
         }
 
@@ -467,6 +489,10 @@ namespace UnityUse.ScriptExecutor
             if (value is long l) return l;
             if (value is ulong ul) return ul;
             if (value is int i) return i;
+            if (value is char c) return c;   // Convert.ToSingle(char) 会抛,显式转
+            if (value is byte || value is sbyte || value is short || value is ushort ||
+                value is uint || value is decimal)
+                return Convert.ToSingle(value);
             return 0f;
         }
 
@@ -478,6 +504,10 @@ namespace UnityUse.ScriptExecutor
             if (value is long l) return l;
             if (value is ulong ul) return ul;
             if (value is int i) return i;
+            if (value is char c) return c;   // Convert.ToDouble(char) 会抛,显式转
+            if (value is byte || value is sbyte || value is short || value is ushort ||
+                value is uint || value is decimal)
+                return Convert.ToDouble(value);
             return 0d;
         }
 
@@ -486,6 +516,10 @@ namespace UnityUse.ScriptExecutor
         {
             if (value is long l) return l;
             if (value is int i) return i;
+            if (value is char c) return c;
+            if (value is byte || value is sbyte || value is short || value is ushort ||
+                value is uint || value is ulong || value is decimal)
+                return Convert.ToInt64(value);
             return 0L;
         }
 
@@ -495,23 +529,33 @@ namespace UnityUse.ScriptExecutor
             if (value is ulong ul) return ul;
             if (value is int i && i >= 0) return (ulong)i;
             if (value is long l && l >= 0) return (ulong)l;
+            if (value is char c) return c;
+            if ((value is byte || value is sbyte || value is short || value is ushort ||
+                 value is uint || value is decimal) && Convert.ToInt64(value) >= 0)
+                return Convert.ToUInt64(value);
             return 0UL;
         }
 
-        /// <summary>
-        /// 要求值为数值类型，否则抛出异常
-        /// </summary>
+        /// <summary>要求值为数值类型，否则抛出异常</summary>
         protected void RequireNumber(object value, int line, int column, string context)
         {
-            if (value is int || value is float || value is double || value is long || value is ulong) return;
+            if (IsNumber(value)) return;
             var typeName = value?.GetType().Name ?? "null";
             throw new ScriptRuntimeException(line, column,
                 $"Cannot apply operator to '{typeName}' in {context}");
         }
 
+        /// <summary>
+        /// 算术/关系运算的数值判定(2026-10 批次五扩为全族):
+        /// 此前只认 int/float/double/long/ulong,byte/short/char 参与比较会报错
+        /// ("Cannot apply operator to 'Byte'")而 == 却放行——同一操作数两种判定。
+        /// 位运算的更宽判定见 <see cref="IsIntegerLike"/>。
+        /// </summary>
         protected static bool IsNumber(object value)
         {
-            return value is int || value is float || value is double || value is long || value is ulong;
+            return value is int || value is float || value is double || value is long || value is ulong ||
+                   value is byte || value is sbyte || value is short || value is ushort ||
+                   value is uint || value is char || value is decimal;
         }
 
         /// <summary>

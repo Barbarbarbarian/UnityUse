@@ -12,6 +12,21 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**UCMD numeric/comparison semantics (batch 5)**
+
+- arithmetic and relational operators now accept the full numeric family (byte, sbyte,
+  short, ushort, uint, char, decimal) with C#-style promotion — `Color32.g > 100`
+  previously failed with "Cannot apply operator to 'Byte'" while `== 200` worked
+  (asymmetric checks); `byte + int` promotes to int like C#
+- `char == integer` compares numerically (C# semantics): `'a' == 97` was silently
+  false (boxed Equals compares by exact type); char arithmetic promotes to int
+- Vector2/3/4 and Quaternion `==` uses Unity's approximate comparison (sqrMagnitude /
+  dot tolerances) instead of exact Equals — `transform.position == Vector3.zero` no
+  longer disagrees with C# at 1e-7-scale offsets
+- the ToInt/ToFloat/ToDouble/ToLong/ToULong coercion family converts the full numeric
+  family correctly (they silently returned 0 for byte/short/char — the root cause of
+  the Color32/char failures above)
+
 **Editor/Runtime command parity (batch 4e)**
 
 - Runtime `execute_script` returns its payload under `data` (aligned with the Editor) —
