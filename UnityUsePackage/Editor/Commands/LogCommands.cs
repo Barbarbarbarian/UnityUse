@@ -20,6 +20,8 @@ namespace UnityUse.Editor.Commands {
 
 		// 静态构造函数 - 在编辑器加载时初始化日志回调
 		static LogCommands() {
+			// 注意:子进程(import worker)不守卫这里——订阅只写内存缓冲(随进程死亡,无害),
+			// 有害的是落盘,那道守卫在 LogRingPersistence(阻止 worker 日志写进共享文件)。
 			// 先从落盘文件回灌历史（域重载后内存缓冲为空，回灌保证 --since 轮询契约不断裂）
 			try {
 				_logHistory.AddRange(LogRingPersistence.LoadTail(1000));

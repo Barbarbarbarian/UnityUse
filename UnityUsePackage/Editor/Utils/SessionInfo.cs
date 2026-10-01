@@ -44,7 +44,12 @@ namespace UnityUse.Editor.Utils
             Write(EditorApplication.isPlaying ? "play" : "edit");
         }
 
-        private static bool IsSubprocess()
+        /// <summary>
+        /// 子进程守卫(AssetImportWorker[-adb2]/batchmode 等):这些进程加载同一 Editor 程序集,
+        /// 但不该起管道服务器/订阅日志/驱动规则循环。2026-10 收敛为公共唯一实现——
+        /// 此前四份拷贝各改各的,看门狗就是漏拷的那份(在子进程里拉起了服务抢管道名)。
+        /// </summary>
+        internal static bool IsSubprocess()
         {
             var args = Environment.GetCommandLineArgs();
             foreach (var arg in args)

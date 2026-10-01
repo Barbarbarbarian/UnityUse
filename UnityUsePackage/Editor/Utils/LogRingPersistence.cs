@@ -38,6 +38,10 @@ namespace UnityUse.Editor.Utils
 
         static LogRingPersistence()
         {
+            // 子进程守卫:import worker 的日志会经共享落盘文件回灌主编辑器的 get_logs 缓冲,
+            // 并发写同一文件还会让一方 IOException 静默丢批
+            if (SessionInfo.IsSubprocess()) return;
+
             EditorApplication.update += TickFlush;
             AssemblyReloadEvents.beforeAssemblyReload += Flush;
             EditorApplication.quitting += Flush;

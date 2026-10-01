@@ -15,8 +15,8 @@ namespace UnityUse.Editor
         static UnityMcpPackage()
         {
             // AssetImportWorker 等子进程加载相同程序集时跳过 MCP 初始化，
-            // 避免子进程创建同名管道服务器与主进程冲突
-            if (IsSubprocess())
+            // 避免子进程创建同名管道服务器与主进程冲突（公共守卫实现见 SessionInfo.IsSubprocess）
+            if (Utils.SessionInfo.IsSubprocess())
             {
                 return;
             }
@@ -34,19 +34,6 @@ namespace UnityUse.Editor
             AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
 
             Debug.Log($"{LogPrefix} Package initialized. Pipe: {service.PipeName}");
-        }
-
-        private static bool IsSubprocess()
-        {
-            var args = Environment.GetCommandLineArgs();
-            foreach (var arg in args)
-            {
-                if (arg == "-batchMode" || arg == "-adb2")
-                {
-                    return true;
-                }
-            }
-            return false;
         }
 
         private static void OnBeforeAssemblyReload()

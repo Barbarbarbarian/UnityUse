@@ -295,7 +295,7 @@ namespace UnityUse.Editor
         {
             if (_commandHandler == null) return;
 
-            // OnMessageReceived 已经由 MainThreadDispatcher 调度到主线程，无需再次调度
+            // OnMessageReceived 由 NamedPipeServer 经 RuntimeThreadDispatcher 调度到主线程，无需再次调度
             var response = _commandHandler.Handle(message);
             SendMessage(response);
         }

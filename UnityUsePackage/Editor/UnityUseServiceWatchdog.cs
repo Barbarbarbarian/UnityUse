@@ -33,6 +33,11 @@ namespace UnityUse.Editor
 
         static UnityUseServiceWatchdog()
         {
+            // 子进程守卫(2026-10):AssetImportWorker 也会加载本程序集,看门狗在此 tick 会
+            // 懒加载 UnityUseService → 在子进程里创建同名管道(maxNumberOfServerInstances=1),
+            // 黑障窗口里可能抢走主编辑器的管道名,CLI 短暂连到 import worker
+            if (Utils.SessionInfo.IsSubprocess()) return;
+
             EditorApplication.update += Tick;
         }
 
