@@ -74,6 +74,10 @@ it became a derived field), not official release dates.
 - HeadlessTestProject: com.unity.inputsystem committed as 1.14.0 — the local Unity
   2022.3.62f3c1 (China registry) rewrites the 1.7.0 pin to 1.14.0 on every open, so the
   repo now records the version the environment actually enforces (suite is green on both)
+- headless gate no longer reports stale results as a pass: the previous run's results file
+  is deleted before Unity launches, and a post-run scan for `error CS` in the Unity log
+  fails the run — junction change-scan misses could make Unity run tests against the old
+  assembly and exit with a green-looking summary from stale code
 
 **Security — UCMD script sandbox**
 
@@ -97,6 +101,19 @@ it became a derived field), not official release dates.
   an unrecoverable `StackOverflowException` crashed the whole editor process; escaped control
   flow is now routed through the frame machinery, and `return` inside `try` reports its value
   instead of a bare `ReturnException` message
+
+**MCP tools / logging**
+
+- MCP `get_logs` gains the `since` parameter (Editor + Runtime): four tool descriptions
+  (scan_test/run_tests/refresh_assets/workflow docs) told agents to pass `since`, but the
+  MCP tool never declared it — the SDK silently dropped the argument, so a poller could read
+  the previous run's `run_tests finished` marker as the current run's result
+- an unparseable `since` timestamp is now a protocol error on both Editor and Runtime
+  (previously the time filter was silently skipped); entries whose stored timestamp fails
+  to parse are excluded while `since` filtering is active (strict polling contract)
+- MCP `find_objects` no longer reports an empty result list when the connection drops
+  before the response arrives — it now returns `No response from Unity` like every other
+  tool (an empty list was indistinguishable from "no such objects in the scene")
 
 ### Added
 

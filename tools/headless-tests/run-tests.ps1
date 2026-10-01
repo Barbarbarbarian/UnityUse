@@ -73,12 +73,26 @@ $argString = $unityArgs -join " "
 Write-Host "[run] Unity: $unityExe"
 Write-Host "[run] Args:  $argString"
 Write-Host "[run] Log:   $LogFile"
+
+# 删除上一轮的结果文件：Unity 编译失败/-executeMethod 未运行时不产出新文件，
+# 不删的话下面会原样展示陈旧结果，把"没跑"伪装成"全过"
+if (Test-Path $ResultsPath) { Remove-Item $ResultsPath -Force }
+
 $proc = Start-Process -FilePath $unityExe -ArgumentList $argString -Wait -PassThru
 $code = $proc.ExitCode
 $sw.Stop()
 
 Write-Host ""
 Write-Host ("[run] Unity exited with {0} in {1}" -f $code, $sw.Elapsed.ToString("mm\:ss"))
+
+# 编译错误兜底：junction 变更扫描偶发漏文件时，Unity 会用旧程序集跑完测试、
+# 退出前才补扫编译失败（exit 1 但结果看着全绿）。日志里出现 error CS 即按失败处理
+$compileErrors = Select-String -Path $LogFile -Pattern "error CS" -ErrorAction SilentlyContinue | Select-Object -First 5
+if ($compileErrors) {
+    Write-Host "[run] COMPILE ERRORS in Unity log (any results below ran against STALE code):"
+    foreach ($e in $compileErrors) { Write-Host ("    " + $e.Line.Trim()) }
+    exit 1
+}
 
 if (Test-Path $ResultsPath) {
     Write-Host "----- results (tail) -----"
