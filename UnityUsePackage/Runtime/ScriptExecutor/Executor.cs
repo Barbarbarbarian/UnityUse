@@ -11,12 +11,23 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// break 控制流异常
     /// </summary>
-    internal class BreakException : Exception { }
+    internal class BreakException : Exception
+    {
+        /// <summary>
+        /// true = HandleBreak 完成帧栈调整后抛出的"继续执行"信号;
+        /// false = try 块/函数体等原子执行区内部逃逸出的控制流(帧未推进,直接重入会无限重执行同一语句)
+        /// </summary>
+        public bool IsSignal;
+    }
 
     /// <summary>
     /// continue 控制流异常
     /// </summary>
-    internal class ContinueException : Exception { }
+    internal class ContinueException : Exception
+    {
+        /// <summary>同 BreakException.IsSignal</summary>
+        public bool IsSignal;
+    }
 
     /// <summary>
     /// return 控制流异常

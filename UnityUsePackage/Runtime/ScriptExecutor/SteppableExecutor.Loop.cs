@@ -434,17 +434,17 @@ namespace UnityUse.ScriptExecutor
                 if (frame.Type == FrameType.ForLoop)
                 {
                     ExitForLoop(frame);
-                    throw new BreakException(); // 通知调用者继续执行
+                    throw new BreakException { IsSignal = true }; // 通知调用者继续执行
                 }
                 else if (frame.Type == FrameType.WhileLoop)
                 {
                     ExitWhileLoop(frame);
-                    throw new BreakException();
+                    throw new BreakException { IsSignal = true };
                 }
                 else if (frame.Type == FrameType.ForEachLoop)
                 {
                     ExitForEachLoop(frame);
-                    throw new BreakException();
+                    throw new BreakException { IsSignal = true };
                 }
                 else if (frame.Type == FrameType.Block || frame.Type == FrameType.IfBranch)
                 {
@@ -458,7 +458,7 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            throw new BreakException();
+            throw new BreakException { IsSignal = true };
         }
 
         /// <summary>
@@ -476,19 +476,19 @@ namespace UnityUse.ScriptExecutor
                     // 跳转到迭代器阶段
                     // 注意：需要先退出循环体作用域
                     frame.ForPhase = ForLoopPhase.Iterator;
-                    throw new ContinueException(); // 通知调用者继续执行
+                    throw new ContinueException { IsSignal = true }; // 通知调用者继续执行
                 }
                 else if (frame.Type == FrameType.WhileLoop)
                 {
                     // 跳转到条件检查阶段
                     frame.WhilePhase = WhileLoopPhase.NextCondition;
-                    throw new ContinueException();
+                    throw new ContinueException { IsSignal = true };
                 }
                 else if (frame.Type == FrameType.ForEachLoop)
                 {
                     // 跳转到条件检查阶段
                     frame.ForEachPhase = ForEachLoopPhase.NextCondition;
-                    throw new ContinueException();
+                    throw new ContinueException { IsSignal = true };
                 }
                 else if (frame.Type == FrameType.Block || frame.Type == FrameType.IfBranch)
                 {
@@ -502,7 +502,7 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            throw new ContinueException();
+            throw new ContinueException { IsSignal = true };
         }
 
         #endregion

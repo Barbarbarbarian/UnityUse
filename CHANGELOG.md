@@ -10,6 +10,31 @@ it became a derived field), not official release dates.
 
 ## [0.2.0] - UNRELEASED (version line since 2026-07-22)
 
+### Fixed
+
+**Security — UCMD script sandbox**
+
+- Runtime type guard (new `RuntimeTypeGuard`): dangerous capabilities are now blocked by the
+  **runtime-resolved `Type`** at the three reflection funnels (static call / instance call /
+  instantiation), closing escape chains the source-text checker cannot see — type aliases
+  (`var P = System.Diagnostics.Process; P.Start(...)`), `getType()` + `Activator.CreateInstance`,
+  `new FileInfo(...).CreateText()`, `AppDomain.Load`, `Marshal.*`, `Delegate.CreateDelegate`,
+  `Thread.Sleep` via alias. Newly blocked families: `System.Environment`, `AppDomain`,
+  `Activator`, `Delegate`/`MulticastDelegate`, `Marshal`/`GCHandle` (and the whole
+  `System.Runtime.InteropServices` / `System.Reflection.Emit` / `System.Net` namespaces),
+  `FileInfo`/`DirectoryInfo`, `SemaphoreSlim`/`ManualResetEventSlim`/`Timer`. Scripts that
+  previously reached these now fail with a `Runtime safety guard: ...` error
+- IO path sandbox hardening: fail-closed on unresolvable paths (previously allowed), and
+  directory-boundary check (previously `C:\ProjSecrets` passed the `C:\Proj` prefix check)
+
+**Script Debugger (SteppableExecutor)**
+
+- `break`/`continue`/`return` inside an atomically-executed region (try blocks, function
+  bodies) no longer causes runaway re-execution of the same statement — which recursed until
+  an unrecoverable `StackOverflowException` crashed the whole editor process; escaped control
+  flow is now routed through the frame machinery, and `return` inside `try` reports its value
+  instead of a bare `ReturnException` message
+
 ### Added
 
 **UCMD language / executor**

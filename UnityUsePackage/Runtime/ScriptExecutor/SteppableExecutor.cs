@@ -290,6 +290,8 @@ namespace UnityUse.ScriptExecutor
                 return new StepResult
                 {
                     IsComplete = true,
+                    // 完成后再 Step 时同样要带回返回值(如 return 逃逸经 return Step() 收尾的路径)
+                    ReturnValue = _context.Result.return_value,
                     Variables = VariableSnapshot.Create(_context)
                 };
             }
@@ -343,14 +345,32 @@ namespace UnityUse.ScriptExecutor
                     Variables = VariableSnapshot.Create(_context)
                 };
             }
-            catch (BreakException)
+            catch (BreakException ex)
             {
-                // 处理 break，继续执行下一步
+                // 信号异常(IsSignal):HandleBreak 已调整帧栈,继续下一步即可。
+                // 逃逸异常(原子执行区内部抛出,帧未推进):先按 break 语义路由——否则重入会
+                // 无限重执行同一条语句直至栈溢出(StackOverflowException 不可捕获,编辑器进程崩溃)
+                if (!ex.IsSignal)
+                {
+                    try { HandleBreak(); }
+                    catch (BreakException) { } // HandleBreak 完成弹帧后自抛的信号
+                }
                 return Step();
             }
-            catch (ContinueException)
+            catch (ContinueException ex)
             {
-                // 处理 continue，继续执行下一步
+                if (!ex.IsSignal)
+                {
+                    try { HandleContinue(); }
+                    catch (ContinueException) { }
+                }
+                return Step();
+            }
+            catch (ReturnException)
+            {
+                // return 逃逸自原子执行区:return_value 已由 ExecuteReturnStatement 存入 context,
+                // 清空帧栈结束(对应帧路径 case ReturnStatement 的 _frameStack.Clear())
+                _frameStack.Clear();
                 return Step();
             }
             catch (Exception ex)
