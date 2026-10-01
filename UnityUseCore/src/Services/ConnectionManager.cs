@@ -348,7 +348,25 @@ public class ConnectionManager : IConnectionManager, IDisposable
         Logger.Debug($"[ConnectionManager] Sending command: {json}");
 
         using var cts = new CancellationTokenSource(timeoutMs);
-        var response = await PipeProtocol.SendAndWaitAsync(stream, json, cts.Token);
+
+        // 发送与等响应分两个阶段:发送阶段失败 = 命令未送达(可安全重试,异常类型不变);
+        // 发出后等不到响应 = 命令可能已在 Unity 执行/排队,重试会重复副作用——
+        // 专用异常让上层重试策略能区分这两种此前无法区分的 OperationCanceledException
+        await PipeProtocol.SendAsync(stream, json, cts.Token);
+
+        string? response;
+        try
+        {
+            response = await PipeProtocol.ReceiveAsync(stream, cts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            throw new ResponseTimeoutException(
+                $"No response from Unity within {timeoutMs}ms. The command WAS sent and may already have been " +
+                "(or still be) executed on the Unity side — do NOT blindly retry side-effecting commands; verify the " +
+                "outcome first (e.g. get_logs --since <timestamp>, or re-read the scene state).");
+        }
+
         Logger.Debug($"[ConnectionManager] Command response: {response}");
 
         return response;

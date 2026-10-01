@@ -17,11 +17,19 @@ public static class PipeProtocol
     #region Stream 泛化（NamedPipe + TCP 共用）
 
     /// <summary>
-    /// 发送消息（泛化 Stream 版本，NamedPipe 和 NetworkStream 共用）
+    /// 发送消息（泛化 Stream 版本，NamedPipe 和 NetworkStream 共用）。
+    /// 超限请求在本地直接报错——发出去只会让服务端进入失步处理(它按声称长度排空/断连),
+    /// 调用方拿不到比这更好的反馈。
     /// </summary>
     public static async Task SendAsync(Stream stream, string message, CancellationToken cancellationToken = default)
     {
         var buffer = Encoding.UTF8.GetBytes(message);
+        if (buffer.Length > MaxMessageSize)
+        {
+            throw new ProtocolException(
+                $"Request too large ({buffer.Length / 1024}KB > {MaxMessageSize / 1024}KB limit)");
+        }
+
         var lengthBytes = BitConverter.GetBytes(buffer.Length);
 
         await stream.WriteAsync(lengthBytes, 0, 4, cancellationToken);
@@ -30,7 +38,9 @@ public static class PipeProtocol
     }
 
     /// <summary>
-    /// 接收消息（泛化 Stream 版本）
+    /// 接收消息（泛化 Stream 版本）。长度前缀非法/超限抛 <see cref="ProtocolException"/>:
+    /// 连接已失步。协议是无状态的一命令一连接,失步后直接废弃连接即可,
+    /// 不做(也做不彻底)流内重同步。
     /// </summary>
     public static async Task<string?> ReceiveAsync(Stream stream, CancellationToken cancellationToken = default)
     {
@@ -45,11 +55,13 @@ public static class PipeProtocol
 
         var messageLength = BitConverter.ToInt32(lengthBuffer, 0);
         if (messageLength < 0)
-            return $"ERROR: Invalid message length: {messageLength}";
+        {
+            throw new ProtocolException($"Invalid message length: {messageLength}");
+        }
         if (messageLength > MaxMessageSize)
         {
-            await DrainAsync(stream, messageLength, cancellationToken);
-            return $"ERROR: Response too large ({messageLength / 1024}KB > {MaxMessageSize / 1024}KB limit)";
+            throw new ProtocolException(
+                $"Response too large ({messageLength / 1024}KB > {MaxMessageSize / 1024}KB limit)");
         }
 
         var messageBuffer = new byte[messageLength];
@@ -71,18 +83,6 @@ public static class PipeProtocol
     {
         await SendAsync(stream, message, cancellationToken);
         return await ReceiveAsync(stream, cancellationToken);
-    }
-
-    private static async Task DrainAsync(Stream stream, int remainingBytes, CancellationToken cancellationToken)
-    {
-        var toDrain = Math.Min(remainingBytes, MaxMessageSize);
-        var drainBuffer = new byte[Math.Min(toDrain, 8192)];
-        while (toDrain > 0)
-        {
-            var bytesRead = await stream.ReadAsync(drainBuffer, 0, Math.Min(drainBuffer.Length, toDrain), cancellationToken);
-            if (bytesRead == 0) break;
-            toDrain -= bytesRead;
-        }
     }
 
     #endregion

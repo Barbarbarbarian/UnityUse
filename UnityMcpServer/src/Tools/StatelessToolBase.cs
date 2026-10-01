@@ -190,11 +190,12 @@ public abstract class StatelessToolBase
 
     /// <summary>
     /// 判断异常是否属于"管道被域重载断开"的瞬时故障——值得自动重试一次。
+    /// 不含 OperationCanceledException/ResponseTimeoutException:命令发出后的等待超时
+    /// 意味着命令可能已在 Unity 执行,重试会重复副作用(它们落入下方 generic catch 直接返回)。
     /// </summary>
     private static bool IsTransientPipeError(Exception ex)
     {
-        return ex is OperationCanceledException
-            || ex is System.IO.IOException
+        return ex is System.IO.IOException
             || ex is TimeoutException
             || (ex is InvalidOperationException ioe && ioe.Message.Contains("Connection to Unity was lost"));
     }

@@ -105,16 +105,29 @@ namespace UnityUse.Runtime.Communication
                 var buffer = Encoding.UTF8.GetBytes(message);
                 var lengthBytes = BitConverter.GetBytes(buffer.Length);
 
-                pipe.Write(lengthBytes, 0, 4);
-                pipe.Write(buffer, 0, buffer.Length);
-                pipe.Flush();
+                // 有界写:此前是无超时同步 Write,客户端挂起不读、发送缓冲填满时会
+                // 永久阻塞调用线程(主线程 = 整个编辑器/Player 冻结)。写不进按对端死锁处置
+                var writeTask = Task.Run(() =>
+                {
+                    pipe.Write(lengthBytes, 0, 4);
+                    pipe.Write(buffer, 0, buffer.Length);
+                    pipe.Flush();
+                });
+                if (!writeTask.Wait(WriteTimeoutMs))
+                {
+                    Debug.LogWarning($"{LogPrefix} Write timed out after {WriteTimeoutMs}ms (client not reading) — dropping connection");
+                    HandleDisconnection(pipe);
+                }
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"{LogPrefix} Failed to send message (client may have disconnected): {ex.Message}");
-                HandleDisconnection();
+                HandleDisconnection(pipe);
             }
         }
+
+        /// <summary>出站写超时(毫秒):对端不读时放弃连接而不是冻结调用线程。</summary>
+        private const int WriteTimeoutMs = 2000;
 
         private async Task ListenForConnectionsAsync(CancellationToken cancellationToken)
         {
@@ -208,9 +221,12 @@ namespace UnityUse.Runtime.Communication
 
                     if (messageLength < 0 || messageLength > MaxMessageSize)
                     {
-                        LogError($"{LogPrefix} Invalid message length: {messageLength}");
-                        await DrainPipeAsync(pipe, messageLength > 0 ? messageLength : 0, cancellationToken);
-                        continue;
+                        // 断连而非按声称长度排空:坏连接一个 4 字节垃圾头就能以 2GB 的
+                        // "drain"冻结整个读循环(期间 accept 也停,后续客户端全部连不上)。
+                        // 协议是无状态一命令一连接,帧失步即弃连接
+                        LogError($"{LogPrefix} Invalid message length {messageLength} — disconnecting client");
+                        HandleDisconnection();
+                        return;
                     }
 
                     var messageBuffer = new byte[messageLength];
@@ -237,17 +253,17 @@ namespace UnityUse.Runtime.Communication
             }
         }
 
-        private async Task DrainPipeAsync(NamedPipeServerStream pipe, int remainingBytes, CancellationToken cancellationToken)
+        /// <summary>
+        /// 带身份校验的断连:写旧流失败/超时时,只清理"仍是当前流"的连接——
+        /// 否则旧客户端断开与新客户端接入的竞态会让迟到的写异常误杀新连接
+        /// </summary>
+        private void HandleDisconnection(NamedPipeServerStream sender)
         {
-            if (remainingBytes <= 0) return;
-            var drainBuffer = new byte[Math.Min(remainingBytes, 8192)];
-            var toDrain = remainingBytes;
-            while (toDrain > 0)
+            lock (_pipeLock)
             {
-                var bytesRead = await pipe.ReadAsync(drainBuffer, 0, Math.Min(drainBuffer.Length, toDrain), cancellationToken);
-                if (bytesRead == 0) break;
-                toDrain -= bytesRead;
+                if (!ReferenceEquals(_pipeStream, sender)) return;
             }
+            HandleDisconnection();
         }
 
         private void HandleDisconnection()

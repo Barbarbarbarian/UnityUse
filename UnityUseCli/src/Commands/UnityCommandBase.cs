@@ -197,8 +197,10 @@ public abstract class UnityCommandBase : Command
     /// </summary>
     private static bool IsTransientPipeError(Exception ex)
     {
-        return ex is OperationCanceledException
-            || ex is System.IO.IOException
+        // 不含 OperationCanceledException/ResponseTimeoutException:命令发出后的等待超时
+        // 意味着命令可能已在 Unity 执行,重试会重复副作用(2026-10 传输层批次)。
+        // 连接阶段的失败由 GetConnectedAsync 内部的重试循环处理。
+        return ex is System.IO.IOException
             || ex is TimeoutException
             || (ex is InvalidOperationException ioe && ioe.Message.Contains("Connection to Unity was lost"));
     }
@@ -248,6 +250,17 @@ public abstract class UnityCommandBase : Command
             {
                 return await action(connection);
             }
+            catch (ResponseTimeoutException ex)
+            {
+                // 命令已发出但等不到响应:可能已执行,绝不自动重试(否则副作用翻倍)
+                WriteError(ex.Message, "timeout");
+                return default;
+            }
+            catch (ProtocolException ex)
+            {
+                WriteError(ex.Message, "protocol");
+                return default;
+            }
             catch (Exception ex) when (attempt < 1 && IsTransientPipeError(ex))
             {
                 // 仅连接/通信阶段的瞬时故障重试一次；命令已发到 Unity 但响应丢失时不重试
@@ -261,6 +274,13 @@ public abstract class UnityCommandBase : Command
             {
                 // 重试后仍失败：按管道存活状态分类提示（模态弹窗 vs 域重载）
                 WriteError(FormatUnresponsiveError(ex), "connection");
+                return default;
+            }
+            catch (Exception ex)
+            {
+                // 兜底:任何逃逸异常都收进失败信封(保持 --json 的 stdout 单文档契约),
+                // 不再漏到 CommandInterpreter 变成 stdout 文本
+                WriteError(ex.Message, "connection");
                 return default;
             }
             finally
@@ -287,6 +307,19 @@ public abstract class UnityCommandBase : Command
             try
             {
                 await action(connection);
+                return;
+            }
+            catch (ResponseTimeoutException ex)
+            {
+                // 命令已发出但等不到响应:可能已执行,绝不自动重试(否则副作用翻倍)
+                WriteError(ex.Message, "timeout");
+                Environment.Exit(1);
+                return;
+            }
+            catch (ProtocolException ex)
+            {
+                WriteError(ex.Message, "protocol");
+                Environment.Exit(1);
                 return;
             }
             catch (Exception ex) when (attempt < 1 && IsTransientPipeError(ex))
@@ -352,14 +385,8 @@ public abstract class UnityCommandBase : Command
     {
         if (!CliOptions.JsonMode) return false;
 
-        // 协议层客户端错误串（PipeProtocol 的 "ERROR: Response too large ..."）不是 JSON，包成失败信封
-        if (jsonStr.StartsWith("ERROR:", StringComparison.Ordinal))
-        {
-            Environment.ExitCode = 1;
-            WriteJsonErrorEnvelope(jsonStr, "protocol");
-            return true;
-        }
-
+        // 协议层错误已类型化(ProtocolException 在 ExecuteWithConnectionAsync 统一包信封),
+        // 此处不再有 "ERROR:" 裸串混入数据通道
         JsonDocument doc;
         try { doc = JsonDocument.Parse(jsonStr); }
         catch (JsonException)

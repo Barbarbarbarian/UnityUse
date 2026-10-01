@@ -75,12 +75,14 @@ namespace UnityUse.Runtime.Commands
                     response["_reminder"] = ReminderPrefix + Reminders[ReminderRng.Next(Reminders.Length)];
                 var responseJson = JsonConvert.SerializeObject(response, JsonSettings);
 
-                // 响应大小保护
-                if (responseJson.Length > MaxResponseBytes)
+                // 响应大小保护:按 UTF-8 字节数判——客户端按线上字节拒收,此前按字符数
+                // 放行的多字节内容(CJK 日志/物体名)会在客户端撞上限变成协议错误
+                var responseBytes = System.Text.Encoding.UTF8.GetByteCount(responseJson);
+                if (responseBytes > MaxResponseBytes)
                 {
                     return JsonConvert.SerializeObject(new ErrorResponse
                     {
-                        Error = $"RESPONSE_TOO_LARGE: response size {responseJson.Length} bytes exceeds maximum {MaxResponseBytes} bytes"
+                        Error = $"RESPONSE_TOO_LARGE: response size {responseBytes} bytes exceeds maximum {MaxResponseBytes} bytes"
                     }, JsonSettings);
                 }
 

@@ -105,16 +105,29 @@ namespace UnityUse.Runtime.Communication
             {
                 var buffer = Encoding.UTF8.GetBytes(message);
                 var lengthBytes = BitConverter.GetBytes(buffer.Length);
-                stream.Write(lengthBytes, 0, 4);
-                stream.Write(buffer, 0, buffer.Length);
-                stream.Flush();
+
+                // 有界写:对端不读、缓冲填满时不冻结调用线程(主线程=整个 Player)
+                var writeTask = Task.Run(() =>
+                {
+                    stream.Write(lengthBytes, 0, 4);
+                    stream.Write(buffer, 0, buffer.Length);
+                    stream.Flush();
+                });
+                if (!writeTask.Wait(WriteTimeoutMs))
+                {
+                    Debug.LogWarning($"{LogPrefix} Write timed out after {WriteTimeoutMs}ms (client not reading) — dropping connection");
+                    HandleDisconnection(stream);
+                }
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"{LogPrefix} Send failed: {ex.Message}");
-                HandleDisconnection();
+                HandleDisconnection(stream);
             }
         }
+
+        /// <summary>出站写超时(毫秒):对端不读时放弃连接而不是冻结调用线程。</summary>
+        private const int WriteTimeoutMs = 2000;
 
         private async Task ListenLoop(CancellationToken ct)
         {
@@ -182,9 +195,11 @@ namespace UnityUse.Runtime.Communication
                     var messageLength = BitConverter.ToInt32(lengthBuffer, 0);
                     if (messageLength < 0 || messageLength > MaxMessageSize)
                     {
-                        Debug.LogError($"{LogPrefix} Invalid message length: {messageLength}");
-                        await DrainAsync(stream, messageLength > 0 ? messageLength : 0, ct);
-                        continue;
+                        // 断连而非按声称长度排空:坏连接一个垃圾头就能冻结读循环
+                        //(期间 accept 停摆,后续客户端全部连不上)。帧失步即弃连接
+                        Debug.LogError($"{LogPrefix} Invalid message length {messageLength} — disconnecting client");
+                        HandleDisconnection();
+                        return;
                     }
 
                     // 读取消息体
@@ -220,6 +235,19 @@ namespace UnityUse.Runtime.Communication
                 if (n == 0) break;
                 remaining -= n;
             }
+        }
+
+        /// <summary>
+        /// 带身份校验的断连:写旧流失败/超时时只清理"仍是当前流"的连接,
+        /// 避免迟到的写异常误杀刚接入的新客户端
+        /// </summary>
+        private void HandleDisconnection(NetworkStream sender)
+        {
+            lock (_lock)
+            {
+                if (!ReferenceEquals(_stream, sender)) return;
+            }
+            HandleDisconnection();
         }
 
         private void HandleDisconnection()

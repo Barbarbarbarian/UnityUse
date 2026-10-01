@@ -12,6 +12,37 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**Transport reliability (protocol typing / retries / server hardening)**
+
+- protocol errors are typed exceptions now (`ProtocolException` / `ResponseTimeoutException`
+  in UnityUseCore) instead of `"ERROR: ..."` strings riding the response data channel —
+  CLI and MCP consumers no longer differ on whether they check the prefix, and Core's own
+  DoPing can't mistake one for a malformed Unity response; the client also rejects
+  oversized requests locally instead of desyncing the server
+- commands are never auto-retried after being sent: a response timeout (was: plain
+  OperationCanceledException, indistinguishable from connect failures) now fails with
+  type "timeout" and a message explaining the command may already have been executed —
+  previously the CLI/MCP retry path could re-run side-effecting commands (duplicate
+  object creation etc.); verified end-to-end against a fake TCP server: exactly one
+  request is sent, no retry
+- server response size guard now checks UTF-8 bytes instead of chars — CJK-heavy
+  responses (get_logs with Chinese stack traces) no longer pass the server check and
+  then die as a client-side protocol error at ~1/3 of the limit
+- server (NamedPipe + TCP): a malformed length prefix disconnects the client instead of
+  draining the claimed length — one 4-byte garbage header could freeze the read loop for
+  the claimed size (up to 2GB) and stall the accept loop, blocking all later clients
+- server outbound writes are bounded (2s timeout, then the connection is dropped): a
+  client that stops reading no longer indefinitely blocks the editor/player main thread;
+  write-failure disconnects are identity-checked so a late write error can't kill a
+  freshly connected client
+- Runtime server routes each response back to the transport it arrived on (pipe vs TCP)
+  instead of broadcasting to both — with a local pipe client and a remote TCP client
+  connected simultaneously, the other side no longer receives frames it never asked for
+  (its next read would return someone else's response); also removes the per-command
+  "Cannot send: not connected" warning spam on the idle transport
+- CLI `ExecuteWithConnectionAsync<T>` gained a generic catch so escaped exceptions
+  produce a proper failure envelope instead of stdout text
+
 **UCMD executor semantics — silent wrong results now fail loudly**
 
 - `return` inside `try` keeps its value: the return value now travels with the

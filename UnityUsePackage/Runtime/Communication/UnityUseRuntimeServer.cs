@@ -86,7 +86,8 @@ namespace UnityUse.Runtime
 #else
             // 启动 NamedPipe（本地）
             _pipeServer = new NamedPipeServer(_pipeName);
-            _pipeServer.OnMessageReceived += OnMessageReceived;
+            // 响应路由回来源通道(见 OnMessageReceived)
+            _pipeServer.OnMessageReceived += msg => OnMessageReceived(msg, fromPipe: true);
             _pipeServer.Start();
             Debug.Log($"[UnityUseRuntime] Pipe server started: {_pipeName}");
 #endif
@@ -95,7 +96,7 @@ namespace UnityUse.Runtime
             if (_tcpPort > 0)
             {
                 _tcpServer = new TcpTransportServer(_tcpPort);
-                _tcpServer.OnMessageReceived += OnMessageReceived;
+                _tcpServer.OnMessageReceived += msg => OnMessageReceived(msg, fromPipe: false);
                 _tcpServer.Start();
 
                 _beacon = new UdpBeacon(_pipeName, _tcpPort, Application.productName);
@@ -135,21 +136,25 @@ namespace UnityUse.Runtime
             RuntimeCommands.RegisterAll(handler, this);
         }
 
-        protected virtual void OnMessageReceived(string message)
+        private void OnMessageReceived(string message, bool fromPipe)
         {
             if (_commandHandler == null) return;
 
-            try
+            RuntimeThreadDispatcher.Dispatch(() =>
             {
-                var response = _commandHandler.Handle(message);
-                // 响应发到所有活跃的传输通道
-                _pipeServer?.SendMessage(response);
-                _tcpServer?.SendMessage(response);
-            }
-            catch (Exception ex)
-            {
-                Debug.LogError($"[UnityUseRuntime] Command error: {ex}");
-            }
+                try
+                {
+                    var response = _commandHandler.Handle(message);
+                    // 响应只回来源通道:此前广播到所有活跃通道,管道与 TCP 客户端并存时
+                    // 另一端会收到未请求的响应帧,其下次收响应时错读到别人的结果
+                    if (fromPipe) _pipeServer?.SendMessage(response);
+                    else _tcpServer?.SendMessage(response);
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogError($"[UnityUseRuntime] Command error: {ex}");
+                }
+            });
         }
 
         private static string SanitizePipeName(string name)
