@@ -113,5 +113,72 @@ namespace UnityUse.Test
 			Assert.AreEqual(2, program!.CompilerNotes.Count,
 				"catch 降级与 throw 丢弃各产生一条备注");
 		}
+
+		// ── 复合赋值/自增:目标地址只求值一次(脱糖求值两次会让索引/宿主副作用翻倍) ──
+
+		[Test]
+		public void CompoundAssign_IndexerWithSideEffect_EvaluatesIndexOnce()
+		{
+			// C#: i 自增一次,list[0] += 10 → 1*100 + 10 = 110;修复前 i=2 → 210
+			var r = _testHelper.ExecuteScript(
+				"var i = 0;\n" +
+				"var list = new int[3];\n" +
+				"list[i++] += 10;\n" +
+				"return i * 100 + list[0];");
+			Assert.AreEqual(110, r);
+		}
+
+		[Test]
+		public void CompoundAssign_IndexerOwnerSideEffect_EvaluatedOnce()
+		{
+			// 修复前:读旧值与写回各调一次 NextIndex → counter=2 且写错下标;修复后 counter=1, arr[0]=7
+			var r = _testHelper.ExecuteScript(
+				"var counter = 0;\n" +
+				"function NextIndex() { counter = counter + 1; return counter - 1; }\n" +
+				"var arr = new int[3];\n" +
+				"arr[NextIndex()] += 7;\n" +
+				"return counter * 100 + arr[0];");
+			Assert.AreEqual(107, r);
+		}
+
+		[Test]
+		public void CompoundAssign_MemberOwnerSideEffect_EvaluatedOnce()
+		{
+			// MakeList() 只应被调用一次(旧值读与写回复用同一宿主);修复前调用两次
+			var r = _testHelper.ExecuteScript(
+				"var calls = 0;\n" +
+				"function MakeList() { calls = calls + 1; return new System.Collections.Generic.List<int>(); }\n" +
+				"MakeList().Capacity += 8;\n" +
+				"return calls;");
+			Assert.AreEqual(1, r);
+		}
+
+		[Test]
+		public void Increment_IndexerTarget_EvaluatesIndexOnce()
+		{
+			// list[i++]++:i 一次自增,后缀返回旧值 5,list[0] 变 6 → 156;修复前 i=2、写错位 → 255
+			var r = _testHelper.ExecuteScript(
+				"var i = 0;\n" +
+				"var list = new int[3];\n" +
+				"list[0] = 5;\n" +
+				"list[1] = 5;\n" +
+				"list[2] = 5;\n" +
+				"var old = list[i++]++;\n" +
+				"return i * 100 + old * 10 + list[0];");
+			Assert.AreEqual(156, r);
+		}
+
+		[Test]
+		public void CompoundAssign_Coalesce_ShortCircuitPreserved()
+		{
+			// ??= 旧值非空时右值(副作用)不得求值
+			var r = _testHelper.ExecuteScript(
+				"var calls = 0;\n" +
+				"function Side() { calls = calls + 1; return \"s\"; }\n" +
+				"var x = \"keep\";\n" +
+				"x ??= Side();\n" +
+				"return x + \"|\" + calls;");
+			Assert.AreEqual("keep|0", r);
+		}
 	}
 }

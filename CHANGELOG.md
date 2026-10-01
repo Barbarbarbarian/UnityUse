@@ -42,6 +42,11 @@ it became a derived field), not official release dates.
   LlmHintChecker.FromCompilerNotes); previously Unity-console-only, agents reading just
   the result believed their catch was effective
 - corpus baseline refreshed accordingly (CompilerNotes is intentionally dumped per file)
+- compound assignment (`x op= v`) and `++`/`--` evaluate the target address ONCE (C#
+  semantics): `list[i++] += 10` used to increment i twice (the desugared form re-evaluated
+  the target for the read and again for the write-back), `GetObj().count += 1` called
+  GetObj twice, `list[i++]++` wrote the wrong slot; `??=` short-circuit preserved; plain
+  identifier targets unchanged
 
 **UIS input scripts (scheduler / backends)**
 

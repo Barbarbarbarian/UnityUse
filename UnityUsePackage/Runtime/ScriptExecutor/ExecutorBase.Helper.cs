@@ -51,131 +51,245 @@ namespace UnityUse.ScriptExecutor
                     break;
 
                 case MemberAccessExpression memberAccess:
-                    // 成员赋值
-                    var targetObj = EvaluateExpression(memberAccess.Target);
-
-                    // 静态成员赋值：目标求值为类型引用（Type.StaticField = x /
-                    // Type.StaticProp = x）。此前会落入实例路径并静默失败。
-                    if (targetObj is TypeReference typeRef)
-                    {
-                        SetStaticMember(typeRef.Type, memberAccess.MemberName, value,
-                            memberAccess.Line, memberAccess.Column);
-                        break;
-                    }
-                    if (targetObj is StaticMemberReference staticRef)
-                    {
-                        SetStaticMember(staticRef.Type, memberAccess.MemberName, value,
-                            memberAccess.Line, memberAccess.Column);
-                        break;
-                    }
-
-                    if (targetObj != null)
-                    {
-                        bool memberSet = false;
-#if UNITY_EDITOR
-                        // 仅编辑器非 Play 模式：优先使用 SerializedObject（支持 Undo 和持久化）；
-                        // 用 TrySetProperty 避免对非序列化属性（name/position 等）的正常反射回退产生噪音 Warning
-                        if (!Application.isPlaying && targetObj is UnityEngine.Object unityObj)
-                        {
-                            memberSet = PropUtils.TrySetProperty(unityObj, memberAccess.MemberName, value);
-                        }
-#endif
-                        if (!memberSet)
-                            memberSet = ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
-
-                        if (!memberSet)
-                        {
-                            var type = targetObj.GetType();
-
-                            // 非公共成员：提示用 PropUtils（原有逻辑）
-                            if (ReflectionHelper.HasNonPublicMember(type, memberAccess.MemberName))
-                            {
-                                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
-                                    $"Cannot access member '{memberAccess.MemberName}' on {type.Name}. " +
-                                    $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
-                            }
-
-                            // 公共成员：区分"不存在 / 只读 / 赋值失败"，绝不静默丢弃（此前赋值失败会被吞掉且脚本报成功）
-                            var prop = type.GetProperty(memberAccess.MemberName,
-                                BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy);
-                            var field = type.GetField(memberAccess.MemberName,
-                                BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy);
-
-                            if (prop == null && field == null)
-                            {
-                                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
-                                    $"Member '{memberAccess.MemberName}' not found on type '{type.Name}'");
-                            }
-                            if (prop != null && !prop.CanWrite)
-                            {
-                                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
-                                    $"Property '{memberAccess.MemberName}' on '{type.Name}' is read-only and cannot be assigned");
-                            }
-                            throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
-                                $"Failed to set member '{memberAccess.MemberName}' on '{type.Name}': value type incompatible with member type " +
-                                $"({value?.GetType().Name ?? "null"} → {(prop != null ? prop.PropertyType.Name : field?.FieldType.Name)}) or setter threw an exception");
-                        }
-                    }
-                    else
-                    {
-                        throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
-                            $"NullReferenceException: Cannot set member '{memberAccess.MemberName}' on a null object");
-                    }
-
+                    // 成员赋值（owner 求值与写入分离:复合赋值/自增需要目标地址只求值一次）
+                    AssignMemberToObject(EvaluateExpression(memberAccess.Target), memberAccess, value);
                     break;
 
                 case IndexerExpression indexer:
-                    // 索引器赋值
-                    var listObj = EvaluateExpression(indexer.Target);
-                    var indexObj = EvaluateExpression(indexer.Index);
-                    if (listObj == null)
-                    {
-                        throw new ScriptRuntimeException(indexer.Line, indexer.Column,
-                            "NullReferenceException: Cannot index into a null reference for assignment");
-                    }
-
-                    if (indexObj == null)
-                    {
-                        throw new ScriptRuntimeException(indexer.Line, indexer.Column,
-                            "NullReferenceException: Index expression evaluated to null for assignment");
-                    }
-
-                    if (listObj is IList list && indexObj is int idx)
-                    {
-                        bool assigned = false;
-#if UNITY_EDITOR
-                        // 编辑器非 Play 模式下，obj.Field[index] 形式走 SerializedObject（支持 Undo 和持久化）
-                        if (!Application.isPlaying && indexer.Target is MemberAccessExpression ma)
-                        {
-                            var owner = EvaluateExpression(ma.Target);
-                            if (owner is UnityEngine.Object uObj)
-                            {
-                                assigned = PropUtils.TrySetArrayElement(uObj, ma.MemberName, idx, value);
-                            }
-                        }
-#endif
-                        if (!assigned)
-                            list[idx] = value;
-                    }
-                    else if (listObj is IDictionary dict)
-                    {
-                        dict[indexObj] = value;
-                    }
-                    else
-                    {
-                        // 与读路径对称:此前此处静默 break,赋值无声消失(自定义 this[] 类型、
-                        // 非 int 下标、string 目标),脚本报成功
-                        throw new ScriptRuntimeException(indexer.Line, indexer.Column,
-                            $"Type '{listObj.GetType().Name}' does not support indexer assignment in UCMD " +
-                            "(supported: IList with int index, IDictionary). The assignment was NOT performed.");
-                    }
-
+                    WriteIndexerValue(EvaluateExpression(indexer.Target), EvaluateExpression(indexer.Index),
+                        value, indexer);
                     break;
 
                 default:
                     throw new ScriptRuntimeException(target.Line, target.Column,
                         "Invalid assignment target");
             }
+        }
+
+        /// <summary>
+        /// 成员写入（owner 已求值）。从 AssignValue 因子化:复合赋值/自增需要 owner 只求值一次,
+        /// 写侧不再重复求值目标链。行为与原分支完全一致(静态成员/SerializedObject/反射三分诊断)。
+        /// </summary>
+        private void AssignMemberToObject(object? targetObj, MemberAccessExpression memberAccess, object value)
+        {
+            // 静态成员赋值：目标求值为类型引用（Type.StaticField = x /
+            // Type.StaticProp = x）。此前会落入实例路径并静默失败。
+            if (targetObj is TypeReference typeRef)
+            {
+                SetStaticMember(typeRef.Type, memberAccess.MemberName, value,
+                    memberAccess.Line, memberAccess.Column);
+                return;
+            }
+            if (targetObj is StaticMemberReference staticRef)
+            {
+                SetStaticMember(staticRef.Type, memberAccess.MemberName, value,
+                    memberAccess.Line, memberAccess.Column);
+                return;
+            }
+
+            if (targetObj != null)
+            {
+                bool memberSet = false;
+#if UNITY_EDITOR
+                // 仅编辑器非 Play 模式：优先使用 SerializedObject（支持 Undo 和持久化）；
+                // 用 TrySetProperty 避免对非序列化属性（name/position 等）的正常反射回退产生噪音 Warning
+                if (!Application.isPlaying && targetObj is UnityEngine.Object unityObj)
+                {
+                    memberSet = PropUtils.TrySetProperty(unityObj, memberAccess.MemberName, value);
+                }
+#endif
+                if (!memberSet)
+                    memberSet = ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
+
+                if (!memberSet)
+                {
+                    var type = targetObj.GetType();
+
+                    // 非公共成员：提示用 PropUtils（原有逻辑）
+                    if (ReflectionHelper.HasNonPublicMember(type, memberAccess.MemberName))
+                    {
+                        throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                            $"Cannot access member '{memberAccess.MemberName}' on {type.Name}. " +
+                            $"Use PropUtils.GetProperty/SetProperty for serialized private fields.");
+                    }
+
+                    // 公共成员：区分"不存在 / 只读 / 赋值失败"，绝不静默丢弃（此前赋值失败会被吞掉且脚本报成功）
+                    var prop = type.GetProperty(memberAccess.MemberName,
+                        BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+                    var field = type.GetField(memberAccess.MemberName,
+                        BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+
+                    if (prop == null && field == null)
+                    {
+                        throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                            $"Member '{memberAccess.MemberName}' not found on type '{type.Name}'");
+                    }
+                    if (prop != null && !prop.CanWrite)
+                    {
+                        throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                            $"Property '{memberAccess.MemberName}' on '{type.Name}' is read-only and cannot be assigned");
+                    }
+                    throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                        $"Failed to set member '{memberAccess.MemberName}' on '{type.Name}': value type incompatible with member type " +
+                        $"({value?.GetType().Name ?? "null"} → {(prop != null ? prop.PropertyType.Name : field?.FieldType.Name)}) or setter threw an exception");
+                }
+            }
+            else
+            {
+                throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                    $"NullReferenceException: Cannot set member '{memberAccess.MemberName}' on a null object");
+            }
+        }
+
+        /// <summary>
+        /// 索引器写入（容器与下标已求值）。从 AssignValue 因子化。
+        /// preEvaluatedOwner:复合赋值/自增路径传入已求值的宿主(obj.Field[i] 的 obj),
+        /// 编辑器 SerializedObject 数组写入不再重复求值宿主;普通路径为 null,保持原行为。
+        /// </summary>
+        private void WriteIndexerValue(object? listObj, object? indexObj, object value,
+            IndexerExpression indexer, object? preEvaluatedOwner = null)
+        {
+            if (listObj == null)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    "NullReferenceException: Cannot index into a null reference for assignment");
+            }
+
+            if (indexObj == null)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    "NullReferenceException: Index expression evaluated to null for assignment");
+            }
+
+            if (listObj is IList list && indexObj is int idx)
+            {
+                bool assigned = false;
+#if UNITY_EDITOR
+                // 编辑器非 Play 模式下，obj.Field[index] 形式走 SerializedObject（支持 Undo 和持久化）
+                if (!Application.isPlaying && indexer.Target is MemberAccessExpression ma)
+                {
+                    var owner = preEvaluatedOwner ?? EvaluateExpression(ma.Target);
+                    if (owner is UnityEngine.Object uObj)
+                    {
+                        assigned = PropUtils.TrySetArrayElement(uObj, ma.MemberName, idx, value);
+                    }
+                }
+#endif
+                if (!assigned)
+                    list[idx] = value;
+            }
+            else if (listObj is IDictionary dict)
+            {
+                dict[indexObj] = value;
+            }
+            else
+            {
+                // 与读路径对称:此前此处静默 break,赋值无声消失(自定义 this[] 类型、
+                // 非 int 下标、string 目标),脚本报成功
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    $"Type '{listObj.GetType().Name}' does not support indexer assignment in UCMD " +
+                    "(supported: IList with int index, IDictionary). The assignment was NOT performed.");
+            }
+        }
+
+        /// <summary>
+        /// 索引器读取（容器与下标已求值）——与 EvaluateIndexer 的读取语义一致
+        /// (bounds 检查/string/字典),供复合赋值/自增在"地址只求值一次"的前提下读旧值。
+        /// </summary>
+        private static object ReadIndexerValue(object? target, object? index, IndexerExpression indexer)
+        {
+            if (target == null)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    "NullReferenceException: Cannot index into a null reference");
+            }
+
+            if (index == null)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    "NullReferenceException: Index expression evaluated to null");
+            }
+
+            if (target is IList list && index is int idx)
+            {
+                if (idx < 0 || idx >= list.Count)
+                    throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                        $"Index was outside the bounds of the array: {idx}");
+                return list[idx];
+            }
+
+            if (target is string str && index is int strIdx)
+            {
+                if (strIdx < 0 || strIdx >= str.Length)
+                    throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                        $"Index was outside the bounds of the string: {strIdx}");
+                return str[strIdx].ToString();
+            }
+
+            if (target is IDictionary dict)
+            {
+                return dict[index];
+            }
+
+            throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                $"Type '{target.GetType().Name}' does not support indexing");
+        }
+
+        /// <summary>
+        /// 复合赋值(x op= v,脱糖形态 Value=Binary 且 Binary.Left 与 Target 同一节点):
+        /// 目标地址(容器/下标/宿主)只求值一次。脱糖求值两次会让 list[i++] += 10 的 i
+        /// 自增两次、GetObj().count += 1 调用两次 GetObj——C# 语义是目标只求值一次。
+        /// 标识符目标读无副作用,走原路径(返回 false)。
+        /// </summary>
+        private bool TryExecuteCompoundAssignment(Assignment stmt)
+        {
+            if (stmt.Value is not BinaryExpression binary || !ReferenceEquals(binary.Left, stmt.Target))
+                return false;
+
+            switch (stmt.Target)
+            {
+                case IndexerExpression indexer:
+                {
+                    // obj.Field[i] op= v:宿主求值一次,列表从宿主读
+                    object? owner = null;
+                    object listObj;
+                    if (indexer.Target is MemberAccessExpression ownerMa)
+                    {
+                        owner = EvaluateExpression(ownerMa.Target);
+                        listObj = ReadMemberWithOwner(owner, ownerMa);
+                    }
+                    else
+                    {
+                        listObj = EvaluateExpression(indexer.Target);
+                    }
+
+                    var indexObj = EvaluateExpression(indexer.Index);
+                    var current = ReadIndexerValue(listObj, indexObj, indexer);
+                    var newValue = ComputeCompoundValue(current, binary);
+                    WriteIndexerValue(listObj, indexObj, newValue, indexer, owner);
+                    return true;
+                }
+                case MemberAccessExpression member:
+                {
+                    var ownerObj = EvaluateExpression(member.Target);
+                    var current = ReadMemberWithOwner(ownerObj, member);
+                    var newValue = ComputeCompoundValue(current, binary);
+                    AssignMemberToObject(ownerObj, member, newValue);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>复合赋值的旧值→新值:??= 保留短路(旧值非空不求值右值),其余走二元运算核心。</summary>
+        private object ComputeCompoundValue(object? current, BinaryExpression binary)
+        {
+            if (binary.Operator == TokenType.QuestionQuestion)
+                return current ?? EvaluateExpression(binary.Right);
+
+            var rhs = EvaluateExpression(binary.Right);
+            return ApplyBinaryOperator(current, binary.Operator, rhs, binary);
         }
 
         /// <summary>

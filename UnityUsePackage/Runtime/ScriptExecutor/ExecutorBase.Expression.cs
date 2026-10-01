@@ -514,7 +514,16 @@ namespace UnityUse.ScriptExecutor
             }
 
             var right = EvaluateExpression(binary.Right);
-            switch (binary.Operator)
+            return ApplyBinaryOperator(left, binary.Operator, right, binary);
+        }
+
+        /// <summary>
+        /// 双目运算的(左值, 算子, 右值)核心。复合赋值/自增路径与普通二元表达式共用,
+        /// 保证 x op= v 与 x = x op v 语义一致(且目标只求值一次)
+        /// </summary>
+        private object ApplyBinaryOperator(object left, TokenType op, object right, BinaryExpression binary)
+        {
+            switch (op)
             {
                 case TokenType.Plus:
                     // 内部引用对象流入拼接 = 成员解析/访问失败的下游表现（如被 SafetyChecker 拦的类型
@@ -752,11 +761,57 @@ namespace UnityUse.ScriptExecutor
 
         private object EvaluateIncrementExpression(IncrementExpression increment)
         {
-            // 获取当前值
-            var currentValue = EvaluateExpression(increment.Operand);
+            // 复杂目标(list[i++]++、GetObj().count++):地址(容器/下标/宿主)只求值一次,
+            // 否则读与写各求值一次,索引/宿主副作用翻倍(与复合赋值同款修复)
+            switch (increment.Operand)
+            {
+                case IndexerExpression indexer:
+                {
+                    object? owner = null;
+                    object listObj;
+                    if (indexer.Target is MemberAccessExpression ownerMa)
+                    {
+                        owner = EvaluateExpression(ownerMa.Target);
+                        listObj = ReadMemberWithOwner(owner, ownerMa);
+                    }
+                    else
+                    {
+                        listObj = EvaluateExpression(indexer.Target);
+                    }
+                    var indexObj = EvaluateExpression(indexer.Index);
+                    var current = ReadIndexerValue(listObj, indexObj, indexer);
+                    ThrowIfNotIncrementable(current, increment);
+                    var newValue = ComputeIncrementValue(current, increment.Operator);
+                    WriteIndexerValue(listObj, indexObj, newValue, indexer, owner);
+                    return increment.IsPrefix ? newValue : current;
+                }
+                case MemberAccessExpression member:
+                {
+                    var ownerObj = EvaluateExpression(member.Target);
+                    var current = ReadMemberWithOwner(ownerObj, member);
+                    ThrowIfNotIncrementable(current, increment);
+                    var newValue = ComputeIncrementValue(current, increment.Operator);
+                    AssignMemberToObject(ownerObj, member, newValue);
+                    return increment.IsPrefix ? newValue : current;
+                }
+                default:
+                {
+                    // 标识符等无副作用目标:原路径(读一次 + 标识符写入,无双求值问题)
+                    var currentValue = EvaluateExpression(increment.Operand);
+                    ThrowIfNotIncrementable(currentValue, increment);
+                    var newValue = ComputeIncrementValue(currentValue, increment.Operator);
+                    AssignValue(increment.Operand, newValue);
+                    return increment.IsPrefix ? newValue : currentValue;
+                }
+            }
+        }
 
-            // 数值守卫:此前非核心类型落到 ToInt 的静默 0——'a'++ 得 1、byte 200++ 得 1(C# 应为 'b'/201),
-            // 后缀形态更隐蔽:print(b++) 显示正确的旧值,变量随后已被清零重置
+        /// <summary>
+        /// 数值守卫:此前非核心类型落到 ToInt 的静默 0——'a'++ 得 1、byte 200++ 得 1(C# 应为 'b'/201),
+        /// 后缀形态更隐蔽:print(b++) 显示正确的旧值,变量随后已被清零重置
+        /// </summary>
+        private static void ThrowIfNotIncrementable(object? currentValue, IncrementExpression increment)
+        {
             if (!(currentValue is int || currentValue is double || currentValue is float ||
                   currentValue is long || currentValue is ulong))
             {
@@ -765,7 +820,11 @@ namespace UnityUse.ScriptExecutor
                     $"'{currentValue?.GetType().Name ?? "null"}' (supported: int, long, ulong, float, double). " +
                     "The variable was NOT modified.");
             }
+        }
 
+        /// <summary>类型保持的自增/自减(int/float/double/long/ulong 各自往返,2026-09 hex 批次:long/ulong 不截断回 int)。</summary>
+        private object ComputeIncrementValue(object currentValue, TokenType op)
+        {
             var isDouble = currentValue is double;
             var isFloat = currentValue is float;
             var isULong = currentValue is ulong;
@@ -775,30 +834,38 @@ namespace UnityUse.ScriptExecutor
             var currentLong = ToLong(currentValue);
             var currentULong = ToULong(currentValue);
 
-            // 计算新值（2026-09 hex 批次：long/ulong 自增不再截断回 int）
-            object newValue;
-            if (increment.Operator == TokenType.PlusPlus)
+            if (op == TokenType.PlusPlus)
             {
-                newValue = isDouble ? currentDbl + 1d
+                return isDouble ? currentDbl + 1d
                     : isFloat ? currentNum + 1f
                     : isULong ? currentULong + 1UL
                     : isLong ? currentLong + 1L
                     : (object)(ToInt(currentValue) + 1);
             }
-            else // MinusMinus
+
+            return isDouble ? currentDbl - 1d
+                : isFloat ? currentNum - 1f
+                : isULong ? currentULong - 1UL
+                : isLong ? currentLong - 1L
+                : (object)(ToInt(currentValue) - 1);
+        }
+
+        /// <summary>
+        /// 复合赋值/自增的读侧:以已求值的 owner 构造合成成员访问,完整复用
+        /// EvaluateMemberAccess 的读语义(类型解析/静态成员/枚举/实例成员),
+        /// 避免为"地址只求值一次"复制整套解析逻辑
+        /// </summary>
+        private object ReadMemberWithOwner(object? owner, MemberAccessExpression member)
+        {
+            var synthetic = new MemberAccessExpression
             {
-                newValue = isDouble ? currentDbl - 1d
-                    : isFloat ? currentNum - 1f
-                    : isULong ? currentULong - 1UL
-                    : isLong ? currentLong - 1L
-                    : (object)(ToInt(currentValue) - 1);
-            }
-
-            // 赋值
-            AssignValue(increment.Operand, newValue);
-
-            // 前缀返回新值，后缀返回旧值
-            return increment.IsPrefix ? newValue : currentValue;
+                Target = new LiteralExpression { Value = owner },
+                MemberName = member.MemberName,
+                IsConditional = member.IsConditional
+            };
+            synthetic.Line = member.Line;
+            synthetic.Column = member.Column;
+            return EvaluateMemberAccess(synthetic);
         }
 
         /// <summary>

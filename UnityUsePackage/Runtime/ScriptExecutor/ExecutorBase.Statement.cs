@@ -67,6 +67,9 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         protected void ExecuteAssignment(Assignment stmt)
         {
+            // 复合赋值(脱糖形态):目标地址只求值一次,否则读旧值与写回各求值一次
+            if (TryExecuteCompoundAssignment(stmt)) return;
+
             var value = EvaluateExpression(stmt.Value);
             AssignValue(stmt.Target, value);
         }
