@@ -452,6 +452,13 @@ namespace UnityUse.ScriptExecutor
                     _context.ExitScope();
                     _frameStack.Pop();
                 }
+                else if (frame.Type == FrameType.WhileLoopBody || frame.Type == FrameType.ForEachLoopBody)
+                {
+                    // 循环体帧不自动管理作用域（由循环帧的 NextCondition 阶段退）——
+                    // break 穿出时不经该阶段，这里补退，否则每次 break 泄漏一层作用域
+                    _context.ExitScope();
+                    _frameStack.Pop();
+                }
                 else
                 {
                     _frameStack.Pop();

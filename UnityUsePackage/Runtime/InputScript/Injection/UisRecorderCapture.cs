@@ -38,7 +38,7 @@ namespace UnityUse.InputScript.Injection
             var recorder = UisRecorder.Instance;
             var keys = new List<string>();
             foreach (var key in keyboard.allKeys)
-                if (key.isPressed) keys.Add(key.keyCode.ToString());
+                if (key != null && key.isPressed) keys.Add(key.keyCode.ToString());
 
             if (recorder.ShouldFilterSample(keys.ToArray())) return null;   // 热键组合不进录制
 

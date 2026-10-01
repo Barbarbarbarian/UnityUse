@@ -2,6 +2,8 @@
 using UnityUse.Editor.Utils;
 using UnityUse.InputScript;
 using UnityEditor;
+using System;
+using System.IO;
 using System.Linq;
 using UnityEditor.ShortcutManagement;
 using UnityEngine;
@@ -24,8 +26,17 @@ namespace UnityUse.InputScript.Editor
         internal const string PendingPlayStartKey = "UnityUse.InputRecorder.PendingPlayStart";
         private const string LastPathKey = "UnityUse.UIS.LastPath";
 
+        // 录制域重载恢复（对照 WasRunningKey 模式）：SessionState 标记 + 周期部分转储。
+        // 录制状态全在静态单例，播放中脚本重编译（Recompile And Continue Playing）触发域重载
+        // 后归零——无此机制则整段录制静默丢失。恢复粒度 = 最近一次周期转储（~1s）。
+        private const string RecorderActiveKey = "UnityUse.UIS.RecorderWasActive";
+        private const string FlushFileName = "UisRecorder_partial.uis";
+        private const double FlushIntervalSec = 1.0;
+
         private static bool _wePaused;
         private static string? _pendingIntentId;
+        private static bool _recorderWasActive;
+        private static double _lastRecorderFlushAt;
 
         static UisEditorHost()
         {
@@ -35,6 +46,14 @@ namespace UnityUse.InputScript.Editor
                 InputScriptScheduler.Instance.SynthesizeDomainReloadTerminal(SessionState.GetString(LastPathKey, null));
                 SessionState.EraseBool(WasRunningKey);
                 SessionState.EraseString(LastPathKey);
+            }
+
+            // 域重载前在录制 → 转储文件捞回到输出目录（重载后静态状态已归零，文件是唯一幸存者）
+            if (SessionState.GetBool(RecorderActiveKey, false))
+            {
+                SessionState.EraseBool(RecorderActiveKey);
+                RecoverInterruptedRecording();
+                _recorderWasActive = false;
             }
 
             PendingActionQueue.RegisterExecutor(KindInputScript, intent =>
@@ -49,6 +68,7 @@ namespace UnityUse.InputScript.Editor
             {
                 if (!Application.isPlaying)
                     InputScriptScheduler.Instance.Tick();
+                PollRecorderRecoveryState();
             };
 
             EditorApplication.pauseStateChanged += state =>
@@ -84,16 +104,29 @@ namespace UnityUse.InputScript.Editor
             // 面板实例字段不跨域重载，意图走 SessionState）
             EditorApplication.playModeStateChanged += change =>
             {
-                if (change == PlayModeStateChange.EnteredPlayMode
-                    && SessionState.GetBool(PendingPlayStartKey, false))
+                if (change == PlayModeStateChange.EnteredPlayMode)
                 {
-                    SessionState.EraseBool(PendingPlayStartKey);
-                    var err = UisRecorder.Instance.Start(UisRecorderSettings.ToGeneralization());
-                    if (err != null) Debug.LogWarning($"[Recorder] {err}");
+                    // Enter Play Mode Options "Reload Domain: Off" 时，编辑态提交的脚本随静态
+                    // 调度器实例直接进 Play：编辑宿主因 isPlaying 停摆、播放宿主因提交时未在
+                    // 播放态而未建——两头都不 Tick，脚本永久卡死。进 Play 即补建播放宿主。
+                    if (InputScriptScheduler.Instance.IsRunning)
+                        UisSchedulerHost.Ensure();
+
+                    if (SessionState.GetBool(PendingPlayStartKey, false))
+                    {
+                        SessionState.EraseBool(PendingPlayStartKey);
+                        var err = UisRecorder.Instance.Start(UisRecorderSettings.ToGeneralization());
+                        if (err != null) Debug.LogWarning($"[Recorder] {err}");
+                    }
                 }
                 else if (change == PlayModeStateChange.ExitingPlayMode)
                 {
                     UisRecorder.Instance.NotifyExitingPlay();
+                    // 正常退出已 Stop 保存：就绪清掉恢复标记——否则退出引发的域重载后，
+                    // static ctor 会把过时的周期转储再捞一份 recovered_*.uis
+                    SessionState.EraseBool(RecorderActiveKey);
+                    _recorderWasActive = false;
+                    TryDeleteFlushFile();
                 }
             };
 
@@ -129,6 +162,72 @@ namespace UnityUse.InputScript.Editor
             {
                 UisRecorder.Instance.SetHotkeyFilter(null);
             }
+        }
+
+        // ── 录制域重载恢复（PollRecorderRecoveryState 驱动标记与周期转储） ──
+
+        /// <summary>
+        /// 轮询录制器激活态（属性访问，editor update 每帧零成本）：翻转时维护 SessionState
+        /// 标记；录制中每 ~1s 非侵入式部分转储（DumpPartial 不 flush 挂起状态）。
+        /// 覆盖全部启停入口（命令/热键/面板/Play 联动自动启动）。
+        /// </summary>
+        private static void PollRecorderRecoveryState()
+        {
+            var active = UisRecorder.Instance.IsActive;
+            if (active != _recorderWasActive)
+            {
+                _recorderWasActive = active;
+                if (active)
+                    SessionState.SetBool(RecorderActiveKey, true);
+                else
+                {
+                    SessionState.EraseBool(RecorderActiveKey);
+                    TryDeleteFlushFile();
+                }
+                return;   // 状态翻转帧不转储
+            }
+            if (!active) return;
+            if (EditorApplication.timeSinceStartup - _lastRecorderFlushAt < FlushIntervalSec) return;
+            _lastRecorderFlushAt = EditorApplication.timeSinceStartup;
+
+            var partial = UisRecorder.Instance.DumpPartial();
+            if (partial == null) return;
+            try { File.WriteAllText(FlushFilePath(), partial); }
+            catch (Exception ex) { Debug.LogWarning($"[Recorder] periodic flush failed: {ex.Message}"); }
+        }
+
+        private static string FlushFilePath() => Path.Combine(Application.temporaryCachePath, FlushFileName);
+
+        private static void TryDeleteFlushFile()
+        {
+            try { if (File.Exists(FlushFilePath())) File.Delete(FlushFilePath()); }
+            catch { /* 转储文件清理失败不影响任何主流程 */ }
+        }
+
+        /// <summary>域重载后恢复：转储文件 → 录制输出目录（recovered_ 前缀，注明中断与粒度）。</summary>
+        private static void RecoverInterruptedRecording()
+        {
+            try
+            {
+                var flushPath = FlushFilePath();
+                if (!File.Exists(flushPath)) return;
+                var script = File.ReadAllText(flushPath);
+
+                var dir = UisRecorderSettings.OutputDir;
+                if (!Path.IsPathRooted(dir))
+                    dir = Path.Combine(Path.GetDirectoryName(Application.dataPath)!, dir);
+                Directory.CreateDirectory(dir);
+                var target = Path.Combine(dir, $"recovered_{DateTime.Now:yyyyMMdd_HHmmss}.uis");
+                File.WriteAllText(target,
+                    script.TrimEnd() + "\n// ── interrupted by domain reload (script recompile during play); " +
+                    "recovered to last periodic flush (~1s granularity) ──\n");
+                Debug.LogWarning($"[Recorder] recording interrupted by domain reload; partial script recovered -> {target}");
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[Recorder] recovery of interrupted recording failed: {ex.Message}");
+            }
+            TryDeleteFlushFile();
         }
 
         private static void OnScriptStarted(string? scriptPath)

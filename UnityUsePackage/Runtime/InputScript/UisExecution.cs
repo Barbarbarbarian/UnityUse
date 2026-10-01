@@ -48,6 +48,11 @@ namespace UnityUse.InputScript
         UisResult DragEnd();
         UisResult KeyDown(string keyName);
         UisResult KeyUp(string keyName);
+        /// <summary>
+        /// type 动词的单字符映射：返回键名（Unity KeyCode 风格，供 KeyDown/KeyUp 分帧驱动）+
+        /// 是否需要 Shift 组合；不可映射字符返回 null（调度器按严重度裁决，提示改用 fill_inputfield）。
+        /// </summary>
+        string? MapTypeChar(char ch, out bool needShift);
         /// <summary>滚轮：目标可选（null = 当前指针处）；notches = 刻度（正=向上/内容上移）。</summary>
         UisResult Scroll(UisTarget? target, int notches);
 

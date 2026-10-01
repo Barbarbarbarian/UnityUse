@@ -311,6 +311,7 @@ namespace UnityUse.Test.Editor
         // ── 触发执行（动作序列 + on_error）──
 
         [Test]
+#nullable enable
         public void Fire_ExecutesActions_AndReportsSuccess()
         {
             var rule = MakeRule("delay_realtime", 9999);
@@ -336,6 +337,7 @@ namespace UnityUse.Test.Editor
                 TriggerRuleManager.OnRuleFired -= handler;
             }
         }
+#nullable restore
 
         [Test]
         public void Fire_ActionFailure_AbortsRemainingActions()
@@ -423,6 +425,7 @@ namespace UnityUse.Test.Editor
 
         // ── 辅助 ──
 
+#nullable enable
         private static TriggerRuleSpec MakeRule(string triggerType, double value, string? expr = null)
         {
             return new TriggerRuleSpec
@@ -432,6 +435,7 @@ namespace UnityUse.Test.Editor
                 actions = { new ActionSpec { type = "log", message = "tick" } },
             };
         }
+#nullable restore
     }
 }
 #endif

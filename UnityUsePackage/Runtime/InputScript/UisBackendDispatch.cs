@@ -148,6 +148,12 @@ namespace UnityUse.InputScript
         public UisResult KeyUp(string keyName) =>
             UisResult.Fail("dispatch 后端不支持键盘输入（需要 injected 后端）");
 
+        public string? MapTypeChar(char ch, out bool needShift)
+        {
+            needShift = false;
+            return null;   // 无键盘能力（type 在提交期已被拒，此入口不可达）
+        }
+
         public UisResult Scroll(UisTarget? target, int notches)
         {
             var ped = Ped();

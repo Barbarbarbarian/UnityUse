@@ -140,6 +140,79 @@ namespace UnityUse.Test.Editor
             while (InputScriptScheduler.Instance.IsRunning && ticks++ < 100)
                 InputScriptScheduler.Instance.Tick();
         }
+
+        [Test]
+        public void KeyMapper_MapChar_PunctuationAndShiftSemantics()
+        {
+            // 基础标点（无 Shift）
+            Assert.AreEqual(UnityEngine.InputSystem.Key.Period, KeyMapper.MapChar('.', out var noShift));
+            Assert.IsFalse(noShift);
+            Assert.AreEqual(UnityEngine.InputSystem.Key.Space, KeyMapper.MapChar(' ', out _));
+            // 上档符号 = Shift + 下档键（修复前 ':' '_ '!' 等不置 Shift 或不可映射）
+            Assert.AreEqual(UnityEngine.InputSystem.Key.Semicolon, KeyMapper.MapChar(':', out var colonShift));
+            Assert.IsTrue(colonShift, "':' = Shift + ';'");
+            Assert.AreEqual(UnityEngine.InputSystem.Key.Minus, KeyMapper.MapChar('_', out var usShift));
+            Assert.IsTrue(usShift, "'_' = Shift + '-'");
+            Assert.AreEqual(UnityEngine.InputSystem.Key.Digit1, KeyMapper.MapChar('!', out var bangShift));
+            Assert.IsTrue(bangShift, "'!' = Shift + 1");
+            Assert.AreEqual(UnityEngine.InputSystem.Key.Slash, KeyMapper.MapChar('?', out var qShift));
+            Assert.IsTrue(qShift, "'?' = Shift + '/'");
+            // 不可映射字符显式失败（C# 语义的 char 全集之外）
+            Assert.IsNull(KeyMapper.MapChar('é', out _));
+        }
+
+        [Test]
+        public void Scheduler_Type_TwoStrings_SecondIsText_PunctuationMapped()
+        {
+            // 双 STRING 消歧（修复前:第一个 STRING 被当文本打进焦点框）+ 标点接线
+            //（修复前 ',' 走单字符键名 → unknown key → step_failed）。
+            // '?' 容忍点击聚焦失败（NoSuchPath 不存在），验证目标确实被消费为路径。
+            var (timeline, errors) = UisDriver.Parse("type? \"NoSuchPath\" \",a\"");
+            Assert.IsEmpty(errors, string.Join("; ", errors));
+
+            var backend = new UisBackendInjected();
+            var ok = InputScriptScheduler.Instance.TrySubmit(timeline!, backend,
+                UisRunEnvironment.Create(), new UisRunOptions { TimeoutSec = 30 }, null, out var reject);
+            Assert.IsTrue(ok, reject);
+
+            var pressed = new System.Collections.Generic.HashSet<UnityEngine.InputSystem.Key>();
+            var ticks = 0;
+            while (InputScriptScheduler.Instance.IsRunning && ticks++ < 200)
+            {
+                InputScriptScheduler.Instance.Tick();
+                var kb = Keyboard.current;
+                if (kb == null) continue;
+                foreach (var k in kb.allKeys)
+                    if (k != null && k.isPressed) pressed.Add(k.keyCode);
+            }
+
+            var snap = InputScriptScheduler.Instance.Snapshot;
+            Assert.AreEqual("completed", snap.status);
+            CollectionAssert.AreEquivalent(new[] { UnityEngine.InputSystem.Key.Comma, UnityEngine.InputSystem.Key.A }, pressed,
+                "第二个 STRING 是文本（',' 与 'a'）；修复前文本是 \"NoSuchPath\"（N/o/S/u… 全套按键）");
+        }
+
+        [Test]
+        public void RejectedSubmit_ReleasesInjectedBackendDevices()
+        {
+            // 单飞拒绝路径的资源清理（修复前:虚拟设备永驻）
+            var (timeline, _) = UisDriver.Parse("wait 50f");
+            var running = new UisBackendDispatch();
+            Assert.IsTrue(InputScriptScheduler.Instance.TrySubmit(timeline!, running,
+                UisRunEnvironment.Create(), new UisRunOptions { TimeoutSec = 30 }, null, out _));
+
+            var backend2 = new UisBackendInjected();
+            var mouseId = Mouse.current!.deviceId;   // backend2 的虚拟鼠标（最新添加即 current）
+            var rejected = !InputScriptScheduler.Instance.TrySubmit(timeline!, backend2,
+                UisRunEnvironment.Create(), new UisRunOptions { TimeoutSec = 30 }, null, out var reason);
+            Assert.IsTrue(rejected);
+            StringAssert.Contains("single-flight", reason);
+            Assert.IsNull(InputSystem.GetDeviceById(mouseId), "拒绝路径应销毁虚拟鼠标（修复前:永驻并干扰设备匹配）");
+
+            // 收尾首脚本
+            InputScriptScheduler.Instance.RequestAbort();
+            InputScriptScheduler.Instance.Tick();
+        }
     }
 }
 #endif

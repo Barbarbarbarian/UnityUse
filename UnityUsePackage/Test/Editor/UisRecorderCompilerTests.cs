@@ -15,6 +15,7 @@ namespace UnityUse.Test.Editor
     {
         private static UisGeneralizationSettings S() => new();   // 默认值即被测契约
 
+#nullable enable
         private static UisSample Sample(int frame, double ms, bool lmb = false, string[]? keys = null,
             string? focus = null, string? hover = null, float scroll = 0f, Vector2? pos = null)
             => new()
@@ -28,6 +29,7 @@ namespace UnityUse.Test.Editor
                 ScrollY = scroll,
                 MousePos = pos ?? new Vector2(500, 300),
             };
+#nullable restore
 
         private static UisRecorderCompiler Feed(params UisSample[] samples)
         {
@@ -44,6 +46,20 @@ namespace UnityUse.Test.Editor
                 Sample(1, 16, lmb: true, hover: "Canvas/Panel/OKBtn"),
                 Sample(2, 33, hover: "Canvas/Panel/OKBtn"));
             Assert.AreEqual("click Canvas/Panel/OKBtn", c.Actions.Single());
+        }
+
+        // ── NeedsQuotes 对齐 UIS 词法 IDENT（2026-10 修复:Unicode IsLetterOrDigit 曾放过中文名） ──
+
+        [Test]
+        public void NeedsQuotes_MatchesAsciiIdentLexing()
+        {
+            Assert.IsFalse(UisPathFormat.NeedsQuotes("Btn_1"), "常规 IDENT 无需引号");
+            Assert.IsFalse(UisPathFormat.NeedsQuotes("scene:DontDestroyOnLoad/Root"), "scene: 限定属 IDENT 中段字符集");
+            Assert.IsTrue(UisPathFormat.NeedsQuotes("我的按钮"), "Unicode 字母不属 UIS IDENT（ASCII-only）——不引号则回放必炸");
+            Assert.IsTrue(UisPathFormat.NeedsQuotes("按钮/我的面板"), "任一段含中文都需引号");
+            Assert.IsTrue(UisPathFormat.NeedsQuotes("2Fast"), "首字符数字超出 IDENT");
+            Assert.IsTrue(UisPathFormat.NeedsQuotes("-Lead"), "首字符 '-' 不属 IDENT 首字符集");
+            Assert.IsTrue(UisPathFormat.NeedsQuotes("Has Space"), "空格需引号");
         }
 
         [Test]

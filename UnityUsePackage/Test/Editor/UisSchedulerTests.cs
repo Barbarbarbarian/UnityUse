@@ -238,6 +238,88 @@ namespace UnityUse.Test.Editor
             Assert.IsTrue(rejected);
             StringAssert.Contains("single-flight", reason);
         }
+
+        // ── click 按钮修饰形态（2026-10 修复：修饰分支曾吞掉/覆写目标参数） ──
+
+        [Test]
+        public void Click_LeftModifier_DoesNotSwallowTarget()
+        {
+            ListenClicks();
+            var snap = RunToTerminal("click left UisTestCanvas/UisTestButton");
+            Assert.AreEqual("completed", snap.status, "修复前:修饰分支 i++ 吞掉目标 → click: no target");
+            Assert.AreEqual(1, _clickCount);
+        }
+
+        [Test]
+        public void Click_RightModifier_ParsesTarget()
+        {
+            ListenClicks();
+            var snap = RunToTerminal("click right UisTestCanvas/UisTestButton");
+            Assert.AreEqual("completed", snap.status);
+            Assert.IsEmpty(snap.failures);
+            Assert.AreEqual(0, _clickCount, "右键不触发 onClick（uGUI Button 只响应左键）");
+        }
+
+        [Test]
+        public void Click_TrailingButtonModifier_KeepsTarget()
+        {
+            ListenClicks();
+            var snap = RunToTerminal("click UisTestCanvas/UisTestButton right");
+            Assert.AreEqual("completed", snap.status, "修复前:target 被覆写成路径 'right'");
+            Assert.IsEmpty(snap.failures);
+            Assert.AreEqual(0, _clickCount);
+        }
+
+        // ── wait-until-log 裸词 filter（2026-10 修复：IDENT 分支曾不可达 → internal） ──
+
+        [Test]
+        public void WaitUntilLog_BareWordFilter_Completes()
+        {
+            var (timeline, _) = UisDriver.Parse("wait-until-log UIS_WAITLOG_MARKER_42");
+            var env = UisRunEnvironment.Create();
+            Debug.Log("UIS_WAITLOG_MARKER_42");   // env 订阅开始后的日志才会被捕获
+            Assert.IsTrue(InputScriptScheduler.Instance.TrySubmit(timeline!, new UisBackendDispatch(),
+                env, new UisRunOptions { TimeoutSec = 5 }, null, out _));
+            while (InputScriptScheduler.Instance.IsRunning)
+                InputScriptScheduler.Instance.Tick();
+
+            var snap = InputScriptScheduler.Instance.Snapshot;
+            Assert.AreEqual("completed", snap.status, "裸词 filter 应与引号形态同义（修复前:no filter internal）");
+            Assert.IsNull(snap.error);
+        }
+
+        // ── drag over Nms 单位折算（2026-10 修复:ms 曾被当秒 → 步数 ×60） ──
+
+        [Test]
+        public void Drag_OverMilliseconds_ConvertsToFrames()
+        {
+            var slotA = NewSlot("MsSlotA", -100);
+            var slotB = NewSlot("MsSlotB", 100);
+            var recorder = slotA.AddComponent<DragRecorder>();
+
+            var snap = RunToTerminal("drag UisTestCanvas/MsSlotA -> UisTestCanvas/MsSlotB over 500ms");
+            Assert.AreEqual("completed", snap.status);
+            Assert.AreEqual(1, recorder.End, "拖拽完整收尾");
+            Assert.That(recorder.Move, Is.InRange(25, 35), "500ms ≈ 30 帧（60fps 折算）；修复前按秒算出 30000 步");
+
+            Object.DestroyImmediate(slotA);
+            Object.DestroyImmediate(slotB);
+        }
+
+        // ── 失败去重随运行重置（2026-10 修复:_lastFailureLine 曾跨运行驻留） ──
+
+        [Test]
+        public void FailureDedup_ResetsBetweenRuns()
+        {
+            ListenClicks();
+            var first = RunToTerminal("click? UisTestCanvas/Nope");
+            Assert.AreEqual("completed", first.status);
+            Assert.AreEqual(1, first.failures.Count, "第一轮:降级行记录在案");
+
+            var second = RunToTerminal("click? UisTestCanvas/Nope");
+            Assert.AreEqual("completed", second.status);
+            Assert.AreEqual(1, second.failures.Count, "第二轮同行号失败不应被上一轮的去重状态吞掉");
+        }
     }
 }
 #endif

@@ -273,17 +273,29 @@ namespace UnityUse
 
             if (!_executor.HasFunction(functionName)) return;
 
-            try
+            // 同函数失败退避：CallFunction 内部捕获一切异常（executor.LastError 记录并自行
+            // LogError），Update 类逐帧事件失败后不再每帧重试刷屏；窗口过后重试一次。
+            if (_lastFailedFunction == functionName &&
+                Time.realtimeSinceStartup - _lastFailureRealtime < FailureBackoffSec)
+                return;
+
+            _executor.CallFunction(functionName);
+            if (_executor.LastError != null)
             {
-                _executor.CallFunction(functionName);
+                _lastFailedFunction = functionName;
+                _lastFailureRealtime = Time.realtimeSinceStartup;
+                _lastError = _executor.LastError;
+            }
+            else
+            {
+                _lastFailedFunction = null;
                 _lastError = null;
             }
-            catch (Exception ex)
-            {
-                _lastError = ex.Message;
-                Debug.LogError($"[UcmdBehaviour] Error in '{functionName}' on '{GetGameObjectPath()}': {ex.Message}");
-            }
         }
+
+        private const float FailureBackoffSec = 5f;
+        private string _lastFailedFunction;
+        private float _lastFailureRealtime = -FailureBackoffSec;
 
         private bool ShouldCall(string functionName)
         {

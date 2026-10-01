@@ -78,7 +78,11 @@ namespace UnityUse.InputScript
         /// <summary>路径文本：含空格等非常规字符时用引号形态（list_hierarchy 复制即用语义）。</summary>
         public static string Path(string path) => NeedsQuotes(path) ? $"\"{path}\"" : path;
 
-        /// <summary>路径段字符集之外（IDENT: 字母/数字/_/-/:，首字符字母/_）出现任意字符即需引号。</summary>
+        /// <summary>
+        /// 路径段字符集之外出现任意字符即需引号。精确对齐 UIS 词法 IDENT：
+        /// [a-zA-Z_] [a-zA-Z0-9_:-]*（ASCII-only，UisLexer.g4）——Unicode 字母（中文名等）
+        /// 不属 IDENT，不引号则回放必炸（词法切不出一条 IDENT 路径）。
+        /// </summary>
         public static bool NeedsQuotes(string path)
         {
             foreach (var seg in path.Split('/'))
@@ -87,9 +91,10 @@ namespace UnityUse.InputScript
                 for (var i = 0; i < seg.Length; i++)
                 {
                     var c = seg[i];
-                    var ok = char.IsLetterOrDigit(c) || c == '_' || c == '-' || c == ':';
+                    var ok = i == 0
+                        ? c is ((>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or '_')
+                        : c is ((>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_' or '-' or ':');
                     if (!ok) return true;
-                    if (i == 0 && char.IsDigit(c)) return true;   // 首字符数字超出 IDENT
                 }
             }
             return false;

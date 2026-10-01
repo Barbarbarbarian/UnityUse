@@ -372,7 +372,9 @@ namespace UnityUse.Test.Editor
     [TestFixture]
     public class ProfileDumpWriterTests
     {
+#nullable enable
         private string? _fileToCleanup;
+#nullable restore
 
         [TearDown]
         public void TearDown()

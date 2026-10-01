@@ -96,7 +96,12 @@ namespace UnityUse.InputScript
 
         private InputScriptScheduler() { }
 
-        /// <summary>提交：repeat 展开 + 展开上限检查。已 running 时拒绝（单飞）。</summary>
+        /// <summary>
+        /// 提交：repeat 展开 + 展开上限检查。已 running 时拒绝（单飞）。
+        /// 所有权契约：成功则 env/backend 归调度器（任何终态必清理）；拒绝则就地释放——
+        /// 单飞拒绝是常态路径，不清理会泄漏日志订阅，注入后端的虚拟鼠标/键盘永驻
+        /// （多余 Mouse 设备会干扰 InputSystemUIInputModule 的设备匹配）。
+        /// </summary>
         public bool TrySubmit(UisTimeline timeline, IUisBackend backend, IUisEnvironment env, UisRunOptions options,
             string? scriptPath, out string? rejectReason)
         {
@@ -104,6 +109,7 @@ namespace UnityUse.InputScript
             if (IsRunning)
             {
                 rejectReason = "another input script is already running (single-flight); abort it first or wait for completion";
+                CleanupRejected(env, backend);
                 return false;
             }
 
@@ -111,6 +117,7 @@ namespace UnityUse.InputScript
             if (!ExpandStatements(timeline.Statements, _flat))
             {
                 rejectReason = $"script too large after repeat expansion (limit {MaxExpandedStatements} statements); reduce repeat counts";
+                CleanupRejected(env, backend);
                 return false;
             }
 
@@ -119,6 +126,7 @@ namespace UnityUse.InputScript
             _options = options;
             _abortRequested = false;
             _deadlineSec = options.TimeoutSec;
+            _lastFailureLine = -1;   // 新运行重新计数：上一轮的失败行去重不能吞本轮失败
 
             _snapshot = new UisRunSnapshot
             {
@@ -186,6 +194,15 @@ namespace UnityUse.InputScript
         }
 
         public void RequestAbort() => _abortRequested = true;
+
+        /// <summary>拒绝路径的资源释放（与 Terminate 的清理不变量对称；Dispose/ReleaseAllHeld 均幂等）。</summary>
+        private static void CleanupRejected(IUisEnvironment env, IUisBackend backend)
+        {
+            try { env.Dispose(); }
+            catch (Exception ex) { Debug.LogWarning($"[UIS] env dispose after rejected submit failed: {ex.Message}"); }
+            try { backend.ReleaseAllHeld(); }
+            catch (Exception ex) { Debug.LogWarning($"[UIS] backend cleanup after rejected submit failed: {ex.Message}"); }
+        }
 
         /// <summary>
         /// 域重载后合成终态：静态实例随重载归零，Editor 宿主凭 SessionState 标记重建
@@ -392,15 +409,22 @@ namespace UnityUse.InputScript
 
                     foreach (var ch in text)
                     {
-                        // 大写 = Shift 组合（真实打字路径）；字符映射由后端完成（Key 表在注入程序集）
-                        var needShift = char.IsUpper(ch);
-                        var keyName = char.ToLowerInvariant(ch).ToString();
+                        // 字符→键映射由后端完成（Key 表在注入程序集）：覆盖全部标点与
+                        // Shift 组合语义（US 布局），大写字母与上档符号统一走 needShift
+                        var keyName = _backend!.MapTypeChar(ch, out var needShift);
+                        if (keyName == null)
+                        {
+                            Apply(UisResult.Fail(
+                                $"type: cannot type character '{ch}' (U+{(int)ch:X4}) — no key mapping for this layout; " +
+                                "use fill_inputfield for arbitrary text, or '?' to skip the character"), act);
+                            continue;
+                        }
                         if (needShift)
                         {
-                            Apply(_backend!.KeyDown("LeftShift"), act);
+                            Apply(_backend.KeyDown("LeftShift"), act);
                             yield return true;
                         }
-                        Apply(_backend!.KeyDown(keyName), act);
+                        Apply(_backend.KeyDown(keyName), act);
                         yield return true;
                         Apply(_backend.KeyUp(keyName), act);
                         yield return true;
@@ -443,8 +467,12 @@ namespace UnityUse.InputScript
 
         private static (UisTarget? target, string text) ParseType(UisActionStmt act)
         {
-            var text = act.Args.OfType<UisStringArg>().FirstOrDefault()?.Value ?? "";
-            var targetArg = act.Args.FirstOrDefault(a => a is UisPathArg or UisCoordArg);
+            // 位置消歧（与 UisDriver 校验层同款）：两个 STRING → 第一个是引号目标、第二个是文本；
+            // 单个 STRING → 文本（目标缺省 = 当前焦点）。目标亦可显式给路径/坐标/单段 IDENT。
+            var strs = act.Args.OfType<UisStringArg>().ToList();
+            var targetArg = act.Args.FirstOrDefault(a => a is UisPathArg or UisCoordArg or UisIdentArg)
+                            ?? (strs.Count == 2 ? strs[0] : null);
+            var text = (strs.Count == 2 ? strs[1].Value : strs.FirstOrDefault()?.Value) ?? "";
             return (targetArg == null ? null : ToTarget(targetArg), text);
         }
 
@@ -529,16 +557,24 @@ namespace UnityUse.InputScript
             UisTarget? target = null;
             for (var i = 0; i < act.Args.Count; i++)
             {
-                // 按钮名后跟目标（含单段路径的 IDENT 形态）→ 认作按键修饰
-                if (act.Args[i] is UisIdentArg id && i + 1 < act.Args.Count && IsPotentialTarget(act.Args[i + 1]))
+                var a = act.Args[i];
+                // 按钮名 IDENT 是修饰词的两种形态：目标已定（尾缀 click @A right）或其后紧跟目标
+                // （前缀 click right @A，覆盖 UisDriver 校验层背书的 [button] target 形态）。
+                // 单独出现（click right）按单段路径解释——与校验层一致。
+                if (a is UisIdentArg id && IsButtonName(id.Name) &&
+                    (target != null || (i + 1 < act.Args.Count && IsPotentialTarget(act.Args[i + 1]))))
                 {
                     if (id.Name == "right") button = 1;
                     else if (id.Name == "middle") button = 2;
-                    i++;
+                    if (target == null)
+                    {
+                        i++;
+                        target = ToTarget(act.Args[i]) ?? target;
+                    }
                 }
                 else
                 {
-                    var t = ToTarget(act.Args[i]);
+                    var t = ToTarget(a);
                     if (t != null) target = t;
                 }
             }
@@ -548,6 +584,8 @@ namespace UnityUse.InputScript
         private static bool IsPotentialTarget(UisArg a) =>
             a is UisPathArg or UisCoordArg or UisIdentArg;
 
+        private static bool IsButtonName(string s) => s is "left" or "right" or "middle";
+
         private static (UisTarget from, UisTarget to, int steps) ParseDrag(UisActionStmt act)
         {
             var arrow = act.Args.FindIndex(a => a is UisArrowArg);
@@ -555,7 +593,7 @@ namespace UnityUse.InputScript
             var to = ToTarget(act.Args[arrow + 1]) ?? throw new InvalidOperationException("drag: no to");
             var steps = 10;
             if (act.Args.Count > arrow + 2 && act.Args[arrow + 3] is UisNumberArg n && n.Unit != null)
-                steps = Math.Max(1, (int)(n.Unit == "f" ? n.Value : n.Value / (1.0 / 60)));
+                steps = Math.Max(1, (int)(n.Unit == "f" ? n.Value : ToSeconds(n) * 60));   // 秒×参考帧率；ms/s 经 ToSeconds 折算
             return (from, to, steps);
         }
 
@@ -576,7 +614,11 @@ namespace UnityUse.InputScript
 
         private static (string filter, double timeoutSec) ParseWaitUntilLog(UisActionStmt act)
         {
-            var filter = act.Args.FirstOrDefault(a => a is UisStringArg) switch
+            // 与 ParseWaitUntil 同款：引号 filter 优先，裸词（IDENT，UisDriver 接受的 single-word
+            // filter 形态）兜底——原实现 FirstOrDefault 只认 UisStringArg，裸词落到 throw 变 internal
+            var filterArg = act.Args.FirstOrDefault(a => a is UisStringArg)
+                            ?? act.Args.FirstOrDefault(a => a is UisIdentArg ia && ia.Name != "timeout");
+            var filter = filterArg switch
             {
                 UisStringArg s => s.Value,
                 UisIdentArg id => id.Name,

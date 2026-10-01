@@ -133,9 +133,17 @@ namespace UnityUse.InputScript
         public void NotifyExitingPlay()
         {
             if (!IsActive) return;
-            var settings = new UisGeneralizationSettings();   // 退出路径拿不到面板设置，用默认收尾
-            Stop(DefaultOutputDir, "stopped by play mode exit");
+            // 输出目录跟面板设置（UisEditorHost 已接线）；宿主未接（Player/无编辑器）回落默认
+            var dir = UisEditorHooks.GetRecorderOutputDir?.Invoke() ?? DefaultOutputDir;
+            Stop(dir, "stopped by play mode exit");
         }
+
+        /// <summary>
+        /// 部分转储（不 flush 挂起状态，可周期调用）：编辑器宿主周期落盘，域重载（播放中
+        /// 脚本重编译）后据此恢复——静态单例状态不跨重载，无此机制则整段录制静默丢失。
+        /// 非录制态返回 null。
+        /// </summary>
+        public string? DumpPartial() => IsActive && Compiler != null ? Compiler.DumpPartial() : null;
 
         public void Accept(UisSample sample)
         {

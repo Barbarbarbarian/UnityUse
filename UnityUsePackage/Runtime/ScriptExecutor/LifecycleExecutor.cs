@@ -86,6 +86,14 @@ namespace UnityUse.ScriptExecutor
                 LastError = $"Runtime error at line {ex.Line}: {ex.Message}";
                 return LastError;
             }
+            catch (ReturnException)
+            {
+                // 顶层 return = 初始化提前完成（C# 顶层语句同款语义），不算失败：
+                // 函数已在步骤 5 注册，顶层局部状态保留
+                IsInitialized = true;
+                LastError = null;
+                return null;
+            }
             catch (Exception ex)
             {
                 LastError = $"Initialization error: {ex.Message}";
@@ -121,7 +129,9 @@ namespace UnityUse.ScriptExecutor
 
             try
             {
-                return CallUserFunction(func, args ?? Array.Empty<object>(), func.Line, func.Column, ExecuteStatement);
+                var result = CallUserFunction(func, args ?? Array.Empty<object>(), func.Line, func.Column, ExecuteStatement);
+                LastError = null;   // 成功调用清除上次错误——错误不跨调用驻留（恢复后 Inspector 不再显示旧错）
+                return result;
             }
             catch (ScriptRuntimeException ex)
             {
@@ -274,6 +284,17 @@ namespace UnityUse.ScriptExecutor
 
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
+                    break;
+
+                case TryStatement tryStmt:
+                    // 与主执行器同款：try 块执行、finally 真实收尾（catch 已被 AstBuilder 丢弃）
+                    ExecuteTryStatement(tryStmt);
+                    break;
+
+                case MultiVarDeclaration multiDecl:
+                    // 多变量声明（var a = 1, b = 2;）：逐个声明，无额外作用域（与主执行器/C# 一致）
+                    foreach (var decl in multiDecl.Declarations)
+                        ExecuteVarDeclaration(decl);
                     break;
 
                 case FunctionDeclaration funcDecl:

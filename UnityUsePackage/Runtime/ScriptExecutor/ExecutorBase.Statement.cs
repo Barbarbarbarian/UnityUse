@@ -319,12 +319,13 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         protected object CallUserFunction(FunctionDeclaration func, object[] args, int line, int column, Action<Statement> executeStatement)
         {
-            // 检查调用深度
-            _context.CallDepth++;
-            if (_context.CallDepth > _context.MaxCallDepth)
+            // 检查调用深度：超限抛出前不得占深度槽——下方 finally 覆盖不到这里的 ++，
+            // 泄漏会累积到"任何调用都超限"（组件约 MaxCallDepth 次失败后永久失效）
+            if (_context.CallDepth + 1 > _context.MaxCallDepth)
             {
                 throw new ScriptRuntimeException(line, column, "Function call depth limit exceeded");
             }
+            _context.CallDepth++;
 
             // C# 语义：函数作用域挂在全局作用域之上，而不是调用者作用域之上——
             // 调用链上的父子函数可以各自声明同名局部变量（agent 反馈：Main 调 Helper、

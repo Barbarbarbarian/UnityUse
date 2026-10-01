@@ -54,6 +54,7 @@ namespace UnityUse.Test.Editor
         private static string Params(string inner) => "{" + inner + "}";
 
         [Test]
+#nullable enable
         public void Fill_Legacy_SetsValue_AndFiresOnValueChanged()
         {
             var changedCount = 0;
@@ -71,6 +72,7 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual("hello world", lastArg);
             CollectionAssert.Contains(result.events_fired, "onValueChanged");
         }
+#nullable restore
 
         [Test]
         public void Fill_Submit_FiresOnEndEdit()

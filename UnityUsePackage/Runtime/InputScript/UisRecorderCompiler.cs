@@ -157,6 +157,18 @@ namespace UnityUse.InputScript
             return sb.ToString();
         }
 
+        /// <summary>
+        /// 非侵入式部分转储：只读已归纳动作（含头部），不 flush 挂起状态——可安全周期调用。
+        /// 域重载恢复用（Finalize 会清 _typeText/_scrollAccum 等挂起状态，不能用于周期落盘）。
+        /// </summary>
+        public string DumpPartial()
+        {
+            var sb = new StringBuilder();
+            foreach (var line in _ctx.HeaderLines()) sb.AppendLine(line);
+            foreach (var a in _actions) sb.AppendLine(a);
+            return sb.ToString();
+        }
+
         // ── 内部 ──
 
         private static float MathfAbs(float v) => v < 0 ? -v : v;

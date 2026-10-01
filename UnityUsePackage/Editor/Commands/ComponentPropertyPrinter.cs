@@ -144,6 +144,7 @@ namespace UnityUse.Editor.Commands
         /// 数组返回元素裸值列表（上限 MaxArrayValueElements），对象引用返回 InstanceId，
         /// 无法忠实表达的类型返回 null（display 侧有完整信息）。
         /// </summary>
+#nullable enable
         private static object? GetSerializedPropertyRawValue(SerializedProperty property, int depth)
         {
             if (depth > MaxDepth)
@@ -223,6 +224,7 @@ namespace UnityUse.Editor.Commands
                     return null;
             }
         }
+#nullable restore
 
         #endregion
 

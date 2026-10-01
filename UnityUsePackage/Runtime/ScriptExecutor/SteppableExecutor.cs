@@ -621,6 +621,12 @@ namespace UnityUse.ScriptExecutor
                         ExecuteVarDeclaration(decl);
                     AdvanceFrame(currentFrame);
                     break;
+
+                case FunctionDeclaration funcDecl:
+                    // 帧路径缺此分支时语句被静默跳过且帧不推进——下次 Step 仍停在同一语句，步进死循环
+                    RegisterFunction(funcDecl);
+                    AdvanceFrame(currentFrame);
+                    break;
             }
         }
 

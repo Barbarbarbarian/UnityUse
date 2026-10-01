@@ -142,6 +142,10 @@ namespace UnityUse.Test.Editor
                             var msg = inner.Message;
                             if (!string.IsNullOrEmpty(msg))
                                 failures.AppendLine($"       {msg}");
+                            // NRE 等无消息异常只有堆栈能定位（反射 Invoke 会包一层 TargetInvocationException）
+                            var stack = inner.StackTrace;
+                            if (!string.IsNullOrEmpty(stack))
+                                failures.AppendLine(stack);
                         }
                     }
                     finally

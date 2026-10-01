@@ -15,8 +15,10 @@ namespace UnityUse.Test.Editor
     [TestFixture]
     public class UisTargetResolverTests
     {
+#nullable enable
         private GameObject? _root;
         private GameObject? _child;
+#nullable restore
 
         [SetUp]
         public void SetUp()

@@ -12,6 +12,69 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**UIS input scripts (scheduler / backends)**
+
+- `click left/right/middle <target>` no longer throws "click: no target" — the button-modifier
+  branch used to skip over the target argument; trailing modifiers (`click @A right`) no longer
+  overwrite the target with the path "right"
+- `type "path" "text"` now consumes the first quoted string as the target (previously it was
+  typed into the current focus — silent wrong-target behavior); `type <ident> "text"` now
+  focuses the ident target
+- `type` can now type punctuation and shifted symbols (`type "Hello, world."` previously
+  failed with "unknown key"): per-character mapping moved into the backends (`MapTypeChar`),
+  `KeyMapper.MapChar` wired up with correct US-layout Shift semantics (`:` = Shift+`;`,
+  `_` = Shift+`-`, `!@#$%^&*()` row, …) — unmappable characters fail with an actionable
+  message suggesting `fill_inputfield`
+- `wait-until-log <bare-word>` (single-word filter without quotes) no longer fails with an
+  internal "no filter" error — IDENT filters now parse like quoted filters
+- rejected script submissions (single-flight) no longer leak the log subscription and the
+  injected backend's virtual mouse/keyboard devices (extra Mouse devices interfered with
+  InputSystemUIInputModule device matching); cleanup is owned by
+  `InputScriptScheduler.TrySubmit` ("false ⇒ resources released")
+- `drag A -> B over Nms` no longer misreads milliseconds as seconds (60× too many steps);
+  ms/s durations now convert through the shared `ToSeconds` helper
+- tolerated-failure dedup no longer swallows same-line failures on the next run
+  (`_lastFailureLine` resets per submission)
+- UIS recorder capture no longer NREs every frame with Input System ≥ 1.14.0
+  (`Keyboard.allKeys` contains a null IMESelected slot — null-guarded; this was the
+  pre-existing headless failure of the recorder roundtrip tests)
+- recorder output paths with non-ASCII names (e.g. Chinese) are now emitted quoted —
+  `NeedsQuotes` matches the ASCII-only UIS IDENT lexer rule instead of Unicode
+  `char.IsLetterOrDigit` (recordings of such scenes previously could not be replayed)
+- recording is no longer silently lost on script recompile during play (Recompile And
+  Continue Playing): the editor host keeps a SessionState marker + ~1s-granularity partial
+  dump and recovers it to the recordings folder as `recovered_*.uis` after the domain reload
+- an edit-mode-submitted script no longer stalls forever when entering play mode with
+  Enter Play Mode Options "Reload Domain: Off" (play-mode host is now ensured on
+  EnteredPlayMode when a script is running)
+- exiting play mode during a recording now saves to the configured recorder output
+  directory instead of the default
+
+**UCMD executor / UcmdBehaviour**
+
+- `LifecycleExecutor` (UcmdBehaviour bindings): `try`/`finally` blocks and multi-variable
+  declarations (`var a = 1, b = 2;`) now execute — both statement kinds previously fell
+  through the switch silently; top-level `return` now completes initialization instead of
+  failing it
+- function call depth limit no longer leaks a depth slot per overflow (≈50 failures made a
+  component permanently unable to call any function)
+- `UcmdBehaviour` lifecycle-call failures now back off 5s per function instead of
+  re-logging/re-throwing every frame (console flooding), and `LastError` reflects the real
+  outcome (cleared on success, populated from the executor on failure — previously wiped
+  by an unreachable catch)
+- `SteppableExecutor` frame path: a function declaration inside a block no longer hangs the
+  step debugger on the same statement (missing switch branch never advanced the frame);
+  `break` out of a `while`/`foreach` body no longer leaks one scope per break
+
+**Tooling / diagnostics**
+
+- headless test runner now prints the exception stack trace for failed tests (previously
+  only the message — NREs were undiagnosable); remaining CS8632 nullable-annotation
+  warnings cleaned up (scoped `#nullable enable`/`restore`, 970c389 pattern)
+- HeadlessTestProject: com.unity.inputsystem committed as 1.14.0 — the local Unity
+  2022.3.62f3c1 (China registry) rewrites the 1.7.0 pin to 1.14.0 on every open, so the
+  repo now records the version the environment actually enforces (suite is green on both)
+
 **Security — UCMD script sandbox**
 
 - Runtime type guard (new `RuntimeTypeGuard`): dangerous capabilities are now blocked by the

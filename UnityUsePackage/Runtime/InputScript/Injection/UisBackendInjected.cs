@@ -121,6 +121,12 @@ namespace UnityUse.InputScript.Injection
             return UisResult.Ok();
         }
 
+        public string? MapTypeChar(char ch, out bool needShift)
+        {
+            var key = KeyMapper.MapChar(ch, out needShift);
+            return key != null ? key.Value.ToString() : null;
+        }
+
         public UisResult Scroll(UisTarget? target, int notches)
         {
             // 目标形态仅用于验证/对齐指针位置；设备级滚动对全部消费者（轮询 scroll、IS UI 模块）可见
@@ -255,31 +261,62 @@ namespace UnityUse.InputScript.Injection
             return null;
         }
 
-        /// <summary>type 动词的字符映射：返回 (key, needShift)。不可映射字符返回 null。</summary>
+        /// <summary>
+        /// type 动词的字符映射（US 键盘布局）：返回 (key, needShift)。不可映射字符返回 null。
+        /// 上档符号（_ + : " &lt; &gt; ? { } | ~ !@#$%^&amp;*()）= Shift + 下档键——needShift
+        /// 必须置位，否则注入的键状态会打出下档字符（':' 变 ';'）。
+        /// </summary>
         public static Key? MapChar(char c, out bool needShift)
         {
             needShift = false;
             if (c >= 'a' && c <= 'z') return Key.A + (c - 'a');
             if (c >= 'A' && c <= 'Z') { needShift = true; return Key.A + (char.ToLowerInvariant(c) - 'a'); }
             if (c >= '0' && c <= '9') return DigitKeyOf(c - '0');
-            return c switch
+
+            // out 参数不能被局部函数捕获（CS1628）——经局部变量回写
+            var shift = false;
+            Key WithShift(Key k) { shift = true; return k; }
+            Key? key = c switch
             {
                 ' ' => Key.Space,
                 '.' => Key.Period,
                 ',' => Key.Comma,
-                '-' or '_' => Key.Minus,
-                '+' or '=' => Key.Equals,
+                '-' => Key.Minus,
+                '_' => WithShift(Key.Minus),
+                '=' => Key.Equals,
+                '+' => WithShift(Key.Equals),
                 '/' => Key.Slash,
-                ';' or ':' => Key.Semicolon,
-                '\'' or '"' => Key.Quote,
-                '[' or '{' => Key.LeftBracket,
-                ']' or '}' => Key.RightBracket,
-                '\\' or '|' => Key.Backslash,
-                '`' or '~' => Key.Backquote,
+                '?' => WithShift(Key.Slash),
+                ';' => Key.Semicolon,
+                ':' => WithShift(Key.Semicolon),
+                '\'' => Key.Quote,
+                '"' => WithShift(Key.Quote),
+                '[' => Key.LeftBracket,
+                '{' => WithShift(Key.LeftBracket),
+                ']' => Key.RightBracket,
+                '}' => WithShift(Key.RightBracket),
+                '\\' => Key.Backslash,
+                '|' => WithShift(Key.Backslash),
+                '`' => Key.Backquote,
+                '~' => WithShift(Key.Backquote),
+                '<' => WithShift(Key.Comma),
+                '>' => WithShift(Key.Period),
+                '!' => WithShift(DigitKeyOf(1)),
+                '@' => WithShift(DigitKeyOf(2)),
+                '#' => WithShift(DigitKeyOf(3)),
+                '$' => WithShift(DigitKeyOf(4)),
+                '%' => WithShift(DigitKeyOf(5)),
+                '^' => WithShift(DigitKeyOf(6)),
+                '&' => WithShift(DigitKeyOf(7)),
+                '*' => WithShift(DigitKeyOf(8)),
+                '(' => WithShift(DigitKeyOf(9)),
+                ')' => WithShift(DigitKeyOf(0)),
                 '\t' => Key.Tab,
-                '\n' => Key.Enter,
+                '\n' or '\r' => Key.Enter,
                 _ => null
             };
+            needShift = shift;
+            return key;
         }
 
         public static string ErrorFor(string name) =>

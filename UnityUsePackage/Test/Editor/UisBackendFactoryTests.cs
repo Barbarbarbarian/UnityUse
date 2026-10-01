@@ -14,7 +14,9 @@ namespace UnityUse.Test.Editor
     [TestFixture]
     public class UisBackendFactoryTests
     {
+#nullable enable
         private GameObject? _esGo;
+#nullable restore
 
         [TearDown]
         public void TearDown()
@@ -23,6 +25,7 @@ namespace UnityUse.Test.Editor
             _esGo = null;
         }
 
+#nullable enable
         private EventSystem MakeEventSystem(System.Type? moduleType)
         {
             _esGo = new GameObject("FactoryTestES", typeof(EventSystem));
@@ -30,6 +33,7 @@ namespace UnityUse.Test.Editor
             if (moduleType != null) es.gameObject.AddComponent(moduleType);
             return es;
         }
+#nullable restore
 
         // ── headless 可跑：无 Input System 时 auto 恒 dispatch ──
 
