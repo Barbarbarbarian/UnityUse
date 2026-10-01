@@ -12,6 +12,19 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**Async command markers / silent data fixes (batch 4a–c)**
+
+- Runtime `list_hierarchy(instance_id=...)` returns the instance's tree immediately
+  (Editor behavior) — the default `path="/"` fallback used to overwrite the result with
+  the full scene root list, silently returning wrong data with success=true
+- PendingActionQueue: an executor exception now also emits the intent's abort marker —
+  marker-polling callers (scan_test/run_tests/screenshot) previously waited forever on
+  executor crashes (the LogError was invisible to them)
+- screenshot `scene+target`: terminal marker `screenshot_scene_target finished` on both
+  success (with file_path) and failure (with error) — the stub response said success and
+  executor failures were console-only; the stub message now tells agents which marker to
+  poll; an invalid `view` value errors instead of silently capturing the Scene view
+
 **Transport reliability (protocol typing / retries / server hardening)**
 
 - protocol errors are typed exceptions now (`ProtocolException` / `ResponseTimeoutException`

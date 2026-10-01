@@ -162,6 +162,9 @@ namespace UnityUse.Editor.Utils
                 catch (Exception ex)
                 {
                     Debug.LogError($"{LogPrefix} pending action '{intent.kind}' failed: {ex}");
+                    // 执行器异常也发 abort marker:轮询 markerName 的调用方(scan_test/run_tests/
+                    // screenshot 等)等不到正常终态 marker,只能无限轮询——LogError 它们看不见
+                    EmitAbortMarker(intent);
                 }
 
                 if (!keepPending)

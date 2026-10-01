@@ -127,6 +127,10 @@ namespace UnityUse.Runtime
 
                 var info = SceneHierarchy.BuildTree(go, depth, includeInactive, scriptsOnly);
                 if (info != null) children.Add(info);
+
+                // 早退(与 Editor 端一致):不返回的话,默认 path="/" 的兜底分支会用
+                // 全场景根列表整体覆写 children——instance_id 的结果被静默替换成错误数据
+                return new { path, children };
             }
             // scene:Name 不带相对路径 = 浏览该场景的根列表（含 DontDestroyOnLoad 保留名）
             if (SceneAddress.TryParseSceneQualified(path, out var sceneName, out var sceneRel) && sceneRel.Length == 0)

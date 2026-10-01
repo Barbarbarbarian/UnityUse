@@ -47,7 +47,20 @@ namespace UnityUse.Editor.Commands
                     targetPath = parsed.target_path;
                     targetInstanceId = parsed.target_instance_id;
                     outputPath = parsed.output_path;
-                    if (!string.IsNullOrEmpty(parsed!.view)) view = parsed.view!.ToLower();
+                    if (!string.IsNullOrEmpty(parsed!.view))
+                    {
+                        view = parsed.view!.Trim().ToLower();
+                        if (view != "scene" && view != "game")
+                        {
+                            // 拼错的 view 此前静默回落成 Scene 视图截图:agent 请求游戏画面
+                            // 拿到的是编辑器画面,且响应里毫无提示
+                            return new ScreenshotResult
+                            {
+                                success = false,
+                                error = $"Invalid view '{parsed.view}': must be 'scene' or 'game'.",
+                            };
+                        }
+                    }
                     grid = parsed.grid;
                     atX = parsed.at_x;
                     atY = parsed.at_y;
@@ -212,11 +225,14 @@ namespace UnityUse.Editor.Commands
                     target_instance_id = targetInstanceId ?? 0,
                 };
                 PendingActionQueue.Enqueue(KindSceneTargetScreenshot,
-                    JsonConvert.SerializeObject(payload), PendingActionQueue.PolicyRerun, null);
+                    JsonConvert.SerializeObject(payload), PendingActionQueue.PolicyRerun,
+                    "screenshot_scene_target finished");
 
                 result.success = true;
                 result.file_path = filePath;
-                result.message = "Screenshot is written asynchronously after the camera update; the file may not exist yet — wait a moment before reading it.";
+                result.message = "Screenshot is written asynchronously after the camera update; poll " +
+                    "get_logs --filter \"screenshot_scene_target finished\" for the terminal state " +
+                    "(success carries file_path; failure carries error).";
                 return result;
             }
 
@@ -244,8 +260,9 @@ namespace UnityUse.Editor.Commands
             var sceneView = SceneView.lastActiveSceneView;
             if (sceneView == null || sceneView.camera == null)
             {
-                Debug.LogError("[UnityUse] screenshot_scene_target: no active Scene view.");
-                return false;
+                // 抛出而非 LogError+return:执行器异常路径会补发 abort marker,
+                // 轮询方(get_logs --filter)才能拿到终态而不是无限等
+                throw new InvalidOperationException("screenshot_scene_target: no active Scene view.");
             }
 
             var camera = sceneView.camera;
@@ -253,8 +270,8 @@ namespace UnityUse.Editor.Commands
                 payload.target_instance_id != 0 ? payload.target_instance_id : null);
             if (target == null)
             {
-                Debug.LogError("[UnityUse] screenshot_scene_target: target not found (instance_id 在域重载后会失效，请用路径).");
-                return false;
+                throw new InvalidOperationException(
+                    "screenshot_scene_target: target not found (instance_id 在域重载后会失效，请用路径).");
             }
 
             // 保存原始相机状态
@@ -278,10 +295,15 @@ namespace UnityUse.Editor.Commands
                 try
                 {
                     DoCapture(camera, filePath);
+                    // 终态 marker:stub 先返 success,轮询方靠它确认文件已落盘
+                    Debug.Log("[UnityUse] ===== screenshot_scene_target finished: " +
+                              $"{JsonConvert.SerializeObject(new { success = true, file_path = filePath })} =====");
                 }
                 catch (Exception ex)
                 {
                     Debug.LogError($"[UnityUse] screenshot_scene_target capture failed: {ex.Message}");
+                    Debug.Log("[UnityUse] ===== screenshot_scene_target finished: " +
+                              $"{JsonConvert.SerializeObject(new { success = false, error = ex.Message, file_path = filePath })} =====");
                 }
                 finally
                 {
