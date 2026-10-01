@@ -12,6 +12,18 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**Addon scanning / connection config (batch 5)**
+
+- AddonScanner walks the project with a manual stack that PRUNES Library/Temp/obj/Bin
+  during traversal (GetFiles(AllDirectories) enumerated all of Library/PackageCache first
+  — hundreds of ms to seconds on the main thread) and tolerates per-directory errors
+  (one UnauthorizedAccess used to discard the whole result set as "0 addons");
+  directory exclusions match exact path segments (substring "obj/" matched Assets/Myobj)
+- ConfigManager: corrupt connection JSON returns null (forces re-discovery) instead of
+  falling back to parsing the whole JSON blob as a pipe name; SaveConnection is atomic
+  (temp file + Move) — MCP server and CLI processes share the file and a torn write was
+  exactly what produced the corrupt case above
+
 **UCMD numeric/comparison semantics (batch 5)**
 
 - arithmetic and relational operators now accept the full numeric family (byte, sbyte,

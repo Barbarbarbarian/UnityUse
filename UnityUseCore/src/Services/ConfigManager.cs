@@ -78,7 +78,10 @@ public static class ConfigManager
             }
             catch
             {
-                // JSON 解析失败，回退到旧格式
+                // JSON 损坏(如并发写留下的半截文件):返回 null 强制重新发现/配对。
+                // 此前回退 ConnectionConfig.Parse(raw) 会把整段 JSON 文本当管道名,
+                // 后续对着一个名为 {"name":...} 的管道反复连接失败,错误信息无从解读
+                return null;
             }
         }
 
@@ -97,7 +100,10 @@ public static class ConfigManager
             Directory.CreateDirectory(configDir);
 
         var json = JsonSerializer.Serialize(config, JsonOptions);
-        File.WriteAllText(configPath, json);
+        // 原子写:MCP server 与 CLI 进程共享此文件,非原子写在并发下会留下半截 JSON
+        var tempPath = configPath + ".tmp";
+        File.WriteAllText(tempPath, json);
+        File.Move(tempPath, configPath, overwrite: true);
     }
 
     /// <summary>

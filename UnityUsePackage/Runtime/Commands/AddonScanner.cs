@@ -26,10 +26,9 @@ namespace UnityUse.Runtime.Commands
             RegexOptions.Compiled);
 
         /// <summary>
-        /// 需要排除的目录片段（路径含这些片段的 .ucmd 不算 addon）。
-        /// - Runtime/Test/、Test/UcmdScripts/：package 内部测试脚本
-        /// - Temp/：Unity 临时目录（临时脚本 + 编译产物）
-        /// - Library/、Logs/、ProjectSettings/、obj/、Bin/：缓存/配置/构建产物
+        /// 需要排除的路径片段(package 内部测试脚本)。
+        /// 目录类排除(Temp/Library/obj 等)2026-10 批次五起由遍历剪枝按目录段名精确处理——
+        /// 子串匹配会误伤用户目录(如 Assets/Myobj/、Assets/项目Temp/)。
         /// </summary>
         private static readonly string[] ExcludedPathFragments =
         {
@@ -37,18 +36,13 @@ namespace UnityUse.Runtime.Commands
             "Runtime\\Test\\",
             "Test/UcmdScripts/",
             "Test\\UcmdScripts\\",
-            "Temp/",
-            "Temp\\",
-            "Library/",
-            "Library\\",
-            "Logs/",
-            "Logs\\",
-            "ProjectSettings/",
-            "ProjectSettings\\",
-            "obj/",
-            "obj\\",
-            "Bin/",
-            "Bin\\",
+        };
+
+        /// <summary>遍历时按段名剪枝的目录(缓存/临时/构建产物,体积大且不含 addon)。</summary>
+        private static readonly HashSet<string> ExcludedTraversalDirs = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "Temp", "Library", "Logs", "ProjectSettings", "UserSettings",
+            "obj", "Bin", ".git", "node_modules",
         };
 
         /// <summary>
@@ -95,13 +89,36 @@ namespace UnityUse.Runtime.Commands
             return fullPath;
         }
 
-        private static void SearchUcmdFiles(string directory, List<string> results)
+        private static void SearchUcmdFiles(string root, List<string> results)
         {
-            try
+            // 手工栈式遍历(2026-10 批次五):
+            // - 遍历中剪枝 Library/Temp 等大目录——此前 GetFiles(AllDirectories) 先把
+            //   Library/PackageCache 等整棵枚举完再过滤,主线程上单次可达数百 ms 到秒级;
+            // - 单目录异常只跳过该目录——此前任一 UnauthorizedAccess 会丢掉整批结果,
+            //   用户看到"0 个 addon"而非错误
+            var stack = new Stack<string>();
+            stack.Push(root);
+            while (stack.Count > 0)
             {
-                results.AddRange(Directory.GetFiles(directory, "*.ucmd", SearchOption.AllDirectories));
+                var dir = stack.Pop();
+
+                string[] subDirs;
+                try { subDirs = Directory.GetDirectories(dir); }
+                catch { continue; }
+
+                try
+                {
+                    var files = Directory.GetFiles(dir, "*.ucmd");
+                    results.AddRange(files);
+                }
+                catch { /* 该目录不可读:跳过,其余目录不受影响 */ }
+
+                foreach (var sub in subDirs)
+                {
+                    if (ExcludedTraversalDirs.Contains(Path.GetFileName(sub))) continue;
+                    stack.Push(sub);
+                }
             }
-            catch { }
         }
 
         private static bool IsExcludedPath(string filePath)
