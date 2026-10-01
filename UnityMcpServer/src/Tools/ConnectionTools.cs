@@ -27,7 +27,12 @@ public class ConnectionTools : StatelessToolBase
                 Pipes = pipeList.Select(p => new Models.PipeInfo
                 {
                     Name = p.Name,
-                    ProjectName = p.ProjectName
+                    ProjectName = p.ProjectName,
+                    // 远程 Player 的 TCP 端点:pair 远程分支与 agent 显式构造连接目标的原料
+                    // (此前模型里有这两个字段却从不填充,远程实例在 scan 里"看得见连不上")
+                    Host = p.Host,
+                    Port = p.Port,
+                    IsRemote = p.IsRemote
                 }).ToList()
             };
 
@@ -48,6 +53,8 @@ public class ConnectionTools : StatelessToolBase
         Logger.Debug($"Pair called, pipeName={pipeName}");
 
         // 如果没有提供 pipeName，自动扫描
+        string? remoteHost = null;
+        var remotePort = 0;
         if (string.IsNullOrEmpty(pipeName))
         {
             Logger.Debug("No pipe specified, auto-scanning...");
@@ -96,10 +103,33 @@ public class ConnectionTools : StatelessToolBase
 
             pipeName = singlePipeName;
             Logger.Debug($"Auto-pairing with single instance: {pipeName}");
+
+            // 远程 Player(UDP beacon 发现):Name 是项目名,当管道名连必然超时——
+            // 走 TCP 分支(与 CLI pair 同款);此前 MCP 只能配对本地编辑器
+            if (pipes[0].IsRemote && !string.IsNullOrEmpty(pipes[0].Host) && pipes[0].Port.HasValue)
+            {
+                remoteHost = pipes[0].Host;
+                remotePort = pipes[0].Port.Value;
+            }
         }
 
         // 验证连接（includeAddons=true：让 Unity 端在 ping 响应中附带 addon 列表）
         using var connection = new ConnectionManager();
+
+        // 远程 Player 的两种形态:beacon 自动发现的 TCP 端点 / 显式 pair("host:port")
+        if (remoteHost != null)
+        {
+            return await PairTcpAsync(connection, remoteHost, remotePort);
+        }
+        if (pipeName != null && pipeName.Contains(':'))
+        {
+            var parts = pipeName.Split(':');
+            if (parts.Length == 2 && int.TryParse(parts[1], out var explicitPort))
+            {
+                return await PairTcpAsync(connection, parts[0], explicitPort);
+            }
+        }
+
         var result = await connection.ConnectAsync(pipeName, includeAddons: true);
 
         if (!result.Success)
@@ -140,6 +170,39 @@ public class ConnectionTools : StatelessToolBase
         }
 
         return JsonSerializer.Serialize(response, JsonOptions);
+    }
+
+    /// <summary>
+    /// 配对远程 Player(TCP):连接验证 → 保存 host:port 配置 → 构造响应。
+    /// 与 CLI PairCommand 的远程分支同款语义。
+    /// </summary>
+    private async Task<string> PairTcpAsync(ConnectionManager connection, string host, int port)
+    {
+        Logger.Debug($"Pairing with remote player {host}:{port} (TCP)");
+        var tcpResult = await connection.ConnectTcpAsync(host, port, includeAddons: true);
+        if (!tcpResult.Success)
+        {
+            return JsonSerializer.Serialize(new PairResponse
+            {
+                Success = false,
+                Error = tcpResult.Error
+            }, JsonOptions);
+        }
+
+        ConfigManager.SaveConnection($"{host}:{port}");
+
+        return JsonSerializer.Serialize(new PairResponse
+        {
+            Success = true,
+            ProjectName = tcpResult.ProjectName,
+            UnityVersion = tcpResult.UnityVersion,
+            RenderPipeline = tcpResult.RenderPipeline,
+            CurrentScene = tcpResult.CurrentScene,
+            IsPlaying = tcpResult.IsPlaying,
+            RunInBackground = tcpResult.RunInBackground,
+            PipeName = $"{host}:{port}",
+            ProjectPath = tcpResult.ProjectPath
+        }, JsonOptions);
     }
 
     /// <summary>

@@ -9,6 +9,8 @@ public class PipeInfo
     public required string ProjectName { get; init; }
     public string? Host { get; init; }
     public int? Port { get; init; }
+    /// <summary>远程 Player(TCP/beacon 发现);本地编辑器为 false/缺省</summary>
+    public bool? IsRemote { get; init; }
 }
 
 /// <summary>

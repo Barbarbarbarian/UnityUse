@@ -814,7 +814,9 @@ namespace UnityUse.Runtime
             return new
             {
                 success = result.success,
-                result = result.result,
+                // 键名与 Editor 端对齐(Editor 用 data):CLI/MCP 消费方只找 result.data,
+                // 此前 Runtime 用 result 会导致连到 Player 时输出/返回值静默不显示
+                data = result.result,
                 errors = result.error != null ? new[]
                 {
                     new

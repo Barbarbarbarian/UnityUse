@@ -12,6 +12,16 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**Editor/Runtime command parity (batch 4e)**
+
+- Runtime `execute_script` returns its payload under `data` (aligned with the Editor) —
+  CLI/MCP consumers read `result.data`, so output and return values were silently missing
+  when connected to a Player (command reported success)
+- MCP `pair` supports remote Players: beacon-discovered TCP endpoints auto-pair over TCP
+  (previously the project name was used as a pipe name and the connection always timed
+  out), and explicit `pair("host:port")` works; `scan` now surfaces host/port/is_remote
+  so agents have the raw material for TCP targets
+
 **CLI strict flag parsing (batch 4d)**
 
 - invalid numeric/enum flag values now fail with a clear error and exit 1 instead of
