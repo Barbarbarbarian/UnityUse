@@ -24,6 +24,9 @@ namespace UnityUse.ScriptExecutor
             "System.IO.StreamWriter",
             "System.IO.BinaryReader",
             "System.IO.BinaryWriter",
+            // 文件操作（实例句柄类型，2026-10 安全下沉：实例 API 无白名单，读走 File/Directory 静态白名单）
+            "System.IO.FileInfo",
+            "System.IO.DirectoryInfo",
             // 网络操作
             "System.Net.WebClient",
             "System.Net.Http.HttpClient",
@@ -47,12 +50,24 @@ namespace UnityUse.ScriptExecutor
             "System.Threading.EventWaitHandle",
             "System.Threading.AutoResetEvent",
             "System.Threading.ManualResetEvent",
+            "System.Threading.ManualResetEventSlim",
+            "System.Threading.SemaphoreSlim",
+            "System.Threading.Timer",
             // Task 仅拦全限定名——短名 Task 与游戏项目常见的任务系统自有类冲突
             //（如 GetComponent<Task>()），全限定名则必是 BCL 的 System.Threading.Tasks.Task
             "System.Threading.Tasks.Task",
             // 进程操作
             "System.Diagnostics.Process",
             "System.Diagnostics.ProcessStartInfo",
+            // 进程环境（Environment.Exit 直接杀编辑器进程，2026-10 安全下沉）
+            "System.Environment",
+            // 逃逸原语（2026-10 安全下沉：静态层文本早拦，运行时由 RuntimeTypeGuard 兜底）
+            "System.AppDomain",
+            "System.Activator",
+            "System.Delegate",
+            "System.MulticastDelegate",
+            "System.Runtime.InteropServices.Marshal",
+            "System.Runtime.InteropServices.GCHandle",
             // 反射
             "System.Reflection.Assembly",
             "System.Reflection.MethodInfo",

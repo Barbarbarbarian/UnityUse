@@ -79,5 +79,68 @@ namespace UnityUse.Test {
 		}
 
 		#endregion
+
+		#region 运行时类型守卫（2026-10 安全下沉）
+
+		[Test]
+		public void TypeAlias_ProcessStart_BlockedAtRuntime()
+		{
+			// 静态层盲区：成员访问链不重建全名（`var P = System.Diagnostics.Process` 通过静态检查），
+			// 必须由运行时漏斗按实际解析出的 Type 拦截
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var P = System.Diagnostics.Process;\n" +
+					"P.GetCurrentProcess();"));
+			StringAssert.Contains("Runtime safety guard", ex!.Message);
+		}
+
+		[Test]
+		public void TypeAlias_ActivatorCreateInstance_BlockedAtRuntime()
+		{
+			// getType() 无过滤返回任意 Type + 类型别名 Activator —— 第二逃逸通道
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var t = getType(\"System.Net.WebClient\");\n" +
+					"var A = System.Activator;\n" +
+					"A.CreateInstance(t);"));
+			StringAssert.Contains("Runtime safety guard", ex!.Message);
+		}
+
+		[Test]
+		public void FileInfo_New_BlockedBySafetyChecker()
+		{
+			// System.IO 实例句柄类型的文本形态：静态层早拦（带行列号）
+			Assert.Throws<ScriptSafetyException>(() =>
+				new SafetyChecker().Check(AstFor(
+					"var fi = new System.IO.FileInfo(\"Assets/x.txt\");")));
+		}
+
+		[Test]
+		public void IoWhitelist_FileRead_StillAllowed()
+		{
+			// 只读白名单不应被新守卫误伤（System.IO.File 是静态漏斗的放行例外）
+			var r = _testHelper.ExecuteScript("return System.IO.File.Exists(\"Assets\");");
+			Assert.IsInstanceOf<bool>(r);
+		}
+
+		[Test]
+		public void IoWhitelist_PureStringPathHelpers_StillAllowed()
+		{
+			// Path 是纯字符串操作（无 I/O 能力），保持放行
+			var r = _testHelper.ExecuteScript("return System.IO.Path.Combine(\"a\", \"b\");");
+			Assert.IsNotNull(r);
+		}
+
+		[Test]
+		public void IoSandbox_PrefixSiblingDirectory_Blocked()
+		{
+			// 目录边界：../Sibling 不应因无分隔符的前缀匹配（StartsWith("...Proj")）混进沙箱
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"return System.IO.File.Exists(\"../ProjSecrets/x.txt\");"));
+			StringAssert.Contains("outside allowed directories", ex!.Message);
+		}
+
+		#endregion
 	}
 }

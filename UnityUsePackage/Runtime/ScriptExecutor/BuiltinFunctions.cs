@@ -436,6 +436,11 @@ namespace UnityUse.ScriptExecutor
                 throw new ScriptRuntimeException($"Type is null");
             }
 
+            // 运行时类型守卫(2026-10 安全下沉):静态层只看源码里写的名字,这里按
+            // 实际解析出的 Type 拦截(类型别名 var P = System.Diagnostics.Process、
+            // getType() 解析、API 返回值链等文本层看不到的形态)
+            RuntimeTypeGuard.ThrowIfStaticCallBlocked(type, methodName);
+
             var typeName = type.Name;
 
             // 特殊拦截：只保留"通用反射给不出等价行为"的少数特例（2026-09 拦截器瘦身）：
@@ -676,18 +681,48 @@ namespace UnityUse.ScriptExecutor
         {
             var fullPath = ResolveProjectPath(path);
             if (fullPath == null)
-                return;
+            {
+                // 路径解析失败 = 拒绝（fail-closed，2026-10 安全加固：此前返回 null 直接放行）
+                throw new ScriptRuntimeException(
+                    $"Path '{path}' could not be resolved to an absolute path. " +
+                    "File access is restricted to the project directory, dataPath, persistentDataPath, streamingAssetsPath, and temporaryCachePath.");
+            }
 
             // Check against all allowed roots
             foreach (var root in GetAllowedPathRoots())
             {
-                if (root != null && fullPath.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+                if (root != null && IsWithinRoot(fullPath, root))
                     return; // Allowed
             }
 
             throw new ScriptRuntimeException(
                 $"Path '{path}' is outside allowed directories. File access is restricted to the project directory, " +
                 "dataPath, persistentDataPath, streamingAssetsPath, and temporaryCachePath.");
+        }
+
+        /// <summary>
+        /// 目录边界判定（2026-10 安全加固）：StartsWith 无分隔符边界会把 C:\ProjSecrets 判进 C:\Proj 的沙箱，
+        /// 必须比较到目录分隔符；root 侧先经 GetFullPath 归一（Application.* 路径是正斜杠形式）。
+        /// </summary>
+        private static bool IsWithinRoot(string fullPath, string root)
+        {
+            string normalizedRoot;
+            try
+            {
+                normalizedRoot = System.IO.Path.GetFullPath(root);
+            }
+            catch
+            {
+                return false;
+            }
+
+            if (string.Equals(fullPath, normalizedRoot, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            var separator = System.IO.Path.DirectorySeparatorChar;
+            var altSeparator = System.IO.Path.AltDirectorySeparatorChar;
+            return fullPath.StartsWith(normalizedRoot + separator, StringComparison.OrdinalIgnoreCase)
+                || fullPath.StartsWith(normalizedRoot + altSeparator, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string ResolveProjectPath(string path)

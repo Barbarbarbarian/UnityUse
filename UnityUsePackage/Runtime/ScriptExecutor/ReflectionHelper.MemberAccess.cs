@@ -268,6 +268,8 @@ namespace UnityUse.ScriptExecutor
             ReflectionCallGuard.ThrowIfBlockedReflectionCall(target, methodName, 0, 0);
 
             var type = target.GetType();
+            // 运行时类型守卫(2026-10 安全下沉):按运行时 Type 拦截危险能力面
+            RuntimeTypeGuard.ThrowIfInstanceCallBlocked(type, methodName);
             var argCount = args?.Length ?? 0;
             var argTypes = args != null
                 ? Array.ConvertAll(args, a => a?.GetType() ?? typeof(object))
@@ -877,6 +879,10 @@ namespace UnityUse.ScriptExecutor
 
         private static object CreateInstanceInternal(Type type, object[] args)
         {
+            // 运行时类型守卫(2026-10 安全下沉):new 表达式与构造调用统一在此拦截
+            // (System.IO 实例面、逃逸原语类型及其继承族)
+            RuntimeTypeGuard.ThrowIfInstantiationBlocked(type);
+
             // 无参构造
             if (args == null || args.Length == 0)
             {
