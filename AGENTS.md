@@ -73,9 +73,16 @@ pwsh tools/headless-tests/run-tests.ps1
 # host project (slow, one-time); later runs reuse the Library cache (~seconds).
 # NUnit Assert.Ignore counts as ignored, not failed (e.g. SceneAddressTests under unnamed scene).
 # Params: -UnityPath <exe> (default: newest 2022.3 in Hub), -WithGraphics (drop -nographics if a
-# test needs a GPU), -SkipSetup. Note: use Start-Process -Wait to launch Unity.exe from either
-# PowerShell — plain & does not wait for GUI-subsystem binaries (verified pitfall on 5.1); the
-# scripts already do this, keep the pattern when editing them.
+# test needs a GPU), -SkipSetup, -TimeoutSec (hard watchdog, default 1800: kills the Unity process
+# tree + exit 3). Anti-hang (2026-10): preflight auto-kills stale HeadlessTestProject Unity
+# processes + stale Temp\UnityLockfile; the poll loop prints a progress line every ~15s
+# (elapsed | log size | last log line) and warns after 120s of no log growth — never run this
+# script with output piped through `tail` (buffering hides the progress lines and makes a normal
+# multi-minute import indistinguishable from a hang). Exit codes: 0 pass, 1 test/compile failure
+# (compile errors in the Unity log fail the run even if results look green), 3 watchdog timeout.
+# Note: use Start-Process to launch Unity.exe from either PowerShell — plain & does not wait for
+# GUI-subsystem binaries (verified pitfall on 5.1); the scripts already do this, keep the pattern
+# when editing them.
 
 # Run package tests (inside a connected Editor, via execute_script):
 #   UnityUse.Test.Editor.AntlrTestRunner.RunRuntimeTests()

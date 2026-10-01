@@ -78,6 +78,11 @@ it became a derived field), not official release dates.
   is deleted before Unity launches, and a post-run scan for `error CS` in the Unity log
   fails the run — junction change-scan misses could make Unity run tests against the old
   assembly and exit with a green-looking summary from stale code
+- run-tests.ps1 never waits silently: preflight kills stale HeadlessTestProject Unity
+  processes and removes a stale Temp\UnityLockfile; Start-Process -Wait is replaced by a
+  poll loop printing a progress line every ~15s (elapsed | log size | last log line) with a
+  warning after 120s of no log growth; -TimeoutSec (default 1800) kills the Unity process
+  tree and exits 3. Exit codes: 0 pass, 1 test/compile failure, 3 watchdog timeout
 
 **Security — UCMD script sandbox**
 

@@ -8,6 +8,11 @@
 # TestRunnerApi discovery gap and LogAssert policing). Results go to a file,
 # failures exit with code 1. First run imports the host project (minutes);
 # subsequent runs reuse the Library cache.
+#
+# Anti-hang behavior (2026-10): preflight kills stale headless Unity processes and
+# removes a stale Temp\UnityLockfile; while Unity runs, a poll loop prints a progress
+# line every ~15s (elapsed | log size | last log line) and warns when the log has not
+# grown for 120s; -TimeoutSec (default 1800) kills the Unity process tree and exits 3.
 
 param(
     [string]$UnityPath,
@@ -15,7 +20,10 @@ param(
     [string]$LogFile,
     # Some tests may need a graphics device; add this switch if -nographics breaks them
     [switch]$WithGraphics,
-    [switch]$SkipSetup
+    [switch]$SkipSetup,
+    # Hard watchdog: kill the Unity process tree and exit 3 when exceeded.
+    # Generous default — a legitimate first import can take minutes.
+    [int]$TimeoutSec = 1800
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,6 +32,21 @@ $RepoRoot = (Resolve-Path "$PSScriptRoot\..\..").Path
 $HostProject = Join-Path $RepoRoot "tools\HeadlessTestProject"
 if (-not $ResultsPath) { $ResultsPath = Join-Path $RepoRoot "Temp\headless-results.txt" }
 if (-not $LogFile)     { $LogFile = Join-Path $RepoRoot "Temp\headless-unity.log" }
+
+# ── Preflight: leftovers from an aborted run would make this one hang silently.
+# Only processes/locks tied to HeadlessTestProject are touched; other Unity
+# instances (the user's interactive editors) are never matched.
+$staleUnity = Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" -ErrorAction SilentlyContinue |
+    Where-Object { $_.CommandLine -and $_.CommandLine -like "*HeadlessTestProject*" }
+foreach ($p in $staleUnity) {
+    Write-Host ("[pre] killing stale headless Unity PID {0} (leftover from an aborted run)" -f $p.ProcessId)
+    & taskkill /PID $p.ProcessId /T /F | Out-Null
+}
+$unityLock = Join-Path $HostProject "Temp\UnityLockfile"
+if (Test-Path $unityLock) {
+    Write-Host "[pre] removing stale Temp\UnityLockfile"
+    Remove-Item $unityLock -Force -ErrorAction SilentlyContinue
+}
 
 New-Item -ItemType Directory -Force -Path (Split-Path $ResultsPath -Parent) | Out-Null
 
@@ -67,7 +90,9 @@ $unityArgs = @(
 if (-not $WithGraphics) { $unityArgs += "-nographics" }
 
 # Unity.exe is a GUI-subsystem binary: PowerShell `&` does NOT wait for it.
-# Start-Process -Wait is the reliable way to get its exit code.
+# Start-Process -PassThru + polling below (instead of -Wait): the poll loop prints live
+# progress from the Unity log so a normal multi-minute import is distinguishable from a
+# deadlock (stale lock / license stall / frozen import) — no more silent waiting.
 $argString = $unityArgs -join " "
 
 Write-Host "[run] Unity: $unityExe"
@@ -78,7 +103,52 @@ Write-Host "[run] Log:   $LogFile"
 # 不删的话下面会原样展示陈旧结果，把"没跑"伪装成"全过"
 if (Test-Path $ResultsPath) { Remove-Item $ResultsPath -Force }
 
-$proc = Start-Process -FilePath $unityExe -ArgumentList $argString -Wait -PassThru
+$proc = Start-Process -FilePath $unityExe -ArgumentList $argString -PassThru
+
+$pollSec = 15
+$stallWarnSec = 120
+$lastLen = -2L
+$lastGrow = $sw.Elapsed
+while (-not $proc.HasExited) {
+    Start-Sleep -Seconds $pollSec
+    if ($proc.HasExited) { break }
+
+    $len = -1L
+    if (Test-Path $LogFile) { $len = (Get-Item $LogFile -ErrorAction SilentlyContinue).Length }
+
+    if ($len -ne $lastLen) {
+        $lastLen = $len
+        $lastGrow = $sw.Elapsed
+        $tail = $null
+        if (Test-Path $LogFile) {
+            $tail = (Get-Content $LogFile -Tail 1 -Encoding UTF8 -ErrorAction SilentlyContinue)
+            if ($tail) { $tail = $tail.Trim() }
+        }
+        if ($tail -and $tail.Length -gt 110) { $tail = $tail.Substring(0, 110) + "..." }
+        Write-Host ("[run] {0:mm\:ss} | log {1:N1}MB | {2}" -f $sw.Elapsed, ($len / 1MB), $tail)
+    }
+    elseif (($sw.Elapsed - $lastGrow).TotalSeconds -gt $stallWarnSec) {
+        Write-Host ("[run] {0:mm\:ss} | WARNING: no log activity for {1:N0}s - possibly stuck (lock? license? import deadlock?)" -f $sw.Elapsed, ($sw.Elapsed - $lastGrow).TotalSeconds)
+        if (Test-Path $LogFile) {
+            Get-Content $LogFile -Tail 3 -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object {
+                Write-Host ("        " + $_.Trim())
+            }
+        }
+        # re-arm: keep warning (with tail) once per stall window instead of every poll
+        $lastGrow = $sw.Elapsed
+    }
+
+    if ($sw.Elapsed.TotalSeconds -gt $TimeoutSec) {
+        Write-Host ("[run] TIMEOUT after {0:N0}s - killing Unity process tree (exit 3)" -f $TimeoutSec)
+        & taskkill /PID $proc.Id /T /F | Out-Null
+        $proc.WaitForExit()
+        if (Test-Path $LogFile) {
+            Write-Host "----- Unity log tail -----"
+            Get-Content $LogFile -Tail 30 -Encoding UTF8 -ErrorAction SilentlyContinue | Write-Host
+        }
+        exit 3
+    }
+}
 $code = $proc.ExitCode
 $sw.Stop()
 
