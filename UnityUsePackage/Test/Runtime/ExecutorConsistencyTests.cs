@@ -191,10 +191,10 @@ namespace UnityUse.Test
         {
             // Executor 的 generic-exception 路径加 "Runtime error: " 前缀，Steppable 同款；
             // 归一后比较，其他任何文本差异都算分叉
-            if (string.IsNullOrEmpty(message)) return message;
-            return message.StartsWith("Runtime error: ", StringComparison.Ordinal)
-                ? message["Runtime error: ".Length..]
-                : message;
+            const string Prefix = "Runtime error: ";
+            if (message != null && message.StartsWith(Prefix, StringComparison.Ordinal))
+                return message[Prefix.Length..];
+            return message;
         }
 
         private static bool ValuesEqual(object? a, object? b)

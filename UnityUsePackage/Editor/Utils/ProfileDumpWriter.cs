@@ -35,7 +35,7 @@ namespace UnityUse.Editor.Utils
             var projectRoot = ProjectRoot();
 
             if (string.IsNullOrWhiteSpace(input) ||
-                input.Trim().Equals(AutoKeyword, StringComparison.OrdinalIgnoreCase))
+                string.Equals(input?.Trim(), AutoKeyword, StringComparison.OrdinalIgnoreCase))
             {
                 absPath = Path.Combine(projectRoot, "Logs",
                     $"profile_analyze_{DateTime.Now:yyyyMMdd_HHmmss}.txt");
@@ -125,9 +125,9 @@ namespace UnityUse.Editor.Utils
                     foreach (var log in f.frame_logs)
                     {
                         sb.AppendLine($"  [{log.level}] {log.message}");
-                        if (!string.IsNullOrEmpty(log.stack_trace))
+                        if (log.stack_trace is { Length: > 0 } trace)
                         {
-                            var firstLine = log.stack_trace.Split('\n').FirstOrDefault(l => l.Trim().Length > 0);
+                            var firstLine = trace.Split('\n').FirstOrDefault(l => l.Trim().Length > 0);
                             if (firstLine != null) sb.AppendLine($"      at {firstLine.Trim()}");
                         }
                     }

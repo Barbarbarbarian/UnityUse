@@ -179,7 +179,7 @@ namespace UnityUse.Editor.Commands
             }
 
             // 第三步：可选 dump（失败只写 dump_error，不影响主结果）
-            if (!string.IsNullOrEmpty(dumpPath))
+            if (dumpPath is { Length: > 0 })
                 ProfileDumpWriter.TryWriteDump(dumpPath, result);
 
             return result;

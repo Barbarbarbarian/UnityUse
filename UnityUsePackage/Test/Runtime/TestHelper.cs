@@ -6,7 +6,7 @@ using UnityUse.ScriptExecutor.Models;
 
 namespace UnityUse.Test {
 	public class TestHelper {
-		public object ExecuteScript(string source)
+		public object? ExecuteScript(string source)
 		{
 			// ANTLR 解析（2026-08 起唯一前端；旧手写解析器及其差分断言已移除，
 			// 解析回归靠 harness 的 dump-diff 仪式，见 AGENTS.md 工作流）
@@ -18,12 +18,13 @@ namespace UnityUse.Test {
 			var executor = new Executor();
 			var result = executor.Execute(program!);
 			if (!result.success) {
-				ScriptError error = result.error;
+				ScriptError? error = result.error;
 				if (error == null) {
 					throw new Exception("Script Have Errors but not Has ScriptError Object in the result.");
 				}
-				throw new ScriptRuntimeException(error.line,  error.column, error.message);
+				throw new ScriptRuntimeException(error.line, error.column, error.message);
 			}
+			// 脚本可以没有 return(或 return null),null 是合法返回值——签名与事实一致
 			return result.result?.return_value;
 		}
 	}
