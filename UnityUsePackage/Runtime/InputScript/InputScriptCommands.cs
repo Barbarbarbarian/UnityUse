@@ -169,7 +169,7 @@ namespace UnityUse.InputScript
             // UisTarget → AST 参数形态（坐标→CoordArg，路径→PathArg）
             UisArg targetArg = target.HasCoord
                 ? new UisCoordArg { Line = 1, X = target.X, Y = target.Y }
-                : new UisPathArg { Line = 1, Path = target.Path };
+                : new UisPathArg { Line = 1, Path = target.Path ?? string.Empty };
 
             var act = new UisActionStmt
             {

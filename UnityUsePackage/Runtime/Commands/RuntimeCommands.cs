@@ -101,7 +101,7 @@ namespace UnityUse.Runtime
             {
                 try
                 {
-                    var parsed = JsonConvert.DeserializeObject<LhParams>(parametersJson);
+                    var parsed = JsonConvert.DeserializeObject<LhParams>(parametersJson!);
                     if (parsed != null)
                     {
                         if (!string.IsNullOrEmpty(parsed.path)) path = parsed.path;
@@ -175,7 +175,7 @@ namespace UnityUse.Runtime
             GetObjParams? parsed;
             try
             {
-                parsed = JsonConvert.DeserializeObject<GetObjParams>(parametersJson);
+                parsed = JsonConvert.DeserializeObject<GetObjParams>(parametersJson!);
                 if (parsed == null)
                     return new { error = "Invalid parameters" };
             }
@@ -186,13 +186,13 @@ namespace UnityUse.Runtime
 
             // Priority: asset_path > instance_id > scene_path
             if (!string.IsNullOrEmpty(parsed.asset_path))
-                return HandleGetObjectByAsset(parsed.asset_path);
+                return HandleGetObjectByAsset(parsed.asset_path!);
 
             if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
                 return HandleGetObjectById(parsed.instance_id.Value, parsed.children);
 
             if (!string.IsNullOrEmpty(parsed.scene_path))
-                return HandleGetObjectByPath(parsed.scene_path, parsed.children);
+                return HandleGetObjectByPath(parsed.scene_path!, parsed.children);
 
             return new { error = "No identifier provided (scene_path, instance_id, or asset_path)" };
         }
@@ -477,7 +477,7 @@ namespace UnityUse.Runtime
             FindParams? parsed;
             try
             {
-                parsed = JsonConvert.DeserializeObject<FindParams>(parametersJson);
+                parsed = JsonConvert.DeserializeObject<FindParams>(parametersJson!);
                 if (parsed == null)
                     return new { error = "Invalid parameters" };
             }
@@ -505,7 +505,7 @@ namespace UnityUse.Runtime
             Type? componentType = null;
             if (!string.IsNullOrEmpty(parsed.type))
             {
-                componentType = SceneSearch.FindComponentType(parsed.type);
+                componentType = SceneSearch.FindComponentType(parsed.type!);
                 if (componentType == null)
                     return new { error = $"Component type not found: {parsed.type}" };
             }
@@ -526,7 +526,7 @@ namespace UnityUse.Runtime
             else if (!string.IsNullOrEmpty(parsed.path))
             {
                 // Search from specific path（统一解析器：scene: 限定地址 + 普通路径含 inactive）
-                var root = SceneAddress.Resolve(parsed.path);
+                var root = SceneAddress.Resolve(parsed.path!);
                 if (root == null)
                     return new { error = $"Object not found at path: {parsed.path}" };
 
@@ -587,7 +587,7 @@ namespace UnityUse.Runtime
             {
                 try
                 {
-                    var parsed = JsonConvert.DeserializeObject<GetLogsParams>(parametersJson);
+                    var parsed = JsonConvert.DeserializeObject<GetLogsParams>(parametersJson!);
                     if (parsed != null)
                     {
                         if (parsed.count > 0)
@@ -724,7 +724,7 @@ namespace UnityUse.Runtime
             {
                 try
                 {
-                    var parsed = JsonConvert.DeserializeObject<ScreenshotParams>(parametersJson);
+                    var parsed = JsonConvert.DeserializeObject<ScreenshotParams>(parametersJson!);
                     if (parsed != null)
                         outputPath = parsed.output_path;
                 }
@@ -780,7 +780,7 @@ namespace UnityUse.Runtime
             {
                 try
                 {
-                    var parsed = JsonConvert.DeserializeObject<ExecParams>(parametersJson);
+                    var parsed = JsonConvert.DeserializeObject<ExecParams>(parametersJson!);
                     if (parsed != null)
                     {
                         scriptPath = parsed.script_path;

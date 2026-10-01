@@ -343,7 +343,7 @@ namespace UnityUse.InputScript
                 {
                     var mode = ((UisIdentArg)act.Args[0]).Name;
                     var keyName = ((UisIdentArg)act.Args[1]).Name;
-                    Apply(mode == "down" ? _backend!.KeyDown(keyName) : _backend.KeyUp(keyName), act);
+                    Apply(mode == "down" ? _backend!.KeyDown(keyName) : _backend!.KeyUp(keyName), act);
                     yield break;
                 }
 
@@ -397,10 +397,10 @@ namespace UnityUse.InputScript
                         var keyName = char.ToLowerInvariant(ch).ToString();
                         if (needShift)
                         {
-                            Apply(_backend.KeyDown("LeftShift"), act);
+                            Apply(_backend!.KeyDown("LeftShift"), act);
                             yield return true;
                         }
-                        Apply(_backend.KeyDown(keyName), act);
+                        Apply(_backend!.KeyDown(keyName), act);
                         yield return true;
                         Apply(_backend.KeyUp(keyName), act);
                         yield return true;

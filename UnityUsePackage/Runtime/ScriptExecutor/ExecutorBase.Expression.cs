@@ -171,6 +171,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 评估 default(T)：值类型返回零值，引用类型返回 null。
         /// </summary>
+#nullable enable
         private object? EvaluateDefaultExpression(DefaultExpression defaultExpr)
         {
             var targetType = ReflectionHelper.ResolveType(defaultExpr.TypeName, _context.Usings);
@@ -182,6 +183,7 @@ namespace UnityUse.ScriptExecutor
 
             return targetType.IsValueType ? Activator.CreateInstance(targetType) : null;
         }
+#nullable restore
 
         /// <summary>
         /// 评估 C 风格强制类型转换表达式 (Type)expr

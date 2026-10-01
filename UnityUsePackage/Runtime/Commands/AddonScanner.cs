@@ -116,7 +116,7 @@ namespace UnityUse.Runtime.Commands
         private static bool MatchesQuery(AddonInfo addon, string? query)
         {
             if (string.IsNullOrWhiteSpace(query)) return true;
-            var q = query.Trim();
+            var q = query!.Trim();
             return (addon.name?.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
                 || (addon.description?.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0)
                 || (addon.category?.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0);

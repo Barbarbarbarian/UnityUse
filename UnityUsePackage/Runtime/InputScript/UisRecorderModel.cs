@@ -71,7 +71,7 @@ namespace UnityUse.InputScript
         public static string Target(string? path, Vector2 pos)
         {
             if (!string.IsNullOrEmpty(path))
-                return Path(path);
+                return Path(path!);
             return $"{pos.x:F0},{pos.y:F0}";
         }
 

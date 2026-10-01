@@ -294,6 +294,7 @@ namespace UnityUse.ScriptExecutor
         /// 有限泛型推断（克制版）：方法恰有 1 个泛型参数 T，且存在形为 IEnumerable&lt;T&gt; 的参数时，
         /// 用对应实参的运行时类型沿接口链推断 T。推断不出返回 null。
         /// </summary>
+#nullable enable
         private static Type? TryInferSingleGenericArgument(MethodInfo method, object[] args)
         {
             var genericArgs = method.GetGenericArguments();
@@ -327,6 +328,7 @@ namespace UnityUse.ScriptExecutor
             }
             return null;
         }
+#nullable restore
 
         private static bool IsParameterCountCompatible(ParameterInfo[] parameters, int argCount)
         {
