@@ -47,6 +47,12 @@ namespace UcmdHarness
                 {
                     var builder = new AntlrAstBuilder(tokens, source, errors);
                     program = builder.BuildProgram(tree);
+                    // 降级备注随 Program 带出(与包内副本同款)
+                    if (program != null && builder.CompilerNotes.Count > 0)
+                    {
+                        foreach (var note in builder.CompilerNotes)
+                            program.CompilerNotes.Add(note);
+                    }
                 }
 
                 return (errors.Count == 0 ? program : null, errors);

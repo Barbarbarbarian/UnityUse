@@ -67,7 +67,8 @@ namespace UnityUse.Editor.Commands
             var executor = new SteppableExecutor();
             if (!executor.Initialize(injectedScript, contextObjectPath))
             {
-                return new { success = false, error = "Failed to initialize executor (parse or safety error)" };
+                // 透传具体原因(解析错误带行号/安全违规信息),不再折叠成一句泛化文案
+                return new { success = false, error = $"Failed to initialize executor: {executor.LastInitializeError ?? "unknown error"}" };
             }
 
             // 设置断点（调用方应已加上 lineOffset）

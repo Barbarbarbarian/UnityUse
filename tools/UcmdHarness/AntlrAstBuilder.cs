@@ -512,13 +512,30 @@ namespace UcmdHarness
                 stmt.FinallyBlock = (BlockStatement)VisitBlock(ctx.finallyClause().block())!;
             }
             SetPos(stmt, Start(context));
+
+            // 降级备注采集(catch 丢弃):包内副本同时打 LogWarning,harness 无 UnityEngine 只采集
+            if (ctx.catchClause().Length > 0)
+            {
+                CompilerNotes.Add(
+                    $"try-catch at line {stmt.Line} is degraded: catch clauses are ignored (exceptions still terminate the script); " +
+                    (stmt.FinallyBlock != null ? "finally will still execute." : "no finally present."));
+            }
             return stmt;
         }
 
         // Degraded throw (degradation partner of try-catch): parsed, dropped.
         // Returning null is safe: VisitBlock and the program loop skip nulls.
         public override object? VisitThrowStmt(UcmdParser.ThrowStmtContext context)
-            => null;
+        {
+            CompilerNotes.Add("'throw' statement is parsed but ignored (try-catch is degraded in UCMD)");
+            return null;
+        }
+
+        /// <summary>
+        /// 编译期降级备注(catch 丢弃/throw 丢弃),由 AntlrDriver 拷入 Program.CompilerNotes。
+        /// 与包内副本同源;harness 无 UnityEngine,不打 LogWarning
+        /// </summary>
+        public List<string> CompilerNotes { get; } = new List<string>();
 
         public override object? VisitCompoundAssignStmt(UcmdParser.CompoundAssignStmtContext context)
         {

@@ -32,7 +32,15 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// return 控制流异常
     /// </summary>
-    internal class ReturnException : Exception { }
+    internal class ReturnException : Exception
+    {
+        /// <summary>
+        /// return 的值。必须随异常携带:返回值若只存在 _context.Result.return_value 槽里,
+        /// 穿透 finally 时会被 finally 内的表达式语句覆写(它们无条件写同一个槽),
+        /// 函数会静默返回 null——值跟异常走则不受影响
+        /// </summary>
+        public object? Value;
+    }
 
     /// <summary>
     /// 执行引擎
@@ -45,17 +53,18 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public ScriptResult Execute(Program program, string sourceCode = null, string contextObjectPath = null)
         {
-            // 使用基类的初始化方法
-            InitializeContext(contextObjectPath);
-
-            // 保存源代码行用于错误上下文显示
-            _context.SourceLines = sourceCode?.Split('\n') ?? Array.Empty<string>();
-
             // 计时总执行时间
             var totalStopwatch = System.Diagnostics.Stopwatch.StartNew();
 
             try
             {
+                // 使用基类的初始化方法。放在 try 内:context_object_path 未命中抛出的
+                // ScriptRuntimeException 要变成结构化失败结果,而不是裸逃给调用方
+                InitializeContext(contextObjectPath);
+
+                // 保存源代码行用于错误上下文显示
+                _context.SourceLines = sourceCode?.Split('\n') ?? Array.Empty<string>();
+
                 // 预扫描：注册所有函数声明（支持前向引用）
                 foreach (var stmt in program.Statements)
                 {
@@ -87,9 +96,10 @@ namespace UnityUse.ScriptExecutor
                 _context.Result.total_execution_time_ms = totalStopwatch.Elapsed.TotalMilliseconds;
                 return ScriptResult.Success(_context.Result);
             }
-            catch (ReturnException)
+            catch (ReturnException rex)
             {
-                // return 语句正常结束
+                // return 语句正常结束。值取异常携带(槽可能被 finally 内表达式语句覆写过)
+                _context.Result.return_value = rex.Value;
                 CopySlowStatementWarnings();
                 totalStopwatch.Stop();
                 _context.Result.total_execution_time_ms = totalStopwatch.Elapsed.TotalMilliseconds;
@@ -203,8 +213,7 @@ namespace UnityUse.ScriptExecutor
                     throw new ContinueException();
 
                 case ReturnStatement returnStmt:
-                    ExecuteReturnStatement(returnStmt);
-                    throw new ReturnException();
+                    throw new ReturnException { Value = ExecuteReturnStatement(returnStmt) };
 
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);

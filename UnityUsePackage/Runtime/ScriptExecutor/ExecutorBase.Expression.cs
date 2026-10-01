@@ -171,6 +171,33 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 评估 default(T)：值类型返回零值，引用类型返回 null。
         /// </summary>
+        /// <summary>
+        /// Vector/Color 构造快速路径的实参折算:非数值类型直接报错。
+        /// 此处若沿用 ToFloat 的静默 0,byte/short/char 实参会造出坐标错误的对象
+        /// (new Vector3(x, bytes[i], 0) 的 y 静默变 0),脚本成功但数据错。
+        /// </summary>
+        private static float StrictFloatArg(object v, string typeName, NewObjectExpression newObj)
+        {
+            switch (v)
+            {
+                case int i: return i;
+                case float f: return f;
+                case double d: return (float)d;
+                case long l: return l;
+                case ulong ul: return ul;
+                case byte b: return b;
+                case sbyte sb: return sb;
+                case short s: return s;
+                case ushort us: return us;
+                case uint ui: return ui;
+                case char c: return c;
+                default:
+                    throw new ScriptRuntimeException(newObj.Line, newObj.Column,
+                        $"Cannot convert argument of type '{v?.GetType().Name ?? "null"}' to float for the " +
+                        $"{typeName} constructor (numeric types only)");
+            }
+        }
+
 #nullable enable
         private object? EvaluateDefaultExpression(DefaultExpression defaultExpr)
         {
@@ -727,6 +754,18 @@ namespace UnityUse.ScriptExecutor
         {
             // 获取当前值
             var currentValue = EvaluateExpression(increment.Operand);
+
+            // 数值守卫:此前非核心类型落到 ToInt 的静默 0——'a'++ 得 1、byte 200++ 得 1(C# 应为 'b'/201),
+            // 后缀形态更隐蔽:print(b++) 显示正确的旧值,变量随后已被清零重置
+            if (!(currentValue is int || currentValue is double || currentValue is float ||
+                  currentValue is long || currentValue is ulong))
+            {
+                throw new ScriptRuntimeException(increment.Line, increment.Column,
+                    $"Cannot apply '{(increment.Operator == TokenType.PlusPlus ? "++" : "--")}' to a value of type " +
+                    $"'{currentValue?.GetType().Name ?? "null"}' (supported: int, long, ulong, float, double). " +
+                    "The variable was NOT modified.");
+            }
+
             var isDouble = currentValue is double;
             var isFloat = currentValue is float;
             var isULong = currentValue is ulong;
@@ -1292,31 +1331,31 @@ namespace UnityUse.ScriptExecutor
 
                 case "Vector3":
                     instance = new Vector3(
-                        args.Length > 0 ? ToFloat(args[0]) : 0,
-                        args.Length > 1 ? ToFloat(args[1]) : 0,
-                        args.Length > 2 ? ToFloat(args[2]) : 0);
+                        args.Length > 0 ? StrictFloatArg(args[0], "Vector3", newObj) : 0,
+                        args.Length > 1 ? StrictFloatArg(args[1], "Vector3", newObj) : 0,
+                        args.Length > 2 ? StrictFloatArg(args[2], "Vector3", newObj) : 0);
                     break;
 
                 case "Vector2":
                     instance = new Vector2(
-                        args.Length > 0 ? ToFloat(args[0]) : 0,
-                        args.Length > 1 ? ToFloat(args[1]) : 0);
+                        args.Length > 0 ? StrictFloatArg(args[0], "Vector2", newObj) : 0,
+                        args.Length > 1 ? StrictFloatArg(args[1], "Vector2", newObj) : 0);
                     break;
 
                 case "Quaternion":
                     instance = new Quaternion(
-                        args.Length > 0 ? ToFloat(args[0]) : 0,
-                        args.Length > 1 ? ToFloat(args[1]) : 0,
-                        args.Length > 2 ? ToFloat(args[2]) : 0,
-                        args.Length > 3 ? ToFloat(args[3]) : 1);
+                        args.Length > 0 ? StrictFloatArg(args[0], "Quaternion", newObj) : 0,
+                        args.Length > 1 ? StrictFloatArg(args[1], "Quaternion", newObj) : 0,
+                        args.Length > 2 ? StrictFloatArg(args[2], "Quaternion", newObj) : 0,
+                        args.Length > 3 ? StrictFloatArg(args[3], "Quaternion", newObj) : 1);
                     break;
 
                 case "Color":
                     instance = new Color(
-                        args.Length > 0 ? ToFloat(args[0]) : 1,
-                        args.Length > 1 ? ToFloat(args[1]) : 1,
-                        args.Length > 2 ? ToFloat(args[2]) : 1,
-                        args.Length > 3 ? ToFloat(args[3]) : 1);
+                        args.Length > 0 ? StrictFloatArg(args[0], "Color", newObj) : 1,
+                        args.Length > 1 ? StrictFloatArg(args[1], "Color", newObj) : 1,
+                        args.Length > 2 ? StrictFloatArg(args[2], "Color", newObj) : 1,
+                        args.Length > 3 ? StrictFloatArg(args[3], "Color", newObj) : 1);
                     break;
 
                 default:

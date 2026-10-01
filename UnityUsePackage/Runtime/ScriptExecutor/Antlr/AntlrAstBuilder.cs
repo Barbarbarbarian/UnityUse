@@ -513,9 +513,11 @@ namespace UnityUse.ScriptExecutor.Antlr
 
             if (ctx.catchClause().Length > 0)
             {
-                UnityEngine.Debug.LogWarning(
-                    $"[ScriptExecutor] try-catch at line {stmt.Line} is degraded: catch clauses are ignored (exceptions still terminate the script); " +
-                    (stmt.FinallyBlock != null ? "finally will still execute." : "no finally present."));
+                var note =
+                    $"try-catch at line {stmt.Line} is degraded: catch clauses are ignored (exceptions still terminate the script); " +
+                    (stmt.FinallyBlock != null ? "finally will still execute." : "no finally present.");
+                UnityEngine.Debug.LogWarning($"[ScriptExecutor] {note}");
+                CompilerNotes.Add(note);
             }
             return stmt;
         }
@@ -524,10 +526,16 @@ namespace UnityUse.ScriptExecutor.Antlr
         // Returning null is safe: VisitBlock and the program loop skip nulls.
         public override object? VisitThrowStmt(UcmdParser.ThrowStmtContext context)
         {
-            UnityEngine.Debug.LogWarning(
-                "[ScriptExecutor] 'throw' statement is parsed but ignored (try-catch is degraded in UCMD)");
+            const string note = "'throw' statement is parsed but ignored (try-catch is degraded in UCMD)";
+            UnityEngine.Debug.LogWarning($"[ScriptExecutor] {note}");
+            CompilerNotes.Add(note);
             return null;
         }
+
+        /// <summary>
+        /// 编译期降级备注(catch 丢弃/throw 丢弃),由 AntlrDriver 拷入 Program.CompilerNotes
+        /// </summary>
+        public List<string> CompilerNotes { get; } = new List<string>();
 
         public override object? VisitCompoundAssignStmt(UcmdParser.CompoundAssignStmtContext context)
         {

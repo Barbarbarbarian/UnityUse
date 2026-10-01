@@ -917,15 +917,24 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            // 尝试默认构造函数（忽略参数）
-            try
+            // 无参构造兜底:仅当调用本来就无实参时才允许。带实参时静默丢弃实参会
+            // "成功创建"一个未初始化的对象(new Color32(300,...) → 透明黑而非报错)
+            if (args == null || args.Length == 0)
             {
-                return Activator.CreateInstance(type);
+                try
+                {
+                    return Activator.CreateInstance(type);
+                }
+                catch
+                {
+                    return null;
+                }
             }
-            catch
-            {
-                return null;
-            }
+
+            throw new ScriptRuntimeException(
+                $"No matching constructor for '{type.Name}' with {args.Length} argument(s). Available: " +
+                string.Join("; ", type.GetConstructors().Select(c =>
+                    $"{type.Name}({string.Join(", ", c.GetParameters().Select(p => p.ParameterType.Name))})")));
         }
 
         /// <summary>

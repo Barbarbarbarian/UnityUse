@@ -33,6 +33,27 @@ namespace UnityUse.ScriptExecutor
     public static class LlmHintChecker
     {
         /// <summary>
+        /// 编译期降级备注(catch 丢弃/throw 丢弃)转 LlmHint。
+        /// AntlrAstBuilder 采集、Program.CompilerNotes 携带,execute_script 并入结果——
+        /// 只进 Unity 控制台时,只看结果的 agent 会误以为自己的 catch 生效了
+        /// </summary>
+        public static List<LlmHint> FromCompilerNotes(Ast.Program program)
+        {
+            var hints = new List<LlmHint>();
+            foreach (var note in program.CompilerNotes)
+            {
+                hints.Add(new LlmHint
+                {
+                    code = "SYNTAX_DEGRADED",
+                    message = note,
+                    suggestion = "Rewrite without catch/throw: check conditions before the failing call, " +
+                                 "or structure the script so the failure path is the return value."
+                });
+            }
+            return hints;
+        }
+
+        /// <summary>
         /// 已知的 LLM 错误模式（正则预编译）
         /// </summary>
         private static readonly (string Code, Regex Regex, string Message, string Suggestion)[] Patterns =

@@ -161,6 +161,14 @@ namespace UnityUse.ScriptExecutor
                     {
                         dict[indexObj] = value;
                     }
+                    else
+                    {
+                        // 与读路径对称:此前此处静默 break,赋值无声消失(自定义 this[] 类型、
+                        // 非 int 下标、string 目标),脚本报成功
+                        throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                            $"Type '{listObj.GetType().Name}' does not support indexer assignment in UCMD " +
+                            "(supported: IList with int index, IDictionary). The assignment was NOT performed.");
+                    }
 
                     break;
 

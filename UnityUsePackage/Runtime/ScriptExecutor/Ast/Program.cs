@@ -9,6 +9,13 @@ namespace UnityUse.ScriptExecutor.Ast {
 	{
 		public List<Statement> Statements { get; } = new List<Statement>();
 
+		/// <summary>
+		/// 编译期降级备注(如 try-catch 降级、throw 丢弃)。由 AntlrAstBuilder 填充,
+		/// 消费方(execute_script)并入 llm_hints——只进 Unity 控制台时,只看结果的
+		/// agent 会误以为自己的 catch 生效了
+		/// </summary>
+		public List<string> CompilerNotes { get; } = new List<string>();
+
 		public override string ToString()
 		{
 			var count = Statements.Count;

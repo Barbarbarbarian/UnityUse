@@ -117,6 +117,11 @@ namespace UnityUse.ScriptExecutor
                     return result;
                 }
 
+                // 编译期降级备注并入 llm_hints:catch/throw 丢弃只进 Unity 控制台时,
+                // 只看结果的 agent 会误以为自己的 catch 生效了
+                foreach (var hint in LlmHintChecker.FromCompilerNotes(antlrProgram!))
+                    result.llm_hints.Add(hint);
+
                 program = antlrProgram!;
 
                 // 3. 安全检查

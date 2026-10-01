@@ -12,6 +12,37 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**UCMD executor semantics — silent wrong results now fail loudly**
+
+- `return` inside `try` keeps its value: the return value now travels with the
+  control-flow exception instead of a shared result slot that any expression statement
+  in `finally` overwrote — `int Get() { try { return 42; } finally { Log("x"); } }`
+  used to return null with success=true (top-level return-through-finally equally affected)
+- `context_object_path` that doesn't resolve is now an explicit script error instead of
+  silently binding to the editor's current selection (scripts operated on the WRONG object
+  and reported success; the message points at find_objects/scene: addressing for inactive
+  objects). Also fixed the inverse order bug: RegisterVariables ran AFTER
+  SetupContextObject and overwrote the path-resolved binding with the selection, so an
+  explicit context path never actually took effect in the main executor
+- `++`/`--` on non-numeric values throws instead of silently resetting the variable to 1
+  (`var c = 'a'; c++` produced 1, postfix even printed the correct old value first);
+  supported types: int, long, ulong, float, double
+- `new Vector2/3/4/Quaternion/Color(...)` with a non-numeric argument throws instead of
+  silently coercing it to 0 (byte/short/char arguments produced wrong coordinates)
+- indexer assignment on unsupported targets (string, custom `this[]` types, non-int
+  index) now throws like the read path instead of silently dropping the assignment
+- `new T(args...)` with no matching constructor throws and lists the available signatures
+  instead of silently falling back to the parameterless constructor and discarding all
+  arguments (`new Color32(300, 0, 0, 255)` "succeeded" as transparent black)
+- `debug_start`/`debug_step` initialization failures now surface the actual parse errors
+  (with line numbers) or safety-violation message via SteppableExecutor.LastInitializeError
+  instead of one generic "parse or safety error" line
+- try-catch degradation notes (catch clauses dropped / `throw` discarded) now also ride
+  the execute_script result as `SYNTAX_DEGRADED` llm_hints (Program.CompilerNotes →
+  LlmHintChecker.FromCompilerNotes); previously Unity-console-only, agents reading just
+  the result believed their catch was effective
+- corpus baseline refreshed accordingly (CompilerNotes is intentionally dumped per file)
+
 **UIS input scripts (scheduler / backends)**
 
 - `click left/right/middle <target>` no longer throws "click: no target" — the button-modifier

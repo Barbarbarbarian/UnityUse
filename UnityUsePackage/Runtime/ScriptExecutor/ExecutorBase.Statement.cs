@@ -360,9 +360,9 @@ namespace UnityUse.ScriptExecutor
                     ExecuteBlock(func.Body, executeStatement);
                     return null; // 无 return 语句，返回 null
                 }
-                catch (ReturnException)
+                catch (ReturnException rex)
                 {
-                    return _context.Result.return_value; // return 语句设置的值
+                    return rex.Value; // 值随异常携带,finally 内的表达式语句不再能覆写它
                 }
             }
             finally

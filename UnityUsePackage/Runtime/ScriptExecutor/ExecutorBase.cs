@@ -33,11 +33,19 @@ namespace UnityUse.ScriptExecutor
             if (string.IsNullOrEmpty(contextObjectPath)) return;
 
             var contextObj = GameObject.Find(contextObjectPath);
-            if (contextObj != null)
+            if (contextObj == null)
             {
-                _context.BuiltinVariables["gameObject"] = contextObj;
-                _context.BuiltinVariables["transform"] = contextObj.transform;
+                // 静默回退会让脚本带着 success 去操作"编辑器当前选中物"——错误目标比报错更糟。
+                // GameObject.Find 看不见 inactive 物体,提示里说明替代寻址方式
+                throw new ScriptRuntimeException(
+                    $"context_object_path '{contextObjectPath}' not found. Note: GameObject.Find only sees " +
+                    "ACTIVE objects — inactive ones are invisible to it (use find_objects or scene:-qualified " +
+                    "paths to locate them, or address the object by instance_id). " +
+                    "Refusing to silently fall back to the editor's current selection.");
             }
+
+            _context.BuiltinVariables["gameObject"] = contextObj;
+            _context.BuiltinVariables["transform"] = contextObj.transform;
         }
 
         /// <summary>
@@ -54,8 +62,11 @@ namespace UnityUse.ScriptExecutor
             // 应用配置回调（用于 Editor 层注入设置）
             OnContextInitialized?.Invoke(_context);
 
-            SetupContextObject(contextObjectPath);
+            // 先注册默认值(gameObject/transform = 编辑器选中物/Player 为 null),
+            // 再应用显式 context_object_path——顺序反了的话 RegisterVariables 会把
+            // 显式路径解析出的对象覆盖回选中物(--context 从未真正生效的根因)
             BuiltinFunctions.RegisterVariables(_context);
+            SetupContextObject(contextObjectPath);
         }
 
         /// <summary>

@@ -50,8 +50,7 @@ namespace UnityUse.ScriptExecutor
                 case ContinueStatement:
                     throw new ContinueException();
                 case ReturnStatement returnStmt:
-                    ExecuteReturnStatement(returnStmt);
-                    throw new ReturnException();
+                    throw new ReturnException { Value = ExecuteReturnStatement(returnStmt) };
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
                     break;
@@ -221,16 +220,27 @@ namespace UnityUse.ScriptExecutor
         public ExecutionContext Context => _context;
 
         /// <summary>
+        /// Initialize 失败的具体原因(解析错误列表/安全违规信息);成功时为 null。
+        /// debug_start 等调用方应透传它,而不是只报一句泛化错误
+        /// </summary>
+        public string? LastInitializeError { get; private set; }
+
+        /// <summary>
         /// 初始化单步执行器
         /// </summary>
         public bool Initialize(string scriptContent, string? contextObjectPath = null)
         {
+            LastInitializeError = null;
             try
             {
                 // 1-2. ANTLR 词法/语法分析（产出与旧解析器一致的 AST）
                 var (program, parseErrors) = Antlr.AntlrDriver.Parse(scriptContent);
                 if (parseErrors.Count > 0)
                 {
+                    // 透传解析错误细节(带行号),此前一律折叠成一句泛化文案,
+                    // debug_start 的调用方无从区分语法错/安全拦截/其他
+                    LastInitializeError = string.Join("; ",
+                        parseErrors.Take(3).Select(e => e.ToString()));
                     return false;
                 }
                 _program = program!;
@@ -274,8 +284,11 @@ namespace UnityUse.ScriptExecutor
 
                 return true;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                // ScriptSafetyException/ScriptRuntimeException 自带具体违规信息与行列号,
+                // 折叠成 false 会把它们全部丢掉
+                LastInitializeError = ex.Message;
                 return false;
             }
         }
@@ -366,10 +379,11 @@ namespace UnityUse.ScriptExecutor
                 }
                 return Step();
             }
-            catch (ReturnException)
+            catch (ReturnException rex)
             {
-                // return 逃逸自原子执行区:return_value 已由 ExecuteReturnStatement 存入 context,
+                // return 逃逸自原子执行区:值随异常携带(槽可能被 finally 内表达式语句覆写),
                 // 清空帧栈结束(对应帧路径 case ReturnStatement 的 _frameStack.Clear())
+                _context.Result.return_value = rex.Value;
                 _frameStack.Clear();
                 return Step();
             }

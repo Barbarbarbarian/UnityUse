@@ -149,8 +149,8 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>
         /// 覆盖上下文物体的 gameObject/transform 内置变量。
-        /// BuiltinFunctions.RegisterVariables 会用 Selection 覆盖 SetupContextObject 的值，
-        /// 此方法用于在初始化后强制绑定到指定物体。
+        /// 基类 InitializeContext 已修正顺序(先 RegisterVariables 默认值、再 SetupContextObject),
+        /// 此方法保留用于初始化后显式改绑到指定物体(如 UcmdBehaviour 绑定宿主组件)。
         /// </summary>
         public void SetContextObject(GameObject go)
         {
@@ -279,8 +279,7 @@ namespace UnityUse.ScriptExecutor
                     throw new ContinueException();
 
                 case ReturnStatement returnStmt:
-                    ExecuteReturnStatement(returnStmt);
-                    throw new ReturnException();
+                    throw new ReturnException { Value = ExecuteReturnStatement(returnStmt) };
 
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
