@@ -185,6 +185,7 @@ namespace UnityUse.Editor
                 is_playing = EditorApplication.isPlaying,
                 is_editor = true,
                 run_in_background = Application.runInBackground,
+                editor_interaction_mode = BackgroundRunManager.CurrentModeId,
                 log_file_path = Application.consoleLogPath,
                 project_path = Directory.GetParent(Application.dataPath)?.FullName ?? ""
             };

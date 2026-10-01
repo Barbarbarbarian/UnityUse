@@ -153,6 +153,7 @@ public class ConnectionTools : StatelessToolBase
             CurrentScene = result.CurrentScene,
             IsPlaying = result.IsPlaying,
             RunInBackground = result.RunInBackground,
+            EditorInteractionMode = result.EditorInteractionMode,
             PipeName = pipeName,
             ProjectPath = result.ProjectPath
         };
@@ -199,6 +200,7 @@ public class ConnectionTools : StatelessToolBase
             CurrentScene = tcpResult.CurrentScene,
             IsPlaying = tcpResult.IsPlaying,
             RunInBackground = tcpResult.RunInBackground,
+            EditorInteractionMode = tcpResult.EditorInteractionMode,
             PipeName = $"{host}:{port}",
             ProjectPath = tcpResult.ProjectPath
         }, JsonOptions);

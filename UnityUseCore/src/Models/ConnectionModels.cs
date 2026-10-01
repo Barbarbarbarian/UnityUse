@@ -47,6 +47,9 @@ public class ConnectResult
     public bool IsPlaying { get; set; }
     /// <summary>Application.runInBackground——false 时失焦即暂停播放循环，后台采样/自动化前必须确认或开启</summary>
     public bool RunInBackground { get; set; }
+    /// <summary>编辑器 Interaction Mode（见 Unity 端 PingResult 同名字段；Runtime Player 连接为 null）。
+    /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢</summary>
+    public string? EditorInteractionMode { get; set; }
     public string? Error { get; set; }
     /// <summary>Unity 项目根目录（Assets 父目录）。仅 Editor 有意义；Runtime Player 为构建路径。</summary>
     public string? ProjectPath { get; set; }
@@ -86,6 +89,9 @@ public class PingResponse
     public bool IsPlaying { get; set; }
     /// <summary>Application.runInBackground——false 时失焦即暂停播放循环（见 Unity 端 PingResult 同名字段）</summary>
     public bool RunInBackground { get; set; }
+    /// <summary>编辑器 Interaction Mode（见 Unity 端 PingResult 同名字段；Runtime Player 连接为 null）。
+    /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢</summary>
+    public string? EditorInteractionMode { get; set; }
     /// <summary>Unity 项目根目录。仅 Editor 有意义；Runtime Player 为构建路径。</summary>
     public string? ProjectPath { get; set; }
     /// <summary>是否为 Editor 连接（true=Editor，false=Runtime Player）。用于判断是否值得扫描 addon。</summary>
@@ -118,6 +124,9 @@ public class PingResult
     public bool IsPlaying { get; set; }
     /// <summary>Application.runInBackground——false 时失焦即暂停播放循环（见 Unity 端 PingResult 同名字段）</summary>
     public bool RunInBackground { get; set; }
+    /// <summary>编辑器 Interaction Mode（见 Unity 端 PingResult 同名字段；Runtime Player 连接为 null）。
+    /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢</summary>
+    public string? EditorInteractionMode { get; set; }
     public string? ProjectPath { get; set; }
     public bool IsEditor { get; set; } = true;
     /// <summary>项目内可复用的 addon 摘要。仅 ping 带 include_addons=true 时填充。</summary>

@@ -330,6 +330,17 @@ it became a derived field), not official release dates.
   that follows the pointer)
 - Executor/SteppableExecutor consistency harness (33-case corpus, zero divergence)
 - Headless batchmode test runner - one-command full regression, no GUI/editor needed
+- Control Panel "允许后台运行" toggle (machine-level): switches the editor to the
+  No-Throttling Interaction Mode (background commands no longer starve when the editor
+  is unfocused) and forces `Application.runInBackground` with re-application on play-mode
+  entry; the user's original Interaction Mode is backed up and restored when toggled off
+- Control Panel shows a prominent warning box when background running is not actually in
+  effect (editor background-throttled and/or play-mode pause on focus loss - covers both
+  the toggle being off and manual drift in the native Preferences window)
+- `editor_interaction_mode` field in `pair`/ping responses (Editor only; values
+  `default`/`no_throttling`/`monitor_refresh_rate`/`custom`): agents can now diagnose
+  "unfocused editor throttles background commands"; CLI `pair` prints a hint when the
+  mode is not `no_throttling`
 
 **CI**
 

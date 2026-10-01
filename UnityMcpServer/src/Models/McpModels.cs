@@ -45,6 +45,10 @@ public class PairResponse
     public bool IsPlaying { get; set; }
     /// <summary>Application.runInBackground——false 时失焦即暂停播放循环，后台采样/自动化前必须确认（可用 execute_script 开启）</summary>
     public bool RunInBackground { get; set; }
+    /// <summary>编辑器 Interaction Mode（仅 Editor 连接；Runtime Player 为 null）。
+    /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢——提示用户在
+    /// Tools/NovaUnityUse/Control Panel 开启"允许后台运行"，或 execute_script 设 EditorPrefs 后重启</summary>
+    public string? EditorInteractionMode { get; set; }
     public string? PipeName { get; set; }
     public string? Error { get; set; }
     /// <summary>Unity 项目根目录（仅 Editor 有意义）。</summary>

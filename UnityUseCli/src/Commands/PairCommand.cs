@@ -57,6 +57,12 @@ Examples:
         // （可用 execute_script 设 Application.runInBackground = true 开启）
         if (!result.RunInBackground)
             Console.WriteLine("Run in background: DISABLED - play mode pauses when the editor window loses focus");
+        // Interaction Mode 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢
+        // （人工路径：Tools/NovaUnityUse/Control Panel 的"允许后台运行"开关一并解决两项）
+        if (result.IsEditor && !string.IsNullOrEmpty(result.EditorInteractionMode) &&
+            result.EditorInteractionMode != "no_throttling")
+            Console.WriteLine($"Editor interaction mode: {result.EditorInteractionMode} (background-throttled) - " +
+                              "unfocused editor processes commands slowly; enable 'Allow background run' in Tools/NovaUnityUse/Control Panel");
 
         // addon 摘要：由 Unity 端扫描 Assets/+Packages/ 返回（与 MCP pair 返回的 Addons 内容一致）
         if (result.Addons != null && result.Addons.Count > 0)

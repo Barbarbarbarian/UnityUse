@@ -162,6 +162,39 @@ namespace UnityUse.Editor.UI
                 UnityUseService.Instance.EnableCommunicationLogs = _enableCommunicationLogs;
             }
 
+            // 后台运行开关（BackgroundRunManager：编辑器失焦不节流 + Play Mode 失焦继续）
+            EditorGUILayout.Space(5);
+            var newBgRun = EditorGUILayout.ToggleLeft("允许后台运行", BackgroundRunManager.Enabled, GUILayout.Width(120));
+            if (newBgRun != BackgroundRunManager.Enabled)
+            {
+                var applied = BackgroundRunManager.SetEnabled(newBgRun);
+                if (!applied)
+                    AddLog("后台运行: 偏好已写入，重启编辑器后完全生效", LogType.Warning);
+                else
+                    AddLog(newBgRun
+                        ? "后台运行已开启: 编辑器失焦不节流 + Play Mode 失焦继续运行"
+                        : "后台运行已关闭: 已恢复原 Interaction Mode 与 runInBackground", LogType.Success);
+            }
+            // 实际状态不良时的显眼警告——开关未开启，或用户在原生偏好窗口手动改掉导致漂移，都会触发；
+            // 反之编辑器已被手动调成 No Throttling + runInBackground 时不误报
+            var modeThrottled = BackgroundRunManager.CurrentModeId != "no_throttling";
+            var playPauseRisk = !Application.runInBackground;
+            if (modeThrottled || playPauseRisk)
+            {
+                var problems = new List<string>(2);
+                if (modeThrottled)
+                    problems.Add("编辑器失焦时可能无法刷新（后台命令变慢/超时）");
+                if (playPauseRisk)
+                    problems.Add("Play Mode 失焦即暂停（采样/自动化拿到冻结数据）");
+                EditorGUILayout.HelpBox($"后台运行未生效：{string.Join("；", problems)}", MessageType.Warning);
+            }
+            EditorGUILayout.LabelField(
+                $"编辑器刷新: {BackgroundRunManager.CurrentModeLabel} / runInBackground={Application.runInBackground}",
+                EditorStyles.miniLabel);
+            EditorGUILayout.LabelField(
+                "机器级设置（影响本机所有 Unity 项目）；开启时失焦的编辑器持续占用 CPU",
+                EditorStyles.miniLabel);
+
             EditorGUILayout.EndVertical();
         }
 
