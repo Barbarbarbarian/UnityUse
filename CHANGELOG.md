@@ -12,6 +12,15 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**CLI strict flag parsing (batch 4d)**
+
+- invalid numeric/enum flag values now fail with a clear error and exit 1 instead of
+  silently running with the default: `--depth/--id/--count/--frames/--top/--max-results/--grid/--timeout`
+  (e.g. `--timeout=0` silently used 120), `--include-inactive=0` silently stayed **true**
+  (inactive objects leaked into find results), `--view` typos silently captured the Scene
+  view, malformed `--at=x,y` was ignored, and `--id=abc` on click_ui/fill_inputfield
+  silently dropped the target id (and, when a path was also given, silently used the path)
+
 **Async command markers / silent data fixes (batch 4a–c)**
 
 - Runtime `list_hierarchy(instance_id=...)` returns the instance's tree immediately

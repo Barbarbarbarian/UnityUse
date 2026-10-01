@@ -52,7 +52,17 @@ Examples:
         var paramDict = new Dictionary<string, object?>();
 
         if (positionals.Count > 0) paramDict["path"] = positionals[0];
-        if (int.TryParse(GetFlag(flags, "--id"), out var id)) paramDict["instance_id"] = id;
+        var fillIdStr = GetFlag(flags, "--id");
+        if (fillIdStr != null)
+        {
+            if (!int.TryParse(fillIdStr, out var id))
+            {
+                WriteError($"Invalid value for --id: '{fillIdStr}' (expected an integer InstanceId; use a path positional for paths)");
+                Environment.Exit(1);
+                return;
+            }
+            paramDict["instance_id"] = id;
+        }
 
         var value = GetFlag(flags, "--value");
         if (value == null)

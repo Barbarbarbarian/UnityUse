@@ -71,16 +71,13 @@ Examples:
         var maxResults = 100;
 
         var idStr = GetFlag(flags, "--id", "--instance_id");
-        if (idStr != null && int.TryParse(idStr, out var id))
-            instanceId = id;
+        if (!ParseIntFlag(idStr, "--id", ref instanceId)) return;
 
         var inclStr = GetFlag(flags, "--include-inactive");
-        if (inclStr != null && bool.TryParse(inclStr, out var inclVal))
-            includeInactive = inclVal;
+        if (!ParseBoolFlag(inclStr, "--include-inactive", ref includeInactive)) return;
 
         var maxStr = GetFlag(flags, "--max-results", "--max_results");
-        if (maxStr != null && int.TryParse(maxStr, out var maxVal))
-            maxResults = maxVal;
+        if (!ParseIntFlag(maxStr, "--max-results", ref maxResults)) return;
 
         ExecuteAsync(query, useRegex, type, path, instanceId, includeInactive, maxResults).Wait();
     }

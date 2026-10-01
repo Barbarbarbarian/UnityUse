@@ -52,7 +52,16 @@ Examples:
         var action = GetFlag(flags, "--action") ?? "toggle";
         var wait = flags.ContainsKey("--wait");
         var timeoutSec = 120;
-        if (int.TryParse(GetFlag(flags, "--timeout"), out var t) && t > 0) timeoutSec = t;
+        var timeoutStr = GetFlag(flags, "--timeout");
+        if (timeoutStr != null)
+        {
+            if (!int.TryParse(timeoutStr, out var t) || t <= 0)
+            {
+                WriteError($"Invalid value for --timeout: '{timeoutStr}' (expected a positive number of seconds)");
+                return;
+            }
+            timeoutSec = t;
+        }
 
         // 先发送命令并立即释放连接——关键：等待轮询绝不能持有连接，
         // 管道服务器是单连接串行的，持有主连接会让所有轮询连接排队到超时

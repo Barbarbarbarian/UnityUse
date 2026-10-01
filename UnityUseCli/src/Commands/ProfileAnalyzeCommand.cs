@@ -61,12 +61,10 @@ Examples:
         var top = 3;
 
         var framesStr = GetFlag(flags, "--frames");
-        if (framesStr != null && int.TryParse(framesStr, out var framesVal))
-            frames = framesVal;
+        if (!ParseIntFlag(framesStr, "--frames", ref frames)) return;
 
         var topStr = GetFlag(flags, "--top");
-        if (topStr != null && int.TryParse(topStr, out var topVal))
-            top = topVal;
+        if (!ParseIntFlag(topStr, "--top", ref top)) return;
 
         string? dumpPath = null;
         var dumpStr = GetFlag(flags, "--dump");

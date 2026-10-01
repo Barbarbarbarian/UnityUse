@@ -64,8 +64,7 @@ Examples:
         if (includePrefabOverrides) includePrefabInfo = true;
 
         var idStr = GetFlag(flags, "--id", "--instance_id");
-        if (idStr != null && int.TryParse(idStr, out var id))
-            instanceId = id;
+        if (!ParseIntFlag(idStr, "--id", ref instanceId)) return;
 
         assetPath = GetFlag(flags, "--asset", "--asset_path");
 

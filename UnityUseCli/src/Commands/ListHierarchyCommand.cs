@@ -66,16 +66,13 @@ Examples:
         string? assetPath = null;
 
         var idStr = GetFlag(flags, "--id", "--instance_id");
-        if (idStr != null && int.TryParse(idStr, out var idVal))
-            instanceId = idVal;
+        if (!ParseIntFlag(idStr, "--id", ref instanceId)) return;
 
         var depthStr = GetFlag(flags, "--depth");
-        if (depthStr != null && int.TryParse(depthStr, out var depthVal))
-            depth = depthVal;
+        if (!ParseIntFlag(depthStr, "--depth", ref depth)) return;
 
         var inclStr = GetFlag(flags, "--include-inactive");
-        if (inclStr != null && bool.TryParse(inclStr, out var inclVal))
-            includeInactive = inclVal;
+        if (!ParseBoolFlag(inclStr, "--include-inactive", ref includeInactive)) return;
 
         assetPath = GetFlag(flags, "--asset", "--asset_path");
 

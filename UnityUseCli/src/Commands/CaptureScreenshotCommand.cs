@@ -59,40 +59,46 @@ Examples:
         float? atX = null, atY = null;
 
         var idStr = GetFlag(flags, "--id", "--instance_id");
-        if (idStr != null && int.TryParse(idStr, out var id))
-            instanceId = id;
+        if (!ParseIntFlag(idStr, "--id", ref instanceId)) return;
 
         var outputPath = GetFlag(flags, "--output", "--output_path");
 
         var viewStr = GetFlag(flags, "--view");
         if (!string.IsNullOrEmpty(viewStr))
         {
-            var v = viewStr.ToLowerInvariant();
-            if (v == "scene" || v == "game")
-                view = v;
+            var v = viewStr.Trim().ToLowerInvariant();
+            if (v != "scene" && v != "game")
+            {
+                // 拼错的 view 此前静默保持 scene:请求游戏画面拿到的是编辑器画面
+                WriteError($"Invalid value for --view: '{viewStr}' (expected 'scene' or 'game')");
+                return;
+            }
+            view = v;
         }
 
         if (flags.ContainsKey("--grid"))
         {
             var g = GetFlag(flags, "--grid");
-            grid = int.TryParse(g, out var step) && step > 0 ? step : 100;
+            grid = 0;
+            if (!ParseIntFlag(g, "--grid", ref grid)) return;
+            if (grid <= 0)
+            {
+                WriteError($"Invalid value for --grid: '{g}' (expected a positive pixel spacing)");
+                return;
+            }
         }
 
         var at = GetFlag(flags, "--at");
         if (!string.IsNullOrEmpty(at))
         {
             var parts = at!.Split(',');
-            if (parts.Length == 2 && float.TryParse(parts[0], out var ax) && float.TryParse(parts[1], out var ay))
+            if (parts.Length != 2 || !float.TryParse(parts[0], out var ax) || !float.TryParse(parts[1], out var ay))
             {
-                atX = ax;
-                atY = ay;
-            }
-            else
-            {
-                WriteError($"Invalid --at format '{at}'. Expected --at=x,y (screen pixels, bottom-left origin)");
-                Environment.Exit(1);
+                WriteError($"Invalid --at format '{at}'. Expected --at=x,y (e.g. --at=960,540)");
                 return;
             }
+            atX = ax;
+            atY = ay;
         }
 
         ExecuteAsync(targetPath, instanceId, outputPath, view, grid, atX, atY).Wait();

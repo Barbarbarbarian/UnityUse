@@ -60,8 +60,7 @@ Examples:
         string? exclude = null;
 
         var countStr = GetFlag(flags, "--count");
-        if (countStr != null && int.TryParse(countStr, out var countVal))
-            count = countVal;
+        if (!ParseIntFlag(countStr, "--count", ref count)) return;
 
         var levelStr = GetFlag(flags, "--level");
         if (!string.IsNullOrEmpty(levelStr))

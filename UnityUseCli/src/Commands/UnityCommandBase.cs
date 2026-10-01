@@ -640,7 +640,6 @@ public abstract class UnityCommandBase : Command
     {
         // 错误必须反映到退出码：脚本/管道依赖它判断成败（此前业务错误退出码是 0）
         Environment.ExitCode = 1;
-
         if (CliOptions.JsonMode)
         {
             // JSON 模式：错误输出完整信封（{"id","success","error":{"message","type"},"_reminder"}），
@@ -654,6 +653,38 @@ public abstract class UnityCommandBase : Command
         // 错误走 stderr：stdout 只剩数据，| grep / | jq 管道不被毒化
         Console.Error.WriteLine($"Error: {message}");
         Console.ForegroundColor = originalColor;
+    }
+
+    // ── flag 值严格解析(2026-10 反馈完整性批次) ──
+    // 此前各命令 `if (TryParse(...)) x = v` 静默吞掉非法值继续用默认值执行:
+    // --include-inactive=0 会解析失败静默保持 true(结果集混入 inactive 物体),
+    // --depth=abc 静默用 1,命令"成功"但参数没生效。统一改为报错 + 退出。
+
+    /// <summary>整型 flag:值存在且合法则赋值;存在但非法时报错并返回 false(调用方 return)。</summary>
+    protected static bool ParseIntFlag(string? raw, string flagName, ref int value)
+    {
+        if (raw == null) return true;
+        if (int.TryParse(raw, out var parsed)) { value = parsed; return true; }
+        WriteError($"Invalid value for {flagName}: '{raw}' (expected an integer)");
+        return false;
+    }
+
+    /// <summary>可空整型 flag(int?):同 <see cref="ParseIntFlag"/>。</summary>
+    protected static bool ParseIntFlag(string? raw, string flagName, ref int? value)
+    {
+        if (raw == null) return true;
+        if (int.TryParse(raw, out var parsed)) { value = parsed; return true; }
+        WriteError($"Invalid value for {flagName}: '{raw}' (expected an integer)");
+        return false;
+    }
+
+    /// <summary>布尔 flag:非法值(如数字 0/1)报错而不是静默保持默认。</summary>
+    protected static bool ParseBoolFlag(string? raw, string flagName, ref bool value)
+    {
+        if (raw == null) return true;
+        if (bool.TryParse(raw, out var parsed)) { value = parsed; return true; }
+        WriteError($"Invalid value for {flagName}: '{raw}' (expected true or false)");
+        return false;
     }
 
     /// <summary>
