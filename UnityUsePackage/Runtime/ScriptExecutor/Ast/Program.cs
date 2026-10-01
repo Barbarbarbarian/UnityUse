@@ -39,7 +39,9 @@ namespace UnityUse.ScriptExecutor.Ast {
 		private void AppendTreeLine(StringBuilder sb, Statement stmt, string indent, bool isLast)
 		{
 			var prefix = isLast ? "└─ " : "├─ ";
-			sb.AppendLine($"{indent}{prefix}{FormatStatement(stmt)}");
+			// 纯字符串拼接(不走插值 handler):CA1305 对插值 AppendLine 按当前区域格式化,
+			// 显示路径里的数字在 fr/de 区域会出逗号小数
+			sb.AppendLine(indent + prefix + FormatStatement(stmt));
 
 			var childIndent = indent + (isLast ? "   " : "│  ");
 

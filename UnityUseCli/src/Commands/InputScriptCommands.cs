@@ -154,7 +154,7 @@ Examples:
         if (!e.TryGetProperty(name, out var v)) return "";
         return v.ValueKind switch
         {
-            JsonValueKind.Number => v.GetDouble().ToString("0.#"),
+            JsonValueKind.Number => v.GetDouble().ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
             JsonValueKind.String => v.GetString() ?? "",
             _ => ""
         };
@@ -226,7 +226,7 @@ finished_reason, error (four elements), failures (? downgraded warnings).",
         if (!e.TryGetProperty(name, out var v)) return "";
         return v.ValueKind switch
         {
-            JsonValueKind.Number => v.GetDouble().ToString("0.#"),
+            JsonValueKind.Number => v.GetDouble().ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
             JsonValueKind.String => v.GetString() ?? "",
             _ => ""
         };

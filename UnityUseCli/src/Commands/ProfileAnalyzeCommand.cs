@@ -259,7 +259,7 @@ Examples:
     private static string GetDouble(JsonElement obj, string name)
     {
         if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
-            return prop.GetDouble().ToString("0.0##");
+            return prop.GetDouble().ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture);
         return "0";
     }
 }

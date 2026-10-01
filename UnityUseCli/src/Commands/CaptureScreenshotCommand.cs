@@ -92,7 +92,10 @@ Examples:
         if (!string.IsNullOrEmpty(at))
         {
             var parts = at!.Split(',');
-            if (parts.Length != 2 || !float.TryParse(parts[0], out var ax) || !float.TryParse(parts[1], out var ay))
+            // InvariantCulture:数值点号在 fr/de 等区域是逗号,当前区域解析会拒绝 "960.5"
+            if (parts.Length != 2 ||
+                !float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ax) ||
+                !float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ay))
             {
                 WriteError($"Invalid --at format '{at}'. Expected --at=x,y (e.g. --at=960,540)");
                 return;

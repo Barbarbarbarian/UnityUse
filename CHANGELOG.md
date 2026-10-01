@@ -12,6 +12,16 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**Locale hardening (Roslyn CA1305 sweep)**
+
+- CLI numeric output/parsing is now culture-invariant: input-script status and
+  profile number formatting used the current culture — on comma-decimal locales
+  (fr/de …) output showed `0,5` instead of `0.5`; `--pos=960.5,540.5` /
+  `--at=x,y` coordinate parsing used current-culture float.TryParse which
+  REJECTS dot-decimal values on those locales; the AST tree display no longer
+  goes through the culture-carrying interpolated AppendLine (corpus dumps were
+  already invariant via AstSerializer)
+
 **UDP beacon / property printers (batch 5 wrap-up)**
 
 - beacon host IP selection now prefers UP interfaces with a default gateway (virtual

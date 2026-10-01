@@ -71,7 +71,10 @@ Examples:
         if (!string.IsNullOrEmpty(pos))
         {
             var parts = pos!.Split(',');
-            if (parts.Length != 2 || !float.TryParse(parts[0], out var px) || !float.TryParse(parts[1], out var py))
+            // InvariantCulture:数值点号在 fr/de 等区域是逗号,当前区域解析会拒绝 "960.5"
+            if (parts.Length != 2 ||
+                !float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var px) ||
+                !float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var py))
             {
                 WriteError($"Invalid --pos format '{pos}'. Expected --pos=x,y (e.g. --pos=960,540)");
                 Environment.Exit(1);
