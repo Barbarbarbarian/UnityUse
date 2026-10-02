@@ -1,0 +1,101 @@
+// @name Create Dropdown (TMP)
+// @description 用 Unity 官方 TMP_DefaultControls 创建标准 TMP 下拉框（与 GameObject/UI/Dropdown - TextMeshPro 菜单产物一致）：选项列表 + 展开模板 + 滚动条，可直接交互。字体取 TMP Settings 默认字体资产。同父同名先拆旧（幂等），EventSystem 缺失时自动补建
+// @category UI Template
+// @param options : string = "Option A,Option B,Option C" "逗号分隔的选项列表，如 Easy,Normal,Hard"
+// @param value : int = 0 "初始选中项索引（0 起）"
+// @param parent_path : string = "" "父物体路径（如 Canvas/Panel），留空挂到 Canvas 根"
+// @param pos_x : float = 0 "X 位置（相对父中心）"
+// @param pos_y : float = 0 "Y 位置（相对父中心）"
+// @param width : float = 160 "控件宽度"
+// @param height : float = 30 "控件高度"
+// @param name : string = "Dropdown" "根物体名称"
+// @returns 创建的 TMP_Dropdown 根 GameObject
+
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using TMPro;
+using UnityEditor;
+
+// ── 父物体：Canvas（无则建）→ parent_path（找不到则报错） ──
+var canvas = Object.FindObjectOfType<Canvas>();
+if (canvas == null) {
+    var canvasObj = new GameObject("Canvas");
+    canvas = canvasObj.AddComponent<Canvas>();
+    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+    canvasObj.AddComponent<CanvasScaler>();
+    canvasObj.AddComponent<GraphicRaycaster>();
+}
+var parent = canvas.transform;
+if (parent_path != null && parent_path != "") {
+    var found = GameObject.Find(parent_path);
+    if (found == null) {
+        error($"create_dropdown: parent not found: {parent_path} (GameObject.Find cannot see inactive objects)");
+        return null;
+    }
+    parent = found.transform;
+}
+
+// ── 幂等：同父同名先拆旧 ──
+var old = parent.Find(name);
+if (old != null) {
+    if (Application.isPlaying) Destroy(old.gameObject);
+    else DestroyImmediate(old.gameObject);
+}
+
+// ── EventSystem（交互控件必需；缺则建，模块优先 Input System） ──
+if (Object.FindObjectOfType<EventSystem>() == null) {
+    var esGo = new GameObject("EventSystem", typeof(EventSystem));
+    var isModuleType = findType("InputSystemUIInputModule");
+    esGo.AddComponent(isModuleType != null ? isModuleType : typeof(StandaloneInputModule));
+}
+
+// ── 官方默认控件工厂（TMP 工厂用自己嵌套的 Resources 结构体，字段与 uGUI 同名不同型） ──
+var res = new DefaultControls.Resources();
+res.standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+res.background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+res.knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+res.checkmark = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Checkmark.psd");
+res.dropdown = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/DropdownArrow.psd");
+res.inputField = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/InputFieldBackground.psd");
+res.mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd");
+var tmpRes = new TMP_DefaultControls.Resources();
+tmpRes.standard = res.standard;
+tmpRes.background = res.background;
+tmpRes.knob = res.knob;
+tmpRes.checkmark = res.checkmark;
+tmpRes.dropdown = res.dropdown;
+tmpRes.inputField = res.inputField;
+tmpRes.mask = res.mask;
+
+// ── 选项解析 + 校验在创建之前：坏参数绝不留孤儿对象 ──
+var list = new System.Collections.Generic.List<TMP_Dropdown.OptionData>();
+var parts = options.Split(',');
+foreach (var p in parts) {
+    var opt = p.Trim();
+    if (opt != "") list.Add(new TMP_Dropdown.OptionData(opt));
+}
+if (list.Count == 0) {
+    error("create_dropdown: options must not be empty (comma-separated, e.g. \"Easy,Normal,Hard\")");
+    return null;
+}
+var maxIdx = list.Count - 1;
+if (value < 0 || value > maxIdx) {
+    error($"create_dropdown: value index {value} out of range (0..{maxIdx})");
+    return null;
+}
+
+var go = TMP_DefaultControls.CreateDropdown(tmpRes);
+go.transform.SetParent(parent, false);
+go.name = name;
+
+var rt = (RectTransform)go.transform;
+rt.anchoredPosition = new Vector2(pos_x, pos_y);
+rt.sizeDelta = new Vector2(width, height);
+
+var dd = go.GetComponent<TMP_Dropdown>();
+dd.options = list;
+dd.value = value;
+dd.RefreshShownValue();
+
+return go;

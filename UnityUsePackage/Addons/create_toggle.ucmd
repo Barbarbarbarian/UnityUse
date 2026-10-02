@@ -1,0 +1,78 @@
+// @name Create Toggle
+// @description 用 Unity 官方 DefaultControls 创建标准 Toggle（与 GameObject/UI/Toggle 菜单产物一致）：背景框 + 对勾 + 标签，可直接交互。同父同名先拆旧（幂等），EventSystem 缺失时自动补建
+// @category UI Template
+// @param label : string = "Toggle" "标签文本"
+// @param is_on : bool = true "初始勾选状态"
+// @param parent_path : string = "" "父物体路径（如 Canvas/Panel），留空挂到 Canvas 根"
+// @param pos_x : float = 0 "X 位置（相对父中心）"
+// @param pos_y : float = 0 "Y 位置（相对父中心）"
+// @param width : float = 160 "控件宽度"
+// @param height : float = 20 "控件高度"
+// @param name : string = "Toggle" "根物体名称"
+// @returns 创建的 Toggle 根 GameObject
+
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using UnityEditor;
+
+// ── 父物体：Canvas（无则建）→ parent_path（找不到则报错） ──
+var canvas = Object.FindObjectOfType<Canvas>();
+if (canvas == null) {
+    var canvasObj = new GameObject("Canvas");
+    canvas = canvasObj.AddComponent<Canvas>();
+    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+    canvasObj.AddComponent<CanvasScaler>();
+    canvasObj.AddComponent<GraphicRaycaster>();
+}
+var parent = canvas.transform;
+if (parent_path != null && parent_path != "") {
+    var found = GameObject.Find(parent_path);
+    if (found == null) {
+        error($"create_toggle: parent not found: {parent_path} (GameObject.Find cannot see inactive objects)");
+        return null;
+    }
+    parent = found.transform;
+}
+
+// ── 幂等：同父同名先拆旧 ──
+var old = parent.Find(name);
+if (old != null) {
+    if (Application.isPlaying) Destroy(old.gameObject);
+    else DestroyImmediate(old.gameObject);
+}
+
+// ── EventSystem（交互控件必需；缺则建，模块优先 Input System） ──
+if (Object.FindObjectOfType<EventSystem>() == null) {
+    var esGo = new GameObject("EventSystem", typeof(EventSystem));
+    var isModuleType = findType("InputSystemUIInputModule");
+    esGo.AddComponent(isModuleType != null ? isModuleType : typeof(StandaloneInputModule));
+}
+
+// ── 官方默认控件工厂（内置皮肤 Sprite，与菜单创建产物一致） ──
+var res = new DefaultControls.Resources();
+res.standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+res.background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+res.knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+res.checkmark = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Checkmark.psd");
+res.dropdown = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/DropdownArrow.psd");
+res.inputField = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/InputFieldBackground.psd");
+res.mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd");
+
+var go = DefaultControls.CreateToggle(res);
+go.transform.SetParent(parent, false);
+go.name = name;
+
+var rt = (RectTransform)go.transform;
+rt.anchoredPosition = new Vector2(pos_x, pos_y);
+rt.sizeDelta = new Vector2(width, height);
+
+var tgl = go.GetComponent<Toggle>();
+tgl.isOn = is_on;
+var lbl = go.transform.Find("Label");
+if (lbl != null) {
+    var txt = lbl.GetComponent<Text>();
+    if (txt != null) txt.text = label;
+}
+
+return go;

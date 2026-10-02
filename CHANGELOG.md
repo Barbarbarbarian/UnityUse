@@ -99,6 +99,23 @@ it became a derived field), not official release dates.
 
 ### Added
 
+**UI control addons (Unity DefaultControls-based)**
+
+- five new bundled addons that generate Unity's standard interactive controls,
+  pixel-identical to the GameObject/UI menu output by delegating to
+  `UnityEngine.UI.DefaultControls` / `TMPro.TMP_DefaultControls` (both verified
+  callable from the UCMD sandbox): `create_toggle` (label/is_on),
+  `create_slider` (min/max/value/whole_numbers), `create_scroll_view`
+  (content_height), `create_dropdown` (TMP; options CSV + value index, caption
+  refreshed), `create_input_field` (TMP; placeholder/text/char_limit)
+- shared conventions across the five: optional `parent_path` (missing Canvas
+  auto-created; unknown parent → actionable error), `pos_x`/`pos_y`/`width`/
+  `height` overriding the menu-default rect, idempotent same-name teardown under
+  the same parent, and a missing EventSystem auto-created (Input System module
+  preferred, matching input_playground). `create_dropdown` parses and validates
+  options/value BEFORE the factory runs, so bad parameters never leave orphan
+  objects; each addon returns the created control's root GameObject
+
 **Input Recorder panel: Replay section**
 
 - the panel can now replay recorded scripts in place (no CLI round-trip): file popup

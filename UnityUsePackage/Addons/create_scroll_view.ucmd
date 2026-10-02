@@ -1,0 +1,68 @@
+// @name Create Scroll View
+// @description 用 Unity 官方 DefaultControls 创建标准 Scroll View（与 GameObject/UI/Scroll View 菜单产物一致）：遮罩视口 + Content + 横纵滚动条，可直接滚动。同父同名先拆旧（幂等）
+// @category UI Template
+// @param content_height : float = 300 "Content 内容高度（大于视口时出现纵向滚动条）"
+// @param parent_path : string = "" "父物体路径（如 Canvas/Panel），留空挂到 Canvas 根"
+// @param pos_x : float = 0 "X 位置（相对父中心）"
+// @param pos_y : float = 0 "Y 位置（相对父中心）"
+// @param width : float = 200 "控件宽度"
+// @param height : float = 200 "控件高度"
+// @param name : string = "Scroll View" "根物体名称"
+// @returns 创建的 Scroll View 根 GameObject
+
+using UnityEngine;
+using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using UnityEditor;
+
+// ── 父物体：Canvas（无则建）→ parent_path（找不到则报错） ──
+var canvas = Object.FindObjectOfType<Canvas>();
+if (canvas == null) {
+    var canvasObj = new GameObject("Canvas");
+    canvas = canvasObj.AddComponent<Canvas>();
+    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+    canvasObj.AddComponent<CanvasScaler>();
+    canvasObj.AddComponent<GraphicRaycaster>();
+}
+var parent = canvas.transform;
+if (parent_path != null && parent_path != "") {
+    var found = GameObject.Find(parent_path);
+    if (found == null) {
+        error($"create_scroll_view: parent not found: {parent_path} (GameObject.Find cannot see inactive objects)");
+        return null;
+    }
+    parent = found.transform;
+}
+
+// ── 幂等：同父同名先拆旧 ──
+var old = parent.Find(name);
+if (old != null) {
+    if (Application.isPlaying) Destroy(old.gameObject);
+    else DestroyImmediate(old.gameObject);
+}
+
+// ── 官方默认控件工厂（内置皮肤 Sprite，与菜单创建产物一致） ──
+var res = new DefaultControls.Resources();
+res.standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd");
+res.background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd");
+res.knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
+res.checkmark = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Checkmark.psd");
+res.dropdown = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/DropdownArrow.psd");
+res.inputField = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/InputFieldBackground.psd");
+res.mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd");
+
+var go = DefaultControls.CreateScrollView(res);
+go.transform.SetParent(parent, false);
+go.name = name;
+
+var rt = (RectTransform)go.transform;
+rt.anchoredPosition = new Vector2(pos_x, pos_y);
+rt.sizeDelta = new Vector2(width, height);
+
+// Content 高度：超出视口高度才有纵向滚动量（宽度由 stretch 驱动，保持 0）
+var content = go.transform.Find("Viewport/Content") as RectTransform;
+if (content != null && content_height > 0) {
+    content.sizeDelta = new Vector2(content.sizeDelta.x, content_height);
+}
+
+return go;
