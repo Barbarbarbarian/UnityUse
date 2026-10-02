@@ -10,8 +10,9 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class ScriptTools : StatelessToolBase
 {
-    [McpServerTool, Description("列出工程内所有可用的 UCMD 插件（递归扫描工程根目录，覆盖 Assets/、Packages/ 及自定义目录；自动排除 Temp/、Library/ 等非 addon 目录和测试脚本）。参数 query 为按名称/描述/分类模糊过滤的关键字（可选，不区分大小写）。返回 JSON：{ count, addons: [{ path, name, description, category, parameters }] }。")]
-    public async Task<string> ListAddons(string? query = null)
+    [McpServerTool(Title = "List UCMD Addons", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("列出工程内所有可用的 UCMD 插件（递归扫描工程根目录，覆盖 Assets/、Packages/ 及自定义目录；自动排除 Temp/、Library/ 等非 addon 目录和测试脚本）。返回 JSON：{ count, addons: [{ path, name, description, category, parameters }] }。")]
+    public async Task<string> ListAddons([Description("按名称/描述/分类模糊过滤的关键字（可选，不区分大小写）")] string? query = null)
     {
         Logger.Debug($"ListAddons called, query={query}");
 
@@ -22,19 +23,15 @@ public class ScriptTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description(@"执行高度兼容 C# 语法的脚本操作 Unity 场景。
-
-参数:
-- script_path: 脚本文件路径（必需，支持相对路径）
-- context_object_path: 上下文物体路径（可选，如 'Main Camera' 或 'Parent/Child'，不带前导斜杠）
-- args: 参数字典（可选，在脚本开头注入变量）
-- delete_on_success: 执行成功后是否删除脚本文件（可选，默认 false，用于临时脚本）
+    [McpServerTool(Title = "Execute UCMD Script", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = true),
+     Description(@"执行高度兼容 C# 语法的脚本操作 Unity 场景。
 
 脚本路径支持:
-- 绝对路径: C:/Projects/MyProject/Scripts/test.ucmd
-- 相对于项目根目录: Scripts/test.ucmd
+- 相对于项目根目录: Scripts/test.ucmd（推荐）
 - 相对于 Assets 目录: Scripts/test.cs
+- 工程根内的绝对路径: C:/Projects/MyProject/Temp/test.ucmd
 - 自动添加后缀: test → test.ucmd
+- 沙箱限制: 解析结果必须位于工程根内，工程外路径与 ../ 越界会被拒绝——需要执行工程外脚本时先复制进 Temp/ 再用相对路径
 
 临时脚本工作流:
 1. 创建临时脚本文件（如 Temp/xxx.ucmd）
@@ -69,7 +66,11 @@ public class ScriptTools : StatelessToolBase
 - result.output: 脚本内 log()/print() 的输出行（数组）
 - result.unity_console_errors: 脚本执行期间 Unity Console 产生的 Error/Exception（数组）。典型场景：PrefabUtility.SaveAsPrefabAsset 保存含 missing script 的 prefab 时 Unity 打 LogError 但不抛异常——success=true 但此字段非空，表示 Unity 拒绝了操作。务必检查此字段以确认操作真正落盘
 - error: 错误信息（失败时）")]
-    public async Task<string> ExecuteScript(string scriptPath, string? contextObjectPath = null, Dictionary<string, object>? args = null, bool deleteOnSuccess = false)
+    public async Task<string> ExecuteScript(
+        [Description("脚本文件路径（必需；支持项目根相对/Assets 相对/工程内绝对路径，自动补 .ucmd 后缀，必须在工程根内）")] string scriptPath,
+        [Description("上下文物体路径（可选，如 'Main Camera' 或 'Parent/Child'，不带前导斜杠）")] string? contextObjectPath = null,
+        [Description("参数字典（可选），在脚本开头注入为 var 声明；键必须由脚本顶部 @param 元数据声明（如 '// @param name : string'），未声明键会被拒绝（防注入）；字符串值自动全量转义，数值区域无关格式")] Dictionary<string, object>? args = null,
+        [Description("执行成功后删除脚本文件（默认 false，用于临时脚本；仅限工程内 *.ucmd）")] bool deleteOnSuccess = false)
     {
         Logger.Debug($"ExecuteScript: scriptPath={scriptPath}, deleteOnSuccess={deleteOnSuccess}");
 
@@ -97,7 +98,8 @@ public class ScriptTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("强制刷新 Unity 资产数据库，触发脚本编译。异步触发，立即返回。响应中的 timestamp（ISO 8601）早于实际刷新时刻，agent 在等待编译完成后可将其作为 get_logs 的 since 参数，精确切分本次刷新后的编译报错日志。")]
+    [McpServerTool(Title = "Refresh Assets", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("强制刷新 Unity 资产数据库，触发脚本编译。异步触发，立即返回。响应中的 timestamp（ISO 8601）早于实际刷新时刻，agent 在等待编译完成后可将其作为 get_logs 的 since 参数，精确切分本次刷新后的编译报错日志。")]
     public async Task<string> RefreshAssets()
     {
         Logger.Debug("RefreshAssets called");

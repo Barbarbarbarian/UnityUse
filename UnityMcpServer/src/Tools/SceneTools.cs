@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Text.Json;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 using UnityUse.Core.Models;
 using UnityUse.Core.Services;
@@ -9,8 +10,16 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class SceneTools : StatelessToolBase
 {
-    [McpServerTool, Description("列举场景层级。参数 path 为场景路径（默认为根目录），instance_id 为 Unity InstanceId（通过 ID 直接定位物体，优先级高于 path），depth 为递归深度（默认 1），include_inactive 为是否包含非活动物体（默认 true）。asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'），指定后加载 Prefab 并列举其子物体层级。优先级：asset_path > instance_id > path。scripts_only 为是否只显示含 MonoBehaviour 脚本的物体（默认 false），启用后组件列表只含脚本并附带 enabled 状态。include_prefab_info 为是否为每个节点填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，Runtime Player 忽略，默认 false）。路径格式如 'Parent/Child'，不带前导斜杠；支持 scene: 限定地址（'scene:<场景名>/<路径>' 限定单场景解析，保留名 'scene:DontDestroyOnLoad' 不带子路径时列出该场景根——播放态常驻对象如 Enviro 等管理器都在其中）。返回结果中每个物体会自带 instance_id 与 scene 字段，可用于后续 get_object/find_references 精确引用。")]
-    public async Task<string> ListHierarchy(string? path = null, int? instanceId = null, int depth = 1, bool includeInactive = true, string? assetPath = null, bool scriptsOnly = false, bool includePrefabInfo = false)
+    [McpServerTool(Title = "List Scene Hierarchy", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("列举场景层级。返回结果中每个物体会自带 instance_id 与 scene 字段，可用于后续 get_object/find_references 精确引用。")]
+    public async Task<string> ListHierarchy(
+        [Description("场景路径，如 'Parent/Child'（不带前导斜杠）。支持 scene: 限定地址（'scene:<场景名>/<路径>' 限定单场景解析；保留名 'scene:DontDestroyOnLoad' 不带子路径时列出该场景根——播放态常驻对象如 Enviro 等管理器都在其中）。默认根目录")] string? path = null,
+        [Description("Unity InstanceId，通过 ID 直接定位物体，优先级高于 path")] int? instanceId = null,
+        [Description("递归深度（默认 1）")] int depth = 1,
+        [Description("是否包含非活动物体（默认 true）")] bool includeInactive = true,
+        [Description("Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'），指定后加载 Prefab 并列举其子物体层级。优先级：asset_path > instance_id > path")] string? assetPath = null,
+        [Description("只显示含 MonoBehaviour 脚本的物体；组件列表只含脚本并附带 enabled 状态（默认 false）")] bool scriptsOnly = false,
+        [Description("为每个节点填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root；仅 Editor 含 Play Mode 支持，Runtime Player 忽略；默认 false）")] bool includePrefabInfo = false)
     {
         Logger.Debug($"ListHierarchy called, path={path}, instanceId={instanceId}, depth={depth}, includeInactive={includeInactive}, assetPath={assetPath}, scriptsOnly={scriptsOnly}, includePrefabInfo={includePrefabInfo}");
 
@@ -37,8 +46,15 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("获取 GameObject 的详细信息。参数 scene_path 为场景物体路径（如 'Main Camera'；支持 scene: 限定地址，如 'scene:DontDestroyOnLoad/Enviro 3' 寻址播放态常驻对象），instance_id 为 Unity InstanceId，asset_path 为 Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。优先级：asset_path > instance_id > scene_path。include_prefab_info 为是否填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root，仅 Editor 含 Play Mode 支持，默认 false）。include_prefab_overrides 为是否展开 prefab override 详情与摘要计数（added/removed components、added gameobjects、object overrides 列表，依赖 include_prefab_info=true，仅 Editor，默认 false）。children 为是否附带子物体导航摘要 children_summary（total/truncated/items：一页子物体 stub，含 id/name/active/childCount/components，items 上限 100，超限 truncated=true 且回传真实 total；默认 false，此时仅 childCount + children_truncated）。")]
-    public async Task<string> GetObject(string? scenePath = null, int? instanceId = null, string? assetPath = null, bool includePrefabInfo = false, bool includePrefabOverrides = false, bool children = false)
+    [McpServerTool(Title = "Get GameObject Details", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("获取 GameObject 的详细信息。")]
+    public async Task<string> GetObject(
+        [Description("场景物体路径（如 'Main Camera'；支持 scene: 限定地址，如 'scene:DontDestroyOnLoad/Enviro 3' 寻址播放态常驻对象）")] string? scenePath = null,
+        [Description("Unity InstanceId")] int? instanceId = null,
+        [Description("Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。优先级：asset_path > instance_id > scene_path")] string? assetPath = null,
+        [Description("填充 prefab 实例信息（is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root；仅 Editor 含 Play Mode 支持；默认 false）")] bool includePrefabInfo = false,
+        [Description("展开 prefab override 详情与摘要计数（added/removed components、added gameobjects、object overrides 列表；依赖 include_prefab_info=true，仅 Editor；默认 false）")] bool includePrefabOverrides = false,
+        [Description("附带子物体导航摘要 children_summary（total/truncated/items 一页 stub：id/name/active/childCount/components，items 上限 100，超限 truncated=true 且回传真实 total；默认 false 时仅 childCount + children_truncated）")] bool children = false)
     {
         Logger.Debug($"GetObject called, scenePath={scenePath}, instanceId={instanceId}, assetPath={assetPath}, includePrefabInfo={includePrefabInfo}, includePrefabOverrides={includePrefabOverrides}, children={children}");
 
@@ -69,8 +85,16 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("搜索场景物体（范围含所有已加载场景与 DontDestroyOnLoad 场景，播放态常驻对象如各类管理器可直接搜到；结果的 path 字段对 DDOL 对象为 'scene:DontDestroyOnLoad/...' 限定形式，可直接回查）。参数 query 为名称搜索关键词（支持子串匹配或正则），use_regex 为是否使用正则表达式匹配名称（默认 false），type 为组件类型名称过滤（如 'Rigidbody', 'Camera'），include_inactive 为是否包含非活动物体（默认 true），max_results 为最大结果数（默认 100），path 为搜索根节点路径（可选，支持 scene: 限定地址），instance_id 为搜索根节点 InstanceId（可选，优先于 path）。至少需要 query 或 type 其中之一。")]
-    public async Task<string> FindObjects(string? query = null, bool useRegex = false, string? type = null, bool includeInactive = true, int maxResults = 100, string? path = null, int? instanceId = null)
+    [McpServerTool(Title = "Find Scene Objects", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("搜索场景物体（范围含所有已加载场景与 DontDestroyOnLoad 场景，播放态常驻对象如各类管理器可直接搜到）。结果 path 对 DDOL 对象为 'scene:DontDestroyOnLoad/...' 限定形式，可直接回查。")]
+    public async Task<string> FindObjects(
+        [Description("名称搜索关键词（支持子串匹配或正则；与 type 至少提供一个）")] string? query = null,
+        [Description("query 使用正则表达式匹配名称（默认 false）")] bool useRegex = false,
+        [Description("组件类型名称过滤（如 'Rigidbody'、'Camera'）")] string? type = null,
+        [Description("包含非活动物体（默认 true）")] bool includeInactive = true,
+        [Description("最大结果数（默认 100）")] int maxResults = 100,
+        [Description("搜索根节点路径（可选，支持 scene: 限定地址）")] string? path = null,
+        [Description("搜索根节点 InstanceId（可选，优先于 path）")] int? instanceId = null)
     {
         Logger.Debug($"FindObjects called, query={query}, useRegex={useRegex}, type={type}, includeInactive={includeInactive}, maxResults={maxResults}, path={path}, instanceId={instanceId}");
 
@@ -103,8 +127,12 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("查找引用了指定 GameObject 的所有场景物体（搜索范围含所有已加载场景与 DontDestroyOnLoad 场景）。传入 GameObject 时自动匹配该 GO 及其上所有 Component。参数 target_path 为目标物体路径，target_instance_id 为目标 InstanceId（优先于 target_path），max_results 为最大结果数（默认 50）。")]
-    public async Task<string> FindReferences(string? targetPath = null, int? targetInstanceId = null, int maxResults = 50)
+    [McpServerTool(Title = "Find GameObject References", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("查找引用了指定 GameObject 的所有场景物体（搜索范围含所有已加载场景与 DontDestroyOnLoad 场景）。传入 GameObject 时自动匹配该 GO 及其上所有 Component。")]
+    public async Task<string> FindReferences(
+        [Description("目标物体路径")] string? targetPath = null,
+        [Description("目标 InstanceId（优先于 target_path）")] int? targetInstanceId = null,
+        [Description("最大结果数（默认 50）")] int maxResults = 50)
     {
         Logger.Debug($"FindReferences called, targetPath={targetPath}, targetInstanceId={targetInstanceId}, maxResults={maxResults}");
 
@@ -132,8 +160,14 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("获取 Unity Console 日志。参数 count 为返回的最大日志数量（默认 50），level 为日志级别过滤（all/error/warning/log，默认 all），filter 为正则表达式过滤（匹配消息内容，包含），exclude 为正则表达式排除（匹配则不返回，用于消除 'There are 2 audio listeners' 这类每帧重复的噪声日志，避免真错误被挤出环形缓冲区），since 为 ISO 8601 时间戳（如 2026-01-01T12:00:00.1234567+08:00），只返回该时刻之后的日志——refresh_assets/run_tests/scan_test 等异步命令响应里的 timestamp 可直接用作 since，精确切分本次操作之后的日志；时间戳格式非法会返回错误而不是静默忽略。")]
-    public async Task<string> GetLogs(int count = 50, string level = "all", string? filter = null, string? exclude = null, string? since = null)
+    [McpServerTool(Title = "Get Console Logs", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("获取 Unity Console 日志。since + filter 轮询是异步命令（refresh_assets/run_tests/scan_test）获取结果的标准方式：用响应里的 timestamp 作 since，再 filter marker 关键字。")]
+    public async Task<string> GetLogs(
+        [Description("返回的最大日志数量（默认 50）")] int count = 50,
+        [Description("日志级别过滤（默认 all）")] LogLevelFilter level = LogLevelFilter.All,
+        [Description("正则表达式过滤（匹配消息内容，包含）")] string? filter = null,
+        [Description("正则表达式排除（匹配则不返回），用于消除 'There are 2 audio listeners' 这类每帧重复的噪声日志，避免真错误被挤出环形缓冲区")] string? exclude = null,
+        [Description("ISO 8601 时间戳（如 2026-01-01T12:00:00.1234567+08:00），只返回该时刻之后的日志——refresh_assets/run_tests/scan_test 等异步命令响应里的 timestamp 可直接使用；时间戳格式非法会返回错误而不是静默忽略")] string? since = null)
     {
         Logger.Debug($"GetLogs called, count={count}, level={level}, filter={filter}, exclude={exclude}, since={since}");
 
@@ -142,7 +176,7 @@ public class SceneTools : StatelessToolBase
             var parameters = new GetLogsParameters
             {
                 Count = count,
-                Level = level,
+                Level = level.ToString().ToLowerInvariant(),
                 Filter = filter,
                 Exclude = exclude,
                 Since = since
@@ -158,26 +192,27 @@ public class SceneTools : StatelessToolBase
         });
     }
 
-    [McpServerTool, Description("捕捉视图截图。参数 view 指定截图视图（scene 或 game，默认 scene）。target_path/target_instance_id 为目标物体（可选，仅 scene 视图有效）。output_path 为保存路径（可选，默认项目 Temp 目录）。分辨率为视图当前大小。game 视图截图包含 UI，但在帧末异步写盘：命令返回后文件可能尚未生成，需稍候再读取。**grounding 标注**（仅 game 视图）：grid=间距像素（如 100）绘制带坐标标签的网格 + 左下角 (0,0) 原点标记——图像自身携带坐标系（底部左下原点），据此可直接读出屏幕坐标；atX+atY 在指定坐标画十字线（校验环：预测坐标→目视确认）。响应含 screen_size（截图时分辨率上下文）。坐标约定与 click_ui/输入脚本一致：屏幕像素，左下原点。")]
-    public async Task<string> CaptureScreenshot(
-        string? targetPath = null,
-        int? targetInstanceId = null,
-        string? outputPath = null,
-        string view = "scene",
-        int? grid = null,
-        float? atX = null,
-        float? atY = null)
+    [McpServerTool(Title = "Capture Screenshot", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("捕捉视图截图。图像以 MCP image content 内联返回（vision 客户端直接渲染，省一次读盘）；文件路径与 screen_size（截图时分辨率上下文）在文本 JSON 中。分辨率=视图当前大小。game 视图截图包含 UI，但在帧末异步写盘：命令返回时文件可能尚未生成（此时仅返回路径，稍候读盘）。坐标约定与 click_ui/输入脚本一致：屏幕像素，左下原点。")]
+    public async Task<CallToolResult> CaptureScreenshot(
+        [Description("目标物体路径（可选，仅 scene 视图有效）")] string? targetPath = null,
+        [Description("目标 InstanceId（可选，仅 scene 视图有效）")] int? targetInstanceId = null,
+        [Description("保存路径（可选，默认项目 Temp 目录）")] string? outputPath = null,
+        [Description("截图视图：scene（场景视图，默认）或 game（Game 视图，含 UI）")] ScreenshotView view = ScreenshotView.Scene,
+        [Description("grounding 网格间距像素（如 100），仅 game 视图：绘制带坐标标签的网格 + 左下角 (0,0) 原点标记——图像自身携带坐标系，据此可直接读出屏幕坐标")] int? grid = null,
+        [Description("在指定坐标画十字线的 x（屏幕像素，左下原点；校验环：预测坐标→目视确认），仅 game 视图")] float? atX = null,
+        [Description("十字线的 y（同 atX），仅 game 视图")] float? atY = null)
     {
         Logger.Debug($"CaptureScreenshot called, targetPath={targetPath}, targetInstanceId={targetInstanceId}, outputPath={outputPath}, view={view}, grid={grid}, atX={atX}, atY={atY}");
 
-        return await ExecuteAsync(async connection =>
+        var json = await ExecuteAsync(async connection =>
         {
             var parameters = new ScreenshotParameters
             {
                 TargetPath = targetPath,
                 TargetInstanceId = targetInstanceId,
                 OutputPath = outputPath,
-                View = view,
+                View = view.ToString().ToLowerInvariant(),
                 Grid = grid,
                 AtX = atX,
                 AtY = atY
@@ -191,5 +226,26 @@ public class SceneTools : StatelessToolBase
 
             return response;
         });
+
+        // 图像内联：成功响应携带 file_path 且文件已落盘时追加 image content 块。
+        // game 视图帧末异步写盘——文件不存在时跳过（文本里的路径 + 稍候读盘语义已在描述中约定）
+        var content = new List<ContentBlock> { new TextContentBlock { Text = json } };
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("result", out var r) &&
+                r.TryGetProperty("file_path", out var fp) &&
+                fp.GetString() is { Length: > 0 } filePath &&
+                File.Exists(filePath))
+            {
+                content.Add(ImageContentBlock.FromBytes(File.ReadAllBytes(filePath), "image/png"));
+            }
+        }
+        catch
+        {
+            // 路径解析/读盘失败不掩盖截图结果本身，文本内容已足够
+        }
+
+        return new CallToolResult { Content = content };
     }
 }

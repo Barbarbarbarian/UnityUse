@@ -7,11 +7,16 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class DocsTools
 {
-    [McpServerTool, Description("获取 UnityUse MCP 的工作流程指南。**重要：在开始工作前先调用此工具了解使用流程**。当你不知道如何开始使用这个 MCP 时，调用此工具获取详细的使用流程说明。")]
+    [McpServerTool(Title = "Workflow Guide", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("获取 UnityUse MCP 的工作流程指南。**重要：在开始工作前先调用此工具了解使用流程**。当你不知道如何开始使用这个 MCP 时，调用此工具获取详细的使用流程说明。")]
     public string Workflow()
     {
         var workflow = @"
 # UnityUse MCP 工作流程指南
+
+## 工具分级
+
+debug 档工具（click_ui、fill_input_field）默认未注册；需要 UI 交互调试时，让用户在 MCP server 配置里设环境变量 UNITYUSE_MCP_DEBUG=1（全开）或 UNITYUSE_MCP_DEBUG=click_ui,fill_input_field（按名开），重启会话生效。
 
 ## 快速开始
 
@@ -297,9 +302,11 @@ pair(pipe_name: ""unity_use_newprojectname"")
         return workflow.Trim();
     }
 
-    [McpServerTool, Description("获取 UCMD 脚本语言参考。**首次编写脚本前建议调用（无参数返回语法速览，含与 C# 的关键差异）**。涵盖变量声明、控制流、类型系统、内置函数、安全限制、插件编写。可选 section: basic、types、control、builtin、safety、addon。")]
-    public string ScriptRef(string? section = null)
+    [McpServerTool(Title = "UCMD Language Reference", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("获取 UCMD 脚本语言参考。**首次编写脚本前建议调用（无参数返回语法速览，含与 C# 的关键差异）**。涵盖变量声明、控制流、类型系统、内置函数、安全限制、插件编写。")]
+    public string ScriptRef([Description("章节选择：basic（基础语法）/ types（类型系统）/ control（控制流）/ builtin（内置函数）/ safety（安全限制）/ addon（Addon 格式）。默认 null 返回速览")] ScriptRefSection? section = null)
     {
+        var sectionKey = section?.ToString().ToLowerInvariant();
         var sections = new Dictionary<string, string>
         {
             ["basic"] = GetBasicSyntaxSection(),
@@ -310,7 +317,7 @@ pair(pipe_name: ""unity_use_newprojectname"")
             ["addon"] = GetAddonSection()
         };
 
-        if (!string.IsNullOrEmpty(section) && sections.TryGetValue(section.ToLowerInvariant(), out var specificSection))
+        if (!string.IsNullOrEmpty(sectionKey) && sections.TryGetValue(sectionKey, out var specificSection))
         {
             return specificSection;
         }
@@ -404,9 +411,11 @@ Lambda、switch、lock、async/await、类定义。LINQ 仅支持无参方法（
 ";
     }
 
-    [McpServerTool, Description("获取 UIS 输入脚本语言参考。**首次编写输入脚本前调用（无参数返回完整速览——UIS 是刻意保持微小的语言，速览即全部语法）**。可选 section: verbs、targeting、timing、waits、errors、backends、examples。")]
-    public string UisRef(string? section = null)
+    [McpServerTool(Title = "UIS Language Reference", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("获取 UIS 输入脚本语言参考。**首次编写输入脚本前调用（无参数返回完整速览——UIS 是刻意保持微小的语言，速览即全部语法）**。")]
+    public string UisRef([Description("章节选择：verbs（动词）/ targeting（目标定位）/ timing（时间）/ waits（等待）/ errors（错误处理）/ backends（后端）/ examples（示例）。默认 null 返回完整速览")] UisRefSection? section = null)
     {
+        var sectionKey = section?.ToString().ToLowerInvariant();
         var sections = new Dictionary<string, string>
         {
             ["verbs"] = GetUisVerbsSection(),
@@ -418,7 +427,7 @@ Lambda、switch、lock、async/await、类定义。LINQ 仅支持无参方法（
             ["examples"] = GetUisExamplesSection()
         };
 
-        if (!string.IsNullOrEmpty(section) && sections.TryGetValue(section.ToLowerInvariant(), out var specific))
+        if (!string.IsNullOrEmpty(sectionKey) && sections.TryGetValue(sectionKey, out var specific))
         {
             return specific;
         }

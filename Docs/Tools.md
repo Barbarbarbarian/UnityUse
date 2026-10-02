@@ -10,6 +10,7 @@
 ---
 
 ## 目录
+- [工具分级与注解](#工具分级与注解)
 - [连接管理](#连接管理)
   - [scan](#scan)
   - [pair](#pair)
@@ -48,6 +49,32 @@
 - [帮助文档](#帮助文档)
   - [workflow](#workflow)
   - [script_ref](#script_ref)
+
+---
+
+## 工具分级与注解
+
+### 工具分级（debug 档默认关闭）
+
+为压缩 agent 的工具列表上下文，`click_ui` 与 `fill_input_field` 默认**不注册**；其余 22 个工具始终可用。需要 UI 交互调试时，在 MCP server 配置里设环境变量后重启会话：
+
+| 环境变量 | 效果 |
+|---|---|
+| 不设置 | 仅默认集（22 个工具） |
+| `UNITYUSE_MCP_DEBUG=1`（或 `true`/`all`） | 全部 24 个工具 |
+| `UNITYUSE_MCP_DEBUG=click_ui,fill_input_field` | 按名启用 |
+
+### 工具注解
+
+所有工具通过 MCP 注解标注行为特征，供宿主自动放行/展示：读类工具（scan/层级查询/get_logs/script_ref 等）标注 `readOnlyHint=true, idempotentHint=true`，写类工具（execute_script/play_mode/click_ui 等）标注 `destructiveHint=true`。工具另有 `title` 供宿主 UI 展示。
+
+### 参数级描述与枚举
+
+参数说明已下沉到 JSON schema 的 `properties[].description`（参数级 `[Description]`），枚举型参数（`level`/`action`/`view`/`section`/`backend` 等）在 schema 中暴露枚举值——传错值在客户端即被校验拒绝，不再消耗一次 Unity 往返。枚举绑定大小写不敏感（`error` 与 `Error` 均可）。
+
+### capture_screenshot 内联图像
+
+截图工具返回 MCP 内容块：文本块（JSON 结果，含 `file_path`/`screen_size`）+ 图像块（PNG base64，vision 客户端直接渲染，省一次文件读取）。文件尚未落盘时（game 视图帧末异步写盘）仅返回文本。
 
 ---
 

@@ -10,6 +10,36 @@ it became a derived field), not official release dates.
 
 ## [0.2.0] - UNRELEASED (version line since 2026-07-22)
 
+### Added
+
+**MCP server — tool annotations, tiering, schema-rich params, inline screenshot images**
+
+- all 24 tools now carry MCP annotations for host auto-approval/display: read tools
+  (scan/hierarchy/object/find/logs/addons/script_ref/workflow/scan_test/status/
+  profiler) marked `readOnlyHint=true, idempotentHint=true`; mutators
+  (execute_script/play_mode/click_ui/run_input_script) marked `destructiveHint=true`;
+  every tool has a `title`
+- tool tiering: `click_ui` and `fill_input_field` are no longer registered by
+  default (2 fewer tools in every agent's tool list). `UNITYUSE_MCP_DEBUG=1`
+  enables them all; `UNITYUSE_MCP_DEBUG=click_ui,fill_input_field` enables by
+  name; unset keeps the default 22. Registration switched from
+  `WithToolsFromAssembly` to discovery + name filter (Program.cs)
+- parameter documentation moved from the mega tool descriptions into per-parameter
+  `[Description]` attributes → surfaces in the JSON schema
+  (`properties[].description`); tool descriptions keep semantics/workflow only
+- closed-set string parameters converted to enums (schema exposes the value set,
+  client-side validation rejects typos before a Unity round-trip; binding is
+  case-insensitive): `level` (get_logs), `action` (play_mode/record_input),
+  `view` (capture_screenshot), `section` (script_ref/uis_ref), `test_mode`
+  (scan_test/run_tests), `backend` (run_input_script), `button` (click_ui).
+  Wire payloads to Unity stay lowercase strings — Unity-side parsing unchanged
+- `capture_screenshot` now returns MCP content blocks: text (the JSON result,
+  unchanged contract) + inline PNG image block when the file exists — vision
+  clients render immediately, saving a file-read roundtrip
+- verified via stdio probe: default list 22 tools, annotations on the wire,
+  enum schemas, lowercase binding (`script_ref(section:"safety")`), env opt-in
+  (24 with UNITYUSE_MCP_DEBUG=1)
+
 ### Fixed
 
 **Security — UCMD sandbox member-level blocklist + @param injection + script path sandbox (2026-10 audit round 2, part 3)**

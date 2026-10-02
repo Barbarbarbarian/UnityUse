@@ -10,8 +10,9 @@ namespace UnityUse.Mcp.Server.Tools;
 [McpServerToolType]
 public class ConnectionTools : StatelessToolBase
 {
-    [McpServerTool, Description("扫描可用的 Unity 编辑器连接。返回所有正在运行的 Unity 编辑器的命名管道列表。可选参数 query 用于过滤项目名称。")]
-    public string Scan(string? query = null)
+    [McpServerTool(Title = "Scan Unity Editors", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("扫描可用的 Unity 编辑器连接。返回所有正在运行的 Unity 编辑器的命名管道列表（含远程 Player 的 TCP 端点，remote 时附带 host/port）。")]
+    public string Scan([Description("按项目名称过滤的关键字（可选，子串匹配）")] string? query = null)
     {
         Logger.Debug($"Scan called, query={query}");
 
@@ -46,8 +47,9 @@ public class ConnectionTools : StatelessToolBase
         }
     }
 
-    [McpServerTool, Description("配对 Unity 编辑器。参数 pipe_name 是命名管道名称（可选）。如果不提供则自动扫描：仅当发现一个可用连接时自动配对，否则报错。配对后无需再次调用，其他工具会自动连接。")]
-    public async Task<string> Pair(string? pipeName = null)
+    [McpServerTool(Title = "Pair Unity Editor", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("配对 Unity 编辑器。配对成功返回项目名、Unity 版本、渲染管线、当前场景、播放状态与 package 导入形态（junction 信息）。配对后无需再次调用，其他工具会自动连接。")]
+    public async Task<string> Pair([Description("命名管道名称（如 'unity_use_myproject'）；远程 Player 为 'host:port'。省略时自动扫描：仅当发现一个可用连接时自动配对，多个实例时报错并列出名单")] string? pipeName = null)
     {
         Logger.Debug($"Pair called, pipeName={pipeName}");
 
