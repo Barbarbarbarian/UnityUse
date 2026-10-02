@@ -33,6 +33,9 @@ namespace UnityUse.InputScript.Editor
         private const string FlushFileName = "UisRecorder_partial.uis";
         private const double FlushIntervalSec = 1.0;
 
+        // 面板 "Enter Play Mode & Replay" 组合宏的延迟回放意图（与 PendingPlayStartKey 同款模式）
+        public const string PendingReplayKey = "UnityUse.InputRecorder.PendingReplayPath";
+
         private static bool _wePaused;
         private static string? _pendingIntentId;
         private static bool _recorderWasActive;
@@ -109,8 +112,16 @@ namespace UnityUse.InputScript.Editor
                     if (SessionState.GetBool(PendingPlayStartKey, false))
                     {
                         SessionState.EraseBool(PendingPlayStartKey);
+                        SessionState.EraseString(PendingReplayKey);   // 录制/回放意图互斥：别录进合成输入
                         var err = UisRecorder.Instance.Start(UisRecorderSettings.ToGeneralization());
                         if (err != null) Debug.LogWarning($"[Recorder] {err}");
+                    }
+                    else if (ConsumePendingReplay() is { } replayPath)
+                    {
+                        // 面板组合宏：进 Play 后自动提交回放（失败 loudly——面板此刻可能已合上）
+                        var result = InputScriptCommands.ReplayScript(replayPath, pauseOnFinish: false);
+                        if (result is { success: false })
+                            Debug.LogWarning($"[Replay] {result.error}");
                     }
                 }
                 else if (change == PlayModeStateChange.ExitingPlayMode)
@@ -133,10 +144,11 @@ namespace UnityUse.InputScript.Editor
                 }
                 else if (change == PlayModeStateChange.EnteredEditMode)
                 {
-                    // Play & Record 的延迟启动意图：进 Play 失败（编译错误挡下/取消进入）
-                    // 时键会残留，之后任意一次成功进 Play 会意外自动开录——回到编辑态即清。
+                    // Play & Record / Play & Replay 的延迟意图：进 Play 失败（编译错误挡下/取消
+                    // 进入）时键会残留——之后任意一次成功进 Play 会意外自动触发。回到编辑态即清。
                     // 正常路径的键已在 EnteredPlayMode 消费，此处只清残留（幂等）。
                     SessionState.EraseBool(PendingPlayStartKey);
+                    SessionState.EraseString(PendingReplayKey);
                 }
             };
 
@@ -175,6 +187,19 @@ namespace UnityUse.InputScript.Editor
         }
 
         // ── PAQ 执行器（P1-A 修复后的 keepPending 契约） ──
+
+        /// <summary>
+        /// 取出并清除 "Enter Play Mode &amp; Replay" 的待回放路径（SessionState 意图，
+        /// 无则返回 null）。测试直调验证状态机；EnteredPlayMode 消费。
+        /// </summary>
+        public static string? ConsumePendingReplay()
+        {
+            var path = SessionState.GetString(PendingReplayKey, "");
+            if (string.IsNullOrEmpty(path)) return null;
+            SessionState.EraseString(PendingReplayKey);
+            return path;
+        }
+
 
         /// <summary>
         /// PAQ 执行器契约：脚本运行中 = keepPending（意图留队镜像进 SessionState，

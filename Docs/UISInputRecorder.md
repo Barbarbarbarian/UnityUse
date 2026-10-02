@@ -28,8 +28,20 @@
 - **Stop Recording & Save**：原子保存并结束录制。
 - **Discard**：结束且不保存。
 - **Output**：输出路径预览，默认 `<project>/InputRecordings/recorded_<timestamp>.uis`，目录可在 Settings 修改。
+- **Replay**：就地回放测试（见下节）。
 - **Live feed**：实时动作流，每归纳出一个动作追加一行（如 `scroll "UISPlaygroundUI/MainPanel/Scroll View/Viewport" -4`）。
 - **Settings 折叠区**：归纳口味与输出行为（见下表）；**Customize Hotkey…** 跳转 Shortcuts 窗口改键。
+
+## Replay（面板内回放测试）
+
+录制完不用切 CLI——面板 **Replay** 区直接验证产物：
+
+- **文件选择**：下拉列出输出目录的全部 `.uis`（新→旧），当前选择置顶；**Browse…** 可选任意路径，**Open** 用系统默认程序打开脚本。
+- **Replay**：立即提交回放（编辑态或播放态均可；与 CLI `input_script` 同一条命令路径——解析错误一次性全报、后端 auto 选择、模块兼容守卫告警都在面板里呈现）。
+- **Enter Play Mode & Replay**：组合宏（与 Play & Record 同款）——先进 Play，进入后自动提交回放；意图经 SessionState 跨域重载存活，不要求面板保持打开。
+- **运行态**：`▶ RUNNING line N/M · 秒数 · events · backend` 实时刷新；终态显示 completed/failed 与失败行明细；运行中可 **Abort**。
+
+**录制与回放互斥**（双向）：录制中 Replay 禁用（合成输入写的就是捕获层采样的设备状态，会被录进去），回放中 Record 禁用（含热键路径，会拒绝并提示）。编辑器面板/菜单本身的交互不会进录制——编辑器输入路由只在 Game 视图聚焦时喂设备状态。
 
 ## 典型工作流
 
@@ -37,8 +49,9 @@
 2. 像玩家一样操作：点击、拖拽、滚轮、键盘输入。
 3. 点 **Stop Recording & Save** 保存；录制中直接退出 Play 也会自动保存，并在脚本尾部注明。
 4. 产物是带 2-3 行元信息头（recorded/scene/viewport/module/frames）的 `.uis` 脚本。
-   **After stop** 设为 Reveal/Open 可直接定位或打开文件——交给人微调，或交给 agent 用
-   `run_input_script` 回放，形成"人演示一次 → agent 重复 N 次"的闭环。
+   **After stop** 设为 Reveal/Open 可直接定位或打开文件——交给人微调，或直接在面板
+   **Replay** 区回放验证；agent 侧用 `run_input_script` 批量重复，形成"人演示一次 →
+   验证一次 → agent 重复 N 次"的闭环。
 
 ## 泛化规则（录到的输入如何变成脚本）
 

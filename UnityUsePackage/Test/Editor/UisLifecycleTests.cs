@@ -169,6 +169,31 @@ namespace UnityUse.Test.Editor
                 "编辑态提交 = false（跨 Play 继续跑是设计行为，退出 Play 不终止）");
         }
 
+        // ── 面板 Replay：待回放意图状态机 + 类型化命令管道 ──
+
+        [Test]
+        public void PendingReplayIntent_ConsumeIsOneShot()
+        {
+            SessionState.SetString(UisEditorHost.PendingReplayKey, "");
+            Assert.IsNull(UisEditorHost.ConsumePendingReplay(), "无意图 → null");
+
+            SessionState.SetString(UisEditorHost.PendingReplayKey, "C:/rec/demo.uis");
+            Assert.AreEqual("C:/rec/demo.uis", UisEditorHost.ConsumePendingReplay(), "消费返回路径");
+            Assert.IsNull(UisEditorHost.ConsumePendingReplay(), "消费即清除（一次性意图，不会重复回放）");
+        }
+
+        [Test]
+        public void ReplayScript_TypedResult_CommandPlumbing()
+        {
+            // headless=batchmode：命令层整体拒绝（无 player loop）——验证的是类型化管道
+            // 与拒绝形状（面板据此渲染错误）；started 路径由活编辑器验收
+            var result = InputScriptCommands.ReplayScript("whatever.uis");
+            Assert.IsNotNull(result);
+            Assert.IsFalse(result.success);
+            Assert.IsNotNull(result.error);
+            StringAssert.Contains("batchmode", result.error);
+        }
+
         // ── P3-C1：播放宿主清理先禁用 ──
 
         [Test]

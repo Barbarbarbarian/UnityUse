@@ -12,6 +12,21 @@ it became a derived field), not official release dates.
 
 ### Added
 
+**Input Recorder panel: Replay section**
+
+- the panel can now replay recorded scripts in place (no CLI round-trip): file popup
+  lists the output directory's .uis newest-first (Browse…/Open for arbitrary paths);
+  `Replay` submits through the same command path as CLI `input_script` (parse errors
+  reported at once, backend auto-selection, module-compatibility warning surface in
+  the panel); `Enter Play Mode & Replay` mirrors the Play & Record combo (SessionState
+  intent survives the domain reload, consumed by the editor host after play entry);
+  live progress (`▶ RUNNING line N/M · s · events · backend`), terminal state with
+  per-line failures, and Abort while running
+- recording and replay are mutually exclusive in both directions (replay disabled
+  while recording — synthetic input would be captured since it writes the very
+  devices the capture samples; recording refused while a script is replaying,
+  including the hotkey path)
+
 **UIS replay closure (record → replay)**
 
 - `type` now delivers characters to text consumers: the injected backend queues a

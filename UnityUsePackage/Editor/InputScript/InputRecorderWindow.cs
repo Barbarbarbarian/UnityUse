@@ -1,5 +1,8 @@
 #nullable enable
+using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.ShortcutManagement;
 using UnityEngine;
@@ -43,6 +46,14 @@ namespace UnityUse.InputScript.Editor
 
         private static void StartRecordingOrAfterPlay()
         {
+            // 与回放互斥（反向）：录制会捕获回放的合成输入（设备状态就是采样源）。
+            // 编辑器面板/菜单交互不受影响——编辑器输入路由不进游戏设备状态
+            if (InputScriptScheduler.Instance.IsRunning)
+            {
+                Debug.LogWarning("[Recorder] an input script is replaying — abort it before recording (synthetic input would be captured)");
+                return;
+            }
+
             var err = UisRecorder.Instance.Start(UisRecorderSettings.ToGeneralization());
             if (err == null) return;
 
@@ -80,7 +91,9 @@ namespace UnityUse.InputScript.Editor
 
         private void OnEditorUpdate()
         {
-            if (UisRecorder.Instance.IsActive) Repaint();   // 录制中刷新计时/动作流
+            // 录制中刷新计时/动作流；回放中刷新行进度/状态
+            if (UisRecorder.Instance.IsActive || InputScriptScheduler.Instance.IsRunning)
+                Repaint();
         }
 
         private void OnGUI()
@@ -111,7 +124,7 @@ namespace UnityUse.InputScript.Editor
 
             // ── 主控按钮 ──
             EditorGUILayout.BeginHorizontal();
-            using (new EditorGUI.DisabledScope(rec.IsActive))
+            using (new EditorGUI.DisabledScope(rec.IsActive || InputScriptScheduler.Instance.IsRunning))
             {
                 if (GUILayout.Button("Enter Play Mode & Record", GUILayout.Height(28))) StartRecordingOrAfterPlay();
             }
@@ -149,6 +162,11 @@ namespace UnityUse.InputScript.Editor
                 EditorUtility.RevealInFinder(rec.LastOutputPath);
             EditorGUILayout.EndHorizontal();
 
+            EditorGUILayout.Space(8);
+
+            // ── Replay（录制成品的就地回放测试；与 CLI input_script 同一条命令路径）──
+            DrawReplaySection(rec);
+
             EditorGUILayout.Space(6);
 
             // ── 实时动作流（最近 8 条）──
@@ -179,6 +197,121 @@ namespace UnityUse.InputScript.Editor
         }
 
         private bool _settingsOpen;
+
+        // ── Replay 状态（_replayPath 随窗口序列化，跨域重载存活）──
+        [SerializeField] private string _replayPath = "";
+        private string? _replayFeedback;   // 提交期错误/守卫警告（message 通道）
+
+        private void DrawReplaySection(UisRecorder rec)
+        {
+            EditorGUILayout.LabelField("Replay", EditorStyles.boldLabel);
+            var snap = InputScriptScheduler.Instance.Snapshot;
+            var running = snap.status == "running";
+
+            // 文件选择：输出目录 .uis（新→旧）置底列表，当前选择置顶（可能在目录外）
+            var candidates = GetReplayCandidates();
+            if (candidates.Length > 0 && (string.IsNullOrEmpty(_replayPath) || !File.Exists(_replayPath)))
+                _replayPath = candidates[0];
+            if (candidates.Length > 0)
+            {
+                EditorGUILayout.BeginHorizontal();
+                var index = Mathf.Max(0, Array.IndexOf(candidates, _replayPath));
+                var next = EditorGUILayout.Popup(index, candidates.Select(Path.GetFileName).ToArray());
+                if (candidates[next] != _replayPath) _replayPath = candidates[next];
+                if (GUILayout.Button("Browse…", EditorStyles.miniButton, GUILayout.Width(64)))
+                {
+                    var picked = EditorUtility.OpenFilePanel("Select UIS script", ResolveOutputDirAbs(), "uis");
+                    if (!string.IsNullOrEmpty(picked)) _replayPath = picked;
+                }
+                using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(_replayPath) || !File.Exists(_replayPath)))
+                {
+                    if (GUILayout.Button("Open", EditorStyles.miniButton, GUILayout.Width(48)))
+                        EditorUtility.OpenWithDefaultApp(_replayPath);
+                }
+                EditorGUILayout.EndHorizontal();
+            }
+            else
+                EditorGUILayout.HelpBox($"No .uis files in <project>/{UisRecorderSettings.OutputDir} — record one first, or Browse… to pick any script.", MessageType.None);
+
+            // 主按钮：录制中禁用（合成输入会被录进下一段录制）；运行中切换为 Abort
+            EditorGUILayout.BeginHorizontal();
+            using (new EditorGUI.DisabledScope(running || rec.IsActive || string.IsNullOrEmpty(_replayPath) || !File.Exists(_replayPath)))
+            {
+                if (GUILayout.Button("Replay", GUILayout.Height(26))) SubmitReplay(enterPlay: false);
+                if (GUILayout.Button("Enter Play Mode & Replay", GUILayout.Height(26))) SubmitReplay(enterPlay: true);
+            }
+            if (running)
+            {
+                if (GUILayout.Button("Abort", GUILayout.Height(26)))
+                    InputScriptScheduler.Instance.RequestAbort();
+            }
+            EditorGUILayout.EndHorizontal();
+            if (rec.IsActive && !running)
+                EditorGUILayout.HelpBox("Recording is active — stop it before replaying (synthetic input would be captured into the recording).", MessageType.Warning);
+
+            // 运行态 / 终态展示
+            if (running)
+            {
+                EditorGUILayout.HelpBox(
+                    $"▶ RUNNING   line {snap.current_line}/{snap.total_lines}   {snap.elapsed_ms / 1000:F1}s   events {snap.events_dispatched}   backend: {snap.backend}",
+                    MessageType.Info);
+            }
+            else if (snap.status != "idle")
+            {
+                var ok = snap.status == "completed";
+                EditorGUILayout.HelpBox(
+                    $"{(ok ? "✔" : "✖")} {snap.status} ({snap.finished_reason})   line {snap.current_line}/{snap.total_lines}   {snap.elapsed_ms / 1000:F1}s",
+                    ok ? MessageType.Info : MessageType.Warning);
+                if (snap.error != null)
+                    EditorGUILayout.LabelField($"L{snap.error.line} ({snap.error.verb}): {snap.error.message}", EditorStyles.miniLabel);
+                foreach (var f in snap.failures)
+                    EditorGUILayout.LabelField(f, EditorStyles.miniLabel);
+            }
+            if (_replayFeedback is { Length: > 0 })
+                EditorGUILayout.HelpBox(_replayFeedback, MessageType.Warning);
+        }
+
+        private void SubmitReplay(bool enterPlay)
+        {
+            _replayFeedback = null;
+            if (enterPlay && !Application.isPlaying)
+            {
+                // 组合宏（与 Play & Record 同款模式）：意图走 SessionState，进 Play 后由常驻宿主提交
+                SessionState.SetString(UisEditorHost.PendingReplayKey, _replayPath);
+                EditorApplication.isPlaying = true;
+                return;
+            }
+            var result = InputScriptCommands.ReplayScript(_replayPath, pauseOnFinish: false);
+            if (result is { success: false })
+                _replayFeedback = result.error;
+            else if (result.parse_errors is { Count: > 0 })
+                _replayFeedback = string.Join("\n", result.parse_errors.Select(e => $"L{e.line}: {e.message}" + (e.hint != null ? $"（{e.hint}）" : "")));
+            else if (result.message != null && result.message.Contains("⚠"))
+                _replayFeedback = result.message;   // 模块兼容守卫等提交期警告
+        }
+
+        private static string ResolveOutputDirAbs()
+        {
+            var dir = UisRecorderSettings.OutputDir;
+            if (string.IsNullOrEmpty(dir)) dir = UisRecorder.DefaultOutputDir;
+            return Path.IsPathRooted(dir) ? dir : Path.Combine(Path.GetDirectoryName(Application.dataPath)!, dir);
+        }
+
+        private string[] GetReplayCandidates()
+        {
+            var list = new List<string>();
+            if (!string.IsNullOrEmpty(_replayPath) && File.Exists(_replayPath))
+                list.Add(_replayPath);   // 当前选择置顶（可能在输出目录外；已删除的失效路径不占位）
+            try
+            {
+                var dir = ResolveOutputDirAbs();
+                if (Directory.Exists(dir))
+                    foreach (var f in Directory.GetFiles(dir, "*.uis").OrderByDescending(File.GetLastWriteTime))
+                        if (!list.Contains(f)) list.Add(f);
+            }
+            catch { /* 目录列举失败：退化为仅当前选择 */ }
+            return list.ToArray();
+        }
 
         private static string CombineDefault() =>
             $"<project>/{UisRecorderSettings.OutputDir}/recorded_<timestamp>.uis";   // 纯显示串：Path.Combine 会因装饰字符抛异常

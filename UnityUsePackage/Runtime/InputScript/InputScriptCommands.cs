@@ -423,6 +423,16 @@ namespace UnityUse.InputScript
             public string? backend;
         }
 
+        /// <summary>
+        /// 面板/编辑器宿主的回放入口：与 CLI/MCP 的 run_input_script 同一条命令路径
+        /// （解析一次性全报、后端选择、模块兼容守卫、marker 日志），返回类型化结果供直接渲染。
+        /// </summary>
+        public static RunInputScriptResult ReplayScript(string scriptPath, bool pauseOnFinish = false)
+        {
+            var payload = JsonConvert.SerializeObject(new { script_path = scriptPath, pause_on_finish = pauseOnFinish });
+            return (RunInputScriptResult)RunInputScript(payload);
+        }
+
         [Serializable]
         public sealed class ParseErrorDto
         {
