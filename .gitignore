@@ -16,6 +16,9 @@ UnityMcpServer/plugin-packs/
 # Unity Use CLI configuration
 .unityuse/
 
+# pnpm package store (dsh-plugin installs)
+/.pnpm-store/
+
 # Local scratch area (headless results, temp .uis/.ucmd scripts)
 /Temp/
 

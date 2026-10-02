@@ -1,0 +1,115 @@
+/** Cordis plugin: NovaUnityUse tools for the DeepSeek Harness.
+ *
+ * Thin shell over `src/core/`: every tool is a stateless UnityUse request
+ * (connect → send → receive → close), same contract as the CLI. No protocol
+ * logic lives here; no DSH types live in `core/`.
+ *
+ * Install: `dsh plugin --profile <name> add <path-to-this-directory>`
+ * (requires pnpm; the profile then lists this package in `dsh.profile.bundles`).
+ */
+
+import { readFileSync } from 'node:fs'
+import type { Context } from '@deepseek-ai/cordis'
+import { defineTool } from '@deepseek-ai/dsh-tools'
+import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+import { requestCommand, requestWith } from '../core/client.ts'
+import { UnityUseError } from '../core/envelope.ts'
+import type { ConnectionTarget, ConnectionFile } from '../core/connection.ts'
+import { parseConnectionFile, toTarget, editorPipeForProject } from '../core/connection.ts'
+import { NetTransport } from '../node/transport.ts'
+
+export const name = 'novaunity-dsh-plugin'
+export const inject = ['tools']
+
+/** Resolve the Unity target for a tool call: explicit `project` param, else
+ * `.unityuse/connection` under the working directory, else a structured error. */
+function resolveTarget(project: string | undefined): ConnectionTarget {
+  if (project !== undefined && project !== '') return editorPipeForProject(project)
+  let file: ConnectionFile | undefined
+  try {
+    file = parseConnectionFile(readFileSync('.unityuse/connection', 'utf-8'))
+  } catch {
+    file = undefined
+  }
+  const target = file === undefined ? undefined : toTarget(file)
+  if (target === undefined) {
+    throw new UnityUseError(
+      'cli',
+      'no Unity target: pass "project", or create .unityuse/connection in the working directory (see UnityUseCli docs)',
+    )
+  }
+  return target
+}
+
+function json(value: unknown): JsonValue {
+  return JSON.parse(JSON.stringify(value ?? null)) as JsonValue
+}
+
+export function apply(ctx: Context): void {
+  ctx.tools.register(defineTool({
+    name: 'unity_use_get_logs',
+    description:
+      'Read recent Unity Editor/Player console logs through NovaUnityUse. Optional level filter '
+      + '(error|warning|info) and substring filter. Use this to inspect compile errors and script output.',
+    parameters: {
+      project: { type: 'string', description: 'Unity project name when no .unityuse/connection exists in cwd.' },
+      level: { type: 'string', enum: ['error', 'warning', 'info'], description: 'Minimum log level filter.' },
+      filter: { type: 'string', description: 'Substring the message must contain.' },
+      count: { type: 'number', description: 'Maximum number of log entries to return.' },
+    },
+    output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
+    async execute(args, exec) {
+      const target = resolveTarget(args.project)
+      const transport = new NetTransport()
+      try {
+        return json(await requestWith(transport, target, 'get_logs', {
+          ...(args.level !== undefined ? { level: args.level } : {}),
+          ...(args.filter !== undefined ? { filter: args.filter } : {}),
+          ...(args.count !== undefined ? { count: args.count } : {}),
+        }, { signal: exec.signal, timeoutMs: 15_000 }))
+      } finally {
+        transport.close()
+      }
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'unity_use_execute_script',
+    description:
+      'Execute a UCMD script in the connected Unity Editor/Player through NovaUnityUse. NOTE: script '
+      + 'return_value is not echoed back — Debug.Log inside the script and read the result via '
+      + 'unity_use_get_logs instead.',
+    parameters: {
+      script: { type: 'string', required: true, description: 'UCMD script source.' },
+      project: { type: 'string', description: 'Unity project name when no .unityuse/connection exists in cwd.' },
+    },
+    output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
+    async execute(args, exec) {
+      const target = resolveTarget(args.project)
+      const transport = new NetTransport()
+      try {
+        return json(await requestWith(transport, target, 'execute_script', { script: args.script }, { signal: exec.signal }))
+      } finally {
+        transport.close()
+      }
+    },
+  }))
+
+  ctx.tools.register(defineTool({
+    name: 'unity_use_list_hierarchy',
+    description: 'List the Unity scene hierarchy of the connected Editor/Player through NovaUnityUse.',
+    parameters: {
+      project: { type: 'string', description: 'Unity project name when no .unityuse/connection exists in cwd.' },
+    },
+    output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
+    async execute(args, exec) {
+      const target = resolveTarget(args.project)
+      const transport = new NetTransport()
+      try {
+        return json(await requestCommand(transport, target, 'list_hierarchy', { signal: exec.signal }))
+      } finally {
+        transport.close()
+      }
+    },
+  }))
+}

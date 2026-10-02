@@ -1,0 +1,13 @@
+packages:
+  - '.'
+
+# pnpm 11 reads settings from here, not .npmrc. @deepseek-ai/* peers must not
+# be auto-installed: they exist only inside a DSH installation/checkout.
+autoInstallPeers: false
+strictPeerDependencies: false
+# Junction-based isolated layout resolves unreliably in this sandbox; flat layout
+# avoids symlinked transitive deps entirely.
+nodeLinker: hoisted
+
+allowBuilds:
+  esbuild: false

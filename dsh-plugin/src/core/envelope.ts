@@ -1,0 +1,84 @@
+/** Success/error envelope contract, mirrored from UnityUseCore `CommandModels`.
+ *
+ * Wire: request  { id, command, parametersJson }  (parametersJson is a JSON-encoded STRING)
+ *       response { id, success: true, result } | { id, success: false, error: { code, message } }
+ *
+ * The CLI layers a classification (`unity | connection | cli | protocol | timeout`) on
+ * top for its stdout contract; `classifyError` reproduces that here so every failure
+ * surfaces as a structured, typed value instead of an exception soup.
+ *
+ * Runtime-agnostic: no Node, no DSH imports.
+ */
+
+/** Request body for one UnityUse command. */
+export interface CommandRequest {
+  id: string
+  command: string
+  /** JSON-encoded parameter object, or omitted for parameterless commands. */
+  parametersJson?: string
+}
+
+export type ErrorCode = string
+
+/** Error as it travels on the wire. */
+export interface WireError {
+  code: ErrorCode
+  message: string
+}
+
+/** One completed UnityUse response. */
+export type CommandResponse =
+  | { id: string; success: true; result?: unknown }
+  | { id: string; success: false; error: WireError }
+
+/** Failure classification, aligned with the CLI's `type` field. */
+export type ErrorType = 'unity' | 'connection' | 'protocol' | 'timeout' | 'cli'
+
+/** A structured failure — thrown by `request()`, never a bare string. */
+export class UnityUseError extends Error {
+  readonly type: ErrorType
+  /** Wire error code when the failure came from Unity, else undefined. */
+  readonly code: ErrorCode | undefined
+
+  constructor(type: ErrorType, message: string, code?: ErrorCode) {
+    super(`[${type}] ${message}`)
+    this.name = 'UnityUseError'
+    this.type = type
+    this.code = code
+  }
+}
+
+/** True when `value` parses as a well-formed CommandResponse. */
+export function parseResponse(json: string): CommandResponse | undefined {
+  let value: unknown
+  try {
+    value = JSON.parse(json)
+  } catch {
+    return undefined
+  }
+  if (typeof value !== 'object' || value === null || !('success' in value)) return undefined
+  const record = value as Record<string, unknown>
+  if (typeof record['id'] !== 'string' || typeof record['success'] !== 'boolean') return undefined
+  if (record['success']) return { id: record['id'], success: true, result: record['result'] }
+  const error = record['error']
+  if (typeof error !== 'object' || error === null) return undefined
+  const fields = error as Record<string, unknown>
+  if (typeof fields['code'] !== 'string' || typeof fields['message'] !== 'string') return undefined
+  return { id: record['id'], success: false, error: { code: fields['code'], message: fields['message'] } }
+}
+
+/** Build a parameterless request. `id` must be unique per request. */
+export function makeRequest(command: string): CommandRequest {
+  return { id: newId(), command }
+}
+
+/** Build a request with a parameter object (encoded per the wire contract). */
+export function makeRequestWith(command: string, parameters: object): CommandRequest {
+  return { id: newId(), command, parametersJson: JSON.stringify(parameters) }
+}
+
+let counter = 0
+function newId(): string {
+  counter = (counter + 1) % Number.MAX_SAFE_INTEGER
+  return `dsh-${Date.now().toString(36)}-${counter}`
+}

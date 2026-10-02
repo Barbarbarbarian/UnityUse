@@ -1,0 +1,40 @@
+{
+  "name": "@novaunity/client-plugin-dsh",
+  "description": "DeepSeek Harness plugin client for NovaUnityUse — drives Unity Editor/Player over the existing stateless UnityUse protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "lib/dsh/index.js",
+  "exports": {
+    ".": "./lib/dsh/index.js",
+    "./core": "./lib/core/index.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "scripts": {
+    "build": "tsdown",
+    "test": "node tests/core/protocol.test.ts && node tests/core/envelope.test.ts && node tests/core/boundary.test.ts",
+    "check": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "*",
+    "@deepseek-ai/dsh-tools": "*",
+    "@deepseek-ai/dsh-util-values": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.0",
+    "tsdown": "^0.14.2",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
