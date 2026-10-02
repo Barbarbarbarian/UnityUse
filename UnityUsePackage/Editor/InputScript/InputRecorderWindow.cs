@@ -237,8 +237,8 @@ namespace UnityUse.InputScript.Editor
             EditorGUILayout.BeginHorizontal();
             using (new EditorGUI.DisabledScope(running || rec.IsActive || string.IsNullOrEmpty(_replayPath) || !File.Exists(_replayPath)))
             {
-                if (GUILayout.Button("Replay", GUILayout.Height(26))) SubmitReplay(enterPlay: false);
-                if (GUILayout.Button("Enter Play Mode & Replay", GUILayout.Height(26))) SubmitReplay(enterPlay: true);
+                if (GUILayout.Button("Replay Input", GUILayout.Height(26))) SubmitReplay(enterPlay: false);
+                if (GUILayout.Button("Enter Play Mode & Replay Input", GUILayout.Height(26))) SubmitReplay(enterPlay: true);
             }
             if (running)
             {
@@ -276,9 +276,17 @@ namespace UnityUse.InputScript.Editor
             _replayFeedback = null;
             if (enterPlay && !Application.isPlaying)
             {
-                // 组合宏（与 Play & Record 同款模式）：意图走 SessionState，进 Play 后由常驻宿主提交
+                // 组合宏（与 Play & Record 同款模式）：意图走 SessionState，进 Play 后由常驻宿主
+                // 延迟到暖机窗口外提交
                 SessionState.SetString(UisEditorHost.PendingReplayKey, _replayPath);
                 EditorApplication.isPlaying = true;
+                return;
+            }
+            if (Application.isPlaying && Time.unscaledTime < UisEditorHost.PlayStartGraceSec)
+            {
+                // 手动"先进 Play 再回放"路径的暖机保护：进 Play 头一秒内模块尚未处理首个输入
+                // 更新，立即提交会丢首击（组合宏同款防护；unscaledTime 自 Play 起，不受 timeScale 影响）
+                UisEditorHost.DeferReplay(_replayPath, UisEditorHost.PlayStartGraceSec - Time.unscaledTime);
                 return;
             }
             var result = InputScriptCommands.ReplayScript(_replayPath, pauseOnFinish: false);

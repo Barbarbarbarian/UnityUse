@@ -119,12 +119,9 @@ namespace UnityUse.InputScript.Editor
                     }
                     else if (ConsumePendingReplay() is { } replayPath)
                     {
-                        // 面板组合宏：进 Play 后提交回放——但不在本回调里同步提交：Play 进入的
-                        // 最初几帧是输入模块暖机窗口（InputSystemUIInputModule 还没处理过任何
-                        // 输入更新，虚拟设备的 down/up 会在其首个处理窗口内合并，onClick 不触发；
-                        // 实测无前导等待的录制在 L3 丢失点击），经 update 时间戳延迟 0.5s
-                        _deferredReplayPath = replayPath;
-                        _deferredReplayAt = EditorApplication.timeSinceStartup + ReplayStartGraceSec;
+                        // 面板组合宏：进 Play 后提交回放——但不在本回调里同步提交（暖机窗口，
+                        // 见 PlayStartGraceSec 注释），经 update 时间戳延迟到期触发
+                        DeferReplay(replayPath, PlayStartGraceSec);
                     }
                 }
                 else if (change == PlayModeStateChange.ExitingPlayMode)
@@ -205,9 +202,21 @@ namespace UnityUse.InputScript.Editor
 
         // ── 组合宏回放的延迟提交（输入模块暖机缓冲；静态字段——域重载即弃，见注释） ──
 
-        private const double ReplayStartGraceSec = 0.5;
+        /// <summary>
+        /// 进 Play 后的输入模块暖机窗口（秒）：模块处理首个输入更新前，虚拟设备的 down/up
+        /// 会在其首个处理窗口内合并、onClick 不触发。1s——冷启动（刚编译完的首次进 Play、
+        /// 重场景）会超过 0.5s，余量上限不可测，取宽不取窄。面板直回放与组合宏共用。
+        /// </summary>
+        public const double PlayStartGraceSec = 1.0;
         private static string? _deferredReplayPath;
         private static double _deferredReplayAt;
+
+        /// <summary>延迟提交回放：到期由 update 时钟触发（组合宏进 Play 后 / 面板在暖机窗口内直回放）。</summary>
+        public static void DeferReplay(string path, double delaySec)
+        {
+            _deferredReplayPath = path;
+            _deferredReplayAt = EditorApplication.timeSinceStartup + delaySec;
+        }
 
         private static void TickDeferredReplay()
         {

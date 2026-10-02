@@ -50,6 +50,16 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**UIS replay warm-up hardening + panel naming**
+
+- the panel's direct "Replay Input" now also defers submission when clicked within the
+  first second after play entry — the manual enter-play-then-replay flow could lose the
+  first click to the input-module warm-up window exactly like the combo did before
+  (intermittent "dialog didn't open" reports); the grace constant is shared (1s) and
+  documented
+- panel buttons renamed for clarity: "Replay" → "Replay Input",
+  "Enter Play Mode & Replay" → "Enter Play Mode & Replay Input"
+
 **UIS replay failure visibility**
 
 - script failures now reach the Console: the run/`click_ui --real` completion callbacks
