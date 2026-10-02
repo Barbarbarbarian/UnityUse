@@ -748,29 +748,44 @@ var composer = vc.GetCinemachineComponent<CinemachineComposer>();
 
 ## 安全限制
 
-出于安全考虑，以下操作被禁止：
+### 安全模型（如实声明）
 
-- **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
-- **网络操作**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`, `HttpWebRequest`, `HttpWebResponse`, `WebRequest`, `WebResponse`, `Dns`
-- **线程/阻塞调用**：`Thread`, `Monitor`, `Mutex`, `Semaphore`, `SpinWait`, `WaitHandle`, `EventWaitHandle`, `AutoResetEvent`, `ManualResetEvent`（短名/全名都拦）；`System.Threading.Tasks.Task` 仅拦全限定名（短名 `Task` 常是游戏项目任务系统的自有类）。UCMD 在编辑器主线程执行，阻塞调用会冻结编辑器且协作式超时无法触发——**等待请拆分多次 CLI 调用**（Bash `sleep`，期间编辑器照常运行、帧照常推进）
-- **进程操作**：`Process`, `ProcessStartInfo`
-- **反射操作（2026-09 能力分面）**：**读侧放行**——`typeof(T)`、`GetType()`、`GetField(s)/GetProperty(s)/GetMethod(s)` 等元数据 API、`FieldInfo/PropertyInfo.GetValue` 与反射对象的只读成员（`Name`/`FieldType` 等）。**写侧与调用拦截**——`SetValue`、`MethodInfo.Invoke`、`Type.InvokeMember`、`Assembly` 装载（含 `typeof(X).Assembly.Load(...)` 绕行）。**写入的正确方式**：
-  ```ucmd
-  PropUtils.SetProperty(light, "m_Intensity", 5);  // Unity 对象+序列化字段：Editor，Undo+持久化
-  DebugUtils.SetFieldValue(mgr, "_cache", v);      // 纯 C# 对象/非序列化字段/Player（失败抛错）
-  var f = light.GetType().GetField("m_Intensity"); // 读反射直接可用
-  var cur = f.GetValue(light);
-  log(DebugUtils.Dump(light));                     // 便捷转储（递归+循环引用保护）
-  ```
-  裸写序列化字段会在下次序列化回写时静默回滚（内存镜像 ≠ 序列化数据），这是写路由存在的原因；编辑器非播放模式下 DebugUtils 对此有警告日志。
-- **不安全类型**：`IntPtr`, `UIntPtr`
-- **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
+UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
+
+- **承诺**：已知危险能力类目一律拒绝。拦截分两层——静态层（`SafetyChecker`）看源码里写的名字，运行时层（`RuntimeTypeGuard`）看实际解析出的真实类型（别名、`getType`、返回值链、基类链/派生类都收口）。文件访问仅 `File`/`Directory` 只读白名单且限制路径。拒绝消息附变通指引（改用 agent 自己的 host 侧工具 / 把链接放进回复 / 请用户手工执行）。
+- **不承诺**：黑名单无法穷尽 .NET/Mono/Unity 的 API 面，名单之外的未知危险成员**理论上可达**。名单随安全审计持续演进（2026-10 两轮审计各封掉一批逃逸向量），因此这里按类目声明、不做完备性承诺。发现逃逸向量欢迎报告。
+- **边界**：脚本以编辑器进程权限运行，**不要对不可信来源的 UCMD 脚本直接执行**；持有敏感凭据的环境请自行权衡。Release Player 构建更严（非公共成员读禁用、DebugUtils 编译期整类剔除）。
+
+另见 execute_script 层约束（[Tools 文档](Tools.md)）：`args` 键必须由脚本 `@param` 声明（防注入）；`script_path` 必须位于工程根内；`delete_on_success` 仅删工程内 `*.ucmd`。
+
+### 被拦截的类目（代表例，非完备清单）
+
+- **文件系统（流类型）**：`System.IO` 实例面全禁——`FileInfo`/`DirectoryInfo`/`FileStream`/`StreamReader`/`StreamWriter`/`BinaryReader`/`BinaryWriter` 及一切 `Stream` 派生类型；`File`/`Directory` 仅只读白名单（见下节）
+- **网络出网**：`System.Net` 全族（`WebClient`/`HttpClient`/`Socket`/`TcpClient`/`UdpClient`/`HttpWebRequest` 等）、`UnityEngine.Networking`（`UnityWebRequest`）、`System.Media.SoundPlayer`
+- **线程/阻塞调用**：`Thread`、`Monitor`、同步原语（`Mutex`/`Semaphore`/`WaitHandle` 族等，短名/全名都拦）；`System.Threading.Tasks.Task` 仅拦全限定名（短名 `Task` 常是游戏项目任务系统的自有类）。UCMD 在编辑器主线程执行，阻塞调用会冻结编辑器且协作式超时无法触发——**等待请拆分多次 CLI 调用**（Bash `sleep`，期间编辑器照常运行、帧照常推进）
+- **进程/系统**：`Process`/`ProcessStartInfo`/`EventLog`/`PerformanceCounter`、`AppDomain`/`Activator`/`Delegate`、`System.Environment`（整类型，含 `Exit`/`UserName`）、注册表（`Microsoft.Win32`）
+- **进程衍生成员**：`Application.OpenURL`、`EditorUtility.RevealInFinder`/`OpenWithDefaultApp`、`EditorApplication.OpenProject`、`EditorSceneManager.OpenProject`
+- **编辑器杀伤**：`EditorApplication.Exit`（杀编辑器进程）、`EditorUtility.DisplayDialog`/`DisplayDialogComplex`/`DisplayDialogManual`（模态冻结主线程）
+- **原生/代码生成**：`IntPtr`/`UIntPtr`、`System.Runtime.InteropServices`、`System.Reflection.Emit`、`Assembly` 装载
+- **JSON 类型注入**：Newtonsoft `TypeNameHandling`/`TypeNameAssemblyFormat`（`$type` 载荷可实例化任意类型）
+- **危险 Unity API**：`ExecuteMenuItem`、`OpenFile`/`SaveFile`/`SaveFilePanel`/`OpenFilePanel`/`OpenFolderPanel`
 - **资源操作**：`UnloadUnusedAssets`
 
-> **拦截边界（如实声明）**：类型拦截基于**源码里写出的类型名**（全名或短名，短名 2026-08 起同样拦截）。
-> 它不是符号级的——`File.OpenRead(...)` 返回的流对象上再调用实例方法（如 `stream.Read(...)`）不在
-> 类型名单的覆盖范围内。因此该沙箱面向"防误操作"，**不是对抗恶意脚本的安全边界**；
-> 不要对不可信来源的 UCMD 脚本直接执行。
+权威名单在代码（`SafetyChecker` 与 `RuntimeTypeGuard` 的封禁表），随审计演进；上表给 agent 的用途是"别往这些方向写脚本"，不是保证表外一切安全。
+
+### 反射能力边界（2026-09 能力分面）
+
+**读侧放行**——`typeof(T)`、`GetType()`、`GetField(s)/GetProperty(s)/GetMethod(s)` 等元数据 API、`FieldInfo/PropertyInfo.GetValue` 与反射对象的只读成员（`Name`/`FieldType` 等）。**写侧与调用拦截**——`SetValue`、`MethodInfo.Invoke`、`Type.InvokeMember`、`Assembly` 装载（含 `typeof(X).Assembly.Load(...)` 绕行）。**写入的正确方式**：
+
+```ucmd
+PropUtils.SetProperty(light, "m_Intensity", 5);  // Unity 对象+序列化字段：Editor，Undo+持久化
+DebugUtils.SetFieldValue(mgr, "_cache", v);      // 纯 C# 对象/非序列化字段/Player（失败抛错）
+var f = light.GetType().GetField("m_Intensity"); // 读反射直接可用
+var cur = f.GetValue(light);
+log(DebugUtils.Dump(light));                     // 便捷转储（递归+循环引用保护）
+```
+
+裸写序列化字段会在下次序列化回写时静默回滚（内存镜像 ≠ 序列化数据），这是写路由存在的原因；编辑器非播放模式下 DebugUtils 对此有警告日志。
 
 ### 文件系统只读白名单
 

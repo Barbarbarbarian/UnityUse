@@ -321,7 +321,6 @@ namespace UnityUse.ScriptExecutor
         private static ScriptRuntimeException Blocked(Type type, string operation, string reason) =>
             new ScriptRuntimeException(
                 $"Runtime safety guard: {operation} on type '{type.FullName}' is not allowed ({reason}). " +
-                "UCMD scripts cannot reach process/appdomain/network/native/threading/registry/IO-handle capabilities. " +
                 GuidanceTail);
 
         private static ScriptRuntimeException BlockedMember(Type type, string operation, string member, string hint) =>

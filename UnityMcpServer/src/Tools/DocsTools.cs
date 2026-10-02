@@ -1030,13 +1030,36 @@ Destroy(cube);
         return @"
 ## 安全限制
 
-以下操作被禁止：
+### 安全模型（如实声明）
 
-- **文件系统（流类型）**：`FileStream`, `StreamReader`, `StreamWriter`, `BinaryReader`, `BinaryWriter`
-- **网络**：`WebClient`, `HttpClient`, `Socket`, `TcpClient`, `UdpClient`
-- **进程**：`Process`, `ProcessStartInfo`
-- **不安全类型**：`IntPtr`, `UIntPtr`
-- **危险 Unity API**：`ExecuteMenuItem`, `OpenFile`, `SaveFile`, `SaveFilePanel`, `OpenFilePanel`, `OpenFolderPanel`
+UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
+
+- **承诺**：已知危险能力类目一律拒绝。拦截分两层——静态层（SafetyChecker）看源码里写的名字，
+  运行时层（RuntimeTypeGuard）看实际解析出的真实类型（别名、`getType`、返回值链、
+  基类链/派生类都收口）。文件访问仅 `File`/`Directory` 只读白名单且限制路径。
+  拒绝消息附变通指引（改用你自己的 host 侧工具 / 把链接放进回复 / 请用户手工执行）。
+- **不承诺**：黑名单无法穷尽 .NET/Mono/Unity 的 API 面，名单之外的未知危险成员**理论上可达**。
+  名单随安全审计持续演进（2026-10 两轮审计各封掉一批逃逸向量），因此这里按类目声明、
+  不做完备性承诺。发现逃逸向量欢迎报告。
+- **边界**：脚本以编辑器进程权限运行，**不要对不可信来源的脚本直接执行**；持有敏感凭据的
+  环境请自行权衡。Release Player 构建更严（非公共成员读禁用、DebugUtils 编译期整类剔除）。
+
+execute_script 层另有约束：`args` 键必须由脚本 `@param` 声明（防注入）；`script_path`
+必须位于工程根内；`delete_on_success` 仅删工程内 `*.ucmd`。
+
+### 被拦截的类目（代表例，非完备清单）
+
+- **出网**：`System.Net` 全族、`UnityEngine.Networking`（UnityWebRequest）、`System.Media.SoundPlayer`
+- **进程/系统**：`Process`/`ProcessStartInfo`/`EventLog`/`PerformanceCounter`、`AppDomain`/`Activator`/`Delegate`、`System.Environment`（整类型）、注册表（`Microsoft.Win32`）
+- **进程衍生成员**：`Application.OpenURL`、`EditorUtility.RevealInFinder`/`OpenWithDefaultApp`、`EditorApplication.OpenProject`、`EditorSceneManager.OpenProject`
+- **编辑器杀伤**：`EditorApplication.Exit`、`EditorUtility.DisplayDialog`（模态冻结主线程）
+- **原生/代码生成**：`IntPtr`/`UIntPtr`、`System.Runtime.InteropServices`、`System.Reflection.Emit`、`Assembly` 装载
+- **线程/阻塞**：`Thread`、同步原语、`Monitor`、`WaitHandle` 族；`Task` 仅拦全限定名（短名常是项目自有类）
+- **文件写/流**：`System.IO` 实例面全禁（`FileInfo`/`DirectoryInfo`/流类型）；`File`/`Directory` 仅只读白名单（见下）
+- **JSON 类型注入**：Newtonsoft `TypeNameHandling`/`TypeNameAssemblyFormat`
+- **危险 Unity API**：`ExecuteMenuItem`、`Open*`/`Save*` 面板族、`UnloadUnusedAssets`
+
+权威名单在代码（`SafetyChecker` 与 `RuntimeTypeGuard` 的封禁表），随审计演进。
 
 ### 反射能力边界（2026-09 能力分面）
 

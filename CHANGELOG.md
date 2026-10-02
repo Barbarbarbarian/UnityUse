@@ -46,6 +46,12 @@ it became a derived field), not official release dates.
 - all sandbox rejection messages now end with actionable guidance (use your own
   host-side tools / put the link in your reply / ask the user to act manually)
   instead of a bare denial
+- sandbox capability promises reworded across `script_ref(safety)`, ScriptLanguage,
+  UserManual, Highlights, README: category-based with an explicit non-completeness
+  statement (deny-list defense-in-depth, not an isolation boundary — do not run
+  untrusted scripts); the runtime guard's rejection message no longer enumerates
+  blocked categories (enumerations go stale); category lists brought up to date
+  with both audit rounds
 - 11 new regression tests (member blocks, param injection/escaping/culture,
   path sandbox, delete gate); headless 907/0/7
 

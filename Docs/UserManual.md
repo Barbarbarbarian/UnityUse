@@ -385,11 +385,17 @@ rb.mass = 10f;
 
 ### 安全限制
 
-脚本**不支持**以下操作：
+脚本沙箱是**名单制纵深防御**（静态源码名 + 运行时真实类型双层拦截），已知危险类目一律拒绝，拒绝时附变通指引：
 
 - 文件系统写操作（`System.IO.File`/`Directory` 仅开放指定目录内的只读白名单方法：工程目录、dataPath、persistentDataPath、streamingAssetsPath、temporaryCachePath）
-- 网络操作（`HttpClient`, `Socket`）
-- 进程操作（`Process.*`）
+- 网络操作（`System.Net` 全族、`UnityWebRequest` 等）
+- 进程 / 注册表 / 系统环境 / 原生互操作 / 线程阻塞调用，含进程衍生成员（`Application.OpenURL`、`RevealInFinder` 等）与编辑器杀伤 API（`EditorApplication.Exit`、`DisplayDialog`）
+- 反射：读放行；写与任意 `Invoke`、`Assembly` 装载拦截
+
+> **如实声明**：黑名单无法穷尽全部 API，名单之外的未知危险成员理论上可达——沙箱是纵深防御的一层，不是隔离边界，**不要执行不可信来源的脚本**。完整安全模型与拦截类目见[脚本语言文档](ScriptLanguage.md)。
+
+语言层面另**不支持**：
+
 - Lambda 表达式、try-catch、switch、lock、async/await、类定义
 - LINQ 仅支持无参方法（`First`/`Count`/`Reverse` 等），不支持带 Lambda 的方法（`Where(x => ...)`）
 
