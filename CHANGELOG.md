@@ -12,6 +12,28 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**Security — UCMD sandbox property/field access + DebugUtils (2026-10 audit round 2)**
+
+- property/field reads and writes on blocked types are now blocked at five hooks
+  (previously only the three method-call/instantiation funnels were guarded):
+  `Environment.UserName` readable, `Environment.ExitCode` writable, game projects'
+  `private static string _apiKey` directly exfiltratable. Hooks cover the
+  QualifiedTypeResolver path, TypeReference branches, StaticMemberReference,
+  instance member access, SetStaticMember, and ReflectionHelper.SetProperty
+- DebugUtils (private-member reflection toolkit) is compile-time eliminated from
+  Release Player builds (`#if UNITY_EDITOR || DEVELOPMENT_BUILD` wraps the entire
+  class): IL and metadata are absent from shipping binaries; scripts get a clean
+  "type not found". Editor and Development Player keep full introspection
+- NonPublic member reads are blocked in Release Player builds (via
+  `RuntimeTypeGuard.ThrowIfNonPublicReadBlocked` on BindingFlags): game projects'
+  private fields are the secrets-leakage channel; Editor/Dev Player unaffected
+  (developer debugging is a designed capability)
+- public property reads/writes on non-blocked types remain fully open (verified:
+  `Mathf.PI` reads and `transform.position` writes unaffected)
+- 5 new sandbox regression tests; headless 896/0/7; live-editor smoke verified:
+  `Environment.UserName` → "read blocked", `Environment.ExitCode = 42` → "write
+  blocked", `Mathf.PI` → success
+
 **Security — UCMD sandbox namespace blocklist additions (2026-10 audit round 2)**
 
 - `UnityEngine.Networking` (and `UnityEngine.Experimental.Networking`): UnityWebRequest

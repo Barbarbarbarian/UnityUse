@@ -1,3 +1,8 @@
+// Release Player 构建(!UNITY_EDITOR && !DEVELOPMENT_BUILD)下整个类不存在:
+// 私有成员反射读写是密钥/内部状态泄露通道,IL 与元数据都不应出现在终端二进制里。
+// 脚本在此构建下调用 DebugUtils.* 会从 ResolveType 收到 "type not found"(干净失败)。
+// Editor 与 Development Player 正常使用(开发者调试是设计内能力)。
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -428,3 +433,4 @@ namespace UnityUse.Runtime
         }
     }
 }
+#endif

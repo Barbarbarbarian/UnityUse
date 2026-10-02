@@ -298,6 +298,9 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private static void SetStaticMember(Type type, string memberName, object value, int line, int column)
         {
+            // 挂点 4:被拦类型的静态属性写(2026-10 P0-2)——Environment.ExitCode/CurrentDirectory 等
+            RuntimeTypeGuard.ThrowIfMemberWriteBlocked(type, memberName);
+
             var prop = type.GetProperty(memberName,
                 BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
             if (prop != null && prop.CanWrite)

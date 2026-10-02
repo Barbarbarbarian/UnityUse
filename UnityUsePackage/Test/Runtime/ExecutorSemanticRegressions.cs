@@ -102,6 +102,65 @@ namespace UnityUse.Test
 			StringAssert.Contains("context_object_path", result.error!.message);
 		}
 
+		// ── 批次六沙盒加固:属性/字段读写漏斗(2026-10 P0-2) ──
+
+		[Test]
+		public void Sandbox_BlockedType_PropertyRead_Blocked()
+		{
+			// Environment 在 BlockedTypeNames,此前属性读完全不经过守卫
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript("return System.Environment.UserName;"));
+			StringAssert.Contains("Runtime safety guard", ex!.Message);
+		}
+
+		[Test]
+		public void Sandbox_BlockedType_PropertyWrite_Blocked()
+		{
+			// Environment.ExitCode 可写(此前无守卫,写入生效后未被检测到)
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript("System.Environment.ExitCode = 42;"));
+			StringAssert.Contains("Runtime safety guard", ex!.Message);
+		}
+
+		[Test]
+		public void Sandbox_GetTypeOnBlockedType_PublicPropertyStillReadable()
+		{
+			// getType("System.Threading.Thread") 返回 Type 实例(设计内)——
+			// Type.FullName 是 System.Type 的公共属性(非 blocked),应正常读;
+			// 真正被拦的是 Thread.CurrentThread(被拦类型静态属性,挂点 0/1)与其实例成员(挂点 3)
+			var r = _testHelper.ExecuteScript(
+				"var t = getType(\"System.Threading.Thread\");\n" +
+				"return t.FullName;");
+			Assert.AreEqual("System.Threading.Thread", r);
+		}
+
+		[Test]
+		public void Sandbox_PublicStaticReadOnNonBlockedType_StillWorks()
+		{
+			// Mathf.PI / Time.deltaTime 这类合法读不应被误伤
+			var r = _testHelper.ExecuteScript("return UnityEngine.Mathf.PI;");
+			Assert.IsNotNull(r);
+		}
+
+		[Test]
+		public void Sandbox_InstancePropertyWriteOnNonBlockedType_StillWorks()
+		{
+			// transform.position = ... 是脚本日常主食,不能误伤
+			var go = new UnityEngine.GameObject("sandbox_prop_test");
+			try
+			{
+				var r = _testHelper.ExecuteScript(
+					"var go = UnityEngine.GameObject.Find(\"sandbox_prop_test\");\n" +
+					"go.transform.position = new Vector3(1, 2, 3);\n" +
+					"return go.transform.position.x;");
+				Assert.AreEqual(1f, r);
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(go);
+			}
+		}
+
 		// ── 批次六沙盒加固:Unity 网络栈 / 注册表 / SoundPlayer(命名空间前缀追加) ──
 
 		[Test]

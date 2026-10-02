@@ -1040,6 +1040,10 @@ namespace UnityUse.ScriptExecutor
                 // 找到了类型
                 if (remainingMember != null)
                 {
+                    // 挂点 0(QualifiedTypeResolver 路径):System.Environment.UserName 这类
+                    // 全限定链在此被解析,不走下方 TypeReference 分支——必须在此也挂守卫
+                    RuntimeTypeGuard.ThrowIfMemberReadBlocked(resolvedType, remainingMember);
+
                     // 先尝试获取静态属性值（使用消歧义版本，覆盖 abstract 泛型类场景）
                     var prop = ReflectionHelper.GetPropertyUnambiguousPublic(resolvedType, remainingMember);
                     if (prop == null)
@@ -1148,14 +1152,20 @@ namespace UnityUse.ScriptExecutor
             // 类型引用（静态成员访问）
             if (target is TypeReference typeRef)
             {
+                // 挂点 1:静态属性/字段读——此前无守卫,被拦类型的属性可读(UserName/ExitCode)、
+                // 游戏 private static 可读(密钥泄露)(2026-10 P0-2)
+                RuntimeTypeGuard.ThrowIfMemberReadBlocked(typeRef.Type, memberAccess.MemberName);
+
                 // 尝试获取静态属性（使用消歧义版本，避免泛型类继承链中的 AmbiguousMatchException）
                 var prop = ReflectionHelper.GetPropertyUnambiguousPublic(typeRef.Type, memberAccess.MemberName);
                 if (prop == null)
                 {
                     // 兜底：abstract 泛型类的静态属性可能需要 FlattenHierarchy 或遍历查找
                     // （Type.GetProperty 对 abstract 封闭泛型有时找不到直接声明的静态属性）
-                    foreach (var p in typeRef.Type.GetProperties(
-                        BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy))
+                    // Release Player 下 NonPublic 读被封(ThrowIfNonPublicReadBlocked 在循环前拦)
+                    var fallbackFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.FlattenHierarchy;
+                    RuntimeTypeGuard.ThrowIfNonPublicReadBlocked(fallbackFlags);
+                    foreach (var p in typeRef.Type.GetProperties(fallbackFlags))
                     {
                         if (p.Name == memberAccess.MemberName)
                         {
@@ -1182,9 +1192,10 @@ namespace UnityUse.ScriptExecutor
                         $"Available: {availableMembers}. Check the exact member name.");
                 }
 
-                // 尝试获取静态字段（包括枚举值）
-                var field = typeRef.Type.GetField(memberAccess.MemberName,
-                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+                // 尝试获取静态字段（包括枚举值）——同前,NonPublic 在 Release Player 被封
+                var fieldFlags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+                RuntimeTypeGuard.ThrowIfNonPublicReadBlocked(fieldFlags);
+                var field = typeRef.Type.GetField(memberAccess.MemberName, fieldFlags);
                 if (field != null)
                 {
                     return field.GetValue(null);
@@ -1205,6 +1216,7 @@ namespace UnityUse.ScriptExecutor
                 }
 
                 // 尝试静态属性
+                RuntimeTypeGuard.ThrowIfMemberReadBlocked(staticRef.Type, memberAccess.MemberName);
                 var prop = staticRef.Type.GetProperty(memberAccess.MemberName,
                     BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
                 if (prop != null)
@@ -1224,7 +1236,9 @@ namespace UnityUse.ScriptExecutor
                 return new StaticMemberReference(staticRef.Type, memberAccess.MemberName);
             }
 
-            // 普通成员访问
+            // 普通成员访问——挂点 3:实例属性/字段读(被拦类型实例,如 Thread/Process)
+            RuntimeTypeGuard.ThrowIfMemberReadBlocked(target.GetType(), memberAccess.MemberName);
+
             // 仅编辑器非 Play 模式：使用 SerializedObject 方式（支持私有序列化字段）
 #if UNITY_EDITOR
             if (!Application.isPlaying && target is UnityEngine.Object unityObj)

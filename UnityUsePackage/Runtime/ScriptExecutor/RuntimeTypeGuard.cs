@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 
 namespace UnityUse.ScriptExecutor
 {
@@ -96,6 +97,39 @@ namespace UnityUse.ScriptExecutor
         {
             if (IsBlockedType(type, out var reason))
                 throw Blocked(type, $"static '{methodName}'", reason);
+        }
+
+        /// <summary>
+        /// 成员访问漏斗(2026-10 批次六 P0-2):属性/字段读写此前完全不经过本守卫——
+        /// Environment.UserName 可读、Environment.ExitCode 可写、游戏项目的
+        /// private static string _apiKey 可直接读出。在四个读写入口统一挂本检查。
+        /// </summary>
+        public static void ThrowIfMemberReadBlocked(Type type, string memberName)
+        {
+            if (IsBlockedType(type, out var reason))
+                throw Blocked(type, $"read '{memberName}'", reason);
+        }
+
+        /// <summary>同 <see cref="ThrowIfMemberReadBlocked"/>,用于写入路径(含 DebugUtils/PropUtils 的目标对象)。</summary>
+        public static void ThrowIfMemberWriteBlocked(Type targetType, string memberName)
+        {
+            if (IsBlockedType(targetType, out var reason))
+                throw Blocked(targetType, $"write '{memberName}'", reason);
+        }
+
+        /// <summary>
+        /// Release Player 构建(!UNITY_EDITOR &amp;&amp; !DEVELOPMENT_BUILD)下禁止读非公共成员:
+        /// 游戏项目的 private static 字段是密钥/令牌存放地,不应被终端环境中的脚本反射读出。
+        /// Editor 与 Development Player 保留(开发者调试是设计内能力,DebugUtils 走方法调用不受影响)。
+        /// </summary>
+        public static void ThrowIfNonPublicReadBlocked(BindingFlags flags)
+        {
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+            if ((flags & BindingFlags.NonPublic) != 0)
+                throw new ScriptRuntimeException(
+                    "Reading non-public members is disabled in Release builds. " +
+                    "Use a Development build or the Editor for introspection (DebugUtils.GetFieldValue etc.).");
+#endif
         }
 
         /// <summary>实例调用漏斗:ReflectionHelper.InvokeMethod 入口调用。</summary>

@@ -173,6 +173,9 @@ namespace UnityUse.ScriptExecutor
         {
             if (target == null) return false;
 
+            // 挂点 5:被拦类型实例的属性写(2026-10 P0-2)
+            RuntimeTypeGuard.ThrowIfMemberWriteBlocked(target.GetType(), propertyName);
+
             // IDictionary (包括 Dictionary<string, object>) 支持点号访问设置键值
             if (target is IDictionary dict)
             {
