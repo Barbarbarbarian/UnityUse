@@ -278,7 +278,11 @@ namespace UnityUse.InputScript
                 case "click":
                 {
                     var (button, target) = ParseClick(act);
-                    Apply(_backend!.PointerDown(target, button), act);
+                    // 先就位隔一帧再按下：按下射线取指针记录的当前位置，同帧 teleport+按下
+                    // 会以旧位置（新指针记录默认 0,0）落点——与 scroll 的 hover 竞态同构
+                    Apply(_backend!.MoveTo(target), act);
+                    yield return true;
+                    Apply(_backend.PointerDown(target, button), act);
                     yield return true;                       // down → 1 帧 → up：物理真实跨 2 帧
                     Apply(_backend.PointerUp(target, button), act);
                     yield break;
@@ -292,7 +296,9 @@ namespace UnityUse.InputScript
                     if (!UisTargetResolver.TryResolve(to, out var toPos, out _, out var e2, out var c2))
                         ThrowFail(act, to, e2 ?? "resolve failed", c2, "check the path (list_hierarchy/find_objects)");
 
-                    Apply(_backend!.DragBegin(from, 0), act);
+                    Apply(_backend!.MoveTo(from), act);      // 先就位隔一帧（与 click/scroll 同构的落点竞态防护）
+                    yield return true;
+                    Apply(_backend.DragBegin(from, 0), act);
                     yield return true;                       // down 后至少 1 帧才开始移动
                     for (var i = 1; i <= steps; i++)
                     {
@@ -405,8 +411,10 @@ namespace UnityUse.InputScript
 
                     if (typeTarget != null)
                     {
-                        // 带目标：先点击聚焦（down/up 分帧，与 click 相同）
-                        Apply(_backend!.PointerDown(typeTarget, 0), act);
+                        // 带目标：先点击聚焦（就位+down/up 各分帧，与 click 相同的落点防护）
+                        Apply(_backend!.MoveTo(typeTarget), act);
+                        yield return true;
+                        Apply(_backend.PointerDown(typeTarget, 0), act);
                         yield return true;
                         Apply(_backend.PointerUp(typeTarget, 0), act);
                         yield return true;
@@ -448,7 +456,17 @@ namespace UnityUse.InputScript
                 case "scroll":
                 {
                     var (scrollTarget, notches) = ParseScroll(act);
-                    Apply(_backend!.Scroll(scrollTarget, notches), act);
+                    if (scrollTarget != null)
+                    {
+                        // 先就位并隔一帧再发滚轮：滚轮分发走模块的 hover 链（pointerEnter），
+                        // 同帧 teleport+滚轮会在 hover 完成前把滚轮派发到 null（一次性消费）；
+                        // 位置先行一帧，模块完成 raycast/enter 后滚轮才有落点。
+                        // 第二帧仍带目标：injected 同位置重解析幂等（hover 已建立）；
+                        // dispatch 的目标形态直接分发（编辑态裸坐标无射线可用）
+                        Apply(_backend!.MoveTo(scrollTarget), act);
+                        yield return true;
+                    }
+                    Apply(_backend.Scroll(scrollTarget, notches), act);
                     yield break;
                 }
 

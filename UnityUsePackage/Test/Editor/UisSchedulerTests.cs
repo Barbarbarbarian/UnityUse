@@ -86,11 +86,15 @@ namespace UnityUse.Test.Editor
                 UisRunEnvironment.Create(), new UisRunOptions { TimeoutSec = 30 }, null, out _);
 
             InputScriptScheduler.Instance.Tick();
-            Assert.AreEqual(0, _clickCount, "第 1 帧只应有 down（物理真实：down/up 分帧）");
+            Assert.AreEqual(0, _clickCount, "第 1 帧只就位（指针落点防护：teleport 后隔帧再按下）");
             Assert.IsTrue(InputScriptScheduler.Instance.IsRunning);
 
             InputScriptScheduler.Instance.Tick();
-            Assert.AreEqual(1, _clickCount, "第 2 帧 up+click");
+            Assert.AreEqual(0, _clickCount, "第 2 帧只应有 down（物理真实：down/up 分帧）");
+            Assert.IsTrue(InputScriptScheduler.Instance.IsRunning);
+
+            InputScriptScheduler.Instance.Tick();
+            Assert.AreEqual(1, _clickCount, "第 3 帧 up+click");
         }
 
         [Test]
@@ -180,6 +184,7 @@ namespace UnityUse.Test.Editor
             InputScriptScheduler.Instance.TrySubmit(timeline!, new UisBackendDispatch(),
                 UisRunEnvironment.Create(), new UisRunOptions { TimeoutSec = 30 }, null, out _);
 
+            InputScriptScheduler.Instance.Tick();              // 就位帧（指针落点防护）
             InputScriptScheduler.Instance.Tick();              // drag begin
             Assert.AreEqual(1, recorder.Begin, "down+beginDrag 已发生");
             for (var i = 0; i < 10; i++) InputScriptScheduler.Instance.Tick();

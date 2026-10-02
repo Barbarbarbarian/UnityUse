@@ -50,6 +50,25 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**UIS pointer-verb landing (hover/press races in the merged pointer)**
+
+- all pointer verbs (click/drag/type-focus/scroll) now settle the pointer position one
+  frame before acting: InputSystemUIInputModule merges real and virtual mice into a
+  single pointer whose hover chain and press raycast need one update after a teleport —
+  same-frame teleport+wheel dispatched the one-shot wheel to a null hover (scroll
+  visibly did nothing), same-frame teleport+press could raycast from the stale
+  (0,0) record position. Replay of scroll-heavy recordings now lands (verified with
+  the user's recording: ScrollRect full-range, dialog flow, typed text — real cursor
+  parked away from the Game view)
+- the injected backend suppresses real mouse/keyboard devices for the duration of a
+  replay (merged-pointer interference: any physical mouse movement steals the shared
+  pointer's position/hover mid-script) and restores them in the ReleaseAllHeld
+  termination invariant; editor UI is unaffected (game-side input only)
+- note for test hygiene: recompiles during play mode (e.g. force-importing scripts
+  while testing) wipe UnityEvent runtime listeners — UcmdBehaviour/panel wirings added
+  via AddListener silently die and Awake does not re-run, which poisoned click tests
+  mid-session; enter a fresh play session after mid-play imports
+
 **UIS replay warm-up hardening + panel naming**
 
 - the panel's direct "Replay Input" now also defers submission when clicked within the

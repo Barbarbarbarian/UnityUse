@@ -32,6 +32,7 @@ namespace UnityUse.InputScript.Injection
         private Vector2 _pos;
         private MouseButton _heldButtons;
         private readonly HashSet<Key> _heldKeys = new();
+        private readonly List<InputDevice> _suppressedRealDevices = new();
         private bool _released;
 
         public int EventsDispatched { get; private set; }
@@ -40,6 +41,26 @@ namespace UnityUse.InputScript.Injection
         {
             _mouse = InputSystem.AddDevice<Mouse>();
             _keyboard = InputSystem.AddDevice<Keyboard>();
+            SuppressRealDevices();
+        }
+
+        /// <summary>
+        /// 回放期间接管输入语境：InputSystemUIInputModule 把真/虚拟鼠标合并为单一指针——
+        /// 真实设备任何事件（鼠标一动）都会偷走共享指针的位置与 hover，合成输入的中途会被
+        /// 干扰。禁用真实鼠标/键盘（仅游戏侧输入，编辑器 UI 不受影响）；ReleaseAllHeld
+        /// （任何终态必经的清理不变量）恢复，域重载亦天然复位。
+        /// </summary>
+        private void SuppressRealDevices()
+        {
+            foreach (var device in InputSystem.devices)
+            {
+                if (!device.added || ReferenceEquals(device, _mouse) || ReferenceEquals(device, _keyboard)) continue;
+                if (device is Mouse or Keyboard)
+                {
+                    InputSystem.DisableDevice(device);
+                    _suppressedRealDevices.Add(device);
+                }
+            }
         }
 
         public UisResult MoveTo(UisTarget target)
@@ -205,6 +226,9 @@ namespace UnityUse.InputScript.Injection
             {
                 if (_mouse != null && _mouse.added) InputSystem.RemoveDevice(_mouse);
                 if (_keyboard != null && _keyboard.added) InputSystem.RemoveDevice(_keyboard);
+                foreach (var device in _suppressedRealDevices)
+                    if (device.added) InputSystem.EnableDevice(device);
+                _suppressedRealDevices.Clear();
             }
         }
 
@@ -228,6 +252,8 @@ namespace UnityUse.InputScript.Injection
         {
             if (_mouse == null || !_mouse.added) return;
             // MouseState.buttons 是 ushort 位掩码；位序即 MouseButton 枚举序（bit0=左/bit1=右/bit2=中）
+            // 位置/按钮走状态直写即可（action 系统按更新轮询状态，click 的按下射线一直可靠）；
+            // 滚轮是唯一必须事件入队的控件（读后归零的 delta，直写会在被读到前清零）——见 Scroll()
             InputState.Change(_mouse, new MouseState
             {
                 position = _pos,
