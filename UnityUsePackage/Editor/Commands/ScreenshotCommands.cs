@@ -248,12 +248,14 @@ namespace UnityUse.Editor.Commands
             public int target_instance_id;
 
             // 域重载重跑支持:首轮聚焦前把用户原始相机状态存进载荷(局部变量活不过重载),
-            // 重跑时先还原孤儿聚焦状态再重新走完整流程;has_original 为 false 表示首轮或已还原
+            // 重跑时先还原孤儿聚焦状态再重新走完整流程;has_original 为 false 表示首轮或已还原。
+            // 注意:Vector3/Quaternion 不能直接做 JSON 载荷字段——Vector3.normalized 等属性
+            // 返回自身类型,反射序列化无限递归(self-referencing loop),必须用 float 分量 DTO
             public bool has_original;
             public bool original_orthographic;
             public float original_size;
-            public Vector3 original_pivot = Vector3.zero;
-            public Quaternion original_rotation = Quaternion.identity;
+            public Vector3Data original_pivot = new();
+            public QuaternionData original_rotation = new();
         }
 
         /// <summary>
@@ -282,8 +284,8 @@ namespace UnityUse.Editor.Commands
                 {
                     sceneView.orthographic = payload.original_orthographic;
                     sceneView.size = payload.original_size;
-                    sceneView.pivot = payload.original_pivot;
-                    sceneView.rotation = payload.original_rotation;
+                    sceneView.pivot = payload.original_pivot.ToVector3();
+                    sceneView.rotation = payload.original_rotation.ToQuaternion();
                     sceneView.Repaint();
                 }
                 catch { /* 还原尽力而为,不阻断重跑 */ }
@@ -309,8 +311,8 @@ namespace UnityUse.Editor.Commands
             payload.has_original = true;
             payload.original_orthographic = originalOrthographic;
             payload.original_size = originalSize;
-            payload.original_pivot = originalPivot;
-            payload.original_rotation = originalRotation;
+            payload.original_pivot = Vector3Data.From(originalPivot);
+            payload.original_rotation = QuaternionData.From(originalRotation);
             PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
 
             // 调整相机对准目标

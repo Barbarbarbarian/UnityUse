@@ -869,6 +869,25 @@ namespace UnityUse.Editor.Commands
         public float x = 0f;
         public float y = 0f;
         public float z = 0f;
+
+        public static Vector3Data From(Vector3 v) => new() { x = v.x, y = v.y, z = v.z };
+        public Vector3 ToVector3() => new(x, y, z);
+    }
+
+    /// <summary>
+    /// Quaternion 的 JSON 载荷 DTO。Quaternion/Vector3 不能直接放进 JSON 序列化的载荷类：
+    /// Vector3.normalized 等属性返回自身类型，反射序列化会无限递归（self-referencing loop）。
+    /// </summary>
+    [Serializable]
+    public class QuaternionData
+    {
+        public float x = 0f;
+        public float y = 0f;
+        public float z = 0f;
+        public float w = 1f;
+
+        public static QuaternionData From(Quaternion q) => new() { x = q.x, y = q.y, z = q.z, w = q.w };
+        public Quaternion ToQuaternion() => new(x, y, z, w);
     }
 
     [Serializable]

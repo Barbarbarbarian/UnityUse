@@ -89,6 +89,14 @@ it became a derived field), not official release dates.
 - 3 new sandbox regression tests; headless 891/0/7; live-editor smoke verified:
   UnityWebRequest.Get now returns "blocked namespace 'UnityEngine.Networking'"
 
+- `capture_screenshot` with a focus target always failed with "Self referencing
+  loop detected for property 'normalized'": the domain-reload rerun payload class
+  (`SceneTargetPayload`) held raw `Vector3`/`Quaternion` fields, and Newtonsoft
+  reflection-serialization recurses into `Vector3.normalized` forever. The fields
+  are now float-component DTOs (`Vector3Data` reused; new `QuaternionData`), so
+  scene+target screenshots work end to end (focus → capture → camera-state
+  restore survives domain reloads)
+
 ### Added
 
 **Input Recorder panel: Replay section**
