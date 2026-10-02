@@ -50,6 +50,12 @@ public class ConnectResult
     /// <summary>编辑器 Interaction Mode（见 Unity 端 PingResult 同名字段；Runtime Player 连接为 null）。
     /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢</summary>
     public string? EditorInteractionMode { get; set; }
+    /// <summary>UnityUse 包是否以 Junction/符号链接形式导入(仅 Editor)。
+    /// true = 实时联动源码仓库,但 Unity 变更扫描偶发漏文件,源码改动后需强制重导入验证;
+    /// false = 普通导入,源码仓库的后续改动与本编辑器无关。见 Unity 端 PingResult 同名字段。</summary>
+    public bool? PackageIsLink { get; set; }
+    /// <summary>UnityUse 包在本项目的导入路径(如 "Packages/UnityUsePackage";junction 名因宿主而异)。</summary>
+    public string? PackagePath { get; set; }
     public string? Error { get; set; }
     /// <summary>Unity 项目根目录（Assets 父目录）。仅 Editor 有意义；Runtime Player 为构建路径。</summary>
     public string? ProjectPath { get; set; }
@@ -92,6 +98,10 @@ public class PingResponse
     /// <summary>编辑器 Interaction Mode（见 Unity 端 PingResult 同名字段；Runtime Player 连接为 null）。
     /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢</summary>
     public string? EditorInteractionMode { get; set; }
+    /// <summary>UnityUse 包是否以 Junction/符号链接形式导入(仅 Editor)。见 Unity 端 PingResult 同名字段。</summary>
+    public bool? PackageIsLink { get; set; }
+    /// <summary>UnityUse 包导入路径(如 "Packages/UnityUsePackage")。</summary>
+    public string? PackagePath { get; set; }
     /// <summary>Unity 项目根目录。仅 Editor 有意义；Runtime Player 为构建路径。</summary>
     public string? ProjectPath { get; set; }
     /// <summary>是否为 Editor 连接（true=Editor，false=Runtime Player）。用于判断是否值得扫描 addon。</summary>
@@ -101,7 +111,7 @@ public class PingResponse
 }
 
 /// <summary>
-/// Unity 命令响应包装类（用于解析包装格式）
+/// 断开响应
 /// </summary>
 public class UnityCommandResponse<T>
 {
@@ -127,6 +137,10 @@ public class PingResult
     /// <summary>编辑器 Interaction Mode（见 Unity 端 PingResult 同名字段；Runtime Player 连接为 null）。
     /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢</summary>
     public string? EditorInteractionMode { get; set; }
+    /// <summary>UnityUse 包是否以 Junction/符号链接形式导入(仅 Editor)。见 Unity 端 PingResult 同名字段。</summary>
+    public bool? PackageIsLink { get; set; }
+    /// <summary>UnityUse 包导入路径(如 "Packages/UnityUsePackage")。</summary>
+    public string? PackagePath { get; set; }
     public string? ProjectPath { get; set; }
     public bool IsEditor { get; set; } = true;
     /// <summary>项目内可复用的 addon 摘要。仅 ping 带 include_addons=true 时填充。</summary>

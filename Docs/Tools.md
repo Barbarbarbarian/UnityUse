@@ -109,13 +109,17 @@ scan(query: "demo")
   "unity_version": "2022.3.1f1",
   "pipe_name": "unity_use_myproject",
   "run_in_background": false,
-  "editor_interaction_mode": "default"
+  "editor_interaction_mode": "default",
+  "package_is_link": true,
+  "package_path": "Packages/UnityUsePackage"
 }
 ```
 
 > `run_in_background`（即 `Application.runInBackground`）：为 `false` 时编辑器/播放器**失焦即暂停播放循环**——后台采样、自动化测试、远程驱动等场景必须先开启，否则拿到的帧数据是冻结的。可用 `execute_script` 执行 `Application.runInBackground = true;` 开启（仅影响本次运行，不修改 PlayerSettings）。
 >
 > `editor_interaction_mode`（仅 Editor，Runtime Player 为 `null`）：编辑器 Interaction Mode（`default`/`no_throttling`/`monitor_refresh_rate`/`custom`）。非 `no_throttling` 时编辑器失焦会被**节流**，后台命令显著变慢（命令派发、UIS 回放等都是帧驱动）。人工开启路径：`Tools/NovaUnityUse/Control Panel` 的"允许后台运行"开关（同时解决本项和 `run_in_background`，机器级设置）。
+>
+> `package_is_link` / `package_path`（仅 Editor）：UnityUse 包是否以 Junction/符号链接形式导入、及其在本项目的导入路径。`true` = 实时联动源码仓库——源码改动会被本编辑器看到，但 Unity 的变更扫描**偶发漏文件**，源码改动后需 `AssetDatabase.ImportAsset(<package_path>/<relpath>, ForceSynchronousImport)` 强制重导入验证；`false` = 普通导入（拷贝/embedded），源码仓库的后续改动与本编辑器无关。
 
 #### 错误
 

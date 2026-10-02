@@ -335,6 +335,19 @@ it became a derived field), not official release dates.
 
 ### Added
 
+**pair / connection info**
+
+- pair (MCP + CLI + ping) now reports the UnityUse package import form:
+  `package_is_link` (junction/symlink vs regular copy) and `package_path` (the actual
+  import path under Packages/ — the junction name differs per host project). Agents can
+  decide whether source-repo edits reach the paired editor and whether changed files
+  need a forced reimport (junction changes are occasionally missed by Unity's change
+  scan — the documented reason behind the force-reimport verification protocol)
+- CLI `pair --json` now emits the standard envelope on stdout (success result or
+  error + exit 1) instead of human-readable text — it previously bypassed the JSON
+  pipeline, breaking "stdout is a single parseable JSON document"; the
+  multiple-instances case is an error envelope instead of a text list with exit 0
+
 **UCMD language / executor**
 
 - `try`/`catch`/`finally`/`throw` parse-accepted; `finally` has real semantics (runs on

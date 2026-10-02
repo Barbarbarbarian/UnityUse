@@ -49,6 +49,13 @@ public class PairResponse
     /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢——提示用户在
     /// Tools/NovaUnityUse/Control Panel 开启"允许后台运行"，或 execute_script 设 EditorPrefs 后重启</summary>
     public string? EditorInteractionMode { get; set; }
+    /// <summary>UnityUse 包是否以 Junction/符号链接形式导入(仅 Editor)。
+    /// true = 实时联动源码仓库:源码改动会被本编辑器看到,但 Unity 变更扫描偶发漏文件,
+    /// 源码改动后需 AssetDatabase.ImportAsset(..., ForceSynchronousImport) 强制重导入验证;
+    /// false = 普通导入,源码仓库的后续改动与本编辑器无关。</summary>
+    public bool? PackageIsLink { get; set; }
+    /// <summary>UnityUse 包在本项目的导入路径(如 "Packages/UnityUsePackage";junction 名因宿主项目而异)。</summary>
+    public string? PackagePath { get; set; }
     public string? PipeName { get; set; }
     public string? Error { get; set; }
     /// <summary>Unity 项目根目录（仅 Editor 有意义）。</summary>

@@ -1,3 +1,5 @@
+using System.Linq;
+using UnityUse.Cli.CliFramework;
 using UnityUse.Cli.Services;
 using UnityUse.Core.Models;
 using UnityUse.Core.Services;
@@ -42,6 +44,19 @@ Examples:
     /// </summary>
     private static void PrintConnectionInfo(ConnectResult result)
     {
+        // --json 模式:标准信封(与所有 Unity 命令一致,此前 pair 把人类文本打进 stdout
+        // 破坏"stdout 恒为单个可解析 JSON"契约——pair/scan 绕过 JSON 管线是审计遗留 P1)
+        if (CliOptions.JsonMode)
+        {
+            WriteJson(new
+            {
+                id = (string?)null,
+                success = true,
+                result
+            });
+            return;
+        }
+
         Console.WriteLine(result.IsEditor
             ? $"Paired with Unity project: {result.ProjectName}"
             : $"Paired with remote Player: {result.ProjectName}");
@@ -63,6 +78,12 @@ Examples:
             result.EditorInteractionMode != "no_throttling")
             Console.WriteLine($"Editor interaction mode: {result.EditorInteractionMode} (background-throttled) - " +
                               "unfocused editor processes commands slowly; enable 'Allow background run' in Tools/NovaUnityUse/Control Panel");
+        // 包导入形态:junction/符号链接 = 实时联动源码仓库(变更扫描偶发漏文件,源码改动需强制重导入验证)
+        if (result.IsEditor && result.PackageIsLink == true)
+            Console.WriteLine($"Package import: {result.PackagePath} (junction/symlink - live-linked to the source repo; " +
+                              "source edits need a forced reimport to be picked up reliably)");
+        else if (result.IsEditor && result.PackageIsLink == false && !string.IsNullOrEmpty(result.PackagePath))
+            Console.WriteLine($"Package import: {result.PackagePath} (regular copy - source repo edits do NOT reach this editor)");
 
         // addon 摘要：由 Unity 端扫描 Assets/+Packages/ 返回（与 MCP pair 返回的 Addons 内容一致）
         if (result.Addons != null && result.Addons.Count > 0)
@@ -95,6 +116,15 @@ Examples:
 
             if (pipes.Count > 1)
             {
+                // 多实例是"需要用户选择"的失败形态:JSON 模式走信封 + exit 1,
+                // 普通模式列实例清单(此前两种模式都是纯文本 + exit 0)
+                if (CliOptions.JsonMode)
+                {
+                    WriteError($"Multiple Unity instances found ({pipes.Count}): " +
+                                string.Join(", ", pipes.Select(p => p.Name)) + ". Specify one: pair <pipe_name>",
+                        "cli");
+                    return;
+                }
                 Console.WriteLine("Multiple Unity instances found:");
                 for (int i = 0; i < pipes.Count; i++)
                 {

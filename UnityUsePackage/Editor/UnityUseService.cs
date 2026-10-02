@@ -190,6 +190,10 @@ namespace UnityUse.Editor
                 project_path = Directory.GetParent(Application.dataPath)?.FullName ?? ""
             };
 
+            // 包导入形态:Junction/符号链接 = 实时联动源码仓库(变更扫描偶发漏文件,
+            // 改完需强制重导入);普通导入 = 源码仓库改动与本编辑器无关
+            TryFillPackageLinkInfo(result);
+
             // include_addons=true 时附加工程内 addon 列表（扫描 Assets/+Packages/，排除测试脚本）
             if (includeAddons)
             {
@@ -200,9 +204,49 @@ namespace UnityUse.Editor
             return result;
         }
 
-        private static string GetRenderPipelineName()
+        /// <summary>
+        /// 填充包导入形态信息:扫描 Packages/ 下各目录的 package.json 定位本包
+        /// (PackageManager 的注册表 API 是 internal;junction 名因宿主项目而异,不能猜),
+        /// 再以 ReparsePoint 属性判定 Junction/符号链接(Windows 上二者都带该位;
+        /// 判不出就如实报 false,不猜测)。
+        /// </summary>
+        private static void TryFillPackageLinkInfo(PingResult result)
         {
-            var rp = GraphicsSettings.currentRenderPipeline;
+            try
+            {
+                const string ourPackageId = "com.novaunity.use";
+                var packagesRoot = Path.Combine(
+                    Directory.GetParent(Application.dataPath)!.FullName, "Packages");
+                if (!Directory.Exists(packagesRoot)) return;
+
+                foreach (var dir in new DirectoryInfo(packagesRoot).EnumerateDirectories())
+                {
+                    var manifest = Path.Combine(dir.FullName, "package.json");
+                    if (!File.Exists(manifest)) continue;
+
+                    string name;
+                    try
+                    {
+                        var json = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(manifest));
+                        name = json.Value<string>("name") ?? "";
+                    }
+                    catch { continue; }
+
+                    if (name != ourPackageId) continue;
+
+                    result.package_path = $"Packages/{dir.Name}";
+                    result.package_is_link = (dir.Attributes & FileAttributes.ReparsePoint) != 0;
+                    return;
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[UnityUse] package link detection failed: {ex.Message}");
+            }
+        }
+
+        private static string GetRenderPipelineName()
+        {            var rp = GraphicsSettings.currentRenderPipeline;
             if (rp == null) return "Built-in";
 
             var rpType = rp.GetType().Name;

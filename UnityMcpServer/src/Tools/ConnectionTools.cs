@@ -154,6 +154,8 @@ public class ConnectionTools : StatelessToolBase
             IsPlaying = result.IsPlaying,
             RunInBackground = result.RunInBackground,
             EditorInteractionMode = result.EditorInteractionMode,
+            PackageIsLink = result.PackageIsLink,
+            PackagePath = result.PackagePath,
             PipeName = pipeName,
             ProjectPath = result.ProjectPath
         };
@@ -201,6 +203,8 @@ public class ConnectionTools : StatelessToolBase
             IsPlaying = tcpResult.IsPlaying,
             RunInBackground = tcpResult.RunInBackground,
             EditorInteractionMode = tcpResult.EditorInteractionMode,
+            PackageIsLink = tcpResult.PackageIsLink,
+            PackagePath = tcpResult.PackagePath,
             PipeName = $"{host}:{port}",
             ProjectPath = tcpResult.ProjectPath
         }, JsonOptions);
