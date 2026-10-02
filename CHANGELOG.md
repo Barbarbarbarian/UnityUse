@@ -26,6 +26,13 @@ it became a derived field), not official release dates.
   while recording — synthetic input would be captured since it writes the very
   devices the capture samples; recording refused while a script is replaying,
   including the hotkey path)
+- "Enter Play Mode & Replay" defers the actual submission by 0.5s after play
+  entry: the first frames of play mode are the input-module warm-up window
+  (InputSystemUIInputModule has not processed an update yet — a virtual device's
+  down/up pair collapses into its first processing window and onClick never
+  fires). Scripts starting with an immediate click used to lose it and fail
+  downstream on inactive targets; the grace is dropped with a warning if play
+  mode is exited within the window
 
 **UIS replay closure (record → replay)**
 

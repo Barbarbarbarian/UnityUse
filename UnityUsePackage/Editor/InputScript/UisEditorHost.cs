@@ -65,6 +65,7 @@ namespace UnityUse.InputScript.Editor
             {
                 if (!Application.isPlaying)
                     InputScriptScheduler.Instance.Tick();
+                TickDeferredReplay();
                 PollRecorderRecoveryState();
             };
 
@@ -118,10 +119,12 @@ namespace UnityUse.InputScript.Editor
                     }
                     else if (ConsumePendingReplay() is { } replayPath)
                     {
-                        // 面板组合宏：进 Play 后自动提交回放（失败 loudly——面板此刻可能已合上）
-                        var result = InputScriptCommands.ReplayScript(replayPath, pauseOnFinish: false);
-                        if (result is { success: false })
-                            Debug.LogWarning($"[Replay] {result.error}");
+                        // 面板组合宏：进 Play 后提交回放——但不在本回调里同步提交：Play 进入的
+                        // 最初几帧是输入模块暖机窗口（InputSystemUIInputModule 还没处理过任何
+                        // 输入更新，虚拟设备的 down/up 会在其首个处理窗口内合并，onClick 不触发；
+                        // 实测无前导等待的录制在 L3 丢失点击），经 update 时间戳延迟 0.5s
+                        _deferredReplayPath = replayPath;
+                        _deferredReplayAt = EditorApplication.timeSinceStartup + ReplayStartGraceSec;
                     }
                 }
                 else if (change == PlayModeStateChange.ExitingPlayMode)
@@ -198,6 +201,29 @@ namespace UnityUse.InputScript.Editor
             if (string.IsNullOrEmpty(path)) return null;
             SessionState.EraseString(PendingReplayKey);
             return path;
+        }
+
+        // ── 组合宏回放的延迟提交（输入模块暖机缓冲；静态字段——域重载即弃，见注释） ──
+
+        private const double ReplayStartGraceSec = 0.5;
+        private static string? _deferredReplayPath;
+        private static double _deferredReplayAt;
+
+        private static void TickDeferredReplay()
+        {
+            if (_deferredReplayPath == null || EditorApplication.timeSinceStartup < _deferredReplayAt) return;
+            var path = _deferredReplayPath;
+            _deferredReplayPath = null;
+
+            // 缓冲窗口内退出了 Play（组合宏被取消）：编辑态提交会脱离"回放测试"语境，弃单
+            if (!Application.isPlaying)
+            {
+                Debug.LogWarning("[Replay] play mode exited before the deferred replay started — replay dropped");
+                return;
+            }
+            var result = InputScriptCommands.ReplayScript(path, pauseOnFinish: false);
+            if (result is { success: false })
+                Debug.LogWarning($"[Replay] {result.error}");
         }
 
 
