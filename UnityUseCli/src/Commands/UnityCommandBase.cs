@@ -64,7 +64,7 @@ public abstract class UnityCommandBase : Command
             while (true)
             {
                 using var scanConn = new ConnectionManager();
-                availablePipes = scanConn.ScanPipes();
+                availablePipes = scanConn.ScanPipes(localOnly: true);
 
                 if (availablePipes.Any(p => p.Name == config.Name))
                 {
@@ -152,7 +152,7 @@ public abstract class UnityCommandBase : Command
             bool pipeStillExists;
             using (var probe = new ConnectionManager())
             {
-                pipeStillExists = probe.ScanPipes().Any(p => p.Name == pipeName);
+                pipeStillExists = probe.ScanPipes(localOnly: true).Any(p => p.Name == pipeName);
             }
 
             if (attempt >= 2 || !pipeStillExists)
@@ -220,7 +220,7 @@ public abstract class UnityCommandBase : Command
             try
             {
                 using var probe = new ConnectionManager();
-                pipeAlive = probe.ScanPipes().Any(p => p.Name == pairedName);
+                pipeAlive = probe.ScanPipes(localOnly: true).Any(p => p.Name == pairedName);
             }
             catch { /* 探测失败不影响提示 */ }
         }

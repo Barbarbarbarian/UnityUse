@@ -14,7 +14,7 @@ public interface IConnectionManager
     string? CurrentProject { get; }
     bool IsConnected { get; }
 
-    IReadOnlyList<PipeInfo> ScanPipes(string? query = null);
+    IReadOnlyList<PipeInfo> ScanPipes(string? query = null, bool localOnly = false);
     Task<ConnectResult> ConnectAsync(string pipeName, bool includeAddons = false);
     Task<ConnectResult> ConnectTcpAsync(string host, int port, bool includeAddons = false);
     Task DisconnectAsync();
@@ -53,9 +53,14 @@ public class ConnectionManager : IConnectionManager, IDisposable
     /// 扫描可用的连接（本地 NamedPipe + 远程 UDP 信标合并）。
     /// IReadOnlyList:急切建表 + 消费方普遍要 Count/索引,免掉各自的 ToList 拷贝
     /// </summary>
-    public IReadOnlyList<PipeInfo> ScanPipes(string? query = null)
+    public IReadOnlyList<PipeInfo> ScanPipes(string? query = null, bool localOnly = false)
     {
         var localPipes = NamedPipeEnumerator.ListPipes(query);
+
+        // localOnly:配对管道路径的宽限轮询只需要确认本地管道存在,跳过 2 秒的 UDP
+        // beacon 发现(没 Player 广播时等满 2s——此前每次命令都交这笔税)
+        if (localOnly)
+            return localPipes;
 
         // 远程 UDP 信标发现（失败不影响本地结果）
         List<PipeInfo> remotePipes;
