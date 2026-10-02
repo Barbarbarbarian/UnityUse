@@ -204,7 +204,12 @@ public class ConnectionManager : IConnectionManager, IDisposable
             return new ConnectResult
             {
                 Success = false,
-                Error = ex.Message
+                // 带管道名(2026-10):.NET 管道异常的消息不含路径("Access to the path is denied."
+                // 不说是哪个路径),排查 IL 标签/ACL 问题时全靠猜——这里补上
+                Error = $"Connection failed (pipe \\\\.\\pipe\\{pipeName}): {ex.Message}" +
+                        (ex is UnauthorizedAccessException
+                            ? " — if this persists, check the exe's NTFS integrity level (icacls <exe>; Low IL blocks pipes created by other processes)"
+                            : "")
             };
         }
     }
