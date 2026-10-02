@@ -10,6 +10,20 @@ it became a derived field), not official release dates.
 
 ## [0.2.0] - UNRELEASED (version line since 2026-07-22)
 
+### Fixed
+
+**Security — UCMD sandbox namespace blocklist additions (2026-10 audit round 2)**
+
+- `UnityEngine.Networking` (and `UnityEngine.Experimental.Networking`): UnityWebRequest
+  could GET/POST to arbitrary URLs — full HTTP egress + response readback via
+  `downloadHandler.text` — the sandbox's "network unreachable" promise was broken
+- `Microsoft.Win32`: Registry/RegistryKey could write persistent registry keys
+  (e.g. HKCU Run autostart); available in Unity's Mono mscorlib
+- `System.Media`: SoundPlayer supports `http://` URLs with synchronous download
+  (egress + single-call blocking DoS beyond the interpreter's timeout check)
+- 3 new sandbox regression tests; headless 891/0/7; live-editor smoke verified:
+  UnityWebRequest.Get now returns "blocked namespace 'UnityEngine.Networking'"
+
 ### Added
 
 **Input Recorder panel: Replay section**

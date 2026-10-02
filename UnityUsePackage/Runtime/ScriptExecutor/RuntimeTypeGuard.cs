@@ -75,9 +75,13 @@ namespace UnityUse.ScriptExecutor
         // 完全禁止的命名空间前缀(该前缀下任何类型在任何漏斗都拒绝)
         private static readonly string[] BlockedNamespacePrefixes =
         {
-            "System.Net",                     // 网络整族
-            "System.Reflection.Emit",         // 动态代码生成整族
-            "System.Runtime.InteropServices", // 非托管面:Marshal/GCHandle/Unsafe
+            "System.Net",                              // 网络整族
+            "System.Reflection.Emit",                  // 动态代码生成整族
+            "System.Runtime.InteropServices",          // 非托管面:Marshal/GCHandle/Unsafe
+            "UnityEngine.Networking",                  // Unity 网络栈:UnityWebRequest 出网+数据外带(2026-10 P0)
+            "UnityEngine.Experimental.Networking",     // 旧版 Networking(同上)
+            "Microsoft.Win32",                         // 注册表:Registry/RegistryKey 持久化(2026-10 P0)
+            "System.Media",                            // SoundPlayer 同步 HTTP(2026-10 P1)
         };
 
         // System.IO 命名空间里放行的静态类型:File/Directory 随后由 ValidateIoOperation

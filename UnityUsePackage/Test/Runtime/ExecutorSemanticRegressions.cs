@@ -102,6 +102,40 @@ namespace UnityUse.Test
 			StringAssert.Contains("context_object_path", result.error!.message);
 		}
 
+		// ── 批次六沙盒加固:Unity 网络栈 / 注册表 / SoundPlayer(命名空间前缀追加) ──
+
+		[Test]
+		public void Sandbox_UnityWebRequest_BlockedAtRuntime()
+		{
+			// UnityEngine.Networking 整命名空间此前不在任何名单——UnityWebRequest.Get 可任意出网
+			// + downloadHandler.text 外带(2026-10 审计 P0)
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var req = UnityEngine.Networking.UnityWebRequest.Get(\"http://127.0.0.1/ping\");\n" +
+					"return req;"));
+			StringAssert.Contains("Runtime safety guard", ex!.Message);
+		}
+
+		[Test]
+		public void Sandbox_Registry_BlockedAtRuntime()
+		{
+			// Microsoft.Win32.Registry 可写自启动注册表键(持久化),Mono mscorlib 自带
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"return Microsoft.Win32.Registry.GetValue(\"HKEY_CURRENT_USER\\\\Software\\\\Test\", \"k\", null);"));
+			StringAssert.Contains("Runtime safety guard", ex!.Message);
+		}
+
+		[Test]
+		public void Sandbox_SoundPlayer_BlockedAtRuntime()
+		{
+			// System.Media.SoundPlayer 支持 http:// URL 的同步下载(出网 + 阻塞 DoS)
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var sp = new System.Media.SoundPlayer(\"http://127.0.0.1/x.wav\");\nreturn sp;"));
+			StringAssert.Contains("Runtime safety guard", ex!.Message);
+		}
+
 		// ── 批次五:数值族对称性 / char 数值比较 / Vector 近似相等 ──
 
 		[Test]
