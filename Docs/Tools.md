@@ -74,10 +74,6 @@
 
 参数说明已下沉到 JSON schema 的 `properties[].description`（参数级 `[Description]`），枚举型参数（`level`/`action`/`view`/`section`/`backend` 等）在 schema 中暴露枚举值——传错值在客户端即被校验拒绝，不再消耗一次 Unity 往返。枚举绑定大小写不敏感（`error` 与 `Error` 均可）。
 
-### capture_screenshot 内联图像
-
-截图工具返回 MCP 内容块：文本块（JSON 结果，含 `file_path`/`screen_size`）+ 图像块（PNG base64，vision 客户端直接渲染，省一次文件读取）。文件尚未落盘时（game 视图帧末异步写盘）仅返回文本。
-
 ### 命名约定（工具名 / 参数名）
 
 三端的命名规则不同，跨端调用时注意：
@@ -607,11 +603,14 @@ find_references(target_path: "Player", max_results: 20)
 {
   "success": true,
   "file_path": "C:/Projects/MyProject/Temp/scene_screenshot_20240115_103000.png",
+  "screen_size": [1344, 539],
   "message": "Screenshot is written asynchronously at end of frame; the file may not exist yet — wait a moment before reading it."
 }
 ```
 
 > `message` 仅在异步截图（Game 视图，或指定了目标物体的 Scene 视图）时返回，提醒文件稍候才会写盘；同步截图无此字段。
+>
+> **MCP 内联图像**：工具返回 MCP 内容块——文本块（上方 JSON 结果）+ 图像块（PNG base64），vision 客户端直接渲染，省一次读盘往返；文件尚未落盘时（game 视图帧末异步写盘）仅返回文本块。CLI 行为不变（仅落盘文件并输出 JSON）。
 
 #### 错误
 
