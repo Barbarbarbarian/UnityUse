@@ -177,10 +177,13 @@ namespace UnityUse.InputScript.Injection
                 if (!UisTargetResolver.TryResolve(target, out var pos, out _, out var error, out var context))
                     return UisResult.Fail(context != null ? $"{error} ({context})" : error ?? "resolve failed");
                 _pos = pos;
+                WriteMouse();   // 指针先行就位（位置是绝对状态，直写可靠——click 已证）
             }
 
-            // 120/刻度 = Windows raw input 惯例；IS 的 scroll 是 delta 控件，下次更新归零
-            WriteMouse(new Vector2(0, 120f * notches));
+            // 120/刻度 = Windows raw input 惯例。滚轮必须走事件入队：scroll 是帧内归零的 delta
+            // 控件，MouseState 直写会在输入更新读到前被清掉（click 的位置/按键是绝对状态不受
+            // 影响）——真实滚轮正是事件路径，InputSystemUIInputModule 的 wheel action 只认它
+            InputSystem.QueueDeltaStateEvent(_mouse.scroll, new Vector2(0, 120f * notches));
             EventsDispatched++;
             return UisResult.Ok();
         }

@@ -50,6 +50,22 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**UIS scroll (real wheel + replay)**
+
+- injected backend scroll now reaches the UI: the wheel is queued as a
+  `QueueDeltaStateEvent` instead of being written through MouseState — scroll is a
+  zero-after-read delta control, so a direct state write was cleared before
+  InputSystemUIInputModule's wheel action ever saw it (clicks kept working because
+  position/buttons are absolute state). Replayed `scroll <target> ±N` moved nothing;
+  live-verified against the playground ScrollRect after the fix (direction + movement
+  correct; pointer positioning unchanged)
+- the playground's mouse wheel is no longer ~6× hyper-sensitive:
+  InputSystemUIInputModule defaults `scrollDeltaPerTick` to 6 (120/20 legacy
+  carryover) where 1.0 is documented legacy parity — the scene module and the
+  input_playground addon (when creating a missing EventSystem) now set 1.0. Real
+  wheel and injected replay scale together (both are device ticks), so recording
+  and replay semantics are unaffected
+
 **Domain-reload survival (batch 6 — review fixes, non-input side)**
 
 - trigger rules: every frame-domain state re-anchors on reload — repeat cooldowns and

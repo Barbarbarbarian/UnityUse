@@ -33,11 +33,16 @@ canvasGo.AddComponent<CanvasScaler>();
 canvasGo.AddComponent<GraphicRaycaster>();
 
 // ── EventSystem（场景没有则建；模块优先 Input System——注入后端的合成输入只对它可见，
-//    legacy StandaloneInputModule 读 legacy Input，injected 的 click/drag/type 对 uGUI 空打） ──
+//    legacy StandaloneInputModule 读 legacy Input，injected 的 click/drag/type 对 uGUI 空打）──
 if (Object.FindObjectOfType<EventSystem>() == null) {
     var esGo = new GameObject("EventSystem", typeof(EventSystem));
     var isModuleType = findType("InputSystemUIInputModule");
-    esGo.AddComponent(isModuleType != null ? isModuleType : typeof(StandaloneInputModule));
+    var modComp = esGo.AddComponent(isModuleType != null ? isModuleType : typeof(StandaloneInputModule));
+    if (isModuleType != null) {
+        // IS 模块默认 scrollDeltaPerTick=6（120/20 的历史包袱），每刻度是 legacy 模块的 6 倍——
+        // 调回 1.0 = legacy 手感；真滚轮与注入回放（同为设备刻度）同步缩放，录制/回放语义不变
+        PropUtils.SetProperty(modComp, "scrollDeltaPerTick", 1f);
+    }
 }
 
 // ── 主面板 ──
