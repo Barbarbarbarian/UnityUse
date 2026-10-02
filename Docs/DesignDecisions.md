@@ -53,7 +53,7 @@ UnityUse 的能力分为四层：
 │  PropUtils, ...                                                │
 ├─────────────────────────────────────────────────────────────────┤
 │                    Addon (可复用的参数化脚本)                     │
-│  create_game_object.ucmd, create_ui_panel.ucmd, ...            │
+│  create_game_object.ucmd, create_toggle.ucmd, ...              │
 ├─────────────────────────────────────────────────────────────────┤
 │                    Unity API (脚本直接调用)                      │
 │  GameObject, Transform, Rigidbody, AssetDatabase, ...           │
