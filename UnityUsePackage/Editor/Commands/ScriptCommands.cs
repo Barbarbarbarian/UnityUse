@@ -84,8 +84,28 @@ namespace UnityUse.ScriptExecutor
                 return result;
             }
 
-            // LLM 提示检查（检查常见错误模式）——无论成功/失败/语法错误都返回，
-            // 语法错误时 LLM 最需要这些提示，因此必须在任何提前 return 之前填充
+            // delete_on_success 收紧(2026-10 P1-1):只删工程内的 .ucmd 脚本。
+            // 不限扩展名时它就是"点名删任意文件"原语(Assets 资产、工程外文件都行);
+            // 非 .ucmd 文件请 agent 用自己的文件工具删——那样操作对用户可见。
+            if (deleteOnSuccess && !resolvedScriptPath!.EndsWith(".ucmd", StringComparison.OrdinalIgnoreCase))
+            {
+                result.success = false;
+                result.errors = new List<ExecuteScriptError>
+                {
+                    new ExecuteScriptError
+                    {
+                        message =
+                            "delete_on_success only removes '*.ucmd' script files inside the project " +
+                            $"(got '{Path.GetFileName(resolvedScriptPath)}'). Delete other files with your " +
+                            "own file tools so the action stays visible to the user."
+                    }
+                };
+                LogScriptFailure(result);
+                return result;
+            }
+
+            // LLM 提示检查(检查常见错误模式)——无论成功/失败/语法错误都返回,
+            // 语法错误时 LLM 最需要这些提示,因此必须在任何提前 return 之前填充
             result.llm_hints = LlmHintChecker.Check(script);
 
             try
@@ -353,37 +373,59 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 解析脚本路径
+        /// 解析脚本路径。安全修复(2026-10 P1-1):解析结果必须在工程根内——
+        /// 此前任意绝对路径直接放行,execute_script 可加载(并配合 delete_on_success
+        /// 删除)工程外任意文件。工程内的绝对路径仍允许。
         /// </summary>
         private static string ResolveScriptPath(string scriptPath)
         {
-            // 1. 绝对路径
-            if (Path.IsPathRooted(scriptPath))
-            {
-                return scriptPath;
-            }
-
             var projectRoot = Directory.GetParent(Application.dataPath)?.FullName;
             if (projectRoot == null)
             {
-                return scriptPath;
+                throw new FileNotFoundException("Cannot determine Unity project root.", scriptPath);
             }
 
-            // 2. 相对于项目根目录
-            var fullPath = Path.Combine(projectRoot, scriptPath);
-            if (File.Exists(fullPath))
+            string fullPath;
+            if (Path.IsPathRooted(scriptPath))
             {
-                return fullPath;
+                // 1. 绝对路径(需在工程根内)
+                fullPath = Path.GetFullPath(scriptPath);
+            }
+            else
+            {
+                // 2. 相对于项目根目录
+                fullPath = Path.Combine(projectRoot, scriptPath);
+
+                // 3. 相对于 Assets 目录(历史回退)
+                if (!File.Exists(fullPath))
+                {
+                    var assetsPath = Path.Combine(Application.dataPath, scriptPath);
+                    if (File.Exists(assetsPath))
+                    {
+                        fullPath = assetsPath;
+                    }
+                }
             }
 
-            // 3. 相对于 Assets 目录
-            var assetsPath = Path.Combine(Application.dataPath, scriptPath);
-            if (File.Exists(assetsPath))
+            // 归一 .. 和 .(词法级):Combine 出的字符串可能仍以工程根开头但实际
+            // 指向外部("C:\proj\..\..\x.ucmd" 会骗过 StartsWith 边界判断)。
+            // 注:与 IO 白名单同级——不解析 junction/symlink,符号链接逃逸不在本层范围
+            fullPath = Path.GetFullPath(fullPath);
+
+            if (!BuiltinFunctions.IsWithinRoot(fullPath, projectRoot))
             {
-                return assetsPath;
+                throw new FileNotFoundException(
+                    $"Script path is outside the Unity project directory: {scriptPath}. " +
+                    "execute_script is sandboxed to the project root. Copy the script into the project " +
+                    "(e.g. Temp/ or Assets/) and reference it with a relative path.", fullPath);
             }
-            
-            throw new FileNotFoundException($"Script file not found: {scriptPath}", assetsPath);
+
+            if (!File.Exists(fullPath))
+            {
+                throw new FileNotFoundException($"Script file not found: {scriptPath}", fullPath);
+            }
+
+            return fullPath;
         }
 
         #endregion

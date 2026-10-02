@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -93,6 +94,19 @@ namespace UnityUse.ScriptExecutor
             {
                 foreach (var kvp in args)
                 {
+                    // 安全修复(2026-10 P0-3):键会被原样拼进 "var {key} = ...;" ——
+                    // 放行未声明的键等于给调用方任意代码注入面("x = 1; Evil(); var y")。
+                    // 只有脚本 @param 元数据里声明的参数名可以注入。
+                    if (!paramMetadata.ContainsKey(kvp.Key))
+                    {
+                        var declared = paramMetadata.Count > 0
+                            ? string.Join(", ", paramMetadata.Keys)
+                            : "none declared";
+                        throw new ScriptRuntimeException(
+                            $"Parameter '{kvp.Key}' is not declared by this script (@param list: {declared}). " +
+                            "Only parameters declared with '// @param name : type' comment lines at the top of the " +
+                            "script can be injected. Add the declaration, or embed the value in the script text directly.");
+                    }
                     finalArgs[kvp.Key] = kvp.Value;
                 }
             }
@@ -122,7 +136,10 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 将值转换为脚本字面量
+        /// 将值转换为脚本字面量。字符串走 <see cref="EscapeString"/> 全量转义——
+        /// 旧实现只转引号,值里的 \" 会变成 \\" 提前闭合字符串,后续文本即任意代码
+        /// (2026-10 P0-3 注入原语)。数值固定 InvariantCulture:fr-FR 等 locale 下
+        /// float.ToString() 产出 "1,5f" 是非法字面量(2026-10 P3)。
         /// </summary>
         public static string ValueToLiteral(object value)
         {
@@ -131,32 +148,32 @@ namespace UnityUse.ScriptExecutor
             switch (value)
             {
                 case string s:
-                    return $"\"{s.Replace("\"", "\\\"")}\"";
+                    return $"\"{EscapeString(s)}\"";
                 case bool b:
                     return b ? "true" : "false";
                 case int i:
-                    return i.ToString();
+                    return i.ToString(CultureInfo.InvariantCulture);
                 case long l:
-                    return l.ToString();
+                    return l.ToString(CultureInfo.InvariantCulture);
                 case float f:
-                    return $"{f}f";
+                    return FmtFloat(f) + "f";
                 case double d:
-                    return $"{d}d";
+                    return d.ToString("R", CultureInfo.InvariantCulture) + "d";
                 case Dictionary<string, object> dict:
                     // 检查是否是 Vector3
                     if (dict.ContainsKey("x") && dict.ContainsKey("y") && dict.ContainsKey("z"))
                     {
-                        var x = dict.TryGetValue("x", out var xv) ? Convert.ToSingle(xv) : 0f;
-                        var y = dict.TryGetValue("y", out var yv) ? Convert.ToSingle(yv) : 0f;
-                        var z = dict.TryGetValue("z", out var zv) ? Convert.ToSingle(zv) : 0f;
-                        return $"new Vector3({x}, {y}, {z})";
+                        var x = dict.TryGetValue("x", out var xv) ? Convert.ToSingle(xv, CultureInfo.InvariantCulture) : 0f;
+                        var y = dict.TryGetValue("y", out var yv) ? Convert.ToSingle(yv, CultureInfo.InvariantCulture) : 0f;
+                        var z = dict.TryGetValue("z", out var zv) ? Convert.ToSingle(zv, CultureInfo.InvariantCulture) : 0f;
+                        return $"new Vector3({FmtFloat(x)}, {FmtFloat(y)}, {FmtFloat(z)})";
                     }
                     // 检查是否是 Vector2
                     if (dict.ContainsKey("x") && dict.ContainsKey("y"))
                     {
-                        var x = dict.TryGetValue("x", out var xv) ? Convert.ToSingle(xv) : 0f;
-                        var y = dict.TryGetValue("y", out var yv) ? Convert.ToSingle(yv) : 0f;
-                        return $"new Vector2({x}, {y})";
+                        var x = dict.TryGetValue("x", out var xv) ? Convert.ToSingle(xv, CultureInfo.InvariantCulture) : 0f;
+                        var y = dict.TryGetValue("y", out var yv) ? Convert.ToSingle(yv, CultureInfo.InvariantCulture) : 0f;
+                        return $"new Vector2({FmtFloat(x)}, {FmtFloat(y)})";
                     }
                     // 其他字典类型
                     return $"\"{EscapeString(dict.ToString())}\"";
@@ -168,6 +185,8 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
+        private static string FmtFloat(float f) => f.ToString("R", CultureInfo.InvariantCulture);
+
         /// <summary>
         /// 解析默认值字符串为对应的值
         /// </summary>
@@ -176,18 +195,18 @@ namespace UnityUse.ScriptExecutor
             if (string.IsNullOrEmpty(defaultValue) || defaultValue == "null")
                 return null;
 
-            switch (type.ToLower())
+            switch (type.ToLower(CultureInfo.InvariantCulture))
             {
                 case "string":
                     return defaultValue.Trim('"');
                 case "int":
                 case "long":
-                    if (int.TryParse(defaultValue, out var intVal))
+                    if (int.TryParse(defaultValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var intVal))
                         return intVal;
                     return defaultValue;
                 case "float":
                 case "double":
-                    if (float.TryParse(defaultValue, out var floatVal))
+                    if (float.TryParse(defaultValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var floatVal))
                         return floatVal;
                     return defaultValue;
                 case "bool":
@@ -220,7 +239,7 @@ namespace UnityUse.ScriptExecutor
                 if (kv.Length == 2)
                 {
                     var key = kv[0].Trim();
-                    if (float.TryParse(kv[1].Trim(), out var val))
+                    if (float.TryParse(kv[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var val))
                     {
                         result[key] = val;
                     }
@@ -230,9 +249,29 @@ namespace UnityUse.ScriptExecutor
             return result;
         }
 
+        /// <summary>
+        /// 字符串 → UCMD 字符串字面量内容的转义。映射与
+        /// AntlrAstBuilder.UnescapeStringToken 严格互逆(\\ \" \n \r \t);
+        /// \\ 必须最先转,裸换行/回车必须转(词法器 STRING 规则禁止它们)。
+        /// </summary>
         private static string EscapeString(string s)
         {
-            return s?.Replace("\"", "\\\"") ?? "";
+            if (string.IsNullOrEmpty(s)) return s ?? "";
+
+            var sb = new StringBuilder(s.Length + 8);
+            foreach (var c in s)
+            {
+                switch (c)
+                {
+                    case '\\': sb.Append("\\\\"); break;
+                    case '"': sb.Append("\\\""); break;
+                    case '\r': sb.Append("\\r"); break;
+                    case '\n': sb.Append("\\n"); break;
+                    case '\t': sb.Append("\\t"); break;
+                    default: sb.Append(c); break;
+                }
+            }
+            return sb.ToString();
         }
     }
 }

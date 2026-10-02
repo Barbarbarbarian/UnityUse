@@ -12,6 +12,43 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**Security — UCMD sandbox member-level blocklist + @param injection + script path sandbox (2026-10 audit round 2, part 3)**
+
+- new member-level blocklist in `RuntimeTypeGuard` (checked in all four
+  call/read/write funnels): `Application.OpenURL`, `EditorUtility.RevealInFinder`
+  / `OpenWithDefaultApp`, `EditorApplication.OpenProject`,
+  `EditorSceneManager.OpenProject` (process-spawn equivalents — browser,
+  Explorer, new Editor instance), `EditorApplication.Exit` (kills the Editor),
+  `EditorUtility.DisplayDialog`/`DisplayDialogComplex`/`DisplayDialogManual`
+  (modal freeze of the main thread stalls the pipe session), and Newtonsoft
+  `TypeNameHandling`/`TypeNameAssemblyFormat` on JsonSerializerSettings/JsonSerializer
+  (`$type` payload JSON could instantiate arbitrary types). Other members of the
+  same types stay open (`Application.isEditor` etc. verified)
+- **breaking**: `execute_script`/`debug` `args` keys must now be declared by the
+  script's `@param` metadata — the key was spliced verbatim into
+  `var {key} = ...;`, so an undeclared key like `"x = 1; Evil(); var y"` was an
+  arbitrary-code injection primitive (P0-3). Rejected keys return a structured
+  error listing the declared `@param` names
+- string parameter values are now fully escaped (`\` `"` `\n` `\r` `\t`,
+  inverse of the lexer's UnescapeStringToken): a value containing `\"` used to
+  close the string literal early and inject trailing code; numeric literals are
+  emitted culture-invariant (fr-FR produced the unparseable `1,5f`) (P0-3+P3)
+- **breaking**: `execute_script` `script_path` must resolve inside the Unity
+  project root — absolute outside paths (and `../` traversal, normalized before
+  the boundary check) are rejected; previously any readable file on disk could
+  be executed (P1-1). Guidance tells the agent to copy the script into
+  `Temp/`/`Assets/` and use a relative path
+- `delete_on_success` now only removes `*.ucmd` files inside the project — it
+  was a name-any-file deletion primitive (P1-1)
+- `System.Diagnostics.EventLog`/`PerformanceCounter` added to the blocked-type
+  list; blocked-namespace prefixes are now also matched against base classes
+  (custom `DownloadHandler` subclasses inherit the blocked member surface)
+- all sandbox rejection messages now end with actionable guidance (use your own
+  host-side tools / put the link in your reply / ask the user to act manually)
+  instead of a bare denial
+- 11 new regression tests (member blocks, param injection/escaping/culture,
+  path sandbox, delete gate); headless 907/0/7
+
 **Security — UCMD sandbox property/field access + DebugUtils (2026-10 audit round 2)**
 
 - property/field reads and writes on blocked types are now blocked at five hooks

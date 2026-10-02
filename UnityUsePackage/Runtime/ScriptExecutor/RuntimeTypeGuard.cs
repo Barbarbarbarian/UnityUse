@@ -11,11 +11,18 @@ namespace UnityUse.ScriptExecutor
     /// 类型别名(var P = System.Diagnostics.Process)、getType() 字符串解析、API 返回值链等
     /// 文本层无法覆盖的形态在这里收口。两层名单语义一致:静态层 ForbiddenTypes 是本层
     /// BlockedTypeNames 的子集,本层另按命名空间前缀与基类链覆盖整族派生类型。
-    /// <para>
-    /// 挂点(能力漏斗):BuiltinFunctions.InvokeStaticMethod(静态调用)、
-    /// ReflectionHelper.InvokeMethod(实例调用)、CreateInstanceInternal(实例化)。
-    /// 类型解析(getType/ResolveType)不挂——解析出但用不到的类型无能力,四个漏斗已封使用面。
-    /// </para>
+        /// <para>
+        /// 挂点(能力漏斗):BuiltinFunctions.InvokeStaticMethod(静态调用)、
+        /// ReflectionHelper.InvokeMethod(实例调用)、CreateInstanceInternal(实例化)、
+        /// 以及属性/字段读写的四个入口(2026-10 批次六起)。
+        /// 类型解析(getType/ResolveType)不挂——解析出但用不到的类型无能力,七个漏斗已封使用面。
+        /// 类型级名单之外另有成员级名单 BlockedMembers:类型合法但单个成员危险
+        /// (Application.OpenURL、EditorApplication.Exit、TypeNameHandling 等),逐成员封。
+        /// </para>
+        /// <para>
+        /// 拒绝消息必须给 agent 变通指引(2026-10 产品决策):引导它改用自己的 host 侧工具、
+        /// 把链接/路径放进自己的回复,或请用户手工执行——而不是换个 API 硬闯沙盒。
+        /// </para>
     /// </summary>
     internal static class RuntimeTypeGuard
     {
@@ -60,6 +67,9 @@ namespace UnityUse.ScriptExecutor
             "System.Reflection.Assembly",
             // 进程环境(Environment.Exit 直接杀编辑器进程)
             "System.Environment",
+            // Windows 事件日志/性能计数器(系统状态读写面;Mono System.dll 自带)
+            "System.Diagnostics.EventLog",
+            "System.Diagnostics.PerformanceCounter",
             // 指针
             "System.IntPtr",
             "System.UIntPtr",
@@ -92,11 +102,78 @@ namespace UnityUse.ScriptExecutor
             "File", "Directory", "Path",
         };
 
+        // 成员级封禁(2026-10 第二轮审计):类型本身合法,但指定成员是进程衍生原语
+        // (拉浏览器/资源管理器/新编辑器实例)、编辑器杀伤(退出/模态冻结)或 JSON 类型注入。
+        // 四个漏斗(静态调用/实例调用/读/写)统一检查;值为拒绝后的变通指引。
+        // (元组键的默认比较器逐元素用 EqualityComparer<string>.Default,已是 Ordinal)
+        private static readonly Dictionary<(string TypeName, string Member), string> BlockedMembers =
+            new Dictionary<(string TypeName, string Member), string>
+        {
+            // 进程衍生:打开浏览器 / 资源管理器 / 默认程序 / 另一个编辑器实例
+            {
+                ("UnityEngine.Application", "OpenURL"),
+                "Put the link in your reply (or open it with your own host tools) instead of launching a browser from Unity."
+            },
+            {
+                ("UnityEditor.EditorUtility", "RevealInFinder"),
+                "Present the file with your own tools (e.g. paste its path in your reply) or ask the user to open it manually."
+            },
+            {
+                ("UnityEditor.EditorUtility", "OpenWithDefaultApp"),
+                "Present the file with your own tools (e.g. paste its path in your reply) or ask the user to open it manually."
+            },
+            {
+                ("UnityEditor.EditorApplication", "OpenProject"),
+                "Opening another project spawns a new Editor process; ask the user to open it manually."
+            },
+            {
+                ("UnityEditor.SceneManagement.EditorSceneManager", "OpenProject"),
+                "Opening another project spawns a new Editor process; ask the user to open it manually."
+            },
+            // 编辑器杀伤:退出编辑器 / 模态对话框冻结主线程(管道会话随主线程一起卡死)
+            {
+                ("UnityEditor.EditorApplication", "Exit"),
+                "Ask the user to close Unity manually when you need the Editor to exit."
+            },
+            {
+                ("UnityEditor.EditorUtility", "DisplayDialog"),
+                "Modal dialogs block the Editor main thread and stall this session; talk to the user in your own reply instead."
+            },
+            {
+                ("UnityEditor.EditorUtility", "DisplayDialogComplex"),
+                "Modal dialogs block the Editor main thread and stall this session; talk to the user in your own reply instead."
+            },
+            {
+                ("UnityEditor.EditorUtility", "DisplayDialogManual"),
+                "Modal dialogs block the Editor main thread and stall this session; talk to the user in your own reply instead."
+            },
+            // JSON 类型注入:TypeNameHandling 开启后恶意 JSON 可实例化任意类型
+            // ($type 字段直通构造器);JsonSerializer 两个属性是同一开关的实例面
+            {
+                ("Newtonsoft.Json.JsonSerializerSettings", "TypeNameHandling"),
+                "Deserializing with type names lets payload JSON instantiate arbitrary types; deserialize into an explicit type with TypeNameHandling left off."
+            },
+            {
+                ("Newtonsoft.Json.JsonSerializerSettings", "TypeNameAssemblyFormat"),
+                "Deserializing with type names lets payload JSON instantiate arbitrary types; deserialize into an explicit type with TypeNameHandling left off."
+            },
+            {
+                ("Newtonsoft.Json.JsonSerializer", "TypeNameHandling"),
+                "Deserializing with type names lets payload JSON instantiate arbitrary types; deserialize into an explicit type with TypeNameHandling left off."
+            },
+            {
+                ("Newtonsoft.Json.JsonSerializer", "TypeNameAssemblyFormat"),
+                "Deserializing with type names lets payload JSON instantiate arbitrary types; deserialize into an explicit type with TypeNameHandling left off."
+            },
+        };
+
         /// <summary>静态调用漏斗:BuiltinFunctions.InvokeStaticMethod 解析出 Type 后调用。</summary>
         public static void ThrowIfStaticCallBlocked(Type type, string methodName)
         {
             if (IsBlockedType(type, out var reason))
                 throw Blocked(type, $"static '{methodName}'", reason);
+            if (IsBlockedMember(type, methodName, out var hint))
+                throw BlockedMember(type, $"static '{methodName}'", methodName, hint);
         }
 
         /// <summary>
@@ -108,6 +185,8 @@ namespace UnityUse.ScriptExecutor
         {
             if (IsBlockedType(type, out var reason))
                 throw Blocked(type, $"read '{memberName}'", reason);
+            if (IsBlockedMember(type, memberName, out var hint))
+                throw BlockedMember(type, $"read '{memberName}'", memberName, hint);
         }
 
         /// <summary>同 <see cref="ThrowIfMemberReadBlocked"/>,用于写入路径(含 DebugUtils/PropUtils 的目标对象)。</summary>
@@ -115,6 +194,8 @@ namespace UnityUse.ScriptExecutor
         {
             if (IsBlockedType(targetType, out var reason))
                 throw Blocked(targetType, $"write '{memberName}'", reason);
+            if (IsBlockedMember(targetType, memberName, out var hint))
+                throw BlockedMember(targetType, $"write '{memberName}'", memberName, hint);
         }
 
         /// <summary>
@@ -137,6 +218,8 @@ namespace UnityUse.ScriptExecutor
         {
             if (IsBlockedType(targetType, out var reason))
                 throw Blocked(targetType, $"'{methodName}'", reason);
+            if (IsBlockedMember(targetType, methodName, out var hint))
+                throw BlockedMember(targetType, $"'{methodName}'", methodName, hint);
         }
 
         /// <summary>实例化漏斗:CreateInstanceInternal 入口调用(new 表达式与构造调用都汇于此)。</summary>
@@ -158,38 +241,39 @@ namespace UnityUse.ScriptExecutor
                 return true;
             }
 
-            var ns = type.Namespace;
-            if (ns != null)
+            if (MatchesBlockedNamespace(type.Namespace, out var prefix))
             {
-                foreach (var prefix in BlockedNamespacePrefixes)
-                {
-                    if (ns == prefix || ns.StartsWith(prefix + ".", StringComparison.Ordinal))
-                    {
-                        reason = $"blocked namespace '{prefix}'";
-                        return true;
-                    }
-                }
+                reason = $"blocked namespace '{prefix}'";
+                return true;
+            }
 
-                // System.IO:除 File/Directory/Path 三个静态类型外全部拒绝
-                // (File/Directory 是静态类不会走实例漏斗;Path 在静态漏斗放行)
-                if (ns == "System.IO" && !AllowedIoStaticTypes.Contains(type.Name))
-                {
-                    reason = "System.IO instance surface";
-                    return true;
-                }
+            // System.IO:除 File/Directory/Path 三个静态类型外全部拒绝
+            // (File/Directory 是静态类不会走实例漏斗;Path 在静态漏斗放行)
+            if (type.Namespace == "System.IO" && !AllowedIoStaticTypes.Contains(type.Name))
+            {
+                reason = "System.IO instance surface";
+                return true;
             }
 
             // 基类链:Task<TResult>、编译器生成的委托类型、Stream 派生自定义类型等
-            // 不以全名出现在名单上,按继承族拦截
+            // 不以全名出现在名单上,按继承族拦截;被禁命名空间的派生类型(如自定义
+            // DownloadHandler)同样继承其成员面,前缀也要查
             for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
             {
                 var baseName = baseType.FullName;
-                if (baseName == null) continue;
-
-                if (BlockedTypeNames.Contains(baseName))
+                if (baseName != null)
                 {
-                    reason = $"blocked base type '{baseName}'";
-                    return true;
+                    if (BlockedTypeNames.Contains(baseName))
+                    {
+                        reason = $"blocked base type '{baseName}'";
+                        return true;
+                    }
+
+                    if (MatchesBlockedNamespace(baseType.Namespace, out var basePrefix))
+                    {
+                        reason = $"blocked base namespace '{basePrefix}'";
+                        return true;
+                    }
                 }
 
                 if (baseType.Namespace == "System.IO")
@@ -202,10 +286,47 @@ namespace UnityUse.ScriptExecutor
             return false;
         }
 
+        private static bool MatchesBlockedNamespace(string? ns, out string matchedPrefix)
+        {
+            matchedPrefix = string.Empty;
+            if (ns == null) return false;
+
+            foreach (var prefix in BlockedNamespacePrefixes)
+            {
+                if (ns == prefix || ns.StartsWith(prefix + ".", StringComparison.Ordinal))
+                {
+                    matchedPrefix = prefix;
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsBlockedMember(Type type, string member, out string hint)
+        {
+            hint = string.Empty;
+            var fullName = type.FullName;
+            if (fullName == null) return false;
+
+            return BlockedMembers.TryGetValue((fullName, member), out hint);
+        }
+
+        /// <summary>类型级/命名空间级拒绝的统一变通指引:文件读走沙箱白名单,
+        /// host 级动作改用 agent 自己的工具或请用户手工执行。</summary>
+        private const string GuidanceTail =
+            "For sandboxed file reads use System.IO.File.ReadAllText(path) (project directory only). " +
+            "For actions outside Unity — spawning processes, opening files or URLs, system settings — " +
+            "use your own host-side tools, or ask the user to perform them manually.";
+
         private static ScriptRuntimeException Blocked(Type type, string operation, string reason) =>
             new ScriptRuntimeException(
                 $"Runtime safety guard: {operation} on type '{type.FullName}' is not allowed ({reason}). " +
-                "UCMD scripts cannot reach process/appdomain/network/native/threading/IO-handle capabilities. " +
-                "For file reads use System.IO.File.ReadAllText(path) etc., which are sandboxed to the project directory.");
+                "UCMD scripts cannot reach process/appdomain/network/native/threading/registry/IO-handle capabilities. " +
+                GuidanceTail);
+
+        private static ScriptRuntimeException BlockedMember(Type type, string operation, string member, string hint) =>
+            new ScriptRuntimeException(
+                $"Runtime safety guard: {operation} on type '{type.FullName}' is not allowed (blocked member '{member}'). " +
+                hint);
     }
 }

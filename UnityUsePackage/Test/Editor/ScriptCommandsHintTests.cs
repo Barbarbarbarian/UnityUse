@@ -117,5 +117,71 @@ namespace UnityUse.Test.Editor {
 			var codes = result.llm_hints?.Select(h => h.code).ToList() ?? new List<string>();
 			CollectionAssert.DoesNotContain(codes, "CSHARP_FUNCTION_DEF");
 		}
+
+		// ── 脚本路径沙箱 + delete_on_success 收紧（2026-10 安全第二轮 P1-1） ──
+
+		private static string ProjectRoot()
+			=> Directory.GetParent(Application.dataPath)!.FullName;
+
+		[Test]
+		public void ExecuteScript_AbsolutePathOutsideProject_Rejected()
+		{
+			// 工程根外的绝对路径此前直接放行（可加载任意文件 + delete_on_success 删任意文件）
+			var driveRoot = Path.GetPathRoot(Path.GetFullPath("/"))!;
+			var outside = (driveRoot + "novaunity_outside_sandbox_test.ucmd").Replace('\\', '/');
+
+			ExpectFailureLog();
+			var result = ScriptCommands.ExecuteScript("{\"script_path\":\"" + outside + "\"}");
+
+			Assert.IsFalse(result.success, "工程外绝对路径应被拒绝");
+			StringAssert.Contains("outside the Unity project", result.errors![0].message);
+		}
+
+		[Test]
+		public void ExecuteScript_RelativePathTraversal_Rejected()
+		{
+			// "../" 出工程根：Combine 出的字符串仍以工程根开头，必须 GetFullPath 归一后再判边界
+			ExpectFailureLog();
+			var result = ScriptCommands.ExecuteScript(
+				"{\"script_path\":\"../../../../../../outside_novaunity.ucmd\"}");
+
+			Assert.IsFalse(result.success, "越出工程根的相对路径应被拒绝");
+			StringAssert.Contains("outside the Unity project", result.errors![0].message);
+		}
+
+		[Test]
+		public void ExecuteScript_DeleteOnSuccess_NonUcmd_RejectedAndKept()
+		{
+			// 非 .ucmd 文件不删也不执行；agent 被引导改用自己的文件工具（对用户可见）
+			var rel = WriteTempScript("delete_guard_test.txt", "return 42;\n");
+			var fullPath = Path.Combine(ProjectRoot(), "Temp", "delete_guard_test.txt");
+			try
+			{
+				ExpectFailureLog();
+				var result = ScriptCommands.ExecuteScript(
+					"{\"script_path\":\"" + rel + "\",\"delete_on_success\":true}");
+
+				Assert.IsFalse(result.success, "delete_on_success + 非 .ucmd 应被拒绝");
+				StringAssert.Contains(".ucmd", result.errors![0].message);
+				Assert.IsTrue(File.Exists(fullPath), "非 .ucmd 文件不得被删除");
+			}
+			finally
+			{
+				File.Delete(fullPath);
+			}
+		}
+
+		[Test]
+		public void ExecuteScript_DeleteOnSuccess_Ucmd_DeletedAfterSuccess()
+		{
+			var rel = WriteTempScript("delete_ok_test.ucmd", "return 42;\n");
+			var fullPath = Path.Combine(ProjectRoot(), "Temp", "delete_ok_test.ucmd");
+
+			var result = ScriptCommands.ExecuteScript(
+				"{\"script_path\":\"" + rel + "\",\"delete_on_success\":true}");
+
+			Assert.IsTrue(result.success, "正常流程不应被收紧破坏");
+			Assert.IsFalse(File.Exists(fullPath), "成功执行后临时 .ucmd 应被删除");
+		}
 	}
 }

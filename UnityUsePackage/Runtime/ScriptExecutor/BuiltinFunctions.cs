@@ -703,8 +703,9 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 目录边界判定（2026-10 安全加固）：StartsWith 无分隔符边界会把 C:\ProjSecrets 判进 C:\Proj 的沙箱，
         /// 必须比较到目录分隔符；root 侧先经 GetFullPath 归一（Application.* 路径是正斜杠形式）。
+        /// internal：Editor 侧 ScriptCommands 的脚本路径沙箱（execute_script P1-1）复用同一判定。
         /// </summary>
-        private static bool IsWithinRoot(string fullPath, string root)
+        internal static bool IsWithinRoot(string fullPath, string root)
         {
             string normalizedRoot;
             try

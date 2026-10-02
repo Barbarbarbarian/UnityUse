@@ -1167,19 +1167,21 @@ click Canvas/Panel/OKBtn
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `script_path` | string | 是 | 脚本文件路径 |
+| `script_path` | string | 是 | 脚本文件路径（**必须在 Unity 工程根目录内**，见下） |
 | `context_object_path` | string | 否 | 上下文物体路径（如 'Main Camera'） |
-| `args` | object | 否 | 参数字典，在脚本开头注入为对应变量 |
-| `delete_on_success` | bool | 否 | 执行成功后删除脚本文件（用于临时脚本，默认 false） |
+| `args` | object | 否 | 参数字典，在脚本开头注入为对应变量（**键必须由脚本 `@param` 声明**，见下） |
+| `delete_on_success` | bool | 否 | 执行成功后删除脚本文件（仅限工程内 `*.ucmd`，默认 false） |
 
 #### 脚本路径支持
 
-- 绝对路径: `C:/Projects/MyProject/Scripts/test.ucmd`
-- 相对于项目根目录: `Scripts/test.ucmd`
+- 相对于项目根目录: `Scripts/test.ucmd`（推荐）
 - 相对于 Assets 目录: `Scripts/test.cs`
-- 自动添加后缀: `test` → `test.ucmd`
+- 工程根内的绝对路径: `C:/Projects/MyProject/Temp/test.ucmd`
+- ⚠️ **沙箱限制（2026-10）**：解析结果必须位于工程根目录内。工程外路径与 `../` 越界路径会被拒绝——需要执行工程外的脚本时，先把文件复制进工程（如 `Temp/`）再以相对路径引用。
 
 #### 参数注入
+
+`args` 的键会被注入为脚本开头的 `var` 声明，因此**只能是脚本顶部 `@param` 元数据声明过的参数名**（`// @param name : string = "default"`），未声明的键会被拒绝（防注入）。字符串值会做全量转义，数值固定以区域无关格式生成字面量。
 
 ```json
 {

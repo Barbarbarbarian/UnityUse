@@ -1,4 +1,5 @@
 #nullable enable
+using System.Collections.Generic;
 using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Antlr;
@@ -328,6 +329,87 @@ namespace UnityUse.Test
 				"x ??= Side();\n" +
 				"return x + \"|\" + calls;");
 			Assert.AreEqual("keep|0", r);
+		}
+
+		// ── 沙盒第二轮(2026-10):成员级封禁 + @param 注入收紧 ──
+
+		[Test]
+		public void Sandbox_MemberBlock_OpenURL_BlockedWithGuidance()
+		{
+			// Application.OpenURL 拉起浏览器(进程衍生)。拒绝消息须含变通指引,
+			// 引导 agent 把链接放进自己的回复/用 host 侧工具,而不是换个 API 硬闯
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"UnityEngine.Application.OpenURL(\"http://127.0.0.1/unused\");\nreturn 1;"));
+			StringAssert.Contains("Runtime safety guard", ex!.Message);
+			StringAssert.Contains("blocked member 'OpenURL'", ex.Message);
+			StringAssert.Contains("reply", ex.Message);
+		}
+
+		[Test]
+		public void Sandbox_MemberBlock_SameTypeOtherMember_StillWorks()
+		{
+			// 成员级封禁不能误伤同类型的合法成员:isEditor 是 Application 普通静态属性
+			var r = _testHelper.ExecuteScript("return UnityEngine.Application.isEditor;");
+			Assert.AreEqual(true, r);
+		}
+
+		[Test]
+		public void Sandbox_MemberBlock_TypeNameHandlingWrite_Blocked()
+		{
+			// Newtonsoft TypeNameHandling 开启后恶意 JSON 的 $type 可实例化任意类型;
+			// 属性写漏斗(批次六挂点)必须命中成员级名单
+			if (System.Type.GetType("Newtonsoft.Json.JsonSerializerSettings, Newtonsoft.Json") == null)
+				Assert.Ignore("Newtonsoft.Json assembly not loaded in this domain");
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var s = new Newtonsoft.Json.JsonSerializerSettings();\n" +
+					"s.TypeNameHandling = 4;\n" +
+					"return s;"));
+			StringAssert.Contains("blocked member 'TypeNameHandling'", ex!.Message);
+		}
+
+		[Test]
+		public void Params_UndeclaredKey_RejectedAsInjection()
+		{
+			// P0-3:args 的键被拼进 "var {key} = ...;" ——放行未声明键即任意代码注入面
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				ScriptParameterHelper.InjectParameters(
+					"return 1;",
+					new Dictionary<string, object> { { "x = 1; Evil(); var y", 0 } }));
+			StringAssert.Contains("@param", ex!.Message);
+		}
+
+		[Test]
+		public void Params_DeclaredKey_OverridesDefault()
+		{
+			var (script, offset) = ScriptParameterHelper.InjectParameters(
+				"// @param n : int = 5\nreturn n;",
+				new Dictionary<string, object> { { "n", 9 } });
+			Assert.Greater(offset, 0);
+			Assert.AreEqual(9, _testHelper.ExecuteScript(script));
+		}
+
+		[Test]
+		public void Params_StringEscaping_RoundTrips()
+		{
+			// 旧转义只处理引号:值里的 \" 会变 \\" 提前闭合字符串,后续文本即注入代码。
+			// 全量转义后 注入→词法→反转义 应严格还原原值
+			var value = "a\"b\\c\nd\te";
+			var (script, _) = ScriptParameterHelper.InjectParameters(
+				"// @param s : string\nreturn s;",
+				new Dictionary<string, object> { { "s", value } });
+			Assert.AreEqual(value, _testHelper.ExecuteScript(script));
+		}
+
+		[Test]
+		public void Params_Float_LiteralIsCultureInvariant()
+		{
+			// fr-FR 等 locale 下 float.ToString() 产出逗号小数点 → "1,5f" 非法字面量
+			var (script, _) = ScriptParameterHelper.InjectParameters(
+				"// @param f : float\nreturn f;",
+				new Dictionary<string, object> { { "f", 1.5f } });
+			Assert.AreEqual(1.5f, _testHelper.ExecuteScript(script));
 		}
 	}
 }
