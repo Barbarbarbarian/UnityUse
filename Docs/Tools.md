@@ -39,6 +39,7 @@
 - [脚本执行](#脚本执行)
   - [execute_script](#execute_script)
   - [list_addons](#list_addons)
+  - [refresh_assets](#refresh_assets)
 - [调试](#调试)
   - [debug_start](#debug_start)
   - [debug_step](#debug_step)
@@ -49,6 +50,7 @@
 - [帮助文档](#帮助文档)
   - [workflow](#workflow)
   - [script_ref](#script_ref)
+  - [uis_ref](#uis_ref)
 
 ---
 
@@ -75,6 +77,18 @@
 ### capture_screenshot 内联图像
 
 截图工具返回 MCP 内容块：文本块（JSON 结果，含 `file_path`/`screen_size`）+ 图像块（PNG base64，vision 客户端直接渲染，省一次文件读取）。文件尚未落盘时（game 视图帧末异步写盘）仅返回文本。
+
+### 命名约定（工具名 / 参数名）
+
+三端的命名规则不同，跨端调用时注意：
+
+| 层 | 工具/命令名 | 参数名 |
+|---|---|---|
+| MCP 工具 | 方法名 snake_case（如 `ScanTests` → `scan_tests`、`FillInputField` → `fill_input_field`） | **C# 形参原名（camelCase）**，如 `scriptPath`/`maxResults`——以各工具 inputSchema 为准 |
+| 管道 JSON 载荷 | Unity 侧命令名（如 `scan_test`、`fill_inputfield`） | snake_case（如 `script_path`/`max_results`） |
+| CLI | 命令名 + 短旗标（如 `fill_inputfield --value=...`） | kebab/snake 旗标（见各命令 `--help`） |
+
+> 本文档参数表沿用管道层 snake_case 口径（CLI 与管道共用）；从 MCP 调用时把多词参数改写为 camelCase 即可（如 `target_instance_id` → `targetInstanceId`）。个别工具名在 MCP 与管道/CLI 之间不一致（`scan_tests` vs `scan_test`、`fill_input_field` vs `fill_inputfield`），已在对应条目标注。
 
 ---
 
@@ -138,11 +152,16 @@ scan(query: "demo")
   "run_in_background": false,
   "editor_interaction_mode": "default",
   "package_is_link": true,
-  "package_path": "Packages/UnityUsePackage"
+  "package_path": "Packages/UnityUsePackage",
+  "addons": [
+    { "name": "Create Cube", "description": "创建立方体", "category": "Primitive" }
+  ]
 }
 ```
 
 > `run_in_background`（即 `Application.runInBackground`）：为 `false` 时编辑器/播放器**失焦即暂停播放循环**——后台采样、自动化测试、远程驱动等场景必须先开启，否则拿到的帧数据是冻结的。可用 `execute_script` 执行 `Application.runInBackground = true;` 开启（仅影响本次运行，不修改 PlayerSettings）。
+>
+> `addons`（仅 Editor）：Unity 端随配对验证一并返回的 Addon 清单概要（name/description/category，不含参数定义），agent 无需再单独调 `list_addons` 即可感知可用插件；完整参数定义用 `list_addons` 获取。
 >
 > `editor_interaction_mode`（仅 Editor，Runtime Player 为 `null`）：编辑器 Interaction Mode（`default`/`no_throttling`/`monitor_refresh_rate`/`custom`）。非 `no_throttling` 时编辑器失焦会被**节流**，后台命令显著变慢（命令派发、UIS 回放等都是帧驱动）。人工开启路径：`Tools/NovaUnityUse/Control Panel` 的"允许后台运行"开关（同时解决本项和 `run_in_background`，机器级设置）。
 >
@@ -181,9 +200,10 @@ pair(pipe_name: "unity_use_myproject")
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `path` | string | 否 | 场景物体路径。默认为 `/`（根级别） |
+| `instance_id` | int | 否 | Unity InstanceId，直接按 ID 定位物体，优先级高于 `path` |
 | `depth` | int | 否 | 递归深度。默认为 1，-1 表示不限制 |
 | `include_inactive` | bool | 否 | 是否包含非活动物体。默认为 true |
-| `asset_path` | string | 否 | Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。指定后加载 Prefab 并列举其子物体层级 |
+| `asset_path` | string | 否 | Prefab 资产路径（如 'Assets/Prefabs/Player.prefab'）。指定后加载 Prefab 并列举其子物体层级。三者同时给出时优先级：`asset_path` > `instance_id` > `path` |
 | `scripts_only` | bool | 否 | 是否只显示含 MonoBehaviour 脚本的物体。默认为 false。启用后组件列表只含脚本名并附带 enabled 状态，不含脚本的物体被剪枝 |
 | `include_prefab_info` | bool | 否 | 是否为每个节点填充 prefab 实例信息。默认为 false。启用后每个 prefab 实例节点额外返回 `is_prefab_instance`/`prefab_asset_path`/`prefab_asset_type`/`prefab_instance_status`/`nearest_prefab_instance_root`/`outermost_prefab_instance_root`（CLI 树形输出中以 `prefab`/`prefab variant`/`nested prefab` 等标签标注 + asset 路径）。**仅 Editor（含 Play Mode）支持，Runtime 忽略** |
 
@@ -569,13 +589,17 @@ find_references(target_path: "Player", max_results: 20)
 | `target_path` | string | 否 | 目标物体路径（仅 Scene 视图有效，与 target_instance_id 二选一） |
 | `target_instance_id` | int | 否 | 目标物体 InstanceId（仅 Scene 视图有效，优先使用） |
 | `output_path` | string | 否 | 保存路径（可选，默认项目 Temp 目录） |
-| `view` | string | 否 | 视图类型：`scene` 或 `game`。默认为 `scene` |
+| `view` | string | 否 | 视图类型：`scene`（默认）或 `game`。拼错会报错，不再静默回落 Scene 视图 |
+| `grid` | int | 否 | grounding 网格间距像素（如 100），**仅 game 视图**：绘制带坐标标签的网格 + 左下角 (0,0) 原点标记——图像自身携带坐标系，可直接读出屏幕坐标 |
+| `at_x` | float | 否 | 在指定坐标画十字线的 x（屏幕像素，左下原点；校验环：预测坐标 → 截图目视确认），**仅 game 视图**。MCP 参数名为 `atX` |
+| `at_y` | float | 否 | 十字线的 y（同 `at_x`）。MCP 参数名为 `atY` |
 
 > 注：
 > - 分辨率跟随视图当前大小，不支持自定义尺寸
 > - 如果指定了目标物体（仅 Scene 视图），截图前会自动将 Scene 相机对准该物体
 > - 对于 UI 或 2D Sprite 物体，会自动切换为正交模式并调整视口
 > - Game 视图截取真实 Game 视图输出（`ScreenCapture.CaptureScreenshot`），包含 Screen Space - Overlay UI 和多相机合成结果；文件在帧末异步写盘，命令返回后需稍候文件才会出现
+> - `grid`/`at_x`/`at_y` 是给视觉 agent 的 grounding 辅助：先用 `grid` 建立坐标系，预测目标坐标后用 `at_x`/`at_y` 画十字验证，再交给 `click_ui` 按坐标点击
 
 #### 返回
 
@@ -596,6 +620,7 @@ find_references(target_path: "Player", max_results: 20)
 | `No active Scene view` | 没有打开 Scene 视图窗口 |
 | `No Game view found` | 没有打开 Game 视图窗口 |
 | `Target object not found` | 指定的目标物体不存在 |
+| `Invalid view '<v>'` | `view` 参数拼写错误（必须是 `scene` 或 `game`） |
 | `Screenshot failed` | 截图过程中发生错误 |
 
 #### 示例
@@ -618,6 +643,10 @@ capture_screenshot(target_instance_id: 12345)
 
 // Game 视图截图保存到指定路径
 capture_screenshot(view: "game", output_path: "./Screenshots/game.png")
+
+// grounding：网格建立坐标系 + 十字线验证预测坐标（为 click_ui 做准备）
+capture_screenshot(view: "game", grid: 100)
+capture_screenshot(view: "game", at_x: 640, at_y: 360)
 ```
 
 ---
@@ -701,6 +730,8 @@ get_logs(since: "2026-01-01T12:00:00.1234567+08:00", level: "error")
 扫描项目中的 NUnit 测试，返回程序集→夹具→用例的结构化树。
 
 > **可用模式**：Editor ✅ | Runtime ❌ — Runtime Player 无 `UnityEditor.TestRunner.dll`。
+>
+> **命名**：MCP 工具名为 `scan_tests`；管道命令与 CLI 命令名为 `scan_test`（`run_tests` 三端同名）。
 
 #### 参数
 
@@ -949,8 +980,8 @@ UnityUse profile_analyze --dump=Reports/slow.txt
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `action` | string | 否 | `enter` / `exit` / `toggle`（默认 toggle） |
-
-CLI 附加参数：`--wait`（轮询 `ping.is_playing` 直到切换完成）、`--timeout=SEC`（默认 120）。
+| `wait` | bool | 否 | 等待切换完成（轮询 `ping.is_playing`）后再返回。默认 false。MCP 与 CLI 均可用（CLI 旗标 `--wait`） |
+| `wait_timeout_sec` | int | 否 | 等待超时秒数，默认 120（仅 `wait=true` 时有效；CLI 旗标 `--timeout`） |
 
 #### 即时响应
 
@@ -1031,6 +1062,8 @@ click_ui "Canvas/Blocked" --require-hit
 
 填充输入框文本。`TMP_InputField` 与 `UnityEngine.UI.InputField` 双类型透明支持（类型探测自动，响应报告 `field_type`）。
 
+> **命名**：MCP 工具名为 `fill_input_field`（该工具默认不注册，见[工具分级与注解](#工具分级与注解)）；管道/CLI 命令名为 `fill_inputfield`。
+
 **语义：arrange（状态摆设）**——程序化赋值**绕过字符校验器与长度上限**（validator 在键盘事件处理里跑、characterLimit 钳制在 Append 里，setter 都不走；这是特性不是缺陷）。测试需要"字段已有该值"的前置状态时用它；要验证游戏对输入的处理（校验、长度限制、逐字符逻辑）不要用它——等输入脚本系统的 `type` 动词（规划中，见 [UISInputScript.md](UISInputScript.md) §12）。
 
 **事件语义**：赋值触发 `onValueChanged`（setter 原生通知）；`onEndEdit`/`onSubmit` **不随赋值触发**——大量游戏在 end-edit（失焦/回车）才提交值，此时必须 `submit=true` 补发。相同值不重复赋值、不触发任何事件（`value_changed=false`）。
@@ -1072,13 +1105,13 @@ fill_inputfield "Canvas/Dialog/NameField" --value="Player One"
 fill_inputfield --id=123456 --value="hello" --submit
 ```
 
-MCP：`fill_inputfield(path: "Canvas/Dialog/NameField", value: "Player One", submit: true)`
+MCP：`fill_input_field(path: "Canvas/Dialog/NameField", value: "Player One", submit: true)`
 
 ---
 
 ## 输入脚本
 
-UIS（Unity Input Script）——时间线式输入编排：click/drag/move/wait/wait-until-active/wait-until-log/repeat，无变量无表达式（自适应逻辑属于 agent 编排循环）。完整设计与语言规范见 [UISInputScript.md](UISInputScript.md)；agent 侧语法参考走 `uis_ref()` 工具（速览即全语言）。
+UIS（Unity Input Script）——时间线式输入编排：move/click/drag/scroll/type/key 等 12 个动词 + wait/wait-until-active/wait-until-log/repeat，无变量无表达式（自适应逻辑属于 agent 编排循环）。完整设计与语言规范见 [UISInputScript.md](UISInputScript.md)；agent 侧语法参考走 `uis_ref()` 工具（速览即全语言）。
 
 ### run_input_script
 
@@ -1131,7 +1164,7 @@ click UisPlayground/MainPanel/DialogPanel/ConfirmBtn
 
 ### get_input_status
 
-查询脚本状态（无参数）。终态字段：`finished_reason`（end/step_failed/wait_failed/timeout/aborted/**domain_reload**——进出 Play 杀死脚本后 status 报 aborted 而非凭空消失）、`error`（四要素）、`failures`（`?` 行降级警告 + 遮挡告警）、`input_state_clean`（任何终态都释放了按住的输入）。
+查询脚本状态（无参数；CLI 命令名 `input_status`）。终态字段：`finished_reason`（end/step_failed/wait_failed/timeout/aborted/**domain_reload**——进出 Play 杀死脚本后 status 报 aborted 而非凭空消失）、`error`（四要素）、`failures`（`?` 行降级警告 + 遮挡告警）、`input_state_clean`（任何终态都释放了按住的输入）。
 
 ```json
 { "status": "failed", "finished_reason": "step_failed",
@@ -1166,6 +1199,8 @@ input_abort
 | `output_path` | string | 否 | stop 时的输出目录（相对工程根；默认 `InputRecordings`） |
 
 词汇：**start** 开始（Play+Input System）；**pause/resume** 可逆中止（间隔不记入——拼接语义）；**stop** 结束并保存（原子，返回 `script` 全文）；**discard** 结束不保存。录制中退出 Play 自动保存。
+
+CLI：`record_input <action> --out=DIR`（旗标 `--out`，别名 `--dir`，即 `output_path`；stop 时打印生成的脚本文本到 stdout）。
 
 #### 返回（stop）
 
@@ -1295,35 +1330,51 @@ execute_script(script_path: 'Temp/temp.ucmd', delete_on_success: true)
 
 ### list_addons
 
-列出所有可用的 Addon（脚本文件）。此工具无需连接 Unity 实例即可使用。
+列出工程内所有可用的 Addon（带 `@name`/`@param` 元数据的 `.ucmd` 脚本）。
+
+> **可用模式**：Editor ✅ | Runtime ✅ — 扫描由 Unity 端执行（AddonScanner），因此**需要已连接的 Unity 实例**（配对响应中的 `addons` 字段可免这次调用，见 [pair](#pair)）。
 
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `dir` | string | 否 | 扫描目录。默认为当前工作目录，递归扫描子目录 |
+| `query` | string | 否 | 按名称/描述/分类模糊过滤的关键字（不区分大小写）。CLI 旗标 `--query/-q` |
 
 #### 返回
 
-Markdown 表格格式：
+JSON：`{ count, addons: [{ path, name, description, category, parameters }] }`。`parameters` 为该 addon `@param` 元数据的结构化定义（名称/类型/描述/默认值），可直接用于构造 `execute_script` 的 `args`。
 
-```markdown
-Found 3 addons:
-
-| Path | Name | Category | Description | Parameters |
-|------|------|----------|-------------|------------|
-| `McpScripts/create_cube.ucmd` | Create Cube | Primitive | 创建立方体 | `position: Vector3`, `name: string="Cube"` |
-| `McpScripts/create_sphere.ucmd` | Create Sphere | Primitive | 创建球体 | - |
-```
+扫描范围：递归扫工程根（覆盖 `Assets/`、`Packages/` 及自定义目录），自动排除 `Temp/`、`Library/` 等非 addon 目录和测试脚本。CLI 输出为 Markdown 表格（`addons` 命令，短别名 `addons`）。
 
 #### 示例
 
 ```
 // 列出所有插件
 list_addons()
-// 扫描指定目录
-list_addons(dir: "Packages/mcp_unity/Addons")
+
+// 按关键字过滤
+list_addons(query: "ui")
 ```
+
+---
+
+### refresh_assets
+
+强制刷新 Unity 资产数据库，触发脚本编译。异步触发，立即返回。
+
+> **可用模式**：Editor ✅ | Runtime ❌
+
+#### 参数
+
+无。
+
+#### 返回
+
+```json
+{ "success": true, "timestamp": "2026-10-02T10:30:00.1234567+08:00" }
+```
+
+`timestamp`（ISO 8601）早于实际刷新时刻——agent 在等待编译完成后可将其作为 `get_logs` 的 `since` 参数，精确切分本次刷新后的编译报错日志。交叉连接（junction/symlink 导入的包）改动可能漏过变更扫描，见 [pair](#pair) 的 `package_is_link` 说明。
 
 ---
 
@@ -1597,4 +1648,38 @@ script_ref(section: "basic")
 
 // 获取 PropUtils 使用说明
 script_ref(section: "proputils")
+```
+
+---
+
+### uis_ref
+
+获取 UIS 输入脚本语言参考（MCP 专属）。**首次编写输入脚本前调用**——UIS 是刻意保持微小的语言，无参数返回的完整速览即全部语法。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `section` | string | 否 | 指定要获取的章节。不指定则返回完整速览 |
+
+#### 可用章节
+
+| 章节值 | 说明 |
+|--------|------|
+| `verbs` | 动词全表（move/click/key/tap/type/drag/hold/scroll/wait/wait-until-*/repeat） |
+| `targeting` | 目标定位（路径/坐标/`?` 探测/`!` 严格模式） |
+| `timing` | 时间（帧/秒、settle） |
+| `waits` | 等待（wait-until-active/wait-until-log 等） |
+| `errors` | 错误处理（四要素 error、失败语义） |
+| `backends` | 输入后端（simulate/injected） |
+| `examples` | 示例 |
+
+#### 示例
+
+```
+// 完整速览
+uis_ref()
+
+// 只看动词
+uis_ref(section: "verbs")
 ```

@@ -219,7 +219,7 @@ Source Code ──[ANTLR Lexer]──> Tokens ──[ANTLR Parser]──> AST �
 - **Reflection caching**: Property/field/method info cached by `(Type, Name)` key
 - **Pre-cached Unity types**: Common types (GameObject, Transform, Vector3, etc.) preloaded
 - **SerializedObject for Unity objects**: Property access uses Unity's serialization system for Undo support
-- **T4 code generation**: AST node boilerplate auto-generated from `.tt` templates (18 expression types, 12 statement types). Regeneration pipeline (2026-09 verified): `dotnet tool install -g dotnet-t4 --add-source https://repo.huaweicloud.com/repository/nuget/v3/index.json` (nuget.org unreachable on this network), then from `UnityUsePackage/Runtime/ScriptExecutor/`: `t4 -o Ast/Generated/Expressions.g.cs Templates/Expressions.tt` and likewise `ExpressionVisitor.tt -> IExpressionVisitor.g.cs`, `Statements.tt -> Statements.g.cs`, `StatementVisitor.tt -> IStatementVisitor.g.cs` (byte-exact, LF, no BOM). VS 2022's TextTransform.exe also works but emits extra blank lines (leading blanks + blank between segments) — don't use it, the noise would pollute diffs
+- **T4 code generation**: AST node boilerplate auto-generated from `.tt` templates (21 expression types, 15 statement types). Regeneration pipeline (2026-09 verified): `dotnet tool install -g dotnet-t4 --add-source https://repo.huaweicloud.com/repository/nuget/v3/index.json` (nuget.org unreachable on this network), then from `UnityUsePackage/Runtime/ScriptExecutor/`: `t4 -o Ast/Generated/Expressions.g.cs Templates/Expressions.tt` and likewise `ExpressionVisitor.tt -> IExpressionVisitor.g.cs`, `Statements.tt -> Statements.g.cs`, `StatementVisitor.tt -> IStatementVisitor.g.cs` (byte-exact, LF, no BOM). VS 2022's TextTransform.exe also works but emits extra blank lines (leading blanks + blank between segments) — don't use it, the noise would pollute diffs
 
 ### UCMD Language Features
 
@@ -242,7 +242,7 @@ Note: a change that intentionally alters behavior of currently-valid scripts (no
 
 ## Addon System
 
-Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata comments. Located in `UnityUsePackage/Addons/`. Metadata parsing by `AddonLoader` (in UnityUseCore) and `ScriptDebuggerWindow` (in Editor). Addons are discoverable via `list_addons` (CLI/MCP) or `Tools/NovaUnityUse/Browse Addons...` (Editor menu).
+Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata comments. Located in `UnityUsePackage/Addons/`. Metadata parsing by `AddonScanner` (in `UnityUsePackage/Runtime/Commands/`, served to clients via the `list_addons` command) and `ScriptDebuggerWindow` (in Editor). Addons are discoverable via `list_addons` (CLI/MCP) or `Tools/NovaUnityUse/Browse Addons...` (Editor menu).
 
 ### Editor-side standalone features (no AI agent needed)
 
@@ -259,7 +259,7 @@ Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata
 ## Adding New Tools
 
 1. Create tool class in `UnityMcpServer/src/Tools/` with `[McpServerToolType]` and `[McpServerTool]` attributes
-2. Register corresponding command in `UnityUsePackage/Editor/UnityUseService.cs` (Editor) or `RuntimeCommands.cs` (Runtime) via `_commandHandler.RegisterCommand()`
+2. Register corresponding command in `UnityUsePackage/Editor/UnityUseService.cs` (Editor) or `UnityUsePackage/Runtime/Commands/RuntimeCommands.cs` (Runtime) via `_commandHandler.RegisterCommand()`
 3. Implement command handler in `UnityUsePackage/Editor/Commands/` (e.g., `TestCommands.cs`) that returns serializable results
 4. Add shared models in `UnityUseCore/src/Models/` if needed
 5. Add CLI command in `UnityUseCli/src/Commands/` and register in `Program.cs`
@@ -270,7 +270,7 @@ Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata
 UnityUseCore contains shared models and services used by both MCP Server and CLI:
 
 - **Models**: Data models for commands, responses, and Unity objects
-- **Services**: Connection management, pipe protocol, logging, pipe enumeration, addon loader
+- **Services**: Connection management, pipe protocol, logging, pipe enumeration (addon scanning lives in the Unity package's `AddonScanner`, served via `list_addons`)
 
 When modifying shared components, ensure both MCP Server and CLI continue to work.
 
@@ -318,8 +318,8 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 - `RuntimeThreadDispatcher.Dispatch()` enqueues actions from background threads; `ProcessQueue()` on main thread processes them
 - `_mainThreadId` lazily initialized on first `EditorApplication.update` (Editor) or `ProcessQueue` call (Player) — NOT in static field initializer, which would capture the wrong thread during domain reload
-- Editor service auto-starts via `[InitializeOnLoad]` in `UnityMcpPackage.cs`; skips subprocesses (AssetImportWorker, etc.)
-- Runtime service auto-starts via `[RuntimeInitializeOnLoadMethod(BeforeSceneLoad)]` in `RuntimeCommands.Initialize()`
+- Editor service auto-starts via `[InitializeOnLoad]` in `UnityUsePackage/Editor/UnityUsePackage.cs` (class `UnityMcpPackage`); skips subprocesses (AssetImportWorker, etc.)
+- Runtime service auto-starts via `[RuntimeInitializeOnLoadMethod(BeforeSceneLoad)]` on `UnityUsePackage/Runtime/Commands/RuntimeCommands.AutoInitialize()`, which calls `RuntimeCommands.Initialize()`
 
 ## Documentation
 

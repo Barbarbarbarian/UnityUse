@@ -16,7 +16,7 @@ namespace UnityUse.Runtime.Commands
     /// </summary>
     public static class AddonScanner
     {
-        // 元数据解析正则（与 ScriptDebuggerWindow、Core AddonLoader 保持一致）
+        // 元数据解析正则（与 ScriptDebuggerWindow 保持一致）
         private static readonly Regex NameRegex = new(@"@name\s+(.+)", RegexOptions.Compiled);
         private static readonly Regex DescriptionRegex = new(@"@description\s+(.+)", RegexOptions.Compiled);
         private static readonly Regex CategoryRegex = new(@"@category\s+(.+)", RegexOptions.Compiled);

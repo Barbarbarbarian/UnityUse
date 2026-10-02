@@ -230,8 +230,17 @@ return newGo;
 | `run_tests` | ✓ | ✓ | - | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） |
 | `play_mode` | ✓ | ✓ | - | 进入/退出 Play 模式（Editor only；`--wait` 轮询确认切换完成） |
 | `click_ui` | ✓ | ✓ | ✓ | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发） |
+| `fill_input_field` | ✓ | ✓ | ✓ | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`） |
+| `run_input_script` | ✓ | ✓ | ✓ | 执行 UIS 输入脚本（CLI：`input_script`） |
+| `get_input_status` | ✓ | ✓ | ✓ | 查询输入脚本状态（CLI：`input_status`） |
+| `abort_input` | ✓ | ✓ | ✓ | 中止输入脚本并释放按住的输入（CLI：`input_abort`） |
+| `record_input` | ✓ | ✓ | - | 录制实时输入为 .uis 脚本（Editor only；CLI：`rec`） |
+| `profile_analyze` | ✓ | ✓ | - | Profiler 帧分析（Editor only；CLI：`profile`） |
 | `workflow` | - | ✓ | - | 获取工作流程指南（AI 自助） |
 | `script_ref` | - | ✓ | - | 获取脚本语言参考（AI 自助） |
+| `uis_ref` | - | ✓ | - | 获取 UIS 输入脚本语言参考（AI 自助） |
+
+> **MCP debug 档**：`click_ui` 与 `fill_input_field` 在 MCP 端默认不注册（压缩 agent 的工具列表上下文），需要时设环境变量 `UNITYUSE_MCP_DEBUG=1`（全部）或 `UNITYUSE_MCP_DEBUG=click_ui,fill_input_field`（按名）后重启会话。CLI / Runtime 管道不受影响，两命令始终可用。
 
 完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)，脚本语法请参阅 [Docs/ScriptLanguage.md](Docs/ScriptLanguage.md)。
 

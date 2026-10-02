@@ -216,9 +216,11 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 **不支持：**
 - 类定义、结构体、接口
 - Lambda 表达式、委托
-- try-catch 异常处理
-- 显式类型声明（仅 `var`）
-- 复杂类型推断（泛型类型参数、委托等高级特性支持有限，方法泛型除外）
+- catch 子句与 `throw`（`try`/`finally` 已支持；catch 被解析但降级丢弃，异常不被捕获，见 [CSharpCompatibility.md](CSharpCompatibility.md) §15）
+- switch 表达式、模式匹配（`is T x` 绑定）
+- 复杂类型推断（委托等高级特性支持有限，方法泛型除外）
+
+> 注：早期版本"不支持 try-catch / 仅 var（无显式类型声明）"的限制已分别于 2026-08（显式类型声明 `int x = 10;`）和 2026-09（try/finally）解除，此处按现状更新。
 
 ### 2. 不为每个 Unity API 包装工具
 
@@ -560,7 +562,7 @@ go.GetComponentInChildren("Collider", true);
 - 存在一些历史遗留的不合理限制（如三元表达式不可换行、方法链不可跨行），修正它们在手写解析器里同样费劲
 - 报错信息粗糙，行列定位不可靠，Agent 排错困难
 
-**决策：** AST 创建部分替换为 ANTLR4 生成的解析器。`.g4` 文法文件成为语法的唯一事实源；旧手写解析器冻结，仅保留为运行时开关回退（`ScriptRunner.ParserImplementation`）和差分测试基准。
+**决策：** AST 创建部分替换为 ANTLR4 生成的解析器。`.g4` 文法文件成为语法的唯一事实源；旧手写解析器已于 2026-08 完全移除（含 `ScriptRunner.ParserImplementation` 运行时开关与差分测试基准），全部消费方统一走 ANTLR。
 
 **理由：**
 
@@ -663,5 +665,5 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 1. MCP Server: 在 `UnityMcpServer/src/Tools/` 创建工具类
 2. CLI: 在 `UnityUseCli/src/Commands/` 创建命令
-3. Unity Package: 在 `McpService.cs` 注册命令处理
+3. Unity Package: 在 `UnityUsePackage/Editor/UnityUseService.cs`（Editor）或 `UnityUsePackage/Runtime/Commands/RuntimeCommands.cs`（Runtime）注册命令处理
 4. 更新 `Docs/Tools.md` 文档

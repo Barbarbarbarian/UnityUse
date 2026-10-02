@@ -84,9 +84,10 @@ UnityUsePackage
     │
     ├── Runtime/
     │   ├── Commands/
-    │   │   ├── RuntimeCommands (ping, list_hierarchy, get_object, find_objects, get_logs, capture_screenshot, execute_script)
+    │   │   ├── RuntimeCommands (ping, list_hierarchy, get_object, find_objects, get_logs, capture_screenshot, execute_script, list_addons, click_ui, fill_inputfield, run_input_script, get_input_status, abort_input)
     │   │   ├── InputCommands   (click_ui — 模拟输入分发后端，Editor/Player 共用)
-    │   │   ├── CommandHandler  (命令注册与分发)
+    │   │   ├── AddonScanner    (Addon 扫描 + list_addons 命令)
+    │   │   ├── UnityUseCmdHandler (命令注册与分发)
     │   │   └── UnityObjectConverter (JSON 序列化)
     │   ├── Communication/
     │   │   ├── UnityUseRuntimeServer (MonoBehaviour, 入口)
@@ -100,7 +101,7 @@ UnityUsePackage
     │
     ├── Models/                 (GameObjectInfo, AssetInfo, ScriptableObjectInfo 等)
     │
-    └── ScriptExecutor/         (UCMD 解释器: Lexer → Parser → SafetyChecker → Executor)
+    └── ScriptExecutor/         (UCMD 解释器: ANTLR Lexer/Parser → AntlrAstBuilder → SafetyChecker → Executor)
 ```
 
 ---
@@ -204,13 +205,19 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `execute_script` | 执行 UCMD 脚本（核心工具） | ✓ | ✓ |
 | `get_logs` | 获取 Console 日志（Runtime: 环形缓冲区 + log_file_path） | ✓ | ✓ |
 | `capture_screenshot` | 截取视图（Runtime: ScreenCapture.CaptureScreenshot） | ✓ | ✓ |
-| `list_addons` | 列出可用的 Addon 脚本 | ✓ | - |
+| `list_addons` | 列出可用的 Addon 脚本 | ✓ | ✓ |
 | `refresh_assets` | 强制刷新资产数据库，触发脚本编译 | ✓ | - |
 | `scan_test` | 扫描 NUnit 测试（异步 stub + marker log 轮询） | ✓ | - |
 | `run_tests` | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） | ✓ | - |
 | `play_mode` | 进入/退出 Play 模式（Editor only；CLI --wait 轮询确认） | ✓ | - |
 | `click_ui` | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列） | ✓ | ✓ |
-| `debug_start/step/continue/stop` | 脚本调试器 | ✓ | - |
+| `fill_inputfield` | 填写输入框文本（TMP/Legacy 双类型；MCP 工具名 fill_input_field） | ✓ | ✓ |
+| `run_input_script` / `get_input_status` / `abort_input` | UIS 输入脚本：执行 / 查状态 / 中止 | ✓ | ✓ |
+| `profile_analyze` | Profiler 最差帧归因分析（只读缓冲，Editor only） | ✓ | - |
+| `debug_start/step/continue/stop/set_breakpoints/get_state` | 脚本调试器（管道直发，非 MCP 工具） | ✓ | - |
+| `workflow` | 获取工作流程指南（MCP 专属，AI 自助） | ✓ | - |
+| `script_ref` | 获取 UCMD 脚本语言参考（MCP 专属，AI 自助） | ✓ | - |
+| `uis_ref` | 获取 UIS 输入脚本语言参考（MCP 专属，AI 自助） | ✓ | - |
 
 详见 [Tools.md](Tools.md)，脚本语法详见 [ScriptLanguage.md](ScriptLanguage.md)。
 

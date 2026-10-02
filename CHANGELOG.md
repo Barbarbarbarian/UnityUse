@@ -40,6 +40,14 @@ it became a derived field), not official release dates.
   enum schemas, lowercase binding (`script_ref(section:"safety")`), env opt-in
   (24 with UNITYUSE_MCP_DEBUG=1)
 
+### Changed
+
+- **perf**: paired-connection commands no longer pay the 2s UDP beacon
+  discovery tax — `ScanPipes` gained a `localOnly` path used by the grace-poll
+  loop, the connect probe, and the auto-scan, so confirming a LOCAL paired pipe
+  skips `Discover` entirely (measured: `list_hierarchy` ~2.1s → ~0.115s
+  steady-state). Public `scan`/`pair` (which need remote discovery) unchanged
+
 ### Fixed
 
 **Security — UCMD sandbox member-level blocklist + @param injection + script path sandbox (2026-10 audit round 2, part 3)**
@@ -126,6 +134,19 @@ it became a derived field), not official release dates.
   are now float-component DTOs (`Vector3Data` reused; new `QuaternionData`), so
   scene+target screenshots work end to end (focus → capture → camera-state
   restore survives domain reloads)
+- connection failure errors now carry the pipe name they tried — .NET named-pipe
+  exceptions format without the path ("Access to the path is denied." never says
+  WHICH pipe), which cost hours of blind diagnosis during the NTFS
+  integrity-label incident; the message now includes `\\.\pipe\<name>` and, for
+  `UnauthorizedAccessException`, points at the icacls integrity-level check
+- Input Recorder panel: the idle-state output-path label crashed OnGUI
+  (`ArgumentException: Illegal characters in path` → cascading "Invalid GUILayout
+  state") when the display string with decorative placeholders ran through
+  `Path.Combine`; display strings no longer touch `Path` APIs
+- Input Recorder panel: unambiguous button labels — `Play & Record`/`Pause`/
+  `Stop & Save` renamed to `Enter Play Mode & Record`/`Pause Recording`/
+  `Stop Recording & Save` (paused branch: `Resume Recording`) so Play/Stop can't
+  be misread as play-mode controls
 
 ### Added
 

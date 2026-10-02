@@ -9,7 +9,7 @@
 
 - **`execute_script` + UCMD 语言**:C# 兼容语法子集,支持 `try/finally`(降级 catch)、`default(T)`、`nameof`、`is T`、位运算、隐式/显式转换、十六进制/`char` 字面量、字符串插值格式说明符、集合/对象初始化器、`T[] x = {...}` 简写、`params` 展开、多变量声明、完整 truthiness。LLM 写出的代码接近原生 C#,可执行也可直接复制进项目
 - **宽容输入**:`GetComponent("Rigidbody")`、`GetComponent(Rigidbody)` 等 LLM 高频非标准写法直接放行;`System.Linq` 默认导入
-- **语言追着 LLM 的坑跑**:每个实测踩坑都变成语言修复或静态检查模式,配 198 案例语料回归(见 [CI 门禁](#十工程纪律作为特性)),修复永不回退
+- **语言追着 LLM 的坑跑**:每个实测踩坑都变成语言修复或静态检查模式,配 230 案例语料回归(见 [CI 门禁](#十工程纪律作为特性)),修复永不回退
 
 详见 [脚本语言](ScriptLanguage.md)。
 
@@ -109,7 +109,7 @@ agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——U
 
 - **单步调试解释器**:断点、逐语句执行、变量快照——解释执行独有的调试深度
 - **内置脚本 IDE**(`Tools/NovaUnityUse/Script Debugger`):语法校验、多错误收集、执行、单步(Step Into / Run To Line)、变量面板、`@param` 自动生成参数控件
-- **回归基建**:198 案例语料库 + dump-diff 仪式(CI 里做 baseline 门禁)、headless 测试 runner(一条命令全量回归,762 个断言)、Executor/SteppableExecutor 一致性 harness(33 案例零分叉)、T4 生成物漂移检查
+- **回归基建**:230 案例语料库 + dump-diff 仪式(CI 里做 baseline 门禁)、headless 测试 runner(一条命令全量回归,900+ 断言)、Executor/SteppableExecutor 一致性 harness(33 案例零分叉)、T4 生成物漂移检查
 - **CI**:构建 + CLI 冒烟、语料门禁、生成物一致性、自托管 Unity 全量测试
 
 ## 八、可复用能力:Addon 系统

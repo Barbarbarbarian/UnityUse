@@ -22,6 +22,7 @@
 - [14. 分期计划](#14-分期计划)
 - [15. 决策记录](#15-决策记录)
 - [16. 非目标](#16-非目标)
+- [17. 录制（2026-09 实现记录）](#17-录制2026-09-实现记录)
 
 ---
 
@@ -54,7 +55,7 @@ AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观�
 
 ```
  .uis 脚本 ──[ANTLR 解析]──> 输入事件时间线 ──[帧调度器]──> 可插拔后端
-                             (InputTimeline)    (每帧 Tick)    ├─ dispatch  (ExecuteEvents，uGUI)
+                             (UisTimeline)     (每帧 Tick)    ├─ dispatch  (ExecuteEvents，uGUI)
                                                               └─ injected  (Input System 虚拟设备)
 ```
 
@@ -439,7 +440,7 @@ ANTLR listener 收集全部语法错误，每条含：行:列、出错文本、�
 
 - `workflow` 文档补"输入驱动测试流程"一节。
 - **能力感知引导**：动词需 injected 而不可用时，提交响应直接说明（"动词 'key' 需要注入后端，本工程是 legacy Input Manager；替代：dispatch 可达的 click/fill，详见 uis_ref(section:\"backends\")"）。
-- 示例库随包发布为可运行 `.uis` 文件，位于 `UnityUsePackage/Samples~/`（波浪号目录 Unity 不导入、零 meta 噪声；`run_input_script` 在 Unity 侧直读磁盘，`Packages/<包名>/Samples~/*.uis` 照常可执行）。当前两例（`dialog_flow` / `bag_sort`）绑定演练场靶标，路径以 `UisPlayground` 开头。
+- 示例库随包发布为可运行 `.uis` 文件，位于 `UnityUsePackage/Samples~/`（波浪号目录 Unity 不导入、零 meta 噪声；`run_input_script` 在 Unity 侧直读磁盘，`Packages/<包名>/Samples~/*.uis` 照常可执行）。当前三例（`dialog_flow` / `bag_sort` / `drag_out_spawn`）绑定演练场靶标，路径以 `UisPlayground` 开头。
 
 ---
 
@@ -509,7 +510,7 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 ### P3（v-later 观察清单）
 
-`wait-until-true {UCMD 表达式}`（含 `AntlrDriver.ParseExpression` 窄入口：现 `AntlrDriver.Parse` 是唯一公开解析口、表达式求值仅存在于 `ExecutorBase.EvaluateExpression` 实例方法——需新增"解析+安全检查+求值"的窄门面）｜输入 addon 复用（`@name`/`@param` 元数据 + AddonLoader 扫 `*.uis`）｜`play_mode` pause/resume 动作｜`step_frame` 工具｜IMGUI SendEvent 后端｜`get_ui_layout`｜`#res` 设计分辨率头（跨分辨率复用成真需求时）｜`burst`/`same-frame` 修饰符（fuzz 场景）｜编辑器 `.uis` 高亮小件｜click_ui `space` 参数退役。
+`wait-until-true {UCMD 表达式}`（含 `AntlrDriver.ParseExpression` 窄入口：现 `AntlrDriver.Parse` 是唯一公开解析口、表达式求值仅存在于 `ExecutorBase.EvaluateExpression` 实例方法——需新增"解析+安全检查+求值"的窄门面）｜输入 addon 复用（`@name`/`@param` 元数据 + AddonScanner 扫 `*.uis`）｜`play_mode` pause/resume 动作｜`step_frame` 工具｜IMGUI SendEvent 后端｜`get_ui_layout`｜`#res` 设计分辨率头（跨分辨率复用成真需求时）｜`burst`/`same-frame` 修饰符（fuzz 场景）｜编辑器 `.uis` 高亮小件｜click_ui `space` 参数退役。
 
 ---
 
@@ -541,6 +542,16 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 ---
 
+## 16. 非目标
+
+- **OS 级真实输入**（SendInput / 真 AHK 路线）：与无头 agent 定位冲突；注入级方案无焦点需求反而更强（并行多 Player）。
+- **归一化/百分比坐标**：原点翻转 + 参照系双重歧义；分辨率无关性由 `@path` 承担。
+- **legacy Input Manager 注入**：无公开 API，反射 hack 掩盖问题不如明确报错。
+- **DSL 内 `try`/`end`/`pause` 动词、全局 `on_error` 续跑**：见 3.6 / 10.1。
+- **DSL 内控制流/变量/表达式**：红线见 1.3；需要时用 agent 编排或（P3）`wait-until-true` 只读谓词。
+
+---
+
 ## 17. 录制（2026-09 实现记录）
 
 > 面板与热键的逐步操作指南见 [UIS Input Recorder](UISInputRecorder.md)。
@@ -553,11 +564,11 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 |---|---|
 | CLI/MCP | `record_input {action: start\|pause\|resume\|stop\|discard\|status}` |
 | 热键 | `Ctrl+Alt+R`（默认，ShortcutManager 注册为 `NovaUnityUse/Toggle Input Recording`，用户可改键；改键后捕获过滤自动跟随） |
-| 面板 | `Tools/NovaUnityUse/Input Recorder`（Play & Record / Pause⇄Resume / Stop & Save / Discard / Live feed / Settings） |
+| 面板 | `Tools/NovaUnityUse/Input Recorder`（Enter Play Mode & Record / Pause Recording⇄Resume Recording / Stop Recording & Save / Discard / Live feed / Settings） |
 
 捕获域词汇四元组：**Record**（开始）/ **Pause⇄Resume**（可逆中止，间隔不记入——拼接语义）/
-**Stop**（原子带保存）/ **Discard**（结束不保存）。Play 仅出现在组合宏 "Play & Record"
-（先进 Play 再延迟启动）。录制中退出 Play 自动保存并注明。
+**Stop**（原子带保存）/ **Discard**（结束不保存）。Play 仅出现在组合宏 "Enter Play Mode &
+Record"（先进 Play 再延迟启动）。录制中退出 Play 自动保存并注明。
 
 ### 架构
 
@@ -585,11 +596,3 @@ Output：Directory / After stop（Reveal|Open|None）；Execution defaults：Def
 - `--raw` 保真模式（毫秒级精确 waits）后置
 - dblclick 录成两个 click（uGUI clickCount 语义，后置观察）
 - 同帧超快按压可能被轮询合并（同帧 down+up 本就是应避免的变异输入）
-
-## 16. 非目标
-
-- **OS 级真实输入**（SendInput / 真 AHK 路线）：与无头 agent 定位冲突；注入级方案无焦点需求反而更强（并行多 Player）。
-- **归一化/百分比坐标**：原点翻转 + 参照系双重歧义；分辨率无关性由 `@path` 承担。
-- **legacy Input Manager 注入**：无公开 API，反射 hack 掩盖问题不如明确报错。
-- **DSL 内 `try`/`end`/`pause` 动词、全局 `on_error` 续跑**：见 3.6 / 10.1。
-- **DSL 内控制流/变量/表达式**：红线见 1.3；需要时用 agent 编排或（P3）`wait-until-true` 只读谓词。

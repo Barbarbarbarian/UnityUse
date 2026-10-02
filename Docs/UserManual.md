@@ -126,7 +126,7 @@ MCP 已包含“工作流程”和“语言参考”工具。AI Agent 可借助�
 
 ### 验证安装
 
-在 Unity 中打开菜单 **Tools > UnityUse > Control Panel**，确认服务状态显示为运行中。
+在 Unity 中打开菜单 **Tools > NovaUnityUse > Control Panel**，确认服务状态显示为运行中。
 
 ---
 
@@ -396,7 +396,7 @@ rb.mass = 10f;
 
 语言层面另**不支持**：
 
-- Lambda 表达式、try-catch、switch、lock、async/await、类定义
+- Lambda 表达式、catch 子句与 `throw`、switch、lock、async/await、类定义（`try`/`finally` 已支持；`catch` 被解析但降级丢弃，异常不被捕获，见 [CSharpCompatibility.md](CSharpCompatibility.md) §15）
 - LINQ 仅支持无参方法（`First`/`Count`/`Reverse` 等），不支持带 Lambda 的方法（`Where(x => ...)`）
 
 ---
@@ -433,7 +433,7 @@ player = GameObject("Player")
 
 ### 使用 Script Debugger（Unity 内置）
 
-通过 Unity 菜单 **Tools > UnityUse > Script Debugger** 打开调试窗口：
+通过 Unity 菜单 **Tools > NovaUnityUse > Script Debugger** 打开调试窗口：
 
 - **普通执行**：点击 ▶ 运行脚本，查看输出结果
 - **单步调试**：点击 ▶▶ 逐行执行，观察变量变化
@@ -607,7 +607,7 @@ UnityUse pair unity_use_xxx  # 选择目标实例
 **调试方法**：
 
 - 在关键位置插入 `dump(变量名)` 查看变量值和代码上下文
-- 使用 Unity 内置的 Script Debugger（**Tools > UnityUse > Script Debugger**）单步执行、观察变量
+- 使用 Unity 内置的 Script Debugger（**Tools > NovaUnityUse > Script Debugger**）单步执行、观察变量
 - 使用 VSCode UCMD 扩展设置断点、单步调试（需 Unity Editor 运行中）
 
 **常见脚本错误**：

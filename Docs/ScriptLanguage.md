@@ -61,15 +61,10 @@ var scene = SceneManager.GetActiveScene();
 var btn = GetComponent<Button>();
 ```
 
-**常用命名空间**（自动包含，无需显式导入）：
-- `UnityEngine`
-- `UnityEngine.UI`
-- `UnityEngine.AI`
-- `UnityEngine.SceneManagement`
-- `TMPro`
-- `UnityEditor`（仅编辑器模式）
-- `System`
-- `System.Collections.Generic`
+**常用命名空间**：
+- 默认 `using` 导入（无需显式导入，作用等同 C# using）：`System.Linq`、`UnityEngine`
+- 其他常用命名空间（`UnityEngine.UI`、`UnityEngine.SceneManagement`、`TMPro`、`System.Collections.Generic` 等）的常用类型经内置短名缓存可达（`Button`/`List<>` 等可直接写），但并非 using 导入
+- `UnityEditor` 无默认导入，编辑器 API 用 `using UnityEditor;` 显式导入
 
 ### 变量声明
 
@@ -170,7 +165,7 @@ foreach (var name in names) {
 }
 ```
 
-> ✅ **数组类型声明已支持（2026-08）**：`int[] a = new int[]{1,2};`、`string[] names;`（无初始化器为 null）、`System.String[] dotted` 均可。`new T[]{...}` 现在产出强类型 `T[]`（此前为 `object[]`），`Split(new char[]{','})` 等需要具体类型数组的 API 直接可用。
+> ✅ **数组类型声明已支持（2026-08）**：`int[] a = new int[]{1,2};`、`string[] names;`（无初始化器为 null）、`System.String[] dotted` 均可。`new T[]{...}` 现在产出强类型 `T[]`（此前为 `object[]`），`Split(new char[]{','})` 等需要具体类型数组的 API 直接可用。带类型声明的裸数组简写 `int[] a = {1,2};` 同样支持（2026-09）。
 
 ### 匿名对象
 
@@ -187,7 +182,7 @@ var attack = player["stats"]["attack"];
 ```
 
 **注意事项：**
-- 属性使用 `=` 分隔（与 C# 一致）
+- 属性用 `=` 或 `:` 分隔均可（`new { name = "x" }` / `new { name: "x" }`；字符串键 `new { "key" = 1 }` 也合法）
 - 匿名对象在运行时表示为 `Dictionary<string, object>`
 - 访问属性使用索引器语法 `obj["key"]`
 
@@ -857,7 +852,7 @@ var y = 1;
 | **is 运算符（不带变量绑定）** | **已支持（2026-08）**：`obj is T` 返回 bool（`null is T` 为 false）。带绑定的模式匹配（`obj is T x`）仍不支持 | 模式匹配用 `var t = obj as T; if (t != null) ...` |
 | **位运算符 `& \| ^ ~`** | **已支持（2026-09）**：优先级与 C# 一致（`&& < \| < ^ < & < ==`）；枚举按底层类型计算后回填、整数正常、浮点操作数报错；`枚举 \| 整数` 放宽可用（C# 需显式转换） | `<< >>` 移位仍不支持；枚举间 `+`/`-` 按 C# 语义保持拒绝（先 `(int)` 转换） |
 | **typeof 运算符** | **已支持（2026-09）**：`typeof(T)` 返回 `System.Type` 实例，读反射链（`.GetFields()`/`.GetField("n", BindingFlags.NonPublic)`/`.Name`）直接可用；写/Invoke 仍被拦截（见"反射操作"行） | 实例的类型用 `obj.GetType()` |
-| **对象 / 集合初始化器**（`new T { X = 1 }`、`new List<int> { 1, 2 }`） | `Unexpected token` | 先 `new` 再赋属性 / 逐个 `Add()` |
+| **对象 / 集合初始化器**（`new T { X = 1 }`、`new List<int> { 1, 2 }`） | **已支持（2026-09）** | — |
 | **命名参数**（`Foo(arg: 1)`） | `Unexpected token: ':'` | 按位置传参 |
 | **点分 / 泛型类型声明** | **已支持（2026-08）**：`List<int> l`、`Dictionary<string, int> d`、点分名（`UnityEngine.UI.Button b`，含泛型/数组后缀） | — |
 | **default 运算符** | **已支持（2026-08）**：`default(T)` 返回类型默认值（值类型零值 / 引用 null）。`default` 字面量（不带括号的 C# 7 形式）仍不支持 | 裸 `default` 写 `default(T)` |
