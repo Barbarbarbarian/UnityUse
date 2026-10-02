@@ -12,6 +12,59 @@ it became a derived field), not official release dates.
 
 ### Added
 
+**TmpUtils — TMP-aware text/control utility (UCMD implicit alias)**
+
+- new `UnityUse.Runtime.TmpUtils` (Runtime/Utils, UCMD implicit alias like
+  PropUtils/DebugUtils): zero compile-time TMP dependency (string-probed via
+  `Type.GetType("TMPro.X, Unity.TextMeshPro" | "Unity.UGUI")`), runtime-resident
+  (no DebugUtils-style release-player elimination — control creation is a
+  feature path). Routing predicate `TmpRenderable` = assembly present AND
+  `TMP_Settings.defaultFontAsset` non-null — "TMP installed but Essentials not
+  imported" falls back to legacy, which pure-UCMD scripts cannot decide
+- API: `TmpAvailable` / `TmpRenderable` probes; `AddText` (auto-route,
+  arg-count overloads) / `AddTmpText` / `AddLegacyText` (explicit flavors);
+  `ReplaceWithTmp(Text)` preserving text/size/color/alignment/style/wrap/bestFit
+  (throws when not renderable); factory routing `CreateButton` / `CreateDropdown`
+  / `CreateInputField` taking the same `DefaultControls.Resources` (TMP path
+  invokes `TMP_DefaultControls` via cached reflection, its nested Resources
+  struct copied field-by-field)
+- empirical trap documented and handled: TextMeshProUGUI refuses to coexist with
+  a legacy Text on the same GameObject (AddComponent returns null — the TMP
+  component self-destructs), so ReplaceWithTmp destroys legacy FIRST with all
+  settings captured up front; TextAnchor→TextAlignmentOptions mapped row
+  256/512/1024 × col 1/2/4 (Right is 4, not 8 — 264 is TopJustified)
+- 6 EditMode tests (legacy path asserted; TMP paths Assume-guarded per the
+  FillInputFieldTests policy); headless 912/0/8; live-editor dogfood verified
+  alias resolution, routing, replacement, and all three factories
+
+### Removed
+
+**create_ui_text / create_ui_panel / create_ui_dialog addons**
+
+- single Text objects are trivial without an addon (one-liner via
+  `TmpUtils.AddText` or a five-line script), and the hand-rolled panel/dialog
+  templates are too opinionated to be generic; complex UIs are better composed
+  from the control addons (create_toggle/slider/scroll_view/dropdown/input_field)
+  plus scripts
+
+### Changed
+
+**create_ui_button rewritten from hand-rolled to factory routing**
+
+- routes through TmpUtils: TMP-renderable projects get the TMP_DefaultControls
+  button (TextMeshProUGUI label — matches the 2022.3.62+ menu default), others
+  get the uGUI DefaultControls legacy button ("Button (Legacy)", legacy Text
+  label). Both factories: 160×30, Sliced UISprite background (the old hand-rolled
+  flat rect had no sprite)
+- parameter surface follows the control-addons convention: `anchor`/`offset_x`/
+  `offset_y` replaced by `pos_x`/`pos_y` (parent-center relative); defaults
+  changed: height 40→30, root name "Button_<text>"→"Button"; new `font_size`
+  (default 14); `color_name` palette (blue/green/red/gray/white) retained —
+  tints the Image and whitens the label — plus new `default` for the factory's
+  native look; TMP-less projects keep working via the legacy factory branch
+
+### Added
+
 **MCP server — tool annotations, tiering, schema-rich params, inline screenshot images**
 
 - all 24 tools now carry MCP annotations for host auto-approval/display: read tools

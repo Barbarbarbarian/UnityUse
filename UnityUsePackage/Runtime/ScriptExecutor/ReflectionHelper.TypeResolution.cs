@@ -461,6 +461,7 @@ namespace UnityUse.ScriptExecutor
             {
                 "PropUtils" => ResolveType("UnityUse.Editor.PropUtils"),
                 "DebugUtils" => ResolveType("UnityUse.Runtime.DebugUtils"),
+                "TmpUtils" => ResolveType("UnityUse.Runtime.TmpUtils"),
                 _ => null
             };
         }

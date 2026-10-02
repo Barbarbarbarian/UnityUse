@@ -582,7 +582,7 @@ CancelRules("catch_spike");
 
 脚本可使用 `PropUtils` 工具类来访问、修改包括标注为 `[SerializeField]` 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。
 
-> **命名空间**：`PropUtils` 和 `DebugUtils` 都是 UCMD 的**隐式类型别名，可直接使用，无需 `using`**（也可写完全限定名 `UnityUse.Editor.PropUtils` / `UnityUse.Runtime.DebugUtils`）
+> **命名空间**：`PropUtils`、`DebugUtils` 和 `TmpUtils` 都是 UCMD 的**隐式类型别名，可直接使用，无需 `using`**（也可写完全限定名 `UnityUse.Editor.PropUtils` / `UnityUse.Runtime.DebugUtils` / `UnityUse.Runtime.TmpUtils`）
 
 ### PropUtils 方法
 
@@ -706,6 +706,37 @@ print(dumpResult);
 | Undo 支持 | ✅ 支持 | ❌ 不支持 |
 | 运行时可用 | ❌ 仅编辑器 | ✅ 可用 |
 | 主要用途 | 配置 Inspector 属性 | 运行时调试/检查 |
+
+### TmpUtils 方法
+
+> **命名空间**：隐式类型别名（无需 `using`），完全限定名 `UnityUse.Runtime.TmpUtils`
+
+`TmpUtils` 是 TMP 感知的 UI 文本/控件工具：对 TMP 程序集做字符串反射探测（零编译期依赖），路由判定为 `TmpRenderable`（TMP 程序集在 **且** `TMP_Settings.defaultFontAsset` 非空——Essentials 未导入时 TMP 文本不渲染，一律回落 legacy）。运行时常驻（player 可用），失败显式抛错。
+
+| 方法 / 属性 | 说明 |
+|------|------|
+| `TmpUtils.TmpAvailable` | TMP 程序集是否存在（不代表可渲染） |
+| `TmpUtils.TmpRenderable` | 路由判定：程序集在且默认字体资产非空 |
+| `TmpUtils.AddText(go, text [, fontSize] [, align, color])` | 新建文本组件，`TmpRenderable` 时 TMP 优先、legacy 兜底；重载按参数个数解析 |
+| `TmpUtils.AddTmpText(go, text, fontSize, align, color)` | 强制创建 TextMeshProUGUI（Essentials 缺失时结构照建但不渲染） |
+| `TmpUtils.AddLegacyText(go, text, fontSize, align, color)` | 强制创建 legacy Text（显式设内置字体） |
+| `TmpUtils.ReplaceWithTmp(legacyText)` | 把 legacy Text 替换为 TMP 并保持 text/字号/颜色/对齐/样式/换行/bestFit；不可渲染时抛错 |
+| `TmpUtils.CreateButton(res)` / `CreateDropdown(res)` / `CreateInputField(res)` | 复合控件工厂路由：可渲染走 TMP_DefaultControls，否则 uGUI DefaultControls；参数仍是 `DefaultControls.Resources` |
+
+```csharp
+// 按可用性创建文本（TMP 工程 → TextMeshProUGUI，无 TMP 工程 → Text）
+var label = TmpUtils.AddText(go, "Score: 0", 18, TextAnchor.MiddleLeft, Color.white);
+
+// 把旧 legacy 按钮的 Text 换成 TMP（保持设定；仅限无人引用的朴素标签）
+var btn = GameObject.Find("Canvas/Button");
+var oldTxt = btn.GetComponentInChildren<Text>();
+if (oldTxt != null) TmpUtils.ReplaceWithTmp(oldTxt);
+
+// 控件工厂路由（内部文字组件随之切换到 TMP / legacy）
+var go = TmpUtils.CreateButton(res);
+```
+
+> ⚠️ **替换顺序陷阱**：TextMeshProUGUI 与 legacy Text 不能共存——对已含 Text 的 GameObject 先 `AddComponent<TMP>` 会得到 null（TMP 组件自毁）。`ReplaceWithTmp` 已内置「先删后加 + 设定先行捕获」；自己写脚本时同理。InputField/Dropdown 的 textComponent/captionText 引用不能逐组件替换，须整体换工厂。
 
 ## 注释
 
