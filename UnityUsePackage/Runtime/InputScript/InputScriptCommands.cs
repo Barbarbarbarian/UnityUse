@@ -108,6 +108,19 @@ namespace UnityUse.InputScript
                         : "and the Input System package is not present in this project") +
                     ". dispatch-reachable alternatives: click / drag / move / fill_inputfield (see uis_ref section \"backends\")");
 
+            // ── 后端 × 场景输入模块兼容守卫 ──
+            // StandaloneInputModule（legacy）读 legacy Input，看不见 injected 的合成设备状态——
+            // 指针类动词（click/move/drag/scroll）对 uGUI 全部空打且不报错。不硬拒：
+            // key/tap/hold（游戏侧 Keyboard.current 轮询）与世界空间消费者不受模块影响
+            string? moduleWarning = null;
+            if (backendName == "injected" && Application.isPlaying && UsesLegacyUiInputModule())
+            {
+                moduleWarning = "scene EventSystem uses StandaloneInputModule (legacy) — injected pointer events " +
+                                "(click/move/drag/scroll) are invisible to it; switch the module to " +
+                                "InputSystemUIInputModule (Input System package) or keep pointer verbs off the injected backend";
+                Debug.LogWarning("[UIS] " + moduleWarning);
+            }
+
             // ── 全局限额（Editor 由宿主订阅钩子提供，Runtime 用常量） ──
             var maxDuration = (double)(UisEditorHooks.GetMaxDurationSec?.Invoke() ?? RuntimeMaxDurationSec);
             var maxEvents = UisEditorHooks.GetMaxEvents?.Invoke() ?? RuntimeMaxEvents;
@@ -148,8 +161,17 @@ namespace UnityUse.InputScript
             result.total_lines = timeline.TotalLines;
             result.backend = backendName;
             result.message = $"Input script started ({timeline.TotalLines} lines, backend: {backendName}). " +
-                             $"Poll get_input_status for progress/result, or get_logs --filter \"{MarkerPrefix}\".";
+                             $"Poll get_input_status for progress/result, or get_logs --filter \"{MarkerPrefix}\"." +
+                             (moduleWarning != null ? $"\n⚠ {moduleWarning}" : "");
             return result;
+        }
+
+        /// <summary>场景当前输入模块是否 legacy（编辑态模块不运行，守卫仅播放态有意义）。</summary>
+        private static bool UsesLegacyUiInputModule()
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            var mod = es != null ? es.currentInputModule : null;
+            return mod != null && mod.GetType().Name == "StandaloneInputModule";
         }
 
         /// <summary>

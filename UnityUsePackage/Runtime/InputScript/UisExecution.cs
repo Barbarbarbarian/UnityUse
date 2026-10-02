@@ -53,6 +53,13 @@ namespace UnityUse.InputScript
         /// 是否需要 Shift 组合；不可映射字符返回 null（调度器按严重度裁决，提示改用 fill_inputfield）。
         /// </summary>
         string? MapTypeChar(char ch, out bool needShift);
+
+        /// <summary>
+        /// type 的文本通道：为刚按下的键补发字符事件（injected = QueueTextEvent）——真实打字中
+        /// 键状态与文本事件成对出现；TMP/InputField 等 onTextInput/Input.inputString 消费者靠它收字，
+        /// 只写键盘状态它们看不见。与 KeyDown 同帧调用（up 次帧）。
+        /// </summary>
+        UisResult TypeChar(char ch);
         /// <summary>滚轮：目标可选（null = 当前指针处）；notches = 刻度（正=向上/内容上移）。</summary>
         UisResult Scroll(UisTarget? target, int notches);
 

@@ -87,7 +87,7 @@ AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观�
 | `click` | `click [left\|right\|middle] <pos>` | down → 1 帧 → up，**跨 2 帧**（默认 left） |
 | `key` | `key down\|up <key>` | 按下/释放，各 1 帧 |
 | `tap` | `tap <key>` | down → 1 帧 → up，跨 2 帧（click 的键盘版） |
-| `type` | `type <text>` / `type @<path> <text>` | 每字符 down/up 分帧（每字符跨 2 帧）；带目标先点击聚焦 |
+| `type` | `type <text>` / `type @<path> <text>` | 每字符 down/up 分帧（每字符跨 2 帧）；带目标先点击聚焦。**双通道**：键状态（Keyboard.current 轮询）+ 字符事件（onTextInput/Input.inputString——TMP/InputField 收字靠它）；要求场景 EventSystem 挂 InputSystemUIInputModule |
 | `drag` | `drag <pos> -> <pos> [over Nf]` | down → 插值移动（默认 10 帧）→ up |
 | `hold` | `hold <key> <时长>` | down → 等待 → up，显式时序覆盖隐式规则 |
 | `scroll` | `scroll [目标] ±N` | 滚轮 N 刻度（正=向上），目标缺省=当前指针处，1 帧 |

@@ -127,6 +127,48 @@ namespace UnityUse.InputScript.Injection
             return key != null ? key.Value.ToString() : null;
         }
 
+        public UisResult TypeChar(char ch)
+        {
+            if (_keyboard == null || !_keyboard.added)
+                return UisResult.Fail("injected keyboard device is not available");
+            // TextEvent 入队、下次输入更新派发——与真实打字一致（键状态 + 字符事件成对）。
+            // shift 组合已由键状态表达，这里给的是最终字符（大小写/上档形态原样）
+            InputSystem.QueueTextEvent(_keyboard, ch);
+            EventsDispatched++;
+            DeliverCharToFocusedField(ch);
+            return UisResult.Ok();
+        }
+
+        /// <summary>
+        /// 合成字符 → 焦点输入字段的 IMGUI 事件泵。真实键盘由 native 同时喂 Input System 与
+        /// legacy Event 队列；合成事件只走 IS 管线，而 TMP_InputField/InputField 的文本输入
+        /// 恰恰只消费 Event.PopEvent 队列（TMP 3.0.7 无 onTextInput 路径）——不补投则字段收
+        /// 不到字。走两者共有的公开入口 ProcessEvent(Event)（无硬依赖，反射按名匹配）。
+        /// </summary>
+        private static void DeliverCharToFocusedField(char ch)
+        {
+            // EventSystem.current 只在 OnEnable 后有值——编辑态（无 ExecuteInEditMode）为 null，
+            // 回退场景扫描（每字符一次仅发生在 current 为 null 的编辑态/测试域，播放态零开销）
+            var es = EventSystem.current ?? UnityEngine.Object.FindObjectOfType<EventSystem>();
+            var selected = es != null ? es.currentSelectedGameObject : null;
+            if (selected == null) return;
+            foreach (var comp in selected.GetComponents<Component>())
+            {
+                if (comp == null) continue;
+                var t = comp.GetType();
+                if (t.Name != "TMP_InputField" && t.Name != "InputField") continue;
+                var process = t.GetMethod("ProcessEvent", new[] { typeof(Event) });
+                if (process == null) continue;
+                var e = new Event { type = EventType.KeyDown, character = ch };
+                try { process.Invoke(comp, new object[] { e }); }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[UIS] deliver typed char to {t.Name} failed: {ex.InnerException?.Message ?? ex.Message}");
+                }
+                return;
+            }
+        }
+
         public UisResult Scroll(UisTarget? target, int notches)
         {
             // 目标形态仅用于验证/对齐指针位置；设备级滚动对全部消费者（轮询 scroll、IS UI 模块）可见

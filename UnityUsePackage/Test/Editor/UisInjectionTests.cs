@@ -1,6 +1,8 @@
 #if UNITY_EDITOR && UNITYUSE_INPUTSYSTEM
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
 using UnityUse.InputScript;
 using UnityUse.InputScript.Injection;
 using UnityEngine.InputSystem;
@@ -190,6 +192,77 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual("completed", snap.status);
             CollectionAssert.AreEquivalent(new[] { UnityEngine.InputSystem.Key.Comma, UnityEngine.InputSystem.Key.A }, pressed,
                 "第二个 STRING 是文本（',' 与 'a'）；修复前文本是 \"NoSuchPath\"（N/o/S/u… 全套按键）");
+        }
+
+        [Test]
+        public void Scheduler_Type_TextEvent_ReachesTextInputConsumers()
+        {
+            // 文本通道（2026-10）：与键状态成对的字符事件——TMP/InputField 等 onTextInput 消费者
+            // 修复前只写键盘状态，文本级消费者一个字符都收不到
+            var (timeline, errors) = UisDriver.Parse("type? \"NoSuchPath\" \"a,\"");
+            Assert.IsEmpty(errors, string.Join("; ", errors));
+
+            var backend = new UisBackendInjected();
+            var ok = InputScriptScheduler.Instance.TrySubmit(timeline!, backend,
+                UisRunEnvironment.Create(), new UisRunOptions { TimeoutSec = 30 }, null, out var reject);
+            Assert.IsTrue(ok, reject);
+
+            var received = new System.Collections.Generic.List<char>();
+            Keyboard.current!.onTextInput += received.Add;
+            var ticks = 0;
+            while (InputScriptScheduler.Instance.IsRunning && ticks++ < 200)
+            {
+                InputScriptScheduler.Instance.Tick();
+                InputSystem.Update();   // 测试域无 player loop——手动驱动输入更新处理 TextEvent 队列
+            }
+
+            var snap = InputScriptScheduler.Instance.Snapshot;
+            Assert.AreEqual("completed", snap.status);
+            CollectionAssert.AreEqual(new[] { 'a', ',' }, received,
+                "字符事件应按序到达 onTextInput 消费者（键状态之外的文本通道）");
+        }
+
+        [Test]
+        public void Scheduler_Type_CharactersReachFocusedInputField()
+        {
+            // 焦点字段的 IMGUI 事件泵投递（legacy InputField 与 TMP 共用 ProcessEvent(Event) 入口）：
+            // 修复前合成字符只走 IS 管线，字段一个字都收不到
+            var canvasGo = new GameObject("TypeCanvas", typeof(Canvas));
+            var esGo = new GameObject("TypeES", typeof(EventSystem));
+            var fieldGo = new GameObject("TypeField", typeof(RectTransform), typeof(Image));
+            var textGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            textGo.transform.SetParent(fieldGo.transform, false);
+            var field = fieldGo.AddComponent<InputField>();
+            field.textComponent = textGo.GetComponent<Text>();
+
+            try
+            {
+                // 编辑态脚手架：真实激活链（LateUpdate→ActivateInputFieldInternal→m_AllowInput）
+                // 依赖 player loop，测试域直接置位私有许可位 + 选定
+                typeof(InputField).GetField("m_AllowInput",
+                    System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+                    .SetValue(field, true);
+                Object.FindObjectOfType<EventSystem>().SetSelectedGameObject(fieldGo);
+
+                var (timeline, errors) = UisDriver.Parse("type \"123\"");
+                Assert.IsEmpty(errors, string.Join("; ", errors));
+                var backend = new UisBackendInjected();
+                Assert.IsTrue(InputScriptScheduler.Instance.TrySubmit(timeline!, backend,
+                    UisRunEnvironment.Create(), new UisRunOptions { TimeoutSec = 30 }, null, out var reject), reject);
+
+                var ticks = 0;
+                while (InputScriptScheduler.Instance.IsRunning && ticks++ < 200)
+                    InputScriptScheduler.Instance.Tick();
+
+                Assert.AreEqual("completed", InputScriptScheduler.Instance.Snapshot.status);
+                Assert.AreEqual("123", field.text, "合成字符应经 ProcessEvent 到达焦点 InputField 的文本");
+            }
+            finally
+            {
+                Object.DestroyImmediate(fieldGo);
+                Object.DestroyImmediate(canvasGo);
+                Object.DestroyImmediate(esGo);
+            }
         }
 
         [Test]

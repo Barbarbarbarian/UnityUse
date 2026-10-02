@@ -32,9 +32,12 @@ canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 canvasGo.AddComponent<CanvasScaler>();
 canvasGo.AddComponent<GraphicRaycaster>();
 
-// ── EventSystem（场景没有则建） ──
+// ── EventSystem（场景没有则建；模块优先 Input System——注入后端的合成输入只对它可见，
+//    legacy StandaloneInputModule 读 legacy Input，injected 的 click/drag/type 对 uGUI 空打） ──
 if (Object.FindObjectOfType<EventSystem>() == null) {
-    new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+    var esGo = new GameObject("EventSystem", typeof(EventSystem));
+    var isModuleType = findType("InputSystemUIInputModule");
+    esGo.AddComponent(isModuleType != null ? isModuleType : typeof(StandaloneInputModule));
 }
 
 // ── 主面板 ──

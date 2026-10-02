@@ -10,6 +10,22 @@ it became a derived field), not official release dates.
 
 ## [0.2.0] - UNRELEASED (version line since 2026-07-22)
 
+### Added
+
+**UIS replay closure (record → replay)**
+
+- `type` now delivers characters to text consumers: the injected backend queues a
+  TextEvent alongside each key press (real-typing semantics — key state + character
+  event paired), so TMP_InputField/InputField (`onTextInput` / `Input.inputString`)
+  actually receive the text; previously only key states were written and fields stayed
+  empty. Requires the scene EventSystem to run InputSystemUIInputModule
+- `run_input_script` warns at submit time when the injected backend meets a scene
+  running StandaloneInputModule (legacy) — pointer verbs are invisible to it and used
+  to fail silently
+- UisPlayground scene now ships InputSystemUIInputModule (was StandaloneInputModule —
+  injected clicks were invisible on it); the input_playground addon prefers the
+  Input System module when creating a missing EventSystem
+
 ### Fixed
 
 **Domain-reload survival (batch 6 — review fixes, non-input side)**

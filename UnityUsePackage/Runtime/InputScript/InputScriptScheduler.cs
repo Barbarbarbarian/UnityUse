@@ -430,6 +430,9 @@ namespace UnityUse.InputScript
                             yield return true;
                         }
                         Apply(_backend.KeyDown(keyName), act);
+                        // 文本通道与按下同帧（真实打字语义）：键级消费者读状态，文本级消费者
+                        // （TMP/InputField 的 onTextInput / Input.inputString）收字符事件
+                        Apply(_backend.TypeChar(ch), act);
                         yield return true;
                         Apply(_backend.KeyUp(keyName), act);
                         yield return true;
