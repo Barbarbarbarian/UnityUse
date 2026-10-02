@@ -137,6 +137,10 @@ namespace UnityUse.InputScript
             options.OnFinished = snap =>
             {
                 Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} line={snap.current_line}/{snap.total_lines}");
+                // 失败详情进 Console（marker 只有行号）：面板/人工工作流看日志就能拿到原因与补救
+                if (snap.status != "completed" && snap.error != null)
+                    Debug.LogWarning($"[UIS] failed L{snap.error.line} ({snap.error.verb}): {snap.error.message}" +
+                                     (snap.error.remedy != null ? $" — {snap.error.remedy}" : ""));
                 UisEditorHooks.ScriptFinished?.Invoke(snap, pauseOnFinish);
                 if (snap.status == "completed" && deleteOnSuccess && !string.IsNullOrEmpty(pathForBookkeeping))
                 {
@@ -215,6 +219,9 @@ namespace UnityUse.InputScript
             options.OnFinished = snap =>
             {
                 Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} (click_ui --real)");
+                if (snap.status != "completed" && snap.error != null)
+                    Debug.LogWarning($"[UIS] failed L{snap.error.line} ({snap.error.verb}): {snap.error.message}" +
+                                     (snap.error.remedy != null ? $" — {snap.error.remedy}" : ""));
                 UisEditorHooks.ScriptFinished?.Invoke(snap, false);
             };
 

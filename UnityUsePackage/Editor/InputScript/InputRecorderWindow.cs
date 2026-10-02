@@ -287,7 +287,11 @@ namespace UnityUse.InputScript.Editor
             else if (result.parse_errors is { Count: > 0 })
                 _replayFeedback = string.Join("\n", result.parse_errors.Select(e => $"L{e.line}: {e.message}" + (e.hint != null ? $"（{e.hint}）" : "")));
             else if (result.message != null && result.message.Contains("⚠"))
-                _replayFeedback = result.message;   // 模块兼容守卫等提交期警告
+                _replayFeedback = result.message;   // 模块兼容守卫等提交期警告（守卫自身已入日志，不重复打）
+
+            // 提交期失败必须同时进 Console：面板可能被盖住/合上，HelpBox 不能是唯一去向
+            if (_replayFeedback is { Length: > 0 } && !(_replayFeedback.Contains('⚠')))
+                Debug.LogWarning($"[Replay] {_replayFeedback}");
         }
 
         private static string ResolveOutputDirAbs()

@@ -50,6 +50,14 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**UIS replay failure visibility**
+
+- script failures now reach the Console: the run/`click_ui --real` completion callbacks
+  log a `[UIS] failed L<n> (verb): message — remedy` warning next to the marker line
+  (the marker only carried status/reason/line), and the Input Recorder panel logs its
+  submit-time failures (parse errors, rejections) as `[Replay] …` instead of showing
+  them only in the HelpBox — a covered or closed window was losing the failure entirely
+
 **UIS scroll (real wheel + replay)**
 
 - injected backend scroll now reaches the UI: the wheel is queued as a

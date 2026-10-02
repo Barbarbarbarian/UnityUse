@@ -2920,7 +2920,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 531.8766}
+  m_SizeDelta: {x: 0, y: 857.1165}
   m_Pivot: {x: 0, y: 1}
 --- !u!1 &1374206531
 GameObject:
@@ -3797,7 +3797,7 @@ MonoBehaviour:
   m_HandleRect: {fileID: 264228386}
   m_Direction: 2
   m_Value: 1
-  m_Size: 0.7435936
+  m_Size: 0.46143085
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
