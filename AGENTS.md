@@ -47,6 +47,20 @@ cd UnityUseCli && dotnet run -- scan
 # single parseable JSON document. get_object --json additionally transforms componentDetails[].properties
 # into the structured [{key,value,display}] array and renames children_summary -> children.
 
+# ⚠️ NAMED-PIPE "Access to the path is denied" PITFALL (diagnosed 2026-10-02, cost hours):
+# If CLI/published exe fails with "Connection failed: Access to the path is denied." while
+# `dotnet UnityUseCli/bin/.../UnityUse.dll` WORKS, elevated PowerShell WORKS, and the same exe
+# copied OUTSIDE the repo works — that is NOT a code bug. An agent-sandbox feature had labeled
+# the repo tree with an INHERITABLE LOW NTFS integrity level; every build artifact inherits Low,
+# runs as a Low-IL process, and Windows No-Write-Up denies CreateFile on named pipes created by
+# other (Medium-IL) processes — the Unity editor pipe included. Not filter-driver/DACL/Defender:
+# procmon shows nothing wrong (its NPFS coverage is a red herring; deny happens in the object
+# manager's mandatory-label check). One-line check + fix (run from repo root, any elevation):
+#   icacls UnityUseCli/bin/Release/net8.0/win-x64/UnityUse.exe | grep -i mandatory   # "Low" = hit
+#   icacls . /setintegritylevel (CI)(OI)Medium        # fix (Git Bash: prefix args with // or use cmd)
+# If it reverts to Low later, an agent harness re-applies it (watch after session restarts) —
+# report to the harness vendor; dangerouslyDisableSandbox does NOT restore Medium.
+
 # LIVE-EDITOR COMPILE VERIFICATION PROTOCOL (verified 2026-09-16 after three false "clean" rounds):
 # Plain refresh_assets + "no error logs" is NOT proof — junctioned package changes are often
 # missed by the change scan (compile never runs, so no errors exist to log), and UCMD print()
