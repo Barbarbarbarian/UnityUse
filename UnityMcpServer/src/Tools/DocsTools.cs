@@ -581,7 +581,7 @@ CanvasScaler/相机换算链只在 Unity 侧发生——永远不要自己换算
 
 错误报告四要素（get_input_status 的 error）：
 1. **位置**：行号 + 动词 + 出错参数
-2. **原因**：target_not_found / occluded / wait_timeout ...
+2. **原因**：target_not_found / occluded / wait_timeout / **module_not_tracking** ...
 3. **上下文救济**：路径失败列出父节点实际子物体（修正往往就在错误里）
 4. **补救指向**：该调 find_objects 还是加 `?`
 
@@ -589,6 +589,12 @@ CanvasScaler/相机换算链只在 Unity 侧发生——永远不要自己换算
 `!` 升档（遮挡也失败——""必须点中""的物理含义：真实点击只会落在射线顶）。
 
 解析错误一次性全报（含最近动词建议），脚本不启动。
+
+**module_not_tracking（环境性显式失败，injected 后端播放态）**：脚本本身没问题，但
+输入模块没有在跟踪合成鼠标（调度器完成 ≠ 游戏落地）。典型诱因：Play 中途换过场景、
+进 Play 后头一两秒的模块暖机、设备重绑定。**修复：退出再进一次 Play，重新提交脚本**
+（一次干净重进即可）。click/drag/type 聚焦前与 scroll 分发前会自动检测并显式报错——
+见到它说明系统替你拦下了""假成功""，照提示重进 Play 即可，不要原样重试。
 ";
     }
 

@@ -12,6 +12,21 @@ it became a derived field), not official release dates.
 
 ### Added
 
+**UIS module-engagement detection — silent synthetic-input no-ops now fail explicitly**
+
+- the injected backend verifies before click/drag/type-focus presses and target-form scroll
+  that InputSystemUIInputModule is actually tracking the synthetic mouse (a pointer record
+  bound to it, its position following ours, and a non-null pointerEnter where hover-based
+  dispatch needs it). When the invariant is broken the verb fails explicitly with a
+  `[module_not_tracking]` code and an actionable remedy (exit and re-enter play mode,
+  resubmit) instead of the script reporting success while the game never sees the input.
+  Covers the lifecycle-quirk family: mid-play scene loads, input-module warm-up, device
+  rebinds. Edit mode is exempt (the module does not run updates there); if the module's
+  internal structure ever changes the check silently steps aside — diagnostics must never
+  become a failure source
+- uis_ref errors section and UISInputScript.md §10.4 document the new code and retry
+  guidance
+
 **TmpUtils — TMP-aware text/control utility (UCMD implicit alias)**
 
 - new `UnityUse.Runtime.TmpUtils` (Runtime/Utils, UCMD implicit alias like

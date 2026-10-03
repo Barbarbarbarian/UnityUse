@@ -420,11 +420,13 @@ ANTLR listener 收集全部语法错误，每条含：行:列、出错文本、�
 | 要素 | 内容 | 例 |
 |---|---|---|
 | 位置 | 行号 + 动词 + 出错参数值 | `line 7, click, '@Canvas/Panel/OKBtn'` |
-| 原因 | 分类明确 | target_not_found / inactive / blocked / wait_timeout / backend_unavailable |
+| 原因 | 分类明确 | target_not_found / inactive / blocked / wait_timeout / backend_unavailable / **module_not_tracking** |
 | **上下文救济** | 修正往往就在错误里 | 路径失败**列父节点实际子物体**：`Panel children: [CloseBtn, CancelBtn]`；遮挡报 `raycast_top` |
 | 补救指向 | 下一步动作 | 该调 `find_objects` 还是看 `uis_ref` 哪节 |
 
 错误分类并入 `finished_reason`（`step_failed`/`wait_failed`）。运行期错误进 status `error` 结构并同步 marker 日志——两个轮询通道看到同一份信息。
+
+**`module_not_tracking`（2026-10 新增，环境性显式失败）**：调度器层完成 ≠ 游戏层落地——injected 后端在 click/drag/type 聚焦与 scroll 分发前检测 `InputSystemUIInputModule` 是否真的在跟踪合成鼠标（指针记录绑定 + 位置跟随 + 悬停类分发所需的 pointerEnter）。不满足时**显式失败**而非静默空打，消息带 `[module_not_tracking]` 码与修复指引（退出重进 Play 后重新提交）。典型诱因：Play 中途换场景、进 Play 后的模块暖机窗口、设备重绑定。编辑态不检测（模块不跑 update）；模块内部结构变化时检测静默退位（诊断绝不成为故障源）。
 
 ---
 

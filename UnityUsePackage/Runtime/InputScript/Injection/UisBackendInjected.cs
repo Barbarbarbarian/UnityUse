@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.InputSystem.UI;
 using Key = UnityEngine.InputSystem.Key;
 using MouseButton = UnityEngine.InputSystem.LowLevel.MouseButton;
 
@@ -78,6 +79,11 @@ namespace UnityUse.InputScript.Injection
         {
             var (ok, _, pos, warning, raycastTop, failMsg) = Validate(target);
             if (!ok) return UisResult.Fail(failMsg!);
+
+            // 就位帧已过：此刻模块应已跟踪我们的指针（记录绑定 + 位置跟随）——
+            // 否则按下会派发到空气，脚本却照报成功（静默空打）。显式失败并给操作指引
+            var engagement = VerifyModuleEngagement(requireHover: false);
+            if (engagement != null) return engagement.Value;
 
             _pos = pos;
             _heldButtons |= ButtonMaskOf(button);
@@ -197,6 +203,12 @@ namespace UnityUse.InputScript.Injection
             {
                 if (!UisTargetResolver.TryResolve(target, out var pos, out _, out var error, out var context))
                     return UisResult.Fail(context != null ? $"{error} ({context})" : error ?? "resolve failed");
+
+                // 就位帧已过：滚轮分发走模块 hover 链（GetEventHandler(pointerEnter)）——
+                // hover 为空则一次性滚轮必派发到空气。显式失败并给操作指引
+                var engagement = VerifyModuleEngagement(requireHover: true);
+                if (engagement != null) return engagement.Value;
+
                 _pos = pos;
                 WriteMouse();   // 指针先行就位（位置是绝对状态，直写可靠——click 已证）
             }
@@ -233,6 +245,98 @@ namespace UnityUse.InputScript.Injection
         }
 
         // ── 内部 ──
+
+        // ── 模块落点检测（显式报错家族，2026-10）──
+        // 调度器层 completed ≠ 游戏层落地：合并指针暖机/中途场景加载/设备重绑定都会让合成输入
+        // 空打且不报错。健康不变量（就位帧之后，实测建立）：模块指针表存在绑定本虚拟鼠标的
+        // 记录、其 position 跟随 _pos、（悬停类分发时）pointerEnter 非空。任一不满足 → 显式失败。
+        // 反射结构按名读取（1.14 实证）：InlinedArray 公共字段 length/firstValue/additionalValues；
+        // PointerModel.eventData 公共字段；ExtendedPointerEventData.device/position/pointerEnter 公共属性。
+        private static bool _moduleReflectionResolved;
+        private static System.Reflection.FieldInfo? _pointerStatesField;
+        private static System.Reflection.FieldInfo? _statesFirstValueField;
+        private static System.Reflection.FieldInfo? _statesAdditionalField;
+        private static System.Reflection.FieldInfo? _statesLengthField;
+        private static System.Reflection.FieldInfo? _entryEventDataField;
+        private static System.Reflection.PropertyInfo? _edDeviceProp;
+        private static System.Reflection.PropertyInfo? _edPositionProp;
+        private static System.Reflection.PropertyInfo? _edEnterProp;
+
+        private static void ResolveModuleReflection()
+        {
+            if (_moduleReflectionResolved) return;
+            _moduleReflectionResolved = true;
+            const System.Reflection.BindingFlags PubInst = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+
+            _pointerStatesField = typeof(InputSystemUIInputModule)
+                .GetField("m_PointerStates", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            var statesType = _pointerStatesField?.FieldType;
+            _statesLengthField = statesType?.GetField("length", PubInst);
+            _statesFirstValueField = statesType?.GetField("firstValue", PubInst);
+            _statesAdditionalField = statesType?.GetField("additionalValues", PubInst);
+            _entryEventDataField = _statesFirstValueField?.FieldType.GetField("eventData", PubInst);
+            var edType = _entryEventDataField?.FieldType;
+            _edDeviceProp = edType?.GetProperty("device", PubInst);
+            _edPositionProp = edType?.GetProperty("position", PubInst);
+            _edEnterProp = edType?.GetProperty("pointerEnter", PubInst);
+        }
+
+        /// <summary>
+        /// 检查 InputSystemUIInputModule 是否在跟踪本虚拟鼠标。返回 null = 健康；
+        /// 返回 Fail = 合成输入不会到达 UI（带 module_not_tracking 码与操作指引）。
+        /// 仅播放态检测（编辑态模块不跑 update，指针表恒空）；结构不匹配时静默退位——
+        /// 诊断本身绝不成为故障源。
+        /// </summary>
+        private UisResult? VerifyModuleEngagement(bool requireHover)
+        {
+            if (!Application.isPlaying) return null;
+            ResolveModuleReflection();
+            if (_pointerStatesField == null || _entryEventDataField == null) return null;
+
+            if (EventSystem.current?.currentInputModule is not InputSystemUIInputModule module) return null;
+
+            var states = _pointerStatesField.GetValue(module);
+            if (states == null || _statesLengthField == null) return null;
+            var length = _statesLengthField.GetValue(states) as int? ?? 0;
+
+            for (var i = 0; i < length; i++)
+            {
+                object? entry;
+                if (i == 0)
+                {
+                    entry = _statesFirstValueField?.GetValue(states);
+                }
+                else
+                {
+                    var additional = _statesAdditionalField?.GetValue(states) as Array;
+                    if (additional == null || i - 1 >= additional.Length) continue;
+                    entry = additional.GetValue(i - 1);
+                }
+                var ed = entry != null ? _entryEventDataField.GetValue(entry) : null;
+                if (ed == null) continue;
+
+                // 只看绑定本虚拟鼠标的指针记录（合并指针：脚本期间记录应跟随最后活跃设备=我们）
+                if (!ReferenceEquals(_edDeviceProp?.GetValue(ed), _mouse)) continue;
+
+                if (requireHover && _edEnterProp?.GetValue(ed) == null)
+                    return UisResult.Fail(ModuleNotTrackingMessage(
+                        $"the module's pointer hover (pointerEnter) is null — hover-based dispatch would go nowhere"));
+                if (_edPositionProp?.GetValue(ed) is Vector2 modulePos &&
+                    (modulePos - _pos).sqrMagnitude > 4f)
+                    return UisResult.Fail(ModuleNotTrackingMessage(
+                        $"the module's pointer position ({modulePos.x:F0},{modulePos.y:F0}) is not following the synthetic mouse ({_pos.x:F0},{_pos.y:F0})"));
+                return null;   // 记录绑定 + 位置跟随（+ hover 如需）——健康
+            }
+
+            return UisResult.Fail(ModuleNotTrackingMessage(
+                "no pointer record in the input module is bound to the synthetic mouse"));
+        }
+
+        private static string ModuleNotTrackingMessage(string detail) =>
+            $"[module_not_tracking] {detail} — synthetic input will NOT reach the UI even though " +
+            "the script would otherwise report success. Usually caused by a mid-play scene load, " +
+            "input-module warm-up, or device rebind. Fix: exit and re-enter play mode, then resubmit " +
+            "the script (one clean re-entry is enough).";
 
         private UisPointerValidator.Result Validate(UisTarget target)
         {
