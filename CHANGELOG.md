@@ -49,6 +49,22 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+**Host toolchain — .NET 8 → .NET 10 (LTS)**
+
+- the three .NET components (MCP server, core, CLI) now target `net10.0`:
+  .NET 8 LTS ends 2026-11-10; .NET 10 LTS runs to 2028-11. Zero code changes
+  required (the 6 build warnings are the pre-existing nullable baseline)
+- CI pins `dotnet-version: 10.0.x` (all three jobs); repo pins the SDK via
+  `global.json` (10.0.401, `rollForward: latestFeature`)
+- root `NuGet.config` points restore at the huaweicloud mirror repo-wide
+  (dev network cannot reach nuget.org; the 10.0.12 runtime pack had to come
+  from there) — the ucmd-parser CI job keeps its explicit nuget.org
+  `--source` so baselines stay canonical
+- published single-file binaries now embed runtime 10.0.12 (self-contained
+  publish absorbs security fixes at republish time); package zip 65.5 MB
+- CLI smoke, publish pipeline, and the published MCP server's stdio probe
+  (22 default tools) all verified on net10
+
 **create_ui_button rewritten from hand-rolled to factory routing**
 
 - routes through TmpUtils: TMP-renderable projects get the TMP_DefaultControls

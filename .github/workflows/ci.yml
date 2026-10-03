@@ -33,7 +33,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - run: dotnet restore mcp-unity.sln
       - run: dotnet build mcp-unity.sln -c Release --no-restore
       - name: CLI smoke test
@@ -57,9 +57,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
-      # UcmdHarness/NuGet.config pins the huaweicloud mirror for the local dev
-      # network; on GitHub runners restore straight from nuget.org instead.
+          dotnet-version: 10.0.x
+      # Root NuGet.config pins the huaweicloud mirror repo-wide (dev network
+      # cannot reach nuget.org); this job's --source keeps it on nuget.org so
+      # the baseline is produced from the canonical feed.
       - run: dotnet restore tools/UcmdHarness/UcmdHarness.csproj --source https://api.nuget.org/v3/index.json
       - run: dotnet build tools/UcmdHarness/UcmdHarness.csproj -c Release --no-restore
       - name: Dump corpus
@@ -93,7 +94,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - run: dotnet tool restore
       - name: Regenerate AST boilerplate
         run: |
