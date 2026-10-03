@@ -9873,7 +9873,7 @@ root.Statements[0].Initializer.Segments[1].Name = String:"x"
 root.Statements[0].Initializer.Segments[1].TypeArgument = null
 root.Statements[0].Initializer.Segments[1].Line = Int32:1
 root.Statements[0].Initializer.Segments[1].Column = Int32:1
-root.Statements[0].Initializer.Segments[2] = String:"\r\nline2 "
+root.Statements[0].Initializer.Segments[2] = String:"\nline2 "
 root.Statements[0].Initializer.Segments[3] : BinaryExpression
 root.Statements[0].Initializer.Segments[3].Left : IdentifierExpression
 root.Statements[0].Initializer.Segments[3].Left.Name = String:"y"

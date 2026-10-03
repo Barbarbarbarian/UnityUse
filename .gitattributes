@@ -1,0 +1,6 @@
+# Corpus files feed the grammar regression baseline; multi-line string
+# literals inside them must parse identically on Windows (dev) and Linux
+# (CI). autocrlf=true on Windows otherwise leaks CRLF into string VALUES,
+# making local dumps differ from CI. Force canonical LF checkout.
+tools/UcmdHarness/corpus/** text eol=lf
+tools/UcmdHarness/corpus-baseline.txt text eol=lf
