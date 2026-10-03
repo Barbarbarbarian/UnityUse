@@ -39,6 +39,13 @@ it became a derived field), not official release dates.
 
 ### Removed
 
+**UnityMcpServer build-release.cmd/.sh + pack-plugin.cmd/.sh**
+
+- stale parallel release path for the abandoned Claude Code plugin pack
+  (pack-plugin referenced the deleted `NovaUnityMcpPlugin/` dir and the old
+  `NovaUnityMcpPackage` name); its live use case — publishing the MCP server
+  alone — is now covered by `UnityMcpServer/publish.ps1`
+
 **create_ui_text / create_ui_panel / create_ui_dialog addons**
 
 - single Text objects are trivial without an addon (one-liner via
@@ -48,6 +55,22 @@ it became a derived field), not official release dates.
   plus scripts
 
 ### Changed
+
+**Publish pipeline split into per-component scripts**
+
+- new standalone `UnityMcpServer/publish.ps1` (server binary + MCP SKILL.md)
+  and `UnityUseCli/publish.ps1` (CLI binary + SKILL.md + reference docs):
+  publish one component alone without the full pipeline (VSIX compile, Unity
+  package copy); default output `<component>/releases/<platform>/`, or pass
+  `-OutputDir` (gitignored)
+- root `publish.ps1` is now a pure orchestrator: it still owns version
+  resolution (Directory.Build.props), `sync-package-version.ps1`, VSIX
+  packaging, the Unity package / shared docs / IDE plugins assembly,
+  Latest-dir copy, and zip/tar.gz compression — the per-platform build steps
+  for CLI and MCP Server now delegate to the component scripts, so the
+  published tree layout is unchanged
+- shared dotnet publish settings (self-contained single-file, no debug
+  symbols) live once in `tools/PublishCommon.ps1` (`Invoke-DotNetPublish`)
 
 **Host toolchain — .NET 8 → .NET 10 (LTS)**
 

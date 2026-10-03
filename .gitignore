@@ -9,6 +9,7 @@ riderModule.iml
 UnityMcpServer/releases/
 UnityMcpServer/publish*/
 UnityMcpServer/plugin-packs/
+UnityUseCli/releases/
 
 # Claude local settings
 .claude/

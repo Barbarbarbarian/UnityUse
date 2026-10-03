@@ -4,6 +4,10 @@
 
 .DESCRIPTION
     Publish Nova Unity MCP project as distributable format, including CLI, MCP Server and Unity Package.
+    The CLI and MCP Server binaries are built by their component-level publish
+    scripts (UnityUseCli/publish.ps1, UnityMcpServer/publish.ps1); this script
+    orchestrates them and assembles the shared payload (Unity package, docs,
+    IDE plugins) into the per-platform output tree.
 
 .PARAMETER Version
     Version number in X.Y.Z format (e.g. 1.0.0), optional — overrides ONLY the
@@ -62,10 +66,6 @@ $OutputRoot = Join-Path $ScriptDir "Publish"
 $VersionDir = Join-Path $OutputRoot "NovaUnityUse_$Version"
 
 # Source file paths
-$CliProject = Join-Path $ScriptDir "UnityUseCli/UnityUseCli.csproj"
-$McpProject = Join-Path $ScriptDir "UnityMcpServer/UnityMcpServer.csproj"
-$CliSkillFile = Join-Path $ScriptDir "NovaUnityUseSkill/Template/SKILL.md"
-$McpSkillFile = Join-Path $ScriptDir "NovaUnityMcpSkill/SKILL.md"
 $ScriptLanguageFile = Join-Path $ScriptDir "Docs/ScriptLanguage.md"
 $CSharpCompatibilityFile = Join-Path $ScriptDir "Docs/CSharpCompatibility.md"
 $UserManualFile = Join-Path $ScriptDir "Docs/UserManual.md"
@@ -88,38 +88,6 @@ Write-Host "Nova Unity MCP Publish Script" -ForegroundColor Cyan
 Write-Host "Version: $Version" -ForegroundColor Cyan
 Write-Host "Platform: $Platform" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
-
-function Publish-Project {
-    param(
-        [string]$ProjectPath,
-        [string]$OutputDir,
-        [string]$Runtime
-    )
-
-    Write-Host "Publishing: $ProjectPath -> $Runtime" -ForegroundColor Yellow
-
-    $PublishArgs = @(
-        "publish",
-        $ProjectPath,
-        "--configuration", "Release",
-        "--runtime", $Runtime,
-        "--self-contained", "true",
-        "--output", $OutputDir,
-        "/p:PublishSingleFile=true",
-        "/p:IncludeNativeLibrariesForSelfExtract=true",
-        "/p:DebugType=none",
-        "/p:DebugSymbols=false"
-    )
-
-    & dotnet $PublishArgs
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Publish failed: $ProjectPath ($Runtime)"
-    }
-
-    # Clean up debug symbol files
-    Get-ChildItem -Path $OutputDir -Include "*.pdb", "*.dbg" -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force
-}
 
 function Copy-Directory {
     param(
@@ -224,60 +192,45 @@ foreach ($TargetPlatform in $Platforms) {
     }
 
     # Create directory structure
-    $CliBinDir = Join-Path $PlatformDir "unity_use_cli_skill/bin"
-    $CliReferencesDir = Join-Path $PlatformDir "unity_use_cli_skill/references"
-    $McpBinDir = Join-Path $PlatformDir "unity_use_mcp"
-    $McpSkillDir = Join-Path $PlatformDir "unity_use_mcp/unity_use_mcp_skill"
+    $CliComponentDir = Join-Path $PlatformDir "unity_use_cli_skill"
+    $McpComponentDir = Join-Path $PlatformDir "unity_use_mcp"
     $PackageDir = Join-Path $PlatformDir "unity_use_package"
 
-    # 1. Publish CLI
-    Publish-Project -ProjectPath $CliProject -OutputDir $CliBinDir -Runtime $TargetPlatform
+    # 1. Publish CLI (binary + SKILL.md + reference docs) — component script owns the internal layout
+    & (Join-Path $ScriptDir "UnityUseCli/publish.ps1") -Platform $TargetPlatform -OutputDir $CliComponentDir
 
-    # 2. Publish MCP Server
-    Publish-Project -ProjectPath $McpProject -OutputDir $McpBinDir -Runtime $TargetPlatform
+    # 2. Publish MCP Server (binary + MCP SKILL.md) — component script owns the internal layout
+    & (Join-Path $ScriptDir "UnityMcpServer/publish.ps1") -Platform $TargetPlatform -OutputDir $McpComponentDir
 
-    # 3. Copy CLI SKILL
-    New-Item -ItemType Directory -Path (Split-Path $CliSkillFile -Parent) -Force | Out-Null
-    Copy-Item -Path $CliSkillFile -Destination (Join-Path $PlatformDir "unity_use_cli_skill/SKILL.md") -Force
-
-    # 4. Copy ScriptLanguage.md and CSharpCompatibility.md to CLI references
-    New-Item -ItemType Directory -Path $CliReferencesDir -Force | Out-Null
-    Copy-Item -Path $ScriptLanguageFile -Destination (Join-Path $CliReferencesDir "ScriptLanguage.md") -Force
-    Copy-Item -Path $CSharpCompatibilityFile -Destination (Join-Path $CliReferencesDir "CSharpCompatibility.md") -Force
-
-    # 5. Copy Unity Package
+    # 3. Copy Unity Package
     Copy-Directory -Source $UnityPackageDir -Destination $PackageDir
     # Remove T4 template files (only needed for code generation, not at runtime)
     Get-ChildItem -Path $PackageDir -Filter "*.tt" -Recurse | Remove-Item -Force
 
-    # 6. Copy MCP SKILL
-    New-Item -ItemType Directory -Path $McpSkillDir -Force | Out-Null
-    Copy-Item -Path $McpSkillFile -Destination (Join-Path $McpSkillDir "SKILL.md") -Force
-
-    # 7. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
+    # 4. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
     Copy-Item -Path $ScriptLanguageFile -Destination (Join-Path $PlatformDir "ScriptLanguage.md") -Force
     Copy-Item -Path $CSharpCompatibilityFile -Destination (Join-Path $PlatformDir "CSharpCompatibility.md") -Force
     Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
 
-    # 8. Copy IDE plugins (JetBrains only, VSCode provided as VSIX below)
+    # 5. Copy IDE plugins (JetBrains only, VSCode provided as VSIX below)
     $JetBrainsDir = Join-Path $ScriptDir "IdePlugins/JetBrains"
     if (Test-Path $JetBrainsDir) {
         Copy-Directory -Source $JetBrainsDir -Destination (Join-Path $PlatformDir "IdePlugins/JetBrains")
     }
 
-    # 9. Copy VSIX (built once before the loop, no source code)
+    # 6. Copy VSIX (built once before the loop, no source code)
     if ($VsixOutputPath) {
         $VscodeOutDir = Join-Path $PlatformDir "IdePlugins/VSCode"
         New-Item -ItemType Directory -Path $VscodeOutDir -Force | Out-Null
         Copy-Item -Path $VsixOutputPath -Destination (Join-Path $VscodeOutDir (Split-Path $VsixOutputPath -Leaf)) -Force
     }
 
-    # 10. Copy to Latest directory
+    # 7. Copy to Latest directory
     $LatestPlatformDir = Join-Path $LatestDir $TargetPlatform
     Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
 
-    # 11. Compress（Linux/macOS 用 .tar.gz 保留可执行权限）
+    # 8. Compress（Linux/macOS 用 .tar.gz 保留可执行权限）
     $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
     $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
     Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile -TargetPlatform $TargetPlatform
