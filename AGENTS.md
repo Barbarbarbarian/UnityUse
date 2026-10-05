@@ -6,10 +6,10 @@ This file provides guidance to AI coding agents when working with code in this r
 
 NovaUnityUse enables AI Agents to interact with Unity (Editor and Runtime Player) via CLI and MCP. It also provides standalone Unity editor enhancements (hierarchy context menus, UCMD script debugger, addon system). The project consists of four components:
 
-- **UnityMcpServer**: .NET 8.0 MCP Server (C#) - interfaces with AI Agents via stdio
+- **UnityMcpServer**: .NET 10.0 MCP Server (C#) - interfaces with AI Agents via stdio
 - **UnityUsePackage**: Unity package (C#) - interfaces with Unity via Editor API and runtime MonoBehaviour, contains UCMD script executor
-- **UnityUseCore**: .NET 8.0 shared library (C#) - common models and services shared between MCP Server and CLI
-- **UnityUseCli**: .NET 8.0 CLI tool (C#) - command-line interface for controlling Unity without MCP
+- **UnityUseCore**: .NET 10.0 shared library (C#) - common models and services shared between MCP Server and CLI
+- **UnityUseCli**: .NET 10.0 CLI tool (C#) - command-line interface for controlling Unity without MCP
 
 Communication uses a length-prefixed JSON protocol over Named Pipes (local Editor) or TCP (local/remote Runtime Player), with UDP beacon for auto-discovery.
 
@@ -59,7 +59,7 @@ cd UnityUseCli && dotnet run -- scan
 # Windows No-Write-Up denies CreateFile on named pipes created by other (Medium-IL) processes —
 # the Unity editor pipe included. Not filter-driver/DACL/Defender, and NOT ZCode (no ACL code).
 # One-line check + fix (run from repo root, any elevation):
-#   icacls UnityUseCli/bin/Release/net8.0/win-x64/UnityUse.exe | grep -i mandatory   # "Low" = hit
+#   icacls UnityUseCli/bin/Release/net10.0/win-x64/UnityUse.exe | grep -i mandatory   # "Low" = hit
 #   icacls . /setintegritylevel (CI)(OI)Medium        # fix (Git Bash: prefix args with // or use cmd)
 # Prevention: DSH_PERMISSION_MODE=read-only or danger-full-access when starting DSH on this repo
 # (read-only/danger modes never label; workspace-write ALWAYS labels, switching later does not
