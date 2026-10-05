@@ -650,6 +650,24 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **替代方案：** 输入编排并入 UCMD（需重构 Executor/SteppableExecutor/SafetyChecker 三个 AST 访问者的执行模型，且时序语法塞进 C# 子集徒增 LLM 生成负担，否决）；手写行式解析器（运输链对空白敏感语法不友好、路线图上的块结构与嵌入式表达式使纯行式前提消失，评审后否决改用 ANTLR）。
 
+### 2026-10-05: 编辑器下默认导入 UnityEditor
+
+**问题：** 编辑器自动化是 UCMD 的主战场（`execute_script` 绝大多数调用面向 Editor），但 `AssetDatabase`、`EditorApplication`、`EditorSceneManager` 等高频编辑器类型不在 `CoreTypeNames` 短名缓存里，短名直接报 "Use of undeclared variable"，Agent 必须记得补 `using UnityEditor;` 或写全限定名——纯认知负担，无安全收益。
+
+**决策：** `ExecutionContext.DefaultNamespaces` 在 `#if UNITY_EDITOR` 下追加 `"UnityEditor"`（列于 `UnityEngine` 之后，保持既有解析优先级）：编辑器下默认导入，Player 构建编译剔除——该程序集在 Player 中本就不存在，导入也无从解析。
+
+**理由：**
+- 与 2026-04-16 默认导入 System.Linq 同理：UCMD 是 Agent 脚本，省一行 using 就是省 token 和出错面
+- 编辑器 API（AssetDatabase/Undo/Selection/EditorSceneManager）本就是脚本的高频使用面，此前已可经显式 using 或全限定名到达
+- 安全面零变化：RuntimeTypeGuard 按"解析后的 Type + 成员黑名单"拦截（`EditorUtility.RevealInFinder`、`EditorApplication.Exit` 等照拦），SafetyChecker 静态层无 UnityEditor 条目——默认导入不改变任何东西的可达性，只省去仪式
+- 变更只放宽不收紧：此前合法的脚本全部保持合法（显式 `using UnityEditor;` 与默认导入去重共存），只有原先报错的缺 using 脚本变得可用
+
+**实现：**
+- 生效路径复用现有机制：`ReflectionHelper.ResolveType(name, usings)` 的 usings 组合循环（精确 `{ns}.{typeName}`，子命名空间类型不因此可达，与 C# using 语义一致）+ `FindExtensionMethod` 命名空间前缀扫描（`UnityEditor.*` 扩展方法在编辑器下默认可见）
+- 回归测试：`Executor_EditorType_WithoutUsing_ResolvesInEditor`（用不在 `CoreTypeNames` 缓存的 `AssetDatabase` 证明默认 using 生效）；原 `Executor_As_GenericType_MissingUsing_DiagnosesNamespace` 的缺 using 样本从 `AssetDatabase` 换成子命名空间的 `EditorSceneManager`（必加载的 CoreModule；`PackageManagerClient` 实测其程序集在 headless 批处理域未加载）
+
+**相关文档：** `Docs/ScriptLanguage.md` 常用命名空间、`Docs/CSharpCompatibility.md` 第 12 节
+
 ---
 
 ## 附录：设计模式参考

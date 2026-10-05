@@ -466,9 +466,11 @@ void Outer() {
 
 ---
 
-## 12. 默认导入 System.Linq（行为增强）
+## 12. 默认导入命名空间（行为增强）
 
 UCMD 默认导入 `System.Linq` 命名空间，脚本中可直接使用 LINQ 扩展方法，无需显式 `using System.Linq;`。
+
+默认导入集还包含 `UnityEngine`（所有上下文）与 `UnityEditor`（**仅编辑器**——Player 构建经 `#if UNITY_EDITOR` 编译剔除，编辑器 API 在 Player 中本就不可用）：编辑器下 `AssetDatabase`、`EditorApplication` 等编辑器 API 短名直达，显式 `using UnityEditor;` 仍被接受（与默认导入去重）；子命名空间类型（如 `UnityEditor.PackageManager.*`）不因此可达，语义与 C# using 一致。
 
 > **重要限制**：UCMD **不支持 Lambda 表达式**（`=>` 语法不可解析）。因此只有**无参** LINQ 扩展方法可用，带 Lambda 参数的方法（`Where`/`Select`/`Any(predicate)`/`OrderBy` 等）不可用。详见 [ScriptLanguage.md](ScriptLanguage.md) 的语言特性章节。
 

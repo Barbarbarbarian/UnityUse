@@ -9,7 +9,7 @@
 | 优势 | 说明 |
 |------|------|
 | **上下文精简** | 工具只做需要专门后端或结构化返回的高频操作，任意 Unity API 操作的长尾交给脚本——不为每个 API 包装工具，为 LLM 留出注意力空间理解你的项目 |
-| **场景操作脚本（UCMD）** | 自研 **UCMD** 脚本语言：高度兼容 C#、LLM 生成友好、专用于 Unity 场景配置的解释型脚本语言。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示 |
+| **场景操作脚本（UCMD）** | 自研 **UCMD** 脚本语言：高度兼容 C#、LLM 生成友好、专用于 Unity 场景配置的解释型脚本语言。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示。自带相关帮助文档，Agent 可随时查阅 |
 | **输入模拟脚本（UIS）** | **UIS**（时间线式输入模拟脚本，刻意极简）：点击/拖拽/长按等帧级时序操作 |
 | **批量高效** | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可复用、可调试、可参数化、可插件化（Addon） |
 | **双平台支持** | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动 |
@@ -18,6 +18,7 @@
 | **编辑器增强** | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本——不接 AI 也有价值 |
 | **放心的安全边界** | 双层名单制沙箱（静态源码名 + 运行时真实类型）：网络、进程、工程目录之外的文件操作一律拦截，修改走可撤销通道（Undo）；名单制如实声明非隔离边界，详见[脚本语言文档](Docs/ScriptLanguage.md)安全模型 |
 | **兼容旧版本 Unity** | 实测 Unity 2021.3、Unity 2022.3 可用。旧项目无需为集成它升级 Unity 版本 |
+| **只做自己该做的，并做好** | 严守项目功能边界，不提供如文件编辑等通常由 Agent 提供的工具操作，节省 LLM 上下文空间 |
 
 ### 细节亮点
 
@@ -102,6 +103,10 @@ MCP 版自带 `workflow` / `script_ref` / `uis_ref` 三个自助文档工具，A
 - **问题排查**：（先复制场景物体路径）"Path/To/Panel(InstanceID: 012345) 没有在点击按钮 Path/To/Button(InstanceID: 6543210) 点击后显示出来，为什么？编辑器已处于 Play Mode 并暂停，你来看一下"
 - **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello NovaUnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
 
+![创建简单场景案例的实际产出：分别用基本几何体与 ProBuilder 搭建的两座城堡](Docs/Img/Castles.png)
+
+*上图为"创建简单场景"案例的实际产出——同一提示词，两座城堡分别用基本几何体与 ProBuilder 搭建（Unity Scene 视图）。*
+
 ## 核心工具
 
 | 工具 | CLI | MCP | Runtime | 说明 |
@@ -125,7 +130,6 @@ MCP 版自带 `workflow` / `script_ref` / `uis_ref` 三个自助文档工具，A
 | `run_input_script` | ✓ | ✓ | ✓ | 执行 UIS 输入脚本（CLI：`input_script`） |
 | `get_input_status` | ✓ | ✓ | ✓ | 查询输入脚本状态（CLI：`input_status`） |
 | `abort_input` | ✓ | ✓ | ✓ | 中止输入脚本并释放按住的输入（CLI：`input_abort`） |
-| `record_input` | ✓ | ✓ | - | 录制实时输入为 .uis 脚本（Editor only；CLI：`rec`） |
 | `profile_analyze` | ✓ | ✓ | - | Profiler 帧分析（Editor only；CLI：`profile`） |
 | `workflow` | - | ✓ | - | 获取工作流程指南（AI 自助） |
 | `script_ref` | - | ✓ | - | 获取脚本语言参考（AI 自助） |

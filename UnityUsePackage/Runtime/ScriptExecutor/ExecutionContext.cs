@@ -87,7 +87,12 @@ namespace UnityUse.ScriptExecutor
         private static readonly string[] DefaultNamespaces = new[]
         {
             "System.Linq",
-            "UnityEngine"
+            "UnityEngine",
+#if UNITY_EDITOR
+            // 编辑器下默认导入 UnityEditor（AssetDatabase 等短名直达）；
+            // Player 构建不编译此项，UnityEditor 程序集本就不存在于 Player
+            "UnityEditor"
+#endif
         };
 
         public ExecutionContext()

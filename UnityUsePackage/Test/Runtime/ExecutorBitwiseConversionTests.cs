@@ -171,17 +171,20 @@ return o != null;
 		[Test]
 		public void Executor_As_GenericType_MissingUsing_DiagnosesNamespace() {
 			// 缺 using 的正确拒绝，但报错必须指出实参所在命名空间和可照抄的 using 建议。
-			// 用 UnityEditor.AssetDatabase：编辑器测试环境必定可被 FindTypeInAssemblies 扫到
-			//（测试程序集的类型在 headless 批处理域中可能因 GetTypes 失败被跳过，不稳定）
+			// 用 UnityEditor.SceneManagement.EditorSceneManager：宿主 UnityEditor.CoreModule 是
+			// 编辑器必加载模块，FindTypeInAssemblies 必定扫得到（测试程序集的类型在 headless
+			// 批处理域中可能因 GetTypes 失败被跳过，不稳定；PackageManagerClient 实测其程序集
+			// 在 headless 域未加载，也不行）；且它在子命名空间——UnityEditor 已是编辑器默认
+			// 导入，直接命名空间（如 UnityEditor.AssetDatabase）的短名如今解析得到，测不出缺 using
 			var ex = Assert.Throws<ScriptRuntimeException>(
 				() => _testHelper.ExecuteScript(@"
 var l = new System.Collections.Generic.List<int>();
-var o = l as List<AssetDatabase>;
+var o = l as List<EditorSceneManager>;
 return o != null;
 "));
-			StringAssert.Contains("AssetDatabase", ex.Message);
-			StringAssert.Contains("UnityEditor.AssetDatabase", ex.Message);
-			StringAssert.Contains("using UnityEditor", ex.Message);
+			StringAssert.Contains("EditorSceneManager", ex.Message);
+			StringAssert.Contains("UnityEditor.SceneManagement.EditorSceneManager", ex.Message);
+			StringAssert.Contains("using UnityEditor.SceneManagement", ex.Message);
 		}
 
 		#endregion

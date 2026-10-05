@@ -1,0 +1,93 @@
+bin/
+obj/
+/packages/
+riderModule.iml
+/_ReSharper.Caches/
+.idea/
+
+# Release builds
+UnityMcpServer/releases/
+UnityMcpServer/publish*/
+UnityMcpServer/plugin-packs/
+
+# Claude local settings
+.claude/
+
+# Unity Use CLI configuration
+.unityuse/
+
+# pnpm package store (dsh-plugin installs)
+/.pnpm-store/
+
+# Local scratch area (headless results, temp .uis/.ucmd scripts)
+/Temp/
+
+# UIS input recordings (intermediate artifacts)
+InputRecordings/
+
+# Published skill packages
+NovaUnityUseSkill/Publish/
+
+# CLI build outputs
+UnityUseCli/win-x64/
+
+# Total Publish
+Publish/
+
+# MCP config
+.mcp.json
+
+# IDE config
+.vscode/
+*.DotSettings.user
+
+# Test projects
+MockPlayerTest/
+
+# ZCode plan files
+.zcode/
+
+# Accidental Windows device redirects
+nul
+# ANTLR tooling (download jar manually, see tools/antlr/)
+tools/antlr/*.jar
+tools/UcmdHarness/bin/
+tools/UcmdHarness/obj/
+
+# ANTLR regeneration byproducts (only generated .cs is committed)
+*.interp
+*.tokens
+*.interp.meta
+*.tokens.meta
+
+# ===== ↑ 以上同步自 .gitignore（「从 .gitignore 同步」只重写以上部分）=====
+.git/
+.hg/
+.svn/
+node_modules/
+bower_components/
+jspm_packages/
+__pycache__/
+site-packages/
+venv/
+coverage/
+htmlcov/
+lcov-report/
+cmakefiles/
+cmake-build-*/
+bazel-*/
+pods/
+deriveddata/
+storybook-static/
+playwright-report/
+test-results/
+allure-results/
+allure-report/
+cdk.out/
+*.egg-info/
+*.dist-info/
+eggs/
+pip-wheel-metadata/
+wheels/
+# ----- ↑ 以上为 ZCode 默认排除规则（自定义规则请写在本行下方，不会被同步/恢复改动）-----
+# 自定义规则写在下方（本行提示可删除）

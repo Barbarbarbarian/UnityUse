@@ -57,12 +57,12 @@
 
 ### 工具分级（debug 档默认关闭）
 
-为压缩 agent 的工具列表上下文，`click_ui` 与 `fill_input_field` 默认**不注册**；其余 22 个工具始终可用。需要 UI 交互调试时，在 MCP server 配置里设环境变量后重启会话：
+为压缩 agent 的工具列表上下文，`click_ui` 与 `fill_input_field` 默认**不注册**；其余 21 个工具始终可用。需要 UI 交互调试时，在 MCP server 配置里设环境变量后重启会话：
 
 | 环境变量 | 效果 |
 |---|---|
-| 不设置 | 仅默认集（22 个工具） |
-| `UNITYUSE_MCP_DEBUG=1`（或 `true`/`all`） | 全部 24 个工具 |
+| 不设置 | 仅默认集（21 个工具） |
+| `UNITYUSE_MCP_DEBUG=1`（或 `true`/`all`） | 全部 23 个工具 |
 | `UNITYUSE_MCP_DEBUG=click_ui,fill_input_field` | 按名启用 |
 
 ### 工具注解

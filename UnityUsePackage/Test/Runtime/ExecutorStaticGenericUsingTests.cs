@@ -49,6 +49,19 @@ return found.Length >= 1;
 			Assert.IsTrue((bool)result);
 		}
 
+#if UNITY_EDITOR
+		[Test]
+		public void Executor_EditorType_WithoutUsing_ResolvesInEditor() {
+			// UnityEditor 在编辑器下默认导入：不写 using 也必须照常解析（回归约束，Player 不编译本测试）。
+			// 刻意用 AssetDatabase：它不在 CoreTypeNames 短名缓存里，能证明是默认 using 在起作用
+			var result = _testHelper.ExecuteScript(@"
+var path = AssetDatabase.GetAssetPath(null);
+return path == """";
+");
+			Assert.IsTrue((bool)result);
+		}
+#endif
+
 		[Test]
 		public void Executor_AddComponent_AcceptsRuntimeTypeInstance() {
 			// AddComponent(Type) 与 C# 重载语义一致：接受运行时 System.Type 实例

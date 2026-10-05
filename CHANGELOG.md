@@ -62,6 +62,20 @@ it became a derived field), not official release dates.
   FillInputFieldTests policy); headless 912/0/8; live-editor dogfood verified
   alias resolution, routing, replacement, and all three factories
 
+**UCMD default-imports `UnityEditor` under the Editor**
+
+- `ExecutionContext.DefaultNamespaces` gains `"UnityEditor"` behind `#if UNITY_EDITOR`
+  (after `UnityEngine`, preserving resolution priority): `AssetDatabase`,
+  `EditorApplication`, `EditorSceneManager` etc. now resolve by short name without
+  `using UnityEditor;` (explicit directives still accepted, deduplicated), and
+  `UnityEditor.*` extension methods are visible by default in the Editor
+- Player builds are untouched (the entry compiles out; editor APIs don't exist there);
+  sub-namespace types (e.g. `UnityEditor.PackageManager.*`) still need their own using,
+  matching C# semantics
+- no sandbox change: RuntimeTypeGuard/SafetyChecker key on resolved types and member
+  blocklists, which are unchanged — everything reachable now was already reachable via
+  an explicit using or fully qualified name
+
 ### Removed
 
 **UnityMcpServer build-release.cmd/.sh + pack-plugin.cmd/.sh**

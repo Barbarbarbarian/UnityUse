@@ -223,7 +223,7 @@ Source Code ──[ANTLR Lexer]──> Tokens ──[ANTLR Parser]──> AST �
 
 ### UCMD Language Features
 
-UCMD is a C#-compatible interpreted scripting language optimized for LLM-generated Unity operations. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, `using` directives, `else if` chains, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). `using System.Linq;` is default-imported. See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
+UCMD is a C#-compatible interpreted scripting language optimized for LLM-generated Unity operations. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, `using` directives, `else if` chains, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). `using System.Linq;` is default-imported, and `UnityEditor` is additionally default-imported under the Editor (`#if UNITY_EDITOR` in `ExecutionContext.DefaultNamespaces`; Player builds never import it — editor APIs don't exist there). See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
 
 ### Adding or Changing UCMD Syntax (workflow)
 
@@ -309,7 +309,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Generic type arguments support multiple/nested args (`Foo<A, B>()`, `new Dictionary<string, List<int>>()`, `obj as List<int>`); anonymous object properties accept both `=` and `:`
 - Property access on Unity objects uses SerializedObject for Undo support
 - Null safety operators (`?.`, `??`, `??=`) available
-- LINQ extension methods available on collections (System.Linq default-imported)
+- LINQ extension methods available on collections (System.Linq default-imported); UnityEditor types resolve by short name in the Editor (UnityEditor default-imported there)
 - `using` directives supported (e.g., `using UnityEditor;`)
 - `else if` chains supported (any number of branches)
 - `System.IO.File`/`Directory` read-only methods whitelisted, path-sandboxed to project root and Unity app data directories
