@@ -9,15 +9,15 @@
 > **前提**：宿主工程需安装 Input System 包（注入后端依赖它）。legacy Input Manager 工程在
 > 启动录制时会得到明确的能力错误，显示在面板状态头，不会静默失败。
 
-## 三个入口
+## 两个入口
 
 | 入口 | 形态 |
 |---|---|
 | 面板 | `Tools → NovaUnityUse → Input Recorder`（本文主线） |
 | 热键 | `Ctrl+Alt+R`（ShortcutManager 注册项 `NovaUnityUse/Toggle Input Recording`；改键后捕获过滤自动跟随实际绑定） |
-| CLI/MCP | `record_input {action: start\|pause\|resume\|stop\|discard\|status}`，stop 的结果里带完整脚本文本 |
 
-三个入口共享同一个录制器单例，同一时刻至多一场录制。
+入口共享同一个录制器单例，同一时刻至多一场录制。（2026-10 起 CLI/MCP 的 record_input 已移除——录制由人发起；
+agent 拾取录制产物：`get_logs --filter "input_record finished"` 拿路径后直接读文件。）
 
 ## 面板速览（对照截图）
 

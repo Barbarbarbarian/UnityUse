@@ -10,6 +10,16 @@ it became a derived field), not official release dates.
 
 ## [0.2.0] - UNRELEASED (version line since 2026-07-22)
 
+### Removed
+
+- `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a
+  human-initiated flow (panel / Ctrl+Alt+R hotkey), and the tool's documented
+  "record synthetic input driven by run_input_script" workflow has been invalid since
+  recording and replay became mutually exclusive. The agent-side pickup loop is
+  unchanged and now documented: `get_logs --filter "input_record finished"` returns the
+  output path (the marker carries `path=`); read the file directly to edit/replay.
+  The recorder itself, panel, hotkey, and auto-save flows are untouched
+
 ### Added
 
 **UIS module-engagement detection — silent synthetic-input no-ops now fail explicitly**

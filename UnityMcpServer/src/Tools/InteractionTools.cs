@@ -224,21 +224,6 @@ public class InteractionTools : StatelessToolBase
         return MergeWaitStatus(response, "wait_timeout", sw.Elapsed.TotalSeconds);
     }
 
-    [McpServerTool(Title = "Record Input", ReadOnly = false, Idempotent = false, Destructive = false, OpenWorld = false),
-     Description("控制 UIS 输入录制（把用户/脚本的实时输入录成 .uis 脚本）。录制中退出 Play 会自动保存。典型工作流：record_input(start) → run_input_script 驱动输入（注入后端扮演用户）→ record_input(stop) → 拿返回的 script 改写成回归脚本。")]
-    public async Task<string> RecordInput(
-        [Description("start（开始，需 Play 模式 + Input System）/ pause（暂停——间隔不记入，拼接语义）/ resume / stop（结束并保存到 outputDir/recorded_<时间戳>.uis，默认 InputRecordings/；返回 script 全文供直接改写）/ discard（结束不保存）/ status（状态/净捕获时长/动作数；默认）")] RecordInputAction action = RecordInputAction.Status,
-        [Description("录制脚本保存路径（可选）")] string? outputPath = null)
-    {
-        Logger.Debug($"RecordInput called, action={action}, outputPath={outputPath}");
-        return await ExecuteAsync(async connection =>
-        {
-            var resp = await connection.SendCommandAsync("record_input",
-                JsonSerializer.Serialize(new { action = action.ToString().ToLowerInvariant(), output_path = outputPath }, JsonOptions));
-            return resp ?? JsonSerializer.Serialize(new ErrorResponse { Error = "No response from Unity" }, JsonOptions);
-        });
-    }
-
     [McpServerTool(Title = "Get Input Script Status", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
      Description("查询 UIS 输入脚本运行状态（run_input_script 提交后轮询此工具）：status=idle/running/completed/failed/aborted；终态带 finished_reason（end/step_failed/wait_failed/timeout/aborted/domain_reload）、error（四要素：行号/动词/原因/上下文救济——路径失败会列出父节点实际子物体）、failures（? 行的降级警告）、events_dispatched、input_state_clean。")]
     public async Task<string> GetInputStatus()

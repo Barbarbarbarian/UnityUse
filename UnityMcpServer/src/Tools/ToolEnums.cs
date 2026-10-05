@@ -62,17 +62,6 @@ public enum TestExecutionMode
     Both,
 }
 
-/// <summary>record_input 的动作。</summary>
-public enum RecordInputAction
-{
-    Start,
-    Pause,
-    Resume,
-    Stop,
-    Discard,
-    Status,
-}
-
 /// <summary>click_ui 的鼠标按键。</summary>
 public enum MouseButton
 {

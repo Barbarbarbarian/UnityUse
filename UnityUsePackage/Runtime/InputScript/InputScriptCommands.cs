@@ -271,75 +271,6 @@ namespace UnityUse.InputScript
 
         // ── abort_input ──
 
-        // ── record_input（录制控制：start/pause/resume/stop/discard/status）──
-
-        public static object RecordInput(string? parametersJson)
-        {
-            var action = "status";
-            string? outputPath = null;
-            if (!string.IsNullOrEmpty(parametersJson))
-            {
-                try
-                {
-                    var p = JsonConvert.DeserializeObject<RecordParams>(parametersJson!);
-                    if (p != null)
-                    {
-                        if (!string.IsNullOrEmpty(p.action)) action = p.action!.ToLowerInvariant();
-                        outputPath = p.output_path;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    return new RecordResult { success = false, error = $"Invalid parameters: {ex.Message}" };
-                }
-            }
-
-            var rec = UisRecorder.Instance;
-            var settings = UisEditorHooks.GetRecorderSettings?.Invoke() ?? new UisGeneralizationSettings();
-
-            string? error;
-            switch (action)
-            {
-                case "start":
-                    error = rec.Start(settings);
-                    if (error != null) return new RecordResult { success = false, error = error };
-                    break;
-                case "pause":
-                    if ((error = rec.Pause()) != null) return new RecordResult { success = false, error = error };
-                    break;
-                case "resume":
-                    if ((error = rec.Resume()) != null) return new RecordResult { success = false, error = error };
-                    break;
-                case "stop":
-                    var dir = outputPath ?? UisEditorHooks.GetRecorderOutputDir?.Invoke() ?? UisRecorder.DefaultOutputDir;
-                    var (stopError, script, path) = rec.Stop(dir);
-                    if (stopError != null) return new RecordResult { success = false, error = stopError };
-                    return new RecordResult
-                    {
-                        success = true, state = "idle", output_path = path,
-                        script = script,
-                        message = $"Recording saved ({rec.Context.Frames} frames, ~{rec.Context.NetDurationMs / 1000:F1}s)"
-                    };
-                case "discard":
-                    if ((error = rec.Discard()) != null) return new RecordResult { success = false, error = error };
-                    break;
-                case "status":
-                    break;
-                default:
-                    return new RecordResult { success = false, error = $"unknown action '{action}' (start|pause|resume|stop|discard|status)" };
-            }
-
-            return new RecordResult
-            {
-                success = true,
-                state = rec.State,
-                elapsed_ms = Math.Round(rec.NetMs, 0),
-                actions = rec.Compiler?.Actions.Count ?? 0,
-                frames = rec.IsActive ? rec.Context.Frames : 0,
-                output_path = rec.LastOutputPath,
-            };
-        }
-
         public static object AbortInput(string? parametersJson)
         {
             if (!InputScriptScheduler.Instance.IsRunning)
@@ -483,28 +414,6 @@ namespace UnityUse.InputScript
             public string? note;
             public Dictionary<string, object>? input_backends;
         }
-
-        private sealed class RecordParams
-        {
-            public string? action;
-            public string? output_path;
-        }
-
-        [Serializable]
-        public sealed class RecordResult
-        {
-            public bool success;
-            public string? error;
-            public string state = "idle";
-            public double elapsed_ms;
-            public int actions;
-            public int frames;
-            public string? output_path;
-            public string? script;      // stop 时返回全文（agent 直接可读可改）
-            public string? message;
-        }
-
-        [Serializable]
         public sealed class AbortResult
         {
             public bool success;

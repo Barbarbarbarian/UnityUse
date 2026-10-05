@@ -560,13 +560,14 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 把用户/脚本的实时输入录成 `.uis` 脚本——record→replay 闭环的"生成"半边。
 
-### 入口与词汇（三入口共享 UisRecorder 单例，单飞）
+### 入口与词汇（入口共享 UisRecorder 单例，单飞；2026-10 起 CLI/MCP 的 record_input 已移除——录制由人发起）
 
 | 入口 | 形态 |
 |---|---|
-| CLI/MCP | `record_input {action: start\|pause\|resume\|stop\|discard\|status}` |
 | 热键 | `Ctrl+Alt+R`（默认，ShortcutManager 注册为 `NovaUnityUse/Toggle Input Recording`，用户可改键；改键后捕获过滤自动跟随） |
 | 面板 | `Tools/NovaUnityUse/Input Recorder`（Enter Play Mode & Record / Pause Recording⇄Resume Recording / Stop Recording & Save / Discard / Live feed / Settings） |
+
+**agent 拾取回路**（人录完 → agent 接手）：`get_logs --filter "input_record finished"` 拿输出路径（marker 带 `path=`），直接读文件即可改写/回放。
 
 捕获域词汇四元组：**Record**（开始）/ **Pause⇄Resume**（可逆中止，间隔不记入——拼接语义）/
 **Stop**（原子带保存）/ **Discard**（结束不保存）。Play 仅出现在组合宏 "Enter Play Mode &

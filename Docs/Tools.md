@@ -35,7 +35,6 @@
   - [run_input_script](#run_input_script)
   - [get_input_status](#get_input_status)
   - [abort_input](#abort_input)
-  - [record_input](#record_input)
 - [脚本执行](#脚本执行)
   - [execute_script](#execute_script)
   - [list_addons](#list_addons)
@@ -1181,38 +1180,6 @@ click UisPlayground/MainPanel/DialogPanel/ConfirmBtn
 ```
 input_abort
 ```
-
----
-
-### record_input
-
-控制 UIS 输入录制：把用户（或脚本经注入后端扮演）的实时输入录成 `.uis` 脚本——record→replay 闭环的"生成"半边。设计详见 [UISInputScript.md §17](UISInputScript.md)。
-
-> **可用模式**：Editor ✅（录制需 Play 模式 + Input System 包；三入口共享单例：本命令 / `Ctrl+Alt+R` 热键 / `Tools/NovaUnityUse/Input Recorder` 面板）
-
-#### 参数
-
-| 参数 | 类型 | 必填 | 说明 |
-|------|------|------|------|
-| `action` | string | 否 | `status`（默认）/ `start` / `pause` / `resume` / `stop` / `discard` |
-| `output_path` | string | 否 | stop 时的输出目录（相对工程根；默认 `InputRecordings`） |
-
-词汇：**start** 开始（Play+Input System）；**pause/resume** 可逆中止（间隔不记入——拼接语义）；**stop** 结束并保存（原子，返回 `script` 全文）；**discard** 结束不保存。录制中退出 Play 自动保存。
-
-CLI：`record_input <action> --out=DIR`（旗标 `--out`，别名 `--dir`，即 `output_path`；stop 时打印生成的脚本文本到 stdout）。
-
-#### 返回（stop）
-
-```json
-{ "success": true, "state": "idle", "output_path": "…/InputRecordings/recorded_20260929_121455.uis",
-  "script": "// ── recorded 2026-09-29 12:14:55 ──
-// scene: … | viewport: 1344x539 | …
-click Canvas/Panel/OKBtn
-…",
-  "message": "Recording saved (412 frames, ~6.9s)" }
-```
-
-典型 agent 工作流：`record_input(start)` → `run_input_script` 以 injected 后端驱动输入（扮演用户）→ `record_input(stop)` → 拿返回的 `script` 改写（加 `?`/`!`、参数化）成回归脚本。
 
 ---
 
