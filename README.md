@@ -1,215 +1,106 @@
 # NovaUnityUse
 
-让 AI Agent 通过脚本驱动 Unity，也提供实用的编辑器增强功能。支持 CLI 和 MCP 两种 AI 接入方式，同时本地 Editor（Named Pipe）和打包后的 Runtime Player（TCP + UDP 信标）均可连接。
+让 AI Agent 通过脚本驱动 Unity，也提供实用的编辑器增强功能。支持 Agent Skill、CLI、MCP 三种接入方式；本地 Editor（Named Pipe）与打包后的 Runtime Player（TCP + UDP 信标）均可连接。
 
 ## 为什么选择 NovaUnityUse
 
-### Script is All You Need
-
 > "Less, but Better." — Dieter Rams
 
-NovaUnityUse 采用"精简工具 + 脚本驱动"的设计理念：工具只做需要专门后端或结构化返回的高频操作，任意 Unity API 操作的长尾交给脚本——而非为每个 Unity API 包装独立工具。两套脚本系统按域分工：**UCMD**（C# 风格通用命令脚本）与 **UIS**（时间线式输入模拟脚本）。
+| 优势 | 说明 |
+|------|------|
+| **上下文精简** | 工具只做需要专门后端或结构化返回的高频操作，任意 Unity API 操作的长尾交给脚本——不为每个 API 包装工具，为 LLM 留出注意力空间理解你的项目 |
+| **场景操作脚本（UCMD）** | 自研 **UCMD** 脚本语言：高度兼容 C#、LLM 生成友好、专用于 Unity 场景配置的解释型脚本语言。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示 |
+| **输入模拟脚本（UIS）** | **UIS**（时间线式输入模拟脚本，刻意极简）：点击/拖拽/长按等帧级时序操作 |
+| **批量高效** | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可复用、可调试、可参数化、可插件化（Addon） |
+| **双平台支持** | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动 |
+| **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用 |
+| **多种接入方式** | Agent Skill、CLI、MCP——皆为标准接入协议，任选其一。适用于各种 AI Agent 产品，避免被供应商锁定 |
+| **编辑器增强** | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本——不接 AI 也有价值 |
+| **放心的安全边界** | 双层名单制沙箱（静态源码名 + 运行时真实类型）：网络、进程、工程目录之外的文件操作一律拦截，修改走可撤销通道（Undo）；名单制如实声明非隔离边界，详见[脚本语言文档](Docs/ScriptLanguage.md)安全模型 |
+| **兼容旧版本 Unity** | 实测 Unity 2021.3、Unity 2022.3 可用。旧项目无需为集成它升级 Unity 版本 |
 
-### 核心优势
+### 细节亮点
 
-| 优势 | 说明                                                 |
-|------|----------------------------------------------------|
-| **上下文精简** | 更少的工具定义，为 LLM 留出更多注意力空间理解你的项目                      |
-| **批量高效** | 一个脚本执行多个操作，无需多次往返通信                                |
-| **双平台支持** | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player，支持局域网远程调试    |
-| **C# 原生** | 纯 C#/.NET 技术栈，与 Unity 生态无缝对接，无需 Python 或 NodeJS 环境 |
-| **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用                       |
-| **多种集成方式** | Agent Skill、CLI、MCP —— 选择适合你的方式                    |
-| **脚本即代码** | 可复用、可调试、可迭代，支持参数化和插件化                              |
-| **编辑器增强** | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本，不接 AI 也能用 |
-
-### 亮点特性
-
-具体能力的通俗版说明；实现细节见 [Docs/Highlights.md](Docs/Highlights.md)。
+项目来自作者的真实工作流，而非无菌实验室——场景搭建、批量配置、UI 自动化验证、性能排查，全部在真实项目里驱动它演进。下面是沉淀出的部分能力：
 
 - **AI 写错也能一次改对**：脚本还没执行，常见错误（找未激活的物体、用错 TMP 组件基类、误用会卡死编辑器的等待调用）就会被标出来，提示直接写明"为什么错、应该改成什么"——少走试错弯路
 - **不会有"假成功"**：操作被 Unity 悄悄拒绝时（比如 Prefab 保存被拒），拒绝原因直接出现在返回结果里——AI 不会误以为已经改好、再基于错误认知继续干活
 - **改 UI 前就知道该改哪**：读取物体信息时，UI 物体附带它在屏幕上的实际位置，以及尺寸由谁控制（父级布局组件还是自身设置）——避免"改了又被布局系统改回去"的无效操作
 - **AI 能看懂截图坐标**：截图可以叠加带数值的坐标网格，AI 报出的点击位置有真凭实据；还能先在截图上画出十字线自我检验，确认对准了再真正点击
 - **以帧计的时机也能自动化**："等面板出现立刻点按钮""长按 30 帧再松开"这类 AI 反应速度赶不上的时序操作，写成输入脚本交给 Unity 按帧执行
-- **AI 能做性能分析**：一条命令读取 Profiler 数据、定位最差帧的原因，不需要人工打开 Profiler 窗口再转述给它
+- **AI 能做性能分析**：一条命令读取 Profiler 数据、定位最差帧的原因
 - **AI 写的脚本也能断点调试**：逐语句执行、查看每一步的变量——出错时能看到坏在哪一步，而不是只拿到一个报错
 - **放心的安全边界**：脚本可以自由读取场景，修改走可撤销通道（支持 Undo）；网络、进程、工程目录之外的文件操作一律拦截
 
-### 技术特点
-
-- **Named Pipe + TCP 双通道**：本地使用命名管道（零配置自动发现），局域网使用 TCP + UDP 信标发现
-- **运行时调试**：连接打包后的 Player 进行 Live Debug（挂载 `UnityUseRuntimeServer` 组件）
-- **脚本语法兼容 C#**：LLM 可直接生成，无需学习新语法
-- **内置安全检查**：双层名单制沙箱（静态源码名 + 运行时真实类型），拒绝时附变通指引；名单制如实声明非隔离边界，详见[脚本语言文档](Docs/ScriptLanguage.md)安全模型
-- **Unity 内置调试器**：在 Unity Editor 中实时调试脚本
-
-## 使用方式
-
-### Agent Skill（推荐）
-
-最简单的集成方式——无需任何配置：
-
-```
-NovaUnityUseSkill/
-├── Template/SKILL.md          # Skill 定义文件
-├── publish.ps1                # 发布脚本
-└── Publish/
-    └── win-x64/
-        └── unity-use/
-            ├── SKILL.md       # Skill 入口
-            ├── bin/UnityUse   # CLI 可执行文件
-            └── references/    # 参考文档
-```
-
-**发布：**
-```powershell
-# 构建 Skill 发布包（默认 win-x64）
-./NovaUnityUseSkill/publish.ps1
-
-# 指定其他平台
-./NovaUnityUseSkill/publish.ps1 -Platform linux-x64
-```
-
-**使用方法：**
-1. 将 `NovaUnityUseSkill/Publish/<platform>/unity-use/` 目录配置到 AI Agent 的 skills 目录
-2. AI Agent 自动识别并使用 UnityUse CLI 控制 Unity
-
-### CLI & MCP 方式
-
-两种接入方式均为**无状态连接**，每次调用自动建立连接、执行完毕后断开：
-
-```
-┌──────────────┐                             ┌─────────────────────────────────────────┐
-│   AI Agent   │──────[MCP/stdio]───────────>│                                         │
-└──────────────┘                             │          MCP Server / CLI               │
-       │                                     │    ┌─────────────────────────────┐      │
-       ▼                                     │    │ • UnityUseCore              │      │
-┌──────────────┐                             │    │ • .unityuse/connection      │      │
-│ Shell/Script │──────[CLI]─────────────────>│    └─────────────────────────────┘      │
-└──────────────┘                             │                    │                    │
-                                             └────────────────────┼────────────────────┘
-                                                        ┌─────────┴─────────┐
-                                                        │                   │
-                                                  [Named Pipe]          [TCP]
-                                                  (本地 Editor)      (局域网 Player)
-                                                        │                   │
-                                                        ▼                   ▼
-                                             ┌─────────────────────────────────────────┐
-                                             │           UnityUsePackage               │
-                                             │    ┌──────────────────────────────┐     │
-                                             │    │  Editor (UnityUseService)    │     │
-                                             │    │  Runtime (UnityUseRuntime    │     │
-                                             │    │           Server + beacon)   │     │
-                                             │    └──────────────────────────────┘     │
-                                             │                    │                    │
-                                             │                [Unity API]              │
-                                             └────────────────────┼────────────────────┘
-                                                                  │
-                                                                  ▼
-                                             ┌─────────────────────────────────────────┐
-                                             │            Unity Editor / Player        │
-                                             └─────────────────────────────────────────┘
-```
+多数特性都能追溯到一次真实任务或事故，完整沿革见 [CHANGELOG.md](CHANGELOG.md)；实现细节见 [Docs/Highlights.md](Docs/Highlights.md)。
 
 ## 快速开始
 
 ### 前置条件
 
 - Unity 2021.3 或更高版本
-- .NET 8.0 SDK（仅构建时需要）
+- .NET 10.0 SDK
+- PowerShell（仅运行发布脚本需要）
 
-### 安装
+### 第 1 步：安装 Unity 包
 
-1. **构建项目**
-   ```bash
-   dotnet build
-   ```
+- Package Manager（Window > Package Manager）→ `+` → "Add package from disk..." → 选择 `UnityUsePackage/package.json`；或直接把 `UnityUsePackage` 目录复制到 Unity 项目的 `Packages/` 目录中
+- 通过 Package Manager 安装依赖 `com.unity.nuget.newtonsoft-json`
 
-2. **添加 UnityUsePackage 到 Unity 项目**
-
-   **方式一：通过 Package Manager**
-   - 打开 Unity 项目
-   - 打开 Package Manager（Window > Package Manager）
-   - 点击 `+` 按钮，选择 "Add package from disk..."
-   - 选择 `UnityUsePackage/package.json` 文件
-
-   **方式二：直接复制**
-   将 `UnityUsePackage` 目录复制到 Unity 项目的 `Packages` 目录中
-
-3. **安装依赖**
-
-   UnityUsePackage 需要 Newtonsoft.Json。通过 Package Manager 安装 `com.unity.nuget.newtonsoft-json`。
-
-### 验证安装
+### 第 2 步：构建发布物
 
 ```bash
-cd UnityUseCli && dotnet run -- scan
+./publish.ps1              # 默认 win-x64；-Platform all | linux-x64 | osx-x64 | osx-arm64
 ```
 
-应能看到当前打开的 Unity 项目。发布后的可执行文件名为 `UnityUse`。
+产物在 `Publish/NovaUnityUse_Latest/win-x64/`：
 
-## 即使不接 AI Agent 也有价值
-
-NovaUnityUse 的部分功能本身就是实用的 Unity 编辑器增强，无需任何 AI 接入即可提升日常开发效率。
-
-### Hierarchy 右键菜单
-
-在 Hierarchy 窗口中右键任意 GameObject → `NovaUnityUse/`，可快速复制诊断信息：
-
-| 菜单 | 输出 |
+| 目录/文件 | 内容 |
 |------|------|
-| **Copy Scene Path** | 层级路径 + InstanceID，如 `Parent/Child (InstanceID: 12345)` |
-| **Copy Hierarchy** | 树状子物体结构，支持深度 1/2/3/5/All，含组件标签、激活状态、InstanceID |
-| **Copy Object Info** | 完整组件属性清单：每个组件的类型、启用状态、所有属性值 |
+| `unity_use_cli_skill/` | CLI 可执行文件 + SKILL.md + 参考文档（Agent Skill 接入用） |
+| `unity_use_mcp/` | `UnityMcpServer.exe`（MCP 接入用） |
+| `unity_use_package/` | UnityUsePackage 发布副本（分发给其他项目用） |
+| `UserManual.md`、`IdePlugins/` 等 | 用户手册、`.ucmd` 语法高亮 IDE 插件 |
 
-常用于：快速获取物体路径给代码使用、导出场景结构做文档、排查组件配置。
+> 只想本地调试、不走发布：`dotnet build` 即可，CLI 用 `cd UnityUseCli && dotnet run -- <命令>` 验证。
 
-### UCMD 脚本系统
+### 第 3 步：接入 AI Agent（三选一）
 
-内置的 UCMD 脚本引擎可以脱离 Agent 独立使用——直接在 Unity 里写、调、跑：
+三种接入均为**无状态连接**：每次调用自动建立连接、执行完毕断开，Unity 编译代码不影响下次调用。
 
-| 入口 | 说明 |
-|------|------|
-| **Script Debugger** (`Tools/NovaUnityUse/Script Debugger`) | 完整的脚本 IDE：语法校验、多错误收集、执行、**单步调试**（Step Into / Run To Line）、变量快照、参数面板 |
-| **UcmdFileBehaviour** 组件 | 挂载到 GameObject，关联 `.ucmd` 文件，脚本中的 `Awake`/`Start`/`Update` 等函数自动映射到 Unity 生命周期 |
-| **UcmdInlineBehaviour** 组件 | 脚本直接写在 Inspector 的 TextArea 中，无需外部文件，适合快速原型 |
-| **自定义 Inspector** | 两个 Behaviour 组件在 Inspector 中展示脚本元数据、参数覆盖、生命周期开关、函数/变量列表 |
-| **热重载** | 运行时修改脚本后调用 `Reload()`，支持保留变量状态 |
+**Agent Skill（推荐）**——无需配置常驻进程：把 `unity_use_cli_skill/` 目录配置到 AI Agent 的 skills 目录，Agent 自动识别并使用其中的 UnityUse CLI 控制 Unity。
 
-典型场景：快速原型验证逻辑、设计师编写简单交互行为、运行时热修复。
+**MCP**——在 Agent 的 MCP 配置中注册 `UnityMcpServer`。以 Claude Code 的 `.mcp.json` 为例：
 
-### Addon 系统（可复用脚本）
-
-Addon 是带参数元数据的 `.ucmd` 脚本，**既可在 Script Debugger 中手动执行，也可被 AI Agent 通过 `execute_script` 直接调用**——同一份脚本，两种用法：
-
-```
-// @name Create GameObject
-// @description 创建一个新的 GameObject
-// @param name : string = "GameObject" "物体名称"
-// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
-
-var newGo = new GameObject(name);
-newGo.transform.position = position;
-return newGo;
+```json
+{
+  "mcpServers": {
+    "unity-use": {
+      "command": "C:/path/to/Publish/NovaUnityUse_Latest/win-x64/unity_use_mcp/UnityMcpServer.exe"
+    }
+  }
+}
 ```
 
-**内置 Addon（7 个）：**
+MCP 版自带 `workflow` / `script_ref` / `uis_ref` 三个自助文档工具，Agent 无需额外 Skill 即可自学用法。
 
-| Addon | 分类 | 说明 |
-|------|------|------|
-| Create GameObject | — | 创建带名称和位置的 GameObject |
-| Create UI Button | UI Template | 创建 UI 按钮（支持文本、锚点、尺寸、颜色） |
-| Create UI Panel | UI Template | 创建 UI 面板（支持拉伸/居中/自定义锚点） |
-| Create UI Dialog | UI Template | 创建对话框（标题、正文、确认/取消按钮） |
-| Create UI Text | UI Template | 创建 UI 文本（字体大小、对齐、颜色） |
-| Instantiate Prefab | Scene Operation | 从指定路径实例化 Prefab |
-| Find Assets | Asset | 按名称和类型搜索项目资产，返回路径列表 |
+**CLI**——适合脚本/CI 驱动：`unity_use_cli_skill/bin/UnityUse.exe`，开发期亦可 `dotnet run`。命令与 MCP 工具同名同参，见[核心工具](#核心工具)。
 
-**发现与使用：**
-- `Tools/NovaUnityUse/Browse Addons...` — 弹窗浏览/搜索所有 Addon，一键打开
-- Script Debugger 中可直接编辑和执行任何 Addon
-- 自己写 `.ucmd` 文件，加上 `@name`/`@param` 元数据即可被自动发现
+> **验收**：Unity 菜单 **Tools > NovaUnityUse > Control Panel** 确认服务显示运行中，然后给 AI 一句指令："看看打开的 Unity 场景里有哪些物体"。
+
+> 传输与架构细节（Named Pipe / TCP / UDP 信标、报文协议）见 [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md)。
+
+## 使用案例
+
+> 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > NovaUnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
+
+- **检测打开项目**："有哪些 Unity 项目现在被打开了？"
+- **在场景创建物体**："帮我在场景的 Canvas 里创建一个对话框，包含标题、说明、确定按钮、取消按钮"
+- **创建简单场景**：（假设 ProBuilder 已导入）"在打开的 Unity 项目场景里创建一个城堡，可以使用 ProBuilder 也可以使用 Primitive 几何体"
+- **配置场景**：（先复制场景物体路径）"请根据 @C:\Path\To\UnityProject\Configs\LevelConfig.csv 文件来配置场景里 Path/To/ObjsToConfig(InstanceID: 0123456) 下所有子物体的 ToBeConfigBehaviour 组件"
+- **使用自定义插件**："使用 @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd，按照 @"C:\Path\To\UnityProject\Docs\Spec.md" 里的说明，配置当前场景。"
+- **问题排查**：（先复制场景物体路径）"Path/To/Panel(InstanceID: 012345) 没有在点击按钮 Path/To/Button(InstanceID: 6543210) 点击后显示出来，为什么？编辑器已处于 Play Mode 并暂停，你来看一下"
+- **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello NovaUnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
 
 ## 核心工具
 
@@ -244,11 +135,11 @@ return newGo;
 
 完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)，脚本语法请参阅 [Docs/ScriptLanguage.md](Docs/ScriptLanguage.md)。
 
-## 脚本执行：一个工具，无限可能
+## 脚本系统
 
-`execute_script` 是 UnityUse 的核心。通过 C# 风格脚本，你可以完成任何 Unity 操作：
+### UCMD：AI 驱动的主路径
 
-### 示例
+`execute_script` 是 AI 操作 Unity 的核心入口。C# 风格脚本，可直接调用任意 Unity API：
 
 ```csharp
 // 创建物体
@@ -269,39 +160,39 @@ for (var i = 0; i < 10; i++) {
 }
 ```
 
-### 工作流
+临时脚本工作流：AI 创建临时脚本文件（如 `Temp/xxx.ucmd`）→ 调用 `execute_script(script_path: "Temp/xxx.ucmd", delete_on_success: true)` → 执行成功后自动清理。
 
-1. AI 创建临时脚本文件（如 `Temp/xxx.ucmd`）
-2. 调用 `execute_script(script_path: "Temp/xxx.ucmd", delete_on_success: true)`
-3. 执行成功后自动清理临时文件
+### Addon：可复用的参数化脚本
 
-## CLI 参考
+Addon 是带 `@name`/`@param` 元数据的 `.ucmd` 脚本——同一份脚本，既可在 Unity 内手动执行，也可被 AI 通过 `execute_script(args: ...)` 直接调用：
 
-```bash
-# 扫描可用的 Unity 实例（自动发现本地管道 + 局域网 UDP 信标）
-UnityUse scan
-
-# 配对到指定 Unity 项目（本地 Editor）
-UnityUse pair "MyProject"
-
-# 配对到局域网 Runtime Player（TCP）
-UnityUse pair 192.168.1.100:62211
-
-# 或自动配对到第一个可用项目
-UnityUse pair
-
-# 列出场景层级
-UnityUse list_hierarchy
-
-# 获取物体详情
-UnityUse get_object "Main Camera"
-
-# 执行脚本
-UnityUse execute_script "Temp/myscript.ucmd"
-
-# 开发时使用 dotnet run
-cd UnityUseCli && dotnet run -- scan
 ```
+// @name Create GameObject
+// @description 创建一个新的 GameObject
+// @param name : string = "GameObject" "物体名称"
+// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+
+var newGo = new GameObject(name);
+newGo.transform.position = position;
+return newGo;
+```
+
+内置 Addon 覆盖 UI 控件生成（toggle/slider/scroll_view/dropdown/input_field/button）、场景对象操作、资产查询、输入演练场等场景；`list_addons` 可列出并按名称/描述过滤。自己写 `.ucmd` 文件、加上 `@name`/`@param` 元数据即可被自动发现。
+
+### 不接 AI 也能用
+
+以下入口在 Unity 编辑器内直接可用，无需任何 AI 接入：
+
+| 入口 | 说明 |
+|------|------|
+| **Script Debugger** (`Tools/NovaUnityUse/Script Debugger`) | 完整的脚本 IDE：语法校验、多错误收集、执行、**单步调试**（Step Into / Run To Line）、变量快照、参数面板 |
+| **自定义 Inspector** | 两个 Behaviour 组件在 Inspector 中展示脚本元数据、参数覆盖、生命周期开关、函数/变量列表 |
+| **热重载** | 运行时修改脚本后调用 `Reload()`，支持保留变量状态 |
+| **Addon 浏览器** (`Tools/NovaUnityUse/Browse Addons...`) | 弹窗浏览/搜索所有 Addon，一键打开 |
+| **UcmdFileBehaviour** 组件（实验特性） | 挂载到 GameObject，关联 `.ucmd` 文件，脚本中的 `Awake`/`Start`/`Update` 等函数自动映射到 Unity 生命周期 |
+| **UcmdInlineBehaviour** 组件（实验特性） | 脚本直接写在 Inspector 的 TextArea 中，无需外部文件，适合快速原型 |
+
+典型场景：快速原型验证逻辑、设计师编写简单交互行为、运行时热修复。
 
 ## 开发
 
@@ -309,19 +200,24 @@ cd UnityUseCli && dotnet run -- scan
 # 构建整个解决方案
 dotnet build
 
-# 运行测试
-dotnet test
+# Unity 包全量测试（headless，无需打开编辑器；首次运行需导入，较慢）
+pwsh tools/headless-tests/run-tests.ps1
 ```
+
+UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）；版本、发布与文档同步约定见 [AGENTS.md](AGENTS.md)。
 
 ## 文档
 
+- [用户手册](Docs/UserManual.md) - 安装、配置与完整功能说明
 - [设计决策](Docs/DesignDecisions.md) - 设计理念、架构边界与 Non-Goals
 - [项目亮点](Docs/Highlights.md) - 完整亮点清单（AI 错误工程 / grounding / UIS / 沙箱 / 调试与回归）
-- [架构设计](Docs/ARCHITECTURE.md) - 系统架构说明
+- [架构设计](Docs/ARCHITECTURE.md) - 系统架构与传输细节
 - [工具说明](Docs/Tools.md) - 工具参考
 - [脚本语言](Docs/ScriptLanguage.md) - UCMD 脚本语法
-- [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
+- [C# 兼容性](Docs/CSharpCompatibility.md) - UCMD 与 C# 的行为差异
+- [UIS 输入脚本](Docs/UISInputScript.md) - UIS 语言设计规范
 - [UIS 输入录制器](Docs/UISInputRecorder.md) - 把实时操作录成 .uis 脚本
+- [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
 - [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
 
 ## 许可证
