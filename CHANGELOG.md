@@ -181,6 +181,14 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+**Unity package — Newtonsoft JSON UPM dependency 3.0.0 → 3.2.2**
+
+- `com.unity.nuget.newtonsoft-json` pinned at 3.0.0 failed to compile in
+  current host projects; bumped to 3.2.2 (Newtonsoft 13.0.x patch line —
+  also picks up the Json.NET security/bugfix backports that 3.0.x predates).
+  Requires a Package Manager refresh (or editor restart) in consuming
+  projects after updating the package
+
 **Security — UCMD sandbox member-level blocklist + @param injection + script path sandbox (2026-10 audit round 2, part 3)**
 
 - new member-level blocklist in `RuntimeTypeGuard` (checked in all four
