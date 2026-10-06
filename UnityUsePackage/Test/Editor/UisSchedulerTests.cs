@@ -26,6 +26,9 @@ namespace UnityUse.Test.Editor
         [SetUp]
         public void SetUp()
         {
+            // 真实 Test Runner(UTF EditMode)复用夹具实例——所有可变实例状态必须在 SetUp 重置
+            // (headless 反射跑测器每测试新建实例,掩盖过这个依赖)
+            _clickCount = 0;
             // 不用 HideAndDontSave：隐藏根不进场景枚举，SceneAddress 寻址不到（UisTargetResolver 改走 SceneAddress）
             _canvasGo = new GameObject("UisTestCanvas", typeof(Canvas));
             _canvasGo.GetComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;

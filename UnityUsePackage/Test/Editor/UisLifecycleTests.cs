@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+#nullable enable
 using System;
 using NUnit.Framework;
 using UnityEditor;
@@ -185,13 +186,17 @@ namespace UnityUse.Test.Editor
         [Test]
         public void ReplayScript_TypedResult_CommandPlumbing()
         {
-            // headless=batchmode：命令层整体拒绝（无 player loop）——验证的是类型化管道
-            // 与拒绝形状（面板据此渲染错误）；started 路径由活编辑器验收
+            // 双模式：headless/批处理 = 命令层整体拒绝（无 player loop）；交互编辑器 =
+            // 文件不存在的拒绝（路径解析在 batchmode 检查之后）。两形态都验证类型化管道
+            // 与失败形状（面板据此渲染错误）；started 路径由活编辑器验收
             var result = InputScriptCommands.ReplayScript("whatever.uis");
             Assert.IsNotNull(result);
             Assert.IsFalse(result.success);
             Assert.IsNotNull(result.error);
-            StringAssert.Contains("batchmode", result.error);
+            if (Application.isBatchMode)
+                StringAssert.Contains("batchmode", result.error);
+            else
+                StringAssert.Contains("not found", result.error);
         }
 
         // ── P3-C1：播放宿主清理（编辑态 = DestroyImmediate 立即清，播放态 = 先禁用防同帧双 Tick） ──
