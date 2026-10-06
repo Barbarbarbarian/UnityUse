@@ -194,10 +194,10 @@ namespace UnityUse.Test.Editor
             StringAssert.Contains("batchmode", result.error);
         }
 
-        // ── P3-C1：播放宿主清理先禁用 ──
+        // ── P3-C1：播放宿主清理（编辑态 = DestroyImmediate 立即清，播放态 = 先禁用防同帧双 Tick） ──
 
         [Test]
-        public void Ensure_DisablesStaleHostBeforeDeferredDestroy()
+        public void Ensure_CleansUpStaleHostsImmediatelyInEditMode()
         {
             var staleGo = new GameObject("StaleHostProbe");
             var stale = staleGo.AddComponent<UisSchedulerHost>();
@@ -205,13 +205,13 @@ namespace UnityUse.Test.Editor
 
             UisSchedulerHost.Ensure();
 
-            Assert.IsFalse(stale.enabled,
-                "Destroy 延迟到帧末——旧宿主必须先禁用，否则同帧新旧双 Tick，帧语义等待单帧步进两次");
+            // 编辑态：Destroy 是 no-op 错误（真实 Test Runner 会按 LogError 挂测试），
+            // 清理必须 DestroyImmediate 立即生效
+            Assert.IsTrue(stale == null, "编辑态清理应 DestroyImmediate 立即销毁旧宿主");
 
-            var hosts = UnityEngine.Object.FindObjectsOfType<UisSchedulerHost>(true);
             var fresh = 0;
-            foreach (var h in hosts)
-                if (h != null && h != stale) fresh++;
+            foreach (var h in UnityEngine.Object.FindObjectsOfType<UisSchedulerHost>(true))
+                if (h != null) fresh++;
             Assert.GreaterOrEqual(fresh, 1, "清理后应创建新宿主");
 
             foreach (var h in UnityEngine.Object.FindObjectsOfType<UisSchedulerHost>(true))

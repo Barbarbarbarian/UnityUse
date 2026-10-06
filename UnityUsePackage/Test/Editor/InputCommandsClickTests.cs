@@ -3,6 +3,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using UnityUse.InputScript;
 using UnityUse.Runtime.Commands;
 
 namespace UnityUse.Test.Editor
@@ -143,12 +144,25 @@ namespace UnityUse.Test.Editor
         [Test]
         public void Click_Real_P2_SubmitsViaScheduler_BatchmodeRejectedHere()
         {
-            // P2 起 --real = 注入后端单行时间线（经调度器异步）；headless 是 batchmode（无 player loop），
-            // 提交被拒——非 batchmode 环境的完整路径由 MyGame 狗食覆盖
+            // P2 起 --real = 注入后端单行时间线（经调度器异步）。双模式：
+            // - headless/批处理（无 player loop）：提交被拒——本测试原始形态；
+            // - 交互编辑器（真实 Test Runner）：提交成功——断言启动后立即 abort+Tick 收口，
+            //   否则异步脚本泄漏到后续测试（目标随 TearDown 拆除 → 迟到的失败日志误伤无辜测试）
             var result = InputCommands.ClickUi(Params("\"path\":\"TestCanvas/TestButton\",\"real\":true"));
-            Assert.IsFalse(result.success);
+            if (Application.isBatchMode)
+            {
+                Assert.IsFalse(result.success);
+                Assert.AreEqual("injected (async)", result.backend);
+                StringAssert.Contains("batchmode", result.error);
+                return;
+            }
+
+            Assert.IsTrue(result.success, result.error);
             Assert.AreEqual("injected (async)", result.backend);
-            StringAssert.Contains("batchmode", result.error);
+            Assert.IsTrue(InputScriptScheduler.Instance.IsRunning, "提交后应在跑");
+            InputScriptScheduler.Instance.RequestAbort();
+            InputScriptScheduler.Instance.Tick();
+            Assert.IsFalse(InputScriptScheduler.Instance.IsRunning, "abort+Tick 应同步收口，不泄漏到后续测试");
         }
 
         [Test]

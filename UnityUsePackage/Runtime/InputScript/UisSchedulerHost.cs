@@ -18,14 +18,16 @@ namespace UnityUse.InputScript
             if (_instance != null) return;
 
             // 清理历史泄漏实例（早期版本误用 HideAndDontSave，跨域重载存活）。
-            // Destroy 延迟到帧末生效——先禁用组件，否则本帧新旧宿主可能双 Tick，
-            // 帧语义等待（wait Nf）会在单个编辑器帧内步进两次
+            // 播放态 Destroy 延迟到帧末生效——先禁用组件，否则本帧新旧宿主可能双 Tick
+            // （帧语义等待 wait Nf 会在单个帧内步进两次）；编辑态 Destroy 是 no-op 错误，
+            // 必须 DestroyImmediate（否则旧宿主禁用后永久残留）
             var stale = UnityEngine.Object.FindObjectsOfType<UisSchedulerHost>(true);
             foreach (var old in stale)
             {
                 if (old == null) continue;
                 old.enabled = false;
-                UnityEngine.Object.Destroy(old);
+                if (Application.isPlaying) UnityEngine.Object.Destroy(old);
+                else UnityEngine.Object.DestroyImmediate(old);
             }
 
             var go = new GameObject("UisSchedulerHost");
