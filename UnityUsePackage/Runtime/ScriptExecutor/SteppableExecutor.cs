@@ -383,7 +383,9 @@ namespace UnityUse.ScriptExecutor
             {
                 // return 逃逸自原子执行区:值随异常携带(槽可能被 finally 内表达式语句覆写),
                 // 清空帧栈结束(对应帧路径 case ReturnStatement 的 _frameStack.Clear())
-                _context.Result.return_value = rex.Value;
+                // void return 时 Value 为 null——return_value 槽本身就以 null 表示"无返回值"
+                // (ScriptResult 用 null! 初始化同一约定)
+                _context.Result.return_value = rex.Value!;
                 _frameStack.Clear();
                 return Step();
             }

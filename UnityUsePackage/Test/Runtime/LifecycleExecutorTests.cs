@@ -63,8 +63,17 @@ namespace UnityUse.Test
             // 反复触发深度上限（CallFunction 内部捕获，LastError 置位）——泄漏是按次数累积的：
             // 修复前每次超限 +1（++ 在检查前、finally 覆盖不到），超过 MaxCallDepth=50 次后
             // 连 Shallow 都会被深度检查当场拒绝（组件永久失效）
+            // 每次超限 CallFunction 都会 Debug.LogError（组件运行时错误对用户可见是设计行为）：
+            // 正式 Test Runner 下需逐条 Expect，AntlrTestRunner 无 log scope——防御性跳过
             for (var i = 0; i < 55; i++)
             {
+                try
+                {
+                    UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error,
+                        new System.Text.RegularExpressions.Regex(
+                            @"Runtime error in 'Runaway' at line \d+: Function call depth limit exceeded"));
+                }
+                catch (System.InvalidOperationException) { }
                 Assert.IsNull(exec.CallFunction("Runaway", new object[] { 0 }), $"overflow #{i} 应以错误收场");
                 StringAssert.Contains("depth", exec.LastError);
             }
@@ -78,6 +87,13 @@ namespace UnityUse.Test
         {
             var exec = InitOk("function Boom() { return nosuchvar; }\nfunction Fine() { return 1; }\n");
 
+            // Boom 的失败调用会 Debug.LogError（同上：正式 Test Runner 需 Expect，自定义 runner 跳过）
+            try
+            {
+                UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error,
+                    new System.Text.RegularExpressions.Regex(@"Runtime error in 'Boom'.*nosuchvar"));
+            }
+            catch (System.InvalidOperationException) { }
             Assert.IsNull(exec.CallFunction("Boom"));
             Assert.IsNotNull(exec.LastError, "失败调用的错误应可观测");
 

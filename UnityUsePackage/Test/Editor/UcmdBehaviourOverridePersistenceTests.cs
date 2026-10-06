@@ -34,10 +34,13 @@ namespace UnityUse.Test.Editor
 		public void OverrideValues_SerializedAcrossDictionaryLoss()
 		{
 			var behaviour = _go.AddComponent<UcmdInlineBehaviour>();
+			// @param 必须是注释行（'// @param name : type'，与 Addons/*.ucmd 同格式）——
+			// ParseParamMetadata 遇到首个非注释行即停止；裸 '@param' 行等于没声明，
+			// 注入会在 InitializeExecutor 里抛错打 LogError（真实 Test Runner 判失败）
 			behaviour.ScriptText =
-				"@name override_probe\n" +
-				"@param count : int = 1\n" +
-				"@param label : string = \"default\"\n" +
+				"// @name override_probe\n" +
+				"// @param count : int = 1\n" +
+				"// @param label : string = \"default\"\n" +
 				"void Start() { }\n";
 
 			// 模拟 Inspector 修改(编辑态,未初始化)
@@ -63,9 +66,9 @@ namespace UnityUse.Test.Editor
 		{
 			var behaviour = _go.AddComponent<UcmdInlineBehaviour>();
 			behaviour.ScriptText =
-				"@name vec_probe\n" +
-				"@param speed : float = 1.0\n" +
-				"@param dir : string = \"new Vector3(0, 1, 0)\"\n" +
+				"// @name vec_probe\n" +
+				"// @param speed : float = 1.0\n" +
+				"// @param dir : string = \"new Vector3(0, 1, 0)\"\n" +
 				"void Start() { }\n";
 
 			behaviour.SetOverrideValue("speed", 2.5f);

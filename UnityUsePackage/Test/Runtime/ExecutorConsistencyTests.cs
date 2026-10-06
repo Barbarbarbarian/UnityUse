@@ -78,6 +78,21 @@ namespace UnityUse.Test
         [Test]
         public void ExecutorAndSteppable_ProduceIdenticalResults()
         {
+            // output_builtins 语料的 warn("w1")/error("e1") 会双写到 Unity 控制台（两个执行器各跑一次）：
+            // 正式 Test Runner 下 Error 级日志不 Expect 会判测试失败；AntlrTestRunner 无 log scope，
+            // Expect 抛 "No log scope is available"——防御性包裹，两边兼容（同 Wrapper 退场测试的模式）。
+            // ⚠️ 注册顺序必须严格等于到达顺序（UTF 的期望日志队列是 FIFO）：语料先经 Executor 再经
+            // Steppable 执行，各产出一组 w1→e1；按类型分组注册会让 Error 命中非队首期望，
+            // 以 "arrived out of order" 判失败（且该失败不打控制台日志，只出现在测试结果里）
+            try
+            {
+                UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, "w1");
+                UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, "e1");
+                UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, "w1");
+                UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, "e1");
+            }
+            catch (InvalidOperationException) { /* 无 log scope（自定义 runner）——不需要日志断言 */ }
+
             var divergences = new List<string>();
 
             foreach (var (name, script) in Corpus)

@@ -128,15 +128,19 @@ namespace UnityUse.Runtime.TestFixtures
             var shader = Shader.Find("Universal Render Pipeline/Lit")
                          ?? Shader.Find("Standard")
                          ?? Shader.Find("Sprites/Default");
+            string readback = "none";
             if (shader != null)
             {
                 var mat = new Material(shader);
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
                 if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
                 renderer.material = mat;
+                // 回读用局部 mat 而非 renderer.material：编辑模式读 .material getter
+                // 会再实例化一份泄漏副本（Unity 刷 "Instantiating material" 警告）
+                readback = mat.color.ToString();
             }
             Debug.Log($"[UIDragDrop] {name}: spawned '{go.name}' at pointer ({screenPos.x:F0},{screenPos.y:F0}) " +
-                      $"shader={shader?.name ?? "NULL"} colorReadback={renderer.material.color}");
+                      $"shader={shader?.name ?? "NULL"} colorReadback={readback}");
 
             WorldSpawns++;
             return go;

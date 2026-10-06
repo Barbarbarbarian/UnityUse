@@ -767,7 +767,7 @@ namespace UnityUse.ScriptExecutor
             {
                 case IndexerExpression indexer:
                 {
-                    object? owner = null;
+                    object owner = null;
                     object listObj;
                     if (indexer.Target is MemberAccessExpression ownerMa)
                     {
@@ -810,7 +810,7 @@ namespace UnityUse.ScriptExecutor
         /// 数值守卫:此前非核心类型落到 ToInt 的静默 0——'a'++ 得 1、byte 200++ 得 1(C# 应为 'b'/201),
         /// 后缀形态更隐蔽:print(b++) 显示正确的旧值,变量随后已被清零重置
         /// </summary>
-        private static void ThrowIfNotIncrementable(object? currentValue, IncrementExpression increment)
+        private static void ThrowIfNotIncrementable(object currentValue, IncrementExpression increment)
         {
             if (!(currentValue is int || currentValue is double || currentValue is float ||
                   currentValue is long || currentValue is ulong))
@@ -855,7 +855,7 @@ namespace UnityUse.ScriptExecutor
         /// EvaluateMemberAccess 的读语义(类型解析/静态成员/枚举/实例成员),
         /// 避免为"地址只求值一次"复制整套解析逻辑
         /// </summary>
-        private object ReadMemberWithOwner(object? owner, MemberAccessExpression member)
+        private object ReadMemberWithOwner(object owner, MemberAccessExpression member)
         {
             var synthetic = new MemberAccessExpression
             {

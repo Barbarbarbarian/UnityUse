@@ -70,7 +70,7 @@ namespace UnityUse.ScriptExecutor
         /// 成员写入（owner 已求值）。从 AssignValue 因子化:复合赋值/自增需要 owner 只求值一次,
         /// 写侧不再重复求值目标链。行为与原分支完全一致(静态成员/SerializedObject/反射三分诊断)。
         /// </summary>
-        private void AssignMemberToObject(object? targetObj, MemberAccessExpression memberAccess, object value)
+        private void AssignMemberToObject(object targetObj, MemberAccessExpression memberAccess, object value)
         {
             // 静态成员赋值：目标求值为类型引用（Type.StaticField = x /
             // Type.StaticProp = x）。此前会落入实例路径并静默失败。
@@ -146,8 +146,8 @@ namespace UnityUse.ScriptExecutor
         /// preEvaluatedOwner:复合赋值/自增路径传入已求值的宿主(obj.Field[i] 的 obj),
         /// 编辑器 SerializedObject 数组写入不再重复求值宿主;普通路径为 null,保持原行为。
         /// </summary>
-        private void WriteIndexerValue(object? listObj, object? indexObj, object value,
-            IndexerExpression indexer, object? preEvaluatedOwner = null)
+        private void WriteIndexerValue(object listObj, object indexObj, object value,
+            IndexerExpression indexer, object preEvaluatedOwner = null)
         {
             if (listObj == null)
             {
@@ -196,7 +196,7 @@ namespace UnityUse.ScriptExecutor
         /// 索引器读取（容器与下标已求值）——与 EvaluateIndexer 的读取语义一致
         /// (bounds 检查/string/字典),供复合赋值/自增在"地址只求值一次"的前提下读旧值。
         /// </summary>
-        private static object ReadIndexerValue(object? target, object? index, IndexerExpression indexer)
+        private static object ReadIndexerValue(object target, object index, IndexerExpression indexer)
         {
             if (target == null)
             {
@@ -251,7 +251,7 @@ namespace UnityUse.ScriptExecutor
                 case IndexerExpression indexer:
                 {
                     // obj.Field[i] op= v:宿主求值一次,列表从宿主读
-                    object? owner = null;
+                    object owner = null;
                     object listObj;
                     if (indexer.Target is MemberAccessExpression ownerMa)
                     {
@@ -283,7 +283,7 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>复合赋值的旧值→新值:??= 保留短路(旧值非空不求值右值),其余走二元运算核心。</summary>
-        private object ComputeCompoundValue(object? current, BinaryExpression binary)
+        private object ComputeCompoundValue(object current, BinaryExpression binary)
         {
             if (binary.Operator == TokenType.QuestionQuestion)
                 return current ?? EvaluateExpression(binary.Right);

@@ -88,7 +88,9 @@ namespace UnityUse.Test.Editor
             Assert.IsFalse(group.blocksRaycasts, "隐藏的 Slot 不再阻挡射线");
 
             var renderer = spawned!.GetComponent<Renderer>();
-            Assert.AreEqual(0.9f, renderer.material.color.r, 0.05f, "生成物应继承 Slot 颜色（红）");
+            // 读 sharedMaterial：编辑模式读 .material getter 会实例化泄漏副本并刷
+            // "Instantiating material" 警告（fixture 的 setter 已把着色的材质赋给它）
+            Assert.AreEqual(0.9f, renderer.sharedMaterial.color.r, 0.05f, "生成物应继承 Slot 颜色（红）");
 
             // 第二次拖拽事件（指针移动）：跟随
             var before = spawned.transform.position;

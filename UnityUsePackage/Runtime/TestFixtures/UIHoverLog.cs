@@ -8,7 +8,7 @@ namespace UnityUse.Runtime.TestFixtures
     /// 演练场 Slot 悬停日志（挂在与 UIDragDrop 同级的物体上）：
     /// 进入 → "enter"；保持 → 每 30 帧一条心跳（带累计帧数，避免刷屏）；
     /// 退出 → "exit after Nf"。日志统一 [UISlotHover] 前缀，get_logs --filter 可断言。
-    /// Hovered/HoverFrames 公开字段供单测断言（编辑模式 Update 不跑，手动驱动）。
+    /// Hovered/HoverFrames 公开字段 + TickFrame() 供单测断言/驱动（编辑模式 Update 不跑）。
     /// </summary>
     public class UIHoverLog : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
     {
@@ -31,7 +31,14 @@ namespace UnityUse.Runtime.TestFixtures
             Hovered = false;
         }
 
-        private void Update()
+        private void Update() => TickFrame();
+
+        /// <summary>
+        /// 推进一帧（Update 的直调入口）。编辑模式引擎不驱动 Update，测试需手动调用。
+        /// 不能用 SendMessage("Update") 代替——编辑态会触发 Unity 引擎的
+        /// "ShouldRunBehaviour()" 断言错误，真实 Test Runner 按未预期日志判测试失败。
+        /// </summary>
+        public void TickFrame()
         {
             if (!Hovered) return;
             HoverFrames++;

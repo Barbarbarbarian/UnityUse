@@ -11,8 +11,9 @@ namespace UnityUse.Test.Editor
 {
     /// <summary>
     /// UIHoverLog 悬停日志测试 + dispatch 后端 enter/exit 配对测试。
-    /// 进入/退出经 ExecuteEvents 直喂（dispatch 同款路径）；保持心跳用 SendMessage("Update")
-    /// 手动驱动（编辑模式 Update 不跑）。日志经 logMessageReceived 捕获断言（不依赖 LogAssert）。
+    /// 进入/退出经 ExecuteEvents 直喂（dispatch 同款路径）；保持心跳用 TickFrame()
+    /// 直调驱动（编辑模式 Update 不跑；SendMessage 版会在编辑态触发引擎
+    /// ShouldRunBehaviour 断言错误）。日志经 logMessageReceived 捕获断言（不依赖 LogAssert）。
     /// </summary>
     [TestFixture]
     public class UIHoverLogTests
@@ -74,7 +75,7 @@ namespace UnityUse.Test.Editor
             Assert.IsTrue(hover.Hovered);
             Assert.IsTrue(HasLog("[UISlotHover] HoverSlotA: enter"), "进入应输出 enter 日志");
 
-            hover.SendMessage("Update");   // 编辑模式手动驱动帧
+            hover.TickFrame();          // 编辑模式手动驱动帧
             ExecuteEvents.ExecuteHierarchy(_slotA, ped, ExecuteEvents.pointerExitHandler);
             Assert.IsFalse(hover.Hovered);
             Assert.IsTrue(HasLog("[UISlotHover] HoverSlotA: exit after 1f"), "退出应带累计帧数");
@@ -89,7 +90,7 @@ namespace UnityUse.Test.Editor
             ExecuteEvents.ExecuteHierarchy(_slotA, ped, ExecuteEvents.pointerEnterHandler);
 
             for (var i = 1; i <= 30; i++)
-                hover.SendMessage("Update");
+                hover.TickFrame();
 
             Assert.AreEqual(30, hover.HoverFrames);
             Assert.AreEqual(1, _logs.FindAll(l => l == "[UISlotHover] HoverSlotA: hovering 30f").Count,

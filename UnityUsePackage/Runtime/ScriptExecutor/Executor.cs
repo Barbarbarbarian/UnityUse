@@ -39,7 +39,7 @@ namespace UnityUse.ScriptExecutor
         /// 穿透 finally 时会被 finally 内的表达式语句覆写(它们无条件写同一个槽),
         /// 函数会静默返回 null——值跟异常走则不受影响
         /// </summary>
-        public object? Value;
+        public object Value;
     }
 
     /// <summary>
