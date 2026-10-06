@@ -92,6 +92,14 @@ pwsh tools/headless-tests/run-tests.ps1
 # Results -> Temp/headless-results.txt; failures exit with code 1. First run imports the
 # host project (slow, one-time); later runs reuse the Library cache (~seconds).
 # NUnit Assert.Ignore counts as ignored, not failed (e.g. SceneAddressTests under unnamed scene).
+# TWO RUNNER DIVERGENCES (byte us in interactive Test Runner runs; verified 2026-10-06):
+# 1) fixture-instance REUSE — Unity's EditMode Test Runner reuses ONE fixture instance for all
+#    its tests; the headless reflective runner creates a fresh instance per test. Any mutable
+#    instance field (counters/flags) MUST be reset in [SetUp] or counts silently accumulate
+#    across tests in interactive runs (UisSchedulerTests._clickCount reproduced every miscount).
+# 2) LogAssert policing — the real runner fails tests on unexpected LogError/Unity assertions;
+#    negative-path tests that intentionally trigger logged errors need LogAssert.Expect (or
+#    ignoreFailingMessages), which the headless runner does not apply at all.
 # Params: -UnityPath <exe> (default: newest 2022.3 in Hub), -WithGraphics (drop -nographics if a
 # test needs a GPU), -SkipSetup, -TimeoutSec (hard watchdog, default 1800: kills the Unity process
 # tree + exit 3). Anti-hang (2026-10): preflight auto-kills stale HeadlessTestProject Unity
