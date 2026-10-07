@@ -187,8 +187,9 @@ foreach (var b in Object.FindObjectsOfType<UnityEngine.UI.Button>()) {
 Confirmed working:
 
 - String interpolation `$"..."`, null-conditional `?.`, null-coalescing `??`
+- String escapes `\n` `\t` `\r` `\\` `\"` and **Unicode `\uXXXX` / `\UXXXXXXXX`** in string/interpolated literals (`"45\u00B0"` → `45°`; unknown escapes stay lenient, `\x` not supported)
 - Ternary `cond ? a : b`, `as` casts, `(T)null` null-cast declarations
-- Char literals `'x'`, `'\\'`, `'/'` (ANSI escape sequences supported)
+- Char literals `'x'`, `'\n'`, `'\\'`, `'/'`, `'\u00B0'` (single `\uXXXX` escape supported)
 - Explicit declarations with primitive keywords (`int i = 0;`) or using-resolved short names (`Button b = null;`)
 - Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while`, early `return`
 - Enum member access and **enum values as method parameters** — both `EnumType.Member` (e.g. `PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Complete, InteractionMode.AutomatedAction)`) and numeric cast `(EnumType)0` work. Generic method calls (`GetComponentInChildren<T>(true)`), constructed generics (`new System.Collections.Generic.List<UnityEditor.Foo>()`), including type args resolved via `using` short names

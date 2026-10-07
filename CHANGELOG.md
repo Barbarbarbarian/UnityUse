@@ -108,6 +108,26 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
   blocklists, which are unchanged — everything reachable now was already reachable via
   an explicit using or fully qualified name
 
+**UCMD string/char literals — `\uXXXX` / `\UXXXXXXXX` Unicode escapes (2026-10)**
+
+- string literals decode `\uXXXX` (exactly 4 hex → one UTF-16 unit; surrogate code
+  points yield a lone surrogate, C# semantics) and `\UXXXXXXXX` (8 hex → Unicode
+  scalar, supplementary planes become surrogate pairs via `char.ConvertFromUtf32`).
+  Before, the backslash was silently eaten and the digits leaked into the output
+  verbatim (`"45\u00B0"` printed `45u00B0`) — scripts depending on that broken output
+  change behavior (unlikely by intent); unknown escapes keep the lenient drop-backslash
+  behavior, invalid/truncated `\u`/`\U` fall back to it too
+- interpolated strings align with plain strings for `\u`/`\U` (previously the escape
+  passed through raw, backslash included); `\"` and the keep-`\n`-literal behavior
+  are unchanged
+- char literals accept `'\u00B0'` (lexer CHAR rule gains the `\u` + 4-hex alternative,
+  regenerated via ANTLR 4.13.2; `ParseCharLiteral` decodes). `\U` stays a lex error in
+  char literals — a surrogate pair cannot fit a single char, matching C#
+- `\x` variable-length escapes deliberately not supported
+- corpus: `edge/e28_unicode_escapes.ucmd` + refreshed baseline; tests:
+  `ExecutorUnicodeEscapeTests` (15 string/interp + 4 char + dual-executor consistency);
+  headless 960/0/8; live-editor e2e verified in BioMed (45°/H⁺/≈/😀/lone surrogate)
+
 ### Removed
 
 **UnityMcpServer build-release.cmd/.sh + pack-plugin.cmd/.sh**

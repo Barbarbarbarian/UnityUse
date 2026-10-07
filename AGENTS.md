@@ -237,7 +237,7 @@ UCMD is a C#-compatible interpreted scripting language optimized for LLM-generat
 
 The `.g4` files are the single source of truth for syntax. Never hand-edit files in `Antlr/Gen/`. Standard workflow:
 
-1. **Edit grammar**: `tools/antlr/UcmdLexer.g4` / `UcmdParser.g4` (codegen needs Java 11+ — Temurin JDK 21 is installed at `C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot\`; fallback: Unity-bundled OpenJDK 11. See the regeneration command in `tools/antlr/ANTLR-MIGRATION-REPORT.md`; jar at `tools/antlr/antlr-4.13.2-complete.jar`, gitignored)
+1. **Edit grammar**: `tools/antlr/UcmdLexer.g4` / `UcmdParser.g4` (codegen needs Java 11+ — Temurin JDK 21 is installed at `C:\Program Files\Eclipse Adoptium\jdk-21.0.12.101-hotspot\` (winget, 2026-10-07). See the regeneration command in `tools/antlr/ANTLR-MIGRATION-REPORT.md`; the jar at `tools/antlr/antlr-4.13.2-complete.jar` is gitignored — fetch it from the huaweicloud mirror when missing: `curl -sSL -o tools/antlr/antlr-4.13.2-complete.jar https://repo.huaweicloud.com/repository/maven/org/antlr/antlr4/4.13.2/antlr4-4.13.2-complete.jar`)
 2. **Regenerate into the harness**: `tools/UcmdHarness/Gen/` and `cd tools/UcmdHarness && dotnet build` (NuGet via the mirror in `tools/UcmdHarness/NuGet.config` — nuget.org is unreachable on this network)
 3. **Update AST mapping** if node shapes changed: `tools/UcmdHarness/AntlrAstBuilder.cs` (maps parse trees to the *existing* AST node types — do not add new AST node types without updating Executor, SteppableExecutor AND SafetyChecker, all are AST visitors)
 4. **Add corpus cases**: positive/negative cases to `tools/UcmdHarness/corpus/` (`corpus/relaxed/` is historical — cases the old legacy parser rejected; they parse like any other case now)

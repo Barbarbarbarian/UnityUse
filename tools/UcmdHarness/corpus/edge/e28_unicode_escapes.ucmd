@@ -1,0 +1,26 @@
+// Unicode escapes in string literals (2026-10): \uXXXX / \UXXXXXXXX decode at the
+// AstBuilder layer (UnescapeStringToken/UnescapeInterpText); invalid input keeps the
+// lenient unknown-escape behavior. Dump locks the decoded literal VALUES.
+var deg = "45\u00B0";
+var sup = "H\u207A";
+var approx = "\u2248 2.67";
+var emoji = "\U0001F600";
+var bmpU8 = "\U00002248";
+var mixedHex = "\u00b0\u00B0";
+var loneSurrogate = "\uD800";
+var invalidHex = "\u12G4";
+var truncated = "\u22";
+var outOfRange = "\U00110000";
+var surrogateRange = "\U0000D800";
+var escapedBackslash = "\\u00B0";
+var unknownEscape = "\q";
+var charDeg = '\u00B0';
+var charSurrogate = '\uD800';
+var charLenient = '\u';
+var charRaw = '°';
+var interp = $"x \u2248 { deg } \U0001F600";
+var interpQuote = $"say \"hi\"";
+var interpKeeps = $"a\tb";
+log(deg);
+log(approx);
+log(emoji);

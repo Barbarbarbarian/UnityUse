@@ -1074,11 +1074,17 @@ namespace UcmdHarness
             return literal;
         }
 
-        /// <summary>解析 'x' / '\n' / '\'' 形式的 char 字面量（token 文本含两侧引号）。</summary>
+        /// <summary>解析 'x' / '\n' / '\'' / '\u00B0' 形式的 char 字面量（token 文本含两侧引号）。</summary>
         private static char ParseCharLiteral(string tokenText)
         {
             var body = tokenText.Substring(1, tokenText.Length - 2);
             if (body.Length == 1) return body[0];
+            // \uXXXX（2026-10）：词法层已保证恰好 4 位十六进制；代理区码位照 C# 语义产出孤立
+            // 代理项。\UXXXXXXXX 不在 char 字面量词法备选里（代理对塞不进单个 char，C# 同样拒绝）
+            if (body.Length == 6 && body[1] == 'u')
+            {
+                return (char)Convert.ToInt32(body.Substring(2, 4), 16);
+            }
             // 转义形式：与 UnescapeStringToken 同一映射
             return body[1] switch
             {
@@ -1091,7 +1097,7 @@ namespace UcmdHarness
             };
         }
 
-        /// <summary>Legacy Lexer.ScanString unescaping: \n \t \r \\ \" mapped; other \x becomes x.</summary>
+        /// <summary>Legacy Lexer.ScanString unescaping: \n \t \r \\ \" mapped; \uXXXX/\UXXXXXXXX decoded (2026-10, C# 对齐); other \x becomes x.</summary>
         private static string UnescapeStringToken(string tokenText)
         {
             // Strip the leading quote and the trailing quote (if present).
@@ -1105,6 +1111,12 @@ namespace UcmdHarness
                 char c = body[i];
                 if (c == '\\' && i + 1 < body.Length)
                 {
+                    if (TryDecodeUnicodeEscape(body, i, out var unicode, out int consumed))
+                    {
+                        sb.Append(unicode);
+                        i += consumed - 1;
+                        continue;
+                    }
                     char e = body[++i];
                     sb.Append(e switch
                     {
@@ -1122,6 +1134,46 @@ namespace UcmdHarness
                 }
             }
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// 解码 \uXXXX（4 位十六进制 → 单个 char；代理区码位也照 C# 语义产出孤立代理项）与
+        /// \UXXXXXXXX（8 位 → Unicode 标量值，BMP 外经 char.ConvertFromUtf32 产出代理对）。
+        /// 位数不足 / 非十六进制 / \U 超出标量范围（&gt;0x10FFFF 或落在 D800-DFFF 代理区）时
+        /// 返回 false —— 调用方回落到各自的宽松行为（普通字符串吞反斜杠、插值保留原样），
+        /// 与未知转义一致，不引入新的报错路径。不支持 \x 变长转义（C# 的 \x 歧义大，刻意不做）。
+        /// 与包内 UnityUsePackage/Runtime/ScriptExecutor/Antlr/AntlrAstBuilder.cs 保持同步（开发在
+        /// harness 副本上进行，验证后搬运到包）。
+        /// </summary>
+        private static bool TryDecodeUnicodeEscape(string s, int escIndex, out string value, out int consumed)
+        {
+            value = "";
+            consumed = 0;
+            if (escIndex + 1 >= s.Length) return false;
+
+            char kind = s[escIndex + 1];
+            int digits = kind == 'u' ? 4 : (kind == 'U' ? 8 : -1);
+            if (digits < 0 || escIndex + 2 + digits > s.Length) return false;
+
+            int cp = 0;
+            for (int k = 0; k < digits; k++)
+            {
+                char h = s[escIndex + 2 + k];
+                if (!Uri.IsHexDigit(h)) return false;
+                cp = cp * 16 + Uri.FromHex(h);
+            }
+
+            if (kind == 'u')
+            {
+                value = ((char)cp).ToString();
+            }
+            else
+            {
+                if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return false;
+                value = char.ConvertFromUtf32(cp);
+            }
+            consumed = 2 + digits;
+            return true;
         }
 
         public override object? VisitBooleanLiteral(UcmdParser.BooleanLiteralContext context)
@@ -1518,17 +1570,33 @@ namespace UcmdHarness
             return call;
         }
 
-        /// <summary>Legacy interpolated-string text: only \" is unescaped.</summary>
+        /// <summary>Legacy interpolated-string text: \" unescaped; \uXXXX/\UXXXXXXXX decoded (2026-10); other escapes kept raw.</summary>
         private static string UnescapeInterpText(string text)
         {
             if (!text.Contains('\\')) return text;
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < text.Length; i++)
             {
-                if (text[i] == '\\' && i + 1 < text.Length && text[i + 1] == '"')
+                if (text[i] == '\\' && i + 1 < text.Length)
                 {
-                    sb.Append('"');
-                    i++;
+                    // \uXXXX / \UXXXXXXXX（2026-10，与普通字符串对齐；此前原样残留反斜杠）
+                    if (TryDecodeUnicodeEscape(text, i, out var unicode, out int consumed))
+                    {
+                        sb.Append(unicode);
+                        i += consumed - 1;
+                        continue;
+                    }
+                    // 其余转义维持插值字符串的既有宽松行为：只有 \" 被解开，其他（\n 等）
+                    // 连反斜杠原样保留——与普通字符串的"吞反斜杠"不同，文档已写明
+                    if (text[i + 1] == '"')
+                    {
+                        sb.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        sb.Append(text[i]);
+                    }
                 }
                 else
                 {

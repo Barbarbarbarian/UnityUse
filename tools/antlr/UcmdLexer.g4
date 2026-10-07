@@ -99,7 +99,15 @@ COLON    : ':' ;
 
 // Char literal: 'x', '\n', '\'' — ANTLR-only relaxation (the legacy lexer
 // rejects '''). See RELAXATIONS.md.
-CHAR : '\'' ( '\\' . | ~['\\\r\n] ) '\'' ;
+// 2026-10 unicode batch: '\u00B0' also lexes (\uXXXX, exactly 4 hex digits —
+// invalid hex still falls through to '\\' . and keeps the lenient behavior,
+// e.g. '\u12G4x' fails CHAR just like before). \UXXXXXXXX is deliberately NOT
+// a char alternative: it always yields a surrogate PAIR (two UTF-16 units)
+// which cannot fit a single char — C# rejects it in char literals, so does
+// UCMD (lex error, same as before).
+CHAR : '\'' ( '\\u' HEX_DIGIT HEX_DIGIT HEX_DIGIT HEX_DIGIT | '\\' . | ~['\\\r\n] ) '\'' ;
+
+fragment HEX_DIGIT : [0-9a-fA-F] ;
 
 // Plain string: no raw newlines; tolerant of a missing closing quote
 // (legacy emits a StringLiteral token for unterminated strings).
