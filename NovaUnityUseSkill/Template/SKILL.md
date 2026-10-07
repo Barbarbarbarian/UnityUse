@@ -90,6 +90,9 @@ UnityUse execute_script modify.ucmd --context "Player"
 # Delete script after successful execution
 UnityUse execute_script temp.ucmd --delete-on-success
 
+# Keep the script even on success (explicit opt-out; =1/=0 also accepted)
+UnityUse execute_script temp.ucmd --delete-on-success=false
+
 # Execute with arguments (pass JSON via --args)
 UnityUse execute_script create_game_object.ucmd --args '{"name": "Cube", "position": {"x": 0, "y": 1, "z": 0}}'
 ```
@@ -301,7 +304,7 @@ var propType = PropUtils.GetPropertyType(component, "moveSpeed");  // "Float"
 For one-time operations, use temporary scripts:
 
 1. Write script to `Temp/` directory
-2. Execute with `--delete-on-success`
+2. Execute with `--delete-on-success` (boolean switches also accept `=true`/`=false`/`=1`/`=0` — `=false` keeps the file; any other value is rejected with an error)
 
 ```bash
 # Create temporary script Temp/create_cubes.ucmd

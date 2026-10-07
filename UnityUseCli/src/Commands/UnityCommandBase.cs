@@ -801,7 +801,23 @@ public abstract class UnityCommandBase : Command
 
                 if (eqIdx >= 0)
                 {
-                    flags[flagName] = arg.Substring(eqIdx + 1);
+                    var value = arg.Substring(eqIdx + 1);
+                    if (boolFlags.Contains(flagName))
+                    {
+                        // bool 开关的显式赋值形式（2026-10 修复）：--flag=true|false（大小写不敏感，1/0 亦接受）。
+                        // 此前 =value 原样入表而调用点按"出现即 true"消费，--flag=false 被静默强制为 true；
+                        // 非法值（如 =yes）也一并显式报错，不再静默吞掉
+                        if (!TryNormalizeBoolSwitchValue(value, out var normalized))
+                        {
+                            WriteError($"Invalid value for {flagName}: '{value}' (expected true or false; 1 or 0 also accepted)");
+                            return null;
+                        }
+                        flags[flagName] = normalized;
+                    }
+                    else
+                    {
+                        flags[flagName] = value;
+                    }
                 }
                 else if (boolFlags.Contains(flagName))
                 {
@@ -865,6 +881,40 @@ public abstract class UnityCommandBase : Command
                 return value;
         }
         return null;
+    }
+
+    /// <summary>
+    /// 读取 bool 开关（2026-10 修复配套）：缺失 → false；"true"/"false" → 对应值。
+    /// ParseFlags 已把裸开关记为 "true"、=1/=0 规范化为 "true"/"false"，正常路径不会
+    /// 走到报错分支；防御：值不可解析（如该 flag 未按 bool 开关注册）时 WriteError
+    /// 并返回 false——不再出现"只要出现就为 true"的静默反语义。
+    /// </summary>
+    protected static bool GetBoolFlag(Dictionary<string, string> flags, params string[] names)
+    {
+        var raw = GetFlag(flags, names);
+        if (raw == null) return false;
+        if (TryNormalizeBoolSwitchValue(raw, out var normalized)) return normalized == "true";
+        WriteError($"Invalid value for {names[0]}: '{raw}' (expected true or false; 1 or 0 also accepted)");
+        return false;
+    }
+
+    /// <summary>bool 开关赋值的合法值：true/false（大小写不敏感）与 1/0；统一规范化为小写 "true"/"false"。</summary>
+    private static bool TryNormalizeBoolSwitchValue(string raw, out string normalized)
+    {
+        switch (raw.ToLowerInvariant())
+        {
+            case "true":
+            case "1":
+                normalized = "true";
+                return true;
+            case "false":
+            case "0":
+                normalized = "false";
+                return true;
+            default:
+                normalized = "";
+                return false;
+        }
     }
 
     private static void WriteUnknownOption(string option, HashSet<string> knownFlags)

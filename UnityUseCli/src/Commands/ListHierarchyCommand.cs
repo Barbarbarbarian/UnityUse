@@ -61,8 +61,8 @@ Examples:
         var depth = 1;
         var includeInactive = true;
         var showId = true;  // 默认显示 instance_id（与 MCP 一致），--show-id 保留向后兼容
-        var scriptsOnly = GetFlag(flags, "--scripts-only") != null;
-        var includePrefabInfo = GetFlag(flags, "--include-prefab-info") != null;
+        var scriptsOnly = GetBoolFlag(flags, "--scripts-only");
+        var includePrefabInfo = GetBoolFlag(flags, "--include-prefab-info");
         string? assetPath = null;
 
         var idStr = GetFlag(flags, "--id", "--instance_id");

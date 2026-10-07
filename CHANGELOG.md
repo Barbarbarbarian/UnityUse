@@ -220,6 +220,20 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 
 ### Fixed
 
+**CLI — boolean switches honor explicit `=false` (were silently forced to true)**
+
+- `ParseFlags` now accepts explicit assignment for boolean switches
+  (`--flag=true|--flag=false`, case-insensitive; `1`/`0` also accepted) and rejects
+  unrecognized values (e.g. `=yes`) with an error listing the valid forms instead of
+  silently treating any occurrence as true. Bare `--flag` still means true and still
+  consumes no separate value argument. All boolean switch consumers switched from the
+  "flag present → true" pattern to explicit value parsing (`GetBoolFlag`):
+  `execute_script --delete-on-success`, `get_object --children/--include-prefab-info/
+  --include-prefab-overrides`, `list_hierarchy --scripts-only/--include-prefab-info`,
+  `find_objects -r/--regex/--use_regex`. Previously `--delete-on-success=false` still
+  deleted the script and `--regex=false` still ran the query as a regex — silently the
+  opposite of the user's intent. Usage text updated
+
 **Unity package — Newtonsoft JSON UPM dependency 3.0.0 → 3.2.2**
 
 - `com.unity.nuget.newtonsoft-json` pinned at 3.0.0 failed to compile in

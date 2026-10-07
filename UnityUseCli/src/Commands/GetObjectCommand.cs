@@ -57,9 +57,9 @@ Examples:
         string? path = positionals.Count > 0 ? positionals[0] : null;
         int? instanceId = null;
         string? assetPath = null;
-        var includePrefabInfo = GetFlag(flags, "--include-prefab-info") != null;
-        var includePrefabOverrides = GetFlag(flags, "--include-prefab-overrides") != null;
-        var includeChildren = GetFlag(flags, "--children") != null;
+        var includePrefabInfo = GetBoolFlag(flags, "--include-prefab-info");
+        var includePrefabOverrides = GetBoolFlag(flags, "--include-prefab-overrides");
+        var includeChildren = GetBoolFlag(flags, "--children");
         // --include-prefab-overrides 隐含 --include-prefab-info
         if (includePrefabOverrides) includePrefabInfo = true;
 

@@ -63,7 +63,7 @@ Examples:
         if (flags == null) return;
 
         string? query = positionals.Count > 0 ? positionals[0] : null;
-        var useRegex = GetFlag(flags, "-r", "--regex", "--use_regex") != null;
+        var useRegex = GetBoolFlag(flags, "-r", "--regex", "--use_regex");
         var type = GetFlag(flags, "-t", "--type");
         var path = GetFlag(flags, "-p", "--path");
         int? instanceId = null;

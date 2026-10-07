@@ -46,10 +46,11 @@ Examples:
     {
         if (args.Length == 0)
         {
-            Console.WriteLine("Usage: execute_script <script_path> [--context <path>] [--args <json> | --args-file <path>] [--delete-on-success]");
+            Console.WriteLine("Usage: execute_script <script_path> [--context <path>] [--args <json> | --args-file <path>] [--delete-on-success[=true|false]]");
             Console.WriteLine("Example: execute_script test.ucmd");
             Console.WriteLine("         execute_script addon.ucmd --args '{\"name\":\"Test\"}'");
             Console.WriteLine("         execute_script addon.ucmd --args-file args.json");
+            Console.WriteLine("         execute_script temp.ucmd --delete-on-success=false  (keep the script file)");
             return;
         }
 
@@ -77,7 +78,7 @@ Examples:
         string? contextPath = GetFlag(flags, "--context", "--context_object_path");
         string? argsFile = GetFlag(flags, "--args-file", "--args_file");
         string? argsJson = GetFlag(flags, "--args");
-        bool deleteOnSuccess = GetFlag(flags, "--delete-on-success", "--delete_on_success") != null;
+        bool deleteOnSuccess = GetBoolFlag(flags, "--delete-on-success", "--delete_on_success");
 
         // --args-file 优先于 --args：从文件读取 JSON，彻底绕开 Windows 命令行对反斜杠+引号的转义消费
         if (!string.IsNullOrEmpty(argsFile))
