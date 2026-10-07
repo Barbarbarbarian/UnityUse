@@ -12,6 +12,13 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- occluded / raycast-unreachable targets under the dispatch backend (shortcut semantics,
+  kept by design) now carry an explicit divergence advisory: the validator warning and
+  the failures[] entry state that a real user's input would NOT reach the target and
+  manual behavior may differ, and the completion marker appends `warnings=N` whenever
+  tolerated warnings exist — marker-only pollers no longer miss them. Physical fidelity
+  remains opt-in via `!` or the injected backend; hidden (inactive) targets still fail
+  outright on both backends
 - execute_script's "outside the Unity project directory" rejection now names the
   connected project and its root (plus the re-pair remedy). With multiple editors open,
   agents previously had no way to tell a cross-project mixup (script in project A,

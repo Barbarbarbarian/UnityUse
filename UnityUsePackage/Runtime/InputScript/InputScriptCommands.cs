@@ -136,7 +136,8 @@ namespace UnityUse.InputScript
             var pathForBookkeeping = resolvedPath ?? scriptPath;
             options.OnFinished = snap =>
             {
-                Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} line={snap.current_line}/{snap.total_lines}");
+                Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} line={snap.current_line}/{snap.total_lines}"
+                    + (snap.failures.Count > 0 ? $" warnings={snap.failures.Count} (get_input_status failures[] for details)" : ""));
                 // 失败详情进 Console（marker 只有行号）：面板/人工工作流看日志就能拿到原因与补救
                 if (snap.status != "completed" && snap.error != null)
                     Debug.LogWarning($"[UIS] failed L{snap.error.line} ({snap.error.verb}): {snap.error.message}" +
@@ -218,7 +219,8 @@ namespace UnityUse.InputScript
             var options = new UisRunOptions { TimeoutSec = 30 };
             options.OnFinished = snap =>
             {
-                Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} (click_ui --real)");
+                Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} (click_ui --real)"
+                    + (snap.failures.Count > 0 ? $" warnings={snap.failures.Count}" : ""));
                 if (snap.status != "completed" && snap.error != null)
                     Debug.LogWarning($"[UIS] failed L{snap.error.line} ({snap.error.verb}): {snap.error.message}" +
                                      (snap.error.remedy != null ? $" — {snap.error.remedy}" : ""));

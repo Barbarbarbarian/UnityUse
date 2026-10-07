@@ -53,7 +53,8 @@ namespace UnityUse.InputScript
                 es = Object.FindObjectsOfType<EventSystem>().Length > 0 ? Object.FindObjectsOfType<EventSystem>()[0] : null;
             if (es == null || !Application.isPlaying)
                 return Result.Pass(go, pos,
-                    es == null ? "raycast skipped: no EventSystem in scene" : "raycast skipped: edit mode",
+                    (es == null ? "raycast skipped: no EventSystem in scene" : "raycast skipped: edit mode") +
+                    " — occlusion unverifiable here; manual play-mode behavior may differ",
                     null);
 
             var hits = new List<RaycastResult>();
@@ -62,18 +63,23 @@ namespace UnityUse.InputScript
 
             if (hits.Count == 0)
                 return Result.Pass(go, pos,
-                    $"raycast at ({pos.x:F0},{pos.y:F0}) hit nothing — target may be off-screen or its Canvas lacks a GraphicRaycaster",
+                    $"raycast at ({pos.x:F0},{pos.y:F0}) hit nothing — target may be off-screen, hidden, " +
+                    "or its Canvas lacks a GraphicRaycaster; a real user could NOT click it " +
+                    "(manual behavior may differ from this scripted result)",
                     null);
 
             if (!HitChainContainsTarget(hits, go))
                 return Result.Pass(go, pos,
                     $"raycast at ({pos.x:F0},{pos.y:F0}) did not hit target (top: {topName}); " +
-                    "target may be off-screen, inactive, or covered",
+                    "target may be off-screen, inactive, or covered — a real user's input would NOT " +
+                    "reach it (manual behavior may differ from this scripted result)",
                     topName);
 
             if (!TopChainContainsTarget(hits[0].gameObject, go))
                 return Result.Pass(go, pos,
-                    $"target occluded (raycast top: {topName}) — a real click would land on '{topName}'",
+                    $"target occluded (raycast top: {topName}) — a real user's click would land on " +
+                    $"'{topName}', not this target (manual behavior may differ from this scripted result; " +
+                    "use '!' to require a clean hit)",
                     topName);
 
             return Result.Pass(go, pos, null, topName);
