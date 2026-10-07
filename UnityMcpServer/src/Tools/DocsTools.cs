@@ -1126,7 +1126,7 @@ execute_script 层另有约束：`args` 键必须由脚本 `@param` 声明（防
 
 ### 执行限制
 - 循环迭代上限：默认 10000 次（`for`/`foreach`/`while` 共享累计，超出报 `Loop iteration limit exceeded`）
-- 对象创建上限：100 个
+- 对象创建上限：512 个/脚本（超出报错，信息含当前上限与两条出路：请求用户在 Control Panel 提额，或分批执行）
 - 函数调用深度：50 层
 - 执行超时：5000 ms
 

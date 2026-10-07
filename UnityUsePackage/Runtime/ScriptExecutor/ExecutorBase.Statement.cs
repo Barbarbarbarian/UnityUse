@@ -51,8 +51,11 @@ namespace UnityUse.ScriptExecutor
                 var type = ReflectionHelper.ResolveType(stmt.TypeName, _context.Usings);
                 if (type == null)
                 {
+                    // 裸短名对应已加载类型却解析失败时给出诊断（歧义候选/预定义程序集说明），
+                    // 与标识符路径一致（2026-10 asmdef 互操作批次）
+                    var typeHint = ReflectionHelper.BuildShortNameResolutionHint(stmt.TypeName);
                     throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                        $"Type not found: {stmt.TypeName}");
+                        typeHint ?? $"Type not found: {stmt.TypeName}");
                 }
                 _context.DeclareVariable(stmt.Name, value, type);
             }

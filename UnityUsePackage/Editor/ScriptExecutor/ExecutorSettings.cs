@@ -23,7 +23,8 @@ namespace UnityUse.ScriptExecutor
 
         public const int DefaultTimeoutMs = 5000;
         public const int DefaultMaxLoopCount = 10000;
-        public const int DefaultMaxObjectCreateCount = 100;
+        // 与 Runtime 侧 ExecutionContext.MaxObjectCreateCount 字面量保持同步（Control Panel 的 EditorPrefs 默认值）
+        public const int DefaultMaxObjectCreateCount = 512;
         public const int DefaultSlowStatementThresholdMs = 100;
 
         #endregion

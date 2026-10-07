@@ -96,11 +96,13 @@ namespace UnityUse.ScriptExecutor
                 return new TypeReference(type);
             }
 
-            // 4. 无法解析，抛出异常
+            // 4. 无法解析，抛出异常；若标识符其实是某个已加载类型的裸短名（歧义/预定义程序集/
+            // 命名空间内），给出针对性的类型解析诊断而不是笼统的未声明变量（2026-10 asmdef 互操作批次）
+            var typeHint = ReflectionHelper.BuildShortNameResolutionHint(name);
             throw new ScriptRuntimeException(
                 ident.Line,
                 ident.Column,
-                $"Use of undeclared variable: '{name}'"
+                typeHint ?? $"Use of undeclared variable: '{name}'"
             );
         }
 
@@ -1139,10 +1141,13 @@ namespace UnityUse.ScriptExecutor
                         return new TypeReference(typeFromFullPath);
                     }
 
-                    // 无法解析为类型，抛出更准确的错误
+                    // 无法解析为类型，抛出更准确的错误；裸短名对应已加载类型时
+                    // 给出针对性诊断（歧义候选/预定义程序集，2026-10 asmdef 互操作批次）
+                    var firstIdentifier = GetMemberAccessFirstIdentifier(memberAccess);
                     throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
-                        $"Cannot resolve '{GetMemberAccessFirstIdentifier(memberAccess)}' - it is neither a variable, type, nor known namespace. " +
-                        $"Try using the fully qualified name (e.g. 'Namespace.ClassName') or add a 'using' directive.");
+                        ReflectionHelper.BuildShortNameResolutionHint(firstIdentifier)
+                        ?? $"Cannot resolve '{firstIdentifier}' - it is neither a variable, type, nor known namespace. " +
+                           $"Try using the fully qualified name (e.g. 'Namespace.ClassName') or add a 'using' directive.");
                 }
 
                 throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
@@ -1357,8 +1362,12 @@ namespace UnityUse.ScriptExecutor
         {
             if (_context.CheckObjectCreateLimit())
             {
+                // 本工具的用户是"人类派活的 agent"：报错必须带上限值，并给出两条出路——
+                // 请求人类调高 Control Panel 设置，或分批执行
                 throw new ScriptRuntimeException(newObj.Line, newObj.Column,
-                    "Object creation limit exceeded");
+                    $"Object creation limit exceeded (max {_context.MaxObjectCreateCount} per script). " +
+                    "To proceed: ask the user to raise the limit in Tools > NovaUnityUse > Control Panel (脚本执行限制), " +
+                    "or split the work into multiple smaller scripts / execute_script batches.");
             }
 
             var args = new object[newObj.Arguments.Count];

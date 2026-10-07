@@ -260,7 +260,10 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 最大对象创建数
         /// </summary>
-        public int MaxObjectCreateCount { get; set; } = 100;
+        // 512：城堡/关卡搭建类真实工作流（README 使用案例）的对象量级，100 会误伤；
+        // 护栏性质不变（失控防线仍是超时 + MaxLoopCount，此处为第三层纵深）。
+        // 注意与 Editor 侧 ExecutorSettings.DefaultMaxObjectCreateCount 保持同步（跨编译域无法合一）。
+        public int MaxObjectCreateCount { get; set; } = 512;
 
         /// <summary>
         /// 慢语句警告阈值（毫秒），0 表示禁用

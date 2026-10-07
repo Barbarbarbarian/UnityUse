@@ -322,7 +322,8 @@ namespace UnityUse.ScriptExecutor
 
             // 泛型构造名（如 List<Foo>）物理上不存在对应类型，FindTypeInAssemblies 必然失败——
             // 逐个拆出顶层泛型实参做诊断（2026-09）：定位"哪个实参解析不了、它在哪个命名空间"，
-            // 给出可照抄的 using / 全限定名建议（P4 场景：as Stack<IUndoableCommand> 缺 using）
+            // 给出可照抄的 using / 全限定名建议（P4 场景：as Stack<IUndoableCommand> 缺 using）。
+            // 2026-10 asmdef 互操作批次：改用后缀候选全集——短名歧义时 first-match 单一答案会误导
             if (typeName.Contains("<"))
             {
                 var sb = new System.Text.StringBuilder();
@@ -333,7 +334,20 @@ namespace UnityUse.ScriptExecutor
                     var trimmed = arg.Trim();
                     if (trimmed.Length == 0 || trimmed.Contains("<")) continue; // 嵌套泛型实参整体交给下方 tip
 
-                    var argType = DiagnosticFunctions.FindTypeInAssemblies(trimmed);
+                    var candidates = ReflectionHelper.FindTypesByShortName(trimmed);
+                    if (candidates.Count > 1)
+                    {
+                        sb.Append($"\n  Type argument '{trimmed}' is ambiguous: {candidates.Count} loaded types share this short name:");
+                        foreach (var candidate in candidates)
+                        {
+                            sb.Append($"\n    - {candidate.FullName} ({ReflectionHelper.AssemblyNameOf(candidate)})");
+                        }
+                        sb.Append($"\n  Fix: use the fully qualified name in '{typeName.Replace(trimmed, candidates[0].FullName)}' (pick the intended one).");
+                        diagnosed = true;
+                        continue;
+                    }
+
+                    var argType = candidates.Count == 1 ? candidates[0] : DiagnosticFunctions.FindTypeInAssemblies(trimmed);
                     if (argType == null || argType.FullName == null || !argType.FullName.Contains(".")) continue;
 
                     sb.Append($"\n  Type argument '{trimmed}' exists as '{argType.FullName}' but cannot be resolved by short name.");
@@ -361,6 +375,14 @@ namespace UnityUse.ScriptExecutor
 
             if (actualType.FullName != null && actualType.FullName.Contains("."))
             {
+                // 共享诊断（2026-10 asmdef 互操作批次）：短名歧义列出全部候选（FindTypeInAssemblies 只回
+                // first-match，歧义时单一答案会误导）；类型在 Assembly-CSharp 系时升级为 asmdef 限制说明
+                var hint = ReflectionHelper.BuildShortNameResolutionHint(typeName);
+                if (hint != null)
+                {
+                    return $"{methodName}: {hint}";
+                }
+
                 return $"{methodName}: type '{typeName}' exists as '{actualType.FullName}' but cannot be resolved by short name.\n" +
                        $"  Reason: the type is in a namespace; sandbox requires the fully qualified name or a using directive.\n" +
                        $"  Fix: use '{actualType.FullName}' directly, or add 'using {GetNamespace(actualType)}' at the top of your script.";

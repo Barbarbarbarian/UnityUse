@@ -22,6 +22,38 @@ it became a derived field), not official release dates.
 
 ### Added
 
+**asmdef bad-reference detection — three layers of explicit diagnostics for the silently-dropped-reference failure mode**
+
+Unity asmdefs cannot reference predefined assemblies (Assembly-CSharp/-Editor/...); the
+reference is silently dropped and the failure only surfaces later as orphaned CS0246
+errors that wedge the compile chain (scripts fail, the domain never reloads). Real-world
+incident: a 2400-line agent-generated project got stuck exactly there. Three detection
+points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix steps):
+
+- layer 1 (import time): `.asmdef` assets with references to predefined assemblies, or
+  name/GUID references that resolve to nothing, are flagged by an `AssetPostprocessor`
+  the moment they are imported, spelling out the coming CS0246
+- layer 2 (compile time): when an asmdef assembly fails with CS0246 for a type that
+  existed in the last successful compilation (snapshot of {assembly → type names}
+  persisted to `Library/UnityUse/lastGoodTypes.json` after every green reload), the
+  error is attributed — which assembly previously held the type, which asmdef now fails,
+  likely cause, and the fix. Types not in the snapshot (real typos / new types) stay
+  silent; a missing snapshot degrades silently. Deduplicated per compilation cycle, and
+  attribution text deliberately avoids the literal "error CS" so the headless test gate
+  is not tripped
+- layer 3 (runtime): UCMD short-name type resolution now has a unique-suffix fallback —
+  a bare short name resolves when exactly one loaded type's full name ends with it;
+  ambiguous short names refuse to resolve and the script error lists ALL candidates
+  with assemblies. Type-resolution failures now explain the predefined-assembly
+  limitation ("type 'X' exists in predefined assembly 'Assembly-CSharp'. UCMD scripts
+  can access it via fully-qualified name, but your asmdef-defined code cannot
+  reference predefined assemblies... Fix: give that code its own asmdef...") across the
+  identifier / `new` / `as` / `is` / cast / `default` / variable-declaration /
+  GetComponent-family error paths. This is a behavior change: scripts using unambiguous
+  bare short names of namespaced types now succeed where they previously failed
+- SKILL.md gains a "Project C# Interop (asmdef Pitfalls)" section documenting
+  fully-qualified vs short-name access and the failure mode
+
 **UIS module-engagement detection — silent synthetic-input no-ops now fail explicitly**
 
 - the injected backend verifies before click/drag/type-focus presses and target-form scroll
@@ -178,6 +210,13 @@ it became a derived field), not official release dates.
   loop, the connect probe, and the auto-scan, so confirming a LOCAL paired pipe
   skips `Discover` entirely (measured: `list_hierarchy` ~2.1s → ~0.115s
   steady-state). Public `scan`/`pair` (which need remote discovery) unchanged
+- object-creation limit default raised 100 → 512 (per script): scene-building
+  workloads (the README usage cases' castle prompt) blew through 100 and forced
+  awkward workarounds; the runaway-guard role is unchanged (timeout + loop caps
+  are the primary fences, object count stays the third layer). The rejection
+  message now carries the limit and the two remediations — ask the user to
+  raise it in Control Panel, or split the work into batches — instead of a
+  bare "Object creation limit exceeded"
 
 ### Fixed
 

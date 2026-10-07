@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace UnityUse.ScriptExecutor
 {
@@ -16,6 +17,15 @@ namespace UnityUse.ScriptExecutor
         /// 5. 非核心短名称 → 返回 null（需要使用 using 或完全限定名）
         /// </summary>
         public static Type ResolveType(string typeName)
+        {
+            return ResolveType(typeName, allowSuffixFallback: true);
+        }
+
+        /// <summary>
+        /// 带"唯一后缀兜底"开关的核心实现。usings 版本（ResolveType(string, List&lt;string&gt;)）解析裸短名时
+        /// 先用 false 走完 using 组合，再自己做兜底——保证 using 指令的优先级高于全局后缀命中。
+        /// </summary>
+        private static Type ResolveType(string typeName, bool allowSuffixFallback)
         {
             if (string.IsNullOrEmpty(typeName)) return null;
 
@@ -91,6 +101,16 @@ namespace UnityUse.ScriptExecutor
             {
                 _resolvedTypeCache[typeName] = globalType;
                 return globalType;
+            }
+
+            // 唯一后缀兜底（2026-10 asmdef 互操作批次）：裸短名在全名缓存中恰有一个
+            // FullName 以 ".短名"/"+短名" 结尾的类型时直接解析——LLM 常写裸短名，
+            // 此前必须 using 或完全限定名。多个命中（命名空间歧义）不解析，
+            // 由错误路径列出全部候选（BuildShortNameResolutionHint）
+            if (allowSuffixFallback && TryResolveShortNameByUniqueSuffix(typeName, out var suffixType))
+            {
+                _resolvedTypeCache[typeName] = suffixType;
+                return suffixType;
             }
 
             // 非核心短名称：返回 null（需要使用 using 或完全限定名）
@@ -306,8 +326,8 @@ namespace UnityUse.ScriptExecutor
                 return arrayType;
             }
 
-            // 先尝试不带 using 的解析
-            var type = ResolveType(typeName);
+            // 先尝试不带 using 的解析（短名暂不走唯一后缀兜底——using 组合的优先级必须更高）
+            var type = ResolveType(typeName, allowSuffixFallback: false);
             if (type != null) return type;
 
             // 泛型类型：把 using 传入基名与实参一起解析。
@@ -363,6 +383,13 @@ namespace UnityUse.ScriptExecutor
                         return type;
                     }
                 }
+            }
+
+            // using 组合全部失败后，最后做唯一后缀兜底（与无 using 版本的收尾一致）
+            if (TryResolveShortNameByUniqueSuffix(typeName, out var suffixType))
+            {
+                _resolvedTypeCache[typeName] = suffixType;
+                return suffixType;
             }
 
             return null;
@@ -464,6 +491,202 @@ namespace UnityUse.ScriptExecutor
                 "TmpUtils" => ResolveType("UnityUse.Runtime.TmpUtils"),
                 _ => null
             };
+        }
+
+        // ==================== 短名唯一后缀兜底与失败路径诊断（2026-10 asmdef 互操作批次） ====================
+        //
+        // 背景：asmdef 不能引用预定义程序集（Assembly-CSharp 系），Unity 会静默丢弃该引用，
+        // 随后产生孤立的 CS0246。三层检测的运行时侧：短名解析更宽容（唯一后缀命中即解析），
+        // 失败路径的报错升级（歧义候选全列 + 预定义程序集场景给出 asmdef 修复步骤）。
+
+        /// <summary>
+        /// 唯一后缀兜底：裸短名在全名缓存中恰有一个 FullName 以 ".短名"/"+短名" 结尾的类型时解析之。
+        /// 多个命中（命名空间歧义）不解析——交给错误路径列出全部候选，避免静默选错。
+        /// 含负缓存（扫描过且无唯一命中的短名），失败路径不会反复线性扫描十万级缓存。
+        /// </summary>
+        private static bool TryResolveShortNameByUniqueSuffix(string shortName, out Type type)
+        {
+            type = null;
+            if (string.IsNullOrEmpty(shortName) ||
+                shortName.IndexOf('.') >= 0 || shortName.IndexOf('<') >= 0)
+            {
+                return false;
+            }
+            if (_suffixNoUniqueMatchCache.Contains(shortName))
+            {
+                return false;
+            }
+
+            var dotSuffix = "." + shortName;
+            var plusSuffix = "+" + shortName; // 嵌套类型（NS.Parent+Child）的边界
+            foreach (var kv in _fullNameCache)
+            {
+                if (!kv.Key.EndsWith(dotSuffix, StringComparison.Ordinal) &&
+                    !kv.Key.EndsWith(plusSuffix, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+                if (type != null)
+                {
+                    // 第二个命中 → 歧义，不解析
+                    _suffixNoUniqueMatchCache.Add(shortName);
+                    return false;
+                }
+                type = kv.Value;
+            }
+
+            if (type == null)
+            {
+                _suffixNoUniqueMatchCache.Add(shortName);
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// 诊断用：全名缓存中所有 FullName 以 ".短名"/"+短名" 结尾的类型（歧义候选全集）。
+        /// 仅在解析失败路径调用（报错文案构建），无缓存。
+        /// </summary>
+        internal static IReadOnlyList<Type> FindTypesByShortName(string shortName)
+        {
+            var result = new List<Type>();
+            if (string.IsNullOrEmpty(shortName) ||
+                shortName.IndexOf('.') >= 0 || shortName.IndexOf('<') >= 0)
+            {
+                return result;
+            }
+
+            var dotSuffix = "." + shortName;
+            var plusSuffix = "+" + shortName;
+            foreach (var kv in _fullNameCache)
+            {
+                if (kv.Key.EndsWith(dotSuffix, StringComparison.Ordinal) ||
+                    kv.Key.EndsWith(plusSuffix, StringComparison.Ordinal))
+                {
+                    result.Add(kv.Value);
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 是否为 Unity 预定义程序集（Assembly-CSharp 系）。
+        /// asmdef 不能引用它们（引用被 Unity 静默丢弃），这是孤立 CS0246 的常见根源。
+        /// </summary>
+        internal static bool IsPredefinedScriptAssemblyName(string assemblyName)
+        {
+            return string.Equals(assemblyName, "Assembly-CSharp", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(assemblyName, "Assembly-CSharp-Editor", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(assemblyName, "Assembly-CSharp-firstpass", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(assemblyName, "Assembly-CSharp-firstpass-editor", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>类型是否位于 Unity 预定义程序集（Assembly-CSharp 系）。</summary>
+        internal static bool IsPredefinedScriptAssembly(Type type)
+        {
+            if (type == null) return false;
+            try
+            {
+                return IsPredefinedScriptAssemblyName(type.Assembly.GetName().Name);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>取类型的程序集简单名（失败返回 "?"）。</summary>
+        internal static string AssemblyNameOf(Type type)
+        {
+            try
+            {
+                return type.Assembly.GetName().Name;
+            }
+            catch
+            {
+                return "?";
+            }
+        }
+
+        /// <summary>
+        /// "类型存在于预定义程序集"场景的共享说明（2026-10 asmdef 互操作批次）：
+        /// UCMD 脚本层不受影响（可用全限定名访问），但用户 asmdef 代码无法引用预定义程序集——
+        /// 这正是孤立 CS0246 的来源。文案遵循 现象 → 原因 → 修复步骤 风格。
+        /// </summary>
+        internal static string BuildPredefinedAssemblyNote(string typeName, string fullName, string assemblyName)
+        {
+            var asClause = !string.IsNullOrEmpty(fullName) && fullName != typeName ? $" (as '{fullName}')" : "";
+            return
+                $"  Note: type '{typeName}' exists in predefined assembly '{assemblyName}'{asClause}.\n" +
+                $"  UCMD scripts can access it via the fully qualified name, but your asmdef-defined C# code cannot reference\n" +
+                $"  predefined assemblies (Unity limitation: the reference is silently dropped, which later surfaces as CS0246 'type not found').\n" +
+                $"  Fix: give that code its own asmdef and reference it, or keep the invoking logic in UCMD.";
+        }
+
+        /// <summary>
+        /// ResolveType 失败路径的共享诊断：裸短名对应已加载类型却解析失败时
+        /// （短名歧义 / 类型在预定义程序集 / 类型在命名空间内），返回带修复步骤的诊断文本；
+        /// 无有效信息返回 null，调用方保留原有报错。
+        /// UnityMethodInvoker.BuildTypeNotFoundErrorMessage 与标识符解析失败路径共用。
+        /// </summary>
+        internal static string BuildShortNameResolutionHint(string shortName)
+        {
+            if (string.IsNullOrEmpty(shortName) ||
+                shortName.IndexOf('.') >= 0 || shortName.IndexOf('<') >= 0)
+            {
+                return null;
+            }
+
+            var candidates = FindTypesByShortName(shortName);
+
+            // 短名歧义：列出全部候选。FindTypeInAssemblies 只返回 first-match，
+            // 歧义时把单一答案写进报错会误导
+            if (candidates.Count > 1)
+            {
+                var sb = new System.Text.StringBuilder();
+                sb.Append($"short name '{shortName}' is ambiguous: {candidates.Count} loaded types share it:");
+                var shown = 0;
+                foreach (var candidate in candidates)
+                {
+                    if (shown++ >= 5)
+                    {
+                        sb.Append($"\n  ... and {candidates.Count - 5} more");
+                        break;
+                    }
+                    sb.Append($"\n  - {candidate.FullName} ({AssemblyNameOf(candidate)})");
+                }
+                sb.Append("\n  Fix: use the fully qualified name of the intended type.");
+
+                var predefined = candidates.FirstOrDefault(IsPredefinedScriptAssembly);
+                if (predefined != null)
+                {
+                    sb.Append('\n').Append(
+                        BuildPredefinedAssemblyNote(shortName, predefined.FullName, AssemblyNameOf(predefined)));
+                }
+                return sb.ToString();
+            }
+
+            // 唯一或零候选：用 FindTypeInAssemblies 兜底探测（覆盖全名缓存构建之后才加载的程序集）
+            var type = candidates.Count == 1 ? candidates[0] : DiagnosticFunctions.FindTypeInAssemblies(shortName);
+            if (type == null)
+            {
+                return null; // 真正不存在的类型名——不制造噪音
+            }
+
+            if (IsPredefinedScriptAssembly(type))
+            {
+                return BuildPredefinedAssemblyNote(shortName, type.FullName, AssemblyNameOf(type));
+            }
+
+            if (type.FullName != null && type.FullName.Contains("."))
+            {
+                var lastDot = type.FullName.LastIndexOf('.');
+                var ns = lastDot >= 0 ? type.FullName.Substring(0, lastDot) : "(global)";
+                return $"type '{shortName}' exists as '{type.FullName}' but cannot be resolved by short name.\n" +
+                       $"  Fix: use '{type.FullName}' directly, or add 'using {ns}' at the top of your script.";
+            }
+
+            return null;
         }
     }
 }

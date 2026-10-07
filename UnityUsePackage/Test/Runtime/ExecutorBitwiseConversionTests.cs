@@ -169,22 +169,31 @@ return o != null;
 		}
 
 		[Test]
-		public void Executor_As_GenericType_MissingUsing_DiagnosesNamespace() {
-			// 缺 using 的正确拒绝，但报错必须指出实参所在命名空间和可照抄的 using 建议。
-			// 用 UnityEditor.SceneManagement.EditorSceneManager：宿主 UnityEditor.CoreModule 是
-			// 编辑器必加载模块，FindTypeInAssemblies 必定扫得到（测试程序集的类型在 headless
-			// 批处理域中可能因 GetTypes 失败被跳过，不稳定；PackageManagerClient 实测其程序集
-			// 在 headless 域未加载，也不行）；且它在子命名空间——UnityEditor 已是编辑器默认
-			// 导入，直接命名空间（如 UnityEditor.AssetDatabase）的短名如今解析得到，测不出缺 using
+		public void Executor_As_GenericType_UniqueShortSuffix_Resolves() {
+			// 2026-10 唯一后缀兜底：缺 using 的裸短名，只要全局唯一即可解析（此前必须 using/全名）。
+			// 探针在 Dummies 测试程序集内——batch 域里 UnityEditor 模块的加载集不保证
+			// （EditorBuildSettingsScene 实测其模块未加载，解析不了），引擎/编辑器类型做探针不稳定
+			var result = _testHelper.ExecuteScript(@"
+var l = new System.Collections.Generic.List<UnityUse.Test.Dummies.SuffixOk.UniqueShortProbe>();
+var o = l as System.Collections.Generic.List<UniqueShortProbe>;
+return o != null;
+");
+			Assert.IsTrue((bool)result);
+		}
+
+		[Test]
+		public void Executor_As_GenericType_AmbiguousShortName_ListsCandidates() {
+			// 同名歧义必须拒绝解析，且报错列出全部候选（AmbGenericTwin 在两个 Dummies 命名空间各有一个；
+			// FindTypeInAssemblies 的 first-match 单一答案在歧义时会误导）
 			var ex = Assert.Throws<ScriptRuntimeException>(
 				() => _testHelper.ExecuteScript(@"
 var l = new System.Collections.Generic.List<int>();
-var o = l as List<EditorSceneManager>;
+var o = l as System.Collections.Generic.List<AmbGenericTwin>;
 return o != null;
 "));
-			StringAssert.Contains("EditorSceneManager", ex.Message);
-			StringAssert.Contains("UnityEditor.SceneManagement.EditorSceneManager", ex.Message);
-			StringAssert.Contains("using UnityEditor.SceneManagement", ex.Message);
+			StringAssert.Contains("ambiguous", ex.Message);
+			StringAssert.Contains("UnityUse.Test.Dummies.SuffixAmbA.AmbGenericTwin", ex.Message);
+			StringAssert.Contains("UnityUse.Test.Dummies.SuffixAmbB.AmbGenericTwin", ex.Message);
 		}
 
 		#endregion

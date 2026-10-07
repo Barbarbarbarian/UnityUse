@@ -369,6 +369,29 @@ UnityUse get_logs --since="<timestamp>" --level=error
 
 > Do **not** rely on `AssetDatabase.Refresh()` inside UCMD scripts — folder-level imports may skip new files, and editor focus states can defer processing. `refresh_assets` is dispatched through the editor main-loop update, works in background, and forces script compilation explicitly.
 
+## Project C# Interop (asmdef Pitfalls)
+
+How UCMD scripts interact with the project's own compiled C# code:
+
+**Accessing project types from UCMD**
+
+- Prefer the **fully qualified name** (`Namespace.ClassName`) or a `using Namespace;` directive at the top of the script.
+- Bare **short names work when unambiguous**: if exactly one loaded type's full name ends with `.ShortName`, it resolves automatically. If multiple loaded types share the short name, the error lists **all candidates** with their assemblies — pick one and use its fully qualified name.
+- `findType("Name")` returns the fully qualified name; `canResolveType("Name")` checks resolvability.
+
+**asmdef cannot reference Assembly-CSharp (Unity limitation)**
+
+An `.asmdef`'s `references` **cannot** include predefined assemblies (`Assembly-CSharp`, `Assembly-CSharp-Editor`, `...-firstpass`...). Unity **silently drops** such references — no import error, no warning. The failure only surfaces later as orphaned `CS0246` ("type not found") errors in the asmdef assembly, even though the type visibly exists in the project. This can wedge the compile chain: scripts fail, the domain never reloads, and every subsequent change appears to have no effect.
+
+- **Symptom**: CS0246 for a type that exists in the project + compile errors persist + `refresh_assets` never produces a domain reload.
+- **Fix**: give the target code its own `.asmdef` and reference *that* from the consuming asmdef, or keep the invoking logic in UCMD scripts (UCMD can access `Assembly-CSharp` types directly via fully qualified names).
+
+**The `[UnityUse][asmdef]` log tag** — this package detects the above at three points and logs with this tag:
+
+1. **On .asmdef import**: references to predefined assemblies (or names/GUIDs that resolve to nothing) are reported immediately, with the CS0246 consequence spelled out.
+2. **On compilation failure**: when an asmdef assembly fails with CS0246 for a type that existed in the last successful compilation (snapshot in `Library/UnityUse/lastGoodTypes.json`), the error is attributed: which assembly previously held the type + which asmdef now fails + likely cause + fix steps. A CS0246 for a type *not* in the snapshot is a genuine typo/new type and is left alone (no noise).
+3. **In UCMD script errors**: when a type exists in a predefined assembly or a short name is ambiguous, the script error explains the asmdef limitation and the fix instead of a bare "type not found".
+
 ## Async Commands & Domain Reloads
 
 Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + timestamp + marker** contract: they return immediately with a timestamp; completion is reported as a marker log line. Poll with `get_logs --since "<timestamp>" --filter "<marker>"`.

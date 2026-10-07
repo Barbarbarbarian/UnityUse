@@ -337,6 +337,7 @@ var obj = new UnityEngine.GameObject("Test");
 1. 优先匹配 `using` 导入的命名空间中的类型
 2. 其次匹配常用命名空间（`UnityEngine`, `UnityEngine.UI`, `TMPro` 等）
 3. 支持完全限定名（如 `UnityEngine.SceneManagement.SceneManager`）
+4. 唯一后缀兜底（2026-10）：裸短名若在全部已加载类型中恰有一个全名以 `.短名`/`+短名` 结尾，直接解析为该类型；多于一个命中（命名空间歧义）则拒绝解析，报错列出全部候选及所在程序集。另见 SKILL.md「项目 C# 互操作」一节（asmdef 不能引用 Assembly-CSharp 的陷阱与 `[UnityUse][asmdef]` 诊断标记）
 
 ### 成员访问
 
@@ -838,7 +839,7 @@ log(DebugUtils.Dump(light));                     // 便捷转储（递归+循环
 |--------|--------|------|
 | 超时时间 | 5000ms | 脚本执行的最大时间 |
 | 最大循环次数 | 10000 | `for`/`foreach`/`while` 共享累计，超过抛 `Loop iteration limit exceeded` |
-| 最大对象创建数 | 100 | 防止创建过多对象 |
+| 最大对象创建数 | 512 | 按脚本计。防止创建过多对象；超出报错并附当前上限与两条出路（请求用户在 Control Panel 提额 / 分批执行） |
 | 函数调用深度 | 50 | 防止无限递归 |
 | 慢语句阈值 | 100ms | 超过此阈值的语句会产生警告（0 表示禁用） |
 

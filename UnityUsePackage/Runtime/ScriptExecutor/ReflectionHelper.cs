@@ -21,6 +21,10 @@ namespace UnityUse.ScriptExecutor
         // 供 ResolveType 短名分支兜底查找，first-match-wins
         private static readonly Dictionary<string, Type> _globalTypeCache = new Dictionary<string, Type>();
 
+        // 短名唯一后缀兜底的负缓存：扫描过且"无命中或命中多于一个"的短名。
+        // 全名缓存条目可达十万级，失败路径若每次都线性扫描会拖慢错误脚本的执行
+        private static readonly HashSet<string> _suffixNoUniqueMatchCache = new HashSet<string>();
+
         // 预加载标志
         private static bool _isPreloaded = false;
 
