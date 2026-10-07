@@ -10,6 +10,14 @@ it became a derived field), not official release dates.
 
 ## [0.2.0] - UNRELEASED (version line since 2026-07-22)
 
+### Changed
+
+- execute_script's "outside the Unity project directory" rejection now names the
+  connected project and its root (plus the re-pair remedy). With multiple editors open,
+  agents previously had no way to tell a cross-project mixup (script in project A,
+  connection to project B) from "absolute paths unsupported" and misdiagnosed exactly
+  that; the sandbox behavior itself is unchanged
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a

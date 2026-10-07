@@ -135,6 +135,11 @@ namespace UnityUse.Test.Editor {
 
 			Assert.IsFalse(result.success, "工程外绝对路径应被拒绝");
 			StringAssert.Contains("outside the Unity project", result.errors![0].message);
+			// 报错必须自带所连工程标识（2026-10-07 串线排查）：多工程并开时 agent 才能看出
+			// 是"路径不在当前配对的工程里"而不是"绝对路径不支持"
+			StringAssert.Contains("The connected Unity project is", result.errors![0].message);
+			StringAssert.Contains("root:", result.errors![0].message);
+			StringAssert.Contains("re-pair", result.errors![0].message);
 		}
 
 		[Test]

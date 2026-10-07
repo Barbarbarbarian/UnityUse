@@ -414,10 +414,17 @@ namespace UnityUse.ScriptExecutor
 
             if (!BuiltinFunctions.IsWithinRoot(fullPath, projectRoot))
             {
+                // 带上所连工程的标识（2026-10-07 串线排查）：多工程并开时，agent 拿到
+                // "outside the Unity project" 却不知道边界是哪个工程的根，会把跨工程串线
+                // 误诊为"绝对路径不支持"（实测案例：文件写在 UnitySandbox、命令发到了 BioMed）
+                var projectName = Path.GetFileName(projectRoot.TrimEnd('\\', '/'));
                 throw new FileNotFoundException(
                     $"Script path is outside the Unity project directory: {scriptPath}. " +
-                    "execute_script is sandboxed to the project root. Copy the script into the project " +
-                    "(e.g. Temp/ or Assets/) and reference it with a relative path.", fullPath);
+                    $"The connected Unity project is '{projectName}' (root: {projectRoot}); your path points into a different directory/project. " +
+                    "execute_script is sandboxed to the connected project root. " +
+                    "Fix: copy the script into the connected project (e.g. Temp/ or Assets/) and reference it with a relative path, " +
+                    "or re-pair the CLI/MCP connection to the intended project (e.g. 'UnityUse pair unity_use_<projectname>').",
+                    fullPath);
             }
 
             if (!File.Exists(fullPath))
