@@ -116,6 +116,52 @@ namespace UnityUse.Test.Editor {
 			Assert.IsTrue(result.success, "类型化顶层函数应执行成功");
 			var codes = result.llm_hints?.Select(h => h.code).ToList() ?? new List<string>();
 			CollectionAssert.DoesNotContain(codes, "CSHARP_FUNCTION_DEF");
+			// 成功执行无残留问题，不应出现 PARTIAL_RESULTS
+			CollectionAssert.DoesNotContain(codes, "PARTIAL_RESULTS",
+				"成功执行的脚本不应带部分成果清理提示");
+		}
+
+		[Test]
+		public void ParseError_NoPartialResultsHint()
+		{
+			// 解析错误发生在执行开始前，不产生任何场景残留——PARTIAL_RESULTS 只属于运行期失败
+			var path = WriteTempScript("hint_no_partial_on_parse.ucmd", "var f = (x) => x + 1;\n");
+
+			ExpectFailureLog();
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+
+			Assert.IsFalse(result.success, "语法错误应执行失败");
+			var codes = result.llm_hints?.Select(h => h.code).ToList() ?? new List<string>();
+			CollectionAssert.DoesNotContain(codes, "PARTIAL_RESULTS",
+				"解析错误未执行任何语句，不应提示清理部分成果");
+		}
+
+		[Test]
+		public void RuntimeFailure_ReturnsPartialResultsHint()
+		{
+			// 运行期失败（执行已开始、无回滚承诺）：第二行才失败，第一行创建的对象留在场景中。
+			// PARTIAL_RESULTS 应出现并给出清理指引（2026-10-07 部分成果提示批次）
+			var path = WriteTempScript("hint_partial_results_test.ucmd",
+				"var go = new GameObject(\"HintPartialProbe\");\n" +
+				"var x = no_such_variable_xyz;\n");
+
+			try
+			{
+				ExpectFailureLog();
+				var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+
+				Assert.IsFalse(result.success, "未声明变量应导致运行期失败");
+				var codes = result.llm_hints?.Select(h => h.code).ToList() ?? new List<string>();
+				CollectionAssert.Contains(codes, "PARTIAL_RESULTS", "运行期失败应带部分成果清理提示");
+				var hint = result.llm_hints!.First(h => h.code == "PARTIAL_RESULTS");
+				StringAssert.Contains("list_hierarchy", hint.suggestion, "清理指引应给出检查命令");
+			}
+			finally
+			{
+				// 清理脚本第一行创建的探针对象（运行期失败不回滚）
+				var probe = UnityEngine.GameObject.Find("HintPartialProbe");
+				if (probe != null) UnityEngine.Object.DestroyImmediate(probe);
+			}
 		}
 
 		// ── 脚本路径沙箱 + delete_on_success 收紧（2026-10 安全第二轮 P1-1） ──

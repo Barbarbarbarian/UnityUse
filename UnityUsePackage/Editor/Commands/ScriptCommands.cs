@@ -203,6 +203,22 @@ namespace UnityUse.ScriptExecutor
                     };
                 }
 
+                // 运行期失败（含超时）：执行已开始、无回滚承诺——提醒 agent 检查并按需清理部分成果。
+                // 解析错误/安全拒绝/加载失败都发生在执行开始前，不产生残留，不加此提示（避免噪音）
+                if (!scriptResult.success)
+                {
+                    result.llm_hints.Add(new LlmHint
+                    {
+                        code = "PARTIAL_RESULTS",
+                        message = "Failed scripts are NOT rolled back — objects created, properties changed, " +
+                                  "or assets written before the failure may still exist; if this was a retry, " +
+                                  "leftovers from earlier failed attempts may also remain in the scene.",
+                        suggestion = "Clean up if needed: compare the scene against your plan with list_hierarchy / " +
+                                     "get_object, destroy unwanted objects (DestroyImmediate) or ask the user to " +
+                                     "press Ctrl+Z in the editor; retry only after the scene is clean."
+                    });
+                }
+
                 // result 已包含 output 和 objects，无需额外复制
 
                 // 6. 成功后删除临时脚本文件

@@ -37,6 +37,14 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- execute_script runtime failures (including timeouts) now append a `PARTIAL_RESULTS`
+  llm_hint: execution already started and nothing is rolled back, so objects created /
+  properties changed / assets written before the failure may persist — and so may
+  leftovers from previous failed attempts. The suggestion tells the agent how to check
+  (list_hierarchy / get_object against the plan), clean up (DestroyImmediate, or ask
+  the user to Ctrl+Z), and only then retry. Parse errors / safety rejections / load
+  failures happen before execution starts and stay hint-free
+
 **asmdef bad-reference detection — three layers of explicit diagnostics for the silently-dropped-reference failure mode**
 
 Unity asmdefs cannot reference predefined assemblies (Assembly-CSharp/-Editor/...); the

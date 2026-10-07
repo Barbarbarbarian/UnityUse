@@ -358,6 +358,7 @@ UnityUse get_logs --exclude="audio listener|EventSystems|Haptic"
 
 - **Empty output is normal**: if `log()` was inside a branch that didn't execute, you'll see `Output: (none — script ran but log()/print() was not reached)` instead of an Output section. Don't assume output was lost; re-check the script's conditionals.
 - **Unity may reject an operation without failing the script**: calls like `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script log a Unity Error but don't throw — `execute_script` still returns `success=true`, and the rejection appears under a separate `Unity console errors (N)` section (and the `unity_console_errors` field in the result JSON). Treat that section as "the script ran, but Unity refused an operation — verify the side effect actually happened."
+- **Runtime failures are NOT rolled back**: when a script fails mid-execution you'll get a `PARTIAL_RESULTS` hint — objects created / properties changed / assets written before the failure (and leftovers from earlier failed attempts, if this was a retry) may still be in the scene. Compare with `list_hierarchy` / `get_object` against your plan, destroy unwanted objects (`DestroyImmediate`) or ask the user to press Ctrl+Z, and retry only after the scene is clean.
 
 ## After Editing .cs Files (Compilation Loop)
 
