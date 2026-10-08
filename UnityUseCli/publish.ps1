@@ -50,5 +50,6 @@ Copy-Item -Path (Join-Path $RepoRoot "Docs/KnownGotchas.md") -Destination (Join-
 Copy-Item -Path (Join-Path $RepoRoot "Docs/ToolsDetail.md") -Destination (Join-Path $ReferencesDir "ToolsDetail.md") -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/VerificationPatterns.md") -Destination (Join-Path $ReferencesDir "VerificationPatterns.md") -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/RuntimePlayer.md") -Destination (Join-Path $ReferencesDir "RuntimePlayer.md") -Force
+Copy-Item -Path (Join-Path $RepoRoot "Docs/UISLanguage.md") -Destination (Join-Path $ReferencesDir "UISLanguage.md") -Force
 
 Write-Host "UnityUseCli publish completed: $OutputDir" -ForegroundColor Green

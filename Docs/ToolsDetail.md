@@ -33,7 +33,7 @@ UnityUse input_status     # 状态/错误四要素
 UnityUse input_abort      # 中止并释放按住的输入
 ```
 
-- 12 个动词：`move/click/key/tap/type/drag/hold/scroll/wait/wait-until-active/wait-until-log/repeat`；语法速览：agent 侧调 MCP 工具 `uis_ref()`，或读仓库 `Docs/UISInputScript.md`。
+- 12 个动词：`move/click/key/tap/type/drag/hold/scroll/wait/wait-until-active/wait-until-log/repeat`；**语法速览与完整语言参考：[references/UISLanguage.md](UISLanguage.md)**（MCP 环境等价工具为 `uis_ref()`）。
 - **backend 选择**：`auto`（默认，按脚本动词与输入模块启发式）；`dispatch` 恒可用（ExecuteEvents）；`injected` 走 Input System 虚拟设备（需要工程装 Input System；轮询 `Mouse.current` 的游戏逻辑只有它能覆盖）。
 - Play 模式进出会杀死运行中的脚本（域重载），状态以 `input_status` 的 `finished_reason: domain_reload` 呈现。
 

@@ -51,7 +51,8 @@ $ReferenceDocs = @(
     "KnownGotchas.md",
     "ToolsDetail.md",
     "VerificationPatterns.md",
-    "RuntimePlayer.md"
+    "RuntimePlayer.md",
+    "UISLanguage.md"
 )
 foreach ($doc in $ReferenceDocs) {
     $src = Join-Path (Join-Path $RepoRoot "Docs") $doc
