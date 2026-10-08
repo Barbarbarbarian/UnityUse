@@ -5,7 +5,7 @@
 <p align="center">
   <video src="Docs/Img/ATP_synthase_Demo.mp4" poster="Docs/Img/ATP_synthase_Demo_poster.jpg" controls muted loop playsinline width="720"></video>
   <br>
-  <em>AI Agent 用 NovaUnityUse 从空项目（仅 UI 素材）全自动搭建的 ATP 合酶工作原理演示——157 个场景物体、12 个脚本类，全程无人工介入。</em>
+  <em>AI Agent 用 NovaUnityUse 从空项目（仅 UI 素材）全自动搭建的 ATP 合酶工作原理演示——157 个场景物体、12 个脚本类、130 个 public 字段槽位由脚本批量接线；472 次工具调用，全程无人工介入。</em>
 </p>
 
 ## 为什么选择 NovaUnityUse
