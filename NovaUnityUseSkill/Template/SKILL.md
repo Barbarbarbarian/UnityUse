@@ -428,7 +428,7 @@ An `.asmdef`'s `references` **cannot** include predefined assemblies (`Assembly-
 
 **The `[UnityUse][asmdef]` log tag** — this package detects the above at three points and logs with this tag:
 
-1. **On .asmdef import**: references to predefined assemblies (or names/GUIDs that resolve to nothing) are reported immediately, with the CS0246 consequence spelled out.
+1. **On .asmdef import**: references to predefined assemblies (or names/GUIDs that resolve to nothing) are reported immediately, with the CS0246 consequence spelled out. The name/GUID check only covers asmdefs you author under `Assets/` — dangling references inside installed packages (`Packages/`, `Library/PackageCache/`) are Unity's legal optional-dependency pattern (e.g. Recorder referencing HDRP in a URP project) and are not errors.
 2. **On compilation failure**: when an asmdef assembly fails with CS0246 for a type that existed in the last successful compilation (snapshot in `Library/UnityUse/lastGoodTypes.json`), the error is attributed: which assembly previously held the type + which asmdef now fails + likely cause + fix steps. A CS0246 for a type *not* in the snapshot is a genuine typo/new type and is left alone (no noise).
 3. **In UCMD script errors**: when a type exists in a predefined assembly or a short name is ambiguous, the script error explains the asmdef limitation and the fix instead of a bare "type not found".
 

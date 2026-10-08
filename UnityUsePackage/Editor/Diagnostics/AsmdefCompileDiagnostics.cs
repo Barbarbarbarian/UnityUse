@@ -161,20 +161,21 @@ namespace UnityUse.Editor
             if (ReflectionHelper.IsPredefinedScriptAssemblyName(sourceAssembly))
             {
                 return
-                    $"{LogTag} CS0246 '{typeName}'：该类型在上次成功编译中存在于 '{sourceAssembly}'，" +
-                    $"但当前在 asmdef 程序集 '{failingAssembly}' 中不可解析。" +
-                    $"最可能原因：'{failingAssembly}'（或其依赖链上的某 asmdef）引用了预定义程序集" +
-                    $"（Unity 静默忽略该引用），或该类型被移动/改名。" +
-                    $"请检查最近变更的 .asmdef 文件的 references。" +
-                    $"修复：给目标代码创建自己的 .asmdef 并在引用方 references 中加入它；若类型被移动/改名，同步更新引用。";
+                    $"{LogTag} CS0246 '{typeName}': the type existed in '{sourceAssembly}' in the last successful " +
+                    $"compilation but cannot be resolved in asmdef assembly '{failingAssembly}' now. " +
+                    $"Most likely cause: '{failingAssembly}' (or an asmdef in its dependency chain) references a " +
+                    "predefined assembly (Unity silently drops such references), or the type was moved/renamed. " +
+                    "Check the references of recently changed .asmdef files. " +
+                    "Fix: give the target code its own asmdef and add it to the referencing assembly's references; " +
+                    "if the type was moved/renamed, update the references accordingly.";
             }
 
             return
-                $"{LogTag} CS0246 '{typeName}'：该类型在上次成功编译中存在于 asmdef 程序集 '{sourceAssembly}'，" +
-                $"但当前在 '{failingAssembly}' 中不可解析。" +
-                $"最可能原因：'{failingAssembly}' 的 references 中缺少对 '{sourceAssembly}' 的引用" +
-                $"（或对应 .asmdef 已被改名/删除）。" +
-                $"请检查最近变更的 .asmdef 文件的 references。";
+                $"{LogTag} CS0246 '{typeName}': the type existed in asmdef assembly '{sourceAssembly}' in the last " +
+                $"successful compilation but cannot be resolved in '{failingAssembly}' now. " +
+                $"Most likely cause: '{failingAssembly}' is missing a reference to '{sourceAssembly}' " +
+                "(or that .asmdef was renamed/deleted). " +
+                "Check the references of recently changed .asmdef files.";
         }
 
         /// <summary>

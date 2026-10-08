@@ -123,7 +123,12 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 
 - layer 1 (import time): `.asmdef` assets with references to predefined assemblies, or
   name/GUID references that resolve to nothing, are flagged by an `AssetPostprocessor`
-  the moment they are imported, spelling out the coming CS0246
+  the moment they are imported, spelling out the coming CS0246. Name/GUID checks apply
+  to user-authored asmdefs under `Assets/` only — package vendors' dangling references
+  (e.g. Unity Recorder's optional HDRP/collections/OpenImageIO dependencies when those
+  packages aren't installed) are legal Unity optional-dependency semantics, not errors;
+  the predefined-assembly check (fixed literals, no false-positive risk) applies to
+  every path. All `[UnityUse][asmdef]` messages are English
 - layer 2 (compile time): when an asmdef assembly fails with CS0246 for a type that
   existed in the last successful compilation (snapshot of {assembly → type names}
   persisted to `Library/UnityUse/lastGoodTypes.json` after every green reload), the

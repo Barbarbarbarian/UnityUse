@@ -13,7 +13,10 @@ namespace UnityUse.Editor
     /// 新增/变更的 .asmdef 的 references 解析不到目标时，导入即 Debug.LogError（[UnityUse][asmdef] 标记）。
     /// 重点场景：asmdef 引用预定义程序集（Assembly-CSharp 系）——Unity 静默丢弃该引用，
     /// 孤立 CS0246 随之而来；这里把错误推到最早的感知时机。
-    /// 层 2（编译完成时归因）见 <see cref="AsmdefCompileDiagnostics"/>；
+    /// 路径门控（2026-10-08 Unity Recorder 误报修复）：名字/GUID 解析检查只针对 Assets/ 下
+    /// 用户手写的 asmdef；包供应商（Packages/、Library/PackageCache/）的悬空引用是合法的
+    /// 可选依赖语义，不检查。预定义程序集检查（固定字面量，零误报）对全部路径生效。
+    /// 报错文案为英文。层 2（编译完成时归因）见 <see cref="AsmdefCompileDiagnostics"/>；
     /// 层 3（运行时短名解析失败报错升级）见 ReflectionHelper.BuildShortNameResolutionHint。
     /// </summary>
     public class AsmdefReferenceValidator : AssetPostprocessor
@@ -35,7 +38,7 @@ namespace UnityUse.Editor
             catch (Exception ex)
             {
                 // 校验自身永不阻塞导入
-                Debug.LogWarning($"{LogTag} asmdef 引用校验失败（不影响导入）：{ex.Message}");
+                Debug.LogWarning($"{LogTag} asmdef reference validation failed (import unaffected): {ex.Message}");
             }
         }
 
@@ -71,6 +74,13 @@ namespace UnityUse.Editor
 
             var fileName = string.IsNullOrEmpty(assetPath) ? "(unknown.asmdef)" : Path.GetFileName(assetPath);
 
+            // 名字/GUID 解析检查只针对用户手写的 asmdef（Assets/ 下——agent 生成代码也在这里）。
+            // 包供应商的 asmdef（Packages/、Library/PackageCache/）大量使用悬空引用表达可选集成
+            // （如 Unity Recorder 引用未安装的 HDRP/collections——Unity 静默丢弃是预期语义），
+            // 对它们报错全是误报（2026-10-08 用户装 Recorder 后实测）。
+            // 预定义程序集引用是固定字面量、对任何路径都是真错误，不受此门控限制。
+            var isUserAuthored = assetPath.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase);
+
             foreach (var rawReference in data.references)
             {
                 var reference = rawReference?.Trim();
@@ -78,13 +88,15 @@ namespace UnityUse.Editor
 
                 if (reference.StartsWith("GUID:", StringComparison.OrdinalIgnoreCase))
                 {
+                    if (!isUserAuthored) continue; // 包 asmdef 的悬空 GUID 同属合法可选依赖
                     var guid = reference.Substring(5).Trim();
                     var guidPath = AssetDatabase.GUIDToAssetPath(guid);
                     if (string.IsNullOrEmpty(guidPath))
                     {
                         result.Add(
-                            $"{LogTag} {fileName} 的 references 中 GUID '{guid}' 解析不到任何资产" +
-                            $"（对应的 .asmdef 可能已被删除或移动）。请更新或移除该引用。");
+                            $"{LogTag} {fileName} references GUID '{guid}' which resolves to no asset " +
+                            "(the target .asmdef may have been deleted or moved). " +
+                            "Fix: update or remove the reference.");
                     }
                     continue;
                 }
@@ -92,19 +104,20 @@ namespace UnityUse.Editor
                 if (ReflectionHelper.IsPredefinedScriptAssemblyName(reference))
                 {
                     result.Add(
-                        $"{LogTag} {fileName} 引用了预定义程序集 '{reference}'。" +
-                        $"Unity 的 asmdef 不能引用预定义程序集（该引用会被静默忽略），" +
-                        $"随后会出现孤立的 CS0246（找不到类型）。" +
-                        $"修复：给目标代码创建自己的 .asmdef，并在此文件的 references 里引用它。");
+                        $"{LogTag} {fileName} references predefined assembly '{reference}'. " +
+                        "Unity asmdefs cannot reference predefined assemblies (the reference is silently dropped) " +
+                        "and orphaned CS0246 'type not found' errors will follow. " +
+                        "Fix: give the target code its own asmdef and reference that instead.");
                     continue;
                 }
 
-                if (!AssemblyNameResolves(reference))
+                if (isUserAuthored && !AssemblyNameResolves(reference))
                 {
                     result.Add(
-                        $"{LogTag} {fileName} 引用了不存在的程序集 '{reference}'。" +
-                        $"项目里没有该名字的 asmdef 程序集，Unity 会忽略此引用，" +
-                        $"依赖它的代码将出现 CS0246。请检查拼写；若目标 .asmdef 已改名/删除，请同步更新 references。");
+                        $"{LogTag} {fileName} references assembly '{reference}' which does not exist in this project; " +
+                        "Unity silently drops the reference and code depending on it will hit CS0246. " +
+                        "Check the spelling, or update the references if the target .asmdef was renamed/removed. " +
+                        "(If this is an intentional optional dependency — a package not installed in this project — it can be ignored.)");
                 }
             }
             return result;

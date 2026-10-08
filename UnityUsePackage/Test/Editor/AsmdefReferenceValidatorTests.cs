@@ -69,7 +69,8 @@ namespace UnityUse.Test.Editor
             StringAssert.Contains("Bad.asmdef", errors[0]);
             StringAssert.Contains("Assembly-CSharp", errors[0]);
             StringAssert.Contains("CS0246", errors[0], "应预告孤立 CS0246 症状");
-            StringAssert.Contains("asmdef", errors[0], "应给出修复步骤");
+            StringAssert.Contains("silently dropped", errors[0], "报错文案为英文");
+            StringAssert.Contains("own asmdef", errors[0], "应给出修复步骤");
         }
 
         [Test]
@@ -92,6 +93,8 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual(1, errors.Count);
             StringAssert.Contains("NoSuchAssemblyZZZ", errors[0]);
             StringAssert.Contains("[UnityUse][asmdef]", errors[0]);
+            StringAssert.Contains("optional dependency", errors[0],
+                "应提示可选依赖（有意悬空引用）可忽略，避免误报吓退用户");
         }
 
         [Test]
@@ -125,6 +128,40 @@ namespace UnityUse.Test.Editor
                 "{\"name\":\"Probe.Bare\"}");
 
             Assert.AreEqual(0, errors.Count, "无 references 的 asmdef 不报警");
+        }
+
+        // ── 路径门控（2026-10-08 Unity Recorder 误报修复）：包供应商的悬空引用是合法可选依赖 ──
+
+        [Test]
+        public void ValidateText_PackagePath_DanglingRefs_Skipped()
+        {
+            // Unity Recorder 实测场景：引用未安装的 HDRP/collections 等可选依赖——
+            // Packages/ 与 Library/PackageCache/ 下的 asmdef 不做名字/GUID 校验
+            var json = "{\"name\":\"Unity.Recorder.Editor\",\"references\":[" +
+                       "\"Unity.RenderPipelines.HighDefinition.Runtime\"," +
+                       "\"Unity.RenderPipelines.HighDefinition.Editor\"," +
+                       "\"Unity.OpenImageIO\"," +
+                       "\"Unity.Collections\"]}";
+            var errors = AsmdefReferenceValidator.ValidateAsmdefText(
+                "Library/PackageCache/com.unity.recorder@5.1.0/Editor/Unity.Recorder.Editor.asmdef", json);
+
+            Assert.AreEqual(0, errors.Count, "包 asmdef 的可选依赖悬空引用不报警");
+
+            var embedded = AsmdefReferenceValidator.ValidateAsmdefText(
+                "Packages/com.some.vendor/Editor/Some.Editor.asmdef",
+                "{\"name\":\"Some.Editor\",\"references\":[\"NoSuchOptionalDep\"]}");
+            Assert.AreEqual(0, embedded.Count, "嵌入式包（Packages/ 下）同样跳过");
+        }
+
+        [Test]
+        public void ValidateText_PackagePath_PredefinedRef_StillFlagged()
+        {
+            // 预定义程序集引用对任何路径都是真错误（固定字面量，零误报），不受门控限制
+            var errors = AsmdefReferenceValidator.ValidateAsmdefText(
+                "Packages/com.some.vendor/Editor/Some.Editor.asmdef",
+                "{\"name\":\"Some.Editor\",\"references\":[\"Assembly-CSharp\"]}");
+
+            Assert.AreEqual(1, errors.Count, "包 asmdef 引用预定义程序集仍应报错");
         }
 
         [Test]
