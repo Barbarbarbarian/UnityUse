@@ -149,7 +149,11 @@ Examples:
         });
     }
 
-    private static void PrintScriptResult(string jsonStr)
+    /// <summary>
+    /// execute_script / execute_code / execute_stdin 共用的结果打印（output/objects/return_value/
+    /// unity_console_errors/errors/llm_hints 全套）。
+    /// </summary>
+    internal static void PrintScriptResult(string jsonStr)
     {
         if (EmitRawJsonIfEnabled(jsonStr)) return;
         if (ProcessResponse(jsonStr)) return;
@@ -374,8 +378,9 @@ Examples:
 
     /// <summary>
     /// Normalize JSON args string from various PowerShell/CMD quoting styles
+    /// （execute_script / execute_code / execute_stdin 共用）
     /// </summary>
-    private static string NormalizeJsonArgs(string argsJson)
+    internal static string NormalizeJsonArgs(string argsJson)
     {
         argsJson = argsJson.Trim();
 

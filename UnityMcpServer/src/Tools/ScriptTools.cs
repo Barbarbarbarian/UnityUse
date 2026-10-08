@@ -98,6 +98,47 @@ public class ScriptTools : StatelessToolBase
         });
     }
 
+    [McpServerTool(Title = "Execute Inline UCMD Code", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = true),
+     Description(@"直接执行内联 UCMD 代码字符串——与 ExecuteScript 同一执行器与语义（对象创建上限、PARTIAL_RESULTS 提示、错误行号/列相对传入代码计算），但没有文件环节：无需先写 Temp 脚本，也没有路径沙箱/delete_on_success/Temp 副本。
+
+适用：1-3 行的探针/验证调用（读取状态、断言条件、快速 dump）。可复用的构建脚本仍建议落盘为 .ucmd 或 addon。
+
+注意：
+- 代码作为 JSON 字符串传输，无命令行转义问题（CLI 的 --code 形态才有 Windows 引号转义坑）
+- 内联代码没有磁盘审计线；Unity console 会在每次执行（成功/失败）回显代码（超长截断 ~500 字符），get_logs --filter ""execute_code"" 可查
+- 严格分号模式：多行内联代码同样必须每语句以 ';' 结束
+
+返回值结构与 ExecuteScript 相同（script_path 恒为空）。")]
+    public async Task<string> ExecuteCode(
+        [Description("内联 UCMD 源码（必需；错误行号相对此字符串计算；每条语句以 ';' 结束）")] string code,
+        [Description("上下文物体路径（可选，如 'Main Camera'，绑定脚本变量 self）")] string? contextObjectPath = null,
+        [Description("参数字典（可选），在代码开头注入为 var 声明；键须由代码顶部 @param 元数据声明")] Dictionary<string, object>? args = null)
+    {
+        Logger.Debug($"ExecuteCode: {code.Length} chars");
+
+        return await ExecuteAsync(async connection =>
+        {
+            var parameters = new ExecuteCodeParameters
+            {
+                Code = code,
+                ContextObjectPath = contextObjectPath,
+                Args = args
+            };
+
+            var response = await connection.SendCommandAsync("execute_code", parameters, ConnectionManager.ScriptExecutionTimeoutMs);
+            if (response == null)
+            {
+                return JsonSerializer.Serialize(new ExecuteScriptResponse
+                {
+                    Success = false,
+                    Errors = new List<ScriptError> { new ScriptError { Message = "No response from Unity" } }
+                }, JsonOptions);
+            }
+
+            return response;
+        });
+    }
+
     [McpServerTool(Title = "Refresh Assets", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
      Description("强制刷新 Unity 资产数据库，触发脚本编译。异步触发，立即返回。响应中的 timestamp（ISO 8601）早于实际刷新时刻，agent 在等待编译完成后可将其作为 get_logs 的 since 参数，精确切分本次刷新后的编译报错日志。")]
     public async Task<string> RefreshAssets()

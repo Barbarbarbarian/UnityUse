@@ -56,6 +56,8 @@ namespace UnityUse.Runtime
             handler.RegisterCommand("get_logs", HandleGetLogs);
             handler.RegisterCommand("capture_screenshot", HandleCaptureScreenshot);
             handler.RegisterCommand("execute_script", HandleExecuteScript);
+            // 内联代码形态：Handler 本就接受 code 参数（DoString 路径），别名直达
+            handler.RegisterCommand("execute_code", HandleExecuteScript);
             handler.RegisterCommand("list_addons", AddonCommands.HandleListAddons);
             handler.RegisterCommand("click_ui", InputCommands.ClickUi);
             handler.RegisterCommand("fill_inputfield", InputCommands.FillInputField);
@@ -189,6 +191,10 @@ namespace UnityUse.Runtime
             }
 
             // Priority: asset_path > instance_id > scene_path
+            if (parsed.props is { Count: > 0 })
+                return new { error = "props filtering is Editor-only (Runtime property collection is text-shaped; " +
+                                      "drop --props or read the full dump and filter client-side)" };
+
             if (!string.IsNullOrEmpty(parsed.asset_path))
                 return HandleGetObjectByAsset(parsed.asset_path!);
 
@@ -920,6 +926,9 @@ namespace UnityUse.Runtime
             public bool include_prefab_overrides;
             /// <summary>附带子物体导航摘要（children_summary），与 Editor 行为一致。默认 false。</summary>
             public bool children;
+            /// <summary>字段过滤（Editor only）：Runtime 的属性收集是纯文本形态（RuntimeComponentPrinter），
+            /// 无结构化条目可滤——显式拒绝而不是静默忽略，避免 agent 误以为过滤生效。</summary>
+            public List<string>? props;
         }
 
         [Serializable]

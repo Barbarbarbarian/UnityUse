@@ -288,6 +288,7 @@ list_hierarchy(include_prefab_info: true)
 | `include_prefab_info` | bool | 否 | 是否填充 prefab 实例信息。默认为 false。启用后返回 `is_prefab_instance`/`prefab_asset_path`/`prefab_asset_type`（Regular/Variant/Model）/`prefab_instance_status`（Connected/Disconnected）/`nearest_prefab_instance_root`/`outermost_prefab_instance_root`（两者不同则处于嵌套 prefab 内层）。**仅 Editor（含 Play Mode）支持** |
 | `include_prefab_overrides` | bool | 否 | 是否展开 prefab override 详情。默认为 false。隐含 `include_prefab_info=true`。返回 override 摘要计数（`has_overrides`/`added_component_count`/`removed_component_count`/`added_gameobject_count`/`object_override_count`）+ `override_scope_root`（override 归属的最外层实例根）+ 详情列表（`prefab_overrides`/`prefab_added_components`/`prefab_removed_components`/`prefab_added_gameobjects`）。**仅 Editor 支持** |
 | `children` | bool | 否 | 是否附带子物体导航摘要 `children_summary`：`{"total": N, "truncated": bool, "items": [{id, name, active, childCount, components}]}`。items 为一页 stub（`id` 是 InstanceId，可直接 `get_object --id=` 下钻），上限 100，超限 `truncated=true` 且回传真实 `total`。默认 false（仅 `childCount` + `children_truncated`）。**CLI `--json` 模式下该字段重命名为 `children`** |
+| `props` | string[] | 否 | 字段过滤（2026-10）：只返回按名匹配的字段/属性——精确匹配、忽略大小写，条目 key 去 `m_` 前缀后比较（`localPosition` 命中 `m_LocalPosition`；`rotation_euler` 等补充条目原样匹配）；未命中名进结果 `missing` 列表（按请求序）。`_truncated`/`_error` 元条目保留。不带时全量转储（行为不变）。**仅 Editor 支持**（Player 连接显式报错）。CLI：`--props=currentAngle,text` |
 
 #### 路径地址语法（所有接受场景路径的参数通用）
 
@@ -1184,6 +1185,33 @@ input_abort
 ---
 
 ## 脚本执行
+
+### execute_code
+
+内联执行 UCMD 代码——与 `execute_script` **同一执行器与语义**（对象创建上限 512、PARTIAL_RESULTS 失败提示、错误行号/列**相对传入代码**计算、严格分号），但没有文件环节。评测实证探针/验证类调用占执行 ~60% 且全是 1-3 行短脚本——文件形态的"写文件→执行"两次调用、`Temp/` 垃圾与 `--delete-on-success` 陷阱就此消除。
+
+> **可用模式**：Editor ✅ | Runtime ✅（Player 侧本就支持 `code` 载荷）— 但 Editor 侧独有 llm_hints / unity_console_errors 捕获 / PARTIAL_RESULTS 提示；Runtime 侧为 ScriptRunner.DoString 直达路径（与 execute_script 的 Runtime 差异一致）。
+
+#### 参数
+
+| 参数 | 类型 | 必填 | 说明 |
+|------|------|------|------|
+| `code` | string | 是 | UCMD 源码字符串（行号相对此字符串计算） |
+| `context_object_path` | string | 否 | 上下文物体路径（绑定 `self`） |
+| `args` | object | 否 | 参数注入（与 execute_script 相同的 `@param` 约定） |
+
+#### CLI 三种载荷形态
+
+```bash
+unity_use execute_code --code 'log(1 + 2);'                  # 单行（Windows 引号转义坑，见 caveat）
+unity_use execute_code --code-b64 <utf8-base64>              # 多行/引号/Unicode 主力形态（CLI 侧解码）
+Get-Content -Raw code.ucmd | unity_use execute_stdin         # 管道形态（人类临时调试最顺手）
+```
+
+- **审计线**：内联代码没有磁盘 trail；Unity console 在每次执行（成功/失败）回显代码（超长截断 ~500 字符）——`get_logs --filter "execute_code"` 可查
+- **失败转储（2026-10）**：执行失败（解析/安全/运行期任何一层）时，出错代码原样落到 `Temp/last_error_code.ucmd`（固定名，每次失败覆盖），响应的 llm_hints 带 `CODE_DUMPED_TO_FILE` 提示路径——agent 只改出错部分即可 `execute_script Temp/last_error_code.ucmd` 重跑，无需整段重传；提示同时建议：若 `--code` 形态频繁踩 Windows 转义坑，改走脚本文件路径 / `--code-b64` / `execute_stdin`
+- **无路径沙箱限制**（代码不经文件系统）、无 `--delete-on-success`、失败不落 Temp 副本（回显 + 转储即审计）
+- 选型：可复用的构建脚本落盘 `.ucmd`/addon 走 `execute_script`；一次性探针走内联
 
 ### execute_script
 

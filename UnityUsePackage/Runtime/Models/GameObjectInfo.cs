@@ -49,6 +49,11 @@ namespace UnityUse.Runtime.Models
         /// CLI --json 模式会把本字段重命名为 children。
         /// </summary>
         public ChildrenSummary? children_summary;
+        /// <summary>
+        /// get_object --props 过滤（2026-10）：请求了但所有组件都未命中的字段名列表
+        /// （按请求顺序）。仅在 props 过滤激活时填充，序列化时省略。
+        /// </summary>
+        public List<string>? missing;
 
         // === 屏幕几何计算字段（get_object 填充，UiScreenGeom 计算）===
         // 坐标约定：屏幕像素，左下原点，y 向上。UI 物体 = RectTransform 四角外接矩形；

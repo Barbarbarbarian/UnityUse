@@ -12,6 +12,17 @@ public class ExecuteScriptParameters
 }
 
 /// <summary>
+/// 执行内联代码参数（execute_code，2026-10）：code 直接送 UCMD 源码字符串，
+/// 不经文件系统——无路径沙箱（CLI 的 --code-b64 在 CLI 侧解码后同样走本字段）。
+/// </summary>
+public class ExecuteCodeParameters
+{
+    public string? Code { get; set; }
+    public string? ContextObjectPath { get; set; }
+    public Dictionary<string, object>? Args { get; set; }
+}
+
+/// <summary>
 /// 执行脚本响应
 /// </summary>
 public class ExecuteScriptResponse

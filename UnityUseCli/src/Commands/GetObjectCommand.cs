@@ -12,7 +12,7 @@ public class GetObjectCommand : UnityCommandBase
         name: "get_object",
         alias: "go",
         description: "Get detailed info for a GameObject (scene object or Prefab)",
-        usage: "get_object <path> [--id=N] [--asset=PATH] [--include-prefab-info] [--include-prefab-overrides]",
+        usage: "get_object <path> [--id=N] [--asset=PATH] [--include-prefab-info] [--include-prefab-overrides] [--children] [--props=field1,field2]",
         detailDescription: @"Get detailed information for a GameObject.
 
 Supports scene objects and Prefab assets. Returns the same GameObjectInfo structure for both.
@@ -23,6 +23,12 @@ Parameters:
 - --asset: Prefab asset path (optional)
 - --include-prefab-info: Fill prefab instance info (is_prefab_instance/prefab_asset_path/type/status/roots). Editor only.
 - --include-prefab-overrides: Also expand prefab override details (implies --include-prefab-info). Editor only.
+- --children: One-page child navigation stubs. Editor+Runtime.
+- --props: Comma-separated field filter (2026-10, Editor only) — return only the requested
+  fields (case-insensitive; entry keys match with their m_ prefix stripped, so
+  localPosition matches m_LocalPosition), unmatched names land in the result's
+  missing list. Verification probes that only need 2-3 fields (currentAngle, text)
+  stop paying for the full dump.
 
 Priority: --asset > --id > path
 
@@ -44,7 +50,8 @@ Examples:
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             "--id", "--instance_id", "--asset", "--asset_path",
-            "--include-prefab-info", "--include-prefab-overrides", "--children"
+            "--include-prefab-info", "--include-prefab-overrides", "--children",
+            "--props"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -60,6 +67,14 @@ Examples:
         var includePrefabInfo = GetBoolFlag(flags, "--include-prefab-info");
         var includePrefabOverrides = GetBoolFlag(flags, "--include-prefab-overrides");
         var includeChildren = GetBoolFlag(flags, "--children");
+        // --props=a,b,c / --props a,b,c：字段过滤（只返回请求字段，未命中进 missing 列表；Editor only）
+        List<string>? propsList = null;
+        var propsStr = GetFlag(flags, "--props");
+        if (!string.IsNullOrWhiteSpace(propsStr))
+        {
+            propsList = propsStr.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            if (propsList.Count == 0) propsList = null;
+        }
         // --include-prefab-overrides 隐含 --include-prefab-info
         if (includePrefabOverrides) includePrefabInfo = true;
 
@@ -76,10 +91,10 @@ Examples:
             path = null;
         }
 
-        ExecuteAsync(path, instanceId, assetPath, includePrefabInfo, includePrefabOverrides, includeChildren).Wait();
+        ExecuteAsync(path, instanceId, assetPath, includePrefabInfo, includePrefabOverrides, includeChildren, propsList).Wait();
     }
 
-    private static async Task ExecuteAsync(string? path, int? instanceId, string? assetPath, bool includePrefabInfo, bool includePrefabOverrides, bool includeChildren)
+    private static async Task ExecuteAsync(string? path, int? instanceId, string? assetPath, bool includePrefabInfo, bool includePrefabOverrides, bool includeChildren, List<string>? props)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -90,7 +105,8 @@ Examples:
                 AssetPath = assetPath,
                 IncludePrefabInfo = includePrefabInfo,
                 IncludePrefabOverrides = includePrefabOverrides,
-                Children = includeChildren
+                Children = includeChildren,
+                Props = props
             };
             var response = await connection.SendCommandAsync("get_object", parameters);
             if (response == null)
@@ -101,6 +117,19 @@ Examples:
 
             PrintObjectInfo(response);
         });
+    }
+
+    /// <summary>--props 过滤时提示未命中的请求字段（信息级，不是错误——字段可能本就不存在）。</summary>
+    private static void PrintMissing(JsonElement result)
+    {
+        if (result.TryGetProperty("missing", out var missing) &&
+            missing.ValueKind == JsonValueKind.Array &&
+            missing.GetArrayLength() > 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine($"missing (requested via --props but not found): " +
+                              string.Join(", ", missing.EnumerateArray().Select(m => m.GetString())));
+        }
     }
 
     private static void PrintObjectInfo(string jsonStr)
@@ -122,11 +151,13 @@ Examples:
                     nestedObj.ValueKind == JsonValueKind.Object)
                 {
                     PrintObject(nestedObj);
+                    PrintMissing(result);
                 }
                 else if (result.TryGetProperty("name", out _))
                 {
                     // result itself is the object (has "name" property)
                     PrintObject(result);
+                    PrintMissing(result);
                 }
                 else if (result.TryGetProperty("error", out var errorElem2))
                 {

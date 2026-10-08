@@ -120,6 +120,7 @@ namespace UnityUse.Editor
 
             // 脚本执行命令
             _commandHandler.RegisterCommand("execute_script", ScriptCommands.ExecuteScript);
+            _commandHandler.RegisterCommand("execute_code", ScriptCommands.ExecuteCode);
 
             // 调试命令
             _commandHandler.RegisterCommand("debug_start", DebugCommands.Start);

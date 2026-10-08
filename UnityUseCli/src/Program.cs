@@ -36,6 +36,8 @@ namespace UnityUse.Cli
                 new FindObjectsCommand(),
                 new FindReferencesCommand(),
                 new ExecuteScriptCommand(),
+                new ExecuteCodeCommand(),
+                new ExecuteStdinCommand(),
                 new GetLogsCommand(),
                 new CaptureScreenshotCommand(),
                 new RefreshAssetsCommand(),

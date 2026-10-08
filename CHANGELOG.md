@@ -52,6 +52,47 @@ it became a derived field), not official release dates.
   headless 977/0/8; live-editor e2e verified in BioMed (banner fetch +
   `GetComponent(TMPro.TMP_Text)` + `1 +\n2` continuation + clean missing-`;` error)
 
+**execute_code — inline UCMD execution (three payload forms) + get_object --props**
+
+- four evaluation rounds showed probes/verifications are ~60% of script executions
+  and all 1-3 lines — yet the only entry was file-based execute_script, forcing a
+  write-then-execute round trip per probe (Temp/ litter, --delete-on-success
+  re-run trap, extra race). execute_code runs inline code through the exact same
+  executor (object limit 512, PARTIAL_RESULTS hint, error line/column relative
+  to the passed code, strict semicolons); no path sandbox (code never touches
+  the filesystem), no delete flag, no Temp copy — the Unity console echoes every
+  execution (success and failure, ~500-char truncation) as the audit trail
+  (get_logs --filter "execute_code")
+- CLI forms: `execute_code --code` (single line; Windows CommandLineToArgvW
+  quote/backslash caveat documented), `execute_code --code-b64` (UTF-8 base64,
+  decoded client-side — the mainstay for multi-line/quotes/Unicode), and
+  `execute_stdin` (pipe form; requires redirected stdin). A bare positional is
+  accepted as inline code; args/context passthrough identical to execute_script
+- execute_code failure recovery: any failure (parse/safety/runtime) dumps the
+  code verbatim to `Temp/last_error_code.ucmd` (fixed name, overwritten per
+  failure) and the response's `CODE_DUMPED_TO_FILE` llm_hint carries the path —
+  agents edit just the failing part and re-run via
+  `execute_script Temp/last_error_code.ucmd` instead of resending everything;
+  the hint also recommends the file/b64/stdin forms when --code keeps hitting
+  shell-escaping errors
+- MCP: new ExecuteCode tool (code/contextObjectPath/args) in ScriptTools.
+  Runtime/Player: execute_code registered as an alias — HandleExecuteScript has
+  accepted a code payload (ScriptRunner.DoString) since the Runtime split
+- internals: Editor ExecuteScript refactored into a shared ExecuteScriptCore
+  (string in → result out; llm_hints → inject → parse → safety → execute →
+  PARTIAL_RESULTS); ExecuteCode is a thin wrapper (param parse + audit echo)
+- get_object `--props=a,b` field filter (Editor only): returns only fields
+  matching by name (case-insensitive; entry keys match with their m_ prefix
+  stripped — localPosition hits m_LocalPosition; supplementary entries like
+  rotation_euler match as-is), unmatched names land in the result's `missing`
+  list, no filter = full dump unchanged. Probes needing 2-3 fields stop paying
+  for the full dump; Runtime connections reject props explicitly (text-shaped
+  property collection, nothing structured to filter)
+- tests: ExecuteCodeTests (7: audit echo, relative line numbers, PARTIAL_RESULTS,
+  object limit inline, args injection, file-vs-inline equivalence) +
+  GetObjectPropsTests (4: case-insensitive m_-stripped match, supplementary
+  entries + missing, rebuilt text properties, full-dump unchanged)
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a

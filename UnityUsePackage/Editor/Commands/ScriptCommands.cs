@@ -17,7 +17,7 @@ namespace UnityUse.ScriptExecutor
     public static class ScriptCommands
     {
         /// <summary>
-        /// 执行脚本命令
+        /// 执行脚本命令（文件形态）
         /// </summary>
         public static ExecuteScriptResult ExecuteScript(string? parametersJson)
         {
@@ -104,6 +104,145 @@ namespace UnityUse.ScriptExecutor
                 return result;
             }
 
+            result = ExecuteScriptCore(script, contextObjectPath, args);
+            result.script_path = scriptPath;  // 记录脚本路径
+
+            // 成功后删除临时脚本文件
+            if (result.success && deleteOnSuccess && !string.IsNullOrEmpty(resolvedScriptPath))
+            {
+                try
+                {
+                    File.Delete(resolvedScriptPath);
+                    Debug.Log($"[ScriptExecutor] Deleted temporary script: {resolvedScriptPath}");
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[ScriptExecutor] Failed to delete temporary script: {ex.Message}");
+                }
+            }
+
+            // 脚本执行失败时，将脚本复制到 Temp 目录
+            if (!result.success && !string.IsNullOrEmpty(resolvedScriptPath) && File.Exists(resolvedScriptPath))
+            {
+                try
+                {
+                    CopyFailedScriptToTemp(resolvedScriptPath);
+                }
+                catch (Exception copyEx)
+                {
+                    Debug.LogWarning($"[ScriptExecutor] Failed to copy error script to Temp: {copyEx.Message}");
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 执行内联代码命令（2026-10）：与 execute_script 同一执行器与语义——相同的对象上限、
+        /// 相同的 PARTIAL_RESULTS 提示、相同的错误格式（行号/列相对<b>传入代码</b>计算）。
+        /// 差异只在载荷：code 直接送字符串，不经文件系统——无路径沙箱、无 --delete-on-success、
+        /// 失败也不落 Temp 副本。审计线：内联模式没有磁盘 trail，执行前把代码回显到 Unity
+        /// console（成功/失败都回显，超长截断 ~500 字符）。
+        /// </summary>
+        public static ExecuteScriptResult ExecuteCode(string? parametersJson)
+        {
+            string? contextObjectPath = null;
+            string? code = null;
+            Dictionary<string, object>? args = null;
+
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                try
+                {
+                    var jObj = JObject.Parse(parametersJson!);
+                    contextObjectPath = jObj["context_object_path"]?.ToString();
+                    code = jObj["code"]?.ToString();
+                    var argsToken = jObj["args"];
+                    if (argsToken != null && argsToken.Type == JTokenType.Object)
+                    {
+                        args = JObjectToDictionary((JObject)argsToken);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[ScriptExecutor] Failed to parse parameters: {ex.Message}");
+                }
+            }
+
+            var result = new ExecuteScriptResult { success = true };
+
+            if (string.IsNullOrEmpty(code))
+            {
+                result.success = false;
+                result.errors = new List<ExecuteScriptError>
+                {
+                    new ExecuteScriptError { message = "code is required" }
+                };
+                LogScriptFailure(result);
+                return result;
+            }
+
+            // 审计回显：console 是内联代码唯一的审计线（execute_script 的磁盘路径 + Temp 副本都没有）
+            Debug.Log($"[UCMD] execute_code ({code!.Length} chars):\n{EchoTruncate(code)}");
+
+            result = ExecuteScriptCore(code, contextObjectPath, args);
+
+            // 失败转储（2026-10）：把出错的代码原样落到 Temp/last_error_code.ucmd（每次失败覆盖），
+            // 并以 llm_hint 告知路径——agent 只改出错部分即可经 execute_script 重跑，无需整段重传
+            if (!result.success)
+            {
+                try
+                {
+                    DumpFailedCodeToTemp(code);
+                    Debug.Log("[ScriptExecutor] Dumped failed inline code to: Temp/last_error_code.ucmd");
+                    result.llm_hints.Add(new LlmHint
+                    {
+                        code = "CODE_DUMPED_TO_FILE",
+                        message = "The failing inline code was dumped to 'Temp/last_error_code.ucmd' " +
+                                  "(relative to the connected project root).",
+                        suggestion = "Edit just the failing part in that file, then re-run it with " +
+                                     "execute_script Temp/last_error_code.ucmd (re-pass --args if the code " +
+                                     "declares @param parameters) — no need to resend the whole code. If you keep " +
+                                     "hitting shell-escaping errors with --code, prefer writing the script to a " +
+                                     "file and passing its path, or use --code-b64 / execute_stdin."
+                    });
+                }
+                catch (Exception dumpEx)
+                {
+                    Debug.LogWarning($"[ScriptExecutor] Failed to dump inline code to Temp: {dumpEx.Message}");
+                }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 把失败的内联代码写到工程 Temp/last_error_code.ucmd（固定名，每次失败覆盖——
+        /// "最近一次出错代码"语义）。Temp/ 为 Unity 生命周期目录（不导入、可随时清）。
+        /// </summary>
+        private static void DumpFailedCodeToTemp(string code)
+        {
+            var projectRoot = Directory.GetParent(Application.dataPath)?.FullName
+                              ?? throw new InvalidOperationException("Cannot determine project root (Application.dataPath has no parent)");
+            var tempDir = Path.Combine(projectRoot, "Temp");
+            Directory.CreateDirectory(tempDir);
+            File.WriteAllText(Path.Combine(tempDir, "last_error_code.ucmd"), code);
+        }
+
+        /// <summary>console 审计回显截断：~500 字符，注明总长（全文在发送方手里）。</summary>
+        private static string EchoTruncate(string code) =>
+            code.Length <= 500 ? code : code.Substring(0, 500) + $"\n... (echo truncated, {code.Length} chars total)";
+
+        /// <summary>
+        /// 文件形态与内联形态的共享执行核心：字符串进 → ExecuteScriptResult 出。
+        /// llm_hints → 参数注入 → ANTLR 解析 → 安全检查 → 执行（含 Unity console 错误捕获）→
+        /// 结果组装（含 PARTIAL_RESULTS 提示）。调用方负责文件相关的装载/删除/Temp 副本
+        /// 与内联形态的审计回显。
+        /// </summary>
+        private static ExecuteScriptResult ExecuteScriptCore(string script, string? contextObjectPath, Dictionary<string, object>? args)
+        {
+            var result = new ExecuteScriptResult { success = true };
+
             // LLM 提示检查(检查常见错误模式)——无论成功/失败/语法错误都返回,
             // 语法错误时 LLM 最需要这些提示,因此必须在任何提前 return 之前填充
             result.llm_hints = LlmHintChecker.Check(script);
@@ -176,7 +315,6 @@ namespace UnityUse.ScriptExecutor
                 // 5. 返回结果
                 result.success = scriptResult.success;
                 result.data = scriptResult.result;
-                result.script_path = scriptPath;  // 记录脚本路径
 
                 // 把 Unity Console 错误挂到结果数据，让调用方得知 Unity 拒绝了操作
                 if (scriptResult.result != null && capturedUnityErrors.Count > 0)
@@ -220,20 +358,6 @@ namespace UnityUse.ScriptExecutor
                 }
 
                 // result 已包含 output 和 objects，无需额外复制
-
-                // 6. 成功后删除临时脚本文件
-                if (scriptResult.success && deleteOnSuccess && !string.IsNullOrEmpty(resolvedScriptPath))
-                {
-                    try
-                    {
-                        File.Delete(resolvedScriptPath);
-                        Debug.Log($"[ScriptExecutor] Deleted temporary script: {resolvedScriptPath}");
-                    }
-                    catch (Exception ex)
-                    {
-                        Debug.LogWarning($"[ScriptExecutor] Failed to delete temporary script: {ex.Message}");
-                    }
-                }
             }
             catch (ScriptSafetyException ex)
             {
@@ -280,19 +404,6 @@ namespace UnityUse.ScriptExecutor
                 // 放在 finally 里：无论从哪个路径返回（解析失败提前 return / 异常 / 执行失败）都覆盖，
                 // 否则脚本解析/运行失败在 get_logs 里完全静默，用户无法区分"编译失败 / 脚本未加载 / 运行崩溃"。
                 LogScriptFailure(result);
-            }
-
-            // 脚本执行失败时，将脚本复制到 Temp 目录
-            if (!result.success && !string.IsNullOrEmpty(resolvedScriptPath) && File.Exists(resolvedScriptPath))
-            {
-                try
-                {
-                    CopyFailedScriptToTemp(resolvedScriptPath);
-                }
-                catch (Exception copyEx)
-                {
-                    Debug.LogWarning($"[ScriptExecutor] Failed to copy error script to Temp: {copyEx.Message}");
-                }
             }
 
             // （llm_hints 已在参数注入后、解析之前填充，确保语法错误时也能返回）

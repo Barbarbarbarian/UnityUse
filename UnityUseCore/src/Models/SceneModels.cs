@@ -40,6 +40,11 @@ public class GetObjectParameters
     /// 上限 100）。替代"childCount>0 但无子物体信息"的下钻盲区。默认 false。
     /// </summary>
     public bool Children { get; set; } = false;
+    /// <summary>
+    /// 字段过滤（2026-10）：只返回按名匹配（忽略大小写，条目 key 去 m_ 前缀后比较）的字段，
+    /// 未命中名进结果 missing 列表。null/空 = 全量转储。仅 Editor 支持（Player 连接会显式报错）。
+    /// </summary>
+    public List<string>? Props { get; set; }
 }
 
 /// <summary>

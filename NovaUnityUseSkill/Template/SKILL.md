@@ -59,6 +59,10 @@ UnityUse list_hierarchy --depth=-1
 # Get object details
 UnityUse get_object "Main Camera"
 
+# Get object details - only the 2-3 fields you need (probes stop paying for full dumps;
+# unmatched names land in the result's `missing` list)
+UnityUse get_object "Canvas/HudRoot/HeaderPanel/TextSpecies" --props=text,fontSize
+
 # Search objects
 UnityUse find_objects Enemy
 ```
@@ -80,6 +84,11 @@ UnityUse execute_script UcmdScripts/create_game_object.ucmd
 
 ### 4. Execute Scripts
 
+**File vs inline — pick by reuse:**
+- **Reusable build logic** → write a `.ucmd` file (or an Addon) and `execute_script` it
+- **One-shot probes/verifications (1-3 lines)** → `execute_code` inline — no file round-trip,
+  no `Temp/` litter, no `--delete-on-success` trap
+
 ```bash
 # Execute script from file
 UnityUse execute_script myscript.ucmd
@@ -95,7 +104,32 @@ UnityUse execute_script temp.ucmd --delete-on-success=false
 
 # Execute with arguments (pass JSON via --args)
 UnityUse execute_script create_game_object.ucmd --args '{"name": "Cube", "position": {"x": 0, "y": 1, "z": 0}}'
+
+# --- Inline code (same executor/semantics as execute_script; error line/column
+# --- relative to the passed code; strict semicolons apply) ---
+UnityUse execute_code --code 'log(1 + 2);'
+UnityUse execute_code 'var v = go.GetComponent(TMPro.TMP_Text); return v.text;'   # positional form
+
+# Multi-line / quotes / Unicode: --code-b64 (UTF-8 base64, decoded client-side —
+# zero Windows shell-escaping pain). PowerShell:
+$code = @'
+var v = go.GetComponent(TMPro.TMP_Text);
+log("角度: 45\u00B0");
+'@
+UnityUse execute_code --code-b64 ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($code)))
+
+# Pipe form (humans: run any .ucmd without copying it into the project):
+Get-Content -Raw probe.ucmd | UnityUse execute_stdin
 ```
+
+> `--code` caveat: Windows command-line parsing consumes backslashes before quotes —
+> single-line, quote-free code only. Multi-line or quote-bearing code: `--code-b64` or `execute_stdin`.
+> Audit trail: inline code has no disk trail; the Unity console echoes every execution
+> (success and failure, truncated to ~500 chars) — `get_logs --filter "execute_code"`.
+> On failure the code is dumped to `Temp/last_error_code.ucmd` and the response's
+> `CODE_DUMPED_TO_FILE` hint carries the path — edit just the failing part there and
+> re-run with `UnityUse execute_script Temp/last_error_code.ucmd` instead of resending
+> the whole code. If escaping errors keep biting, prefer a script file + path.
 
 > **Checking results:** On success the CLI prints `Output:` (your `log()`/`print()` lines), `Objects:`, and `Return value:`. It also prints a yellow **`Unity console errors`** block when a Unity internal API rejected an operation (e.g. `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script) — `execute_script` still reports success because the script ran, but Unity refused the call. **Always check this block** (or the `result.unity_console_errors` field) before assuming an operation landed.
 

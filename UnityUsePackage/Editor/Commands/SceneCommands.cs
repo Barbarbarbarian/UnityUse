@@ -178,9 +178,10 @@ namespace UnityUse.Editor.Commands
             var includePrefabInfo = parsed.include_prefab_info;
             var includePrefabOverrides = parsed.include_prefab_overrides;
             var includeChildren = parsed.children;
+            var props = parsed.props is { Count: > 0 } ? parsed.props : null;
 
             if (!string.IsNullOrEmpty(parsed!.asset_path))
-                return GetObjectByAssetPath(parsed.asset_path!, includePrefabInfo, includePrefabOverrides, includeChildren);
+                return GetObjectByAssetPath(parsed.asset_path!, includePrefabInfo, includePrefabOverrides, includeChildren, props);
 
             if (parsed.instance_id.HasValue && parsed.instance_id.Value != 0)
             {
@@ -189,7 +190,7 @@ namespace UnityUse.Editor.Commands
                     throw new Exception($"Object not found with instance_id: {parsed.instance_id.Value}");
                 if (obj is not GameObject go)
                     throw new Exception($"Not a GameObject: {obj.GetType().Name}");
-                return GetObjectDetail(go, includePrefabInfo, includePrefabOverrides, includeChildren);
+                return GetObjectDetail(go, includePrefabInfo, includePrefabOverrides, includeChildren, props);
             }
 
             if (!string.IsNullOrEmpty(parsed.scene_path))
@@ -197,7 +198,7 @@ namespace UnityUse.Editor.Commands
                 var obj = ScenePathUtil.GetGameObject(parsed.scene_path);
                 if (obj == null)
                     throw new Exception($"Object not found at path: {parsed.scene_path}");
-                return GetObjectDetail(obj, includePrefabInfo, includePrefabOverrides, includeChildren);
+                return GetObjectDetail(obj, includePrefabInfo, includePrefabOverrides, includeChildren, props);
             }
 
             throw new Exception("scene_path, instance_id, or asset_path is required");
@@ -206,7 +207,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 通过资产路径加载资产并返回详情（支持 Prefab 和 ScriptableObject）
         /// </summary>
-        private static AssetInfo GetObjectByAssetPath(string assetPath, bool includePrefabInfo, bool includePrefabOverrides, bool includeChildren = false)
+        private static AssetInfo GetObjectByAssetPath(string assetPath, bool includePrefabInfo, bool includePrefabOverrides, bool includeChildren = false, List<string>? props = null)
         {
             var asset = AssetDatabase.LoadMainAssetAtPath(assetPath);
             if (asset == null)
@@ -214,7 +215,7 @@ namespace UnityUse.Editor.Commands
 
             if (asset is GameObject go)
             {
-                var info = GetObjectDetail(go, includePrefabInfo, includePrefabOverrides, includeChildren);
+                var info = GetObjectDetail(go, includePrefabInfo, includePrefabOverrides, includeChildren, props);
                 info.asset_path = assetPath;
                 info.asset_guid = AssetDatabase.AssetPathToGUID(assetPath);
                 info.asset_type = "prefab";
@@ -351,7 +352,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 获取物体的详细信息（包含组件属性）
         /// </summary>
-        private static GameObjectInfo GetObjectDetail(GameObject obj, bool includePrefabInfo = false, bool includePrefabOverrides = false, bool includeChildren = false)
+        private static GameObjectInfo GetObjectDetail(GameObject obj, bool includePrefabInfo = false, bool includePrefabOverrides = false, bool includeChildren = false, List<string>? props = null)
         {
             var info = new GameObjectInfo
             {
@@ -377,6 +378,10 @@ namespace UnityUse.Editor.Commands
             // 屏幕几何计算字段（附属信息，失败只写 screen_geometry_note 不影响 get_object 成败）
             UiScreenGeom.FillScreenGeometry(info, obj);
 
+            // props 过滤（2026-10）：跨组件收集命中名，最后算 missing（请求序）
+            var propFilter = props is { Count: > 0 } ? props : null;
+            var matchedProps = propFilter != null ? new HashSet<string>(StringComparer.OrdinalIgnoreCase) : null;
+
             foreach (var comp in obj.GetComponents<Component>())
             {
                 if (comp == null)
@@ -388,8 +393,37 @@ namespace UnityUse.Editor.Commands
                 var typeName = comp.GetType().Name;
                 info.components.Add(typeName);
 
-                // 获取组件属性
-                var properties = ComponentPropertyPrinter.GetComponentProperties(comp);
+                // 获取组件属性（过滤模式下跳过全量文本拼装——命中条目重建，见下）
+                var properties = propFilter != null ? "" : ComponentPropertyPrinter.GetComponentProperties(comp);
+                var entries = ComponentPropertyPrinter.GetComponentPropertyEntries(comp);
+
+                // 字段过滤：按名精确匹配（忽略大小写；key 去 m_ 前缀后比较——m_LocalPosition
+                // 匹配请求 localPosition/LocalPosition）；_truncated/_error 元条目始终保留
+                //（携带集合状态）。文本形态 properties 由命中条目重建，保持 text/json 一致。
+                if (propFilter != null)
+                {
+                    var kept = new List<PropertyEntry>();
+                    foreach (var entry in entries)
+                    {
+                        if (entry.key.StartsWith("_"))
+                        {
+                            kept.Add(entry);
+                            continue;
+                        }
+                        var normalized = entry.key.StartsWith("m_") ? entry.key.Substring(2) : entry.key;
+                        if (propFilter.Any(p => string.Equals(p, normalized, StringComparison.OrdinalIgnoreCase) ||
+                                                 string.Equals(p, entry.key, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            kept.Add(entry);
+                            matchedProps!.Add(normalized);
+                            matchedProps.Add(entry.key);
+                        }
+                    }
+                    entries = kept;
+                    properties = kept.Count == 0
+                        ? "(no requested fields on this component)"
+                        : string.Join("\n", kept.Where(e => !e.key.StartsWith("_")).Select(e => $"{e.key} = {e.display}"));
+                }
 
                 // 获取组件 enabled 状态（Behaviour 有 enabled 属性）
                 bool? enabled = null;
@@ -403,8 +437,16 @@ namespace UnityUse.Editor.Commands
                     type = typeName,
                     enabled = enabled,
                     properties = properties ?? string.Empty,
-                    property_entries = ComponentPropertyPrinter.GetComponentPropertyEntries(comp)
+                    property_entries = entries
                 });
+            }
+
+            // 未命中的请求字段（按请求顺序）——提示 agent 字段名可能拼错或不在该物体上；
+            // 只在有未命中时赋值（空列表没有信息量，序列化也省一个字段）
+            if (propFilter != null)
+            {
+                var unmatched = propFilter.Where(p => !matchedProps!.Contains(p)).ToList();
+                if (unmatched.Count > 0) info.missing = unmatched;
             }
 
             // Prefab 实例信息（Editor only，include_prefab_info=true 时填充）
@@ -843,6 +885,11 @@ namespace UnityUse.Editor.Commands
         public bool include_prefab_overrides = false;
         /// <summary>附带子物体导航摘要（children_summary：total/truncated/items，items 上限 100）。默认 false。</summary>
         public bool children = false;
+        /// <summary>
+        /// 字段过滤（2026-10）：只返回按名匹配（忽略大小写；条目 key 去 m_ 前缀后比较）的
+        /// 字段/属性，未命中名进结果 missing 列表。null/空 = 全量转储（默认，行为不变）。
+        /// </summary>
+        public List<string>? props = null;
     }
 
     [Serializable]
