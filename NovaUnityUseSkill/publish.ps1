@@ -43,13 +43,24 @@ Write-Host "Step 3: Publishing UnityUseCli..." -ForegroundColor Yellow
 Push-Location $CliProjectDir
 dotnet publish -c Release -r $Platform -o $BinDir
 
-# 4. 复制参考文档
+# 4. 复制参考文档（SKILL.md 的文档地图引用全部六份，缺一会断链接）
 Write-Host "Step 4: Copying reference docs..." -ForegroundColor Yellow
-if (Test-Path $ScriptLangDoc) {
-    Copy-Item -Path $ScriptLangDoc -Destination $ReferenceDir -Force
-    Write-Host "  Copied ScriptLanguage.md" -ForegroundColor Gray
-} else {
-    Write-Host "  Warning: ScriptLanguage.md not found at $ScriptLangDoc" -ForegroundColor Red
+$ReferenceDocs = @(
+    "ScriptLanguage.md",
+    "CSharpCompatibility.md",
+    "KnownGotchas.md",
+    "ToolsDetail.md",
+    "VerificationPatterns.md",
+    "RuntimePlayer.md"
+)
+foreach ($doc in $ReferenceDocs) {
+    $src = Join-Path (Join-Path $RepoRoot "Docs") $doc
+    if (Test-Path $src) {
+        Copy-Item -Path $src -Destination $ReferenceDir -Force
+        Write-Host "  Copied $doc" -ForegroundColor Gray
+    } else {
+        Write-Host "  Warning: $doc not found at $src" -ForegroundColor Red
+    }
 }
 
 # 5. 完成
@@ -59,5 +70,5 @@ Write-Host "Output directory: $UnityUseDir" -ForegroundColor Cyan
 Write-Host "" -ForegroundColor Green
 Write-Host "Contents:" -ForegroundColor White
 Write-Host "  - SKILL.md" -ForegroundColor Gray
-Write-Host "  - bin/UnityUseCli.exe (and dependencies)" -ForegroundColor Gray
-Write-Host "  - reference/ScriptLanguage.md" -ForegroundColor Gray
+Write-Host "  - bin/UnityUse.exe (and dependencies)" -ForegroundColor Gray
+Write-Host "  - references/ (ScriptLanguage / CSharpCompatibility / KnownGotchas / ToolsDetail / VerificationPatterns / RuntimePlayer)" -ForegroundColor Gray
