@@ -25,6 +25,33 @@ it became a derived field), not official release dates.
   connection to project B) from "absolute paths unsupported" and misdiagnosed exactly
   that; the sandbox behavior itself is unchanged
 
+**UCMD strict semicolons — statements must end with `;` (BREAKING)**
+
+- every simple statement now requires a terminating `;` — including `using`/`break`/
+  `continue`/`return`/`throw` and the second `for`-header separator, whose old
+  `SEMI?` leniency is removed (grammar `SEMI?` → `SEMI`, ANTLR regenerated).
+  Block statements (`if`/`while`/`for`/`foreach`/function bodies) remain exempt;
+  expressions continue across lines when a line ends with an operator/dot/comma/
+  open bracket (newline was always plain whitespace to the lexer)
+- missing semicolons get a dedicated diagnosis instead of a recovery cascade:
+  on parse failure `AntlrDriver` re-parses with heuristically inserted `;` — a
+  clean retry yields `Expected ';' (UCMD requires semicolons after statements …)`
+  errors positioned at the next token (CS1002-style) naming the statement's line;
+  any other syntax error keeps its original messages, so the two classes are
+  distinguishable. This replaces the abandoned "fix ASI failure on dotted types"
+  direction (superseded by decision)
+- motivation (verified): no-semicolon scripts already parsed unreliably — the
+  recovery-based tolerance cascaded errors far from the true cause and produced
+  agent misdiagnoses (e.g. "GetComponent<TMP_Text> returns null (abstract)" from
+  what was a parse-level cascade); C#-mode agents write semicolons anyway
+- scripts that omitted semicolons on those statement forms now fail to parse and
+  must add them; corpus `negative/return_nosemi` + `negative/using_nosemi` flip
+  ACCEPT→REJECT (their placement finally matches), `edge/e08_usings` gained its
+  missing `;`, baseline refreshed; tests: `ExecutorSemicolonStrictTests` (9
+  cases incl. the dotted-type scenario and operator-continuation regression);
+  headless 977/0/8; live-editor e2e verified in BioMed (banner fetch +
+  `GetComponent(TMPro.TMP_Text)` + `1 +\n2` continuation + clean missing-`;` error)
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a

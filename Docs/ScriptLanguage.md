@@ -86,7 +86,7 @@ Button saveBtn = null;
 Transform playerTransform = player.transform;
 ```
 
-**说明：** 分号必需。
+**说明：** 分号**严格必需**（2026-10 起，breaking change）：所有简单语句——包括 `using`/`break`/`continue`/`return`/`throw`——必须以 `;` 结束；块结构语句（`if`/`while`/`for`/`foreach`/函数体）由 `{}` 界定，不需要分号。行尾是运算符、`.`、逗号或开括号时表达式跨行延续（换行对词法器就是空白）。缺分号会得到定向报错 `Expected ';' (UCMD requires semicolons after statements …)`，位置指向下一 token（CS1002 风格）并注明语句结束行；其他语法错误不受影响。
 
 ### 数据类型
 

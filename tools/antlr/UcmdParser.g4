@@ -177,7 +177,13 @@ statement
     | { !IsNonDottedTypeKeywordAhead() }? expressionStatement         # exprStmt
     ;
 
-usingStatement : USING dottedIdentifier SEMI? ;
+// STRICT SEMICOLONS (2026-10): every simple statement ends with ';' — the old
+// SEMI? leniency on using/break/continue/return/throw (and the optional second
+// for-header ';') is removed. Block-structured statements (if/while/for/
+// foreach/function bodies bounded by '{}') are exempt, as in C#. Missing ';'
+// gets a dedicated diagnosis in AntlrDriver (semicolon re-parse probe), which
+// reports the exact line ends needing one instead of a recovery cascade.
+usingStatement : USING dottedIdentifier SEMI ;
 
 // Legacy quirk: 'using A.;' is accepted (a trailing dot is silently consumed).
 dottedIdentifier : IDENTIFIER (DOT IDENTIFIER)* DOT? ;
@@ -238,8 +244,9 @@ forInit
 
 forVarDecl : (VAR | INT | FLOAT) IDENTIFIER (EQUAL expression)? SEMI ;
 
-// Legacy quirk: the second header semicolon is optional (Match result ignored).
-forCond : expression? SEMI? ;
+// Legacy quirk (REMOVED 2026-10, strict semicolons): the second header
+// semicolon used to be optional. Now required, as in C#.
+forCond : expression? SEMI ;
 
 forIter : (expression (compoundAssignOp expression)?)? ;
 
@@ -260,11 +267,11 @@ whileStatement : WHILE LPAREN expression RPAREN controlFlowBody ;
 
 block : LBRACE statement* RBRACE ;
 
-breakStatement : BREAK SEMI? ;
-continueStatement : CONTINUE SEMI? ;
+breakStatement : BREAK SEMI ;
+continueStatement : CONTINUE SEMI ;
 returnStatement
-    : RETURN expression SEMI?                        # returnWithValue
-    | { IsReturnBoundaryAhead() }? RETURN SEMI?      # returnBare
+    : RETURN expression SEMI                        # returnWithValue
+    | { IsReturnBoundaryAhead() }? RETURN SEMI      # returnBare
     ;
 
 // Degraded try-catch (2026-08): parsed so AI-written scripts containing
@@ -285,7 +292,7 @@ finallyClause : FINALLY block ;
 
 // Degraded throw (degradation partner of tryStatement): parsed and dropped
 // by the AstBuilder. Bare 'throw;' and 'throw expr;' are both accepted.
-throwStatement : THROW expression? SEMI? ;
+throwStatement : THROW expression? SEMI ;
 
 // Simple '=' is never seen here: it is always consumed inside the expression
 // (AssignmentExpression), matching legacy ParseExpressionOrAssignment.

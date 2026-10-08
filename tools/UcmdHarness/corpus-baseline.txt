@@ -13772,7 +13772,7 @@ REJECT corpus\edge\n23_catch_empty_parens.ucmd
 REJECT corpus\edge\n23_two_strings.ucmd
   error L1:13 Unexpected token: '"b"' (expected ',' or ';')
 REJECT corpus\edge\n24_return_return.ucmd
-  error L1:1 Unexpected token: 'return'
+  error L1:7 Unexpected token: 'return'
 REJECT corpus\edge\n25_using_noname.ucmd
   error L1:6 Expected identifier, got ';'
 REJECT corpus\negative\bad_exp.ucmd
@@ -14140,7 +14140,7 @@ root.Line = Int32:0
 root.Column = Int32:0
 
 REJECT corpus\negative\newline_decl.ucmd
-  error L1:11 Unexpected token: 'var'
+  error L2:1 Expected ';' (UCMD requires semicolons after statements — statement ends at line 1)
 ACCEPT corpus\negative\new_generic2.ucmd
 root : Program
 root.Statements = List`1[1]
@@ -14176,7 +14176,7 @@ root.Line = Int32:0
 root.Column = Int32:0
 
 REJECT corpus\negative\no_semicolon.ucmd
-  error L1:10 Unexpected token: '<EOF>' (expected ',' or ';')
+  error L1:10 Expected ';' (UCMD requires semicolons after statements — statement ends at line 1)
 ACCEPT corpus\negative\nullco.ucmd
 root : Program
 root.Statements = List`1[1]
@@ -14350,31 +14350,9 @@ root.Line = Int32:0
 root.Column = Int32:0
 
 REJECT corpus\negative\return_before_brace.ucmd
-  error L2:1 Unexpected token: '}' (expected an expression)
-ACCEPT corpus\negative\return_nosemi.ucmd
-root : Program
-root.Statements = List`1[1]
-root.Statements[0] : ReturnStatement
-root.Statements[0].Value : BinaryExpression
-root.Statements[0].Value.Left : LiteralExpression
-root.Statements[0].Value.Left.Value = Int32:1
-root.Statements[0].Value.Left.Type = LiteralType:Integer
-root.Statements[0].Value.Left.Line = Int32:1
-root.Statements[0].Value.Left.Column = Int32:8
-root.Statements[0].Value.Operator = TokenType:Plus
-root.Statements[0].Value.Right : LiteralExpression
-root.Statements[0].Value.Right.Value = Int32:2
-root.Statements[0].Value.Right.Type = LiteralType:Integer
-root.Statements[0].Value.Right.Line = Int32:1
-root.Statements[0].Value.Right.Column = Int32:12
-root.Statements[0].Value.Line = Int32:1
-root.Statements[0].Value.Column = Int32:12
-root.Statements[0].Line = Int32:1
-root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
-root.Line = Int32:0
-root.Column = Int32:0
-
+  error L1:7 Unexpected token: '}'
+REJECT corpus\negative\return_nosemi.ucmd
+  error L1:13 Expected ';' (UCMD requires semicolons after statements — statement ends at line 1)
 ACCEPT corpus\negative\sci_float.ucmd
 root : Program
 root.Statements = List`1[1]
@@ -14483,27 +14461,8 @@ root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
-ACCEPT corpus\negative\using_nosemi.ucmd
-root : Program
-root.Statements = List`1[2]
-root.Statements[0] : UsingStatement
-root.Statements[0].Namespace = String:"UnityEngine.UI"
-root.Statements[0].Line = Int32:1
-root.Statements[0].Column = Int32:1
-root.Statements[1] : VarDeclaration
-root.Statements[1].Name = String:"x"
-root.Statements[1].TypeName = null
-root.Statements[1].Initializer : LiteralExpression
-root.Statements[1].Initializer.Value = Int32:1
-root.Statements[1].Initializer.Type = LiteralType:Integer
-root.Statements[1].Initializer.Line = Int32:2
-root.Statements[1].Initializer.Column = Int32:9
-root.Statements[1].Line = Int32:2
-root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
-root.Line = Int32:0
-root.Column = Int32:0
-
+REJECT corpus\negative\using_nosemi.ucmd
+  error L2:1 Expected ';' (UCMD requires semicolons after statements — statement ends at line 1)
 ACCEPT corpus\parser-tests\ExecutorFunctionTests.001.Parser_Parses_Function_WithBody.ucmd
 root : Program
 root.Statements = List`1[1]

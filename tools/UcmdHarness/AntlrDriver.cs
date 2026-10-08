@@ -29,30 +29,24 @@ namespace UcmdHarness
             var errors = new List<AntlrParseError>();
             try
             {
-                var input = new AntlrInputStream(source);
-                var lexer = new Antlr.Gen.UcmdLexer(input);
-                lexer.RemoveErrorListeners();
-                lexer.AddErrorListener(new CollectingErrorListener(errors));
+                var (tree, tokens) = RunAntlr(source, errors);
 
-                var tokens = new CommonTokenStream(lexer);
-                var parser = new Antlr.Gen.UcmdParser(tokens);
-                parser.RemoveErrorListeners();
-                parser.AddErrorListener(new CollectingErrorListener(errors));
-                parser.ErrorHandler = new LegacyPositionErrorStrategy(errors);
-
-                var tree = parser.program();
-
-                AstProgram? program = null;
-                if (errors.Count == 0)
+                if (errors.Count > 0)
                 {
-                    var builder = new AntlrAstBuilder(tokens, source, errors);
-                    program = builder.BuildProgram(tree);
-                    // 降级备注随 Program 带出(与包内副本同款)
-                    if (program != null && builder.CompilerNotes.Count > 0)
-                    {
-                        foreach (var note in builder.CompilerNotes)
-                            program.CompilerNotes.Add(note);
-                    }
+                    // 严格分号模式（2026-10）：先做缺分号诊断——补 ';' 重解析干净则用
+                    // 定向报错取代恢复级联；否则（其他语法错误）保留原始报错
+                    var diagnosed = DiagnoseMissingSemicolons(source);
+                    if (diagnosed != null) errors = diagnosed;
+                    return (null, errors);
+                }
+
+                var builder = new AntlrAstBuilder(tokens, source, errors);
+                var program = builder.BuildProgram(tree);
+                // 降级备注随 Program 带出(与包内副本同款)
+                if (program != null && builder.CompilerNotes.Count > 0)
+                {
+                    foreach (var note in builder.CompilerNotes)
+                        program.CompilerNotes.Add(note);
                 }
 
                 return (errors.Count == 0 ? program : null, errors);
@@ -63,6 +57,180 @@ namespace UcmdHarness
                 errors.Add(new AntlrParseError { Line = 0, Column = 0, Message = ex.GetType().Name + ": " + ex.Message });
                 return (null, errors);
             }
+        }
+
+        /// <summary>跑一遍 lexer+parser（收集错误到 errors），返回树与 token 流。</summary>
+        private static (UcmdParser.ProgramContext tree, CommonTokenStream tokens) RunAntlr(
+            string source, List<AntlrParseError> errors)
+        {
+            var input = new AntlrInputStream(source);
+            var lexer = new Antlr.Gen.UcmdLexer(input);
+            lexer.RemoveErrorListeners();
+            lexer.AddErrorListener(new CollectingErrorListener(errors));
+
+            var tokens = new CommonTokenStream(lexer);
+            var parser = new Antlr.Gen.UcmdParser(tokens);
+            parser.RemoveErrorListeners();
+            parser.AddErrorListener(new CollectingErrorListener(errors));
+            parser.ErrorHandler = new LegacyPositionErrorStrategy(errors);
+
+            return (parser.program(), tokens);
+        }
+
+        // ==================== 严格分号诊断（2026-10） ====================
+
+        /// <summary>
+        /// 严格分号模式的缺分号诊断：主解析失败后，按换行启发式在每个疑似语句行尾补一个
+        /// ';' 重新解析。补后 100% 干净 ⇒ 失败的唯一根因是缺分号，按补入位置生成定向
+        /// "Expected ';'" 报错（取代 ANTLR 恢复级联）；否则保留原始错误——其他语法错误
+        /// 完全不受影响。启发式失败安全：任何误补都会让重解析失败，自动退回原始报错。
+        /// 与包内 UnityUsePackage/Runtime/ScriptExecutor/Antlr/AntlrDriver.cs 保持同步
+        /// （开发在 harness 副本上验证后搬运到包）。
+        /// </summary>
+        private static List<AntlrParseError>? DiagnoseMissingSemicolons(string source)
+        {
+            var fixedSource = InsertSemicolonGuesses(source, out var insertionPoints);
+            if (insertionPoints.Count == 0) return null;
+
+            var retryErrors = new List<AntlrParseError>();
+            RunAntlr(fixedSource, retryErrors);
+            if (retryErrors.Count > 0) return null;
+
+            var result = new List<AntlrParseError>();
+            foreach (var (errLine, errCol, codeLine) in insertionPoints)
+            {
+                result.Add(new AntlrParseError
+                {
+                    Line = errLine,
+                    Column = errCol,
+                    Message = $"Expected ';' (UCMD requires semicolons after statements — statement ends at line {codeLine})"
+                });
+            }
+            return result;
+        }
+
+        /// <summary>行尾为这些字符时是续行（运算符/点/逗号/开括号等），不补 ';'。</summary>
+        private static readonly HashSet<char> LineEndNoInsert = new HashSet<char>
+            { ';', '{', '}', ',', '.', '(', '[', ':', '?', '&', '|', '+', '-', '*', '/', '%', '=', '<', '>', '~', '^' };
+
+        /// <summary>下一行以这些字符开头时是续行（调用实参/索引/二元运算/成员访问等），不补。</summary>
+        private static readonly HashSet<char> NextStartNoInsert = new HashSet<char>
+            { ')', ']', ',', '.', '?', '&', '|', '+', '-', '*', '/', '%', '<', '>', '=', ':', '~', '^', '(' };
+
+        /// <summary>下一行以这些关键字开头时是语法续接，不补。</summary>
+        private static readonly HashSet<string> NextWordNoInsert = new HashSet<string> { "else", "in", "as", "is" };
+
+        /// <summary>行内容仅为这些关键字时不补（块结构关键字，等 body/块跟在后面）。</summary>
+        private static readonly HashSet<string> CurWordNoInsert = new HashSet<string> { "else", "do", "try", "catch", "finally" };
+
+        /// <summary>控制头关键字：行尾 ')' 时单语句体可能跟在下一行，不补。</summary>
+        private static readonly HashSet<string> ControlHeaders = new HashSet<string> { "if", "else", "for", "foreach", "while" };
+
+        /// <summary>
+        /// 按换行启发式在疑似语句行尾插入 ';'。返回补后的源码（\r\n 归一为 \n——解析等价），
+        /// 并给出每个插入点的报错位置（下一代码 token 的 1-based line/column；EOF 时为行尾）。
+        /// </summary>
+        private static string InsertSemicolonGuesses(
+            string source, out List<(int errLine, int errCol, int codeLine)> insertionPoints)
+        {
+            insertionPoints = new List<(int, int, int)>();
+
+            var normalized = source.Replace("\r\n", "\n");
+            var lines = normalized.Split('\n');
+
+            // 每个含代码的行：行号、原始行、代码末尾（行注释/块注释之前）的原始列、首词
+            var codeLines = new List<(int lineNo, string raw, int codeEnd, string firstWord, char firstChar, int firstCol)>();
+            bool inBlock = false;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var (blockAfter, codeEnd) = ScanLineCodeEnd(lines[i], inBlock);
+                inBlock = blockAfter;
+                var code = lines[i].Substring(0, codeEnd);
+                var trimmedStart = code.TrimStart();
+                if (trimmedStart.Length == 0) continue;   // 空行/纯注释行：不构成语句边界
+                int firstCol = code.Length - trimmedStart.Length;
+                codeLines.Add((i + 1, lines[i], codeEnd, ExtractWord(trimmedStart), trimmedStart[0], firstCol));
+            }
+
+            var sb = new System.Text.StringBuilder(normalized);
+            // 行起始绝对偏移；自后向前插入避免位移
+            int[] lineStarts = new int[lines.Length + 1];
+            for (int i = 0; i < lines.Length; i++) lineStarts[i + 1] = lineStarts[i] + lines[i].Length + 1;
+
+            for (int k = codeLines.Count - 1; k >= 0; k--)
+            {
+                var cur = codeLines[k];
+                var code = cur.raw.Substring(0, cur.codeEnd);
+                var trimmedEnd = code.TrimEnd();
+                if (trimmedEnd.Length == 0) continue;
+                char last = trimmedEnd[trimmedEnd.Length - 1];
+
+                if (LineEndNoInsert.Contains(last)) continue;
+                if (ControlHeaders.Contains(cur.firstWord) && last == ')') continue;      // 控制头，单语句体可跟行
+                if (CurWordNoInsert.Contains(cur.firstWord) && trimmedEnd == cur.firstWord) continue;
+
+                bool hasNext = k + 1 < codeLines.Count;
+                if (hasNext)
+                {
+                    var next = codeLines[k + 1];
+                    if (NextStartNoInsert.Contains(next.firstChar)) continue;
+                    if (NextWordNoInsert.Contains(next.firstWord)) continue;
+                }
+
+                sb.Insert(lineStarts[cur.lineNo - 1] + cur.codeEnd, ';');
+                int errLine, errCol;
+                if (hasNext) { var next = codeLines[k + 1]; errLine = next.lineNo; errCol = next.firstCol + 1; }
+                else { errLine = cur.lineNo; errCol = trimmedEnd.Length + 1; }
+                insertionPoints.Add((errLine, errCol, cur.lineNo));
+            }
+
+            insertionPoints.Reverse();   // 倒序插入防位移，报错顺序恢复自上而下
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 扫描一行，返回代码真正结束的原始列（'//' 注释之前；块注释内容不算代码）与
+        /// 块注释是否跨行未闭合。字符串/字符字面量状态在行内跟踪（UCMD 字面量不含裸换行）。
+        /// </summary>
+        private static (bool blockAfter, int codeEnd) ScanLineCodeEnd(string line, bool inBlock)
+        {
+            bool inStr = false, inChar = false;
+            int i = 0;
+            while (i < line.Length)
+            {
+                char c = line[i];
+                if (inBlock)
+                {
+                    if (c == '*' && i + 1 < line.Length && line[i + 1] == '/') { inBlock = false; i += 2; }
+                    else i++;
+                    continue;
+                }
+                if (inStr || inChar)
+                {
+                    if (c == '\\') i += 2;
+                    else
+                    {
+                        if (inStr && c == '"') inStr = false;
+                        else if (inChar && c == '\'') inChar = false;
+                        i++;
+                    }
+                    continue;
+                }
+                if (c == '"') { inStr = true; i++; continue; }
+                if (c == '\'') { inChar = true; i++; continue; }
+                if (c == '/' && i + 1 < line.Length && line[i + 1] == '/') return (false, i);
+                if (c == '/' && i + 1 < line.Length && line[i + 1] == '*') { inBlock = true; i += 2; continue; }
+                i++;
+            }
+            return (inBlock, line.Length);
+        }
+
+        /// <summary>行首词（字母/下划线序列），用于关键字判断。</summary>
+        private static string ExtractWord(string s)
+        {
+            int n = 0;
+            while (n < s.Length && (char.IsLetter(s[n]) || s[n] == '_')) n++;
+            return s.Substring(0, n);
         }
 
         private sealed class CollectingErrorListener : IAntlrErrorListener<IToken>, IAntlrErrorListener<int>

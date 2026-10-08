@@ -158,11 +158,12 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 
 UCMD scripts are a simplified subset of C# with these key restrictions:
 
+- **Statements end with `;` (strictly enforced)** — every simple statement, including `using`/`break`/`continue`/`return`/`throw`; block statements (`if`/`while`/`for`/`foreach`/function bodies) are exempt. A missing semicolon is reported as `Expected ';'` pointing at the next token. Expressions continue across lines when a line ends with an operator or `.`
 - Variable declarations prefer `var`; explicit declarations also work for primitive keywords (`int`/`string`/…) and using-resolved short type names (`Button b = null;`), but NOT dotted (`UnityEngine.UI.Button b`) or generic (`List<int> l`) type names
 - Lambda expressions (`=>`) are not supported; use `foreach`/`for` loops instead
 - Expressions should stay on one line (continuing after a binary operator works, but is not recommended)
 - Reflection APIs (typeof/GetType/GetField/get) are blocked by the safety sandbox — use `PropUtils.GetProperty`/`SetProperty` for Unity serialized fields, `DebugUtils.GetFields`/`GetProperties`/`Dump` for object inspection
-- Only `UnityEngine` and `System.Linq` are auto-imported. All other namespaces (`UnityEditor`, `TMPro`, `UnityEngine.UI`, project-specific namespaces, etc.) require an explicit `using` declaration or fully qualified type names
+- Only `UnityEngine` and `System.Linq` are auto-imported everywhere; `UnityEditor` is additionally auto-imported under the Editor. All other namespaces (`TMPro`, `UnityEngine.UI`, project-specific namespaces, etc.) require an explicit `using` declaration or fully qualified type names
 
 ### Variable Declaration
 

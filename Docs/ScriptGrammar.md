@@ -48,6 +48,6 @@
   catch 子句与 throw 丢弃——异常照常终止脚本，但 **finally 在 try 块正常完成、出错或
   控制流穿透时均执行**（主执行器用 C# try/finally 实现）。步进调试器中 try 块整块原子执行。
   详见 `UcmdParser.g4` 注释与 [CSharpCompatibility.md 第 15 节](CSharpCompatibility.md)
-- 变量声明与表达式语句**总是**需要分号（仅 `using`/`break`/`continue`/`return` 可省略）
+- 严格分号（2026-10 起，breaking）：所有简单语句（含 `using`/`break`/`continue`/`return`/`throw`）必须以 `;` 结束；块结构语句由 `{}` 界定豁免；行尾运算符/点/逗号/开括号跨行延续。缺分号由 AntlrDriver 补分号重解析探针定向报错（`Expected ';'`，位置=下一 token）
 - 函数声明返回类型仅允许单个 token（`void F()`/`int F()`/`MyType F()`）
 - 插值字符串：`{{` 转义为字面量 `{`（会切分文本段）；单个 `}` 即为字面量，无需 `}}`

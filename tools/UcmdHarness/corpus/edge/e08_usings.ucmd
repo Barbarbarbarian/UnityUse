@@ -1,4 +1,4 @@
 using UnityEngine;
-using UnityEngine.SceneManagement
-using A.B.C;
+using UnityEngine.SceneManagement;
+using A.B.C.;
 var x = 1;
