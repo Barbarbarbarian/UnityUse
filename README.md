@@ -2,6 +2,12 @@
 
 让 AI Agent 通过脚本驱动 Unity，也提供实用的编辑器增强功能。支持 Agent Skill、CLI、MCP 三种接入方式；本地 Editor（Named Pipe）与打包后的 Runtime Player（TCP + UDP 信标）均可连接。
 
+<p align="center">
+  <video src="Docs/Img/ATP_synthase_Demo.mp4" poster="Docs/Img/ATP_synthase_Demo_poster.jpg" controls muted loop playsinline width="720"></video>
+  <br>
+  <em>AI Agent 用 NovaUnityUse 从空项目（仅 UI 素材）全自动搭建的 ATP 合酶工作原理演示——157 个场景物体、12 个脚本类，全程无人工介入。</em>
+</p>
+
 ## 为什么选择 NovaUnityUse
 
 > "Less, but Better." — Dieter Rams
@@ -9,12 +15,14 @@
 | 优势 | 说明 |
 |------|------|
 | **上下文精简** | 工具只做需要专门后端或结构化返回的高频操作，任意 Unity API 操作的长尾交给脚本——不为每个 API 包装工具，为 LLM 留出注意力空间理解你的项目 |
-| **场景操作脚本（UCMD）** | 自研 **UCMD** 脚本语言：高度兼容 C#、LLM 生成友好、专用于 Unity 场景配置的解释型脚本语言。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示。自带相关帮助文档，Agent 可随时查阅 |
-| **输入模拟脚本（UIS）** | **UIS**（时间线式输入模拟脚本，刻意极简）：点击/拖拽/长按等帧级时序操作 |
+| **场景操作脚本（UCMD）** | 自研 **UCMD** 脚本语言：高度兼容 C#、LLM 生成友好、专用于 Unity 场景配置的解释型脚本语言。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示；解释执行，改脚本即跑，无编译与域重载等待。自带相关帮助文档，Agent 可随时查阅 |
+| **输入模拟脚本（UIS）** | 支持使用自研脚本 **Unity Input Scrip (UIS)** 来模拟按键/点击/拖拽/长按等帧级时序操作 |
 | **批量高效** | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可复用、可调试、可参数化、可插件化（Addon） |
 | **双平台支持** | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动 |
 | **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用 |
 | **多种接入方式** | Agent Skill、CLI、MCP——皆为标准接入协议，任选其一。适用于各种 AI Agent 产品，避免被供应商锁定 |
+| **支持多会话、多编辑器** | 连接无状态、用完即断，多个会话与多个编辑器实例可并行工作、互不占用；支持"参照 A 项目的场景配置 B 项目"这类需要同时开多个编辑器的用法（已在本项目开发中实际使用） |
+| **编辑器全程后台运行** | 经 Control Panel"允许后台运行"或脚本开启后，编辑器失焦不再节流/暂停，Agent 在后台执行长任务时你可以继续用电脑干别的 |
 | **编辑器增强** | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本——不接 AI 也有价值 |
 | **放心的安全边界** | 双层名单制沙箱（静态源码名 + 运行时真实类型）：网络、进程、工程目录之外的文件操作一律拦截，修改走可撤销通道（Undo）；名单制如实声明非隔离边界，详见[脚本语言文档](Docs/ScriptLanguage.md)安全模型 |
 | **兼容旧版本 Unity** | 实测 Unity 2021.3、Unity 2022.3 可用。旧项目无需为集成它升级 Unity 版本 |
