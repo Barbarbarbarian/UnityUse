@@ -191,6 +191,7 @@ Examples:
                             var origColor = Console.ForegroundColor;
                             Console.ForegroundColor = ConsoleColor.Yellow;
                             Console.WriteLine($"Warning: file was not written within 10s — the game view may not be rendering frames (editor unfocused/minimized, game view closed). Focus the editor and Game view, then retry.");
+                            Console.WriteLine($"Diagnostics: get_logs --filter \"screenshot_gameview finished\" — the editor-side watchdog reports a timeout with paused/focused state, or a completion marker with frame metadata (frame_before/frame_after).");
                             Console.ForegroundColor = origColor;
                         }
                         else

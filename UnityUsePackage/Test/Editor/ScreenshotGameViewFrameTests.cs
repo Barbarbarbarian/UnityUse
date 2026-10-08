@@ -1,0 +1,208 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityUse.Editor.Commands;
+using UnityUse.Editor.Utils;
+
+namespace UnityUse.Test.Editor
+{
+    /// <summary>
+    /// game 视图捕获的新帧保证（2026-10-08 失焦/暂停陈旧帧修复）：
+    /// 看护执行器直接同步驱动，覆盖 完成分支（文件落盘 → 帧元数据 + marker）、
+    /// 超时分支（诊断报错 + 失败 marker）、未落盘分支（保持挂起不误报）。
+    /// 端到端（真实帧泵/暂停兜底）由 BioMed 活编辑器实测覆盖——同步测试运行器里
+    /// editor update 不泵动，无法驱动跨帧状态机。
+    /// </summary>
+    [TestFixture]
+    public class ScreenshotGameViewFrameTests
+    {
+        private readonly List<(string condition, LogType type)> _logs = new();
+
+        [SetUp]
+        public void SetUp()
+        {
+            _logs.Clear();
+            Application.logMessageReceived += Capture;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Application.logMessageReceived -= Capture;
+            // 同步测试不泵 update——挂着的看护会在交互 runner 泵动后误报超时，必须拆除
+            ScreenshotCommands.ClearGameViewWatchesForTest();
+        }
+
+        private void Capture(string condition, string stackTrace, LogType type) => _logs.Add((condition, type));
+
+        private static string TempCapturePath(string name)
+            => Path.Combine(Path.GetTempPath(), name);
+
+        private static string SerializePayload(ScreenshotCommands.GameViewCapturePayload payload)
+            => JsonUtility.ToJson(payload);
+
+        private static PendingActionQueue.PendingIntent MakeIntent(ScreenshotCommands.GameViewCapturePayload payload)
+            => new PendingActionQueue.PendingIntent
+            {
+                id = "test-" + Guid.NewGuid().ToString("N"),
+                kind = "screenshot_gameview",
+                payloadJson = SerializePayload(payload),
+            };
+
+        /// <summary>LogAssert.Expect 消化故意触发的 LogError；反射直跑 runner 无日志作用域时跳过注册。</summary>
+        private static void ExpectErrorLog()
+        {
+            try
+            {
+                LogAssert.Expect(LogType.Error, new Regex(@"screenshot_gameview TIMEOUT"));
+            }
+            catch (InvalidOperationException)
+            {
+            }
+        }
+
+        [Test]
+        public void FrameCounter_NonDecreasing_EditMode()
+        {
+            // Time.frameCount 在编辑模式不推进；staleness 元数据用 renderedFrameCount，
+            // 至少必须单调不回退（编辑模式两次调用间无渲染也允许相等）
+            var a = ScreenshotCommands.MonotonicFrameCount();
+            var b = ScreenshotCommands.MonotonicFrameCount();
+            Assert.GreaterOrEqual(b, a, "帧计数必须单调不回退");
+        }
+
+        [Test]
+        public void Payload_RoundTrip()
+        {
+            var payload = new ScreenshotCommands.GameViewCapturePayload
+            {
+                file_path = "Temp/x.png",
+                requested_at_ticks = DateTime.UtcNow.Ticks,
+                frame_before = 12345,
+                paused_at_request = true,
+                unpause_applied = true,
+            };
+            var intent = MakeIntent(payload);
+            var back = JsonUtility.FromJson<ScreenshotCommands.GameViewCapturePayload>(intent.payloadJson!);
+
+            Assert.IsNotNull(back);
+            Assert.AreEqual(payload.file_path, back!.file_path);
+            Assert.AreEqual(payload.requested_at_ticks, back.requested_at_ticks);
+            Assert.AreEqual(payload.frame_before, back.frame_before);
+            Assert.IsTrue(back.paused_at_request);
+            Assert.IsTrue(back.unpause_applied);
+        }
+
+        [Test]
+        public void CaptureFileLanded_RequiresFreshWrite()
+        {
+            var path = TempCapturePath("unityuse_capture_landed_test.png");
+            try
+            {
+                var requestedAt = DateTime.UtcNow;
+
+                // 旧文件（写入时间早于请求）不算落盘——防残留伪造完成信号
+                File.WriteAllText(path, "stale");
+                File.SetLastWriteTimeUtc(path, requestedAt.AddHours(-1));
+                Assert.IsFalse(ScreenshotCommands.CaptureFileLanded(path, requestedAt), "残留旧文件不得判为已落盘");
+
+                // 新写入（晚于请求）才算
+                File.SetLastWriteTimeUtc(path, requestedAt.AddSeconds(5));
+                Assert.IsTrue(ScreenshotCommands.CaptureFileLanded(path, requestedAt));
+
+                Assert.IsFalse(ScreenshotCommands.CaptureFileLanded(path + ".missing", requestedAt), "不存在的文件未落盘");
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void Executor_FileLanded_CompletesWithFrameMetadata()
+        {
+            var path = TempCapturePath("unityuse_capture_done_test.png");
+            try
+            {
+                File.WriteAllText(path, "png");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(1));
+
+                var intent = MakeIntent(new ScreenshotCommands.GameViewCapturePayload
+                {
+                    file_path = path,
+                    requested_at_ticks = DateTime.UtcNow.AddSeconds(-1).Ticks,
+                    frame_before = 100,
+                });
+
+                var staysPending = ScreenshotCommands.ExecuteGameViewScreenshot(intent);
+
+                Assert.IsTrue(staysPending, "完成分支返回 true（Complete 已由执行器自行调用）");
+                var logText = string.Join("\n", _logs.Select(l => l.condition));
+                StringAssert.Contains("[UnityUse] capture frame=", logText, "必须输出帧元数据行");
+                StringAssert.Contains("paused=", logText);
+                StringAssert.Contains(path, logText);
+                StringAssert.Contains("screenshot_gameview finished: success=true", logText, "完成 marker");
+                StringAssert.Contains("frame_after=", logText, "完成 marker 带帧元数据");
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void Executor_Timeout_ReportsDiagnosticsAndFailureMarker()
+        {
+            var path = TempCapturePath("unityuse_capture_timeout_test.png"); // 故意不创建文件
+            var intent = MakeIntent(new ScreenshotCommands.GameViewCapturePayload
+            {
+                file_path = path,
+                requested_at_ticks = DateTime.UtcNow.AddSeconds(-6).Ticks, // 已超过 5s 总超时
+                frame_before = 42,
+            });
+
+            ExpectErrorLog();
+            var staysPending = ScreenshotCommands.ExecuteGameViewScreenshot(intent);
+
+            Assert.IsTrue(staysPending);
+            // 只认自己的诊断行——batchmode 下窗口相关操作可能产生无关的 Unity 内部错误日志
+            var errors = _logs.Where(l => l.type == LogType.Error && l.condition.Contains("screenshot_gameview TIMEOUT"))
+                .Select(l => l.condition).ToList();
+            Assert.AreEqual(1, errors.Count, "超时应报一条诊断错误");
+            StringAssert.Contains("TIMEOUT", errors[0]);
+            StringAssert.Contains("isPaused=", errors[0], "诊断须含暂停状态");
+            StringAssert.Contains("editorFocused=", errors[0], "诊断须含焦点状态");
+            StringAssert.Contains("runInBackground=", errors[0], "诊断须含后台运行状态");
+            StringAssert.Contains(path, errors[0]);
+
+            var logText = string.Join("\n", _logs.Select(l => l.condition));
+            StringAssert.Contains("screenshot_gameview finished: success=false error=timeout", logText,
+                "超时也必须有终态 marker（轮询方拿到明确失败而非无限等待）");
+        }
+
+        [Test]
+        public void Executor_NoFileYetWithinTimeout_StaysPendingSilently()
+        {
+            var path = TempCapturePath("unityuse_capture_pending_test.png"); // 不创建文件
+            var intent = MakeIntent(new ScreenshotCommands.GameViewCapturePayload
+            {
+                file_path = path,
+                requested_at_ticks = DateTime.UtcNow.AddMilliseconds(-100).Ticks, // 刚请求，远未超时
+                frame_before = 7,
+            });
+
+            var staysPending = ScreenshotCommands.ExecuteGameViewScreenshot(intent);
+
+            Assert.IsTrue(staysPending, "未落盘且未超时应保持挂起（继续泵动等待）");
+            Assert.AreEqual(0, _logs.Count(l => l.type == LogType.Error), "等待期不得报错");
+            StringAssert.DoesNotContain("screenshot_gameview finished", string.Join("\n", _logs.Select(l => l.condition)),
+                "等待期不得发终态 marker");
+        }
+    }
+}

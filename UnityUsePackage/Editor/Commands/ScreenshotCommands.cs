@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -17,6 +18,10 @@ namespace UnityUse.Editor.Commands
     public static class ScreenshotCommands
     {
         private const string KindSceneTargetScreenshot = "screenshot_scene_target";
+        private const string KindGameViewScreenshot = "screenshot_gameview";
+
+        // game 视图捕获的看护参数（2026-10-08 陈旧帧修复）：总超时
+        private const double GameViewCaptureTimeoutMs = 5000;
 
         // scene+target 截图的执行器登记到 PendingActionQueue（域重载可按 rerun 恢复）。
         // 不能用 EditorApplication.delayCall：窗口失焦时可能不触发（薛定谔 bug，见 SceneCommands）。
@@ -25,6 +30,7 @@ namespace UnityUse.Editor.Commands
         private static void RegisterPendingExecutor()
         {
             PendingActionQueue.RegisterExecutor(KindSceneTargetScreenshot, ExecuteSceneTargetScreenshot);
+            PendingActionQueue.RegisterExecutor(KindGameViewScreenshot, ExecuteGameViewScreenshot);
         }
         /// <summary>
         /// 捕捉视图截图
@@ -110,6 +116,17 @@ namespace UnityUse.Editor.Commands
         /// 截取 Game View（截真实 Game View 输出，包含 Screen Space - Overlay UI 和多相机合成结果）。
         /// grid/at 标注（UISInputScript.md §9.3）：带坐标标签的网格 + (0,0) 原点标记 + 可选十字线校验环，
         /// 随截图帧渲染、拍完即拆——让视觉 grounding 的坐标约定由图像自身携带。
+        /// <para>
+        /// 新帧保证（2026-10-08 失焦/暂停陈旧帧修复）：ScreenCapture.CaptureScreenshot 落盘于
+        /// "下一个渲染帧"末——失焦(runInBackground=false)或暂停导致帧泵停止时，旧实现要么超时、
+        /// 要么拿到状态改变前的陈旧帧（R4 修复轮 ghost 帧事故）。现在：捕获前删除旧文件（防残留
+        /// 伪造完成信号）→ 暂停态先解除暂停（BioMed 实测：暂停下 repaint 只能催出陈旧像素的
+        /// "新文件"，相机/Overlay UI 均不重渲；解除暂停是拿到真实新帧的唯一可靠路径，结果以
+        /// unpaused=true 披露、落盘后恢复暂停）→ 请求捕获 → 立即强制泵动（Repaint +
+        /// QueuePlayerLoopUpdate）→ 挂入 PendingActionQueue 跨帧看护：每 tick 继续泵动，
+        /// 文件落盘即完成并输出帧元数据；总超时 5s，超时报诊断（isPaused/isFocused/
+        /// runInBackground 等）而非静默返回陈旧帧。
+        /// </para>
         /// </summary>
         private static ScreenshotResult CaptureGameView(string filePath, int? grid, float? atX, float? atY)
         {
@@ -132,10 +149,55 @@ namespace UnityUse.Editor.Commands
                 gameView.Repaint();   // 先让 overlay 进入画面，再请求截图
             }
 
+            // 捕获前删除旧文件：ScreenCapture 只覆写；同路径复用时残留旧文件会伪造"已落盘"信号
+            try
+            {
+                if (File.Exists(filePath)) File.Delete(filePath);
+            }
+            catch (Exception)
+            {
+                // 删除失败（文件被占用等）由落盘时间戳判定兜底
+            }
+
+            // 暂停态前置处理（2026-10-08 BioMed 实测证据）：暂停下 GameView.Repaint +
+            // QueuePlayerLoopUpdate 虽能催出"帧末"写盘，但像素是陈旧的——相机/Overlay UI
+            // 都不会重渲（全屏红 Overlay 探针 0 命中）。repaint-不步进路径在此版本做不到，
+            // 直接降级为"先解除暂停再捕获"：截图反映当前真实状态，代价是捕获窗口内模拟
+            // 时间前进（unpaused=true 披露，落盘后恢复暂停）
+            var wasPaused = Application.isPlaying && EditorApplication.isPaused;
+            if (wasPaused)
+            {
+                EditorApplication.isPaused = false;
+                result.unpaused = true;
+                Debug.LogWarning("[UnityUse] capture: unpaused the editor before capturing " +
+                    "(paused Game view cannot re-render a fresh frame on this Unity version — a repaint-only " +
+                    "capture returns stale pixels). Simulation time advances briefly; will re-pause after the " +
+                    "file lands.");
+            }
+
+            var payload = new GameViewCapturePayload
+            {
+                file_path = filePath,
+                requested_at_ticks = DateTime.UtcNow.Ticks,
+                frame_before = MonotonicFrameCount(),
+                paused_at_request = wasPaused,
+                unpause_applied = wasPaused,
+            };
+
             // ScreenCapture.CaptureScreenshot 在帧末异步写盘，分辨率跟随 Game View 当前大小。
             // 不能用 camera.Render() 手动渲染：Overlay Canvas 不属于任何相机，手动渲染永远拿不到 UI。
             ScreenCapture.CaptureScreenshot(filePath);
+            // 强制泵动：命令能执行说明编辑器 update 循环活着（RuntimeThreadDispatcher 挂在它上面），
+            // 失焦（runInBackground=false 停泵）下显式请求重绘 + 一次玩家循环更新催出新帧
             gameView.Repaint();
+            EditorApplication.QueuePlayerLoopUpdate();
+
+            // 跨帧看护：完成检测/持续泵动/暂停恢复/超时诊断都由 PendingActionQueue 的 Tick 驱动
+            PendingActionQueue.Enqueue(
+                KindGameViewScreenshot,
+                JsonConvert.SerializeObject(payload),
+                PendingActionQueue.PolicyAbortMarker,
+                "screenshot_gameview finished");
 
             if (overlay != null)
             {
@@ -153,13 +215,184 @@ namespace UnityUse.Editor.Commands
             }
             else
             {
-                result.message = "Screenshot is written asynchronously at end of frame; the file may not exist yet — wait a moment before reading it.";
+                result.message = "Screenshot scheduled for the NEXT rendered frame; the file may not exist yet. " +
+                    "Terminal state + frame metadata (frame_before/frame_after, unpaused): " +
+                    "get_logs --filter \"screenshot_gameview finished\".";
             }
 
             result.success = true;
             result.file_path = filePath;
             result.screen_size = new[] { Screen.width, Screen.height };
+            result.frame_before = payload.frame_before;
+            result.paused = payload.paused_at_request;
             return result;
+        }
+
+        [Serializable]
+        internal class GameViewCapturePayload
+        {
+            public string file_path = "";
+            /// <summary>请求时刻（UTC ticks）——超时计时与落盘时间戳判定的基准。</summary>
+            public long requested_at_ticks;
+            /// <summary>请求时帧计数（staleness 基准，两种模式都单调）。</summary>
+            public long frame_before;
+            public bool paused_at_request;
+            /// <summary>是否已应用"解除暂停"兜底（完成后需恢复暂停态并在结果披露）。</summary>
+            public bool unpause_applied;
+        }
+
+        /// <summary>
+        /// game 视图捕获看护执行器。注意 PendingActionQueue.Tick 只调度 queued 状态的意图，
+        /// started 后由执行器自驱——这里挂自己的 EditorApplication.update 循环，
+        /// 每帧检查一次：文件落盘即完成（捕获前已删旧文件，出现即本次；暂停场景在请求时
+        /// 已前置解除暂停并恢复）；期间持续泵动；总超时 5s → 诊断报错。
+        /// 域重载时按 abort-marker 恢复（跨重载的捕获帧已不可信，直接终态化）。
+        /// </summary>
+        internal static bool ExecuteGameViewScreenshot(PendingActionQueue.PendingIntent intent)
+        {
+            if (!_gameViewWatches.ContainsKey(intent.id))
+            {
+                EditorApplication.CallbackFunction? watch = null;
+                watch = () =>
+                {
+                    if (CheckGameViewCaptureOnce(intent))
+                    {
+                        EditorApplication.update -= watch!;
+                        _gameViewWatches.Remove(intent.id);
+                    }
+                };
+                _gameViewWatches[intent.id] = watch;
+                EditorApplication.update += watch;
+
+                // 立即检查一次：快捕获可能已落盘（无需等下一帧）
+                if (CheckGameViewCaptureOnce(intent))
+                {
+                    EditorApplication.update -= watch;
+                    _gameViewWatches.Remove(intent.id);
+                }
+            }
+            return true; // started 保持挂起，看护循环自驱，终态时自行 Complete
+        }
+
+        /// <summary>测试清理：拆除全部 game 视图看护订阅（同步测试不泵 update，挂着的看护会在交互 runner 泵动后误报超时）。</summary>
+        internal static void ClearGameViewWatchesForTest()
+        {
+            foreach (var watch in _gameViewWatches.Values)
+            {
+                EditorApplication.update -= watch;
+            }
+            _gameViewWatches.Clear();
+        }
+
+        private static readonly Dictionary<string, EditorApplication.CallbackFunction> _gameViewWatches = new();
+
+        /// <summary>单次检查：文件落盘 → 完成终态；超时 → 诊断终态；否则泵动并返回 false（继续看护）。</summary>
+        private static bool CheckGameViewCaptureOnce(PendingActionQueue.PendingIntent intent)
+        {
+            GameViewCapturePayload? payload;
+            try
+            {
+                payload = JsonConvert.DeserializeObject<GameViewCapturePayload>(intent.payloadJson ?? "{}");
+            }
+            catch (Exception)
+            {
+                payload = null;
+            }
+            if (payload == null || string.IsNullOrEmpty(payload.file_path)) return true; // 非法载荷直接终结
+
+            var requestedAt = new DateTime(payload.requested_at_ticks, DateTimeKind.Utc);
+            var elapsedMs = (DateTime.UtcNow - requestedAt).TotalMilliseconds;
+
+            // 1. 完成：新文件已落盘（文件出现即本次捕获——请求前旧文件已删除；
+            //    暂停场景在请求时已前置解除暂停，落盘帧是真实渲染的新帧）
+            if (CaptureFileLanded(payload.file_path, requestedAt))
+            {
+                if (payload.unpause_applied && Application.isPlaying)
+                {
+                    // 请求时曾解除暂停：恢复用户设定的暂停态（模拟前进量已在请求日志披露）
+                    EditorApplication.isPaused = true;
+                }
+                var frameAfter = MonotonicFrameCount();
+                Debug.Log($"[UnityUse] capture frame={frameAfter} paused={Application.isPlaying && EditorApplication.isPaused} file={payload.file_path}");
+                Debug.Log($"[UnityUse] ===== screenshot_gameview finished: success=true file={payload.file_path} " +
+                          $"frame_before={payload.frame_before} frame_after={frameAfter} " +
+                          $"unpaused={(payload.unpause_applied ? "true" : "false")}");
+                PendingActionQueue.Complete(intent.id);
+                return true;
+            }
+
+            // 2. 总超时：报诊断（含暂停/焦点/后台运行状态），不静默返回陈旧帧也不无限挂起
+            if (elapsedMs > GameViewCaptureTimeoutMs)
+            {
+                if (payload.unpause_applied && Application.isPlaying)
+                {
+                    EditorApplication.isPaused = true;
+                }
+                Debug.LogError(BuildGameViewCaptureTimeoutDiagnostics(payload, elapsedMs));
+                Debug.Log("[UnityUse] ===== screenshot_gameview finished: success=false error=timeout " +
+                          $"file={payload.file_path}");
+                PendingActionQueue.Complete(intent.id);
+                return true;
+            }
+
+            // 4. 未终态：持续泵动（每帧重绘已存在的 Game View + 一次玩家循环请求）。
+            //    不用 GetGameView()——GetWindow 会隐式创建窗口并在 batchmode 下打内部错误日志；
+            //    Game View 关闭/隐藏时无窗可泵，留给超时诊断报告 gameViewOpen=false（语义正确）
+            var gameViewType = typeof(EditorWindow).Assembly.GetTypes().FirstOrDefault(t => t.Name == "GameView");
+            if (gameViewType != null)
+            {
+                foreach (var window in Resources.FindObjectsOfTypeAll(gameViewType).OfType<EditorWindow>())
+                {
+                    window.Repaint();
+                }
+            }
+            EditorApplication.QueuePlayerLoopUpdate();
+            return false; // 未终态，看护循环继续
+        }
+
+        /// <summary>捕获文件是否已落盘（出现即本次捕获；时间戳兜底应对删除失败的旧文件）。</summary>
+        internal static bool CaptureFileLanded(string filePath, DateTime requestedAtUtc)
+        {
+            try
+            {
+                if (!File.Exists(filePath)) return false;
+                // 删除失败的旧文件兜底：写入时间必须晚于请求时刻（2s 容忍粗粒度文件系统时钟）
+                return File.GetLastWriteTimeUtc(filePath) >= requestedAtUtc.AddSeconds(-2);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 两种模式都单调的帧计数：Time.renderedFrameCount 统计渲染帧（编辑器 repaint 也推进），
+        /// 而 Time.frameCount 在编辑模式不推进（玩家循环不走）——staleness 元数据用它。
+        /// </summary>
+        internal static long MonotonicFrameCount() => Time.renderedFrameCount;
+
+        /// <summary>game 视图捕获超时诊断：状态快照 + 可能原因 + 后续动作（现象 → 原因 → 修复步骤）。</summary>
+        internal static string BuildGameViewCaptureTimeoutDiagnostics(GameViewCapturePayload payload, double elapsedMs)
+        {
+            return
+                $"[UnityUse] screenshot_gameview TIMEOUT after {elapsedMs / 1000:F1}s: no fresh frame landed for {payload.file_path}. " +
+                $"State: isPlaying={Application.isPlaying} isPaused={Application.isPlaying && EditorApplication.isPaused} " +
+                $"editorFocused={EditorApplication.isFocused} runInBackground={Application.runInBackground} " +
+                $"gameViewOpen={HasGameViewWindow()} frame_before={payload.frame_before} frame_now={MonotonicFrameCount()}. " +
+                "Likely causes: Game view closed/hidden, editor minimized while runInBackground=off stops the frame pump, " +
+                "or repaint requests not being processed. The capture request stays pending and may still land — " +
+                "check the file, or focus the editor and Game view and retry.";
+        }
+
+        /// <summary>
+        /// 探测 Game View 是否存在（不创建窗口——GetWindow 会隐式创建并在 batchmode 下产生内部错误日志，
+        /// 诊断路径不能有副作用）。
+        /// </summary>
+        private static bool HasGameViewWindow()
+        {
+            var gameViewType = typeof(EditorWindow).Assembly.GetTypes().FirstOrDefault(t => t.Name == "GameView");
+            if (gameViewType == null) return false;
+            return Resources.FindObjectsOfTypeAll(gameViewType).OfType<EditorWindow>().Any();
         }
 
         /// <summary>
@@ -659,6 +892,18 @@ namespace UnityUse.Editor.Commands
         public string? message;
         /// <summary>截图时 Game View 分辨率 [w,h]（grounding 上下文）。</summary>
         public int[]? screen_size;
+        /// <summary>
+        /// 请求时刻的帧计数（Time.renderedFrameCount，编辑/播放两模式单调）。
+        /// staleness 基准：完成日志的 frame_after 应大于它；两次捕获的 frame 相等说明帧没变（2026-10-08 陈旧帧修复）
+        /// </summary>
+        public long frame_before;
+        /// <summary>请求时刻是否处于 play+paused。</summary>
+        public bool paused;
+        /// <summary>
+        /// 捕获时是否自动解除了暂停（结果披露）：暂停下 GameView 无法重渲出新帧（repaint 只得陈旧像素），
+        /// 捕获前解除暂停、落盘后恢复——捕获窗口内模拟时间前进了，依赖帧计数的验证需知悉。
+        /// </summary>
+        public bool unpaused;
     }
 
     #endregion

@@ -397,6 +397,19 @@ An `.asmdef`'s `references` **cannot** include predefined assemblies (`Assembly-
 2. **On compilation failure**: when an asmdef assembly fails with CS0246 for a type that existed in the last successful compilation (snapshot in `Library/UnityUse/lastGoodTypes.json`), the error is attributed: which assembly previously held the type + which asmdef now fails + likely cause + fix steps. A CS0246 for a type *not* in the snapshot is a genuine typo/new type and is left alone (no noise).
 3. **In UCMD script errors**: when a type exists in a predefined assembly or a short name is ambiguous, the script error explains the asmdef limitation and the fix instead of a bare "type not found".
 
+## Screenshot Freshness (paused / unfocused editors)
+
+`capture_screenshot --view=game` captures the **next rendered frame** — and the frame pump can be stopped:
+
+- **Play mode + editor unfocused + `Application.runInBackground = false`**: Unity stops pumping the player loop; no new frames render until the editor is focused again.
+- **Paused** (`EditorApplication.isPaused`): the game view cannot re-render a fresh frame on this Unity version — a repaint-only capture returns stale pixels.
+
+The capture service guarantees a fresh frame (2026-10 fix):
+
+- **Paused captures**: the editor is automatically unpaused *before* the capture and re-paused after the file lands. This is disclosed in the response (`unpaused: true`) and in the completion log — simulation time advances by roughly one frame during the capture window, which matters if your verification depends on exact sim time.
+- **Unfocused captures**: the service keeps forcing repaints + player-loop updates while waiting; if no frame lands within 5s it reports a timeout error with full diagnostics (`isPaused` / `editorFocused` / `runInBackground` / `gameViewOpen`) instead of silently returning a stale frame. Focus the editor and Game view, then retry.
+- **Metadata**: the response carries `frame_before`; the console/completion log carries `[UnityUse] capture frame=<N> paused=<bool> file=<path>` and `screenshot_gameview finished: ... frame_before=<N> frame_after=<M> unpaused=<bool>`. If you changed visible state and the frame numbers did not move, suspect a stale capture. Note the counter (`Time.renderedFrameCount`) is a best-effort signal: in play mode it advances per frame; in a fully idle editor it may stay flat — equal values are only a red flag when the scene should have rendered.
+
 ## Async Commands & Domain Reloads
 
 Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + timestamp + marker** contract: they return immediately with a timestamp; completion is reported as a marker log line. Poll with `get_logs --since "<timestamp>" --filter "<marker>"`.

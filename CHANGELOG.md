@@ -151,6 +151,37 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
   `ExecutorUnicodeEscapeTests` (15 string/interp + 4 char + dual-executor consistency);
   headless 960/0/8; live-editor e2e verified in BioMed (45°/H⁺/≈/😀/lone surrogate)
 
+### Fixed
+
+**capture_screenshot (game view) — stale frames / hangs when the frame pump is stopped**
+
+- `ScreenCapture.CaptureScreenshot` lands on the *next rendered frame*; when the
+  editor is unfocused in play mode with `runInBackground=off`, or the game is
+  paused, that frame never came — CLI-side `OperationCanceledException` pipe
+  timeouts or captures of pre-change state (the R4 "ghost frame" incident:
+  half-faded HUD judged as a failed fix). The capture now: deletes any stale file
+  at the request path (a leftover could fake the completion signal), forces
+  repaints + player-loop updates while waiting (a self-driving
+  PendingActionQueue watch — the queue only dispatches queued intents, so the
+  executor owns its continuation), and completes on fresh-file detection with
+  frame metadata. Paused captures: BioMed measurement proved a repaint-only
+  paused capture re-writes the file with stale pixels (fullscreen red overlay
+  probe: 0% red) — the editor is now unpaused *before* the capture (disclosed as
+  `unpaused=true` in the response and completion log; simulation advances ~1
+  frame) and re-paused after the file lands (verified: red 100%, sim advanced
+  0.02s, pause restored). 5s watchdog timeout reports full diagnostics
+  (isPaused/editorFocused/runInBackground/gameViewOpen/frame counters) instead of
+  hanging or silently returning a stale frame; the CLI file-wait warning now
+  points at the `screenshot_gameview finished` marker. Response carries
+  `frame_before`/`paused`/`unpaused`; the console carries
+  `[UnityUse] capture frame=<N> paused=<bool> file=<path>` and the completion
+  marker carries `frame_before/frame_after/unpaused` (equal frame numbers across
+  captures = suspect stale). Async file contract unchanged; scene-view captures
+  (camera→RT, synchronous) and edit-mode game-view captures unaffected (verified)
+- tests: `ScreenshotGameViewFrameTests` (watch executor completion/timeout/pending
+  branches, fresh-file detection, payload round-trip, monotonic frame counter);
+  headless 968/0/8
+
 ### Removed
 
 **UnityMcpServer build-release.cmd/.sh + pack-plugin.cmd/.sh**
