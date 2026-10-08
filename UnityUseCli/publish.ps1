@@ -46,5 +46,9 @@ $ReferencesDir = Join-Path $OutputDir "references"
 New-Item -ItemType Directory -Path $ReferencesDir -Force | Out-Null
 Copy-Item -Path (Join-Path $RepoRoot "Docs/ScriptLanguage.md") -Destination (Join-Path $ReferencesDir "ScriptLanguage.md") -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/CSharpCompatibility.md") -Destination (Join-Path $ReferencesDir "CSharpCompatibility.md") -Force
+Copy-Item -Path (Join-Path $RepoRoot "Docs/KnownGotchas.md") -Destination (Join-Path $ReferencesDir "KnownGotchas.md") -Force
+Copy-Item -Path (Join-Path $RepoRoot "Docs/ToolsDetail.md") -Destination (Join-Path $ReferencesDir "ToolsDetail.md") -Force
+Copy-Item -Path (Join-Path $RepoRoot "Docs/VerificationPatterns.md") -Destination (Join-Path $ReferencesDir "VerificationPatterns.md") -Force
+Copy-Item -Path (Join-Path $RepoRoot "Docs/RuntimePlayer.md") -Destination (Join-Path $ReferencesDir "RuntimePlayer.md") -Force
 
 Write-Host "UnityUseCli publish completed: $OutputDir" -ForegroundColor Green

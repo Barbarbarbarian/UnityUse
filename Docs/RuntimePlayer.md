@@ -1,0 +1,31 @@
+# Runtime Player 实时调试（Runtime Live Debug）
+
+> UnityUse 不仅能连 Unity Editor，还能连接**已打包的 Player**（Windows/macOS/Linux standalone）做实时调试。
+
+## 启用步骤
+
+1. 场景中任意 GameObject 挂 `UnityUseRuntimeServer` 组件
+2. 构建并运行 Player
+3. `UnityUse scan` 发现运行时实例（本地 NamedPipe，局域网经 UDP 信标）
+4. `UnityUse pair` 连接（自动识别 NamedPipe vs TCP；TCP 亦可直接 `pair <host>:62211`）
+
+## Runtime 模式可用命令
+
+| 命令 | 支持 | 说明 |
+|------|:----:|------|
+| `scan` / `pair` | ✅ | 同 Editor；TCP 经 UDP 信标发现 |
+| `list_hierarchy` | ✅ | 场景层级（无 Prefab/asset_path） |
+| `execute_script` | ✅ | UCMD 脚本（无 `UnityEditor` 默认导入——Player 中该程序集不存在） |
+| `get_object` | ✅ | `scene_path` / `instance_id`；`asset_path` 仅 Resources 目录 |
+| `find_objects` | ✅ | 名称（子串/正则）与组件类型搜索完整支持 |
+| `list_addons` | ✅ | 与 Editor 同一扫描器；打包 Player 通常无源码 .ucmd，结果可能为空 |
+| `click_ui` | ✅ | dispatch 后端，同 Editor |
+| `get_logs` | ✅ | 环形缓冲（最近 1000 条）；支持 level/filter/since/count |
+| `capture_screenshot` | ✅ | 仅 Game 视图；`ScreenCapture.CaptureScreenshot`，输出到临时目录（远程路径标注 `(remote)`） |
+
+## 注意事项
+
+- **后台运行**：Runtime 服务自动开启 `Application.runInBackground`，Player 失焦时管道保持响应。
+- **完整日志**：CLI 没有独立 `ping` 命令（仅内部握手与 `play_mode --wait` 轮询用），也无法取回 Runtime 的 `log_file_path`。要看环形缓冲之外的完整日志直接读 Player 日志：Windows 在 `<用户>/AppData/LocalLow/<公司>/<产品>/Player.log`（即 `Application.consoleLogPath`）。
+- **编辑器专属能力不可用**：`refresh_assets`/`play_mode`/`scan_test`/`run_tests`/`find_references`/`profile_analyze`/`record_input`（已移除）均为 Editor only——Runtime 连接上调用会得到明确报错。
+- 脚本语言面差异：`UnityEditor` API 不可用（程序集不存在）；`DebugUtils` 在非 Development 构建中被编译剔除；非公共成员读取在 Release 构建被拦截。沙箱与构建差异详见仓库 `Docs/ScriptLanguage.md` 安全模型章节。

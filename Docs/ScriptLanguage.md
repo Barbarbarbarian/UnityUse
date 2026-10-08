@@ -899,7 +899,8 @@ var y = 1;
 | **typeof 运算符** | **已支持（2026-09）**：`typeof(T)` 返回 `System.Type` 实例，读反射链（`.GetFields()`/`.GetField("n", BindingFlags.NonPublic)`/`.Name`）直接可用；写/Invoke 仍被拦截（见"反射操作"行） | 实例的类型用 `obj.GetType()` |
 | **对象 / 集合初始化器**（`new T { X = 1 }`、`new List<int> { 1, 2 }`） | **已支持（2026-09）** | — |
 | **命名参数**（`Foo(arg: 1)`） | `Unexpected token: ':'` | 按位置传参 |
-| **点分 / 泛型类型声明** | **已支持（2026-08）**：`List<int> l`、`Dictionary<string, int> d`、点分名（`UnityEngine.UI.Button b`，含泛型/数组后缀） | — |
+| **泛型类型声明**（含点分基名） | **已支持（2026-08）**：`List<int> l`、`Dictionary<string, int> d`、`System.Collections.Generic.List<int> l` 均可 | — |
+| **纯点分类型声明**（`UnityEngine.UI.Button b`、`TMPro.TMP_Text t`） | **不支持（2026-10 实测定界）**：声明语句报 `Unexpected token: '<命名空间段>'`；泛型后缀是判别因素（上行走通、本行失败）。点分名在**表达式位**正常（`GetComponent(TMPro.TMP_Text)`、`new UnityEngine.Vector3(...)`）；**函数参数标注**接受点分（装饰性） | `var` + 右侧表达式；或 `using` + 短名；或泛型形式 |
 | **default 运算符** | **已支持（2026-08）**：`default(T)` 返回类型默认值（值类型零值 / 引用 null）。`default` 字面量（不带括号的 C# 7 形式）仍不支持 | 裸 `default` 写 `default(T)` |
 | **delegate / event** | 被当变量名 | 不支持自定义委托/事件 |
 | **yield** | 被当变量名 | 用 `List` 收集结果后返回 |
