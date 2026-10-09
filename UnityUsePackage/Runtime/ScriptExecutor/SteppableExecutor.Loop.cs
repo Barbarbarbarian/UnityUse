@@ -311,19 +311,11 @@ namespace UnityUse.ScriptExecutor
             switch (frame.ForEachPhase)
             {
                 case ForEachLoopPhase.Init:
-                    // 获取可迭代对象
-                    var iterable = EvaluateExpression(forEachStmt.Iterable);
-                    if (iterable is IEnumerable enumerable)
-                    {
-                        frame.Enumerator = enumerable.GetEnumerator();
-                        frame.ForEachPhase = ForEachLoopPhase.FirstCondition;
-                        return $"foreach (get enumerator)";
-                    }
-                    else
-                    {
-                        throw new ScriptRuntimeException(forEachStmt.Line, forEachStmt.Column,
-                            "Expression is not iterable");
-                    }
+                    // 获取可迭代对象——与主执行器共用 ResolveForEachEnumerator（2026-10 审计收敛：
+                    // 此处曾有自己的副本，消息泛化、null 报错不同、且不支持鸭子 GetEnumerator）
+                    frame.Enumerator = ResolveForEachEnumerator(forEachStmt, EvaluateExpression(forEachStmt.Iterable));
+                    frame.ForEachPhase = ForEachLoopPhase.FirstCondition;
+                    return $"foreach (get enumerator)";
 
                 case ForEachLoopPhase.FirstCondition:
                     // 检查循环限制
@@ -374,8 +366,10 @@ namespace UnityUse.ScriptExecutor
                     // 进入新作用域
                     _context.EnterScope();
 
-                    // 声明迭代变量
-                    _context.DeclareVariable(forEachStmt.VariableName, frame.Enumerator.Current);
+                    // 声明迭代变量（类型标注逐项校验，与主执行器同一判定）
+                    var loopItem = frame.Enumerator.Current;
+                    ValidateForEachItem(forEachStmt, loopItem, ResolveForEachItemType(forEachStmt));
+                    _context.DeclareVariable(forEachStmt.VariableName, loopItem);
 
                     // 获取循环体语句列表（展开 BlockStatement）
                     var bodyStatements = StatementToList(forEachStmt.Body);

@@ -170,14 +170,17 @@ namespace UnityUse.Test
         #region 子类 → 父类
 
         [Test]
-        public void TypeCheck_GameObjectToComponentAllowed()
+        public void TypeCheck_GameObjectToComponent_RejectedAsInCSharp()
         {
-            // GameObject is a subclass of Component
-            var result = _testHelper.ExecuteScript(@"
+            // GameObject 与 Component 是 UnityEngine.Object 下的兄弟类型，不是父子（旧注释的前提是错的）。
+            // 旧"宽容"实为声明位漏检（A3，2026-10）：声明静默收下，后续对同变量赋值 comp = go; 却报错——
+            // 现与赋值/与 C#（CS0029）对齐，声明即报
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript(@"
                 var go = new GameObject(""test"");
                 Component comp = go;
-                comp;");
-            Assert.IsNotNull(result);
+                comp;"));
+            Assert.That(ex.Message, Does.Contain("Cannot implicitly convert 'GameObject' to 'Component'"));
         }
 
         [Test]

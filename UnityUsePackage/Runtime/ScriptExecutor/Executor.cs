@@ -80,7 +80,7 @@ namespace UnityUse.ScriptExecutor
                         var execTime = totalStopwatch.Elapsed.TotalMilliseconds;
                         _context.Result.total_execution_time_ms = execTime;
                         return ScriptResult.Fail(stmt?.Line ?? 0, stmt?.Column ?? 0,
-                            "Script execution timeout", executionTimeMs: execTime);
+                            "Script execution timeout", executionTimeMs: execTime, data: _context.Result);
                     }
 
                     // 跳过函数声明（已在预扫描中注册）
@@ -113,7 +113,7 @@ namespace UnityUse.ScriptExecutor
                 var (message, stackTrace) = UnwrapException(ex);
                 var codeContext = _context.GetCodeContext(ex.Line);
                 var dump = GenerateErrorDump();
-                return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime);
+                return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result);
             }
             catch (Exception ex)
             {
@@ -123,7 +123,7 @@ namespace UnityUse.ScriptExecutor
                 var (message, stackTrace) = UnwrapException(ex);
                 var codeContext = _context.GetCodeContext(_context.CurrentLine);
                 var dump = GenerateErrorDump();
-                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime);
+                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result);
             }
         }
 

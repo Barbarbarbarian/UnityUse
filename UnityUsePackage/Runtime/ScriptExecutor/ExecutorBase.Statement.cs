@@ -57,6 +57,17 @@ namespace UnityUse.ScriptExecutor
                     throw new ScriptRuntimeException(stmt.Line, stmt.Column,
                         typeHint ?? $"Type not found: {stmt.TypeName}");
                 }
+
+                // 声明位类型校验（2026-10 静默审计）：与后续赋值同一 IsTypeCompatible——
+                // 此前声明静默收下不兼容值（int x = 1.5f 持 float、Transform t = 5 晚爆在
+                // 别处的 "Member not found on Int32"），而后续 x = x; 反而报错，行为撕裂
+                if (value != null && !IsTypeCompatible(value, type))
+                {
+                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                        $"Cannot implicitly convert '{value.GetType().Name}' to '{type.Name}' in declaration of '{stmt.Name}'. " +
+                        $"Cast explicitly if intended: ({stmt.TypeName})initializer. (C# rejects this at compile time — CS0029.)");
+                }
+
                 _context.DeclareVariable(stmt.Name, value, type);
             }
             else
@@ -166,12 +177,60 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 执行 foreach 语句
+        /// 执行 foreach 语句。可迭代判定与 C# foreach 绑定一致（见 ResolveForEachEnumerator）；
+        /// 类型标注（foreach (Transform c in ...)）逐项校验（见 ValidateForEachItem）。
         /// </summary>
         protected void ExecuteForEachStatement(ForEachStatement stmt, Action<Statement> executeStatement)
         {
             var iterable = EvaluateExpression(stmt.Iterable);
+            var enumerator = ResolveForEachEnumerator(stmt, iterable);
+            var itemType = ResolveForEachItemType(stmt);
 
+            while (true)
+            {
+                if (_context.CheckLoopLimit())
+                {
+                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                        "Loop iteration limit exceeded");
+                }
+
+                if (!enumerator.MoveNext()) break;
+
+                var item = enumerator.Current;
+                ValidateForEachItem(stmt, item, itemType);
+
+                // 进入新作用域
+                // 注意：不在 finally 中退出作用域，以便运行时错误时保留变量用于诊断
+                _context.EnterScope();
+                try
+                {
+                    // 在当前作用域声明迭代变量
+                    _context.DeclareVariable(stmt.VariableName, item);
+                    executeStatement(stmt.Body);
+                    // 正常完成时退出作用域
+                    _context.ExitScope();
+                }
+                catch (BreakException)
+                {
+                    _context.ExitScope();
+                    break;
+                }
+                catch (ContinueException)
+                {
+                    _context.ExitScope();
+                    // 继续下一次迭代
+                }
+            }
+        }
+
+        /// <summary>
+        /// foreach 的可枚举解析（Executor 与 SteppableExecutor 共用——2026-10 审计：步进器
+        /// 曾有自己的副本，消息泛化且不支持鸭子 GetEnumerator，同一脚本在普通执行与调试
+        /// 步进下走不同 foreach 语义）。null → NRE；IEnumerable 或公开无参 GetEnumerator
+        /// （返回 IEnumerator 的鸭子模式）；否则报错并指路（C# 编译错 CS1579 的运行时等价）。
+        /// </summary>
+        protected static System.Collections.IEnumerator ResolveForEachEnumerator(ForEachStatement stmt, object? iterable)
+        {
             if (iterable == null)
             {
                 throw new ScriptRuntimeException(stmt.Line, stmt.Column,
@@ -179,38 +238,51 @@ namespace UnityUse.ScriptExecutor
             }
 
             if (iterable is System.Collections.IEnumerable enumerable)
-            {
-                foreach (var item in enumerable)
-                {
-                    if (_context.CheckLoopLimit())
-                    {
-                        throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                            "Loop iteration limit exceeded");
-                    }
+                return enumerable.GetEnumerator();
 
-                    // 进入新作用域
-                    // 注意：不在 finally 中退出作用域，以便运行时错误时保留变量用于诊断
-                    _context.EnterScope();
-                    try
-                    {
-                        // 在当前作用域声明迭代变量
-                        _context.DeclareVariable(stmt.VariableName, item);
-                        executeStatement(stmt.Body);
-                        // 正常完成时退出作用域
-                        _context.ExitScope();
-                    }
-                    catch (BreakException)
-                    {
-                        _context.ExitScope();
-                        break;
-                    }
-                    catch (ContinueException)
-                    {
-                        _context.ExitScope();
-                        // 继续下一次迭代
-                    }
-                }
+            var getEnumerator = iterable.GetType().GetMethod("GetEnumerator", Type.EmptyTypes);
+            if (getEnumerator != null &&
+                typeof(System.Collections.IEnumerator).IsAssignableFrom(getEnumerator.ReturnType))
+            {
+                return (System.Collections.IEnumerator)getEnumerator.Invoke(iterable, null);
             }
+
+            throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                $"foreach cannot operate on {iterable.GetType().Name}: not iterable. " +
+                "Iterate children via its Transform: foreach (Transform x in <gameObject>.transform), " +
+                "or use GetComponents<T>(). (C# rejects this at compile time — CS1579: no public " +
+                $"{iterable.GetType().Name}.GetEnumerator pattern.)");
+        }
+
+        /// <summary>
+        /// 解析 foreach 的循环变量类型标注；var 形态返回 null；类型不可解析则报诊断。
+        /// </summary>
+        protected Type? ResolveForEachItemType(ForEachStatement stmt)
+        {
+            if (string.IsNullOrEmpty(stmt.TypeName)) return null;
+
+            var type = ReflectionHelper.ResolveType(stmt.TypeName, _context.Usings);
+            if (type == null)
+            {
+                var typeHint = ReflectionHelper.BuildShortNameResolutionHint(stmt.TypeName);
+                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                    typeHint ?? $"foreach variable type not found: {stmt.TypeName}");
+            }
+            return type;
+        }
+
+        /// <summary>
+        /// foreach 迭代项与类型标注的逐项校验（2026-10 静默审计：标注此前解析进 AST 后被
+        /// 静默丢弃，错型 item 带着错误类型进循环体、晚爆在别处或静默"成功"）。
+        /// </summary>
+        protected static void ValidateForEachItem(ForEachStatement stmt, object? item, Type? declaredItemType)
+        {
+            if (declaredItemType == null || IsTypeCompatible(item, declaredItemType)) return;
+
+            throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                $"foreach type mismatch: cannot convert '{(item?.GetType().Name ?? "null")}' to " +
+                $"'{declaredItemType.Name}' for loop variable '{stmt.VariableName}'. " +
+                "(C# rejects this at compile time — CS0030.)");
         }
 
         /// <summary>

@@ -102,7 +102,11 @@ namespace UnityUse.ScriptExecutor.Models
             return new ScriptResult { success = false, error = error, total_execution_time_ms = executionTimeMs };
         }
 
-        public static ScriptResult Fail(int line, int column, string message, string? code = null, string? stackTrace = null, string? variableDump = null, double executionTimeMs = 0)
+        /// <summary>
+        /// 失败结果。data：失败前已累积的结果数据（log() 输出等）——传入时随错误一起返回，
+        /// 失败不再吞掉已打印的输出（2026-10 评测：侦察脚本打印半份发现后崩溃，诊断信息全丢）。
+        /// </summary>
+        public static ScriptResult Fail(int line, int column, string message, string? code = null, string? stackTrace = null, string? variableDump = null, double executionTimeMs = 0, ScriptResultData? data = null)
         {
             return new ScriptResult
             {
@@ -116,7 +120,8 @@ namespace UnityUse.ScriptExecutor.Models
                     stack_trace = stackTrace,
                     variable_dump = variableDump
                 },
-                total_execution_time_ms = executionTimeMs
+                total_execution_time_ms = executionTimeMs,
+                result = data
             };
         }
     }

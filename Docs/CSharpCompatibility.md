@@ -736,3 +736,19 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 - 元素/属性值可以是任意表达式（变量、算术、索引访问、方法调用）
 - 数组初始化器（`new T[] {...}` / `new[] {...}`）行为不变（与 binder 的宽松枚举规则一致）：`myEnum == 0x9`、`(int)myEnum == 0x9` 都成立。C# 编译器直接拒绝 `enum == int`，UCMD 选择放行——否则 layer/flags 场景会静默得到 false
 - 替代写法（历史兼容）：`System.Convert.ToInt32("FF", 16)`
+
+---
+
+## 20. 已知运行时宽容（2026-10 静默审计低优先队列，如实记载）
+
+系统审计（2026-10-09）后**刻意保留**的静默宽容——低频、修复收益低于破坏面，按 C# 语义它们多为编译错，UCMD 以运行时宽容处理。记载于此供 agent 预期行为；优先级提升时逐条转严格：
+
+| # | 宽容点 | 行为 | C# 对应 | 位置 |
+|---|--------|------|----------|------|
+| A4 | 实例方法绑定时 `null` 实参配值类型参数 | 静默传零值/默认值（`AddForce(null)` → Vector3.zero；枚举参数得 0）。静态 binder 已拒绝，仅实例路径宽容 | CS1503/CS0037 | `ReflectionHelper.MemberAccess.cs`（ConvertValue null 分支） |
+| A5 | Dictionary → Vector3/Vector2/Quaternion/Color 转换缺 key | 缺失分量静默置 0（Quaternion/Color 的 w/rgb 置 1），多余 key 忽略 | 无此转换（CS0029） | 同上 |
+| A6 | GetComponent 家族字符串形态的尾参非 bool | `GetComponent("T", 1)` 的第二实参静默忽略，`includeInactive` 默认 false（仅非标准字符串形态可达） | CS1503 | `UnityMethodInvoker.cs` |
+| A7 | Destroy 延迟参数非数值 | 静默 0f（立即销毁）；半记载（XML 注释） | CS1503 | `BuiltinFunctions.Runtime.cs` GetFloatArg |
+| A8 | 异类型枚举/无相等语义对象的 `==` | 裸 `Equals` 静默 false（`if` 体被静默关门），不报不可比较 | CS0019 | `ExecutorBase.Helper.cs` |
+
+同轮已转严格的四项（Destroy 非法参数、foreach 非可迭代、foreach 类型标注、声明初始化器）见 [ScriptLanguage.md](ScriptLanguage.md) 类型定界表。

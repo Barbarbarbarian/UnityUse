@@ -914,6 +914,10 @@ var y = 1;
 | **泛型类型声明**（含点分基名） | **已支持（2026-08）**：`List<int> l`、`Dictionary<string, int> d`、`System.Collections.Generic.List<int> l` 均可 | — |
 | **纯点分类型声明**（`UnityEngine.UI.Button b`、`TMPro.TMP_Text t`） | **不支持（2026-10 实测定界）**：声明语句报 `Unexpected token: '<命名空间段>'`；泛型后缀是判别因素（上行走通、本行失败）。点分名在**表达式位**正常（`GetComponent(TMPro.TMP_Text)`、`new UnityEngine.Vector3(...)`）；**函数参数标注**接受点分（装饰性） | `var` + 右侧表达式；或 `using` + 短名；或泛型形式 |
 | **静态方法的裸点分类型实参**（`FindObjectOfType(X)`、`CreateInstance(X)`） | **不支持**：裸类型名实参仅内置包装函数（`GetComponent`/`AddComponent`）解包 TypeReference；原生静态方法期望 `System.Type` 不解包（2026-10 评测实测，报错已改为指路文案） | 泛型形式 `X<T>()`（含点分实参）或 `X(typeof(T))` |
+| **foreach 非可迭代对象**（`foreach (Transform x in someGameObject)`） | **报错（2026-10）**：与 C# 一致（CS1579 的运行时等价）——集合既不实现 IEnumerable 也无公开无参 `GetEnumerator` 时报错并指向 `.transform` / `GetComponents<T>()`；此前是静默迭代零次的 no-op | 迭代子物体用 `<gameObject>.transform`；组件用 `GetComponents<T>()` |
+| **foreach 循环变量类型标注不匹配**（`foreach (Transform c in stringList)`） | **报错（2026-10）**：与 C# 一致（CS0030 的运行时等价）——标注此前解析后被静默丢弃，错型 item 带着错误类型进循环体、晚爆在别处或静默"成功"；标注类型不可解析同样报诊断 | 标注与元素类型一致，或用 `var` |
+| **显式类型声明初始化器不兼容**（`int x = 1.5f;`、`Component comp = go;`） | **报错（2026-10）**：与后续赋值同一 `IsTypeCompatible` 判定（CS0029 风格）——此前声明静默收下不兼容值，后续对同变量赋值反而报错（行为撕裂）。隐式数值宽化（`float f = 1;`）与子类→父类照常允许 | 需要收窄时显式转换：`(int)1.5f`；GameObject/Component 是兄弟类型，需各自正确标注 |
+| **Destroy/DestroyImmediate 非法参数**（`Destroy(go.name)`、`Destroy(123)`、无参） | **报错（2026-10）**：与 C# 一致（CS1503/CS7036）——此前静默 no-op、脚本"成功"。`Destroy(null)` 保留 Unity 语义（合法 no-op） | 销毁 Unity 对象本体；Destroy(null) 语义与 Unity 一致 |
 | **default 运算符** | **已支持（2026-08）**：`default(T)` 返回类型默认值（值类型零值 / 引用 null）。`default` 字面量（不带括号的 C# 7 形式）仍不支持 | 裸 `default` 写 `default(T)` |
 | **delegate / event** | 被当变量名 | 不支持自定义委托/事件 |
 | **yield** | 被当变量名 | 用 `List` 收集结果后返回 |

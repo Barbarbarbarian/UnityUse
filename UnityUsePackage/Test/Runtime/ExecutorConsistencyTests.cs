@@ -47,6 +47,7 @@ namespace UnityUse.Test
             ("for_break_continue", "var t = 0; for (var i = 0; i < 10; i++) { if (i % 2 == 0) continue; if (i > 7) break; t += i; } return t;"),
             ("while_loop", "var n = 0; var x = 1; while (n < 5) { x *= 2; n++; } return x;"),
             ("foreach_array", "var s = 0; foreach (var v in new int[] { 1, 2, 3, 4 }) { s += v; } return s;"),
+            ("foreach_typed_mismatch", "var l = new List<string>(); l.Add(\"x\"); foreach (Transform c in l) { } return 1;"),
             ("foreach_list", "var l = new List<int>(); l.Add(10); l.Add(20); var s = 0; foreach (var v in l) { s += v; } return s;"),
             ("nested_loops_with_if", "var s = 0; for (var i = 0; i < 3; i++) { for (var j = 0; j < 3; j++) { if (j == i) { s += 1; } } } return s;"),
             ("array_index_assign", "var a = new int[3]; a[0] = 5; a[2] = 7; return a[0] + a[2];"),

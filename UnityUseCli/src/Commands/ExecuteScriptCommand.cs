@@ -155,7 +155,13 @@ Examples:
     /// </summary>
     internal static void PrintScriptResult(string jsonStr)
     {
-        if (EmitRawJsonIfEnabled(jsonStr)) return;
+        if (EmitRawJsonIfEnabled(jsonStr))
+        {
+            // JSON 模式：stdout 必须保持单一可解析文档，脚本级失败（外层 success=true 但
+            // result.success=false）以非零退出码标记（2026-10 评测：shell 层此前无法用退出码判成败）
+            if (LooksLikeScriptFailure(jsonStr)) Environment.ExitCode = 1;
+            return;
+        }
         if (ProcessResponse(jsonStr)) return;
 
         try
@@ -278,6 +284,35 @@ Examples:
                 {
                     Console.WriteLine("Script execution failed.");
 
+                    // 脚本级失败 → 非零退出码（shell 层判定用；stdout 文本结构不变，纯增量）
+                    Environment.ExitCode = 1;
+
+                    // 失败前已打印的 log() 输出按成功同款格式保留（2026-10 评测：侦察脚本打印
+                    // 半份发现后崩溃，诊断信息曾随失败全丢）。展示上限 200 行防管道膨胀——
+                    // 完整缓冲仍按执行器预算（MaxOutputEntries=500）在 JSON 字段里。
+                    if (result.TryGetProperty("data", out var failData) && failData.ValueKind == JsonValueKind.Object &&
+                        failData.TryGetProperty("output", out var failOut) && failOut.ValueKind == JsonValueKind.Array)
+                    {
+                        var outLines = failOut.EnumerateArray()
+                            .Select(o => o.GetString())
+                            .Where(l => !string.IsNullOrEmpty(l))
+                            .ToList();
+                        var shown = outLines.Take(200).ToList();
+                        if (shown.Count > 0)
+                        {
+                            Console.WriteLine("\nOutput (printed before the failure):");
+                            foreach (var l in shown)
+                                Console.WriteLine($"  {l}");
+                            if (outLines.Count > shown.Count)
+                                Console.WriteLine($"  ... (+{outLines.Count - shown.Count} more output lines)");
+                        }
+                        if (failData.TryGetProperty("output_truncated", out var truncElem) &&
+                            truncElem.ValueKind == JsonValueKind.Number && truncElem.GetInt32() > 0)
+                        {
+                            Console.WriteLine($"  (output_truncated: {truncElem.GetInt32()} lines dropped by the output budget during execution)");
+                        }
+                    }
+
                     // Print errors (supports both "errors" array and "error" singular object)
                     List<JsonElement> errorList = new();
                     if (result.TryGetProperty("errors", out var errorsElem) &&
@@ -374,6 +409,23 @@ Examples:
             return prop.GetInt32();
         }
         return 0;
+    }
+
+    /// <summary>从原文判定脚本级失败：外层 success=true 但 result.success=false（脚本执行失败）。</summary>
+    private static bool LooksLikeScriptFailure(string jsonStr)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonStr);
+            return doc.RootElement.TryGetProperty("result", out var r)
+                   && r.ValueKind == JsonValueKind.Object
+                   && r.TryGetProperty("success", out var s)
+                   && s.ValueKind == JsonValueKind.False;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

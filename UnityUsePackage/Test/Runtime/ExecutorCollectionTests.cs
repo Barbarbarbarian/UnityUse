@@ -128,5 +128,84 @@ namespace UnityUse.Test {
         }
 
         #endregion
+
+        #region ForEach Iterability Tests (2026-10)
+
+        [Test]
+        public void ForEach_NonIterableGameObject_ThrowsWithGuidance() {
+            // agent 自然笔误（正确应为 .transform）：此前静默迭代零次、脚本"成功"（真 C# 为 CS1579）
+            var parent = new UnityEngine.GameObject("fe_nonit_parent");
+            try {
+                var ex = Assert.Throws<ScriptRuntimeException>(
+                    () => _testHelper.ExecuteScript("var n = 0;\nforeach (Transform x in GameObject.Find(\"fe_nonit_parent\")) {\n    n++;\n}\nreturn n;"));
+                StringAssert.Contains("not iterable", ex.Message);
+                StringAssert.Contains(".transform", ex.Message);
+                StringAssert.Contains("GetComponents", ex.Message);
+            } finally {
+                UnityEngine.Object.DestroyImmediate(parent);
+            }
+        }
+
+        [Test]
+        public void ForEach_TransformChildren_StillIterates() {
+            var parent = new UnityEngine.GameObject("fe_ok_parent");
+            var child = new UnityEngine.GameObject("fe_ok_child");
+            child.transform.SetParent(parent.transform, false);
+            try {
+                var result = _testHelper.ExecuteScript(
+                    "var n = 0;\nforeach (Transform c in GameObject.Find(\"fe_ok_parent\").transform) {\n    n++;\n}\nreturn n;");
+                Assert.AreEqual(1, result);
+            } finally {
+                UnityEngine.Object.DestroyImmediate(parent);
+            }
+        }
+
+        [Test]
+        public void ForEach_TypedAnnotation_Mismatch_Throws() {
+            // 类型标注此前解析进 AST 后被静默丢弃（CS0030 等价），错型 item 带错误类型进循环体
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript(
+                    "var l = new System.Collections.Generic.List<string>();\nl.Add(\"x\");\nforeach (Transform c in l) {\n}\nreturn 1;"));
+            StringAssert.Contains("foreach type mismatch", ex.Message);
+            StringAssert.Contains("String", ex.Message);
+            StringAssert.Contains("Transform", ex.Message);
+            StringAssert.Contains("CS0030", ex.Message);
+        }
+
+        [Test]
+        public void ForEach_TypedAnnotation_UnresolvableType_Throws() {
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript(
+                    "var l = new System.Collections.Generic.List<int>();\nforeach (NoSuchTypeHere c in l) {\n}\nreturn 1;"));
+            StringAssert.Contains("NoSuchTypeHere", ex.Message);
+        }
+
+        [Test]
+        public void Declaration_TypeMismatch_ThrowsCS0029Style() {
+            // 声明位此前静默收下不兼容值（int x = 1.5f 持 float），后续赋值反而报错——行为撕裂
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("int x = 1.5f;\nreturn x;"));
+            StringAssert.Contains("Cannot implicitly convert 'Single' to 'Int32'", ex.Message);
+            StringAssert.Contains("CS0029", ex.Message);
+
+            // 隐式数值转换（int→float）仍正常
+            var ok = _testHelper.ExecuteScript("float f = 1;\nreturn f;");
+            Assert.AreEqual(1f, ok);
+        }
+
+        [Test]
+        public void Destroy_NonObjectArgument_ThrowsInsteadOfSilentNoOp() {
+            // Destroy("string") 此前静默 no-op、脚本"成功"（2026-10 静默审计 A1）
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("Destroy(\"just-a-string\");\nreturn 1;"));
+            StringAssert.Contains("Destroy expects a UnityEngine.Object", ex.Message);
+            StringAssert.Contains("String", ex.Message);
+
+            // Destroy(null) 与 Unity 语义一致：合法 no-op，不报错
+            var ok = _testHelper.ExecuteScript("var s = null;\nDestroy(s);\nreturn \"null-ok\";");
+            Assert.AreEqual("null-ok", ok);
+        }
+
+        #endregion
     }
 }

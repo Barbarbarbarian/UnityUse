@@ -57,40 +57,55 @@ namespace UnityUse.ScriptExecutor
             switch (methodName)
             {
                 case "Destroy":
-                    if (args.Length > 0 && args[0] is UnityEngine.Object obj)
-                    {
-                        // Object.Destroy(obj, float t = 0)：延迟秒数透传，不再静默丢弃
-                        var delay = GetFloatArg(args, 1);
+                    // 参数校验（2026-10 静默审计）：无参/非 Object 实参此前静默 no-op、脚本"成功"
+                    if (args == null || args.Length == 0)
+                        throw new ScriptRuntimeException(
+                            "Destroy requires a UnityEngine.Object argument (none given; C#: CS7036).");
+                    if (args[0] == null)
+                        return null;   // Destroy(null) 与 Unity 语义一致：合法 no-op
+                    if (args[0] is not UnityEngine.Object obj)
+                        throw new ScriptRuntimeException(
+                            $"Destroy expects a UnityEngine.Object, got {args[0].GetType().Name} — " +
+                            "e.g. Destroy(go.name) passes the name string; destroy the object itself. (C#: CS1503.)");
+
+                    // Object.Destroy(obj, float t = 0)：延迟秒数透传，不再静默丢弃
+                    var delay = GetFloatArg(args, 1);
 #if UNITY_EDITOR
-                        // 编辑器模式：使用 Undo.DestroyObjectImmediate 以支持撤销
-                        if (!Application.isPlaying)
-                        {
-                            UnityEditor.Undo.DestroyObjectImmediate(obj);
-                        }
-                        else
+                    // 编辑器模式：使用 Undo.DestroyObjectImmediate 以支持撤销
+                    if (!Application.isPlaying)
+                    {
+                        UnityEditor.Undo.DestroyObjectImmediate(obj);
+                    }
+                    else
 #endif
-                        {
-                            UnityEngine.Object.Destroy(obj, delay);
-                        }
+                    {
+                        UnityEngine.Object.Destroy(obj, delay);
                     }
                     return null;
 
                 case "DestroyImmediate":
-                    if (args.Length > 0 && args[0] is UnityEngine.Object objImmediate)
-                    {
-                        // Object.DestroyImmediate(obj, bool allowDestroyingAssets = false)：实参透传
-                        var allowDestroyingAssets = args.Length > 1 && args[1] is bool allow && allow;
+                    // 参数校验同 Destroy（2026-10 静默审计）
+                    if (args == null || args.Length == 0)
+                        throw new ScriptRuntimeException(
+                            "DestroyImmediate requires a UnityEngine.Object argument (none given; C#: CS7036).");
+                    if (args[0] == null)
+                        return null;   // 与 Unity 语义一致：null 为合法 no-op
+                    if (args[0] is not UnityEngine.Object objImmediate)
+                        throw new ScriptRuntimeException(
+                            $"DestroyImmediate expects a UnityEngine.Object, got {args[0].GetType().Name}. (C#: CS1503.)");
+
+                    // Object.DestroyImmediate(obj, bool allowDestroyingAssets = false)：实参透传
+                    var allowDestroyingAssets = args.Length > 1 && args[1] is bool allow && allow;
 #if UNITY_EDITOR
-                        if (!Application.isPlaying)
-                        {
-                            UnityEditor.Undo.DestroyObjectImmediate(objImmediate);
-                        }
-                        else
+                    if (!Application.isPlaying)
+                    {
+                        UnityEditor.Undo.DestroyObjectImmediate(objImmediate);
+                    }
+                    else
 #endif
-                        {
-                            // 运行时：使用标准 DestroyImmediate
-                            UnityEngine.Object.DestroyImmediate(objImmediate, allowDestroyingAssets);
-                        }
+                    {
+                        // 运行时：使用标准 DestroyImmediate
+                        UnityEngine.Object.DestroyImmediate(objImmediate, allowDestroyingAssets);
                     }
                     return null;
 

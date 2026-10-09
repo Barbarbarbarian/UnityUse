@@ -171,6 +171,23 @@ namespace UnityUse.Test.Editor
 		}
 
 		[Test]
+		public void ExecuteCode_FailureKeepsPrintedOutput()
+		{
+			// 2026-10 评测：侦察脚本打印半份发现后崩溃，已打印的 log() 曾随失败全丢——
+			// 失败结果必须携带失败前累积的输出（ScriptResult.Fail 现在带 data）
+			ExpectLog(LogType.Log, new Regex(@"\[UCMD\] execute_code \d+ chars:"));
+			ExpectLog(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
+
+			var result = ScriptCommands.ExecuteCode(ParamsJson(
+				"log(\"line1\");\nlog(\"line2\");\nnope_crash_here();"));
+
+			Assert.IsFalse(result.success);
+			Assert.IsNotNull(result.data, "失败结果应携带 data（已累积输出）");
+			CollectionAssert.AreEqual(new[] { "line1", "line2" }, result.data!.output,
+				"失败前已打印的 log() 输出必须保留");
+		}
+
+		[Test]
 		public void ExecuteCode_SameCodeAsFileForm_SameResult()
 		{
 			// 三形态一致性的 Unity 侧锚点：同一段代码，内联 vs 文件，返回值与输出一致
