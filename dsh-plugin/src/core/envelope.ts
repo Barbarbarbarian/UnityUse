@@ -1,21 +1,25 @@
 /** Success/error envelope contract, mirrored from UnityUseCore `CommandModels`.
  *
- * Wire: request  { id, command, parametersJson }  (parametersJson is a JSON-encoded STRING)
- *       response { id, success: true, result } | { id, success: false, error: { code, message } }
+ * Wire (UnityUseCore serializes with JsonNamingPolicy.SnakeCaseLower):
+ *   request  { id, command, parameters_json }  — parameters_json is a JSON-encoded
+ *             STRING; the C# property is `ParametersJson` but the snake_case
+ *             policy renames it. A camelCase key is SILENTLY dropped by the
+ *             server, so the key spelling here is contract-critical.
+ *   response { id, success: true, result } | { id, success: false, error: { code, message } }
  *
  * The CLI layers a classification (`unity | connection | cli | protocol | timeout`) on
- * top for its stdout contract; `classifyError` reproduces that here so every failure
- * surfaces as a structured, typed value instead of an exception soup.
+ * top for its stdout contract; `UnityUseError.type` reproduces that here so every
+ * failure surfaces as a structured, typed value instead of an exception soup.
  *
  * Runtime-agnostic: no Node, no DSH imports.
  */
 
-/** Request body for one UnityUse command. */
+/** Request body for one UnityUse command (interface fields use the WIRE names). */
 export interface CommandRequest {
   id: string
   command: string
   /** JSON-encoded parameter object, or omitted for parameterless commands. */
-  parametersJson?: string
+  parameters_json?: string
 }
 
 export type ErrorCode = string
@@ -74,7 +78,7 @@ export function makeRequest(command: string): CommandRequest {
 
 /** Build a request with a parameter object (encoded per the wire contract). */
 export function makeRequestWith(command: string, parameters: object): CommandRequest {
-  return { id: newId(), command, parametersJson: JSON.stringify(parameters) }
+  return { id: newId(), command, parameters_json: JSON.stringify(parameters) }
 }
 
 let counter = 0

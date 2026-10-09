@@ -10,6 +10,15 @@ it became a derived field), not official release dates.
 
 ## [0.2.0] - UNRELEASED (version line since 2026-07-22)
 
+### Added
+
+- third client interface besides CLI/MCP: `dsh-plugin/`, a DeepSeek Harness plugin bundle
+  (TypeScript) registering `unity_use_get_logs` / `unity_use_execute_script` /
+  `unity_use_list_hierarchy` host tools over the unchanged stateless wire protocol
+  (snake_case request keys, single-instance-pipe connect retry — both contract-pinned by
+  fixtures and verified live against an editor 2026-10-09); protocol core is extraction-ready
+  (zero Node/DSH imports, boundary-guarded by tests) for a future standalone TS client
+
 ### Changed
 
 - get_object screen geometry is now actually visible and complete. The fields were
@@ -246,6 +255,43 @@ it became a derived field), not official release dates.
   correct and are untouched
 - tests: ExecutorUnaryNegationTests (5) + ScriptParameterInjectionTests (6);
   headless 1016/0/9; BioMed probe before/after recorded in the task report
+
+**Semantics batch 2 (2026-10 eval R3/R4): struct array member writes, float→enum cast, string indexer → char, `function <type>` decl form, 512 limit counts Unity objects only**
+
+- probe-first refinement: A4 (RenderSettings.ambientMode.ToString()) already
+  works on HEAD — closed as no-change; A2's int→enum cast already worked (the
+  eval's failing shape was float/double integral operands only)
+- A1: `arr[i].field = v` on struct arrays (incl. nested chains and compound
+  assignment) silently no-op'd — SetProperty mutated the boxed element copy and
+  dropped it. Value-type array indices are variables in C#; now read-modify-
+  write-back in place (container and index evaluated once). List<T>-rooted
+  member writes keep a loud CS1612-style error with the whole-element
+  replacement pattern — deliberately NOT relaxed
+- A2: (BindingFlags)(16 + 4.0) — integral float/double operands now cast to
+  enums via Enum.ToObject (int/long/short/byte/uint/string already did);
+  non-integral values keep the loud "Cannot cast" error
+- A3 (BREAKING): string indexing now yields System.Char (C# semantics) —
+  previously a 1-char String, so s[0]=='a' was silently False and (int)s[0]
+  failed; char→int/long/float/double/short/byte implicit conversions added;
+  one legacy test asserting the old String behavior updated
+- B: `function float F(float x) {...}` (return type after the `function`
+  keyword — high-frequency agent shape) now parses (grammar returnType gains
+  the FUNCTION-prefixed alternative, IsFunctionDeclarationAhead extended,
+  visitor strips the prefix; ANTLR regenerated, corpus e29 + baseline
+  refreshed); the minimal typed form is documented in ScriptLanguage.md
+- C: the 512-per-script creation limit now counts only UnityEngine.Object-
+  derived instances (GameObject/Component/assets — the limit's intent); new
+  Vector3/Color and other value-type temporaries are free (a 1024px texture
+  rewrite creating thousands of Colors no longer trips it; agents previously
+  batched row by row). AddComponent paths unchanged (always Components); the
+  10k loop-iteration cap remains the allocation-flood backstop; error message
+  states the exact scope ("513 creations, max 512 — only GameObject/Component/
+  asset objects count; value-type temporaries ... are not limited")
+- tests: ExecutorBatch2SemanticsTests (14); headless 1031/0/9; BioMed e2e:
+  arr[0].x=42 read back, nested Bounds center write, List CS1612, dbl→enum
+  True, s[0]=='a' True + (int)→97, function float calls to 42, 600 Colors
+  pass, 600 GameObjects trip the limit with the new message, hint_* probes
+  unchanged
 
 ### Removed
 

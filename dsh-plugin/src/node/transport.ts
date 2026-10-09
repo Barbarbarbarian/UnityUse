@@ -23,14 +23,34 @@ export class NetTransport implements Transport {
   private reader: ((chunk: Uint8Array | undefined) => void) | undefined
   private readonly buffered: Uint8Array[] = []
 
+  /**
+   * The Editor pipe is single-instance and the server disposes/recreates it
+   * between clients: right after a disconnect the pipe briefly does not exist
+   * (ENOENT) or is busy (EPIPE/EACCES on Windows). Retry within this window
+   * so back-to-back stateless commands behave like the C# CLI.
+   */
+  private static readonly CONNECT_RETRY_MS = 250
+  private static readonly CONNECT_RETRY_BUDGET_MS = 5_000
+
   async connect(target: ConnectionTarget): Promise<void> {
-    this.socket = await new Promise<Socket>((resolve, reject) => {
-      const socket = target.kind === 'pipe'
-        ? netConnect(pipePath(target.name))
-        : netConnect({ host: target.host, port: target.port })
-      socket.once('connect', () => resolve(socket))
-      socket.once('error', reject)
-    })
+    const deadline = Date.now() + NetTransport.CONNECT_RETRY_BUDGET_MS
+    for (;;) {
+      try {
+        this.socket = await new Promise<Socket>((resolve, reject) => {
+          const socket = target.kind === 'pipe'
+            ? netConnect(pipePath(target.name))
+            : netConnect({ host: target.host, port: target.port })
+          socket.once('connect', () => resolve(socket))
+          socket.once('error', reject)
+        })
+        break
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException).code
+        const transient = code === 'ENOENT' || code === 'EPIPE' || code === 'ETIMEDOUT'
+        if (!transient || Date.now() + NetTransport.CONNECT_RETRY_MS > deadline) throw error
+        await new Promise((resolve) => setTimeout(resolve, NetTransport.CONNECT_RETRY_MS))
+      }
+    }
     this.socket.setNoDelay(true)
     this.socket.on('data', (chunk: Buffer) => this.deliver(new Uint8Array(chunk)))
     this.socket.on('end', () => this.deliver(undefined))

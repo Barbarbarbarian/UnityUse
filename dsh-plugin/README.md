@@ -13,7 +13,7 @@ dsh-plugin/
 ├── src/
 │   ├── core/             # ★ 可摘除的协议核心：零 Node、零 DSH 依赖
 │   │   ├── protocol.ts   #   帧编解码（镜像 C# PipeProtocol，失步即弃）
-│   │   ├── envelope.ts   #   {id,command,parametersJson} / {id,success,result|error}
+│   │   ├── envelope.ts   #   {id,command,parameters_json} / {id,success,result|error}
 │   │   ├── connection.ts #   .unityuse/connection 解析、pipe 名推导、IsRemote
 │   │   ├── client.ts     #   stateless 请求客户端（Transport 注入）
 │   │   └── index.ts      #   摘除入口
@@ -47,13 +47,34 @@ dsh --profile <name> --dump-config   # 应看到 "# == @novaunity/client-plugin-
 
 工具（均为 stateless 短连接，不会占住单实例管道饿死 CLI/MCP）：
 
-- `unity_use_get_logs` — 读控制台日志（level/filter/count）
-- `unity_use_execute_script` — 执行 UCMD 脚本（注意：return_value 不回显，脚本内
-  `Debug.Log` 后用 `unity_use_get_logs` 读）
+- `unity_use_get_logs` — 读控制台日志（level/filter/count；**filter 是正则**，大小写不敏感）
+- `unity_use_execute_script` — 执行 UCMD 脚本，**Editor 侧为文件形态**：宿主先把 `.ucmd`
+  写进 Unity 工程（项目根相对路径，自动补 `.ucmd` 后缀，绝对路径必须落在工程内），
+  传 `script_path` + `delete_on_success`。响应带 `data.return_value` 与 `data.output`
+  （2026-10-09 对 UnitySandbox 实测验证）
 - `unity_use_list_hierarchy` — 场景层级
 
 Unity 目标解析：工具参数 `project`（→ `unity_use_<project>` Editor 管道），
 否则当前工作目录的 `.unityuse/connection`（与 CLI 同一配置文件）。
+
+## 联调（对真实编辑器）
+
+```sh
+node scripts/smoke.ts [projectDir]   # 默认 C:/Users/zbn/Documents/Dev/Personal/UnitySandbox
+```
+
+五步：get_logs → 写 sentinel .ucmd 并 execute_script(delete_on_success) →
+get_logs(filter) 回读验证 → list_hierarchy → 非法脚本拿结构化 errors[]。
+2026-10-09 对 UnitySandbox 全绿。
+
+### 联调中钉死的两个线上契约（fixture 已入库）
+
+1. **请求键是 snake_case**：C# 侧 `JsonNamingPolicy.SnakeCaseLower` 把 `ParametersJson`
+   变成线上的 `parameters_json`——发 camelCase 会被服务端**静默丢弃**，所有命令
+   按默认参数执行（症状：filter 不生效、"空脚本"执行成功）。envelope.test.ts 有专项断言
+2. **单实例管道的重建窗口**：上一连接断开后服务端销毁重建管道实例，紧随其后的连接
+   会 ENOENT。NetTransport.connect 对 ENOENT/EPIPE/ETIMEDOUT 做 250ms 间隔、
+   5s 预算内的重试
 
 ## 版本注意
 

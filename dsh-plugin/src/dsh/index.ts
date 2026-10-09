@@ -76,11 +76,16 @@ export function apply(ctx: Context): void {
   ctx.tools.register(defineTool({
     name: 'unity_use_execute_script',
     description:
-      'Execute a UCMD script in the connected Unity Editor/Player through NovaUnityUse. NOTE: script '
-      + 'return_value is not echoed back — Debug.Log inside the script and read the result via '
-      + 'unity_use_get_logs instead.',
+      'Execute a UCMD script file in the connected Unity Editor/Player through NovaUnityUse. '
+      + 'FILE-FORM ONLY on the Editor side: write the .ucmd file into the Unity project first '
+      + '(with your own file tools), then pass its project-root-relative path as script_path '
+      + '(auto-appends .ucmd; absolute paths must stay inside the project). Prefer '
+      + 'delete_on_success:true for temp scripts. The response carries data.return_value and '
+      + 'data.output (verified live 2026-10); also Debug.Log inside the script for the console trail.',
     parameters: {
-      script: { type: 'string', required: true, description: 'UCMD script source.' },
+      script_path: { type: 'string', required: true, description: 'Project-root-relative .ucmd path (or absolute inside the project).' },
+      delete_on_success: { type: 'boolean', description: 'Delete the script file after successful execution (*.ucmd only).' },
+      context_object_path: { type: 'string', description: 'Scene path of an object exposed to the script as context.' },
       project: { type: 'string', description: 'Unity project name when no .unityuse/connection exists in cwd.' },
     },
     output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
@@ -88,7 +93,11 @@ export function apply(ctx: Context): void {
       const target = resolveTarget(args.project)
       const transport = new NetTransport()
       try {
-        return json(await requestWith(transport, target, 'execute_script', { script: args.script }, { signal: exec.signal }))
+        return json(await requestWith(transport, target, 'execute_script', {
+          script_path: args.script_path,
+          ...(args.delete_on_success !== undefined ? { delete_on_success: args.delete_on_success } : {}),
+          ...(args.context_object_path !== undefined ? { context_object_path: args.context_object_path } : {}),
+        }, { signal: exec.signal }))
       } finally {
         transport.close()
       }

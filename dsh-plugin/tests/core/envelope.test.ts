@@ -10,7 +10,17 @@ test('makeRequestWith encodes parameters as an embedded JSON string', () => {
   const req = makeRequestWith('get_logs', { level: 'error', count: 5 })
   assert.equal(req.command, 'get_logs')
   assert.ok(req.id.length > 0)
-  assert.deepEqual(JSON.parse(req.parametersJson!), { level: 'error', count: 5 })
+  assert.deepEqual(JSON.parse(req.parameters_json!), { level: 'error', count: 5 })
+})
+
+test('wire keys are snake_case (server silently drops camelCase)', () => {
+  // Contract-critical: UnityUseCore serializes with SnakeCaseLower — a
+  // `parametersJson` key would be silently ignored and every command would
+  // run with default parameters (diagnosed live 2026-10-08).
+  const req = makeRequestWith('execute_script', { script: '1;' })
+  const wire = JSON.parse(JSON.stringify(req)) as Record<string, unknown>
+  assert.ok('parameters_json' in wire, 'wire must carry parameters_json')
+  assert.ok(!('parametersJson' in wire), 'camelCase key must never reach the wire')
 })
 
 test('success response parses', () => {
