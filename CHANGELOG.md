@@ -224,6 +224,29 @@ it became a derived field), not official release dates.
   declaration initializer, Destroy invalid args); consistency corpus gains a
   typed-mismatch foreach entry; headless 1000/0/8
 
+**Unary minus on Vector3/2/4 (op_UnaryNegation dispatch) + @param type-faithful injection (2026-10 eval R3)**
+
+- `-v` failed loudly on types defining op_UnaryNegation (Vector3/Vector2/
+  Vector4 — the idiomatic negation in C#), forcing agents into `v * -1f` or
+  per-component workarounds. Unary `-` now dispatches to a public static
+  op_UnaryNegation(T) when the operand is non-numeric, mirroring the existing
+  `~`/op_OnesComplement precedent (operator evaluation-time compute call, not
+  in the reflection-blocked surface); types without the operator keep the
+  current error shape; numeric negation semantics unchanged. Deliberately NOT
+  a general operator-overload implementation — this one high-frequency gap only
+- @param type fidelity: probe-verified that plain JSON integers already landed
+  as Int32 (the eval's "double" hypothesis refined), but injected literals were
+  formatted by the value's RUNTIME type, ignoring the declaration — JSON `7.0`
+  (arrives float) into an `: int` param made `rowFrom / 2` silently float
+  division (3.5), and JSON `2` into `: float` made `ratio / 2` integer (1).
+  Injection now coerces to the declared type (lossless numeric conversions
+  applied; non-integral values into int params and type mismatches throw an
+  explicit error naming the parameter — never silently truncated; defaults go
+  through the same coercion). `/` and `%` semantics themselves were verified
+  correct and are untouched
+- tests: ExecutorUnaryNegationTests (5) + ScriptParameterInjectionTests (6);
+  headless 1016/0/9; BioMed probe before/after recorded in the task report
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a

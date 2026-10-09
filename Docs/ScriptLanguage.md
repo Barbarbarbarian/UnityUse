@@ -209,6 +209,11 @@ var product = 4 * 2;
 var quotient = 10 / 2;
 var remainder = 7 % 3;
 
+// 一元负号（2026-10）：数值照常；定义了 op_UnaryNegation 的类型直接取反（Vector3/2/4 均支持）
+var v = new Vector3(1, 2, 3);
+var n = -v;                 // (-1.0, -2.0, -3.0)
+// 未定义该运算符的类型（Transform/Quaternion/Color 等）报错，不静默
+
 // 比较运算
 var isEqual = a == b;
 var isNotEqual = a != b;
@@ -1027,6 +1032,8 @@ return result;
 - `bool` - 布尔值
 - `Vector3` - 三维向量
 - `Vector2` - 二维向量
+
+**类型收敛（2026-10）**：注入值按 `@param` **声明类型**收敛，不按 JSON 到达形态落地——`7.0` 传给 `: int` 参数得到整型（`rowFrom / 2` 是整除），`2` 传给 `: float` 参数得到浮点（`ratio / 2` 是浮点除）；不可无损转换的值（`: int` 收到 `1.5`、类型不符的字符串/布尔）**显式报错并列出参数名**，绝不静默截断。探针实证背景：此前注入字面量按运行时类型生成，`7.0` 曾使 `: int` 参数静默走浮点除。
 
 **默认值格式：**
 - 字符串：`"default value"`

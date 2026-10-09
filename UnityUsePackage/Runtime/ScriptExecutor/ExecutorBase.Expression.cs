@@ -713,11 +713,30 @@ namespace UnityUse.ScriptExecutor
             switch (unary.Operator)
             {
                 case TokenType.Minus:
-                    RequireNumber(operand, unary.Line, unary.Column, "- operator");
-                    if (operand is double d) return -d;
-                    if (operand is float f) return -f;
-                    if (operand is long l) return -l;
-                    return -ToInt(operand);
+                    if (IsNumber(operand))
+                    {
+                        if (operand is double d) return -d;
+                        if (operand is float f) return -f;
+                        if (operand is long l) return -l;
+                        return -ToInt(operand);
+                    }
+
+                    // op_UnaryNegation 分发（2026-10 R3 评测）：-v 是 Vector3/2/4 的惯用取反写法，
+                    // 此前对定义了该运算符的结构体响亮失败（agent 只能绕行 v * -1f 或分量取反）。
+                    // 与 ~ 的 op_OnesComplement 分发同一先例——运算符求值期的计算调用，
+                    // 不属于被拦截的成员写/Invoke 面；未定义者保持原报错形态
+                    if (operand != null)
+                    {
+                        var negMethod = operand.GetType().GetMethod("op_UnaryNegation",
+                            BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy,
+                            null, new[] { operand.GetType() }, null);
+                        if (negMethod != null)
+                        {
+                            return negMethod.Invoke(null, new[] { operand });
+                        }
+                    }
+                    throw new ScriptRuntimeException(unary.Line, unary.Column,
+                        $"Cannot apply operator to '{operand?.GetType().Name ?? "null"}' in - operator");
 
                 case TokenType.Bang:
                     return !RequireBool(operand, unary.Line, unary.Column, "! operator");

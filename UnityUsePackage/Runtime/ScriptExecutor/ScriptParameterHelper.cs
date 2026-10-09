@@ -85,7 +85,8 @@ namespace UnityUse.ScriptExecutor
             {
                 if (kvp.Value.DefaultValue != null)
                 {
-                    finalArgs[kvp.Key] = ParseDefaultValue(kvp.Value.Type, kvp.Value.DefaultValue);
+                    finalArgs[kvp.Key] = CoerceArgToDeclaredType(kvp.Key, kvp.Value.Type,
+                        ParseDefaultValue(kvp.Value.Type, kvp.Value.DefaultValue));
                 }
             }
 
@@ -107,7 +108,7 @@ namespace UnityUse.ScriptExecutor
                             "Only parameters declared with '// @param name : type' comment lines at the top of the " +
                             "script can be injected. Add the declaration, or embed the value in the script text directly.");
                     }
-                    finalArgs[kvp.Key] = kvp.Value;
+                    finalArgs[kvp.Key] = CoerceArgToDeclaredType(kvp.Key, paramMetadata[kvp.Key].Type, kvp.Value);
                 }
             }
 
@@ -134,6 +135,61 @@ namespace UnityUse.ScriptExecutor
 
             return (sb.ToString(), lineOffset);
         }
+
+        /// <summary>
+        /// 把实参收敛到 @param 声明的类型（2026-10 R3 评测"整除静默"根因修复）：
+        /// 注入字面量此前按实参运行时类型生成——JSON 7.0 落进 :int 参数成 float（7/2=3.5）、
+        /// JSON 2 落进 :float 成 int（ratio/2=1），声明类型形同虚设。现在按声明收敛：
+        /// 数值间可无损转换的转过去；不可整化值（:int 收 1.5）显式报错并列参数名，不静默截断；
+        /// 四个基元类型族（int/long、float/double、bool、string）之外的原样放行（vector3 等）。
+        /// </summary>
+        private static object CoerceArgToDeclaredType(string name, string declaredType, object value)
+        {
+            if (value == null) return null;
+
+            switch (declaredType.ToLower(CultureInfo.InvariantCulture))
+            {
+                case "int":
+                case "long":
+                    switch (value)
+                    {
+                        case int i: return i;
+                        case long l: return l;
+                        case float f when f == Math.Truncate(f): return (long)f;
+                        case double d when d == Math.Truncate(d): return (long)d;
+                    }
+                    throw new ScriptRuntimeException(
+                        $"Parameter '{name}' is declared as '{declaredType}' but got non-integral value {FormatArgValue(value)}. " +
+                        "Pass an integer (e.g. 7, not 7.5) — values are never silently truncated.");
+
+                case "float":
+                case "double":
+                    switch (value)
+                    {
+                        case float f: return f;
+                        case double d: return d;
+                        case int i: return (float)i;
+                        case long l: return (float)l;
+                    }
+                    throw new ScriptRuntimeException(
+                        $"Parameter '{name}' is declared as '{declaredType}' but got non-numeric value {FormatArgValue(value)}.");
+
+                case "bool":
+                    if (value is bool b) return b;
+                    throw new ScriptRuntimeException(
+                        $"Parameter '{name}' is declared as 'bool' but got {FormatArgValue(value)}.");
+
+                case "string":
+                    if (value is string s) return s;
+                    throw new ScriptRuntimeException(
+                        $"Parameter '{name}' is declared as 'string' but got {FormatArgValue(value)}.");
+            }
+
+            return value;   // 未支持的类型 token（vector3 等/自定义）：不收敛，保持原值
+        }
+
+        private static string FormatArgValue(object value) =>
+            value is string s ? $"'{s}'" : value.ToString();
 
         /// <summary>
         /// 将值转换为脚本字面量。字符串走 <see cref="EscapeString"/> 全量转义——
