@@ -86,6 +86,13 @@ unitysandbox——需要编辑器在线）。
 sessionCwd 约定）下的 `.unityuse/connection` → 进程 cwd 下的兜底；两者都失败时
 错误附诊断（last error / base / cwd）。
 
+**真实会话验证（2026-10-09，desktop profile 完整重启后）**：三工具均不传 `project`、
+仅靠会话 cwd 下的 `.unityuse/connection` 成功——get_logs filter 回读 sentinel、
+list_hierarchy 全层级、execute_script 的 return_value/output/delete_on_success 正确。
+验证时踩到一个坑：普通重开 app 并不会替换老 host——10 月 3 日启动的旧进程仍占着
+web 端口（19387）并缓存着修复前的模块（症状：错误不带诊断 detail）。必须彻底 Quit
+到任务管理器里无残留 `DeepSeek Harness.exe` 再启动。
+
 ### 联调中钉死的两个线上契约（fixture 已入库）
 
 1. **请求键是 snake_case**：C# 侧 `JsonNamingPolicy.SnakeCaseLower` 把 `ParametersJson`
@@ -97,8 +104,10 @@ sessionCwd 约定）下的 `.unityuse/connection` → 进程 cwd 下的兜底；
 
 ## 版本注意
 
-`peerDependencies` 当前为 `*`：正式使用前应对齐你运行中的 DSH 版本
-（plugin-manager 安装时做 peer 兼容检查，不匹配会拒绝安装）。
+`peerDependencies` 已按本机 harness 检出收紧（2026-10-09）：`@deepseek-ai/cordis ^4.0.4`
+（vendored，不参与 runtime 兼容检查）、`@deepseek-ai/dsh-tools` / `dsh-util-values`
+`^0.2.0-rc.2`。plugin-manager 对 `@deepseek-ai/dsh*` peer 做 runtime 语义化版本检查
+（含 prerelease），不匹配会在安装/启动时拒绝。升级 DSH 后若被拒，同步更新这里的范围。
 
 ## 开发环境要点（本机特有，均已配置好）
 

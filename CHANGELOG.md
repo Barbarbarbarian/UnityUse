@@ -21,8 +21,13 @@ it became a derived field), not official release dates.
 - dsh-plugin `.unityuse/connection` auto-discovery now resolves from the calling session's
   workspace (`exec.agent.session.header.cwd`) instead of the host process launch directory,
   which never contained the file in real sessions; both failing lookups report diagnostics.
-  All three tools verified end-to-end in a live desktop profile against two editors
-  (2026-10-10). Note: the host caches bundle modules — code changes need a profile restart
+  All three tools verified end-to-end in the live desktop profile after a full host restart
+  (2026-10-09), including session-cwd discovery with no `project` argument. Note: the host
+  caches bundle modules — code changes need a profile restart, and a plain app relaunch may
+  leave the old host holding the web port (kill the stale `DeepSeek Harness.exe` processes)
+- dsh-plugin peerDependencies tightened from `*` to the running harness line
+  (`@deepseek-ai/cordis ^4.0.4`, `dsh-tools`/`dsh-util-values` `^0.2.0-rc.2`), so
+  plugin-manager now enforces DSH runtime compatibility at install/startup
 
 ### Changed
 
