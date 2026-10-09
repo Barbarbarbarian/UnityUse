@@ -479,6 +479,24 @@ namespace UnityUse.ScriptExecutor
             var method = FindBestMethod(type, methodName, ref args, typeArgument, usings);
             if (method == null)
             {
+                // 裸点分/裸类型名实参的专用指路（2026-10 评测）：实参是 UCMD 的 TypeReference
+                // 包装值（FindObjectOfType(X) 的 X 解析产物）而方法存在 System.Type 重载时，
+                // 通用重载明细只会误导——TypeReference 不解包、还会被 arity 匹配误配到别的
+                // 参数位（如实测被配到 includeInactive: Boolean）。自家包装函数
+                // （GetComponent/AddComponent）解包 TypeReference 所以能跑，原生静态方法
+                // 不解包——直接告诉 agent 正字法（泛型形式含点分实参，或 typeof(X)）。
+                if (args != null && args.Any(a => a is TypeReference) &&
+                    type.GetMethods(BindingFlags.Public | BindingFlags.Static)
+                        .Any(m => m.Name == methodName &&
+                                  m.GetParameters().Any(p => typeof(Type).IsAssignableFrom(p.ParameterType))))
+                {
+                    throw new ScriptRuntimeException(
+                        $"{type.Name}.{methodName} expects a System.Type. Use the generic form " +
+                        $"{methodName}<T>() (dotted type arguments allowed, e.g. FindObjectOfType<Namespace.Type>()) " +
+                        $"or {methodName}(typeof(T)). Bare type names are only accepted by built-in wrappers " +
+                        "like GetComponent/AddComponent which unwrap them.");
+                }
+
                 var argTypes = args?.Select(a => a?.GetType().Name ?? "null").ToArray() ?? Array.Empty<string>();
                 var sig = string.Join(", ", argTypes);
 

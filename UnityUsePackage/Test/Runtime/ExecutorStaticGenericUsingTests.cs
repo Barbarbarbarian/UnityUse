@@ -63,6 +63,19 @@ return path == """";
 #endif
 
 		[Test]
+		public void Executor_StaticGeneric_BareTypeArgument_GuidedErrorMessage() {
+			// 裸类型名实参（解析为 TypeReference）对原生静态方法不支持——报错必须直接指路
+			// （2026-10 评测实测：通用重载明细会把 TypeReference 误配到 includeInactive: Boolean
+			// 参数位，agent 从 GetComponent 的宽容行为归纳出"类型实参可裸点分"后踩坑且被误导）
+			var ex = Assert.Throws<UnityUse.ScriptExecutor.ScriptRuntimeException>(
+				() => _testHelper.ExecuteScript("var d = FindObjectOfType(GameObject);\nreturn d;"));
+			StringAssert.Contains("expects a System.Type", ex.Message);
+			StringAssert.Contains("FindObjectOfType<T>()", ex.Message);
+			StringAssert.Contains("typeof", ex.Message);
+			StringAssert.DoesNotContain("Available overloads", ex.Message, "不再输出误导性重载明细");
+		}
+
+		[Test]
 		public void Executor_AddComponent_AcceptsRuntimeTypeInstance() {
 			// AddComponent(Type) 与 C# 重载语义一致：接受运行时 System.Type 实例
 			var result = _testHelper.ExecuteScript(@"

@@ -93,6 +93,29 @@ it became a derived field), not official release dates.
   GetObjectPropsTests (4: case-insensitive m_-stripped match, supplementary
   entries + missing, rebuilt text properties, full-dump unchanged)
 
+**FindObjectOfType bare-type-argument error now guides to the generic form (2026-10 eval)**
+
+- agents generalized GetComponent's leniency to "type arguments can be bare" and
+  wrote `FindObjectOfType(ATPSynthaseDemo.CameraDirector)`, which failed with a
+  misleading overload dump — the TypeReference wrapper value got arity-matched
+  onto the `includeInactive: Boolean` parameter ("Parameter 1 expects Boolean
+  but got TypeReference"), pointing nowhere near the real fix
+- when a failed native static overload match involves a TypeReference argument
+  AND the method has System.Type overloads, the error now reads: "X expects a
+  System.Type. Use the generic form X<T>() (dotted type arguments allowed) or
+  X(typeof(T)). Bare type names are only accepted by built-in wrappers like
+  GetComponent/AddComponent which unwrap them." (BuiltinFunctions, covers
+  FindObjectOfType/FindObjectsOfType/CreateInstance/GetBuiltinResource and any
+  same-shaped call); all other overload-mismatch paths unchanged
+- design boundary unchanged (deliberate): native statics do NOT unwrap
+  TypeReference and bare type names stay a wrapper-only leniency
+- docs: ScriptLanguage.md (source of the agent-facing references/ copy) gains
+  the static-generic family section (FindObjectOfType<T>/FindObjectsOfType<T>/
+  CreateInstance<T>/GetBuiltinResource<T>, dotted type args verified) and a
+  类型定界表 row for bare dotted type arguments on static methods; the
+  Publish references copy was synced; regression test locks the guided
+  message (no "Available overloads" dump)
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a

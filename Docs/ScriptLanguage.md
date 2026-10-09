@@ -401,6 +401,18 @@ var first = items.FirstOrDefault();        // LINQ FirstOrDefault
 - 可选参数：未提供时使用方法的默认值
 - 枚举参数：支持 `int` 索引或 `string` 名称
 
+**静态 API 的泛型形式（2026-10 实测全量可用）**——`Object.FindObjectOfType<T>()` / `FindObjectsOfType<T>()`、`ScriptableObject.CreateInstance<T>()`、`EditorGUIUtility.GetBuiltinResource<T>()` 等均支持泛型调用，类型实参**含点分形式**：
+
+```csharp
+var dir = FindObjectOfType<ATPSynthaseDemo.CameraDirector>();   // 点分类型实参 OK
+using ATPSynthaseDemo;
+var dir2 = FindObjectOfType<CameraDirector>();                  // using + 短名 OK
+var all = FindObjectsOfType<CameraDirector>();
+var data = ScriptableObject.CreateInstance<MyScriptableData>();
+```
+
+注意：这些方法的**裸点分实参形式**（`FindObjectOfType(ATPSynthaseDemo.CameraDirector)`）不支持——裸类型名实参仅 `GetComponent`/`AddComponent` 等内置包装函数解包（见类型定界表）。
+
 **扩展方法：**
 - 扩展方法定义在 `using` 导入的命名空间中的静态类内，与 C# 行为一致
 - 调用语法与实例方法相同，解析器在实例方法查找失败后自动搜索扩展方法
@@ -901,6 +913,7 @@ var y = 1;
 | **命名参数**（`Foo(arg: 1)`） | `Unexpected token: ':'` | 按位置传参 |
 | **泛型类型声明**（含点分基名） | **已支持（2026-08）**：`List<int> l`、`Dictionary<string, int> d`、`System.Collections.Generic.List<int> l` 均可 | — |
 | **纯点分类型声明**（`UnityEngine.UI.Button b`、`TMPro.TMP_Text t`） | **不支持（2026-10 实测定界）**：声明语句报 `Unexpected token: '<命名空间段>'`；泛型后缀是判别因素（上行走通、本行失败）。点分名在**表达式位**正常（`GetComponent(TMPro.TMP_Text)`、`new UnityEngine.Vector3(...)`）；**函数参数标注**接受点分（装饰性） | `var` + 右侧表达式；或 `using` + 短名；或泛型形式 |
+| **静态方法的裸点分类型实参**（`FindObjectOfType(X)`、`CreateInstance(X)`） | **不支持**：裸类型名实参仅内置包装函数（`GetComponent`/`AddComponent`）解包 TypeReference；原生静态方法期望 `System.Type` 不解包（2026-10 评测实测，报错已改为指路文案） | 泛型形式 `X<T>()`（含点分实参）或 `X(typeof(T))` |
 | **default 运算符** | **已支持（2026-08）**：`default(T)` 返回类型默认值（值类型零值 / 引用 null）。`default` 字面量（不带括号的 C# 7 形式）仍不支持 | 裸 `default` 写 `default(T)` |
 | **delegate / event** | 被当变量名 | 不支持自定义委托/事件 |
 | **yield** | 被当变量名 | 用 `List` 收集结果后返回 |

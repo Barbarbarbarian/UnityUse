@@ -322,6 +322,8 @@ go.AddComponent("BoxCollider");      // 字符串作为类型参数
 - `GetComponentInParent`, `GetComponentsInParent`
 - `AddComponent`
 
+> **边界（2026-10 评测实测定界）**：裸类型名实参的宽容**仅限上列内置包装函数**（它们解包内部的 TypeReference 值）。原生静态方法期望 `System.Type`、不解包——`FindObjectOfType(X)` / `FindObjectsOfType(X)` / `CreateInstance(X)` / `GetBuiltinResource(X)` 会失败，报错直接指路：用泛型形式 `X<T>()`（**含点分类型实参**，`FindObjectOfType<NS.Type>()` 实测可用）或 `X(typeof(T))`。这与 C# 一致（C# 中裸类型名作实参同样编译错误）。
+
 **C# 最佳实践**：
 ```csharp
 // 标准泛型语法（推荐）
