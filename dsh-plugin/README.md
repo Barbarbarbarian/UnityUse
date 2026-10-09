@@ -85,9 +85,11 @@ get_logs 的 filter/level/count 正常、无目标时结构化错误符合预期
 另有模拟 DSH exec 上下文的直跑脚本 `node tests/dsh/sim.test.mjs`（依赖已构建
 lib 与 fixture `tests/dsh/test-workspace/.unityuse/connection`，指向
 unitysandbox——需要编辑器在线）；`node tests/dsh/register-smoke.test.mjs` 无需
-编辑器，断言 26 个工具全部注册且 schema 合法；扩面后的新命令（ping/get_object/
-find_objects/execute_code/带参 list_hierarchy/find_references/旧式错误帧）2026-10-09
-经构建产物对真实编辑器全绿（重启后 host 内验证待补）。
+编辑器，断言 26 个工具全部注册且 schema 合法。扩面后的新命令 2026-10-09 双重
+验证通过：构建产物直连真实编辑器 9 项全绿（ping/get_object/find_objects/
+execute_code/带参 list_hierarchy/find_references/get_logs/get_input_status/
+旧式错误帧），完整重启 host 后在真实会话内复验（ping/execute_code/find_objects/
+带参 list_hierarchy/get_logs(level=error)/旧式错误形态均正确）。
 
 **插件模块缓存**：host 对 bundle 模块做了缓存——toggle/disable、remove/reinstall
 都不触发重载，改代码后必须重启 profile（subagent 会话同样不重载）。
