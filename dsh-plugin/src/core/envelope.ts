@@ -71,6 +71,22 @@ export function parseResponse(json: string): CommandResponse | undefined {
   return { id: record['id'], success: false, error: { code: fields['code'], message: fields['message'] } }
 }
 
+/** Legacy server failure: `{"Error": "..."}` — CommandHandler's catch-all for
+ * handler exceptions, unknown commands, and oversized responses (serialized
+ * without the snake_case policy, no id). The CLI accepts this shape; so do we.
+ * @returns the error message, or undefined when the frame is not this shape. */
+export function legacyErrorMessage(json: string): string | undefined {
+  let value: unknown
+  try {
+    value = JSON.parse(json)
+  } catch {
+    return undefined
+  }
+  if (typeof value !== 'object' || value === null) return undefined
+  const error = (value as Record<string, unknown>)['Error']
+  return typeof error === 'string' && error !== '' ? error : undefined
+}
+
 /** Build a parameterless request. `id` must be unique per request. */
 export function makeRequest(command: string): CommandRequest {
   return { id: newId(), command }

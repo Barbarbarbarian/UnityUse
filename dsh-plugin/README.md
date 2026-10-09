@@ -45,14 +45,25 @@ dsh plugin --profile <name> add <repo>/dsh-plugin
 dsh --profile <name> --dump-config   # 应看到 "# == @novaunity/client-plugin-dsh" 层
 ```
 
-工具（均为 stateless 短连接，不会占住单实例管道饿死 CLI/MCP）：
+工具（均为 stateless 短连接，不会占住单实例管道饿死 CLI/MCP）——**与 CLI/管道命令面一一对齐**
+（26 个，参数文档共用 `../Docs/Tools.md`，参数名即管道层 snake_case）：
 
-- `unity_use_get_logs` — 读控制台日志（level/filter/count；**filter 是正则**，大小写不敏感）
-- `unity_use_execute_script` — 执行 UCMD 脚本，**Editor 侧为文件形态**：宿主先把 `.ucmd`
-  写进 Unity 工程（项目根相对路径，自动补 `.ucmd` 后缀，绝对路径必须落在工程内），
-  传 `script_path` + `delete_on_success`。响应带 `data.return_value` 与 `data.output`
-  （2026-10-09 对 UnitySandbox 实测验证）
-- `unity_use_list_hierarchy` — 场景层级
+| 分组 | 工具 |
+|---|---|
+| 状态 | `unity_use_ping` |
+| 场景 | `unity_use_list_hierarchy`（path/depth/asset_path/scripts_only/…）、`unity_use_get_object`、`unity_use_find_objects`、`unity_use_find_references` |
+| 日志 | `unity_use_get_logs`（level 枚举是 **all/error/warning/log**，与管道一致；另有 exclude/since） |
+| 脚本 | `unity_use_execute_script`（文件形态 + args 注入）、`unity_use_execute_code`（内联，短探针首选）、`unity_use_list_addons`、`unity_use_refresh_assets` |
+| 测试/性能 | `unity_use_scan_test`、`unity_use_run_tests`（异步 stub，用 get_logs since+filter 轮询）、`unity_use_profile_analyze` |
+| 模式/交互 | `unity_use_play_mode`（wait 在插件侧轮询 ping.is_playing）、`unity_use_capture_screenshot`（返回 file_path，图像用宿主自己的读图工具看）、`unity_use_click_ui`、`unity_use_fill_inputfield` |
+| 输入脚本 | `unity_use_run_input_script`（wait 在插件侧轮询终态）、`unity_use_get_input_status`、`unity_use_abort_input` |
+| 调试 | `unity_use_debug_start/step/continue/stop/set_breakpoints/get_state` |
+
+`wait` / `wait_timeout_sec` 是**插件侧**实现的等待（服务端 DTO 无这些字段，转发前剥离）；
+`execute_script` Editor 侧为文件形态（写 `.ucmd` 进工程再传 `script_path`，响应带
+`data.return_value`/`data.output`）；截图的 Game 视图帧末异步落盘，读文件前稍候。
+未搬：`scan`/`pair`（DSH 有自己的目标解析，`.unityuse/connection` + `project` 参数覆盖）、
+MCP 的 `workflow`/`script_ref`/`uis_ref`（文档工具，agent 直接读 `Docs/`）。
 
 Unity 目标解析：工具参数 `project`（→ `unity_use_<project>` Editor 管道），
 否则当前工作目录的 `.unityuse/connection`（与 CLI 同一配置文件）。
@@ -73,7 +84,10 @@ execute_script 的 return_value/output/unity_console_errors/delete_on_success �
 get_logs 的 filter/level/count 正常、无目标时结构化错误符合预期。
 另有模拟 DSH exec 上下文的直跑脚本 `node tests/dsh/sim.test.mjs`（依赖已构建
 lib 与 fixture `tests/dsh/test-workspace/.unityuse/connection`，指向
-unitysandbox——需要编辑器在线）。
+unitysandbox——需要编辑器在线）；`node tests/dsh/register-smoke.test.mjs` 无需
+编辑器，断言 26 个工具全部注册且 schema 合法；扩面后的新命令（ping/get_object/
+find_objects/execute_code/带参 list_hierarchy/find_references/旧式错误帧）2026-10-09
+经构建产物对真实编辑器全绿（重启后 host 内验证待补）。
 
 **插件模块缓存**：host 对 bundle 模块做了缓存——toggle/disable、remove/reinstall
 都不触发重载，改代码后必须重启 profile（subagent 会话同样不重载）。
@@ -93,7 +107,7 @@ list_hierarchy 全层级、execute_script 的 return_value/output/delete_on_succ
 web 端口（19387）并缓存着修复前的模块（症状：错误不带诊断 detail）。必须彻底 Quit
 到任务管理器里无残留 `DeepSeek Harness.exe` 再启动。
 
-### 联调中钉死的两个线上契约（fixture 已入库）
+### 联调中钉死的线上契约（fixture 已入库）
 
 1. **请求键是 snake_case**：C# 侧 `JsonNamingPolicy.SnakeCaseLower` 把 `ParametersJson`
    变成线上的 `parameters_json`——发 camelCase 会被服务端**静默丢弃**，所有命令
@@ -101,6 +115,14 @@ web 端口（19387）并缓存着修复前的模块（症状：错误不带诊�
 2. **单实例管道的重建窗口**：上一连接断开后服务端销毁重建管道实例，紧随其后的连接
    会 ENOENT。NetTransport.connect 对 ENOENT/EPIPE/ETIMEDOUT 做 250ms 间隔、
    5s 预算内的重试
+3. **旧式失败帧 `{"Error": "..."}`**：CommandHandler 的兜底（handler 异常 / 未知命令 /
+   响应超限）序列化时**不走** snake_case 策略也无 id——PascalCase 的 `Error` 字段。
+   2026-10-09 扩工具面时经 get_object 不存在路径实测踩中；core 现把它合成为
+   `success:false + HANDLER_ERROR`（CLI 的 `UnityCommandBase.ProcessResponse` 同样接受
+   该形态）。业务失败（外层 success=true 但 result.success=false/errors[]）**不抛**，
+   原样返回给 agent 自行检视——与 CLI 的信息保留策略一致
+4. **get_logs 的 level 枚举是 all/error/warning/log**（管道层口径），不是 error/warning/info
+   ——早期版本写错过，`info` 会静默返回空（2026-10-09 修正）
 
 ## 版本注意
 

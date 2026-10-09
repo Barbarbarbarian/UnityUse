@@ -28,6 +28,14 @@ it became a derived field), not official release dates.
 - dsh-plugin peerDependencies tightened from `*` to the running harness line
   (`@deepseek-ai/cordis ^4.0.4`, `dsh-tools`/`dsh-util-values` `^0.2.0-rc.2`), so
   plugin-manager now enforces DSH runtime compatibility at install/startup
+- dsh-plugin tool surface expanded to full CLI/pipe parity (26 host tools, up from 3):
+  ping, scene queries (get_object/find_objects/find_references, parameterized
+  list_hierarchy), execute_code (inline UCMD, no file round trip), list_addons,
+  refresh_assets, scan_test/run_tests, profile_analyze, play_mode (client-side
+  wait via ping polling), capture_screenshot (file_path form), click_ui,
+  fill_inputfield, UIS input scripts (run/get_input_status/abort, client-side
+  wait), and the six debug_* session tools — all thin snake_case forwarders over
+  the unchanged protocol, `wait`/`wait_timeout_sec` implemented plugin-side
 
 ### Changed
 
@@ -435,6 +443,14 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
   headless 960/0/8; live-editor e2e verified in BioMed (45°/H⁺/≈/😀/lone surrogate)
 
 ### Fixed
+
+- dsh-plugin now accepts the legacy `{"Error": "..."}` failure frame (the server's
+  CommandHandler catch-all for handler exceptions/unknown commands/oversized
+  responses — no id, PascalCase key) and surfaces it as a typed unity error
+  instead of an unparseable-frame protocol error (contract-pinned in
+  envelope.test.ts; diagnosed live via get_object on a missing path)
+- dsh-plugin get_logs level enum fixed to the wire values all/error/warning/log
+  (the previous `info` value silently matched nothing)
 
 **input_script docs drift — agents paid a detour for a command name that does not exist**
 

@@ -12,7 +12,7 @@
  */
 
 import { encodeFrame, FrameReader, ProtocolError } from './protocol.ts'
-import { makeRequest, makeRequestWith, parseResponse, UnityUseError } from './envelope.ts'
+import { makeRequest, makeRequestWith, parseResponse, legacyErrorMessage, UnityUseError } from './envelope.ts'
 import type { CommandRequest, CommandResponse } from './envelope.ts'
 import type { ConnectionTarget } from './connection.ts'
 
@@ -122,6 +122,12 @@ export async function requestFull(
         for (const json of reader.push(chunk)) {
           const response = parseResponse(json)
           if (response === undefined) {
+            // Legacy {"Error": "..."} frames (handler exception / unknown command /
+            // oversized response) carry no id — synthesize one from the request.
+            const legacy = legacyErrorMessage(json)
+            if (legacy !== undefined) {
+              return { id: req.id, success: false, error: { code: 'HANDLER_ERROR', message: legacy } }
+            }
             throw new UnityUseError('protocol', `unparseable frame from Unity: ${json.slice(0, 120)}`)
           }
           if (response.id !== req.id) {

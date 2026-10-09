@@ -4,6 +4,11 @@
  * (connect → send → receive → close), same contract as the CLI. No protocol
  * logic lives here; no DSH types live in `core/`.
  *
+ * The tool surface mirrors the CLI/pipe command set (Docs/Tools.md is the
+ * shared reference): every pipe command becomes one host tool whose
+ * parameters are forwarded verbatim — the wire layer already speaks
+ * snake_case, so no name translation happens here.
+ *
  * Install: `dsh plugin --profile <name> add <path-to-this-directory>`
  * (requires pnpm; the profile then lists this package in `dsh.profile.bundles`).
  */
@@ -11,10 +16,10 @@
 import { readFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
-import type { ToolExecution } from '@deepseek-ai/dsh-tools'
+import type { ToolExecution, ParameterPropertySpec } from '@deepseek-ai/dsh-tools'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
-import { requestCommand, requestWith } from '../core/client.ts'
+import { requestWith } from '../core/client.ts'
 import { UnityUseError } from '../core/envelope.ts'
 import type { ConnectionTarget, ConnectionFile } from '../core/connection.ts'
 import { parseConnectionFile, toTarget, editorPipeForProject } from '../core/connection.ts'
@@ -59,80 +64,453 @@ function json(value: unknown): JsonValue {
   return JSON.parse(JSON.stringify(value ?? null)) as JsonValue
 }
 
-export function apply(ctx: Context): void {
-  ctx.tools.register(defineTool({
-    name: 'unity_use_get_logs',
-    description:
-      'Read recent Unity Editor/Player console logs through NovaUnityUse. Optional level filter '
-      + '(error|warning|info) and substring filter. Use this to inspect compile errors and script output.',
-    parameters: {
-      project: { type: 'string', description: 'Unity project name when no .unityuse/connection exists in cwd.' },
-      level: { type: 'string', enum: ['error', 'warning', 'info'], description: 'Minimum log level filter.' },
-      filter: { type: 'string', description: 'Substring the message must contain.' },
-      count: { type: 'number', description: 'Maximum number of log entries to return.' },
-    },
-    output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
-    async execute(args, exec) {
-      const target = resolveTarget(args.project, exec)
-      const transport = new NetTransport()
-      try {
-        return json(await requestWith(transport, target, 'get_logs', {
-          ...(args.level !== undefined ? { level: args.level } : {}),
-          ...(args.filter !== undefined ? { filter: args.filter } : {}),
-          ...(args.count !== undefined ? { count: args.count } : {}),
-        }, { signal: exec.signal, timeoutMs: 15_000 }))
-      } finally {
-        transport.close()
-      }
-    },
-  }))
+/** One Unity command round trip on a fresh connection (mirrors the CLI lifecycle). */
+type Caller = (command: string, parameters?: object, timeoutMs?: number) => Promise<unknown>
 
-  ctx.tools.register(defineTool({
+function callerFor(target: ConnectionTarget, exec: ToolExecution): Caller {
+  return (command, parameters = {}, timeoutMs) => {
+    const transport = new NetTransport()
+    return requestWith(transport, target, command, parameters, {
+      signal: exec.signal,
+      ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    }).finally(() => transport.close())
+  }
+}
+
+/** Abort-aware sleep for client-side wait loops. */
+function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(resolve, ms)
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer)
+      reject(new UnityUseError('cli', 'wait cancelled'))
+    }, { once: true })
+  })
+}
+
+/** Strip undefined values and client-side-only keys — the server treats absent
+ * keys as "use default"; `wait`/`wait_timeout_sec` are implemented here, not
+ * in Unity (their DTOs have no such fields). */
+function payload(args: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(args)) {
+    if (key === 'project' || key === 'wait' || key === 'wait_timeout_sec' || value === undefined) continue
+    out[key] = value
+  }
+  return out
+}
+
+// ---------------------------------------------------------------------------
+// Declarative tool table
+// ---------------------------------------------------------------------------
+
+type ParamSpec = ParameterPropertySpec
+
+interface ToolSpec {
+  name: string
+  command: string
+  description: string
+  params?: Record<string, ParamSpec>
+  timeoutMs?: number
+  /** Client-side post-processing (wait loops); returns the final tool result. */
+  run?: (args: Record<string, unknown>, call: Caller, exec: ToolExecution) => Promise<unknown>
+}
+
+const PROJECT_PARAM: ParamSpec = {
+  type: 'string',
+  description: 'Unity project name when no .unityuse/connection exists in cwd.',
+}
+
+/** Shared per-tool `project` param + the standard forward body. */
+function forward(spec: ToolSpec): ToolSpec & { params: Record<string, ParamSpec> } {
+  const params: Record<string, ParamSpec> = { project: PROJECT_PARAM, ...spec.params }
+  const base = { ...spec, params }
+  if (base.run !== undefined) return base
+  return {
+    ...base,
+    run: (args, call) => call(spec.command, payload(args), spec.timeoutMs),
+  }
+}
+
+const SPECS: ToolSpec[] = [
+  // --- status -------------------------------------------------------------
+  {
+    name: 'unity_use_ping',
+    command: 'ping',
+    description: 'Ping the connected Unity Editor/Player: project name, Unity version, play state. '
+      + 'Cheapest health check and the source of `is_playing` for play_mode wait polling.',
+  },
+
+  // --- scene --------------------------------------------------------------
+  {
+    name: 'unity_use_list_hierarchy',
+    command: 'list_hierarchy',
+    description: 'List the Unity scene (or Prefab asset) hierarchy under a path. '
+      + '`children_truncated: true` means depth-cut (increase depth); child_count without it means '
+      + 'children were filtered out by include_inactive/scripts_only.',
+    params: {
+      path: { type: 'string', description: 'Scene object path (default "/"; supports scene:<name>/... and scene:DontDestroyOnLoad).' },
+      instance_id: { type: 'number', description: 'Locate by Unity InstanceId (wins over path).' },
+      depth: { type: 'number', description: 'Recursion depth, default 1, -1 unlimited.' },
+      include_inactive: { type: 'boolean', description: 'Include inactive objects (default true).' },
+      asset_path: { type: 'string', description: "Prefab asset path (e.g. 'Assets/Prefabs/Player.prefab') to list its subtree. Editor only." },
+      scripts_only: { type: 'boolean', description: 'Only objects with MonoBehaviour scripts; component list becomes script names + enabled.' },
+      include_prefab_info: { type: 'boolean', description: 'Annotate prefab instance info per node. Editor only.' },
+    },
+  },
+  {
+    name: 'unity_use_get_object',
+    command: 'get_object',
+    description: 'Get one GameObject/Prefab with full component details, structured property entries '
+      + 'and screen geometry fields. Provide scene_path, instance_id or asset_path (that priority). '
+      + 'children_truncated means "use list_hierarchy or children:true to drill down".',
+    params: {
+      scene_path: { type: 'string', description: "Scene object path, e.g. 'Main Camera' or 'Parent/Child' (supports scene: prefix)." },
+      instance_id: { type: 'number', description: 'Unity InstanceId.' },
+      asset_path: { type: 'string', description: "Prefab asset path, e.g. 'Assets/Prefabs/Player.prefab'." },
+      include_prefab_info: { type: 'boolean', description: 'Fill prefab instance fields (is_prefab_instance, prefab_asset_path, ...). Editor only.' },
+      include_prefab_overrides: { type: 'boolean', description: 'Expand prefab override details (implies include_prefab_info). Editor only.' },
+      children: { type: 'boolean', description: 'Add a children_summary stub page (100 max) for navigation.' },
+      props: { type: 'array', items: { type: 'string' }, description: 'Field-name filter — only matching fields are returned (Editor only). Unmatched names come back in `missing`.' },
+    },
+  },
+  {
+    name: 'unity_use_find_objects',
+    command: 'find_objects',
+    description: 'Search scene objects by name (substring or regex) and/or component type, optionally '
+      + 'scoped under a root object. Covers all loaded scenes plus DontDestroyOnLoad. '
+      + 'At least one of query/type is required.',
+    params: {
+      query: { type: 'string', description: 'Name substring, or regex when use_regex=true.' },
+      use_regex: { type: 'boolean', description: 'Treat query as a regex.' },
+      type: { type: 'string', description: "Component type name, e.g. 'Rigidbody' or a MonoBehaviour class name (full name avoids ambiguity)." },
+      path: { type: 'string', description: 'Search root path — only that subtree.' },
+      instance_id: { type: 'number', description: 'Search root InstanceId (wins over path).' },
+      include_inactive: { type: 'boolean', description: 'Include inactive objects (default true).' },
+      max_results: { type: 'number', description: 'Cap on results (default 100).' },
+    },
+  },
+  {
+    name: 'unity_use_find_references',
+    command: 'find_references',
+    description: 'Find scene objects referencing a target GameObject or any of its components '
+      + '(SerializedProperty walk — Editor only). Give target_path or target_instance_id.',
+    params: {
+      target_path: { type: 'string', description: 'Target object path.' },
+      target_instance_id: { type: 'number', description: 'Target InstanceId (wins over target_path).' },
+      max_results: { type: 'number', description: 'Cap on results (default 50).' },
+    },
+  },
+
+  // --- logs ----------------------------------------------------------------
+  {
+    name: 'unity_use_get_logs',
+    command: 'get_logs',
+    description: 'Read Unity console logs (ring buffer, 1000 entries). level filter values are '
+      + 'all/error/warning/log. filter/exclude are case-insensitive regexes; `since` takes an ISO '
+      + 'timestamp returned by refresh_assets/scan_test/run_tests to slice only new entries. '
+      + 'Single-call cap 500; total_matches/truncated describe what the buffer still holds.',
+    params: {
+      level: { type: 'string', enum: ['all', 'error', 'warning', 'log'], description: 'Minimum log level filter (default all).' },
+      filter: { type: 'string', description: 'Regex the message must match (case-insensitive).' },
+      exclude: { type: 'string', description: 'Regex to drop matching messages (noise suppression).' },
+      since: { type: 'string', description: 'ISO 8601 timestamp — only logs after it. Invalid format errors, never silently ignored.' },
+      count: { type: 'number', description: 'Max entries to return (default 50, cap 500).' },
+    },
+    timeoutMs: 15_000,
+  },
+
+  // --- scripts ---------------------------------------------------------------
+  {
     name: 'unity_use_execute_script',
-    description:
-      'Execute a UCMD script file in the connected Unity Editor/Player through NovaUnityUse. '
+    command: 'execute_script',
+    description: 'Execute a UCMD script file in the connected Unity Editor/Player through NovaUnityUse. '
       + 'FILE-FORM ONLY on the Editor side: write the .ucmd file into the Unity project first '
       + '(with your own file tools), then pass its project-root-relative path as script_path '
       + '(auto-appends .ucmd; absolute paths must stay inside the project). Prefer '
       + 'delete_on_success:true for temp scripts. The response carries data.return_value and '
-      + 'data.output (verified live 2026-10); also Debug.Log inside the script for the console trail.',
-    parameters: {
+      + 'data.output (verified live 2026-10); also Debug.Log inside the script for the console trail. '
+      + 'For short one-off probes prefer unity_use_execute_code (no file round trip). '
+      + 'Domain-reloading operations inside the script (isPlaying toggle, AssetDatabase import/save) '
+      + 'abort the call — use unity_use_play_mode / unity_use_refresh_assets instead.',
+    params: {
       script_path: { type: 'string', required: true, description: 'Project-root-relative .ucmd path (or absolute inside the project).' },
       delete_on_success: { type: 'boolean', description: 'Delete the script file after successful execution (*.ucmd only).' },
       context_object_path: { type: 'string', description: 'Scene path of an object exposed to the script as context.' },
-      project: { type: 'string', description: 'Unity project name when no .unityuse/connection exists in cwd.' },
+      args: { type: 'json', description: 'Parameter injection — keys must be declared by the script\'s @param metadata.' },
     },
-    output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
-    async execute(args, exec) {
-      const target = resolveTarget(args.project, exec)
-      const transport = new NetTransport()
-      try {
-        return json(await requestWith(transport, target, 'execute_script', {
-          script_path: args.script_path,
-          ...(args.delete_on_success !== undefined ? { delete_on_success: args.delete_on_success } : {}),
-          ...(args.context_object_path !== undefined ? { context_object_path: args.context_object_path } : {}),
-        }, { signal: exec.signal }))
-      } finally {
-        transport.close()
-      }
+  },
+  {
+    name: 'unity_use_execute_code',
+    command: 'execute_code',
+    description: 'Execute inline UCMD code — same executor/semantics as execute_script but without the '
+      + 'file round trip (error line numbers are relative to the passed code). Ideal for 1-3 line probes. '
+      + 'On failure the code is dumped to Temp/last_error_code.ucmd (hint in llm_hints) so you can fix '
+      + 'and re-run via execute_script. Same domain-reload caveat as execute_script.',
+    params: {
+      code: { type: 'string', required: true, description: 'UCMD source (strict semicolons; System.Linq imported; UnityEditor imported in Editor).' },
+      context_object_path: { type: 'string', description: 'Scene path of an object exposed to the script as context.' },
+      args: { type: 'json', description: 'Parameter injection — keys must be declared by @param metadata.' },
     },
-  }))
+  },
+  {
+    name: 'unity_use_list_addons',
+    command: 'list_addons',
+    description: 'List the project\'s reusable addons (.ucmd scripts with @name/@param metadata), '
+      + 'including structured parameter definitions for building execute_script args.',
+    params: {
+      query: { type: 'string', description: 'Case-insensitive filter on name/description/category.' },
+    },
+  },
+  {
+    name: 'unity_use_refresh_assets',
+    command: 'refresh_assets',
+    description: 'Force an AssetDatabase refresh (triggers compilation); returns immediately with a '
+      + 'timestamp. Poll get_logs(since: timestamp, level: "error") for compile results. '
+      + 'Editor only. Junctioned-package changes can be missed — force-reimport via execute_code '
+      + 'AssetDatabase.ImportAsset(..., ForceSynchronousImport) when in doubt.',
+  },
 
-  ctx.tools.register(defineTool({
-    name: 'unity_use_list_hierarchy',
-    description: 'List the Unity scene hierarchy of the connected Editor/Player through NovaUnityUse.',
-    parameters: {
-      project: { type: 'string', description: 'Unity project name when no .unityuse/connection exists in cwd.' },
+  // --- tests / profiler ------------------------------------------------------
+  {
+    name: 'unity_use_scan_test',
+    command: 'scan_test',
+    description: 'Scan NUnit tests (assemblies→fixtures→cases). ASYNC STUB: returns a timestamp '
+      + 'immediately; poll get_logs(since: timestamp, filter: "scan_test finished") for the tree. '
+      + 'Editor only. Result full_names feed run_tests filters.',
+    params: {
+      test_mode: { type: 'string', enum: ['edit', 'play', 'both'], description: 'Scan mode (default edit).' },
+      assembly_name: { type: 'string', description: 'Assembly filter (no .dll suffix).' },
+      category_name: { type: 'string', description: 'NUnit Category filter.' },
     },
-    output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
-    async execute(args, exec) {
-      const target = resolveTarget(args.project, exec)
-      const transport = new NetTransport()
-      try {
-        return json(await requestCommand(transport, target, 'list_hierarchy', { signal: exec.signal }))
-      } finally {
-        transport.close()
+  },
+  {
+    name: 'unity_use_run_tests',
+    command: 'run_tests',
+    description: 'Run EditMode NUnit tests (PlayMode unsupported). ASYNC STUB: returns a timestamp; '
+      + 'poll get_logs(since: timestamp, filter: "run_tests finished") for pass/fail counts and failures. '
+      + 'Editor only.',
+    params: {
+      test_mode: { type: 'string', enum: ['edit'], description: 'Only edit is supported.' },
+      assembly_name: { type: 'string', description: 'Assembly filter.' },
+      fixture_name: { type: 'string', description: 'Fixture full name filter.' },
+      test_name: { type: 'string', description: 'Test full name filter.' },
+      category_name: { type: 'string', description: 'NUnit Category filter.' },
+    },
+  },
+  {
+    name: 'unity_use_profile_analyze',
+    command: 'profile_analyze',
+    description: 'Read the Unity Profiler buffer and attribute the worst frames (hot path, self-time '
+      + 'board, GC board, user markers, frame-joined logs). SEMI-AUTOMATIC: recording is human-driven — '
+      + 'with no frame data, ask the user to record in the Profiler window first. Editor only. '
+      + 'dump_path writes a deep-read text report inside the project for grep/segmented reading.',
+    params: {
+      frames: { type: 'number', description: 'Scan the most recent N frames (default 120, cap 300).' },
+      top: { type: 'number', description: 'Detail the worst N frames (default 3, cap 5).' },
+      dump_path: { type: 'string', description: '"auto" or a project-root-relative path for the full text report.' },
+    },
+  },
+
+  // --- mode & UI interaction ---------------------------------------------------
+  {
+    name: 'unity_use_play_mode',
+    command: 'play_mode',
+    description: 'Enter/exit Play mode (Editor only). Responds first, switches next frame (domain reload '
+      + 'briefly drops the pipe — the client retries). wait=true polls ping.is_playing until the switch '
+      + 'completes client-side. NEVER toggle isPlaying inside execute_script (aborts the call).',
+    params: {
+      action: { type: 'string', enum: ['enter', 'exit', 'toggle'], description: 'Default toggle.' },
+      wait: { type: 'boolean', description: 'Block until the switch completed (default false).' },
+      wait_timeout_sec: { type: 'number', description: 'Wait budget in seconds (default 120).' },
+    },
+    run: async (args, call, exec) => {
+      const result = await call('play_mode', payload(args))
+      if (args.wait !== true || !isRecord(result) || result.status !== 'scheduled') return result
+      const wantPlaying = result.mode === 'play'
+      const deadline = Date.now() + (typeof args.wait_timeout_sec === 'number' ? args.wait_timeout_sec : 120) * 1000
+      let ping: unknown
+      while (Date.now() < deadline) {
+        await sleep(500, exec.signal)
+        ping = await call('ping', {}, 15_000)
+        if (isRecord(ping) && ping.is_playing === wantPlaying) {
+          return { play_mode: result, waited: true, is_playing: wantPlaying }
+        }
       }
+      return { play_mode: result, waited: false, timeout: true, is_playing: isRecord(ping) ? ping.is_playing : null }
     },
-  }))
+  },
+  {
+    name: 'unity_use_capture_screenshot',
+    command: 'capture_screenshot',
+    description: 'Capture the Scene or Game view to a PNG. Returns file_path — the Game view (and '
+      + 'targeted Scene shots) write asynchronously at end of frame, so wait a moment before reading '
+      + 'the file with your own image tool. grid/at_x/at_y are grounding aids: draw a labeled grid or a '
+      + 'crosshair to verify predicted screen coords (bottom-left origin) before click_ui.',
+    params: {
+      view: { type: 'string', enum: ['scene', 'game'], description: 'View to capture (default scene; Runtime only game).' },
+      target_path: { type: 'string', description: 'Aim the Scene camera at this object first (Scene view only).' },
+      target_instance_id: { type: 'number', description: 'Aim target by InstanceId (Scene view only).' },
+      output_path: { type: 'string', description: 'Save path (default project Temp dir).' },
+      grid: { type: 'number', description: 'Grounding grid spacing in pixels (Game view only).' },
+      at_x: { type: 'number', description: 'Crosshair x in screen pixels, bottom-left origin (Game view only).' },
+      at_y: { type: 'number', description: 'Crosshair y in screen pixels, bottom-left origin (Game view only).' },
+    },
+  },
+  {
+    name: 'unity_use_click_ui',
+    command: 'click_ui',
+    description: 'Click a uGUI element via ExecuteEvents dispatch (button left/right/middle). Target by '
+      + 'path, instance_id, or x/y screen coords (coords need raycast → play mode only). Raycast '
+      + 'validation reports occlusion; require_hit fails on occlusion. Edit mode: dispatch works, '
+      + 'raycast validation is skipped. Does NOT drive code polling Input.mousePosition (use input scripts).',
+    params: {
+      path: { type: 'string', description: 'Target path (unified addressing, supports scene: prefix and @Path ±dx,dy).' },
+      instance_id: { type: 'number', description: 'Target InstanceId.' },
+      x: { type: 'number', description: 'Screen x (with y; bottom-left origin).' },
+      y: { type: 'number', description: 'Screen y (with x).' },
+      button: { type: 'string', enum: ['left', 'right', 'middle'], description: 'Default left.' },
+      no_raycast: { type: 'boolean', description: 'Skip raycast validation, pure dispatch.' },
+      require_hit: { type: 'boolean', description: 'Fail when the raycast does not hit the target.' },
+    },
+  },
+  {
+    name: 'unity_use_fill_inputfield',
+    command: 'fill_inputfield',
+    description: 'Set an input field\'s text (TMP and legacy). ARRANGE semantics: bypasses validators and '
+      + 'length limits (they live in the keyboard path) — for pre-seeded state, not for testing input '
+      + 'handling (use input scripts). Fires onValueChanged only; submit=true also fires onEndEdit/onSubmit '
+      + '(needed when the game commits on end-edit). Same value = no events. Undo recorded in Editor.',
+    params: {
+      path: { type: 'string', description: 'Target path (unified addressing).' },
+      instance_id: { type: 'number', description: 'Target InstanceId.' },
+      value: { type: 'string', required: true, description: 'Text to write.' },
+      submit: { type: 'boolean', description: 'Also fire onEndEdit/onSubmit (default false).' },
+    },
+  },
+
+  // --- input scripts (UIS) -----------------------------------------------------
+  {
+    name: 'unity_use_run_input_script',
+    command: 'run_input_script',
+    description: 'Submit a UIS input script (timeline of move/click/drag/type/key/wait verbs, one line '
+      + 'per frame — see Docs/UISInputScript.md). Pass script_path (project-relative .uis file) or inline '
+      + 'code. Parse errors return ALL errors without starting. Single flight: one script at a time. '
+      + 'wait=true polls get_input_status client-side until a terminal state (recommended for short scripts). '
+      + 'pause_on_finish defaults true (Editor play mode pauses after the script — turn-based assertions).',
+    params: {
+      script_path: { type: 'string', description: '.uis file path (absolute/project-root/auto .uis suffix).' },
+      code: { type: 'string', description: 'Inline UIS source (mutually exclusive with script_path).' },
+      timeout_sec: { type: 'number', description: 'Per-call timeout (default 60, cap 3600).' },
+      wait: { type: 'boolean', description: 'Block until terminal state (default false).' },
+      wait_timeout_sec: { type: 'number', description: 'Wait budget in seconds (default 120).' },
+      delete_on_success: { type: 'boolean', description: 'Delete the .uis file after success.' },
+      pause_on_finish: { type: 'boolean', description: 'Pause the Editor after finishing in play mode (default true).' },
+      backend: { type: 'string', enum: ['auto', 'dispatch', 'injected'], description: 'Input backend (default auto).' },
+    },
+    run: async (args, call, exec) => {
+      const result = await call('run_input_script', payload(args))
+      if (args.wait !== true || !isRecord(result) || result.status !== 'started') return result
+      const deadline = Date.now() + (typeof args.wait_timeout_sec === 'number' ? args.wait_timeout_sec : 120) * 1000
+      let status: unknown = result
+      while (Date.now() < deadline) {
+        await sleep(500, exec.signal)
+        status = await call('get_input_status', {}, 15_000)
+        if (isRecord(status) && typeof status.status === 'string' && status.status !== 'running') {
+          return { submitted: result, final: status }
+        }
+      }
+      return { submitted: result, waited: false, timeout: true, last_status: status }
+    },
+  },
+  {
+    name: 'unity_use_get_input_status',
+    command: 'get_input_status',
+    description: 'Query the running/last UIS input script: status (idle|running|completed|failed|aborted), '
+      + 'current_line, error four-parter (line/verb/message/remedy), failures, input_state_clean. '
+      + 'aborted+domain_reload means a play-mode switch killed it.',
+  },
+  {
+    name: 'unity_use_abort_input',
+    command: 'abort_input',
+    description: 'Abort the running UIS input script at the next frame boundary, releasing all held '
+      + 'keys/buttons (drag gets a synthetic endDrag). Harmless no-op when idle.',
+  },
+
+  // --- UCMD debugging ------------------------------------------------------------
+  {
+    name: 'unity_use_debug_start',
+    command: 'debug_start',
+    description: 'Start an interactive UCMD debug session (parse + SteppableExecutor). Returns session_id, '
+      + 'total_statements and the initial position. Editor only.',
+    params: {
+      script_content: { type: 'string', required: true, description: 'Full UCMD source to debug.' },
+      context_object_path: { type: 'string', description: 'Context object path.' },
+      breakpoints: { type: 'array', items: { type: 'number' }, description: 'Initial breakpoint line numbers.' },
+    },
+  },
+  {
+    name: 'unity_use_debug_step',
+    command: 'debug_step',
+    description: 'Execute one statement of a debug session; returns position, variables and return value.',
+    params: {
+      session_id: { type: 'string', required: true, description: 'Debug session id from debug_start.' },
+    },
+  },
+  {
+    name: 'unity_use_debug_continue',
+    command: 'debug_continue',
+    description: 'Run a debug session to the next breakpoint or completion.',
+    params: {
+      session_id: { type: 'string', required: true, description: 'Debug session id.' },
+    },
+  },
+  {
+    name: 'unity_use_debug_stop',
+    command: 'debug_stop',
+    description: 'Terminate a debug session.',
+    params: {
+      session_id: { type: 'string', required: true, description: 'Debug session id.' },
+    },
+  },
+  {
+    name: 'unity_use_debug_set_breakpoints',
+    command: 'debug_set_breakpoints',
+    description: 'Replace all breakpoints of a debug session.',
+    params: {
+      session_id: { type: 'string', required: true, description: 'Debug session id.' },
+      breakpoints: { type: 'array', items: { type: 'number' }, required: true, description: 'Breakpoint line numbers.' },
+    },
+  },
+  {
+    name: 'unity_use_debug_get_state',
+    command: 'debug_get_state',
+    description: 'Read a debug session\'s current position and variables without executing.',
+    params: {
+      session_id: { type: 'string', required: true, description: 'Debug session id.' },
+    },
+  },
+]
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
+export function apply(ctx: Context): void {
+  for (const spec of SPECS) {
+    const tool = forward(spec)
+    ctx.tools.register(defineTool({
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.params,
+      output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
+      async execute(args, exec) {
+        const all = args as Record<string, unknown>
+        const target = resolveTarget(typeof all.project === 'string' ? all.project : undefined, exec)
+        const call = callerFor(target, exec)
+        const run = tool.run ?? ((a: Record<string, unknown>, c: Caller) => c(tool.command, payload(a), tool.timeoutMs))
+        return json(await run(args as Record<string, unknown>, call, exec))
+      },
+    }))
+  }
 }
