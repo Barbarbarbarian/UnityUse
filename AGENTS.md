@@ -231,7 +231,7 @@ Source Code ──[ANTLR Lexer]──> Tokens ──[ANTLR Parser]──> AST �
 
 ### UCMD Language Features
 
-UCMD is a C#-compatible interpreted scripting language optimized for LLM-generated Unity operations. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, `using` directives, `else if` chains, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). `using System.Linq;` is default-imported, and `UnityEditor` is additionally default-imported under the Editor (`#if UNITY_EDITOR` in `ExecutionContext.DefaultNamespaces`; Player builds never import it — editor APIs don't exist there). See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
+UCMD is a command-style, interpreted scripting language whose syntax closely follows Unity C#, specially optimized for AI agents to generate and use. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, `using` directives, `else if` chains, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). `using System.Linq;` is default-imported, and `UnityEditor` is additionally default-imported under the Editor (`#if UNITY_EDITOR` in `ExecutionContext.DefaultNamespaces`; Player builds never import it — editor APIs don't exist there). See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
 
 ### Adding or Changing UCMD Syntax (workflow)
 

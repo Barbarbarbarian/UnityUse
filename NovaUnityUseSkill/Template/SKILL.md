@@ -150,7 +150,7 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 
 ## Script Language Essentials
 
-UCMD scripts are a simplified subset of C# with these key restrictions:
+UCMD is a command-style, interpreted scripting language based on C# syntax, with deliberate relaxations for LLM-generated code — and these key restrictions:
 
 - **Statements end with `;` (strictly enforced)** — every simple statement, including `using`/`break`/`continue`/`return`/`throw`; block statements (`if`/`while`/`for`/`foreach`/function bodies) are exempt. A missing semicolon is reported as `Expected ';'` pointing at the next token. Expressions continue across lines when a line ends with an operator or `.`
 - **Declaration forms** (2026-10 live-verified): `var` always works; explicit declarations accept primitives (`int i = 0;`), using-resolved short names (`Button b;`), and generic forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`) — but **NOT plain dotted names** (`UnityEngine.UI.Button b;` → `Unexpected token`). Dotted names in **expression positions** always work (`GetComponent(TMPro.TMP_Text)`)
