@@ -133,7 +133,7 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
-| `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME]` | Run NUnit tests (async stub + get_logs polling, EditMode only) |
+| `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]` | Run NUnit tests (async stub + get_logs polling, EditMode only). Bare run = project-side tests only; `--include-tool-tests` adds the tool package's own tests |
 
 ## Document Map (read on demand)
 
@@ -312,6 +312,8 @@ UnityUse get_logs --since="<timestamp>" --level=error
 ## Async Commands & Domain Reloads
 
 Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + timestamp + marker** contract: they return immediately with a timestamp; completion is a marker log line — poll with `get_logs --since "<timestamp>" --filter "<marker>"`.
+
+**run_tests default scope**: a bare `run_tests` (no filters) runs YOUR project's tests only — the tool package's own test assemblies are excluded, and the completion marker carries `note: "tool package tests excluded (N assemblies) — pass --include-tool-tests to include"`. Pass `--include-tool-tests` to run everything. Explicit `--assembly`/`--fixture`/`--test`/`--category` is taken as informed choice and never filtered. Also: `run_tests` refuses to start while the active scene has unsaved changes (Unity's runner would pop a BLOCKING save dialog) — save or discard first, e.g. `execute_script` with `EditorSceneManager.SaveOpenScenes()`.
 
 Compilation and entering Play mode trigger a **domain reload** (static state wiped). UnityUse survives it: pending intents persist (idempotent ones resume; non-replayable ones emit an abort marker — same marker name with `success:false`, e.g. `run_tests finished: {"success":false,"error":"aborted by domain reload"}`), and recent logs are rehydrated, so `--since` filtering works across the boundary. Your `--filter` always terminates: real result or abort marker. Never poll without a timeout.
 

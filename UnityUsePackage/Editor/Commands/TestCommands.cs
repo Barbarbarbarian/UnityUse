@@ -447,6 +447,7 @@ namespace UnityUse.Editor.Commands
             string? fixtureName = null;
             string? testName = null;
             string? categoryName = null;
+            var includeToolTests = false;
 
             if (!string.IsNullOrEmpty(intent.payloadJson))
             {
@@ -457,6 +458,7 @@ namespace UnityUse.Editor.Commands
                     fixtureName = parsed.fixture_name;
                     testName = parsed.test_name;
                     categoryName = parsed.category_name;
+                    includeToolTests = parsed.include_tool_tests;
                 }
             }
 
@@ -469,6 +471,33 @@ namespace UnityUse.Editor.Commands
                 groupNames = fixtureName != null ? new[] { $"^{Regex.Escape(fixtureName)}(\\..*)?$" } : null,
             };
 
+            // 默认作用域（2026-10-09）：裸 run_tests（无任何过滤参数且未显式 --include-tool-tests）
+            // 排除工具包自有测试程序集——项目侧 agent 不该为工具包自身的环境敏感失败买单
+            // （BioMed 实测 333 例中 8 败全是工具包测试的假警报）。显式指定过滤参数 = 知情，不二次过滤。
+            string? scopeNote = null;
+            var isBareRun = assemblyName == null && fixtureName == null && testName == null && categoryName == null;
+            if (isBareRun && !includeToolTests)
+            {
+                var (includedAssemblies, excludedCount) = BuildProjectScopeAssemblies();
+                if (excludedCount > 0)
+                {
+                    // included 为空（纯工具包工程）时保持 null 默认全量——此时排除毫无意义
+                    if (includedAssemblies.Count > 0)
+                    {
+                        filter.assemblyNames = includedAssemblies.ToArray();
+                    }
+                    else
+                    {
+                        excludedCount = 0;
+                    }
+                }
+                if (excludedCount > 0)
+                {
+                    scopeNote = $"tool package tests excluded ({excludedCount} assemblies) — pass --include-tool-tests to include";
+                    Debug.Log($"{LogPrefix} {scopeNote}");
+                }
+            }
+
             // 等待编译/域重载沉降后再启动：紧跟 refresh_assets 的运行若在编译前置位
             // 的同帧窗口里启动，会跑出旧程序集的用例（agent 反馈 28 例而非 32 例）。
             // 意图保持挂起（返回 true）；沉降后 ExecuteTestRun 启动、RunFinished 时 Complete。
@@ -477,7 +506,7 @@ namespace UnityUse.Editor.Commands
             EditorCompileGate.RunWhenSettled(
                 () =>
                 {
-                    if (!ExecuteTestRun(filter, intentId))
+                    if (!ExecuteTestRun(filter, intentId, scopeNote))
                     {
                         PendingActionQueue.Complete(intentId);
                     }
@@ -502,8 +531,74 @@ namespace UnityUse.Editor.Commands
             return true;
         }
 
-        /// <summary>实际启动测试运行。启动成功返回 true（挂起，RunFinished 回调 Complete）；启动异常输出错误 marker 并返回 false。</summary>
-        private static bool ExecuteTestRun(Filter filter, string intentId)
+        /// <summary>
+        /// 默认作用域的程序集清单：全部测试程序集（引用 nunit 的脚本程序集）中排除
+        /// 工具包自有的那些。工具包根目录从本程序集自身的源码路径推导（宿主工程的
+        /// junction 名各不相同——com.novaunity.use / unity_use_package 等，不硬编码）。
+        /// 返回 (项目侧程序集名列表, 被排除数量)。
+        /// </summary>
+        internal static (List<string> included, int excludedCount) BuildProjectScopeAssemblies()
+        {
+            var scriptAssemblies = UnityEditor.Compilation.CompilationPipeline.GetAssemblies();
+
+            // 工具包根：本类所在程序集的任一源文件 "Packages/<pkg>/..." 前缀
+            string? toolRoot = null;
+            var selfName = typeof(TestCommands).Assembly.GetName().Name;
+            foreach (var asm in scriptAssemblies)
+            {
+                if (!string.Equals(asm.name, selfName, StringComparison.Ordinal)) continue;
+                foreach (var source in asm.sourceFiles)
+                {
+                    const string packagesPrefix = "Packages/";
+                    if (source.StartsWith(packagesPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        // "Packages/<pkg>/rest..." → 保留到第二个 '/'
+                        var firstSlash = source.IndexOf('/', packagesPrefix.Length);
+                        if (firstSlash > 0)
+                        {
+                            toolRoot = source.Substring(0, firstSlash);
+                        }
+                    }
+                    else
+                    {
+                        // 工具包以源码形态不在 Packages 下（理论不发生）：不做排除
+                        toolRoot = "";
+                    }
+                    break;
+                }
+                break;
+            }
+
+            var included = new List<string>();
+            var excluded = 0;
+            if (string.IsNullOrEmpty(toolRoot)) return (included, 0);
+
+            foreach (var asm in scriptAssemblies)
+            {
+                // 测试程序集判定：引用 nunit.framework（2022.3 的 Assembly 无 precompiledReferences，
+                // allReferences 含被引用程序集的路径/名称，nunit.framework.dll 命中即测试程序集）
+                if (asm.allReferences == null ||
+                    !asm.allReferences.Any(r => r.EndsWith("nunit.framework.dll", StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue; // 非测试程序集（不引 nunit）不参与作用域
+                }
+
+                if (asm.sourceFiles != null &&
+                    asm.sourceFiles.Any(s => s.StartsWith(toolRoot + "/", StringComparison.OrdinalIgnoreCase)))
+                {
+                    excluded++;
+                }
+                else
+                {
+                    included.Add(asm.name);
+                }
+            }
+            return (included, excluded);
+        }
+
+        /// <summary>实际启动测试运行。启动成功返回 true（挂起，RunFinished 回调 Complete）；启动异常输出错误 marker 并返回 false。
+        /// scopeNote 非空时随完成 marker 输出（默认作用域的排除提示行）。</summary>
+        private static bool ExecuteTestRun(Filter filter, string intentId, string? scopeNote = null)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var api = CreateApi();
@@ -511,7 +606,9 @@ namespace UnityUse.Editor.Commands
             var callbacks = new RunTestsCallbacks(api, (resultData) =>
             {
                 resultData.duration_ms = sw.Elapsed.TotalMilliseconds;
-                var resultJson = JsonConvert.SerializeObject(resultData);
+                resultData.note = scopeNote;
+                var resultJson = JsonConvert.SerializeObject(resultData,
+                    new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
                 Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
                 PendingActionQueue.Complete(intentId);
             });
@@ -692,6 +789,11 @@ namespace UnityUse.Editor.Commands
         public string? fixture_name = null;
         public string? test_name = null;
         public string? category_name = null;
+        /// <summary>
+        /// 裸 run_tests 默认排除工具包自有测试程序集（防止项目侧 agent 被无关失败干扰）；
+        /// true 恢复全量。显式 --assembly/--fixture/--test/--category 视为知情，不受此开关影响。
+        /// </summary>
+        public bool include_tool_tests = false;
     }
 
     #endregion
@@ -773,6 +875,8 @@ namespace UnityUse.Editor.Commands
         public int total;
         public double duration_ms;
         public List<TestFailureData>? failures;
+        /// <summary>作用域说明行（默认作用域排除工具包测试时的提示；全量运行为 null，序列化时省略）。</summary>
+        public string? note;
     }
 
     [Serializable]

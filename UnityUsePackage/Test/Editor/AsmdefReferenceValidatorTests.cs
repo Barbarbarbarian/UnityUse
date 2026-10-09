@@ -167,16 +167,22 @@ namespace UnityUse.Test.Editor
         [Test]
         public void Import_InvalidAsmdef_LogsTaggedError_ValidAsmdef_Silent()
         {
+            // 每个 asmdef 独占子目录：同目录多个 asmdef 会让 Unity 自身打
+            // [Error] "Folder ... contains multiple asmdef files"（未登记的 LogError
+            // 在真实 TestRunner 下判失败——2026-10-09 run_tests 8 败之一）
             const string relDir = "Assets/UnityUseAsmdefProbe";
             var absDir = Path.Combine(Application.dataPath, "UnityUseAsmdefProbe");
 
             EditorApplication.LockReloadAssemblies();
             try
             {
-                Directory.CreateDirectory(absDir);
-                File.WriteAllText(Path.Combine(absDir, "ProbeBad.asmdef"),
+                var badDir = Path.Combine(absDir, "Bad");
+                var goodDir = Path.Combine(absDir, "Good");
+                Directory.CreateDirectory(badDir);
+                Directory.CreateDirectory(goodDir);
+                File.WriteAllText(Path.Combine(badDir, "ProbeBad.asmdef"),
                     "{\"name\":\"UnityUse.Probe.Bad\",\"references\":[\"Assembly-CSharp\"]}");
-                File.WriteAllText(Path.Combine(absDir, "ProbeGood.asmdef"),
+                File.WriteAllText(Path.Combine(goodDir, "ProbeGood.asmdef"),
                     "{\"name\":\"UnityUse.Probe.Good\",\"references\":[\"UnityMcp.Runtime\"]}");
 
                 ExpectErrorLog();

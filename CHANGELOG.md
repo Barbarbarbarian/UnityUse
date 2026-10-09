@@ -12,6 +12,23 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- run_tests default scope: a bare `run_tests` (no filters) now runs project-side tests
+  only — the tool package's own test assemblies are excluded (their failures in host
+  projects were false alarms for the evaluated agent: 8 of 333 failed in BioMed, all
+  tool-side, all environment-sensitive). The completion marker carries
+  `note: "tool package tests excluded (N assemblies) — pass --include-tool-tests to
+  include"`; `--include-tool-tests` restores the full run; explicit
+  `--assembly`/`--fixture`/`--test`/`--category` is never filtered. Tool-root
+  detection follows the host project's junction name (not hardcoded). Those 8 tool
+  test failures are also fixed for full runs: the six execute_code audit-line
+  assertions expected a format that never matched the implementation from birth
+  (`execute_code N chars:` vs the actual `execute_code (N chars):` — the headless
+  reflective runner skips LogAssert, so only the real Test Runner exposed it); the
+  asmdef validator import test no longer puts two asmdefs in one folder (Unity's
+  "contains multiple asmdef files" error was unregistered); the injected-backend
+  click test now self-skips (Assert.Ignore) when the host project lacks the Input
+  System package. Verified in BioMed: bare 3/3 + note; full run 334 total,
+  0 failed, 6 skipped (was 320/8/5)
 - occluded / raycast-unreachable targets under the dispatch backend (shortcut semantics,
   kept by design) now carry an explicit divergence advisory: the validator warning and
   the failures[] entry state that a real user's input would NOT reach the target and

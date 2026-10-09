@@ -119,7 +119,7 @@ public class RunTestsCommand : UnityCommandBase
     public RunTestsCommand() : base(
         name: "run_tests",
         description: "Run EditMode NUnit tests (async — returns stub; poll get_logs for results)",
-        usage: "run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME]",
+        usage: "run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]",
         detailDescription: @"Run EditMode NUnit tests asynchronously. Returns a stub immediately with a timestamp.
 
 Tests execute on the next editor frame via EditorApplication.delayCall.
@@ -128,11 +128,20 @@ When tests complete, a marker is written to the Unity Console log:
 
 Use get_logs --since <timestamp> --filter ""run_tests finished"" to poll for results.
 
-Parameters (all optional — omitting runs all EditMode tests):
+Default scope: a bare run_tests (no filters) EXCLUDES the tool package's own test
+assemblies — you run YOUR project's tests, not the tool's (the marker carries a note
+line when exclusion applies). Pass --include-tool-tests to run everything. Explicit
+--assembly/--fixture/--test/--category is taken as informed choice and never filtered.
+
+Parameters (all optional — omitting runs project-side EditMode tests):
 - assembly: Filter by assembly name (e.g., ""MyGame.Tests"")
 - fixture:  Filter by fixture full qualified name (e.g., ""MyGame.PlayerTests"")
 - test:     Filter by exact test full qualified name
 - category: Filter by NUnit [Category] attribute
+- include-tool-tests: also run the tool package's own tests (boolean, =true/=false/=1/=0)
+
+Note: run_tests refuses to start while the active scene has unsaved changes (Unity's
+test runner would pop a BLOCKING save dialog) — save or discard the scene first.
 
 PlayMode tests are NOT currently supported (Unity domain reload causes callback loss).",
         validator: args => true,
@@ -144,9 +153,12 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
     {
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "--assembly", "--fixture", "--test", "--category"
+            "--assembly", "--fixture", "--test", "--category", "--include-tool-tests"
         };
-        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--include-tool-tests"
+        };
 
         var flags = ParseFlags(args, knownFlags, boolFlags, out _);
         if (flags == null) return;
@@ -155,13 +167,14 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
         var fixtureName = GetFlag(flags, "--fixture");
         var testName = GetFlag(flags, "--test");
         var categoryName = GetFlag(flags, "--category");
+        var includeToolTests = GetBoolFlag(flags, "--include-tool-tests");
 
-        ExecuteAsync(assemblyName, fixtureName, testName, categoryName).Wait();
+        ExecuteAsync(assemblyName, fixtureName, testName, categoryName, includeToolTests).Wait();
     }
 
     private static async Task ExecuteAsync(
         string? assemblyName, string? fixtureName,
-        string? testName, string? categoryName)
+        string? testName, string? categoryName, bool includeToolTests)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -172,6 +185,7 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
                 FixtureName = fixtureName,
                 TestName = testName,
                 CategoryName = categoryName,
+                IncludeToolTests = includeToolTests,
             };
 
             var response = await connection.SendCommandAsync("run_tests", parameters);

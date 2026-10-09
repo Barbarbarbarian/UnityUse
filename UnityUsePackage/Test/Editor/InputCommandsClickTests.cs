@@ -144,6 +144,12 @@ namespace UnityUse.Test.Editor
         [Test]
         public void Click_Real_P2_SubmitsViaScheduler_BatchmodeRejectedHere()
         {
+            // 宿主工程未装 Input System 时（asmdef 引用被 Unity 静默丢弃、UNITYUSE_INPUTSYSTEM
+            // 未定义），注入后端在运行期不可用——self-skip 而非 Fail（工具测试跑在别人的项目里
+            // 不该制造假警报；本工具自己的宿主工程里该路径仍是全覆盖的，2026-10-09）
+#if !UNITYUSE_INPUTSYSTEM
+            Assert.Ignore("injected backend requires the Input System package; this project does not reference it (tool package test — skipped by design, not a project failure)");
+#else
             // P2 起 --real = 注入后端单行时间线（经调度器异步）。双模式：
             // - headless/批处理（无 player loop）：提交被拒——本测试原始形态；
             // - 交互编辑器（真实 Test Runner）：提交成功——断言启动后立即 abort+Tick 收口，
@@ -163,6 +169,7 @@ namespace UnityUse.Test.Editor
             InputScriptScheduler.Instance.RequestAbort();
             InputScriptScheduler.Instance.Tick();
             Assert.IsFalse(InputScriptScheduler.Instance.IsRunning, "abort+Tick 应同步收口，不泄漏到后续测试");
+#endif
         }
 
         [Test]

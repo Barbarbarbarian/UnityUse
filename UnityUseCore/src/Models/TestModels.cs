@@ -29,6 +29,9 @@ public class RunTestsParameters
     public string? FixtureName { get; set; }
     public string? TestName { get; set; }
     public string? CategoryName { get; set; }
+
+    /// <summary>恢复全量：裸 run_tests 默认排除工具包自有测试程序集（CLI 的 --include-tool-tests）。</summary>
+    public bool IncludeToolTests { get; set; }
 }
 
 // ──────────────────────────────────────────────

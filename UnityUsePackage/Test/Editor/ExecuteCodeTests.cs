@@ -31,6 +31,11 @@ namespace UnityUse.Test.Editor
 			catch (InvalidOperationException) { /* 无 log scope（自定义 runner）——不需要日志断言 */ }
 		}
 
+		// 审计行格式锚点：实现为 "[UCMD] execute_code (N chars):\n<echo>"（c4bf49c 起即带括号——
+		// 测试正则曾写 \d+ chars: 无括号形态，与实现从诞生起就不匹配；headless 反射 runner
+		// 不执行 LogAssert 而一直"绿"，真实 TestRunner 下 6 例全挂（2026-10-09 修复）
+		private static readonly Regex AuditLinePattern = new Regex(@"\[UCMD\] execute_code \(\d+ chars\):");
+
 		private static string ParamsJson(string code, string? argsJson = null)
 		{
 			var payload = "{\"code\":" + JsonStr(code);
@@ -42,7 +47,7 @@ namespace UnityUse.Test.Editor
 		public void ExecuteCode_SimpleLog_SucceedsAndEchoesAuditLine()
 		{
 			// 审计回显是内联模式的唯一审计线（成功/失败都回显）
-			ExpectLog(LogType.Log, new Regex(@"\[UCMD\] execute_code \d+ chars:"));
+			ExpectLog(LogType.Log, AuditLinePattern);
 
 			var result = ScriptCommands.ExecuteCode(ParamsJson("log(\"ok-code\");"));
 
@@ -124,7 +129,7 @@ namespace UnityUse.Test.Editor
 		[Test]
 		public void ExecuteCode_ArgsInjection_Works()
 		{
-			ExpectLog(LogType.Log, new Regex(@"\[UCMD\] execute_code \d+ chars:"));
+			ExpectLog(LogType.Log, AuditLinePattern);
 
 			var result = ScriptCommands.ExecuteCode(ParamsJson(
 				"// @param n : int\nreturn n + 1;",
@@ -137,7 +142,7 @@ namespace UnityUse.Test.Editor
 		[Test]
 		public void ExecuteCode_Failure_DumpsCodeToTempWithHint()
 		{
-			ExpectLog(LogType.Log, new Regex(@"\[UCMD\] execute_code \d+ chars:"));
+			ExpectLog(LogType.Log, AuditLinePattern);
 			ExpectLog(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
 			ExpectLog(LogType.Log, new Regex(@"Dumped failed inline code"));
 
@@ -161,7 +166,7 @@ namespace UnityUse.Test.Editor
 		[Test]
 		public void ExecuteCode_Success_DoesNotDump()
 		{
-			ExpectLog(LogType.Log, new Regex(@"\[UCMD\] execute_code \d+ chars:"));
+			ExpectLog(LogType.Log, AuditLinePattern);
 
 			var result = ScriptCommands.ExecuteCode(ParamsJson("log(\"fine\");"));
 
@@ -175,7 +180,7 @@ namespace UnityUse.Test.Editor
 		{
 			// 2026-10 评测：侦察脚本打印半份发现后崩溃，已打印的 log() 曾随失败全丢——
 			// 失败结果必须携带失败前累积的输出（ScriptResult.Fail 现在带 data）
-			ExpectLog(LogType.Log, new Regex(@"\[UCMD\] execute_code \d+ chars:"));
+			ExpectLog(LogType.Log, AuditLinePattern);
 			ExpectLog(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
 
 			var result = ScriptCommands.ExecuteCode(ParamsJson(
@@ -191,7 +196,7 @@ namespace UnityUse.Test.Editor
 		public void ExecuteCode_SameCodeAsFileForm_SameResult()
 		{
 			// 三形态一致性的 Unity 侧锚点：同一段代码，内联 vs 文件，返回值与输出一致
-			ExpectLog(LogType.Log, new Regex(@"\[UCMD\] execute_code \d+ chars:"));
+			ExpectLog(LogType.Log, AuditLinePattern);
 
 			const string script = "var a = 2;\nvar b = 3;\nlog(\"prod=\" + (a * b));\nreturn a * b;";
 
