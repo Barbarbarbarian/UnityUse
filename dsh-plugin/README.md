@@ -67,6 +67,25 @@ node scripts/smoke.ts [projectDir]   # 默认 C:/Users/zbn/Documents/Dev/Persona
 get_logs(filter) 回读验证 → list_hierarchy → 非法脚本拿结构化 errors[]。
 2026-10-09 对 UnitySandbox 全绿。
 
+**DSH 侧实测（2026-10-10，desktop profile + 两个编辑器）**：三个工具经
+plugin_manager 以 `file:` 链接安装后全部通过——list_hierarchy 返回完整层级、
+execute_script 的 return_value/output/unity_console_errors/delete_on_success 正确、
+get_logs 的 filter/level/count 正常、无目标时结构化错误符合预期。
+另有模拟 DSH exec 上下文的直跑脚本 `node tests/dsh/sim.test.mjs`（依赖已构建
+lib 与 fixture `tests/dsh/test-workspace/.unityuse/connection`，指向
+unitysandbox——需要编辑器在线）。
+
+**插件模块缓存**：host 对 bundle 模块做了缓存——toggle/disable、remove/reinstall
+都不触发重载，改代码后必须重启 profile（subagent 会话同样不重载）。
+
+### 连接发现（session-cwd，2026-10-10 修复）
+
+`.unityuse/connection` 自动发现**不能**用相对路径 `readFileSync`——它解析到 host
+进程启动目录（`...\deepseek-harness`），既不是会话工作区也不是工具执行目录，
+真实 DSH 会话里永远读不到。现按优先级：`exec.agent.session.header.cwd`（DSH
+sessionCwd 约定）下的 `.unityuse/connection` → 进程 cwd 下的兜底；两者都失败时
+错误附诊断（last error / base / cwd）。
+
 ### 联调中钉死的两个线上契约（fixture 已入库）
 
 1. **请求键是 snake_case**：C# 侧 `JsonNamingPolicy.SnakeCaseLower` 把 `ParametersJson`

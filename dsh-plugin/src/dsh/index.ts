@@ -9,7 +9,9 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
+import type { ToolExecution } from '@deepseek-ai/dsh-tools'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { requestCommand, requestWith } from '../core/client.ts'
@@ -22,20 +24,32 @@ export const name = 'novaunity-dsh-plugin'
 export const inject = ['tools']
 
 /** Resolve the Unity target for a tool call: explicit `project` param, else
- * `.unityuse/connection` under the working directory, else a structured error. */
-function resolveTarget(project: string | undefined): ConnectionTarget {
+ * `.unityuse/connection` under the calling session's workspace (host process
+ * cwd only as a last resort — the server launch directory is not the user's), else a structured error. */
+function resolveTarget(project: string | undefined, exec: ToolExecution): ConnectionTarget {
   if (project !== undefined && project !== '') return editorPipeForProject(project)
+  const base = exec.agent?.session.header.cwd
+  const candidates = base !== undefined && isAbsolute(base)
+    ? [join(base, '.unityuse/connection'), '.unityuse/connection']
+    : ['.unityuse/connection']
   let file: ConnectionFile | undefined
-  try {
-    file = parseConnectionFile(readFileSync('.unityuse/connection', 'utf-8'))
-  } catch {
-    file = undefined
+  let lastError: unknown
+  for (const candidate of candidates) {
+    try {
+      file = parseConnectionFile(readFileSync(candidate, 'utf-8'))
+      lastError = undefined
+    } catch (error) {
+      file = undefined
+      lastError = error
+    }
+    if (file !== undefined) break
   }
   const target = file === undefined ? undefined : toTarget(file)
   if (target === undefined) {
+    const detail = lastError instanceof Error ? ` [last error: ${String(lastError)}; base=${base ?? 'none'}; cwd=${process.cwd()}]` : ''
     throw new UnityUseError(
       'cli',
-      'no Unity target: pass "project", or create .unityuse/connection in the working directory (see UnityUseCli docs)',
+      'no Unity target: pass "project", or create .unityuse/connection in the working directory (see UnityUseCli docs)' + detail,
     )
   }
   return target
@@ -59,7 +73,7 @@ export function apply(ctx: Context): void {
     },
     output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
     async execute(args, exec) {
-      const target = resolveTarget(args.project)
+      const target = resolveTarget(args.project, exec)
       const transport = new NetTransport()
       try {
         return json(await requestWith(transport, target, 'get_logs', {
@@ -90,7 +104,7 @@ export function apply(ctx: Context): void {
     },
     output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
     async execute(args, exec) {
-      const target = resolveTarget(args.project)
+      const target = resolveTarget(args.project, exec)
       const transport = new NetTransport()
       try {
         return json(await requestWith(transport, target, 'execute_script', {
@@ -112,7 +126,7 @@ export function apply(ctx: Context): void {
     },
     output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
     async execute(args, exec) {
-      const target = resolveTarget(args.project)
+      const target = resolveTarget(args.project, exec)
       const transport = new NetTransport()
       try {
         return json(await requestCommand(transport, target, 'list_hierarchy', { signal: exec.signal }))
