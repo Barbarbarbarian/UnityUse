@@ -310,6 +310,8 @@ idle ──run_input_script──> running ──┬─> completed (reason: end)
 
 ### 7.2 三命令
 
+> **三层命名**：Unity 管道命令与 MCP 工具 = `run_input_script`；CLI 命令 = `input_script`（flag 子集 `--code/--timeout/--wait/--no-pause/--delete-on-success/--backend`，其中 `--no-pause` 即 `pause_on_finish:false`）。本文按管道名记述。
+
 **`run_input_script`**
 
 | 参数 | 类型 | 默认 | 说明 |

@@ -11,7 +11,7 @@ public class InputScriptCommand : UnityCommandBase
     public InputScriptCommand() : base(
         name: "input_script",
         description: "Run a UIS input script (frame-driven input timeline; see uis_ref)",
-        usage: "input_script <file> [--code=<source>] [--timeout=N] [--wait] [--no-pause] [--delete-on-success]",
+        usage: "input_script <file> [--code=<source>] [--timeout=N] [--wait] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]",
         detailDescription: @"Submit a .uis input script for frame-driven execution in Unity.
 
 The script executes frame by frame (1-frame gap between lines, click spans

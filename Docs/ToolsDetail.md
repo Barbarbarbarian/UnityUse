@@ -23,18 +23,19 @@ UnityUse click_ui "Canvas/POI/ButtonPrototype(Clone)"
 UnityUse get_object "Canvas/DetailPanel" --props=active
 ```
 
-## UIS 输入脚本（run_input_script）—— 需要真实输入路径时
+## UIS 输入脚本（input_script）—— 需要真实输入路径时
 
 `click_ui` 覆盖不到的场景（键盘、按住拖拽的时序、文本逐字输入、滚轮），用 UIS 时间线脚本：
 
 ```bash
-UnityUse run_input_script <file.uis> [--backend=auto|dispatch|injected] [--timeout-sec=N] [--pause-on-finish]
+UnityUse input_script <file> [--code=<src>] [--timeout=N] [--wait] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]
 UnityUse input_status     # 状态/错误四要素
 UnityUse input_abort      # 中止并释放按住的输入
 ```
 
 - 12 个动词：`move/click/key/tap/type/drag/hold/scroll/wait/wait-until-active/wait-until-log/repeat`；**语法速览与完整语言参考：[references/UISLanguage.md](UISLanguage.md)**（MCP 环境等价工具为 `uis_ref()`）。
 - **backend 选择**：`auto`（默认，按脚本动词与输入模块启发式）；`dispatch` 恒可用（ExecuteEvents）；`injected` 走 Input System 虚拟设备（需要工程装 Input System；轮询 `Mouse.current` 的游戏逻辑只有它能覆盖）。
+- **CLI flags**：`--wait` 阻塞到终态（短脚本推荐）；`--timeout=N` 调用级超时（默认 60，上限 3600）；`--no-pause` 跑完不暂停编辑器——`pause_on_finish` 默认 **true**（播放态跑完暂停，回合制断言；下个脚本提交时自动恢复），无正向 `--pause-on-finish` 开关；`--delete-on-success` 成功后删脚本；`--backend=` 覆盖后端启发式
 - Play 模式进出会杀死运行中的脚本（域重载），状态以 `input_status` 的 `finished_reason: domain_reload` 呈现。
 
 ## capture_screenshot —— 帧新鲜度与诊断元数据

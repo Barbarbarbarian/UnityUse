@@ -116,6 +116,71 @@ it became a derived field), not official release dates.
   Publish references copy was synced; regression test locks the guided
   message (no "Available overloads" dump)
 
+**foreach on non-iterables now errors (was a silent zero-iteration no-op) + failed execute_script/execute_code keep printed logs and exit non-zero (2026-10 eval)**
+
+- agents wrote the natural C# slip `foreach (Transform x in someGameObject)`
+  (should be `.transform`); UCMD's dynamic binding silently iterated zero times
+  and the script "succeeded" (real C# is compile error CS1579). foreach now
+  throws a loud runtime error with guidance ("foreach cannot operate on
+  GameObject: not iterable. Iterate children via its Transform ... or use
+  GetComponents<T>(). (C# rejects this at compile time — CS1579 ...)").
+  Iterability matches C# foreach binding: IEnumerable OR a public parameterless
+  GetEnumerator returning IEnumerator (duck pattern); no GameObject→transform
+  auto-unwrap (deliberate — no new silent leniency). One fix in the shared
+  ExecutorBase covers Executor AND SteppableExecutor; IEnumerable types
+  (List/Dictionary/array/string) unchanged. ScriptLanguage.md 定界表 gains a row
+- CLI exit code: script-level failure (parse/safety/runtime) now exits 1
+  (success stays 0) in both text and --json modes — shell automation could
+  previously only grep stdout. stdout text structure unchanged (pure addition)
+- failed runs keep printed logs: ScriptResult.Fail now carries the accumulated
+  ScriptResultData (Executor timeout/runtime/generic catch sites), so responses
+  include the pre-failure output, and the CLI prints an "Output (printed before
+  the failure)" section (display cap 200 lines, output_truncated noted) ahead of
+  Errors — a probe that logged half its findings before crashing no longer
+  loses them. PARTIAL_RESULTS / variable dump / ERROR_*.ucmd retention and the
+  async stub+marker contracts unchanged; SKILL.md documents the exit-code and
+  failed-run output contract
+- tests: ForEach non-iterable guidance + transform-children positive
+  (ExecutorCollectionTests), failure-keeps-output (ExecuteCodeTests); headless
+  green; BioMed e2e verified foreach error/.transform contrast, exit codes for
+  execute_script + execute_code (fail 1 / success 0), and log preservation
+
+**Silent-failure audit round (2026-10-09): four leniencies turned loud, five documented as a low-priority queue**
+
+- systematic audit for the "type-dispatch miss silently skips" shape (the
+  foreach-over-GameObject family) found 8 real silent-failure sites; the four
+  highest-traffic ones now throw C#-aligned errors:
+  - A1 Destroy/DestroyImmediate with a non-Object argument (or none) was a
+    silent no-op with success=true — Destroy(go.name) passed the string and
+    "succeeded". Now throws (CS1503/CS7036 style); Destroy(null) keeps Unity's
+    legal no-op semantics
+  - A2 foreach's typed loop variable was parsed into the AST and silently
+    dropped — items bound untyped and errors fired late elsewhere (or never);
+    now validated per item (CS0030 style), unresolvable annotation types throw
+    diagnostics
+  - A3 explicit-type declarations never checked their initializer (int x =
+    1.5f silently held a float; Component comp = go silently accepted — the
+    old test's "GameObject is a subclass of Component" premise is wrong, they
+    are siblings under UnityEngine.Object) while later assignments to the same
+    variable DID throw; declaration now uses the same IsTypeCompatible as
+    assignment (CS0029 style; test updated to the C#-aligned semantics)
+  - B (convergence, corrects the previous entry's claim): SteppableExecutor's
+    top-level foreach had its own divergent copy — generic "Expression is not
+    iterable" message, no duck-pattern GetEnumerator support, different null
+    handling — so the same script took different foreach semantics under debug
+    stepping. Both executors now share ResolveForEachEnumerator + per-item
+    validation; the earlier "one fix covers Executor AND SteppableExecutor"
+    statement only held for function bodies
+- the remaining five (A4 null-to-value-type-param via the instance binder
+  silently binding a zero default, A5 Dictionary→Vector3 missing-key zeroing,
+  A6 non-bool trailing arg ignored in string-form GetComponent, A7 non-numeric
+  Destroy delay as 0f, A8 cross-type == silently false) are documented as a
+  known-leniency queue in CSharpCompatibility.md §20 — deliberate, ranked,
+  revisitable
+- ScriptLanguage.md 类型定界表 gains three rows (foreach typed mismatch,
+  declaration initializer, Destroy invalid args); consistency corpus gains a
+  typed-mismatch foreach entry; headless 1000/0/8
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a
@@ -248,6 +313,23 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
   headless 960/0/8; live-editor e2e verified in BioMed (45°/H⁺/≈/😀/lone surrogate)
 
 ### Fixed
+
+**input_script docs drift — agents paid a detour for a command name that does not exist**
+
+- skill/reference docs told agents to run `run_input_script` — that is the
+  pipeline/MCP name; the CLI command is `input_script`, so the documented
+  invocation failed with "Command not found" and the agent had to re-derive
+  the name (observed live in the UIS evaluation). Fixed in SKILL.md,
+  UISLanguage.md, ToolsDetail.md, UISInputRecorder.md; Tools.md and
+  UISInputScript.md keep the pipeline/MCP name but now carry an explicit
+  three-layer naming note (pipeline/MCP = run_input_script, CLI = input_script)
+- ToolsDetail's flag block matched nothing: `--timeout-sec`/`--pause-on-finish`
+  are not CLI flags → replaced with the real set (`--code/--timeout/--wait/
+  --no-pause/--delete-on-success`); `--backend` works but was hidden from the
+  usage line → usage now lists it (skill republish picks up both)
+- `--no-pause` documented with its semantics: `pause_on_finish` defaults to
+  true on the CLI (editor pauses when the script finishes; next submission
+  auto-unpauses); there is no positive `--pause-on-finish` flag
 
 **capture_screenshot (game view) — stale frames / hangs when the frame pump is stopped**
 

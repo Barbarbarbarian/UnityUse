@@ -1,7 +1,7 @@
 # UIS 语言参考（Agent 向）
 
 > UIS（Unity Input Script）是时间线式输入编排脚本：一行一个动作，`//` 注释，唯一块构造是 `repeat`。**无变量、无表达式、无 if**——自适应逻辑属于 agent 编排循环（脚本是确定性的输入时间线，不是程序）。
-> 运行：`UnityUse run_input_script <file.uis>`；状态 `input_status`；中止 `input_abort`。
+> 运行：`UnityUse input_script <file.uis>`（MCP 工具同名 `run_input_script`）；状态 `input_status`；中止 `input_abort`。
 > 设计原理与决策记录见仓库 `Docs/UISInputScript.md`；MCP 环境可用 `uis_ref()` 工具获得同等速览。
 
 ## 动词全表

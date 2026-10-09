@@ -1121,6 +1121,8 @@ UIS（Unity Input Script）——时间线式输入编排：move/click/drag/scro
 **坐标**：屏幕像素，左下原点。目标优先路径（`Canvas/Panel/Btn`、`@Canvas/Panel/Btn ±dx,dy`、`scene:场景名/...` 限定含 DDOL——与 get_object 等[同一寻址语法](#路径地址语法所有接受场景路径的参数通用)，get_object 返回的带斜杠路径可直接用）；坐标从 get_object 的 `screen_rect` 取真值。交互动词要求目标 activeInHierarchy（错误区分未找到/找到但未激活）。
 
 > **可用模式**：Editor ✅（编辑态 = EditorApplication.update 驱动；播放态 = player loop） | Runtime ✅（自动设 runInBackground）
+>
+> **CLI**：`input_script <file> [--code=<src>] [--timeout=N] [--wait] [--no-pause] [--delete-on-success] [--backend=...]` —— `--wait` 对应 `wait`，`--no-pause` 即 `pause_on_finish:false`（无正向 `--pause-on-finish` 旗标，默认开启）。
 
 #### 参数
 

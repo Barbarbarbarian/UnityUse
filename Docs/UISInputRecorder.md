@@ -1,7 +1,7 @@
 # UIS Input Recorder 使用指南
 
 把编辑器里的实时操作录成 `.uis` 脚本——record→replay 闭环的"生成"半边。录出的文件就是
-[UIS 输入脚本](UISInputScript.md)，用 `run_input_script` 回放即可；语法与执行语义见该规范
+[UIS 输入脚本](UISInputScript.md)，用 `input_script` 回放即可（CLI 名；MCP 工具名 `run_input_script`）；语法与执行语义见该规范
 （录制器的实现记录在其 §17），本文只讲操作。
 
 ![Input Recorder 面板](../UnityUsePackage/Docs/InputRecorder.png)
@@ -50,7 +50,7 @@ agent 拾取录制产物：`get_logs --filter "input_record finished"` 拿路径
 3. 点 **Stop Recording & Save** 保存；录制中直接退出 Play 也会自动保存，并在脚本尾部注明。
 4. 产物是带 2-3 行元信息头（recorded/scene/viewport/module/frames）的 `.uis` 脚本。
    **After stop** 设为 Reveal/Open 可直接定位或打开文件——交给人微调，或直接在面板
-   **Replay** 区回放验证；agent 侧用 `run_input_script` 批量重复，形成"人演示一次 →
+   **Replay** 区回放验证；agent 侧用 `input_script` 批量重复，形成"人演示一次 →
    验证一次 → agent 重复 N 次"的闭环。
 
 ## 泛化规则（录到的输入如何变成脚本）

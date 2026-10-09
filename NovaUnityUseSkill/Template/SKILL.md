@@ -129,7 +129,7 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
 | `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
 | `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend; details: references/ToolsDetail.md) |
-| `run_input_script <file.uis> [--backend=...]` / `input_status` / `input_abort` | UIS input scripts: keyboard/drag/type timing (details: references/ToolsDetail.md) |
+| `input_script <file> [--backend=...]` / `input_status` / `input_abort` | UIS input scripts: keyboard/drag/type timing (details: references/ToolsDetail.md) |
 | `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
@@ -290,6 +290,7 @@ UnityUse get_logs --since="<ts>" --filter="marker" # poll async-command results
 
 `execute_script` returns `success=true` only when the script ran to completion without throwing. Three things to know:
 
+- **Exit code (2026-10)**: a failed script (parse/safety/runtime) makes the CLI process exit non-zero (1); success exits 0 — shell-level automation can branch on it. On failure the CLI prints an `Output (printed before the failure)` section (up to 200 lines) ahead of `Errors:` — diagnostics already logged before the crash are never lost, no need to re-run with null guards just to recover them.
 - **Empty output is normal**: `log()` inside a branch that didn't run prints `Output: (none — script ran but log()/print() was not reached)` — re-check the script's conditionals before assuming output was lost.
 - **Unity may reject an operation without failing the script** (e.g. `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script logs a Unity Error but doesn't throw): the rejection appears under `Unity console errors (N)` / the `unity_console_errors` field. Treat that section as "the script ran, but Unity refused an operation — verify the side effect actually happened."
 - **Runtime failures are NOT rolled back**: a `PARTIAL_RESULTS` hint means objects created / properties changed before the failure (plus leftovers from earlier attempts) may still be in the scene. Compare `list_hierarchy`/`get_object` against your plan, clean up (`DestroyImmediate` or user Ctrl+Z), then retry.
