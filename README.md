@@ -3,9 +3,9 @@
 让 AI Agent 通过脚本驱动 Unity，也提供实用的编辑器增强功能。支持 Agent Skill、CLI、MCP 三种接入方式；本地 Editor（Named Pipe）与打包后的 Runtime Player（TCP + UDP 信标）均可连接。
 
 <p align="center">
-  <video src="Docs/Img/ATP_synthase_Demo.mp4" poster="Docs/Img/ATP_synthase_Demo_poster.jpg" controls muted loop playsinline width="720"></video>
+  <img src="Docs/Img/ATP_synthase_Demo.gif" width="720" alt="ATP 合酶工作原理演示 GIF"/>
   <br>
-  <em>AI Agent 用 NovaUnityUse 从空项目（仅 UI 素材）全自动搭建的 ATP 合酶工作原理演示——157 个场景物体、12 个脚本类、130 个 public 字段槽位由脚本批量接线；472 次 UnityUse 命令调用，全程 agent 自动执行，作者仅在验收时提出反馈。</em>
+  <em>AI Agent 用 NovaUnityUse 从空项目（仅 UI 素材）全自动搭建的 ATP 合酶工作原理演示——157 个场景物体、12 个脚本类、130 个 public 字段槽位由脚本批量设置、接线；472 次 UnityUse 命令调用，全程 agent 自动执行，作者仅在验收时提出反馈。</em>
 </p>
 
 ## 为什么选择 NovaUnityUse
