@@ -40,7 +40,7 @@
 
 **路径寻址与 get_object/list_hierarchy/find_objects 同一语义**（统一走 SceneAddress）：get_object 返回的 path 可直接复制使用；交互动词要求目标 activeInHierarchy（错误区分"未找到"与"找到但未激活"——后者提示 wait-until-active）。
 
-**定位优先级**：路径/@path → get_object 的 `screen_rect` → 带标注截图（最后手段）。CanvasScaler/相机换算只在 Unity 侧发生——**永远不要自己换算 UI 局部坐标**。3D 物体（有 Collider/Renderer）路径同样可用。
+**定位优先级**：路径/@path → get_object 的 `screen_rect` → 带标注截图（最后手段）。CanvasScaler/相机换算只在 Unity 侧发生——**永远不要自己换算 UI 局部坐标**。UI 物体=世界四角投影 rect；3D 物体=Collider/bounds 八角投影外接 rect（部分出角只给中心 + note）；层级组=聚合后代 Renderer bounds 投影（上限 500 个，超限 note 披露）。screen_pos/screen_rect/screen_size/screen_camera/screen_geometry_note 在 --json 与文本输出中均有（文本输出末尾 Screen 段）。
 
 ## 帧语义
 

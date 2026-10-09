@@ -12,6 +12,20 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- get_object screen geometry is now actually visible and complete. The fields were
+  computed and present under --json but the plain-text output rendered none of them
+  (agents treated the capability as nonexistent and burned screenshot-inspect-adjust
+  loops); text output now ends with a `Screen: pos=… rect=[x,y,w,h] view=WxH
+  [camera=…]` line plus a separate `Screen note:` line (edit-mode caveat, aggregation
+  truncation, partial-behind-camera), omitted entirely when nothing was computed.
+  3D objects now also carry screen_rect (the 8-corner projected bounds rect was
+  computed inside TryGetWorldScreenPos and discarded — same [x,y,w,h] bottom-left
+  pixel semantics as UI; partial-behind-camera still degrades to center+note).
+  Hierarchy group nodes without their own Collider/Renderer aggregate descendant
+  renderer bounds into the same projection (framing a whole group is the typical
+  target), capped at 500 renderers with a note when truncated; groups with no
+  renderer descendants still skip silently. Docs (UISLanguage §positioning, SKILL.md
+  command table) updated to the accurate semantics
 - the GAMEOBJECT_FIND_INACTIVE llm_hint is rewritten as HINT-GAMEOBJECT_FIND: one
   merged diagnosis for both Find misses ("not found: does not exist or is inactive")
   instead of asserting inactivity for non-existent names, and the actually searched

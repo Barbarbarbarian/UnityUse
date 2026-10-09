@@ -119,7 +119,7 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | `scan` | Scan for Unity instances (local NamedPipe + LAN UDP beacon) |
 | `pair [name\|host:port]` | Pair with a Unity instance (auto-detects NamedPipe vs TCP) |
 | `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy (`--depth` negative = unlimited, 0 = root only; scene-qualified paths incl. `scene:DontDestroyOnLoad` — see Path Format) |
-| `get_object <path\|--id=N> [--props=f1,f2]` | Get detailed info of a scene object (component properties; `--props` limits to named fields) |
+| `get_object <path\|--id=N> [--props=f1,f2]` | Get detailed info of a scene object (component properties; `--props` limits to named fields). Carries screen geometry (Screen: pos/rect/view[/camera] + note) — rect semantics: UI=four-corner projection, 3D=bounds projection, group=aggregated descendant renderer bounds |
 | `find_objects <query> [--type=T] [--regex] [--id=N] [--path=P] [--max-results=N]` | Search scene objects by name/type |
 | `find_references <target_path>` | Find objects referencing a target (Editor only) |
 | `execute_script <path> [--context <path>] [--args <json>\|--args-file <f>] [--delete-on-success]` | Execute UCMD script file |

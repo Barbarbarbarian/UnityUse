@@ -55,14 +55,17 @@ namespace UnityUse.Runtime.Utils
         /// <summary>
         /// 3D 物体（Collider/Renderer bounds）的屏幕中心与外接矩形：包围盒八角投影。
         /// 默认 Camera.main；全部或部分角在相机背后时不给值（投影不稳定），以 note 说明。
+        /// 无自身 Collider/Renderer 时聚合全部后代 Renderer（上限 <see cref="MaxAggregatedRenderers"/>，
+        /// 超限截断聚合并经 aggregateTruncated 报告）。
         /// </summary>
-        public static bool TryGetWorldScreenPos(GameObject go, out Vector2 center, out Vector4 rect, out Camera? camera, out string? error)
+        public static bool TryGetWorldScreenPos(GameObject go, out Vector2 center, out Vector4 rect, out Camera? camera, out string? error, out bool aggregateTruncated)
         {
             center = default;
             rect = default;
+            aggregateTruncated = false;
 
             // "不适用"信号（无边界可投影）先于环境错误（无相机）判定——空物体不算失败
-            var bounds = CalculateBounds(go);
+            var bounds = CalculateBounds(go, out _, out aggregateTruncated);
             if (!bounds.HasValue)
             {
                 camera = null;
@@ -127,6 +130,11 @@ namespace UnityUse.Runtime.Utils
         /// 给 get_object 响应填充屏幕几何计算字段（Editor/Runtime 共用）。
         /// 附属信息——计算失败不改变 get_object 的成败，原因写进 screen_geometry_note。
         /// 跳过未实例化的 prefab 资产（几何无意义）。
+        /// <para>
+        /// 2026-10-09 可见性批次：3D 路径同样输出 screen_rect（8 角投影 min/max 外接矩形，
+        /// 与 UI 同字段语义 [x,y,w,h] 左下原点）；后代 Renderer 聚合超限（>500）时截断聚合，
+        /// note 披露；无任何后代 Renderer 的纯组节点维持静默跳过。
+        /// </para>
         /// </summary>
         public static void FillScreenGeometry(GameObjectInfo info, GameObject obj)
         {
@@ -153,29 +161,44 @@ namespace UnityUse.Runtime.Utils
             }
             else
             {
-                if (!TryGetWorldScreenPos(obj, out var center, out _, out var cam, out var error))
+                if (!TryGetWorldScreenPos(obj, out var center, out var rect, out var cam, out var error, out var truncated))
                 {
-                    // 无 Collider/Renderer 的普通物体（层级分组节点等）不适用而非失败，静默跳过；
-                    // 其余失败（无相机/相机背后）把原因记进 note
+                    // 无 Collider 且无任何后代 Renderer 的普通物体（层级分组节点等）不适用而非失败，静默跳过；
+                    // 其余失败（无相机/相机背后/部分出角）把原因记进 note
                     if (error != null && !error.StartsWith("Target has no Collider"))
                         info.screen_geometry_note = error;
                     return;
                 }
 
                 info.screen_pos = new[] { center.x, center.y };
+                info.screen_rect = new[] { rect.x, rect.y, rect.z, rect.w };
                 info.screen_size = new[] { Screen.width, Screen.height };
                 if (cam != null) info.screen_camera = cam.name;
+                if (truncated)
+                    info.screen_geometry_note =
+                        $"aggregated descendant renderer bounds truncated at {MaxAggregatedRenderers} (result covers a subset)";
             }
 
 #if UNITY_EDITOR
-            // 编辑模式降级标注（照 raycast_validation 惯例）：Canvas 布局不驱动，值是尽力而为
+            // 编辑模式降级标注（照 raycast_validation 惯例）：Canvas 布局不驱动，值是尽力而为。
+            // 追加而非覆盖——不能吞掉截断聚合等已写入的 note
             if (!UnityEngine.Application.isPlaying)
-                info.screen_geometry_note = "edit mode: layout not driven, value is best-effort";
+            {
+                const string editModeNote = "edit mode: layout not driven, value is best-effort";
+                info.screen_geometry_note = string.IsNullOrEmpty(info.screen_geometry_note)
+                    ? editModeNote
+                    : info.screen_geometry_note + "; " + editModeNote;
+            }
 #endif
         }
 
-        private static Bounds? CalculateBounds(GameObject go)
+        /// <summary>后代 Renderer 聚合上限：超大层级（整场景根等）聚合的成本保护，超限截断并以 note 披露。</summary>
+        public const int MaxAggregatedRenderers = 500;
+
+        private static Bounds? CalculateBounds(GameObject go, out int rendererCount, out bool truncated)
         {
+            rendererCount = 0;
+            truncated = false;
             Bounds? bounds = null;
             var collider = go.GetComponent<Collider>();
             if (collider != null)
@@ -184,6 +207,15 @@ namespace UnityUse.Runtime.Utils
             {
                 foreach (var r in go.GetComponentsInChildren<Renderer>())
                 {
+                    rendererCount++;
+                    if (rendererCount > MaxAggregatedRenderers)
+                    {
+                        // 超限：保留前 Max 个的聚合结果，标记截断（继续遍历只为计数会重新扫描整棵树——
+                        // 直接停止，count 语义为"至少 501"）
+                        rendererCount = MaxAggregatedRenderers + 1;
+                        truncated = true;
+                        break;
+                    }
                     bounds = bounds == null ? r.bounds : Wrap(bounds.Value, r.bounds);
                 }
             }

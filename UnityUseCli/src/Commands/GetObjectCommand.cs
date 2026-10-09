@@ -297,6 +297,40 @@ Examples:
                 }
             }
         }
+
+        // 屏幕几何段（2026-10-09 可见性修复）：字段此前只在 --json 里存在，文本输出完全不渲染，
+        // agent 视为能力不存在。字段缺省（未计算/静默跳过）则整段不输出——与 --json 的省略语义一致
+        PrintScreenGeometry(obj);
+    }
+
+    /// <summary>
+    /// 渲染屏幕几何字段：screen_pos/screen_rect/screen_size/screen_camera 一行简表 +
+    /// screen_geometry_note 单独一行（警告性质，最重要——edit-mode 降级/截断聚合等）。
+    /// 坐标语义：像素，左下原点；rect=[x,y,w,h]。screen_camera 仅 3D 路径有（Camera.main 名）。
+    /// </summary>
+    private static void PrintScreenGeometry(JsonElement obj)
+    {
+        var hasPos = obj.TryGetProperty("screen_pos", out var posElem) && posElem.ValueKind == JsonValueKind.Array;
+        var hasRect = obj.TryGetProperty("screen_rect", out var rectElem) && rectElem.ValueKind == JsonValueKind.Array;
+        var hasSize = obj.TryGetProperty("screen_size", out var sizeElem) && sizeElem.ValueKind == JsonValueKind.Array;
+        var hasCamera = obj.TryGetProperty("screen_camera", out var camElem) && camElem.ValueKind == JsonValueKind.String;
+        var note = GetStringProperty(obj, "screen_geometry_note");
+        if (!hasPos && !hasRect && !hasSize && !hasCamera && string.IsNullOrEmpty(note)) return;
+
+        static string Num(JsonElement e) => e.GetDouble().ToString("0.#");
+        string? parts = null;
+        if (hasPos && posElem.GetArrayLength() >= 2)
+            parts += $"pos=({Num(posElem[0])}, {Num(posElem[1])})";
+        if (hasRect && rectElem.GetArrayLength() >= 4)
+            parts += (parts != null ? " " : "") + $"rect=[{Num(rectElem[0])}, {Num(rectElem[1])}, {Num(rectElem[2])}, {Num(rectElem[3])}]";
+        if (hasSize && sizeElem.GetArrayLength() >= 2)
+            parts += (parts != null ? " " : "") + $"view={Num(sizeElem[0])}x{Num(sizeElem[1])}";
+        if (hasCamera)
+            parts += (parts != null ? " " : "") + $"camera={camElem.GetString()}";
+        if (parts != null)
+            Console.WriteLine($"\nScreen: {parts}");
+        if (!string.IsNullOrEmpty(note))
+            Console.WriteLine($"  Screen note: {note}");
     }
 
     /// <summary>

@@ -147,7 +147,7 @@ namespace UnityUse.InputScript
             }
             else
             {
-                if (!UiScreenGeom.TryGetWorldScreenPos(resolved, out center, out _, out _, out var geomError))
+                if (!UiScreenGeom.TryGetWorldScreenPos(resolved, out center, out _, out _, out var geomError, out _))
                 {
                     error = geomError;
                     return false;

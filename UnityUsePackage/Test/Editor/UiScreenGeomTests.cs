@@ -127,11 +127,62 @@ namespace UnityUse.Test.Editor
                 Assert.AreEqual(Screen.width * 0.5f, info.screen_pos![0], 1f, "3D 投影中心 x");
                 Assert.AreEqual(Screen.height * 0.5f, info.screen_pos[1], 1f, "3D 投影中心 y");
                 Assert.AreEqual("GeomTestCam", info.screen_camera, "应报告实际使用的相机");
-                Assert.IsNull(info.screen_rect, "3D 物体按设计只给 screen_pos（UI 才有 screen_rect）");
+
+                // 2026-10-09 可见性批次：3D 同样产出 screen_rect（8 角投影外接矩形，
+                // 与 UI 同字段语义 [x,y,w,h]）——此前 TryGetWorldScreenPos 算了被丢弃
+                Assert.IsNotNull(info.screen_rect, "3D 物体应产出 screen_rect（bounds 投影外接矩形）");
+                Assert.AreEqual(4, info.screen_rect!.Length);
+                Assert.Greater(info.screen_rect[2], 0f, "rect 宽非退化");
+                Assert.Greater(info.screen_rect[3], 0f, "rect 高非退化");
+                // 对称物体：rect 中心 = 屏幕中心
+                Assert.AreEqual(Screen.width * 0.5f, info.screen_rect[0] + info.screen_rect[2] * 0.5f, 2f, "rect 中心 x");
+                Assert.AreEqual(Screen.height * 0.5f, info.screen_rect[1] + info.screen_rect[3] * 0.5f, 2f, "rect 中心 y");
             }
             finally
             {
                 Object.DestroyImmediate(cube);
+                Object.DestroyImmediate(camGo);
+            }
+        }
+
+        [Test]
+        public void World3D_GroupNode_AggregatesDescendantRendererBounds()
+        {
+            // 组节点聚合（2026-10-09 可见性批次）：无自身 Collider/Renderer 的层级组，
+            // 聚合后代 Renderer bounds 再走 8 角投影——"整机入画"取景的典型目标
+            if (Camera.main != null)
+                Assert.Ignore("scene already has a MainCamera; 3D projection test requires a controlled camera");
+
+            var camGo = new GameObject("GeomTestCamG", typeof(Camera));
+            camGo.transform.position = new Vector3(0, 0, -10f);
+            camGo.tag = "MainCamera";
+            camGo.hideFlags = HideFlags.HideAndDontSave;
+
+            var group = new GameObject("GeomGroup");
+            group.hideFlags = HideFlags.HideAndDontSave;
+            var left = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var right = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            left.transform.SetParent(group.transform, false);
+            right.transform.SetParent(group.transform, false);
+            left.transform.localPosition = new Vector3(-1.5f, 0, 0);
+            right.transform.localPosition = new Vector3(1.5f, 0, 0);
+
+            try
+            {
+                var info = new GameObjectInfo();
+                UiScreenGeom.FillScreenGeometry(info, group);
+
+                Assert.IsNotNull(info.screen_rect, "含后代 Renderer 的组节点应产出聚合 rect 而非静默跳过");
+                Assert.IsNotNull(info.screen_pos, "组节点应有聚合中心");
+                // 两 cube 分居 ±1.5：聚合 rect 比单个 cube（原点尺度 1）宽得多
+                Assert.Greater(info.screen_rect![2], Screen.width * 0.1f,
+                    "聚合 rect 应跨越两 cube（宽度显著大于单体）");
+                // 对称布局：中心 = 屏幕中心
+                Assert.AreEqual(Screen.width * 0.5f, info.screen_rect[0] + info.screen_rect[2] * 0.5f, 2f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(group);
                 Object.DestroyImmediate(camGo);
             }
         }
