@@ -12,6 +12,18 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- the GAMEOBJECT_FIND_INACTIVE llm_hint is rewritten as HINT-GAMEOBJECT_FIND: one
+  merged diagnosis for both Find misses ("not found: does not exist or is inactive")
+  instead of asserting inactivity for non-existent names, and the actually searched
+  name is interpolated from the literal argument (generic wording for non-literal
+  args). The two suggested remedies are only verified-working forms — find_objects
+  (includes inactive) and `Object.FindObjectsOfType<GameObject>(true)` name-filtered
+  plus `transform.Find` for a known active parent; the non-existent
+  `GameObject.Find(name, true)` two-argument overload is deliberately never
+  suggested (BioMed-verified: only Find(String) exists). Trigger condition
+  unchanged (source-pattern based); no dedup/state added — noise stays bounded by
+  the two-line wording. Docs (Highlights/KnownGotchas) and both Publish reference
+  copies updated
 - run_tests default scope: a bare `run_tests` (no filters) now runs project-side tests
   only — the tool package's own test assemblies are excluded (their failures in host
   projects were false alarms for the evaluated agent: 8 of 333 failed in BioMed, all

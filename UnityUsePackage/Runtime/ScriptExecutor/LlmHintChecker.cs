@@ -106,12 +106,7 @@ namespace UnityUse.ScriptExecutor
                 "UCMD 在编辑器主线程解释执行，Thread.Sleep 等阻塞调用会冻结整个编辑器（协作式超时在语句边界检查，卡在单次调用内部时无法触发，连日志都打不出）",
                 "等待请拆分多次调用：UnityUse execute_script a.ucmd; sleep 5; UnityUse execute_script b.ucmd —— Bash sleep 期间编辑器照常运行、帧照常推进，且每次 CLI 调用都会泵帧；等条件满足用 Agent 侧轮询（get_object / get_logs）"
             ),
-            (
-                "GAMEOBJECT_FIND_INACTIVE",
-                new Regex(@"\bGameObject\.Find\s*\(", RegexOptions.Compiled),
-                "GameObject.Find 找不到 inactive（未激活）物体",
-                "查找 inactive 物体：用 find_objects 工具（默认 include_inactive=true），或脚本中用 Object.FindObjectsOfType<GameObject>(true)"
-            ),
+            // HINT-GAMEOBJECT_FIND 不在静态表里：按实际查找名字面量插值，见 Check() 的特判
             (
                 "DOMAIN_RELOAD",
                 // 单条字面量（避免 Roslyn 对 @"..." + 多行连接的行为分歧——
@@ -161,7 +156,40 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
+            // HINT-GAMEOBJECT_FIND（2026-10-09 改写）：Find 落空两大成因合并诊断（不存在 / 未激活），
+            // 按字面量实参内插实际查找名——评测中 agent 单轮可见 15+ 次，文案保持两行。
+            // 注意：GameObject.Find(name, true) 双参重载不存在（2026-10-09 BioMed 实测），
+            // 文案与补救只允许已验证可行的两条路：find_objects 含 inactive；
+            // Object.FindObjectsOfType<GameObject>(true) 按名过滤；transform.Find(路径)。
+            var findLiteral = GameObjectFindLiteral.Match(script);
+            if (findLiteral.Success)
+            {
+                var name = findLiteral.Groups[1].Value;
+                hints.Add(new LlmHint
+                {
+                    code = "HINT-GAMEOBJECT_FIND",
+                    message = $"未找到 \"{name}\"：不存在或未激活（Find 不检索未激活物体）。",
+                    suggestion = $"find_objects 含 inactive；脚本内 Object.FindObjectsOfType<GameObject>(true) 按名过滤，或 transform.Find(\"{name}\")"
+                });
+            }
+            else if (GameObjectFindAny.IsMatch(script))
+            {
+                // 非字面量实参（变量/拼接）：无法内插名字，出通用形态
+                hints.Add(new LlmHint
+                {
+                    code = "HINT-GAMEOBJECT_FIND",
+                    message = "未找到目标物体：不存在或未激活（Find 不检索未激活物体）。",
+                    suggestion = "find_objects 含 inactive；脚本内 Object.FindObjectsOfType<GameObject>(true) 按名过滤，或 transform.Find(路径)"
+                });
+            }
+
             return hints;
         }
+
+        private static readonly Regex GameObjectFindLiteral =
+            new Regex(@"\bGameObject\.Find\s*\(\s*""([^""]*)""", RegexOptions.Compiled);
+
+        private static readonly Regex GameObjectFindAny =
+            new Regex(@"\bGameObject\.Find\s*\(", RegexOptions.Compiled);
     }
 }

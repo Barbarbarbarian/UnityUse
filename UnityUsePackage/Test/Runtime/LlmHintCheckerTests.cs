@@ -214,5 +214,55 @@ var result = Compute(5);
 		}
 
 		#endregion
+
+		#region HINT-GAMEOBJECT_FIND（2026-10-09 改写：两因合并 + 名字内插）
+
+		[Test]
+		public void Hint_GameObjectFind_LiteralName_Interpolated() {
+			// 两种落空（未激活 / 不存在）共用一条合并诊断；字面量实参内插实际查找名
+			var hints = LlmHintChecker.Check("var x = GameObject.Find(\"ProtonTemplate\");");
+			var hint = hints.FirstOrDefault(h => h.code == "HINT-GAMEOBJECT_FIND");
+
+			Assert.IsNotNull(hint, "GameObject.Find 应触发提示");
+			StringAssert.Contains("\"ProtonTemplate\"", hint!.message, "message 应内插实际查找名");
+			StringAssert.Contains("不存在或未激活", hint.message, "两大成因合并诊断");
+			StringAssert.Contains("FindObjectsOfType<GameObject>(true)", hint.suggestion ?? "", "补救路径 1");
+			StringAssert.Contains("transform.Find(\"ProtonTemplate\")", hint.suggestion ?? "", "补救路径 2 同名内插");
+			StringAssert.Contains("find_objects", hint.suggestion ?? "", "补救路径 0（工具）");
+		}
+
+		[Test]
+		public void Hint_GameObjectFind_NonLiteralArg_GenericForm() {
+			// 变量实参无法内插名字 → 通用形态，仍触发
+			var hints = LlmHintChecker.Check("var n = \"x\"; var y = GameObject.Find(n);");
+			var hint = hints.FirstOrDefault(h => h.code == "HINT-GAMEOBJECT_FIND");
+
+			Assert.IsNotNull(hint, "非字面量实参同样触发（源码模式不变）");
+			StringAssert.Contains("不存在或未激活", hint!.message);
+			StringAssert.DoesNotContain("\"n\"", hint.message, "变量名不得伪内插");
+		}
+
+		[Test]
+		public void Hint_GameObjectFind_OldCode_Retired() {
+			var hints = LlmHintChecker.Check("var x = GameObject.Find(\"Foo\");");
+			CollectionAssert.DoesNotContain(
+				hints.Select(h => h.code).ToList(),
+				"GAMEOBJECT_FIND_INACTIVE",
+				"旧 code 已被 HINT-GAMEOBJECT_FIND 取代");
+		}
+
+		[Test]
+		public void Hint_GameObjectFind_NoTwoArgFindForm() {
+			// GameObject.Find(name, true) 双参重载不存在（2026-10-09 BioMed 实测：
+			// Available overloads: Find(String)）——任何文案不得建议该形式
+			var hints = LlmHintChecker.Check("var x = GameObject.Find(\"Foo\");");
+			foreach (var hint in hints) {
+				var text = (hint.message ?? "") + (hint.suggestion ?? "");
+				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(text, @"Find\s*\([^)]*,\s*true\)"),
+					$"文案不得出现不存在的 Find(…, true) 双参形式：{text}");
+			}
+		}
+
+		#endregion
 	}
 }

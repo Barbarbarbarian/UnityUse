@@ -27,7 +27,7 @@
 | `ARROW_FUNCTION` | Lambda 不支持,给出 foreach 替代写法 |
 | `CSHARP_FUNCTION_DEF` | 函数声明不支持访问修饰符,给出正确形式 |
 | `THREADING_BLOCK` | Thread.Sleep 等会冻结编辑器主线程,给出"拆多次调用 + Bash sleep"的具体方案 |
-| `GAMEOBJECT_FIND_INACTIVE` | GameObject.Find 找不到 inactive 物体,指向 find_objects 工具 |
+| `HINT-GAMEOBJECT_FIND` | GameObject.Find 落空（不存在或未激活）合并诊断并内插实际查找名,指向 find_objects / FindObjectsOfType(true) / transform.Find |
 | `DOMAIN_RELOAD` | isPlaying 赋值/AssetDatabase 导入等会触发域重载,指向 play_mode 工具与 `--since` 日志模式 |
 | `SWITCH_STATEMENT` / `LOCK_STATEMENT` | 给出 if-else 链替代 / 说明单线程无需锁 |
 

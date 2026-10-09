@@ -52,9 +52,9 @@
 
 ### B1. `GameObject.Find` 找不到 inactive 物体
 
-- **症状**：脚本里 `GameObject.Find("X")` 返回 null，但物体明明在场景里（灰的）。
-- **根因**：`GameObject.Find` 只扫激活物体。
-- **变通**：CLI 端用 `find_objects`（默认含 inactive）；脚本内对已知激活父级 `parentTransform.Find("X")`，或 `Object.FindObjectsOfType<T>(true)`。CLI 结果里附 `GAMEOBJECT_FIND_INACTIVE` 提示。
+- **症状**：脚本里 `GameObject.Find("X")` 返回 null——物体在场景里但未激活，或根本不存在。
+- **根因**：`GameObject.Find` 只扫激活物体（不存在的名字同样返回 null）。
+- **变通**：CLI 端用 `find_objects`（默认含 inactive）；脚本内 `Object.FindObjectsOfType<GameObject>(true)` 按名过滤，或对已知激活父级 `parentTransform.Find("X")`。注意 `GameObject.Find(name, true)` 双参重载**不存在**（2026-10-09 实测：Available overloads: Find(String)）。CLI 结果里附 `HINT-GAMEOBJECT_FIND` 提示（内插实际查找名）。
 
 ### B2. 对象创建上限 512/脚本
 
