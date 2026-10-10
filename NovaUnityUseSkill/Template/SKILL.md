@@ -323,7 +323,7 @@ State files: `.unityuse/` in the CLI working directory (`connection`) and `<proj
 
 1. **`GameObject.Find` misses inactive objects** → `find_objects` (includes inactive) or `Transform.Find` on a known-active parent
 2. **Plain dotted type declarations are a parse error** (`TMPro.TMP_Text t = ...;` → `Unexpected token: 'TMPro'`) → `var`, `using` + short name, or a generic form (`System.Collections.Generic.List<int> l;` works). Missing `;` elsewhere reports cleanly as `Expected ';'` — no cascades
-3. **Object creation limit: 512/script** → the error carries both remedies (user raises it in Control Panel, or split into batches); objects before the failure are NOT rolled back
+3. **Object creation limit: 512/script — only UnityEngine.Object instances count** (GameObject/Component/asset objects; `new Vector3`/`new Color` and other value-type temporaries are free) → the error carries both remedies (user raises it in Control Panel, or split into batches); objects before the failure are NOT rolled back
 4. **`GetComponent` with a fully-qualified abstract base works** (`go.GetComponentInChildren(TMPro.TMP_Text)` returns the concrete subclass) — "(abstract) returns null" is almost always Gotcha #2 in disguise
 5. **Stale screenshots** when paused/unfocused → check `unpaused`/`frame_before`; prefer `get_object` state readback (references/VerificationPatterns.md)
 6. **`SaveOpenScenes` fails in Play mode** — exit play first

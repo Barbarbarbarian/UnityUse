@@ -281,11 +281,29 @@ namespace UnityUse.ScriptExecutor
                 if (value is short enumShort) return Enum.ToObject(targetType, enumShort);
                 if (value is byte enumByte) return Enum.ToObject(targetType, enumByte);
                 if (value is uint enumUint) return Enum.ToObject(targetType, enumUint);
+                // 浮点整值 → 枚举（2026-10 批次二）：(BindingFlags)(3 + 2.0) 这类实参以 double 到达；
+                // 非整值落空 → 通用"Cannot cast"响亮报错（C# 编译期拒绝，不静默截断）
+                if (value is double enumDouble && enumDouble == Math.Truncate(enumDouble))
+                    return Enum.ToObject(targetType, (long)enumDouble);
+                if (value is float enumFloat && enumFloat == Math.Truncate(enumFloat))
+                    return Enum.ToObject(targetType, (long)enumFloat);
                 if (value is string enumStr)
                 {
                     try { return Enum.Parse(targetType, enumStr, ignoreCase: true); }
                     catch { /* 名称不匹配，转换失败 */ }
                 }
+            }
+
+            // char → 数值（C# 隐式转换，2026-10 批次二）：字符串索引 s[0] 现产出 System.Char，
+            // (int)s[0] / char 参与数值运算按 C# char→int/long/float/double 隐式规则放行
+            if (value is char charValue)
+            {
+                if (targetType == typeof(int)) return (int)charValue;
+                if (targetType == typeof(long)) return (long)charValue;
+                if (targetType == typeof(float)) return (float)charValue;
+                if (targetType == typeof(double)) return (double)charValue;
+                if (targetType == typeof(short)) return (short)charValue;
+                if (targetType == typeof(byte)) return (byte)charValue;
             }
 
             // 枚举源 → 数值目标（2026-09 转换批次）：(int)someEnum，经 IConvertible 走底层值
@@ -1379,12 +1397,21 @@ namespace UnityUse.ScriptExecutor
 
         protected object EvaluateNewObject(NewObjectExpression newObj)
         {
-            if (_context.CheckObjectCreateLimit())
+            // 512 上限只计 UnityEngine.Object 派生实例（2026-10 批次二口径修正）：限制的本意是防
+            // 场景被 GameObject/Component/资产对象洪水塞爆——new Vector3/Color 等值类型临时量
+            // 不再计数（1024px 纹理逐像素重写要建数千个 Color，曾直接触线迫使 agent 逐行分批）。
+            // 分配洪水另有每脚本循环迭代上限兜底。AddComponent 路径（UnityMethodInvoker）创建的
+            // 恒为 Component，无需门控。
+            var limitedType = ReflectionHelper.ResolveType(newObj.TypeName, _context.Usings);
+            if (limitedType != null && typeof(UnityEngine.Object).IsAssignableFrom(limitedType) &&
+                _context.CheckObjectCreateLimit())
             {
-                // 本工具的用户是"人类派活的 agent"：报错必须带上限值，并给出两条出路——
+                // 本工具的用户是"人类派活的 agent"：报错必须带上限值与当前计数，并给出两条出路——
                 // 请求人类调高 Control Panel 设置，或分批执行
                 throw new ScriptRuntimeException(newObj.Line, newObj.Column,
-                    $"Object creation limit exceeded (max {_context.MaxObjectCreateCount} per script). " +
+                    $"UnityEngine.Object creation limit exceeded ({_context.ObjectCreateCount} creations, " +
+                    $"max {_context.MaxObjectCreateCount} per script — only GameObject/Component/asset objects " +
+                    "count; value-type temporaries like Vector3/Color are not limited). " +
                     "To proceed: ask the user to raise the limit in Tools > NovaUnityUse > Control Panel (脚本执行限制), " +
                     "or split the work into multiple smaller scripts / execute_script batches.");
             }
@@ -1570,13 +1597,14 @@ namespace UnityUse.ScriptExecutor
                 return list[idx];
             }
 
-            // 字符串索引
+            // 字符串索引：产出 System.Char（2026-10 批次二）——此前单字符 String 使
+            // s[0]=='a' 静默 False、(int)s[0] 失败；char→数值隐式转换见 TryBuiltinConversion
             if (target is string str && index is int strIdx)
             {
                 if (strIdx < 0 || strIdx >= str.Length)
                     throw new ScriptRuntimeException(indexer.Line, indexer.Column,
                         $"Index was outside the bounds of the string: {strIdx}");
-                return str[strIdx].ToString();
+                return str[strIdx];
             }
 
             // 字典索引

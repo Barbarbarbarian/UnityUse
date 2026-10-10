@@ -176,9 +176,15 @@ namespace UnityUse.ScriptExecutor.Antlr
                 }
             }
 
+            // 2026-10 批次二：`function <type> Name(...)` 形态——GetText() 无空格拼接
+            // （"functionfloat"），剥掉 function 前缀取真实返回类型；裸 function 保持原样
+            var returnTypeName = context.returnType().GetText();
+            if (returnTypeName.Length > 8 && returnTypeName.StartsWith("function"))
+                returnTypeName = returnTypeName.Substring(8);
+
             var decl = new FunctionDeclaration
             {
-                ReturnTypeName = context.returnType().GetText(),
+                ReturnTypeName = returnTypeName,
                 Name = context.IDENTIFIER().GetText(),
                 Parameters = parameters,
                 Body = (BlockStatement)VisitBlock(context.block())!

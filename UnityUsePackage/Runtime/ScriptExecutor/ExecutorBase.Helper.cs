@@ -52,6 +52,10 @@ namespace UnityUse.ScriptExecutor
 
                 case MemberAccessExpression memberAccess:
                     // 成员赋值（owner 求值与写入分离:复合赋值/自增需要目标地址只求值一次）
+                    // struct 数组元素成员赋值先拦截（arr[i].field = v 对值类型数组是 C# 合法的原地修改，
+                    // 此前对元素副本 SetProperty 后静默丢弃；List<T> 索引器根保持 CS1612 报错）
+                    if (TryAssignStructArrayElementMember(memberAccess, value, null))
+                        break;
                     AssignMemberToObject(EvaluateExpression(memberAccess.Target), memberAccess, value);
                     break;
 
@@ -223,7 +227,9 @@ namespace UnityUse.ScriptExecutor
                 if (strIdx < 0 || strIdx >= str.Length)
                     throw new ScriptRuntimeException(indexer.Line, indexer.Column,
                         $"Index was outside the bounds of the string: {strIdx}");
-                return str[strIdx].ToString();
+                // 返回 System.Char（2026-10 批次二）：此前返回单字符 String，s[0]=='a' 静默 False、
+                // (int)s[0]/char.IsDigit(s[0]) 失败。char→数值隐式转换见 TryBuiltinConversion
+                return str[strIdx];
             }
 
             if (target is IDictionary dict)
@@ -271,6 +277,9 @@ namespace UnityUse.ScriptExecutor
                 }
                 case MemberAccessExpression member:
                 {
+                    // struct 数组元素根的复合赋值同样走原地改写（地址只求值一次）
+                    if (TryAssignStructArrayElementMember(member, null, binary))
+                        return true;
                     var ownerObj = EvaluateExpression(member.Target);
                     var current = ReadMemberWithOwner(ownerObj, member);
                     var newValue = ComputeCompoundValue(current, binary);
@@ -280,6 +289,100 @@ namespace UnityUse.ScriptExecutor
                 default:
                     return false;
             }
+        }
+
+        /// <summary>
+        /// struct 数组元素成员赋值（2026-10 批次二）：arr[i].field = v（含复合赋值/嵌套 .a.b 链）。
+        /// 值类型数组索引是变量（C# 合法原地修改）——读元素副本→改成员→写回；此前对副本
+        /// SetProperty 后静默丢弃（评测实测 no-op）。List&lt;T&gt; 等索引器根返回副本（C# CS1612）
+        /// 保持响亮报错并给整元素替换写法。value 与 binary 二选一（后者为复合赋值形态）。
+        /// 返回 false = 非本拦截面（引用类型元素/非索引器根），调用方走原路径。
+        /// </summary>
+        private bool TryAssignStructArrayElementMember(MemberAccessExpression memberAccess, object? value, BinaryExpression? binary)
+        {
+            // 收集成员链（外→内）并定位链底
+            var chain = new List<MemberAccessExpression>();
+            var current = memberAccess;
+            while (current.Target is MemberAccessExpression inner)
+            {
+                chain.Add(current);
+                current = inner;
+            }
+            if (current.Target is not IndexerExpression indexer)
+                return false;   // 变量/成员根：装箱引用语义使 SetProperty 原地生效，走老路径
+
+            var container = EvaluateExpression(indexer.Target);
+            if (container is not Array array)
+            {
+                // List<T>/Dictionary 等索引器根：值类型元素的成员赋值 = CS1612（索引器返回副本）
+                var containerType = container?.GetType();
+                if (containerType != null && containerType.IsGenericType &&
+                    containerType.GetGenericArguments() is { Length: 1 } genArgs && genArgs[0].IsValueType)
+                {
+                    throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                        $"Cannot modify a member of '{genArgs[0].Name}' through {containerType.Name} indexing — " +
+                        "the indexer returns a COPY of the struct (C#: CS1612). Assign the whole element instead: " +
+                        "var e = list[i]; e.field = value; list[i] = e;");
+                }
+                return false;   // 引用类型元素/非单泛型参数容器：走老路径（副本即本体）
+            }
+
+            var elementType = array.GetType().GetElementType();
+            if (elementType == null || !elementType.IsValueType)
+                return false;
+
+            // 地址（容器/下标）只求值一次——C# 语义（list[i++] 双求值会自增两次）
+            var indexObj = EvaluateExpression(indexer.Index);
+            if (indexObj is not int idx)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    $"Array index must be an int, got {indexObj?.GetType().Name ?? "null"}");
+            }
+            if (idx < 0 || idx >= array.Length)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    $"Index was outside the bounds of the array: {idx}");
+            }
+
+            var element = array.GetValue(idx);   // 装箱副本
+
+            if (binary != null)
+            {
+                // 复合赋值：旧值从副本的成员链读（与写回同一副本，避免二次索引求值）
+                var oldVal = ReadMemberChainFromCopy(element, current, chain);
+                value = ComputeCompoundValue(oldVal, binary);
+            }
+
+            var modified = ApplyMemberChainToStructCopy(element, current, chain, value!);
+            array.SetValue(modified, idx);
+            return true;
+        }
+
+        /// <summary>在装箱副本上按成员链（member=最内层，outerChain=其余外层）赋终值，逐层写回副本。</summary>
+        private object ApplyMemberChainToStructCopy(object box, MemberAccessExpression member,
+            List<MemberAccessExpression> outerChain, object value)
+        {
+            if (outerChain.Count == 0)
+            {
+                AssignMemberToObject(box, member, value);
+                return box;
+            }
+            var child = ReadMemberWithOwner(box, member);
+            var newChild = ApplyMemberChainToStructCopy(child, outerChain[^1], outerChain.GetRange(0, outerChain.Count - 1), value);
+            AssignMemberToObject(box, member, newChild);
+            return box;
+        }
+
+        /// <summary>在装箱副本上按成员链读值（复合赋值的旧值来源，与写回同副本）。</summary>
+        private object ReadMemberChainFromCopy(object box, MemberAccessExpression member,
+            List<MemberAccessExpression> outerChain)
+        {
+            var value = ReadMemberWithOwner(box, member);
+            for (int i = outerChain.Count - 1; i >= 0; i--)
+            {
+                value = ReadMemberWithOwner(value, outerChain[i]);
+            }
+            return value;
         }
 
         /// <summary>复合赋值的旧值→新值:??= 保留短路(旧值非空不求值右值),其余走二元运算核心。</summary>

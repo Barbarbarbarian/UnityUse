@@ -61,13 +61,24 @@ options { tokenVocab = UcmdLexer ; }
 
     // Legacy StatementParser.IsFunctionDeclaration: only the exact 3-token
     // patterns (void|function|typeKeyword|Identifier) Identifier '(' commit to
-    // a function declaration.
+    // a function declaration. 2026-10 batch 2: also `function <type> Name (`
+    // (return type after the function keyword — high-frequency agent shape).
     private bool IsFunctionDeclarationAhead()
     {
         int t1 = TokenStream.LA(1);
         bool isReturnType = t1 == VOID || t1 == FUNCTION || t1 == IDENTIFIER ||
                             t1 == INT || t1 == FLOAT || t1 == STRING_KW || t1 == BOOL;
-        return isReturnType && TokenStream.LA(2) == IDENTIFIER && TokenStream.LA(3) == LPAREN;
+        if (isReturnType && TokenStream.LA(2) == IDENTIFIER && TokenStream.LA(3) == LPAREN)
+            return true;
+        if (t1 == FUNCTION)
+        {
+            int t2 = TokenStream.LA(2);
+            bool t2IsType = t2 == VOID || t2 == INT || t2 == FLOAT || t2 == STRING_KW ||
+                            t2 == BOOL || t2 == IDENTIFIER;
+            if (t2IsType && TokenStream.LA(3) == IDENTIFIER && TokenStream.LA(4) == LPAREN)
+                return true;
+        }
+        return false;
     }
 
     // Legacy StatementParser.IsExplicitTypeDeclaration: Identifier Identifier
@@ -190,7 +201,15 @@ dottedIdentifier : IDENTIFIER (DOT IDENTIFIER)* DOT? ;
 
 functionDeclaration : returnType IDENTIFIER LPAREN parameterList? RPAREN block ;
 
-returnType : VOID | FUNCTION | builtinType | IDENTIFIER ;
+// 2026-10 批次二：`function <type> Name(...)`（返回类型在 function 关键字后，评测 agent
+// 高频笔误形态）与既有三种单 token 形态并存；`function` 单独出现保持"无返回类型标注"。
+returnType
+    : VOID
+    | builtinType
+    | IDENTIFIER
+    | FUNCTION
+    | FUNCTION (VOID | builtinType | IDENTIFIER)
+    ;
 
 parameterList
     : typedParameter (COMMA typedParameter)*   # typedParameters

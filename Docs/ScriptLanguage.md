@@ -439,6 +439,14 @@ void CreateCube(string name, float x, float y, float z) {
 var a = CreateCube("A", 0, 1, 0);
 ```
 
+**返回类型位置（2026-10 批次二）**：三种形态等价可解析——C# 风格类型在前、`function` 关键字（返回类型在关键字后）、裸 `function`：
+
+```csharp
+float Scale(float x) { return x * 2; }          // C# 风格（推荐）
+function float Scale(float x) { return x * 2; } // function + 返回类型
+function Scale(x) { return x * 2; }             // 无类型标注（参数与返回类型均为装饰性）
+```
+
 **参数规则：**
 - 类型标注支持：关键字类型（`int`、`float`、`string`、`bool`）、任意标识符类型（`GameObject`、`Vector3`、自定义类型名）、泛型类型（`List<string>`）、点分隔类型（`UnityEngine.Vector3`）
 - 类型标注为装饰性，运行时忽略
@@ -869,7 +877,7 @@ log(DebugUtils.Dump(light));                     // 便捷转储（递归+循环
 |--------|--------|------|
 | 超时时间 | 5000ms | 脚本执行的最大时间 |
 | 最大循环次数 | 10000 | `for`/`foreach`/`while` 共享累计，超过抛 `Loop iteration limit exceeded` |
-| 最大对象创建数 | 512 | 按脚本计。防止创建过多对象；超出报错并附当前上限与两条出路（请求用户在 Control Panel 提额 / 分批执行） |
+| 最大对象创建数 | 512 | 按脚本计，**只计 UnityEngine.Object 派生实例**（GameObject/Component/资产对象——2026-10 批次二口径修正：`new Vector3`/`new Color` 等值类型临时量不计，逐像素纹理重写不再触线）；超出报错并附当前计数、上限与两条出路（请求用户在 Control Panel 提额 / 分批执行）。分配洪水另由循环迭代上限兜底 |
 | 函数调用深度 | 50 | 防止无限递归 |
 | 慢语句阈值 | 100ms | 超过此阈值的语句会产生警告（0 表示禁用） |
 

@@ -1,0 +1,19 @@
+// Function declaration return-type forms (2026-10 batch 2): the return type may
+// follow the `function` keyword — `function float F(float x)` — alongside the
+// legacy single-token forms (float F(...), void F(...), function F(...)).
+function float Scale(float x) {
+    return x * 2;
+}
+function void LogTwice(string msg) {
+    log(msg);
+    log(msg);
+}
+function MyWrapper Unwrap(MyWrapper t) {
+    return t;
+}
+function Plain(x) {
+    return x + 1;
+}
+var r = Scale(21);
+log("r=" + r);
+return r;

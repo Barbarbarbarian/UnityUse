@@ -373,9 +373,10 @@ sum;
         [Test]
         public void Edge_Indexer_StringIndex()
         {
-            // String indexer returns character as string
+            // 2026-10 批次二（breaking）：字符串索引产出 System.Char（C# 语义）——
+            // 此前返回单字符 String，s[0]=='a' 静默 False、(int)s[0] 失败
             var result = _testHelper.ExecuteScript("\"hello\"[0];");
-            Assert.AreEqual("h", result);
+            Assert.AreEqual('h', result);
         }
 
         [Test]
