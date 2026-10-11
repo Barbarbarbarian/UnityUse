@@ -19,14 +19,14 @@
 | **输入模拟脚本（UIS）** | 支持使用自研脚本 **Unity Input Scrip (UIS)** 来模拟按键/点击/拖拽/长按等帧级时序操作 |
 | **批量高效** | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可复用、可调试、可参数化、可插件化（Addon） |
 | **双平台支持** | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动 |
+| **跨域重载持续工作** | 无状态短连接让域重载只是常态事件——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与竞品横向对比实测：整个评测周期零人工干预） |
 | **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用 |
 | **多种接入方式** | Agent Skill、CLI、MCP——皆为标准接入协议，任选其一。适用于各种 Harness 产品，避免被供应商锁定 |
 | **支持多会话、多编辑器** | 连接无状态、用完即断，多个会话与多个编辑器实例可并行工作、互不占用；支持"参照 A 项目的场景配置 B 项目"这类需要同时开多个编辑器的用法 |
 | **编辑器全程后台运行** | 经 Control Panel"允许后台运行"或脚本开启后，编辑器失焦不再节流/暂停，Agent 在后台执行长任务时你可以继续用电脑干别的 |
 | **编辑器增强** | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本——不接 AI 也有价值 |
-| **放心的安全边界** | 双层名单制沙箱（静态源码名 + 运行时真实类型）：网络、进程、工程目录之外的文件操作一律拦截，修改走可撤销通道（Undo）；名单制如实声明非隔离边界，详见[脚本语言文档](Docs/ScriptLanguage.md)安全模型 |
+| **放心的安全边界** | 双层名单制沙箱（静态源码名 + 运行时真实类型）：网络、进程、工程目录之外的文件操作一律拦截，修改走可撤销通道（Undo）；名单制如实声明非隔离边界，详见[脚本语言文档](Docs/Embedded/script_ref/safety.md)安全模型 |
 | **兼容旧版本 Unity** | 实测 Unity 2021.3、Unity 2022.3 可用。旧项目无需为集成它升级 Unity 版本 |
-| **只做自己该做的，并做好** | 严守项目功能边界，不提供如文件编辑等通常由 Harness 提供的工具操作，节省 LLM 上下文空间 |
 
 ### 细节亮点
 
@@ -42,6 +42,13 @@
 - **放心的安全边界**：脚本可以自由读取场景，修改走可撤销通道（支持 Undo）；网络、进程、工程目录之外的文件操作一律拦截
 
 多数特性都能追溯到一次真实任务或事故，完整沿革见 [CHANGELOG.md](CHANGELOG.md)；实现细节见 [Docs/Highlights.md](Docs/Highlights.md)。
+
+
+### 不做的事情
+NovaUnityUse 专注于接入已有的 Harness 产品，让 AI Agent 能够顺利使用 Unity。我们认为以下的能力更适合由 Harness 本身或其他接入 Harness 产品的工具提供：
+
+- 资产生成管线，如超越 Unity API 能力之外的三维模型、贴图生成能力
+- 由其他 Harness 产品通常集成的工具，如文件编辑工具、文件系统管理工具等
 
 ## 快速开始
 
@@ -147,7 +154,7 @@ MCP 版自带 `workflow` / `script_ref` / `uis_ref` 三个自助文档工具，A
 
 > **MCP debug 档**：`click_ui` 与 `fill_input_field` 在 MCP 端默认不注册（压缩 agent 的工具列表上下文），需要时设环境变量 `UNITYUSE_MCP_DEBUG=1`（全部）或 `UNITYUSE_MCP_DEBUG=click_ui,fill_input_field`（按名）后重启会话。CLI / Runtime 管道不受影响，两命令始终可用。
 
-完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)，脚本语法请参阅 [Docs/ScriptLanguage.md](Docs/ScriptLanguage.md)。
+完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)，脚本语法请参阅 [Docs/Embedded/script_ref/](Docs/Embedded/script_ref/)（按章节一文件）。
 
 ## 脚本系统
 
@@ -227,7 +234,7 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 - [项目亮点](Docs/Highlights.md) - 完整亮点清单（AI 错误工程 / grounding / UIS / 沙箱 / 调试与回归）
 - [架构设计](Docs/ARCHITECTURE.md) - 系统架构与传输细节
 - [工具说明](Docs/Tools.md) - 工具参考
-- [脚本语言](Docs/ScriptLanguage.md) - UCMD 脚本语法
+- [脚本语言](Docs/Embedded/script_ref/) - UCMD 脚本语法（章节目录，`script_ref` 工具同源）
 - [C# 兼容性](Docs/CSharpCompatibility.md) - UCMD 与 C# 的行为差异
 - [UIS 输入脚本](Docs/UISInputScript.md) - UIS 语言设计规范
 - [UIS 输入录制器](Docs/UISInputRecorder.md) - 把实时操作录成 .uis 脚本

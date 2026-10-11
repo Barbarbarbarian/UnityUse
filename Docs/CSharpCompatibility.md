@@ -15,7 +15,7 @@ Object.Destroy("ObjToBeDestroy");
 
 本文档记录 **在 UCMD 中合法、但移植到 C# 源码文件中执行时不合法或行为不同的情况**——即 C# 开发者把 UCMD 脚本当作 C# 代码时可能踩到的兼容性坑。
 
-> **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如变量遮蔽、安全限制等；try-catch 自 2026-08 起降级支持，见第 15 节）属于 UCMD 语言本身的约束，详见 [ScriptLanguage.md](ScriptLanguage.md) 的"安全限制"与"语言特性"章节。
+> **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如变量遮蔽、安全限制等；try-catch 自 2026-08 起降级支持，见第 15 节）属于 UCMD 语言本身的约束，详见 [安全限制章节](Embedded/script_ref/safety.md)与[语言限制定界表](Embedded/script_ref/safety.md)。
 
 ## 1. 匿名对象实现差异（语法兼容，运行时有差异）
 
@@ -474,7 +474,7 @@ UCMD 默认导入 `System.Linq` 命名空间，脚本中可直接使用 LINQ 扩
 
 默认导入集还包含 `UnityEngine`（所有上下文）与 `UnityEditor`（**仅编辑器**——Player 构建经 `#if UNITY_EDITOR` 编译剔除，编辑器 API 在 Player 中本就不可用）：编辑器下 `AssetDatabase`、`EditorApplication` 等编辑器 API 短名直达，显式 `using UnityEditor;` 仍被接受（与默认导入去重）；子命名空间类型（如 `UnityEditor.PackageManager.*`）不因此可达，语义与 C# using 一致。
 
-> **重要限制**：UCMD **不支持 Lambda 表达式**（`=>` 语法不可解析）。因此只有**无参** LINQ 扩展方法可用，带 Lambda 参数的方法（`Where`/`Select`/`Any(predicate)`/`OrderBy` 等）不可用。详见 [ScriptLanguage.md](ScriptLanguage.md) 的语言特性章节。
+> **重要限制**：UCMD **不支持 Lambda 表达式**（`=>` 语法不可解析）。因此只有**无参** LINQ 扩展方法可用，带 Lambda 参数的方法（`Where`/`Select`/`Any(predicate)`/`OrderBy` 等）不可用。详见[语言限制定界表](Embedded/script_ref/safety.md)。
 
 ```ucmd
 // 无需 using System.Linq; 即可直接使用
@@ -751,4 +751,4 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 | A7 | Destroy 延迟参数非数值 | 静默 0f（立即销毁）；半记载（XML 注释） | CS1503 | `BuiltinFunctions.Runtime.cs` GetFloatArg |
 | A8 | 异类型枚举/无相等语义对象的 `==` | 裸 `Equals` 静默 false（`if` 体被静默关门），不报不可比较 | CS0019 | `ExecutorBase.Helper.cs` |
 
-同轮已转严格的四项（Destroy 非法参数、foreach 非可迭代、foreach 类型标注、声明初始化器）见 [ScriptLanguage.md](ScriptLanguage.md) 类型定界表。
+同轮已转严格的四项（Destroy 非法参数、foreach 非可迭代、foreach 类型标注、声明初始化器）见[类型定界表](Embedded/script_ref/safety.md)。

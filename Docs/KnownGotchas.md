@@ -1,7 +1,7 @@
 # UCMD / UnityUse 已知坑清单（Known Gotchas）
 
 > 每个 agent 都会踩的坑，按"症状 / 根因 / 变通 / 复现"组织。**写脚本前扫一遍本页标题**；执行中遇到诡异报错先来此对号入座，再考虑试错。
-> 语言能力的权威边界见 [ScriptLanguage.md](ScriptLanguage.md) 与 [CSharpCompatibility.md](CSharpCompatibility.md)（与本文冲突时以实测复现为准）。
+> 语言能力的权威边界见[语言限制定界表](Embedded/script_ref/safety.md)与 [CSharpCompatibility.md](CSharpCompatibility.md)（与本文冲突时以实测复现为准）。
 > 条目均经活编辑器实测（2026-10，Unity 2022.3）。
 
 ---
@@ -127,7 +127,7 @@
 - **允许**：场景读写（修改走可撤销通道）、`System.IO.File`/`Directory` 只读白名单（限工程目录与 Unity 数据目录内）、反射**读**（`typeof`/`GetType()`/`GetField(s)`/`FieldInfo.GetValue`）。
 - **拒绝**：网络（`WebClient`/`HttpClient`/`UnityEngine.Networking`）、进程（`Process.*`）、注册表、反射**写**与任意 `Invoke`（字段写入走 `PropUtils`（序列化字段，Undo）/`DebugUtils.SetFieldValue`（纯 C# 对象））、`Application.OpenURL`/`EditorApplication.Exit`/`DisplayDialog` 等成员级黑名单。
 - **语言层**：无 Lambda、无 catch/throw（try/finally 可用）、无 switch、无 async、无类定义；LINQ 仅无参方法。
-- 黑名单是纵深防御的一层，**不是隔离边界——不要执行不可信脚本**。权威清单见 [ScriptLanguage.md](ScriptLanguage.md) 安全模型章节。
+- 黑名单是纵深防御的一层，**不是隔离边界——不要执行不可信脚本**。权威清单见[安全模型章节](Embedded/script_ref/safety.md)。
 
 ### C5. 批量修改前三步
 

@@ -227,7 +227,7 @@ NovaUnityUse 采用**无状态连接模式**：
 
 ### UCMD 脚本
 
-UCMD 是一种简化的 C# 风格脚本语言，用于操作 Unity 场景。完整的语法说明请参阅 [脚本语言参考](ScriptLanguage.md)。
+UCMD 是一种简化的 C# 风格脚本语言，用于操作 Unity 场景。完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/basic.md)。
 
 ```csharp
 // 创建立方体
@@ -343,7 +343,7 @@ UnityUse profile_analyze --dump=Reports/slow.txt  # 指定项目内相对路径
 
 ## 脚本编写
 
-UCMD 脚本语法是 C# 的子集，完整的语法说明请参阅 [脚本语言参考](ScriptLanguage.md)。
+UCMD 脚本语法是 C# 的子集，完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/basic.md)。
 
 ### 快速示例
 
@@ -392,7 +392,7 @@ rb.mass = 10f;
 - 进程 / 注册表 / 系统环境 / 原生互操作 / 线程阻塞调用，含进程衍生成员（`Application.OpenURL`、`RevealInFinder` 等）与编辑器杀伤 API（`EditorApplication.Exit`、`DisplayDialog`）
 - 反射：读放行；写与任意 `Invoke`、`Assembly` 装载拦截
 
-> **如实声明**：黑名单无法穷尽全部 API，名单之外的未知危险成员理论上可达——沙箱是纵深防御的一层，不是隔离边界，**不要执行不可信来源的脚本**。完整安全模型与拦截类目见[脚本语言文档](ScriptLanguage.md)。
+> **如实声明**：黑名单无法穷尽全部 API，名单之外的未知危险成员理论上可达——沙箱是纵深防御的一层，不是隔离边界，**不要执行不可信来源的脚本**。完整安全模型与拦截类目见[脚本语言文档](Embedded/script_ref/safety.md)。
 
 语言层面另**不支持**：
 
@@ -627,7 +627,7 @@ UnityUse pair unity_use_xxx  # 选择目标实例
 
 ## 更多文档
 
-- [脚本语言参考](ScriptLanguage.md) - 完整的 UCMD 语法说明
+- [脚本语言参考](Embedded/script_ref/) - 完整的 UCMD 语法说明（章节目录）
 - [与 C# 兼容性说明](CSharpCompatibility.md) - UCMD 与 C# 行为差异对照
 - [工具参考](Tools.md) - 所有可用工具的详细说明
 - [架构设计](ARCHITECTURE.md) - 系统架构说明

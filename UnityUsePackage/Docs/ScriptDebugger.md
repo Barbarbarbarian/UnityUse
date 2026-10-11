@@ -168,5 +168,5 @@ var child = GameObject.Find("Player/Hand/Weapon")
 
 ## 相关文档
 
-- [ScriptLanguage.md](ScriptLanguage.md) - 脚本语言完整语法说明
-- [ScriptExecutor/DESIGN.md](ScriptExecutor/DESIGN.md) - 脚本执行器架构设计
+- [脚本语言章节目录](../../Docs/Embedded/script_ref/) - 脚本语言完整语法说明（`script_ref` 工具同源）
+- [架构设计（含 ScriptExecutor）](../../Docs/ARCHITECTURE.md) - 系统与脚本执行器架构

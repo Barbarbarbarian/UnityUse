@@ -15,7 +15,7 @@
 | 差分验证方式 | `cd tools/UcmdHarness && dotnet run -- corpus`（须 `FAILED=0`） |
 
 用户向的语法教程与语义说明（内置变量/函数、PropUtils、安全与执行限制）见
-[ScriptLanguage.md](ScriptLanguage.md)；与 C# 的行为差异见
+[脚本语言基础语法](Embedded/script_ref/basic.md)；与 C# 的行为差异见
 [CSharpCompatibility.md](CSharpCompatibility.md)。
 
 ## 运算符优先级（从低到高）

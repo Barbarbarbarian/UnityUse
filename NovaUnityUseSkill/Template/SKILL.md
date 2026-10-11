@@ -334,7 +334,7 @@ Full symptom/root-cause/workaround/repro for each: [references/KnownGotchas.md](
 
 ## Security Restrictions (summary)
 
-Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `Invoke`, or blacklisted members (`OpenURL`, `EditorApplication.Exit`, dialogs); `System.IO` is a read-only whitelist inside the project. Reflection **reads** are allowed. Deny-list = defense-in-depth, **not an isolation boundary — never run untrusted scripts**. Full boundary: [references/KnownGotchas.md](references/KnownGotchas.md) C4; language limits: [references/ScriptLanguage.md](references/ScriptLanguage.md).
+Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `Invoke`, or blacklisted members (`OpenURL`, `EditorApplication.Exit`, dialogs); `System.IO` is a read-only whitelist inside the project. Reflection **reads** are allowed. Deny-list = defense-in-depth, **not an isolation boundary — never run untrusted scripts**. Full boundary: [references/KnownGotchas.md](references/KnownGotchas.md) C4; language limits: [references/script_ref/safety.md](references/script_ref/safety.md).
 
 ## Typical Workflow
 

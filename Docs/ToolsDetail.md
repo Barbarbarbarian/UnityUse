@@ -1,7 +1,7 @@
 # 工具深度细节（Tools Detail）
 
 > SKILL.md 只保留各工具的速查与主干工作流；模式选择、后端机制、诊断元数据等**按需细节**集中在本页。
-> 命令速查回 SKILL.md；语言语法见 [ScriptLanguage.md](ScriptLanguage.md)。
+> 命令速查回 SKILL.md；语言语法见 [script_ref 章节目录](Embedded/script_ref/)。
 
 ## click_ui —— uGUI 点击的机制与模式
 

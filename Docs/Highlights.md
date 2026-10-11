@@ -11,7 +11,7 @@
 - **宽容输入**:`GetComponent("Rigidbody")`、`GetComponent(Rigidbody)` 等 LLM 高频非标准写法直接放行;`System.Linq` 默认导入,编辑器下 `UnityEditor` 亦默认导入
 - **语言追着 LLM 的坑跑**:每个实测踩坑都变成语言修复或静态检查模式,配 230 案例语料回归(见 [CI 门禁](#十工程纪律作为特性)),修复永不回退
 
-详见 [脚本语言](ScriptLanguage.md)。
+详见[脚本语言](Embedded/script_ref/basic.md)。
 
 ## 二、面向 AI 的错误与输出工程
 
@@ -138,5 +138,5 @@ agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——U
 
 ## 相关文档
 
-- [工具说明](Tools.md) | [脚本语言](ScriptLanguage.md) | [UIS 输入脚本](UISInputScript.md)
+- [工具说明](Tools.md) | [脚本语言](Embedded/script_ref/) | [UIS 输入脚本](UISInputScript.md)
 - [设计决策](DesignDecisions.md) | [架构](ARCHITECTURE.md) | [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md)

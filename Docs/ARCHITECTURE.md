@@ -2,7 +2,7 @@
 
 > **相关文档**
 > - [工具说明](Tools.md) - 所有可用工具的详细说明
-> - [脚本语言](ScriptLanguage.md) - 脚本语法详细说明
+> - [脚本语言](Embedded/script_ref/) - 脚本语法（章节目录，`script_ref` 工具同源）
 > - [设计决策](DesignDecisions.md) - 设计理念、架构边界
 > - [README](../README.md) - 项目概述和快速开始
 
@@ -219,7 +219,7 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `script_ref` | 获取 UCMD 脚本语言参考（MCP 专属，AI 自助） | ✓ | - |
 | `uis_ref` | 获取 UIS 输入脚本语言参考（MCP 专属，AI 自助） | ✓ | - |
 
-详见 [Tools.md](Tools.md)，脚本语法详见 [ScriptLanguage.md](ScriptLanguage.md)。
+详见 [Tools.md](Tools.md)，脚本语法详见[脚本语言章节目录](Embedded/script_ref/)。
 
 ---
 

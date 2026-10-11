@@ -2,7 +2,7 @@
 
 > **状态（2026-09-16）：设计定稿，P0–P2 已实现。** P0：`fill_inputfield` + `get_object` 屏幕几何；P1：语法 + 时间线 + 帧调度器双宿主 + dispatch 后端 + 三命令三层 + `uis_ref`；P2：**注入后端**（Input System 虚拟设备 + StateEvent，条件 asmdef，`key/tap/hold/type` 落地，`backend` 参数）+ 能力探测（`input_backends`）+ `click_ui --real` 糖化 + 截图标注（`--grid`/`--at`）。验证：headless 762/0/3；MyGame Play 模式狗食通过（探针验证 hold 30f 帧级精确、tap/type 设备层全可见、`--real` 异步完成、网格标注截图）。**2026-09-22：无头测试项目已引入 com.unity.inputsystem 1.7.0——注入后端在 headless 下参与条件编译，`Click_Real_P2_*_BatchmodeRejectedHere` 等注入测试有了正确归宿（batchmode 拒绝路径）；未装 Input System 的宿主工程中注入测试仍按条件编译自动出局，`Click_Real_P2` 在此类工程会因后端不可用而失败——属预期环境差异，跑 MyGame/无头即可。** **P3 未实现**（wait-until-true、addon 复用、step_frame 等，见第 14 节）。
 >
-> **相关文档**：[脚本语言（UCMD）](ScriptLanguage.md) ｜ [设计决策](DesignDecisions.md) ｜ [工具](Tools.md) ｜ [架构](ARCHITECTURE.md)
+> **相关文档**：[脚本语言（UCMD）](Embedded/script_ref/) ｜ [设计决策](DesignDecisions.md) ｜ [工具](Tools.md) ｜ [架构](ARCHITECTURE.md)
 
 ## 目录
 

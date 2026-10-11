@@ -5,7 +5,7 @@
 > **相关文档**
 > - [架构设计](ARCHITECTURE.md) - 整体架构说明
 > - [场景物体路径约定](ARCHITECTURE.md#unity-场景物体路径) - 路径格式说明
-> - [脚本语言](ScriptLanguage.md) - 脚本语法详细说明
+> - [脚本语言](Embedded/script_ref/) - 脚本语法详细说明（章节目录，`script_ref` 工具同源）
 
 ---
 
@@ -1217,7 +1217,7 @@ Get-Content -Raw code.ucmd | unity_use execute_stdin         # 管道形态（�
 
 ### execute_script
 
-执行 C# 风格脚本操作 Unity 场景。详细的语法说明请参阅 [脚本语言文档](ScriptLanguage.md)。
+执行 C# 风格脚本操作 Unity 场景。详细的语法说明请参阅 [脚本语言文档](Embedded/script_ref/basic.md)（章节目录与 `script_ref` 工具同源）。
 
 > **⚠️ 域重载警告**：脚本内直接做播放态切换（`isPlaying = true/false`）或资产导入/保存（`AssetDatabase.ImportAsset/Refresh/SaveAssets`）等操作会触发 Unity 域重载（重新编译），**中止本次 execute_script 调用**——后续行不执行、调用可能看似挂起。播放态切换请改用 [`play_mode`](#play_mode) 工具（立即返回 stub、域重载后安全续跑）；资产操作建议拆分多次调用，用 `refresh_assets` 返回的时间戳 + `get_logs(since:)` 收集新编译错误。带此类操作的脚本执行时会附 DOMAIN_RELOAD 提示。
 
@@ -1274,7 +1274,7 @@ var positions = [new Vector3(-2, 0, 0), new Vector3(0, 0, 0), new Vector3(2, 0, 
 var names = ["RedCube", "BlueCube", "YellowCube"];
 ```
 
-> 完整语法说明请参阅 [脚本语言文档](ScriptLanguage.md)。
+> 完整语法说明请参阅 [脚本语言文档](Embedded/script_ref/)（章节目录）。
 
 > **类型解析出错时**：GetComponent/AddComponent 报"无法解析类型"时，错误信息会区分原因（类型不存在 / 在命名空间中）。可在脚本中调用诊断函数排查：`findType("X")` 查全名、`canResolveType("X")` 检查能否解析。
 >
