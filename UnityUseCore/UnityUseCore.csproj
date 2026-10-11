@@ -1,9 +1,29 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
+        <DocEmbeddedRoot>$(MSBuildThisFileDirectory)..\Docs\Embedded</DocEmbeddedRoot>
     </PropertyGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\overview.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.overview.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\verbs.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.verbs.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\targeting.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.targeting.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\timing.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.timing.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\waits.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.waits.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\errors.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.errors.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\backends.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.backends.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\examples.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.examples.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\overview.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.overview.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\basic.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.basic.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\types.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.types.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\control.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.control.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\builtin.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.builtin.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\safety.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.safety.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\addon.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.addon.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\workflow\overview.md" LogicalName="UnityUseCore.DocEmbedded.workflow.overview.md" />
+    </ItemGroup>
 
 </Project>

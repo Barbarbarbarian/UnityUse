@@ -22,4 +22,7 @@
       <ProjectReference Include="..\UnityUseCore\UnityUseCore.csproj" />
     </ItemGroup>
 
+  <PropertyGroup>
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
 </Project>
