@@ -27,15 +27,30 @@ namespace UnityUse.Runtime.Utils
         {
             if (component == null) return string.Empty;
 
+            // 2026-10-09 假字段清理：派生信息不再作为独立"字段"追加——欧拉角是 m_LocalRotation
+            // 的字段注记，layout_source 是组件级注记（GetComponentNote → ComponentDetail.note）。
+            // 注意：原生 Transform 没有托管字段，反射 walk 产出为空——旋转字段行+注记由这里
+            // 手工成对产出（此前 supplementary 的 rotation_euler 是运行时 Transform 的唯一文本）
             var result = GetReflectedFields(component);
-
-            foreach (var extra in GetSupplementaryInfo(component))
+            if (component is Transform t)
             {
-                if (string.IsNullOrEmpty(extra)) continue;
-                result = (result.Length > 0 ? result + "\n  -- " : "") + extra;
+                var rotationBlock =
+                    $"m_LocalRotation: {FormatValue(t.localRotation)}\n  -- euler: {Vector3ToString(t.localEulerAngles)}";
+                result = result.Length > 0 ? result + "\n" + rotationBlock : rotationBlock;
             }
-
             return result;
+        }
+
+        /// <summary>
+        /// 组件级注记（不属于任何字段的诊断信息）。RectTransform 的 layout_source；其余 null。
+        /// </summary>
+        public static string? GetComponentNote(Component component)
+        {
+            return component switch
+            {
+                RectTransform rt => $"layout_source: {LayoutSourceAnalyzer.Analyze(rt)}",
+                _ => null,
+            };
         }
 
         /// <summary>
@@ -44,20 +59,6 @@ namespace UnityUse.Runtime.Utils
         public static string GetScriptableObjectProperties(ScriptableObject so)
         {
             return GetReflectedFields(so);
-        }
-
-        private static IEnumerable<string> GetSupplementaryInfo(Component component)
-        {
-            switch (component)
-            {
-                case RectTransform rt:
-                    yield return $"rotation_euler: {Vector3ToString(rt.rotation.eulerAngles)}";
-                    yield return $"layout_source: {LayoutSourceAnalyzer.Analyze(rt)}";
-                    break;
-                case Transform t:
-                    yield return $"rotation_euler: {Vector3ToString(t.rotation.eulerAngles)}";
-                    break;
-            }
         }
 
         #region Reflection Field Iteration

@@ -189,6 +189,11 @@ namespace UnityUse.Runtime.Models
         /// 与 properties 拼接文本并存：文本模式读 properties，--json 下游读本字段。
         /// </summary>
         public List<PropertyEntry>? property_entries;
+        /// <summary>
+        /// 组件级注记（2026-10-09 假字段清理）：不属于任何字段的诊断信息（如 RectTransform 的
+        /// layout_source）。与字段列表视觉区分，不冒充可读写的属性；null 时序列化省略。
+        /// </summary>
+        public string? note;
     }
 
     /// <summary>
@@ -207,6 +212,12 @@ namespace UnityUse.Runtime.Models
         public object? value;
         /// <summary>带装饰与截断标记的人类可读文本（与 properties 拼接串中的展示一致）。</summary>
         public string display = string.Empty;
+        /// <summary>
+        /// 字段挂载注记（2026-10-09 假字段清理）：该字段的派生表示（m_LocalRotation →
+        /// "euler: (x, y, z)"，局部欧拉/Inspector 语义）。文本模式渲染为紧邻字段的
+        /// "── euler: …" 行；null（绝大多数字段）时序列化省略。
+        /// </summary>
+        public string? note;
     }
 
     /// <summary>

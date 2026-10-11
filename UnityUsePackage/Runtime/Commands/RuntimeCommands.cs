@@ -325,7 +325,9 @@ namespace UnityUse.Runtime
                 {
                     type = typeName,
                     enabled = enabled,
-                    properties = properties ?? string.Empty
+                    properties = properties ?? string.Empty,
+                    // 组件级注记（layout_source 等）：不属于任何字段的诊断，与字段列表契约分离
+                    note = RuntimeComponentPrinter.GetComponentNote(comp)
                 });
             }
 

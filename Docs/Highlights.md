@@ -52,9 +52,9 @@ agent 最大的浪费不是失败,是**以为成功了**。以下机制让"半�
 
 把 agent 会推错的部分在 Unity 侧先算好,附加在原始字段之后:
 
-- **`layout_source`**:RectTransform 的最终尺寸由谁驱动(父 LayoutGroup[精确到控制哪个轴] / 自身 ContentSizeFitter / LayoutElement / 手动锚点)——写错对象前就知道权限在哪
+- **`layout_source`**:RectTransform 的最终尺寸由谁驱动(父 LayoutGroup[精确到控制哪个轴] / 自身 ContentSizeFitter / LayoutElement / 手动锚点)——写错对象前就知道权限在哪。以组件级注记(`componentDetails[].note`)输出,不混入字段列表
 - **`screen_rect` / `screen_pos`**:屏幕几何由 `UiScreenGeom` 单一换算链统一计算(处理三种 Canvas 渲染模式),get_object / click_ui / UIS / 截图标注四处同源
-- 四元数自动附 `rotation_euler`
+- `m_LocalRotation` 条目自动附局部欧拉注记(`note: "euler: (x, y, z)"`,文本模式渲染为紧邻字段的 `── euler:` 行)——欧拉是旋转字段的派生表示,不是独立字段;请求 `m_LocalRotation` 即获得
 - 超长字段截断附 `... (N)` 计数;≥3 字段的组件自动多行排版
 
 ### 响应内渐进教学(reminder)

@@ -295,6 +295,12 @@ Examples:
                     var indented = props.Replace("\n", "\n    ");
                     Console.WriteLine($"    {indented}");
                 }
+
+                // 组件级注记（2026-10-09 假字段清理）：layout_source 等不属于任何字段的诊断，
+                // 从 properties 文本移到 detail.note；── 前缀保持"非字段"视觉
+                var compNote = GetStringProperty(detail, "note");
+                if (!string.IsNullOrEmpty(compNote))
+                    Console.WriteLine($"    ── {compNote}");
             }
         }
 

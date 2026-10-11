@@ -30,33 +30,23 @@ namespace UnityUse.Editor.Commands
         {
             if (component == null) return null;
 
-            var result = GetSerializedProperties(component);
-
-            // 对已知类型追加补充信息（用独立行与字段列表区分）
-            foreach (var extra in GetSupplementaryInfo(component))
-            {
-                if (string.IsNullOrEmpty(extra)) continue;
-                result = (result ?? "") + "\n  ── " + extra;
-            }
-
-            return result;
+            // 2026-10-09 假字段清理：派生信息不再作为独立"字段"追加——
+            // 欧拉角是 m_LocalRotation 的字段注记（在序列化 walk 内紧邻注入，见 GetObjectSerializedProperties），
+            // layout_source 是组件级注记（GetComponentNote，由调用方填 ComponentDetail.note）
+            return GetSerializedProperties(component);
         }
 
         /// <summary>
-        /// 对特定组件类型提供补充格式化信息（不替代序列化字段，仅追加）
+        /// 组件级注记（不属于任何字段的诊断信息）。RectTransform 的 layout_source；
+        /// 其余组件 null。调用方写入 ComponentDetail.note（--json 直读；文本模式由 CLI 渲染）。
         /// </summary>
-        private static IEnumerable<string> GetSupplementaryInfo(Component component)
+        public static string? GetComponentNote(Component component)
         {
-            switch (component)
+            return component switch
             {
-                case RectTransform rt:
-                    yield return $"rotation_euler: {Vector3ToString(rt.rotation.eulerAngles)}";
-                    yield return $"layout_source: {LayoutSourceAnalyzer.Analyze(rt)}";
-                    break;
-                case Transform t:
-                    yield return $"rotation_euler: {Vector3ToString(t.rotation.eulerAngles)}";
-                    break;
-            }
+                RectTransform rt => $"layout_source: {LayoutSourceAnalyzer.Analyze(rt)}",
+                _ => null,
+            };
         }
 
         #region 结构化属性条目（--json 契约：key/value/display）
@@ -94,12 +84,21 @@ namespace UnityUse.Editor.Commands
                         total++;
                         if (shown >= MaxProperties) continue;
 
-                        entries.Add(new PropertyEntry
+                        var entry = new PropertyEntry
                         {
                             key = property.name,
                             value = GetSerializedPropertyRawValue(property, 0),
                             display = GetSerializedPropertyValue(property, 0)
-                        });
+                        };
+
+                        // 字段挂载注记（2026-10-09 假字段清理）：局部欧拉角是 m_LocalRotation
+                        // 的派生表示——挂在条目上而非追加独立"字段"（rotation_euler 假字段已移除）
+                        if (entry.key == "m_LocalRotation" && component is Transform t)
+                        {
+                            entry.note = $"euler: {Vector3ToString(t.localEulerAngles)}";
+                        }
+
+                        entries.Add(entry);
                         shown++;
                     }
                     while (property.NextVisible(false));
@@ -118,29 +117,6 @@ namespace UnityUse.Editor.Commands
                     value = ex.GetType().Name,
                     display = $"property traversal failed after {entries.Count} entries ({ex.Message.Split('\n')[0]})"
                 });
-            }
-
-            // 补充信息（Transform/RectTransform 的 rotation_euler 等）作为条目追加，
-            // 与文本模式 "── rotation_euler: ..." 行对应
-            switch (component)
-            {
-                case RectTransform rt:
-                    entries.Add(new PropertyEntry
-                    {
-                        key = "rotation_euler",
-                        value = new List<object> { (double)rt.rotation.eulerAngles.x, (double)rt.rotation.eulerAngles.y, (double)rt.rotation.eulerAngles.z },
-                        display = Vector3ToString(rt.rotation.eulerAngles)
-                    });
-                    entries.Add(new PropertyEntry { key = "layout_source", value = null, display = LayoutSourceAnalyzer.Analyze(rt) });
-                    break;
-                case Transform t:
-                    entries.Add(new PropertyEntry
-                    {
-                        key = "rotation_euler",
-                        value = new List<object> { (double)t.rotation.eulerAngles.x, (double)t.rotation.eulerAngles.y, (double)t.rotation.eulerAngles.z },
-                        display = Vector3ToString(t.rotation.eulerAngles)
-                    });
-                    break;
             }
 
             return entries;
@@ -347,6 +323,14 @@ namespace UnityUse.Editor.Commands
 
                         entries.Add($"{propName}: {propValue}");
                         shown++;
+
+                        // 字段挂载注记（2026-10-09 假字段清理）：派生表示紧贴宿主字段——
+                        // 局部欧拉挂在 m_LocalRotation 上（Inspector 语义），"── " 前缀保持非字段视觉。
+                        // 此前 rotation_euler 作为独立"字段"排在列表末尾：不易被注意到且会被误当真属性
+                        if (propName == "m_LocalRotation" && obj is Transform t)
+                        {
+                            entries.Add($"  ── euler: {Vector3ToString(t.localEulerAngles)}");
+                        }
                     }
                     while (property.NextVisible(false));
                 }

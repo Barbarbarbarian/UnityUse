@@ -135,6 +135,40 @@ namespace UnityUse.Test.Editor
                 Object.DestroyImmediate(go);
             }
         }
+
+        [Test]
+        public void PropertyEntries_RotationEulerNote_FieldAttached()
+        {
+            // 字段挂载注记（2026-10-09 假字段清理）：欧拉角挂在 m_LocalRotation 条目上，
+            // 不再作为 rotation_euler 独立"字段"；其余条目无注记
+            var go = new GameObject("ContractTestRotation");
+            try
+            {
+                go.transform.localEulerAngles = new Vector3(30f, 45f, 60f);
+                var entries = ComponentPropertyPrinter.GetComponentPropertyEntries(go.transform);
+
+                var rotation = entries.Single(e => e.key == "m_LocalRotation");
+                StringAssert.Contains("euler:", rotation.note ?? "", "旋转条目带 euler 注记");
+                StringAssert.Contains("30.00", rotation.note!, "局部欧拉值（Inspector 语义）");
+                CollectionAssert.DoesNotContain(entries.Select(e => e.key).ToList(), "rotation_euler",
+                    "假字段键不再出现在条目列表");
+                Assert.IsTrue(entries.Where(e => e.key != "m_LocalRotation").All(e => e.note == null),
+                    "注记只挂在旋转字段上");
+
+                // 文本路径：注记行紧邻 m_LocalRotation 行（可发现性核心——此前排在列表末尾）
+                var text = ComponentPropertyPrinter.GetComponentProperties(go.transform)!;
+                var lines = text.Split('\n').Select(l => l.Trim()).ToList();
+                var rotationIdx = lines.FindIndex(l => l.StartsWith("m_LocalRotation:"));
+                Assert.GreaterOrEqual(rotationIdx, 0, "文本含 m_LocalRotation 行");
+                Assert.Less(rotationIdx, lines.Count - 1, "注记行应存在");
+                StringAssert.StartsWith("── euler:", lines[rotationIdx + 1],
+                    "注记行必须紧邻宿主字段，── 前缀保持非字段视觉");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
     }
 }
 #endif

@@ -54,15 +54,29 @@ namespace UnityUse.Test.Editor
 		}
 
 		[Test]
-		public void Props_SupplementaryEntry_And_MissingList()
+		public void Props_RotationField_CarriesEulerNote()
 		{
-			// rotation_euler 是 Transform 的补充条目（无 m_ 前缀）；nope 不存在 → 进 missing
-			var info = (GameObjectInfo)GetObject(_go.GetInstanceID(), "[\"rotation_euler\", \"nope\"]");
+			// 字段挂载注记（2026-10-09 假字段清理）：请求真字段 m_LocalRotation 即获得派生欧拉注记，
+			// 无需知道任何派生键名；重建文本同样带注记行
+			var info = (GameObjectInfo)GetObject(_go.GetInstanceID(), "[\"m_LocalRotation\"]");
 
 			var transformDetail = info.componentDetails.Single(d => d.type == "Transform");
-			Assert.Contains("rotation_euler", transformDetail.property_entries!.Select(e => e.key).ToList());
+			var rotationEntry = transformDetail.property_entries!.Single(e => e.key == "m_LocalRotation");
+			StringAssert.Contains("euler:", rotationEntry.note ?? "", "旋转条目应带 euler 注记");
+			StringAssert.Contains("── euler:", transformDetail.properties, "重建文本应含注记行");
+			Assert.IsNull(info.missing ?? null, "真字段命中，无 missing");
+		}
+
+		[Test]
+		public void Props_DerivedFakeNames_NoLongerMatch_AsIsSemantics()
+		{
+			// as-is 词汇（无别名）：rotation_euler/layout_source 不再是可请求的字段——照实进 missing。
+			// agent 反馈的根因正是假字段名不可猜且误导；现在获取欧拉只需请求 m_LocalRotation
+			var info = (GameObjectInfo)GetObject(_go.GetInstanceID(), "[\"rotation_euler\", \"eulerAngles\", \"nope\"]");
+
 			Assert.IsNotNull(info.missing);
-			CollectionAssert.AreEqual(new[] { "nope" }, info.missing, "未命中名按请求序列出");
+			CollectionAssert.AreEqual(new[] { "rotation_euler", "eulerAngles", "nope" }, info.missing,
+				"派生假名与不存在名一样进 missing（严格 as-is，无别名）");
 		}
 
 		[Test]

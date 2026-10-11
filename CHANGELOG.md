@@ -15,6 +15,7 @@ it became a derived field), not official release dates.
 - third client interface besides CLI/MCP: `dsh-plugin/`, a DeepSeek Harness plugin bundle
   (TypeScript) registering `unity_use_get_logs` / `unity_use_execute_script` /
   `unity_use_list_hierarchy` host tools over the unchanged stateless wire protocol
+
   (snake_case request keys, single-instance-pipe connect retry — both contract-pinned by
   fixtures and verified live against an editor 2026-10-09); protocol core is extraction-ready
   (zero Node/DSH imports, boundary-guarded by tests) for a future standalone TS client
@@ -39,6 +40,22 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- get_object derived info no longer masquerades as fields (BREAKING for --json
+  consumers of the old keys): `rotation_euler` is gone as a standalone property
+  entry — the euler angles (LOCAL, Inspector semantics; world is one UCMD line
+  `transform.rotation.eulerAngles`) now ride as a note on the field they derive
+  from (`property_entries[].note = "euler: (x, y, z)"`), rendered in text output
+  as a `── euler:` line adjacent to `m_LocalRotation` (previously it trailed the
+  whole field list). `layout_source` moved to a component-level note
+  (`componentDetails[].note`) instead of a property entry. Rationale: fake field
+  keys were unguessable (agents tried Unity names — eulerAngles never matched)
+  and misleading (looked settable). `--props` stays strict as-is (serialized
+  names, `m_` prefix stripped; no aliases) — requesting `rotation_euler` now
+  honestly lands in `missing`; requesting `m_LocalRotation` carries the euler
+  note along. Runtime note: native Transform exposes no managed fields to the
+  reflection walk, so the runtime printer emits the m_LocalRotation line + note
+  pair itself (previously rotation_euler was the ONLY text a runtime Transform
+  produced). Editor and Runtime share the model; CLI renders the component note
 - get_object screen geometry is now actually visible and complete. The fields were
   computed and present under --json but the plain-text output rendered none of them
   (agents treated the capability as nonexistent and burned screenshot-inspect-adjust

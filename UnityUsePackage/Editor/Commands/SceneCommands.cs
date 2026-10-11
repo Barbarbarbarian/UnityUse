@@ -420,9 +420,13 @@ namespace UnityUse.Editor.Commands
                         }
                     }
                     entries = kept;
+                    // 重建文本：命中条目的 key = display；带注记的条目（m_LocalRotation 的 euler）
+                    // 追加注记行——请求真字段即获得派生信息，无需知道任何派生键名
                     properties = kept.Count == 0
                         ? "(no requested fields on this component)"
-                        : string.Join("\n", kept.Where(e => !e.key.StartsWith("_")).Select(e => $"{e.key} = {e.display}"));
+                        : string.Join("\n", kept
+                            .Where(e => !e.key.StartsWith("_"))
+                            .Select(e => e.note != null ? $"{e.key} = {e.display}\n  ── {e.note}" : $"{e.key} = {e.display}"));
                 }
 
                 // 获取组件 enabled 状态（Behaviour 有 enabled 属性）
@@ -437,7 +441,9 @@ namespace UnityUse.Editor.Commands
                     type = typeName,
                     enabled = enabled,
                     properties = properties ?? string.Empty,
-                    property_entries = entries
+                    property_entries = entries,
+                    // 组件级注记（layout_source 等）：不属于任何字段的诊断，与字段列表契约分离
+                    note = ComponentPropertyPrinter.GetComponentNote(comp)
                 });
             }
 
