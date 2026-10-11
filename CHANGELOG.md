@@ -29,6 +29,12 @@ it became a derived field), not official release dates.
 - dsh-plugin peerDependencies tightened from `*` to the running harness line
   (`@deepseek-ai/cordis ^4.0.4`, `dsh-tools`/`dsh-util-values` `^0.2.0-rc.2`), so
   plugin-manager now enforces DSH runtime compatibility at install/startup
+- dsh-plugin doc tools added: unity_use_script_ref / uis_ref / workflow serve the
+  embedded-doc markdown (single source Docs/Embedded/, the same files the C#
+  binaries embed — following the 8703d57 pipeline) from a plugin-shipped copy
+  (prepack copies Docs/Embedded into the bundle; session-workspace Docs as dev
+  fallback); no Unity connection needed, no-arg returns the overview, unknown
+  sections error with the available list (tool count 26 -> 29)
 - dsh-plugin tool surface expanded to full CLI/pipe parity (26 host tools, up from 3):
   ping, scene queries (get_object/find_objects/find_references, parameterized
   list_hierarchy), execute_code (inline UCMD, no file round trip), list_addons,

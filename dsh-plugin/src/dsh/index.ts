@@ -13,8 +13,9 @@
  * (requires pnpm; the profile then lists this package in `dsh.profile.bundles`).
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ToolExecution, ParameterPropertySpec } from '@deepseek-ai/dsh-tools'
 import { defineTool } from '@deepseek-ai/dsh-tools'
@@ -496,6 +497,92 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+// ---------------------------------------------------------------------------
+// Documentation tools (no Unity connection — local reads only)
+// ---------------------------------------------------------------------------
+// Single source: `Docs/Embedded/` in the NovaUnityUse repo (the same files the
+// C# binaries embed via EmbeddedResource and serve through script_ref/uis_ref/
+// workflow — see Docs/Embedded/README.md). The plugin ships a copy (package.json
+// `files`), resolved module-relative; the session workspace is the dev fallback.
+
+/** The plugin-shipped copy: lib/dsh/index.js → <plugin>/Docs/Embedded/. */
+const SHIPPED_DOC_ROOT = fileURLToPath(new URL('../../Docs/Embedded/', import.meta.url))
+
+interface DocToolSpec {
+  name: string
+  kind: 'script_ref' | 'uis_ref' | 'workflow'
+  description: string
+  sections?: string[]
+}
+
+const DOC_TOOLS: DocToolSpec[] = [
+  {
+    name: 'unity_use_script_ref',
+    kind: 'script_ref',
+    description: 'UCMD script language reference (markdown, served from Docs/Embedded/script_ref/). '
+      + 'Optional section — call without it first for the overview. Sections: basic, types, control, '
+      + 'builtin, safety, addon. Same content the MCP script_ref tool embeds.',
+    sections: ['basic', 'types', 'control', 'builtin', 'safety', 'addon'],
+  },
+  {
+    name: 'unity_use_uis_ref',
+    kind: 'uis_ref',
+    description: 'UIS input-script reference (markdown, served from Docs/Embedded/uis_ref/). UIS is a '
+      + 'deliberately tiny language — the no-argument overview IS the whole language at a glance. '
+      + 'Sections: verbs, targeting, timing, waits, errors, backends, examples. Call it before writing '
+      + 'your first input script.',
+    sections: ['verbs', 'targeting', 'timing', 'waits', 'errors', 'backends', 'examples'],
+  },
+  {
+    name: 'unity_use_workflow',
+    kind: 'workflow',
+    description: 'NovaUnityUse workflow guide (markdown, Docs/Embedded/workflow/overview.md): quick '
+      + 'start, typical flows (scene exploration, script execution, temp scripts), path formats, '
+      + 'common script examples, caveats. Read this when unsure how to begin.',
+  },
+]
+
+function docRoots(exec: ToolExecution): string[] {
+  const base = exec.agent?.session.header.cwd
+  const roots = [SHIPPED_DOC_ROOT]
+  if (base !== undefined && isAbsolute(base)) roots.push(join(base, 'Docs/Embedded'))
+  return roots
+}
+
+function readDoc(kind: DocToolSpec['kind'], section: string | undefined, exec: ToolExecution): string {
+  const file = `${section ?? 'overview'}.md`
+  const roots = docRoots(exec)
+  for (const root of roots) {
+    try {
+      return readFileSync(join(root, kind, file), 'utf-8')
+    } catch {
+      // try the next root
+    }
+  }
+  // Distinguish "unknown section" (list what exists) from "docs not found".
+  for (const root of roots) {
+    let entries: string[]
+    try {
+      entries = readdirSync(join(root, kind))
+    } catch {
+      continue
+    }
+    const available = entries
+      .filter((name) => name.endsWith('.md') && name !== 'overview.md')
+      .map((name) => name.slice(0, -3))
+      .sort()
+    throw new UnityUseError(
+      'cli',
+      `unknown ${kind} section '${section}' — available: ${available.length > 0 ? available.join(', ') : '(none besides overview)'}`,
+    )
+  }
+  throw new UnityUseError(
+    'cli',
+    `Docs/Embedded/${kind}/ not found (looked in ${roots.join('; ')}) — the plugin ships a copy at install time; `
+    + 'point the session workspace at the NovaUnityUse repo or reinstall the bundle',
+  )
+}
+
 export function apply(ctx: Context): void {
   for (const spec of SPECS) {
     const tool = forward(spec)
@@ -510,6 +597,21 @@ export function apply(ctx: Context): void {
         const call = callerFor(target, exec)
         const run = tool.run ?? ((a: Record<string, unknown>, c: Caller) => c(tool.command, payload(a), tool.timeoutMs))
         return json(await run(args as Record<string, unknown>, call, exec))
+      },
+    }))
+  }
+
+  for (const spec of DOC_TOOLS) {
+    ctx.tools.register(defineTool({
+      name: spec.name,
+      description: spec.description,
+      parameters: {
+        section: { type: 'string', description: 'Section to fetch; omit for the overview.' },
+      },
+      output: { schema: { type: 'string' }, render: (_args, value) => [{ type: 'text', text: String(value) }] },
+      async execute(args, exec) {
+        const section = (args as Record<string, unknown>).section
+        return readDoc(spec.kind, typeof section === 'string' && section !== '' ? section : undefined, exec)
       },
     }))
   }

@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { makeRequest, makeRequestWith, parseResponse, UnityUseError } from '../../src/core/envelope.ts'
+import { makeRequest, makeRequestWith, parseResponse, legacyErrorMessage, UnityUseError } from '../../src/core/envelope.ts'
 
 test('makeRequestWith encodes parameters as an embedded JSON string', () => {
   const req = makeRequestWith('get_logs', { level: 'error', count: 5 })
@@ -43,6 +43,20 @@ test('garbage, missing fields, and malformed errors are rejected', () => {
   assert.equal(parseResponse('not json'), undefined)
   assert.equal(parseResponse('{}'), undefined)
   assert.equal(parseResponse('{"id":"x","success":false,"error":{"code":1,"message":"m"}}'), undefined)
+})
+
+test('legacy {"Error": "..."} frames surface their message (CommandHandler catch-all)', () => {
+  // Contract-critical (diagnosed live 2026-10-09 via get_object on a missing
+  // path): handler exceptions return {"Error": "Handler error: ..."} — no id,
+  // Pascal-case key, not the snake_case envelope. The CLI accepts this shape.
+  assert.equal(legacyErrorMessage('{"Error":"Handler error: Object not found at path: X"}'),
+    'Handler error: Object not found at path: X')
+  assert.equal(legacyErrorMessage('{"Error":"Unknown command: nope"}'), 'Unknown command: nope')
+  // Not this shape:
+  assert.equal(legacyErrorMessage('{"id":"x","success":true}'), undefined)
+  assert.equal(legacyErrorMessage('{"Error":""}'), undefined)
+  assert.equal(legacyErrorMessage('{"Error":42}'), undefined)
+  assert.equal(legacyErrorMessage('not json'), undefined)
 })
 
 test('request ids are unique', () => {

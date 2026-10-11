@@ -12,7 +12,8 @@
   },
   "files": [
     "lib",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "Docs/Embedded"
   ],
   "dsh": {
     "bundle": {
@@ -21,6 +22,7 @@
   },
   "scripts": {
     "build": "tsdown",
+    "prepack": "node -e \"require('fs').cpSync('../Docs/Embedded','Docs/Embedded',{recursive:true})\"",
     "test": "node tests/core/protocol.test.ts && node tests/core/envelope.test.ts && node tests/core/boundary.test.ts",
     "check": "tsc --noEmit"
   },
