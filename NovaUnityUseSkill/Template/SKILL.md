@@ -140,7 +140,7 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | When to read | What |
 |---|---|
 | Before writing ANY UCMD script | "Script Language Essentials" below (this file) |
-| Full language details / declaration forms / semicolon boundaries | [references/ScriptLanguage.md](references/ScriptLanguage.md) |
+| Full language details / declaration forms / semicolon boundaries | [references/script_ref/](references/script_ref/) — one file per section (basic/types/control/builtin/safety/addon), same source the script_ref tool serves |
 | UCMD vs C# behavioral differences | [references/CSharpCompatibility.md](references/CSharpCompatibility.md) |
 | Anything fails oddly (parse errors, null finds, stale screenshots, limits, asmdef CS0246) | [references/KnownGotchas.md](references/KnownGotchas.md) |
 | Numeric acceptance / evidence collection / verify-before-changing | [references/VerificationPatterns.md](references/VerificationPatterns.md) |

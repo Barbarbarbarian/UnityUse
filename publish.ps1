@@ -66,7 +66,6 @@ $OutputRoot = Join-Path $ScriptDir "Publish"
 $VersionDir = Join-Path $OutputRoot "NovaUnityUse_$Version"
 
 # Source file paths
-$ScriptLanguageFile = Join-Path $ScriptDir "Docs/ScriptLanguage.md"
 $CSharpCompatibilityFile = Join-Path $ScriptDir "Docs/CSharpCompatibility.md"
 $UserManualFile = Join-Path $ScriptDir "Docs/UserManual.md"
 $LicenseFile = Join-Path $ScriptDir "LICENSE"
@@ -208,7 +207,8 @@ foreach ($TargetPlatform in $Platforms) {
     Get-ChildItem -Path $PackageDir -Filter "*.tt" -Recurse | Remove-Item -Force
 
     # 4. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
-    Copy-Item -Path $ScriptLanguageFile -Destination (Join-Path $PlatformDir "ScriptLanguage.md") -Force
+    # ScriptLanguage 以目录形态分发（章节文件与 script_ref 工具同一份源）
+    Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/script_ref") -Destination (Join-Path $PlatformDir "ScriptLanguage") -Recurse -Force
     Copy-Item -Path $CSharpCompatibilityFile -Destination (Join-Path $PlatformDir "CSharpCompatibility.md") -Force
     Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force

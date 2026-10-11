@@ -19,7 +19,6 @@ $UnityUseDir = Join-Path $PlatformDir "unity-use"
 $BinDir = Join-Path $UnityUseDir "bin"
 $ReferenceDir = Join-Path $UnityUseDir "references"
 $CliProjectDir = Join-Path $RepoRoot "UnityUseCli"
-$ScriptLangDoc = Join-Path (Join-Path $RepoRoot "Docs") "ScriptLanguage.md"
 
 Write-Host "=== UnityUse Skill Publisher ===" -ForegroundColor Cyan
 Write-Host "Platform: $Platform" -ForegroundColor Gray
@@ -46,13 +45,11 @@ dotnet publish -c Release -r $Platform -o $BinDir
 # 4. 复制参考文档（SKILL.md 的文档地图引用全部六份，缺一会断链接）
 Write-Host "Step 4: Copying reference docs..." -ForegroundColor Yellow
 $ReferenceDocs = @(
-    "ScriptLanguage.md",
     "CSharpCompatibility.md",
     "KnownGotchas.md",
     "ToolsDetail.md",
     "VerificationPatterns.md",
-    "RuntimePlayer.md",
-    "UISLanguage.md"
+    "RuntimePlayer.md"
 )
 foreach ($doc in $ReferenceDocs) {
     $src = Join-Path (Join-Path $RepoRoot "Docs") $doc
@@ -64,6 +61,15 @@ foreach ($doc in $ReferenceDocs) {
     }
 }
 
+# 嵌入文档目录整树（工具章节 = 二进制内嵌内容的同一份源文件）
+foreach ($dir in @("uis_ref", "script_ref", "workflow")) {
+    $srcDir = Join-Path (Join-Path $RepoRoot "Docs/Embedded") $dir
+    if (Test-Path $srcDir) {
+        Copy-Item -Path $srcDir -Destination $ReferenceDir -Recurse -Force
+        Write-Host "  Copied $dir/ (section files)" -ForegroundColor Gray
+    }
+}
+
 # 5. 完成
 Write-Host "" -ForegroundColor Green
 Write-Host "=== Publish completed! ===" -ForegroundColor Green
@@ -72,4 +78,4 @@ Write-Host "" -ForegroundColor Green
 Write-Host "Contents:" -ForegroundColor White
 Write-Host "  - SKILL.md" -ForegroundColor Gray
 Write-Host "  - bin/UnityUse.exe (and dependencies)" -ForegroundColor Gray
-Write-Host "  - references/ (ScriptLanguage / CSharpCompatibility / KnownGotchas / ToolsDetail / VerificationPatterns / RuntimePlayer)" -ForegroundColor Gray
+Write-Host "  - references/ (CSharpCompatibility / KnownGotchas / ToolsDetail / VerificationPatterns / RuntimePlayer + script_ref/ uis_ref/ workflow/ section dirs)" -ForegroundColor Gray

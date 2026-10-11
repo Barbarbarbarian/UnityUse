@@ -43,13 +43,17 @@ Copy-Item -Path (Join-Path $RepoRoot "NovaUnityUseSkill/Template/SKILL.md") -Des
 
 # 3. Copy reference docs
 $ReferencesDir = Join-Path $OutputDir "references"
+# 清空重建：发布产物必须确定性（防止已下线的参考文件残留在包里）
+if (Test-Path $ReferencesDir) { Remove-Item -Recurse -Force $ReferencesDir }
 New-Item -ItemType Directory -Path $ReferencesDir -Force | Out-Null
-Copy-Item -Path (Join-Path $RepoRoot "Docs/ScriptLanguage.md") -Destination (Join-Path $ReferencesDir "ScriptLanguage.md") -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/CSharpCompatibility.md") -Destination (Join-Path $ReferencesDir "CSharpCompatibility.md") -Force
+# 嵌入文档目录整树拷贝（工具章节文件 = script_ref/uis_ref 的单一源；SKILL.md 文档地图指向它们）
+Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/uis_ref") -Destination $ReferencesDir -Recurse -Force
+Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/script_ref") -Destination $ReferencesDir -Recurse -Force
+Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/workflow") -Destination $ReferencesDir -Recurse -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/KnownGotchas.md") -Destination (Join-Path $ReferencesDir "KnownGotchas.md") -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/ToolsDetail.md") -Destination (Join-Path $ReferencesDir "ToolsDetail.md") -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/VerificationPatterns.md") -Destination (Join-Path $ReferencesDir "VerificationPatterns.md") -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/RuntimePlayer.md") -Destination (Join-Path $ReferencesDir "RuntimePlayer.md") -Force
-Copy-Item -Path (Join-Path $RepoRoot "Docs/UISLanguage.md") -Destination (Join-Path $ReferencesDir "UISLanguage.md") -Force
 
 Write-Host "UnityUseCli publish completed: $OutputDir" -ForegroundColor Green

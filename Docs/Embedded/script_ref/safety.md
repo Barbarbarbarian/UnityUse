@@ -8,7 +8,7 @@ UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
 - **不承诺**：黑名单无法穷尽 .NET/Mono/Unity 的 API 面，名单之外的未知危险成员**理论上可达**。名单随安全审计持续演进（2026-10 两轮审计各封掉一批逃逸向量），因此这里按类目声明、不做完备性承诺。发现逃逸向量欢迎报告。
 - **边界**：脚本以编辑器进程权限运行，**不要对不可信来源的 UCMD 脚本直接执行**；持有敏感凭据的环境请自行权衡。Release Player 构建更严（非公共成员读禁用、DebugUtils 编译期整类剔除）。
 
-另见 execute_script 层约束（[Tools 文档](Tools.md)）：`args` 键必须由脚本 `@param` 声明（防注入）；`script_path` 必须位于工程根内；`delete_on_success` 仅删工程内 `*.ucmd`。
+另见 execute_script 层约束（`Tools 文档`）：`args` 键必须由脚本 `@param` 声明（防注入）；`script_path` 必须位于工程根内；`delete_on_success` 仅删工程内 `*.ucmd`。
 
 ### 被拦截的类目（代表例，非完备清单）
 

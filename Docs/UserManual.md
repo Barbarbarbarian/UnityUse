@@ -499,7 +499,7 @@ go.transform.position = position;
 return go;
 ```
 
-更多 Addon 格式说明请参阅 [脚本语言参考 - Addon 格式](ScriptLanguage.md#addon-文件格式)。
+更多 Addon 格式说明请参阅 [脚本语言参考 - Addon 格式](Embedded/script_ref/addon.md)。
 
 ---
 
