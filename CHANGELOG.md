@@ -46,6 +46,19 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- object-creation-limit rejections now name the last 3 creations ("Last 3
+  created objects: …", oldest→newest) — the scene-side fingerprint of where the
+  creation flood stopped (same names = runaway loop tell). The ring covers
+  EVERY kind of creation the limit counts, not just GameObjects: components
+  added via AddComponent appear as "BoxCollider on Host (id=…)" and other
+  Object-derived `new` instances as "TypeName (new instance, id=…)" — a pure
+  component flood previously produced no last-created info at all, misleading
+  agents toward a nonexistent GameObject flood. The list is kept in a 3-slot
+  ring buffer independent of the 200-entry objects cap (beyond 200 the result
+  list drops later entries, so "last N" could not come from it). The two
+  AddComponent limit sites also upgrade from the bare "Object creation limit
+  exceeded" to the shared rich message (limit/count/two remedies), matching
+  EvaluateNewObject
 - get_object derived info no longer masquerades as fields (BREAKING for --json
   consumers of the old keys): `rotation_euler` is gone as a standalone property
   entry — the euler angles (LOCAL, Inspector semantics; world is one UCMD line

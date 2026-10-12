@@ -68,7 +68,10 @@ namespace UnityUse.ScriptExecutor
                     }
                     if (context.CheckObjectCreateLimit())
                     {
-                        throw new ScriptRuntimeException(line, column, "Object creation limit exceeded");
+                        // 共享限流文案（上限/计数/出路/最近创建对象）——此前这里是裸文案，
+                        // 与 EvaluateNewObject 的富文案不一致（2026-10-12 对齐）
+                        throw new ScriptRuntimeException(line, column,
+                            context.BuildObjectCreateLimitExceededMessage());
                     }
 #if UNITY_EDITOR
                     // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
@@ -80,6 +83,7 @@ namespace UnityUse.ScriptExecutor
                             throw new ScriptRuntimeException(line, column,
                                 $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
                         }
+                        context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
                         return addedComp;
                     }
 #endif
@@ -89,6 +93,7 @@ namespace UnityUse.ScriptExecutor
                         throw new ScriptRuntimeException(line, column,
                             $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
                     }
+                    context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
                     return result;
 
                 case "GetComponent":
@@ -211,7 +216,10 @@ namespace UnityUse.ScriptExecutor
                     }
                     if (context.CheckObjectCreateLimit())
                     {
-                        throw new ScriptRuntimeException(line, column, "Object creation limit exceeded");
+                        // 共享限流文案（上限/计数/出路/最近创建对象）——此前这里是裸文案，
+                        // 与 EvaluateNewObject 的富文案不一致（2026-10-12 对齐）
+                        throw new ScriptRuntimeException(line, column,
+                            context.BuildObjectCreateLimitExceededMessage());
                     }
 #if UNITY_EDITOR
                     // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
@@ -223,6 +231,7 @@ namespace UnityUse.ScriptExecutor
                             throw new ScriptRuntimeException(line, column,
                                 $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
                         }
+                        context.RecordCreatedComponent(resolvedType.Name, comp.gameObject.name, comp.gameObject.GetInstanceID());
                         return addedComp;
                     }
 #endif
@@ -232,6 +241,7 @@ namespace UnityUse.ScriptExecutor
                         throw new ScriptRuntimeException(line, column,
                             $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
                     }
+                    context.RecordCreatedComponent(resolvedType.Name, comp.gameObject.name, comp.gameObject.GetInstanceID());
                     return result;
 
                 case "GetComponents":

@@ -1406,14 +1406,10 @@ namespace UnityUse.ScriptExecutor
             if (limitedType != null && typeof(UnityEngine.Object).IsAssignableFrom(limitedType) &&
                 _context.CheckObjectCreateLimit())
             {
-                // 本工具的用户是"人类派活的 agent"：报错必须带上限值与当前计数，并给出两条出路——
-                // 请求人类调高 Control Panel 设置，或分批执行
+                // 本工具的用户是"人类派活的 agent"：共享文案带上限值/当前计数/两条出路/最近创建对象
+                //（BuildObjectCreateLimitExceededMessage，与 AddComponent 限流点同款）
                 throw new ScriptRuntimeException(newObj.Line, newObj.Column,
-                    $"UnityEngine.Object creation limit exceeded ({_context.ObjectCreateCount} creations, " +
-                    $"max {_context.MaxObjectCreateCount} per script — only GameObject/Component/asset objects " +
-                    "count; value-type temporaries like Vector3/Color are not limited). " +
-                    "To proceed: ask the user to raise the limit in Tools > NovaUnityUse > Control Panel (脚本执行限制), " +
-                    "or split the work into multiple smaller scripts / execute_script batches.");
+                    _context.BuildObjectCreateLimitExceededMessage());
             }
 
             var args = new object[newObj.Arguments.Count];
@@ -1511,6 +1507,12 @@ namespace UnityUse.ScriptExecutor
                             path = GetGameObjectPath(createdGo),
                             instance_id = createdGo.GetInstanceID()
                         });
+                    }
+                    else if (obj is UnityEngine.Object createdObj)
+                    {
+                        // 计入 512 上限的其它 Object 派生（SO/资产类等）——同样进"最近创建"缓冲，
+                        // 保持限流报错指纹与计数口径一致（2026-10-12）
+                        _context.RecordCreatedOther(createdObj.GetType().Name, createdObj.GetInstanceID());
                     }
 
                     instance = obj;

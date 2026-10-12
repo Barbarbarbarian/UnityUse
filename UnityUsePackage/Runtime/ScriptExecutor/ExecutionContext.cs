@@ -73,12 +73,78 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public void AddObject(ScriptObjectInfo info)
         {
+            RecordCreatedObject($"{info.name} ({info.path ?? "?"}, id={info.instance_id})");
+
             if (Result.objects.Count >= ScriptResultData.MaxObjectEntries)
             {
                 Result.objects_truncated++;
                 return;
             }
             Result.objects.Add(info);
+        }
+
+        /// <summary>
+        /// 记录 AddComponent 创建的组件（计入 512 上限，但不进 objects 列表——那是 GameObject 专用）。
+        /// 限流可能由组件洪水触发：环形缓冲若只收 GameObject，纯 AddComponent 洪水的报错会缺失
+        /// "最近创建"信息、误导 agent 去查不存在的 GameObject 洪水（2026-10-12）。
+        /// </summary>
+        public void RecordCreatedComponent(string componentTypeName, string targetName, int targetInstanceId)
+        {
+            RecordCreatedObject($"{componentTypeName} on {targetName} (id={targetInstanceId})");
+        }
+
+        /// <summary>
+        /// 记录其它计入上限的创建（new 非 GameObject 的 UnityEngine.Object 派生实例）。
+        /// </summary>
+        public void RecordCreatedOther(string typeName, int instanceId)
+        {
+            RecordCreatedObject($"{typeName} (new instance, id={instanceId})");
+        }
+
+        // 最近创建环形缓冲（独立于 objects 列表的 200 条上限——超限后列表不再收新条目，
+        // "最后 N 个"必须另行留底；限流报错用它指出创建洪水发生在哪。条目是描述字符串：
+        // 覆盖全部计入上限的创建物——GameObject/组件/其它 Object 派生，2026-10-12）
+        private readonly string?[] _lastCreated = new string?[3];
+        private int _lastCreatedIndex;
+
+        private void RecordCreatedObject(string description)
+        {
+            _lastCreated[_lastCreatedIndex] = description;
+            _lastCreatedIndex = (_lastCreatedIndex + 1) % _lastCreated.Length;
+        }
+
+        /// <summary>
+        /// 最近创建的（最多 3 个）对象描述，按创建时间序（旧→新）；无创建记录返回 null。
+        /// 限流报错携带它，agent 能看到创建洪水止于何处（同名/同组件类型重复即失控循环的指纹）。
+        /// </summary>
+        public string? DescribeLastCreatedObjects()
+        {
+            var parts = new List<string>();
+            for (var i = 0; i < _lastCreated.Length; i++)
+            {
+                var description = _lastCreated[(_lastCreatedIndex + i) % _lastCreated.Length];
+                if (description == null) continue;
+                parts.Add(description);
+            }
+            return parts.Count == 0
+                ? null
+                : $"Last {parts.Count} created objects: {string.Join("; ", parts)}";
+        }
+
+        /// <summary>
+        /// 对象创建限流报错文案（上限值 + 当前计数 + 两条出路 + 最近创建对象）。
+        /// 本工具的用户是"人类派活的 agent"：三个限流抛错点共用同一文案。
+        /// </summary>
+        public string BuildObjectCreateLimitExceededMessage()
+        {
+            var message =
+                $"UnityEngine.Object creation limit exceeded ({ObjectCreateCount} creations, " +
+                $"max {MaxObjectCreateCount} per script — only GameObject/Component/asset objects " +
+                "count; value-type temporaries like Vector3/Color are not limited). " +
+                "To proceed: ask the user to raise the limit in Tools > NovaUnityUse > Control Panel (脚本执行限制), " +
+                "or split the work into multiple smaller scripts / execute_script batches.";
+            var last = DescribeLastCreatedObjects();
+            return last != null ? message + " " + last : message;
         }
 
         /// <summary>

@@ -43,6 +43,14 @@ namespace UnityUse.Test.Editor
 			return payload + "}";
 		}
 
+		private static int CountOccurrences(string text, string substring)
+		{
+			var count = 0;
+			for (var i = text.IndexOf(substring); i >= 0; i = text.IndexOf(substring, i + substring.Length))
+				count++;
+			return count;
+		}
+
 		[Test]
 		public void ExecuteCode_SimpleLog_SucceedsAndEchoesAuditLine()
 		{
@@ -124,6 +132,54 @@ namespace UnityUse.Test.Editor
 			Assert.IsFalse(result.success);
 			StringAssert.Contains("Object creation limit exceeded", result.errors![0].message);
 			Assert.IsEmpty(result.data?.output ?? new List<string>(), "不应执行到 log");
+
+			// 2026-10-12：限流报错携带最近 3 个创建对象（洪水止点定位；objects 列表超 200 条
+			// 即丢弃后续条目，故由环形缓冲独立留底）。512 上限下 root + 0..510 号子物体全部落成，
+			// 最近三个 = XC_OBJLIMIT_508/509/510（旧→新）
+			var msg = result.errors[0].message;
+			StringAssert.Contains("Last 3 created objects", msg);
+			StringAssert.Contains("XC_OBJLIMIT_510", msg, "最新的创建对象名");
+			Assert.Less(msg.IndexOf("XC_OBJLIMIT_509"), msg.IndexOf("XC_OBJLIMIT_510"),
+				"最近创建按时间序排列（旧→新）");
+			StringAssert.DoesNotContain("XC_OBJLIMIT_ROOT", msg.Substring(msg.IndexOf("Last 3")),
+				"根对象名不在最近三个里（远早于限流点）——只留最后 3 个");
+		}
+
+		[Test]
+		public void ExecuteCode_ComponentCreateLimit_ReportsLastComponents()
+		{
+			// 2026-10-12：纯组件洪水触发限流——"最近创建"缓冲必须覆盖 AddComponent（组件也计数），
+			// 否则报错缺失洪水指纹、误导 agent 去找不存在的 GameObject 洪水。
+			// host(1) + 520 次 AddComponent：限流点前 511 个 BoxCollider 落成，最近三个全是组件
+			ExpectLog(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
+
+			ScriptCommands.ExecuteScriptResult result = null!;
+			try
+			{
+				result = ScriptCommands.ExecuteCode(ParamsJson(
+					"var host = new GameObject(\"XC_COMPFLOOD_HOST\");\n" +
+					"for (var i = 0; i < 520; i++) {\n" +
+					"    host.AddComponent<BoxCollider>();\n" +
+					"}\n" +
+					"log(\"should not reach\");"));
+			}
+			finally
+			{
+				foreach (var go in UnityEngine.Object.FindObjectsOfType<GameObject>())
+					if (go.name.StartsWith("XC_COMPFLOOD"))
+						UnityEngine.Object.DestroyImmediate(go);
+			}
+
+			Assert.IsFalse(result.success);
+			var msg = result.errors![0].message;
+			StringAssert.Contains("Object creation limit exceeded", msg);
+			StringAssert.Contains("Last 3 created objects", msg);
+			StringAssert.Contains("BoxCollider on XC_COMPFLOOD_HOST", msg,
+				"组件洪水指纹：组件类型 on 目标名（id 后缀）");
+			// 组件条目把最早创建的 host 顶出 3 槽窗口——最近三个应全为组件条目
+			var tail = msg.Substring(msg.IndexOf("Last 3"));
+			Assert.AreEqual(3, CountOccurrences(tail, "BoxCollider on XC_COMPFLOOD_HOST"),
+				"最近三个应全为组件条目：" + tail);
 		}
 
 		[Test]
