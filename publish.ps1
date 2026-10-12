@@ -208,7 +208,9 @@ foreach ($TargetPlatform in $Platforms) {
 
     # 4. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
     # ScriptLanguage 以目录形态分发（章节文件与 script_ref 工具同一份源）
-    Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/script_ref") -Destination (Join-Path $PlatformDir "ScriptLanguage") -Recurse -Force
+    # 注意：本脚本里仓库根是 $ScriptDir（$RepoRoot 是组件脚本 UnityUseCli/publish.ps1 的惯例名，
+    # 此前照抄导致 Join-Path 收到 null 直接中断发布，2026-10-12 修复）
+    Copy-Item -Path (Join-Path $ScriptDir "Docs/Embedded/script_ref") -Destination (Join-Path $PlatformDir "ScriptLanguage") -Recurse -Force
     Copy-Item -Path $CSharpCompatibilityFile -Destination (Join-Path $PlatformDir "CSharpCompatibility.md") -Force
     Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
