@@ -50,7 +50,10 @@ namespace UnityUse.Cli
                 new InputScriptCommand(),
                 new InputStatusCommand(),
                 new InputAbortCommand(),
-                new ProfileAnalyzeCommand()
+                new ProfileAnalyzeCommand(),
+                new WorkflowCommand(),
+                new ScriptRefCommand(),
+                new UisRefCommand()
             );
             shell.ProcessCommandLine(remaining.ToArray());
         }

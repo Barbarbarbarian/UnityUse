@@ -215,9 +215,9 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `run_input_script` / `get_input_status` / `abort_input` | UIS 输入脚本：执行 / 查状态 / 中止 | ✓ | ✓ |
 | `profile_analyze` | Profiler 最差帧归因分析（只读缓冲，Editor only） | ✓ | - |
 | `debug_start/step/continue/stop/set_breakpoints/get_state` | 脚本调试器（管道直发，非 MCP 工具） | ✓ | - |
-| `workflow` | 获取工作流程指南（MCP 专属，AI 自助） | ✓ | - |
-| `script_ref` | 获取 UCMD 脚本语言参考（MCP 专属，AI 自助） | ✓ | - |
-| `uis_ref` | 获取 UIS 输入脚本语言参考（MCP 专属，AI 自助） | ✓ | - |
+| `workflow` | 获取工作流程指南（AI 自助；CLI 同名命令） | ✓ | - |
+| `script_ref` | 获取 UCMD 脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
+| `uis_ref` | 获取 UIS 输入脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
 
 详见 [Tools.md](Tools.md)，脚本语法详见[脚本语言章节目录](Embedded/script_ref/)。
 

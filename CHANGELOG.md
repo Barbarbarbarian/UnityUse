@@ -478,6 +478,31 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
   `ExecutorUnicodeEscapeTests` (15 string/interp + 4 char + dual-executor consistency);
   headless 960/0/8; live-editor e2e verified in BioMed (45°/H⁺/≈/😀/lone surrogate)
 
+### Added
+
+**Embedded-docs pipeline: external .md as single source, compiled into binaries — and CLI gains workflow / script_ref / uis_ref**
+
+- Docs/Embedded/{uis_ref,script_ref,workflow}/*.md are the single source for all
+  three doc tools' content: compiled into UnityUseCore via EmbeddedResource,
+  served by the MCP tools (DocsTools.cs shrank from ~55KB of ""-escaped verbatim
+  strings to thin DocCatalog readers), and shipped whole in skill packages
+  (references/script_ref/ etc. — same files, same bytes)
+- script_ref sections now carry the FULL ScriptLanguage.md chapters (the old
+  per-section compressed rewrites are retired — single source means one edit
+  lands in tool + skill refs + repo docs simultaneously); ScriptLanguage.md and
+  UISLanguage.md are zero-content pointer pages now
+- anti-drift gate: `dotnet run tools/EmbeddedDocsCatalogTests.cs` asserts the
+  served content == disk files, both directions; overview files are
+  machine-generated (tools/gen-docs-overview.py), human polish deferred
+- single-file bundle caveat solved: GetManifestResourceNames returns empty under
+  PublishSingleFile (live-diagnosed), so DocCatalog uses a deterministic KnownKeys
+  list with per-key LogicalName resources + disk fallback
+- CLI: new `workflow` / `script_ref [section]` / `uis_ref [section]` commands —
+  the bare CLI binary (outside a skill package) is now self-documenting, offline;
+  same embedded content as the MCP tools
+- refs/ distribution is directory-form in all three publish scripts; publisher
+  wipes references/ first (deterministic output)
+
 ### Fixed
 
 - dsh-plugin now accepts the legacy `{"Error": "..."}` failure frame (the server's

@@ -1,6 +1,4 @@
-# UnityUse MCP 工作流程指南
-
-## 工具分级
+# UnityUse 工作流程指南
 
 ## 快速开始
 

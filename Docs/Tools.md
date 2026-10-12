@@ -1579,7 +1579,7 @@ return newGo;
 
 ### workflow
 
-获取 UnityUse MCP 的工作流程指南。当 AI Agent 不知道如何开始使用这个 MCP 时，调用此工具获取详细的使用流程说明。
+获取 UnityUse 的工作流程指南。当 AI Agent 不知道如何开始使用 NovaUnityUse 时，调用此命令获取详细的使用流程说明（CLI 命令与 MCP 工具同源同内容，内容内嵌、离线可用）。
 
 #### 参数
 
@@ -1640,7 +1640,7 @@ script_ref(section: "proputils")
 
 ### uis_ref
 
-获取 UIS 输入脚本语言参考（MCP 专属）。**首次编写输入脚本前调用**——UIS 是刻意保持微小的语言，无参数返回的完整速览即全部语法。
+获取 UIS 输入脚本语言参考（CLI：`uis_ref`）。**首次编写输入脚本前调用**——UIS 是刻意保持微小的语言，无参数返回的完整速览即全部语法。
 
 #### 参数
 

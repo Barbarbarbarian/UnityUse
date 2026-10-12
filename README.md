@@ -1,11 +1,11 @@
 # NovaUnityUse
 
-让 AI Agent 通过脚本驱动 Unity，也提供实用的编辑器增强功能。支持 Agent Skill、CLI、MCP 三种接入方式；本地 Editor（Named Pipe）与打包后的 Runtime Player（TCP + UDP 信标）均可连接。
+NovaUnityUse 让你的 AI Agent 真正动手操控 Unity：在编辑器和打包后的 Player 里完成场景搭建、批量配置、UI 自动化、测试与验证——用两套为此专造的脚本语言（贴近 C# 的 UCMD + 极简的 UIS），避免简单粗暴地把 Unity API 打包成一大堆工具造成词元用量高且需要大量低效的工具调用往返。用你最熟悉、最顺手的 Harness 工具，如 Claude Code、DeepSeek Harness 等，任选其一接入形式：装成 Agent Skill（CLI + 参考文档一键配齐）、直接裸用 CLI、注册 MCP Server——DeepSeek Harness 用户另有原生插件。
 
 <p align="center">
   <img src="Docs/Img/ATP_synthase_Demo.gif" width="720" alt="ATP 合酶工作原理演示 GIF"/>
   <br>
-  <em>AI Agent 用 NovaUnityUse 从空项目（仅 UI 素材）全自动搭建的 ATP 合酶工作原理演示——157 个场景物体、12 个脚本类、130 个 public 字段槽位由脚本批量设置、接线；472 次 UnityUse 命令调用，全程 agent 自动执行，作者仅在验收时提出反馈。</em>
+  <em>AI Agent 用 NovaUnityUse 从空项目（仅包含 UI 贴图资源素材、无场景、无脚本、无美术资产）全自动搭建的 ATP 合酶工作原理演示——157 个场景物体、12 个脚本类、130 个 public 字段槽位由脚本批量设置、接线；472 次 UnityUse 命令调用，全程 agent 自动执行，作者仅在验收时提出反馈。</em>
 </p>
 
 ## 为什么选择 NovaUnityUse
@@ -17,11 +17,11 @@
 | **上下文精简** | 工具只做需要专门后端或结构化返回的高频操作，任意 Unity API 操作的长尾交给脚本——不为每个 API 包装工具，为 LLM 留出注意力空间理解你的项目 |
 | **场景操作脚本（UCMD）** | 自研 **UCMD** 脚本语言：为 AI Agent 的生成和使用特别优化的、语法高度兼容 Unity C# 的解释型命令式语言。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示；解释执行，改脚本即跑，无编译与域重载等待。自带相关帮助文档，Agent 可随时查阅 |
 | **输入模拟脚本（UIS）** | 支持使用自研脚本 **Unity Input Scrip (UIS)** 来模拟按键/点击/拖拽/长按等帧级时序操作 |
-| **批量高效** | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可复用、可调试、可参数化、可插件化（Addon） |
+| **批量高效** | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可调试、可参数化、可复用、可插件化（Addon） |
 | **双平台支持** | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动 |
-| **跨域重载持续工作** | 无状态短连接让域重载只是常态事件——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预） |
+| **跨域重载持续工作** | 无状态短连接无惧域重载黑障——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预） |
 | **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用 |
-| **多种接入方式** | Agent Skill、CLI、MCP——皆为标准接入协议，任选其一。适用于各种 Harness 产品，避免被供应商锁定 |
+| **多种接入方式** | Agent Skill、CLI、MCP、DeepSeek 插件（DSH）——任选其一。适用于各种 Harness 产品，避免被供应商锁定 |
 | **支持多会话、多编辑器** | 连接无状态、用完即断，多个会话与多个编辑器实例可并行工作、互不占用；支持"参照 A 项目的场景配置 B 项目"这类需要同时开多个编辑器的用法 |
 | **编辑器全程后台运行** | 经 Control Panel"允许后台运行"或脚本开启后，编辑器失焦不再节流/暂停，Agent 在后台执行长任务时你可以继续用电脑干别的 |
 | **编辑器增强** | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本——不接 AI 也有价值 |
@@ -58,6 +58,7 @@
 ### 不做的事情
 NovaUnityUse 专注于接入已有的 Harness 产品，让 AI Agent 能够顺利使用 Unity。我们认为以下的能力更适合由 Harness 本身或其他接入 Harness 产品的工具提供：
 
+- 完整 Harness 产品。不会做成「用于操控 Unity 的 OpenClaw / Claude Code」，而是让用户以自己最常用的 Harness 接入 NovaUnityUse——无需迁移数据、无需大改工作习惯，选择 Harness 的自由也完整保留。
 - 资产生成管线，如超越 Unity API 能力之外的三维模型、贴图生成能力
 - 由其他 Harness 产品通常集成的工具，如文件编辑工具、文件系统管理工具等
 
@@ -91,9 +92,9 @@ NovaUnityUse 专注于接入已有的 Harness 产品，让 AI Agent 能够顺利
 
 > 只想本地调试、不走发布：`dotnet build` 即可，CLI 用 `cd UnityUseCli && dotnet run -- <命令>` 验证。
 
-### 第 3 步：接入 Harness（三选一）
+### 第 3 步：接入 Harness
 
-三种接入均为**无状态连接**：每次调用自动建立连接、执行完毕断开，Unity 编译代码不影响下次调用。
+各接入方式均为**无状态连接**：每次调用自动建立连接、执行完毕断开，Unity 编译代码不影响下次调用。
 
 **Agent Skill（推荐）**——无需配置常驻进程：把 `unity_use_cli_skill/` 目录配置到 AI Agent 的 skills 目录，Agent 自动识别并使用其中的 UnityUse CLI 控制 Unity。
 
@@ -112,6 +113,8 @@ NovaUnityUse 专注于接入已有的 Harness 产品，让 AI Agent 能够顺利
 MCP 版自带 `workflow` / `script_ref` / `uis_ref` 三个自助文档工具，Agent 无需额外 Skill 即可自学用法。
 
 **CLI**——适合脚本/CI 驱动：`unity_use_cli_skill/bin/UnityUse.exe`，开发期亦可 `dotnet run`。命令与 MCP 工具同名同参，见[核心工具](#核心工具)。
+
+**DeepSeek 插件（DSH）**——DeepSeek Harness 用户的原生接入：把 `dsh-plugin/` 配置进 Harness，同一套核心工具以宿主原生工具面暴露（无需 schema 发现），另含全套脚本调试工具。
 
 > **验收**：Unity 菜单 **Tools > NovaUnityUse > Control Panel** 确认服务显示运行中，然后给 AI 一句指令："看看打开的 Unity 场景里有哪些物体"。
 
@@ -162,7 +165,7 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `abort_input` | ✓ | ✓ | 中止输入脚本并释放按住的输入（CLI：`input_abort`） |
 | `profile_analyze` | ✓ | - | Profiler 帧分析（Editor only；CLI：`profile`） |
 | `debug_start` / `step` / `continue` / `stop` / `set_breakpoints` / `get_state` | 仅 DSH | - | UCMD 脚本单步调试全家桶——DSH 是唯一将其暴露为一等工具面的宿主（Editor only） |
-| `workflow` / `script_ref` / `uis_ref` | MCP / DSH | - | 自助文档工具（CLI 接入以 references/ 目录的文件形式获得同等内容） |
+| `workflow` / `script_ref` / `uis_ref` | ✓ | - | 自助文档工具（内容内嵌于二进制，离线可用；CLI 接入另以 references/ 目录获得同源文件） |
 
 > CLI 另有 `execute_stdin`（管道喂脚本）为 CLI 专属便利。
 
