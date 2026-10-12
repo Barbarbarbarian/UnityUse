@@ -20,11 +20,8 @@ builder.Logging.AddConsole(consoleLogOptions =>
 // 参见 StatelessToolBase
 
 // 配置 MCP Server。
-// 不用 WithToolsFromAssembly 而是自发现 + 过滤：debug 档工具（click_ui / fill_input_field）
-// 默认不注册，压缩 agent 的工具列表上下文。UNITYUSE_MCP_DEBUG 环境变量按需启用：
-//   =1 / true / all      → debug 工具全开
-//   =逗号名单            → 按名开（如 UNITYUSE_MCP_DEBUG=click_ui,capture_screenshot）
-//   未设置               → 仅默认集
+// 与 CLI/DSH 插件保持同一套工具面：全部工具注册，不做 debug 档分层
+// （分层曾使 MCP 与其他宿主的工具面不一致；实测工作流中 UI 交互工具是必需项）。
 builder.Services
     .AddMcpServer()
     .WithStdioServerTransport()
@@ -50,14 +47,5 @@ static List<McpServerTool> DiscoverTools()
         }
     }
 
-    var defaultOff = new HashSet<string>(StringComparer.Ordinal) { "click_ui", "fill_input_field" };
-    var debugEnv = Environment.GetEnvironmentVariable("UNITYUSE_MCP_DEBUG")?.Trim();
-    var enableAll = debugEnv is "1" or "true" or "all";
-    var optIn = new HashSet<string>(
-        (debugEnv ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries),
-        StringComparer.Ordinal);
-
-    return tools
-        .Where(t => enableAll || !defaultOff.Contains(t.ProtocolTool.Name) || optIn.Contains(t.ProtocolTool.Name))
-        .ToList();
+    return tools;
 }

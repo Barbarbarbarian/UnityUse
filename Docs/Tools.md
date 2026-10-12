@@ -55,16 +55,6 @@
 
 ## 工具分级与注解
 
-### 工具分级（debug 档默认关闭）
-
-为压缩 agent 的工具列表上下文，`click_ui` 与 `fill_input_field` 默认**不注册**；其余 21 个工具始终可用。需要 UI 交互调试时，在 MCP server 配置里设环境变量后重启会话：
-
-| 环境变量 | 效果 |
-|---|---|
-| 不设置 | 仅默认集（21 个工具） |
-| `UNITYUSE_MCP_DEBUG=1`（或 `true`/`all`） | 全部 23 个工具 |
-| `UNITYUSE_MCP_DEBUG=click_ui,fill_input_field` | 按名启用 |
-
 ### 工具注解
 
 所有工具通过 MCP 注解标注行为特征，供宿主自动放行/展示：读类工具（scan/层级查询/get_logs/script_ref 等）标注 `readOnlyHint=true, idempotentHint=true`，写类工具（execute_script/play_mode/click_ui 等）标注 `destructiveHint=true`。工具另有 `title` 供宿主 UI 展示。

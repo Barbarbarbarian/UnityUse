@@ -24,7 +24,7 @@ public class ScriptTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Execute UCMD Script", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = true),
-     Description(@"执行高度兼容 C# 语法的脚本操作 Unity 场景。
+     Description(@"执行高度兼容 C# 语法的脚本操作 Unity 场景。1-3 行的一次性探针/验证优先用 execute_code（内联、无文件往返）；失败的内联代码会转储到 Temp/last_error_code.ucmd，修正后用本工具按路径重跑。
 
 脚本路径支持:
 - 相对于项目根目录: Scripts/test.ucmd（推荐）

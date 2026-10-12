@@ -19,7 +19,7 @@
 | **输入模拟脚本（UIS）** | 支持使用自研脚本 **Unity Input Scrip (UIS)** 来模拟按键/点击/拖拽/长按等帧级时序操作 |
 | **批量高效** | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可复用、可调试、可参数化、可插件化（Addon） |
 | **双平台支持** | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动 |
-| **跨域重载持续工作** | 无状态短连接让域重载只是常态事件——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与竞品横向对比实测：整个评测周期零人工干预） |
+| **跨域重载持续工作** | 无状态短连接让域重载只是常态事件——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预） |
 | **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用 |
 | **多种接入方式** | Agent Skill、CLI、MCP——皆为标准接入协议，任选其一。适用于各种 Harness 产品，避免被供应商锁定 |
 | **支持多会话、多编辑器** | 连接无状态、用完即断，多个会话与多个编辑器实例可并行工作、互不占用；支持"参照 A 项目的场景配置 B 项目"这类需要同时开多个编辑器的用法 |
@@ -43,6 +43,17 @@
 
 多数特性都能追溯到一次真实任务或事故，完整沿革见 [CHANGELOG.md](CHANGELOG.md)；实现细节见 [Docs/Highlights.md](Docs/Highlights.md)。
 
+### 比起其他的 Unity 操控 MCP 怎么样？
+
+设计理念不同：NovaUnityUse 把**脚本执行当作一等公民**——工具只做脚本做不好或做不到的事（截图、点击、测试、性能分析）；大多数同类 Unity MCP 则把脚本/批量调用当作工具集不够用时的兜底。
+
+我们做了一次内部横向测评验证这个理念：8 项标准化施工任务（场景图复刻、类型化字段、材质资产、Prefab 引用接线、uGUI 面板、Play 态确定性、测试运行、500 对象批量构建），零上下文 agent 按 manifest 施工、外部脚本逐项断言验收。结果是各方案全部满分——**施工质量不因工具面而异，差距在成本**：
+
+- **调用次数**：同样的 8 项任务，NovaUnityUse（MCP 链）68 次；三家同类方案分别为 166 / 258 / 289 次（2.4×–4.3×）
+- **词元消耗**：按 API 标价折算的参考成本 ¥1.75，同类方案 ¥2.93–3.20
+- **跨域重载**：三家同类方案中一家存在硬缺陷——脚本编译触发的域重载后连接 3/3 必死、必须重启编辑器（其测试任务首试即死于此）；NovaUnityUse 全程 68 次调用零中断
+
+同类方案的数据反过来印证了理念：某方案在 500 对象任务上，结构化路径需约 1037 次调用，最终靠它自己的脚本执行兜底降到 3 次。脚本执行确实是正解——我们只是从一开始就把它放在一等公民的位置上。
 
 ### 不做的事情
 NovaUnityUse 专注于接入已有的 Harness 产品，让 AI Agent 能够顺利使用 Unity。我们认为以下的能力更适合由 Harness 本身或其他接入 Harness 产品的工具提供：
@@ -126,33 +137,34 @@ MCP 版自带 `workflow` / `script_ref` / `uis_ref` 三个自助文档工具，A
 
 ## 核心工具
 
-| 工具 | CLI | MCP | Runtime | 说明 |
-|------|:---:|:---:|:-------:|------|
-| `scan` | ✓ | ✓ | ✓ | 扫描可用的 Unity 实例（本地管道 + UDP 信标） |
-| `pair` | ✓ | ✓ | ✓ | 配对 Unity 实例（自动识别 NamedPipe / TCP） |
-| `list_hierarchy` | ✓ | ✓ | ✓ | 列举场景层级 |
-| `get_object` | ✓ | ✓ | ✓ | 获取 GameObject 详细属性 |
-| `find_objects` | ✓ | ✓ | ✓ | 搜索场景物体（名称/组件类型） |
-| `find_references` | ✓ | ✓ | - | 查找引用了指定物体的所有场景物体（Editor only） |
-| `execute_script` | ✓ | ✓ | ✓ | **执行脚本（核心）** |
-| `list_addons` | ✓ | ✓ | - | 列出可用的 Addon 脚本 |
-| `get_logs` | ✓ | ✓ | ✓ | 获取 Unity Console 日志（Runtime 环形缓冲区） |
-| `capture_screenshot` | ✓ | ✓ | ✓ | 截取 Game 视图（Runtime 使用 ScreenCapture） |
-| `refresh_assets` | ✓ | ✓ | - | 强制刷新资产数据库，触发脚本编译（Editor only） |
-| `scan_test` | ✓ | ✓ | - | 扫描 NUnit 测试（异步 stub + marker log 轮询，Editor only） |
-| `run_tests` | ✓ | ✓ | - | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） |
-| `play_mode` | ✓ | ✓ | - | 进入/退出 Play 模式（Editor only；`--wait` 轮询确认切换完成） |
-| `click_ui` | ✓ | ✓ | ✓ | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发） |
-| `fill_input_field` | ✓ | ✓ | ✓ | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`） |
-| `run_input_script` | ✓ | ✓ | ✓ | 执行 UIS 输入脚本（CLI：`input_script`） |
-| `get_input_status` | ✓ | ✓ | ✓ | 查询输入脚本状态（CLI：`input_status`） |
-| `abort_input` | ✓ | ✓ | ✓ | 中止输入脚本并释放按住的输入（CLI：`input_abort`） |
-| `profile_analyze` | ✓ | ✓ | - | Profiler 帧分析（Editor only；CLI：`profile`） |
-| `workflow` | - | ✓ | - | 获取工作流程指南（AI 自助） |
-| `script_ref` | - | ✓ | - | 获取脚本语言参考（AI 自助） |
-| `uis_ref` | - | ✓ | - | 获取 UIS 输入脚本语言参考（AI 自助） |
+CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**——"可用性"列的少数例外即全部宿主差异；Runtime 列 = 目标为打包后 Player 时的可用性。
 
-> **MCP debug 档**：`click_ui` 与 `fill_input_field` 在 MCP 端默认不注册（压缩 agent 的工具列表上下文），需要时设环境变量 `UNITYUSE_MCP_DEBUG=1`（全部）或 `UNITYUSE_MCP_DEBUG=click_ui,fill_input_field`（按名）后重启会话。CLI / Runtime 管道不受影响，两命令始终可用。
+| 工具 | 可用性 | Runtime | 说明 |
+|------|------|:-------:|------|
+| `scan` / `pair` | ✓（DSH 由宿主管理连接） | ✓ | 扫描并配对 Unity 实例（本地管道 + UDP 信标，自动识别 NamedPipe / TCP） |
+| `list_hierarchy` | ✓ | ✓ | 列举场景层级 |
+| `get_object` | ✓ | ✓ | 获取 GameObject 详细属性 |
+| `find_objects` | ✓ | ✓ | 搜索场景物体（名称/组件类型） |
+| `find_references` | ✓ | - | 查找引用了指定物体的所有场景物体（Editor only） |
+| `execute_script` | ✓ | ✓ | **执行脚本（核心）** |
+| `execute_code` | ✓ | ✓ | 内联执行 UCMD 代码（1-3 行探针；失败转储 Temp/last_error_code.ucmd） |
+| `list_addons` | ✓ | - | 列出可用的 Addon 脚本 |
+| `get_logs` | ✓ | ✓ | 获取 Unity Console 日志（Runtime 环形缓冲区） |
+| `capture_screenshot` | ✓ | ✓ | 截取 Game 视图（Runtime 使用 ScreenCapture） |
+| `refresh_assets` | ✓ | - | 强制刷新资产数据库，触发脚本编译（Editor only） |
+| `scan_test` | ✓ | - | 扫描 NUnit 测试（异步 stub + marker log 轮询，Editor only） |
+| `run_tests` | ✓ | - | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） |
+| `play_mode` | ✓ | - | 进入/退出 Play 模式（Editor only；`--wait` 轮询确认切换完成） |
+| `click_ui` | ✓ | ✓ | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发） |
+| `fill_input_field` | ✓ | ✓ | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`） |
+| `run_input_script` | ✓ | ✓ | 执行 UIS 输入脚本（CLI：`input_script`） |
+| `get_input_status` | ✓ | ✓ | 查询输入脚本状态（CLI：`input_status`） |
+| `abort_input` | ✓ | ✓ | 中止输入脚本并释放按住的输入（CLI：`input_abort`） |
+| `profile_analyze` | ✓ | - | Profiler 帧分析（Editor only；CLI：`profile`） |
+| `debug_start` / `step` / `continue` / `stop` / `set_breakpoints` / `get_state` | 仅 DSH | - | UCMD 脚本单步调试全家桶——DSH 是唯一将其暴露为一等工具面的宿主（Editor only） |
+| `workflow` / `script_ref` / `uis_ref` | MCP / DSH | - | 自助文档工具（CLI 接入以 references/ 目录的文件形式获得同等内容） |
+
+> CLI 另有 `execute_stdin`（管道喂脚本）为 CLI 专属便利。
 
 完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)，脚本语法请参阅 [Docs/Embedded/script_ref/](Docs/Embedded/script_ref/)（按章节一文件）。
 

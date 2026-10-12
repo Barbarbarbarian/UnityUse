@@ -475,6 +475,20 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 - dsh-plugin get_logs level enum fixed to the wire values all/error/warning/log
   (the previous `info` value silently matched nothing)
 
+**MCP tool surface consistent across hosts — click_ui / fill_input_field default-on, UNITYUSE_MCP_DEBUG tiering removed**
+
+- the MCP debug tier (click_ui / fill_input_field default-off, env opt-in) made the
+  MCP tool surface differ from CLI and the DSH plugin, which always expose both; live
+  workflows treat UI interaction tools as essentials, not debug extras. All 24 tools
+  now register unconditionally — count and names identical across CLI / MCP / DSH
+  (host edges remain: DSH adds ping + the debug_* suite and manages its own
+  connection; CLI adds execute_stdin)
+- UNITYUSE_MCP_DEBUG removed from code, README, Tools.md and the workflow guide —
+  with the embedded-docs pipeline the doc sweep is one file edit (workflow/overview.md)
+- execute_script's description now points 1-3 line probes at execute_code (and notes
+  the Temp/last_error_code.ucmd → execute_script re-run loop), closing the "which of
+  the two" hesitation at the description level
+
 **input_script docs drift — agents paid a detour for a command name that does not exist**
 
 - skill/reference docs told agents to run `run_input_script` — that is the

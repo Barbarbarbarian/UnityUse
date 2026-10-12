@@ -2,8 +2,6 @@
 
 ## 工具分级
 
-debug 档工具（click_ui、fill_input_field）默认未注册；需要 UI 交互调试时，让用户在 MCP server 配置里设环境变量 UNITYUSE_MCP_DEBUG=1（全开）或 UNITYUSE_MCP_DEBUG=click_ui,fill_input_field（按名开），重启会话生效。
-
 ## 快速开始
 
 ### 1. 扫描可用连接（可选）
