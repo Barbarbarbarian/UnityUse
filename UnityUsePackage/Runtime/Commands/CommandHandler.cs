@@ -48,9 +48,11 @@ namespace UnityUse.Runtime.Commands
 
         public string Handle(string jsonRequest)
         {
+            // 提升到 try 外：兜底信封需要请求 id 供客户端关联（解析失败时仍为 null）
+            Request? request = null;
             try
             {
-                var request = JsonConvert.DeserializeObject<Request>(jsonRequest);
+                request = JsonConvert.DeserializeObject<Request>(jsonRequest);
                 if (request == null)
                 {
                     return JsonConvert.SerializeObject(new ErrorResponse { Error = "Invalid request format" }, JsonSettings);
@@ -90,7 +92,30 @@ namespace UnityUse.Runtime.Commands
             }
             catch (Exception ex)
             {
-                return JsonConvert.SerializeObject(new ErrorResponse { Error = $"Handler error: {ex.Message}" }, JsonSettings);
+                // D1 兜底信封（2026-10-12 基准 T5：失败脚本响应序列化异常曾以进程级崩溃收场）。
+                // 旧文案 "Handler error: ..." 有两个问题：丢掉请求 id（客户端无法关联）、丢掉
+                // "命令可能已执行"的事实——agent 会误判为未执行而重跑。命令的真实错误/输出
+                // 都会落 Unity 控制台，get_logs 可取回，指过去。
+                try
+                {
+                    return JsonConvert.SerializeObject(new Dictionary<string, object?>
+                    {
+                        ["id"] = request?.id,
+                        ["success"] = false,
+                        ["error"] = new
+                        {
+                            message = $"response failed to serialize: {ex.Message}",
+                            type = "protocol"
+                        },
+                        ["note"] = "the command may have partially or fully executed; its errors and output " +
+                                   "are in the Unity console — recover them with get_logs instead of re-running"
+                    }, JsonSettings);
+                }
+                catch
+                {
+                    // 连兜底信封都序列化失败（writer/状态已坏）：返回最小硬编码信封，进程绝不因响应路径而死
+                    return "{\"id\":null,\"success\":false,\"error\":{\"message\":\"response failed to serialize\",\"type\":\"protocol\"}}";
+                }
             }
         }
 

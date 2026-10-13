@@ -401,6 +401,63 @@ it became a derived field), not official release dates.
   pass, 600 GameObjects trip the limit with the new message, hint_* probes
   unchanged
 
+**D1 hardening: response serialization can never kill the editor (benchmark T5 crash site)**
+
+- 2026-10-12 benchmark T5: a failed script whose response carried a TMP
+  object crashed the whole editor at UnityUseCmdHandler.Handle →
+  JsonConvert.SerializeObject. Controlled reproduction on current HEAD
+  across three object states (live TMP component / destroyed TMP / Shader
+  asset) did NOT crash — the trigger was evidently eliminated by ea2c04e —
+  but the protection was accidental, not explicit. This change makes it
+  structural (defense in depth):
+- UnityObjectConverter (runs on the pipe/TCP background thread, OFF the main
+  thread): destroyed/fake-null objects now serialize as a minimal
+  "{_type, instance_id, name:'(destroyed)'}" stub without touching any
+  native member; every object is wrapped in try/catch degrading to a stub
+  (no exception may escape the converter); the AssetDatabase branch (a
+  main-thread-only API called off-thread — a documented crash hazard) is
+  wrapped so a missing asset_path is omitted silently. Real bug found by the
+  tests: the converter's entry `unityObj == null` (Unity's overloaded ==)
+  was routing destroyed objects to WriteNull, bypassing the stub — now a
+  reference check (`is null`)
+- UnityUseCmdHandler.Handle fallback envelope: a serialization failure used
+  to return a bare "Handler error: ..." that dropped the request id and the
+  fact the command may have executed (agents would misread it as not-run and
+  retry). Now: {id preserved, success:false, error{type:"protocol",
+  message}, note: outcome recoverable via get_logs}. If even that envelope
+  fails to serialize, a hardcoded minimal JSON keeps the process alive
+- tests: ResponseSerializationHardeningTests (6) — live/destroyed/asset
+  descriptors, failed-payload-carries-component, fallback envelope id+note,
+  normal-path unchanged; headless 1043/0/9. Benchmark-editor e2e post-fix:
+  all three variants return proper descriptors (destroyed shows the stub;
+  Shader keeps asset_path), editor survives, scene cleaned
+
+**D4 closed as guidance (probe-narrowed): member not-found errors now carry case-insensitive suggestions**
+
+- probes on the benchmark editor rejected both hypothesized root causes:
+  PropUtils with the exact inherited serialized name (m_TargetGraphic on
+  Button/Selectable) and the member binder with the correct C# property
+  (btn.targetGraphic) BOTH already worked — inheritance visibility and name
+  mapping had no gap. The benchmark pain was agents using wrong names
+  (target / m_Target) getting correct but guidance-free rejections, then
+  bypassing via raw SerializedObject
+- member binder (read + write paths): "Member 'X' not found on type 'Y'"
+  now appends "Did you mean: '...'?" — case-insensitive exact then
+  case-insensitive prefix match (query ≥2 chars), candidates from public
+  instance properties/fields (reflection instance members include base
+  classes natively — no chain walking), capped at 5, suggestion-only (no
+  auto-apply: a case-insensitive query can hit both a property and an
+  m_-field whose write channels differ)
+- PropUtils did-you-mean repair: the 2026-09 diagnostic stripped the m_/_
+  prefix from CANDIDATES but not from the QUERY — m_Target never matched
+  m_TargetGraphic (neither contains the other) and the probe showed zero
+  hints; the query is now stripped the same way
+- benchmark e2e: `btn.target = v` → "Did you mean: 'targetGraphic'?";
+  `PropUtils.SetProperty(btn, "m_Target", v)` → "did you mean
+  'm_TargetGraphic'?"; tests: MemberNotFoundSuggestionTests (7, incl. both
+  regression locks for the already-working channels and the no-similar
+  plain-message case); headless 1050/0/9
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a
