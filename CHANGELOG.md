@@ -493,6 +493,33 @@ it became a derived field), not official release dates.
   guidance; the prescribed SaveScene recovery path saves and reads back
   Assets/D9_recovered.unity
 
+**Defect tail cleanup: D12 literal masking, D8① Directory note, D6A/D11 closed as already-fixed/not-reproduced**
+
+- D12: llm_hints scanned raw source — string VALUES containing "=>",
+  ".First(", ".SetValue(" or access-modifier examples in comments
+  false-positive'd ARROW_FUNCTION / LINQ_MISSING_USING / REFLECTION_USAGE /
+  CSHARP_FUNCTION_DEF. LlmHintChecker.Check now masks string/interpolated/
+  char literals and line/block comments before pattern matching (escape
+  handling mirrors the lexer; interpolated strings mask whole including
+  holes — a real lambda in a hole gets its own parse diagnostics). The
+  "using System.Linq" check stays on the original text. Real code shapes
+  still trigger. benchmark e2e: "map x => x + 1" as a string value runs
+  with zero hints
+- D8①: the short-name-ambiguity IO note hard-coded the File example for
+  Directory/Path ambiguities (copy-paste leftover) — the example now follows
+  the first IO candidate (Directory.Exists / Path.Combine / File.ReadAllText).
+  benchmark e2e: Directory ambiguity shows "e.g.
+  System.IO.Directory.Exists(path)"
+- D6A closed as already-fixed: run_tests --help no longer lists --test-mode
+  (verified at HEAD AND in the published binary; scan_test's --test-mode is
+  a real registered flag — the drift was repaired by the CLI batch)
+- D11 closed as not-reproduced: Temp/ scripts + @param injection verified on
+  the benchmark editor for both the explicit-args and default-value paths;
+  single unverified report (nova-DSH T8) — likely @param placement (metadata
+  must sit in the leading comment block; ParseParamMetadata stops at the
+  first code line) or DSH-layer param naming. Reopen if it recurs with a
+  repro
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a

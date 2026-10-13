@@ -666,8 +666,15 @@ namespace UnityUse.ScriptExecutor
                     .ToList();
                 if (ioCandidates.Count > 0)
                 {
+                    // 示例随首个候选走（D8①：Directory/Path 歧义此前硬编码 File 示例，复制粘贴残留）
+                    var example = ioCandidates[0] switch
+                    {
+                        "System.IO.Directory" => "System.IO.Directory.Exists(path)",
+                        "System.IO.Path" => "System.IO.Path.Combine(dir, name)",
+                        _ => "System.IO.File.ReadAllText(path)"
+                    };
                     sb.Append($"\n  Note: {string.Join(", ", ioCandidates)} is available to scripts fully qualified " +
-                              "(read-only whitelist, project-root sandbox) — e.g. System.IO.File.ReadAllText(path).");
+                              $"(read-only whitelist, project-root sandbox) — e.g. {example}.");
                 }
 
                 var predefined = candidates.FirstOrDefault(IsPredefinedScriptAssembly);

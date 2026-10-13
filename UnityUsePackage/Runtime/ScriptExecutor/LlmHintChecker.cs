@@ -143,9 +143,14 @@ namespace UnityUse.ScriptExecutor
             if (string.IsNullOrEmpty(script))
                 return hints;
 
+            // D12（2026-10 基准）：字符串/字符字面量与注释里的内容不是代码——
+            // 值中出现 "=>" / ".First(" 等形态此前触发 ARROW_FUNCTION/LINQ 误报。
+            // 先掩码再扫描；using 检查用原文（指令不在字面量里）
+            var masked = MaskLiteralsAndComments(script);
+
             foreach (var (code, regex, message, suggestion) in Patterns)
             {
-                if (regex.IsMatch(script))
+                if (regex.IsMatch(masked))
                 {
                     hints.Add(new LlmHint
                     {
@@ -158,10 +163,10 @@ namespace UnityUse.ScriptExecutor
 
             // LINQ_MISSING_USING（2026-10-13 System.* 收敛）：System.Linq 不再默认导入
             // （与真实 Unity C# 一致），扩展方法解析受 using 门控——.First()/.Count() 等
-            // 没写 using 会解析失败。源码出现 LINQ 方法调用形态且无 using System.Linq 时
+            // 没写 using 会解析失败。源码出现 LINQ 方法调用形态且无 using 时
             // 预先提示（presence 触发在这里是对的：调用意图就写在源码里）
             if (!script.Contains("using System.Linq") &&
-                LinqMethodCall.IsMatch(script))
+                LinqMethodCall.IsMatch(masked))
             {
                 hints.Add(new LlmHint
                 {
@@ -181,5 +186,80 @@ namespace UnityUse.ScriptExecutor
         private static readonly Regex LinqMethodCall = new Regex(
             @"\.\s*(?:First|Last|Reverse|OrderBy|OrderByDescending|Any|All|Sum|Max|Min|Average|Distinct|ToList|ToArray|Count|Select|Where|Skip|Take)\s*\(",
             RegexOptions.Compiled);
+
+        /// <summary>
+        /// 把字符串/插值/字符字面量与行/块注释的内容替换为空格（保留换行与总长度，
+        /// 不需要位置信息）。插值字符串整体掩码（含洞——洞里若真写了 lambda，解析层
+        /// 会给出自己的诊断，不依赖这里的提示）。转义状态按 UCMD 字面量规则跟踪
+        /// （\x 转义、字符串无裸换行——与词法器一致）。
+        /// </summary>
+        private static string MaskLiteralsAndComments(string script)
+        {
+            var chars = script.ToCharArray();
+            int n = chars.Length;
+            int i = 0;
+
+            void Mask(int from, int toExclusive)
+            {
+                for (int k = from; k < toExclusive && k < n; k++)
+                    if (chars[k] != '\n' && chars[k] != '\r') chars[k] = ' ';
+            }
+
+            while (i < n)
+            {
+                char c = chars[i];
+
+                // 行注释
+                if (c == '/' && i + 1 < n && chars[i + 1] == '/')
+                {
+                    int start = i;
+                    while (i < n && chars[i] != '\n') i++;
+                    Mask(start, i);
+                    continue;
+                }
+                // 块注释
+                if (c == '/' && i + 1 < n && chars[i + 1] == '*')
+                {
+                    int start = i;
+                    i += 2;
+                    while (i + 1 < n && !(chars[i] == '*' && chars[i + 1] == '/')) i++;
+                    i = Math.Min(i + 2, n);
+                    Mask(start, i);
+                    continue;
+                }
+                // 插值字符串（$" 或 $" 开头的引号串——$ 已被上一轮当普通字符放过，这里靠引号前窥）
+                if (c == '"')
+                {
+                    int start = i;
+                    i++;
+                    while (i < n && chars[i] != '"')
+                    {
+                        if (chars[i] == '\\') i++;   // 转义（含 \"）
+                        i++;
+                    }
+                    i = Math.Min(i + 1, n);
+                    Mask(start, i);
+                    continue;
+                }
+                // 字符字面量（含 '\n'、'\\'、'\u00B0' 转义形态）
+                if (c == '\'')
+                {
+                    int start = i;
+                    i++;
+                    while (i < n && chars[i] != '\'')
+                    {
+                        if (chars[i] == '\\') i++;
+                        i++;
+                    }
+                    i = Math.Min(i + 1, n);
+                    Mask(start, i);
+                    continue;
+                }
+
+                i++;
+            }
+
+            return new string(chars);
+        }
     }
 }
