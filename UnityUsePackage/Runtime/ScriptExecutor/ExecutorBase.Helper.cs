@@ -126,7 +126,8 @@ namespace UnityUse.ScriptExecutor
                     if (prop == null && field == null)
                     {
                         throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
-                            $"Member '{memberAccess.MemberName}' not found on type '{type.Name}'");
+                            $"Member '{memberAccess.MemberName}' not found on type '{type.Name}'" +
+                            BuildMemberSuggestionSuffix(type, memberAccess.MemberName));
                     }
                     if (prop != null && !prop.CanWrite)
                     {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityUse.ScriptExecutor.Ast;
@@ -1311,7 +1312,43 @@ namespace UnityUse.ScriptExecutor
 
             throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
                 $"Member '{memberAccess.MemberName}' not found on type '{target.GetType().Name}'. " +
-                $"Tip: check the member name spelling; the member must be public. For private serialized fields use PropUtils.GetProperty.");
+                $"Tip: check the member name spelling; the member must be public. For private serialized fields use PropUtils.GetProperty." +
+                BuildMemberSuggestionSuffix(target.GetType(), memberAccess.MemberName));
+        }
+
+        /// <summary>
+        /// 成员 not-found 的候选提示（2026-10 D4 基准：agent 的 target/m_Target 错名此前只能
+        /// 盲试三轮再绕道裸 SerializedObject）。两档匹配：大小写不敏感精确 → 大小写不敏感前缀
+        /// （查询 ≥2 字符才启用前缀，防止单字母噪声）；候选取公共实例属性+字段（反射实例成员
+        /// 天然含基类，无需沿链）。只提示不代写——同名属性与 m_ 字段可能双命中且写通道不同。
+        /// </summary>
+        private static string BuildMemberSuggestionSuffix(Type type, string requested)
+        {
+            try
+            {
+                var candidates = new List<string>();
+                foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+                    if (p.Name != "Item") candidates.Add(p.Name);   // 排除索引器噪声
+                foreach (var f in type.GetFields(BindingFlags.Public | BindingFlags.Instance))
+                    candidates.Add(f.Name);
+
+                var exact = candidates
+                    .Where(c => string.Equals(c, requested, StringComparison.OrdinalIgnoreCase))
+                    .Distinct().Take(5).ToList();
+                var list = exact.Count > 0 ? exact
+                    : candidates
+                        .Where(c => requested.Length >= 2 &&
+                                    c.StartsWith(requested, StringComparison.OrdinalIgnoreCase))
+                        .Distinct().OrderBy(c => c.Length).Take(5).ToList();
+                if (list.Count == 0) return "";
+
+                return $" Did you mean: {string.Join(", ", list.Select(c => $"'{c}'"))}? " +
+                       "(case-insensitive match — the member name must be exact)";
+            }
+            catch
+            {
+                return "";   // 提示是附加信息，构造失败不影响原报错
+            }
         }
 
         private object EvaluateMethodCall(MethodCallExpression methodCall)

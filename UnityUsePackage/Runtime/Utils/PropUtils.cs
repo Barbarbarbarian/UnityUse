@@ -43,7 +43,12 @@ namespace UnityUse.Editor {
 
 			// 线索 2：近似序列化字段（did you mean）。沿继承链收集 public + [SerializeField] 字段，
 			// 剥掉 m_/_ 前缀后做大小写不敏感的包含匹配（font → m_fontAsset）。
-			var query = propertyPath.ToLowerInvariant();
+			// 查询侧同样剥前缀（2026-10 D4 探针修正）：m_Target 这类"带错误/残缺前缀"的查询
+			// 此前不剥（m_target 与候选剥后的 targetgraphic 互不包含），基准实测零提示。
+			var queryRaw = propertyPath.ToLowerInvariant();
+			var query = queryRaw;
+			if (query.StartsWith("m_")) query = query.Substring(2);
+			else if (query.StartsWith("_")) query = query.Substring(1);
 			var near = new List<string>();
 			for (var t = type; t != null && t != typeof(object); t = t.BaseType)
 			{
