@@ -229,6 +229,32 @@ namespace UnityUse.ScriptExecutor
             File.WriteAllText(Path.Combine(tempDir, "last_error_code.ucmd"), code);
         }
 
+        /// <summary>
+        /// PARTIAL_RESULTS 的未保存场景附注（2026-10 D9 配套）：场景 dirty（有未保存修改）时追加
+        /// 一句落盘指引。保存的正确姿势是显式路径 SaveScene——SaveOpenScenes 对无标题场景会弹
+        /// 阻塞式另存为（RuntimeTypeGuard.ThrowIfSceneSaveWouldOpenModal 已拦，这里做的是失败
+        /// 提示里的事前教学）。不 dirty 则为空串，提示保持原样。
+        /// </summary>
+        private static string SceneUnsavedChangesNote()
+        {
+            // 场景枚举走运行时侧 SceneManager（两程序集均引用不到 UnityEditor.SceneManagerModule；
+            // 编辑器下枚举同一份场景状态，isDirty/path 均可得）
+            var count = UnityEngine.SceneManagement.SceneManager.sceneCount;
+            for (var i = 0; i < count; i++)
+            {
+                var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                if (!scene.isDirty) continue;
+
+                return scene.path == ""
+                    ? " NOTE: the untitled scene '" + scene.name + "' has unsaved changes (path == \"\" — never " +
+                      "saved). To persist them save explicitly: EditorSceneManager.SaveScene(scene, \"Assets/Scenes/" +
+                      scene.name + ".unity\")."
+                    : " NOTE: scene '" + scene.path + "' has unsaved changes. To persist them: " +
+                      "EditorSceneManager.SaveScene(scene, \"" + scene.path + "\").";
+            }
+            return "";
+        }
+
         /// <summary>console 审计回显截断：~500 字符，注明总长（全文在发送方手里）。</summary>
         private static string EchoTruncate(string code) =>
             code.Length <= 500 ? code : code.Substring(0, 500) + $"\n... (echo truncated, {code.Length} chars total)";
@@ -360,8 +386,9 @@ namespace UnityUse.ScriptExecutor
                                   "or assets written before the failure may still exist; if this was a retry, " +
                                   "leftovers from earlier failed attempts may also remain in the scene.",
                         suggestion = "Clean up if needed: compare the scene against your plan with list_hierarchy / " +
-                                     "get_object, destroy unwanted objects (DestroyImmediate) or ask the user to " +
-                                     "press Ctrl+Z in the editor; retry only after the scene is clean."
+                                     "get_object, destroy unwanted objects (DestroyImmediate); retry only after " +
+                                     "the scene is clean." +
+                                     SceneUnsavedChangesNote()
                     });
                 }
 

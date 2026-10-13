@@ -458,6 +458,41 @@ it became a derived field), not official release dates.
   regression locks for the already-working channels and the no-similar
   plain-message case); headless 1050/0/9
 
+**D9: scene-save modal guard — SaveOpenScenes on an untitled scene blocked with explicit-path guidance; PARTIAL_RESULTS notes unsaved scenes**
+
+- benchmark T8: SaveOpenScenes on a NewScene-produced untitled scene opened a
+  blocking Save-As modal — the editor main loop stalled ~75s (CLI 30s timeout
+  + 4 failed probes) and closing the dialog saved NOTHING. Explicit-path
+  SaveScene(scene, "path") always worked fine, so the guard targets exactly
+  the modal-opening shapes:
+  - SaveOpenScenes when ANY open scene has path == "" (never saved) →
+    structured error naming the scene, the path == "" discriminator (kills
+    the Scene.isSaved hallucination class in context), the 75s measured
+    consequence, and the explicit-path fix. Explicit-path SaveScene passes
+    through untouched — it IS the prescribed remedy
+  - SaveScene(scene) without a path on an untitled scene → same guidance
+  - SaveCurrentModifiedScenesIfUserWantsTo → blocked unconditionally (always
+    a human-interaction dialog; scripts must never wait on human input)
+  - guard lives in RuntimeTypeGuard.ThrowIfSceneSaveWouldOpenModal behind the
+    static-call funnel (before method resolution); scene enumeration uses the
+    runtime-side SceneManager (the package assemblies have no compile-time
+    reference to UnityEditor.SceneManagerModule — the type FullName check is
+    UnityEditor.SceneManagement.EditorSceneManager, mirroring BlockedMembers)
+- deliberately NOT gating execution on scene dirty state (proposal
+  considered and rejected): dirty is the normal agent working state across a
+  multi-script build sequence; a gate would force save/discard checkpoints
+  between every step and re-enter D9 via SaveOpenScenes. Instead
+  PARTIAL_RESULTS appends an unsaved-changes note (only when dirty) pointing
+  at the explicit-path save idiom
+- tests: SceneSaveModalGuardTests (5) — untitled setup is environment-adaptive
+  (headless host scene is already untitled; additive NewScene is rejected in
+  that state, so the helper reuses the host scene and the explicit-path
+  pass-through test Ignore-guards there, covered by live e2e instead);
+  headless 1054/0/10. Benchmark e2e: the T8 repro (NewScene +
+  SaveOpenScenes) is intercepted in 0s (was 75s of blocking) with the full
+  guidance; the prescribed SaveScene recovery path saves and reads back
+  Assets/D9_recovered.unity
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a

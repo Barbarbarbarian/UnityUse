@@ -176,6 +176,62 @@ namespace UnityUse.ScriptExecutor
                 throw BlockedMember(type, $"static '{methodName}'", methodName, hint);
         }
 
+#if UNITY_EDITOR
+        /// <summary>
+        /// 场景保存 API 的模态前置守卫（2026-10 D9）：SaveOpenScenes / 无显式路径的
+        /// SaveScene(scene) 对无标题场景（path == ""，从未保存过）会弹"另存为"模态框——
+        /// 阻塞主循环直到人类关闭（基准 T8 实测 75s 探活失败），且关掉后不落盘。
+        /// SaveCurrentModifiedScenesIfUserWantsTo 恒为人类交互对话框，脚本永不该调。
+        /// 带显式路径的 SaveScene(scene, "Assets/...") 安全放行——正是报错指路的正字法。
+        /// 判别式同时是 Scene"isSaved"幻觉类的就地教学：path == "" 即"从未保存"。
+        /// 运行于主线程（execute_script 处理器经 dispatcher 上主线程后才会走到这里）。
+        /// </summary>
+        public static void ThrowIfSceneSaveWouldOpenModal(Type type, string methodName, object[] args)
+        {
+            // 注意真实命名空间是 UnityEditor.SceneManagement（脚本里 UnityEditor.EditorSceneManager
+            // 经别名解析后 FullName 是完整命名空间——包内 BlockedMembers 的键即为证）
+            if (type.FullName != "UnityEditor.SceneManagement.EditorSceneManager") return;
+
+            if (methodName == "SaveCurrentModifiedScenesIfUserWantsTo")
+            {
+                throw Blocked(type, $"static '{methodName}'",
+                    "waits for human input (a modal save-changes dialog) — scripts must never block on " +
+                    "human interaction. Save explicitly instead: " +
+                    "EditorSceneManager.SaveScene(scene, \"Assets/Scenes/name.unity\")");
+            }
+
+            if (methodName == "SaveOpenScenes")
+            {
+                // 场景枚举走运行时侧 SceneManager（Runtime 程序集引用不到 UnityEditor.SceneManagerModule；
+                // 编辑器下两者枚举同一份场景状态，判别式只需 scene.path）
+                var count = UnityEngine.SceneManagement.SceneManager.sceneCount;
+                for (var i = 0; i < count; i++)
+                {
+                    var scene = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);
+                    if (string.IsNullOrEmpty(scene.path))
+                    {
+                        var sceneName = string.IsNullOrEmpty(scene.name) ? "Untitled" : scene.name;
+                        throw Blocked(type, $"static '{methodName}'",
+                            $"would open a blocking Save-As modal for the untitled scene '{sceneName}' " +
+                            "(path == \"\" — never saved) and save NOTHING; the editor main loop blocks until " +
+                            "a human closes the dialog (benchmark measured 75s of unresponsiveness). " +
+                            $"Save it explicitly first: EditorSceneManager.SaveScene(scene, \"Assets/Scenes/{sceneName}.unity\")");
+                    }
+                }
+            }
+
+            if (methodName == "SaveScene" && args != null && args.Length == 1 &&
+                args[0] is UnityEngine.SceneManagement.Scene s && string.IsNullOrEmpty(s.path))
+            {
+                var sceneName2 = string.IsNullOrEmpty(s.name) ? "Untitled" : s.name;
+                throw Blocked(type, $"static '{methodName}'",
+                    $"would open a blocking Save-As modal for the untitled scene '{sceneName2}' (no explicit path " +
+                    "given; path == \"\" means never saved). Pass one: " +
+                    $"EditorSceneManager.SaveScene(scene, \"Assets/Scenes/{sceneName2}.unity\")");
+            }
+        }
+#endif
+
         /// <summary>
         /// 成员访问漏斗(2026-10 批次六 P0-2):属性/字段读写此前完全不经过本守卫——
         /// Environment.UserName 可读、Environment.ExitCode 可写、游戏项目的
