@@ -387,6 +387,18 @@ namespace UnityUse.ScriptExecutor
 
                 if (method == null)
                 {
+                    // LINQ 兜底指路（2026-10-13 System.* 收敛）：System.Linq 不再默认导入，
+                    // 扩展方法解析受 using 门控——.First() 等忘写 using 时落进这里，
+                    // 错误直接给正字法（最后一道网，静态 LINQ_MISSING_USING hint 是第一道）
+                    if (IsLinqExtensionName(methodName) &&
+                        (usings == null || !usings.Contains("System.Linq")) &&
+                        typeof(System.Collections.IEnumerable).IsAssignableFrom(type))
+                    {
+                        throw new ScriptRuntimeException(
+                            $"Method not found: {type.Name}.{methodName}({argCount} args) — '{methodName}' is a LINQ extension method, " +
+                            "and System.Linq is no longer default-imported. Fix: add 'using System.Linq;' at the top of the script.");
+                    }
+
                     throw new ScriptRuntimeException(
                         $"Method not found: {type.Name}.{methodName}({argCount} args). " +
                         $"Tip: check the method name spelling and argument count (the method must be public). " +
@@ -638,12 +650,24 @@ namespace UnityUse.ScriptExecutor
         /// 在 using 命名空间中搜索扩展方法
         /// 支持泛型扩展方法的类型推断（如 LINQ 的 Where、Select 等）
         /// </summary>
+        /// <summary>LINQ 扩展方法名集合（无参形态 + 常用带参形态的名字部分）——方法未找到错误的兜底指路用。</summary>
+        private static readonly HashSet<string> LinqExtensionNames = new HashSet<string>
+        {
+            "First", "Last", "Reverse", "OrderBy", "OrderByDescending", "Any", "All",
+            "Sum", "Max", "Min", "Average", "Distinct", "ToList", "ToArray", "Count",
+            "Select", "Where", "Skip", "Take"
+        };
+
+        private static bool IsLinqExtensionName(string methodName) =>
+            LinqExtensionNames.Contains(methodName);
+
         private static MethodInfo FindExtensionMethod(Type targetType, string methodName, int argCount,
             List<string> usings)
         {
             if (usings == null || usings.Count == 0) return null;
 
-            var cacheKey = (targetType, methodName, argCount);
+            // usings 指纹进缓存键（见 _extensionMethodCache 声明处注释）
+            var cacheKey = (targetType, methodName, argCount, string.Join("|", usings));
             lock (_cacheLock)
             {
                 if (_extensionMethodCache.TryGetValue(cacheKey, out var cached))

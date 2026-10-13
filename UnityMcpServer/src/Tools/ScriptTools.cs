@@ -67,21 +67,21 @@ public class ScriptTools : StatelessToolBase
 - result.unity_console_errors: 脚本执行期间 Unity Console 产生的 Error/Exception（数组）。典型场景：PrefabUtility.SaveAsPrefabAsset 保存含 missing script 的 prefab 时 Unity 打 LogError 但不抛异常——success=true 但此字段非空，表示 Unity 拒绝了操作。务必检查此字段以确认操作真正落盘
 - error: 错误信息（失败时）")]
     public async Task<string> ExecuteScript(
-        [Description("脚本文件路径（必需；支持项目根相对/Assets 相对/工程内绝对路径，自动补 .ucmd 后缀，必须在工程根内）")] string scriptPath,
-        [Description("上下文物体路径（可选，如 'Main Camera' 或 'Parent/Child'，不带前导斜杠）")] string? contextObjectPath = null,
+        [Description("脚本文件路径（必需；支持项目根相对/Assets 相对/工程内绝对路径，自动补 .ucmd 后缀，必须在工程根内）")] string script_path,
+        [Description("上下文物体路径（可选，如 'Main Camera' 或 'Parent/Child'，不带前导斜杠）")] string? context_object_path = null,
         [Description("参数字典（可选），在脚本开头注入为 var 声明；键必须由脚本顶部 @param 元数据声明（如 '// @param name : string'），未声明键会被拒绝（防注入）；字符串值自动全量转义，数值区域无关格式")] Dictionary<string, object>? args = null,
-        [Description("执行成功后删除脚本文件（默认 false，用于临时脚本；仅限工程内 *.ucmd）")] bool deleteOnSuccess = false)
+        [Description("执行成功后删除脚本文件（默认 false，用于临时脚本；仅限工程内 *.ucmd）")] bool delete_on_success = false)
     {
-        Logger.Debug($"ExecuteScript: scriptPath={scriptPath}, deleteOnSuccess={deleteOnSuccess}");
+        Logger.Debug($"ExecuteScript: script_path={script_path}, delete_on_success={delete_on_success}");
 
         return await ExecuteAsync(async connection =>
         {
             var parameters = new ExecuteScriptParameters
             {
-                ScriptPath = scriptPath,
-                ContextObjectPath = contextObjectPath,
+                ScriptPath = script_path,
+                ContextObjectPath = context_object_path,
                 Args = args,
-                DeleteOnSuccess = deleteOnSuccess
+                DeleteOnSuccess = delete_on_success
             };
 
             var response = await connection.SendCommandAsync("execute_script", parameters, ConnectionManager.ScriptExecutionTimeoutMs);
@@ -111,7 +111,7 @@ public class ScriptTools : StatelessToolBase
 返回值结构与 ExecuteScript 相同（script_path 恒为空）。")]
     public async Task<string> ExecuteCode(
         [Description("内联 UCMD 源码（必需；错误行号相对此字符串计算；每条语句以 ';' 结束）")] string code,
-        [Description("上下文物体路径（可选，如 'Main Camera'，绑定脚本变量 self）")] string? contextObjectPath = null,
+        [Description("上下文物体路径（可选，如 'Main Camera'，绑定脚本变量 self）")] string? context_object_path = null,
         [Description("参数字典（可选），在代码开头注入为 var 声明；键须由代码顶部 @param 元数据声明")] Dictionary<string, object>? args = null)
     {
         Logger.Debug($"ExecuteCode: {code.Length} chars");
@@ -121,7 +121,7 @@ public class ScriptTools : StatelessToolBase
             var parameters = new ExecuteCodeParameters
             {
                 Code = code,
-                ContextObjectPath = contextObjectPath,
+                ContextObjectPath = context_object_path,
                 Args = args
             };
 

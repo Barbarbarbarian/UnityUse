@@ -148,11 +148,22 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 默认导入的命名空间（无需脚本中显式 using）
+        /// 运行期产生的 llm_hints（2026-10-12）：静态预扫只能按源码形态提示，运行期才知道
+        /// 的真相（如 GameObject.Find 实际落空）在这里追加，由 ScriptCommands 在执行完成后
+        /// 汇入结果 llm_hints——与源码级提示同一通道、同一渲染。
+        /// </summary>
+        public readonly List<LlmHint> RuntimeHints = new();
+
+        /// <summary>
+        /// 默认导入的命名空间（无需脚本中显式 using）。
+        /// 2026-10-13 口径收敛：仅保留"写 Unity 代码绕不开"的 Unity 命名空间——System.*
+        /// 一律显式（与真实 Unity C# 一致，Unity 无隐式 using；LLM 按真实 C# 训练，
+        /// 手写 using 本就是其自然习惯）。此前 System.Linq 默认导入是自造温室，且
+        /// System.IO 若默认导入会遮蔽用户项目的 Path/File 类（寻路系统常见）——
+        /// 两者移除；LINQ 缺 using 由 LlmHintChecker 提示、错误路径给 using 建议。
         /// </summary>
         private static readonly string[] DefaultNamespaces = new[]
         {
-            "System.Linq",
             "UnityEngine",
 #if UNITY_EDITOR
             // 编辑器下默认导入 UnityEditor（AssetDatabase 等短名直达）；

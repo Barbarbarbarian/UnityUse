@@ -49,14 +49,14 @@ public class ConnectionTools : StatelessToolBase
 
     [McpServerTool(Title = "Pair Unity Editor", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
      Description("配对 Unity 编辑器。配对成功返回项目名、Unity 版本、渲染管线、当前场景、播放状态与 package 导入形态（junction 信息）。配对后无需再次调用，其他工具会自动连接。")]
-    public async Task<string> Pair([Description("命名管道名称（如 'unity_use_myproject'）；远程 Player 为 'host:port'。省略时自动扫描：仅当发现一个可用连接时自动配对，多个实例时报错并列出名单")] string? pipeName = null)
+    public async Task<string> Pair([Description("命名管道名称（如 'unity_use_myproject'）；远程 Player 为 'host:port'。省略时自动扫描：仅当发现一个可用连接时自动配对，多个实例时报错并列出名单")] string? pipe_name = null)
     {
-        Logger.Debug($"Pair called, pipeName={pipeName}");
+        Logger.Debug($"Pair called, pipe_name={pipe_name}");
 
-        // 如果没有提供 pipeName，自动扫描
+        // 如果没有提供 pipe_name，自动扫描
         string? remoteHost = null;
         var remotePort = 0;
-        if (string.IsNullOrEmpty(pipeName))
+        if (string.IsNullOrEmpty(pipe_name))
         {
             Logger.Debug("No pipe specified, auto-scanning...");
 
@@ -102,8 +102,8 @@ public class ConnectionTools : StatelessToolBase
                 return JsonSerializer.Serialize(errorResponse, JsonOptions);
             }
 
-            pipeName = singlePipeName;
-            Logger.Debug($"Auto-pairing with single instance: {pipeName}");
+            pipe_name = singlePipeName;
+            Logger.Debug($"Auto-pairing with single instance: {pipe_name}");
 
             // 远程 Player(UDP beacon 发现):Name 是项目名,当管道名连必然超时——
             // 走 TCP 分支(与 CLI pair 同款);此前 MCP 只能配对本地编辑器
@@ -122,16 +122,16 @@ public class ConnectionTools : StatelessToolBase
         {
             return await PairTcpAsync(connection, remoteHost, remotePort);
         }
-        if (pipeName != null && pipeName.Contains(':'))
+        if (pipe_name != null && pipe_name.Contains(':'))
         {
-            var parts = pipeName.Split(':');
+            var parts = pipe_name.Split(':');
             if (parts.Length == 2 && int.TryParse(parts[1], out var explicitPort))
             {
                 return await PairTcpAsync(connection, parts[0], explicitPort);
             }
         }
 
-        var result = await connection.ConnectAsync(pipeName, includeAddons: true);
+        var result = await connection.ConnectAsync(pipe_name, includeAddons: true);
 
         if (!result.Success)
         {
@@ -144,7 +144,7 @@ public class ConnectionTools : StatelessToolBase
         }
 
         // 保存配置
-        ConfigManager.SaveConnection(pipeName);
+        ConfigManager.SaveConnection(pipe_name);
 
         var response = new PairResponse
         {
@@ -158,7 +158,7 @@ public class ConnectionTools : StatelessToolBase
             EditorInteractionMode = result.EditorInteractionMode,
             PackageIsLink = result.PackageIsLink,
             PackagePath = result.PackagePath,
-            PipeName = pipeName,
+            PipeName = pipe_name,
             ProjectPath = result.ProjectPath
         };
 
@@ -215,13 +215,13 @@ public class ConnectionTools : StatelessToolBase
     /// <summary>
     /// 从管道名称提取项目名
     /// </summary>
-    private static string ExtractProjectName(string pipeName)
+    private static string ExtractProjectName(string pipe_name)
     {
         const string Prefix = "unity_use_";
-        if (pipeName.StartsWith(Prefix, StringComparison.Ordinal))
+        if (pipe_name.StartsWith(Prefix, StringComparison.Ordinal))
         {
-            return pipeName.Substring(Prefix.Length);
+            return pipe_name.Substring(Prefix.Length);
         }
-        return pipeName;
+        return pipe_name;
     }
 }

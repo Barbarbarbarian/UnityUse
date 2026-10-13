@@ -8,7 +8,7 @@
 ## 一、一个脚本入口,覆盖长尾操作
 
 - **`execute_script` + UCMD 语言**:C# 兼容语法子集,支持 `try/finally`(降级 catch)、`default(T)`、`nameof`、`is T`、位运算、隐式/显式转换、十六进制/`char` 字面量、字符串插值格式说明符、集合/对象初始化器、`T[] x = {...}` 简写、`params` 展开、多变量声明、完整 truthiness。LLM 写出的代码接近原生 C#,可执行也可直接复制进项目
-- **宽容输入**:`GetComponent("Rigidbody")`、`GetComponent(Rigidbody)` 等 LLM 高频非标准写法直接放行;`System.Linq` 默认导入,编辑器下 `UnityEditor` 亦默认导入
+- **宽容输入**:`GetComponent("Rigidbody")`、`GetComponent(Rigidbody)` 等 LLM 高频非标准写法直接放行;默认导入仅 `UnityEngine`(编辑器下加 `UnityEditor`)——`System.*` 一律显式 using,与真实 Unity C# 一致(2026-10-13 收敛;缺 using 的 LINQ 调用有静态提示+错误正字法双网)
 - **语言追着 LLM 的坑跑**:每个实测踩坑都变成语言修复或静态检查模式,配 230 案例语料回归(见 [CI 门禁](#十工程纪律作为特性)),修复永不回退
 
 详见[脚本语言](Embedded/script_ref/basic.md)。

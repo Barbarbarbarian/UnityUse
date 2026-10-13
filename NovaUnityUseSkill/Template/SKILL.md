@@ -156,7 +156,7 @@ UCMD is a command-style, interpreted scripting language based on C# syntax, with
 - **Declaration forms** (2026-10 live-verified): `var` always works; explicit declarations accept primitives (`int i = 0;`), using-resolved short names (`Button b;`), and generic forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`) — but **NOT plain dotted names** (`UnityEngine.UI.Button b;` → `Unexpected token`). Dotted names in **expression positions** always work (`GetComponent(TMPro.TMP_Text)`)
 - Lambda expressions (`=>`) are not supported; use `foreach`/`for` loops instead
 - Reflection **reads** are allowed (`typeof`, `GetType()`, `GetField(s)`, `GetValue`); reflection **writes** and arbitrary `Invoke` are blocked — writes go through `PropUtils.SetProperty` (serialized fields, Undo) or `DebugUtils.SetFieldValue` (plain C# objects); inspect via `DebugUtils.GetFields`/`Dump`
-- Only `UnityEngine` and `System.Linq` are auto-imported everywhere; `UnityEditor` is additionally auto-imported under the Editor. All other namespaces (`TMPro`, `UnityEngine.UI`, project-specific namespaces, etc.) require an explicit `using` declaration or fully qualified type names
+- Only `UnityEngine` (and `UnityEditor` under the Editor) is auto-imported. All `System.*` namespaces — including `System.Linq` — require an explicit `using` declaration, exactly like real Unity C#. Bare `File`/`Path` are ambiguous short names; use `System.IO.File` fully qualified (read-only whitelist, project-root sandbox)
 
 ### Variable Declaration
 

@@ -413,13 +413,20 @@ namespace UnityUse.Editor {
 					return true;
 
 				case SerializedPropertyType.Enum:
-					if (value is int enumInt)
+					// 2026-10-12 修复（评测 P1 静默失效）：一律写 intValue（枚举原始值）。
+					// 此前装箱枚举/int 走 enumValueIndex（enumNames 的"序号"）——含别名成员的枚举
+					// （LightType：Rectangle=3 与 [Obsolete]Area=3 同值）序号表非恒等，写错成员
+					// 还 return true，直赋 LightType.Spot 静默失效（回读恒 0）。
+					// intValue 是原始值通道——与 SerializedObject.FindProperty(...).intValue = N
+					// 的评测验证过的 workaround 同语义。
+					if (value is int rawInt)
 					{
-						property.enumValueIndex = enumInt;
+						property.intValue = rawInt;
 						return true;
 					}
 					if (value is string enumName)
 					{
+						// 名字写入仍按序号表匹配（名字本来就是给人读的序号键）
 						var index = System.Array.IndexOf(property.enumNames, enumName);
 						if (index >= 0)
 						{
@@ -429,7 +436,8 @@ namespace UnityUse.Editor {
 						error = $"enum value '{enumName}' not found. Available: {string.Join(", ", property.enumNames)}";
 						return false;
 					}
-					property.enumValueIndex = System.Convert.ToInt32(value);
+					// 装箱枚举（LightType.Spot 等）：取其原始底层值
+					property.intValue = System.Convert.ToInt32(value);
 					return true;
 
 				case SerializedPropertyType.Vector2:
@@ -592,7 +600,15 @@ namespace UnityUse.Editor {
 				SerializedPropertyType.Color => property.colorValue,
 				SerializedPropertyType.ObjectReference => property.objectReferenceValue,
 				SerializedPropertyType.LayerMask => property.intValue,
-				SerializedPropertyType.Enum => property.enumValueIndex,
+				// 2026-10-12 修复（评测 P1）：返回装箱枚举本体（Light 实例等）而非 enumValueIndex
+				// 序号——序号与原始值在含别名成员的枚举上不等价，回读序号让
+				// `light.type == LightType.Spot` 恒 false（直赋失效的双重帮凶）
+				SerializedPropertyType.Enum =>
+#if UNITY_2022_1_OR_NEWER
+					property.boxedValue,
+#else
+					property.intValue,
+#endif
 				SerializedPropertyType.Vector2 => property.vector2Value,
 				SerializedPropertyType.Vector3 => property.vector3Value,
 				SerializedPropertyType.Vector4 => property.vector4Value,

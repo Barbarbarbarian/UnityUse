@@ -14,9 +14,9 @@ public class ProfilerTools : StatelessToolBase
     public async Task<string> ProfileAnalyze(
         [Description("扫描最近 N 帧的主线程帧时间（默认 120，上限 300）")] int frames = 120,
         [Description("最差 top 帧数量（默认 3，上限 5）")] int top = 3,
-        [Description("传 'auto' 在项目 Logs/ 下生成文本深读报告（含 top 50 榜与全量 marker 聚合表）并返回绝对路径——它是给 agent 的补充数据源，摘要 JSON 不够定位时对文件做 grep/分段读取而非全文载入")] string? dumpPath = null)
+        [Description("传 'auto' 在项目 Logs/ 下生成文本深读报告（含 top 50 榜与全量 marker 聚合表）并返回绝对路径——它是给 agent 的补充数据源，摘要 JSON 不够定位时对文件做 grep/分段读取而非全文载入")] string? dump_path = null)
     {
-        Logger.Debug($"ProfileAnalyze called, frames={frames}, top={top}, dumpPath={dumpPath}");
+        Logger.Debug($"ProfileAnalyze called, frames={frames}, top={top}, dump_path={dump_path}");
 
         return await ExecuteAsync(async connection =>
         {
@@ -24,7 +24,7 @@ public class ProfilerTools : StatelessToolBase
             {
                 Frames = frames,
                 Top = top,
-                DumpPath = dumpPath
+                DumpPath = dump_path
             };
 
             var response = await connection.SendCommandAsync("profile_analyze", parameters, ConnectionManager.ScriptExecutionTimeoutMs);

@@ -195,6 +195,136 @@ namespace UnityUse.Test.Editor
 			Assert.AreEqual(42, result.data!.return_value);
 		}
 
+		// ── 2026-10-12 评测缺陷修复批（枚举直赋/Shader.name/Find hint 运行期化/裸 File） ──
+
+		[Test]
+		public void ExecuteCode_EnumDirectAssignment_AppliesAndReadsBack()
+		{
+			// 评测 P1：lampLight.type = LightType.X 静默失效。根因是 PropUtils 把装箱枚举的
+			// 原始值写进 enumValueIndex（序号）——LightType 含别名成员序号表非恒等。
+			// Disc(原始值 4) 是分歧点：修复前写成了序号 4 对应的成员。读侧同步返回装箱枚举。
+			ExpectLog(LogType.Log, AuditLinePattern);
+
+			Light light = null!;
+			try
+			{
+				var result = ScriptCommands.ExecuteCode(ParamsJson(
+					"var host = new GameObject(\"XC_ENUMHOST\");\n" +
+					"var l = host.AddComponent<Light>();\n" +
+					"l.type = LightType.Disc;\n" +
+					"return l.type;\n"));
+				Assert.IsTrue(result.success, result.errors?.FirstOrDefault()?.message);
+
+				foreach (var l in UnityEngine.Object.FindObjectsOfType<Light>())
+					if (l.gameObject.name == "XC_ENUMHOST") { light = l; break; }
+
+				Assert.IsNotNull(light, "探针 Light 应存在");
+				Assert.AreEqual(LightType.Disc, light.type,
+					"引擎侧实际生效值（此前序号/原始值错位写成了别的成员或不变）");
+				Assert.AreEqual((int)LightType.Disc, result.data!.return_value,
+					"脚本回读应为装箱枚举（Disc 原始值 4；此前返回序号裸 int）");
+			}
+			finally
+			{
+				if (light != null) UnityEngine.Object.DestroyImmediate(light.gameObject);
+			}
+		}
+
+		[Test]
+		public void ExecuteCode_ShaderName_ReflectsRealName()
+		{
+			// 评测 P2（三面独立复现）：shader.name 读回空串——序列化通道把 name 劫持到
+			// 资产对象的空 m_Name，绕过了 native Object.name 反射。Object 本体成员现走反射。
+			ExpectLog(LogType.Log, AuditLinePattern);
+
+			var result = ScriptCommands.ExecuteCode(ParamsJson(
+				"var sh = Shader.Find(\"Sprites/Default\");\n" +
+				"return sh.name;\n"));
+
+			Assert.IsTrue(result.success, result.errors?.FirstOrDefault()?.message);
+			Assert.AreEqual("Sprites/Default", result.data!.return_value as string,
+				$"shader.name 应返回真实声明名（此前为空串）");
+		}
+
+		[Test]
+		public void ExecuteCode_FindHit_NoHint_FindMiss_HintWithRuntimeName()
+		{
+			// HINT-GAMEOBJECT_FIND 运行期化（评测：presence 预扫导致常驻误报）：
+			// 命中 → 无提示；落空 → 提示携带实际查找名；无 Find 脚本 → 无提示
+			ExpectLog(LogType.Log, AuditLinePattern);
+
+			UnityEngine.GameObject probe = new UnityEngine.GameObject("XC_FINDHIT");
+			try
+			{
+				var hit = ScriptCommands.ExecuteCode(ParamsJson("return GameObject.Find(\"XC_FINDHIT\") != null;"));
+				Assert.IsTrue(hit.success);
+				CollectionAssert.DoesNotContain(
+					(hit.llm_hints ?? new List<LlmHint>()).Select(h => h.code).ToList(),
+					"HINT-GAMEOBJECT_FIND", "Find 命中不应挂提示（常驻误报的根因）");
+
+				var miss = ScriptCommands.ExecuteCode(ParamsJson("return GameObject.Find(\"NoSuchXYZ_123\");"));
+				Assert.IsTrue(miss.success, "Find 落空本身不是脚本错误（返回 null）");
+				var hint = (miss.llm_hints ?? new List<LlmHint>()).FirstOrDefault(h => h.code == "HINT-GAMEOBJECT_FIND");
+				Assert.IsNotNull(hint, "落空应挂运行期提示");
+				StringAssert.Contains("\"NoSuchXYZ_123\"", hint!.message, "内插实际查找名");
+				StringAssert.Contains("FindObjectsOfType<GameObject>(true)", hint.suggestion ?? "");
+				Assert.IsFalse(System.Text.RegularExpressions.Regex.IsMatch(
+					(hint.message ?? "") + (hint.suggestion ?? ""), @"Find\s*\([^)]*,\s*true\)"),
+					"文案不得出现不存在的 Find(…, true) 双参形式");
+
+				var findFree = ScriptCommands.ExecuteCode(ParamsJson("return 1 + 1;"));
+				Assert.IsTrue(findFree.success);
+				CollectionAssert.DoesNotContain(
+					(findFree.llm_hints ?? new List<LlmHint>()).Select(h => h.code).ToList(),
+					"HINT-GAMEOBJECT_FIND", "无 Find 调用的脚本不应挂提示");
+			}
+			finally
+			{
+				UnityEngine.Object.DestroyImmediate(probe);
+			}
+		}
+
+		[Test]
+		public void ExecuteCode_BareFile_AmbiguityListsCandidatesAndIoNote()
+		{
+			// System.* 收敛（2026-10-13）：System.IO 不默认导入（防遮蔽用户项目的 Path/File 类）。
+			// 裸 File 仍歧义报错，但候选清单必须列出（含 System.IO.File）并明示全限定可用
+			ExpectLog(LogType.Log, AuditLinePattern);
+			ExpectLog(LogType.Error, new System.Text.RegularExpressions.Regex(@"\[UCMD\] Script failed"));
+
+			var result = ScriptCommands.ExecuteCode(ParamsJson(
+				"return File.ReadAllText(\"ProjectSettings/ProjectVersion.txt\");"));
+
+			Assert.IsFalse(result.success, "裸 File 应保持歧义拒绝（多候选短名）");
+			var msg = result.errors![0].message;
+			StringAssert.Contains("ambiguous", msg);
+			StringAssert.Contains("System.IO.File", msg, "候选清单含 System.IO.File");
+			StringAssert.Contains("System.IO.File.ReadAllText", msg, "明示全限定 IO 白名单可用");
+		}
+
+		[Test]
+		public void ExecuteCode_LinqWithoutUsing_FailsWithGuidance_WithUsing_Works()
+		{
+			// System.* 收敛：System.Linq 不再默认导入（BREAKING）。两道网：
+			// 1) 静态 LINQ_MISSING_USING hint；2) 方法未找到错误直接给 using 正字法
+			ExpectLog(LogType.Log, AuditLinePattern);
+
+			var hint = ScriptCommands.ExecuteCode(ParamsJson(
+				"var arr = new int[] { 3, 1, 2 };\nreturn arr.First();"));
+			Assert.IsFalse(hint.success, "缺 using 的 LINQ 调用应解析失败");
+			StringAssert.Contains("using System.Linq;", hint.errors![0].message,
+				"错误应直接给出 using 建议（最后一道网）");
+			CollectionAssert.Contains(
+				(hint.llm_hints ?? new List<LlmHint>()).Select(h => h.code).ToList(),
+				"LINQ_MISSING_USING", "静态预扫应同时挂 LINQ 缺 using 提示");
+
+			ExpectLog(LogType.Log, AuditLinePattern);
+			var ok = ScriptCommands.ExecuteCode(ParamsJson(
+				"using System.Linq;\nvar arr = new int[] { 3, 1, 2 };\nreturn arr.First();"));
+			Assert.IsTrue(ok.success, ok.errors?.FirstOrDefault()?.message);
+			Assert.AreEqual(3, ok.data!.return_value, "显式 using 下 LINQ 扩展方法照常工作");
+		}
+
 		[Test]
 		public void ExecuteCode_Failure_DumpsCodeToTempWithHint()
 		{

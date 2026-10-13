@@ -248,17 +248,20 @@ a.Concat(b).Last();
 
         #endregion
 
-        #region Without Using (Auto-Import)
+        #region Without Using (System.* 收敛，2026-10-13)
 
         [Test]
-        public void Executor_Linq_WithoutUsing_Works()
+        public void Executor_Linq_WithoutUsing_FailsWithUsingGuidance()
         {
-            // System.Linq 默认自动导入，无需显式 using
-            var result = _testHelper.ExecuteScript(@"
+            // System.Linq 不再默认导入（与真实 Unity C# 一致；默认导入仅剩 UnityEngine/UnityEditor）。
+            // 缺 using → 解析失败且错误直接给出 using 正字法（LINQ_MISSING_USING 静态提示之外的最后一道网）
+            var ex = Assert.Throws<UnityUse.ScriptExecutor.ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript(@"
 var list = new[] { 1, 2, 3 };
 list.First();
-");
-            Assert.AreEqual(1, result);
+"));
+            StringAssert.Contains("using System.Linq;", ex!.Message,
+                "错误应给出 using System.Linq; 建议");
         }
 
         #endregion

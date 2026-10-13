@@ -657,6 +657,19 @@ namespace UnityUse.ScriptExecutor
                 }
                 sb.Append("\n  Fix: use the fully qualified name of the intended type.");
 
+                // IO 白名单指路（2026-10-13）：System.IO 不默认导入（防遮蔽用户项目的
+                // Path/File 类），但候选里的 System.IO.File/Directory/Path 对脚本开放
+                // （只读白名单 + 工程根沙箱）——明示全限定可用，省一轮试错
+                var ioCandidates = candidates
+                    .Select(c => c.FullName)
+                    .Where(f => f == "System.IO.File" || f == "System.IO.Directory" || f == "System.IO.Path")
+                    .ToList();
+                if (ioCandidates.Count > 0)
+                {
+                    sb.Append($"\n  Note: {string.Join(", ", ioCandidates)} is available to scripts fully qualified " +
+                              "(read-only whitelist, project-root sandbox) — e.g. System.IO.File.ReadAllText(path).");
+                }
+
                 var predefined = candidates.FirstOrDefault(IsPredefinedScriptAssembly);
                 if (predefined != null)
                 {

@@ -302,14 +302,22 @@ namespace UnityUse.ScriptExecutor
                 Application.logMessageReceived += CaptureUnityLog;
 
                 ScriptResult scriptResult;
+                Executor executor;
                 try
                 {
-                    var executor = new Executor();
+                    executor = new Executor();
                     scriptResult = executor.Execute(program, script, contextObjectPath);
                 }
                 finally
                 {
                     Application.logMessageReceived -= CaptureUnityLog;
+                }
+
+                // 运行期 hints（2026-10-12）：GameObject.Find 实际落空等只有执行时才知道的
+                // 提示，从执行上下文汇入结果 llm_hints——与源码级提示同通道同渲染
+                if (executor.LastContext?.RuntimeHints.Count > 0)
+                {
+                    result.llm_hints.AddRange(executor.LastContext.RuntimeHints);
                 }
 
                 // 5. 返回结果

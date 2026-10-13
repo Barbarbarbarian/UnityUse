@@ -33,8 +33,11 @@ namespace UnityUse.ScriptExecutor
         private static readonly Dictionary<(Type, string), FieldInfo> _fieldCache = new Dictionary<(Type, string), FieldInfo>();
         private static readonly Dictionary<(Type, string, int), MethodInfo> _methodCache = new Dictionary<(Type, string, int), MethodInfo>(); // int = param count
 
-        // 扩展方法缓存 (targetType, methodName, argsCount) -> MethodInfo
-        private static readonly Dictionary<(Type, string, int), MethodInfo> _extensionMethodCache = new Dictionary<(Type, string, int), MethodInfo>();
+        // 扩展方法缓存 (targetType, methodName, argsCount, usings指纹) -> MethodInfo。
+        // usings 必须进键（2026-10-13 System.* 收敛暴露的既有缺陷）：解析受 using 门控，
+        // 此前键不含 usings——带 using 的脚本解析成功后缓存，无 using 的脚本直接命中
+        // 缓存绕过门控（.First() 在 System.Linq 退出默认导入后仍"幽灵可用"）
+        private static readonly Dictionary<(Type, string, int, string), MethodInfo> _extensionMethodCache = new Dictionary<(Type, string, int, string), MethodInfo>();
 
         // 缓存锁（用于线程安全）
         private static readonly object _cacheLock = new object();

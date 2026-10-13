@@ -46,6 +46,60 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- all LlmHintChecker hint texts (message + suggestion) are now English — the
+  audience is LLM agents and the rest of the llm_hints corpus (executor error
+  paths) is already English; includes the runtime HINT-GAMEOBJECT_FIND
+  (Find-miss) hint in BuiltinFunctions; codes unchanged; code comments stay
+  Chinese per codebase convention
+- **System.* namespaces now require explicit using (BREAKING)**: default
+  imports are only UnityEngine (+ UnityEditor under the Editor) — exactly real
+  Unity C#, which has no implicit usings. System.Linq was previously
+  default-imported (a UCMD-only greenhouse; LLMs trained on real Unity code
+  write `using System.Linq;` naturally), and System.IO was deliberately NOT
+  added after review — a default import would shadow user-project `Path`/
+  `File` class names (pathfinding systems commonly define `Path`), breaking
+  scripts that resolve those today via the unique-suffix fallback. Two safety
+  nets convert the friction into one-round learning: a LINQ_MISSING_USING
+  llm_hint fires when the source calls LINQ extension methods without the
+  using, and the method-not-found error on an IEnumerable target directly
+  prescribes `using System.Linq;`. Bare `File`/`Directory`/`Path` stay
+  ambiguous short names, but the ambiguity error now notes that
+  System.IO.File/Directory/Path are available fully qualified (read-only
+  whitelist + project-root sandbox). Also fixed a latent cache defect the
+  change exposed: the extension-method cache key ignored the using set, so a
+  method resolved under one script's usings leaked to scripts without them
+  (`.First()` kept "ghost working" after the import removal); the usings
+  fingerprint is now part of the key
+- MCP tool parameters are now snake_case, matching tool names, docs, and the
+  wire layer (evaluation P0): the SDK's default camelCase binding silently
+  dropped every snake_case argument — get_object rejected ALL addressing forms
+  ("scene_path, instance_id, or asset_path is required" while CLI/DSH worked),
+  and scan_tests/run_tests filters were ignored (edit-mode-wide runs, no
+  error). Tool method parameters across all six tool files are physically
+  renamed (scenePath → scene_path etc.; 30 params); verified end-to-end via
+  MCP handshake (schema) + tools/call (binding reaches the Unity connection
+  layer instead of the local guard)
+- enum property direct assignment now actually applies (evaluation P1 silent
+  failure): `light.type = LightType.X` went through SerializedObject's
+  enumValueIndex — the INDEX into enumNames — with the enum's raw VALUE. For
+  enums with aliased members (LightType: Rectangle=3/[Obsolete] Area=3) the
+  index table is not the identity, so the write landed on the wrong member or
+  no-op'd, returned success, and read back as a bare index int. Writes now use
+  intValue (raw value — the channel the evaluation's manual workaround used);
+  reads return the boxed enum (property.boxedValue), so `l.type` compares
+  equal to LightType.X
+- HINT-GAMEOBJECT_FIND attaches only when a Find actually missed (evaluation:
+  constant false positive on every execute_code response): the static
+  source-prescan fired whenever the script CONTAINED GameObject.Find( —
+  hits included. The hint now appends at runtime when GameObject.Find returns
+  null (new ExecutionContext.RuntimeHints channel merged into result
+  llm_hints), carrying the actually-searched name; hit scripts and Find-free
+  scripts get no hint
+- Shader.name (and hideFlags) read via reflection instead of the
+  SerializedObject channel (evaluation P2, all three faces): the m_-prefix
+  mapping hijacked `name` to the serialized m_Name field, which is EMPTY for
+  asset-type objects (Shader/Mesh); native UnityEngine.Object members now
+  bypass serialization and read the real native property
 - object-creation-limit rejections now name the last 3 creations ("Last 3
   created objects: …", oldest→newest) — the scene-side fingerprint of where the
   creation flood stopped (same names = runaway loop tell). The ring covers

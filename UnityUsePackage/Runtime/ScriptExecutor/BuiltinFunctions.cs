@@ -521,7 +521,31 @@ namespace UnityUse.ScriptExecutor
                     $"Method not found on type {type.FullName}: static {methodName}({sig})");
             }
 
-            return method.Invoke(null, args);
+            var invokeResult = method.Invoke(null, args);
+
+            // HINT-GAMEOBJECT_FIND 的运行期触发点（2026-10-12 重构）：此前是源码静态预扫，
+            // 脚本里只要"出现" GameObject.Find( 就挂提示——Find 全部命中也挂（评测三面
+            // 反馈常驻误报）。现在只有 Find 真正返回 null（未激活/不存在）才追加提示，
+            // 经 ExecutionContext.RuntimeHints 汇入结果 llm_hints
+            if (type == typeof(GameObject) && methodName == "Find" && invokeResult == null && context != null)
+            {
+                var searchedName = args is { Length: > 0 } && args[0] is string s ? s : null;
+                context.RuntimeHints.Add(searchedName != null
+                    ? new LlmHint
+                    {
+                        code = "HINT-GAMEOBJECT_FIND",
+                        message = $"Not found: \"{searchedName}\" — does not exist or is inactive (Find never returns inactive objects).",
+                        suggestion = $"find_objects includes inactive; in scripts use Object.FindObjectsOfType<GameObject>(true) filtered by name, or transform.Find(\"{searchedName}\")"
+                    }
+                    : new LlmHint
+                    {
+                        code = "HINT-GAMEOBJECT_FIND",
+                        message = "Target not found: does not exist or is inactive (Find never returns inactive objects).",
+                        suggestion = "find_objects includes inactive; in scripts use Object.FindObjectsOfType<GameObject>(true) filtered by name, or transform.Find(path)"
+                    });
+            }
+
+            return invokeResult;
         }
 
         /// <summary>

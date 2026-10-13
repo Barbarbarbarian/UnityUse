@@ -58,7 +58,7 @@ var btn = GetComponent<Button>();
 ```
 
 **常用命名空间**：
-- 默认 `using` 导入（无需显式导入，作用等同 C# using）：`System.Linq`、`UnityEngine`；编辑器下额外默认导入 `UnityEditor`（Player 构建不导入，编辑器 API 在 Player 中本就不可用）
+- 默认 `using` 导入（无需显式导入，作用等同 C# using）：仅 `UnityEngine`；编辑器下额外默认导入 `UnityEditor`（Player 构建不导入，编辑器 API 在 Player 中本就不可用）。`System.*` 命名空间（含 `System.Linq`）一律需要显式 `using`——与真实 Unity C# 一致（2026-10-13 收敛）；裸 `File`/`Directory`/`Path` 是歧义短名，IO 请用全限定 `System.IO.File`（只读白名单 + 工程根沙箱）
 - 其他常用命名空间（`UnityEngine.UI`、`UnityEngine.SceneManagement`、`TMPro`、`System.Collections.Generic` 等）的常用类型经内置短名缓存可达（`Button`/`List<>` 等可直接写），但并非 using 导入
 - 编辑器下 `AssetDatabase`、`EditorApplication` 等编辑器 API 短名直达，无需 `using UnityEditor;`（显式写仍被接受，与默认导入去重）；子命名空间类型（如 `UnityEditor.PackageManager.*`）不因此可达，与 C# using 语义一致
 

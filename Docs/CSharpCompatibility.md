@@ -470,14 +470,14 @@ void Outer() {
 
 ## 12. 默认导入命名空间（行为增强）
 
-UCMD 默认导入 `System.Linq` 命名空间，脚本中可直接使用 LINQ 扩展方法，无需显式 `using System.Linq;`。
+2026-10-13 起 UCMD 与 C# 一致：`System.Linq` 需要显式 `using System.Linq;`（默认导入仅剩 `UnityEngine`/编辑器 `UnityEditor`）。缺 using 时 LINQ 扩展方法解析失败，错误会直接给出 using 建议。
 
 默认导入集还包含 `UnityEngine`（所有上下文）与 `UnityEditor`（**仅编辑器**——Player 构建经 `#if UNITY_EDITOR` 编译剔除，编辑器 API 在 Player 中本就不可用）：编辑器下 `AssetDatabase`、`EditorApplication` 等编辑器 API 短名直达，显式 `using UnityEditor;` 仍被接受（与默认导入去重）；子命名空间类型（如 `UnityEditor.PackageManager.*`）不因此可达，语义与 C# using 一致。
 
 > **重要限制**：UCMD **不支持 Lambda 表达式**（`=>` 语法不可解析）。因此只有**无参** LINQ 扩展方法可用，带 Lambda 参数的方法（`Where`/`Select`/`Any(predicate)`/`OrderBy` 等）不可用。详见[语言限制定界表](Embedded/script_ref/safety.md)。
 
 ```ucmd
-// 无需 using System.Linq; 即可直接使用
+// 需要 using System.Linq;（与 C# 相同）
 var arr = new[] { 1, 2, 3, 4, 5 };
 arr.Reverse();                // ✅ 返回 { 5, 4, 3, 2, 1 }
 arr.First();                  // ✅ 返回 1
@@ -503,7 +503,7 @@ foreach (var x in arr) {
 
 | 特性 | UCMD | C# |
 |------|------|-----|
-| 使用 LINQ 方法 | ✅ 无需 using | 需要 `using System.Linq;` |
+| 使用 LINQ 方法 | 需要 `using System.Linq;`（2026-10-13 起与 C# 一致） | 需要 `using System.Linq;` |
 | 无参 LINQ 方法（`First`/`Count`/`Reverse` 等） | ✅ 支持 | ✅ 支持 |
 | Lambda 参数 LINQ 方法（`Where`/`Select` 等） | ❌ 不支持 | ✅ 支持 |
 | 扩展方法冲突 | 静默选择第一个匹配项 | 编译错误 CS0121（歧义） |

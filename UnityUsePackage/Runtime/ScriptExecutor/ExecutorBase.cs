@@ -18,6 +18,12 @@ namespace UnityUse.ScriptExecutor
         protected ExecutionContext _context = null!;
 
         /// <summary>
+        /// 最近一次执行的上下文（供调用方在 Execute 返回后读取运行期信息，
+        /// 如 RuntimeHints——Find 落空等只有执行时才知道的提示，2026-10-12）
+        /// </summary>
+        public ExecutionContext? LastContext => _context;
+
+        /// <summary>
         /// 获取语句执行委托（由子类提供具体的语句执行逻辑）
         /// </summary>
         protected abstract Action<Statement> ExecuteStatementForCall { get; }

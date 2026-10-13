@@ -64,32 +64,32 @@ namespace UnityUse.ScriptExecutor
                 //（静态文本匹配可能误报项目自有的 SetValue 方法——仅提示，运行时守卫才做准确判定）
                 "REFLECTION_USAGE",
                 new Regex(@"\.(SetValue|InvokeMember)\s*\(|Assembly\.Load", RegexOptions.Compiled),
-                "反射读已放行（GetFields/GetField/GetValue/typeof 等），但 SetValue 写、InvokeMember 任意调用、Assembly 装载会被拦截",
-                "字段/属性写入走指定写通道：Unity 对象+序列化字段 → PropUtils.SetProperty(obj, \"fieldName\", value)（Editor，Undo+持久化）；纯 C# 对象/非序列化字段/Player → DebugUtils.SetFieldValue(obj, \"fieldName\", value)；Assembly.Load 禁止"
+                "Reflection READS are allowed (GetFields/GetField/GetValue/typeof...), but SetValue writes, InvokeMember arbitrary calls, and Assembly.Load are blocked.",
+                "Writes must go through the designated channels: Unity object + serialized field -> PropUtils.SetProperty(obj, \"fieldName\", value) (Editor, Undo+persistent); plain C# object / non-serialized field / Player -> DebugUtils.SetFieldValue(obj, \"fieldName\", value). Assembly.Load is forbidden"
             ),
             (
                 "TMP_TEXT",
                 new Regex(@"GetComponent\s*<\s*TMP_Text\s*>", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-                "TMP_Text 是抽象基类，GetComponent<TMP_Text>() 会返回 null",
-                "使用 TextMeshProUGUI (UGUI) 或 TextMeshPro (世界空间 3D)"
+                "TMP_Text is an abstract base class; GetComponent<TMP_Text>() returns null.",
+                "Use TextMeshProUGUI (UGUI) or TextMeshPro (world-space 3D)"
             ),
             (
                 "ADD_COMPONENT_TMP_TEXT",
                 new Regex(@"AddComponent\s*<\s*TMP_Text\s*>", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-                "TMP_Text 是抽象基类，无法使用 AddComponent",
-                "使用 AddComponent<TextMeshProUGUI>() 或 AddComponent<TextMeshPro>()"
+                "TMP_Text is an abstract base class and cannot be used with AddComponent.",
+                "Use AddComponent<TextMeshProUGUI>() or AddComponent<TextMeshPro>()"
             ),
             (
                 "NEW_TMP_TEXT",
                 new Regex(@"\bnew\s+TMP_Text\s*\(", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-                "TMP_Text 是抽象基类，无法实例化",
-                "使用 new GameObject().AddComponent<TextMeshProUGUI>()"
+                "TMP_Text is an abstract base class and cannot be instantiated.",
+                "Use new GameObject().AddComponent<TextMeshProUGUI>()"
             ),
             (
                 "ARROW_FUNCTION",
                 new Regex(@"=>", RegexOptions.Compiled),
-                "UCMD 脚本不支持 Lambda 表达式/箭头函数（包括 LINQ 的 x => x > 0 形式）",
-                "使用普通表达式或显式循环；LINQ 方法如需条件筛选请用 for/foreach 循环代替"
+                "UCMD does not support lambda expressions / arrow functions (including LINQ forms like x => x > 0).",
+                "Use plain expressions or explicit loops; replace lambda-based LINQ filtering with for/foreach loops"
             ),
             // TRY_CATCH 规则已移除（2026-08）：try/catch/finally/throw 现在"解析接受 + 降级执行"——
             // try 块按普通块执行，catch/finally/throw 被丢弃（解析时有 Debug.LogWarning 提示），
@@ -97,14 +97,14 @@ namespace UnityUse.ScriptExecutor
             (
                 "CSHARP_FUNCTION_DEF",
                 new Regex(@"\b(?:public|private|protected|internal|static)\s+[\w<>\[\],]+\s+\w+\s*\([^;{}]*\)\s*\{", RegexOptions.Compiled),
-                "UCMD 函数声明不支持访问修饰符（public/private/static 等）",
-                "去掉修饰符即可：返回类型和参数类型都支持，如 int GetCount() { ... } 或 function GetPath(t) { return t.name; }"
+                "UCMD function declarations do not support access modifiers (public/private/static...).",
+                "Just drop the modifier: return types and parameter types are supported, e.g. int GetCount() { ... } or function GetPath(t) { return t.name; }"
             ),
             (
                 "THREADING_BLOCK",
                 new Regex(@"Thread\.Sleep\s*\(|SpinWait\.SpinUntil|Monitor\.Wait\s*\(|\.WaitOne\s*\(|Task\.Delay\s*\(|new\s+(?:System\.Threading\.)?(?:Mutex|Semaphore|AutoResetEvent|ManualResetEvent|EventWaitHandle)\b", RegexOptions.Compiled),
-                "UCMD 在编辑器主线程解释执行，Thread.Sleep 等阻塞调用会冻结整个编辑器（协作式超时在语句边界检查，卡在单次调用内部时无法触发，连日志都打不出）",
-                "等待请拆分多次调用：UnityUse execute_script a.ucmd; sleep 5; UnityUse execute_script b.ucmd —— Bash sleep 期间编辑器照常运行、帧照常推进，且每次 CLI 调用都会泵帧；等条件满足用 Agent 侧轮询（get_object / get_logs）"
+                "UCMD runs interpreted on the editor main thread; blocking calls like Thread.Sleep freeze the whole editor (the cooperative timeout checks at statement boundaries — stuck inside a single call it cannot fire, not even logs get out).",
+                "Split waiting across calls: UnityUse execute_script a.ucmd; sleep 5; UnityUse execute_script b.ucmd — during the Bash sleep the editor keeps running and frames advance (each CLI call pumps a frame); poll agent-side for the condition (get_object / get_logs)"
             ),
             // HINT-GAMEOBJECT_FIND 不在静态表里：按实际查找名字面量插值，见 Check() 的特判
             (
@@ -114,20 +114,20 @@ namespace UnityUse.ScriptExecutor
                 new Regex(
                     @"isPlaying\s*=\s*(?:true|false)|isPlayingOrWillChangePlaymode\s*=\s*|AssetDatabase\.(?:ImportAsset|Refresh|SaveAssets|MoveAsset|DeleteAsset)\s*\(|CompilationPipeline\.RequestScriptCompilation\s*\(|EditorBuildSettings\.scenes\s*=|ProjectSettings\.Save\s*\(|Client\.(?:Add|Remove|Embed|Reset)\s*\(|PlayerSettings\.[\w.]+\s*=",
                     RegexOptions.Compiled),
-                "检测到域重载触发操作：脚本中的 isPlaying 赋值、AssetDatabase 导入/保存、CompilationPipeline、包管理/PlayerSettings 修改都可能触发 Unity 域重载（重新编译）",
-                "域重载会中止本次 execute_script 调用（后续行不执行、调用可能看似挂起）。播放态切换请用 play_mode 工具（立即返回 stub、域重载后安全续跑；确认用 --wait 或 get_logs 'play mode changed'）；资产导入等操作建议拆分多次调用，并用 refresh_assets 返回的时间戳 + get_logs(since:) 收集新编译错误"
+                "Domain-reload triggering operation detected: isPlaying assignment, AssetDatabase import/save, CompilationPipeline, package-management/PlayerSettings changes in the script can all trigger a Unity domain reload (recompile).",
+                "A domain reload aborts the current execute_script call (later lines never run; the call may appear to hang). Use the play_mode tool for play-state switches (returns a stub immediately, safe to resume after reload; confirm with --wait or get_logs 'play mode changed'). Split asset imports across calls and collect new compile errors with the refresh_assets timestamp + get_logs(since:)"
             ),
             (
                 "SWITCH_STATEMENT",
                 new Regex(@"\bswitch\b", RegexOptions.Compiled),
-                "UCMD 脚本不支持 switch 语句",
-                "使用 if-else if-else 链代替"
+                "UCMD does not support switch statements.",
+                "Use an if-else if-else chain instead"
             ),
             (
                 "LOCK_STATEMENT",
                 new Regex(@"\block\b", RegexOptions.Compiled),
-                "UCMD 脚本不支持 lock 语句",
-                "UCMD 脚本单线程执行，无需同步锁"
+                "UCMD does not support lock statements.",
+                "UCMD scripts execute single-threaded; no synchronization locks are needed"
             ),
         };
 
@@ -156,40 +156,30 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            // HINT-GAMEOBJECT_FIND（2026-10-09 改写）：Find 落空两大成因合并诊断（不存在 / 未激活），
-            // 按字面量实参内插实际查找名——评测中 agent 单轮可见 15+ 次，文案保持两行。
-            // 注意：GameObject.Find(name, true) 双参重载不存在（2026-10-09 BioMed 实测），
-            // 文案与补救只允许已验证可行的两条路：find_objects 含 inactive；
-            // Object.FindObjectsOfType<GameObject>(true) 按名过滤；transform.Find(路径)。
-            var findLiteral = GameObjectFindLiteral.Match(script);
-            if (findLiteral.Success)
+            // LINQ_MISSING_USING（2026-10-13 System.* 收敛）：System.Linq 不再默认导入
+            // （与真实 Unity C# 一致），扩展方法解析受 using 门控——.First()/.Count() 等
+            // 没写 using 会解析失败。源码出现 LINQ 方法调用形态且无 using System.Linq 时
+            // 预先提示（presence 触发在这里是对的：调用意图就写在源码里）
+            if (!script.Contains("using System.Linq") &&
+                LinqMethodCall.IsMatch(script))
             {
-                var name = findLiteral.Groups[1].Value;
                 hints.Add(new LlmHint
                 {
-                    code = "HINT-GAMEOBJECT_FIND",
-                    message = $"未找到 \"{name}\"：不存在或未激活（Find 不检索未激活物体）。",
-                    suggestion = $"find_objects 含 inactive；脚本内 Object.FindObjectsOfType<GameObject>(true) 按名过滤，或 transform.Find(\"{name}\")"
-                });
-            }
-            else if (GameObjectFindAny.IsMatch(script))
-            {
-                // 非字面量实参（变量/拼接）：无法内插名字，出通用形态
-                hints.Add(new LlmHint
-                {
-                    code = "HINT-GAMEOBJECT_FIND",
-                    message = "未找到目标物体：不存在或未激活（Find 不检索未激活物体）。",
-                    suggestion = "find_objects 含 inactive；脚本内 Object.FindObjectsOfType<GameObject>(true) 按名过滤，或 transform.Find(路径)"
+                    code = "LINQ_MISSING_USING",
+                    message = "LINQ extension method calls detected (.First()/.Count()...) but System.Linq is no longer default-imported (2026-10-13, aligned with real Unity C#) — without the using these calls fail to resolve.",
+                    suggestion = "Add using System.Linq; at the top of the script (same as real C#); or use instance members / explicit loops instead"
                 });
             }
 
+            // HINT-GAMEOBJECT_FIND 已移出静态预扫（2026-10-12）：预扫是"源码出现 GameObject.Find(
+            // 即挂"的 presence 触发——Find 全部命中的脚本也挂（评测三面反馈常驻误报）。现改为
+            // 运行期 Find 真返回 null 时经 ExecutionContext.RuntimeHints 追加（见
+            // BuiltinFunctions.InvokeStaticMethod 的 Find 钩子），命中不再产生提示。
             return hints;
         }
 
-        private static readonly Regex GameObjectFindLiteral =
-            new Regex(@"\bGameObject\.Find\s*\(\s*""([^""]*)""", RegexOptions.Compiled);
-
-        private static readonly Regex GameObjectFindAny =
-            new Regex(@"\bGameObject\.Find\s*\(", RegexOptions.Compiled);
+        private static readonly Regex LinqMethodCall = new Regex(
+            @"\.\s*(?:First|Last|Reverse|OrderBy|OrderByDescending|Any|All|Sum|Max|Min|Average|Distinct|ToList|ToArray|Count|Select|Where|Skip|Take)\s*\(",
+            RegexOptions.Compiled);
     }
 }

@@ -1285,7 +1285,13 @@ namespace UnityUse.ScriptExecutor
 #if UNITY_EDITOR
             if (!Application.isPlaying && target is UnityEngine.Object unityObj)
             {
-                if (PropUtils.TryGetProperty(unityObj, memberAccess.MemberName, out var editorValue))
+                // Object 本体原生成员（name/hideFlags）跳过序列化通道：m_ 前缀映射会把 name
+                // 劫持到序列化 m_Name——资产类对象（Shader/Mesh 等）该字段是空串，真值在
+                // native 属性里，反射才读得到（2026-10-12 修复 Shader.name 空串，三面复现）
+                var isNativeObjectMember =
+                    memberAccess.MemberName == "name" || memberAccess.MemberName == "hideFlags";
+                if (!isNativeObjectMember &&
+                    PropUtils.TryGetProperty(unityObj, memberAccess.MemberName, out var editorValue))
                 {
                     return editorValue;
                 }
