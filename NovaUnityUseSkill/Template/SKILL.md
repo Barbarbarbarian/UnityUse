@@ -128,8 +128,8 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | `refresh_assets` | Force asset refresh + script recompile; returns a timestamp for `get_logs --since` scoping |
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
 | `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
-| `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend; details: references/ToolsDetail.md) |
-| `input_script <file> [--backend=...]` / `input_status` / `input_abort` | UIS input scripts: keyboard/drag/type timing (details: references/ToolsDetail.md) |
+| `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
+| `input_script <file> [--backend=...]` / `input_status` / `input_abort` | UIS input scripts: keyboard/drag/type timing; `--no-pause` skips the end-of-run editor pause |
 | `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
@@ -142,9 +142,6 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | Before writing ANY UCMD script | "Script Language Essentials" below (this file) |
 | Full language details / declaration forms / semicolon boundaries | [references/script_ref/](references/script_ref/) — one file per section (basic/types/control/builtin/safety/addon), same source the script_ref tool serves |
 | UCMD vs C# behavioral differences | [references/CSharpCompatibility.md](references/CSharpCompatibility.md) |
-| Anything fails oddly (parse errors, null finds, stale screenshots, limits, asmdef CS0246) | [references/KnownGotchas.md](references/KnownGotchas.md) |
-| Numeric acceptance / evidence collection / verify-before-changing | [references/VerificationPatterns.md](references/VerificationPatterns.md) |
-| click_ui mechanics, screenshot freshness, UIS input scripts, Profiler | [references/ToolsDetail.md](references/ToolsDetail.md) |
 | Built Player / remote debugging | [references/RuntimePlayer.md](references/RuntimePlayer.md) |
 
 
@@ -199,7 +196,7 @@ Confirmed working (2026-10 live-verified):
 
 Not supported (parse or resolution error):
 
-- **Plain dotted type declarations** (`UnityEngine.UI.Button b`, `TMPro.TMP_Text t`) — the top agent trap; see Top Gotchas #1 and [KnownGotchas.md](references/KnownGotchas.md) A1
+- **Plain dotted type declarations** (`UnityEngine.UI.Button b`, `TMPro.TMP_Text t`) — the top agent trap (Gotcha #1 below)
 - **Shift operators** `<<` `>>` — use multiplication/division by powers of two
 - Pattern binding `obj is T x` — use `as` + null check
 - Null-conditional indexing `x?[0]` — use `if (x != null) { ... x[0] ... }`
@@ -307,7 +304,7 @@ UnityUse refresh_assets
 UnityUse get_logs --since="<timestamp>" --level=error
 ```
 
-> Do **not** rely on `AssetDatabase.Refresh()` inside UCMD scripts — folder-level imports may skip new files, and editor focus states can defer processing. `refresh_assets` is dispatched through the editor main-loop update, works in background, and forces script compilation explicitly. If compile errors persist across refreshes with types that visibly exist, suspect the asmdef pitfall ([KnownGotchas.md](references/KnownGotchas.md) C3).
+> Do **not** rely on `AssetDatabase.Refresh()` inside UCMD scripts — folder-level imports may skip new files, and editor focus states can defer processing. `refresh_assets` is dispatched through the editor main-loop update, works in background, and forces script compilation explicitly. If compile errors persist across refreshes for types that visibly exist, suspect the asmdef pitfall: an .asmdef cannot reference Assembly-CSharp (Unity silently drops it → CS0246; give that code its own asmdef).
 
 ## Async Commands & Domain Reloads
 
@@ -325,16 +322,15 @@ State files: `.unityuse/` in the CLI working directory (`connection`) and `<proj
 2. **Plain dotted type declarations are a parse error** (`TMPro.TMP_Text t = ...;` → `Unexpected token: 'TMPro'`) → `var`, `using` + short name, or a generic form (`System.Collections.Generic.List<int> l;` works). Missing `;` elsewhere reports cleanly as `Expected ';'` — no cascades
 3. **Object creation limit: 512/script — only UnityEngine.Object instances count** (GameObject/Component/asset objects; `new Vector3`/`new Color` and other value-type temporaries are free) → the error carries both remedies (user raises it in Control Panel, or split into batches); objects before the failure are NOT rolled back
 4. **`GetComponent` with a fully-qualified abstract base works** (`go.GetComponentInChildren(TMPro.TMP_Text)` returns the concrete subclass) — "(abstract) returns null" is almost always Gotcha #2 in disguise
-5. **Stale screenshots** when paused/unfocused → check `unpaused`/`frame_before`; prefer `get_object` state readback (references/VerificationPatterns.md)
+5. **Stale screenshots** when paused/unfocused → check `unpaused`/`frame_before`; prefer `get_object` state readback over screenshots
 6. **`SaveOpenScenes` fails in Play mode** — exit play first
 7. **`--delete-on-success` removes the script** — rerunning the path fails file-not-found; use `=false` or `execute_code`
 8. **Chained pwsh commands mix output** — split steps or add `echo "=== step ==="` separators; check `$LASTEXITCODE`
 
-Full symptom/root-cause/workaround/repro for each: [references/KnownGotchas.md](references/KnownGotchas.md)
 
 ## Security Restrictions (summary)
 
-Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `Invoke`, or blacklisted members (`OpenURL`, `EditorApplication.Exit`, dialogs); `System.IO` is a read-only whitelist inside the project. Reflection **reads** are allowed. Deny-list = defense-in-depth, **not an isolation boundary — never run untrusted scripts**. Full boundary: [references/KnownGotchas.md](references/KnownGotchas.md) C4; language limits: [references/script_ref/safety.md](references/script_ref/safety.md).
+Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `Invoke`, or blacklisted members (`OpenURL`, `EditorApplication.Exit`, dialogs); `System.IO` is a read-only whitelist inside the project. Reflection **reads** are allowed. Deny-list = defense-in-depth, **not an isolation boundary — never run untrusted scripts**. Full boundary and category lists: [references/script_ref/safety.md](references/script_ref/safety.md).
 
 ## Typical Workflow
 

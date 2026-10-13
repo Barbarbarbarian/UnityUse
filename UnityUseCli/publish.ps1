@@ -51,9 +51,6 @@ Copy-Item -Path (Join-Path $RepoRoot "Docs/CSharpCompatibility.md") -Destination
 Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/uis_ref") -Destination $ReferencesDir -Recurse -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/script_ref") -Destination $ReferencesDir -Recurse -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/workflow") -Destination $ReferencesDir -Recurse -Force
-Copy-Item -Path (Join-Path $RepoRoot "Docs/KnownGotchas.md") -Destination (Join-Path $ReferencesDir "KnownGotchas.md") -Force
-Copy-Item -Path (Join-Path $RepoRoot "Docs/ToolsDetail.md") -Destination (Join-Path $ReferencesDir "ToolsDetail.md") -Force
-Copy-Item -Path (Join-Path $RepoRoot "Docs/VerificationPatterns.md") -Destination (Join-Path $ReferencesDir "VerificationPatterns.md") -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/RuntimePlayer.md") -Destination (Join-Path $ReferencesDir "RuntimePlayer.md") -Force
 
 Write-Host "UnityUseCli publish completed: $OutputDir" -ForegroundColor Green

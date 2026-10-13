@@ -12,4 +12,4 @@
 | 安全与限制 | 安全模型/执行限制/语言限制定界表 | [safety.md](Embedded/script_ref/safety.md) |
 | Addon 格式 | 元数据/参数定义/编程调用 | [addon.md](Embedded/script_ref/addon.md) |
 
-相关：[C# 兼容性差异](CSharpCompatibility.md) ｜ [语法指针页（ANTLR 文法）](ScriptGrammar.md) ｜ [已知坑](KnownGotchas.md)
+相关：[C# 兼容性差异](CSharpCompatibility.md)。语法真相源是 ANTLR 文法（`tools/antlr/*.g4`）。

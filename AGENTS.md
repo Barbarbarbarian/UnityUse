@@ -244,7 +244,7 @@ The `.g4` files are the single source of truth for syntax. Never hand-edit files
 5. **Verify (dump-diff)**: `dotnet run -- --dump-corpus > after.txt` and diff against a dump taken BEFORE the change — every difference must be an intended one; unplanned accept/reject flips or AST diffs are regressions
 6. **Ship to the package**: regenerate with `-package UnityUse.ScriptExecutor.Antlr.Gen` into `UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/`, and sync `AntlrAstBuilder.cs`/`AntlrDriver.cs` (adjust namespace + `#nullable enable`; keep `AntlrDriver`/`AntlrParseError` public — the Editor asmdef needs them)
 7. **Recompile the Editor**: junctioned package changes are not always picked up by `AssetDatabase.Refresh()` — force-reimport the changed `.cs` files via `AssetDatabase.ImportAsset(..., ForceSynchronousImport)` if the compile doesn't trigger
-8. **Smoke test** in the Editor via `execute_script` (success case + a parse-error case), then update docs: `Docs/Embedded/script_ref/<section>.md` is the single source (embedded into binaries and served by `script_ref`; regenerate overviews with `python tools/gen-docs-overview.py`, then `dotnet run tools/EmbeddedDocsCatalogTests.cs` must stay green; `Docs/ScriptGrammar.md` pointer page if behavior changed)
+8. **Smoke test** in the Editor via `execute_script` (success case + a parse-error case), then update docs: `Docs/Embedded/script_ref/<section>.md` is the single source (embedded into binaries and served by `script_ref`; regenerate overviews with `python tools/gen-docs-overview.py`, then `dotnet run tools/EmbeddedDocsCatalogTests.cs` must stay green)
 
 Note: a change that intentionally alters behavior of currently-valid scripts (not just accepting new ones) is a breaking change — discuss first, and make the intended corpus diffs explicit in the change description.
 
@@ -335,7 +335,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
 - [Tools](Docs/Tools.md) - Available MCP tools
 - [Script Language](Docs/ScriptLanguage.md) - pointer page; content lives per-section in Docs/Embedded/script_ref/ (single source: same files are compiled into the binaries via EmbeddedResource and served by the script_ref tool — edit sections there, never in DocsTools.cs)
-- [Script Grammar](Docs/ScriptGrammar.md) - Grammar pointer page (authoritative grammar: `tools/antlr/*.g4`)
+- Grammar (authoritative): `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4` — the old pointer page (Docs/ScriptGrammar.md) is archived; the .g4 files are the single source of truth
 - [C# Compatibility](Docs/CSharpCompatibility.md) - Behavioral differences from C#
 - [Design Decisions](Docs/DesignDecisions.md) - Design rationale and decision log
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour

@@ -46,9 +46,6 @@ dotnet publish -c Release -r $Platform -o $BinDir
 Write-Host "Step 4: Copying reference docs..." -ForegroundColor Yellow
 $ReferenceDocs = @(
     "CSharpCompatibility.md",
-    "KnownGotchas.md",
-    "ToolsDetail.md",
-    "VerificationPatterns.md",
     "RuntimePlayer.md"
 )
 foreach ($doc in $ReferenceDocs) {
@@ -78,4 +75,4 @@ Write-Host "" -ForegroundColor Green
 Write-Host "Contents:" -ForegroundColor White
 Write-Host "  - SKILL.md" -ForegroundColor Gray
 Write-Host "  - bin/UnityUse.exe (and dependencies)" -ForegroundColor Gray
-Write-Host "  - references/ (CSharpCompatibility / KnownGotchas / ToolsDetail / VerificationPatterns / RuntimePlayer + script_ref/ uis_ref/ workflow/ section dirs)" -ForegroundColor Gray
+Write-Host "  - references/ (CSharpCompatibility / RuntimePlayer + script_ref/ uis_ref/ workflow/ section dirs)" -ForegroundColor Gray
