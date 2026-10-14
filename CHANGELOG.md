@@ -1555,6 +1555,14 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 
 ### Fixed
 
+- Publish.ps1 NU1103 after the machine's .NET SDK updated in place (10.0.204 →
+  10.0.402): the new band implicitly requires Microsoft.NET.ILLink.Tasks >= 10.0.13,
+  which the huaweicloud-only NuGet source doesn't carry (max stable there is 10.0.12;
+  the old band's 10.0.12 is what the local cache had). NuGet.config now lists nuget.org
+  as a second source — the package is in the local cache after one restore, so future
+  restores survive nuget.org being unreachable again. Freshly published binaries
+  smoke-verified to carry the run2 fixes (enum names, generic inference)
+
 **run2 retest defect batch (D11/D14/D17/D18, 2026-10-14) — D11 reopened with a repro
 and closed, D14 root-caused after the earlier "likely Unity-native" deferral**
 
