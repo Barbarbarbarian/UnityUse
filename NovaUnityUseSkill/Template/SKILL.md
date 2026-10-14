@@ -187,6 +187,7 @@ Confirmed working (2026-10 live-verified):
 - **Bitwise `& | ^ ~`** (C# precedence; enum ops via underlying type) — **shifts `<< >>` NOT supported**
 - **`typeof(T)`** returns `System.Type`; reflection reads (`GetField(s)`/`GetValue`) work on readable members
 - Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while`, early `return`
+- Indexing `a[i]`: arrays/List + strings (int index), dictionaries, and any single-parameter public `this[]` indexer via reflection (e.g. Newtonsoft `jObj["key"]` read/write/chain)
 - Enum member access and **enum values as method parameters** (`EnumType.Member` or numeric cast `(EnumType)0`). Generic method calls (`GetComponentInChildren<T>(true)`) and constructed generics (`new System.Collections.Generic.List<UnityEditor.Foo>()`), including using-resolved type args
 - Arrays: element read/write `a[i]`, `.Length`, foreach all work
 - Top-level functions: typed (`int Fib(int n) { ... }`) or `function Fib(n) { ... }`; recursion works (depth limit 50). Defining a function inside another function body also runs — it registers as a global function once the outer function executes, so prefer top-level definitions

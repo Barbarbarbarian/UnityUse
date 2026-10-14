@@ -189,11 +189,9 @@ namespace UnityUse.ScriptExecutor
             }
             else
             {
-                // 与读路径对称:此前此处静默 break,赋值无声消失(自定义 this[] 类型、
-                // 非 int 下标、string 目标),脚本报成功
-                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
-                    $"Type '{listObj.GetType().Name}' does not support indexer assignment in UCMD " +
-                    "(supported: IList with int index, IDictionary). The assignment was NOT performed.");
+                // 自定义 this[] 反射兜底（不支持/不可写时由其抛出终结错误——
+                // 此前这里静默 break，赋值无声消失，脚本报成功）
+                WriteCustomIndexerValue(listObj, indexObj, value, indexer);
             }
         }
 
@@ -238,8 +236,98 @@ namespace UnityUse.ScriptExecutor
                 return dict[index];
             }
 
-            throw new ScriptRuntimeException(indexer.Line, indexer.Column,
-                $"Type '{target.GetType().Name}' does not support indexing");
+            // 自定义 this[] 反射兜底（不支持时由其抛出终结错误）
+            return ReadCustomIndexerValue(target, index, indexer);
+        }
+
+		/// <summary>
+		/// 自定义索引器反射兜底（读侧）：a[i] 的 IList/string/IDictionary 三条 fast path
+		/// 未命中后走这里。C# 索引器编译成公共 Item 属性（get_Item/set_Item），
+		/// 按键类型选重载（见 ReflectionHelper.FindIndexerProperty）后反射调用 getter。
+		/// 动机：Newtonsoft JObject 只实现泛型 IDictionary&lt;string,JToken&gt;、不实现
+		/// 非泛型 IDictionary——此前 jObj["key"] 直落 "does not support indexing" 报错。
+		/// </summary>
+		private static object ReadCustomIndexerValue(object target, object index, IndexerExpression indexer)
+        {
+            var targetType = target.GetType();
+            var indexerProperty = ReflectionHelper.FindIndexerProperty(targetType, index.GetType());
+            if (indexerProperty == null || !indexerProperty.CanRead)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    BuildUnsupportedIndexingMessage(targetType, readSide: true));
+            }
+
+            RuntimeTypeGuard.ThrowIfMemberReadBlocked(targetType, indexerProperty.Name);
+
+            try
+            {
+                var key = ReflectionHelper.ConvertValue(index,
+                    indexerProperty.GetIndexParameters()[0].ParameterType);
+                return indexerProperty.GetValue(target, new[] { key });
+            }
+            catch (System.Reflection.TargetInvocationException tie)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    $"Indexer on '{targetType.Name}' threw: {tie.InnerException?.Message ?? tie.Message}");
+            }
+            catch (System.Exception ex)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    $"Failed to read indexer on '{targetType.Name}': {ex.Message}");
+            }
+        }
+
+		/// <summary>自定义索引器反射兜底（写侧），与读侧对称。</summary>
+		private static void WriteCustomIndexerValue(object listObj, object indexObj, object value,
+			IndexerExpression indexer)
+        {
+            var targetType = listObj.GetType();
+
+            // 值类型索引器赋值：SetValue 写的是装箱副本，改动会静默丢失——显式拒绝
+            // （静默无效比报错更糟；整体换 struct 的写法可用）
+            if (targetType.IsValueType)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    $"Cannot assign through an indexer on value type '{targetType.Name}': the write would target " +
+                    "a boxed copy and be lost. Assign the whole struct instead (var s = holder; s[i] = value; holder = s;).");
+            }
+
+            var indexerProperty = ReflectionHelper.FindIndexerProperty(targetType, indexObj.GetType());
+            if (indexerProperty == null || !indexerProperty.CanWrite)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    BuildUnsupportedIndexingMessage(targetType, readSide: false) + " The assignment was NOT performed.");
+            }
+
+            RuntimeTypeGuard.ThrowIfMemberWriteBlocked(targetType, indexerProperty.Name);
+
+            try
+            {
+                var key = ReflectionHelper.ConvertValue(indexObj,
+                    indexerProperty.GetIndexParameters()[0].ParameterType);
+                var convertedValue = ReflectionHelper.ConvertValue(value, indexerProperty.PropertyType);
+                indexerProperty.SetValue(listObj, convertedValue, new[] { key });
+            }
+            catch (System.Reflection.TargetInvocationException tie)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    $"Indexer setter on '{targetType.Name}' threw: {tie.InnerException?.Message ?? tie.Message} " +
+                    "The assignment was NOT performed.");
+            }
+            catch (System.Exception ex)
+            {
+                throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                    $"Failed to write indexer on '{targetType.Name}': {ex.Message} The assignment was NOT performed.");
+            }
+        }
+
+        /// <summary>索引不可用时的终结错误文案（读/写共用，保持与既有断言子串兼容）。</summary>
+        private static string BuildUnsupportedIndexingMessage(Type targetType, bool readSide)
+        {
+            var verb = readSide ? "indexing" : "indexer assignment";
+            return $"Type '{targetType.Name}' does not support {verb} in UCMD " +
+                   "(supported: IList/string with int index, IDictionary, single-parameter this[] via reflection; " +
+                   "multi-dimensional or multi-argument indexers are not available)";
         }
 
         /// <summary>

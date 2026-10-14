@@ -603,6 +603,45 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 找与键类型兼容的单参公共实例索引器（a[i] 的自定义 this[] 反射兜底）。
+        /// 多个重载兼容时取"参数类型最派生"者：JObject 同时有 Item[object]/Item[string]，
+        /// string 键必须选 Item[string] 而非先扫到的 Item[object]（走错重载会在
+        /// object 键语义下查错 bucket）。返回 null 表示该键类型无可用索引器。
+        /// </summary>
+        public static PropertyInfo FindIndexerProperty(Type targetType, Type keyType)
+        {
+            var cacheKey = (targetType, keyType);
+            lock (_cacheLock)
+            {
+                if (_indexerCache.TryGetValue(cacheKey, out var cached))
+                    return cached;
+            }
+
+            PropertyInfo best = null;
+            Type bestParamType = null;
+            foreach (var prop in targetType.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                var parameters = prop.GetIndexParameters();
+                if (parameters.Length != 1) continue;
+                var paramType = parameters[0].ParameterType;
+                if (!IsArgumentCompatible(paramType, keyType)) continue;
+
+                // 语法上 IndexerExpression 只有一个下标表达式，多参/多维索引器天然不在选择范围
+                if (best == null || (bestParamType != paramType && bestParamType.IsAssignableFrom(paramType)))
+                {
+                    best = prop;
+                    bestParamType = paramType;
+                }
+            }
+
+            lock (_cacheLock)
+            {
+                _indexerCache[cacheKey] = best;
+            }
+            return best;
+        }
+
+        /// <summary>
         /// 数值转换亲和度评分（2026-09 float-literal 批次，越小越优先）：
         /// 无后缀小数字面量改为 double 后，多个数值重载同时"可转换"时不能按声明序抢跑——
         /// Echo(3.14) 必须选 Echo(float) 而非声明在前的 Echo(int)（截断 + 精度丢失）。

@@ -1658,8 +1658,8 @@ namespace UnityUse.ScriptExecutor
                 return dict[index];
             }
 
-            throw new ScriptRuntimeException(indexer.Line, indexer.Column,
-                $"Type '{target.GetType().Name}' does not support indexing");
+            // 自定义 this[] 反射兜底（jObj["key"] 等自定义索引器类型；不支持时由其抛出终结错误）
+            return ReadCustomIndexerValue(target, index, indexer);
         }
 
         #endregion

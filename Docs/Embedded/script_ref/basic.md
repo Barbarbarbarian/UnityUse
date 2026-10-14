@@ -176,6 +176,17 @@ foreach (var name in names) {
 
 > ✅ **数组类型声明已支持（2026-08）**：`int[] a = new int[]{1,2};`、`string[] names;`（无初始化器为 null）、`System.String[] dotted` 均可。`new T[]{...}` 现在产出强类型 `T[]`（此前为 `object[]`），`Split(new char[]{','})` 等需要具体类型数组的 API 直接可用。带类型声明的裸数组简写 `int[] a = {1,2};` 同样支持（2026-09）。
 
+> ✅ **自定义索引器已支持（2026-10）**：`a[i]` 在数组/List、字符串、字典之外，还支持任意类型的**单参公共 `this[]` 索引器**——多条 fast path 未命中时按 `Item` 属性重载选择（参数类型最派生者胜出）后反射读写。典型场景 Newtonsoft JSON：
+>
+> ```csharp
+> using Newtonsoft.Json.Linq;
+> var j = JObject.Parse("{\"player\":{\"hp\":100}}");
+> var hp = j["player"]["hp"];        // JToken，链式索引
+> j["player"]["hp"] = 200;           // 索引器写入同样支持
+> ```
+>
+> 边界：多维/多参索引器不可用（语法只有单个下标表达式）；struct 上的索引器可读，**写会被显式拒绝**（写装箱副本会丢失改动）。
+
 ### 匿名对象
 
 匿名对象用于创建键值对结构，常用于传递参数或组织数据。与 C# 语法完全一致。

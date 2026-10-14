@@ -43,6 +43,18 @@ it became a derived field), not official release dates.
   fill_inputfield, UIS input scripts (run/get_input_status/abort, client-side
   wait), and the six debug_* session tools — all thin snake_case forwarders over
   the unchanged protocol, `wait`/`wait_timeout_sec` implemented plugin-side
+- custom `this[]` indexers now work in UCMD scripts: after the IList/string/
+  IDictionary fast paths miss, `a[i]` falls back to reflection over the type's
+  single-parameter public indexers (most-derived parameter type wins the
+  overload pick, e.g. JObject's Item[string] over Item[object]); read, write,
+  and compound assignment all go through it, guarded by the same
+  RuntimeTypeGuard member funnels as property access. Motivator:
+  `jObj["key"]` on Newtonsoft JObject previously errored with "does not
+  support indexing" (JObject implements only the generic IDictionary<string,
+  JToken>, not the non-generic one). Limits: multi-argument/multi-dimensional
+  indexers stay unavailable (single-index grammar), and writing through an
+  indexer on a struct is explicitly rejected (the boxed-copy write would be
+  silently lost)
 
 ### Changed
 

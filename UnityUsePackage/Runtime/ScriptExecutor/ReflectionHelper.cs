@@ -39,6 +39,10 @@ namespace UnityUse.ScriptExecutor
         // 缓存绕过门控（.First() 在 System.Linq 退出默认导入后仍"幽灵可用"）
         private static readonly Dictionary<(Type, string, int, string), MethodInfo> _extensionMethodCache = new Dictionary<(Type, string, int, string), MethodInfo>();
 
+        // 索引器缓存 (targetType, keyType) -> PropertyInfo：a[i] 反射兜底的重载选择结果
+        // （value 可为 null = 探测过但无兼容索引器，负缓存，避免错误脚本重复扫描）
+        private static readonly Dictionary<(Type, Type), PropertyInfo> _indexerCache = new Dictionary<(Type, Type), PropertyInfo>();
+
         // 缓存锁（用于线程安全）
         private static readonly object _cacheLock = new object();
 
