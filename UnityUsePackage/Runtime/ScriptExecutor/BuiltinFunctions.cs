@@ -444,6 +444,16 @@ namespace UnityUse.ScriptExecutor
             // D9 模态守卫（2026-10）：场景保存 API 对无标题场景弹阻塞式另存为——
             // 在方法解析前拦截；主线程安全（处理器经 dispatcher 上主线程后才走到这里）
             RuntimeTypeGuard.ThrowIfSceneSaveWouldOpenModal(type, methodName, args);
+
+            // D14 事后置脏（2026-10-14，三面多轮复现）：PropUtils 写路径的 Undo.RecordObject
+            // 挂起记录在帧末才提交——脚本内 SaveScene 返回 isDirty=False，帧末的提交把场景
+            // 重新标脏，下一条只读脚本读到 True（agent 被迫双保存对冲）。保存前先 flush，
+            // 让挂起的脏标记落在保存之前；活编辑器实测（run2 序列）保存后保持干净。
+            if (type.FullName == "UnityEditor.SceneManagement.EditorSceneManager" &&
+                (methodName == "SaveScene" || methodName == "SaveOpenScenes"))
+            {
+                UnityEditor.Undo.FlushUndoRecordObjects();
+            }
 #endif
 
             var typeName = type.Name;
@@ -517,6 +527,16 @@ namespace UnityUse.ScriptExecutor
                     sb.Append(" Available overloads: ");
                     sb.Append(string.Join("; ", candidates.Select(c =>
                         $"{methodName}({string.Join(", ", c.GetParameters().Select(p => p.ParameterType.Name))})")));
+                    // 泛型方法缺显式类型实参且推断不出时，明确指出正字法（D18，2026-10-14）——
+                    // "no overload matches" 对泛型方法有误导性：不是类型不匹配，是 T 没填
+                    if (string.IsNullOrEmpty(typeArgument) && candidates.Any(c => c.IsGenericMethodDefinition))
+                    {
+                        var typeParams = string.Join(", ",
+                            candidates.First(c => c.IsGenericMethodDefinition).GetGenericArguments()
+                                .Select(g => g.Name));
+                        sb.Append($". This is a generic method: type inference could not fill <{typeParams}> " +
+                                  $"from the given arguments. Pass them explicitly, e.g. {type.Name}.{methodName}<ConcreteType>({sig}).");
+                    }
                     var mismatch = DescribeFirstMismatch(candidates, args);
                     if (mismatch != null) sb.Append($". {mismatch}");
                     throw new ScriptRuntimeException(sb.ToString());

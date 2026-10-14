@@ -583,6 +583,56 @@ namespace UnityUse.Editor {
 			return true;
 		}
 
+		/// <summary>
+		/// 枚举 SerializedProperty → 装箱枚举本体（D17，2026-10-14）。
+		/// Unity 2022.3 实测 boxedValue 对 Enum 属性返回底层 System.Int32 而非装箱枚举，
+		/// 直接透传会让脚本里 light.type.ToString() 得 "0"。优先接受恰好是枚举的 boxedValue
+		/// （版本行为改善时零成本受益）；否则经 targetObject 字段反射拿真实枚举类型，
+		/// Enum.ToObject(intValue) 还原——intValue 是原始值通道，含别名成员的枚举也正确。
+		/// 反射不可得（嵌套路径/数组元素/原生属性）时退回 int（与旧口径一致，可比较不可 ToString 出名）。
+		/// </summary>
+		private static object ReadEnumAsBoxedEnum(SerializedProperty property)
+		{
+#if UNITY_2022_1_OR_NEWER
+			var boxed = property.boxedValue;
+			if (boxed != null && boxed.GetType().IsEnum)
+				return boxed;
+#endif
+			var raw = property.intValue;
+			try
+			{
+				var path = property.propertyPath;
+				// 只处理单段字段路径（m_X）；嵌套（.）与数组（[）路径拿不到宿主字段，退回 int
+				if (path.IndexOf('.') < 0 && path.IndexOf('[') < 0)
+				{
+					var target = property.serializedObject.targetObject;
+					var targetType = target?.GetType();
+					if (targetType != null)
+					{
+						const System.Reflection.BindingFlags flags =
+							System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+							System.Reflection.BindingFlags.Instance;
+						// 托管字段（MonoBehaviour 的 [SerializeField] private enum 字段）
+						var field = targetType.GetField(path, flags);
+						if (field != null && field.FieldType.IsEnum)
+							return System.Enum.ToObject(field.FieldType, raw);
+						// 原生组件包装类（Light 等）没有 m_Type 托管字段，但有公共枚举属性 type——
+						// 剥 m_ 前缀后忽略大小写找属性（m_Type → type）
+						var propName = path.StartsWith("m_") ? path.Substring(2) : path;
+						var prop = targetType.GetProperty(propName,
+							flags | System.Reflection.BindingFlags.IgnoreCase);
+						if (prop != null && prop.PropertyType.IsEnum)
+							return System.Enum.ToObject(prop.PropertyType, raw);
+					}
+				}
+			}
+			catch
+			{
+				// 反射失败退回 int
+			}
+			return raw;
+		}
+
 		private static object GetPropertyValue(SerializedProperty property)
 		{
 			// 数组/List 字段：boxedValue 会抛 "is an array so it cannot be read"，
@@ -608,12 +658,10 @@ namespace UnityUse.Editor {
 				// 2026-10-12 修复（评测 P1）：返回装箱枚举本体（Light 实例等）而非 enumValueIndex
 				// 序号——序号与原始值在含别名成员的枚举上不等价，回读序号让
 				// `light.type == LightType.Spot` 恒 false（直赋失效的双重帮凶）
-				SerializedPropertyType.Enum =>
-#if UNITY_2022_1_OR_NEWER
-					property.boxedValue,
-#else
-					property.intValue,
-#endif
+				// 2026-10-14（D17）：2022.3 实测 Enum 属性的 boxedValue 返回底层 System.Int32
+				// 而非装箱枚举——脚本里 light.type.ToString() 得 "0"、按枚举名校验全部误判。
+				// 经字段反射还原枚举类型（Enum.ToObject），反射不可得时退回 int。
+				SerializedPropertyType.Enum => ReadEnumAsBoxedEnum(property),
 				SerializedPropertyType.Vector2 => property.vector2Value,
 				SerializedPropertyType.Vector3 => property.vector3Value,
 				SerializedPropertyType.Vector4 => property.vector4Value,

@@ -214,7 +214,8 @@ namespace UnityUse.Test {
 			var result = _testHelper.ExecuteScript($"listTypesInAssembly(\"{TestAssemblyName}\");");
 			var names = ToStringList(result);
 			Assert.IsTrue(names.Count > 0, "测试程序集至少应包含 Dummy 类型");
-			Assert.IsTrue(names.Count <= 100, "测试程序集类型数不应超过上限");
+			// 上限 100 条 + 1 行 "…上限" 提示行（2026-10-14 测试程序集类型数越过上限后会出现）
+			Assert.IsTrue(names.Count <= 101, "结果不应超过上限 100 + 提示行");
 		}
 
 		#endregion

@@ -316,7 +316,7 @@ Compilation and entering Play mode trigger a **domain reload** (static state wip
 
 State files: `.unityuse/` in the CLI working directory (`connection`) and `<projectRoot>/.unityuse/` in Unity (`session.json`, `logs/`) — add to `.gitignore`.
 
-## Top Gotchas (the 8 that cost real agent time)
+## Top Gotchas (the 9 that cost real agent time)
 
 1. **`GameObject.Find` misses inactive objects** → `find_objects` (includes inactive) or `Transform.Find` on a known-active parent
 2. **Plain dotted type declarations are a parse error** (`TMPro.TMP_Text t = ...;` → `Unexpected token: 'TMPro'`) → `var`, `using` + short name, or a generic form (`System.Collections.Generic.List<int> l;` works). Missing `;` elsewhere reports cleanly as `Expected ';'` — no cascades
@@ -326,6 +326,7 @@ State files: `.unityuse/` in the CLI working directory (`connection`) and `<proj
 6. **`SaveOpenScenes` fails in Play mode** — exit play first
 7. **`--delete-on-success` removes the script** — rerunning the path fails file-not-found; use `=false` or `execute_code`
 8. **Chained pwsh commands mix output** — split steps or add `echo "=== step ==="` separators; check `$LASTEXITCODE`
+9. **`IsValidFolder=True` but the disk folder is missing / `CreateAsset` says "Parent directory must exist"** — an external process (git baseline restore) deleted the folder behind Unity's back; the AssetDatabase cache is now desynced from disk. `refresh_assets` does NOT delete folders. Fix: recreate the folder with file-system tools (or do `CreateFolder` + `CreateAsset` in the SAME script so no window opens between them) — retrying `CreateFolder` alone keeps returning the stale guid
 
 
 ## Security Restrictions (summary)

@@ -139,6 +139,33 @@ namespace UnityUse.Test.Editor
         #region GetProperty 测试
 
         [Test]
+        public void PropUtils_GetProperty_Enum_ReturnsBoxedEnumNotInt()
+        {
+            // D17（2026-10-14）：Unity 2022.3 的 SerializedProperty.boxedValue 对 Enum 属性
+            // 返回底层 System.Int32——light.type.ToString() 得 "0"、按枚举名校验全部误判。
+            // 修复后经字段/属性反射还原枚举类型（原生组件走 m_ 剥前缀的属性回退）。
+            var go = new GameObject("EnumReadProbe");
+            var light = go.AddComponent<Light>();
+
+            try
+            {
+                var value = PropUtils.GetProperty(light, "type");
+                Assert.IsNotNull(value);
+                Assert.That(value, Is.InstanceOf<LightType>(), "enum reads must be boxed enums, not raw ints");
+
+                // 脚本级语义（经执行器读取路由）：ToString 出名、相等比较成立
+                var scriptResult = _testHelper.ExecuteScript(
+                    "var l = GameObject.Find(\"EnumReadProbe\").GetComponent(Light);" +
+                    "return l.type.ToString() + \"|\" + (l.type == UnityEngine.LightType.Point);");
+                Assert.That(scriptResult, Is.EqualTo("Point|True"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void PropUtils_GetProperty_GetsPrivateSerializeField()
         {
             // Arrange

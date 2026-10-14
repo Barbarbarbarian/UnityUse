@@ -113,16 +113,20 @@ namespace UnityUse.ScriptExecutor
                             // 泛型参数约束不满足，跳过此候选
                         }
                     }
+                    else if (!m.IsGenericMethodDefinition)
+                    {
+                        candidates.Add(m);
+                    }
+                    // 泛型定义 + 显式类型解析失败：丢弃（开放式定义漏进 Invoke 只会抛模糊异常）
+                }
+            }
             else
             {
-                // 有限泛型推断（见 BuildProvisionalCandidates 注释）
+                // 无显式 <T>：有限泛型推断（BuildProvisionalCandidates）——推断成功的闭合
+                // 形式替换开放式定义参与下方三层匹配；推断不出则保留原始候选（开放式
+                // 泛型形参在赋值检查中通常不可匹配，自然淘汰）。2026-10-14（D18）前这里
+                // 一直是 rawCandidates——推断候选只参与了 params 打包预检，从未真正生效。
                 candidates = BuildProvisionalCandidates(rawCandidates, null, usings, args, argCount, argTypes);
-            }
-        }
-            }
-            else
-            {
-                candidates = rawCandidates;
             }
 
             // 1. 精确匹配：参数数量和类型都完全匹配
@@ -149,7 +153,10 @@ namespace UnityUse.ScriptExecutor
                 {
                     ExpandArgsWithDefaults(ref args, parameters, argCount);
                     ResolveStaticMemberReferences(ref args, parameters);
-                    return ProcessGenericMethod(method, typeArgument, usings);
+                    var resolved = ProcessGenericMethod(method, typeArgument, usings);
+                    // 开放式泛型定义无法 Invoke（零参泛型在策略 1 空泛命中、参数化泛型形参
+                    // 匹配失败都落不到闭合形态）——视为不匹配，落入报错路径（含泛型指路文案）
+                    if (!resolved.IsGenericMethodDefinition) return resolved;
                 }
             }
 
@@ -178,7 +185,8 @@ namespace UnityUse.ScriptExecutor
                 {
                     ExpandArgsWithDefaults(ref args, parameters, argCount);
                     ResolveStaticMemberReferences(ref args, parameters);
-                    return ProcessGenericMethod(method, typeArgument, usings);
+                    var resolved = ProcessGenericMethod(method, typeArgument, usings);
+                    if (!resolved.IsGenericMethodDefinition) return resolved;
                 }
             }
 
@@ -236,7 +244,8 @@ namespace UnityUse.ScriptExecutor
 
                 ExpandArgsWithDefaults(ref args, bestParams, argCount);
                 ResolveStaticMemberReferences(ref args, bestParams);
-                return ProcessGenericMethod(bestConvertible, typeArgument, usings);
+                var resolved = ProcessGenericMethod(bestConvertible, typeArgument, usings);
+                if (!resolved.IsGenericMethodDefinition) return resolved;
             }
 
             return null;
@@ -267,6 +276,8 @@ namespace UnityUse.ScriptExecutor
         /// 且某参数形为 IEnumerable&lt;T&gt;"的泛型定义，从实参运行时类型推断 T。
         /// 动机：string.Join(",", list) 不推断会被 params object[] 抢先打包成单元素 ToString
         /// （静默错误）。推断失败保留未填充候选。不做通用合一（过度设计）。
+        /// 2026-10-14（D18）扩展：形参类型恰为 T 本身（PrefabUtility.GetCorrespondingObjectFromSource&lt;T&gt;(T)
+        /// 等）同样从实参运行时类型推断——agent 不写显式 &lt;T&gt; 时此前直接"no overload matches"。
         /// </summary>
         private static List<MethodInfo> BuildProvisionalCandidates(List<MethodInfo> raw, string typeArgument, List<string> usings, object[] args, int argCount, Type[] argTypes)
         {
@@ -291,8 +302,10 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 有限泛型推断（克制版）：方法恰有 1 个泛型参数 T，且存在形为 IEnumerable&lt;T&gt; 的参数时，
-        /// 用对应实参的运行时类型沿接口链推断 T。推断不出返回 null。
+        /// 有限泛型推断（克制版）：方法恰有 1 个泛型参数 T 时，按序尝试两类形态——
+        /// 1) IEnumerable&lt;T&gt; 形参：沿实参接口链推断元素类型（string.Join 场景）；
+        /// 2) 形参恰为 T 本身：取实参运行时类型（GetCorrespondingObjectFromSource&lt;T&gt;(T) 场景）。
+        /// 推断不出返回 null；约束满足性由 MakeGenericMethod 验证。
         /// </summary>
 #nullable enable
         private static Type? TryInferSingleGenericArgument(MethodInfo method, object[] args)
@@ -325,6 +338,14 @@ namespace UnityUse.ScriptExecutor
                 if (argType.IsArray) return argType.GetElementType();
 
                 _ = t; // T 仅用于约束说明（单参数），实参接口链即答案
+            }
+
+            // 形参恰为 T 本身：实参运行时类型即答案（null 实参推不出——保留未填充候选）
+            for (int i = 0; i < parameters.Length && i < args.Length; i++)
+            {
+                if (parameters[i].ParameterType != t) continue;
+                var argType = args[i]?.GetType();
+                if (argType != null) return argType;
             }
             return null;
         }

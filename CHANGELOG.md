@@ -1553,6 +1553,84 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 - `run_tests`/`scan_test` collect all failure kinds with messages/stacks and wait for
   compilation to settle before starting
 
+### Fixed
+
+**run2 retest defect batch (D11/D14/D17/D18, 2026-10-14) — D11 reopened with a repro
+and closed, D14 root-caused after the earlier "likely Unity-native" deferral**
+
+- D11 (P0, DSH face): execute_script/execute_code `args` silently fell back to @param
+  defaults. Root cause is a form mismatch, layer-split: the dsh-plugin declares `args`
+  as `type: 'json'`, which compiles to an unconstrained schema — models routinely emit
+  the JSON object as a STRING under it; the plugin forwarded the string verbatim, and
+  the Editor-side parser only accepted JTokenType.Object, dropping the string silently
+  (success=true). Two-layer fix: the plugin normalizes string-form args to the object
+  (and rejects non-object JSON loudly), and ScriptCommands.ParseArgsToken additionally
+  accepts a JSON-encoded object string while turning every other malformed shape
+  (number/array/invalid JSON string) into an explicit error instead of silent
+  default-fallback. Verified end-to-end against a live editor through the built plugin:
+  both the object and string forms now return the injected values (a=7;b=hello);
+  CLI face unchanged (parses JSON itself); @param type convergence unchanged
+  (lossy values still error). MCP face structurally safe (Dictionary<string,object>
+  binding rejects a string loudly)
+- D14: scene no longer re-dirties after an in-script save. Root cause (reproduced
+  live, all faces): property writes go through PropUtils → `Undo.RecordObject`; the
+  pending undo records commit at END OF FRAME — i.e. AFTER the script's
+  SaveOpenScenes returns isDirty=False — and the commit re-marks the scene dirty, so
+  the next read-only script reports isDirty=True (agents compensated by
+  double-saving). EditorSceneManager.SaveScene/SaveOpenScenes now flush pending undo
+  records (Undo.FlushUndoRecordObjects) BEFORE saving, so the dirty flags land before
+  the save. Live-verified with the exact runner sequence: writes + save now stays
+  isDirty=False across subsequent read-only scripts. Notably Undo.AddComponent alone
+  (without property writes) never reproduced — batchmode differential probe isolated
+  RecordObject as the trigger
+- D17: enum reads via the SerializedObject channel return the boxed enum again —
+  `light.type.ToString()` gave "2" (numeric text), tripping every enum-name
+  self-check. Root cause: Unity 2022.3's SerializedProperty.boxedValue for Enum
+  properties returns the underlying System.Int32, not the boxed enum (the 2026-10-12
+  eval fix relied on that assumption). ReadEnumAsBoxedEnum now recovers the real enum
+  type — managed field first (MonoBehaviour serialized enum fields), then the
+  de-m_-prefixed public property (native wrapper classes like Light have no managed
+  m_Type field) — and boxes via Enum.ToObject(intValue) (raw-value channel, alias-
+  safe); reflection-unrecoverable shapes (nested/array paths) fall back to int.
+  Live-verified: type=Point/rt=LightType, equality against LightType.X works
+- D18: generic static methods now infer a single type argument from a plain-T
+  parameter — `PrefabUtility.GetCorrespondingObjectFromSource(go)` without `<T>`
+  previously died with "no overload matches" (agents burned calls rediscovering the
+  explicit-generic form). Two defects fixed: (1) BuildProvisionalCandidates' inferred
+  candidates were never wired into the three-strategy matching (a no-typeArgument
+  call matched against the OPEN generic definition — string.Join inference only ever
+  guarded params packing); (2) inference now also covers parameters typed exactly T
+  (GetCorrespondingObjectFromSource<T>(T)), not just IEnumerable<T>. Open generic
+  definitions can no longer leak to Invoke (zero-arg generics like Make<T>()
+  vacuously matched strategy 1 and threw a cryptic ArgumentException): unresolved
+  candidates count as no-match. Uninferable generic calls get explicit guidance
+  ("type inference could not fill <T> ... pass them explicitly, e.g. Name<ConcreteType>(...)").
+  Live-verified: both the inferred and explicit forms execute against a live editor
+- dsh-plugin: execute_code parameter description corrected — System.Linq is no
+  longer default-imported (stale text from before the System.* convergence)
+
+**D15/D16 investigation outcome (not product defects; documented)**
+
+- D15 "AssetDatabase.CreateFolder only writes memory": not reproducible in a healthy
+  editor — CreateFolder lands folder + .meta on disk immediately (live-verified). The
+  observed signature (IsValidFolder=True while the disk folder is missing, then
+  CreateAsset "Parent directory must exist", retries failing identically) is the
+  stale-AssetDatabase-cache state after the disk folder was deleted BEHIND Unity's
+  back by an external process (reproduced artificially: behind-the-back delete →
+  byte-identical error). IsValidFolder/CreateFolder consult the database;
+  CreateAsset requires the disk directory. Agent guidance documented in SKILL.md
+  gotchas: create folder + asset in the SAME script; if IsValidFolder disagrees with
+  the disk, an external process deleted the folder — recreate it file-system-side
+- D16 "refresh_assets deletes non-baseline Assets folders": verified NOT
+  NovaUnityUse — live-tested the full command flow (ForceSynchronousImport|ForceUpdate
+  Refresh + compile request + domain reload + post-reload rerun) with an empty
+  FS-created Assets folder: the folder survives, imported with its .meta (twice).
+  Code audit: no production path deletes asset folders (all Directory.Delete /
+  DeleteAsset calls live in test cleanup). The likely external deleter is the
+  benchmark orchestrator's git baseline restore (git clean/checkout removes the
+  UNTRACKED FS-created folder). refresh_assets' exact side-effect boundary is now
+  documented in Docs/Tools.md
+
 ## [0.1.0] - 2026-03-17 to 2026-07-22
 
 ### Added

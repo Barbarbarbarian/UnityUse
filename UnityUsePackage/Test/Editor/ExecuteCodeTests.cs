@@ -221,8 +221,8 @@ namespace UnityUse.Test.Editor
 				Assert.IsNotNull(light, "探针 Light 应存在");
 				Assert.AreEqual(LightType.Disc, light.type,
 					"引擎侧实际生效值（此前序号/原始值错位写成了别的成员或不变）");
-				Assert.AreEqual((int)LightType.Disc, result.data!.return_value,
-					"脚本回读应为装箱枚举（Disc 原始值 4；此前返回序号裸 int）");
+				Assert.AreEqual(LightType.Disc, result.data!.return_value,
+					"脚本回读应为装箱枚举本体（D17 后不再退化为裸 int；更早版本返回序号）");
 			}
 			finally
 			{

@@ -1231,6 +1231,8 @@ Get-Content -Raw code.ucmd | unity_use execute_stdin         # 管道形态（�
 
 `args` 的键会被注入为脚本开头的 `var` 声明，因此**只能是脚本顶部 `@param` 元数据声明过的参数名**（`// @param name : string = "default"`），未声明的键会被拒绝（防注入）。字符串值会做全量转义，数值固定以区域无关格式生成字面量。
 
+> **args 载荷形态（2026-10-14 起）**：标准形态是 JSON 对象；**也接受"JSON 编码的对象字符串"**（如 `"args": "{\"a\": 7}"`——某些宿主/模型面会把 JSON 参数序列化成字符串发出，此前这种形态被静默丢弃、脚本回落 `@param` 默认值）。其余形态（数值/数组/非 JSON 字符串）会**显式报错**并说明正确写法，不再静默回落。
+
 ```json
 {
   "args": {
@@ -1361,6 +1363,8 @@ list_addons(query: "ui")
 ```
 
 `timestamp`（ISO 8601）早于实际刷新时刻——agent 在等待编译完成后可将其作为 `get_logs` 的 `since` 参数，精确切分本次刷新后的编译报错日志。交叉连接（junction/symlink 导入的包）改动可能漏过变更扫描，见 [pair](#pair) 的 `package_is_link` 说明。
+
+> **副作用边界（2026-10-14 实测）**：`refresh_assets` 只做"强制同步刷新 + 请求编译"，**不会删除磁盘上的任何目录**（含外部文件系统侧创建的空目录——活编辑器全命令流实测两轮，空目录被正常导入并生成 .meta；生产代码中没有任何资产目录删除路径）。若你发现 `IsValidFolder` 返回 True 但磁盘目录不存在、或 `CreateAsset` 报 "Parent directory must exist"，那是**外部进程**（如 git 基线还原）绕过 Unity 删了目录，AssetDatabase 缓存与磁盘脱节——用文件系统工具重建目录即可恢复，无需反复重试 CreateFolder（缓存命中会静默返回旧 guid，磁盘依旧没有目录）。建议 CreateFolder 与 CreateAsset 写在**同一条脚本**里，缩小脱节窗口。
 
 ---
 

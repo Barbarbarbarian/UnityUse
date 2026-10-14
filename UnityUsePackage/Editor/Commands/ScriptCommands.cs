@@ -24,6 +24,7 @@ namespace UnityUse.ScriptExecutor
             string? contextObjectPath = null;
             string? scriptPath = null;
             Dictionary<string, object>? args = null;
+            string? argsError = null;
             bool deleteOnSuccess = false;
             string? resolvedScriptPath = null;  // 解析后的完整路径（用于删除）
 
@@ -39,12 +40,8 @@ namespace UnityUse.ScriptExecutor
                     scriptPath = jObj["script_path"]?.ToString();
                     deleteOnSuccess = jObj["delete_on_success"]?.Value<bool>() ?? false;
 
-                    // 解析 args 参数
-                    var argsToken = jObj["args"];
-                    if (argsToken != null && argsToken.Type == JTokenType.Object)
-                    {
-                        args = JObjectToDictionary((JObject)argsToken);
-                    }
+                    // 解析 args 参数（形态错误显式失败，不静默回落默认值——见 ParseArgsToken）
+                    (args, argsError) = ParseArgsToken(jObj["args"]);
                 }
                 catch (Exception ex)
                 {
@@ -53,6 +50,17 @@ namespace UnityUse.ScriptExecutor
             }
 
             var result = new ExecuteScriptResult { success = true };
+
+            if (argsError != null)
+            {
+                result.success = false;
+                result.errors = new List<ExecuteScriptError>
+                {
+                    new ExecuteScriptError { message = argsError }
+                };
+                LogScriptFailure(result);
+                return result;
+            }
 
             // script_path 是必需的
             if (string.IsNullOrWhiteSpace(scriptPath))
@@ -149,6 +157,7 @@ namespace UnityUse.ScriptExecutor
             string? contextObjectPath = null;
             string? code = null;
             Dictionary<string, object>? args = null;
+            string? argsError = null;
 
             if (!string.IsNullOrEmpty(parametersJson))
             {
@@ -157,11 +166,7 @@ namespace UnityUse.ScriptExecutor
                     var jObj = JObject.Parse(parametersJson!);
                     contextObjectPath = jObj["context_object_path"]?.ToString();
                     code = jObj["code"]?.ToString();
-                    var argsToken = jObj["args"];
-                    if (argsToken != null && argsToken.Type == JTokenType.Object)
-                    {
-                        args = JObjectToDictionary((JObject)argsToken);
-                    }
+                    (args, argsError) = ParseArgsToken(jObj["args"]);
                 }
                 catch (Exception ex)
                 {
@@ -170,6 +175,17 @@ namespace UnityUse.ScriptExecutor
             }
 
             var result = new ExecuteScriptResult { success = true };
+
+            if (argsError != null)
+            {
+                result.success = false;
+                result.errors = new List<ExecuteScriptError>
+                {
+                    new ExecuteScriptError { message = argsError }
+                };
+                LogScriptFailure(result);
+                return result;
+            }
 
             if (string.IsNullOrEmpty(code))
             {
@@ -600,6 +616,58 @@ namespace UnityUse.ScriptExecutor
         #endregion
 
         #region JSON Parsing
+
+        /// <summary>
+        /// 解析 execute_script/execute_code 的 args 载荷（D11，2026-10-14）。
+        /// 标准形态是 JSON 对象；字符串形态也接受——DSH 面把 args 声明为无约束 json，
+        /// 模型常把对象序列化成字符串发出。历史上字符串形态被静默丢弃、脚本回落
+        /// @param 默认值（success=true 的静默失败），现在改为：对象/对象字符串 → 注入；
+        /// 其余形态 → 显式报错，让调用方立刻看到。
+        /// </summary>
+        internal static (Dictionary<string, object>? Args, string? Error) ParseArgsToken(JToken? token)
+        {
+            if (token == null || token.Type == JTokenType.Null)
+                return (null, null); // 未传 args：合法，不注入
+
+            if (token.Type == JTokenType.Object)
+                return (JObjectToDictionary((JObject)token), null);
+
+            if (token.Type == JTokenType.String)
+            {
+                var text = token.Value<string>();
+                try
+                {
+                    var inner = JToken.Parse(text!);
+                    if (inner.Type == JTokenType.Object)
+                        return (JObjectToDictionary((JObject)inner), null);
+                    return (null,
+                        $"args was passed as a JSON-encoded string but decodes to a {DescribeJsonType(inner.Type)}, " +
+                        "not an object. Pass args as a JSON object: {\"name\": value, ...} matching the script's @param declarations.");
+                }
+                catch (Exception ex)
+                {
+                    return (null,
+                        $"args was passed as a string but is not valid JSON ({ex.Message}). " +
+                        "Pass args as a JSON object: {\"name\": value, ...} matching the script's @param declarations.");
+                }
+            }
+
+            return (null,
+                $"args must be a JSON object mapping @param names to values (got {DescribeJsonType(token.Type)}). " +
+                "Example: {\"a\": 7, \"b\": \"hello\"} for '// @param a : int' / '// @param b : string'.");
+        }
+
+        private static string DescribeJsonType(JTokenType type)
+        {
+            return type switch
+            {
+                JTokenType.Array => "an array",
+                JTokenType.Integer or JTokenType.Float => "a number",
+                JTokenType.Boolean => "a boolean",
+                JTokenType.String => "a string",
+                _ => type.ToString().ToLowerInvariant(),
+            };
+        }
 
         /// <summary>
         /// 将 JObject 转换为 Dictionary

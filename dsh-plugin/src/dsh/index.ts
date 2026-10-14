@@ -96,9 +96,31 @@ function payload(args: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(args)) {
     if (key === 'project' || key === 'wait' || key === 'wait_timeout_sec' || value === undefined) continue
-    out[key] = value
+    out[key] = key === 'args' ? normalizeArgs(value) : value
   }
   return out
+}
+
+/** `args` is declared `type: 'json'`, which compiles to an unconstrained schema —
+ * models routinely emit the JSON object as a STRING under it. The Unity handler
+ * wants the object form; silently forwarding the string made every injection
+ * fall back to @param defaults (D11). Parse strings here; anything that is not
+ * an object (or a string encoding one) is a caller error, surfaced loudly. */
+function normalizeArgs(value: unknown): unknown {
+  if (typeof value !== 'string') {
+    if (typeof value === 'object' && value !== null && !Array.isArray(value)) return value
+    throw new UnityUseError('cli', `args must be a JSON object (got ${Array.isArray(value) ? 'array' : typeof value})`)
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(value)
+  } catch (error) {
+    throw new UnityUseError('cli', `args is a string but not valid JSON: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new UnityUseError('cli', `args must be a JSON object when string-encoded (got ${Array.isArray(parsed) ? 'array' : typeof parsed})`)
+  }
+  return parsed
 }
 
 // ---------------------------------------------------------------------------
@@ -249,7 +271,7 @@ const SPECS: ToolSpec[] = [
       + 'On failure the code is dumped to Temp/last_error_code.ucmd (hint in llm_hints) so you can fix '
       + 'and re-run via execute_script. Same domain-reload caveat as execute_script.',
     params: {
-      code: { type: 'string', required: true, description: 'UCMD source (strict semicolons; System.Linq imported; UnityEditor imported in Editor).' },
+      code: { type: 'string', required: true, description: 'UCMD source (strict semicolons; UnityEngine imported + UnityEditor under the Editor; System.* needs explicit using, e.g. using System.Linq;).' },
       context_object_path: { type: 'string', description: 'Scene path of an object exposed to the script as context.' },
       args: { type: 'json', description: 'Parameter injection — keys must be declared by @param metadata.' },
     },
