@@ -186,6 +186,21 @@ namespace UnityUse.ScriptExecutor
             return null;
         }
 
+        public object? VisitSwitch(SwitchStatement stmt)
+        {
+            // switch 值与全部 case 表达式/节内语句都需安全检查（case 非常量是解释器宽松性）
+            stmt.Value.Accept(this);
+            foreach (var section in stmt.Sections)
+            {
+                foreach (var label in section.Labels)
+                {
+                    label.CaseValue?.Accept(this);
+                }
+                section.Block.Accept(this);
+            }
+            return null;
+        }
+
         public object? VisitTry(TryStatement stmt)
         {
             // try/catch/finally 块都需安全检查（catch 处理器同样是脚本代码）

@@ -86,6 +86,16 @@ namespace UnityUse.ScriptExecutor.Ast
 
         public override string ToString() => $"While({Condition})";
     }
+    public class SwitchStatement : Statement
+    {
+        public Expression Value { get; set; } = null!;
+        public List<SwitchSection> Sections { get; } = new List<SwitchSection>();
+
+        public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
+            => visitor.VisitSwitch(this);
+
+        public override string ToString() => $"Switch({Value}, {Sections.Count} sections)";
+    }
     public class TryStatement : Statement
     {
         public BlockStatement TryBlock { get; set; } = null!;
@@ -184,5 +194,21 @@ namespace UnityUse.ScriptExecutor.Ast
         public string? TypeName { get; set; }
         public string? VarName { get; set; }
         public BlockStatement Block { get; set; } = null!;
+    }
+
+    /// <summary>
+    /// switch 节（2026-10）：多个标签共享一组语句；节尾隐式 break（无 fallthrough）。
+    /// 每节独立作用域（C# 的 switch 全体共享一个作用域——UCMD 分节隔离更安全，文档已写明）。
+    /// </summary>
+    public class SwitchSection : AstNode
+    {
+        public List<SwitchCaseLabel> Labels { get; } = new();
+        public BlockStatement Block { get; set; } = null!;
+    }
+
+    /// <summary>case/default 标签：CaseValue 为 null 表示 default。</summary>
+    public class SwitchCaseLabel : AstNode
+    {
+        public Expression? CaseValue { get; set; }
     }
 }

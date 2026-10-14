@@ -288,6 +288,53 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 执行 while 语句
         /// </summary>
+        /// <summary>
+        /// 执行 switch 语句（2026-10）：按节顺序求值 case 标签（解释器天然支持非常量 case，
+        /// 比 C# 的常量限制宽松），UnityEquals 对比（字符串/枚举/数值跨类型与 == 同语义）；
+        /// 无匹配走 default；都没有则穿透出 switch（C# 语义）。节尾隐式 break——无 fallthrough
+        /// （C# 要求节尾显式 break/goto，UCMD 宽松化：LLM 偶尔漏写 break，静默 fallthrough
+        /// 比隐式退出危险得多）。break 被本语句消化（循环内的 switch，break 只退 switch）；
+        /// continue/return 照常外抛。每节独立作用域（C# 的 switch 全节共享一个作用域，
+        /// UCMD 分节隔离更安全）。
+        /// </summary>
+        protected void ExecuteSwitchStatement(SwitchStatement stmt, Action<Statement> executeStatement)
+        {
+            var value = EvaluateExpression(stmt.Value);
+
+            SwitchSection? matched = null;
+            SwitchSection? defaultSection = null;
+            foreach (var section in stmt.Sections)
+            {
+                foreach (var label in section.Labels)
+                {
+                    if (label.CaseValue == null)
+                    {
+                        defaultSection ??= section;
+                        continue;
+                    }
+                    var caseValue = EvaluateExpression(label.CaseValue);
+                    if (UnityEquals(value, caseValue))
+                    {
+                        matched = section;
+                        break;
+                    }
+                }
+                if (matched != null) break;
+            }
+
+            var target = matched ?? defaultSection;
+            if (target == null) return;
+
+            try
+            {
+                ExecuteBlock(target.Block, executeStatement);
+            }
+            catch (BreakException)
+            {
+                // break 退出 switch（不外抛——循环里的 switch 内 break 只退 switch，C# 语义）
+            }
+        }
+
         protected void ExecuteWhileStatement(WhileStatement stmt, Action<Statement> executeStatement)
         {
             while (true)

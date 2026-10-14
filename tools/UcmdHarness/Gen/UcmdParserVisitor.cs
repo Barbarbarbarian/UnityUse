@@ -95,6 +95,13 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitWhileStmt([NotNull] UcmdParser.WhileStmtContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>switchStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSwitchStmt([NotNull] UcmdParser.SwitchStmtContext context);
+	/// <summary>
 	/// Visit a parse tree produced by the <c>breakStmt</c>
 	/// labeled alternative in <see cref="UcmdParser.statement"/>.
 	/// </summary>
@@ -335,6 +342,24 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitWhileStatement([NotNull] UcmdParser.WhileStatementContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.switchStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSwitchStatement([NotNull] UcmdParser.SwitchStatementContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.switchSection"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSwitchSection([NotNull] UcmdParser.SwitchSectionContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.switchLabel"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSwitchLabel([NotNull] UcmdParser.SwitchLabelContext context);
 	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.block"/>.
 	/// </summary>

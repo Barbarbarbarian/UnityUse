@@ -42,6 +42,10 @@ namespace UnityUse.ScriptExecutor
                 case WhileStatement whileStmt:
                     ExecuteWhileStatement(whileStmt, ExecuteStatementForCall);
                     break;
+
+                case SwitchStatement switchStmt:
+                    ExecuteSwitchStatement(switchStmt, ExecuteStatementForCall);
+                    break;
                 case BlockStatement block:
                     ExecuteBlock(block, ExecuteStatementForCall);
                     break;
@@ -623,6 +627,12 @@ namespace UnityUse.ScriptExecutor
 
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
+                    AdvanceFrame(currentFrame);
+                    break;
+
+                case SwitchStatement switchStmt:
+                    // switch 整块原子执行（与 try 同策略）；要单步观察 case 体去掉 switch 结构再单步
+                    ExecuteSwitchStatement(switchStmt, ExecuteStatementForCall);
                     AdvanceFrame(currentFrame);
                     break;
 

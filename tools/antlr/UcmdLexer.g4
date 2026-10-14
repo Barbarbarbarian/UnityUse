@@ -30,6 +30,8 @@ ELSE       : 'else' ;
 FOR        : 'for' ;
 FOREACH    : 'foreach' ;
 WHILE      : 'while' ;
+SWITCH     : 'switch' ;
+CASE       : 'case' ;
 NEW        : 'new' ;
 IN         : 'in' ;
 AS         : 'as' ;

@@ -26,6 +26,9 @@
     nodes.Add(("WhileStatement",
         new[]{"Expression Condition","Statement Body"}, new string[0], new int[0]));
 
+    nodes.Add(("SwitchStatement",
+        new[]{"Expression Value","List<SwitchSection> Sections"}, new string[0], new[]{1}));
+
     nodes.Add(("TryStatement",
         new[]{"BlockStatement TryBlock","BlockStatement FinallyBlock","List<CatchClause> CatchClauses"}, new[]{"FinallyBlock"}, new[]{2}));
 
@@ -116,6 +119,8 @@ namespace UnityUse.ScriptExecutor.Ast
         public override string ToString() => TypeName != null ? $"Foreach({TypeName} {VariableName} in {Iterable})" : $"Foreach({VariableName} in {Iterable})";
 <# } else if (Name == "WhileStatement") { #>
         public override string ToString() => $"While({Condition})";
+<# } else if (Name == "SwitchStatement") { #>
+        public override string ToString() => $"Switch({Value}, {Sections.Count} sections)";
 <# } else if (Name == "BlockStatement") { #>
         public override string ToString() => $"Block({Statements.Count} stmts)";
 <# } else if (Name == "BreakStatement") { #>
@@ -149,5 +154,21 @@ namespace UnityUse.ScriptExecutor.Ast
         public string? TypeName { get; set; }
         public string? VarName { get; set; }
         public BlockStatement Block { get; set; } = null!;
+    }
+
+    /// <summary>
+    /// switch 节（2026-10）：多个标签共享一组语句；节尾隐式 break（无 fallthrough）。
+    /// 每节独立作用域（C# 的 switch 全体共享一个作用域——UCMD 分节隔离更安全，文档已写明）。
+    /// </summary>
+    public class SwitchSection : AstNode
+    {
+        public List<SwitchCaseLabel> Labels { get; } = new();
+        public BlockStatement Block { get; set; } = null!;
+    }
+
+    /// <summary>case/default 标签：CaseValue 为 null 表示 default。</summary>
+    public class SwitchCaseLabel : AstNode
+    {
+        public Expression? CaseValue { get; set; }
     }
 }

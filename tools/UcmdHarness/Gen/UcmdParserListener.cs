@@ -138,6 +138,18 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitWhileStmt([NotNull] UcmdParser.WhileStmtContext context);
 	/// <summary>
+	/// Enter a parse tree produced by the <c>switchStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterSwitchStmt([NotNull] UcmdParser.SwitchStmtContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>switchStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitSwitchStmt([NotNull] UcmdParser.SwitchStmtContext context);
+	/// <summary>
 	/// Enter a parse tree produced by the <c>breakStmt</c>
 	/// labeled alternative in <see cref="UcmdParser.statement"/>.
 	/// </summary>
@@ -543,6 +555,36 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	void ExitWhileStatement([NotNull] UcmdParser.WhileStatementContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.switchStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterSwitchStatement([NotNull] UcmdParser.SwitchStatementContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.switchStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitSwitchStatement([NotNull] UcmdParser.SwitchStatementContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.switchSection"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterSwitchSection([NotNull] UcmdParser.SwitchSectionContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.switchSection"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitSwitchSection([NotNull] UcmdParser.SwitchSectionContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.switchLabel"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterSwitchLabel([NotNull] UcmdParser.SwitchLabelContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.switchLabel"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitSwitchLabel([NotNull] UcmdParser.SwitchLabelContext context);
 	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.block"/>.
 	/// </summary>

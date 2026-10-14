@@ -202,6 +202,10 @@ namespace UnityUse.ScriptExecutor
                     ExecuteWhileStatement(whileStmt, ExecuteStatement);
                     break;
 
+                case SwitchStatement switchStmt:
+                    ExecuteSwitchStatement(switchStmt, ExecuteStatement);
+                    break;
+
                 case BlockStatement block:
                     ExecuteBlock(block, ExecuteStatement);
                     break;

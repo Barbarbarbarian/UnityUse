@@ -1,3 +1,31 @@
+## switch 语句（2026-10）
+
+经典 C# 形态：case 按节顺序**求值对比**（非常量 case 可用——解释器天然支持，比 C# 的常量限制宽松）、`default` 兜底、无匹配无 default 时穿透出 switch 继续执行。
+
+```csharp
+switch (mode) {
+    case 1:
+        print("one");
+        break;
+    case 2:
+    case 3:            // 多标签共享一节
+        print("two-or-three");
+        break;
+    default:
+        print("other");
+        break;
+}
+```
+
+与 C# 的差异（宽松化）：
+- **节尾隐式 break**——无 fallthrough；漏写 `break` 不会串节（C# 编译错误，UCMD 宽松处理）
+- **case 表达式允许非常量**（C# 要求编译期常量）
+- **每节独立作用域**（C# 的 switch 全节共享一个作用域，UCMD 分节隔离更安全）
+
+行为要点：`break` 只退出 switch（循环内的 switch 不影响循环）；`continue`/`return` 照常向外传播；对比用 `==` 同语义（字符串/枚举/数值跨类型）。`goto case` 与 C# 8 switch 表达式不在范围。
+
+---
+
 ## 完整示例
 
 ```csharp

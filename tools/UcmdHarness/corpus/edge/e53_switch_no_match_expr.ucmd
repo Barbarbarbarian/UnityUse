@@ -1,0 +1,3 @@
+var k = 5;
+switch (k) { }
+switch (k + 1) { case 6: print("six"); break; }

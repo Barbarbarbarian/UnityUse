@@ -86,6 +86,15 @@ it became a derived field), not official release dates.
   user global-namespace types now shadow using-imported names (C#-faithful;
   previously the core table won). Bundled addons/samples all use explicit
   usings and are unaffected (audited)
+- switch statement support (classic form): case labels evaluate in order and
+  compare with == semantics (non-constant case expressions allowed — the
+  interpreter has no constant restriction, lenient vs C#), default fallback,
+  fall-through absent — the end of a section is an implicit break (a missing
+  break cannot silently chain sections; C# errors instead), break exits only
+  the switch (a switch inside a loop keeps the loop running), continue/
+  return propagate outward, per-section isolated scopes. goto case and C# 8
+  switch expressions are out of scope. 'switch'/'case' become reserved words
+  ('default' already was)
 - interpolated-string text escapes now match plain strings (C# parity): `\n`
   / `\t` / `\r` / `\\` / `\"` inside `$"..."` decode to control characters /
   quote / backslash like C#. Previously only `\"` and `\u`/`\U` decoded while

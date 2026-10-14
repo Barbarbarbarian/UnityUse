@@ -52,6 +52,9 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         public string VisitBlock(BlockStatement stmt)
             => $"block ({stmt.Statements.Count} statements)";
 
+        public string VisitSwitch(SwitchStatement stmt)
+            => $"switch ({stmt.Value}) — {stmt.Sections.Count} section(s)";
+
         public string VisitTry(TryStatement stmt)
             => stmt.CatchClauses.Count > 0
                 ? $"try-catch ({stmt.CatchClauses.Count} clause(s){(stmt.FinallyBlock != null ? ", finally" : "")})"

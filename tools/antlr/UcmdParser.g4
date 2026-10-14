@@ -178,6 +178,7 @@ statement
     | forStatement                                                    # forStmt
     | foreachStatement                                                # foreachStmt
     | whileStatement                                                  # whileStmt
+    | switchStatement                                                 # switchStmt
     | breakStatement                                                  # breakStmt
     | continueStatement                                               # continueStmt
     | returnStatement                                                 # returnStmt
@@ -283,6 +284,13 @@ foreachStatement
     ;
 
 whileStatement : WHILE LPAREN expression RPAREN controlFlowBody ;
+
+// switch（2026-10）：经典语句形态。节尾 = 隐式 break（无 fallthrough；C# 要求显式
+// break/goto，UCMD 宽松化——LLM 偶尔漏写 break，静默 fallthrough 比隐式退出危险）。
+// goto case / switch 表达式（C# 8）不在范围。
+switchStatement : SWITCH LPAREN expression RPAREN LBRACE switchSection* RBRACE ;
+switchSection : switchLabel+ statement+ ;
+switchLabel : CASE expression COLON | DEFAULT COLON ;
 
 block : LBRACE statement* RBRACE ;
 

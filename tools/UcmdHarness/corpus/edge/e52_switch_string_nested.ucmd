@@ -1,0 +1,9 @@
+var msg = "b";
+switch (msg) {
+    case "a": print(1); break;
+    default: print(0); break;
+}
+foreach (var i in new int[3]) {
+    switch (i) { case 0: continue; default: break; }
+    print("after");
+}

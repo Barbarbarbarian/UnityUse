@@ -457,6 +457,44 @@ namespace UcmdHarness
             return stmt;
         }
 
+        // switch（2026-10，与包内副本同步）：节（多标签 + 语句列表）→ SwitchSection；
+        // case 表达式完整进 AST；节尾隐式 break 由执行器实现（无 fallthrough）
+        public override object? VisitSwitchStmt(UcmdParser.SwitchStmtContext context)
+        {
+            var ctx = context.switchStatement();
+            var stmt = new SwitchStatement
+            {
+                Value = (Expression)Visit(ctx.expression())!
+            };
+            foreach (var sectionCtx in ctx.switchSection())
+            {
+                var section = new SwitchSection();
+                SetPos(section, Start(sectionCtx));
+                foreach (var labelCtx in sectionCtx.switchLabel())
+                {
+                    var label = new SwitchCaseLabel
+                    {
+                        CaseValue = labelCtx.expression() != null
+                            ? (Expression)Visit(labelCtx.expression())!
+                            : null
+                    };
+                    SetPos(label, Start(labelCtx));
+                    section.Labels.Add(label);
+                }
+                var block = new BlockStatement();
+                SetPos(block, Start(sectionCtx));
+                foreach (var st in sectionCtx.statement())
+                {
+                    var child = Visit(st);
+                    if (child is Statement s) block.Statements.Add(s);
+                }
+                section.Block = block;
+                stmt.Sections.Add(section);
+            }
+            SetPos(stmt, Start(ctx));
+            return stmt;
+        }
+
         public override object? VisitBlockStmt(UcmdParser.BlockStmtContext context)
             => VisitBlock(context.block());
 
