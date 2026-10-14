@@ -519,6 +519,18 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitComparisonExpression([NotNull] UcmdParser.ComparisonExpressionContext context);
 	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.shiftExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitShiftExpression([NotNull] UcmdParser.ShiftExpressionContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.shiftOp"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitShiftOp([NotNull] UcmdParser.ShiftOpContext context);
+	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.additiveExpression"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

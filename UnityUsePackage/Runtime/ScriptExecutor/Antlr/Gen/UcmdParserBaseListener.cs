@@ -1009,6 +1009,30 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitComparisonExpression([NotNull] UcmdParser.ComparisonExpressionContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.shiftExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterShiftExpression([NotNull] UcmdParser.ShiftExpressionContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.shiftExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitShiftExpression([NotNull] UcmdParser.ShiftExpressionContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.shiftOp"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterShiftOp([NotNull] UcmdParser.ShiftOpContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.shiftOp"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitShiftOp([NotNull] UcmdParser.ShiftOpContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.additiveExpression"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>

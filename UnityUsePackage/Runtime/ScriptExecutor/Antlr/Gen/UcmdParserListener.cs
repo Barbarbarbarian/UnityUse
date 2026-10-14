@@ -850,6 +850,26 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitComparisonExpression([NotNull] UcmdParser.ComparisonExpressionContext context);
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.shiftExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterShiftExpression([NotNull] UcmdParser.ShiftExpressionContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.shiftExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitShiftExpression([NotNull] UcmdParser.ShiftExpressionContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.shiftOp"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterShiftOp([NotNull] UcmdParser.ShiftOpContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.shiftOp"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitShiftOp([NotNull] UcmdParser.ShiftOpContext context);
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.additiveExpression"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

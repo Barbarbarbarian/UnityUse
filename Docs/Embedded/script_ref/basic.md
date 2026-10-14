@@ -210,6 +210,8 @@ var attack = player["stats"]["attack"];
 ```csharp
 // 算术运算
 var sum = 1 + 2;
+var mask = 1 << 10;        // 移位（2026-10）：位掩码常用形态
+var layer = (1 << 5) | (1 << 8);
 var diff = 5 - 3;
 var product = 4 * 2;
 var quotient = 10 / 2;

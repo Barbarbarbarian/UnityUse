@@ -752,6 +752,27 @@ namespace UnityUse.ScriptExecutor.Antlr
         public override object? VisitComparisonExpression(UcmdParser.ComparisonExpressionContext context)
             => BuildBinaryChain(context);
 
+        // 移位（2026-10）：shiftOp 是双 token 子规则（LESS LESS / GREATER GREATER），
+        // 不能走 BuildBinaryChain（其按单 token 步进）；GetText() 把两 token 拼成 "<<" / ">>"
+        public override object? VisitShiftExpression(UcmdParser.ShiftExpressionContext context)
+        {
+            var operands = context.additiveExpression();
+            var left = (Expression)Visit(operands[0])!;
+            var ops = context.shiftOp();
+            for (int i = 0; i < ops.Length; i++)
+            {
+                var binary = new BinaryExpression
+                {
+                    Left = left,
+                    Operator = ops[i].GetText() == "<<" ? TokenType.ShiftLeft : TokenType.ShiftRight,
+                    Right = (Expression)Visit(operands[i + 1])!
+                };
+                SetPos(binary, Stop(ops[i]));
+                left = binary;
+            }
+            return left;
+        }
+
         public override object? VisitAdditiveExpression(UcmdParser.AdditiveExpressionContext context)
             => BuildBinaryChain(context);
 

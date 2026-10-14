@@ -317,7 +317,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Generic type arguments support multiple/nested args (`Foo<A, B>()`, `new Dictionary<string, List<int>>()`, `obj as List<int>`); anonymous object properties accept both `=` and `:`
 - Property access on Unity objects uses SerializedObject for Undo support
 - Null safety operators (`?.`, `??`, `??=`) available
-- switch statement (2026-10): classic form, per-section evaluation (non-constant cases allowed), implicit break at section end (no fallthrough), break exits only the switch; LINQ extension methods available on collections (`using System.Linq;` required — matches real Unity C#); UnityEditor types resolve by short name in the Editor (UnityEditor default-imported there)
+- shift operators `<<`/`>>` (2026-10): C# semantics (left operand types/promotes the result, right operand masked to low 5/6 bits, arithmetic right shift); switch statement (2026-10): classic form, per-section evaluation (non-constant cases allowed), implicit break at section end (no fallthrough), break exits only the switch; LINQ extension methods available on collections (`using System.Linq;` required — matches real Unity C#); UnityEditor types resolve by short name in the Editor (UnityEditor default-imported there)
 - `using` directives supported (e.g., `using UnityEditor;`)
 - `else if` chains supported (any number of branches)
 - `System.IO.File`/`Directory` read-only methods whitelisted, path-sandboxed to project root and Unity app data directories

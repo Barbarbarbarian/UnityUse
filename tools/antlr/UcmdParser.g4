@@ -369,8 +369,18 @@ equalityExpression
     ;
 
 comparisonExpression
-    : additiveExpression ((LESS | LESS_EQUAL | GREATER | GREATER_EQUAL) additiveExpression)*
+    : shiftExpression ((LESS | LESS_EQUAL | GREATER | GREATER_EQUAL) shiftExpression)*
     ;
+
+// 移位 << >>（2026-10）：parser 层双 token 序列（LESS LESS / GREATER GREATER）——
+// 刻意不加 lexer '<<'/'>>' token：嵌套泛型收尾 List<List<int>> 依赖两个独立 GREATER
+// token，词法层合并会炸泛型解析。代价：`a < < b`（带空格）也被当移位（无害宽松）。
+// 泛型实参是类型上下文（genericParamArgs），与表达式层互不干扰。
+shiftExpression
+    : additiveExpression (shiftOp additiveExpression)*
+    ;
+
+shiftOp : LESS LESS | GREATER GREATER ;
 
 additiveExpression
     : multiplicativeExpression ((PLUS | MINUS) multiplicativeExpression)*

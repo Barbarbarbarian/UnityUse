@@ -1,0 +1,6 @@
+var mask = 1 << 5;
+var down = 1024 >> 3;
+var chained = 1 << 2 << 3;
+var prec = (1 << 4) < 32;
+var neg = -8 >> 1;
+mask + down + chained;

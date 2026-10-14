@@ -86,6 +86,16 @@ it became a derived field), not official release dates.
   user global-namespace types now shadow using-imported names (C#-faithful;
   previously the core table won). Bundled addons/samples all use explicit
   usings and are unaffected (audited)
+- shift operators `<<`/`>>`: C# semantics — the left operand types and
+  promotes the result (byte/short→int, int→int, long→long, ulong→ulong),
+  the right operand uses only its low 5/6 bits (C# masking, `1 << -1` ==
+  `1 << 31`), and right shift on int/long is arithmetic (sign-preserving).
+  Lenient vs C#: enum operands participate via their underlying value and
+  the result is an integer (not re-wrapped); float operands error like the
+  other bitwise ops. Syntax is a parser-level two-token sequence (LESS LESS
+  / GREATER GREATER) — deliberately no lexer '>>' token, which would break
+  nested generic closes like List<List<int>>; the grammar change is
+  provably non-invasive on the existing corpus (zero diff before new cases)
 - switch statement support (classic form): case labels evaluate in order and
   compare with == semantics (non-constant case expressions allowed — the
   interpreter has no constant restriction, lenient vs C#), default fallback,

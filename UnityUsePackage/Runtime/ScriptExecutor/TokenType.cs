@@ -64,6 +64,8 @@ namespace UnityUse.ScriptExecutor
         Pipe,           // | (位或 / bool 非短路逻辑或)
         Caret,          // ^ (位异或 / bool 逻辑异或)
         Tilde,          // ~ (按位取反)
+        ShiftLeft,      // << (左移，2026-10)
+        ShiftRight,     // >> (右移，2026-10)
 
         // 分隔符
         LeftParen,      // (

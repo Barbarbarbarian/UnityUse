@@ -596,6 +596,8 @@ catch (System.Exception ex2) { print("final: " + ex2.Message); }
 
 **保持拒绝**：枚举间 `+`/`-` 在 C# 中本就不合法，UCMD 同样报错（需 `(int)` 转换后运算）。
 
+移位 `<<`/`>>`（2026-10）：C# 语义——左操作数决定结果类型与提升（byte/short→int、long→long、ulong→ulong），右操作数只用低 5/6 位（`1 << -1` == `1 << 31`），int/long 右移为算术移位（保符号）。宽松点：枚举操作数按底层值参与、结果为整数不回填枚举；浮点操作数报错（与位运算一致）。语法层用 parser 双 token 序列（刻意不加词法 `>>` token——嵌套泛型 `List<List<int>>` 依赖两个独立 `>`）。
+
 ```ucmd
 using System.Reflection;
 var flags = BindingFlags.NonPublic | BindingFlags.Instance;   // (int)flags == 36

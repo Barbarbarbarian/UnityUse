@@ -616,6 +616,10 @@ namespace UnityUse.ScriptExecutor
                 case TokenType.Pipe:
                     return EvaluateBitwiseBinary(binary, left, right);
 
+                case TokenType.ShiftLeft:
+                case TokenType.ShiftRight:
+                    return EvaluateShiftBinary(binary, left, right);
+
                 case TokenType.EqualEqual:
                     return UnityEquals(left, right);
 
@@ -663,6 +667,8 @@ namespace UnityUse.ScriptExecutor
                 TokenType.Pipe => "|",
                 TokenType.Caret => "^",
                 TokenType.Ampersand => "&",
+                TokenType.ShiftLeft => "<<",
+                TokenType.ShiftRight => ">>",
                 _ => op.ToString()
             };
             var leftName = left?.GetType().Name ?? "null";
@@ -724,6 +730,48 @@ namespace UnityUse.ScriptExecutor
             TokenType.Caret => l ^ r,
             _ => l & r,
         };
+
+        /// <summary>
+        /// 移位求值（2026-10）：C# 语义——左操作数决定结果类型与提升（byte/short → int，
+        /// int → int，long → long，ulong → ulong），右操作数只用低 5/6 位（C# 掩码，
+        /// 1 &lt;&lt; -1 == 1 &lt;&lt; 31）；int/long 右移为算术移位（保符号）。
+        /// 宽松点：枚举操作数按底层值参与、结果为整数不回填枚举（C# 需显式转换——
+        /// 与位运算的枚举回填不同，移位无可靠的枚举类型可回）。浮点操作数报错（与位运算一致）。
+        /// </summary>
+        private object EvaluateShiftBinary(BinaryExpression binary, object left, object right)
+        {
+            var op = binary.Operator;
+
+            object Unwrap(object v) =>
+                v is System.Enum e ? System.Convert.ChangeType(e, System.Enum.GetUnderlyingType(e.GetType())) : v;
+
+            var l = Unwrap(left);
+            var r = Unwrap(right);
+
+            var isFloat = l is double || l is float || r is double || r is float;
+            var lInteger = !isFloat && IsIntegerLike(l);
+            var rInteger = !isFloat && IsIntegerLike(r);
+            if (isFloat || !lInteger || !rInteger)
+            {
+                throw new ScriptRuntimeException(binary.Line, binary.Column,
+                    $"Shift operands must be integers (C# rule); got {left?.GetType().Name ?? "null"} << / >> {right?.GetType().Name ?? "null"}.");
+            }
+
+            if (l is ulong ul)
+            {
+                var n = (int)(System.Convert.ToInt64(r) & 63);
+                return op == TokenType.ShiftLeft ? (object)(ul << n) : (object)(ul >> n);
+            }
+            if (l is long ll)
+            {
+                var n = (int)(System.Convert.ToInt64(r) & 63);
+                return op == TokenType.ShiftLeft ? (object)(ll << n) : (object)(ll >> n);
+            }
+            // byte/short/uint 等提升为 int（C# 语义）
+            var il = System.Convert.ToInt32(l);
+            var in_ = System.Convert.ToInt32(r) & 31;
+            return op == TokenType.ShiftLeft ? (object)(il << in_) : (object)(il >> in_);
+        }
 
         private object EvaluateUnaryExpression(UnaryExpression unary)
         {
