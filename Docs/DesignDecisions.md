@@ -666,7 +666,7 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 - 生效路径复用现有机制：`ReflectionHelper.ResolveType(name, usings)` 的 usings 组合循环（精确 `{ns}.{typeName}`，子命名空间类型不因此可达，与 C# using 语义一致）+ `FindExtensionMethod` 命名空间前缀扫描（`UnityEditor.*` 扩展方法在编辑器下默认可见）
 - 回归测试：`Executor_EditorType_WithoutUsing_ResolvesInEditor`（用不在 `CoreTypeNames` 缓存的 `AssetDatabase` 证明默认 using 生效）；原 `Executor_As_GenericType_MissingUsing_DiagnosesNamespace` 的缺 using 样本从 `AssetDatabase` 换成子命名空间的 `EditorSceneManager`（必加载的 CoreModule；`PackageManagerClient` 实测其程序集在 headless 批处理域未加载）
 
-**相关文档：** `Docs/ScriptLanguage.md` 常用命名空间、`Docs/CSharpCompatibility.md` 第 12 节
+**相关文档：** `Docs/ScriptLanguage.md` 常用命名空间、`Docs/CSharpCompatibility.md` 第 7 节（2026-10-14 起默认导入与类型解析合并同章）
 
 ### 2026-10-14: 移除核心短名表（CoreTypeNames），类型解析纯 using 化
 
