@@ -58,6 +58,35 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **CoreTypeNames core short-name table removed (BREAKING)**: UCMD type
+  resolution is now using-only. Default imports expanded to UnityEngine,
+  UnityEditor (editor), and System.Collections.Generic (bare List<T>/
+  Dictionary<K,V> work without a using; UnityEngine stays first in order,
+  so bare Object/Random still resolve to the UnityEngine side). System is
+  deliberately NOT default-imported: the extension-method namespace-prefix
+  scan would make System.Linq extensions usable without a using, breaking
+  the explicit-using contract. C# keyword aliases (string/int/float/...) now
+  map straight to fully qualified names (capitalized "String" is suffix-
+  ambiguous in the editor domain: SerializedPropertyFilters+String; use the
+  lowercase keyword), and other System basics (Convert, etc.) resolve via
+  unique-suffix fallback — uniqueness is project-dependent (bare Math is
+  ambiguous in projects shipping Unity.Mathematics). Also fixed en route: the
+  int->Int32 keyword alias mapping was only applied inside the no-usings
+  resolution pass (the usings loop built "System.int" and always missed) —
+  previously papered over by the core table's Int32 entry, exposed by its
+  removal, now mapped at the ResolveType entry point.
+  Resolution order: alias -> fully qualified -> generic (arity auto) ->
+  usings (defaults + explicit, insertion order) -> global-namespace types
+  -> unique-suffix fallback (ambiguity errors list all candidates and now
+  suggest a using directive). Motivation: the 211-entry table sat ABOVE
+  usings (shadowed user types), had rotted (entries pointing at types that
+  don't exist), and was opaque to agents. Behavior changes: bare Button/
+  Slider/Toggle now error as ambiguous (UI vs UIElements) — add
+  `using UnityEngine.UI;` to self-heal; bare `Math` now resolves to
+  System.Math instead of UnityEngine.Mathf (Mathf remains bare-accessible);
+  user global-namespace types now shadow using-imported names (C#-faithful;
+  previously the core table won). Bundled addons/samples all use explicit
+  usings and are unaffected (audited)
 - all LlmHintChecker hint texts (message + suggestion) are now English — the
   audience is LLM agents and the rest of the llm_hints corpus (executor error
   paths) is already English; includes the runtime HINT-GAMEOBJECT_FIND

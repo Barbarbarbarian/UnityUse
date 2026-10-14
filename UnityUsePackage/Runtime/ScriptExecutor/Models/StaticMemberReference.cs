@@ -20,6 +20,6 @@ namespace UnityUse.ScriptExecutor
         // 给出带指引的文本，不再退化为 "StaticMemberReference"（历史上的静默字面量 bug）。
         // 执行器在 '+' 拼接处有前置检查（带精确指引的响亮错误），此处覆盖其余 ToString 消费路径。
         public override string ToString() =>
-            $"[static member reference: {Type.Name}.{MemberName} — unresolved; cannot be used as a value (concatenation/print). The type may be sandboxed (not in CoreTypeNames/whitelisted usings) — use a different access path]";
+            $"[static member reference: {Type.Name}.{MemberName} — unresolved; cannot be used as a value (concatenation/print). The type may be sandboxed or not reachable through the active usings — use a different access path]";
     }
 }

@@ -58,8 +58,8 @@ var btn = GetComponent<Button>();
 ```
 
 **常用命名空间**：
-- 默认 `using` 导入（无需显式导入，作用等同 C# using）：仅 `UnityEngine`；编辑器下额外默认导入 `UnityEditor`（Player 构建不导入，编辑器 API 在 Player 中本就不可用）。`System.*` 命名空间（含 `System.Linq`）一律需要显式 `using`——与真实 Unity C# 一致（2026-10-13 收敛）；裸 `File`/`Directory`/`Path` 是歧义短名，IO 请用全限定 `System.IO.File`（只读白名单 + 工程根沙箱）
-- 其他常用命名空间（`UnityEngine.UI`、`UnityEngine.SceneManagement`、`TMPro`、`System.Collections.Generic` 等）的常用类型经内置短名缓存可达（`Button`/`List<>` 等可直接写），但并非 using 导入
+- 默认 `using` 导入（无需显式导入，作用等同 C# using，按插入顺序即优先级）：`UnityEngine`；编辑器下额外 `UnityEditor`（Player 构建不导入，编辑器 API 在 Player 中本就不可用）；`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直接用）。`UnityEngine` 排最前，裸 `Object`/`Random` 仍解析到 UnityEngine 侧。其余 `System.*`（含 `System.Linq`）一律显式 `using`——与真实 Unity C# 一致（`System` 也不默认导入：扩展方法按命名空间前缀扫描，默认导入它会让 `System.Linq` 扩展免 using 可用）；全程序集**唯一**的短名（如 `Convert`）裸用经后缀兜底解析；`string`/`int` 等关键字直达对应 System 类型（大写 `String` 是后缀歧义名，请用小写关键字）。注意唯一性是工程相关的：装了 Unity.Mathematics 的工程里裸 `Math` 会歧义（候选含 `Unity.Mathematics.Geometry.Math`），此时用 `Mathf` 或 `System.Math` 全限定；裸 `File`/`Directory`/`Path` 是歧义短名，IO 请用全限定 `System.IO.File`（只读白名单 + 工程根沙箱）
+- 其他命名空间（`UnityEngine.UI`、`UnityEngine.SceneManagement`、`TMPro` 等）：显式 `using` 后短名直达；未 using 时靠**唯一后缀兜底**——裸短名在全程序集恰好唯一（如 `TextMeshProUGUI`、`NavMeshAgent`）仍可解析，多个同名（如 `Button`：UI 与 UIElements）报歧义并列出候选与 using 建议
 - 编辑器下 `AssetDatabase`、`EditorApplication` 等编辑器 API 短名直达，无需 `using UnityEditor;`（显式写仍被接受，与默认导入去重）；子命名空间类型（如 `UnityEditor.PackageManager.*`）不因此可达，与 C# using 语义一致
 
 ### 变量声明
@@ -359,10 +359,10 @@ var obj = new UnityEngine.GameObject("Test");
 ```
 
 **类型解析规则：**
-1. 优先匹配 `using` 导入的命名空间中的类型
-2. 其次匹配常用命名空间（`UnityEngine`, `UnityEngine.UI`, `TMPro` 等）
-3. 支持完全限定名（如 `UnityEngine.SceneManagement.SceneManager`）
-4. 唯一后缀兜底（2026-10）：裸短名若在全部已加载类型中恰有一个全名以 `.短名`/`+短名` 结尾，直接解析为该类型；多于一个命中（命名空间歧义）则拒绝解析，报错列出全部候选及所在程序集。另见 SKILL.md「项目 C# 互操作」一节（asmdef 不能引用 Assembly-CSharp 的陷阱与 `[UnityUse][asmdef]` 诊断标记）
+1. 完全限定名（如 `UnityEngine.SceneManagement.SceneManager`）直接解析
+2. `using` 命名空间组合（默认集 `UnityEngine`/编辑器 `UnityEditor`/`System.Collections.Generic` + 脚本显式 using，按插入顺序首个命中者胜出）
+3. 全局命名空间类型（无 namespace 声明的项目类型）——与 C# 一致：全局类型压过 using 导入的同名类型
+4. 唯一后缀兜底：裸短名若在全部已加载类型中恰有一个全名以 `.短名`/`+短名` 结尾，直接解析为该类型；多于一个命中（命名空间歧义，如裸 `Button`）则拒绝解析，报错列出全部候选、所在程序集与 using 建议。另见 SKILL.md「项目 C# 互操作」一节（asmdef 不能引用 Assembly-CSharp 的陷阱与 `[UnityUse][asmdef]` 诊断标记）
 
 ### 成员访问
 

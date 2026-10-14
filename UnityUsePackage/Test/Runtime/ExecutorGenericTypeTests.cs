@@ -144,7 +144,7 @@ namespace UnityUse.Test.Runtime
         #region 真实复现：Bug 1/2 的精确触发条件（自定义类型，非核心白名单）
 
         // 上面的测试用 Comparer/EqualityComparer/Array.Empty 等 .NET 内置类型，
-        // 它们在 CoreTypeNames 白名单内，本来就能解析——可能“碰巧全绿”而 bug 仍在。
+        // 它们经默认导入/唯一后缀兜底本来就能解析——可能“碰巧全绿”而 bug 仍在。
         // 这一组改用 GenericDummy（项目内自定义类型，必须靠 using 解析），
         // 与实测失败场景（NumericData）同构，是 bug 是否真正修复的试金石。
 

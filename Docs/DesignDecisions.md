@@ -668,6 +668,23 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **相关文档：** `Docs/ScriptLanguage.md` 常用命名空间、`Docs/CSharpCompatibility.md` 第 12 节
 
+### 2026-10-14: 移除核心短名表（CoreTypeNames），类型解析纯 using 化
+
+**问题：** 项目初期 UCMD 定位为简单脚本，用一张 211 条的短名→全名映射表（`CoreTypeNames.cs`）规避解析复杂度让项目尽早可用。两个基础机制成熟后（默认导入 + 2026-10 的全程序集唯一后缀兜底），这张表从承重墙退化成半冗余覆盖层，且带来三重代价：对用户与 agent 不透明（`CoreTypeNames` 排在 usings **之前**——脚本写了 `using My.Utils;` 且项目自有 `Image` 类时裸 `Image` 仍被表劫持到 `UnityEngine.UI.Image`）、维护腐化（表内 `Sphere`/`AnimatorController` 指向不存在的类型、`ParticleEmitter` 系是 Unity 4 遗物、`Networking` 系解析完即被 RuntimeTypeGuard 封禁命名空间拦截）、agent 每次调试解析器都可能把 362 行映射表读进 context。
+
+**决策：** 删除 `CoreTypeNames`（表 + 解析分支两处 + 错误文案），默认导入集扩为 `UnityEngine`、`UnityEditor`（编辑器 `#if`）、`System.Collections.Generic`。`System` 评估后**不进**：`FindExtensionMethod` 按命名空间前缀扫描扩展方法（`UnityEditor.*` 默认可见即此机制），默认导入 `System` 会让 `System.Linq` 扩展免 using 可用，破坏 2026-10-13 的显式 using 契约——`String`/`Convert`/`Action`/`Math` 等基础类型改由唯一后缀兜底（全程序集唯一）。附带修复：`MapTypeAlias`（int→Int32）此前只在内层解析生效，usings 组合循环拿原始 `int` 拼 `System.int` 必然 miss——旧核心表（Int32→System.Int32）恰好兜住这个洞，删表后暴露，映射已提到外层入口。新解析栈：别名 → 全限定 → 泛型（点分路径自动补 `` `N `` arity）→ **usings（默认集+显式，插入序即优先级）** → 全局命名空间类型 → 唯一后缀兜底（歧义报错列候选 + using 建议）。`UnityEngine` 排最前：裸 `Object`/`Random` 钉在 UnityEngine 侧（与旧表结果一致）。
+
+**理由：**
+- 透明可推理：解析行为与 C# 心智模型一致（using 决定可见性），LLM 按真实 C# 训练，写 using 本就是自然习惯
+- 默认集取 .NET 6 ImplicitUsings 安全子集（SCG）；`System`/`System.IO`（IO 同前遮蔽理由；System 因扩展前缀扫描副作用）与 `System.Linq`（真实 Unity C# 显式习惯，缺 using 有 llm_hint）维持不进——既有决策继续成立
+- 全局类型压过 using 导入（旧表时代是"表压过全局"）恰是 C# 真实规则：全局命名空间类型在正常查找即命中，using 只在查找失败时被咨询——语义修正而非破坏
+
+**破坏面（一次性切换，错误自愈导向）：** 裸 `Button`/`Slider`/`Toggle`（UI 与 UIElements 同名）从直达变为歧义报错（列候选 + `using UnityEngine.UI;` 建议，一行自愈——真实 C# 中两个 using 并存本就报歧义）；裸 `Math` 从 `UnityEngine.Mathf` 翻转为 `System.Math`（`Mathf` 本就裸用可达）；`ObservableCollection`/`ConcurrentDictionary` 等非默认命名空间类型靠唯一后缀（大多唯一）或显式 using。既有 addon/samples 全部带显式 using，零影响（盘点实证）。
+
+**验证：** `ExecutorUsingOnlyResolutionTests`（默认集覆盖、Button 歧义自愈、全局压过 using 的 C# 语义 twin 探针、后缀接管非默认命名空间、Math 语义判别）；6 个用裸 UI 类型的既有测试脚本加 `using UnityEngine.UI;`（顺便实证迁移方式）；headless 全量 + 基准 live editor e2e。
+
+**替代方案：** 表降级为"usings 之后的兜底"（保留表即保留不透明，只是换个位置，否决）；过渡期保留表做 deprecation 警告源（与"删表"目标自相矛盾，否决）；保留 `ResolveImplicitTypeAlias` 的 PropUtils/DebugUtils/TmpUtils 三个裸短名（包自身内置 API 面，类比 C# 的 `Math`，文档声明即可——采纳保留）。
+
 ---
 
 ## 附录：设计模式参考

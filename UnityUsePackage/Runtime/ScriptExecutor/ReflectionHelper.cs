@@ -39,6 +39,13 @@ namespace UnityUse.ScriptExecutor
         // 缓存绕过门控（.First() 在 System.Linq 退出默认导入后仍"幽灵可用"）
         private static readonly Dictionary<(Type, string, int, string), MethodInfo> _extensionMethodCache = new Dictionary<(Type, string, int, string), MethodInfo>();
 
+        // using 依赖的解析结果缓存 (typeName, usings指纹) -> Type：ResolveType(name, usings)
+        // 里 using 组合/后缀兜底的命中必须带 using 指纹进键（2026-10-14，同 _extensionMethodCache
+        // 修过的同类洞）——核心短名表移除后解析结果随 using 变化，裸名键会让带 using 的脚本
+        // 解析成功后污染后续无 using 脚本（Button 歧义被缓存绕过、using 门控失效）
+        private static readonly Dictionary<(string, string), Type> _usingsResolvedCache =
+            new Dictionary<(string, string), Type>();
+
         // 索引器缓存 (targetType, keyType) -> PropertyInfo：a[i] 反射兜底的重载选择结果
         // （value 可为 null = 探测过但无兼容索引器，负缓存，避免错误脚本重复扫描）
         private static readonly Dictionary<(Type, Type), PropertyInfo> _indexerCache = new Dictionary<(Type, Type), PropertyInfo>();
@@ -54,25 +61,28 @@ namespace UnityUse.ScriptExecutor
         // 绑定标志
         private const BindingFlags MemberBindingFlags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static;
 
-        // C# 类型关键字别名映射
+        // C# 类型关键字别名映射（目标必须是全限定名：点分名直接命中全名缓存，
+        // 确定性解析——2026-10-14 前映射到裸 "String"/"Int32" 等短名，靠核心短名表或
+        // 唯一后缀兜底接住；删表后 "String" 的后缀匹配撞 UnityEditor.SerializedPropertyFilters+String
+        // 嵌套枚举变歧义，`string x = "a";` 直接失败）
         private static readonly Dictionary<string, string> TypeAliases = new Dictionary<string, string>
         {
-            { "int", "Int32" },
-            { "float", "Single" },
-            { "double", "Double" },
-            { "bool", "Boolean" },
-            { "string", "String" },
+            { "int", "System.Int32" },
+            { "float", "System.Single" },
+            { "double", "System.Double" },
+            { "bool", "System.Boolean" },
+            { "string", "System.String" },
             { "object", "System.Object" },
-            { "long", "Int64" },
-            { "byte", "Byte" },
-            { "short", "Int16" },
-            { "char", "Char" },
-            { "decimal", "Decimal" },
-            { "uint", "UInt32" },
-            { "ulong", "UInt64" },
-            { "ushort", "UInt16" },
-            { "sbyte", "SByte" },
-            { "void", "Void" }
+            { "long", "System.Int64" },
+            { "byte", "System.Byte" },
+            { "short", "System.Int16" },
+            { "char", "System.Char" },
+            { "decimal", "System.Decimal" },
+            { "uint", "System.UInt32" },
+            { "ulong", "System.UInt64" },
+            { "ushort", "System.UInt16" },
+            { "sbyte", "System.SByte" },
+            { "void", "System.Void" }
         };
 
         /// <summary>

@@ -86,12 +86,14 @@ a + ""|"" + b + ""|"" + c;
         [Test]
         public void OverloadCache_MathMax_IntThenDouble()
         {
-            // 用 Math.Max 验证：(int,int) vs (double,double) 同参数数量不同类型
+            // 用 Math.Max 验证：(int,int) vs (double,double) 同参数数量不同类型。
+            // 2026-10-14 起裸 Math 解析为 System.Math（核心短名表移除，旧映射是 UnityEngine.Mathf），
+            // double 重载返回 Double——不再硬转型 float（装箱 double 不能 unbox 成 float）
             var result1 = _testHelper.ExecuteScript("Math.Max(1, 2);");
             Assert.AreEqual(2, result1);
 
             var result2 = _testHelper.ExecuteScript("Math.Max(1.5, 2.5);");
-            Assert.AreEqual(2.5f, (float)result2, 0.001f);
+            Assert.AreEqual(2.5, System.Convert.ToDouble(result2), 0.001);
 
             // 再次调用 int 版本验证缓存没有污染
             var result3 = _testHelper.ExecuteScript("Math.Max(10, 20);");

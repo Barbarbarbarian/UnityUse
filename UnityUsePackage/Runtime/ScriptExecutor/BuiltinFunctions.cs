@@ -46,7 +46,8 @@ namespace UnityUse.ScriptExecutor
             // Debug.Log/LogWarning/LogError 的双写行为已迁移到 InvokeDebugMethod 拦截
             // （BuiltinFunctions.Runtime.cs），DebugWrapper 于 2026-08 删除——Debug 走 TypeReference，
             // 全成员（LogFormat/Assert/Break...）恢复可用。Time/Input/Vector3/Vector2/Quaternion/
-            // Color/PrimitiveType/Selection/Physics 的纯转发 wrapper 同批删除（CoreTypeNames 已收录）。
+            // Color/PrimitiveType/Selection/Physics 的纯转发 wrapper 同批删除
+            // （这些类型经默认导入 UnityEngine / 唯一后缀兜底解析）。
         }
 
         

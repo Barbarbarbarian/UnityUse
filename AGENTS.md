@@ -231,7 +231,7 @@ Source Code ──[ANTLR Lexer]──> Tokens ──[ANTLR Parser]──> AST �
 
 ### UCMD Language Features
 
-UCMD is a command-style, interpreted scripting language whose syntax closely follows Unity C#, specially optimized for AI agents to generate and use. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, `using` directives, `else if` chains, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). Default imports are only UnityEngine (+ UnityEditor under the Editor); System.* requires explicit `using` (System.Linq included, since 2026-10-13 — matches real Unity C#; missing `using System.Linq;` triggers the LINQ_MISSING_USING llm_hint). See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
+UCMD is a command-style, interpreted scripting language whose syntax closely follows Unity C#, specially optimized for AI agents to generate and use. It supports common C# expressions and statements (null safety operators, LINQ, foreach with explicit types, top-level function definitions, `using` directives, `else if` chains, etc.) with additional LLM-friendly conveniences (string-typed GetComponent, global function fallback, built-in context variables). Type resolution is using-only (the CoreTypeNames core short-name table was removed 2026-10-14): default imports are UnityEngine (+ UnityEditor under the Editor) and System.Collections.Generic; everything else needs explicit `using` (System basics like String/Convert/Math resolve via unique-suffix fallback; importing System by default was rejected — the extension-method namespace-prefix scan would make System.Linq usable without a using) (missing `using System.Linq;` triggers the LINQ_MISSING_USING llm_hint). Globally-unique bare short names resolve via unique-suffix fallback; ambiguous ones (bare `Button`) error with candidates + using suggestion. See [C# Compatibility](Docs/CSharpCompatibility.md) for intentional behavioral differences from C#.
 
 ### Adding or Changing UCMD Syntax (workflow)
 
@@ -317,7 +317,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Generic type arguments support multiple/nested args (`Foo<A, B>()`, `new Dictionary<string, List<int>>()`, `obj as List<int>`); anonymous object properties accept both `=` and `:`
 - Property access on Unity objects uses SerializedObject for Undo support
 - Null safety operators (`?.`, `??`, `??=`) available
-- LINQ extension methods available on collections (System.Linq default-imported); UnityEditor types resolve by short name in the Editor (UnityEditor default-imported there)
+- LINQ extension methods available on collections (`using System.Linq;` required — matches real Unity C#); UnityEditor types resolve by short name in the Editor (UnityEditor default-imported there)
 - `using` directives supported (e.g., `using UnityEditor;`)
 - `else if` chains supported (any number of branches)
 - `System.IO.File`/`Directory` read-only methods whitelisted, path-sandboxed to project root and Unity app data directories

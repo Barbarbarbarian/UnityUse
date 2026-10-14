@@ -30,7 +30,7 @@ namespace UnityUse.Test
         [Test]
         public void Ctor_WithMultipleComponents_AllExist()
         {
-            var result = _testHelper.ExecuteScript(@"
+            var result = _testHelper.ExecuteScript(@"using UnityEngine.UI;
 var go = new GameObject(""CtorBtn"", typeof(RectTransform), typeof(Image), typeof(Button));
 var img = go.GetComponent<Image>();
 var btn = go.GetComponent<Button>();

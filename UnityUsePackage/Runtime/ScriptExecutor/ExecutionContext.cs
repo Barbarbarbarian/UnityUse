@@ -156,11 +156,14 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>
         /// 默认导入的命名空间（无需脚本中显式 using）。
-        /// 2026-10-13 口径收敛：仅保留"写 Unity 代码绕不开"的 Unity 命名空间——System.*
-        /// 一律显式（与真实 Unity C# 一致，Unity 无隐式 using；LLM 按真实 C# 训练，
-        /// 手写 using 本就是其自然习惯）。此前 System.Linq 默认导入是自造温室，且
-        /// System.IO 若默认导入会遮蔽用户项目的 Path/File 类（寻路系统常见）——
-        /// 两者移除；LINQ 缺 using 由 LlmHintChecker 提示、错误路径给 using 建议。
+        /// 2026-10-14 核心短名表（CoreTypeNames）移除后的新口径：类型解析纯 using 化，
+        /// 默认集 = Unity 命名空间 + System.Collections.Generic（.NET ImplicitUsings 同源）。
+        /// System 刻意不进：FindExtensionMethod 按命名空间前缀扫描扩展方法，默认导入
+        /// "System" 会让 System.Linq 的扩展方法（Where/First/...）免 using 可用——
+        /// 破坏 2026-10-13 的 System.Linq 显式 using 契约（LINQ_MISSING_USING 提示体系）。
+        /// System 基础类型（String/Convert/Action/Math 等）靠唯一后缀兜底解析（全程序集唯一）。
+        /// UnityEngine 排最前 → 裸 Object/Random 钉在 UnityEngine 侧（与旧核心表结果一致）。
+        /// 解析顺序：usings（默认+显式，插入序即优先级）→ 全局命名空间类型 → 唯一后缀兜底。
         /// </summary>
         private static readonly string[] DefaultNamespaces = new[]
         {
@@ -168,8 +171,9 @@ namespace UnityUse.ScriptExecutor
 #if UNITY_EDITOR
             // 编辑器下默认导入 UnityEditor（AssetDatabase 等短名直达）；
             // Player 构建不编译此项，UnityEditor 程序集本就不存在于 Player
-            "UnityEditor"
+            "UnityEditor",
 #endif
+            "System.Collections.Generic"
         };
 
         public ExecutionContext()

@@ -53,7 +53,7 @@ return found.Length >= 1;
 		[Test]
 		public void Executor_EditorType_WithoutUsing_ResolvesInEditor() {
 			// UnityEditor 在编辑器下默认导入：不写 using 也必须照常解析（回归约束，Player 不编译本测试）。
-			// 刻意用 AssetDatabase：它不在 CoreTypeNames 短名缓存里，能证明是默认 using 在起作用
+			// 刻意用 AssetDatabase：它只能经默认导入的 UnityEditor 解析，能证明是默认 using 在起作用
 			var result = _testHelper.ExecuteScript(@"
 var path = AssetDatabase.GetAssetPath(null);
 return path == """";

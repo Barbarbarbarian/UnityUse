@@ -4,7 +4,7 @@ namespace UnityUse.Test.Dummies
 {
     /// <summary>
     /// 供泛型语法测试使用的自定义类型。
-    /// 关键：这些类型不在 UCMD 的 CoreTypeNames 白名单内，
+    /// 关键：这些类型不在 UCMD 的默认导入命名空间内，
     /// 必须通过 using 或完全限定名才能解析——与项目内真实类型（如 NumericData）同构，
     /// 用于复现 Bug 1（泛型类&lt;T&gt;.静态成员）和 Bug 2（using 短名作泛型实参）。
     /// </summary>

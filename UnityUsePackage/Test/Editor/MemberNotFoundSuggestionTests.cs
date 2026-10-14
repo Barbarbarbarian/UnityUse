@@ -37,7 +37,7 @@ namespace UnityUse.Test.Editor
 		public void MemberWrite_WrongCase_SuggestsExactMember()
 		{
 			var ex = Assert.Throws<ScriptRuntimeException>(
-				() => _testHelper.ExecuteScript("var b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nb.targetgraphic = null;\nreturn 1;"));
+				() => _testHelper.ExecuteScript("using UnityEngine.UI;\nvar b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nb.targetgraphic = null;\nreturn 1;"));
 			StringAssert.Contains("not found on type 'Button'", ex.Message);
 			StringAssert.Contains("'targetGraphic'", ex.Message, "大小写不敏感精确匹配应提示正确成员名");
 		}
@@ -47,7 +47,7 @@ namespace UnityUse.Test.Editor
 		{
 			// 基准现场：target（真成员 targetGraphic 的前缀）
 			var ex = Assert.Throws<ScriptRuntimeException>(
-				() => _testHelper.ExecuteScript("var b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nb.target = null;\nreturn 1;"));
+				() => _testHelper.ExecuteScript("using UnityEngine.UI;\nvar b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nb.target = null;\nreturn 1;"));
 			StringAssert.Contains("'targetGraphic'", ex.Message, "前缀匹配应提示 targetGraphic");
 		}
 
@@ -55,7 +55,7 @@ namespace UnityUse.Test.Editor
 		public void MemberRead_PrefixMiss_SuggestsPrefixedMember()
 		{
 			var ex = Assert.Throws<ScriptRuntimeException>(
-				() => _testHelper.ExecuteScript("var b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nreturn b.target;"));
+				() => _testHelper.ExecuteScript("using UnityEngine.UI;\nvar b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nreturn b.target;"));
 			StringAssert.Contains("'targetGraphic'", ex.Message);
 			StringAssert.Contains("PropUtils", ex.Message, "读位点的序列化私有大写指引保留");
 		}
@@ -67,7 +67,7 @@ namespace UnityUse.Test.Editor
 			// 查询侧剥前缀后既有 did-you-mean 机制即可命中（执行器包装为 ScriptRuntimeException）
 			var ex = Assert.Throws<ScriptRuntimeException>(
 				() => _testHelper.ExecuteScript(
-					"var b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nPropUtils.SetProperty(b, \"m_Target\", null);\nreturn 1;"));
+					"using UnityEngine.UI;\nvar b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nPropUtils.SetProperty(b, \"m_Target\", null);\nreturn 1;"));
 			StringAssert.Contains("m_TargetGraphic", ex.Message, "残缺前缀查询应命中近似序列化字段");
 			StringAssert.Contains("did you mean", ex.Message);
 		}
@@ -77,7 +77,7 @@ namespace UnityUse.Test.Editor
 		{
 			// 回归锁定：继承序列化字段（Selectable 层）用准确名照常工作——D4 的通道本身无缺陷
 			var result = _testHelper.ExecuteScript(
-				"var b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nPropUtils.SetProperty(b, \"m_TargetGraphic\", null);\n" +
+				"using UnityEngine.UI;\nvar b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nPropUtils.SetProperty(b, \"m_TargetGraphic\", null);\n" +
 				"return PropUtils.GetProperty(b, \"m_TargetGraphic\");");
 			Assert.IsNull(result, "准确名写入+读回（null 目标图像）");
 		}
@@ -86,7 +86,7 @@ namespace UnityUse.Test.Editor
 		public void MemberNotSimilar_KeepsPlainMessage()
 		{
 			var ex = Assert.Throws<ScriptRuntimeException>(
-				() => _testHelper.ExecuteScript("var b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nreturn b.zzzzzq;"));
+				() => _testHelper.ExecuteScript("using UnityEngine.UI;\nvar b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nreturn b.zzzzzq;"));
 			StringAssert.Contains("not found on type 'Button'", ex.Message);
 			StringAssert.DoesNotContain("Did you mean", ex.Message, "无近似候选时保持原报错，不硬造提示");
 		}
@@ -95,7 +95,7 @@ namespace UnityUse.Test.Editor
 		public void MemberBinder_CorrectPropertyName_StillWorks()
 		{
 			var result = _testHelper.ExecuteScript(
-				"var b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nb.targetGraphic = null;\nreturn b.targetGraphic;");
+				"using UnityEngine.UI;\nvar b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nb.targetGraphic = null;\nreturn b.targetGraphic;");
 			Assert.IsNull(result);
 		}
 	}

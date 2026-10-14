@@ -48,10 +48,10 @@ namespace UnityUse.Test {
 		#region 核心类型优先级
 
 		[Test]
-		public void Executor_GlobalType_CoreType_TakesPrecedenceOverGlobal() {
-			// 核心类型短名（如 Vector3）优先于全局类型兜底。
-			// 即使存在全局的同名类型，核心类型映射应优先命中。
-			// 这里用一个肯定不在全局空间的核心类型验证：Vector3 必须解析到 UnityEngine.Vector3
+		public void Executor_GlobalType_DefaultImport_ResolvesVector3() {
+			// 核心短名表（CoreTypeNames）已于 2026-10-14 移除：裸 Vector3 现在经
+			// 默认导入 UnityEngine 解析（usings 组合），不再是核心表直达。
+			// "全局类型压过 using 导入"的 C# 语义实证见 ExecutorUsingOnlyResolutionTests。
 			var result = _testHelper.ExecuteScript("new Vector3(1, 2, 3);");
 			Assert.IsInstanceOf<UnityEngine.Vector3>(result);
 			var vec = (UnityEngine.Vector3)result;

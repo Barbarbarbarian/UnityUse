@@ -5,7 +5,7 @@ UCMD 是**解释执行**（反射），不是编译到某个固定程序集—�
 - **UnityEngine**：`GameObject`, `Transform`, `Camera`, `Vector3` 等
 - **UnityEditor**（仅 Editor 环境）：`Selection`, `AssetDatabase` 等
 - **项目程序集**：`Assembly-CSharp` 及自定义 asmdef 程序集
-- **Package 程序集**：只要 Package 已被加载（如 Cinemachine、TextMeshPro、URP 等），其类型即可直接用短名或全名访问
+- **Package 程序集**：只要 Package 已被加载（如 Cinemachine、TextMeshPro、URP 等），其类型可用短名（经显式 `using` 或全程序集唯一后缀兜底，如 `CinemachineVirtualCamera`）或全名访问
 
 ```csharp
 // 第三方 Package 类型可直接用（前提：Package 已安装并加载）

@@ -9,12 +9,11 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 解析类型名称
         ///
-        /// 查找优先级：
+        /// 查找优先级（2026-10-14 核心短名表移除后的纯 using 口径）：
         /// 1. 已解析缓存（泛型实例）
         /// 2. 完全限定名（包含 "."）→ 直接从全名缓存获取或尝试 Type.GetType
-        /// 3. 核心短名称 → 从 CoreTypeNames 获取完全限定名
-        /// 4. 泛型类型 → 解析泛型定义并构造
-        /// 5. 非核心短名称 → 返回 null（需要使用 using 或完全限定名）
+        /// 3. 泛型类型 → 解析泛型定义并构造
+        /// 4. 非短名命中：返回 null（由带 using 的重载做 using 组合 + 后缀兜底）
         /// </summary>
         public static Type ResolveType(string typeName)
         {
@@ -78,25 +77,9 @@ namespace UnityUse.ScriptExecutor
                 return null;
             }
 
-            // 短名称：检查核心类型映射
-            if (CoreTypeNames.TryGetFullName(typeName, out var fullName))
-            {
-                // 从全名缓存或 Type.GetType 获取
-                if (_fullNameCache.TryGetValue(fullName, out var coreType))
-                {
-                    return coreType;
-                }
-
-                var type = Type.GetType(fullName);
-                if (type != null)
-                {
-                    _fullNameCache[fullName] = type;
-                    return type;
-                }
-            }
-
-            // 兜底：全局命名空间类型（Namespace == null 的类型，如用户项目里无 namespace 的 QuitButton）
-            // 放在 CoreTypeNames 之后，确保核心类型短名优先级，避免与核心类型冲突
+            // 短名称：全局命名空间类型（Namespace == null 的类型，如用户项目里无 namespace 的 QuitButton）。
+            // 置于 using 组合之前——与 C# 规则一致：全局命名空间类型在正常查找即命中，
+            // using 指令只在查找失败时被咨询（用户全局 List 类压过 System.Collections.Generic.List）
             if (_globalTypeCache.TryGetValue(typeName, out var globalType))
             {
                 _resolvedTypeCache[typeName] = globalType;
@@ -113,7 +96,7 @@ namespace UnityUse.ScriptExecutor
                 return suffixType;
             }
 
-            // 非核心短名称：返回 null（需要使用 using 或完全限定名）
+            // 非短名命中：返回 null（需要使用 using 或完全限定名）
             return null;
         }
 
@@ -226,36 +209,8 @@ namespace UnityUse.ScriptExecutor
                 return Type.GetType(fullName);
             }
 
-            // 检查核心类型映射
-            if (CoreTypeNames.TryGetFullName(baseTypeName, out var coreFullName))
-            {
-                // coreFullName 可能已经包含泛型后缀（如 List`1），也可能不包含
-                string genericDefName;
-                if (coreFullName.Contains("`"))
-                {
-                    // 已包含泛型后缀，直接使用
-                    genericDefName = coreFullName;
-                }
-                else
-                {
-                    // 不包含泛型后缀，添加
-                    genericDefName = $"{coreFullName}`{typeArgCount}";
-                }
-
-                if (_fullNameCache.TryGetValue(genericDefName, out var cachedType))
-                {
-                    return cachedType;
-                }
-
-                var type = Type.GetType(genericDefName);
-                if (type != null && type.IsGenericTypeDefinition)
-                {
-                    _fullNameCache[genericDefName] = type;
-                    return type;
-                }
-            }
-
-            // 非核心类型：返回 null（需要使用完全限定名）
+            // 裸短名（无命名空间）：无核心映射可查，返回 null——
+            // 由调用侧的 using 组合（{ns}.{base}`N）或唯一后缀兜底接手
             return null;
         }
 
@@ -308,6 +263,15 @@ namespace UnityUse.ScriptExecutor
         {
             if (string.IsNullOrEmpty(typeName)) return null;
 
+            // using 依赖结果的指纹缓存（using 组合/后缀兜底的命中，键含 usings 指纹）
+            string usingsFingerprint = null;
+
+            // 关键字别名映射（int→Int32 等）必须在 usings 组合之前做：
+            // 此前只在内层无 using 解析里映射，外层 usings 循环拿原始 "int" 拼
+            // "System.int" 必然 miss——旧核心短名表（"Int32"→System.Int32）恰好
+            // 兜住了这个洞，删表后暴露（MapTypeAlias 幂等，内层再映射一次无害）
+            typeName = MapTypeAlias(typeName);
+
             // 数组后缀（T[] / T[][]，可与泛型组合 List<int>[]）：剥离后缀解基名再 MakeArrayType。
             // 2026-08 类型保真批次——is/as 类型名与数组/泛型变量声明依赖此路径。
             if (typeName.EndsWith("[]", StringComparison.Ordinal))
@@ -330,13 +294,21 @@ namespace UnityUse.ScriptExecutor
             var type = ResolveType(typeName, allowSuffixFallback: false);
             if (type != null) return type;
 
+            // using 依赖的指纹缓存命中（在无 using 快路径之后、组合尝试之前）
+            usingsFingerprint = usings != null ? string.Join("|", usings) : "";
+            lock (_cacheLock)
+            {
+                if (_usingsResolvedCache.TryGetValue((typeName, usingsFingerprint), out var cachedUsings))
+                    return cachedUsings;
+            }
+
             // 泛型类型：把 using 传入基名与实参一起解析。
             // 覆盖两条断链路径：基名是短名（List<EditorBuildSettingsScene> 中 List 靠核心映射命中），
             // 或基名已全限定但实参是短名（System.Collections.Generic.List<EditorBuildSettingsScene>）。
             if (usings != null && typeName.IndexOf('<') >= 0 &&
                 TryResolveGenericType(typeName, usings, out var genericWithUsings))
             {
-                _resolvedTypeCache[typeName] = genericWithUsings;
+                CacheUsingsResolved(typeName, usingsFingerprint, genericWithUsings);
                 return genericWithUsings;
             }
 
@@ -357,8 +329,7 @@ namespace UnityUse.ScriptExecutor
                     type = ResolveType(fullName);
                     if (type != null)
                     {
-                        // 缓存已解析的类型（包括 using 解析的结果）
-                        _resolvedTypeCache[typeName] = type;
+                        CacheUsingsResolved(typeName, usingsFingerprint, type);
                         return type;
                     }
                 }
@@ -379,7 +350,7 @@ namespace UnityUse.ScriptExecutor
                     type = ResolveType(fullName);
                     if (type != null)
                     {
-                        _resolvedTypeCache[typeName] = type;
+                        CacheUsingsResolved(typeName, usingsFingerprint, type);
                         return type;
                     }
                 }
@@ -388,11 +359,20 @@ namespace UnityUse.ScriptExecutor
             // using 组合全部失败后，最后做唯一后缀兜底（与无 using 版本的收尾一致）
             if (TryResolveShortNameByUniqueSuffix(typeName, out var suffixType))
             {
-                _resolvedTypeCache[typeName] = suffixType;
+                CacheUsingsResolved(typeName, usingsFingerprint, suffixType);
                 return suffixType;
             }
 
             return null;
+        }
+
+        /// <summary>using 依赖解析结果的指纹缓存写入（见 _usingsResolvedCache 声明处注释）。</summary>
+        private static void CacheUsingsResolved(string typeName, string usingsFingerprint, Type type)
+        {
+            lock (_cacheLock)
+            {
+                _usingsResolvedCache[(typeName, usingsFingerprint)] = type;
+            }
         }
 
         /// <summary>
@@ -655,7 +635,25 @@ namespace UnityUse.ScriptExecutor
                     }
                     sb.Append($"\n  - {candidate.FullName} ({AssemblyNameOf(candidate)})");
                 }
-                sb.Append("\n  Fix: use the fully qualified name of the intended type.");
+                // using 指路（2026-10-14 核心短名表移除）：候选全部同命名空间时直接给
+                // using 建议；多命名空间时给示例 using（UnityEngine.* 优先——Button 的
+                // UI/UIElements 双候选，脚本场景九成要的是前者）+ 全限定名兜底
+                var namespaces = candidates
+                    .Select(c => c.Namespace ?? "(global)")
+                    .Distinct()
+                    .ToList();
+                if (namespaces.Count == 1)
+                {
+                    sb.Append($"\n  Fix: add 'using {namespaces[0]};' (all candidates live in this namespace), " +
+                              "or use the fully qualified name of the intended type.");
+                }
+                else
+                {
+                    var exampleNs = namespaces.FirstOrDefault(n => n.StartsWith("UnityEngine.", StringComparison.Ordinal))
+                                    ?? namespaces[0];
+                    sb.Append($"\n  Fix: add a using directive for the intended namespace (e.g. 'using {exampleNs};'), " +
+                              "or use the fully qualified name of the intended type.");
+                }
 
                 // IO 白名单指路（2026-10-13）：System.IO 不默认导入（防遮蔽用户项目的
                 // Path/File 类），但候选里的 System.IO.File/Directory/Path 对脚本开放
