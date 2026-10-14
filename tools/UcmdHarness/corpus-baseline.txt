@@ -12360,7 +12360,7 @@ root.Statements[19] : VarDeclaration
 root.Statements[19].Name = String:"interpKeeps"
 root.Statements[19].TypeName = null
 root.Statements[19].Initializer : LiteralExpression
-root.Statements[19].Initializer.Value = String:"a\\tb"
+root.Statements[19].Initializer.Value = String:"a\tb"
 root.Statements[19].Initializer.Type = LiteralType:String
 root.Statements[19].Initializer.Line = Int32:23
 root.Statements[19].Initializer.Column = Int32:19
@@ -14519,7 +14519,7 @@ root.Statements[0].Initializer.Segments[2].Name = String:"a"
 root.Statements[0].Initializer.Segments[2].TypeArgument = null
 root.Statements[0].Initializer.Segments[2].Line = Int32:1
 root.Statements[0].Initializer.Segments[2].Column = Int32:1
-root.Statements[0].Initializer.Segments[3] = String:"\\tend"
+root.Statements[0].Initializer.Segments[3] = String:"\tend"
 root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1

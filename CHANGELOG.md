@@ -86,6 +86,13 @@ it became a derived field), not official release dates.
   user global-namespace types now shadow using-imported names (C#-faithful;
   previously the core table won). Bundled addons/samples all use explicit
   usings and are unaffected (audited)
+- interpolated-string text escapes now match plain strings (C# parity): `\n`
+  / `\t` / `\r` / `\\` / `\"` inside `$"..."` decode to control characters /
+  quote / backslash like C#. Previously only `\"` and `\u`/`\U` decoded while
+  `\n` etc. stayed as a literal backslash-n pair — a high-frequency trap for
+  LLM-written log interpolation like `$"line1\nline2"`. Unknown escapes keep
+  the lenient backslash-dropping rule, now uniform across both string forms.
+  Corpus baseline refreshed (2 cases: e28_unicode_escapes, interp_escapes)
 - **try-catch now has real semantics (BREAKING for degraded-era scripts)**: catch
   clauses match in order and execute their handlers (parameterless matches all;
   typed matches as-is or via the wrapped exception's InnerException chain, so

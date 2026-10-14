@@ -135,11 +135,14 @@ namespace UnityUse.Test
 		}
 
 		[Test]
-		public void Interp_OtherEscapes_KeepBackslash_LenientBehaviorUnchanged()
+		public void Interp_Escapes_AlignedWithPlainStrings()
 		{
-			// 插值字符串的既有宽松行为：\n 等未知转义连反斜杠原样保留（与普通字符串不同，文档已写明）
-			var result = _testHelper.ExecuteScript("return $\"a\\tb\";");
-			Assert.AreEqual("a\\tb", result);
+			// 2026-10 对齐闭合：插值文本与普通字符串同一转义映射（此前 \n/\t 等连反斜杠
+			// 原样保留为两字符——$"\n" 高频出现于日志插值，字面输出属高频踩坑）
+			Assert.AreEqual("a\tb", _testHelper.ExecuteScript("return $\"a\\tb\";"));
+			Assert.AreEqual("line1\nline2", _testHelper.ExecuteScript("return $\"line1\\nline2\";"));
+			Assert.AreEqual("a\\b", _testHelper.ExecuteScript("return $\"a\\\\b\";"));
+			Assert.AreEqual("a\rb", _testHelper.ExecuteScript("return $\"a\\rb\";"));
 		}
 
 		// ── char 字面量：\uXXXX（词法层扩展 + ParseCharLiteral 解码）──

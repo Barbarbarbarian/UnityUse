@@ -1580,7 +1580,9 @@ namespace UnityUse.ScriptExecutor.Antlr
             return call;
         }
 
-        /// <summary>Legacy interpolated-string text: only \" is unescaped.</summary>
+        /// <summary>插值字符串文本转义：与普通字符串完全对齐（2026-10；此前仅 \" 与 \u/\U，
+        /// \n/\t 等连反斜杠原样保留为两字符——历史行为定位为与旧手写解析器兼容，
+        /// 但 LLM 写日志插值 $"line1\nline2" 频率极高，字面反斜杠输出属高频踩坑，闭合）。</summary>
         private static string UnescapeInterpText(string text)
         {
             if (!text.Contains('\\')) return text;
@@ -1589,24 +1591,23 @@ namespace UnityUse.ScriptExecutor.Antlr
             {
                 if (text[i] == '\\' && i + 1 < text.Length)
                 {
-                    // \uXXXX / \UXXXXXXXX（2026-10，与普通字符串对齐；此前原样残留反斜杠）
                     if (TryDecodeUnicodeEscape(text, i, out var unicode, out int consumed))
                     {
                         sb.Append(unicode);
                         i += consumed - 1;
                         continue;
                     }
-                    // 其余转义维持插值字符串的既有宽松行为：只有 \" 被解开，其他（\n 等）
-                    // 连反斜杠原样保留——与普通字符串的"吞反斜杠"不同，文档已写明
-                    if (text[i + 1] == '"')
+                    // 与 UnescapeStringToken 同一映射：\n \t \r \\ \" 解开，未知 \x 吞反斜杠留 x
+                    char e = text[++i];
+                    sb.Append(e switch
                     {
-                        sb.Append('"');
-                        i++;
-                    }
-                    else
-                    {
-                        sb.Append(text[i]);
-                    }
+                        'n' => '\n',
+                        't' => '\t',
+                        'r' => '\r',
+                        '\\' => '\\',
+                        '"' => '"',
+                        _ => e
+                    });
                 }
                 else
                 {
