@@ -352,21 +352,30 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 执行 try-finally 语句（降级 try-catch 的 finally 部分）。
-        /// C# 的 try/finally 块结构天然给出正确语义：
-        ///  - try 块正常完成 → finally 执行
-        ///  - try 块出错（ScriptRuntimeException/CLR 异常）→ finally 执行后异常继续上抛
-        ///    （脚本照常终止——catch 已被 AstBuilder 丢弃，不捕捉）
-        ///  - 控制流（BreakException/ContinueException/ReturnException）→ finally 执行后继续传播
-        /// 作用域说明：try 块异常路径 ExecuteBlock 不退作用域（诊断保留），finally 在其内执行；
-        /// finally 块自身的作用域由 ExecuteBlock 管理。try 块若异常，其未退作用域由
-        /// finally 的 ExecuteBlock 的 ExitScope 叠调吸收（EnterScope/ExitScope 均有下界保护）。
+        /// 执行 try-catch-finally 语句（2026-10 起真语义；2026-08~2026-10 为 catch 丢弃的降级）。
+        /// C# 的 try/catch/finally 块结构给出全部语义：
+        ///  - try 块出错 → 按子句顺序匹配 catch（<see cref="TryHandleCatch"/>）；命中执行处理器，
+        ///    全不命中则异常继续上抛（外层 try 仍可捕）
+        ///  - 控制流（BreakException/ContinueException/ReturnException）→ catch 臂的异常过滤器
+        ///    排空信号（return/break/continue 穿透 try 不被吞），finally 执行后继续传播
+        ///  - finally 在正常完成、出错（含被捕获/未捕获）、控制流穿透时均执行
+        /// 作用域说明：try 块异常路径 ExecuteBlock 不退作用域（诊断保留）；catch 变量在
+        /// 处理器外再叠一层作用域声明（EnterScope/ExitScope 有下界保护，叠加安全）。
         /// </summary>
         protected void ExecuteTryStatement(TryStatement stmt)
         {
             try
             {
                 ExecuteBlock(stmt.TryBlock, ExecuteStatementForCall);
+            }
+            // 过滤器排空控制流信号：它们是执行器的控制流载体，不是脚本可见的异常——
+            // 裸 catch (Exception) 若吞掉 ReturnException，try { return; } catch {} 会丢返回值
+            catch (Exception ex) when (ex is not BreakException and not ContinueException and not ReturnException)
+            {
+                if (!TryHandleCatch(stmt, ex))
+                {
+                    throw;
+                }
             }
             finally
             {
@@ -375,6 +384,124 @@ namespace UnityUse.ScriptExecutor
                     ExecuteBlock(stmt.FinallyBlock, ExecuteStatementForCall);
                 }
             }
+        }
+
+        /// <summary>
+        /// 当前 catch 处理器正在处理的异常（裸 throw; 的重抛源）。栈式保存/恢复，支持嵌套 try-catch。
+        /// </summary>
+        private Exception? _currentException;
+
+        /// <summary>
+        /// 按子句顺序匹配 catch。命中：记录观测、绑变量、执行处理器，返回 true；全不匹配返回 false
+        /// （调用方 throw; 上抛）。匹配规则：catchType.IsInstanceOfType(ex)；ex 为
+        /// ScriptRuntimeException 时额外匹配其 InnerException 链——agent 写
+        /// catch (InvalidOperationException) 期望匹配的是被包裹的内层真实异常。
+        /// 绑定策略：as-is 命中绑 ex 本身；Inner 链命中绑内层那个异常。
+        /// </summary>
+        private bool TryHandleCatch(TryStatement stmt, Exception ex)
+        {
+            foreach (var clause in stmt.CatchClauses)
+            {
+                Exception? bound = null;
+                if (clause.TypeName == null)
+                {
+                    bound = ex; // 无参 catch { } 全匹配
+                }
+                else
+                {
+                    var catchType = ReflectionHelper.ResolveType(clause.TypeName, _context.Usings);
+                    if (catchType == null)
+                    {
+                        throw new ScriptRuntimeException(clause.Line, clause.Column,
+                            $"Cannot resolve catch type '{clause.TypeName}'. " +
+                            "Tip: use a fully qualified name (e.g. System.Exception) or add a using directive.");
+                    }
+                    if (!typeof(Exception).IsAssignableFrom(catchType))
+                    {
+                        throw new ScriptRuntimeException(clause.Line, clause.Column,
+                            $"catch type '{clause.TypeName}' does not derive from System.Exception (C# rule).");
+                    }
+                    if (catchType.IsInstanceOfType(ex))
+                    {
+                        bound = ex;
+                    }
+                    else
+                    {
+                        for (var inner = ex.InnerException; inner != null && bound == null; inner = inner.InnerException)
+                        {
+                            if (catchType.IsInstanceOfType(inner))
+                            {
+                                bound = inner;
+                            }
+                        }
+                    }
+                }
+
+                if (bound == null) continue;
+
+                // 观测性：静默吞错违背响亮失败哲学——每个被捕获的异常写控制台（get_logs 可见）
+                UnityEngine.Debug.Log($"[ScriptExecutor] exception caught at L{stmt.Line}: {ex.Message} " +
+                                      $"→ handled by catch({clause.TypeName ?? ""}) at L{clause.Line}");
+                _context.RuntimeHints.Add(new LlmHint
+                {
+                    code = "EXCEPTION_CAUGHT",
+                    message = $"exception caught at L{stmt.Line} handled by catch at L{clause.Line}: {ex.Message}",
+                    suggestion = "The script recovered via a catch handler; check get_logs ('exception caught') for the full trail if this surprised you."
+                });
+
+                _context.EnterScope();
+                try
+                {
+                    if (clause.VarName != null)
+                    {
+                        _context.DeclareVariable(clause.VarName, bound, bound.GetType());
+                    }
+                    var prevException = _currentException;
+                    _currentException = bound;
+                    try
+                    {
+                        ExecuteBlock(clause.Block, ExecuteStatementForCall);
+                    }
+                    finally
+                    {
+                        _currentException = prevException;
+                    }
+                }
+                finally
+                {
+                    _context.ExitScope();
+                }
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// throw 语句（2026-10 真语义；此前 parsed-and-dropped）：
+        /// 'throw expr;' 求值后要求 Exception 实例，以原生异常抛出（保住外层 catch 的
+        /// 类型匹配与顶层 catch(Exception) 报告路径）；裸 'throw;' 重抛当前 catch 处理器的
+        /// 异常（仅 catch 内合法）。
+        /// </summary>
+        protected void ExecuteThrowStatement(ThrowStatement stmt)
+        {
+            if (stmt.Value == null)
+            {
+                if (_currentException == null)
+                {
+                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                        "'throw;' is only valid inside a catch block (no active exception to rethrow).");
+                }
+                throw _currentException;
+            }
+
+            var value = EvaluateExpression(stmt.Value);
+            if (value is not Exception exception)
+            {
+                throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                    $"throw requires an exception instance; got {value?.GetType().Name ?? "null"}. " +
+                    "C# rule: the thrown expression must derive from System.Exception.");
+            }
+            throw exception;
         }
 
         /// <summary>

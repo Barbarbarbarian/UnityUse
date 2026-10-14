@@ -188,9 +188,17 @@ namespace UnityUse.ScriptExecutor
 
         public object? VisitTry(TryStatement stmt)
         {
-            // try 块与 finally 块都需安全检查（catch 已被 AstBuilder 丢弃，无对应节点）
+            // try/catch/finally 块都需安全检查（catch 处理器同样是脚本代码）
             stmt.TryBlock.Accept(this);
+            foreach (var clause in stmt.CatchClauses)
+                clause.Block.Accept(this);
             stmt.FinallyBlock?.Accept(this);
+            return null;
+        }
+
+        public object? VisitThrow(ThrowStatement stmt)
+        {
+            stmt.Value?.Accept(this);
             return null;
         }
 

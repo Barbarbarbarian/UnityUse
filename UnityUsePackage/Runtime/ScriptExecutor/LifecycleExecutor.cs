@@ -286,8 +286,12 @@ namespace UnityUse.ScriptExecutor
                     break;
 
                 case TryStatement tryStmt:
-                    // 与主执行器同款：try 块执行、finally 真实收尾（catch 已被 AstBuilder 丢弃）
+                    // 与主执行器同款：try-catch-finally 真语义（ExecuteTryStatement）
                     ExecuteTryStatement(tryStmt);
+                    break;
+
+                case ThrowStatement throwStmt:
+                    ExecuteThrowStatement(throwStmt);
                     break;
 
                 case MultiVarDeclaration multiDecl:

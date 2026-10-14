@@ -17,6 +17,7 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         TResult VisitBreak(BreakStatement stmt);
         TResult VisitContinue(ContinueStatement stmt);
         TResult VisitReturn(ReturnStatement stmt);
+        TResult VisitThrow(ThrowStatement stmt);
         TResult VisitFunctionDeclaration(FunctionDeclaration stmt);
         TResult VisitUsing(UsingStatement stmt);
         TResult VisitTry(TryStatement stmt);

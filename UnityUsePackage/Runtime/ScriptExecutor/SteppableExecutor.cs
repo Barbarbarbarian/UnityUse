@@ -57,6 +57,9 @@ namespace UnityUse.ScriptExecutor
                 case TryStatement tryStmt:
                     ExecuteTryStatement(tryStmt);
                     break;
+                case ThrowStatement throwStmt:
+                    ExecuteThrowStatement(throwStmt);
+                    break;
                 case MultiVarDeclaration multiDecl:
                     foreach (var decl in multiDecl.Declarations)
                         ExecuteVarDeclaration(decl);
@@ -624,10 +627,15 @@ namespace UnityUse.ScriptExecutor
                     break;
 
                 case TryStatement tryStmt:
-                    // try-finally 整块原子执行（内部不单步/不断点）：异常路由与步进帧栈模型不合，
-                    // 且降级语义下"观察执行过程"的等价手段是用户直接去掉 try-catch 再单步。
-                    // 复用主执行器的 ExecuteTryStatement（C# try/finally，穿透语义正确）。
+                    // try-catch-finally 整块原子执行（内部不单步/不断点）：异常路由与步进帧栈模型
+                    // 不合——真实 catch 语义由 ExecuteTryStatement 提供，要观察内部过程去掉 try 再单步。
                     ExecuteTryStatement(tryStmt);
+                    AdvanceFrame(currentFrame);
+                    break;
+
+                case ThrowStatement throwStmt:
+                    // throw 在当前帧执行；抛出的异常由 Step() 顶层 catch 收帧并终止/上抛
+                    ExecuteThrowStatement(throwStmt);
                     AdvanceFrame(currentFrame);
                     break;
 

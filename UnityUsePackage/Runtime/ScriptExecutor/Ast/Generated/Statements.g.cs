@@ -90,6 +90,7 @@ namespace UnityUse.ScriptExecutor.Ast
     {
         public BlockStatement TryBlock { get; set; } = null!;
         public BlockStatement? FinallyBlock { get; set; }
+        public List<CatchClause> CatchClauses { get; } = new List<CatchClause>();
 
         public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
             => visitor.VisitTry(this);
@@ -137,6 +138,15 @@ namespace UnityUse.ScriptExecutor.Ast
 
         public override string ToString() => Value != null ? $"Return({Value})" : "Return";
     }
+    public class ThrowStatement : Statement
+    {
+        public Expression? Value { get; set; }
+
+        public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
+            => visitor.VisitThrow(this);
+
+        public override string ToString() => Value != null ? $"Throw({Value})" : "Throw";
+    }
     public class FunctionDeclaration : Statement
     {
         public string ReturnTypeName { get; set; } = null!;
@@ -163,5 +173,16 @@ namespace UnityUse.ScriptExecutor.Ast
     {
         public string Name { get; set; } = null!;
         public string? TypeName { get; set; }
+    }
+
+    /// <summary>
+    /// catch 子句（2026-10 try-catch 真语义）：
+    /// TypeName 为 null 表示无参 catch { }；VarName 为 null 表示 catch (T) 未声明变量。
+    /// </summary>
+    public class CatchClause : AstNode
+    {
+        public string? TypeName { get; set; }
+        public string? VarName { get; set; }
+        public BlockStatement Block { get; set; } = null!;
     }
 }

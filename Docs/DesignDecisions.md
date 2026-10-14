@@ -695,6 +695,18 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **验证：** `ExecutorUsingOnlyResolutionTests` 新增扩展精确性三测（父命名空间 using 不泄漏子命名空间扩展 / 精确 using 可用 / LINQ 无 using 仍门控）+ System 基础类型确定性（大写 `String`、`Action` 直达）。
 
+### 2026-10-14: try-catch 真语义（降级退役）
+
+**问题：** 2026-08 起 try-catch 为降级形态（catch 子句与 throw 被 AstBuilder 丢弃、finally 真实）——当时的复杂度评估认为安全实现捕捉不可行。降级比不实现更危险：`try { risky(); } catch { fallback(); }` 的**恢复逻辑永不执行**，agent 以为有兜底继续跑，制造了与全项目"响亮失败"哲学相悖的静默错误路径；降级警告只在日志/hints 里，基准经验证明 agent 经常忽略。
+
+**重新评估（为什么现在可行）：** 当年的三个难点已被后续基础设施消解——(1) 控制流信号交互（break/continue/return 是 C# 异常，裸 catch 会吞掉它们）：**异常过滤器**一行式解决（`catch (Exception ex) when (ex is not BreakException and not ContinueException and not ReturnException)`）；(2) finally 穿透语义：2026-08 已用 C# try/finally 实现且经穿透测试钉死；(3) 异常值形态：错误已归一收敛到 `ScriptRuntimeException`。真正要新做的只剩 catch 匹配/绑定与 throw 语义。
+
+**决策：** catch 按子句顺序匹配——无参全匹配；`catch (T)` as-is 命中**或经 InnerException 链命中**（agent 写 `catch (InvalidOperationException)` 期望匹配被包裹的内层真实异常；链上命中绑定内层本体，as-is 命中绑外层）；类型惰性解析（异常到达时才校验）。`throw expr;` 要求 Exception 实例、以原生异常抛出（保住外层匹配与顶层报告）；裸 `throw;` 经"当前异常"槽重抛（栈式，支持嵌套），仅 catch 内合法。**可观测性防线**：每个被捕获异常写 `exception caught` 控制台日志 + EXCEPTION_CAUGHT 运行期 hint——静默吞错对轮询方可见。SteppableExecutor 维持整块原子执行（异常路由与步进帧栈不合，不变）。
+
+**破坏面：** catch 从不执行变为执行（依赖降级行为的脚本此前已按"恢复逻辑永不运行"写——真语义只会让它们按 C# 预期工作）；`throw` 从丢弃变为真抛出。corpus 11 个 try/throw 用例 dump 变化（CatchClauses 进 AST、ThrowStatement 节点、降级 notes 消失），基线已刷新。
+
+**验证：** `ExecutorTryCatchTests` 16 用例（匹配/绑定/Inner 链/子句回落/裸异常可捕/控制流三向穿透/嵌套/重抛/观测 hint）+ 降级 notes 断言翻转 + headless 全量 + 基准 live editor e2e。
+
 ---
 
 ## 附录：设计模式参考

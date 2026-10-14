@@ -5,7 +5,7 @@
     var statementTypes = new[] {
         "VarDeclaration", "ExpressionStatement", "Assignment", "IfStatement",
         "ForStatement", "ForEachStatement", "WhileStatement", "BlockStatement",
-        "BreakStatement", "ContinueStatement", "ReturnStatement",
+        "BreakStatement", "ContinueStatement", "ReturnStatement", "ThrowStatement",
         "FunctionDeclaration", "UsingStatement", "TryStatement", "MultiVarDeclaration"
     };
 

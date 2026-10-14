@@ -27,7 +27,7 @@
         new[]{"Expression Condition","Statement Body"}, new string[0], new int[0]));
 
     nodes.Add(("TryStatement",
-        new[]{"BlockStatement TryBlock","BlockStatement FinallyBlock"}, new[]{"FinallyBlock"}, new int[0]));
+        new[]{"BlockStatement TryBlock","BlockStatement FinallyBlock","List<CatchClause> CatchClauses"}, new[]{"FinallyBlock"}, new[]{2}));
 
     nodes.Add(("MultiVarDeclaration",
         new[]{"List<VarDeclaration> Declarations"}, new string[0], new[]{0}));
@@ -42,6 +42,9 @@
         new string[0], new string[0], new int[0]));
 
     nodes.Add(("ReturnStatement",
+        new[]{"Expression Value"}, new[]{"Value"}, new int[0]));
+
+    nodes.Add(("ThrowStatement",
         new[]{"Expression Value"}, new[]{"Value"}, new int[0]));
 
     nodes.Add(("FunctionDeclaration",
@@ -121,6 +124,8 @@ namespace UnityUse.ScriptExecutor.Ast
         public override string ToString() => "Continue";
 <# } else if (Name == "ReturnStatement") { #>
         public override string ToString() => Value != null ? $"Return({Value})" : "Return";
+<# } else if (Name == "ThrowStatement") { #>
+        public override string ToString() => Value != null ? $"Throw({Value})" : "Throw";
 <# } else if (Name == "FunctionDeclaration") { #>
         public override string ToString() => $"Function({Name}({string.Join(", ", Parameters.Select(p => p.TypeName != null ? $"{p.TypeName} {p.Name}" : p.Name))}))";
 <# } else if (Name == "UsingStatement") { #>
@@ -133,5 +138,16 @@ namespace UnityUse.ScriptExecutor.Ast
     {
         public string Name { get; set; } = null!;
         public string? TypeName { get; set; }
+    }
+
+    /// <summary>
+    /// catch 子句（2026-10 try-catch 真语义）：
+    /// TypeName 为 null 表示无参 catch { }；VarName 为 null 表示 catch (T) 未声明变量。
+    /// </summary>
+    public class CatchClause : AstNode
+    {
+        public string? TypeName { get; set; }
+        public string? VarName { get; set; }
+        public BlockStatement Block { get; set; } = null!;
     }
 }

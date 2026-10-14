@@ -549,38 +549,38 @@ UCMD 支持 C# 风格插值字符串，包括格式说明符（`{x:F2}`）和对
    Debug.Log($"{{{x}}}");   // 输出 {值}}（C# 输出 {值}）
    ```
 
-## 15. try-catch 降级支持（语法兼容，语义降级，2026-08 起）
+## 15. try-catch（行为一致，2026-10 起真语义）
 
-LLM 生成的脚本经常带 try-catch 包裹可能失败的操作。为了让这类脚本**免改写直接执行**（省去"解析失败 → 改写 → 重跑"的会话往返），UCMD 自 2026-08 起接受 try/catch/finally/throw 语法，但**不实现任何异常捕捉语义**：
+try/catch/finally/throw 完整支持（2026-08~2026-10 曾为"catch 丢弃、finally 真实"的降级——当时的执行器基础设施不足以安全实现捕捉，见 DesignDecisions）：
 
-- **`try` 块按普通块顺序执行**，效果等同于去掉 `try { }` 包装
-- **`catch` 子句被整体丢弃**——其中的代码（恢复、回退、重试逻辑）永远不会执行
-- **`finally` 块是真语义（2026-08 起）**：try 块正常完成、出错、或控制流（break/continue/return）穿透时**均执行**。try 块出错时脚本仍终止（catch 不捕捉），但 finally 先运行——主执行器用 C# `try/finally` 实现，穿透语义天然正确
-- **`throw` 语句被丢弃**，执行继续到 try 体内的下一条语句（`throw expr;` 的表达式不求值，裸 `throw;` 直接消失）
-- **try 体内的运行时错误照常终止脚本**，错误信息照常返回——不会被 catch 捕捉
+- **`try` 块**：按普通块执行
+- **`catch` 按子句顺序匹配**：无参 `catch { }` 全匹配；`catch (T)` / `catch (T ex)` 按 `T.IsInstanceOfType(ex)` 匹配，**并额外匹配被包裹异常的 InnerException 链**——反射调用抛出的异常常以包裹形态（`TargetInvocationException` 等）到达，agent 写 `catch (InvalidOperationException)` 期望匹配的是内层真实异常；Inner 链命中时绑定的就是**内层**异常，as-is 命中绑外层本体
+- **`finally`**：try 块正常完成、出错（含被捕获/未被捕获）、控制流（break/continue/return）穿透时均执行
+- **`throw expr;`**：求值后要求 `System.Exception` 派生实例（否则运行时报错），以原生异常抛出——外层 catch 按真实类型匹配，未被捕获时照常终止脚本并返回错误
+- **裸 `throw;`**：仅 catch 处理器内合法（重抛当前异常；在外部为运行时错误）
+- **控制流信号不被吞**：`try { return x; } catch { }` 正常返回——执行器用异常过滤器排空 return/break/continue 的控制流信号，裸 catch 不会吞掉它们
+
+**可观测性**（静默吞错的防线）：每个被捕获的异常无条件写一条 `exception caught` 控制台日志（`get_logs --filter "exception caught"` 可见），并附带 `EXCEPTION_CAUGHT` llm_hint——错误恢复的全轨迹对轮询方可见。
 
 ```ucmd
-var x = 1;
-try { x = 2; } catch { x = 3; }   // C#: x = 2（无异常）；UCMD 降级: x = 2（catch 永不执行）
+var d = new Dictionary<string, int>();
+try {
+    var v = d["missing"];          // KeyNotFoundException
+} catch (System.Collections.Generic.KeyNotFoundException) {
+    print("key absent, using 0");
+}
 
-var y = 1;
-try { throw; y = 2; } catch { y = 3; }
-// C#: y = 3（throw 被 catch 捕捉）；UCMD 降级: y = 2（throw 被丢弃，继续执行）
+try { throw new System.Exception("boom"); }
+catch (System.InvalidOperationException) { print("won't hit"); }
+catch (System.Exception ex) { print(ex.Message); }   // boom
+finally { print("cleanup"); }
 
-// finally 真语义：
-var log = new List<string>();
-try { log.Add("try"); } finally { log.Add("finally"); }   // log = ["try", "finally"]
-try { 出错; } finally { print("cleanup"); }               // 打印 cleanup 后脚本终止
-foreach (var i in items) { try { break; } finally { print("f"); } }  // 每次迭代打印 f
+// 重抛：内层处理一半，外层收尾
+try { try { Risky(); } catch { LogPartial(); throw; } }
+catch (System.Exception ex2) { print("final: " + ex2.Message); }
 ```
 
-解析时每处带 catch 的 try-catch 会输出一条 `[ScriptExecutor] ... degraded ...` 警告日志（可通过 `get_logs` 读取），使降级行为可观察；纯 try-finally（无 catch）不降级、不警告。
-
-**语法边界与 C# 一致**：至少需要一个 `catch` 或 `finally`（`try { }` 单独出现仍是解析错误）；支持 `catch { }`、`catch (Exception)`、`catch (System.Exception ex)` 与多 catch 子句——但无论形式如何，子句内容都会被丢弃。`try`/`catch`/`finally`/`throw` 因此成为保留字，不能再作变量名。
-
-**什么时候仍应改写**：脚本依赖 catch 做错误恢复时，降级语义会产生与 C# 显著不同的结果——此时应改用 `if` 预检（如先 `File.Exists` 再读文件）。finally 用于清理的场景可保留（出错路径也执行）。
-
-**步进调试器限制**：`try`/`finally` 块在 SteppableExecutor 中**整块原子执行**（内部不单步/不断点）——异常路由与步进帧栈模型不合。要观察 try 内部执行过程，去掉 try-catch 再单步即可（降级语义下等价）。
+**与 C# 的差异**：catch 类型惰性解析（无异常到达时未解析的类型不报错，异常到达时才校验）；步进调试器中 try-catch-finally **整块原子执行**（内部不单步/不断点——异常路由与步进帧栈模型不合，要观察内部过程去掉 try 再单步）。
 
 ---
 

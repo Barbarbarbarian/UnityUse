@@ -53,7 +53,12 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
             => $"block ({stmt.Statements.Count} statements)";
 
         public string VisitTry(TryStatement stmt)
-            => stmt.FinallyBlock != null ? "try-finally (degraded: no catch)" : "try (degraded)";
+            => stmt.CatchClauses.Count > 0
+                ? $"try-catch ({stmt.CatchClauses.Count} clause(s){(stmt.FinallyBlock != null ? ", finally" : "")})"
+                : (stmt.FinallyBlock != null ? "try-finally" : "try");
+
+        public string VisitThrow(ThrowStatement stmt)
+            => stmt.Value != null ? "throw <expr>" : "throw";
 
         public string VisitMultiVarDeclaration(MultiVarDeclaration stmt)
             => $"var {string.Join(", ", stmt.Declarations.Select(d => d.Name))}";

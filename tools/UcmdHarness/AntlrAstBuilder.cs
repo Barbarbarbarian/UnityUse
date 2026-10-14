@@ -501,11 +501,8 @@ namespace UcmdHarness
             return stmt;
         }
 
-        // Degraded try-finally（见 UcmdParser.g4 与 CSharpCompatibility.md §15）：
-        // try 块与 finally 块进入 AST（TryStatement）；catch 子句仍被丢弃——
-        // 异常不被捕捉，但 finally 在 try 块正常完成、出错或控制流穿透时均执行
-        // （主 Executor 用 C# try/finally 实现，穿透语义天然正确）。
-        // 包内副本对降级打 Debug.LogWarning（harness 无 UnityEngine，保持无日志）。
+        // try-catch-finally 真语义（2026-10；与包内副本同步——catch 子句与 throw 的降级丢弃已退役）。
+        // harness 无 UnityEngine，不打日志。
         public override object? VisitTryStmt(UcmdParser.TryStmtContext context)
         {
             var ctx = context.tryStatement();
@@ -513,28 +510,39 @@ namespace UcmdHarness
             {
                 TryBlock = (BlockStatement)VisitBlock(ctx.block())!
             };
+            foreach (var catchCtx in ctx.catchClause())
+            {
+                var clause = new CatchClause
+                {
+                    Block = (BlockStatement)VisitBlock(catchCtx.block())!
+                };
+                if (catchCtx.parameterTypeName() != null)
+                {
+                    clause.TypeName = catchCtx.parameterTypeName().GetText();
+                    clause.VarName = catchCtx.IDENTIFIER() != null ? catchCtx.IDENTIFIER().GetText() : null;
+                }
+                SetPos(clause, Start(catchCtx));
+                stmt.CatchClauses.Add(clause);
+            }
             if (ctx.finallyClause() != null)
             {
                 stmt.FinallyBlock = (BlockStatement)VisitBlock(ctx.finallyClause().block())!;
             }
             SetPos(stmt, Start(context));
-
-            // 降级备注采集(catch 丢弃):包内副本同时打 LogWarning,harness 无 UnityEngine 只采集
-            if (ctx.catchClause().Length > 0)
-            {
-                CompilerNotes.Add(
-                    $"try-catch at line {stmt.Line} is degraded: catch clauses are ignored (exceptions still terminate the script); " +
-                    (stmt.FinallyBlock != null ? "finally will still execute." : "no finally present."));
-            }
             return stmt;
         }
 
-        // Degraded throw (degradation partner of try-catch): parsed, dropped.
-        // Returning null is safe: VisitBlock and the program loop skip nulls.
+        // throw：裸 'throw;'（重抛当前异常）与 'throw expr;'（要求 Exception 实例）都构建节点
         public override object? VisitThrowStmt(UcmdParser.ThrowStmtContext context)
         {
-            CompilerNotes.Add("'throw' statement is parsed but ignored (try-catch is degraded in UCMD)");
-            return null;
+            var stmt = new ThrowStatement();
+            var expr = context.throwStatement().expression();
+            if (expr != null)
+            {
+                stmt.Value = (Expression)Visit(expr)!;
+            }
+            SetPos(stmt, Start(context));
+            return stmt;
         }
 
         /// <summary>

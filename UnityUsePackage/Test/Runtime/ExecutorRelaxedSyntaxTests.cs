@@ -152,11 +152,15 @@ namespace UnityUse.Test
         }
 
         [Test]
-        public void TryCatch_ThrowDropped_ExecutionContinues()
+        public void TryCatch_Throw_CaughtByHandler_CSharpParity()
         {
-            // throw 被丢弃：try 体内 throw 之后的语句继续执行（降级语义）
-            var value = ExecuteAntlr("var x = 1; try { throw; x = 2; } catch { x = 3; } x;");
-            Assert.That(value, Is.EqualTo(2));
+            // 真语义（2026-10；此前降级把 throw 丢弃、x 停在 2）：throw 被同 try 的 catch 捕获，
+            // throw 之后的语句不可达——与 C# 一致 x=3。
+            // 裸 throw; 在 try 体内（非 catch 内）是运行时错误，同样会被 catch 捕获。
+            var value = ExecuteAntlr("var x = 1; try { throw new System.Exception(); x = 2; } catch { x = 3; } x;");
+            Assert.That(value, Is.EqualTo(3));
+            var bare = ExecuteAntlr("var x = 1; try { throw; x = 2; } catch { x = 3; } x;");
+            Assert.That(bare, Is.EqualTo(3), "catch 体外裸 throw 是运行时错误，可被 catch 捕获");
         }
 
         [Test]
@@ -172,8 +176,9 @@ namespace UnityUse.Test
         }
 
         [Test]
-        public void TryCatch_ParseEmitsDegradationWarning()
+        public void TryCatch_Parse_NoDegradationWarning()
         {
+            // 真语义后（2026-10）：解析不再产生降级警告——catch 子句正常进 AST
             var logs = new System.Collections.Generic.List<string>();
             void OnLog(string condition, string stackTrace, UnityEngine.LogType type) => logs.Add(condition);
             UnityEngine.Application.logMessageReceived += OnLog;
@@ -183,8 +188,8 @@ namespace UnityUse.Test
                     "try { print(1); } catch (System.Exception ex) { print(2); }");
                 Assert.That(errors, Is.Empty);
                 Assert.That(program, Is.Not.Null);
-                Assert.That(logs.Any(m => m.Contains("try-catch") && m.Contains("degraded")), Is.True,
-                    "parse should warn about degradation, logs: " + string.Join(" | ", logs));
+                Assert.That(logs.Any(m => m.Contains("degraded")), Is.False,
+                    "no degradation warnings expected, logs: " + string.Join(" | ", logs));
             }
             finally
             {

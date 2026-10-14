@@ -86,6 +86,21 @@ it became a derived field), not official release dates.
   user global-namespace types now shadow using-imported names (C#-faithful;
   previously the core table won). Bundled addons/samples all use explicit
   usings and are unaffected (audited)
+- **try-catch now has real semantics (BREAKING for degraded-era scripts)**: catch
+  clauses match in order and execute their handlers (parameterless matches all;
+  typed matches as-is or via the wrapped exception's InnerException chain, so
+  `catch (InvalidOperationException)` catches the inner reflection exception —
+  the chain hit binds the inner exception), `catch (T ex)` binds the exception
+  instance, `throw expr;` requires an Exception instance and throws it natively,
+  bare `throw;` rethrows inside a catch. Control-flow signals (return/break/
+  continue) pass through try via an exception filter — a bare catch cannot
+  swallow them. Observability guard: every caught exception logs `exception
+  caught` to the console (get_logs) and emits an EXCEPTION_CAUGHT runtime hint —
+  silent error swallowing stays visible to pollers. Previously (2026-08~2026-10)
+  catch clauses and throw were parsed-and-dropped: recovery code never ran,
+  which was strictly more dangerous than real catching. SteppableExecutor keeps
+  the whole try-catch block atomic. Corpus baseline refreshed (11 try/throw
+  cases: CatchClauses/ThrowStatement now in the AST, degradation notes gone)
 - all LlmHintChecker hint texts (message + suggestion) are now English — the
   audience is LLM agents and the rest of the llm_hints corpus (executor error
   paths) is already English; includes the runtime HINT-GAMEOBJECT_FIND

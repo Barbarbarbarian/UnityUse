@@ -1,8 +1,10 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Antlr;
+using UnityUse.ScriptExecutor.Ast;
 
 namespace UnityUse.Test
 {
@@ -252,16 +254,20 @@ namespace UnityUse.Test
 				"return Quaternion.identity == new Quaternion(0f, 0f, 0f, 1f);"));
 		}
 
-		// ── 编译期降级备注通道:catch/throw 丢弃随 Program.CompilerNotes 带出 ──
+		// ── try-catch 真语义（2026-10）：降级备注通道退役，catch/throw 进 AST ──
 
 		[Test]
-		public void CompilerNotes_TryCatchAndThrow_CollectedIntoProgram()
+		public void CompilerNotes_TryCatchAndThrow_NoLongerDegraded()
 		{
 			var (program, errors) = AntlrDriver.Parse(
 				"try { print(1); } catch { print(2); }\nthrow new System.Exception();");
 			Assert.AreEqual(0, errors.Count);
-			Assert.AreEqual(2, program!.CompilerNotes.Count,
-				"catch 降级与 throw 丢弃各产生一条备注");
+			Assert.AreEqual(0, program!.CompilerNotes.Count,
+				"真语义后无降级备注");
+			// catch 子句与 throw 语句进 AST（此前 catch 丢弃、throw 返回 null）
+			var tryStmt = program!.Statements.OfType<TryStatement>().First();
+			Assert.AreEqual(1, tryStmt.CatchClauses.Count);
+			Assert.IsInstanceOf<ThrowStatement>(program.Statements.OfType<ThrowStatement>().First());
 		}
 
 		// ── 复合赋值/自增:目标地址只求值一次(脱糖求值两次会让索引/宿主副作用翻倍) ──
