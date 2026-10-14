@@ -157,11 +157,10 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 默认导入的命名空间（无需脚本中显式 using）。
         /// 2026-10-14 核心短名表（CoreTypeNames）移除后的新口径：类型解析纯 using 化，
-        /// 默认集 = Unity 命名空间 + System.Collections.Generic（.NET ImplicitUsings 同源）。
-        /// System 刻意不进：FindExtensionMethod 按命名空间前缀扫描扩展方法，默认导入
-        /// "System" 会让 System.Linq 的扩展方法（Where/First/...）免 using 可用——
-        /// 破坏 2026-10-13 的 System.Linq 显式 using 契约（LINQ_MISSING_USING 提示体系）。
-        /// System 基础类型（String/Convert/Action/Math 等）靠唯一后缀兜底解析（全程序集唯一）。
+        /// 默认集 = Unity 命名空间 + .NET ImplicitUsings 安全子集（System.Collections.Generic /
+        /// System）。此前 System 一度被撤出——扩展方法按命名空间前缀扫描会让 System.Linq
+        /// 扩展免 using 可用；前缀匹配已改为精确（与 C# 的 using 不递归一致），该冲突消除，
+        /// System 回归（裸 String/Convert/Action/Math/Attribute 等从"后缀碰运气"变为顺序确定）。
         /// UnityEngine 排最前 → 裸 Object/Random 钉在 UnityEngine 侧（与旧核心表结果一致）。
         /// 解析顺序：usings（默认+显式，插入序即优先级）→ 全局命名空间类型 → 唯一后缀兜底。
         /// </summary>
@@ -173,7 +172,8 @@ namespace UnityUse.ScriptExecutor
             // Player 构建不编译此项，UnityEditor 程序集本就不存在于 Player
             "UnityEditor",
 #endif
-            "System.Collections.Generic"
+            "System.Collections.Generic",
+            "System"
         };
 
         public ExecutionContext()

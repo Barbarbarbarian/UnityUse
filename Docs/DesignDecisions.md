@@ -672,7 +672,7 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **问题：** 项目初期 UCMD 定位为简单脚本，用一张 211 条的短名→全名映射表（`CoreTypeNames.cs`）规避解析复杂度让项目尽早可用。两个基础机制成熟后（默认导入 + 2026-10 的全程序集唯一后缀兜底），这张表从承重墙退化成半冗余覆盖层，且带来三重代价：对用户与 agent 不透明（`CoreTypeNames` 排在 usings **之前**——脚本写了 `using My.Utils;` 且项目自有 `Image` 类时裸 `Image` 仍被表劫持到 `UnityEngine.UI.Image`）、维护腐化（表内 `Sphere`/`AnimatorController` 指向不存在的类型、`ParticleEmitter` 系是 Unity 4 遗物、`Networking` 系解析完即被 RuntimeTypeGuard 封禁命名空间拦截）、agent 每次调试解析器都可能把 362 行映射表读进 context。
 
-**决策：** 删除 `CoreTypeNames`（表 + 解析分支两处 + 错误文案），默认导入集扩为 `UnityEngine`、`UnityEditor`（编辑器 `#if`）、`System.Collections.Generic`。`System` 评估后**不进**：`FindExtensionMethod` 按命名空间前缀扫描扩展方法（`UnityEditor.*` 默认可见即此机制），默认导入 `System` 会让 `System.Linq` 扩展免 using 可用，破坏 2026-10-13 的显式 using 契约——`String`/`Convert`/`Action`/`Math` 等基础类型改由唯一后缀兜底（全程序集唯一）。附带修复：`MapTypeAlias`（int→Int32）此前只在内层解析生效，usings 组合循环拿原始 `int` 拼 `System.int` 必然 miss——旧核心表（Int32→System.Int32）恰好兜住这个洞，删表后暴露，映射已提到外层入口。新解析栈：别名 → 全限定 → 泛型（点分路径自动补 `` `N `` arity）→ **usings（默认集+显式，插入序即优先级）** → 全局命名空间类型 → 唯一后缀兜底（歧义报错列候选 + using 建议）。`UnityEngine` 排最前：裸 `Object`/`Random` 钉在 UnityEngine 侧（与旧表结果一致）。
+**决策：** 删除 `CoreTypeNames`（表 + 解析分支两处 + 错误文案），默认导入集扩为 `UnityEngine`、`UnityEditor`（编辑器 `#if`）、`System.Collections.Generic`、`System`（`System` 曾因扩展方法前缀扫描冲突短暂撤出，同日扩展发现改为精确匹配后回归，见下一条）。附带修复：`MapTypeAlias`（int→Int32）此前只在内层解析生效，usings 组合循环拿原始 `int` 拼 `System.int` 必然 miss——旧核心表（Int32→System.Int32）恰好兜住这个洞，删表后暴露，映射已提到外层入口。新解析栈：别名 → 全限定 → 泛型（点分路径自动补 `` `N `` arity）→ **usings（默认集+显式，插入序即优先级）** → 全局命名空间类型 → 唯一后缀兜底（歧义报错列候选 + using 建议）。`UnityEngine` 排最前：裸 `Object`/`Random` 钉在 UnityEngine 侧（与旧表结果一致）。
 
 **理由：**
 - 透明可推理：解析行为与 C# 心智模型一致（using 决定可见性），LLM 按真实 C# 训练，写 using 本就是自然习惯
@@ -684,6 +684,16 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 **验证：** `ExecutorUsingOnlyResolutionTests`（默认集覆盖、Button 歧义自愈、全局压过 using 的 C# 语义 twin 探针、后缀接管非默认命名空间、Math 语义判别）；6 个用裸 UI 类型的既有测试脚本加 `using UnityEngine.UI;`（顺便实证迁移方式）；headless 全量 + 基准 live editor e2e。
 
 **替代方案：** 表降级为"usings 之后的兜底"（保留表即保留不透明，只是换个位置，否决）；过渡期保留表做 deprecation 警告源（与"删表"目标自相矛盾，否决）；保留 `ResolveImplicitTypeAlias` 的 PropUtils/DebugUtils/TmpUtils 三个裸短名（包自身内置 API 面，类比 C# 的 `Math`，文档声明即可——采纳保留）。
+
+### 2026-10-14: 扩展方法发现改为精确命名空间匹配（using 不递归）
+
+**问题：** `FindExtensionMethod` 按**前缀**匹配命名空间（`using X` 连带放出 `X.*` 子树的扩展方法，2026-10-05 "UnityEditor.* 扩展默认可见"即此机制）。这与 C# 不一致（C# 的 using 不递归），也让 `System` 无法进默认导入集——前缀扫描会漏出整个 `System.*` 扩展面（`System.Linq` 免 using 可用，冲垮 LINQ 显式 using 契约），`String`/`Convert`/`Action`/`Math` 等基础短名只能靠环境相关的后缀兜底（大写 `String` 撞 `SerializedPropertyFilters+String`、`Math` 在装 Unity.Mathematics 的工程撞名、`Action` 撞 `System.Xml.XsltOld.Action`）。
+
+**决策：** 匹配改为 `type.Namespace == ns` 精确相等；`System` 回归默认导入集。
+
+**爆炸半径实测（UnityHarnessBenchmark 活编辑器，生产同款检测 `GetCustomAttributesData`）：** `UnityEngine.*` 子树 33 个 / `UnityEditor.*` 子树 38 个扩展类失去"父命名空间 using 即可见"——样本全部是 Unity 内部设施（`PackageManager.UI.Internal.*`、`Experimental.Animations.*` Playable/Job 绑定、`Profiling.Memory.Experimental.*`），无一属于 agent API 面；且明星类 `AnimationPlayableExtensions` 的 Play/Stop 系列在编辑器域连反射都不可见，实际可消费面更小。收益：`System` 确定性回归（上述歧义全部消解），扩展可见性与 C# 心智模型一致。
+
+**验证：** `ExecutorUsingOnlyResolutionTests` 新增扩展精确性三测（父命名空间 using 不泄漏子命名空间扩展 / 精确 using 可用 / LINQ 无 using 仍门控）+ System 基础类型确定性（大写 `String`、`Action` 直达）。
 
 ---
 

@@ -11,6 +11,16 @@ namespace UnityUse.Test.Dummies.UsingOnlyNs
 	{
 		public string Origin = "ns";
 	}
+
+	/// <summary>
+	/// 子命名空间扩展类：验证扩展方法发现的精确命名空间匹配（C# 的 using 不递归）。
+	/// using 父命名空间（UnityUse.Test.Dummies）不应看见它；using 本命名空间才可见。
+	/// 目标类型用全局的 UcmdIndexedBag（CustomIndexerDummies.cs）。
+	/// </summary>
+	public static class UcmdIndexedBagSubNsExtensions
+	{
+		public static string BagTag(this UcmdIndexedBag bag) => "tagged";
+	}
 }
 
 /// <summary>全局命名空间 twin：正常查找命中，压过 using 导入。</summary>

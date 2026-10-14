@@ -245,12 +245,12 @@ UCMD 采用 **using-only 解析**（2026-10-14 起核心短名表 CoreTypeNames 
 - `UnityEngine`（所有上下文）
 - `UnityEditor`（**仅编辑器**——Player 构建经 `#if UNITY_EDITOR` 编译剔除，编辑器 API 在 Player 中本就不可用）：编辑器下 `AssetDatabase`、`EditorApplication` 等短名直达，显式 `using UnityEditor;` 仍被接受（与默认导入去重）；子命名空间类型（如 `UnityEditor.PackageManager.*`）不因此可达，语义与 C# using 一致
 - `System.Collections.Generic`：裸 `List<T>`/`Dictionary<K,V>` 等泛型集合无需 using（.NET ImplicitUsings 同源）
+- `System`：裸 `String`/`Convert`/`Action`/`Math` 等基础类型顺序确定（不再是后缀碰运气——大写 `String`、`Action` 等在编辑器域是后缀歧义名，`Math` 在装了 Unity.Mathematics 的工程会撞名；usings 命中先于后缀兜底，全部消歧）。扩展方法发现为**精确命名空间匹配**（与 C# 的 using 不递归一致），默认导入 System 不会连带放出 `System.Linq` 的扩展方法
 
 刻意不进默认集的（其余命名空间一律显式 `using`，与真实 Unity C# 一致）：
 
-- **`System`**：扩展方法按命名空间前缀扫描，默认导入它会让 `System.Linq` 的扩展方法免 using 可用，破坏 LINQ 显式 using 契约。全程序集唯一的短名（如 `Convert`）裸用经后缀兜底解析；`string`/`int` 等关键字经别名直达 System 类型（大写 `String` 在编辑器域是后缀歧义名——`SerializedPropertyFilters+String`，用小写关键字）。唯一性是工程相关的（如装了 Unity.Mathematics 的工程里裸 `Math` 歧义——用 `Mathf` 或全限定）
 - **`System.IO`**：避免遮蔽用户项目的 `Path`/`File` 类；`System.IO.File` 等对脚本开放全限定形式（只读白名单 + 工程根沙箱）
-- **`System.Linq`**：缺 using 时错误直接给出 using 建议（见第 12 节）
+- **`System.Linq`**：缺 using 时错误直接给出 using 建议（见第 12 节）。扩展方法按精确命名空间匹配（2026-10-14 起；此前按前缀匹配，`using X` 会连带放出 `X.*` 子树扩展——实测子树里只有 Unity 内部设施如 `PackageManager.UI.Internal.*`，却在默认导入 System 时漏出整个 `System.*` 扩展面冲垮 LINQ 门控，故改为精确）
 
 > **与旧核心短名表时代的差异**——`Button`/`Slider`/`Toggle` 等 UI 类型不再裸用直达（歧义报错，加 `using UnityEngine.UI;` 即恢复）；裸 `Math` 从 UnityEngine.Mathf 翻转为 `System.Math`（`Mathf` 本就可裸用）；用户项目全局命名空间类型现在压过默认导入的同名类型（C# 语义）。
 

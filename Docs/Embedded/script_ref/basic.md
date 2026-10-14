@@ -58,7 +58,7 @@ var btn = GetComponent<Button>();
 ```
 
 **常用命名空间**：
-- 默认 `using` 导入（无需显式导入，作用等同 C# using，按插入顺序即优先级）：`UnityEngine`；编辑器下额外 `UnityEditor`（Player 构建不导入，编辑器 API 在 Player 中本就不可用）；`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直接用）。`UnityEngine` 排最前，裸 `Object`/`Random` 仍解析到 UnityEngine 侧。其余 `System.*`（含 `System.Linq`）一律显式 `using`——与真实 Unity C# 一致（`System` 也不默认导入：扩展方法按命名空间前缀扫描，默认导入它会让 `System.Linq` 扩展免 using 可用）；全程序集**唯一**的短名（如 `Convert`）裸用经后缀兜底解析；`string`/`int` 等关键字直达对应 System 类型（大写 `String` 是后缀歧义名，请用小写关键字）。注意唯一性是工程相关的：装了 Unity.Mathematics 的工程里裸 `Math` 会歧义（候选含 `Unity.Mathematics.Geometry.Math`），此时用 `Mathf` 或 `System.Math` 全限定；裸 `File`/`Directory`/`Path` 是歧义短名，IO 请用全限定 `System.IO.File`（只读白名单 + 工程根沙箱）
+- 默认 `using` 导入（无需显式导入，作用等同 C# using，按插入顺序即优先级）：`UnityEngine`；编辑器下额外 `UnityEditor`（Player 构建不导入，编辑器 API 在 Player 中本就不可用）；`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直接用）；`System`（裸 `String`/`Convert`/`Action`/`Math` 顺序确定）。`UnityEngine` 排最前，裸 `Object`/`Random` 仍解析到 UnityEngine 侧。其余 `System.*`（含 `System.Linq`）一律显式 `using`——与真实 Unity C# 一致；扩展方法按**精确命名空间**匹配（using 不递归），默认导入 `System` 不会连带放出 `System.Linq` 扩展。不在默认集、全程序集**唯一**的短名（如 `TextMeshProUGUI`、`NavMeshAgent`）经后缀兜底解析（唯一性是工程相关的：同名即歧义报错列候选）；裸 `File`/`Directory`/`Path` 是歧义短名，IO 请用全限定 `System.IO.File`（只读白名单 + 工程根沙箱）
 - 其他命名空间（`UnityEngine.UI`、`UnityEngine.SceneManagement`、`TMPro` 等）：显式 `using` 后短名直达；未 using 时靠**唯一后缀兜底**——裸短名在全程序集恰好唯一（如 `TextMeshProUGUI`、`NavMeshAgent`）仍可解析，多个同名（如 `Button`：UI 与 UIElements）报歧义并列出候选与 using 建议
 - 编辑器下 `AssetDatabase`、`EditorApplication` 等编辑器 API 短名直达，无需 `using UnityEditor;`（显式写仍被接受，与默认导入去重）；子命名空间类型（如 `UnityEditor.PackageManager.*`）不因此可达，与 C# using 语义一致
 

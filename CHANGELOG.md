@@ -60,17 +60,16 @@ it became a derived field), not official release dates.
 
 - **CoreTypeNames core short-name table removed (BREAKING)**: UCMD type
   resolution is now using-only. Default imports expanded to UnityEngine,
-  UnityEditor (editor), and System.Collections.Generic (bare List<T>/
-  Dictionary<K,V> work without a using; UnityEngine stays first in order,
-  so bare Object/Random still resolve to the UnityEngine side). System is
-  deliberately NOT default-imported: the extension-method namespace-prefix
-  scan would make System.Linq extensions usable without a using, breaking
-  the explicit-using contract. C# keyword aliases (string/int/float/...) now
-  map straight to fully qualified names (capitalized "String" is suffix-
-  ambiguous in the editor domain: SerializedPropertyFilters+String; use the
-  lowercase keyword), and other System basics (Convert, etc.) resolve via
-  unique-suffix fallback — uniqueness is project-dependent (bare Math is
-  ambiguous in projects shipping Unity.Mathematics). Also fixed en route: the
+  UnityEditor (editor), System.Collections.Generic (bare List<T>/
+  Dictionary<K,V> work without a using), and System (bare String/Convert/
+  Action/Math resolve deterministically; UnityEngine stays first in order,
+  so bare Object/Random still resolve to the UnityEngine side). Extension-
+  method discovery now matches namespaces EXACTLY (C#: a using is not
+  recursive; previously prefix-based, which would have leaked System.Linq
+  extensions when System was default-imported — measured blast radius of
+  the exactness: 71 Unity-internal extension classes in sub-namespaces,
+  none agent-facing). C# keyword aliases (string/int/float/...) now map
+  straight to fully qualified names. Also fixed en route: the
   int->Int32 keyword alias mapping was only applied inside the no-usings
   resolution pass (the usings loop built "System.int" and always missed) —
   previously papered over by the core table's Int32 entry, exposed by its

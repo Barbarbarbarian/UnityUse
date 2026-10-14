@@ -722,12 +722,17 @@ namespace UnityUse.ScriptExecutor
                         // 跳过非静态类
                         if (!type.IsSealed || type.IsGenericType || !type.IsAbstract) continue;
 
-                        // 检查类是否在 using 的命名空间中
+                        // 检查类是否在 using 的命名空间中。
+                        // 精确匹配（与 C# 一致：using 不递归导入子命名空间）——
+                        // 2026-10-14 前是前缀匹配（using X 连带 X.* 子树扩展可见），实测子树里
+                        // 只有 Unity 内部设施（PackageManager.UI.Internal.* / Experimental.Animations.*
+                        // 等 71 个类），却让默认导入 System 时漏出整个 System.* 扩展面
+                        // （System.Linq 免 using 可用，冲垮 LINQ 显式 using 契约）——改为精确
                         if (type.Namespace == null) continue;
                         bool inUsings = false;
                         foreach (var ns in usings)
                         {
-                            if (type.Namespace == ns || type.Namespace.StartsWith(ns + "."))
+                            if (type.Namespace == ns)
                             {
                                 inUsings = true;
                                 break;
