@@ -1,0 +1,8 @@
+var d = new Dictionary<string, List<int>>();
+using System.Linq;
+var call = Enumerable.Empty<List<List<int>>>();
+var shiftAfterMember = d.Count >> 1;
+var cmpLeft = 3 < 4 << 1;
+var casted = (List<List<int>>)null;
+var ased = d as Dictionary<string, List<int>>;
+call; shiftAfterMember; cmpLeft; casted; ased;
