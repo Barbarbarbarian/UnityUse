@@ -138,6 +138,18 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitWhileStmt([NotNull] UcmdParser.WhileStmtContext context);
 	/// <summary>
+	/// Enter a parse tree produced by the <c>doStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterDoStmt([NotNull] UcmdParser.DoStmtContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>doStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitDoStmt([NotNull] UcmdParser.DoStmtContext context);
+	/// <summary>
 	/// Enter a parse tree produced by the <c>switchStmt</c>
 	/// labeled alternative in <see cref="UcmdParser.statement"/>.
 	/// </summary>
@@ -555,6 +567,16 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	void ExitWhileStatement([NotNull] UcmdParser.WhileStatementContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.doStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterDoStatement([NotNull] UcmdParser.DoStatementContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.doStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitDoStatement([NotNull] UcmdParser.DoStatementContext context);
 	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.switchStatement"/>.
 	/// </summary>

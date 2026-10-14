@@ -459,6 +459,19 @@ namespace UcmdHarness
 
         // switch（2026-10，与包内副本同步）：节（多标签 + 语句列表）→ SwitchSection；
         // case 表达式完整进 AST；节尾隐式 break 由执行器实现（无 fallthrough）
+        // do-while（2026-10）：先体后条件（至少执行一次）
+        public override object? VisitDoStmt(UcmdParser.DoStmtContext context)
+        {
+            var ctx = context.doStatement();
+            var stmt = new DoWhileStatement
+            {
+                Condition = (Expression)Visit(ctx.expression())!,
+                Body = (Statement)Visit(ctx.controlFlowBody())!
+            };
+            SetPos(stmt, Start(ctx));
+            return stmt;
+        }
+
         public override object? VisitSwitchStmt(UcmdParser.SwitchStmtContext context)
         {
             var ctx = context.switchStatement();

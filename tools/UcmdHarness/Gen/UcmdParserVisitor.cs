@@ -95,6 +95,13 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitWhileStmt([NotNull] UcmdParser.WhileStmtContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>doStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitDoStmt([NotNull] UcmdParser.DoStmtContext context);
+	/// <summary>
 	/// Visit a parse tree produced by the <c>switchStmt</c>
 	/// labeled alternative in <see cref="UcmdParser.statement"/>.
 	/// </summary>
@@ -342,6 +349,12 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitWhileStatement([NotNull] UcmdParser.WhileStatementContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.doStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitDoStatement([NotNull] UcmdParser.DoStatementContext context);
 	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.switchStatement"/>.
 	/// </summary>

@@ -52,6 +52,9 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         public string VisitBlock(BlockStatement stmt)
             => $"block ({stmt.Statements.Count} statements)";
 
+        public string VisitDoWhile(DoWhileStatement stmt)
+            => $"do-while ({stmt.Condition})";
+
         public string VisitSwitch(SwitchStatement stmt)
             => $"switch ({stmt.Value}) — {stmt.Sections.Count} section(s)";
 

@@ -1,0 +1,4 @@
+var n = 5;
+do { n = n - 1; if (n == 2) { break; } } while (n > 0);
+do { n = n + 1; if (n == 3) { continue; } n = 100; } while (n < 4);
+n;

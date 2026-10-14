@@ -178,6 +178,7 @@ statement
     | forStatement                                                    # forStmt
     | foreachStatement                                                # foreachStmt
     | whileStatement                                                  # whileStmt
+    | doStatement                                                     # doStmt
     | switchStatement                                                 # switchStmt
     | breakStatement                                                  # breakStmt
     | continueStatement                                               # continueStmt
@@ -284,6 +285,9 @@ foreachStatement
     ;
 
 whileStatement : WHILE LPAREN expression RPAREN controlFlowBody ;
+
+// do-while（2026-10）：先执行体再判条件（至少执行一次）
+doStatement : DO controlFlowBody WHILE LPAREN expression RPAREN SEMI ;
 
 // switch（2026-10）：经典语句形态。节尾 = 隐式 break（无 fallthrough；C# 要求显式
 // break/goto，UCMD 宽松化——LLM 偶尔漏写 break，静默 fallthrough 比隐式退出危险）。

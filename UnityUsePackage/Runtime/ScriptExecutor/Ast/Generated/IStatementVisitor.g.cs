@@ -13,6 +13,7 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         TResult VisitFor(ForStatement stmt);
         TResult VisitForEach(ForEachStatement stmt);
         TResult VisitWhile(WhileStatement stmt);
+        TResult VisitDoWhile(DoWhileStatement stmt);
         TResult VisitSwitch(SwitchStatement stmt);
         TResult VisitBlock(BlockStatement stmt);
         TResult VisitBreak(BreakStatement stmt);

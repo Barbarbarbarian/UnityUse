@@ -26,6 +26,9 @@
     nodes.Add(("WhileStatement",
         new[]{"Expression Condition","Statement Body"}, new string[0], new int[0]));
 
+    nodes.Add(("DoWhileStatement",
+        new[]{"Expression Condition","Statement Body"}, new string[0], new int[0]));
+
     nodes.Add(("SwitchStatement",
         new[]{"Expression Value","List<SwitchSection> Sections"}, new string[0], new[]{1}));
 
@@ -119,6 +122,8 @@ namespace UnityUse.ScriptExecutor.Ast
         public override string ToString() => TypeName != null ? $"Foreach({TypeName} {VariableName} in {Iterable})" : $"Foreach({VariableName} in {Iterable})";
 <# } else if (Name == "WhileStatement") { #>
         public override string ToString() => $"While({Condition})";
+<# } else if (Name == "DoWhileStatement") { #>
+        public override string ToString() => $"DoWhile({Condition})";
 <# } else if (Name == "SwitchStatement") { #>
         public override string ToString() => $"Switch({Value}, {Sections.Count} sections)";
 <# } else if (Name == "BlockStatement") { #>

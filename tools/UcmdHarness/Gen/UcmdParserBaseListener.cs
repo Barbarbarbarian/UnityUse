@@ -161,6 +161,20 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitWhileStmt([NotNull] UcmdParser.WhileStmtContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by the <c>doStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterDoStmt([NotNull] UcmdParser.DoStmtContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>doStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.statement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitDoStmt([NotNull] UcmdParser.DoStmtContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by the <c>switchStmt</c>
 	/// labeled alternative in <see cref="UcmdParser.statement"/>.
 	/// <para>The default implementation does nothing.</para>
@@ -656,6 +670,18 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitWhileStatement([NotNull] UcmdParser.WhileStatementContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.doStatement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterDoStatement([NotNull] UcmdParser.DoStatementContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.doStatement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitDoStatement([NotNull] UcmdParser.DoStatementContext context) { }
 	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.switchStatement"/>.
 	/// <para>The default implementation does nothing.</para>

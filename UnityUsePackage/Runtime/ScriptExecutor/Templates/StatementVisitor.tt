@@ -4,7 +4,7 @@
 <#
     var statementTypes = new[] {
         "VarDeclaration", "ExpressionStatement", "Assignment", "IfStatement",
-        "ForStatement", "ForEachStatement", "WhileStatement", "SwitchStatement",
+        "ForStatement", "ForEachStatement", "WhileStatement", "DoWhileStatement", "SwitchStatement",
         "BlockStatement", "BreakStatement", "ContinueStatement", "ReturnStatement",
         "ThrowStatement", "FunctionDeclaration", "UsingStatement", "TryStatement",
         "MultiVarDeclaration"

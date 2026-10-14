@@ -86,6 +86,16 @@ namespace UnityUse.ScriptExecutor.Ast
 
         public override string ToString() => $"While({Condition})";
     }
+    public class DoWhileStatement : Statement
+    {
+        public Expression Condition { get; set; } = null!;
+        public Statement Body { get; set; } = null!;
+
+        public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
+            => visitor.VisitDoWhile(this);
+
+        public override string ToString() => $"DoWhile({Condition})";
+    }
     public class SwitchStatement : Statement
     {
         public Expression Value { get; set; } = null!;

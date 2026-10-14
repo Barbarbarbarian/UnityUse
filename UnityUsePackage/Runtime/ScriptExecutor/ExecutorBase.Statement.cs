@@ -371,6 +371,42 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 执行 do-while 语句（2026-10）：先体后条件——体至少执行一次。作用域/限流/信号
+        /// 处理与 while 同款（体级作用域、Break 退出、Continue 回到条件判断）。
+        /// </summary>
+        protected void ExecuteDoWhileStatement(DoWhileStatement stmt, Action<Statement> executeStatement)
+        {
+            while (true)
+            {
+                if (_context.CheckLoopLimit())
+                {
+                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                        "Loop iteration limit exceeded");
+                }
+
+                _context.EnterScope();
+                try
+                {
+                    executeStatement(stmt.Body);
+                    _context.ExitScope();
+                }
+                catch (BreakException)
+                {
+                    _context.ExitScope();
+                    break;
+                }
+                catch (ContinueException)
+                {
+                    _context.ExitScope();
+                }
+
+                // 先体后条件（与 while 的唯一差别）
+                var condition = EvaluateExpression(stmt.Condition);
+                if (!RequireBool(condition, stmt.Line, stmt.Column, "do-while condition")) break;
+            }
+        }
+
+        /// <summary>
         /// 执行 block 语句
         /// </summary>
         protected void ExecuteBlock(BlockStatement block, Action<Statement> executeStatement)

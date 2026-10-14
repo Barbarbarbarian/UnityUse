@@ -1,0 +1,5 @@
+var i = 0;
+do { i = i + 1; } while (i < 3);
+var once = 0;
+do { once = once + 1; } while (false);
+i * 10 + once;

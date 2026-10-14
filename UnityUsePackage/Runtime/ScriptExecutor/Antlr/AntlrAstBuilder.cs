@@ -459,6 +459,19 @@ namespace UnityUse.ScriptExecutor.Antlr
         // switch（2026-10）：节（多标签 + 语句列表）→ SwitchSection；语句列表包成 BlockStatement
         // （每节独立作用域）；case 表达式完整进 AST（执行期求值对比——解释器天然支持
         // 非常量 case，比 C# 的常量限制更宽松）；节尾隐式 break 由执行器实现（无 fallthrough）
+        // do-while（2026-10）：先体后条件（至少执行一次）
+        public override object? VisitDoStmt(UcmdParser.DoStmtContext context)
+        {
+            var ctx = context.doStatement();
+            var stmt = new DoWhileStatement
+            {
+                Condition = (Expression)Visit(ctx.expression())!,
+                Body = (Statement)Visit(ctx.controlFlowBody())!
+            };
+            SetPos(stmt, Start(ctx));
+            return stmt;
+        }
+
         public override object? VisitSwitchStmt(UcmdParser.SwitchStmtContext context)
         {
             var ctx = context.switchStatement();

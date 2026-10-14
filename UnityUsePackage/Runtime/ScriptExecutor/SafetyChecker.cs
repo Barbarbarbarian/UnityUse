@@ -186,6 +186,13 @@ namespace UnityUse.ScriptExecutor
             return null;
         }
 
+        public object? VisitDoWhile(DoWhileStatement stmt)
+        {
+            stmt.Condition.Accept(this);
+            stmt.Body.Accept(this);
+            return null;
+        }
+
         public object? VisitSwitch(SwitchStatement stmt)
         {
             // switch 值与全部 case 表达式/节内语句都需安全检查（case 非常量是解释器宽松性）

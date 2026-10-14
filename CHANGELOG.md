@@ -86,6 +86,13 @@ it became a derived field), not official release dates.
   user global-namespace types now shadow using-imported names (C#-faithful;
   previously the core table won). Bundled addons/samples all use explicit
   usings and are unaffected (audited)
+- do-while loop support: body-first semantics (at least one iteration,
+  unlike while (false) which runs zero times); scope/limit/break/continue
+  handling mirrors while (per-iteration body scope, break exits, continue
+  returns to the condition check). Runs atomically in the step debugger
+  (while has stepping frames; do-while's body-first first iteration does
+  not fit the frame machine's condition-first checks). 'do' becomes a
+  reserved word
 - shift operators `<<`/`>>`: C# semantics — the left operand types and
   promotes the result (byte/short→int, int→int, long→long, ulong→ulong),
   the right operand uses only its low 5/6 bits (C# masking, `1 << -1` ==

@@ -43,6 +43,10 @@ namespace UnityUse.ScriptExecutor
                     ExecuteWhileStatement(whileStmt, ExecuteStatementForCall);
                     break;
 
+                case DoWhileStatement doWhileStmt:
+                    ExecuteDoWhileStatement(doWhileStmt, ExecuteStatementForCall);
+                    break;
+
                 case SwitchStatement switchStmt:
                     ExecuteSwitchStatement(switchStmt, ExecuteStatementForCall);
                     break;
@@ -584,6 +588,13 @@ namespace UnityUse.ScriptExecutor
 
                     // 压入 while 循环帧
                     PushWhileFrame(whileStmt);
+                    break;
+
+                case DoWhileStatement doWhileStmt:
+                    // do-while 整块原子执行（while 有步进帧，do-while 没有——首迭代"先体后
+                    // 条件"与帧机的条件前置检查不合；要单步观察体，改写成 while 形式）
+                    ExecuteDoWhileStatement(doWhileStmt, ExecuteStatementForCall);
+                    AdvanceFrame(currentFrame);
                     break;
 
                 case ForEachStatement forEachStmt:
