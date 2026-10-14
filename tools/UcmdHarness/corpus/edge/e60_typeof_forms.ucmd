@@ -1,0 +1,7 @@
+var a = typeof(RectTransform);
+var b = typeof(UnityEngine.GameObject);
+var c = typeof(List<int>);
+var d = typeof(Dictionary<string, List<int>>);
+var e = typeof(int[]);
+var f = typeof(System.Collections.Generic.HashSet<string>);
+a; b; c; d; e; f;

@@ -1,0 +1,5 @@
+var t = typeof(List<int>);
+var name = t.Name;
+var fields = t.GetFields().Length;
+switch (t.Name) { case "List`1": print("list"); break; default: print("other"); break; }
+name;

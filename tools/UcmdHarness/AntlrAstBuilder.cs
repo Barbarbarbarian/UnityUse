@@ -1316,6 +1316,18 @@ namespace UcmdHarness
             return d;
         }
 
+        public override object? VisitTypeofExprAlt(UcmdParser.TypeofExprAltContext context)
+        {
+            // typeof（2026-10 语法规则化）：实参走类型位（parameterTypeName + 可选数组后缀），
+            // GetText() 原样进 AST，求值期用 usings 解析——点分/泛型/嵌套一步到位
+            var n = new TypeofExpression
+            {
+                TypeName = context.typeofExpression().typeofTypeName().GetText()
+            };
+            SetPos(n, Start(context));
+            return n;
+        }
+
         public override object? VisitNameofExprAlt(UcmdParser.NameofExprAltContext context)
         {
             // nameof 取点分名的最后一段（C# 语义：nameof(a.b.c) == "c"）

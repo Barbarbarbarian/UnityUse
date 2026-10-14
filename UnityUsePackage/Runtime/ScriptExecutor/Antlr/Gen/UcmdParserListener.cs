@@ -1274,6 +1274,18 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitNameofExprAlt([NotNull] UcmdParser.NameofExprAltContext context);
 	/// <summary>
+	/// Enter a parse tree produced by the <c>typeofExprAlt</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterTypeofExprAlt([NotNull] UcmdParser.TypeofExprAltContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>typeofExprAlt</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitTypeofExprAlt([NotNull] UcmdParser.TypeofExprAltContext context);
+	/// <summary>
 	/// Enter a parse tree produced by the <c>identifierExpr</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// </summary>
@@ -1305,6 +1317,26 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	void ExitNameofExpression([NotNull] UcmdParser.NameofExpressionContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.typeofExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterTypeofExpression([NotNull] UcmdParser.TypeofExpressionContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.typeofExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitTypeofExpression([NotNull] UcmdParser.TypeofExpressionContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.typeofTypeName"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterTypeofTypeName([NotNull] UcmdParser.TypeofTypeNameContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.typeofTypeName"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitTypeofTypeName([NotNull] UcmdParser.TypeofTypeNameContext context);
 	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.typeNameForDefault"/>.
 	/// </summary>

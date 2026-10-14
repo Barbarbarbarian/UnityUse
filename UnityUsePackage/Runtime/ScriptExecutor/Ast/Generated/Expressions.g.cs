@@ -224,4 +224,12 @@ namespace UnityUse.ScriptExecutor.Ast
             => visitor.VisitNameof(this);
 
     }
+    public class TypeofExpression : Expression
+    {
+        public string TypeName { get; set; } = null!;
+
+        public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
+            => visitor.VisitTypeof(this);
+
+    }
 }

@@ -336,6 +336,7 @@ namespace UnityUse.ScriptExecutor
         public object? VisitDefault(DefaultExpression expr) => null;
 
         public object? VisitNameof(NameofExpression expr) => null;
+        public object? VisitTypeof(TypeofExpression expr) => null; // 类型名是字符串，无子表达式可查
 
         public object? VisitCast(CastExpression expr)
         {

@@ -443,6 +443,7 @@ primaryExpression
     | builtinType                  # typeKeywordIdentifier
     | defaultExpression            # defaultExprAlt
     | nameofExpression             # nameofExprAlt
+    | typeofExpression             # typeofExprAlt
     | IDENTIFIER                   # identifierExpr
     ;
 
@@ -451,6 +452,12 @@ defaultExpression : DEFAULT LPAREN typeNameForDefault RPAREN ;
 
 // nameof(x) — compile-time string of the identifier/member name, like C#.
 nameofExpression : NAMEOF LPAREN dottedIdentifier RPAREN ;
+
+// typeof（2026-10 从运行时特判升为语法规则）：实参是类型位语法（点分/泛型/嵌套/数组），
+// 不是表达式——此前按"标识符+括号"解析、BuiltinFunctions 按名特判，泛型实参
+// （typeof(List<int>)）在表达式路径的 genericTypeRefOp 谓词处永远解析失败。
+typeofExpression : TYPEOF LPAREN typeofTypeName RPAREN ;
+typeofTypeName : parameterTypeName (LBRACKET RBRACKET)? ;
 
 // Shared dotted type name for default(T) (includes generics).
 typeNameForDefault : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? ;

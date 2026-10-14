@@ -48,6 +48,7 @@ FINALLY    : 'finally' ;
 THROW      : 'throw' ;
 DEFAULT    : 'default' ;
 NAMEOF     : 'nameof' ;
+TYPEOF      : 'typeof' ;
 IS         : 'is' ;
 BOOLEAN    : 'true' | 'false' ;
 NULL       : 'null' ;

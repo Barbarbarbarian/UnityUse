@@ -27,5 +27,6 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         TResult VisitIs(IsExpression expr);
         TResult VisitDefault(DefaultExpression expr);
         TResult VisitNameof(NameofExpression expr);
+        TResult VisitTypeof(TypeofExpression expr);
     }
 }

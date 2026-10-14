@@ -8,7 +8,7 @@
         "IndexerExpression", "ParenthesizedExpression", "ConditionalExpression", "AsExpression",
         "CastExpression", "ArrayLiteralExpression", "NewArrayExpression",
         "InterpolatedStringExpression", "ObjectLiteralExpression", "AssignmentExpression",
-        "IsExpression", "DefaultExpression", "NameofExpression"
+        "IsExpression", "DefaultExpression", "NameofExpression", "TypeofExpression"
     };
 
     string VisitName(string className) {

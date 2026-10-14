@@ -71,6 +71,9 @@
     // 21
     nodes.Add(("NameofExpression",
         new[]{"string Name"}, new string[0], new int[0]));
+    // 22
+    nodes.Add(("TypeofExpression",
+        new[]{"string TypeName"}, new string[0], new int[0]));
 
     bool IsNullable(string name, string[] nuls) {
         foreach (var n in nuls) if (n == name) return true;

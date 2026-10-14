@@ -42,6 +42,7 @@ namespace UnityUse.ScriptExecutor
         public object VisitIs(IsExpression expr) => EvaluateIsExpression(expr);
         public object VisitDefault(DefaultExpression expr) => EvaluateDefaultExpression(expr);
         public object VisitNameof(NameofExpression expr) => expr.Name;
+        public object VisitTypeof(TypeofExpression expr) => EvaluateTypeofExpression(expr);
         public object VisitCast(CastExpression expr) => EvaluateCastExpression(expr);
         public object VisitArrayLiteral(ArrayLiteralExpression expr) => EvaluateArrayLiteral(expr);
         public object VisitNewArray(NewArrayExpression expr) => EvaluateNewArray(expr);
@@ -202,6 +203,25 @@ namespace UnityUse.ScriptExecutor
         }
 
 #nullable enable
+        /// <summary>
+        /// typeof(T) 求值（2026-10 语法规则化，接替 BuiltinFunctions 的按名特判）：
+        /// 类型位实参经 usings 解析为原生 System.Type；失败走统一解析诊断
+        /// （歧义候选/asmdef 说明）。读反射放行、写/Invoke 拦截的分界不变（RuntimeTypeGuard）。
+        /// </summary>
+        private object EvaluateTypeofExpression(TypeofExpression expr)
+        {
+            var type = ReflectionHelper.ResolveType(expr.TypeName, _context.Usings);
+            if (type == null)
+            {
+                var hint = ReflectionHelper.BuildShortNameResolutionHint(
+                    expr.TypeName.Contains("<") ? expr.TypeName.Substring(0, expr.TypeName.IndexOf('<')) : expr.TypeName);
+                throw new ScriptRuntimeException(expr.Line, expr.Column,
+                    hint ?? $"Cannot resolve type '{expr.TypeName}' in typeof. " +
+                    "For a runtime object's type use obj.GetType().");
+            }
+            return type;
+        }
+
         private object? EvaluateDefaultExpression(DefaultExpression defaultExpr)
         {
             var targetType = ReflectionHelper.ResolveType(defaultExpr.TypeName, _context.Usings);

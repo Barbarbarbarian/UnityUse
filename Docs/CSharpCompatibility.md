@@ -649,7 +649,7 @@ Mathf.Max(0, 32) == 32    // 不再因重载返回 float 而意外失败
 
 | 能力 | UCMD | C# |
 |------|------|-----|
-| `typeof(T)` / `obj.GetType()` | ✅（typeof 2026-09 起支持，返回 `System.Type` 实例） | ✅ |
+| `typeof(T)` / `obj.GetType()` | ✅（typeof 2026-10 起为语法规则——实参走类型位：点分/泛型/嵌套/数组均支持，泛型实参是 2026-10 前的存量缺口；返回 `System.Type` 实例） | ✅ |
 | `Type.GetField(s)/GetProperty(s)/GetMethod(s)/GetMember(s)/GetInterfaces/GetCustomAttributes` | ✅（含 `BindingFlags.NonPublic`） | ✅ |
 | `FieldInfo/PropertyInfo.GetValue`、反射对象只读成员（`Name`/`FieldType`/`CanRead`/`ReturnType`） | ✅ | ✅ |
 | `FieldInfo/PropertyInfo.SetValue` | ❌ 拦截（决策树文案） | ✅ |

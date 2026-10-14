@@ -86,6 +86,18 @@ it became a derived field), not official release dates.
   user global-namespace types now shadow using-imported names (C#-faithful;
   previously the core table won). Bundled addons/samples all use explicit
   usings and are unaffected (audited)
+- typeof(T) is now a grammar rule (was a name-matched runtime special-case
+  parsing as identifier+parens): the argument parses in type position —
+  dotted (typeof(UnityEngine.GameObject)), generic (typeof(List<int>) —
+  a pre-existing gap: generic arguments NEVER parsed, single level
+  included, because parens content was an expression and the
+  genericTypeRefOp predicate rejected ')'), nested generics, and array
+  suffixes (typeof(int[])) all work. Unresolvable types get the standard
+  resolution diagnostics (ambiguity candidates/asmdef note); non-type
+  arguments (typeof(123)) are rejected at parse time. The BuiltinFunctions
+  "typeof" string-matched case is removed. 'typeof' becomes a reserved
+  word. Corpus: zero flips on existing cases (no corpus file used typeof)
+  + 2 new edge cases
 - do-while loop support: body-first semantics (at least one iteration,
   unlike while (false) which runs zero times); scope/limit/break/continue
   handling mirrors while (per-iteration body scope, break exits, continue

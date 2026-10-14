@@ -388,20 +388,6 @@ namespace UnityUse.ScriptExecutor
                             $"'{methodName}' is only available in the Unity Editor.");
                     return EditorBuiltinHook(methodName, args);
 
-                // typeof(T)（2026-09 读反射放行）：参数是类型名时返回原生 System.Type 实例，
-                // 后续 typeof(X).GetFields() / GetField("n", BindingFlags.NonPublic) 走通用路径。
-                // 不放行的话会落入 UnityEngine.Object 静态方法 fallback，报出误导性的
-                // "Method not found on type UnityEngine.Object: static typeof(...)"。
-                case "typeof":
-                    if (args.Length == 1 && args[0] is TypeReference typeofRef && typeofRef.Type != null)
-                    {
-                        return typeofRef.Type;
-                    }
-                    throw new ScriptRuntimeException(
-                        "typeof expects a type name: typeof(Component). " +
-                        "For a runtime object's type use obj.GetType(). " +
-                        "Read reflection (GetFields/GetField/GetValue/metadata) is allowed on the result; " +
-                        "writes and arbitrary Invoke are not — use PropUtils.SetProperty / DebugUtils.SetFieldValue.");
             }
 
             return MethodNotHandled;
