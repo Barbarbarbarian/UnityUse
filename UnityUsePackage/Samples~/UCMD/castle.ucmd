@@ -1,7 +1,6 @@
 // castle.ucmd — 用 Primitive 基本体在当前场景搭建一座城堡（NovaUnityUse 能力测试）
-// 运行：UnityUse.exe execute_script bump_limits.ucmd   （本脚本创建量 >100，需先调高上限）
-//       UnityUse.exe execute_script castle.ucmd
-//       UnityUse.exe execute_script restore_limits.ucmd （恢复默认上限 100）
+// 运行：UnityUse.exe execute_script castle.ucmd
+//       （共创建 55 个对象，低于默认 512 单脚本上限，直接可跑；重复执行幂等——先删旧城堡再建）
 // 结构：地台 + 四面城墙(南墙留门) + 城门(门楣/门柱) + 四角塔楼(穹顶) + 城垛 + 主堡(角楼/旗帜)
 // 特性覆盖：顶层函数定义、泛型 GetComponent、foreach、数组初始化、枚举、属性链赋值、字符串插值
 // 材质：URP Lit 调色板每色一份，经 sharedMaterial 共享——避免 renderer.material 在
