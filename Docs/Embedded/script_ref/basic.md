@@ -239,7 +239,7 @@ var notResult = !true;
 var flags = BindingFlags.NonPublic | BindingFlags.Instance;   // 枚举 flags 组合
 var masked = flags & ~BindingFlags.Instance;                  // 掩码清除
 var bits = 5 | 3;
-// 注：<< >> 移位仍不支持；枚举间 + / - 按 C# 语义保持拒绝
+// 移位 << >> 已支持（2026-10）；枚举间 + / - 按 C# 语义保持拒绝
 
 // 自增/自减（语句与表达式位置均可：arr[i++]、var n = count++）
 i++;    // 后缀自增

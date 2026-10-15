@@ -184,9 +184,9 @@ Confirmed working (2026-10 live-verified):
 - **Object / collection initializers**: `new int[]{1,2}`, `new List<int> { 1, 2 }`
 - **Array-type declarations**: `int[] a = new int[]{1,2};` and bare shorthand `int[] a = {1,2};`
 - **`is` type checks** (returns bool; `null is T` is false) — pattern binding (`is T x`) NOT supported
-- **Bitwise `& | ^ ~`** (C# precedence; enum ops via underlying type) — **shifts `<< >>` NOT supported**
+- **Bitwise `& | ^ ~` and shifts `<< >>`** (C# precedence and semantics; enum ops via underlying type, shifts use the low 5/6 bits of the right operand)
 - **`typeof(T)`** returns `System.Type`; reflection reads (`GetField(s)`/`GetValue`) work on readable members
-- Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while`, early `return`
+- Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while` / **`do`-`while`** (body-first), early `return`
 - Indexing `a[i]`: arrays/List + strings (int index), dictionaries, and any single-parameter public `this[]` indexer via reflection (e.g. Newtonsoft `jObj["key"]` read/write/chain)
 - Enum member access and **enum values as method parameters** (`EnumType.Member` or numeric cast `(EnumType)0`). Generic method calls (`GetComponentInChildren<T>(true)`) and constructed generics (`new System.Collections.Generic.List<UnityEditor.Foo>()`), including using-resolved type args
 - Arrays: element read/write `a[i]`, `.Length`, foreach all work
@@ -198,7 +198,6 @@ Confirmed working (2026-10 live-verified):
 Not supported (parse or resolution error):
 
 - **Plain dotted type declarations** (`UnityEngine.UI.Button b`, `TMPro.TMP_Text t`) — the top agent trap (Gotcha #1 below)
-- **Shift operators** `<<` `>>` — use multiplication/division by powers of two
 - Pattern binding `obj is T x` — use `as` + null check
 - Null-conditional indexing `x?[0]` — use `if (x != null) { ... x[0] ... }`
 - Access modifiers on functions (`public` / `static void F() {...}`) — drop the modifier; typed returns and parameters are fine
@@ -321,7 +320,7 @@ State files: `.unityuse/` in the CLI working directory (`connection`) and `<proj
 
 1. **`GameObject.Find` misses inactive objects** → `find_objects` (includes inactive) or `Transform.Find` on a known-active parent
 2. **Plain dotted type declarations are a parse error** (`TMPro.TMP_Text t = ...;` → `Unexpected token: 'TMPro'`) → `var`, `using` + short name, or a generic form (`System.Collections.Generic.List<int> l;` works). Missing `;` elsewhere reports cleanly as `Expected ';'` — no cascades
-3. **Object creation limit: 512/script — only UnityEngine.Object instances count** (GameObject/Component/asset objects; `new Vector3`/`new Color` and other value-type temporaries are free) → the error carries both remedies (user raises it in Control Panel, or split into batches); objects before the failure are NOT rolled back
+3. **Object creation limit: 512/script — only UnityEngine.Object instances count** (GameObject/Component/asset objects; `new Vector3`/`new Color` and other value-type temporaries are free) → the error carries both remedies (user raises it in Control Panel, or split into batches) and names the last 3 creations; objects before the failure are NOT rolled back
 4. **`GetComponent` with a fully-qualified abstract base works** (`go.GetComponentInChildren(TMPro.TMP_Text)` returns the concrete subclass) — "(abstract) returns null" is almost always Gotcha #2 in disguise
 5. **Stale screenshots** when paused/unfocused → check `unpaused`/`frame_before`; prefer `get_object` state readback over screenshots
 6. **`SaveOpenScenes` fails in Play mode** — exit play first

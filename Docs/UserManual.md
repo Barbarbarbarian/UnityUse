@@ -722,7 +722,7 @@ UnityUse pair unity_use_xxx  # 选择目标实例
 1. 把工作拆成多个脚本分批执行（推荐）
 2. 确需提高上限：在 Unity 菜单 **Tools > NovaUnityUse > Control Panel** 的"脚本执行限制"中调整
 
-**注意**：报错前已创建的对象不会自动回滚——先检查场景（`list_hierarchy`）、清理多余对象，再重试。
+**注意**：报错前已创建的对象不会自动回滚（错误信息会列出最后创建的 3 个对象，便于圈定清理范围）——先检查场景（`list_hierarchy`）、清理多余对象，再重试。
 
 ### Unity 连接管道断开
 
