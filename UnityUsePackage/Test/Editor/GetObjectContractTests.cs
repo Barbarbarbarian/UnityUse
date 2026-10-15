@@ -169,6 +169,52 @@ namespace UnityUse.Test.Editor
                 Object.DestroyImmediate(go);
             }
         }
+
+        // ── Round-3 P3：错键 did-you-mean（未知键静默丢弃后的指路）──
+
+        [Test]
+        public void GetObject_WrongKeyPath_SuggestsScenePath()
+        {
+            // agent 最自然的错键：path——归一化包含命中 scene_path
+            var ex = Assert.Throws<System.Exception>(
+                () => SceneCommands.GetObject("{\"path\": \"ContractTestParent\"}"));
+            StringAssert.Contains("scene_path, instance_id, or asset_path is required", ex.Message);
+            StringAssert.Contains("did you mean 'scene_path'", ex.Message);
+        }
+
+        [Test]
+        public void GetObject_WrongKeyCamelCase_SuggestsSnakeCase()
+        {
+            // scenePath → 归一化精确命中 scene_path；instanceId → instance_id
+            var ex1 = Assert.Throws<System.Exception>(
+                () => SceneCommands.GetObject("{\"scenePath\": \"X\"}"));
+            StringAssert.Contains("did you mean 'scene_path'", ex1.Message);
+
+            var ex2 = Assert.Throws<System.Exception>(
+                () => SceneCommands.GetObject("{\"instanceId\": 123}"));
+            StringAssert.Contains("did you mean 'instance_id'", ex2.Message);
+        }
+
+        [Test]
+        public void GetObject_UnrelatedWrongKey_NoSuggestion()
+        {
+            // 完全无关的键（foobar 距三个合法键都 >2 且不包含）→ 不硬造提示
+            var ex = Assert.Throws<System.Exception>(
+                () => SceneCommands.GetObject("{\"foobar\": 1}"));
+            StringAssert.Contains("required", ex.Message);
+            StringAssert.DoesNotContain("did you mean", ex.Message);
+        }
+
+        [Test]
+        public void GetObject_LocatorKeyHint_Unit()
+        {
+            // 归一化三层匹配的单元断言（Editor 侧与 Runtime 侧共用 FuzzyHint.LocatorKeyHint）
+            Assert.AreEqual(" — did you mean 'scene_path'?",
+                UnityUse.Runtime.Utils.FuzzyHint.LocatorKeyHint("{\"path\": \"Main Camera\"}"));
+            Assert.AreEqual(" — did you mean 'asset_path'?",
+                UnityUse.Runtime.Utils.FuzzyHint.LocatorKeyHint("{\"assetPath\": \"Assets/X.prefab\"}"));
+            Assert.IsNull(UnityUse.Runtime.Utils.FuzzyHint.LocatorKeyHint("{\"name\": \"X\"}"));
+        }
     }
 }
 #endif

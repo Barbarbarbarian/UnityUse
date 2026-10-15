@@ -1386,9 +1386,12 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>
         /// 成员 not-found 的候选提示（2026-10 D4 基准：agent 的 target/m_Target 错名此前只能
-        /// 盲试三轮再绕道裸 SerializedObject）。两档匹配：大小写不敏感精确 → 大小写不敏感前缀
-        /// （查询 ≥2 字符才启用前缀，防止单字母噪声）；候选取公共实例属性+字段（反射实例成员
-        /// 天然含基类，无需沿链）。只提示不代写——同名属性与 m_ 字段可能双命中且写通道不同。
+        /// 盲试三轮再绕道裸 SerializedObject）。三档匹配（Round-3 P1 起加模糊档，置信分层——
+        /// inform, never act）：大小写不敏感精确 → 大小写不敏感前缀（查询 ≥2 字符才启用前缀，
+        /// 防止单字母噪声）→ Levenshtein 模糊（查询 ≥4 字符；距离 ≤1 且唯一最优才用肯定口吻，
+        /// 距离 2 或并列改列候选 + 指路，推 agent 去读真实成员面）。
+        /// 候选取公共实例属性+字段（反射实例成员天然含基类，无需沿链）。
+        /// 只提示不代写——同名属性与 m_ 字段可能双命中且写通道不同。
         /// </summary>
         private static string BuildMemberSuggestionSuffix(Type type, string requested)
         {
@@ -1408,10 +1411,32 @@ namespace UnityUse.ScriptExecutor
                         .Where(c => requested.Length >= 2 &&
                                     c.StartsWith(requested, StringComparison.OrdinalIgnoreCase))
                         .Distinct().OrderBy(c => c.Length).Take(5).ToList();
-                if (list.Count == 0) return "";
+                if (list.Count > 0)
+                {
+                    return $" Did you mean: {string.Join(", ", list.Select(c => $"'{c}'"))}? " +
+                           "(case-insensitive match — the member name must be exact)";
+                }
 
-                return $" Did you mean: {string.Join(", ", list.Select(c => $"'{c}'"))}? " +
-                       "(case-insensitive match — the member name must be exact)";
+                // 第三档：模糊（possition→position / farClipPlne→farClipPlane——前两档都不中）
+                if (requested.Length >= 4)
+                {
+                    var near = UnityUse.Runtime.Utils.FuzzyHint.NearestBy(requested, candidates.Distinct(), 2)
+                        .OrderBy(n => n.Dist).ThenBy(n => n.Name, StringComparer.Ordinal).ToList();
+                    if (near.Count > 0)
+                    {
+                        var top = near.Take(3).ToList();
+                        // 高置信：距离 ≤1 且唯一最优 → 肯定口吻；否则列候选 + 指路（低置信不猜）
+                        if (top[0].Dist <= 1 && (top.Count == 1 || top[1].Dist > top[0].Dist))
+                        {
+                            return $" Did you mean: '{top[0].Name}'? " +
+                                   "(fuzzy match — the member name must be exact)";
+                        }
+                        return $" Closest existing members: {string.Join(", ", top.Select(n => $"'{n.Name}'"))}. " +
+                               "If none is what you meant, list the actual surface: get_object(props:) or typeof(T).GetProperties()";
+                    }
+                }
+
+                return "";
             }
             catch
             {

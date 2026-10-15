@@ -41,8 +41,12 @@ namespace UnityUse.Editor {
 			}
 			catch (System.Reflection.AmbiguousMatchException) { /* 重载属性，忽略此线索 */ }
 
-			// 线索 2：近似序列化字段（did you mean）。沿继承链收集 public + [SerializeField] 字段，
-			// 剥掉 m_/_ 前缀后做大小写不敏感的包含匹配（font → m_fontAsset）。
+			// 线索 2：近似序列化字段（did you mean）。候选源两条（Round-3 P2）：
+			// ① SerializedObject.GetIterator 遍历真实序列化树（native 字段 m_Mass 等天然可见——
+			//    Rigidbody/Camera 等内建组件的序列化字段托管反射看不见，此前候选恒为空、提示永不触发）；
+			// ② 沿继承链的托管反射（public + [SerializeField]，用户脚本字段）——与 ① 去重合并。
+			// 剥掉 m_/_ 前缀后做大小写不敏感的包含匹配（font → m_fontAsset），再叠 Levenshtein
+			// 模糊档（置信分层：≤1 且唯一才用肯定口吻）。
 			// 查询侧同样剥前缀（2026-10 D4 探针修正）：m_Target 这类"带错误/残缺前缀"的查询
 			// 此前不剥（m_target 与候选剥后的 targetgraphic 互不包含），基准实测零提示。
 			var queryRaw = propertyPath.ToLowerInvariant();
@@ -50,6 +54,7 @@ namespace UnityUse.Editor {
 			if (query.StartsWith("m_")) query = query.Substring(2);
 			else if (query.StartsWith("_")) query = query.Substring(1);
 			var near = new List<string>();
+			var strippedCandidates = new List<string>();
 			for (var t = type; t != null && t != typeof(object); t = t.BaseType)
 			{
 				System.Reflection.FieldInfo[] fields;
@@ -62,10 +67,60 @@ namespace UnityUse.Editor {
 					if (stripped.StartsWith("m_")) stripped = stripped.Substring(2);
 					else if (stripped.StartsWith("_")) stripped = stripped.Substring(1);
 					stripped = stripped.ToLowerInvariant();
+					if (!strippedCandidates.Contains(f.Name)) strippedCandidates.Add(f.Name);
 
 					var hit = (stripped.Contains(query) && query.Length >= 2) ||
 					          (query.Contains(stripped) && stripped.Length >= 4);
 					if (hit && !near.Contains(f.Name)) near.Add(f.Name);
+				}
+			}
+
+			// ① 序列化树遍历：depth==0 只收根字段名（m_LocalPosition.x 这类子项不进候选）。
+			//    native 组件的迭代器命名不统一：Rigidbody 给 m_Mass、Camera 给 "near clip plane"
+			//    （带空格的显示名）——归一化同时剥 m_/_ 前缀和空格
+			try
+			{
+				var so = new SerializedObject(target);
+				var it = so.GetIterator();
+				while (it.Next(true))
+				{
+					if (it.depth != 0) continue;
+					var fieldName = it.name;
+					if (string.IsNullOrEmpty(fieldName) || strippedCandidates.Contains(fieldName)) continue;
+					strippedCandidates.Add(fieldName);
+
+					var stripped = fieldName;
+					if (stripped.StartsWith("m_")) stripped = stripped.Substring(2);
+					else if (stripped.StartsWith("_")) stripped = stripped.Substring(1);
+					stripped = stripped.Replace(" ", "").ToLowerInvariant();
+
+					var hit = (stripped.Contains(query) && query.Length >= 2) ||
+					          (query.Contains(stripped) && stripped.Length >= 4);
+					if (hit && !near.Contains(fieldName)) near.Add(fieldName);
+				}
+			}
+			catch { /* 序列化树不可遍历时退回托管候选（提示是附加信息） */ }
+
+			// 模糊档（massa→m_Mass：包含双向都不中的换位/缺字母错拼）：剥前缀后 Levenshtein，
+			// 置信分层——≤1 且唯一才并入 did-you-mean，否则不改写既有提示（低置信不猜）
+			if (near.Count == 0 && query.Length >= 4)
+			{
+				var fuzzy = UnityUse.Runtime.Utils.FuzzyHint.NearestBy(query,
+					strippedCandidates.Select(n =>
+					{
+						var s = n.StartsWith("m_") ? n.Substring(2) : n.StartsWith("_") ? n.Substring(1) : n;
+						return s.ToLowerInvariant();
+					}).Distinct(), 2);
+				if (fuzzy.Count > 0)
+				{
+					var top = fuzzy.OrderBy(n => n.Dist).ThenBy(n => n.Name, System.StringComparer.Ordinal).Take(3).ToList();
+					if (top[0].Dist <= 1 && (top.Count == 1 || top[1].Dist > top[0].Dist))
+					{
+						var original = strippedCandidates.First(n =>
+							(n.StartsWith("m_") ? n.Substring(2) : n.StartsWith("_") ? n.Substring(1) : n)
+							.Equals(top[0].Name, System.StringComparison.OrdinalIgnoreCase));
+						near.Add(original);
+					}
 				}
 			}
 

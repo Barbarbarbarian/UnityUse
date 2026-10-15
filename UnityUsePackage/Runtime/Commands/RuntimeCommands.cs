@@ -204,7 +204,9 @@ namespace UnityUse.Runtime
             if (!string.IsNullOrEmpty(parsed.scene_path))
                 return HandleGetObjectByPath(parsed.scene_path!, parsed.children);
 
-            return new { error = "No identifier provided (scene_path, instance_id, or asset_path)" };
+            // Round-3 P3：与 Editor 侧同构——未知键静默丢弃后落到这条泛化报错，给 did-you-mean
+            return new { error = "No identifier provided (scene_path, instance_id, or asset_path)" +
+                UnityUse.Runtime.Utils.FuzzyHint.LocatorKeyHint(parametersJson) };
         }
 
         private static object HandleGetObjectByAsset(string assetPath)

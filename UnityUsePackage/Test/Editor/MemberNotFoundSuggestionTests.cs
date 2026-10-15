@@ -98,5 +98,60 @@ namespace UnityUse.Test.Editor
 				"using UnityEngine.UI;\nvar b = GameObject.Find(\"D4T_btn\").GetComponent(Button);\nb.targetGraphic = null;\nreturn b.targetGraphic;");
 			Assert.IsNull(result);
 		}
+
+		// ── Round-3 P1：非前缀错拼的模糊档（第三档，置信分层）──
+
+		[Test]
+		public void MemberWrite_TranspositionTypo_FuzzySuggests()
+		{
+			// possition→position：距离 1、唯一最优 → 肯定口吻 did-you-mean
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var t = GameObject.Find(\"D4T_btn\").transform;\nt.possition = Vector3.zero;\nreturn 1;"));
+			StringAssert.Contains("'position'", ex!.Message);
+			StringAssert.Contains("Did you mean", ex.Message);
+		}
+
+		[Test]
+		public void MemberRead_DistantTypo_FuzzySuggests()
+		{
+			// farClipPlne→farClipPlane：距离 1、唯一最优 → 肯定口吻 did-you-mean
+			var camGo = new GameObject("R3_cam", typeof(Camera));
+			try
+			{
+				var ex = Assert.Throws<ScriptRuntimeException>(() =>
+					_testHelper.ExecuteScript(
+						"var c = GameObject.Find(\"R3_cam\").GetComponent(Camera);\nreturn c.farClipPlne;"));
+				StringAssert.Contains("'farClipPlane'", ex!.Message);
+			}
+			finally
+			{
+				Object.DestroyImmediate(camGo);
+			}
+		}
+
+		[Test]
+		public void MemberRead_TypoWithTie_ListsCandidatesNotGuesses()
+		{
+			// 距离 2 档口吻：不再肯定句，改列候选 + 指路（低置信不猜——inform, never act）
+			// localSacle→localScale 是换位（plain Levenshtein=2）——Transform 里唯一距离 2 但触发"closest"分支
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var t = GameObject.Find(\"D4T_btn\").transform;\nreturn t.localSacle;"));
+			StringAssert.Contains("Closest existing members", ex!.Message);
+			StringAssert.Contains("'localScale'", ex.Message);
+		}
+
+		[Test]
+		public void MemberRead_NoNearCandidate_KeepsPlainMessage()
+		{
+			// 无近似候选（zzzzzq 距谁都 >2）→ 不硬造提示，保持原报错
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var t = GameObject.Find(\"D4T_btn\").transform;\nreturn t.zzzzzq;"));
+			StringAssert.Contains("not found", ex!.Message);
+			StringAssert.DoesNotContain("Did you mean", ex.Message);
+			StringAssert.DoesNotContain("Closest", ex.Message);
+		}
 	}
 }

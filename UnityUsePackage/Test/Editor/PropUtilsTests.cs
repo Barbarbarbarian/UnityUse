@@ -42,6 +42,64 @@ namespace UnityUse.Test.Editor
             }
         }
 
+        // ── Round-3 P2：内建组件（native 序列化字段）的 did-you-mean ──
+
+        [Test]
+        public void PropUtils_SetProperty_BuiltinComponent_WrongName_HintsNativeField()
+        {
+            // Rigidbody.m_Mass 是 native 序列化字段，托管反射不可见——此前候选恒为空、
+            // 提示永不触发（用户脚本托管字段不受影响，故旧测试全绿但真实场景失效）
+            var go = new GameObject("R3_rb");
+            var rb = go.AddComponent<Rigidbody>();
+            try
+            {
+                var ex = Assert.Throws<System.InvalidOperationException>(
+                    () => PropUtils.SetProperty(rb, "massa", 1f));
+                StringAssert.Contains("'massa' not found on Rigidbody", ex.Message);
+                StringAssert.Contains("m_Mass", ex.Message, "SerializedObject 候选应命中 native 字段");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PropUtils_GetProperty_BuiltinCamera_WrongName_HintsNativeField()
+        {
+            var go = new GameObject("R3_cam2", typeof(Camera));
+            try
+            {
+                var ex = Assert.Throws<System.InvalidOperationException>(
+                    () => PropUtils.SetProperty(go.GetComponent<Camera>(), "nearclipplane", 0.5f));
+                // Camera 的序列化树给显示名（"near clip plane"），归一化剥空格后包含命中
+                StringAssert.Contains("near clip plane", ex.Message,
+                    "SerializedObject 候选应命中 Camera 的 native 序列化字段（显示名带空格）");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PropUtils_SetProperty_BuiltinComponent_FuzzyTier_StrongHint()
+        {
+            // 模糊档：maass 与 m_Mass 剥前缀后 maass/mass 距离 1、唯一 → 并入 did-you-mean
+            var go = new GameObject("R3_rb2");
+            var rb = go.AddComponent<Rigidbody>();
+            try
+            {
+                var ex = Assert.Throws<System.InvalidOperationException>(
+                    () => PropUtils.SetProperty(rb, "maass", 2f));
+                StringAssert.Contains("m_Mass", ex.Message);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         [Test]
         public void PropUtils_SetProperty_NotFound_NoFalseHints()
         {

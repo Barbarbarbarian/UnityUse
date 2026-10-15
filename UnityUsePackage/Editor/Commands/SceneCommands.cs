@@ -201,7 +201,10 @@ namespace UnityUse.Editor.Commands
                 return GetObjectDetail(obj, includePrefabInfo, includePrefabOverrides, includeChildren, props);
             }
 
-            throw new Exception("scene_path, instance_id, or asset_path is required");
+            // Round-3 P3：JsonConvert 静默丢未知键——agent 最自然的错键 path 落进这条泛化报错，
+            // 检查原始 JSON 键给 did-you-mean（inform, never act：只指路不代猜）
+            throw new Exception("scene_path, instance_id, or asset_path is required" +
+                UnityUse.Runtime.Utils.FuzzyHint.LocatorKeyHint(parametersJson));
         }
 
         /// <summary>
