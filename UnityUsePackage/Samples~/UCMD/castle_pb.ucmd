@@ -1,0 +1,127 @@
+// castle_pb.ucmd — 用 ProBuilder 形状在场景搭建城堡（NovaUnityUse 能力测试，ProBuilder 版）
+// 运行：UnityUse.exe execute_script castle_pb.ucmd
+// 与 castle.ucmd（Primitive 版）并存，本城堡在 x=40 便于对比
+// PB 专属形状：Cone（锥顶）、Arch（拱门）、Stairs（台阶）、Door（堡门）、Torus（环饰）、Pipe（火炬柱）
+// 已知约束：UCMD 反射不支持可选参数 → Instantiate(type, PivotLocation.Center) 显式两参；
+//          PB 形状默认单位盒，圆柱/圆锥 z 边界 0.87 → z 缩放补偿 1.15 倍成正圆
+using UnityEngine;
+using UnityEngine.ProBuilder;
+using UnityEngine.ProBuilder.Shapes;
+using UnityEditor;
+
+// 幂等：重建前先清掉旧 PB 城堡
+var old = GameObject.Find("CastlePB");
+if (old != null) {
+    UnityEngine.Object.DestroyImmediate(old);
+}
+
+var root = new GameObject("CastlePB");
+root.transform.position = new Vector3(40f, 0f, 0f);
+
+// ProBuilder 构件：实例化形状 → 挂到 root → 局部位置/缩放 → 共享材质
+GameObject PBPart(string name, Type shape, float x, float y, float z, float sx, float sy, float sz, Material mat) {
+    var go = ShapeFactory.Instantiate(shape, PivotLocation.Center);
+    go.name = name;
+    go.transform.SetParent(root.transform, false);
+    go.transform.localPosition = new Vector3(x, y, z);
+    go.transform.localScale = new Vector3(sx, sy, sz);
+    var rend = go.GetComponent<Renderer>();
+    if (rend != null) {
+        rend.sharedMaterial = mat;
+    }
+    return go;
+}
+
+// 每色一份 URP Lit 材质（同 v1 做法，避免编辑模式材质泄漏）
+Material MakeMat(float r, float g, float b) {
+    var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+    m.color = new Color(r, g, b);
+    return m;
+}
+
+var mGrass = MakeMat(0.36f, 0.55f, 0.30f);
+var mStone = MakeMat(0.72f, 0.72f, 0.70f);
+var mStoneLight = MakeMat(0.75f, 0.75f, 0.73f);
+var mTower = MakeMat(0.66f, 0.66f, 0.64f);
+var mRoof = MakeMat(0.55f, 0.23f, 0.20f);
+var mWood = MakeMat(0.45f, 0.30f, 0.18f);
+var mKeep = MakeMat(0.80f, 0.76f, 0.68f);
+var mKeepDark = MakeMat(0.70f, 0.68f, 0.62f);
+var mIron = MakeMat(0.25f, 0.25f, 0.28f);
+var mGold = MakeMat(0.80f, 0.65f, 0.20f);
+var mFlag = MakeMat(0.85f, 0.15f, 0.15f);
+
+// ---- 地台（草地色圆台，直径 32；圆柱 y 边界 1.0 → sy=0.5 即高 0.5）----
+PBPart("Base", typeof(Cylinder), 0f, 0.25f, 0f, 32f, 0.5f, 36.8f, mGrass);
+
+// ---- 城墙（高 6，南墙留 6 宽门洞）----
+PBPart("WallN", typeof(Cube), 0f, 3.5f, -10f, 17f, 6f, 1f, mStone);
+PBPart("WallE", typeof(Cube), 10f, 3.5f, 0f, 1f, 6f, 17f, mStone);
+PBPart("WallW", typeof(Cube), -10f, 3.5f, 0f, 1f, 6f, 17f, mStone);
+PBPart("WallS_L", typeof(Cube), -5.75f, 3.5f, 10f, 5.5f, 6f, 1f, mStone);
+PBPart("WallS_R", typeof(Cube), 5.75f, 3.5f, 10f, 5.5f, 6f, 1f, mStone);
+
+// ---- 拱门（PB Arch 跨在门洞上，微凸出墙面）----
+PBPart("GateArch", typeof(Arch), 0f, 3.5f, 10f, 8f, 7f, 1.5f, mStoneLight);
+
+// ---- 拱门外两侧空心管火炬柱（PB Pipe）----
+PBPart("TorchPostL", typeof(Pipe), -3.8f, 2f, 11.2f, 0.6f, 3f, 0.7f, mIron);
+PBPart("TorchPostR", typeof(Pipe), 3.8f, 2f, 11.2f, 0.6f, 3f, 0.7f, mIron);
+
+// ---- 四角塔楼（圆柱高 12）+ 锥顶（PB Cone）----
+var corners = new Vector3[] {
+    new Vector3(-10f, 0f, -10f), new Vector3(10f, 0f, -10f),
+    new Vector3(-10f, 0f, 10f), new Vector3(10f, 0f, 10f)
+};
+var ti = 0;
+foreach (var c in corners) {
+    ti++;
+    PBPart("Tower" + ti, typeof(Cylinder), c.x, 6.5f, c.z, 3f, 12f, 3.45f, mTower);
+    PBPart("TowerRoof" + ti, typeof(Cone), c.x, 14.25f, c.z, 3.8f, 3.5f, 4.37f, mRoof);
+}
+
+// ---- 城垛（南墙拱门跨度内不放，避免与拱顶相交）----
+var mx = new float[] { -7.5f, -5f, -2.5f, 0f, 2.5f, 5f, 7.5f };
+var mi = 0;
+foreach (var x in mx) {
+    mi++;
+    PBPart("MerlonN" + mi, typeof(Cube), x, 6.9f, -10f, 0.9f, 0.8f, 1.1f, mStoneLight);
+    PBPart("MerlonE" + mi, typeof(Cube), 10f, 6.9f, x, 1.1f, 0.8f, 0.9f, mStoneLight);
+    PBPart("MerlonW" + mi, typeof(Cube), -10f, 6.9f, x, 1.1f, 0.8f, 0.9f, mStoneLight);
+}
+var ms = new float[] { -7.5f, -5f, 5f, 7.5f };
+var si = 0;
+foreach (var x in ms) {
+    si++;
+    PBPart("MerlonS" + si, typeof(Cube), x, 6.9f, 10f, 0.9f, 0.8f, 1.1f, mStoneLight);
+}
+
+// ---- 主堡基座（抬高的台基）+ 台阶（PB Stairs 从庭院上台基）----
+PBPart("Plinth", typeof(Cube), 0f, 1.25f, 0f, 12f, 1.5f, 12f, mKeepDark);
+var stairs = PBPart("Stairs", typeof(Stairs), 0f, 1.25f, 7.5f, 4f, 1.5f, 3f, mStone);
+stairs.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+
+// ---- 主堡（Keep，落在台基上）+ 木质堡门（PB Door）----
+PBPart("Keep", typeof(Cube), 0f, 6.5f, 0f, 9f, 9f, 9f, mKeep);
+PBPart("KeepDoor", typeof(Door), 0f, 3.5f, 4.6f, 2f, 3f, 0.5f, mWood);
+PBPart("KeepCornice", typeof(Cube), 0f, 11.4f, 0f, 10f, 0.8f, 10f, mKeepDark);
+
+// ---- 中央角楼 + 金环饰（PB Torus）+ 锥顶 + 旗帜 ----
+PBPart("KeepTower", typeof(Cylinder), 0f, 14.8f, 0f, 4f, 6f, 4.6f, mKeepDark);
+PBPart("KeepRing", typeof(Torus), 0f, 11.5f, 0f, 4.8f, 0.5f, 5.5f, mGold);
+PBPart("KeepRoof", typeof(Cone), 0f, 19.4f, 0f, 4.8f, 3.2f, 5.5f, mRoof);
+PBPart("FlagPole", typeof(Cube), 0f, 21.3f, 0f, 0.15f, 2.2f, 0.15f, mIron);
+PBPart("Flag", typeof(Cube), 0.65f, 21.8f, 0f, 1.1f, 0.7f, 0.06f, mFlag);
+
+// ---- 收尾：选中并取景；哨兵统计 PB 网格数证明是 ProBuilder 物体 ----
+Selection.activeGameObject = root;
+var sv = SceneView.lastActiveSceneView;
+if (sv != null) {
+    sv.FrameSelected();
+}
+var pbCount = 0;
+foreach (ProBuilderMesh p in root.GetComponentsInChildren<ProBuilderMesh>()) {
+    pbCount++;
+}
+Debug.Log($"SENTINEL PBCASTLE_OK children={root.transform.childCount} pbMeshes={pbCount}");
+return pbCount;

@@ -19,5 +19,16 @@
     "com.unity.nuget.newtonsoft-json": "3.2.2",
     "com.unity.ugui": "1.0.0"
   },
-  "samples": []
+  "samples": [
+    {
+      "displayName": "UCMD 示例：城堡搭建（Primitive / ProBuilder）",
+      "description": "两个自包含 UCMD 脚本：castle.ucmd（纯 Primitive 搭建）与 castle_pb.ucmd（ProBuilder 形状，建于 x=40 便于对比）。用 UnityUse execute_script 运行；创建对象较多，详见脚本头部说明。",
+      "path": "Samples~/UCMD"
+    },
+    {
+      "displayName": "UIS 示例：输入时序脚本",
+      "description": "三个 .uis 输入时序脚本（bag_sort / dialog_flow / drag_out_spawn），靶标绑定输入演练场（UisPlayground 层级）。用 UnityUse input_script 运行。",
+      "path": "Samples~/UIS"
+    }
+  ]
 }

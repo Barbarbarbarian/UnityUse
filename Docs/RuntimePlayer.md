@@ -11,17 +11,17 @@
 
 ## Runtime 模式可用命令
 
-| 命令 | 支持 | 说明 |
-|------|:----:|------|
-| `scan` / `pair` | ✅ | 同 Editor；TCP 经 UDP 信标发现 |
-| `list_hierarchy` | ✅ | 场景层级（无 Prefab/asset_path） |
-| `execute_script` | ✅ | UCMD 脚本（无 `UnityEditor` 默认导入——Player 中该程序集不存在） |
-| `get_object` | ✅ | `scene_path` / `instance_id`；`asset_path` 仅 Resources 目录 |
-| `find_objects` | ✅ | 名称（子串/正则）与组件类型搜索完整支持 |
-| `list_addons` | ✅ | 与 Editor 同一扫描器；打包 Player 通常无源码 .ucmd，结果可能为空 |
-| `click_ui` | ✅ | dispatch 后端，同 Editor |
-| `get_logs` | ✅ | 环形缓冲（最近 1000 条）；支持 level/filter/since/count |
-| `capture_screenshot` | ✅ | 仅 Game 视图；`ScreenCapture.CaptureScreenshot`，输出到临时目录（远程路径标注 `(remote)`） |
+| 命令                   | 支持  | 说明                                                                     |
+| -------------------- | :-: | ---------------------------------------------------------------------- |
+| `scan` / `pair`      |  ✅  | 同 Editor；TCP 经 UDP 信标发现                                                |
+| `list_hierarchy`     |  ✅  | 场景层级（无 Prefab/asset_path）                                              |
+| `execute_script`     |  ✅  | UCMD 脚本（无 `UnityEditor` 默认导入——Player 中该程序集不存在）                         |
+| `get_object`         |  ✅  | `scene_path` / `instance_id`；`asset_path` 仅 Resources 目录               |
+| `find_objects`       |  ✅  | 名称（子串/正则）与组件类型搜索完整支持                                                   |
+| `list_addons`        |  ✅  | 与 Editor 同一扫描器；打包 Player 通常无源码 .ucmd，结果可能为空                            |
+| `click_ui`           |  ✅  | dispatch 后端，同 Editor                                                   |
+| `get_logs`           |  ✅  | 环形缓冲（最近 1000 条）；支持 level/filter/since/count                            |
+| `capture_screenshot` |  ✅  | 仅 Game 视图；`ScreenCapture.CaptureScreenshot`，输出到临时目录（远程路径标注 `(remote)`） |
 
 ## 注意事项
 

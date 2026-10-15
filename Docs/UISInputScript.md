@@ -449,7 +449,7 @@ ANTLR listener 收集全部语法错误，每条含：行:列、出错文本、�
 
 - `workflow` 文档补"输入驱动测试流程"一节。
 - **能力感知引导**：动词需 injected 而不可用时，提交响应直接说明（"动词 'key' 需要注入后端，本工程是 legacy Input Manager；替代：dispatch 可达的 click/fill，详见 uis_ref(section:\"backends\")"）。
-- 示例库随包发布为可运行 `.uis` 文件，位于 `UnityUsePackage/Samples~/`（波浪号目录 Unity 不导入、零 meta 噪声；`run_input_script` 在 Unity 侧直读磁盘，`Packages/<包名>/Samples~/*.uis` 照常可执行）。当前三例（`dialog_flow` / `bag_sort` / `drag_out_spawn`）绑定演练场靶标，路径以 `UisPlayground` 开头。
+- 示例库随包发布为可运行 `.uis` 文件，位于 `UnityUsePackage/Samples~/`（波浪号目录 Unity 不导入、零 meta 噪声；`run_input_script` 在 Unity 侧直读磁盘，`Packages/<包名>/Samples~/UIS/*.uis` 照常可执行）。当前三例（`dialog_flow` / `bag_sort` / `drag_out_spawn`）绑定演练场靶标，路径以 `UisPlayground` 开头；同目录 `UCMD/` 下另有 castle 等 UCMD 示例脚本。
 
 ---
 

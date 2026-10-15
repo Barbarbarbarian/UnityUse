@@ -1,0 +1,118 @@
+// castle.ucmd — 用 Primitive 基本体在当前场景搭建一座城堡（NovaUnityUse 能力测试）
+// 运行：UnityUse.exe execute_script bump_limits.ucmd   （本脚本创建量 >100，需先调高上限）
+//       UnityUse.exe execute_script castle.ucmd
+//       UnityUse.exe execute_script restore_limits.ucmd （恢复默认上限 100）
+// 结构：地台 + 四面城墙(南墙留门) + 城门(门楣/门柱) + 四角塔楼(穹顶) + 城垛 + 主堡(角楼/旗帜)
+// 特性覆盖：顶层函数定义、泛型 GetComponent、foreach、数组初始化、枚举、属性链赋值、字符串插值
+// 材质：URP Lit 调色板每色一份，经 sharedMaterial 共享——避免 renderer.material 在
+//       编辑模式实例化材质导致的泄漏警告（初版教训）
+using UnityEngine;
+using UnityEditor;
+
+// 幂等：重建前先清掉旧城堡，并回收 v1 泄漏的 "Default-Material (Instance)"
+var old = GameObject.Find("Castle");
+if (old != null) {
+    UnityEngine.Object.DestroyImmediate(old);
+}
+foreach (var m in Resources.FindObjectsOfTypeAll<Material>()) {
+    if (m != null && m.name.StartsWith("Default-Material (Instance)")) {
+        UnityEngine.Object.DestroyImmediate(m);
+    }
+}
+
+var root = new GameObject("Castle");
+
+// 通用构件：创建基本体 → 挂到 root → 设局部位置/缩放 → 挂共享材质
+// 注：参数类型标注为装饰性；函数可读顶层变量 root（无闭包，root 须在调用前已赋值）
+GameObject Part(string name, PrimitiveType pt, float x, float y, float z, float sx, float sy, float sz, Material mat) {
+    var go = GameObject.CreatePrimitive(pt);
+    go.name = name;
+    go.transform.SetParent(root.transform, false);
+    go.transform.localPosition = new Vector3(x, y, z);
+    go.transform.localScale = new Vector3(sx, sy, sz);
+    var rend = go.GetComponent<Renderer>();
+    if (rend != null) {
+        rend.sharedMaterial = mat;
+    }
+    return go;
+}
+
+// 每种颜色一份 URP Lit 材质（场景内嵌对象，随场景保存，删除城堡后自动释放）
+Material MakeMat(float r, float g, float b) {
+    var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+    m.color = new Color(r, g, b);
+    return m;
+}
+
+var mGrass = MakeMat(0.36f, 0.55f, 0.30f);
+var mStone = MakeMat(0.72f, 0.72f, 0.70f);
+var mStoneLight = MakeMat(0.75f, 0.75f, 0.73f);
+var mTower = MakeMat(0.66f, 0.66f, 0.64f);
+var mRoof = MakeMat(0.55f, 0.23f, 0.20f);
+var mWood = MakeMat(0.45f, 0.30f, 0.18f);
+var mKeep = MakeMat(0.80f, 0.76f, 0.68f);
+var mKeepDark = MakeMat(0.70f, 0.68f, 0.62f);
+var mWindow = MakeMat(0.15f, 0.15f, 0.20f);
+var mPole = MakeMat(0.30f, 0.30f, 0.30f);
+var mFlag = MakeMat(0.85f, 0.15f, 0.15f);
+
+// ---- 地台（草地色圆台，直径 32）----
+Part("Base", PrimitiveType.Cylinder, 0f, 0.25f, 0f, 32f, 0.25f, 32f, mGrass);
+
+// ---- 城墙（高 6，内缘 8.5，南墙留 6 宽城门缺口）----
+Part("WallN", PrimitiveType.Cube, 0f, 3.5f, -10f, 17f, 6f, 1f, mStone);
+Part("WallE", PrimitiveType.Cube, 10f, 3.5f, 0f, 1f, 6f, 17f, mStone);
+Part("WallW", PrimitiveType.Cube, -10f, 3.5f, 0f, 1f, 6f, 17f, mStone);
+Part("WallS_L", PrimitiveType.Cube, -5.75f, 3.5f, 10f, 5.5f, 6f, 1f, mStone);
+Part("WallS_R", PrimitiveType.Cube, 5.75f, 3.5f, 10f, 5.5f, 6f, 1f, mStone);
+
+// ---- 城门：门楣（上方封口，留 4.5 高门洞）+ 两侧木色门柱 ----
+Part("GateLintel", PrimitiveType.Cube, 0f, 5.75f, 10f, 6f, 1.5f, 1.2f, mWood);
+Part("GatePostL", PrimitiveType.Cube, -3.25f, 2.75f, 10f, 0.5f, 4.5f, 1.4f, mWood);
+Part("GatePostR", PrimitiveType.Cube, 3.25f, 2.75f, 10f, 0.5f, 4.5f, 1.4f, mWood);
+
+// ---- 四角塔楼（高 12，半径 1.5）+ 红色穹顶 ----
+var corners = new Vector3[] {
+    new Vector3(-10f, 0f, -10f), new Vector3(10f, 0f, -10f),
+    new Vector3(-10f, 0f, 10f), new Vector3(10f, 0f, 10f)
+};
+var ti = 0;
+foreach (var c in corners) {
+    ti++;
+    Part("Tower" + ti, PrimitiveType.Cylinder, c.x, 6.5f, c.z, 3f, 6f, 3f, mTower);
+    Part("TowerRoof" + ti, PrimitiveType.Sphere, c.x, 13.1f, c.z, 3.4f, 1.7f, 3.4f, mRoof);
+}
+
+// ---- 城垛：沿四面墙顶排布（南墙缺口上方落在门楣顶上，正好连成一线）----
+var mx = new float[] { -7.5f, -5f, -2.5f, 0f, 2.5f, 5f, 7.5f };
+var mi = 0;
+foreach (var x in mx) {
+    mi++;
+    Part("MerlonN" + mi, PrimitiveType.Cube, x, 6.9f, -10f, 0.9f, 0.8f, 1.1f, mStoneLight);
+    Part("MerlonS" + mi, PrimitiveType.Cube, x, 6.9f, 10f, 0.9f, 0.8f, 1.1f, mStoneLight);
+    Part("MerlonE" + mi, PrimitiveType.Cube, 10f, 6.9f, x, 1.1f, 0.8f, 0.9f, mStoneLight);
+    Part("MerlonW" + mi, PrimitiveType.Cube, -10f, 6.9f, x, 1.1f, 0.8f, 0.9f, mStoneLight);
+}
+
+// ---- 主堡（Keep，9x9x9）+ 檐口 + 中央角楼 + 穹顶 + 旗帜 ----
+Part("Keep", PrimitiveType.Cube, 0f, 5f, 0f, 9f, 9f, 9f, mKeep);
+Part("KeepCornice", PrimitiveType.Cube, 0f, 9.9f, 0f, 10f, 0.8f, 10f, mKeepDark);
+Part("KeepTower", PrimitiveType.Cylinder, 0f, 13.3f, 0f, 4f, 3f, 4f, mKeepDark);
+Part("KeepRoof", PrimitiveType.Sphere, 0f, 16.9f, 0f, 4.6f, 2.3f, 4.6f, mRoof);
+Part("FlagPole", PrimitiveType.Cube, 0f, 17.6f, 0f, 0.15f, 2.2f, 0.15f, mPole);
+Part("Flag", PrimitiveType.Cube, 0.65f, 18.1f, 0f, 1.1f, 0.7f, 0.06f, mFlag);
+
+// ---- 主堡四面箭窗（深色小窗）----
+Part("WindowN", PrimitiveType.Cube, 0f, 6f, -4.55f, 0.8f, 1.4f, 0.1f, mWindow);
+Part("WindowS", PrimitiveType.Cube, 0f, 6f, 4.55f, 0.8f, 1.4f, 0.1f, mWindow);
+Part("WindowE", PrimitiveType.Cube, 4.55f, 6f, 0f, 0.1f, 1.4f, 0.8f, mWindow);
+Part("WindowW", PrimitiveType.Cube, -4.55f, 6f, 0f, 0.1f, 1.4f, 0.8f, mWindow);
+
+// ---- 收尾：选中城堡并让 SceneView 取景；哨兵日志验证执行成功 ----
+Selection.activeGameObject = root;
+var sv = SceneView.lastActiveSceneView;
+if (sv != null) {
+    sv.FrameSelected();
+}
+Debug.Log($"SENTINEL CASTLE_OK children={root.transform.childCount}");
+return root.transform.childCount;

@@ -10,6 +10,7 @@
 - [模块组成](#模块组成)
 - [安装](#安装)
 - [快速开始](#快速开始)
+- [提示词示例](#提示词示例)
 - [核心概念](#核心概念)
 - [常用命令](#常用命令)
 - [脚本编写](#脚本编写)
@@ -39,7 +40,7 @@ NovaUnityUse 是一个让 AI Agent 通过脚本驱动 Unity 的工具，同时�
 | **Named Pipe + TCP** | 本地用命名管道，局域网用 TCP + UDP 信标发现 |
 | **批量高效** | 一个脚本完成多个操作 |
 | **C# 风格语法** | 无需学习新语言，与 Unity C# 代码互通 |
-| **安全沙箱** | 禁止危险操作，不会破坏项目 |
+| **安全沙箱** | 危险操作（网络/进程/工程目录外文件）一律拦截，修改走可撤销通道（Undo） |
 
 ---
 
@@ -64,6 +65,9 @@ UnityUse_<version>/<platform>/
 │   ├── Addons/                # 内置 Addon 脚本
 │   └── Docs/                  # 文档
 │
+├── ScriptLanguage/            # UCMD 语言参考（章节文件，script_ref 命令同源）
+├── UserManual.md              # 本手册
+├── CSharpCompatibility.md     # 与 C# 的行为差异
 └── IdePlugins/                # IDE 插件（可选）
     ├── VSCode/                # VSCode 扩展（.vsix 安装包）
     └── JetBrains/             # JetBrains TextMate 语法包
@@ -84,7 +88,7 @@ UnityUse_<version>/<platform>/
 ### 前置条件
 
 - Unity 2021.3 或更高版本
-- .NET 8.0 Runtime（仅 CLI/MCP 需要）
+- 无需安装 .NET Runtime——发布物是自包含的单文件可执行（仅从源码构建时需要 .NET 10.0 SDK）
 
 ### 步骤 1：安装 Unity Package
 
@@ -141,7 +145,7 @@ MCP 已包含“工作流程”和“语言参考”工具。AI Agent 可借助�
 **安装：**
 
 ```bash
-code --install-extension IdePlugins/VSCode/ucmd-syntax-0.2.0.vsix
+code --install-extension <发布包>/IdePlugins/VSCode/ucmd-syntax-<版本>.vsix
 ```
 
 或在 VSCode 中按 `Ctrl+Shift+P`，输入 `Install from VSIX...`，选择 `.vsix` 文件。
@@ -202,6 +206,21 @@ AI 会自动调用相应的工具完成任务。
 
 ---
 
+## 提示词示例
+
+> 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > NovaUnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
+
+- **检测打开项目**："有哪些 Unity 项目现在被打开了？"
+- **在场景创建物体**："帮我在场景的 Canvas 里创建一个对话框，包含标题、说明、确定按钮、取消按钮"
+- **创建简单场景**：（假设 ProBuilder 已导入）"在打开的 Unity 项目场景里创建一个城堡，可以使用 ProBuilder 也可以使用 Primitive 几何体"
+- **配置场景**：（先复制场景物体路径）"请根据 @C:\Path\To\UnityProject\Configs\LevelConfig.csv 文件来配置场景里 Path/To/ObjsToConfig(InstanceID: 0123456) 下所有子物体的 ToBeConfigBehaviour 组件"
+- **使用自定义插件**："使用 @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd，按照 @"C:\Path\To\UnityProject\Docs\Spec.md" 里的说明，配置当前场景。"
+- **问题排查**：（先复制场景物体路径）"Path/To/Panel(InstanceID: 012345) 没有在点击按钮 Path/To/Button(InstanceID: 6543210) 点击后显示出来，为什么？编辑器已处于 Play Mode 并暂停，你来看一下"
+- **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello NovaUnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
+- **完整演示搭建**："从空场景（仅含 UI 素材包）搭建一个 ATP 合酶旋转催化教学演示：F0/F1 结构与质子流、β 三态循环、计数器、交互 UI、三个相机机位，并配测试——机制正确（每转 8 个 H⁺、3 个 ATP）"（README 首屏演示即此提示词的产物）
+
+---
+
 ## 核心概念
 
 ### 无状态连接
@@ -227,7 +246,7 @@ NovaUnityUse 采用**无状态连接模式**：
 
 ### UCMD 脚本
 
-UCMD 是一种简化的 C# 风格脚本语言，用于操作 Unity 场景。完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/basic.md)。
+UCMD 是一种语法以 C# 为基底的脚本语言——大部分 C# 写法原样可用，用于操作 Unity 场景。完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/basic.md)。
 
 ```csharp
 // 创建立方体
@@ -271,6 +290,50 @@ UnityUse find_objects -r "^Main.*"         # 正则匹配
 UnityUse find_objects -t Camera            # 按组件类型过滤
 UnityUse find_objects Main -t Camera       # 名称 + 类型组合
 ```
+
+### Play 模式
+
+| 命令 | 说明 |
+|------|------|
+| `play_mode` | 进入/退出 Play 模式（Editor only；进出都会触发域重载，管道短暂断开后自动恢复） |
+
+```bash
+UnityUse play_mode --action=enter --wait   # --wait 等到切换完成再返回
+UnityUse play_mode --action=exit --wait
+UnityUse play_mode --action=toggle
+```
+
+### UI 交互
+
+| 命令 | 说明 |
+|------|------|
+| `click_ui` | 点击 UI 元素（按路径或屏幕坐标；Play 模式下带射线验证） |
+| `fill_inputfield` | 填写输入框文本（TMP 与 Legacy 输入框都支持） |
+
+```bash
+UnityUse click_ui "Canvas/Panel/OKButton"
+UnityUse click_ui --pos=960,540                      # 按屏幕坐标（像素，左下原点）
+UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
+```
+
+### 输入脚本（UIS）
+
+需要键盘、拖拽、长按、逐字输入等帧级时序操作时，使用 UIS 输入脚本（时间线式，一行一个动作）：
+
+| 命令 | 说明 |
+|------|------|
+| `input_script` | 执行 `.uis` 输入脚本或内联代码 |
+| `input_status` | 查询执行状态与错误详情 |
+| `input_abort` | 中止脚本并释放按住的输入 |
+
+```bash
+UnityUse input_script login_flow.uis --wait
+UnityUse input_script --code='click @Canvas/OKBtn' --backend=dispatch
+UnityUse input_status
+UnityUse input_abort
+```
+
+语法速览与完整参考见 `uis_ref` 命令（见下文"文档命令"）。
 
 ### 日志与截图
 
@@ -323,6 +386,38 @@ UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 
 > **注意**：`scan_test` 和 `run_tests` 都立即返回 stub（含 timestamp），实际结果通过 `get_logs --since <timestamp> --filter` 轮询。详见 [Tools.md](Tools.md#测试)。
 
+### 内联执行与刷新资产
+
+| 命令 | 说明 |
+|------|------|
+| `execute_code` | 内联执行 UCMD 代码（1-3 行探针，无需脚本文件） |
+| `refresh_assets` | 强制刷新资产数据库，触发脚本编译（Editor only） |
+
+```bash
+UnityUse execute_code --code='log("hello");'
+UnityUse execute_code 'var go = GameObject.Find("Player"); log(go.name);'
+UnityUse refresh_assets
+UnityUse get_logs --since="<refresh_assets 返回的 timestamp>" --level=error   # 只看本次新增的编译错误
+```
+
+失败的代码会转储到 `Temp/last_error_code.ucmd`——修正出错部分后用 `execute_script Temp/last_error_code.ucmd` 重跑即可。
+
+### 文档命令（离线自助）
+
+| 命令 | 说明 |
+|------|------|
+| `workflow` | 工作流程指南 |
+| `script_ref [section]` | UCMD 语言参考（章节：basic/types/control/builtin/safety/addon） |
+| `uis_ref [section]` | UIS 语言参考（章节：verbs/targeting/timing/waits/errors/backends/examples） |
+
+```bash
+UnityUse workflow
+UnityUse script_ref safety        # 完整安全模型与限制定界表
+UnityUse uis_ref verbs
+```
+
+内容内嵌于程序集，离线可用、无需连接 Unity。
+
 ### 性能分析
 
 | 命令 | 说明 |
@@ -343,7 +438,7 @@ UnityUse profile_analyze --dump=Reports/slow.txt  # 指定项目内相对路径
 
 ## 脚本编写
 
-UCMD 脚本语法是 C# 的子集，完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/basic.md)。
+UCMD 语法以 C# 为基底（大部分 C# 写法原样可用），完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/basic.md)。
 
 ### 快速示例
 
@@ -451,7 +546,7 @@ player = GameObject("Player")
 
 安装方式：
 ```bash
-code --install-extension ucmd-syntax-0.2.0.vsix
+code --install-extension <发布包>/IdePlugins/VSCode/ucmd-syntax-<版本>.vsix
 ```
 
 ---
@@ -611,11 +706,23 @@ UnityUse pair unity_use_xxx  # 选择目标实例
 - 使用 VSCode UCMD 扩展设置断点、单步调试（需 Unity Editor 运行中）
 
 **常见脚本错误**：
+- 点分类型声明语句（如 `TMPro.TMP_Text t = ...`）→ 报 `Unexpected token: 'TMPro'`——声明用 `var` 或 `using` + 短名；点分名在方法参数位置可用
 - 变量未声明直接使用
 - 类型不匹配
 - 调用不存在的方法或属性
 - 类型解析失败（GetComponent/AddComponent/new 报"无法解析类型"）→ 用 `findType("X")` 查全名、`canResolveType("X")` 检查沙箱能否解析
 - 使用了禁止的 API
+
+### 对象创建超过上限
+
+**症状**：报 `Object creation limit exceeded (max 512 per script)...`
+
+**解决方案**：
+
+1. 把工作拆成多个脚本分批执行（推荐）
+2. 确需提高上限：在 Unity 菜单 **Tools > NovaUnityUse > Control Panel** 的"脚本执行限制"中调整
+
+**注意**：报错前已创建的对象不会自动回滚——先检查场景（`list_hierarchy`）、清理多余对象，再重试。
 
 ### Unity 连接管道断开
 
