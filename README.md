@@ -12,21 +12,21 @@ NovaUnityUse 让你的 AI Agent 真正动手操控 Unity：在编辑器和打包
 
 > "Less, but Better." — Dieter Rams
 
-| 优势 | 说明 |
-|------|------|
-| **上下文精简** | 工具只做需要专门后端或结构化返回的高频操作，任意 Unity API 操作的长尾交给脚本——不为每个 API 包装工具，为 LLM 留出注意力空间理解你的项目 |
+| 优势               | 说明                                                                                                                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **上下文精简**        | 工具只做需要专门后端或结构化返回的高频操作，任意 Unity API 操作的长尾交给脚本——不为每个 API 包装工具，为 LLM 留出注意力空间理解你的项目                                                                               |
 | **场景操作脚本（UCMD）** | 自研 **UCMD** 脚本语言：为 AI Agent 的生成和使用特别优化的、语法高度兼容 Unity C# 的解释型命令式语言。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示；解释执行，改脚本即跑，无编译与域重载等待。自带相关帮助文档，Agent 可随时查阅 |
-| **输入模拟脚本（UIS）** | 支持使用自研脚本 **Unity Input Scrip (UIS)** 来模拟按键/点击/拖拽/长按等帧级时序操作 |
-| **批量高效** | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可调试、可参数化、可复用、可插件化（Addon） |
-| **双平台支持** | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动 |
-| **跨域重载持续工作** | 无状态短连接无惧域重载黑障——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预） |
-| **零外部依赖** | 无需安装 uv、pip、npm 或其他包管理器，开箱即用 |
-| **多种接入方式** | Agent Skill、CLI、MCP、DeepSeek 插件（DSH）——任选其一。适用于各种 Harness 产品，避免被供应商锁定 |
-| **支持多会话、多编辑器** | 连接无状态、用完即断，多个会话与多个编辑器实例可并行工作、互不占用；支持"参照 A 项目的场景配置 B 项目"这类需要同时开多个编辑器的用法 |
-| **编辑器全程后台运行** | 经 Control Panel"允许后台运行"或脚本开启后，编辑器失焦不再节流/暂停，Agent 在后台执行长任务时你可以继续用电脑干别的 |
-| **编辑器增强** | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本——不接 AI 也有价值 |
-| **放心的安全边界** | 双层名单制沙箱（静态源码名 + 运行时真实类型）：网络、进程、工程目录之外的文件操作一律拦截，修改走可撤销通道（Undo）；名单制如实声明非隔离边界，详见[脚本语言文档](Docs/Embedded/script_ref/safety.md)安全模型 |
-| **兼容旧版本 Unity** | 实测 Unity 2021.3、Unity 2022.3 可用。旧项目无需为集成它升级 Unity 版本 |
+| **输入模拟脚本（UIS）**  | 支持使用自研脚本 **Unity Input Scrip (UIS)** 来模拟按键/点击/拖拽/长按等帧级时序操作                                                                                                    |
+| **批量高效**         | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可调试、可参数化、可复用、可插件化（Addon）                                                                                                           |
+| **双平台支持**        | 一套工具同时覆盖 Unity Editor 和打包后的 Runtime Player；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动                                                         |
+| **跨域重载持续工作**     | 无状态短连接无惧域重载黑障——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预）                                                                         |
+| **零外部依赖**        | 无需安装 uv、pip、npm 或其他包管理器，开箱即用                                                                                                                                  |
+| **多种接入方式**       | Agent Skill、CLI、MCP、DeepSeek 插件（DSH）——任选其一。适用于各种 Harness 产品，避免被供应商锁定                                                                                          |
+| **支持多会话、多编辑器**   | 连接无状态、用完即断，多个会话与多个编辑器实例可并行工作、互不占用；支持"参照 A 项目的场景配置 B 项目"这类需要同时开多个编辑器的用法                                                                                        |
+| **编辑器全程后台运行**    | 经 Control Panel"允许后台运行"或脚本开启后，编辑器失焦不再节流/暂停，Agent 在后台执行长任务时你可以继续用电脑干别的                                                                                         |
+| **编辑器增强**        | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本——不接 AI 也有价值                                                                                                     |
+| **放心的安全边界**      | 双层名单制沙箱（静态源码名 + 运行时真实类型）：网络、进程、工程目录之外的文件操作一律拦截，修改走可撤销通道（Undo）；名单制如实声明非隔离边界，详见[脚本语言文档](Docs/Embedded/script_ref/safety.md)安全模型                                 |
+| **兼容旧版本 Unity**  | 实测 Unity 2021.3、Unity 2022.3 可用。旧项目无需为集成它升级 Unity 版本                                                                                                          |
 
 ### 细节亮点
 
@@ -51,12 +51,12 @@ NovaUnityUse 让你的 AI Agent 真正动手操控 Unity：在编辑器和打包
 
 - **调用次数**：同样的 8 项任务，NovaUnityUse（MCP 链）68 次；三家同类方案分别为 166 / 258 / 289 次（2.4×–4.3×）
 - **词元消耗**：按 API 标价折算的参考成本 ¥1.75，同类方案 ¥2.93–3.20
-- **跨域重载**：三家同类方案中一家存在硬缺陷——脚本编译触发的域重载后连接 3/3 必死、必须重启编辑器（其测试任务首试即死于此）；NovaUnityUse 全程 68 次调用零中断
+- **跨域重载**：三家同类方案中一家存在硬缺陷——脚本编译触发的域重载后连接 3/3 必死、必须人工干预重启编辑器才可将测试继续下去；NovaUnityUse 全程 68 次调用零中断
 
 同类方案的数据反过来印证了理念：某方案在 500 对象任务上，结构化路径需约 1037 次调用，最终靠它自己的脚本执行兜底降到 3 次。脚本执行确实是正解——我们只是从一开始就把它放在一等公民的位置上。
 
 ### 不做的事情
-NovaUnityUse 专注于接入已有的 Harness 产品，让 AI Agent 能够顺利使用 Unity。我们认为以下的能力更适合由 Harness 本身或其他接入 Harness 产品的工具提供：
+NovaUnityUse 专注作为 Harness 产品与 Unity 编辑器之间的桥梁，让 AI Agent 能够顺畅使用 Unity。我们认为以下的能力更适合由 Harness 本身或其他接入 Harness 产品的工具提供：
 
 - 完整 Harness 产品。不会做成「用于操控 Unity 的 OpenClaw / Claude Code」，而是让用户以自己最常用的 Harness 接入 NovaUnityUse——无需迁移数据、无需大改工作习惯，选择 Harness 的自由也完整保留。
 - 资产生成管线，如超越 Unity API 能力之外的三维模型、贴图生成能力
@@ -128,7 +128,7 @@ MCP 版自带 `workflow` / `script_ref` / `uis_ref` 三个自助文档工具，A
 - **按人工验收反馈多轮迭代**：逐条给出验收发现（"滑条拖不动""ADP+Pi 应是两个模型""γ 凸轮相位与状态波不同步"），要求"逐项修复，每项给数值验证（路径与通道标记最近距离 0.000），测试保持全绿、零回退"——同一 agent 多轮续修，13/13 项闭环
 - **检测打开项目**："有哪些 Unity 项目现在被打开了？"
 - **在场景创建物体**："帮我在场景的 Canvas 里创建一个对话框，包含标题、说明、确定按钮、取消按钮"
-- **创建简单场景**：（假设 ProBuilder 已导入）"在打开的 Unity 项目场景里创建一个城堡，可以使用 ProBuilder 也可以使用 Primitive 几何体"
+- **创建简单场景**：（假设 ProBuilder 已导入）"在打开的 Unity 项目场景里创建一个城堡，可以使用 ProBuilder 也可以使用 Primitive 几何体"——现成脚本见 `UnityUsePackage/Samples~/UCMD/`：`castle.ucmd`（Primitive 版）与 `castle_pb.ucmd`（ProBuilder 版），`execute_script` 即可复现下图
 - **配置场景**：（先复制场景物体路径）"请根据 @C:\Path\To\UnityProject\Configs\LevelConfig.csv 文件来配置场景里 Path/To/ObjsToConfig(InstanceID: 0123456) 下所有子物体的 ToBeConfigBehaviour 组件"
 - **使用自定义插件**："使用 @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd，按照 @"C:\Path\To\UnityProject\Docs\Spec.md" 里的说明，配置当前场景。"
 - **问题排查**：（先复制场景物体路径）"Path/To/Panel(InstanceID: 012345) 没有在点击按钮 Path/To/Button(InstanceID: 6543210) 点击后显示出来，为什么？编辑器已处于 Play Mode 并暂停，你来看一下"
@@ -187,7 +187,9 @@ cube.AddComponent<Rigidbody>();
 
 // 设置材质
 var renderer = cube.GetComponent<MeshRenderer>();
-renderer.material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Red.mat");
+var mat = new Material(renderer.sharedMaterial.shader);
+mat.color = Color.red;
+renderer.sharedMaterial = mat;
 
 // 批量创建
 for (var i = 0; i < 10; i++) {
