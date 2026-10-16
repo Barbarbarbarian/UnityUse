@@ -40,6 +40,7 @@ Publish/
 
 # IDE config
 .vscode/
+.obsidian/
 *.DotSettings.user
 
 # Test projects
