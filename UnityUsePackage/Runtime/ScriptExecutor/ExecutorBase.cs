@@ -23,6 +23,9 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public ExecutionContext? LastContext => _context;
 
+        /// <summary>ScriptLambda（闭包捕获/生命周期闩锁）访问当前上下文的内部通道。</summary>
+        internal ExecutionContext Context => _context;
+
         /// <summary>
         /// 获取语句执行委托（由子类提供具体的语句执行逻辑）
         /// </summary>

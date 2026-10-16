@@ -491,8 +491,8 @@ rb.mass = 10f;
 
 语言层面另**不支持**：
 
-- Lambda 表达式、catch 子句与 `throw`、switch、lock、async/await、类定义（`try`/`finally` 已支持；`catch` 被解析但降级丢弃，异常不被捕获，见 [CSharpCompatibility.md](CSharpCompatibility.md) §15）
-- LINQ 仅支持无参方法（`First`/`Count`/`Reverse` 等），不支持带 Lambda 的方法（`Where(x => ...)`）
+- 语句体 lambda（表达式体 `x => x + 1` 已支持，2026-10 起）、lock、async/await、类定义（try/catch/finally/throw 与 switch 语句均已支持真语义，见 [CSharpCompatibility.md](CSharpCompatibility.md) §15/§21）
+- LINQ 谓词/选择器形态可用（`Where(x => ...)` 等，需 `using System.Linq;`）；语句体 lambda 与事件回调存储不支持
 
 ---
 

@@ -45,6 +45,13 @@ namespace UnityUse.ScriptExecutor
         public int MaxCallDepth { get; set; } = 50;
 
         /// <summary>
+        /// 生命周期闩锁（2026-10 lambda 批次）：Execute 收尾置位。脚本结束后被晚调用的
+        /// lambda（ScriptLambda.InvokeBody 入口检查）报干净错误而不是未定义行为——
+        /// 典型漏网：惰性 IEnumerable（Where 的产物）存进组件字段后被晚枚举。
+        /// </summary>
+        public bool IsExecutionComplete { get; set; }
+
+        /// <summary>
         /// 结果数据
         /// </summary>
         public ScriptResultData Result { get; } = new ScriptResultData();

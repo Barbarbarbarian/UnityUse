@@ -732,6 +732,40 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitExpression([NotNull] UcmdParser.ExpressionContext context);
 	/// <summary>
+	/// Enter a parse tree produced by the <c>simpleLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterSimpleLambda([NotNull] UcmdParser.SimpleLambdaContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>simpleLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitSimpleLambda([NotNull] UcmdParser.SimpleLambdaContext context);
+	/// <summary>
+	/// Enter a parse tree produced by the <c>parenLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterParenLambda([NotNull] UcmdParser.ParenLambdaContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>parenLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitParenLambda([NotNull] UcmdParser.ParenLambdaContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.lambdaParamList"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterLambdaParamList([NotNull] UcmdParser.LambdaParamListContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.lambdaParamList"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitLambdaParamList([NotNull] UcmdParser.LambdaParamListContext context);
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.assignmentExpression"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

@@ -24,7 +24,7 @@
 | 模式 | 提示内容(节选) |
 |------|----------------|
 | `TMP_TEXT` / `ADD_COMPONENT_TMP_TEXT` / `NEW_TMP_TEXT` | TMP_Text 是抽象基类,应使用 TextMeshProUGUI / TextMeshPro |
-| `ARROW_FUNCTION` | Lambda 不支持,给出 foreach 替代写法 |
+| `LAMBDA_SYNTAX` | 语句体 lambda（x => { ... }）解析失败时定向提示：改用表达式体或循环 |
 | `CSHARP_FUNCTION_DEF` | 函数声明不支持访问修饰符,给出正确形式 |
 | `THREADING_BLOCK` | Thread.Sleep 等会冻结编辑器主线程,给出"拆多次调用 + Bash sleep"的具体方案 |
 | `HINT-GAMEOBJECT_FIND` | GameObject.Find 落空（不存在或未激活）合并诊断并内插实际查找名,指向 find_objects / FindObjectsOfType(true) / transform.Find |

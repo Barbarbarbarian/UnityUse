@@ -46,21 +46,22 @@ namespace UnityUse.Test.Editor {
 		[Test]
 		public void ParseError_StillReturnsLlmHints()
 		{
-			// '=>' 既是语法错误（UCMD 不支持 lambda），又命中 ARROW_FUNCTION 提示
-			var path = WriteTempScript("hint_parse_error_test.ucmd", "var f = (x) => x + 1;\n");
+			// 2026-10 lambda 批次：表达式体 lambda 已合法，改用语句体形态触发解析错误；
+			// 定向提示从无条件 ARROW_FUNCTION 正则改为解析失败路径的 LAMBDA_SYNTAX
+			var path = WriteTempScript("hint_parse_error_test.ucmd", "var f = (x) => { return x + 1; };\n");
 
 			var parameters = ParamsJson(path);
 			ExpectFailureLog();
 			var result = ScriptCommands.ExecuteScript(parameters);
 
-			Assert.IsFalse(result.success, "脚本应执行失败（语法错误）");
+			Assert.IsFalse(result.success, "脚本应执行失败（语句体 lambda 是语法错误）");
 			Assert.IsNotNull(result.errors, "应有语法错误列表");
 			Assert.IsTrue(result.errors!.Count > 0, "应有至少一个语法错误");
 			Assert.IsNotNull(result.llm_hints, "语法错误时 llm_hints 不应为 null");
 			CollectionAssert.Contains(
 				result.llm_hints.Select(h => h.code).ToList(),
-				"ARROW_FUNCTION",
-				"语法错误时也应返回 llm_hints");
+				"LAMBDA_SYNTAX",
+				"解析失败且源含 '=>' 时应返回 LAMBDA_SYNTAX 定向提示");
 		}
 
 		[Test]
@@ -124,8 +125,9 @@ namespace UnityUse.Test.Editor {
 		[Test]
 		public void ParseError_NoPartialResultsHint()
 		{
-			// 解析错误发生在执行开始前，不产生任何场景残留——PARTIAL_RESULTS 只属于运行期失败
-			var path = WriteTempScript("hint_no_partial_on_parse.ucmd", "var f = (x) => x + 1;\n");
+			// 解析错误发生在执行开始前，不产生任何场景残留——PARTIAL_RESULTS 只属于运行期失败。
+			// 2026-10 lambda 批次：表达式体 lambda 已合法，改用语句体形态触发解析错误
+			var path = WriteTempScript("hint_no_partial_on_parse.ucmd", "var f = (x) => { return x + 1; };\n");
 
 			ExpectFailureLog();
 			var result = ScriptCommands.ExecuteScript(ParamsJson(path));

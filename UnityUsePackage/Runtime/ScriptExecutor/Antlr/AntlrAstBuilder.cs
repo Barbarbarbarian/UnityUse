@@ -668,13 +668,45 @@ namespace UnityUse.ScriptExecutor.Antlr
             var target = (Expression)Visit(context.conditionalExpression())!;
             if (context.EQUAL() != null)
             {
-                var value = (Expression)Visit(context.assignmentExpression())!;
+                // RHS 槽是 expression（2026-10 lambda 批次）：f = x => x + 1 经此可达
+                var value = (Expression)Visit(context.expression())!;
                 var assign = new AssignmentExpression { Target = target, Value = value };
                 assign.Line = target.Line;
                 assign.Column = target.Column;
                 return assign;
             }
             return target;
+        }
+
+        // ============================ lambda（2026-10 表达式体最小版） ============================
+        // AST 形态：LambdaExpression { Parameters（名字表，无类型——动态绑定）, Body }。
+        // 位置 = 首 token（参数名或 '('），与函数声明的定位习惯一致。
+
+        public override object? VisitSimpleLambda(UcmdParser.SimpleLambdaContext context)
+        {
+            var lambda = new LambdaExpression
+            {
+                Body = (Expression)Visit(context.expression())!
+            };
+            lambda.Parameters.Add(context.IDENTIFIER().GetText());
+            SetPos(lambda, Start(context));
+            return lambda;
+        }
+
+        public override object? VisitParenLambda(UcmdParser.ParenLambdaContext context)
+        {
+            var lambda = new LambdaExpression
+            {
+                Body = (Expression)Visit(context.expression())!
+            };
+            var paramList = context.lambdaParamList();
+            if (paramList != null)
+            {
+                foreach (var id in paramList.IDENTIFIER())
+                    lambda.Parameters.Add(id.GetText());
+            }
+            SetPos(lambda, Start(context));
+            return lambda;
         }
 
         public override object? VisitConditionalExpression(UcmdParser.ConditionalExpressionContext context)

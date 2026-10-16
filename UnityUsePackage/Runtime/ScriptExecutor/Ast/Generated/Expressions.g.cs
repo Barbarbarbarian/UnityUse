@@ -232,4 +232,14 @@ namespace UnityUse.ScriptExecutor.Ast
             => visitor.VisitTypeof(this);
 
     }
+    public class LambdaExpression : Expression
+    {
+        public List<string> Parameters { get; } = new List<string>();
+        public Expression Body { get; set; } = null!;
+
+        public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
+            => visitor.VisitLambda(this);
+
+        public override string ToString() => $"Lambda(({string.Join(", ", Parameters)}) => {Body})";
+    }
 }

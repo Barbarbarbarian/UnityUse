@@ -49,6 +49,13 @@ namespace UnityUse.ScriptExecutor
         public object VisitInterpolatedString(InterpolatedStringExpression expr) => EvaluateInterpolatedString(expr);
         public object VisitObjectLiteral(ObjectLiteralExpression expr) => EvaluateObjectLiteral(expr);
 
+        // 惰性令牌：此处不转委托——目标委托类型只有参数装配漏斗（ConvertValue）知道。
+        // 闭包快照（作用域链）在 ScriptLambda 构造时定格
+        public object VisitLambda(LambdaExpression expr) => new ScriptLambda(this, expr);
+
+        /// <summary>ScriptLambda 的体内求值入口（桥接 protected EvaluateExpression）。</summary>
+        internal object EvaluateLambdaBody(Expression body) => EvaluateExpression(body);
+
         public object VisitAssignment(AssignmentExpression expr)
         {
             var value = EvaluateExpression(expr.Value);
@@ -1470,6 +1477,38 @@ namespace UnityUse.ScriptExecutor
                 if (!object.ReferenceEquals(globalResult, BuiltinFunctions.MethodNotHandled))
                 {
                     return globalResult;
+                }
+
+                // 委托值直呼（2026-10 lambda 批次）：f(21) —— 变量 f 持有 lambda（或任意委托）时
+                // 可直接调用。必须在 UnityEngine.Object 静态兜底之前：后者对未知方法名直接抛
+                // "Method not found on type UnityEngine.Object"，排前面会永远轮不到这里。
+                // 两种形态：ScriptLambda 令牌（动态直呼，实参原样进 body）；已转换的真委托
+                // （实参经 ConvertValue 装配——脚本 lambda 实参在此再转真委托，f(g) 可组合）
+                if (_context.TryGetVariable(methodCall.MethodName, out var varValue))
+                {
+                    if (varValue is ScriptLambda scriptLambda)
+                        return scriptLambda.InvokeDynamic(args);
+
+                    if (varValue is Delegate dlg)
+                    {
+                        var dlgParams = dlg.Method.GetParameters();
+                        var dlgArgs = new object[args.Length];
+                        for (int i = 0; i < args.Length; i++)
+                            dlgArgs[i] = i < dlgParams.Length
+                                ? ReflectionHelper.ConvertValue(args[i], dlgParams[i].ParameterType)
+                                : args[i];
+                        try
+                        {
+                            return dlg.DynamicInvoke(dlgArgs);
+                        }
+                        catch (System.Reflection.TargetInvocationException tie) when (tie.InnerException != null)
+                        {
+                            // 解包 DynamicInvoke 的反射包装再原样抛——保留真实异常类型，
+                            // 脚本的 try-catch 按类型匹配与顶层 SRE 归位都不受影响
+                            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(tie.InnerException).Throw();
+                            throw;
+                        }
+                    }
                 }
 
                 // 回退到 UnityEngine.Object 的静态方法（FindObjectOfType、Instantiate、Destroy 等）

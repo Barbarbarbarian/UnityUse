@@ -448,6 +448,26 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitExpression([NotNull] UcmdParser.ExpressionContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>simpleLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSimpleLambda([NotNull] UcmdParser.SimpleLambdaContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>parenLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitParenLambda([NotNull] UcmdParser.ParenLambdaContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.lambdaParamList"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitLambdaParamList([NotNull] UcmdParser.LambdaParamListContext context);
+	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.assignmentExpression"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

@@ -215,10 +215,9 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 
 **不支持：**
 - 类定义、结构体、接口
-- Lambda 表达式、委托
-- catch 子句与 `throw`（`try`/`finally` 已支持；catch 被解析但降级丢弃，异常不被捕获，见 [CSharpCompatibility.md](CSharpCompatibility.md) §15）
-- switch 表达式、模式匹配（`is T x` 绑定）
-- 复杂类型推断（委托等高级特性支持有限，方法泛型除外）
+- 语句体 lambda 与事件回调存储（表达式体 lambda 已支持，2026-10——动态参数 + Func/Action/Predicate/Comparison 白名单，见 [CSharpCompatibility.md](CSharpCompatibility.md) §21）
+- switch 表达式、模式匹配（`is T x` 绑定）；switch 语句与 try-catch/throw 已支持真语义
+- 复杂类型推断（lambda 参数动态绑定，方法泛型推断有限）
 
 > 注：早期版本"不支持 try-catch / 仅 var（无显式类型声明）"的限制已分别于 2026-08（显式类型声明 `int x = 10;`）和 2026-09（try/finally）解除，此处按现状更新。
 
@@ -706,6 +705,22 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 **破坏面：** catch 从不执行变为执行（依赖降级行为的脚本此前已按"恢复逻辑永不运行"写——真语义只会让它们按 C# 预期工作）；`throw` 从丢弃变为真抛出。corpus 11 个 try/throw 用例 dump 变化（CatchClauses 进 AST、ThrowStatement 节点、降级 notes 消失），基线已刷新。
 
 **验证：** `ExecutorTryCatchTests` 16 用例（匹配/绑定/Inner 链/子句回落/裸异常可捕/控制流三向穿透/嵌套/重抛/观测 hint）+ 降级 notes 断言翻转 + headless 全量 + 基准 live editor e2e。
+
+---
+
+### 2026-10-16: 表达式体 Lambda（LINQ 谓词解锁）
+
+**问题：** Lambda 缺失是 UCMD 最大能力面缺口——LINQ 只剩无参形态（`Where`/`Select`/`Any(谓词)` 全废）、`List.Find/Exists/RemoveAll/Sort(比较器)` 不可用，agent 从真实 C# 迁移代码时最高频撞墙。当年不做是因为评估为全功能版（语句体 + 类型化参数 + 类型推断 + 回调存储）的多日项目。
+
+**最小切法（三个"不做"砍掉一半复杂度）：** (1) 仅表达式体——LINQ 只需要表达式体，砍掉"回调里执行语句块 + 步进"的全部复杂度；(2) 参数动态绑定——解释器本就按运行时类型解析成员，静态参数类型系统整个跳过；(3) 委托形状白名单（Func/Action/Predicate/Comparison，0-2 参）——白名单同时就是"不做回调存储/事件订阅"边界的**执行机制**（UnityAction 等不在名单即清晰报错）。
+
+**核心机制：** 惰性令牌（求值 lambda 节点返回 `ScriptLambda`：AST+执行器+作用域链快照，不立即转换）+ `ConvertValue` 单漏斗挂载（14 个实参装配点一次全生效）+ 泛型适配工厂经 `MakeGenericMethod` 造真委托（零 System.Linq.Expressions，走代码库既有反射路径）。闭包 = 共享作用域字典（观察行为对齐 C#：双向写、多 lambda 共享、块后存活、foreach per-iteration；无 Lua 式 open/close——堆字典作用域栈让 close 问题不存在）。`OrderBy` 的 TKey/`Select` 的 TResult 经 **object 回填**（两遍策略：严格推断优先，回填仅兜底——现有解析零变化）。生命周期闩锁（`IsExecutionComplete`）把"惰性 IEnumerable 晚枚举"从未定义行为变成干净报错。
+
+**顺带修复的预存缺陷：** 实例方法数量兜底会盲选无法闭合的开放泛型方法（.NET LINQ 迭代器自带 `WhereListIterator<T>.Select<TResult>` 等优化实例方法）——`IsUnclosableGeneric` 过滤后落到扩展路径解析；带 lambda 实参时 `Sort(IComparer)` 抢在 `Sort(Comparison)` 前——`LambdaArgsFitMethod` 委托形参过滤。
+
+**演化点：** 求值体收敛在 `ScriptLambda.InvokeBody` 单一接缝——将来加语句块 = grammar 加 `ARROW block` 备选 + AST 加可空 `BodyBlock` + `InvokeBody` 加 ReturnException 分支（CallUserFunction 骨架现成），约 1 天；步进进入体不做（沿用 try 块原子先例）。
+
+**验证：** `ExecutorLambdaTests` 20 用例（LINQ 全家/闭包语义逐条/白名单边界/闩锁/异常冒泡含 EXCEPTION_CAUGHT/安全递归）+ 3 个 ARROW_FUNCTION hint 测试翻转 + corpus e62/e63/n26-n28 + headless 1197/0/10 + 基准 live editor e2e（真实场景 Where/Select/OrderBy 全链、闭包计数、委托直呼、lambda 异常被 catch、语句体报错+LAMBDA_SYNTAX）。
 
 ---
 

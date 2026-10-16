@@ -464,29 +464,26 @@ void Outer() {
 
 `System.Linq` 需要显式 `using System.Linq;`（不在默认导入集，2026-10-13 起与 C# 一致——默认集与排除理由见第 7 节）。缺 using 时 LINQ 扩展方法解析失败，错误会直接给出 using 建议。
 
-> **重要限制**：UCMD **不支持 Lambda 表达式**（`=>` 语法不可解析）。因此只有**无参** LINQ 扩展方法可用，带 Lambda 参数的方法（`Where`/`Select`/`Any(predicate)`/`OrderBy` 等）不可用。详见[语言限制定界表](Embedded/script_ref/safety.md)。
+> **2026-10 起 Lambda 可用**：表达式体 lambda（`x => x > 3`、`(a, b) => a - b`）是合法语法，带谓词/选择器的 LINQ 方法（`Where`/`Select`/`Any(predicate)`/`OrderBy`/`Find`/`Exists`/`RemoveAll`/`Sort(比较器)` 等）全部可用——语义、边界与白名单见[第 21 节](#21-lambda-表达式体最小版)。语句体 lambda（`x => { ... }`）仍不支持（解析期报错 + `LAMBDA_SYNTAX` 定向提示）。
 
 ```ucmd
 // 需要 using System.Linq;（与 C# 相同）
-var arr = new[] { 1, 2, 3, 4, 5 };
-arr.Reverse();                // ✅ 返回 { 5, 4, 3, 2, 1 }
-arr.First();                  // ✅ 返回 1
-arr.Last();                   // ✅ 返回 5
-arr.Count();                  // ✅ 返回 5
-arr.Any();                    // ✅ 返回 true
-arr.Contains(3);              // ✅ 返回 true
-arr.ToArray();                // ✅ 返回数组副本
+using System.Linq;
+var arr = new List<int>() { 1, 2, 3, 4, 5 };
+arr.Reverse();                          // ✅ 返回 { 5, 4, 3, 2, 1 }（无参形态）
+arr.First();                            // ✅ 返回 1
+arr.Count();                            // ✅ 返回 5
 
-// ❌ 不可用：需要 Lambda 参数的 LINQ 方法
-arr.Where(x => x > 3);        // ❌ => 无法解析
-arr.Select(x => x * 2);       // ❌ => 无法解析
-arr.Any(x => x > 3);          // ❌ => 无法解析
+// ✅ 谓词/选择器形态（2026-10 起）
+arr.Where(x => x > 3).ToList();         // ✅ { 4, 5 }
+arr.Select(x => x * 2).ToList();        // ✅ { 2, 4, 6, 8, 10 }（元素为 object，见 §21）
+arr.Any(x => x > 3);                    // ✅ true
+arr.OrderBy(v => v).First();            // ✅ 1（TKey 经 object 回填，见 §21）
+arr.Find(x => x % 2 == 0);              // ✅ 2（List 谓词方法）
+arr.Sort((a, b) => b - a);              // ✅ 降序（Comparison 委托）
 
-// ✅ 替代方案：用 for/foreach 循环实现筛选/转换
-var filtered = new List<int>();
-foreach (var x in arr) {
-    if (x > 3) filtered.Add(x);
-}
+// ❌ 仍不支持：语句体 lambda
+var f = x => { return x + 1; };         // ❌ 解析错误（+ LAMBDA_SYNTAX 提示）
 ```
 
 **差异说明**：
@@ -495,17 +492,19 @@ foreach (var x in arr) {
 |------|------|-----|
 | 使用 LINQ 方法 | 需要 `using System.Linq;`（2026-10-13 起与 C# 一致） | 需要 `using System.Linq;` |
 | 无参 LINQ 方法（`First`/`Count`/`Reverse` 等） | ✅ 支持 | ✅ 支持 |
-| Lambda 参数 LINQ 方法（`Where`/`Select` 等） | ❌ 不支持 | ✅ 支持 |
+| 表达式体 Lambda 参数 LINQ 方法（`Where`/`Select`/`OrderBy` 等） | ✅ 支持（2026-10 起，动态参数——见 §21） | ✅ 支持（静态类型推断） |
+| 语句体 Lambda（`x => { ... }`） | ❌ 不支持（解析错误 + LAMBDA_SYNTAX 提示） | ✅ 支持 |
+| `Select` 结果元素类型 | object（TResult 经 object 回填；强类型聚合如 `Sum()` 需先物化再转换，见 §21） | 按选择器静态推断 |
 | 扩展方法冲突 | 静默选择第一个匹配项 | 编译错误 CS0121（歧义） |
 
 **注意**：如果第三方库在非 `System.Linq` 命名空间中定义了同名扩展方法（如自定义 `First()`），且脚本通过 `using` 导入了该命名空间，UCMD 会静默选择其中一个（取决于程序集加载顺序），而非像 C# 那样报告歧义错误。
 
-**C# 最佳实践**：
+**C# 对照**：
 ```csharp
-// C# 需要显式 using，且支持 Lambda
+// 两边等价（2026-10 起）；差别只在 Select 结果的元素类型（UCMD=object，见 §21）
 using System.Linq;
 var arr = new[] { 1, 2, 3, 4, 5 };
-arr.Where(x => x > 3).ToList();  // C# 支持，UCMD 不支持
+arr.Where(x => x > 3).ToList();  // UCMD 与 C# 均支持
 ```
 
 ---
@@ -739,3 +738,25 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 | A8 | 异类型枚举/无相等语义对象的 `==` | 裸 `Equals` 静默 false（`if` 体被静默关门），不报不可比较 | CS0019 | `ExecutorBase.Helper.cs` |
 
 同轮已转严格的四项（Destroy 非法参数、foreach 非可迭代、foreach 类型标注、声明初始化器）见[类型定界表](Embedded/script_ref/safety.md)。
+
+---
+
+## 21. Lambda（表达式体最小版，2026-10 起）
+
+UCMD 支持表达式体 lambda：`x => x > 3`、`(a, b) => a - b`、`() => 42`、嵌套 `x => y => x + y`。可出现在 var 初始化器、方法实参、赋值右侧、return 值、插值洞——与 C# 相同的表达式槽位。
+
+**参数动态绑定**（与 C# 的核心差异）：参数不写类型（`(GameObject x) =>` 是语法错误），体内按值的运行时类型解析成员——与 UCMD 其余部分的动态求值一致。
+
+**委托形状白名单**：lambda 只转换为 `System.Func`（0-2 参）、`System.Action`（0-2 参）、`Predicate<T>`、`Comparison<T>`。其余委托类型（含 `UnityAction` 等事件委托、`Converter`、`TimerCallback`…）一律清晰报错——这是"lambda 不做回调存储/事件订阅"边界的执行机制：lambda 为即时使用而生（LINQ 谓词、Find/Sort 比较、委托直呼），不承诺存进组件字段后跨脚本生命周期可用。
+
+**闭包语义**（观察行为对齐 C#）：捕获变量而非值——lambda 内外双向写可见；同作用域多个 lambda 共享同一变量；块退出后闭包仍可读写；foreach 每次迭代独立捕获（C# 5+ 语义）。与 C# 的两处可观察差异：① 整条作用域链被捕获而非仅被引用变量（GC 寿命差异，脚本不可见）；② 同块中 lambda 创建**之后**声明的变量，晚调用时对 lambda 可见（C# 编译期即拒绝前向引用——UCMD 宽松一档，方向无害）。
+
+**`Select`/`OrderBy` 的 object 回填**：选择器/键选择器的结果类型无法静态推断（参数是动态的），泛型参数回填为 `object`——`Select` 结果是 `IEnumerable<object>`（元素是装箱值，比较/打印正常）；`OrderBy` 经 `Comparer<object>.Default`（IComparable）排序，数值/字符串键正常，混合键类型按 C# 语义抛错。强类型聚合（`Sum()` 等）没有 `IEnumerable<object>` 重载——物化后转换再累加是正确写法。
+
+**生命周期闩锁**：脚本执行结束后再被调用的 lambda（典型：`Where` 的惰性 `IEnumerable` 存进组件字段后被晚枚举）报干净错误（"invoked after script execution completed"）而非未定义行为。`UcmdBehaviour` 生命周期执行器刻意例外：组件存活期内合法。
+
+**异常冒泡**：lambda 体内异常带体内行列号上抛，可被脚本的 try-catch 按类型捕获（见 §15）；被捕获时同样产生 `EXCEPTION_CAUGHT` hint。
+
+**委托值直呼**：`var f = x => x * 2; f(21);` 成立（变量持有 lambda 令牌时直接调用，参数/返回全动态；实参里的 lambda 也会按需转换，`f(g)` 可组合）。
+
+**不支持**（定向 `LAMBDA_SYNTAX` hint 指路）：语句体 `x => { ... }`（多语句逻辑请用 foreach/for 或顶层函数）；类型化参数；语句体与回调存储之上的事件订阅模式。

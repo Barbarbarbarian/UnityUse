@@ -270,6 +270,14 @@ namespace UnityUse.ScriptExecutor
             return null;
         }
 
+        // lambda（2026-10 表达式体）：Body 是普通表达式子树——类型名/方法黑名单检查挂在
+        // 既有 Identifier/MethodCall/NewObject/Cast 节点上，递归即全覆盖；参数名无需检查
+        public object? VisitLambda(LambdaExpression expr)
+        {
+            CheckExpression(expr.Body);
+            return null;
+        }
+
         public object? VisitUnary(UnaryExpression expr)
         {
             CheckExpression(expr.Operand);

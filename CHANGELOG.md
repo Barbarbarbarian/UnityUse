@@ -12,6 +12,22 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **expression-body lambdas** (`x => x + 1`, `(a, b) => a - b`, `() => 42`, nested) — parameters are
+  dynamically typed, closures capture by sharing the scope chain (C#-observable semantics: two-way
+  writes, per-iteration foreach capture, survival past block exit), and lambdas convert to the
+  Func/Action/Predicate/Comparison delegate families (0–2 params) at the argument-marshalling
+  funnel. This unlocks predicate LINQ (`Where`/`Select`/`Any(pred)`/`OrderBy`/`First(pred)`), List
+  methods (`Find`/`Exists`/`RemoveAll`/`Sort(comparison)`), and direct invocation of stored lambdas
+  (`var f = x => x * 2; f(21);`). `OrderBy` TKey / `Select` TResult are object-backfilled (strict
+  inference first, additive fallback); exceptions thrown inside a lambda body carry body line info
+  and are catchable by script try-catch (EXCEPTION_CAUGHT fires). A lifecycle latch makes
+  post-script invocations (e.g. enumerating a stored lazy `Where` result) fail cleanly; event
+  delegates (UnityAction etc.) and custom delegate types are rejected with actionable errors.
+  Statement-body lambdas remain unsupported and get a dedicated `LAMBDA_SYNTAX` hint (replacing
+  the now-obsolete `ARROW_FUNCTION` unconditional regex). Also fixes two latent resolver bugs the
+  feature exposed: open generic instance methods (LINQ iterator's own `Select<TResult>`) were
+  blindly selected and crashed at invoke; lambda arguments could bind to non-delegate overloads
+  (`Sort(IComparer)` racing `Sort(Comparison)`).
 - third client interface besides CLI/MCP: `dsh-plugin/`, a DeepSeek Harness plugin bundle
   (TypeScript) registering `unity_use_get_logs` / `unity_use_execute_script` /
   `unity_use_list_hierarchy` host tools over the unchanged stateless wire protocol

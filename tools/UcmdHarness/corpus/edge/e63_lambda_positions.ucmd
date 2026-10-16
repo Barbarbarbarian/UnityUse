@@ -1,0 +1,11 @@
+// lambda（2026-10）——出现位置：方法实参 / var 初始化器 / 赋值 RHS / return 值 / 插值洞
+var list = new List<int>() { 1, 2, 3 };
+var big = list.Where(x => x > 1).ToList();
+var f = p => p * 2;
+f = q => q + 100;
+function int Pick() {
+    return n => n > 0;
+}
+var msg = $"count={list.Count(x => x == 2)}";
+var sorted = list.OrderByDescending(v => v).ToList();
+var two = list.Find(item => item == 2);

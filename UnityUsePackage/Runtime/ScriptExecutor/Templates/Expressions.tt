@@ -74,6 +74,9 @@
     // 22
     nodes.Add(("TypeofExpression",
         new[]{"string TypeName"}, new string[0], new int[0]));
+    // 23
+    nodes.Add(("LambdaExpression",
+        new[]{"List<string> Parameters","Expression Body"}, new string[0], new[]{0}));
 
     bool IsNullable(string name, string[] nuls) {
         foreach (var n in nuls) if (n == name) return true;
@@ -162,6 +165,8 @@ namespace UnityUse.ScriptExecutor.Ast
         public override string ToString() => $"Object({{ {string.Join(", ", Properties.Select(p => $"{p.Key}: {p.Value}"))} }})";
 <# } else if (Name == "AssignmentExpression") { #>
         public override string ToString() => $"Assign({Target} = {Value})";
+<# } else if (Name == "LambdaExpression") { #>
+        public override string ToString() => $"Lambda(({string.Join(", ", Parameters)}) => {Body})";
 <# } #>
     }
 <# } #>

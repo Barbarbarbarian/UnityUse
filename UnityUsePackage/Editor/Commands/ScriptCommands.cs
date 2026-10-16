@@ -315,6 +315,10 @@ namespace UnityUse.ScriptExecutor
                             message = err.Message
                         });
                     }
+                    // 解析失败且源含 '=>'：追加 lambda 定向提示（语句体形态是最常见肇因，
+                    // ARROW_FUNCTION 无条件正则已随合法 lambda 移除）
+                    if (script.Contains("=>"))
+                        result.llm_hints.Add(LlmHintChecker.LambdaSyntaxHint());
                     return result;
                 }
 

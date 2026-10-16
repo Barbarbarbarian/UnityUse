@@ -54,6 +54,23 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 解析失败路径的 lambda 定向提示（2026-10 lambda 批次，替代已移除的 ARROW_FUNCTION
+        /// 无条件正则）：仅当 antlrErrors 非空且源含 '=>' 时由调用方追加。最常见的失败形态是
+        /// 语句体 lambda；合法的表达式体不会走到这里
+        /// </summary>
+        public static LlmHint LambdaSyntaxHint()
+        {
+            return new LlmHint
+            {
+                code = "LAMBDA_SYNTAX",
+                message = "The script failed to parse and contains '=>' — the most common cause is a " +
+                          "statement-body lambda (x => { ... }), which is not supported.",
+                suggestion = "Use an expression-body lambda instead: x => x + 1, (a, b) => a > b. " +
+                             "Multi-statement logic belongs in a foreach/for loop or a top-level function."
+            };
+        }
+
+        /// <summary>
         /// 已知的 LLM 错误模式（正则预编译）
         /// </summary>
         private static readonly (string Code, Regex Regex, string Message, string Suggestion)[] Patterns =
@@ -85,12 +102,9 @@ namespace UnityUse.ScriptExecutor
                 "TMP_Text is an abstract base class and cannot be instantiated.",
                 "Use new GameObject().AddComponent<TextMeshProUGUI>()"
             ),
-            (
-                "ARROW_FUNCTION",
-                new Regex(@"=>", RegexOptions.Compiled),
-                "UCMD does not support lambda expressions / arrow functions (including LINQ forms like x => x > 0).",
-                "Use plain expressions or explicit loops; replace lambda-based LINQ filtering with for/foreach loops"
-            ),
+            // ARROW_FUNCTION 已移除（2026-10 lambda 批次）：表达式体 lambda 现在是合法语法，
+            // 无条件正则会对所有合法脚本误报。定向提示改为解析失败路径的 LAMBDA_SYNTAX
+            //（ScriptCommands 在 antlrErrors 非空且源含 '=>' 时追加，见 LambdaSyntaxHint）
             // TRY_CATCH 规则已移除（2026-08）：try/catch/finally/throw 现在"解析接受 + 降级执行"——
             // try 块按普通块执行，catch/finally/throw 被丢弃（解析时有 Debug.LogWarning 提示），
             // 异常照常终止脚本。不再需要提示 AI 避免写 try-catch。

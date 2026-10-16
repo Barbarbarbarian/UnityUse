@@ -243,7 +243,7 @@ pair(pipe_name: "unity_use_newprojectname")
 - 调用不存在的方法或属性
 - 类名缺少 using 或未使用完全限定名 → 用 `findType("X")` 查全名，`canResolveType("X")` 检查沙箱能否解析
 - 使用了 `Process.*` 等禁止的 API
-- 使用了不支持的语言特性（Lambda、try-catch、switch、lock 等），详见 `script_ref(section: "safety")`
+- 使用了不支持的语言特性（语句体 lambda、lock、async/await 等），详见 `script_ref(section: "safety")`
 
 ### 测试扫描/运行无结果
 

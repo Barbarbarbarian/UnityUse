@@ -33,11 +33,13 @@ namespace UnityUse.ScriptExecutor
         private static readonly Dictionary<(Type, string), FieldInfo> _fieldCache = new Dictionary<(Type, string), FieldInfo>();
         private static readonly Dictionary<(Type, string, int), MethodInfo> _methodCache = new Dictionary<(Type, string, int), MethodInfo>(); // int = param count
 
-        // 扩展方法缓存 (targetType, methodName, argsCount, usings指纹) -> MethodInfo。
+        // 扩展方法缓存 (targetType, methodName, argsCount, usings指纹, 泛型回填开关) -> MethodInfo。
         // usings 必须进键（2026-10-13 System.* 收敛暴露的既有缺陷）：解析受 using 门控，
         // 此前键不含 usings——带 using 的脚本解析成功后缓存，无 using 的脚本直接命中
-        // 缓存绕过门控（.First() 在 System.Linq 退出默认导入后仍"幽灵可用"）
-        private static readonly Dictionary<(Type, string, int, string), MethodInfo> _extensionMethodCache = new Dictionary<(Type, string, int, string), MethodInfo>();
+        // 缓存绕过门控（.First() 在 System.Linq 退出默认导入后仍"幽灵可用"）。
+        // 回填开关进键（2026-10 lambda 批次）：无显式类型实参的调用允许 object 回填兜底
+        // （OrderBy 的 TKey 等），带显式实参的不允许——两种形态同键会互相污染
+        private static readonly Dictionary<(Type, string, int, string, bool), MethodInfo> _extensionMethodCache = new Dictionary<(Type, string, int, string, bool), MethodInfo>();
 
         // using 依赖的解析结果缓存 (typeName, usings指纹) -> Type：ResolveType(name, usings)
         // 里 using 组合/后缀兜底的命中必须带 using 指纹进键（2026-10-14，同 _extensionMethodCache

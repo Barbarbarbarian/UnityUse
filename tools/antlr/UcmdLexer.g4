@@ -71,6 +71,7 @@ EQUAL_EQUAL             : '==' ;
 BANG_EQUAL              : '!=' ;
 LESS_EQUAL              : '<=' ;
 GREATER_EQUAL           : '>=' ;
+ARROW                   : '=>' ;   // lambda（2026-10）：单 token，与 '==' 不同尾字符，不与泛型 '>>' 收尾交互
 AMP_AMP                 : '&&' ;
 PIPE_PIPE               : '||' ;
 // 位运算（2026-09 枚举支持批次）：| & ^ ~，C# 优先级见 UcmdParser.g4 表达式分层

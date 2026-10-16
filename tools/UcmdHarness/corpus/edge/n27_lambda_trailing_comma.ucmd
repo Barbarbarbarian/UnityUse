@@ -1,0 +1,2 @@
+// lambda（2026-10）——残逗号参数表：lambdaParamList 不允许尾逗号
+var f = (a,) => a + 1;

@@ -45,7 +45,7 @@ public class ScriptTools : StatelessToolBase
 
 	UCMD 是 C# 子集，有以下关键差异（首次编写前建议调用 script_ref 获取速览）:
 	- 变量声明用 var，禁止 'string[] x = null;' 等不带初始化器的显式类型声明
-	- Lambda 表达式 (=>) 不支持，请用 foreach/for 循环替代 LINQ 链
+	- Lambda：表达式体已支持（x => x + 1、(a,b) => a - b，参数不写类型）——LINQ 谓词（Where/Any/Select/OrderBy）、List.Find/RemoveAll/Sort(比较器) 可用；语句体 x => {{ ... }} 与事件回调（AddListener）不支持
 	- 反射不可用（GetField/GetProperty/SetValue/BindingFlags 会被拦截并报错）——访问私有/序列化字段的正确写法：
 	    ✗ go.GetComponent<Light>().GetType().GetField(""m_Intensity"").SetValue(light, 5)
 	    ✓ PropUtils.SetProperty(light, ""m_Intensity"", 5)   // Editor，支持 Undo

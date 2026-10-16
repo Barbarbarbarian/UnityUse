@@ -35,18 +35,20 @@ namespace UnityUse.Test {
 			);
 		}
 
-		#region ARROW_FUNCTION
+		#region Lambda（2026-10 起=合法语法，ARROW_FUNCTION 无条件正则已移除）
 
 		[Test]
-		public void Hint_ArrowFunction_ExpressionLambda_Detected() {
-			// 表达式 lambda：=> x（之前漏匹配，现已补全）
-			AssertHasHint("var r = arr.Where(x => x > 3);", "ARROW_FUNCTION");
+		public void Hint_ValidExpressionLambda_NotFlagged() {
+			// 表达式体 lambda 是合法语法：Check() 无条件运行（不知解析结果），
+			// 若保留 ARROW_FUNCTION 正则会对所有合法脚本误报
+			AssertNoHint("var r = arr.Where(x => x > 3);", "ARROW_FUNCTION");
 		}
 
 		[Test]
-		public void Hint_ArrowFunction_StatementLambda_Detected() {
-			// 语句块 lambda：=> {
-			AssertHasHint("var f = (x) => { return x; };", "ARROW_FUNCTION");
+		public void Hint_StatementLambdaSource_NotFlaggedByCheck() {
+			// 语句体形态的定向提示（LAMBDA_SYNTAX）由 ScriptCommands 在解析失败分支追加，
+			// Check() 本身不再对 '=>' 做任何无条件匹配（误报防护）
+			AssertNoHint("var f = (x) => { return x; };", "ARROW_FUNCTION");
 		}
 
 		#endregion

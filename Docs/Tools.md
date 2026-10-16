@@ -1270,7 +1270,7 @@ var names = ["RedCube", "BlueCube", "YellowCube"];
 
 > **类型解析出错时**：GetComponent/AddComponent 报"无法解析类型"时，错误信息会区分原因（类型不存在 / 在命名空间中）。可在脚本中调用诊断函数排查：`findType("X")` 查全名、`canResolveType("X")` 检查能否解析。
 >
-> **LINQ 限制**：仅支持无参方法（`First`/`Count`/`Reverse`/`Contains` 等），不支持带 Lambda 的方法（`Where(x => ...)`/`Select(x => ...)`）。完整语言限制见 `script_ref(section: "safety")`。
+> **LINQ**：无参方法（`First`/`Count`/`Reverse`/`Contains` 等）与带 lambda 谓词/选择器的方法（`Where(x => ...)`/`Select`/`OrderBy`/`Find` 等，2026-10 起）均支持——需 `using System.Linq;`（Find/Exists/RemoveAll/Sort 为 List 实例方法无需 using）。完整语言定界见 `script_ref(section: "safety")`。
 
 #### 返回
 

@@ -481,7 +481,11 @@ namespace UnityUse.ScriptExecutor
         private string? ExecuteStep()
         {
             if (_frameStack.Count == 0)
+            {
+                // 步进结束 = 脚本生命周期结束：置 lambda 生命周期闩锁（同 Executor.Execute 的 finally）
+                _context.IsExecutionComplete = true;
                 return null;
+            }
 
             var frame = _frameStack.Peek();
 

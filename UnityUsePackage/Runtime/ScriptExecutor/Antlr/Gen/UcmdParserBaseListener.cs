@@ -867,6 +867,46 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitExpression([NotNull] UcmdParser.ExpressionContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by the <c>simpleLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterSimpleLambda([NotNull] UcmdParser.SimpleLambdaContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>simpleLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitSimpleLambda([NotNull] UcmdParser.SimpleLambdaContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>parenLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterParenLambda([NotNull] UcmdParser.ParenLambdaContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>parenLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitParenLambda([NotNull] UcmdParser.ParenLambdaContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.lambdaParamList"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterLambdaParamList([NotNull] UcmdParser.LambdaParamListContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.lambdaParamList"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitLambdaParamList([NotNull] UcmdParser.LambdaParamListContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.assignmentExpression"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>

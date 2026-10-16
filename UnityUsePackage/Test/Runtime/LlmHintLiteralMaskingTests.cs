@@ -38,10 +38,12 @@ namespace UnityUse.Test
 		}
 
 		[Test]
-		public void RealArrow_StillHinted()
+		public void ValidLambda_NoArrowHint()
 		{
+			// 2026-10 lambda 批次：表达式体 lambda 合法，Check() 不再对 '=>' 无条件提示
+			//（定向的 LAMBDA_SYNTAX 在解析失败路径，由 ScriptCommands 追加）
 			var codes = Codes("var f = arr.Where(x => x > 1);\nreturn 1;");
-			StringAssert.Contains("ARROW_FUNCTION", codes);
+			StringAssert.DoesNotContain("ARROW_FUNCTION", codes);
 		}
 
 		[Test]

@@ -333,9 +333,28 @@ expressionStatement : expression SEMI ;
 // ============================ Expressions ============================
 // Layered hierarchy mirroring the legacy parser (weakest binding first).
 
-expression : assignmentExpression ;
+// Lambda（2026-10，表达式体最小版）：x => expr / (a, b) => expr / () => expr。
+// 参数一律无类型标注（动态绑定）；语句体 x => { ... } 刻意不支持（'{' 不起始任何
+// 表达式，自然落回报错路径 + LAMBDA_SYNTAX hint 指路）。与括号/cast 表达式的消歧靠
+// ALL(*) 自适应预测（cast 先例：unary 层 castExpression 列于 postfix 之前）——判定点
+// 都在短前瞻内：IDENTIFIER/'(' 平衡参数表 ')' 之后必须紧跟 ARROW。
+// 注意 lambda 体用 expression（非 assignmentExpression）：嵌套 lambda
+// （x => y => y + 1）经 expression 备选分支可达；赋值 RHS 槽同理放宽（见下）。
+expression
+    : lambdaExpression
+    | assignmentExpression
+    ;
 
-assignmentExpression : conditionalExpression (EQUAL assignmentExpression)? ;
+lambdaExpression
+    : IDENTIFIER ARROW expression                                 # simpleLambda
+    | LPAREN lambdaParamList? RPAREN ARROW expression             # parenLambda
+    ;
+
+lambdaParamList : IDENTIFIER (COMMA IDENTIFIER)* ;
+
+// RHS 槽从 assignmentExpression 放宽为 expression：f = x => x + 1 合法（C# 同）。
+// 右结合不变（a = b = c 仍经 expression -> assignmentExpression 链条递归）。
+assignmentExpression : conditionalExpression (EQUAL expression)? ;
 
 conditionalExpression
     : nullCoalescingExpression (QUESTION expression COLON conditionalExpression)?

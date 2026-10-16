@@ -125,6 +125,13 @@ namespace UnityUse.ScriptExecutor
                 var dump = GenerateErrorDump();
                 return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result);
             }
+            finally
+            {
+                // 生命周期闩锁（2026-10 lambda 批次）：脚本世界随 Execute 结束——之后被晚调用的
+                // lambda 报干净错误（ScriptLambda.InvokeBody 检查），覆盖惰性 IEnumerable 被存进
+                // 组件字段后晚枚举的漏网。LifecycleExecutor 刻意不置位：组件存活期内合法
+                _context.IsExecutionComplete = true;
+            }
         }
 
         /// <summary>

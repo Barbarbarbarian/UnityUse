@@ -346,6 +346,8 @@ namespace UnityUse.ScriptExecutor
                         {
                             if (m.Name != methodName) continue;
                             if (IsParamsMethod(m) != allowParams) continue;
+                            if (IsUnclosableGeneric(m, typeArgument)) continue;
+                            if (!LambdaArgsFitMethod(m, args)) continue;
                             if (!IsMethodCompatible(m, argTypes)) continue;
                             var ps = m.GetParameters();
                             var fixedCount = allowParams ? ps.Length - 1 : ps.Length;
@@ -357,16 +359,24 @@ namespace UnityUse.ScriptExecutor
                     }
                 }
 
-                // 如果没找到，尝试按参数数量匹配（依赖 ConvertValue 的转换能力）
+                // 如果没找到，尝试按参数数量匹配（依赖 ConvertValue 的转换能力）。
+                // - lambda 实参的委托形参过滤（2026-10 lambda 批次）：Sort 的 IComparer/
+                //   Comparison 同重载族里，脚本 lambda 只可能装进委托形参——按反射序盲选会
+                //   撞上 IComparer 这种接口形参，ConvertValue 落到 ChangeType 报
+                //   "Object must implement IConvertible"
+                // - 开放泛型方法跳过：.NET LINQ 迭代器自带优化的泛型实例方法
+                //   （WhereListIterator<T>.Select<TResult> 等），无显式类型实参时无法闭合，
+                //   盲选会在 Invoke 处炸 "ContainsGenericParameters is true"——落到扩展
+                //   方法路径解析才是正确归宿（2026-10 lambda 批次首踩，预存潜在缺陷）
                 if (method == null)
                 {
                     foreach (var m in type.GetMethods(MemberBindingFlags))
                     {
-                        if (m.Name == methodName && m.GetParameters().Length == argCount)
-                        {
-                            method = m;
-                            break;
-                        }
+                        if (m.Name != methodName || m.GetParameters().Length != argCount) continue;
+                        if (IsUnclosableGeneric(m, typeArgument)) continue;
+                        if (!LambdaArgsFitMethod(m, args)) continue;
+                        method = m;
+                        break;
                     }
                 }
 
@@ -382,8 +392,9 @@ namespace UnityUse.ScriptExecutor
 
             if (method == null)
             {
-                // 尝试扩展方法
-                method = FindExtensionMethod(type, methodName, argCount, usings);
+                // 尝试扩展方法（显式类型实参在场时禁用泛型回填兜底——typeArgument 覆盖路径的领地）
+                method = FindExtensionMethod(type, methodName, argCount, usings,
+                    allowObjectBackfill: string.IsNullOrEmpty(typeArgument));
 
                 if (method == null)
                 {
@@ -701,17 +712,20 @@ namespace UnityUse.ScriptExecutor
             LinqExtensionNames.Contains(methodName);
 
         private static MethodInfo FindExtensionMethod(Type targetType, string methodName, int argCount,
-            List<string> usings)
+            List<string> usings, bool allowObjectBackfill)
         {
             if (usings == null || usings.Count == 0) return null;
 
-            // usings 指纹进缓存键（见 _extensionMethodCache 声明处注释）
-            var cacheKey = (targetType, methodName, argCount, string.Join("|", usings));
+            // usings 指纹 + 回填开关进缓存键（见 _extensionMethodCache 声明处注释）
+            var cacheKey = (targetType, methodName, argCount, string.Join("|", usings), allowObjectBackfill);
             lock (_cacheLock)
             {
                 if (_extensionMethodCache.TryGetValue(cacheKey, out var cached))
                     return cached;
             }
+
+            // 泛型回填兜底命中（严格推断全败后才返回，见循环内注释）
+            MethodInfo fallbackConstructed = null;
 
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
@@ -780,7 +794,18 @@ namespace UnityUse.ScriptExecutor
 
                             // 泛型方法：尝试从 targetType 推断泛型参数
                             var constructed = TryMakeGenericMethod(method, thisParamType, targetType);
-                            if (constructed == null) continue;
+                            if (constructed == null)
+                            {
+                                // 泛型回填兜底（2026-10 lambda 批次）：严格推断失败的候选——缺失泛型
+                                // 参数若只出现在非 this 形参的类型图里（OrderBy 的 TKey、Select 的
+                                // TResult：实参是脚本 lambda，无静态类型可推），用 object 回填再试一轮。
+                                // 仅在无严格命中时启用（fallback 延迟到循环外才返回），现有解析行为
+                                // 零变化；调用方带显式类型实参时（allowObjectBackfill=false）不回填
+                                // ——那是 typeArgument 覆盖路径的领地，宁可保持报错也不静默改语义
+                                if (allowObjectBackfill && fallbackConstructed == null)
+                                    fallbackConstructed = TryMakeGenericMethodWithObjectBackfill(method, thisParamType, targetType);
+                                continue;
+                            }
 
                             lock (_cacheLock)
                             {
@@ -797,6 +822,16 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
+            // 泛型回填兜底：无严格命中时才返回（两遍策略的第二遍）
+            if (fallbackConstructed != null)
+            {
+                lock (_cacheLock)
+                {
+                    _extensionMethodCache[cacheKey] = fallbackConstructed;
+                }
+                return fallbackConstructed;
+            }
+
             // 缓存未找到的结果（使用 null 标记避免重复扫描）
             lock (_cacheLock)
             {
@@ -804,6 +839,91 @@ namespace UnityUse.ScriptExecutor
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// 泛型回填版推断（2026-10 lambda 批次）：与 TryMakeGenericMethod 同，但缺失泛型参数用
+        /// object 回填。守卫：只回填出现在非 this 形参类型图里的泛型参数——OrderBy 的 TKey、
+        /// Select 的 TResult（用户经 lambda 实参表达意图，动态求值可比）；只活在 receiver/返回
+        /// 类型里的参数（Cast&lt;T&gt; 的 T）不回填，那是显式类型实参专属。
+        /// </summary>
+        private static MethodInfo TryMakeGenericMethodWithObjectBackfill(MethodInfo genericMethod, Type thisParamType, Type targetType)
+        {
+            var genericArgs = genericMethod.GetGenericArguments();
+            var inferred = new Type[genericArgs.Length];
+
+            if (!InferGenericArgs(thisParamType, targetType, genericArgs, inferred))
+                return null;
+
+            var parameters = genericMethod.GetParameters();
+            var anyBackfilled = false;
+            for (int i = 0; i < inferred.Length; i++)
+            {
+                if (inferred[i] != null) continue;
+
+                bool inParamGraph = false;
+                for (int p = 1; p < parameters.Length; p++)
+                {
+                    if (TypeGraphContainsGenericParam(parameters[p].ParameterType, genericArgs[i].Name))
+                    {
+                        inParamGraph = true;
+                        break;
+                    }
+                }
+                if (!inParamGraph) return null;
+
+                inferred[i] = typeof(object);
+                anyBackfilled = true;
+            }
+            if (!anyBackfilled) return null;
+
+            try
+            {
+                return genericMethod.MakeGenericMethod(inferred);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>类型图（含泛型实参、数组元素）里是否出现指定名字的泛型参数。</summary>
+        private static bool TypeGraphContainsGenericParam(Type type, string genericParamName)
+        {
+            if (type.IsGenericParameter) return type.Name == genericParamName;
+            if (type.IsGenericType)
+            {
+                foreach (var arg in type.GetGenericArguments())
+                    if (TypeGraphContainsGenericParam(arg, genericParamName))
+                        return true;
+            }
+            if (type.IsArray && type.HasElementType)
+                return TypeGraphContainsGenericParam(type.GetElementType(), genericParamName);
+            return false;
+        }
+
+        /// <summary>
+        /// 泛型方法定义且无显式类型实参可闭合——选中也只会带开放泛型参数进 Invoke
+        /// （"ContainsGenericParameters is true"）。
+        /// </summary>
+        private static bool IsUnclosableGeneric(MethodInfo m, string typeArgument) =>
+            m.IsGenericMethodDefinition && string.IsNullOrEmpty(typeArgument);
+
+        /// <summary>
+        /// 脚本 lambda 实参只能装进委托形参（ConvertValue 对 ScriptLambda 的唯一转换路径）——
+        /// 含 lambda 实参的调用在候选过滤处排除非委托形参的重载，Sort(IComparer) 不再抢在
+        /// Sort(Comparison) 前面被按反射序盲选
+        /// </summary>
+        private static bool LambdaArgsFitMethod(MethodInfo m, object[] args)
+        {
+            if (args == null) return true;
+            var ps = m.GetParameters();
+            for (int i = 0; i < ps.Length && i < args.Length; i++)
+            {
+                if (args[i] is ScriptLambda && !typeof(Delegate).IsAssignableFrom(ps[i].ParameterType))
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>
@@ -1014,6 +1134,12 @@ namespace UnityUse.ScriptExecutor
         public static object ConvertValue(object value, Type targetType)
         {
             if (value == null) return targetType.IsValueType ? Activator.CreateInstance(targetType) : null;
+
+            // 脚本 lambda → 真委托（2026-10 lambda 批次）：实例/扩展/构造/静态/indexer/属性写
+            // 的全部实参装配都汇入本漏斗，单点挂载全路径生效。委托形状白名单与闭包语义见
+            // ScriptLambda——LINQ 谓词/选择器/Sort 比较器经此变为强类型委托
+            if (typeof(Delegate).IsAssignableFrom(targetType) && value is ScriptLambda lambda)
+                return lambda.ToDelegate(targetType);
 
             // 静态成员引用（如 PrefabUnpackMode.Complete）：先解析为实际运行时值（枚举常量/const/静态字段/属性），
             // 再递归转换。这是实例方法/构造函数/属性赋值/FindBestMethod 策略3 的共同漏斗——
