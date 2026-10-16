@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityUse.ScriptExecutor;
+using UnityUse.ScriptExecutor.Antlr;
 
 namespace UcmdHarness
 {

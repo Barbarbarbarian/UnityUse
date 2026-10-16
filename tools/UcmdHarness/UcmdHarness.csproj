@@ -16,10 +16,15 @@
 
   <!-- UCMD frontend sources, compiled directly from the Unity package.
        The legacy hand-written lexer/parser was removed (2026-08); TokenType stays
-       because it is the AST's operator representation, not a legacy artifact. -->
+       because it is the AST's operator representation, not a legacy artifact.
+       Single-sourcing (2026-10-16): the ANTLR frontend too (Antlr/Gen + AstBuilder
+       + Driver) lives ONLY in the package — the harness keeps no local copies, so
+       the corpus dump exercises exactly the code the Editor/Player compiles. -->
   <ItemGroup>
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/TokenType.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Ast/**/*.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Antlr/*.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/*.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Models/ScriptResult.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/LlmHintChecker.cs" />
   </ItemGroup>

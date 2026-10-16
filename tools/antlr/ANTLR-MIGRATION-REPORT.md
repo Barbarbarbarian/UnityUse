@@ -225,7 +225,9 @@ the missing `;`, like legacy; unterminated block comments run to EOF.
 - The generated parser + `Antlr4.Runtime.Standard` are harness-side only; the
   spike already proved ANTLR 4.13 runs inside the Unity Editor. IL2CPP player
   validation is still pending (tracked in the milestone todo list).
-- Regeneration command (from repo root; any Java 11+ works — Temurin JDK 21 is
+- Regeneration command (HISTORICAL — 2026-10-16: the harness no longer keeps a
+  local `Gen/`; regenerate straight into the package with the single live
+  command at the bottom of this file. Any Java 11+ works — Temurin JDK 21 is
   installed at `C:\Program Files\Eclipse Adoptium\jdk-21.0.11.10-hotspot\bin\java.exe`,
   Unity's bundled OpenJDK 11 is a fallback):
   ```
@@ -273,18 +275,23 @@ Three pre-existing corpus cases that pinned the old restrictions moved to
   (`create_game_object.ucmd` with `@param` injection), parse-error reporting,
   and all five relaxations end-to-end.
 
-Regeneration into the Unity package:
+Regeneration — THE single live command (2026-10-16: the package is the only
+target; the harness compiles the package's `Antlr/` sources directly via its
+csproj Includes, so there are no copies to sync — a harness build validates
+the shipped code):
 
 ```
-"JAVA" -jar tools/antlr/antlr-4.13.2-complete.jar -Dlanguage=CSharp \
+java -jar tools/antlr/antlr-4.13.2-complete.jar -Dlanguage=CSharp \
   -package UnityUse.ScriptExecutor.Antlr.Gen -visitor \
   -o UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen \
   tools/antlr/UcmdLexer.g4 tools/antlr/UcmdParser.g4
 ```
 
-(then copy `AntlrAstBuilder.cs`/`AntlrDriver.cs` from `tools/UcmdHarness/` with
-namespace adjusted, and force-reimport in the Editor — junctioned package
-changes may not be picked up by a plain `AssetDatabase.Refresh`.)
+(after regenerating, or after editing `AntlrAstBuilder.cs`/`AntlrDriver.cs`
+(which live only in the package), build the harness to validate —
+`cd tools/UcmdHarness && dotnet build` — and force-reimport in the Editor;
+junctioned package changes may not be picked up by a plain
+`AssetDatabase.Refresh`.)
 
 Still pending: IL2CPP player validation (Player defaults to Legacy until then).
 

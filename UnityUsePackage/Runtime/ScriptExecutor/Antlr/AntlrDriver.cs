@@ -85,7 +85,6 @@ namespace UnityUse.ScriptExecutor.Antlr
         /// ';' 重新解析。补后 100% 干净 ⇒ 失败的唯一根因是缺分号，按补入位置生成定向
         /// "Expected ';'" 报错（取代 ANTLR 恢复级联）；否则保留原始错误——其他语法错误
         /// 完全不受影响。启发式失败安全：任何误补都会让重解析失败，自动退回原始报错。
-        /// 开发/验证在 tools/UcmdHarness/AntlrDriver.cs 副本上进行，改动需双向同步。
         /// </summary>
         private static List<AntlrParseError>? DiagnoseMissingSemicolons(string source)
         {
