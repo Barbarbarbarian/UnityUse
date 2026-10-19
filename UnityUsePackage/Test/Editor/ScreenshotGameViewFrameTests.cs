@@ -62,7 +62,7 @@ namespace UnityUse.Test.Editor
             {
                 LogAssert.Expect(LogType.Error, new Regex(@"screenshot_gameview TIMEOUT"));
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope"))
             {
             }
         }

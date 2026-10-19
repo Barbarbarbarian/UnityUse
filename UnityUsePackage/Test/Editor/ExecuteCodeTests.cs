@@ -28,7 +28,7 @@ namespace UnityUse.Test.Editor
 		private static void ExpectLog(LogType type, Regex pattern)
 		{
 			try { LogAssert.Expect(type, pattern); }
-			catch (InvalidOperationException) { /* 无 log scope（自定义 runner）——不需要日志断言 */ }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { /* 无 log scope（自定义 runner）——不需要日志断言 */ }
 		}
 
 		// 审计行格式锚点：实现为 "[UCMD] execute_code (N chars):\n<echo>"（c4bf49c 起即带括号——
@@ -308,6 +308,10 @@ namespace UnityUse.Test.Editor
 			// System.* 收敛：System.Linq 不再默认导入（BREAKING）。两道网：
 			// 1) 静态 LINQ_MISSING_USING hint；2) 方法未找到错误直接给 using 正字法
 			ExpectLog(LogType.Log, AuditLinePattern);
+			// 无 using 段是刻意失败：Script failed（逐错误一条）+ 内联失败转储都要预期，
+			// 否则真实 TestRunner 的 LogAssert 管控判未处理日志（headless 无此管控）
+			ExpectLog(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
+			ExpectLog(LogType.Log, new Regex(@"Dumped failed inline code"));
 
 			var hint = ScriptCommands.ExecuteCode(ParamsJson(
 				"var arr = new int[] { 3, 1, 2 };\nreturn arr.First();"));

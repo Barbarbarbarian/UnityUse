@@ -17,14 +17,34 @@ namespace UnityUse.Test.Editor {
 	[TestFixture]
 	public class ScriptCommandsHintTests {
 		// 本套测试的脚本都是故意写错的：a51e363 起失败会落 Debug.LogError（get_logs 可见），
-		// 不 Expect 会被 Unity 测试框架按未处理日志判失败
+		// 不 Expect 会被 Unity 测试框架按未处理日志判失败。
+		// LogScriptFailure 逐错误条目打日志：errorCount 个 Script failed 之后是文件形态的
+		// 失败转储 Log（Copied failed script）——都要按序预期
+		private static void ExpectFailureLogs(int errorCount)
+		{
+			try
+			{
+				for (int i = 0; i < errorCount; i++)
+					LogAssert.Expect(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
+				LogAssert.Expect(LogType.Log, new Regex(@"Copied failed script"));
+			}
+			catch (System.InvalidOperationException ex) when (ex.Message.Contains("No log scope"))
+			{
+				// AntlrTestRunner（反射直跑）没有 UTF 执行上下文，LogAssert.Expect 访问
+				// LogScope.Current 时抛 "No log scope is available"（LogScope 是 internal，
+				// 无法提前探测）——此时跳过注册；真实 TestRunnerApi 运行仍然生效
+			}
+		}
+
+		// 单条 Script failed（路径校验类拒绝等只有一条错误的场景——这些失败在文件
+		// 存在性检查之前，不会触发失败转储，别用带 Copied 预期的 ExpectFailureLogs）
 		private static void ExpectFailureLog()
 		{
 			try
 			{
 				LogAssert.Expect(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
 			}
-			catch (System.InvalidOperationException)
+			catch (System.InvalidOperationException ex) when (ex.Message.Contains("No log scope"))
 			{
 				// AntlrTestRunner（反射直跑）没有 UTF 执行上下文，LogAssert.Expect 访问
 				// LogScope.Current 时抛 "No log scope is available"（LogScope 是 internal，
@@ -47,11 +67,12 @@ namespace UnityUse.Test.Editor {
 		public void ParseError_StillReturnsLlmHints()
 		{
 			// 2026-10 lambda 批次：表达式体 lambda 已合法，改用语句体形态触发解析错误；
-			// 定向提示从无条件 ARROW_FUNCTION 正则改为解析失败路径的 LAMBDA_SYNTAX
+			// 定向提示从无条件 ARROW_FUNCTION 正则改为解析失败路径的 LAMBDA_SYNTAX。
+			// 语句体 fixture 产生两条解析错（'{' 与恢复后的 ';'）→ 两条 Script failed
 			var path = WriteTempScript("hint_parse_error_test.ucmd", "var f = (x) => { return x + 1; };\n");
 
 			var parameters = ParamsJson(path);
-			ExpectFailureLog();
+			ExpectFailureLogs(2);
 			var result = ScriptCommands.ExecuteScript(parameters);
 
 			Assert.IsFalse(result.success, "脚本应执行失败（语句体 lambda 是语法错误）");
@@ -126,10 +147,10 @@ namespace UnityUse.Test.Editor {
 		public void ParseError_NoPartialResultsHint()
 		{
 			// 解析错误发生在执行开始前，不产生任何场景残留——PARTIAL_RESULTS 只属于运行期失败。
-			// 2026-10 lambda 批次：表达式体 lambda 已合法，改用语句体形态触发解析错误
+			// 2026-10 lambda 批次：表达式体 lambda 已合法，改用语句体形态触发解析错误（两条解析错）
 			var path = WriteTempScript("hint_no_partial_on_parse.ucmd", "var f = (x) => { return x + 1; };\n");
 
-			ExpectFailureLog();
+			ExpectFailureLogs(2);
 			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
 
 			Assert.IsFalse(result.success, "语法错误应执行失败");

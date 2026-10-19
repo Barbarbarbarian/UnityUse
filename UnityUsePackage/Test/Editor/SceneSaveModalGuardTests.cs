@@ -28,7 +28,7 @@ namespace UnityUse.Test.Editor
 		private static void ExpectLog(LogType type, Regex pattern)
 		{
 			try { LogAssert.Expect(type, pattern); }
-			catch (InvalidOperationException) { /* 无 log scope（自定义 runner）——不需要日志断言 */ }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { /* 无 log scope（自定义 runner）——不需要日志断言 */ }
 		}
 
 		[TearDown]
@@ -130,8 +130,13 @@ namespace UnityUse.Test.Editor
 		{
 			// handler 层（ScriptCommands.ExecuteCode）：场景 dirty + 脚本失败 →
 			// PARTIAL_RESULTS suggestion 附未保存落盘指引（只在 dirty 时追加）
-			ExpectLog(LogType.Log, new Regex(@"\[UCMD\] execute_code \d+ chars:"));
+			// 审计行正则必须带括号：实现是 "execute_code (N chars):"（ExecuteCodeTests
+			// 2026-10-09 修过同款缺括号坑——无括号形态永远不匹配，Error 到达时队头
+			// 还是这条 Log 预期 → "arrived out of order. Expected Log ... next"）
+			ExpectLog(LogType.Log, new Regex(@"\[UCMD\] execute_code \(\d+ chars\)"));
 			ExpectLog(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
+			// 内联失败转储日志（ExecuteCode 失败路径的固定行为）：真实 TestRunner 需显式预期
+			ExpectLog(LogType.Log, new Regex(@"Dumped failed inline code"));
 
 			var go = new GameObject("D9T_dirty");
 			try

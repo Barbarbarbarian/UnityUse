@@ -67,8 +67,11 @@ namespace UnityUse.Test.Editor
 			var behaviour = _go.AddComponent<UcmdInlineBehaviour>();
 			behaviour.ScriptText =
 				"// @name vec_probe\n" +
+				// 覆盖值是字典（Vector3 语义）时声明位应为 vector3——:string 会撞上
+				// R3 收紧的 CoerceArgToDeclaredType（dict→string 拒绝，2026-10 整除静默
+				// 根因修复的既有行为），初始化被捕获为 Error 日志、真实 TestRunner 判负
 				"// @param speed : float = 1.0\n" +
-				"// @param dir : string = \"new Vector3(0, 1, 0)\"\n" +
+				"// @param dir : vector3 = new Vector3(0, 1, 0)\n" +
 				"void Start() { }\n";
 
 			behaviour.SetOverrideValue("speed", 2.5f);

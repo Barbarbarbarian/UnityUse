@@ -52,7 +52,7 @@ namespace UnityUse.Test.Editor
                     LogAssert.Expect(LogType.Error, new Regex(@"\[UnityUse\]\[asmdef\]"));
                 }
             }
-            catch (System.InvalidOperationException)
+            catch (System.InvalidOperationException ex) when (ex.Message.Contains("No log scope"))
             {
             }
         }

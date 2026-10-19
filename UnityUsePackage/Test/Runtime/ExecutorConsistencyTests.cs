@@ -92,7 +92,7 @@ namespace UnityUse.Test
                 UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, "w1");
                 UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, "e1");
             }
-            catch (InvalidOperationException) { /* 无 log scope（自定义 runner）——不需要日志断言 */ }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { /* 无 log scope（自定义 runner）——不需要日志断言 */ }
 
             var divergences = new List<string>();
 

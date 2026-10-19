@@ -119,7 +119,7 @@ namespace UnityUse.Test.Editor
             {
                 LogAssert.Expect(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
             }
-            catch (System.InvalidOperationException)
+            catch (System.InvalidOperationException ex) when (ex.Message.Contains("No log scope"))
             {
             }
         }
