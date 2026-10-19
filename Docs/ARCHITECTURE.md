@@ -74,7 +74,7 @@ UnityUsePackage
     │       └── ComponentPropertyPrinter (SerializedObject-based)
     │   └── Utils/
     │       ├── PendingActionQueue (异步意图队列：SessionState 镜像 + 域重载恢复矩阵)
-    │       ├── TriggerRuleManager (触发规则引擎：延时/帧号/条件 → 原子动作序列 + marker)
+    │       ├── TriggerRuleManager (触发规则引擎：延时/帧号/条件 → 原子动作序列 + marker)（实验性）
     │       │   └── TriggerConditionEvaluator / TriggerRuleActions / TriggerRuleBuiltins (条件求值缓存 / 动作词表 / UCMD builtin 钩子)
     │       ├── LogRingPersistence (日志环落盘 .unityuse/logs，重载后回灌)
     │       ├── ProfilerDriverAdapter (UnityEditorInternal.ProfilerDriver 唯一入口，版本漂移防御)
@@ -90,7 +90,7 @@ UnityUsePackage
     │   │   ├── UnityUseCmdHandler (命令注册与分发)
     │   │   └── UnityObjectConverter (JSON 序列化)
     │   ├── Communication/
-    │   │   ├── UnityUseRuntimeServer (MonoBehaviour, 入口)
+    │   │   ├── UnityUseRuntimeServer (MonoBehaviour, 入口)（Runtime Player 支持为实验性）
     │   │   ├── NamedPipeServer
     │   │   ├── TcpTransportServer
     │   │   └── UdpBeacon       (UDP 广播信标，端口 19876)
@@ -214,7 +214,7 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `fill_inputfield` | 填写输入框文本（TMP/Legacy 双类型；MCP 工具名 fill_input_field） | ✓ | ✓ |
 | `run_input_script` / `get_input_status` / `abort_input` | UIS 输入脚本：执行 / 查状态 / 中止 | ✓ | ✓ |
 | `profile_analyze` | Profiler 最差帧归因分析（只读缓冲，Editor only） | ✓ | - |
-| `debug_start/step/continue/stop/set_breakpoints/get_state` | 脚本调试器（管道直发，非 MCP 工具） | ✓ | - |
+| `debug_start/step/continue/stop/set_breakpoints/get_state` | 脚本调试器（管道直发，非 MCP 工具；实验性） | ✓ | - |
 | `workflow` | 获取工作流程指南（AI 自助；CLI 同名命令） | ✓ | - |
 | `script_ref` | 获取 UCMD 脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
 | `uis_ref` | 获取 UIS 输入脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |

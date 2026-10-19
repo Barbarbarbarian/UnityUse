@@ -335,6 +335,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [Tools](Docs/Tools.md) - Available MCP tools
 - [Script Language](Docs/ScriptLanguage.md) - pointer page; content lives per-section in Docs/Embedded/script_ref/ (single source: same files are compiled into the binaries via EmbeddedResource and served by the script_ref tool — edit sections there, never in DocsTools.cs)
 - Grammar (authoritative): `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4` — the old pointer page (Docs/ScriptGrammar.md) is archived; the .g4 files are the single source of truth
+- Experimental tier (2026-10 designation): Runtime Player support, SteppableExecutor + script debugger, UcmdBehaviour, IDE plugins, the UCMD trigger-rule engine, UIS injected backend. Policy: docs stay as-is (not expanded), non-shared bugs are queued not release-blocking, no new capabilities; regressions in the shared ExecutorBase core are always fixed. The list lives in README (实验性特性 section) — update it there, not here. Experimental fixes in CHANGELOG must be tagged "(experimental)".
 - [C# Compatibility](Docs/CSharpCompatibility.md) - Behavioral differences from C#
 - [Design Decisions](Docs/DesignDecisions.md) - Design rationale and decision log
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour

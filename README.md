@@ -66,6 +66,17 @@ NovaUnityUse 专注作为 Harness 产品与 Unity 编辑器之间的桥梁，让
 - 资产生成管线，如超越 Unity API 能力之外的三维模型、贴图生成能力
 - 由其他 Harness 产品通常集成的工具，如文件编辑工具、文件系统管理工具等
 
+### 实验性特性
+
+以下特性**可用，但属实验性**：文档不再展开、缺陷修复进排队（共享核心的回归除外）、不加新能力——实验性不等于废弃，真实工作流出现时可转正：
+
+- **Runtime Player 支持**（双平台的 Player 侧）：功能可用且经手动验证，但横向评测集中在 Editor，网络/信标/沙箱差异等面投入薄
+- **脚本单步调试**（SteppableExecutor + Script Debugger）：try-catch 原子执行等限制长期存在；DSH 插件是其唯一一等工具面
+- **UcmdBehaviour 组件**（UcmdFile/UcmdInline）：面向设计师手写脚本的旁支，与 agent 主线正交
+- **IDE 插件**（VSCode 调试适配器 + JetBrains 语法包）：单步调试的下游，受众为手写 `.ucmd` 的场景
+- **UCMD 触发规则引擎**（`Schedule`/`CancelRules`/`ListRules`）：长尾自动化特性，评测零覆盖
+- **UIS injected 后端**（`--backend=injected`）：需要 Input System 包与输入模块跟踪状态，环境敏感——dispatch 后端与 UIS 语言本体是稳定面
+
 ## 快速开始
 
 ### 前置条件
