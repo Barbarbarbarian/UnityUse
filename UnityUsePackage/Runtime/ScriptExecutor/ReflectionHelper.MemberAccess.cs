@@ -392,9 +392,10 @@ namespace UnityUse.ScriptExecutor
 
             if (method == null)
             {
-                // 尝试扩展方法（显式类型实参在场时禁用泛型回填兜底——typeArgument 覆盖路径的领地）
+                // 尝试扩展方法（显式类型实参在场时禁用 object 回填兜底——显式实参优先填槽，
+                // 见 FindExtensionMethod 的 TryMakeGenericMethodWithFill）
                 method = FindExtensionMethod(type, methodName, argCount, usings,
-                    allowObjectBackfill: string.IsNullOrEmpty(typeArgument));
+                    allowObjectBackfill: string.IsNullOrEmpty(typeArgument), typeArgument: typeArgument);
 
                 if (method == null)
                 {
@@ -712,12 +713,12 @@ namespace UnityUse.ScriptExecutor
             LinqExtensionNames.Contains(methodName);
 
         private static MethodInfo FindExtensionMethod(Type targetType, string methodName, int argCount,
-            List<string> usings, bool allowObjectBackfill)
+            List<string> usings, bool allowObjectBackfill, string typeArgument = null)
         {
             if (usings == null || usings.Count == 0) return null;
 
-            // usings 指纹 + 回填开关进缓存键（见 _extensionMethodCache 声明处注释）
-            var cacheKey = (targetType, methodName, argCount, string.Join("|", usings), allowObjectBackfill);
+            // usings 指纹 + 回填开关 + 显式类型实参进缓存键（见 _extensionMethodCache 声明处注释）
+            var cacheKey = (targetType, methodName, argCount, string.Join("|", usings), allowObjectBackfill, typeArgument ?? "");
             lock (_cacheLock)
             {
                 if (_extensionMethodCache.TryGetValue(cacheKey, out var cached))
@@ -800,10 +801,12 @@ namespace UnityUse.ScriptExecutor
                                 // 参数若只出现在非 this 形参的类型图里（OrderBy 的 TKey、Select 的
                                 // TResult：实参是脚本 lambda，无静态类型可推），用 object 回填再试一轮。
                                 // 仅在无严格命中时启用（fallback 延迟到循环外才返回），现有解析行为
-                                // 零变化；调用方带显式类型实参时（allowObjectBackfill=false）不回填
-                                // ——那是 typeArgument 覆盖路径的领地，宁可保持报错也不静默改语义
-                                if (allowObjectBackfill && fallbackConstructed == null)
-                                    fallbackConstructed = TryMakeGenericMethodWithObjectBackfill(method, thisParamType, targetType);
+                                // 零变化。显式类型实参在场时（2026-10 存储支持批次）：实参填第一个
+                                // 缺失槽（Cast<T>/OfType<T> 的 T 只活在返回类型，参数图守卫不适用
+                                //——用户意图无条件生效），其余缺失槽仍走 object 回填守卫
+                                if (fallbackConstructed == null &&
+                                    (allowObjectBackfill || !string.IsNullOrEmpty(typeArgument)))
+                                    fallbackConstructed = TryMakeGenericMethodWithFill(method, thisParamType, targetType, typeArgument, usings);
                                 continue;
                             }
 
@@ -842,21 +845,49 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 泛型回填版推断（2026-10 lambda 批次）：与 TryMakeGenericMethod 同，但缺失泛型参数用
-        /// object 回填。守卫：只回填出现在非 this 形参类型图里的泛型参数——OrderBy 的 TKey、
-        /// Select 的 TResult（用户经 lambda 实参表达意图，动态求值可比）；只活在 receiver/返回
-        /// 类型里的参数（Cast&lt;T&gt; 的 T）不回填，那是显式类型实参专属。
+        /// 泛型回填版推断（2026-10 lambda 批次）：与 TryMakeGenericMethod 同，但缺失泛型参数被补齐。
+        /// 两个补齐源：(1) 显式类型实参（<typeparam name="T"/> 调用形态）填第一个缺失槽——无条件，
+        /// 用户意图（Cast&lt;T&gt;/OfType&lt;T&gt; 的 T 只活在返回类型里，参数图守卫不适用）；
+        /// (2) 其余缺失槽用 object 回填，守卫：只回填出现在非 this 形参类型图里的泛型参数
+        /// （OrderBy 的 TKey、Select 的 TResult——用户经 lambda 实参表达意图，动态求值可比）；
+        /// 只活在 receiver/返回类型里的参数不回填。
         /// </summary>
-        private static MethodInfo TryMakeGenericMethodWithObjectBackfill(MethodInfo genericMethod, Type thisParamType, Type targetType)
+        private static MethodInfo TryMakeGenericMethodWithFill(MethodInfo genericMethod, Type thisParamType,
+            Type targetType, string typeArgument, List<string> usings)
         {
             var genericArgs = genericMethod.GetGenericArguments();
             var inferred = new Type[genericArgs.Length];
 
-            if (!InferGenericArgs(thisParamType, targetType, genericArgs, inferred))
+            // 推断失败仅在不带显式实参时致命——Cast<T>/OfType<T> 的 this 参数是非泛型
+            // IEnumerable，InferGenericArgs 无从结构匹配，显式实参路径要继续走。
+            // 但放宽后必须复核 this 形参兼容性（2026-10 存储支持批次的教训）：System.Linq 里
+            // ParallelEnumerable.Cast 与 Enumerable.Cast 同名且同参元数，前者 receiver 是
+            // ParallelQuery——不复核会让它先于 Enumerable.Cast 命中，
+            // ConvertValue(Int32[]→ParallelQuery) 炸 "Object must implement IConvertible"
+            if (!string.IsNullOrEmpty(typeArgument) && !thisParamType.IsAssignableFrom(targetType))
+                return null;
+
+            if (!InferGenericArgs(thisParamType, targetType, genericArgs, inferred) &&
+                string.IsNullOrEmpty(typeArgument))
                 return null;
 
             var parameters = genericMethod.GetParameters();
-            var anyBackfilled = false;
+            var anyFilled = false;
+
+            // 显式类型实参：填第一个缺失槽（解析失败 = 整体放弃，让上层走 method-not-found 报错）
+            if (!string.IsNullOrEmpty(typeArgument))
+            {
+                var explicitType = ResolveType(typeArgument, usings);
+                if (explicitType == null) return null;
+                for (int i = 0; i < inferred.Length; i++)
+                {
+                    if (inferred[i] != null) continue;
+                    inferred[i] = explicitType;
+                    anyFilled = true;
+                    break;
+                }
+            }
+
             for (int i = 0; i < inferred.Length; i++)
             {
                 if (inferred[i] != null) continue;
@@ -873,9 +904,9 @@ namespace UnityUse.ScriptExecutor
                 if (!inParamGraph) return null;
 
                 inferred[i] = typeof(object);
-                anyBackfilled = true;
+                anyFilled = true;
             }
-            if (!anyBackfilled) return null;
+            if (!anyFilled) return null;
 
             try
             {

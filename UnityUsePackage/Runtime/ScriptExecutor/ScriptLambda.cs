@@ -81,9 +81,10 @@ namespace UnityUse.ScriptExecutor
                 throw new ScriptRuntimeException(_node.Line, _node.Column,
                     $"Cannot convert script lambda to delegate type '{delegateType.Name}' — only the " +
                     "Func/Action/Predicate/Comparison families (up to 2 parameters) are supported. " +
-                    "Unity event delegates (UnityAction etc.) are deliberately outside the whitelist: " +
-                    "lambdas are for immediate use (LINQ predicates, Find/Sort comparisons), not for " +
-                    "storing callbacks beyond the script's lifetime.");
+                    "Lambdas may be stored in typed script variables (System.Func<string,bool> f = s => ...) " +
+                    "and invoked later within the script, but Unity event delegates (UnityAction etc.) and " +
+                    "other custom delegate types are outside the whitelist: lambdas must not escape the " +
+                    "script's lifetime (no event subscriptions, no storing into component fields).");
 
             var invokeParams = delegateType.GetMethod("Invoke")!.GetParameters();
             if (invokeParams.Length != _node.Parameters.Count)

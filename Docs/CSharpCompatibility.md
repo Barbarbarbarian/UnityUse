@@ -747,7 +747,7 @@ UCMD 支持表达式体 lambda：`x => x > 3`、`(a, b) => a - b`、`() => 42`�
 
 **参数动态绑定**（与 C# 的核心差异）：参数不写类型（`(GameObject x) =>` 是语法错误），体内按值的运行时类型解析成员——与 UCMD 其余部分的动态求值一致。
 
-**委托形状白名单**：lambda 只转换为 `System.Func`（0-2 参）、`System.Action`（0-2 参）、`Predicate<T>`、`Comparison<T>`。其余委托类型（含 `UnityAction` 等事件委托、`Converter`、`TimerCallback`…）一律清晰报错——这是"lambda 不做回调存储/事件订阅"边界的执行机制：lambda 为即时使用而生（LINQ 谓词、Find/Sort 比较、委托直呼），不承诺存进组件字段后跨脚本生命周期可用。
+**委托形状白名单**：lambda 只转换为 `System.Func`（0-2 参）、`System.Action`（0-2 参）、`Predicate<T>`、`Comparison<T>`。其余委托类型（含 `UnityAction` 等事件委托、`Converter`、`TimerCallback`…）一律清晰报错——这是"lambda 不做事件订阅/不逃逸脚本生命周期"边界的执行机制：存进**脚本内**的类型化变量合法（见下），存进组件字段后跨脚本使用不承诺。
 
 **闭包语义**（观察行为对齐 C#）：捕获变量而非值——lambda 内外双向写可见；同作用域多个 lambda 共享同一变量；块退出后闭包仍可读写；foreach 每次迭代独立捕获（C# 5+ 语义）。与 C# 的两处可观察差异：① 整条作用域链被捕获而非仅被引用变量（GC 寿命差异，脚本不可见）；② 同块中 lambda 创建**之后**声明的变量，晚调用时对 lambda 可见（C# 编译期即拒绝前向引用——UCMD 宽松一档，方向无害）。
 
@@ -757,6 +757,6 @@ UCMD 支持表达式体 lambda：`x => x > 3`、`(a, b) => a - b`、`() => 42`�
 
 **异常冒泡**：lambda 体内异常带体内行列号上抛，可被脚本的 try-catch 按类型捕获（见 §15）；被捕获时同样产生 `EXCEPTION_CAUGHT` hint。
 
-**委托值直呼**：`var f = x => x * 2; f(21);` 成立（变量持有 lambda 令牌时直接调用，参数/返回全动态；实参里的 lambda 也会按需转换，`f(g)` 可组合）。
+**委托值直呼与类型化存储**：`var f = x => x * 2; f(21);` 成立（变量持有 lambda 令牌时直接调用，参数/返回全动态；实参里的 lambda 也会按需转换，`f(g)` 可组合）。类型化存储同样可用：`System.Func<string,bool> isB = s => s.StartsWith("B");` 在声明/赋值位即转真委托（显式 cast 形态 `(System.Func<string,bool>)(s => ...)` 同效，lambda 需自带括号）；存进类型化集合后按下标调用也成立——`var cap = new List<System.Func<int,int>>() { x => x + 1 }; cap[0](3)`。数组/序列的 `Cast<T>()`/`OfType<T>()` 需要显式类型实参（`arr.Cast<GameObject>()`）——泛型参数只活在返回类型里，无可推断。
 
-**不支持**（定向 `LAMBDA_SYNTAX` hint 指路）：语句体 `x => { ... }`（多语句逻辑请用 foreach/for 或顶层函数）；类型化参数；语句体与回调存储之上的事件订阅模式。
+**不支持**（定向 `LAMBDA_SYNTAX` hint 指路）：语句体 `x => { ... }`（多语句逻辑请用 foreach/for 或顶层函数）；类型化参数；事件订阅模式。

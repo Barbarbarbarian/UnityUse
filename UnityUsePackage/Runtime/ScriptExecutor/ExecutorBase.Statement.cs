@@ -61,7 +61,13 @@ namespace UnityUse.ScriptExecutor
 
                 // 声明位类型校验（2026-10 静默审计）：与后续赋值同一 IsTypeCompatible——
                 // 此前声明静默收下不兼容值（int x = 1.5f 持 float、Transform t = 5 晚爆在
-                // 别处的 "Member not found on Int32"），而后续 x = x; 反而报错，行为撕裂
+                // 别处的 "Member not found on Int32"），而后续 x = x; 反而报错，行为撕裂。
+                // lambda 例外（2026-10 存储支持）：声明为委托类型时在声明位即转真委托
+                //——System.Func<string,bool> f = s => s.StartsWith("B") 直接可用，后续
+                // f("x") 走既有委托直呼；白名单外的委托类型仍由 ToDelegate 清晰报错
+                if (value is ScriptLambda declLambda && typeof(Delegate).IsAssignableFrom(type))
+                    value = declLambda.ToDelegate(type);
+
                 if (value != null && !IsTypeCompatible(value, type))
                 {
                     throw new ScriptRuntimeException(stmt.Line, stmt.Column,

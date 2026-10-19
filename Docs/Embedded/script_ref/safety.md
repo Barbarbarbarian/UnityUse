@@ -98,7 +98,7 @@ var y = 1;
 | 特性 | 状态 | 说明与替代方案 |
 |------------|---------|---------|
 | **try-catch / throw** | **已支持（2026-10 真语义）** | `catch` 按子句顺序匹配（无参全匹配；类型按 as-is 或被包裹异常的 InnerException 链命中——`catch (InvalidOperationException)` 能捕到反射调用抛出的内层异常）、`catch (T ex)` 绑定异常实例、`finally` 在正常/出错/穿透路径均执行；`throw expr;` 要求 Exception 实例、裸 `throw;` 在 catch 内重抛。每个被捕获的异常会写一条 `exception caught` 日志（get_logs 可见）并附 EXCEPTION_CAUGHT hint——静默吞错可观测 |
-| **Lambda 表达式（`=>`）** | **表达式体已支持（2026-10）** | `x => x + 1`、`(a, b) => a - b`、`() => 42`：参数动态绑定（不写类型），闭包观察行为同 C#（双向写可见、foreach 每次迭代独立捕获）。委托白名单：Func/Action/Predicate/Comparison（0-2 参）——事件委托（UnityAction 等）与自定义委托类型清晰报错；脚本结束后晚调用报干净错误（不做回调存储）。`Select`/`OrderBy` 结果经 object 回填。语句体 `x => { ... }` 仍不支持（LAMBDA_SYNTAX 提示指路） |
+| **Lambda 表达式（`=>`）** | **表达式体已支持（2026-10）** | `x => x + 1`、`(a, b) => a - b`、`() => 42`：参数动态绑定（不写类型），闭包观察行为同 C#（双向写可见、foreach 每次迭代独立捕获）。委托白名单：Func/Action/Predicate/Comparison（0-2 参）——事件委托（UnityAction 等）与自定义委托类型清晰报错；可存进脚本内类型化变量（`System.Func<string,bool> f = ...`）与集合（`cap[0](3)`）后调用，脚本结束后晚调用报干净错误（不逃逸脚本生命周期）。`Select`/`OrderBy` 结果经 object 回填；`Cast<T>()` 需显式类型实参。语句体 `x => { ... }` 仍不支持（LAMBDA_SYNTAX 提示指路） |
 | **LINQ 带 Lambda 方法** | **已支持（2026-10）** | `using System.Linq;` 后 `Where`/`Select`/`Any(谓词)`/`OrderBy`/`Find`/`Exists`/`RemoveAll`/`Sort(比较器)` 全可用。边界：`Select` 结果元素为 object（强类型聚合如 `Sum()` 先物化再转换） |
 | **async / await** | `await` 被当变量名 | UCMD 同步执行，无需异步；用协程或回调 |
 | **switch 语句** | **已支持（2026-10）** | 经典语句形态：case 按节顺序求值对比（非常量 case 可用）、default 兜底、节尾隐式 break（无 fallthrough）、break 只退 switch、每节独立作用域。`goto case` 与 switch 表达式（C# 8）不在范围 |

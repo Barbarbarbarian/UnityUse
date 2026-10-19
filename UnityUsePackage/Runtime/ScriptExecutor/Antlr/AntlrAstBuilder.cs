@@ -1005,9 +1005,13 @@ namespace UnityUse.ScriptExecutor.Antlr
                 }
                 case UcmdParser.DirectCallOpContext call:
                 {
+                    // 标识符目标：名字进 MethodName、Target 置空（f(21) 的裸调用形态）。
+                    // 非标识符目标（cap[0](3)、(f)(21)、expr(...)）：Target 必须保留——
+                    // 此前无条件置空且 MethodName 落空串，目标被整个丢弃，调用沦为
+                    // "Cannot find global method ''"。执行器按空方法名 + 委托目标直呼
                     var node = new MethodCallExpression
                     {
-                        Target = null!,
+                        Target = expr is IdentifierExpression ? null! : expr,
                         MethodName = (expr as IdentifierExpression)?.Name ?? string.Empty
                     };
                     CopyPos(node, expr);

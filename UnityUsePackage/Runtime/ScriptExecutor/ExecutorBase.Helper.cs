@@ -27,8 +27,14 @@ namespace UnityUse.ScriptExecutor
                     // 变量赋值 - 变量必须已声明
                     if (_context.ContainsVariable(ident.Name))
                     {
-                        // 显式类型声明：检查类型兼容性
+                        // 显式类型声明：检查类型兼容性。
+                        // lambda 例外（2026-10 存储支持）：委托类型的已声明变量接收脚本
+                        // lambda 时转换后落槽（与声明位同款，ToDelegate 守白名单）
                         var declaredType = _context.GetVariableDeclaredType(ident.Name);
+                        if (declaredType != null && value is ScriptLambda assignLambda &&
+                            typeof(Delegate).IsAssignableFrom(declaredType))
+                            value = assignLambda.ToDelegate(declaredType);
+
                         if (declaredType != null && !IsTypeCompatible(value, declaredType))
                         {
                             var valueType = value?.GetType().Name ?? "null";

@@ -12,6 +12,16 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **typed lambda storage & stored-lambda invocation** — `System.Func<string,bool> isB = s => s.StartsWith("B");`
+  converts at the declaration, assignment, and explicit-cast positions (`(System.Func<string,bool>)(s => ...)`,
+  lambda self-parenthesized) and the stored delegate is invocable later; typed collections work too
+  (`var cap = new List<System.Func<int,int>>() { x => x + 1 }; cap[0](3)` — non-identifier direct calls
+  previously DROPPED their target in the AST builder). Arrays/sequences support `Cast<T>()`/`OfType<T>()`
+  with explicit type arguments; the extension-method fallback closes the first uninferred generic arg from
+  the explicit type and re-checks receiver compatibility (same-name PLINQ extensions like
+  `ParallelEnumerable.Cast` otherwise win the race and explode in argument conversion). The whitelist
+  rejection message now states the real boundary honestly (typed storage in script variables is fine; what
+  is banned is escaping the script's lifetime via events/component fields).
 - **expression-body lambdas** (`x => x + 1`, `(a, b) => a - b`, `() => 42`, nested) — parameters are
   dynamically typed, closures capture by sharing the scope chain (C#-observable semantics: two-way
   writes, per-iteration foreach capture, survival past block exit), and lambdas convert to the

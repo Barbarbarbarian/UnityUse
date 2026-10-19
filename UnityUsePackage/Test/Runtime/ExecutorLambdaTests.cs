@@ -229,6 +229,55 @@ return evens.Count() + marker;");
 			Assert.AreEqual(7, result);
 		}
 
+		#region 类型化存储与委托集合（2026-10 存储支持批次）
+
+		[Test]
+		public void TypedDeclaration_StoresConvertedDelegate()
+		{
+			// System.Func<string,bool> f = s => ... —— 声明位即转真委托，后续直呼可用
+			var result = _testHelper.ExecuteScript(@"
+System.Func<string, bool> isB = s => s.StartsWith(""B"");
+return isB(""Beta"") && !isB(""alpha"");");
+			Assert.AreEqual(true, result);
+		}
+
+		[Test]
+		public void TypedAssignment_AndCastForm_StoreDelegate()
+		{
+			// 赋值位转换 + 显式 cast 形态（声明/赋值报错文案建议的修法必须真的可用）
+			var result = _testHelper.ExecuteScript(@"
+System.Func<int, int> f = x => x + 1;
+f = x => x * 2;
+var g = (System.Func<int, int>)(x => x + 10);
+return f(21) + g(1);");
+			Assert.AreEqual(53, result);
+		}
+
+		[Test]
+		public void DelegateCollection_IndexedInvocation()
+		{
+			// cap[0](3)：DirectCallOp 对非标识符目标给空方法名——委托目标直呼分支接手；
+			// List<Func<int,int>> 初始化器的 Add 经 ConvertValue 把 lambda 转成真委托
+			var result = _testHelper.ExecuteScript(@"
+var cap = new List<System.Func<int, int>>() { x => x + 1, x => x * 10 };
+return cap[0](3) + cap[1](3);");
+			Assert.AreEqual(34, result);
+		}
+
+		[Test]
+		public void Array_Cast_WithExplicitTypeArgument()
+		{
+			// arr.Cast<GameObject>()：泛型参数只活在返回类型——显式类型实参填槽兜底
+			var result = _testHelper.ExecuteScript(@"
+using System.Linq;
+var arr = new UnityEngine.GameObject[] { new UnityEngine.GameObject(), new UnityEngine.GameObject() };
+var typed = arr.Cast<UnityEngine.GameObject>().ToList();
+return typed.Count;");
+			Assert.AreEqual(2, result);
+		}
+
+		#endregion
+
 		#endregion
 
 		#region 委托值直呼与形状边界

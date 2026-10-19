@@ -273,6 +273,12 @@ namespace UnityUse.ScriptExecutor
                     $"Cannot cast null to value type '{castExpr.TypeName}'");
             }
 
+            // lambda → 委托类型的 cast（2026-10 存储支持）：声明/赋值报错文案建议的显式
+            // cast 形态必须真的可用——(System.Func<string,bool>)(s => ...) 在此转换；
+            // 白名单外类型仍由 ToDelegate 清晰报错（与隐式路径一致）
+            if (value is ScriptLambda castLambda && typeof(Delegate).IsAssignableFrom(targetType))
+                return castLambda.ToDelegate(targetType);
+
             var sourceType = value.GetType();
 
             // 尝试直接转换（类型兼容）
@@ -1451,6 +1457,30 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
+        /// <summary>
+        /// 真委托直呼的公共路径（2026-10 lambda 存储支持）：实参经 ConvertValue 装配
+        /// （脚本 lambda 实参在此再转真委托，f(g) 可组合）；DynamicInvoke 的反射包装解包后
+        /// 原样抛——保留真实异常类型，脚本的 try-catch 按类型匹配与顶层 SRE 归位都不受影响。
+        /// </summary>
+        private object InvokeDelegateValue(Delegate dlg, object[] args)
+        {
+            var dlgParams = dlg.Method.GetParameters();
+            var dlgArgs = new object[args.Length];
+            for (int i = 0; i < args.Length; i++)
+                dlgArgs[i] = i < dlgParams.Length
+                    ? ReflectionHelper.ConvertValue(args[i], dlgParams[i].ParameterType)
+                    : args[i];
+            try
+            {
+                return dlg.DynamicInvoke(dlgArgs)!;
+            }
+            catch (System.Reflection.TargetInvocationException tie) when (tie.InnerException != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(tie.InnerException).Throw();
+                throw;
+            }
+        }
+
         private object EvaluateMethodCall(MethodCallExpression methodCall)
         {
             object[] args = new object[methodCall.Arguments.Count];
@@ -1490,25 +1520,7 @@ namespace UnityUse.ScriptExecutor
                         return scriptLambda.InvokeDynamic(args);
 
                     if (varValue is Delegate dlg)
-                    {
-                        var dlgParams = dlg.Method.GetParameters();
-                        var dlgArgs = new object[args.Length];
-                        for (int i = 0; i < args.Length; i++)
-                            dlgArgs[i] = i < dlgParams.Length
-                                ? ReflectionHelper.ConvertValue(args[i], dlgParams[i].ParameterType)
-                                : args[i];
-                        try
-                        {
-                            return dlg.DynamicInvoke(dlgArgs);
-                        }
-                        catch (System.Reflection.TargetInvocationException tie) when (tie.InnerException != null)
-                        {
-                            // 解包 DynamicInvoke 的反射包装再原样抛——保留真实异常类型，
-                            // 脚本的 try-catch 按类型匹配与顶层 SRE 归位都不受影响
-                            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(tie.InnerException).Throw();
-                            throw;
-                        }
-                    }
+                        return InvokeDelegateValue(dlg, args);
                 }
 
                 // 回退到 UnityEngine.Object 的静态方法（FindObjectOfType、Instantiate、Destroy 等）
@@ -1545,6 +1557,17 @@ namespace UnityUse.ScriptExecutor
             {
                 return BuiltinFunctions.InvokeStaticMethod(_context, staticRef.Type, methodCall.MethodName, args,
                     methodCall.TypeArgument, _context.Usings);
+            }
+
+            // 委托目标直呼（2026-10 lambda 存储支持）：cap[0](3) / (f)(21)——DirectCallOp
+            // 对非标识符目标给出空方法名，下面的实例分发无法路由。仅空方法名（真正的
+            // memberCall 有具体方法名，照常走实例/组件分发）
+            if (string.IsNullOrEmpty(methodCall.MethodName))
+            {
+                if (target is ScriptLambda targetLambda)
+                    return targetLambda.InvokeDynamic(args);
+                if (target is Delegate targetDelegate)
+                    return InvokeDelegateValue(targetDelegate, args);
             }
 
             // 反射调用守卫（2026-09 能力分面）：读侧（Get*/GetValue/元数据）已放行，
