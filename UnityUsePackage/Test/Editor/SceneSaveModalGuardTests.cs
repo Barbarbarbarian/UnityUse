@@ -54,12 +54,14 @@ namespace UnityUse.Test.Editor
 				"for (var i = 0; i < UnityEngine.SceneManagement.SceneManager.sceneCount; i++) {\n" +
 				"    var s = UnityEngine.SceneManagement.SceneManager.GetSceneAt(i);\n" +
 				"    if (s.path == \"\") { return true; }\n}\nreturn false;");
-			if ((bool)hostUntitled) return false;
+			// is 模式替代裸强转（CS8605，2026-10-19）：ExecuteScript 契约上返回 object?
+			// （无 return 脚本可为 null）——失败路径 TestHelper 直接抛异常，这里只防形态意外
+			if (hostUntitled is true) return false;
 
 			var result = _testHelper.ExecuteScript(
 				"return UnityEditor.EditorSceneManager.NewScene(UnityEditor.NewSceneSetup.EmptyScene, UnityEditor.NewSceneMode.Additive);");
 			Assert.IsInstanceOf<UnityEngine.SceneManagement.Scene>(result, "脚本应返回 Scene 结构");
-			Assert.IsTrue(((UnityEngine.SceneManagement.Scene)result).isLoaded);
+			Assert.IsTrue(result is UnityEngine.SceneManagement.Scene sc && sc.isLoaded);
 			_additiveOpen = true;
 			return true;   // 归我们所有
 		}

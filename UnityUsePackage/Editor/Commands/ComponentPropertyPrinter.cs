@@ -40,6 +40,7 @@ namespace UnityUse.Editor.Commands
         /// 组件级注记（不属于任何字段的诊断信息）。RectTransform 的 layout_source；
         /// 其余组件 null。调用方写入 ComponentDetail.note（--json 直读；文本模式由 CLI 渲染）。
         /// </summary>
+#nullable enable
         public static string? GetComponentNote(Component component)
         {
             return component switch
@@ -48,6 +49,7 @@ namespace UnityUse.Editor.Commands
                 _ => null,
             };
         }
+#nullable restore
 
         #region 结构化属性条目（--json 契约：key/value/display）
 
@@ -195,7 +197,9 @@ namespace UnityUse.Editor.Commands
                     if (property.isArray)
                     {
                         var size = property.arraySize;
-                        var list = new List<object>(Math.Min(size, MaxArrayValueElements));
+                        // List<object?>：元素级 null 是文档化语义（GetSerializedPropertyRawValue
+                        // 对无法忠实表达的类型返回 null，display 侧有完整信息）——CS8604，2026-10-19
+                        var list = new List<object?>(Math.Min(size, MaxArrayValueElements));
                         var read = System.Math.Min(size, MaxArrayValueElements);
                         for (var i = 0; i < read; i++)
                             list.Add(GetSerializedPropertyRawValue(property.GetArrayElementAtIndex(i), depth + 1));

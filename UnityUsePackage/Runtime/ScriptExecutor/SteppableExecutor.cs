@@ -225,10 +225,9 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
-        /// <summary>
-        /// 执行上下文（用于获取变量）
-        /// </summary>
-        public ExecutionContext Context => _context;
+        // Context 属性已收编到 ExecutorBase（2026-10-19，CS0108）：原先这里是
+        // public ExecutionContext Context => _context; 隐藏基类的 internal 同名属性，
+        // 两份定义恒等返回同一 _context——保留一份 public 版本即可。
 
         /// <summary>
         /// Initialize 失败的具体原因(解析错误列表/安全违规信息);成功时为 null。

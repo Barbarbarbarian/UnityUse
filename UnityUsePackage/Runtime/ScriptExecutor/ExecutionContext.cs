@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using UnityUse.ScriptExecutor.Models;
@@ -239,7 +240,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 在当前作用域声明变量
         /// </summary>
-        public void DeclareVariable(string name, object value)
+        public void DeclareVariable(string name, object? value)
         {
             CurrentScope.Variables[name] = value;
         }
@@ -247,7 +248,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 在当前作用域声明变量（带显式类型）
         /// </summary>
-        public void DeclareVariable(string name, object value, Type declaredType)
+        public void DeclareVariable(string name, object? value, Type declaredType)
         {
             CurrentScope.Variables[name] = value;
             CurrentScope.VariableTypes[name] = declaredType;
@@ -256,7 +257,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 获取变量的声明类型（从当前作用域向上查找），未找到返回 null
         /// </summary>
-        public Type GetVariableDeclaredType(string name)
+        public Type? GetVariableDeclaredType(string name)
         {
             foreach (var scope in ScopeStack)
             {
@@ -285,7 +286,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 获取变量值（从当前作用域向上查找）
         /// </summary>
-        public bool TryGetVariable(string name, out object value)
+        public bool TryGetVariable(string name, out object? value)
         {
             foreach (var scope in ScopeStack)
             {
@@ -313,7 +314,7 @@ namespace UnityUse.ScriptExecutor
         /// 获取所有变量（用于兼容旧代码）
         /// </summary>
         [Obsolete("Use TryGetVariable instead")]
-        public Dictionary<string, object> Variables => CurrentScope.Variables;
+        public Dictionary<string, object?> Variables => CurrentScope.Variables;
 
         /// <summary>
         /// 是否已超时
@@ -366,7 +367,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 上下文物体路径（可选）
         /// </summary>
-        public string ContextObjectPath { get; set; }
+        public string? ContextObjectPath { get; set; }
 
         /// <summary>
         /// 当前执行的脚本行号（用于错误报告）
@@ -381,12 +382,12 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 源代码按行拆分的数组（用于代码上下文显示）
         /// </summary>
-        public string[] SourceLines { get; set; }
+        public string[]? SourceLines { get; set; }
 
         /// <summary>
         /// 获取指定行号的代码上下文（前后各 2 行）
         /// </summary>
-        public string GetCodeContext(int line)
+        public string? GetCodeContext(int line)
         {
             var lines = SourceLines;
             if (lines == null || lines.Length == 0 || line <= 0 || line > lines.Length)

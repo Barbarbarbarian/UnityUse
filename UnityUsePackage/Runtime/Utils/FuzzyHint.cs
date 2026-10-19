@@ -62,9 +62,12 @@ namespace UnityUse.Runtime.Utils
 		/// 三层匹配——精确（scenePath→scene_path）→ Levenshtein ≤2 → 包含（path ⊂ scene_path）。
 		/// 命中返回 " — did you mean 'X'?" 形态的后缀；无命中/解析失败返回 null（保留原报错）。
 		/// 优先序 scene_path &gt; instance_id &gt; asset_path（场景物体是 agent 最常见意图）。
+		/// json 接受 null（调用方的 parametersJson 就是可空的——JObject.Parse(null) 抛
+		/// ArgumentNullException 被下方 catch 收编为"无提示"，与空串行为一致）。
 		/// </summary>
-		public static string? LocatorKeyHint(string json)
+		public static string? LocatorKeyHint(string? json)
 		{
+			if (string.IsNullOrEmpty(json)) return null;
 			try
 			{
 				var obj = Newtonsoft.Json.Linq.JObject.Parse(json);

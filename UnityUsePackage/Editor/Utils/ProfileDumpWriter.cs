@@ -34,8 +34,10 @@ namespace UnityUse.Editor.Utils
             error = null;
             var projectRoot = ProjectRoot();
 
-            if (string.IsNullOrWhiteSpace(input) ||
-                string.Equals(input?.Trim(), AutoKeyword, StringComparison.OrdinalIgnoreCase))
+            // 显式 input == null 前置（而非 input?.Trim()）：让流分析确认走到下方
+            // input.Trim() 时非空——行为与原 null 条件调用一致（CS8602，2026-10-19）
+            if (input == null || string.IsNullOrWhiteSpace(input) ||
+                string.Equals(input.Trim(), AutoKeyword, StringComparison.OrdinalIgnoreCase))
             {
                 absPath = Path.Combine(projectRoot, "Logs",
                     $"profile_analyze_{DateTime.Now:yyyyMMdd_HHmmss}.txt");

@@ -170,7 +170,6 @@ namespace UnityUse.Test.Editor
             // 每个 asmdef 独占子目录：同目录多个 asmdef 会让 Unity 自身打
             // [Error] "Folder ... contains multiple asmdef files"（未登记的 LogError
             // 在真实 TestRunner 下判失败——2026-10-09 run_tests 8 败之一）
-            const string relDir = "Assets/UnityUseAsmdefProbe";
             var absDir = Path.Combine(Application.dataPath, "UnityUseAsmdefProbe");
 
             EditorApplication.LockReloadAssemblies();

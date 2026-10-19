@@ -1,4 +1,5 @@
-﻿using System;
+﻿#nullable enable
+using System;
 using System.Collections.Generic;
 using UnityUse.ScriptExecutor.Ast;
 using UnityUse.ScriptExecutor.Models;
@@ -39,7 +40,7 @@ namespace UnityUse.ScriptExecutor
                     $"Variable '{stmt.Name}' is already declared in an outer scope and cannot be redeclared.");
             }
 
-            object value = null;
+            object? value = null;
             if (stmt.Initializer != null)
             {
                 value = EvaluateExpression(stmt.Initializer);
@@ -590,9 +591,9 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 执行 return 语句
         /// </summary>
-        protected object ExecuteReturnStatement(ReturnStatement stmt)
+        protected object? ExecuteReturnStatement(ReturnStatement stmt)
         {
-            object returnValue = null;
+            object? returnValue = null;
             if (stmt.Value != null)
             {
                 returnValue = EvaluateExpression(stmt.Value);
@@ -605,7 +606,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 调用用户定义函数
         /// </summary>
-        protected object CallUserFunction(FunctionDeclaration func, object[] args, int line, int column, Action<Statement> executeStatement)
+        protected object? CallUserFunction(FunctionDeclaration func, object[] args, int line, int column, Action<Statement> executeStatement)
         {
             // 检查调用深度：超限抛出前不得占深度槽——下方 finally 覆盖不到这里的 ++，
             // 泄漏会累积到"任何调用都超限"（组件约 MaxCallDepth 次失败后永久失效）

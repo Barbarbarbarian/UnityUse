@@ -8,9 +8,9 @@ using System.Collections.Generic;
 /// <summary>string 键自定义索引器（既非 IList 也非 IDictionary）。</summary>
 public class UcmdIndexedBag
 {
-	private readonly Dictionary<string, object> _values = new Dictionary<string, object>();
+	private readonly Dictionary<string, object?> _values = new Dictionary<string, object?>();
 
-	public object this[string key]
+	public object? this[string key]
 	{
 		get => _values.TryGetValue(key, out var v) ? v : null;
 		set => _values[key] = value;
@@ -22,7 +22,7 @@ public class UcmdIntIndexedBag
 {
 	private readonly List<string> _items = new List<string> { "a", "b", "c" };
 
-	public string this[int index] => index >= 0 && index < _items.Count ? _items[index] : null;
+	public string? this[int index] => index >= 0 && index < _items.Count ? _items[index] : null;
 }
 
 /// <summary>
@@ -33,9 +33,9 @@ public class UcmdOverloadIndexedBag
 {
 	public string? ObjectBucketRead;
 	public string? StringBucketRead;
-	public readonly Dictionary<string, string> Store = new Dictionary<string, string>();
+	public readonly Dictionary<string, string?> Store = new Dictionary<string, string?>();
 
-	public string this[string key]
+	public string? this[string key]
 	{
 		get { StringBucketRead = key; return Store.TryGetValue(key, out var v) ? v : null; }
 		set => Store[key] = value;

@@ -23,8 +23,13 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public ExecutionContext? LastContext => _context;
 
-        /// <summary>ScriptLambda（闭包捕获/生命周期闩锁）访问当前上下文的内部通道。</summary>
-        internal ExecutionContext Context => _context;
+        /// <summary>
+        /// 当前执行上下文的公开访问通道。消费者：ScriptLambda（闭包捕获/生命周期闩锁）、
+        /// 调试工具（debug_* 命令经 SteppableExecutor 读会话状态）。
+        /// 2026-10-19：由 internal 提升并收编 SteppableExecutor 的同名隐藏属性（CS0108——
+        /// 两份定义各返回同一 _context，双份只会漂移不会分叉）。
+        /// </summary>
+        public ExecutionContext Context => _context;
 
         /// <summary>
         /// 获取语句执行委托（由子类提供具体的语句执行逻辑）

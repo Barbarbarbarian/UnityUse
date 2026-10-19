@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -151,8 +152,8 @@ namespace UnityUse.ScriptExecutor
         /// preEvaluatedOwner:复合赋值/自增路径传入已求值的宿主(obj.Field[i] 的 obj),
         /// 编辑器 SerializedObject 数组写入不再重复求值宿主;普通路径为 null,保持原行为。
         /// </summary>
-        private void WriteIndexerValue(object listObj, object indexObj, object value,
-            IndexerExpression indexer, object preEvaluatedOwner = null)
+        private void WriteIndexerValue(object listObj, object indexObj, object? value,
+            IndexerExpression indexer, object? preEvaluatedOwner = null)
         {
             if (listObj == null)
             {
@@ -278,7 +279,7 @@ namespace UnityUse.ScriptExecutor
         }
 
 		/// <summary>自定义索引器反射兜底（写侧），与读侧对称。</summary>
-		private static void WriteCustomIndexerValue(object listObj, object indexObj, object value,
+		private static void WriteCustomIndexerValue(object listObj, object indexObj, object? value,
 			IndexerExpression indexer)
         {
             var targetType = listObj.GetType();
@@ -346,7 +347,7 @@ namespace UnityUse.ScriptExecutor
                 case IndexerExpression indexer:
                 {
                     // obj.Field[i] op= v:宿主求值一次,列表从宿主读
-                    object owner = null;
+                    object? owner = null;
                     object listObj;
                     if (indexer.Target is MemberAccessExpression ownerMa)
                     {
@@ -772,7 +773,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 检查值是否与声明的类型兼容
         /// </summary>
-        private static bool IsTypeCompatible(object value, Type declaredType)
+        private static bool IsTypeCompatible(object? value, Type declaredType)
         {
             if (value == null)
             {
@@ -819,7 +820,7 @@ namespace UnityUse.ScriptExecutor
         /// 尝试通过反射调用运算符重载（如 Vector3 + Vector3）
         /// </summary>
         /// <returns>运算结果，如果不支持该运算符重载则返回 null</returns>
-        protected static object TryInvokeOperatorOverload(TokenType op, object left, object right)
+        protected static object? TryInvokeOperatorOverload(TokenType op, object? left, object? right)
         {
             if (left == null || right == null) return null;
             if (!OperatorMethodNames.TryGetValue(op, out var methodName)) return null;

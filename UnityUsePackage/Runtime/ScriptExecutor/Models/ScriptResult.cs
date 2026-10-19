@@ -169,7 +169,7 @@ namespace UnityUse.ScriptExecutor.Models
         /// <summary>
         /// 返回值（最后一个表达式的值）
         /// </summary>
-        public object return_value = null!;
+        public object? return_value = null;
 
         /// <summary>
         /// 总执行时间（毫秒）
@@ -257,7 +257,7 @@ namespace UnityUse.ScriptExecutor.Models
     /// </summary>
     public class VariableScope
     {
-        public Dictionary<string, object> Variables { get; } = new Dictionary<string, object>();
+        public Dictionary<string, object?> Variables { get; } = new Dictionary<string, object?>();
 
         /// <summary>
         /// 显式类型声明的变量类型（仅 TypeName 非 null 的声明会记录）
