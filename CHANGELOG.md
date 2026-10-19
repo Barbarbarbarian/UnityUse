@@ -60,7 +60,11 @@ it became a derived field), not official release dates.
   binaries embed — following the 8703d57 pipeline) from a plugin-shipped copy
   (prepack copies Docs/Embedded into the bundle; session-workspace Docs as dev
   fallback); no Unity connection needed, no-arg returns the overview, unknown
-  sections error with the available list (tool count 26 -> 29)
+  sections error with the available list
+- dsh-plugin: the six debug_* tools (debug_start/step/continue/stop/set_breakpoints/
+  get_state) are removed to keep the tool surface aligned with CLI/MCP, which never
+  wrapped the SteppableExecutor session protocol either — script debugging stays in
+  the Editor's Script Debugger window (tool count 29 -> 23)
 - dsh-plugin tool surface expanded to full CLI/pipe parity (26 host tools, up from 3):
   ping, scene queries (get_object/find_objects/find_references, parameterized
   list_hierarchy), execute_code (inline UCMD, no file round trip), list_addons,

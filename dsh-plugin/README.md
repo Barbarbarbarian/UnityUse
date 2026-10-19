@@ -45,8 +45,8 @@ dsh plugin --profile <name> add <repo>/dsh-plugin
 dsh --profile <name> --dump-config   # 应看到 "# == @novaunity/client-plugin-dsh" 层
 ```
 
-工具（均为 stateless 短连接，不会占住单实例管道饿死 CLI/MCP）——**与 CLI/管道命令面一一对齐**
-+ 三个文档工具（29 个，参数文档共用 `../Docs/Tools.md`，参数名即管道层 snake_case）：
+工具（均为 stateless 短连接，不会占住单实例管道饿死 CLI/MCP）——**与 CLI/MCP 工具面对齐**
++ 三个文档工具（23 个，参数文档共用 `../Docs/Tools.md`，参数名即管道层 snake_case）：
 
 | 分组 | 工具 |
 |---|---|
@@ -57,13 +57,14 @@ dsh --profile <name> --dump-config   # 应看到 "# == @novaunity/client-plugin-
 | 测试/性能 | `unity_use_scan_test`、`unity_use_run_tests`（异步 stub，用 get_logs since+filter 轮询）、`unity_use_profile_analyze` |
 | 模式/交互 | `unity_use_play_mode`（wait 在插件侧轮询 ping.is_playing）、`unity_use_capture_screenshot`（返回 file_path，图像用宿主自己的读图工具看）、`unity_use_click_ui`、`unity_use_fill_inputfield` |
 | 输入脚本 | `unity_use_run_input_script`（wait 在插件侧轮询终态）、`unity_use_get_input_status`、`unity_use_abort_input` |
-| 调试 | `unity_use_debug_start/step/continue/stop/set_breakpoints/get_state` |
 | 文档 | `unity_use_script_ref`、`unity_use_uis_ref`、`unity_use_workflow`（本地 markdown，无需 Unity 连接，见下） |
 
 `wait` / `wait_timeout_sec` 是**插件侧**实现的等待（服务端 DTO 无这些字段，转发前剥离）；
 `execute_script` Editor 侧为文件形态（写 `.ucmd` 进工程再传 `script_path`，响应带
 `data.return_value`/`data.output`）；截图的 Game 视图帧末异步落盘，读文件前稍候。
-未搬：`scan`/`pair`（DSH 有自己的目标解析，`.unityuse/connection` + `project` 参数覆盖）。
+未搬：`scan`/`pair`（DSH 有自己的目标解析，`.unityuse/connection` + `project` 参数覆盖）、
+六个 `debug_*` 管道命令（SteppableExecutor 调试会话——MCP/CLI 同样不封装，脚本调试走
+编辑器的 Script Debugger 窗口）。
 
 **文档工具**（2026-10-11，对齐 `8703d57` 嵌入文档管线）：单一源是仓库的
 `Docs/Embedded/{script_ref,uis_ref,workflow}/*.md`——与 C# 二进制 EmbeddedResource、
@@ -92,7 +93,7 @@ get_logs 的 filter/level/count 正常、无目标时结构化错误符合预期
 另有模拟 DSH exec 上下文的直跑脚本 `node tests/dsh/sim.test.mjs`（依赖已构建
 lib 与 fixture `tests/dsh/test-workspace/.unityuse/connection`，指向
 unitysandbox——需要编辑器在线）；`node tests/dsh/register-smoke.test.mjs` 无需
-编辑器，断言 26 个工具全部注册且 schema 合法。扩面后的新命令 2026-10-09 双重
+编辑器，断言 23 个工具全部注册且 schema 合法。扩面后的新命令 2026-10-09 双重
 验证通过：构建产物直连真实编辑器 9 项全绿（ping/get_object/find_objects/
 execute_code/带参 list_hierarchy/find_references/get_logs/get_input_status/
 旧式错误帧），完整重启 host 后在真实会话内复验（ping/execute_code/find_objects/

@@ -460,59 +460,9 @@ const SPECS: ToolSpec[] = [
       + 'keys/buttons (drag gets a synthetic endDrag). Harmless no-op when idle.',
   },
 
-  // --- UCMD debugging ------------------------------------------------------------
-  {
-    name: 'unity_use_debug_start',
-    command: 'debug_start',
-    description: 'Start an interactive UCMD debug session (parse + SteppableExecutor). Returns session_id, '
-      + 'total_statements and the initial position. Editor only.',
-    params: {
-      script_content: { type: 'string', required: true, description: 'Full UCMD source to debug.' },
-      context_object_path: { type: 'string', description: 'Context object path.' },
-      breakpoints: { type: 'array', items: { type: 'number' }, description: 'Initial breakpoint line numbers.' },
-    },
-  },
-  {
-    name: 'unity_use_debug_step',
-    command: 'debug_step',
-    description: 'Execute one statement of a debug session; returns position, variables and return value.',
-    params: {
-      session_id: { type: 'string', required: true, description: 'Debug session id from debug_start.' },
-    },
-  },
-  {
-    name: 'unity_use_debug_continue',
-    command: 'debug_continue',
-    description: 'Run a debug session to the next breakpoint or completion.',
-    params: {
-      session_id: { type: 'string', required: true, description: 'Debug session id.' },
-    },
-  },
-  {
-    name: 'unity_use_debug_stop',
-    command: 'debug_stop',
-    description: 'Terminate a debug session.',
-    params: {
-      session_id: { type: 'string', required: true, description: 'Debug session id.' },
-    },
-  },
-  {
-    name: 'unity_use_debug_set_breakpoints',
-    command: 'debug_set_breakpoints',
-    description: 'Replace all breakpoints of a debug session.',
-    params: {
-      session_id: { type: 'string', required: true, description: 'Debug session id.' },
-      breakpoints: { type: 'array', items: { type: 'number' }, required: true, description: 'Breakpoint line numbers.' },
-    },
-  },
-  {
-    name: 'unity_use_debug_get_state',
-    command: 'debug_get_state',
-    description: 'Read a debug session\'s current position and variables without executing.',
-    params: {
-      session_id: { type: 'string', required: true, description: 'Debug session id.' },
-    },
-  },
+  // NOTE: the six debug_* pipe commands (SteppableExecutor session protocol) are
+  // deliberately NOT exposed as tools — MCP and CLI don't wrap them either; the
+  // script-debugging UX belongs to the Editor's Script Debugger window.
 ]
 
 function isRecord(value: unknown): value is Record<string, unknown> {

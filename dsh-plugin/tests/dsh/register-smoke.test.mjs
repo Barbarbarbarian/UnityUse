@@ -34,8 +34,7 @@ const expected = [
   'unity_use_list_addons', 'unity_use_refresh_assets', 'unity_use_scan_test', 'unity_use_run_tests',
   'unity_use_profile_analyze', 'unity_use_play_mode', 'unity_use_capture_screenshot', 'unity_use_click_ui',
   'unity_use_fill_inputfield', 'unity_use_run_input_script', 'unity_use_get_input_status',
-  'unity_use_abort_input', 'unity_use_debug_start', 'unity_use_debug_step', 'unity_use_debug_continue',
-  'unity_use_debug_stop', 'unity_use_debug_set_breakpoints', 'unity_use_debug_get_state',
+  'unity_use_abort_input',
   'unity_use_script_ref', 'unity_use_uis_ref', 'unity_use_workflow',
 ]
 const docTools = new Set(['unity_use_script_ref', 'unity_use_uis_ref', 'unity_use_workflow'])
