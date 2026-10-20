@@ -55,6 +55,12 @@ it became a derived field), not official release dates.
 - dsh-plugin peerDependencies tightened from `*` to the running harness line
   (`@deepseek-ai/cordis ^4.0.4`, `dsh-tools`/`dsh-util-values` `^0.2.0-rc.2`), so
   plugin-manager now enforces DSH runtime compatibility at install/startup
+- root publish.ps1 ships the DSH plugin bundle: builds lib/, runs pnpm pack (prepack
+  carries Docs/Embedded into the tarball) once per invocation and drops
+  novaunity-client-plugin-dsh-<version>.tgz at every platform root (install with
+  `dsh plugin add <platform-dir>/<tgz>`); the plugin's
+  package.json version is now derived from Directory.Build.props at publish time
+  (single source of truth, synced like UnityUsePackage's)
 - dsh-plugin doc tools added: unity_use_script_ref / uis_ref / workflow serve the
   embedded-doc markdown (single source Docs/Embedded/, the same files the C#
   binaries embed — following the 8703d57 pipeline) from a plugin-shipped copy

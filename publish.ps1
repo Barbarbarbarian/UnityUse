@@ -3,7 +3,8 @@
     Nova Unity MCP publish and package script
 
 .DESCRIPTION
-    Publish Nova Unity MCP project as distributable format, including CLI, MCP Server and Unity Package.
+    Publish Nova Unity MCP project as distributable format, including CLI, MCP Server, Unity Package
+    and the DSH plugin bundle (npm tarball under unity_use_dsh_plugin/).
     The CLI and MCP Server binaries are built by their component-level publish
     scripts (UnityUseCli/publish.ps1, UnityMcpServer/publish.ps1); this script
     orchestrates them and assembles the shared payload (Unity package, docs,
@@ -59,6 +60,19 @@ if ($verRegex.IsMatch($Version)) {
 # Keep UnityUsePackage/package.json's version field in sync with
 # Directory.Build.props (single source of truth) before the package is copied.
 & (Join-Path $PSScriptRoot "tools/sync-package-version.ps1")
+
+# Same for the dsh-plugin bundle: its package.json version is derived too
+# (plugin-manager identifies bundles by name@version; keep it on the repo version).
+$DshPluginDir = Join-Path $PSScriptRoot "dsh-plugin"
+$DshPluginManifest = Join-Path $DshPluginDir "package.json"
+if (Test-Path $DshPluginManifest) {
+    $manifest = Get-Content $DshPluginManifest -Raw | ConvertFrom-Json
+    if ($manifest.version -ne $Version) {
+        $manifest.version = $Version
+        $manifest | ConvertTo-Json -Depth 10 | Set-Content $DshPluginManifest -NoNewline
+        Write-Host "dsh-plugin/package.json version synced to $Version" -ForegroundColor DarkGray
+    }
+}
 
 # Project root directory
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -179,6 +193,33 @@ finally {
     Pop-Location
 }
 
+# Package the dsh-plugin bundle as an npm tarball (platform-independent, only once).
+# pnpm pack runs the prepack script, which copies repo Docs/Embedded into the
+# bundle (single doc source shared with the C# binaries), then packs lib/ +
+# cordis.patch.yml + Docs/ per the package.json `files` manifest.
+$DshTgzPath = $null
+Write-Host "`nPackaging dsh-plugin bundle (tgz)..." -ForegroundColor Yellow
+Push-Location $DshPluginDir
+try {
+    # npx（不经 `pnpm run`）：绕开 pnpm 的 deps-status 预检——它会在版本号
+    # 变更后尝试交互式重装 node_modules，CI/无 TTY 环境直接失败
+    & npx tsdown
+    if ($LASTEXITCODE -ne 0) { throw "dsh-plugin build (tsdown) failed" }
+    & pnpm pack
+    if ($LASTEXITCODE -ne 0) { throw "dsh-plugin pack failed" }
+    $DshTgz = Get-ChildItem -Path $DshPluginDir -Filter "novaunity-client-plugin-dsh-*.tgz" |
+        Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($DshTgz) {
+        $DshTgzPath = $DshTgz.FullName
+        Write-Host "  -> $($DshTgz.Name)" -ForegroundColor Green
+    } else {
+        throw "dsh-plugin tarball not found after packing"
+    }
+}
+finally {
+    Pop-Location
+}
+
 # Process each platform
 foreach ($TargetPlatform in $Platforms) {
     Write-Host "`nProcessing platform: $TargetPlatform" -ForegroundColor Green
@@ -228,11 +269,18 @@ foreach ($TargetPlatform in $Platforms) {
         Copy-Item -Path $VsixOutputPath -Destination (Join-Path $VscodeOutDir (Split-Path $VsixOutputPath -Leaf)) -Force
     }
 
-    # 7. Copy to Latest directory
+    # 7. Copy the dsh-plugin tarball to the platform root (built once before
+    #    the loop; single self-describing file — no wrapper directory needed).
+    #    Install with: dsh plugin --profile <name> add <platform-dir>/<tgz>
+    if ($DshTgzPath) {
+        Copy-Item -Path $DshTgzPath -Destination (Join-Path $PlatformDir (Split-Path $DshTgzPath -Leaf)) -Force
+    }
+
+    # 8. Copy to Latest directory
     $LatestPlatformDir = Join-Path $LatestDir $TargetPlatform
     Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
 
-    # 8. Compress（Linux/macOS 用 .tar.gz 保留可执行权限）
+    # 9. Compress（Linux/macOS 用 .tar.gz 保留可执行权限）
     $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
     $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
     Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile -TargetPlatform $TargetPlatform
