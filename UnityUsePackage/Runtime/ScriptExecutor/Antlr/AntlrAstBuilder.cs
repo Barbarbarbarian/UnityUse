@@ -458,7 +458,8 @@ namespace UnityUse.ScriptExecutor.Antlr
 
         // switch（2026-10）：节（多标签 + 语句列表）→ SwitchSection；语句列表包成 BlockStatement
         // （每节独立作用域）；case 表达式完整进 AST（执行期求值对比——解释器天然支持
-        // 非常量 case，比 C# 的常量限制更宽松）；节尾隐式 break 由执行器实现（无 fallthrough）
+        // 非常量 case，比 C# 的常量限制更宽松）。节尾语义（半严格，2026-10 同批次收紧）：
+        // 非末节必须显式 break/return/throw/continue 收尾（解析期校验，见下方），末节隐式退出
         // do-while（2026-10）：先体后条件（至少执行一次）
         public override object? VisitDoStmt(UcmdParser.DoStmtContext context)
         {
@@ -504,9 +505,42 @@ namespace UnityUse.ScriptExecutor.Antlr
                 section.Block = block;
                 stmt.Sections.Add(section);
             }
+
+            // 非末节强制显式终结符（2026-10 半严格批次）：C 风格级联写法
+            // （case 3: A(); case 2: B();）此前静默少执行——每节隐式退出、无任何报错，
+            // 而 C# 里同样的代码是编译错误。现在非末节必须以 break/return/throw/continue
+            // 收尾（尾部块解包一层）；末节保持宽容（穿透无处可去，隐式退出无害）
+            for (int i = 0; i < stmt.Sections.Count - 1; i++)
+            {
+                var last = LastEffectiveStatement(stmt.Sections[i].Block);
+                if (last != null && !IsExplicitTerminator(last))
+                {
+                    AddError(last.Line, last.Column,
+                        "switch section must end with 'break;' (or return/throw/continue) — UCMD has no " +
+                        "fallthrough: this section exits implicitly and the next case never runs, silently " +
+                        "doing LESS than the C-style cascade you may have intended. Add 'break;', or " +
+                        "restructure cascade logic as explicit per-case function calls. " +
+                        "(Implicit exit is allowed only for the LAST section.)");
+                }
+            }
+
             SetPos(stmt, Start(ctx));
             return stmt;
         }
+
+        /// <summary>节的最后一个有效语句；尾部若是裸块则解包一层看其末句。</summary>
+        private static Statement? LastEffectiveStatement(BlockStatement block)
+        {
+            if (block.Statements.Count == 0) return null;
+            var last = block.Statements[block.Statements.Count - 1];
+            if (last is BlockStatement nested && nested.Statements.Count > 0)
+                return nested.Statements[nested.Statements.Count - 1];
+            return last;
+        }
+
+        /// <summary>使节的终点不可达的显式控制流语句（C# 的 fallthrough 规则子集）。</summary>
+        private static bool IsExplicitTerminator(Statement stmt) =>
+            stmt is BreakStatement or ReturnStatement or ThrowStatement or ContinueStatement;
 
         public override object? VisitBlockStmt(UcmdParser.BlockStmtContext context)
             => VisitBlock(context.block());

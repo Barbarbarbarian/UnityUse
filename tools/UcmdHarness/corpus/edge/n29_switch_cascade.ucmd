@@ -1,0 +1,7 @@
+// switch 半严格（2026-10 收紧）：C 风格级联写法——非末节缺显式终结符，解析期拒绝
+// （此前静默少执行：每节隐式退出，case 2/1 的体永不运行而无任何报错）
+switch (level) {
+    case 3: EnableShadows();
+    case 2: EnablePostFX();
+    case 1: EnableAA();
+}

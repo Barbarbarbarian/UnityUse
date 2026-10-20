@@ -26,8 +26,8 @@ UnityEngine.Object.Destroy(cube);
 - **语句严格以 `;` 结尾**（含 `using`/`break`/`continue`/`return`/`throw`）；块语句由 `{}` 界定；缺分号报 `Expected ';'`
 - **声明**：`var` 最稳；基元与 using 解析的短名可显式（`int i;`、`Button b;`）；泛型可显式（`List<int> l;`、`System.Collections.Generic.List<int> l;`）；**纯点分声明不支持**（`UnityEngine.UI.Button b;` → `Unexpected token`）——点分名在参数/表达式位置可用（`GetComponent(TMPro.TMP_Text)`）
 - **默认导入**：`UnityEngine`、`System`、`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直达）；编辑器下另有 `UnityEditor`。**`System.Linq` 需显式 `using`**；扩展方法按精确命名空间匹配（using 不递归）
-- **已支持**：字符串插值 `$"..."`、`?.`/`??`、三元、`as`/`is` 判型、位运算与移位 `<< >>`、`typeof(T)`、对象/集合初始化器、数组声明与 `int[] a = {1,2}` 简写、`do`-`while`、`switch`（节尾隐式 break、case 可非常量）、顶层函数（递归深度 50）
-- **不支持**：Lambda（`=>`，LINQ 仅无参方法）、catch/`throw`（`try`/`finally` 可用）、模式绑定（`is T x`）、`x?[0]`、函数访问修饰符、命名参数、协程/线程、类定义
+- **已支持**：字符串插值 `$"..."`、`?.`/`??`、三元、`as`/`is` 判型、位运算与移位 `<< >>`、`typeof(T)`、对象/集合初始化器、数组声明与 `int[] a = {1,2}` 简写、`do`-`while`、`switch`（非末节须显式 `break`/`return`/`throw`/`continue` 收尾，末节隐式退出；case 可非常量）、表达式体 lambda（`x => x + 1`，LINQ 谓词可用）、try/catch/finally/throw 真语义、顶层函数（递归深度 50）
+- **不支持**：语句体 lambda（`x => { ... }`）、模式绑定（`is T x`）、`x?[0]`、函数访问修饰符、命名参数、协程/线程、类定义
 - **反射**：读放行（`typeof`/`GetType()`/`GetField(s)`/`GetValue`）；写与任意 `Invoke` 拦截 → 字段写走 `PropUtils.SetProperty`（序列化字段，Undo）或 `DebugUtils.SetFieldValue`（纯 C# 对象）
 - **顶层函数**：`int Fib(int n) { ... }` 或 `function Fib(n) { ... }`；递归限深 50；函数体内定义的函数在外层执行后注册为全局
 

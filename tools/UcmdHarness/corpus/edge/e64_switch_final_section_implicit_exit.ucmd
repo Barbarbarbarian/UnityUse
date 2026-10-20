@@ -1,0 +1,10 @@
+// switch 半严格：末节（含 default 在末位）无需显式 break——穿透无处可去，隐式退出无害
+var mode = 2;
+switch (mode) {
+    case 1:
+        print("one");
+        break;
+    default:
+        print("other");
+}
+return "done";

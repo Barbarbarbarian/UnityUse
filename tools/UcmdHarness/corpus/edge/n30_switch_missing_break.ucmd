@@ -1,0 +1,6 @@
+// switch 半严格：非末节（含非末位的 default）缺 break/return/throw/continue → 拒绝
+switch (mode) {
+    default: print("zero");
+    case 1: print("one");
+        break;
+}

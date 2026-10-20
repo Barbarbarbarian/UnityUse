@@ -8,7 +8,8 @@ namespace UnityUse.Test
 	/// switch 语句真语义（2026-10 新增；此前为不支持——LLM 高频生成，safety 文档专门疏导）：
 	/// - 按节顺序求值 case 标签（非常量 case 可用——解释器天然支持，比 C# 常量限制宽松）
 	/// - UnityEquals 对比（字符串/枚举/数值跨类型与 == 同语义）；无匹配走 default，都没有则穿透出
-	/// - 节尾隐式 break（无 fallthrough；C# 要求显式 break，UCMD 宽松化）
+	/// - 节尾语义（半严格，2026-10 同批次收紧）：非末节必须显式 break/return/throw/continue
+	///   收尾（解析期校验——C 风格级联写法此前静默少执行）；末节隐式退出（穿透无处可去，无害）
 	/// - break 被消化（循环内 switch 的 break 只退 switch）；continue/return 照常外抛
 	/// - 每节独立作用域（C# 全节共享一个作用域，UCMD 分节隔离）
 	/// </summary>
@@ -16,6 +17,78 @@ namespace UnityUse.Test
 	public class ExecutorSwitchTests
 	{
 		private readonly TestHelper _testHelper = new TestHelper();
+
+		#region 节尾半严格（2026-10 收紧）
+
+		[Test]
+		public void Switch_CascadeStyle_NonFinalSectionWithoutTerminator_IsParseError()
+		{
+			// C 风格级联：此前静默少执行（case 2/1 的体永不运行、无报错）——现在解析期拒绝，
+			// 错误文案教学（加 break 或逐 case 显式调用）。TestHelper 对解析错误走 Assert.Fail
+			var ex = Assert.Throws<NUnit.Framework.AssertionException>(() => _testHelper.ExecuteScript(@"
+switch (level) {
+    case 3: EnableShadows();
+    case 2: EnablePostFX();
+    case 1: EnableAA();
+}
+return 1;"));
+			StringAssert.Contains("must end with 'break;'", ex!.Message);
+			StringAssert.Contains("fallthrough", ex!.Message);
+		}
+
+		[Test]
+		public void Switch_NonFinalDefault_WithoutTerminator_IsParseError()
+		{
+			// 规则按位置不按标签：非末位的 default 同样要终结符
+			var ex = Assert.Throws<NUnit.Framework.AssertionException>(() => _testHelper.ExecuteScript(@"
+switch (mode) {
+    default: print(""zero"");
+    case 1: print(""one"");
+        break;
+}
+return 1;"));
+			StringAssert.Contains("must end with 'break;'", ex!.Message);
+		}
+
+		[Test]
+		public void Switch_FinalSection_ImplicitExit_Allowed()
+		{
+			// 末节（含 default 在末位）无需 break——隐式退出无害（Go/Swift 同款宽松）
+			var result = _testHelper.ExecuteScript(@"
+var mode = 7;
+var hit = ""none"";
+switch (mode) {
+    case 1:
+        hit = ""one"";
+        break;
+    default:
+        hit = ""other"";
+}
+return hit;");
+			Assert.AreEqual("other", result);
+		}
+
+		[Test]
+		public void Switch_TrailingBlock_UnwrapsToBreak()
+		{
+			// 尾部裸块解包一层：末句是 break 即满足（continue/return/throw 同理）
+			var result = _testHelper.ExecuteScript(@"
+var mode = 1;
+var count = 0;
+switch (mode) {
+    case 1:
+        foreach (var i in new int[2]) {
+            count = count + 1;
+        }
+        break;
+    default:
+        count = 99;
+}
+return count;");
+			Assert.AreEqual(2, result);
+		}
+
+		#endregion
 
 		[Test]
 		public void Switch_IntCase_Matches()
@@ -89,14 +162,18 @@ switch (pt) {
 		}
 
 		[Test]
-		public void Switch_ImplicitBreak_NoFallthrough()
+		public void Switch_ExplicitBreaks_NoFallthrough()
 		{
-			// 节尾隐式 break：漏写 break 不 fallthrough（静默串节比隐式退出危险）
+			// 无 fallthrough 的回归钉：各节显式 break 收尾，匹配节之后不串节。
+			// （2026-10 半严格批次前的旧形态"非末节缺 break 依赖隐式退出"已是解析错误，
+			// 见 Switch_CascadeStyle_*；隐式退出只剩末节合法，见 Switch_FinalSection_*）
 			var result = _testHelper.ExecuteScript(@"
 var log = new List<string>();
 switch (1) {
     case 1: log.Add(""one"");
+        break;
     case 2: log.Add(""two"");
+        break;
 }
 return string.Join("","", log);");
 			Assert.AreEqual("one", result);

@@ -289,9 +289,10 @@ whileStatement : WHILE LPAREN expression RPAREN controlFlowBody ;
 // do-while（2026-10）：先执行体再判条件（至少执行一次）
 doStatement : DO controlFlowBody WHILE LPAREN expression RPAREN SEMI ;
 
-// switch（2026-10）：经典语句形态。节尾 = 隐式 break（无 fallthrough；C# 要求显式
-// break/goto，UCMD 宽松化——LLM 偶尔漏写 break，静默 fallthrough 比隐式退出危险）。
-// goto case / switch 表达式（C# 8）不在范围。
+// switch（2026-10）：经典语句形态。节尾语义（半严格，同批次收紧）：非末节必须显式
+// break/return/throw/continue 收尾——AstBuilder 解析期校验（C 风格级联写法此前会静默
+// 少执行）；末节隐式退出（穿透无处可去，无害）。无 fallthrough；goto case / switch
+// 表达式（C# 8）不在范围。
 switchStatement : SWITCH LPAREN expression RPAREN LBRACE switchSection* RBRACE ;
 switchSection : switchLabel+ statement+ ;
 switchLabel : CASE expression COLON | DEFAULT COLON ;

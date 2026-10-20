@@ -94,6 +94,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **switch non-final sections now require an explicit terminator (BREAKING)**: every switch section
+  except the last must end with `break`/`return`/`throw`/`continue` (trailing bare block unwrapped
+  one level) — a missing terminator is now a parse error with line/column and actionable guidance.
+  Previously sections exited implicitly with no error, so C-style cascade code
+  (`case 3: A(); case 2: B();`) silently did LESS than intended (later bodies never ran). The LAST
+  section stays lenient (implicit exit — falling off the end is harmless; C# requires a break even
+  there). Cascade intent should be written as explicit per-case calls. Same silent-lenient-to-strict
+  lineage as the 2026-10 declaration-audit batch; switch shipped days ago, so the blast radius is
+  minimal.
 - **CoreTypeNames core short-name table removed (BREAKING)**: UCMD type
   resolution is now using-only. Default imports expanded to UnityEngine,
   UnityEditor (editor), System.Collections.Generic (bare List<T>/
