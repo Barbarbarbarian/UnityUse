@@ -229,7 +229,7 @@ CancelRules(id);         // 按名字或 id 取消
 
 ## 7. 类型解析与默认导入（行为差异）
 
-UCMD 采用 **using-only 解析**（2026-10-14 起核心短名表 CoreTypeNames 移除）：类型短名按与 C# 相同的心智模型解析——using 导入什么就看见什么，全局命名空间类型正常查找即命中，全程序集唯一的短名由唯一后缀兜底接住。
+UCMD 采用 **using-only 解析**（核心短名表 CoreTypeNames 已移除）：类型短名按与 C# 相同的心智模型解析——using 导入什么就看见什么，全局命名空间类型正常查找即命中，全程序集唯一的短名由唯一后缀兜底接住。
 
 ### 类型解析优先级
 
@@ -250,7 +250,7 @@ UCMD 采用 **using-only 解析**（2026-10-14 起核心短名表 CoreTypeNames 
 刻意不进默认集的（其余命名空间一律显式 `using`，与真实 Unity C# 一致）：
 
 - **`System.IO`**：避免遮蔽用户项目的 `Path`/`File` 类；`System.IO.File` 等对脚本开放全限定形式（只读白名单 + 工程根沙箱）
-- **`System.Linq`**：缺 using 时错误直接给出 using 建议（见第 12 节）。扩展方法按精确命名空间匹配（2026-10-14 起；此前按前缀匹配，`using X` 会连带放出 `X.*` 子树扩展——实测子树里只有 Unity 内部设施如 `PackageManager.UI.Internal.*`，却在默认导入 System 时漏出整个 `System.*` 扩展面冲垮 LINQ 门控，故改为精确）
+- **`System.Linq`**：缺 using 时错误直接给出 using 建议（见第 12 节）。扩展方法按精确命名空间匹配（此前按前缀匹配，`using X` 会连带放出 `X.*` 子树扩展——实测子树里只有 Unity 内部设施如 `PackageManager.UI.Internal.*`，却在默认导入 System 时漏出整个 `System.*` 扩展面冲垮 LINQ 门控，故改为精确）
 
 > **与旧核心短名表时代的差异**——`Button`/`Slider`/`Toggle` 等 UI 类型不再裸用直达（歧义报错，加 `using UnityEngine.UI;` 即恢复）；裸 `Math` 从 UnityEngine.Mathf 翻转为 `System.Math`（`Mathf` 本就可裸用）；用户项目全局命名空间类型现在压过默认导入的同名类型（C# 语义）。
 
@@ -306,7 +306,7 @@ go.AddComponent("BoxCollider");      // 字符串作为类型参数
 | `GetComponent(T)` | ✅ 类型标识符参数（自动提取类型） | ❌ 编译错误 |
 | `GetComponent(typeInstance)` | ✅ 运行时 `System.Type` 实例（如 `Type.GetType(...)` 的返回值） | ✅ `Type` 重载 |
 
-注：`typeof(T)` 已支持（2026-09，内置函数，返回 `System.Type` 实例，见 §17）；运行时动态类型仍可用 `Type.GetType(...)` 取实例后传入，或直接用泛型/字符串语法。
+注：`typeof(T)` 已支持（内置函数，返回 `System.Type` 实例，见 §17）；运行时动态类型仍可用 `Type.GetType(...)` 取实例后传入，或直接用泛型/字符串语法。
 
 **支持的方法**：
 - `GetComponent`, `GetComponents`
@@ -314,7 +314,7 @@ go.AddComponent("BoxCollider");      // 字符串作为类型参数
 - `GetComponentInParent`, `GetComponentsInParent`
 - `AddComponent`
 
-> **边界（2026-10 评测实测定界）**：裸类型名实参的宽容**仅限上列内置包装函数**（它们解包内部的 TypeReference 值）。原生静态方法期望 `System.Type`、不解包——`FindObjectOfType(X)` / `FindObjectsOfType(X)` / `CreateInstance(X)` / `GetBuiltinResource(X)` 会失败，报错直接指路：用泛型形式 `X<T>()`（**含点分类型实参**，`FindObjectOfType<NS.Type>()` 实测可用）或 `X(typeof(T))`。这与 C# 一致（C# 中裸类型名作实参同样编译错误）。
+> **边界（评测实测定界）**：裸类型名实参的宽容**仅限上列内置包装函数**（它们解包内部的 TypeReference 值）。原生静态方法期望 `System.Type`、不解包——`FindObjectOfType(X)` / `FindObjectsOfType(X)` / `CreateInstance(X)` / `GetBuiltinResource(X)` 会失败，报错直接指路：用泛型形式 `X<T>()`（**含点分类型实参**，`FindObjectOfType<NS.Type>()` 实测可用）或 `X(typeof(T))`。这与 C# 一致（C# 中裸类型名作实参同样编译错误）。
 
 **C# 最佳实践**：
 ```csharp
@@ -462,7 +462,7 @@ void Outer() {
 
 ## 12. LINQ 与扩展方法（行为差异）
 
-`System.Linq` 需要显式 `using System.Linq;`（不在默认导入集，2026-10-13 起与 C# 一致——默认集与排除理由见第 7 节）。缺 using 时 LINQ 扩展方法解析失败，错误会直接给出 using 建议。
+`System.Linq` 需要显式 `using System.Linq;`（不在默认导入集，与 C# 一致——默认集与排除理由见第 7 节）。缺 using 时 LINQ 扩展方法解析失败，错误会直接给出 using 建议。
 
 > **2026-10 起 Lambda 可用**：表达式体 lambda（`x => x > 3`、`(a, b) => a - b`）是合法语法，带谓词/选择器的 LINQ 方法（`Where`/`Select`/`Any(predicate)`/`OrderBy`/`Find`/`Exists`/`RemoveAll`/`Sort(比较器)` 等）全部可用——语义、边界与白名单见[第 21 节](#21-lambda-表达式体最小版)。语句体 lambda（`x => { ... }`）仍不支持（解析期报错 + `LAMBDA_SYNTAX` 定向提示）。
 
@@ -474,7 +474,7 @@ arr.Reverse();                          // ✅ 返回 { 5, 4, 3, 2, 1 }（无参
 arr.First();                            // ✅ 返回 1
 arr.Count();                            // ✅ 返回 5
 
-// ✅ 谓词/选择器形态（2026-10 起）
+// ✅ 谓词/选择器形态
 arr.Where(x => x > 3).ToList();         // ✅ { 4, 5 }
 arr.Select(x => x * 2).ToList();        // ✅ { 2, 4, 6, 8, 10 }（元素为 object，见 §21）
 arr.Any(x => x > 3);                    // ✅ true
@@ -490,9 +490,9 @@ var f = x => { return x + 1; };         // ❌ 解析错误（+ LAMBDA_SYNTAX �
 
 | 特性 | UCMD | C# |
 |------|------|-----|
-| 使用 LINQ 方法 | 需要 `using System.Linq;`（2026-10-13 起与 C# 一致） | 需要 `using System.Linq;` |
+| 使用 LINQ 方法 | 需要 `using System.Linq;` | 需要 `using System.Linq;` |
 | 无参 LINQ 方法（`First`/`Count`/`Reverse` 等） | ✅ 支持 | ✅ 支持 |
-| 表达式体 Lambda 参数 LINQ 方法（`Where`/`Select`/`OrderBy` 等） | ✅ 支持（2026-10 起，动态参数——见 §21） | ✅ 支持（静态类型推断） |
+| 表达式体 Lambda 参数 LINQ 方法（`Where`/`Select`/`OrderBy` 等） | ✅ 支持（动态参数——见 §21） | ✅ 支持（静态类型推断） |
 | 语句体 Lambda（`x => { ... }`） | ❌ 不支持（解析错误 + LAMBDA_SYNTAX 提示） | ✅ 支持 |
 | `Select` 结果元素类型 | object（TResult 经 object 回填；强类型聚合如 `Sum()` 需先物化再转换，见 §21） | 按选择器静态推断 |
 | 扩展方法冲突 | 静默选择第一个匹配项 | 编译错误 CS0121（歧义） |
@@ -501,7 +501,7 @@ var f = x => { return x + 1; };         // ❌ 解析错误（+ LAMBDA_SYNTAX �
 
 **C# 对照**：
 ```csharp
-// 两边等价（2026-10 起）；差别只在 Select 结果的元素类型（UCMD=object，见 §21）
+// 两边等价；差别只在 Select 结果的元素类型（UCMD=object，见 §21）
 using System.Linq;
 var arr = new[] { 1, 2, 3, 4, 5 };
 arr.Where(x => x > 3).ToList();  // UCMD 与 C# 均支持
@@ -595,7 +595,7 @@ catch (System.Exception ex2) { print("final: " + ex2.Message); }
 
 **保持拒绝**：枚举间 `+`/`-` 在 C# 中本就不合法，UCMD 同样报错（需 `(int)` 转换后运算）。
 
-移位 `<<`/`>>`（2026-10）：C# 语义——左操作数决定结果类型与提升（byte/short→int、long→long、ulong→ulong），右操作数只用低 5/6 位（`1 << -1` == `1 << 31`），int/long 右移为算术移位（保符号）。宽松点：枚举操作数按底层值参与、结果为整数不回填枚举；浮点操作数报错（与位运算一致）。语法层用 parser 双 token 序列（刻意不加词法 `>>` token——嵌套泛型 `List<List<int>>` 依赖两个独立 `>`）。
+移位 `<<`/`>>`：C# 语义——左操作数决定结果类型与提升（byte/short→int、long→long、ulong→ulong），右操作数只用低 5/6 位（`1 << -1` == `1 << 31`），int/long 右移为算术移位（保符号）。宽松点：枚举操作数按底层值参与、结果为整数不回填枚举；浮点操作数报错（与位运算一致）。语法层用 parser 双 token 序列（刻意不加词法 `>>` token——嵌套泛型 `List<List<int>>` 依赖两个独立 `>`）。
 
 ```ucmd
 using System.Reflection;
@@ -727,7 +727,7 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 
 ## 20. 已知运行时宽容（2026-10 静默审计低优先队列，如实记载）
 
-系统审计（2026-10-09）后**刻意保留**的静默宽容——低频、修复收益低于破坏面，按 C# 语义它们多为编译错，UCMD 以运行时宽容处理。记载于此供 agent 预期行为；优先级提升时逐条转严格：
+系统审计后**刻意保留**的静默宽容——低频、修复收益低于破坏面，按 C# 语义它们多为编译错，UCMD 以运行时宽容处理。记载于此供 agent 预期行为；优先级提升时逐条转严格：
 
 | # | 宽容点 | 行为 | C# 对应 | 位置 |
 |---|--------|------|----------|------|

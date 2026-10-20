@@ -278,7 +278,7 @@ list_hierarchy(include_prefab_info: true)
 | `include_prefab_info` | bool | 否 | 是否填充 prefab 实例信息。默认为 false。启用后返回 `is_prefab_instance`/`prefab_asset_path`/`prefab_asset_type`（Regular/Variant/Model）/`prefab_instance_status`（Connected/Disconnected）/`nearest_prefab_instance_root`/`outermost_prefab_instance_root`（两者不同则处于嵌套 prefab 内层）。**仅 Editor（含 Play Mode）支持** |
 | `include_prefab_overrides` | bool | 否 | 是否展开 prefab override 详情。默认为 false。隐含 `include_prefab_info=true`。返回 override 摘要计数（`has_overrides`/`added_component_count`/`removed_component_count`/`added_gameobject_count`/`object_override_count`）+ `override_scope_root`（override 归属的最外层实例根）+ 详情列表（`prefab_overrides`/`prefab_added_components`/`prefab_removed_components`/`prefab_added_gameobjects`）。**仅 Editor 支持** |
 | `children` | bool | 否 | 是否附带子物体导航摘要 `children_summary`：`{"total": N, "truncated": bool, "items": [{id, name, active, childCount, components}]}`。items 为一页 stub（`id` 是 InstanceId，可直接 `get_object --id=` 下钻），上限 100，超限 `truncated=true` 且回传真实 `total`。默认 false（仅 `childCount` + `children_truncated`）。**CLI `--json` 模式下该字段重命名为 `children`** |
-| `props` | string[] | 否 | 字段过滤（2026-10）：只返回按名匹配的字段/属性——精确匹配、忽略大小写，条目 key 去 `m_` 前缀后比较（`localPosition` 命中 `m_LocalPosition`）；未命中名进结果 `missing` 列表（按请求序）。派生信息不占字段词表：`m_LocalRotation` 条目自带局部欧拉注记（`note: "euler: …"`，请求该字段即随行返回；旧 `rotation_euler` 假字段键已移除），`layout_source` 是组件级注记（`componentDetails[].note`）。`_truncated`/`_error` 元条目保留。不带时全量转储（行为不变）。**仅 Editor 支持**（Player 连接显式报错）。CLI：`--props=currentAngle,text` |
+| `props` | string[] | 否 | 字段过滤：只返回按名匹配的字段/属性——精确匹配、忽略大小写，条目 key 去 `m_` 前缀后比较（`localPosition` 命中 `m_LocalPosition`）；未命中名进结果 `missing` 列表（按请求序）。派生信息不占字段词表：`m_LocalRotation` 条目自带局部欧拉注记（`note: "euler: …"`，请求该字段即随行返回；旧 `rotation_euler` 假字段键已移除），`layout_source` 是组件级注记（`componentDetails[].note`）。`_truncated`/`_error` 元条目保留。不带时全量转储（行为不变）。**仅 Editor 支持**（Player 连接显式报错）。CLI：`--props=currentAngle,text` |
 
 #### 路径地址语法（所有接受场景路径的参数通用）
 
@@ -1201,7 +1201,7 @@ Get-Content -Raw code.ucmd | unity_use execute_stdin         # 管道形态（�
 ```
 
 - **审计线**：内联代码没有磁盘 trail；Unity console 在每次执行（成功/失败）回显代码（超长截断 ~500 字符）——`get_logs --filter "execute_code"` 可查
-- **失败转储（2026-10）**：执行失败（解析/安全/运行期任何一层）时，出错代码原样落到 `Temp/last_error_code.ucmd`（固定名，每次失败覆盖），响应的 llm_hints 带 `CODE_DUMPED_TO_FILE` 提示路径——agent 只改出错部分即可 `execute_script Temp/last_error_code.ucmd` 重跑，无需整段重传；提示同时建议：若 `--code` 形态频繁踩 Windows 转义坑，改走脚本文件路径 / `--code-b64` / `execute_stdin`
+- **失败转储**：执行失败（解析/安全/运行期任何一层）时，出错代码原样落到 `Temp/last_error_code.ucmd`（固定名，每次失败覆盖），响应的 llm_hints 带 `CODE_DUMPED_TO_FILE` 提示路径——agent 只改出错部分即可 `execute_script Temp/last_error_code.ucmd` 重跑，无需整段重传；提示同时建议：若 `--code` 形态频繁踩 Windows 转义坑，改走脚本文件路径 / `--code-b64` / `execute_stdin`
 - **无路径沙箱限制**（代码不经文件系统）、无 `--delete-on-success`、失败不落 Temp 副本（回显 + 转储即审计）
 - 选型：可复用的构建脚本落盘 `.ucmd`/addon 走 `execute_script`；一次性探针走内联
 
@@ -1225,13 +1225,13 @@ Get-Content -Raw code.ucmd | unity_use execute_stdin         # 管道形态（�
 - 相对于项目根目录: `Scripts/test.ucmd`（推荐）
 - 相对于 Assets 目录: `Scripts/test.cs`
 - 工程根内的绝对路径: `C:/Projects/MyProject/Temp/test.ucmd`
-- ⚠️ **沙箱限制（2026-10）**：解析结果必须位于工程根目录内。工程外路径与 `../` 越界路径会被拒绝——需要执行工程外的脚本时，先把文件复制进工程（如 `Temp/`）再以相对路径引用。
+- ⚠️ **沙箱限制**：解析结果必须位于工程根目录内。工程外路径与 `../` 越界路径会被拒绝——需要执行工程外的脚本时，先把文件复制进工程（如 `Temp/`）再以相对路径引用。
 
 #### 参数注入
 
 `args` 的键会被注入为脚本开头的 `var` 声明，因此**只能是脚本顶部 `@param` 元数据声明过的参数名**（`// @param name : string = "default"`），未声明的键会被拒绝（防注入）。字符串值会做全量转义，数值固定以区域无关格式生成字面量。
 
-> **args 载荷形态（2026-10-14 起）**：标准形态是 JSON 对象；**也接受"JSON 编码的对象字符串"**（如 `"args": "{\"a\": 7}"`——某些宿主/模型面会把 JSON 参数序列化成字符串发出，此前这种形态被静默丢弃、脚本回落 `@param` 默认值）。其余形态（数值/数组/非 JSON 字符串）会**显式报错**并说明正确写法，不再静默回落。
+> **args 载荷形态**：标准形态是 JSON 对象；**也接受"JSON 编码的对象字符串"**（如 `"args": "{\"a\": 7}"`——某些宿主/模型面会把 JSON 参数序列化成字符串发出，此前这种形态被静默丢弃、脚本回落 `@param` 默认值）。其余形态（数值/数组/非 JSON 字符串）会**显式报错**并说明正确写法，不再静默回落。
 
 ```json
 {
@@ -1364,7 +1364,7 @@ list_addons(query: "ui")
 
 `timestamp`（ISO 8601）早于实际刷新时刻——agent 在等待编译完成后可将其作为 `get_logs` 的 `since` 参数，精确切分本次刷新后的编译报错日志。交叉连接（junction/symlink 导入的包）改动可能漏过变更扫描，见 [pair](#pair) 的 `package_is_link` 说明。
 
-> **副作用边界（2026-10-14 实测）**：`refresh_assets` 只做"强制同步刷新 + 请求编译"，**不会删除磁盘上的任何目录**（含外部文件系统侧创建的空目录——活编辑器全命令流实测两轮，空目录被正常导入并生成 .meta；生产代码中没有任何资产目录删除路径）。若你发现 `IsValidFolder` 返回 True 但磁盘目录不存在、或 `CreateAsset` 报 "Parent directory must exist"，那是**外部进程**（如 git 基线还原）绕过 Unity 删了目录，AssetDatabase 缓存与磁盘脱节——用文件系统工具重建目录即可恢复，无需反复重试 CreateFolder（缓存命中会静默返回旧 guid，磁盘依旧没有目录）。建议 CreateFolder 与 CreateAsset 写在**同一条脚本**里，缩小脱节窗口。
+> **副作用边界**：`refresh_assets` 只做"强制同步刷新 + 请求编译"，**不会删除磁盘上的任何目录**（含外部文件系统侧创建的空目录——活编辑器全命令流实测两轮，空目录被正常导入并生成 .meta；生产代码中没有任何资产目录删除路径）。若你发现 `IsValidFolder` 返回 True 但磁盘目录不存在、或 `CreateAsset` 报 "Parent directory must exist"，那是**外部进程**（如 git 基线还原）绕过 Unity 删了目录，AssetDatabase 缓存与磁盘脱节——用文件系统工具重建目录即可恢复，无需反复重试 CreateFolder（缓存命中会静默返回旧 guid，磁盘依旧没有目录）。建议 CreateFolder 与 CreateAsset 写在**同一条脚本**里，缩小脱节窗口。
 
 ---
 

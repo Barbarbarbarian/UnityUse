@@ -9,7 +9,7 @@
 
 | 函数 | 说明 |
 |------|------|
-| `print(message)` / `log(message)` | 输出日志到结果区（result.output），并同步写 `Debug.Log`（2026-09 起双通道，`get_logs` 可查） |
+| `print(message)` / `log(message)` | 输出日志到结果区（result.output），并同步写 `Debug.Log`（双通道，`get_logs` 可查） |
 | `warn(message)` | 输出警告日志 |
 | `error(message)` | 输出错误日志 |
 | `parseJson(jsonString)` | 解析 JSON 字符串，返回 `Dictionary`/`List`/原始值 |

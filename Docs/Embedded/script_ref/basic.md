@@ -31,12 +31,12 @@ UCMD 脚本语言的核心设计理念为：
 - **无类定义**：不支持自定义类、结构体、接口
 - **无闭包**：函数只能访问自己的参数、局部变量和全局（顶层）变量，看不到调用者的局部变量——因此调用链上的父子函数可以放心使用同名局部变量（与 C# 直觉一致）
 - **异常处理降级（无真实捕捉）**：`try`/`catch`/`finally`/`throw` **可解析、可执行**，但语义降级——`try` 块按普通块顺序执行，`catch`/`finally` 子句与 `throw` 语句被丢弃（解析时有 `[ScriptExecutor] ... degraded` 警告日志）。try 体内的运行时错误**照常终止脚本**（不会被捕捉）。目的是让 LLM 生成的含 try-catch 脚本免改写直接执行；需要错误恢复时仍应写 `if` 预检
-- **类型声明（2026-08 扩展）**：支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）、显式类型名，以及**泛型变量声明**（`List<int> l = ...`、`Dictionary<string, int> d`）与**数组类型声明**（`int[] a`、`System.String[] s`，含 `is`/`as` 的 `T[]` 后缀）
+- **类型声明**：支持 `var`、基本类型关键字（`int`/`float`/`string`/`bool`）、显式类型名，以及**泛型变量声明**（`List<int> l = ...`、`Dictionary<string, int> d`）与**数组类型声明**（`int[] a`、`System.String[] s`，含 `is`/`as` 的 `T[]` 后缀）
 
 ### Non-goals（不做的事情）
 
 - **不是完整的 C#**：不追求 100% C# 兼容性，仅覆盖常见编辑器操作场景
-- **不支持声明方法、复杂数据结构、模块**：仅支持函数定义（推荐顶层）与表达式体 lambda（`x => x + 1`，2026-10 起），不支持类方法与语句体 lambda
+- **不支持声明方法、复杂数据结构、模块**：仅支持函数定义（推荐顶层）与表达式体 lambda（`x => x + 1`），不支持类方法与语句体 lambda
 - **不是通用脚本语言**：专用于 Unity 编辑器场景操作，不具备通用性
 - **不追求性能**：脚本主要用于让 LLM 编写并执行以自动化操作 Unity 编辑器，比人工操作快就行
 - **不支持复杂类型推断**：lambda 参数动态绑定（不写类型），泛型支持有限
@@ -82,7 +82,7 @@ Button saveBtn = null;
 Transform playerTransform = player.transform;
 ```
 
-**说明：** 分号**严格必需**（2026-10 起，breaking change）：所有简单语句——包括 `using`/`break`/`continue`/`return`/`throw`——必须以 `;` 结束；块结构语句（`if`/`while`/`for`/`foreach`/函数体）由 `{}` 界定，不需要分号。行尾是运算符、`.`、逗号或开括号时表达式跨行延续（换行对词法器就是空白）。缺分号会得到定向报错 `Expected ';' (UCMD requires semicolons after statements …)`，位置指向下一 token（CS1002 风格）并注明语句结束行；其他语法错误不受影响。
+**说明：** 分号**严格必需**（breaking change）：所有简单语句——包括 `using`/`break`/`continue`/`return`/`throw`——必须以 `;` 结束；块结构语句（`if`/`while`/`for`/`foreach`/函数体）由 `{}` 界定，不需要分号。行尾是运算符、`.`、逗号或开括号时表达式跨行延续（换行对词法器就是空白）。缺分号会得到定向报错 `Expected ';' (UCMD requires semicolons after statements …)`，位置指向下一 token（CS1002 风格）并注明语句结束行；其他语法错误不受影响。
 
 ### 数据类型
 
@@ -119,9 +119,9 @@ Debug.Log($"{{{name}}}");                   // {Cube}
 
 与 C# 的差异（已收窄到一点）：
 
-- 单个 `}` 直接是字面量，没有 `}}` 转义（`$"{{{x}}}"` 输出 `{值}}`）；插值文本的转义处理已与普通字符串完全一致（2026-10 对齐闭合，`\n`/`\t`/`\r`/`\\`/`\"`/`\uXXXX`/`\UXXXXXXXX` 全部解码）
+- 单个 `}` 直接是字面量，没有 `}}` 转义（`$"{{{x}}}"` 输出 `{值}}`）；插值文本的转义处理已与普通字符串完全一致（对齐闭合：`\n`/`\t`/`\r`/`\\`/`\"`/`\uXXXX`/`\UXXXXXXXX` 全部解码）
 
-### 转义序列（2026-10）
+### 转义序列
 
 字符串字面量支持：`\n`、`\t`、`\r`、`\\`、`\"`、**`\uXXXX`**（4 位十六进制 → 单个 UTF-16 码元，代理区码位产出孤立代理项）、**`\UXXXXXXXX`**（8 位 → Unicode 标量值，BMP 外自动成代理对）：
 
@@ -173,9 +173,9 @@ foreach (var name in names) {
 }
 ```
 
-> ✅ **数组类型声明已支持（2026-08）**：`int[] a = new int[]{1,2};`、`string[] names;`（无初始化器为 null）、`System.String[] dotted` 均可。`new T[]{...}` 现在产出强类型 `T[]`（此前为 `object[]`），`Split(new char[]{','})` 等需要具体类型数组的 API 直接可用。带类型声明的裸数组简写 `int[] a = {1,2};` 同样支持（2026-09）。
+> ✅ **数组类型声明已支持**：`int[] a = new int[]{1,2};`、`string[] names;`（无初始化器为 null）、`System.String[] dotted` 均可。`new T[]{...}` 现在产出强类型 `T[]`（此前为 `object[]`），`Split(new char[]{','})` 等需要具体类型数组的 API 直接可用。带类型声明的裸数组简写 `int[] a = {1,2};` 同样支持。
 
-> ✅ **自定义索引器已支持（2026-10）**：`a[i]` 在数组/List、字符串、字典之外，还支持任意类型的**单参公共 `this[]` 索引器**——多条 fast path 未命中时按 `Item` 属性重载选择（参数类型最派生者胜出）后反射读写。典型场景 Newtonsoft JSON：
+> ✅ **自定义索引器已支持**：`a[i]` 在数组/List、字符串、字典之外，还支持任意类型的**单参公共 `this[]` 索引器**——多条 fast path 未命中时按 `Item` 属性重载选择（参数类型最派生者胜出）后反射读写。典型场景 Newtonsoft JSON：
 >
 > ```csharp
 > using Newtonsoft.Json.Linq;
@@ -210,14 +210,14 @@ var attack = player["stats"]["attack"];
 ```csharp
 // 算术运算
 var sum = 1 + 2;
-var mask = 1 << 10;        // 移位（2026-10）：位掩码常用形态
+var mask = 1 << 10;        // 移位：位掩码常用形态
 var layer = (1 << 5) | (1 << 8);
 var diff = 5 - 3;
 var product = 4 * 2;
 var quotient = 10 / 2;
 var remainder = 7 % 3;
 
-// 一元负号（2026-10）：数值照常；定义了 op_UnaryNegation 的类型直接取反（Vector3/2/4 均支持）
+// 一元负号：数值照常；定义了 op_UnaryNegation 的类型直接取反（Vector3/2/4 均支持）
 var v = new Vector3(1, 2, 3);
 var n = -v;                 // (-1.0, -2.0, -3.0)
 // 未定义该运算符的类型（Transform/Quaternion/Color 等）报错，不静默
@@ -235,11 +235,11 @@ var andResult = true && false;
 var orResult = true || false;
 var notResult = !true;
 
-// 位运算（2026-09）：| & ^ ~，优先级与 C# 一致（&& < | < ^ < & < ==）
+// 位运算：| & ^ ~，优先级与 C# 一致（&& < | < ^ < & < ==）
 var flags = BindingFlags.NonPublic | BindingFlags.Instance;   // 枚举 flags 组合
 var masked = flags & ~BindingFlags.Instance;                  // 掩码清除
 var bits = 5 | 3;
-// 移位 << >> 已支持（2026-10）；枚举间 + / - 按 C# 语义保持拒绝
+// 移位 << >> 已支持；枚举间 + / - 按 C# 语义保持拒绝
 
 // 自增/自减（语句与表达式位置均可：arr[i++]、var n = count++）
 i++;    // 后缀自增
@@ -247,12 +247,12 @@ i++;    // 后缀自增
 i--;    // 后缀自减
 --i;    // 前缀自减
 
-// 类型判断与默认值（2026-08）
+// 类型判断与默认值
 var isStr = obj is string;        // is T → bool（null is T 为 false；不支持 is T x 绑定）
 var zero = default(int);          // default(T) → 类型默认值
 var name = nameof(items);         // nameof(x) → 标识符名字符串（点分名取最后一段）
 
-// 多变量声明（2026-08）
+// 多变量声明
 var a = 1, b = 2, c = 3;
 int x = 10, y = 20;
 
@@ -414,7 +414,7 @@ var first = items.FirstOrDefault();        // LINQ FirstOrDefault
 - 可选参数：未提供时使用方法的默认值
 - 枚举参数：支持 `int` 索引或 `string` 名称
 
-**静态 API 的泛型形式（2026-10 实测全量可用）**——`Object.FindObjectOfType<T>()` / `FindObjectsOfType<T>()`、`ScriptableObject.CreateInstance<T>()`、`EditorGUIUtility.GetBuiltinResource<T>()` 等均支持泛型调用，类型实参**含点分形式**：
+**静态 API 的泛型形式**——`Object.FindObjectOfType<T>()` / `FindObjectsOfType<T>()`、`ScriptableObject.CreateInstance<T>()`、`EditorGUIUtility.GetBuiltinResource<T>()` 等均支持泛型调用，类型实参**含点分形式**：
 
 ```csharp
 var dir = FindObjectOfType<ATPSynthaseDemo.CameraDirector>();   // 点分类型实参 OK
@@ -447,7 +447,7 @@ void CreateCube(string name, float x, float y, float z) {
 var a = CreateCube("A", 0, 1, 0);
 ```
 
-**返回类型位置（2026-10 批次二）**：三种形态等价可解析——C# 风格类型在前、`function` 关键字（返回类型在关键字后）、裸 `function`：
+**返回类型位置**：三种形态等价可解析——C# 风格类型在前、`function` 关键字（返回类型在关键字后）、裸 `function`：
 
 ```csharp
 float Scale(float x) { return x * 2; }          // C# 风格（推荐）
