@@ -4,7 +4,7 @@
 
 ---
 
-## 核心理念：Script is All You Need
+## 核心理念：Script is (Almost) All You Need
 
 > "Less, but Better." — Dieter Rams
 

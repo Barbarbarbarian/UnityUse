@@ -19,13 +19,13 @@ return result;
 
 ### 元数据标签
 
-| 标签 | 用途 | 必需 | 示例 |
-|------|------|------|------|
-| `@name` | 显示名称 | ✅ | `// @name 创建立方体` |
-| `@description` | 功能描述 | ✅ | `// @description 在指定位置创建一个立方体` |
-| `@param` | 参数定义 | 可选 | `// @param position : Vector3 = {x:0,y:0,z:0} "初始位置"` |
-| `@category` | 分类 | 可选 | `// @category 场景操作` |
-| `@returns` | 返回值说明 | 可选 | `// @returns 创建的 GameObject` |
+| 标签             | 用途    | 必需  | 示例                                                    |
+| -------------- | ----- | --- | ----------------------------------------------------- |
+| `@name`        | 显示名称  | ✅   | `// @name 创建立方体`                                      |
+| `@description` | 功能描述  | ✅   | `// @description 在指定位置创建一个立方体`                        |
+| `@param`       | 参数定义  | 可选  | `// @param position : Vector3 = {x:0,y:0,z:0} "初始位置"` |
+| `@category`    | 分类    | 可选  | `// @category 场景操作`                                   |
+| `@returns`     | 返回值说明 | 可选  | `// @returns 创建的 GameObject`                          |
 
 ### 参数格式
 
