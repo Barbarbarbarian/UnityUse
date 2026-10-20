@@ -1,14 +1,66 @@
-# UCMD 脚本语言速览
+# UCMD 脚本语言速成
 
-UCMD 是一种解释执行的脚本语言，语法以 C# 为基底、按 AI Agent 的使用场景做了定向放宽与扩展——在沙箱内改完即跑，无编译与域重载等待。本速览为各章节的导读，**章节全文经 `script_ref(section)` 获取**；与 C# 的行为差异逐条见各章节及 CSharpCompatibility 文档（技能包 references/ 内）。
+UCMD 是解释执行的 C# 基底脚本语言：改完即跑，无编译与域重载等待，在沙箱内运行。本页是语言速成——**读完即可上手绝大多数 Unity 操作任务**；更深的细节见文末章节索引。
 
-| section | 内容 | 何时读 |
-|---------|------|--------|
-| `basic` | 设计理念与边界、基本语法全集（声明/字符串/数组/运算符/移位/类型转换/循环/对象创建/方法调用/函数定义/属性赋值） | 写任何脚本前先读 |
-| `types` | 程序集与类型访问范围、asmdef 限制、短名解析 | 类型解析失败 / 跨程序集访问时 |
-| `control` | do-while、switch、完整示例脚本 | 需要控制流与可照抄骨架时 |
-| `builtin` | 内置变量/函数、PropUtils、DebugUtils、触发规则 | 使用内置能力时 |
-| `safety` | 安全模型、被拦截类目、执行限制、已知 LLM 陷阱 | 涉及文件/网络/反射等敏感操作前**必读** |
-| `addon` | Addon 文件格式、元数据标签、参数注入 | 编写可复用插件时 |
+## 最小工作循环（创建 → 改 → 查 → 删）
 
-> 本速览为人工维护；章节内容以各文件为准。
+```csharp
+// 创建
+var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+cube.transform.position = new Vector3(0, 5, 0);
+
+// 组件：泛型取、加、改
+cube.AddComponent<Rigidbody>();
+var rb = cube.GetComponent<Rigidbody>();
+rb.mass = 10f;
+
+// 查找（只找激活物体！inactive 用工具端 find_objects）
+var player = GameObject.Find("Player");
+
+// 销毁（Edit 模式用 DestroyImmediate 才即时生效）
+UnityEngine.Object.Destroy(cube);
+```
+
+## 语言基线
+
+- **语句严格以 `;` 结尾**（含 `using`/`break`/`continue`/`return`/`throw`）；块语句由 `{}` 界定；缺分号报 `Expected ';'`
+- **声明**：`var` 最稳；基元与 using 解析的短名可显式（`int i;`、`Button b;`）；泛型可显式（`List<int> l;`、`System.Collections.Generic.List<int> l;`）；**纯点分声明不支持**（`UnityEngine.UI.Button b;` → `Unexpected token`）——点分名在参数/表达式位置可用（`GetComponent(TMPro.TMP_Text)`）
+- **默认导入**：`UnityEngine`、`System`、`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直达）；编辑器下另有 `UnityEditor`。**`System.Linq` 需显式 `using`**；扩展方法按精确命名空间匹配（using 不递归）
+- **已支持**：字符串插值 `$"..."`、`?.`/`??`、三元、`as`/`is` 判型、位运算与移位 `<< >>`、`typeof(T)`、对象/集合初始化器、数组声明与 `int[] a = {1,2}` 简写、`do`-`while`、`switch`（节尾隐式 break、case 可非常量）、顶层函数（递归深度 50）
+- **不支持**：Lambda（`=>`，LINQ 仅无参方法）、catch/`throw`（`try`/`finally` 可用）、模式绑定（`is T x`）、`x?[0]`、函数访问修饰符、命名参数、协程/线程、类定义
+- **反射**：读放行（`typeof`/`GetType()`/`GetField(s)`/`GetValue`）；写与任意 `Invoke` 拦截 → 字段写走 `PropUtils.SetProperty`（序列化字段，Undo）或 `DebugUtils.SetFieldValue`（纯 C# 对象）
+- **顶层函数**：`int Fib(int n) { ... }` 或 `function Fib(n) { ... }`；递归限深 50；函数体内定义的函数在外层执行后注册为全局
+
+## 常用 API 速查
+
+| 任务 | 写法 |
+|------|------|
+| 找物体（仅激活） | `GameObject.Find("Player")` |
+| 全量查找（含 inactive） | `Object.FindObjectsOfType<T>(true)` |
+| 组件 | `GetComponent<T>()` / `AddComponent<T>()` / `GetComponentsInChildren<T>()` |
+| 序列化字段写（Undo） | `PropUtils.SetProperty(comp, "fieldName", value)` |
+| 私有字段读 | `PropUtils.GetProperty` / `DebugUtils.GetFields` / `Dump` |
+| 纯 C# 对象字段写 | `DebugUtils.SetFieldValue(obj, "name", value)` |
+| 输出 | `log()` / `print()` / `warn()` / `error()` / `dump()` |
+| 类型诊断 | `findType("X")` / `canResolveType("X")` / `listTypesInAssembly` |
+
+## 三大高频陷阱
+
+1. **点分类型声明是解析错误**（`TMPro.TMP_Text t = ...;` → `Unexpected token: 'TMPro'`）——不是"类型不存在"，改 `var`/`using` + 短名/泛型形式
+2. **`GameObject.Find` 不含 inactive 物体**——找不到先怀疑目标未激活，用 `find_objects`
+3. **对象创建上限 512/脚本**（只数 UnityEngine.Object）——错误会给出分批/提额两条出路并列出最后 3 个创建；失败前对象不回滚
+
+## 安全边界
+
+网络、进程、注册表、工程外文件写、反射写/任意 `Invoke`、成员级黑名单（`OpenURL`/`EditorApplication.Exit`/对话框等）一律拦截；`System.IO` 仅工程内只读白名单。名单制纵深防御，**非隔离边界——不要执行不可信脚本**。
+
+## 章节索引
+
+| section | 内容 |
+|---------|------|
+| `basic` | 设计边界与基本语法全集：声明/字符串/数组/运算符/类型转换/循环/对象创建/方法调用/函数定义/属性赋值 |
+| `types` | 程序集与类型访问范围、asmdef 限制、短名解析 |
+| `control` | do-while、switch、完整示例 |
+| `builtin` | 内置变量/函数、PropUtils、DebugUtils、触发规则 |
+| `safety` | 安全模型、被拦截类目、执行限制、已知 LLM 陷阱 |
+| `addon` | Addon 文件格式、元数据标签、参数注入 |
