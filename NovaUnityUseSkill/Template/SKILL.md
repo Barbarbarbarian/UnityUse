@@ -214,7 +214,7 @@ cube.AddComponent<Rigidbody>();
 var rb = cube.GetComponent<Rigidbody>();
 rb.mass = 10f;
 cube.SetActive(true);
-Destroy(cube);                                               // frame-delayed; DestroyImmediate in Edit mode
+Destroy(cube);                                               // Editor: immediate + undoable; Play: frame-delayed
 
 if (cube != null) { cube.SetActive(true); }
 for (var i = 0; i < 10; i++) {
@@ -290,7 +290,7 @@ UnityUse get_logs --since="<ts>" --filter="marker" # poll async-command results
 - **Exit code (2026-10)**: a failed script (parse/safety/runtime) makes the CLI process exit non-zero (1); success exits 0 — shell-level automation can branch on it. On failure the CLI prints an `Output (printed before the failure)` section (up to 200 lines) ahead of `Errors:` — diagnostics already logged before the crash are never lost, no need to re-run with null guards just to recover them.
 - **Empty output is normal**: `log()` inside a branch that didn't run prints `Output: (none — script ran but log()/print() was not reached)` — re-check the script's conditionals before assuming output was lost.
 - **Unity may reject an operation without failing the script** (e.g. `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script logs a Unity Error but doesn't throw): the rejection appears under `Unity console errors (N)` / the `unity_console_errors` field. Treat that section as "the script ran, but Unity refused an operation — verify the side effect actually happened."
-- **Runtime failures are NOT rolled back**: a `PARTIAL_RESULTS` hint means objects created / properties changed before the failure (plus leftovers from earlier attempts) may still be in the scene. Compare `list_hierarchy`/`get_object` against your plan, clean up (`DestroyImmediate`), then retry.
+- **Runtime failures are NOT rolled back**: a `PARTIAL_RESULTS` hint means objects created / properties changed before the failure (plus leftovers from earlier attempts) may still be in the scene. Compare `list_hierarchy`/`get_object` against your plan, clean up (`Destroy` / `DestroyImmediate` — both immediate in Editor scripts), then retry.
 
 ## After Editing .cs Files (Compilation Loop)
 

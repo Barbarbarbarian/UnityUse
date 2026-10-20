@@ -17,7 +17,7 @@ rb.mass = 10f;
 // 查找（只找激活物体！inactive 用工具端 find_objects）
 var player = GameObject.Find("Player");
 
-// 销毁（Edit 模式用 DestroyImmediate 才即时生效）
+// 销毁（编辑器内即时生效且可撤销；Play 模式帧末延迟）
 UnityEngine.Object.Destroy(cube);
 ```
 
