@@ -243,7 +243,7 @@ The `.g4` files are the single source of truth for syntax. Never hand-edit files
 4. **Add corpus cases**: positive/negative cases to `tools/UcmdHarness/corpus/` (`corpus/relaxed/` is historical — cases the old legacy parser rejected; they parse like any other case now)
 5. **Verify (dump-diff)**: `dotnet run -- --dump-corpus > after.txt` and diff against a dump taken BEFORE the change — every difference must be an intended one; unplanned accept/reject flips or AST diffs are regressions
 6. **Recompile the Editor**: junctioned package changes are not always picked up by `AssetDatabase.Refresh()` — force-reimport the changed `.cs` files via `AssetDatabase.ImportAsset(..., ForceSynchronousImport)` if the compile doesn't trigger
-7. **Smoke test** in the Editor via `execute_script` (success case + a parse-error case), then update docs: `Docs/Embedded/script_ref/<section>.md` is the single source (embedded into binaries and served by `script_ref`; regenerate overviews with `python tools/gen-docs-overview.py`, then `dotnet run tools/EmbeddedDocsCatalogTests.cs` must stay green)
+7. **Smoke test** in the Editor via `execute_script` (success case + a parse-error case), then update docs: `Docs/Embedded/script_ref/<section>.md` is the single source (embedded into binaries and served by `script_ref`; overviews are hand-maintained (the mechanical generator was retired — its output quality was rejected; edit `overview.md` directly), then `dotnet run tools/EmbeddedDocsCatalogTests.cs` must stay green)
 
 Note: a change that intentionally alters behavior of currently-valid scripts (not just accepting new ones) is a breaking change — discuss first, and make the intended corpus diffs explicit in the change description.
 
