@@ -416,7 +416,7 @@ const SPECS: ToolSpec[] = [
   {
     name: 'unity_use_run_usl',
     command: 'run_usl',
-    description: 'Submit a UIS input script (timeline of move/click/drag/type/key/wait verbs, one line '
+    description: 'Submit a USL sequence script (timeline of move/click/drag/type/key/wait verbs plus action verbs log/pause_editor/stop_play/screenshot/profiler_record/profiler_stop, one line '
       + 'per frame — see Docs/USL.md). Pass script_path (project-relative .usl file) or inline '
       + 'code. Parse errors return ALL errors without starting. Single flight: one script at a time. '
       + 'wait=true polls usl_status client-side until a terminal state (recommended for short scripts). '

@@ -328,6 +328,71 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual("completed", second.status);
             Assert.AreEqual(1, second.failures.Count, "第二轮同行号失败不应被上一轮的去重状态吞掉");
         }
+
+        // ── 动作动词(2026-10 批次):执行语义 ──
+
+        [Test]
+        public void LogVerb_InfoLevel_Completes()
+        {
+            var snap = RunToTerminal("log \"scheduler log test\"");
+            Assert.AreEqual("completed", snap.status);
+            Assert.IsEmpty(snap.failures);
+        }
+
+        [Test]
+        public void EditorActionVerbs_WithoutHook_FailWithGuidance()
+        {
+            // headless 无编辑器宿主:钩子 null → 失败收口带 `?` 指引
+            var savedHook = UnityUse.InputScript.UisEditorHooks.RunEditorAction;
+            UnityUse.InputScript.UisEditorHooks.RunEditorAction = null;
+            try
+            {
+                var snap = RunToTerminal("stop_play");
+                Assert.AreEqual("failed", snap.status);
+                StringAssert.Contains("editor-only", snap.error!.message);
+            }
+            finally { UnityUse.InputScript.UisEditorHooks.RunEditorAction = savedHook; }
+        }
+
+        [Test]
+        public void EditorActionVerbs_WithHook_ResultFlowsThroughSeverity()
+        {
+            var savedHook = UnityUse.InputScript.UisEditorHooks.RunEditorAction;
+            var seen = new System.Collections.Generic.List<string>();
+            UnityUse.InputScript.UisEditorHooks.RunEditorAction = (verb, args) =>
+            {
+                seen.Add(verb);
+                return UnityUse.InputScript.UisResult.Ok();
+            };
+            try
+            {
+                var snap = RunToTerminal("pause_editor true\nprofiler_stop");
+                Assert.AreEqual("completed", snap.status);
+                CollectionAssert.AreEqual(new[] { "pause_editor", "profiler_stop" }, seen);
+            }
+            finally { UnityUse.InputScript.UisEditorHooks.RunEditorAction = savedHook; }
+
+            // 失败传播:`?` 降级记录
+            UnityUse.InputScript.UisEditorHooks.RunEditorAction = (verb, args) =>
+                UnityUse.InputScript.UisResult.Fail("boom");
+            try
+            {
+                var snap2 = RunToTerminal("stop_play?");
+                Assert.AreEqual("completed", snap2.status);
+                Assert.AreEqual(1, snap2.failures.Count);
+                StringAssert.Contains("boom", snap2.failures[0]);
+            }
+            finally { UnityUse.InputScript.UisEditorHooks.RunEditorAction = savedHook; }
+        }
+
+        [Test]
+        public void ScreenshotVerb_PlayerFallback_CompletesInEditMode()
+        {
+            // 编辑态(等价 player 兜底路径:钩子 null 走 ScreenCapture)不炸即过——
+            // 真实落盘由活体冒烟覆盖
+            var snap = RunToTerminal("screenshot?");
+            Assert.AreEqual("completed", snap.status);
+        }
     }
 }
 #endif

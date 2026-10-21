@@ -250,6 +250,57 @@ namespace UnityUse.Test.Editor
             Assert.IsNotEmpty(errors);
             StringAssert.Contains("down", errors[0].Message);
         }
+
+        // ── 动作动词(2026-10 批次):形态 + `!` 拒绝 ──
+
+        [Test]
+        public void ActionVerbs_ValidForms_Parse()
+        {
+            ParseOk("log \"checkpoint reached\"");
+            ParseOk("log \"careful\" warning");
+            ParseOk("pause_editor");
+            ParseOk("pause_editor false");
+            ParseOk("stop_play");
+            ParseOk("screenshot");
+            ParseOk("screenshot \"Temp/shot1.png\"");
+            ParseOk("profiler_record");
+            ParseOk("profiler_record \"Temp/prof.data\"");
+            ParseOk("profiler_stop");
+        }
+
+        [Test]
+        public void ActionVerbs_Bang_Rejected()
+        {
+            // 动作动词无射线/目标语义,'!' 无意义——校验层拒绝(语法层不感知动词身份)
+            foreach (var src in new[] { "log! \"x\"", "pause_editor!", "stop_play!",
+                                        "screenshot! \"a.png\"", "profiler_record!", "profiler_stop!" })
+            {
+                var (_, errors) = UisDriver.Parse(src);
+                Assert.IsNotEmpty(errors, src + " 应被拒绝");
+                StringAssert.Contains("'!' is meaningless", errors[0].Message, src);
+            }
+        }
+
+        [Test]
+        public void ActionVerbs_BadShapes_Reported()
+        {
+            var (_, e1) = UisDriver.Parse("log");                 // 缺消息
+            Assert.IsNotEmpty(e1);
+            StringAssert.Contains("form", e1[0].Message);
+
+            var (_, e2) = UisDriver.Parse("log \"x\" verbose");  // 级别非法
+            Assert.IsNotEmpty(e2);
+            StringAssert.Contains("level", e2[0].Message);
+
+            var (_, e3) = UisDriver.Parse("pause_editor maybe");   // 非 true/false
+            Assert.IsNotEmpty(e3);
+
+            var (_, e4) = UisDriver.Parse("screenshot shot.png");   // 裸路径(含点非 IDENT)——语法层就炸
+            Assert.IsNotEmpty(e4);
+
+            var (_, e5) = UisDriver.Parse("stop_play now");        // 多余参数
+            Assert.IsNotEmpty(e5);
+        }
     }
 }
 #endif

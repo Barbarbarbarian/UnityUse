@@ -470,12 +470,96 @@ namespace UnityUse.InputScript
                     yield break;
                 }
 
+                // ── 动作动词（2026-10 批次）：世界/编辑器操作，与输入动词两族并存 ──
+
+                case "log":
+                {
+                    var (message, level) = ParseLog(act);
+                    switch (level)
+                    {
+                        case "warning": Debug.LogWarning($"[USL] {message}"); break;
+                        case "error": Debug.LogError($"[USL] {message}"); break;
+                        default: Debug.Log($"[USL] {message}"); break;
+                    }
+                    yield break;
+                }
+
+                case "pause_editor":
+                case "stop_play":
+                case "profiler_record":
+                case "profiler_stop":
+                {
+                    var args = ParseActionArgs(act);
+                    var hook = UisEditorHooks.RunEditorAction;
+                    if (hook == null)
+                    {
+                        // Player/无编辑器宿主：按失败收口（`?` 容忍）——动作动词是 Editor 能力
+                        Apply(UisResult.Fail(
+                            $"'{act.Verb}' is an editor-only action (no editor host in this build); " +
+                            "suffix '?' to tolerate when targeting player builds"), act);
+                        yield break;
+                    }
+                    Apply(hook(act.Verb, args), act);
+                    yield break;
+                }
+
+                case "screenshot":
+                {
+                    var args = ParseActionArgs(act);
+                    var hook = UisEditorHooks.RunEditorAction;
+                    if (hook != null)
+                    {
+                        Apply(hook(act.Verb, args), act);
+                    }
+                    else
+                    {
+                        // Player 兜底：设备级截屏（帧末异步落盘；无 view/output 定制）
+                        var path = args.Length > 0 ? args[0] as string : null;
+                        var file = path != null && path.Trim().Length > 0 ? path : $"usl_shot_{DateTime.Now:HHmmss}.png";
+                        UnityEngine.ScreenCapture.CaptureScreenshot(file);
+                        Debug.Log($"[USL] screenshot (player) -> {file} (written at end of frame)");
+                    }
+                    yield break;
+                }
+
                 default:
                     ThrowFail(act, null,
                         $"verb '{act.Verb}' is not executable on this backend",
                         null, "known verbs: " + string.Join(", ", UisDriver.KnownVerbs));
                     yield break;
             }
+        }
+
+        /// <summary>log 动词参数：STRING 消息 + 可选 IDENT 级别（info|warning|error，校验层已保证）。</summary>
+        private static (string message, string level) ParseLog(UisActionStmt act)
+        {
+            var message = "";
+            var level = "info";
+            foreach (var a in act.Args)
+            {
+                if (a is UisStringArg s) message = s.Value;
+                else if (a is UisIdentArg id) level = id.Name;
+            }
+            return (message, level);
+        }
+
+        /// <summary>动作动词参数 → object?[]（校验层保证形状；字符串解引号、bool 解析）。</summary>
+        private static object?[] ParseActionArgs(UisActionStmt act)
+        {
+            var list = new List<object?>();
+            foreach (var a in act.Args)
+            {
+                switch (a)
+                {
+                    case UisStringArg s: list.Add(s.Value); break;
+                    case UisIdentArg id:
+                        if (id.Name == "true") list.Add(true);
+                        else if (id.Name == "false") list.Add(false);
+                        else list.Add(id.Name);
+                        break;
+                }
+            }
+            return list.ToArray();
         }
 
         private static (UisTarget? target, int notches) ParseScroll(UisActionStmt act)

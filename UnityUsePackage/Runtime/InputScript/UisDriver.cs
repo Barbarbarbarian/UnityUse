@@ -17,12 +17,18 @@ namespace UnityUse.InputScript
     /// </summary>
     public static class UisDriver
     {
-        /// <summary>支持的动词表（驱动层语义校验 + 未知动词建议来源）。</summary>
+        /// <summary>支持的动词表（驱动层语义校验 + 未知动词建议来源）。两族并存：
+        /// 输入动词（物理忠实契约）+ 动作动词（世界/编辑器操作，2026-10 批次）。</summary>
         public static readonly string[] KnownVerbs =
         {
             "move", "click", "key", "tap", "type", "drag", "hold", "scroll",
-            "wait", "wait-until-active", "wait-until-log", "repeat"
+            "wait", "wait-until-active", "wait-until-log", "repeat",
+            "log", "pause_editor", "stop_play", "screenshot", "profiler_record", "profiler_stop"
         };
+
+        /// <summary>动作动词（无射线/目标语义，`!` 修饰符无意义——校验层拒绝）。</summary>
+        private static readonly HashSet<string> ActionVerbs = new()
+        { "log", "pause_editor", "stop_play", "screenshot", "profiler_record", "profiler_stop" };
 
         /// <summary>需要注入后端（P2）才能执行的动词——P1 dispatch 后端下提交期即报能力错误。</summary>
         public static readonly string[] InjectedOnlyVerbs = { "key", "tap", "hold", "type" };
@@ -212,7 +218,53 @@ namespace UnityUse.InputScript
                 case "wait-until-log":
                     ValidateWaitUntil(act, errors, requirePath: false);
                     break;
+
+                // ── 动作动词（2026-10 批次）──
+
+                case "log":
+                    // log "message" [info|warning|error] —— STRING 消息必带，级别可选
+                    if (act.Args.Count is < 1 or > 2 || act.Args[0] is not UisStringArg)
+                        errors.Add(err(act.Line, "log: form is 'log \"message\" [info|warning|error]'",
+                            "message is a quoted string (it lands in get_logs with a [USL] prefix)"));
+                    else if (act.Args.Count == 2 &&
+                             (act.Args[1] is not UisIdentArg lvl || lvl.Name is not ("info" or "warning" or "error")))
+                        errors.Add(err(act.Line, "log: level must be one of info|warning|error"));
+                    break;
+
+                case "pause_editor":
+                    // pause_editor [true|false] —— 目标值可选，默认 true
+                    if (act.Args.Count > 1 || (act.Args.Count == 1 &&
+                             (act.Args[0] is not UisIdentArg v || v.Name is not ("true" or "false"))))
+                        errors.Add(err(act.Line, "pause_editor: form is 'pause_editor [true|false]'",
+                            "freezes the editor (player loop) at this timeline point; false resumes"));
+                    break;
+
+                case "stop_play":
+                case "profiler_stop":
+                    if (act.Args.Count != 0)
+                        errors.Add(err(act.Line, $"{verb}: takes no arguments"));
+                    break;
+
+                case "screenshot":
+                    // screenshot ["path.png"] —— 路径可选（默认 Temp/ 时间戳名），必须引号（IDENT 不含 '.'）
+                    if (act.Args.Count > 1 || (act.Args.Count == 1 && act.Args[0] is not UisStringArg))
+                        errors.Add(err(act.Line, "screenshot: form is 'screenshot [\"path.png\"]'",
+                            "game view by default; path must be quoted (dots/spaces are not valid bare words); written at end of frame — follow with 'wait 10f' before reading"));
+                    break;
+
+                case "profiler_record":
+                    // profiler_record ["session.data"] —— 会话文件可选（相对工程根；缺省内存缓冲模式）
+                    if (act.Args.Count > 1 || (act.Args.Count == 1 && act.Args[0] is not UisStringArg))
+                        errors.Add(err(act.Line, "profiler_record: form is 'profiler_record [\"file.data\"]'",
+                            "with a path, records to a Profiler session file; without, in-memory buffer (pair with profiler_stop)"));
+                    break;
             }
+
+            // 动作动词无射线/目标语义：'!' 修饰符无意义，校验层拒绝（语法层不感知动词身份）
+            if (ActionVerbs.Contains(verb) && act.Severity == UisSeverity.Strict)
+                errors.Add(err(act.Line,
+                    $"{verb}: '!' is meaningless for action verbs (no raycast/target semantics)",
+                    "remove the '!' — or use '?' to tolerate editor-only unavailability"));
 
             // 单位合法性（所有数值参数统一检查）
             foreach (var n in act.Args.OfType<UisNumberArg>())

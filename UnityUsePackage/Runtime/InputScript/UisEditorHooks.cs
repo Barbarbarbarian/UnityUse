@@ -33,5 +33,18 @@ namespace UnityUse.InputScript
 
         /// <summary>全局上限：最大事件数。</summary>
         public static Func<int>? GetMaxEvents;
+
+        /// <summary>
+        /// 动作动词执行入口（2026-10 批次）：动词名 + 已解析的参数值，返回 Ok/Fail 走调度器
+        /// 既有 Apply 严重度分流。Editor 宿主接线 pause_editor/stop_play/screenshot/profiler_*；
+        /// Player 下恒 null（调度器按 editor-only 失败收口，`?` 可容忍）。log 不经此（UnityEngine 直达）。
+        /// 参数约定（按动词校验层保证）：
+        ///   pause_editor: args[0]=bool（缺省 true）
+        ///   stop_play:    无参
+        ///   screenshot:  args[0]=string?（输出路径，相对工程根/绝对）
+        ///   profiler_record: args[0]=string?（会话 .data 路径）
+        ///   profiler_stop:  无参
+        /// </summary>
+        public static Func<string, object?[], UisResult>? RunEditorAction;
     }
 }

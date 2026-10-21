@@ -1,4 +1,5 @@
 #nullable enable
+using UnityUse.Editor.Commands;
 using UnityUse.Editor.Utils;
 using UnityUse.InputScript;
 using UnityEditor;
@@ -97,6 +98,10 @@ namespace UnityUse.InputScript.Editor
             UisEditorHooks.GetDefaultBackend = () => UisRecorderSettings.DefaultBackend;
             UisEditorHooks.GetMaxDurationSec = () => InputScriptSettings.MaxDurationSec;
             UisEditorHooks.GetMaxEvents = () => InputScriptSettings.MaxEvents;
+
+            // 动作动词执行入口（2026-10 批次）：实现镜像 TriggerRuleActions（Editor/Utils，
+            // 规则引擎的动作执行器是这套语义的原型）
+            UisEditorHooks.RunEditorAction = RunEditorAction;
 
             // 录制器的 Play 联动（常驻宿主——面板关闭时延迟启动与退出自动保存仍生效；
             // 面板实例字段不跨域重载，意图走 SessionState）
@@ -312,6 +317,76 @@ namespace UnityUse.InputScript.Editor
                 Debug.LogWarning($"[Recorder] recovery of interrupted recording failed: {ex.Message}");
             }
             TryDeleteFlushFile();
+        }
+
+        // ── 动作动词执行器（UisEditorHooks.RunEditorAction 的接线端；实现镜像 TriggerRuleActions） ──
+
+        private static UisResult RunEditorAction(string verb, object?[] args)
+        {
+            try
+            {
+                switch (verb)
+                {
+                    case "pause_editor":
+                    {
+                        // 脚本自暂停：必须先置 _wePaused 再暂停，否则 pauseStateChanged 的
+                        // 外部暂停守卫会把运行中的脚本当场 abort（冻结 player loop 饿死调度器）
+                        var target = args.Length > 0 && args[0] is bool b ? b : true;
+                        _wePaused = target;
+                        EditorApplication.isPaused = target;
+                        return UisResult.Ok();
+                    }
+
+                    case "stop_play":
+                        // 脚本生命周期绑定 Play 会话（§13）：动词执行后本脚本由 ExitingPlayMode
+                        // 裁决按 aborted 收尾——设计行为，不是动词失败
+                        EditorApplication.isPlaying = false;
+                        return UisResult.Ok();
+
+                    case "profiler_record":
+                    {
+                        var sessionFile = args.Length > 0 ? args[0] as string : null;
+                        if (!string.IsNullOrEmpty(sessionFile))
+                        {
+                            var path = sessionFile!;
+                            if (!Path.IsPathRooted(path))
+                                path = Path.Combine(Path.GetDirectoryName(Application.dataPath)!, path);
+                            if (!ProfilerDriverAdapter.TryStartSessionRecording(path))
+                                return UisResult.Fail($"profiler session start failed for '{path}' — falling back to in-memory buffer is NOT automatic here; check the path/Profiler window");
+                        }
+                        else
+                        {
+                            ProfilerDriverAdapter.SetRecordingEnabled(true);
+                        }
+                        return UisResult.Ok();
+                    }
+
+                    case "profiler_stop":
+                        ProfilerDriverAdapter.StopRecording();
+                        return UisResult.Ok();
+
+                    case "screenshot":
+                    {
+                        // 薄封装 ScreenshotCommands（默认 game 视图；输出路径可选）。
+                        // Game 视图异步帧末落盘——脚本里跟一句 wait 10f 再读文件
+                        var outputPath = args.Length > 0 ? args[0] as string : null;
+                        var json = outputPath != null
+                            ? $"{{\"view\":\"game\",\"output_path\":\"{outputPath.Replace("\\", "\\\\")}\"}}"
+                            : "{\"view\":\"game\"}";
+                        var result = ScreenshotCommands.CaptureScreenshot(json);
+                        return result.success
+                            ? UisResult.Ok()
+                            : UisResult.Fail(result.error ?? "screenshot failed");
+                    }
+
+                    default:
+                        return UisResult.Fail($"unknown editor action verb '{verb}'");
+                }
+            }
+            catch (Exception ex)
+            {
+                return UisResult.Fail($"{verb} threw: {ex.Message}");
+            }
         }
 
         private static void OnScriptStarted(string? scriptPath)
