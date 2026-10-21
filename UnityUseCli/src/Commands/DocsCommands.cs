@@ -54,17 +54,17 @@ Examples:
 }
 
 /// <summary>
-/// uis_ref command - Print UIS input-script language reference sections (embedded)
+/// usl_ref command - Print UIS input-script language reference sections (embedded)
 /// </summary>
-public class UisRefCommand : UnityCommandBase
+public class UslRefCommand : UnityCommandBase
 {
-    public UisRefCommand() : base(
-        name: "uis_ref",
+    public UslRefCommand() : base(
+        name: "usl_ref",
         description: "Print UIS input-script language reference (embedded; section optional)",
-        usage: "uis_ref [section]",
+        usage: "usl_ref [section]",
         detailDescription: @"Print UIS (Unity Input Script) language reference. Without an argument prints
 the mechanical overview; with a section name prints the full chapter. Same
-source files the MCP uis_ref tool serves.
+source files the MCP usl_ref tool serves.
 
 Sections:
 - verbs      全部动词与帧语义
@@ -76,10 +76,10 @@ Sections:
 - examples   完整示例
 
 Examples:
-- uis_ref                     # overview (section index)
-- uis_ref verbs               # full verb table",
+- usl_ref                     # overview (section index)
+- usl_ref verbs               # full verb table",
         validator: args => args.Length <= 1,
-        action: args => Console.Write(DocsCommandHelper.Resolve("uis_ref", args.FirstOrDefault())))
+        action: args => Console.Write(DocsCommandHelper.Resolve("usl_ref", args.FirstOrDefault())))
     {
     }
 }

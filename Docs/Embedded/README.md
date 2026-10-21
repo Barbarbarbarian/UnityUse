@@ -3,7 +3,7 @@
 这里的内容会在编译时经 `UnityUseCore.csproj` 的 `<EmbeddedResource>` 嵌入程序集，
 由 `DocCatalog` 运行时读取——**外部文本文件是唯一源**，二进制里的内容是构建产物。
 
-- `uis_ref/<section>.md` → MCP 工具 `uis_ref(section)` 的各节；`overview.md` = 无参速览
+- `usl_ref/<section>.md` → MCP 工具 `usl_ref(section)` 的各节；`overview.md` = 无参速览
 - `script_ref/<section>.md` → MCP 工具 `script_ref(section)` 的各节；`overview.md` = 无参速览（机械拼接生成，见 tools/gen-docs-overview）
 - `workflow/overview.md` → MCP 工具 `workflow()` 的全部内容
 

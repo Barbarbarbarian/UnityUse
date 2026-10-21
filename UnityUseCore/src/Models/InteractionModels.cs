@@ -61,7 +61,7 @@ public class FillInputFieldParameters
 }
 
 /// <summary>
-/// run_input_script 命令参数（UIS 输入脚本，详见 Docs/UISInputScript.md）
+/// run_usl 命令参数（UIS 输入脚本，详见 Docs/UISInputScript.md）
 /// </summary>
 public class RunInputScriptParameters
 {

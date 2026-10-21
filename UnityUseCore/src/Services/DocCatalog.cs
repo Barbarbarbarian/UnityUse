@@ -9,8 +9,8 @@ namespace UnityUse.Core.Services;
 /// 运行时按键读取。外部 .md 文件是唯一源——二进制里的内容是构建产物，禁止在代码里
 /// 手写文档字符串再"同步"过来（那正是本机制要消灭的双源漂移）。
 ///
-/// 键形如 "uis_ref/verbs"（对应 Docs/Embedded/uis_ref/verbs.md）。
-/// 消费方：UnityMcpServer 的 script_ref / uis_ref / workflow 工具。
+/// 键形如 "usl_ref/verbs"（对应 Docs/Embedded/usl_ref/verbs.md）。
+/// 消费方：UnityMcpServer 的 script_ref / usl_ref / workflow 工具。
 /// </summary>
 public static class DocCatalog
 {
@@ -18,7 +18,7 @@ public static class DocCatalog
     private static readonly object Gate = new();
     private static bool _loaded;
 
-    /// <summary>目录前缀 = 工具名（如 "uis_ref"）下的全部章节键，按文件名排序。</summary>
+    /// <summary>目录前缀 = 工具名（如 "usl_ref"）下的全部章节键，按文件名排序。</summary>
     public static IReadOnlyList<string> ListSections(string tool)
     {
         Load();
@@ -69,7 +69,7 @@ public static class DocCatalog
         return null;
     }
 
-    /// <summary>"uis_ref" + "verbs" → "uis_ref/verbs"。</summary>
+    /// <summary>"usl_ref" + "verbs" → "usl_ref/verbs"。</summary>
     public static string? Get(string tool, string section)
         => Get($"{tool.TrimEnd('/')}/{section.TrimStart('/')}");
 
@@ -84,8 +84,8 @@ public static class DocCatalog
     /// </summary>
     private static readonly string[] KnownKeys =
     {
-        "uis_ref/overview", "uis_ref/verbs", "uis_ref/targeting", "uis_ref/timing",
-        "uis_ref/waits", "uis_ref/errors", "uis_ref/backends", "uis_ref/examples",
+        "usl_ref/overview", "usl_ref/verbs", "usl_ref/targeting", "usl_ref/timing",
+        "usl_ref/waits", "usl_ref/errors", "usl_ref/backends", "usl_ref/examples",
         "script_ref/overview", "script_ref/basic", "script_ref/types", "script_ref/control",
         "script_ref/builtin", "script_ref/safety", "script_ref/addon",
         "workflow/overview",

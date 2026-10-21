@@ -47,8 +47,8 @@ $ReferencesDir = Join-Path $OutputDir "references"
 if (Test-Path $ReferencesDir) { Remove-Item -Recurse -Force $ReferencesDir }
 New-Item -ItemType Directory -Path $ReferencesDir -Force | Out-Null
 Copy-Item -Path (Join-Path $RepoRoot "Docs/CSharpCompatibility.md") -Destination (Join-Path $ReferencesDir "CSharpCompatibility.md") -Force
-# 嵌入文档目录整树拷贝（工具章节文件 = script_ref/uis_ref 的单一源；SKILL.md 文档地图指向它们）
-Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/uis_ref") -Destination $ReferencesDir -Recurse -Force
+# 嵌入文档目录整树拷贝（工具章节文件 = script_ref/usl_ref 的单一源；SKILL.md 文档地图指向它们）
+Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/usl_ref") -Destination $ReferencesDir -Recurse -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/script_ref") -Destination $ReferencesDir -Recurse -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/workflow") -Destination $ReferencesDir -Recurse -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/RuntimePlayer.md") -Destination (Join-Path $ReferencesDir "RuntimePlayer.md") -Force

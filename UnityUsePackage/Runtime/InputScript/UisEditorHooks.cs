@@ -28,7 +28,7 @@ namespace UnityUse.InputScript
         /// <summary>录制输出目录（相对工程根；null = 默认 InputRecordings）。</summary>
         public static Func<string?>? GetRecorderOutputDir;
 
-        /// <summary>run_input_script 的默认后端（面板/EditorPrefs；null = auto）。</summary>
+        /// <summary>run_usl 的默认后端（面板/EditorPrefs；null = auto）。</summary>
         public static Func<string?>? GetDefaultBackend;
 
         /// <summary>全局上限：最大事件数。</summary>

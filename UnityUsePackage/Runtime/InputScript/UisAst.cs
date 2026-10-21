@@ -30,7 +30,7 @@ namespace UnityUse.InputScript
         StepFailed,     // 中间步骤失败（默认早停）
         WaitFailed,     // wait-until-* 超时
         Timeout,        // 调用级/全局超时
-        Aborted,        // abort_input
+        Aborted,        // usl_abort
         DomainReload    // 进出 Play 域重载杀死
     }
 

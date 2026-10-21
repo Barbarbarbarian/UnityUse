@@ -33,11 +33,11 @@ const expected = [
   'unity_use_find_references', 'unity_use_get_logs', 'unity_use_execute_script', 'unity_use_execute_code',
   'unity_use_list_addons', 'unity_use_refresh_assets', 'unity_use_scan_test', 'unity_use_run_tests',
   'unity_use_profile_analyze', 'unity_use_play_mode', 'unity_use_capture_screenshot', 'unity_use_click_ui',
-  'unity_use_fill_inputfield', 'unity_use_run_input_script', 'unity_use_get_input_status',
-  'unity_use_abort_input',
-  'unity_use_script_ref', 'unity_use_uis_ref', 'unity_use_workflow',
+  'unity_use_fill_inputfield', 'unity_use_run_usl', 'unity_use_usl_status',
+  'unity_use_usl_abort',
+  'unity_use_script_ref', 'unity_use_usl_ref', 'unity_use_workflow',
 ]
-const docTools = new Set(['unity_use_script_ref', 'unity_use_uis_ref', 'unity_use_workflow'])
+const docTools = new Set(['unity_use_script_ref', 'unity_use_usl_ref', 'unity_use_workflow'])
 const missing = expected.filter((n) => !tools.some((t) => t.name === n))
 if (missing.length > 0) { console.error('MISSING:', missing); process.exit(1) }
 if (tools.length !== expected.length) { console.error('unexpected extra tools'); process.exit(1) }
@@ -59,8 +59,8 @@ if (typeof basic !== 'string' || basic.length < 5000) { console.error('script_re
 const wf = await byName('unity_use_workflow').execute({}, exec)
 if (typeof wf !== 'string' || wf.length < 1000) { console.error('workflow too short'); process.exit(1) }
 try {
-  await byName('unity_use_uis_ref').execute({ section: 'nope' }, exec)
-  console.error('unknown uis_ref section should throw')
+  await byName('unity_use_usl_ref').execute({ section: 'nope' }, exec)
+  console.error('unknown usl_ref section should throw')
   process.exit(1)
 } catch (error) {
   const msg = String(error?.message ?? error)

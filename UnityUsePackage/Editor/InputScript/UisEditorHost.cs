@@ -20,17 +20,17 @@ namespace UnityUse.InputScript.Editor
     [InitializeOnLoad]
     public static class UisEditorHost
     {
-        private const string KindInputScript = "input_script";
-        private const string MarkerName = "input_script finished";
-        private const string WasRunningKey = "UnityUse.UIS.WasRunning";
+        private const string KindInputScript = "usl";
+        private const string MarkerName = "usl finished";
+        private const string WasRunningKey = "UnityUse.USL.WasRunning";
         internal const string PendingPlayStartKey = "UnityUse.InputRecorder.PendingPlayStart";
-        private const string LastPathKey = "UnityUse.UIS.LastPath";
+        private const string LastPathKey = "UnityUse.USL.LastPath";
 
         // 录制域重载恢复（对照 WasRunningKey 模式）：SessionState 标记 + 周期部分转储。
         // 录制状态全在静态单例，播放中脚本重编译（Recompile And Continue Playing）触发域重载
         // 后归零——无此机制则整段录制静默丢失。恢复粒度 = 最近一次周期转储（~1s）。
-        private const string RecorderActiveKey = "UnityUse.UIS.RecorderWasActive";
-        private const string FlushFileName = "UisRecorder_partial.uis";
+        private const string RecorderActiveKey = "UnityUse.USL.RecorderWasActive";
+        private const string FlushFileName = "UisRecorder_partial.usl";
         private const double FlushIntervalSec = 1.0;
 
         // 面板 "Enter Play Mode & Replay" 组合宏的延迟回放意图（与 PendingPlayStartKey 同款模式）
@@ -73,7 +73,7 @@ namespace UnityUse.InputScript.Editor
             {
                 if (state == PauseState.Paused && InputScriptScheduler.Instance.IsRunning && !_wePaused)
                 {
-                    Debug.LogWarning("[UIS] external pause detected while script running — aborting script (paused player loop starves the scheduler)");
+                    Debug.LogWarning("[USL] external pause detected while script running — aborting script (paused player loop starves the scheduler)");
                     InputScriptScheduler.Instance.RequestAbort();
                 }
                 if (state == PauseState.Unpaused)
@@ -137,7 +137,7 @@ namespace UnityUse.InputScript.Editor
 
                     UisRecorder.Instance.NotifyExitingPlay();
                     // 正常退出已 Stop 保存：就绪清掉恢复标记——否则退出引发的域重载后，
-                    // static ctor 会把过时的周期转储再捞一份 recovered_*.uis
+                    // static ctor 会把过时的周期转储再捞一份 recovered_*.usl
                     SessionState.EraseBool(RecorderActiveKey);
                     _recorderWasActive = false;
                     TryDeleteFlushFile();
@@ -238,7 +238,7 @@ namespace UnityUse.InputScript.Editor
 
         /// <summary>
         /// PAQ 执行器契约：脚本运行中 = keepPending（意图留队镜像进 SessionState，
-        /// 域重载后由 abort-marker 恢复矩阵发 "input_script finished" marker；
+        /// 域重载后由 abort-marker 恢复矩阵发 "usl finished" marker；
         /// 正常/失败收尾由 OnScriptFinished 的 Complete 完成）。
         /// 不在跑 = 同步完成（快脚本先于 PAQ 分发自然结束——此时 OnScriptFinished 已
         /// Complete 移除意图，这里只作兜底，不合成任何终态）。
@@ -301,7 +301,7 @@ namespace UnityUse.InputScript.Editor
                 if (!Path.IsPathRooted(dir))
                     dir = Path.Combine(Path.GetDirectoryName(Application.dataPath)!, dir);
                 Directory.CreateDirectory(dir);
-                var target = Path.Combine(dir, $"recovered_{DateTime.Now:yyyyMMdd_HHmmss}.uis");
+                var target = Path.Combine(dir, $"recovered_{DateTime.Now:yyyyMMdd_HHmmss}.usl");
                 File.WriteAllText(target,
                     script.TrimEnd() + "\n// ── interrupted by domain reload (script recompile during play); " +
                     "recovered to last periodic flush (~1s granularity) ──\n");

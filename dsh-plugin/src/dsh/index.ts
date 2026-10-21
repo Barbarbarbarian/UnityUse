@@ -414,31 +414,31 @@ const SPECS: ToolSpec[] = [
 
   // --- input scripts (UIS) -----------------------------------------------------
   {
-    name: 'unity_use_run_input_script',
-    command: 'run_input_script',
+    name: 'unity_use_run_usl',
+    command: 'run_usl',
     description: 'Submit a UIS input script (timeline of move/click/drag/type/key/wait verbs, one line '
-      + 'per frame — see Docs/UISInputScript.md). Pass script_path (project-relative .uis file) or inline '
+      + 'per frame — see Docs/USL.md). Pass script_path (project-relative .usl file) or inline '
       + 'code. Parse errors return ALL errors without starting. Single flight: one script at a time. '
-      + 'wait=true polls get_input_status client-side until a terminal state (recommended for short scripts). '
+      + 'wait=true polls usl_status client-side until a terminal state (recommended for short scripts). '
       + 'pause_on_finish defaults true (Editor play mode pauses after the script — turn-based assertions).',
     params: {
-      script_path: { type: 'string', description: '.uis file path (absolute/project-root/auto .uis suffix).' },
+      script_path: { type: 'string', description: '.usl file path (absolute/project-root/auto .usl suffix).' },
       code: { type: 'string', description: 'Inline UIS source (mutually exclusive with script_path).' },
       timeout_sec: { type: 'number', description: 'Per-call timeout (default 60, cap 3600).' },
       wait: { type: 'boolean', description: 'Block until terminal state (default false).' },
       wait_timeout_sec: { type: 'number', description: 'Wait budget in seconds (default 120).' },
-      delete_on_success: { type: 'boolean', description: 'Delete the .uis file after success.' },
+      delete_on_success: { type: 'boolean', description: 'Delete the .usl file after success.' },
       pause_on_finish: { type: 'boolean', description: 'Pause the Editor after finishing in play mode (default true).' },
       backend: { type: 'string', enum: ['auto', 'dispatch', 'injected'], description: 'Input backend (default auto).' },
     },
     run: async (args, call, exec) => {
-      const result = await call('run_input_script', payload(args))
+      const result = await call('run_usl', payload(args))
       if (args.wait !== true || !isRecord(result) || result.status !== 'started') return result
       const deadline = Date.now() + (typeof args.wait_timeout_sec === 'number' ? args.wait_timeout_sec : 120) * 1000
       let status: unknown = result
       while (Date.now() < deadline) {
         await sleep(500, exec.signal)
-        status = await call('get_input_status', {}, 15_000)
+        status = await call('usl_status', {}, 15_000)
         if (isRecord(status) && typeof status.status === 'string' && status.status !== 'running') {
           return { submitted: result, final: status }
         }
@@ -447,15 +447,15 @@ const SPECS: ToolSpec[] = [
     },
   },
   {
-    name: 'unity_use_get_input_status',
-    command: 'get_input_status',
+    name: 'unity_use_usl_status',
+    command: 'usl_status',
     description: 'Query the running/last UIS input script: status (idle|running|completed|failed|aborted), '
       + 'current_line, error four-parter (line/verb/message/remedy), failures, input_state_clean. '
       + 'aborted+domain_reload means a play-mode switch killed it.',
   },
   {
-    name: 'unity_use_abort_input',
-    command: 'abort_input',
+    name: 'unity_use_usl_abort',
+    command: 'usl_abort',
     description: 'Abort the running UIS input script at the next frame boundary, releasing all held '
       + 'keys/buttons (drag gets a synthetic endDrag). Harmless no-op when idle.',
   },
@@ -473,7 +473,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // Documentation tools (no Unity connection — local reads only)
 // ---------------------------------------------------------------------------
 // Single source: `Docs/Embedded/` in the NovaUnityUse repo (the same files the
-// C# binaries embed via EmbeddedResource and serve through script_ref/uis_ref/
+// C# binaries embed via EmbeddedResource and serve through script_ref/usl_ref/
 // workflow — see Docs/Embedded/README.md). The plugin ships a copy (package.json
 // `files`), resolved module-relative; the session workspace is the dev fallback.
 
@@ -482,7 +482,7 @@ const SHIPPED_DOC_ROOT = fileURLToPath(new URL('../../Docs/Embedded/', import.me
 
 interface DocToolSpec {
   name: string
-  kind: 'script_ref' | 'uis_ref' | 'workflow'
+  kind: 'script_ref' | 'usl_ref' | 'workflow'
   description: string
   sections?: string[]
 }
@@ -497,9 +497,9 @@ const DOC_TOOLS: DocToolSpec[] = [
     sections: ['basic', 'types', 'control', 'builtin', 'safety', 'addon'],
   },
   {
-    name: 'unity_use_uis_ref',
-    kind: 'uis_ref',
-    description: 'UIS input-script reference (markdown, served from Docs/Embedded/uis_ref/). UIS is a '
+    name: 'unity_use_usl_ref',
+    kind: 'usl_ref',
+    description: 'UIS input-script reference (markdown, served from Docs/Embedded/usl_ref/). UIS is a '
       + 'deliberately tiny language — the no-argument overview IS the whole language at a glance. '
       + 'Sections: verbs, targeting, timing, waits, errors, backends, examples. Call it before writing '
       + 'your first input script.',

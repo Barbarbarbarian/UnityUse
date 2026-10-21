@@ -202,16 +202,16 @@ namespace UnityUse.InputScript
         private static void CleanupRejected(IUisEnvironment env, IUisBackend backend)
         {
             try { env.Dispose(); }
-            catch (Exception ex) { Debug.LogWarning($"[UIS] env dispose after rejected submit failed: {ex.Message}"); }
+            catch (Exception ex) { Debug.LogWarning($"[USL] env dispose after rejected submit failed: {ex.Message}"); }
             try { backend.ReleaseAllHeld(); }
-            catch (Exception ex) { Debug.LogWarning($"[UIS] backend cleanup after rejected submit failed: {ex.Message}"); }
+            catch (Exception ex) { Debug.LogWarning($"[USL] backend cleanup after rejected submit failed: {ex.Message}"); }
         }
 
         /// <summary>
         /// 域重载后合成终态：静态实例随重载归零，Editor 宿主凭 SessionState 标记重建
         /// aborted/domain_reload 快照——status 不凭空消失（§5.5），下次查询/提交后覆盖。
         /// 只从 idle（无信息态）合成：任何已有终态不可覆写——快脚本先于重载自然完成的
-        /// completed 必须原样保留（marker 与 get_input_status 两通道一致）。
+        /// completed 必须原样保留（marker 与 usl_status 两通道一致）。
         /// </summary>
         public void SynthesizeDomainReloadTerminal(string? scriptPath)
         {
@@ -236,7 +236,7 @@ namespace UnityUse.InputScript
                 if (stmt is UisActionStmt act)
                 {
                     // 操作过程可观测：每条动作带本地时间戳输出（用户/agent 可见模拟时间线）
-                    Debug.Log($"[UIS] {DateTime.Now:HH:mm:ss.fff} L{stmt.Line}: {Summarize(act)}");
+                    Debug.Log($"[USL] {DateTime.Now:HH:mm:ss.fff} L{stmt.Line}: {Summarize(act)}");
                     var step = RunAction(act);
                     while (step.MoveNext())
                         yield return true;
@@ -733,7 +733,7 @@ namespace UnityUse.InputScript
             }
             catch (Exception ex)
             {
-                UnityEngine.Debug.LogWarning($"[UIS] ReleaseAllHeld failed during cleanup: {ex.Message}");
+                UnityEngine.Debug.LogWarning($"[USL] ReleaseAllHeld failed during cleanup: {ex.Message}");
             }
 
             _snapshot.status = status;

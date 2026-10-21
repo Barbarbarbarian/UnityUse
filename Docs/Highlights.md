@@ -63,7 +63,7 @@ agent 最大的浪费不是失败,是**以为成功了**。以下机制让"半�
 
 ### 按需文档
 
-`script_ref`(六章节:basic/types/control/builtin/safety/addon)、`uis_ref`、`workflow`、CLI `help` / `help <cmd>`(含示例)——agent 随时自取知识,不占常驻上下文。
+`script_ref`(六章节:basic/types/control/builtin/safety/addon)、`usl_ref`、`workflow`、CLI `help` / `help <cmd>`(含示例)——agent 随时自取知识,不占常驻上下文。
 
 ### 类型自诊断
 
@@ -89,17 +89,17 @@ agent 最大的浪费不是失败,是**以为成功了**。以下机制让"半�
 - **多实例零冲突**:每实例独立管道(命名含项目名),`scan` 枚举、`pair` 选择,不存在会话路由状态
 - **双前端共享内核**:MCP Server 与 CLI 引用同一 UnityUseCore;CLI 是自包含单文件 exe,零运行时依赖,agent 用 Bash 直接调
 
-## 五、帧级时序自动化(UIS 输入脚本)
+## 五、帧级时序自动化(USL 时序脚本)
 
 agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——UIS 把反应闭环搬进 Unity 进程内:
 
 - **`.uis` 脚本按帧调度**:condition / delay / frame 规则,`hold 30f` 级别的精确输入序列可表达
 - **双后端注入**:dispatch 后端(uGUI 事件分发)+ 注入后端(Input System 虚拟设备 + StateEvent,`--real` 走真实设备层),`input_backends` 探测能力
-- **交互命令族**:`click_ui`(元素级)、`fill_inputfield`、`get_input_status`、`abort_input`、`play_mode`(带 wait 与状态语义)
+- **交互命令族**:`click_ui`(元素级)、`fill_inputfield`、`usl_status`、`usl_abort`、`play_mode`(带 wait 与状态语义)
 - **视觉 grounding 基建**:截图可叠加**带数值标签的坐标网格 + 原点标记**——图像自身携带坐标系,不依赖模型的坐标习惯;`--at` 十字线做"预测 → 渲染 → 目视确认"闭环
 - **UI 测试 playground** 与 **TriggerRuleManager**(条件/延时/帧规则触发器,可轮询 marker)
 
-详见 [UIS 设计文档](UISInputScript.md)。
+详见 [USL 设计文档](USL.md)。
 
 ## 六、性能分析
 
@@ -138,5 +138,5 @@ agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——U
 
 ## 相关文档
 
-- [工具说明](Tools.md) | [脚本语言](Embedded/script_ref/) | [UIS 输入脚本](UISInputScript.md)
+- [工具说明](Tools.md) | [脚本语言](Embedded/script_ref/) | [USL 时序脚本](USL.md)
 - [设计决策](DesignDecisions.md) | [架构](ARCHITECTURE.md) | [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md)

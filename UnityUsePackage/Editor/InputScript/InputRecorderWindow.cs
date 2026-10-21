@@ -164,7 +164,7 @@ namespace UnityUse.InputScript.Editor
 
             EditorGUILayout.Space(8);
 
-            // ── Replay（录制成品的就地回放测试；与 CLI input_script 同一条命令路径）──
+            // ── Replay（录制成品的就地回放测试；与 CLI usl 同一条命令路径）──
             DrawReplaySection(rec);
 
             EditorGUILayout.Space(6);
@@ -208,7 +208,7 @@ namespace UnityUse.InputScript.Editor
             var snap = InputScriptScheduler.Instance.Snapshot;
             var running = snap.status == "running";
 
-            // 文件选择：输出目录 .uis（新→旧）置底列表，当前选择置顶（可能在目录外）
+            // 文件选择：输出目录 .usl（新→旧）置底列表，当前选择置顶（可能在目录外）
             var candidates = GetReplayCandidates();
             if (candidates.Length > 0 && (string.IsNullOrEmpty(_replayPath) || !File.Exists(_replayPath)))
                 _replayPath = candidates[0];
@@ -220,7 +220,7 @@ namespace UnityUse.InputScript.Editor
                 if (candidates[next] != _replayPath) _replayPath = candidates[next];
                 if (GUILayout.Button("Browse…", EditorStyles.miniButton, GUILayout.Width(64)))
                 {
-                    var picked = EditorUtility.OpenFilePanel("Select UIS script", ResolveOutputDirAbs(), "uis");
+                    var picked = EditorUtility.OpenFilePanel("Select USL script", ResolveOutputDirAbs(), "usl");
                     if (!string.IsNullOrEmpty(picked)) _replayPath = picked;
                 }
                 using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(_replayPath) || !File.Exists(_replayPath)))
@@ -231,7 +231,7 @@ namespace UnityUse.InputScript.Editor
                 EditorGUILayout.EndHorizontal();
             }
             else
-                EditorGUILayout.HelpBox($"No .uis files in <project>/{UisRecorderSettings.OutputDir} — record one first, or Browse… to pick any script.", MessageType.None);
+                EditorGUILayout.HelpBox($"No .usl files in <project>/{UisRecorderSettings.OutputDir} — record one first, or Browse… to pick any script.", MessageType.None);
 
             // 主按钮：录制中禁用（合成输入会被录进下一段录制）；运行中切换为 Abort
             EditorGUILayout.BeginHorizontal();
@@ -318,7 +318,7 @@ namespace UnityUse.InputScript.Editor
             {
                 var dir = ResolveOutputDirAbs();
                 if (Directory.Exists(dir))
-                    foreach (var f in Directory.GetFiles(dir, "*.uis").OrderByDescending(File.GetLastWriteTime))
+                    foreach (var f in Directory.GetFiles(dir, "*.usl").OrderByDescending(File.GetLastWriteTime))
                         if (!list.Contains(f)) list.Add(f);
             }
             catch { /* 目录列举失败：退化为仅当前选择 */ }
@@ -326,7 +326,7 @@ namespace UnityUse.InputScript.Editor
         }
 
         private static string CombineDefault() =>
-            $"<project>/{UisRecorderSettings.OutputDir}/recorded_<timestamp>.uis";   // 纯显示串：Path.Combine 会因装饰字符抛异常
+            $"<project>/{UisRecorderSettings.OutputDir}/recorded_<timestamp>.usl";   // 纯显示串：Path.Combine 会因装饰字符抛异常
 
         private static void DrawSettings()
         {

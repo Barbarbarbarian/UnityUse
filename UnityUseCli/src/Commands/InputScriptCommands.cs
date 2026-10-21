@@ -4,15 +4,15 @@ using UnityUse.Core.Services;
 namespace UnityUse.Cli.Commands;
 
 /// <summary>
-/// input_script command - Submit a UIS input script (.uis timeline) for frame-driven execution
+/// usl command - Submit a USL sequence script (.usl timeline) for frame-driven execution
 /// </summary>
 public class InputScriptCommand : UnityCommandBase
 {
     public InputScriptCommand() : base(
-        name: "input_script",
-        description: "Run a UIS input script (frame-driven input timeline; see uis_ref)",
-        usage: "input_script <file> [--code=<source>] [--timeout=N] [--wait] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]",
-        detailDescription: @"Submit a .uis input script for frame-driven execution in Unity.
+        name: "usl",
+        description: "Run a USL sequence script (frame-driven input timeline; see usl_ref)",
+        usage: "usl <file> [--code=<source>] [--timeout=N] [--wait] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]",
+        detailDescription: @"Submit a .usl input script for frame-driven execution in Unity.
 
 The script executes frame by frame (1-frame gap between lines, click spans
 2 frames down->up). Submission parses synchronously — all syntax errors are
@@ -23,9 +23,9 @@ raycast hit. Coordinates are screen pixels, bottom-left origin — prefer
 path targets (click Canvas/Panel/Btn); get_object returns screen_rect.
 
 Examples:
-  input_script Temp/login.uis --wait
-  input_script --code=""click @Canvas/HUD/StartBtn""
-  input_script spam.uis --timeout=120 --no-pause",
+  usl Temp/login.usl --wait
+  usl --code=""click @Canvas/HUD/StartBtn""
+  usl spam.usl --timeout=120 --no-pause",
         validator: args => args.Length > 0,
         action: ExecuteInputScript)
     {
@@ -59,7 +59,7 @@ Examples:
 
         if (!paramDict.ContainsKey("script_path") && !paramDict.ContainsKey("code"))
         {
-            WriteError("input_script requires a script: <file> or --code=<source>");
+            WriteError("usl requires a script: <file> or --code=<source>");
             Environment.Exit(1);
             return;
         }
@@ -69,7 +69,7 @@ Examples:
         await ExecuteWithConnectionAsync(async connection =>
         {
             var parameters = JsonSerializer.Serialize(paramDict, JsonOptions);
-            var response = await connection.SendCommandAsync("run_input_script", parameters);
+            var response = await connection.SendCommandAsync("run_usl", parameters);
             if (response == null)
             {
                 WriteError("No response from Unity", "connection");
@@ -102,14 +102,14 @@ Examples:
                             if (hint != null) Console.WriteLine($"      hint: {hint}");
                         }
                     }
-                    WriteError(GetStringProperty(result, "error") ?? "run_input_script failed", "unity");
+                    WriteError(GetStringProperty(result, "error") ?? "run_usl failed", "unity");
                     Environment.Exit(1);
                     return;
                 }
 
                 Console.WriteLine($"Started: {GetNum(result, "total_lines")} lines " +
                                   $"(backend: {GetStringProperty(result, "backend")})");
-                Console.WriteLine($"Poll: input_status | logs: --filter \"input_script finished\"");
+                Console.WriteLine($"Poll: usl_status | logs: --filter \"usl finished\"");
                 Console.WriteLine($"Script: {GetStringProperty(result, "script_path") ?? "(inline code)"}");
 
                 if (wait)
@@ -119,7 +119,7 @@ Examples:
                     while (sw.Elapsed.TotalSeconds < 120)
                     {
                         await Task.Delay(300);
-                        var statusResp = await connection.SendCommandAsync("get_input_status", null);
+                        var statusResp = await connection.SendCommandAsync("usl_status", null);
                         if (statusResp == null) continue;
                         using var sd = JsonDocument.Parse(statusResp);
                         if (sd.RootElement.TryGetProperty("result", out var st))
@@ -139,7 +139,7 @@ Examples:
                             }
                         }
                     }
-                    Console.WriteLine("Wait timeout (script may still be running; poll input_status)");
+                    Console.WriteLine("Wait timeout (script may still be running; poll usl_status)");
                 }
             }
             catch
@@ -162,14 +162,14 @@ Examples:
 }
 
 /// <summary>
-/// input_status command - Query UIS input script status
+/// usl_status command - Query USL sequence script status
 /// </summary>
 public class InputStatusCommand : UnityCommandBase
 {
     public InputStatusCommand() : base(
-        name: "input_status",
-        description: "Query UIS input script status (progress / final result)",
-        usage: "input_status",
+        name: "usl_status",
+        description: "Query USL sequence script status (progress / final result)",
+        usage: "usl_status",
         detailDescription: @"Returns the current input script state:
 status (idle/running/completed/failed/aborted), current_line/total_lines,
 finished_reason, error (four elements), failures (? downgraded warnings).",
@@ -187,7 +187,7 @@ finished_reason, error (four elements), failures (? downgraded warnings).",
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
-            var response = await connection.SendCommandAsync("get_input_status", null);
+            var response = await connection.SendCommandAsync("usl_status", null);
             if (response == null)
             {
                 WriteError("No response from Unity", "connection");
@@ -237,14 +237,14 @@ finished_reason, error (four elements), failures (? downgraded warnings).",
 }
 
 /// <summary>
-/// input_abort command - Abort the running UIS input script
+/// usl_abort command - Abort the running USL sequence script
 /// </summary>
 public class InputAbortCommand : UnityCommandBase
 {
     public InputAbortCommand() : base(
-        name: "input_abort",
+        name: "usl_abort",
         description: "Abort the running input script (releases held inputs)",
-        usage: "input_abort",
+        usage: "usl_abort",
         detailDescription: "Takes effect at the next frame boundary; held keys/buttons are released.",
         validator: args => true,
         action: ExecuteAbort)
@@ -260,7 +260,7 @@ public class InputAbortCommand : UnityCommandBase
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
-            var response = await connection.SendCommandAsync("abort_input", null);
+            var response = await connection.SendCommandAsync("usl_abort", null);
             if (response == null)
             {
                 WriteError("No response from Unity", "connection");

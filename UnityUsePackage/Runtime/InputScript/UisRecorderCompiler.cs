@@ -7,7 +7,7 @@ namespace UnityUse.InputScript
 {
     /// <summary>
     /// 流式动作归纳器：逐帧 Feed(UisSample)，实时产出动作行（面板 Live feed 直接消费），
-    /// Finalize 收尾（flush 挂起状态）并拼出完整 .uis 文本（元信息头 + 动作序列）。
+    /// Finalize 收尾（flush 挂起状态）并拼出完整 .usl 文本（元信息头 + 动作序列）。
     ///
     /// 归纳规则（UISInputScript.md §17）：
     /// - click：LMB down/up 位移 < ClickMaxDriftPx；目标取 down 时刻 HoverPath

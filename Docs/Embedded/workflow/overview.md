@@ -109,12 +109,12 @@ get_logs(since: "<timestamp>", filter: "run_tests finished")   // 运行结果
 ```
 
 ### 输入驱动测试流程（UI/游戏交互）
-模拟用户操作（点击/拖拽/等待）时用 UIS 输入脚本——**首次使用先调用 uis_ref() 获取语法速览**：
+模拟用户操作（点击/拖拽/等待）时用 UIS 输入脚本——**首次使用先调用 usl_ref() 获取语法速览**：
 ```
-1. uis_ref()                              → 速览即全语言（10 个动词的时间线）
-2. run_input_script(code: 'click Canvas/Panel/OKBtn', wait: true)   → 单行动作直接内联
-   或: 写 .uis 到 Temp/ 后 script_path 提交（多行脚本，配 delete_on_success）
-3. get_input_status()                     → 终态/进度/错误四要素（失败会列出父节点子物体）
+1. usl_ref()                              → 速览即全语言（10 个动词的时间线）
+2. run_usl(code: 'click Canvas/Panel/OKBtn', wait: true)   → 单行动作直接内联
+   或: 写 .usl 到 Temp/ 后 script_path 提交（多行脚本，配 delete_on_success）
+3. usl_status()                     → 终态/进度/错误四要素（失败会列出父节点子物体）
 4. 需要断言时：get_object 查状态（screen_rect 字段提供屏幕坐标真值）
 ```
 要点：坐标=屏幕像素左下原点、目标优先用路径；中间步骤失败默认早停（`?` 容忍/`!` 严格）；

@@ -42,8 +42,8 @@ public enum ScriptRefSection
     Addon,
 }
 
-/// <summary>uis_ref 的章节。</summary>
-public enum UisRefSection
+/// <summary>usl_ref 的章节。</summary>
+public enum UslRefSection
 {
     Verbs,
     Targeting,
@@ -70,7 +70,7 @@ public enum MouseButton
     Middle,
 }
 
-/// <summary>run_input_script 的输入后端。</summary>
+/// <summary>run_usl 的输入后端。</summary>
 public enum InputScriptBackend
 {
     Auto,

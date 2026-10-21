@@ -56,8 +56,8 @@ dsh --profile <name> --dump-config   # 应看到 "# == @novaunity/client-plugin-
 | 脚本 | `unity_use_execute_script`（文件形态 + args 注入）、`unity_use_execute_code`（内联，短探针首选）、`unity_use_list_addons`、`unity_use_refresh_assets` |
 | 测试/性能 | `unity_use_scan_test`、`unity_use_run_tests`（异步 stub，用 get_logs since+filter 轮询）、`unity_use_profile_analyze` |
 | 模式/交互 | `unity_use_play_mode`（wait 在插件侧轮询 ping.is_playing）、`unity_use_capture_screenshot`（返回 file_path，图像用宿主自己的读图工具看）、`unity_use_click_ui`、`unity_use_fill_inputfield` |
-| 输入脚本 | `unity_use_run_input_script`（wait 在插件侧轮询终态）、`unity_use_get_input_status`、`unity_use_abort_input` |
-| 文档 | `unity_use_script_ref`、`unity_use_uis_ref`、`unity_use_workflow`（本地 markdown，无需 Unity 连接，见下） |
+| 输入脚本 | `unity_use_run_usl`（wait 在插件侧轮询终态）、`unity_use_usl_status`、`unity_use_usl_abort` |
+| 文档 | `unity_use_script_ref`、`unity_use_usl_ref`、`unity_use_workflow`（本地 markdown，无需 Unity 连接，见下） |
 
 `wait` / `wait_timeout_sec` 是**插件侧**实现的等待（服务端 DTO 无这些字段，转发前剥离）；
 `execute_script` Editor 侧为文件形态（写 `.ucmd` 进工程再传 `script_path`，响应带
@@ -67,7 +67,7 @@ dsh --profile <name> --dump-config   # 应看到 "# == @novaunity/client-plugin-
 编辑器的 Script Debugger 窗口）。
 
 **文档工具**（2026-10-11，对齐 `8703d57` 嵌入文档管线）：单一源是仓库的
-`Docs/Embedded/{script_ref,uis_ref,workflow}/*.md`——与 C# 二进制 EmbeddedResource、
+`Docs/Embedded/{script_ref,usl_ref,workflow}/*.md`——与 C# 二进制 EmbeddedResource、
 MCP 三工具、skill 包 references/ 共用同一批文件。插件安装时经 `prepack`
 拷贝 `Docs/Embedded/` 随包分发（`dsh-plugin/Docs/` 是构建产物，已 gitignore），
 运行时优先读**随包副本**（模块相对定位），会话工作区里的 `Docs/Embedded` 作开发兜底；
@@ -95,7 +95,7 @@ lib 与 fixture `tests/dsh/test-workspace/.unityuse/connection`，指向
 unitysandbox——需要编辑器在线）；`node tests/dsh/register-smoke.test.mjs` 无需
 编辑器，断言 23 个工具全部注册且 schema 合法。扩面后的新命令 2026-10-09 双重
 验证通过：构建产物直连真实编辑器 9 项全绿（ping/get_object/find_objects/
-execute_code/带参 list_hierarchy/find_references/get_logs/get_input_status/
+execute_code/带参 list_hierarchy/find_references/get_logs/usl_status/
 旧式错误帧），完整重启 host 后在真实会话内复验（ping/execute_code/find_objects/
 带参 list_hierarchy/get_logs(level=error)/旧式错误形态均正确）。
 

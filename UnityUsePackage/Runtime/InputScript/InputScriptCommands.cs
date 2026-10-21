@@ -8,19 +8,19 @@ using UnityEngine;
 namespace UnityUse.InputScript
 {
     /// <summary>
-    /// UIS 三命令：run_input_script / get_input_status / abort_input（Editor/Runtime 共用，命令经
+    /// UIS 三命令：run_usl / usl_status / usl_abort（Editor/Runtime 共用，命令经
     /// RuntimeThreadDispatcher 进主线程——与调度器/宿主同线程，无需锁）。
-    /// 提交形态照抄 execute_script（script_path + 自动补 .uis + 失败留档 + delete_on_success）；
+    /// 提交形态照抄 execute_script（script_path + 自动补 .usl + 失败留档 + delete_on_success）；
     /// 执行异步（status/marker 双通道，UISInputScript.md §7）。
     /// </summary>
     public static class InputScriptCommands
     {
-        private const string MarkerPrefix = "input_script finished";
+        private const string MarkerPrefix = "usl finished";
         private const double DefaultTimeoutSec = 60;
         private const int RuntimeMaxDurationSec = 600;
         private const int RuntimeMaxEvents = 10000;
 
-        // ── run_input_script ──
+        // ── run_usl ──
 
         public static object RunInputScript(string? parametersJson)
         {
@@ -63,7 +63,7 @@ namespace UnityUse.InputScript
             if (Application.isBatchMode)
                 return Reject(result, "input scripts require a player loop; batchmode (-nographics) is not supported");
 
-            // ── 读取脚本内容（路径解析镜像 execute_script：绝对路径 / 项目根 / 自动补 .uis） ──
+            // ── 读取脚本内容（路径解析镜像 execute_script：绝对路径 / 项目根 / 自动补 .usl） ──
             var resolvedPath = scriptPath;
             string source;
             if (!string.IsNullOrEmpty(code))
@@ -75,7 +75,7 @@ namespace UnityUse.InputScript
             {
                 resolvedPath = ResolveScriptPath(scriptPath!);
                 if (resolvedPath == null || !File.Exists(resolvedPath))
-                    return Reject(result, $"script file not found: {scriptPath} (支持绝对路径、项目根相对路径、自动补 .uis 后缀)");
+                    return Reject(result, $"script file not found: {scriptPath} (支持绝对路径、项目根相对路径、自动补 .usl 后缀)");
                 source = File.ReadAllText(resolvedPath);
                 result.script_path = resolvedPath;
             }
@@ -106,7 +106,7 @@ namespace UnityUse.InputScript
                     (UisBackendFactory.InjectedAvailable()
                         ? "— pass backend: \"injected\""
                         : "and the Input System package is not present in this project") +
-                    ". dispatch-reachable alternatives: click / drag / move / fill_inputfield (see uis_ref section \"backends\")");
+                    ". dispatch-reachable alternatives: click / drag / move / fill_inputfield (see usl_ref section \"backends\")");
 
             // ── 后端 × 场景输入模块兼容守卫 ──
             // StandaloneInputModule（legacy）读 legacy Input，看不见 injected 的合成设备状态——
@@ -118,7 +118,7 @@ namespace UnityUse.InputScript
                 moduleWarning = "scene EventSystem uses StandaloneInputModule (legacy) — injected pointer events " +
                                 "(click/move/drag/scroll) are invisible to it; switch the module to " +
                                 "InputSystemUIInputModule (Input System package) or keep pointer verbs off the injected backend";
-                Debug.LogWarning("[UIS] " + moduleWarning);
+                Debug.LogWarning("[USL] " + moduleWarning);
             }
 
             // ── 全局限额（Editor 由宿主订阅钩子提供，Runtime 用常量） ──
@@ -137,16 +137,16 @@ namespace UnityUse.InputScript
             options.OnFinished = snap =>
             {
                 Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} line={snap.current_line}/{snap.total_lines}"
-                    + (snap.failures.Count > 0 ? $" warnings={snap.failures.Count} (get_input_status failures[] for details)" : ""));
+                    + (snap.failures.Count > 0 ? $" warnings={snap.failures.Count} (usl_status failures[] for details)" : ""));
                 // 失败详情进 Console（marker 只有行号）：面板/人工工作流看日志就能拿到原因与补救
                 if (snap.status != "completed" && snap.error != null)
-                    Debug.LogWarning($"[UIS] failed L{snap.error.line} ({snap.error.verb}): {snap.error.message}" +
+                    Debug.LogWarning($"[USL] failed L{snap.error.line} ({snap.error.verb}): {snap.error.message}" +
                                      (snap.error.remedy != null ? $" — {snap.error.remedy}" : ""));
                 UisEditorHooks.ScriptFinished?.Invoke(snap, pauseOnFinish);
                 if (snap.status == "completed" && deleteOnSuccess && !string.IsNullOrEmpty(pathForBookkeeping))
                 {
                     try { if (File.Exists(pathForBookkeeping)) File.Delete(pathForBookkeeping); }
-                    catch (Exception ex) { Debug.LogWarning($"[UIS] delete_on_success failed: {ex.Message}"); }
+                    catch (Exception ex) { Debug.LogWarning($"[USL] delete_on_success failed: {ex.Message}"); }
                 }
             };
 
@@ -166,7 +166,7 @@ namespace UnityUse.InputScript
             result.total_lines = timeline.TotalLines;
             result.backend = backendName;
             result.message = $"Input script started ({timeline.TotalLines} lines, backend: {backendName}). " +
-                             $"Poll get_input_status for progress/result, or get_logs --filter \"{MarkerPrefix}\"." +
+                             $"Poll usl_status for progress/result, or get_logs --filter \"{MarkerPrefix}\"." +
                              (moduleWarning != null ? $"\n⚠ {moduleWarning}" : "");
             return result;
         }
@@ -181,7 +181,7 @@ namespace UnityUse.InputScript
 
         /// <summary>
         /// click_ui --real 的糖化入口（P2）：单行 click 时间线经调度器执行。
-        /// --real 语义 = 注入后端（真实输入管线）；异步——响应提示轮询 input_status。
+        /// --real 语义 = 注入后端（真实输入管线）；异步——响应提示轮询 usl_status。
         /// </summary>
         public static object SubmitQuickClick(UisTarget target, int button, bool strict)
         {
@@ -222,7 +222,7 @@ namespace UnityUse.InputScript
                 Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} (click_ui --real)"
                     + (snap.failures.Count > 0 ? $" warnings={snap.failures.Count}" : ""));
                 if (snap.status != "completed" && snap.error != null)
-                    Debug.LogWarning($"[UIS] failed L{snap.error.line} ({snap.error.verb}): {snap.error.message}" +
+                    Debug.LogWarning($"[USL] failed L{snap.error.line} ({snap.error.verb}): {snap.error.message}" +
                                      (snap.error.remedy != null ? $" — {snap.error.remedy}" : ""));
                 UisEditorHooks.ScriptFinished?.Invoke(snap, false);
             };
@@ -241,11 +241,11 @@ namespace UnityUse.InputScript
             result.status = "started";
             result.backend = backendName;
             result.message = "--real click submitted as a one-line input script (async; spans 2 frames). " +
-                             "Poll get_input_status / input_script finished marker for the result.";
+                             "Poll usl_status / usl finished marker for the result.";
             return result;
         }
 
-        // ── get_input_status ──
+        // ── usl_status ──
 
         public static object GetInputStatus(string? parametersJson)
         {
@@ -271,7 +271,7 @@ namespace UnityUse.InputScript
             return result;
         }
 
-        // ── abort_input ──
+        // ── usl_abort ──
 
         public static object AbortInput(string? parametersJson)
         {
@@ -337,7 +337,7 @@ namespace UnityUse.InputScript
             return found;
         }
 
-        /// <summary>路径解析（镜像 execute_script 惯例）：绝对 → 项目根 → 项目根+.uis → 绝对+.uis。</summary>
+        /// <summary>路径解析（镜像 execute_script 惯例）：绝对 → 项目根 → 项目根+.usl → 绝对+.usl。</summary>
         private static string? ResolveScriptPath(string scriptPath)
         {
             var projectRoot = Application.dataPath.Replace('/', Path.DirectorySeparatorChar);
@@ -347,7 +347,7 @@ namespace UnityUse.InputScript
 
             var abs = Abs(scriptPath);
             if (File.Exists(abs)) return abs;
-            if (File.Exists(abs + ".uis")) return abs + ".uis";
+            if (File.Exists(abs + ".usl")) return abs + ".usl";
             return null;
         }
 
@@ -364,7 +364,7 @@ namespace UnityUse.InputScript
         }
 
         /// <summary>
-        /// 面板/编辑器宿主的回放入口：与 CLI/MCP 的 run_input_script 同一条命令路径
+        /// 面板/编辑器宿主的回放入口：与 CLI/MCP 的 run_usl 同一条命令路径
         /// （解析一次性全报、后端选择、模块兼容守卫、marker 日志），返回类型化结果供直接渲染。
         /// </summary>
         public static RunInputScriptResult ReplayScript(string scriptPath, bool pauseOnFinish = false)

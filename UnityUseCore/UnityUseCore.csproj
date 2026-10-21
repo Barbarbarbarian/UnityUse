@@ -8,14 +8,14 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\overview.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.overview.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\verbs.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.verbs.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\targeting.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.targeting.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\timing.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.timing.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\waits.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.waits.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\errors.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.errors.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\backends.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.backends.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\uis_ref\examples.md" LogicalName="UnityUseCore.DocEmbedded.uis_ref.examples.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\overview.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.overview.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\verbs.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.verbs.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\targeting.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.targeting.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\timing.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.timing.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\waits.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.waits.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\errors.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.errors.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\backends.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.backends.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\examples.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.examples.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\overview.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.overview.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\basic.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.basic.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\types.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.types.md" />

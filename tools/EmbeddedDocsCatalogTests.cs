@@ -41,7 +41,7 @@ foreach (var rel in disk)
 }
 
 // 反向：DocCatalog 能服务、磁盘却没有的键（KnownKeys 多列了，或磁盘文件被删）
-foreach (var tool in new[] { "uis_ref", "script_ref", "workflow" })
+foreach (var tool in new[] { "usl_ref", "script_ref", "workflow" })
 {
     foreach (var sec in DocCatalog.ListSections(tool))
     {

@@ -61,9 +61,9 @@ namespace UnityUse.Runtime
             handler.RegisterCommand("list_addons", AddonCommands.HandleListAddons);
             handler.RegisterCommand("click_ui", InputCommands.ClickUi);
             handler.RegisterCommand("fill_inputfield", InputCommands.FillInputField);
-            handler.RegisterCommand("run_input_script", InputScript.InputScriptCommands.RunInputScript);
-            handler.RegisterCommand("get_input_status", InputScript.InputScriptCommands.GetInputStatus);
-            handler.RegisterCommand("abort_input", InputScript.InputScriptCommands.AbortInput);
+            handler.RegisterCommand("run_usl", InputScript.InputScriptCommands.RunInputScript);
+            handler.RegisterCommand("usl_status", InputScript.InputScriptCommands.GetInputStatus);
+            handler.RegisterCommand("usl_abort", InputScript.InputScriptCommands.AbortInput);
         }
 
         #region ping

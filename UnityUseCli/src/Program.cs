@@ -53,7 +53,7 @@ namespace UnityUse.Cli
                 new ProfileAnalyzeCommand(),
                 new WorkflowCommand(),
                 new ScriptRefCommand(),
-                new UisRefCommand()
+                new UslRefCommand()
             );
             shell.ProcessCommandLine(remaining.ToArray());
         }

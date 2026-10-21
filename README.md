@@ -108,7 +108,7 @@ NovaUnityUse 让你的 AI Agent 真正动手操控 Unity——用两套为此专
 }
 ```
 
-MCP 版自带 `workflow` / `script_ref` / `uis_ref` 三个自助文档工具，Agent 无需额外 Skill 即可自学用法。
+MCP 版自带 `workflow` / `script_ref` / `usl_ref` 三个自助文档工具，Agent 无需额外 Skill 即可自学用法。
 
 **CLI**——适合脚本/CI 驱动：`unity_use_cli_skill/bin/UnityUse.exe`。命令与 MCP 工具同名同参，见[核心工具](#核心工具)。
 
@@ -158,11 +158,11 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `play_mode`                                                                    | ✓              |    -    | 进入/退出 Play 模式（Editor only；`--wait` 轮询确认切换完成）         |
 | `click_ui`                                                                     | ✓              |    ✓    | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发）       |
 | `fill_input_field`                                                             | ✓              |    ✓    | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`）        |
-| `run_input_script`                                                             | ✓              |    ✓    | 执行 UIS 输入脚本（CLI：`input_script`）                      |
-| `get_input_status`                                                             | ✓              |    ✓    | 查询输入脚本状态（CLI：`input_status`）                         |
-| `abort_input`                                                                  | ✓              |    ✓    | 中止输入脚本并释放按住的输入（CLI：`input_abort`）                    |
+| `run_usl`                                                             | ✓              |    ✓    | 执行 USL 时序脚本（CLI：`usl`）                      |
+| `usl_status`                                                             | ✓              |    ✓    | 查询输入脚本状态（CLI：`usl_status`）                         |
+| `usl_abort`                                                                  | ✓              |    ✓    | 中止输入脚本并释放按住的输入（CLI：`input_abort`）                    |
 | `profile_analyze`                                                              | ✓              |    -    | Profiler 帧分析（Editor only；CLI：`profile`）              |
-| `workflow` / `script_ref` / `uis_ref`                                          | ✓              |    -    | 自助文档工具（内容内嵌于二进制，离线可用；CLI 接入另以 references/ 目录获得同源文件）  |
+| `workflow` / `script_ref` / `usl_ref`                                          | ✓              |    -    | 自助文档工具（内容内嵌于二进制，离线可用；CLI 接入另以 references/ 目录获得同源文件）  |
 
 > CLI 另有 `execute_stdin`（管道喂脚本）为 CLI 专属便利。
 
@@ -267,8 +267,8 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 - [工具说明](Docs/Tools.md) - 工具参考
 - [脚本语言](Docs/Embedded/script_ref/) - UCMD 脚本语法（章节目录，`script_ref` 工具同源）
 - [C# 兼容性](Docs/CSharpCompatibility.md) - UCMD 与 C# 的行为差异
-- [UIS 输入脚本](Docs/UISInputScript.md) - UIS 语言设计规范
-- [UIS 输入录制器](Docs/UISInputRecorder.md) - 把实时操作录成 .uis 脚本
+- [USL 时序脚本](Docs/USL.md) - UIS 语言设计规范
+- [USL 输入录制器](Docs/USLRecorder.md) - 把实时操作录成 .usl 脚本
 - [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
 - [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
 

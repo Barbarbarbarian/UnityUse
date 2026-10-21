@@ -99,7 +99,7 @@ namespace UnityUse.Editor.Utils
             ValidateActions(spec.actions);
 
             // batchmode/-adb2 编辑器不驱动 update 循环(静态构造已跳过订阅):规则登记了也永不触发,
-            // 与其静默无效,不如显式拒绝(与 input_script 的 batchmode 拒绝语义对齐)
+            // 与其静默无效,不如显式拒绝(与 usl 的 batchmode 拒绝语义对齐)
             if (SessionInfo.IsSubprocess() && !_batchAllowedForTest)
                 throw new TriggerRuleException(
                     "trigger rules require a driven editor update loop — batchmode/-adb2 editors never tick; " +

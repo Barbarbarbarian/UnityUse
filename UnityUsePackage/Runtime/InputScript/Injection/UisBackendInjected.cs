@@ -190,7 +190,7 @@ namespace UnityUse.InputScript.Injection
                 try { process.Invoke(comp, new object[] { e }); }
                 catch (Exception ex)
                 {
-                    Debug.LogWarning($"[UIS] deliver typed char to {t.Name} failed: {ex.InnerException?.Message ?? ex.Message}");
+                    Debug.LogWarning($"[USL] deliver typed char to {t.Name} failed: {ex.InnerException?.Message ?? ex.Message}");
                 }
                 return;
             }

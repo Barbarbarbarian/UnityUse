@@ -322,18 +322,18 @@ UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
 
 | 命令 | 说明 |
 |------|------|
-| `input_script` | 执行 `.uis` 输入脚本或内联代码 |
-| `input_status` | 查询执行状态与错误详情 |
+| `usl` | 执行 `.uis` 输入脚本或内联代码 |
+| `usl_status` | 查询执行状态与错误详情 |
 | `input_abort` | 中止脚本并释放按住的输入 |
 
 ```bash
-UnityUse input_script login_flow.uis --wait
-UnityUse input_script --code='click @Canvas/OKBtn' --backend=dispatch
-UnityUse input_status
+UnityUse usl login_flow.usl --wait
+UnityUse usl --code='click @Canvas/OKBtn' --backend=dispatch
+UnityUse usl_status
 UnityUse input_abort
 ```
 
-语法速览与完整参考见 `uis_ref` 命令（见下文"文档命令"）。
+语法速览与完整参考见 `usl_ref` 命令（见下文"文档命令"）。
 
 ### 日志与截图
 
@@ -408,12 +408,12 @@ UnityUse get_logs --since="<refresh_assets 返回的 timestamp>" --level=error  
 |------|------|
 | `workflow` | 工作流程指南 |
 | `script_ref [section]` | UCMD 语言参考（章节：basic/types/control/builtin/safety/addon） |
-| `uis_ref [section]` | UIS 语言参考（章节：verbs/targeting/timing/waits/errors/backends/examples） |
+| `usl_ref [section]` | UIS 语言参考（章节：verbs/targeting/timing/waits/errors/backends/examples） |
 
 ```bash
 UnityUse workflow
 UnityUse script_ref safety        # 完整安全模型与限制定界表
-UnityUse uis_ref verbs
+UnityUse usl_ref verbs
 ```
 
 内容内嵌于程序集，离线可用、无需连接 Unity。

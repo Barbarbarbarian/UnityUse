@@ -13,7 +13,7 @@ namespace UnityUse.Test.Editor
     /// <summary>
     /// UIS 域重载/Play 生命周期回归（2026-10 批次）：
     /// - P1-A：PAQ 意图 keepPending 契约——旧实现无条件 return false，意图提交后一帧即被
-    ///   移出恢复矩阵，脚本运行中域重载时 "input_script finished" marker 永不出现
+    ///   移出恢复矩阵，脚本运行中域重载时 "usl finished" marker 永不出现
     /// - P2-A：域重载终态合成只从 idle——快脚本先完成的 completed 不可被覆写
     /// - P1-B：submitted_in_play 提交宿主标记（true 分支由活编辑器验收）
     /// - P3-C1：播放宿主清理先禁用再 Destroy（Destroy 延迟一帧，防同帧双 Tick）
@@ -22,7 +22,7 @@ namespace UnityUse.Test.Editor
     public class UisLifecycleTests
     {
         // 镜像 UisEditorHost 私有常量（改键名时同步此处）
-        private const string WasRunningKey = "UnityUse.UIS.WasRunning";
+        private const string WasRunningKey = "UnityUse.USL.WasRunning";
 
         [SetUp]
         public void SetUp()
@@ -58,7 +58,7 @@ namespace UnityUse.Test.Editor
             Assert.IsTrue(InputScriptScheduler.Instance.TrySubmit(timeline!, new UisBackendDispatch(),
                 UisRunEnvironment.Create(), new UisRunOptions { TimeoutSec = 30 }, null, out _));
 
-            var intent = new PendingActionQueue.PendingIntent { kind = "input_script", markerName = "input_script finished" };
+            var intent = new PendingActionQueue.PendingIntent { kind = "usl", markerName = "usl finished" };
             Assert.IsTrue(UisEditorHost.ExecutePendingIntent(intent),
                 "运行中 = keepPending：意图留队镜像进 SessionState，域重载后由 abort-marker 矩阵发 marker");
         }
@@ -66,7 +66,7 @@ namespace UnityUse.Test.Editor
         [Test]
         public void PendingIntent_IdleScheduler_CompletesImmediately()
         {
-            var intent = new PendingActionQueue.PendingIntent { kind = "input_script" };
+            var intent = new PendingActionQueue.PendingIntent { kind = "usl" };
             Assert.IsFalse(UisEditorHost.ExecutePendingIntent(intent),
                 "不在跑 = 同步完成（不合成任何终态——快脚本先于分发完成的场景 marker 已由正常收尾发出）");
         }
@@ -75,7 +75,7 @@ namespace UnityUse.Test.Editor
         public void ScriptLifecycle_HooksDrivePaqIntent_Bookkeeping()
         {
             Assert.AreEqual(0, PendingActionQueue.PendingCount);
-            UisEditorHooks.ScriptStarted?.Invoke("lifecycle-test.uis");
+            UisEditorHooks.ScriptStarted?.Invoke("lifecycle-test.usl");
             Assert.AreEqual(1, PendingActionQueue.PendingCount, "提交即登记意图");
             Assert.IsTrue(SessionState.GetBool(WasRunningKey, false), "域重载恢复标记置位");
 
@@ -98,7 +98,7 @@ namespace UnityUse.Test.Editor
             PendingActionQueue.OnAbortMarker += Handler;
             try
             {
-                UisEditorHooks.ScriptStarted?.Invoke("lifecycle-test.uis");
+                UisEditorHooks.ScriptStarted?.Invoke("lifecycle-test.usl");
 
                 // 模拟重载：内存队列清空，SessionState 镜像作为唯一幸存者走恢复矩阵
                 var mirror = SessionState.GetString(PendingActionQueue.PersistKey, "");
@@ -109,8 +109,8 @@ namespace UnityUse.Test.Editor
                 PendingActionQueue.RecoverForTest();
 
                 Assert.IsNotNull(observed, "运行中脚本的挂起意图必须触发 abort marker（run 响应承诺的轮询路径）");
-                Assert.AreEqual("input_script", observed!.kind);
-                Assert.AreEqual("input_script finished", observed.markerName);
+                Assert.AreEqual("usl", observed!.kind);
+                Assert.AreEqual("usl finished", observed.markerName);
                 Assert.AreEqual(0, PendingActionQueue.PendingCount);
             }
             finally
@@ -130,12 +130,12 @@ namespace UnityUse.Test.Editor
             var exec = NewScheduler();
             Assert.AreEqual("idle", exec.Snapshot.status);
 
-            exec.SynthesizeDomainReloadTerminal("lifecycle-test.uis");
+            exec.SynthesizeDomainReloadTerminal("lifecycle-test.usl");
 
             var snap = exec.Snapshot;
             Assert.AreEqual("aborted", snap.status);
             Assert.AreEqual("domain_reload", snap.finished_reason);
-            Assert.AreEqual("lifecycle-test.uis", snap.script_path);
+            Assert.AreEqual("lifecycle-test.usl", snap.script_path);
         }
 
         [Test]
@@ -149,10 +149,10 @@ namespace UnityUse.Test.Editor
             while (exec.IsRunning && ticks++ < 500) exec.Tick();
             Assert.AreEqual("completed", exec.Snapshot.status);
 
-            exec.SynthesizeDomainReloadTerminal("lifecycle-test.uis");
+            exec.SynthesizeDomainReloadTerminal("lifecycle-test.usl");
 
             Assert.AreEqual("completed", exec.Snapshot.status,
-                "快脚本先于重载自然完成的终态不可被覆写（marker 与 get_input_status 两通道一致）");
+                "快脚本先于重载自然完成的终态不可被覆写（marker 与 usl_status 两通道一致）");
             Assert.AreEqual("end", exec.Snapshot.finished_reason);
         }
 
@@ -178,8 +178,8 @@ namespace UnityUse.Test.Editor
             SessionState.SetString(UisEditorHost.PendingReplayKey, "");
             Assert.IsNull(UisEditorHost.ConsumePendingReplay(), "无意图 → null");
 
-            SessionState.SetString(UisEditorHost.PendingReplayKey, "C:/rec/demo.uis");
-            Assert.AreEqual("C:/rec/demo.uis", UisEditorHost.ConsumePendingReplay(), "消费返回路径");
+            SessionState.SetString(UisEditorHost.PendingReplayKey, "C:/rec/demo.usl");
+            Assert.AreEqual("C:/rec/demo.usl", UisEditorHost.ConsumePendingReplay(), "消费返回路径");
             Assert.IsNull(UisEditorHost.ConsumePendingReplay(), "消费即清除（一次性意图，不会重复回放）");
         }
 
@@ -189,7 +189,7 @@ namespace UnityUse.Test.Editor
             // 双模式：headless/批处理 = 命令层整体拒绝（无 player loop）；交互编辑器 =
             // 文件不存在的拒绝（路径解析在 batchmode 检查之后）。两形态都验证类型化管道
             // 与失败形状（面板据此渲染错误）；started 路径由活编辑器验收
-            var result = InputScriptCommands.ReplayScript("whatever.uis");
+            var result = InputScriptCommands.ReplayScript("whatever.usl");
             Assert.IsNotNull(result);
             Assert.IsFalse(result.success);
             Assert.IsNotNull(result.error);

@@ -112,7 +112,7 @@ namespace UnityUse.InputScript
 
             var dir = ResolveDir(outputDir);
             Directory.CreateDirectory(dir);
-            var path = Path.Combine(dir, $"recorded_{DateTime.Now:yyyyMMdd_HHmmss}.uis");
+            var path = Path.Combine(dir, $"recorded_{DateTime.Now:yyyyMMdd_HHmmss}.usl");
             File.WriteAllText(path, script);
             LastOutputPath = path;
             Debug.Log($"input_record finished path={path} actions={Compiler?.Actions.Count ?? 0} " +

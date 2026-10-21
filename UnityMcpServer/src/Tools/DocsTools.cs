@@ -33,17 +33,17 @@ public class DocsTools
 
     [McpServerTool(Title = "UIS Language Reference", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
      Description("获取 UIS 输入脚本语言参考。**首次编写输入脚本前调用（无参数返回完整速览——UIS 是刻意保持微小的语言，速览即全部语法）**。")]
-    public string UisRef([Description("章节选择：verbs（动词）/ targeting（目标定位）/ timing（时间）/ waits（等待）/ errors（错误处理）/ backends（后端）/ examples（示例）。默认 null 返回完整速览")] UisRefSection? section = null)
+    public string UslRef([Description("章节选择：verbs（动词）/ targeting（目标定位）/ timing（时间）/ waits（等待）/ errors（错误处理）/ backends（后端）/ examples（示例）。默认 null 返回完整速览")] UslRefSection? section = null)
     {
         var key = section?.ToString().ToLowerInvariant();
         if (key != null)
         {
-            var specific = DocCatalog.Get("uis_ref", key);
+            var specific = DocCatalog.Get("usl_ref", key);
             if (specific != null) return specific;
             throw new ArgumentException($"Unknown section '{key}'. Available: " +
-                string.Join(", ", DocCatalog.ListSections("uis_ref").Where(s => s != "overview")));
+                string.Join(", ", DocCatalog.ListSections("usl_ref").Where(s => s != "overview")));
         }
-        return DocCatalog.Get("uis_ref", "overview") ?? "# uis reference unavailable";
+        return DocCatalog.Get("usl_ref", "overview") ?? "# uis reference unavailable";
     }
 
 

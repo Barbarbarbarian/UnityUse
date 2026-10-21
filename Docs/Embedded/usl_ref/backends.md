@@ -7,7 +7,7 @@
 
 后端选择：`backend` 参数 auto（默认，启发式：脚本含键盘动词→injected；否则场景 EventSystem
 用 InputSystemUIInputModule→injected、legacy 模块→dispatch）/ dispatch / injected。
-能力探测：get_input_status 的 `input_backends` 字段。
+能力探测：usl_status 的 `input_backends` 字段。
 
 injected 覆盖：轮询 Input 的游戏逻辑（Mouse.current / Keyboard.current 直读）+
 InputSystemUIInputModule 驱动的 uGUI。注意：uGUI 文本落框（type）需要工程自身的

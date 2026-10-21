@@ -59,7 +59,7 @@ foreach ($doc in $ReferenceDocs) {
 }
 
 # 嵌入文档目录整树（工具章节 = 二进制内嵌内容的同一份源文件）
-foreach ($dir in @("uis_ref", "script_ref", "workflow")) {
+foreach ($dir in @("usl_ref", "script_ref", "workflow")) {
     $srcDir = Join-Path (Join-Path $RepoRoot "Docs/Embedded") $dir
     if (Test-Path $srcDir) {
         Copy-Item -Path $srcDir -Destination $ReferenceDir -Recurse -Force
@@ -75,4 +75,4 @@ Write-Host "" -ForegroundColor Green
 Write-Host "Contents:" -ForegroundColor White
 Write-Host "  - SKILL.md" -ForegroundColor Gray
 Write-Host "  - bin/UnityUse.exe (and dependencies)" -ForegroundColor Gray
-Write-Host "  - references/ (CSharpCompatibility / RuntimePlayer + script_ref/ uis_ref/ workflow/ section dirs)" -ForegroundColor Gray
+Write-Host "  - references/ (CSharpCompatibility / RuntimePlayer + script_ref/ usl_ref/ workflow/ section dirs)" -ForegroundColor Gray

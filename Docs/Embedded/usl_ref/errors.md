@@ -3,7 +3,7 @@
 中间步骤失败（目标不存在、`!` 遮挡、wait 超时）**默认早停**：世界冻结在因果链断裂处
 （配 pause_on_finish），后续行不执行——在错误前提下继续点击可能破坏状态。
 
-错误报告四要素（get_input_status 的 error）：
+错误报告四要素（usl_status 的 error）：
 1. **位置**：行号 + 动词 + 出错参数
 2. **原因**：target_not_found / occluded / wait_timeout / **module_not_tracking** ...
 3. **上下文救济**：路径失败列出父节点实际子物体（修正往往就在错误里）
