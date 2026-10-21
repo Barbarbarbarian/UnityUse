@@ -412,7 +412,7 @@ const SPECS: ToolSpec[] = [
     },
   },
 
-  // --- input scripts (UIS) -----------------------------------------------------
+  // --- sequence scripts (USL) ---------------------------------------------------
   {
     name: 'unity_use_run_usl',
     command: 'run_usl',
@@ -423,7 +423,7 @@ const SPECS: ToolSpec[] = [
       + 'pause_on_finish defaults true (Editor play mode pauses after the script — turn-based assertions).',
     params: {
       script_path: { type: 'string', description: '.usl file path (absolute/project-root/auto .usl suffix).' },
-      code: { type: 'string', description: 'Inline UIS source (mutually exclusive with script_path).' },
+      code: { type: 'string', description: 'Inline USL source (mutually exclusive with script_path).' },
       timeout_sec: { type: 'number', description: 'Per-call timeout (default 60, cap 3600).' },
       wait: { type: 'boolean', description: 'Block until terminal state (default false).' },
       wait_timeout_sec: { type: 'number', description: 'Wait budget in seconds (default 120).' },
@@ -449,14 +449,14 @@ const SPECS: ToolSpec[] = [
   {
     name: 'unity_use_usl_status',
     command: 'usl_status',
-    description: 'Query the running/last UIS input script: status (idle|running|completed|failed|aborted), '
+    description: 'Query the running/last USL sequence script: status (idle|running|completed|failed|aborted), '
       + 'current_line, error four-parter (line/verb/message/remedy), failures, input_state_clean. '
       + 'aborted+domain_reload means a play-mode switch killed it.',
   },
   {
     name: 'unity_use_usl_abort',
     command: 'usl_abort',
-    description: 'Abort the running UIS input script at the next frame boundary, releasing all held '
+    description: 'Abort the running USL sequence script at the next frame boundary, releasing all held '
       + 'keys/buttons (drag gets a synthetic endDrag). Harmless no-op when idle.',
   },
 
@@ -499,10 +499,10 @@ const DOC_TOOLS: DocToolSpec[] = [
   {
     name: 'unity_use_usl_ref',
     kind: 'usl_ref',
-    description: 'UIS input-script reference (markdown, served from Docs/Embedded/usl_ref/). UIS is a '
+    description: 'USL sequence-language reference (markdown, served from Docs/Embedded/usl_ref/). USL is a '
       + 'deliberately tiny language — the no-argument overview IS the whole language at a glance. '
       + 'Sections: verbs, targeting, timing, waits, errors, backends, examples. Call it before writing '
-      + 'your first input script.',
+      + 'your first sequence script.',
     sections: ['verbs', 'targeting', 'timing', 'waits', 'errors', 'backends', 'examples'],
   },
   {
