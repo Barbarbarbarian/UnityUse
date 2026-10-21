@@ -341,5 +341,11 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour
 - [User Manual](Docs/UserManual.md) - User-facing manual
 - [Script Debugger](UnityUsePackage/Docs/ScriptDebugger.md) - Built-in script debugging tool
-- [UIS Input Script](Docs/UISInputScript.md) - Input script (UIS) design spec
-- [UIS Input Recorder](Docs/UISInputRecorder.md) - Input recorder guide (record live input to .uis)
+- [USL (Unity Sequence Language)](Docs/USL.md) - Sequence-script design spec
+- [USL Input Recorder](Docs/USLRecorder.md) - Input recorder guide (record live input to .usl)
+- NAMING NOTE (2026-10-21): the language is publicly "USL / Unity Sequence Language"
+  (tools run_usl / usl_status / usl_abort / usl_ref, files .usl, marker "usl finished").
+  Internal C# identifiers deliberately KEEP the historical Uis* prefix (UisDriver, UisTarget,
+  UisScheduler… and the UisLexer/UisParser .g4 names) — user-facing surface is fully USL,
+  internal names are a documented mechanical-rename-if-ever. Docs/embedded dir is
+  Docs/Embedded/usl_ref/.
