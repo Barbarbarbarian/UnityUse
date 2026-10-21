@@ -5,8 +5,9 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using UnityUse.Core.Services;
 
-// 设置日志文件路径（在临时目录下）
-Logger.LogFilePath = Path.Combine(Path.GetTempPath(), "unity_use_server.log");
+// 设置日志文件路径（在临时目录下）。用连字符而非 unity_use_ 前缀——
+// 同目录下的 unity_use_* 通配会被 NamedPipeEnumerator 当成编辑器管道误报
+Logger.LogFilePath = Path.Combine(Path.GetTempPath(), "unity-use-server.log");
 Logger.DebugEnabled = false;
 
 var builder = Host.CreateApplicationBuilder(args);

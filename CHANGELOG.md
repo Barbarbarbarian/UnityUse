@@ -1868,6 +1868,22 @@ and closed, D14 root-caused after the earlier "likely Unity-native" deferral**
   UNTRACKED FS-created folder). refresh_assets' exact side-effect boundary is now
   documented in Docs/Tools.md
 
+### Fixed
+
+**macOS: `scan` found zero editors and every paired command failed (pipe enumeration hardcoded /tmp)**
+
+- .NET lays Unix named-pipe sockets at `GetTempPath()` with a `CoreFxPipe_`
+  prefix — `/tmp` on Linux, but `$TMPDIR` (`/var/folders/<…>/T/`) on macOS.
+  The enumerator only looked in `/tmp`, so on macOS `scan` listed nothing AND
+  every paired command failed after its 20s pipe-visibility preflight (`pair`
+  still worked — it connects by name directly). The enumerator now scans
+  `GetTempPath()` with an extra `/tmp` fallback, each with and without the
+  `CoreFxPipe_` prefix. Windows enumeration untouched.
+- The MCP Server's temp-dir log moved out of the pipe-name namespace:
+  `unity_use_server.log` → `unity-use-server.log` (the old name matched the
+  `unity_use_*` enumeration glob and showed up as a phantom "server.log"
+  instance in `scan`).
+
 ## [0.1.0] - 2026-03-17 to 2026-07-22
 
 ### Added

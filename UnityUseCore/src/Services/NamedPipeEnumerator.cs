@@ -74,11 +74,24 @@ public static class NamedPipeEnumerator
 
         try
         {
-            var tmpPath = "/tmp";
-            if (!Directory.Exists(tmpPath)) return pipes;
+            // .NET on Unix lays the server socket down at GetTempPath() with a
+            // "CoreFxPipe_" prefix: Linux → /tmp/CoreFxPipe_<name>, macOS →
+            // $TMPDIR (=/var/folders/<…>/T/) — NOT /tmp. The hardcoded /tmp made
+            // scan and the paired-instance preflight find zero editors on macOS
+            // (every command then failed after the 20s grace poll). Search both
+            // so a TMPDIR difference between editor and CLI still matches.
+            var searchDirs = new List<string>();
+            foreach (var dir in new[] { Path.GetTempPath(), "/tmp" })
+            {
+                var full = Path.TrimEndingDirectorySeparator(dir);
+                if (Directory.Exists(full) && !searchDirs.Contains(full, StringComparer.Ordinal))
+                    searchDirs.Add(full);
+            }
+            if (searchDirs.Count == 0) return pipes;
 
-            // .NET on Linux prepends "CoreFxPipe_" to NamedPipeServerStream names
+            // .NET on Unix prepends "CoreFxPipe_" to NamedPipeServerStream names
             // So we search for both unity_use_* and CoreFxPipe_unity_use_*
+            foreach (var tmpPath in searchDirs)
             foreach (var pattern in new[] { $"{PipePrefix}*", $"CoreFxPipe_{PipePrefix}*" })
             {
                 var files = Directory.GetFiles(tmpPath, pattern);

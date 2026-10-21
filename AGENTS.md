@@ -201,7 +201,7 @@ Transmission mode: `PipeTransmissionMode.Byte` (Named Pipe), standard stream (TC
 | Transport | Path/Port |
 |-----------|-----------|
 | Named Pipe (Windows) | `\\.\pipe\unity_use_<project_name>` |
-| Named Pipe (Unix) | `/tmp/unity_use_<project_name>` |
+| Named Pipe (Unix) | Logical name `unity_use_<project_name>`; socket at `<GetTempPath()>/CoreFxPipe_<name>` (Linux `/tmp`, macOS `$TMPDIR` — NOT `/tmp`) |
 | TCP | Port 62211 |
 | UDP Beacon | Port 19876 |
 

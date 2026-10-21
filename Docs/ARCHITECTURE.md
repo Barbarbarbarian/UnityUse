@@ -139,7 +139,10 @@ UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通
 | 平台 | 路径格式 |
 |------|----------|
 | Windows | `\\.\pipe\unity_use_<name>` |
-| macOS / Linux | `/tmp/CoreFxPipe_unity_use_<name>` |
+| Linux | `/tmp/CoreFxPipe_unity_use_<name>` |
+| macOS | `$TMPDIR/CoreFxPipe_unity_use_<name>`（即 `/var/folders/<…>/T/`，并非 `/tmp`） |
+
+两端均只使用逻辑名 `unity_use_<name>`；`CoreFxPipe_` 前缀与 socket 落盘位置由 .NET 运行时决定（`GetTempPath()`）。
 
 ### 优势
 
