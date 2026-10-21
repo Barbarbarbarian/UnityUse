@@ -46,11 +46,12 @@ dsh --profile <name> --dump-config   # 应看到 "# == @novaunity/client-plugin-
 ```
 
 工具（均为 stateless 短连接，不会占住单实例管道饿死 CLI/MCP）——**与 CLI/MCP 工具面对齐**
-+ 三个文档工具（23 个，参数文档共用 `../Docs/Tools.md`，参数名即管道层 snake_case）：
++ 三个文档工具（24 个，参数文档共用 `../Docs/Tools.md`，参数名即管道层 snake_case）：
 
 | 分组 | 工具 |
 |---|---|
 | 状态 | `unity_use_ping` |
+| 发现 | `unity_use_scan`（本地枚举 `unity_use_*` 管道，无需连接；多编辑器/跨工程任务——如"参考 A 工程配置 B 工程"——先用它拿 project 名，再以 `project` 参数定向） |
 | 场景 | `unity_use_list_hierarchy`（path/depth/asset_path/scripts_only/…）、`unity_use_get_object`、`unity_use_find_objects`、`unity_use_find_references` |
 | 日志 | `unity_use_get_logs`（level 枚举是 **all/error/warning/log**，与管道一致；另有 exclude/since） |
 | 脚本 | `unity_use_execute_script`（文件形态 + args 注入）、`unity_use_execute_code`（内联，短探针首选）、`unity_use_list_addons`、`unity_use_refresh_assets` |
@@ -62,9 +63,9 @@ dsh --profile <name> --dump-config   # 应看到 "# == @novaunity/client-plugin-
 `wait` / `wait_timeout_sec` 是**插件侧**实现的等待（服务端 DTO 无这些字段，转发前剥离）；
 `execute_script` Editor 侧为文件形态（写 `.ucmd` 进工程再传 `script_path`，响应带
 `data.return_value`/`data.output`）；截图的 Game 视图帧末异步落盘，读文件前稍候。
-未搬：`scan`/`pair`（DSH 有自己的目标解析，`.unityuse/connection` + `project` 参数覆盖）、
-六个 `debug_*` 管道命令（SteppableExecutor 调试会话——MCP/CLI 同样不封装，脚本调试走
-编辑器的 Script Debugger 窗口）。
+未搬：`pair`（CLI 的交互式配对模式——DSH 侧每次调用独立解析目标，`.unityuse/connection` +
+`project` 参数 + `unity_use_scan` 已覆盖；无配对状态可管理）、六个 `debug_*` 管道命令
+（SteppableExecutor 调试会话——MCP/CLI 同样不封装，脚本调试走编辑器的 Script Debugger 窗口）。
 
 **文档工具**（2026-10-11，对齐 `8703d57` 嵌入文档管线）：单一源是仓库的
 `Docs/Embedded/{script_ref,usl_ref,workflow}/*.md`——与 C# 二进制 EmbeddedResource、

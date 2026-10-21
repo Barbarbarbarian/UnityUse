@@ -34,15 +34,16 @@ const expected = [
   'unity_use_list_addons', 'unity_use_refresh_assets', 'unity_use_scan_test', 'unity_use_run_tests',
   'unity_use_profile_analyze', 'unity_use_play_mode', 'unity_use_capture_screenshot', 'unity_use_click_ui',
   'unity_use_fill_inputfield', 'unity_use_run_usl', 'unity_use_usl_status',
-  'unity_use_usl_abort',
+  'unity_use_usl_abort', 'unity_use_scan',
   'unity_use_script_ref', 'unity_use_usl_ref', 'unity_use_workflow',
 ]
 const docTools = new Set(['unity_use_script_ref', 'unity_use_usl_ref', 'unity_use_workflow'])
+const noProjectTools = new Set([...docTools, 'unity_use_scan'])
 const missing = expected.filter((n) => !tools.some((t) => t.name === n))
 if (missing.length > 0) { console.error('MISSING:', missing); process.exit(1) }
 if (tools.length !== expected.length) { console.error('unexpected extra tools'); process.exit(1) }
 for (const t of tools) {
-  if (!docTools.has(t.name) && !t.parameters?.project) { console.error(`${t.name}: no project param`); process.exit(1) }
+  if (!noProjectTools.has(t.name) && !t.parameters?.project) { console.error(`${t.name}: no project param`); process.exit(1) }
   if (docTools.has(t.name) && !t.parameters?.section) { console.error(`${t.name}: no section param`); process.exit(1) }
   if (!t.description || t.description.length < 20) { console.error(`${t.name}: weak description`); process.exit(1) }
 }
@@ -66,4 +67,13 @@ try {
   const msg = String(error?.message ?? error)
   if (!msg.includes('verbs') || !msg.includes('examples')) { console.error(`unknown-section error lacks Available list: ${msg}`); process.exit(1) }
 }
+// Functional scan check (local pipe enumeration; entries only when editors run).
+const scan = await byName('unity_use_scan').execute({}, exec)
+if (typeof scan?.pipes !== 'object' || !Array.isArray(scan.pipes)) { console.error('scan: no pipes array'); process.exit(1) }
+for (const p of scan.pipes) {
+  if (!p.name?.startsWith('unity_use_') || p.project_name !== p.name.slice('unity_use_'.length)) {
+    console.error(`scan: bad entry ${JSON.stringify(p)}`); process.exit(1)
+  }
+}
+console.log(`SCAN_OK (${scan.pipes.length} pipes: ${scan.pipes.map((p) => p.project_name).join(', ') || 'none'})`)
 console.log('DOC_TOOLS_OK')

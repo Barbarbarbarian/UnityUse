@@ -470,6 +470,41 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 // ---------------------------------------------------------------------------
+// Discovery (no Unity connection — local pipe enumeration, mirrors the CLI scan)
+// ---------------------------------------------------------------------------
+
+const PIPE_PREFIX = 'unity_use_'
+
+/** List live UnityUse pipe servers (one per running Editor/Player host).
+ * Mirrors UnityUseCore's NamedPipeEnumerator: Windows lists \\.\pipe\, Unix lists
+ * /tmp including the CoreFxPipe_ variant .NET creates, stripped to the raw name. */
+function scanPipes(query: string | undefined): { pipes: Array<{ name: string; project_name: string }> } {
+  const names = new Set<string>()
+  const dirs = process.platform === 'win32' ? ['\\\\.\\pipe\\'] : ['/tmp']
+  for (const dir of dirs) {
+    let entries: string[]
+    try {
+      entries = readdirSync(dir)
+    } catch {
+      continue
+    }
+    for (const entry of entries) {
+      if (entry.startsWith(PIPE_PREFIX)) {
+        names.add(entry)
+      } else if (process.platform !== 'win32' && entry.startsWith(`CoreFxPipe_${PIPE_PREFIX}`)) {
+        names.add(entry.slice('CoreFxPipe_'.length))
+      }
+    }
+  }
+  const needle = query?.toLowerCase()
+  const pipes = [...names]
+    .filter((name) => needle === undefined || name.toLowerCase().includes(needle))
+    .sort()
+    .map((name) => ({ name, project_name: name.slice(PIPE_PREFIX.length) }))
+  return { pipes }
+}
+
+// ---------------------------------------------------------------------------
 // Documentation tools (no Unity connection — local reads only)
 // ---------------------------------------------------------------------------
 // Single source: `Docs/Embedded/` in the NovaUnityUse repo (the same files the
@@ -572,6 +607,23 @@ export function apply(ctx: Context): void {
       },
     }))
   }
+
+  ctx.tools.register(defineTool({
+    name: 'unity_use_scan',
+    description: 'Scan for live NovaUnityUse pipe servers — one per running Unity Editor/Player host. '
+      + 'Each entry names the pipe and its project; pass a project\'s name as the `project` argument '
+      + 'to any other unity_use_* tool to target it. Use this when the workspace has no '
+      + '.unityuse/connection or the task spans multiple editors (e.g. reference project A while '
+      + 'configuring project B). No Unity connection needed.',
+    parameters: {
+      query: { type: 'string', description: 'Case-insensitive substring of the pipe/project name to filter by.' },
+    },
+    output: { schema: { type: 'json' }, render: (_args, value) => [{ type: 'text', text: JSON.stringify(value, null, 2) }] },
+    async execute(args) {
+      const query = (args as Record<string, unknown>).query
+      return json(scanPipes(typeof query === 'string' && query !== '' ? query : undefined))
+    },
+  }))
 
   for (const spec of DOC_TOOLS) {
     ctx.tools.register(defineTool({

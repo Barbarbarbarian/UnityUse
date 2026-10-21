@@ -91,6 +91,11 @@ it became a derived field), not official release dates.
   (prepack copies Docs/Embedded into the bundle; session-workspace Docs as dev
   fallback); no Unity connection needed, no-arg returns the overview, unknown
   sections error with the available list
+- dsh-plugin unity_use_scan added: local enumeration of live unity_use_* pipe servers
+  (one entry per running Editor/Player host, name + project_name, optional
+  case-insensitive query filter; mirrors the CLI scan and UnityUseCore's
+  NamedPipeEnumerator including the Unix CoreFxPipe_ variant). Explicit
+  multi-editor discovery for cross-project tasks; tool count 23 -> 24
 - dsh-plugin: the six debug_* tools (debug_start/step/continue/stop/set_breakpoints/
   get_state) are removed to keep the tool surface aligned with CLI/MCP, which never
   wrapped the SteppableExecutor session protocol either — script debugging stays in
