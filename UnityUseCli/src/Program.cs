@@ -1,6 +1,7 @@
 using System.Text;
 using UnityUse.Cli.CliFramework;
 using UnityUse.Cli.Commands;
+using UnityUse.Core.Services;
 
 namespace UnityUse.Cli
 {
@@ -13,6 +14,10 @@ namespace UnityUse.Cli
             // Windows 控制台默认 codepage 非 UTF-8，需显式切换以保证非 ASCII 字符正确输出。
             Console.OutputEncoding = Encoding.UTF8;
             Console.InputEncoding = Encoding.UTF8;
+
+            // 客户端文件日志：默认关，UNITYUSE_LOG_FILE / UNITYUSE_DEBUG 开启
+            // （CLI 是短命进程、stderr 一闪而过，事后排错全靠这个文件）
+            Logger.ConfigureFromEnv("cli");
 
             // 全局 --json / --format=json / UNITYUSE_JSON=1：从参数剥离（在任何命令解析之前），
             // 各命令据此透传原始 JSON 响应。注意只精确匹配整token，不影响 --args '{"..."}' 这类值。

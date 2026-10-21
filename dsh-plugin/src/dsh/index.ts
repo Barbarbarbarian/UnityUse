@@ -14,6 +14,7 @@
  */
 
 import { readFileSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
@@ -476,11 +477,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 const PIPE_PREFIX = 'unity_use_'
 
 /** List live UnityUse pipe servers (one per running Editor/Player host).
- * Mirrors UnityUseCore's NamedPipeEnumerator: Windows lists \\.\pipe\, Unix lists
- * /tmp including the CoreFxPipe_ variant .NET creates, stripped to the raw name. */
+ * Mirrors UnityUseCore's NamedPipeEnumerator: Windows lists \\.\pipe\, Unix
+ * scans GetTempPath() (os.tmpdir()) with a /tmp fallback — .NET lays sockets
+ * at $TMPDIR/CoreFxPipe_<name>, /tmp only on Linux — plus the raw-name
+ * variant, stripped to the logical name. */
 function scanPipes(query: string | undefined): { pipes: Array<{ name: string; project_name: string }> } {
   const names = new Set<string>()
-  const dirs = process.platform === 'win32' ? ['\\\\.\\pipe\\'] : ['/tmp']
+  const dirs = process.platform === 'win32'
+    ? ['\\\\.\\pipe\\']
+    : [...new Set([tmpdir().replace(/\/$/, ''), '/tmp'])]
   for (const dir of dirs) {
     let entries: string[]
     try {

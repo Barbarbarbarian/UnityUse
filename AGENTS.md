@@ -46,6 +46,10 @@ cd UnityUseCli && dotnet run -- scan
 # (exit 1). type: unity|connection|cli|protocol|timeout. Errors go to stderr; stdout stays a
 # single parseable JSON document. get_object --json additionally transforms componentDetails[].properties
 # into the structured [{key,value,display}] array and renames children_summary -> children.
+# Client-side file logging (off by default; CLI, MCP Server and dsh-plugin share the contract):
+#   UNITYUSE_LOG_FILE=1|<path> -> Info/Error appended to $TMPDIR/unity-use-cli.log (or <path>).
+#   UNITYUSE_DEBUG=1           -> adds DEBUG traces (connection setup, wire traffic); files >5MB
+#                                 rotate to .old at startup. Log names never match unity_use_*.
 
 # ⚠️ NAMED-PIPE "Access to the path is denied" PITFALL (diagnosed 2026-10-02, culprit identified:
 # DSH/deepseek-harness sandbox — packages/sandbox/sandbox-windows-acl, grantWrite() in acl.ts):

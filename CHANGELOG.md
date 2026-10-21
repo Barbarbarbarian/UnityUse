@@ -1884,6 +1884,35 @@ and closed, D14 root-caused after the earlier "likely Unity-native" deferral**
   `unity_use_*` enumeration glob and showed up as a phantom "server.log"
   instance in `scan`).
 
+### Added
+
+**Env-configured client-side file logging — one contract across CLI, MCP Server and dsh-plugin**
+
+- `UNITYUSE_LOG_FILE=1|<path>`: append Info/Error to
+  `$TMPDIR/unity-use-<component>.log` (`unity-use-cli.log` /
+  `unity-use-mcpserver.log` / `unity-use-dsh.log`) or an explicit path;
+  unset = off. `UNITYUSE_DEBUG=1`: add DEBUG-level traces (connection
+  setup, wire traffic). Files >5 MB rotate to `.old` at startup. Log file
+  names stay outside the `unity_use_*` pipe-enumeration glob. Off by
+  default everywhere; CLI `help` documents it.
+
+### Changed
+
+- **MCP Server no longer writes a log file unconditionally** — the old
+  always-on `unity-use-server.log` carried only the startup line (Debug was
+  hard-disabled), which nobody read. Opt in with `UNITYUSE_LOG_FILE`.
+
+### Fixed
+
+**dsh-plugin: pipe connections and `unity_use_scan` broken on Unix**
+
+- The Node transport resolved pipes to the literal path `/tmp/<name>` —
+  but Node (unlike a .NET client) applies no `CoreFxPipe_` prefixing, and
+  .NET servers lay sockets at `GetTempPath()/CoreFxPipe_<name>` (macOS
+  `$TMPDIR`, Linux `/tmp`). The transport now resolves that path itself;
+  `unity_use_scan` enumerates `os.tmpdir()` + `/tmp` (union) like the C#
+  enumerator. Windows paths unaffected.
+
 ## [0.1.0] - 2026-03-17 to 2026-07-22
 
 ### Added

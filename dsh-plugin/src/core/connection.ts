@@ -5,7 +5,9 @@
  *   2. `.unityuse/connection` in the working directory
  *   3. fall back to the Editor named pipe for a known project name
  *
- * Named pipes: Windows `\\.\pipe\<name>`, Unix `/tmp/<name>`.
+ * Named pipes: Windows `\\.\pipe\<name>`, Unix socket at
+ * `GetTempPath()/CoreFxPipe_<name>` (resolved by the Node transport —
+ * see `src/node/transport.ts`; the logical name is used everywhere else).
  * TCP targets are remote/Player connections (port 62211; UDP beacon discovery
  * is out of scope for the first version).
  *

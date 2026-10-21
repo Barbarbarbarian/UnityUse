@@ -176,7 +176,11 @@
             "  {\"id\",\"success\":false,\"error\":{\"message\",\"type\"},\"_reminder\"}, exit 1. type is one of\n" +
             "  unity|connection|cli|protocol|timeout. Local failures (connection/usage) print the envelope\n" +
             "  on stderr and leave stdout empty. get_object --json additionally maps componentDetails[].\n" +
-            "  properties to the structured [{key,value,display}] array and renames children_summary to children.";
+            "  properties to the structured [{key,value,display}] array and renames children_summary to children.\n" +
+            "\nClient-side file logging (off by default; same env vars for CLI, MCP Server and dsh-plugin):\n" +
+            "  UNITYUSE_LOG_FILE=1|<path>  append Info/Error log to $TMPDIR/unity-use-cli.log (or <path>).\n" +
+            "  UNITYUSE_DEBUG=1            add DEBUG-level traces (connection setup, wire traffic). Files\n" +
+            "  over 5 MB rotate to .old at startup. Names never match the unity_use_* pipe glob.";
 
         private void RunBatchFile(string filePath)
         {

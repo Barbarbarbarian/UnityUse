@@ -5,10 +5,11 @@ using Microsoft.Extensions.Logging;
 using ModelContextProtocol.Server;
 using UnityUse.Core.Services;
 
-// 设置日志文件路径（在临时目录下）。用连字符而非 unity_use_ 前缀——
-// 同目录下的 unity_use_* 通配会被 NamedPipeEnumerator 当成编辑器管道误报
-Logger.LogFilePath = Path.Combine(Path.GetTempPath(), "unity-use-server.log");
-Logger.DebugEnabled = false;
+// 文件日志与 DEBUG 级由环境变量控制，默认全关（行为变化：原先无条件写
+// unity-use-server.log，但 Debug 关着时文件里只有启动行，无人读还占路径）。
+// 连字符命名避开 unity_use_* 管道枚举通配——同目录普通文件撞上会被
+// 当成幻影编辑器实例（2026-10-21）
+Logger.ConfigureFromEnv("mcpserver");
 
 var builder = Host.CreateApplicationBuilder(args);
 builder.Logging.AddConsole(consoleLogOptions =>
@@ -28,7 +29,7 @@ builder.Services
     .WithStdioServerTransport()
     .WithTools(DiscoverTools());
 
-Logger.Info($"MCP Server starting (stateless mode), log file: {Logger.LogFilePath}");
+Logger.Info($"MCP Server starting (stateless mode), file logging: {Logger.LogFilePath ?? "disabled (set UNITYUSE_LOG_FILE)"}");
 await builder.Build().RunAsync();
 
 static List<McpServerTool> DiscoverTools()

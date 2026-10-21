@@ -6,15 +6,24 @@
 
 import { connect as netConnect } from 'node:net'
 import type { Socket } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { ConnectionTarget } from '../core/connection.ts'
 import type { Transport } from '../core/client.ts'
+import { trace } from './log.ts'
 
 /** Windows named pipes live under the `\\.\pipe\` device path. */
 const WINDOWS_PIPE_PREFIX = '\\\\.\\pipe\\'
 
-/** Platform-qualified pipe path (C# side: `\\.\pipe\<name>` on Windows, `/tmp/<name>` on Unix). */
+/** Platform-qualified socket path for a pipe name. The Unity-side server is
+ * .NET's NamedPipeServerStream, which lays Unix sockets at
+ * `GetTempPath()/CoreFxPipe_<name>` — Linux: /tmp/CoreFxPipe_<name>, macOS:
+ * $TMPDIR (=/var/folders/<…>/T/), NOT /tmp. Unlike a .NET client, Node
+ * connects to the literal path with no prefix magic, so it must be added
+ * here (a literal /tmp/<name> never exists on Unix). Windows keeps the
+ * device path. */
 export function pipePath(name: string): string {
-  return process.platform === 'win32' ? `${WINDOWS_PIPE_PREFIX}${name}` : `/tmp/${name}`
+  return process.platform === 'win32' ? `${WINDOWS_PIPE_PREFIX}${name}` : join(tmpdir(), `CoreFxPipe_${name}`)
 }
 
 /** Default {@link Transport} backed by Node's `net` module (pipes and TCP alike). */
@@ -46,11 +55,13 @@ export class NetTransport implements Transport {
         break
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code
+        trace(`connect ${describe(target)} failed (${code ?? error}) — retrying`)
         const transient = code === 'ENOENT' || code === 'EPIPE' || code === 'ETIMEDOUT'
         if (!transient || Date.now() + NetTransport.CONNECT_RETRY_MS > deadline) throw error
         await new Promise((resolve) => setTimeout(resolve, NetTransport.CONNECT_RETRY_MS))
       }
     }
+    trace(`connect ${describe(target)} ok`)
     this.socket.setNoDelay(true)
     this.socket.on('data', (chunk: Buffer) => this.deliver(new Uint8Array(chunk)))
     this.socket.on('end', () => this.deliver(undefined))
@@ -58,6 +69,7 @@ export class NetTransport implements Transport {
   }
 
   async write(bytes: Uint8Array): Promise<void> {
+    trace(`write ${bytes.length}B ${frameSnippet(bytes)}`)
     const socket = this.requireSocket()
     if (!socket.write(bytes)) {
       await new Promise<void>((resolve) => socket.once('drain', resolve))
@@ -71,6 +83,7 @@ export class NetTransport implements Transport {
   }
 
   close(): void {
+    trace('close')
     this.reader?.(undefined)
     this.reader = undefined
     this.socket?.destroy()
@@ -91,4 +104,13 @@ export class NetTransport implements Transport {
     if (this.socket === undefined) throw new Error('NetTransport is not connected')
     return this.socket
   }
+}
+
+function describe(target: ConnectionTarget): string {
+  return target.kind === 'pipe' ? `pipe ${target.name}` : `tcp ${target.host}:${target.port}`
+}
+
+/** First bytes of the frame payload (after the 4-byte length prefix) for DEBUG traces. */
+function frameSnippet(bytes: Uint8Array): string {
+  return new TextDecoder().decode(bytes.subarray(4, Math.min(bytes.length, 4 + 120)))
 }
