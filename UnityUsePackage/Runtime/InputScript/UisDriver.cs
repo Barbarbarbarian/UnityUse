@@ -22,7 +22,7 @@ namespace UnityUse.InputScript
         public static readonly string[] KnownVerbs =
         {
             "move", "click", "key", "tap", "type", "drag", "hold", "scroll",
-            "wait", "wait-until-active", "wait-until-log", "repeat",
+            "wait", "wait-until-active", "wait-until-log", "wait-until-true", "repeat",
             "log", "pause_editor", "stop_play", "screenshot", "profiler_record", "profiler_stop"
         };
 
@@ -217,6 +217,36 @@ namespace UnityUse.InputScript
 
                 case "wait-until-log":
                     ValidateWaitUntil(act, errors, requirePath: false);
+                    break;
+
+                case "wait-until-true":
+                    // wait-until-true "UCMD bool 表达式" [timeout N] —— 表达式必须引号(含 > < ( ) 等
+                    // UIS 词法没有的 token),裸词拒绝;严格 bool(§3.8);'!' 无意义拒绝
+                    var core = new List<UisArg>();
+                    for (var i = 0; i < act.Args.Count; i++)
+                    {
+                        if (act.Args[i] is UisIdentArg idt && idt.Name == "timeout")
+                        {
+                            if (i + 1 >= act.Args.Count || act.Args[i + 1] is not UisNumberArg d || d.Unit == null)
+                                errors.Add(err(act.Line, "timeout requires a duration with unit", "e.g. timeout 5s"));
+                            else
+                                i++;   // 消费时长参数
+                        }
+                        else
+                        {
+                            core.Add(act.Args[i]);
+                        }
+                    }
+                    var exprArg = core.FirstOrDefault(a => a is UisStringArg);
+                    if (core.Count != 1 || exprArg == null)
+                        errors.Add(err(act.Line, "wait-until-true: requires exactly one quoted UCMD bool expression",
+                            "e.g. wait-until-true \"Time.frameCount >= 100\" timeout 5s — bare words are rejected (expressions contain > < ( ) which UIS lexing does not have)"));
+                    else if (((UisStringArg)exprArg).Value.Trim().Length == 0)
+                        errors.Add(err(act.Line, "wait-until-true: expression is empty"));
+                    if (act.Severity == UisSeverity.Strict)
+                        errors.Add(err(act.Line,
+                            "wait-until-true: '!' is meaningless for waits (no raycast/target semantics)",
+                            "remove the '!' — or use '?' to tolerate a timeout"));
                     break;
 
                 // ── 动作动词（2026-10 批次）──

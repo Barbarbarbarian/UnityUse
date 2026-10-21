@@ -385,6 +385,87 @@ namespace UnityUse.Test.Editor
             finally { UnityUse.InputScript.UisEditorHooks.RunEditorAction = savedHook; }
         }
 
+        // ── wait-until-true(2026-10 批次):fake env 三态 + 真实表达式 ──
+
+        private sealed class FakeCondEnv : IUisEnvironment
+        {
+            public int Calls;
+            public int TrueAfter = int.MaxValue;      // 第 N 次调用起为真
+            public string? FailWith;                   // 非空 = 求值失败
+            private double _fakeSec;                   // 假时钟:每次读取 +10ms(手动 Tick 不走墙钟)
+            public double NowSeconds() => _fakeSec += 0.01;
+            public bool IsTargetActive(string path) => false;
+            public bool LogContains(string filter, double sinceSeconds) => false;
+            public void Dispose() { }
+            public bool EvalCondition(string expr, out string? error)
+            {
+                Calls++;
+                error = FailWith;
+                return error == null && Calls >= TrueAfter;
+            }
+        }
+
+        private UisRunSnapshot RunWithEnv(string source, IUisEnvironment env)
+        {
+            var (timeline, errors) = UisDriver.Parse(source);
+            Assert.IsEmpty(errors, string.Join("; ", errors.ConvertAll(e => e.Message)));
+            var ok = InputScriptScheduler.Instance.TrySubmit(timeline!, new UisBackendDispatch(),
+                env, new UisRunOptions { TimeoutSec = 30 }, null, out var reject);
+            Assert.IsTrue(ok, reject);
+            var ticks = 0;
+            while (InputScriptScheduler.Instance.IsRunning && ticks++ < 2000)
+                InputScriptScheduler.Instance.Tick();
+            Assert.IsFalse(InputScriptScheduler.Instance.IsRunning, "超出 Tick 上限");
+            return InputScriptScheduler.Instance.Snapshot;
+        }
+
+        [Test]
+        public void WaitUntilTrue_TrueAfterNCalls_Completes()
+        {
+            var env = new FakeCondEnv { TrueAfter = 5 };
+            var snap = RunWithEnv("wait-until-true \"counter > 3\" timeout 5s\nlog \"proceed\"", env);
+            Assert.AreEqual("completed", snap.status);
+            Assert.GreaterOrEqual(env.Calls, 5, "应至少轮询到翻真");
+        }
+
+        [Test]
+        public void WaitUntilTrue_NeverTrue_TimesOutAsWaitFailed()
+        {
+            var env = new FakeCondEnv();
+            var snap = RunWithEnv("wait-until-true \"false forever\" timeout 1s", env);
+            Assert.AreEqual("failed", snap.status);
+            Assert.AreEqual("wait_failed", snap.finished_reason);
+            StringAssert.Contains("never became true", snap.error!.message);
+        }
+
+        [Test]
+        public void WaitUntilTrue_Tolerant_DowngradesTimeout()
+        {
+            var env = new FakeCondEnv();
+            var snap = RunWithEnv("wait-until-true? \"nope\" timeout 1s", env);
+            Assert.AreEqual("completed", snap.status);
+            Assert.AreEqual(1, snap.failures.Count);
+        }
+
+        [Test]
+        public void WaitUntilTrue_EvalError_StepFailedWithRemedy()
+        {
+            var env = new FakeCondEnv { FailWith = "expression parse error: token '~'" };
+            var snap = RunWithEnv("wait-until-true \"a ~ b\"", env);
+            Assert.AreEqual("failed", snap.status);
+            Assert.AreEqual("step_failed", snap.finished_reason);
+            StringAssert.Contains("parse error", snap.error!.message);
+            StringAssert.Contains("execute_script", snap.error!.remedy ?? "", "补救指向应建议 execute_script 验证");
+        }
+
+        [Test]
+        public void WaitUntilTrue_RealUcmdExpression_EndToEnd()
+        {
+            // 真实 UCMD 表达式:立即为真
+            var snap = RunToTerminal("wait-until-true \"1 + 1 == 2\" timeout 5s");
+            Assert.AreEqual("completed", snap.status);
+        }
+
         [Test]
         public void ScreenshotVerb_PlayerFallback_CompletesInEditMode()
         {

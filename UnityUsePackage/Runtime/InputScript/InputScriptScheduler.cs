@@ -367,6 +367,37 @@ namespace UnityUse.InputScript
                     }
                 }
 
+                case "wait-until-true":
+                {
+                    var expr = act.Args.OfType<UisStringArg>().First().Value;
+                    var timeout = ParseTimeout(act, 5.0);
+                    var start = _env!.NowSeconds();
+                    while (true)
+                    {
+                        if (_env.EvalCondition(expr, out var evalError))
+                        {
+                            yield break;
+                        }
+                        if (evalError != null)
+                        {
+                            // 求值失败(编译错/非 bool/运行时异常)≠ 假——按 step_failed 四要素收口
+                            ThrowFail(act, act.Args.OfType<UisStringArg>().First(),
+                                $"wait-until-true: {evalError}",
+                                null, "fix the expression (execute_script can validate it); strict bool required — no truthiness");
+                            yield break;
+                        }
+                        if (_env.NowSeconds() - start > timeout)
+                        {
+                            TolerateOrFail(act, null, "wait_failed",
+                                $"expression never became true within {timeout:F0}s: ({expr})",
+                                null,
+                                "check the expression (evaluate it via execute_script); use '?' to tolerate");
+                            yield break;
+                        }
+                        yield return true;
+                    }
+                }
+
                 case "key":
                 {
                     var mode = ((UisIdentArg)act.Args[0]).Name;

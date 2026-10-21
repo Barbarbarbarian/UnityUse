@@ -281,6 +281,33 @@ namespace UnityUse.Test.Editor
             }
         }
 
+        // ── wait-until-true(2026-10 批次)──
+
+        [Test]
+        public void WaitUntilTrue_ValidForm_Parses()
+        {
+            var act = Single("wait-until-true \"Time.frameCount >= 100\" timeout 5s");
+            Assert.AreEqual("wait-until-true", act.Verb);
+            var (_, errors) = UisDriver.Parse("wait-until-true \"x > 1\"");
+            Assert.IsEmpty(errors);
+        }
+
+        [Test]
+        public void WaitUntilTrue_BareWord_Rejected()
+        {
+            var (_, errors) = UisDriver.Parse("wait-until-true frameCount");
+            Assert.IsNotEmpty(errors, "裸词必须拒绝(表达式含 > < ( ),UIS 词法没有)");
+            StringAssert.Contains("quoted", errors[0].Message);
+        }
+
+        [Test]
+        public void WaitUntilTrue_Bang_Rejected()
+        {
+            var (_, errors) = UisDriver.Parse("wait-until-true! \"x > 1\"");
+            Assert.IsNotEmpty(errors);
+            StringAssert.Contains("'!'", errors[0].Message);
+        }
+
         [Test]
         public void ActionVerbs_BadShapes_Reported()
         {
