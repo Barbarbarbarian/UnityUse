@@ -71,7 +71,7 @@ public enum MouseButton
 }
 
 /// <summary>run_usl 的输入后端。</summary>
-public enum InputScriptBackend
+public enum UslBackend
 {
     Auto,
     Dispatch,

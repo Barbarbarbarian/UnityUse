@@ -5,9 +5,9 @@
 
 ```usl
 // 登录流程（type 需 injected 后端；纯 click 流程任何后端可跑）
-click UisPlayground/MainPanel/OpenDialogBtn
-wait-until-active UisPlayground/MainPanel/DialogPanel timeout 5s
-click UisPlayground/MainPanel/DialogPanel/ConfirmBtn
+click UslPlayground/MainPanel/OpenDialogBtn
+wait-until-active UslPlayground/MainPanel/DialogPanel timeout 5s
+click UslPlayground/MainPanel/DialogPanel/ConfirmBtn
 ```
 
 ```usl

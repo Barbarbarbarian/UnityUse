@@ -118,6 +118,17 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- internal identifier sweep completed: every Uis* C# type renamed to
+  Usl* (56 types), namespaces UnityUse.InputScript* → UnityUse.Usl*,
+  directories Runtime|Editor/InputScript → Runtime|Editor/Usl, the
+  Injection asmdef renamed (UnityUse.Usl.Injection), grammar files
+  tools/antlr/UslLexer.g4 + UslParser.g4 with regenerated
+  -package UnityUse.Usl.Antlr.Gen frontend, UisPlayground* fixtures
+  renamed (scene, app component, sample paths). Zero historical "UIS/Uis"
+  surface remains in code — only dated CHANGELOG/decision-log entries
+  keep it. User-level persistent keys deliberately untouched (shortcut
+  ID, EditorPrefs prefixes — bindings/settings survive)
+
 - **trigger-rule builtins removed from UCMD (BREAKING)**: `Schedule(spec)` / `CancelRules(...)` /
   `ListRules()` are no longer script builtins, and the `EditorBuiltinHook` Runtime→Editor bridge is
   gone — orchestration is not a scripting-language job: UCMD scripts are synchronous single-shot

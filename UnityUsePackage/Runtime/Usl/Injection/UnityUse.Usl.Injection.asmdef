@@ -1,0 +1,25 @@
+{
+    "name": "UnityUse.Usl.Injection",
+    "rootNamespace": "UnityUse.Usl.Injection",
+    "references": [
+        "UnityMcp.Runtime",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITYUSE_INPUTSYSTEM"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "UNITYUSE_INPUTSYSTEM"
+        }
+    ],
+    "noEngineReferences": false
+}

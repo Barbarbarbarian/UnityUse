@@ -210,7 +210,7 @@ namespace UnityUse.Runtime.Commands
         }
 
         /// <summary>
-        /// 填充输入框文本（fill_inputfield，UISInputScript.md §12，P0 单发命令）。
+        /// 填充输入框文本（fill_inputfield，UISUsl.md §12，P0 单发命令）。
         ///
         /// arrange 语义：程序化赋值绕过字符校验器与长度上限（validator 在键盘事件处理里跑、
         /// characterLimit 钳制在 Append 里，setter 都不走）——测试需要"字段已有该值"的前置状态时用它；
@@ -346,11 +346,11 @@ namespace UnityUse.Runtime.Commands
             return true;
         }
 
-        /// <summary>--real 分支：构造 UisTarget 并经调度器以注入后端执行单行 click（P2 糖化）。</summary>
+        /// <summary>--real 分支：构造 UslTarget 并经调度器以注入后端执行单行 click（P2 糖化）。</summary>
         private static ClickUiResult SubmitRealClick(ClickUiParams parsed, float? posX, float? posY,
             string? path, int? instanceId, string buttonName, bool requireHit)
         {
-            var target = new InputScript.UisTarget();
+            var target = new Usl.UslTarget();
             if (posX.HasValue && posY.HasValue)
             {
                 target.HasCoord = true;
@@ -374,8 +374,8 @@ namespace UnityUse.Runtime.Commands
             }
 
             var buttonIdx = buttonName switch { "right" => 1, "middle" => 2, _ => 0 };
-            var quick = InputScript.InputScriptCommands.SubmitQuickClick(target, buttonIdx, requireHit);
-            var quickResult = (InputScript.InputScriptCommands.RunInputScriptResult)quick;
+            var quick = Usl.UslCommands.SubmitQuickClick(target, buttonIdx, requireHit);
+            var quickResult = (Usl.UslCommands.RunUslResult)quick;
 
             var r = new ClickUiResult { backend = "injected (async)" };
             r.success = quickResult.success;

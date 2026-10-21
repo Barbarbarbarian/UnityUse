@@ -112,7 +112,7 @@ namespace UnityUse.Runtime.TestFixtures
             var color = img != null ? img.color : Color.white;
 
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = $"UisSpawn_{name}_{++_spawnCounter}";   // 带序号：同名多次生成时 get_object/find 不歧义
+            go.name = $"UslSpawn_{name}_{++_spawnCounter}";   // 带序号：同名多次生成时 get_object/find 不歧义
             go.transform.position = PointerWorldPos(screenPos);
 
             // 移除自带的 Collider：否则球停在指针下方时，跟随射线会先命中球体

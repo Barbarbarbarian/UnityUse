@@ -52,7 +52,7 @@ namespace UnityUse.Test.Editor
         public void TearDown()
         {
             foreach (var go in Object.FindObjectsOfType<GameObject>())
-                if (go.name.StartsWith("UisSpawn_"))
+                if (go.name.StartsWith("UslSpawn_"))
                     Object.DestroyImmediate(go);
             Object.DestroyImmediate(_slot);
             Object.DestroyImmediate(_canvasGo);
@@ -81,7 +81,7 @@ namespace UnityUse.Test.Editor
             // 第一次拖拽事件（指针在 UI 外）：出界 → 隐藏 Slot + 生成
             ExecuteEvents.Execute(_slot, Ped(new Vector2(100, 100), new Vector2(5, 0)),
                 ExecuteEvents.dragHandler);
-            var spawned = GameObject.Find("UisSpawn_DragSlot_1");
+            var spawned = GameObject.Find("UslSpawn_DragSlot_1");
             Assert.IsNotNull(spawned, "拖出 UI 后应在指针世界位置生成 Sphere");
             Assert.AreEqual(1, drag.WorldSpawns);
             Assert.AreEqual(0f, group.alpha, 0.01f, "物品离开 UI：Slot 隐藏");
@@ -103,7 +103,7 @@ namespace UnityUse.Test.Editor
                 ExecuteEvents.endDragHandler);
             Assert.AreEqual(1, drag.DropCount);
             Assert.AreEqual(1, drag.WorldSpawns, "一次拖拽只生成一个");
-            Assert.IsNotNull(GameObject.Find("UisSpawn_DragSlot_1"), "松手后物体保留在场景中");
+            Assert.IsNotNull(GameObject.Find("UslSpawn_DragSlot_1"), "松手后物体保留在场景中");
             Assert.AreEqual(0f, group.alpha, 0.01f, "拖出后 Slot 保持隐藏");
 
             // 再次拖拽开始：Slot 恢复可见（重新拿起）
@@ -131,7 +131,7 @@ namespace UnityUse.Test.Editor
                 ExecuteEvents.Execute(_slot, Ped(center, Vector2.zero), ExecuteEvents.beginDragHandler);
                 ExecuteEvents.Execute(_slot, Ped(center, Vector2.zero), ExecuteEvents.dragHandler);
 
-                var spawned = GameObject.Find("UisSpawn_DragSlot_1");
+                var spawned = GameObject.Find("UslSpawn_DragSlot_1");
                 Assert.IsNotNull(spawned, "应生成");
                 Assert.AreEqual(0.5f, spawned.transform.position.y, 0.15f,
                     "生成物应贴合地面（球心抬起半个半径）");

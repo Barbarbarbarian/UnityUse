@@ -17,7 +17,7 @@ namespace UnityUse.Runtime.TestFixtures
     /// Awake 走 EnsureWired 惰性接线：编辑模式 AddComponent 不触发 Awake（无
     /// [ExecuteAlways]），单测显式调用 EnsureWired。
     /// </summary>
-    public class UisPlaygroundApp : MonoBehaviour
+    public class UslPlaygroundApp : MonoBehaviour
     {
         private const string MessagePrefix = "Message: ";
 

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace UnityUse.Runtime.Utils
 {
     /// <summary>
-    /// 屏幕几何计算的唯一来源（UISInputScript.md §9.1）。
+    /// 屏幕几何计算的唯一来源（UISUsl.md §9.1）。
     ///
     /// CanvasScaler/渲染模式/相机这条换算链只活在这里——click_ui、get_object 的
     /// screen_rect/screen_pos、将来的输入脚本执行器四处同源，LLM 永远不做这个换算。

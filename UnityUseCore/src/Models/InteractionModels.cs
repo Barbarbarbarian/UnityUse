@@ -63,7 +63,7 @@ public class FillInputFieldParameters
 /// <summary>
 /// run_usl 命令参数（UIS 输入脚本，详见 Docs/UISInputScript.md）
 /// </summary>
-public class RunInputScriptParameters
+public class RunUslParameters
 {
     /// <summary>脚本文件路径（与 Code 二选一；支持绝对/项目根相对/自动补 .uis）</summary>
     public string? ScriptPath { get; set; }

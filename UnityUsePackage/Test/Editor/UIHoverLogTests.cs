@@ -4,7 +4,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using UnityUse.InputScript;
+using UnityUse.Usl;
 using UnityUse.Runtime.TestFixtures;
 
 namespace UnityUse.Test.Editor
@@ -112,11 +112,11 @@ namespace UnityUse.Test.Editor
         public void Dispatch_HoverTracker_PairsEnterExit()
         {
             // 编辑模式 GraphicRaycaster 无法命中（Graphic OnEnable 不触发），配对逻辑
-            // 通过 UisHoverTracker 直接驱动——与 MoveTo 内部使用的同一组件
+            // 通过 UslHoverTracker 直接驱动——与 MoveTo 内部使用的同一组件
             var hoverA = _slotA.GetComponent<UIHoverLog>();
             var hoverB = _slotB.GetComponent<UIHoverLog>();
             var ped = new PointerEventData(EventSystem.current);
-            var tracker = new UisBackendDispatch.UisHoverTracker();
+            var tracker = new UslBackendDispatch.UslHoverTracker();
 
             tracker.Update(_slotA, ped);
             Assert.IsTrue(hoverA.Hovered, "指针到 A → A enter");

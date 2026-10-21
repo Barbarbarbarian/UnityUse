@@ -143,7 +143,7 @@ public class InteractionTools : StatelessToolBase
 
     [McpServerTool(Title = "Run Input Script", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false),
      Description("执行 USL 时序脚本（.usl，时间线式输入编排：click/drag/move/wait/wait-until-active/wait-until-log/repeat，后端支持时另有 key/tap/hold/type；动词后缀 ? 容忍失败 / ! 严格要求命中）。**首次使用前调用 usl_ref() 获取语言速览**。脚本在 Unity 侧逐帧执行（行间隔 1 帧、click 跨 2 帧贴近物理真实），提交时同步解析校验（语法错误全量返回、脚本不启动、文件保留）。单飞：同一时刻仅一个脚本。中间步骤默认失败即早停（依赖链断裂处世界冻结，便于定位）；坐标=屏幕像素左下原点，目标优先用路径（click Canvas/Panel/Btn 或 @Canvas/Panel/Btn ±dx,dy，坐标可从 get_object 的 screen_rect 获取）。")]
-    public async Task<string> RunInputScript(
+    public async Task<string> RunUsl(
         [Description(".usl 脚本路径（支持项目根相对/自动补 .usl 后缀）；与 code 二选一")] string? script_path = null,
         [Description("内联 UIS 脚本文本；与 script_path 二选一")] string? code = null,
         [Description("脚本执行超时秒（默认 60）")] double? timeout_sec = null,
@@ -151,9 +151,9 @@ public class InteractionTools : StatelessToolBase
         [Description("等待超时秒数（默认 120）")] int wait_timeout_sec = 120,
         [Description("成功后删除脚本文件（默认 false）")] bool delete_on_success = false,
         [Description("Editor 播放态跑完暂停（默认 true——世界只在脚本驱动期间前进，回合制断言）")] bool? pause_on_finish = null,
-        [Description("输入后端：auto（默认，injected 优先——真实输入管线，覆盖轮询 Input 的游戏逻辑）/ dispatch（ExecuteEvents，uGUI 事件监听链）/ injected；key/tap/hold/type 需要 injected（工程含 Input System 包才可用，能力见 usl_status 的 input_backends 字段）")] InputScriptBackend? backend = null)
+        [Description("输入后端：auto（默认，injected 优先——真实输入管线，覆盖轮询 Input 的游戏逻辑）/ dispatch（ExecuteEvents，uGUI 事件监听链）/ injected；key/tap/hold/type 需要 injected（工程含 Input System 包才可用，能力见 usl_status 的 input_backends 字段）")] UslBackend? backend = null)
     {
-        Logger.Debug($"RunInputScript called, script_path={script_path}, code={(code != null ? code.Length + " chars" : "null")}, wait={wait}, backend={backend}");
+        Logger.Debug($"RunUsl called, script_path={script_path}, code={(code != null ? code.Length + " chars" : "null")}, wait={wait}, backend={backend}");
 
         if (string.IsNullOrEmpty(script_path) && string.IsNullOrEmpty(code))
         {
@@ -162,7 +162,7 @@ public class InteractionTools : StatelessToolBase
 
         string response = await ExecuteAsync(async connection =>
         {
-            var parameters = new RunInputScriptParameters
+            var parameters = new RunUslParameters
             {
                 ScriptPath = script_path,
                 Code = code,
@@ -226,9 +226,9 @@ public class InteractionTools : StatelessToolBase
 
     [McpServerTool(Title = "Get Input Script Status", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
      Description("查询 USL 时序脚本运行状态（run_usl 提交后轮询此工具）：status=idle/running/completed/failed/aborted；终态带 finished_reason（end/step_failed/wait_failed/timeout/aborted/domain_reload）、error（四要素：行号/动词/原因/上下文救济——路径失败会列出父节点实际子物体）、failures（? 行的降级警告）、events_dispatched、input_state_clean。")]
-    public async Task<string> GetInputStatus()
+    public async Task<string> GetUslStatus()
     {
-        Logger.Debug("GetInputStatus called");
+        Logger.Debug("GetUslStatus called");
         return await ExecuteAsync(async connection =>
         {
             var resp = await connection.SendCommandAsync("usl_status", null);
@@ -238,9 +238,9 @@ public class InteractionTools : StatelessToolBase
 
     [McpServerTool(Title = "Abort Input Script", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
      Description("中止当前运行中的 USL 时序脚本：下一帧边界生效，释放所有按住的键/按钮（不留悬空输入）。对 idle 状态是无害 no-op。")]
-    public async Task<string> AbortInput()
+    public async Task<string> AbortUsl()
     {
-        Logger.Debug("AbortInput called");
+        Logger.Debug("AbortUsl called");
         return await ExecuteAsync(async connection =>
         {
             var resp = await connection.SendCommandAsync("usl_abort", null);

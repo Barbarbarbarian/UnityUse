@@ -728,7 +728,7 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **问题：** schedule 能力从 UCMD 移除后（编排不是计算语言的活），时序编排的归属需要定：进语言、进工具面、还是进新批处理语言？同时"Unity Input Script"之名在语言升格为通用动作时间线后名不副实。
 
-**决策一（命名）：** **USL = Unity Sequence Language**（时序脚本），扩展名 `.usl`，工具族按产物命名 `run_usl` / `usl_status` / `usl_abort` / `usl_ref`。候选字面也评估过：Interaction 判别力弱（UCMD 同样是交互）；Timeline 与 Unity 自家正撞；UAS 与 UIS 视觉近亲——"Sequence" 正是它与 UCMD 的唯一硬分界：**序列 vs 单发**。内部 C# 标识符（UisDriver 等 56 个 Uis* 类型）保持不动——用户可见面已全部 USL 化，内部名是零用户价值的纯机械改名，不挤占本批注意力（将来想要可单做机械批）。
+**决策一（命名）：** **USL = Unity Sequence Language**（时序脚本），扩展名 `.usl`，工具族按产物命名 `run_usl` / `usl_status` / `usl_abort` / `usl_ref`。候选字面也评估过：Interaction 判别力弱（UCMD 同样是交互）；Timeline 与 Unity 自家正撞；UAS 与 UIS 视觉近亲——"Sequence" 正是它与 UCMD 的唯一硬分界：**序列 vs 单发**。内部 C# 标识符（UisDriver 等 56 个 Uis* 类型）当天随后续机械批一并改为 Usl*（不留技术债务）——唯一例外是用户级持久键（快捷键 ID、EditorPrefs 前缀）为保用户绑定/设置原样保留。
 
 **决策二（解释口径）：** UCMD 与 USL 的分界**不是**"输入 vs 非输入"（升格后已死），而是"同步单帧计算 vs 跨帧时序序列"——**UCMD 管"世界是什么样"，USL 管"什么时候发生什么"**。三分法给 agent 的决策规则：观察→工具；操纵/计算→`execute_script`；时序→`run_usl`。这条同时解释了 schedule 为何从 UCMD 被踢（编排不属于计算语言）。
 

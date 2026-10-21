@@ -96,7 +96,7 @@ pwsh tools/headless-tests/run-tests.ps1
 # 1) fixture-instance REUSE — Unity's EditMode Test Runner reuses ONE fixture instance for all
 #    its tests; the headless reflective runner creates a fresh instance per test. Any mutable
 #    instance field (counters/flags) MUST be reset in [SetUp] or counts silently accumulate
-#    across tests in interactive runs (UisSchedulerTests._clickCount reproduced every miscount).
+#    across tests in interactive runs (UslSchedulerTests._clickCount reproduced every miscount).
 # 2) LogAssert policing — the real runner fails tests on unexpected LogError/Unity assertions;
 #    negative-path tests that intentionally trigger logged errors need LogAssert.Expect (or
 #    ignoreFailingMessages), which the headless runner does not apply at all.
@@ -343,9 +343,9 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [Script Debugger](UnityUsePackage/Docs/ScriptDebugger.md) - Built-in script debugging tool
 - [USL (Unity Sequence Language)](Docs/USL.md) - Sequence-script design spec
 - [USL Input Recorder](Docs/USLRecorder.md) - Input recorder guide (record live input to .usl)
-- NAMING NOTE (2026-10-21): the language is publicly "USL / Unity Sequence Language"
-  (tools run_usl / usl_status / usl_abort / usl_ref, files .usl, marker "usl finished").
-  Internal C# identifiers deliberately KEEP the historical Uis* prefix (UisDriver, UisTarget,
-  UisScheduler… and the UisLexer/UisParser .g4 names) — user-facing surface is fully USL,
-  internal names are a documented mechanical-rename-if-ever. Docs/embedded dir is
-  Docs/Embedded/usl_ref/.
+- NAMING (2026-10-21, completed same day): USL / Unity Sequence Language end to end —
+  tools run_usl / usl_status / usl_abort / usl_ref, files .usl, marker "usl finished",
+  AND internal identifiers (UslDriver, UslScheduler, namespace UnityUse.Usl, dirs
+  Runtime/Usl + Editor/Usl, grammar tools/antlr/UslLexer.g4 + UslParser.g4 with
+  -package UnityUse.Usl.Antlr.Gen). The early-UIS historical name survives only in
+  dated CHANGELOG/decision-log entries.

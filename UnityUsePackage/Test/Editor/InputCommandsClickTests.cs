@@ -3,7 +3,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using UnityUse.InputScript;
+using UnityUse.Usl;
 using UnityUse.Runtime.Commands;
 
 namespace UnityUse.Test.Editor
@@ -165,10 +165,10 @@ namespace UnityUse.Test.Editor
 
             Assert.IsTrue(result.success, result.error);
             Assert.AreEqual("injected (async)", result.backend);
-            Assert.IsTrue(InputScriptScheduler.Instance.IsRunning, "提交后应在跑");
-            InputScriptScheduler.Instance.RequestAbort();
-            InputScriptScheduler.Instance.Tick();
-            Assert.IsFalse(InputScriptScheduler.Instance.IsRunning, "abort+Tick 应同步收口，不泄漏到后续测试");
+            Assert.IsTrue(UslScheduler.Instance.IsRunning, "提交后应在跑");
+            UslScheduler.Instance.RequestAbort();
+            UslScheduler.Instance.Tick();
+            Assert.IsFalse(UslScheduler.Instance.IsRunning, "abort+Tick 应同步收口，不泄漏到后续测试");
 #endif
         }
 

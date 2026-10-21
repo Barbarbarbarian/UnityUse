@@ -114,7 +114,7 @@ namespace UnityUse.Editor.Commands
 
         /// <summary>
         /// 截取 Game View（截真实 Game View 输出，包含 Screen Space - Overlay UI 和多相机合成结果）。
-        /// grid/at 标注（UISInputScript.md §9.3）：带坐标标签的网格 + (0,0) 原点标记 + 可选十字线校验环，
+        /// grid/at 标注（UISUsl.md §9.3）：带坐标标签的网格 + (0,0) 原点标记 + 可选十字线校验环，
         /// 随截图帧渲染、拍完即拆——让视觉 grounding 的坐标约定由图像自身携带。
         /// <para>
         /// 新帧保证（2026-10-08 失焦/暂停陈旧帧修复）：ScreenCapture.CaptureScreenshot 落盘于
@@ -145,7 +145,7 @@ namespace UnityUse.Editor.Commands
             if (grid.HasValue || (atX.HasValue && atY.HasValue))
             {
                 var crossAt = atX.HasValue && atY.HasValue ? new Vector2(atX.Value, atY.Value) : (Vector2?)null;
-                overlay = InputScript.Editor.UisScreenshotOverlay.Build(grid ?? 100, crossAt, Screen.width, Screen.height);
+                overlay = Usl.Editor.UslScreenshotOverlay.Build(grid ?? 100, crossAt, Screen.width, Screen.height);
                 gameView.Repaint();   // 先让 overlay 进入画面，再请求截图
             }
 

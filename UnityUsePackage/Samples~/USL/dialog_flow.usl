@@ -1,5 +1,5 @@
-// UIS 示例：对话框流程（对 UisPlayground 演练场，Play 模式）
+// UIS 示例：对话框流程（对 UslPlayground 演练场，Play 模式）
 // 前置：input_playground addon 已构建演练场
-click UisPlayground/MainPanel/OpenDialogBtn
-wait-until-active UisPlayground/MainPanel/DialogPanel timeout 5s
-click UisPlayground/MainPanel/DialogPanel/ConfirmBtn
+click UslPlayground/MainPanel/OpenDialogBtn
+wait-until-active UslPlayground/MainPanel/DialogPanel timeout 5s
+click UslPlayground/MainPanel/DialogPanel/ConfirmBtn

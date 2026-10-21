@@ -6,9 +6,9 @@ namespace UnityUse.Cli.Commands;
 /// <summary>
 /// usl command - Submit a USL sequence script (.usl timeline) for frame-driven execution
 /// </summary>
-public class InputScriptCommand : UnityCommandBase
+public class UslCommand : UnityCommandBase
 {
-    public InputScriptCommand() : base(
+    public UslCommand() : base(
         name: "usl",
         description: "Run a USL sequence script (frame-driven input timeline; see usl_ref)",
         usage: "usl <file> [--code=<source>] [--timeout=N] [--wait] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]",
@@ -164,9 +164,9 @@ Examples:
 /// <summary>
 /// usl_status command - Query USL sequence script status
 /// </summary>
-public class InputStatusCommand : UnityCommandBase
+public class UslStatusCommand : UnityCommandBase
 {
-    public InputStatusCommand() : base(
+    public UslStatusCommand() : base(
         name: "usl_status",
         description: "Query USL sequence script status (progress / final result)",
         usage: "usl_status",
@@ -239,9 +239,9 @@ finished_reason, error (four elements), failures (? downgraded warnings).",
 /// <summary>
 /// usl_abort command - Abort the running USL sequence script
 /// </summary>
-public class InputAbortCommand : UnityCommandBase
+public class UslAbortCommand : UnityCommandBase
 {
-    public InputAbortCommand() : base(
+    public UslAbortCommand() : base(
         name: "usl_abort",
         description: "Abort the running input script (releases held inputs)",
         usage: "usl_abort",

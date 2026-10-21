@@ -138,9 +138,9 @@ namespace UnityUse.Editor
             _commandHandler.RegisterCommand("fill_inputfield", Runtime.Commands.InputCommands.FillInputField);
 
             // UIS 输入脚本（P1：dispatch 后端 + 帧调度器，单飞三命令）
-            _commandHandler.RegisterCommand("run_usl", InputScript.InputScriptCommands.RunInputScript);
-            _commandHandler.RegisterCommand("usl_status", InputScript.InputScriptCommands.GetInputStatus);
-            _commandHandler.RegisterCommand("usl_abort", InputScript.InputScriptCommands.AbortInput);
+            _commandHandler.RegisterCommand("run_usl", Usl.UslCommands.RunUsl);
+            _commandHandler.RegisterCommand("usl_status", Usl.UslCommands.GetUslStatus);
+            _commandHandler.RegisterCommand("usl_abort", Usl.UslCommands.AbortUsl);
             // Play 模式切换（Editor only）
             _commandHandler.RegisterCommand("play_mode", PlayModeCommands.SetPlayMode);
 

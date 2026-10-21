@@ -5,7 +5,7 @@
         "UnityMcp.Editor",
         "UnityMcp.Runtime",
         "UnityMcp.Runtime.Tests",
-        "UnityUse.InputScript.Injection",
+        "UnityUse.Usl.Injection",
         "Unity.InputSystem"
     ],
     "includePlatforms": [

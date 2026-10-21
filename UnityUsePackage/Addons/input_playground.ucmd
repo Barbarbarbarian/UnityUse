@@ -1,5 +1,5 @@
 // @name Input Playground
-// @description 构建 UIS 输入演练场（幂等，重复执行先拆旧）：主面板（开门按钮/计数标签/遮挡对 PanelA-PanelB/可拖拽格子 SlotA-D，挂 UIDragDrop 可见跟随，拖出 UI 面板会在指针处生成同色 Sphere 并跟随，松手落位）+ 对话框（TMP 输入框 + 确认/取消，UisPlaygroundApp 接线）+ 延迟面板（默认 inactive）。作为 click_ui / fill_inputfield / 输入脚本 drag / get_object screen_rect 的狗食靶场（Docs/USL.md）。
+// @description 构建 UIS 输入演练场（幂等，重复执行先拆旧）：主面板（开门按钮/计数标签/遮挡对 PanelA-PanelB/可拖拽格子 SlotA-D，挂 UIDragDrop 可见跟随，拖出 UI 面板会在指针处生成同色 Sphere 并跟随，松手落位）+ 对话框（TMP 输入框 + 确认/取消，UslPlaygroundApp 接线）+ 延迟面板（默认 inactive）。作为 click_ui / fill_inputfield / 输入脚本 drag / get_object screen_rect 的狗食靶场（Docs/USL.md）。
 // @category Testing
 // @returns Playground 根 Canvas
 
@@ -10,23 +10,23 @@ using TMPro;
 using UnityUse.Editor;
 
 // ── 幂等：拆除旧实例（GameObject.Find 找不到 inactive，旧 LatePanel 残留无害） ──
-var old = GameObject.Find("UisPlayground");
+var old = GameObject.Find("UslPlayground");
 if (old != null) {
     if (Application.isPlaying) Destroy(old);
     else DestroyImmediate(old);
 }
 
-// 清理历史上拖出 UI 生成的世界物体（UisSpawn_ 前缀，含 inactive）
+// 清理历史上拖出 UI 生成的世界物体（UslSpawn_ 前缀，含 inactive）
 var leftovers = Object.FindObjectsOfType<GameObject>(true);
 foreach (var go in leftovers) {
-    if (go.name.StartsWith("UisSpawn_")) {
+    if (go.name.StartsWith("UslSpawn_")) {
         if (Application.isPlaying) Destroy(go);
         else DestroyImmediate(go);
     }
 }
 
 // ── Canvas ──
-var canvasGo = new GameObject("UisPlayground", typeof(Canvas));
+var canvasGo = new GameObject("UslPlayground", typeof(Canvas));
 var canvas = canvasGo.GetComponent<Canvas>();
 canvas.renderMode = RenderMode.ScreenSpaceOverlay;
 canvasGo.AddComponent<CanvasScaler>();
@@ -111,7 +111,7 @@ if (tmpFont != null) PropUtils.SetProperty(tmpText, "m_fontAsset", tmpFont);
 MakeButton(dialog, "ConfirmBtn", "Confirm", -105, -55, 180, 52, new Color(0.20f, 0.70f, 0.45f, 1f));
 MakeButton(dialog, "CancelBtn", "Cancel", 105, -55, 180, 52, new Color(0.45f, 0.45f, 0.50f, 1f));
 
-// 对话框初始隐藏（Open Dialog 打开）；UisPlaygroundApp 在 Play 态接线按钮行为
+// 对话框初始隐藏（Open Dialog 打开）；UslPlaygroundApp 在 Play 态接线按钮行为
 dialog.gameObject.SetActive(false);
 
 // ── 延迟面板（默认 inactive；wait-until-active 靶，P1 用） ──
@@ -122,7 +122,7 @@ MakeLabel(late, "Text", "Late Panel (wait-until-active target)", 14, 0, 0, 260, 
 late.gameObject.SetActive(false);
 
 // 行为接线组件（Play 态 Awake 惰性接线；编辑模式由场景加载时触发）
-var appType = findType("UisPlaygroundApp");
+var appType = findType("UslPlaygroundApp");
 if (appType != null) canvasGo.AddComponent(appType);
 
 print("Input playground built: MainPanel(btn/label/occlusion/slots) + DialogPanel(TMP field, hidden) + LatePanel(inactive) + App wiring");

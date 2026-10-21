@@ -41,7 +41,7 @@ AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观�
 | 执行模型 | 同步、单帧跑完 | 跨帧挂起恢复的时间线 |
 | 阻塞等待 | SafetyChecker 封禁（`SpinWait`/`WaitHandle` 等），墙钟超时 5000ms | 内建帧/毫秒级等待原语 |
 | 擅长 | 反射操纵场景状态 | 驱动输入管线（uGUI 事件、Input System） |
-| 前端 | ANTLR（UcmdLexer/UcmdParser.g4） | ANTLR（UisLexer/UisParser.g4，独立语法） |
+| 前端 | ANTLR（UcmdLexer/UcmdParser.g4） | ANTLR（UslLexer/UslParser.g4，独立语法） |
 
 两系统之间是**单向桥**：USL 可以经 UCMD 表达式**查询**游戏状态（`wait-until-true "…"`，见 3.8）；UCMD 永远不**驱动**输入——它表达不了时序。除此之外互不依赖：两份语法互不 import，共享的只有 `Antlr4.Runtime.Standard.dll` 运行时。
 
@@ -55,7 +55,7 @@ AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观�
 
 ```
  .usl 脚本 ──[ANTLR 解析]──> 输入事件时间线 ──[帧调度器]──> 可插拔后端
-                             (UisTimeline)     (每帧 Tick)    ├─ dispatch  (ExecuteEvents，uGUI)
+                             (UslTimeline)     (每帧 Tick)    ├─ dispatch  (ExecuteEvents，uGUI)
                                                               └─ injected  (Input System 虚拟设备)
 ```
 
@@ -224,7 +224,7 @@ wait-until-log "saved" timeout 3s
 
 通用状态谓词（应对 agent 处理不了的快反应场景）。**实现形态**：表达式作为引号 STRING
 进时间线（USL 词法不 import UCMD 规则——裸词拒绝，表达式含 `> < ( )` 等词法外 token）；
-`IUisEnvironment.EvalCondition` 实现求值——表达式包成 `return (expr);` 走整程序解析
+`IUslEnvironment.EvalCondition` 实现求值——表达式包成 `return (expr);` 走整程序解析
 （词法/语法/安全检查一次完成、按源码缓存），逐帧 `new Executor().Execute`。
 
 约束（与原 v-later 锁定一致）：
@@ -241,8 +241,8 @@ wait-until-log "saved" timeout 3s
 
 ## 4. 解析器
 
-- **ANTLR 生成，不带全套设施**：新增 `tools/antlr/UisLexer.g4` + `UisParser.g4`（约百行量级），复用现有 jar + dotnet-t4 再生管线。**不建** harness / corpus / dump-diff——那是 UCMD 大语言的回归防护，USL 用普通 NUnit 解析单测（合法/非法用例集）验证。
-- **Gen 落点**：`UnityUsePackage/Runtime/InputScript/Antlr/Gen/`，命名空间 `UnityUse.InputScript.Antlr.Gen`（独立于 UCMD 的 `UnityUse.ScriptExecutor`，两语法零耦合）。`.tokens`/`.interp` sidecar 照 UCMD 惯例一并入库。
+- **ANTLR 生成，不带全套设施**：新增 `tools/antlr/UslLexer.g4` + `UslParser.g4`（约百行量级），复用现有 jar + dotnet-t4 再生管线。**不建** harness / corpus / dump-diff——那是 UCMD 大语言的回归防护，USL 用普通 NUnit 解析单测（合法/非法用例集）验证。
+- **Gen 落点**：`UnityUsePackage/Runtime/Usl/Antlr/Gen/`，命名空间 `UnityUse.Usl.Antlr.Gen`（独立于 UCMD 的 `UnityUse.ScriptExecutor`，两语法零耦合）。`.tokens`/`.interp` sidecar 照 UCMD 惯例一并入库。
 - **解析树直接构建时间线**，无独立 AST 层。
 - **错误收集**：ANTLR error listener 收集**全部**语法错误一次性返回（见 10.3），每条带最近动词建议（`unknown verb 'press' — did you mean 'tap'?`）。
 - 手写行式解析器方案已被评审否决：运输链（JSON 参数、heredoc、编辑器 tab/空格转换）对空白敏感语法不友好；且路线图上的块结构与嵌入式表达式使纯行式前提消失。
@@ -253,7 +253,7 @@ wait-until-log "saved" timeout 3s
 
 ### 5.1 调度器挂载（B1 定稿）
 
-调度器核心 `InputScriptScheduler` 为**纯 C# 状态机**（`Tick()` 幂等推进），双宿主驱动：
+调度器核心 `UslScheduler` 为**纯 C# 状态机**（`Tick()` 幂等推进），双宿主驱动：
 
 | 环境 | 宿主 |
 |---|---|
@@ -281,8 +281,8 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 | 层 | 项 | 默认 | 上限/说明 |
 |---|---|---|---|
 | 调用级 | `timeout_sec` | 60 | 可设上限 3600 |
-| 全局 | `InputScriptSettings.MaxDurationSec` | 600 | 仿 `ExecutorSettings` 的 EditorPrefs 模式（键 `UnityUse.InputScript.*`），Control Panel 增"输入脚本限制"区块 |
-| 全局 | `InputScriptSettings.MaxEventCount` | 10000 | 跑飞的 repeat 掐死阀（对齐 UCMD `MaxLoopCount` 哲学） |
+| 全局 | `UslSettings.MaxDurationSec` | 600 | 仿 `ExecutorSettings` 的 EditorPrefs 模式（键 `UnityUse.Usl.Settings.*（EditorPrefs 键保持历史前缀 UnityUse.InputRecorder.，迁移无损）`），Control Panel 增"输入脚本限制"区块 |
+| 全局 | `UslSettings.MaxEventCount` | 10000 | 跑飞的 repeat 掐死阀（对齐 UCMD `MaxLoopCount` 哲学） |
 
 ### 5.5 域重载
 
@@ -491,7 +491,7 @@ ANTLR listener 收集全部语法错误，每条含：行:列、出错文本、�
 
 - `workflow` 文档补"输入驱动测试流程"一节。
 - **能力感知引导**：动词需 injected 而不可用时，提交响应直接说明（"动词 'key' 需要注入后端，本工程是 legacy Input Manager；替代：dispatch 可达的 click/fill，详见 usl_ref(section:\"backends\")"）。
-- 示例库随包发布为可运行 `.usl` 文件，位于 `UnityUsePackage/Samples~/`（波浪号目录 Unity 不导入、零 meta 噪声；`run_usl` 在 Unity 侧直读磁盘，`Packages/<包名>/Samples~/USL/*.usl` 照常可执行）。当前三例（`dialog_flow` / `bag_sort` / `drag_out_spawn`）绑定演练场靶标，路径以 `UisPlayground` 开头；同目录 `UCMD/` 下另有 castle 等 UCMD 示例脚本。
+- 示例库随包发布为可运行 `.usl` 文件，位于 `UnityUsePackage/Samples~/`（波浪号目录 Unity 不导入、零 meta 噪声；`run_usl` 在 Unity 侧直读磁盘，`Packages/<包名>/Samples~/USL/*.usl` 照常可执行）。当前三例（`dialog_flow` / `bag_sort` / `drag_out_spawn`）绑定演练场靶标，路径以 `UslPlayground` 开头；同目录 `UCMD/` 下另有 castle 等 UCMD 示例脚本。
 
 ---
 
@@ -544,8 +544,8 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 ### P1（v1 主体：DSL + 调度器 + dispatch）
 
-- `UisLexer.g4`/`UisParser.g4` + Gen 落位 + 解析单测（第 4 节）
-- 时间线编译 + `InputScriptScheduler`（双宿主）+ 退出清理不变量 + `InputScriptSettings`
+- `UslLexer.g4`/`UslParser.g4` + Gen 落位 + 解析单测（第 4 节）
+- 时间线编译 + `UslScheduler`（双宿主）+ 退出清理不变量 + `UslSettings`
 - dispatch 后端接入（复用 click_ui 的分发与射线验证）
 - 三命令三层注册（7.3）+ 错误四要素 + 早停 + `?`/`!`
 - `pause_on_finish`（第 8 节）+ marker 日志 + 域重载
@@ -561,7 +561,7 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 ### P3（v-later 观察清单）
 
-**~~wait-until-true~~（2026-10 已实现，见 3.8——实现走引号 STRING + `IUisEnvironment.EvalCondition`，未新增语法入口）**｜输入 addon 复用（`@name`/`@param` 元数据 + AddonScanner 扫 `*.usl`）｜（pause/resume 已由 `pause_editor` 动词覆盖）｜`step_frame` 工具｜IMGUI SendEvent 后端｜`get_ui_layout`｜`#res` 设计分辨率头（跨分辨率复用成真需求时）｜`burst`/`same-frame` 修饰符（fuzz 场景）｜编辑器 `.usl` 高亮小件｜click_ui `space` 参数退役。
+**~~wait-until-true~~（2026-10 已实现，见 3.8——实现走引号 STRING + `IUslEnvironment.EvalCondition`，未新增语法入口）**｜输入 addon 复用（`@name`/`@param` 元数据 + AddonScanner 扫 `*.usl`）｜（pause/resume 已由 `pause_editor` 动词覆盖）｜`step_frame` 工具｜IMGUI SendEvent 后端｜`get_ui_layout`｜`#res` 设计分辨率头（跨分辨率复用成真需求时）｜`burst`/`same-frame` 修饰符（fuzz 场景）｜编辑器 `.usl` 高亮小件｜click_ui `space` 参数退役。
 
 ---
 
@@ -609,7 +609,7 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 把用户/脚本的实时输入录成 `.usl` 脚本——record→replay 闭环的"生成"半边。
 
-### 入口与词汇（入口共享 UisRecorder 单例，单飞；2026-10 起 CLI/MCP 的 record_input 已移除——录制由人发起）
+### 入口与词汇（入口共享 UslRecorder 单例，单飞；2026-10 起 CLI/MCP 的 record_input 已移除——录制由人发起）
 
 | 入口 | 形态 |
 |---|---|
@@ -625,10 +625,10 @@ Record"（先进 Play 再延迟启动）。录制中退出 Play 自动保存并�
 ### 架构
 
 - 捕获（Injection 程序集，Input System）：每帧 Update 轮询设备全量状态（指针/按钮/键盘/
-  滚轮 + 焦点输入框 + 指针射线顶部路径）构造 UisSample。轮询式而非 onEvent：主线程安全、
+  滚轮 + 焦点输入框 + 指针射线顶部路径）构造 UslSample。轮询式而非 onEvent：主线程安全、
   帧数原生（与回放帧语义同构）；目标解析在采样当帧完成。无 Input System 工程 start 即报
   能力错误。热键组合（从 ShortcutManager 读实际绑定）从采样中过滤。
-- 归纳（UisRecorderCompiler，Runtime 纯逻辑，流式）：click（位移 < 阈值）/ drag / tap-hold
+- 归纳（UslRecorderCompiler，Runtime 纯逻辑，流式）：click（位移 < 阈值）/ drag / tap-hold
   （时长分档）/ type（焦点输入框累积，Shift 判大写、Backspace 删尾、Enter 提交）/ scroll
   （连续帧合并 ±N）/ wait（间隙 ≥ 阈值）/ move（可选）/ 组合键（按住中的键在其他动作前后
   以 key down…key up 配对呈现）。时钟为净捕获时钟（暂停扣除）——暂停间隔天然拼接。
