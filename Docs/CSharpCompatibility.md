@@ -191,7 +191,7 @@ if (unityObj) { }
 
 ## 6. UCMD 内置全局函数（LLM 兼容性, 行为增强）
 
-UCMD 提供了几个内置全局函数，不属于 C# 或 Unity API。其中 `print`/`log`/`warn`/`error` 主要兼容 LLM 常见输出模式，`dump` 为调试扩展，`parseJson` 为数据解析，`Schedule`/`CancelRules`/`ListRules` 为 Editor 侧触发规则引擎（延时/帧号/条件 → 原子动作序列 + marker，详见 ScriptLanguage.md 的"触发规则"节）：
+UCMD 提供了几个内置全局函数，不属于 C# 或 Unity API。其中 `print`/`log`/`warn`/`error` 主要兼容 LLM 常见输出模式，`dump` 为调试扩展，`parseJson` 为数据解析：
 
 ```ucmd
 print("Hello");          // 输出到控制台和脚本结果
@@ -202,15 +202,6 @@ parseJson(jsonString);   // 解析 JSON，返回 Dictionary/List/原始值
 dump();                  // 输出所有变量名和值
 dump(expr);              // 输出指定表达式的值 + 调用处的代码上下文
 dump(a, b, c);           // 输出多个值（带变量名）+ 代码上下文
-
-// Editor only：登记"5 秒后暂停编辑器"的触发规则，返回规则 id
-var id = Schedule(new {
-    name = "pause_soon",
-    trigger = new { type = "delay_realtime", value = 5.0 },
-    actions = new [] { "pause_editor" }
-});
-print(ListRules());      // 活跃规则 JSON 快照
-CancelRules(id);         // 按名字或 id 取消
 ```
 
 **差异说明**：
@@ -223,7 +214,8 @@ CancelRules(id);         // 按名字或 id 取消
 | `error(msg)` | ✅ 全局函数 | ❌ 需 `Debug.LogError()` |
 | `parseJson(json)` | ✅ 全局函数，返回 `Dictionary`/`List` | ❌ 不存在（需 `JsonSerializer`/`JObject.Parse`） |
 | `dump()` | ✅ 输出所有变量 | ❌ 不存在 |
-| `Schedule(spec)` | ✅ 全局函数（Editor only），触发规则引擎 | ❌ 不存在（协程需 `MonoBehaviour` + `IEnumerator`，且无 marker/域重载恢复语义） |
+
+> **已移除**：`Schedule`/`CancelRules`/`ListRules`（2026-10-21）——编排职能不属于 UCMD（脚本是同步单发的短命计算，与 lambda 生命周期闩锁同一哲学）。引擎本体保留在 Editor 侧（`TriggerRuleManager`），作为未来 UIS 时间线编排的底座。延时/条件流程目前由 agent 侧编排承担：拆多次调用 + `get_logs` 轮询完成标记。
 
 ---
 

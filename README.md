@@ -237,7 +237,7 @@ return newGo;
 - **脚本单步调试**（SteppableExecutor + Script Debugger）：try-catch 原子执行等限制长期存在；DSH 插件是其唯一一等工具面
 - **UcmdBehaviour 组件**（UcmdFile/UcmdInline）：面向设计师手写脚本的旁支，与 agent 主线正交
 - **IDE 插件**（VSCode 调试适配器 + JetBrains 语法包）：单步调试的下游，受众为手写 `.ucmd` 的场景
-- **UCMD 触发规则引擎**（`Schedule`/`CancelRules`/`ListRules`）：长尾自动化特性，评测零覆盖
+- **触发规则引擎**（Editor 侧 `TriggerRuleManager`）：UCMD builtin 入口已移除（2026-10-21，编排职能不属于脚本语言）；引擎保留为未来 UIS 时间线编排的底座，未定型前无对外入口
 - **UIS injected 后端**（`--backend=injected`）：需要 Input System 包与输入模块跟踪状态，环境敏感——dispatch 后端与 UIS 语言本体是稳定面
 
 ## 开发

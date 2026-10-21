@@ -26,8 +26,11 @@ namespace UnityUse.Editor.Utils
     /// 帧计数器随域重载归零:恢复时所有帧域状态（锚/冷却/评估帧）统一重锚(见 Recover)。
     /// 退出 Play 清除所有 play_start 锚规则（play 结束后时序规则无意义，汇总日志即可，不逐条 abort）。
     ///
-    /// 入口：UCMD 全局 builtin Schedule/CancelRules/ListRules（见 TriggerRuleBuiltins，经
-    /// BuiltinFunctions.EditorBuiltinHook 反转程序集依赖方向）。命令层/MCP/CLI 不新增入口。
+    /// 入口（2026-10-21 起）：无对外入口——UCMD builtin Schedule/CancelRules/ListRules 与
+    /// TriggerRuleBuiltins 桥已移除（编排职能不属于 UCMD：脚本是同步单发的短命世界）。
+    /// 引擎本体（规则表/锚点/域重载恢复/逐帧判定/原子动作）保留在此，作为未来 UIS
+    /// 时间线编排的底座（UIS 的 InputScriptScheduler 是同形态的纯 C# 状态机）。
+    /// 对外暴露时机与形态随 UIS 编排设计定，未定之前不新增任何入口。
     /// </summary>
     [InitializeOnLoad]
     public static class TriggerRuleManager

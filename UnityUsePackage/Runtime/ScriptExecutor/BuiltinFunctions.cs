@@ -19,15 +19,6 @@ namespace UnityUse.ScriptExecutor
         internal static readonly object MethodNotHandled = new object();
 
         /// <summary>
-        /// Editor 专属全局 builtin 的转发钩子，由 Editor 程序集 [InitializeOnLoad] 注入
-        /// （UnityUse.Editor.Utils.TriggerRuleBuiltins：Schedule / CancelRules / ListRules）。
-        /// Runtime 程序集不能引用 Editor 程序集，依赖方向在此反转；Player 构建中恒为 null。
-        /// 约定：name 已在 InvokeGlobalMethod 的 case 中匹配，args 原样传递，
-        /// 返回值直接作为 builtin 结果，失败以 ScriptRuntimeException 抛出。
-        /// </summary>
-        public static Func<string, object[], object> EditorBuiltinHook;
-
-        /// <summary>
         /// 注册所有预定义变量
         /// </summary>
         public static void RegisterVariables(ExecutionContext context)
@@ -379,20 +370,15 @@ namespace UnityUse.ScriptExecutor
                 case "listTypesInAssembly":
                     return DiagnosticFunctions.ListTypesInAssembly(args);
 
-                // 触发规则引擎（Editor only；实现在 Editor 程序集，经 EditorBuiltinHook 转发）
-                case "Schedule":
-                case "CancelRules":
-                case "ListRules":
-                    if (EditorBuiltinHook == null)
-                        throw new ScriptRuntimeException(
-                            $"'{methodName}' is only available in the Unity Editor.");
-                    return EditorBuiltinHook(methodName, args);
-
+                // 触发规则引擎的 Schedule/CancelRules/ListRules 已移除（2026-10-21）：
+                // 编排职能不属于 UCMD（脚本是同步单发的短命世界——lambda 生命周期闩锁
+                // 同款哲学）。引擎本体 TriggerRuleManager 保留在 Editor 侧，作为未来
+                // UIS 时间线编排的底座；此前无公开使用记录，直接移除不留墓碑
             }
 
             return MethodNotHandled;
         }
-        
+
         /// <summary>
         /// 处理静态类型方法调用（如 GameObject.Find）
         /// </summary>

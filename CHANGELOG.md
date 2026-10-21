@@ -94,6 +94,16 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **trigger-rule builtins removed from UCMD (BREAKING)**: `Schedule(spec)` / `CancelRules(...)` /
+  `ListRules()` are no longer script builtins, and the `EditorBuiltinHook` Runtime→Editor bridge is
+  gone — orchestration is not a scripting-language job: UCMD scripts are synchronous single-shot
+  computations (the same philosophy as the lambda lifecycle latch), while rules are persistent
+  stateful scheduling. The engine core (`TriggerRuleManager`/`TriggerRuleActions`, self-ticking,
+  31 manager-level tests) is retained untouched in the Editor assembly as the future substrate for
+  a UIS timeline-orchestration design (undecided); until that lands there is NO external entry
+  point (no tool, no builtin). Delayed/conditional flows are agent-side for now: multiple calls +
+  `get_logs` completion-marker polling. No public release yet, zero observed usage — clean removal,
+  no tombstone error.
 - **switch non-final sections now require an explicit terminator (BREAKING)**: every switch section
   except the last must end with `break`/`return`/`throw`/`continue` (trailing bare block unwrapped
   one level) — a missing terminator is now a parse error with line/column and actionable guidance.

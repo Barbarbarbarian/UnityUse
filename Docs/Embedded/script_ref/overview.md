@@ -61,6 +61,6 @@ UnityEngine.Object.Destroy(cube);
 | `basic` | 设计边界与基本语法全集：声明/字符串/数组/运算符/类型转换/循环/对象创建/方法调用/函数定义/属性赋值 |
 | `types` | 程序集与类型访问范围、asmdef 限制、短名解析 |
 | `control` | do-while、switch、完整示例 |
-| `builtin` | 内置变量/函数、PropUtils、DebugUtils、触发规则 |
+| `builtin` | 内置变量/函数、PropUtils、DebugUtils |
 | `safety` | 安全模型、被拦截类目、执行限制、已知 LLM 陷阱 |
 | `addon` | Addon 文件格式、元数据标签、参数注入 |
