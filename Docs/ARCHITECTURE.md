@@ -111,7 +111,7 @@ UnityUsePackage
 编译与进出 Play 会触发域重载（静态状态清空、管道短暂断开）。异步命令遵循 **stub + timestamp + marker** 契约：立即返回含 timestamp 的 stub，完成时输出 marker 日志，调用方用 `get_logs --since/--filter` 轮询。
 
 - **PendingActionQueue**：挂起意图镜像到 `SessionState`，重载后按恢复矩阵处理（queued+rerun 重跑 / started+rerun 丢弃 / abort-marker 输出同名终态 marker / ignore 丢弃），轮询方永远有终态。执行器经 `[InitializeOnLoadMethod]` 注册，恢复在首次 update Tick 执行（保证日志订阅与执行器就绪）
-- **TriggerRuleManager**：触发规则引擎（Editor only）——规则 = 触发器（delay_seconds/delay_realtime/delay_frames/frame_index/UCMD 条件表达式）+ 动作序列（暂停编辑器、开关 Profiler 录制、profile_analyze、run_script、嵌套 schedule 等）+ marker 名。锚点在登记时刻快照进规则（play_start 锚由 EnteredPlayMode 写 SessionState），agent 的登记延迟不影响触发精度；规则表镜像 `SessionState` 跨域重载，条件 AST 缓存按源码重建；触发帧同一 update 回调内原子执行全部动作。**无对外入口**（2026-10-21 移除 UCMD builtin `Schedule`/`CancelRules`/`ListRules` 与 `EditorBuiltinHook` 桥——编排职能不属于 UCMD）；引擎保留为未来 UIS 时间线编排的底座，UIS 设计定型前不新增命令/MCP/CLI 入口
+- **TriggerRuleManager**：触发规则引擎（Editor only）——规则 = 触发器（delay_seconds/delay_realtime/delay_frames/frame_index/UCMD 条件表达式）+ 动作序列（暂停编辑器、开关 Profiler 录制、profile_analyze、run_script、嵌套 schedule 等）+ marker 名。锚点在登记时刻快照进规则（play_start 锚由 EnteredPlayMode 写 SessionState），agent 的登记延迟不影响触发精度；规则表镜像 `SessionState` 跨域重载，条件 AST 缓存按源码重建；触发帧同一 update 回调内原子执行全部动作。**无对外入口**（2026-10-21 移除 UCMD builtin `Schedule`/`CancelRules`/`ListRules` 与 `EditorBuiltinHook` 桥——编排职能不属于 UCMD）；引擎保留为未来 USL 时间线编排的底座，USL 设计定型前不新增命令/MCP/CLI 入口
 - **LogRingPersistence**：日志环防抖落盘到 `.unityuse/logs/editor_ring.jsonl`（超 2000 行轮转留 1000），域加载时回灌，`--since` 契约跨重载不断裂
 - **SessionInfo**：`.unityuse/session.json`（pipe 名/项目/模式/pid），并监听 `playModeStateChanged` 打时间线日志
 - **不用 `EditorApplication.delayCall`**：窗口失焦时可能不触发（薛定谔 bug）；一律经 PendingActionQueue 的 update tick
@@ -122,7 +122,7 @@ UnityUsePackage
 
 - 不为每个 Unity API 包装工具 —— 避免占用上下文空间、稀释 LLM 注意力
 - 需要专门后端或结构化返回的高频操作（截图/点击/测试/日志/性能）做成工具；任意 Unity API 操作的长尾交给脚本
-- 两套脚本系统按域分工：UCMD（C# 风格通用命令脚本，方便 LLM 生成且与 Unity C# 代码互通）覆盖状态摆设/批量操作/查询断言；UIS（时间线式输入模拟，刻意极简）覆盖真实用户输入的录制与回放
+- 两套脚本系统按域分工：UCMD（C# 风格通用命令脚本，方便 LLM 生成且与 Unity C# 代码互通）覆盖状态摆设/批量操作/查询断言；USL（跨帧时序序列，刻意极简）覆盖真实用户输入的录制回放与时序编排
 
 ---
 
@@ -212,12 +212,12 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `play_mode` | 进入/退出 Play 模式（Editor only；CLI --wait 轮询确认） | ✓ | - |
 | `click_ui` | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列） | ✓ | ✓ |
 | `fill_inputfield` | 填写输入框文本（TMP/Legacy 双类型；MCP 工具名 fill_input_field） | ✓ | ✓ |
-| `run_usl` / `usl_status` / `usl_abort` | UIS 输入脚本：执行 / 查状态 / 中止 | ✓ | ✓ |
+| `run_usl` / `usl_status` / `usl_abort` | USL 时序脚本：执行 / 查状态 / 中止 | ✓ | ✓ |
 | `profile_analyze` | Profiler 最差帧归因分析（只读缓冲，Editor only） | ✓ | - |
 | `debug_start/step/continue/stop/set_breakpoints/get_state` | 脚本调试器（管道直发，非 MCP 工具；实验性） | ✓ | - |
 | `workflow` | 获取工作流程指南（AI 自助；CLI 同名命令） | ✓ | - |
 | `script_ref` | 获取 UCMD 脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
-| `usl_ref` | 获取 UIS 输入脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
+| `usl_ref` | 获取 USL 时序脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
 
 详见 [Tools.md](Tools.md)，脚本语法详见[脚本语言章节目录](Embedded/script_ref/)。
 

@@ -1,6 +1,6 @@
 ## 完整示例
 
-可运行的示例脚本随包位于 `Packages/<包名>/Samples~/UIS/*.usl`（可直接 `run_usl(script_path: ...)` 试跑），
+可运行的示例脚本随包位于 `Packages/<包名>/Samples~/USL/*.usl`（可直接 `run_usl(script_path: ...)` 试跑），
 构建演练场：执行 `input_playground` addon（list_addons 可见）。
 
 ```usl

@@ -1,6 +1,6 @@
-# UIS 语言参考
+# USL 语言参考
 
-> **指针页**：UIS 语言内容以章节文件为单一源（`Docs/Embedded/usl_ref/`，同一份文件编译进二进制并由 `usl_ref(section)` 工具服务；技能包发布时整目录拷入 `references/usl_ref/`）。本页只做导航——改语言文档请改章节文件。
+> **指针页**：USL 语言内容以章节文件为单一源（`Docs/Embedded/usl_ref/`，同一份文件编译进二进制并由 `usl_ref(section)` 工具服务；技能包发布时整目录拷入 `references/usl_ref/`）。本页只做导航——改语言文档请改章节文件。
 
 | 章节 | 文件 |
 |---|---|

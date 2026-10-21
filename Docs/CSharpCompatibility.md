@@ -215,7 +215,7 @@ dump(a, b, c);           // 输出多个值（带变量名）+ 代码上下文
 | `parseJson(json)` | ✅ 全局函数，返回 `Dictionary`/`List` | ❌ 不存在（需 `JsonSerializer`/`JObject.Parse`） |
 | `dump()` | ✅ 输出所有变量 | ❌ 不存在 |
 
-> **已移除**：`Schedule`/`CancelRules`/`ListRules`（2026-10-21）——编排职能不属于 UCMD（脚本是同步单发的短命计算，与 lambda 生命周期闩锁同一哲学）。引擎本体保留在 Editor 侧（`TriggerRuleManager`），作为未来 UIS 时间线编排的底座。延时/条件流程目前由 agent 侧编排承担：拆多次调用 + `get_logs` 轮询完成标记。
+> **已移除**：`Schedule`/`CancelRules`/`ListRules`（2026-10-21）——编排职能不属于 UCMD（脚本是同步单发的短命计算，与 lambda 生命周期闩锁同一哲学）。引擎本体保留在 Editor 侧（`TriggerRuleManager`），作为未来 USL 时间线编排的底座。延时/条件流程目前由 agent 侧编排承担：拆多次调用 + `get_logs` 轮询完成标记。
 
 ---
 

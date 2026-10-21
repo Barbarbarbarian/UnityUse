@@ -12,6 +12,30 @@ it became a derived field), not official release dates.
 
 ### Added
 
+**USL action verbs + wait-until-true (the sequence-language upgrade)**
+
+- action-verb family: log (timeline breadcrumbs, info/warning/error),
+  pause_editor [true|false] (mid-timeline orchestration barrier — the
+  player loop freezes, execute_script keeps working, next run_usl
+  auto-unpauses; wall-clock timeout keeps counting so size timeout_sec
+  for planned barriers), stop_play (script aborts by design per the
+  play-session lifecycle), screenshot ["path.png"] (game view, async —
+  follow with wait 10f; quoted paths only), profiler_record
+  ["file.data"] / profiler_stop (session or in-memory). '!' is
+  rejected for action verbs (no raycast semantics); '?' tolerates
+  editor-only unavailability on Player builds
+- wait-until-true "UCMD bool expression" [timeout]: per-frame polling
+  of any predicate — strict bool (no truthiness), evaluation errors
+  strictly distinguished from false (step_failed with an
+  execute_script remedy vs wait_failed timeout), expressions must be
+  quoted (they contain > < ( ) outside UIS lexing). Grammar unchanged
+  (verbs are IDENTs; the expression rides a STRING)
+- orchestration paradigm documented (USL segment → pause barrier →
+  UCMD tools → observe → drive again) in USL.md §8.1 and usl_ref;
+  two-family verb contract and the observe/manipulate/orchestrate
+  split between tools / execute_script / run_usl documented across
+  the reference
+
 - **typed lambda storage & stored-lambda invocation** — `System.Func<string,bool> isB = s => s.StartsWith("B");`
   converts at the declaration, assignment, and explicit-cast positions (`(System.Func<string,bool>)(s => ...)`,
   lambda self-parenthesized) and the stored delegate is invocable later; typed collections work too

@@ -316,13 +316,13 @@ UnityUse click_ui --pos=960,540                      # 按屏幕坐标（像素�
 UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
 ```
 
-### 输入脚本（UIS）
+### 时序脚本（USL）
 
-需要键盘、拖拽、长按、逐字输入等帧级时序操作时，使用 UIS 输入脚本（时间线式，一行一个动作）：
+需要键盘、拖拽、长按、逐字输入等帧级时序操作时，使用 USL 时序脚本（时间线式，一行一个动作）：
 
 | 命令 | 说明 |
 |------|------|
-| `usl` | 执行 `.uis` 输入脚本或内联代码 |
+| `usl` | 执行 `.usl` 时序脚本或内联代码 |
 | `usl_status` | 查询执行状态与错误详情 |
 | `input_abort` | 中止脚本并释放按住的输入 |
 
@@ -408,7 +408,7 @@ UnityUse get_logs --since="<refresh_assets 返回的 timestamp>" --level=error  
 |------|------|
 | `workflow` | 工作流程指南 |
 | `script_ref [section]` | UCMD 语言参考（章节：basic/types/control/builtin/safety/addon） |
-| `usl_ref [section]` | UIS 语言参考（章节：verbs/targeting/timing/waits/errors/backends/examples） |
+| `usl_ref [section]` | USL 语言参考（章节：verbs/targeting/timing/waits/errors/backends/examples） |
 
 ```bash
 UnityUse workflow

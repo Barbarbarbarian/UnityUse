@@ -148,7 +148,7 @@ scan(query: "demo")
 >
 > `addons`（仅 Editor）：Unity 端随配对验证一并返回的 Addon 清单概要（name/description/category，不含参数定义），agent 无需再单独调 `list_addons` 即可感知可用插件；完整参数定义用 `list_addons` 获取。
 >
-> `editor_interaction_mode`（仅 Editor，Runtime Player 为 `null`）：编辑器 Interaction Mode（`default`/`no_throttling`/`monitor_refresh_rate`/`custom`）。非 `no_throttling` 时编辑器失焦会被**节流**，后台命令显著变慢（命令派发、UIS 回放等都是帧驱动）。人工开启路径：`Tools/NovaUnityUse/Control Panel` 的"允许后台运行"开关（同时解决本项和 `run_in_background`，机器级设置）。
+> `editor_interaction_mode`（仅 Editor，Runtime Player 为 `null`）：编辑器 Interaction Mode（`default`/`no_throttling`/`monitor_refresh_rate`/`custom`）。非 `no_throttling` 时编辑器失焦会被**节流**，后台命令显著变慢（命令派发、USL 回放等都是帧驱动）。人工开启路径：`Tools/NovaUnityUse/Control Panel` 的"允许后台运行"开关（同时解决本项和 `run_in_background`，机器级设置）。
 >
 > `package_is_link` / `package_path`（仅 Editor）：UnityUse 包是否以 Junction/符号链接形式导入、及其在本项目的导入路径。`true` = 实时联动源码仓库——源码改动会被本编辑器看到，但 Unity 的变更扫描**偶发漏文件**，源码改动后需 `AssetDatabase.ImportAsset(<package_path>/<relpath>, ForceSynchronousImport)` 强制重导入验证；`false` = 普通导入（拷贝/embedded），源码仓库的后续改动与本编辑器无关。
 
@@ -330,7 +330,7 @@ list_hierarchy(include_prefab_info: true)
 >
 > **结构化属性条目**（仅 Editor）：每个 `component_details[]` 条目附带 `property_entries: [{key, value, display}]`——`key` 为序列化字段名，`value` 为裸值（int/float/bool/string；数组为元素裸值数组，上限 50；对象引用为 InstanceId；无法忠实表达的类型为 `null`），`display` 为人类可读装饰文本（含层名/截断标记）。字段数超 50 时追加 `{"key": "_truncated", "value": 剩余数}` 元条目。CLI `--json` 模式下 `properties` 字段直接替换为该数组。
 >
-> **屏幕几何计算字段**（Editor/Runtime 均有，附属信息、不影响 get_object 成败）：换算好的屏幕坐标，消费方（LLM/agent）不做 CanvasScaler/相机换算。UI 物体（RectTransform）：`screen_pos`（[x,y] 点击点=矩形中心）+ `screen_rect`（[x,y,w,h] 轴对齐外接矩形）；3D 物体（Collider/Renderer bounds 八角投影）：`screen_pos` + `screen_camera`（投影所用相机名，默认 Camera.main）。`screen_size` 为计算时分辨率上下文 [w,h]；`screen_geometry_note` 为降级/边缘标注（编辑模式布局未驱动、相机背后、无 MainCamera 等），空 = 无异常。**坐标约定：屏幕像素，左下原点，y 向上**——与 click_ui 的 `--pos` 及规划中的输入脚本系统（UIS，见 [USL.md](USL.md)）一致。prefab 资产（未实例化）与无 RectTransform/Collider/Renderer 的普通空物体不带这些字段。
+> **屏幕几何计算字段**（Editor/Runtime 均有，附属信息、不影响 get_object 成败）：换算好的屏幕坐标，消费方（LLM/agent）不做 CanvasScaler/相机换算。UI 物体（RectTransform）：`screen_pos`（[x,y] 点击点=矩形中心）+ `screen_rect`（[x,y,w,h] 轴对齐外接矩形）；3D 物体（Collider/Renderer bounds 八角投影）：`screen_pos` + `screen_camera`（投影所用相机名，默认 Camera.main）。`screen_size` 为计算时分辨率上下文 [w,h]；`screen_geometry_note` 为降级/边缘标注（编辑模式布局未驱动、相机背后、无 MainCamera 等），空 = 无异常。**坐标约定：屏幕像素，左下原点，y 向上**——与 click_ui 的 `--pos` 及时序脚本系统（USL，见 [USL.md](USL.md)）一致。prefab 资产（未实例化）与无 RectTransform/Collider/Renderer 的普通空物体不带这些字段。
 
 **Prefab**（额外包含资产元数据）：
 
@@ -1100,11 +1100,11 @@ MCP：`fill_input_field(path: "Canvas/Dialog/NameField", value: "Player One", su
 
 ## 输入脚本
 
-UIS（Unity Input Script）——时间线式输入编排：move/click/drag/scroll/type/key 等 12 个动词 + wait/wait-until-active/wait-until-log/repeat，无变量无表达式（自适应逻辑属于 agent 编排循环）。完整设计与语言规范见 [USL.md](USL.md)；agent 侧语法参考走 `usl_ref()` 工具（速览即全语言）。
+USL（Unity Sequence Language）——跨帧时序序列：输入动词（move/click/drag/scroll/type/key 等 12 个）+ 动作动词（log/pause_editor/stop_play/screenshot/profiler_record/profiler_stop）+ wait 族（wait/wait-until-active/wait-until-log/wait-until-true/repeat），无变量无控制流（自适应逻辑属于 agent 编排循环）。完整设计与语言规范见 [USL.md](USL.md)；agent 侧语法参考走 `usl_ref()` 工具（速览即全语言）。
 
 ### run_usl
 
-提交 UIS 脚本，Unity 侧**逐帧执行**（行间隔 1 帧、click 跨 2 帧贴近物理真实）。提交形态照抄 execute_script；提交时同步解析（语法错误**全量**返回、脚本不启动、文件保留）。单飞：同一时刻仅一个脚本。
+提交 USL 脚本，Unity 侧**逐帧执行**（行间隔 1 帧、click 跨 2 帧贴近物理真实）。提交形态照抄 execute_script；提交时同步解析（语法错误**全量**返回、脚本不启动、文件保留）。单飞：同一时刻仅一个脚本。
 
 **执行语义**：中间步骤失败**默认早停**（世界冻结在断裂处便于定位）；`?` 后缀逐行容忍；`!` 后缀严格要求命中（遮挡即失败——真实点击只落在射线顶）。错误四要素：行号/动词/原因/上下文救济（路径失败列出父节点实际子物体）。
 
@@ -1644,7 +1644,7 @@ script_ref(section: "proputils")
 
 ### usl_ref
 
-获取 UIS 输入脚本语言参考（CLI：`usl_ref`）。**首次编写输入脚本前调用**——UIS 是刻意保持微小的语言，无参数返回的完整速览即全部语法。
+获取 USL 时序脚本语言参考（CLI：`usl_ref`）。**首次编写时序脚本前调用**——USL 是刻意保持微小的语言，无参数返回的完整速览即全部语法。
 
 #### 参数
 

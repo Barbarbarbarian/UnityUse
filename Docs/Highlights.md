@@ -53,7 +53,7 @@ agent 最大的浪费不是失败,是**以为成功了**。以下机制让"半�
 把 agent 会推错的部分在 Unity 侧先算好,附加在原始字段之后:
 
 - **`layout_source`**:RectTransform 的最终尺寸由谁驱动(父 LayoutGroup[精确到控制哪个轴] / 自身 ContentSizeFitter / LayoutElement / 手动锚点)——写错对象前就知道权限在哪。以组件级注记(`componentDetails[].note`)输出,不混入字段列表
-- **`screen_rect` / `screen_pos`**:屏幕几何由 `UiScreenGeom` 单一换算链统一计算(处理三种 Canvas 渲染模式),get_object / click_ui / UIS / 截图标注四处同源
+- **`screen_rect` / `screen_pos`**:屏幕几何由 `UiScreenGeom` 单一换算链统一计算(处理三种 Canvas 渲染模式),get_object / click_ui / USL / 截图标注四处同源
 - `m_LocalRotation` 条目自动附局部欧拉注记(`note: "euler: (x, y, z)"`,文本模式渲染为紧邻字段的 `── euler:` 行)——欧拉是旋转字段的派生表示,不是独立字段;请求 `m_LocalRotation` 即获得
 - 超长字段截断附 `... (N)` 计数;≥3 字段的组件自动多行排版
 
@@ -91,7 +91,7 @@ agent 最大的浪费不是失败,是**以为成功了**。以下机制让"半�
 
 ## 五、帧级时序自动化(USL 时序脚本)
 
-agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——UIS 把反应闭环搬进 Unity 进程内:
+agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——USL 把反应闭环搬进 Unity 进程内:
 
 - **`.uis` 脚本按帧调度**:condition / delay / frame 规则,`hold 30f` 级别的精确输入序列可表达
 - **双后端注入**:dispatch 后端(uGUI 事件分发)+ 注入后端(Input System 虚拟设备 + StateEvent,`--real` 走真实设备层),`input_backends` 探测能力

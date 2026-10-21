@@ -1,6 +1,8 @@
-# UIS 输入脚本速成
+# USL 时序脚本速成
 
-UIS（Unity Input Script）是时间线式输入模拟脚本：一行一个动作，`//` 注释，唯一块构造是 `repeat`——**无变量、无表达式、无 if**，自适应逻辑属于 agent 编排循环。运行：`UnityUse usl <file.uis> --wait`（或 MCP 工具 `run_usl`）。本页读完即可写出绝大多数 UI 自动化脚本；细节见文末章节索引。
+USL（Unity Sequence Language）是跨帧时序序列语言：一行一个动作，`//` 注释，唯一块构造是 `repeat`——**无变量、无控制流**（自适应逻辑属于 agent 编排循环）。动词分两族：**输入动词**（click/drag/type 等物理输入模拟，受物理忠实契约约束——被遮挡/隐藏目标会被通报或拒绝）与**动作动词**（log/pause_editor/stop_play/screenshot/profiler 等世界与编辑器操作）。运行：`UnityUse usl <file.usl> --wait`（或 MCP 工具 `run_usl`）。
+
+**与 UCMD 的分界**：UCMD 管世界"是什么样"（同步单帧计算/操纵），USL 管"什么时候发生什么"（跨帧序列）。决策三分法：观察→工具（get_object 等）；操纵/计算→`execute_script`；时序→`run_usl`。
 
 ## 最小工作脚本
 
@@ -11,7 +13,7 @@ wait-until-active Canvas/Panel/ConfirmBtn timeout 5s
 click Canvas/Panel/ConfirmBtn
 ```
 
-保存为 `.uis` 后 `usl <file> --wait` 执行；失败默认早停并给出四要素错误（见下）。
+保存为 `.usl` 后 `usl <file> --wait` 执行；失败默认早停并给出四要素错误（见下）。
 
 ## 动词速查
 
@@ -25,7 +27,26 @@ click Canvas/Panel/ConfirmBtn
 | wait | `wait <时长>` | 30f=帧 / 500ms / 2s（单位必须带） |
 | wait-until-active | `wait-until-active <路径> [timeout 5s]` | 轮询物体激活 |
 | wait-until-log | `wait-until-log "过滤词" [timeout 3s]` | 轮询日志 |
+| wait-until-true | `wait-until-true "UCMD bool 表达式" [timeout 5s]` | 轮询任意谓词（严格 bool；求值错≠假） |
+| log | `log "消息" [info\|warning\|error]` | 时间线上的 agent 可见锚点 |
+| pause_editor | `pause_editor [true\|false]` | 播放态冻结/恢复（编排屏障） |
+| stop_play | `stop_play` | 退出 Play（本脚本随后按设计 aborted 收尾） |
+| screenshot | `screenshot ["路径.png"]` | 截 Game 视图（异步；后接 wait 10f） |
+| profiler_record / profiler_stop | `profiler_record ["文件.data"]` … | 性能录制对（会话文件或内存缓冲） |
 | repeat | `repeat N <动作>` 或 `repeat N { … }` | 固定次数循环 |
+
+## 编排范式：USL 段 → pause 屏障 → UCMD 工具 → 观察 → 再驱动
+
+```usl
+click Canvas/Panel/OpenBtn          # 驱动到关键时刻
+log "arrived — pausing for computation"
+pause_editor true                    # 屏障：冻结世界(player loop 停,编辑循环仍活)
+```
+
+暂停后 `execute_script`(UCMD)照常可用——在冻结的确定性世界里计算/摆设/断言，
+然后用 `play_mode` 或 execute_script 解除暂停提交下一段 USL(下一段的
+ScriptStarting 会自动解除上段遗留暂停)。**长暂停要把 timeout_sec 开大**：
+超时时钟走墙钟，暂停期间照计。
 
 ## 三条基本规则
 

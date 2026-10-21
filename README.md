@@ -1,6 +1,6 @@
 # NovaUnityUse
 
-NovaUnityUse 让你的 AI Agent 真正动手操控 Unity——用两套为此专造的脚本语言（Unity 操作命令语言 UCMD、Unity 输入脚本语言 UIS），来减少工具调用轮次和词元消耗。它可以用来：
+NovaUnityUse 让你的 AI Agent 真正动手操控 Unity——用两套为此专造的脚本语言（Unity 操作命令语言 UCMD、Unity 时序脚本语言 USL），来减少工具调用轮次和词元消耗。它可以用来：
 
 - 完成场景搭建
 - 批量配置
@@ -23,7 +23,7 @@ NovaUnityUse 让你的 AI Agent 真正动手操控 Unity——用两套为此专
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **上下文精简**        | 工具只做需要专门后端或结构化返回的高频操作，任意 Unity API 操作的长尾交给脚本——不为每个 API 包装工具，为 LLM 留出注意力空间理解你的项目                                                                        |
 | **场景操作脚本（UCMD）** | 自研 **UCMD** 脚本语言：面向 Agent 的 Unity 编辑器、运行时操作的脚本语言。语法高度兼容 C#。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示；解释执行，改脚本即跑，无编译与域重载等待。自带相关帮助文档，Agent 可随时查阅 |
-| **输入模拟脚本（UIS）**  | 支持使用自研脚本 **Unity Input Script (UIS)** 来模拟按键/点击/拖拽/长按及其组合等帧级时序操作                                                                                        |
+| **时序脚本（USL）**  | 支持使用自研脚本 **Unity Sequence Language (USL)** 来编排按键/点击/拖拽/长按及其组合等帧级时序操作与编辑器动作                                                                                        |
 | **批量高效**         | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可调试、可参数化、可复用、可插件化（Addon）                                                                                                    |
 | **双平台支持**        | 一套工具同时覆盖 Unity Editor，以及打包后的 Runtime Player（实验特性）；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动（实验特性）                                     |
 | **跨域重载持续工作**     | 无状态短连接无惧域重载黑障——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预）                                                                  |
@@ -237,8 +237,8 @@ return newGo;
 - **脚本单步调试**（SteppableExecutor + Script Debugger）：try-catch 原子执行等限制长期存在；DSH 插件是其唯一一等工具面
 - **UcmdBehaviour 组件**（UcmdFile/UcmdInline）：面向设计师手写脚本的旁支，与 agent 主线正交
 - **IDE 插件**（VSCode 调试适配器 + JetBrains 语法包）：单步调试的下游，受众为手写 `.ucmd` 的场景
-- **触发规则引擎**（Editor 侧 `TriggerRuleManager`）：UCMD builtin 入口已移除（2026-10-21，编排职能不属于脚本语言）；引擎保留为未来 UIS 时间线编排的底座，未定型前无对外入口
-- **UIS injected 后端**（`--backend=injected`）：需要 Input System 包与输入模块跟踪状态，环境敏感——dispatch 后端与 UIS 语言本体是稳定面
+- **触发规则引擎**（Editor 侧 `TriggerRuleManager`）：UCMD builtin 入口已移除（2026-10-21，编排职能不属于脚本语言）；引擎保留为未来 USL 时间线编排的底座，未定型前无对外入口
+- **USL injected 后端**（`--backend=injected`）：需要 Input System 包与输入模块跟踪状态，环境敏感——dispatch 后端与 USL 语言本体是稳定面
 
 ## 开发
 
@@ -262,12 +262,12 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 
 - [用户手册](Docs/UserManual.md) - 安装、配置与完整功能说明
 - [设计决策](Docs/DesignDecisions.md) - 设计理念、架构边界与 Non-Goals
-- [项目亮点](Docs/Highlights.md) - 完整亮点清单（AI 错误工程 / grounding / UIS / 沙箱 / 调试与回归）
+- [项目亮点](Docs/Highlights.md) - 完整亮点清单（AI 错误工程 / grounding / USL / 沙箱 / 调试与回归）
 - [架构设计](Docs/ARCHITECTURE.md) - 系统架构与传输细节
 - [工具说明](Docs/Tools.md) - 工具参考
 - [脚本语言](Docs/Embedded/script_ref/) - UCMD 脚本语法（章节目录，`script_ref` 工具同源）
 - [C# 兼容性](Docs/CSharpCompatibility.md) - UCMD 与 C# 的行为差异
-- [USL 时序脚本](Docs/USL.md) - UIS 语言设计规范
+- [USL 时序脚本](Docs/USL.md) - USL 语言设计规范
 - [USL 输入录制器](Docs/USLRecorder.md) - 把实时操作录成 .usl 脚本
 - [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
 - [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义

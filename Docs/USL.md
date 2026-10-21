@@ -1,6 +1,6 @@
-# UIS 输入脚本（Unity Input Script）设计文档
+# USL 时序脚本（Unity Sequence Language）设计文档
 
-> **状态（2026-09-16）：设计定稿，P0–P2 已实现。** P0：`fill_inputfield` + `get_object` 屏幕几何；P1：语法 + 时间线 + 帧调度器双宿主 + dispatch 后端 + 三命令三层 + `usl_ref`；P2：**注入后端**（Input System 虚拟设备 + StateEvent，条件 asmdef，`key/tap/hold/type` 落地，`backend` 参数）+ 能力探测（`input_backends`）+ `click_ui --real` 糖化 + 截图标注（`--grid`/`--at`）。验证：headless 762/0/3；MyGame Play 模式狗食通过（探针验证 hold 30f 帧级精确、tap/type 设备层全可见、`--real` 异步完成、网格标注截图）。**2026-09-22：无头测试项目已引入 com.unity.inputsystem 1.7.0——注入后端在 headless 下参与条件编译，`Click_Real_P2_*_BatchmodeRejectedHere` 等注入测试有了正确归宿（batchmode 拒绝路径）；未装 Input System 的宿主工程中注入测试仍按条件编译自动出局，`Click_Real_P2` 在此类工程会因后端不可用而失败——属预期环境差异，跑 MyGame/无头即可。** **P3 未实现**（wait-until-true、addon 复用、step_frame 等，见第 14 节）。
+> **状态（2026-09-16）：设计定稿，P0–P2 已实现。** P0：`fill_inputfield` + `get_object` 屏幕几何；P1：语法 + 时间线 + 帧调度器双宿主 + dispatch 后端 + 三命令三层 + `usl_ref`；P2：**注入后端**（Input System 虚拟设备 + StateEvent，条件 asmdef，`key/tap/hold/type` 落地，`backend` 参数）+ 能力探测（`input_backends`）+ `click_ui --real` 糖化 + 截图标注（`--grid`/`--at`）。验证：headless 762/0/3；MyGame Play 模式狗食通过（探针验证 hold 30f 帧级精确、tap/type 设备层全可见、`--real` 异步完成、网格标注截图）。**2026-09-22：无头测试项目已引入 com.unity.inputsystem 1.7.0——注入后端在 headless 下参与条件编译，`Click_Real_P2_*_BatchmodeRejectedHere` 等注入测试有了正确归宿（batchmode 拒绝路径）；未装 Input System 的宿主工程中注入测试仍按条件编译自动出局，`Click_Real_P2` 在此类工程会因后端不可用而失败——属预期环境差异，跑 MyGame/无头即可。** **2026-10-21：语言升格为 USL（Unity Sequence Language）——动作动词族 + wait-until-true 实装（见 3.2/3.8）；`run <ucmd>` 永久否决（DesignDecisions）。其余 P3 项（addon 复用、step_frame）见第 14 节。**
 >
 > **相关文档**：[脚本语言（UCMD）](Embedded/script_ref/) ｜ [设计决策](DesignDecisions.md) ｜ [工具](Tools.md) ｜ [架构](ARCHITECTURE.md)
 
@@ -30,24 +30,24 @@
 
 ### 1.1 时序鸿沟
 
-AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观察-决策"往返以秒计，而游戏的反应窗口以帧计**。"红光闪烁时闪避"、"倒计时结束前确认"、"面板出现后立刻点击其中按钮"这类时间敏感操作，靠 agent 轮询永远赶不上——反应闭环必须搬进 Unity 进程内逐帧执行。输入脚本（UIS）就是把这段"快反应序列"整体下发、由 Unity 侧按帧调度的机制。
+AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观察-决策"往返以秒计，而游戏的反应窗口以帧计**。"红光闪烁时闪避"、"倒计时结束前确认"、"面板出现后立刻点击其中按钮"这类时间敏感操作，靠 agent 轮询永远赶不上——反应闭环必须搬进 Unity 进程内逐帧执行。时序脚本（USL）就是把这段"快反应序列"整体下发、由 Unity 侧按帧调度的机制。
 
 ### 1.2 与 UCMD 的关系：两套独立系统
 
 输入脚本与 UCMD 脚本是**两套独立系统**，分界的根本理由是执行模型不兼容：
 
-| | UCMD | UIS |
+| | UCMD | USL |
 |---|---|---|
 | 执行模型 | 同步、单帧跑完 | 跨帧挂起恢复的时间线 |
 | 阻塞等待 | SafetyChecker 封禁（`SpinWait`/`WaitHandle` 等），墙钟超时 5000ms | 内建帧/毫秒级等待原语 |
 | 擅长 | 反射操纵场景状态 | 驱动输入管线（uGUI 事件、Input System） |
 | 前端 | ANTLR（UcmdLexer/UcmdParser.g4） | ANTLR（UisLexer/UisParser.g4，独立语法） |
 
-两系统之间是**单向桥**：UIS 可以经 UCMD 表达式**查询**游戏状态（`wait-until-true { … }`，见 3.8）；UCMD 永远不**驱动**输入——它表达不了时序。除此之外互不依赖：两份语法互不 import，共享的只有 `Antlr4.Runtime.Standard.dll` 运行时。
+两系统之间是**单向桥**：USL 可以经 UCMD 表达式**查询**游戏状态（`wait-until-true "…"`，见 3.8）；UCMD 永远不**驱动**输入——它表达不了时序。除此之外互不依赖：两份语法互不 import，共享的只有 `Antlr4.Runtime.Standard.dll` 运行时。
 
 ### 1.3 收敛红线
 
-**时间线不是语言。** UIS 没有变量、没有表达式、没有 if。自适应逻辑属于编排者（agent 循环：跑一段谱 → 观察 → 决定下一段），不属于脚本本身。这条红线在 3.8（谓词可查不可控）与 10.2（无 try 块、无全局续跑）两处接受过压力测试并保持完好。
+**时间线不是语言。** USL 没有变量、没有控制流（谓词表达式经引号 STRING 借道 UCMD 引擎，见 3.8）。自适应逻辑属于编排者（agent 循环：跑一段谱 → 观察 → 决定下一段），不属于脚本本身。这条红线在 3.8（谓词可查不可控）与 10.2（无 try 块、无全局续跑）两处接受过压力测试并保持完好。
 
 ---
 
@@ -95,7 +95,19 @@ AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观�
 | `wait` | `wait <时长>` | 空转等待（在隐式隔帧之上叠加） |
 | `wait-until-active` | `wait-until-active <path> [timeout <时长>]` | 逐帧轮询激活态，默认超时 5s |
 | `wait-until-log` | `wait-until-log <filter> [timeout <时长>]` | 轮询日志包含 filter，默认超时 5s |
+| `wait-until-true` | `wait-until-true "<UCMD bool 表达式>" [timeout <时长>]` | 逐帧轮询任意谓词（严格 bool、无真值判断；求值错按 step_failed ≠ 假），默认超时 5s（2026-10 实装，见 3.8） |
 | `repeat` | `repeat N <单动词>` / `repeat N { … }` | 固定次数、无条件退出 |
+
+**动作动词族**（2026-10 批次；无射线/目标语义，`'!'` 校验层拒绝、`'?'` 可容忍 editor-only 不可用）：
+
+| 动词 | 形态 | 帧语义 |
+|---|---|---|
+| `log` | `log "消息" [info\|warning\|error]` | 1 帧；agent 可见时间线锚点（get_logs，带 [USL] 前缀） |
+| `pause_editor` | `pause_editor [true\|false]` | 播放态冻结/恢复编辑器（默认 true）。冻结 player loop=时间线本身停（泵是它），外部恢复续跑；编辑循环不受影响，execute_script 照常可用（编排屏障）。超时时钟走墙钟——长暂停开大 timeout_sec |
+| `stop_play` | `stop_play` | 退出 Play；提交中的脚本随后按 aborted 收尾（生命周期绑定 §13，设计行为） |
+| `screenshot` | `screenshot ["路径.png"]` | 提交 Game 视图截屏（异步帧末落盘，后接 wait 10f）；路径必须引号（IDENT 不含 `.`）；语义同 capture_screenshot 工具 |
+| `profiler_record` | `profiler_record ["文件.data"]` | 开始性能录制（带路径=Profiler 会话 .data，缺省=内存缓冲），与 profiler_stop 配对 |
+| `profiler_stop` | `profiler_stop` | 停止性能录制 |
 
 `<pos>` 见 3.3。键名采用 Unity `KeyCode` 枚举名（不带前缀，大小写不敏感）：`key down LeftControl`、`tap C`、`hold W 30f`。
 
@@ -154,9 +166,14 @@ scene:MainScene/Canvas/Btn  场景限定（多场景同名根消歧；DDOL：sce
 
 **编辑态 `Nf` 的墙钟时长随 Interaction Mode 大幅变化（2026-10 实测）**：编辑器 update 的节流由 Preferences > General > Interaction Mode 决定，帧等待不是稳定时钟——Default 模式下编辑器失焦即深度节流（实测 ~10 tick/s，`wait 120f` ≈ 12.5s），控制面板"允许后台运行"开关（No Throttling）下永不空闲（实测 ~10,000+ tick/s，`wait 120f` ≈ 11ms，三个数量级之差）。播放态不受影响（player loop 语义）。**需要墙钟确定的等待用 `ms`/`s` 单位；`Nf` 的语义是"帧边界对齐"（帧语义/隔帧可见性），不是时间**。
 
-### 3.6 无 `end`/`pause` 动词
+### 3.6 无 `end` 动词；暂停的双形态
 
-无条件 DSL 里 `end` 语义空洞（最后一行即结束）。结束时的输入状态清理是调度器不变量（5.3），暂停是命令参数（第 8 节），都不进语法。
+无条件 DSL 里 `end` 语义空洞（最后一行即结束）；结束时的输入状态清理是调度器不变量（5.3）。
+
+暂停有**两个形态**，语义互补不冲突：**命令参数** `pause_on_finish`（第 8 节）= 脚本
+drain 完**之后**冻结（回合制断言的原始设计）；**动词** `pause_editor`（2026-10）=
+时间线**中段**冻结（编排屏障：驱动到关键时刻 → 冻结 → execute_script 计算 →
+恢复续跑）。两者都走 `_wePaused` 所有权协调，不触发外部暂停守卫。
 
 ### 3.7 示例集
 
@@ -203,23 +220,28 @@ click! @Canvas/ResultPanel/ConfirmBtn
 wait-until-log "saved" timeout 3s
 ```
 
-### 3.8 v-later：`wait-until-true { UCMD_EXPRESSION }`
+### 3.8 `wait-until-true "<UCMD bool 表达式>"`（2026-10 实装）
 
-通用状态谓词（应对 agent 处理不了的快反应场景），**不在 P1/P2 实现**，约束现在锁定：
+通用状态谓词（应对 agent 处理不了的快反应场景）。**实现形态**：表达式作为引号 STRING
+进时间线（USL 词法不 import UCMD 规则——裸词拒绝，表达式含 `> < ( )` 等词法外 token）；
+`IUisEnvironment.EvalCondition` 实现求值——表达式包成 `return (expr);` 走整程序解析
+（词法/语法/安全检查一次完成、按源码缓存），逐帧 `new Executor().Execute`。
 
-- 谓词由现有 UCMD 表达式引擎求值（解析走捕获文本 token 委托给新窄入口 `AntlrDriver.ParseExpression`，见 14 P3），UIS 语法不 import UCMD 规则。
-- **只读**：静态拒绝赋值类节点；方法调用副作用文档声明。
-- **严格 bool** 结果，不做真值判断。
-- 逐帧求值必须便宜（反射缓存已有；文档给谓词复杂度指引）。
+约束（与原 v-later 锁定一致）：
+- **只读**：安全检查照跑（SafetyChecker 全量约束），赋值类/危险类型在解析期拒绝。
+- **严格 bool** 结果，不做真值判断；**求值错 ≠ 假**：编译错/非 bool/运行时异常按
+  `step_failed` 四要素收口（补救指向 execute_script 验证表达式）。
+- 逐帧求值注意谓词复杂度（反射缓存已有；重谓词建议拉长轮询间隔——现按帧轮询，
+  复杂谓词请用短 timeout 兜底）。
 - 超时语义同其他 wait（`wait_failed`，`?` 可降档）。
 
-`wait-until-active`/`wait-until-log` 届时可推导为语法糖，但保留——对 LLM 生成友好且不依赖表达式集成。
+`wait-until-active`/`wait-until-log` 保留为语法糖——对 LLM 生成友好且不依赖表达式集成。
 
 ---
 
 ## 4. 解析器
 
-- **ANTLR 生成，不带全套设施**：新增 `tools/antlr/UisLexer.g4` + `UisParser.g4`（约百行量级），复用现有 jar + dotnet-t4 再生管线。**不建** harness / corpus / dump-diff——那是 UCMD 大语言的回归防护，UIS 用普通 NUnit 解析单测（合法/非法用例集）验证。
+- **ANTLR 生成，不带全套设施**：新增 `tools/antlr/UisLexer.g4` + `UisParser.g4`（约百行量级），复用现有 jar + dotnet-t4 再生管线。**不建** harness / corpus / dump-diff——那是 UCMD 大语言的回归防护，USL 用普通 NUnit 解析单测（合法/非法用例集）验证。
 - **Gen 落点**：`UnityUsePackage/Runtime/InputScript/Antlr/Gen/`，命名空间 `UnityUse.InputScript.Antlr.Gen`（独立于 UCMD 的 `UnityUse.ScriptExecutor`，两语法零耦合）。`.tokens`/`.interp` sidecar 照 UCMD 惯例一并入库。
 - **解析树直接构建时间线**，无独立 AST 层。
 - **错误收集**：ANTLR error listener 收集**全部**语法错误一次性返回（见 10.3），每条带最近动词建议（`unknown verb 'press' — did you mean 'tap'?`）。
@@ -304,7 +326,7 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 
 **提交形态照抄 `execute_script`，执行语义不照抄**：
 
-- 提交：`script_path`（路径解析/自动补 `.uis` 后缀/临时脚本工作流/失败留档）与 `code` 内联**双侧都接受**（Editor 与 Player 统一，Runtime 侧已有 `ScriptRunner.DoString` 先例）。
+- 提交：`script_path`（路径解析/自动补 `.usl` 后缀/临时脚本工作流/失败留档）与 `code` 内联**双侧都接受**（Editor 与 Player 统一，Runtime 侧已有 `ScriptRunner.DoString` 先例）。
 - **工具层替 Player 内联**：MCP/CLI 在主机侧读取脚本文件、以 `code` 发送——agent 的文件工作流两端一致，顺手补掉 MCP `ExecuteScript` 只传 path 的既有缺口。
 - 执行：异步（管道单连接串行，长脚本阻塞会饿死通信）；`wait=true` 时 MCP 层用 `play_mode` 同款独立短连接轮询（短脚本一次调用拿全结果）；结束打 `"usl finished"` marker 日志（`get_logs --since` 轮询兼容，结构化结果以 status 为准）。
 
@@ -366,7 +388,27 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 - **顺序不变式**：时间线 drain 完 → 再置 `isPaused`；绝不能反过来。
 - `pauseStateChanged` 监测用户手动暂停等外部扰动 → status 标异常终止。
 
-P3 展望（不在本期）：`play_mode` 家族加 `pause`/`resume` 动作（脚本边界外的自由暂停杠杆）；`step_frame` 工具（暂停态步进一帧，帧级回合制断言）。
+P3 展望（不在本期）：`step_frame` 工具（暂停态步进一帧，帧级回合制断言）。（`pause`/`resume`
+的脚本边界外杠杆已由 `pause_editor` 动词 + 编排范式覆盖，见下。）
+
+### 8.1 编排范式：USL 段 → pause 屏障 → UCMD 工具 → 观察 → 再驱动
+
+`run <ucmd>` 被永久否决（DesignDecisions 2026-10-21：无代码时间线是 .usl 的信任基线），
+跨语言编排由 agent 循环承担，**pause 屏障是它的同步点**：
+
+```usl
+click Canvas/Panel/OpenBtn          // 驱动到关键时刻
+log "arrived — pausing for computation"
+pause_editor true                    // 屏障：player loop 冻结，编辑循环仍活
+```
+
+暂停后 `execute_script`（UCMD）照常可用——**在冻结的确定性世界里**计算/摆设/断言；
+解除暂停提交下一段 USL（下一段的 ScriptStarting 自动解除上段遗留暂停），或
+execute_script 里 `EditorApplication.isPaused = false`。语义边界：
+
+- 冻结的是 player loop——USL 时间线本身也停（播放态的泵就是它），外部恢复后续跑；
+- **超时时钟走墙钟**：暂停期间照计，计划长屏障要把 `timeout_sec` 开大；
+- 运行中被**外部**（非 pause_editor）暂停仍触发守卫 abort（§8 原有语义）。
 
 ---
 
@@ -380,7 +422,7 @@ P3 展望（不在本期）：`play_mode` 家族加 `pause`/`resume` 动作（�
 
 - `GetScreenRect(RectTransform)` → `(x, y, w, h)`：世界四角 → `WorldToScreenPoint`（处理三种 Canvas 渲染模式与 worldCamera）。
 - `GetScreenPos(GameObject)` → 3D 版：bounds 八角投影，默认 `Camera.main` 并返回所用相机。
-- get_object、click_ui、UIS 执行器、截图标注四处同源，换算链只活一份。
+- get_object、click_ui、USL 执行器、截图标注四处同源，换算链只活一份。
 
 ### 9.2 `get_object` 计算字段
 
@@ -442,14 +484,14 @@ ANTLR listener 收集全部语法错误，每条含：行:列、出错文本、�
 三层体系（照 UCMD 的既有教法）：
 
 1. **工具描述**（每次会话必载，省着用）：`run_usl` 描述装动词表、坐标约定、优先级链、帧语义一句话、两个小例子、指向 `usl_ref`。
-2. **`usl_ref(section?)`** 新文档工具（照 `script_ref` 骨架）：无参返回速览——**UIS 独有优势：速览即全语言**（十个动词的行式 DSL，一屏就是完整参考）。sections：`verbs` / `targeting` / `timing` / `waits` / `errors` / `backends` / `examples`。`examples` 节放 5-6 个完整可运行脚本。
+2. **`usl_ref(section?)`** 新文档工具（照 `script_ref` 骨架）：无参返回速览——**USL 独有优势：速览即全语言**（十个动词的行式 DSL，一屏就是完整参考）。sections：`verbs` / `targeting` / `timing` / `waits` / `errors` / `backends` / `examples`。`examples` 节放 5-6 个完整可运行脚本。
 3. **错误驱动教学**：10.3/10.4 的报错自带下一步——对迭代中的 agent，报错文本是阅读频率最高的文档。
 
 配套：
 
 - `workflow` 文档补"输入驱动测试流程"一节。
 - **能力感知引导**：动词需 injected 而不可用时，提交响应直接说明（"动词 'key' 需要注入后端，本工程是 legacy Input Manager；替代：dispatch 可达的 click/fill，详见 usl_ref(section:\"backends\")"）。
-- 示例库随包发布为可运行 `.uis` 文件，位于 `UnityUsePackage/Samples~/`（波浪号目录 Unity 不导入、零 meta 噪声；`run_usl` 在 Unity 侧直读磁盘，`Packages/<包名>/Samples~/UIS/*.usl` 照常可执行）。当前三例（`dialog_flow` / `bag_sort` / `drag_out_spawn`）绑定演练场靶标，路径以 `UisPlayground` 开头；同目录 `UCMD/` 下另有 castle 等 UCMD 示例脚本。
+- 示例库随包发布为可运行 `.usl` 文件，位于 `UnityUsePackage/Samples~/`（波浪号目录 Unity 不导入、零 meta 噪声；`run_usl` 在 Unity 侧直读磁盘，`Packages/<包名>/Samples~/USL/*.usl` 照常可执行）。当前三例（`dialog_flow` / `bag_sort` / `drag_out_spawn`）绑定演练场靶标，路径以 `UisPlayground` 开头；同目录 `UCMD/` 下另有 castle 等 UCMD 示例脚本。
 
 ---
 
@@ -519,7 +561,7 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 ### P3（v-later 观察清单）
 
-`wait-until-true {UCMD 表达式}`（含 `AntlrDriver.ParseExpression` 窄入口：现 `AntlrDriver.Parse` 是唯一公开解析口、表达式求值仅存在于 `ExecutorBase.EvaluateExpression` 实例方法——需新增"解析+安全检查+求值"的窄门面）｜输入 addon 复用（`@name`/`@param` 元数据 + AddonScanner 扫 `*.usl`）｜`play_mode` pause/resume 动作｜`step_frame` 工具｜IMGUI SendEvent 后端｜`get_ui_layout`｜`#res` 设计分辨率头（跨分辨率复用成真需求时）｜`burst`/`same-frame` 修饰符（fuzz 场景）｜编辑器 `.uis` 高亮小件｜click_ui `space` 参数退役。
+**~~wait-until-true~~（2026-10 已实现，见 3.8——实现走引号 STRING + `IUisEnvironment.EvalCondition`，未新增语法入口）**｜输入 addon 复用（`@name`/`@param` 元数据 + AddonScanner 扫 `*.usl`）｜（pause/resume 已由 `pause_editor` 动词覆盖）｜`step_frame` 工具｜IMGUI SendEvent 后端｜`get_ui_layout`｜`#res` 设计分辨率头（跨分辨率复用成真需求时）｜`burst`/`same-frame` 修饰符（fuzz 场景）｜编辑器 `.usl` 高亮小件｜click_ui `space` 参数退役。
 
 ---
 
@@ -537,7 +579,7 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 8. **默认早停 + `?`/`!` 严重度修饰符**：容忍必须逐行显式声明；无全局续跑、无 try 块。
 9. **`pause_on_finish` 用 `EditorApplication.isPaused`**，不用 timeScale=EPSILON；`paused_by_us` 所有权；世界只在脚本驱动期间前进。
 10. **错误四要素**（位置/原因/上下文救济/补救指向）+ 解析错误一次性全报——错误是 agent 阅读频率最高的文档。
-11. **`.uis` 扩展名 + ucmd 家族惯例**（路径解析、临时脚本、失败留档全部镜像）。
+11. **`.usl` 扩展名 + ucmd 家族惯例**（路径解析、临时脚本、失败留档全部镜像）。
 12. **fill_inputfield 按"单发命令准入三标准"立项**，arrange/act 分工进护栏文案。
 
 **C 组默认立场（显式标注，可改）**：
@@ -545,7 +587,7 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 | 项 | 默认立场 |
 |---|---|
 | 旧 Input Manager 注入 | 永久非目标；重评触发条件 = Unity 提供官方注入 API |
-| Script Debugger 集成 | P1 仅接入 `.uis` 语法校验；高亮/逐事件步进进 v-later |
+| Script Debugger 集成 | P1 仅接入 `.usl` 语法校验；高亮/逐事件步进进 v-later |
 | 输入 addon 复用 | 格式预留（`@name`/`@param`），实现进 P3 |
 | `play_mode` pause/resume + `step_frame` | 明确后续（P3 候选），本期只做 `pause_on_finish` |
 
@@ -565,7 +607,7 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 > 面板与热键的逐步操作指南见 [USL Input Recorder](USLRecorder.md)。
 
-把用户/脚本的实时输入录成 `.uis` 脚本——record→replay 闭环的"生成"半边。
+把用户/脚本的实时输入录成 `.usl` 脚本——record→replay 闭环的"生成"半边。
 
 ### 入口与词汇（入口共享 UisRecorder 单例，单飞；2026-10 起 CLI/MCP 的 record_input 已移除——录制由人发起）
 

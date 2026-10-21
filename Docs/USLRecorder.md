@@ -1,4 +1,4 @@
-# UIS Input Recorder 使用指南
+# USL Input Recorder 使用指南
 
 把编辑器里的实时操作录成 `.uis` 脚本——record→replay 闭环的"生成"半边。录出的文件就是
 [USL 时序脚本](USL.md)，用 `usl` 回放即可（CLI 名；MCP 工具名 `run_usl`）；语法与执行语义见该规范
