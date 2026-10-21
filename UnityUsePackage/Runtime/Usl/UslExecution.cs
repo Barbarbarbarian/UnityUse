@@ -34,7 +34,7 @@ namespace UnityUse.Usl
     }
 
     /// <summary>输入后端：消费时间线产生的输入事件。dispatch（ExecuteEvents）/ injected（Input System，P2）同檐。</summary>
-    public interface IUisBackend
+    public interface IUslBackend
     {
         string Name { get; }
         /// <summary>dispatch 后端 P1 不支持键盘（key/tap/hold/type 需要注入，提交期即拒绝）。</summary>

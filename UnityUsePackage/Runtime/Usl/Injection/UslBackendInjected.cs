@@ -23,7 +23,7 @@ namespace UnityUse.Usl.Injection
     ///   覆盖 Update 里轮询 Input 的游戏逻辑（dispatch 后端覆盖不了的部分）
     /// - 与真实物理设备并存（不同 device）；测试会话期间建议独占（文档声明）
     /// </summary>
-    public sealed class UslBackendInjected : IUisBackend
+    public sealed class UslBackendInjected : IUslBackend
     {
         public string Name => "injected";
         public bool SupportsKeyboard => true;

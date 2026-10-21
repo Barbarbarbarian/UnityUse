@@ -11,7 +11,7 @@ namespace UnityUse.Usl
     /// key/tap/hold/type 需要注入后端：SupportsKeyboard=false，提交期能力检查拒绝。
     /// 每次脚本运行创建新实例（PointerEventData 与拖拽状态随运行隔离）。
     /// </summary>
-    public sealed class UslBackendDispatch : IUisBackend
+    public sealed class UslBackendDispatch : IUslBackend
     {
         public string Name => "dispatch";
         public bool SupportsKeyboard => false;

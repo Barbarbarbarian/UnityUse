@@ -25,7 +25,7 @@ namespace UnityUse.Usl
         /// - 否则看场景 EventSystem 的活动输入模块：InputSystemUIInputModule → injected
         ///   （真实管线，游戏轮询与 UI 事件都可见）；legacy/无模块 → dispatch（uGUI 事件直达）
         /// </summary>
-        public static IUisBackend Create(string? preference, bool needsKeyboard, out string backendName, out string? error)
+        public static IUslBackend Create(string? preference, bool needsKeyboard, out string backendName, out string? error)
         {
             preference = (preference ?? "auto").ToLowerInvariant();
             var injectedAvailable = InjectedAvailable();
@@ -37,7 +37,7 @@ namespace UnityUse.Usl
                     var type = Type.GetType(InjectedTypeName)!;
                     backendName = "injected";
                     error = null;
-                    return (IUisBackend)Activator.CreateInstance(type)!;
+                    return (IUslBackend)Activator.CreateInstance(type)!;
                 }
                 if (preference == "injected")
                 {

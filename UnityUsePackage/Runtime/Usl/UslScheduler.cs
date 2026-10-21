@@ -84,8 +84,8 @@ namespace UnityUse.Usl
 
         private readonly List<UslStmt> _flat = new();
         private IEnumerator<bool>? _runner;
-        private IUisBackend? _backend;
-        private IUisEnvironment? _env;
+        private IUslBackend? _backend;
+        private IUslEnvironment? _env;
         private UslRunOptions? _options;
         private UslRunSnapshot _snapshot = new();
 
@@ -104,7 +104,7 @@ namespace UnityUse.Usl
         /// 单飞拒绝是常态路径，不清理会泄漏日志订阅，注入后端的虚拟鼠标/键盘永驻
         /// （多余 Mouse 设备会干扰 InputSystemUIInputModule 的设备匹配）。
         /// </summary>
-        public bool TrySubmit(UslTimeline timeline, IUisBackend backend, IUisEnvironment env, UslRunOptions options,
+        public bool TrySubmit(UslTimeline timeline, IUslBackend backend, IUslEnvironment env, UslRunOptions options,
             string? scriptPath, out string? rejectReason)
         {
             rejectReason = null;
@@ -199,7 +199,7 @@ namespace UnityUse.Usl
         public void RequestAbort() => _abortRequested = true;
 
         /// <summary>拒绝路径的资源释放（与 Terminate 的清理不变量对称；Dispose/ReleaseAllHeld 均幂等）。</summary>
-        private static void CleanupRejected(IUisEnvironment env, IUisBackend backend)
+        private static void CleanupRejected(IUslEnvironment env, IUslBackend backend)
         {
             try { env.Dispose(); }
             catch (Exception ex) { Debug.LogWarning($"[USL] env dispose after rejected submit failed: {ex.Message}"); }

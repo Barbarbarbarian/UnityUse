@@ -387,7 +387,7 @@ namespace UnityUse.Test.Editor
 
         // ── wait-until-true(2026-10 批次):fake env 三态 + 真实表达式 ──
 
-        private sealed class FakeCondEnv : IUisEnvironment
+        private sealed class FakeCondEnv : IUslEnvironment
         {
             public int Calls;
             public int TrueAfter = int.MaxValue;      // 第 N 次调用起为真
@@ -405,7 +405,7 @@ namespace UnityUse.Test.Editor
             }
         }
 
-        private UslRunSnapshot RunWithEnv(string source, IUisEnvironment env)
+        private UslRunSnapshot RunWithEnv(string source, IUslEnvironment env)
         {
             var (timeline, errors) = UslDriver.Parse(source);
             Assert.IsEmpty(errors, string.Join("; ", errors.ConvertAll(e => e.Message)));
