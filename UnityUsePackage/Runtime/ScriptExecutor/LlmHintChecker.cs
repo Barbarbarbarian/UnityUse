@@ -71,6 +71,25 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 解析失败路径的 switch 表达式定向提示（2026-10-21，替代已移除的 SWITCH_STATEMENT
+        /// 无条件正则——switch 语句早已支持，旧提示对每个合法 switch 脚本误报）。
+        /// 仅当 antlrErrors 非空且源含裸 'switch {'（表达式形态： scrutinee 在前、无括号；
+        /// 语句形态必有 'switch (expr) {'，判别干净）时由调用方追加
+        /// </summary>
+        public static LlmHint SwitchExpressionHint()
+        {
+            return new LlmHint
+            {
+                code = "SWITCH_EXPRESSION",
+                message = "The script failed to parse and contains a switch EXPRESSION " +
+                          "(x switch { ... }, C# 8 form) — only the switch STATEMENT " +
+                          "(switch (x) { case 1: ... }) is supported.",
+                suggestion = "Rewrite as a switch statement assigning to a variable, or as an " +
+                             "if-else if-else chain."
+            };
+        }
+
+        /// <summary>
         /// 已知的 LLM 错误模式（正则预编译）
         /// </summary>
         private static readonly (string Code, Regex Regex, string Message, string Suggestion)[] Patterns =
@@ -131,12 +150,10 @@ namespace UnityUse.ScriptExecutor
                 "Domain-reload triggering operation detected: isPlaying assignment, AssetDatabase import/save, CompilationPipeline, package-management/PlayerSettings changes in the script can all trigger a Unity domain reload (recompile).",
                 "A domain reload aborts the current execute_script call (later lines never run; the call may appear to hang). Use the play_mode tool for play-state switches (returns a stub immediately, safe to resume after reload; confirm with --wait or get_logs 'play mode changed'). Split asset imports across calls and collect new compile errors with the refresh_assets timestamp + get_logs(since:)"
             ),
-            (
-                "SWITCH_STATEMENT",
-                new Regex(@"\bswitch\b", RegexOptions.Compiled),
-                "UCMD does not support switch statements.",
-                "Use an if-else if-else chain instead"
-            ),
+            // SWITCH_STATEMENT 已删除（2026-10-21，冒烟反馈）：switch 语句自 e92ff50 起支持，
+            // 无条件正则对每个合法 switch 脚本误报"不支持"。仍不支持的 switch 表达式
+            //（C# 8，x switch { ... }）改为解析失败路径的 SWITCH_EXPRESSION 定向提示
+            //（ScriptCommands 在 antlrErrors 非空且源含 'switch {' 时追加，见 SwitchExpressionHint）
             (
                 "LOCK_STATEMENT",
                 new Regex(@"\block\b", RegexOptions.Compiled),

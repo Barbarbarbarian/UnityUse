@@ -17,6 +17,14 @@ namespace UnityUse.ScriptExecutor
     public static class ScriptCommands
     {
         /// <summary>
+        /// switch 表达式（C# 8）判别：裸 'switch {'——scrutinee 在前、无括号。语句形态必有
+        /// 'switch (expr) {'，两条路径不相交；配合解析失败分支使用（合法语句 switch 不会到那里）
+        /// </summary>
+        private static readonly System.Text.RegularExpressions.Regex SwitchExpressionRegex =
+            new System.Text.RegularExpressions.Regex(@"\bswitch\s*\{",
+                System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        /// <summary>
         /// 执行脚本命令（文件形态）
         /// </summary>
         public static ExecuteScriptResult ExecuteScript(string? parametersJson)
@@ -319,6 +327,10 @@ namespace UnityUse.ScriptExecutor
                     // ARROW_FUNCTION 无条件正则已随合法 lambda 移除）
                     if (script.Contains("=>"))
                         result.llm_hints.Add(LlmHintChecker.LambdaSyntaxHint());
+                    // 解析失败且源含裸 'switch {'：switch 表达式（C# 8）定向提示——
+                    // switch 语句早已支持，SWITCH_STATEMENT 无条件正则已删（冒烟反馈）
+                    if (SwitchExpressionRegex.IsMatch(script))
+                        result.llm_hints.Add(LlmHintChecker.SwitchExpressionHint());
                     return result;
                 }
 

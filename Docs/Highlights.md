@@ -29,7 +29,7 @@
 | `THREADING_BLOCK` | Thread.Sleep 等会冻结编辑器主线程,给出"拆多次调用 + Bash sleep"的具体方案 |
 | `HINT-GAMEOBJECT_FIND` | GameObject.Find 落空（不存在或未激活）合并诊断并内插实际查找名,指向 find_objects / FindObjectsOfType(true) / transform.Find |
 | `DOMAIN_RELOAD` | isPlaying 赋值/AssetDatabase 导入等会触发域重载,指向 play_mode 工具与 `--since` 日志模式 |
-| `SWITCH_STATEMENT` / `LOCK_STATEMENT` | 给出 if-else 链替代 / 说明单线程无需锁 |
+| `LOCK_STATEMENT` / `SWITCH_EXPRESSION` | 说明单线程无需锁 / switch 表达式（C# 8）不支持,给出语句形态改写（`SWITCH_STATEMENT` 已随 switch 语句支持删除,2026-10-21） |
 
 ### 错误自带处方
 

@@ -890,6 +890,12 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 
 ### Fixed
 
+- stale `SWITCH_STATEMENT` llm-hint removed (smoke-test feedback): switch statements have been
+  supported since 2026-10, but the unconditional regex kept telling agents "UCMD does not support
+  switch statements — use if-else", steering them away from a working feature. Replaced by a
+  parse-failure-path `SWITCH_EXPRESSION` hint for the still-unsupported C# 8 expression form
+  (`x switch { ... }`), discriminated by the bare `switch {` shape (statement form always has
+  `switch (expr) {` — the two paths cannot collide).
 - dsh-plugin now accepts the legacy `{"Error": "..."}` failure frame (the server's
   CommandHandler catch-all for handler exceptions/unknown commands/oversized
   responses — no id, PascalCase key) and surfaces it as a typed unity error

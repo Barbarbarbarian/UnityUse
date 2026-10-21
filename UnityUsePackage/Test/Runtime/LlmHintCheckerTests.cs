@@ -92,8 +92,10 @@ namespace UnityUse.Test {
 		#region SWITCH_STATEMENT / LOCK_STATEMENT
 
 		[Test]
-		public void Hint_SwitchStatement_Detected() {
-			AssertHasHint("switch (x) { }", "SWITCH_STATEMENT");
+		public void Hint_ValidSwitchStatement_NotFlagged() {
+			// switch 语句自 2026-10 起支持（冒烟反馈修复）：Check() 无条件运行，
+			// 旧 SWITCH_STATEMENT 正则对每个合法 switch 脚本误报"不支持"
+			AssertNoHint("switch (1) { case 1: print(\"one\"); break; default: print(\"other\"); }", "SWITCH_STATEMENT");
 		}
 
 		[Test]

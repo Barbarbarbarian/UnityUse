@@ -86,6 +86,45 @@ namespace UnityUse.Test.Editor {
 		}
 
 		[Test]
+		public void SwitchExpression_ParseError_ReturnsSwitchExpressionHint()
+		{
+			// switch 表达式（C# 8）仍不支持：解析失败 + 裸 'switch {' → SWITCH_EXPRESSION 定向提示。
+			// 冒烟反馈修复：旧 SWITCH_STATEMENT 无条件正则对合法 switch 语句也误报（已删）。
+			// 该形态产生 4 条解析错 → 4 条 Script failed + 1 条 Copied
+			var path = WriteTempScript("hint_switch_expr_test.ucmd",
+				"var y = 1 switch { 1 => \"a\", _ => \"b\" };\nreturn y;\n");
+
+			ExpectFailureLogs(4);
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+
+			Assert.IsFalse(result.success, "switch 表达式应解析失败");
+			var codes = result.llm_hints.Select(h => h.code).ToList();
+			CollectionAssert.Contains(codes, "SWITCH_EXPRESSION",
+				"解析失败且源含裸 'switch {' 时应返回 SWITCH_EXPRESSION 定向提示");
+			CollectionAssert.DoesNotContain(codes, "SWITCH_STATEMENT",
+				"无条件 SWITCH_STATEMENT 已删除（switch 语句合法支持）");
+		}
+
+		[Test]
+		public void ValidSwitchStatement_NoStaleSwitchHint()
+		{
+			// 合法 switch 语句：执行成功，且不得出现已删除的 SWITCH_STATEMENT 误报（冒烟反馈）
+			var path = WriteTempScript("hint_switch_ok_test.ucmd",
+				"var mode = 2;\n" +
+				"switch (mode) {\n" +
+				"    case 1: return \"one\";\n" +
+				"    default: return \"other\";\n" +
+				"}\n");
+
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+			Assert.IsTrue(result.success, "switch 语句应正常执行");
+			var codes = result.llm_hints?.Select(h => h.code).ToList() ?? new List<string>();
+			CollectionAssert.DoesNotContain(codes, "SWITCH_STATEMENT");
+			CollectionAssert.DoesNotContain(codes, "SWITCH_EXPRESSION",
+				"语句形态 'switch (expr) {' 不触发表达式形态提示");
+		}
+
+		[Test]
 		public void ReflectionWriteError_ReturnsReflectionHint()
 		{
 			// 反射写（2026-09 起读侧放行，本测试改为写形态）：运行时守卫拦截 + REFLECTION_USAGE 提示。
