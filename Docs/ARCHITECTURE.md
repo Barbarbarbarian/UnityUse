@@ -147,9 +147,11 @@ UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通
 - 跨平台、可移植性好
 - 不占用网络端口
 
-## TCP + UDP 信标（局域网 Runtime）
+## TCP + UDP 发现（局域网 Runtime）
 
-Runtime Player 可启用 TCP 服务器（默认端口 62211），并周期性地通过 UDP 广播信标（端口 19876）宣告自己的存在。CLI/MCP 的 `scan` 命令监听 UDP 信标，自动发现局域网内的 Runtime 实例。
+Runtime Player 可启用 TCP 服务器（默认端口 62211），并绑定 UDP 19876 作为发现端点（发现协议 v2，2026-10-19）。CLI/MCP 的 `scan` 命令从**随机端口**向 `255.255.255.255:19876` 广播探测包（魔数 `NOVAUNITY_PROBE_V2`），Player 收到后把信标 JSON 单播回复到探测来源端口，自动发现局域网内的 Runtime 实例。
+
+协议反转的原因：v1（Player 周期广播、客户端绑 19876 收）会让客户端进程收到"未请求的入站包"——Windows 防火墙对 UnityUse.exe / UnityMcpServer.exe 弹"允许访问"对话框（且只在局域网恰有广播时弹，表现为"初始化时有时弹窗"）。v2 客户端只收"自己探测的单播回复"（匹配出站会话状态），防火墙不弹；Player 侧的 UDP 监听与既有 TCP 监听共享同一 per-exe 防火墙授权，不新增弹窗。**跨版本兼容（BREAKING）**：只广播不回探测的 v1 Player 不再被 v2 客户端发现，反之亦然——远程 Player 属实验特性，按同版本部署对待。同机多个 Player 时只有第一个能绑 19876 响应探测（Windows 上 SO_REUSEADDR 对 UDP 语义不可靠；其余实例仍可 host:port 直连）。
 
 ### 信标格式
 

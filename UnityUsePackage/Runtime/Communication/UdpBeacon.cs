@@ -11,39 +11,44 @@ using UnityEngine;
 namespace UnityUse.Runtime.Communication
 {
     /// <summary>
-    /// UDP 信标广播器。Player 启动 TCP 后周期性广播信标，
-    /// 让局域网内的 CLI/MCP scan 能发现远程实例。
+    /// UDP 发现端点（发现协议 v2，2026-10-19）。绑定 UDP 19876 等待客户端的
+    /// PROBE 探测包（魔数 NOVAUNITY_PROBE_V2），收到后把信标 JSON 单播回复到
+    /// 探测包的来源端口。
+    ///
+    /// 协议反转的动机（v1 是 Player 周期性全网广播、客户端绑 19876 收）：
+    /// 客户端绑定 19876 收"未请求的广播包"会触发 Windows 防火墙弹窗（对
+    /// UnityUse.exe / UnityMcpServer.exe 各弹一次，且只在局域网恰有广播时弹——
+    /// "初始化时有时弹窗"的根因）。v2 客户端只绑随机端口收"自己探测的单播回复"，
+    /// 回复匹配出站会话状态，防火墙不弹；Player 侧监听与既有 TCP 监听共享同一
+    /// per-exe 防火墙授权，不新增弹窗。
     ///
     /// 信标格式（JSON）:
     /// {"name":"unity_use_runtime_xxx","host":"192.168.1.100","port":12345,"product":"MyApp"}
     ///
-    /// 2026-10 批次五加固:
-    /// - IP 选择按"带默认网关的 UP 网卡优先"——Dns.GetHostEntry 的地址表顺序不可控,
-    ///   装了 Hyper-V/WSL2 的机器常选中虚拟网卡,信标广播 LAN 不可达的地址;
-    /// - 每 30 秒重算一次(DHCP 续租/VPN 挂载后不再广播陈旧 IP),变化时重建信标并记日志;
-    /// - 无可用 LAN IPv4 时不广播(此前回退 127.0.0.1 还照样全网广播——远端的 scan 会把
-    ///   扫描机自己的 Player 当成远程实例配对);
-    /// - 发送连续失败 10 次(约 20 秒)告警一次(此前空 catch 永久吞掉,信标静默死亡
-    ///   与"Player 没跑"无法区分)。
+    /// 保留自 v1 的加固：host 按"带默认网关的 UP 网卡优先"选择（Hyper-V/WSL2 虚拟
+    /// 网卡几乎不配网关），每次回复前重算（DHCP 续租/VPN 挂载后不再回复陈旧 IP）；
+    /// 无可用 LAN IPv4 时不启动（回复误导地址比不回复更糟）。
+    ///
+    /// 已知限制：SO_REUSEADDR 在 Windows UDP 上语义不可靠，同机多个 Player 时
+    /// 只有第一个能绑 19876 响应探测（v1 广播无此限制；同机多远程 Player 属
+    /// 实验性边缘场景，记录之）。
     /// </summary>
     public class UdpBeacon : IDisposable
     {
         public const int BeaconPort = 19876;
-        private const float BroadcastInterval = 2f; // 秒
-        private const float IpRefreshInterval = 30f; // 秒
-        private const int SendFailureWarnThreshold = 10;
+        /// <summary>探测包魔数（ASCII）。客户端据此识别协议、避免误回复任意 UDP 流量。</summary>
+        public const string ProbeMagic = "NOVAUNITY_PROBE_V2";
+        private const float IpRefreshInterval = 30f;
 
         private readonly string _name;
         private readonly int _tcpPort;
         private readonly string _productName;
-        private UdpClient? _udpClient;
+        private UdpClient? _probeListener;
         private CancellationTokenSource? _cts;
-        private Task? _broadcastTask;
-        private byte[]? _beaconData;
+        private Task? _probeTask;
         private string? _currentHost;
         private DateTime _lastIpCheckUtc = DateTime.MinValue;
-        private int _consecutiveSendFailures;
-        private bool _suppressedLogged;
+        private readonly object _beaconLock = new();
 
         public UdpBeacon(string name, int tcpPort, string productName)
         {
@@ -54,7 +59,7 @@ namespace UnityUse.Runtime.Communication
 
         public void Start()
         {
-            if (_broadcastTask != null) return;
+            if (_probeTask != null) return;
 
             try
             {
@@ -63,20 +68,29 @@ namespace UnityUse.Runtime.Communication
                 {
                     Debug.LogWarning(
                         "[UnityMcp-Beacon] No usable LAN IPv4 address (only loopback/APIPA?) — " +
-                        "beacon NOT broadcasting. Remote discovery disabled until a LAN address appears.");
+                        "beacon NOT responding to probes. Remote discovery disabled until a LAN address appears.");
                     return;
                 }
 
-                _udpClient = new UdpClient();
-                _udpClient.EnableBroadcast = true;
+                lock (_beaconLock)
+                {
+                    _currentHost = localIp;
+                    _lastIpCheckUtc = DateTime.UtcNow;
+                }
 
-                _currentHost = localIp;
-                _beaconData = BuildBeaconData(localIp);
+                _probeListener = new UdpClient(BeaconPort);
+                _probeListener.Client.ReceiveTimeout = 500;
 
                 _cts = new CancellationTokenSource();
-                _lastIpCheckUtc = DateTime.UtcNow;
-                _broadcastTask = Task.Run(() => BroadcastLoop(_cts.Token));
-                Debug.Log($"[UnityMcp-Beacon] Broadcasting on UDP {BeaconPort}: {Encoding.UTF8.GetString(_beaconData)}");
+                _probeTask = Task.Run(() => ProbeLoop(_cts.Token));
+                Debug.Log($"[UnityMcp-Beacon] Responding to probes on UDP {BeaconPort}: {BuildBeaconData(localIp)}");
+            }
+            catch (SocketException ex)
+            {
+                // 同机已有一个 Player 绑了 19876（SO_REUSEADDR 在 Windows UDP 上不可靠）：
+                // 本实例不再响应探测，TCP 直连不受影响
+                Debug.LogWarning($"[UnityMcp-Beacon] Cannot bind UDP {BeaconPort} ({ex.Message}) — " +
+                                 "another local instance owns discovery; this instance is discoverable only via direct host:port.");
             }
             catch (Exception ex)
             {
@@ -87,87 +101,87 @@ namespace UnityUse.Runtime.Communication
         public void Stop()
         {
             _cts?.Cancel();
-            try { _broadcastTask?.Wait(TimeSpan.FromSeconds(1)); } catch { }
-            _broadcastTask = null;
+            try { _probeTask?.Wait(TimeSpan.FromSeconds(1)); } catch { }
+            _probeTask = null;
 
-            try { _udpClient?.Dispose(); } catch { }
-            _udpClient = null;
+            try { _probeListener?.Dispose(); } catch { }
+            _probeListener = null;
             _cts?.Dispose();
             _cts = null;
         }
 
-        private async Task BroadcastLoop(CancellationToken ct)
+        private async Task ProbeLoop(CancellationToken ct)
         {
+            var listener = _probeListener!;
             while (!ct.IsCancellationRequested)
             {
-                var sendThisRound = _beaconData;
-
-                if ((DateTime.UtcNow - _lastIpCheckUtc).TotalSeconds >= IpRefreshInterval)
+                UdpReceiveResult received;
+                try
                 {
-                    _lastIpCheckUtc = DateTime.UtcNow;
-                    var ip = SelectBroadcastIp();
-                    if (ip == null)
+                    received = await listener.ReceiveAsync();
+                }
+                catch (SocketException)
+                {
+                    // ReceiveTimeout 触发（无探测到达）——继续等
+                    continue;
+                }
+                catch (ObjectDisposedException)
+                {
+                    break; // Stop() 已释放
+                }
+
+                if (!IsProbe(received.Buffer)) continue;
+
+                // 每次回复前检查 IP 是否需要重算（节流：IpRefreshInterval 内不重复扫网卡）
+                string? host;
+                lock (_beaconLock)
+                {
+                    if ((DateTime.UtcNow - _lastIpCheckUtc).TotalSeconds >= IpRefreshInterval)
                     {
-                        // 网络暂时没了(网卡禁用/DHCP 失租):暂停广播而不是继续发不可达地址
-                        if (!_suppressedLogged)
-                        {
-                            Debug.LogWarning("[UnityMcp-Beacon] LAN address lost — pausing broadcasts until it returns.");
-                            _suppressedLogged = true;
-                        }
-                        sendThisRound = null;
-                    }
-                    else
-                    {
-                        if (_suppressedLogged)
-                        {
-                            Debug.Log($"[UnityMcp-Beacon] LAN address recovered: {ip}");
-                            _suppressedLogged = false;
-                        }
-                        if (ip != _currentHost)
+                        _lastIpCheckUtc = DateTime.UtcNow;
+                        var ip = SelectBroadcastIp();
+                        if (ip != null && ip != _currentHost)
                         {
                             Debug.Log($"[UnityMcp-Beacon] Host IP changed {_currentHost} -> {ip}; rebuilding beacon.");
                             _currentHost = ip;
-                            _beaconData = BuildBeaconData(ip);
                         }
-                        sendThisRound = _beaconData;
                     }
+                    host = _currentHost;
                 }
 
-                if (sendThisRound != null && _udpClient != null)
+                if (host == null)
                 {
-                    try
-                    {
-                        var endpoint = new IPEndPoint(IPAddress.Broadcast, BeaconPort);
-                        await _udpClient.SendAsync(sendThisRound, sendThisRound.Length, endpoint);
-                        _consecutiveSendFailures = 0;
-                    }
-                    catch
-                    {
-                        _consecutiveSendFailures++;
-                        if (_consecutiveSendFailures == SendFailureWarnThreshold)
-                        {
-                            Debug.LogWarning(
-                                $"[UnityMcp-Beacon] {SendFailureWarnThreshold} consecutive send failures " +
-                                "(network unreachable / socket closed?) — beacon may be dead; " +
-                                "this is what 'scan finds nothing while the Player runs' looks like.");
-                        }
-                    }
+                    // 网卡在运行中丢失（DHCP 失租/网卡禁用）：不回复比回复陈旧/错误地址好
+                    continue;
                 }
 
                 try
                 {
-                    await Task.Delay(TimeSpan.FromSeconds(BroadcastInterval), ct);
+                    var data = Encoding.UTF8.GetBytes(BuildBeaconData(host));
+                    await listener.SendAsync(data, data.Length, received.RemoteEndPoint);
                 }
-                catch (OperationCanceledException) { break; }
+                catch
+                {
+                    // 单次回复失败（对端已关/网络抖动）静默——下一次探测会再试
+                }
             }
         }
 
-        private byte[] BuildBeaconData(string host) =>
-            Encoding.UTF8.GetBytes(
-                $"{{\"name\":\"{EscapeJson(_name)}\",\"host\":\"{host}\",\"port\":{_tcpPort},\"product\":\"{EscapeJson(_productName)}\"}}");
+        private static bool IsProbe(byte[] buffer)
+        {
+            if (buffer.Length != ProbeMagic.Length) return false;
+            for (var i = 0; i < buffer.Length; i++)
+            {
+                if ((byte)ProbeMagic[i] != buffer[i]) return false;
+            }
+            return true;
+        }
+
+        private string BuildBeaconData(string host) =>
+            $"{{\"name\":\"{EscapeJson(_name)}\",\"host\":\"{host}\",\"port\":{_tcpPort},\"product\":\"{EscapeJson(_productName)}\"}}";
 
         /// <summary>
-        /// 选择用于广播的本机 IPv4:带默认网关的 UP 网卡优先(真实局域网路径;
+        /// 选择用于宣告的本机 IPv4:带默认网关的 UP 网卡优先(真实局域网路径;
         /// Hyper-V/WSL2/VirtualBox 虚拟网卡几乎不配网关)。无可用的返回 null。
         /// </summary>
         private static string? SelectBroadcastIp()

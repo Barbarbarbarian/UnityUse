@@ -1745,6 +1745,23 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 
 ### Fixed
 
+- Windows firewall prompt on UnityUse startup (client-side UDP discovery, protocol v2):
+  the CLI/MCP discovery bound UDP 19876 to RECEIVE beacons — unsolicited inbound packets
+  (any beacon on the LAN, or a same-machine Player's loopback broadcast) triggered the
+  "allow access" dialog for UnityUse.exe / UnityMcpServer.exe, and only when traffic
+  happened to be present ("sometimes"). The package side was never the source: the
+  Editor opens no sockets at init (named pipe only), the beacon was send-only, and the
+  TCP/beacon server requires a manually-placed MonoBehaviour. The discovery protocol now
+  inverts to probe-response: clients bind a RANDOM port, broadcast a NOVAUNITY_PROBE_V2
+  probe to 255.255.255.255:19876, and the Player-side UdpBeacon (now listening on 19876)
+  unicasts the beacon JSON back to the probing port — replies match the outbound session
+  state, so the firewall never prompts; the Player's UDP listener shares the existing
+  per-exe firewall authorization with its TCP listener. BREAKING (experimental
+  remote-Player feature, same-version deployments): v1 Players (broadcast-only) are no
+  longer discovered by v2 clients and vice versa; with multiple Players on one machine
+  only the first to bind 19876 answers probes (others stay reachable via direct
+  host:port). Round-trip + garbage-packet-ignore tests (UdpBeaconProbeTests);
+  Docs/ARCHITECTURE.md protocol section rewritten
 - Publish.ps1 NU1103 after the machine's .NET SDK updated in place (10.0.204 →
   10.0.402): the new band implicitly requires Microsoft.NET.ILLink.Tasks >= 10.0.13,
   which the huaweicloud-only NuGet source doesn't carry (max stable there is 10.0.12;
