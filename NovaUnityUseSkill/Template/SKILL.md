@@ -116,8 +116,8 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 
 | Command | Description |
 |---------|-------------|
-| `scan` | Scan for Unity instances (local NamedPipe + LAN UDP beacon) |
-| `pair [name\|host:port]` | Pair with a Unity instance (auto-detects NamedPipe vs TCP) |
+| `scan [query] [--include-lan]` | Scan for Unity instances (local NamedPipes only by default; `--include-lan` adds LAN Players via UDP probe — the Player must have Enable Lan Discovery checked) |
+| `pair [name\|host:port] [--include-lan]` | Pair with a Unity instance (auto-detects NamedPipe vs TCP; auto-scan is local-only unless `--include-lan`) |
 | `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy (`--depth` negative = unlimited, 0 = root only; scene-qualified paths incl. `scene:DontDestroyOnLoad` — see Path Format) |
 | `get_object <path\|--id=N> [--props=f1,f2]` | Get detailed info of a scene object (component properties; `--props` limits to named fields — strict as-is names, only the `m_` prefix is stripped). Field names are raw serialized names (`m_LocalPosition`...); `m_LocalRotation` carries an euler note (`note: "euler: (x,y,z)"`, local/Inspector semantics — rendered as an adjacent `── euler:` line in text output). Carries screen geometry (Screen: pos/rect/view[/camera] + note) — rect semantics: UI=four-corner projection, 3D=bounds projection, group=aggregated descendant renderer bounds |
 | `find_objects <query> [--type=T] [--regex] [--id=N] [--path=P] [--max-results=N]` | Search scene objects by name/type |

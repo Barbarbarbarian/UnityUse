@@ -11,15 +11,16 @@ namespace UnityUse.Mcp.Server.Tools;
 public class ConnectionTools : StatelessToolBase
 {
     [McpServerTool(Title = "Scan Unity Editors", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("扫描可用的 Unity 编辑器连接。返回所有正在运行的 Unity 编辑器的命名管道列表（含远程 Player 的 TCP 端点，remote 时附带 host/port）。")]
-    public string Scan([Description("按项目名称过滤的关键字（可选，子串匹配）")] string? query = null)
+     Description("扫描可用的 Unity 连接。默认只枚举本机的命名管道（编辑器实例）——不触网。include_lan=true 时额外向局域网发 UDP 探测发现远程 Player（TCP 端点，remote 时附带 host/port）；需 Player 侧 UnityUseRuntimeServer 开启 Enable Lan Discovery（默认关），两端显式开启。")]
+    public string Scan([Description("按项目名称过滤的关键字（可选，子串匹配）")] string? query = null,
+        [Description("附带局域网 Player 发现（UDP 探测；Player 侧需开启 Enable Lan Discovery，默认 false）")] bool include_lan = false)
     {
-        Logger.Debug($"Scan called, query={query}");
+        Logger.Debug($"Scan called, query={query}, include_lan={include_lan}");
 
         try
         {
             using var connection = new ConnectionManager();
-            var pipeList = connection.ScanPipes(query);
+            var pipeList = connection.ScanPipes(query, includeLan: include_lan);
             Logger.Debug($"Scan found {pipeList.Count} pipes");
 
             var response = new Models.ScanResponse
@@ -49,11 +50,12 @@ public class ConnectionTools : StatelessToolBase
 
     [McpServerTool(Title = "Pair Unity Editor", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
      Description("配对 Unity 编辑器。配对成功返回项目名、Unity 版本、渲染管线、当前场景、播放状态与 package 导入形态（junction 信息）。配对后无需再次调用，其他工具会自动连接。")]
-    public async Task<string> Pair([Description("命名管道名称（如 'unity_use_myproject'）；远程 Player 为 'host:port'。省略时自动扫描：仅当发现一个可用连接时自动配对，多个实例时报错并列出名单")] string? pipe_name = null)
+    public async Task<string> Pair([Description("命名管道名称（如 'unity_use_myproject'）；远程 Player 为 'host:port'。省略时自动扫描（默认仅本机管道）：仅当发现一个可用连接时自动配对，多个实例时报错并列出名单")] string? pipe_name = null,
+        [Description("自动扫描附带局域网 Player（UDP 探测；Player 侧需开启 Enable Lan Discovery，默认 false）。已知目标时直接传 host:port 更简单")] bool include_lan = false)
     {
-        Logger.Debug($"Pair called, pipe_name={pipe_name}");
+        Logger.Debug($"Pair called, pipe_name={pipe_name}, include_lan={include_lan}");
 
-        // 如果没有提供 pipe_name，自动扫描
+        // 如果没有提供 pipe_name，自动扫描（默认仅本机管道；include_lan 才发 UDP 探测）
         string? remoteHost = null;
         var remotePort = 0;
         if (string.IsNullOrEmpty(pipe_name))
@@ -61,7 +63,7 @@ public class ConnectionTools : StatelessToolBase
             Logger.Debug("No pipe specified, auto-scanning...");
 
             using var scanConnection = new ConnectionManager();
-            var pipes = scanConnection.ScanPipes(null);
+            var pipes = scanConnection.ScanPipes(null, includeLan: include_lan);
 
             if (pipes.Count == 0)
             {

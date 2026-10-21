@@ -159,7 +159,7 @@ public abstract class StatelessToolBase
     private static (string? PipeName, string? TcpHost, int? TcpPort, bool IsTcp, string? Error) TryAutoScan()
     {
         using var connection = new ConnectionManager();
-        var pipes = connection.ScanPipes(null, localOnly: true);
+        var pipes = connection.ScanPipes(); // 默认仅本机管道（includeLan 才发 UDP 探测，2026-10-21）
 
         if (pipes.Count == 0)
             return (null, null, null, false, "No Unity instance found. Please ensure Unity is running with the MCP package loaded.");

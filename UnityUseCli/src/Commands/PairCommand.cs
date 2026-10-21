@@ -14,28 +14,45 @@ public class PairCommand : UnityCommandBase
     public PairCommand() : base(
         name: "pair",
         description: "Pair with Unity Editor",
-        usage: "pair [pipe_name]",
+        usage: "pair [pipe_name] [--include-lan]",
         detailDescription: @"Pair with a Unity Editor instance via named pipe.
 
 Parameters:
-- pipe_name: Optional. The pipe name to pair with (e.g. 'UnityTest', 'MyGame').
-  If not specified, scans for available instances:
+- pipe_name: Optional. The pipe name to pair with (e.g. 'UnityTest', 'MyGame');
+  remote Players use 'host:port'. If not specified, scans for available instances:
   - 0 found: Shows 'not found' message
   - 1 found: Auto-pairs with the only instance
   - Multiple found: Lists all instances (use 'pair <pipe_name>' to select)
+- include-lan: include LAN Players in the auto-scan (boolean, =true/=false/=1/=0).
+  Both ends must opt in: the Player needs UnityUseRuntimeServer's Enable Lan Discovery
+  checked (off by default). Without the flag the auto-scan is local-pipes-only.
 
 Examples:
-  pair                 - Auto-pair or list available instances
+  pair                 - Auto-pair or list available instances (local pipes only)
   pair UnityTest       - Pair with UnityTest instance
-  pair MyGame          - Pair with MyGame instance",
-        validator: args => args.Length <= 1,
+  pair 192.168.1.50:62211 - Pair with a remote Player directly (no discovery needed)
+  pair --include-lan   - Auto-pair across local + LAN Players (UDP probe)",
+        validator: args => true,
         action: ExecutePair)
     { }
 
     private static void ExecutePair(string[] args)
     {
-        var pipeName = args.Length > 0 ? args[0] : null;
-        ExecuteAsync(pipeName).Wait();
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--include-lan"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--include-lan"
+        };
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
+        if (flags == null) return;
+
+        var pipeName = positionals.Count > 0 ? positionals[0] : null;
+        var includeLan = GetBoolFlag(flags, "--include-lan");
+        ExecuteAsync(pipeName, includeLan).Wait();
     }
 
     /// <summary>
@@ -99,14 +116,14 @@ Examples:
         }
     }
 
-    private static async Task ExecuteAsync(string? pipeName)
+    private static async Task ExecuteAsync(string? pipeName, bool includeLan)
     {
         using var connection = new ConnectionManager();
 
-        // Auto-scan if no pipe name specified
+        // Auto-scan if no pipe name specified (local pipes by default; --include-lan adds the UDP probe)
         if (string.IsNullOrEmpty(pipeName))
         {
-            var pipes = connection.ScanPipes(null);
+            var pipes = connection.ScanPipes(null, includeLan: includeLan);
 
             if (pipes.Count == 0)
             {

@@ -4,16 +4,16 @@
 
 ## 启用步骤
 
-1. 场景中任意 GameObject 挂 `UnityUseRuntimeServer` 组件
+1. 场景中任意 GameObject 挂 `UnityUseRuntimeServer` 组件（要被局域网自动发现，需在 Inspector 勾选 **Enable Lan Discovery**——默认关，2026-10-21 起两端显式开启；不勾选不影响直连）
 2. 构建并运行 Player
-3. `UnityUse scan` 发现运行时实例（本地 NamedPipe，局域网经 UDP 信标）
-4. `UnityUse pair` 连接（自动识别 NamedPipe vs TCP；TCP 亦可直接 `pair <host>:62211`）
+3. `UnityUse scan --include-lan` 发现运行时实例（本地 NamedPipe 恒可见；局域网 Player 需上述开关 + 本 flag，经 UDP probe-response）
+4. `UnityUse pair` 连接（自动识别 NamedPipe vs TCP；TCP 亦可直接 `pair <host>:62211`——知道目标时无需发现）
 
 ## Runtime 模式可用命令
 
 | 命令                   | 支持  | 说明                                                                     |
 | -------------------- | :-: | ---------------------------------------------------------------------- |
-| `scan` / `pair`      |  ✅  | 同 Editor；TCP 经 UDP 信标发现                                                |
+| `scan` / `pair`      |  ✅  | 同 Editor；TCP 经 UDP 探测发现（`--include-lan`，两端显式开启）                |
 | `list_hierarchy`     |  ✅  | 场景层级（无 Prefab/asset_path）                                              |
 | `execute_script`     |  ✅  | UCMD 脚本（无 `UnityEditor` 默认导入——Player 中该程序集不存在）                         |
 | `get_object`         |  ✅  | `scene_path` / `instance_id`；`asset_path` 仅 Resources 目录               |

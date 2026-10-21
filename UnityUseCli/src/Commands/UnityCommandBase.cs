@@ -64,7 +64,7 @@ public abstract class UnityCommandBase : Command
             while (true)
             {
                 using var scanConn = new ConnectionManager();
-                availablePipes = scanConn.ScanPipes(localOnly: true);
+                availablePipes = scanConn.ScanPipes(); // 默认仅本地（includeLan 才发 UDP 探测）
 
                 if (availablePipes.Any(p => p.Name == config.Name))
                 {
@@ -103,7 +103,7 @@ public abstract class UnityCommandBase : Command
         {
             // 无配置，自动发现
             using var scanConn = new ConnectionManager();
-            var availablePipes = scanConn.ScanPipes();
+            var availablePipes = scanConn.ScanPipes(); // 2026-10-21 起默认仅本地管道：自动发现不再向局域网发 UDP 探测（远程 Player 用 pair <host>:port 或 scan --include-lan）
 
             // 如果唯一的实例是远程 TCP，自动连接
             if (availablePipes.Count == 1 && availablePipes[0].IsRemote)
@@ -152,7 +152,7 @@ public abstract class UnityCommandBase : Command
             bool pipeStillExists;
             using (var probe = new ConnectionManager())
             {
-                pipeStillExists = probe.ScanPipes(localOnly: true).Any(p => p.Name == pipeName);
+                pipeStillExists = probe.ScanPipes().Any(p => p.Name == pipeName);
             }
 
             if (attempt >= 2 || !pipeStillExists)
@@ -220,7 +220,7 @@ public abstract class UnityCommandBase : Command
             try
             {
                 using var probe = new ConnectionManager();
-                pipeAlive = probe.ScanPipes(localOnly: true).Any(p => p.Name == pairedName);
+                pipeAlive = probe.ScanPipes().Any(p => p.Name == pairedName);
             }
             catch { /* 探测失败不影响提示 */ }
         }

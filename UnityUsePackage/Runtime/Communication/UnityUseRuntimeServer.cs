@@ -35,6 +35,15 @@ namespace UnityUse.Runtime
         /// <summary>TCP 端口（0=禁用 TCP，>0=监听该端口供局域网远程连接）</summary>
         [SerializeField] private int _tcpPort = 62211;
 
+        /// <summary>
+        /// 是否响应局域网发现探测（UDP 19876，v2 probe-response；默认 false）。
+        /// 发现与直连是两回事：关掉只影响 scan 的自动发现，host:port 直连不受影响。
+        /// 两端显式开启（2026-10-21）：客户端需 scan/pair --include-lan 才发探测。
+        /// 注意：默认 false——升级前已放置本组件的场景，升级后需在 Inspector 重新
+        /// 勾选才恢复发现响应（v2 协议同日起本就跨版本不兼容）。
+        /// </summary>
+        [SerializeField] private bool _enableLanDiscovery = false;
+
         // 本地 NamedPipe 服务端
         private INamedPipeServer? _pipeServer;
         // 远程 TCP 服务端
@@ -92,17 +101,23 @@ namespace UnityUse.Runtime
             Debug.Log($"[UnityUseRuntime] Pipe server started: {_pipeName}");
 #endif
 
-            // 启动 TCP + UDP 信标（远程）
+            // 启动 TCP（远程直连）；发现响应（UdpBeacon）单独门控——默认关，两端显式开启
             if (_tcpPort > 0)
             {
                 _tcpServer = new TcpTransportServer(_tcpPort);
                 _tcpServer.OnMessageReceived += msg => OnMessageReceived(msg, fromPipe: false);
                 _tcpServer.Start();
 
-                _beacon = new UdpBeacon(_pipeName, _tcpPort, Application.productName);
-                _beacon.Start();
-
-                Debug.Log($"[UnityUseRuntime] TCP server started on port {_tcpPort}, UDP beacon broadcasting");
+                if (_enableLanDiscovery)
+                {
+                    _beacon = new UdpBeacon(_pipeName, _tcpPort, Application.productName);
+                    _beacon.Start();
+                    Debug.Log($"[UnityUseRuntime] TCP server started on port {_tcpPort}, LAN discovery responding (UDP {UdpBeacon.BeaconPort})");
+                }
+                else
+                {
+                    Debug.Log($"[UnityUseRuntime] TCP server started on port {_tcpPort}, LAN discovery OFF (direct host:port connections still work)");
+                }
             }
         }
 

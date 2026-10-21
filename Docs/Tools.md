@@ -85,11 +85,14 @@ MCP Server 使用无状态连接模式：每次工具调用自动建立连接、
 
 扫描潜在连接的命名管道。命名管道由编辑器端 Package 创建。每个命名管道对应一个 Unity 编辑器实例。
 
+> **默认只枚举本机管道，不触网**（2026-10-21 两端显式开启）：`include_lan=true`（CLI `--include-lan`）才向局域网发 UDP 探测发现远程 Player——且需 Player 侧 `UnityUseRuntimeServer` 勾选 **Enable Lan Discovery**（默认关）。已知目标时直接 `pair <host>:<port>` 无需发现。
+
 #### 参数
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
 | `query` | string | 否 | 项目名称的一部分。如果不指定，则列举所有潜在可用的命名管道。 |
+| `include_lan` | bool | 否 | 附带局域网 Player 发现（UDP 探测；Player 侧需开启发现响应，默认 false）。 |
 
 #### 返回
 
@@ -124,7 +127,8 @@ scan(query: "demo")
 
 | 参数 | 类型 | 必填 | 说明 |
 |------|------|------|------|
-| `pipe_name` | string | 否 | 命名管道名称。如果不指定，则自动扫描并配对（仅当发现一个实例时自动配对） |
+| `pipe_name` | string | 否 | 命名管道名称（远程 Player 为 `host:port`）。如果不指定，则自动扫描并配对（仅当发现一个实例时自动配对；默认仅本机管道）。 |
+| `include_lan` | bool | 否 | 自动扫描附带局域网 Player（UDP 探测；Player 侧需开启发现响应，默认 false）。已知目标时直接传 `host:port` 更简单。 |
 
 #### 返回
 

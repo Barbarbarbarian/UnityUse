@@ -11,30 +11,47 @@ public class ScanCommand : UnityCommandBase
     public ScanCommand() : base(
         name: "scan",
         description: "Scan for available Unity editor connections",
-        usage: "scan [query]",
-        detailDescription: @"Scan for available Unity editor connections.
+        usage: "scan [query] [--include-lan]",
+        detailDescription: @"Scan for available Unity editor connections (local named pipes by default).
 
 Parameters:
 - query: Search keyword to filter instances (optional)
+- include-lan: also probe the LAN for remote Players (boolean, =true/=false/=1/=0).
+  Both ends must opt in: the Player needs UnityUseRuntimeServer's Enable Lan Discovery
+  checked (off by default). Without the flag scan never touches the network.
 
 Examples:
-- scan                    # List all Unity instances
-- scan MyGameProject      # Filter instances containing 'MyGameProject'",
-        validator: args => args.Length <= 1,
+- scan                    # Local Unity instances (named pipes only, no network)
+- scan MyGameProject      # Filter instances containing 'MyGameProject'
+- scan --include-lan      # Local + LAN Players (UDP probe; Player must enable discovery)",
+        validator: args => true,
         action: ExecuteScan)
     {
     }
 
     private static void ExecuteScan(string[] args)
     {
-        var query = args.Length > 0 ? args[0] : null;
-        ExecuteAsync(query).Wait();
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--include-lan"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--include-lan"
+        };
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
+        if (flags == null) return;
+
+        var query = positionals.Count > 0 ? positionals[0] : null;
+        var includeLan = GetBoolFlag(flags, "--include-lan");
+        ExecuteAsync(query, includeLan).Wait();
     }
 
-    private static Task ExecuteAsync(string? query)
+    private static Task ExecuteAsync(string? query, bool includeLan)
     {
         using var connection = new ConnectionManager();
-        var pipes = connection.ScanPipes(query);
+        var pipes = connection.ScanPipes(query, includeLan: includeLan);
 
         // JSON 模式：结构化实例列表（空数组 = 没有实例，不是错误）
         if (CliOptions.JsonMode)

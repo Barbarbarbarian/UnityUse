@@ -118,6 +118,23 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **LAN discovery now requires explicit opt-in on BOTH ends (BREAKING, experimental
+  remote-Player feature)** — a discovery responder answers "which NovaUnityUse Players
+  are on this LAN, at what IP:port, running what product" to anyone who probes, and an
+  unauthenticated command surface should not be discoverable by default (same
+  deny-by-default posture as SafetyChecker). Player side: new
+  `UnityUseRuntimeServer._enableLanDiscovery` serialized field, default false — TCP
+  listening and direct host:port pairing are unaffected, only probe responses are
+  gated; already-placed components get the false default on upgrade and must re-check
+  the toggle in the Inspector (v2 protocol already broke cross-version discovery the
+  same day). Client side: `ScanPipes` semantics inverted (`localOnly` → `includeLan`,
+  default local-pipes-only) — every default path (no-config auto-discovery, bare
+  `scan`, bare `pair`) now enumerates local named pipes only and never touches the
+  network; LAN probing is opt-in per call via CLI `scan --include-lan` /
+  `pair --include-lan` (new ParseFlags plumbing in both commands) or MCP
+  `scan(include_lan: true)` / `pair(include_lan: true)`. Docs updated (Tools.md,
+  RuntimePlayer.md, ARCHITECTURE.md, SKILL command table); defaults locked by
+  RuntimeServerDefaultsTests
 - internal identifier sweep completed: every Uis* C# type renamed to
   Usl* (56 types), namespaces UnityUse.InputScript* → UnityUse.Usl*,
   directories Runtime|Editor/InputScript → Runtime|Editor/Usl, the
