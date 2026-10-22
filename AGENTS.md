@@ -283,7 +283,7 @@ Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata
 3. Implement command handler in `UnityUsePackage/Editor/Commands/` (e.g., `TestCommands.cs`) that returns serializable results
 4. Add shared models in `UnityUseCore/src/Models/` if needed
 5. Add CLI command in `UnityUseCli/src/Commands/` and register in `Program.cs`
-6. Update `Docs/Tools.md` and `Docs/ARCHITECTURE.md`
+6. Update the CLI `help` metadata (it renders usage/detail) and the SKILL.md quick reference; `ARCHITECTURE.md` if the surface changed
 
 ## Shared Components (UnityUseCore)
 
@@ -345,7 +345,6 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 - [Changelog](CHANGELOG.md) - Notable changes per version line (Keep a Changelog format; see the Changelog section above for the update rule)
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
-- [Tools](Docs/Tools.md) - Available MCP tools
 - [Script Language](Docs/ScriptLanguage.md) - pointer page; content lives per-section in Docs/Embedded/script_ref/ (single source: same files are compiled into the binaries via EmbeddedResource and served by the script_ref tool — edit sections there, never in DocsTools.cs)
 - Grammar (authoritative): `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4` — the old pointer page (Docs/ScriptGrammar.md) is archived; the .g4 files are the single source of truth
 - Experimental tier (2026-10 designation): Runtime Player support, SteppableExecutor + script debugger, UcmdBehaviour, IDE plugins, the trigger-rule engine (Editor-side TriggerRuleManager core RETAINED as the future UIS timeline-orchestration substrate; its UCMD builtins Schedule/CancelRules/ListRules were REMOVED 2026-10-21 — orchestration is not a scripting-language job; no external entry point until the UIS design lands), UIS injected backend. Policy: docs stay as-is (not expanded), non-shared bugs are queued not release-blocking, no new capabilities; regressions in the shared ExecutorBase core are always fixed. The list lives in README (实验性特性 section) — update it there, not here. Experimental fixes in CHANGELOG must be tagged "(experimental)".

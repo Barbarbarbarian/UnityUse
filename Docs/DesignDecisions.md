@@ -752,4 +752,4 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 1. MCP Server: 在 `UnityMcpServer/src/Tools/` 创建工具类
 2. CLI: 在 `UnityUseCli/src/Commands/` 创建命令
 3. Unity Package: 在 `UnityUsePackage/Editor/UnityUseService.cs`（Editor）或 `UnityUsePackage/Runtime/Commands/RuntimeCommands.cs`（Runtime）注册命令处理
-4. 更新 `Docs/Tools.md` 文档
+4. 更新命令 `help` 元数据与 SKILL.md 快查表（接口真相由代码渲染的 help/schema 承载，不再维护独立工具文档）

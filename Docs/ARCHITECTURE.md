@@ -1,7 +1,6 @@
 # Nova Unity MCP 架构
 
 > **相关文档**
-> - [工具说明](Tools.md) - 所有可用工具的详细说明
 > - [脚本语言](Embedded/script_ref/) - 脚本语法（章节目录，`script_ref` 工具同源）
 > - [设计决策](DesignDecisions.md) - 设计理念、架构边界
 > - [README](../README.md) - 项目概述和快速开始
@@ -224,7 +223,7 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `script_ref` | 获取 UCMD 脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
 | `usl_ref` | 获取 USL 时序脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
 
-详见 [Tools.md](Tools.md)，脚本语法详见[脚本语言章节目录](Embedded/script_ref/)。
+工具接口由 `UnityUse help <command>` 与 MCP tools/list 自文档渲染；操作速查见 [SKILL.md](../NovaUnityUseSkill/Template/SKILL.md)，脚本语法详见[脚本语言章节目录](Embedded/script_ref/)。
 
 ---
 
@@ -307,4 +306,4 @@ MCP Server 采用 **无状态连接模式**：
 1. 在 MCP Server 中定义工具类和方法，添加 `[McpServerTool]` 特性
 2. 在 UnityUsePackage 中实现对应的命令处理（Editor 端 `Editor/Commands/`，Runtime 端 `Runtime/Commands/RuntimeCommands.cs`）
 3. 如需在 Editor 和 Runtime 间共享逻辑，放入 `Runtime/Utils/`（如 `SceneSearch`、`SceneHierarchy`）
-4. 更新 [Tools.md](Tools.md) 和本文档
+4. 更新命令 `help` 元数据与 [SKILL.md](../NovaUnityUseSkill/Template/SKILL.md) 快查表，本文档随动

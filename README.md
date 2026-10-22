@@ -166,7 +166,7 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 
 > CLI 另有 `execute_stdin`（管道喂脚本）为 CLI 专属便利。
 
-完整工具说明请参阅 [Docs/Tools.md](Docs/Tools.md)，脚本语法请参阅 [Docs/Embedded/script_ref/](Docs/Embedded/script_ref/)（按章节一文件）。
+接口的权威说明内建于工具本身：CLI 用 `UnityUse help <command>`，MCP 看 tools/list 的 schema；操作速查见 [NovaUnityUseSkill/Template/SKILL.md](NovaUnityUseSkill/Template/SKILL.md)。脚本语法请参阅 [Docs/Embedded/script_ref/](Docs/Embedded/script_ref/)（按章节一文件）。
 
 ## 脚本系统
 
@@ -264,7 +264,6 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 - [设计决策](Docs/DesignDecisions.md) - 设计理念、架构边界与 Non-Goals
 - [项目亮点](Docs/Highlights.md) - 完整亮点清单（AI 错误工程 / grounding / USL / 沙箱 / 调试与回归）
 - [架构设计](Docs/ARCHITECTURE.md) - 系统架构与传输细节
-- [工具说明](Docs/Tools.md) - 工具参考
 - [脚本语言](Docs/Embedded/script_ref/) - UCMD 脚本语法（章节目录，`script_ref` 工具同源）
 - [C# 兼容性](Docs/CSharpCompatibility.md) - UCMD 与 C# 的行为差异
 - [USL 时序脚本](Docs/USL.md) - USL 语言设计规范

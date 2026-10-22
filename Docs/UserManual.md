@@ -384,7 +384,7 @@ UnityUse run_tests --fixture=MyGame.PlayerTests
 UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 ```
 
-> **注意**：`scan_test` 和 `run_tests` 都立即返回 stub（含 timestamp），实际结果通过 `get_logs --since <timestamp> --filter` 轮询。详见 [Tools.md](Tools.md#测试)。
+> **注意**：`scan_test` 和 `run_tests` 都立即返回 stub（含 timestamp），实际结果通过 `get_logs --since <timestamp> --filter` 轮询。各命令的完整参数用 `UnityUse help <command>` 查看，或直接问你的 Agent。
 
 ### 内联执行与刷新资产
 
@@ -432,7 +432,7 @@ UnityUse profile_analyze --dump                 # 生成文本深读报告到 Lo
 UnityUse profile_analyze --dump=Reports/slow.txt  # 指定项目内相对路径
 ```
 
-> **读榜规则**：marker 的 total 含子级时间（父子重叠），归因以 self 为主；`WaitForPresent` 主导 → GPU 瓶颈；Editor 数字不可外推真机。详见 [Tools.md](Tools.md#性能分析)。
+> **读榜规则**：marker 的 total 含子级时间（父子重叠），归因以 self 为主；`WaitForPresent` 主导 → GPU 瓶颈；Editor 数字不可外推真机。拿不准就把报告喂给你的 Agent 一起分析。
 
 ---
 
@@ -736,6 +736,5 @@ UnityUse pair unity_use_xxx  # 选择目标实例
 
 - [脚本语言参考](Embedded/script_ref/) - 完整的 UCMD 语法说明（章节目录）
 - [与 C# 兼容性说明](CSharpCompatibility.md) - UCMD 与 C# 行为差异对照
-- [工具参考](Tools.md) - 所有可用工具的详细说明
 - [架构设计](ARCHITECTURE.md) - 系统架构说明
 - [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
