@@ -1,5 +1,8 @@
 # UcmdBehaviour — UCMD 脚本绑定 MonoBehaviour
 
+> **状态：实验性特性**——可用但文档不再展开、缺陷修复进排队（共享核心回归除外）；真实工作流出现时可转正。本页按现状维护，内容随实现更新。
+
+
 ## 概述
 
 UcmdBehaviour 将 UCMD 脚本绑定到 GameObject 上，在 Unity 生命周期（Awake、Start、Update 等）自动调用脚本中的对应函数，且跨调用保持变量状态。通过 `// @param` front matter 定义可注入变量，在 Inspector 中展示并允许编辑。主要用于热更新和运行时调试。

@@ -1,5 +1,8 @@
 # Runtime Player 实时调试（Runtime Live Debug）
 
+> **状态：实验性特性**——可用但文档不再展开、缺陷修复进排队（共享核心回归除外）；真实工作流出现时可转正。本页按现状维护，内容随实现更新。
+
+
 > UnityUse 不仅能连 Unity Editor，还能连接**已打包的 Player**（Windows/macOS/Linux standalone）做实时调试。
 
 ## 启用步骤
