@@ -82,9 +82,18 @@ cd UnityUseCli && dotnet run -- scan
 #      differs per host project (read it from compiler error paths or package.json; e.g. MyGame =
 #      "Packages/UnityUsePackage"), do not guess.
 #   2. get_logs --filter "SENTINEL" must show it (proof the import pipeline ran).
+#      ⚠️ ImportAsset does NOT compile: request it explicitly via
+#      UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation().
 #   3. Only then trust get_logs --level=error — checked twice, a few seconds apart.
 #   4. Entering play mode forces a compile that blocks on errors — check errors after play_mode
 #      timeouts instead of retrying blindly.
+#   5. BACKGROUND EDITORS DEFER COMPILATION AND DOMAIN RELOAD (2026-10-22, verified live): an
+#      unfocused/minimized editor queues RequestScriptCompilation and only reloads assemblies
+#      when it regains focus — the user saw the reload prompt on foregrounding. After step 2,
+#      count "Begin MonoManager ReloadAssembly" occurrences in ~/Library/Logs/Unity/Editor.log
+#      (macOS) before and after; if the count did not rise within ~30s, ASK THE USER to bring
+#      Unity to the foreground, and only continue verification after the count increases.
+#      Testing against a not-yet-reloaded assembly silently verifies stale code.
 
 # Run package tests HEADLESS (no GUI, no connected editor; run before pushing executor/grammar changes):
 pwsh tools/headless-tests/run-tests.ps1

@@ -172,7 +172,7 @@ namespace UnityUse.Editor.UI
                     AddLog("后台运行: 偏好已写入，重启编辑器后完全生效", LogType.Warning);
                 else
                     AddLog(newBgRun
-                        ? "后台运行已开启: 编辑器失焦不节流 + Play Mode 失焦继续运行"
+                        ? $"后台运行已开启: 编辑器失焦不节流 + Play Mode 失焦继续运行（{BackgroundRunManager.PlatformScopeNote}）"
                         : "后台运行已关闭: 已恢复原 Interaction Mode 与 runInBackground", LogType.Success);
             }
             // 实际状态不良时的显眼警告——开关未开启，或用户在原生偏好窗口手动改掉导致漂移，都会触发；
@@ -191,6 +191,7 @@ namespace UnityUse.Editor.UI
             EditorGUILayout.LabelField(
                 $"编辑器刷新: {BackgroundRunManager.CurrentModeLabel} / runInBackground={Application.runInBackground}",
                 EditorStyles.miniLabel);
+            EditorGUILayout.LabelField(BackgroundRunManager.PlatformScopeNote, EditorStyles.miniLabel);
             EditorGUILayout.LabelField(
                 "机器级设置（影响本机所有 Unity 项目）；开启时失焦的编辑器持续占用 CPU",
                 EditorStyles.miniLabel);

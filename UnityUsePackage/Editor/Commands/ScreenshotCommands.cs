@@ -451,7 +451,9 @@ namespace UnityUse.Editor.Commands
                     }
                 }
                 uiDisclosure = uncoveredSsc.Count > 0
-                    ? "partial (SSC canvas camera not captured, overlay NOT composited: " + string.Join(", ", uncoveredSsc) + ")"
+                    ? "partial (SSC canvas camera not captured, overlay NOT composited: " +
+                      string.Join(", ", uncoveredSsc) +
+                      "; UI hierarchy/components via get_object — derived layout/screen values may be stale while the editor is backgrounded)"
                     : overlayRoots.Count > 0 ? "composited" : "none";
 
                 RenderTexture.active = rt;

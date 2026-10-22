@@ -75,8 +75,11 @@ namespace UnityUse.Test.Editor
 
             Assert.AreEqual(2, info.screen_pos!.Length);
             Assert.AreEqual(4, info.screen_rect!.Length);
-            Assert.AreEqual(Screen.width, info.screen_size![0]);
-            Assert.AreEqual(Screen.height, info.screen_size[1]);
+            // screen_size = Canvas 渲染目标尺寸（2026-10-22：不再用 Screen——编辑模式下
+            // Screen 反映聚焦 EditorWindow，与 screen_rect 的坐标系脱钩）
+            var canvasRect = _canvasGo.GetComponent<RectTransform>().rect;
+            Assert.AreEqual(Mathf.CeilToInt(canvasRect.width), info.screen_size![0], "screen_size = canvas 宽（坐标系一致）");
+            Assert.AreEqual(Mathf.CeilToInt(canvasRect.height), info.screen_size[1], "screen_size = canvas 高（坐标系一致）");
 
             // 编辑模式降级标注（照 raycast_validation 惯例）：布局未驱动，尽力而为
             StringAssert.Contains("edit mode", info.screen_geometry_note ?? "");
@@ -112,6 +115,7 @@ namespace UnityUse.Test.Editor
             camGo.transform.position = new Vector3(0, 0, -10f); // 朝 +z 看，无旋转
             camGo.tag = "MainCamera";
             camGo.hideFlags = HideFlags.HideAndDontSave;
+            var cam = camGo.GetComponent<Camera>();
 
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube); // 位于原点，尺度 1
             cube.name = "GeomCube";
@@ -123,9 +127,10 @@ namespace UnityUse.Test.Editor
                 UiScreenGeom.FillScreenGeometry(info, cube);
 
                 // 立方体对称于相机视轴 → 投影矩形对称于屏幕中心
+                // 2026-10-22：投影口径改用 camera.pixelWidth/Height（编辑模式 Screen 不可信）
                 Assert.IsNotNull(info.screen_pos, "3D 物体应产出 screen_pos");
-                Assert.AreEqual(Screen.width * 0.5f, info.screen_pos![0], 1f, "3D 投影中心 x");
-                Assert.AreEqual(Screen.height * 0.5f, info.screen_pos[1], 1f, "3D 投影中心 y");
+                Assert.AreEqual(cam.pixelWidth * 0.5f, info.screen_pos![0], 1f, "3D 投影中心 x");
+                Assert.AreEqual(cam.pixelHeight * 0.5f, info.screen_pos[1], 1f, "3D 投影中心 y");
                 Assert.AreEqual("GeomTestCam", info.screen_camera, "应报告实际使用的相机");
 
                 // 2026-10-09 可见性批次：3D 同样产出 screen_rect（8 角投影外接矩形，
@@ -135,8 +140,8 @@ namespace UnityUse.Test.Editor
                 Assert.Greater(info.screen_rect[2], 0f, "rect 宽非退化");
                 Assert.Greater(info.screen_rect[3], 0f, "rect 高非退化");
                 // 对称物体：rect 中心 = 屏幕中心
-                Assert.AreEqual(Screen.width * 0.5f, info.screen_rect[0] + info.screen_rect[2] * 0.5f, 2f, "rect 中心 x");
-                Assert.AreEqual(Screen.height * 0.5f, info.screen_rect[1] + info.screen_rect[3] * 0.5f, 2f, "rect 中心 y");
+                Assert.AreEqual(cam.pixelWidth * 0.5f, info.screen_rect[0] + info.screen_rect[2] * 0.5f, 2f, "rect 中心 x");
+                Assert.AreEqual(cam.pixelHeight * 0.5f, info.screen_rect[1] + info.screen_rect[3] * 0.5f, 2f, "rect 中心 y");
             }
             finally
             {
@@ -157,6 +162,7 @@ namespace UnityUse.Test.Editor
             camGo.transform.position = new Vector3(0, 0, -10f);
             camGo.tag = "MainCamera";
             camGo.hideFlags = HideFlags.HideAndDontSave;
+            var cam = camGo.GetComponent<Camera>();
 
             var group = new GameObject("GeomGroup");
             group.hideFlags = HideFlags.HideAndDontSave;
@@ -175,10 +181,10 @@ namespace UnityUse.Test.Editor
                 Assert.IsNotNull(info.screen_rect, "含后代 Renderer 的组节点应产出聚合 rect 而非静默跳过");
                 Assert.IsNotNull(info.screen_pos, "组节点应有聚合中心");
                 // 两 cube 分居 ±1.5：聚合 rect 比单个 cube（原点尺度 1）宽得多
-                Assert.Greater(info.screen_rect![2], Screen.width * 0.1f,
+                Assert.Greater(info.screen_rect![2], cam.pixelWidth * 0.1f,
                     "聚合 rect 应跨越两 cube（宽度显著大于单体）");
                 // 对称布局：中心 = 屏幕中心
-                Assert.AreEqual(Screen.width * 0.5f, info.screen_rect[0] + info.screen_rect[2] * 0.5f, 2f);
+                Assert.AreEqual(cam.pixelWidth * 0.5f, info.screen_rect[0] + info.screen_rect[2] * 0.5f, 2f);
             }
             finally
             {

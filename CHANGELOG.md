@@ -1938,11 +1938,43 @@ and closed, D14 root-caused after the earlier "likely Unity-native" deferral**
   restored immediately, including on failure. Coverage is verified first:
   ScreenSpaceCamera canvases whose worldCamera is NOT covered by the
   off-screen pass (disabled / RenderTexture-bound / missing) would make a
-  plausible-but-wrong composite (overlay present, its background missing) —
+  plausible-but-wrong composite (overlay present, background missing) —
   in that case the overlay switch is skipped and the marker discloses
-  `ui=partial(...)`; correct compositions disclose `ui=composited`/`none`.
-  The completion marker discloses `backend=manual_rt` vs `screencapture`.
-  Foreground and play mode keep the native path (verified unchanged).
+  `ui=partial(...)`, pointing agents at `get_object` for UI
+  hierarchy/layout structure. Correct compositions disclose
+  `ui=composited`/`none`. The completion marker discloses
+  `backend=manual_rt` vs `screencapture`. Foreground and play
+  mode keep the native path (verified unchanged).
+- get_object UI screen geometry honesty (2026-10-22): layout is now
+  force-refreshed on read (`Canvas.ForceUpdateCanvases`), so UI edits made
+  in a background editor are reflected immediately — verified live
+  (VerticalLayoutGroup spacing 5→30 moved a child by exactly 2×Δ on the
+  next read). The edit-mode disclosure is focus-honest about the remaining
+  gap: focused editors report "layout force-refreshed on read"; background
+  editors disclose that the canvas size may lag the current game view
+  (live-measured 745×464 vs Screen 1985×695; renderMode toggling and
+  forced rebuilds cannot sync it on demand) — rect values are pixels in
+  that possibly-stale coordinate space, so screen-mapped values must not
+  be treated as true screen coordinates. Hierarchy, components and
+  serialized data stay valid.
+- `screen_size` now reports the actual render target — the canvas size for
+  UI, the camera's pixel size for 3D — instead of `Screen.width/height`.
+  In edit mode `Screen` reflects the focused EditorWindow (documented
+  Unity editor behavior since 2011; live-flipped between 2880×40 /
+  1985×695 / 1495×1011 in a background editor), so `screen_rect` and
+  `screen_size` previously could disagree by 2× or worse. Verified live:
+  screen_size 746×464 against a real 746×464 capture, same coordinate
+  space as screen_rect.
+
+### Changed
+
+- Control Panel 后台运行 scope note is now platform-aware: on macOS it
+  discloses that a backgrounded editor does not render the Game view
+  (window-system painting stops; editor commands are unaffected and game
+  screenshots automatically fall back to off-screen composition), while
+  Windows/Linux keep the previous "editor keeps refreshing and rendering"
+  wording. Grounded in the same live probes as the screenshot fallback
+  above; the note also appears in the enable log line.
 
 ## [0.1.0] - 2026-03-17 to 2026-07-22
 

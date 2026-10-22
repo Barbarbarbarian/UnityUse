@@ -88,6 +88,18 @@ namespace UnityUse.Editor
             _ => "Default"
         };
 
+        /// <summary>
+        /// 后台运行在各平台的实际覆盖面（2026-10-22 macOS 活体实测：后台窗口被窗口系统
+        /// 停绘,Repaint/RepaintAllViews 均无法推进渲染帧）。
+        /// Windows/Linux——失焦后编辑器继续刷新与渲染（节流不停摆），提示照旧成立；
+        /// macOS——命令处理/update 循环不受影响，但 Game 视图渲染停止：Game 截图由
+        /// ScreenshotCommands 自动走离屏兜底，Scene 截图本就不经窗口。
+        /// </summary>
+        public static string PlatformScopeNote =>
+            Application.platform == RuntimePlatform.OSXEditor
+                ? "macOS: 后台不渲染 Game 视图（窗口系统停绘）；编辑器命令不受影响，Game 截图自动走离屏兜底"
+                : "Windows/Linux: 失焦后编辑器继续刷新与渲染";
+
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
         {
             // 进 Play Mode 时 Unity 用 PlayerSettings.runInBackground 重新初始化该值，开关开启时重应用；
