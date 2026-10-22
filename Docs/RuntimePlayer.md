@@ -31,4 +31,4 @@
 - **后台运行**：Runtime 服务自动开启 `Application.runInBackground`，Player 失焦时管道保持响应。
 - **完整日志**：CLI 没有独立 `ping` 命令（仅内部握手与 `play_mode --wait` 轮询用），也无法取回 Runtime 的 `log_file_path`。要看环形缓冲之外的完整日志直接读 Player 日志：Windows 在 `<用户>/AppData/LocalLow/<公司>/<产品>/Player.log`（即 `Application.consoleLogPath`）。
 - **编辑器专属能力不可用**：`refresh_assets`/`play_mode`/`scan_test`/`run_tests`/`find_references`/`profile_analyze`/`record_input`（已移除）均为 Editor only——Runtime 连接上调用会得到明确报错。
-- 脚本语言面差异：`UnityEditor` API 不可用（程序集不存在）；`DebugUtils` 在非 Development 构建中被编译剔除；非公共成员读取在 Release 构建被拦截。沙箱与构建差异详见仓库 `Docs/ScriptLanguage.md` 安全模型章节。
+- 脚本语言面差异：`UnityEditor` API 不可用（程序集不存在）；`DebugUtils` 在非 Development 构建中被编译剔除；非公共成员读取在 Release 构建被拦截。沙箱与构建差异详见 `script_ref` 的 safety 章节（本包 references/script_ref/safety.md）。

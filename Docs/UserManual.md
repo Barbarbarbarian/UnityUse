@@ -88,6 +88,7 @@ UnityUse_<version>/<platform>/
 ### 前置条件
 
 - Unity 2021.3 或更高版本
+- 操作系统：Windows 深度验证，macOS 实测可用，Linux 为实验性支持
 - 无需安装 .NET Runtime——发布物是自包含的单文件可执行（仅从源码构建时需要 .NET 10.0 SDK）
 
 ### 步骤 1：安装 Unity Package
