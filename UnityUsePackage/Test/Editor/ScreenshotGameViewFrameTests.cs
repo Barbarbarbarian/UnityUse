@@ -87,6 +87,7 @@ namespace UnityUse.Test.Editor
                 frame_before = 12345,
                 paused_at_request = true,
                 unpause_applied = true,
+                fallback_applied = true,
             };
             var intent = MakeIntent(payload);
             var back = JsonUtility.FromJson<ScreenshotCommands.GameViewCapturePayload>(intent.payloadJson!);
@@ -97,6 +98,7 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual(payload.frame_before, back.frame_before);
             Assert.IsTrue(back.paused_at_request);
             Assert.IsTrue(back.unpause_applied);
+            Assert.IsTrue(back.fallback_applied);
         }
 
         [Test]
@@ -165,6 +167,7 @@ namespace UnityUse.Test.Editor
                 file_path = path,
                 requested_at_ticks = DateTime.UtcNow.AddSeconds(-6).Ticks, // 已超过 5s 总超时
                 frame_before = 42,
+                fallback_applied = true, // 离屏兜底视为已触发——本测试只看超时分支（否则 2.5s 兜底会先写文件）
             });
 
             ExpectErrorLog();
@@ -179,6 +182,7 @@ namespace UnityUse.Test.Editor
             StringAssert.Contains("isPaused=", errors[0], "诊断须含暂停状态");
             StringAssert.Contains("editorFocused=", errors[0], "诊断须含焦点状态");
             StringAssert.Contains("runInBackground=", errors[0], "诊断须含后台运行状态");
+            StringAssert.Contains("fallbackApplied=true", errors[0], "诊断须披露离屏兜底是否已触发");
             StringAssert.Contains(path, errors[0]);
 
             var logText = string.Join("\n", _logs.Select(l => l.condition));
@@ -203,6 +207,37 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual(0, _logs.Count(l => l.type == LogType.Error), "等待期不得报错");
             StringAssert.DoesNotContain("screenshot_gameview finished", string.Join("\n", _logs.Select(l => l.condition)),
                 "等待期不得发终态 marker");
+        }
+
+        [Test]
+        public void ManualOffscreenCapture_WritesFileOrReportsReason()
+        {
+            // 跨环境约定：有图形（交互 runner / -WithGraphics 无头）时必须落盘成有效 PNG；
+            // -nographics 无头下 GetTemporary 不可用，须返回失败原因且不写半截文件。
+            // 真实像素内容（后台/前焦/URP 合成正确性）由活编辑器狗食覆盖。
+            var path = TempCapturePath("unityuse_capture_manual_rt_test.png");
+            try
+            {
+                var error = ScreenshotCommands.TryManualOffscreenCapture(path, out var uiDisclosure);
+
+                if (error == null)
+                {
+                    Assert.IsTrue(File.Exists(path), "成功路径必须落盘");
+                    var bytes = File.ReadAllBytes(path);
+                    Assert.Greater(bytes.Length, 8, "PNG 不能是空文件");
+                    Assert.AreEqual(0x89, bytes[0], "PNG 魔数");
+                    Assert.AreEqual('P', (char)bytes[1], "PNG 魔数");
+                    Assert.IsNotEmpty(uiDisclosure, "UI 披露必须非空（composited/none/partial 三态）");                }
+                else
+                {
+                    Assert.IsNotEmpty(error, "失败原因不能为空串");
+                    Assert.IsFalse(File.Exists(path), "失败路径不得写半截文件");
+                }
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
         }
     }
 }

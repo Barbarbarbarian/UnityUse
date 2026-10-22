@@ -1919,6 +1919,31 @@ and closed, D14 root-caused after the earlier "likely Unity-native" deferral**
   `unity_use_scan` enumerates `os.tmpdir()` + `/tmp` (union) like the C#
   enumerator. Windows paths unaffected.
 
+### Fixed
+
+**Game-view screenshots never landed on a background (unfocused/minimized) editor on macOS**
+
+- macOS stops painting GUI frames for background windows outright — live
+  probes showed Repaint / QueuePlayerLoopUpdate / RepaintAllViews all fail
+  to advance `renderedFrameCount`, so ScreenCapture's "next rendered frame"
+  never happens and the 5s watchdog timed out with no file. The watchdog
+  now falls back at 2.5s to an off-screen composite: display cameras (same
+  filter as the Game view, depth-ordered) render into a temp RT through the
+  same RT+ReadPixels pipeline as the Scene path (which never had this
+  problem — it bypasses the window), then the file is written.
+- Overlay UI is composited on top by temporarily switching root overlay
+  canvases to ScreenSpaceCamera with a dedicated orthographic camera
+  (culling mask built from the canvases' actual layers — not hardcoded to
+  the "UI" layer; `clearFlags=Nothing` stacks it over the world pass),
+  restored immediately, including on failure. Coverage is verified first:
+  ScreenSpaceCamera canvases whose worldCamera is NOT covered by the
+  off-screen pass (disabled / RenderTexture-bound / missing) would make a
+  plausible-but-wrong composite (overlay present, its background missing) —
+  in that case the overlay switch is skipped and the marker discloses
+  `ui=partial(...)`; correct compositions disclose `ui=composited`/`none`.
+  The completion marker discloses `backend=manual_rt` vs `screencapture`.
+  Foreground and play mode keep the native path (verified unchanged).
+
 ## [0.1.0] - 2026-03-17 to 2026-07-22
 
 ### Added

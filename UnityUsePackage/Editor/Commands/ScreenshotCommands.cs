@@ -23,6 +23,14 @@ namespace UnityUse.Editor.Commands
         // game 视图捕获的看护参数（2026-10-08 陈旧帧修复）：总超时
         private const double GameViewCaptureTimeoutMs = 5000;
 
+        // 后台离屏兜底阈值（2026-10-22 macOS 后台落盘修复）：超过此时间仍无文件即触发
+        // 离屏合成。macOS 实测证据：失焦/最小化的编辑器里窗口服务器不再绘制 GUI 帧——
+        // Repaint/QueuePlayerLoopUpdate/RepaintAllViews 全部催不动 renderedFrameCount
+        // （09:22 活体探针 111→111→111），ScreenCapture 的"下一渲染帧"写盘等不到；
+        // 而离屏 RT 渲染不经过窗口（Scene 路径后台一直能成就是因为它）。阈值取总超时
+        // 的一半：给主路径(前焦/play+后台运行/Windows 后台)留足先行时间，再兜底不迟到
+        private const double GameViewFallbackMs = 2500;
+
         // scene+target 截图的执行器登记到 PendingActionQueue（域重载可按 rerun 恢复）。
         // 不能用 EditorApplication.delayCall：窗口失焦时可能不触发（薛定谔 bug，见 SceneCommands）。
         // 用 [InitializeOnLoadMethod] 注册：保证首次 update Tick 前执行器必然就绪。
@@ -239,6 +247,10 @@ namespace UnityUse.Editor.Commands
             public bool paused_at_request;
             /// <summary>是否已应用"解除暂停"兜底（完成后需恢复暂停态并在结果披露）。</summary>
             public bool unpause_applied;
+            /// <summary>后台离屏兜底是否已触发（只触发一次；完成 marker 据此披露 backend）。</summary>
+            public bool fallback_applied;
+            /// <summary>离屏兜底的 UI 覆盖披露：composited / none / partial(原因)。随 marker 输出。</summary>
+            public string ui_disclosure = "";
         }
 
         /// <summary>
@@ -315,10 +327,27 @@ namespace UnityUse.Editor.Commands
                 var frameAfter = MonotonicFrameCount();
                 Debug.Log($"[UnityUse] capture frame={frameAfter} paused={Application.isPlaying && EditorApplication.isPaused} file={payload.file_path}");
                 Debug.Log($"[UnityUse] ===== screenshot_gameview finished: success=true file={payload.file_path} " +
+                          $"backend={(payload.fallback_applied ? "manual_rt" : "screencapture")} " +
+                          $"ui={(payload.fallback_applied ? (string.IsNullOrEmpty(payload.ui_disclosure) ? "na" : payload.ui_disclosure) : "na")} " +
                           $"frame_before={payload.frame_before} frame_after={frameAfter} " +
                           $"unpaused={(payload.unpause_applied ? "true" : "false")}");
                 PendingActionQueue.Complete(intent.id);
                 return true;
+            }
+
+            // 1.5. 后台离屏兜底（2026-10-22）：阈值前主路径优先，仍无文件即离屏合成落盘。
+            //      成功则下一 tick 走完成分支（backend=manual_rt）；失败原因进日志，
+            //      继续主路径等待/超时诊断。只触发一次
+            if (!payload.fallback_applied && elapsedMs > GameViewFallbackMs)
+            {
+                payload.fallback_applied = true;
+                PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
+                var fallbackError = TryManualOffscreenCapture(payload.file_path, out var uiDisclosure);
+                payload.ui_disclosure = fallbackError == null ? uiDisclosure : "failed (" + uiDisclosure + ")";
+                PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
+                Debug.Log(fallbackError == null
+                    ? $"[UnityUse] capture: background fallback wrote {payload.file_path} (off-screen camera composite, ui={uiDisclosure})"
+                    : $"[UnityUse] capture: background fallback FAILED: {fallbackError} — continuing to wait for the main path / timeout diagnostics");
             }
 
             // 2. 总超时：报诊断（含暂停/焦点/后台运行状态），不静默返回陈旧帧也不无限挂起
@@ -366,6 +395,148 @@ namespace UnityUse.Editor.Commands
         }
 
         /// <summary>
+        /// 后台离屏兜底捕获（2026-10-22）：把 Game 视图会渲染的显示相机（enabled 且
+        /// targetTexture==null，depth 升序——与 Game 视图的相机栈同口径）逐个渲进一张
+        /// 临时 RT，ReadPixels 出像素写 PNG。与 Scene 路径的 DoCapture 同款管线，不经
+        /// 窗口背缓冲，失焦/最小化下照样出图。
+        /// <para>Overlay UI 叠加的可验证性（2026-10-22 评审修订）：Overlay 根 Canvas 的
+        /// 真实语义就是"永远在最上"，最后渲染即等价真实叠层——这类可安全切 SSC 叠画。
+        /// 但 SSC 根 Canvas 的画面位置由其 worldCamera 决定：SSC 背景UI + Overlay 前景UI
+        /// 的组合里，若 SSC 相机恰在世界趟覆盖集内，背景按深度正确出现、前景叠最上，
+        /// 合成正确；若不在覆盖集（禁用/绑 targetTexture/未挂相机），背景 UI 会静默
+        /// 缺失而前景仍在——一张看似合理实则错误的图比没有 UI 更误导（违背"让半成功
+        /// 显形"）。此时不做 Overlay 切换，世界趟照常（被覆盖的 SSC 仍在），uiDisclosure
+        /// 披露 ui=partial。</para>
+        /// <returns>null = 已写盘（uiDisclosure 披露 UI 覆盖情况）；否则返回失败原因
+        /// （进入日志，主路径/超时诊断接管）。</returns>
+        /// </summary>
+        internal static string? TryManualOffscreenCapture(string filePath, out string uiDisclosure)
+        {
+            var width = Mathf.Max(Screen.width, 1);
+            var height = Mathf.Max(Screen.height, 1);
+            uiDisclosure = "none";
+
+            var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+            var prevActive = RenderTexture.active;
+            GameObject? uiCamGo = null;
+            var switchedCanvases = new List<Canvas>();
+            try
+            {
+                var cameras = Camera.allCameras
+                    .Where(c => c.enabled && c.targetTexture == null)
+                    .OrderBy(c => c.depth)
+                    .ToArray();
+                var capturedSet = new HashSet<Camera>(cameras);
+
+                // 根 Canvas 分拣：Overlay 可安全前景化（语义=永远在最上）；SSC 校验其
+                // worldCamera 是否被世界趟覆盖，覆盖不到则整段放弃 UI 叠画并披露
+                // （世界趟仍会渲染被覆盖的 SSC 背景UI——深度序保留）；WorldSpace 由
+                // 看到它的相机自然渲染，无需处理
+                var overlayRoots = new List<Canvas>();
+                var uncoveredSsc = new List<string>();
+                foreach (var canvas in Resources.FindObjectsOfTypeAll<Canvas>())
+                {
+                    if (!canvas.enabled || !canvas.gameObject.activeInHierarchy || !canvas.isRootCanvas) continue;
+                    if (canvas.renderMode == RenderMode.ScreenSpaceOverlay)
+                    {
+                        overlayRoots.Add(canvas);
+                    }
+                    else if (canvas.renderMode == RenderMode.ScreenSpaceCamera)
+                    {
+                        var wc = canvas.worldCamera;
+                        if (wc == null || !wc.enabled || wc.targetTexture != null || !capturedSet.Contains(wc))
+                        {
+                            uncoveredSsc.Add(canvas.name);
+                        }
+                    }
+                }
+                uiDisclosure = uncoveredSsc.Count > 0
+                    ? "partial (SSC canvas camera not captured, overlay NOT composited: " + string.Join(", ", uncoveredSsc) + ")"
+                    : overlayRoots.Count > 0 ? "composited" : "none";
+
+                RenderTexture.active = rt;
+                if (cameras.Length == 0)
+                {
+                    GL.Clear(false, true, new Color(0.19f, 0.19f, 0.19f, 1f));
+                }
+                foreach (var cam in cameras)
+                {
+                    var prevTarget = cam.targetTexture;
+                    cam.targetTexture = rt;
+                    cam.Render();
+                    cam.targetTexture = prevTarget;
+                }
+
+                // Overlay UI 叠画：SSC 临时切换。cullingMask 从实际切动的 Canvas 及其
+                // 子物体所在层动态拼出——UI 不一定在 "UI" 层（new GameObject 默认
+                // Default 层，写死 GetMask("UI") 会整个扑空，2026-10-22 活体实测）
+                if (overlayRoots.Count > 0)
+                {
+                    uiCamGo = new GameObject("UnityUseUiCaptureCam") { hideFlags = HideFlags.HideAndDontSave };
+                    var uiCam = uiCamGo.AddComponent<Camera>();
+                    uiCam.enabled = false;
+                    uiCam.orthographic = true;
+                    uiCam.orthographicSize = height / 2f;
+                    uiCam.nearClipPlane = 0.01f;
+                    uiCam.farClipPlane = 200f;
+                    uiCam.clearFlags = CameraClearFlags.Nothing;
+                    uiCam.targetTexture = rt;
+                    uiCamGo.transform.position = new Vector3(0f, 0f, -100f);
+
+                    var mask = 0;
+                    foreach (var canvas in overlayRoots)
+                    {
+                        foreach (var t in canvas.GetComponentsInChildren<Transform>(false))
+                        {
+                            mask |= 1 << t.gameObject.layer;
+                        }
+                    }
+                    uiCam.cullingMask = mask;
+                    foreach (var canvas in overlayRoots)
+                    {
+                        canvas.worldCamera = uiCam;
+                        canvas.planeDistance = 100f;
+                        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                        switchedCanvases.Add(canvas);
+                    }
+                    uiCam.Render();
+                    foreach (var canvas in switchedCanvases)
+                    {
+                        canvas.worldCamera = null;
+                        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                    }
+                }
+
+                var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+                tex.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                tex.Apply();
+                File.WriteAllBytes(filePath, tex.EncodeToPNG());
+                UnityEngine.Object.DestroyImmediate(tex);
+                return null;
+            }
+            catch (Exception ex)
+            {
+                // Canvas 切换失败也要还原——否则真实 UI 永远停在 ScreenSpaceCamera
+                foreach (var canvas in switchedCanvases)
+                {
+                    try
+                    {
+                        canvas.worldCamera = null;
+                        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                    }
+                    catch (Exception) { /* 尽力还原 */ }
+                }
+                return $"{ex.GetType().Name}: {ex.Message}";
+            }
+            finally
+            {
+                if (uiCamGo != null) UnityEngine.Object.DestroyImmediate(uiCamGo);
+                RenderTexture.active = prevActive;
+                RenderTexture.ReleaseTemporary(rt);
+            }
+        }
+
+        /// <summary>
         /// 两种模式都单调的帧计数：Time.renderedFrameCount 统计渲染帧（编辑器 repaint 也推进），
         /// 而 Time.frameCount 在编辑模式不推进（玩家循环不走）——staleness 元数据用它。
         /// </summary>
@@ -378,9 +549,11 @@ namespace UnityUse.Editor.Commands
                 $"[UnityUse] screenshot_gameview TIMEOUT after {elapsedMs / 1000:F1}s: no fresh frame landed for {payload.file_path}. " +
                 $"State: isPlaying={Application.isPlaying} isPaused={Application.isPlaying && EditorApplication.isPaused} " +
                 $"editorFocused={EditorApplication.isFocused} runInBackground={Application.runInBackground} " +
-                $"gameViewOpen={HasGameViewWindow()} frame_before={payload.frame_before} frame_now={MonotonicFrameCount()}. " +
+                $"gameViewOpen={HasGameViewWindow()} fallbackApplied={payload.fallback_applied} " +
+                $"frame_before={payload.frame_before} frame_now={MonotonicFrameCount()}. " +
                 "Likely causes: Game view closed/hidden, editor minimized while runInBackground=off stops the frame pump, " +
-                "or repaint requests not being processed. The capture request stays pending and may still land — " +
+                "or repaint requests not being processed. If fallbackApplied=true, the off-screen fallback was attempted " +
+                "and its failure reason (if any) is in the preceding log line. The capture request stays pending and may still land — " +
                 "check the file, or focus the editor and Game view and retry.";
         }
 

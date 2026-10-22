@@ -589,6 +589,7 @@ find_references(target_path: "Player", max_results: 20)
 > - 如果指定了目标物体（仅 Scene 视图），截图前会自动将 Scene 相机对准该物体
 > - 对于 UI 或 2D Sprite 物体，会自动切换为正交模式并调整视口
 > - Game 视图截取真实 Game 视图输出（`ScreenCapture.CaptureScreenshot`），包含 Screen Space - Overlay UI 和多相机合成结果；文件在帧末异步写盘，命令返回后需稍候文件才会出现
+> - 后台兜底（2026-10-22）：编辑器失焦/最小化时窗口系统不再绘制 GUI 帧，ScreenCapture 等不到"下一帧"——看护在 2.5s 后自动降级为**离屏合成**（显示相机渲进临时 RT；Overlay Canvas 临时切 ScreenSpaceCamera 叠画 UI，随后恢复），不经窗口照样落盘。完成 marker 用 `backend=manual_rt` / `backend=screencapture` 披露实际路径，`ui=` 披露 UI 覆盖三态：`composited`（已叠画）/ `none`（场景无 UI）/ `partial(...)`（存在 worldCamera 不被离屏趟覆盖的 SSC Canvas——此时**不叠画** Overlay，避免"前景在背景缺"的误导性合成，原因列在披露里）；前焦与 Play（后台运行）场景永远走原生路径，UI 完整
 > - `grid`/`at_x`/`at_y` 是给视觉 agent 的 grounding 辅助：先用 `grid` 建立坐标系，预测目标坐标后用 `at_x`/`at_y` 画十字验证，再交给 `click_ui` 按坐标点击
 
 #### 返回
