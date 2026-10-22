@@ -26,6 +26,7 @@ NovaUnityUse 让你的 AI Agent 真正动手操控 Unity——用两套为此专
 | **时序脚本（USL）**  | 支持使用自研脚本 **Unity Sequence Language (USL)** 来编排按键/点击/拖拽/长按及其组合等帧级时序操作与编辑器动作                                                                                        |
 | **批量高效**         | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可调试、可参数化、可复用、可插件化（Addon）                                                                                                    |
 | **双平台支持**        | 一套工具同时覆盖 Unity Editor，以及打包后的 Runtime Player（实验特性）；Player 挂载 `UnityUseRuntimeServer` 组件即可 Live Debug 与局域网远程驱动（实验特性）                                     |
+| **跨操作系统**        | Windows 深度验证；macOS 实测可用；Linux 下 CLI 已有离网虚拟机调试 Player 的实际使用，完整工具面未系统验证（实验性）                                     |
 | **跨域重载持续工作**     | 无状态短连接无惧域重载黑障——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预）                                                                  |
 | **零外部依赖**        | 无需安装 uv、pip、npm 或其他包管理器，开箱即用                                                                                                                           |
 | **多种接入方式**       | Agent Skill、CLI、MCP、DeepSeek 插件（DSH）——任选其一。适用于各种 Harness 产品，避免被供应商锁定                                                                                   |
@@ -112,7 +113,7 @@ MCP 版自带 `workflow` / `script_ref` / `usl_ref` 三个自助文档工具，A
 
 **CLI**——适合脚本/CI 驱动：`unity_use_cli_skill/bin/UnityUse.exe`。命令与 MCP 工具同名同参，见[核心工具](#核心工具)。
 
-**DeepSeek 插件（DSH）**——DeepSeek Harness 用户的原生接入：把发布包中的 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 DeepSeek Harness，同一套核心工具以宿主原生工具面暴露（无需 schema 发现），另含全套脚本调试工具。
+**DeepSeek 插件（DSH）**——DeepSeek Harness 用户的原生接入：把发布包中的 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 DeepSeek Harness，同一套核心工具以宿主原生工具面暴露（无需 schema 发现），与 Harness 同进程、结构化错误与提示原生透传。
 
 > **验收**：Unity 菜单 **Tools > NovaUnityUse > Control Panel** 确认服务显示运行中，然后给 AI 一句指令："看看打开的 Unity 场景里有哪些物体"。
 
@@ -142,7 +143,7 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 
 | 工具                                                                             | 可用性            | Runtime | 说明                                                   |
 | ------------------------------------------------------------------------------ | -------------- | :-----: | ---------------------------------------------------- |
-| `scan` / `pair`                                                                | ✓（DSH 由宿主管理连接） |    ✓    | 扫描并配对 Unity 实例（本地管道 + UDP 信标，自动识别 NamedPipe / TCP）   |
+| `scan` / `pair`                                                                | ✓（DSH 由宿主管理连接） |    ✓    | 扫描并配对 Unity 实例（本地管道恒扫；局域网需两端显式开启 UDP 发现，或 host:port 直连）   |
 | `list_hierarchy`                                                               | ✓              |    ✓    | 列举场景层级                                               |
 | `get_object`                                                                   | ✓              |    ✓    | 获取 GameObject 详细属性                                   |
 | `find_objects`                                                                 | ✓              |    ✓    | 搜索场景物体（名称/组件类型）                                      |
@@ -239,6 +240,7 @@ return newGo;
 - **IDE 插件**（VSCode 调试适配器 + JetBrains 语法包）：单步调试的下游，受众为手写 `.ucmd` 的场景
 - **触发规则引擎**（Editor 侧 `TriggerRuleManager`）：UCMD builtin 入口已移除（2026-10-21，编排职能不属于脚本语言）；引擎保留为未来 USL 时间线编排的底座，未定型前无对外入口
 - **USL injected 后端**（`--backend=injected`）：需要 Input System 包与输入模块跟踪状态，环境敏感——dispatch 后端与 USL 语言本体是稳定面
+- **Linux 支持**：发布管线可出 linux-x64 包；CLI 有作者在离网 Linux 虚拟机调试 Player 的实际使用，编辑器驱动与 MCP 等完整面未系统验证
 
 ## 开发
 
