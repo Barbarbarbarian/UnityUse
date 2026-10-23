@@ -75,6 +75,46 @@ namespace UnityUse.Test {
             Assert.AreEqual(3, result);
         }
 
+        [Test]
+        public void Executor_NamespaceRootedChain_InstanceMemberNotShadowedByTypeName()
+        {
+            // 2026-10-23 修复：命名空间根链的中段与全局类型短名撞名（Length ↔
+            // UnityEngine.UIElements.Length）时不得遮蔽前段产出值的实例成员（string.Length）。
+            // 此前右侧收缩扫描把裸 "Length" 经唯一后缀兜底解析成类型，整条链坍缩为
+            // TypeReference，ToString() 报 "Method not found on type ...Length: static ToString()"
+            var chained = _testHelper.ExecuteScript(
+                "return UnityEngine.SystemInfo.deviceUniqueIdentifier.Length.ToString();");
+            var split = _testHelper.ExecuteScript(
+                "var id = UnityEngine.SystemInfo.deviceUniqueIdentifier;\nreturn id.Length.ToString();");
+            Assert.IsInstanceOf<string>(chained);
+            Assert.AreEqual(split, chained);
+            Assert.IsTrue(int.Parse((string)chained) > 0);
+        }
+
+        [Test]
+        public void Executor_NamespaceRootedChain_MultiHopValueMode()
+        {
+            // 更深的值空间链（string→int→string→int）：成员段之后全部按值模式逐段求值
+            var chained = _testHelper.ExecuteScript(
+                "return UnityEngine.SystemInfo.deviceUniqueIdentifier.Length.ToString().Length.ToString();");
+            var split = _testHelper.ExecuteScript(
+                "var id = UnityEngine.SystemInfo.deviceUniqueIdentifier;\nvar n = id.Length.ToString();\nreturn n.Length.ToString();");
+            Assert.AreEqual(split, chained);
+        }
+
+        [Test]
+        public void Executor_NamespaceRootedChain_SingleMemberRemainder_Unchanged()
+        {
+            // 修复必须保持的单段成员余量行为：类型+单成员（静态属性直读 / StaticMemberReference
+            // 供方法调用）与命名空间根链（UnityEngine.SceneManagement.SceneManager.GetActiveScene）
+            var timeScale = _testHelper.ExecuteScript("return UnityEngine.Time.timeScale;");
+            Assert.IsInstanceOf<float>(timeScale);
+
+            var sceneName = _testHelper.ExecuteScript(
+                "return UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;");
+            Assert.IsInstanceOf<string>(sceneName);
+        }
+
         #endregion
 
         #region New Array With Size Expression Tests

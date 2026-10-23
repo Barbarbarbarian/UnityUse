@@ -734,6 +734,26 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **executor (correctness, non-security)**: dotted-chain member resolution no
+  longer lets a type-name collision shadow an instance member. Found during
+  round-6 red-team work (2026-10-23): `UnityEngine.SystemInfo.deviceUnique
+  Identifier.Length.ToString()` failed with "Method not found on type
+  UnityEngine.UIElements.Length: static ToString()" while the var-split form
+  worked — QualifiedTypeResolver's rightward-shrinking scan never tried
+  `UnityEngine.SystemInfo` as a prefix with a multi-segment remainder, so it
+  kept walking right until the bare segment `Length` resolved as a type via
+  the unique-short-name fallback (UnityEngine.UIElements.Length) and the whole
+  chain collapsed into a TypeReference. Fix: left-to-right consumption — once
+  a root-anchored prefix resolves as a type and a following segment is a real
+  member of it with MORE segments after it, the chain has left type-name
+  space and evaluation defers to the executor's per-segment instance-member
+  path (identical to the var-split form). Single-member remainders, namespace
+  -rooted chains, and whole-chain type references keep their exact previous
+  behavior (the old scan remains as the fallback for chains whose root never
+  resolves as a type). Paired regression tests: chained vs var-split forms
+  assert equal results (deviceUniqueIdentifier.Length one- and two-hop),
+  plus preserved-shape tests (Time.timeScale, SceneManager.GetActiveScene(),
+  enum value .ToString())
 - **security (P0)**: delegate values can no longer smuggle arbitrary method
   invocation past the sandbox. Live probing (2026-10-23) found two working
   escape chains — `Type.GetType("System.Diagnostics.Process, System")

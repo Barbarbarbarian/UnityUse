@@ -35,8 +35,49 @@ namespace UnityUse.ScriptExecutor
                 return (null, null);
             }
 
-            // 尝试从最长路径开始匹配（包括最后一个成员）
-            // 然后逐步缩短，直到找到类型
+            // 左向消费（2026-10-23 修复）：从根开始逐段尝试"命名空间/类型名延伸"。
+            // 一旦某段无法延伸、但它是当前已解析类型的成员、且其后还有更多段——链已经
+            // 离开类型名空间进入值空间（如 UnityEngine.SystemInfo.deviceUniqueIdentifier.Length
+            // 的 Length 段），立即让位给求值器的逐段实例成员求值。此前这里的右侧收缩扫描
+            // 会把裸短名段（Length）经唯一后缀兜底解析成类型（UnityEngine.UIElements.Length），
+            // 遮蔽了前段产出值的实例成员（string.Length）——类型撞名不得压过存在的成员。
+            var prefix = firstName;
+            Type consumed = ReflectionHelper.ResolveType(prefix, usings); // 根本身是类型（如 Vector3.zero）
+            bool fullyConsumed = consumed != null;
+            for (int k = 1; k < parts.Count; k++)
+            {
+                var candidate = prefix + "." + parts[k];
+                var extended = ReflectionHelper.ResolveType(candidate, usings);
+                if (extended != null)
+                {
+                    consumed = extended;
+                    prefix = candidate;
+                    continue;
+                }
+
+                // 无法延伸为类型：根/前缀从未成为类型 → 交老扫描兜底（命名空间根链
+                // 如 UnityEngine.SceneManagement.SceneManager.GetActiveScene 由它处理）
+                if (consumed == null) break;
+                fullyConsumed = false;
+
+                // 单段成员余量：既有行为——静态属性/字段/枚举成员直读，或产出
+                // StaticMemberReference 供方法调用（SceneManager.GetActiveScene 形态）
+                if (k == parts.Count - 1)
+                    return (consumed, parts[k]);
+
+                // 成员段后还有段：值空间延续，求值器接手（本修复的核心分叉）
+                if (HasStaticMember(consumed, parts[k]))
+                    return (null, null);
+
+                break; // 未知段（既非类型延伸也非成员）：保守回退老扫描，保持既有宽限行为
+            }
+
+            // 整条链都是类型名（含从可解析根的完整延伸）
+            if (fullyConsumed)
+                return (consumed, null);
+
+            // 兜底扫描（2026-10-23 起：仅在左向消费未定案时到达）：从最长路径开始匹配
+            // （包括最后一个成员），然后逐步缩短，直到找到类型
             for (int i = 0; i < parts.Count; i++)
             {
                 var typeNameParts = parts.Skip(i).ToList();
@@ -63,6 +104,27 @@ namespace UnityUse.ScriptExecutor
             }
 
             return (null, null);
+        }
+
+        /// <summary>
+        /// 名称级静态成员探测（属性/字段/方法/枚举常量皆可）：左向消费在此只判
+        /// "该段是否类型的能力面成员"，真正取值/绑定留给求值器。异常按"存在"处理——
+        /// AmbiguousMatch 意味着确有同名成员，让位求值器是安全方向。
+        /// </summary>
+        private static bool HasStaticMember(Type type, string name)
+        {
+            try
+            {
+                return type.GetMember(name,
+                    System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.NonPublic |
+                    System.Reflection.BindingFlags.Static |
+                    System.Reflection.BindingFlags.FlattenHierarchy).Length > 0;
+            }
+            catch (System.Reflection.AmbiguousMatchException)
+            {
+                return true;
+            }
         }
 
         /// <summary>
