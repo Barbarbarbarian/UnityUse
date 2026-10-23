@@ -1800,6 +1800,18 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 
 ### Fixed
 
+- capture_screenshot crashed the whole Unity process under batchmode -nographics
+  (headless suite + CI): the 2026-10-22 background game-view fallback
+  (TryManualOffscreenCapture) assumed RenderTexture.GetTemporary would fail without a
+  graphics device — it does not, and the code ran on to Camera.Render(), which is a
+  NATIVE crash (CameraScripting::Render; a C# catch cannot intercept it — the headless
+  suite died mid-run with an empty results file). Both render paths now check
+  SystemInfo.graphicsDeviceType up front: the game-view fallback returns its failure
+  reason ("no graphics device — use -WithGraphics or a GUI editor"), the scene-view
+  DoCapture throws a managed InvalidOperationException that the existing caller turns
+  into result.error. Verified headless 1231/0/10 (the crashing test now exercises its
+  "reports reason" branch); with graphics (interactive runner / -WithGraphics) behavior
+  is unchanged
 - Windows firewall prompt on UnityUse startup (client-side UDP discovery, protocol v2):
   the CLI/MCP discovery bound UDP 19876 to RECEIVE beacons — unsolicited inbound packets
   (any beacon on the LAN, or a same-machine Player's loopback broadcast) triggered the

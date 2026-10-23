@@ -416,6 +416,16 @@ namespace UnityUse.Editor.Commands
             var height = Mathf.Max(Screen.height, 1);
             uiDisclosure = "none";
 
+            // -nographics 守卫（2026-10-24 无头实测）：该模式下 RenderTexture.GetTemporary
+            // 并不抛错（2ea8c84 引入时的假设），代码会一路走到 Camera.Render()——在无图形
+            // 设备的批处理里这是原生崩溃（CameraScripting::Render，C# 层 catch 不住，
+            // 整个 Unity 进程死掉）。必须在触碰渲染管线前显式返回失败原因。
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                return "off-screen capture unavailable: no graphics device (batchmode -nographics) — " +
+                       "run the headless suite with -WithGraphics, or capture from a GUI editor";
+            }
+
             var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
             var prevActive = RenderTexture.active;
             GameObject? uiCamGo = null;
@@ -796,6 +806,16 @@ namespace UnityUse.Editor.Commands
         /// </summary>
         private static void DoCapture(Camera camera, string filePath)
         {
+            // -nographics 守卫（2026-10-24）：无图形设备时 Camera.Render() 是原生崩溃
+            // （C# 的 catch(Exception) 挡不住，进程直接死）。抛托管异常，由场景捕获的
+            // 调用方转成 result.error 报告给 agent。
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                throw new InvalidOperationException(
+                    "capture unavailable: no graphics device (batchmode -nographics) — " +
+                    "run headless with -WithGraphics, or capture from a GUI editor");
+            }
+
             var width = Mathf.Max(camera.pixelWidth, 1);
             var height = Mathf.Max(camera.pixelHeight, 1);
 
