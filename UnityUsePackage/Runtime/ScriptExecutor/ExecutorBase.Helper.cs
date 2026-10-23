@@ -21,6 +21,14 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         protected void AssignValue(Expression target, object value)
         {
+            // 委托封禁（2026-10）：对象成员/索引器写拒绝真委托值——事件订阅等会把未检查
+            // 代码延迟到沙盒外执行。脚本变量赋值（ScriptLambda 令牌/惰性值留在脚本侧）不受限
+            if (value is Delegate && !(target is IdentifierExpression))
+                throw new ScriptRuntimeException(target.Line, target.Column,
+                    RuntimeTypeGuard.DelegateValueBlockedMessage("Storing into an object member",
+                        "Event subscriptions would defer unchecked code past the sandbox. Keep the value in a " +
+                        "script variable if you only need to inspect it (f.Method)."));
+
             switch (target)
             {
                 case IdentifierExpression ident:
@@ -28,14 +36,14 @@ namespace UnityUse.ScriptExecutor
                     if (_context.ContainsVariable(ident.Name))
                     {
                         // 显式类型声明：检查类型兼容性。
-                        // lambda 例外（2026-10 存储支持）：委托类型的已声明变量接收脚本
-                        // lambda 时转换后落槽（与声明位同款，ToDelegate 守白名单）
+                        // lambda 例外（2026-10 存储支持→惰性令牌）：委托类型的已声明变量接收
+                        // 脚本 lambda 时只校验形状（ToDelegate 守白名单），令牌原样落槽——
+                        // 真委托只在实参漏斗现造现用（2026-10 委托封禁：真委托值是惰性数据）
                         var declaredType = _context.GetVariableDeclaredType(ident.Name);
                         if (declaredType != null && value is ScriptLambda assignLambda &&
                             typeof(Delegate).IsAssignableFrom(declaredType))
-                            value = assignLambda.ToDelegate(declaredType);
-
-                        if (declaredType != null && !IsTypeCompatible(value, declaredType))
+                            assignLambda.ToDelegate(declaredType); // 校验后弃置结果
+                        else if (declaredType != null && !IsTypeCompatible(value, declaredType))
                         {
                             var valueType = value?.GetType().Name ?? "null";
                             throw new ScriptRuntimeException(ident.Line, ident.Column,

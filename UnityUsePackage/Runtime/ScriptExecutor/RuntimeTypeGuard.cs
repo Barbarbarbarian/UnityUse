@@ -88,6 +88,9 @@ namespace UnityUse.ScriptExecutor
         {
             "System.Net",                              // 网络整族
             "System.Reflection.Emit",                  // 动态代码生成整族
+            "System.Linq.Expressions",                 // 表达式树：Expression.Lambda(...).Compile() 是
+                                                       // 伪造真委托（包装任意 MethodInfo）的铸造路径——
+                                                       // 脚本的 lambda 是解释执行的，永不需要表达式树
             "System.Runtime.InteropServices",          // 非托管面:Marshal/GCHandle/Unsafe
             "UnityEngine.Networking",                  // Unity 网络栈:UnityWebRequest 出网+数据外带(2026-10 P0)
             "UnityEngine.Experimental.Networking",     // 旧版 Networking(同上)
@@ -366,6 +369,16 @@ namespace UnityUse.ScriptExecutor
 
             return BlockedMembers.TryGetValue((fullName, member), out hint);
         }
+
+        /// <summary>
+        /// 真委托值的能力面拒绝文案（2026-10 委托封禁）：直呼/传参/成员写三个漏斗共用骨架。
+        /// 沙盒只执行脚本自己写的代码（ScriptLambda）——从 .NET 拿到的委托（反射造的、事件
+        /// 读出的、API 返回的）背后是未经检查的任意方法，一律视为惰性数据。
+        /// </summary>
+        internal static string DelegateValueBlockedMessage(string operation, string alternative) =>
+            $"{operation} a .NET delegate value is not allowed in UCMD. Delegates obtained from .NET " +
+            "(reflection, events, API returns) may wrap arbitrary unchecked code, so the sandbox treats them " +
+            "as inert data and only executes lambdas authored in the script (x => ...). " + alternative;
 
         /// <summary>类型级/命名空间级拒绝的统一变通指引:文件读走沙箱白名单,
         /// host 级动作改用 agent 自己的工具或请用户手工执行。</summary>

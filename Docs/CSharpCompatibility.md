@@ -749,6 +749,6 @@ UCMD 支持表达式体 lambda：`x => x > 3`、`(a, b) => a - b`、`() => 42`�
 
 **异常冒泡**：lambda 体内异常带体内行列号上抛，可被脚本的 try-catch 按类型捕获（见 §15）；被捕获时同样产生 `EXCEPTION_CAUGHT` hint。
 
-**委托值直呼与类型化存储**：`var f = x => x * 2; f(21);` 成立（变量持有 lambda 令牌时直接调用，参数/返回全动态；实参里的 lambda 也会按需转换，`f(g)` 可组合）。类型化存储同样可用：`System.Func<string,bool> isB = s => s.StartsWith("B");` 在声明/赋值位即转真委托（显式 cast 形态 `(System.Func<string,bool>)(s => ...)` 同效，lambda 需自带括号）；存进类型化集合后按下标调用也成立——`var cap = new List<System.Func<int,int>>() { x => x + 1 }; cap[0](3)`。数组/序列的 `Cast<T>()`/`OfType<T>()` 需要显式类型实参（`arr.Cast<GameObject>()`）——泛型参数只活在返回类型里，无可推断。
+**委托值直呼与类型化存储**：`var f = x => x * 2; f(21);` 成立（变量持有 lambda 令牌时直接调用，参数/返回全动态；实参里的 lambda 也会按需转换，`f(g)` 可组合）。类型化存储是**惰性令牌**：`System.Func<string,bool> isB = s => s.StartsWith("B");` 在声明/赋值/cast 位只校验委托形状（白名单外类型清晰报错），变量里存的是令牌——`isB("x")` 照常直呼，传参时在实参漏斗现造真委托（显式 cast 形态 `(System.Func<string,bool>)(s => ...)` 同效，lambda 需自带括号）。**真委托值一律惰性（2026-10 委托封禁）**：从 .NET 拿到的委托（反射 `CreateDelegate` 造的、事件读出的、API 返回的，含类型化集合 `new List<Func<int,int>>{...}` 的元素）不可直呼、不可传参、不可写入对象成员——收委托的 API（`Select`/`Sort(comparison)`/`AddListener`…）会在沙盒外调用它，等价于任意方法调用走私；`MethodInfo.CreateDelegate` 已入反射黑名单、`System.Linq.Expressions` 命名空间封禁（铸造源头即拦）。数组/序列的 `Cast<T>()`/`OfType<T>()` 需要显式类型实参（`arr.Cast<GameObject>()`）——泛型参数只活在返回类型里，无可推断。
 
 **不支持**（定向 `LAMBDA_SYNTAX` hint 指路）：语句体 `x => { ... }`（多语句逻辑请用 foreach/for 或顶层函数）；类型化参数；事件订阅模式。

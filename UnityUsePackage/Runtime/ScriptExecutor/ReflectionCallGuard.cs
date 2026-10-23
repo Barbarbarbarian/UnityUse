@@ -25,6 +25,10 @@ namespace UnityUse.ScriptExecutor
             "SetValue",      // FieldInfo/PropertyInfo 写
             "Invoke",        // MethodInfo/ConstructorInfo 任意方法调用
             "InvokeMember",  // Type.InvokeMember（读写字段+调方法三合一）
+            // MethodInfo→委托：把"只读元数据"变成"调用能力"——2026-10-23 实弹逃脱链的
+            // 铸造点（CreateDelegate 后经直呼/传参走私调起任意方法）。真委托封禁后铸造
+            // 产物虽已是惰性数据，但铸造本身无正当用途，源头即拦、报错更局部
+            "CreateDelegate",
             // Assembly 装载面：静态层拦文本 `Assembly.Load`，这里拦绕行形态
             // （typeof(X).Assembly.Load(...)——Type.Assembly 属性取到的实例走运行时守卫）
             "Load", "LoadFrom", "LoadFile", "LoadModule", "UnsafeLoadFrom", "CreateInstance", "GetObject",

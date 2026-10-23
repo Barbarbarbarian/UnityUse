@@ -732,6 +732,33 @@ it became a derived field), not official release dates.
   first code line) or DSH-layer param naming. Reopen if it recurs with a
   repro
 
+### Fixed
+
+- **security (P0)**: delegate values can no longer smuggle arbitrary method
+  invocation past the sandbox. Live probing (2026-10-23) found two working
+  escape chains — `Type.GetType("System.Diagnostics.Process, System")
+  .GetMethod("Start", ...).CreateDelegate(...)` followed by either the
+  lambda-batch delegate direct-call syntax `f("calc.exe")` or smuggling the
+  forged delegate as an argument (`list.Select(f)` — no direct call needed;
+  this half predates the lambda batch). Root fix is categorical, per the
+  existing reflection stance ("read-side allowed, invocation denied"):
+  **real .NET delegate values are inert** — rejected at direct invocation,
+  at argument assembly (methods AND constructors), and at object-member
+  writes; only script-authored lambdas (ScriptLambda) convert at the
+  whitelist funnel and execute. Forge sources closed at the root:
+  `MethodInfo.CreateDelegate` added to the reflection blocked-member list,
+  `System.Linq.Expressions` added to blocked namespaces (Expression.Compile).
+  Side effects of the policy: typed lambda storage (`Func<string,bool> f =
+  s => ...`) now holds the lazy token (validate-at-declare, convert at the
+  argument funnel — `f("x")` and `list.Find(f)` keep working); elements of
+  typed delegate collections (`new List<Func<int,int>>{...}`) are real
+  delegates and therefore **no longer directly invocable** (`cap[0](3)`
+  now rejects — this is a deliberate breaking edge of the security fix).
+  Regression tests cover both live escape chains (forge+direct-call,
+  forge+argument-smuggle), the forge-source block, member-write rejection,
+  and the preserved positive paths (token direct call, typed variable as
+  LINQ argument, untyped `List<object>` tokens)
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a

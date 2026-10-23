@@ -6,6 +6,12 @@ using UnityUse.ScriptExecutor.Antlr;
 
 namespace UnityUse.Test
 {
+	/// <summary>委托封禁回归靶：带公开委托字段的纯 C# 对象（member-write 闸口的靶子）。</summary>
+	public class ForgeSink
+	{
+		public System.Func<string, object> Sink;
+	}
+
 	/// <summary>
 	/// lambda（2026-10 表达式体最小版）：
 	/// - 语法：x => expr / (a, b) => expr / () => expr，无类型参数（动态绑定）
@@ -15,6 +21,8 @@ namespace UnityUse.Test
 	///   RemoveAll/Sort(Comparison) 经 ConvertValue 漏斗转真委托
 	/// - 边界：委托形状白名单、生命周期闩锁（脚本结束后晚调用报干净错误）、
 	///   泛型 object 回填（OrderBy 的 TKey / Select 的 TResult）
+	/// - 委托封禁（2026-10）：真委托值一律惰性——不可直呼/传参/写入对象成员；
+	///   类型化变量持有惰性令牌（声明/赋值/cast 只校验形状），实参漏斗现造真委托
 	/// </summary>
 	[TestFixture]
 	public class ExecutorLambdaTests
@@ -232,9 +240,11 @@ return evens.Count() + marker;");
 		#region 类型化存储与委托集合（2026-10 存储支持批次）
 
 		[Test]
-		public void TypedDeclaration_StoresConvertedDelegate()
+		public void TypedDeclaration_InvocableLazyToken()
 		{
-			// System.Func<string,bool> f = s => ... —— 声明位即转真委托，后续直呼可用
+			// System.Func<string,bool> f = s => ... —— 声明位只校验形状（ToDelegate 守
+			// 白名单），令牌原样落槽；f("x") 走 ScriptLambda 直呼照常可用（真委托只在
+			// 实参漏斗现造——2026-10 委托封禁）
 			var result = _testHelper.ExecuteScript(@"
 System.Func<string, bool> isB = s => s.StartsWith(""B"");
 return isB(""Beta"") && !isB(""alpha"");");
@@ -242,9 +252,9 @@ return isB(""Beta"") && !isB(""alpha"");");
 		}
 
 		[Test]
-		public void TypedAssignment_AndCastForm_StoreDelegate()
+		public void TypedAssignment_AndCastForm_InvocableLazyToken()
 		{
-			// 赋值位转换 + 显式 cast 形态（声明/赋值报错文案建议的修法必须真的可用）
+			// 赋值位与显式 cast 形态同款：只校验形状、令牌返回（cast 结果仍可直呼）
 			var result = _testHelper.ExecuteScript(@"
 System.Func<int, int> f = x => x + 1;
 f = x => x * 2;
@@ -254,14 +264,25 @@ return f(21) + g(1);");
 		}
 
 		[Test]
-		public void DelegateCollection_IndexedInvocation()
+		public void TypedLambdaVariable_PassedAsArgument_StillWorks()
 		{
-			// cap[0](3)：DirectCallOp 对非标识符目标给空方法名——委托目标直呼分支接手；
-			// List<Func<int,int>> 初始化器的 Add 经 ConvertValue 把 lambda 转成真委托
+			// 惰性令牌：类型化变量持有的是 ScriptLambda 令牌（非真委托），传参不受
+			// 封禁影响——实参漏斗照常白名单转换
 			var result = _testHelper.ExecuteScript(@"
-var cap = new List<System.Func<int, int>>() { x => x + 1, x => x * 10 };
-return cap[0](3) + cap[1](3);");
-			Assert.AreEqual(34, result);
+using System.Linq;
+System.Func<int, int> f = x => x + 1;
+return new List<int>() { 1, 2 }.Select(f).ToList()[1];");
+			Assert.AreEqual(3, result);
+		}
+
+		[Test]
+		public void UntypedCollection_LambdaTokensRemainInvocable()
+		{
+			// List<object> 的 Add 收令牌本身（不经委托转换）——封禁不过度，令牌直呼照常
+			var result = _testHelper.ExecuteScript(@"
+var l = new List<object>() { x => x + 1 };
+return l[0](41);");
+			Assert.AreEqual(42, result);
 		}
 
 		[Test]
@@ -332,6 +353,59 @@ var ctx = new System.Threading.SynchronizationContext();
 ctx.Post(x => print(x), null);
 return 1;"));
 			StringAssert.Contains("Func/Action/Predicate/Comparison", ex!.Message);
+		}
+
+		#endregion
+
+		#region 沙盒回归：真委托封禁（2026-10 委托封禁批次；实弹逃脱链 B1/SIBLING）
+
+		[Test]
+		public void Reflection_CreateDelegate_BlockedAtForgeSource()
+		{
+			// 2026-10-23 实弹逃脱链的铸造点：MethodInfo.CreateDelegate 把只读元数据变成
+			// 调用能力——反射黑名单源头即拦
+			var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(@"
+var t = System.Type.GetType(""System.Diagnostics.Process, System"");
+var m = t.GetMethod(""Start"", new System.Type[] { typeof(string) });
+return m.CreateDelegate(typeof(System.Func<string, object>));"));
+			StringAssert.Contains("CreateDelegate", ex!.Message);
+			StringAssert.Contains("reflection", ex!.Message);
+		}
+
+		[Test]
+		public void DelegateCollection_ElementsAreInert_IndexedDirectCallRejected()
+		{
+			// List<Func<..>> 初始化器的 Add 经实参漏斗把 lambda 转成真委托存进集合——
+			// 索引读出的真委托不可直呼（2026-10 委托封禁：真委托值一律惰性）
+			var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(@"
+var cap = new List<System.Func<int, int>>() { x => x + 1, x => x * 10 };
+return cap[0](3);"));
+			StringAssert.Contains("Invoking a .NET delegate value", ex!.Message);
+		}
+
+		[Test]
+		public void RealDelegate_SmuggledAsLinqArgument_Rejected()
+		{
+			// SIBLING 逃脱链（2026-10-23 实弹确认）：真委托经收委托的 API（Select/Sort/
+			// AddListener…）走私执行——实参装配位（EvaluateMethodCall）直接拒绝真委托
+			var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(@"
+using System.Linq;
+var cap = new List<System.Func<string, object>>() { x => x };
+return new List<string>() { ""a"" }.Select(cap[0]).ToList().Count;"));
+			StringAssert.Contains("Passing as an argument", ex!.Message);
+			StringAssert.Contains("not allowed in UCMD", ex!.Message);
+		}
+
+		[Test]
+		public void RealDelegate_MemberWrite_Rejected()
+		{
+			// 事件订阅的底座：真委托写入对象成员（含委托字段）一律拒绝
+			var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(@"
+var sink = new ForgeSink();
+var cap = new List<System.Func<string, object>>() { x => x };
+sink.Sink = cap[0];
+return 1;"));
+			StringAssert.Contains("Storing into an object member", ex!.Message);
 		}
 
 		#endregion

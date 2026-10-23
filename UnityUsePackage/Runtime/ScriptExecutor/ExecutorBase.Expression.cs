@@ -273,11 +273,14 @@ namespace UnityUse.ScriptExecutor
                     $"Cannot cast null to value type '{castExpr.TypeName}'");
             }
 
-            // lambda → 委托类型的 cast（2026-10 存储支持）：声明/赋值报错文案建议的显式
-            // cast 形态必须真的可用——(System.Func<string,bool>)(s => ...) 在此转换；
-            // 白名单外类型仍由 ToDelegate 清晰报错（与隐式路径一致）
+            // lambda → 委托类型的 cast（2026-10 存储支持→惰性令牌）：只校验形状（白名单外
+            // 类型由 ToDelegate 清晰报错，与隐式路径一致），令牌原样返回——cast 结果仍可
+            // 直呼与传参；真委托只在实参漏斗现造（2026-10 委托封禁：真委托值是惰性数据）
             if (value is ScriptLambda castLambda && typeof(Delegate).IsAssignableFrom(targetType))
-                return castLambda.ToDelegate(targetType);
+            {
+                castLambda.ToDelegate(targetType); // 校验后弃置结果
+                return castLambda;
+            }
 
             var sourceType = value.GetType();
 
@@ -1457,30 +1460,6 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
-        /// <summary>
-        /// 真委托直呼的公共路径（2026-10 lambda 存储支持）：实参经 ConvertValue 装配
-        /// （脚本 lambda 实参在此再转真委托，f(g) 可组合）；DynamicInvoke 的反射包装解包后
-        /// 原样抛——保留真实异常类型，脚本的 try-catch 按类型匹配与顶层 SRE 归位都不受影响。
-        /// </summary>
-        private object InvokeDelegateValue(Delegate dlg, object[] args)
-        {
-            var dlgParams = dlg.Method.GetParameters();
-            var dlgArgs = new object[args.Length];
-            for (int i = 0; i < args.Length; i++)
-                dlgArgs[i] = i < dlgParams.Length
-                    ? ReflectionHelper.ConvertValue(args[i], dlgParams[i].ParameterType)
-                    : args[i];
-            try
-            {
-                return dlg.DynamicInvoke(dlgArgs)!;
-            }
-            catch (System.Reflection.TargetInvocationException tie) when (tie.InnerException != null)
-            {
-                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(tie.InnerException).Throw();
-                throw;
-            }
-        }
-
         private object EvaluateMethodCall(MethodCallExpression methodCall)
         {
             object[] args = new object[methodCall.Arguments.Count];
@@ -1491,6 +1470,16 @@ namespace UnityUse.ScriptExecutor
                 // 提取简单变量名（用于 dump 等调试函数显示）
                 if (methodCall.Arguments[i] is IdentifierExpression ident)
                     argNames[i] = ident.Name;
+
+                // 委托封禁（2026-10）：真委托值不得作为实参——收委托的 API（Select/Sort/
+                // AddListener/Parallel.Invoke…）会在沙盒外调用它，等价于任意方法调用走私。
+                // ScriptLambda 令牌不受限（实参漏斗照常白名单转真委托，那边调的是脚本自己
+                // 写的代码）。此处是唯一权威闸口：静态/实例/扩展/Unity 分发全部由此供参
+                if (args[i] is Delegate)
+                    throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
+                        RuntimeTypeGuard.DelegateValueBlockedMessage("Passing as an argument",
+                            "Write the predicate/selector inline as a script lambda, or store one in a variable " +
+                            "(typed Func/Action/Predicate/Comparison) and pass that."));
             }
 
             // AST 无目标 → 全局函数路径（print/log/Destroy/Instantiate 等）
@@ -1509,18 +1498,21 @@ namespace UnityUse.ScriptExecutor
                     return globalResult;
                 }
 
-                // 委托值直呼（2026-10 lambda 批次）：f(21) —— 变量 f 持有 lambda（或任意委托）时
-                // 可直接调用。必须在 UnityEngine.Object 静态兜底之前：后者对未知方法名直接抛
-                // "Method not found on type UnityEngine.Object"，排前面会永远轮不到这里。
-                // 两种形态：ScriptLambda 令牌（动态直呼，实参原样进 body）；已转换的真委托
-                // （实参经 ConvertValue 装配——脚本 lambda 实参在此再转真委托，f(g) 可组合）
+                // 委托值直呼（2026-10 lambda 批次→委托封禁收紧）：f(21) 仅对 ScriptLambda
+                // 令牌成立（动态直呼，实参原样进 body）；真委托值一律拒绝——它可能包装
+                // 反射/事件读出的任意未检查方法（2026-10-23 实弹逃脱链 B1）。必须在
+                // UnityEngine.Object 静态兜底之前：后者对未知方法名直接抛
+                // "Method not found on type UnityEngine.Object"，排前面会永远轮不到这里
                 if (_context.TryGetVariable(methodCall.MethodName, out var varValue))
                 {
                     if (varValue is ScriptLambda scriptLambda)
                         return scriptLambda.InvokeDynamic(args);
 
-                    if (varValue is Delegate dlg)
-                        return InvokeDelegateValue(dlg, args);
+                    if (varValue is Delegate)
+                        throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
+                            RuntimeTypeGuard.DelegateValueBlockedMessage("Invoking",
+                                "Call the underlying method by name instead, or implement the behavior as a " +
+                                "script lambda (x => ...)."));
                 }
 
                 // 回退到 UnityEngine.Object 的静态方法（FindObjectOfType、Instantiate、Destroy 等）
@@ -1559,15 +1551,18 @@ namespace UnityUse.ScriptExecutor
                     methodCall.TypeArgument, _context.Usings);
             }
 
-            // 委托目标直呼（2026-10 lambda 存储支持）：cap[0](3) / (f)(21)——DirectCallOp
-            // 对非标识符目标给出空方法名，下面的实例分发无法路由。仅空方法名（真正的
-            // memberCall 有具体方法名，照常走实例/组件分发）
+            // 委托目标直呼（2026-10 lambda 存储支持→委托封禁收紧）：cap[0](3) / (f)(21)——
+            // DirectCallOp 对非标识符目标给出空方法名。仅 ScriptLambda 令牌可直呼；真委托
+            // （含从委托集合里索引读出的）一律拒绝（与变量持有形态同一封禁）
             if (string.IsNullOrEmpty(methodCall.MethodName))
             {
                 if (target is ScriptLambda targetLambda)
                     return targetLambda.InvokeDynamic(args);
-                if (target is Delegate targetDelegate)
-                    return InvokeDelegateValue(targetDelegate, args);
+                if (target is Delegate)
+                    throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
+                        RuntimeTypeGuard.DelegateValueBlockedMessage("Invoking",
+                            "Call the underlying method by name instead, or implement the behavior as a " +
+                            "script lambda (x => ...)."));
             }
 
             // 反射调用守卫（2026-09 能力分面）：读侧（Get*/GetValue/元数据）已放行，
@@ -1614,6 +1609,14 @@ namespace UnityUse.ScriptExecutor
             for (int i = 0; i < newObj.Arguments.Count; i++)
             {
                 args[i] = EvaluateExpression(newObj.Arguments[i]);
+
+                // 委托封禁（2026-10）：构造实参与方法实参同一闸口（见 EvaluateMethodCall
+                // 的同名检查）——收委托的构造器同样会把未检查代码带出沙盒执行
+                if (args[i] is Delegate)
+                    throw new ScriptRuntimeException(newObj.Line, newObj.Column,
+                        RuntimeTypeGuard.DelegateValueBlockedMessage("Passing as a constructor argument",
+                            "Write the predicate/selector inline as a script lambda, or store one in a variable " +
+                            "(typed Func/Action/Predicate/Comparison) and pass that."));
             }
 
             var typeName = newObj.TypeName;

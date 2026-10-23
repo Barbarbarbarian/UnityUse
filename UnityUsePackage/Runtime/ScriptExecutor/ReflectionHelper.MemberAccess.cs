@@ -176,6 +176,14 @@ namespace UnityUse.ScriptExecutor
             // 挂点 5:被拦类型实例的属性写(2026-10 P0-2)
             RuntimeTypeGuard.ThrowIfMemberWriteBlocked(target.GetType(), propertyName);
 
+            // 委托封禁（2026-10）：真委托值写入对象成员/字段一律拒绝（事件订阅的底座）。
+            // 对象初始化器 new X { Prop = f } 不走 AssignValue，这里是它的闸口
+            if (value is Delegate)
+                throw new ScriptRuntimeException(RuntimeTypeGuard.DelegateValueBlockedMessage(
+                    "Storing into an object member",
+                    "Event subscriptions would defer unchecked code past the sandbox. Keep the value in a " +
+                    "script variable if you only need to inspect it (f.Method)."));
+
             // IDictionary (包括 Dictionary<string, object>) 支持点号访问设置键值
             if (target is IDictionary dict)
             {

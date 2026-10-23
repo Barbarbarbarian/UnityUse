@@ -62,13 +62,13 @@ namespace UnityUse.ScriptExecutor
                 // 声明位类型校验（2026-10 静默审计）：与后续赋值同一 IsTypeCompatible——
                 // 此前声明静默收下不兼容值（int x = 1.5f 持 float、Transform t = 5 晚爆在
                 // 别处的 "Member not found on Int32"），而后续 x = x; 反而报错，行为撕裂。
-                // lambda 例外（2026-10 存储支持）：声明为委托类型时在声明位即转真委托
-                //——System.Func<string,bool> f = s => s.StartsWith("B") 直接可用，后续
-                // f("x") 走既有委托直呼；白名单外的委托类型仍由 ToDelegate 清晰报错
+                // lambda 例外（2026-10 存储支持→惰性令牌）：声明为委托类型时只校验形状
+                //（白名单外委托类型仍由 ToDelegate 清晰报错），令牌原样落槽——f("x") 走
+                // ScriptLambda 直呼，真委托只在实参漏斗现造现用（2026-10 委托封禁：
+                // 真委托值在脚本手里是惰性数据，不可直呼/传参/写入对象成员）
                 if (value is ScriptLambda declLambda && typeof(Delegate).IsAssignableFrom(type))
-                    value = declLambda.ToDelegate(type);
-
-                if (value != null && !IsTypeCompatible(value, type))
+                    declLambda.ToDelegate(type); // 校验后弃置结果
+                else if (value != null && !IsTypeCompatible(value, type))
                 {
                     throw new ScriptRuntimeException(stmt.Line, stmt.Column,
                         $"Cannot implicitly convert '{value.GetType().Name}' to '{type.Name}' in declaration of '{stmt.Name}'. " +

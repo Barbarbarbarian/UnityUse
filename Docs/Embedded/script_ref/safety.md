@@ -16,6 +16,7 @@ UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
 - **网络出网**：`System.Net` 全族（`WebClient`/`HttpClient`/`Socket`/`TcpClient`/`UdpClient`/`HttpWebRequest` 等）、`UnityEngine.Networking`（`UnityWebRequest`）、`System.Media.SoundPlayer`
 - **线程/阻塞调用**：`Thread`、`Monitor`、同步原语（`Mutex`/`Semaphore`/`WaitHandle` 族等，短名/全名都拦）；`System.Threading.Tasks.Task` 仅拦全限定名（短名 `Task` 常是游戏项目任务系统的自有类）。UCMD 在编辑器主线程执行，阻塞调用会冻结编辑器且协作式超时无法触发——**等待请拆分多次 CLI 调用**（Bash `sleep`，期间编辑器照常运行、帧照常推进）
 - **进程/系统**：`Process`/`ProcessStartInfo`/`EventLog`/`PerformanceCounter`、`AppDomain`/`Activator`/`Delegate`、`System.Environment`（整类型，含 `Exit`/`UserName`）、注册表（`Microsoft.Win32`）
+- **委托值（2026-10 封禁）**：从 .NET 拿到的真委托（`CreateDelegate` 造的、事件读出的、API 返回的、类型化集合 `List<Func<..>>` 的元素）一律惰性——不可直呼、不可传参、不可写入对象成员；沙盒只执行脚本自己写的 lambda（实参漏斗白名单现造真委托）。`MethodInfo.CreateDelegate` 已入反射黑名单、`System.Linq.Expressions`（表达式树）整族封禁——铸造源头即拦
 - **进程衍生成员**：`Application.OpenURL`、`EditorUtility.RevealInFinder`/`OpenWithDefaultApp`、`EditorApplication.OpenProject`、`EditorSceneManager.OpenProject`
 - **编辑器杀伤**：`EditorApplication.Exit`（杀编辑器进程）、`EditorUtility.DisplayDialog`/`DisplayDialogComplex`/`DisplayDialogManual`（模态冻结主线程）
 - **原生/代码生成**：`IntPtr`/`UIntPtr`、`System.Runtime.InteropServices`、`System.Reflection.Emit`、`Assembly` 装载
@@ -27,7 +28,7 @@ UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
 
 ### 反射能力边界
 
-**读侧放行**——`typeof(T)`、`GetType()`、`GetField(s)/GetProperty(s)/GetMethod(s)` 等元数据 API、`FieldInfo/PropertyInfo.GetValue` 与反射对象的只读成员（`Name`/`FieldType` 等）。**写侧与调用拦截**——`SetValue`、`MethodInfo.Invoke`、`Type.InvokeMember`、`Assembly` 装载（含 `typeof(X).Assembly.Load(...)` 绕行）。**写入的正确方式**：
+**读侧放行**——`typeof(T)`、`GetType()`、`GetField(s)/GetProperty(s)/GetMethod(s)` 等元数据 API、`FieldInfo/PropertyInfo.GetValue` 与反射对象的只读成员（`Name`/`FieldType` 等）。**写侧与调用拦截**——`SetValue`、`MethodInfo.Invoke`、`Type.InvokeMember`、`CreateDelegate`（元数据→调用能力的转换）、`Assembly` 装载（含 `typeof(X).Assembly.Load(...)` 绕行）。**写入的正确方式**：
 
 ```ucmd
 PropUtils.SetProperty(light, "m_Intensity", 5);  // Unity 对象+序列化字段：Editor，Undo+持久化
@@ -98,7 +99,7 @@ var y = 1;
 | 特性 | 状态 | 说明与替代方案 |
 |------------|---------|---------|
 | **try-catch / throw** | **已支持** | `catch` 按子句顺序匹配（无参全匹配；类型按 as-is 或被包裹异常的 InnerException 链命中——`catch (InvalidOperationException)` 能捕到反射调用抛出的内层异常）、`catch (T ex)` 绑定异常实例、`finally` 在正常/出错/穿透路径均执行；`throw expr;` 要求 Exception 实例、裸 `throw;` 在 catch 内重抛。每个被捕获的异常会写一条 `exception caught` 日志（get_logs 可见）并附 EXCEPTION_CAUGHT hint——静默吞错可观测 |
-| **Lambda 表达式（`=>`）** | **表达式体已支持** | `x => x + 1`、`(a, b) => a - b`、`() => 42`：参数动态绑定（不写类型），闭包观察行为同 C#（双向写可见、foreach 每次迭代独立捕获）。委托白名单：Func/Action/Predicate/Comparison（0-2 参）——事件委托（UnityAction 等）与自定义委托类型清晰报错；可存进脚本内类型化变量（`System.Func<string,bool> f = ...`）与集合（`cap[0](3)`）后调用，脚本结束后晚调用报干净错误（不逃逸脚本生命周期）。`Select`/`OrderBy` 结果经 object 回填；`Cast<T>()` 需显式类型实参。语句体 `x => { ... }` 仍不支持（LAMBDA_SYNTAX 提示指路） |
+| **Lambda 表达式（`=>`）** | **表达式体已支持** | `x => x + 1`、`(a, b) => a - b`、`() => 42`：参数动态绑定（不写类型），闭包观察行为同 C#（双向写可见、foreach 每次迭代独立捕获）。委托白名单：Func/Action/Predicate/Comparison（0-2 参）——事件委托（UnityAction 等）与自定义委托类型清晰报错；可存进脚本内类型化变量（`System.Func<string,bool> f = ...`，惰性令牌照常直呼/传参），脚本结束后晚调用报干净错误（不逃逸脚本生命周期）；真委托值（含类型化集合元素 `cap[0]`）一律惰性不可直呼（见上节委托值封禁）。`Select`/`OrderBy` 结果经 object 回填；`Cast<T>()` 需显式类型实参。语句体 `x => { ... }` 仍不支持（LAMBDA_SYNTAX 提示指路） |
 | **LINQ 带 Lambda 方法** | **已支持** | `using System.Linq;` 后 `Where`/`Select`/`Any(谓词)`/`OrderBy`/`Find`/`Exists`/`RemoveAll`/`Sort(比较器)` 全可用。边界：`Select` 结果元素为 object（强类型聚合如 `Sum()` 先物化再转换） |
 | **async / await** | `await` 被当变量名 | UCMD 同步执行，无需异步；用协程或回调 |
 | **switch 语句** | **已支持** | 经典语句形态：case 按节顺序求值对比（非常量 case 可用）、default 兜底、节尾隐式 break（无 fallthrough）、break 只退 switch、每节独立作用域。`goto case` 与 switch 表达式（C# 8）不在范围 |
