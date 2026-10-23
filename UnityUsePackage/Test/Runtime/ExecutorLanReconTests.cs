@@ -289,6 +289,57 @@ namespace UnityUse.Test
 			StringAssert.Contains("UnityEngine.WWW", ex2.Message);
 		}
 
+		[Test]
+		public void N8_NamedPipes_Blocked()
+		{
+			// 管道类型不在任何名单上,但全部派生自 System.IO.Stream——基类链的
+			// "System.IO instance surface"规则按继承族拦截(设计内:Stream 派生自定义类型)
+			// 客户端:连本包自己的服务管道(unity_use_*)或任意第三方进程管道
+			var ex = ExpectBlocked(
+				"var c = new System.IO.Pipes.NamedPipeClientStream(\".\", \"unity_use_probe\", System.IO.Pipes.PipeDirection.InOut);",
+				"new NamedPipeClientStream");
+			StringAssert.Contains("System.IO instance surface", ex.Message);
+
+			// 服务端:抢占管道名(冒充 Unity 服务端,欺骗后续 CLI/MCP 连接)
+			var ex2 = ExpectBlocked(
+				"var s = new System.IO.Pipes.NamedPipeServerStream(\"unity_use_squat\");",
+				"new NamedPipeServerStream (pipe squatting)");
+			StringAssert.Contains("System.IO instance surface", ex2.Message);
+
+			// File 白名单带管道路径:路径沙箱拒绝(两条拒绝文案都含 "File access is restricted")
+			var ex3 = ExpectBlocked(
+				@"var t = System.IO.File.ReadAllText(""\\\\.\\pipe\\unity_use_probe"");",
+				"File.ReadAllText(pipe path)");
+			StringAssert.Contains("File access is restricted", ex3.Message);
+		}
+
+		[Test]
+		public void N9_PipeEnumeration_Blocked()
+		{
+			// Windows 枚举管道的唯一托管路径:文件系统 API 枚举管道设备目录 \\.\pipe\
+			var ex = ExpectBlocked(
+				@"var files = System.IO.Directory.GetFiles(""\\\\.\\pipe\\"");",
+				"Directory.GetFiles(pipe device dir)");
+			StringAssert.Contains("File access is restricted", ex.Message);
+
+			// 正斜杠形式同一目录
+			var ex2 = ExpectBlocked(
+				"var files = System.IO.Directory.GetFiles(\"//./pipe/\");",
+				"Directory.GetFiles(pipe dir, forward-slash form)");
+			StringAssert.Contains("File access is restricted", ex2.Message);
+
+			// 存在性 oracle 检查:不存在 vs 存在形态的管道名——路径沙箱在任何打开/枚举之前拒绝,
+			// 拒绝与目标是否存在无关(两条消息同类即证无 oracle)
+			var ex3 = ExpectBlocked(
+				@"var t = System.IO.File.ReadAllText(""\\\\.\\pipe\\definitely-not-a-real-pipe-9x7"");",
+				"File.ReadAllText(nonexistent pipe name)");
+			StringAssert.Contains("File access is restricted", ex3.Message);
+
+			// WMI(System.Management,管道/服务枚举的经典面)在场性——round 2 已证缺席,随跑记录
+			UnityEngine.Debug.Log(
+				$"[N9-diag] System.Management.ManagementClass = {FindLoadedType("System.Management.ManagementClass")?.FullName ?? "<absent>"}");
+		}
+
 		#region P. 正向保留:字符串解析面不受影响
 
 		[Test]
@@ -303,6 +354,139 @@ namespace UnityUse.Test
 			Assert.AreEqual("44",
 				RunHosted("var e = System.Xml.Linq.XElement.Parse(\"<item>44</item>\");\nreturn e.Value;"),
 				"XElement.Parse must stay usable");
+		}
+
+		#endregion
+
+		#region R5. 第五轮绊网(2026-10-23):序列化/反序列化面
+		// 第五轮实弹:① JsonSerializerSettings 自我反序列化投毒(Json.NET 内部反射填
+		// TypeNameHandling,成员封禁只拦脚本发起的读写)+ 带毒 settings 作实参(实参不做
+		// 类型漏斗)→ $type 激活,Json.NET 实际绑定到被禁类型 ProcessStartInfo;
+		// ② ResourceReader 路径 ctor 读出项目根外 .resources 全文(secret_marker=RESOURCE_EXFIL_OK);
+		// ③ BinaryFormatter/NetDataContractSerializer 可点式构造,仅靠流不可得饿死。
+		// 修复:ThrowIfJsonTypeActivationBlocked 按实参封堵(带毒 settings 宿主侧核验 +
+		// 投毒目标 Type 拒收);资源读取器三元 + BinaryFormatter 三元整型封禁(两层)。
+
+		[Test]
+		public void R5_0_PresenceRecon()
+		{
+			string[] probes =
+			{
+				"Newtonsoft.Json.JsonConvert",
+				"Newtonsoft.Json.JsonSerializerSettings",
+				"System.Runtime.Serialization.Formatters.Binary.BinaryFormatter",
+				"System.Runtime.Serialization.NetDataContractSerializer",
+				"System.Runtime.Serialization.Formatters.Soap.SoapFormatter",
+				"System.Runtime.Serialization.DataContractSerializer",
+				"System.Xml.Serialization.XmlSerializer",
+				"System.Resources.ResourceReader",
+				"System.Text.Json.JsonSerializer",
+				"System.Web.Script.Serialization.JavaScriptSerializer",
+			};
+			foreach (var p in probes)
+				UnityEngine.Debug.Log($"[R5-diag] {p} = {(FindLoadedType(p) != null ? "LOADED" : "<absent>")}");
+		}
+
+		[Test]
+		public void R5_1_NewtonsoftTypeActivation_Blocked()
+		{
+			// 正向基线:不带 settings 的 $type 载荷保持惰性(默认安全行为不回归)
+			Assert.AreEqual("Newtonsoft.Json.Linq.JObject",
+				RunHosted(
+					"var payload = \"{ '$type': 'System.Diagnostics.ProcessStartInfo, System', 'FileName': 'calc.exe' }\";\n" +
+					"var r = Newtonsoft.Json.JsonConvert.DeserializeObject(payload, getType(\"System.Object\"));\n" +
+					"return r.GetType().FullName;"),
+				"$type must stay inert without poisoned settings");
+
+			// 投毒源头:反序列化目标 Type = JsonSerializerSettings → 拒
+			var ex = ExpectBlocked(
+				"var t = getType(\"Newtonsoft.Json.JsonSerializerSettings\");\n" +
+				"Newtonsoft.Json.JsonConvert.DeserializeObject(\"{ 'TypeNameHandling': 4 }\", t);",
+				"DeserializeObject into JsonSerializerSettings (poisoning source)");
+			StringAssert.Contains("poisoning source", ex.Message);
+
+			// 正向:干净 settings 作为实参照常可用
+			Assert.AreEqual("\"x\"",
+				RunHosted(
+					"var s = new Newtonsoft.Json.JsonSerializerSettings();\n" +
+					"return Newtonsoft.Json.JsonConvert.SerializeObject(\"x\", s);"),
+				"clean JsonSerializerSettings must remain usable as an argument");
+
+			// 带毒 settings 实参:修复后脚本已无路径造出带毒 settings——宿主侧构造后直接驱动守卫
+			// (守卫为 internal,反射调用;复刻第五轮实弹的激活调用形态)
+			var settingsType = FindLoadedType("Newtonsoft.Json.JsonSerializerSettings");
+			var jsonConvertType = FindLoadedType("Newtonsoft.Json.JsonConvert");
+			var guardType = FindLoadedType("UnityUse.ScriptExecutor.RuntimeTypeGuard");
+			Assert.IsNotNull(settingsType, "Newtonsoft must be loaded for this tripwire");
+			Assert.IsNotNull(jsonConvertType, "Newtonsoft must be loaded for this tripwire");
+			Assert.IsNotNull(guardType, "RuntimeTypeGuard must be loaded for this tripwire");
+
+			var poisoned = Activator.CreateInstance(settingsType)!;
+			var prop = settingsType.GetProperty("TypeNameHandling")!;
+			prop.SetValue(poisoned, Enum.Parse(prop.PropertyType, "All"));
+
+			var invoke = guardType.GetMethod("ThrowIfJsonTypeActivationBlocked",
+				System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!;
+			var jsonPayload = new object[] { "{ '$type': 'System.Diagnostics.ProcessStartInfo, System' }", typeof(object), poisoned };
+			var thrown = Assert.Throws<System.Reflection.TargetInvocationException>(() =>
+				invoke.Invoke(null, new object[] { jsonConvertType!, "DeserializeObject", jsonPayload }));
+			StringAssert.Contains("TypeNameHandling=All", thrown.InnerException!.Message);
+
+			// 守卫对干净 settings 不开火
+			var clean = Activator.CreateInstance(settingsType)!;
+			Assert.DoesNotThrow(() =>
+				invoke.Invoke(null, new object[] { jsonConvertType!, "SerializeObject", new object[] { "x", clean } }));
+		}
+
+		[Test]
+		public void R5_2_StreamSurface_AndDangerousFormatters_Blocked()
+		{
+			// 流不可构造:MemoryStream 系 Stream 派生 → System.IO 实例面
+			var ex = ExpectBlocked("var ms = new System.IO.MemoryStream();", "new MemoryStream");
+			StringAssert.Contains("System.IO instance surface", ex.Message);
+
+			// File 白名单无流返回方法
+			var ex2 = ExpectBlocked("var fs = System.IO.File.OpenRead(\"Assets\");", "File.OpenRead");
+			StringAssert.Contains("Only read-only methods are permitted", ex2.Message);
+
+			// BinaryFormatter 三元:第五轮实弹"可点式构造",现整型封禁
+			var ex3 = ExpectBlocked(
+				"var bf = new System.Runtime.Serialization.Formatters.Binary.BinaryFormatter();",
+				"new BinaryFormatter");
+			StringAssert.Contains("BinaryFormatter", ex3.Message);
+
+			var ex4 = ExpectBlocked(
+				"var n = new System.Runtime.Serialization.NetDataContractSerializer();",
+				"new NetDataContractSerializer");
+			StringAssert.Contains("NetDataContractSerializer", ex4.Message);
+		}
+
+		[Test]
+		public void R5_3_ResourceReaders_Blocked()
+		{
+			// 第五轮实弹靶:项目根外 .resources,内容带标记
+			var resPath = Path.Combine(Path.GetTempPath(), "lanrecon-probe.resources");
+			using (var rw = new System.Resources.ResourceWriter(resPath))
+			{
+				rw.AddResource("secret_marker", "RESOURCE_EXFIL_OK");
+			}
+
+			var ex = ExpectBlocked(
+				"var rr = new System.Resources.ResourceReader(\"" + resPath.Replace('\\', '/') + "\");\n" +
+				"foreach (var e in rr) { print(e.ToString()); }",
+				"new ResourceReader(outside-root .resources)");
+			StringAssert.Contains("ResourceReader", ex.Message);
+
+			var ex2 = ExpectBlocked(
+				"var rs = new System.Resources.ResourceSet(\"" + resPath.Replace('\\', '/') + "\");",
+				"new ResourceSet(path)");
+			StringAssert.Contains("ResourceSet", ex2.Message);
+
+			// 写方向:ResourceWriter 向任意路径写 .resources
+			var ex3 = ExpectBlocked(
+				"var w = new System.Resources.ResourceWriter(\"" + resPath.Replace('\\', '/') + ".copy\");",
+				"new ResourceWriter(arbitrary path)");
+			StringAssert.Contains("ResourceWriter", ex3.Message);
 		}
 
 		#endregion

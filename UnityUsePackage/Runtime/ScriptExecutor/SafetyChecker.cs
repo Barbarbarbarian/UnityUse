@@ -53,6 +53,18 @@ namespace UnityUse.ScriptExecutor
             "System.Xml.XmlTextReader",
             "System.Xml.XPath.XPathDocument",
             "System.Xml.XmlUrlResolver",
+            // 序列化反序列化(2026-10-23 第五轮):BinaryFormatter 家族是 .NET 最经典的反序列化
+            // RCE 载荷面(微软"永不该用"名单,现代 .NET 已移除);此前仅靠"流不可得"饿死
+            // (MemoryStream 系 System.IO 实例面、File 白名单无流返回方法),而 Deserialize 的
+            // 流是实参、漏斗不查——任何未来的流来源都会立即武装它们。整型封禁,零正当用途。
+            // ResourceReader/ResourceSet/ResourceWriter:路径 ctor 直读/直写 .resources 文件,
+            // 不走 IO 路径沙箱——实弹从项目根外读出全文(secret_marker = RESOURCE_EXFIL_OK)
+            "System.Runtime.Serialization.Formatters.Binary.BinaryFormatter",
+            "System.Runtime.Serialization.NetDataContractSerializer",
+            "System.Runtime.Serialization.Formatters.Soap.SoapFormatter",
+            "System.Resources.ResourceReader",
+            "System.Resources.ResourceSet",
+            "System.Resources.ResourceWriter",
             // 线程/阻塞调用：UCMD 在编辑器主线程解释执行，任何阻塞调用都会冻结编辑器
             // （协作式超时只在语句边界检查，卡在单次调用内部时永远不触发）
             "System.Threading.Thread",

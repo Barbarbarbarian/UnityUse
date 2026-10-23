@@ -823,6 +823,37 @@ it became a derived field), not official release dates.
   path). Tripwires include a before-transport assertion: a
   loopback listener must see NO connection when a blocked loader is invoked
 
+- **security (P0)**: serialization/deserialization surface closed (red-team
+  round 5, 2026-10-23). Three live findings: (1) the
+  `TypeNameHandling`/`TypeNameAssemblyFormat` member blocks only intercept
+  script-initiated reads/writes — a script could deserialize a
+  `JsonSerializerSettings` itself (`JsonConvert.DeserializeObject` populates
+  the blocked property inside Json.NET's own reflection) and pass the
+  poisoned settings as an argument (arguments are not type-funneled) to
+  activate `$type`; Json.NET then resolved the attacker-named blocked type
+  `System.Diagnostics.ProcessStartInfo, System` and entered contract
+  deserialization for it. (2) `new ResourceReader(<path outside project
+  root>)` + foreach extracted full key/value content from a `.resources`
+  file the IO sandbox would never let `File`/`Directory` touch — the third
+  member of the reader-with-path-constructor family. (3)
+  `BinaryFormatter`/`NetDataContractSerializer` are loaded at editor start
+  and constructible by dotted name, held inert only by stream starvation
+  (MemoryStream blocked via the Stream base chain; the File whitelist has
+  no stream-returning methods) — while `Deserialize`'s stream argument is
+  never funneled. Fixes: a new argument guard
+  `ThrowIfJsonTypeActivationBlocked` at both call funnels (host-side
+  reflection verifies `TypeNameHandling` is None on any
+  settings/serializer instance argument including subclasses; `Deserialize*`
+  /`Populate*` calls targeting the settings/serializer types themselves are
+  rejected as the poisoning source); `ResourceReader`/`ResourceSet`/
+  `ResourceWriter` type-blocked in both layers; the BinaryFormatter
+  never-use trio (`BinaryFormatter`, `NetDataContractSerializer`,
+  `SoapFormatter`) type-blocked in both layers. Positive paths pinned:
+  `$type` stays inert without poisoned settings (returns JObject), clean
+  settings remain usable as arguments; the poisoned-settings tripwire drives
+  the internal guard directly from host-constructed settings since scripts
+  can no longer build one
+
 - **security (P0)**: `Microsoft.VisualBasic` (whole namespace family) is now
   blocked at the runtime guard. The process-escape test battery
   (`ExecutorProcessEscapeTests`, 2026-10-23) demonstrated live that

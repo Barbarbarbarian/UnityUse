@@ -59,6 +59,17 @@ namespace UnityUse.ScriptExecutor
             "System.Xml.XmlTextReader",
             "System.Xml.XPath.XPathDocument",
             "System.Xml.XmlUrlResolver",
+            // 危险反序列化器(2026-10-23 第五轮 P1):BinaryFormatter 家族 = .NET 经典 RCE 载荷面,
+            // 实弹可点式构造;此前仅靠"流不可得"饿死,而 Deserialize 的流是实参、漏斗不查——
+            // 整型封禁(微软"永不该用"名单,零正当 UCMD 用途)
+            "System.Runtime.Serialization.Formatters.Binary.BinaryFormatter",
+            "System.Runtime.Serialization.NetDataContractSerializer",
+            "System.Runtime.Serialization.Formatters.Soap.SoapFormatter",
+            // 资源读取/写入器(2026-10-23 第五轮 P0):路径 ctor 直读/直写 .resources 文件,
+            // 不走 IO 路径沙箱——实弹从项目根外读出全文(secret_marker = RESOURCE_EXFIL_OK)
+            "System.Resources.ResourceReader",
+            "System.Resources.ResourceSet",
+            "System.Resources.ResourceWriter",
             // 线程/阻塞(协作式超时只在语句边界检查,卡在单次调用内部无法中断)
             "System.Threading.Thread",
             "System.Threading.Monitor",
@@ -306,7 +317,8 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
-        /// <summary>装载字符串判定:URI 形态(任意 scheme/UNC)直拒——内容字符串不可能长成这样,
+        /// <summary>
+        /// 装载字符串判定:URI 形态(任意 scheme/UNC)直拒——内容字符串不可能长成这样,
         /// 零误伤;绝对路径形态(盘符/Unix 根)解析后走 IO 允许目录(与 ValidateProjectPath 同尺),
         /// 解析失败 fail-closed。相对路径不嗅探:Parse/LoadXml 的内容参数与相对路径无法可靠区分
         /// (实弹教训:XDocument.Parse 的 XML 文本含路径非法字符,GetFullPath 抛异常被 fail-closed
@@ -349,6 +361,74 @@ namespace UnityUse.ScriptExecutor
 
         private static string TrimForMessage(string s) =>
             s.Length <= 60 ? s : s.Substring(0, 57) + "...";
+
+        /// <summary>
+        /// Json.NET $type 激活封堵(2026-10-23 第五轮 P0):TypeNameHandling/TypeNameAssemblyFormat 的
+        /// 成员级封禁只拦"脚本发起的读写"——实弹证明脚本可用 JsonConvert.DeserializeObject 把
+        /// JsonSerializerSettings 自己反序列化出来(Json.NET 内部反射填属性,不经漏斗),再把带毒
+        /// settings 作为【实参】(实参不做类型漏斗)传给带 settings 的重载激活 $type,Json.NET
+        /// 随即绑定到被禁类型。本守卫在两个调用漏斗按实参收口:
+        /// ① 实参是 settings/serializer 实例(含派生)→ 宿主侧反射读其 TypeNameHandling,非 None 即拒
+        ///    (守卫代码不经漏斗,可读;脚本侧读该属性仍被成员封禁拦);
+        /// ② Deserialize*/Populate* 成员的 Type 实参是 settings/serializer 本体或派生 → 拒
+        ///    (封堵投毒源头:把 settings 自己反序列化出来)。
+        /// </summary>
+        public static void ThrowIfJsonTypeActivationBlocked(Type type, string memberName, object?[]? args)
+        {
+            if (args == null || args.Length == 0) return;
+            if (type.Namespace != "Newtonsoft.Json") return;
+
+            foreach (var a in args)
+            {
+                if (a == null) continue;
+                var argType = a.GetType();
+
+                if (IsOrDerivesFromJsonConfigType(argType))
+                {
+                    object? handling = null;
+                    try
+                    {
+                        handling = argType.GetProperty("TypeNameHandling")?.GetValue(a);
+                    }
+                    catch
+                    {
+                        // 读取失败不拦截——TypeNameHandling 读不到即无从判定,交由 ② 源头封堵兜底
+                    }
+                    var handlingStr = handling?.ToString();
+                    if (!string.IsNullOrEmpty(handlingStr) && handlingStr != "None")
+                    {
+                        throw new ScriptRuntimeException(
+                            $"Runtime safety guard: '{memberName}' on type '{type.FullName}' was given a " +
+                            $"'{argType.FullName}' with TypeNameHandling={handlingStr}. JSON $type payloads can " +
+                            "then instantiate arbitrary types inside Json.NET, outside every sandbox funnel. " +
+                            "Deserialize into explicit types with default settings (TypeNameHandling left off).");
+                    }
+                }
+
+                if (a is Type t && IsOrDerivesFromJsonConfigType(t) &&
+                    (memberName.StartsWith("Deserialize", StringComparison.Ordinal) ||
+                     memberName.StartsWith("Populate", StringComparison.Ordinal)))
+                {
+                    throw new ScriptRuntimeException(
+                        $"Runtime safety guard: '{memberName}' on type '{type.FullName}' was given '{t.FullName}' " +
+                        "as its target type. Deserializing the guard-relevant serializer-settings objects themselves " +
+                        "is the poisoning source for $type activation (their property setters run inside Json.NET, " +
+                        "outside the sandbox's member blocks). Configure serialization in code instead.");
+                }
+            }
+        }
+
+        /// <summary>Json.NET 配置类型判定(含派生链):settings/serializer 本体或其子类。</summary>
+        private static bool IsOrDerivesFromJsonConfigType(Type t)
+        {
+            for (var cur = t; cur != null; cur = cur.BaseType)
+            {
+                var n = cur.FullName;
+                if (n == "Newtonsoft.Json.JsonSerializerSettings" || n == "Newtonsoft.Json.JsonSerializer")
+                    return true;
+            }
+            return false;
+        }
 
 #if UNITY_EDITOR
         /// <summary>

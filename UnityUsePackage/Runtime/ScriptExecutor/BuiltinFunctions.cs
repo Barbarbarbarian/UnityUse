@@ -415,6 +415,8 @@ namespace UnityUse.ScriptExecutor
             RuntimeTypeGuard.ThrowIfStaticCallBlocked(type, methodName);
             // 装载面字符串参数嗅探(2026-10-23 第四轮):Xml/Data 家族带 URL/路径参数的调用在此收口
             RuntimeTypeGuard.ThrowIfLoaderStringBlocked(type, methodName, args);
+            // Json.NET $type 激活封堵(2026-10-23 第五轮):带毒 settings 实参 / 投毒目标 Type
+            RuntimeTypeGuard.ThrowIfJsonTypeActivationBlocked(type, methodName, args);
 #if UNITY_EDITOR
             // D9 模态守卫（2026-10）：场景保存 API 对无标题场景弹阻塞式另存为——
             // 在方法解析前拦截；主线程安全（处理器经 dispatcher 上主线程后才走到这里）

@@ -21,7 +21,8 @@ UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
 - **进程衍生成员**：`Application.OpenURL`、`EditorUtility.RevealInFinder`/`OpenWithDefaultApp`、`EditorApplication.OpenProject`、`EditorSceneManager.OpenProject`
 - **编辑器杀伤**：`EditorApplication.Exit`（杀编辑器进程）、`EditorUtility.DisplayDialog`/`DisplayDialogComplex`/`DisplayDialogManual`（模态冻结主线程）
 - **原生/代码生成**：`IntPtr`/`UIntPtr`、`System.Runtime.InteropServices`、`System.Reflection.Emit`、`Assembly` 装载
-- **JSON 类型注入**：Newtonsoft `TypeNameHandling`/`TypeNameAssemblyFormat`（`$type` 载荷可实例化任意类型）
+- **JSON 类型注入**：Newtonsoft `TypeNameHandling`/`TypeNameAssemblyFormat`（`$type` 载荷可实例化任意类型）——成员级封禁之外，调用漏斗另按实参封堵（2026-10-23 第五轮实弹：脚本把 `JsonSerializerSettings` 自己反序列化出来投毒——Json.NET 内部反射填属性不经成员漏斗——再作实参激活 `$type`，实际绑定到了被禁类型）：带毒 settings 实例（宿主侧反射核验 `TypeNameHandling` 非 `None` 即拒，含派生类）与"反序列化目标为 settings/serializer 本体"的投毒形态一律拒绝；干净 settings 作实参照常可用
+- **危险反序列化器/资源文件**（2026-10-23 第五轮）：`BinaryFormatter`/`NetDataContractSerializer`/`SoapFormatter` 整型封禁——.NET 最经典的反序列化 RCE 载荷面（微软"永不该用"名单），此前仅靠"流不可得"饿死，而 `Deserialize` 的流是实参、漏斗不查；`ResourceReader`/`ResourceSet`/`ResourceWriter`（路径 ctor 直读/直写 `.resources` 文件，绕过 IO 路径沙箱，实弹读出项目根外全文）
 - **危险 Unity API**：`ExecuteMenuItem`、`OpenFile`/`SaveFile`/`SaveFilePanel`/`OpenFilePanel`/`OpenFolderPanel`
 - **资源操作**：`UnloadUnusedAssets`
 

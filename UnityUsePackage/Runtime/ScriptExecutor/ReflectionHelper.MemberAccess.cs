@@ -283,6 +283,8 @@ namespace UnityUse.ScriptExecutor
             RuntimeTypeGuard.ThrowIfInstanceCallBlocked(type, methodName);
             // 装载面字符串参数嗅探(2026-10-23 第四轮):Xml/Data 家族带 URL/路径参数的调用在此收口
             RuntimeTypeGuard.ThrowIfLoaderStringBlocked(type, methodName, args);
+            // Json.NET $type 激活封堵(2026-10-23 第五轮):带毒 settings 实参 / 投毒目标 Type
+            RuntimeTypeGuard.ThrowIfJsonTypeActivationBlocked(type, methodName, args);
             var argCount = args?.Length ?? 0;
             var argTypes = args != null
                 ? Array.ConvertAll(args, a => a?.GetType() ?? typeof(object))
