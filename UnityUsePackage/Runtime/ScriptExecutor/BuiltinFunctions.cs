@@ -413,6 +413,8 @@ namespace UnityUse.ScriptExecutor
             // 实际解析出的 Type 拦截(类型别名 var P = System.Diagnostics.Process、
             // getType() 解析、API 返回值链等文本层看不到的形态)
             RuntimeTypeGuard.ThrowIfStaticCallBlocked(type, methodName);
+            // 装载面字符串参数嗅探(2026-10-23 第四轮):Xml/Data 家族带 URL/路径参数的调用在此收口
+            RuntimeTypeGuard.ThrowIfLoaderStringBlocked(type, methodName, args);
 #if UNITY_EDITOR
             // D9 模态守卫（2026-10）：场景保存 API 对无标题场景弹阻塞式另存为——
             // 在方法解析前拦截；主线程安全（处理器经 dispatcher 上主线程后才走到这里）
@@ -689,7 +691,9 @@ namespace UnityUse.ScriptExecutor
         private static bool _allowedRootsInitialized;
         private static readonly object _allowedRootsLock = new();
 
-        private static string[] GetAllowedPathRoots()
+        // internal(2026-10-23 第四轮):RuntimeTypeGuard.ThrowIfLoaderStringBlocked 对 Xml/Data
+        // 装载成员的路径形态参数复用同一把尺(允许目录判定),避免两套沙箱语义
+        internal static string[] GetAllowedPathRoots()
         {
             if (!_allowedRootsInitialized)
             {

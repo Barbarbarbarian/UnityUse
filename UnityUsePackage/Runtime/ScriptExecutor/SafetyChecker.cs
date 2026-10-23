@@ -39,6 +39,20 @@ namespace UnityUse.ScriptExecutor
             "System.Net.WebRequest",
             "System.Net.WebResponse",
             "System.Net.Dns",
+            // 网络：Unity 原生面(2026-10-23 第三轮审计)。Ping 是原生 ICMP 探针,且其 isDone
+            // 由后台线程置位——同步脚本自旋即可等完,/24 存活枚举实弹 148ms(LanReconTests.N6);
+            // WWW 是废弃 HTTP 客户端,当前仅靠"派发需主循环泵"的偶然遏制,一并显式封禁。
+            // 短名 Ping/WWW 不参与短名派生(多人游戏项目常有自建 Ping 类,误伤代价高),
+            // 裸短名解析到 Unity 同名类型时由运行时漏斗按全名兜底
+            "UnityEngine.Ping",
+            "UnityEngine.WWW",
+            // 网络+文件:Xml 栈的 URL/路径装载入口(2026-10-23 第三轮审计)。XmlTextReader(url)/
+            // XPathDocument(url) 在 BCL 内部走 HttpWebRequest 或直接开文件——脚本全程不触碰
+            // System.Net,双沙箱(网络封禁+IO 路径校验)都看不见;XmlUrlResolver 是同一解析器的
+            // 直连形态。字符串解析面(Parse/LoadXml)不受影响
+            "System.Xml.XmlTextReader",
+            "System.Xml.XPath.XPathDocument",
+            "System.Xml.XmlUrlResolver",
             // 线程/阻塞调用：UCMD 在编辑器主线程解释执行，任何阻塞调用都会冻结编辑器
             // （协作式超时只在语句边界检查，卡在单次调用内部时永远不触发）
             "System.Threading.Thread",
@@ -80,11 +94,19 @@ namespace UnityUse.ScriptExecutor
         // 禁止类型的短名（最后一段）。禁止名单按"源码里写的全名"做文本匹配，
         // `using System.IO; new StreamReader(...)` 写短名时若只比全名会漏过——
         // 执行器经 using 解析出的就是这些类型，短名同样必须拒绝。
-        // 例外：System.Threading.Tasks.Task 不参与短名派生（短名 Task 常见于游戏项目的
-        // 任务系统自有类，误伤代价大于收益；全限定用法仍被拦截）。
+        // 例外（ShortNameExclusions）不参与短名派生：短名在游戏项目里常见于自有类
+        // （Task：任务系统；Ping：多人游戏延迟显示类），全限定用法仍被静态拦截；
+        // 裸短名解析到 BCL/Unity 的同名类型时，运行时漏斗按解析后的全名兜底。
+        private static readonly HashSet<string> ShortNameExclusions = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "System.Threading.Tasks.Task",
+            "UnityEngine.Ping",
+            "UnityEngine.WWW",
+        };
+
         private static readonly HashSet<string> ForbiddenTypeShortNames = new HashSet<string>(
             System.Linq.Enumerable.Select(
-                System.Linq.Enumerable.Where(ForbiddenTypes, n => !n.EndsWith(".Task")),
+                System.Linq.Enumerable.Where(ForbiddenTypes, n => !ShortNameExclusions.Contains(n)),
                 n => n.Substring(n.LastIndexOf('.') + 1)),
             StringComparer.Ordinal);
 

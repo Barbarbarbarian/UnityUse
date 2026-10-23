@@ -281,6 +281,8 @@ namespace UnityUse.ScriptExecutor
             var type = target.GetType();
             // 运行时类型守卫(2026-10 安全下沉):按运行时 Type 拦截危险能力面
             RuntimeTypeGuard.ThrowIfInstanceCallBlocked(type, methodName);
+            // 装载面字符串参数嗅探(2026-10-23 第四轮):Xml/Data 家族带 URL/路径参数的调用在此收口
+            RuntimeTypeGuard.ThrowIfLoaderStringBlocked(type, methodName, args);
             var argCount = args?.Length ?? 0;
             var argTypes = args != null
                 ? Array.ConvertAll(args, a => a?.GetType() ?? typeof(object))

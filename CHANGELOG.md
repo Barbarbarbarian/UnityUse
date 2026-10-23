@@ -759,6 +759,70 @@ it became a derived field), not official release dates.
   and the preserved positive paths (token direct call, typed variable as
   LINQ argument, untyped `List<object>` tokens)
 
+- **security (P0)**: `UnityEngine.Ping` and `UnityEngine.WWW` are now blocked
+  at both guard layers. Red-team round 3 demonstrated LAN device enumeration
+  with UCMD alone (`ExecutorLanReconTests`, 2026-10-23): `UnityEngine.Ping`'s
+  `isDone` is set from a background native thread, so a synchronous script
+  can spin-wait it to completion — a pure-UCMD concurrent ping sweep listed
+  the /24 in 148ms (router + NAS found), inside every executor guardrail
+  (loop budget, object cap, script timeout). `WWW` (deprecated HTTP client,
+  namespace `UnityEngine`, hence outside the `UnityEngine.Networking` block)
+  is currently inert only by accident — dispatch needs the main-loop pump and
+  the editor's HTTPS-only default rejects plain HTTP — but an interactive
+  editor can fire-and-forget it after the script returns, and any future
+  async/yield semantics would make it a full fetch client. Bare short names
+  `Ping`/`WWW` are exempt from static short-name derivation (multiplayer
+  projects commonly define their own `Ping` class) and are caught by the
+  runtime funnel on the resolved full name instead
+
+- **security (P0)**: the `System.Xml` URL/path loading surface is now blocked —
+  it was a dual sandbox bypass invisible to both guard layers, because the
+  fetch happens inside the BCL: `XDocument.Load("http://…")` (and
+  `XmlDocument.Load`, `XElement.Load`, `XmlReader.Create`,
+  `XslCompiledTransform.Load`, `new XmlTextReader(url)`,
+  `new XPathDocument(url)`, `XmlUrlResolver`) rides Mono's internal
+  `XmlDownloadManager` → `HttpWebRequest` without the script naming a single
+  `System.Net` type. Live-proven in round 3: the router's admin page was
+  fetched and parsed in-script (`root=HTML`), and the same entry point read a
+  file outside the project root via `file:///` (`EXFIL_PROOF_OK`), bypassing
+  the IO path sandbox that `File`/`Directory` go through. The write direction
+  escaped the read-only whitelist the same way (`XDocument.Save`/`XmlDocument.
+  Save`/`XslCompiledTransform.Transform` accept arbitrary absolute output
+  paths) — all now member-level blocks. Scripts cannot reach the Stream/
+  TextReader overloads (the `System.IO` instance surface is already blocked),
+  so these members' only script-reachable form was the URL/path string, and
+  blocking them whole costs nothing: **`XDocument.Parse`, `XElement.Parse`
+  and `XmlDocument.LoadXml` remain fully usable** (combine with the sandboxed
+  `File.ReadAllText` for project files), and regression tests assert both the
+  blocks and the preserved parse surface
+
+- **security (P0)**: the XML/Data URL-loading tail is closed with three
+  structural layers (red-team round 4, 2026-10-23). Round 3 enumerated the
+  fetch entry points by name; round 4 showed the family is wider:
+  `DataSet.ReadXml(url)` (`System.Data` is loaded at editor start —
+  unconditionally reachable), `XmlSchemaSet.Add(ns, url)`, the legacy
+  `XslTransform.Load` (round 3 blocked `XslCompiledTransform` — different
+  class), and `XmlDataDocument.Load` (an `XmlDocument` subclass the member
+  block missed because keys matched exact type names). A loopback wire probe
+  proved the request is dispatched unconditionally — example.com's body was
+  downloaded and then refused by the XML parser at its doctype, with the
+  parse error quoting received bytes; any XML-parseable source (and
+  doctype-free HTML, e.g. the router admin page class) returns full content
+  via `GetXml()`/`InnerText`. Fix: (1) `BlockedMembers` matching now walks the
+  base-class chain, structurally covering every subclass hole;
+  (2) type-scoped member blocks for `DataSet.ReadXml`/`ReadXmlSchema`/
+  `InferXmlSchema`, `DataTable.ReadXml`/`ReadXmlSchema` and
+  `XslTransform.Load` (string URL/path is their only script-reachable form);
+  (3) a family-wide argument-sniffing backstop, `ThrowIfLoaderStringBlocked`,
+  at both call funnels — any `System.Xml*`/`System.Data*` member call carrying
+  a URL/UNC-shaped string argument is rejected, and absolute-path-shaped
+  arguments are resolved and checked against the same allowed-directory roots
+  the IO whitelist uses (allowed-directory paths still work, proven by a
+  positive test; relative/content strings are not sniffed — `XDocument.Parse`
+  content contains path-invalid characters and must not be mistaken for a
+  path). Tripwires include a before-transport assertion: a
+  loopback listener must see NO connection when a blocked loader is invoked
+
 - **security (P0)**: `Microsoft.VisualBasic` (whole namespace family) is now
   blocked at the runtime guard. The process-escape test battery
   (`ExecutorProcessEscapeTests`, 2026-10-23) demonstrated live that

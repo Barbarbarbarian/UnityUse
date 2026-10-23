@@ -47,6 +47,18 @@ namespace UnityUse.ScriptExecutor
             "System.Net.WebRequest",
             "System.Net.WebResponse",
             "System.Net.Dns",
+            // Unity 原生网络面(2026-10-23 第三轮 P0):Ping 的 isDone 由后台线程置位,
+            // 同步脚本自旋即可等完——/24 ICMP 存活枚举实弹 148ms(ExecutorLanReconTests.N6);
+            // WWW 为废弃 HTTP 客户端,此前仅靠"派发需主循环泵"的偶然遏制,一并显式封禁
+            "UnityEngine.Ping",
+            "UnityEngine.WWW",
+            // Xml 栈的 URL/路径装载类型(2026-10-23 第三轮 P0):ctor(url)/GetEntity(uri) 在 BCL
+            // 内部走 HttpWebRequest(同步出网,网关页面实弹取回)或直接开文件(file:// 与相对路径
+            // 均绕过 IO 沙箱)。字符串解析面(Parse/LoadXml)不受影响;XDocument/XmlReader 的
+            // Load/Create 成员另见 BlockedMembers
+            "System.Xml.XmlTextReader",
+            "System.Xml.XPath.XPathDocument",
+            "System.Xml.XmlUrlResolver",
             // 线程/阻塞(协作式超时只在语句边界检查,卡在单次调用内部无法中断)
             "System.Threading.Thread",
             "System.Threading.Monitor",
@@ -178,6 +190,81 @@ namespace UnityUse.ScriptExecutor
                 ("Newtonsoft.Json.JsonSerializer", "TypeNameAssemblyFormat"),
                 "Deserializing with type names lets payload JSON instantiate arbitrary types; deserialize into an explicit type with TypeNameHandling left off."
             },
+            // Xml 栈的 URL/路径装载与落盘成员(2026-10-23 第三轮 P0):Load/Create(string) 在 BCL
+            // 内部同步发起 HTTP(file:// 与相对路径则直接开文件),全程不经过 System.Net 封禁与
+            // IO 路径校验——网关页面实弹取回(LanReconTests.N2)、项目根外文件实弹读取(N3);
+            // Save/Transform(string,string) 反方向逃逸只读白名单,向任意绝对路径写文件。
+            // 脚本拿不到 Stream/TextReader(System.IO 实例面已封),这些成员对脚本的唯一可达
+            // 形态就是 URL/路径字符串,整名封禁零误伤;字符串解析面(Parse/LoadXml)保持开放
+            {
+                ("System.Xml.Linq.XDocument", "Load"),
+                XmlFetchHint
+            },
+            {
+                ("System.Xml.Linq.XDocument", "LoadAsync"),
+                XmlFetchHint
+            },
+            {
+                ("System.Xml.Linq.XElement", "Load"),
+                XmlFetchHint
+            },
+            {
+                ("System.Xml.XmlDocument", "Load"),
+                XmlFetchHint
+            },
+            {
+                ("System.Xml.XmlReader", "Create"),
+                XmlFetchHint
+            },
+            {
+                ("System.Xml.Xsl.XslCompiledTransform", "Load"),
+                XmlFetchHint
+            },
+            {
+                ("System.Xml.Linq.XDocument", "Save"),
+                XmlWriteHint
+            },
+            {
+                ("System.Xml.Linq.XElement", "Save"),
+                XmlWriteHint
+            },
+            {
+                ("System.Xml.XmlDocument", "Save"),
+                XmlWriteHint
+            },
+            {
+                ("System.Xml.Xsl.XslCompiledTransform", "Transform"),
+                XmlWriteHint
+            },
+            // 第四轮(2026-10-23)实弹补漏:装载入口不止 System.Xml 文档类型——System.Data
+            // (编辑器启动即装载,无条件可达)与旧版 XSLT 类各自持有 URL/路径装载成员,内部
+            // 同样走 XmlReader.Create(url)/HttpWebRequest。脚本可达形态只有 URL/路径字符串
+            // (Stream/TextReader/XmlReader 形态均不可达),整名封禁零误伤。XmlDataDocument
+            // (XmlDocument 子类)由基类链游走覆盖,不单列
+            {
+                ("System.Data.DataSet", "ReadXml"),
+                XmlFetchHint
+            },
+            {
+                ("System.Data.DataSet", "ReadXmlSchema"),
+                XmlFetchHint
+            },
+            {
+                ("System.Data.DataSet", "InferXmlSchema"),
+                XmlFetchHint
+            },
+            {
+                ("System.Data.DataTable", "ReadXml"),
+                XmlFetchHint
+            },
+            {
+                ("System.Data.DataTable", "ReadXmlSchema"),
+                XmlFetchHint
+            },
+            {
+                ("System.Xml.Xsl.XslTransform", "Load"),
+                XmlFetchHint
+            },
         };
 
         /// <summary>静态调用漏斗:BuiltinFunctions.InvokeStaticMethod 解析出 Type 后调用。</summary>
@@ -188,6 +275,80 @@ namespace UnityUse.ScriptExecutor
             if (IsBlockedMember(type, methodName, out var hint))
                 throw BlockedMember(type, $"static '{methodName}'", methodName, hint);
         }
+
+        /// <summary>
+        /// 装载面字符串参数嗅探(2026-10-23 第四轮 P0 兜底):System.Xml*/System.Data* 的成员调用,
+        /// 凡携带 URL/路径形态的字符串参数即拒绝。装载入口的长尾(XmlSchemaSet.Add 这类名字
+        /// 过泛不宜整名封禁的,以及未来的同族 API)无法按名字穷举,在"字符串参数"这一共同
+        /// 咽喉收口。URI 形态(任意 scheme、UNC)直接拒;路径形态解析为绝对路径后按与
+        /// File/Directory 白名单同一把尺校验——允许目录内放行,与 IO 沙箱语义一致。
+        /// 挂点:BuiltinFunctions.InvokeStaticMethod(静态)与 ReflectionHelper.InvokeMethod(实例)。
+        /// </summary>
+        public static void ThrowIfLoaderStringBlocked(Type type, string memberName, object?[]? args)
+        {
+            if (args == null || args.Length == 0) return;
+            var ns = type.Namespace;
+            if (ns == null) return;
+            if (!(ns == "System.Xml" || ns.StartsWith("System.Xml.", StringComparison.Ordinal) ||
+                  ns == "System.Data" || ns.StartsWith("System.Data.", StringComparison.Ordinal)))
+                return;
+
+            foreach (var a in args)
+            {
+                if (a is not string s) continue;
+                if (IsBlockedLoaderString(s, out var reason))
+                {
+                    throw new ScriptRuntimeException(
+                        $"Runtime safety guard: '{memberName}' on type '{type.FullName}' was given a URL/path argument ({reason}) — " +
+                        "the XML/Data loading surface fetches over the network and opens files inside the BCL, where the sandbox's " +
+                        "network and IO checks never run. " + XmlFetchHint);
+                }
+            }
+        }
+
+        /// <summary>装载字符串判定:URI 形态(任意 scheme/UNC)直拒——内容字符串不可能长成这样,
+        /// 零误伤;绝对路径形态(盘符/Unix 根)解析后走 IO 允许目录(与 ValidateProjectPath 同尺),
+        /// 解析失败 fail-closed。相对路径不嗅探:Parse/LoadXml 的内容参数与相对路径无法可靠区分
+        /// (实弹教训:XDocument.Parse 的 XML 文本含路径非法字符,GetFullPath 抛异常被 fail-closed
+        /// 误拦),且相对装载的成员面已被成员级封禁覆盖。</summary>
+        private static bool IsBlockedLoaderString(string? s, out string reason)
+        {
+            reason = string.Empty;
+            if (string.IsNullOrEmpty(s)) return false;
+
+            if (s.Contains("://") || s.StartsWith("//") || s.StartsWith("\\"))
+            {
+                reason = $"URI '{TrimForMessage(s)}'";
+                return true;
+            }
+
+            var isDriveRooted = s.Length >= 2 &&
+                                ((s[0] >= 'A' && s[0] <= 'Z') || (s[0] >= 'a' && s[0] <= 'z')) &&
+                                s[1] == ':';
+            if (!isDriveRooted && !s.StartsWith("/"))
+                return false;
+
+            string full;
+            try
+            {
+                full = System.IO.Path.GetFullPath(s);
+            }
+            catch
+            {
+                reason = $"unresolvable path '{TrimForMessage(s)}'";
+                return true;
+            }
+            foreach (var root in BuiltinFunctions.GetAllowedPathRoots())
+            {
+                if (root != null && BuiltinFunctions.IsWithinRoot(full, root))
+                    return false;
+            }
+            reason = $"path '{TrimForMessage(full)}' outside allowed directories";
+            return true;
+        }
+
+        private static string TrimForMessage(string s) =>
+            s.Length <= 60 ? s : s.Substring(0, 57) + "...";
 
 #if UNITY_EDITOR
         /// <summary>
@@ -374,10 +535,16 @@ namespace UnityUse.ScriptExecutor
         private static bool IsBlockedMember(Type type, string member, out string hint)
         {
             hint = string.Empty;
-            var fullName = type.FullName;
-            if (fullName == null) return false;
-
-            return BlockedMembers.TryGetValue((fullName, member), out hint);
+            // 基类链游走(2026-10-23 第四轮):成员键此前按全名精确匹配——XmlDataDocument
+            // (XmlDocument 子类)的 Load 即漏堵实弹证实。被禁成员的承载类型的任何派生类
+            // 都是同一能力面(继承即继承成员),沿基类链逐级匹配
+            for (var t = type; t != null; t = t.BaseType)
+            {
+                var fullName = t.FullName;
+                if (fullName != null && BlockedMembers.TryGetValue((fullName, member), out hint))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>
@@ -396,6 +563,19 @@ namespace UnityUse.ScriptExecutor
             "For sandboxed file reads use System.IO.File.ReadAllText(path) (project directory only). " +
             "For actions outside Unity — spawning processes, opening files or URLs, system settings — " +
             "use your own host-side tools, or ask the user to perform them manually.";
+
+        /// <summary>Xml 装载成员(URL/路径形态)的统一变通指引:读走 File.ReadAllText 白名单 + Parse。</summary>
+        private const string XmlFetchHint =
+            "Loading XML by URL or file path goes through the BCL's own resolver — it fetches over " +
+            "the network and reads files without the sandbox's IO checks. Read the text with " +
+            "System.IO.File.ReadAllText(path) (project directory only), then parse it with " +
+            "XDocument.Parse(text) / XmlDocument.LoadXml(text).";
+
+        /// <summary>Xml 落盘成员的统一变通指引:只读白名单设计内无文件写,序列化文本走脚本返回值。</summary>
+        private const string XmlWriteHint =
+            "Writing XML to a file path is outside the sandbox's read-only IO whitelist by design. " +
+            "Serialize in memory instead (doc.ToString()) and return the text from your script, " +
+            "or ask the user to save it manually.";
 
         private static ScriptRuntimeException Blocked(Type type, string operation, string reason) =>
             new ScriptRuntimeException(
