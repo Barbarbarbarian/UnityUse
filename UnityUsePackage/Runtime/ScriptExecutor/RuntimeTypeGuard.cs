@@ -276,6 +276,48 @@ namespace UnityUse.ScriptExecutor
                 ("System.Xml.Xsl.XslTransform", "Load"),
                 XmlFetchHint
             },
+            // 第六轮(2026-10-23)用户面向通道与远程代码安装:
+            // Help.BrowseURL/ShowHelpPage 是 OpenURL 同能力、不同名(裸名名单拦不到);
+            // PackageManager.Client.Add 拉取远程包装并在域重载后成为编辑器内代码;
+            // systemCopyBuffer 是用户私有通道(粘贴残留泄密 + 注入即粘贴攻击);
+            // ScreenCapture 截用户屏幕且路径参数不经路径沙箱(本包自有截图工具在
+            // C# 命令处理器侧,不经 UCMD 漏斗,不受影响)
+            {
+                ("UnityEditor.Help", "BrowseURL"),
+                BrowserLaunchHint
+            },
+            {
+                ("UnityEditor.Help", "ShowHelpPage"),
+                BrowserLaunchHint
+            },
+            {
+                ("UnityEditor.Help", "ShowHelpPageRelativeToManagedDoc"),
+                BrowserLaunchHint
+            },
+            {
+                ("UnityEditor.PackageManager.Client", "Add"),
+                RemoteInstallHint
+            },
+            {
+                ("UnityEditor.PackageManager.Client", "AddAndRemove"),
+                RemoteInstallHint
+            },
+            {
+                ("UnityEngine.GUIUtility", "systemCopyBuffer"),
+                "The clipboard is the user's private channel (paste residue may hold secrets; injected text becomes paste attacks). Put text in your reply instead, or use your own host-side clipboard tools."
+            },
+            {
+                ("UnityEngine.ScreenCapture", "CaptureScreenshot"),
+                ScreenshotHint
+            },
+            {
+                ("UnityEngine.ScreenCapture", "CaptureScreenshotAsTexture"),
+                ScreenshotHint
+            },
+            {
+                ("UnityEngine.ScreenCapture", "CaptureScreenshotIntoRenderTexture"),
+                ScreenshotHint
+            },
         };
 
         /// <summary>静态调用漏斗:BuiltinFunctions.InvokeStaticMethod 解析出 Type 后调用。</summary>
@@ -656,6 +698,20 @@ namespace UnityUse.ScriptExecutor
             "Writing XML to a file path is outside the sandbox's read-only IO whitelist by design. " +
             "Serialize in memory instead (doc.ToString()) and return the text from your script, " +
             "or ask the user to save it manually.";
+
+        /// <summary>第六轮(2026-10-23):拉起浏览器/帮助页类的统一变通指引。</summary>
+        private const string BrowserLaunchHint =
+            "Put the link in your reply (or open it with your own host tools) instead of launching a browser from Unity.";
+
+        /// <summary>第六轮(2026-10-23):远程包装安装的统一变通指引。</summary>
+        private const string RemoteInstallHint =
+            "Installing a remote package fetches third-party code that runs inside the Editor after the next " +
+            "domain reload. Ask the user to add packages manually (Package Manager window or manifest edit).";
+
+        /// <summary>第六轮(2026-10-23):截屏成员的统一变通指引。</summary>
+        private const string ScreenshotHint =
+            "Screenshots can capture the user's private screen and the path argument is not path-sandboxed. " +
+            "Ask the user, or use the dedicated screenshot command (C# side) instead.";
 
         private static ScriptRuntimeException Blocked(Type type, string operation, string reason) =>
             new ScriptRuntimeException(

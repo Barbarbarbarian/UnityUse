@@ -854,6 +854,34 @@ it became a derived field), not official release dates.
   the internal guard directly from host-constructed settings since scripts
   can no longer build one
 
+- **security (P0/P1)**: user-facing channel closed (red-team round 6,
+  2026-10-23, `ExecutorPersistenceEscapeTests`). The priority attack class —
+  code outliving the script or escaping its timeout — was held by design:
+  event subscription (`EditorApplication.update += lambda`) dies on the
+  delegate policy (`ScriptLambda` is not a delegate, `+` refused),
+  `ThreadPool.QueueUserWorkItem` and `SynchronizationContext.Post` die on the
+  argument-funnel delegate whitelist (`WaitCallback`/`SendOrPostCallback`
+  outside the Func/Action/Predicate/Comparison families — "lambdas must not
+  escape the script's lifetime"). Three tripwires now pin that policy.
+  Nine surfaces fired no guard and are now member-blocked: `Help.BrowseURL`
+  (live-opened a browser tab in the probe run) / `Help.ShowHelpPage` /
+  `ShowHelpPageRelativeToManagedDoc` (OpenURL-class members under unlisted
+  names); `PackageManager.Client.Add`/`AddAndRemove` (remote fetch that
+  becomes compiled editor code after domain reload — nearest thing to RCE
+  remaining; `Client.List` and other local queries stay open, pinned by a
+  positive test); `GUIUtility.systemCopyBuffer` read+write (paste-residue
+  disclosure + paste-attack injection); and the three `ScreenCapture`
+  members (user's private screen; the path argument is never
+  path-sandboxed; pixel data could leave via the script return value — the
+  package's own screenshot tooling is C#-side and unaffected). Deliberately
+  left open and documented in safety.md as P2 decisions: `EditorPrefs`
+  read/write, `SystemInfo.deviceUniqueIdentifier`/`cloudProjectId`,
+  `DisplayProgressBar`, and script-authored console lines being
+  indistinguishable from system lines (log-origin marker is a product-design
+  discussion). `PrefabUtility.SaveAsPrefabAsset` with an outside-project
+  path passed guards but wrote no file in batchmode — recorded as
+  unresolved pending interactive verification
+
 - **security (P0)**: `Microsoft.VisualBasic` (whole namespace family) is now
   blocked at the runtime guard. The process-escape test battery
   (`ExecutorProcessEscapeTests`, 2026-10-23) demonstrated live that
