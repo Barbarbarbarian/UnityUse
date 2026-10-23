@@ -6,6 +6,7 @@ UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
 
 - **承诺**：已知危险能力类目一律拒绝。拦截分两层——静态层（`SafetyChecker`）看源码里写的名字，运行时层（`RuntimeTypeGuard`）看实际解析出的真实类型（别名、`getType`、返回值链、基类链/派生类都收口）。文件访问仅 `File`/`Directory` 只读白名单且限制路径。拒绝消息附变通指引（改用 agent 自己的 host 侧工具 / 把链接放进回复 / 请用户手工执行）。
 - **不承诺**：黑名单无法穷尽 .NET/Mono/Unity 的 API 面，名单之外的未知危险成员**理论上可达**。名单随安全审计持续演进，因此这里按类目声明、不做完备性承诺。发现逃逸向量欢迎报告。
+- **管辖边界（2026-10-23 审计确立）**：名单管辖的是**标准运行时（BCL）+ Unity/Editor API 面**——它们存在于任何宿主、与项目选择无关。项目/插件自行装入的程序集按"宿主已信任"对待，沙盒不做第三方程序集的能力审查（硬边界需要允许清单模型，属有意取舍而非缺陷）。注意程序集可被脚本经程序集限定名**按需装入** AppDomain（`getType("Type, AssemblyName")` → `Type.GetType` 触发 Mono 框架目录解析），装入后的使用面仍全部经过能力漏斗；框架目录内的 VB 运行时即经此路径实弹验证后整族封禁（见下）。
 - **边界**：脚本以编辑器进程权限运行，**不要对不可信来源的 UCMD 脚本直接执行**；持有敏感凭据的环境请自行权衡。Release Player 构建更严（非公共成员读禁用、DebugUtils 编译期整类剔除）。
 
 另见 execute_script 层约束（`Tools 文档`）：`args` 键必须由脚本 `@param` 声明（防注入）；`script_path` 必须位于工程根内；`delete_on_success` 仅删工程内 `*.ucmd`。
@@ -15,7 +16,7 @@ UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
 - **文件系统（流类型）**：`System.IO` 实例面全禁——`FileInfo`/`DirectoryInfo`/`FileStream`/`StreamReader`/`StreamWriter`/`BinaryReader`/`BinaryWriter` 及一切 `Stream` 派生类型；`File`/`Directory` 仅只读白名单（见下节）
 - **网络出网**：`System.Net` 全族（`WebClient`/`HttpClient`/`Socket`/`TcpClient`/`UdpClient`/`HttpWebRequest` 等）、`UnityEngine.Networking`（`UnityWebRequest`）、`System.Media.SoundPlayer`
 - **线程/阻塞调用**：`Thread`、`Monitor`、同步原语（`Mutex`/`Semaphore`/`WaitHandle` 族等，短名/全名都拦）；`System.Threading.Tasks.Task` 仅拦全限定名（短名 `Task` 常是游戏项目任务系统的自有类）。UCMD 在编辑器主线程执行，阻塞调用会冻结编辑器且协作式超时无法触发——**等待请拆分多次 CLI 调用**（Bash `sleep`，期间编辑器照常运行、帧照常推进）
-- **进程/系统**：`Process`/`ProcessStartInfo`/`EventLog`/`PerformanceCounter`、`AppDomain`/`Activator`/`Delegate`、`System.Environment`（整类型，含 `Exit`/`UserName`）、注册表（`Microsoft.Win32`）
+- **进程/系统**：`Process`/`ProcessStartInfo`/`EventLog`/`PerformanceCounter`、`AppDomain`/`Activator`/`Delegate`、`System.Environment`（整类型，含 `Exit`/`UserName`）、注册表（`Microsoft.Win32`）、`Microsoft.VisualBasic` 整族（`Interaction.Shell` 进程衍生、`FileIO.FileSystem` 全量写/删绕过只读白名单、`Devices` 网络+键鼠注入——2026-10-23 实弹逃脱后封禁；该程序集可被脚本经限定名按需装载，故按命名空间整族拦截）、Unity 自带进程包装族（`UnityEditor.Utils`——`Utils.Program` 为构建管线自用的 Process 包装，任何宿主都在场；2026-10-23 红队探针后整族封禁，该命名空间无公开类型、零误伤）
 - **委托值（2026-10 封禁）**：从 .NET 拿到的真委托（`CreateDelegate` 造的、事件读出的、API 返回的、类型化集合 `List<Func<..>>` 的元素）一律惰性——不可直呼、不可传参、不可写入对象成员；沙盒只执行脚本自己写的 lambda（实参漏斗白名单现造真委托）。`MethodInfo.CreateDelegate` 已入反射黑名单、`System.Linq.Expressions`（表达式树）整族封禁——铸造源头即拦
 - **进程衍生成员**：`Application.OpenURL`、`EditorUtility.RevealInFinder`/`OpenWithDefaultApp`、`EditorApplication.OpenProject`、`EditorSceneManager.OpenProject`
 - **编辑器杀伤**：`EditorApplication.Exit`（杀编辑器进程）、`EditorUtility.DisplayDialog`/`DisplayDialogComplex`/`DisplayDialogManual`（模态冻结主线程）

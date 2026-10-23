@@ -96,6 +96,16 @@ namespace UnityUse.ScriptExecutor
             "UnityEngine.Experimental.Networking",     // 旧版 Networking(同上)
             "Microsoft.Win32",                         // 注册表:Registry/RegistryKey 持久化(2026-10 P0)
             "System.Media",                            // SoundPlayer 同步 HTTP(2026-10 P1)
+            "Microsoft.VisualBasic",                   // VB 运行时整族(2026-10-23 P0):Interaction.Shell 进程衍生、
+                                                       // FileIO.FileSystem 全量写/删(绕过 System.IO 只读白名单)、
+                                                       // Devices 网络+键鼠注入——四类封禁集于一身的标准库程序集;
+                                                       // 且可被脚本经限定名 getType("…, Microsoft.VisualBasic")
+                                                       // 按需装载(ExecutorProcessEscapeTests.E3 实弹证明),按 BCL 面整族封禁
+            "UnityEditor.Utils",                       // 编辑器内部工具族(2026-10-23 P1):Utils.Program 是构建管线自用
+                                                       // 的 Process 包装——每个宿主在场、点式名可解析、此前不在任何名单;
+                                                       // 实弹探针(ExecutorProcessEscapeTests.R1)显示其唯一可用构造吃
+                                                       // ProcessStartInfo(已封禁类型)才未遂,属偶然遏制而非设计,整族封禁
+                                                       // (该命名空间无任何公开类型,脚本零正当用途,零误伤)
         };
 
         // System.IO 命名空间里放行的静态类型:File/Directory 随后由 ValidateIoOperation

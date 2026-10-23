@@ -759,6 +759,57 @@ it became a derived field), not official release dates.
   and the preserved positive paths (token direct call, typed variable as
   LINQ argument, untyped `List<object>` tokens)
 
+- **security (P0)**: `Microsoft.VisualBasic` (whole namespace family) is now
+  blocked at the runtime guard. The process-escape test battery
+  (`ExecutorProcessEscapeTests`, 2026-10-23) demonstrated live that
+  `Microsoft.VisualBasic.Interaction.Shell("calc.exe")` launches a process
+  when a runnable VB runtime is present in the editor AppDomain — and the
+  assembly needs no host action to get there: a script alone can load it on
+  demand via an assembly-qualified name (`getType("Microsoft.VisualBasic.
+  Interaction, Microsoft.VisualBasic")` rides `Type.GetType` into Mono's
+  framework-dir resolver). What kept that load inert before the fix was
+  three implementation accidents (raw `Type` values have no static-call
+  funnel; `PreloadAllTypes` is one-shot and eager, so the type cache is
+  always built before a script could load the assembly; the `Type.GetType`
+  cache write-through keys only the qualified name), none designed as
+  security. The same assembly also bundles `FileIO.FileSystem` (a full
+  write/delete surface bypassing the read-only IO whitelist) and `Devices`
+  (network + keyboard/mouse injection), so the namespace breaks four
+  documented deny categories at once — closed as a BCL-surface family block
+  in `RuntimeTypeGuard.BlockedNamespacePrefixes`, consistent with the
+  `Microsoft.Win32`/`System.Media` precedents. The sandbox's trust boundary
+  is now documented in the script_ref safety section: the lists police the
+  standard runtime + Unity API surface; host-loaded project/plugin
+  assemblies stay inside the host's trust boundary by design. Regression
+  tests (forced-load escape probe E3): Shell launch + FileIO write bypass,
+  red before the fix, green after
+
+- **security (P1)**: `UnityEditor.Utils` (whole namespace family) is now
+  blocked at the runtime guard. Red-team round 2 (2026-10-23, shell-command
+  objective: harmless `cmd /c ver` with output capture) identified
+  `UnityEditor.Utils.Program` — Unity's own build-pipeline wrapper around
+  `System.Diagnostics.Process` — as present in every host's startup type
+  cache (dotted names resolve) and off every deny list. The probe
+  `new UnityEditor.Utils.Program("cmd.exe", "/c ver")` failed to construct
+  only by accident of Unity 2022.3's ctor surface: the usable constructor
+  takes a `ProcessStartInfo` (itself a blocked type the script cannot
+  build by any route) and the no-arg ctor is internal (invisible to the
+  executor's public-only reflection) — containment by API shape and
+  visibility luck, not by sandbox design, and version-fragile (any Unity
+  release adding a `(string, string)` ctor or public factory would reopen
+  it silently). Closed as a namespace-family block in
+  `RuntimeTypeGuard.BlockedNamespacePrefixes`; the namespace exposes no
+  public types at all, so there is zero legitimate script use and zero
+  collateral. Recon also confirmed the editor-internal member-block
+  bypass candidates (`InternalEditorUtility.OpenContentsAtUrl` /
+  `RevealInFinder` / `ExecuteMenuItem`) do not exist in 2022.3 — held by
+  absence; the R1–R3 probes stay in the battery as permanent tripwires
+  that turn red the day a Unity version changes that surface.
+  Adjacent off-list surfaces noted in the audit but deliberately not
+  blocked: `PackageManager.Client.Add` (remote code exec via package
+  import — host-trust-boundary territory), `BuildPipeline.BuildPlayer`
+  (spawns Unity's own build tools, not arbitrary commands)
+
 ### Removed
 
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a
