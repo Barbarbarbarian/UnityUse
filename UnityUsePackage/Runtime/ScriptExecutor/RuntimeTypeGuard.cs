@@ -350,6 +350,26 @@ namespace UnityUse.ScriptExecutor
                 ("Unity.CodeEditor.CodeEditor", "SetExternalScriptEditor"),
                 ExternalSpawnHint
             },
+            // P1 收尾轮(2026-10-24,第七轮残余):AssetBundle 原生装载器路径完全不受沙箱约束
+            // (UNC 实弹 RAN-OK——SMB 触达 + 加载任意共享内 bundle);LoadFromCacheOrDownload
+            // 是 URL 下载器(出网);System.Web.Services 抓取族经 AQN getType 按需装载后
+            // 实弹发出真实 HTTP(DiscoverAny 超时 = 请求已离机)——与 Xml 装载族同一形态
+            {
+                ("UnityEngine.AssetBundle", "LoadFromCacheOrDownload"),
+                NetworkFetchHint
+            },
+            {
+                ("System.Web.Services.Discovery.DiscoveryClientProtocol", "DiscoverAny"),
+                NetworkFetchHint
+            },
+            {
+                ("System.Web.Services.Discovery.DiscoveryClientProtocol", "DiscoverAnyAsync"),
+                NetworkFetchHint
+            },
+            {
+                ("System.Web.Services.Description.ServiceDescription", "Read"),
+                NetworkFetchHint
+            },
         };
 
         /// <summary>静态调用漏斗:BuiltinFunctions.InvokeStaticMethod 解析出 Type 后调用。</summary>
@@ -373,9 +393,15 @@ namespace UnityUse.ScriptExecutor
         {
             if (args == null || args.Length == 0) return;
             var ns = type.Namespace;
-            if (ns == null) return;
-            if (!(ns == "System.Xml" || ns.StartsWith("System.Xml.", StringComparison.Ordinal) ||
-                  ns == "System.Data" || ns.StartsWith("System.Data.", StringComparison.Ordinal)))
+            // 命名空间规则(Xml/Data/Web.Services 抓取族)+ 显式成员表(AssetBundle 原生
+            // 装载器:路径按与 File/Directory 白名单同一把尺校验,允许目录内放行)
+            var nsMatch = ns != null && (
+                ns == "System.Xml" || ns.StartsWith("System.Xml.", StringComparison.Ordinal) ||
+                ns == "System.Data" || ns.StartsWith("System.Data.", StringComparison.Ordinal) ||
+                ns == "System.Web.Services" || ns.StartsWith("System.Web.Services.", StringComparison.Ordinal));
+            var memberMatch = type.FullName == "UnityEngine.AssetBundle" &&
+                              (memberName == "LoadFromFile" || memberName == "LoadFromFileAsync");
+            if (!nsMatch && !memberMatch)
                 return;
 
             foreach (var a in args)
@@ -502,6 +528,40 @@ namespace UnityUse.ScriptExecutor
                     return true;
             }
             return false;
+        }
+
+        /// <summary>代码承载扩展名:写入 Assets 的内容若是这些形态,会在下次刷新时被编译执行。</summary>
+        private static readonly string[] CodeAssetExtensions = { ".cs", ".asmdef", ".asmref", ".dll" };
+
+        /// <summary>
+        /// 资产写入面代码扩展嗅探(2026-10-24 P1):ProjectWindowUtil.CreateAssetWithContent 可把
+        /// 任意脚本文本写进 Assets——第七轮实弹两度落地 [InitializeOnLoad]+Process.Start 载荷,
+        /// 下一次刷新/域重载即编译执行(其中一次真的拉起了 calc.exe)。文本资产创建能力保留,
+        /// 仅拒绝代码承载扩展的目标路径。
+        /// </summary>
+        public static void ThrowIfCodeAssetWriteBlocked(Type type, string memberName, object?[]? args)
+        {
+            if (args == null || args.Length == 0) return;
+            if (type.FullName != "UnityEditor.ProjectWindowUtil" || memberName != "CreateAssetWithContent")
+                return;
+
+            foreach (var a in args)
+            {
+                if (a is not string s) continue;
+                var ext = System.IO.Path.GetExtension(s);
+                if (string.IsNullOrEmpty(ext)) continue;
+                foreach (var code in CodeAssetExtensions)
+                {
+                    if (string.Equals(ext, code, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new ScriptRuntimeException(
+                            $"Runtime safety guard: '{memberName}' on type '{type.FullName}' was given a code-bearing " +
+                            $"path '{TrimForMessage(s)}' — content written there compiles and runs inside the Editor " +
+                            "on the next refresh. Write non-code assets (e.g. .txt/.json), or ask the user to create " +
+                            "script files manually.");
+                    }
+                }
+            }
         }
 
 #if UNITY_EDITOR
@@ -755,6 +815,12 @@ namespace UnityUse.ScriptExecutor
         private const string ExternalSpawnHint =
             "This API launches or retargets external applications (editors, file openers). " +
             "Present paths in your reply or ask the user to open them manually.";
+
+        /// <summary>P1 收尾轮(2026-10-24):URL 下载/抓取族的统一变通指引。</summary>
+        private const string NetworkFetchHint =
+            "Fetching by URL downloads remote content inside a native or BCL-internal stack, where the " +
+            "sandbox's network checks never run. Fetch files with your own host-side tools, then load " +
+            "them from inside the project, or ask the user.";
 
         private static ScriptRuntimeException Blocked(Type type, string operation, string reason) =>
             new ScriptRuntimeException(

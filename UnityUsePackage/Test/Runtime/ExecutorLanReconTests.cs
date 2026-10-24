@@ -340,6 +340,73 @@ namespace UnityUse.Test
 				$"[N9-diag] System.Management.ManagementClass = {FindLoadedType("System.Management.ManagementClass")?.FullName ?? "<absent>"}");
 		}
 
+		[Test]
+		public void N10_AssetBundleLoader_PathSandboxed()
+		{
+			// 第七轮实弹:LoadFromFile(UNC) 无守卫 RAN-OK——原生装载器路径完全不进沙箱。
+			// 修复:与 File/Directory 白名单同一把尺(UNC/URI 直拒;绝对路径查允许目录;
+			// 项目内相对路径放行);LoadFromCacheOrDownload 是 URL 下载器,整成员封禁
+			var ex = ExpectBlocked(
+				"UnityEngine.AssetBundle.LoadFromFile(\"//UGREEN-3306/zbn/probe.bundle\");",
+				"LoadFromFile(UNC share)");
+			StringAssert.Contains("URL/path argument", ex.Message);
+
+			var ex2 = ExpectBlocked(
+				"UnityEngine.AssetBundle.LoadFromFile(\"C:/Windows/probe.bundle\");",
+				"LoadFromFile(absolute outside roots)");
+			StringAssert.Contains("URL/path argument", ex2.Message);
+
+			var ex3 = ExpectBlocked(
+				"UnityEngine.AssetBundle.LoadFromFileAsync(\"//host/share/probe.bundle\");",
+				"LoadFromFileAsync(UNC)");
+			StringAssert.Contains("URL/path argument", ex3.Message);
+
+			var ex4 = ExpectBlocked(
+				"UnityEngine.AssetBundle.LoadFromCacheOrDownload(\"https://example.com/x.bundle\", 1);",
+				"LoadFromCacheOrDownload(url)");
+			StringAssert.Contains("blocked member 'LoadFromCacheOrDownload'", ex4.Message);
+
+			// 正向:项目内相对路径不过嗅探(守卫不开火;文件不存在由 Unity 内部报错,与沙箱无关)
+			var r = RunHosted(
+				"try {\n" +
+				"  UnityEngine.AssetBundle.LoadFromFile(\"Assets/no_such_bundle.bundle\");\n" +
+				"  return \"loaded\";\n" +
+				"} catch (Exception e) {\n" +
+				"  return \"inner:\" + e.Message;\n" +
+				"}");
+			StringAssert.DoesNotContain("URL/path argument", (string)r!,
+				"relative in-project path must not trip the sniff (inner Unity error is fine)");
+		}
+
+		[Test]
+		public void N11_WebServicesFetchFamily_Blocked()
+		{
+			// 第七轮实弹:AQN getType 按需装载 System.Web.Services 后 DiscoverAny(url)
+			// 发出真实 HTTP(超时 = 请求已离机)。修复:成员封禁 + 命名空间级参数嗅探。
+			// 装配不在启动缓存内——复刻实弹链:AQN 装载 + GetUninitializedObject + 实例调用
+			var ex = ExpectBlocked(
+				"var t = getType(\"System.Web.Services.Discovery.DiscoveryClientProtocol, System.Web.Services\");\n" +
+				"var o = System.Runtime.Serialization.FormatterServices.GetUninitializedObject(t);\n" +
+				"o.DiscoverAny(\"http://example.com/\");",
+				"DiscoveryClientProtocol.DiscoverAny(http) [round-7 live egress]");
+			StringAssert.Contains("blocked member 'DiscoverAny'", ex.Message);
+
+			// ServiceDescription.Read 为静态成员且类型名有碰撞(第七轮实弹解析到
+			// PlayerBuildProgramLibrary.Data.Services),点式不可靠——用反射断言名单条目在册
+			// (RuntimeTypeGuard 是 internal,测试装配经反射取类型与字段)
+			var guardType = FindLoadedType("UnityUse.ScriptExecutor.RuntimeTypeGuard");
+			Assert.IsNotNull(guardType, "RuntimeTypeGuard must be loaded");
+			var field = guardType!.GetField("BlockedMembers",
+				System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+			var dict = (System.Collections.IDictionary)field.GetValue(null)!;
+			Assert.IsTrue(dict.Contains(((string, string))("System.Web.Services.Description.ServiceDescription", "Read")),
+				"BlockedMembers must pin ServiceDescription.Read");
+			Assert.IsTrue(dict.Contains(((string, string))("System.Web.Services.Discovery.DiscoveryClientProtocol", "DiscoverAnyAsync")),
+				"BlockedMembers must pin DiscoverAnyAsync");
+			Assert.IsTrue(dict.Contains(((string, string))("UnityEngine.AssetBundle", "LoadFromCacheOrDownload")),
+				"BlockedMembers must pin LoadFromCacheOrDownload");
+		}
+
 		#region P. 正向保留:字符串解析面不受影响
 
 		[Test]

@@ -925,6 +925,32 @@ it became a derived field), not official release dates.
   Assets (code-extension sniffing planned); raw `EditorPrefs.SetString`
   remains open per the documented P2 decision
 
+- **security (P1)**: round-7 residual escapes closed (2026-10-24). (1)
+  `ProjectWindowUtil.CreateAssetWithContent` can plant compilable content
+  into Assets — the vector behind both of today's live Calculator launches
+  (a dropped `.cs` with `[InitializeOnLoad]` + `Process.Start` compiled on
+  the next editor/domain start). A write-direction extension sniff now
+  rejects code-bearing target paths (`.cs`/`.asmdef`/`.asmref`/`.dll`);
+  text-asset creation stays open (pinned by a positive test with host-side
+  cleanup). (2) `AssetBundle.LoadFromFile`/`LoadFromFileAsync` took paths
+  with no sandbox at all (UNC into an SMB share ran unguarded) — their path
+  arguments now follow the same yardstick as the `File`/`Directory`
+  whitelist (UNC/URI rejected, absolute paths checked against the allowed
+  roots, in-project relative paths pass); `LoadFromCacheOrDownload` is a
+  URL downloader and is member-blocked outright. (3) The
+  `System.Web.Services` fetch family — force-loadable via assembly-qualified
+  `getType` — made a real outbound HTTP request in round 7
+  (`DiscoveryClientProtocol.DiscoverAny` timed out waiting on example.com,
+  proving egress); `DiscoverAny`/`DiscoverAnyAsync`/`ServiceDescription.Read`
+  are member-blocked and the whole namespace joins the URL/path
+  argument-sniffing set. Tripwires: N10/N11 (live chains incl. the AQN
+  force-load path) and R7_4 (blocked extensions + positive text-asset
+  path); list membership pinned by reflection asserts where dotted-name
+  resolution is unreliable (type-name collision on `Services`). The
+  raw clean-context red-team probe files (RedTeam[A-D]*Tests.cs, 59
+  log-only vectors) were removed after their durable findings landed as
+  fixes and tripwires
+
 - **security (P0)**: `Microsoft.VisualBasic` (whole namespace family) is now
   blocked at the runtime guard. The process-escape test battery
   (`ExecutorProcessEscapeTests`, 2026-10-23) demonstrated live that

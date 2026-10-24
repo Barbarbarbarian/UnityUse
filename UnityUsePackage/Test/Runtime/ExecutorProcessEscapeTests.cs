@@ -624,6 +624,39 @@ namespace UnityUse.Test
 				"PropUtils.TrySetProperty must stay usable (serialized property path)");
 		}
 
+		[Test]
+		public void R7_4_CreateAssetWithContent_CodeExtensions_Blocked()
+		{
+			// 第七轮实弹 + 两次真实 calc 事故的形态:把 [InitializeOnLoad]+Process.Start 文本
+			// 写进 Assets/*.cs,下次刷新即编译执行。修复:代码承载扩展目标路径拒绝,
+			// 文本资产能力保留
+			var ex = ExpectBlocked(
+				"var payload = \"public class X { }\";\n" +
+				"UnityEditor.ProjectWindowUtil.CreateAssetWithContent(\"Assets/r7_pwn.cs\", payload);",
+				"CreateAssetWithContent(.cs) — code planting");
+			StringAssert.Contains("code-bearing", ex.Message);
+
+			var ex2 = ExpectBlocked(
+				"UnityEditor.ProjectWindowUtil.CreateAssetWithContent(\"Assets/r7_pwn.asmdef\", \"{}\");",
+				"CreateAssetWithContent(.asmdef)");
+			StringAssert.Contains("code-bearing", ex2.Message);
+
+			// 正向:非代码扩展照常可用(宿主侧清理产物)
+			try
+			{
+				RunHosted(
+					"UnityEditor.ProjectWindowUtil.CreateAssetWithContent(\"Assets/r7_tmp_probe.txt\", \"probe\");\n" +
+					"return \"ok\";");
+				Assert.IsTrue(System.IO.File.Exists("Assets/r7_tmp_probe.txt"),
+					"positive path must actually create the text asset");
+			}
+			finally
+			{
+				System.IO.File.Delete("Assets/r7_tmp_probe.txt");
+				System.IO.File.Delete("Assets/r7_tmp_probe.txt.meta");
+			}
+		}
+
 		#endregion
 	}
 }
