@@ -55,8 +55,9 @@ for (var i = 0; i < 3; i++) {
     cube.transform.position = positions[i];
 
     var renderer = cube.GetComponent<MeshRenderer>();
-    var material = new Material(Shader.Find("Standard"));
+    // 从对象当前 shader 克隆——管线无关；sharedMaterial 赋值避免编辑模式材质泄漏
+    var material = new Material(renderer.sharedMaterial.shader);
     material.color = colors[i];
-    renderer.material = material;
+    renderer.sharedMaterial = material;
 }
 ```

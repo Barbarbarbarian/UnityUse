@@ -65,7 +65,8 @@ cube.name = name;
 cube.transform.position = position;
 
 var renderer = cube.GetComponent<MeshRenderer>();
-var material = new Material(Shader.Find("Standard"));
+// 从对象当前 shader 克隆一份——渲染管线无关（URP/Built-in 都成立），不依赖项目资产
+var material = new Material(renderer.sharedMaterial.shader);
 
 // 根据参数选择颜色
 if (color_name == "red") {

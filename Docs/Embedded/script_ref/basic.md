@@ -391,7 +391,7 @@ cube.GetComponent<MeshRenderer>();
 
 // 静态方法
 GameObject.Find("Main Camera");
-Shader.Find("Standard");
+Shader.Find("Universal Render Pipeline/Lit");   // URP 工程；Built-in 管线用 "Standard"
 
 // 使用类型关键字的静态方法（小写类型名也支持）
 string.Format("{0} + {1} = {2}", 1, 2, 3);  // 返回 "1 + 2 = 3"
