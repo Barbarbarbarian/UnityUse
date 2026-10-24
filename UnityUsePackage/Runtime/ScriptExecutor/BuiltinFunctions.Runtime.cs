@@ -126,23 +126,36 @@ namespace UnityUse.ScriptExecutor
             if (args != null && args.Length > 0 && args[0] is UnityEngine.Object original)
             {
                 if (args.Length == 1)
-                    return UnityEngine.Object.Instantiate(original);
+                    return CreatedWithUndo(UnityEngine.Object.Instantiate(original));
 
                 if (args.Length == 2 && args[1] is Transform parent)
-                    return UnityEngine.Object.Instantiate(original, parent);
+                    return CreatedWithUndo(UnityEngine.Object.Instantiate(original, parent));
 
                 if (args.Length == 3 && args[1] is Transform parentWithStays && args[2] is bool worldPositionStays)
-                    return UnityEngine.Object.Instantiate(original, parentWithStays, worldPositionStays);
+                    return CreatedWithUndo(UnityEngine.Object.Instantiate(original, parentWithStays, worldPositionStays));
 
                 if (args.Length == 3 && args[1] is Vector3 position && args[2] is Quaternion rotation)
-                    return UnityEngine.Object.Instantiate(original, position, rotation);
+                    return CreatedWithUndo(UnityEngine.Object.Instantiate(original, position, rotation));
 
                 if (args.Length == 4 && args[1] is Vector3 positionWithParent &&
                     args[2] is Quaternion rotationWithParent && args[3] is Transform parent4)
-                    return UnityEngine.Object.Instantiate(original, positionWithParent, rotationWithParent, parent4);
+                    return CreatedWithUndo(UnityEngine.Object.Instantiate(original, positionWithParent, rotationWithParent, parent4));
             }
 
             return MethodNotHandled;
+        }
+
+        /// <summary>
+        /// 编辑器非播放模式下为脚本新建的实例注册撤销（Ctrl+Z 一次移除整个创建）；
+        /// Play 模式与运行时直返（瞬态，无 Undo 域）。
+        /// </summary>
+        private static UnityEngine.Object CreatedWithUndo(UnityEngine.Object created)
+        {
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+                UnityEditor.Undo.RegisterCreatedObjectUndo(created, $"Instantiate {created.name}");
+#endif
+            return created;
         }
 
         /// <summary>

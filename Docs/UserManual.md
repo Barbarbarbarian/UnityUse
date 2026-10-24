@@ -37,10 +37,10 @@ NovaUnityUse 是一个让 AI Agent 通过脚本驱动 Unity 的工具，同时�
 |------|------|
 | **自动连接** | 无需手动连接，命令执行时自动建立连接 |
 | **双平台支持** | 一套工具同时覆盖 Editor 和 Runtime Player |
-| **Named Pipe + TCP** | 本地用命名管道，局域网用 TCP + UDP 信标发现 |
+| **Named Pipe + TCP** | 本地用命名管道，局域网用 TCP 直连；UDP 自动发现为可选项（默认关，两端显式开启） |
 | **批量高效** | 一个脚本完成多个操作 |
 | **C# 风格语法** | 无需学习新语言，与 Unity C# 代码互通 |
-| **安全沙箱** | 危险操作（网络/进程/工程目录外文件）一律拦截，修改走可撤销通道（Undo） |
+| **安全沙箱** | 危险操作（网络/进程/工程目录外文件）一律拦截；序列化字段写入与组件增删走 Undo 通道（编辑器内可撤销）；方法调用类修改与 Play 模式变更不保证可撤销 |
 
 ---
 
@@ -68,6 +68,7 @@ UnityUse_<version>/<platform>/
 ├── ScriptLanguage/            # UCMD 语言参考（章节文件，script_ref 命令同源）
 ├── UserManual.md              # 本手册
 ├── CSharpCompatibility.md     # 与 C# 的行为差异
+├── novaunity-client-plugin-dsh-<版本>.tgz  # DeepSeek Harness 插件（可选）
 └── IdePlugins/                # IDE 插件（可选）
     ├── VSCode/                # VSCode 扩展（.vsix 安装包）
     └── JetBrains/             # JetBrains TextMate 语法包
@@ -79,6 +80,7 @@ UnityUse_<version>/<platform>/
 |------|------|----------|
 | **CLI Skill** | 通过命令行工具 `UnityUse` 控制 Unity | 脚本自动化、手动操作 |
 | **MCP Server** | 通过 MCP 协议连接 AI Agent | Claude Code 等 AI 助手 |
+| **DeepSeek 插件** | 将 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 DeepSeek Harness | DeepSeek 用户的原生工具面（含脚本调试套件） |
 | **Unity Package** | 安装到 Unity 项目中 | 必需，提供通信服务 |
 
 ---
@@ -127,7 +129,11 @@ MCP 已包含“工作流程”和“语言参考”工具。AI Agent 可借助�
 
 将 `unity_use_cli_skill` 目录复制或符号链接到 AI Agent 的 skills 目录中。
 
-> **注意**：MCP 和 CLI Skill 方式二选一即可，无需同时安装。
+**方式三：DeepSeek 插件（DSH）**
+
+DeepSeek Harness 用户可把发布包中的 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 Harness（按 DeepSeek Harness 的插件安装方式）。同一套核心工具以宿主原生工具面暴露（无需 schema 发现），另含全套脚本调试工具。
+
+> **注意**：MCP 和 CLI Skill 方式二选一即可，无需同时安装；DeepSeek 插件与二者也不冲突。
 
 ### 验证安装
 
@@ -179,7 +185,7 @@ code --install-extension <发布包>/IdePlugins/VSCode/ucmd-syntax-<版本>.vsix
 ### 使用 CLI
 
 ```bash
-# 扫描可用的 Unity 实例（自动发现本地管道 + 局域网 UDP 信标）
+# 扫描本地管道；--include-lan 额外探测局域网（默认关）
 UnityUse scan
 
 # 配对本地 Editor
@@ -264,7 +270,7 @@ cube.name = "MyCube";
 
 | 命令 | 说明 |
 |------|------|
-| `scan` | 扫描可用的 Unity 实例（本地命名管道 + 局域网 UDP 信标） |
+| `scan` | 扫描本地管道实例（`--include-lan` 额外探测局域网，默认关） |
 | `pair` | 配对 Unity 实例（自动识别 NamedPipe / TCP） |
 
 ```bash
@@ -492,12 +498,12 @@ rb.mass = 10f;
 
 语言层面另**不支持**：
 
-- 语句体 lambda（`x => { ... }`）、lock、async/await、类定义（try/catch/finally/throw 与 switch 语句均已支持真语义，见 [CSharpCompatibility.md](CSharpCompatibility.md) §15/§21）
-- LINQ 谓词/选择器形态可用（`Where(x => ...)` 等，需 `using System.Linq;`）；语句体 lambda 与事件回调存储不支持
+- 语句体 lambda（`x => { ... }`）、lock、async/await、类定义、switch 表达式
+- 语句体 lambda 与事件回调存储不支持。LINQ 谓词/选择器形态可用（`Where(x => ...)` 等，需 `using System.Linq;`）；
 
 ---
 
-## 调试脚本（实验性）
+## 调试脚本
 
 脚本报错或执行结果不如预期时，可通过以下方式排查。
 
@@ -666,7 +672,7 @@ Temp/
 - UnityUsePackage 未正确安装
 - Runtime Player 未启用 TCP（`_tcpPort` 设为 0）
 - 防火墙拦截 TCP 连接
-- 局域网 UDP 广播被禁用（信标发现依赖）
+- 跨机场景：局域网自动发现默认关闭（安全考虑，两端显式开启）——Player 侧在 `UnityUseRuntimeServer` 勾选 **Enable Lan Discovery**，客户端用 `scan --include-lan`；或跳过发现，直接 `pair <host>:62211` 直连（知道 IP 时最快）
 
 ### 项目名称变化导致无法连接
 
