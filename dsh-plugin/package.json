@@ -22,7 +22,7 @@
   },
   "scripts": {
     "build": "tsdown",
-    "prepack": "node -e \"require('fs').cpSync('../Docs/Embedded','Docs/Embedded',{recursive:true})\"",
+    "prepack": "node -e \"const fs=require('fs');fs.rmSync('Docs/Embedded',{recursive:true,force:true});fs.cpSync('../Docs/Embedded','Docs/Embedded',{recursive:true})\"",
     "test": "node tests/core/protocol.test.ts && node tests/core/envelope.test.ts && node tests/core/boundary.test.ts",
     "check": "tsc --noEmit"
   },
