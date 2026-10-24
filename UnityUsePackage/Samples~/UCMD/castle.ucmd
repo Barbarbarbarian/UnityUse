@@ -3,7 +3,7 @@
 //       （共创建 55 个对象，低于默认 512 单脚本上限，直接可跑；重复执行幂等——先删旧城堡再建）
 // 结构：地台 + 四面城墙(南墙留门) + 城门(门楣/门柱) + 四角塔楼(穹顶) + 城垛 + 主堡(角楼/旗帜)
 // 特性覆盖：顶层函数定义、泛型 GetComponent、foreach、数组初始化、枚举、属性链赋值、字符串插值
-// 材质：URP Lit 调色板每色一份，经 sharedMaterial 共享——避免 renderer.material 在
+// 材质：每色一份经 sharedMaterial 共享——避免 renderer.material 在
 //       编辑模式实例化材质导致的泄漏警告（初版教训）
 using UnityEngine;
 using UnityEditor;
@@ -38,7 +38,10 @@ GameObject Part(string name, PrimitiveType pt, float x, float y, float z, float 
 
 // 每种颜色一份 URP Lit 材质（场景内嵌对象，随场景保存，删除城堡后自动释放）
 Material MakeMat(float r, float g, float b) {
-    var m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+    // 管线无关：优先 URP Lit，Built-in 管线回退 Standard
+    var shader = Shader.Find("Universal Render Pipeline/Lit");
+    if (shader == null) { shader = Shader.Find("Standard"); }
+    var m = new Material(shader);
     m.color = new Color(r, g, b);
     return m;
 }
