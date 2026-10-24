@@ -23,6 +23,7 @@
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\builtin.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.builtin.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\safety.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.safety.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\addon.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.addon.md" />
+        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\language.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.language.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\workflow\overview.md" LogicalName="UnityUseCore.DocEmbedded.workflow.overview.md" />
     </ItemGroup>
 

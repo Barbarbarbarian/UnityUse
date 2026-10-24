@@ -18,7 +18,7 @@ public class DocsTools
 
     [McpServerTool(Title = "UCMD Language Reference", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
      Description("获取 UCMD 脚本语言参考。**首次编写脚本前建议调用（无参数返回语法速览，含与 C# 的关键差异）**。涵盖变量声明、控制流、类型系统、内置函数、安全限制、插件编写。")]
-    public string ScriptRef([Description("章节选择：basic（基础语法）/ types（类型系统）/ control（控制流）/ builtin（内置函数）/ safety（安全限制）/ addon（Addon 格式）。默认 null 返回速览")] ScriptRefSection? section = null)
+    public string ScriptRef([Description("章节选择：basic（基础语法）/ types（类型系统）/ control（控制流）/ builtin（内置函数）/ safety（安全限制）/ addon（Addon 格式）/ language（语言支持定界与已知陷阱）。默认 null 返回速览")] ScriptRefSection? section = null)
     {
         var key = section?.ToString().ToLowerInvariant();
         if (key != null)

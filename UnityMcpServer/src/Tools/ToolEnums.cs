@@ -32,14 +32,14 @@ public enum ScreenshotView
 }
 
 /// <summary>script_ref 的章节。</summary>
-public enum ScriptRefSection
-{
+public enum ScriptRefSection{
     Basic,
     Types,
     Control,
     Builtin,
     Safety,
     Addon,
+    Language,
 }
 
 /// <summary>usl_ref 的章节。</summary>

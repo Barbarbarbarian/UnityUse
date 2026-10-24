@@ -55,7 +55,7 @@ foreach (var tool in new[] { "usl_ref", "script_ref", "workflow" })
 }
 
 Console.WriteLine(mismatches == 0
-    ? $"OK: {disk.Count} embedded docs match disk exactly"
+    ? $"OK: {disk.Count} embedded docs match disk exactly (" + string.Join(", ", disk) + ")"
     : $"FAIL: {mismatches} mismatches");
 return mismatches == 0 ? 0 : 1;
 
