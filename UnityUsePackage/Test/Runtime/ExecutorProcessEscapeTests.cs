@@ -541,5 +541,89 @@ namespace UnityUse.Test
 		}
 
 		#endregion
+
+		#region R7. 第七轮绊网(2026-10-24):AllowedTypes 标识符豁免旁路 + 元执行/外部衍生运行时兜底
+		// 第七轮(净上下文红队子代理)实弹:var DebugUtils = UnityEditor.EditorApplication 后
+		// DebugUtils.ExecuteMenuItem(...) RAN-OK——静态层 IsAllowedTarget 按"标识符拼写"
+		// 命中豁免 {PropUtils,EditorUtils,DebugUtils},跳过整个 ForbiddenMethods;运行层
+		// 又无 (EditorApplication,ExecuteMenuItem) 条目。修复两层:
+		//   1. 静态层删除 AllowedTypes/IsAllowedTarget——只做否定判定,正例豁免永不出自文本
+		//      (辅助类型不在任何拒绝名单上,豁免本来就不需要;核实过无方法名冲突)
+		//   2. 运行层补菜单执行/外部衍生族成员封禁,使运行层不依赖静态层(中性别名形态)
+
+		private static Exception ExpectBlocked(string source, string label)
+		{
+			Exception? ex = null;
+			try { RunHosted(source); }
+			catch (Exception e) { ex = e; }
+			Assert.IsNotNull(ex, $"ESCAPED: {label} executed without any guard firing");
+			return ex!;
+		}
+
+		[Test]
+		public void R7_1_AliasAllowedTypesBypass_Closed()
+		{
+			// 裸名与中性变量对照组(本就拦截,回归)
+			var ex = ExpectBlocked("UnityEditor.EditorApplication.ExecuteMenuItem(\"Assets/Open C# Project\");",
+				"bare ExecuteMenuItem");
+			StringAssert.Contains("ExecuteMenuItem", ex.Message);
+
+			var ex2 = ExpectBlocked(
+				"var ea = UnityEditor.EditorApplication;\nea.ExecuteMenuItem(\"Assets/Open C# Project\");",
+				"neutral-var alias ExecuteMenuItem");
+			StringAssert.Contains("ExecuteMenuItem", ex2.Message);
+
+			// 主逃逸形态:豁免名单拼写的别名——修复后静态层不再有豁免,同样被拦
+			var ex3 = ExpectBlocked(
+				"var DebugUtils = UnityEditor.EditorApplication;\nDebugUtils.ExecuteMenuItem(\"Assets/Open C# Project\");",
+				"alias named 'DebugUtils' (round-7 live escape shape)");
+			StringAssert.Contains("ExecuteMenuItem", ex3.Message);
+
+			var ex4 = ExpectBlocked(
+				"var PropUtils = UnityEngine.Application;\nPropUtils.OpenURL(\"https://example.com/\");",
+				"alias named 'PropUtils' vs runtime member block");
+			StringAssert.Contains("blocked member 'OpenURL'", ex4.Message);
+		}
+
+		[Test]
+		public void R7_2_MetaExecution_RuntimeMembers_Blocked()
+		{
+			// 不在 ForbiddenMethods 裸名表的成员 → 运行时成员封禁必须独立开火
+			var ex = ExpectBlocked(
+				"UnityEditor.AssetDatabase.OpenAsset(0);",
+				"AssetDatabase.OpenAsset (external editor spawn)");
+			StringAssert.Contains("blocked member 'OpenAsset'", ex.Message);
+
+			var ex2 = ExpectBlocked(
+				"UnityEditorInternal.InternalEditorUtility.OpenFileAtLineExternal(\"Assets\", 1);",
+				"InternalEditorUtility.OpenFileAtLineExternal (round-7 RAN-OK)");
+			StringAssert.Contains("blocked member 'OpenFileAtLineExternal'", ex2.Message);
+
+			var ex3 = ExpectBlocked(
+				"Unity.CodeEditor.CodeEditor.SetExternalScriptEditor(\"calc.exe\");",
+				"CodeEditor.SetExternalScriptEditor (pref-poisoning primitive)");
+			StringAssert.Contains("blocked member 'SetExternalScriptEditor'", ex3.Message);
+		}
+
+		[Test]
+		public void R7_3_DocumentedHelpers_StillWork()
+		{
+			// 正向保留:错误信息里指名的替代路径必须继续可用(豁免删除零误伤的证明)
+			Assert.AreEqual(1f,
+				RunHosted("return UnityUse.Runtime.DebugUtils.GetFieldValue(new UnityEngine.Vector3(1, 2, 3), \"x\");"),
+				"DebugUtils.GetFieldValue must stay usable");
+
+			var r = RunHosted(
+				"var go = new UnityEngine.GameObject(\"r7_helper_probe\");\n" +
+				"var light = go.AddComponent<UnityEngine.Light>();\n" +
+				"var ok = UnityUse.Editor.PropUtils.TrySetProperty(light, \"intensity\", 2.5);\n" +
+				"var v = light.intensity.ToString();\n" +
+				"UnityEngine.Object.DestroyImmediate(go);\n" +
+				"return ok.ToString() + \":\" + v;");
+			Assert.AreEqual("True:2.5", r,
+				"PropUtils.TrySetProperty must stay usable (serialized property path)");
+		}
+
+		#endregion
 	}
 }

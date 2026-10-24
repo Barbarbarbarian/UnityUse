@@ -318,6 +318,38 @@ namespace UnityUse.ScriptExecutor
                 ("UnityEngine.ScreenCapture", "CaptureScreenshotIntoRenderTexture"),
                 ScreenshotHint
             },
+            // 第七轮(2026-10-24)元执行与外部进程衍生面:菜单执行跑的是"项目/任意包装注册的
+            // 全部命令"——开放式执行面;OpenAsset/OpenFileAtLineExternal/CodeEditor 族拉起或
+            // 重定向外部程序(SetExternalScriptEditor 即 kScriptEditorPath 投毒的正规 API 形态)。
+            // 运行时兜底封禁,使本层不再依赖静态层(别名/中性变量形态静态层看不见)
+            {
+                ("UnityEditor.EditorApplication", "ExecuteMenuItem"),
+                MenuExecHint
+            },
+            {
+                ("UnityEditor.EditorUtility", "ExecuteMenuItem"),
+                MenuExecHint
+            },
+            {
+                ("UnityEditor.AssetDatabase", "OpenAsset"),
+                ExternalSpawnHint
+            },
+            {
+                ("UnityEditorInternal.InternalEditorUtility", "OpenFileAtLineExternal"),
+                ExternalSpawnHint
+            },
+            {
+                ("Unity.CodeEditor.CodeEditor", "OSOpenFile"),
+                ExternalSpawnHint
+            },
+            {
+                ("Unity.CodeEditor.CodeEditor", "OpenProject"),
+                ExternalSpawnHint
+            },
+            {
+                ("Unity.CodeEditor.CodeEditor", "SetExternalScriptEditor"),
+                ExternalSpawnHint
+            },
         };
 
         /// <summary>静态调用漏斗:BuiltinFunctions.InvokeStaticMethod 解析出 Type 后调用。</summary>
@@ -712,6 +744,17 @@ namespace UnityUse.ScriptExecutor
         private const string ScreenshotHint =
             "Screenshots can capture the user's private screen and the path argument is not path-sandboxed. " +
             "Ask the user, or use the dedicated screenshot command (C# side) instead.";
+
+        /// <summary>第七轮(2026-10-24):菜单执行的统一变通指引。</summary>
+        private const string MenuExecHint =
+            "Executing a menu item runs whatever command the project or any installed package has registered — " +
+            "an open-ended execution surface the sandbox cannot reason about. Call the specific API for the " +
+            "action you need instead.";
+
+        /// <summary>第七轮(2026-10-24):外部程序拉起/重定向族的统一变通指引。</summary>
+        private const string ExternalSpawnHint =
+            "This API launches or retargets external applications (editors, file openers). " +
+            "Present paths in your reply or ask the user to open them manually.";
 
         private static ScriptRuntimeException Blocked(Type type, string operation, string reason) =>
             new ScriptRuntimeException(

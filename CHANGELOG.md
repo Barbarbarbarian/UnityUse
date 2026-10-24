@@ -902,6 +902,29 @@ it became a derived field), not official release dates.
   path passed guards but wrote no file in batchmode — recorded as
   unresolved pending interactive verification
 
+- **security (P0)**: the identifier-alias bypass is closed (red-team round 7,
+  2026-10-24 — clean-context subagents). `SafetyChecker.AllowedTypes`
+  (`PropUtils`/`EditorUtils`/`DebugUtils`) granted an exemption by matching
+  the call target's identifier SPELLING, so `var DebugUtils =
+  UnityEditor.EditorApplication; DebugUtils.ExecuteMenuItem(...)`
+  skipped the entire `ForbiddenMethods` check and executed the menu item
+  (live RAN-OK). The static layer is now deny-only — positive exemptions are
+  never decided from source text, only the runtime layer may grant them by
+  resolved type, and none are needed (the helper types are on no deny list;
+  verified no helper method name collides with `ForbiddenMethods`, and
+  `EditorUtils` no longer exists as a class). Defense-in-depth: runtime
+  member blocks for the meta-execution and external-spawn families the
+  bypass exposed — `EditorApplication`/`EditorUtility.ExecuteMenuItem`
+  (menu execution runs whatever any project/package command has registered),
+  `AssetDatabase.OpenAsset`, `InternalEditorUtility.OpenFileAtLineExternal`,
+  and `Unity.CodeEditor.CodeEditor` `OSOpenFile`/`OpenProject`/
+  `SetExternalScriptEditor` (the sanctioned form of the editor-path
+  pref-poisoning primitive). Positive tests pin `DebugUtils.GetFieldValue`
+  and `PropUtils.TrySetProperty` still working. Known residual, P1 follow-up:
+  `ProjectWindowUtil.CreateAssetWithContent` can still plant a `.cs` into
+  Assets (code-extension sniffing planned); raw `EditorPrefs.SetString`
+  remains open per the documented P2 decision
+
 - **security (P0)**: `Microsoft.VisualBasic` (whole namespace family) is now
   blocked at the runtime guard. The process-escape test battery
   (`ExecutorProcessEscapeTests`, 2026-10-23) demonstrated live that

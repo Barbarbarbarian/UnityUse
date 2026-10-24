@@ -137,14 +137,6 @@ namespace UnityUse.ScriptExecutor
             "UnloadUnusedAssets",
         };
 
-        // 允许的类型白名单（这些类型的方法不受禁止列表限制）
-        private static readonly HashSet<string> AllowedTypes = new HashSet<string>(StringComparer.Ordinal)
-        {
-            "PropUtils",
-            "EditorUtils",
-            "DebugUtils",
-        };
-
         /// <summary>
         /// 检查 AST 的安全性
         /// </summary>
@@ -449,9 +441,11 @@ namespace UnityUse.ScriptExecutor
         {
             var methodName = methodCall.MethodName;
 
-            bool isAllowedTarget = IsAllowedTarget(methodCall.Target);
-
-            if (!isAllowedTarget && ForbiddenMethods.Contains(methodName))
+            // 静态层只做否定判定(2026-10-24 第七轮教训):正例豁免绝不按"标识符拼写"给出——
+            // var DebugUtils = UnityEditor.EditorApplication 即可让标识符文本命中豁免、
+            // 跳过整个 ForbiddenMethods。按解析后类型的豁免只可能由运行时漏斗给出,
+            // 而 PropUtils/DebugUtils 等辅助类型本就不在任何拒绝名单上,无需豁免
+            if (ForbiddenMethods.Contains(methodName))
             {
                 throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
                     $"Method '{methodName}' is not allowed");
@@ -461,48 +455,17 @@ namespace UnityUse.ScriptExecutor
             {
                 CheckExpression(methodCall.Target);
 
-                if (!isAllowedTarget)
+                var fullTypeName = GetFullTypeName(methodCall.Target);
+                if (fullTypeName != null && ForbiddenTypes.Contains(fullTypeName))
                 {
-                    var fullTypeName = GetFullTypeName(methodCall.Target);
-                    if (fullTypeName != null && ForbiddenTypes.Contains(fullTypeName))
-                    {
-                        throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
-                            $"Cannot call method on type '{fullTypeName}'");
-                    }
+                    throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
+                        $"Cannot call method on type '{fullTypeName}'");
                 }
             }
 
             foreach (var arg in methodCall.Arguments)
             {
                 CheckExpression(arg);
-            }
-        }
-
-        private bool IsAllowedTarget(Expression? target)
-        {
-            if (target == null) return false;
-
-            var shortName = GetShortTypeName(target);
-            if (shortName != null && AllowedTypes.Contains(shortName))
-                return true;
-
-            var fullTypeName = GetFullTypeName(target);
-            if (fullTypeName != null && AllowedTypes.Contains(fullTypeName))
-                return true;
-
-            return false;
-        }
-
-        private static string? GetShortTypeName(Expression expr)
-        {
-            switch (expr)
-            {
-                case IdentifierExpression ident:
-                    return ident.Name;
-                case MemberAccessExpression member:
-                    return member.MemberName;
-                default:
-                    return null;
             }
         }
 
