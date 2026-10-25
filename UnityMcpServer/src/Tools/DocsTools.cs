@@ -9,7 +9,7 @@ namespace UnityUse.Mcp.Server.Tools;
 public class DocsTools
 {
     [McpServerTool(Title = "Workflow Guide", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("获取 UnityUse MCP 的工作流程指南。**重要：在开始工作前先调用此工具了解使用流程**。当你不知道如何开始使用这个 MCP 时，调用此工具获取详细的使用流程说明。")]
+     Description("Get the UnityUse MCP workflow guide. **Important: call this tool before starting work to learn the usage flow**. When unsure how to get started with this MCP, call this tool for detailed workflow instructions.")]
     public string Workflow()
     {
         return DocCatalog.Get("workflow", "overview")
@@ -17,8 +17,8 @@ public class DocsTools
     }
 
     [McpServerTool(Title = "UCMD Language Reference", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("获取 UCMD 脚本语言参考。**首次编写脚本前建议调用（无参数返回语法速览，含与 C# 的关键差异）**。涵盖变量声明、控制流、类型系统、内置函数、安全限制、插件编写。")]
-    public string ScriptRef([Description("章节选择：basic（基础语法）/ types（类型系统）/ control（控制流）/ builtin（内置函数）/ safety（安全限制）/ addon（Addon 格式）/ language（语言支持定界与已知陷阱）。默认 null 返回速览")] ScriptRefSection? section = null)
+     Description("Get the UCMD script language reference. **Recommended before writing your first script (no arguments returns a syntax crash course, including key differences from C#)**. Covers variable declarations, control flow, the type system, built-in functions, safety restrictions, and addon authoring.")]
+    public string ScriptRef([Description("Section: basic (basic syntax) / types (type system) / control (control flow) / builtin (built-in functions) / safety (safety restrictions) / addon (addon format) / language (language support boundaries and known pitfalls). Default null returns the overview")] ScriptRefSection? section = null)
     {
         var key = section?.ToString().ToLowerInvariant();
         if (key != null)
@@ -32,8 +32,8 @@ public class DocsTools
     }
 
     [McpServerTool(Title = "UIS Language Reference", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("获取 UIS 输入脚本语言参考。**首次编写输入脚本前调用（无参数返回完整速览——UIS 是刻意保持微小的语言，速览即全部语法）**。")]
-    public string UslRef([Description("章节选择：verbs（动词）/ targeting（目标定位）/ timing（时间）/ waits（等待）/ errors（错误处理）/ backends（后端）/ examples（示例）。默认 null 返回完整速览")] UslRefSection? section = null)
+     Description("Get the UIS input script language reference. **Call before writing your first input script (no arguments returns the complete overview — UIS is a deliberately tiny language, the overview IS the full grammar)**.")]
+    public string UslRef([Description("Section: verbs / targeting / timing / waits / errors / backends / examples. Default null returns the full overview")] UslRefSection? section = null)
     {
         var key = section?.ToString().ToLowerInvariant();
         if (key != null)

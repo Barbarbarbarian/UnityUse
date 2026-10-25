@@ -11,8 +11,8 @@ namespace UnityUse.Mcp.Server.Tools;
 public class ScriptTools : StatelessToolBase
 {
     [McpServerTool(Title = "List UCMD Addons", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("列出工程内所有可用的 UCMD 插件（递归扫描工程根目录，覆盖 Assets/、Packages/ 及自定义目录；自动排除 Temp/、Library/ 等非 addon 目录和测试脚本）。返回 JSON：{ count, addons: [{ path, name, description, category, parameters }] }。")]
-    public async Task<string> ListAddons([Description("按名称/描述/分类模糊过滤的关键字（可选，不区分大小写）")] string? query = null)
+     Description("List all available UCMD addons in the project (recursively scans the project root, covering Assets/, Packages/ and custom directories; automatically excludes non-addon directories such as Temp/, Library/ and test scripts). Returns JSON: { count, addons: [{ path, name, description, category, parameters }] }.")]
+    public async Task<string> ListAddons([Description("Keyword for fuzzy filtering by name/description/category (optional, case-insensitive)")] string? query = null)
     {
         Logger.Debug($"ListAddons called, query={query}");
 
@@ -24,53 +24,53 @@ public class ScriptTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Execute UCMD Script", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = true),
-     Description(@"执行高度兼容 C# 语法的脚本操作 Unity 场景。1-3 行的一次性探针/验证优先用 execute_code（内联、无文件往返）；失败的内联代码会转储到 Temp/last_error_code.ucmd，修正后用本工具按路径重跑。
+     Description(@"Execute scripts with highly C#-compatible syntax to operate the Unity scene. For one-off probes/verifications of 1-3 lines prefer execute_code (inline, no file round-trip); failed inline code is dumped to Temp/last_error_code.ucmd, and after fixing it you can rerun it by path with this tool.
 
-脚本路径支持:
-- 相对于项目根目录: Scripts/test.ucmd（推荐）
-- 相对于 Assets 目录: Scripts/test.cs
-- 工程根内的绝对路径: C:/Projects/MyProject/Temp/test.ucmd
-- 自动添加后缀: test → test.ucmd
-- 沙箱限制: 解析结果必须位于工程根内，工程外路径与 ../ 越界会被拒绝——需要执行工程外脚本时先复制进 Temp/ 再用相对路径
+Supported script paths:
+- Relative to the project root: Scripts/test.ucmd (recommended)
+- Relative to the Assets directory: Scripts/test.cs
+- Absolute path inside the project root: C:/Projects/MyProject/Temp/test.ucmd
+- Suffix auto-appended: test → test.ucmd
+- Sandbox restriction: the resolved path must stay inside the project root; paths outside the project and ../ escapes are rejected — to run a script located outside the project, copy it into Temp/ first and use the relative path
 
-临时脚本工作流:
-1. 创建临时脚本文件（如 Temp/xxx.ucmd）
-2. 调用 ExecuteScript(script_path: 'Temp/xxx.ucmd', delete_on_success: true)
-3. 执行成功后自动删除脚本文件，失败则保留脚本以供更正
-(建议先使用 `workflow` 工具查看工作流程)
+Temporary script workflow:
+1. Create a temporary script file (e.g. Temp/xxx.ucmd)
+2. Call ExecuteScript(script_path: 'Temp/xxx.ucmd', delete_on_success: true)
+3. On success the script file is deleted automatically; on failure it is kept for correction
+(Consider calling the `workflow` tool first to see the recommended workflow)
 
-参数注入示例:
+Parameter injection example:
 - args: { ""position"": { ""x"": 0, ""y"": 5, ""z"": 0 }, ""name"": ""Cube"" }
-- 会在脚本开头生成: var position = Vector3(0, 5, 0); var name = ""Cube"";
+- Generated at the top of the script: var position = Vector3(0, 5, 0); var name = ""Cube"";
 
-	UCMD 是 C# 子集，有以下关键差异（首次编写前建议调用 script_ref 获取速览）:
-	- 变量声明用 var，禁止 'string[] x = null;' 等不带初始化器的显式类型声明
-	- Lambda：表达式体已支持（x => x + 1、(a,b) => a - b，参数不写类型）——LINQ 谓词（Where/Any/Select/OrderBy）、List.Find/RemoveAll/Sort(比较器) 可用；语句体 x => {{ ... }} 与事件回调（AddListener）不支持
-	- 反射不可用（GetField/GetProperty/SetValue/BindingFlags 会被拦截并报错）——访问私有/序列化字段的正确写法：
+	UCMD is a C# subset with the following key differences (calling script_ref for the overview before writing your first script is recommended):
+	- Variable declarations use var; explicit type declarations without an initializer such as 'string[] x = null;' are not allowed
+	- Lambdas: expression bodies are supported (x => x + 1, (a,b) => a - b, parameters untyped) — LINQ predicates (Where/Any/Select/OrderBy) and List.Find/RemoveAll/Sort(comparer) work; statement bodies x => {{ ... }} and event callbacks (AddListener) are not supported
+	- Reflection is unavailable (GetField/GetProperty/SetValue/BindingFlags are intercepted and error out) — the correct way to access private/serialized fields:
 	    ✗ go.GetComponent<Light>().GetType().GetField(""m_Intensity"").SetValue(light, 5)
-	    ✓ PropUtils.SetProperty(light, ""m_Intensity"", 5)   // Editor，支持 Undo
+	    ✓ PropUtils.SetProperty(light, ""m_Intensity"", 5)   // Editor, supports Undo
 	    ✓ PropUtils.GetProperty(light, ""m_Intensity"")
-	    ✓ DebugUtils.GetFields/GetProperties/Dump          // 只读检查任意对象
-	- 默认仅自动导入 UnityEngine 和 System.Linq。其他命名空间（UnityEditor、TMPro、UnityEngine.UI、项目自定义命名空间等）需在脚本首行加 using 声明，或用完全限定名称（如 UnityEditor.AssetDatabase.FindAssets(...)）
+	    ✓ DebugUtils.GetFields/GetProperties/Dump          // read-only inspection of any object
+	- Only UnityEngine and System.Linq are auto-imported by default. Other namespaces (UnityEditor, TMPro, UnityEngine.UI, project custom namespaces, etc.) require a using directive at the top of the script, or fully qualified names (e.g. UnityEditor.AssetDatabase.FindAssets(...))
 
-示例:
-- 从文件执行: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd')
-- 临时脚本: ExecuteScript(script_path: 'Temp/temp.ucmd', delete_on_success: true)
-- 带参数执行: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd', args: { position: { x: 0, y: 5, z: 0 } })
+Examples:
+- Run from a file: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd')
+- Temporary script: ExecuteScript(script_path: 'Temp/temp.ucmd', delete_on_success: true)
+- With parameters: ExecuteScript(script_path: 'UcmdAddons/create_cube.ucmd', args: { position: { x: 0, y: 5, z: 0 } })
 
-返回值:
-- success: 是否成功（注意：Unity 内部 API 拒绝操作时不抛异常，success 仍为 true——见 result.unity_console_errors）
-- result.total_execution_time_ms: 执行耗时（毫秒）
-- result.slow_statement_warnings: 慢语句警告列表
-- result.return_value: 脚本返回值
-- result.output: 脚本内 log()/print() 的输出行（数组）
-- result.unity_console_errors: 脚本执行期间 Unity Console 产生的 Error/Exception（数组）。典型场景：PrefabUtility.SaveAsPrefabAsset 保存含 missing script 的 prefab 时 Unity 打 LogError 但不抛异常——success=true 但此字段非空，表示 Unity 拒绝了操作。务必检查此字段以确认操作真正落盘
-- error: 错误信息（失败时）")]
+Return value:
+- success: whether execution succeeded (note: when a Unity internal API rejects the operation it does not throw, so success stays true — see result.unity_console_errors)
+- result.total_execution_time_ms: execution time (milliseconds)
+- result.slow_statement_warnings: list of slow-statement warnings
+- result.return_value: the script's return value
+- result.output: output lines from log()/print() inside the script (array)
+- result.unity_console_errors: Errors/Exceptions the script produced in the Unity Console during execution (array). Typical case: PrefabUtility.SaveAsPrefabAsset on a prefab containing a missing script makes Unity log a LogError without throwing — success=true but this field is non-empty, meaning Unity rejected the operation. Always check this field to confirm the operation actually took effect
+- error: error message (on failure)")]
     public async Task<string> ExecuteScript(
-        [Description("脚本文件路径（必需；支持项目根相对/Assets 相对/工程内绝对路径，自动补 .ucmd 后缀，必须在工程根内）")] string script_path,
-        [Description("上下文物体路径（可选，如 'Main Camera' 或 'Parent/Child'，不带前导斜杠）")] string? context_object_path = null,
-        [Description("参数字典（可选），在脚本开头注入为 var 声明；键必须由脚本顶部 @param 元数据声明（如 '// @param name : string'），未声明键会被拒绝（防注入）；字符串值自动全量转义，数值区域无关格式")] Dictionary<string, object>? args = null,
-        [Description("执行成功后删除脚本文件（默认 false，用于临时脚本；仅限工程内 *.ucmd）")] bool delete_on_success = false)
+        [Description("Script file path (required; project-root-relative / Assets-relative / absolute-inside-project paths supported, .ucmd suffix auto-appended, must stay inside the project root)")] string script_path,
+        [Description("Context object path (optional, e.g. 'Main Camera' or 'Parent/Child', no leading slash)")] string? context_object_path = null,
+        [Description("Parameter dictionary (optional), injected at the top of the script as var declarations; keys must be declared by the script's top-of-file @param metadata (e.g. '// @param name : string'), undeclared keys are rejected (injection guard); string values are fully escaped automatically, numeric values use locale-invariant formatting")] Dictionary<string, object>? args = null,
+        [Description("Delete the script file after successful execution (default false, for temporary scripts; only for *.ucmd inside the project)")] bool delete_on_success = false)
     {
         Logger.Debug($"ExecuteScript: script_path={script_path}, delete_on_success={delete_on_success}");
 
@@ -99,20 +99,20 @@ public class ScriptTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Execute Inline UCMD Code", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = true),
-     Description(@"直接执行内联 UCMD 代码字符串——与 ExecuteScript 同一执行器与语义（对象创建上限、PARTIAL_RESULTS 提示、错误行号/列相对传入代码计算），但没有文件环节：无需先写 Temp 脚本，也没有路径沙箱/delete_on_success/Temp 副本。
+     Description(@"Execute an inline UCMD code string directly — same executor and semantics as ExecuteScript (object creation cap, PARTIAL_RESULTS hints, error line/column computed relative to the passed code), but with no file step: no need to write a Temp script first, and no path sandbox/delete_on_success/Temp copy.
 
-适用：1-3 行的探针/验证调用（读取状态、断言条件、快速 dump）。可复用的构建脚本仍建议落盘为 .ucmd 或 addon。
+Intended for: probe/verification calls of 1-3 lines (read state, assert conditions, quick dump). Reusable build scripts should still be persisted as .ucmd files or addons.
 
-注意：
-- 代码作为 JSON 字符串传输，无命令行转义问题（CLI 的 --code 形态才有 Windows 引号转义坑）
-- 内联代码没有磁盘审计线；Unity console 会在每次执行（成功/失败）回显代码（超长截断 ~500 字符），get_logs --filter ""execute_code"" 可查
-- 严格分号模式：多行内联代码同样必须每语句以 ';' 结束
+Notes:
+- The code travels as a JSON string, so there are no command-line escaping issues (only the CLI's --code form hits Windows quote-escaping pitfalls)
+- Inline code leaves no on-disk audit trail; the Unity console echoes the code on every execution (success or failure, truncated at ~500 characters when too long) — check via get_logs --filter ""execute_code""
+- Strict semicolon mode: multi-line inline code must likewise end every statement with ';'
 
-返回值结构与 ExecuteScript 相同（script_path 恒为空）。")]
+The return value structure is identical to ExecuteScript (script_path is always empty).")]
     public async Task<string> ExecuteCode(
-        [Description("内联 UCMD 源码（必需；错误行号相对此字符串计算；每条语句以 ';' 结束）")] string code,
-        [Description("上下文物体路径（可选，如 'Main Camera'，绑定脚本变量 self）")] string? context_object_path = null,
-        [Description("参数字典（可选），在代码开头注入为 var 声明；键须由代码顶部 @param 元数据声明")] Dictionary<string, object>? args = null)
+        [Description("Inline UCMD source (required; error line numbers are computed relative to this string; every statement ends with ';')")] string code,
+        [Description("Context object path (optional, e.g. 'Main Camera', bound to the script variable self)")] string? context_object_path = null,
+        [Description("Parameter dictionary (optional), injected at the top of the code as var declarations; keys must be declared by the code's top-of-file @param metadata")] Dictionary<string, object>? args = null)
     {
         Logger.Debug($"ExecuteCode: {code.Length} chars");
 
@@ -140,7 +140,7 @@ public class ScriptTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Refresh Assets", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("强制刷新 Unity 资产数据库，触发脚本编译。异步触发，立即返回。响应中的 timestamp（ISO 8601）早于实际刷新时刻，agent 在等待编译完成后可将其作为 get_logs 的 since 参数，精确切分本次刷新后的编译报错日志。")]
+     Description("Force-refresh the Unity asset database and trigger script compilation. Fires asynchronously and returns immediately. The timestamp (ISO 8601) in the response precedes the actual refresh moment; the agent can use it as the since parameter of get_logs after waiting for compilation to finish, to precisely slice the compile-error logs produced by this refresh.")]
     public async Task<string> RefreshAssets()
     {
         Logger.Debug("RefreshAssets called");

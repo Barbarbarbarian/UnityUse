@@ -13,11 +13,11 @@ public class TestTools : StatelessToolBase
     private const string RunTestsMarker = "run_tests finished";
 
     [McpServerTool(Title = "Scan Tests", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("扫描项目中的 NUnit 测试（异步，立即返回 stub）。返回值是 stub（含 timestamp），扫描通过帧驱动异步执行，完成后通过 Debug.Log 输出 marker：[UnityUse] ===== scan_test finished: {...} =====。使用 get_logs(since: \"<timestamp>\", filter: \"scan_test finished\") 轮询获取结构化树（assemblies → fixtures → tests）。每个程序集标注 test_mode 字段（edit/play）。结果中的 full_name 可直接用于 run_tests 的筛选参数。")]
+     Description("Scan NUnit tests in the project (asynchronous, returns a stub immediately). The return value is a stub (with timestamp); the scan executes asynchronously driven by the frame loop, and on completion a marker is emitted via Debug.Log: [UnityUse] ===== scan_test finished: {...} =====. Poll with get_logs(since: \"<timestamp>\", filter: \"scan_test finished\") to collect the structured tree (assemblies → fixtures → tests). Each assembly is annotated with a test_mode field (edit/play). The full_name values in the result can be used directly as run_tests filter parameters.")]
     public async Task<string> ScanTests(
-        [Description("过滤指定程序集（不含 .dll 后缀）")] string? assembly_name = null,
-        [Description("过滤 NUnit [Category]")] string? category_name = null,
-        [Description("测试模式：edit / play / both（默认 edit；仅影响发现，不影响执行）")] TestExecutionMode test_mode = TestExecutionMode.Edit)
+        [Description("Filter to a specific assembly (without the .dll suffix)")] string? assembly_name = null,
+        [Description("Filter by NUnit [Category]")] string? category_name = null,
+        [Description("Test mode: edit / play / both (default edit; affects discovery only, not execution)")] TestExecutionMode test_mode = TestExecutionMode.Edit)
     {
         Logger.Debug($"ScanTests called, assembly_name={assembly_name}, category_name={category_name}, test_mode={test_mode}");
 
@@ -41,13 +41,13 @@ public class TestTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Run Tests", ReadOnly = false, Idempotent = false, Destructive = false, OpenWorld = false),
-     Description("运行 EditMode NUnit 测试（异步，立即返回 stub）。返回值是 stub（含 timestamp），测试在后台异步执行，完成后通过 Debug.Log 输出 marker：[UnityUse] ===== run_tests finished: {...} =====。使用 get_logs(since: \"<timestamp>\", filter: \"run_tests finished\") 轮询获取结构化结果。PlayMode 暂不支持（域重载导致回调丢失），传入 play 会返回错误。")]
+     Description("Run EditMode NUnit tests (asynchronous, returns a stub immediately). The return value is a stub (with timestamp); tests execute asynchronously in the background, and on completion a marker is emitted via Debug.Log: [UnityUse] ===== run_tests finished: {...} =====. Poll with get_logs(since: \"<timestamp>\", filter: \"run_tests finished\") to collect the structured results. PlayMode is not yet supported (domain reload loses the callbacks); passing play returns an error.")]
     public async Task<string> RunTests(
-        [Description("过滤程序集（不含 .dll 后缀）")] string? assembly_name = null,
-        [Description("过滤夹具（全限定类名，如 MyGame.PlayerTests）")] string? fixture_name = null,
-        [Description("过滤特定用例（全限定名）")] string? test_name = null,
-        [Description("过滤 NUnit [Category]")] string? category_name = null,
-        [Description("测试模式：edit（默认）/ play（暂不支持，返回错误）/ both")] TestExecutionMode test_mode = TestExecutionMode.Edit)
+        [Description("Filter by assembly (without the .dll suffix)")] string? assembly_name = null,
+        [Description("Filter by fixture (fully qualified class name, e.g. MyGame.PlayerTests)")] string? fixture_name = null,
+        [Description("Filter to a specific test case (fully qualified name)")] string? test_name = null,
+        [Description("Filter by NUnit [Category]")] string? category_name = null,
+        [Description("Test mode: edit (default) / play (not yet supported, returns an error) / both")] TestExecutionMode test_mode = TestExecutionMode.Edit)
     {
         Logger.Debug($"RunTests called, assembly_name={assembly_name}, fixture_name={fixture_name}, test_name={test_name}, category_name={category_name}, test_mode={test_mode}");
 

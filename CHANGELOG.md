@@ -1192,6 +1192,17 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 - dsh-plugin get_logs level enum fixed to the wire values all/error/warning/log
   (the previous `info` value silently matched nothing)
 
+**MCP tool descriptions converted to English — the agent-facing product UI**
+
+- all 108 [Description] strings (tool-level and parameter-level) across 9 tool
+  files are now English; they surface in tools/list as each tool's product UI
+  and agents read them verbatim. Faithful translations — path forms, sandbox
+  restrictions, async stub/marker contracts, parameter examples and the
+  UCMD-vs-C# difference lists all preserved; markers and identifiers verbatim
+- editorial calls: UslRef's per-section self-translations dropped as noise
+  (plain section list); "数值区域无关格式" rendered as "locale-invariant
+  formatting"; verbatim-literal "// Editor, supports Undo" note converted
+
 **agent-facing output strings converted to English — locale independence**
 
 - the remaining Chinese user/agent-facing strings across the CLI, MCP server and
@@ -1199,10 +1210,9 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
   report, command errors, injected-parameter markers, help text) are now English
   — on non-Chinese-locale Windows consoles they garbled under codepage
   replacement, and agent-consumed text should be locale-independent
-- scope notes: [Description] schema attributes and Editor UI labels (Control
-  Panel / Script Debugger) remain Chinese (UTF-8/Inspector surfaces, no locale
-  risk — separate decision); USL runtime errors remain Chinese (experimental
-  tier, next batch)
+- scope notes: Editor UI labels (Control Panel / Script Debugger) remain
+  Chinese (Inspector surfaces, no locale risk — separate decision); USL runtime
+  errors remain Chinese (experimental tier, next batch)
 - profiler_analyze test assertions updated to the English report text; docs and
   code comments unchanged
 

@@ -13,11 +13,11 @@ namespace UnityUse.Mcp.Server.Tools;
 public class InteractionTools : StatelessToolBase
 {
     [McpServerTool(Title = "Toggle Play Mode", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false),
-     Description("进入/退出 Play 模式（仅 Editor）。语义为'先响应、后执行'：命令立即返回，实际切换在下一帧执行；进出 Play 都会触发域重载（管道短暂断开后自动恢复）。完成确认：轮询 ping 的 is_playing 字段，或 get_logs 过滤 'play mode changed'。status 为 scheduled（已调度）/ noop（已在目标模式）/ busy（已有切换进行中）。")]
+     Description("Enter/exit Play mode (Editor only). Semantics are 'respond first, execute later': the command returns immediately and the actual switch happens on the next frame; entering or exiting Play mode both trigger a domain reload (the pipe drops briefly and recovers automatically). Completion check: poll the is_playing field of ping, or get_logs filtered by 'play mode changed'. status is scheduled (queued) / noop (already in target mode) / busy (a switch is already in progress).")]
     public async Task<string> PlayMode(
-        [Description("目标模式：enter / exit / toggle（默认 toggle）")] PlayModeAction action = PlayModeAction.Toggle,
-        [Description("是否等待切换完成（默认 false）")] bool wait = false,
-        [Description("等待超时秒数（默认 120）")] int wait_timeout_sec = 120)
+        [Description("Target mode: enter / exit / toggle (default toggle)")] PlayModeAction action = PlayModeAction.Toggle,
+        [Description("Whether to wait for the switch to complete (default false)")] bool wait = false,
+        [Description("Wait timeout in seconds (default 120)")] int wait_timeout_sec = 120)
     {
         Logger.Debug($"PlayMode called, action={action}, wait={wait}, wait_timeout_sec={wait_timeout_sec}");
 
@@ -102,12 +102,12 @@ public class InteractionTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Fill Input Field", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("填充输入框文本（TMP_InputField / InputField 双类型透明支持）。**arrange 语义**：程序化赋值绕过字符校验器与长度上限——测试需要\"字段已有该值\"的前置状态时用它；要验证游戏对输入的处理（校验、长度限制、逐字符逻辑）不要用它，等输入脚本系统的 type 动词（规划中）。事件语义：赋值触发 onValueChanged；onEndEdit/onSubmit 不随赋值触发，submit=true 时补发（游戏在失焦/回车提交值时必需）。相同值不重复赋值、不触发事件（value_changed=false）。返回 field_type（tmp/legacy）、previous_value、events_fired。编辑模式可用。")]
+     Description("Fill an input field's text (transparent support for both TMP_InputField and InputField). **Arrange semantics**: programmatic assignment bypasses character validators and length limits — use it when a test needs the precondition \"field already has this value\"; do NOT use it to verify how the game handles input (validation, length limits, per-character logic) — wait for the type verb of the input script system (planned). Event semantics: assignment fires onValueChanged; onEndEdit/onSubmit do not fire on assignment and are sent additionally when submit=true (required for games that commit the value on focus loss/Enter). Assigning the same value again neither rewrites nor fires events (value_changed=false). Returns field_type (tmp/legacy), previous_value, events_fired. Available in edit mode.")]
     public async Task<string> FillInputField(
-        [Description("目标输入框物体路径（与 instance_id 二选一）")] string? path = null,
-        [Description("目标 InstanceId（与 path 二选一）")] int? instance_id = null,
-        [Description("要填入的文本（必需）")] string? value = null,
-        [Description("补发 onEndEdit/onSubmit 事件（游戏在失焦/回车提交值时必需；默认 false）")] bool submit = false)
+        [Description("Scene path of the target input field object (provide this or instance_id)")] string? path = null,
+        [Description("Target InstanceId (provide this or path)")] int? instance_id = null,
+        [Description("Text to fill in (required)")] string? value = null,
+        [Description("Also fire onEndEdit/onSubmit (required for games that commit the value on focus loss/Enter; default false)")] bool submit = false)
     {
         Logger.Debug($"FillInputField called, path={path}, instance_id={instance_id}, value={value}, submit={submit}");
 
@@ -142,16 +142,16 @@ public class InteractionTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Run Input Script", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false),
-     Description("执行 USL 时序脚本（.usl，时间线式输入编排：click/drag/move/wait/wait-until-active/wait-until-log/repeat，后端支持时另有 key/tap/hold/type；动词后缀 ? 容忍失败 / ! 严格要求命中）。**首次使用前调用 usl_ref() 获取语言速览**。脚本在 Unity 侧逐帧执行（行间隔 1 帧、click 跨 2 帧贴近物理真实），提交时同步解析校验（语法错误全量返回、脚本不启动、文件保留）。单飞：同一时刻仅一个脚本。中间步骤默认失败即早停（依赖链断裂处世界冻结，便于定位）；坐标=屏幕像素左下原点，目标优先用路径（click Canvas/Panel/Btn 或 @Canvas/Panel/Btn ±dx,dy，坐标可从 get_object 的 screen_rect 获取）。")]
+     Description("Run a USL input script (.usl, timeline-style input orchestration: click/drag/move/wait/wait-until-active/wait-until-log/repeat, plus key/tap/hold/type when the backend supports them; verb suffix ? tolerates failure / ! strictly requires a hit). **Call usl_ref() before first use for the language overview**. The script executes frame-by-frame on the Unity side (1 frame between lines, click spans 2 frames to better approximate physical reality), with parsing and validation performed synchronously at submission (all syntax errors returned, script not started, file kept). Single-flight: only one script runs at a time. Intermediate steps stop early on failure by default (the world freezes at the broken dependency, making the failure easy to localize); coordinates are screen pixels with bottom-left origin; prefer paths for targets (click Canvas/Panel/Btn or @Canvas/Panel/Btn ±dx,dy; coordinates can be read from get_object's screen_rect).")]
     public async Task<string> RunUsl(
-        [Description(".usl 脚本路径（支持项目根相对/自动补 .usl 后缀）；与 code 二选一")] string? script_path = null,
-        [Description("内联 UIS 脚本文本；与 script_path 二选一")] string? code = null,
-        [Description("脚本执行超时秒（默认 60）")] double? timeout_sec = null,
-        [Description("阻塞到终态（短脚本推荐；默认 false 立即返回后轮询 usl_status 或 get_logs --filter \"usl finished\"）")] bool wait = false,
-        [Description("等待超时秒数（默认 120）")] int wait_timeout_sec = 120,
-        [Description("成功后删除脚本文件（默认 false）")] bool delete_on_success = false,
-        [Description("Editor 播放态跑完暂停（默认 true——世界只在脚本驱动期间前进，回合制断言）")] bool? pause_on_finish = null,
-        [Description("输入后端：auto（默认，injected 优先——真实输入管线，覆盖轮询 Input 的游戏逻辑）/ dispatch（ExecuteEvents，uGUI 事件监听链）/ injected；key/tap/hold/type 需要 injected（工程含 Input System 包才可用，能力见 usl_status 的 input_backends 字段）")] UslBackend? backend = null)
+        [Description("Path to the .usl script (project-root-relative supported / .usl suffix auto-appended); provide this or code")] string? script_path = null,
+        [Description("Inline UIS script text; provide this or script_path")] string? code = null,
+        [Description("Script execution timeout in seconds (default 60)")] double? timeout_sec = null,
+        [Description("Block until a terminal state (recommended for short scripts; default false returns immediately, then poll usl_status or get_logs --filter \"usl finished\")")] bool wait = false,
+        [Description("Wait timeout in seconds (default 120)")] int wait_timeout_sec = 120,
+        [Description("Delete the script file on success (default false)")] bool delete_on_success = false,
+        [Description("Pause after the script finishes in Editor Play mode (default true — the world only advances while the script drives it, enabling turn-based assertions)")] bool? pause_on_finish = null,
+        [Description("Input backend: auto (default, injected preferred — the real input pipeline, covers game logic that polls Input) / dispatch (ExecuteEvents, the uGUI event listener chain) / injected; key/tap/hold/type require injected (only available when the project contains the Input System package; capabilities listed in usl_status's input_backends field)")] UslBackend? backend = null)
     {
         Logger.Debug($"RunUsl called, script_path={script_path}, code={(code != null ? code.Length + " chars" : "null")}, wait={wait}, backend={backend}");
 
@@ -225,7 +225,7 @@ public class InteractionTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Get Input Script Status", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("查询 USL 时序脚本运行状态（run_usl 提交后轮询此工具）：status=idle/running/completed/failed/aborted；终态带 finished_reason（end/step_failed/wait_failed/timeout/aborted/domain_reload）、error（四要素：行号/动词/原因/上下文救济——路径失败会列出父节点实际子物体）、failures（? 行的降级警告）、events_dispatched、input_state_clean。")]
+     Description("Query the status of a USL input script (poll this tool after submitting run_usl): status=idle/running/completed/failed/aborted; terminal states carry finished_reason (end/step_failed/wait_failed/timeout/aborted/domain_reload), error (four elements: line number/verb/cause/contextual remedy — for path failures the parent node's actual children are listed), failures (degradation warnings for ? lines), events_dispatched, input_state_clean.")]
     public async Task<string> GetUslStatus()
     {
         Logger.Debug("GetUslStatus called");
@@ -237,7 +237,7 @@ public class InteractionTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Abort Input Script", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("中止当前运行中的 USL 时序脚本：下一帧边界生效，释放所有按住的键/按钮（不留悬空输入）。对 idle 状态是无害 no-op。")]
+     Description("Abort the currently running USL input script: takes effect at the next frame boundary and releases all held keys/buttons (no dangling input left behind). A harmless no-op when idle.")]
     public async Task<string> AbortUsl()
     {
         Logger.Debug("AbortUsl called");
@@ -300,17 +300,17 @@ public class InteractionTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Click UI Element", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false),
-     Description("点击 uGUI 元素（dispatch 后端：计算屏幕中心 → EventSystem 射线验证遮挡 → ExecuteEvents 分发 PointerEnter/Down/Up/Click）。编辑模式下事件分发可用，射线验证降级跳过（结果 raycast_validation 字段标注），require_hit 在无法验证时失败关闭。典型验证闭环：click_ui 点击后调 get_object 断言目标窗口/面板激活。注意 Destroy 帧末生效，点击与断言请分两次调用。")]
+     Description("Click a uGUI element (dispatch backend: compute the screen center → EventSystem raycast to verify occlusion → ExecuteEvents dispatches PointerEnter/Down/Up/Click). In edit mode event dispatch works but raycast verification degrades to a skip (flagged in the result's raycast_validation field); require_hit fails closed when verification is impossible. Typical verification loop: after click_ui, call get_object to assert the target window/panel is active. Note that Destroy takes effect at end of frame — split the click and the assertion into two calls.")]
     public async Task<string> ClickUi(
-        [Description("目标场景路径（三选一：path / instance_id / x+y）")] string? path = null,
-        [Description("目标 InstanceId")] int? instance_id = null,
-        [Description("屏幕坐标 x（像素，左下原点；依赖射线，编辑模式不可用）")] float? x = null,
-        [Description("屏幕坐标 y")] float? y = null,
-        [Description("鼠标按键：left（默认，uGUI Button.onClick 只响应左键）/ right / middle（自定义 IPointerClickHandler 可区分按键）")] MouseButton? button = null,
-        [Description("跳过射线验证纯分发（默认 false）")] bool no_raycast = false,
-        [Description("射线未命中目标时判定失败（默认告警并继续分发）")] bool require_hit = false,
-        [Description("预留注入后端（当前返回未实现错误）")] bool real = false,
-        [Description("预留，仅支持 ui")] string? space = null)
+        [Description("Target scene path (one of three: path / instance_id / x+y)")] string? path = null,
+        [Description("Target InstanceId")] int? instance_id = null,
+        [Description("Screen x (pixels, bottom-left origin; depends on raycast, unavailable in edit mode)")] float? x = null,
+        [Description("Screen y")] float? y = null,
+        [Description("Mouse button: left (default; uGUI Button.onClick only responds to the left button) / right / middle (custom IPointerClickHandler implementations can distinguish buttons)")] MouseButton? button = null,
+        [Description("Skip raycast verification and dispatch purely (default false)")] bool no_raycast = false,
+        [Description("Fail when the raycast misses the target (default: warn and continue dispatching)")] bool require_hit = false,
+        [Description("Reserved for the injection backend (currently returns a not-implemented error)")] bool real = false,
+        [Description("Reserved; only 'ui' is supported")] string? space = null)
     {
         Logger.Debug($"ClickUi called, path={path}, instance_id={instance_id}, x={x}, y={y}, button={button}, no_raycast={no_raycast}, require_hit={require_hit}, real={real}, space={space}");
 

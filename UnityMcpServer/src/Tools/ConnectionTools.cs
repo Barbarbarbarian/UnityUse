@@ -11,9 +11,9 @@ namespace UnityUse.Mcp.Server.Tools;
 public class ConnectionTools : StatelessToolBase
 {
     [McpServerTool(Title = "Scan Unity Editors", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("扫描可用的 Unity 连接。默认只枚举本机的命名管道（编辑器实例）——不触网。include_lan=true 时额外向局域网发 UDP 探测发现远程 Player（TCP 端点，remote 时附带 host/port）；需 Player 侧 UnityUseRuntimeServer 开启 Enable Lan Discovery（默认关），两端显式开启。")]
-    public string Scan([Description("按项目名称过滤的关键字（可选，子串匹配）")] string? query = null,
-        [Description("附带局域网 Player 发现（UDP 探测；Player 侧需开启 Enable Lan Discovery，默认 false）")] bool include_lan = false)
+     Description("Scan for available Unity connections. By default only enumerates local named pipes (Editor instances) — no network access. With include_lan=true, additionally sends UDP probes across the LAN to discover remote Players (TCP endpoints; host/port included when remote); requires Enable Lan Discovery to be turned on in the Player-side UnityUseRuntimeServer (off by default), i.e. explicitly enabled on both ends.")]
+    public string Scan([Description("Keyword to filter by project name (optional, substring match)")] string? query = null,
+        [Description("Also discover LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false)")] bool include_lan = false)
     {
         Logger.Debug($"Scan called, query={query}, include_lan={include_lan}");
 
@@ -49,9 +49,9 @@ public class ConnectionTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Pair Unity Editor", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("配对 Unity 编辑器。配对成功返回项目名、Unity 版本、渲染管线、当前场景、播放状态与 package 导入形态（junction 信息）。配对后无需再次调用，其他工具会自动连接。")]
-    public async Task<string> Pair([Description("命名管道名称（如 'unity_use_myproject'）；远程 Player 为 'host:port'。省略时自动扫描（默认仅本机管道）：仅当发现一个可用连接时自动配对，多个实例时报错并列出名单")] string? pipe_name = null,
-        [Description("自动扫描附带局域网 Player（UDP 探测；Player 侧需开启 Enable Lan Discovery，默认 false）。已知目标时直接传 host:port 更简单")] bool include_lan = false)
+     Description("Pair with a Unity Editor. On success returns the project name, Unity version, render pipeline, current scene, play state, and package import form (junction info). No need to call again after pairing — other tools connect automatically.")]
+    public async Task<string> Pair([Description("Named pipe name (e.g. 'unity_use_myproject'); for a remote Player pass 'host:port'. When omitted, auto-scans (local pipes only by default): auto-pairs only when exactly one usable connection is found; with multiple instances it errors and lists them")] string? pipe_name = null,
+        [Description("Auto-scan also covers LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false). When the target is known, passing host:port directly is simpler")] bool include_lan = false)
     {
         Logger.Debug($"Pair called, pipe_name={pipe_name}, include_lan={include_lan}");
 
