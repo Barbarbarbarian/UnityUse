@@ -1258,6 +1258,21 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 - dsh-plugin get_logs level enum fixed to the wire values all/error/warning/log
   (the previous `info` value silently matched nothing)
 
+**NovaUnityMcpSkill retired — the MCP release ships the binary only**
+
+- the legacy skill (NovaUnityUseSkill's predecessor, last substantive update pre-USL-rename)
+  was still copied verbatim into unity_use_mcp_skill/ by UnityMcpServer/publish.ps1 and
+  referenced retired docs (Tools.md, ScriptLanguage.md); with the server self-documenting
+  (tools/list schema + workflow / script_ref / uis_ref embedded tools) a second skill was a
+  pure drift surface — the MCP install is now one step, the CLI keeps its bundled skill
+- archived to Archived/NovaUnityMcpSkill; the publish.ps1 skill-copy step removed and the
+  published binary smoke-tested (stdio initialize round-trip, exit 0)
+- repo-wide markdown link audit (existence + GitHub case-sensitivity) in the same sweep:
+  the 9 script_ref directory-links retargeted to overview.md; stale inbound links to the
+  long-archived DESIGN.md and the retired Tools.md/ScriptLanguage.md fixed in the
+  UnityUsePackage and UnityMcpServer READMEs (the add-a-tool workflow step now points at
+  the CLI help metadata + SKILL quick ref); dsh-plugin packed docs copy re-synced
+
 **script_ref section `language` renamed to `csharp_diff` — the key now names the content**
 
 - the section is "behavioral differences from C#"; the `language` key predated the
