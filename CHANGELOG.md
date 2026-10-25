@@ -1192,6 +1192,15 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 - dsh-plugin get_logs level enum fixed to the wire values all/error/warning/log
   (the previous `info` value silently matched nothing)
 
+**script_ref section `language` renamed to `csharp_diff` — the key now names the content**
+
+- the section is "behavioral differences from C#"; the `language` key predated the
+  repositioning and described nothing. File language.md → csharp_diff.md, enum member
+  ScriptRefSection.Language → CSharpDiff (agents pass section="csharp_diff"), with
+  the DocCatalog key, csproj LogicalName, MCP section gloss, CLI help, overview
+  index row, safety/basic pointers and SKILL.md's reference map all synced; the
+  dsh-plugin's packed Docs copy refreshed to match
+
 **script_ref/language.md repositioned as "behavioral differences from C#" — the support-status ledger retired**
 
 - the section had drifted out of honest shape: born as the "unsupported features"

@@ -41,7 +41,7 @@ Sections:
 - types     data types, arrays, anonymous objects, assembly & type access scope
 - control   do-while, switch, complete examples
 - builtin   built-in variables/functions, PropUtils, DebugUtils
-- language  behavioral differences from C# (unsupported features, semantics, error shapes)
+- csharp_diff  behavioral differences from C# (unsupported features, semantics, error shapes)
 - safety    safety model, blocked categories, execution limits
 - addon     Addon file format and programmatic invocation
 

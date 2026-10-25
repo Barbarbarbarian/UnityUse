@@ -429,7 +429,7 @@ var all = FindObjectsOfType<CameraDirector>();
 var data = ScriptableObject.CreateInstance<MyScriptableData>();
 ```
 
-注意：这些方法的**裸点分实参形式**（`FindObjectOfType(ATPSynthaseDemo.CameraDirector)`）不支持——裸类型名实参仅 `GetComponent`/`AddComponent` 等内置包装函数解包（见 [language.md](language.md) 的不支持表）。
+注意：这些方法的**裸点分实参形式**（`FindObjectOfType(ATPSynthaseDemo.CameraDirector)`）不支持——裸类型名实参仅 `GetComponent`/`AddComponent` 等内置包装函数解包（见 [csharp_diff.md](csharp_diff.md) 的不支持表）。
 
 **扩展方法：**
 - 扩展方法定义在 `using` 导入的命名空间中的静态类内，与 C# 行为一致

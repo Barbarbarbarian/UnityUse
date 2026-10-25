@@ -39,7 +39,7 @@ public enum ScriptRefSection{
     Builtin,
     Safety,
     Addon,
-    Language,
+    CSharpDiff,
 }
 
 /// <summary>usl_ref 的章节。</summary>

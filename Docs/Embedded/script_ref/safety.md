@@ -76,4 +76,4 @@ log(DebugUtils.Dump(light));                     // 便捷转储（递归+循环
 
 配置会持久化保存，重启 Unity 后保持。
 
-> 与 C# 的行为差异（不支持特性、语义差异、报错形态）集中在 [language.md](language.md)；本页只保留安全模型与执行限制。
+> 与 C# 的行为差异（不支持特性、语义差异、报错形态）集中在 [csharp_diff.md](csharp_diff.md)；本页只保留安全模型与执行限制。
