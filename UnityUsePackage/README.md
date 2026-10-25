@@ -3,9 +3,9 @@
 Unity 编辑器端包，负责与 Unity Use CLI 和 Unity MCP Server 进行通信并执行 Unity 操作。
 
 > **相关文档**
-> - [设计文档](Docs/DESIGN.md) - 详细设计说明
+> - [设计决策](../Docs/DesignDecisions.md) - 设计理念与决策记录
 > - [脚本调试器](Docs/ScriptDebugger.md) - UCMD 脚本调试工具
-> - [脚本语言](Docs/ScriptLanguage.md) - 脚本语法参考
+> - [脚本语言](../Docs/Embedded/script_ref/overview.md) - UCMD 语言速成与章节索引（`script_ref` 工具同源）
 > - [项目架构](../Docs/ARCHITECTURE.md) - 整体架构概览
 
 ---

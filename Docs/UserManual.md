@@ -741,7 +741,7 @@ UnityUse pair unity_use_xxx  # 选择目标实例
 
 ## 更多文档
 
-- [脚本语言参考](Embedded/script_ref/) - 完整的 UCMD 语法说明（章节目录）
+- [脚本语言参考](Embedded/script_ref/overview.md) - 完整的 UCMD 语法说明（章节目录）
 - [与 C# 兼容性说明](CSharpCompatibility.md) - UCMD 与 C# 行为差异对照
 - [架构设计](ARCHITECTURE.md) - 系统架构说明
 - [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具

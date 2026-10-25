@@ -1,7 +1,7 @@
 # Nova Unity MCP 架构
 
 > **相关文档**
-> - [脚本语言](Embedded/script_ref/) - 脚本语法（章节目录，`script_ref` 工具同源）
+> - [脚本语言](Embedded/script_ref/overview.md) - 脚本语法（章节目录，`script_ref` 工具同源）
 > - [设计决策](DesignDecisions.md) - 设计理念、架构边界
 > - [README](../README.md) - 项目概述和快速开始
 
@@ -223,7 +223,7 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `script_ref` | 获取 UCMD 脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
 | `usl_ref` | 获取 USL 时序脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
 
-工具接口由 `UnityUse help <command>` 与 MCP tools/list 自文档渲染；操作速查见 [SKILL.md](../NovaUnityUseSkill/Template/SKILL.md)，脚本语法详见[脚本语言章节目录](Embedded/script_ref/)。
+工具接口由 `UnityUse help <command>` 与 MCP tools/list 自文档渲染；操作速查见 [SKILL.md](../NovaUnityUseSkill/Template/SKILL.md)，脚本语法详见[脚本语言章节目录](Embedded/script_ref/overview.md)。
 
 ---
 

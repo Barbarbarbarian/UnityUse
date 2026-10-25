@@ -3,9 +3,9 @@
 Nova Unity MCP 的 Server 端，作为 AI Agent 与 Unity 编辑器之间的桥梁。
 
 > **相关文档**
-> - [设计文档](src/Docs/DESIGN.md) - 详细设计说明
+> - [设计决策](../Docs/DesignDecisions.md) - 设计理念与决策记录
 > - [架构设计](../Docs/ARCHITECTURE.md) - 整体架构概览
-> - [工具说明](../Docs/Tools.md) - 可用工具列表
+> - [操作速查](../NovaUnityUseSkill/Template/SKILL.md) - Agent 侧命令速查（工具接口真源是 tools/list 的 schema）
 
 ---
 
@@ -127,7 +127,7 @@ builder.Services
     .WithToolsFromAssembly();
 ```
 
-3. 更新 [工具文档](../Docs/Tools.md)
+3. 接口真源是代码本身：写好 `[Description]`（tools/list 的 schema 即文档）；CLI 侧同步更新 help 元数据与 SKILL.md 速查表，工具面变化时更新 [架构文档](../Docs/ARCHITECTURE.md)
 
 ### 调试
 

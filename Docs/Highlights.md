@@ -139,5 +139,5 @@ agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——U
 
 ## 相关文档
 
-- [脚本语言](Embedded/script_ref/) | [USL 时序脚本](USL.md)
+- [脚本语言](Embedded/script_ref/overview.md) | [USL 时序脚本](USL.md)
 - [设计决策](DesignDecisions.md) | [架构](ARCHITECTURE.md) | [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md)

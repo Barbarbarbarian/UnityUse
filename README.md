@@ -167,7 +167,7 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 
 > CLI 另有 `execute_stdin`（管道喂脚本）为 CLI 专属便利。
 
-接口的权威说明内建于工具本身：CLI 用 `UnityUse help <command>`，MCP 看 tools/list 的 schema；操作速查见 [NovaUnityUseSkill/Template/SKILL.md](NovaUnityUseSkill/Template/SKILL.md)。脚本语法请参阅 [Docs/Embedded/script_ref/](Docs/Embedded/script_ref/)（按章节一文件）。
+接口的权威说明内建于工具本身：CLI 用 `UnityUse help <command>`，MCP 看 tools/list 的 schema；操作速查见 [NovaUnityUseSkill/Template/SKILL.md](NovaUnityUseSkill/Template/SKILL.md)。脚本语法请参阅 [Docs/Embedded/script_ref/overview.md](Docs/Embedded/script_ref/overview.md)（按章节一文件）。
 
 ## 脚本系统
 
@@ -266,7 +266,7 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 - [设计决策](Docs/DesignDecisions.md) - 设计理念、架构边界与 Non-Goals
 - [项目亮点](Docs/Highlights.md) - 完整亮点清单（AI 错误工程 / grounding / USL / 沙箱 / 调试与回归）
 - [架构设计](Docs/ARCHITECTURE.md) - 系统架构与传输细节
-- [脚本语言](Docs/Embedded/script_ref/) - UCMD 脚本语法（章节目录，`script_ref` 工具同源）
+- [脚本语言](Docs/Embedded/script_ref/overview.md) - UCMD 语言速成与章节索引（`script_ref` 工具同源）
 - [C# 兼容性](Docs/CSharpCompatibility.md) - UCMD 与 C# 的行为差异
 - [USL 时序脚本](Docs/USL.md) - USL 语言设计规范
 - [USL 输入录制器](Docs/USLRecorder.md) - 把实时操作录成 .usl 脚本
@@ -298,11 +298,19 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 > Q: **需要什么样的模型能够顺利使用？**
 > A: 作者自己使用 GLM 5.x，Kimi K3，DeepSeek v4.x 。推荐使用带原生视觉能力的模型。
 
-> Q: **为啥不直接用 C# 作为脚本？**
+> Q: **为啥不直接用 C#、Lua 等作为脚本？**
 > A: C# 有以下不适合作为 Unity 编辑器操作语言的特性：
 > - 可能会触发耗时几十秒的域重载，无论是人还是 agent 在这段时间只能干等着
 > - 若基于 Roslyn 动态编译 C# 的方案，编译、加载后除非等编辑器被关闭，否则代码无法从内存中卸载
 > - 稍有不慎，编辑器操作代码可能会与业务代码混淆，进入 .NET 程序集
+> - C# 过于强大，执行代码的安全性无法保证
+>
+> 不用 Lua 的原因是：
+> - 它长得不像 C#，与 LLM 最常用的 Unity 相关训练语料不同
+> - Lua 有一堆语法与语义上的坑，如数组（实际上是 table）下标从 1 开始、无三元表达式、默认变量作用域是全局、无原生面向对象且使用 metatable 模拟类与对象又有自己的坑（如点号成员访问与冒号成员访问区别）等
+> - Lua 自己的数据结构与 C# 有 gap
+> - 不同的 Unity 绑定层又会带来额外不同的坑
+> - 脚本安全性依赖宿主对 Lua VM 沙箱的正确配置（如按需裁剪 os/io 库），配置面大且易错
 >
 >  使用自研的 UCMD 又会带来如下好处：
 >  - 无需重编译、域重载。大量脚本为“一次即弃”性质，使用 UCMD 编写、执行不会每次执行前需要等域重载几十秒，不会执行完还在进程内存有残留
