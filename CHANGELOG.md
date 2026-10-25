@@ -123,6 +123,24 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **llm_hints for C# contextual-keyword accidents (await / async / yield),
+  LOCK_STATEMENT false-positive fixed**. await/async/yield are legal UCMD
+  identifiers (they are contextual keywords in C# too — `var yield = 1;` is
+  valid C#), but the accident shapes (`await Foo()`, `async void Foo()`,
+  `yield return x`) always fail to parse; they now get parse-failure-path
+  hints (AWAIT_SYNTAX / ASYNC_SYNTAX / YIELD_SYNTAX) with concrete rewrites:
+  drop await + use the result directly / split waiting into multiple
+  execute_script calls with agent-side polling (async also points at run_usl
+  for orchestration); yield → collect into a List and return it. Meanwhile
+  LOCK_STATEMENT's unconditional `\block\b` regex flagged VALID scripts
+  (`door.lock = true` member writes, `var lock = 5` declarations — same
+  misinformation class as the deleted SWITCH_STATEMENT/ARROW_FUNCTION);
+  narrowed to statement shape `(?<!\.)\block\s*\(` — `lock (x) { ... }` still
+  parses as call+block and dies at RUNTIME (the parse-failure path can't
+  host its hint), which is why it stays in the static table. Identifier
+  usages of all four words run hint-free; csharp_diff.md's "unsafe" row
+  reworded to match ("被当作变量名" — the WORD is a legal identifier, the
+  construct is unsupported)
 - UnityMethodInvoker special-case error messages (SetActive / AddComponent /
   SendMessage) are now English, matching the rest of the executor's error
   surface — error text flows through terminals and log pipelines of any

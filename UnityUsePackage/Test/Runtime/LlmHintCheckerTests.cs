@@ -103,6 +103,15 @@ namespace UnityUse.Test {
 			AssertHasHint("lock (obj) { }", "LOCK_STATEMENT");
 		}
 
+		[Test]
+		public void Hint_LockMemberOrVariable_NotFlagged() {
+			// 收窄（2026-10-25）：lock 从不是 UCMD 关键字——成员写与变量声明是合法用法，
+			// 旧 \block\b 正则对它们误报（SWITCH_STATEMENT/ARROW_FUNCTION 同一教训）
+			AssertNoHint("door.lock = true;", "LOCK_STATEMENT");
+			AssertNoHint("var lock = 5; print(lock);", "LOCK_STATEMENT");
+			AssertNoHint("door.lock();", "LOCK_STATEMENT");  // 成员位调用（点号后瞻豁免）
+		}
+
 		#endregion
 
 		#region DOMAIN_RELOAD（域重载触发操作）

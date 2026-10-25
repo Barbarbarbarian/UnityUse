@@ -90,6 +90,57 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 解析失败路径的 await 定向提示（2026-10-25）：await 不是 UCMD 关键字（C# 上下文
+        /// 关键字，在 UCMD 与 C# 里都是合法标识符），await Foo() 解析必败（标识符后紧跟
+        /// 表达式）——由调用方在 antlrErrors 非空且源含 await 时追加
+        /// </summary>
+        public static LlmHint AwaitSyntaxHint()
+        {
+            return new LlmHint
+            {
+                code = "AWAIT_SYNTAX",
+                message = "The script failed to parse and contains 'await' — async/await is not " +
+                          "supported: UCMD executes synchronously to completion on the editor main thread.",
+                suggestion = "Drop await and use the result directly (var r = Foo();). For real waiting, " +
+                             "split into multiple execute_script calls and poll agent-side (a Bash sleep " +
+                             "keeps the editor running and frames advancing)."
+            };
+        }
+
+        /// <summary>
+        /// 解析失败路径的 yield 定向提示（2026-10-25）：yield return/break 解析必败
+        ///（yield 是 C# 上下文关键字，UCMD 里是合法标识符）
+        /// </summary>
+        public static LlmHint YieldSyntaxHint()
+        {
+            return new LlmHint
+            {
+                code = "YIELD_SYNTAX",
+                message = "The script failed to parse and contains 'yield return'/'yield break' — " +
+                          "iterator blocks are not supported.",
+                suggestion = "Collect into a List and return it: function List<int> Gen() { " +
+                             "var l = new List<int>(); l.Add(1); return l; } — consume with foreach."
+            };
+        }
+
+        /// <summary>
+        /// 解析失败路径的 async 定向提示（2026-10-25）：async 修饰的函数声明解析必败
+        ///（async 是 C# 上下文关键字，UCMD 里是合法标识符）
+        /// </summary>
+        public static LlmHint AsyncSyntaxHint()
+        {
+            return new LlmHint
+            {
+                code = "ASYNC_SYNTAX",
+                message = "The script failed to parse and contains 'async' — async modifiers are not " +
+                          "supported: UCMD scripts run synchronously to completion.",
+                suggestion = "Drop async (and await): call the function directly. For timing/orchestration " +
+                             "use run_usl (frame-driven sequences); for host-side waiting split into " +
+                             "multiple execute_script calls with agent-side polling."
+            };
+        }
+
+        /// <summary>
         /// 已知的 LLM 错误模式（正则预编译）
         /// </summary>
         private static readonly (string Code, Regex Regex, string Message, string Suggestion)[] Patterns =
@@ -155,8 +206,14 @@ namespace UnityUse.ScriptExecutor
             //（C# 8，x switch { ... }）改为解析失败路径的 SWITCH_EXPRESSION 定向提示
             //（ScriptCommands 在 antlrErrors 非空且源含 'switch {' 时追加，见 SwitchExpressionHint）
             (
+                // 收窄（2026-10-25）：\block\b 对合法脚本误报——door.lock = true 成员写、
+                // var lock = 5 声明都是合法用法（lock 从不是 UCMD 关键字，与已删的
+                // SWITCH_STATEMENT/ARROW_FUNCTION 同一教训）。事故形态必有括号且不在
+                // 成员位：lock (x) { } 能解析成"调用+块"、死在运行时——解析失败路径
+                // 够不到，静态表是唯一宿主。残余边界：用户自定义 lock() 函数会误报
+                //（罕见；提示是建议性的，运行时结果才是判定）
                 "LOCK_STATEMENT",
-                new Regex(@"\block\b", RegexOptions.Compiled),
+                new Regex(@"(?<!\.)\block\s*\(", RegexOptions.Compiled),
                 "UCMD does not support lock statements.",
                 "UCMD scripts execute single-threaded; no synchronization locks are needed"
             ),

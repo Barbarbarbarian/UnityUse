@@ -24,6 +24,21 @@ namespace UnityUse.ScriptExecutor
             new System.Text.RegularExpressions.Regex(@"\bswitch\s*\{",
                 System.Text.RegularExpressions.RegexOptions.Compiled);
 
+        // C# 上下文关键字（2026-10-25 提示批次）：await/async/yield 不是 UCMD 关键字
+        //（合法标识符，与 C# 一致），但事故形态（await Foo() / async 修饰 / yield return）
+        // 解析必败——仅在解析失败分支匹配追加，合法标识符用法不会到达那里
+        private static readonly System.Text.RegularExpressions.Regex AwaitRegex =
+            new System.Text.RegularExpressions.Regex(@"\bawait\b",
+                System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private static readonly System.Text.RegularExpressions.Regex YieldIteratorRegex =
+            new System.Text.RegularExpressions.Regex(@"\byield\s+(?:return|break)\b",
+                System.Text.RegularExpressions.RegexOptions.Compiled);
+
+        private static readonly System.Text.RegularExpressions.Regex AsyncModifierRegex =
+            new System.Text.RegularExpressions.Regex(@"\basync\b",
+                System.Text.RegularExpressions.RegexOptions.Compiled);
+
         /// <summary>
         /// 执行脚本命令（文件形态）
         /// </summary>
@@ -331,6 +346,14 @@ namespace UnityUse.ScriptExecutor
                     // switch 语句早已支持，SWITCH_STATEMENT 无条件正则已删（冒烟反馈）
                     if (SwitchExpressionRegex.IsMatch(script))
                         result.llm_hints.Add(LlmHintChecker.SwitchExpressionHint());
+                    // C# 异步/迭代器事故形态（2026-10-25）：解析必败，定向提示指路
+                    //（词本身是合法标识符——await/async/yield 的标识符用法不会解析失败）
+                    if (AwaitRegex.IsMatch(script))
+                        result.llm_hints.Add(LlmHintChecker.AwaitSyntaxHint());
+                    if (YieldIteratorRegex.IsMatch(script))
+                        result.llm_hints.Add(LlmHintChecker.YieldSyntaxHint());
+                    if (AsyncModifierRegex.IsMatch(script))
+                        result.llm_hints.Add(LlmHintChecker.AsyncSyntaxHint());
                     return result;
                 }
 

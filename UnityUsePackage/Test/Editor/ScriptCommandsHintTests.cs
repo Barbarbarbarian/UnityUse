@@ -125,6 +125,75 @@ namespace UnityUse.Test.Editor {
 		}
 
 		[Test]
+		public void AwaitKeyword_ParseError_ReturnsAwaitHint()
+		{
+			// await Foo() 解析必败（await 是合法标识符，事故形态是标识符后紧跟表达式）
+			// → AWAIT_SYNTAX 定向提示（2026-10-25 上下文关键字批次）
+			var path = WriteTempScript("hint_await_test.ucmd",
+				"var r = await Something();\nreturn r;\n");
+
+			ExpectFailureLogs(1);
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+
+			Assert.IsFalse(result.success, "await 事故形态应解析失败");
+			CollectionAssert.Contains(result.llm_hints.Select(h => h.code).ToList(), "AWAIT_SYNTAX",
+				"解析失败且源含 await 时应返回 AWAIT_SYNTAX 定向提示");
+		}
+
+		[Test]
+		public void YieldIterator_ParseError_ReturnsYieldHint()
+		{
+			// yield return 解析必败（yield 是合法标识符）→ YIELD_SYNTAX
+			var path = WriteTempScript("hint_yield_test.ucmd",
+				"yield return 5;\n");
+
+			ExpectFailureLogs(1);
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+
+			Assert.IsFalse(result.success, "yield return 应解析失败");
+			CollectionAssert.Contains(result.llm_hints.Select(h => h.code).ToList(), "YIELD_SYNTAX",
+				"解析失败且源含 yield return/break 时应返回 YIELD_SYNTAX 定向提示");
+		}
+
+		[Test]
+		public void AsyncModifier_ParseError_ReturnsAsyncHint()
+		{
+			// async 修饰的函数声明解析必败（async 是合法标识符）→ ASYNC_SYNTAX
+			var path = WriteTempScript("hint_async_test.ucmd",
+				"async void Foo() { return; }\n");
+
+			ExpectFailureLogs(1);
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+
+			Assert.IsFalse(result.success, "async 修饰应解析失败");
+			CollectionAssert.Contains(result.llm_hints.Select(h => h.code).ToList(), "ASYNC_SYNTAX",
+				"解析失败且源含 async 时应返回 ASYNC_SYNTAX 定向提示");
+		}
+
+		[Test]
+		public void ContextualKeywordsAsIdentifiers_ValidScript_NoKeywordHints()
+		{
+			// await/async/yield/lock 是合法标识符（与 C# 上下文关键字语义一致）：
+			// 合法用法不触发任何关键字提示；LOCK_STATEMENT 收窄后变量位也不触发。
+			// 这是"词只在解析失败时提示"纪律的正向面
+			var path = WriteTempScript("hint_identifiers_ok_test.ucmd",
+				"var await = 1; var async = 2; var yield = 3; var lock = 4;\n" +
+				"var door = new UnityEngine.GameObject(\"probe_identifiers\");\n" +
+				"door.name = \"ok\";\n" +
+				"var total = await + async + yield + lock;\n" +
+				"UnityEngine.Object.DestroyImmediate(door);\n" +
+				"return total;\n");
+
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+			Assert.IsTrue(result.success, "四个上下文关键字作标识符是合法脚本");
+			var codes = result.llm_hints?.Select(h => h.code).ToList() ?? new List<string>();
+			CollectionAssert.DoesNotContain(codes, "AWAIT_SYNTAX");
+			CollectionAssert.DoesNotContain(codes, "ASYNC_SYNTAX");
+			CollectionAssert.DoesNotContain(codes, "YIELD_SYNTAX");
+			CollectionAssert.DoesNotContain(codes, "LOCK_STATEMENT");
+		}
+
+		[Test]
 		public void ReflectionWriteError_ReturnsReflectionHint()
 		{
 			// 反射写（2026-09 起读侧放行，本测试改为写形态）：运行时守卫拦截 + REFLECTION_USAGE 提示。

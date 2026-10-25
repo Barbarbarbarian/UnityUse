@@ -16,7 +16,7 @@ UCMD 与 Unity C# 语法高度兼容；本页只列**当前与 C# 表现不同�
 | `default` 字面量（无括号形式） | 不支持（`default(T)` 可用） | `default(T)` |
 | delegate / event 声明 | 被当作变量名 | 不支持自定义委托/事件 |
 | `yield` | 被当作变量名 | 用 `List` 收集结果后返回 |
-| unsafe / 指针 | 无法书写 | — |
+| unsafe / 指针 | 被当作变量名（unsafe 块/指针语法不支持；指针面另有安全拦截） | — |
 | `using (var x = ...)` 资源语句 | 只支持 `using Namespace;` 指令 | 显式调用 `Dispose()` |
 | `?[` null 条件索引器 | 语法错误 | `if (x != null) v = x[i];` |
 | `goto case` / switch 表达式（C# 8） | 不支持 | if-else 链 / 每节 `return` |
