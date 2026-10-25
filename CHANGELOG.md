@@ -123,6 +123,28 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **interpolated-string `}}` now decodes to a single `}` (BREAKING for scripts
+  that relied on the old literal-`}}` output)** — C# parity: `$"{{{x}}}"` now
+  yields `{<x>}` where it previously yielded `{<x>}}` (a documented UCMD
+  divergence — `{{` escaped but `}}` did not). A lone `}` in interp text is
+  still accepted as a literal (C# errors there — lenient extension kept), and
+  odd counts decode pairwise then keep the remainder literal (`$"{x}}}}"` →
+  `<x>}}`). Hole-adjacent `}}` is covered because ANTLR max-munch keeps it in
+  the same INTERP_TEXT token the decoder runs on. Corpus baseline refreshed
+  (3 cases: e03_interp_escapes, interp_format, interp_escapes);
+  InterpFormat_EscapedBracesAroundHole expectation updated to the new output
+- the remaining C# simple escapes now decode in plain strings, interpolated
+  text and char literals alike: `\a` `\b` `\f` `\v` `\0` `\'` (previously the
+  lenient path swallowed the backslash and emitted the letter, e.g. `"\a"` →
+  `a`). Decoding is unified in one shared TryDecodeEscape helper used by all
+  three literal forms, so their escape tables cannot drift apart
+- `\x` variable-length hex escape, C# semantics: 1-4 hex digits taken
+  greedily (`"\x1B"` → ESC, `"A\x1234B"` → U+1234 + `B`), yielding a single
+  UTF-16 code unit. `\x` followed by no hex digit is not a valid escape and
+  falls back to the lenient rule (`"\xG"` → `xG`). Unknown/invalid escapes
+  keep the backslash-dropping lenient behavior everywhere (`"C:\Users\zbn"`
+  stays usable without error — the deliberate LLM-friendly divergence from
+  C#'s CS1009)
 - **llm_hints for C# contextual-keyword accidents (await / async / yield),
   LOCK_STATEMENT false-positive fixed**. await/async/yield are legal UCMD
   identifiers (they are contextual keywords in C# too — `var yield = 1;` is

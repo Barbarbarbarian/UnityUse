@@ -1230,30 +1230,37 @@ namespace UnityUse.ScriptExecutor.Antlr
             return literal;
         }
 
-        /// <summary>解析 'x' / '\n' / '\'' / '\u00B0' 形式的 char 字面量（token 文本含两侧引号）。</summary>
+        /// <summary>
+        /// 解析 'x' / '\n' / '\u00B0' 形式的 char 字面量（token 文本含两侧引号）。
+        /// 转义解码走共享的 TryDecodeEscape（与 UnescapeStringToken / UnescapeInterpText
+        /// 三处一致）。词法层备选只有「1 个普通字符」「'\' + 任意单字符」「\u + 恰好 4 位
+        /// 十六进制」——代理区码位照 C# 语义产出孤立代理项；\UXXXXXXXX 不在 char 字面量
+        /// 词法备选里（代理对塞不进单个 char，C# 同样拒绝），\xN 在 char 里也进不了词法
+        /// （'\\' . 吃掉 \x 后闭合引号对不上，仍是词法错误，与 \U-in-char 同类）。
+        /// </summary>
         private static char ParseCharLiteral(string tokenText)
         {
             var body = tokenText.Substring(1, tokenText.Length - 2);
             if (body.Length == 1) return body[0];
-            // \uXXXX（2026-10）：词法层已保证恰好 4 位十六进制；代理区码位照 C# 语义产出孤立
-            // 代理项。\UXXXXXXXX 不在 char 字面量词法备选里（代理对塞不进单个 char，C# 同样拒绝）
-            if (body.Length == 6 && body[1] == 'u')
+            if (body.Length >= 2 && body[0] == '\\')
             {
-                return (char)Convert.ToInt32(body.Substring(2, 4), 16);
+                if (TryDecodeEscape(body, 0, out var decoded, out int consumed)
+                    && consumed == body.Length && decoded.Length == 1)
+                {
+                    return decoded[0];
+                }
+                // 宽松回落（既有行为不变）：无效/未知转义吞反斜杠留字母（'\u' → 'u'）
+                return body[1];
             }
-            // 转义形式：与 UnescapeStringToken 同一映射
-            return body[1] switch
-            {
-                'n' => '\n',
-                't' => '\t',
-                'r' => '\r',
-                '\\' => '\\',
-                '"' => '"',
-                _ => body[1]
-            };
+            return body[0];
         }
 
-        /// <summary>Legacy Lexer.ScanString unescaping: \n \t \r \\ \" mapped; \uXXXX/\UXXXXXXXX decoded (2026-10, C# 对齐); other \x becomes x.</summary>
+        /// <summary>
+        /// 普通字符串 token 文本解码：C# 简单转义（\a \b \f \n \r \t \v \\ \" \0 \'）、
+        /// \uXXXX / \UXXXXXXXX、\x 变长转义全部经共享的 TryDecodeEscape 解码（三个解码点
+        /// 一致）；未知/无效转义维持宽松——吞反斜杠、余下原样（"C:\Users\zbn" 直接可用，
+        /// 刻意的 LLM 友好设计，C# 反而报 CS1009）。
+        /// </summary>
         private static string UnescapeStringToken(string tokenText)
         {
             // Strip the leading quote and the trailing quote (if present).
@@ -1267,22 +1274,14 @@ namespace UnityUse.ScriptExecutor.Antlr
                 char c = body[i];
                 if (c == '\\' && i + 1 < body.Length)
                 {
-                    if (TryDecodeUnicodeEscape(body, i, out var unicode, out int consumed))
+                    if (TryDecodeEscape(body, i, out var decoded, out int consumed))
                     {
-                        sb.Append(unicode);
+                        sb.Append(decoded);
                         i += consumed - 1;
                         continue;
                     }
-                    char e = body[++i];
-                    sb.Append(e switch
-                    {
-                        'n' => '\n',
-                        't' => '\t',
-                        'r' => '\r',
-                        '\\' => '\\',
-                        '"' => '"',
-                        _ => e
-                    });
+                    // 宽松回落（既有行为不变）：吞反斜杠留字母（"\q" → "q"）
+                    sb.Append(body[++i]);
                 }
                 else
                 {
@@ -1293,41 +1292,80 @@ namespace UnityUse.ScriptExecutor.Antlr
         }
 
         /// <summary>
-        /// 解码 \uXXXX（4 位十六进制 → 单个 char；代理区码位也照 C# 语义产出孤立代理项）与
-        /// \UXXXXXXXX（8 位 → Unicode 标量值，BMP 外经 char.ConvertFromUtf32 产出代理对）。
-        /// 位数不足 / 非十六进制 / \U 超出标量范围（&gt;0x10FFFF 或落在 D800-DFFF 代理区）时
-        /// 返回 false —— 调用方回落到各自的宽松行为（普通字符串吞反斜杠、插值保留原样），
-        /// 与未知转义一致，不引入新的报错路径。不支持 \x 变长转义（C# 的 \x 歧义大，刻意不做）。
+        /// 统一转义解码助手（普通字符串 / 插值文本 / char 字面量三个解码点共用）。
+        /// 支持 C# 简单转义 \a \b \f \n \r \t \v \\ \" \0 \'、\uXXXX（4 位十六进制 →
+        /// 单个 char；代理区码位照 C# 语义产出孤立代理项）、\UXXXXXXXX（8 位 → Unicode
+        /// 标量值，BMP 外经 char.ConvertFromUtf32 产出代理对）、\x 变长转义（后跟 1-4 位
+        /// 十六进制、贪婪取最多 4 位 → 单个 char，C# 语义：直接 (char)cp，无代理对逻辑）。
+        /// 位数不足 / 非十六进制（\x 后没有十六进制位同样不算有效转义）/ \U 超出标量范围
+        /// （&gt;0x10FFFF 或落在 D800-DFFF 代理区）时返回 false —— 调用方回落到各自的宽松
+        /// 行为（吞反斜杠），与未知转义一致，不引入新的报错路径。
         /// </summary>
-        private static bool TryDecodeUnicodeEscape(string s, int escIndex, out string value, out int consumed)
+        private static bool TryDecodeEscape(string s, int escIndex, out string value, out int consumed)
         {
             value = "";
             consumed = 0;
             if (escIndex + 1 >= s.Length) return false;
 
             char kind = s[escIndex + 1];
-            int digits = kind == 'u' ? 4 : (kind == 'U' ? 8 : -1);
-            if (digits < 0 || escIndex + 2 + digits > s.Length) return false;
+            switch (kind)
+            {
+                case 'a': value = "\a"; consumed = 2; return true;
+                case 'b': value = "\b"; consumed = 2; return true;
+                case 'f': value = "\f"; consumed = 2; return true;
+                case 'v': value = "\v"; consumed = 2; return true;
+                case '0': value = "\0"; consumed = 2; return true;
+                case '\'': value = "'"; consumed = 2; return true;
+                case 'n': value = "\n"; consumed = 2; return true;
+                case 't': value = "\t"; consumed = 2; return true;
+                case 'r': value = "\r"; consumed = 2; return true;
+                case '\\': value = "\\"; consumed = 2; return true;
+                case '"': value = "\""; consumed = 2; return true;
+                case 'x':
+                {
+                    // C# \x：1-4 位十六进制、贪婪取最多 4 位，产出单个 UTF-16 码元
+                    // （无代理对逻辑——4 位封顶必然塞得进单个 char）
+                    int cp = 0, digits = 0;
+                    while (digits < 4 && escIndex + 2 + digits < s.Length
+                           && Uri.IsHexDigit(s[escIndex + 2 + digits]))
+                    {
+                        cp = cp * 16 + Uri.FromHex(s[escIndex + 2 + digits]);
+                        digits++;
+                    }
+                    if (digits == 0) return false;
+                    value = ((char)cp).ToString();
+                    consumed = 2 + digits;
+                    return true;
+                }
+                case 'u':
+                case 'U':
+                {
+                    int digits = kind == 'u' ? 4 : 8;
+                    if (escIndex + 2 + digits > s.Length) return false;
 
-            int cp = 0;
-            for (int k = 0; k < digits; k++)
-            {
-                char h = s[escIndex + 2 + k];
-                if (!Uri.IsHexDigit(h)) return false;
-                cp = cp * 16 + Uri.FromHex(h);
-            }
+                    int cp = 0;
+                    for (int k = 0; k < digits; k++)
+                    {
+                        char h = s[escIndex + 2 + k];
+                        if (!Uri.IsHexDigit(h)) return false;
+                        cp = cp * 16 + Uri.FromHex(h);
+                    }
 
-            if (kind == 'u')
-            {
-                value = ((char)cp).ToString();
+                    if (kind == 'u')
+                    {
+                        value = ((char)cp).ToString();
+                    }
+                    else
+                    {
+                        if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return false;
+                        value = char.ConvertFromUtf32(cp);
+                    }
+                    consumed = 2 + digits;
+                    return true;
+                }
+                default:
+                    return false;
             }
-            else
-            {
-                if (cp > 0x10FFFF || (cp >= 0xD800 && cp <= 0xDFFF)) return false;
-                value = char.ConvertFromUtf32(cp);
-            }
-            consumed = 2 + digits;
-            return true;
         }
 
         public override object? VisitBooleanLiteral(UcmdParser.BooleanLiteralContext context)
@@ -1735,34 +1773,37 @@ namespace UnityUse.ScriptExecutor.Antlr
             return call;
         }
 
-        /// <summary>插值字符串文本转义：与普通字符串完全对齐（2026-10；此前仅 \" 与 \u/\U，
+        /// <summary>
+        /// 插值字符串文本转义：与普通字符串完全对齐（2026-10；此前仅 \" 与 \u/\U，
         /// \n/\t 等连反斜杠原样保留为两字符——历史行为定位为与旧手写解析器兼容，
-        /// 但 LLM 写日志插值 $"line1\nline2" 频率极高，字面反斜杠输出属高频踩坑，闭合）。</summary>
+        /// 但 LLM 写日志插值 $"line1\nline2" 频率极高，字面反斜杠输出属高频踩坑，闭合）。
+        /// 另解码 }} → 单个 }（C# 语义；{{ 是词法层独立 token，不落进本函数）。孤立 }
+        /// 保持字面量（宽松扩展：C# 报错，UCMD 接受——只增不偏）。本函数按单个
+        /// INTERP_TEXT token 调用，洞后紧跟的 }}（如插值 {x} 后接 }}）经 ANTLR 最大
+        /// munch 落在同一 token 内，此处处理即覆盖。
+        /// </summary>
         private static string UnescapeInterpText(string text)
         {
-            if (!text.Contains('\\')) return text;
+            if (!text.Contains('\\') && !text.Contains("}}")) return text;
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < text.Length; i++)
             {
+                if (text[i] == '}' && i + 1 < text.Length && text[i + 1] == '}')
+                {
+                    sb.Append('}');
+                    i++;
+                    continue;
+                }
                 if (text[i] == '\\' && i + 1 < text.Length)
                 {
-                    if (TryDecodeUnicodeEscape(text, i, out var unicode, out int consumed))
+                    if (TryDecodeEscape(text, i, out var decoded, out int consumed))
                     {
-                        sb.Append(unicode);
+                        sb.Append(decoded);
                         i += consumed - 1;
                         continue;
                     }
-                    // 与 UnescapeStringToken 同一映射：\n \t \r \\ \" 解开，未知 \x 吞反斜杠留 x
-                    char e = text[++i];
-                    sb.Append(e switch
-                    {
-                        'n' => '\n',
-                        't' => '\t',
-                        'r' => '\r',
-                        '\\' => '\\',
-                        '"' => '"',
-                        _ => e
-                    });
+                    // 与 UnescapeStringToken 同一宽松回落：未知/无效转义吞反斜杠留字母
+                    sb.Append(text[++i]);
                 }
                 else
                 {

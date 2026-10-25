@@ -89,10 +89,10 @@ namespace UnityUse.Test
         [Test]
         public void InterpFormat_EscapedBracesAroundHole()
         {
-            // 注意 UCMD 与 C# 的既有差异：'{{' 转义为 '{'，但单个 '}' 直接是字面量
-            //（没有 '}}' 转义，与 legacy 行为保持一致），因此尾部输出 '}}' 两个字符。
+            // 2026-10 C# 对齐：'{{' → '{' 且 '}}' → '}'（此前单个 '}' 直接是字面量、
+            // 尾部输出 '}}' 两个字符——与 legacy 一致的既有差异已闭合）
             var value = ExecuteAntlr("var x = 3.7; $\"{{{x:F0}}}\";");
-            Assert.That(value, Is.EqualTo("{4}}"));
+            Assert.That(value, Is.EqualTo("{4}"));
         }
 
         [Test]

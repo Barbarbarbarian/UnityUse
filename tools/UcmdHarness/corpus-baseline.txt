@@ -9906,14 +9906,14 @@ root.Statements[0].TypeName = null
 root.Statements[0].Initializer : InterpolatedStringExpression
 root.Statements[0].Initializer.Segments = List`1[5]
 root.Statements[0].Initializer.Segments[0] = String:""
-root.Statements[0].Initializer.Segments[1] = String:"{escaped}} "
+root.Statements[0].Initializer.Segments[1] = String:"{escaped} "
 root.Statements[0].Initializer.Segments[2] : IdentifierExpression
 root.Statements[0].Initializer.Segments[2].Name = String:"v"
 root.Statements[0].Initializer.Segments[2].TypeArgument = null
 root.Statements[0].Initializer.Segments[2].Line = Int32:1
 root.Statements[0].Initializer.Segments[2].Column = Int32:1
 root.Statements[0].Initializer.Segments[3] = String:""
-root.Statements[0].Initializer.Segments[4] = String:"{again}}"
+root.Statements[0].Initializer.Segments[4] = String:"{again}"
 root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
@@ -16526,7 +16526,7 @@ root.Statements[0].TypeName = null
 root.Statements[0].Initializer : InterpolatedStringExpression
 root.Statements[0].Initializer.Segments = List`1[4]
 root.Statements[0].Initializer.Segments[0] = String:"x"
-root.Statements[0].Initializer.Segments[1] = String:"{y}}z"
+root.Statements[0].Initializer.Segments[1] = String:"{y}z"
 root.Statements[0].Initializer.Segments[2] : IdentifierExpression
 root.Statements[0].Initializer.Segments[2].Name = String:"a"
 root.Statements[0].Initializer.Segments[2].TypeArgument = null
@@ -19919,7 +19919,7 @@ root.Statements[6].Expression.Arguments[0].Segments[2].Arguments[1].Line = Int32
 root.Statements[6].Expression.Arguments[0].Segments[2].Arguments[1].Column = Int32:1
 root.Statements[6].Expression.Arguments[0].Segments[2].Line = Int32:8
 root.Statements[6].Expression.Arguments[0].Segments[2].Column = Int32:11
-root.Statements[6].Expression.Arguments[0].Segments[3] = String:"}}"
+root.Statements[6].Expression.Arguments[0].Segments[3] = String:"}"
 root.Statements[6].Expression.Arguments[0].Line = Int32:8
 root.Statements[6].Expression.Arguments[0].Column = Int32:11
 root.Statements[6].Expression.Line = Int32:8
