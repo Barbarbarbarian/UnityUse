@@ -29,7 +29,7 @@ var y = 1;
 | **Lambda 表达式（`=>`）** | **表达式体已支持** | `x => x + 1`、`(a, b) => a - b`、`() => 42`：参数动态绑定（不写类型），闭包观察行为同 C#（双向写可见、foreach 每次迭代独立捕获）。委托白名单：Func/Action/Predicate/Comparison（0-2 参）——事件委托（UnityAction 等）与自定义委托类型清晰报错；可存进脚本内类型化变量（`System.Func<string,bool> f = ...`，惰性令牌照常直呼/传参），脚本结束后晚调用报干净错误（不逃逸脚本生命周期）；真委托值（含类型化集合元素 `cap[0]`）一律惰性不可直呼（见上节委托值封禁）。`Select`/`OrderBy` 结果经 object 回填；`Cast<T>()` 需显式类型实参。语句体 `x => { ... }` 仍不支持（LAMBDA_SYNTAX 提示指路） |
 | **LINQ 带 Lambda 方法** | **已支持** | `using System.Linq;` 后 `Where`/`Select`/`Any(谓词)`/`OrderBy`/`Find`/`Exists`/`RemoveAll`/`Sort(比较器)` 全可用。边界：`Select` 结果元素为 object（强类型聚合如 `Sum()` 先物化再转换） |
 | **async / await** | `await` 被当变量名 | UCMD 同步执行，无需异步；用协程或回调 |
-| **switch 语句** | **已支持** | 经典语句形态：case 按节顺序求值对比（非常量 case 可用）、default 兜底、节尾隐式 break（无 fallthrough）、break 只退 switch、每节独立作用域。`goto case` 与 switch 表达式（C# 8）不在范围 |
+| **switch 语句** | **已支持** | 经典语句形态：case 按节顺序求值对比（非常量 case 可用）、default 兜底、**非末节必须显式收尾**（`break;`/`return`/`throw`/`continue`——漏写是解析错误且报错指路，2026-10 收紧；仅末节可隐式退出）、break 只退 switch、每节独立作用域。`goto case` 与 switch 表达式（C# 8）不在范围 |
 | **lock 语句** | `Variable 'lock' is not declared` | UCMD 单线程执行，无需同步锁 |
 | **嵌套函数（局部函数）** | 能解析也能执行（外层函数执行后注册为全局函数），但注册时机依赖外层调用，容易误判 | 推荐一律提取为顶层函数 |
 | **访问调用者的局部变量** | 函数作用域隔离：只能读自己的参数/局部量与全局（顶层）变量，调用链父子函数同名局部变量互不冲突 | 需要的数据通过参数传入、结果用返回值带出 |
@@ -52,10 +52,12 @@ var y = 1;
 | **unsafe / 指针** | 无法书写 | 不支持 |
 | **using 资源语句（IDisposable）** | 只支持 `using Namespace;` 指令，不支持 `using (var x = ...) {}` | 显式调用 `Dispose()`（极少需要） |
 | **`?[` null 条件索引器** | 语法错乱 | 用 `if (x != null) v = x[i];` 显式判空 |
+| **GameObject 实例 Find（`go.Find("Child")`）** | **不存在**（2026-10 移除吸收特例） | GameObject 没有实例 Find；幻觉调用报错即指路。子物体：`go.transform.Find(name)`（返回 **Transform**，可直接链 transform 成员；能找到未激活子物体；斜杠路径 `"A/B"` 可用；需要 GameObject 时 `.gameObject`）。全场景按名：`GameObject.Find(name)`（仅激活物体） |
 
 ### 已知 LLM 陷阱
 
 1. **LINQ + Lambda**：`arr.Where(x => x > 3)` 等谓词/选择器形态已直接可用（`using System.Linq;` 不能少）。仍要避开的是语句体 lambda（`x => { ... }`）——多语句逻辑用 foreach/for 或顶层函数。
 2. **try-catch 包裹**：LLM 习惯用 try-catch 处理可能失败的操作，现在**完整支持**（catch 匹配与处理器执行、finally 清理、throw/重抛均按 C# 语义；步进调试器中 try-catch 整块原子执行）。被捕获的异常会在控制台留 `exception caught` 日志——轮询 get_logs 可见错误恢复的全轨迹。
 3. **typeof 判断类型**：`if (x.GetType() == typeof(T))` 已可直接使用（typeof 2026-09 起支持，Type 实例可比较）；更惯用的替代是 `x is T` 或 `x.GetType().Name == "T"`。
-4. **switch 分发**：switch 语句已支持——节尾隐式 break（无 fallthrough），漏写 break 不会串节，`goto case` 仍不支持。
+4. **switch 分发**：switch 语句已支持——**非末节必须显式收尾**（`break;`/`return`/`throw`/`continue`，漏写是解析错误、报错指路），仅末节可隐式退出；无 fallthrough，`goto case` 不支持。
+5. **`go.Find(...)` 不存在**：LLM 常幻觉 GameObject 实例 Find（混合 `GameObject.Find` 与 `transform.Find` 的产物）。GameObject 没有实例 Find——子物体用 `go.transform.Find(name)`（返回 Transform，能找到未激活子物体，要 GameObject 时 `.gameObject`），全场景用 `GameObject.Find(name)`（仅激活物体）。报错文案即指路。

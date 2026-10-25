@@ -123,6 +123,11 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- UnityMethodInvoker special-case error messages (SetActive / AddComponent /
+  SendMessage) are now English, matching the rest of the executor's error
+  surface — error text flows through terminals and log pipelines of any
+  locale, where Chinese risks mojibake/unreadable output. No message
+  semantics changed, only wording/language
 - **LAN discovery now requires explicit opt-in on BOTH ends (BREAKING, experimental
   remote-Player feature)** — a discovery responder answers "which NovaUnityUse Players
   are on this LAN, at what IP:port, running what product" to anyone who probes, and an
@@ -1004,6 +1009,19 @@ it became a derived field), not official release dates.
 
 ### Removed
 
+- `go.Find(name)` GameObject instance-method special case (**breaking** for
+  scripts that used it): the case invented an API C# doesn't have and silently
+  guessed between transform.Find and GameObject.Find intents with a fixed
+  GameObject return — agents chaining transform members from the
+  transform.Find mental model broke at the return type ("Member not found on
+  GameObject"), with no documentation to consult. Hallucinated calls now get
+  a redirect error teaching the two real forms: `go.transform.Find(name)`
+  (returns Transform, finds inactive children, slash paths work) for child
+  lookup, `GameObject.Find(name)` (active objects only) for scene-wide
+  search. In-house addons audited: all `parent.Find` uses are Transform
+  receivers (native calls) — zero migration. Design rationale recorded in
+  DesignDecisions.md (LLM-compat rule: absorb input-side hallucinations,
+  never invent output-side semantics)
 - `record_input` (MCP tool + CLI command + Unity-side command handler): recording is a
   human-initiated flow (panel / Ctrl+Alt+R hotkey), and the tool's documented
   "record synthetic input driven by run_input_script" workflow has been invalid since

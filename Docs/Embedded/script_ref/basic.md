@@ -390,8 +390,13 @@ GetComponent<Rigidbody>();
 cube.GetComponent<MeshRenderer>();
 
 // 静态方法
-GameObject.Find("Main Camera");
+GameObject.Find("Main Camera");               // 全场景按名查找（仅激活物体）
 Shader.Find("Universal Render Pipeline/Lit");   // URP 工程；Built-in 管线用 "Standard"
+
+// 子物体查找：transform.Find（GameObject 没有实例 Find）
+var child = parent.transform.Find("ChildName");     // 返回 Transform，能找到未激活子物体
+child.localPosition = new Vector3(0, 1, 0);         // Transform 成员直接链
+var childGo = child.gameObject;                     // 需要 GameObject（SetActive 等）时
 
 // 使用类型关键字的静态方法（小写类型名也支持）
 string.Format("{0} + {1} = {2}", 1, 2, 3);  // 返回 "1 + 2 = 3"

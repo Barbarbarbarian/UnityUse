@@ -566,5 +566,50 @@ go.AddComponent(UnityUse.Test.Dummies.DummyMonoBehaviour);
         }
 
         #endregion
+
+        #region go.Find Redirect + English Special-Case Errors (2026-10-24)
+
+        [Test]
+        public void GameObject_InstanceFind_Removed_RedirectsToTransformFind()
+        {
+            // GameObject 没有实例 Find（2026-10-24 移除吸收特例）：幻觉调用得到定向指路错误，
+            // 不再静默猜测返回类型（原特例返回 GameObject，类比 transform.Find 的链在返回类型处断裂）
+            var probe = new UnityEngine.GameObject("findredirect_probe");
+            try
+            {
+                var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                    "var p = GameObject.Find(\"findredirect_probe\"); p.Find(\"Child\");"));
+                StringAssert.Contains("GameObject has no instance method 'Find'", ex!.Message);
+                StringAssert.Contains("go.transform.Find(name)", ex!.Message);
+                StringAssert.Contains("GameObject.Find(name)", ex!.Message);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(probe);
+            }
+        }
+
+        [Test]
+        public void GameObject_SpecialCaseErrors_AreEnglish()
+        {
+            // 特例报错文案统一英文（2026-10-24 locale 事故预防：中文文案在其他 locale 下乱码/不可读）
+            var probe = new UnityEngine.GameObject("engmsg_probe");
+            try
+            {
+                var ex1 = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                    "var p = GameObject.Find(\"engmsg_probe\"); p.SetActive(1);"));
+                StringAssert.Contains("SetActive: argument type mismatch", ex1!.Message);
+
+                var ex2 = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                    "var p = GameObject.Find(\"engmsg_probe\"); p.SendMessage();"));
+                StringAssert.Contains("SendMessage: missing argument", ex2!.Message);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(probe);
+            }
+        }
+
+        #endregion
     }
 }

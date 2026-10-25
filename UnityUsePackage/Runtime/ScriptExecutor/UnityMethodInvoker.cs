@@ -45,12 +45,12 @@ namespace UnityUse.ScriptExecutor
                     if (args.Length == 0)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            "SetActive: 缺少参数。需要传入一个 bool 值，如 SetActive(true) 或 SetActive(false)。");
+                            "SetActive: missing argument. Pass a bool, e.g. SetActive(true) or SetActive(false).");
                     }
                     if (!(args[0] is bool active))
                     {
                         throw new ScriptRuntimeException(line, column,
-                            $"SetActive: 参数类型错误，期望 bool，实际为 {args[0]?.GetType().Name ?? "null"}。正确用法：SetActive(true) 或 SetActive(false)。");
+                            $"SetActive: argument type mismatch — expected bool, got {args[0]?.GetType().Name ?? "null"}. Usage: SetActive(true) or SetActive(false).");
                     }
                     go.SetActive(active);
                     return null;
@@ -64,7 +64,7 @@ namespace UnityUse.ScriptExecutor
                     if (!typeof(Component).IsAssignableFrom(resolvedType))
                     {
                         throw new ScriptRuntimeException(line, column,
-                            $"AddComponent: 类型 '{resolvedType.FullName}' 不是 Component 的子类，无法添加到 GameObject。");
+                            $"AddComponent: type '{resolvedType.FullName}' is not a Component subclass and cannot be added to a GameObject.");
                     }
                     if (context.CheckObjectCreateLimit())
                     {
@@ -81,7 +81,7 @@ namespace UnityUse.ScriptExecutor
                         if (addedComp == null)
                         {
                             throw new ScriptRuntimeException(line, column,
-                                $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
+                                $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
                         }
                         context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
                         return addedComp;
@@ -91,7 +91,7 @@ namespace UnityUse.ScriptExecutor
                     if (result == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
+                            $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
                     }
                     context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
                     return result;
@@ -149,23 +149,22 @@ namespace UnityUse.ScriptExecutor
                     return go.GetComponentsInParent(resolvedType, includeInactive4);
 
                 case "Find":
-                    if (args.Length == 0)
-                    {
-                        throw new ScriptRuntimeException(line, column,
-                            "Find: 缺少参数。需要传入一个字符串作为路径，如 Find(\"ChildName\") 或 Find(\"Parent/Child\")。");
-                    }
-                    if (!(args[0] is string name))
-                    {
-                        throw new ScriptRuntimeException(line, column,
-                            $"Find: 参数类型错误，期望 string，实际为 {args[0]?.GetType().Name ?? "null"}。正确用法：Find(\"ChildName\")。");
-                    }
-                    return go.transform.Find(name)?.gameObject;
+                    // GameObject 没有实例 Find（2026-10-24 移除吸收特例）：该特例曾在
+                    // transform.Find（想要 Transform）与 GameObject.Find（想要场景查找）两种
+                    // 意图之间静默猜测，并固定返回 GameObject——类比 transform.Find 的调用方
+                    // 在返回类型处断裂（"Member not found on GameObject"）。幻觉调用现在得到
+                    // 定向指路错误，一轮自纠后落在可移植的 C# 形态上
+                    throw new ScriptRuntimeException(line, column,
+                        "GameObject has no instance method 'Find'. " +
+                        "To find a child object use go.transform.Find(name) — returns Transform (chain transform members directly; " +
+                        "slash paths like \"ChildA/ChildB\" work; inactive children are found too), then .gameObject when you need the GameObject. " +
+                        "For a scene-wide search by name use GameObject.Find(name) (active objects only).");
 
                 case "SendMessage":
                     if (args.Length == 0)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            "SendMessage: 缺少参数。需要传入一个字符串作为消息名称，如 SendMessage(\"OnCustomEvent\")。");
+                            "SendMessage: missing argument. Pass the message name as a string, e.g. SendMessage(\"OnCustomEvent\").");
                     }
                     go.SendMessage(args[0]?.ToString(), args.Length > 1 ? args[1] : null);
                     return null;
@@ -212,7 +211,7 @@ namespace UnityUse.ScriptExecutor
                     if (!typeof(Component).IsAssignableFrom(resolvedType))
                     {
                         throw new ScriptRuntimeException(line, column,
-                            $"AddComponent: 类型 '{resolvedType.FullName}' 不是 Component 的子类，无法添加到 GameObject。");
+                            $"AddComponent: type '{resolvedType.FullName}' is not a Component subclass and cannot be added to a GameObject.");
                     }
                     if (context.CheckObjectCreateLimit())
                     {
@@ -229,7 +228,7 @@ namespace UnityUse.ScriptExecutor
                         if (addedComp == null)
                         {
                             throw new ScriptRuntimeException(line, column,
-                                $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
+                                $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
                         }
                         context.RecordCreatedComponent(resolvedType.Name, comp.gameObject.name, comp.gameObject.GetInstanceID());
                         return addedComp;
@@ -239,7 +238,7 @@ namespace UnityUse.ScriptExecutor
                     if (result == null)
                     {
                         throw new ScriptRuntimeException(line, column,
-                            $"AddComponent: 添加组件 '{resolvedType.FullName}' 失败，返回值为 null。可能原因：组件需要其他依赖、或类型是抽象类/接口。");
+                            $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
                     }
                     context.RecordCreatedComponent(resolvedType.Name, comp.gameObject.name, comp.gameObject.GetInstanceID());
                     return result;

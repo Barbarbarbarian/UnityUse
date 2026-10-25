@@ -738,6 +738,20 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 ---
 
+### 2026-10-24: LLM 兼容层判据——吸收输入，不发明输出；go.Find 移除
+
+**问题：** `go.Find("Child")` 特例（UnityMethodInvoker 发明的 GameObject 实例方法，转发 `transform.Find` 并解包返回 GameObject）产生摩擦报告：agent 按 `transform.Find` 心智链 Transform 成员，在返回类型处断裂（"Member not found on GameObject"），且特例无任何文档记载。由此引出产品哲学问题：是否应大幅缩减 UnityMethodInvoker 的转发层、让 UCMD 行为尽量贴 C#？
+
+**决策一（判据，非整体缩减）：** 转发层不裁撤，改为逐条审判的判据——**UCMD 可以比 C# 听得懂更多（输入宽容：吸收 LLM 幻觉调用形态，解析到其在 C# 里的真实意图），但不该说出 C# 不会说的话（输出发明：创造 C# 不存在的成员并强加语义）**。输入宽容收敛：返回值对齐调用方意图，心智模型从未被违背，几乎不产生文档摩擦（`GetComponent("T")` 家族，§8 有评测定界背书）；输出发明产生歧义心智：调用方只能靠最近邻类比脑补语义，类比在返回类型/语义处断裂，摩擦永续且需文档抚养。全量审计 UnityMethodInvoker 五族特例：SetActive/SendMessage（真 API + 报错文案增强，零语义偏差）、GetComponent/AddComponent 家族（输入宽容）全部保留；**go.Find 是唯一输出发明标本，移除**。新便利特例的合入门槛由此确立：同一提交必须带 CSharpCompatibility 条目，且输出发明的默认答案是"不做"。
+
+**决策二（移除而非改返回类型）：** 幻觉 `go.Find` 的意图本身歧义——后链 `.localPosition` 的想要 Transform，后链 `.SetActive` 的想要 GameObject——任何固定返回类型都辜负一半使用；改为返回 Transform 是对既有使用方的静默破坏且仍属发明 API。移除 + 定向报错（指路 `go.transform.Find` / `GameObject.Find` 两个真实形态）让幻觉调用一轮自纠后落在可移植的 C# 知识上：**一个教正确写法的错误，好过永久维护的语义偏差 + 永久的文档负担**。旁证：自家 6 个 UI 模板 addon 的 `parent.Find` 全部是 Transform 接收者的原生调用——发明 API 零内部采用，移除零迁移。
+
+**决策三（特例报错文案全英文化）：** SetActive/AddComponent/SendMessage 特例报错文案从中文改为英文——错误会流经各种 locale 的终端与日志管道，中文在其他 locale 下有乱码/不可读风险；本项目其余报错文案本就是英文，这批是遗留不一致，顺带对齐。
+
+**验证：** ExecutorMethodTests 新增 go.Find 重定向断言与英文文案断言；language.md 特性表 + 陷阱 #5、basic.md 子物体查找正字法同步；headless 全量跑绿。
+
+---
+
 ## 附录：设计模式参考
 
 ### 添加新内置工具类的步骤
