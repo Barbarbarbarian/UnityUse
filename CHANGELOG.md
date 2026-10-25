@@ -123,6 +123,20 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **script_ref language reference restructured into a C# delta-pack: `basic`/`types`/`control`
+  sections retired** (BREAKING for anything referencing those section names). UCMD's language
+  is C#-compatible by design, so C#-redundant syntax chapters are gone — the served set is now
+  `overview` (crash course + index) / `builtin` / `csharp_diff` / `safety` / `addon`, and the
+  retired chapters' non-redundant facts moved home: `builtin` gains type-visibility & member-access
+  rules (from `types`), the component-API type-argument forms (`GetComponent` family + `AddComponent`
+  accept generic / bare-name / string / `typeof` arguments), the global bare-call fallback
+  (`Destroy`/`Instantiate`/`FindObjectOfType`… resolve as `UnityEngine.Object` statics without a
+  prefix), and the prefab-override note on serialized-field assignment; `csharp_diff` gains the
+  rows that only lived in `basic`/`control` (`out`/`ref` unsupported, enum int/string coercion,
+  switch per-section scope, SerializedObject-backed property assignment, lenient unknown escapes).
+  Stale examples fixed along the way (`Find("/Path")` global builtin no longer exists; workflow doc
+  section pointers updated). MCP `ScriptRefSection` enum and CLI `script_ref` section list updated
+  to match
 - **interpolated-string `}}` now decodes to a single `}` (BREAKING for scripts
   that relied on the old literal-`}}` output)** — C# parity: `$"{{{x}}}"` now
   yields `{<x>}` where it previously yielded `{<x>}}` (a documented UCMD

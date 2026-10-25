@@ -17,9 +17,6 @@
         <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\backends.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.backends.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\usl_ref\examples.md" LogicalName="UnityUseCore.DocEmbedded.usl_ref.examples.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\overview.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.overview.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\basic.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.basic.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\types.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.types.md" />
-        <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\control.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.control.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\builtin.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.builtin.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\safety.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.safety.md" />
         <EmbeddedResource Include="$(DocEmbeddedRoot)\script_ref\addon.md" LogicalName="UnityUseCore.DocEmbedded.script_ref.addon.md" />

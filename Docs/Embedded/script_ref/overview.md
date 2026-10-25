@@ -25,7 +25,7 @@ UnityEngine.Object.Destroy(cube);
 
 - **语句严格以 `;` 结尾**（含 `using`/`break`/`continue`/`return`/`throw`）；块语句由 `{}` 界定；缺分号报 `Expected ';'`
 - **声明**：`var` 最稳；基元与 using 解析的短名可显式（`int i;`、`Button b;`）；泛型可显式（`List<int> l;`、`System.Collections.Generic.List<int> l;`）；**纯点分声明不支持**（`UnityEngine.UI.Button b;` → `Unexpected token`）——点分名在参数/表达式位置可用（`GetComponent(TMPro.TMP_Text)`）
-- **默认导入**：`UnityEngine`、`System`、`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直达）；编辑器下另有 `UnityEditor`。**`System.Linq` 需显式 `using`**；扩展方法按精确命名空间匹配（using 不递归）
+- **默认导入**：`UnityEngine`、`System`、`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直达）；编辑器下另有 `UnityEditor`。**`System.Linq` 需显式 `using`**；扩展方法按精确命名空间匹配（using 不递归）。裸 `File`/`Directory`/`Path` 是歧义短名，IO 用全限定 `System.IO.File`（只读白名单，见 safety）
 - **已支持**：字符串插值 `$"..."`、`?.`/`??`、三元、`as`/`is` 判型、位运算与移位 `<< >>`、`typeof(T)`、对象/集合初始化器、数组声明与 `int[] a = {1,2}` 简写、`do`-`while`、`switch`（非末节须显式 `break`/`return`/`throw`/`continue` 收尾，末节隐式退出；case 可非常量）、表达式体 lambda（`x => x + 1`，LINQ 谓词可用）、try/catch/finally/throw 真语义、顶层函数（递归深度 50）
 - **不支持**：语句体 lambda（`x => { ... }`）、模式绑定（`is T x`）、`x?[0]`、函数访问修饰符、命名参数、协程/线程、类定义
 - **反射**：读放行（`typeof`/`GetType()`/`GetField(s)`/`GetValue`）；写与任意 `Invoke` 拦截 → 字段写走 `PropUtils.SetProperty`（序列化字段，Undo）或 `DebugUtils.SetFieldValue`（纯 C# 对象）
@@ -58,10 +58,7 @@ UnityEngine.Object.Destroy(cube);
 
 | section | 内容 |
 |---------|------|
-| `basic` | 设计边界与基本语法全集：声明/字符串/数组/运算符/类型转换/循环/对象创建/方法调用/函数定义/属性赋值 |
-| `types` | 程序集与类型访问范围、asmdef 限制、短名解析 |
-| `control` | do-while、switch、完整示例 |
-| `builtin` | 内置变量/函数、PropUtils、DebugUtils |
+| `builtin` | 类型可见性与成员访问、内置变量/函数、组件 API 类型实参形态、PropUtils/DebugUtils/TmpUtils |
 | `csharp_diff` | 与 C# 的行为差异：不支持特性、语义差异、报错形态 |
 | `safety` | 安全模型、被拦截类目、执行限制 |
 | `addon` | Addon 文件格式、元数据标签、参数注入 |

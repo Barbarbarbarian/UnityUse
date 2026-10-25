@@ -11,7 +11,7 @@
 - **宽容输入**:`GetComponent("Rigidbody")`、`GetComponent(Rigidbody)` 等 LLM 高频非标准写法直接放行;默认导入仅 `UnityEngine`(编辑器下加 `UnityEditor`)——`System.*` 一律显式 using,与真实 Unity C# 一致(2026-10-13 收敛;缺 using 的 LINQ 调用有静态提示+错误正字法双网)
 - **语言追着 LLM 的坑跑**:每个实测踩坑都变成语言修复或静态检查模式,配 230 案例语料回归(见 [CI 门禁](#十工程纪律作为特性)),修复永不回退
 
-详见[脚本语言](Embedded/script_ref/basic.md)。
+详见[脚本语言](Embedded/script_ref/overview.md)。
 
 ## 二、面向 AI 的错误与输出工程
 

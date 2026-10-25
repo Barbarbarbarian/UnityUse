@@ -21,7 +21,8 @@ UCMD 与 Unity C# 语法高度兼容；本页只列**当前与 C# 表现不同�
 | `?[` null 条件索引器 | 语法错误 | `if (x != null) v = x[i];` |
 | `goto case` / switch 表达式（C# 8） | 不支持 | if-else 链 / 每节 `return` |
 | 类定义 | 不支持 | 顶层函数 + 内置/已解析类型 |
-| 纯点分类型声明 `TMPro.TMP_Text t;` | `Unexpected token: '<命名空间段>'`；泛型后缀是判别因素（`List<int> l;` 走得通） | `var` + 右侧表达式 / `using` + 短名 / 泛型形式；点分名在表达式位正常（`GetComponent(TMPro.TMP_Text)`） |
+| `out` / `ref` 参数 | 不支持 | 返回值带回（多个结果用数组/匿名对象） |
+| 纯点分类型声明 `TMPro.TMP_Text t;` | `Unexpected token: '<命名空间段>'`；泛型或数组后缀是判别因素（`System.Collections.Generic.List<int> l;`、`UnityEngine.Vector3[] v;` 走得通） | `var` + 右侧表达式 / `using` + 短名 / 泛型形式；点分名在表达式位正常（`GetComponent(TMPro.TMP_Text)`） |
 | 静态方法的裸点分类型实参 `FindObjectOfType(X)` | 裸类型名实参仅内置包装函数（`GetComponent`/`AddComponent`）解包 TypeReference，原生静态方法不解包 | `X<T>()`（含点分实参）或 `X(typeof(T))` |
 | 语句体 lambda `x => { ... }` | 解析错误（附 LAMBDA_SYNTAX 提示） | 表达式体 lambda / foreach / 顶层函数 |
 
@@ -36,3 +37,7 @@ UCMD 与 Unity C# 语法高度兼容；本页只列**当前与 C# 表现不同�
 | 被捕获异常的副作用 | 每个被捕获异常写一条 `exception caught` 日志（get_logs 可见）+ EXCEPTION_CAUGHT hint | 无 |
 | switch 的 case 表达式 | 允许非常量（按节顺序求值对比）；末节可隐式退出（非末节须显式收尾，与 C# 一致） | case 须编译期常量；所有节须显式收尾 |
 | 位运算与枚举 | `枚举 \| 整数` 免显式转换；枚举参与移位按底层值参与、结果为整数 | 需显式转换 |
+| 枚举实参与枚举赋值 | 直接接受 `int` 索引或 `string` 名称（`shadowCastingMode = 2` / `= "On"`） | 须显式转换（`(ShadowCastingMode)2` / `Enum.Parse`） |
+| switch 的节作用域 | 每节独立（不同节可重复声明同名变量） | 全 switch 共享一个作用域 |
+| Unity 对象的属性/字段赋值 | 序列化字段走 `SerializedObject`（Inspector 同通道，支持 Undo）；对 prefab 实例产生 override 时写一条 Console 日志 | 直接内存写（Undo 须显式 `Undo.RecordObject`）；反射写另被沙箱拦截 |
+| 未知/无效转义序列 | 宽松吞反斜杠（`"\u12G4"` → `u12G4`，不报错——Windows 路径 `"C:\Users\x"` 可直接写） | 编译错误 CS1009 |

@@ -253,7 +253,7 @@ NovaUnityUse 采用**无状态连接模式**：
 
 ### UCMD 脚本
 
-UCMD 是一种语法以 C# 为基底的脚本语言——大部分 C# 写法原样可用，用于操作 Unity 场景。完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/basic.md)。
+UCMD 是一种语法以 C# 为基底的脚本语言——大部分 C# 写法原样可用，用于操作 Unity 场景。完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/overview.md)。
 
 ```csharp
 // 创建立方体
@@ -445,7 +445,7 @@ UnityUse profile_analyze --dump=Reports/slow.txt  # 指定项目内相对路径
 
 ## 脚本编写
 
-UCMD 语法以 C# 为基底（大部分 C# 写法原样可用），完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/basic.md)。
+UCMD 语法以 C# 为基底（大部分 C# 写法原样可用），完整的语法说明请参阅 [脚本语言参考](Embedded/script_ref/overview.md)。
 
 ### 快速示例
 

@@ -17,8 +17,8 @@ public class DocsTools
     }
 
     [McpServerTool(Title = "UCMD Language Reference", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Get the UCMD script language reference. **Recommended before writing your first script (no arguments returns a syntax crash course, including key differences from C#)**. Covers variable declarations, control flow, the type system, built-in functions, safety restrictions, and addon authoring.")]
-    public string ScriptRef([Description("Section: basic (basic syntax) / types (type system) / control (control flow) / builtin (built-in functions) / safety (safety restrictions) / addon (addon format) / csharp_diff (behavioral differences from C#). Default null returns the overview")] ScriptRefSection? section = null)
+     Description("Get the UCMD script language reference. **Recommended before writing your first script (no arguments returns a syntax crash course, including key differences from C#)**. UCMD is a C#-based scripting language — C# knowledge carries over; the sections cover only the deltas (behavioral differences from C#), the host API surface (built-ins, utility classes), safety restrictions, and addon authoring.")]
+    public string ScriptRef([Description("Section: builtin (built-in variables/functions, type visibility, component API forms, PropUtils/DebugUtils/TmpUtils) / safety (safety restrictions) / addon (addon format) / csharp_diff (behavioral differences from C#). Default null returns the overview")] ScriptRefSection? section = null)
     {
         var key = section?.ToString().ToLowerInvariant();
         if (key != null)

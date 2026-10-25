@@ -37,10 +37,7 @@ overview (crash course + section index); with a section name prints the
 full chapter. Same source files the MCP script_ref tool serves.
 
 Sections:
-- basic     variable declarations, operators, type conversion, method calls
-- types     data types, arrays, anonymous objects, assembly & type access scope
-- control   do-while, switch, complete examples
-- builtin   built-in variables/functions, PropUtils, DebugUtils
+- builtin   built-in variables/functions, type visibility & member access, component API forms, PropUtils, DebugUtils, TmpUtils
 - csharp_diff  behavioral differences from C# (unsupported features, semantics, error shapes)
 - safety    safety model, blocked categories, execution limits
 - addon     Addon file format and programmatic invocation

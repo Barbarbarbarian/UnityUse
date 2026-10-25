@@ -86,8 +86,7 @@ public static class DocCatalog
     {
         "usl_ref/overview", "usl_ref/verbs", "usl_ref/targeting", "usl_ref/timing",
         "usl_ref/waits", "usl_ref/errors", "usl_ref/backends", "usl_ref/examples",
-        "script_ref/overview", "script_ref/basic", "script_ref/types", "script_ref/control",
-        "script_ref/builtin", "script_ref/safety", "script_ref/addon",
+        "script_ref/overview", "script_ref/builtin", "script_ref/safety", "script_ref/addon",
         "script_ref/csharp_diff",
         "workflow/overview",
     };

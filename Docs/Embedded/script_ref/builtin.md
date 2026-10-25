@@ -1,3 +1,16 @@
+## 类型可见性与成员访问
+
+- 可访问**运行时已加载的全部程序集**中的类型：`UnityEngine` / `UnityEditor`（仅 Editor 环境）、`Assembly-CSharp` 及自定义 asmdef 程序集、已安装并加载的 Package 程序集（Cinemachine、TextMeshPro、URP 等）。解析路径：默认导入、显式 `using`、或全程序集唯一短名兜底（见 [overview.md](overview.md) 语言基线）
+- **仅 public 成员可直访**（方法/属性/字段）。私有与受保护成员（含 `[SerializeField]` 私有字段）走 `PropUtils`（Editor，Undo）或 `DebugUtils`（只读）
+- 方法/属性名与 C# API **完全一致**（大小写敏感）。写错名字报 `Method not found` / `Member not found`——先用 `findType` / `listTypesInAssembly` 确认类型名，再核对 API 拼写
+- 类型可访问 ≠ 方法可调用：部分 API 受安全沙箱拦截（见 [safety.md](safety.md)）
+
+```csharp
+// 第三方 Package 类型可直接用（前提：Package 已安装并加载）
+var vc = cam.GetComponent<CinemachineVirtualCamera>();
+var composer = vc.GetCinemachineComponent<CinemachineComposer>();
+```
+
 ## 内置变量
 
 | 变量 | 类型 | 说明 |
@@ -16,6 +29,21 @@
 | `dump()` | 输出当前所有变量的值 + 源代码上下文，用于调试 |
 | `dump(expr)` | 输出指定表达式的值 + 源代码上下文 |
 | `dump(expr1, expr2, ...)` | 输出多个表达式的值（带变量名）+ 源代码上下文 |
+
+**无目标的裸调用**按 用户函数 → 上表内置函数 → `UnityEngine.Object` 静态方法 的顺序解析：`Destroy(obj)`、`Instantiate(prefab)`、`FindObjectOfType<T>()`、`FindObjectsOfType<T>()`、`DontDestroyOnLoad(go)` 等无需 `Object.` 前缀；用户函数优先级最高。
+
+### 组件 API 的类型实参形态
+
+`GetComponent` 族（`GetComponent`/`GetComponents`/`GetComponentInChildren`/`GetComponentsInChildren`/`GetComponentInParent`/`GetComponentsInParent`）与 `AddComponent` 接受四种等价的类型实参：
+
+```csharp
+var rb = go.GetComponent<Rigidbody>();          // 泛型（推荐，C# 形态）
+var rb2 = go.GetComponent(Rigidbody);           // 裸类型名
+var rb3 = go.GetComponent("Rigidbody");         // 字符串类型名
+var rb4 = go.GetComponent(typeof(Rigidbody));   // System.Type 实例
+```
+
+类型解析失败时报错附候选与 using 建议；字符串/裸名形态的排查用[类型诊断函数](#类型诊断函数)。
 
 ### 类型诊断函数
 
@@ -99,7 +127,7 @@ print(config.someKey);
 using UnityUse.Editor;
 
 // 获取组件并设置序列化字段
-var player = Find("/Player").GetComponent<PlayerController>();
+var player = GameObject.Find("Player").GetComponent<PlayerController>();
 
 // 设置值类型字段
 PropUtils.SetProperty(player, "moveSpeed", 10.0f);
@@ -141,6 +169,7 @@ if (PropUtils.HasProperty(player, "specialAbility")) {
 - 仅在 Unity 编辑器模式下可用
 - 修改会自动注册到 Undo 系统，支持撤销
 - 无法设置 `readonly` 或非序列化字段
+- 编辑器非 Play 模式下，对场景中 prefab 实例的序列化字段赋值（含普通属性赋值）会创建/更新 override 并在 Console 输出 `[PropUtils] prefab override created/updated: '<属性>' on '<对象>'` 日志（`get_logs --filter` 可查）。写回与源一致的值**不会**自动移除 override——还原用 `PrefabUtility.RevertPrefabInstance`（或 Inspector 右键 Revert）；查询现有 override 用 `get_object` 的 `include_prefab_overrides`；整体应用用 `PrefabUtility.ApplyPrefabInstance`
 
 ## 内置运行时工具类
 

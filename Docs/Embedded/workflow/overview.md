@@ -243,7 +243,7 @@ pair(pipe_name: "unity_use_newprojectname")
 - 调用不存在的方法或属性
 - 类名缺少 using 或未使用完全限定名 → 用 `findType("X")` 查全名，`canResolveType("X")` 检查沙箱能否解析
 - 使用了 `Process.*` 等禁止的 API
-- 使用了不支持的语言特性（语句体 lambda、lock、async/await 等），详见 `script_ref(section: "safety")`
+- 使用了不支持的语言特性（语句体 lambda、lock、async/await 等），详见 `script_ref(section: "csharp_diff")`
 
 ### 测试扫描/运行无结果
 
@@ -278,5 +278,4 @@ pair(pipe_name: "unity_use_newprojectname")
 
 ## 获取更多帮助
 
-- 调用 `script_ref()` 获取完整的脚本语言参考
-- 调用 `script_ref(section: "types")` 获取特定章节的参考
+- 调用 `script_ref()` 获取完整的脚本语言参考（含章节索引）；`script_ref(section: "csharp_diff")` 看与 C# 的行为差异
