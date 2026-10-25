@@ -356,12 +356,12 @@ namespace UnityUse.Test.Editor
 
             var text = ProfileDumpWriter.RenderReport(result);
 
-            StringAssert.Contains("■ 该帧日志（预览 4 / 共 91 条", text);
+            StringAssert.Contains("■ Frame logs (preview 4 / 91 total", text);
             StringAssert.Contains("TMP warning #1 (missing glyph)", text);
             // Error 条目带 stack trace 首行
             StringAssert.Contains("at Foo.Bar() in Assets/X.cs:line 1", text);
             // 截断提示
-            StringAssert.Contains("其余 87 条", text);
+            StringAssert.Contains("remaining 87 entries", text);
         }
     }
 
@@ -460,12 +460,12 @@ namespace UnityUse.Test.Editor
 
             var text = ProfileDumpWriter.RenderReport(result);
 
-            StringAssert.Contains("最热路径", text);
+            StringAssert.Contains("Hot path", text);
             StringAssert.Contains("Player.LateUpdate", text);
             StringAssert.Contains("Self-Time Top", text);
-            StringAssert.Contains("GC 分配", text);
-            StringAssert.Contains("全量 Marker 聚合表", text);
-            StringAssert.Contains("读榜提示", text);
+            StringAssert.Contains("GC allocations", text);
+            StringAssert.Contains("full marker aggregate table", text);
+            StringAssert.Contains("Reading guide", text);
             StringAssert.Contains("EnemyAI.Repath", text);
         }
 

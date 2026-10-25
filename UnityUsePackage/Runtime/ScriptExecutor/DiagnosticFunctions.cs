@@ -122,7 +122,7 @@ namespace UnityUse.ScriptExecutor
             if (!(args[0] is string name) || string.IsNullOrEmpty(name))
             {
                 throw new ScriptRuntimeException(
-                    $"CanResolveType: 参数类型错误，期望 string，实际为 {args[0]?.GetType().Name ?? "null"}。正确用法：CanResolveType(\"TypeName\")。");
+                    $"CanResolveType: wrong argument type, expected string, got {args[0]?.GetType().Name ?? "null"}. Correct usage: CanResolveType(\"TypeName\").");
             }
 
             var type = ReflectionHelper.ResolveType(name, context.Usings);
@@ -169,7 +169,7 @@ namespace UnityUse.ScriptExecutor
             if (!(args[0] is string asmName) || string.IsNullOrEmpty(asmName))
             {
                 throw new ScriptRuntimeException(
-                    $"ListTypesInAssembly: 第一个参数类型错误，期望 string（程序集名），实际为 {args[0]?.GetType().Name ?? "null"}。");
+                    $"ListTypesInAssembly: wrong first argument type, expected string (assembly name), got {args[0]?.GetType().Name ?? "null"}.");
             }
 
             string pattern = null;
@@ -201,7 +201,7 @@ namespace UnityUse.ScriptExecutor
             if (targetAssembly == null)
             {
                 throw new ScriptRuntimeException(
-                    $"ListTypesInAssembly: 未找到程序集 '{asmName}'。可用程序集请用 ListAssemblies() 查看。");
+                    $"ListTypesInAssembly: assembly '{asmName}' not found. Use ListAssemblies() to list available assemblies.");
             }
 
             try
@@ -219,7 +219,7 @@ namespace UnityUse.ScriptExecutor
                     result.Add(type.FullName);
                     if (result.Count >= MaxTypeResults)
                     {
-                        result.Add($"... (达到 {MaxTypeResults} 条上限，请用更精确的 pattern 过滤)");
+                        result.Add($"... (hit the {MaxTypeResults} result limit, use a more precise pattern to filter)");
                         break;
                     }
                 }
@@ -243,7 +243,7 @@ namespace UnityUse.ScriptExecutor
                         result.Add(type.FullName);
                         if (result.Count >= MaxTypeResults)
                         {
-                            result.Add($"... (达到 {MaxTypeResults} 条上限，请用更精确的 pattern 过滤)");
+                            result.Add($"... (hit the {MaxTypeResults} result limit, use a more precise pattern to filter)");
                             break;
                         }
                     }

@@ -65,7 +65,7 @@ namespace UnityUse.Editor.Commands
                 {
                     success = false,
                     error = $"Profiler API unavailable: {ex.Message}. " +
-                            "本命令依赖 UnityEditorInternal.ProfilerDriver（2019.1+），当前 Unity 版本可能不兼容。"
+                            "This command depends on UnityEditorInternal.ProfilerDriver (2019.1+); the current Unity version may be incompatible."
                 };
             }
             catch (Exception ex)
@@ -81,8 +81,8 @@ namespace UnityUse.Editor.Commands
                 return new ProfileAnalyzeResult
                 {
                     success = false,
-                    error = "Profiler 缓冲中无帧数据。这是半自动流程：请让用户在 Unity 的 Profiler 窗口启用录制" +
-                            "（Record 按钮）并复现目标场景，然后重新调用本命令——采样时机由人工决定，本命令只读。"
+                    error = "No frame data in the Profiler buffer. This is a semi-automatic flow: ask the user to enable recording in Unity's Profiler window " +
+                            "(Record button) and reproduce the target scenario, then re-invoke this command — sampling timing is a human decision, this command is read-only."
                 };
             }
 
@@ -128,7 +128,7 @@ namespace UnityUse.Editor.Commands
                 return new ProfileAnalyzeResult
                 {
                     success = false,
-                    error = "Profiler 缓冲中的帧数据不可读（层级视图无效）。请重新录制后再试。"
+                    error = "Frame data in the Profiler buffer is unreadable (hierarchy view invalid). Re-record and try again."
                 };
             }
 

@@ -37,12 +37,12 @@ mechanical overview (section index with previews); with a section name prints
 the full chapter. Same source files the MCP script_ref tool serves.
 
 Sections:
-- basic    变量声明、运算符、类型转换、方法调用
-- types    数据类型、数组、匿名对象、程序集与类型访问范围
-- control  控制流与完整示例
-- builtin  内置变量/函数、PropUtils、DebugUtils
-- safety   安全限制、执行限制、语言限制定界表
-- addon    Addon 文件格式与编程调用
+- basic    variable declarations, operators, type conversion, method calls
+- types    data types, arrays, anonymous objects, assembly & type access scope
+- control  control flow and complete examples
+- builtin  built-in variables/functions, PropUtils, DebugUtils
+- safety   safety restrictions, execution limits, language-support boundary table
+- addon    Addon file format and programmatic invocation
 
 Examples:
 - script_ref                  # overview (section index)
@@ -67,13 +67,13 @@ the mechanical overview; with a section name prints the full chapter. Same
 source files the MCP usl_ref tool serves.
 
 Sections:
-- verbs      全部动词与帧语义
-- targeting  目标语法与坐标系
-- timing     帧语义与时序原则
-- waits      等待原语
-- errors     错误四要素与严重度
-- backends   dispatch / injected 后端能力
-- examples   完整示例
+- verbs      all verbs and frame semantics
+- targeting  target syntax and coordinate system
+- timing     frame semantics and timing principles
+- waits      wait primitives
+- errors     the four error elements and severity
+- backends   dispatch / injected backend capabilities
+- examples   complete examples
 
 Examples:
 - usl_ref                     # overview (section index)

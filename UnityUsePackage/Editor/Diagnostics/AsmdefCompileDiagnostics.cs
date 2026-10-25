@@ -101,7 +101,7 @@ namespace UnityUse.Editor
             catch (Exception ex)
             {
                 // 诊断自身永不影响编译结果
-                Debug.LogWarning($"{LogTag} CS0246 归因检查自身失败（不影响编译结果）：{ex.Message}");
+                Debug.LogWarning($"{LogTag} CS0246 attribution check failed (compile result unaffected): {ex.Message}");
             }
         }
 
@@ -210,7 +210,7 @@ namespace UnityUse.Editor
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"{LogTag} lastGoodTypes 快照写入失败（不影响编译）：{ex.Message}");
+                Debug.LogWarning($"{LogTag} failed to write lastGoodTypes snapshot (compilation unaffected): {ex.Message}");
             }
         }
 
@@ -260,7 +260,7 @@ namespace UnityUse.Editor
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"{LogTag} lastGoodTypes 快照读取失败（按无快照降级）：{ex.Message}");
+                Debug.LogWarning($"{LogTag} failed to read lastGoodTypes snapshot (degrading to no snapshot): {ex.Message}");
                 return null;
             }
         }

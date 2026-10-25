@@ -120,9 +120,9 @@ namespace UnityUse.ScriptExecutor
 
             // 4. 在脚本开头注入参数变量
             var sb = new StringBuilder();
-            int lineOffset = 2; // "// === 注入的参数 ===" + "// === 脚本正文 ==="
+            int lineOffset = 2; // "// === Injected parameters ===" + "// === Script body ==="
 
-            sb.AppendLine("// === 注入的参数 ===");
+            sb.AppendLine("// === Injected parameters ===");
             foreach (var kvp in finalArgs)
             {
                 var literal = ValueToLiteral(kvp.Value);
@@ -130,7 +130,7 @@ namespace UnityUse.ScriptExecutor
                 lineOffset++;
             }
 
-            sb.AppendLine("// === 脚本正文 ===");
+            sb.AppendLine("// === Script body ===");
             sb.Append(script);
 
             return (sb.ToString(), lineOffset);

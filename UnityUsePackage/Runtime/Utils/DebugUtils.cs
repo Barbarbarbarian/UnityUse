@@ -331,7 +331,7 @@ namespace UnityUse.Runtime
             // 防止循环引用
             if (visited.Contains(obj))
             {
-                sb.Append($"{{循环引用:{type.Name}}}");
+                sb.Append($"{{circular reference:{type.Name}}}");
                 return;
             }
 
@@ -359,7 +359,7 @@ namespace UnityUse.Runtime
                 }
                 catch (Exception ex)
                 {
-                    sb.Append($"<错误: {ex.Message}>");
+                    sb.Append($"<error: {ex.Message}>");
                 }
                 sb.AppendLine();
             }
@@ -381,12 +381,12 @@ namespace UnityUse.Runtime
                         }
                         else
                         {
-                            sb.Append("<只写>");
+                            sb.Append("<write-only>");
                         }
                     }
                     catch (Exception ex)
                     {
-                        sb.Append($"<错误: {ex.Message}>");
+                        sb.Append($"<error: {ex.Message}>");
                     }
                     sb.AppendLine();
                 }

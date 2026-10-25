@@ -393,7 +393,7 @@ Examples:
             if (isNestedQuery)
             {
                 Console.WriteLine($"  Override Scope Root: {scopeRoot}");
-                Console.WriteLine($"  (注：override 归属外层实例 {scopeRoot}，非嵌套实例 {nearest} 自身；Unity API 无法查询嵌套实例相对其直接源的 override)");
+                Console.WriteLine($"  (Note: overrides belong to the outer instance root {scopeRoot}, not the nested instance {nearest} itself; Unity API cannot query a nested instance's overrides relative to its immediate source)");
             }
 
             PrintPrefabOverrideDetails(obj);

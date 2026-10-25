@@ -73,57 +73,57 @@ namespace UnityUse.Editor.Utils
         {
             var sb = new StringBuilder();
             sb.AppendLine("════════════════════════════════════════════════");
-            sb.AppendLine(" NovaUnityUse Profile Analyze 报告");
+            sb.AppendLine(" NovaUnityUse Profile Analyze Report");
             sb.AppendLine("════════════════════════════════════════════════");
-            sb.AppendLine($"生成时间   : {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            sb.AppendLine($"Generated  : {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
 
             if (result.capture != null)
             {
-                sb.AppendLine($"Unity      : {result.capture.unity_version}   (Profiler 录制中: {(result.capture.is_recording ? "是" : "否")})");
-                sb.AppendLine($"扫描窗口   : {result.capture.frames_scanned} 帧  [{result.capture.first_frame} .. {result.capture.last_frame}]");
+                sb.AppendLine($"Unity      : {result.capture.unity_version}   (Profiler recording: {(result.capture.is_recording ? "yes" : "no")})");
+                sb.AppendLine($"Scan window: {result.capture.frames_scanned} frames  [{result.capture.first_frame} .. {result.capture.last_frame}]");
             }
             if (result.window != null)
             {
-                sb.AppendLine($"帧时间(ms) : min {Fmt(result.window.min_ms)} | avg {Fmt(result.window.avg_ms)} | max {Fmt(result.window.max_ms)}");
+                sb.AppendLine($"Frame(ms)  : min {Fmt(result.window.min_ms)} | avg {Fmt(result.window.avg_ms)} | max {Fmt(result.window.max_ms)}");
             }
-            sb.AppendLine($"窗口截断   : {(result.truncated ? "是（扫描预算超限或缓冲滚动，提前停止）" : "否")}");
+            sb.AppendLine($"Truncated  : {(result.truncated ? "yes (scan budget exhausted or buffer rolled over, stopped early)" : "no")}");
 
             var frames = result.worst_frames ?? new List<FrameDetail>();
             for (var i = 0; i < frames.Count; i++)
             {
                 var f = frames[i];
                 sb.AppendLine();
-                sb.AppendLine($"──────── 最差帧 #{i + 1}/{frames.Count} · frame {f.frame_index} · {Fmt(f.total_ms)}ms · gpu {Fmt(f.gpu_ms)}ms ────────");
+                sb.AppendLine($"──────── Worst frame #{i + 1}/{frames.Count} · frame {f.frame_index} · {Fmt(f.total_ms)}ms · gpu {Fmt(f.gpu_ms)}ms ────────");
 
                 if (f.wait_dominant)
                 {
-                    sb.AppendLine($"⚠ 呈现等待主导（wait {Fmt(f.wait_ms)}ms / {Fmt(f.wait_pct_of_frame)}%）：" +
-                                  "若相邻前一帧是耗时高峰，元凶在前一帧（CPU 一次性提交）；整个窗口普遍等待才是 GPU bound。");
+                    sb.AppendLine($"⚠ Presentation wait dominant (wait {Fmt(f.wait_ms)}ms / {Fmt(f.wait_pct_of_frame)}%): " +
+                                  "if the immediately preceding frame is the spike, the culprit is that frame (one-off CPU submission); a wait spread across the whole window is what means GPU bound.");
                 }
 
                 if (f.neighbor_frames.Count > 0)
                 {
-                    sb.AppendLine("■ 邻域帧时间（±" + ProfilerFrameAnalyzer.NeighborRadius + " 帧）");
+                    sb.AppendLine("■ Neighbor frames (±" + ProfilerFrameAnalyzer.NeighborRadius + " frames)");
                     sb.AppendLine("  " + string.Join("  ", f.neighbor_frames
                         .Select(n => $"{n.frame_index}:{Fmt(n.ms)}")));
                 }
 
                 if (f.user_markers.Count > 0)
                 {
-                    sb.AppendLine("■ 用户代码热点（非 Unity/系统程序集，total 降序）");
+                    sb.AppendLine("■ User code hotspots (non-Unity/system assemblies, total desc)");
                     foreach (var m in f.user_markers)
                         sb.AppendLine($"  {m.marker} | calls {m.count} | total {Fmt(m.total_ms)}ms | self {Fmt(m.self_ms)}ms | gc {FmtBytes(m.gc_bytes)}");
                 }
 
                 if (f.render_markers.Count > 0)
                 {
-                    sb.AppendLine($"■ 渲染线程（{Fmt(f.render_thread_ms)}ms，self 降序）——主线程 WaitForPresent 时，这里才是真正干活的一方（纹理上传等）");
+                    sb.AppendLine($"■ Render thread ({Fmt(f.render_thread_ms)}ms, self desc) — while the main thread sits in WaitForPresent, this is where the real work happens (texture uploads etc.)");
                     AppendFlatList(sb, f.render_markers);
                 }
 
                 if (f.frame_logs.Count > 0 || f.frame_logs_total > 0)
                 {
-                    sb.AppendLine($"■ 该帧日志（预览 {f.frame_logs.Count} / 共 {f.frame_logs_total} 条；按 LogEntry.frame 精确 join）");
+                    sb.AppendLine($"■ Frame logs (preview {f.frame_logs.Count} / {f.frame_logs_total} total; exact join via LogEntry.frame)");
                     foreach (var log in f.frame_logs)
                     {
                         sb.AppendLine($"  [{log.level}] {log.message}");
@@ -134,10 +134,10 @@ namespace UnityUse.Editor.Utils
                         }
                     }
                     if (f.frame_logs_total > f.frame_logs.Count)
-                        sb.AppendLine($"  ...（其余 {f.frame_logs_total - f.frame_logs.Count} 条见 get_logs）");
+                        sb.AppendLine($"  ...(remaining {f.frame_logs_total - f.frame_logs.Count} entries via get_logs)");
                 }
 
-                sb.AppendLine("■ 最热路径（沿最重子级下钻；total 含子级）");
+                sb.AppendLine("■ Hot path (descend heaviest child first; total includes children)");
                 foreach (var p in f.hot_path)
                     sb.AppendLine(
                         $"  [{p.depth}] {p.marker} | total {Fmt(p.total_ms)}ms | self {Fmt(p.self_ms)}ms | {Fmt(p.pct_of_frame)}%");
@@ -146,7 +146,7 @@ namespace UnityUse.Editor.Utils
                     .OrderByDescending(m => m.self_ms)
                     .ThenBy(m => m.marker, StringComparer.Ordinal)
                     .ToList();
-                sb.AppendLine($"■ Self-Time Top {Math.Min(DumpFlatTopN, bySelf.Count)}（归因以 self 为主）");
+                sb.AppendLine($"■ Self-Time Top {Math.Min(DumpFlatTopN, bySelf.Count)} (attribute by self first)");
                 AppendFlatList(sb, bySelf.Take(DumpFlatTopN));
 
                 var byGc = (f.all_markers ?? new List<MarkerStat>())
@@ -156,7 +156,7 @@ namespace UnityUse.Editor.Utils
                     .ToList();
                 if (byGc.Count > 0)
                 {
-                    sb.AppendLine($"■ GC 分配 Top {Math.Min(DumpFlatTopN, byGc.Count)}");
+                    sb.AppendLine($"■ GC allocations Top {Math.Min(DumpFlatTopN, byGc.Count)}");
                     AppendFlatList(sb, byGc.Take(DumpFlatTopN));
                 }
             }
@@ -176,7 +176,7 @@ namespace UnityUse.Editor.Utils
                 .ToList();
 
             sb.AppendLine();
-            sb.AppendLine($"──────── 附录：全量 Marker 聚合表（最差帧合并，按 total 降序，共 {all.Count} 项；格式: marker|calls|total_ms|self_ms|gc） ────────");
+            sb.AppendLine($"──────── Appendix: full marker aggregate table (worst frames merged, total desc, {all.Count} entries; format: marker|calls|total_ms|self_ms|gc) ────────");
             for (var i = 0; i < all.Count; i++)
             {
                 var m = all[i];
@@ -184,12 +184,12 @@ namespace UnityUse.Editor.Utils
             }
 
             sb.AppendLine();
-            sb.AppendLine("读榜提示：");
-            sb.AppendLine("- total 含子级时间，父子条目会重叠；定位\"谁吃的时间\"以 self 为主。");
-            sb.AppendLine("- calls = 该 marker 在此帧内的采样次数（跨树位置合计）。");
-            sb.AppendLine("- 呈现等待主导（WaitForPresent/Semaphore）时：相邻前一帧是耗时高峰 → 元凶在前一帧的 CPU 提交；整个窗口普遍等待 → 才是 GPU bound。");
-            sb.AppendLine("- Editor 数据不可外推真机，仅做相对排名归因。");
-            sb.AppendLine("- 本报告供 agent 深读：全量表可能很长，建议 grep/分段定位而非全文载入；人类分析直接看 Profiler 窗口更直观。");
+            sb.AppendLine("Reading guide:");
+            sb.AppendLine("- total includes child time, so parent/child entries overlap; attribute \"who consumed the time\" by self first.");
+            sb.AppendLine("- calls = number of samples of this marker in the frame (summed across tree positions).");
+            sb.AppendLine("- When presentation wait dominates (WaitForPresent/Semaphore): the previous frame being the spike → culprit is that frame's CPU submission; wait spread across the whole window → GPU bound.");
+            sb.AppendLine("- Editor data cannot be extrapolated to the device; use it for relative ranking/attribution only.");
+            sb.AppendLine("- This report is for agent deep-reading: the full table can be long; prefer grep/sectioned lookup over loading it whole; for human analysis the Profiler window is more intuitive.");
             return sb.ToString();
         }
 

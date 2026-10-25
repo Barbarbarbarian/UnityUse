@@ -108,7 +108,7 @@ namespace UnityUse.Editor.Commands
                 else
                 {
                     if (grid.HasValue || atX.HasValue)
-                        Debug.LogWarning("[UnityUse] grid/at 标注仅支持 view=game（grounding 标注针对 Game 画面），本次忽略");
+                        Debug.LogWarning("[UnityUse] grid/at annotations only support view=game (grounding annotations target the Game view); ignoring this time");
                     return CaptureSceneView(targetPath, targetInstanceId, filePath);
                 }
             }
@@ -716,7 +716,7 @@ namespace UnityUse.Editor.Commands
             if (target == null)
             {
                 throw new InvalidOperationException(
-                    "screenshot_scene_target: target not found (instance_id 在域重载后会失效，请用路径).");
+                    "screenshot_scene_target: target not found (instance_id becomes invalid after a domain reload; use a path instead).");
             }
 
             // 保存原始相机状态(同时写入载荷,域重载后重跑据此还原)

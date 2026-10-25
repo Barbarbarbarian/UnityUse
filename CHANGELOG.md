@@ -1192,6 +1192,20 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 - dsh-plugin get_logs level enum fixed to the wire values all/error/warning/log
   (the previous `info` value silently matched nothing)
 
+**agent-facing output strings converted to English — locale independence**
+
+- the remaining Chinese user/agent-facing strings across the CLI, MCP server and
+  the Unity package (runtime exceptions, llm hint text, the profile_analyze
+  report, command errors, injected-parameter markers, help text) are now English
+  — on non-Chinese-locale Windows consoles they garbled under codepage
+  replacement, and agent-consumed text should be locale-independent
+- scope notes: [Description] schema attributes and Editor UI labels (Control
+  Panel / Script Debugger) remain Chinese (UTF-8/Inspector surfaces, no locale
+  risk — separate decision); USL runtime errors remain Chinese (experimental
+  tier, next batch)
+- profiler_analyze test assertions updated to the English report text; docs and
+  code comments unchanged
+
 **MCP tool surface consistent across hosts — click_ui / fill_input_field default-on, UNITYUSE_MCP_DEBUG tiering removed**
 
 - the MCP debug tier (click_ui / fill_input_field default-off, env opt-in) made the

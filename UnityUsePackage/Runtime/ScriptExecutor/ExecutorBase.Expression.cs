@@ -92,7 +92,7 @@ namespace UnityUse.ScriptExecutor
                     throw new ScriptRuntimeException(
                         ident.Line,
                         ident.Column,
-                        $"当前未选中任何物体，'{name}' 不可用。请在 Hierarchy 中选中一个 GameObject 后再执行脚本，或通过 context_object_path 指定目标。"
+                        $"No object is currently selected, so '{name}' is unavailable. Select a GameObject in the Hierarchy before running the script, or specify a target via context_object_path."
                     );
                 }
                 return builtinValue;
