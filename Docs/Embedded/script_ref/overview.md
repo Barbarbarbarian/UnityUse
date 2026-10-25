@@ -62,5 +62,6 @@ UnityEngine.Object.Destroy(cube);
 | `types` | 程序集与类型访问范围、asmdef 限制、短名解析 |
 | `control` | do-while、switch、完整示例 |
 | `builtin` | 内置变量/函数、PropUtils、DebugUtils |
-| `safety` | 安全模型、被拦截类目、执行限制、已知 LLM 陷阱 |
+| `language` | 与 C# 的行为差异：不支持特性、语义差异、报错形态 |
+| `safety` | 安全模型、被拦截类目、执行限制 |
 | `addon` | Addon 文件格式、元数据标签、参数注入 |

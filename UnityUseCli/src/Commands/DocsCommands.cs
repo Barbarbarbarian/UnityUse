@@ -33,20 +33,21 @@ public class ScriptRefCommand : UnityCommandBase
         description: "Print UCMD language reference (embedded; section optional)",
         usage: "script_ref [section]",
         detailDescription: @"Print UCMD language reference content. Without an argument prints the
-mechanical overview (section index with previews); with a section name prints
-the full chapter. Same source files the MCP script_ref tool serves.
+overview (crash course + section index); with a section name prints the
+full chapter. Same source files the MCP script_ref tool serves.
 
 Sections:
-- basic    variable declarations, operators, type conversion, method calls
-- types    data types, arrays, anonymous objects, assembly & type access scope
-- control  control flow and complete examples
-- builtin  built-in variables/functions, PropUtils, DebugUtils
-- safety   safety restrictions, execution limits, language-support boundary table
-- addon    Addon file format and programmatic invocation
+- basic     variable declarations, operators, type conversion, method calls
+- types     data types, arrays, anonymous objects, assembly & type access scope
+- control   do-while, switch, complete examples
+- builtin   built-in variables/functions, PropUtils, DebugUtils
+- language  behavioral differences from C# (unsupported features, semantics, error shapes)
+- safety    safety model, blocked categories, execution limits
+- addon     Addon file format and programmatic invocation
 
 Examples:
-- script_ref                  # overview (section index)
-- script_ref safety           # full safety chapter (sandbox/limits/language table)",
+- script_ref                  # overview (crash course + section index)
+- script_ref safety           # full safety chapter (sandbox/limits)",
         validator: args => args.Length <= 1,
         action: args => Console.Write(DocsCommandHelper.Resolve("script_ref", args.FirstOrDefault())))
     {

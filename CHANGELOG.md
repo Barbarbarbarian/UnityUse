@@ -1192,6 +1192,36 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 - dsh-plugin get_logs level enum fixed to the wire values all/error/warning/log
   (the previous `info` value silently matched nothing)
 
+**script_ref/language.md repositioned as "behavioral differences from C#" — the support-status ledger retired**
+
+- the section had drifted out of honest shape: born as the "unsupported features"
+  table when split from safety.md, the 2026-10 feature wave then flipped most rows
+  to "已支持" while the heading kept promising an unsupported list; the opening
+  still claimed "C# 语法的子集" (contradicting the settled definition); and the
+  section was missing from overview's index, from the CLI help section list and
+  from SKILL.md's reference map
+- the page now lists only CURRENT behavioral differences, facts only, in two
+  tables: unsupported syntax (await/lock as identifiers, named args, pattern
+  binding, default literal, delegate/event declarations, yield, unsafe, using
+  resource statement, `?[`, goto case + switch expressions, class definitions,
+  plain dotted declarations, bare dotted static type args, statement-body lambdas)
+  and differing semantics (nested-function global registration, lambda delegate
+  whitelist + no lifetime escape, LINQ object elements, catch matching through
+  InnerException chain, exception-caught logging, non-constant switch cases,
+  enum bitwise/shift loosening)
+- removed as C#-consistent: the variable-shadowing ban (C# CS0136 forbids nested
+  shadowing too — verified with a file-based app), the four "now errors like C#"
+  validation rows (foreach iterable/type-annotation, declaration initializer,
+  Destroy argument checks), go.Find (C# has no instance Find either — the
+  hallucination note went with the retired traps section), and every
+  "previously unsupported, now supported" feature row
+- pointers synced: overview section index gains the language row; safety.md and
+  basic.md pointer wording; MCP script_ref section gloss; CLI help (also lost its
+  stale "mechanical overview" wording); SKILL.md section list
+- known stale pointer deliberately left for the parallel session editing
+  Docs/CSharpCompatibility.md: its line ~732 still points "类型定界表" at
+  safety.md — that table no longer exists anywhere
+
 **Editor UI labels and USL runtime errors converted to English — the i18n carve-outs closed**
 
 - Control Panel (status/limits/comm-log labels, service log lines) and the Script
