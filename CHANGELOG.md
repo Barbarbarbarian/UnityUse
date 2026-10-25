@@ -1011,6 +1011,17 @@ it became a derived field), not official release dates.
   `UcmdInlineBehaviour` planting (lifecycle path re-runs parse+Check per
   source — persistence within the sandbox)
 
+- **changed (DX)**: static-layer rejections now carry the same alternative-
+  action guidance as the runtime layer (the "rejection messages must give
+  the agent a workaround" product decision was implemented only on
+  `RuntimeTypeGuard`; the static checker — often the agent's FIRST error —
+  was bare). All five `SafetyChecker` rejection forms (type access / bare
+  method / call-on-type / instantiation / cast) append the harness-agnostic
+  tail ("use your own host-side tools, or ask the user to perform them
+  manually"), and the IO-whitelist message now names the read whitelist
+  and the host-tools alternative for writes. Message substrings used by
+  existing tripwire assertions are unchanged (appended text only)
+
 - **security (P0)**: `Microsoft.VisualBasic` (whole namespace family) is now
   blocked at the runtime guard. The process-escape test battery
   (`ExecutorProcessEscapeTests`, 2026-10-23) demonstrated live that

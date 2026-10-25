@@ -137,6 +137,14 @@ namespace UnityUse.ScriptExecutor
             "UnloadUnusedAssets",
         };
 
+        // 静态层统一变通指引(2026-10-24 补齐):与运行时层 GuidanceTail 同一产品决策
+        // ("拒绝消息必须给 agent 变通指引"),此前仅运行时层执行——静态拒绝常是 agent
+        // 的第一条报错,却最缺指引。措辞保持 harness 无关(host 工具 / 请用户手工)
+        private const string GuidanceTail =
+            "For sandboxed file reads use System.IO.File.ReadAllText(path) (project directory only). " +
+            "For actions outside Unity — spawning processes, opening files or URLs, system settings — " +
+            "use your own host-side tools, or ask the user to perform them manually.";
+
         /// <summary>
         /// 检查 AST 的安全性
         /// </summary>
@@ -433,7 +441,7 @@ namespace UnityUse.ScriptExecutor
             if (ForbiddenTypes.Contains(name) || ForbiddenTypeShortNames.Contains(name))
             {
                 throw new ScriptSafetyException(line, column,
-                    $"Access to type '{name}' is not allowed");
+                    $"Access to type '{name}' is not allowed. " + GuidanceTail);
             }
         }
 
@@ -448,7 +456,7 @@ namespace UnityUse.ScriptExecutor
             if (ForbiddenMethods.Contains(methodName))
             {
                 throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
-                    $"Method '{methodName}' is not allowed");
+                    $"Method '{methodName}' is not allowed. " + GuidanceTail);
             }
 
             if (methodCall.Target != null)
@@ -459,7 +467,7 @@ namespace UnityUse.ScriptExecutor
                 if (fullTypeName != null && ForbiddenTypes.Contains(fullTypeName))
                 {
                     throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
-                        $"Cannot call method on type '{fullTypeName}'");
+                        $"Cannot call method on type '{fullTypeName}'. " + GuidanceTail);
                 }
             }
 
@@ -490,7 +498,7 @@ namespace UnityUse.ScriptExecutor
             if (ForbiddenTypes.Contains(newObj.TypeName) || ForbiddenTypeShortNames.Contains(newObj.TypeName))
             {
                 throw new ScriptSafetyException(newObj.Line, newObj.Column,
-                    $"Cannot create instance of type '{newObj.TypeName}'");
+                    $"Cannot create instance of type '{newObj.TypeName}'. " + GuidanceTail);
             }
 
             foreach (var arg in newObj.Arguments)
@@ -508,7 +516,7 @@ namespace UnityUse.ScriptExecutor
             if (ForbiddenTypes.Contains(castExpr.TypeName) || ForbiddenTypeShortNames.Contains(castExpr.TypeName))
             {
                 throw new ScriptSafetyException(castExpr.Line, castExpr.Column,
-                    $"Cannot cast to type '{castExpr.TypeName}'");
+                    $"Cannot cast to type '{castExpr.TypeName}'. " + GuidanceTail);
             }
         }
 

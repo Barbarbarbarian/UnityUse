@@ -670,7 +670,10 @@ namespace UnityUse.ScriptExecutor
             if (!allowed.Contains(methodName))
             {
                 throw new ScriptRuntimeException(
-                    $"Method '{typeName}.{methodName}' is not allowed. Only read-only methods are permitted.");
+                    $"Method '{typeName}.{methodName}' is not allowed. Only read-only methods are permitted " +
+                    "(File: ReadAllText/ReadAllLines/ReadAllBytes/ReadLines/Exists; Directory: Exists/GetFiles/" +
+                    "GetDirectories/Enumerate*; project directory only). For writes use your host-side file tools, " +
+                    "or ask the user.");
             }
 
             // 从参数中提取路径（第一个 string 参数）
