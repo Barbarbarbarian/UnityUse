@@ -11,6 +11,20 @@ UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
 
 另见 execute_script 层约束（`Tools 文档`）：`args` 键必须由脚本 `@param` 声明（防注入）；`script_path` 必须位于工程根内；`delete_on_success` 仅删工程内 `*.ucmd`。
 
+## 能力边界总览（设计不变量）
+
+以下按"攻击目标"陈述沙箱的设计边界——每条背后是下文按机制组织的封禁类目与代码中的权威名单（`SafetyChecker` / `RuntimeTypeGuard`）。这是**设计立场与执法承诺：名单是执行手段，不是完备性枚举**；若脚本绕过了任一条，那是安全缺陷（欢迎报告），不是边界外的合法能力。
+
+- **不能衍生进程 / 执行 shell 命令** —— Process 族、WMI/COM、Unity 内部进程包装均封禁；拉起浏览器/外部程序/外部编辑器同属此类
+- **不能创建线程 / 后台执行 / 让代码活过脚本** —— Thread/ThreadPool/Task/同步原语封禁，委托值惰性化，事件订阅与宿主回调槽写入被拒；脚本在主线程同步执行完毕
+- **不能出网** —— System.Net 整族、Unity 网络栈、BCL 内部抓取器（Xml/Data/Web.Services）、AssetBundle 下载器均封禁；DNS/ICMP/socket 同禁
+- **不能注入键鼠输入** —— USL 输入调度族自 UCMD 不可达（输入合成请用 `run_usl` 命令）
+- **文件系统为只读沙箱** —— 项目目录与 Unity 数据目录内的只读白名单可用；写入、流实例、项目外路径、UNC 一律拒绝
+- **不能装载任意程序集 / 生成代码 / 触达原生** —— Assembly 装载、Reflection.Emit、表达式树、InteropServices、IntPtr 封禁
+- **不能读写注册表** —— Microsoft.Win32 整族封禁
+
+（有意不列入的开放面——`EditorPrefs`、设备/项目标识符、控制台输出等——见下文类目中的 P2 决策记录，此处不将其隐含为已禁。）
+
 ## 被拦截的类目（代表例，非完备清单）
 
 拦截面持续随审计扩充（演进史见 CHANGELOG 的 security 条目），以下为给 agent 的方向性禁区——**别往这些方向写脚本**；表外不保证安全。
@@ -27,6 +41,7 @@ UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
 - **JSON 类型注入**：Newtonsoft `TypeNameHandling`/`TypeNameAssemblyFormat`（`$type` 载荷可实例化任意类型）——成员级封禁之外，调用漏斗另按实参封堵：带毒 settings 实例（`TypeNameHandling` 非 `None` 即拒，含派生类）与"反序列化目标为 settings/serializer 本体"的投毒形态一律拒绝；干净 settings 作实参照常可用
 - **危险反序列化器/资源文件**：`BinaryFormatter`/`NetDataContractSerializer`/`SoapFormatter` 整型封禁（.NET 经典反序列化 RCE 载荷面）；`ResourceReader`/`ResourceSet`/`ResourceWriter`（路径 ctor 直读/直写 `.resources` 文件，绕过 IO 路径沙箱）
 - **危险 Unity API**：`ExecuteMenuItem`、`OpenFile`/`SaveFile`/`SaveFilePanel`/`OpenFilePanel`/`OpenFolderPanel`
+- **引擎自指面**：脚本不得驱动引擎/调度器自己的机构——USL 输入调度族（`UslCommands.RunUsl`/`ReplayScript`、`UslScheduler` 单例与提交/驱动成员、`UslEditorHost.ExecutePendingIntent`；USL 时间线合成键鼠输入且在脚本返回后仍持续动作——实弹于交互式编辑器零守卫启动；agent 请用 `run_usl` 命令）、嵌套执行入口（`ScriptRunner.DoString`/`DoFile`、`ScriptCommands.ExecuteCode`/`ExecuteScript`——重入虽重跑安全检查但每层重置限额/超时，构成限额洗白与深度崩溃原语）、护栏配置（`ExecutorSettings` 四属性，含经 `EditorPrefs` 的 `UnityUse.Executor.*` 键直写——脚本不得自抬自己的护栏）、宿主静态回调槽（静态字段/事件的委托写入与实例写同一把尺，禁）
 - **资源操作**：`UnloadUnusedAssets`
 
 权威名单在代码（`SafetyChecker` 与 `RuntimeTypeGuard` 的封禁表），随审计演进；上表给 agent 的用途是"别往这些方向写脚本"，不是保证表外一切安全。

@@ -510,14 +510,28 @@ namespace UnityUse.ScriptExecutor
 
             var prop = type.GetProperty(memberName,
                 BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+            var field = type.GetField(memberName,
+                BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
+
+            // 委托封禁(2026-10-24 第八轮补洞):静态成员写与实例写同一把尺。ScriptLambda
+            // 经 ConvertValue 可铸成白名单家族的委托适配器——写入宿主静态字段/事件即
+            // "把脚本 lambda 存进宿主回调槽"(第八轮实弹:UslEditorHooks.ScriptFinished
+            // 植入死 lambda,宿主后续 Invoke 抛异常打断宿主流)。成员本身是委托类型,
+            // 或值已是真委托,一律拒绝
+            var memberType = prop?.PropertyType ?? field?.FieldType;
+            if ((memberType != null && typeof(Delegate).IsAssignableFrom(memberType)) || value is Delegate)
+                throw new ScriptRuntimeException(RuntimeTypeGuard.DelegateValueBlockedMessage(
+                    "Storing into a static member",
+                    "Host callback slots (static events/fields) must not hold script lambdas — they would be " +
+                    "invoked outside the script's lifetime. Keep the value in a script variable if you only " +
+                    "need to inspect it."));
+
             if (prop != null && prop.CanWrite)
             {
                 prop.SetValue(null, ReflectionHelper.ConvertValue(value, prop.PropertyType));
                 return;
             }
 
-            var field = type.GetField(memberName,
-                BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy);
             if (field != null && !field.IsInitOnly && !field.IsLiteral)
             {
                 field.SetValue(null, ReflectionHelper.ConvertValue(value, field.FieldType));

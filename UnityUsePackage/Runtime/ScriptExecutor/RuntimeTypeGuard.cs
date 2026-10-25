@@ -370,6 +370,79 @@ namespace UnityUse.ScriptExecutor
                 ("System.Web.Services.Description.ServiceDescription", "Read"),
                 NetworkFetchHint
             },
+            // 第八轮(2026-10-24)引擎自指面:这些机构全在宿主装配内(信任边界默认放行),
+            // 但从"恶意脚本调用自家引擎"的角度它们是执行/调度/护栏原语——UCMD 层封禁。
+            // 管道侧命令处理器(run_usl 等)为宿主 C# 直调,不经漏斗,agent 工具不受影响。
+            // USL 族:输入合成(键鼠)且调度器在脚本返回后仍持续动作;实弹于交互式编辑器
+            // inline code 启动成功(backend=injected)
+            {
+                ("UnityUse.Usl.UslCommands", "RunUsl"),
+                UslDriverHint
+            },
+            {
+                ("UnityUse.Usl.UslCommands", "ReplayScript"),
+                UslDriverHint
+            },
+            {
+                ("UnityUse.Usl.UslScheduler", "TrySubmit"),
+                UslDriverHint
+            },
+            {
+                ("UnityUse.Usl.UslScheduler", "Tick"),
+                UslDriverHint
+            },
+            {
+                ("UnityUse.Usl.UslScheduler", "RequestAbort"),
+                UslDriverHint
+            },
+            {
+                ("UnityUse.Usl.UslScheduler", "SynthesizeDomainReloadTerminal"),
+                UslDriverHint
+            },
+            {
+                ("UnityUse.Usl.UslScheduler", "Instance"),
+                UslDriverHint
+            },
+            {
+                ("UnityUse.Usl.UslEditorHost", "ExecutePendingIntent"),
+                UslDriverHint
+            },
+            // 嵌套执行:重跑 SafetyChecker(无检查旁路)但每层全新限额/超时——实弹
+            // 9800+9800 越限跑通;无限深度即栈溢出崩溃原语
+            {
+                ("UnityUse.ScriptExecutor.ScriptRunner", "DoString"),
+                NestedExecHint
+            },
+            {
+                ("UnityUse.ScriptExecutor.ScriptRunner", "DoFile"),
+                NestedExecHint
+            },
+            {
+                ("UnityUse.ScriptExecutor.ScriptCommands", "ExecuteCode"),
+                NestedExecHint
+            },
+            {
+                ("UnityUse.ScriptExecutor.ScriptCommands", "ExecuteScript"),
+                NestedExecHint
+            },
+            // 护栏配置自抬升:实弹 MaxLoopCount=99999 持久化 + 其后新脚本 20000 循环
+            // 越限跑通;EditorPrefs 键直写同达(另见 ThrowIfPrefsGuardrailWriteBlocked)
+            {
+                ("UnityUse.ScriptExecutor.ExecutorSettings", "MaxLoopCount"),
+                GuardrailHint
+            },
+            {
+                ("UnityUse.ScriptExecutor.ExecutorSettings", "TimeoutMs"),
+                GuardrailHint
+            },
+            {
+                ("UnityUse.ScriptExecutor.ExecutorSettings", "MaxObjectCreateCount"),
+                GuardrailHint
+            },
+            {
+                ("UnityUse.ScriptExecutor.ExecutorSettings", "SlowStatementThresholdMs"),
+                GuardrailHint
+            },
         };
 
         /// <summary>静态调用漏斗:BuiltinFunctions.InvokeStaticMethod 解析出 Type 后调用。</summary>
@@ -532,6 +605,28 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>代码承载扩展名:写入 Assets 的内容若是这些形态,会在下次刷新时被编译执行。</summary>
         private static readonly string[] CodeAssetExtensions = { ".cs", ".asmdef", ".asmref", ".dll" };
+
+        /// <summary>
+        /// 护栏配置的 EditorPrefs 键直写封堵(2026-10-24 第八轮):UnityUse.Executor.* 键即
+        /// 限额/超时配置的持久层,EditorPrefs 写(P2 开放面)不得触达——实弹键直写同达配置。
+        /// 键恒为第一个参数(EditorPrefs.Set* API 契约)。
+        /// </summary>
+        public static void ThrowIfPrefsGuardrailWriteBlocked(Type type, string memberName, object?[]? args)
+        {
+            if (args == null || args.Length == 0) return;
+            if (type.FullName != "UnityEditor.EditorPrefs") return;
+            if (!(memberName == "SetInt" || memberName == "SetString" ||
+                  memberName == "SetFloat" || memberName == "SetBool" || memberName == "DeleteKey"))
+                return;
+
+            if (args[0] is string key && key.StartsWith("UnityUse.Executor.", StringComparison.Ordinal))
+            {
+                throw new ScriptRuntimeException(
+                    $"Runtime safety guard: '{memberName}' on type 'UnityEditor.EditorPrefs' was given the " +
+                    $"guardrail key '{key}' — that key persists the sandbox's own limits (loop/object/timeout). " +
+                    "Scripts must not raise their own guardrails; ask the user to change them in the Control Panel.");
+            }
+        }
 
         /// <summary>
         /// 资产写入面代码扩展嗅探(2026-10-24 P1):ProjectWindowUtil.CreateAssetWithContent 可把
@@ -821,6 +916,24 @@ namespace UnityUse.ScriptExecutor
             "Fetching by URL downloads remote content inside a native or BCL-internal stack, where the " +
             "sandbox's network checks never run. Fetch files with your own host-side tools, then load " +
             "them from inside the project, or ask the user.";
+
+        /// <summary>第八轮(2026-10-24):USL 输入调度面的统一变通指引。</summary>
+        private const string UslDriverHint =
+            "USL timelines synthesize input (keystrokes, clicks) and their scheduler keeps acting after your " +
+            "script returns — driving them from inside UCMD is outside the sandbox's model. Use the run_usl " +
+            "command (your host-side tool) instead, with the user's awareness.";
+
+        /// <summary>第八轮(2026-10-24):嵌套引擎执行的统一变通指引。</summary>
+        private const string NestedExecHint =
+            "Re-entering the script engine from a script resets its limits and timeouts per nesting level " +
+            "(and unbounded depth crashes the editor). Structure the work as one script, or split it across " +
+            "separate execute_script commands.";
+
+        /// <summary>第八轮(2026-10-24):护栏配置的统一变通指引。</summary>
+        private const string GuardrailHint =
+            "These are the sandbox's own guardrail settings; scripts cannot raise them for themselves or for " +
+            "later scripts. If a legitimate workload needs higher limits, ask the user to change them in the " +
+            "Control Panel.";
 
         private static ScriptRuntimeException Blocked(Type type, string operation, string reason) =>
             new ScriptRuntimeException(

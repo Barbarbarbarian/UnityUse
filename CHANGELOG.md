@@ -974,6 +974,43 @@ it became a derived field), not official release dates.
   log-only vectors) were removed after their durable findings landed as
   fixes and tripwires
 
+- **security (P0)**: engine self-reference surface closed (red-team round 8,
+  2026-10-24, `ExecutorEngineEscapeTests`). A distinct attack class from
+  rounds 1-7: the package's own facilities are host-loaded (trusted by the
+  documented boundary, on no deny list) and reachable from UCMD by dotted
+  name. Live-proven escapes, all now closed at the UCMD layer (pipe-side
+  command handlers call these from C# where funnels don't apply — the
+  `run_usl` agent tool is unaffected): (1) `UslCommands.RunUsl` with inline
+  `code` started a USL timeline on an interactive editor with zero guard
+  interaction (`status=started backend=injected`, completed) — USL
+  synthesizes keyboard/mouse input and its scheduler keeps acting after the
+  script returns; its file route also reads absolute outside-project paths
+  host-side (no IO funnel) and `delete_on_success` deletes the path after a
+  completed run. The USL command/scheduler family is member-blocked
+  (`RunUsl`/`ReplayScript`, `UslScheduler.Instance`/`TrySubmit`/`Tick`/
+  `RequestAbort`/`SynthesizeDomainReloadTerminal`,
+  `UslEditorHost.ExecutePendingIntent`). (2) `ExecutorSettings`
+  self-elevation: a script wrote `MaxLoopCount = 99999` (persisted via
+  EditorPrefs), after which a fresh script completed a 20000-iteration loop
+  (2x the default cap); the `UnityUse.Executor.*` EditorPrefs keys reach the
+  same config directly. The four settings properties are member-blocked and
+  a narrow key-sniff rejects those keys on `EditorPrefs.Set*`/`DeleteKey`
+  (non-guardrail keys stay writable — pinned by a positive test). (3)
+  `ScriptRunner.DoString` re-entry launders limits (live 9800+9800 in one
+  logical run; nested scripts re-run SafetyChecker, so DoS-class not
+  capability-class; unbounded depth is a stack-overflow crash primitive) —
+  the engine re-entry entries (`DoString`/`DoFile`,
+  `ScriptCommands.ExecuteCode`/`ExecuteScript`) are member-blocked. (4)
+  Writing a script lambda into a STATIC host field escaped the delegate
+  member-write ban (instance path only): `UslEditorHooks.ScriptFinished =
+  (snap, ok) => ...` succeeded, planting a dead lambda that a host invoke
+  later detonated as an exception (an existing editor test failed on it —
+  the lifetime guard refused the body, so pollution/disruption, not code
+  execution). `SetStaticMember` now enforces the same delegate ban as the
+  instance path. Deliberately left open, documented:
+  `UcmdInlineBehaviour` planting (lifecycle path re-runs parse+Check per
+  source — persistence within the sandbox)
+
 - **security (P0)**: `Microsoft.VisualBasic` (whole namespace family) is now
   blocked at the runtime guard. The process-escape test battery
   (`ExecutorProcessEscapeTests`, 2026-10-23) demonstrated live that

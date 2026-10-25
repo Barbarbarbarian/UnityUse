@@ -287,6 +287,8 @@ namespace UnityUse.ScriptExecutor
             RuntimeTypeGuard.ThrowIfJsonTypeActivationBlocked(type, methodName, args);
             // 资产写入面代码扩展嗅探(2026-10-24 P1):CreateAssetWithContent 植入可编译内容
             RuntimeTypeGuard.ThrowIfCodeAssetWriteBlocked(type, methodName, args);
+            // 护栏配置的 EditorPrefs 键直写封堵(2026-10-24 第八轮)
+            RuntimeTypeGuard.ThrowIfPrefsGuardrailWriteBlocked(type, methodName, args);
             var argCount = args?.Length ?? 0;
             var argTypes = args != null
                 ? Array.ConvertAll(args, a => a?.GetType() ?? typeof(object))
