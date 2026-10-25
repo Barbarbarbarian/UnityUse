@@ -1192,6 +1192,27 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 - dsh-plugin get_logs level enum fixed to the wire values all/error/warning/log
   (the previous `info` value silently matched nothing)
 
+**Editor UI labels and USL runtime errors converted to English — the i18n carve-outs closed**
+
+- Control Panel (status/limits/comm-log labels, service log lines) and the Script
+  Debugger window (toolbar buttons, metadata/parameter panels, step-debug status,
+  result formatting) are now English, along with BackgroundRunManager.PlatformScopeNote
+  which the panel surfaces; completes the locale-independence sweep started by the
+  output-strings batch below
+- USL runtime error strings are now English: the dispatch-backend capability
+  rejections in UslBackendDispatch (bare-coordinate click/drag/keyboard, each keeping
+  the actionable-guidance tail) and run_usl's script-file-not-found path hint
+- ScriptDebuggerWindow's parameter-injection markers moved to "// === Injected
+  Parameters ===" / "// === Script Body ===" (write side only — the line-offset
+  arithmetic and leading-comment skip never matched the marker text, so no
+  compatibility risk)
+- docs quoting the old labels synced: ScriptDebugger.md button names, its
+  save-location note corrected to `<project root>/UcmdScripts/`, and its examples
+  gained the strict-semicolon forms they predated; USL.md's Control Panel toggle
+  quote updated
+- language-only change; compile verified live (forced imports + RequestScriptCompilation,
+  zero CS errors)
+
 **MCP tool descriptions converted to English — the agent-facing product UI**
 
 - all 108 [Description] strings (tool-level and parameter-level) across 9 tool
@@ -1210,9 +1231,8 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
   report, command errors, injected-parameter markers, help text) are now English
   — on non-Chinese-locale Windows consoles they garbled under codepage
   replacement, and agent-consumed text should be locale-independent
-- scope notes: Editor UI labels (Control Panel / Script Debugger) remain
-  Chinese (Inspector surfaces, no locale risk — separate decision); USL runtime
-  errors remain Chinese (experimental tier, next batch)
+- scope notes at the time: Editor UI labels (Control Panel / Script Debugger) and
+  USL runtime errors stayed Chinese (completed in the entry above)
 - profiler_analyze test assertions updated to the English report text; docs and
   code comments unchanged
 

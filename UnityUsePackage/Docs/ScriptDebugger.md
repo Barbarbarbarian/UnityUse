@@ -17,22 +17,22 @@ Script Debugger 是 Unity Use Package 内置的脚本调试工具，提供可视
 ### 2. 执行模式
 
 #### 普通执行
-点击 **▶ 执行** 按钮直接运行脚本，在结果区域显示输出。
+点击 **▶ Run** 按钮直接运行脚本，在结果区域显示输出。
 
 #### 单步调试
-点击 **▶▶ 单步调试** 进入调试模式：
+点击 **▶▶ Debug** 进入调试模式：
 
-- **下一步**：逐行执行脚本
-- **停止**：终止调试会话
+- **⏭ Step**：逐行执行脚本
+- **⏹ Stop**：终止调试会话
 - **当前行高亮**：绿色背景高亮显示正在执行的代码行
-- **变量状态**：每步执行后自动显示所有变量的当前值
+- **Variables**：每步执行后自动显示所有变量的当前值
 
 ### 3. 变量监视
 
 执行或调试过程中自动显示：
 
-- **用户变量**：脚本中定义的变量及其值
-- **内置变量**：预定义的 Unity 对象（gameObject, transform, Selection 等）
+- **User variables**：脚本中定义的变量及其值
+- **Built-ins**：预定义的 Unity 对象（gameObject, transform, Selection 等）
 
 ## 使用流程
 
@@ -45,22 +45,22 @@ Script Debugger 是 Unity Use Package 内置的脚本调试工具，提供可视
 // @param none
 
 // 基础运算
-var a = 1 + 2 * 3
-var b = (1 + 2) * 3
-var c = 10 / 3
-var d = 10.0 / 3
-var e = 10 % 3
+var a = 1 + 2 * 3;
+var b = (1 + 2) * 3;
+var c = 10 / 3;
+var d = 10.0 / 3;
+var e = 10 % 3;
 
-Debug.Log("算术: a=" + a + " b=" + b + " c=" + c + " d=" + d + " e=" + e)
+Debug.Log("算术: a=" + a + " b=" + b + " c=" + c + " d=" + d + " e=" + e);
 ```
 
 ### 单步调试
 
-1. 点击 **▶▶ 单步调试** 开始调试
+1. 点击 **▶▶ Debug** 开始调试
 2. 观察当前行高亮位置
-3. 点击 **下一步** 逐行执行
-4. 查看每步的变量状态变化
-5. 发现问题可点击 **停止** 终止调试
+3. 点击 **⏭ Step** 逐行执行
+4. 查看每步的 Variables 变化
+5. 发现问题可点击 **⏹ Stop** 终止调试
 
 ### 查看结果
 
@@ -73,15 +73,15 @@ Debug.Log("算术: a=" + a + " b=" + b + " c=" + c + " d=" + d + " e=" + e)
 ## 文件操作
 
 ### 新建脚本
-点击 **新建** 创建空白脚本模板。
+点击 **New** 创建空白脚本模板。
 
 ### 打开脚本
-点击 **打开** 浏览并打开 `.ucmd` 格式的脚本文件。
+点击 **Open** 浏览并打开 `.ucmd` 格式的脚本文件。
 
 ### 保存脚本
-点击 **保存** 或 **执行并保存** 将脚本保存到项目目录。
+点击 **Save** 或 **Run && Save** 将脚本保存到项目目录。
 
-默认保存位置：`Assets/UcmdScripts/`
+默认保存位置：`<项目根>/UcmdScripts/`（与 Assets 同级；Save As 面板默认落在这里）
 
 ## 脚本格式
 
@@ -110,9 +110,9 @@ Debug.Log("算术: a=" + a + " b=" + b + " c=" + c + " d=" + d + " e=" + e)
 在脚本中调用 `dump()` 函数可打印所有变量到输出：
 
 ```csharp
-var a = 1
-var b = 2
-dump()  // 输出所有变量值
+var a = 1;
+var b = 2;
+dump();  // 输出所有变量值
 ```
 
 ### 监视特定对象
@@ -120,9 +120,9 @@ dump()  // 输出所有变量值
 使用 `Debug.Log()` 输出中间结果：
 
 ```csharp
-var obj = GameObject.Find("Player")
-Debug.Log("找到对象: " + obj.name)
-obj.transform.position = Vector3.zero
+var obj = GameObject.Find("Player");
+Debug.Log("找到对象: " + obj.name);
+obj.transform.position = Vector3.zero;
 ```
 
 ### 快速测试代码片段
@@ -131,10 +131,10 @@ obj.transform.position = Vector3.zero
 
 ```csharp
 // 测试 Vector3 运算
-var v1 = new Vector3(1, 2, 3)
-var v2 = Vector3.up * 10
-var result = v1 + v2
-dump()
+var v1 = new Vector3(1, 2, 3);
+var v2 = Vector3.up * 10;
+var result = v1 + v2;
+dump();
 ```
 
 ## 常见问题
@@ -143,20 +143,20 @@ dump()
 确保在使用变量前已用 `var` 声明：
 ```csharp
 // 错误
-x = 10
+x = 10;
 
 // 正确
-var x = 10
+var x = 10;
 ```
 
 ### 对象查找失败
 `GameObject.Find()` 在场景根层级查找，路径分隔符使用 `/`：
 ```csharp
 // 查找根层级物体
-var player = GameObject.Find("Player")
+var player = GameObject.Find("Player");
 
 // 查找子物体
-var child = GameObject.Find("Player/Hand/Weapon")
+var child = GameObject.Find("Player/Hand/Weapon");
 ```
 
 ### 单步调试行号偏移

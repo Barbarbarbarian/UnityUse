@@ -132,30 +132,30 @@ namespace UnityUse.Editor.UI
 
         private void DrawStatusSection()
         {
-            EditorGUILayout.LabelField("服务状态", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Service Status", EditorStyles.boldLabel);
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
 
             // 服务状态（无状态模式下始终运行）
             EditorGUILayout.BeginHorizontal();
             DrawStatusIndicator(_serviceRunning ? Color.green : Color.gray);
-            EditorGUILayout.LabelField(_serviceRunning ? "运行中" : "已停止", _statusLabelStyle);
+            EditorGUILayout.LabelField(_serviceRunning ? "Running" : "Stopped", _statusLabelStyle);
             EditorGUILayout.EndHorizontal();
 
             // 命名管道
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("命名管道:", GUILayout.Width(80));
+            EditorGUILayout.LabelField("Named Pipe:", GUILayout.Width(95));
             EditorGUILayout.SelectableLabel(_pipeName, EditorStyles.textField, GUILayout.Height(20));
             EditorGUILayout.EndHorizontal();
 
             // 最近活动时间
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("最近活动:", GUILayout.Width(80));
+            EditorGUILayout.LabelField("Last Activity:", GUILayout.Width(100));
             EditorGUILayout.LabelField(_lastActivityTime.ToString("HH:mm:ss"), _statusLabelStyle);
             EditorGUILayout.EndHorizontal();
 
             // 通信日志开关
             EditorGUILayout.Space(5);
-            var newLogState = EditorGUILayout.ToggleLeft("启用通信日志", _enableCommunicationLogs, GUILayout.Width(120));
+            var newLogState = EditorGUILayout.ToggleLeft("Enable Comm Log", _enableCommunicationLogs, GUILayout.Width(130));
             if (newLogState != _enableCommunicationLogs)
             {
                 _enableCommunicationLogs = newLogState;
@@ -164,16 +164,16 @@ namespace UnityUse.Editor.UI
 
             // 后台运行开关（BackgroundRunManager：编辑器失焦不节流 + Play Mode 失焦继续）
             EditorGUILayout.Space(5);
-            var newBgRun = EditorGUILayout.ToggleLeft("允许后台运行", BackgroundRunManager.Enabled, GUILayout.Width(120));
+            var newBgRun = EditorGUILayout.ToggleLeft("Allow Background Run", BackgroundRunManager.Enabled, GUILayout.Width(155));
             if (newBgRun != BackgroundRunManager.Enabled)
             {
                 var applied = BackgroundRunManager.SetEnabled(newBgRun);
                 if (!applied)
-                    AddLog("后台运行: 偏好已写入，重启编辑器后完全生效", LogType.Warning);
+                    AddLog("Background run: preference saved, takes full effect after editor restart", LogType.Warning);
                 else
                     AddLog(newBgRun
-                        ? $"后台运行已开启: 编辑器失焦不节流 + Play Mode 失焦继续运行（{BackgroundRunManager.PlatformScopeNote}）"
-                        : "后台运行已关闭: 已恢复原 Interaction Mode 与 runInBackground", LogType.Success);
+                        ? $"Background run enabled: no editor-focus throttling + Play Mode keeps running unfocused ({BackgroundRunManager.PlatformScopeNote})"
+                        : "Background run disabled: original Interaction Mode and runInBackground restored", LogType.Success);
             }
             // 实际状态不良时的显眼警告——开关未开启，或用户在原生偏好窗口手动改掉导致漂移，都会触发；
             // 反之编辑器已被手动调成 No Throttling + runInBackground 时不误报
@@ -183,17 +183,17 @@ namespace UnityUse.Editor.UI
             {
                 var problems = new List<string>(2);
                 if (modeThrottled)
-                    problems.Add("编辑器失焦时可能无法刷新（后台命令变慢/超时）");
+                    problems.Add("editor may stop repainting when unfocused (background commands slow/timeout)");
                 if (playPauseRisk)
-                    problems.Add("Play Mode 失焦即暂停（采样/自动化拿到冻结数据）");
-                EditorGUILayout.HelpBox($"后台运行未生效：{string.Join("；", problems)}", MessageType.Warning);
+                    problems.Add("Play Mode pauses on focus loss (profiling/automation gets frozen data)");
+                EditorGUILayout.HelpBox($"Background run not in effect: {string.Join("; ", problems)}", MessageType.Warning);
             }
             EditorGUILayout.LabelField(
-                $"编辑器刷新: {BackgroundRunManager.CurrentModeLabel} / runInBackground={Application.runInBackground}",
+                $"Editor refresh: {BackgroundRunManager.CurrentModeLabel} / runInBackground={Application.runInBackground}",
                 EditorStyles.miniLabel);
             EditorGUILayout.LabelField(BackgroundRunManager.PlatformScopeNote, EditorStyles.miniLabel);
             EditorGUILayout.LabelField(
-                "机器级设置（影响本机所有 Unity 项目）；开启时失焦的编辑器持续占用 CPU",
+                "Machine-level setting (affects all Unity projects on this machine); an unfocused editor keeps consuming CPU while enabled",
                 EditorStyles.miniLabel);
 
             EditorGUILayout.EndVertical();
@@ -212,9 +212,9 @@ namespace UnityUse.Editor.UI
         private void DrawLimitsSection()
         {
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("脚本执行限制", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Execution Limits", EditorStyles.boldLabel);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("重置默认", GUILayout.Width(70)))
+            if (GUILayout.Button("Reset", GUILayout.Width(70)))
             {
                 _timeoutMs = ExecutorSettings.DefaultTimeoutMs;
                 _maxLoopCount = ExecutorSettings.DefaultMaxLoopCount;
@@ -228,7 +228,7 @@ namespace UnityUse.Editor.UI
 
             // 超时时间
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("超时时间 (ms):", GUILayout.Width(120));
+            EditorGUILayout.LabelField("Timeout (ms):", GUILayout.Width(120));
             var newTimeout = EditorGUILayout.IntField(_timeoutMs, GUILayout.Width(80));
             if (newTimeout != _timeoutMs)
             {
@@ -239,7 +239,7 @@ namespace UnityUse.Editor.UI
 
             // 最大循环次数
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("最大循环次数:", GUILayout.Width(120));
+            EditorGUILayout.LabelField("Max Loop Count:", GUILayout.Width(120));
             var newLoopCount = EditorGUILayout.IntField(_maxLoopCount, GUILayout.Width(80));
             if (newLoopCount != _maxLoopCount)
             {
@@ -250,7 +250,7 @@ namespace UnityUse.Editor.UI
 
             // 最大对象创建数
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("最大对象创建数:", GUILayout.Width(120));
+            EditorGUILayout.LabelField("Max Object Creates:", GUILayout.Width(130));
             var newObjCount = EditorGUILayout.IntField(_maxObjectCreateCount, GUILayout.Width(80));
             if (newObjCount != _maxObjectCreateCount)
             {
@@ -261,14 +261,14 @@ namespace UnityUse.Editor.UI
 
             // 慢语句警告阈值
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("慢语句阈值 (ms):", GUILayout.Width(120));
+            EditorGUILayout.LabelField("Slow Stmt Threshold (ms):", GUILayout.Width(150));
             var newThreshold = EditorGUILayout.IntField(_slowStatementThresholdMs, GUILayout.Width(80));
             if (newThreshold != _slowStatementThresholdMs)
             {
                 _slowStatementThresholdMs = Mathf.Max(0, newThreshold);
                 SaveSettings();
             }
-            EditorGUILayout.LabelField("(0=禁用)", EditorStyles.miniLabel);
+            EditorGUILayout.LabelField("(0 = off)", EditorStyles.miniLabel);
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.EndVertical();
@@ -277,9 +277,9 @@ namespace UnityUse.Editor.UI
         private void DrawLogSection()
         {
             EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("通信日志", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Comm Log", EditorStyles.boldLabel);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("清空", GUILayout.Width(60)))
+            if (GUILayout.Button("Clear", GUILayout.Width(60)))
             {
                 _logs.Clear();
             }
@@ -314,14 +314,14 @@ namespace UnityUse.Editor.UI
         private void OnServiceStarted()
         {
             _serviceRunning = true;
-            AddLog("服务已启动", LogType.Success);
+            AddLog("Service started", LogType.Success);
             Repaint();
         }
 
         private void OnServiceStopped()
         {
             _serviceRunning = false;
-            AddLog("服务已停止", LogType.Info);
+            AddLog("Service stopped", LogType.Info);
             Repaint();
         }
 
@@ -329,7 +329,7 @@ namespace UnityUse.Editor.UI
         {
             if (!_enableCommunicationLogs) return;
             _lastActivityTime = DateTime.Now;
-            AddLog($"收到: {TruncateMessage(message)}", LogType.Info);
+            AddLog($"Recv: {TruncateMessage(message)}", LogType.Info);
             Repaint();
         }
 
@@ -337,7 +337,7 @@ namespace UnityUse.Editor.UI
         {
             if (!_enableCommunicationLogs) return;
             _lastActivityTime = DateTime.Now;
-            AddLog($"发送: {TruncateMessage(message)}", LogType.Info);
+            AddLog($"Sent: {TruncateMessage(message)}", LogType.Info);
             Repaint();
         }
 

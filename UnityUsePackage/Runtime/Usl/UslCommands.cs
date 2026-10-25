@@ -75,7 +75,7 @@ namespace UnityUse.Usl
             {
                 resolvedPath = ResolveScriptPath(scriptPath!);
                 if (resolvedPath == null || !File.Exists(resolvedPath))
-                    return Reject(result, $"script file not found: {scriptPath} (支持绝对路径、项目根相对路径、自动补 .usl 后缀)");
+                    return Reject(result, $"script file not found: {scriptPath} (absolute path, project-root-relative path, and auto .usl extension are supported)");
                 source = File.ReadAllText(resolvedPath);
                 result.script_path = resolvedPath;
             }

@@ -59,7 +59,7 @@ namespace UnityUse.Usl
             var (ok, go, pos, warning, raycastTop, failMsg) = UslPointerValidator.Prepare(target, Ped());
             if (!ok) return UslResult.Fail(failMsg!);
             if (go == null)
-                return UslResult.Fail("裸坐标点击（--pos 式）在 dispatch 后端下依赖射线顶部分发，编辑模式不可用；目标改为路径，或使用 injected 后端 / 进入 Play 模式");
+                return UslResult.Fail("bare-coordinate clicks (--pos style) rely on raycast top-level dispatch, unavailable in edit mode with the dispatch backend; use a path target, or switch to the injected backend / enter play mode");
 
             var ped = Ped();
             ped.position = pos;
@@ -76,7 +76,7 @@ namespace UnityUse.Usl
             var (ok, go, pos, warning, raycastTop, failMsg) = UslPointerValidator.Prepare(target, Ped());
             if (!ok) return UslResult.Fail(failMsg!);
             if (go == null)
-                return UslResult.Fail("裸坐标点击（--pos 式）在 dispatch 后端下依赖射线顶部分发，编辑模式不可用；目标改为路径，或使用 injected 后端 / 进入 Play 模式");
+                return UslResult.Fail("bare-coordinate clicks (--pos style) rely on raycast top-level dispatch, unavailable in edit mode with the dispatch backend; use a path target, or switch to the injected backend / enter play mode");
 
             var ped = Ped();
             ped.position = pos;
@@ -97,7 +97,7 @@ namespace UnityUse.Usl
             var (ok, go, pos, warning, raycastTop, failMsg) = UslPointerValidator.Prepare(target, Ped());
             if (!ok) return UslResult.Fail(failMsg!);
             if (go == null)
-                return UslResult.Fail("drag 需要路径目标（dispatch 后端无裸坐标分发对象）");
+                return UslResult.Fail("drag requires a path target (the dispatch backend has no bare-coordinate dispatch object)");
 
             var ped = Ped();
             ped.position = pos;
@@ -143,10 +143,10 @@ namespace UnityUse.Usl
         }
 
         public UslResult KeyDown(string keyName) =>
-            UslResult.Fail("dispatch 后端不支持键盘输入（需要 injected 后端）");
+            UslResult.Fail("keyboard input is not supported by the dispatch backend (requires the injected backend)");
 
         public UslResult KeyUp(string keyName) =>
-            UslResult.Fail("dispatch 后端不支持键盘输入（需要 injected 后端）");
+            UslResult.Fail("keyboard input is not supported by the dispatch backend (requires the injected backend)");
 
         public string? MapTypeChar(char ch, out bool needShift)
         {
@@ -155,7 +155,7 @@ namespace UnityUse.Usl
         }
 
         public UslResult TypeChar(char ch) =>
-            UslResult.Fail("dispatch 后端不支持键盘输入（需要 injected 后端）");
+            UslResult.Fail("keyboard input is not supported by the dispatch backend (requires the injected backend)");
 
         public UslResult Scroll(UslTarget? target, int notches)
         {

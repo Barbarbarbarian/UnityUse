@@ -219,7 +219,7 @@ namespace UnityUse.Editor.UI
 
         private void DrawMetadataArea()
         {
-            _showMetadata = EditorGUILayout.Foldout(_showMetadata, "脚本信息", true, EditorStyles.foldoutHeader);
+            _showMetadata = EditorGUILayout.Foldout(_showMetadata, "Script Info", true, EditorStyles.foldoutHeader);
 
             if (!_showMetadata) return;
 
@@ -227,30 +227,30 @@ namespace UnityUse.Editor.UI
 
             if (_metadata == null)
             {
-                EditorGUILayout.LabelField("未检测到元数据", EditorStyles.centeredGreyMiniLabel);
+                EditorGUILayout.LabelField("No metadata detected", EditorStyles.centeredGreyMiniLabel);
             }
             else
             {
                 if (!string.IsNullOrEmpty(_metadata.name))
-                    EditorGUILayout.LabelField($"名称: {_metadata.name}");
+                    EditorGUILayout.LabelField($"Name: {_metadata.name}");
 
                 if (!string.IsNullOrEmpty(_metadata.description))
-                    EditorGUILayout.LabelField($"描述: {_metadata.description}");
+                    EditorGUILayout.LabelField($"Description: {_metadata.description}");
 
                 if (!string.IsNullOrEmpty(_metadata.category))
-                    EditorGUILayout.LabelField($"分类: {_metadata.category}");
+                    EditorGUILayout.LabelField($"Category: {_metadata.category}");
 
                 if (!string.IsNullOrEmpty(_metadata.returns))
-                    EditorGUILayout.LabelField($"返回: {_metadata.returns}");
+                    EditorGUILayout.LabelField($"Returns: {_metadata.returns}");
 
                 if (_metadata.parameters.Count > 0)
                 {
                     EditorGUILayout.Space(3);
-                    EditorGUILayout.LabelField($"参数 ({_metadata.parameters.Count}):", _paramLabelStyle);
+                    EditorGUILayout.LabelField($"Parameters ({_metadata.parameters.Count}):", _paramLabelStyle);
                     foreach (var param in _metadata.parameters)
                     {
                         var desc = !string.IsNullOrEmpty(param.description) ? $" - {param.description}" : "";
-                        var defaultVal = !string.IsNullOrEmpty(param.defaultValue) ? $" [默认: {param.defaultValue}]" : "";
+                        var defaultVal = !string.IsNullOrEmpty(param.defaultValue) ? $" [default: {param.defaultValue}]" : "";
                         EditorGUILayout.LabelField($"  • {param.name}: {param.type}{defaultVal}{desc}");
                     }
                 }
@@ -261,7 +261,7 @@ namespace UnityUse.Editor.UI
 
         private void DrawParameterArea()
         {
-            _showParameters = EditorGUILayout.Foldout(_showParameters, $"参数 ({_metadata!.parameters.Count})", true, EditorStyles.foldoutHeader);
+            _showParameters = EditorGUILayout.Foldout(_showParameters, $"Parameters ({_metadata!.parameters.Count})", true, EditorStyles.foldoutHeader);
 
             if (!_showParameters) return;
 
@@ -339,18 +339,18 @@ namespace UnityUse.Editor.UI
         {
             EditorGUILayout.BeginHorizontal(EditorStyles.toolbar);
 
-            if (GUILayout.Button("新建", EditorStyles.toolbarButton, GUILayout.Width(50)))
+            if (GUILayout.Button("New", EditorStyles.toolbarButton, GUILayout.Width(50)))
             {
                 NewScript();
             }
 
-            if (GUILayout.Button("打开", EditorStyles.toolbarButton, GUILayout.Width(50)))
+            if (GUILayout.Button("Open", EditorStyles.toolbarButton, GUILayout.Width(55)))
             {
                 OpenScript();
             }
 
             GUI.enabled = !string.IsNullOrEmpty(_currentFilePath);
-            if (GUILayout.Button("保存", EditorStyles.toolbarButton, GUILayout.Width(50)))
+            if (GUILayout.Button("Save", EditorStyles.toolbarButton, GUILayout.Width(55)))
             {
                 SaveScript();
             }
@@ -360,13 +360,13 @@ namespace UnityUse.Editor.UI
 
             // 执行按钮移到工具栏
             GUI.backgroundColor = new Color(0.4f, 0.8f, 0.4f);
-            if (GUILayout.Button("▶ 执行", EditorStyles.toolbarButton, GUILayout.Width(60)))
+            if (GUILayout.Button("▶ Run", EditorStyles.toolbarButton, GUILayout.Width(60)))
             {
                 ExecuteScript();
             }
             GUI.backgroundColor = Color.white;
 
-            if (GUILayout.Button("执行并保存", EditorStyles.toolbarButton, GUILayout.Width(80)))
+            if (GUILayout.Button("Run && Save", EditorStyles.toolbarButton, GUILayout.Width(85)))
             {
                 ExecuteScript();
                 if (!string.IsNullOrEmpty(_currentFilePath))
@@ -381,7 +381,7 @@ namespace UnityUse.Editor.UI
             if (!_isStepDebugging)
             {
                 GUI.backgroundColor = new Color(0.4f, 0.6f, 0.9f);
-                if (GUILayout.Button("▶▶ 单步调试", EditorStyles.toolbarButton, GUILayout.Width(75)))
+                if (GUILayout.Button("▶▶ Debug", EditorStyles.toolbarButton, GUILayout.Width(80)))
                 {
                     StartStepDebugging();
                 }
@@ -390,7 +390,7 @@ namespace UnityUse.Editor.UI
             else
             {
                 GUI.backgroundColor = new Color(0.9f, 0.7f, 0.3f);
-                if (GUILayout.Button("⏭ 下一步", EditorStyles.toolbarButton, GUILayout.Width(65)))
+                if (GUILayout.Button("⏭ Step", EditorStyles.toolbarButton, GUILayout.Width(65)))
                 {
                     StepNext();
                 }
@@ -398,7 +398,7 @@ namespace UnityUse.Editor.UI
 
                 // 运行到光标处
                 GUI.backgroundColor = new Color(0.6f, 0.8f, 0.6f);
-                if (GUILayout.Button("→| 行", EditorStyles.toolbarButton, GUILayout.Width(40)))
+                if (GUILayout.Button("→| Line", EditorStyles.toolbarButton, GUILayout.Width(60)))
                 {
                     RunToCursor();
                 }
@@ -407,16 +407,16 @@ namespace UnityUse.Editor.UI
                 // 行号输入框
                 _runToLineInput = EditorGUILayout.TextField(_runToLineInput, EditorStyles.toolbarTextField, GUILayout.Width(40));
 
-                if (GUILayout.Button("⏹ 停止", EditorStyles.toolbarButton, GUILayout.Width(50)))
+                if (GUILayout.Button("⏹ Stop", EditorStyles.toolbarButton, GUILayout.Width(60)))
                 {
                     StopStepDebugging();
                 }
 
                 // 显示当前行
-                EditorGUILayout.LabelField($"行 {_currentDebugLine}", EditorStyles.miniLabel, GUILayout.Width(60));
+                EditorGUILayout.LabelField($"Ln {_currentDebugLine}", EditorStyles.miniLabel, GUILayout.Width(60));
             }
 
-            if (GUILayout.Button("清空结果", EditorStyles.toolbarButton, GUILayout.Width(65)))
+            if (GUILayout.Button("Clear Result", EditorStyles.toolbarButton, GUILayout.Width(90)))
             {
                 _lastResult = "";
             }
@@ -436,7 +436,7 @@ namespace UnityUse.Editor.UI
 
         private void DrawScriptArea()
         {
-            EditorGUILayout.LabelField("脚本代码", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Script Code", EditorStyles.boldLabel);
 
             // 获取文本区域矩形
             Rect textAreaRect = EditorGUILayout.BeginVertical(EditorStyles.textArea, GUILayout.Height(200));
@@ -507,7 +507,7 @@ namespace UnityUse.Editor.UI
 
         private void DrawResultArea()
         {
-            EditorGUILayout.LabelField("执行结果", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Execution Result", EditorStyles.boldLabel);
 
             EditorGUILayout.BeginVertical(EditorStyles.textArea, GUILayout.ExpandHeight(true));
 
@@ -524,7 +524,7 @@ namespace UnityUse.Editor.UI
 
         private void NewScript()
         {
-            _scriptContent = "// UCMD 脚本\n\n";
+            _scriptContent = "// UCMD script\n\n";
             _currentFilePath = "";
             _lastResult = "";
             _metadata = null;
@@ -536,7 +536,7 @@ namespace UnityUse.Editor.UI
         {
             var defaultPath = GetDefaultScriptPath();
 
-            var path = EditorUtility.OpenFilePanel("打开 UCMD 脚本", defaultPath, "ucmd");
+            var path = EditorUtility.OpenFilePanel("Open UCMD Script", defaultPath, "ucmd");
 
             if (!string.IsNullOrEmpty(path))
             {
@@ -557,23 +557,23 @@ namespace UnityUse.Editor.UI
                     if (validationResult.IsValid)
                     {
                         var metaInfo = _metadata != null && !string.IsNullOrEmpty(_metadata.name)
-                            ? $"\n名称: {_metadata.name}"
+                            ? $"\nName: {_metadata.name}"
                             : "";
-                        _lastResult = $"已加载脚本: {path}{metaInfo}\n验证通过";
+                        _lastResult = $"Loaded script: {path}{metaInfo}\nValidation passed";
                         _lastSuccess = true;
                     }
                     else
                     {
-                        _lastResult = $"已加载脚本: {path}\n验证失败:\n{validationResult.Error}";
+                        _lastResult = $"Loaded script: {path}\nValidation failed:\n{validationResult.Error}";
                         _lastSuccess = false;
-                        Debug.LogError($"[UCMD Script Debugger] 脚本验证失败:\n{validationResult.Error}");
+                        Debug.LogError($"[UCMD Script Debugger] Script validation failed:\n{validationResult.Error}");
                     }
                 }
                 catch (Exception ex)
                 {
-                    _lastResult = $"加载失败: {ex.Message}";
+                    _lastResult = $"Load failed: {ex.Message}";
                     _lastSuccess = false;
-                    Debug.LogError($"[UCMD Script Debugger] 加载失败: {ex.Message}");
+                    Debug.LogError($"[UCMD Script Debugger] Load failed: {ex.Message}");
                 }
             }
         }
@@ -593,14 +593,14 @@ namespace UnityUse.Editor.UI
             if (validationResult.IsValid)
             {
                 var metaInfo = _metadata != null && !string.IsNullOrEmpty(_metadata.name)
-                    ? $"\n名称: {_metadata.name}"
+                    ? $"\nName: {_metadata.name}"
                     : "";
-                _lastResult = $"已加载脚本: {path}{metaInfo}\n验证通过";
+                _lastResult = $"Loaded script: {path}{metaInfo}\nValidation passed";
                 _lastSuccess = true;
             }
             else
             {
-                _lastResult = $"已加载脚本: {path}\n验证失败:\n{validationResult.Error}";
+                _lastResult = $"Loaded script: {path}\nValidation failed:\n{validationResult.Error}";
                 _lastSuccess = false;
             }
 
@@ -691,7 +691,7 @@ namespace UnityUse.Editor.UI
                     return new ValidationResult
                     {
                         IsValid = false,
-                        Error = $"语法错误 (Line {first.Line}, Col {first.Column}): {first.Message}"
+                        Error = $"Syntax error (Line {first.Line}, Col {first.Column}): {first.Message}"
                     };
                 }
 
@@ -706,7 +706,7 @@ namespace UnityUse.Editor.UI
                 return new ValidationResult
                 {
                     IsValid = false,
-                    Error = $"安全检查 (Line {ex.Line}, Col {ex.Column}): {ex.Message}"
+                    Error = $"Safety check (Line {ex.Line}, Col {ex.Column}): {ex.Message}"
                 };
             }
             catch (Exception ex)
@@ -714,7 +714,7 @@ namespace UnityUse.Editor.UI
                 return new ValidationResult
                 {
                     IsValid = false,
-                    Error = $"验证错误: {ex.Message}"
+                    Error = $"Validation error: {ex.Message}"
                 };
             }
         }
@@ -736,12 +736,12 @@ namespace UnityUse.Editor.UI
             try
             {
                 File.WriteAllText(_currentFilePath, _scriptContent);
-                _lastResult = $"已保存: {_currentFilePath}";
+                _lastResult = $"Saved: {_currentFilePath}";
                 _lastSuccess = true;
             }
             catch (Exception ex)
             {
-                _lastResult = $"保存失败: {ex.Message}";
+                _lastResult = $"Save failed: {ex.Message}";
                 _lastSuccess = false;
             }
         }
@@ -756,7 +756,7 @@ namespace UnityUse.Editor.UI
                 Directory.CreateDirectory(defaultPath);
             }
 
-            var path = EditorUtility.SaveFilePanel("保存 UCMD 脚本", defaultPath, "NewScript", "ucmd");
+            var path = EditorUtility.SaveFilePanel("Save UCMD Script", defaultPath, "NewScript", "ucmd");
 
             if (!string.IsNullOrEmpty(path))
             {
@@ -764,12 +764,12 @@ namespace UnityUse.Editor.UI
                 {
                     File.WriteAllText(path, _scriptContent);
                     _currentFilePath = path;
-                    _lastResult = $"已保存: {path}";
+                    _lastResult = $"Saved: {path}";
                     _lastSuccess = true;
                 }
                 catch (Exception ex)
                 {
-                    _lastResult = $"保存失败: {ex.Message}";
+                    _lastResult = $"Save failed: {ex.Message}";
                     _lastSuccess = false;
                 }
             }
@@ -794,7 +794,7 @@ namespace UnityUse.Editor.UI
         {
             if (string.IsNullOrWhiteSpace(_scriptContent))
             {
-                _lastResult = "脚本内容为空";
+                _lastResult = "Script is empty";
                 _lastSuccess = false;
                 return;
             }
@@ -811,7 +811,7 @@ namespace UnityUse.Editor.UI
                 _stepExecutor = new SteppableExecutor();
                 if (!_stepExecutor.Initialize(scriptToExecute))
                 {
-                    _lastResult = "脚本初始化失败";
+                    _lastResult = "Script initialization failed";
                     _lastSuccess = false;
                     return;
                 }
@@ -828,7 +828,7 @@ namespace UnityUse.Editor.UI
             }
             catch (Exception ex)
             {
-                _lastResult = $"启动单步调试失败: {ex.Message}";
+                _lastResult = $"Failed to start step debugging: {ex.Message}";
                 _lastSuccess = false;
             }
         }
@@ -842,9 +842,9 @@ namespace UnityUse.Editor.UI
                 return 0;
 
             // 注入的行数：
-            // 1. "// === 注入的参数 ==="
+            // 1. "// === Injected Parameters ==="
             // 2. 每个参数一行 "var xxx = yyy;"
-            // 3. "// === 脚本正文 ==="
+            // 3. "// === Script Body ==="
             return 2 + _metadata.parameters.Count;
         }
 
@@ -854,20 +854,20 @@ namespace UnityUse.Editor.UI
         private void ShowPendingState()
         {
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("🎯 单步调试已就绪");
+            sb.AppendLine("🎯 Step debugging ready");
 
             if (_stepExecutor != null && !_stepExecutor.IsComplete)
             {
                 int displayLine = _stepExecutor.CurrentLine > _debugLineOffset
                     ? _stepExecutor.CurrentLine - _debugLineOffset
                     : _stepExecutor.CurrentLine;
-                sb.AppendLine($"⏳ 即将执行: {_stepExecutor.PendingStatementDescription} (行 {displayLine})");
+                sb.AppendLine($"⏳ Next: {_stepExecutor.PendingStatementDescription} (line {displayLine})");
             }
 
             // 初始状态下没有变量
             sb.AppendLine();
-            sb.AppendLine("═══ 变量状态 ═══");
-            sb.AppendLine("用户变量: (无)");
+            sb.AppendLine("═══ Variables ═══");
+            sb.AppendLine("User variables: (none)");
 
             _lastResult = sb.ToString();
         }
@@ -898,7 +898,7 @@ namespace UnityUse.Editor.UI
             int userTargetLine = GetCursorLineNumber();  // 用户输入的行号（用户脚本中的行号）
             if (userTargetLine <= 0)
             {
-                _lastResult = "无效的行号";
+                _lastResult = "Invalid line number";
                 _lastSuccess = false;
                 Repaint();
                 return;
@@ -915,7 +915,7 @@ namespace UnityUse.Editor.UI
             // 如果当前行就是目标行，不需要执行
             if (currentDisplayLine == userTargetLine)
             {
-                _lastResult = $"已在目标行 {userTargetLine}";
+                _lastResult = $"Already at line {userTargetLine}";
                 _lastSuccess = true;
                 Repaint();
                 return;
@@ -954,14 +954,14 @@ namespace UnityUse.Editor.UI
             // 在结果中添加运行到光标的统计信息
             if (!result!.HasError && _stepExecutor!.CurrentLine == internalTargetLine)
             {
-                _lastResult = $"🎯 运行到光标 (行 {userTargetLine})\n" +
-                              $"   执行了 {stepsExecuted} 步, 耗时 {stopwatch.Elapsed.TotalMilliseconds:F2}ms\n\n" +
+                _lastResult = $"🎯 Ran to line {userTargetLine}\n" +
+                              $"   {stepsExecuted} steps executed, {stopwatch.Elapsed.TotalMilliseconds:F2}ms elapsed\n\n" +
                               _lastResult;
             }
             else if (!result!.HasError && _stepExecutor!.IsComplete)
             {
-                _lastResult = $"⚠️ 执行完成但未命中目标行 {userTargetLine}\n" +
-                              $"   执行了 {stepsExecuted} 步, 耗时 {stopwatch.Elapsed.TotalMilliseconds:F2}ms\n\n" +
+                _lastResult = $"⚠️ Execution completed without reaching line {userTargetLine}\n" +
+                              $"   {stepsExecuted} steps executed, {stopwatch.Elapsed.TotalMilliseconds:F2}ms elapsed\n\n" +
                               _lastResult;
             }
 
@@ -990,7 +990,7 @@ namespace UnityUse.Editor.UI
             _stepExecutor = null;
             _currentDebugLine = 0;
             _lastVariableSnapshot = null;
-            _lastResult = "单步调试已停止";
+            _lastResult = "Step debugging stopped";
             _lastSuccess = true;
             Repaint();
         }
@@ -1011,15 +1011,15 @@ namespace UnityUse.Editor.UI
             {
                 // 错误时 CurrentLine 是发生错误的行
                 _currentDebugLine = displayLine;
-                sb.AppendLine($"❌ 错误 (行 {displayLine}): {result.ErrorMessage}");
+                sb.AppendLine($"❌ Error (line {displayLine}): {result.ErrorMessage}");
                 _isStepDebugging = false;
             }
             else if (result.IsComplete)
             {
                 // 完成时 CurrentLine 是最后执行的行
                 _currentDebugLine = displayLine;
-                sb.AppendLine("✅ 执行完成");
-                sb.AppendLine($"   最后执行: {result.StatementDescription} (行 {displayLine}, {result.ExecutionTimeMs:F2}ms)");
+                sb.AppendLine("✅ Execution complete");
+                sb.AppendLine($"   Last executed: {result.StatementDescription} (line {displayLine}, {result.ExecutionTimeMs:F2}ms)");
                 _isStepDebugging = false;
             }
             else
@@ -1028,13 +1028,13 @@ namespace UnityUse.Editor.UI
                 _currentDebugLine = displayLine;
 
                 // 显示刚执行的语句
-                sb.AppendLine($"✓ 已执行: {result.StatementDescription} ({result.ExecutionTimeMs:F2}ms)");
+                sb.AppendLine($"✓ Executed: {result.StatementDescription} ({result.ExecutionTimeMs:F2}ms)");
 
                 // 显示下一条即将执行的语句
                 if (_stepExecutor != null && !_stepExecutor.IsComplete)
                 {
                     int nextDisplayLine = _stepExecutor.CurrentLine > _debugLineOffset ? _stepExecutor.CurrentLine - _debugLineOffset : _stepExecutor.CurrentLine;
-                    sb.AppendLine($"⏳ 即将执行: {_stepExecutor.PendingStatementDescription} (行 {nextDisplayLine})");
+                    sb.AppendLine($"⏳ Next: {_stepExecutor.PendingStatementDescription} (line {nextDisplayLine})");
                 }
             }
 
@@ -1053,12 +1053,12 @@ namespace UnityUse.Editor.UI
             if (snapshot == null) return "";
 
             var sb = new System.Text.StringBuilder();
-            sb.AppendLine("═══ 变量状态 ═══");
+            sb.AppendLine("═══ Variables ═══");
 
             // 用户变量
             if (snapshot.UserVariables.Count > 0)
             {
-                sb.AppendLine("用户变量:");
+                sb.AppendLine("User variables:");
                 foreach (var kvp in snapshot.UserVariables.OrderBy(x => x.Key))
                 {
                     sb.AppendLine($"  {kvp.Key} = {FormatValue(kvp.Value)}");
@@ -1066,7 +1066,7 @@ namespace UnityUse.Editor.UI
             }
             else
             {
-                sb.AppendLine("用户变量: (无)");
+                sb.AppendLine("User variables: (none)");
             }
 
             sb.AppendLine();
@@ -1080,7 +1080,7 @@ namespace UnityUse.Editor.UI
 
             if (displayedBuiltins.Any())
             {
-                sb.AppendLine("内置变量:");
+                sb.AppendLine("Built-ins:");
                 foreach (var kvp in displayedBuiltins)
                 {
                     sb.AppendLine($"  {kvp.Key} = {FormatValue(kvp.Value)}");
@@ -1127,9 +1127,9 @@ namespace UnityUse.Editor.UI
         {
             if (string.IsNullOrWhiteSpace(_scriptContent))
             {
-                _lastResult = "脚本内容为空";
+                _lastResult = "Script is empty";
                 _lastSuccess = false;
-                Debug.LogWarning("[UCMD Script Debugger] 脚本内容为空");
+                Debug.LogWarning("[UCMD Script Debugger] Script content is empty");
                 return;
             }
 
@@ -1151,7 +1151,7 @@ namespace UnityUse.Editor.UI
                 {
                     _lastSuccess = true;
                     _lastResult = FormatSuccessResult(result);
-                    Debug.Log($"[UCMD Script Debugger] 执行成功 ({result.data?.total_execution_time_ms:F2}ms)\n{_lastResult}");
+                    Debug.Log($"[UCMD Script Debugger] Executed successfully ({result.data?.total_execution_time_ms:F2}ms)\n{_lastResult}");
                 }
                 else
                 {
@@ -1169,7 +1169,7 @@ namespace UnityUse.Editor.UI
                     // 即使执行失败，也显示 LLM 提示
                     if (result.llm_hints != null && result.llm_hints.Count > 0)
                     {
-                        _lastResult += $"\n\n⚠️ LLM 提示 ({result.llm_hints.Count}):";
+                        _lastResult += $"\n\n⚠️ LLM hints ({result.llm_hints.Count}):";
                         foreach (var hint in result.llm_hints)
                         {
                             _lastResult += $"\n  [{hint.code}] {hint.message}";
@@ -1178,14 +1178,14 @@ namespace UnityUse.Editor.UI
                     }
 
                     // 使用 NoStacktrace 避免显示 LogError 本身的调用栈
-                    Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[UCMD Script Debugger] 执行失败 ({0:F2}ms):\n{1}", result.data?.total_execution_time_ms ?? 0, _lastResult);
+                    Debug.LogFormat(LogType.Error, LogOption.NoStacktrace, null, "[UCMD Script Debugger] Execution failed ({0:F2}ms):\n{1}", result.data?.total_execution_time_ms ?? 0, _lastResult);
                 }
             }
             catch (Exception ex)
             {
                 _lastSuccess = false;
-                _lastResult = $"执行异常: {ex.Message}";
-                Debug.LogError($"[UCMD Script Debugger] 执行异常: {ex.Message}");
+                _lastResult = $"Execution exception: {ex.Message}";
+                Debug.LogError($"[UCMD Script Debugger] Execution exception: {ex.Message}");
             }
         }
 
@@ -1213,7 +1213,7 @@ namespace UnityUse.Editor.UI
             var sb = new System.Text.StringBuilder();
 
             // 在脚本开头注入参数变量
-            sb.AppendLine("// === 注入的参数 ===");
+            sb.AppendLine("// === Injected Parameters ===");
             foreach (var param in _metadata.parameters)
             {
                 if (_paramValues.TryGetValue(param.name, out var value))
@@ -1222,7 +1222,7 @@ namespace UnityUse.Editor.UI
                     sb.AppendLine($"var {param.name} = {literalValue};");
                 }
             }
-            sb.AppendLine("// === 脚本正文 ===");
+            sb.AppendLine("// === Script Body ===");
 
             // 添加原始脚本（跳过元数据注释）
             var lines = _scriptContent.Split('\n');
@@ -1346,12 +1346,12 @@ namespace UnityUse.Editor.UI
         private static string FormatSuccessResult(ScriptCommands.ExecuteScriptResult result)
         {
             var output = new System.Text.StringBuilder();
-            output.AppendLine($"执行成功 ({result.data?.total_execution_time_ms:F2}ms)");
+            output.AppendLine($"Executed successfully ({result.data?.total_execution_time_ms:F2}ms)");
 
             // LLM 提示警告
             if (result.llm_hints != null && result.llm_hints.Count > 0)
             {
-                output.AppendLine($"\n⚠️ LLM 提示 ({result.llm_hints.Count}):");
+                output.AppendLine($"\n⚠️ LLM hints ({result.llm_hints.Count}):");
                 foreach (var hint in result.llm_hints)
                 {
                     output.AppendLine($"  [{hint.code}] {hint.message}");
@@ -1361,7 +1361,7 @@ namespace UnityUse.Editor.UI
 
             if (result.data?.objects != null && result.data.objects.Count > 0)
             {
-                output.AppendLine($"\n创建的对象 ({result.data.objects.Count}):");
+                output.AppendLine($"\nCreated objects ({result.data.objects.Count}):");
                 foreach (var obj in result.data.objects)
                 {
                     output.AppendLine($"  - {obj.name} (path: {obj.path})");
@@ -1370,7 +1370,7 @@ namespace UnityUse.Editor.UI
 
             if (result.data?.output != null && result.data.output.Count > 0)
             {
-                output.AppendLine($"\n输出:");
+                output.AppendLine($"\nOutput:");
                 foreach (var line in result.data.output)
                 {
                     output.AppendLine($"  {line}");
@@ -1379,12 +1379,12 @@ namespace UnityUse.Editor.UI
 
             if (result.data?.return_value != null)
             {
-                output.AppendLine($"\n返回值: {result.data.return_value}");
+                output.AppendLine($"\nReturn value: {result.data.return_value}");
             }
 
             if (!string.IsNullOrEmpty(result.script_path))
             {
-                output.AppendLine($"\n脚本路径: {result.script_path}");
+                output.AppendLine($"\nScript path: {result.script_path}");
             }
 
             return output.ToString();
@@ -1393,7 +1393,7 @@ namespace UnityUse.Editor.UI
         private static string FormatMultipleErrors(List<ScriptCommands.ExecuteScriptError> errors, int lineOffset = 0)
         {
             var output = new System.Text.StringBuilder();
-            output.AppendLine($"发现 {errors.Count} 个错误:\n");
+            output.AppendLine($"Found {errors.Count} error(s):\n");
 
             for (int i = 0; i < errors.Count; i++)
             {
@@ -1405,10 +1405,10 @@ namespace UnityUse.Editor.UI
 
                 if (originalLine > 0)
                 {
-                    output.Append($" (行 {originalLine}");
+                    output.Append($" (line {originalLine}");
                     if (error.column > 0)
                     {
-                        output.Append($", 列 {error.column}");
+                        output.Append($", column {error.column}");
                     }
                     output.Append(")");
                 }

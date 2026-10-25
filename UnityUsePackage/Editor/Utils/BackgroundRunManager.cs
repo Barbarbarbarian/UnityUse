@@ -97,8 +97,8 @@ namespace UnityUse.Editor
         /// </summary>
         public static string PlatformScopeNote =>
             Application.platform == RuntimePlatform.OSXEditor
-                ? "macOS: 后台不渲染 Game 视图（窗口系统停绘）；编辑器命令不受影响，Game 截图自动走离屏兜底"
-                : "Windows/Linux: 失焦后编辑器继续刷新与渲染";
+                ? "macOS: Game view is not rendered in background (window system stops drawing); editor commands unaffected, Game screenshots fall back to offscreen automatically"
+                : "Windows/Linux: editor keeps refreshing and rendering when unfocused";
 
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
         {
