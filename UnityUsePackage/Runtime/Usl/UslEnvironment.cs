@@ -15,6 +15,12 @@ namespace UnityUse.Usl
         double NowSeconds();
         /// <summary>目标出现 = 解析成功且激活（SceneAddress 统一寻址，scene:/DDOL 可寻址）。</summary>
         bool IsTargetActive(string path);
+        /// <summary>
+        /// 登记驱动自写日志的原文（步骤回显行）：wait-until-log 轮询时精确排除这些行——
+        /// 回显含过滤词原文，不排除则任何 wait-until-log 都立即自匹配（wait_failed 不可达）。
+        /// log 动词的输出不经此登记，保持可匹配。
+        /// </summary>
+        void ExcludeLogFromWait(string message);
         bool LogContains(string filter, double sinceSeconds);
         /// <summary>
         /// wait-until-true 谓词求值（UCMD bool 表达式，§3.8 契约：严格 bool、只读、逐帧便宜）。
@@ -28,6 +34,7 @@ namespace UnityUse.Usl
     {
         private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
         private readonly List<(double t, string msg)> _logs = new();
+        private readonly HashSet<string> _selfEchoes = new(System.StringComparer.Ordinal);
         private readonly object _logLock = new();
 
         private UslRunEnvironment()
@@ -65,6 +72,15 @@ namespace UnityUse.Usl
             }
         }
 
+        /// <summary>步骤回显原文登记（调度器在 Debug.Log 前调用；逐字匹配——原文由调度器在同一调用点合成，无重建误差）。</summary>
+        public void ExcludeLogFromWait(string message)
+        {
+            lock (_logLock)
+            {
+                _selfEchoes.Add(message);
+            }
+        }
+
         public bool LogContains(string filter, double sinceSeconds)
         {
             lock (_logLock)
@@ -72,6 +88,7 @@ namespace UnityUse.Usl
                 for (var i = _logs.Count - 1; i >= 0; i--)
                 {
                     if (_logs[i].t < sinceSeconds) break;
+                    if (_selfEchoes.Contains(_logs[i].msg)) continue;   // 驱动自回显不进匹配面
                     if (_logs[i].msg.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0)
                         return true;
                 }

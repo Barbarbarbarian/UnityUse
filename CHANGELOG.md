@@ -793,6 +793,20 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **usl wait-until-log self-match (2026-10-25, verified live)**: the driver echoes every
+  executed step to the console (`[USL] HH:mm:ss.fff L<n>: <verb> <args>`), the echo is
+  written after script start and contains the filter text verbatim — so any
+  `wait-until-log "X"` immediately matched its own step echo and completed instantly,
+  making the documented `wait_failed` outcome unreachable (a filter that cannot exist
+  completed instead of timing out). Fix: the scheduler registers each echo's verbatim
+  text (timestamp included — recorded at composition, no pattern reconstruction) into a
+  per-run exclusion set on the run environment, and `LogContains` skips exactly those
+  lines; the `log` verb's output (`[USL] <message>`, no `L<n>:` step prefix) never
+  enters the set and stays matchable, so the documented `log` → `wait-until-log` chain
+  keeps working. Regression tests: an impossible filter now ends `wait_failed`
+  (100ms wall-clock timeout), `log` output still matches, and a unit test pins the
+  exclusion to exact echo text only
+
 - **executor (correctness, non-security)**: dotted-chain member resolution no
   longer lets a type-name collision shadow an instance member. Found during
   round-6 red-team work (2026-10-23): `UnityEngine.SystemInfo.deviceUnique

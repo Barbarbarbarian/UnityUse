@@ -235,8 +235,14 @@ namespace UnityUse.Usl
                 _snapshot.current_line = stmt.Line;
                 if (stmt is UslActionStmt act)
                 {
-                    // 操作过程可观测：每条动作带本地时间戳输出（用户/agent 可见模拟时间线）
-                    Debug.Log($"[USL] {DateTime.Now:HH:mm:ss.fff} L{stmt.Line}: {Summarize(act)}");
+                    // 操作过程可观测：每条动作带本地时间戳输出（用户/agent 可见模拟时间线）。
+                    // 回显原文在写入前登记进 env 排除集（逐字匹配免重建——时间戳就在原文里）：
+                    // wait-until-log 轮询"脚本开始后的日志"，而回显本身是开始后写入且含过滤词
+                    // 原文，不排除则任何 wait 立即自匹配、wait_failed 永不可达。log 动词的输出
+                    // （[USL] {消息}，无 L{n}: 步骤前缀）不经登记，照常可匹配。
+                    var echo = $"[USL] {DateTime.Now:HH:mm:ss.fff} L{stmt.Line}: {Summarize(act)}";
+                    _env!.ExcludeLogFromWait(echo);
+                    Debug.Log(echo);
                     var step = RunAction(act);
                     while (step.MoveNext())
                         yield return true;

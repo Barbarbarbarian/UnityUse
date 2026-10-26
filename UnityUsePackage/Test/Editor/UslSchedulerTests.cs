@@ -297,6 +297,58 @@ namespace UnityUse.Test.Editor
             Assert.IsNull(snap.error);
         }
 
+        // ── wait-until-log 自匹配排除（2026-10 修复：步骤回显含过滤词原文，曾致任何 wait 瞬时完成） ──
+
+        [Test]
+        public void WaitUntilLog_StepEchoExcluded_TimesOutAsWaitFailed()
+        {
+            // 实测 bug：驱动把每条动作回显成 Console 日志（[USL] … L1: wait-until-log X timeout …），
+            // 回显本身是"脚本开始后"的日志且含过滤词原文 → 轮询立即命中自身 → completed，
+            // 文档承诺的 wait_failed 不可达。修复后回显被排除 → 必然超时。
+            // 注意：wait 超时走墙钟，timeout 100ms 控制测试时长；提交级 TimeoutSec=10 兜底死循环。
+            var (timeline, errors) = UslDriver.Parse("wait-until-log \"NO_SUCH_MARKER_XYZ\" timeout 100ms");
+            Assert.IsEmpty(errors);
+            Assert.IsTrue(UslScheduler.Instance.TrySubmit(timeline!, new UslBackendDispatch(),
+                UslRunEnvironment.Create(), new UslRunOptions { TimeoutSec = 10 }, null, out _));
+            while (UslScheduler.Instance.IsRunning)
+                UslScheduler.Instance.Tick();
+
+            var snap = UslScheduler.Instance.Snapshot;
+            Assert.AreEqual("failed", snap.status, "修复前：回显自匹配 → completed");
+            Assert.AreEqual("wait_failed", snap.finished_reason);
+            StringAssert.Contains("NO_SUCH_MARKER_XYZ", snap.error!.message);
+        }
+
+        [Test]
+        public void WaitUntilLog_LogVerbOutput_StillMatches()
+        {
+            // 排除面只限步骤回显：log 动词输出（[USL] {消息}）必须保持可匹配——
+            // examples.md 示例 #4 与编排范式依赖 log → wait-until-log 链。
+            var snap = RunToTerminal("log \"USL_WAITLOG_OK_MARKER\"\nwait-until-log \"USL_WAITLOG_OK_MARKER\" timeout 5s");
+            Assert.AreEqual("completed", snap.status, "log 动词输出应命中（回显排除后它才是唯一匹配来源）");
+            Assert.IsNull(snap.error);
+        }
+
+        [Test]
+        public void WaitUntilLog_ExclusionIsExactEchoMatch()
+        {
+            // 过滤逻辑单元级：排除集按回显原文逐字排除（时间戳就在原文里，免模式重建）；
+            // 非回显日志照常子串匹配，过滤词本身不出现在排除判定里。
+            var env = UslRunEnvironment.Create();
+            try
+            {
+                var echo = "[USL] 10:17:56.877 L1: wait-until-log NO_SUCH_MARKER_XYZ timeout 2s";
+                env.ExcludeLogFromWait(echo);
+                Debug.Log(echo);   // 模拟驱动步骤回显（env 订阅开始后捕获）
+                Assert.IsFalse(env.LogContains("NO_SUCH_MARKER_XYZ", 0), "回显原文应被逐字排除");
+
+                Debug.Log("game logic wrote NO_SUCH_MARKER_XYZ done");   // 真实日志不受影响
+                Assert.IsTrue(env.LogContains("NO_SUCH_MARKER_XYZ", 0));
+                Assert.IsFalse(env.LogContains("NEVER_WRITTEN_ANYWHERE", 0));
+            }
+            finally { env.Dispose(); }
+        }
+
         // ── drag over Nms 单位折算（2026-10 修复:ms 曾被当秒 → 步数 ×60） ──
 
         [Test]
@@ -396,6 +448,7 @@ namespace UnityUse.Test.Editor
             private double _fakeSec;                   // 假时钟:每次读取 +10ms(手动 Tick 不走墙钟)
             public double NowSeconds() => _fakeSec += 0.01;
             public bool IsTargetActive(string path) => false;
+            public void ExcludeLogFromWait(string message) { }
             public bool LogContains(string filter, double sinceSeconds) => false;
             public void Dispose() { }
             public bool EvalCondition(string expr, out string? error)
