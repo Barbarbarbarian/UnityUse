@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityUse.Usl;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -15,7 +16,11 @@ namespace UnityUse.Usl.Injection
     /// <summary>
     /// injected 后端（UISUsl.md §6）：Input System 虚拟设备 + 每帧完整状态写入。
     ///
-    /// - 虚拟 Mouse/Keyboard 随脚本运行创建、终态销毁（不接管真实设备状态）
+    /// - 播放态：虚拟 Mouse/Keyboard 为 **Play 会话级共享设备**（UslSessionDevices）——
+    ///   InputSystemUIInputModule 的合并指针在设备移除后绑定悬空（跨脚本
+    ///   module_not_tracking 的根因），共享设备绑定一次、永不悬空；真实设备抑制引用
+    ///   计数化（被拒提交的第二个后端不影响运行中脚本）。退出 Play 由宿主对象销毁
+    /// - 编辑态：虚拟设备随脚本运行创建、终态销毁（历史语义，模块本就不跑 update）
     /// - 指针用**绝对 StateEvent**（MouseState：position + 全部按住的按钮）——轮询代码
     ///   （Mouse.current.position）与 InputSystemUIInputModule 一致可见
     /// - 键盘写全量 KeyboardState（组合键正确：Control 按住期间 tap C = {LeftCtrl, C}）
@@ -35,14 +40,25 @@ namespace UnityUse.Usl.Injection
         private readonly HashSet<Key> _heldKeys = new();
         private readonly List<InputDevice> _suppressedRealDevices = new();
         private bool _released;
+        /// <summary>构造时捕获的设备归属模式（播放态共享 / 编辑态每脚本私有）——
+        /// 释放时不能重读 Application.isPlaying：Play 退出后的 abort Tick 里它已翻转。</summary>
+        private readonly bool _sessionDevices;
 
         public int EventsDispatched { get; private set; }
 
         public UslBackendInjected()
         {
-            _mouse = InputSystem.AddDevice<Mouse>();
-            _keyboard = InputSystem.AddDevice<Keyboard>();
-            SuppressRealDevices();
+            if (Application.isPlaying)
+            {
+                _sessionDevices = true;
+                (_mouse, _keyboard) = UslSessionDevices.Acquire();
+            }
+            else
+            {
+                _mouse = InputSystem.AddDevice<Mouse>();
+                _keyboard = InputSystem.AddDevice<Keyboard>();
+                SuppressRealDevices();
+            }
         }
 
         /// <summary>
@@ -221,7 +237,11 @@ namespace UnityUse.Usl.Injection
             return UslResult.Ok();
         }
 
-        /// <summary>退出清理不变量 + 设备销毁：任何终态都调用（调度器保证）。</summary>
+        /// <summary>
+        /// 退出清理不变量：任何终态都调用（调度器保证）。播放态共享设备只清持有状态
+        /// （最后一个持有者执行——被拒提交路径不得清掉运行中脚本的按住状态）、恢复真实
+        /// 设备，设备本体保留到 Play 会话结束；编辑态维持"清状态 + 销毁设备"的历史语义。
+        /// </summary>
         public void ReleaseAllHeld()
         {
             if (_released) return;
@@ -229,6 +249,17 @@ namespace UnityUse.Usl.Injection
 
             try
             {
+                if (_sessionDevices)
+                {
+                    if (UslSessionDevices.Release())
+                    {
+                        _heldButtons = 0;
+                        WriteMouse();
+                        _heldKeys.Clear();
+                        WriteKeyboard();
+                    }
+                    return;
+                }
                 _heldButtons = 0;
                 WriteMouse();
                 _heldKeys.Clear();
@@ -236,11 +267,14 @@ namespace UnityUse.Usl.Injection
             }
             finally
             {
-                if (_mouse != null && _mouse.added) InputSystem.RemoveDevice(_mouse);
-                if (_keyboard != null && _keyboard.added) InputSystem.RemoveDevice(_keyboard);
-                foreach (var device in _suppressedRealDevices)
-                    if (device.added) InputSystem.EnableDevice(device);
-                _suppressedRealDevices.Clear();
+                if (!_sessionDevices)
+                {
+                    if (_mouse != null && _mouse.added) InputSystem.RemoveDevice(_mouse);
+                    if (_keyboard != null && _keyboard.added) InputSystem.RemoveDevice(_keyboard);
+                    foreach (var device in _suppressedRealDevices)
+                        if (device.added) InputSystem.EnableDevice(device);
+                    _suppressedRealDevices.Clear();
+                }
             }
         }
 
@@ -322,7 +356,7 @@ namespace UnityUse.Usl.Injection
                     return UslResult.Fail(ModuleNotTrackingMessage(
                         $"the module's pointer hover (pointerEnter) is null — hover-based dispatch would go nowhere"));
                 if (_edPositionProp?.GetValue(ed) is Vector2 modulePos &&
-                    (modulePos - _pos).sqrMagnitude > 4f)
+                    (modulePos - _pos).sqrMagnitude > PositionGracePx * PositionGracePx)
                     return UslResult.Fail(ModuleNotTrackingMessage(
                         $"the module's pointer position ({modulePos.x:F0},{modulePos.y:F0}) is not following the synthetic mouse ({_pos.x:F0},{_pos.y:F0})"));
                 return null;   // 记录绑定 + 位置跟随（+ hover 如需）——健康
@@ -338,10 +372,20 @@ namespace UnityUse.Usl.Injection
             "input-module warm-up, or device rebind. Fix: exit and re-enter play mode, then resubmit " +
             "the script (one clean re-entry is enough).";
 
+        /// <summary>
+        /// 位置跟拍的容差窗口（px）：模块指针在大跳（scroll 位移内容/跨面板传送）后需要
+        /// 一个处理节拍追上合成鼠标——实测残留可达 ~18px，零容差（旧 &gt;2px）把它当死绑定
+        /// 误报。真异常（死绑定/场景切换冻结）的距离是屏幕尺度（数百 px），48px 窗口
+        /// 稳稳区分两者。
+        /// </summary>
+        private const float PositionGracePx = 48f;
+
         private UslPointerValidator.Result Validate(UslTarget target)
         {
             var ped = new PointerEventData(EventSystem.current);
-            return UslPointerValidator.Prepare(target, ped);
+            // injected 无强制送达手段（uGUI 事件由模块按射线分发）——不可命中目标显式失败
+            // 而非警告放行，警告放行等于必然静默空打（真实用户也点不到视口外/mask 外的目标）
+            return UslPointerValidator.Prepare(target, ped, failOnUnhittable: true);
         }
 
         /// <summary>
@@ -497,5 +541,106 @@ namespace UnityUse.Usl.Injection
         public static string ErrorFor(string name) =>
             $"unknown key '{name}' (Unity KeyCode style expected, e.g. LeftControl/Return/Space/A). " +
             "Mapped name differs or key does not exist in Input System Key enum.";
+    }
+
+    /// <summary>
+    /// Play 会话级共享虚拟设备（2026-10 跨脚本 module_not_tracking 修复）：
+    /// InputSystemUIInputModule 的合并指针绑定"绑定时刻在场"的设备——每脚本新建+
+    /// 终态移除会让绑定悬空（指针停在 (0,0)，第二个脚本起 module_not_tracking）。
+    /// 共享设备绑定一次、永不悬空；名标设备跨域重载可回收（native 设备存活而托管
+    /// 静态归零时按名找回）。真实设备抑制引用计数化：被拒提交的后端实例 release
+    /// 不影响运行中脚本的抑制；持有清零仅由最后一个持有者执行。
+    /// 生命周期：DDOL 宿主随 Play 退出销毁 → OnDestroy 拆设备 + 恢复真实设备；
+    /// 域重载（含 Recompile And Continue Playing）由宿主 OnEnable 做抑制恢复。
+    /// </summary>
+    internal static class UslSessionDevices
+    {
+        private const string MouseName = "USL-Session-Mouse";
+        private const string KeyboardName = "USL-Session-Keyboard";
+
+        private static Mouse? _mouse;
+        private static Keyboard? _keyboard;
+        private static UslSessionDeviceHost? _host;
+        private static int _refcount;
+
+        public static (Mouse mouse, Keyboard keyboard) Acquire()
+        {
+            _mouse ??= FindOrCreate<Mouse>(MouseName);
+            _keyboard ??= FindOrCreate<Keyboard>(KeyboardName);
+            if (_host == null)
+            {
+                // 宿主跨域重载存活（DDOL），重载后静态归零——按类型找回旧宿主，不重复创建
+                _host = UnityEngine.Object.FindObjectsOfType<UslSessionDeviceHost>(true).FirstOrDefault();
+                if (_host == null)
+                {
+                    var go = new GameObject("UslSessionDevices");
+                    UnityEngine.Object.DontDestroyOnLoad(go);   // 不用 HideAndDontSave：DontSave 跨重载残留干扰后续会话
+                    _host = go.AddComponent<UslSessionDeviceHost>();
+                }
+            }
+            if (_refcount++ == 0) SetRealDevicesEnabled(false);
+            return (_mouse, _keyboard);
+        }
+
+        /// <summary>引用计数释放。返回 true = 本实例是最后一个持有者（只有它清设备状态）。</summary>
+        public static bool Release()
+        {
+            if (_refcount == 0) return false;
+            var last = --_refcount == 0;
+            if (last) SetRealDevicesEnabled(true);
+            return last;
+        }
+
+        /// <summary>宿主 OnEnable（创建时 + 域重载后）：恢复被已死后端遗留禁用的真实设备。</summary>
+        public static void RecoverFromDomainReload() => SetRealDevicesEnabled(true);
+
+        /// <summary>宿主 OnDestroy（Play 退出）：拆会话设备 + 恢复真实设备 + 静态归零。</summary>
+        public static void Teardown()
+        {
+            foreach (var device in InputSystem.devices.ToArray())
+                if (device.name == MouseName || device.name == KeyboardName)
+                    InputSystem.RemoveDevice(device);
+            _mouse = null;
+            _keyboard = null;
+            _host = null;
+            _refcount = 0;
+            SetRealDevicesEnabled(true);
+        }
+
+        /// <summary>按名找回会话设备（域重载后 native 存活）；找不到则清同名残留后新建。</summary>
+        private static T FindOrCreate<T>(string name) where T : InputDevice
+        {
+            foreach (var device in InputSystem.devices)
+                if (device.added && device.name == name && device is T typed)
+                    return typed;
+            foreach (var device in InputSystem.devices.ToArray())
+                if (device.name == name)
+                    InputSystem.RemoveDevice(device);   // 同名异形态残留——清场再建
+            return (T)InputSystem.AddDevice(typeof(T).Name, name);
+        }
+
+        private static void SetRealDevicesEnabled(bool enabled)
+        {
+            foreach (var device in InputSystem.devices)
+            {
+                if (!device.added) continue;
+                if (device.name == MouseName || device.name == KeyboardName) continue;
+                if (device is not (Mouse or Keyboard)) continue;
+                if (device.enabled == enabled) continue;
+                if (enabled) InputSystem.EnableDevice(device);
+                else InputSystem.DisableDevice(device);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 会话设备的 Play 生命周期锚：DDOL（场景切换存活、Play 退出销毁、域重载存活）。
+    /// OnEnable 在域重载后重跑——做抑制恢复（重载杀死了后端实例，ReleaseAllHeld
+    /// 不再会跑，真实设备停留在禁用）；OnDestroy 在 Play 退出拆设备。
+    /// </summary>
+    internal sealed class UslSessionDeviceHost : MonoBehaviour
+    {
+        private void OnEnable() => UslSessionDevices.RecoverFromDomainReload();
+        private void OnDestroy() => UslSessionDevices.Teardown();
     }
 }

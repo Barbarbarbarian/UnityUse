@@ -37,8 +37,15 @@ namespace UnityUse.Usl
                 new(true, go, pos, warning, top, null);
         }
 
-        /// <summary>解析 + 射线验证。事件分发对象由后端决定（dispatch 用 Go；injected 只用 Pos 做状态写入）。</summary>
-        public static Result Prepare(UslTarget target, PointerEventData ped)
+        /// <summary>
+        /// 解析 + 射线验证。事件分发对象由后端决定（dispatch 用 Go；injected 只用 Pos 做状态写入）。
+        /// failOnUnhittable：不可命中（射线落空/目标不在命中链）时显式失败而非警告放行——
+        /// injected 后端专用（它没有任何"警告后强制送达"手段，放行等于必然静默空打：
+        /// uGUI 事件由模块按射线分发，射线打空就没有事件）。dispatch 有 ExecuteEvents 直发，
+        /// 警告并照发是既定捷径语义。遮挡（在链上、非顶层）两后端都只警告——模块把事件
+        /// 送到顶层，与真实用户点击落点一致。
+        /// </summary>
+        public static Result Prepare(UslTarget target, PointerEventData ped, bool failOnUnhittable = false)
         {
             if (!UslTargetResolver.TryResolve(target, out var pos, out var go, out var error, out var context))
                 return Result.Fail(context != null ? $"{error} ({context})" : error ?? "resolve failed");
@@ -62,18 +69,34 @@ namespace UnityUse.Usl
             var topName = hits.Count > 0 ? hits[0].gameObject.name : null;
 
             if (hits.Count == 0)
+            {
+                if (failOnUnhittable)
+                    return Result.Fail(
+                        $"target is not hittable: raycast at ({pos.x:F0},{pos.y:F0}) hits nothing — the target " +
+                        "is off-screen or clipped (e.g. outside a ScrollRect viewport); a physical user could not " +
+                        "click it either. Scroll it into view first (e.g. scroll \"…/Scroll View\" -5), then retry; " +
+                        "suffix '?' to tolerate and skip");
                 return Result.Pass(go, pos,
                     $"raycast at ({pos.x:F0},{pos.y:F0}) hit nothing — target may be off-screen, hidden, " +
                     "or its Canvas lacks a GraphicRaycaster; a real user could NOT click it " +
                     "(manual behavior may differ from this scripted result)",
                     null);
+            }
 
             if (!HitChainContainsTarget(hits, go))
+            {
+                if (failOnUnhittable)
+                    return Result.Fail(
+                        $"target is not hittable: raycast at ({pos.x:F0},{pos.y:F0}) hits other UI (top: {topName}), " +
+                        "not the target — the target is clipped (e.g. outside a ScrollRect viewport) or fully covered; " +
+                        "a physical user could not click it either. Scroll it into view first " +
+                        "(e.g. scroll \"…/Scroll View\" -5), then retry; suffix '?' to tolerate and skip");
                 return Result.Pass(go, pos,
                     $"raycast at ({pos.x:F0},{pos.y:F0}) did not hit target (top: {topName}); " +
                     "target may be off-screen, inactive, or covered — a real user's input would NOT " +
                     "reach it (manual behavior may differ from this scripted result)",
                     topName);
+            }
 
             if (!TopChainContainsTarget(hits[0].gameObject, go))
                 return Result.Pass(go, pos,

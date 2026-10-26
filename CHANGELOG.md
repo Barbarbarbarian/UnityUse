@@ -793,6 +793,43 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- unhittable targets (off-screen or clipped by a ScrollRect viewport mask)
+  now fail explicitly under the injected backend instead of silently
+  no-hitting: the validator gained a failOnUnhittable grading (raycast
+  misses the target chain → Fail with "scroll it into view" guidance;
+  occluded-but-in-chain stays a warning — the module delivers to the
+  top, matching a real user's click landing). dispatch keeps its
+  shortcut semantics (warn and force-deliver via ExecuteEvents); the
+  test-scene Slots intentionally sit outside the viewport at load, and
+  the bundled samples already demonstrate the scroll-prefix workflow.
+  Verified live: scroll-less bag_sort fails with guidance; the shipped
+  samples complete with real hover/drag logs and the UslSpawn artifact
+- module_not_tracking false positive on pointer catch-up: the engagement
+  position check had a >2px zero-tolerance, tripping on the ~18px
+  residual the module legitimately shows for one processing beat after
+  large teleports (scroll shifts content, then drag immediately).
+  Tolerance is now 48px — real anomalies (dead binding at 0,0, frozen
+  module after a scene change) are screen-scale distances and still
+  fail. Verified via the drag_out_spawn sample, whose opening drag used
+  to trip the false positive
+
+- cross-script injected sessions no longer break: the second and later
+  injected scripts in one play session used to fail with
+  module_not_tracking (the InputSystemUIInputModule merged pointer
+  dangles once the per-script virtual device is removed — pointer stuck
+  at 0,0, failure point drifting between scripts). Play-mode now uses
+  session-scoped shared virtual devices (one Mouse/Keyboard pair per
+  play session, name-marked, reused across scripts, torn down on play
+  exit by a DDOL host that also recovers real-device suppression after
+  domain reloads); real-device suppression is refcounted so a rejected
+  submit no longer disturbs a running script, and the held-state
+  zeroing on release belongs to the last holder only. Edit-mode keeps
+  the per-script device semantics (module never processes there).
+  Verified live: 4 consecutive injected scripts + one aborted mid-run,
+  counter 2→4→6→8 with real uGUI clicks landing (UISlotHover enter
+  logs), real mouse/keyboard suppressed during runs and restored after,
+  session devices + host removed on play exit
+
 - **usl wait-until-log self-match (2026-10-25, verified live)**: the driver echoes every
   executed step to the console (`[USL] HH:mm:ss.fff L<n>: <verb> <args>`), the echo is
   written after script start and contains the filter text verbatim — so any
