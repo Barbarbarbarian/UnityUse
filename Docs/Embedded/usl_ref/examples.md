@@ -5,6 +5,7 @@
 
 ```usl
 // 登录流程（type 需 injected 后端；纯 click 流程任何后端可跑）
+// 前置：对 UslPlayground 演练场要进 Play 模式跑——编辑模式对话框不会打开，wait-until-active 超时
 click UslPlayground/MainPanel/OpenDialogBtn
 wait-until-active UslPlayground/MainPanel/DialogPanel timeout 5s
 click UslPlayground/MainPanel/DialogPanel/ConfirmBtn
@@ -28,6 +29,7 @@ repeat 4 {
 
 ```usl
 // 等结果并严格确认（遮挡/未出现即失败）
+// 前置：click! 需要射线验证，编辑模式一律显式失败——本例要进 Play 模式跑
 wait-until-log "level complete" timeout 30s
 click! @Canvas/Result/NextBtn
 ```

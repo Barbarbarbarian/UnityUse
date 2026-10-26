@@ -1,6 +1,11 @@
 # USL 时序脚本速成
 
-USL（Unity Sequence Language）是跨帧时序序列语言：一行一个动作，`//` 注释，唯一块构造是 `repeat`——**无变量、无控制流**（自适应逻辑属于 agent 编排循环）。动词分两族：**输入动词**（click/drag/type 等物理输入模拟，受物理忠实契约约束——被遮挡/隐藏目标会被通报或拒绝）与**动作动词**（log/pause_editor/stop_play/screenshot/profiler 等世界与编辑器操作）。运行：`UnityUse usl <file.usl> --wait`（或 MCP 工具 `run_usl`）。
+USL（Unity Sequence Language）是跨帧时序序列语言：一行一个动作，**无变量、无控制流**（自适应逻辑属于 agent 编排循环）。
+动词分两族：
+- **输入动词**（click/drag/type 等物理输入模拟，受物理忠实契约约束——被遮挡/隐藏目标会被通报或拒绝）
+- **动作动词**（log/pause_editor/stop_play/screenshot/profiler 等世界与编辑器操作）。
+
+运行：`UnityUse usl <file.usl> --wait`（或 MCP 工具 `run_usl`）。
 
 **与 UCMD 的分界**：UCMD 管世界"是什么样"（同步单帧计算/操纵），USL 管"什么时候发生什么"（跨帧序列）。决策三分法：观察→工具（get_object 等）；操纵/计算→`execute_script`；时序→`run_usl`。
 
@@ -56,7 +61,11 @@ ScriptStarting 会自动解除上段遗留暂停)。**长暂停要把 timeout_se
 
 ## 后端与能力
 
-`--backend=auto`（默认）按脚本与场景输入模块自动选择；`dispatch`（ExecuteEvents）恒可用但不含键盘族；`injected`（Input System 虚拟设备）覆盖键盘族与轮询 Input 的游戏逻辑，需工程含 Input System 包。能力探测见 `usl_status` 的 `input_backends` 字段。
+- `--backend=auto`（默认）按脚本与场景输入模块自动选择；
+- `--backend=dispatch`（ExecuteEvents）恒可用但不含键盘族；
+- `--backend=injected`（Input System 虚拟设备）覆盖键盘族与轮询 Input 的游戏逻辑，需工程含 Input System 包。
+
+能力探测见 `usl_status` 的 `input_backends` 字段。
 
 ## 失败了怎么办
 
@@ -68,10 +77,5 @@ ScriptStarting 会自动解除上段遗留暂停)。**长暂停要把 timeout_se
 
 | section | 内容 |
 |---------|------|
-| `verbs` | 动词全表与帧语义 |
-| `targeting` | 目标语法（路径/@偏移/scene: 限定/裸坐标）与坐标系 |
-| `timing` | 帧语义与时序原则 |
-| `waits` | 等待原语与超时语义 |
-| `errors` | 错误四要素、严重度修饰符、遮挡语义 |
-| `backends` | dispatch / injected 能力矩阵与选择 |
+| `reference` | 语言参考全集：词法形态、动词全表、目标语法、帧语义、等待与超时、后端、错误语义 |
 | `examples` | 完整可运行示例（绑定演练场靶标） |

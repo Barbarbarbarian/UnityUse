@@ -84,8 +84,7 @@ public static class DocCatalog
     /// </summary>
     private static readonly string[] KnownKeys =
     {
-        "usl_ref/overview", "usl_ref/verbs", "usl_ref/targeting", "usl_ref/timing",
-        "usl_ref/waits", "usl_ref/errors", "usl_ref/backends", "usl_ref/examples",
+        "usl_ref/overview", "usl_ref/reference", "usl_ref/examples",
         "script_ref/overview", "script_ref/builtin", "script_ref/safety", "script_ref/addon",
         "script_ref/csharp_diff",
         "workflow/overview",

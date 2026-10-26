@@ -42,12 +42,7 @@ public enum ScriptRefSection{
 /// <summary>usl_ref 的章节。</summary>
 public enum UslRefSection
 {
-    Verbs,
-    Targeting,
-    Timing,
-    Waits,
-    Errors,
-    Backends,
+    Reference,
     Examples,
 }
 

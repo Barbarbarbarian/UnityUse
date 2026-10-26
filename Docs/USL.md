@@ -632,7 +632,7 @@ Record"（先进 Play 再延迟启动）。录制中退出 Play 自动保存并�
   （时长分档）/ type（焦点输入框累积，Shift 判大写、Backspace 删尾、Enter 提交）/ scroll
   （连续帧合并 ±N）/ wait（间隙 ≥ 阈值）/ move（可选）/ 组合键（按住中的键在其他动作前后
   以 key down…key up 配对呈现）。时钟为净捕获时钟（暂停扣除）——暂停间隔天然拼接。
-- 输出：`<工程根>/InputRecordings/recorded_<时间戳>.uis`（面板可改目录），元信息头 2-3 行
+- 输出：`<工程根>/InputRecordings/recorded_<时间戳>.usl`（面板可改目录），元信息头 2-3 行
   （recorded/scene/viewport/module/frames，键值格式为将来 # 指令预留）。
 
 ### 设置（面板 Settings 折叠区，EditorPrefs）

@@ -123,6 +123,30 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **usl_ref consolidated 8 → 3 sections: `verbs`/`targeting`/`timing`/`waits`/`errors`/`backends`
+  retired into one `reference` section** (BREAKING for anything referencing those section names).
+  At ~230 lines total the six topic fragments averaged 20 lines each and duplicated each other and
+  the overview's verb quick table (`?`/`!` severity semantics lived in two files, verb rows in
+  three); the merged `reference` carries the full grammar in Gherkin-reference style — new lexical
+  preamble (one verb per line, `//` comments, mandatory duration units, quoting rules), then verb
+  table / targeting / frame semantics / waits & timeouts / backends / error semantics with the
+  duplicated rows dropped. `overview` and `examples` unchanged apart from the section index. The
+  usl_ref MCP tool description now says USL (Unity Sequence Language) instead of UIS, drops the
+  "the overview IS the full grammar" overclaim, and the `UslRefSection` enum / CLI `usl_ref`
+  section list match the new set. Same pass corrects behavior facts against live-editor
+  measurements: `!` explicitly fails in edit mode (raycast/occlusion unverifiable there —
+  scripts needing `!` must run in Play), and bare-coordinate clicks cannot really land in edit
+  mode on EITHER backend (dispatch fails them explicitly with guidance; injected reports
+  completed but the input module only processes in Play — a silent no-op; verified by hover-log
+  probe: dispatch reaches UIHoverLog, injected never does), so the old blanket "unavailable in
+  edit mode" wording is replaced by the per-backend truth plus the prefer-paths advice, and the
+  backends section now states the edit-vs-play backend semantics (dispatch = real delivery in
+  edit mode; injected = Play-only for actual UI hits), plus the
+  wait-until-log verb row now states polling excludes the driver's own step-echo lines
+- **stale UIS naming swept from user-facing surfaces** (the 2026-10-21 rename missed these):
+  `.uis` → `.usl` in USLRecorder.md / USL.md / Highlights.md (code has always written `.usl`),
+  Highlights.md no longer advertises the removed trigger-rule entry points (Schedule family was
+  retired 2026-10-21), workflow overview and the skill quick reference say USL
 - **script_ref language reference restructured into a C# delta-pack: `basic`/`types`/`control`
   sections retired** (BREAKING for anything referencing those section names). UCMD's language
   is C#-compatible by design, so C#-redundant syntax chapters are gone — the served set is now

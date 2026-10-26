@@ -109,9 +109,9 @@ get_logs(since: "<timestamp>", filter: "run_tests finished")   // 运行结果
 ```
 
 ### 输入驱动测试流程（UI/游戏交互）
-模拟用户操作（点击/拖拽/等待）时用 UIS 输入脚本——**首次使用先调用 usl_ref() 获取语法速览**：
+模拟用户操作（点击/拖拽/等待）时用 USL 时序脚本——**首次使用先调用 usl_ref() 获取语法速览**：
 ```
-1. usl_ref()                              → 速览即全语言（10 个动词的时间线）
+1. usl_ref()                              → 速成 + 动词速查 + 章节索引
 2. run_usl(code: 'click Canvas/Panel/OKBtn', wait: true)   → 单行动作直接内联
    或: 写 .usl 到 Temp/ 后 script_path 提交（多行脚本，配 delete_on_success）
 3. usl_status()                     → 终态/进度/错误四要素（失败会列出父节点子物体）

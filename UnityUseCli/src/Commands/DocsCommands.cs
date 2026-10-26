@@ -52,30 +52,25 @@ Examples:
 }
 
 /// <summary>
-/// usl_ref command - Print UIS input-script language reference sections (embedded)
+/// usl_ref command - Print USL sequence-script language reference sections (embedded)
 /// </summary>
 public class UslRefCommand : UnityCommandBase
 {
     public UslRefCommand() : base(
         name: "usl_ref",
-        description: "Print UIS input-script language reference (embedded; section optional)",
+        description: "Print USL sequence-script language reference (embedded; section optional)",
         usage: "usl_ref [section]",
-        detailDescription: @"Print UIS (Unity Input Script) language reference. Without an argument prints
-the mechanical overview; with a section name prints the full chapter. Same
-source files the MCP usl_ref tool serves.
+        detailDescription: @"Print USL (Unity Sequence Language) reference. Without an argument prints
+the overview (crash course + section index); with a section name prints the
+full chapter. Same source files the MCP usl_ref tool serves.
 
 Sections:
-- verbs      all verbs and frame semantics
-- targeting  target syntax and coordinate system
-- timing     frame semantics and timing principles
-- waits      wait primitives
-- errors     the four error elements and severity
-- backends   dispatch / injected backend capabilities
-- examples   complete examples
+- reference  full grammar: lexical rules, verb table, target syntax, frame semantics, waits, backends, error semantics
+- examples   complete runnable sample scripts
 
 Examples:
-- usl_ref                     # overview (section index)
-- usl_ref verbs               # full verb table",
+- usl_ref                     # overview (crash course + section index)
+- usl_ref reference           # full language grammar",
         validator: args => args.Length <= 1,
         action: args => Console.Write(DocsCommandHelper.Resolve("usl_ref", args.FirstOrDefault())))
     {

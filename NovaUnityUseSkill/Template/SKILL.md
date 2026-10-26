@@ -129,7 +129,7 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
 | `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
 | `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
-| `usl <file> [--backend=...]` / `usl_status` / `input_abort` | UIS input scripts: keyboard/drag/type timing; `--no-pause` skips the end-of-run editor pause |
+| `usl <file> [--backend=...]` / `usl_status` / `usl_abort` | USL sequence scripts: frame-timed click/drag/type timeline; `--no-pause` skips the end-of-run editor pause |
 | `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |

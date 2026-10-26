@@ -31,9 +31,9 @@ public class DocsTools
         return DocCatalog.Get("script_ref", "overview") ?? "# script reference unavailable";
     }
 
-    [McpServerTool(Title = "UIS Language Reference", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Get the UIS input script language reference. **Call before writing your first input script (no arguments returns the complete overview — UIS is a deliberately tiny language, the overview IS the full grammar)**.")]
-    public string UslRef([Description("Section: verbs / targeting / timing / waits / errors / backends / examples. Default null returns the full overview")] UslRefSection? section = null)
+    [McpServerTool(Title = "USL Language Reference", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("Get the USL (Unity Sequence Language) reference. **Call before writing your first sequence script (no arguments returns the crash course: minimal script, verb quick table, orchestration paradigm)**. USL is a deliberately tiny line-per-verb language — the reference section carries the full grammar: lexical rules, verb table, target syntax, frame semantics, waits, backends, error semantics.")]
+    public string UslRef([Description("Section: reference (full language grammar) / examples (runnable sample scripts). Default null returns the overview")] UslRefSection? section = null)
     {
         var key = section?.ToString().ToLowerInvariant();
         if (key != null)
@@ -43,7 +43,7 @@ public class DocsTools
             throw new ArgumentException($"Unknown section '{key}'. Available: " +
                 string.Join(", ", DocCatalog.ListSections("usl_ref").Where(s => s != "overview")));
         }
-        return DocCatalog.Get("usl_ref", "overview") ?? "# uis reference unavailable";
+        return DocCatalog.Get("usl_ref", "overview") ?? "# usl reference unavailable";
     }
 
 
