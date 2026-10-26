@@ -53,13 +53,9 @@
 **路径寻址与其他场景命令（get_object/list_hierarchy/find_objects）同一语义**：
 统一走 SceneAddress——get_object 返回的 path（带前导斜杠）可直接复制使用；
 多场景同名根按加载顺序取第一个（需要消歧时用 scene: 前缀）。交互动词要求目标
-activeInHierarchy（错误区分"未找到"与"找到但未激活"——后者提示 wait-until-active），
-且**可被射线命中**（2026-10 起）：屏幕外、或被 ScrollRect viewport mask 裁掉的目标
-（射线落空/不在命中链）在 injected 后端下**默认显式失败**——合成输入没有任何
-"警告后强制送达"手段，真实用户也物理点不到视口外的元素；报错自带指引（先 scroll
-滚进视口再交互，`?` 可容忍跳过）。dispatch 后端保持捷径语义（警告并照发——
-ExecuteEvents 直发不依赖射线）。遮挡（在命中链上、非顶层）两后端都只警告：
-模块/直发把事件送到顶层，与真实用户点击落点一致。
+activeInHierarchy 且**可被射线命中**——屏幕外、被 ScrollRect viewport 裁掉的目标
+injected 会显式失败（先 `scroll` 滚进视口），dispatch 保持捷径语义（警告并照发）；
+失败原因与处理见错误语义节。
 
 **优先级**：路径/@path → get_object 的 screen_rect → 带标注截图（最后手段）。
 CanvasScaler/相机换算链只在 Unity 侧发生——永远不要自己换算 UI 局部坐标。
@@ -119,9 +115,21 @@ Input System（捕获层在条件程序集）；录制产物路径经 get_logs -
 
 错误报告四要素（usl_status 的 error）：
 1. **位置**：行号 + 动词 + 出错参数
-2. **原因**：target_not_found / occluded / **un_hittable**（injected 专属：目标在视口外/mask 外——scroll 进视口后重试）/ wait_timeout / **module_not_tracking** ...
+2. **原因**：见下方原因明细表
 3. **上下文救济**：路径失败列出父节点实际子物体（修正往往就在错误里）
-4. **补救指向**：该调 find_objects 还是加 `?`
+4. **补救指向**：该调 find_objects、scroll 还是加 `?`
+
+失败原因明细（error 与 failures[] 的 reason 字段）：
+
+| 原因 | 含义 | 处理 |
+|------|------|------|
+| `target_not_found` | 路径不存在（错误附父节点实际子物体） | 按列表改路径；找 inactive 物体用 `find_objects` |
+| `un_hittable` | 目标 active 但屏幕外、或被 ScrollRect viewport mask 裁掉——射线打不中，真实用户同样点不到（injected 专属） | `scroll` 滚进视口再交互；`?` 可容忍跳过 |
+| `occluded` | 目标在命中链上但非射线顶——点击会落在顶层元素 | dispatch 默认警告照发（捷径定位，完成 marker 携带 `warnings=N`）；要"必须点中"加 `!`；injected 事件按射线落点送达顶层，与真实用户点击落点一致 |
+| `wait_timeout` | wait-until-* 在 timeout 内未满足 | 加大 timeout 或改轮询条件 |
+| `module_not_tracking` | injected 播放态：输入模块没有在跟踪合成鼠标（中途换过场景、进 Play 头一两秒的模块暖机）——聚焦/分发前自动检测，拦下"假成功" | 退出再进一次 Play，重新提交脚本，不要原样重试 |
+
+inactive 目标不可交互（两后端一致）——用 wait-until-active 等它激活。
 
 严重度修饰符（全动词统一）：默认居中（失败早停、遮挡告警）；`?` 降档（失败降级为警告继续）；
 `!` 升档（遮挡也失败——"必须点中"的物理含义：真实点击只会落在射线顶）。**编辑模式射线/遮挡
@@ -129,16 +137,3 @@ Input System（捕获层在条件程序集）；录制产物路径经 get_logs -
 here; manual play-mode behavior may differ`）——需要 `!` 的脚本要进 Play 跑。
 
 解析错误一次性全报（含最近动词建议），脚本不启动。
-
-**遮挡/不可见目标（dispatch 捷径语义，2026-10 强化通报）**：默认严重度下 dispatch 后端
-仍会触发被遮挡/射线不可达的目标（捷径定位），但警告文案与 failures[] 会**明确告知
-"真实用户的输入到不了它，人工操作行为可能不同"**，完成 marker 在有警告时携带
-`warnings=N`。要物理真实：加 `!`（遮挡即失败），或用 injected 后端（事件按射线落点
-分发，天然物理忠实）。隐藏（inactive）目标两后端都直接失败，不在捷径范围内。
-
-**module_not_tracking（环境性显式失败，injected 后端播放态）**：脚本本身没问题，但
-输入模块没有在跟踪合成鼠标（调度器完成 ≠ 游戏落地）。典型诱因：Play 中途换过场景、
-进 Play 后头一两秒的模块暖机（历史版本的"每脚本新设备导致重绑定悬空"已由会话级
-共享设备修复，不再是诱因）。**修复：退出再进一次 Play，重新提交脚本**
-（一次干净重进即可）。click/drag/type 聚焦前与 scroll 分发前会自动检测并显式报错——
-见到它说明系统替你拦下了"假成功"，照提示重进 Play 即可，不要原样重试。
