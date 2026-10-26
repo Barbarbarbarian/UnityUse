@@ -1,10 +1,10 @@
 ---
 name: unity-use
-description: Control Unity Editor via UnityUse CLI tool. Use immediately when users mention Unity, scene operations, GameObject manipulation, component modification, hierarchy inspection, script execution, or Unity workflow automation (creating/deleting objects, Transforms, components, batch operations, scene management).
+description: Control Unity Editor via NovaUnityUse's UnityUse CLI tool. Use immediately when users mention Unity, scene operations, GameObject manipulation, component modification, hierarchy inspection, script execution, or Unity workflow automation (creating/deleting objects, Transforms, components, batch operations, scene management).
 allowed-tools: Bash(UnityUse *), Read, Write, Edit, Glob, Grep
 ---
 
-# Nova Unity Use CLI Skill
+# NovaUnityUse CLI Skill
 
 This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI and UCMD scripts — local Named Pipe or LAN TCP.
 
@@ -312,7 +312,7 @@ Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + ti
 
 **run_tests default scope**: a bare `run_tests` (no filters) runs YOUR project's tests only — the tool package's own test assemblies are excluded, and the completion marker carries `note: "tool package tests excluded (N assemblies) — pass --include-tool-tests to include"`. Pass `--include-tool-tests` to run everything. Explicit `--assembly`/`--fixture`/`--test`/`--category` is taken as informed choice and never filtered. Also: `run_tests` refuses to start while the active scene has unsaved changes (Unity's runner would pop a BLOCKING save dialog) — save or discard first, e.g. `execute_script` with `EditorSceneManager.SaveOpenScenes()`.
 
-Compilation and entering Play mode trigger a **domain reload** (static state wiped). UnityUse survives it: pending intents persist (idempotent ones resume; non-replayable ones emit an abort marker — same marker name with `success:false`, e.g. `run_tests finished: {"success":false,"error":"aborted by domain reload"}`), and recent logs are rehydrated, so `--since` filtering works across the boundary. Your `--filter` always terminates: real result or abort marker. Never poll without a timeout.
+Compilation and entering Play mode trigger a **domain reload** (static state wiped). NovaUnityUse survives it: pending intents persist (idempotent ones resume; non-replayable ones emit an abort marker — same marker name with `success:false`, e.g. `run_tests finished: {"success":false,"error":"aborted by domain reload"}`), and recent logs are rehydrated, so `--since` filtering works across the boundary. Your `--filter` always terminates: real result or abort marker. Never poll without a timeout.
 
 State files: `.unityuse/` in the CLI working directory (`connection`) and `<projectRoot>/.unityuse/` in Unity (`session.json`, `logs/`) — add to `.gitignore`.
 
@@ -346,4 +346,4 @@ Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `I
 
 ## Runtime Players
 
-UnityUse also connects to **built Players**: add the `UnityUseRuntimeServer` component, build, `scan`/`pair` (TCP via UDP beacon on LAN). Command set differs from Editor (no refresh/play/tests; game-view screenshots only; ring-buffer logs) — full table and the Player.log path: [references/RuntimePlayer.md](references/RuntimePlayer.md).
+NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer` component, build, `scan`/`pair` (TCP via UDP beacon on LAN). Command set differs from Editor (no refresh/play/tests; game-view screenshots only; ring-buffer logs) — full table and the Player.log path: [references/RuntimePlayer.md](references/RuntimePlayer.md).
