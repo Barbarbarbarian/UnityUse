@@ -23,8 +23,9 @@ UnityEngine.Object.Destroy(cube);
 
 ## 语言基线
 
+- **类型检查模型**：解释执行、成员按运行时类型解析——var 按初始化值运行时类型绑定（`var x = 5` 后 `x = "s"` 报隐式转换错）、显式标注按标注约束转换；`var x = null` 不绑定保持动态；类型错误**执行到该语句才报**（此前语句已生效）。赋值检查与 C# 同判（详见 csharp_diff 行为差异表）
 - **语句严格以 `;` 结尾**（含 `using`/`break`/`continue`/`return`/`throw`）；块语句由 `{}` 界定；缺分号报 `Expected ';'`
-- **声明**：`var` 最稳；基元与 using 解析的短名可显式（`int i;`、`Button b;`）；泛型可显式（`List<int> l;`、`System.Collections.Generic.List<int> l;`）；**纯点分声明不支持**（`UnityEngine.UI.Button b;` → `Unexpected token`）——点分名在参数/表达式位置可用（`GetComponent(TMPro.TMP_Text)`）
+- **声明**：`var` 为默认推荐（规避纯点分声明的解析限制；类型按初始化值绑定，语义同 C# 的 var）；基元与 using 解析的短名可显式（`int i;`、`Button b;`）；泛型可显式（`List<int> l;`、`System.Collections.Generic.List<int> l;`）；**纯点分声明不支持**（`UnityEngine.UI.Button b;` → `Unexpected token`）——点分名在参数/表达式位置可用（`GetComponent(TMPro.TMP_Text)`）
 - **默认导入**：`UnityEngine`、`System`、`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直达）；编辑器下另有 `UnityEditor`。**`System.Linq` 需显式 `using`**；扩展方法按精确命名空间匹配（using 不递归）。裸 `File`/`Directory`/`Path` 是歧义短名，IO 用全限定 `System.IO.File`（只读白名单，见 safety）
 - **已支持**：字符串插值 `$"..."`、`?.`/`??`、三元、`as`/`is` 判型、位运算与移位 `<< >>`、`typeof(T)`、对象/集合初始化器、数组声明与 `int[] a = {1,2}` 简写、`do`-`while`、`switch`（非末节须显式 `break`/`return`/`throw`/`continue` 收尾，末节隐式退出；case 可非常量）、表达式体 lambda（`x => x + 1`，LINQ 谓词可用）、try/catch/finally/throw 真语义、顶层函数（递归深度 50）
 - **不支持**：语句体 lambda（`x => { ... }`）、模式绑定（`is T x`）、`x?[0]`、函数访问修饰符、命名参数、协程/线程、类定义

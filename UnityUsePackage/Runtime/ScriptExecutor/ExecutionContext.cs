@@ -246,25 +246,47 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 在当前作用域声明变量（带显式类型）
+        /// 在当前作用域声明变量（带类型绑定）。kind 标注绑定来源（显式标注 vs var
+        /// 初始化值绑定），赋值失败消息按来源区分措辞。
         /// </summary>
-        public void DeclareVariable(string name, object? value, Type declaredType)
+        public void DeclareVariable(string name, object? value, Type declaredType,
+            VariableBindingKind kind = VariableBindingKind.Explicit)
         {
             CurrentScope.Variables[name] = value;
             CurrentScope.VariableTypes[name] = declaredType;
+            CurrentScope.VariableBindingKinds[name] = kind;
         }
 
         /// <summary>
-        /// 获取变量的声明类型（从当前作用域向上查找），未找到返回 null
+        /// 获取变量的声明/绑定类型。槽位感知（2026-10 var 语义收紧）：先找到持有
+        /// Variables 槽位的作用域，再读同一作用域的 VariableTypes——函数局部同名变量
+        /// 不再误读全局的绑定（此前按 VariableTypes 独立沿链查找，内层无类型条目时
+        /// 会漏到外层，把局部赋值错按全局绑定判罚）。
         /// </summary>
         public Type? GetVariableDeclaredType(string name)
         {
             foreach (var scope in ScopeStack)
             {
-                if (scope.VariableTypes.TryGetValue(name, out var type))
-                    return type;
+                if (!scope.Variables.ContainsKey(name)) continue;
+                // 槽位所在作用域没有类型条目 → 该变量无绑定（动态槽位）
+                return scope.VariableTypes.TryGetValue(name, out var type) ? type : null;
             }
             return null;
+        }
+
+        /// <summary>
+        /// 获取变量类型绑定的来源（与 GetVariableDeclaredType 同一槽位感知语义）。
+        /// 仅在 GetVariableDeclaredType 非 null 时有意义；无条目默认 Explicit。
+        /// </summary>
+        public VariableBindingKind GetVariableBindingKind(string name)
+        {
+            foreach (var scope in ScopeStack)
+            {
+                if (!scope.Variables.ContainsKey(name)) continue;
+                return scope.VariableBindingKinds.TryGetValue(name, out var kind)
+                    ? kind : VariableBindingKind.Explicit;
+            }
+            return VariableBindingKind.Explicit;
         }
 
         /// <summary>

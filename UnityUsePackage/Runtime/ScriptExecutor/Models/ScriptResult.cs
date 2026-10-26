@@ -253,6 +253,17 @@ namespace UnityUse.ScriptExecutor.Models
     }
 
     /// <summary>
+    /// 变量类型绑定的来源（2026-10 var 语义收紧）：赋值失败消息按来源区分措辞
+    /// </summary>
+    public enum VariableBindingKind
+    {
+        /// <summary>显式类型标注（int x = ...; / catch (Exception ex) 的标注绑定）</summary>
+        Explicit,
+        /// <summary>var 声明按初始化值运行时类型绑定（var x = 5 → Int32；foreach var 逐元素同）</summary>
+        Initializer,
+    }
+
+    /// <summary>
     /// 变量作用域
     /// </summary>
     public class VariableScope
@@ -260,9 +271,17 @@ namespace UnityUse.ScriptExecutor.Models
         public Dictionary<string, object?> Variables { get; } = new Dictionary<string, object?>();
 
         /// <summary>
-        /// 显式类型声明的变量类型（仅 TypeName 非 null 的声明会记录）
+        /// 带类型绑定的变量类型（显式标注，或 var 按初始化值运行时类型绑定——
+        /// 2026-10 var 语义收紧；null 初始化的 var 不记录，保持无约束）
         /// </summary>
         public Dictionary<string, Type> VariableTypes { get; } = new Dictionary<string, Type>();
+
+        /// <summary>
+        /// 类型绑定的来源（与 VariableTypes 同键）。缺失视为 Explicit（历史语义：
+        /// catch 子句等既有绑定点）
+        /// </summary>
+        public Dictionary<string, VariableBindingKind> VariableBindingKinds { get; }
+            = new Dictionary<string, VariableBindingKind>();
     }
 
     /// <summary>

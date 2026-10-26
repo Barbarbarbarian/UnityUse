@@ -89,10 +89,12 @@ namespace UnityUse.Test {
         [Test]
         public void Edge_LogicalAnd_ShortCircuit()
         {
-            // && should short-circuit on first false
+            // && should short-circuit on first false。
+            // 变量用 null 初始化（2026-10 var 语义收紧后唯一的无约束形态）——短路表达式
+            // 内的跨类型赋值（bool 后接 string）依赖它，测试焦点是短路而非类型自由
             var result = _testHelper.ExecuteScript(@"
-var a = ""before"";
-var b = ""before"";
+var a = null;
+var b = null;
 (a = true) && (b = false) && (a = ""bad"");
 b;
 ");
@@ -102,14 +104,15 @@ b;
         [Test]
         public void Edge_LogicalOr_ShortCircuit()
         {
-            // || should short-circuit on first true
+            // || should short-circuit on first true（null 初始化理由同上：短路成功则 b
+            // 保持 null，短路失败则 b 变 "changed"——断言两态可区分）
             var result = _testHelper.ExecuteScript(@"
-var a = ""before"";
-var b = ""before"";
+var a = null;
+var b = null;
 (a = true) || (b = ""changed"");
 b;
 ");
-            Assert.AreEqual("before", result); // b should not be changed
+            Assert.AreEqual(null, result); // b should not be changed
         }
         
         #endregion

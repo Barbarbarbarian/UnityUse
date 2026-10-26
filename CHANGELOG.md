@@ -123,6 +123,37 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **BREAKING: `var` now binds its initializer's runtime type — assignments go
+  through the same implicit-conversion check as explicitly typed variables**
+  (language semantic change by design decision, not a bug fix). Previously
+  `var` was a fully unconstrained dynamic slot: `var x = 5; x = "hello"`
+  silently rebound x to String, drifting types and pushing errors far from
+  their cause — directly contradicting the project's "behaves like Unity C#"
+  contract while explicit annotations were already strict (two mental models,
+  one syntax family; LLMs pattern-matching on C# hit the gap by design).
+  New rules: (1) `var x = <expr>` with non-null result binds the runtime
+  type; subsequent assignments (including globals assigned from inside
+  functions, compound assignments, and foreach loop bodies) run the same
+  IsTypeCompatible check as explicit annotations, failing with a
+  CS0029-style message worded for the binding source ("was bound to 'Int32'
+  by its initializing value" vs the unchanged "declared with explicit
+  type"); (2) `var x = null` stays UNCONSTRAINED — the only deliberate
+  leniency (no runtime type to bind; C# won't even compile `var x = null`,
+  CS0828) — so short-circuit/accumulator idioms that retype a variable
+  remain available via null initialization; (3) `foreach (var item in ...)`
+  rebinds per element each iteration (fresh scope per iteration — no
+  cross-iteration leak; annotated foreach forms unchanged); (4) explicit
+  annotations, function return/parameter annotations, and lambda parameters
+  are untouched. Also fixed while here: the declared-type lookup is now
+  slot-aware (function parameters and untyped slots no longer fall through
+  to a same-name global's binding — assignments to a parameter shadowing a
+  typed global were wrongly rejected before). Verification: three old
+  "var allows type change" contract tests flipped to the new rejection
+  contract, 16 new binding tests (int/float/double/string/GameObject/
+  component/null/foreach/for/compound/lambda-token, global-from-function,
+  parameter shadow), two short-circuit tests rewritten onto null-init
+  (their scripts reused variables across types); headless 1334/0/12;
+  corpus dump byte-identical (no grammar change)
 - usl_ref coordinate wording tightened: "screen pixels" now explicitly
   says render-target pixels (Editor = Game view size, Player = game
   window resolution, Screen.width×height — not the physical monitor),

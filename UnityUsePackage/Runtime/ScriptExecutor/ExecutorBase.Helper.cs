@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityUse.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Models;
 #if UNITY_EDITOR
 using UnityUse.Editor;
 #endif
@@ -46,9 +47,17 @@ namespace UnityUse.ScriptExecutor
                         else if (declaredType != null && !IsTypeCompatible(value, declaredType))
                         {
                             var valueType = value?.GetType().Name ?? "null";
+                            // 措辞按绑定来源分形（2026-10 var 语义收紧）：var 绑定的变量
+                            // 没写过类型标注，不能说 "declared with explicit type"
+                            var bindingNote =
+                                _context.GetVariableBindingKind(ident.Name) == VariableBindingKind.Initializer
+                                    ? $"Variable '{ident.Name}' was bound to '{declaredType.Name}' by its " +
+                                      "initializing value ('var x = ...' binds the initializer's runtime type, " +
+                                      "same rule as C#). Convert explicitly (cast / int.Parse / .ToString()) " +
+                                      "or use a separate variable."
+                                    : $"Variable '{ident.Name}' was declared with explicit type.";
                             throw new ScriptRuntimeException(ident.Line, ident.Column,
-                                $"Cannot implicitly convert '{valueType}' to '{declaredType.Name}'. " +
-                                $"Variable '{ident.Name}' was declared with explicit type.");
+                                $"Cannot implicitly convert '{valueType}' to '{declaredType.Name}'. {bindingNote}");
                         }
                         _context.SetVariable(ident.Name, value);
                     }

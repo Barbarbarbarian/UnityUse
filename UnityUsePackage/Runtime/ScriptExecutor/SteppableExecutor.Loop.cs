@@ -2,6 +2,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityUse.ScriptExecutor.Ast;
+using UnityUse.ScriptExecutor.Models;
 
 namespace UnityUse.ScriptExecutor
 {
@@ -366,10 +367,17 @@ namespace UnityUse.ScriptExecutor
                     // 进入新作用域
                     _context.EnterScope();
 
-                    // 声明迭代变量（类型标注逐项校验，与主执行器同一判定）
                     var loopItem = frame.Enumerator.Current;
                     ValidateForEachItem(forEachStmt, loopItem, ResolveForEachItemType(forEachStmt));
-                    _context.DeclareVariable(forEachStmt.VariableName, loopItem);
+
+                    // 声明迭代变量（类型标注逐项校验，与主执行器同一判定）。
+                    // var 形态按元素运行时类型逐轮重绑定（2026-10 var 语义收紧，与
+                    // 主执行器同款；显式标注槽位保持无类型）
+                    if (loopItem != null)
+                        _context.DeclareVariable(forEachStmt.VariableName, loopItem, loopItem.GetType(),
+                            VariableBindingKind.Initializer);
+                    else
+                        _context.DeclareVariable(forEachStmt.VariableName, loopItem);
 
                     // 获取循环体语句列表（展开 BlockStatement）
                     var bodyStatements = StatementToList(forEachStmt.Body);

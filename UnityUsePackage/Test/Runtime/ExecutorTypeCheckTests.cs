@@ -202,33 +202,36 @@ namespace UnityUse.Test
 
         #endregion
 
-        #region var 声明保持动态类型
+        #region var 声明按初始化值运行时类型绑定（2026-10 语义收紧）
+
+        // 旧契约（"var 保持动态类型，允许任意改型"）已于 2026-10 语义收紧时废除：
+        // var 在声明语句执行时按初始化值运行时类型绑定，后续赋值与显式标注同判。
+        // 这三个测试由旧"允许"断言翻转为新"拒绝"断言（裁决见 CHANGELOG BREAKING 条目）
 
         [Test]
-        public void TypeCheck_VarAllowsTypeChange()
+        public void TypeCheck_VarNowBindsType()
         {
-            // var 声明不锁定类型
-            var result = _testHelper.ExecuteScript("var x = 1; x = \"hello\"; x;");
-            Assert.AreEqual("hello", result);
+            // 旧 TypeCheck_VarAllowsTypeChange：var x = 1; x = "hello" 曾返回 "hello"
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("var x = 1; x = \"hello\"; x;"));
+            Assert.That(ex.Message, Does.Contain("'String' to 'Int32'"));
         }
 
         [Test]
-        public void TypeCheck_VarAllowsIntToString()
+        public void TypeCheck_VarIntToStringNowRejected()
         {
-            var result = _testHelper.ExecuteScript("var x = 42; x = \"world\"; x;");
-            Assert.AreEqual("world", result);
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("var x = 42; x = \"world\"; x;"));
+            Assert.That(ex.Message, Does.Contain("'String' to 'Int32'"));
         }
 
         [Test]
-        public void TypeCheck_VarAllowsAnyAssignment()
+        public void TypeCheck_VarGameObjectToBoundIntRejected()
         {
-            var result = _testHelper.ExecuteScript(@"
-                var x = 1;
-                x = new GameObject(""test"");
-                x = true;
-                x = null;
-                x;");
-            Assert.IsNull(result);
+            // 旧 TypeCheck_VarAllowsAnyAssignment：连续改型曾全部放行
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("var x = 1; x = new GameObject(\"test\"); x;"));
+            Assert.That(ex.Message, Does.Contain("'GameObject' to 'Int32'"));
         }
 
         #endregion
@@ -252,6 +255,164 @@ namespace UnityUse.Test
         {
             var result = _testHelper.ExecuteScript("int x = 1; string y = \"hello\"; x;");
             Assert.AreEqual(1, result);
+        }
+
+        #endregion
+
+        #region var 声明的运行时类型绑定（2026-10 var 语义收紧）
+
+        // C# 依据：var x = 5 在 C# 编译期绑定 Int32，后续 x = "hello"/5.5/6.5f 均为
+        // CS0029/CS0266 编译错。UCMD 在声明语句执行时按初始化值运行时类型绑定，
+        // 赋值走与显式标注同一 IsTypeCompatible——可观察语义对齐，检查时机不同
+        //（执行到该语句才失败，此前语句已生效）。
+
+        [Test]
+        public void VarBinding_IntRejectsString()
+        {
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("var x = 5; x = \"hello\";"));
+            Assert.That(ex.Message, Does.Contain("'String' to 'Int32'"));
+            Assert.That(ex.Message, Does.Contain("bound to 'Int32' by its initializing value"));
+        }
+
+        [Test]
+        public void VarBinding_IntRejectsDouble()
+        {
+            // C#: var x = 5 → int；x = 5.5 → CS0266（double→int 非隐式）
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("var x = 5; x = 5.5;"));
+            Assert.That(ex.Message, Does.Contain("'Double' to 'Int32'"));
+        }
+
+        [Test]
+        public void VarBinding_IntRejectsFloat()
+        {
+            // C#: var f = 5 → int；f = 6.5f → CS0266（float→int 非隐式，无显式转换）
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("var f = 5; f = 6.5f;"));
+            Assert.That(ex.Message, Does.Contain("'Single' to 'Int32'"));
+        }
+
+        [Test]
+        public void VarBinding_FloatAcceptsInt()
+        {
+            // C#: var f = 0.5f → float；f = 6 → int→float 隐式拓宽合法
+            var result = _testHelper.ExecuteScript("var f = 0.5f; f = 6; f;");
+            Assert.AreEqual(6f, result);
+        }
+
+        [Test]
+        public void VarBinding_NullInit_StaysUnconstrained()
+        {
+            // 唯一刻意宽松：null 初始化无类型可绑（C# 连 var x = null 都编译不过，
+            // CS0828）——保持动态槽位，P9 行为保留
+            var result = _testHelper.ExecuteScript("var x = null; x = 5; x = \"s\"; x;");
+            Assert.AreEqual("s", result);
+        }
+
+        [Test]
+        public void VarBinding_ReferenceBindingAcceptsNull()
+        {
+            var result = _testHelper.ExecuteScript(
+                "var go = new GameObject(\"varbind_null\"); go = null; go;");
+            UnityEngine.Object.DestroyImmediate(UnityEngine.GameObject.Find("varbind_null"));
+            Assert.AreEqual(null, result);
+        }
+
+        [Test]
+        public void VarBinding_GameObjectRejectsComponent()
+        {
+            // C#: var go = Find(...) → GameObject；go = go.transform → CS0029
+            //（Transform 与 GameObject 是兄弟类型，非继承关系）
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("var go = new GameObject(\"varbind_comp\"); go = go.transform;"));
+            UnityEngine.Object.DestroyImmediate(UnityEngine.GameObject.Find("varbind_comp"));
+            Assert.That(ex.Message, Does.Contain("'Transform' to 'GameObject'"));
+        }
+
+        [Test]
+        public void VarBinding_ExplicitMessageWordingUnchanged()
+        {
+            // P6：显式标注的失败消息措辞不变（var 分形措辞不影响既有形态）
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("int i = 1; i = \"hello\";"));
+            Assert.That(ex.Message, Does.Contain("declared with explicit type"));
+        }
+
+        [Test]
+        public void VarBinding_GlobalBound_FunctionAssignmentChecked()
+        {
+            // 作用域规则：函数内对全局 var 的赋值同样受绑定约束
+            var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(@"
+var g = 5;
+function int AssignIt() { g = ""hello""; return 1; }
+AssignIt();"));
+            Assert.That(ex.Message, Does.Contain("'String' to 'Int32'"));
+        }
+
+        [Test]
+        public void VarBinding_ParameterShadowNotGlobalChecked()
+        {
+            // 槽位感知查找（2026-10 修复）：函数参数是无类型槽位且声明不经遮蔽检查
+            //（函数局部 var 声明同名会被"already declared in outer scope"拒绝，参数不会）。
+            // 参数 g 的赋值不得误按全局同名变量的 Int32 绑定判罚——旧查找按
+            // VariableTypes 独立沿链走会漏到全局，把参数赋值错判为类型错
+            var result = _testHelper.ExecuteScript(@"
+var g = 5;
+function string F(g) { g = ""local""; return g; }
+F(1);");
+            Assert.AreEqual("local", result);
+        }
+
+        [Test]
+        public void VarBinding_ForeachRebindsPerElement_NoLeak()
+        {
+            // 混型集合：每轮按元素运行时类型重绑定（新作用域天然不跨轮泄漏）
+            var result = _testHelper.ExecuteScript(@"
+using System.Collections.Generic;
+var picked = new List<string>();
+foreach (var item in new List<object>() { 1, ""a"", 2 }) {
+    picked.Add(item.ToString());
+}
+return picked.Count;");
+            Assert.AreEqual(3, result);
+        }
+
+        [Test]
+        public void VarBinding_ForeachItemAssignmentCheckedPerIteration()
+        {
+            // 循环体内重赋值受当轮绑定约束（int 列表的 item 接 string → 拒绝）
+            var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(@"
+using System.Collections.Generic;
+foreach (var item in new List<int>() { 1 }) { item = ""s""; }"));
+            Assert.That(ex.Message, Does.Contain("'String' to 'Int32'"));
+        }
+
+        [Test]
+        public void VarBinding_ForLoopInitializerBindsInt()
+        {
+            // for (var i = 0 …)：int 绑定下 i++（Int32→Int32）正常；显式标注 for 形态同
+            var result = _testHelper.ExecuteScript(
+                "var total = 0; for (var i = 0; i < 3; i++) { total += i; } total;");
+            Assert.AreEqual(3, result);
+        }
+
+        [Test]
+        public void VarBinding_CompoundAssignmentRejected()
+        {
+            // C#: var x = 5; x += 2.5; → CS0266（求值 double→int 非隐式）
+            var ex = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("var x = 5; x += 2.5;"));
+            Assert.That(ex.Message, Does.Contain("'Double' to 'Int32'"));
+        }
+
+        [Test]
+        public void VarBinding_LambdaTokenReassignmentSameType()
+        {
+            // ScriptLambda 令牌绑定：同型重赋（另一脚本 lambda）合法；C# 无对应形态
+            //（var f = x => … 编译不过），UCMD 动态 lambda 的自然延伸
+            var result = _testHelper.ExecuteScript("var f = x => x + 1; f = x => x * 2; f(21);");
+            Assert.AreEqual(42, result);
         }
 
         #endregion

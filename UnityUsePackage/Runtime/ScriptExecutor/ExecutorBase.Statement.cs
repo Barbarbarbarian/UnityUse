@@ -75,11 +75,18 @@ namespace UnityUse.ScriptExecutor
                         $"Cast explicitly if intended: ({stmt.TypeName})initializer. (C# rejects this at compile time — CS0029.)");
                 }
 
-                _context.DeclareVariable(stmt.Name, value, type);
+                _context.DeclareVariable(stmt.Name, value, type, VariableBindingKind.Explicit);
             }
             else
             {
-                _context.DeclareVariable(stmt.Name, value);
+                // var 形态（2026-10 语义收紧）：按初始化值运行时类型绑定，后续赋值走与
+                // 显式标注同一的 IsTypeCompatible 检查（C# 的 var 在编译期静态绑定类型，
+                // UCMD 在声明语句执行时绑定——可观察语义对齐）。null 初始化是唯一刻意
+                // 宽松：运行时无类型可绑，保持无约束（C# 连 var x = null 都编译不过）
+                if (value != null)
+                    _context.DeclareVariable(stmt.Name, value, value.GetType(), VariableBindingKind.Initializer);
+                else
+                    _context.DeclareVariable(stmt.Name, value);
             }
         }
 
@@ -211,8 +218,15 @@ namespace UnityUse.ScriptExecutor
                 _context.EnterScope();
                 try
                 {
-                    // 在当前作用域声明迭代变量
-                    _context.DeclareVariable(stmt.VariableName, item);
+                    // 在当前作用域声明迭代变量（2026-10 var 语义收紧）：var 形态按元素
+                    // 运行时类型逐轮重绑定，每轮新作用域天然不跨轮泄漏；null 元素不绑定。
+                    // 显式标注形态的槽位保持无类型（标注由 ValidateForEachItem 逐项校验，
+                    // 循环体内重赋值行为维持不变）
+                    if (item != null)
+                        _context.DeclareVariable(stmt.VariableName, item, item.GetType(),
+                            VariableBindingKind.Initializer);
+                    else
+                        _context.DeclareVariable(stmt.VariableName, item);
                     executeStatement(stmt.Body);
                     // 正常完成时退出作用域
                     _context.ExitScope();
@@ -544,7 +558,9 @@ namespace UnityUse.ScriptExecutor
                 {
                     if (clause.VarName != null)
                     {
-                        _context.DeclareVariable(clause.VarName, bound, bound.GetType());
+                        // 异常值按运行时类型绑定（Initializer 语义：绑定来自值而非标注）
+                        _context.DeclareVariable(clause.VarName, bound, bound.GetType(),
+                            VariableBindingKind.Initializer);
                     }
                     var prevException = _currentException;
                     _currentException = bound;
