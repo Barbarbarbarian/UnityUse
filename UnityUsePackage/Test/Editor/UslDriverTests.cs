@@ -165,9 +165,9 @@ namespace UnityUse.Test.Editor
         {
             // 名字含空格（Scroll View 等）：目标位 STRING 在 AST 保持 UslStringArg，
             // 引号→路径的转换发生在调度器 ToTarget（执行期寻址）
-            var act = Single("click \"UslPlaygroundUi/MainPanel/Scroll View/Viewport/Content/SlotA\"");
+            var act = Single("click \"UslPlayground/MainPanel/Scroll View/Viewport/Content/SlotA\"");
             var path = (UslStringArg)act.Args[0];
-            Assert.AreEqual("UslPlaygroundUi/MainPanel/Scroll View/Viewport/Content/SlotA", path.Value);
+            Assert.AreEqual("UslPlayground/MainPanel/Scroll View/Viewport/Content/SlotA", path.Value);
 
             var act2 = Single("drag \"Scroll View/Content/SlotA\" -> \"Scroll View/Content/SlotD\" over 12f");
             Assert.AreEqual("Scroll View/Content/SlotA", ((UslStringArg)act2.Args[0]).Value);

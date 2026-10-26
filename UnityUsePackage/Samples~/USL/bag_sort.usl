@@ -1,6 +1,9 @@
-// UIS 示例：背包拖拽 + 批量操作（对 UslPlayground 演练场）
-drag @UslPlayground/MainPanel/SlotA -> @UslPlayground/MainPanel/SlotB over 12f
+// USL 示例：背包拖拽 + 批量操作（对 UslPlayground 演练场）
+// 前置：Slot 列表默认在视口下方，先滚轮下滚把它带进视口（-5 = 下滚 5 刻度）
+scroll "UslPlayground/MainPanel/Scroll View" -5
+wait 5f
+drag "UslPlayground/MainPanel/Scroll View/Viewport/Content/SlotA" -> "UslPlayground/MainPanel/Scroll View/Viewport/Content/SlotB" over 12f
 repeat 4 {
-    click @UslPlayground/MainPanel/SlotC
+    click "UslPlayground/MainPanel/Scroll View/Viewport/Content/SlotC"
     wait 8f
 }

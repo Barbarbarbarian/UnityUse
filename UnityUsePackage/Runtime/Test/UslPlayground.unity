@@ -1486,7 +1486,7 @@ GameObject:
   - component: {fileID: 757150603}
   - component: {fileID: 757150602}
   m_Layer: 0
-  m_Name: UslPlaygroundUi
+  m_Name: UslPlayground
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

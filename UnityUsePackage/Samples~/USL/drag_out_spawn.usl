@@ -1,4 +1,7 @@
-// UIS 示例：拖出 UI → 世界生成（对 UslPlayground 演练场，Play 模式）
+// USL 示例：拖出 UI → 世界生成（对 UslPlayground 演练场，Play 模式）
+// 前置：Slot 列表默认在视口下方，先滚轮下滚把它带进视口（-5 = 下滚 5 刻度）
 // 把红色 SlotA 拖出主面板：出界瞬间在指针世界位置生成红色 Sphere 并跟随，
 // 松手后落位。随后 get_object "UslSpawn_SlotA_1" 可断言其存在与位置。
-drag @UslPlayground/MainPanel/SlotA -> 80,360 over 60f
+scroll "UslPlayground/MainPanel/Scroll View" -5
+wait 5f
+drag "UslPlayground/MainPanel/Scroll View/Viewport/Content/SlotA" -> 80,360 over 60f
