@@ -123,6 +123,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- usl_ref coordinate wording tightened: "screen pixels" now explicitly
+  says render-target pixels (Editor = Game view size, Player = game
+  window resolution, Screen.width×height — not the physical monitor),
+  preventing agents from emitting monitor-resolution coordinates that
+  land outside a smaller Game view. overview.md's troubleshooting
+  section also gains the un_hittable entry (viewport-clipped targets
+  fail under injected with scroll guidance) that had only been in
+  reference.md
+
 - **usl_ref consolidated 8 → 3 sections: `verbs`/`targeting`/`timing`/`waits`/`errors`/`backends`
   retired into one `reference` section** (BREAKING for anything referencing those section names).
   At ~230 lines total the six topic fragments averaged 20 lines each and duplicated each other and
