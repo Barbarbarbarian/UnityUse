@@ -175,7 +175,9 @@ Check(PairingPolicy.TrySplitHostPort("localhost:62211", out var hh, out var pp2)
 Check(!PairingPolicy.TrySplitHostPort("host:0", out _, out _), "端口 0 拒绝");
 Check(!PairingPolicy.TrySplitHostPort("host:99999", out _, out _), "端口越界拒绝");
 Check(!PairingPolicy.TrySplitHostPort(":62211", out _, out _), "空主机拒绝");
-Check(PairingPolicy.ExpandUserPath("~/x").Contains("/x"), "ExpandUserPath ~/ 展开");
+Check(PairingPolicy.ExpandUserPath("~/x").EndsWith("x") &&
+      PairingPolicy.ExpandUserPath("~/x").StartsWith(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), StringComparison.OrdinalIgnoreCase),
+      "ExpandUserPath ~/ 展开（分隔符随平台）");
 
 // ── 10. ConnectionConfig round-trip（project_path 字段 + 旧格式兼容） ──
 {
