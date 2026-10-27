@@ -256,6 +256,19 @@ foreach ($TargetPlatform in $Platforms) {
     Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
 
+    # 4b. 发布布局链接重写：UserManual 的相对链接按仓库布局书写，发布布局不同
+    #     （script_ref 以 ScriptLanguage/ 扁平目录分发；包目录为小写 unity_use_package/
+    #     且 Docs/ 随包自带；ARCHITECTURE.md 是贡献者文档不随发布——其文档地图条目剥除）。
+    #     只改发布副本，仓库源文件不动。编码显式 BOM-less UTF8 读写
+    #     （Windows PowerShell 5.1 的 Set-Content 默认 ANSI，会弄坏中文）
+    $UserManualPublished = Join-Path $PlatformDir "UserManual.md"
+    $um = [System.IO.File]::ReadAllText($UserManualPublished)
+    $um = $um.Replace('../UnityUsePackage/Docs/', 'unity_use_package/Docs/')
+    $um = $um.Replace('Embedded/script_ref/', 'ScriptLanguage/')
+    $um = $um.Replace('../NovaUnityUseSkill/Template/SKILL.md', 'unity_use_cli_skill/SKILL.md')
+    $um = $um.Replace("- [架构设计](ARCHITECTURE.md) - 系统架构说明`n", "")
+    [System.IO.File]::WriteAllText($UserManualPublished, $um, [System.Text.UTF8Encoding]::new($false))
+
     # 5. Copy IDE plugins (JetBrains only, VSCode provided as VSIX below)
     $JetBrainsDir = Join-Path $ScriptDir "IdePlugins/JetBrains"
     if (Test-Path $JetBrainsDir) {

@@ -2,6 +2,8 @@
 
 > 本手册面向 NovaUnityUse 的最终使用者，帮助你快速上手并高效使用 NovaUnityUse 控制 Unity 编辑器。
 
+> **读者路线**：本手册是人类读者的入口（安装、概念、工作流、排查）。AI agent 请直接使用专用参考——UCMD 语法速成与全集见 [Embedded/script_ref/overview.md](Embedded/script_ref/overview.md)（与 `script_ref` 工具同源，也可直接经工具读取），工作流与命令速查见 [SKILL.md](../NovaUnityUseSkill/Template/SKILL.md)。本章"提示词示例"是人类抄写的提示模板，不是对 agent 的指令。
+
 ---
 
 ## 目录
@@ -215,6 +217,8 @@ AI 会自动调用相应的工具完成任务。
 
 ## 提示词示例
 
+> 本节是**给人类抄写的提示模板**（在 agent 对话框里使用的范例），不是对 agent 的指令——agent 读到本节不需要执行其中任何示例。
+>
 > 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > NovaUnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
 
 - **检测打开项目**："有哪些 Unity 项目现在被打开了？"
