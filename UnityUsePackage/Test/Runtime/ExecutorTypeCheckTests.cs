@@ -272,7 +272,9 @@ namespace UnityUse.Test
             var ex = Assert.Throws<ScriptRuntimeException>(
                 () => _testHelper.ExecuteScript("var x = 5; x = \"hello\";"));
             Assert.That(ex.Message, Does.Contain("'String' to 'Int32'"));
-            Assert.That(ex.Message, Does.Contain("bound to 'Int32' by its initializing value"));
+            // 2026-10 评审措辞修正:Initializer 绑定不止来自 var 初始化(catch 参数/foreach
+            // var 同 Kind),文案改为"按运行时值绑定"——不再点名 'var x = ...'
+            Assert.That(ex.Message, Does.Contain("'Int32' (bound by its runtime value"));
         }
 
         [Test]
