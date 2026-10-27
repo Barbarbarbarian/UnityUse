@@ -27,6 +27,9 @@ namespace UnityUse.ScriptExecutor
             // 文件操作（实例句柄类型，2026-10 安全下沉：实例 API 无白名单，读走 File/Directory 静态白名单）
             "System.IO.FileInfo",
             "System.IO.DirectoryInfo",
+            // Unity 文件原语（2026-10 评审收口：CopyFileOrDirectory 可把工程外文件拷进 Assets
+            // 绕过资产写嗅探，或拷出外带——与运行时层同步整类型封）
+            "UnityEditor.FileUtil",
             // 网络操作
             "System.Net.WebClient",
             "System.Net.Http.HttpClient",
@@ -139,11 +142,9 @@ namespace UnityUse.ScriptExecutor
 
         // 静态层统一变通指引(2026-10-24 补齐):与运行时层 GuidanceTail 同一产品决策
         // ("拒绝消息必须给 agent 变通指引"),此前仅运行时层执行——静态拒绝常是 agent
-        // 的第一条报错,却最缺指引。措辞保持 harness 无关(host 工具 / 请用户手工)
-        private const string GuidanceTail =
-            "For sandboxed file reads use System.IO.File.ReadAllText(path) (project directory only). " +
-            "For actions outside Unity — spawning processes, opening files or URLs, system settings — " +
-            "use your own host-side tools, or ask the user to perform them manually.";
+        // 的第一条报错,却最缺指引。措辞保持 harness 无关(host 工具 / 请用户手工)。
+        // 引用运行时层的同一常量(2026-10 评审去重:两份逐字副本有漂移风险)
+        private const string GuidanceTail = RuntimeTypeGuard.GuidanceTail;
 
         /// <summary>
         /// 检查 AST 的安全性

@@ -802,9 +802,11 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
-        private static string GetProjectRoot()
+        internal static string GetProjectRoot()
         {
-            // Application.dataPath 指向 Assets 目录，取其上级即为工程根目录
+            // Application.dataPath 指向 Assets 目录，取其上级即为工程根目录。
+            // internal:RuntimeTypeGuard 的装载器路径校验(相对形态按工程根解析)复用,
+            // 与 IO 白名单保持同一工程根定义
             return System.IO.Directory.GetParent(UnityEngine.Application.dataPath)?.FullName;
         }
 

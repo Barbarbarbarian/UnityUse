@@ -9,8 +9,10 @@ namespace UnityUse.ScriptExecutor
     /// 运行时类型守卫(2026-10 安全下沉):按"运行时解析出的真实 Type"拦截危险能力。
     /// SafetyChecker 静态层看"源码里写了什么名字",本层看"实际调用/实例化到哪个 Type"——
     /// 类型别名(var P = System.Diagnostics.Process)、getType() 字符串解析、API 返回值链等
-    /// 文本层无法覆盖的形态在这里收口。两层名单语义一致:静态层 ForbiddenTypes 是本层
-    /// BlockedTypeNames 的子集,本层另按命名空间前缀与基类链覆盖整族派生类型。
+    /// 文本层无法覆盖的形态在这里收口。静态层 ForbiddenTypes 与本层 BlockedTypeNames 大体
+    /// 重合但非严格子集:反射面类型(MethodInfo/TypeInfo)仅静态层拦截——运行时实例的
+    /// 成员读属设计内能力,任意调用面由 ReflectionCallGuard 按成员名收口;本层另按命名
+    /// 空间前缀与基类链覆盖整族派生类型。
         /// <para>
         /// 挂点(能力漏斗):BuiltinFunctions.InvokeStaticMethod(静态调用)、
         /// ReflectionHelper.InvokeMethod(实例调用)、CreateInstanceInternal(实例化)、
@@ -104,6 +106,10 @@ namespace UnityUse.ScriptExecutor
             "System.IO.StreamWriter",
             "System.IO.BinaryReader",
             "System.IO.BinaryWriter",
+            // Unity 文件原语(2026-10 评审收口):CopyFileOrDirectory/MoveFileOrDirectory 可把
+            // 工程外任意文件拷进 Assets(代码植入)或拷出(外带),外→内拷再 File.ReadAllText
+            // 即绕过只读 IO 沙箱——CreateAssetWithContent 封堵后同族最大残余,整类型封
+            "UnityEditor.FileUtil",
         };
 
         // 完全禁止的命名空间前缀(该前缀下任何类型在任何漏斗都拒绝)
@@ -330,9 +336,25 @@ namespace UnityUse.ScriptExecutor
                 ("UnityEditor.EditorUtility", "ExecuteMenuItem"),
                 MenuExecHint
             },
+            // 2023.1+ 的同能力兄弟 API——name-keyed 封堵的固有长尾,提前钉住(2022.3 不可达)
+            {
+                ("UnityEditor.EditorApplication", "ExecuteMenuItemOnLatestAssetDatabaseUpdate"),
+                MenuExecHint
+            },
             {
                 ("UnityEditor.AssetDatabase", "OpenAsset"),
                 ExternalSpawnHint
+            },
+            // 评审收口(2026-10):MoveAsset/CopyAsset 的目标可以是 .cs 改名——把白名单内
+            // .txt 改成可编译资产即绕过资产写代码嗅探的两步链;整成员封,改名请用户在
+            // Editor 里手工执行(操作对用户可见)
+            {
+                ("UnityEditor.AssetDatabase", "MoveAsset"),
+                AssetRenameHint
+            },
+            {
+                ("UnityEditor.AssetDatabase", "CopyAsset"),
+                AssetRenameHint
             },
             {
                 ("UnityEditorInternal.InternalEditorUtility", "OpenFileAtLineExternal"),
@@ -477,10 +499,14 @@ namespace UnityUse.ScriptExecutor
             if (!nsMatch && !memberMatch)
                 return;
 
+            // AssetBundle 装载器的字符串实参恒为路径(相对形态按工程根解析后同尺校验,
+            // 评审收口 2026-10);Xml/Data 的首参是内容文本,与路径不可区分,维持不嗅探
+            var pathTyped = memberMatch;
+
             foreach (var a in args)
             {
                 if (a is not string s) continue;
-                if (IsBlockedLoaderString(s, out var reason))
+                if (IsBlockedLoaderString(s, out var reason, pathTyped))
                 {
                     throw new ScriptRuntimeException(
                         $"Runtime safety guard: '{memberName}' on type '{type.FullName}' was given a URL/path argument ({reason}) — " +
@@ -493,10 +519,12 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 装载字符串判定:URI 形态(任意 scheme/UNC)直拒——内容字符串不可能长成这样,
         /// 零误伤;绝对路径形态(盘符/Unix 根)解析后走 IO 允许目录(与 ValidateProjectPath 同尺),
-        /// 解析失败 fail-closed。相对路径不嗅探:Parse/LoadXml 的内容参数与相对路径无法可靠区分
-        /// (实弹教训:XDocument.Parse 的 XML 文本含路径非法字符,GetFullPath 抛异常被 fail-closed
-        /// 误拦),且相对装载的成员面已被成员级封禁覆盖。</summary>
-        private static bool IsBlockedLoaderString(string? s, out string reason)
+        /// 解析失败 fail-closed。相对路径默认不嗅探:Parse/LoadXml 的内容参数与相对路径无法可靠
+        /// 区分(实弹教训:XDocument.Parse 的 XML 文本含路径非法字符,GetFullPath 抛异常被
+        /// fail-closed 误拦),且相对装载的成员面已被成员级封禁覆盖。pathTyped=true(路径型
+        /// 参数,如 AssetBundle.LoadFromFile)时相对路径按工程根解析后走同一把尺,解析失败
+        /// fail-closed——修正评审发现的 "../../../x.bundle" 穿越口。</summary>
+        private static bool IsBlockedLoaderString(string? s, out string reason, bool pathTyped = false)
         {
             reason = string.Empty;
             if (string.IsNullOrEmpty(s)) return false;
@@ -510,18 +538,37 @@ namespace UnityUse.ScriptExecutor
             var isDriveRooted = s.Length >= 2 &&
                                 ((s[0] >= 'A' && s[0] <= 'Z') || (s[0] >= 'a' && s[0] <= 'z')) &&
                                 s[1] == ':';
-            if (!isDriveRooted && !s.StartsWith("/"))
-                return false;
-
             string full;
-            try
+            if (!isDriveRooted && !s.StartsWith("/"))
             {
-                full = System.IO.Path.GetFullPath(s);
+                if (!pathTyped) return false;
+                var projectRoot = BuiltinFunctions.GetProjectRoot();
+                if (projectRoot == null)
+                {
+                    reason = "project root unavailable";
+                    return true;
+                }
+                try
+                {
+                    full = System.IO.Path.GetFullPath(System.IO.Path.Combine(projectRoot, s));
+                }
+                catch
+                {
+                    reason = $"unresolvable path '{TrimForMessage(s)}'";
+                    return true;
+                }
             }
-            catch
+            else
             {
-                reason = $"unresolvable path '{TrimForMessage(s)}'";
-                return true;
+                try
+                {
+                    full = System.IO.Path.GetFullPath(s);
+                }
+                catch
+                {
+                    reason = $"unresolvable path '{TrimForMessage(s)}'";
+                    return true;
+                }
             }
             foreach (var root in BuiltinFunctions.GetAllowedPathRoots())
             {
@@ -868,7 +915,7 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>类型级/命名空间级拒绝的统一变通指引:文件读走沙箱白名单,
         /// host 级动作改用 agent 自己的工具或请用户手工执行。</summary>
-        private const string GuidanceTail =
+        internal const string GuidanceTail =
             "For sandboxed file reads use System.IO.File.ReadAllText(path) (project directory only). " +
             "For actions outside Unity — spawning processes, opening files or URLs, system settings — " +
             "use your own host-side tools, or ask the user to perform them manually.";
@@ -910,6 +957,12 @@ namespace UnityUse.ScriptExecutor
         private const string ExternalSpawnHint =
             "This API launches or retargets external applications (editors, file openers). " +
             "Present paths in your reply or ask the user to open them manually.";
+
+        /// <summary>评审收口(2026-10-26):资产改名/复制的统一变通指引。</summary>
+        private const string AssetRenameHint =
+            "Renaming or copying assets can turn a whitelisted text asset into a compilable code " +
+            "asset, bypassing the asset-write content scan. Ask the user to perform the move/copy " +
+            "in the Editor (the action stays visible), or create the target asset via its proper API.";
 
         /// <summary>P1 收尾轮(2026-10-24):URL 下载/抓取族的统一变通指引。</summary>
         private const string NetworkFetchHint =

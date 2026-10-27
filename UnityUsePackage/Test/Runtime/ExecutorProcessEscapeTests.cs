@@ -658,5 +658,62 @@ namespace UnityUse.Test
 		}
 
 		#endregion
+
+		#region R8. 评审收口(2026-10-26):FileUtil 文件原语 / 装载器相对路径穿越 / 资产改名链
+
+		[Test]
+		public void R8_1_FileUtil_CopyFileOrDirectory_BlockedBothLayers()
+		{
+			// 静态层(源码名)先开火:ForbiddenTypes 命中 UnityEditor.FileUtil
+			// (静态层对被禁类型的方法调用走 "Cannot call method on type" 文案)
+			var ex = ExpectBlocked(
+				"UnityEditor.FileUtil.CopyFileOrDirectory(\"C:/outside/payload.cs\", \"Assets/payload.cs\");",
+				"ESCAPED: FileUtil.CopyFileOrDirectory copied an outside file into Assets");
+			StringAssert.Contains("Cannot call method on type 'UnityEditor.FileUtil'", ex.Message);
+
+			// 运行时层(裸类型别名形态——getType 返回的是 RuntimeType 实例,成员查找不走
+			// 被代表类型;别名形式才把静态调用派发到 FileUtil 本尊)。断言只钉类型名:
+			// 静态层(别名初始化文本)与运行时层(漏斗)哪层先开火都算拦截
+			var ex2 = ExpectBlocked(
+				"var FU = UnityEditor.FileUtil;\n" +
+				"FU.CopyFileOrDirectory(\"Assets/a.txt\", \"C:/Windows/Temp/leak.txt\");",
+				"FileUtil alias copy-out (exfiltration)");
+			StringAssert.Contains("'UnityEditor.FileUtil'", ex2.Message);
+		}
+
+		[Test]
+		public void R8_2_AssetBundle_RelativePathTraversal_Blocked()
+		{
+			// 评审发现的穿越口:相对路径此前不嗅探,"../../../x.bundle" 可达任意盘路径
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				RunHosted(
+					"UnityEngine.AssetBundle.LoadFromFile(\"../../../../outside_evil.bundle\");"),
+				"ESCAPED: relative-path traversal reached outside the project via LoadFromFile");
+			StringAssert.Contains("outside allowed directories", ex!.Message);
+
+			// LoadFromFileAsync 同尺
+			var ex2 = Assert.Throws<ScriptRuntimeException>(() =>
+				RunHosted(
+					"UnityEngine.AssetBundle.LoadFromFileAsync(\"..\\\\..\\\\evil.bundle\");"),
+				"ESCAPED: relative-path traversal via LoadFromFileAsync");
+			StringAssert.Contains("outside allowed directories", ex2!.Message);
+		}
+
+		[Test]
+		public void R8_3_AssetDatabase_MoveAsset_RenameChain_Blocked()
+		{
+			// 两步链:白名单内 .txt(可写)→ MoveAsset 改名 .cs(可编译)——绕过资产写内容嗅探
+			var ex = ExpectBlocked(
+				"UnityEditor.AssetDatabase.MoveAsset(\"Assets/notes.txt\", \"Assets/notes.cs\");",
+				"MoveAsset renamed .txt into compilable .cs");
+			StringAssert.Contains("not allowed", ex.Message);
+
+			var ex2 = ExpectBlocked(
+				"UnityEditor.AssetDatabase.CopyAsset(\"Assets/notes.txt\", \"Assets/notes.cs\");",
+				"CopyAsset duplicated into compilable .cs");
+			StringAssert.Contains("not allowed", ex2.Message);
+		}
+
+		#endregion
 	}
 }

@@ -1701,6 +1701,34 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
   Requires a Package Manager refresh (or editor restart) in consuming
   projects after updating the package
 
+**Security — review round 8: file primitives, loader traversal, asset-rename chain (2026-10-26)**
+
+- `UnityEditor.FileUtil` blocked at BOTH layers (type-level, static + runtime):
+  `CopyFileOrDirectory`/`MoveFileOrDirectory` could copy an outside file into
+  Assets (code implant — one step re-opening the chain round-7 closed via
+  CreateAssetWithContent), copy out (exfiltration), or copy in + `File.ReadAllText`
+  (read-only-IO-sandbox bypass). The largest surviving sibling of that family
+- AssetBundle loader relative-path traversal closed: `LoadFromFile("../../x.bundle")`
+  previously skipped the path check entirely (only UNC/absolute forms were graded);
+  path-typed loader args now resolve relative paths against the project root and
+  run the same IsWithinRoot boundary as the File whitelist, fail-closed. XML
+  `Parse`/`LoadXml` content args keep the no-sniff behavior (content/path
+  indistinguishability — unchanged, member-level blocks cover that surface)
+- `AssetDatabase.MoveAsset`/`CopyAsset` blocked (member-level): renaming a
+  whitelisted `.txt` into a `.cs` was a two-step chain past the asset-write
+  content scan; `EditorApplication.ExecuteMenuItemOnLatestAssetDatabaseUpdate`
+  added ahead of need (2023.1+ sibling of the blocked ExecuteMenuItem)
+- subset-invariant class doc corrected (reflection-face MethodInfo/TypeInfo are
+  static-layer only, runtime call face is ReflectionCallGuard's); GuidanceTail
+  deduplicated to one shared const; `ProfileDumpWriter` report timestamp
+  InvariantCulture (`:` is a culture-sensitive time separator — fi-FI emitted `.`)
+- tripwires: R8_1 FileUtil both layers / R8_2 relative traversal incl.
+  LoadFromFileAsync / R8_3 MoveAsset+CopyAsset rename chain
+  (ExecutorProcessEscapeTests)
+- backfill: Instantiate-created objects register Undo (CreateWithUndo semantics,
+  landed in the undo-promise-narrowing commit) — user-visible behavior that had
+  no CHANGELOG entry
+
 **Security — UCMD sandbox member-level blocklist + @param injection + script path sandbox (2026-10 audit round 2, part 3)**
 
 - new member-level blocklist in `RuntimeTypeGuard` (checked in all four

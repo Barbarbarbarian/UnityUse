@@ -75,7 +75,9 @@ namespace UnityUse.Editor.Utils
             sb.AppendLine("════════════════════════════════════════════════");
             sb.AppendLine(" NovaUnityUse Profile Analyze Report");
             sb.AppendLine("════════════════════════════════════════════════");
-            sb.AppendLine($"Generated  : {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+            // InvariantCulture:"HH:mm:ss" 的 ":" 是文化敏感时间分隔符(fi-FI 输出 "."),
+            // 报告要可被 grep/对拍——与 i18n 批次的 locale-independence 约定一致
+            sb.AppendLine($"Generated  : {DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}");
 
             if (result.capture != null)
             {
