@@ -123,6 +123,35 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **pairing-token authentication for remote Players (TCP), and the remote surface fails
+  closed in Release builds (BREAKING for newly placed components)**. Design (agreed
+  2026-10-27): no extra enable switch — placing UnityUseRuntimeServer is the intent;
+  the token carries the fail-closed responsibility. The component stores only
+  pairingHash = sha256(token) (a custom Inspector hashes plaintext on Set and offers a
+  32-byte generator; plaintext never lands in serialized data). A protected server
+  answers unauthenticated commands with AUTH_REQUIRED plus a per-connection one-time
+  nonce; clients answer an auth command with proof = sha256(pairingHashHex + nonceHex)
+  (challenge-response: plaintext never goes on the wire; 3 failed proofs disconnect).
+  Hard rule: a Release build (!UNITY_EDITOR && !DEVELOPMENT_BUILD) with an empty token
+  refuses to start TCP at all — shipped binaries must not carry an unauthenticated
+  command surface; local named pipe still runs. Development builds may run tokenless
+  (with an UNAUTHENTICATED warning). Local pipes are always exempt (OS same-user
+  isolation). Clients: pair <host>:<port> --token <t> (CLI), token param (MCP); the
+  plaintext token lives only in .unityuse/connection; auto-connect reads it from there.
+  Tokenless servers keep the wire protocol byte-identical — old clients and old
+  connection files are unaffected; pairing a protected Player without a token yields an
+  explicit AUTH_REQUIRED error with the re-pair command. Also breaking:
+  UnityUseRuntimeServer's _tcpPort now defaults to 0 (TCP off) for NEWLY placed
+  components — explicit opt-in for any network listener (aligned with the LAN-discovery
+  philosophy) and it stops packaged Players from triggering the Windows firewall prompt
+  on launch; existing components keep their serialized port. Docs: RuntimePlayer.md
+  setup rewritten, ARCHITECTURE.md auth section, CLI pair --token help. Tests:
+  TcpTransportServerAuthTests (challenge-response round-trip, three-strikes disconnect,
+  tokenless protocol unchanged, formula locked to cross-implementation vectors).
+  Writing these tests exposed a latent bug in the remote TCP read loop that had never
+  been integration-tested: NetworkStream.ReadAsync with a real CancellationToken never
+  surfaced arriving data under Unity Mono (first read hung forever) — the loop now
+  reads without the token (cancellation via stream disposal in Stop, as before)
 - tools now announce the full path when they auto-create the `.unityuse` config dir:
   the dir follows the process CWD, so a drifted agent shell silently stranded the
   connection config somewhere it would never be read again. When SaveConnection

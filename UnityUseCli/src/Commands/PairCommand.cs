@@ -26,6 +26,9 @@ Parameters:
 - include-lan: include LAN Players in the auto-scan (boolean, =true/=false/=1/=0).
   Both ends must opt in: the Player needs UnityUseRuntimeServer's Enable Lan Discovery
   checked (off by default). Without the flag the auto-scan is local-pipes-only.
+- token: pairing token for a token-protected remote Player (the token set on its
+  UnityUseRuntimeServer component). Stored in .unityuse/connection; only a one-time
+  proof ever goes on the wire (challenge-response, plaintext never transmitted).
 
 The .unityuse config dir follows the process CWD: when pair CREATES it, a note with
 the full directory path is printed (stderr in --json mode) - verify that path is your
@@ -44,7 +47,8 @@ Examples:
     {
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "--include-lan"
+            "--include-lan",
+            "--token"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -56,7 +60,8 @@ Examples:
 
         var pipeName = positionals.Count > 0 ? positionals[0] : null;
         var includeLan = GetBoolFlag(flags, "--include-lan");
-        ExecuteAsync(pipeName, includeLan).Wait();
+        var token = GetFlag(flags, "--token");
+        ExecuteAsync(pipeName, includeLan, token).Wait();
     }
 
     /// <summary>
@@ -120,7 +125,7 @@ Examples:
         }
     }
 
-    private static async Task ExecuteAsync(string? pipeName, bool includeLan)
+    private static async Task ExecuteAsync(string? pipeName, bool includeLan, string? token)
     {
         using var connection = new ConnectionManager();
 
@@ -164,10 +169,13 @@ Examples:
             // Remote TCP instance: use ConnectTcpAsync
             if (pipe.IsRemote)
             {
-                var tcpResult = await connection.ConnectTcpAsync(pipe.Host!, pipe.Port!.Value, includeAddons: true);
+                var tcpResult = await connection.ConnectTcpAsync(pipe.Host!, pipe.Port!.Value, includeAddons: true, token: token);
                 if (tcpResult.Success)
                 {
-                    ReportConfigDirCreated(ConfigManager.SaveConnection($"{pipe.Host}:{pipe.Port}"));
+                    ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
+                    {
+                        Name = $"{pipe.Host}:{pipe.Port}", Host = pipe.Host, Port = pipe.Port, Token = token
+                    }));
                     PrintConnectionInfo(tcpResult);
                     return;
                 }
@@ -182,10 +190,13 @@ Examples:
             var parts = pipeName.Split(':');
             if (parts.Length == 2 && int.TryParse(parts[1], out var port))
             {
-                var tcpResult = await connection.ConnectTcpAsync(parts[0], port, includeAddons: true);
+                var tcpResult = await connection.ConnectTcpAsync(parts[0], port, includeAddons: true, token: token);
                 if (tcpResult.Success)
                 {
-                    ReportConfigDirCreated(ConfigManager.SaveConnection(pipeName));
+                    ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
+                    {
+                        Name = pipeName, Token = token
+                    }));
                     PrintConnectionInfo(tcpResult);
                     return;
                 }
@@ -202,7 +213,10 @@ Examples:
         if (result.Success)
         {
             // Save configuration
-            ReportConfigDirCreated(ConfigManager.SaveConnection(pipeName));
+            ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
+            {
+                Name = pipeName, Token = token
+            }));
             PrintConnectionInfo(result);
         }
         else

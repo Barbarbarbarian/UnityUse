@@ -51,7 +51,8 @@ public class ConnectionTools : StatelessToolBase
     [McpServerTool(Title = "Pair Unity Editor", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
      Description("Pair with a Unity Editor. On success returns the project name, Unity version, render pipeline, current scene, play state, and package import form (junction info). No need to call again after pairing — other tools connect automatically. When this call CREATES the .unityuse config dir, the response carries connection_dir_note with the full path — verify it is your intended working root (the dir follows the process CWD) and add .unityuse/ to .gitignore.")]
     public async Task<string> Pair([Description("Named pipe name (e.g. 'unity_use_myproject'); for a remote Player pass 'host:port'. When omitted, auto-scans (local pipes only by default): auto-pairs only when exactly one usable connection is found; with multiple instances it errors and lists them")] string? pipe_name = null,
-        [Description("Auto-scan also covers LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false). When the target is known, passing host:port directly is simpler")] bool include_lan = false)
+        [Description("Auto-scan also covers LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false). When the target is known, passing host:port directly is simpler")] bool include_lan = false,
+        [Description("Pairing token for a token-protected remote Player (set on its UnityUseRuntimeServer component). Stored in .unityuse/connection; only a one-time proof ever goes on the wire")] string? token = null)
     {
         Logger.Debug($"Pair called, pipe_name={pipe_name}, include_lan={include_lan}");
 
@@ -122,14 +123,14 @@ public class ConnectionTools : StatelessToolBase
         // 远程 Player 的两种形态:beacon 自动发现的 TCP 端点 / 显式 pair("host:port")
         if (remoteHost != null)
         {
-            return await PairTcpAsync(connection, remoteHost, remotePort);
+            return await PairTcpAsync(connection, remoteHost, remotePort, token);
         }
         if (pipe_name != null && pipe_name.Contains(':'))
         {
             var parts = pipe_name.Split(':');
             if (parts.Length == 2 && int.TryParse(parts[1], out var explicitPort))
             {
-                return await PairTcpAsync(connection, parts[0], explicitPort);
+                return await PairTcpAsync(connection, parts[0], explicitPort, token);
             }
         }
 
@@ -183,10 +184,10 @@ public class ConnectionTools : StatelessToolBase
     /// 配对远程 Player(TCP):连接验证 → 保存 host:port 配置 → 构造响应。
     /// 与 CLI PairCommand 的远程分支同款语义。
     /// </summary>
-    private async Task<string> PairTcpAsync(ConnectionManager connection, string host, int port)
+    private async Task<string> PairTcpAsync(ConnectionManager connection, string host, int port, string? token)
     {
         Logger.Debug($"Pairing with remote player {host}:{port} (TCP)");
-        var tcpResult = await connection.ConnectTcpAsync(host, port, includeAddons: true);
+        var tcpResult = await connection.ConnectTcpAsync(host, port, includeAddons: true, token: token);
         if (!tcpResult.Success)
         {
             return JsonSerializer.Serialize(new PairResponse
@@ -196,7 +197,10 @@ public class ConnectionTools : StatelessToolBase
             }, JsonOptions);
         }
 
-        var connectionDirNote = ConfigManager.SaveConnection($"{host}:{port}");
+        var connectionDirNote = ConfigManager.SaveConnection(new ConnectionConfig
+        {
+            Name = $"{host}:{port}", Host = host, Port = port, Token = token
+        });
 
         return JsonSerializer.Serialize(new PairResponse
         {

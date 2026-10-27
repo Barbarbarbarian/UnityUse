@@ -39,7 +39,7 @@ public abstract class UnityCommandBase : Command
         if (config != null && config.IsTcp)
         {
             var conn = new ConnectionManager();
-            var result = await conn.ConnectTcpAsync(config.Host!, config.Port!.Value);
+            var result = await conn.ConnectTcpAsync(config.Host!, config.Port!.Value, token: config.Token);
             if (result.Success) return conn;
 
             WriteError($"TCP connection failed: {result.Error}", "connection");
@@ -109,7 +109,7 @@ public abstract class UnityCommandBase : Command
             if (availablePipes.Count == 1 && availablePipes[0].IsRemote)
             {
                 var conn = new ConnectionManager();
-                var result = await conn.ConnectTcpAsync(availablePipes[0].Host!, availablePipes[0].Port!.Value);
+                var result = await conn.ConnectTcpAsync(availablePipes[0].Host!, availablePipes[0].Port!.Value); // token 无法自动获得：受保护 Player 会返回明确指路（pair --token）
                 if (result.Success)
                 {
                     ReportConfigDirCreated(ConfigManager.SaveConnection($"{availablePipes[0].Host}:{availablePipes[0].Port}"));

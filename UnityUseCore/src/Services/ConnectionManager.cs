@@ -16,7 +16,7 @@ public interface IConnectionManager
 
     IReadOnlyList<PipeInfo> ScanPipes(string? query = null, bool includeLan = false);
     Task<ConnectResult> ConnectAsync(string pipeName, bool includeAddons = false);
-    Task<ConnectResult> ConnectTcpAsync(string host, int port, bool includeAddons = false);
+    Task<ConnectResult> ConnectTcpAsync(string host, int port, bool includeAddons = false, string? token = null);
     Task DisconnectAsync();
     Task<string?> SendCommandAsync(string command, object? parameters = null, int timeoutMs = 5000);
 }
@@ -220,9 +220,10 @@ public class ConnectionManager : IConnectionManager, IDisposable
     }
 
     /// <summary>
-    /// 通过 TCP 连接到远程 Unity Player
+    /// 通过 TCP 连接到远程 Unity Player。服务端配了配对令牌时自动完成挑战-响应
+    /// （token 为空且服务端索要鉴权 → 返回带指引的失败，不静默）。
     /// </summary>
-    public async Task<ConnectResult> ConnectTcpAsync(string host, int port, bool includeAddons = false)
+    public async Task<ConnectResult> ConnectTcpAsync(string host, int port, bool includeAddons = false, string? token = null)
     {
         lock (_lock)
         {
@@ -239,8 +240,13 @@ public class ConnectionManager : IConnectionManager, IDisposable
             await _tcpClient.ConnectAsync(host, port, cts.Token);
             _tcpStream = _tcpClient.GetStream();
 
-            // ping 验证
-            var pingResult = await SendPingTcpAsync(includeAddons);
+            // ping 验证（含配对鉴权：受保护 Player 对 ping 回 AUTH_REQUIRED+nonce）
+            var (pingResult, authError) = await SendPingTcpWithAuthAsync(includeAddons, token);
+            if (authError != null)
+            {
+                CleanupConnection();
+                return new ConnectResult { Success = false, Error = authError };
+            }
             if (pingResult == null || !pingResult.Success)
             {
                 CleanupConnection();
@@ -399,6 +405,113 @@ public class ConnectionManager : IConnectionManager, IDisposable
     {
         if (_tcpStream == null || !_tcpStream.CanRead) return null;
         return await DoPing(_tcpStream, includeAddons);
+    }
+
+    /// <summary>
+    /// 带配对鉴权的 TCP ping（2026-10-27）。返回 (ping, authError)：
+    /// authError 非空 = 鉴权不可完成（无 token / proof 被拒），ping 为 null。
+    /// </summary>
+    private async Task<(PingResponse? ping, string? authError)> SendPingTcpWithAuthAsync(bool includeAddons, string? token)
+    {
+        var stream = _tcpStream;
+        if (stream == null || !stream.CanRead) return (null, null);
+
+        var request = BuildPingJson(includeAddons);
+        var response = await PipeProtocol.SendAndWaitAsync(stream, request, new CancellationTokenSource(3000).Token);
+
+        var nonce = ExtractAuthNonce(response);
+        if (nonce != null)
+        {
+            if (string.IsNullOrEmpty(token))
+            {
+                return (null,
+                    "This Player requires a pairing token (AUTH_REQUIRED). Pair with: " +
+                    $"pair {host_display()} --token <token>  (token was set on the Player's UnityUseRuntimeServer component)");
+            }
+
+            var proof = PairingAuth.ComputeProof(PairingAuth.HashToken(token!), nonce);
+            var authRequest = JsonSerializer.Serialize(new CommandRequest
+            {
+                Id = Guid.NewGuid().ToString(),
+                Command = "auth",
+                ParametersJson = JsonSerializer.Serialize(new { proof }, JsonOptions)
+            }, JsonOptions);
+            var authResponse = await PipeProtocol.SendAndWaitAsync(stream, authRequest, new CancellationTokenSource(3000).Token);
+            if (authResponse == null || !authResponse.Contains("\"success\":true", StringComparison.Ordinal))
+            {
+                return (null,
+                    "Pairing rejected (AUTH_FAILED): wrong token for this Player. " +
+                    "Re-pair with the token set on the Player's UnityUseRuntimeServer component.");
+            }
+
+            // 鉴权通过：重新 ping（新 id，旧 id 的响应已被 auth 流程消费）
+            response = await PipeProtocol.SendAndWaitAsync(stream, BuildPingJson(includeAddons), new CancellationTokenSource(3000).Token);
+        }
+
+        return (ParsePingResponse(response), null);
+
+        string host_display() => _tcpHost != null ? $"{_tcpHost}:{(_tcpClient?.Client.RemoteEndPoint as System.Net.IPEndPoint)?.Port ?? 0}" : "<host:port>";
+    }
+
+    /// <summary>受保护服务端的 AUTH_REQUIRED 响应（顶层 nonce）→ nonce；否则 null。</summary>
+    private static string? ExtractAuthNonce(string? response)
+    {
+        if (string.IsNullOrEmpty(response) || !response.Contains("AUTH_REQUIRED", StringComparison.Ordinal))
+            return null;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(response);
+            var root = doc.RootElement;
+            if (root.TryGetProperty("error", out var error) &&
+                error.TryGetProperty("code", out var code) &&
+                code.GetString() == "AUTH_REQUIRED" &&
+                root.TryGetProperty("nonce", out var nonce))
+            {
+                return nonce.GetString();
+            }
+        }
+        catch { /* 帧畸形按非鉴权响应处理 */ }
+        return null;
+    }
+
+    private static string BuildPingJson(bool includeAddons) =>
+        JsonSerializer.Serialize(new CommandRequest
+        {
+            Id = Guid.NewGuid().ToString(),
+            Command = "ping",
+            ParametersJson = includeAddons ? JsonSerializer.Serialize(new { include_addons = true }, JsonOptions) : null
+        }, JsonOptions);
+
+    private static PingResponse? ParsePingResponse(string? response)
+    {
+        if (response == null) return null;
+        try
+        {
+            var wrapper = JsonSerializer.Deserialize<UnityCommandResponse<PingResult>>(response, JsonOptions);
+            if (wrapper == null || !wrapper.Success || wrapper.Result == null) return null;
+            return new PingResponse
+            {
+                Success = true,
+                Status = wrapper.Result.Status,
+                Timestamp = wrapper.Result.Timestamp,
+                UnityVersion = wrapper.Result.UnityVersion,
+                RenderPipeline = wrapper.Result.RenderPipeline,
+                CurrentScene = wrapper.Result.CurrentScene,
+                IsPlaying = wrapper.Result.IsPlaying,
+                RunInBackground = wrapper.Result.RunInBackground,
+                EditorInteractionMode = wrapper.Result.EditorInteractionMode,
+                PackageIsLink = wrapper.Result.PackageIsLink,
+                PackagePath = wrapper.Result.PackagePath,
+                ProjectPath = wrapper.Result.ProjectPath,
+                IsEditor = wrapper.Result.IsEditor,
+                Addons = wrapper.Result.Addons
+            };
+        }
+        catch (Exception e)
+        {
+            Logger.Error(e.ToString());
+            return null;
+        }
     }
 
     private async Task<PingResponse?> DoPing(Stream stream, bool includeAddons = false)

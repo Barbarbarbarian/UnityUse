@@ -32,8 +32,20 @@ namespace UnityUse.Runtime
         /// <summary>自定义管道路径（留空则使用默认）</summary>
         [SerializeField] private string _pipeNameOverride = null!;
 
-        /// <summary>TCP 端口（0=禁用 TCP，>0=监听该端口供局域网远程连接）</summary>
-        [SerializeField] private int _tcpPort = 62211;
+        /// <summary>TCP 端口（0=禁用 TCP，>0=监听该端口供局域网远程连接）。
+        /// 默认 0（2026-10-27，BREAKING for 新放置的组件）：网络监听一律显式开启——
+        /// 默认开既是无鉴权暴露面，也会让打包的 Player 一启动就触发 Windows 防火墙
+        /// 弹窗。存量已放置组件的序列化值（62211）不受字段默认值变化影响。</summary>
+        [SerializeField] private int _tcpPort = 0;
+
+        /// <summary>
+        /// 配对令牌哈希（sha256(token) 的十六进制小写；空 = 不鉴权）。
+        /// 明文 token 永不落序列化数据——用 Inspector 的 token 输入框设置（自动哈希）。
+        /// 规则（2026-10-27）：Release 构建（!UNITY_EDITOR &amp;&amp; !DEVELOPMENT_BUILD）下
+        /// 为空则拒绝启动 TCP（本地管道不受影响）；Development 构建可为空（本机调试
+        /// 便利，TCP 监听时打未鉴权警告）。握手协议见 PairingAuth / TcpTransportServer。
+        /// </summary>
+        [SerializeField] private string _pairingTokenHash = "";
 
         /// <summary>
         /// 是否响应局域网发现探测（UDP 19876，v2 probe-response；默认 false）。
@@ -104,7 +116,36 @@ namespace UnityUse.Runtime
             // 启动 TCP（远程直连）；发现响应（UdpBeacon）单独门控——默认关，两端显式开启
             if (_tcpPort > 0)
             {
-                _tcpServer = new TcpTransportServer(_tcpPort);
+#if !UNITY_EDITOR && !DEVELOPMENT_BUILD
+                if (string.IsNullOrEmpty(_pairingTokenHash))
+                {
+                    // fail-closed（2026-10-27）：Release 构建可能发布给终端用户——无鉴权
+                    // 命令面不允许出现在发布二进制里。本地管道不受影响；Development 构建
+                    // 留空可跑（打警告）。要测 RC：在 Inspector 设置配对令牌后重新构建。
+                    Debug.LogWarning(
+                        "[UnityUseRuntime] TCP server NOT started: Release build with no pairing token " +
+                        "(a shipped binary must not carry an unauthenticated command surface). " +
+                        "Local named pipe still runs. To test release candidates over TCP, set a pairing " +
+                        "token on the component and rebuild.");
+                }
+                else
+                {
+                    StartTcp();
+                }
+#else
+                if (string.IsNullOrEmpty(_pairingTokenHash))
+                {
+                    Debug.LogWarning(
+                        "[UnityUseRuntime] TCP listener UNAUTHENTICATED (no pairing token; development " +
+                        "build). Fine on your own machine — set a token before any build leaves it.");
+                }
+                StartTcp();
+#endif
+            }
+
+            void StartTcp()
+            {
+                _tcpServer = new TcpTransportServer(_tcpPort, _pairingTokenHash);
                 _tcpServer.OnMessageReceived += msg => OnMessageReceived(msg, fromPipe: false);
                 _tcpServer.Start();
 
@@ -112,11 +153,13 @@ namespace UnityUse.Runtime
                 {
                     _beacon = new UdpBeacon(_pipeName, _tcpPort, Application.productName);
                     _beacon.Start();
-                    Debug.Log($"[UnityUseRuntime] TCP server started on port {_tcpPort}, LAN discovery responding (UDP {UdpBeacon.BeaconPort})");
+                    Debug.Log($"[UnityUseRuntime] TCP server started on port {_tcpPort} (authenticated), LAN discovery responding (UDP {UdpBeacon.BeaconPort})");
                 }
                 else
                 {
-                    Debug.Log($"[UnityUseRuntime] TCP server started on port {_tcpPort}, LAN discovery OFF (direct host:port connections still work)");
+                    Debug.Log($"[UnityUseRuntime] TCP server started on port {_tcpPort}" +
+                              (string.IsNullOrEmpty(_pairingTokenHash) ? " (UNAUTHENTICATED — development build)" : " (authenticated)") +
+                              ", LAN discovery OFF (direct host:port connections still work)");
                 }
             }
         }

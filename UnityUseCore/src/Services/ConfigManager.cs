@@ -16,6 +16,10 @@ public class ConnectionConfig
 
     public bool IsTcp => !string.IsNullOrEmpty(Host) && Port.HasValue;
 
+    /// <summary>配对令牌明文（2026-10-27）：仅 TCP 连接受保护 Player 时使用；
+    /// 明文只存在本文件（.unityuse/ 已提示加入 .gitignore），线缆上只有一次性 proof。</summary>
+    public string? Token { get; set; }
+
     /// <summary>
     /// 从原始字符串创建配置（兼容旧格式：纯管道名 或 host:port）
     /// </summary>

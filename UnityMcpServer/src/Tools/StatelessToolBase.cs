@@ -80,7 +80,7 @@ public abstract class StatelessToolBase
 
                 if (tcpConfig != null)
                 {
-                    result = await connection.ConnectTcpAsync(tcpConfig.Host!, tcpConfig.Port!.Value);
+                    result = await connection.ConnectTcpAsync(tcpConfig.Host!, tcpConfig.Port!.Value, token: tcpConfig.Token);
                 }
                 else
                 {

@@ -149,6 +149,10 @@ UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通
 - 跨平台、可移植性好
 - 不占用网络端口
 
+## 配对鉴权（远程 TCP，2026-10-27）
+
+远程命令面在 TCP 上可选配对令牌：组件存 `pairingHash = sha256(token)`（明文永不落序列化数据），受保护服务端对未鉴权连接的首个命令回 `AUTH_REQUIRED` + 每连接一次性 nonce；客户端以 `proof = sha256(pairingHashHex + nonceHex)` 应答 `auth` 命令，3 次失败断连。明文 token 只存在客户端 `.unityuse/connection`（`pair --token`），线缆上只有一次性 proof。规则：Release 构建（`!UNITY_EDITOR && !DEVELOPMENT_BUILD`）空 token 拒启 TCP；Development 可空（打警告）。本地管道豁免（OS 同用户鉴权）。威胁模型：防"只有网络可达、没有二进制"的局域网攻击者；拥有二进制者可提取哈希或 patch 校验——defense-in-depth，非隔离边界（与 SafetyChecker 同口径）。未配 token 的服务端协议与历史版本逐字节一致（旧客户端/旧 connection 文件不受影响）。
+
 ## TCP + UDP 发现（局域网 Runtime）
 
 Runtime Player 可启用 TCP 服务器（默认端口 62211），并绑定 UDP 19876 作为发现端点（发现协议 v2，2026-10-19）。CLI/MCP 的 `scan` 命令从**随机端口**向 `255.255.255.255:19876` 广播探测包（魔数 `NOVAUNITY_PROBE_V2`），Player 收到后把信标 JSON 单播回复到探测来源端口，自动发现局域网内的 Runtime 实例。

@@ -29,6 +29,15 @@ namespace UnityUse.Runtime.Communication
         public event Action<string>? OnMessageReceived;
 
         private readonly int _port;
+        /// <summary>配对鉴权（2026-10-27）：pairingHash = sha256(token) 的十六进制串。
+        /// null/空 = 不鉴权（协议与历史版本逐字节一致）。仅 TCP 生效——本地管道
+        /// 豁免（OS 已做同用户鉴权）。见 PairingAuth 的威胁模型说明。</summary>
+        private readonly string? _pairingHash;
+        // 每连接鉴权状态（单连接服务器：accept 新连接时重置）
+        private string _authNonce = "";
+        private bool _authenticated;
+        private int _authFailures;
+        private const int MaxAuthFailures = 3;
         private TcpListener? _listener;
         private TcpClient? _tcpClient;
         private NetworkStream? _stream;
@@ -37,9 +46,10 @@ namespace UnityUse.Runtime.Communication
         private CancellationTokenSource? _cts;
         private Task? _listenTask;
 
-        public TcpTransportServer(int port)
+        public TcpTransportServer(int port, string? pairingHashHex = null)
         {
             _port = port;
+            _pairingHash = string.IsNullOrEmpty(pairingHashHex) ? null : pairingHashHex;
         }
 
         public void Start()
@@ -152,7 +162,11 @@ namespace UnityUse.Runtime.Communication
                         _stream = client.GetStream();
                     }
 
-                    Debug.Log($"{LogPrefix} Client connected: {client.Client.RemoteEndPoint}");
+                    Debug.Log($"{LogPrefix} Client connected: {client.Client.RemoteEndPoint}" +
+                              (_pairingHash != null ? " (auth required)" : ""));
+                    _authNonce = PairingAuth.GenerateNonce();
+                    _authenticated = false;
+                    _authFailures = 0;
                     RuntimeThreadDispatcher.Dispatch(() => OnConnected?.Invoke());
 
                     await ReadMessagesAsync(ct);
@@ -187,7 +201,10 @@ namespace UnityUse.Runtime.Communication
                     var totalRead = 0;
                     while (totalRead < 4)
                     {
-                        var bytesRead = await stream.ReadAsync(lengthBuffer, totalRead, 4 - totalRead, ct);
+                        // 不把 ct 传给 ReadAsync：Unity Mono 下带真实 CancellationToken 的
+                        // NetworkStream.ReadAsync 会收不到已到达的数据（2026-10-27 无头鉴权
+                        // 测试实测卡死首读）。取消语义由 Stop() 释放流触发的 IO 异常兜底。
+                        var bytesRead = await stream.ReadAsync(lengthBuffer, totalRead, 4 - totalRead);
                         if (bytesRead == 0) { HandleDisconnection(); return; }
                         totalRead += bytesRead;
                     }
@@ -207,12 +224,16 @@ namespace UnityUse.Runtime.Communication
                     totalRead = 0;
                     while (totalRead < messageLength)
                     {
-                        var bytesRead = await stream.ReadAsync(messageBuffer, totalRead, messageLength - totalRead, ct);
+                        var bytesRead = await stream.ReadAsync(messageBuffer, totalRead, messageLength - totalRead);
                         if (bytesRead == 0) { HandleDisconnection(); return; }
                         totalRead += bytesRead;
                     }
 
                     var message = Encoding.UTF8.GetString(messageBuffer, 0, messageLength);
+                    if (_pairingHash != null && !HandleAuthGate(message))
+                        continue; // 帧已被鉴权门消费（AUTH_REQUIRED 回执/auth 校验/三击断连）——
+                                  // continue 而非 return：断连场景门内已释放流，下一轮判空自然退出；
+                                  // return 会放弃读取本连接的后续帧（auth 帧将永远无人应答）
                     RuntimeThreadDispatcher.Dispatch(() => OnMessageReceived?.Invoke(message));
                 }
                 catch (OperationCanceledException) { break; }
@@ -224,6 +245,76 @@ namespace UnityUse.Runtime.Communication
                 }
             }
         }
+
+        /// <summary>
+        /// 鉴权门（2026-10-27）：服务端配置了 pairingHash 时，未通过鉴权的连接只接受
+        /// auth 命令；其余命令一律回 AUTH_REQUIRED（携带本连接的一次性 nonce），协议
+        /// 对旧客户端保持可解释（明确的错误而非挂起）。proof 校验失败累计 3 次断连。
+        /// 返回 true = 帧应继续进入正常命令分发；false = 已被门内消费或连接已断。
+        /// </summary>
+        private bool HandleAuthGate(string message)
+        {
+            if (_authenticated) return true; // 已鉴权：全部放行（含迟到的重复 auth，交命令层报未知命令）
+            try
+            {
+                var frame = Newtonsoft.Json.Linq.JObject.Parse(message);
+                var id = frame["id"]?.ToString() ?? "";
+                var command = frame["command"]?.ToString() ?? "";
+
+                if (command == "auth")
+                {
+                    var proof = "";
+                    try
+                    {
+                        var pj = frame["parameters_json"]?.ToString();
+                        if (!string.IsNullOrEmpty(pj))
+                            proof = Newtonsoft.Json.Linq.JObject.Parse(pj)["proof"]?.ToString() ?? "";
+                    }
+                    catch { /* 参数畸形按空 proof 处理 */ }
+
+                    var expected = PairingAuth.ComputeProof(_pairingHash!, _authNonce);
+                    if (proof.Length == expected.Length && PairingAuth.FixedTimeEquals(proof, expected))
+                    {
+                        _authenticated = true;
+                        Debug.Log($"{LogPrefix} Client authenticated");
+                        SendMessage("{\"id\":\"" + Escape(id) + "\",\"success\":true,\"result\":{\"authenticated\":true}}");
+                        return false; // auth 帧到此为止，不进命令分发
+                    }
+
+                    _authFailures++;
+                    Debug.LogWarning($"{LogPrefix} Auth failed ({_authFailures}/{MaxAuthFailures})");
+                    if (_authFailures >= MaxAuthFailures)
+                    {
+                        SendMessage("{\"id\":\"" + Escape(id) +
+                                    "\",\"success\":false,\"error\":{\"code\":\"AUTH_FAILED\"," +
+                                    "\"message\":\"Too many failed auth attempts - disconnecting.\"}}");
+                        HandleDisconnection();
+                        return false;
+                    }
+                    SendMessage("{\"id\":\"" + Escape(id) +
+                                "\",\"success\":false,\"error\":{\"code\":\"AUTH_FAILED\"," +
+                                "\"message\":\"Invalid pairing proof. Compute proof = sha256(pairingHashHex + nonce); " +
+                                "pairingHashHex = sha256(token).\"}}");
+                    return false;
+                }
+
+                // 未鉴权的普通命令：回 AUTH_REQUIRED + 本连接 nonce（客户端据此补 auth）
+                SendMessage("{\"id\":\"" + Escape(id) +
+                            "\",\"success\":false,\"error\":{\"code\":\"AUTH_REQUIRED\"," +
+                            "\"message\":\"This Player requires a pairing token. Send command 'auth' with " +
+                            "parameters_json {\\\"proof\\\":\\\"<sha256(pairingHashHex+nonce)>\\\"} (pairingHashHex = sha256(token), hex lowercase).\"}," +
+                            "\"nonce\":\"" + _authNonce + "\"}");
+                return false;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"{LogPrefix} Auth gate parse error: {ex.Message}");
+                return _authenticated; // 帧畸形且未鉴权：丢弃；已鉴权：放行（后续层报协议错）
+            }
+        }
+
+        private static string Escape(string s) =>
+            s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
         private async Task DrainAsync(NetworkStream stream, int remaining, CancellationToken ct)
         {

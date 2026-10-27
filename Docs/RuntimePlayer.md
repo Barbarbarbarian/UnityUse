@@ -7,10 +7,11 @@
 
 ## 启用步骤
 
-1. 场景中任意 GameObject 挂 `UnityUseRuntimeServer` 组件（要被局域网自动发现，需在 Inspector 勾选 **Enable Lan Discovery**——默认关，2026-10-21 起两端显式开启；不勾选不影响直连）
-2. 构建并运行 Player
-3. `UnityUse scan --include-lan` 发现运行时实例（本地 NamedPipe 恒可见；局域网 Player 需上述开关 + 本 flag，经 UDP probe-response）
-4. `UnityUse pair` 连接（自动识别 NamedPipe vs TCP；TCP 亦可直接 `pair <host>:62211`——知道目标时无需发现）
+1. 场景中任意 GameObject 挂 `UnityUseRuntimeServer` 组件，并在 Inspector 设置 **TCP Port**（2026-10-27 起默认 0=关闭——网络监听一律显式开启，也避免打包 Player 一启动就触发防火墙弹窗；存量组件的已序列化端口不受影响）
+2. 远程访问建议设置**配对令牌**（Inspector 的 Pairing Token 输入框：明文即时哈希落盘，组件只存 sha256；Generate 按钮产 32 字节随机值）。规则：**Release 构建为空则拒绝启动 TCP**（发布二进制不得携带无鉴权命令面；本地管道不受影响）；Development 构建可为空（TCP 监听时打未鉴权警告）。本地管道豁免鉴权（OS 已做同用户隔离）
+3. 构建并运行 Player
+4. `UnityUse scan --include-lan` 发现运行时实例（本地 NamedPipe 恒可见；局域网 Player 需勾选 **Enable Lan Discovery** + 本 flag，经 UDP probe-response——两端显式开启）
+5. `UnityUse pair` 连接：`pair <host>:<port> --token <令牌>`（令牌存入 .unityuse/connection；线缆上只有一次性 proof，明文不上线）
 
 ## Runtime 模式可用命令
 

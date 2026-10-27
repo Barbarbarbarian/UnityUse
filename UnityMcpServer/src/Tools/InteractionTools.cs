@@ -72,7 +72,7 @@ public class InteractionTools : StatelessToolBase
                 using var pollConn = new ConnectionManager();
                 ConnectResult connectResult;
                 if (config.IsTcp)
-                    connectResult = await pollConn.ConnectTcpAsync(config.Host!, config.Port!.Value);
+                    connectResult = await pollConn.ConnectTcpAsync(config.Host!, config.Port!.Value, token: config.Token);
                 else
                     connectResult = await pollConn.ConnectAsync(config.Name);
 
@@ -203,7 +203,7 @@ public class InteractionTools : StatelessToolBase
                 using var pollConn = new ConnectionManager();
                 ConnectResult connectResult;
                 if (config.IsTcp)
-                    connectResult = await pollConn.ConnectTcpAsync(config.Host!, config.Port!.Value);
+                    connectResult = await pollConn.ConnectTcpAsync(config.Host!, config.Port!.Value, token: config.Token);
                 else
                     connectResult = await pollConn.ConnectAsync(config.Name);
                 if (!connectResult.Success) continue;

@@ -32,8 +32,9 @@ namespace UnityUse.Test.Editor
 
                 Assert.IsFalse(discovery,
                     "LAN discovery must default to OFF — both ends opt in (client: scan/pair --include-lan)");
-                Assert.AreEqual(62211, tcpPort,
-                    "TCP default port is unchanged; existing placed components keep their serialized value");
+                Assert.AreEqual(0, tcpPort,
+                    "TCP must default to OFF (2026-10-27): network listeners are explicit opt-in; " +
+                    "existing placed components keep their serialized port (62211)");
             }
             finally
             {
