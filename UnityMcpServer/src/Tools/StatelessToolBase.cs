@@ -173,12 +173,14 @@ public abstract class StatelessToolBase
         var pipe = pipes[0];
         if (pipe.IsRemote)
         {
-            ConfigManager.SaveConnection($"{pipe.Host}:{pipe.Port}");
+            var remoteDirNote = ConfigManager.SaveConnection($"{pipe.Host}:{pipe.Port}");
+            if (remoteDirNote != null) Logger.Info(remoteDirNote);
             Logger.Debug($"[StatelessToolBase] Auto-paired to remote: {pipe.Host}:{pipe.Port}");
             return (null, pipe.Host, pipe.Port, true, null);
         }
 
-        ConfigManager.SaveConnection(pipe.Name);
+        var localDirNote = ConfigManager.SaveConnection(pipe.Name);
+        if (localDirNote != null) Logger.Info(localDirNote);
         Logger.Debug($"[StatelessToolBase] Auto-paired to: {pipe.Name}");
         return (pipe.Name, null, null, false, null);
     }

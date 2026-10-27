@@ -90,28 +90,40 @@ public static class ConfigManager
     }
 
     /// <summary>
-    /// 保存连接配置（JSON 格式）
+    /// 保存连接配置（JSON 格式）。
+    /// 返回值：.unityuse 目录是本次新建时返回回显提示（含完整路径）——目录跟随进程
+    /// CWD，agent 的 shell 一旦 cd 漂移，配置会静默落在错误位置（后续命令再也读不到），
+    /// 调用方必须把提示透传给 agent 核对路径，并提示排除出版本管理；目录已存在返回
+    /// null（不重复唠叨）。
     /// </summary>
-    public static void SaveConnection(ConnectionConfig config)
+    public static string? SaveConnection(ConnectionConfig config)
     {
         var configPath = GetConfigPath();
         var configDir = Path.GetDirectoryName(configPath)!;
+        string? dirCreatedNote = null;
         if (!Directory.Exists(configDir))
+        {
             Directory.CreateDirectory(configDir);
+            dirCreatedNote =
+                $"[unityuse] connection dir created: {Path.GetFullPath(configDir)} " +
+                "(it follows the process CWD — verify this is your intended working root) " +
+                "| keep it out of version control: add '.unityuse/' to .gitignore";
+        }
 
         var json = JsonSerializer.Serialize(config, JsonOptions);
         // 原子写:MCP server 与 CLI 进程共享此文件,非原子写在并发下会留下半截 JSON
         var tempPath = configPath + ".tmp";
         File.WriteAllText(tempPath, json);
         File.Move(tempPath, configPath, overwrite: true);
+        return dirCreatedNote;
     }
 
     /// <summary>
-    /// 保存连接（从字符串推断格式，兼容旧调用方）
+    /// 保存连接（从字符串推断格式，兼容旧调用方）。返回值语义同 <see cref="SaveConnection(ConnectionConfig)"/>。
     /// </summary>
-    public static void SaveConnection(string name)
+    public static string? SaveConnection(string name)
     {
-        SaveConnection(ConnectionConfig.Parse(name));
+        return SaveConnection(ConnectionConfig.Parse(name));
     }
 
     public static void ClearConnection()

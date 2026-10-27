@@ -62,6 +62,10 @@ public class PairResponse
     public string? ProjectPath { get; set; }
     /// <summary>项目中可复用的 addon 摘要（排除测试脚本）。仅 Editor 连接且扫描成功时填充。</summary>
     public List<AddonBrief>? Addons { get; set; }
+    /// <summary>.unityuse 目录新建提示（2026-10-24）：本次 pair 创建了配置目录时非空——
+    /// 目录跟随进程 CWD，shell 漂移会让配置静默落在错误位置；携带完整路径供 agent
+    /// 核对，并提示把 .unityuse/ 排除出版本管理。null = 目录已存在。</summary>
+    public string? ConnectionDirNote { get; set; }
 }
 
 /// <summary>

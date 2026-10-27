@@ -112,7 +112,7 @@ public abstract class UnityCommandBase : Command
                 var result = await conn.ConnectTcpAsync(availablePipes[0].Host!, availablePipes[0].Port!.Value);
                 if (result.Success)
                 {
-                    ConfigManager.SaveConnection($"{availablePipes[0].Host}:{availablePipes[0].Port}");
+                    ReportConfigDirCreated(ConfigManager.SaveConnection($"{availablePipes[0].Host}:{availablePipes[0].Port}"));
                     return conn;
                 }
                 WriteError($"Connection failed: {result.Error}", "connection");
@@ -187,7 +187,7 @@ public abstract class UnityCommandBase : Command
 
         // 连接进度提示走 stderr（stdout 只保留命令数据）
         Console.Error.WriteLine($"Auto-connecting to: {localPipes[0].ProjectName}");
-        ConfigManager.SaveConnection(localPipes[0].Name);
+        ReportConfigDirCreated(ConfigManager.SaveConnection(localPipes[0].Name));
         return localPipes[0];
     }
 
@@ -772,6 +772,22 @@ public abstract class UnityCommandBase : Command
             return prop.GetInt32();
         return 0;
     }
+
+    #region 配置保存回显
+
+    /// <summary>
+    /// 保存连接配置后回显"目录新建"提示（2026-10-24）：.unityuse 跟随进程 CWD，
+    /// shell 一旦 cd 漂移配置就静默落在错误位置——新建时把完整路径亮给 agent。
+    /// 文本模式走 stdout；JSON 模式走 stderr（stdout 契约是单个可解析 JSON 文档）。
+    /// </summary>
+    protected static void ReportConfigDirCreated(string? dirCreatedNote)
+    {
+        if (dirCreatedNote == null) return;
+        if (CliOptions.JsonMode) Console.Error.WriteLine(dirCreatedNote);
+        else Console.WriteLine(dirCreatedNote);
+    }
+
+    #endregion
 
     #region 参数解析（ParseFlags / GetFlag）
 

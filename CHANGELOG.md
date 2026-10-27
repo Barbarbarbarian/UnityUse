@@ -123,6 +123,16 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- tools now announce the full path when they auto-create the `.unityuse` config dir:
+  the dir follows the process CWD, so a drifted agent shell silently stranded the
+  connection config somewhere it would never be read again. When SaveConnection
+  creates the directory it returns a note carrying the absolute path plus "keep it
+  out of version control (add .unityuse/ to .gitignore)"; surfaces as a printed line
+  in CLI text mode (stdout), a stderr line in --json mode (stdout stays a single
+  parseable document), the new `connection_dir_note` field in the MCP pair response,
+  and an MCP server log line for auto-pairing inside other tools. No note when the
+  dir already existed. Verified live: pair from a throwaway CWD shows the note with
+  that exact path in both modes; second run is silent
 - **BREAKING: `var` now binds its initializer's runtime type — assignments go
   through the same implicit-conversion check as explicitly typed variables**
   (language semantic change by design decision, not a bug fix). Previously
@@ -857,6 +867,15 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- published UserManual's relative links now resolve in the release
+  layout: the manual is written against repo paths, but the release
+  flattens script_ref into `ScriptLanguage/` and lowercases the package
+  dir to `unity_use_package/` — 7 links were dead in every published
+  copy (Script Debugger ×2, script_ref sections ×4). Publish.ps1 now
+  rewrites the published copy (repo source untouched) and strips the
+  架构设计 entry (contributor doc, not shipped — its own links assume
+  the repo). Verified by machine-checking every relative link in the
+  rewritten manual against the release tree: 0 dead
 - unhittable targets (off-screen or clipped by a ScrollRect viewport mask)
   now fail explicitly under the injected backend instead of silently
   no-hitting: the validator gained a failOnUnhittable grading (raycast

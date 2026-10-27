@@ -27,6 +27,10 @@ Parameters:
   Both ends must opt in: the Player needs UnityUseRuntimeServer's Enable Lan Discovery
   checked (off by default). Without the flag the auto-scan is local-pipes-only.
 
+The .unityuse config dir follows the process CWD: when pair CREATES it, a note with
+the full directory path is printed (stderr in --json mode) - verify that path is your
+intended working root, and keep .unityuse/ out of version control (.gitignore).
+
 Examples:
   pair                 - Auto-pair or list available instances (local pipes only)
   pair UnityTest       - Pair with UnityTest instance
@@ -163,7 +167,7 @@ Examples:
                 var tcpResult = await connection.ConnectTcpAsync(pipe.Host!, pipe.Port!.Value, includeAddons: true);
                 if (tcpResult.Success)
                 {
-                    ConfigManager.SaveConnection($"{pipe.Host}:{pipe.Port}");
+                    ReportConfigDirCreated(ConfigManager.SaveConnection($"{pipe.Host}:{pipe.Port}"));
                     PrintConnectionInfo(tcpResult);
                     return;
                 }
@@ -181,7 +185,7 @@ Examples:
                 var tcpResult = await connection.ConnectTcpAsync(parts[0], port, includeAddons: true);
                 if (tcpResult.Success)
                 {
-                    ConfigManager.SaveConnection(pipeName);
+                    ReportConfigDirCreated(ConfigManager.SaveConnection(pipeName));
                     PrintConnectionInfo(tcpResult);
                     return;
                 }
@@ -198,7 +202,7 @@ Examples:
         if (result.Success)
         {
             // Save configuration
-            ConfigManager.SaveConnection(pipeName);
+            ReportConfigDirCreated(ConfigManager.SaveConnection(pipeName));
             PrintConnectionInfo(result);
         }
         else

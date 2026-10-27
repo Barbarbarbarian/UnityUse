@@ -49,7 +49,7 @@ public class ConnectionTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Pair Unity Editor", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Pair with a Unity Editor. On success returns the project name, Unity version, render pipeline, current scene, play state, and package import form (junction info). No need to call again after pairing — other tools connect automatically.")]
+     Description("Pair with a Unity Editor. On success returns the project name, Unity version, render pipeline, current scene, play state, and package import form (junction info). No need to call again after pairing — other tools connect automatically. When this call CREATES the .unityuse config dir, the response carries connection_dir_note with the full path — verify it is your intended working root (the dir follows the process CWD) and add .unityuse/ to .gitignore.")]
     public async Task<string> Pair([Description("Named pipe name (e.g. 'unity_use_myproject'); for a remote Player pass 'host:port'. When omitted, auto-scans (local pipes only by default): auto-pairs only when exactly one usable connection is found; with multiple instances it errors and lists them")] string? pipe_name = null,
         [Description("Auto-scan also covers LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false). When the target is known, passing host:port directly is simpler")] bool include_lan = false)
     {
@@ -145,11 +145,12 @@ public class ConnectionTools : StatelessToolBase
             return JsonSerializer.Serialize(errorResponse, JsonOptions);
         }
 
-        // 保存配置
-        ConfigManager.SaveConnection(pipe_name);
+        // 保存配置（目录新建时拿到回显提示，填入响应供 agent 核对 CWD）
+        var connectionDirNote = ConfigManager.SaveConnection(pipe_name);
 
         var response = new PairResponse
         {
+            ConnectionDirNote = connectionDirNote,
             Success = true,
             ProjectName = result.ProjectName,
             UnityVersion = result.UnityVersion,
@@ -195,10 +196,11 @@ public class ConnectionTools : StatelessToolBase
             }, JsonOptions);
         }
 
-        ConfigManager.SaveConnection($"{host}:{port}");
+        var connectionDirNote = ConfigManager.SaveConnection($"{host}:{port}");
 
         return JsonSerializer.Serialize(new PairResponse
         {
+            ConnectionDirNote = connectionDirNote,
             Success = true,
             ProjectName = tcpResult.ProjectName,
             UnityVersion = tcpResult.UnityVersion,
