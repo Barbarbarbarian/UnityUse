@@ -37,7 +37,7 @@ UnityUse pair
 # Pair by project path (full path, path suffix like 'Dev/MyGame', or just the folder name)
 UnityUse pair /Users/me/Dev/MyGame
 
-# Pair by full pipe name (from scan output; names carry a path-hash suffix since 2026-10-27)
+# Pair by full pipe name (legacy form, still accepted — scan identifies instances by project path; pipe names are internal)
 UnityUse pair unity_use_mygame_a1b2c3d4
 
 # Pair with Runtime Player by host:port (TCP)

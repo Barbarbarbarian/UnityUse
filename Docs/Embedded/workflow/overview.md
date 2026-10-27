@@ -12,7 +12,7 @@ scan()
 如果只有一个 Unity 实例，工具会自动配对。多个实例时 CLI 会按当前工作目录自动消歧，MCP 需要显式指定：
 ```
 pair()  // 自动配对（仅当只有一个实例时；CLI 多实例时按 cwd 唯一包含自动消歧）
-pair(project_path: "/path/to/MyProject")  // 指定配对（也接受路径尾 'Dev/MyProject'、目录名或完整管道名）
+pair(project_path: "/path/to/MyProject")  // 指定配对（也接受路径尾 'Dev/MyProject' 或目录名；实例以 project_path 标识）
 ```
 配对后，其他工具会自动连接到已配对的实例。
 
@@ -224,7 +224,7 @@ pair(project_path: "/path/to/newprojectname")
 
 **解决方案**：
 1. 调用 `scan()` 查看所有可用实例（每个实例带 project_path / unity_version / responding）
-2. 选择目标实例的工程路径（或完整管道名）
+2. 选择目标实例的工程路径（scan 输出即以 project_path 标识实例）
 3. 调用 `pair(project_path: "/path/to/target/project")` 配对；站在目标工程目录里时 CLI 也会按 cwd 自动消歧
 
 ### 脚本执行失败

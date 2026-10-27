@@ -11,9 +11,10 @@ namespace UnityUse.Mcp.Server.Tools;
 public class ConnectionTools : StatelessToolBase
 {
     [McpServerTool(Title = "Scan Unity Editors", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Scan for available Unity connections with live metadata: each instance is pinged (parallel) so the result carries project_path, unity_version, is_editor and responding — pair accepts a project path as the target, which is the reliable selector when several editors are open. By default only enumerates local named pipes (Editor instances) — no network access. With include_lan=true, additionally sends UDP probes across the LAN to discover remote Players (TCP endpoints; host/port included when remote); requires Enable Lan Discovery to be turned on in the Player-side UnityUseRuntimeServer (off by default), i.e. explicitly enabled on both ends. responding=false means a socket file exists but nobody answers (blocked main loop or a half-dead process).")]
-    public async Task<string> Scan([Description("Keyword to filter by pipe name OR project path substring (optional)")] string? query = null,
-        [Description("Also discover LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false)")] bool include_lan = false)
+     Description("Scan for available Unity connections with live metadata: each instance is pinged (parallel) so the result carries project_path, unity_version, is_editor and responding — pair accepts a project path as the target, which is the reliable selector when several editors are open. Instances are identified by project_path; the underlying pipe name is an internal implementation detail (path-derived hash) and is only included with include_pipe_name=true for diagnostics. By default only enumerates local named pipes (Editor instances) — no network access. With include_lan=true, additionally sends UDP probes across the LAN to discover remote Players (TCP endpoints; host/port included when remote); requires Enable Lan Discovery to be turned on in the Player-side UnityUseRuntimeServer (off by default), i.e. explicitly enabled on both ends. responding=false means a socket file exists but nobody answers (blocked main loop or a half-dead process).")]
+    public async Task<string> Scan([Description("Keyword to filter by project name, project path, or pipe name substring (optional)")] string? query = null,
+        [Description("Also discover LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false)")] bool include_lan = false,
+        [Description("Diagnostics escape hatch: include the internal pipe name (a path-derived hash). Agents identify instances by project_path — the pipe name is an implementation detail (default false)")] bool include_pipe_name = false)
     {
         Logger.Debug($"Scan called, query={query}, include_lan={include_lan}");
 
@@ -27,7 +28,9 @@ public class ConnectionTools : StatelessToolBase
             {
                 Pipes = pipeList.Select(p => new Models.PipeInfo
                 {
-                    Name = p.Name,
+                    // 管道名是内部实现细节（路径哈希派生，agent 无需理解）：默认不出现在
+                    // 输出里，仅诊断用途显式请求时填充（WhenWritingNull 会省略 null 字段）
+                    Name = include_pipe_name ? p.Name : null,
                     ProjectName = p.ProjectName,
                     // 远程 Player 的 TCP 端点:pair 远程分支与 agent 显式构造连接目标的原料
                     // (此前模型里有这两个字段却从不填充,远程实例在 scan 里"看得见连不上")
@@ -54,8 +57,8 @@ public class ConnectionTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Pair Unity Editor", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Pair with a Unity instance. On success returns the project name and path, Unity version, render pipeline, current scene, play state, and package import form (junction info). No need to call again after pairing — other tools connect automatically, and a saved pairing self-heals across pipe renames by project path. Target selection: project_path is the RELIABLE selector (this server's working directory is NOT your project) — pass it whenever more than one editor may be running. Accepts a project root path (exact, path suffix like 'Dev/MyGame', or just the project folder name), a full pipe name from scan, or 'host:port' for a remote Player. When both are omitted, auto-pairs only when exactly one instance is live. When this call CREATES the .unityuse config dir, the response carries connection_dir_note with the full path — verify it is your intended working root and add .unityuse/ to .gitignore.")]
-    public async Task<string> Pair([Description("Full pipe name (e.g. 'unity_use_myproject_a1b2c3d4' from scan); for a remote Player pass 'host:port'. Precedence: host:port syntax > project_path > pipe_name")] string? pipe_name = null,
+     Description("Pair with a Unity instance. On success returns the project name and path, Unity version, render pipeline, current scene, play state, and package import form (junction info). No need to call again after pairing — other tools connect automatically, and a saved pairing self-heals across pipe renames by project path. Target selection: project_path is the RELIABLE selector (this server's working directory is NOT your project) — pass it whenever more than one editor may be running. Accepts a project root path (exact, path suffix like 'Dev/MyGame', or just the project folder name), a full pipe name (legacy form, kept for old saved configs — scan no longer lists pipe names; use project_path), or 'host:port' for a remote Player. When both are omitted, auto-pairs only when exactly one instance is live. When this call CREATES the .unityuse config dir, the response carries connection_dir_note with the full path — verify it is your intended working root and add .unityuse/ to .gitignore.")]
+    public async Task<string> Pair([Description("Legacy form: full pipe name (e.g. 'unity_use_myproject_a1b2c3d4' — still accepted for old saved configs; scan no longer lists pipe names). For a remote Player pass 'host:port'. Precedence: host:port syntax > project_path > pipe_name")] string? pipe_name = null,
         [Description("Unity project root path (or its tail / folder name) — preferred over pipe_name when several editors are open; resolved against the live instances' pinged project paths")] string? project_path = null,
         [Description("Auto-scan also covers LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false). When the target is known, passing host:port directly is simpler")] bool include_lan = false,
         [Description("Pairing token for a token-protected remote Player (set on its UnityUseRuntimeServer component). Stored in .unityuse/connection; only a one-time proof ever goes on the wire")] string? token = null)

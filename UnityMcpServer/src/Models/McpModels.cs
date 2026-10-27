@@ -5,7 +5,9 @@ namespace UnityUse.Mcp.Server.Models;
 /// </summary>
 public class PipeInfo
 {
-    public required string Name { get; init; }
+    /// <summary>命名管道是内部实现细节（工程路径派生的哈希名，agent 无需理解）——
+    /// scan 默认不返回此字段，include_pipe_name=true（诊断用途）才填充。</summary>
+    public string? Name { get; init; }
     public required string ProjectName { get; init; }
     public string? Host { get; init; }
     public int? Port { get; init; }

@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using UnityUse.Core.Models;
 using UnityUse.Core.Services;
 
@@ -13,7 +14,10 @@ public abstract class StatelessToolBase
 {
     protected static readonly JsonSerializerOptions JsonOptions = new()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+        // null 字段不序列化（host/port 等可选字段对本地实例恒为 null，输出的 null 键是噪音；
+        // 语义等价——缺失即 null）
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
     private static readonly SemaphoreSlim _pipeSemaphore = new(1, 1);

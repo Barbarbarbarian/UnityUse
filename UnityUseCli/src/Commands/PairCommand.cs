@@ -19,7 +19,8 @@ public class PairCommand : UnityCommandBase
 
 Target (optional positional) - accepted forms, tried in this order:
 - host:port            remote Player direct connection
-- full pipe name       e.g. unity_use_myproject_a1b2c3d4 (from 'scan'; exact match)
+- full pipe name       e.g. unity_use_myproject_a1b2c3d4 (legacy form, still accepted
+                       for old saved configs; scan no longer lists pipe names)
 - project path         absolute or relative path of the Unity project root
                        (exact match, then path-suffix like 'Dev/MyGame' or just 'MyGame',
                        then substring; ~ is expanded)
@@ -49,7 +50,7 @@ project root is live, the connection is re-pointed automatically (announced on s
 Examples:
   pair                            - Auto-pair, or list instances with project paths
   pair /Users/me/Dev/MyGame       - Pair by project path (also 'Dev/MyGame' or 'MyGame')
-  pair unity_use_mygame_a1b2c3d4  - Pair by full pipe name
+  pair unity_use_mygame_a1b2c3d4  - Pair by full pipe name (legacy; use project paths)
   pair 192.168.1.50:62211 --token X - Pair a token-protected remote Player
   pair --include-lan              - Scan local + LAN Players (UDP probe)",
         validator: args => true,
