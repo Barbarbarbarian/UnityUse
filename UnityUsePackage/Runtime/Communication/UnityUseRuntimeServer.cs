@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.IO;
 using UnityUse.Runtime.Commands;
 using UnityUse.Runtime.Communication.Protocol;
 using UnityUse.Runtime.Communication;
@@ -64,6 +65,13 @@ namespace UnityUse.Runtime
         private UdpBeacon? _beacon;
         private UnityUseCmdHandler? _commandHandler;
         private string? _pipeName;
+        // UDP 信标广播名（可读形态，unity_use_runtime_<product>）：展示/过滤元数据，
+        // 与 _pipeName（哈希后缀）刻意分离——客户端经 host:port 连接，不按此名连管道
+        private string? _beaconName;
+
+        /// <summary>Player 的"根路径"（Application.dataPath 的父目录，即构建产物目录）——本地管道哈希后缀的输入。</summary>
+        private static string BuildRootPath() =>
+            Directory.GetParent(Application.dataPath)?.FullName ?? Application.dataPath;
 
         private void Awake()
         {
@@ -92,8 +100,13 @@ namespace UnityUse.Runtime
             if (!Application.runInBackground)
                 Application.runInBackground = true;
 
+            // 本地管道加构建路径哈希（2026-10-27）：同名产品的多个构建共存时不互抢
+            // 单实例管道；显式 override 原样使用不加哈希。信标 name 保持可读形态——
+            // 纯展示/过滤元数据，客户端从不当管道连它（端点是 TCP host:port）
+            var readableName = $"unity_use_runtime_{SanitizePipeName(Application.productName)}";
+            _beaconName = readableName;
             _pipeName = string.IsNullOrEmpty(_pipeNameOverride)
-                ? $"unity_use_runtime_{SanitizePipeName(Application.productName)}"
+                ? $"{readableName}_{PipeNameHash.Suffix(BuildRootPath())}"
                 : _pipeNameOverride;
 
             _commandHandler = new UnityUseCmdHandler();
@@ -151,7 +164,7 @@ namespace UnityUse.Runtime
 
                 if (_enableLanDiscovery)
                 {
-                    _beacon = new UdpBeacon(_pipeName, _tcpPort, Application.productName);
+                    _beacon = new UdpBeacon(_beaconName, _tcpPort, Application.productName);
                     _beacon.Start();
                     Debug.Log($"[UnityUseRuntime] TCP server started on port {_tcpPort} (authenticated), LAN discovery responding (UDP {UdpBeacon.BeaconPort})");
                 }

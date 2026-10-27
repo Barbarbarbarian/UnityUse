@@ -278,9 +278,10 @@ cube.name = "MyCube";
 | `pair` | 配对 Unity 实例（自动识别 NamedPipe / TCP） |
 
 ```bash
-UnityUse scan
+UnityUse scan                        # 实例清单带工程路径 / 版本 / 存活状态
 UnityUse pair                        # 自动配对（仅一个实例时）
-UnityUse pair unity_use_myproject    # 按名称配对（NamedPipe）
+UnityUse pair /path/to/MyProject     # 按工程路径配对（完整路径 / 路径尾 Dev/MyGame / 目录名皆可）
+UnityUse pair unity_use_myproject_a1b2c3d4   # 按完整管道名配对（scan 输出，含路径哈希后缀）
 UnityUse pair 192.168.1.100:62211   # 按 host:port 配对（TCP）
 ```
 
@@ -685,19 +686,21 @@ Temp/
 **解决方案**：
 
 ```bash
-UnityUse pair unity_use_newprojectname
+UnityUse pair /path/to/newprojectname
 ```
 
 ### 多个 Unity 实例
 
-**症状**：返回 "Multiple Unity instances found (N): ..."
+**症状**：返回 "Multiple Unity instances found (N): ..."（清单带各实例的工程路径）
 
 **解决方案**：
 
 ```bash
-UnityUse scan  # 查看所有实例
-UnityUse pair unity_use_xxx  # 选择目标实例
+UnityUse scan  # 查看所有实例（含工程路径）
+UnityUse pair /path/to/target/project  # 按工程路径选择目标（或 scan 里的完整管道名）
 ```
+
+**注**：站在目标工程目录（或其子目录）里时，多实例会按 cwd 自动消歧，无需手动 pair。
 
 ### 脚本执行失败
 

@@ -1,0 +1,219 @@
+#:project ../UnityUseCore/UnityUseCore.csproj
+#:property JsonSerializerIsReflectionEnabledByDefault=true
+// 连接层决策逻辑测试（EmbeddedDocsCatalogTests 同侪）：PipeName 命名约定、
+// PairingPolicy 全决策表、ConnectionConfig 自愈/round-trip。xUnit-free 控制台断言，
+// CI build job `dotnet run tools/ConnectionLogicTests.cs` 执行；若后续出现正式
+// .NET 测试工程可迁移。纯逻辑无真实管道——所有 PipeInfo 都是手工构造的。
+// （#:property：文件式应用默认禁用反射序列化，ConfigManager 的 round-trip 段需要它，
+//   与 UnityUseCore.csproj 里的同名属性保持一致。）
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityUse.Core.Models;
+using UnityUse.Core.Services;
+
+var failures = 0;
+var checks = 0;
+
+void Check(bool cond, string name)
+{
+    checks++;
+    if (!cond)
+    {
+        failures++;
+        Console.WriteLine($"FAIL: {name}");
+    }
+}
+
+PipeInfo Pipe(string name, string? path = null) =>
+    new() { Name = name, ProjectName = PipeName.BaseNameOf(name), ProjectPath = path };
+
+// ── 1. PipeName.HashSuffix：确定性 + 规范化 ──
+var h1 = PipeName.HashSuffix("/Users/z/Dev/MyGame");
+Check(h1.Length == 8, $"HashSuffix 长度 8（实际 {h1.Length}）");
+Check(h1 == PipeName.HashSuffix("/Users/z/Dev/MyGame"), "HashSuffix 确定性");
+Check(h1 == PipeName.HashSuffix("/Users/z/Dev/MyGame/"), "HashSuffix 忽略尾分隔符");
+Check(h1 == PipeName.HashSuffix("\\Users\\z\\Dev\\MyGame"), "HashSuffix 忽略分隔符差异");
+Check(h1 == PipeName.HashSuffix("/Users/Z/DEV/mygame"), "HashSuffix 大小写不敏感");
+Check(h1 != PipeName.HashSuffix("/Users/z/Dev/MyGame2"), "HashSuffix 区分不同路径");
+Check(System.Text.RegularExpressions.Regex.IsMatch(h1, "^[0-9a-f]{8}$"), "HashSuffix 全小写 hex");
+// 与 .NET SHA256 参考实现对拍
+{
+    using var sha = System.Security.Cryptography.SHA256.Create();
+    var expect = Convert.ToHexString(sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes("/users/z/dev/mygame"))).ToLowerInvariant();
+    Check(h1 == expect[..8], "HashSuffix 与参考 SHA256 一致");
+}
+
+// ── 2. HasHashSuffix / StripHashSuffix / BaseNameOf ──
+Check(PipeName.HasHashSuffix($"unity_use_mygame_{h1}"), "HasHashSuffix 识别哈希名");
+Check(!PipeName.HasHashSuffix("unity_use_mygame"), "HasHashSuffix 不误报裸名");
+Check(!PipeName.HasHashSuffix("unity_use_abc"), "HasHashSuffix 短名不误报");
+Check(!PipeName.HasHashSuffix("unity_use_mygame_1234567"), "HasHashSuffix 7 位 hex 不算");
+Check(!PipeName.HasHashSuffix("unity_use_mygame_123456789"), "HasHashSuffix 9 位不算");
+Check(!PipeName.HasHashSuffix("unity_use_mygame_1234567g"), "HasHashSuffix 非 hex 不算");
+// 恰好 8 位 hex 结尾的项目名：剥完只剩前缀 → 保留原样（display 防御）
+Check(PipeName.StripHashSuffix("unity_use_deadbeef") == "unity_use_deadbeef", "恰好 8 hex 的项目名不剥");
+Check(PipeName.StripHashSuffix("unity_use_test1234") == "unity_use_test1234", "混合尾缀不误剥");
+Check(PipeName.StripHashSuffix($"unity_use_mygame_{h1}") == "unity_use_mygame", "StripHashSuffix 剥哈希");
+Check(PipeName.BaseNameOf(@"\\.\pipe\unity_use_mygame_ab12cd34") == "mygame", "BaseNameOf 剥 Windows 前缀+哈希");
+Check(PipeName.BaseNameOf("/tmp/unity_use_mygame_ab12cd34") == "mygame", "BaseNameOf 剥 /tmp 前缀+哈希");
+Check(PipeName.BaseNameOf("unity_use_mygame") == "mygame", "BaseNameOf 兼容旧裸名");
+Check(PipeName.BaseNameOf("unity_use_runtime_myapp") == "runtime_myapp", "BaseNameOf 运行时名（无哈希）");
+Check(PipeName.BaseNameOf("unity_use_runtime_myapp_ab12cd34") == "runtime_myapp", "BaseNameOf 运行时名（哈希）");
+
+// ── 3. Sanitize 与包侧 SanitizeName 同规则 ──
+Check(PipeName.Sanitize("My Game!") == "my_game_", "Sanitize 空格/标点→下划线+小写");
+Check(PipeName.Sanitize("我的游戏") == "我的游戏", "Sanitize 保留非 ASCII 字母");
+
+// ── 4. PathContains：方向与段对齐 ──
+Check(PipeName.PathContains("/a/b", "/a/b"), "PathContains 相等");
+Check(PipeName.PathContains("/a/b", "/a/b/c"), "PathContains 祖先");
+Check(PipeName.PathContains("/a/b", "/a/b/c/d/e"), "PathContains 深层后代");
+Check(!PipeName.PathContains("/a/b/c", "/a/b"), "PathContains 反向不算（cwd 是祖先）");
+Check(!PipeName.PathContains("/a/b", "/a/bc"), "PathContains 段对齐（/a/b ⊉ /a/bc）");
+Check(!PipeName.PathContains("/a/b", "/a2/b"), "PathContains 兄弟目录不算");
+Check(!PipeName.PathContains("/a/b", "/x/y"), "PathContains 无关目录不算");
+Check(PipeName.PathContains("/a/b/", "/a/b/c/"), "PathContains 尾分隔符归一");
+
+// ── 5. PairingPolicy.Resolve：host:port / 精确管道名 ──
+var probed2 = new List<PipeInfo>
+{
+    new() { Name = "unity_use_mygame_ab12cd34", ProjectName = "mygame", ProjectPath = "/Users/z/Dev/MyGame" },
+    new() { Name = "unity_use_biomed_ef987612", ProjectName = "biomed", ProjectPath = "/Users/z/Dev/BioMed" },
+};
+var t = PairingPolicy.Resolve("192.168.1.50:62211", probed2, null);
+Check(t.Kind == PairTargetKind.TcpExplicit && t.TcpHost == "192.168.1.50" && t.TcpPort == 62211, "host:port 语法探测");
+Check(PairingPolicy.Resolve("C:\\Dev", probed2, null).Kind != PairTargetKind.TcpExplicit, "Windows 盘符路径不当 host:port");
+Check(PairingPolicy.Resolve("h:p", probed2, null).Kind == PairTargetKind.NotFound, "非数字端口不算 host:port");
+t = PairingPolicy.Resolve("unity_use_mygame_ab12cd34", probed2, null);
+Check(t.Kind == PairTargetKind.ExactPipe && t.Pipe!.Name == "unity_use_mygame_ab12cd34", "精确管道名");
+t = PairingPolicy.Resolve(@"\\.\pipe\unity_use_mygame_ab12cd34", probed2, null);
+Check(t.Kind == PairTargetKind.ExactPipe, "精确管道名（\\\\.\\pipe\\ 前缀写法）");
+
+// ── 6. PairingPolicy.Resolve：路径匹配三档 ──
+t = PairingPolicy.Resolve("/Users/z/Dev/MyGame", probed2, null);
+Check(t.Kind == PairTargetKind.ByPath && t.Pipe!.ProjectName == "mygame", "路径精确匹配");
+t = PairingPolicy.Resolve("Dev/MyGame", probed2, null);
+Check(t.Kind == PairTargetKind.ByPath && t.Pipe!.ProjectName == "mygame", "路径段对齐后缀匹配");
+t = PairingPolicy.Resolve("mygame", probed2, null);
+// 裸名作为路径尾命中（ByPath 后缀档）或基名兜底（ByName）都对，目标一致即可
+Check((t.Kind == PairTargetKind.ByPath || t.Kind == PairTargetKind.ByName) && t.Pipe!.ProjectName == "mygame",
+    "裸名命中正确工程（路径后缀档或基名兜底）");
+var tricky = new List<PipeInfo>
+{
+    new() { Name = "unity_use_mygame2_11aabbcc", ProjectName = "mygame2", ProjectPath = "/Users/z/Dev/MyGame2" },
+};
+t = PairingPolicy.Resolve("mygame", tricky, null);
+Check(t.Kind == PairTargetKind.NotFound, "裸名不做路径子串（不误中 MyGame2）");
+t = PairingPolicy.Resolve("/Users/z/Dev/MyGame2", probed2, null);
+Check(t.Kind == PairTargetKind.NotFound, "精确路径无命中 → NotFound");
+t = PairingPolicy.Resolve("~/MyGame", new List<PipeInfo>
+{
+    new() { Name = "unity_use_mygame_ab12cd34", ProjectName = "mygame", ProjectPath = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + "/MyGame" },
+}, null);
+Check(t.Kind == PairTargetKind.ByPath, "~ 展开后命中");
+t = PairingPolicy.Resolve("nomatch", probed2, null);
+Check(t.Kind == PairTargetKind.NotFound && t.Candidates.Count == 2, "全不中 → NotFound 带候选");
+
+// ── 7. PairingPolicy.Resolve：自动策略（0/1/N+cwd/歧义） ──
+t = PairingPolicy.Resolve(null, Array.Empty<PipeInfo>(), "/Users/z");
+Check(t.Kind == PairTargetKind.None, "0 实例 → None");
+t = PairingPolicy.Resolve(null, probed2, "/Users/z/Dev/MyGame/Assets/Scripts");
+Check(t.Kind == PairTargetKind.CwdUnique && t.Pipe!.ProjectName == "mygame", "cwd 在工程内 → 唯一命中");
+t = PairingPolicy.Resolve(null, probed2, "/Users/z/Dev");
+Check(t.Kind == PairTargetKind.Ambiguous, "cwd 是两个工程的父目录 → 不猜，Ambiguous");
+t = PairingPolicy.Resolve(null, probed2, null);
+Check(t.Kind == PairTargetKind.Ambiguous, "多实例无 cwd → Ambiguous");
+t = PairingPolicy.Resolve(null, new[] { probed2[0] }, null);
+Check(t.Kind == PairTargetKind.Single && t.Pipe == probed2[0], "单实例 → Single（无需 cwd）");
+var remoteOnly = new List<PipeInfo>
+{
+    new() { Name = "unity_use_runtime_app_1234abcd", ProjectName = "runtime_app", Host = "10.0.0.5", Port = 62211, ProjectPath = "/builds/App" },
+};
+t = PairingPolicy.Resolve(null, remoteOnly, "/somewhere/else");
+Check(t.Kind == PairTargetKind.Single && t.Pipe!.IsRemote, "单远程实例 → Single（cwd 无关）");
+// 远程实例也参与 cwd 消歧（构建目录里工作时命中属正确语义）
+t = PairingPolicy.Resolve(null, probed2.Concat(remoteOnly).ToList(), "/builds/App");
+Check(t.Kind == PairTargetKind.CwdUnique && t.Pipe!.IsRemote, "cwd 消歧覆盖远程实例");
+
+// ── 8. PairingPolicy.ReresolveConfig：自愈迁移 ──
+var legacyConfig = new ConnectionConfig { Name = "unity_use_mygame" }; // 旧裸名、无 project_path
+var healed = PairingPolicy.ReresolveConfig(legacyConfig, probed2);
+Check(healed != null && healed.Name == "unity_use_mygame_ab12cd34" && healed.ProjectPath == "/Users/z/Dev/MyGame",
+    "旧裸名配置 → 唯一基名命中自愈");
+var namedConfig = new ConnectionConfig { Name = "unity_use_mygame_ab12cd34", ProjectPath = "/Users/z/Dev/MyGame" };
+healed = PairingPolicy.ReresolveConfig(namedConfig, new List<PipeInfo>
+{
+    new() { Name = "unity_use_mygame_9988ccdd", ProjectName = "mygame", ProjectPath = "/Users/z/Dev/MyGame" },
+});
+Check(healed != null && healed.Name == "unity_use_mygame_9988ccdd", "project_path 精确自愈（哈希变化场景）");
+healed = PairingPolicy.ReresolveConfig(namedConfig, probed2); // 名字还在
+Check(healed == null, "配置名仍在枚举里 → 不动");
+healed = PairingPolicy.ReresolveConfig(namedConfig, new List<PipeInfo>());
+Check(healed == null, "零实例 → 不自愈");
+var tcpConfig = new ConnectionConfig { Name = "1.2.3.4:62211", Host = "1.2.3.4", Port = 62211 };
+Check(PairingPolicy.ReresolveConfig(tcpConfig, probed2) == null, "TCP 配置不自愈");
+var ambConfig = new ConnectionConfig { Name = "unity_use_mygame" }; // 两个同名基名
+healed = PairingPolicy.ReresolveConfig(ambConfig, probed2.Concat(new[]
+{
+    Pipe("unity_use_mygame_feed1234", "/Elsewhere/MyGame"),
+}).ToList());
+Check(healed == null, "同名基名多命中 → 宁可报错不猜");
+var movedConfig = new ConnectionConfig { Name = "unity_use_mygame_ab12cd34", ProjectPath = "/Users/z/Dev/Moved" };
+healed = PairingPolicy.ReresolveConfig(movedConfig, probed2);
+Check(healed == null, "显式路径对不上 → 不按名猜");
+healed = PairingPolicy.ReresolveConfig(namedConfig, new List<PipeInfo>
+{
+    new() { Name = "unity_use_other_1111aaaa", ProjectName = "other", ProjectPath = "/Other" },
+    new() { Name = "unity_use_mygame_9988ccdd", ProjectName = "mygame", ProjectPath = "/Users/z/Dev/MyGame" },
+});
+Check(healed != null && healed.Token == null && healed.ProjectPath == "/Users/z/Dev/MyGame", "自愈保留 token 与路径");
+
+// ── 9. PairingPolicy.TrySplitHostPort / ExpandUserPath ──
+Check(PairingPolicy.TrySplitHostPort("localhost:62211", out var hh, out var pp2) && hh == "localhost" && pp2 == 62211, "TrySplitHostPort 正常");
+Check(!PairingPolicy.TrySplitHostPort("host:0", out _, out _), "端口 0 拒绝");
+Check(!PairingPolicy.TrySplitHostPort("host:99999", out _, out _), "端口越界拒绝");
+Check(!PairingPolicy.TrySplitHostPort(":62211", out _, out _), "空主机拒绝");
+Check(PairingPolicy.ExpandUserPath("~/x").Contains("/x"), "ExpandUserPath ~/ 展开");
+
+// ── 10. ConnectionConfig round-trip（project_path 字段 + 旧格式兼容） ──
+{
+    var origDir = Directory.GetCurrentDirectory();
+    var tmp = Path.Combine(Path.GetTempPath(), "novaunity-conn-test-" + Guid.NewGuid().ToString("N")[..8]);
+    Directory.CreateDirectory(tmp);
+    try
+    {
+        Directory.SetCurrentDirectory(tmp);
+        ConfigManager.ClearConnection();
+        var note = ConfigManager.SaveConnection(new ConnectionConfig
+        {
+            Name = "unity_use_mygame_ab12cd34",
+            Token = "secret",
+            ProjectPath = "/Users/z/Dev/MyGame",
+        });
+        Check(note != null, "SaveConnection 首存返回目录新建提示");
+        var loaded = ConfigManager.LoadConnection();
+        Check(loaded != null && loaded.Name == "unity_use_mygame_ab12cd34" &&
+              loaded.ProjectPath == "/Users/z/Dev/MyGame" && loaded.Token == "secret" && !loaded.IsTcp,
+              "project_path/token round-trip");
+        var again = ConfigManager.SaveConnection(loaded!);
+        Check(again == null, "二次保存不重复唠叨");
+        // 旧格式纯文本管道名仍可读
+        File.WriteAllText(Path.Combine(tmp, ".unityuse", "connection"), "unity_use_legacy");
+        var legacy = ConfigManager.LoadConnection();
+        Check(legacy != null && legacy.Name == "unity_use_legacy" && legacy.ProjectPath == null, "旧纯文本格式兼容（project_path=null）");
+        ConfigManager.ClearConnection();
+        Check(ConfigManager.LoadConnection() == null, "ClearConnection 生效");
+    }
+    finally
+    {
+        Directory.SetCurrentDirectory(origDir);
+        try { Directory.Delete(tmp, recursive: true); } catch { }
+    }
+}
+
+Console.WriteLine(failures == 0
+    ? $"OK: {checks} connection-logic checks passed"
+    : $"FAIL: {failures}/{checks} checks failed");
+return failures == 0 ? 0 : 1;

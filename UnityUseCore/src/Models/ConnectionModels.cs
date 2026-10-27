@@ -22,6 +22,20 @@ public class PipeInfo
     /// <summary>远程 TCP 端口（null = 本地 NamedPipe）</summary>
     public int? Port { get; init; }
 
+    // ── ping 富化字段（2026-10-27 路径寻址）：raw 枚举时为 null，
+    //    ScanPipesEnrichedAsync 逐实例 ping 后回填；探测失败 Responding=false ──
+
+    /// <summary>Unity 项目根目录（Assets 父目录；Runtime Player 为构建产物路径）。
+    /// 路径寻址的锚点：pair 按路径解析、配置自愈、cwd 消歧都用它。</summary>
+    public string? ProjectPath { get; set; }
+    /// <summary>Unity 版本（ping 响应）。</summary>
+    public string? UnityVersion { get; set; }
+    /// <summary>true=Editor，false=Runtime Player（ping 响应）。</summary>
+    public bool? IsEditor { get; set; }
+    /// <summary>ping 是否有应答（AUTH_REQUIRED 也算活；null=未探测）。
+    /// false = 有套接字文件但不应答——主循环被堵或半死进程，本身是要暴露的状态。</summary>
+    public bool? Responding { get; set; }
+
     /// <summary>是否是远程 TCP 连接</summary>
     public bool IsRemote => !string.IsNullOrEmpty(Host) && Port.HasValue;
 }

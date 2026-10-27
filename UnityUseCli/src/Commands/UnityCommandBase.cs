@@ -60,15 +60,34 @@ public abstract class UnityCommandBase : Command
             const int pollMs = 500;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             IReadOnlyList<PipeInfo> availablePipes = Array.Empty<PipeInfo>();
+            var firstPoll = true;
 
             while (true)
             {
                 using var scanConn = new ConnectionManager();
-                availablePipes = scanConn.ScanPipes(); // 默认仅本地（includeLan 才发 UDP 探测）
+                // 首轮富化扫描：配置名消失时要按 project_path 自愈（哈希改名迁移/项目移动）
+                availablePipes = firstPoll
+                    ? await scanConn.ScanPipesEnrichedAsync()
+                    : scanConn.ScanPipes();
+                firstPoll = false;
 
                 if (availablePipes.Any(p => p.Name == config.Name))
                 {
                     pipeName = config.Name;
+                    break;
+                }
+
+                // 自愈（仅首轮判定，零额外等待）：域重载窗口内一个实例都没有不会误触发；
+                // project_path 精确命中（旧配置退化按基名）= 同一工程的改名迁移，改写配置继续。
+                // 命中即 stderr 响亮宣布——绝不静默换目标。
+                var healed = PairingPolicy.ReresolveConfig(config, availablePipes);
+                if (healed != null)
+                {
+                    ConfigManager.SaveConnection(healed);
+                    Console.Error.WriteLine(
+                        $"(re-paired by project path: '{config.Name}' -> '{healed.Name}'" +
+                        (healed.ProjectPath != null ? $" — {healed.ProjectPath}" : "") + ")");
+                    pipeName = healed.Name;
                     break;
                 }
 
@@ -78,12 +97,12 @@ public abstract class UnityCommandBase : Command
 
             if (pipeName == null)
             {
-                var others = availablePipes.Where(p => !p.IsRemote).Select(p => p.ProjectName).ToList();
-                if (others.Count > 0)
+                var others = PairingPolicy.FormatCandidates(availablePipes.Where(p => !p.IsRemote).ToList());
+                if (others.Length > 0)
                 {
                     WriteError($"Paired Unity instance '{config.Name}' is not available (recompiling after refresh?). " +
-                               $"Other instance(s) running: {string.Join(", ", others)}. " +
-                               "Retry in a moment, or run 'pair <pipe_name>' to switch explicitly.", "connection");
+                               $"Other instance(s) running:\n{others}\n" +
+                               "Retry in a moment, or run 'pair <project-path-or-pipe-name>' to switch explicitly.", "connection");
                     return null;
                 }
 
@@ -101,18 +120,25 @@ public abstract class UnityCommandBase : Command
         }
         else
         {
-            // 无配置，自动发现
+            // 无配置，自动发现（富化扫描：自动配对要 project_path 做 cwd 消歧与落盘锚点）
+            // 2026-10-21 起默认仅本地管道：自动发现不再向局域网发 UDP 探测（远程 Player 用 pair <host>:port 或 scan --include-lan）
             using var scanConn = new ConnectionManager();
-            var availablePipes = scanConn.ScanPipes(); // 2026-10-21 起默认仅本地管道：自动发现不再向局域网发 UDP 探测（远程 Player 用 pair <host>:port 或 scan --include-lan）
+            var probed = await scanConn.ScanPipesEnrichedAsync();
 
-            // 如果唯一的实例是远程 TCP，自动连接
-            if (availablePipes.Count == 1 && availablePipes[0].IsRemote)
+            // 唯一远程实例保持"唯一即连"语义
+            if (probed.Count == 1 && probed[0].IsRemote)
             {
                 var conn = new ConnectionManager();
-                var result = await conn.ConnectTcpAsync(availablePipes[0].Host!, availablePipes[0].Port!.Value); // token 无法自动获得：受保护 Player 会返回明确指路（pair --token）
+                var result = await conn.ConnectTcpAsync(probed[0].Host!, probed[0].Port!.Value); // token 无法自动获得：受保护 Player 会返回明确指路（pair --token）
                 if (result.Success)
                 {
-                    ReportConfigDirCreated(ConfigManager.SaveConnection($"{availablePipes[0].Host}:{availablePipes[0].Port}"));
+                    ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
+                    {
+                        Name = $"{probed[0].Host}:{probed[0].Port}",
+                        Host = probed[0].Host,
+                        Port = probed[0].Port,
+                        ProjectPath = result.ProjectPath
+                    }));
                     return conn;
                 }
                 WriteError($"Connection failed: {result.Error}", "connection");
@@ -120,11 +146,34 @@ public abstract class UnityCommandBase : Command
                 return null;
             }
 
-            var autoPipe = TryAutoConnect(availablePipes);
-            if (autoPipe != null)
+            // 自动配对策略（2026-10-27）：单实例直接配；多实例仅当 cwd 唯一包含于某工程时消歧，
+            // 命中响亮宣布（打错了当场能看见），否则结构化报错列全部实例的路径
+            var target = PairingPolicy.Resolve(null, probed, Environment.CurrentDirectory);
+            switch (target.Kind)
             {
-                pipeName = autoPipe.Name;
-                isAutoConnect = true;
+                case PairTargetKind.Single or PairTargetKind.CwdUnique:
+                    var pipe = target.Pipe!;
+                    pipeName = pipe.Name;
+                    isAutoConnect = true;
+                    Console.Error.WriteLine(
+                        $"Auto-connecting to: {pipe.ProjectName} ({pipe.ProjectPath ?? pipe.Name})" +
+                        (probed.Count > 1
+                            ? $" — {probed.Count - 1} other instance(s) live; use 'pair <project-path-or-pipe-name>' to switch"
+                            : ""));
+                    ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
+                    {
+                        Name = pipe.Name,
+                        ProjectPath = pipe.ProjectPath
+                    }));
+                    break;
+                case PairTargetKind.Ambiguous:
+                    WriteError(
+                        $"Multiple Unity instances found ({probed.Count}) — the working directory does not uniquely identify one. " +
+                        $"Specify one: pair <project-path-or-pipe-name>\n{PairingPolicy.FormatCandidates(probed)}", "connection");
+                    return null;
+                default: // None（本地实例为零）
+                    WriteError("No local Unity instances found. Run 'pair' command first.", "connection");
+                    return null;
             }
         }
 
@@ -171,25 +220,7 @@ public abstract class UnityCommandBase : Command
         return connection;
     }
 
-    private static PipeInfo? TryAutoConnect(IReadOnlyList<PipeInfo> pipes)
-    {
-        var localPipes = pipes.Where(p => !p.IsRemote).ToList();
-        if (localPipes.Count == 0)
-        {
-            WriteError("No local Unity instances found. Run 'pair' command first.", "connection");
-            return null;
-        }
-        if (localPipes.Count > 1)
-        {
-            WriteError($"Multiple Unity instances found ({pipes.Count}). Run 'pair' command to select one.", "connection");
-            return null;
-        }
-
-        // 连接进度提示走 stderr（stdout 只保留命令数据）
-        Console.Error.WriteLine($"Auto-connecting to: {localPipes[0].ProjectName}");
-        ReportConfigDirCreated(ConfigManager.SaveConnection(localPipes[0].Name));
-        return localPipes[0];
-    }
+    // 实例清单格式化统一在 PairingPolicy.FormatCandidates（Core 层，CLI/MCP 共用）
 
     /// <summary>
     /// 判断异常是否属于"管道被域重载断开"——这类瞬时故障值得自动重试一次。

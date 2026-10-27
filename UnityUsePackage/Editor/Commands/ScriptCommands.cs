@@ -640,7 +640,7 @@ namespace UnityUse.ScriptExecutor
                     $"The connected Unity project is '{projectName}' (root: {projectRoot}); your path points into a different directory/project. " +
                     "execute_script is sandboxed to the connected project root. " +
                     "Fix: copy the script into the connected project (e.g. Temp/ or Assets/) and reference it with a relative path, " +
-                    "or re-pair the CLI/MCP connection to the intended project (e.g. 'UnityUse pair unity_use_<projectname>').",
+                    "or re-pair the CLI/MCP connection to the intended project (e.g. 'UnityUse pair /path/to/that/project', or just the project folder name).",
                     fullPath);
             }
 

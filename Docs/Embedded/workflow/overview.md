@@ -9,10 +9,10 @@ scan()
 这会返回所有可用的 Unity 编辑器实例列表。
 
 ### 2. 配对 Unity 编辑器（可选）
-如果只有一个 Unity 实例，工具会自动配对。如果有多个实例，需要先配对：
+如果只有一个 Unity 实例，工具会自动配对。多个实例时 CLI 会按当前工作目录自动消歧，MCP 需要显式指定：
 ```
-pair()  // 自动配对（仅当只有一个实例时）
-pair(pipe_name: "unity_use_myproject")  // 指定配对
+pair()  // 自动配对（仅当只有一个实例时；CLI 多实例时按 cwd 唯一包含自动消歧）
+pair(project_path: "/path/to/MyProject")  // 指定配对（也接受路径尾 'Dev/MyProject'、目录名或完整管道名）
 ```
 配对后，其他工具会自动连接到已配对的实例。
 
@@ -183,7 +183,7 @@ rb.useGravity = true;
 ## 注意事项
 
 1. **自动连接**：工具会自动连接到已配对的 Unity 实例
-2. **项目名变化**：如果 Unity 项目名称变化，需要重新调用 `pair()` 配对
+2. **项目名变化**：同一工程管道改名（如包升级换哈希名）时配置会按 project_path 自愈；换成**另一个**工程才需要重新调用 `pair()` 配对
 3. **脚本路径**：支持绝对路径和相对于项目根目录的路径
 4. **安全限制**：`System.IO.File` 和 `System.IO.Directory` 的只读方法已开放（路径限于工程目录），仍禁止网络、进程等危险操作
 5. **主线程执行**：所有操作都在 Unity 主线程执行，不会阻塞编辑器
@@ -214,18 +214,18 @@ rb.useGravity = true;
 
 **解决方案**：
 ```
-pair(pipe_name: "unity_use_newprojectname")
+pair(project_path: "/path/to/newprojectname")
 ```
-这会更新配对配置到新的项目名称。
+这会更新配对配置到新的项目。
 
 ### 多个 Unity 实例不知道选哪个
 
 **症状**：返回 "Multiple Unity instances found (N): ..."
 
 **解决方案**：
-1. 调用 `scan()` 查看所有可用实例
-2. 选择目标实例的 pipe_name
-3. 调用 `pair(pipe_name: "unity_use_xxx")` 配对
+1. 调用 `scan()` 查看所有可用实例（每个实例带 project_path / unity_version / responding）
+2. 选择目标实例的工程路径（或完整管道名）
+3. 调用 `pair(project_path: "/path/to/target/project")` 配对；站在目标工程目录里时 CLI 也会按 cwd 自动消歧
 
 ### 脚本执行失败
 

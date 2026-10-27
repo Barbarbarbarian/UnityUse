@@ -20,6 +20,10 @@ public class ConnectionConfig
     /// 明文只存在本文件（.unityuse/ 已提示加入 .gitignore），线缆上只有一次性 proof。</summary>
     public string? Token { get; set; }
 
+    /// <summary>Unity 工程根目录（2026-10-27 路径寻址）：管道名自愈（PairingPolicy.ReresolveConfig）
+    /// 与按路径寻址的锚点；旧配置文件无此字段 = null。Runtime Player 为构建产物路径。</summary>
+    public string? ProjectPath { get; set; }
+
     /// <summary>
     /// 从原始字符串创建配置（兼容旧格式：纯管道名 或 host:port）
     /// </summary>

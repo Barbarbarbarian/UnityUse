@@ -70,7 +70,10 @@ namespace UnityUse.Editor
         }
 
         /// <summary>
-        /// 生成命名管道名称
+        /// 生成命名管道名称：unity_use_&lt;基名&gt;_&lt;路径哈希8位&gt;（2026-10-27）。
+        /// 哈希从工程完整路径确定性导出——同名工程并开不再互抢单实例管道
+        /// （旧方案第二个编辑器反复 "All pipe instances are busy"），且域重载/
+        /// 重启不漂移；客户端配置按 project_path 自愈迁移到新名。
         /// </summary>
         private static string GeneratePipeName()
         {
@@ -79,7 +82,7 @@ namespace UnityUse.Editor
             var safeName = SanitizeName(projectName);
 
             // NamedPipeServerStream 只需要管道名称本身，不需要路径前缀
-            return $"unity_use_{safeName}";
+            return $"unity_use_{safeName}_{PipeNameHash.Suffix(projectPath)}";
         }
 
         /// <summary>

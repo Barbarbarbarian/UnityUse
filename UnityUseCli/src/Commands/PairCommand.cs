@@ -14,18 +14,28 @@ public class PairCommand : UnityCommandBase
     public PairCommand() : base(
         name: "pair",
         description: "Pair with Unity Editor",
-        usage: "pair [pipe_name] [--include-lan]",
-        detailDescription: @"Pair with a Unity Editor instance via named pipe.
+        usage: "pair [project_path | pipe_name | host:port] [--include-lan] [--token <token>]",
+        detailDescription: @"Pair with a Unity instance and save the connection to .unityuse/connection.
 
-Parameters:
-- pipe_name: Optional. The pipe name to pair with (e.g. 'UnityTest', 'MyGame');
-  remote Players use 'host:port'. If not specified, scans for available instances:
-  - 0 found: Shows 'not found' message
-  - 1 found: Auto-pairs with the only instance
-  - Multiple found: Lists all instances (use 'pair <pipe_name>' to select)
-- include-lan: include LAN Players in the auto-scan (boolean, =true/=false/=1/=0).
+Target (optional positional) - accepted forms, tried in this order:
+- host:port            remote Player direct connection
+- full pipe name       e.g. unity_use_myproject_a1b2c3d4 (from 'scan'; exact match)
+- project path         absolute or relative path of the Unity project root
+                       (exact match, then path-suffix like 'Dev/MyGame' or just 'MyGame',
+                       then substring; ~ is expanded)
+- project name         bare name fallback ('MyGame' matches by folder/pipe basename;
+                       ambiguous names error with the live instances listed)
+Omitted: auto-pair — the only instance, or (with several live) the one whose project
+root contains the current working directory; anything else lists all instances with
+their project paths.
+
+Auto-pairing is LOUD: it always announces which project (path) it paired with and how
+to switch, so a wrong target is visible on the first command.
+
+Flags:
+- include-lan: include LAN Players in the scan (boolean, =true/=false/=1/=0).
   Both ends must opt in: the Player needs UnityUseRuntimeServer's Enable Lan Discovery
-  checked (off by default). Without the flag the auto-scan is local-pipes-only.
+  checked (off by default). Without the flag the scan is local-pipes-only.
 - token: pairing token for a token-protected remote Player (the token set on its
   UnityUseRuntimeServer component). Stored in .unityuse/connection; only a one-time
   proof ever goes on the wire (challenge-response, plaintext never transmitted).
@@ -33,12 +43,15 @@ Parameters:
 The .unityuse config dir follows the process CWD: when pair CREATES it, a note with
 the full directory path is printed (stderr in --json mode) - verify that path is your
 intended working root, and keep .unityuse/ out of version control (.gitignore).
+Stored configs self-heal: if the paired pipe is renamed (package upgrade) but the same
+project root is live, the connection is re-pointed automatically (announced on stderr).
 
 Examples:
-  pair                 - Auto-pair or list available instances (local pipes only)
-  pair UnityTest       - Pair with UnityTest instance
-  pair 192.168.1.50:62211 - Pair with a remote Player directly (no discovery needed)
-  pair --include-lan   - Auto-pair across local + LAN Players (UDP probe)",
+  pair                            - Auto-pair, or list instances with project paths
+  pair /Users/me/Dev/MyGame       - Pair by project path (also 'Dev/MyGame' or 'MyGame')
+  pair unity_use_mygame_a1b2c3d4  - Pair by full pipe name
+  pair 192.168.1.50:62211 --token X - Pair a token-protected remote Player
+  pair --include-lan              - Scan local + LAN Players (UDP probe)",
         validator: args => true,
         action: ExecutePair)
     { }
@@ -58,10 +71,10 @@ Examples:
         var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
         if (flags == null) return;
 
-        var pipeName = positionals.Count > 0 ? positionals[0] : null;
+        var targetArg = positionals.Count > 0 ? positionals[0] : null;
         var includeLan = GetBoolFlag(flags, "--include-lan");
         var token = GetFlag(flags, "--token");
-        ExecuteAsync(pipeName, includeLan, token).Wait();
+        ExecuteAsync(targetArg, includeLan, token).Wait();
     }
 
     /// <summary>
@@ -86,6 +99,8 @@ Examples:
         Console.WriteLine(result.IsEditor
             ? $"Paired with Unity project: {result.ProjectName}"
             : $"Paired with remote Player: {result.ProjectName}");
+        if (!string.IsNullOrEmpty(result.ProjectPath))
+            Console.WriteLine($"Project path: {result.ProjectPath}");
         if (!string.IsNullOrEmpty(result.UnityVersion))
             Console.WriteLine($"Unity version: {result.UnityVersion}");
         if (!string.IsNullOrEmpty(result.RenderPipeline))
@@ -125,97 +140,86 @@ Examples:
         }
     }
 
-    private static async Task ExecuteAsync(string? pipeName, bool includeLan, string? token)
+    private static async Task ExecuteAsync(string? arg, bool includeLan, string? token)
     {
         using var connection = new ConnectionManager();
 
-        // Auto-scan if no pipe name specified (local pipes by default; --include-lan adds the UDP probe)
-        if (string.IsNullOrEmpty(pipeName))
+        // host:port 语法探测不需要扫描，直接连（此前的显式 TCP 分支漏存 Host/Port 导致
+        // IsTcp=false——统一由 PairingPolicy 拆分并完整落盘）
+        if (arg != null && PairingPolicy.TrySplitHostPort(arg, out var host, out var port))
         {
-            var pipes = connection.ScanPipes(null, includeLan: includeLan);
-
-            if (pipes.Count == 0)
+            var direct = await connection.ConnectTcpAsync(host, port, includeAddons: true, token: token);
+            if (direct.Success)
             {
+                ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
+                {
+                    Name = arg, Host = host, Port = port, Token = token, ProjectPath = direct.ProjectPath
+                }));
+                PrintConnectionInfo(direct);
+                return;
+            }
+            WriteError($"Pairing failed: {direct.Error}");
+            return;
+        }
+
+        // 其余形态（无参/管道名/工程路径/项目名）：富化扫描 → 统一解析
+        var probed = await connection.ScanPipesEnrichedAsync(null, includeLan: includeLan);
+        var target = PairingPolicy.Resolve(arg, probed, Environment.CurrentDirectory);
+
+        switch (target.Kind)
+        {
+            case PairTargetKind.None:
                 WriteError("No Unity instances found. Make sure Unity Editor is running.");
                 return;
-            }
-
-            if (pipes.Count > 1)
-            {
-                // 多实例是"需要用户选择"的失败形态:JSON 模式走信封 + exit 1,
-                // 普通模式列实例清单(此前两种模式都是纯文本 + exit 0)
-                if (CliOptions.JsonMode)
-                {
-                    WriteError($"Multiple Unity instances found ({pipes.Count}): " +
-                                string.Join(", ", pipes.Select(p => p.Name)) + ". Specify one: pair <pipe_name>",
-                        "cli");
-                    return;
-                }
-                Console.WriteLine("Multiple Unity instances found:");
-                for (int i = 0; i < pipes.Count; i++)
-                {
-                    Console.WriteLine($"  {i + 1}. {pipes[i].Name} ({pipes[i].ProjectName})");
-                }
-
-                Console.WriteLine("Use 'pair <pipe_name>' to specify an instance.");
+            case PairTargetKind.NotFound:
+                WriteError($"No live instance matches '{arg}'. Live instance(s):\n{PairingPolicy.FormatCandidates(probed)}\n" +
+                           "Accepted: full pipe name | project path (exact/suffix/basename) | host:port");
                 return;
-            }
-
-            // Auto-pair to the only instance
-            var pipe = pipes[0];
-            pipeName = pipe.Name;
-            Console.Error.WriteLine($"Auto-pairing with: {pipe.ProjectName}" + (pipe.IsRemote ? $" ({pipe.Host}:{pipe.Port})" : ""));
-
-            // Remote TCP instance: use ConnectTcpAsync
-            if (pipe.IsRemote)
-            {
-                var tcpResult = await connection.ConnectTcpAsync(pipe.Host!, pipe.Port!.Value, includeAddons: true, token: token);
-                if (tcpResult.Success)
-                {
-                    ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
-                    {
-                        Name = $"{pipe.Host}:{pipe.Port}", Host = pipe.Host, Port = pipe.Port, Token = token
-                    }));
-                    PrintConnectionInfo(tcpResult);
-                    return;
-                }
-                WriteError($"Pairing failed: {tcpResult.Error}");
+            case PairTargetKind.Ambiguous:
+                // 多候选是"需要显式选择"的失败形态：列清单带工程路径，exit 1（此前文本模式 exit 0）
+                WriteError(
+                    $"{target.Candidates.Count} live instances match" +
+                    (arg != null ? $" '{arg}'" : " (the working directory does not uniquely identify one)") +
+                    $" — specify one: pair <project-path-or-pipe-name>\n{PairingPolicy.FormatCandidates(target.Candidates)}", "cli");
                 return;
-            }
         }
 
-        // Check if pipeName is host:port format (TCP)
-        if (pipeName != null && pipeName.Contains(":"))
+        var pipe = target.Pipe!;
+        // 响亮宣布：配到谁（路径）、为什么、还有几个别的目标——agent 打错目标当场能看见
+        var why = target.Kind switch
         {
-            var parts = pipeName.Split(':');
-            if (parts.Length == 2 && int.TryParse(parts[1], out var port))
+            PairTargetKind.CwdUnique => "matches the current working directory",
+            PairTargetKind.ByPath => "matched by project path",
+            PairTargetKind.ByName => "matched by project name",
+            _ => "the only instance",
+        };
+        Console.Error.WriteLine(
+            $"Pairing with: {pipe.ProjectName} ({pipe.ProjectPath ?? pipe.Name}) — {why}" +
+            (probed.Count > 1 ? $" — {probed.Count - 1} other instance(s) live" : ""));
+
+        if (pipe.IsRemote)
+        {
+            var tcpResult = await connection.ConnectTcpAsync(pipe.Host!, pipe.Port!.Value, includeAddons: true, token: token);
+            if (tcpResult.Success)
             {
-                var tcpResult = await connection.ConnectTcpAsync(parts[0], port, includeAddons: true, token: token);
-                if (tcpResult.Success)
+                ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
                 {
-                    ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
-                    {
-                        Name = pipeName, Token = token
-                    }));
-                    PrintConnectionInfo(tcpResult);
-                    return;
-                }
-                WriteError($"Pairing failed: {tcpResult.Error}");
+                    Name = $"{pipe.Host}:{pipe.Port}", Host = pipe.Host, Port = pipe.Port, Token = token,
+                    ProjectPath = tcpResult.ProjectPath
+                }));
+                PrintConnectionInfo(tcpResult);
                 return;
             }
+            WriteError($"Pairing failed: {tcpResult.Error}");
+            return;
         }
 
-        // NamedPipe connection
-
-        // Connect to verify
-        var result = await connection.ConnectAsync(pipeName, includeAddons: true);
-
+        var result = await connection.ConnectAsync(pipe.Name, includeAddons: true);
         if (result.Success)
         {
-            // Save configuration
             ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
             {
-                Name = pipeName, Token = token
+                Name = pipe.Name, Token = token, ProjectPath = result.ProjectPath
             }));
             PrintConnectionInfo(result);
         }

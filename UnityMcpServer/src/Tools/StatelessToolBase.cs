@@ -41,13 +41,40 @@ public abstract class StatelessToolBase
         }
         else if (config != null && !string.IsNullOrEmpty(config.Name))
         {
-            // 已配置 NamedPipe 连接
-            resolvedPipeName = config.Name;
+            // 已配置 NamedPipe 连接。配置的管道名从枚举里消失时按 project_path 自愈
+            // （哈希改名迁移/项目移动）：唯一命中同一工程才改写配置并继续，绝不静默换目标
+            bool stillListed;
+            using (var probe = new ConnectionManager())
+            {
+                stillListed = probe.ScanPipes().Any(p => p.Name == config.Name);
+            }
+
+            if (stillListed)
+            {
+                resolvedPipeName = config.Name;
+            }
+            else
+            {
+                using var healConn = new ConnectionManager();
+                var healed = PairingPolicy.ReresolveConfig(config, await healConn.ScanPipesEnrichedAsync());
+                if (healed != null)
+                {
+                    ConfigManager.SaveConnection(healed);
+                    Logger.Info($"[StatelessToolBase] re-paired by project path: '{config.Name}' -> '{healed.Name}'" +
+                                (healed.ProjectPath != null ? $" — {healed.ProjectPath}" : ""));
+                    resolvedPipeName = healed.Name;
+                }
+                else
+                {
+                    // 自愈无解：保持原行为（连不上报错），错误消息由连接层给出
+                    resolvedPipeName = config.Name;
+                }
+            }
         }
         else
         {
             // 自动扫描
-            var autoResult = TryAutoScan();
+            var autoResult = await TryAutoScanAsync();
             if (autoResult.Error != null)
                 return Error(autoResult.Error);
 
@@ -57,7 +84,8 @@ public abstract class StatelessToolBase
                 {
                     Name = $"{autoResult.TcpHost}:{autoResult.TcpPort}",
                     Host = autoResult.TcpHost,
-                    Port = autoResult.TcpPort
+                    Port = autoResult.TcpPort,
+                    ProjectPath = autoResult.Pipe?.ProjectPath
                 };
                 isAutoConnect = true;
             }
@@ -139,6 +167,9 @@ public abstract class StatelessToolBase
                 foreach (var prop in root.EnumerateObject())
                     prop.WriteTo(writer);
                 writer.WriteString("_auto_connected_to", result.ProjectName);
+                // 打中的工程路径：多编辑器并开时 agent 第一时间核对目标（2026-10-27 路径寻址）
+                if (!string.IsNullOrEmpty(result.ProjectPath))
+                    writer.WriteString("_auto_connected_path", result.ProjectPath);
                 if (!string.IsNullOrEmpty(result.UnityVersion))
                     writer.WriteString("_unity_version", result.UnityVersion);
                 if (!string.IsNullOrEmpty(result.RenderPipeline))
@@ -156,33 +187,46 @@ public abstract class StatelessToolBase
         catch { return json; }
     }
 
-    private static (string? PipeName, string? TcpHost, int? TcpPort, bool IsTcp, string? Error) TryAutoScan()
+    private sealed record AutoScanResult(string? PipeName, string? TcpHost, int? TcpPort, bool IsTcp, PipeInfo? Pipe, string? Error);
+
+    /// <summary>
+    /// 自动扫描（富化 + PairingPolicy）：单实例直接配；多实例报错列全部实例的
+    /// project_path（MCP 进程 cwd 不代表项目，不做 cwd 包含消歧——显式 pair(project_path) 才可靠）。
+    /// </summary>
+    private static async Task<AutoScanResult> TryAutoScanAsync()
     {
         using var connection = new ConnectionManager();
-        var pipes = connection.ScanPipes(); // 默认仅本机管道（includeLan 才发 UDP 探测，2026-10-21）
+        var pipes = await connection.ScanPipesEnrichedAsync(); // 默认仅本机管道（includeLan 才发 UDP 探测，2026-10-21）
 
         if (pipes.Count == 0)
-            return (null, null, null, false, "No Unity instance found. Please ensure Unity is running with the MCP package loaded.");
+            return new AutoScanResult(null, null, null, false, null, "No Unity instance found. Please ensure Unity is running with the MCP package loaded.");
 
         if (pipes.Count > 1)
         {
-            var projectNames = pipes.Select(p => p.ProjectName).ToList();
-            return (null, null, null, false, $"Multiple Unity instances found ({pipes.Count}): {string.Join(", ", projectNames)}. Please run 'pair()' to select one.");
+            return new AutoScanResult(null, null, null, false, null,
+                $"Multiple Unity instances found ({pipes.Count}) — this server's working directory does not identify a project. Specify one:\n" +
+                $"{PairingPolicy.FormatCandidates(pipes)}\nUse pair(project_path: \"<project-path>\") to select.");
         }
 
         var pipe = pipes[0];
         if (pipe.IsRemote)
         {
-            var remoteDirNote = ConfigManager.SaveConnection($"{pipe.Host}:{pipe.Port}");
+            var remoteDirNote = ConfigManager.SaveConnection(new ConnectionConfig
+            {
+                Name = $"{pipe.Host}:{pipe.Port}", Host = pipe.Host, Port = pipe.Port, ProjectPath = pipe.ProjectPath
+            });
             if (remoteDirNote != null) Logger.Info(remoteDirNote);
             Logger.Debug($"[StatelessToolBase] Auto-paired to remote: {pipe.Host}:{pipe.Port}");
-            return (null, pipe.Host, pipe.Port, true, null);
+            return new AutoScanResult(null, pipe.Host, pipe.Port, true, pipe, null);
         }
 
-        var localDirNote = ConfigManager.SaveConnection(pipe.Name);
+        var localDirNote = ConfigManager.SaveConnection(new ConnectionConfig
+        {
+            Name = pipe.Name, ProjectPath = pipe.ProjectPath
+        });
         if (localDirNote != null) Logger.Info(localDirNote);
         Logger.Debug($"[StatelessToolBase] Auto-paired to: {pipe.Name}");
-        return (pipe.Name, null, null, false, null);
+        return new AutoScanResult(pipe.Name, null, null, false, pipe, null);
     }
 
     protected static string Error(string message)

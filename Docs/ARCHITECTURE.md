@@ -131,17 +131,17 @@ UnityUsePackage 支持两种通信方式，CLI/MCP 在 `scan` 时自动合并两
 
 ## Named Pipe（本地）
 
-UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通信。每一个 Unity 项目对应一个命名管道。Editor 端使用项目名称（`unity_use_<project>`），Runtime 端使用产品名称（`unity_use_runtime_<product>`）。
+UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通信。每一个 Unity 项目对应一个命名管道。Editor 端使用项目名称（`unity_use_<project>_<8hex>`），Runtime 端使用产品名称（`unity_use_runtime_<product>_<8hex>`）。**2026-10-27 起管道名带路径哈希后缀**：8hex = 规范化工程完整路径（分隔符统一、去尾分隔符、小写）的 SHA-256 前 8 位（Editor 为工程根目录，Runtime 为构建产物目录；显式 `_pipeNameOverride` 原样使用）。确定性导出使同名工程并开不互抢单实例管道，且域重载/重启不漂移。客户端寻址不必写哈希名——`pair`/DSH 接受工程路径（精确/后缀/目录名）或裸项目名，经扫描消歧；保存的配置按 `project_path` 自愈迁移（见 Core 层 `PairingPolicy.ReresolveConfig`）。
 
 ### 管道路径
 
 | 平台 | 路径格式 |
 |------|----------|
-| Windows | `\\.\pipe\unity_use_<name>` |
-| Linux | `/tmp/CoreFxPipe_unity_use_<name>` |
-| macOS | `$TMPDIR/CoreFxPipe_unity_use_<name>`（即 `/var/folders/<…>/T/`，并非 `/tmp`） |
+| Windows | `\\.\pipe\unity_use_<name>_<8hex>` |
+| Linux | `/tmp/CoreFxPipe_unity_use_<name>_<8hex>` |
+| macOS | `$TMPDIR/CoreFxPipe_unity_use_<name>_<8hex>`（即 `/var/folders/<…>/T/`，并非 `/tmp`） |
 
-两端均只使用逻辑名 `unity_use_<name>`；`CoreFxPipe_` 前缀与 socket 落盘位置由 .NET 运行时决定（`GetTempPath()`）。
+两端均只使用逻辑名 `unity_use_<name>_<8hex>`；`CoreFxPipe_` 前缀与 socket 落盘位置由 .NET 运行时决定（`GetTempPath()`）。
 
 ### 优势
 
@@ -165,11 +165,13 @@ Runtime Player 可启用 TCP 服务器（默认端口 62211），并绑定 UDP 1
 {"name":"unity_use_runtime_myapp","host":"192.168.1.100","port":62211,"product":"MyApp"}
 ```
 
+`name` 保持可读形态（无哈希后缀）——展示/过滤元数据；带哈希的是本地管道名，客户端经 host:port 连接，从不按此名连管道。
+
 ### 连接
 
-- `pair` 命令自动判断：纯文本名称 → NamedPipe，`host:port` 格式 → TCP
+- `pair` 目标形态（按序解析，Core 层 `PairingPolicy`）：`host:port` → TCP；完整管道名 → 精确匹配；工程路径 → 精确/段对齐后缀/子串（`~` 会展开）；裸项目名 → 剥哈希基名兜底。无参数走自动策略：唯一实例直接配；多实例仅当 cwd 唯一包含于某工程时消歧（CLI；MCP 进程 cwd 不代表项目，列清单由 `pair(project_path:)` 显式选择）
 - TCP 连接复用相同的 4 字节长度前缀 + UTF-8 JSON 协议
-- `PipeInfo` 模型通过 `Host`/`Port`/`IsRemote` 字段区分本地和远程实例
+- `PipeInfo` 模型通过 `Host`/`Port`/`IsRemote` 字段区分本地和远程实例；富化扫描（`ScanPipesEnrichedAsync`）另回填 `ProjectPath`/`UnityVersion`/`IsEditor`/`Responding`
 
 ---
 
@@ -255,15 +257,15 @@ MCP Server 采用 **无状态连接模式**：
 
 ## 配对配置
 
-配对信息保存在项目根目录的 `.unityuse/connection` 文件中，JSON 格式：
+配对信息保存在项目根目录的 `.unityuse/connection` 文件中，JSON 格式（`project_path` 是 2026-10-27 起的自愈/路径寻址锚点，旧配置无此字段）：
 
 ```json
-{"name":"unity_use_unityllm"}
+{"name":"unity_use_unityllm_a1b2c3d4","project_path":"/Users/me/Dev/UnityLLM"}
 ```
 
 远程 Runtime 实例：
 ```json
-{"name":"unity_use_runtime_myapp","host":"192.168.1.100","port":62211}
+{"name":"unity_use_runtime_myapp","host":"192.168.1.100","port":62211,"project_path":"/builds/MyApp"}
 ```
 
 向后兼容旧版纯文本格式（仅保存管道名称）。
@@ -282,16 +284,17 @@ MCP Server 采用 **无状态连接模式**：
     │                    │
     │                    ├── [存在] ──> 连接 → 执行 → 断开
     │                    │
-    │                    └── [不存在] ──> 检查可用管道
+    │                    └── [不存在] ──> 按 project_path/基名自愈 (PairingPolicy.ReresolveConfig)
     │                                        │
-    │                                        ├── [1个新管道] ──> 提示项目名变化
-    │                                        ├── [多个管道] ──> 提示重新配对
-    │                                        └── [无管道] ──> 提示无可用实例
+    │                                        ├── [唯一命中同一工程] ──> 改写配置（stderr 宣布）→ 重连
+    │                                        ├── [无法唯一确定] ──> 列实例（带工程路径）提示显式 pair
+    │                                        └── [零实例] ──> 宽限轮询后提示（域重载/已关闭）
     │
-    └── [无配置] ──> 自动扫描 (本地管道 + UDP 信标)
+    └── [无配置] ──> 富化自动扫描 (本地管道 + UDP 信标，逐实例 ping 回填 project_path)
                          │
-                         ├── [1个实例] ──> 自动配对 → 连接 → 执行 → 断开
-                         ├── [多个实例] ──> 提示需要配对
+                         ├── [1个实例] ──> 自动配对（响亮宣布工程路径）→ 连接 → 执行 → 断开
+                         ├── [多个实例 + cwd 唯一包含] ──> 自动配对该工程（CLI；MCP 列清单）
+                         ├── [多个实例其余情况] ──> 列实例（带工程路径）提示显式 pair
                          └── [无实例] ──> 提示无可用实例
 ```
 

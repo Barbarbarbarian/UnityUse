@@ -11,8 +11,8 @@ namespace UnityUse.Mcp.Server.Tools;
 public class ConnectionTools : StatelessToolBase
 {
     [McpServerTool(Title = "Scan Unity Editors", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Scan for available Unity connections. By default only enumerates local named pipes (Editor instances) — no network access. With include_lan=true, additionally sends UDP probes across the LAN to discover remote Players (TCP endpoints; host/port included when remote); requires Enable Lan Discovery to be turned on in the Player-side UnityUseRuntimeServer (off by default), i.e. explicitly enabled on both ends.")]
-    public string Scan([Description("Keyword to filter by project name (optional, substring match)")] string? query = null,
+     Description("Scan for available Unity connections with live metadata: each instance is pinged (parallel) so the result carries project_path, unity_version, is_editor and responding — pair accepts a project path as the target, which is the reliable selector when several editors are open. By default only enumerates local named pipes (Editor instances) — no network access. With include_lan=true, additionally sends UDP probes across the LAN to discover remote Players (TCP endpoints; host/port included when remote); requires Enable Lan Discovery to be turned on in the Player-side UnityUseRuntimeServer (off by default), i.e. explicitly enabled on both ends. responding=false means a socket file exists but nobody answers (blocked main loop or a half-dead process).")]
+    public async Task<string> Scan([Description("Keyword to filter by pipe name OR project path substring (optional)")] string? query = null,
         [Description("Also discover LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false)")] bool include_lan = false)
     {
         Logger.Debug($"Scan called, query={query}, include_lan={include_lan}");
@@ -20,7 +20,7 @@ public class ConnectionTools : StatelessToolBase
         try
         {
             using var connection = new ConnectionManager();
-            var pipeList = connection.ScanPipes(query, includeLan: include_lan);
+            var pipeList = await connection.ScanPipesEnrichedAsync(query, includeLan: include_lan);
             Logger.Debug($"Scan found {pipeList.Count} pipes");
 
             var response = new Models.ScanResponse
@@ -33,7 +33,12 @@ public class ConnectionTools : StatelessToolBase
                     // (此前模型里有这两个字段却从不填充,远程实例在 scan 里"看得见连不上")
                     Host = p.Host,
                     Port = p.Port,
-                    IsRemote = p.IsRemote
+                    IsRemote = p.IsRemote,
+                    // ping 富化（2026-10-27 路径寻址）：路径寻址与多编辑器消歧的原料
+                    ProjectPath = p.ProjectPath,
+                    UnityVersion = p.UnityVersion,
+                    IsEditor = p.IsEditor,
+                    Responding = p.Responding
                 }).ToList()
             };
 
@@ -49,105 +54,149 @@ public class ConnectionTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Pair Unity Editor", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Pair with a Unity Editor. On success returns the project name, Unity version, render pipeline, current scene, play state, and package import form (junction info). No need to call again after pairing — other tools connect automatically. When this call CREATES the .unityuse config dir, the response carries connection_dir_note with the full path — verify it is your intended working root (the dir follows the process CWD) and add .unityuse/ to .gitignore.")]
-    public async Task<string> Pair([Description("Named pipe name (e.g. 'unity_use_myproject'); for a remote Player pass 'host:port'. When omitted, auto-scans (local pipes only by default): auto-pairs only when exactly one usable connection is found; with multiple instances it errors and lists them")] string? pipe_name = null,
+     Description("Pair with a Unity instance. On success returns the project name and path, Unity version, render pipeline, current scene, play state, and package import form (junction info). No need to call again after pairing — other tools connect automatically, and a saved pairing self-heals across pipe renames by project path. Target selection: project_path is the RELIABLE selector (this server's working directory is NOT your project) — pass it whenever more than one editor may be running. Accepts a project root path (exact, path suffix like 'Dev/MyGame', or just the project folder name), a full pipe name from scan, or 'host:port' for a remote Player. When both are omitted, auto-pairs only when exactly one instance is live. When this call CREATES the .unityuse config dir, the response carries connection_dir_note with the full path — verify it is your intended working root and add .unityuse/ to .gitignore.")]
+    public async Task<string> Pair([Description("Full pipe name (e.g. 'unity_use_myproject_a1b2c3d4' from scan); for a remote Player pass 'host:port'. Precedence: host:port syntax > project_path > pipe_name")] string? pipe_name = null,
+        [Description("Unity project root path (or its tail / folder name) — preferred over pipe_name when several editors are open; resolved against the live instances' pinged project paths")] string? project_path = null,
         [Description("Auto-scan also covers LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false). When the target is known, passing host:port directly is simpler")] bool include_lan = false,
         [Description("Pairing token for a token-protected remote Player (set on its UnityUseRuntimeServer component). Stored in .unityuse/connection; only a one-time proof ever goes on the wire")] string? token = null)
     {
-        Logger.Debug($"Pair called, pipe_name={pipe_name}, include_lan={include_lan}");
+        Logger.Debug($"Pair called, pipe_name={pipe_name}, project_path={project_path}, include_lan={include_lan}");
 
-        // 如果没有提供 pipe_name，自动扫描（默认仅本机管道；include_lan 才发 UDP 探测）
+        var selectedArg = project_path ?? pipe_name;
         string? remoteHost = null;
         var remotePort = 0;
-        if (string.IsNullOrEmpty(pipe_name))
-        {
-            Logger.Debug("No pipe specified, auto-scanning...");
 
-            using var scanConnection = new ConnectionManager();
-            var pipes = scanConnection.ScanPipes(null, includeLan: include_lan);
+        // host:port 语法探测不需要扫描
+        if (selectedArg != null && PairingPolicy.TrySplitHostPort(selectedArg, out var explicitHost, out var explicitPort))
+        {
+            using var direct = new ConnectionManager();
+            return await PairTcpAsync(direct, explicitHost, explicitPort, token);
+        }
+
+        using var connection = new ConnectionManager();
+
+        if (selectedArg != null)
+        {
+            // 显式目标：富化扫描后统一解析（管道名/工程路径/项目名）。MCP 进程 cwd 不代表
+            // 项目，不做 cwd 包含消歧——显式参数本身就是选择器
+            var probed = await connection.ScanPipesEnrichedAsync(null, includeLan: include_lan);
+            var target = PairingPolicy.Resolve(selectedArg, probed, cwd: null);
+            switch (target.Kind)
+            {
+                case PairTargetKind.None:
+                    return JsonSerializer.Serialize(new PairResponse
+                    {
+                        Success = false,
+                        Error = "No Unity instances found. Please ensure Unity is running with the MCP package loaded."
+                    }, JsonOptions);
+                case PairTargetKind.NotFound:
+                    return JsonSerializer.Serialize(new PairResponse
+                    {
+                        Success = false,
+                        Error = $"No live instance matches '{selectedArg}'. Live instance(s):\n{PairingPolicy.FormatCandidates(probed)}\n" +
+                                "Accepted: full pipe name | project path (exact/suffix/basename) | host:port"
+                    }, JsonOptions);
+                case PairTargetKind.Ambiguous:
+                    return JsonSerializer.Serialize(new PairResponse
+                    {
+                        Success = false,
+                        Error = $"{target.Candidates.Count} live instances match '{selectedArg}' — specify one: " +
+                                $"pair(project_path: \"<project-path>\")\n{PairingPolicy.FormatCandidates(target.Candidates)}"
+                    }, JsonOptions);
+            }
+
+            var chosen = target.Pipe!;
+            if (chosen.IsRemote && !string.IsNullOrEmpty(chosen.Host) && chosen.Port.HasValue)
+            {
+                remoteHost = chosen.Host;
+                remotePort = chosen.Port.Value;
+            }
+            else
+            {
+                selectedArg = chosen.Name;
+            }
+        }
+        else
+        {
+            // 自动扫描（默认仅本机管道；include_lan 才发 UDP 探测）
+            Logger.Debug("No target specified, auto-scanning...");
+            var pipes = await connection.ScanPipesEnrichedAsync(null, includeLan: include_lan);
 
             if (pipes.Count == 0)
             {
-                var errorResponse = new PairResponse
+                return JsonSerializer.Serialize(new PairResponse
                 {
                     Success = false,
                     Error = "No Unity instances found. Please ensure Unity is running with the MCP package loaded."
-                };
-                return JsonSerializer.Serialize(errorResponse, JsonOptions);
+                }, JsonOptions);
             }
 
             if (pipes.Count > 1)
             {
-                var projectNames = pipes.Select(p => p.ProjectName).ToList();
-                var errorResponse = new PairResponse
+                return JsonSerializer.Serialize(new PairResponse
                 {
                     Success = false,
-                    Error = $"Multiple Unity instances found ({pipes.Count}): {string.Join(", ", projectNames)}. Please specify pipe_name to pair with a specific instance."
-                };
-                return JsonSerializer.Serialize(errorResponse, JsonOptions);
+                    Error = $"Multiple Unity instances found ({pipes.Count}) — this server's working directory does not identify a project. Specify one:\n" +
+                            $"{PairingPolicy.FormatCandidates(pipes)}\nUse pair(project_path: \"<project-path>\") to select."
+                }, JsonOptions);
             }
 
-            // 只有一个实例
-            var singlePipeName = pipes[0].Name;
+            var pipe = pipes[0];
 
-            // 检查是否有之前保存的配对，且项目名是否变化
+            // 项目变更守卫：保存的配置指向别的工程时要求显式确认。同一工程的改名迁移
+            // （包升级换哈希名）不算变更——按 project_path 精确比较，旧配置退化按基名
             var savedConfig = ConfigManager.LoadConnection();
-            var savedName = savedConfig?.Name;
-            if (!string.IsNullOrEmpty(savedName) && savedName != singlePipeName)
+            if (savedConfig != null && !savedConfig.IsTcp && !string.IsNullOrEmpty(savedConfig.Name) &&
+                !IsSameProject(savedConfig, pipe))
             {
-                var oldProject = ExtractProjectName(savedName);
-                var newProject = pipes[0].ProjectName;
-                var errorResponse = new PairResponse
+                var oldProject = PipeName.BaseNameOf(savedConfig.Name);
+                return JsonSerializer.Serialize(new PairResponse
                 {
                     Success = false,
-                    Error = $"Project name changed from '{oldProject}' to '{newProject}'. Please run 'pair(pipe_name: \"{singlePipeName}\")' to confirm pairing with the new project."
-                };
-                return JsonSerializer.Serialize(errorResponse, JsonOptions);
+                    Error = $"Project identity changed from '{oldProject}' to '{pipe.ProjectName}'. " +
+                            $"Please run 'pair(project_path: \"{pipe.ProjectPath ?? pipe.Name}\")' to confirm pairing with the new project."
+                }, JsonOptions);
             }
 
-            pipe_name = singlePipeName;
-            Logger.Debug($"Auto-pairing with single instance: {pipe_name}");
-
-            // 远程 Player(UDP beacon 发现):Name 是项目名,当管道名连必然超时——
-            // 走 TCP 分支(与 CLI pair 同款);此前 MCP 只能配对本地编辑器
-            if (pipes[0].IsRemote && !string.IsNullOrEmpty(pipes[0].Host) && pipes[0].Port.HasValue)
+            if (pipe.IsRemote && !string.IsNullOrEmpty(pipe.Host) && pipe.Port.HasValue)
             {
-                remoteHost = pipes[0].Host;
-                remotePort = pipes[0].Port.Value;
+                // 远程 Player(UDP beacon 发现):Name 是项目名,当管道名连必然超时——走 TCP 分支
+                remoteHost = pipe.Host;
+                remotePort = pipe.Port.Value;
+            }
+            else
+            {
+                selectedArg = pipe.Name;
             }
         }
-
-        // 验证连接（includeAddons=true：让 Unity 端在 ping 响应中附带 addon 列表）
-        using var connection = new ConnectionManager();
 
         // 远程 Player 的两种形态:beacon 自动发现的 TCP 端点 / 显式 pair("host:port")
         if (remoteHost != null)
         {
             return await PairTcpAsync(connection, remoteHost, remotePort, token);
         }
-        if (pipe_name != null && pipe_name.Contains(':'))
-        {
-            var parts = pipe_name.Split(':');
-            if (parts.Length == 2 && int.TryParse(parts[1], out var explicitPort))
-            {
-                return await PairTcpAsync(connection, parts[0], explicitPort, token);
-            }
-        }
 
-        var result = await connection.ConnectAsync(pipe_name, includeAddons: true);
+        // 验证连接（includeAddons=true：让 Unity 端在 ping 响应中附带 addon 列表）。
+        // remoteHost 为 null 则上方两个分支必然已给 selectedArg 赋了管道名（路径分析推不出，断言之）
+        var result = await connection.ConnectAsync(selectedArg!, includeAddons: true);
 
         if (!result.Success)
         {
-            var errorResponse = new PairResponse
+            return JsonSerializer.Serialize(new PairResponse
             {
                 Success = false,
                 Error = result.Error
-            };
-            return JsonSerializer.Serialize(errorResponse, JsonOptions);
+            }, JsonOptions);
         }
 
-        // 保存配置（目录新建时拿到回显提示，填入响应供 agent 核对 CWD）
-        var connectionDirNote = ConfigManager.SaveConnection(pipe_name);
+        // 保存配置（目录新建时拿到回显提示，填入响应供 agent 核对 CWD）。
+        // selectedArg 与上方 ConnectAsync 同理：走到这里必已赋管道名（路径分析推不出，断言之）
+        var connectionDirNote = ConfigManager.SaveConnection(new ConnectionConfig
+        {
+            Name = selectedArg!,
+            Token = token,
+            ProjectPath = result.ProjectPath
+        });
 
         var response = new PairResponse
         {
@@ -162,7 +211,7 @@ public class ConnectionTools : StatelessToolBase
             EditorInteractionMode = result.EditorInteractionMode,
             PackageIsLink = result.PackageIsLink,
             PackagePath = result.PackagePath,
-            PipeName = pipe_name,
+            PipeName = selectedArg,
             ProjectPath = result.ProjectPath
         };
 
@@ -178,6 +227,16 @@ public class ConnectionTools : StatelessToolBase
         }
 
         return JsonSerializer.Serialize(response, JsonOptions);
+    }
+
+    /// <summary>保存的配置与扫描到的实例是否同一目标（名字相等 / project_path 相等 / 旧配置退化基名相等）。</summary>
+    private static bool IsSameProject(ConnectionConfig saved, UnityUse.Core.Models.PipeInfo pipe)
+    {
+        if (saved.Name == pipe.Name) return true;
+        if (!string.IsNullOrEmpty(saved.ProjectPath) && !string.IsNullOrEmpty(pipe.ProjectPath))
+            return PipeName.SamePath(saved.ProjectPath, pipe.ProjectPath);
+        return string.Equals(PipeName.BaseNameOf(saved.Name), PipeName.BaseNameOf(pipe.Name),
+            StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -199,7 +258,7 @@ public class ConnectionTools : StatelessToolBase
 
         var connectionDirNote = ConfigManager.SaveConnection(new ConnectionConfig
         {
-            Name = $"{host}:{port}", Host = host, Port = port, Token = token
+            Name = $"{host}:{port}", Host = host, Port = port, Token = token, ProjectPath = tcpResult.ProjectPath
         });
 
         return JsonSerializer.Serialize(new PairResponse
@@ -218,18 +277,5 @@ public class ConnectionTools : StatelessToolBase
             PipeName = $"{host}:{port}",
             ProjectPath = tcpResult.ProjectPath
         }, JsonOptions);
-    }
-
-    /// <summary>
-    /// 从管道名称提取项目名
-    /// </summary>
-    private static string ExtractProjectName(string pipe_name)
-    {
-        const string Prefix = "unity_use_";
-        if (pipe_name.StartsWith(Prefix, StringComparison.Ordinal))
-        {
-            return pipe_name.Substring(Prefix.Length);
-        }
-        return pipe_name;
     }
 }

@@ -15,6 +15,7 @@ public interface IConnectionManager
     bool IsConnected { get; }
 
     IReadOnlyList<PipeInfo> ScanPipes(string? query = null, bool includeLan = false);
+    Task<IReadOnlyList<PipeInfo>> ScanPipesEnrichedAsync(string? query = null, bool includeLan = false);
     Task<ConnectResult> ConnectAsync(string pipeName, bool includeAddons = false);
     Task<ConnectResult> ConnectTcpAsync(string host, int port, bool includeAddons = false, string? token = null);
     Task DisconnectAsync();
@@ -82,6 +83,88 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 results.Add(p);
         }
         return results;
+    }
+
+    /// <summary>
+    /// 扫描 + 逐实例 ping 富化（2026-10-27 路径寻址）：为每个实例回填 ProjectPath /
+    /// UnityVersion / IsEditor / Responding。并行探测（信号量限流），每探针独立连接、
+    /// 独立超时；探测失败的实例 Responding=false 仍保留在列表里——"有套接字文件但
+    /// 不应答"（主循环被堵/半死进程）本身是要暴露的状态。全量枚举后再按 query 过滤：
+    /// 路径匹配只有拿到 ping 的 ProjectPath 才做得了。
+    /// </summary>
+    public async Task<IReadOnlyList<PipeInfo>> ScanPipesEnrichedAsync(string? query = null, bool includeLan = false)
+    {
+        var pipes = ScanPipes(null, includeLan);
+        await ProbePipesAsync(pipes);
+
+        if (!string.IsNullOrEmpty(query))
+        {
+            pipes = pipes.Where(p =>
+                p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                (p.ProjectPath != null && p.ProjectPath.Contains(query, StringComparison.OrdinalIgnoreCase)))
+                .ToList();
+        }
+        return pipes;
+    }
+
+    /// <summary>并行探测全部实例（信号量限流 4，单探针独立超时）。</summary>
+    public static async Task ProbePipesAsync(IReadOnlyList<PipeInfo> pipes, int timeoutMs = 3000)
+    {
+        using var gate = new SemaphoreSlim(4);
+        await Task.WhenAll(pipes.Select(async p =>
+        {
+            await gate.WaitAsync();
+            try { await ProbePipeAsync(p, timeoutMs); }
+            catch { p.Responding = false; }
+            finally { gate.Release(); }
+        }));
+    }
+
+    /// <summary>
+    /// 单实例探测：连接 + ping + 回填富化字段。只读元数据，全程用独立连接，
+    /// 绝不触碰调用方 ConnectionManager 的实例连接状态（_pipe/_tcp*）。
+    /// </summary>
+    public static async Task ProbePipeAsync(PipeInfo pipe, int timeoutMs = 3000)
+    {
+        pipe.Responding = false;
+
+        if (pipe.IsRemote)
+        {
+            using var client = new TcpClient();
+            using var cts = new CancellationTokenSource(timeoutMs);
+            await client.ConnectAsync(pipe.Host!, pipe.Port!.Value, cts.Token);
+            var stream = client.GetStream();
+            var response = await PipeProtocol.SendAndWaitAsync(stream, BuildPingJson(includeAddons: false), cts.Token);
+            if (response == null) return;
+            // 受保护 Player 对未鉴权 ping 回 AUTH_REQUIRED+nonce：有应答即活，
+            // 元数据以信标广播为准（不追加）
+            if (ExtractAuthNonce(response) != null)
+            {
+                pipe.Responding = true;
+                return;
+            }
+            ApplyPing(pipe, ParsePingResponse(response));
+            return;
+        }
+
+        var pipeName = pipe.Name.StartsWith(@"\\.\pipe\", StringComparison.Ordinal)
+            ? pipe.Name.Substring(@"\\.\pipe\".Length)
+            : pipe.Name;
+        using var namedPipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        using var probeCts = new CancellationTokenSource(timeoutMs);
+        await namedPipe.ConnectAsync(probeCts.Token);
+        var resp = await PipeProtocol.SendAndWaitAsync(namedPipe, BuildPingJson(includeAddons: false), probeCts.Token);
+        if (resp == null) return;
+        ApplyPing(pipe, ParsePingResponse(resp));
+    }
+
+    private static void ApplyPing(PipeInfo pipe, PingResponse? ping)
+    {
+        if (ping == null || !ping.Success) return;
+        pipe.Responding = true;
+        pipe.ProjectPath = ping.ProjectPath;
+        pipe.UnityVersion = ping.UnityVersion;
+        pipe.IsEditor = ping.IsEditor;
     }
 
     /// <summary>
@@ -566,24 +649,15 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
     private static string ExtractProjectName(string pipeName)
     {
-        const string Prefix = "unity_use_";
         var name = pipeName;
 
-        if (pipeName.StartsWith(@"\\.\pipe\", StringComparison.Ordinal))
-        {
-            name = pipeName.Substring(@"\\.\pipe\".Length);
-        }
-        else if (pipeName.StartsWith("/tmp/", StringComparison.Ordinal))
+        if (pipeName.StartsWith("/tmp/", StringComparison.Ordinal))
         {
             name = pipeName.Substring("/tmp/".Length);
         }
 
-        if (name.StartsWith(Prefix, StringComparison.Ordinal))
-        {
-            return name.Substring(Prefix.Length);
-        }
-
-        return name;
+        // BaseNameOf 处理 \\.\pipe\ 前缀、unity_use_ 前缀与 2026-10-27 哈希后缀
+        return PipeName.BaseNameOf(name);
     }
 
     public void Dispose()

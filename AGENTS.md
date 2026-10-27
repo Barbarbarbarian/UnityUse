@@ -36,7 +36,10 @@ cd UnityUseCli && dotnet run -- scan
 
 # Or the published CLI (no dotnet needed):
 #   Publish/NovaUnityUse_Latest/win-x64/unity_use_cli_skill/bin/UnityUse.exe
-# Notes: `pair` takes the FULL pipe name (e.g. `UnityUse.exe pair unity_use_myproject`);
+# Notes: `pair` takes a project path (full, path suffix like `Dev/MyGame`, or just the
+# project folder name), the FULL pipe name (e.g. `unity_use_myproject_a1b2c3d4`), or
+# host:port — pipe names carry a path-hash suffix (2026-10-27); scan lists them with
+# project paths. Saved configs self-heal across pipe renames by project path.
 # `execute_script` does not echo return_value — Debug.Log it and read via `get_logs --filter`.
 # Connection config: .unityuse/connection in the current working directory (TCP or pipe).
 # Global `--json` (or env UNITYUSE_JSON=1) on ANY command: Unity JSON response on stdout.
@@ -213,10 +216,10 @@ Transmission mode: `PipeTransmissionMode.Byte` (Named Pipe), standard stream (TC
 
 | Transport | Path/Port |
 |-----------|-----------|
-| Named Pipe (Windows) | `\\.\pipe\unity_use_<project_name>` |
-| Named Pipe (Unix) | Logical name `unity_use_<project_name>`; socket at `<GetTempPath()>/CoreFxPipe_<name>` (Linux `/tmp`, macOS `$TMPDIR` — NOT `/tmp`) |
+| Named Pipe (Windows) | `\\.\pipe\unity_use_<project_name>_<8-hex path hash>` (hash = SHA-256 of the normalized project path, first 8 chars) |
+| Named Pipe (Unix) | Logical name `unity_use_<project_name>_<8-hex path hash>`; socket at `<GetTempPath()>/CoreFxPipe_<name>` (Linux `/tmp`, macOS `$TMPDIR` — NOT `/tmp`) |
 | TCP | Port 62211 |
-| UDP Beacon | Port 19876 |
+| UDP Beacon | Port 19876 (beacon `name` stays the readable `unity_use_runtime_<product>` for Players) |
 
 ## UCMD Script Executor
 

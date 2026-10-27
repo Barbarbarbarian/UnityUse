@@ -38,6 +38,12 @@ jobs:
       - run: dotnet build mcp-unity.sln -c Release --no-restore
       - name: CLI smoke test
         run: dotnet run --project UnityUseCli -c Release --no-build -- help
+      # File-based console tests (xUnit-free; see each file's header). Both compile
+      # UnityUseCore via #:project, so run after the solution build.
+      - name: Connection logic tests
+        run: dotnet run tools/ConnectionLogicTests.cs
+      - name: Embedded docs catalog test
+        run: dotnet run tools/EmbeddedDocsCatalogTests.cs
 
   version-sync:
     name: Version single-source check

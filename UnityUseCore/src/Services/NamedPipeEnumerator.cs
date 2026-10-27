@@ -134,11 +134,7 @@ public static class NamedPipeEnumerator
 
     private static string ExtractProjectName(string pipeName)
     {
-        // 从 "unity_use_projectname" 提取 "projectname"
-        if (pipeName.StartsWith(PipePrefix, StringComparison.Ordinal))
-        {
-            return pipeName.Substring(PipePrefix.Length);
-        }
-        return pipeName;
+        // BaseNameOf 处理 unity_use_ 前缀与 2026-10-27 路径哈希后缀（显示用基名）
+        return PipeName.BaseNameOf(pipeName);
     }
 }

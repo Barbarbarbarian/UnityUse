@@ -24,7 +24,7 @@ import type { JsonValue } from '@deepseek-ai/dsh-util-values'
 import { requestWith } from '../core/client.ts'
 import { UnityUseError } from '../core/envelope.ts'
 import type { ConnectionTarget, ConnectionFile } from '../core/connection.ts'
-import { parseConnectionFile, toTarget, editorPipeForProject } from '../core/connection.ts'
+import { parseConnectionFile, toTarget, resolveProjectPipe, stripHashSuffix } from '../core/connection.ts'
 import { NetTransport } from '../node/transport.ts'
 
 export const name = 'novaunity-dsh-plugin'
@@ -34,7 +34,17 @@ export const inject = ['tools']
  * `.unityuse/connection` under the calling session's workspace (host process
  * cwd only as a last resort — the server launch directory is not the user's), else a structured error. */
 function resolveTarget(project: string | undefined, exec: ToolExecution): ConnectionTarget {
-  if (project !== undefined && project !== '') return editorPipeForProject(project)
+  if (project !== undefined && project !== '') {
+    // 完整管道名直接用；裸项目名经扫描消歧——2026-10-27 哈希命名后按名构造
+    // `unity_use_<name>` 不再可靠（同名工程并开时管道名带路径哈希后缀）
+    if (project.startsWith('unity_use_')) return { kind: 'pipe', name: project }
+    const { pipes } = scanPipes(undefined)
+    try {
+      return resolveProjectPipe(project, pipes)
+    } catch (error) {
+      throw new UnityUseError('cli', error instanceof Error ? error.message : String(error))
+    }
+  }
   const base = exec.agent?.session.header.cwd
   const candidates = base !== undefined && isAbsolute(base)
     ? [join(base, '.unityuse/connection'), '.unityuse/connection']
@@ -505,7 +515,7 @@ function scanPipes(query: string | undefined): { pipes: Array<{ name: string; pr
   const pipes = [...names]
     .filter((name) => needle === undefined || name.toLowerCase().includes(needle))
     .sort()
-    .map((name) => ({ name, project_name: name.slice(PIPE_PREFIX.length) }))
+    .map((name) => ({ name, project_name: stripHashSuffix(name).slice(PIPE_PREFIX.length) }))
   return { pipes }
 }
 

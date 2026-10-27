@@ -11,6 +11,16 @@ public class PipeInfo
     public int? Port { get; init; }
     /// <summary>远程 Player(TCP/beacon 发现);本地编辑器为 false/缺省</summary>
     public bool? IsRemote { get; init; }
+
+    // ── ping 富化字段（2026-10-27 路径寻址，来自 ScanPipesEnrichedAsync）──
+    /// <summary>Unity 工程根目录（Runtime Player 为构建产物路径）。pair 按路径寻址的锚点。</summary>
+    public string? ProjectPath { get; init; }
+    /// <summary>Unity 版本（ping 响应）。</summary>
+    public string? UnityVersion { get; init; }
+    /// <summary>true=Editor，false=Runtime Player。</summary>
+    public bool? IsEditor { get; init; }
+    /// <summary>ping 是否有应答（AUTH_REQUIRED 也算活；null=未探测）；false=有套接字但不应答。</summary>
+    public bool? Responding { get; init; }
 }
 
 /// <summary>

@@ -12,6 +12,30 @@ it became a derived field), not official release dates.
 
 ### Added
 
+**path-based pairing (connect by project path, not just pipe names)**
+
+- `pair` accepts a Unity project root path in three tiers — exact path,
+  path suffix (`Dev/MyGame`, bare folder name `MyGame`), substring —
+  plus `~` expansion; the old full-pipe-name form keeps working. The
+  "pair takes the FULL pipe name" gotcha is gone
+- `scan` (CLI `scan` / MCP `scan`) now pings every discovered instance in
+  parallel and reports `project_path` / `unity_version` / `is_editor` /
+  `responding` per instance; dead socket files from crashed editors show
+  up as `[not responding]` instead of looking alive; `query` filters by
+  pipe name OR project path
+- auto-pairing gained a cwd rule: with several instances live, the CLI
+  auto-pairs only the instance whose project root contains the current
+  working directory (announced loudly with the project path and a switch
+  hint); otherwise it errors listing all instances with their paths.
+  MCP keeps list-and-ask (its process cwd is not the project); its `pair`
+  tool gained a `project_path` parameter as the reliable selector, and
+  every auto-connected tool response now carries `_auto_connected_path`
+- saved connections self-heal across pipe renames: when the paired pipe
+  name disappears but the same project root is live (package upgrade
+  renamed the pipe), the CLI/MCP re-point the config by stored
+  `project_path` (legacy configs: by basename) and announce it — no
+  manual re-pair needed
+
 **USL action verbs + wait-until-true (the sequence-language upgrade)**
 
 - action-verb family: log (timeline breadcrumbs, info/warning/error),
@@ -122,6 +146,36 @@ it became a derived field), not official release dates.
   silently lost)
 
 ### Changed
+
+- **Editor/Player pipe names carry a path-hash suffix (BREAKING for anyone
+  keying on the bare name)**: `unity_use_<basename>` →
+  `unity_use_<basename>_<8hex>` where the hash derives deterministically
+  from the project's full path. Same-name projects open side by side no
+  longer fight over the single-instance pipe (the second editor used to
+  loop on "All pipe instances are busy"), and the name is stable across
+  domain reloads, restarts and claim order. Runtime Players: the local
+  Mono pipe gets the same suffix (from the build output path; explicit
+  `_pipeNameOverride` is used verbatim); the UDP beacon name stays the
+  readable `unity_use_runtime_<product>` (display/filter metadata only —
+  clients connect via host:port). Old saved configs migrate via the
+  self-heal above; the legacy bare-name form is still accepted by
+  `pair`/DSH `project` and resolved through a scan
+- **auto-pair policy tightened (BREAKING for scripts relying on exit 0)**:
+  a bare `pair` with multiple live instances now exits 1 in text mode too
+  (it always did in `--json`), listing every instance with its project
+  path; the per-command auto-connect follows the same rule and only
+  picks by cwd containment as described under Added. Explicit-target
+  TCP pairing now stores host/port properly (a directly-paired
+  `host:port` previously serialized without them, breaking `IsTcp`)
+- dsh-plugin `project` argument resolves through a live pipe scan
+  (hash-stripped basename match) instead of constructing
+  `unity_use_<project>`; zero or multiple matches produce a structured
+  error listing the live pipes; a full pipe name is still accepted
+  verbatim
+- new `tools/ConnectionLogicTests.cs` (file-based console test, runs in
+  the CI build job) pins the naming/sanitization/path-containment/
+  pair-resolution/self-heal decision tables (69 checks); the embedded
+  docs catalog test now also runs in the CI build job
 
 - **pairing-token authentication for remote Players (TCP), and the remote surface fails
   closed in Release builds (BREAKING for newly placed components)**. Design (agreed
