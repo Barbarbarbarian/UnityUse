@@ -16,12 +16,14 @@ This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI 
 ## CLI Path
 
 ```bash
-<skill_dir>/bin/UnityUse.exe     # default publish path (relative to skill dir)
+<skill_dir>/bin/UnityUse         # default publish path (.exe on Windows; relative to skill dir)
 UnityUse help                    # list all available commands
 UnityUse help <command>          # detailed help
 ```
 
 ## Workflow
+
+The loop: `scan` → `pair` → `list_hierarchy` → `get_object` → `execute_script` → `get_logs` (check results).
 
 ### 1. Pair with Unity
 
@@ -81,10 +83,10 @@ UnityUse execute_script addon.ucmd --args-file args.json           # JSON file �
 
 # Inline (same executor/semantics; strict semicolons; error line/column relative to the code):
 UnityUse execute_code --code 'log(1 + 2);'
-UnityUse execute_code 'var v = go.GetComponent(TMPro.TMP_Text); return v.text;'
+UnityUse execute_code 'var v = go.GetComponent<TMPro.TMP_Text>(); return v.text;'
 # Multi-line / quotes / Unicode → --code-b64 (UTF-8 base64, no shell escaping). PowerShell:
 $code = @'
-var v = go.GetComponent(TMPro.TMP_Text);
+var v = go.GetComponent<TMPro.TMP_Text>();
 log("角度: 45\u00B0");
 '@
 UnityUse execute_code --code-b64 ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($code)))
@@ -150,8 +152,8 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 UCMD is a command-style, interpreted scripting language based on C# syntax, with deliberate relaxations for LLM-generated code — and these key restrictions:
 
 - **Statements end with `;` (strictly enforced)** — every simple statement, including `using`/`break`/`continue`/`return`/`throw`; block statements (`if`/`while`/`for`/`foreach`/function bodies) are exempt. A missing semicolon is reported as `Expected ';'` pointing at the next token. Expressions continue across lines when a line ends with an operator or `.`
-- **Declaration forms** (2026-10 live-verified): `var` always works; explicit declarations accept primitives (`int i = 0;`), using-resolved short names (`Button b;`), and generic forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`) — but **NOT plain dotted names** (`UnityEngine.UI.Button b;` → `Unexpected token`). Dotted names in **expression positions** always work (`GetComponent(TMPro.TMP_Text)`)
-- **Expression-body lambdas** (`x => x > 3`, `(a, b) => a - b`) are supported with a delegate whitelist (`Func`/`Action` 0\u20132 args, `Predicate<T>`, `Comparison<T>`); statement-body (`x => { ... }`) is not \u2014 multi-statement logic uses `foreach`/`for`. LINQ methods taking lambda arguments (`Where`/`Select`/`OrderBy`) work
+- **Declaration forms** (2026-10 live-verified): `var` always works; explicit declarations accept primitives (`int i = 0;`), using-resolved short names (`Button b;`), and generic forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`) — but **NOT plain dotted names** (`UnityEngine.UI.Button b;` → `Unexpected token`). Dotted names in **expression positions** always work (`GetComponent<TMPro.TMP_Text>()`)
+- **Expression-body lambdas** (`x => x > 3`, `(a, b) => a - b`) are supported with a delegate whitelist (`Func`/`Action` 0–2 args, `Predicate<T>`, `Comparison<T>`); statement-body (`x => { ... }`) is not — multi-statement logic uses `foreach`/`for`. LINQ methods taking lambda arguments (`Where`/`Select`/`OrderBy`) work
 - Reflection **reads** are allowed (`typeof`, `GetType()`, `GetField(s)`, `GetValue`); reflection **writes** and arbitrary `Invoke` are blocked — writes go through `PropUtils.SetProperty` (serialized fields, Undo) or `DebugUtils.SetFieldValue` (plain C# objects); inspect via `DebugUtils.GetFields`/`Dump`
 - Auto-imported: `UnityEngine`, `UnityEditor` (Editor only), `System.Collections.Generic` (bare `List<T>`/`Dictionary<K,V>`), `System` (bare String/Convert/Action/Math resolve deterministically; UnityEngine stays first, so bare `Object`/`Random` stay UnityEngine-side). Everything else — including `System.Linq` — needs an explicit `using`, like real Unity C#. Extension-method discovery matches namespaces EXACTLY (a using is not recursive), so importing System does not leak System.Linq extensions. Bare short names that are globally unique in the loaded domain (e.g. `TextMeshProUGUI`, `NavMeshAgent`) still resolve via unique-suffix fallback — ambiguity is project-dependent and errors list all candidates + a using suggestion (bare `Button` — UI vs UIElements, where loaded). Bare `File`/`Path`: use `System.IO.File` fully qualified (read-only whitelist, project-root sandbox)
 
@@ -197,7 +199,7 @@ Confirmed working (2026-10 live-verified):
 
 Not supported (parse or resolution error):
 
-- **Plain dotted type declarations** (`UnityEngine.UI.Button b`, `TMPro.TMP_Text t`) — the top agent trap (Gotcha #1 below)
+- **Plain dotted type declarations** (`UnityEngine.UI.Button b`, `TMPro.TMP_Text t`) — the top agent trap (Gotcha #2 below)
 - Pattern binding `obj is T x` — use `as` + null check
 - Null-conditional indexing `x?[0]` — use `if (x != null) { ... x[0] ... }`
 - Access modifiers on functions (`public` / `static void F() {...}`) — drop the modifier; typed returns and parameters are fine
@@ -239,6 +241,8 @@ foreach (var body in bodies) { body.mass = 1.0f; }
 | `listAssemblies()` / `listTypesInAssembly(asm, "Cast*")` | List loaded assemblies / types matching pattern |
 
 > **Type resolution errors**: `findType("X")` returns the full name, `canResolveType("X")` checks sandbox resolvability.
+
+> **Bare Unity statics**: calls like `Destroy(obj)` / `Instantiate(prefab)` / `FindObjectOfType<T>()` / `DontDestroyOnLoad(go)` resolve through the fallback order **user functions → built-ins → `UnityEngine.Object` statics** — no `Object.` prefix needed. Only `Object` statics work bare (`GameObject.CreatePrimitive` still needs its prefix). Full mechanism: `script_ref builtin`.
 
 ### Built-in Editor Utilities: PropUtils
 
@@ -322,7 +326,7 @@ State files: `.unityuse/` in the CLI working directory (`connection`) and `<proj
 2. **Plain dotted type declarations are a parse error** (`TMPro.TMP_Text t = ...;` → `Unexpected token: 'TMPro'`) → `var`, `using` + short name, or a generic form (`System.Collections.Generic.List<int> l;` works). Missing `;` elsewhere reports cleanly as `Expected ';'` — no cascades
 3. **Object creation limit: 512/script — only UnityEngine.Object instances count** (GameObject/Component/asset objects; `new Vector3`/`new Color` and other value-type temporaries are free) → the error carries both remedies (user raises it in Control Panel, or split into batches) and names the last 3 creations; objects before the failure are NOT rolled back
 4. **`GetComponent` with a fully-qualified abstract base works** (`go.GetComponentInChildren(TMPro.TMP_Text)` returns the concrete subclass) — "(abstract) returns null" is almost always Gotcha #2 in disguise
-5. **Stale screenshots** when paused/unfocused → check `unpaused`/`frame_before`; prefer `get_object` state readback over screenshots
+5. **Game screenshots in a background editor** land via the off-screen fallback (~3s; macOS stops painting background windows) → read the `screenshot_gameview finished` marker: `backend=` (`screencapture`|`manual_rt`) + `ui=` (`composited`|`none`|`partial(...)`) tell the path taken and whether UI made it into the image; for facts prefer `get_object` state readback over pixels
 6. **`SaveOpenScenes` fails in Play mode** — exit play first
 7. **`--delete-on-success` removes the script** — rerunning the path fails file-not-found; use `=false` or `execute_code`
 8. **Chained pwsh commands mix output** — split steps or add `echo "=== step ==="` separators; check `$LASTEXITCODE`
@@ -332,10 +336,6 @@ State files: `.unityuse/` in the CLI working directory (`connection`) and `<proj
 ## Security Restrictions (summary)
 
 Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `Invoke`, or blacklisted members (`OpenURL`, `EditorApplication.Exit`, dialogs); `System.IO` is a read-only whitelist inside the project. Reflection **reads** are allowed. Deny-list = defense-in-depth, **not an isolation boundary — never run untrusted scripts**. Full boundary and category lists: [references/script_ref/safety.md](references/script_ref/safety.md).
-
-## Typical Workflow
-
-`scan` → `pair` → `list_hierarchy` → `get_object` → `execute_script` → `get_logs` (check results).
 
 ## Error Handling
 
