@@ -5,17 +5,29 @@
 > - 兼容 C# 语法：适配人类已有知识、LLM 训练语料，无需 LLM 和人类额外学习
 > - 与 Unity C# 行为一致：同一段代码，在 UCMD 解析器执行，与作为 C# 源码文件的一部分被 Unity 执行，结果应当一致
 
-但是实际情况与理想状况比更复杂。如对于操作编辑器删除场景物体的任务，LLM 很容易生成类似的语句：
+但是实际情况比理想状况更复杂，而且复杂的方式不止一种。例如对于操作编辑器删除场景物体的任务，Agent 很容易生成类似的语句：
 ```csharp
-Object.Destroy("ObjToBeDestroy");
+Object.Destroy(ObjToBeDestroy); // Assume ObjToBeDestroy exists，not "fake null"
 ```
-如果在编辑器下，完全按照 Unity C# 的方式来被执行，ObjToBeDestroy 可能不会从编辑器里消失。脚本执行的行为和结果确实符合相应 C# 代码在被 Unity 执行时的语义，但这是 LLM 所期待的那样吗？ 因此，UCMD 放弃了完全兼容 C# 语法，在少数情况下与 Unity 执行 C# 代码行为不一致，来让脚本的执行更符合实际使用时的预期。
+如果在编辑器下完全按照 Unity C# 的方式来执行：`Object.Destroy` 的延迟销毁挂在帧末，而编辑模式没有帧循环——ObjToBeDestroy 可能永远不会从编辑器里消失。脚本执行的行为和结果确实符合相应 C# 代码在被 Unity 执行时的语义，但这是 Agent 所期待的行为吗？UCMD 在编辑器下将其改调 `Undo.DestroyObjectImmediate`（立即销毁，且可撤销）。
+
+另一类问题方向相反：代码完全合法、执行也"成功"，后果却静默偏离预期。例如反射写入私有字段：
+
+```csharp
+var list = new List<int> { 1, 2, 3 };
+typeof(List<int>).GetField("_size", BindingFlags.NonPublic | BindingFlags.Instance)
+                 .SetValue(list, 0);   // C# 合法且可执行；UCMD 拦截并直接指路正确写法
+```
+
+UCMD 拦截反射写入并给出正确通道（Unity 对象的序列化字段 → `PropUtils.SetProperty`，有 Undo 且持久化；纯 C# 对象 → `DebugUtils.SetFieldValue`）。动机是**正确性**而不只是安全：裸反射写改的是内存镜像，对 Unity 序列化字段而言会在编辑器下次序列化回写时静默还原——"明明改了又变回去"。
+
+因此，UCMD 在少数情况下与 Unity 执行 C# 代码的行为刻意不一致——有时比 C# 更贴心（编辑器语境的立即销毁与撤销），有时比 C# 更严格（拦截合法但后果错误的路径），有时更宽容（放行 Agent 语料里的常见写法）——来让脚本的执行更符合实际使用时的预期。
 
 ## 本文档的范围
 
 本文档记录 **在 UCMD 中合法、但移植到 C# 源码文件中执行时不合法或行为不同的情况**——即 C# 开发者把 UCMD 脚本当作 C# 代码时可能踩到的兼容性坑。
 
-> **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如变量遮蔽、安全限制等；try-catch 自 2026-08 起降级支持，见第 15 节）属于 UCMD 语言本身的约束，详见 [安全限制章节](Embedded/script_ref/safety.md)与[语言限制定界表](Embedded/script_ref/safety.md)。
+> **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如变量遮蔽、语句体 lambda、`out`/`ref`、安全限制等）属于 UCMD 语言本身的约束，分别见第 11/21 节与[安全限制章节](Embedded/script_ref/safety.md)。
 
 ## 1. 匿名对象实现差异（语法兼容，运行时有差异）
 
@@ -127,8 +139,10 @@ rigidbody.mass = 10;  // UCMD: 可访问序列化的私有字段
 **反射不可用**：`GetField`/`GetProperty`/`SetValue`/`BindingFlags` 等反射调用会被拦截并报错（错误信息会直接给出替代写法）。请使用以下方式：
 
 ```ucmd
-// ✗ 错误写法（会被拦截）：
-// light.GetType().GetField("m_Intensity", BindingFlags.NonPublic).SetValue(light, 5);
+// ✗ 错误写法（SetValue 被拦截，错误信息含 PropUtils/DebugUtils 指路）：
+// var list = new List<int> { 1, 2, 3 };
+// typeof(List<int>).GetField("_size", BindingFlags.NonPublic | BindingFlags.Instance)
+//                  .SetValue(list, 0);
 
 // ✓ 正确写法：
 PropUtils.SetProperty(light, "m_Intensity", 5);   // Editor，支持 Undo 和 [SerializeField] 私有字段
@@ -144,7 +158,7 @@ var property = serializedObject.FindProperty("mass");
 property.floatValue = 10;
 serializedObject.ApplyModifiedProperties();
 ```
-注：UnityUse 提供了 PropUtil 类，可被 UCMD 和 C# 脚本显式调用来访问、设置属性（包括被序列化的私有字段）
+注：UnityUse 提供了 PropUtils 类，可被 UCMD 和 C# 脚本显式调用来访问、设置属性（包括被序列化的私有字段）
 
 ---
 
@@ -172,8 +186,6 @@ if (count) { }                         // count > 0 时 true（非 0 数值）
 ```
 
 **与 C# 的关系**：这是**有意放松**——C# 仅允许有 `implicit operator bool` 的类型（如 Unity 对象）直接做条件；`if (str)`、`if (list)`、`if (count)` 在 C# 里是编译错误，在 UCMD 里按 Python/JS 风格的 truthiness 运行。动机：LLM 高频生成这些写法（历史版本仅支持 bool/null/Unity 对象，其余抛 "Cannot implicitly convert"）。
-
-**技术背景**：Unity 对象通过 `implicit operator bool` 支持 `if (obj)` 语法，编译器会自动调用该运算符。UCMD 作为动态类型语言，运行时按上表显式判定。
 
 **技术背景**：Unity 对象通过 `implicit operator bool` 支持 `if (obj)` 语法，编译器会自动调用该运算符。UCMD 作为动态类型语言，运行时按上方 truthiness 表显式判定。
 
@@ -659,8 +671,8 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 
 设计动机：
 
-- **读的边界是神学**——`DebugUtils.GetFieldValue` 与 `field.GetValue` 能力等价，拦拼写只产生改写往返，无安全增益
-- **写的边界是工程**——裸写序列化字段改的是内存镜像，编辑器下次序列化回写时静默回滚（"明明改了又变回去"的灵异现场）；PropUtils 经 SerializedObject 才有 Undo 与持久化。写路由是为了**正确性**，不只是安全
+- **读侧没有可划的边界**——`DebugUtils.GetFieldValue` 与 `field.GetValue` 能力完全等价（前者内部就是反射实现）：拦截一种拼写，同样的读取换个名字仍然可达，安全增益为零，唯一效果是逼 agent 多走一轮改写。所以读不设界
+- **写侧边界由后果决定**——裸写有可观测的错误后果：反射写改的是内存镜像，编辑器下次序列化回写时静默还原（"明明改了又变回去"的灵异现场）；PropUtils 经 SerializedObject 才有 Undo 与持久化。写路由是为了**正确性**，不只是安全
 - **任意 Invoke 是最尖的边缘**——可调任何私有编辑器 API，是崩编辑器的主要风险面
 - DebugUtils.SetFieldValue 对 Unity 对象的序列化字段裸写在编辑器非播放模式下输出回滚警告（不阻断）
 
@@ -752,3 +764,24 @@ UCMD 支持表达式体 lambda：`x => x > 3`、`(a, b) => a - b`、`() => 42`�
 **委托值直呼与类型化存储**：`var f = x => x * 2; f(21);` 成立（变量持有 lambda 令牌时直接调用，参数/返回全动态；实参里的 lambda 也会按需转换，`f(g)` 可组合）。类型化存储是**惰性令牌**：`System.Func<string,bool> isB = s => s.StartsWith("B");` 在声明/赋值/cast 位只校验委托形状（白名单外类型清晰报错），变量里存的是令牌——`isB("x")` 照常直呼，传参时在实参漏斗现造真委托（显式 cast 形态 `(System.Func<string,bool>)(s => ...)` 同效，lambda 需自带括号）。**真委托值一律惰性（2026-10 委托封禁）**：从 .NET 拿到的委托（反射 `CreateDelegate` 造的、事件读出的、API 返回的，含类型化集合 `new List<Func<int,int>>{...}` 的元素）不可直呼、不可传参、不可写入对象成员——收委托的 API（`Select`/`Sort(comparison)`/`AddListener`…）会在沙盒外调用它，等价于任意方法调用走私；`MethodInfo.CreateDelegate` 已入反射黑名单、`System.Linq.Expressions` 命名空间封禁（铸造源头即拦）。数组/序列的 `Cast<T>()`/`OfType<T>()` 需要显式类型实参（`arr.Cast<GameObject>()`）——泛型参数只活在返回类型里，无可推断。
 
 **不支持**（定向 `LAMBDA_SYNTAX` hint 指路）：语句体 `x => { ... }`（多语句逻辑请用 foreach/for 或顶层函数）；类型化参数；事件订阅模式。
+
+---
+
+## 22. 变量类型绑定与检查时机（行为差异，2026-10 起）
+
+UCMD 变量带**执行期强制的类型绑定**。与 C# 的差异不在"要不要检查"（都检查），在**检查时机**：C# 在编译期整段拒绝（CS0029/CS0266），UCMD 执行到该语句才失败——**此前语句已生效**（部分成功可观测；对 agent 的长脚本，修一行比重写整段便宜）。
+
+| 形态 | 规则 | 实测行为 |
+|------|------|----------|
+| `var x = 5` | 按初始化值运行时类型绑定（Int32） | 后续 `x = "hello"` / `x = 5.5` 报隐式转换错（"was bound to 'Int32' by its initializing value"） |
+| `int i = "hello"` | 按标注约束 | 声明即报错（消息对齐 CS0029，给出显式转换指引） |
+| `float f = 5` | 数值拓宽走隐式转换 | ✅（与 C# 一致） |
+| `var x = null` | **不绑定，保持无约束**——后续任意类型赋值 | C# 编译错误 CS0828；刻意宽松：运行时无类型可绑，"先占位后赋值"是常见写法 |
+| 绑定变量赋 `null` | 引用类型绑定放行；值类型绑定拒绝（与显式标注同一规则：`Cannot implicitly convert 'null' to 'Int32'`） | |
+| `var go = …; go = transform` | 拒绝（Component 非 GameObject，隐式转换不成立，C# 同判） | |
+
+- **foreach 的 var** 每轮按元素运行时类型重绑定（每轮新作用域，不跨轮泄漏）；显式标注形态的逐项校验路径不变
+- **与函数标注的非对称是刻意的**（对照 §11 的"类型标注为装饰性"）：函数返回/参数标注错误不改变调用行为（调用按名字与实参动态解析），装饰无害；变量类型错误会在后续语句产生真实的类型漂移——错误远离因果行，所以绑定在赋值处拦下
+- 全局与函数局部一律适用；同一套隐式转换判定支撑（与 §16.2 的 binder 规则同源）
+
+**C# 最佳实践（写回 C# 时注意）**：行为几乎一致，唯三处——检查时机在运行时（此前语句已执行）；`var x = null` 在 C# 编译不过（写 `object x = null`）；绑定与约束由解释器在语句边界完成而非编译器。
