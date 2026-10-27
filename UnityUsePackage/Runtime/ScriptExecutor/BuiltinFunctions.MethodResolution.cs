@@ -216,7 +216,7 @@ namespace UnityUse.ScriptExecutor
                         convertible = false;
                     }
                     else if (!parameters[i].ParameterType.IsAssignableFrom(argTypes[i]) &&
-                             IsNumericType(argTypes[i]) && IsNumericType(parameters[i].ParameterType))
+                             ReflectionHelper.IsNumericType(argTypes[i]) && ReflectionHelper.IsNumericType(parameters[i].ParameterType))
                     {
                         score += ReflectionHelper.NumericConversionPenalty(parameters[i].ParameterType, argTypes[i]);
                     }
@@ -423,7 +423,7 @@ namespace UnityUse.ScriptExecutor
                 return true;
 
             // 数值类型互转
-            if (IsNumericType(sourceType) && IsNumericType(targetType))
+            if (ReflectionHelper.IsNumericType(sourceType) && ReflectionHelper.IsNumericType(targetType))
                 return true;
 
             // 枚举转换
@@ -431,7 +431,7 @@ namespace UnityUse.ScriptExecutor
                 return true;
 
             // 枚举 → 底层数值（2026-09 转换批次，宽松规则）：int 参数的 API 接收枚举值
-            if (sourceType.IsEnum && IsNumericType(targetType))
+            if (sourceType.IsEnum && ReflectionHelper.IsNumericType(targetType))
                 return true;
 
             // 用户定义隐式转换（2026-09 转换批次）：LayerMask→int 等 op_Implicit，
@@ -440,17 +440,6 @@ namespace UnityUse.ScriptExecutor
                 return true;
 
             return false;
-        }
-
-        /// <summary>
-        /// 检查是否是数值类型
-        /// </summary>
-        private static bool IsNumericType(Type type)
-        {
-            return type == typeof(int) || type == typeof(long) || type == typeof(short) ||
-                   type == typeof(byte) || type == typeof(float) || type == typeof(double) ||
-                   type == typeof(decimal) || type == typeof(uint) || type == typeof(ulong) ||
-                   type == typeof(ushort) || type == typeof(sbyte);
         }
     }
 }

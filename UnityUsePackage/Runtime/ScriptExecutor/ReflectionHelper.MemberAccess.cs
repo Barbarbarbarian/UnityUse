@@ -625,8 +625,8 @@ namespace UnityUse.ScriptExecutor
         {
             if (argType == typeof(object)) return true; // null 实参，类型未知，放行
             if (paramType.IsAssignableFrom(argType)) return true;
-            if (IsNumericType(paramType) && IsNumericType(argType)) return true;
-            if (paramType.IsEnum && (argType == typeof(string) || IsNumericType(argType))) return true;
+            if (IsNumericTypeOrChar(paramType) && IsNumericTypeOrChar(argType)) return true;
+            if (paramType.IsEnum && (argType == typeof(string) || IsNumericTypeOrChar(argType))) return true;
             return false;
         }
 
@@ -700,7 +700,7 @@ namespace UnityUse.ScriptExecutor
                 var argType = argTypes[i];
                 var paramType = parameters[i].ParameterType;
                 if (argType == typeof(object) || paramType.IsAssignableFrom(argType)) continue;
-                if (IsNumericType(paramType) && IsNumericType(argType))
+                if (IsNumericTypeOrChar(paramType) && IsNumericTypeOrChar(argType))
                     score += NumericConversionPenalty(paramType, argType);
                 else
                     score += 1;
@@ -708,10 +708,21 @@ namespace UnityUse.ScriptExecutor
             return score;
         }
 
-        private static bool IsNumericType(Type t)
-            => t == typeof(int) || t == typeof(long) || t == typeof(float) || t == typeof(double)
-               || t == typeof(short) || t == typeof(byte) || t == typeof(uint) || t == typeof(ulong)
-               || t == typeof(ushort) || t == typeof(sbyte) || t == typeof(decimal) || t == typeof(char);
+        /// <summary>
+        /// 数值基元判定(11 种,不含 char)——全程序集唯一权威实现。此前三份分叉:
+        /// BuiltinFunctions.MethodResolution 一份(11 型)、本类一份(12 型,方法绑定
+        /// 计分含 char)、IsNumericTypeCode 用 TypeCode 区间又一份(SByte..Decimal =
+        /// 同 11 型)——Refrain t4 三胞胎,数值语义修复只会落到其中一份,即合并动机。
+        /// 需要含 char 的方法绑定计分场景用 <see cref="IsNumericTypeOrChar"/>。
+        /// </summary>
+        internal static bool IsNumericType(Type t) =>
+            t == typeof(int) || t == typeof(long) || t == typeof(float) || t == typeof(double)
+            || t == typeof(short) || t == typeof(byte) || t == typeof(uint) || t == typeof(ulong)
+            || t == typeof(ushort) || t == typeof(sbyte) || t == typeof(decimal);
+
+        /// <summary>方法绑定实参计分的放宽形态:数值基元 + char(char 实参到数值形参的
+        /// 历史兼容,仅 MemberAccess 的兼容判定与计分路径使用)。</summary>
+        internal static bool IsNumericTypeOrChar(Type t) => IsNumericType(t) || t == typeof(char);
 
         /// <summary>
         /// 在 using 命名空间中搜索扩展方法
@@ -1355,13 +1366,10 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>
         /// 数值类型判定（2026-09 转换批次）：SByte..Decimal 的 TypeCode 连续区间，
-        /// 排除 bool(3) 与 char(4)。
+        /// 排除 bool(3) 与 char(4)。Refrain t4 三胞胎合并（2026-10）：该区间与
+        /// <see cref="IsNumericType"/> 的 11 型显式清单等价，转发唯一实现。
         /// </summary>
-        internal static bool IsNumericTypeCode(Type type)
-        {
-            var code = Type.GetTypeCode(type);
-            return code >= TypeCode.SByte && code <= TypeCode.Decimal;
-        }
+        internal static bool IsNumericTypeCode(Type type) => IsNumericType(type);
 
         /// <summary>
         /// 查找 source→target 的用户定义转换运算符（2026-09 转换批次）。

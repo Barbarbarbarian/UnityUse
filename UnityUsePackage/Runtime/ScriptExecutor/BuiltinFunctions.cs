@@ -577,7 +577,7 @@ namespace UnityUse.ScriptExecutor
                     if (!parameters[i].ParameterType.IsAssignableFrom(arg.GetType()))
                     {
                         // 数值间隐式转换是支持的，不算不匹配
-                        if (IsNumericType(parameters[i].ParameterType) && IsNumericType(arg.GetType()))
+                        if (ReflectionHelper.IsNumericType(parameters[i].ParameterType) && ReflectionHelper.IsNumericType(arg.GetType()))
                             continue;
                         return $"Parameter {i + 1} ('{parameters[i].Name}') expects {parameters[i].ParameterType.Name} but got {arg.GetType().Name}";
                     }
