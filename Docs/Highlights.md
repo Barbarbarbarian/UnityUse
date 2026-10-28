@@ -19,17 +19,18 @@
 
 ### 静态坑位检查(`llm_hints`)
 
-脚本执行前经正则模式库扫描,9 类已知 LLM 错误模式各产出 `{code, message, suggestion}` 三元组,**解析失败时提示依然已附上**:
+脚本执行前经正则模式库扫描,已知 LLM 错误模式各产出 `{code, message, suggestion}` 三元组,**解析失败时提示依然已附上**:
 
 | 模式 | 提示内容(节选) |
 |------|----------------|
 | `TMP_TEXT` / `ADD_COMPONENT_TMP_TEXT` / `NEW_TMP_TEXT` | TMP_Text 是抽象基类,应使用 TextMeshProUGUI / TextMeshPro |
-| `LAMBDA_SYNTAX` | 语句体 lambda（x => { ... }）解析失败时定向提示：改用表达式体或循环 |
-| `CSHARP_FUNCTION_DEF` | 函数声明不支持访问修饰符,给出正确形式 |
 | `THREADING_BLOCK` | Thread.Sleep 等会冻结编辑器主线程,给出"拆多次调用 + Bash sleep"的具体方案 |
 | `HINT-GAMEOBJECT_FIND` | GameObject.Find 落空（不存在或未激活）合并诊断并内插实际查找名,指向 find_objects / FindObjectsOfType(true) / transform.Find |
 | `DOMAIN_RELOAD` | isPlaying 赋值/AssetDatabase 导入等会触发域重载,指向 play_mode 工具与 `--since` 日志模式 |
-| `LOCK_STATEMENT` / `SWITCH_EXPRESSION` | 说明单线程无需锁 / switch 表达式（C# 8）不支持,给出语句形态改写（`SWITCH_STATEMENT` 已随 switch 语句支持删除） |
+| `LOCK_STATEMENT` | 单线程无需锁,给出删除 lock 的改写 |
+| `LINQ_MISSING_USING` | 缺 `using System.Linq;` 的 LINQ 调用,给出补 using 建议 |
+| `ASYNC_SYNTAX` / `AWAIT_SYNTAX` / `YIELD_SYNTAX` | await/async/yield 是合法标识符但这些事故形态解析必败,给出循环/回调改写 |
+| `REFLECTION_USAGE` | `SetValue` 写 / `InvokeMember` / `Assembly.Load` 等会被拦截的形态,预先给出正确写通道（读侧放行） |
 
 ### 错误自带处方
 

@@ -215,8 +215,8 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 
 **不支持：**
 - 类定义、结构体、接口
-- 语句体 lambda 与事件回调存储（表达式体 lambda 已支持——动态参数 + Func/Action/Predicate/Comparison 白名单，见 [CSharpCompatibility.md](CSharpCompatibility.md) §21）
-- switch 表达式、模式匹配（`is T x` 绑定）；switch 语句与 try-catch/throw 已支持真语义
+- 事件回调存储与委托值写入（lambda 双形态——表达式体/语句体——均已支持：动态参数 + Func/Action/Predicate/Comparison 白名单，见 [CSharpCompatibility.md](CSharpCompatibility.md) §21）
+- 命名参数；switch 语句、switch 表达式、声明模式（`is T x` 绑定、`case T x when`）与 try-catch/throw 均已支持真语义
 - 复杂类型推断（lambda 参数动态绑定，方法泛型推断有限）
 
 > 注：早期版本"不支持 try-catch / 仅 var（无显式类型声明）"的限制均已解除（显式类型声明、真语义 try-catch），此处按现状更新。

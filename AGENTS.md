@@ -48,8 +48,10 @@ cd UnityUseCli && dotnet run -- scan
 # {"id","success":false,"error":{"message","type","exit_code","retryable"},"_reminder",...original fields like result}
 # (typed exit codes = f(error.type): unity=1 cli=2 connection=3 protocol=4 timeout=5, SIGINT=130,
 # SIGTERM=143-Unix-only; locked by tools/ExitCodeMappingTests.cs, "help" embeds the full table).
-# type: unity|connection|cli|protocol|timeout. Errors go to stderr; stdout stays a
-# single parseable JSON document. get_object --json additionally transforms componentDetails[].properties
+# type: unity|connection|cli|protocol|timeout. Streams: text-mode errors go to stderr;
+# --json keeps stdout a single parseable document — Unity-side failures print the full
+# envelope (incl. result.errors[]) on stdout, local failures (connection/usage) print it
+# on stderr with empty stdout. get_object --json additionally transforms componentDetails[].properties
 # into the structured [{key,value,display}] array and renames children_summary -> children.
 # Client-side file logging (off by default; CLI, MCP Server and dsh-plugin share the contract):
 #   UNITYUSE_LOG_FILE=1|<path> -> Info/Error appended to $TMPDIR/unity-use-cli.log (or <path>).
@@ -335,6 +337,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Property access on Unity objects uses SerializedObject for Undo support
 - Null safety operators (`?.`, `??`, `??=`) available
 - typeof(T) is a grammar rule (2026-10, was a name-matched runtime special-case): type-position argument — dotted/generic/nested/array all parse; do-while loops (2026-10): body-first semantics, at least one iteration; shift operators `<<`/`>>` (2026-10): C# semantics (left operand types/promotes the result, right operand masked to low 5/6 bits, arithmetic right shift); switch statement (2026-10): classic form, per-section evaluation (non-constant cases allowed), half-strict section ends (2026-10 tightening: non-final sections REQUIRE an explicit break/return/throw/continue terminator — parse error otherwise, killing the silently-do-less C-style cascade form; the FINAL section may exit implicitly), break exits only the switch; LINQ extension methods available on collections (`using System.Linq;` required — matches real Unity C#); UnityEditor types resolve by short name in the Editor (UnityEditor default-imported there)
+- - Pattern binding, switch expressions, `x?[]`, resource statements, statement-body lambdas, modifier absorption (all 2026-10): `o is T x` ALWAYS binds (typed null on miss — deliberate divergence from C# so the negated-early-return idiom works; mismatch-branch misuse yields a typed-null NRE); `case T x when guard:` type patterns in switch statements; `v switch { pattern => value, _ => fallback }` postfix expressions (arm order, constants/null/type+binding+when/discard `_`); `x?[i]` short-circuits the index expression when null; `using (var x = f()) { }` disposes via try-finally (sandbox instance-call funnel applies); `x => { ... return r; }` block bodies (return exits via the user-function skeleton; void bodies run side effects) — delegate whitelist unchanged. `public`/`private`/`protected`/`internal`/`static` modifiers in declaration position are parsed and dropped (positional absorption — `var public = 5` still works); `async`/`virtual`/`unsafe` etc. still fail to parse. Still not supported: named arguments
 - `using` directives supported (e.g., `using UnityEditor;`)
 - `else if` chains supported (any number of branches)
 - `System.IO.File`/`Directory` read-only methods whitelisted, path-sandboxed to project root and Unity app data directories
@@ -347,6 +350,8 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Runtime service auto-starts via `[RuntimeInitializeOnLoadMethod(BeforeSceneLoad)]` on `UnityUsePackage/Runtime/Commands/RuntimeCommands.AutoInitialize()`, which calls `RuntimeCommands.Initialize()`
 
 ## Documentation
+
+> **日期纪律**：读者向文档（README、`Docs/**`、SKILL、各子目录 README、嵌入文档）不记录日期类内容——feature 新增/改动/验证日期一律不写，"是否过期"由内容与代码的一致性保证，不靠日期标注。日期只活在两个寄存器：`DesignDecisions.md`（决策日志，日期是其结构）与 `CHANGELOG.md`。例外：AGENTS.md 内的验证记录日期（如 "verified 2026-10-22"）是验证 provenance，保留。
 
 - [Changelog](CHANGELOG.md) - Notable changes per version line (Keep a Changelog format; see the Changelog section above for the update rule)
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design

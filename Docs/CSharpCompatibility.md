@@ -27,7 +27,7 @@ UCMD 拦截反射写入并给出正确通道（Unity 对象的序列化字段 �
 
 本文档记录 **在 UCMD 中合法、但移植到 C# 源码文件中执行时不合法或行为不同的情况**——即 C# 开发者把 UCMD 脚本当作 C# 代码时可能踩到的兼容性坑。
 
-> **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如变量遮蔽、语句体 lambda、`out`/`ref`、安全限制等）属于 UCMD 语言本身的约束，分别见第 11/21 节与[安全限制章节](Embedded/script_ref/safety.md)。
+> **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如变量遮蔽、`out`/`ref`、安全限制等）属于 UCMD 语言本身的约束，见[安全限制章节](Embedded/script_ref/safety.md)。
 
 ## 1. 匿名对象实现差异（语法兼容，运行时有差异）
 
@@ -482,7 +482,7 @@ void Outer() {
 
 `System.Linq` 需要显式 `using System.Linq;`（不在默认导入集，与 C# 一致——默认集与排除理由见第 7 节）。缺 using 时 LINQ 扩展方法解析失败，错误会直接给出 using 建议。
 
-> **Lambda 可用**：表达式体 lambda（`x => x > 3`、`(a, b) => a - b`）是合法语法，带谓词/选择器的 LINQ 方法（`Where`/`Select`/`Any(predicate)`/`OrderBy`/`Find`/`Exists`/`RemoveAll`/`Sort(比较器)` 等）全部可用——语义、边界与白名单见[第 21 节](#21-lambda-表达式体最小版)。语句体 lambda（`x => { ... }`）仍不支持（解析期报错 + `LAMBDA_SYNTAX` 定向提示）。
+> **Lambda 可用**：表达式体与语句体 lambda 均为合法语法，带谓词/选择器的 LINQ 方法（`Where`/`Select`/`Any(predicate)`/`OrderBy`/`Find`/`Exists`/`RemoveAll`/`Sort(比较器)` 等）全部可用——语义、边界与白名单见[第 21 节](#21-lambda表达式体与语句体)。语句体（`x => { ...; return r; }`）经 `return` 取值，void 体跑副作用。
 
 ```ucmd
 // 需要 using System.Linq;（与 C# 相同）
@@ -500,8 +500,8 @@ arr.OrderBy(v => v).First();            // ✅ 1（TKey 经 object 回填，见 
 arr.Find(x => x % 2 == 0);              // ✅ 2（List 谓词方法）
 arr.Sort((a, b) => b - a);              // ✅ 降序（Comparison 委托）
 
-// ❌ 仍不支持：语句体 lambda
-var f = x => { return x + 1; };         // ❌ 解析错误（+ LAMBDA_SYNTAX 提示）
+// 语句体 lambda 同样可用：return 取值 / void 体跑副作用
+var f = x => { return x + 1; };         // ✅ f(2) == 3
 ```
 
 **差异说明**：
@@ -759,9 +759,9 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 
 ---
 
-## 21. Lambda（表达式体最小版）
+## 21. Lambda（表达式体与语句体）
 
-UCMD 支持表达式体 lambda：`x => x > 3`、`(a, b) => a - b`、`() => 42`、嵌套 `x => y => x + y`。可出现在 var 初始化器、方法实参、赋值右侧、return 值、插值洞——与 C# 相同的表达式槽位。
+UCMD 支持双形态 lambda。表达式体：`x => x > 3`、`(a, b) => a - b`、`() => 42`、嵌套 `x => y => x + y`；语句体：`x => { ...; return r; }`（`return` 经保留通道退出块并取值，void 体跑副作用；闭包与 LINQ 谓词漏斗对两种形态一致，块体同受 CallDepth 限额与生命周期闩锁覆盖，调试器按整块原子步进）。可出现在 var 初始化器、方法实参、赋值右侧、return 值、插值洞——与 C# 相同的表达式槽位。
 
 **参数动态绑定**（与 C# 的核心差异）：参数不写类型（`(GameObject x) =>` 是语法错误），体内按值的运行时类型解析成员——与 UCMD 其余部分的动态求值一致。
 

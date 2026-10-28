@@ -503,8 +503,8 @@ rb.mass = 10f;
 
 语言层面另**不支持**：
 
-- 语句体 lambda（`x => { ... }`）与事件回调存储——LINQ 谓词/选择器形态可用（`Where(x => ...)` 等，需 `using System.Linq;`）
-- lock、async/await、类定义、switch 表达式
+- 事件回调存储与委托值写入——lambda 双形态（表达式体 `x => x + 1` / 语句体 `x => { return ...; }`）均可用，LINQ 谓词需 `using System.Linq;`
+- lock、async/await、类定义、命名参数
 
 ---
 
