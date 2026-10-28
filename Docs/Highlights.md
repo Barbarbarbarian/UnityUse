@@ -7,9 +7,9 @@
 
 ## 一、一个脚本入口,覆盖长尾操作
 
-- **`execute_script` + UCMD 语言**:C# 兼容语法子集,支持 `try/finally`(降级 catch)、`default(T)`、`nameof`、`is T`、位运算、隐式/显式转换、十六进制/`char` 字面量、字符串插值格式说明符、集合/对象初始化器、`T[] x = {...}` 简写、`params` 展开、多变量声明、完整 truthiness。LLM 写出的代码接近原生 C#,可执行也可直接复制进项目
-- **宽容输入**:`GetComponent("Rigidbody")`、`GetComponent(Rigidbody)` 等 LLM 高频非标准写法直接放行;默认导入仅 `UnityEngine`(编辑器下加 `UnityEditor`)——`System.*` 一律显式 using,与真实 Unity C# 一致(2026-10-13 收敛;缺 using 的 LINQ 调用有静态提示+错误正字法双网)
-- **语言追着 LLM 的坑跑**:每个实测踩坑都变成语言修复或静态检查模式,配 230 案例语料回归(见 [CI 门禁](#十工程纪律作为特性)),修复永不回退
+- **`execute_script` + UCMD 语言**:C# 兼容语法子集,支持 `try/catch/finally/throw`(真语义)、`default(T)`、`nameof`、`is T`、位运算、隐式/显式转换、十六进制/`char` 字面量、字符串插值格式说明符、集合/对象初始化器、`T[] x = {...}` 简写、`params` 展开、多变量声明、完整 truthiness。LLM 写出的代码接近原生 C#,可执行也可直接复制进项目
+- **宽容输入**:`GetComponent("Rigidbody")`、`GetComponent(Rigidbody)` 等 LLM 高频非标准写法直接放行;默认导入 `UnityEngine`、`System`、`System.Collections.Generic`(编辑器下加 `UnityEditor`),其余命名空间——含 `System.Linq`——显式 using,与真实 Unity C# 一致(缺 using 的 LINQ 调用有静态提示)
+- **语言追着 LLM 的坑跑**:每个实测踩坑都变成语言修复或静态检查模式,配 251 案例语料回归(见 [CI 门禁](#十工程纪律作为特性)),修复永不回退
 
 详见[脚本语言](Embedded/script_ref/overview.md)。
 
@@ -29,7 +29,7 @@
 | `THREADING_BLOCK` | Thread.Sleep 等会冻结编辑器主线程,给出"拆多次调用 + Bash sleep"的具体方案 |
 | `HINT-GAMEOBJECT_FIND` | GameObject.Find 落空（不存在或未激活）合并诊断并内插实际查找名,指向 find_objects / FindObjectsOfType(true) / transform.Find |
 | `DOMAIN_RELOAD` | isPlaying 赋值/AssetDatabase 导入等会触发域重载,指向 play_mode 工具与 `--since` 日志模式 |
-| `LOCK_STATEMENT` / `SWITCH_EXPRESSION` | 说明单线程无需锁 / switch 表达式（C# 8）不支持,给出语句形态改写（`SWITCH_STATEMENT` 已随 switch 语句支持删除,2026-10-21） |
+| `LOCK_STATEMENT` / `SWITCH_EXPRESSION` | 说明单线程无需锁 / switch 表达式（C# 8）不支持,给出语句形态改写（`SWITCH_STATEMENT` 已随 switch 语句支持删除） |
 
 ### 错误自带处方
 
@@ -63,7 +63,7 @@ agent 最大的浪费不是失败,是**以为成功了**。以下机制让"半�
 
 ### 按需文档
 
-`script_ref`(六章节:basic/types/control/builtin/safety/addon)、`usl_ref`、`workflow`、CLI `help` / `help <cmd>`(含示例)——agent 随时自取知识,不占常驻上下文。
+`script_ref`(无参 overview + builtin/csharp_diff/safety/addon——与 C# 相同的部分不重复,只讲差异与宿主 API)、`usl_ref`(overview/reference/examples)、`workflow`、CLI `help` / `help <cmd>`(含示例)——agent 随时自取知识,不占常驻上下文。
 
 ### 类型自诊断
 
@@ -79,7 +79,7 @@ agent 最大的浪费不是失败,是**以为成功了**。以下机制让"半�
 - **双层名单制沙箱**:静态层看源码里的名字(SafetyChecker),运行时层看解析出的真实类型(RuntimeTypeGuard——别名、`getType`、返回值链、基类链都收口);反射**读**放行(`typeof` / `GetFields` / `GetValue` 等),**写**路由到 SerializedObject / PropUtils(带 Undo);`Invoke`、`Assembly` 装载拦截
 - **文件沙箱**:`System.IO` 只读白名单方法 + 路径限制在工程目录及 Unity 应用数据目录;网络 / 进程 / 注册表 / 线程等已知危险类目按名单拦截,`@param` 防注入、脚本路径限工程内
 - **如实声明**:黑名单无法穷尽 API 面——沙箱是纵深防御的一层,不是隔离边界,不可信来源的脚本不执行(完整安全模型见脚本语言文档)
-- **持续红队演进**:2026-10 起多轮实弹审计(伪装成 agent 的逃逸尝试逐轮封堵),覆盖网络出网/进程衍生/序列化 RCE/委托铸造/用户私有通道/资产写入投毒等逃逸面,每轮均有回归测试锁定——审计明细见 CHANGELOG 的 security 条目
+- **持续红队演进**:多轮实弹审计(伪装成 agent 的逃逸尝试逐轮封堵),覆盖网络出网/进程衍生/序列化 RCE/委托铸造/用户私有通道/资产写入投毒等逃逸面,每轮均有回归测试锁定——审计明细见 CHANGELOG 的 security 条目
 - **执行限额**:超时、循环次数、对象创建数、调用深度可配(Control Panel 中调整),慢语句自动告警
 - **守护即教学**:每次拦截都附"为什么拦 + 该用什么代替",不是裸拒绝
 
@@ -87,7 +87,7 @@ agent 最大的浪费不是失败,是**以为成功了**。以下机制让"半�
 
 - **同一套命令,两个世界**:Editor(命名管道)与打包 Player(TCP + UDP 局域网信标发现)行为一致;`execute_script` 的解释器是纯托管实现,**生产 IL2CPP Player 里照跑**
 - **无状态连接 + 域重载韧性**:每次调用独立建连,编译断连无感;管道服务自动复活;瞬时管道错误自动重试一次;异步命令(`refresh_assets` / `run_tests` / `play_mode`)跨域重载存活,marker log + `--since` 时间戳取回结果
-- **多实例零冲突**:每实例独立管道(命名含项目名),`scan` 枚举、`pair` 选择,不存在会话路由状态
+- **多实例零冲突**:每实例独立管道(工程路径哈希派生命名),`scan` 以 project_path 标识实例、`pair` 按路径选择,不存在会话路由状态
 - **双前端共享内核**:MCP Server 与 CLI 引用同一 UnityUseCore;CLI 是自包含单文件 exe,零运行时依赖,agent 用 Bash 直接调
 
 ## 五、帧级时序自动化(USL 时序脚本)
@@ -110,7 +110,7 @@ agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——U
 
 - **单步调试解释器**:断点、逐语句执行、变量快照——解释执行独有的调试深度
 - **内置脚本 IDE**(`Tools/NovaUnityUse/Script Debugger`):语法校验、多错误收集、执行、单步(Step Into / Run To Line)、变量面板、`@param` 自动生成参数控件
-- **回归基建**:230 案例语料库 + dump-diff 仪式(CI 里做 baseline 门禁)、headless 测试 runner(一条命令全量回归,900+ 断言)、Executor/SteppableExecutor 一致性 harness(33 案例零分叉)、T4 生成物漂移检查
+- **回归基建**:251 案例语料库 + dump-diff 仪式(CI 里做 baseline 门禁)、headless 测试 runner(一条命令全量回归)、Executor/SteppableExecutor 一致性 harness(33 案例零分叉)、T4 生成物漂移检查
 - **CI**:构建 + CLI 冒烟、语料门禁、生成物一致性、自托管 Unity 全量测试
 
 ## 八、可复用能力:Addon 系统

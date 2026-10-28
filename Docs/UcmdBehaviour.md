@@ -72,7 +72,7 @@ UcmdBehaviour.Awake()
        ├─ LoadScript()
        ├─ InjectParameters()
        └─ LifecycleExecutor.Initialize()
-            ├─ Lexer → Parser → SafetyChecker
+            ├─ ANTLR 解析 → AntlrAstBuilder → SafetyChecker
             ├─ 预扫描注册所有函数声明
             └─ 执行顶层非函数语句    ← var 声明等只执行一次
   └─ TryCall("Awake")              ← 脚本中的 void Awake()

@@ -119,7 +119,7 @@ MCP 版自带 `workflow` / `script_ref` / `usl_ref` 三个自助文档工具，A
 
 > 传输与架构细节（Named Pipe / TCP / UDP 信标、报文协议）见 [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md)。
 
-## 使用案例## 使用案例
+## 使用案例
 
 > 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > NovaUnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
 
@@ -161,8 +161,8 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `fill_input_field`                                                             | ✓              |    ✓    | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`）        |
 | `run_usl`                                                             | ✓              |    ✓    | 执行 USL 时序脚本（CLI：`usl`）                      |
 | `usl_status`                                                             | ✓              |    ✓    | 查询输入脚本状态（CLI：`usl_status`）                         |
-| `usl_abort`                                                                  | ✓              |    ✓    | 中止输入脚本并释放按住的输入（CLI：`input_abort`）                    |
-| `profile_analyze`                                                              | ✓              |    -    | Profiler 帧分析（Editor only；CLI：`profile`）              |
+| `usl_abort`                                                                  | ✓              |    ✓    | 中止输入脚本并释放按住的输入（CLI：`usl_abort`）                      |
+| `profile_analyze`                                                              | ✓              |    -    | Profiler 帧分析（Editor only；CLI 同名）                    |
 | `workflow` / `script_ref` / `usl_ref`                                          | ✓              |    -    | 自助文档工具（内容内嵌于二进制，离线可用；CLI 接入另以 references/ 目录获得同源文件）  |
 
 > CLI 另有 `execute_stdin`（管道喂脚本）为 CLI 专属便利。
@@ -238,7 +238,7 @@ return newGo;
 - **脚本单步调试**（SteppableExecutor + Script Debugger）：try-catch 原子执行等限制长期存在；DSH 插件是其唯一一等工具面
 - **UcmdBehaviour 组件**（UcmdFile/UcmdInline）：面向设计师手写脚本的旁支，与 agent 主线正交
 - **IDE 插件**（VSCode 调试适配器 + JetBrains 语法包）：单步调试的下游，受众为手写 `.ucmd` 的场景
-- **触发规则引擎**（Editor 侧 `TriggerRuleManager`）：UCMD builtin 入口已移除（2026-10-21，编排职能不属于脚本语言）；引擎保留为未来 USL 时间线编排的底座，未定型前无对外入口
+- **触发规则引擎**（Editor 侧 `TriggerRuleManager`）：UCMD builtin 入口已移除（编排职能不属于脚本语言）；引擎保留为未来 USL 时间线编排的底座，未定型前无对外入口
 - **USL injected 后端**（`--backend=injected`）：需要 Input System 包与输入模块跟踪状态，环境敏感——dispatch 后端与 USL 语言本体是稳定面
 - **Linux 支持**：发布管线可出 linux-x64 包；CLI 有作者在离网 Linux 虚拟机调试 Player 的实际使用，编辑器驱动与 MCP 等完整面未系统验证
 

@@ -129,7 +129,7 @@
 
     "builtin-utilities": {
       "name": "support.type.cs",
-      "match": "\\b(PropUtils|DebugUtils|EditorUtils)\\b"
+      "match": "\\b(PropUtils|DebugUtils|TmpUtils)\\b"
     }
   }
 }

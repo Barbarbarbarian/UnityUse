@@ -7,7 +7,7 @@
 
 ## 启用步骤
 
-1. 场景中任意 GameObject 挂 `UnityUseRuntimeServer` 组件，并在 Inspector 设置 **TCP Port**（2026-10-27 起默认 0=关闭——网络监听一律显式开启，也避免打包 Player 一启动就触发防火墙弹窗；存量组件的已序列化端口不受影响）
+1. 场景中任意 GameObject 挂 `UnityUseRuntimeServer` 组件，并在 Inspector 设置 **TCP Port**（默认 0=关闭——网络监听一律显式开启，也避免打包 Player 一启动就触发防火墙弹窗；存量组件的已序列化端口不受影响）
 2. 远程访问建议设置**配对令牌**（Inspector 的 Pairing Token 输入框：明文即时哈希落盘，组件只存 sha256；Generate 按钮产 32 字节随机值）。规则：**Release 构建为空则拒绝启动 TCP**（发布二进制不得携带无鉴权命令面；本地管道不受影响）；Development 构建可为空（TCP 监听时打未鉴权警告）。本地管道豁免鉴权（OS 已做同用户隔离）
 3. 构建并运行 Player
 4. `UnityUse scan --include-lan` 发现运行时实例（本地 NamedPipe 恒可见；局域网 Player 需勾选 **Enable Lan Discovery** + 本 flag，经 UDP probe-response——两端显式开启）。信标 `name` 为可读形态 `unity_use_runtime_<product>`（无哈希后缀，纯展示元数据）；同机本地管道名为 `unity_use_runtime_<product>_<构建路径哈希8位>`，同名产品多构建共存不互抢

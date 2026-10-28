@@ -1,6 +1,6 @@
 # USL 时序脚本（Unity Sequence Language）设计文档
 
-> **状态（2026-09-16）：设计定稿，P0–P2 已实现。** P0：`fill_inputfield` + `get_object` 屏幕几何；P1：语法 + 时间线 + 帧调度器双宿主 + dispatch 后端 + 三命令三层 + `usl_ref`；P2：**注入后端**（Input System 虚拟设备 + StateEvent，条件 asmdef，`key/tap/hold/type` 落地，`backend` 参数）+ 能力探测（`input_backends`）+ `click_ui --real` 糖化 + 截图标注（`--grid`/`--at`）。验证：headless 762/0/3；MyGame Play 模式狗食通过（探针验证 hold 30f 帧级精确、tap/type 设备层全可见、`--real` 异步完成、网格标注截图）。**2026-09-22：无头测试项目已引入 com.unity.inputsystem 1.7.0——注入后端在 headless 下参与条件编译，`Click_Real_P2_*_BatchmodeRejectedHere` 等注入测试有了正确归宿（batchmode 拒绝路径）；未装 Input System 的宿主工程中注入测试仍按条件编译自动出局，`Click_Real_P2` 在此类工程会因后端不可用而失败——属预期环境差异，跑 MyGame/无头即可。** **2026-10-21：语言升格为 USL（Unity Sequence Language）——动作动词族 + wait-until-true 实装（见 3.2/3.8）；`run <ucmd>` 永久否决（DesignDecisions）。其余 P3 项（addon 复用、step_frame）见第 14 节。**
+> **状态：设计定稿，P0–P2 已实现。** P0：`fill_inputfield` + `get_object` 屏幕几何；P1：语法 + 时间线 + 帧调度器双宿主 + dispatch 后端 + 三命令三层 + `usl_ref`；P2：**注入后端**（Input System 虚拟设备 + StateEvent，条件 asmdef，`key/tap/hold/type` 落地，`backend` 参数）+ 能力探测（`input_backends`）+ `click_ui --real` 糖化 + 截图标注（`--grid`/`--at`）。验证：headless 762/0/3；MyGame Play 模式狗食通过（探针验证 hold 30f 帧级精确、tap/type 设备层全可见、`--real` 异步完成、网格标注截图）。**无头测试项目已引入 com.unity.inputsystem 1.7.0——注入后端在 headless 下参与条件编译，`Click_Real_P2_*_BatchmodeRejectedHere` 等注入测试有了正确归宿（batchmode 拒绝路径）；未装 Input System 的宿主工程中注入测试仍按条件编译自动出局，`Click_Real_P2` 在此类工程会因后端不可用而失败——属预期环境差异，跑 MyGame/无头即可。** **语言升格为 USL（Unity Sequence Language）——动作动词族 + wait-until-true 实装（见 3.2/3.8）；`run <ucmd>` 永久否决（DesignDecisions）。其余 P3 项（addon 复用、step_frame）见第 14 节。**
 >
 > **相关文档**：[脚本语言（UCMD）](Embedded/script_ref/overview.md) ｜ [设计决策](DesignDecisions.md) ｜ [架构](ARCHITECTURE.md)
 
@@ -22,7 +22,7 @@
 - [14. 分期计划](#14-分期计划)
 - [15. 决策记录](#15-决策记录)
 - [16. 非目标](#16-非目标)
-- [17. 录制（2026-09 实现记录）](#17-录制2026-09-实现记录)
+- [17. 录制（实现记录）](#17-录制实现记录)
 
 ---
 
@@ -95,10 +95,10 @@ AI Agent 驱动 Unity 测试时存在一个结构性鸿沟：**agent 一轮"观�
 | `wait` | `wait <时长>` | 空转等待（在隐式隔帧之上叠加） |
 | `wait-until-active` | `wait-until-active <path> [timeout <时长>]` | 逐帧轮询激活态，默认超时 5s |
 | `wait-until-log` | `wait-until-log <filter> [timeout <时长>]` | 轮询日志包含 filter，默认超时 5s |
-| `wait-until-true` | `wait-until-true "<UCMD bool 表达式>" [timeout <时长>]` | 逐帧轮询任意谓词（严格 bool、无真值判断；求值错按 step_failed ≠ 假），默认超时 5s（2026-10 实装，见 3.8） |
+| `wait-until-true` | `wait-until-true "<UCMD bool 表达式>" [timeout <时长>]` | 逐帧轮询任意谓词（严格 bool、无真值判断；求值错按 step_failed ≠ 假），默认超时 5s（见 3.8） |
 | `repeat` | `repeat N <单动词>` / `repeat N { … }` | 固定次数、无条件退出 |
 
-**动作动词族**（2026-10 批次；无射线/目标语义，`'!'` 校验层拒绝、`'?'` 可容忍 editor-only 不可用）：
+**动作动词族**（无射线/目标语义，`'!'` 校验层拒绝、`'?'` 可容忍 editor-only 不可用）：
 
 | 动词 | 形态 | 帧语义 |
 |---|---|---|
@@ -127,7 +127,7 @@ scene:MainScene/Canvas/Btn  场景限定（多场景同名根消歧；DDOL：sce
 ```
 
 - 路径与 `@path` 等价（`@` 是显式糖）；裸坐标之外的目标解析全部在 **Unity 侧执行时**进行——CanvasScaler 换算链只活在一处。
-- **路径寻址统一（2026-09）**：经 `SceneAddress` 解析，与 get_object/list_histogram/find_objects 同一语义——前导斜杠容忍（get_object 的 path 字段复制即用）、多场景同名根按加载序取第一个、`scene:` 限定含 DDOL。**解析与激活正交**：交互动词要求 `activeInHierarchy`（错误区分"未找到"与"找到但未激活"，后者提示 wait-until-active）；`wait-until-active` 谓词 = 解析成功 && 激活。语法侧 IDENT 字符集加入冒号以支持 `scene:` 首段。
+- **路径寻址统一**：经 `SceneAddress` 解析，与 get_object/list_histogram/find_objects 同一语义——前导斜杠容忍（get_object 的 path 字段复制即用）、多场景同名根按加载序取第一个、`scene:` 限定含 DDOL。**解析与激活正交**：交互动词要求 `activeInHierarchy`（错误区分"未找到"与"找到但未激活"，后者提示 wait-until-active）；`wait-until-active` 谓词 = 解析成功 && 激活。语法侧 IDENT 字符集加入冒号以支持 `scene:` 首段。
 - **UI 目标**：RectTransform 世界四角取中心（复用提取自 `InputCommands.TryGetScreenPoint` 的共享助手，见 9.1）。
 - **3D 目标**：`Renderer.bounds`/`Collider.bounds` 八角投影取 min/max 得屏幕矩形、取中心为点击点；默认 `Camera.main` 并在结果报告实际使用的相机；相机背后/视锥外报明确错误。
 - 由此 `click_ui` 预留的 `space: "world"` 参数**退役**（记入退役清单，见 14 P3）：空间永远只有屏幕一种，差异全部内化为解析策略。
@@ -146,7 +146,7 @@ scene:MainScene/Canvas/Btn  场景限定（多场景同名根消歧；DDOL：sce
 
 修饰符是**严重度调节，不是控制流**——不分支、不改变后续行为，红线（3.1）完好。
 
-**捷径与物理真实的通报边界（2026-10）**：dispatch 后端在默认严重度下对被遮挡/射线不可达
+**捷径与物理真实的通报边界**：dispatch 后端在默认严重度下对被遮挡/射线不可达
 目标**仍触发**（捷径定位），但 failures[] 与完成 marker（`warnings=N`）会明确提示
 "真实用户的输入到不了它，人工操作行为可能不同"。要物理真实用 `!` 或 injected 后端；
 隐藏（inactive）目标不在捷径内——直接失败。
@@ -164,14 +164,14 @@ scene:MainScene/Canvas/Btn  场景限定（多场景同名根消歧；DDOL：sce
 
 **编辑模式的"帧"**：定义为 `EditorApplication.update` 的一个 tick（播放态帧 = player loop）。两种"帧"在文档与 `usl_ref` 中写明。
 
-**编辑态 `Nf` 的墙钟时长随 Interaction Mode 大幅变化（2026-10 实测）**：编辑器 update 的节流由 Preferences > General > Interaction Mode 决定，帧等待不是稳定时钟——Default 模式下编辑器失焦即深度节流（实测 ~10 tick/s，`wait 120f` ≈ 12.5s），控制面板"Allow Background Run"开关（No Throttling）下永不空闲（实测 ~10,000+ tick/s，`wait 120f` ≈ 11ms，三个数量级之差）。播放态不受影响（player loop 语义）。**需要墙钟确定的等待用 `ms`/`s` 单位；`Nf` 的语义是"帧边界对齐"（帧语义/隔帧可见性），不是时间**。
+**编辑态 `Nf` 的墙钟时长随 Interaction Mode 大幅变化**：编辑器 update 的节流由 Preferences > General > Interaction Mode 决定，帧等待不是稳定时钟——Default 模式下编辑器失焦即深度节流（实测 ~10 tick/s，`wait 120f` ≈ 12.5s），控制面板"Allow Background Run"开关（No Throttling）下永不空闲（实测 ~10,000+ tick/s，`wait 120f` ≈ 11ms，三个数量级之差）。播放态不受影响（player loop 语义）。**需要墙钟确定的等待用 `ms`/`s` 单位；`Nf` 的语义是"帧边界对齐"（帧语义/隔帧可见性），不是时间**。
 
 ### 3.6 无 `end` 动词；暂停的双形态
 
 无条件 DSL 里 `end` 语义空洞（最后一行即结束）；结束时的输入状态清理是调度器不变量（5.3）。
 
 暂停有**两个形态**，语义互补不冲突：**命令参数** `pause_on_finish`（第 8 节）= 脚本
-drain 完**之后**冻结（回合制断言的原始设计）；**动词** `pause_editor`（2026-10）=
+drain 完**之后**冻结（回合制断言的原始设计）；**动词** `pause_editor`（新增）=
 时间线**中段**冻结（编排屏障：驱动到关键时刻 → 冻结 → execute_script 计算 →
 恢复续跑）。两者都走 `_wePaused` 所有权协调，不触发外部暂停守卫。
 
@@ -220,7 +220,7 @@ click! @Canvas/ResultPanel/ConfirmBtn
 wait-until-log "saved" timeout 3s
 ```
 
-### 3.8 `wait-until-true "<UCMD bool 表达式>"`（2026-10 实装）
+### 3.8 `wait-until-true "<UCMD bool 表达式>"`
 
 通用状态谓词（应对 agent 处理不了的快反应场景）。**实现形态**：表达式作为引号 STRING
 进时间线（USL 词法不 import UCMD 规则——裸词拒绝，表达式含 `> < ( )` 等词法外 token）；
@@ -310,7 +310,7 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 
 **injected 实现要点（B2 定稿）**：
 
-- **auto 启发式（2026-09-16 狗食修正）**：脚本含键盘动词 → injected（唯一能喂键盘的后端）；否则按场景 EventSystem 的活动输入模块裁决——InputSystemUIInputModule → injected（真实管线，游戏轮询与 UI 事件都可见），legacy StandandaloneInputModule 或无模块 → dispatch（uGUI 事件直达）。教训：早期 auto 无条件 injected 优先，在 legacy UI 模块的工程里"拖拽发生了但 UI 看不见"。
+- **auto 启发式**：脚本含键盘动词 → injected（唯一能喂键盘的后端）；否则按场景 EventSystem 的活动输入模块裁决——InputSystemUIInputModule → injected（真实管线，游戏轮询与 UI 事件都可见），legacy StandandaloneInputModule 或无模块 → dispatch（uGUI 事件直达）。教训：早期 auto 无条件 injected 优先，在 legacy UI 模块的工程里"拖拽发生了但 UI 看不见"。
 
 - 新建虚拟设备（`Mouse`/`Keyboard`），脚本开始时创建、结束销毁；**不用**接管真实设备状态。
 - 指针位置用**绝对 StateEvent**（每帧一个完整状态事件：position + buttons），不用 DeltaEvent——保证轮询代码与 UI 模块一致可见。
@@ -372,7 +372,7 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 
 - Unity 命令：Editor `UnityUseService` + Runtime `RuntimeCommands` 双侧注册（同 `click_ui`）。
 - MCP：`InteractionTools` 家族新增三工具。
-- CLI：`usl <file> [--wait]` / `usl_status` / `input_abort`（`ConsoleShell` 构造注册），与 MCP 一一对应。
+- CLI：`usl <file> [--wait]` / `usl_status` / `usl_abort`（`ConsoleShell` 构造注册），与 MCP 一一对应。
 - 响应契约遵循全局规范：成功 `{"id","success":true,"result",…}`（exit 0），任何失败 `{"success":false,"error":{"message","type"}}`（exit 1）。
 
 ---
@@ -393,7 +393,7 @@ P3 展望（不在本期）：`step_frame` 工具（暂停态步进一帧，帧�
 
 ### 8.1 编排范式：USL 段 → pause 屏障 → UCMD 工具 → 观察 → 再驱动
 
-`run <ucmd>` 被永久否决（DesignDecisions 2026-10-21：无代码时间线是 .usl 的信任基线），
+`run <ucmd>` 被永久否决（DesignDecisions：无代码时间线是 .usl 的信任基线），
 跨语言编排由 agent 循环承担，**pause 屏障是它的同步点**：
 
 ```usl
@@ -454,7 +454,7 @@ execute_script 里 `EditorApplication.isPaused = false`。语义边界：
 3. 架构一致性：agent 才是编排者，"点击没中之后怎么办"是它的职责——早停把复杂性推回正确的层。
 4. 真实用户点击没中会看见并反应，不会照剧本闭眼走完。
 
-可选步骤用 `?` 逐行显式声明（3.4）。**无全局 `on_error: continue` 开关，无 try 块**（UCMD 自己都降级了 try/catch，不重蹈）。
+可选步骤用 `?` 逐行显式声明（3.4）。**无全局 `on_error: continue` 开关，无 try 块**（异常处理属于编排者循环与 UCMD 层——时间线不是语言，见 1.3）。
 
 ### 10.2 续跑（`?` 行）的报告形态
 
@@ -475,7 +475,7 @@ ANTLR listener 收集全部语法错误，每条含：行:列、出错文本、�
 
 错误分类并入 `finished_reason`（`step_failed`/`wait_failed`）。运行期错误进 status `error` 结构并同步 marker 日志——两个轮询通道看到同一份信息。
 
-**`module_not_tracking`（2026-10 新增，环境性显式失败）**：调度器层完成 ≠ 游戏层落地——injected 后端在 click/drag/type 聚焦与 scroll 分发前检测 `InputSystemUIInputModule` 是否真的在跟踪合成鼠标（指针记录绑定 + 位置跟随 + 悬停类分发所需的 pointerEnter）。不满足时**显式失败**而非静默空打，消息带 `[module_not_tracking]` 码与修复指引（退出重进 Play 后重新提交）。典型诱因：Play 中途换场景、进 Play 后的模块暖机窗口、设备重绑定。编辑态不检测（模块不跑 update）；模块内部结构变化时检测静默退位（诊断绝不成为故障源）。
+**`module_not_tracking`（环境性显式失败）**：调度器层完成 ≠ 游戏层落地——injected 后端在 click/drag/type 聚焦与 scroll 分发前检测 `InputSystemUIInputModule` 是否真的在跟踪合成鼠标（指针记录绑定 + 位置跟随 + 悬停类分发所需的 pointerEnter）。不满足时**显式失败**而非静默空打，消息带 `[module_not_tracking]` 码与修复指引（退出重进 Play 后重新提交）。典型诱因：Play 中途换场景、进 Play 后的模块暖机窗口、设备重绑定。编辑态不检测（模块不跑 update）；模块内部结构变化时检测静默退位（诊断绝不成为故障源）。
 
 ---
 
@@ -484,7 +484,7 @@ ANTLR listener 收集全部语法错误，每条含：行:列、出错文本、�
 三层体系（照 UCMD 的既有教法）：
 
 1. **工具描述**（每次会话必载，省着用）：`run_usl` 描述装动词表、坐标约定、优先级链、帧语义一句话、两个小例子、指向 `usl_ref`。
-2. **`usl_ref(section?)`** 新文档工具（照 `script_ref` 骨架）：无参返回速览——**USL 独有优势：速览即全语言**（十个动词的行式 DSL，一屏就是完整参考）。sections：`verbs` / `targeting` / `timing` / `waits` / `errors` / `backends` / `examples`。`examples` 节放 5-6 个完整可运行脚本。
+2. **`usl_ref(section?)`** 文档工具（照 `script_ref` 骨架）：无参返回速览——**USL 独有优势：速览即全语言**（行式 DSL，一屏就是完整参考）。sections：`reference`（词法约定 + 动词表 + 定向/帧语义/等待/后端/错误语义）/ `examples`（完整可运行脚本）。
 3. **错误驱动教学**：10.3/10.4 的报错自带下一步——对迭代中的 agent，报错文本是阅读频率最高的文档。
 
 配套：
@@ -561,13 +561,13 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 ### P3（v-later 观察清单）
 
-**~~wait-until-true~~（2026-10 已实现，见 3.8——实现走引号 STRING + `IUslEnvironment.EvalCondition`，未新增语法入口）**｜输入 addon 复用（`@name`/`@param` 元数据 + AddonScanner 扫 `*.usl`）｜（pause/resume 已由 `pause_editor` 动词覆盖）｜`step_frame` 工具｜IMGUI SendEvent 后端｜`get_ui_layout`｜`#res` 设计分辨率头（跨分辨率复用成真需求时）｜`burst`/`same-frame` 修饰符（fuzz 场景）｜编辑器 `.usl` 高亮小件｜click_ui `space` 参数退役。
+**~~wait-until-true~~（已实现，见 3.8——实现走引号 STRING + `IUslEnvironment.EvalCondition`，未新增语法入口）**｜输入 addon 复用（`@name`/`@param` 元数据 + AddonScanner 扫 `*.usl`）｜（pause/resume 已由 `pause_editor` 动词覆盖）｜`step_frame` 工具｜IMGUI SendEvent 后端｜`get_ui_layout`｜`#res` 设计分辨率头（跨分辨率复用成真需求时）｜`burst`/`same-frame` 修饰符（fuzz 场景）｜编辑器 `.usl` 高亮小件｜click_ui `space` 参数退役。
 
 ---
 
 ## 15. 决策记录
 
-以下为设计过程（2026-09 多轮讨论）沉淀的关键决策：
+以下为设计过程沉淀的关键决策：
 
 1. **两套独立系统**：UCMD 同步单帧 vs 输入跨帧，执行模型不兼容是分界的根本理由。
 2. **时间线不是语言**：无变量/表达式/if；agent 是编排者。红线修订为"谓词可查不可控"（`wait-until-true` 不破坏红线）。
@@ -603,13 +603,13 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 ---
 
-## 17. 录制（2026-09 实现记录）
+## 17. 录制（实现记录）
 
 > 面板与热键的逐步操作指南见 [USL Input Recorder](USLRecorder.md)。
 
 把用户/脚本的实时输入录成 `.usl` 脚本——record→replay 闭环的"生成"半边。
 
-### 入口与词汇（入口共享 UslRecorder 单例，单飞；2026-10 起 CLI/MCP 的 record_input 已移除——录制由人发起）
+### 入口与词汇（入口共享 UslRecorder 单例，单飞；CLI/MCP 的 record_input 已移除——录制由人发起）
 
 | 入口 | 形态 |
 |---|---|

@@ -110,7 +110,7 @@ UnityUsePackage
 编译与进出 Play 会触发域重载（静态状态清空、管道短暂断开）。异步命令遵循 **stub + timestamp + marker** 契约：立即返回含 timestamp 的 stub，完成时输出 marker 日志，调用方用 `get_logs --since/--filter` 轮询。
 
 - **PendingActionQueue**：挂起意图镜像到 `SessionState`，重载后按恢复矩阵处理（queued+rerun 重跑 / started+rerun 丢弃 / abort-marker 输出同名终态 marker / ignore 丢弃），轮询方永远有终态。执行器经 `[InitializeOnLoadMethod]` 注册，恢复在首次 update Tick 执行（保证日志订阅与执行器就绪）
-- **TriggerRuleManager**：触发规则引擎（Editor only）——规则 = 触发器（delay_seconds/delay_realtime/delay_frames/frame_index/UCMD 条件表达式）+ 动作序列（暂停编辑器、开关 Profiler 录制、profile_analyze、run_script、嵌套 schedule 等）+ marker 名。锚点在登记时刻快照进规则（play_start 锚由 EnteredPlayMode 写 SessionState），agent 的登记延迟不影响触发精度；规则表镜像 `SessionState` 跨域重载，条件 AST 缓存按源码重建；触发帧同一 update 回调内原子执行全部动作。**无对外入口**（2026-10-21 移除 UCMD builtin `Schedule`/`CancelRules`/`ListRules` 与 `EditorBuiltinHook` 桥——编排职能不属于 UCMD）；引擎保留为未来 USL 时间线编排的底座，USL 设计定型前不新增命令/MCP/CLI 入口
+- **TriggerRuleManager**：触发规则引擎（Editor only）——规则 = 触发器（delay_seconds/delay_realtime/delay_frames/frame_index/UCMD 条件表达式）+ 动作序列（暂停编辑器、开关 Profiler 录制、profile_analyze、run_script、嵌套 schedule 等）+ marker 名。锚点在登记时刻快照进规则（play_start 锚由 EnteredPlayMode 写 SessionState），agent 的登记延迟不影响触发精度；规则表镜像 `SessionState` 跨域重载，条件 AST 缓存按源码重建；触发帧同一 update 回调内原子执行全部动作。**无对外入口**（已移除 UCMD builtin `Schedule`/`CancelRules`/`ListRules` 与 `EditorBuiltinHook` 桥——编排职能不属于 UCMD）；引擎保留为未来 USL 时间线编排的底座，USL 设计定型前不新增命令/MCP/CLI 入口
 - **LogRingPersistence**：日志环防抖落盘到 `.unityuse/logs/editor_ring.jsonl`（超 2000 行轮转留 1000），域加载时回灌，`--since` 契约跨重载不断裂
 - **SessionInfo**：`.unityuse/session.json`（pipe 名/项目/模式/pid），并监听 `playModeStateChanged` 打时间线日志
 - **不用 `EditorApplication.delayCall`**：窗口失焦时可能不触发（薛定谔 bug）；一律经 PendingActionQueue 的 update tick
@@ -131,7 +131,7 @@ UnityUsePackage 支持两种通信方式，CLI/MCP 在 `scan` 时自动合并两
 
 ## Named Pipe（本地）
 
-UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通信。每一个 Unity 项目对应一个命名管道。Editor 端使用项目名称（`unity_use_<project>_<8hex>`），Runtime 端使用产品名称（`unity_use_runtime_<product>_<8hex>`）。**2026-10-27 起管道名带路径哈希后缀**：8hex = 规范化工程完整路径（分隔符统一、去尾分隔符、小写）的 SHA-256 前 8 位（Editor 为工程根目录，Runtime 为构建产物目录；显式 `_pipeNameOverride` 原样使用）。确定性导出使同名工程并开不互抢单实例管道，且域重载/重启不漂移。客户端寻址不必写哈希名——`pair`/DSH 接受工程路径（精确/后缀/目录名）或裸项目名，经扫描消歧；保存的配置按 `project_path` 自愈迁移（见 Core 层 `PairingPolicy.ReresolveConfig`）。
+UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通信。每一个 Unity 项目对应一个命名管道。Editor 端使用项目名称（`unity_use_<project>_<8hex>`），Runtime 端使用产品名称（`unity_use_runtime_<product>_<8hex>`）。**管道名带路径哈希后缀**：8hex = 规范化工程完整路径（分隔符统一、去尾分隔符、小写）的 SHA-256 前 8 位（Editor 为工程根目录，Runtime 为构建产物目录；显式 `_pipeNameOverride` 原样使用）。确定性导出使同名工程并开不互抢单实例管道，且域重载/重启不漂移。客户端寻址不必写哈希名——`pair`/DSH 接受工程路径（精确/后缀/目录名）或裸项目名，经扫描消歧；保存的配置按 `project_path` 自愈迁移（见 Core 层 `PairingPolicy.ReresolveConfig`）。
 
 ### 管道路径
 
@@ -149,15 +149,15 @@ UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通
 - 跨平台、可移植性好
 - 不占用网络端口
 
-## 配对鉴权（远程 TCP，2026-10-27）
+## 配对鉴权（远程 TCP）
 
 远程命令面在 TCP 上可选配对令牌：组件存 `pairingHash = sha256(token)`（明文永不落序列化数据），受保护服务端对未鉴权连接的首个命令回 `AUTH_REQUIRED` + 每连接一次性 nonce；客户端以 `proof = sha256(pairingHashHex + nonceHex)` 应答 `auth` 命令，3 次失败断连。明文 token 只存在客户端 `.unityuse/connection`（`pair --token`），线缆上只有一次性 proof。规则：Release 构建（`!UNITY_EDITOR && !DEVELOPMENT_BUILD`）空 token 拒启 TCP；Development 可空（打警告）。本地管道豁免（OS 同用户鉴权）。威胁模型：防"只有网络可达、没有二进制"的局域网攻击者；拥有二进制者可提取哈希或 patch 校验——defense-in-depth，非隔离边界（与 SafetyChecker 同口径）。未配 token 的服务端协议与历史版本逐字节一致（旧客户端/旧 connection 文件不受影响）。
 
 ## TCP + UDP 发现（局域网 Runtime）
 
-Runtime Player 可启用 TCP 服务器（默认端口 62211），并绑定 UDP 19876 作为发现端点（发现协议 v2，2026-10-19）。CLI/MCP 的 `scan` 命令从**随机端口**向 `255.255.255.255:19876` 广播探测包（魔数 `NOVAUNITY_PROBE_V2`），Player 收到后把信标 JSON 单播回复到探测来源端口，自动发现局域网内的 Runtime 实例。
+Runtime Player 可启用 TCP 服务器（默认端口 62211），并绑定 UDP 19876 作为发现端点（发现协议 v2）。CLI/MCP 的 `scan` 命令从**随机端口**向 `255.255.255.255:19876` 广播探测包（魔数 `NOVAUNITY_PROBE_V2`），Player 收到后把信标 JSON 单播回复到探测来源端口，自动发现局域网内的 Runtime 实例。
 
-两端默认关（2026-10-21）：Player 侧 `UnityUseRuntimeServer._enableLanDiscovery` 默认 false（不响应探测，host:port 直连不受影响）；客户端仅在显式请求时发探测——CLI `scan/pair --include-lan`、MCP `include_lan=true`，其余路径（含无配置自动发现）只枚举本机命名管道。协议反转的原因：v1（Player 周期广播、客户端绑 19876 收）会让客户端进程收到"未请求的入站包"——Windows 防火墙对 UnityUse.exe / UnityMcpServer.exe 弹"允许访问"对话框（且只在局域网恰有广播时弹，表现为"初始化时有时弹窗"）。v2 客户端只收"自己探测的单播回复"（匹配出站会话状态），防火墙不弹；Player 侧的 UDP 监听与既有 TCP 监听共享同一 per-exe 防火墙授权，不新增弹窗。**跨版本兼容（BREAKING）**：只广播不回探测的 v1 Player 不再被 v2 客户端发现，反之亦然——远程 Player 属实验特性，按同版本部署对待。同机多个 Player 时只有第一个能绑 19876 响应探测（Windows 上 SO_REUSEADDR 对 UDP 语义不可靠；其余实例仍可 host:port 直连）。
+两端默认关：Player 侧 `UnityUseRuntimeServer._enableLanDiscovery` 默认 false（不响应探测，host:port 直连不受影响）；客户端仅在显式请求时发探测——CLI `scan/pair --include-lan`、MCP `include_lan=true`，其余路径（含无配置自动发现）只枚举本机命名管道。协议反转的原因：v1（Player 周期广播、客户端绑 19876 收）会让客户端进程收到"未请求的入站包"——Windows 防火墙对 UnityUse.exe / UnityMcpServer.exe 弹"允许访问"对话框（且只在局域网恰有广播时弹，表现为"初始化时有时弹窗"）。v2 客户端只收"自己探测的单播回复"（匹配出站会话状态），防火墙不弹；Player 侧的 UDP 监听与既有 TCP 监听共享同一 per-exe 防火墙授权，不新增弹窗。**跨版本兼容（BREAKING）**：只广播不回探测的 v1 Player 不再被 v2 客户端发现，反之亦然——远程 Player 属实验特性，按同版本部署对待。同机多个 Player 时只有第一个能绑 19876 响应探测（Windows 上 SO_REUSEADDR 对 UDP 语义不可靠；其余实例仍可 host:port 直连）。
 
 ### 信标格式
 
@@ -207,7 +207,7 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 |------|------|:------:|:-------:|
 | `scan` | 扫描可用的 Unity 实例（本地管道 + UDP 信标） | ✓ | ✓ |
 | `pair` | 配对 Unity 实例（自动识别 NamedPipe / TCP） | ✓ | ✓ |
-| `ping` | 健康检查，返回版本、场景、log 路径等元信息 | ✓ | ✓ |
+| `ping` | 健康检查，返回版本、场景、log 路径等元信息（管道命令，MCP/CLI 未单独封装） | ✓ | ✓ |
 | `list_hierarchy` | 列举场景层级 | ✓ | ✓ |
 | `get_object` | 获取 GameObject 详细属性和组件信息 | ✓ | ✓ |
 | `find_objects` | 搜索场景物体（名称/组件类型） | ✓ | ✓ |
@@ -257,7 +257,7 @@ MCP Server 采用 **无状态连接模式**：
 
 ## 配对配置
 
-配对信息保存在项目根目录的 `.unityuse/connection` 文件中，JSON 格式（`project_path` 是 2026-10-27 起的自愈/路径寻址锚点，旧配置无此字段）：
+配对信息保存在项目根目录的 `.unityuse/connection` 文件中，JSON 格式（`project_path` 是自愈/路径寻址锚点，旧配置无此字段）：
 
 ```json
 {"name":"unity_use_unityllm_a1b2c3d4","project_path":"/Users/me/Dev/UnityLLM"}

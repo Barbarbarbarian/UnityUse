@@ -1,6 +1,6 @@
 # Unity Use Package
 
-Unity 编辑器端包，负责与 Unity Use CLI 和 Unity MCP Server 进行通信并执行 Unity 操作。
+Unity 编辑器端包，负责接收 UnityUse 客户端的命令并调用 Unity API 执行。**本包不单独驱动 Unity 自动化——需配套 CLI / MCP Server / DeepSeek 插件任一形式使用**（接入方式见根目录 [README](../README.md)）。不接 AI 时，内置的编辑器增强（Script Debugger、Addon 浏览器、Hierarchy 右键菜单）仍可独立使用。
 
 > **相关文档**
 > - [设计决策](../Docs/DesignDecisions.md) - 设计理念与决策记录
@@ -12,7 +12,7 @@ Unity 编辑器端包，负责与 Unity Use CLI 和 Unity MCP Server 进行通�
 
 ## 功能
 
-- 创建并监听命名管道，等待 CLI 或 MCP Server 连接
+- 创建并监听命名管道，等待 CLI / MCP Server / DeepSeek 插件连接
 - 接收并执行来自 CLI 或 MCP Server 的命令
 - 调用 Unity Editor API 操作场景和资产
 - 返回执行结果
@@ -45,12 +45,12 @@ YourUnityProject/
 安装后，包会自动初始化：
 
 1. Unity 启动时自动创建命名管道
-2. 命名管道名称基于项目名称生成
+2. 命名管道名由工程路径派生（`unity_use_<项目名>_<8位路径哈希>`）
 3. 在 Unity 控制台中可以看到连接状态日志
 
 ### Control Panel
 
-通过菜单 `Tools > Unity Use > Control Panel` 打开控制面板：
+通过菜单 `Tools > NovaUnityUse > Control Panel` 打开控制面板：
 
 - **服务状态**：显示命名管道服务是否运行
 - **命名管道名称**：显示当前使用的命名管道路径
@@ -60,39 +60,11 @@ YourUnityProject/
 
 ### 手动操作
 
-通过菜单 `Tools > Unity Use` 可以：
+通过菜单 `Tools > NovaUnityUse` 可以：
 - 打开控制面板
 - 查看当前命名管道状态
 - 手动重启命名管道服务
 - 查看连接日志
-
-## 目录结构
-
-```
-UnityUsePackage/
-├── package.json
-├── README.md
-├── Docs/
-│   ├── DESIGN.md
-│   ├── ScriptDebugger.md        # 脚本调试器文档
-│   └── ScriptLanguage.md        # 脚本语言参考
-├── Editor/
-│   ├── UnityMcpPackage.cs       # 包入口
-│   ├── McpService.cs            # 服务管理器
-│   ├── UI/
-│   │   ├── ControlPanel.cs      # 控制面板
-│   │   └── ScriptDebuggerWindow.cs  # 脚本调试器窗口
-│   ├── Communication/
-│   │   ├── NamedPipeServer.cs   # 命名管道服务
-│   │   └── Protocol/            # 消息协议
-│   ├── Commands/
-│   │   ├── CommandHandler.cs    # 命令处理器
-│   │   ├── SceneCommands.cs     # 场景命令
-│   │   └── ScriptCommands.cs    # 脚本命令
-│   └── Models/                  # 数据模型
-└── Runtime/
-    └── ScriptExecutor/          # 脚本执行器
-```
 
 ## 兼容性
 
@@ -114,4 +86,4 @@ UnityUsePackage/
 
 ## 许可证
 
-MIT License
+Apache License Version 2.0

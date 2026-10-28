@@ -1,6 +1,6 @@
-# Nova Unity MCP Server
+# UnityMcpServer（NovaUnityUse 的 MCP Server）
 
-Nova Unity MCP 的 Server 端，作为 AI Agent 与 Unity 编辑器之间的桥梁。
+NovaUnityUse 的 MCP Server 端，作为 AI Agent 与 Unity（编辑器 / 打包后 Player）之间的桥梁。
 
 > **相关文档**
 > - [设计决策](../Docs/DesignDecisions.md) - 设计理念与决策记录
@@ -16,7 +16,7 @@ Unity MCP Server 实现了 [Model Context Protocol (MCP)](https://modelcontextpr
 ### 特性
 
 - 基于 stdio 的 MCP 协议通信
-- 有状态设计，保持与 Unity 编辑器的连接
+- **无状态连接**：每次工具调用自动连接、执行完毕断开，Unity 编译不影响后续调用
 - 支持多种场景和资产操作工具
 - 跨平台支持（Windows、macOS、Linux）
 
@@ -25,7 +25,7 @@ Unity MCP Server 实现了 [Model Context Protocol (MCP)](https://modelcontextpr
 ## 技术栈
 
 - **语言**: C#
-- **框架**: .NET 8.0
+- **框架**: .NET 10.0
 - **依赖包**:
   - `ModelContextProtocol` - MCP 协议实现
   - `Microsoft.Extensions.Hosting` - 主机服务
@@ -50,7 +50,7 @@ dotnet publish -c Release
 dotnet publish -c Release --no-self-contained
 ```
 
-发布输出位于 `bin/Release/net8.0/publish/`。
+发布输出位于 `bin/Release/net10.0/publish/`。
 
 ---
 
@@ -89,9 +89,7 @@ UnityMcpServer/
 │   ├── Program.cs           # 入口点
 │   ├── Models/              # MCP 特有的响应模型
 │   ├── Services/            # MCP 特有的服务（AddonLoader 等）
-│   ├── Tools/               # MCP 工具定义
-│   └── Docs/
-│       └── DESIGN.md        # 设计文档
+│   └── Tools/               # MCP 工具定义
 └── obj/                     # 构建输出
 ```
 
@@ -159,7 +157,7 @@ npx @modelcontextprotocol/inspector dotnet run
 
 - 检查 Unity 编辑器是否仍在运行
 - 查看 Unity 控制台日志
-- 使用 `disconnect` 后重新 `connect`
+- 无需手动处理：连接无状态，下次工具调用自动重连
 
 ---
 

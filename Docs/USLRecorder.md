@@ -16,7 +16,7 @@
 | 面板 | `Tools → NovaUnityUse → Input Recorder`（本文主线） |
 | 热键 | `Ctrl+Alt+R`（ShortcutManager 注册项 `NovaUnityUse/Toggle Input Recording`；改键后捕获过滤自动跟随实际绑定） |
 
-入口共享同一个录制器单例，同一时刻至多一场录制。（2026-10 起 CLI/MCP 的 record_input 已移除——录制由人发起；
+入口共享同一个录制器单例，同一时刻至多一场录制。（CLI/MCP 的 record_input 已移除——录制由人发起；
 agent 拾取录制产物：`get_logs --filter "input_record finished"` 拿路径后直接读文件。）
 
 ## 面板速览（对照截图）
@@ -29,7 +29,7 @@ agent 拾取录制产物：`get_logs --filter "input_record finished"` 拿路径
 - **Discard**：结束且不保存。
 - **Output**：输出路径预览，默认 `<project>/InputRecordings/recorded_<timestamp>.usl`，目录可在 Settings 修改。
 - **Replay**：就地回放测试（见下节）。
-- **Live feed**：实时动作流，每归纳出一个动作追加一行（如 `scroll "UISPlaygroundUI/MainPanel/Scroll View/Viewport" -4`）。
+- **Live feed**：实时动作流，每归纳出一个动作追加一行（如 `scroll "UslPlayground/MainPanel/Scroll View/Viewport" -4`）。
 - **Settings 折叠区**：归纳口味与输出行为（见下表）；**Customize Hotkey…** 跳转 Shortcuts 窗口改键。
 
 ## Replay（面板内回放测试）

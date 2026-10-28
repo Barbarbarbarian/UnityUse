@@ -125,7 +125,7 @@ get_logs(since: "<timestamp>", filter: "run_tests finished")   // 运行结果
 ```
 1. scan_test() → 获取 stub timestamp，轮询 get_logs 获取测试树
 2. 在测试树中找到与修改相关的 fixture 或 test case
-3. run_tests(fixture_name: "..."}) → 获取 stub timestamp，轮询 get_logs 获取运行结果
+3. run_tests(fixture_name: "...") → 获取 stub timestamp，轮询 get_logs 获取运行结果
 4. 检查 passed/failed，有失败则根据 message + stack_trace 定位问题
 ```
 
@@ -208,15 +208,15 @@ rb.useGravity = true;
 - UnityUsePackage 未正确安装
 - Unity 项目名称包含特殊字符（会被替换为下划线）
 
-### 项目名称变化导致无法连接
+### 配对配置指向失效管道
 
-**症状**：返回 "Project name changed from 'xxx' to 'yyy'"
+**说明**：包升级等导致管道名变化（`unity_use_<项目名>_<8位路径哈希>`）后，旧配置指向不存在的管道。
 
 **解决方案**：
+通常无需处理——同一工程时配置按 `project_path` 自愈（自动重指向并在 stderr 宣布）。确要换目标工程时：
 ```
 pair(project_path: "/path/to/newprojectname")
 ```
-这会更新配对配置到新的项目。
 
 ### 多个 Unity 实例不知道选哪个
 
@@ -253,7 +253,7 @@ pair(project_path: "/path/to/newprojectname")
 1. 确认项目中安装了 Unity Test Framework 包（`com.unity.test-framework`）
 2. 确认测试程序集的 `asmdef` 包含 `UNITY_INCLUDE_TESTS` define constraint
 3. `scan_test(test_mode: "both")` 尝试两种模式——Runtime 测试程序集（`includePlatforms: []`）属于 PlayMode，默认 `test_mode: "edit"` 扫不到
-4. `scan_test(assembly_name: "..."}` 时确认程序集名不含 `.dll` 后缀
+4. `scan_test(assembly_name: "...")` 时确认程序集名不含 `.dll` 后缀
 
 ### 测试 marker log 一直不出现
 

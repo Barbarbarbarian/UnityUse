@@ -336,13 +336,13 @@ UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
 |------|------|
 | `usl` | 执行 `.usl` 时序脚本或内联代码 |
 | `usl_status` | 查询执行状态与错误详情 |
-| `input_abort` | 中止脚本并释放按住的输入 |
+| `usl_abort` | 中止脚本并释放按住的输入 |
 
 ```bash
 UnityUse usl login_flow.usl --wait
 UnityUse usl --code='click @Canvas/OKBtn' --backend=dispatch
 UnityUse usl_status
-UnityUse input_abort
+UnityUse usl_abort
 ```
 
 语法速览与完整参考见 `usl_ref` 命令（见下文"文档命令"）。
@@ -419,13 +419,13 @@ UnityUse get_logs --since="<refresh_assets 返回的 timestamp>" --level=error  
 | 命令 | 说明 |
 |------|------|
 | `workflow` | 工作流程指南 |
-| `script_ref [section]` | UCMD 语言参考（章节：basic/types/control/builtin/safety/addon） |
-| `usl_ref [section]` | USL 语言参考（章节：verbs/targeting/timing/waits/errors/backends/examples） |
+| `script_ref [section]` | UCMD 语言参考（章节：builtin/csharp_diff/safety/addon；无参返回 overview——与 C# 相同的部分不重复，只讲差异与宿主 API） |
+| `usl_ref [section]` | USL 语言参考（章节：reference/examples；无参返回 overview——行式 DSL 速览即全语言） |
 
 ```bash
 UnityUse workflow
 UnityUse script_ref safety        # 完整安全模型与限制定界表
-UnityUse usl_ref verbs
+UnityUse usl_ref reference
 ```
 
 内容内嵌于程序集，离线可用、无需连接 Unity。
@@ -503,8 +503,8 @@ rb.mass = 10f;
 
 语言层面另**不支持**：
 
-- 语句体 lambda（`x => { ... }`）、lock、async/await、类定义、switch 表达式
-- 语句体 lambda 与事件回调存储不支持。LINQ 谓词/选择器形态可用（`Where(x => ...)` 等，需 `using System.Linq;`）；
+- 语句体 lambda（`x => { ... }`）与事件回调存储——LINQ 谓词/选择器形态可用（`Where(x => ...)` 等，需 `using System.Linq;`）
+- lock、async/await、类定义、switch 表达式
 
 ---
 
@@ -679,11 +679,11 @@ Temp/
 - 防火墙拦截 TCP 连接
 - 跨机场景：局域网自动发现默认关闭（安全考虑，两端显式开启）——Player 侧在 `UnityUseRuntimeServer` 勾选 **Enable Lan Discovery**，客户端用 `scan --include-lan`；或跳过发现，直接 `pair <host>:62211` 直连（知道 IP 时最快）
 
-### 项目名称变化导致无法连接
+### 配对配置指向失效管道
 
-**症状**：返回 "Project name changed from 'xxx' to 'yyy'"
+**说明**：包升级等导致管道名变化（`unity_use_<项目名>_<8位路径哈希>`）后，旧配置指向不存在的管道。
 
-**解决方案**：
+**解决方案**：通常无需处理——配置按 `project_path` 自愈（同一工程的管道改名会被自动重指向，stderr 宣布）。确要换目标工程时：
 
 ```bash
 UnityUse pair /path/to/newprojectname

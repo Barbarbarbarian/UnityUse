@@ -59,4 +59,4 @@ New-Item -ItemType SymbolicLink -Path "$env:USERPROFILE\.vscode\extensions\nova-
 - 布尔/null 字面量：`true`、`false`、`null`
 - 内置函数：`print`、`log`、`warn`、`error`、`dump` 等
 - Unity 类型：`GameObject`、`Transform`、`Vector3` 等
-- 内置工具类：`PropUtils`、`DebugUtils`、`EditorUtils`
+- 内置工具类：`PropUtils`、`DebugUtils`、`TmpUtils`

@@ -72,8 +72,8 @@ UnityUse 的能力分为四层：
 ### 什么是内置工具
 
 内置工具（Builtin Tools）是指 MCP Server 或 CLI 提供的顶层命令：
-- **共有**：`scan`, `pair`, `list_hierarchy`, `get_object`, `find_objects`, `get_logs`, `list_addons`, `execute_script`, `capture_screenshot`, `refresh_assets`, `scan_test`, `run_tests`
-- **MCP 特有**：`workflow`, `script_ref`
+- **共有**：MCP 与 CLI 暴露同一套核心工具面（`scan`/`pair`/`execute_script`/`click_ui`/USL 三命令等）——完整清单见 [ARCHITECTURE.md](ARCHITECTURE.md) 工具表；接口真相由代码渲染的 `help` / tools/list schema 承载，本文档不复制清单防漂移
+- 文档工具（`workflow`/`script_ref`/`usl_ref`）同为双侧同名命令
 
 ### 什么是脚本
 
@@ -215,11 +215,11 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 
 **不支持：**
 - 类定义、结构体、接口
-- 语句体 lambda 与事件回调存储（表达式体 lambda 已支持，2026-10——动态参数 + Func/Action/Predicate/Comparison 白名单，见 [CSharpCompatibility.md](CSharpCompatibility.md) §21）
+- 语句体 lambda 与事件回调存储（表达式体 lambda 已支持——动态参数 + Func/Action/Predicate/Comparison 白名单，见 [CSharpCompatibility.md](CSharpCompatibility.md) §21）
 - switch 表达式、模式匹配（`is T x` 绑定）；switch 语句与 try-catch/throw 已支持真语义
 - 复杂类型推断（lambda 参数动态绑定，方法泛型推断有限）
 
-> 注：早期版本"不支持 try-catch / 仅 var（无显式类型声明）"的限制已分别于 2026-08（显式类型声明 `int x = 10;`）和 2026-09（try/finally）解除，此处按现状更新。
+> 注：早期版本"不支持 try-catch / 仅 var（无显式类型声明）"的限制均已解除（显式类型声明、真语义 try-catch），此处按现状更新。
 
 ### 2. 不为每个 Unity API 包装工具
 
@@ -279,7 +279,7 @@ Addon 是脚本的**可复用形态**。临时脚本经过参数化改造后，�
 - 文件流访问（`FileStream`, `StreamReader/Writer` 等）
 - 网络操作（`HttpClient`, `Socket`）
 - 进程操作（`Process.*`）
-- 反射操作（`Reflection.*`）
+- 反射写 / 任意 `Invoke` / `Assembly` 装载（读侧放行，见决策记录）
 
 **脚本中有限允许的操作：**
 - `System.IO.File`/`Directory` 只读白名单方法（路径限于工程目录及 Unity 应用数据目录），详见决策记录
@@ -749,6 +749,28 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 **决策三（特例报错文案全英文化）：** SetActive/AddComponent/SendMessage 特例报错文案从中文改为英文——错误会流经各种 locale 的终端与日志管道，中文在其他 locale 下有乱码/不可读风险；本项目其余报错文案本就是英文，这批是遗留不一致，顺带对齐。
 
 **验证：** ExecutorMethodTests 新增 go.Find 重定向断言与英文文案断言；language.md 特性表 + 陷阱 #5、basic.md 子物体查找正字法同步；headless 全量跑绿。
+
+---
+
+### 2026-10-27: 实例寻址以 project_path 为标识（管道名哈希化 + 内部化）
+
+**问题：** 同名工程并开互抢管道（`unity_use_<项目名>` 单键冲突）；`pair` 只认完整管道名，agent 要连对实例必须记忆内部命名约定。
+
+**决策：** 三步走——(1) 管道名加 8 位路径哈希后缀（规范化工程完整路径的 SHA-256 前 8 位；确定性导出：同名工程并开不互抢、域重载/重启不漂移）；(2) `pair`/scan 以 `project_path` 为实例标识——接受完整路径/路径尾/目录名/host:port，多实例时 CLI 按 cwd 唯一包含自动消歧，保存的配置按 `project_path` 自愈（`PairingPolicy.ReresolveConfig`）；(3) scan 默认不再列出管道名（CLI `--verbose` / MCP `include_pipe_name` 留诊断逃生口）——agent 用户面对的标识是工程路径，管道名是内部实现细节。
+
+**理由：** 工程路径是用户与 agent 天然知道且稳定的信息；管道名拼装规则（尤其哈希）无人应记忆。旧配置（纯管道名）继续被接受，自愈路径单向迁移到 project_path 锚点。
+
+**替代方案：** 保留裸名 + 冲突重试（并开场景依然互抢，否决）；给本地管道面加实例元数据广播（需扩协议——路径哈希是零协议变更的解，采纳）。
+
+### 2026-10-27: script_ref / usl_ref 文档模型重构（delta-pack）
+
+**问题：** script_ref 六章节（basic/types/control/builtin/safety/addon）里 basic/types/control 与 agent 自带的 C# 知识大面积重叠——占 token、与 csharp_diff 边界模糊、每次语言演进要同步多处。
+
+**决策：** 语言参考 = agent 的 C# 知识 + delta。script_ref 收敛为无参 overview（速成 + 索引）+ builtin（宿主 API）/ csharp_diff（行为差异）/ safety（边界）/ addon（格式）四章节；usl_ref 收敛为 overview / reference / examples 三章节（Gherkin 式词汇约定前置于 reference 开篇）。被删章节的非冗余事实吸收进保留章节后退役；DocCatalog KnownKeys、MCP 枚举、CLI help、SKILL 文档地图、发布脚本同步收敛。
+
+**理由：** Luau 兼容页 / TypeScript handbook / Gherkin reference 同构——成熟语言面向 agent 的参考只讲 delta 与宿主边界；重复内容必然漂移（本仓库多次实测）。
+
+**验证：** `dotnet run tools/EmbeddedDocsCatalogTests.cs` 门禁绿；dsh 插件注册冒烟同步更新。
 
 ---
 

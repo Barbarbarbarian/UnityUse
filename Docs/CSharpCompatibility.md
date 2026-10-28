@@ -162,7 +162,7 @@ serializedObject.ApplyModifiedProperties();
 
 ---
 
-## 5. 条件位置的完整 truthiness（行为增强，2026-08 扩展）
+## 5. 条件位置的完整 truthiness（行为增强）
 
 所有条件位置（`if`/`while`/`for`/三元 `?:`/`&&`/`||`/`!`）统一按以下规则求值：
 
@@ -227,7 +227,7 @@ dump(a, b, c);           // 输出多个值（带变量名）+ 代码上下文
 | `parseJson(json)` | ✅ 全局函数，返回 `Dictionary`/`List` | ❌ 不存在（需 `JsonSerializer`/`JObject.Parse`） |
 | `dump()` | ✅ 输出所有变量 | ❌ 不存在 |
 
-> **已移除**：`Schedule`/`CancelRules`/`ListRules`（2026-10-21）——编排职能不属于 UCMD（脚本是同步单发的短命计算，与 lambda 生命周期闩锁同一哲学）。引擎本体保留在 Editor 侧（`TriggerRuleManager`），作为未来 USL 时间线编排的底座。延时/条件流程目前由 agent 侧编排承担：拆多次调用 + `get_logs` 轮询完成标记。
+> **已移除**：`Schedule`/`CancelRules`/`ListRules`——编排职能不属于 UCMD（脚本是同步单发的短命计算，与 lambda 生命周期闩锁同一哲学）。引擎本体保留在 Editor 侧（`TriggerRuleManager`），作为未来 USL 时间线编排的底座。延时/条件流程目前由 agent 侧编排承担：拆多次调用 + `get_logs` 轮询完成标记。
 
 ---
 
@@ -468,7 +468,7 @@ void Outer() {
 
 `System.Linq` 需要显式 `using System.Linq;`（不在默认导入集，与 C# 一致——默认集与排除理由见第 7 节）。缺 using 时 LINQ 扩展方法解析失败，错误会直接给出 using 建议。
 
-> **2026-10 起 Lambda 可用**：表达式体 lambda（`x => x > 3`、`(a, b) => a - b`）是合法语法，带谓词/选择器的 LINQ 方法（`Where`/`Select`/`Any(predicate)`/`OrderBy`/`Find`/`Exists`/`RemoveAll`/`Sort(比较器)` 等）全部可用——语义、边界与白名单见[第 21 节](#21-lambda-表达式体最小版)。语句体 lambda（`x => { ... }`）仍不支持（解析期报错 + `LAMBDA_SYNTAX` 定向提示）。
+> **Lambda 可用**：表达式体 lambda（`x => x > 3`、`(a, b) => a - b`）是合法语法，带谓词/选择器的 LINQ 方法（`Where`/`Select`/`Any(predicate)`/`OrderBy`/`Find`/`Exists`/`RemoveAll`/`Sort(比较器)` 等）全部可用——语义、边界与白名单见[第 21 节](#21-lambda-表达式体最小版)。语句体 lambda（`x => { ... }`）仍不支持（解析期报错 + `LAMBDA_SYNTAX` 定向提示）。
 
 ```ucmd
 // 需要 using System.Linq;（与 C# 相同）
@@ -537,19 +537,19 @@ var comp = obj?.GetComponent<Rigidbody>();
 x ??= CalculateDefault();
 ```
 
-## 14. 字符串插值的转义差异（历史差异，2026-10 起均已闭合）
+## 14. 字符串插值的转义差异（历史差异，均已闭合）
 
 UCMD 支持 C# 风格插值字符串，包括格式说明符（`{x:F2}`）和对齐（`{x,5}`，脱糖为 `string.Format`）。转义规则历史上与 C# 有两点差异，均已闭合：
 
-1. **（已闭合，2026-10）**插值文本的转义与普通字符串完全一致：C# 简单转义全集（`\a` `\b` `\f` `\n` `\r` `\t` `\v` `\\` `\"` `\'` `\0`）+ `\uXXXX`/`\UXXXXXXXX` + `\x` 变长十六进制（1-4 位贪婪取位）统一经共享解码器解码——普通字符串、插值文本、char 字面量三形态同表，不可漂移。历史上仅 `\"` 与 `\u`/`\U` 解码、`\n` 等保持字面两字符——LLM 写日志插值 `$"line1\nline2"` 频率极高，字面反斜杠输出属高频踩坑，故闭合。未知/无效转义保持宽松（吞反斜杠留余下字符，`"C:\Users\zbn"` 直接可用——对 C# CS1009 的刻意 LLM 友好分歧），三种形态同规则。
-2. **（已闭合，2026-10）`}}` 转义为 `}`**（历史上保持字面两字符——曾是与 C# 相反的已记录分歧，依赖旧行为的脚本见 CHANGELOG BREAKING 条目）。`{{` → `{`（一直与 C# 一致）；单独的 `}` 仍按字面接受（C# 此处报错——保留宽松扩展）；奇数个 `}` 两两配对后余数保持字面（`$"{x}}}}"` → `<x>}}`）：
+1. **（已闭合）**插值文本的转义与普通字符串完全一致：C# 简单转义全集（`\a` `\b` `\f` `\n` `\r` `\t` `\v` `\\` `\"` `\'` `\0`）+ `\uXXXX`/`\UXXXXXXXX` + `\x` 变长十六进制（1-4 位贪婪取位）统一经共享解码器解码——普通字符串、插值文本、char 字面量三形态同表，不可漂移。历史上仅 `\"` 与 `\u`/`\U` 解码、`\n` 等保持字面两字符——LLM 写日志插值 `$"line1\nline2"` 频率极高，字面反斜杠输出属高频踩坑，故闭合。未知/无效转义保持宽松（吞反斜杠留余下字符，`"C:\Users\zbn"` 直接可用——对 C# CS1009 的刻意 LLM 友好分歧），三种形态同规则。
+2. **（已闭合）`}}` 转义为 `}`**（历史上保持字面两字符——曾是与 C# 相反的已记录分歧，依赖旧行为的脚本见 CHANGELOG BREAKING 条目）。`{{` → `{`（一直与 C# 一致）；单独的 `}` 仍按字面接受（C# 此处报错——保留宽松扩展）；奇数个 `}` 两两配对后余数保持字面（`$"{x}}}}"` → `<x>}}`）：
    ```ucmd
    Debug.Log($"{{{x}}}");   // 输出 {值}（与 C# 一致）
    ```
 
-## 15. try-catch（行为一致，2026-10 起真语义）
+## 15. try-catch（行为一致）
 
-try/catch/finally/throw 完整支持（2026-08~2026-10 曾为"catch 丢弃、finally 真实"的降级——当时的执行器基础设施不足以安全实现捕捉，见 DesignDecisions）：
+try/catch/finally/throw 完整支持（曾为"catch 丢弃、finally 真实"的降级——当时的执行器基础设施不足以安全实现捕捉，见 DesignDecisions）：
 
 - **`try` 块**：按普通块执行
 - **`catch` 按子句顺序匹配**：无参 `catch { }` 全匹配；`catch (T)` / `catch (T ex)` 按 `T.IsInstanceOfType(ex)` 匹配，**并额外匹配被包裹异常的 InnerException 链**——反射调用抛出的异常常以包裹形态（`TargetInvocationException` 等）到达，agent 写 `catch (InvalidOperationException)` 期望匹配的是内层真实异常；Inner 链命中时绑定的就是**内层**异常，as-is 命中绑外层本体
@@ -582,7 +582,7 @@ catch (System.Exception ex2) { print("final: " + ex2.Message); }
 
 ---
 
-## 16. 位运算符与转换运算符（行为增强，2026-09 起）
+## 16. 位运算符与转换运算符（行为增强）
 
 ### 16.1 位运算符 `| & ^ ~`
 
@@ -646,13 +646,13 @@ Mathf.Max(0, 32) == 32    // 不再因重载返回 float 而意外失败
 
 ---
 
-## 17. 反射能力边界（行为增强，2026-09 起）
+## 17. 反射能力边界（行为增强）
 
 按**能力**（而非拼写）划界，与 C# 的最大差异是写侧与任意调用：
 
 | 能力 | UCMD | C# |
 |------|------|-----|
-| `typeof(T)` / `obj.GetType()` | ✅（typeof 2026-10 起为语法规则——实参走类型位：点分/泛型/嵌套/数组均支持，泛型实参是 2026-10 前的存量缺口；返回 `System.Type` 实例） | ✅ |
+| `typeof(T)` / `obj.GetType()` | ✅（typeof 为语法规则——实参走类型位：点分/泛型/嵌套/数组均支持；返回 `System.Type` 实例） | ✅ |
 | `Type.GetField(s)/GetProperty(s)/GetMethod(s)/GetMember(s)/GetInterfaces/GetCustomAttributes` | ✅（含 `BindingFlags.NonPublic`） | ✅ |
 | `FieldInfo/PropertyInfo.GetValue`、反射对象只读成员（`Name`/`FieldType`/`CanRead`/`ReturnType`） | ✅ | ✅ |
 | `FieldInfo/PropertyInfo.SetValue` | ❌ 拦截（决策树文案） | ✅ |
@@ -678,11 +678,11 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 
 注意事项：`GetValue` 可能触发属性 getter 副作用（与 `DebugUtils.GetPropertyValue` 等价暴露）；IL2CPP/Player 构建上被 stripped 的类型读反射可能 `MissingMethodException`（编辑器主战场不受影响）；静态字段的读经 `BindingFlags.Static` 可用，**静态写无通道**（出现真实需求再加指定写 API）。
 
-## 18. 浮点字面量类型（行为修正，2026-09 起）
+## 18. 浮点字面量类型（行为修正）
 
 对齐 C# 规范的数值字面量类型（此前无后缀小数被推断为 float）：
 
-| 字面量 | UCMD 类型（2026-09 前） | UCMD 类型（现在，= C#） |
+| 字面量 | UCMD 类型（旧版） | UCMD 类型（现在，= C#） |
 |---|---|---|
 | `0.0` / `1e10`（无后缀小数/指数） | Single | **Double** |
 | `0.5f` / `0.5F` | Single | Single |
@@ -694,7 +694,7 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 - **重载解析**：多个数值重载同时可转换时按亲和度评分选最优——`Echo(3.14)` 选 `Echo(float)` 而非声明在前的 `Echo(int)`（截断）；`new Vector3(0.5, 1, 0)` 依赖 binder 的 double→float 隐式收缩，行为不变
 - **动机**：字面量以 object 传递（BinaryFormatter 序列化、`params object[]`、反射参数匹配、C# 拆箱要求精确类型）时 Single/Double 差异会变成远程 InvalidCastException（参见测试项目 Docs/pwcfg_generator.ucmd 存档的事故复盘）。直接 API 调用有 binder 隐式提升兜底，越是隐蔽场景危害越大
 
-### 18.1 十六进制整数字面量（行为增强，2026-09 起）
+### 18.1 十六进制整数字面量（行为增强）
 
 支持 C# 形式的十六进制整数：`0xFF`、`0X10`、`0xdeadBEEF`。类型递进与 C# 有意不同：
 
@@ -709,7 +709,7 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 - 不支持：U/L 后缀（`0xFFL` 需求出现再加）、十六进制浮点（`0x1.8p3`）、数字分隔符 `_`；`0x` 后无数字是语法错误
 - 枚举与数值（含 hex 字面量）的 `==`/`!=` 取枚举底层值做数值比较
 
-## 19. 集合与对象初始化器（行为增强，2026-09 起）
+## 19. 集合与对象初始化器（行为增强）
 
 支持 C# 的 `new T(...) { ... }` 初始化器语法（此前 `{` 直接语法错误）：
 
@@ -729,7 +729,7 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 
 ---
 
-## 20. 已知运行时宽容（2026-10 静默审计低优先队列，如实记载）
+## 20. 已知运行时宽容（低优先队列，如实记载）
 
 系统审计后**刻意保留**的静默宽容——低频、修复收益低于破坏面，按 C# 语义它们多为编译错，UCMD 以运行时宽容处理。记载于此供 agent 预期行为；优先级提升时逐条转严格：
 
@@ -745,7 +745,7 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 
 ---
 
-## 21. Lambda（表达式体最小版，2026-10 起）
+## 21. Lambda（表达式体最小版）
 
 UCMD 支持表达式体 lambda：`x => x > 3`、`(a, b) => a - b`、`() => 42`、嵌套 `x => y => x + y`。可出现在 var 初始化器、方法实参、赋值右侧、return 值、插值洞——与 C# 相同的表达式槽位。
 
@@ -761,13 +761,13 @@ UCMD 支持表达式体 lambda：`x => x > 3`、`(a, b) => a - b`、`() => 42`�
 
 **异常冒泡**：lambda 体内异常带体内行列号上抛，可被脚本的 try-catch 按类型捕获（见 §15）；被捕获时同样产生 `EXCEPTION_CAUGHT` hint。
 
-**委托值直呼与类型化存储**：`var f = x => x * 2; f(21);` 成立（变量持有 lambda 令牌时直接调用，参数/返回全动态；实参里的 lambda 也会按需转换，`f(g)` 可组合）。类型化存储是**惰性令牌**：`System.Func<string,bool> isB = s => s.StartsWith("B");` 在声明/赋值/cast 位只校验委托形状（白名单外类型清晰报错），变量里存的是令牌——`isB("x")` 照常直呼，传参时在实参漏斗现造真委托（显式 cast 形态 `(System.Func<string,bool>)(s => ...)` 同效，lambda 需自带括号）。**真委托值一律惰性（2026-10 委托封禁）**：从 .NET 拿到的委托（反射 `CreateDelegate` 造的、事件读出的、API 返回的，含类型化集合 `new List<Func<int,int>>{...}` 的元素）不可直呼、不可传参、不可写入对象成员——收委托的 API（`Select`/`Sort(comparison)`/`AddListener`…）会在沙盒外调用它，等价于任意方法调用走私；`MethodInfo.CreateDelegate` 已入反射黑名单、`System.Linq.Expressions` 命名空间封禁（铸造源头即拦）。数组/序列的 `Cast<T>()`/`OfType<T>()` 需要显式类型实参（`arr.Cast<GameObject>()`）——泛型参数只活在返回类型里，无可推断。
+**委托值直呼与类型化存储**：`var f = x => x * 2; f(21);` 成立（变量持有 lambda 令牌时直接调用，参数/返回全动态；实参里的 lambda 也会按需转换，`f(g)` 可组合）。类型化存储是**惰性令牌**：`System.Func<string,bool> isB = s => s.StartsWith("B");` 在声明/赋值/cast 位只校验委托形状（白名单外类型清晰报错），变量里存的是令牌——`isB("x")` 照常直呼，传参时在实参漏斗现造真委托（显式 cast 形态 `(System.Func<string,bool>)(s => ...)` 同效，lambda 需自带括号）。**真委托值一律惰性（委托封禁）**：从 .NET 拿到的委托（反射 `CreateDelegate` 造的、事件读出的、API 返回的，含类型化集合 `new List<Func<int,int>>{...}` 的元素）不可直呼、不可传参、不可写入对象成员——收委托的 API（`Select`/`Sort(comparison)`/`AddListener`…）会在沙盒外调用它，等价于任意方法调用走私；`MethodInfo.CreateDelegate` 已入反射黑名单、`System.Linq.Expressions` 命名空间封禁（铸造源头即拦）。数组/序列的 `Cast<T>()`/`OfType<T>()` 需要显式类型实参（`arr.Cast<GameObject>()`）——泛型参数只活在返回类型里，无可推断。
 
 **不支持**（定向 `LAMBDA_SYNTAX` hint 指路）：语句体 `x => { ... }`（多语句逻辑请用 foreach/for 或顶层函数）；类型化参数；事件订阅模式。
 
 ---
 
-## 22. 变量类型绑定与检查时机（行为差异，2026-10 起）
+## 22. 变量类型绑定与检查时机（行为差异）
 
 UCMD 变量带**执行期强制的类型绑定**。与 C# 的差异不在"要不要检查"（都检查），在**检查时机**：C# 在编译期整段拒绝（CS0029/CS0266），UCMD 执行到该语句才失败——**此前语句已生效**（部分成功可观测；对 agent 的长脚本，修一行比重写整段便宜）。
 

@@ -26,7 +26,7 @@
       "path": "Samples~/UCMD"
     },
     {
-      "displayName": "UIS 示例：输入时序脚本",
+      "displayName": "USL 示例：输入时序脚本",
       "description": "三个 .usl 输入时序脚本（bag_sort / dialog_flow / drag_out_spawn），靶标绑定输入演练场（UslPlayground 层级）。用 UnityUse usl 运行。",
       "path": "Samples~/USL"
     }

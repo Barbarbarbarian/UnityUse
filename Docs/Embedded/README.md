@@ -4,7 +4,7 @@
 由 `DocCatalog` 运行时读取——**外部文本文件是唯一源**，二进制里的内容是构建产物。
 
 - `usl_ref/<section>.md` → MCP 工具 `usl_ref(section)` 的各节；`overview.md` = 无参速览
-- `script_ref/<section>.md` → MCP 工具 `script_ref(section)` 的各节；`overview.md` = 无参速览（机械拼接生成，见 tools/gen-docs-overview）
+- `script_ref/<section>.md` → MCP 工具 `script_ref(section)` 的各节；`overview.md` = 无参速览（手工维护，直接编辑）
 - `workflow/overview.md` → MCP 工具 `workflow()` 的全部内容
 
 规则：
