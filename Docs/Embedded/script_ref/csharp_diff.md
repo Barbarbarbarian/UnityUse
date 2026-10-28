@@ -22,7 +22,6 @@ UCMD 与 Unity C# 语法高度兼容；本页只列**当前与 C# 表现不同�
 | `goto case` / switch 表达式（C# 8） | 不支持 | if-else 链 / 每节 `return` |
 | 类定义 | 不支持 | 顶层函数 + 内置/已解析类型 |
 | `out` / `ref` 参数 | 不支持 | 返回值带回（多个结果用数组/匿名对象） |
-| 纯点分类型声明 `TMPro.TMP_Text t;` | `Unexpected token: '<命名空间段>'`；泛型或数组后缀是判别因素（`System.Collections.Generic.List<int> l;`、`UnityEngine.Vector3[] v;` 走得通） | `var` + 右侧表达式 / `using` + 短名 / 泛型形式；点分名在表达式位正常（`GetComponent(TMPro.TMP_Text)`） |
 | 静态方法的裸点分类型实参 `FindObjectOfType(X)` | 裸类型名实参仅内置包装函数（`GetComponent`/`AddComponent`）解包 TypeReference，原生静态方法不解包 | `X<T>()`（含点分实参）或 `X(typeof(T))` |
 | 语句体 lambda `x => { ... }` | 解析错误（附 LAMBDA_SYNTAX 提示） | 表达式体 lambda / foreach / 顶层函数 |
 

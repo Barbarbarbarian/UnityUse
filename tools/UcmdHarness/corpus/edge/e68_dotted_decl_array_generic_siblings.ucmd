@@ -1,0 +1,4 @@
+// 与既有数组/泛型后缀形态共存于同一脚本
+System.String[] names;
+System.Collections.Generic.List<int> counts = new System.Collections.Generic.List<int>();
+TMPro.TMP_Text label = null;

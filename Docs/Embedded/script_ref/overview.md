@@ -25,7 +25,7 @@ UnityEngine.Object.Destroy(cube);
 
 - **类型检查模型**：解释执行、成员按运行时类型解析——var 按初始化值运行时类型绑定（`var x = 5` 后 `x = "s"` 报隐式转换错）、显式标注按标注约束转换；`var x = null` 与运行时为 null 的初始化器（如 `Find` 未命中）不绑定保持动态；类型错误**执行到该语句才报**（此前语句已生效）。赋值兼容检查与 C# **同向但更窄**（数值拓宽仅到 long/float/double，`byte→int` 这类 C# 合法拓宽被拒；null 绑定规则另见 csharp_diff 行为差异表）
 - **语句严格以 `;` 结尾**（含 `using`/`break`/`continue`/`return`/`throw`）；块语句由 `{}` 界定；缺分号报 `Expected ';'`
-- **声明**：`var` 为默认推荐（规避纯点分声明的解析限制；类型按初始化值绑定，语义同 C# 的 var）；基元与 using 解析的短名可显式（`int i;`、`Button b;`）；泛型可显式（`List<int> l;`、`System.Collections.Generic.List<int> l;`）；**纯点分声明不支持**（`UnityEngine.UI.Button b;` → `Unexpected token`）——点分名在参数/表达式位置可用（`GetComponent(TMPro.TMP_Text)`）
+- **声明**：`var` 为默认推荐（类型按初始化值绑定，语义同 C# 的 var）；基元（`int i;`）、using 解析的短名（`Button b;`）、**纯点分**（`TMPro.TMP_Text t;`，无初始化绑 null）、泛型（`List<int> l;`、`System.Collections.Generic.List<int> l;`）与数组形态均可显式；点分名在参数/表达式位置同样可用（`GetComponent(TMPro.TMP_Text)`）
 - **默认导入**：`UnityEngine`、`System`、`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直达）；编辑器下另有 `UnityEditor`。**`System.Linq` 需显式 `using`**；扩展方法按精确命名空间匹配（using 不递归）。裸 `File`/`Directory`/`Path` 是歧义短名，IO 用全限定 `System.IO.File`（只读白名单，见 safety）
 - **已支持**：字符串插值 `$"..."`、`?.`/`??`、三元、`as`/`is` 判型、位运算与移位 `<< >>`、`typeof(T)`、对象/集合初始化器、数组声明与 `int[] a = {1,2}` 简写、`do`-`while`、`switch`（非末节须显式 `break`/`return`/`throw`/`continue` 收尾，末节隐式退出；case 可非常量）、表达式体 lambda（`x => x + 1`，LINQ 谓词可用）、try/catch/finally/throw 真语义、顶层函数（递归深度 50）
 - **不支持**：语句体 lambda（`x => { ... }`）、模式绑定（`is T x`）、`x?[0]`、函数访问修饰符、命名参数、协程/线程、类定义
@@ -47,7 +47,7 @@ UnityEngine.Object.Destroy(cube);
 
 ## 三大高频陷阱
 
-1. **点分类型声明是解析错误**（`TMPro.TMP_Text t = ...;` → `Unexpected token: 'TMPro'`）——不是"类型不存在"，改 `var`/`using` + 短名/泛型形式
+1. **var 按初始化值的运行时类型绑定**——`var x = 5; x = "s";` 报隐式转换错（与 C# 的 var 同判）；跨类型复用变量用 `var x = null;`（唯一无约束形态）
 2. **`GameObject.Find` 不含 inactive 物体**——找不到先怀疑目标未激活，用 `find_objects`
 3. **对象创建上限 512/脚本**（只数 UnityEngine.Object）——错误会给出分批/提额两条出路并列出最后 3 个创建；失败前对象不回滚
 

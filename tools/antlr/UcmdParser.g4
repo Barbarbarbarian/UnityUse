@@ -120,6 +120,15 @@ options { tokenVocab = UcmdLexer ; }
         while (TokenStream.LA(k) == DOT && TokenStream.LA(k + 1) == IDENTIFIER)
             k += 2;
 
+        // 纯点分声明（2026-10 放宽，SKILL Gotcha "top agent trap" 退役）：dotted 链后
+        // 有悬垂声明符且以 ';'/'=' 收尾 —— TMPro.TMP_Text t; / TMPro.TMP_Text t = ...;。
+        // 要求有点分前缀（k>2）：Button b; 两段式仍走 explicitTypeDeclaration，既有
+        // 路由零漂移。表达式安全性是结构性的（无语义探测）：成员写 a.b.c = v 的 '='
+        // 紧跟链尾、无悬垂标识符；裸成员表达式 a.b.c; 与链式调用 a.b.c(); 同理——
+        // 三者都不匹配本形态，保持表达式路由
+        if (k > 2 && TokenStream.LA(k) == IDENTIFIER &&
+            (TokenStream.LA(k + 1) == SEMI || TokenStream.LA(k + 1) == EQUAL)) return true;
+
         // 数组声明：TYPE '[' ']' IDENTIFIER
         if (TokenStream.LA(k) == LBRACKET && TokenStream.LA(k + 1) == RBRACKET &&
             TokenStream.LA(k + 2) == IDENTIFIER) return true;

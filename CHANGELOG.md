@@ -12,6 +12,26 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **plain dotted type declarations are now legal** (`TMPro.TMP_Text t;`,
+  `TMPro.TMP_Text t = ...;`, declare-then-assign across statements) — the
+  SKILL.md "top agent trap" (Gotcha #2) retires. The grammar already allowed
+  dotted types without generic/array suffixes (`dottedTypeWithSuffix` made
+  both optional); the only gap was the statement-routing predicate
+  `IsVarDeclTypeAhead`, which after skipping the dotted prefix only accepted
+  `[ ]` / `<...>` continuations. It now also accepts a dangling declarator
+  followed by `;` or `=`. The discrimination is purely structural — member
+  writes (`go.transform.position = v;`, `Button.enabled = true;`), chain
+  calls (`a.b.c();`), and bare member expressions (`a.b.c;`) have no
+  identifier dangling after the chain, so expression routing is untouched
+  (corpus dump: zero drift on existing cases). Two-segment `Button b;`
+  declarations keep their original route (no dotted prefix). Without an
+  initializer the variable binds null; a misspelled dotted type surfaces as
+  a type-resolution error with candidates; a missing `;` still reports
+  cleanly as `Expected ';'` (corpus n31). Verified live: all three target
+  forms plus expression-preservation probes; headless 1341/0/12; SKILL
+  Gotcha #2 rewritten around the surviving semicolon fact (9-gotcha
+  structure kept), overview/csharp_diff rows updated, Gotcha #4's dead
+  cross-reference reworded
 **path-based pairing (connect by project path, not just pipe names)**
 
 - `pair` accepts a Unity project root path in three tiers — exact path,

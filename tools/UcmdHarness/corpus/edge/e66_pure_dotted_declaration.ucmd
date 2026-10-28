@@ -1,0 +1,5 @@
+// 纯点分类型声明（2026-10 放宽）：无初始化（绑 null）/ 带初始化 / 跨语句先声明后赋值
+TMPro.TMP_Text t;
+TMPro.TMP_Text t2 = null;
+System.Text.StringBuilder sb = new System.Text.StringBuilder();
+t = null;

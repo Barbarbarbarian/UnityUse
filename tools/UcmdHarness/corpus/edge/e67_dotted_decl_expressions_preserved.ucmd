@@ -1,0 +1,5 @@
+// 点分开头的语句仍按表达式解析（结构性判别：'=' 紧跟链尾无悬垂声明符 / 链式调用 / 裸成员）
+GO.transform.position = UnityEngine.Vector3.zero;
+Button.enabled = true;
+System.String.Format("x");
+TMPro.TMP_Settings.defaultFontAsset;
