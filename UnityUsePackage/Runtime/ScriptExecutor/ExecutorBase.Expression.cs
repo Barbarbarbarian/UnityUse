@@ -1789,6 +1789,11 @@ namespace UnityUse.ScriptExecutor
         private object EvaluateIndexer(IndexerExpression indexer)
         {
             var target = EvaluateExpression(indexer.Target);
+
+            // ?[ 条件索引（2026-10）：target 为 null 时短路返回 null，索引表达式不求值
+            //（C# 语义：x?[i++] 在 x 为 null 时 i++ 不执行）
+            if (target == null && indexer.IsConditional) return null;
+
             var index = EvaluateExpression(indexer.Index);
 
             if (target == null)

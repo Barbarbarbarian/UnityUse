@@ -261,6 +261,8 @@ namespace UnityUse.ScriptExecutor.Models
         Explicit,
         /// <summary>var 声明按初始化值运行时类型绑定（var x = 5 → Int32；foreach var 逐元素同）</summary>
         Initializer,
+        /// <summary>foreach 迭代变量：只读槽位（C# CS1654 的运行时等价——赋值一律拒绝）</summary>
+        LoopVariable,
     }
 
     /// <summary>

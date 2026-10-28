@@ -29,6 +29,9 @@
     nodes.Add(("DoWhileStatement",
         new[]{"Expression Condition","Statement Body"}, new string[0], new int[0]));
 
+    nodes.Add(("UsingResourceStatement",
+        new[]{"VarDeclaration VariableDeclaration","Expression Resource","BlockStatement Block"}, new[]{"VariableDeclaration","Resource"}, new int[0]));
+
     nodes.Add(("SwitchStatement",
         new[]{"Expression Value","List<SwitchSection> Sections"}, new string[0], new[]{1}));
 
@@ -124,6 +127,8 @@ namespace UnityUse.ScriptExecutor.Ast
         public override string ToString() => $"While({Condition})";
 <# } else if (Name == "DoWhileStatement") { #>
         public override string ToString() => $"DoWhile({Condition})";
+<# } else if (Name == "UsingResourceStatement") { #>
+        public override string ToString() => VariableDeclaration != null ? $"Using({VariableDeclaration})" : $"Using({Resource})";
 <# } else if (Name == "SwitchStatement") { #>
         public override string ToString() => $"Switch({Value}, {Sections.Count} sections)";
 <# } else if (Name == "BlockStatement") { #>

@@ -9507,6 +9507,7 @@ root.Statements[12].Body.Statements[0].Expression.Arguments[0].Arguments[0].Inde
 root.Statements[12].Body.Statements[0].Expression.Arguments[0].Arguments[0].Index.TypeArgument = null
 root.Statements[12].Body.Statements[0].Expression.Arguments[0].Arguments[0].Index.Line = Int32:39
 root.Statements[12].Body.Statements[0].Expression.Arguments[0].Arguments[0].Index.Column = Int32:55
+root.Statements[12].Body.Statements[0].Expression.Arguments[0].Arguments[0].IsConditional = Boolean:False
 root.Statements[12].Body.Statements[0].Expression.Arguments[0].Arguments[0].Line = Int32:39
 root.Statements[12].Body.Statements[0].Expression.Arguments[0].Arguments[0].Column = Int32:49
 root.Statements[12].Body.Statements[0].Expression.Arguments[0].Line = Int32:39
@@ -10660,6 +10661,7 @@ root.Statements[0].Expression.Target.Index.Value = Int32:0
 root.Statements[0].Expression.Target.Index.Type = LiteralType:Integer
 root.Statements[0].Expression.Target.Index.Line = Int32:1
 root.Statements[0].Expression.Target.Index.Column = Int32:5
+root.Statements[0].Expression.Target.IsConditional = Boolean:False
 root.Statements[0].Expression.Target.Line = Int32:1
 root.Statements[0].Expression.Target.Column = Int32:1
 root.Statements[0].Expression.Value : LiteralExpression
@@ -10683,6 +10685,7 @@ root.Statements[1].Target.Index.Value = String:"k"
 root.Statements[1].Target.Index.Type = LiteralType:String
 root.Statements[1].Target.Index.Line = Int32:2
 root.Statements[1].Target.Index.Column = Int32:3
+root.Statements[1].Target.IsConditional = Boolean:False
 root.Statements[1].Target.Line = Int32:2
 root.Statements[1].Target.Column = Int32:1
 root.Statements[1].Value : BinaryExpression
@@ -10697,6 +10700,7 @@ root.Statements[1].Value.Left.Index.Value = String:"k"
 root.Statements[1].Value.Left.Index.Type = LiteralType:String
 root.Statements[1].Value.Left.Index.Line = Int32:2
 root.Statements[1].Value.Left.Index.Column = Int32:3
+root.Statements[1].Value.Left.IsConditional = Boolean:False
 root.Statements[1].Value.Left.Line = Int32:2
 root.Statements[1].Value.Left.Column = Int32:1
 root.Statements[1].Value.Operator = TokenType:Plus
@@ -11498,6 +11502,7 @@ root.Statements[2].Initializer.Left.Index.Value = Int32:0
 root.Statements[2].Initializer.Left.Index.Type = LiteralType:Integer
 root.Statements[2].Initializer.Left.Index.Line = Int32:3
 root.Statements[2].Initializer.Left.Index.Column = Int32:18
+root.Statements[2].Initializer.Left.IsConditional = Boolean:False
 root.Statements[2].Initializer.Left.Line = Int32:3
 root.Statements[2].Initializer.Left.Column = Int32:13
 root.Statements[2].Initializer.Operator = TokenType:Plus
@@ -11512,6 +11517,7 @@ root.Statements[2].Initializer.Right.Index.Value = Int32:2
 root.Statements[2].Initializer.Right.Index.Type = LiteralType:Integer
 root.Statements[2].Initializer.Right.Index.Line = Int32:3
 root.Statements[2].Initializer.Right.Index.Column = Int32:28
+root.Statements[2].Initializer.Right.IsConditional = Boolean:False
 root.Statements[2].Initializer.Right.Line = Int32:3
 root.Statements[2].Initializer.Right.Column = Int32:23
 root.Statements[2].Initializer.Line = Int32:3
@@ -11605,6 +11611,7 @@ root.Statements[6].Value.Left.Left.Index.Value = Int32:0
 root.Statements[6].Value.Left.Left.Index.Type = LiteralType:Integer
 root.Statements[6].Value.Left.Left.Index.Line = Int32:7
 root.Statements[6].Value.Left.Left.Index.Column = Int32:10
+root.Statements[6].Value.Left.Left.IsConditional = Boolean:False
 root.Statements[6].Value.Left.Left.Line = Int32:7
 root.Statements[6].Value.Left.Left.Column = Int32:8
 root.Statements[6].Value.Left.Operator = TokenType:Plus
@@ -11619,6 +11626,7 @@ root.Statements[6].Value.Left.Right.Index.Value = Int32:1
 root.Statements[6].Value.Left.Right.Index.Type = LiteralType:Integer
 root.Statements[6].Value.Left.Right.Index.Line = Int32:7
 root.Statements[6].Value.Left.Right.Index.Column = Int32:17
+root.Statements[6].Value.Left.Right.IsConditional = Boolean:False
 root.Statements[6].Value.Left.Right.Line = Int32:7
 root.Statements[6].Value.Left.Right.Column = Int32:15
 root.Statements[6].Value.Left.Line = Int32:7
@@ -12733,6 +12741,7 @@ root.Statements[0].Expression.Operand.Target.Index.Value = Int32:0
 root.Statements[0].Expression.Operand.Target.Index.Type = LiteralType:Integer
 root.Statements[0].Expression.Operand.Target.Index.Line = Int32:1
 root.Statements[0].Expression.Operand.Target.Index.Column = Int32:10
+root.Statements[0].Expression.Operand.Target.IsConditional = Boolean:False
 root.Statements[0].Expression.Operand.Target.Line = Int32:1
 root.Statements[0].Expression.Operand.Target.Column = Int32:1
 root.Statements[0].Expression.Operand.MethodName = String:""
@@ -13928,6 +13937,7 @@ root.Statements[4].Initializer.Index.Operator = TokenType:PlusPlus
 root.Statements[4].Initializer.Index.IsPrefix = Boolean:False
 root.Statements[4].Initializer.Index.Line = Int32:5
 root.Statements[4].Initializer.Index.Column = Int32:18
+root.Statements[4].Initializer.IsConditional = Boolean:False
 root.Statements[4].Initializer.Line = Int32:5
 root.Statements[4].Initializer.Column = Int32:13
 root.Statements[4].Line = Int32:5
@@ -14187,6 +14197,7 @@ root.Statements[1].Expression.Arguments[0].Index.Value = Int32:0
 root.Statements[1].Expression.Arguments[0].Index.Type = LiteralType:Integer
 root.Statements[1].Expression.Arguments[0].Index.Line = Int32:2
 root.Statements[1].Expression.Arguments[0].Index.Column = Int32:7
+root.Statements[1].Expression.Arguments[0].IsConditional = Boolean:False
 root.Statements[1].Expression.Arguments[0].Line = Int32:2
 root.Statements[1].Expression.Arguments[0].Column = Int32:5
 root.Statements[1].Expression.Line = Int32:2
@@ -16917,6 +16928,176 @@ root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
+ACCEPT corpus\edge\e73_null_conditional_indexer.ucmd
+root : Program
+root.Statements = List`1[5]
+root.Statements[0] : VarDeclaration
+root.Statements[0].Name = String:"d"
+root.Statements[0].TypeName = null
+root.Statements[0].Initializer : NewObjectExpression
+root.Statements[0].Initializer.TypeName = String:"System.Collections.Generic.Dictionary<string, int>"
+root.Statements[0].Initializer.Arguments = List`1[0]
+root.Statements[0].Initializer.Initializer = null
+root.Statements[0].Initializer.ObjectProperties = null
+root.Statements[0].Initializer.Line = Int32:2
+root.Statements[0].Initializer.Column = Int32:9
+root.Statements[0].Line = Int32:2
+root.Statements[0].Column = Int32:1
+root.Statements[1] : ExpressionStatement
+root.Statements[1].Expression : AssignmentExpression
+root.Statements[1].Expression.Target : IndexerExpression
+root.Statements[1].Expression.Target.Target : IdentifierExpression
+root.Statements[1].Expression.Target.Target.Name = String:"d"
+root.Statements[1].Expression.Target.Target.TypeArgument = null
+root.Statements[1].Expression.Target.Target.Line = Int32:3
+root.Statements[1].Expression.Target.Target.Column = Int32:1
+root.Statements[1].Expression.Target.Index : LiteralExpression
+root.Statements[1].Expression.Target.Index.Value = String:"a"
+root.Statements[1].Expression.Target.Index.Type = LiteralType:String
+root.Statements[1].Expression.Target.Index.Line = Int32:3
+root.Statements[1].Expression.Target.Index.Column = Int32:3
+root.Statements[1].Expression.Target.IsConditional = Boolean:False
+root.Statements[1].Expression.Target.Line = Int32:3
+root.Statements[1].Expression.Target.Column = Int32:1
+root.Statements[1].Expression.Value : LiteralExpression
+root.Statements[1].Expression.Value.Value = Int32:1
+root.Statements[1].Expression.Value.Type = LiteralType:Integer
+root.Statements[1].Expression.Value.Line = Int32:3
+root.Statements[1].Expression.Value.Column = Int32:10
+root.Statements[1].Expression.Line = Int32:3
+root.Statements[1].Expression.Column = Int32:1
+root.Statements[1].Line = Int32:3
+root.Statements[1].Column = Int32:1
+root.Statements[2] : VarDeclaration
+root.Statements[2].Name = String:"maybe"
+root.Statements[2].TypeName = null
+root.Statements[2].Initializer : AsExpression
+root.Statements[2].Initializer.Expression : LiteralExpression
+root.Statements[2].Initializer.Expression.Value = null
+root.Statements[2].Initializer.Expression.Type = LiteralType:Null
+root.Statements[2].Initializer.Expression.Line = Int32:4
+root.Statements[2].Initializer.Expression.Column = Int32:13
+root.Statements[2].Initializer.TypeName = String:"System.Collections.Generic.Dictionary<string, int>"
+root.Statements[2].Initializer.Line = Int32:4
+root.Statements[2].Initializer.Column = Int32:70
+root.Statements[2].Line = Int32:4
+root.Statements[2].Column = Int32:1
+root.Statements[3] : VarDeclaration
+root.Statements[3].Name = String:"hit"
+root.Statements[3].TypeName = null
+root.Statements[3].Initializer : IndexerExpression
+root.Statements[3].Initializer.Target : IdentifierExpression
+root.Statements[3].Initializer.Target.Name = String:"d"
+root.Statements[3].Initializer.Target.TypeArgument = null
+root.Statements[3].Initializer.Target.Line = Int32:5
+root.Statements[3].Initializer.Target.Column = Int32:11
+root.Statements[3].Initializer.Index : LiteralExpression
+root.Statements[3].Initializer.Index.Value = String:"a"
+root.Statements[3].Initializer.Index.Type = LiteralType:String
+root.Statements[3].Initializer.Index.Line = Int32:5
+root.Statements[3].Initializer.Index.Column = Int32:14
+root.Statements[3].Initializer.IsConditional = Boolean:True
+root.Statements[3].Initializer.Line = Int32:5
+root.Statements[3].Initializer.Column = Int32:11
+root.Statements[3].Line = Int32:5
+root.Statements[3].Column = Int32:1
+root.Statements[4] : VarDeclaration
+root.Statements[4].Name = String:"miss"
+root.Statements[4].TypeName = null
+root.Statements[4].Initializer : IndexerExpression
+root.Statements[4].Initializer.Target : IdentifierExpression
+root.Statements[4].Initializer.Target.Name = String:"maybe"
+root.Statements[4].Initializer.Target.TypeArgument = null
+root.Statements[4].Initializer.Target.Line = Int32:6
+root.Statements[4].Initializer.Target.Column = Int32:12
+root.Statements[4].Initializer.Index : LiteralExpression
+root.Statements[4].Initializer.Index.Value = String:"z"
+root.Statements[4].Initializer.Index.Type = LiteralType:String
+root.Statements[4].Initializer.Index.Line = Int32:6
+root.Statements[4].Initializer.Index.Column = Int32:19
+root.Statements[4].Initializer.IsConditional = Boolean:True
+root.Statements[4].Initializer.Line = Int32:6
+root.Statements[4].Initializer.Column = Int32:12
+root.Statements[4].Line = Int32:6
+root.Statements[4].Column = Int32:1
+root.CompilerNotes = List`1[0]
+root.Line = Int32:0
+root.Column = Int32:0
+
+ACCEPT corpus\edge\e74_using_resource_statement.ucmd
+root : Program
+root.Statements = List`1[2]
+root.Statements[0] : UsingResourceStatement
+root.Statements[0].VariableDeclaration : VarDeclaration
+root.Statements[0].VariableDeclaration.Name = String:"ms"
+root.Statements[0].VariableDeclaration.TypeName = null
+root.Statements[0].VariableDeclaration.Initializer : NewObjectExpression
+root.Statements[0].VariableDeclaration.Initializer.TypeName = String:"System.IO.MemoryStream"
+root.Statements[0].VariableDeclaration.Initializer.Arguments = List`1[0]
+root.Statements[0].VariableDeclaration.Initializer.Initializer = null
+root.Statements[0].VariableDeclaration.Initializer.ObjectProperties = null
+root.Statements[0].VariableDeclaration.Initializer.Line = Int32:2
+root.Statements[0].VariableDeclaration.Initializer.Column = Int32:17
+root.Statements[0].VariableDeclaration.Line = Int32:2
+root.Statements[0].VariableDeclaration.Column = Int32:8
+root.Statements[0].Resource = null
+root.Statements[0].Block : BlockStatement
+root.Statements[0].Block.Statements = List`1[1]
+root.Statements[0].Block.Statements[0] : VarDeclaration
+root.Statements[0].Block.Statements[0].Name = String:"cap"
+root.Statements[0].Block.Statements[0].TypeName = null
+root.Statements[0].Block.Statements[0].Initializer : MemberAccessExpression
+root.Statements[0].Block.Statements[0].Initializer.Target : IdentifierExpression
+root.Statements[0].Block.Statements[0].Initializer.Target.Name = String:"ms"
+root.Statements[0].Block.Statements[0].Initializer.Target.TypeArgument = null
+root.Statements[0].Block.Statements[0].Initializer.Target.Line = Int32:3
+root.Statements[0].Block.Statements[0].Initializer.Target.Column = Int32:15
+root.Statements[0].Block.Statements[0].Initializer.MemberName = String:"Capacity"
+root.Statements[0].Block.Statements[0].Initializer.IsConditional = Boolean:False
+root.Statements[0].Block.Statements[0].Initializer.TypeArgument = null
+root.Statements[0].Block.Statements[0].Initializer.Line = Int32:3
+root.Statements[0].Block.Statements[0].Initializer.Column = Int32:15
+root.Statements[0].Block.Statements[0].Line = Int32:3
+root.Statements[0].Block.Statements[0].Column = Int32:5
+root.Statements[0].Block.Line = Int32:2
+root.Statements[0].Block.Column = Int32:47
+root.Statements[0].Line = Int32:2
+root.Statements[0].Column = Int32:1
+root.Statements[1] : UsingResourceStatement
+root.Statements[1].VariableDeclaration = null
+root.Statements[1].Resource : NewObjectExpression
+root.Statements[1].Resource.TypeName = String:"System.IO.MemoryStream"
+root.Statements[1].Resource.Arguments = List`1[0]
+root.Statements[1].Resource.Initializer = null
+root.Statements[1].Resource.ObjectProperties = null
+root.Statements[1].Resource.Line = Int32:5
+root.Statements[1].Resource.Column = Int32:8
+root.Statements[1].Block : BlockStatement
+root.Statements[1].Block.Statements = List`1[1]
+root.Statements[1].Block.Statements[0] : ExpressionStatement
+root.Statements[1].Block.Statements[0].Expression : MethodCallExpression
+root.Statements[1].Block.Statements[0].Expression.Target = null
+root.Statements[1].Block.Statements[0].Expression.MethodName = String:"print"
+root.Statements[1].Block.Statements[0].Expression.TypeArgument = null
+root.Statements[1].Block.Statements[0].Expression.IsConditional = Boolean:False
+root.Statements[1].Block.Statements[0].Expression.Arguments = List`1[1]
+root.Statements[1].Block.Statements[0].Expression.Arguments[0] : LiteralExpression
+root.Statements[1].Block.Statements[0].Expression.Arguments[0].Value = String:"in-scope"
+root.Statements[1].Block.Statements[0].Expression.Arguments[0].Type = LiteralType:String
+root.Statements[1].Block.Statements[0].Expression.Arguments[0].Line = Int32:6
+root.Statements[1].Block.Statements[0].Expression.Arguments[0].Column = Int32:11
+root.Statements[1].Block.Statements[0].Expression.Line = Int32:6
+root.Statements[1].Block.Statements[0].Expression.Column = Int32:5
+root.Statements[1].Block.Statements[0].Line = Int32:6
+root.Statements[1].Block.Statements[0].Column = Int32:5
+root.Statements[1].Block.Line = Int32:5
+root.Statements[1].Block.Column = Int32:38
+root.Statements[1].Line = Int32:5
+root.Statements[1].Column = Int32:1
+root.CompilerNotes = List`1[0]
+root.Line = Int32:0
+root.Column = Int32:0
+
 REJECT corpus\edge\n01_unterminated_string.ucmd
   error L1:24 Unexpected token: '<EOF>' (expected ',' or ';')
 ACCEPT corpus\edge\n02_unterminated_comment.ucmd
@@ -17010,7 +17191,7 @@ REJECT corpus\edge\n23_two_strings.ucmd
 REJECT corpus\edge\n24_return_return.ucmd
   error L1:7 Unexpected token: 'return'
 REJECT corpus\edge\n25_using_noname.ucmd
-  error L1:6 Expected identifier, got ';'
+  error L1:6 Unexpected token: ';'
 REJECT corpus\edge\n26_lambda_statement_body.ucmd
   error L2:14 Unexpected token: '{' (expected an expression)
   error L2:31 Unexpected token: ';' (expected an expression)
@@ -17030,6 +17211,8 @@ REJECT corpus\edge\n32_semantic_modifiers_rejected.ucmd
   error L2:29 Unexpected token: 'virtual'
 REJECT corpus\edge\n33_pattern_label_missing_colon.ucmd
   error L2:24 Unexpected token: 'print'
+REJECT corpus\edge\n34_using_resource_missing_block.ucmd
+  error L2:17 Expected '{' after ')', got ';'
 REJECT corpus\negative\bad_exp.ucmd
   error L1:3 The input string '1e' was not in a correct format.
 ACCEPT corpus\negative\bare_block.ucmd
@@ -21145,6 +21328,7 @@ root.Statements[4].Expression.Arguments[0].Left.Left.Right.Index.Value = String:
 root.Statements[4].Expression.Arguments[0].Left.Left.Right.Index.Type = LiteralType:String
 root.Statements[4].Expression.Arguments[0].Left.Left.Right.Index.Line = Int32:14
 root.Statements[4].Expression.Arguments[0].Left.Left.Right.Index.Column = Int32:35
+root.Statements[4].Expression.Arguments[0].Left.Left.Right.IsConditional = Boolean:False
 root.Statements[4].Expression.Arguments[0].Left.Left.Right.Line = Int32:14
 root.Statements[4].Expression.Arguments[0].Left.Left.Right.Column = Int32:28
 root.Statements[4].Expression.Arguments[0].Left.Left.Line = Int32:14
@@ -21169,6 +21353,7 @@ root.Statements[4].Expression.Arguments[0].Right.Index.Value = String:"level"
 root.Statements[4].Expression.Arguments[0].Right.Index.Type = LiteralType:String
 root.Statements[4].Expression.Arguments[0].Right.Index.Line = Int32:14
 root.Statements[4].Expression.Arguments[0].Right.Index.Column = Int32:64
+root.Statements[4].Expression.Arguments[0].Right.IsConditional = Boolean:False
 root.Statements[4].Expression.Arguments[0].Right.Line = Int32:14
 root.Statements[4].Expression.Arguments[0].Right.Column = Int32:57
 root.Statements[4].Expression.Arguments[0].Line = Int32:14
@@ -21395,6 +21580,7 @@ root.Statements[8].Expression.Arguments[0].Left.Left.Right.Index.Value = Int32:0
 root.Statements[8].Expression.Arguments[0].Left.Left.Right.Index.Type = LiteralType:Integer
 root.Statements[8].Expression.Arguments[0].Left.Left.Right.Index.Line = Int32:30
 root.Statements[8].Expression.Arguments[0].Left.Left.Right.Index.Column = Int32:47
+root.Statements[8].Expression.Arguments[0].Left.Left.Right.IsConditional = Boolean:False
 root.Statements[8].Expression.Arguments[0].Left.Left.Right.Line = Int32:30
 root.Statements[8].Expression.Arguments[0].Left.Left.Right.Column = Int32:33
 root.Statements[8].Expression.Arguments[0].Left.Left.Line = Int32:30
@@ -21425,6 +21611,7 @@ root.Statements[8].Expression.Arguments[0].Right.Index.Value = Int32:2
 root.Statements[8].Expression.Arguments[0].Right.Index.Type = LiteralType:Integer
 root.Statements[8].Expression.Arguments[0].Right.Index.Line = Int32:30
 root.Statements[8].Expression.Arguments[0].Right.Index.Column = Int32:84
+root.Statements[8].Expression.Arguments[0].Right.IsConditional = Boolean:False
 root.Statements[8].Expression.Arguments[0].Right.Line = Int32:30
 root.Statements[8].Expression.Arguments[0].Right.Column = Int32:69
 root.Statements[8].Expression.Arguments[0].Line = Int32:30
@@ -21522,6 +21709,7 @@ root.Statements[10].Expression.Arguments[0].Left.Left.Right.Target.Index.Value =
 root.Statements[10].Expression.Arguments[0].Left.Left.Right.Target.Index.Type = LiteralType:Integer
 root.Statements[10].Expression.Arguments[0].Left.Left.Right.Target.Index.Line = Int32:38
 root.Statements[10].Expression.Arguments[0].Left.Left.Right.Target.Index.Column = Int32:45
+root.Statements[10].Expression.Arguments[0].Left.Left.Right.Target.IsConditional = Boolean:False
 root.Statements[10].Expression.Arguments[0].Left.Left.Right.Target.Line = Int32:38
 root.Statements[10].Expression.Arguments[0].Left.Left.Right.Target.Column = Int32:35
 root.Statements[10].Expression.Arguments[0].Left.Left.Right.MemberName = String:"x"
@@ -21552,6 +21740,7 @@ root.Statements[10].Expression.Arguments[0].Right.Target.Index.Value = Int32:1
 root.Statements[10].Expression.Arguments[0].Right.Target.Index.Type = LiteralType:Integer
 root.Statements[10].Expression.Arguments[0].Right.Target.Index.Line = Int32:38
 root.Statements[10].Expression.Arguments[0].Right.Target.Index.Column = Int32:80
+root.Statements[10].Expression.Arguments[0].Right.Target.IsConditional = Boolean:False
 root.Statements[10].Expression.Arguments[0].Right.Target.Line = Int32:38
 root.Statements[10].Expression.Arguments[0].Right.Target.Column = Int32:70
 root.Statements[10].Expression.Arguments[0].Right.MemberName = String:"y"
@@ -22647,6 +22836,7 @@ root.Statements[2].Expression.Arguments[0].Index.Value = Int32:0
 root.Statements[2].Expression.Arguments[0].Index.Type = LiteralType:Integer
 root.Statements[2].Expression.Arguments[0].Index.Line = Int32:3
 root.Statements[2].Expression.Arguments[0].Index.Column = Int32:20
+root.Statements[2].Expression.Arguments[0].IsConditional = Boolean:False
 root.Statements[2].Expression.Arguments[0].Line = Int32:3
 root.Statements[2].Expression.Arguments[0].Column = Int32:11
 root.Statements[2].Expression.Line = Int32:3
@@ -24869,6 +25059,7 @@ root.Statements[4].Expression.Arguments[0].Segments[1].Index.Value = Int32:0
 root.Statements[4].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:Integer
 root.Statements[4].Expression.Arguments[0].Segments[1].Index.Line = Int32:9
 root.Statements[4].Expression.Arguments[0].Segments[1].Index.Column = Int32:6
+root.Statements[4].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[4].Expression.Arguments[0].Segments[1].Line = Int32:9
 root.Statements[4].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[4].Expression.Arguments[0].Segments[2] = String:""
@@ -24899,6 +25090,7 @@ root.Statements[5].Expression.Arguments[0].Segments[1].Index.Value = Int32:1
 root.Statements[5].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:Integer
 root.Statements[5].Expression.Arguments[0].Segments[1].Index.Line = Int32:10
 root.Statements[5].Expression.Arguments[0].Segments[1].Index.Column = Int32:6
+root.Statements[5].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[5].Expression.Arguments[0].Segments[1].Line = Int32:10
 root.Statements[5].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[5].Expression.Arguments[0].Segments[2] = String:""
@@ -24933,6 +25125,7 @@ root.Statements[7].Expression.Target.Index.Value = String:"one"
 root.Statements[7].Expression.Target.Index.Type = LiteralType:String
 root.Statements[7].Expression.Target.Index.Line = Int32:14
 root.Statements[7].Expression.Target.Index.Column = Int32:6
+root.Statements[7].Expression.Target.IsConditional = Boolean:False
 root.Statements[7].Expression.Target.Line = Int32:14
 root.Statements[7].Expression.Target.Column = Int32:1
 root.Statements[7].Expression.Value : LiteralExpression
@@ -24957,6 +25150,7 @@ root.Statements[8].Expression.Target.Index.Value = String:"two"
 root.Statements[8].Expression.Target.Index.Type = LiteralType:String
 root.Statements[8].Expression.Target.Index.Line = Int32:15
 root.Statements[8].Expression.Target.Index.Column = Int32:6
+root.Statements[8].Expression.Target.IsConditional = Boolean:False
 root.Statements[8].Expression.Target.Line = Int32:15
 root.Statements[8].Expression.Target.Column = Int32:1
 root.Statements[8].Expression.Value : LiteralExpression
@@ -25017,6 +25211,7 @@ root.Statements[10].Expression.Arguments[0].Segments[1].Index.Value = String:"on
 root.Statements[10].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:String
 root.Statements[10].Expression.Arguments[0].Segments[1].Index.Line = Int32:17
 root.Statements[10].Expression.Arguments[0].Segments[1].Index.Column = Int32:6
+root.Statements[10].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[10].Expression.Arguments[0].Segments[1].Line = Int32:17
 root.Statements[10].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[10].Expression.Arguments[0].Segments[2] = String:""
@@ -25047,6 +25242,7 @@ root.Statements[11].Expression.Arguments[0].Segments[1].Index.Value = String:"tw
 root.Statements[11].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:String
 root.Statements[11].Expression.Arguments[0].Segments[1].Index.Line = Int32:18
 root.Statements[11].Expression.Arguments[0].Segments[1].Index.Column = Int32:6
+root.Statements[11].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[11].Expression.Arguments[0].Segments[1].Line = Int32:18
 root.Statements[11].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[11].Expression.Arguments[0].Segments[2] = String:""
@@ -25149,6 +25345,7 @@ root.Statements[16].Expression.Arguments[0].Segments[1].Index.Value = Int32:0
 root.Statements[16].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:Integer
 root.Statements[16].Expression.Arguments[0].Segments[1].Index.Line = Int32:25
 root.Statements[16].Expression.Arguments[0].Segments[1].Index.Column = Int32:9
+root.Statements[16].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[16].Expression.Arguments[0].Segments[1].Line = Int32:25
 root.Statements[16].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[16].Expression.Arguments[0].Segments[2] = String:", "
@@ -25163,6 +25360,7 @@ root.Statements[16].Expression.Arguments[0].Segments[3].Index.Value = Int32:1
 root.Statements[16].Expression.Arguments[0].Segments[3].Index.Type = LiteralType:Integer
 root.Statements[16].Expression.Arguments[0].Segments[3].Index.Line = Int32:25
 root.Statements[16].Expression.Arguments[0].Segments[3].Index.Column = Int32:9
+root.Statements[16].Expression.Arguments[0].Segments[3].IsConditional = Boolean:False
 root.Statements[16].Expression.Arguments[0].Segments[3].Line = Int32:25
 root.Statements[16].Expression.Arguments[0].Segments[3].Column = Int32:1
 root.Statements[16].Expression.Arguments[0].Segments[4] = String:", "
@@ -25177,6 +25375,7 @@ root.Statements[16].Expression.Arguments[0].Segments[5].Index.Value = Int32:2
 root.Statements[16].Expression.Arguments[0].Segments[5].Index.Type = LiteralType:Integer
 root.Statements[16].Expression.Arguments[0].Segments[5].Index.Line = Int32:25
 root.Statements[16].Expression.Arguments[0].Segments[5].Index.Column = Int32:9
+root.Statements[16].Expression.Arguments[0].Segments[5].IsConditional = Boolean:False
 root.Statements[16].Expression.Arguments[0].Segments[5].Line = Int32:25
 root.Statements[16].Expression.Arguments[0].Segments[5].Column = Int32:1
 root.Statements[16].Expression.Arguments[0].Segments[6] = String:""
@@ -25275,6 +25474,7 @@ root.Statements[2].Expression.Arguments[0].Segments[1].Index.Value = String:"nam
 root.Statements[2].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:String
 root.Statements[2].Expression.Arguments[0].Segments[1].Index.Line = Int32:7
 root.Statements[2].Expression.Arguments[0].Segments[1].Index.Column = Int32:6
+root.Statements[2].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[2].Expression.Arguments[0].Segments[1].Line = Int32:7
 root.Statements[2].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[2].Expression.Arguments[0].Segments[2] = String:""
@@ -25305,6 +25505,7 @@ root.Statements[3].Expression.Arguments[0].Segments[1].Index.Value = String:"lev
 root.Statements[3].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:String
 root.Statements[3].Expression.Arguments[0].Segments[1].Index.Line = Int32:8
 root.Statements[3].Expression.Arguments[0].Segments[1].Index.Column = Int32:6
+root.Statements[3].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[3].Expression.Arguments[0].Segments[1].Line = Int32:8
 root.Statements[3].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[3].Expression.Arguments[0].Segments[2] = String:""
@@ -25391,6 +25592,7 @@ root.Statements[6].Expression.Arguments[0].Segments[1].Index.Value = String:"key
 root.Statements[6].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:String
 root.Statements[6].Expression.Arguments[0].Segments[1].Index.Line = Int32:15
 root.Statements[6].Expression.Arguments[0].Segments[1].Index.Column = Int32:8
+root.Statements[6].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[6].Expression.Arguments[0].Segments[1].Line = Int32:15
 root.Statements[6].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[6].Expression.Arguments[0].Segments[2] = String:""
@@ -25471,6 +25673,7 @@ root.Statements[9].Expression.Arguments[0].Segments[1].Index.Value = Int32:0
 root.Statements[9].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:Integer
 root.Statements[9].Expression.Arguments[0].Segments[1].Index.Line = Int32:20
 root.Statements[9].Expression.Arguments[0].Segments[1].Index.Column = Int32:7
+root.Statements[9].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[9].Expression.Arguments[0].Segments[1].Line = Int32:20
 root.Statements[9].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[9].Expression.Arguments[0].Segments[2] = String:", items[1]="
@@ -25485,6 +25688,7 @@ root.Statements[9].Expression.Arguments[0].Segments[3].Index.Value = Int32:1
 root.Statements[9].Expression.Arguments[0].Segments[3].Index.Type = LiteralType:Integer
 root.Statements[9].Expression.Arguments[0].Segments[3].Index.Line = Int32:20
 root.Statements[9].Expression.Arguments[0].Segments[3].Index.Column = Int32:7
+root.Statements[9].Expression.Arguments[0].Segments[3].IsConditional = Boolean:False
 root.Statements[9].Expression.Arguments[0].Segments[3].Line = Int32:20
 root.Statements[9].Expression.Arguments[0].Segments[3].Column = Int32:1
 root.Statements[9].Expression.Arguments[0].Segments[4] = String:", items[2]="
@@ -25499,6 +25703,7 @@ root.Statements[9].Expression.Arguments[0].Segments[5].Index.Value = Int32:2
 root.Statements[9].Expression.Arguments[0].Segments[5].Index.Type = LiteralType:Integer
 root.Statements[9].Expression.Arguments[0].Segments[5].Index.Line = Int32:20
 root.Statements[9].Expression.Arguments[0].Segments[5].Index.Column = Int32:7
+root.Statements[9].Expression.Arguments[0].Segments[5].IsConditional = Boolean:False
 root.Statements[9].Expression.Arguments[0].Segments[5].Line = Int32:20
 root.Statements[9].Expression.Arguments[0].Segments[5].Column = Int32:1
 root.Statements[9].Expression.Arguments[0].Segments[6] = String:""
@@ -25535,6 +25740,7 @@ root.Statements[10].Expression.Arguments[0].Segments[1].Index.Value = Int32:0
 root.Statements[10].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:Integer
 root.Statements[10].Expression.Arguments[0].Segments[1].Index.Line = Int32:21
 root.Statements[10].Expression.Arguments[0].Segments[1].Index.Column = Int32:12
+root.Statements[10].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[10].Expression.Arguments[0].Segments[1].Line = Int32:21
 root.Statements[10].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[10].Expression.Arguments[0].Segments[2] = String:""
@@ -25622,6 +25828,7 @@ root.Statements[14].Expression.Arguments[0].Segments[1].Target.Index.Value = Int
 root.Statements[14].Expression.Arguments[0].Segments[1].Target.Index.Type = LiteralType:Integer
 root.Statements[14].Expression.Arguments[0].Segments[1].Target.Index.Line = Int32:27
 root.Statements[14].Expression.Arguments[0].Segments[1].Target.Index.Column = Int32:5
+root.Statements[14].Expression.Arguments[0].Segments[1].Target.IsConditional = Boolean:False
 root.Statements[14].Expression.Arguments[0].Segments[1].Target.Line = Int32:27
 root.Statements[14].Expression.Arguments[0].Segments[1].Target.Column = Int32:1
 root.Statements[14].Expression.Arguments[0].Segments[1].Index : LiteralExpression
@@ -25629,6 +25836,7 @@ root.Statements[14].Expression.Arguments[0].Segments[1].Index.Value = String:"na
 root.Statements[14].Expression.Arguments[0].Segments[1].Index.Type = LiteralType:String
 root.Statements[14].Expression.Arguments[0].Segments[1].Index.Line = Int32:27
 root.Statements[14].Expression.Arguments[0].Segments[1].Index.Column = Int32:8
+root.Statements[14].Expression.Arguments[0].Segments[1].IsConditional = Boolean:False
 root.Statements[14].Expression.Arguments[0].Segments[1].Line = Int32:27
 root.Statements[14].Expression.Arguments[0].Segments[1].Column = Int32:1
 root.Statements[14].Expression.Arguments[0].Segments[2] = String:""
@@ -25660,6 +25868,7 @@ root.Statements[15].Expression.Arguments[0].Segments[1].Target.Index.Value = Int
 root.Statements[15].Expression.Arguments[0].Segments[1].Target.Index.Type = LiteralType:Integer
 root.Statements[15].Expression.Arguments[0].Segments[1].Target.Index.Line = Int32:28
 root.Statements[15].Expression.Arguments[0].Segments[1].Target.Index.Column = Int32:5
+root.Statements[15].Expression.Arguments[0].Segments[1].Target.IsConditional = Boolean:False
 root.Statements[15].Expression.Arguments[0].Segments[1].Target.Line = Int32:28
 root.Statements[15].Expression.Arguments[0].Segments[1].Target.Column = Int32:1
 root.Statements[15].Expression.Arguments[0].Segments[1].MemberName = String:"name"
@@ -25777,6 +25986,7 @@ root.Statements[19].Expression.Arguments[0].Segments[3].Index.Value = String:"in
 root.Statements[19].Expression.Arguments[0].Segments[3].Index.Type = LiteralType:String
 root.Statements[19].Expression.Arguments[0].Segments[3].Index.Line = Int32:38
 root.Statements[19].Expression.Arguments[0].Segments[3].Index.Column = Int32:3
+root.Statements[19].Expression.Arguments[0].Segments[3].IsConditional = Boolean:False
 root.Statements[19].Expression.Arguments[0].Segments[3].Line = Int32:38
 root.Statements[19].Expression.Arguments[0].Segments[3].Column = Int32:1
 root.Statements[19].Expression.Arguments[0].Segments[4] = String:", float="
@@ -25791,6 +26001,7 @@ root.Statements[19].Expression.Arguments[0].Segments[5].Index.Value = String:"fl
 root.Statements[19].Expression.Arguments[0].Segments[5].Index.Type = LiteralType:String
 root.Statements[19].Expression.Arguments[0].Segments[5].Index.Line = Int32:38
 root.Statements[19].Expression.Arguments[0].Segments[5].Index.Column = Int32:3
+root.Statements[19].Expression.Arguments[0].Segments[5].IsConditional = Boolean:False
 root.Statements[19].Expression.Arguments[0].Segments[5].Line = Int32:38
 root.Statements[19].Expression.Arguments[0].Segments[5].Column = Int32:1
 root.Statements[19].Expression.Arguments[0].Segments[6] = String:", bool="
@@ -25805,6 +26016,7 @@ root.Statements[19].Expression.Arguments[0].Segments[7].Index.Value = String:"bo
 root.Statements[19].Expression.Arguments[0].Segments[7].Index.Type = LiteralType:String
 root.Statements[19].Expression.Arguments[0].Segments[7].Index.Line = Int32:38
 root.Statements[19].Expression.Arguments[0].Segments[7].Index.Column = Int32:3
+root.Statements[19].Expression.Arguments[0].Segments[7].IsConditional = Boolean:False
 root.Statements[19].Expression.Arguments[0].Segments[7].Line = Int32:38
 root.Statements[19].Expression.Arguments[0].Segments[7].Column = Int32:1
 root.Statements[19].Expression.Arguments[0].Segments[8] = String:", null="
@@ -25819,6 +26031,7 @@ root.Statements[19].Expression.Arguments[0].Segments[9].Index.Value = String:"nu
 root.Statements[19].Expression.Arguments[0].Segments[9].Index.Type = LiteralType:String
 root.Statements[19].Expression.Arguments[0].Segments[9].Index.Line = Int32:38
 root.Statements[19].Expression.Arguments[0].Segments[9].Index.Column = Int32:3
+root.Statements[19].Expression.Arguments[0].Segments[9].IsConditional = Boolean:False
 root.Statements[19].Expression.Arguments[0].Segments[9].Line = Int32:38
 root.Statements[19].Expression.Arguments[0].Segments[9].Column = Int32:1
 root.Statements[19].Expression.Arguments[0].Segments[10] = String:""

@@ -810,6 +810,18 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **验证：** 既有语料零漂移（仅新 AST 字段的 `= null` 机械行）；e71/e72/n33 入基线（261 例）；headless 1354/0（12 个新测试：绑定/早返回/类型检查/循环重绑/守卫取值与坠落/null scrutinee/封禁双形态/when 标识符）；活编辑器六探针全绿。
 
+---
+
+### 2026-10-28: T1 批次——?[ 条件索引器、using 资源语句、foreach 迭代变量只读
+
+**?[ 条件索引器：** `?.` 的镜像补全。判别在 parser 层（QUESTION+LBRACKET 两 token 前瞻——UCMD 无集合表达式，三元 `? [` 不构成冲突）；target 为 null 时短路返回 null 且**索引表达式不求值**（C# 语义，`x?[i++]` 的 i++ 不跑）。AST 上 IndexerExpression 复用 MemberAccess 的 IsConditional 布尔字段先例。
+
+**using 资源语句：** 编辑器自动化的真惯用法底座（`EditorGUI.ChangeCheckScope`/`EditorGUILayout.DisabledScope` 等 IDisposable 块）。两种资源形态（局部声明无分号 / 表达式）由 LA(2) 与形状二分。语义 = try-finally 包块、异常与控制流信号穿透时都先 Dispose、null 资源跳过释放（C# 同判）；Dispose 走普通实例调用漏斗（守卫链照常，未实现 IDisposable 得成员未找到清晰报错）。新 AST 节点 UsingResourceStatement 让 visitor 接口强制覆盖（SafetyChecker/StatementDescriptor 编译期可见），三个执行器 + 步进器四处 switch 单点走基类实现；步进执行沿 try 块整块原子先例。**单资源声明**（C# 多资源形态罕见，从简）。
+
+**foreach 迭代变量只读（真对齐）：** 旧行为是显式标注形态静默放行改槽位副本——C# 是 CS1654 一律拒绝。选择完整对齐而非只给标注槽加类型检查（同型赋值在 C# 同样非法）：VariableBindingKind 新值 LoopVariable，var/标注两形态统一声明为只读槽位（null 元素绑 object 作标记载体），AssignValue 在类型检查之前按来源拒绝并给复制指引。收紧面：循环内改迭代变量的旧脚本（本就与 C# 不符）开始报错。
+
+**验证：** 语料既有零漂移 + 一处负例报错措辞漂移（`using;` 的错误文案随备选分裂变化，均干净单错，接受）；e73/e74/n34 入基线（264 例）；headless 1365/0（+6 新测试、1 个旧断言随只读语义翻转；using 测试靶因 System.IO 实例面封禁改用 DummyDisposable——MemoryStream 不可作测试资源的环境事实）；活编辑器四探针全绿（含真实 ChangeCheckScope 惯用法与索引侧不求值）。
+
 ### 2026-10-28: CLI 类型化退出码——Retry 语义为设计轴心
 
 **问题：** CLI 任何失败都退出 1，shell/CI 包装器必须解析输出才能分支；且全量盘点发现五个"失败但 exit 0"的静默洞（未知命令、非法参数、解释器层逃逸异常、`run` 批处理文件缺失、`script_ref`/`usl_ref` 未知 section——错误还全打在 stdout），"任何失败非零"的既有契约实际不成立。

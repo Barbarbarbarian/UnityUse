@@ -1,0 +1,2 @@
+// using 资源语句缺块：必须解析错误（资源形态以 block 收尾）
+using (var x = 1);

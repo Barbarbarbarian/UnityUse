@@ -234,6 +234,10 @@ namespace UnityUse.ScriptExecutor
                     ExecuteUsingStatement(usingStmt);
                     break;
 
+                case UsingResourceStatement usingRes:
+                    ExecuteUsingResourceStatement(usingRes);
+                    break;
+
                 case TryStatement tryStmt:
                     ExecuteTryStatement(tryStmt);
                     break;

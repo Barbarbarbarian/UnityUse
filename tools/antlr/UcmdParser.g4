@@ -243,7 +243,16 @@ statement
 // foreach/function bodies bounded by '{}') are exempt, as in C#. Missing ';'
 // gets a dedicated diagnosis in AntlrDriver (semicolon re-parse probe), which
 // reports the exact line ends needing one instead of a recovery cascade.
-usingStatement : USING dottedIdentifier SEMI ;
+usingStatement : USING dottedIdentifier SEMI                        # usingDirective
+               | USING LPAREN usingResource RPAREN block            # usingResourceStmt
+               ;
+
+// using 资源语句（2026-10）：C# 编辑器惯用法底座（EditorGUI.ChangeCheckScope /
+// EditorGUILayout.DisabledScope 等 IDisposable 块）。资源两种形态：局部声明（无分号，
+// 括号内）或表达式。判别结构性干净：'using (' vs 指令 'using X;' 由 LA(2) 二分；
+// 声明形态（类型+声明符并置）与表达式形态不相交。单资源声明（C# 多资源形态罕见，从简）
+usingResource : usingVarDeclarators | expression ;
+usingVarDeclarators : declarationModifiers? declaredVarType varDeclarator ;
 
 // Legacy quirk: 'using A.;' is accepted (a trailing dot is silently consumed).
 dottedIdentifier : IDENTIFIER (DOT IDENTIFIER)* DOT? ;
@@ -502,6 +511,7 @@ postfixOp
     | DOT IDENTIFIER genericParamArgs? argumentList                # memberCallOp
     | DOT IDENTIFIER                                               # memberAccessOp
     | LBRACKET expression RBRACKET                                 # indexerOp
+    | QUESTION LBRACKET expression RBRACKET                       # conditionalIndexerOp
     | genericParamArgs argumentList                                # genericCallOp
     | genericParamArgs { GenericTypeRefFollows() }?                # genericTypeRefOp
     | argumentList                                                 # directCallOp

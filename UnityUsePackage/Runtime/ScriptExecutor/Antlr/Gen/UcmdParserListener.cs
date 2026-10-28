@@ -258,15 +258,49 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitExprStmt([NotNull] UcmdParser.ExprStmtContext context);
 	/// <summary>
-	/// Enter a parse tree produced by <see cref="UcmdParser.usingStatement"/>.
+	/// Enter a parse tree produced by the <c>usingDirective</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
-	void EnterUsingStatement([NotNull] UcmdParser.UsingStatementContext context);
+	void EnterUsingDirective([NotNull] UcmdParser.UsingDirectiveContext context);
 	/// <summary>
-	/// Exit a parse tree produced by <see cref="UcmdParser.usingStatement"/>.
+	/// Exit a parse tree produced by the <c>usingDirective</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
-	void ExitUsingStatement([NotNull] UcmdParser.UsingStatementContext context);
+	void ExitUsingDirective([NotNull] UcmdParser.UsingDirectiveContext context);
+	/// <summary>
+	/// Enter a parse tree produced by the <c>usingResourceStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterUsingResourceStmt([NotNull] UcmdParser.UsingResourceStmtContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>usingResourceStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitUsingResourceStmt([NotNull] UcmdParser.UsingResourceStmtContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.usingResource"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterUsingResource([NotNull] UcmdParser.UsingResourceContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.usingResource"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitUsingResource([NotNull] UcmdParser.UsingResourceContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.usingVarDeclarators"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterUsingVarDeclarators([NotNull] UcmdParser.UsingVarDeclaratorsContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.usingVarDeclarators"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitUsingVarDeclarators([NotNull] UcmdParser.UsingVarDeclaratorsContext context);
 	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.dottedIdentifier"/>.
 	/// </summary>
@@ -1133,6 +1167,18 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	void ExitIndexerOp([NotNull] UcmdParser.IndexerOpContext context);
+	/// <summary>
+	/// Enter a parse tree produced by the <c>conditionalIndexerOp</c>
+	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterConditionalIndexerOp([NotNull] UcmdParser.ConditionalIndexerOpContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>conditionalIndexerOp</c>
+	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitConditionalIndexerOp([NotNull] UcmdParser.ConditionalIndexerOpContext context);
 	/// <summary>
 	/// Enter a parse tree produced by the <c>genericCallOp</c>
 	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.

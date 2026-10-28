@@ -293,6 +293,15 @@ namespace UnityUse.ScriptExecutor
 
         public object? VisitUsing(UsingStatement stmt) => null;
 
+        public object? VisitUsingResource(UsingResourceStatement stmt)
+        {
+            // 资源声明（含初始化表达式）与块内语句都需检查；Dispose 是运行时普通调用
+            stmt.VariableDeclaration?.Accept(this);
+            if (stmt.Resource != null) CheckExpression(stmt.Resource);
+            stmt.Block.Accept(this);
+            return null;
+        }
+
         #endregion
 
         #region IExpressionVisitor

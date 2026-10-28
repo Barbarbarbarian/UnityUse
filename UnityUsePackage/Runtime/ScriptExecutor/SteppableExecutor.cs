@@ -62,6 +62,10 @@ namespace UnityUse.ScriptExecutor
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
                     break;
+                case UsingResourceStatement usingRes:
+                    // 资源块整块原子执行（try 块先例）；Dispose 语义由 finally 保证
+                    ExecuteUsingResourceStatement(usingRes);
+                    break;
                 case TryStatement tryStmt:
                     ExecuteTryStatement(tryStmt);
                     break;
@@ -641,6 +645,10 @@ namespace UnityUse.ScriptExecutor
 
                 case UsingStatement usingStmt:
                     ExecuteUsingStatement(usingStmt);
+                    AdvanceFrame(currentFrame);
+                    break;
+                case UsingResourceStatement usingRes:
+                    ExecuteUsingResourceStatement(usingRes);
                     AdvanceFrame(currentFrame);
                     break;
 

@@ -218,15 +218,13 @@ namespace UnityUse.ScriptExecutor
                 _context.EnterScope();
                 try
                 {
-                    // 在当前作用域声明迭代变量（2026-10 var 语义收紧）：var 形态按元素
-                    // 运行时类型逐轮重绑定，每轮新作用域天然不跨轮泄漏；null 元素不绑定。
-                    // 显式标注形态的槽位保持无类型（标注由 ValidateForEachItem 逐项校验，
-                    // 循环体内重赋值行为维持不变）
-                    if (item != null)
-                        _context.DeclareVariable(stmt.VariableName, item, item.GetType(),
-                            VariableBindingKind.Initializer);
-                    else
-                        _context.DeclareVariable(stmt.VariableName, item);
+                    // 在当前作用域声明迭代变量：只读槽位（2026-10 收紧，C# CS1654 的
+                    // 运行时等价——循环体内对迭代变量赋值一律拒绝，var/标注两形态同判）。
+                    // var 形态带元素运行时类型（逐轮重绑定，null 元素绑 object），标注形态
+                    // 带标注类型；类型条目同时是 LoopVariable 标记的载体
+                    var loopType = itemType ?? (item != null ? item.GetType() : typeof(object));
+                    _context.DeclareVariable(stmt.VariableName, item, loopType,
+                        VariableBindingKind.LoopVariable);
                     executeStatement(stmt.Body);
                     // 正常完成时退出作用域
                     _context.ExitScope();
@@ -494,6 +492,49 @@ namespace UnityUse.ScriptExecutor
         /// 作用域说明：try 块异常路径 ExecuteBlock 不退作用域（诊断保留）；catch 变量在
         /// 处理器外再叠一层作用域声明（EnterScope/ExitScope 有下界保护，叠加安全）。
         /// </summary>
+        /// <summary>
+        /// using 资源语句（2026-10）：using (var x = f()) { ... } / using (expr) { ... }
+        /// ——块内异常也保证 Dispose（try-finally，C# 语义；break/continue 控制流信号
+        /// 穿透时同样先 Dispose 再外抛）。资源求值为 null 时跳过 Dispose（C# 允许
+        /// null 资源）。资源变量声明在语句专属作用域。步进执行器沿 try 块原子先例。
+        /// </summary>
+        protected void ExecuteUsingResourceStatement(UsingResourceStatement stmt)
+        {
+            _context.EnterScope();
+            try
+            {
+                object? resource;
+                if (stmt.VariableDeclaration != null)
+                {
+                    ExecuteVarDeclaration(stmt.VariableDeclaration);
+                    resource = _context.TryGetVariable(stmt.VariableDeclaration.Name, out var resVal) ? resVal : null;
+                }
+                else
+                {
+                    resource = EvaluateExpression(stmt.Resource!);
+                }
+
+                try
+                {
+                    ExecuteBlock(stmt.Block, ExecuteStatementForCall);
+                }
+                finally
+                {
+                    if (resource != null)
+                    {
+                        // Dispose 经普通实例调用漏斗（守卫链照常生效）；未实现 IDisposable
+                        // 会得到成员未找到的清晰报错（C# 编译期检查，解释器在释放时）
+                        ReflectionHelper.InvokeMethod(resource, "Dispose",
+                            System.Array.Empty<object>(), null, _context.Usings);
+                    }
+                }
+            }
+            finally
+            {
+                _context.ExitScope();
+            }
+        }
+
         protected void ExecuteTryStatement(TryStatement stmt)
         {
             try

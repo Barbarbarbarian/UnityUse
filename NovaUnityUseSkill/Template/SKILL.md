@@ -257,13 +257,14 @@ Return value from the live run: `fib(10)=55 avg=75.3 top=boss:99 size=many safeD
 
 ### Syntax Support Matrix
 
-- String interpolation `$"..."`, null-conditional `?.`, null-coalescing `??`
+- String interpolation `$"..."`, null-conditional `?.` and indexing `x?[i]` (index not evaluated on null), null-coalescing `??`
 - String escapes `\n` `\t` `\r` `\\` `\"` and **Unicode `\uXXXX` / `\UXXXXXXXX`** in string/interpolated literals (`"45\u00B0"` → `45°`; unknown escapes stay lenient, `\x` not supported); char literals `'x'`, `'\n'`, `'\u00B0'`
 - Ternary `cond ? a : b`, `as` casts, `(T)null` null-cast declarations
 - Explicit declarations: primitive keywords, using-resolved short names (`Button b = null;`), **plain dotted names** (`TMPro.TMP_Text t;`, `TMPro.TMP_Text t = null;`), and generic forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`, `Dictionary<string, int> d;`)
 - **Access/static modifiers are parsed and dropped** (`public void Foo() {...}`, `private static int x = 5;`) — works, but omit them; top-level functions are global anyway. `async`/`virtual`/`override`/`abstract`/`partial` are NOT absorbed (parse error)
 - **Object / collection initializers**: `new int[]{1,2}`, `new List<int> { 1, 2 }`, `new Dictionary<string, int> { { "k", 1 } }` (add form; indexer form `["k"] = 1` is a parse error)
 - **Array-type declarations**: `int[] a = new int[]{1,2};` and bare shorthand `int[] a = {1,2};`
+- **`using (var x = f()) { ... }` resource statements** — Dispose is guaranteed via try-finally (including on exceptions and control-flow breaks); editor idioms like `EditorGUI.ChangeCheckScope` / `EditorGUILayout.DisabledScope` work; expression form `using (expr) { ... }` too
 - **`is` type checks** (returns bool; `null is T` is false) **with declaration pattern** (`o is T x` — always binds: the value on match, typed null otherwise, so the negated early-return idiom works; bound variable is type-checked like `var`) and **switch type patterns** (`case T x when <bool>:`, `case null:`)
 - **Bitwise `& | ^ ~` and shifts `<< >>`** (C# precedence and semantics; enum ops via underlying type, shifts use the low 5/6 bits of the right operand)
 - **`typeof(T)`** returns `System.Type`; reflection reads (`GetField(s)`/`GetValue`) work on readable members
@@ -278,7 +279,6 @@ Return value from the live run: `fib(10)=55 avg=75.3 top=boss:99 size=many safeD
 
 Not supported (parse or resolution error):
 
-- Null-conditional indexing `x?[0]` — use `if (x != null) { ... x[0] ... }`
 - Named arguments (`Foo(arg: 1)`) — pass arguments positionally
 
 ### Built-in Variables and Functions

@@ -22,6 +22,7 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         TResult VisitThrow(ThrowStatement stmt);
         TResult VisitFunctionDeclaration(FunctionDeclaration stmt);
         TResult VisitUsing(UsingStatement stmt);
+        TResult VisitUsingResource(UsingResourceStatement stmt);
         TResult VisitTry(TryStatement stmt);
         TResult VisitMultiVarDeclaration(MultiVarDeclaration stmt);
     }

@@ -96,6 +96,17 @@ namespace UnityUse.ScriptExecutor.Ast
 
         public override string ToString() => $"DoWhile({Condition})";
     }
+    public class UsingResourceStatement : Statement
+    {
+        public VarDeclaration? VariableDeclaration { get; set; }
+        public Expression? Resource { get; set; }
+        public BlockStatement Block { get; set; } = null!;
+
+        public override TResult Accept<TResult>(IStatementVisitor<TResult> visitor)
+            => visitor.VisitUsingResource(this);
+
+        public override string ToString() => VariableDeclaration != null ? $"Using({VariableDeclaration})" : $"Using({Resource})";
+    }
     public class SwitchStatement : Statement
     {
         public Expression Value { get; set; } = null!;

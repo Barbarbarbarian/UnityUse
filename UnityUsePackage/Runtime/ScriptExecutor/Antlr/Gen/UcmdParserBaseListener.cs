@@ -301,17 +301,57 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitExprStmt([NotNull] UcmdParser.ExprStmtContext context) { }
 	/// <summary>
-	/// Enter a parse tree produced by <see cref="UcmdParser.usingStatement"/>.
+	/// Enter a parse tree produced by the <c>usingDirective</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
-	public virtual void EnterUsingStatement([NotNull] UcmdParser.UsingStatementContext context) { }
+	public virtual void EnterUsingDirective([NotNull] UcmdParser.UsingDirectiveContext context) { }
 	/// <summary>
-	/// Exit a parse tree produced by <see cref="UcmdParser.usingStatement"/>.
+	/// Exit a parse tree produced by the <c>usingDirective</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
-	public virtual void ExitUsingStatement([NotNull] UcmdParser.UsingStatementContext context) { }
+	public virtual void ExitUsingDirective([NotNull] UcmdParser.UsingDirectiveContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>usingResourceStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterUsingResourceStmt([NotNull] UcmdParser.UsingResourceStmtContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>usingResourceStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitUsingResourceStmt([NotNull] UcmdParser.UsingResourceStmtContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.usingResource"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterUsingResource([NotNull] UcmdParser.UsingResourceContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.usingResource"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitUsingResource([NotNull] UcmdParser.UsingResourceContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.usingVarDeclarators"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterUsingVarDeclarators([NotNull] UcmdParser.UsingVarDeclaratorsContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.usingVarDeclarators"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitUsingVarDeclarators([NotNull] UcmdParser.UsingVarDeclaratorsContext context) { }
 	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.dottedIdentifier"/>.
 	/// <para>The default implementation does nothing.</para>
@@ -1344,6 +1384,20 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitIndexerOp([NotNull] UcmdParser.IndexerOpContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>conditionalIndexerOp</c>
+	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterConditionalIndexerOp([NotNull] UcmdParser.ConditionalIndexerOpContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>conditionalIndexerOp</c>
+	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitConditionalIndexerOp([NotNull] UcmdParser.ConditionalIndexerOpContext context) { }
 	/// <summary>
 	/// Enter a parse tree produced by the <c>genericCallOp</c>
 	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.

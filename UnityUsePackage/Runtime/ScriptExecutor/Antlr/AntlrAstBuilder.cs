@@ -336,11 +336,47 @@ namespace UnityUse.ScriptExecutor.Antlr
         public override object? VisitUsingStmt(UcmdParser.UsingStmtContext context)
         {
             var ctx = context.usingStatement();
+
+            // 资源形态（2026-10）：using (var x = f()) { ... } / using (expr) { ... }
+            // ——C# 编辑器惯用法底座（ChangeCheckScope/DisabledScope 等 IDisposable 块）
+            // 备选标签生成子上下文类：按实例类型分派
+            if (ctx is UcmdParser.UsingResourceStmtContext resourceCtx)
+            {
+                var resStmt = new UsingResourceStatement
+                {
+                    Block = (BlockStatement)VisitBlock(resourceCtx.block())!
+                };
+                var res = resourceCtx.usingResource();
+                var varDecls = res.usingVarDeclarators();
+                if (varDecls != null)
+                {
+                    var dvt = varDecls.declaredVarType();
+                    var declarator = varDecls.varDeclarator();
+                    var decl = new VarDeclaration
+                    {
+                        Name = declarator.IDENTIFIER().GetText(),
+                        TypeName = dvt.VAR() != null ? null : dvt.GetText()
+                    };
+                    if (declarator.expression() != null)
+                        decl.Initializer = (Expression)Visit(declarator.expression())!;
+                    SetPos(decl, Start(varDecls));
+                    resStmt.VariableDeclaration = decl;
+                }
+                else
+                {
+                    resStmt.Resource = (Expression)Visit(res.expression())!;
+                }
+                SetPos(resStmt, Start(resourceCtx));
+                return resStmt;
+            }
+
+            // 指令形态：using Namespace;（dottedIdentifier 子上下文）
+            var directiveCtx = (UcmdParser.UsingDirectiveContext)ctx;
             // dottedIdentifier: IDENTIFIER (DOT IDENTIFIER)* DOT?  -- trailing dot dropped by legacy
             var sb = new System.Text.StringBuilder();
-            sb.Append(ctx.dottedIdentifier().IDENTIFIER(0).GetText());
-            var dots = ctx.dottedIdentifier().DOT();
-            var idents = ctx.dottedIdentifier().IDENTIFIER();
+            sb.Append(directiveCtx.dottedIdentifier().IDENTIFIER(0).GetText());
+            var dots = directiveCtx.dottedIdentifier().DOT();
+            var idents = directiveCtx.dottedIdentifier().IDENTIFIER();
             for (int i = 0; i < dots.Length && i + 1 < idents.Length; i++)
             {
                 sb.Append('.').Append(idents[i + 1].GetText());
@@ -1026,6 +1062,18 @@ namespace UnityUse.ScriptExecutor.Antlr
                     {
                         Target = expr,
                         Index = (Expression)Visit(indexer.expression())!
+                    };
+                    CopyPos(node, expr);
+                    return node;
+                }
+                case UcmdParser.ConditionalIndexerOpContext condIndexer:
+                {
+                    // ?[ null 条件索引器（2026-10）：x?[i]——target 为 null 时短路返回 null（索引不求值）
+                    var node = new IndexerExpression
+                    {
+                        Target = expr,
+                        Index = (Expression)Visit(condIndexer.expression())!,
+                        IsConditional = true
                     };
                     CopyPos(node, expr);
                     return node;

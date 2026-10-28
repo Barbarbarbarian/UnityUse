@@ -12,6 +12,32 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **T1 gap batch: `?[` null-conditional indexing, `using (...) {}` resource
+  statements, foreach iteration variables are read-only** — three C# parity
+  closures. `x?[i]` mirrors `?.` (parser-level QUESTION+LBRACKET lookahead;
+  when the target is null the index expression is NOT evaluated, C#
+  semantics). `using (var x = f()) { ... }` / `using (expr) { ... }` bring
+  the editor idioms (EditorGUI.ChangeCheckScope, EditorGUILayout.
+  DisabledScope) to scripts: Dispose is guaranteed via try-finally
+  including exceptions and control-flow breaks; null resources are
+  skipped; Dispose goes through the ordinary instance-call funnel (guards
+  apply; non-IDisposable gets a clear member-not-found error); the
+  resource variable lives in a statement-scoped scope; the debugger
+  treats the block atomically (try-block precedent); single-resource
+  declarations only (multi-resource form deliberately omitted). foreach
+  iteration variables are now READ-ONLY in both var and annotated forms
+  (C# CS1654 runtime equivalent — previously the annotated form silently
+  allowed reassigning a slot-local copy; same-type assignments reject
+  too, matching C#); the rejection message suggests copying the variable.
+  Corpus: existing cases zero-drift except one negative-case error
+  wording (`using;` reports 'Unexpected token' instead of 'Expected
+  identifier' — both clean single errors, accepted); e73/e74/n34 added
+  (baseline 264). Headless 1365/0 (6 new tests; 1 old assertion flipped
+  with the read-only semantics; using-statement tests use a
+  DummyDisposable target because System.IO MemoryStream is blocked by
+  the sandbox instance surface — an environment fact worth remembering);
+  live probes green incl. a real ChangeCheckScope idiom and
+  index-side-effect skipping
 - **declaration patterns: `o is T x` and `case T x when <guard>`** —
   the two C# pattern idioms agents reach for most. `o is T x` ALWAYS
   binds: the value on match, typed null otherwise — the interpreter has

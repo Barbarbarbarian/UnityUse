@@ -165,11 +165,31 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitExprStmt([NotNull] UcmdParser.ExprStmtContext context);
 	/// <summary>
-	/// Visit a parse tree produced by <see cref="UcmdParser.usingStatement"/>.
+	/// Visit a parse tree produced by the <c>usingDirective</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
-	Result VisitUsingStatement([NotNull] UcmdParser.UsingStatementContext context);
+	Result VisitUsingDirective([NotNull] UcmdParser.UsingDirectiveContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>usingResourceStmt</c>
+	/// labeled alternative in <see cref="UcmdParser.usingStatement"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitUsingResourceStmt([NotNull] UcmdParser.UsingResourceStmtContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.usingResource"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitUsingResource([NotNull] UcmdParser.UsingResourceContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.usingVarDeclarators"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitUsingVarDeclarators([NotNull] UcmdParser.UsingVarDeclaratorsContext context);
 	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.dottedIdentifier"/>.
 	/// </summary>
@@ -686,6 +706,13 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitIndexerOp([NotNull] UcmdParser.IndexerOpContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>conditionalIndexerOp</c>
+	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitConditionalIndexerOp([NotNull] UcmdParser.ConditionalIndexerOpContext context);
 	/// <summary>
 	/// Visit a parse tree produced by the <c>genericCallOp</c>
 	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.

@@ -34,7 +34,7 @@
         new[]{"Initializer","ObjectProperties"}, new[]{1}));
     // 9
     nodes.Add(("IndexerExpression",
-        new[]{"Expression Target","Expression Index"}, new string[0], new int[0]));
+        new[]{"Expression Target","Expression Index","bool IsConditional"}, new string[0], new int[0]));
     // 10
     nodes.Add(("ParenthesizedExpression",
         new[]{"Expression Expression"}, new string[0], new int[0]));

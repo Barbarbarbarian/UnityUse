@@ -105,6 +105,7 @@ namespace UnityUse.ScriptExecutor.Ast
     {
         public Expression Target { get; set; } = null!;
         public Expression Index { get; set; } = null!;
+        public bool IsConditional { get; set; }
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitIndexer(this);

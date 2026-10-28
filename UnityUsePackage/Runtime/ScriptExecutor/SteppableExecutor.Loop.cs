@@ -368,16 +368,14 @@ namespace UnityUse.ScriptExecutor
                     _context.EnterScope();
 
                     var loopItem = frame.Enumerator.Current;
-                    ValidateForEachItem(forEachStmt, loopItem, ResolveForEachItemType(forEachStmt));
+                    var itemType = ResolveForEachItemType(forEachStmt);
+                    ValidateForEachItem(forEachStmt, loopItem, itemType);
 
-                    // 声明迭代变量（类型标注逐项校验，与主执行器同一判定）。
-                    // var 形态按元素运行时类型逐轮重绑定（2026-10 var 语义收紧，与
-                    // 主执行器同款；显式标注槽位保持无类型）
-                    if (loopItem != null)
-                        _context.DeclareVariable(forEachStmt.VariableName, loopItem, loopItem.GetType(),
-                            VariableBindingKind.Initializer);
-                    else
-                        _context.DeclareVariable(forEachStmt.VariableName, loopItem);
+                    // 声明迭代变量：只读槽位（2026-10 收紧，与主执行器同款——C# CS1654
+                    // 运行时等价，循环体内赋值一律拒绝）
+                    var loopType = itemType ?? (loopItem != null ? loopItem.GetType() : typeof(object));
+                    _context.DeclareVariable(forEachStmt.VariableName, loopItem, loopType,
+                        VariableBindingKind.LoopVariable);
 
                     // 获取循环体语句列表（展开 BlockStatement）
                     var bodyStatements = StatementToList(forEachStmt.Body);

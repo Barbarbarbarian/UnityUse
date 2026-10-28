@@ -87,5 +87,8 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
 
         public string VisitUsing(UsingStatement stmt)
             => $"using {stmt.Namespace}";
+
+        public string VisitUsingResource(UsingResourceStatement stmt)
+            => stmt.VariableDeclaration != null ? $"using ({stmt.VariableDeclaration})" : $"using ({stmt.Resource})";
     }
 }

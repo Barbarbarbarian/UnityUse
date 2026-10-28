@@ -41,6 +41,13 @@ namespace UnityUse.ScriptExecutor
                         // 脚本 lambda 时只校验形状（ToDelegate 守白名单），令牌原样落槽——
                         // 真委托只在实参漏斗现造现用（2026-10 委托封禁：真委托值是惰性数据）
                         var declaredType = _context.GetVariableDeclaredType(ident.Name);
+                        if (_context.GetVariableBindingKind(ident.Name) == VariableBindingKind.LoopVariable)
+                        {
+                            throw new ScriptRuntimeException(ident.Line, ident.Column,
+                                $"Cannot assign to foreach iteration variable '{ident.Name}' — it is read-only " +
+                                "(C# rejects this at compile time — CS1654). Copy it into a separate variable " +
+                                "if you need to mutate: var copy = item; ...");
+                        }
                         if (declaredType != null && value is ScriptLambda assignLambda &&
                             typeof(Delegate).IsAssignableFrom(declaredType))
                             assignLambda.ToDelegate(declaredType); // 校验后弃置结果

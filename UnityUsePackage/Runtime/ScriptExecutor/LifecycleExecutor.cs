@@ -293,6 +293,10 @@ namespace UnityUse.ScriptExecutor
                     ExecuteUsingStatement(usingStmt);
                     break;
 
+                case UsingResourceStatement usingRes:
+                    ExecuteUsingResourceStatement(usingRes);
+                    break;
+
                 case TryStatement tryStmt:
                     // 与主执行器同款：try-catch-finally 真语义（ExecuteTryStatement）
                     ExecuteTryStatement(tryStmt);

@@ -1,0 +1,6 @@
+// ?[ null 条件索引器（2026-10）：x?[i]——null 短路返回 null，索引不求值
+var d = new System.Collections.Generic.Dictionary<string, int>();
+d["a"] = 1;
+var maybe = null as System.Collections.Generic.Dictionary<string, int>;
+var hit = d?["a"];
+var miss = maybe?["z"];

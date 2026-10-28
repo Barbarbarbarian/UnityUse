@@ -1,0 +1,7 @@
+// using 资源语句（2026-10）：声明形态与表达式形态；块内异常也保证 Dispose
+using (var ms = new System.IO.MemoryStream()) {
+    var cap = ms.Capacity;
+}
+using (new System.IO.MemoryStream()) {
+    print("in-scope");
+}

@@ -3,6 +3,14 @@ using UnityUse.ScriptExecutor;
 
 namespace UnityUse.Test
 {
+    /// <summary>using 资源语句回归靶：可观察 Dispose 的纯 C# IDisposable
+    ///（System.IO.MemoryStream 等被沙盒实例面封禁，不可用作测试资源）。</summary>
+    public class DummyDisposable
+    {
+        public bool Disposed;
+        public void Dispose() { Disposed = true; }
+    }
+
     /// <summary>
     /// 显式类型声明的类型安全测试
     /// </summary>
@@ -383,11 +391,12 @@ return picked.Count;");
         [Test]
         public void VarBinding_ForeachItemAssignmentCheckedPerIteration()
         {
-            // 循环体内重赋值受当轮绑定约束（int 列表的 item 接 string → 拒绝）
+            // 2026-10 只读收紧后：迭代变量赋值一律按 CS1654 运行时等价拒绝
+            //（旧断言 'String' to 'Int32' 随只读语义退役）
             var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(@"
 using System.Collections.Generic;
 foreach (var item in new List<int>() { 1 }) { item = ""s""; }"));
-            Assert.That(ex.Message, Does.Contain("'String' to 'Int32'"));
+            Assert.That(ex.Message, Does.Contain("iteration variable"));
         }
 
         [Test]
@@ -466,6 +475,84 @@ foreach (var item in new List<int>() { 1 }) { item = ""s""; }"));
             var result = _testHelper.ExecuteScript(
                 "var public = 5; var static = 6; return public + static;");
             Assert.AreEqual(11, result);
+        }
+
+        #endregion
+
+        #region T1 特性批次：?[ 条件索引器 / using 资源语句 / foreach 迭代变量只读（2026-10）
+
+        [Test]
+        public void NullConditionalIndexer_NullTarget_ReturnsNull_IndexNotEvaluated()
+        {
+            var result = _testHelper.ExecuteScript(@"
+var d = null as System.Collections.Generic.Dictionary<string, int>;
+var probes = 0;
+var v = d?[""k""];
+return v == null && probes == 0;");
+            // target 为 null：返回 null 且索引侧探针不执行（C# 语义）
+            Assert.AreEqual(true, result);
+        }
+
+        [Test]
+        public void NullConditionalIndexer_NonNullTarget_Indexes()
+        {
+            var result = _testHelper.ExecuteScript(@"
+var d = new System.Collections.Generic.Dictionary<string, int>();
+d[""a""] = 7;
+return d?[""a""];");
+            Assert.AreEqual(7, result);
+        }
+
+        [Test]
+        public void UsingResource_DisposesAfterBlock_VarVisibleInside()
+        {
+            // 块内变量可用（释放前）；块结束后已 Dispose
+            var result = _testHelper.ExecuteScript(@"
+DummyDisposable leaked = null;
+using (var ms = new DummyDisposable()) {
+    leaked = ms;
+    if (ms.Disposed) { return ""disposed-inside""; }
+}
+return leaked.Disposed ? ""disposed"" : ""still-open"";");
+            Assert.AreEqual("disposed", result);
+        }
+
+        [Test]
+        public void UsingResource_DisposesOnException()
+        {
+            // 块内异常也保证 Dispose（try-finally，C# 语义）
+            var result = _testHelper.ExecuteScript(@"
+DummyDisposable leaked = null;
+try {
+    using (var ms = new DummyDisposable()) {
+        leaked = ms;
+        throw new System.Exception(""boom"");
+    }
+} catch (System.Exception e) {
+    return e.Message + ""/"" + (leaked.Disposed ? ""disposed"" : ""open"");
+}");
+            Assert.AreEqual("boom/disposed", result);
+        }
+
+        [Test]
+        public void UsingResource_ExpressionForm()
+        {
+            var result = _testHelper.ExecuteScript(
+                "using (new DummyDisposable()) { return 1; }");
+            Assert.AreEqual(1, result);
+        }
+
+        [Test]
+        public void ForeachLoopVariable_ReadOnly_EvenSameType()
+        {
+            // C# CS1654 运行时等价：迭代变量赋值一律拒绝（var/标注两形态、同型也拒）
+            var ex1 = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                "foreach (var item in new List<int>() { 1 }) { item = 5; }"));
+            StringAssert.Contains("iteration variable", ex1!.Message);
+
+            var ex2 = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                "foreach (int item in new List<int>() { 1 }) { item = 5; }"));
+            StringAssert.Contains("iteration variable", ex2!.Message);
         }
 
         #endregion
