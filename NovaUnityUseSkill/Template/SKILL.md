@@ -8,6 +8,15 @@ allowed-tools: Bash(UnityUse *), Read, Write, Edit, Glob, Grep
 
 This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI and UCMD scripts — local Named Pipe or LAN TCP.
 
+## Document Map (read on demand)
+
+| When to read | What |
+|---|---|
+| Before writing ANY UCMD script | "Script Language Essentials" below (this file) |
+| Full language details / declaration forms / semicolon boundaries | [references/script_ref/overview.md](references/script_ref/overview.md) — crash course + section index; one file per section (builtin/csharp_diff/safety/addon), same source the script_ref tool serves |
+| UCMD vs C# behavioral differences | [references/script_ref/csharp_diff.md](references/script_ref/csharp_diff.md) (concise); [references/CSharpCompatibility.md](references/CSharpCompatibility.md) (in-depth) |
+| Built Player / remote debugging | [references/RuntimePlayer.md](references/RuntimePlayer.md) |
+
 ## Prerequisites
 
 1. Unity Editor is open with a project loaded, **or** a built Player has the `UnityUseRuntimeServer` component
@@ -20,6 +29,29 @@ This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI 
 UnityUse help                    # list all available commands
 UnityUse help <command>          # detailed help
 ```
+
+## Command Quick Reference
+
+| Command | Description |
+|---------|-------------|
+| `scan [query] [--include-lan]` | Scan for Unity instances with live metadata (project_path / unity_version / responding per instance; dead sockets show as `[not responding]`). Local NamedPipes only by default; `--include-lan` adds LAN Players via UDP probe — the Player must have Enable Lan Discovery checked |
+| `pair [project_path\|name\|host:port] [--include-lan] [--token T]` | Pair with a Unity instance: project path (exact/suffix/folder name), full pipe name, or host:port. Auto-pair: the only instance, or with several live the one whose project root contains the cwd (always announced with the project path) |
+| `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy (`--depth` negative = unlimited, 0 = root only; scene-qualified paths incl. `scene:DontDestroyOnLoad` — see Scene Object Path Format) |
+| `get_object <path\|--id=N> [--props=f1,f2]` | Get detailed info of a scene object (component properties; `--props` limits to named fields — strict as-is names, only the `m_` prefix is stripped). Field names are raw serialized names (`m_LocalPosition`...); `m_LocalRotation` carries an euler note (`note: "euler: (x,y,z)"`, local/Inspector semantics — rendered as an adjacent `── euler:` line in text output). Carries screen geometry (Screen: pos/rect/view[/camera] + note) — rect semantics: UI=four-corner projection, 3D=bounds projection, group=aggregated descendant renderer bounds |
+| `find_objects <query> [--type=T] [--regex] [--id=N] [--path=P] [--max-results=N]` | Search scene objects by name/type |
+| `find_references <target_path>` | Find objects referencing a target (Editor only) |
+| `execute_script <path> [--context <path>] [--args <json>\|--args-file <f>] [--delete-on-success]` | Execute UCMD script file |
+| `execute_code --code '...' \| --code-b64 <b64>` | Execute inline UCMD code (1-3 line probes; same semantics as execute_script) |
+| `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer) |
+| `refresh_assets` | Force asset refresh + script recompile; returns a timestamp for `get_logs --since` scoping |
+| `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
+| `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
+| `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
+| `usl <file> [--backend=...]` / `usl_status` / `usl_abort` | USL sequence scripts: frame-timed click/drag/type timeline; `--no-pause` skips the end-of-run editor pause |
+| `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
+| `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
+| `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
+| `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]` | Run NUnit tests (async stub + get_logs polling, EditMode only). Bare run = project-side tests only; `--include-tool-tests` adds the tool package's own tests |
 
 ## Workflow
 
@@ -43,6 +75,10 @@ UnityUse pair unity_use_mygame_a1b2c3d4
 # Pair with Runtime Player by host:port (TCP)
 UnityUse pair 192.168.1.100:62211
 ```
+
+#### Auto-Pairing
+
+Unconfigured commands auto-attempt pairing: 0 instances → prompt to open Unity; 1 → auto-pair and save; multiple → auto-pair only the instance whose project root contains the cwd (CLI; announced loudly with the project path and a switch hint), else a structured error lists every instance with its project path — pick with `pair <project-path-or-pipe-name>`. Saved connections self-heal: if the paired pipe is renamed (package upgrade) but the same project root is live, the config is re-pointed automatically (announced on stderr).
 
 ### 2. Explore Scene
 
@@ -117,76 +153,115 @@ UnityUse execute_script create_game_object.ucmd --args '{"name": "Enemy", "posit
 
 > **Shell quoting for `--args` JSON**: POSIX shells take the single-quoted form above as-is; PowerShell: `$args = '{"name": "Enemy"}'; UnityUse execute_script ... --args $args`; Windows CMD requires escaping internal quotes (`{\"name\":\"Enemy\"}`). Prefer `--args-file <path>` (JSON file, no quoting at all) when escaping fights back.
 
-## Command Quick Reference
+#### Temporary Script Workflow
 
-| Command | Description |
-|---------|-------------|
-| `scan [query] [--include-lan]` | Scan for Unity instances with live metadata (project_path / unity_version / responding per instance; dead sockets show as `[not responding]`). Local NamedPipes only by default; `--include-lan` adds LAN Players via UDP probe — the Player must have Enable Lan Discovery checked |
-| `pair [project_path\|name\|host:port] [--include-lan] [--token T]` | Pair with a Unity instance: project path (exact/suffix/folder name), full pipe name, or host:port. Auto-pair: the only instance, or with several live the one whose project root contains the cwd (always announced with the project path) |
-| `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy (`--depth` negative = unlimited, 0 = root only; scene-qualified paths incl. `scene:DontDestroyOnLoad` — see Path Format) |
-| `get_object <path\|--id=N> [--props=f1,f2]` | Get detailed info of a scene object (component properties; `--props` limits to named fields — strict as-is names, only the `m_` prefix is stripped). Field names are raw serialized names (`m_LocalPosition`...); `m_LocalRotation` carries an euler note (`note: "euler: (x,y,z)"`, local/Inspector semantics — rendered as an adjacent `── euler:` line in text output). Carries screen geometry (Screen: pos/rect/view[/camera] + note) — rect semantics: UI=four-corner projection, 3D=bounds projection, group=aggregated descendant renderer bounds |
-| `find_objects <query> [--type=T] [--regex] [--id=N] [--path=P] [--max-results=N]` | Search scene objects by name/type |
-| `find_references <target_path>` | Find objects referencing a target (Editor only) |
-| `execute_script <path> [--context <path>] [--args <json>\|--args-file <f>] [--delete-on-success]` | Execute UCMD script file |
-| `execute_code --code '...' \| --code-b64 <b64>` | Execute inline UCMD code (1-3 line probes; same semantics as execute_script) |
-| `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer) |
-| `refresh_assets` | Force asset refresh + script recompile; returns a timestamp for `get_logs --since` scoping |
-| `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
-| `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
-| `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
-| `usl <file> [--backend=...]` / `usl_status` / `usl_abort` | USL sequence scripts: frame-timed click/drag/type timeline; `--no-pause` skips the end-of-run editor pause |
-| `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
-| `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
-| `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
-| `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]` | Run NUnit tests (async stub + get_logs polling, EditMode only). Bare run = project-side tests only; `--include-tool-tests` adds the tool package's own tests |
+Write a one-off script to `Temp/` and run it with `--delete-on-success` (also `=false`/`=1`/`=0`; `=false` keeps the file, other values are rejected):
 
-## Document Map (read on demand)
+```bash
+UnityUse execute_script Temp/create_cubes.ucmd --delete-on-success
+```
 
-| When to read | What |
+#### Checking script success
+
+`execute_script` returns `success=true` only when the script ran to completion without throwing. Three things to know:
+
+- **Exit code**: a failed script (parse/safety/runtime) makes the CLI process exit non-zero (1); success exits 0 — shell-level automation can branch on it. On failure the CLI prints an `Output (printed before the failure)` section (up to 200 lines) ahead of `Errors:` — diagnostics already logged before the crash are never lost, no need to re-run with null guards just to recover them.
+- **Empty output is normal**: `log()` inside a branch that didn't run prints `Output: (none — script ran but log()/print() was not reached)` — re-check the script's conditionals before assuming output was lost.
+- **Unity may reject an operation without failing the script** (e.g. `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script logs a Unity Error but doesn't throw): the rejection appears under `Unity console errors (N)` / the `unity_console_errors` field. Treat that section as "the script ran, but Unity refused an operation — verify the side effect actually happened."
+- **Runtime failures are NOT rolled back**: a `PARTIAL_RESULTS` hint means objects created / properties changed before the failure (plus leftovers from earlier attempts) may still be in the scene. Compare `list_hierarchy`/`get_object` against your plan, clean up (`Destroy` / `DestroyImmediate` — both immediate in Editor scripts), then retry.
+
+### 5. Verifications
+
+After acting, verify the effect actually landed — each row is the check; linked sections carry the details.
+
+| Verify | How |
 |---|---|
-| Before writing ANY UCMD script | "Script Language Essentials" below (this file) |
-| Full language details / declaration forms / semicolon boundaries | [references/script_ref/overview.md](references/script_ref/overview.md) — crash course + section index; one file per section (builtin/csharp_diff/safety/addon), same source the script_ref tool serves |
-| UCMD vs C# behavioral differences | [references/script_ref/csharp_diff.md](references/script_ref/csharp_diff.md) (concise); [references/CSharpCompatibility.md](references/CSharpCompatibility.md) (in-depth) |
-| Built Player / remote debugging | [references/RuntimePlayer.md](references/RuntimePlayer.md) |
-
+| Console logs | `UnityUse get_logs` (recent 50); `--level=error` errors only; `--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings) that floods the 1000-entry ring buffer and pushes real errors out |
+| Play mode transition | `UnityUse play_mode --action=enter --wait` — `--wait` polls until the switch is confirmed |
+| Script compilation after editing .cs | `UnityUse refresh_assets` → `get_logs --since="<ts>" --level=error` — loop details: [After Editing .cs Files](#after-editing-cs-files-compilation-loop) |
+| Async command results (refresh / tests) | poll `get_logs --since "<ts>" --filter "<marker>"` — stub+marker contract and run_tests scope: [Async Commands & Domain Reloads](#async-commands--domain-reloads) |
+| Visual state | `UnityUse capture_screenshot --view=game` — background editors use a slow off-screen fallback (Top Gotcha #5); for facts prefer `get_object` readback |
+| Input actually landed | `click_ui` (single action) or `usl` (sequence); "completed" ≠ landed — confirm via `get_object` state readback, not just `success:true` |
 
 ## Script Language Essentials
 
 UCMD is a command-style, interpreted scripting language based on C# syntax, with deliberate relaxations for LLM-generated code — and these key restrictions:
 
 - **Statements end with `;` (strictly enforced)** — every simple statement, including `using`/`break`/`continue`/`return`/`throw`; block statements (`if`/`while`/`for`/`foreach`/function bodies) are exempt. A missing semicolon is reported as `Expected ';'` pointing at the next token. Expressions continue across lines when a line ends with an operator or `.`
-- **Declaration forms** (2026-10 live-verified): `var` always works; explicit declarations accept primitives (`int i = 0;`), using-resolved short names (`Button b;`), and generic forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`) — but **NOT plain dotted names** (`UnityEngine.UI.Button b;` → `Unexpected token`). Dotted names in **expression positions** always work (`GetComponent<TMPro.TMP_Text>()`)
+- **Declaration forms** (live-verified): `var` always works; explicit declarations accept primitives (`int i = 0;`), using-resolved short names (`Button b;`), and generic forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`) — but **NOT plain dotted names** (`UnityEngine.UI.Button b;` → `Unexpected token`). Dotted names in **expression positions** always work (`GetComponent<TMPro.TMP_Text>()`)
 - **Expression-body lambdas** (`x => x > 3`, `(a, b) => a - b`) are supported with a delegate whitelist (`Func`/`Action` 0–2 args, `Predicate<T>`, `Comparison<T>`); statement-body (`x => { ... }`) is not — multi-statement logic uses `foreach`/`for`. LINQ methods taking lambda arguments (`Where`/`Select`/`OrderBy`) work
 - Reflection **reads** are allowed (`typeof`, `GetType()`, `GetField(s)`, `GetValue`); reflection **writes** and arbitrary `Invoke` are blocked — writes go through `PropUtils.SetProperty` (serialized fields, Undo) or `DebugUtils.SetFieldValue` (plain C# objects); inspect via `DebugUtils.GetFields`/`Dump`
 - Auto-imported: `UnityEngine`, `UnityEditor` (Editor only), `System.Collections.Generic` (bare `List<T>`/`Dictionary<K,V>`), `System` (bare String/Convert/Action/Math resolve deterministically; UnityEngine stays first, so bare `Object`/`Random` stay UnityEngine-side). Everything else — including `System.Linq` — needs an explicit `using`, like real Unity C#. Extension-method discovery matches namespaces EXACTLY (a using is not recursive), so importing System does not leak System.Linq extensions. Bare short names that are globally unique in the loaded domain (e.g. `TextMeshProUGUI`, `NavMeshAgent`) still resolve via unique-suffix fallback — ambiguity is project-dependent and errors list all candidates + a using suggestion (bare `Button` — UI vs UIElements, where loaded). Bare `File`/`Path`: use `System.IO.File` fully qualified (read-only whitelist, project-root sandbox)
 
-### Variable Declaration
+### Example
+
+Verified live in a connected editor. One script, the features agents reach for most:
 
 ```csharp
-var cube = new GameObject("Cube");
-var position = new Vector3(0, 5, 0);
-var count = 10;
-```
+using System.Linq;
 
-**Declare-then-assign (find-in-loop):** null cast, or `using` + short/generic type name:
+// Top-level function: typed params, recursion (depth limit 50), ternary
+int Fib(int n) { return n <= 1 ? n : Fib(n - 1) + Fib(n - 2); }
 
-```csharp
-var target = (UnityEngine.UI.Button)null;
-// 或：using UnityEngine.UI; 之后写 Button target = null;
-foreach (var b in Object.FindObjectsOfType<UnityEngine.UI.Button>()) {
-    if (b.name == "OKButton") { target = b; }
+// GameObject.Find is active-only (Gotcha #1); declare-then-assign needs a
+// null-cast or a using + short name (see Declaration forms above)
+var player = GameObject.Find("Player");
+var brightest = (Light)null;
+foreach (var l in Object.FindObjectsOfType<Light>()) {
+    if (brightest == null || l.intensity > brightest.intensity) { brightest = l; }
 }
+
+// Dictionary add-initializer + LINQ + lambda (System.Linq needs an explicit using)
+var scores = new Dictionary<string, int> { { "hero", 85 }, { "enemy", 42 }, { "boss", 99 } };
+var top = scores.OrderByDescending(kv => kv.Value).First();
+var avg = scores.Values.Average();
+
+// Classic switch; non-final sections must end with break/return/throw
+var size = "";
+switch (scores.Count) {
+    case 0: size = "empty"; break;
+    case 1: size = "single"; break;
+    default: size = "many"; break;
+}
+
+// try-catch has real semantics; a typed catch binds the exception
+var safeDiv = 0;
+try {
+    safeDiv = 100 / int.Parse("0");
+} catch (DivideByZeroException ex) {
+    log($"caught: {ex.GetType().Name}");
+    safeDiv = -1;
+}
+
+// Reflection reads are allowed (writes route to PropUtils / DebugUtils)
+var xType = typeof(Vector3).GetField("x")?.FieldType.Name;
+
+// Scene round-trip: create, configure, read back, destroy
+var probe = GameObject.CreatePrimitive(PrimitiveType.Cube);
+probe.name = "SyntaxProbe";
+probe.transform.position = new Vector3(0, 5, 0);
+var rb = probe.AddComponent<Rigidbody>();
+rb.mass = 3.5f;                       // float suffix works like C#
+rb.useGravity = false;
+probe.transform.localScale = new Vector3(2, 2, 2);
+log($"probe ready: mass={rb.mass}, isRb={probe.GetComponent<Rigidbody>() is Rigidbody}, Vector3.x is {xType}");
+// Behaves differently from Unity C# — see references/script_ref/csharp_diff.md.
+// Editor: immediate + undoable; Play: frame-delayed
+Destroy(probe);
+
+// Interpolation: format specifiers and \uXXXX escapes work
+return $"fib(10)={Fib(10)} avg={avg:F1} top={top.Key}:{top.Value} size={size} safeDiv={safeDiv} playerFound={player != null} \u2713";
 ```
+
+Return value from the live run: `fib(10)=55 avg=75.3 top=boss:99 size=many safeDiv=-1 playerFound=False ✓`
 
 ### Syntax Support Matrix
-
-Confirmed working (2026-10 live-verified):
 
 - String interpolation `$"..."`, null-conditional `?.`, null-coalescing `??`
 - String escapes `\n` `\t` `\r` `\\` `\"` and **Unicode `\uXXXX` / `\UXXXXXXXX`** in string/interpolated literals (`"45\u00B0"` → `45°`; unknown escapes stay lenient, `\x` not supported); char literals `'x'`, `'\n'`, `'\u00B0'`
 - Ternary `cond ? a : b`, `as` casts, `(T)null` null-cast declarations
 - Explicit declarations: primitive keywords, using-resolved short names (`Button b = null;`), and generic forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`, `Dictionary<string, int> d;`)
-- **Object / collection initializers**: `new int[]{1,2}`, `new List<int> { 1, 2 }`
+- **Object / collection initializers**: `new int[]{1,2}`, `new List<int> { 1, 2 }`, `new Dictionary<string, int> { { "k", 1 } }` (add form; indexer form `["k"] = 1` is a parse error)
 - **Array-type declarations**: `int[] a = new int[]{1,2};` and bare shorthand `int[] a = {1,2};`
 - **`is` type checks** (returns bool; `null is T` is false) — pattern binding (`is T x`) NOT supported
 - **Bitwise `& | ^ ~` and shifts `<< >>`** (C# precedence and semantics; enum ops via underlying type, shifts use the low 5/6 bits of the right operand)
@@ -207,28 +282,6 @@ Not supported (parse or resolution error):
 - Null-conditional indexing `x?[0]` — use `if (x != null) { ... x[0] ... }`
 - Access modifiers on functions (`public` / `static void F() {...}`) — drop the modifier; typed returns and parameters are fine
 - Named arguments (`Foo(arg: 1)`) — pass arguments positionally
-
-### Common Operations & Control Flow
-
-```csharp
-var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);   // primitives
-var player = GameObject.Find("Player");                      // find (active only! Gotcha #1)
-cube.transform.position = new Vector3(0, 5, 0);
-cube.name = "MyCube";
-cube.AddComponent<Rigidbody>();
-var rb = cube.GetComponent<Rigidbody>();
-rb.mass = 10f;
-cube.SetActive(true);
-Destroy(cube);                                               // Editor: immediate + undoable; Play: frame-delayed
-
-if (cube != null) { cube.SetActive(true); }
-for (var i = 0; i < 10; i++) {
-    var sphere = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-    sphere.transform.position = new Vector3(i * 2, 0, 0);
-}
-var bodies = FindObjectsOfType<Rigidbody>();
-foreach (var body in bodies) { body.mass = 1.0f; }
-```
 
 ### Built-in Variables and Functions
 
@@ -258,15 +311,18 @@ if (PropUtils.HasProperty(component, "target")) { PropUtils.SetProperty(componen
 var t = PropUtils.GetPropertyType(component, "moveSpeed");  // "Float"
 ```
 
-## Temporary Script Workflow
+## Conventions
 
-Write a one-off script to `Temp/` and run it with `--delete-on-success` (also `=false`/`=1`/`=0`; `=false` keeps the file, other values are rejected):
+### File Paths
 
-```bash
-UnityUse execute_script Temp/create_cubes.ucmd --delete-on-success
-```
+| Path | What lives there | Git |
+|---|---|---|
+| `Temp/` (Unity project) | one-off UCMD scripts (`--delete-on-success` cleans up); failed `execute_code` is dumped to `Temp/last_error_code.ucmd` for fix-and-rerun | ignore — Unity scratch space |
+| `.unityuse/` (CLI working directory) | `connection` — the paired target config (self-heals by project_path) | ignore |
+| `.unityuse/` (Unity project root) | `session.json` (instance metadata), `logs/` (log ring rehydrated across domain reloads) | ignore |
+| `UcmdScripts/` (Unity project root) | default save location for scripts saved from the Script Debugger | your call — user source, not scratch |
 
-## Path Format
+### Scene Object Path Format
 
 - Scene path format: `ObjectName` or `Parent/Child/GrandChild`; **no leading slash**; quote names with spaces
 - Scene-qualified address: `scene:<SceneName>/<path>` pins resolution to one loaded scene; reserved name `scene:DontDestroyOnLoad` addresses play-mode persistent objects. `find_objects`/`find_references` search DDOL automatically and return qualified paths; `list_hierarchy "scene:DontDestroyOnLoad"` lists that scene's roots. Unknown prefixes (e.g. `asset:`) are rejected with guidance
@@ -276,28 +332,15 @@ UnityUse get_object "scene:DontDestroyOnLoad/Enviro 3"
 UnityUse list_hierarchy "scene:DontDestroyOnLoad"
 ```
 
-## Auto-Pairing
+## Async Commands & Domain Reloads
 
-Unconfigured commands auto-attempt pairing: 0 instances → prompt to open Unity; 1 → auto-pair and save; multiple → auto-pair only the instance whose project root contains the cwd (CLI; announced loudly with the project path and a switch hint), else a structured error lists every instance with its project path — pick with `pair <project-path-or-pipe-name>`. Saved connections self-heal: if the paired pipe is renamed (package upgrade) but the same project root is live, the config is re-pointed automatically (announced on stderr).
+Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + timestamp + marker** contract: they return immediately with a timestamp; completion is a marker log line — poll with `get_logs --since "<timestamp>" --filter "<marker>"`.
 
-## Viewing Logs
+**run_tests default scope**: a bare `run_tests` (no filters) runs YOUR project's tests only — the tool package's own test assemblies are excluded, and the completion marker carries `note: "tool package tests excluded (N assemblies) — pass --include-tool-tests to include"`. Pass `--include-tool-tests` to run everything. Explicit `--assembly`/`--fixture`/`--test`/`--category` is taken as informed choice and never filtered. Also: `run_tests` refuses to start while the active scene has unsaved changes (Unity's runner would pop a BLOCKING save dialog) — save or discard first, e.g. `execute_script` with `EditorSceneManager.SaveOpenScenes()`.
 
-```bash
-UnityUse get_logs                                  # recent 50
-UnityUse get_logs --count=10 --level=error         # errors only
-UnityUse get_logs --since="<ts>" --filter="marker" # poll async-command results
-```
+Compilation and entering Play mode trigger a **domain reload** (static state wiped). NovaUnityUse survives it: pending intents persist (idempotent ones resume; non-replayable ones emit an abort marker — same marker name with `success:false`, e.g. `run_tests finished: {"success":false,"error":"aborted by domain reload"}`), and recent logs are rehydrated, so `--since` filtering works across the boundary. Your `--filter` always terminates: real result or abort marker. Never poll without a timeout.
 
-`--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings flood the 1000-entry ring buffer and push real errors out) — combine with `--level=error` for clean signal.
-
-## Checking script success
-
-`execute_script` returns `success=true` only when the script ran to completion without throwing. Three things to know:
-
-- **Exit code (2026-10)**: a failed script (parse/safety/runtime) makes the CLI process exit non-zero (1); success exits 0 — shell-level automation can branch on it. On failure the CLI prints an `Output (printed before the failure)` section (up to 200 lines) ahead of `Errors:` — diagnostics already logged before the crash are never lost, no need to re-run with null guards just to recover them.
-- **Empty output is normal**: `log()` inside a branch that didn't run prints `Output: (none — script ran but log()/print() was not reached)` — re-check the script's conditionals before assuming output was lost.
-- **Unity may reject an operation without failing the script** (e.g. `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script logs a Unity Error but doesn't throw): the rejection appears under `Unity console errors (N)` / the `unity_console_errors` field. Treat that section as "the script ran, but Unity refused an operation — verify the side effect actually happened."
-- **Runtime failures are NOT rolled back**: a `PARTIAL_RESULTS` hint means objects created / properties changed before the failure (plus leftovers from earlier attempts) may still be in the scene. Compare `list_hierarchy`/`get_object` against your plan, clean up (`Destroy` / `DestroyImmediate` — both immediate in Editor scripts), then retry.
+State files live under `.unityuse/` (both the CLI working directory and the project root) — paths and .gitignore guidance: [Conventions → File Paths](#conventions).
 
 ## After Editing .cs Files (Compilation Loop)
 
@@ -313,21 +356,19 @@ UnityUse get_logs --since="<timestamp>" --level=error
 
 > Do **not** rely on `AssetDatabase.Refresh()` inside UCMD scripts — folder-level imports may skip new files, and editor focus states can defer processing. `refresh_assets` is dispatched through the editor main-loop update, works in background, and forces script compilation explicitly. If compile errors persist across refreshes for types that visibly exist, suspect the asmdef pitfall: an .asmdef cannot reference Assembly-CSharp (Unity silently drops it → CS0246; give that code its own asmdef).
 
-## Async Commands & Domain Reloads
+## Security Restrictions (summary)
 
-Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + timestamp + marker** contract: they return immediately with a timestamp; completion is a marker log line — poll with `get_logs --since "<timestamp>" --filter "<marker>"`.
+Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `Invoke`, or blacklisted members (`OpenURL`, `EditorApplication.Exit`, dialogs); `System.IO` is a read-only whitelist inside the project. Reflection **reads** are allowed. Deny-list = defense-in-depth, **not an isolation boundary — never run untrusted scripts**. Full boundary and category lists: [references/script_ref/safety.md](references/script_ref/safety.md).
 
-**run_tests default scope**: a bare `run_tests` (no filters) runs YOUR project's tests only — the tool package's own test assemblies are excluded, and the completion marker carries `note: "tool package tests excluded (N assemblies) — pass --include-tool-tests to include"`. Pass `--include-tool-tests` to run everything. Explicit `--assembly`/`--fixture`/`--test`/`--category` is taken as informed choice and never filtered. Also: `run_tests` refuses to start while the active scene has unsaved changes (Unity's runner would pop a BLOCKING save dialog) — save or discard first, e.g. `execute_script` with `EditorSceneManager.SaveOpenScenes()`.
+## Runtime Players (Experimental Feature)
 
-Compilation and entering Play mode trigger a **domain reload** (static state wiped). NovaUnityUse survives it: pending intents persist (idempotent ones resume; non-replayable ones emit an abort marker — same marker name with `success:false`, e.g. `run_tests finished: {"success":false,"error":"aborted by domain reload"}`), and recent logs are rehydrated, so `--since` filtering works across the boundary. Your `--filter` always terminates: real result or abort marker. Never poll without a timeout.
-
-State files: `.unityuse/` in the CLI working directory (`connection`) and `<projectRoot>/.unityuse/` in Unity (`session.json`, `logs/`) — add to `.gitignore`.
+NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer` component, build, `scan`/`pair` (TCP via UDP beacon on LAN; beacon name is the readable `unity_use_runtime_<product>`). Command set differs from Editor (no refresh/play/tests; game-view screenshots only; ring-buffer logs) — full table and the Player.log path: [references/RuntimePlayer.md](references/RuntimePlayer.md).
 
 ## Top Gotchas (the 9 that cost real agent time)
 
 1. **`GameObject.Find` misses inactive objects** → `find_objects` (includes inactive) or `Transform.Find` on a known-active parent
 2. **Plain dotted type declarations are a parse error** (`TMPro.TMP_Text t = ...;` → `Unexpected token: 'TMPro'`) → `var`, `using` + short name, or a generic form (`System.Collections.Generic.List<int> l;` works). Missing `;` elsewhere reports cleanly as `Expected ';'` — no cascades
-3. **Object creation limit: 512/script — only UnityEngine.Object instances count** (GameObject/Component/asset objects; `new Vector3`/`new Color` and other value-type temporaries are free) → the error carries both remedies (user raises it in Control Panel, or split into batches) and names the last 3 creations; objects before the failure are NOT rolled back
+3. **Object creation limit: 512/script (by default) — only UnityEngine.Object instances count** (GameObject/Component/asset objects; `new Vector3`/`new Color` and other value-type temporaries are free) → the error carries both remedies (user raises it in Control Panel, or split into batches) and names the last 3 creations; objects before the failure are NOT rolled back
 4. **`GetComponent` with a fully-qualified abstract base works** (`go.GetComponentInChildren(TMPro.TMP_Text)` returns the concrete subclass) — "(abstract) returns null" is almost always Gotcha #2 in disguise
 5. **Game screenshots in a background editor** land via the off-screen fallback (~3s; macOS stops painting background windows) → read the `screenshot_gameview finished` marker: `backend=` (`screencapture`|`manual_rt`) + `ui=` (`composited`|`none`|`partial(...)`) tell the path taken and whether UI made it into the image; for facts prefer `get_object` state readback over pixels
 6. **`SaveOpenScenes` fails in Play mode** — exit play first
@@ -335,18 +376,9 @@ State files: `.unityuse/` in the CLI working directory (`connection`) and `<proj
 8. **Chained pwsh commands mix output** — split steps or add `echo "=== step ==="` separators; check `$LASTEXITCODE`
 9. **`IsValidFolder=True` but the disk folder is missing / `CreateAsset` says "Parent directory must exist"** — an external process (git baseline restore) deleted the folder behind Unity's back; the AssetDatabase cache is now desynced from disk. `refresh_assets` does NOT delete folders. Fix: recreate the folder with file-system tools (or do `CreateFolder` + `CreateAsset` in the SAME script so no window opens between them) — retrying `CreateFolder` alone keeps returning the stale guid
 
-
-## Security Restrictions (summary)
-
-Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `Invoke`, or blacklisted members (`OpenURL`, `EditorApplication.Exit`, dialogs); `System.IO` is a read-only whitelist inside the project. Reflection **reads** are allowed. Deny-list = defense-in-depth, **not an isolation boundary — never run untrusted scripts**. Full boundary and category lists: [references/script_ref/safety.md](references/script_ref/safety.md).
-
 ## Error Handling
 
 | Exit Code | Meaning |
 |-----------|---------|
 | 0 | Success |
 | 1 | Error (connection failed, command execution failed, invalid arguments) |
-
-## Runtime Players
-
-NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer` component, build, `scan`/`pair` (TCP via UDP beacon on LAN; beacon name is the readable `unity_use_runtime_<product>`). Command set differs from Editor (no refresh/play/tests; game-view screenshots only; ring-buffer logs) — full table and the Player.log path: [references/RuntimePlayer.md](references/RuntimePlayer.md).
