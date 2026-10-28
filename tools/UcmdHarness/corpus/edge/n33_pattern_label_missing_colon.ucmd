@@ -1,0 +1,2 @@
+// 模式标签缺冒号：必须解析错误（模式标签与常量 case 同样以 ':' 收尾）
+switch (1) { case int i print(i); break; }

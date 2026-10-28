@@ -264,7 +264,7 @@ Return value from the live run: `fib(10)=55 avg=75.3 top=boss:99 size=many safeD
 - **Access/static modifiers are parsed and dropped** (`public void Foo() {...}`, `private static int x = 5;`) — works, but omit them; top-level functions are global anyway. `async`/`virtual`/`override`/`abstract`/`partial` are NOT absorbed (parse error)
 - **Object / collection initializers**: `new int[]{1,2}`, `new List<int> { 1, 2 }`, `new Dictionary<string, int> { { "k", 1 } }` (add form; indexer form `["k"] = 1` is a parse error)
 - **Array-type declarations**: `int[] a = new int[]{1,2};` and bare shorthand `int[] a = {1,2};`
-- **`is` type checks** (returns bool; `null is T` is false) — pattern binding (`is T x`) NOT supported
+- **`is` type checks** (returns bool; `null is T` is false) **with declaration pattern** (`o is T x` — always binds: the value on match, typed null otherwise, so the negated early-return idiom works; bound variable is type-checked like `var`) and **switch type patterns** (`case T x when <bool>:`, `case null:`)
 - **Bitwise `& | ^ ~` and shifts `<< >>`** (C# precedence and semantics; enum ops via underlying type, shifts use the low 5/6 bits of the right operand)
 - **`typeof(T)`** returns `System.Type`; reflection reads (`GetField(s)`/`GetValue`) work on readable members
 - Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while` / **`do`-`while`** (body-first), early `return`
@@ -278,7 +278,6 @@ Return value from the live run: `fib(10)=55 avg=75.3 top=boss:99 size=many safeD
 
 Not supported (parse or resolution error):
 
-- Pattern binding `obj is T x` — use `as` + null check
 - Null-conditional indexing `x?[0]` — use `if (x != null) { ... x[0] ... }`
 - Named arguments (`Foo(arg: 1)`) — pass arguments positionally
 

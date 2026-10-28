@@ -237,6 +237,13 @@ namespace UnityUse.ScriptExecutor
                 foreach (var label in section.Labels)
                 {
                     label.CaseValue?.Accept(this);
+                    // 类型模式标签（2026-10）：类型名与 cast 目标同判；when 守卫是
+                    // 新表达式面必须递归检查
+                    if (label.PatternTypeName != null)
+                    {
+                        CheckPatternTypeName(label.PatternTypeName, label.Line, label.Column);
+                        label.WhenCondition?.Accept(this);
+                    }
                 }
                 section.Block.Accept(this);
             }
@@ -373,6 +380,10 @@ namespace UnityUse.ScriptExecutor
         public object? VisitIs(IsExpression expr)
         {
             CheckExpression(expr.Expression);
+            // 声明模式（2026-10）的类型名与 cast 目标同判：x is Process p 静态拒绝
+            //（无绑定的 x is T 保持既有行为——只读类型测试，无使用面）
+            if (expr.BindingName != null)
+                CheckPatternTypeName(expr.TypeName, expr.Line, expr.Column);
             return null;
         }
 
@@ -510,6 +521,19 @@ namespace UnityUse.ScriptExecutor
                 foreach (var e in newObj.Initializer) CheckExpression(e);
             if (newObj.ObjectProperties != null)
                 foreach (var (name, value) in newObj.ObjectProperties) CheckExpression(value);
+        }
+
+        /// <summary>
+        /// 模式类型名检查（2026-10 is T x / case T x 批次）：与 cast 目标同一封禁集，
+        /// 专用文案（"Cannot cast to type" 对模式形态有误导性）
+        /// </summary>
+        private void CheckPatternTypeName(string typeName, int line, int column)
+        {
+            if (ForbiddenTypes.Contains(typeName) || ForbiddenTypeShortNames.Contains(typeName))
+            {
+                throw new ScriptSafetyException(line, column,
+                    $"Type '{typeName}' is not allowed in a pattern ('is {typeName} x' / 'case {typeName} x')");
+            }
         }
 
         private void CheckCastTarget(CastExpression castExpr)

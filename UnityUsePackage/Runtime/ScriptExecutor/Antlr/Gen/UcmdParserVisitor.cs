@@ -386,6 +386,18 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitSwitchLabel([NotNull] UcmdParser.SwitchLabelContext context);
 	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.switchTypePattern"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSwitchTypePattern([NotNull] UcmdParser.SwitchTypePatternContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.whenClause"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitWhenClause([NotNull] UcmdParser.WhenClauseContext context);
+	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.block"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

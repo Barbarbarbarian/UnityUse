@@ -328,6 +328,34 @@ namespace UnityUse.ScriptExecutor
             {
                 foreach (var label in section.Labels)
                 {
+                    // 类型模式标签（2026-10）：case Light l: / case int i when i > 0:
+                    // ——解析 T + 类型测试；命中先绑变量（switch 语句所在作用域）再求值
+                    // when 守卫（守卫内可用绑定变量，C# 语义）；守卫为假继续扫后续标签
+                    if (label.PatternTypeName != null)
+                    {
+                        var patternType = ReflectionHelper.ResolveType(label.PatternTypeName, _context.Usings);
+                        if (patternType == null)
+                        {
+                            throw new ScriptRuntimeException(label.Line, label.Column,
+                                UnityMethodInvoker.BuildTypeNotFoundErrorMessage("case", label.PatternTypeName));
+                        }
+                        if (value == null || !patternType.IsInstanceOfType(value)) continue;
+                        if (label.PatternBindingName != null)
+                            _context.BindPatternVariable(label.PatternBindingName, value, patternType);
+                        if (label.WhenCondition != null)
+                        {
+                            var guard = EvaluateExpression(label.WhenCondition);
+                            if (!(guard is bool guardBool))
+                            {
+                                throw new ScriptRuntimeException(label.WhenCondition.Line, label.WhenCondition.Column,
+                                    $"case pattern 'when' guard must be bool, got {(guard?.GetType().Name ?? "null")}");
+                            }
+                            if (!guardBool) continue;
+                        }
+                        matched = section;
+                        break;
+                    }
+
                     if (label.CaseValue == null)
                     {
                         defaultSection ??= section;

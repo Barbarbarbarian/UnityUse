@@ -628,6 +628,26 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitSwitchLabel([NotNull] UcmdParser.SwitchLabelContext context);
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.switchTypePattern"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterSwitchTypePattern([NotNull] UcmdParser.SwitchTypePatternContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.switchTypePattern"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitSwitchTypePattern([NotNull] UcmdParser.SwitchTypePatternContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.whenClause"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterWhenClause([NotNull] UcmdParser.WhenClauseContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.whenClause"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitWhenClause([NotNull] UcmdParser.WhenClauseContext context);
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.block"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

@@ -12,6 +12,31 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **declaration patterns: `o is T x` and `case T x when <guard>`** —
+  the two C# pattern idioms agents reach for most. `o is T x` ALWAYS
+  binds: the value on match, typed null otherwise — the interpreter has
+  no definite-assignment analysis, so always-binding makes the negated
+  early-return idiom (`if (!(o is T x)) return; x...`) work directly,
+  and mistaken use in the mismatch branch yields a clean typed-null NRE
+  instead of a compile error (divergence from C# documented in
+  csharp_diff). Bound variables carry type T and follow the var-binding
+  assignment checks. Switch type patterns test in section order, bind
+  on match, then evaluate the `when` guard with the binding in scope
+  (guard false falls through to later labels); `case null:` rides the
+  existing non-constant case mechanism. Bindings go through a new
+  declare-or-assign BindPatternVariable (loop re-evaluation safe, no
+  "already declared" errors). `when` is a contextual keyword (text-
+  predicate, `case Light when:` declares a variable named when — same
+  no-keyword-table policy as await/async/yield). Pattern type names are
+  checked against the cast-target forbidden set with a dedicated
+  message; plain `o is T` (no binding) keeps its exact previous
+  behavior. Grammar additions are pure relaxation — corpus dump showed
+  only the mechanical `= null` lines of the two new optional AST fields;
+  e71/e72/n33 added to baseline (261 cases). Verified: headless 1354/0
+  (12 new tests incl. both forbidden-type static rejects via direct
+  SafetyChecker invocation — TestHelper bypasses the static layer);
+  live probes — match/early-return/switch+when/case-null/forbidden/
+  when-as-identifier all green
 - **access/static modifiers on declarations are parsed and dropped
   (supported but not encouraged)** — `public void Foo() {...}`,
   `private static int Calc(int n) {...}`, `public int x = 5;`,

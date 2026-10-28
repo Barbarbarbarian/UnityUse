@@ -1,0 +1,9 @@
+// switch 类型模式 + when 守卫（2026-10）；case null: 沿用既有非常量 case 机制
+var val = "hello";
+switch (val) {
+    case int n: print("int " + n); break;
+    case string s when s.Length > 3: print("long-str " + s); break;
+    case string s: print("str " + s); break;
+    case null: print("null"); break;
+    default: print("other"); break;
+}

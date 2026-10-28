@@ -216,9 +216,14 @@ namespace UnityUse.ScriptExecutor.Ast
         public BlockStatement Block { get; set; } = null!;
     }
 
-    /// <summary>case/default 标签：CaseValue 为 null 表示 default。</summary>
+    /// <summary>case/default 标签：CaseValue 为 null 表示 default；PatternTypeName 非 null
+    /// 表示类型模式标签（2026-10：case Light l: / case int i when i > 0:——PatternBindingName
+    /// 绑定到 switch 语句所在作用域，WhenCondition 命中后守卫）。</summary>
     public class SwitchCaseLabel : AstNode
     {
         public Expression? CaseValue { get; set; }
+        public string? PatternTypeName { get; set; }
+        public string? PatternBindingName { get; set; }
+        public Expression? WhenCondition { get; set; }
     }
 }

@@ -167,8 +167,8 @@ namespace UnityUse.ScriptExecutor
         private object EvaluateIsExpression(IsExpression isExpr)
         {
             var value = EvaluateExpression(isExpr.Expression);
-            if (value == null) return false; // null is T → false（C# 语义）
-
+            // 类型解析前置（2026-10 声明模式批次）：绑定需要 T；顺带修复旧边缘——
+            // null is 未知类型 此前静默 false，现在与 C# 一致报类型不存在
             var targetType = ReflectionHelper.ResolveType(isExpr.TypeName, _context.Usings);
             if (targetType == null)
             {
@@ -176,6 +176,18 @@ namespace UnityUse.ScriptExecutor
                     UnityMethodInvoker.BuildTypeNotFoundErrorMessage("is", isExpr.TypeName));
             }
 
+            // 声明模式（2026-10）：总是绑定——命中绑值、未命中绑 null（类型 T）。
+            // 解释器没有 C# 的确定赋值分析，"总是绑定"让取反早返回惯用法
+            //（if (!(o is T x)) return; x...）直接工作；未命中分支误用得到
+            // 类型化 null 的干净 NRE 而非声明错
+            if (isExpr.BindingName != null)
+            {
+                var matched = value != null && targetType.IsInstanceOfType(value);
+                _context.BindPatternVariable(isExpr.BindingName, matched ? value : null, targetType);
+                return matched;
+            }
+
+            if (value == null) return false; // null is T → false（C# 语义）
             return targetType.IsInstanceOfType(value);
         }
 

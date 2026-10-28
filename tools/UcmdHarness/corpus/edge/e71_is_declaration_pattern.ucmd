@@ -1,0 +1,4 @@
+// is 声明模式（2026-10）：总是绑定，未命中绑 null——取反早返回惯用法可用
+var obj = new UnityEngine.GameObject("probe");
+if (obj is UnityEngine.GameObject found) { print(found.name); }
+if (!(obj is UnityEngine.Light miss)) { print("miss=" + (miss == null)); }

@@ -743,6 +743,30 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitSwitchLabel([NotNull] UcmdParser.SwitchLabelContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.switchTypePattern"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterSwitchTypePattern([NotNull] UcmdParser.SwitchTypePatternContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.switchTypePattern"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitSwitchTypePattern([NotNull] UcmdParser.SwitchTypePatternContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.whenClause"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterWhenClause([NotNull] UcmdParser.WhenClauseContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.whenClause"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitWhenClause([NotNull] UcmdParser.WhenClauseContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.block"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>

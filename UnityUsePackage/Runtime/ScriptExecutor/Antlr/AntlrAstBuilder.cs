@@ -486,12 +486,24 @@ namespace UnityUse.ScriptExecutor.Antlr
                 SetPos(section, Start(sectionCtx));
                 foreach (var labelCtx in sectionCtx.switchLabel())
                 {
-                    var label = new SwitchCaseLabel
+                    var label = new SwitchCaseLabel();
+                    if (labelCtx.DEFAULT() != null)
                     {
-                        CaseValue = labelCtx.expression() != null
-                            ? (Expression)Visit(labelCtx.expression())!
-                            : null  // default:
-                    };
+                        label.CaseValue = null;  // default:
+                    }
+                    else if (labelCtx.switchTypePattern() != null)
+                    {
+                        // 类型模式标签（2026-10）：case Light l: / case int i when i > 0:
+                        var pat = labelCtx.switchTypePattern();
+                        label.PatternTypeName = BuildIsTypeName(pat.isTypeName());
+                        label.PatternBindingName = pat.IDENTIFIER().GetText();
+                        if (pat.whenClause() != null)
+                            label.WhenCondition = (Expression)Visit(pat.whenClause().expression())!;
+                    }
+                    else
+                    {
+                        label.CaseValue = (Expression)Visit(labelCtx.expression())!;
+                    }
                     SetPos(label, Start(labelCtx));
                     section.Labels.Add(label);
                 }
@@ -1449,12 +1461,16 @@ namespace UnityUse.ScriptExecutor.Antlr
         {
             var expr = (Expression)Visit(context.asExpression())!;
             var typeNames = context.isTypeName();
+            var declarators = context.IDENTIFIER();
             for (int i = 0; i < typeNames.Length; i++)
             {
                 var isExpr = new IsExpression
                 {
                     Expression = expr,
-                    TypeName = BuildIsTypeName(typeNames[i])
+                    TypeName = BuildIsTypeName(typeNames[i]),
+                    // 声明模式（2026-10）：x is T y 的悬垂声明符——与本规则直属的
+                    // IDENTIFIER token 一一对应（isTypeName 的标识符是嵌套上下文的子节点）
+                    BindingName = i < declarators.Length ? declarators[i].GetText() : null
                 };
                 SetPos(isExpr, Stop(typeNames[i]));
                 expr = isExpr;

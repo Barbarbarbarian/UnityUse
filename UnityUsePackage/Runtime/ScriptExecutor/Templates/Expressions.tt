@@ -64,7 +64,7 @@
         new[]{"Expression Target","Expression Value"}, new string[0], new int[0]));
     // 19
     nodes.Add(("IsExpression",
-        new[]{"Expression Expression","string TypeName"}, new string[0], new int[0]));
+        new[]{"Expression Expression","string TypeName","string? BindingName"}, new string[0], new int[0]));
     // 20
     nodes.Add(("DefaultExpression",
         new[]{"string TypeName"}, new string[0], new int[0]));

@@ -73,6 +73,14 @@ options { tokenVocab = UcmdLexer ; }
         return t != null && t.Type == IDENTIFIER && AccessModifierTexts.Contains(t.Text);
     }
 
+    /// when 子句判定（2026-10 类型模式批次）：当前 token 文本为 "when" 且后随不是 ':'
+    /// ——`case Light when:` 的 when 是声明符（变量名），不是子句关键字
+    private bool IsWhenTokenAt(int k)
+    {
+        var t = TokenStream.LT(k);
+        return t != null && t.Type == IDENTIFIER && t.Text == "when" && TokenStream.LA(k + 1) != COLON;
+    }
+
     /// 声明路由谓词的公共前导：跳过前导修饰词链，返回基于 1 的起始偏移
     /// （无修饰词时 off=0；LA 调用统一写作 TokenStream.LA(k + off)）
     private int DeclarationModifierOffset()
@@ -340,7 +348,14 @@ doStatement : DO controlFlowBody WHILE LPAREN expression RPAREN SEMI ;
 // 表达式（C# 8）不在范围。
 switchStatement : SWITCH LPAREN expression RPAREN LBRACE switchSection* RBRACE ;
 switchSection : switchLabel+ statement+ ;
-switchLabel : CASE expression COLON | DEFAULT COLON ;
+switchLabel : CASE switchTypePattern COLON | CASE expression COLON | DEFAULT COLON ;
+
+// 类型模式标签（2026-10）：case Light l: / case int i when i > 0:
+// ——模式备选在前：必有"类型+声明符"并置，与常量/表达式 case（表达式形态）不相交。
+// when 是 C# 上下文关键字：文本谓词判定（LT(1)=="when" 且其后不是 ':'——
+// `case Light when:` 里 when 是变量名，不是子句）
+switchTypePattern : isTypeName IDENTIFIER whenClause? ;
+whenClause : { IsWhenTokenAt(1) }? IDENTIFIER expression ;
 
 block : LBRACE statement* RBRACE ;
 
@@ -421,9 +436,10 @@ bitwiseXorExpression : bitwiseAndExpression (CARET bitwiseAndExpression)* ;
 
 bitwiseAndExpression : isExpression (AMP isExpression)* ;
 
-// 'is' type check (2026-08, degraded C#): 'expr is T' returns bool.
-// Pattern-matching forms with variable binding ('expr is T x') are NOT supported.
-isExpression : asExpression (IS isTypeName)* ;
+// 'is' type check + declaration pattern (2026-08 起 'expr is T' 返回 bool；
+// 2026-10 批次加 'expr is T x' 声明模式——总是绑定，未命中绑 null，早返回惯用法可用)。
+// 悬垂标识符判别结构性干净：表达式语法不存在裸并置标识符
+isExpression : asExpression (IS isTypeName IDENTIFIER?)* ;
 
 isTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? (LBRACKET RBRACKET)? ;
 

@@ -290,6 +290,25 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 模式变量绑定（2026-10 is T x / case T x 批次）：declare-or-assign——当前作用域
+        /// 已有同名槽位则原地写值并重绑类型（循环内重复求值安全），否则在当前作用域声明。
+        /// 只看当前作用域：外层同名变量被本作用域的绑定遮蔽（C# 模式变量作用域的近似）。
+        /// </summary>
+        public void BindPatternVariable(string name, object? value, Type type)
+        {
+            if (CurrentScope.Variables.ContainsKey(name))
+            {
+                CurrentScope.Variables[name] = value;
+                CurrentScope.VariableTypes[name] = type;
+                CurrentScope.VariableBindingKinds[name] = VariableBindingKind.Initializer;
+            }
+            else
+            {
+                DeclareVariable(name, value, type, VariableBindingKind.Initializer);
+            }
+        }
+
+        /// <summary>
         /// 设置变量值（从当前作用域向上查找）
         /// </summary>
         public bool SetVariable(string name, object value)

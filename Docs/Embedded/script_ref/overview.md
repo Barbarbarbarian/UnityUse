@@ -27,8 +27,8 @@ UnityEngine.Object.Destroy(cube);
 - **语句严格以 `;` 结尾**（含 `using`/`break`/`continue`/`return`/`throw`）；块语句由 `{}` 界定；缺分号报 `Expected ';'`
 - **声明**：`var` 为默认推荐（类型按初始化值绑定，语义同 C# 的 var）；基元（`int i;`）、using 解析的短名（`Button b;`）、**纯点分**（`TMPro.TMP_Text t;`，无初始化绑 null）、泛型（`List<int> l;`、`System.Collections.Generic.List<int> l;`）与数组形态均可显式；点分名在参数/表达式位置同样可用（`GetComponent(TMPro.TMP_Text)`）
 - **默认导入**：`UnityEngine`、`System`、`System.Collections.Generic`（裸 `List<T>`/`Dictionary<K,V>` 直达）；编辑器下另有 `UnityEditor`。**`System.Linq` 需显式 `using`**；扩展方法按精确命名空间匹配（using 不递归）。裸 `File`/`Directory`/`Path` 是歧义短名，IO 用全限定 `System.IO.File`（只读白名单，见 safety）
-- **已支持**：字符串插值 `$"..."`、`?.`/`??`、三元、`as`/`is` 判型、位运算与移位 `<< >>`、`typeof(T)`、对象/集合初始化器、数组声明与 `int[] a = {1,2}` 简写、`do`-`while`、`switch`（非末节须显式 `break`/`return`/`throw`/`continue` 收尾，末节隐式退出；case 可非常量）、表达式体 lambda（`x => x + 1`，LINQ 谓词可用）、try/catch/finally/throw 真语义、顶层函数（递归深度 50）
-- **不支持**：语句体 lambda（`x => { ... }`）、模式绑定（`is T x`）、`x?[0]`、命名参数、协程/线程、类定义（`public` 等五修饰词在声明位被丢弃吸收，见顶层函数条）
+- **已支持**：字符串插值 `$"..."`、`?.`/`??`、三元、`as`/`is` 判型与声明模式（`o is T x`，未命中绑 null）、switch 类型模式（`case T x when 条件`）、位运算与移位 `<< >>`、`typeof(T)`、对象/集合初始化器、数组声明与 `int[] a = {1,2}` 简写、`do`-`while`、`switch`（非末节须显式 `break`/`return`/`throw`/`continue` 收尾，末节隐式退出；case 可非常量）、表达式体 lambda（`x => x + 1`，LINQ 谓词可用）、try/catch/finally/throw 真语义、顶层函数（递归深度 50）
+- **不支持**：语句体 lambda（`x => { ... }`）、`x?[0]`、命名参数、协程/线程、类定义（`public` 等五修饰词在声明位被丢弃吸收，见顶层函数条）
 - **反射**：读放行（`typeof`/`GetType()`/`GetField(s)`/`GetValue`）；写与任意 `Invoke` 拦截 → 字段写走 `PropUtils.SetProperty`（序列化字段，Undo）或 `DebugUtils.SetFieldValue`（纯 C# 对象）
 - **顶层函数**：`int Fib(int n) { ... }` 或 `function Fib(n) { ... }`；递归限深 50；函数体内定义的函数在外层执行后注册为全局。修饰词（`public`/`private`/`protected`/`internal`/`static`，可叠加）在函数与类型化声明位**解析时丢弃**——能跑，直接省略更干净；`async`/`virtual` 等语义词不吸收（解析错误）
 
