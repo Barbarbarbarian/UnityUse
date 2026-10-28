@@ -351,7 +351,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 ## Documentation
 
-> **日期纪律**：读者向文档（README、`Docs/**`、SKILL、各子目录 README、嵌入文档）不记录日期类内容——feature 新增/改动/验证日期一律不写，"是否过期"由内容与代码的一致性保证，不靠日期标注。日期只活在两个寄存器：`DesignDecisions.md`（决策日志，日期是其结构）与 `CHANGELOG.md`。例外：AGENTS.md 内的验证记录日期（如 "verified 2026-10-22"）是验证 provenance，保留。
+> **日期纪律**：读者向文档（README、`Docs/**`、SKILL、各子目录 README、嵌入文档）不记录日期类内容——feature 新增/改动/验证日期一律不写，"是否过期"由内容与代码的一致性保证，不靠日期标注。日期只活在两个寄存器：`DesignDecisions.md`（决策日志，日期是其结构）与 `CHANGELOG.md`。两类例外：①AGENTS.md 内的验证记录日期（如 "verified 2026-10-22"）是验证 provenance；②README 的项目史实日期（如"自 2026 年三月立项"）是可信度 provenance——对外声明项目成熟度、永不随演进过期的静态事实，保留。
 
 - [Changelog](CHANGELOG.md) - Notable changes per version line (Keep a Changelog format; see the Changelog section above for the update rule)
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design

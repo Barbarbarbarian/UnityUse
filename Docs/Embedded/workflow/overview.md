@@ -1,5 +1,7 @@
 # UnityUse 工作流程指南
 
+> **按需选读**：本页 = 流程定向与工作流（从这里开始）；`script_ref(section)` = UCMD 语言全集与章节索引；`usl_ref(section)` = USL 时序脚本；`script_ref(section: "csharp_diff")` = 与 C# 的行为差异；`script_ref(section: "safety")` = 安全边界与拦截类目。
+
 ## 快速开始
 
 ### 1. 扫描可用连接（可选）
@@ -44,16 +46,27 @@ list_addons(query: "create")        // 按 name/description/category 模糊过�
 找到合适的 Addon 后直接用 `execute_script(script_path: ...)` 复用；只有确实没有匹配的 Addon 时，才考虑写临时脚本（见下方「临时脚本工作流」）。
 
 ### 6. 执行脚本操作
-使用 `execute_script` 执行 UCMD 脚本来操作场景：
+**文件 vs 内联——按复用性选**：
+- **可复用/多行逻辑** → 写 `.ucmd` 文件（或直接用 Addon），`execute_script(script_path: ...)` 执行
+- **1-3 行一次性探针/验证** → `execute_code(code: ...)` 内联——免文件往返、不留 `Temp/` 垃圾、无 delete_on_success 误删陷阱
+
 ```
 execute_script(script_path: "create_cube.ucmd")
+execute_code(code: 'log(GameObject.Find("Main Camera").name);')
 ```
 
-### 7. 检查执行结果
-```
-get_logs()  // 查看最近日志
-get_logs(level: "error")  // 只看错误
-```
+> **注意**：`execute_script(script_path: ..., delete_on_success: true)` 成功后会**删除脚本文件**——临时脚本用，确要复跑的脚本别开。失败时内联代码自动转储到 `Temp/last_error_code.ucmd`，修正后 `execute_script` 重跑即可。
+
+### 7. 验证效果真的落地了
+**"命令成功" ≠ "效果发生"**——按动作类型选验证方式：
+
+| 验证什么 | 怎么验 |
+|---|---|
+| 一般结果 | `get_logs()` / `get_logs(level: "error")` |
+| 改 .cs 后的编译 | `refresh_assets` 返回 timestamp → `get_logs(since: "<ts>", level: "error")` |
+| 异步命令结果（refresh/测试） | `get_logs(since: "<ts>", filter: "run_tests finished")` 轮询 marker（见步骤 8） |
+| 视觉状态 | `capture_screenshot(view: "game")`——但事实判断优先 `get_object` 读回，截图用于目视确认 |
+| 场景副作用 | `list_hierarchy` / `get_object` 对照预期——**失败前的变更不回滚**，报错响应里的 `unity_console_errors` 是 Unity 静默拒绝的线索 |
 
 ### 8. 运行测试
 修改代码后，用 `scan_test` 发现相关测试，再用 `run_tests` 验证：

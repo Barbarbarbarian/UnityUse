@@ -95,7 +95,7 @@ NovaUnityUse 让你的 AI Agent 真正动手操控 Unity——用两套为此专
 
 各接入方式均为**无状态连接**：每次调用自动建立连接、执行完毕断开，Unity 编译代码不影响下次调用。
 
-**Agent Skill（推荐）**——无需配置常驻进程：把 `unity_use_cli_skill/` 目录配置到 AI Agent 的 skills 目录，Agent 自动识别并使用其中的 UnityUse CLI 控制 Unity。
+**Agent Skill/CLI（推荐）**——无需配置常驻进程：把 `unity_use_cli_skill/` 目录配置到 AI Agent 的 skills 目录，Agent 自动识别并使用其中的 UnityUse CLI 控制 Unity。
 
 **MCP**——在 Agent 的 MCP 配置中注册 `UnityMcpServer`。以 Claude Code 的 `.mcp.json` 为例：
 
@@ -109,11 +109,9 @@ NovaUnityUse 让你的 AI Agent 真正动手操控 Unity——用两套为此专
 }
 ```
 
-MCP 版自带 `workflow` / `script_ref` / `usl_ref` 三个自助文档工具，Agent 无需额外 Skill 即可自学用法。
-
-**CLI**——适合脚本/CI 驱动：`unity_use_cli_skill/bin/UnityUse.exe`。命令与 MCP 工具同名同参，见[核心工具](#核心工具)。
-
 **DeepSeek 插件（DSH）**——DeepSeek Harness 用户的原生接入：把发布包中的 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 DeepSeek Harness，同一套核心工具以宿主原生工具面暴露（无需 schema 发现），与 Harness 同进程、结构化错误与提示原生透传。
+
+三个接口版本自带 `workflow` / `script_ref` / `usl_ref` 三个自助文档工具。
 
 > **验收**：Unity 菜单 **Tools > NovaUnityUse > Control Panel** 确认服务显示运行中，然后给 AI 一句指令："看看打开的 Unity 场景里有哪些物体"。
 
@@ -132,6 +130,7 @@ MCP 版自带 `workflow` / `script_ref` / `usl_ref` 三个自助文档工具，A
 - **使用自定义插件**："使用 @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd，按照 @"C:\Path\To\UnityProject\Docs\Spec.md" 里的说明，配置当前场景。"
 - **问题排查**：（先复制场景物体路径）"Path/To/Panel(InstanceID: 012345) 没有在点击按钮 Path/To/Button(InstanceID: 6543210) 点击后显示出来，为什么？编辑器已处于 Play Mode 并暂停，你来看一下"
 - **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello NovaUnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
+- **UI 时序操作**："进 Play 后，把背包里 SlotA 的道具拖到 SlotB，等结算面板出现立刻点确认按钮"——帧级时序操作写进 `.usl` 交给 Unity 按帧执行（见"脚本系统"的 USL 节）
 
 ![创建简单场景案例的实际产出：分别用基本几何体与 ProBuilder 搭建的两座城堡](Docs/Img/Castles.png)
 
@@ -198,6 +197,26 @@ for (var i = 0; i < 10; i++) {
 
 临时脚本工作流：AI 创建临时脚本文件（如 `Temp/xxx.ucmd`）→ 调用 `execute_script(script_path: "Temp/xxx.ucmd", delete_on_success: true)` → 执行成功后自动清理。
 
+### USL：帧级时序自动化
+
+AI Agent 的"观察-决策"往返以秒计，而游戏的反应窗口以帧计——"面板一出现立刻点确认""长按 30 帧再松开"这类时序操作，靠 agent 逐条轮询永远赶不上。USL（Unity Sequence Language）把整段时序一次性下发，由 Unity 进程内按帧调度执行：
+
+```usl
+// 登录流程：聚焦输入 → 逐字符输入 → 提交 → 等主界面出现
+type @Canvas/Login/UserField "agent@test.dev"
+type @Canvas/Login/PassField "s3cret"
+click @Canvas/Login/SubmitBtn
+wait-until-active Canvas/MainHUD timeout 5s
+```
+
+- **行式时序语言**：一行一个动作（click / drag / hold / type / key / scroll / wait…），目标优先用物体路径（`@Canvas/HUD/StartBtn`），坐标系钉死屏幕像素、左下原点；默认时序贴近物理真实——行间隐式隔帧、click 按下/抬起分帧，不喂单帧 down+up 这类真实玩家不会产生的变异输入
+- **wait 家族查询游戏状态**：`wait-until-active` / `wait-until-log` / `wait-until-true "<UCMD bool 表达式>"`——时序脚本可经 UCMD 表达式查询任意游戏状态（单向桥：USL 查状态，UCMD 永不驱动输入）
+- **失败语义明确**：中间步骤失败默认早停；`?` 行级容忍（尽力而为）、`!` 严格必须命中；`pause_on_finish` 跑完冻结编辑器（仅 Editor）——"世界只在脚本驱动期间前进"，agent 在暂停的确定性世界里断言、计算，再提交下一段
+- **双后端自动选择**：dispatch（uGUI 事件分发，编辑态/播放态可用）与 injected（Input System 虚拟设备，真实输入管线可见——游戏自己的轮询代码也能看到；实验特性）；运行中 `usl_status` 实时可查、`usl_abort` 随时可中止
+- **人机闭环**：编辑器内置 Input Recorder 可把真人操作录成 `.usl` 脚本（[录制器指南](Docs/USLRecorder.md)）——"人演示一次 → agent 验证并重复 N 次"；可运行示例见 `UnityUsePackage/Samples~/USL/`
+
+运行：`run_usl`（CLI：`usl`）提交，`--wait` 等待终态；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。
+
 ### Addon：可复用的参数化脚本
 
 Addon 是带 `@name`/`@param` 元数据的 `.ucmd` 脚本——同一份脚本，既可在 Unity 内手动执行，也可被 AI 通过 `execute_script(args: ...)` 直接调用：
@@ -215,7 +234,7 @@ return newGo;
 
 内置 Addon 覆盖 UI 控件生成（toggle/slider/scroll_view/dropdown/input_field/button）、场景对象操作、资产查询、输入演练场等场景；`list_addons` 可列出并按名称/描述过滤。自己写 `.ucmd` 文件、加上 `@name`/`@param` 元数据即可被自动发现。
 
-### 不接 AI 也能用
+## 不接 AI 也能用
 
 以下入口在 Unity 编辑器内直接可用，无需任何 AI 接入：
 
@@ -230,13 +249,13 @@ return newGo;
 
 典型场景：快速原型验证逻辑、设计师编写简单交互行为、运行时热修复。
 
-### 实验性特性
+## 实验性特性
 
 以下特性**可用，但属实验性**：
 
 - **Runtime Player 支持**（双平台的 Player 侧）：功能可用且经手动验证，但横向评测集中在 Editor，网络/信标/沙箱差异等面投入薄
-- **脚本单步调试**（SteppableExecutor + Script Debugger）：try-catch 原子执行等限制长期存在；DSH 插件是其唯一一等工具面
-- **UcmdBehaviour 组件**（UcmdFile/UcmdInline）：面向设计师手写脚本的旁支，与 agent 主线正交
+- **脚本单步调试**（SteppableExecutor + Script Debugger）：try-catch 原子执行等限制长期存在。
+- **UcmdBehaviour 组件**（UcmdFile/UcmdInline）：在运行时用 MonoBehaviour 生命周期方法执行 UCMD 脚本的旁支，与 agent 主线正交
 - **IDE 插件**（VSCode 调试适配器 + JetBrains 语法包）：单步调试的下游，受众为手写 `.ucmd` 的场景
 - **触发规则引擎**（Editor 侧 `TriggerRuleManager`）：UCMD builtin 入口已移除（编排职能不属于脚本语言）；引擎保留为未来 USL 时间线编排的底座，未定型前无对外入口
 - **USL injected 后端**（`--backend=injected`）：需要 Input System 包与输入模块跟踪状态，环境敏感——dispatch 后端与 USL 语言本体是稳定面
@@ -276,7 +295,7 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 ## 常见问题
 
 > Q: **它好用吗？**
-> A: 好不好用是个很主观的判断。对于每个人，评价标准可能不一样，但作为作者，可以诚实说自己是 NovaUnityUse 的重度用户，已经完全无法想象没有它的场景。哪怕自己是作者，也常常在使用过程中惊叹于它的能力。作者自己最喜欢的是它可真正实现在向 agent 提出需求后，agent 可靠 NovaUnityUse 全程自主把活干完——搭场景、写脚本、挂 Component、设置 Component 属性、进入 Play 模式测试、根据运行产生的 log 和主动截图验证来更正错误，无需人工干预，即使期间跨越了多次域重载。
+> A: 好不好用是个很主观的判断，不同的人有不同的评价标准。本项目自 2026 年三月立项以来，经过了数月的持续开发。在此期间，作为 NovaUnityUse 作者重度使用它来协助日常 Unity 开发工作，并发现、修复 bug、持续改进本项目。现在本项目已经处于一个比较成熟的状态，作者本人已经完全无法想象没有它来协助开发的场景。作者自己最喜欢的是它可真正实现在向 agent 提出需求后，agent 可靠 NovaUnityUse 全程自主把活干完——搭场景、写脚本、挂 Component、设置 Component 属性、进入 Play 模式测试、根据运行产生的 log 和主动截图验证来更正错误，无需人工干预，即使期间跨越了多次域重载。
 
 > Q: **我们仍使用 Unity 2022 LTS，可以用吗？**
 > A: 可以！作者自己的很多项目就是基于 Unity 2022、2021 的，NovaUnityUse 已经深度集成进作者自己维护老项目的工作流里。
@@ -288,9 +307,9 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 > A: Unity 官方的 MCP/CLI/Skill 能力各有不同：MCP 为接入 Unity 的接口，CLI 侧重驱动项目创建、CI 等业务，Skill 侧重提供 Unity 领域知识。且至少需要 Unity 6 以上版本。 NovaUnityUse 的 MCP/CLI 能力高度相近，Skill 为对 CLI 的封装。NovaUnityUse 需要的最低版本为 Unity 2021。Unity 官方的方案包含资产创作功能，NovaUnityUse 不提供。
 
 > Q: **Skill, CLI, MCP, DSH 插件这几种接口我该用哪个？**
-> A: 不同接口的后端完全一致，能力高度趋同，有如下不同点值得注意：
+> A: 不同接口的后端完全一致，能力高度趋同，且均自带帮助文档。有如下不同点值得注意：
 > - MCP：接口格式强制约束了使用结构化数据，通常工具调用成功率更高、更少出现命令字符转义相关错误，但每个 Agent 会话需要运行、常驻一个 NovaUnityUse MCP 程序实例。
-> - CLI/Skill：CLI 为命令行程序，不需常驻内存。Skill 为“CLI 程序 + 说明书文档”形式的包装，在 Harness 产品里配置更简单。CLI 自带了帮助文档，无需被 Skill 包装也可以使用。但更可能出现字符转义解析问题。CLI 也可以脱离 Harness 产品，在无法使用 Harness 的平台人工操作用于调试，如作者自己曾使用它来在离网、未安装任何 Harness 产品的 Linux 虚拟机里调试 Unity 打包的程序。
+> - CLI/Skill：CLI 为命令行程序，可由人类用户使用，同时对 Agent 操作流程做了深度优化。它不需常驻内存。Skill 为“CLI 程序 + 说明书文档”形式的包装，在 Harness 产品里配置更简单。CLI 自带了帮助文档，无需被 Skill 包装也可以使用。但更可能出现字符转义解析问题。CLI 也可以脱离 Harness 产品，在无法使用 Harness 的平台人工操作用于调试，如作者自己曾使用它来在离网、未安装任何 Harness 产品的 Linux 虚拟机里调试 Unity 打包的程序。
 > - DSH 插件：与 DeepSeek Harness 在一个进程里，结构化错误与提示原生透传，但仅 DeepSeek Harness 一个 Harness 产品能够使用。
 >
 > 作者自己常用的是 CLI 版本，但主要是因为调试、改进、更新更加便利。作者自己不对任何的接口形式做特别推荐。
