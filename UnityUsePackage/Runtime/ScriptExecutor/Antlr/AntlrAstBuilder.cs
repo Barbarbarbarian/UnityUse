@@ -791,6 +791,35 @@ namespace UnityUse.ScriptExecutor.Antlr
             return lambda;
         }
 
+        // 语句体 lambda（2026-10 T2）：Body 为 null、BodyBlock 携带语句块；体内 return
+        // 在 InvokeBody 经 ReturnException 取值（CallUserFunction 同骨架）
+        public override object? VisitSimpleBlockLambda(UcmdParser.SimpleBlockLambdaContext context)
+        {
+            var lambda = new LambdaExpression
+            {
+                BodyBlock = (BlockStatement)VisitBlock(context.block())!
+            };
+            lambda.Parameters.Add(context.IDENTIFIER().GetText());
+            SetPos(lambda, Start(context));
+            return lambda;
+        }
+
+        public override object? VisitParenBlockLambda(UcmdParser.ParenBlockLambdaContext context)
+        {
+            var lambda = new LambdaExpression
+            {
+                BodyBlock = (BlockStatement)VisitBlock(context.block())!
+            };
+            var paramList = context.lambdaParamList();
+            if (paramList != null)
+            {
+                foreach (var id in paramList.IDENTIFIER())
+                    lambda.Parameters.Add(id.GetText());
+            }
+            SetPos(lambda, Start(context));
+            return lambda;
+        }
+
         public override object? VisitConditionalExpression(UcmdParser.ConditionalExpressionContext context)
         {
             var condition = (Expression)Visit(context.nullCoalescingExpression())!;
@@ -1054,6 +1083,35 @@ namespace UnityUse.ScriptExecutor.Antlr
                         MemberName = member.IDENTIFIER().GetText()
                     };
                     CopyPos(node, expr);
+                    return node;
+                }
+                case UcmdParser.SwitchExprOpContext switchExpr:
+                {
+                    // switch 表达式（2026-10 T2）：链目标即 scrutinee；臂三形态映射同语句形态
+                    var node = new SwitchExpression { Scrutinee = expr };
+                    foreach (var armCtx in switchExpr.switchArms().switchArm())
+                    {
+                        var arm = new SwitchExpressionArm();
+                        if (armCtx.switchArmPattern() is UcmdParser.ArmTypePatternContext typePat)
+                        {
+                            arm.PatternTypeName = BuildIsTypeName(typePat.isTypeName());
+                            arm.PatternBindingName = typePat.IDENTIFIER().GetText();
+                        }
+                        else if (armCtx.switchArmPattern() is UcmdParser.ArmDiscardContext)
+                        {
+                            arm.IsDiscard = true;
+                        }
+                        else if (armCtx.switchArmPattern() is UcmdParser.ArmConstantContext constPat)
+                        {
+                            arm.ConstantPattern = (Expression)Visit(constPat.expression())!;
+                        }
+                        if (armCtx.whenClause() != null)
+                            arm.WhenCondition = (Expression)Visit(armCtx.whenClause().expression())!;
+                        arm.Value = (Expression)Visit(armCtx.expression())!;
+                        SetPos(arm, Start(armCtx));
+                        node.Arms.Add(arm);
+                    }
+                    SetPos(node, Start(switchExpr));
                     return node;
                 }
                 case UcmdParser.IndexerOpContext indexer:

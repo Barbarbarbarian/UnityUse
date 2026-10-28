@@ -36,6 +36,59 @@ namespace UnityUse.ScriptExecutor
         public object VisitMethodCall(MethodCallExpression expr) => EvaluateMethodCall(expr);
         public object VisitNewObject(NewObjectExpression expr) => EvaluateNewObject(expr);
         public object VisitIndexer(IndexerExpression expr) => EvaluateIndexer(expr);
+
+        public object VisitSwitch(SwitchExpression expr) => EvaluateSwitchExpression(expr);
+
+        /// <summary>
+        /// switch 表达式（C# 8，2026-10 T2）：臂序首个命中求值其值表达式。模式三形态：
+        /// 弃元恒命中；类型模式做 InstanceOf 测试 + 绑定（BindPatternVariable）+ when 守卫
+        //（守卫可用绑定变量，守卫假继续扫）；常量/null 模式走 UnityEquals（跨类型 == 同语义）。
+        /// 无命中报干净错误并建议弃元兜底臂（C# 的 SwitchExpressionException 运行时等价）。
+        /// </summary>
+        private object EvaluateSwitchExpression(SwitchExpression expr)
+        {
+            var value = EvaluateExpression(expr.Scrutinee);
+            foreach (var arm in expr.Arms)
+            {
+                if (arm.IsDiscard)
+                {
+                    // 恒命中
+                }
+                else if (arm.PatternTypeName != null)
+                {
+                    var patternType = ReflectionHelper.ResolveType(arm.PatternTypeName, _context.Usings);
+                    if (patternType == null)
+                    {
+                        throw new ScriptRuntimeException(arm.Line, arm.Column,
+                            UnityMethodInvoker.BuildTypeNotFoundErrorMessage("switch arm", arm.PatternTypeName));
+                    }
+                    if (value == null || !patternType.IsInstanceOfType(value)) continue;
+                    if (arm.PatternBindingName != null)
+                        _context.BindPatternVariable(arm.PatternBindingName, value, patternType);
+                    if (arm.WhenCondition != null)
+                    {
+                        var guard = EvaluateExpression(arm.WhenCondition);
+                        if (!(guard is bool guardBool))
+                        {
+                            throw new ScriptRuntimeException(arm.WhenCondition.Line, arm.WhenCondition.Column,
+                                $"switch-expression arm 'when' guard must be bool, got {(guard?.GetType().Name ?? "null")}");
+                        }
+                        if (!guardBool) continue;
+                    }
+                }
+                else
+                {
+                    var constant = EvaluateExpression(arm.ConstantPattern!);
+                    if (!UnityEquals(value, constant)) continue;
+                }
+                return EvaluateExpression(arm.Value);
+            }
+
+            throw new ScriptRuntimeException(expr.Line, expr.Column,
+                $"No switch-expression arm matched the value '{value ?? "null"}' ({value?.GetType().Name ?? "null"}). " +
+                "Add a discard fallback arm `_ => ...` to cover remaining cases. " +
+                "(C# throws SwitchExpressionException for non-exhaustive switch expressions.)");
+        }
         public object VisitParenthesized(ParenthesizedExpression expr) => EvaluateExpression(expr.Expression);
         public object VisitConditional(ConditionalExpression expr) => EvaluateConditionalExpression(expr);
         public object VisitAs(AsExpression expr) => EvaluateAsExpression(expr);
@@ -55,6 +108,9 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>ScriptLambda 的体内求值入口（桥接 protected EvaluateExpression）。</summary>
         internal object EvaluateLambdaBody(Expression body) => EvaluateExpression(body);
+
+        /// <summary>语句体 lambda 的块执行桥（2026-10 T2）：走主语句执行器（守卫/作用域/控制流全同）。</summary>
+        internal void ExecuteLambdaBlock(BlockStatement block) => ExecuteBlock(block, ExecuteStatementForCall);
 
         public object VisitAssignment(AssignmentExpression expr)
         {

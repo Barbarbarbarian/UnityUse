@@ -325,7 +325,22 @@ namespace UnityUse.ScriptExecutor
         // 既有 Identifier/MethodCall/NewObject/Cast 节点上，递归即全覆盖；参数名无需检查
         public object? VisitLambda(LambdaExpression expr)
         {
-            CheckExpression(expr.Body);
+            if (expr.BodyBlock != null) expr.BodyBlock.Accept(this);
+            else CheckExpression(expr.Body!);
+            return null;
+        }
+
+        public object? VisitSwitch(SwitchExpression expr)
+        {
+            CheckExpression(expr.Scrutinee);
+            foreach (var arm in expr.Arms)
+            {
+                if (arm.ConstantPattern != null) CheckExpression(arm.ConstantPattern);
+                if (arm.PatternTypeName != null)
+                    CheckPatternTypeName(arm.PatternTypeName, arm.Line, arm.Column);
+                arm.WhenCondition?.Accept(this);
+                CheckExpression(arm.Value);
+            }
             return null;
         }
 

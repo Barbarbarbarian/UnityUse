@@ -29,5 +29,6 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
         TResult VisitNameof(NameofExpression expr);
         TResult VisitTypeof(TypeofExpression expr);
         TResult VisitLambda(LambdaExpression expr);
+        TResult VisitSwitch(SwitchExpression expr);
     }
 }

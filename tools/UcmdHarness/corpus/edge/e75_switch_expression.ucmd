@@ -1,0 +1,3 @@
+// switch 表达式（C# 8，2026-10 T2）：常量/类型+绑定/弃元/when 守卫臂
+var y = 2 switch { 1 => "one", 2 => "two", _ => "other" };
+var z = "hello" switch { string s when s.Length > 3 => s.Length, _ => 0 };

@@ -237,11 +237,37 @@ namespace UnityUse.ScriptExecutor.Ast
     public class LambdaExpression : Expression
     {
         public List<string> Parameters { get; } = new List<string>();
-        public Expression Body { get; set; } = null!;
+        public Expression? Body { get; set; }
+        public BlockStatement? BodyBlock { get; set; }
 
         public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
             => visitor.VisitLambda(this);
 
-        public override string ToString() => $"Lambda(({string.Join(", ", Parameters)}) => {Body})";
+        public override string ToString() => BodyBlock != null ? $"Lambda(({string.Join(", ", Parameters)}) => block@L{BodyBlock.Line})" : $"Lambda(({string.Join(", ", Parameters)}) => {Body})";
+    }
+    public class SwitchExpression : Expression
+    {
+        public Expression Scrutinee { get; set; } = null!;
+        public List<SwitchExpressionArm> Arms { get; } = new List<SwitchExpressionArm>();
+
+        public override TResult Accept<TResult>(IExpressionVisitor<TResult> visitor)
+            => visitor.VisitSwitch(this);
+
+        public override string ToString() => $"SwitchExpr({Scrutinee}, {Arms.Count} arms)";
+    }
+
+    /// <summary>
+    /// switch 表达式臂（2026-10 T2）：三形态互斥——IsDiscard 弃元 / PatternTypeName 类型
+    /// 模式（PatternBindingName 绑定，WhenCondition 守卫）/ ConstantPattern 常量或 null。
+    /// 命中后求值 Value 作为臂结果。
+    /// </summary>
+    public class SwitchExpressionArm : AstNode
+    {
+        public bool IsDiscard { get; set; }
+        public string? PatternTypeName { get; set; }
+        public string? PatternBindingName { get; set; }
+        public Expression? ConstantPattern { get; set; }
+        public Expression? WhenCondition { get; set; }
+        public Expression Value { get; set; } = null!;
     }
 }

@@ -1,2 +1,0 @@
-// lambda（2026-10）——语句体刻意不支持：'{' 不起始任何表达式，落回报错路径（LAMBDA_SYNTAX hint 指路）
-var f = x => { return x + 1; };

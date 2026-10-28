@@ -46,7 +46,9 @@ namespace UnityUse.ScriptExecutor
         }
 
         public override string ToString() =>
-            $"({string.Join(", ", _node.Parameters)}) => <expression @L{_node.Body.Line}";
+            _node.BodyBlock != null
+                ? $"({string.Join(", ", _node.Parameters)}) => <block @L{_node.BodyBlock.Line}>"
+                : $"({string.Join(", ", _node.Parameters)}) => <expression @L{_node.Body.Line}>";
 
         /// <summary>
         /// 按白名单委托形状造真委托。只认 System.Func/Action/Predicate/Comparison（形参 ≤2）——
@@ -133,6 +135,20 @@ namespace UnityUse.ScriptExecutor
                 for (int i = 0; i < _node.Parameters.Count; i++)
                     ctx.DeclareVariable(_node.Parameters[i], args[i]);
 
+                // 语句体（2026-10 T2）：块内 return 经 ReturnException 取值；无 return 得 null
+                //（void/Action 形态）；CallDepth 限额与生命周期闩锁在方法入口已过
+                if (_node.BodyBlock != null)
+                {
+                    try
+                    {
+                        _executor.ExecuteLambdaBlock(_node.BodyBlock);
+                        return null;
+                    }
+                    catch (ReturnException rex)
+                    {
+                        return rex.Value;
+                    }
+                }
                 return _executor.EvaluateLambdaBody(_node.Body);
             }
             finally

@@ -12,6 +12,31 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **T2 gap batch: switch expressions (C# 8) and statement-body lambdas**
+  — `v switch { 1 => "a", string s when s.Length > 3 => s.Length, _ =>
+  "other" }`: arms evaluated in order — constants/null via UnityEquals
+  (cross-type == semantics), type patterns with binding + when guards
+  (the statement-switch pattern machinery reused wholesale), and discard
+  `_` (text predicate: `_` before `=>`; `_` stays a legal identifier
+  everywhere else). No-match throws with explicit discard-arm advice
+  (C# SwitchExpressionException's runtime equivalent). Statement-body
+  lambdas (`n => { var r = n * 2; return r; }`, `(a, b) => { ... }`):
+  return exits the body via the reserved InvokeBody seam
+  (ReturnException, same skeleton as user functions), void bodies run
+  side effects, closures and the LINQ predicate funnel work with either
+  body form; the debugger treats bodies atomically (try-block
+  precedent). Disambiguation: block alternatives listed BEFORE
+  expression alternatives in the grammar so a `{` after `=>` always
+  parses as a block (ALL(*) prefers the earliest full match, matching
+  C#'s rule). The LAMBDA_SYNTAX and SWITCH_EXPRESSION parse-failure
+  hints retired (their "not supported" text is false for legal scripts
+  now). Bare `default` literal deliberately NOT added (no static target
+  in a dynamic evaluator — inherent semantic gap; default(T) covers).
+  Corpus: e75/e76 added, n26 retired with legalization (baseline 265).
+  Headless 1371/0 (6 new tests; 3 stale fixtures flipped — two tests
+  used statement lambdas as their parse-error fixture, one asserted the
+  old switch-expression rejection); live probes green (constant arm,
+  type+when, block return, void+closure, LINQ block predicate)
 - **T1 gap batch: `?[` null-conditional indexing, `using (...) {}` resource
   statements, foreach iteration variables are read-only** — three C# parity
   closures. `x?[i]` mirrors `?.` (parser-level QUESTION+LBRACKET lookahead;

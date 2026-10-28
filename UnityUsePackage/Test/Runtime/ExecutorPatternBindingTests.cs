@@ -200,6 +200,9 @@ switch (val) {
 			new SafetyChecker().Check(program!);
 		}
 
+		#endregion
+
+
 		[Test]
 		public void WhenStaysIdentifier_DeclaratorNamedWhen()
 		{
@@ -215,6 +218,70 @@ switch (val) {
 				Assert.AreEqual("v=pat_when", result);
 			}
 			finally { UnityEngine.Object.DestroyImmediate(probe); }
+		}
+
+		#region T2：switch 表达式与语句体 lambda（2026-10）
+
+		[Test]
+		public void SwitchExpr_ConstantTypeDiscardArms()
+		{
+			var result = _testHelper.ExecuteScript(@"
+var a = 2 switch { 1 => ""one"", 2 => ""two"", _ => ""other"" };
+var b = ""hello"" switch { string s => s.Length, _ => 0 };
+var c = 9 switch { _ => ""discard"" };
+return a + ""|"" + b + ""|"" + c;");
+			Assert.AreEqual("two|5|discard", result);
+		}
+
+		[Test]
+		public void SwitchExpr_WhenGuard_UsesBinding()
+		{
+			var result = _testHelper.ExecuteScript(@"
+var v = ""ab"" as object;
+return v switch { string s when s.Length > 3 => ""long"", string s => ""short="" + s, _ => ""other"" };");
+			Assert.AreEqual("short=ab", result);
+		}
+
+		[Test]
+		public void SwitchExpr_NoArmMatch_ThrowsWithDiscardAdvice()
+		{
+			var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+				"return 5 switch { 1 => \"a\" };"));
+			StringAssert.Contains("discard fallback arm", ex!.Message);
+		}
+
+		[Test]
+		public void SwitchExpr_NullScrutinee_ConstantNullArm()
+		{
+			var result = _testHelper.ExecuteScript(
+				"var o = null; return o switch { null => \"is-null\", _ => \"other\" };");
+			Assert.AreEqual("is-null", result);
+		}
+
+		[Test]
+		public void StatementLambda_ReturnsValue_And_VoidSideEffect()
+		{
+			var result = _testHelper.ExecuteScript(@"
+var counter = 0;
+var double = (n) => { var r = n * 2; return r; };
+var bump = () => { counter = counter + 1; };
+bump();
+bump();
+return double(21) + counter;");
+			Assert.AreEqual(44, result);
+		}
+
+		[Test]
+		public void StatementLambda_Closure_And_LinqPredicate()
+		{
+			// 闭包双向可见（共享作用域字典模型）+ 语句体谓词进 LINQ 白名单漏斗
+			var result = _testHelper.ExecuteScript(@"
+using System.Linq;
+var threshold = 3;
+var nums = new List<int>() { 1, 2, 3, 4, 5 };
+var picked = nums.Where(n => { if (n < threshold) { return false; } return true; }).ToList();
+return picked.Count;");
+			Assert.AreEqual(3, result);
 		}
 
 		#endregion

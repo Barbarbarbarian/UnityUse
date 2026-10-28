@@ -16,11 +16,11 @@ UCMD 与 Unity C# 语法高度兼容；本页只列**当前与 C# 表现不同�
 | delegate / event 声明 | 被当作变量名 | 不支持自定义委托/事件 |
 | `yield` | 被当作变量名 | 用 `List` 收集结果后返回 |
 | unsafe / 指针 | 被当作变量名（unsafe 块/指针语法不支持；指针面另有安全拦截） | — |
-| `goto case` / switch 表达式（C# 8） | 不支持 | if-else 链 / 每节 `return` |
+| `goto case` | 不支持 | if-else 链 / 每节 `return`（switch 表达式已支持，见下） |
+| switch 表达式臂序语义 | **已支持**（C# 8，2026-10）：臂序首个命中求值；常量/null（UnityEquals 跨类型同 `==`）、类型+绑定+when 守卫、弃元 `_`（文本谓词，`_` 其余位置仍是标识符）；无命中报错并建议弃元兜底臂（C# SwitchExpressionException 的运行时等价） | 常量模式须编译期常量；非穷尽是编译警告 |
 | 类定义 | 不支持 | 顶层函数 + 内置/已解析类型 |
 | `out` / `ref` 参数 | 不支持 | 返回值带回（多个结果用数组/匿名对象） |
 | 静态方法的裸点分类型实参 `FindObjectOfType(X)` | 裸类型名实参仅内置包装函数（`GetComponent`/`AddComponent`）解包 TypeReference，原生静态方法不解包 | `X<T>()`（含点分实参）或 `X(typeof(T))` |
-| 语句体 lambda `x => { ... }` | 解析错误（附 LAMBDA_SYNTAX 提示） | 表达式体 lambda / foreach / 顶层函数 |
 
 ## 行为差异（写法存在、语义不同）
 

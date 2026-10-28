@@ -9,7 +9,7 @@
         "CastExpression", "ArrayLiteralExpression", "NewArrayExpression",
         "InterpolatedStringExpression", "ObjectLiteralExpression", "AssignmentExpression",
         "IsExpression", "DefaultExpression", "NameofExpression", "TypeofExpression",
-        "LambdaExpression"
+        "LambdaExpression", "SwitchExpression"
     };
 
     string VisitName(string className) {

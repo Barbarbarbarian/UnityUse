@@ -76,7 +76,11 @@
         new[]{"string TypeName"}, new string[0], new int[0]));
     // 23
     nodes.Add(("LambdaExpression",
-        new[]{"List<string> Parameters","Expression Body"}, new string[0], new[]{0}));
+        new[]{"List<string> Parameters","Expression Body","BlockStatement BodyBlock"},
+        new[]{"Body","BodyBlock"}, new[]{0}));
+    // 24
+    nodes.Add(("SwitchExpression",
+        new[]{"Expression Scrutinee","List<SwitchExpressionArm> Arms"}, new string[0], new[]{1}));
 
     bool IsNullable(string name, string[] nuls) {
         foreach (var n in nuls) if (n == name) return true;
@@ -166,8 +170,25 @@ namespace UnityUse.ScriptExecutor.Ast
 <# } else if (Name == "AssignmentExpression") { #>
         public override string ToString() => $"Assign({Target} = {Value})";
 <# } else if (Name == "LambdaExpression") { #>
-        public override string ToString() => $"Lambda(({string.Join(", ", Parameters)}) => {Body})";
+        public override string ToString() => BodyBlock != null ? $"Lambda(({string.Join(", ", Parameters)}) => block@L{BodyBlock.Line})" : $"Lambda(({string.Join(", ", Parameters)}) => {Body})";
+<# } else if (Name == "SwitchExpression") { #>
+        public override string ToString() => $"SwitchExpr({Scrutinee}, {Arms.Count} arms)";
 <# } #>
     }
 <# } #>
+
+    /// <summary>
+    /// switch 表达式臂（2026-10 T2）：三形态互斥——IsDiscard 弃元 / PatternTypeName 类型
+    /// 模式（PatternBindingName 绑定，WhenCondition 守卫）/ ConstantPattern 常量或 null。
+    /// 命中后求值 Value 作为臂结果。
+    /// </summary>
+    public class SwitchExpressionArm : AstNode
+    {
+        public bool IsDiscard { get; set; }
+        public string? PatternTypeName { get; set; }
+        public string? PatternBindingName { get; set; }
+        public Expression? ConstantPattern { get; set; }
+        public Expression? WhenCondition { get; set; }
+        public Expression Value { get; set; } = null!;
+    }
 }

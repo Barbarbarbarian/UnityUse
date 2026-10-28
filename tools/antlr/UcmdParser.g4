@@ -75,6 +75,14 @@ options { tokenVocab = UcmdLexer ; }
 
     /// when 子句判定（2026-10 类型模式批次）：当前 token 文本为 "when" 且后随不是 ':'
     /// ——`case Light when:` 的 when 是声明符（变量名），不是子句关键字
+    /// switch 表达式臂的弃元模式（2026-10 T2）：'_' 后随 '=>'——文本谓词，
+    /// `_` 在其余位置仍是合法标识符
+    private bool IsDiscardPatternAhead()
+    {
+        var t = TokenStream.LT(1);
+        return t != null && t.Type == IDENTIFIER && t.Text == "_" && TokenStream.LA(2) == ARROW;
+    }
+
     private bool IsWhenTokenAt(int k)
     {
         var t = TokenStream.LT(k);
@@ -415,9 +423,25 @@ expression
     | assignmentExpression
     ;
 
+// 语句体（2026-10 T2 批次）：x => { ... } / (a, b) => { ... }——体内 return 经
+// ReturnException 取值（CallUserFunction 同骨架）；void 形式无 return 得 null。
+// **块备选必须排在表达式备选之前**：'{' 既是 block 起始也是对象字面量起始，ALL(*)
+// 歧义时 ANTLR 取最早完整匹配——排前让 '=>' 后的 '{' 一律按块解析，与 C# 消歧一致
+//（x => { a = 1 } 缺分号是 C# 同款错误；对象字面量在其余表达式位不受影响）
 lambdaExpression
-    : IDENTIFIER ARROW expression                                 # simpleLambda
+    : IDENTIFIER ARROW block                                      # simpleBlockLambda
+    | LPAREN lambdaParamList? RPAREN ARROW block                  # parenBlockLambda
+    | IDENTIFIER ARROW expression                                 # simpleLambda
     | LPAREN lambdaParamList? RPAREN ARROW expression             # parenLambda
+    ;
+
+// switch 表达式臂：模式 (when 守卫)? => 值；尾逗号宽限（C# 允许）
+switchArms : switchArm (COMMA switchArm)* COMMA? ;
+switchArm : switchArmPattern whenClause? ARROW expression ;
+switchArmPattern
+    : isTypeName IDENTIFIER                                       # armTypePattern
+    | { IsDiscardPatternAhead() }? IDENTIFIER                     # armDiscard
+    | expression                                                  # armConstant
     ;
 
 lambdaParamList : IDENTIFIER (COMMA IDENTIFIER)* ;
@@ -513,6 +537,10 @@ postfixOp
     | LBRACKET expression RBRACKET                                 # indexerOp
     | QUESTION LBRACKET expression RBRACKET                       # conditionalIndexerOp
     | genericParamArgs argumentList                                # genericCallOp
+    // switch 表达式（C# 8，2026-10 T2 批次）：x switch { 模式 => 值, ... }——臂序首个
+    // 命中求值。模式三形态：类型+绑定（int i）、常量/null（表达式）、弃元 _
+    //（文本谓词：'_' 后随 '=>'）。when 守卫复用语句形态的 whenClause（上下文关键字）
+    | SWITCH LBRACE switchArms RBRACE                              # switchExprOp
     | genericParamArgs { GenericTypeRefFollows() }?                # genericTypeRefOp
     | argumentList                                                 # directCallOp
     | PLUS_PLUS                                                    # postfixIncOp

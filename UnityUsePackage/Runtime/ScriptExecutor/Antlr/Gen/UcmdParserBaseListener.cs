@@ -955,6 +955,34 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitExpression([NotNull] UcmdParser.ExpressionContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by the <c>simpleBlockLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterSimpleBlockLambda([NotNull] UcmdParser.SimpleBlockLambdaContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>simpleBlockLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitSimpleBlockLambda([NotNull] UcmdParser.SimpleBlockLambdaContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>parenBlockLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterParenBlockLambda([NotNull] UcmdParser.ParenBlockLambdaContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>parenBlockLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitParenBlockLambda([NotNull] UcmdParser.ParenBlockLambdaContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by the <c>simpleLambda</c>
 	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
 	/// <para>The default implementation does nothing.</para>
@@ -982,6 +1010,72 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitParenLambda([NotNull] UcmdParser.ParenLambdaContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.switchArms"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterSwitchArms([NotNull] UcmdParser.SwitchArmsContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.switchArms"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitSwitchArms([NotNull] UcmdParser.SwitchArmsContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.switchArm"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterSwitchArm([NotNull] UcmdParser.SwitchArmContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.switchArm"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitSwitchArm([NotNull] UcmdParser.SwitchArmContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>armTypePattern</c>
+	/// labeled alternative in <see cref="UcmdParser.switchArmPattern"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterArmTypePattern([NotNull] UcmdParser.ArmTypePatternContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>armTypePattern</c>
+	/// labeled alternative in <see cref="UcmdParser.switchArmPattern"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitArmTypePattern([NotNull] UcmdParser.ArmTypePatternContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>armDiscard</c>
+	/// labeled alternative in <see cref="UcmdParser.switchArmPattern"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterArmDiscard([NotNull] UcmdParser.ArmDiscardContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>armDiscard</c>
+	/// labeled alternative in <see cref="UcmdParser.switchArmPattern"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitArmDiscard([NotNull] UcmdParser.ArmDiscardContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>armConstant</c>
+	/// labeled alternative in <see cref="UcmdParser.switchArmPattern"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterArmConstant([NotNull] UcmdParser.ArmConstantContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>armConstant</c>
+	/// labeled alternative in <see cref="UcmdParser.switchArmPattern"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitArmConstant([NotNull] UcmdParser.ArmConstantContext context) { }
 	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.lambdaParamList"/>.
 	/// <para>The default implementation does nothing.</para>
@@ -1412,6 +1506,20 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// </summary>
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitGenericCallOp([NotNull] UcmdParser.GenericCallOpContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by the <c>switchExprOp</c>
+	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterSwitchExprOp([NotNull] UcmdParser.SwitchExprOpContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>switchExprOp</c>
+	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitSwitchExprOp([NotNull] UcmdParser.SwitchExprOpContext context) { }
 	/// <summary>
 	/// Enter a parse tree produced by the <c>genericTypeRefOp</c>
 	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.

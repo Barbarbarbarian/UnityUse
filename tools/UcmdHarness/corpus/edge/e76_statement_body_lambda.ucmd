@@ -1,0 +1,4 @@
+// 语句体 lambda（2026-10 T2）：体内 return 经 ReturnException 取值；void 形态
+var double = (n) => { var r = n * 2; return r; };
+var counter = 0;
+var bump = () => { counter = counter + 1; };

@@ -58,42 +58,10 @@ namespace UnityUse.ScriptExecutor
         /// 无条件正则）：仅当 antlrErrors 非空且源含 '=>' 时由调用方追加。最常见的失败形态是
         /// 语句体 lambda；合法的表达式体不会走到这里
         /// </summary>
-        public static LlmHint LambdaSyntaxHint()
-        {
-            return new LlmHint
-            {
-                code = "LAMBDA_SYNTAX",
-                message = "The script failed to parse and contains '=>' — the most common cause is a " +
-                          "statement-body lambda (x => { ... }), which is not supported.",
-                suggestion = "Use an expression-body lambda instead: x => x + 1, (a, b) => a > b. " +
-                             "Multi-statement logic belongs in a foreach/for loop or a top-level function."
-            };
-        }
+        // LambdaSyntaxHint / SwitchExpressionHint 已退役（2026-10 T2 批次）：语句体
+        // lambda 与 switch 表达式均已合法，两提示的"不支持"文案对合法脚本为假
+        //（SWITCH_STATEMENT/ARROW_FUNCTION 同款教训）
 
-        /// <summary>
-        /// 解析失败路径的 switch 表达式定向提示（2026-10-21，替代已移除的 SWITCH_STATEMENT
-        /// 无条件正则——switch 语句早已支持，旧提示对每个合法 switch 脚本误报）。
-        /// 仅当 antlrErrors 非空且源含裸 'switch {'（表达式形态： scrutinee 在前、无括号；
-        /// 语句形态必有 'switch (expr) {'，判别干净）时由调用方追加
-        /// </summary>
-        public static LlmHint SwitchExpressionHint()
-        {
-            return new LlmHint
-            {
-                code = "SWITCH_EXPRESSION",
-                message = "The script failed to parse and contains a switch EXPRESSION " +
-                          "(x switch { ... }, C# 8 form) — only the switch STATEMENT " +
-                          "(switch (x) { case 1: ... }) is supported.",
-                suggestion = "Rewrite as a switch statement assigning to a variable, or as an " +
-                             "if-else if-else chain."
-            };
-        }
-
-        /// <summary>
-        /// 解析失败路径的 await 定向提示（2026-10-25）：await 不是 UCMD 关键字（C# 上下文
-        /// 关键字，在 UCMD 与 C# 里都是合法标识符），await Foo() 解析必败（标识符后紧跟
-        /// 表达式）——由调用方在 antlrErrors 非空且源含 await 时追加
-        /// </summary>
         public static LlmHint AwaitSyntaxHint()
         {
             return new LlmHint

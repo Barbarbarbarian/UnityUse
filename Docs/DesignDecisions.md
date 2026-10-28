@@ -822,6 +822,20 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **验证：** 语料既有零漂移 + 一处负例报错措辞漂移（`using;` 的错误文案随备选分裂变化，均干净单错，接受）；e73/e74/n34 入基线（264 例）；headless 1365/0（+6 新测试、1 个旧断言随只读语义翻转；using 测试靶因 System.IO 实例面封禁改用 DummyDisposable——MemoryStream 不可作测试资源的环境事实）；活编辑器四探针全绿（含真实 ChangeCheckScope 惯用法与索引侧不求值）。
 
+---
+
+### 2026-10-28: T2 批次——switch 表达式与语句体 lambda；裸 default 明确不做
+
+**switch 表达式（C# 8）：** 模式底座（类型模式/绑定/when/UnityEquals）全部复用上一批的构件，新增仅表达式位规则（postfixOp 新算子——scrutinee 在前，与语句形态 `switch (x) {` 结构性不相交）与臂序求值。臂三形态：常量/null、类型+绑定+when 守卫、弃元 `_`——弃元是文本谓词（`_` 后随 `=>`），照 when 先例 `_` 在其余位置保持标识符。无命中报错并建议弃元兜底臂（C# SwitchExpressionException 的运行时等价）。
+
+**语句体 lambda：** 原计划预留的 InvokeBody 单接缝兑现——块分支经 ReturnException 取值（CallUserFunction 同骨架）、void 形态无 return 得 null；CallDepth 限额与生命周期闩锁天然覆盖。**消歧决策：块备选必须排在表达式备选之前**——`{` 既是 block 起始也是对象字面量起始，ALL(*) 歧义取最早备选，排前使 `=>` 后的 `{` 一律按块解析（C# 判定一致；`x => { a = 1 }` 缺分号是 C# 同款错）。步进调试沿用整块原子先例。LAMBDA_SYNTAX 与 SWITCH_EXPRESSION 两个定向提示随合法化退役（"不支持"文案对合法脚本为假）。
+
+**裸 default 明确不做：** 表达式求值无静态目标位，`return default;` 类形态只能给 null——先天语义缺口；`default(T)` 已全覆盖，为低频形态引入缺口特性不值。
+
+**调试插曲（T4 元素语义备忘）：** T4 元组第四元素是"自动初始化的 List 属性索引"——本批误将 LambdaExpression 的 `new[]{0}` 改为 `int[0]`，Parameters 不再自动 new 成 null，产生追踪了一小时的 NRE（解析树完全正确、visitor 内崩）。连同上一批 IsExpression 同位置的误用，两次教训：**改 T4 元组前先弄清第四元素语义，改完 grep 生成物确认 List 初始化器仍在**。
+
+**验证：** e75/e76 入基线（265 例）；n26（语句体 lambda 拒绝用例）随合法化退役；headless 1371/0（6 新测试 + 3 个旧 fixture 随合法化翻转 + 1 个我自己的断言算错修正）；活编辑器五探针全绿（常量臂/类型+when/返回值/void+闭包/LINQ 块谓词）。
+
 ### 2026-10-28: CLI 类型化退出码——Retry 语义为设计轴心
 
 **问题：** CLI 任何失败都退出 1，shell/CI 包装器必须解析输出才能分支；且全量盘点发现五个"失败但 exit 0"的静默洞（未知命令、非法参数、解释器层逃逸异常、`run` 批处理文件缺失、`script_ref`/`usl_ref` 未知 section——错误还全打在 stdout），"任何失败非零"的既有契约实际不成立。

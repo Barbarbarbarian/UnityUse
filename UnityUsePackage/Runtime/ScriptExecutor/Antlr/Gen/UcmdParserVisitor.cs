@@ -492,6 +492,20 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitExpression([NotNull] UcmdParser.ExpressionContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>simpleBlockLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSimpleBlockLambda([NotNull] UcmdParser.SimpleBlockLambdaContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>parenBlockLambda</c>
+	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitParenBlockLambda([NotNull] UcmdParser.ParenBlockLambdaContext context);
+	/// <summary>
 	/// Visit a parse tree produced by the <c>simpleLambda</c>
 	/// labeled alternative in <see cref="UcmdParser.lambdaExpression"/>.
 	/// </summary>
@@ -505,6 +519,39 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitParenLambda([NotNull] UcmdParser.ParenLambdaContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.switchArms"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSwitchArms([NotNull] UcmdParser.SwitchArmsContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.switchArm"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSwitchArm([NotNull] UcmdParser.SwitchArmContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>armTypePattern</c>
+	/// labeled alternative in <see cref="UcmdParser.switchArmPattern"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitArmTypePattern([NotNull] UcmdParser.ArmTypePatternContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>armDiscard</c>
+	/// labeled alternative in <see cref="UcmdParser.switchArmPattern"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitArmDiscard([NotNull] UcmdParser.ArmDiscardContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>armConstant</c>
+	/// labeled alternative in <see cref="UcmdParser.switchArmPattern"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitArmConstant([NotNull] UcmdParser.ArmConstantContext context);
 	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.lambdaParamList"/>.
 	/// </summary>
@@ -720,6 +767,13 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <param name="context">The parse tree.</param>
 	/// <return>The visitor result.</return>
 	Result VisitGenericCallOp([NotNull] UcmdParser.GenericCallOpContext context);
+	/// <summary>
+	/// Visit a parse tree produced by the <c>switchExprOp</c>
+	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitSwitchExprOp([NotNull] UcmdParser.SwitchExprOpContext context);
 	/// <summary>
 	/// Visit a parse tree produced by the <c>genericTypeRefOp</c>
 	/// labeled alternative in <see cref="UcmdParser.postfixOp"/>.
