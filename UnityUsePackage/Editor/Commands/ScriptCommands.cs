@@ -16,14 +16,6 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     public static class ScriptCommands
     {
-        /// <summary>
-        /// switch 表达式（C# 8）判别：裸 'switch {'——scrutinee 在前、无括号。语句形态必有
-        /// 'switch (expr) {'，两条路径不相交；配合解析失败分支使用（合法语句 switch 不会到那里）
-        /// </summary>
-        private static readonly System.Text.RegularExpressions.Regex SwitchExpressionRegex =
-            new System.Text.RegularExpressions.Regex(@"\bswitch\s*\{",
-                System.Text.RegularExpressions.RegexOptions.Compiled);
-
         // C# 上下文关键字（2026-10-25 提示批次）：await/async/yield 不是 UCMD 关键字
         //（合法标识符，与 C# 一致），但事故形态（await Foo() / async 修饰 / yield return）
         // 解析必败——仅在解析失败分支匹配追加，合法标识符用法不会到达那里
@@ -338,14 +330,9 @@ namespace UnityUse.ScriptExecutor
                             message = err.Message
                         });
                     }
-                    // 解析失败且源含 '=>'：追加 lambda 定向提示（语句体形态是最常见肇因，
-                    // ARROW_FUNCTION 无条件正则已随合法 lambda 移除）
-                    if (script.Contains("=>"))
-                        result.llm_hints.Add(LlmHintChecker.LambdaSyntaxHint());
-                    // 解析失败且源含裸 'switch {'：switch 表达式（C# 8）定向提示——
-                    // switch 语句早已支持，SWITCH_STATEMENT 无条件正则已删（冒烟反馈）
-                    if (SwitchExpressionRegex.IsMatch(script))
-                        result.llm_hints.Add(LlmHintChecker.SwitchExpressionHint());
+                    // LAMBDA_SYNTAX / SWITCH_EXPRESSION 定向提示已退役（2026-10 T2 批次）：
+                    // 语句体 lambda 与 switch 表达式均已合法，两提示文案（"不支持"）对合法
+                    // 脚本为假——解析失败路径不再需要专门的 =>/switch { 指路
                     // C# 异步/迭代器事故形态（2026-10-25）：解析必败，定向提示指路
                     //（词本身是合法标识符——await/async/yield 的标识符用法不会解析失败）
                     if (AwaitRegex.IsMatch(script))
