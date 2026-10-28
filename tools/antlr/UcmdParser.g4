@@ -59,23 +59,48 @@ options { tokenVocab = UcmdLexer ; }
         return la == VAR || la == INT || la == FLOAT;
     }
 
+    // 访问/静态修饰词吸收（2026-10，"支持但不鼓励"）：public/private/protected/internal/static
+    // 在函数与类型化声明位被解析并丢弃——顶层函数本就全局、无类模型，丢弃无语义损失，
+    // 兼容 C# 肌肉记忆。语义/类模型词（async/virtual/override/abstract/partial/unsafe）
+    // 刻意不吸收：async 吸收等于静默改写意图（异步行为），类模型词暗示抄类成员代码。
+    // 词本身保持合法标识符地位（var public = 5 不受影响）——仅位置吸收，不进关键字表
+    private static readonly System.Collections.Generic.HashSet<string> AccessModifierTexts =
+        new System.Collections.Generic.HashSet<string> { "public", "private", "protected", "internal", "static" };
+
+    private bool IsAccessModifierAt(int k)
+    {
+        var t = TokenStream.LT(k);
+        return t != null && t.Type == IDENTIFIER && AccessModifierTexts.Contains(t.Text);
+    }
+
+    /// 声明路由谓词的公共前导：跳过前导修饰词链，返回基于 1 的起始偏移
+    /// （无修饰词时 off=0；LA 调用统一写作 TokenStream.LA(k + off)）
+    private int DeclarationModifierOffset()
+    {
+        int s = 1;
+        while (IsAccessModifierAt(s)) s++;
+        return s - 1;
+    }
+
     // Legacy StatementParser.IsFunctionDeclaration: only the exact 3-token
     // patterns (void|function|typeKeyword|Identifier) Identifier '(' commit to
     // a function declaration. 2026-10 batch 2: also `function <type> Name (`
     // (return type after the function keyword — high-frequency agent shape).
+    // 2026-10 修饰词批次：先跳过前导修饰词（public static void Foo() 形态）
     private bool IsFunctionDeclarationAhead()
     {
-        int t1 = TokenStream.LA(1);
+        int off = DeclarationModifierOffset();
+        int t1 = TokenStream.LA(1 + off);
         bool isReturnType = t1 == VOID || t1 == FUNCTION || t1 == IDENTIFIER ||
                             t1 == INT || t1 == FLOAT || t1 == STRING_KW || t1 == BOOL;
-        if (isReturnType && TokenStream.LA(2) == IDENTIFIER && TokenStream.LA(3) == LPAREN)
+        if (isReturnType && TokenStream.LA(2 + off) == IDENTIFIER && TokenStream.LA(3 + off) == LPAREN)
             return true;
         if (t1 == FUNCTION)
         {
-            int t2 = TokenStream.LA(2);
+            int t2 = TokenStream.LA(2 + off);
             bool t2IsType = t2 == VOID || t2 == INT || t2 == FLOAT || t2 == STRING_KW ||
                             t2 == BOOL || t2 == IDENTIFIER;
-            if (t2IsType && TokenStream.LA(3) == IDENTIFIER && TokenStream.LA(4) == LPAREN)
+            if (t2IsType && TokenStream.LA(3 + off) == IDENTIFIER && TokenStream.LA(4 + off) == LPAREN)
                 return true;
         }
         return false;
@@ -83,13 +108,15 @@ options { tokenVocab = UcmdLexer ; }
 
     // Legacy StatementParser.IsExplicitTypeDeclaration: Identifier Identifier
     // followed by '=', ';', EOF, '}', or a statement keyword on a later line.
+    // 2026-10 修饰词批次：先跳过前导修饰词（public GameObject go; 形态）
     private bool IsExplicitTypeDeclarationAhead()
     {
-        if (TokenStream.LA(1) != IDENTIFIER || TokenStream.LA(2) != IDENTIFIER) return false;
-        var t3 = TokenStream.LT(3);
+        int off = DeclarationModifierOffset();
+        if (TokenStream.LA(1 + off) != IDENTIFIER || TokenStream.LA(2 + off) != IDENTIFIER) return false;
+        var t3 = TokenStream.LT(3 + off);
         if (t3 == null) return false;
         if (t3.Type == EQUAL || t3.Type == SEMI || t3.Type == TokenConstants.EOF || t3.Type == RBRACE) return true;
-        if (t3.Line != TokenStream.LT(2).Line)
+        if (t3.Line != TokenStream.LT(2 + off).Line)
         {
             switch (t3.Type)
             {
@@ -110,14 +137,17 @@ options { tokenVocab = UcmdLexer ; }
     // IDENTIFIER-as-declarator + '='/';'。普通 IDENTIFIER IDENTIFIER 走原有 explicitTypeDeclaration。
     private bool IsVarDeclTypeAhead()
     {
-        int la = TokenStream.LA(1);
+        // 修饰词批次（2026-10）：先跳过前导修饰词（public int x = 5; 形态），
+        // 后续所有 LA 以 off 为基准——k 的相对语义（点分前缀、悬垂声明符）不变
+        int off = DeclarationModifierOffset();
+        int la = TokenStream.LA(1 + off);
         if (la == VAR) return true;
         if (la == INT || la == FLOAT || la == STRING_KW || la == BOOL) return true;
         if (la != IDENTIFIER) return false;
 
         // 跳过点分前缀（System.String[] 的 .String 段）：定位末段之后的 token 位置 k
         int k = 2;
-        while (TokenStream.LA(k) == DOT && TokenStream.LA(k + 1) == IDENTIFIER)
+        while (TokenStream.LA(k + off) == DOT && TokenStream.LA(k + 1 + off) == IDENTIFIER)
             k += 2;
 
         // 纯点分声明（2026-10 放宽，SKILL Gotcha "top agent trap" 退役）：dotted 链后
@@ -126,27 +156,27 @@ options { tokenVocab = UcmdLexer ; }
         // 路由零漂移。表达式安全性是结构性的（无语义探测）：成员写 a.b.c = v 的 '='
         // 紧跟链尾、无悬垂标识符；裸成员表达式 a.b.c; 与链式调用 a.b.c(); 同理——
         // 三者都不匹配本形态，保持表达式路由
-        if (k > 2 && TokenStream.LA(k) == IDENTIFIER &&
-            (TokenStream.LA(k + 1) == SEMI || TokenStream.LA(k + 1) == EQUAL)) return true;
+        if (k > 2 && TokenStream.LA(k + off) == IDENTIFIER &&
+            (TokenStream.LA(k + 1 + off) == SEMI || TokenStream.LA(k + 1 + off) == EQUAL)) return true;
 
         // 数组声明：TYPE '[' ']' IDENTIFIER
-        if (TokenStream.LA(k) == LBRACKET && TokenStream.LA(k + 1) == RBRACKET &&
-            TokenStream.LA(k + 2) == IDENTIFIER) return true;
+        if (TokenStream.LA(k + off) == LBRACKET && TokenStream.LA(k + 1 + off) == RBRACKET &&
+            TokenStream.LA(k + 2 + off) == IDENTIFIER) return true;
 
         // 泛型声明：TYPE '<' 平衡扫描 '>'，其后必须是 IDENTIFIER（声明符）
-        if (TokenStream.LA(k) == LESS)
+        if (TokenStream.LA(k + off) == LESS)
         {
             int depth = 0;
             for (int j = k; j < k + 200; j++)
             {
-                int t = TokenStream.LA(j);
+                int t = TokenStream.LA(j + off);
                 if (t == TokenConstants.EOF) return false;
                 if (t == LESS) depth++;
                 else if (t == GREATER)
                 {
                     depth--;
                     if (depth == 0)
-                        return TokenStream.LA(j + 1) == IDENTIFIER;
+                        return TokenStream.LA(j + 1 + off) == IDENTIFIER;
                 }
                 else if (depth == 0) return false; // 尖括号外出现其他 token——是表达式不是类型
             }
@@ -210,7 +240,13 @@ usingStatement : USING dottedIdentifier SEMI ;
 // Legacy quirk: 'using A.;' is accepted (a trailing dot is silently consumed).
 dottedIdentifier : IDENTIFIER (DOT IDENTIFIER)* DOT? ;
 
-functionDeclaration : returnType IDENTIFIER LPAREN parameterList? RPAREN block ;
+// 访问/静态修饰词（2026-10 吸收批次，"支持但不鼓励"）：仅五个语义为空的词，可叠加。
+// 文本谓词兜底（语句路由谓词已先行跳过）；AstBuilder 丢弃，AST 不变。
+// async/virtual/override/abstract/partial/unsafe 刻意不在此——语义词照常报错
+declarationModifiers : declarationModifier+ ;
+declarationModifier : { IsAccessModifierAt(1) }? IDENTIFIER ;
+
+functionDeclaration : declarationModifiers? returnType IDENTIFIER LPAREN parameterList? RPAREN block ;
 
 // 2026-10 批次二：`function <type> Name(...)`（返回类型在 function 关键字后，评测 agent
 // 高频笔误形态）与既有三种单 token 形态并存；`function` 单独出现保持"无返回类型标注"。
@@ -240,7 +276,7 @@ genericParamArg : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs?
 
 builtinType : INT | FLOAT | STRING_KW | BOOL ;
 
-varDeclaration : declaredVarType varDeclarator (COMMA varDeclarator)* SEMI ;
+varDeclaration : declarationModifiers? declaredVarType varDeclarator (COMMA varDeclarator)* SEMI ;
 // 类型保真（2026-08）：builtinType 数组形态（int[]）+ 原有 VAR/builtinType + 点分类型的
 // 泛型/数组后缀形态（List<int>、Foo[]、System.String[]）。谓词 IsVarDeclTypeAhead 守卫。
 declaredVarType : builtinType (LBRACKET RBRACKET)? | VAR | dottedTypeWithSuffix ;
@@ -252,7 +288,7 @@ varTypeKeyword : VAR | builtinType ;
 varDeclarator : IDENTIFIER (EQUAL (arrayInitializerShorthand | expression))? ;
 arrayInitializerShorthand : LBRACE expressionList? RBRACE ;
 
-explicitTypeDeclaration : IDENTIFIER IDENTIFIER (EQUAL expression)? SEMI ;
+explicitTypeDeclaration : declarationModifiers? IDENTIFIER IDENTIFIER (EQUAL expression)? SEMI ;
 
 ifStatement : IF LPAREN expression RPAREN controlFlowBody (ELSE controlFlowBody)? ;
 

@@ -177,6 +177,18 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitDottedIdentifier([NotNull] UcmdParser.DottedIdentifierContext context);
 	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.declarationModifiers"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitDeclarationModifiers([NotNull] UcmdParser.DeclarationModifiersContext context);
+	/// <summary>
+	/// Visit a parse tree produced by <see cref="UcmdParser.declarationModifier"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitDeclarationModifier([NotNull] UcmdParser.DeclarationModifierContext context);
+	/// <summary>
 	/// Visit a parse tree produced by <see cref="UcmdParser.functionDeclaration"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

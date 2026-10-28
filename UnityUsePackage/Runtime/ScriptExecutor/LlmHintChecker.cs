@@ -178,12 +178,12 @@ namespace UnityUse.ScriptExecutor
             // TRY_CATCH 规则已移除（2026-08）：try/catch/finally/throw 现在"解析接受 + 降级执行"——
             // try 块按普通块执行，catch/finally/throw 被丢弃（解析时有 Debug.LogWarning 提示），
             // 异常照常终止脚本。不再需要提示 AI 避免写 try-catch。
-            (
-                "CSHARP_FUNCTION_DEF",
-                new Regex(@"\b(?:public|private|protected|internal|static)\s+[\w<>\[\],]+\s+\w+\s*\([^;{}]*\)\s*\{", RegexOptions.Compiled),
-                "UCMD function declarations do not support access modifiers (public/private/static...).",
-                "Just drop the modifier: return types and parameter types are supported, e.g. int GetCount() { ... } or function GetPath(t) { return t.name; }"
-            ),
+            // CSHARP_FUNCTION_DEF 已移除（2026-10 修饰词吸收批次）：public/private/protected/
+            // internal/static 在函数与类型化声明位被语法层解析丢弃，`static string GetPath(...)`
+            // 是合法可执行脚本——无条件正则会对每个这类合法脚本误报"不支持访问修饰符"
+            //（SWITCH_STATEMENT/ARROW_FUNCTION 同款教训）。语义词（async/virtual/override/
+            // abstract/partial/unsafe）仍拒绝：async 由解析失败路径的 ASYNC_SYNTAX 覆盖，
+            // 类模型词无高频证据、不加提示（证据驱动，先有摩擦再加）
             (
                 "THREADING_BLOCK",
                 new Regex(@"Thread\.Sleep\s*\(|SpinWait\.SpinUntil|Monitor\.Wait\s*\(|\.WaitOne\s*\(|Task\.Delay\s*\(|new\s+(?:System\.Threading\.)?(?:Mutex|Semaphore|AutoResetEvent|ManualResetEvent|EventWaitHandle)\b", RegexOptions.Compiled),

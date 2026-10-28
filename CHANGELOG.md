@@ -12,6 +12,29 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **access/static modifiers on declarations are parsed and dropped
+  (supported but not encouraged)** — `public void Foo() {...}`,
+  `private static int Calc(int n) {...}`, `public int x = 5;`,
+  `private TMPro.TMP_Text label;` now execute exactly like their
+  modifier-less forms. The absorbed set is deliberately five
+  semantically-void words for a global-function model (public/private/
+  protected/internal/static, stackable); semantic and class-model words
+  are NOT absorbed and still fail to parse: async (absorbing it would
+  silently rewrite async intent — ASYNC_SYNTAX hint covers it),
+  virtual/override/abstract/partial (class-member code smell), unsafe.
+  The words remain legal identifiers everywhere else (positional
+  absorption, not keyword reservation). Implementation: optional
+  declarationModifiers sub-rule on the three declaration rules +
+  modifier-skip offset in the three routing predicates; AstBuilder
+  drops them, AST unchanged. The CSHARP_FUNCTION_DEF llm-hint retired
+  in the same batch — valid scripts now contain the pattern, so the
+  unconditional regex would false-positive on every legal use
+  (SWITCH_STATEMENT lesson). Docs take a supported-but-discouraged
+  stance: csharp_diff row + CSharpCompatibility §8 sibling block teach
+  "omit the modifier; absorption is a cushion for C# muscle memory".
+  Verified: corpus zero-drift, e69/e70/n32 added to baseline, headless
+  1342/0, live probes (both positions absorb and execute, identifiers
+  untouched, async/virtual still rejected)
 - **plain dotted type declarations are now legal** (`TMPro.TMP_Text t;`,
   `TMPro.TMP_Text t = ...;`, declare-then-assign across statements) — the
   SKILL.md "top agent trap" (Gotcha #2) retires. The grammar already allowed

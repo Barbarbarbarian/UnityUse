@@ -325,6 +325,30 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitDottedIdentifier([NotNull] UcmdParser.DottedIdentifierContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.declarationModifiers"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterDeclarationModifiers([NotNull] UcmdParser.DeclarationModifiersContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.declarationModifiers"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitDeclarationModifiers([NotNull] UcmdParser.DeclarationModifiersContext context) { }
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.declarationModifier"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterDeclarationModifier([NotNull] UcmdParser.DeclarationModifierContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.declarationModifier"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitDeclarationModifier([NotNull] UcmdParser.DeclarationModifierContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.functionDeclaration"/>.
 	/// <para>The default implementation does nothing.</para>
 	/// </summary>

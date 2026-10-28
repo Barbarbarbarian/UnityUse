@@ -784,6 +784,18 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **验证：** 既有语料 dump 零漂移；新增 4 例（e66 三目标形态 / e67 表达式保持 / e68 与数组泛型共存 / n31 缺分号拒绝）入基线；headless 1341/0；活编辑器六探针全绿（含 `TMPro.TMP_Text t;` 绑 null、任务原例带初始化形态、declare-then-assign、成员写/链式调用/裸成员不受损）。
 
+---
+
+### 2026-10-28: 声明修饰词的位置吸收——五词丢弃，语义词照拒；"支持但不鼓励"
+
+**问题：** `public void Foo() { ... }` 这类 C# 式声明是 agent 肌肉记忆的高频事故（解析错且报错指向第二个词、肇事词不可见）。候选处置三条：保留字化（换来干净报错但仍然拒绝、仍烧一轮，且撞"词只在构造上线那天进关键字表"政策——可见性构造永不上线）；维持现状 + CSHARP_FUNCTION_DEF hint（每回合白费一轮）；**位置吸收**（语法层解析丢弃，脚本直接跑）。
+
+**决策：** 位置吸收，吸收集刻意限定五个对全局函数语义为空的词：`public`/`private`/`protected`/`internal`/`static`（可叠加），覆盖函数声明位与类型化声明位（含 var/显式/纯点分全形态）。**语义词照拒**：`async` 吸收等于静默改写异步意图（ASYNC_SYNTAX 已覆盖）；`virtual`/`override`/`abstract`/`partial` 暗示抄类成员代码（后续常伴随 this/基类调用等更多不匹配）；`unsafe` 涉沙盒面。词本身保持合法标识符（`var public = 5` 不受扰）——仅位置吸收，不进关键字表。实现：三条声明规则加可选 `declarationModifiers` 子规则（文本谓词兜底），三个路由谓词统一经 `DeclarationModifierOffset()` 跳过前导修饰词链；AstBuilder 丢弃，AST/安全层零变化。**CSHARP_FUNCTION_DEF hint 同批退役**——吸收后合法脚本即含该模式，无条件正则必然误报（SWITCH_STATEMENT 同款教训）。
+
+**文档体例（"支持但不鼓励"）：** 机制如实记载（csharp_diff 行为差异行 + §8 同族宽容块），但推荐方向单一——省略修饰词；吸收定位为给 C# 肌肉记忆的缓冲垫，不作为特性宣传。
+
+**验证：** 既有语料零漂移；e69（函数位，含叠加与 protected internal）/e70（字段位，含修饰词+纯点分组合）/n32（async/virtual 仍拒）入基线；headless 1342/0；活编辑器六探针（双位吸收执行成功、标识符无扰、async 拒且带 ASYNC_SYNTAX、virtual 拒且无退役 hint 残留）。
+
 ### 2026-10-28: CLI 类型化退出码——Retry 语义为设计轴心
 
 **问题：** CLI 任何失败都退出 1，shell/CI 包装器必须解析输出才能分支；且全量盘点发现五个"失败但 exit 0"的静默洞（未知命令、非法参数、解释器层逃逸异常、`run` 批处理文件缺失、`script_ref`/`usl_ref` 未知 section——错误还全打在 stdout），"任何失败非零"的既有契约实际不成立。

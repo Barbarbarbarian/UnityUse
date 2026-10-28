@@ -215,21 +215,38 @@ namespace UnityUse.Test.Editor {
 		}
 
 		[Test]
-		public void CSharpStyleFunctionDef_ReturnsFunctionHint()
+		public void ModifierFunctionDef_Absorbed_Executes_NoHint()
 		{
-			// agent 反馈：写 C# 式函数声明 static string GetPath(Transform t) { ... } 得到
-			// 难以理解的解析错误。应提示改用 UCMD 的 function 语法。
-			var path = WriteTempScript("hint_funcdef_test.ucmd",
-				"static string GetPath(Transform t) { return t.name; }\n");
+			// 2026-10 修饰词吸收批次：public/private/protected/internal/static 在函数与
+			// 类型化声明位被解析丢弃——static string GetPath(...) 直接执行成功，且不得
+			// 出现已退役的 CSHARP_FUNCTION_DEF 误报（合法脚本含该模式，无条件正则会误报）
+			var path = WriteTempScript("hint_funcdef_absorbed_test.ucmd",
+				"static string GetPath(Transform t) { return t.name; }\n" +
+				"public int Calc(int n) { return n * 2; }\n" +
+				"return Calc(21);\n");
 
 			var parameters = ParamsJson(path);
-			ExpectFailureLog();
 			var result = ScriptCommands.ExecuteScript(parameters);
 
-			Assert.IsFalse(result.success, "C# 式函数声明应执行失败");
-			CollectionAssert.Contains(
-				result.llm_hints.Select(h => h.code).ToList(),
-				"CSHARP_FUNCTION_DEF");
+			Assert.IsTrue(result.success, "修饰词函数声明应被吸收并执行成功");
+			Assert.AreEqual(42, int.Parse(result.data?.return_value?.ToString() ?? "0"));
+			var codes = result.llm_hints?.Select(h => h.code).ToList() ?? new List<string>();
+			CollectionAssert.DoesNotContain(codes, "CSHARP_FUNCTION_DEF",
+				"吸收后合法脚本不得再触发已退役的修饰词提示");
+		}
+
+		[Test]
+		public void SemanticModifier_StillRejected_WithAsyncHint()
+		{
+			// 语义词不吸收：async void Foo() 仍解析失败，ASYNC_SYNTAX 定向提示指路
+			var path = WriteTempScript("hint_async_func_test.ucmd",
+				"async void Foo() { print(1); }\n");
+
+			ExpectFailureLogs(1);
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+
+			Assert.IsFalse(result.success, "async 修饰不应被吸收");
+			CollectionAssert.Contains(result.llm_hints.Select(h => h.code).ToList(), "ASYNC_SYNTAX");
 		}
 
 		[Test]

@@ -1,0 +1,3 @@
+// 语义词/类模型词不吸收（async 吸收=静默改写意图；virtual/override 暗示类成员代码）
+async void Go() { print(1); }
+virtual void V() { print(2); }

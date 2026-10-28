@@ -261,6 +261,7 @@ Return value from the live run: `fib(10)=55 avg=75.3 top=boss:99 size=many safeD
 - String escapes `\n` `\t` `\r` `\\` `\"` and **Unicode `\uXXXX` / `\UXXXXXXXX`** in string/interpolated literals (`"45\u00B0"` → `45°`; unknown escapes stay lenient, `\x` not supported); char literals `'x'`, `'\n'`, `'\u00B0'`
 - Ternary `cond ? a : b`, `as` casts, `(T)null` null-cast declarations
 - Explicit declarations: primitive keywords, using-resolved short names (`Button b = null;`), **plain dotted names** (`TMPro.TMP_Text t;`, `TMPro.TMP_Text t = null;`), and generic forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`, `Dictionary<string, int> d;`)
+- **Access/static modifiers are parsed and dropped** (`public void Foo() {...}`, `private static int x = 5;`) — works, but omit them; top-level functions are global anyway. `async`/`virtual`/`override`/`abstract`/`partial` are NOT absorbed (parse error)
 - **Object / collection initializers**: `new int[]{1,2}`, `new List<int> { 1, 2 }`, `new Dictionary<string, int> { { "k", 1 } }` (add form; indexer form `["k"] = 1` is a parse error)
 - **Array-type declarations**: `int[] a = new int[]{1,2};` and bare shorthand `int[] a = {1,2};`
 - **`is` type checks** (returns bool; `null is T` is false) — pattern binding (`is T x`) NOT supported
@@ -279,7 +280,6 @@ Not supported (parse or resolution error):
 
 - Pattern binding `obj is T x` — use `as` + null check
 - Null-conditional indexing `x?[0]` — use `if (x != null) { ... x[0] ... }`
-- Access modifiers on functions (`public` / `static void F() {...}`) — drop the modifier; typed returns and parameters are fine
 - Named arguments (`Foo(arg: 1)`) — pass arguments positionally
 
 ### Built-in Variables and Functions
@@ -391,4 +391,4 @@ CLI only (MCP tools return results — no process exit). Typed exit codes: **bra
 | 143 | — | yes | Terminated by SIGTERM (Unix only) |
 
 - `--json` failure envelopes carry `error.exit_code` and `error.retryable`; `help --json` embeds the full `exit_codes` table.
-- Scripts that asserted `== 1` on failures should test nonzero instead (typed codes since 2026-10-28; "failure implies nonzero" is unchanged).
+- Scripts that asserted `== 1` on failures should test nonzero instead (typed codes; "failure implies nonzero" is unchanged).

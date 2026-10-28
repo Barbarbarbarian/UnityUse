@@ -1,0 +1,5 @@
+// 访问/静态修饰词吸收（2026-10，支持但不鼓励）：函数声明位解析并丢弃
+public void Pub() { print(1); }
+private static int Calc(int n) { return n * 2; }
+protected internal float Mix(float a) { return a; }
+Pub();

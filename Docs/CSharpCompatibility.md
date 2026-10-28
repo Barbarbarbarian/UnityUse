@@ -334,6 +334,20 @@ var rb = go.GetComponent(type);
 **设计理由**：
 LLM 训练语料中存在 `GetComponent("TypeName")` 这种写法，与其要求 LLM 完全避免，不如兼容这种常见模式，提升用户体验。
 
+**同族宽容：声明上的访问/静态修饰词（2026-10 吸收批次，"支持但不鼓励"）**
+
+`public` / `private` / `protected` / `internal` / `static`（可叠加）出现在**函数声明与类型化声明的类型位之前**时被语法层解析并丢弃，AstBuilder 不入 AST：
+
+```ucmd
+public void Setup() { ... }              // 等价于 void Setup() { ... }
+private static int Calc(int n) { ... }   // 等价于 int Calc(int n) { ... }
+public int counter = 5;                  // 等价于 int counter = 5;
+```
+
+**边界（刻意不对称）**：吸收集仅限五个对全局函数语义为空的词——顶层函数本就全局、无类模型，丢弃无语义损失。语义词与类模型暗示词**不吸收**，照常解析错误：`async`（吸收等于静默改写异步意图，ASYNC_SYNTAX 提示指路）、`virtual`/`override`/`abstract`/`partial`（暗示抄类成员代码）、`unsafe`。词本身保持合法标识符地位（`var public = 5` 不受影响）——仅位置吸收，不进关键字表。
+
+**推荐**：直接省略修饰词。吸收是给 C# 肌肉记忆的缓冲垫，不是特性——修饰词在 UCMD 没有任何可观察效果。
+
 ---
 
 ## 9. UnityEngine.Object 静态方法的全局回退（LLM 兼容性）

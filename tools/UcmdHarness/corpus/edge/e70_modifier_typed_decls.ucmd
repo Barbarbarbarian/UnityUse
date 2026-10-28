@@ -1,0 +1,6 @@
+// 字段形声明的修饰词吸收：基元/短名/纯点分/泛型与数组均可带
+public int counter = 5;
+private UnityEngine.GameObject target;
+public static bool flag = true;
+internal List<int> counts;
+counter = counter + 1;

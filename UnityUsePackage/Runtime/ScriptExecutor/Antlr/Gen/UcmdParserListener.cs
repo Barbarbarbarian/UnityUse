@@ -278,6 +278,26 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitDottedIdentifier([NotNull] UcmdParser.DottedIdentifierContext context);
 	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.declarationModifiers"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterDeclarationModifiers([NotNull] UcmdParser.DeclarationModifiersContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.declarationModifiers"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitDeclarationModifiers([NotNull] UcmdParser.DeclarationModifiersContext context);
+	/// <summary>
+	/// Enter a parse tree produced by <see cref="UcmdParser.declarationModifier"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterDeclarationModifier([NotNull] UcmdParser.DeclarationModifierContext context);
+	/// <summary>
+	/// Exit a parse tree produced by <see cref="UcmdParser.declarationModifier"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitDeclarationModifier([NotNull] UcmdParser.DeclarationModifierContext context);
+	/// <summary>
 	/// Enter a parse tree produced by <see cref="UcmdParser.functionDeclaration"/>.
 	/// </summary>
 	/// <param name="context">The parse tree.</param>

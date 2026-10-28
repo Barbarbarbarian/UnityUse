@@ -16336,6 +16336,165 @@ root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
+ACCEPT corpus\edge\e69_modifier_function_decls.ucmd
+root : Program
+root.Statements = List`1[4]
+root.Statements[0] : FunctionDeclaration
+root.Statements[0].ReturnTypeName = String:"void"
+root.Statements[0].Name = String:"Pub"
+root.Statements[0].Parameters = List`1[0]
+root.Statements[0].Body : BlockStatement
+root.Statements[0].Body.Statements = List`1[1]
+root.Statements[0].Body.Statements[0] : ExpressionStatement
+root.Statements[0].Body.Statements[0].Expression : MethodCallExpression
+root.Statements[0].Body.Statements[0].Expression.Target = null
+root.Statements[0].Body.Statements[0].Expression.MethodName = String:"print"
+root.Statements[0].Body.Statements[0].Expression.TypeArgument = null
+root.Statements[0].Body.Statements[0].Expression.IsConditional = Boolean:False
+root.Statements[0].Body.Statements[0].Expression.Arguments = List`1[1]
+root.Statements[0].Body.Statements[0].Expression.Arguments[0] : LiteralExpression
+root.Statements[0].Body.Statements[0].Expression.Arguments[0].Value = Int32:1
+root.Statements[0].Body.Statements[0].Expression.Arguments[0].Type = LiteralType:Integer
+root.Statements[0].Body.Statements[0].Expression.Arguments[0].Line = Int32:2
+root.Statements[0].Body.Statements[0].Expression.Arguments[0].Column = Int32:27
+root.Statements[0].Body.Statements[0].Expression.Line = Int32:2
+root.Statements[0].Body.Statements[0].Expression.Column = Int32:21
+root.Statements[0].Body.Statements[0].Line = Int32:2
+root.Statements[0].Body.Statements[0].Column = Int32:21
+root.Statements[0].Body.Line = Int32:2
+root.Statements[0].Body.Column = Int32:19
+root.Statements[0].Line = Int32:2
+root.Statements[0].Column = Int32:1
+root.Statements[1] : FunctionDeclaration
+root.Statements[1].ReturnTypeName = String:"int"
+root.Statements[1].Name = String:"Calc"
+root.Statements[1].Parameters = List`1[1]
+root.Statements[1].Parameters[0] : FunctionParameter
+root.Statements[1].Parameters[0].Name = String:"n"
+root.Statements[1].Parameters[0].TypeName = String:"int"
+root.Statements[1].Body : BlockStatement
+root.Statements[1].Body.Statements = List`1[1]
+root.Statements[1].Body.Statements[0] : ReturnStatement
+root.Statements[1].Body.Statements[0].Value : BinaryExpression
+root.Statements[1].Body.Statements[0].Value.Left : IdentifierExpression
+root.Statements[1].Body.Statements[0].Value.Left.Name = String:"n"
+root.Statements[1].Body.Statements[0].Value.Left.TypeArgument = null
+root.Statements[1].Body.Statements[0].Value.Left.Line = Int32:3
+root.Statements[1].Body.Statements[0].Value.Left.Column = Int32:41
+root.Statements[1].Body.Statements[0].Value.Operator = TokenType:Asterisk
+root.Statements[1].Body.Statements[0].Value.Right : LiteralExpression
+root.Statements[1].Body.Statements[0].Value.Right.Value = Int32:2
+root.Statements[1].Body.Statements[0].Value.Right.Type = LiteralType:Integer
+root.Statements[1].Body.Statements[0].Value.Right.Line = Int32:3
+root.Statements[1].Body.Statements[0].Value.Right.Column = Int32:45
+root.Statements[1].Body.Statements[0].Value.Line = Int32:3
+root.Statements[1].Body.Statements[0].Value.Column = Int32:45
+root.Statements[1].Body.Statements[0].Line = Int32:3
+root.Statements[1].Body.Statements[0].Column = Int32:34
+root.Statements[1].Body.Line = Int32:3
+root.Statements[1].Body.Column = Int32:32
+root.Statements[1].Line = Int32:3
+root.Statements[1].Column = Int32:1
+root.Statements[2] : FunctionDeclaration
+root.Statements[2].ReturnTypeName = String:"float"
+root.Statements[2].Name = String:"Mix"
+root.Statements[2].Parameters = List`1[1]
+root.Statements[2].Parameters[0] : FunctionParameter
+root.Statements[2].Parameters[0].Name = String:"a"
+root.Statements[2].Parameters[0].TypeName = String:"float"
+root.Statements[2].Body : BlockStatement
+root.Statements[2].Body.Statements = List`1[1]
+root.Statements[2].Body.Statements[0] : ReturnStatement
+root.Statements[2].Body.Statements[0].Value : IdentifierExpression
+root.Statements[2].Body.Statements[0].Value.Name = String:"a"
+root.Statements[2].Body.Statements[0].Value.TypeArgument = null
+root.Statements[2].Body.Statements[0].Value.Line = Int32:4
+root.Statements[2].Body.Statements[0].Value.Column = Int32:48
+root.Statements[2].Body.Statements[0].Line = Int32:4
+root.Statements[2].Body.Statements[0].Column = Int32:41
+root.Statements[2].Body.Line = Int32:4
+root.Statements[2].Body.Column = Int32:39
+root.Statements[2].Line = Int32:4
+root.Statements[2].Column = Int32:1
+root.Statements[3] : ExpressionStatement
+root.Statements[3].Expression : MethodCallExpression
+root.Statements[3].Expression.Target = null
+root.Statements[3].Expression.MethodName = String:"Pub"
+root.Statements[3].Expression.TypeArgument = null
+root.Statements[3].Expression.IsConditional = Boolean:False
+root.Statements[3].Expression.Arguments = List`1[0]
+root.Statements[3].Expression.Line = Int32:5
+root.Statements[3].Expression.Column = Int32:1
+root.Statements[3].Line = Int32:5
+root.Statements[3].Column = Int32:1
+root.CompilerNotes = List`1[0]
+root.Line = Int32:0
+root.Column = Int32:0
+
+ACCEPT corpus\edge\e70_modifier_typed_decls.ucmd
+root : Program
+root.Statements = List`1[5]
+root.Statements[0] : VarDeclaration
+root.Statements[0].Name = String:"counter"
+root.Statements[0].TypeName = String:"int"
+root.Statements[0].Initializer : LiteralExpression
+root.Statements[0].Initializer.Value = Int32:5
+root.Statements[0].Initializer.Type = LiteralType:Integer
+root.Statements[0].Initializer.Line = Int32:2
+root.Statements[0].Initializer.Column = Int32:22
+root.Statements[0].Line = Int32:2
+root.Statements[0].Column = Int32:1
+root.Statements[1] : VarDeclaration
+root.Statements[1].Name = String:"target"
+root.Statements[1].TypeName = String:"UnityEngine.GameObject"
+root.Statements[1].Initializer = null
+root.Statements[1].Line = Int32:3
+root.Statements[1].Column = Int32:1
+root.Statements[2] : VarDeclaration
+root.Statements[2].Name = String:"flag"
+root.Statements[2].TypeName = String:"bool"
+root.Statements[2].Initializer : LiteralExpression
+root.Statements[2].Initializer.Value = Boolean:True
+root.Statements[2].Initializer.Type = LiteralType:Boolean
+root.Statements[2].Initializer.Line = Int32:4
+root.Statements[2].Initializer.Column = Int32:27
+root.Statements[2].Line = Int32:4
+root.Statements[2].Column = Int32:1
+root.Statements[3] : VarDeclaration
+root.Statements[3].Name = String:"counts"
+root.Statements[3].TypeName = String:"List<int>"
+root.Statements[3].Initializer = null
+root.Statements[3].Line = Int32:5
+root.Statements[3].Column = Int32:1
+root.Statements[4] : ExpressionStatement
+root.Statements[4].Expression : AssignmentExpression
+root.Statements[4].Expression.Target : IdentifierExpression
+root.Statements[4].Expression.Target.Name = String:"counter"
+root.Statements[4].Expression.Target.TypeArgument = null
+root.Statements[4].Expression.Target.Line = Int32:6
+root.Statements[4].Expression.Target.Column = Int32:1
+root.Statements[4].Expression.Value : BinaryExpression
+root.Statements[4].Expression.Value.Left : IdentifierExpression
+root.Statements[4].Expression.Value.Left.Name = String:"counter"
+root.Statements[4].Expression.Value.Left.TypeArgument = null
+root.Statements[4].Expression.Value.Left.Line = Int32:6
+root.Statements[4].Expression.Value.Left.Column = Int32:11
+root.Statements[4].Expression.Value.Operator = TokenType:Plus
+root.Statements[4].Expression.Value.Right : LiteralExpression
+root.Statements[4].Expression.Value.Right.Value = Int32:1
+root.Statements[4].Expression.Value.Right.Type = LiteralType:Integer
+root.Statements[4].Expression.Value.Right.Line = Int32:6
+root.Statements[4].Expression.Value.Right.Column = Int32:21
+root.Statements[4].Expression.Value.Line = Int32:6
+root.Statements[4].Expression.Value.Column = Int32:21
+root.Statements[4].Expression.Line = Int32:6
+root.Statements[4].Expression.Column = Int32:1
+root.Statements[4].Line = Int32:6
+root.Statements[4].Column = Int32:1
+root.CompilerNotes = List`1[0]
+root.Line = Int32:0
+root.Column = Int32:0
+
 REJECT corpus\edge\n01_unterminated_string.ucmd
   error L1:24 Unexpected token: '<EOF>' (expected ',' or ';')
 ACCEPT corpus\edge\n02_unterminated_comment.ucmd
@@ -16444,6 +16603,9 @@ REJECT corpus\edge\n30_switch_missing_break.ucmd
   error L3:14 Line 3, Column 14: switch section must end with 'break;' (or return/throw/continue) — UCMD has no fallthrough: this section exits implicitly and the next case never runs, silently doing LESS than the C-style cascade you may have intended. Add 'break;', or restructure cascade logic as explicit per-case function calls. (Implicit exit is allowed only for the LAST section.)
 REJECT corpus\edge\n31_pure_dotted_decl_missing_semi.ucmd
   error L2:17 Expected ';' (UCMD requires semicolons after statements — statement ends at line 2)
+REJECT corpus\edge\n32_semantic_modifiers_rejected.ucmd
+  error L2:1 Unexpected token: 'async'
+  error L2:29 Unexpected token: 'virtual'
 REJECT corpus\negative\bad_exp.ucmd
   error L1:3 The input string '1e' was not in a correct format.
 ACCEPT corpus\negative\bare_block.ucmd
