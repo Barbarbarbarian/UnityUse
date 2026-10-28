@@ -167,17 +167,17 @@ it became a derived field), not official release dates.
 
 ### Changed
 
-- **scan stops exposing pipe names; project_path is the instance identifier**
-  (agent-facing surfaces only — `pair` still accepts full pipe names for old
-  saved configs). CLI `scan` gains `--verbose` (text output drops the
-  `[pipe_name]` bracket, JSON drops the `name` field — the flag brings both
-  back); MCP `scan` gains `include_pipe_name=true` (same effect) and its
-  responses now omit null fields (`host`/`port` on local editors no longer
-  serialize as null). Motivation: the pipe name is a path-derived hash — an
-  implementation detail agents would copy into scripts and lose on the next
-  rename; project_path is the stable handle the self-heal mechanism already
-  keys on. Docs/SKILL examples updated to path form; the `pair` help demotes
-  the pipe-name form to legacy
+- **scan stops listing pipe names in text output; project_path is the instance
+  identifier** (`pair` still accepts full pipe names for old saved configs).
+  CLI `scan` text output drops the `[pipe_name]` bracket unless `--verbose`;
+  `scan --json` always carries the machine-addressable `pipe` field (renamed
+  from `name`) for scripted consumers; MCP `scan` gains `include_pipe_name=true`
+  (default omits) and its responses now omit null fields (`host`/`port` on
+  local editors no longer serialize as null). Motivation: the pipe name is a
+  path-derived hash — an implementation detail agents would copy into scripts
+  and lose on the next rename; project_path is the stable handle the self-heal
+  mechanism already keys on. Docs/SKILL examples updated to path form; the
+  `pair` help demotes the pipe-name form to legacy
 - **Editor/Player pipe names carry a path-hash suffix (BREAKING for anyone
   keying on the bare name)**: `unity_use_<basename>` →
   `unity_use_<basename>_<8hex>` where the hash derives deterministically

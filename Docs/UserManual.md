@@ -281,7 +281,7 @@ cube.name = "MyCube";
 UnityUse scan                        # 实例清单带工程路径 / 版本 / 存活状态
 UnityUse pair                        # 自动配对（仅一个实例时）
 UnityUse pair /path/to/MyProject     # 按工程路径配对（完整路径 / 路径尾 Dev/MyGame / 目录名皆可）
-UnityUse pair unity_use_myproject_a1b2c3d4   # 按完整管道名配对（旧形态，兼容旧配置；scan 已不再列出管道名）
+UnityUse pair unity_use_myproject_a1b2c3d4   # 按完整管道名配对（旧形态，兼容旧配置；scan 文本输出不显示管道名，--json 携带可寻址 pipe 字段）
 UnityUse pair 192.168.1.100:62211   # 按 host:port 配对（TCP）
 ```
 

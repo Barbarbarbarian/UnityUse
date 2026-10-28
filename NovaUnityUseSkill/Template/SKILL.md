@@ -34,7 +34,7 @@ UnityUse help <command>          # detailed help
 
 | Command | Description |
 |---------|-------------|
-| `scan [query] [--include-lan]` | Scan for Unity instances with live metadata (project_path / unity_version / responding per instance; dead sockets show as `[not responding]`). Local NamedPipes only by default; `--include-lan` adds LAN Players via UDP probe — the Player must have Enable Lan Discovery checked |
+| `scan [query] [--include-lan]` | Scan for Unity instances with live metadata (pipe / project_path / unity_version / responding per instance — `pipe` in JSON is the machine-addressable form for scripts, project_path is the identifier agents should use; dead sockets show as `[not responding]`). Local NamedPipes only by default; `--include-lan` adds LAN Players via UDP probe — the Player must have Enable Lan Discovery checked |
 | `pair [project_path\|name\|host:port] [--include-lan] [--token T]` | Pair with a Unity instance: project path (exact/suffix/folder name), full pipe name, or host:port. Auto-pair: the only instance, or with several live the one whose project root contains the cwd (always announced with the project path) |
 | `list_hierarchy [path] [--depth=N] [--scripts-only] [--id=N]` | List scene hierarchy (`--depth` negative = unlimited, 0 = root only; scene-qualified paths incl. `scene:DontDestroyOnLoad` — see Scene Object Path Format) |
 | `get_object <path\|--id=N> [--props=f1,f2]` | Get detailed info of a scene object (component properties; `--props` limits to named fields — strict as-is names, only the `m_` prefix is stripped). Field names are raw serialized names (`m_LocalPosition`...); `m_LocalRotation` carries an euler note (`note: "euler: (x,y,z)"`, local/Inspector semantics — rendered as an adjacent `── euler:` line in text output). Carries screen geometry (Screen: pos/rect/view[/camera] + note) — rect semantics: UI=four-corner projection, 3D=bounds projection, group=aggregated descendant renderer bounds |
@@ -69,7 +69,7 @@ UnityUse pair
 # Pair by project path (full path, path suffix like 'Dev/MyGame', or just the folder name)
 UnityUse pair /Users/me/Dev/MyGame
 
-# Pair by full pipe name (legacy form, still accepted — scan identifies instances by project path; pipe names are internal)
+# Pair by full pipe name (legacy form, still accepted — scan identifies instances by project path; --json also carries the addressable "pipe" field)
 UnityUse pair unity_use_mygame_a1b2c3d4
 
 # Pair with Runtime Player by host:port (TCP)
