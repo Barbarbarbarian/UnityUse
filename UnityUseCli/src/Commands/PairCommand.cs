@@ -159,7 +159,7 @@ Examples:
                 PrintConnectionInfo(direct);
                 return;
             }
-            WriteError($"Pairing failed: {direct.Error}");
+            WriteError($"Pairing failed: {direct.Error}", "connection");
             return;
         }
 
@@ -170,18 +170,20 @@ Examples:
         switch (target.Kind)
         {
             case PairTargetKind.None:
-                WriteError("No Unity instances found. Make sure Unity Editor is running.");
+                WriteError("No Unity instances found. Make sure Unity Editor is running.", "connection");
                 return;
             case PairTargetKind.NotFound:
                 WriteError($"No live instance matches '{arg}'. Live instance(s):\n{PairingPolicy.FormatCandidates(probed)}\n" +
-                           "Accepted: full pipe name | project path (exact/suffix/basename) | host:port");
+                           "Accepted: full pipe name | project path (exact/suffix/basename) | host:port", "connection");
                 return;
             case PairTargetKind.Ambiguous:
-                // 多候选是"需要显式选择"的失败形态：列清单带工程路径，exit 1（此前文本模式 exit 0）
+                // 多候选是"需要显式选择"的失败形态：列清单带工程路径。
+                // type=connection（与自动配对路径统一，2026-10-28 拍板；exit 3）——
+                // Retry 列注记：给出唯一目标后才可能成功
                 WriteError(
                     $"{target.Candidates.Count} live instances match" +
                     (arg != null ? $" '{arg}'" : " (the working directory does not uniquely identify one)") +
-                    $" — specify one: pair <project-path-or-pipe-name>\n{PairingPolicy.FormatCandidates(target.Candidates)}", "cli");
+                    $" — specify one: pair <project-path-or-pipe-name>\n{PairingPolicy.FormatCandidates(target.Candidates)}", "connection");
                 return;
         }
 
@@ -211,7 +213,7 @@ Examples:
                 PrintConnectionInfo(tcpResult);
                 return;
             }
-            WriteError($"Pairing failed: {tcpResult.Error}");
+            WriteError($"Pairing failed: {tcpResult.Error}", "connection");
             return;
         }
 
@@ -226,7 +228,7 @@ Examples:
         }
         else
         {
-            WriteError($"Pairing failed: {result.Error}");
+            WriteError($"Pairing failed: {result.Error}", "connection");
         }
     }
 }

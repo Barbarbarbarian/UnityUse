@@ -65,7 +65,7 @@ Examples:
                 !result.TryGetProperty("addons", out var addonsEl) ||
                 addonsEl.ValueKind != JsonValueKind.Array)
             {
-                WriteError("Unexpected response format from Unity");
+                WriteError("Unexpected response format from Unity", "protocol");
                 return;
             }
 
@@ -86,7 +86,7 @@ Examples:
         }
         catch (Exception ex)
         {
-            WriteError($"Failed to parse addon list: {ex.Message}");
+            WriteError($"Failed to parse addon list: {ex.Message}", "protocol");
         }
     }
 

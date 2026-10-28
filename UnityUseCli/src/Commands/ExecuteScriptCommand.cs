@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using UnityUse.Cli.CliFramework;
 using UnityUse.Core.Models;
 using UnityUse.Core.Services;
 
@@ -159,7 +160,7 @@ Examples:
         {
             // JSON 模式：stdout 必须保持单一可解析文档，脚本级失败（外层 success=true 但
             // result.success=false）以非零退出码标记（2026-10 评测：shell 层此前无法用退出码判成败）
-            if (LooksLikeScriptFailure(jsonStr)) Environment.ExitCode = 1;
+            if (LooksLikeScriptFailure(jsonStr)) Environment.ExitCode = ExitCodes.Unity;
             return;
         }
         if (ProcessResponse(jsonStr)) return;
@@ -285,7 +286,7 @@ Examples:
                     Console.WriteLine("Script execution failed.");
 
                     // 脚本级失败 → 非零退出码（shell 层判定用；stdout 文本结构不变，纯增量）
-                    Environment.ExitCode = 1;
+                    Environment.ExitCode = ExitCodes.Unity;
 
                     // 失败前已打印的 log() 输出按成功同款格式保留（2026-10 评测：侦察脚本打印
                     // 半份发现后崩溃，诊断信息曾随失败全丢）。展示上限 200 行防管道膨胀——

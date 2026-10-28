@@ -153,11 +153,11 @@ Examples:
                 {
                     if (result.TryGetProperty("error", out var err))
                     {
-                        WriteError(err.GetString() ?? "Unknown error");
+                        WriteError(err.GetString() ?? "Unknown error", "unity");
                     }
                     else
                     {
-                        WriteError("Screenshot failed");
+                        WriteError("Screenshot failed", "unity");
                     }
                     return;
                 }

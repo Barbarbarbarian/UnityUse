@@ -1,7 +1,12 @@
-﻿namespace UnityUse.Cli.CliFramework
+﻿using System.Text.Json;
+
+namespace UnityUse.Cli.CliFramework
 {
     public class CommandInterpreter
     {
+        // --json 模式 help 输出的序列化选项（单一 JSON 文档，字段名单词形式无需 naming policy）
+        private static readonly JsonSerializerOptions HelpJsonOptions = new() { WriteIndented = true };
+
         private readonly Dictionary<string, Command> _commands = new Dictionary<string, Command>(StringComparer.OrdinalIgnoreCase);
         public Action<string> OnOutput { get; set; } = _ => { };
 
@@ -98,13 +103,14 @@
 
                 if (!_commands.TryGetValue(commandName, out Command? cmd))
                 {
-                    OnOutput?.Invoke($"Command not found: '{commandName}'");
+                    // 2026-10-28 前：打到 stdout 且 exit 0（失败被伪装成成功）；现在归 cli=2 走 stderr
+                    ExitCodes.WriteError($"Command not found: '{commandName}'. Type 'help' for available commands.", "cli");
                     return true;
                 }
 
                 if (!cmd.Validate(parameters))
                 {
-                    OnOutput?.Invoke($"Invalid arguments. Usage: {cmd.Usage}");
+                    ExitCodes.WriteError($"Invalid arguments. Usage: {cmd.Usage}", "cli");
                     return true;
                 }
 
@@ -113,16 +119,12 @@
             }
             catch (Exception ex)
             {
-	            if (ex is AggregateException aggEx) {
-		            OnOutput?.Invoke("Execution error:");
-		            foreach (var innerException in aggEx.InnerExceptions) {
-			            OnOutput?.Invoke(innerException.Message);
-			            OnOutput?.Invoke(innerException.StackTrace ?? string.Empty);
-			            OnOutput?.Invoke("---");
-		            }
-	            } else {
-					OnOutput?.Invoke($"Execution error: {ex.Message}\n{ex.StackTrace}");
-	            }
+                // 解释器层逃逸异常（2026-10-28 前打 stdout 且 exit 0）：收进 cli 失败信封 + exit 2。
+                // message 标注 internal——这是命令实现的 bug，不是用户用法问题
+                var detail = ex is AggregateException agg
+                    ? string.Join("\n", agg.InnerExceptions.Select(i => $"{i.Message}\n{i.StackTrace}"))
+                    : $"{ex.Message}\n{ex.StackTrace}";
+                ExitCodes.WriteError($"unexpected CLI error (internal): {detail}", "cli");
                 return false;
             }
         }
@@ -131,6 +133,30 @@
         {
             if (parameters.Length == 0)
             {
+                if (CliOptions.JsonMode)
+                {
+                    // --json 模式：help 也是单一 JSON 文档（携带退出码表），stdout 可被 jq 解析
+                    var doc = new
+                    {
+                        commands = _commands.Values.Distinct().Select(c => new
+                        {
+                            name = c.Name,
+                            alias = c.Alias,
+                            description = c.Description,
+                            usage = c.Usage
+                        }).ToList(),
+                        exit_codes = ExitCodes.Table.Select(r => new
+                        {
+                            code = r.Code,
+                            name = r.Name,
+                            type = r.Type == "" ? null : r.Type,
+                            retry = r.Retry,
+                            meaning = r.Meaning
+                        }).ToList()
+                    };
+                    Console.WriteLine(JsonSerializer.Serialize(doc, HelpJsonOptions));
+                    return;
+                }
                 OnOutput?.Invoke("Available commands:");
                 var seenCommands = new HashSet<Command>();
                 foreach (var kvp in _commands)
@@ -144,6 +170,7 @@
                 }
                 OnOutput?.Invoke("\nType 'help <command>' for details");
                 OnOutput?.Invoke(GlobalOptionsHelp);
+                OnOutput?.Invoke("\n" + ExitCodes.HelpTable());
             }
             else if (_commands.TryGetValue(parameters[0], out Command? cmd))
             {
@@ -173,7 +200,8 @@
             "\nGlobal option --json (or --format=json, or env UNITYUSE_JSON=1), usable with ANY command:\n" +
             "  stdout is always a single JSON document. Success -> {\"id\",\"success\":true,\"result\",...}, exit 0.\n" +
             "  Any failure (Unity handler error, business error, connection, protocol limit) ->\n" +
-            "  {\"id\",\"success\":false,\"error\":{\"message\",\"type\"},\"_reminder\"}, exit 1. type is one of\n" +
+            "  {\"id\",\"success\":false,\"error\":{\"message\",\"type\",\"exit_code\",\"retryable\"},\"_reminder\"}. The\n" +
+            "  process exit code = f(error.type) (see Exit codes) — nonzero on failure. type is one of\n" +
             "  unity|connection|cli|protocol|timeout. Local failures (connection/usage) print the envelope\n" +
             "  on stderr and leave stdout empty. get_object --json additionally maps componentDetails[].\n" +
             "  properties to the structured [{key,value,display}] array and renames children_summary to children.\n" +
@@ -186,7 +214,8 @@
         {
             if (!File.Exists(filePath))
             {
-                OnOutput?.Invoke($"File not found: {filePath}");
+                // 2026-10-28 前：打到 stdout 且 exit 0
+                ExitCodes.WriteError($"run: file not found: {filePath}", "cli");
                 return;
             }
 

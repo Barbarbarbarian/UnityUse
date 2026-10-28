@@ -120,7 +120,7 @@ Examples:
             // 内层业务错误（success=false + error 在 result 里）
             if (GetBoolProperty(result, "success") == false)
             {
-                WriteError(GetStringProperty(result, "error") ?? "Unknown error");
+                WriteError(GetStringProperty(result, "error") ?? "Unknown error", "unity");
                 return;
             }
 

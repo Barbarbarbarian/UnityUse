@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UnityUse.Cli.CliFramework;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
@@ -43,7 +44,7 @@ Examples:
         var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
         if (flags == null)
         {
-            Environment.Exit(1);
+            ExitCodes.ExitWithCurrentCode();
             return;
         }
 
@@ -60,7 +61,7 @@ Examples:
         if (!paramDict.ContainsKey("script_path") && !paramDict.ContainsKey("code"))
         {
             WriteError("usl requires a script: <file> or --code=<source>");
-            Environment.Exit(1);
+            ExitCodes.ExitWithCurrentCode();
             return;
         }
 
@@ -103,7 +104,7 @@ Examples:
                         }
                     }
                     WriteError(GetStringProperty(result, "error") ?? "run_usl failed", "unity");
-                    Environment.Exit(1);
+                    ExitCodes.ExitWithCurrentCode();
                     return;
                 }
 
@@ -134,12 +135,21 @@ Examples:
                                     var msg = errObj.TryGetProperty("message", out var m) ? m.GetString() : null;
                                     if (msg != null) Console.WriteLine($"Error: L{line} {msg}");
                                 }
-                                if (status == "failed") Environment.Exit(1);
+                                if (status is "failed" or "aborted")
+                                {
+                                    // 2026-10-28 拍板：未完成（failed/aborted）即失败 unity=1，且补 stderr 信封
+                                    var reason = GetStringProperty(st, "finished_reason");
+                                    WriteError($"run_usl script {status}" +
+                                               (reason != null ? $" (reason: {reason})" : "") +
+                                               " — use usl_status / get_logs for details", "unity");
+                                    ExitCodes.ExitWithCurrentCode();
+                                }
                                 return;
                             }
                         }
                     }
-                    Console.WriteLine("Wait timeout (script may still be running; poll usl_status)");
+                    // 等待超时（2026-10-28 拍板）：timeout=5——脚本可能仍在跑，但 --wait 的目标未达成
+                    WriteError("run_usl --wait timed out after 120s (script may still be running; poll usl_status)", "timeout");
                 }
             }
             catch

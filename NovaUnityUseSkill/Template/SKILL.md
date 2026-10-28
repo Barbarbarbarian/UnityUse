@@ -165,7 +165,7 @@ UnityUse execute_script Temp/create_cubes.ucmd --delete-on-success
 
 `execute_script` returns `success=true` only when the script ran to completion without throwing. Three things to know:
 
-- **Exit code**: a failed script (parse/safety/runtime) makes the CLI process exit non-zero (1); success exits 0 — shell-level automation can branch on it. On failure the CLI prints an `Output (printed before the failure)` section (up to 200 lines) ahead of `Errors:` — diagnostics already logged before the crash are never lost, no need to re-run with null guards just to recover them.
+- **Exit code**: a failed script (parse/safety/runtime) makes the CLI process exit non-zero (1 / type `unity` — see Error Handling); success exits 0 — shell-level automation can branch on it. On failure the CLI prints an `Output (printed before the failure)` section (up to 200 lines) ahead of `Errors:` — diagnostics already logged before the crash are never lost, no need to re-run with null guards just to recover them.
 - **Empty output is normal**: `log()` inside a branch that didn't run prints `Output: (none — script ran but log()/print() was not reached)` — re-check the script's conditionals before assuming output was lost.
 - **Unity may reject an operation without failing the script** (e.g. `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script logs a Unity Error but doesn't throw): the rejection appears under `Unity console errors (N)` / the `unity_console_errors` field. Treat that section as "the script ran, but Unity refused an operation — verify the side effect actually happened."
 - **Runtime failures are NOT rolled back**: a `PARTIAL_RESULTS` hint means objects created / properties changed before the failure (plus leftovers from earlier attempts) may still be in the scene. Compare `list_hierarchy`/`get_object` against your plan, clean up (`Destroy` / `DestroyImmediate` — both immediate in Editor scripts), then retry.
@@ -377,7 +377,18 @@ NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer`
 
 ## Error Handling
 
-| Exit Code | Meaning |
-|-----------|---------|
-| 0 | Success |
-| 1 | Error (connection failed, command execution failed, invalid arguments) |
+CLI only (MCP tools return results — no process exit). Typed exit codes: **branch on the exit code first, then on `error.type`** in the `--json` envelope. `Retry` = re-running the same command unchanged can succeed (code-level guidance; the per-failure truth is `error.retryable` in the envelope).
+
+| Exit Code | type | Retry | Meaning |
+|---|---|---|---|
+| 0 | — | — | Success |
+| 1 | unity | no | Unity-side operation failed (incl. UCMD parse/safety/runtime and business errors) |
+| 2 | cli | no | Usage / argument error |
+| 3 | connection | yes | Cannot establish or keep the instance connection — retry after the Editor/Player is back |
+| 4 | protocol | no | Frame format / serialization violation |
+| 5 | timeout | yes | Timed out waiting — retry is usually safe |
+| 130 | — | yes | Interrupted by Ctrl+C (SIGINT) |
+| 143 | — | yes | Terminated by SIGTERM (Unix only) |
+
+- `--json` failure envelopes carry `error.exit_code` and `error.retryable`; `help --json` embeds the full `exit_codes` table.
+- Scripts that asserted `== 1` on failures should test nonzero instead (typed codes since 2026-10-28; "failure implies nonzero" is unchanged).

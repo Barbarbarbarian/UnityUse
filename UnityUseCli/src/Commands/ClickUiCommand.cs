@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UnityUse.Cli.CliFramework;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
@@ -48,7 +49,7 @@ Examples:
         var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
         if (flags == null)
         {
-            Environment.Exit(1);
+            ExitCodes.ExitWithCurrentCode();
             return;
         }
 
@@ -61,7 +62,7 @@ Examples:
             if (!int.TryParse(clickIdStr, out var id))
             {
                 WriteError($"Invalid value for --id: '{clickIdStr}' (expected an integer InstanceId; use a path positional for paths)");
-                Environment.Exit(1);
+                ExitCodes.ExitWithCurrentCode();
                 return;
             }
             paramDict["instance_id"] = id;
@@ -77,7 +78,7 @@ Examples:
                 !float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var py))
             {
                 WriteError($"Invalid --pos format '{pos}'. Expected --pos=x,y (e.g. --pos=960,540)");
-                Environment.Exit(1);
+                ExitCodes.ExitWithCurrentCode();
                 return;
             }
             paramDict["x"] = px;
@@ -95,7 +96,7 @@ Examples:
         if (!paramDict.ContainsKey("path") && !paramDict.ContainsKey("instance_id") && !paramDict.ContainsKey("x"))
         {
             WriteError("click_ui requires a target: <path>, --id=N, or --pos=x,y");
-            Environment.Exit(1);
+            ExitCodes.ExitWithCurrentCode();
             return;
         }
 
@@ -125,7 +126,7 @@ Examples:
                 if (!success)
                 {
                     WriteError(GetStringProperty(result, "error") ?? "click failed", "unity");
-                    Environment.Exit(1);
+                    ExitCodes.ExitWithCurrentCode();
                     return;
                 }
 

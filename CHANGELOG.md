@@ -167,6 +167,32 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **typed exit codes: the CLI process exit code is now a pure function of
+  `error.type`** (unity=1, cli=2, connection=3, protocol=4, timeout=5;
+  130=Ctrl+C/SIGINT, 143=SIGTERM Unix-only), so shell/CI wrappers can branch
+  without parsing output. Behavior change for scripts asserting `== 1` on
+  failures — test nonzero instead; "failure implies nonzero" is unchanged.
+  `help` (text and `--json`) embeds the full table with a Retry column;
+  `--json` failure envelopes carry `error.exit_code` and `error.retryable`.
+  Mapping locked by `tools/ExitCodeMappingTests.cs` (runs in CI).
+- **five silent exit-0 holes closed** (all previously printed the error to
+  stdout AND exited 0): unknown command, invalid arguments, interpreter-level
+  crash, `run` with a missing batch file, and `script_ref`/`usl_ref` unknown
+  section — all now cli=2 with the error on stderr.
+- **11 mistyped error classifications fixed + pairing ambiguity unified**:
+  Unity-side failures that defaulted to type `cli` (text-mode outer
+  success:false funnel, get_object/capture_screenshot/profile_analyze/
+  scan_test+run_tests result errors) are now `unity`; `pair` connection and
+  no-match failures are `connection`; list_addons response-shape failures are
+  `protocol`; the two ExecuteWithConnectionAsync catch-alls agree
+  (`connection`); pairing ambiguity is `connection`=3 on both the explicit
+  `pair` path (was `cli`) and the auto-pair path. Same failure now gets the
+  same type in text and `--json` modes.
+- **`run_usl --wait` no longer exits 0 on non-completion**: 120s wait timeout
+  now exits 5 (type `timeout`, was a silent stdout note + exit 0), and a final
+  status of failed/aborted exits 1 with a proper stderr envelope (failed
+  previously set the exit code without an error envelope; aborted exited 0).
+
 - **scan stops listing pipe names in text output; project_path is the instance
   identifier** (`pair` still accepts full pipe names for old saved configs).
   CLI `scan` text output drops the `[pipe_name]` bracket unless `--verbose`;

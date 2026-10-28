@@ -343,7 +343,7 @@ public abstract class UnityCommandBase : Command
             var connection = await GetConnectedAsync();
             if (connection == null)
             {
-                Environment.Exit(1);
+                ExitCodes.ExitWithCurrentCode();
                 return;
             }
 
@@ -356,13 +356,13 @@ public abstract class UnityCommandBase : Command
             {
                 // 命令已发出但等不到响应:可能已执行,绝不自动重试(否则副作用翻倍)
                 WriteError(ex.Message, "timeout");
-                Environment.Exit(1);
+                ExitCodes.ExitWithCurrentCode();
                 return;
             }
             catch (ProtocolException ex)
             {
                 WriteError(ex.Message, "protocol");
-                Environment.Exit(1);
+                ExitCodes.ExitWithCurrentCode();
                 return;
             }
             catch (Exception ex) when (attempt < 1 && IsTransientPipeError(ex))
@@ -376,13 +376,13 @@ public abstract class UnityCommandBase : Command
             {
                 // 重试后仍失败：按管道存活状态分类提示（模态弹窗 vs 域重载）
                 WriteError(FormatUnresponsiveError(ex), "connection");
-                Environment.Exit(1);
+                ExitCodes.ExitWithCurrentCode();
                 return;
             }
             catch (Exception ex)
             {
-                WriteError(ex.Message);
-                Environment.Exit(1);
+                WriteError(ex.Message, "connection");
+                ExitCodes.ExitWithCurrentCode();
                 return;
             }
             finally
@@ -454,7 +454,7 @@ public abstract class UnityCommandBase : Command
                 return true;
             }
 
-            if (failed) Environment.ExitCode = 1;
+            if (failed) Environment.ExitCode = ExitCodes.Unity;
 
             using var ms = new MemoryStream();
             using (var writer = new Utf8JsonWriter(ms, RelaxedWriterOptions))
@@ -574,6 +574,9 @@ public abstract class UnityCommandBase : Command
             writer.WriteStartObject();
             writer.WriteString("message", errorMessage);
             writer.WriteString("type", "unity");
+            // 与信封契约同步（2026-10-28）：error 对象携带类型化退出码两标量
+            writer.WriteNumber("exit_code", ExitCodes.Unity);
+            writer.WriteBoolean("retryable", false);
             writer.WriteEndObject();
 
             foreach (var prop in root.EnumerateObject())
@@ -666,37 +669,8 @@ public abstract class UnityCommandBase : Command
         writer.WriteEndObject();
     }
 
-    /// <summary>失败信封（--json 模式的本地错误：连接失败 / 参数错误 / 协议错误），走 stderr。</summary>
-    private static void WriteJsonErrorEnvelope(string message, string type)
-    {
-        var envelope = new
-        {
-            id = (string?)null,
-            success = false,
-            error = new { message, type },
-            _reminder = (string?)null
-        };
-        Console.Error.WriteLine(JsonSerializer.Serialize(envelope, JsonOptions));
-    }
-
-    protected static void WriteError(string message, string type = "cli")
-    {
-        // 错误必须反映到退出码：脚本/管道依赖它判断成败（此前业务错误退出码是 0）
-        Environment.ExitCode = 1;
-        if (CliOptions.JsonMode)
-        {
-            // JSON 模式：错误输出完整信封（{"id","success","error":{"message","type"},"_reminder"}），
-            // 走 stderr——stdout 恒为响应文档，可被 jq 无条件解析
-            WriteJsonErrorEnvelope(message, type);
-            return;
-        }
-
-        var originalColor = Console.ForegroundColor;
-        Console.ForegroundColor = ConsoleColor.Red;
-        // 错误走 stderr：stdout 只剩数据，| grep / | jq 管道不被毒化
-        Console.Error.WriteLine($"Error: {message}");
-        Console.ForegroundColor = originalColor;
-    }
+    protected static void WriteError(string message, string type = "cli") =>
+        ExitCodes.WriteError(message, type);
 
     // ── flag 值严格解析(2026-10 反馈完整性批次) ──
     // 此前各命令 `if (TryParse(...)) x = v` 静默吞掉非法值继续用默认值执行:
@@ -762,7 +736,7 @@ public abstract class UnityCommandBase : Command
                 successElem.ValueKind == JsonValueKind.False)
             {
                 if (root.TryGetProperty("error", out var errorObj))
-                    WriteError(ExtractErrorMessage(errorObj));
+                    WriteError(ExtractErrorMessage(errorObj), "unity");
                 return true;
             }
             return false;

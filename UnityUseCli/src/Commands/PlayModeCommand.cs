@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UnityUse.Cli.CliFramework;
 using UnityUse.Core.Models;
 using UnityUse.Core.Services;
 
@@ -45,7 +46,7 @@ Examples:
         var flags = ParseFlags(args, knownFlags, boolFlags, out _);
         if (flags == null)
         {
-            Environment.Exit(1);
+            ExitCodes.ExitWithCurrentCode();
             return;
         }
 
@@ -166,6 +167,6 @@ Examples:
 
         WriteError($"Timeout after {timeoutSec}s waiting for play mode = {targetMode}. " +
                    "Check get_logs for details.", "timeout");
-        Environment.Exit(1);
+        ExitCodes.ExitWithCurrentCode();
     }
 }

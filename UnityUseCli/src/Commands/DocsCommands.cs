@@ -1,3 +1,4 @@
+using UnityUse.Cli.CliFramework;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
@@ -77,10 +78,10 @@ Examples:
     }
 }
 
-/// <summary>Doc commands shared resolution: exact section, else overview, else unknown-section error.</summary>
+/// <summary>Doc commands shared resolution: exact section, else overview, else unknown-section error (cli=2).</summary>
 internal static class DocsCommandHelper
 {
-    public static string Resolve(string tool, string? section)
+    public static string? Resolve(string tool, string? section)
     {
         if (string.IsNullOrWhiteSpace(section))
             return DocCatalog.Get(tool, "overview") ?? $"# {tool} reference unavailable";
@@ -88,7 +89,9 @@ internal static class DocsCommandHelper
         var content = DocCatalog.Get(tool, section);
         if (content != null) return content;
 
+        // 2026-10-28 前：未知 section 作为数据打到 stdout 且 exit 0；现在归 cli=2 走 stderr
         var available = string.Join(", ", DocCatalog.ListSections(tool).Where(s => s != "overview"));
-        return $"Unknown section '{section}'. Available: {available}";
+        ExitCodes.WriteError($"Unknown section '{section}' for {tool}. Available: {available}", "cli");
+        return null;
     }
 }

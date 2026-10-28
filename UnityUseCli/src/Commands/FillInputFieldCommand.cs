@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UnityUse.Cli.CliFramework;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
@@ -45,7 +46,7 @@ Examples:
         var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
         if (flags == null)
         {
-            Environment.Exit(1);
+            ExitCodes.ExitWithCurrentCode();
             return;
         }
 
@@ -58,7 +59,7 @@ Examples:
             if (!int.TryParse(fillIdStr, out var id))
             {
                 WriteError($"Invalid value for --id: '{fillIdStr}' (expected an integer InstanceId; use a path positional for paths)");
-                Environment.Exit(1);
+                ExitCodes.ExitWithCurrentCode();
                 return;
             }
             paramDict["instance_id"] = id;
@@ -68,7 +69,7 @@ Examples:
         if (value == null)
         {
             WriteError("--value=<text> is required");
-            Environment.Exit(1);
+            ExitCodes.ExitWithCurrentCode();
             return;
         }
         paramDict["value"] = value;
@@ -78,7 +79,7 @@ Examples:
         if (!paramDict.ContainsKey("path") && !paramDict.ContainsKey("instance_id"))
         {
             WriteError("fill_inputfield requires a target: <path> or --id=N");
-            Environment.Exit(1);
+            ExitCodes.ExitWithCurrentCode();
             return;
         }
 
@@ -108,7 +109,7 @@ Examples:
                 if (!success)
                 {
                     WriteError(GetStringProperty(result, "error") ?? "fill failed", "unity");
-                    Environment.Exit(1);
+                    ExitCodes.ExitWithCurrentCode();
                     return;
                 }
 

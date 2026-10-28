@@ -161,7 +161,7 @@ Examples:
                 }
                 else if (result.TryGetProperty("error", out var errorElem2))
                 {
-                    WriteError(ExtractErrorMessage(errorElem2));
+                    WriteError(ExtractErrorMessage(errorElem2), "unity");
                 }
                 else
                 {

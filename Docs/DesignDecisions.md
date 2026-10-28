@@ -784,6 +784,16 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **验证：** 既有语料 dump 零漂移；新增 4 例（e66 三目标形态 / e67 表达式保持 / e68 与数组泛型共存 / n31 缺分号拒绝）入基线；headless 1341/0；活编辑器六探针全绿（含 `TMPro.TMP_Text t;` 绑 null、任务原例带初始化形态、declare-then-assign、成员写/链式调用/裸成员不受损）。
 
+### 2026-10-28: CLI 类型化退出码——Retry 语义为设计轴心
+
+**问题：** CLI 任何失败都退出 1，shell/CI 包装器必须解析输出才能分支；且全量盘点发现五个"失败但 exit 0"的静默洞（未知命令、非法参数、解释器层逃逸异常、`run` 批处理文件缺失、`script_ref`/`usl_ref` 未知 section——错误还全打在 stdout），"任何失败非零"的既有契约实际不成立。
+
+**决策：** 退出码 = f(error.type) 纯函数（unity=1 cli=2 connection=3 protocol=4 timeout=5；130=SIGINT、143=SIGTERM-仅Unix），复用信封已有五分类，不引入第二套分类学。映射本体在 `UnityUseCore.ExitCodeMap`（CLI 工程是 self-contained exe，不可被文件式测试引用——NETSDK1151），锁表测试 `tools/ExitCodeMappingTests.cs` 进 CI build job。对标：unity-cli 17 码表只做**结构对齐**（四列表 + "先按码分支再按 error.type 细分"指引 + POSIX 信号码惯例；数值不对标——他们的 EDITOR_UNREACHABLE/AUTH_ERROR 族压缩进我们的 connection=3，撞号不同义处接受并记录）；gh 四码（只为 CI 特判条件单独立码）；sysexits.h 反例（预设计的通用分类学无人采用——分类必须从自家 type 枚举自下而上映射）。否决的替代方案：维持二值 + stderr 机器标签（包装器仍需解析输出）、失败信封嵌全表（对标发现 unity-cli 实际把表挂在 `unity commands` 命令清单里而非每个信封——我们 help 全表 + 信封只加 `exit_code`/`retryable` 两标量）。契约纪律：已发布码永不改义、永不重排；新码从 6 顺延，准入标准 = 存在不解析输出的 wrapper 需要对该失败采取不同行动。
+
+**理由：** Retry（原样重跑能否成功）是 shell 包装器唯一真实的决策轴；五类 type 现成可映射，零新分类。UCMD parse/safety/runtime 全归 unity=1：wrapper 对三者的行动相同（不重试、修输入），细粒度判别是 agent 的事、走信封字段（kind 判别符另行立项，不捆本批）。SIGINT 显式处理对齐 130：默认路径 Windows 以 NTSTATUS 0xC000013A 终止，pwsh 显示 -1073741510，只有 Git Bash 的 msys 映射碰巧给 130；显式 CancelKeyPress 后两端确定性一致。
+
+**验证：** 锁表 22 断言全过（决策表 + 表完整性 + Retry 指引）并接入 CI；活编辑器实测（双编辑器在线，Git Bash `$?` 与 pwsh `$LASTEXITCODE` 双端一致）：bogus/坏 flag/缺参/未知 section/缺批文件→2，pair 死目标与自动配对歧义→3，get_logs→0，execute_code parse 错与 runtime 错→1；`--json` 信封 `exit_code`/`retryable` 两标量在 cli 与 unity 两类信封中确认，help 文本表与 `help --json` 的 `exit_codes` 数组确认；dsh pnpm test 零影响。protocol=4 与 timeout=5 无法在不干扰共享编辑器的前提下实测（前者需伪造坏帧服务器，后者需侵入 Play 模式或长脚本），由锁表测试 + 发射点 type 标注覆盖。
+
 ---
 
 ## 附录：设计模式参考

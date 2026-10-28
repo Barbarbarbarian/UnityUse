@@ -45,8 +45,10 @@ cd UnityUseCli && dotnet run -- scan
 # Global `--json` (or env UNITYUSE_JSON=1) on ANY command: Unity JSON response on stdout.
 # Contract: success -> {"id","success":true,"result",...} (exit 0); ANY failure (Unity handler
 # exception, business error like invalid regex, connection failure, protocol limit) ->
-# {"id","success":false,"error":{"message","type"},"_reminder",...original fields like result}
-# (exit 1). type: unity|connection|cli|protocol|timeout. Errors go to stderr; stdout stays a
+# {"id","success":false,"error":{"message","type","exit_code","retryable"},"_reminder",...original fields like result}
+# (typed exit codes = f(error.type): unity=1 cli=2 connection=3 protocol=4 timeout=5, SIGINT=130,
+# SIGTERM=143-Unix-only; locked by tools/ExitCodeMappingTests.cs, "help" embeds the full table).
+# type: unity|connection|cli|protocol|timeout. Errors go to stderr; stdout stays a
 # single parseable JSON document. get_object --json additionally transforms componentDetails[].properties
 # into the structured [{key,value,display}] array and renames children_summary -> children.
 # Client-side file logging (off by default; CLI, MCP Server and dsh-plugin share the contract):

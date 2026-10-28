@@ -92,7 +92,7 @@ Full qualified names (full_name) can be used directly with run_tests --fixture o
 
             if (status == "error")
             {
-                WriteError(message);
+                WriteError(message, "unity");
                 return;
             }
 
@@ -218,7 +218,7 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
 
             if (status == "error")
             {
-                WriteError(message);
+                WriteError(message, "unity");
                 return;
             }
 
