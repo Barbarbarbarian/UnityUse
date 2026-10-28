@@ -24,7 +24,7 @@ Parameters:
 - include-lan: also probe the LAN for remote Players (boolean, =true/=false/=1/=0).
   Both ends must opt in: the Player needs UnityUseRuntimeServer's Enable Lan Discovery
   checked (off by default). Without the flag scan never touches the network.
-- verbose: include the internal pipe name in the output (diagnostics escape hatch)
+- verbose: also show the internal pipe name in TEXT output (--json always includes it)
 
 Examples:
 - scan                    # Local Unity instances with project paths
@@ -63,35 +63,23 @@ Examples:
         var pipes = await connection.ScanPipesEnrichedAsync(query, includeLan: includeLan);
 
         // JSON 模式：结构化实例列表（空数组 = 没有实例，不是错误）。
-        // 管道名是内部实现细节（路径哈希派生）——默认不出现在输出里，--verbose 诊断用才回。
-        // 双分支投影而非 name=null：CLI JSON 不忽略 null 字段，缺席比 null 键干净
+        // pipe 恒在场（2026-10-28 修复 C①）：脚本化消费者需要可寻址名——project_path 是
+        // 人类/agent 的首选标识，pipe 是 pair/连接的机器可寻址形式，两者都给。
+        // --verbose 只影响文本模式是否显示管线名。
         if (CliOptions.JsonMode)
         {
-            if (verbose)
-                WriteJson(pipes.Select(p => new
-                {
-                    name = p.Name,
-                    project = p.ProjectName,
-                    project_path = p.ProjectPath,
-                    unity_version = p.UnityVersion,
-                    is_editor = p.IsEditor,
-                    responding = p.Responding,
-                    is_remote = p.IsRemote,
-                    host = p.Host,
-                    port = p.Port
-                }).ToList());
-            else
-                WriteJson(pipes.Select(p => new
-                {
-                    project = p.ProjectName,
-                    project_path = p.ProjectPath,
-                    unity_version = p.UnityVersion,
-                    is_editor = p.IsEditor,
-                    responding = p.Responding,
-                    is_remote = p.IsRemote,
-                    host = p.Host,
-                    port = p.Port
-                }).ToList());
+            WriteJson(pipes.Select(p => new
+            {
+                pipe = p.Name,
+                project = p.ProjectName,
+                project_path = p.ProjectPath,
+                unity_version = p.UnityVersion,
+                is_editor = p.IsEditor,
+                responding = p.Responding,
+                is_remote = p.IsRemote,
+                host = p.Host,
+                port = p.Port
+            }).ToList());
             return;
         }
 

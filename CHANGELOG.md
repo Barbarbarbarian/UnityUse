@@ -981,6 +981,30 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- connection-resolution regressions from the path-based pairing batch (evaluated 2026-10-28,
+  three defects):
+  - A, saved connections bypassed: the original hard error when a paired pipe stays gone
+    after the 20s grace/self-heal window never fell through — with several editors live and
+    the cwd matching none, commands died instead of degrading to auto-pairing. Resolution
+    order is now explicit: saved connection first (pipe present = use it, grace absorbs
+    reloads); only when it is UNAVAILABLE does auto-pairing run, with the bypass loudly
+    disclosed on stderr (which connection, which project, why); the cwd rule never preempts
+    a working saved connection. Auto-pair success announces it replaces the unavailable
+    pairing; the corrupt-config path (below) covers the other observed bypass mechanism
+  - B, diagnostics: the ambiguity error now leads with WHY the saved connection was skipped
+    ('saved connection X points at project P which is not live; auto-pairing found 2
+    instances and the cwd matches neither — specify pair ...'), and ConfigManager gained
+    TryLoadConnection so an EXISTING-but-unreadable .unityuse/connection (truncated write,
+    hand-edited invalid escape — the actual mechanism behind the reported 'bypass': invalid
+    JSON was silently treated as no-config) is disclosed instead of silently ignored
+  - C: scan --json always carries the addressable 'pipe' field again (--verbose now only
+    controls text output); 'pair unity_use_myproject' — the pre-hash-era bare pipe name —
+    matches again via hash-stripped equality (unique hit required; same-base collisions go
+    to the ambiguous error), alongside the full hashed name and project-path forms.
+  Decision table extended (tools/ConnectionLogicTests.cs, 71 checks); verified live against
+  two editors: repro group, dead-but-valid saved connection (grace -> disclosure ->
+    ambiguity), corrupt saved connection (instant disclosure -> auto-pair), cwd-match
+    fall-through auto-connect
 - dsh plugin's doc tools still advertised the pre-restructure section
   lists: `unity_use_script_ref` offered basic/types/control (and lacked
   csharp_diff), `unity_use_usl_ref` offered the seven legacy sections

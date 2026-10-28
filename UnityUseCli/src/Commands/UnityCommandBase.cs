@@ -33,7 +33,15 @@ public abstract class UnityCommandBase : Command
     /// </summary>
     private static async Task<ConnectionManager?> GetConnectedAsync()
     {
-        var config = ConfigManager.LoadConnection();
+        string? savedBypass = null;
+        ConfigManager.TryLoadConnection(out var config, out var configFileProblem);
+        if (configFileProblem != null)
+        {
+            // 文件在但读不了（半截 JSON/手工坏转义）：披露后按无配置走 auto-pair，
+            // 歧义错误里带上原因（B 的暗面——评测实测静默绕过三轮才定位到坏文件）
+            savedBypass = configFileProblem;
+            Console.Error.WriteLine($"(saved connection UNREADABLE: {configFileProblem}; falling back to auto-pairing)");
+        }
 
         // 已配置 TCP 连接
         if (config != null && config.IsTcp)
@@ -47,7 +55,10 @@ public abstract class UnityCommandBase : Command
             return null;
         }
 
-        // 已配置 NamedPipe 连接，或自动发现
+        // 已配置 NamedPipe 连接，或自动发现。解析顺序（2026-10-28 定序，评测回归 A）：
+        // ①保存连接优先——管道存在即用（宽限窗口吸收域重载/自愈改名迁移）；
+        // ②保存连接不可用（宽限+自愈穷尽）才 auto-pair，原因响亮披露（savedBypass）；
+        // ③auto-pair 歧义才报 "Specify one"（cwd 规则只在 ② 之后介入，永不抢跑）。
         string? pipeName = null;
         bool isAutoConnect = false;
 
@@ -97,31 +108,24 @@ public abstract class UnityCommandBase : Command
 
             if (pipeName == null)
             {
-                var others = PairingPolicy.FormatCandidates(availablePipes.Where(p => !p.IsRemote).ToList());
-                if (others.Length > 0)
-                {
-                    WriteError($"Paired Unity instance '{config.Name}' is not available (recompiling after refresh?). " +
-                               $"Other instance(s) running:\n{others}\n" +
-                               "Retry in a moment, or run 'pair <project-path-or-pipe-name>' to switch explicitly.", "connection");
-                    return null;
-                }
-
-                // 配对的实例暂时不可见：几乎总是域重载（编译/进出 Play）还没完成，或编辑器
-                // 失焦被节流暂停。保留配对（绝不静默改连别的项目，也绝不抹掉配对——
-                // 抹掉后即使编辑器恢复，后续命令也会退回自动发现流程）。
-                WriteError(
-                    $"Paired Unity instance '{config.Name}' is not responding. Likely causes:\n" +
-                    "  - domain reload in progress (compile / play-mode transition): retry in a few seconds\n" +
-                    "  - editor window unfocused and throttled: focus the editor once, then retry\n" +
-                    "  - project closed: verify the editor is open (pairing is kept; use 'pair' to switch)",
-                    "connection");
-                return null;
+                // A 修复（2026-10-28 评测回归）：保存连接经 20s 宽限与自愈仍不可用——
+                // 不再硬错终止，降级到下方 auto-pair（cwd 规则照常：唯一才自动连，
+                // 歧义则报错），被绕过的保存连接与原因响亮披露（B）。绝不静默换目标。
+                var projectLive = config.ProjectPath != null && availablePipes.Any(p =>
+                    p.ProjectPath != null && PipeName.SamePath(p.ProjectPath, config.ProjectPath));
+                savedBypass = config.ProjectPath != null && !projectLive
+                    ? $"saved connection '{config.Name}' points at project '{config.ProjectPath}' which is not live (closed or moved)"
+                    : $"saved connection '{config.Name}' did not match any live instance after the 20s grace window (reload longer than usual / not responding)";
+                Console.Error.WriteLine(
+                    $"({savedBypass}; falling back to auto-pairing — run 'pair <project-path-or-pipe-name>' to switch permanently)");
             }
         }
-        else
+
+        if (pipeName == null)
         {
-            // 无配置，自动发现（富化扫描：自动配对要 project_path 做 cwd 消歧与落盘锚点）
-            // 2026-10-21 起默认仅本地管道：自动发现不再向局域网发 UDP 探测（远程 Player 用 pair <host>:port 或 scan --include-lan）
+            // 自动发现（无配置，或保存连接不可用降级而来。富化扫描：自动配对要
+            // project_path 做 cwd 消歧与落盘锚点）。2026-10-21 起默认仅本地管道：
+            // 不向局域网发 UDP 探测（远程 Player 用 pair <host>:port 或 scan --include-lan）
             using var scanConn = new ConnectionManager();
             var probed = await scanConn.ScanPipesEnrichedAsync();
 
@@ -159,6 +163,9 @@ public abstract class UnityCommandBase : Command
                         $"Auto-connecting to: {pipe.ProjectName} ({pipe.ProjectPath ?? pipe.Name})" +
                         (probed.Count > 1
                             ? $" — {probed.Count - 1} other instance(s) live; use 'pair <project-path-or-pipe-name>' to switch"
+                            : "") +
+                        (savedBypass != null
+                            ? $" — replacing the unavailable saved pairing{(config != null ? $" ('{config.Name}')" : "")}"
                             : ""));
                     ReportConfigDirCreated(ConfigManager.SaveConnection(new ConnectionConfig
                     {
@@ -167,12 +174,17 @@ public abstract class UnityCommandBase : Command
                     }));
                     break;
                 case PairTargetKind.Ambiguous:
+                    // B（2026-10-28）：从保存连接降级而来时，一条错误同时说清两件事——
+                    // 保存连接为何被绕过 + auto-pair 为何不能唯一决断，免三轮诊断
                     WriteError(
-                        $"Multiple Unity instances found ({probed.Count}) — the working directory does not uniquely identify one. " +
-                        $"Specify one: pair <project-path-or-pipe-name>\n{PairingPolicy.FormatCandidates(probed)}", "connection");
+                        (savedBypass != null ? savedBypass + "; auto-pairing found " : "Multiple Unity instances found ") +
+                        $"{probed.Count} instances and the working directory does not uniquely identify one. " +
+                        "Specify one: pair <project-path-or-pipe-name>\n" + PairingPolicy.FormatCandidates(probed), "connection");
                     return null;
                 default: // None（本地实例为零）
-                    WriteError("No local Unity instances found. Run 'pair' command first.", "connection");
+                    WriteError(
+                        (savedBypass != null ? savedBypass + "; and no other local instance is live. " : "") +
+                        "No local Unity instances found. Run 'pair' command first.", "connection");
                     return null;
             }
         }

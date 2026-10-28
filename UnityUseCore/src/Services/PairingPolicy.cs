@@ -82,9 +82,19 @@ public static class PairingPolicy
             return new PairTarget { Kind = PairTargetKind.TcpExplicit, TcpHost = host, TcpPort = port };
 
         // 精确管道名（容忍 \\.\pipe\ 前缀写法）
-        var exact = probed.FirstOrDefault(p => p.Name == arg || @"\\.\pipe\" + p.Name == arg);
-        if (exact != null)
-            return new PairTarget { Kind = PairTargetKind.ExactPipe, Pipe = exact, Candidates = ToList(probed) };
+        var exact = probed.Where(p => p.Name == arg || @"\\.\pipe\" + p.Name == arg).ToList();
+        if (exact.Count == 1)
+            return new PairTarget { Kind = PairTargetKind.ExactPipe, Pipe = exact[0], Candidates = ToList(probed) };
+        if (exact.Count > 1)
+            return new PairTarget { Kind = PairTargetKind.Ambiguous, Candidates = ToList(probed) };
+        // C②（2026-10-28）：哈希后缀启用前的旧裸名（"unity_use_mygame"——2026-10 前
+        // 它就是真实管道名）按剥哈希等值兜底。唯一命中才中；两个不同路径 sanitize 出
+        // 同名基数的极端场景交给歧义报错。
+        var legacyBare = probed.Where(p => PipeName.StripHashSuffix(p.Name) == arg).ToList();
+        if (legacyBare.Count == 1)
+            return new PairTarget { Kind = PairTargetKind.ExactPipe, Pipe = legacyBare[0], Candidates = ToList(probed) };
+        if (legacyBare.Count > 1)
+            return new PairTarget { Kind = PairTargetKind.Ambiguous, Candidates = ToList(probed) };
 
         var byPath = MatchByPath(arg, probed);
         if (byPath != null) return byPath;

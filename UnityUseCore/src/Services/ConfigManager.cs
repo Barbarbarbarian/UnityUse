@@ -71,30 +71,52 @@ public static class ConfigManager
     /// </summary>
     public static ConnectionConfig? LoadConnection()
     {
+        ConnectionConfig? cfg;
+        TryLoadConnection(out cfg, out _);
+        return cfg;
+    }
+
+    /// <summary>
+    /// 读取连接配置并区分"没有文件"与"文件在但读不了"（2026-10-28 修复 B 的暗面：
+    /// 半截 JSON/手写坏文件曾被静默当无配置处理，auto-pair 歧义报错对被无视的保存
+    /// 连接只字不提——评测实测三轮诊断才定位到坏文件）。problem 非空 = 文件级问题。
+    /// </summary>
+    public static void TryLoadConnection(out ConnectionConfig? config, out string? problem)
+    {
+        config = null;
+        problem = null;
         var configPath = GetConfigPath();
-        if (!File.Exists(configPath)) return null;
+        if (!File.Exists(configPath)) return;
 
         var content = File.ReadAllText(configPath).Trim();
-        if (string.IsNullOrEmpty(content)) return null;
+        if (string.IsNullOrEmpty(content))
+        {
+            problem = $".unityuse/connection is empty ({configPath})";
+            return;
+        }
 
         // 检测是否是 JSON（以 { 开头）
         if (content.StartsWith('{'))
         {
             try
             {
-                return JsonSerializer.Deserialize<ConnectionConfig>(content, JsonOptions);
+                config = JsonSerializer.Deserialize<ConnectionConfig>(content, JsonOptions);
+                return;
             }
-            catch
+            catch (Exception ex)
             {
-                // JSON 损坏(如并发写留下的半截文件):返回 null 强制重新发现/配对。
-                // 此前回退 ConnectionConfig.Parse(raw) 会把整段 JSON 文本当管道名,
-                // 后续对着一个名为 {"name":...} 的管道反复连接失败,错误信息无从解读
-                return null;
+                // JSON 损坏(如并发写留下的半截文件/手工写入的非法转义):返回 null 强制
+                // 重新发现/配对——但必须带着 problem 披露，不再静默当"无配置"。
+                // (回退 ConnectionConfig.Parse(raw) 会把整段 JSON 文本当管道名,
+                // 后续对着一个名为 {"name":...} 的管道反复连接失败,错误信息无从解读)
+                problem = $".unityuse/connection is not valid JSON ({configPath}): {ex.Message} — re-pair to rewrite it";
+                return;
             }
         }
 
         // 旧格式：纯文本管道名（或 host:port）
-        return ConnectionConfig.Parse(content);
+        config = ConnectionConfig.Parse(content);
+        return;
     }
 
     /// <summary>

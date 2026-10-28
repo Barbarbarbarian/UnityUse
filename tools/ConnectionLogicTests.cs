@@ -90,6 +90,16 @@ t = PairingPolicy.Resolve("unity_use_mygame_ab12cd34", probed2, null);
 Check(t.Kind == PairTargetKind.ExactPipe && t.Pipe!.Name == "unity_use_mygame_ab12cd34", "精确管道名");
 t = PairingPolicy.Resolve(@"\\.\pipe\unity_use_mygame_ab12cd34", probed2, null);
 Check(t.Kind == PairTargetKind.ExactPipe, "精确管道名（\\\\.\\pipe\\ 前缀写法）");
+// C②（2026-10-28）：哈希前时代的旧裸名 = 剥哈希等值兜底，唯一命中按 ExactPipe
+t = PairingPolicy.Resolve("unity_use_mygame", probed2, null);
+Check(t.Kind == PairTargetKind.ExactPipe && t.Pipe!.Name == "unity_use_mygame_ab12cd34", "旧裸管道名剥哈希兜底");
+var sameBase = new List<PipeInfo>
+{
+    new() { Name = "unity_use_my_game_ab12cd34", ProjectName = "my_game", ProjectPath = "/x/MyGame" },
+    new() { Name = "unity_use_my_game_99887766", ProjectName = "my_game2", ProjectPath = "/y/my_game" },
+};
+t = PairingPolicy.Resolve("unity_use_my_game", sameBase, null);
+Check(t.Kind == PairTargetKind.Ambiguous, "旧裸名剥哈希多命中 → Ambiguous（不猜）");
 
 // ── 6. PairingPolicy.Resolve：路径匹配三档 ──
 t = PairingPolicy.Resolve("/Users/z/Dev/MyGame", probed2, null);
