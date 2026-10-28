@@ -285,6 +285,7 @@ namespace UnityUse.ScriptExecutor
             }
             catch
             {
+                // dump 失败降级 null：错误本身仍会正常报告，变量 dump 只是附加诊断
                 return null;
             }
         }

@@ -115,7 +115,7 @@ namespace UnityUse.Runtime
                             instanceId = parsed.instance_id;
                     }
                 }
-                catch { }
+                catch { } // 解析失败，使用默认值（与 Editor 侧 GetLogs 同款约定；错键名静默落默认值是既有产品决策）
             }
 
             var children = new List<GameObjectInfo>();
@@ -616,7 +616,7 @@ namespace UnityUse.Runtime
                         if (!string.IsNullOrEmpty(parsed.exclude)) exclude = parsed.exclude;
                     }
                 }
-                catch { }
+                catch { } // 解析失败，使用默认值（与 Editor 侧 GetLogs 同款约定；错键名静默落默认值是既有产品决策）
             }
 
             Regex? filterRegex = null;
@@ -742,7 +742,7 @@ namespace UnityUse.Runtime
                     if (parsed != null)
                         outputPath = parsed.output_path;
                 }
-                catch { }
+                catch { } // 解析失败，使用默认值（与 Editor 侧 GetLogs 同款约定；错键名静默落默认值是既有产品决策）
             }
 
             // Determine output path
@@ -803,7 +803,7 @@ namespace UnityUse.Runtime
                         code = parsed.code;
                     }
                 }
-                catch { }
+                catch { } // 解析失败，使用默认值（与 Editor 侧 GetLogs 同款约定；错键名静默落默认值是既有产品决策）
             }
 
             ScriptResult result;

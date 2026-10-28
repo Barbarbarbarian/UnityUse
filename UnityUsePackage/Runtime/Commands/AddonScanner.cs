@@ -220,7 +220,7 @@ namespace UnityUse.Runtime.Commands
                     var parsed = JsonConvert.DeserializeObject<ListAddonsParams>(parametersJson!);
                     if (parsed != null) query = parsed.query;
                 }
-                catch { }
+                catch { } // 解析失败，使用默认值（与 Editor 侧 GetLogs 同款约定；错键名静默落默认值是既有产品决策）
             }
 
             var addons = AddonScanner.ScanAddons(query);

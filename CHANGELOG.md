@@ -981,6 +981,15 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- CLI responses that were not valid JSON used to fall through ProcessResponse's catch and
+  get printed as if they were successful command data — protocol corruption masqueraded as
+  "success with garbled content" (found by the Refrain silent_failure review, 2026-10-28;
+  the single real defect among 109 findings). The CLI now reports "Unity response is not
+  valid JSON" with the response head and exits as a protocol error. Same review aligned the
+  remaining reviewed-and-intentional fallbacks with the no-silent-failure convention by adding
+  the missing explanatory comments (parameter-parse defaults in RuntimeCommands/AddonScanner/
+  UnityUseService ping, dump degradation paths, and a fail-closed note on the IO-sandbox
+  boundary check)
 - connection-resolution regressions from the path-based pairing batch (evaluated 2026-10-28,
   three defects):
   - A, saved connections bypassed: the original hard error when a paired pipe stays gone

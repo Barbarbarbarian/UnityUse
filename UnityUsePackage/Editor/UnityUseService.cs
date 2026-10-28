@@ -174,7 +174,7 @@ namespace UnityUse.Editor
                     var parsed = JsonConvert.DeserializeAnonymousType(parametersJson!, new { include_addons = false });
                     if (parsed != null) includeAddons = parsed.include_addons;
                 }
-                catch { }
+                catch { } // 解析失败，使用默认值（与 Editor 侧 GetLogs 同款约定；错键名静默落默认值是既有产品决策）
             }
 
             var result = new PingResult

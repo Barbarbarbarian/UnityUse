@@ -237,7 +237,7 @@ namespace UnityUse.ScriptExecutor
                     sb.AppendLine($"  - {prop.Name}: {FormatValue(val)}");
                     count++;
                 }
-                catch { }
+                catch { } // 单个成员读取失败跳过——dump 是错误报告的附加信息，不因部分失败失效
             }
             if (props.Length > 8)
                 sb.AppendLine($"  - ... ({props.Length} properties total)");
@@ -758,6 +758,7 @@ namespace UnityUse.ScriptExecutor
         /// 必须比较到目录分隔符；root 侧先经 GetFullPath 归一（Application.* 路径是正斜杠形式）。
         /// internal：Editor 侧 ScriptCommands 的脚本路径沙箱（execute_script P1-1）复用同一判定。
         /// </summary>
+        // 路径解析失败一律 return false = 拒绝——fail-closed 方向是安全要求（IO 沙箱边界）
         internal static bool IsWithinRoot(string fullPath, string root)
         {
             string normalizedRoot;

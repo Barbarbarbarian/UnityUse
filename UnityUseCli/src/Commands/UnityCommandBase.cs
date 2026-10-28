@@ -767,7 +767,15 @@ public abstract class UnityCommandBase : Command
             }
             return false;
         }
-        catch { return false; }
+        catch
+        {
+            // 解析失败此前返回 false——调用方把协议垃圾当"正常数据"继续打印，损坏被伪装成
+            // "成功但内容乱码"（silent_failure 审查 2026-10-28 的唯一真缺陷）。
+            // 改为明确报错并返回 true（已处理），调用方停止把响应当数据打印。
+            var head = jsonStr.Length > 120 ? jsonStr.Substring(0, 120) + "..." : jsonStr;
+            WriteError($"Unity response is not valid JSON: {head}", "protocol");
+            return true;
+        }
     }
 
     /// <summary>
