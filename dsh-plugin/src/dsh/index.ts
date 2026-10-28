@@ -4,10 +4,9 @@
  * (connect → send → receive → close), same contract as the CLI. No protocol
  * logic lives here; no DSH types live in `core/`.
  *
- * The tool surface mirrors the CLI/pipe command set (Docs/Tools.md is the
- * shared reference): every pipe command becomes one host tool whose
- * parameters are forwarded verbatim — the wire layer already speaks
- * snake_case, so no name translation happens here.
+ * The tool surface mirrors the CLI/pipe command set: every pipe command
+ * becomes one host tool whose parameters are forwarded verbatim — the wire
+ * layer already speaks snake_case, so no name translation happens here.
  *
  * Install: `dsh plugin --profile <name> add <path-to-this-directory>`
  * (requires pnpm; the profile then lists this package in `dsh.profile.bundles`).
@@ -542,18 +541,19 @@ const DOC_TOOLS: DocToolSpec[] = [
     name: 'unity_use_script_ref',
     kind: 'script_ref',
     description: 'UCMD script language reference (markdown, served from Docs/Embedded/script_ref/). '
-      + 'Optional section — call without it first for the overview. Sections: basic, types, control, '
-      + 'builtin, safety, addon. Same content the MCP script_ref tool embeds.',
-    sections: ['basic', 'types', 'control', 'builtin', 'safety', 'addon'],
+      + 'Optional section — call without it first for the overview. Sections: builtin, csharp_diff, '
+      + 'safety, addon (the language reference is a C# delta-pack — parts identical to C# are not '
+      + 'repeated). Same content the MCP script_ref tool embeds.',
+    sections: ['builtin', 'csharp_diff', 'safety', 'addon'],
   },
   {
     name: 'unity_use_usl_ref',
     kind: 'usl_ref',
     description: 'USL sequence-language reference (markdown, served from Docs/Embedded/usl_ref/). USL is a '
       + 'deliberately tiny language — the no-argument overview IS the whole language at a glance. '
-      + 'Sections: verbs, targeting, timing, waits, errors, backends, examples. Call it before writing '
-      + 'your first sequence script.',
-    sections: ['verbs', 'targeting', 'timing', 'waits', 'errors', 'backends', 'examples'],
+      + 'Sections: reference (lexical conventions + verb table + targeting/frame semantics/waits/'
+      + 'backends/error semantics), examples. Call it before writing your first sequence script.',
+    sections: ['reference', 'examples'],
   },
   {
     name: 'unity_use_workflow',

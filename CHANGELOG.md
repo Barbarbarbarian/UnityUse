@@ -961,6 +961,13 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- dsh plugin's doc tools still advertised the pre-restructure section
+  lists: `unity_use_script_ref` offered basic/types/control (and lacked
+  csharp_diff), `unity_use_usl_ref` offered the seven legacy sections
+  (verbs/targeting/timing/…) — calls with any of them now error against
+  the retired files. Registration metadata updated to the delta-pack /
+  three-section layout (script_ref: builtin/csharp_diff/safety/addon;
+  usl_ref: reference/examples) and the register smoke test follows
 - published UserManual's relative links now resolve in the release
   layout: the manual is written against repo paths, but the release
   flattens script_ref into `ScriptLanguage/` and lowercases the package

@@ -55,8 +55,8 @@ const repoRoot = resolve(import.meta.dirname, '../../..')
 const exec = { agent: { session: { header: { cwd: repoRoot } } }, signal: new AbortController().signal }
 const byName = (n) => tools.find((t) => t.name === n)
 
-const basic = await byName('unity_use_script_ref').execute({ section: 'basic' }, exec)
-if (typeof basic !== 'string' || basic.length < 5000) { console.error('script_ref(basic) too short'); process.exit(1) }
+const builtin = await byName('unity_use_script_ref').execute({ section: 'builtin' }, exec)
+if (typeof builtin !== 'string' || builtin.length < 5000) { console.error('script_ref(builtin) too short'); process.exit(1) }
 const wf = await byName('unity_use_workflow').execute({}, exec)
 if (typeof wf !== 'string' || wf.length < 1000) { console.error('workflow too short'); process.exit(1) }
 try {
@@ -65,7 +65,7 @@ try {
   process.exit(1)
 } catch (error) {
   const msg = String(error?.message ?? error)
-  if (!msg.includes('verbs') || !msg.includes('examples')) { console.error(`unknown-section error lacks Available list: ${msg}`); process.exit(1) }
+  if (!msg.includes('reference') || !msg.includes('examples')) { console.error(`unknown-section error lacks Available list: ${msg}`); process.exit(1) }
 }
 // Functional scan check (local pipe enumeration; entries only when editors run).
 const scan = await byName('unity_use_scan').execute({}, exec)
