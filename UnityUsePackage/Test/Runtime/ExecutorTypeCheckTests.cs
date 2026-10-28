@@ -418,5 +418,56 @@ foreach (var item in new List<int>() { 1 }) { item = ""s""; }"));
         }
 
         #endregion
+
+        #region 纯点分声明的运行时契约（2026-10 放宽批次补测——语料 e66-e68 只锁解析级）
+
+        [Test]
+        public void DottedDeclaration_NoInitializer_BindsNull()
+        {
+            // 只声明不赋值 → 绑 null（与 GameObject x; 同语义）
+            var result = _testHelper.ExecuteScript("UnityEngine.Renderer r; return r == null;");
+            Assert.AreEqual(true, result);
+        }
+
+        [Test]
+        public void DottedDeclaration_WithInitializer()
+        {
+            var result = _testHelper.ExecuteScript(
+                "UnityEngine.Renderer lbl = null; return lbl == null;");
+            Assert.AreEqual(true, result);
+        }
+
+        [Test]
+        public void DottedDeclaration_DeclareThenAssign_TypeChecked()
+        {
+            // 跨语句先声明后赋值：null 合法（引用类型绑定），跨型赋值与 var 绑定同判拒绝
+            var ok = _testHelper.ExecuteScript(
+                "UnityEngine.Renderer lbl; lbl = null; return lbl == null;");
+            Assert.AreEqual(true, ok);
+
+            var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                "UnityEngine.Renderer lbl; lbl = \"s\";"));
+            StringAssert.Contains("'String' to 'Renderer'", ex!.Message);
+        }
+
+        [Test]
+        public void DottedDeclaration_SystemType_RoundTrip()
+        {
+            var result = _testHelper.ExecuteScript(
+                "System.Text.StringBuilder sb = new System.Text.StringBuilder();" +
+                "sb.Append(\"x\"); return sb.ToString();");
+            Assert.AreEqual("x", result);
+        }
+
+        [Test]
+        public void ModifierAbsorption_WordsStayIdentifiers()
+        {
+            // 修饰词吸收批次补测：五词在非声明位保持合法标识符（live 探针的永久化）
+            var result = _testHelper.ExecuteScript(
+                "var public = 5; var static = 6; return public + static;");
+            Assert.AreEqual(11, result);
+        }
+
+        #endregion
     }
 }
