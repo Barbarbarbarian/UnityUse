@@ -101,9 +101,10 @@ namespace UnityUse.Test
         [Test]
         public void TypeCheck_IntToLongAllowed()
         {
-            // int → long is a widening conversion in C#
-            // Note: UCMD doesn't have a long keyword, test with explicit type name
-            // Skipping since UCMD may not parse long as a type keyword
+            // int → long 是 C# 的宽化转换。UCMD 无 long 关键字，走显式类型名 System.Int64
+            // （点分声明 2026-10 合法化后此路可用；原为空壳跳过，assert_free_test 捕获后补全）
+            var result = _testHelper.ExecuteScript("System.Int64 x = 1; x = 42; x;");
+            Assert.AreEqual(42L, result);
         }
 
         [Test]
