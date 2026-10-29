@@ -1,0 +1,3 @@
+{
+  "allow_snake_case": ["UnityMcpServer/src/Tools/**"]
+}
