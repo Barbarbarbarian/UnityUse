@@ -68,10 +68,14 @@ try {
   if (!msg.includes('reference') || !msg.includes('examples')) { console.error(`unknown-section error lacks Available list: ${msg}`); process.exit(1) }
 }
 // Functional scan check (local pipe enumeration; entries only when editors run).
+// Pipe-name contract since c1bc87b (path-based pairing): unity_use_<project> or
+// unity_use_<project>_<8-hex path hash> — the bare form survives only for
+// pre-rename legacy pipes.
 const scan = await byName('unity_use_scan').execute({}, exec)
 if (typeof scan?.pipes !== 'object' || !Array.isArray(scan.pipes)) { console.error('scan: no pipes array'); process.exit(1) }
 for (const p of scan.pipes) {
-  if (!p.name?.startsWith('unity_use_') || p.project_name !== p.name.slice('unity_use_'.length)) {
+  const m = p.name?.match(/^unity_use_(.+?)(?:_[0-9a-f]{8})?$/)
+  if (!m || m[1] !== p.project_name) {
     console.error(`scan: bad entry ${JSON.stringify(p)}`); process.exit(1)
   }
 }

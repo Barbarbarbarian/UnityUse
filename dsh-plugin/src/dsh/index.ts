@@ -100,15 +100,30 @@ function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
 }
 
 /** Strip undefined values and client-side-only keys — the server treats absent
- * keys as "use default"; `wait`/`wait_timeout_sec` are implemented here, not
- * in Unity (their DTOs have no such fields). */
+ * keys as "use default"; `wait`/`wait_timeout_sec`/`timeout_sec` are implemented
+ * here, not in Unity (their DTOs have no such fields). */
 function payload(args: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(args)) {
-    if (key === 'project' || key === 'wait' || key === 'wait_timeout_sec' || value === undefined) continue
+    if (key === 'project' || key === 'wait' || key === 'wait_timeout_sec' || key === 'timeout_sec' || value === undefined) continue
     out[key] = key === 'args' ? normalizeArgs(value) : value
   }
   return out
+}
+
+/** Client-side per-call wait override (CLI `--timeout=SEC` parity): seconds,
+ * integer 1-3600. Validated loudly — the editor BLOCKS while a script runs, so
+ * the value only extends how long this side waits (longer jobs belong in
+ * package Editor code + log-marker polling). Returns undefined when absent. */
+function takeTimeoutMs(args: Record<string, unknown>): number | undefined {
+  const raw = args['timeout_sec']
+  if (raw === undefined) return undefined
+  const sec = Number(raw)
+  if (!Number.isInteger(sec) || sec < 1 || sec > 3600) {
+    throw new UnityUseError('cli',
+      `timeout_sec must be an integer 1-3600 (seconds), got ${String(raw)}. The editor blocks while a script runs — this only extends the client wait; for longer jobs sink the async work into package Editor code and poll a log marker.`)
+  }
+  return sec * 1000
 }
 
 /** `args` is declared `type: 'json'`, which compiles to an unconstrained schema —
@@ -239,7 +254,8 @@ const SPECS: ToolSpec[] = [
   {
     name: 'unity_use_get_logs',
     command: 'get_logs',
-    description: 'Read Unity console logs (ring buffer, 1000 entries). level filter values are '
+    description: 'Read Unity console logs (ring buffer, 4000 entries, returned newest-first — every '
+      + 'entry carries a timestamp). level filter values are '
       + 'all/error/warning/log. filter/exclude are case-insensitive regexes; `since` takes an ISO '
       + 'timestamp returned by refresh_assets/scan_test/run_tests to slice only new entries. '
       + 'Single-call cap 500; total_matches/truncated describe what the buffer still holds.',
@@ -271,7 +287,9 @@ const SPECS: ToolSpec[] = [
       delete_on_success: { type: 'boolean', description: 'Delete the script file after successful execution (*.ucmd only).' },
       context_object_path: { type: 'string', description: 'Scene path of an object exposed to the script as context.' },
       args: { type: 'json', description: 'Parameter injection — keys must be declared by the script\'s @param metadata.' },
+      timeout_sec: { type: 'number', description: 'Client-side wait in seconds, integer 1-3600 (default 60). The editor BLOCKS while the script runs — this only extends how long the client waits; longer jobs belong in package Editor code + log-marker polling.' },
     },
+    run: (args, call) => call('execute_script', payload(args), takeTimeoutMs(args)),
   },
   {
     name: 'unity_use_execute_code',
@@ -284,7 +302,9 @@ const SPECS: ToolSpec[] = [
       code: { type: 'string', required: true, description: 'UCMD source (strict semicolons; UnityEngine imported + UnityEditor under the Editor; System.* needs explicit using, e.g. using System.Linq;).' },
       context_object_path: { type: 'string', description: 'Scene path of an object exposed to the script as context.' },
       args: { type: 'json', description: 'Parameter injection — keys must be declared by @param metadata.' },
+      timeout_sec: { type: 'number', description: 'Client-side wait in seconds, integer 1-3600 (default 60). The editor BLOCKS while the script runs — this only extends how long the client waits; longer jobs belong in package Editor code + log-marker polling.' },
     },
+    run: (args, call) => call('execute_code', payload(args), takeTimeoutMs(args)),
   },
   {
     name: 'unity_use_list_addons',

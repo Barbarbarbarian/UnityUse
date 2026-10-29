@@ -273,6 +273,17 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **dsh-plugin synced with the CLI's recent contract changes**: `UnityUseError`
+  now carries CLI-parity `exitCode`/`retryable` (type-derived, mirroring
+  UnityUseCore's ExitCodeMap — locked in envelope.test.ts); the
+  `unity_use_execute_script`/`unity_use_execute_code` tools gain a
+  `timeout_sec` param (integer 1-3600, client-side wait — same semantics as
+  CLI `--timeout`, including the editor-blocks caveat and the async-sink
+  guidance on validation failures); the get_logs tool description catches up
+  with the 4000-entry ring buffer and the newest-first order. The
+  register-smoke's pipe-name assertion now accepts the hash-suffixed form
+  from path-based pairing (c1bc87b) — a live biomed editor exposed the stale
+  fixture (the only true desync found in the audit).
 - **get_logs entries are now returned newest-first** (Editor + Runtime Player,
   flipped together so the order does not depend on the connection type).
   Rationale: the newest entries are the most valuable, and consumer-side

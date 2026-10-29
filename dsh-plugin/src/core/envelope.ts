@@ -38,17 +38,39 @@ export type CommandResponse =
 /** Failure classification, aligned with the CLI's `type` field. */
 export type ErrorType = 'unity' | 'connection' | 'protocol' | 'timeout' | 'cli'
 
+/** Exit-code parity with the CLI's typed exit codes (UnityUseCore ExitCodeMap,
+ * locked there by tools/ExitCodeMappingTests.cs): code = f(error.type). The
+ * plugin never process-exits — DSH-side consumers read these off UnityUseError
+ * for the same "branch on the code, then on type" retry semantics. */
+export const EXIT_CODES: Record<ErrorType, number> = {
+  unity: 1,
+  cli: 2,
+  connection: 3,
+  protocol: 4,
+  timeout: 5,
+}
+
+/** Code-level retry guidance: connection/timeout can clear after the environment
+ * recovers; the rest need a changed input first. */
+export const RETRYABLE_TYPES: ReadonlySet<ErrorType> = new Set(['connection', 'timeout'])
+
 /** A structured failure — thrown by `request()`, never a bare string. */
 export class UnityUseError extends Error {
   readonly type: ErrorType
   /** Wire error code when the failure came from Unity, else undefined. */
   readonly code: ErrorCode | undefined
+  /** CLI-parity exit code derived from `type` (see EXIT_CODES). */
+  readonly exitCode: number
+  /** CLI-parity retry guidance derived from `type` (see RETRYABLE_TYPES). */
+  readonly retryable: boolean
 
   constructor(type: ErrorType, message: string, code?: ErrorCode) {
     super(`[${type}] ${message}`)
     this.name = 'UnityUseError'
     this.type = type
     this.code = code
+    this.exitCode = EXIT_CODES[type]
+    this.retryable = RETRYABLE_TYPES.has(type)
   }
 }
 

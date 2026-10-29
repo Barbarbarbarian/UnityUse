@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { makeRequest, makeRequestWith, parseResponse, legacyErrorMessage, UnityUseError } from '../../src/core/envelope.ts'
+import { makeRequest, makeRequestWith, parseResponse, legacyErrorMessage, UnityUseError, type ErrorType } from '../../src/core/envelope.ts'
 
 test('makeRequestWith encodes parameters as an embedded JSON string', () => {
   const req = makeRequestWith('get_logs', { level: 'error', count: 5 })
@@ -67,4 +67,22 @@ test('request ids are unique', () => {
 test('UnityUseError renders type-tagged messages', () => {
   assert.equal(new UnityUseError('timeout', 'boom').message, '[timeout] boom')
   assert.equal(new UnityUseError('unity', 'boom', 'CODE').code, 'CODE')
+})
+
+test('UnityUseError carries the CLI-parity exit code and retryable flag', () => {
+  // Mirrors UnityUseCore ExitCodeMap (locked there by tools/ExitCodeMappingTests.cs):
+  // exit code = f(error.type), retryable = connection | timeout. The plugin never
+  // process-exits, but DSH-side consumers read the same retry semantics.
+  const cases: Array<[ErrorType, number, boolean]> = [
+    ['unity', 1, false],
+    ['cli', 2, false],
+    ['connection', 3, true],
+    ['protocol', 4, false],
+    ['timeout', 5, true],
+  ]
+  for (const [type, code, retryable] of cases) {
+    const err = new UnityUseError(type, 'boom')
+    assert.equal(err.exitCode, code, `${type} -> exit code ${code}`)
+    assert.equal(err.retryable, retryable, `${type} retryable=${retryable}`)
+  }
 })
