@@ -197,6 +197,23 @@ for (var i = 0; i < 10; i++) {
 
 临时脚本工作流：AI 创建临时脚本文件（如 `Temp/xxx.ucmd`）→ 调用 `execute_script(script_path: "Temp/xxx.ucmd", delete_on_success: true)` → 执行成功后自动清理。
 
+#### Addon：可复用的参数化脚本
+
+Addon 是带 `@name`/`@param` 元数据的 `.ucmd` 脚本——同一份脚本，可被 AI 通过 `execute_script(args: ...)` 直接调用，也可被手动执行：
+
+```
+// @name Create GameObject
+// @description 创建一个新的 GameObject
+// @param name : string = "GameObject" "物体名称"
+// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
+
+var newGo = new GameObject(name);
+newGo.transform.position = position;
+return newGo;
+```
+
+内置 Addon 覆盖 UI 控件生成（toggle/slider/scroll_view/dropdown/input_field/button）、场景对象操作、资产查询、输入演练场等场景；`list_addons` 可列出并按名称/描述过滤。自己写 `.ucmd` 文件、加上 `@name`/`@param` 元数据即可被自动发现。
+
 ### USL：帧级时序自动化
 
 AI Agent 的"观察-决策"往返以秒计，而游戏的反应窗口以帧计——"面板一出现立刻点确认""长按 30 帧再松开"这类时序操作，靠 agent 逐条轮询永远赶不上。USL（Unity Sequence Language）把整段时序一次性下发，由 Unity 进程内按帧调度执行：
@@ -217,22 +234,6 @@ wait-until-active Canvas/MainHUD timeout 5s
 
 运行：`run_usl`（CLI：`usl`）提交，`--wait` 等待终态；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。
 
-### Addon：可复用的参数化脚本
-
-Addon 是带 `@name`/`@param` 元数据的 `.ucmd` 脚本——同一份脚本，既可在 Unity 内手动执行，也可被 AI 通过 `execute_script(args: ...)` 直接调用：
-
-```
-// @name Create GameObject
-// @description 创建一个新的 GameObject
-// @param name : string = "GameObject" "物体名称"
-// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
-
-var newGo = new GameObject(name);
-newGo.transform.position = position;
-return newGo;
-```
-
-内置 Addon 覆盖 UI 控件生成（toggle/slider/scroll_view/dropdown/input_field/button）、场景对象操作、资产查询、输入演练场等场景；`list_addons` 可列出并按名称/描述过滤。自己写 `.ucmd` 文件、加上 `@name`/`@param` 元数据即可被自动发现。
 
 ## 不接 AI 也能用
 
@@ -241,11 +242,9 @@ return newGo;
 | 入口 | 说明 |
 |------|------|
 | **Script Debugger** (`Tools/NovaUnityUse/Script Debugger`) | 完整的脚本 IDE：语法校验、多错误收集、执行、**单步调试**（Step Into / Run To Line）、变量快照、参数面板 |
-| **自定义 Inspector** | 两个 Behaviour 组件在 Inspector 中展示脚本元数据、参数覆盖、生命周期开关、函数/变量列表 |
-| **热重载** | 运行时修改脚本后调用 `Reload()`，支持保留变量状态 |
 | **Addon 浏览器** (`Tools/NovaUnityUse/Browse Addons...`) | 弹窗浏览/搜索所有 Addon，一键打开 |
-| **UcmdFileBehaviour** 组件（实验特性） | 挂载到 GameObject，关联 `.ucmd` 文件，脚本中的 `Awake`/`Start`/`Update` 等函数自动映射到 Unity 生命周期 |
-| **UcmdInlineBehaviour** 组件（实验特性） | 脚本直接写在 Inspector 的 TextArea 中，无需外部文件，适合快速原型 |
+| **UcmdFileBehaviour** 组件（实验特性） | 挂载到 GameObject，关联 `.ucmd` 文件，脚本中的 `Awake`/`Start`/`Update` 等函数自动映射到 Unity 生命周期；运行时改脚本后可热重载（Inspector 按钮，可保留同名变量） |
+| **UcmdInlineBehaviour** 组件（实验特性） | 脚本直接写在 Inspector 的 TextArea 中，无需外部文件，适合快速原型；同支持热重载 |
 
 典型场景：快速原型验证逻辑、设计师编写简单交互行为、运行时热修复。
 
@@ -281,7 +280,8 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 
 ### 发布物校验与可审计性
 
-发布物是自包含 IL 二进制（非 AOT），随附伴生 `.pdb` 调试符号：审计者可用 ILSpy / dnSpyEx 反编译并按行号对回本仓库源码（`ContinuousIntegrationBuild` 已把符号内的源码路径归一化，无本机路径泄漏）；符号文件可随时删除，不影响功能。发布目录的 `SHA256SUMS` 记录每次发布全部压缩包的 SHA-256。最硬的验证是自行构建比对：同版本 .NET SDK 下从源码构建，核对你拿到的二进制与校验和。
+CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户无需安装任何依赖、框架即可运行。发布产物**有意**保留了调试符号，以供用户（您）审计二进制可执行文件的安全风险。符号文件可随时删除，不影响功能。  
+发布目录的 `SHA256SUMS` 记录每次发布全部压缩包的 SHA-256。可用同版本 .NET SDK 从源码自行构建，核对您拿到的二进制与校验和。
 
 ## 文档
 
@@ -298,19 +298,19 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 
 ## 常见问题
 
-> Q: **它好用吗？**
-> A: 好不好用是个很主观的判断，不同的人有不同的评价标准。本项目自 2026 年三月立项以来，经过了数月的持续开发。在此期间，作为 NovaUnityUse 作者重度使用它来协助日常 Unity 开发工作，并发现、修复 bug、持续改进本项目。现在本项目已经处于一个比较成熟的状态，作者本人已经完全无法想象没有它来协助开发的场景。作者自己最喜欢的是它可真正实现在向 agent 提出需求后，agent 可靠 NovaUnityUse 全程自主把活干完——搭场景、写脚本、挂 Component、设置 Component 属性、进入 Play 模式测试、根据运行产生的 log 和主动截图验证来更正错误，无需人工干预，即使期间跨越了多次域重载。
+> Q: **它好用吗？**  
+> A: 好不好用是个很主观的判断，不同的人有不同的评价标准。本项目自 2026 年三月立项以来，经过了数月的持续开发。在此期间，作为 NovaUnityUse 作者重度使用它来协助日常 Unity 开发工作，在实际使用中发现、修复 NovaUnityUse 的 bug、持续改进本项目。现在本项目已经处于一个比较成熟的状态，作者本人已经完全无法想象没有它来协助开发的场景。作者自己最喜欢的是它可真正实现在向 agent 提出需求后，agent 可靠 NovaUnityUse 全程自主把活干完——搭场景、写脚本、挂 Component、设置 Component 属性、进入 Play 模式测试、根据运行产生的 log 和主动截图验证来更正错误，无需人工干预，即使期间跨越了多次域重载。
 
-> Q: **我们仍使用 Unity 2022 LTS，可以用吗？**
+> Q: **我们仍使用 Unity 2022 LTS，可以用吗？**  
 > A: 可以！作者自己的很多项目就是基于 Unity 2022、2021 的，NovaUnityUse 已经深度集成进作者自己维护老项目的工作流里。
 
-> Q: **NovaUnityUse 与 XXX MCP/CLI/Skill 有什么关系？**
+> Q: **NovaUnityUse 与 XXX MCP/CLI/Skill 有什么关系？**  
 > A: NovaUnityUse 是为了解决作者工作中的痛点从零编写并连续改进几个月的，没有基于任何已有的官方或第三方项目，故其他方案的特性、限制等可能不适用本项目。本项目与 Unity Technologies/团结引擎官方无任何关联。
 
-> Q: **Unity 官方也有 MCP/CLI/Skill，NovaUnityUse 和它们有何区别？**
+> Q: **Unity 官方也有 MCP/CLI/Skill，NovaUnityUse 和它们有何区别？**  
 > A: Unity 官方的 MCP/CLI/Skill 能力各有不同：MCP 为接入 Unity 的接口，CLI 侧重驱动项目创建、CI 等业务，Skill 侧重提供 Unity 领域知识。且至少需要 Unity 6 以上版本。 NovaUnityUse 的 MCP/CLI 能力高度相近，Skill 为对 CLI 的封装。NovaUnityUse 需要的最低版本为 Unity 2021。Unity 官方的方案包含资产创作功能，NovaUnityUse 不提供。
 
-> Q: **Skill, CLI, MCP, DSH 插件这几种接口我该用哪个？**
+> Q: **Skill, CLI, MCP, DSH 插件这几种接口我该用哪个？**  
 > A: 不同接口的后端完全一致，能力高度趋同，且均自带帮助文档。有如下不同点值得注意：
 > - MCP：接口格式强制约束了使用结构化数据，通常工具调用成功率更高、更少出现命令字符转义相关错误，但每个 Agent 会话需要运行、常驻一个 NovaUnityUse MCP 程序实例。
 > - CLI/Skill：CLI 为命令行程序，可由人类用户使用，同时对 Agent 操作流程做了深度优化。它不需常驻内存。Skill 为“CLI 程序 + 说明书文档”形式的包装，在 Harness 产品里配置更简单。CLI 自带了帮助文档，无需被 Skill 包装也可以使用。但更可能出现字符转义解析问题。CLI 也可以脱离 Harness 产品，在无法使用 Harness 的平台人工操作用于调试，如作者自己曾使用它来在离网、未安装任何 Harness 产品的 Linux 虚拟机里调试 Unity 打包的程序。
@@ -318,10 +318,10 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 >
 > 作者自己常用的是 CLI 版本，但主要是因为调试、改进、更新更加便利。作者自己不对任何的接口形式做特别推荐。
 
-> Q: **需要什么样的模型能够顺利使用？**
+> Q: **需要什么样的模型能够顺利使用？**  
 > A: 作者自己使用 GLM 5.x，Kimi K3，DeepSeek v4.x 。推荐使用带原生视觉能力的模型。
 
-> Q: **为啥不直接用 C#、Lua 等作为脚本？**
+> Q: **为啥不直接用 C#、Lua 等作为脚本？**  
 > A: C# 有以下不适合作为 Unity 编辑器操作语言的特性：
 > - 可能会触发耗时几十秒的域重载，无论是人还是 agent 在这段时间只能干等着
 > - 若基于 Roslyn 动态编译 C# 的方案，编译、加载后除非等编辑器被关闭，否则代码无法从内存中卸载
@@ -344,19 +344,19 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 >  - 语法高度兼容 C#：便于 LLM 根据训练使用的 Unity C# 语料生成，且某天若真想把 UCMD 改写为真正的 C# 脚本也好改，绝大多数情况下直接原样复制粘贴进去即可。
 >  - 更宽容的语法支持与出错引导：LLM 会出错。使用自研语言方便支持本该在 C# 编译器下报错但实际无歧义的代码，且可自定出错后的提示，让 LLM 能在尽可能短的轮次里回归正轨执行。
 
-> Q: **UCMD 需要单独学习吗？**
+> Q: **UCMD 需要单独学习吗？**  
 > A: UCMD 是一款与 C# 高度相似但仍不同的语言，故需要学习。但不同接口形式的 NovaUnityUse 均自带相关帮助说明方便 agent 在干活前学习，且 agent 的学习成本在长任务轮次中可被摊薄，且有良好的出错引导，让 agent 在犯错后可快速回到正轨继续工作。而且不基于自定义脚本语言的其他方案也有学习成本，如工具说明等。综合来看，我们认为 UCMD 相对于其他方案带来的优势大过学习成本带来的负担。
 
-> Q: **NovaUnityUse 是否支持/会做 XXX 特性？**
+> Q: **NovaUnityUse 是否支持/会做 XXX 特性？**  
 > A: NovaUnityUse 专注作为 Harness 产品与 Unity 编辑器之间的桥梁，让 AI Agent 能够顺畅使用 Unity。以下的能力更适合由 Harness 本身或其他接入 Harness 产品的工具提供：
 > - 完整 Harness 产品。不会做成「用于操控 Unity 的 OpenClaw / Claude Code」，而是让用户以自己最常用的 Harness 接入 NovaUnityUse——无需迁移数据、无需大改工作习惯，选择 Harness 的自由也完整保留。
-> - 由其他 Harness 产品通常集成的工具，如文件编辑工具、文件系统管理工具等
+> - 通常由其他 Harness 产品集成的工具，如文件编辑工具、文件系统管理工具等
 > - 资产生成管线，如超越 Unity API 能力之外的三维模型、贴图生成能力
-> - 对 Unity API 的简单封装，如创建 GameObject 等：明确抵触 NovaUnityUse 的设计哲学
+> - 对 Unity API 的简单封装，如创建 GameObject 等：与 NovaUnityUse 的设计哲学明确抵触
 > - UCMD 字节码编译器、字节码虚拟机：UCMD 定位为让 Agent 操作 Unity 编辑器、运行时的脚本语言，以字节码形式执行带来的性能收益不足以覆盖其复杂度、调试难度上升带来的成本
 > - UCMD 的更全面的热更新支持、模块引用、自定义类、协程/线程/Task 调度等特性：违反 UCMD 作为“面向 Agent 的 Unity 编辑器、运行时操作语言”这一定位，且不该重新发明 C#。但在不违反 UCMD 定位的原则下，会在日后演进中尽可能减少与 C# 在语法上的差异。
 
-> Q: 我从网上下载的 UCMD 插件会带病毒吗？
+> Q: 我从网上下载的 UCMD 插件会带病毒吗？  
 > A: UCMD 执行环境已经禁用或限制了大量 C# 和 Unity 的不安全特性，如文件系统、进程、网络相关的 API。项目已经过了多轮内部红队测试，并在测试中修复了大量安全相关问题。尽管如此，仍不能保证我们完全枚举所有可能的恶意攻击形态。**注意：这一保护只覆盖 UCMD 脚本本身**——如果插件捆绑了 C# 程序集或以 Unity Package 形式安装，其中的 C# 代码会编译进编辑器、不受 UCMD 沙箱约束，须按普通第三方代码对待。因此，作为通用原则，“不信任网上下载的任何可执行文件、脚本”，对本项目来讲仍然如此。
 
 ## 许可证
