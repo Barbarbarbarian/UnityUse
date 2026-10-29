@@ -677,6 +677,24 @@ public abstract class UnityCommandBase : Command
     // --include-inactive=0 会解析失败静默保持 true(结果集混入 inactive 物体),
     // --depth=abc 静默用 1,命令"成功"但参数没生效。统一改为报错 + 退出。
 
+    /// <summary>
+    /// execute 系命令共用的 --timeout=SEC 解析（2026-10-29 D1 轻量版）：客户端等待毫秒数。
+    /// 秒，1-3600；默认 ScriptExecutionTimeoutMs（30s）。返回 -1 表示已报错（cli=2），调用方直接返回。
+    /// 注意只延长客户端等待——脚本同步占用主线程，编辑器在执行期间冻结；更长的任务走
+    /// "异步下沉到包 Editor 代码 + 日志 marker 轮询"模式（见 SKILL Unattended 小节）。
+    /// </summary>
+    protected static int ParseTimeoutFlagMs(string? raw)
+    {
+        if (raw == null) return ConnectionManager.ScriptExecutionTimeoutMs;
+        if (!int.TryParse(raw, out var sec) || sec is < 1 or > 3600)
+        {
+            WriteError($"Invalid --timeout '{raw}' (expected seconds 1-3600; default 30). " +
+                       "For longer jobs sink the async work into package Editor code and poll a log marker via get_logs --filter");
+            return -1;
+        }
+        return sec * 1000;
+    }
+
     /// <summary>整型 flag:值存在且合法则赋值;存在但非法时报错并返回 false(调用方 return)。</summary>
     protected static bool ParseIntFlag(string? raw, string flagName, ref int value)
     {

@@ -113,6 +113,7 @@ namespace UnityUse.ScriptExecutor
                 var (message, stackTrace) = UnwrapException(ex);
                 var codeContext = _context.GetCodeContext(ex.Line);
                 var dump = GenerateErrorDump();
+                AddLastCreatedHint();
                 return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result);
             }
             catch (Exception ex)
@@ -123,6 +124,7 @@ namespace UnityUse.ScriptExecutor
                 var (message, stackTrace) = UnwrapException(ex);
                 var codeContext = _context.GetCodeContext(_context.CurrentLine);
                 var dump = GenerateErrorDump();
+                AddLastCreatedHint();
                 return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result);
             }
             finally
@@ -281,6 +283,23 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 生成错误时的变量 dump
         /// </summary>
+        /// <summary>
+        /// D4-a（2026-10-29 评测）：失败出口披露最后创建的对象。环形缓冲覆盖 GameObject/
+        /// 组件/SO 等 Object 派生（result.objects 列表只收 GameObject——非 GameObject
+        /// 创建物此前在任何失败里都不可见）。对象创建限流文案已含同款信息，双通道容忍。
+        /// </summary>
+        private void AddLastCreatedHint()
+        {
+            var lastCreated = _context.DescribeLastCreatedObjects();
+            if (lastCreated == null) return;
+            _context.RuntimeHints.Add(new LlmHint
+            {
+                code = "LAST_CREATED_OBJECTS",
+                message = lastCreated,
+                suggestion = "The script failed partway; these are the most recent objects it created. Failures do not roll back — decide cleanup yourself (beware: a later SaveAssets can absorb orphan ScriptableObjects into assets)."
+            });
+        }
+
         private string GenerateErrorDump()
         {
             try

@@ -110,10 +110,13 @@ Examples:
             Console.WriteLine($"Current scene: {result.CurrentScene}");
         if (result.IsPlaying)
             Console.WriteLine("Play mode: Playing");
-        // runInBackground=false 时编辑器失焦即暂停播放循环——后台采样/自动化前必须知道
-        // （可用 execute_script 设 Application.runInBackground = true 开启）
+        // runInBackground=false 时编辑器失焦即暂停播放循环——后台采样/自动化前必须知道。
+        // 开启走 BackgroundRunManager（D3，2026-10-29 评测）：Interaction Mode 切 No Throttling +
+        // runInBackground 双管齐下，EditorPrefs 持久、域重载/进 Play 不丢——裸设
+        // Application.runInBackground 进 Play 时会被 PlayerSettings 重置且不解决失焦节流
         if (!result.RunInBackground)
-            Console.WriteLine("Run in background: DISABLED - play mode pauses when the editor window loses focus");
+            Console.WriteLine("Run in background: DISABLED - play mode pauses when the editor window loses focus " +
+                "(enable durably: execute_code \"UnityUse.Editor.BackgroundRunManager.SetEnabled(true);\")");
         // Interaction Mode 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢
         // （人工路径：Tools/NovaUnityUse/Control Panel 的"允许后台运行"开关一并解决两项）
         if (result.IsEditor && !string.IsNullOrEmpty(result.EditorInteractionMode) &&

@@ -15,7 +15,7 @@ public class ExecuteScriptCommand : UnityCommandBase
         name: "execute_script",
         alias:"exec",
         description: "Execute C# style scripts to operate on Unity instance",
-        usage: "execute_script <script_path> [--context <path>] [--args <json> | --args-file <path>] [--delete-on-success]",
+        usage: "execute_script <script_path> [--context <path>] [--args <json> | --args-file <path>] [--delete-on-success] [--timeout=SEC]",
         detailDescription: @"Execute C# style scripts to operate Unity instance.
 
 Parameters:
@@ -24,6 +24,8 @@ Parameters:
 - args: JSON object with script arguments (optional)
 - args-file: Path to a JSON file with script arguments (optional)
 - delete-on-success: Delete script after successful execution (optional)
+- timeout: Client-side wait in seconds, 1-3600, default 30. The editor BLOCKS while the
+  script runs synchronously — this only extends how long the client waits (optional)
 
 Note on --args vs --args-file:
   Windows command-line argument parsing (CommandLineToArgvW) consumes backslashes
@@ -59,7 +61,8 @@ Examples:
         {
             "--context", "--context_object_path",
             "--args", "--args-file", "--args_file",
-            "--delete-on-success", "--delete_on_success"
+            "--delete-on-success", "--delete_on_success",
+            "--timeout"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -80,6 +83,8 @@ Examples:
         string? argsFile = GetFlag(flags, "--args-file", "--args_file");
         string? argsJson = GetFlag(flags, "--args");
         bool deleteOnSuccess = GetBoolFlag(flags, "--delete-on-success", "--delete_on_success");
+        var timeoutMs = ParseTimeoutFlagMs(GetFlag(flags, "--timeout"));
+        if (timeoutMs < 0) return;
 
         // --args-file 优先于 --args：从文件读取 JSON，彻底绕开 Windows 命令行对反斜杠+引号的转义消费
         if (!string.IsNullOrEmpty(argsFile))
@@ -124,10 +129,10 @@ Examples:
         }
 
         // Execute script
-        ExecuteAsync(scriptPath, contextPath, scriptArgs, deleteOnSuccess).Wait();
+        ExecuteAsync(scriptPath, contextPath, scriptArgs, deleteOnSuccess, timeoutMs).Wait();
     }
 
-    private static async Task ExecuteAsync(string scriptPath, string? contextPath, Dictionary<string, object>? args, bool deleteOnSuccess)
+    private static async Task ExecuteAsync(string scriptPath, string? contextPath, Dictionary<string, object>? args, bool deleteOnSuccess, int timeoutMs)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -139,7 +144,7 @@ Examples:
                 DeleteOnSuccess = deleteOnSuccess
             };
 
-            var response = await connection.SendCommandAsync("execute_script", parameters, ConnectionManager.ScriptExecutionTimeoutMs);
+            var response = await connection.SendCommandAsync("execute_script", parameters, timeoutMs);
             if (response == null)
             {
                 WriteError("No response from Unity", "connection");
@@ -311,6 +316,26 @@ Examples:
                             truncElem.ValueKind == JsonValueKind.Number && truncElem.GetInt32() > 0)
                         {
                             Console.WriteLine($"  (output_truncated: {truncElem.GetInt32()} lines dropped by the output budget during execution)");
+                        }
+
+                        // D4-b（2026-10-29 评测）：失败前已创建/修改的 GameObject 与 Output 节
+                        // 同款披露——JSON 模式在信封原字段里本就完整，文本模式此前缺失；
+                        // 非 GameObject 创建物（SO 等）经 llm_hints 的 LAST_CREATED_OBJECTS 披露
+                        if (failData.TryGetProperty("objects", out var failObjs) && failObjs.ValueKind == JsonValueKind.Array)
+                        {
+                            var objEntries = failObjs.EnumerateArray().ToList();
+                            if (objEntries.Count > 0)
+                            {
+                                var shownObjs = objEntries.Take(20).ToList();
+                                Console.WriteLine("\nObjects (created/modified before the failure):");
+                                foreach (var o in shownObjs)
+                                    Console.WriteLine($"  {GetStringProperty(o, "name")} ({GetStringProperty(o, "path")}, id={GetIntProperty(o, "instance_id")})");
+                                if (objEntries.Count > shownObjs.Count)
+                                    Console.WriteLine($"  ... (+{objEntries.Count - shownObjs.Count} more objects)");
+                                if (failData.TryGetProperty("objects_truncated", out var objTrunc) &&
+                                    objTrunc.ValueKind == JsonValueKind.Number && objTrunc.GetInt32() > 0)
+                                    Console.WriteLine($"  (objects_truncated: {objTrunc.GetInt32()} creations not listed by the 200-entry budget)");
+                            }
                         }
                     }
 

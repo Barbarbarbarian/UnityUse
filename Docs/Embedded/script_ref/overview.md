@@ -45,11 +45,12 @@ UnityEngine.Object.Destroy(cube);
 | Output | `log()` / `print()` / `warn()` / `error()` / `dump()` |
 | Type diagnostics | `findType("X")` / `canResolveType("X")` / `listTypesInAssembly` |
 
-## Three high-frequency pitfalls
+## Four high-frequency pitfalls
 
 1. **var binds to the runtime type of the initializer** — `var x = 5; x = "s";` raises an implicit-conversion error (same verdict as C# var); to reuse a variable across types use `var x = null;` (the only unconstrained form)
 2. **`GameObject.Find` does not include inactive objects** — when a lookup fails, first suspect the target is inactive and use `find_objects`
 3. **Object-creation cap of 512 per script** (counts UnityEngine.Object only) — the error offers two ways out (split into batches / raise the cap) and lists the last 3 created objects; objects created before the failure are not rolled back
+4. **A failed script leaves orphan objects behind** — a `ScriptableObject.CreateInstance` followed by a later failure leaves the instance in memory; a subsequent `AssetDatabase.SaveAssets()` can absorb it into an asset (renderer feature lists grow a NULL entry). Fix: `list.RemoveAll(f => f == null)` before re-adding, and clean up created-but-unattached objects after a failure (the `LAST_CREATED_OBJECTS` hint names them)
 
 ## Safety boundary
 

@@ -224,6 +224,31 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
+        public void PropUtils_SetProperty_Enum_BoxedEnumValue_WritesRawValue()
+        {
+            // D5（2026-10-29 评测）：装箱枚举直赋（agent 首选写法）此前在写路径
+            // Convert.ToInt32(装箱枚举) 抛 InvalidCastException——修复后经底层原始值通道写入
+            var go = new GameObject("EnumWriteProbe");
+            var light = go.AddComponent<Light>();
+            try
+            {
+                // C# 直调（装箱枚举值）
+                PropUtils.SetProperty(light, "type", LightType.Spot);
+                Assert.AreEqual(LightType.Spot, light.type, "boxed enum write must land via the raw-value channel");
+
+                // 脚本级（执行器 → PropUtils，agent 的真实踩坑路径）
+                var scriptResult = _testHelper.ExecuteScript(
+                    "var l = GameObject.Find(\"EnumWriteProbe\").GetComponent(Light);" +
+                    "PropUtils.SetProperty(l, \"type\", UnityEngine.LightType.Point); return l.type.ToString();");
+                Assert.That(scriptResult, Is.EqualTo("Point"));
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void PropUtils_GetProperty_GetsPrivateSerializeField()
         {
             // Arrange

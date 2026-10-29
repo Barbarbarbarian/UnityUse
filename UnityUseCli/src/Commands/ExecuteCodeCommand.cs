@@ -16,7 +16,7 @@ public class ExecuteCodeCommand : UnityCommandBase
     public ExecuteCodeCommand() : base(
         name: "execute_code",
         description: "Execute inline UCMD code (no script file needed)",
-        usage: "execute_code [--code <code> | --code-b64 <base64>] [--context <path>] [--args <json> | --args-file <path>]",
+        usage: "execute_code [--code <code> | --code-b64 <base64>] [--context <path>] [--args <json> | --args-file <path>] [--timeout=SEC]",
         detailDescription: @"Execute inline UCMD code — same executor and semantics as execute_script
 (object-creation limit, PARTIAL_RESULTS hint, error line/column relative to the
 passed code), minus everything file-specific: no path sandbox (code never
@@ -30,6 +30,11 @@ Payload forms:
 - --code-b64 <base64>     UTF-8 base64 of the code (decoded client-side; the
   mainstay form for multi-line and Unicode payloads — zero shell escaping).
 - a bare positional argument is also accepted as inline code.
+
+Timeout:
+- --timeout=SEC  client-side wait for this call (seconds, 1-3600, default 30). The editor
+  BLOCKS while the script runs synchronously — this only extends how long the client
+  waits. For longer jobs sink the async work into package Editor code + poll a log marker.
 
 Audit trail: inline code has no disk trail; the Unity console echoes the code
 on every execution (success and failure, truncated to ~500 chars) — fetchable
@@ -58,7 +63,8 @@ Examples:
         {
             "--code", "--code-b64", "--code_b64",
             "--context", "--context_object_path",
-            "--args", "--args-file", "--args_file"
+            "--args", "--args-file", "--args_file",
+            "--timeout"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -74,6 +80,8 @@ Examples:
         string? contextPath = GetFlag(flags, "--context", "--context_object_path");
         string? argsFile = GetFlag(flags, "--args-file", "--args_file");
         string? argsJson = GetFlag(flags, "--args");
+        var timeoutMs = ParseTimeoutFlagMs(GetFlag(flags, "--timeout"));
+        if (timeoutMs < 0) return;
 
         if (codeB64 != null)
         {
@@ -130,10 +138,10 @@ Examples:
             }
         }
 
-        ExecuteAsync(code, contextPath, scriptArgs).Wait();
+        ExecuteAsync(code, contextPath, scriptArgs, timeoutMs).Wait();
     }
 
-    private static async Task ExecuteAsync(string code, string? contextPath, Dictionary<string, object>? args)
+    private static async Task ExecuteAsync(string code, string? contextPath, Dictionary<string, object>? args, int timeoutMs)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -144,7 +152,7 @@ Examples:
                 Args = args
             };
 
-            var response = await connection.SendCommandAsync("execute_code", parameters, ConnectionManager.ScriptExecutionTimeoutMs);
+            var response = await connection.SendCommandAsync("execute_code", parameters, timeoutMs);
             if (response == null)
             {
                 WriteError("No response from Unity", "connection");

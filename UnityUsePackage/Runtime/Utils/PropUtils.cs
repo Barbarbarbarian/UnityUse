@@ -399,6 +399,27 @@ namespace UnityUse.Editor {
 			}
 		}
 
+		/// <summary>
+		/// 写侧数值化（2026-10-29 D5 修复）：装箱枚举直接拆底层原始值，不走 Convert——
+		/// Mono 对装箱枚举的 IConvertible 转发不可靠（Convert.ToInt32 抛 InvalidCastException），
+		/// 而 agent 的首选写法就是传枚举值（PropUtils.SetProperty(obj, "type", LightType.Spot)）。
+		/// Integer/LayerMask 兜底同用：这两个分支收到枚举值时同理。
+		/// </summary>
+		private static int ToInt32Value(object value)
+		{
+			if (!(value is System.Enum)) return System.Convert.ToInt32(value);
+			var underlying = System.Enum.GetUnderlyingType(value.GetType());
+			// 直接拆箱到底层类型再转 int——完全绕开 IConvertible
+			if (underlying == typeof(int)) return (int)(object)value;
+			if (underlying == typeof(uint)) return unchecked((int)(uint)(object)value);
+			if (underlying == typeof(byte)) return (byte)(object)value;
+			if (underlying == typeof(sbyte)) return (sbyte)(object)value;
+			if (underlying == typeof(short)) return (short)(object)value;
+			if (underlying == typeof(ushort)) return (ushort)(object)value;
+			if (underlying == typeof(long)) return (int)(long)(object)value;
+			return (int)(ulong)(object)value; // ulong
+		}
+
 		private static bool SetPropertyValue(SerializedProperty property, object value, out string error)
 		{
 			error = null;
@@ -431,7 +452,7 @@ namespace UnityUse.Editor {
 			switch (property.propertyType)
 			{
 				case SerializedPropertyType.Integer:
-					property.intValue = System.Convert.ToInt32(value);
+					property.intValue = ToInt32Value(value);
 					return true;
 
 				case SerializedPropertyType.Boolean:
@@ -469,7 +490,7 @@ namespace UnityUse.Editor {
 					return true;
 
 				case SerializedPropertyType.LayerMask:
-					property.intValue = System.Convert.ToInt32(value);
+					property.intValue = ToInt32Value(value);
 					return true;
 
 				case SerializedPropertyType.Enum:
@@ -496,8 +517,9 @@ namespace UnityUse.Editor {
 						error = $"enum value '{enumName}' not found. Available: {string.Join(", ", property.enumNames)}";
 						return false;
 					}
-					// 装箱枚举（LightType.Spot 等）：取其原始底层值
-					property.intValue = System.Convert.ToInt32(value);
+					// 装箱枚举（LightType.Spot 等）：取其原始底层值（ToInt32Value 绕开
+					// Mono 对装箱枚举不可靠的 IConvertible 转发，2026-10-29 D5）
+					property.intValue = ToInt32Value(value);
 					return true;
 
 				case SerializedPropertyType.Vector2:

@@ -179,5 +179,27 @@ namespace UnityUse.Test
 		}
 
 		#endregion
+
+		#region 数组（SZArray）索引回归（D7a，2026-10-29 评测：0.2.0 发布版报
+		//"does not support indexing"，master 现测已通——钉死防回退）
+
+		[Test]
+		public void Array_LocalStringArray_IndexReadWrite()
+		{
+			var result = _testHelper.ExecuteScript(
+				"var a = new string[] {\"x\", \"y\", \"z\"};\na[1] = \"w\";\nreturn a[1];");
+			Assert.AreEqual("w", result);
+		}
+
+		[Test]
+		public void Array_PropertyReturningArray_ThenIndex()
+		{
+			// 静态属性返回 string[] 再下标——评测原始撞点（QualitySettings.names[i]）
+			var result = _testHelper.ExecuteScript("return QualitySettings.names[0];");
+			Assert.IsNotNull(result);
+			Assert.IsInstanceOf<string>(result);
+		}
+
+		#endregion
 	}
 }

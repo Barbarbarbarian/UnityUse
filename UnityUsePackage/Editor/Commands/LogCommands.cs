@@ -22,9 +22,9 @@ namespace UnityUse.Editor.Commands {
 		static LogCommands() {
 			// 注意:子进程(import worker)不守卫这里——订阅只写内存缓冲(随进程死亡,无害),
 			// 有害的是落盘,那道守卫在 LogRingPersistence(阻止 worker 日志写进共享文件)。
-			// 先从落盘文件回灌历史（域重载后内存缓冲为空，回灌保证 --since 轮询契约不断裂）
-			try {
-				_logHistory.AddRange(LogRingPersistence.LoadTail(1000));
+				// 先从落盘文件回灌历史（域重载后内存缓冲为空，回灌保证 --since 轮询契约不断裂）
+				try {
+					_logHistory.AddRange(LogRingPersistence.LoadTail(4000));
 			}
 			catch (Exception) {
 				// 回灌失败不影响启动
@@ -193,8 +193,9 @@ namespace UnityUse.Editor.Commands {
 
 				_logHistory.Add(entry);
 
-				// 限制缓存大小
-				while (_logHistory.Count > 1000) {
+				// 限制缓存大小（1000→4000，2026-10-29 评测：run_tests 的框架输出能单轮刷爆
+				// 1000 条环，诊断日志晚一步就被挤出）
+				while (_logHistory.Count > 4000) {
 					_logHistory.RemoveAt(0);
 				}
 

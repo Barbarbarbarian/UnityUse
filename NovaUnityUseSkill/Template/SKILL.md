@@ -176,7 +176,7 @@ After acting, verify the effect actually landed — each row is the check; linke
 
 | Verify | How |
 |---|---|
-| Console logs | `UnityUse get_logs` (recent 50); `--level=error` errors only; `--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings) that floods the 1000-entry ring buffer and pushes real errors out |
+| Console logs | `UnityUse get_logs` (recent 50); `--level=error` errors only; `--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings) that floods the 4000-entry ring buffer and pushes real errors out — read diagnostic logs IMMEDIATELY with a precise `--filter`, don't come back later |
 | Play mode transition | `UnityUse play_mode --action=enter --wait` — `--wait` polls until the switch is confirmed |
 | Script compilation after editing .cs | `UnityUse refresh_assets` → `get_logs --since="<ts>" --level=error` — loop details: [After Editing .cs Files](#after-editing-cs-files-compilation-loop) |
 | Async command results (refresh / tests) | poll `get_logs --since "<ts>" --filter "<marker>"` — stub+marker contract and run_tests scope: [Async Commands & Domain Reloads](#async-commands--domain-reloads) |
@@ -375,6 +375,26 @@ NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer`
 7. **`--delete-on-success` removes the script** — rerunning the path fails file-not-found; use `=false` or `execute_code`
 8. **Chained pwsh commands mix output** — split steps or add `echo "=== step ==="` separators; check `$LASTEXITCODE`
 9. **`IsValidFolder=True` but the disk folder is missing / `CreateAsset` says "Parent directory must exist"** — an external process (git baseline restore) deleted the folder behind Unity's back; the AssetDatabase cache is now desynced from disk. `refresh_assets` does NOT delete folders. Fix: recreate the folder with file-system tools (or do `CreateFolder` + `CreateAsset` in the SAME script so no window opens between them) — retrying `CreateFolder` alone keeps returning the stale guid
+
+## Unattended / Long-Running Work
+
+**Background running** (the editor must not throttle or pause when unfocused): `pair` warns when it is off. Enable durably — plain `Application.runInBackground` is reset when entering Play mode and does not stop focus throttling:
+
+```
+UnityUse execute_code 'UnityUse.Editor.BackgroundRunManager.SetEnabled(true);'
+```
+
+**Known-duration heavy calls** (10s+ single API calls, e.g. mesh/surface building): pass `execute_script|execute_code|execute_stdin --timeout=SEC` (seconds, 1-3600, default 30) so the client waits for the result. The editor BLOCKS while any script runs synchronously — `--timeout` only extends how long the client waits.
+
+**Longer / fire-and-forget work**: sink the async part into package Editor code and let UCMD only dispatch (the sanctioned pattern — `Task` is sandbox-blocked by design):
+
+1. package Editor static method: `Task.Run(...)` + `EditorApplication.update` polling, logs `"<JOB> DONE"` marker on completion
+2. UCMD calls the dispatcher (one fast statement)
+3. `get_logs --since "<ts>" --filter "<JOB> DONE"` to collect the result
+
+**Measuring FPS without the Profiler window** (profile_analyze needs the window's recording; unattended it is unavailable): read `Time.frameCount`/`Time.realtimeSinceStartup` in two `execute_code` probes and diff.
+
+**Scene loading in Play mode**: `EditorSceneManager.OpenScene` refuses while playing — `play_mode --action=exit` first.
 
 ## Error Handling
 

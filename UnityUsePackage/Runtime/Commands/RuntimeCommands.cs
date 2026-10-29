@@ -721,7 +721,8 @@ namespace UnityUse.Runtime
 
                 _logHistory.Add(entry);
 
-                while (_logHistory.Count > 1000)
+                // 4000 与 Editor 侧环上限对齐（2026-10-29 评测：1000 会被测试框架输出单轮刷爆）
+                while (_logHistory.Count > 4000)
                     _logHistory.RemoveAt(0);
             }
         }

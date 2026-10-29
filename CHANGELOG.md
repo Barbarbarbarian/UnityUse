@@ -12,6 +12,13 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`--timeout=SEC` on `execute_script` / `execute_code` / `execute_stdin`** (seconds,
+  1-3600, default 30) — extends the client-side wait for known-duration heavy calls
+  (BioMed evaluation D1, lightweight form). The editor still blocks while the script
+  runs synchronously; longer/fire-and-forget work keeps the sink-into-Editor-code +
+  log-marker pattern, now documented in SKILL's new "Unattended / Long-Running Work"
+  section (which also covers the durable background-run switch, marker polling, the
+  no-Profiler FPS differential, and OpenScene-in-play).
 - **T2 gap batch: switch expressions (C# 8) and statement-body lambdas**
   — `v switch { 1 => "a", string s when s.Length > 3 => s.Length, _ =>
   "other" }`: arms evaluated in order — constants/null via UnityEquals
@@ -266,6 +273,22 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **script-failure progress disclosure completed (BioMed evaluation D4)**: every
+  failed script now carries a `LAST_CREATED_OBJECTS` llm_hint naming the most recent
+  GameObject/component/ScriptableObject creations (previously only the
+  object-limit-exceeded error had this — non-GameObject creations were invisible in
+  any other failure); the CLI text mode adds an "Objects (created/modified before
+  the failure)" section alongside the existing Output section (JSON mode already
+  carried `data.objects`). Rationale: failures do not roll back — the agent must see
+  where progress stopped to clean up (a later SaveAssets can absorb orphan
+  ScriptableObjects into assets; now also script_ref overview pitfall #4).
+- **log ring buffer 1000 → 4000 entries** (Editor + Runtime Player + reload tail):
+  run_tests framework output could flush 1000 entries in a single run, pushing
+  diagnostics out before they were read (BioMed evaluation observation).
+- **`pair` background-run hint now points at the durable switch** —
+  `execute_code 'UnityUse.Editor.BackgroundRunManager.SetEnabled(true);'` instead of
+  raw `Application.runInBackground` (which is reset on entering Play mode and does
+  not stop focus throttling; BioMed evaluation D3).
 - **typed exit codes: the CLI process exit code is now a pure function of
   `error.type`** (unity=1, cli=2, connection=3, protocol=4, timeout=5;
   130=Ctrl+C/SIGINT, 143=SIGTERM Unix-only), so shell/CI wrappers can branch
@@ -1115,6 +1138,13 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`PropUtils.SetProperty` with a boxed enum value threw `InvalidCastException`**
+  (BioMed evaluation D5) — `Convert.ToInt32` on a boxed enum is unreliable on Mono.
+  The write path now extracts the enum's underlying raw value directly (no
+  IConvertible), shared by the Enum/Integer/LayerMask branches. Regression-locked by
+  `PropUtils_SetProperty_Enum_BoxedEnumValue_WritesRawValue` (C# direct + script
+  path). Array indexing (e.g. `QualitySettings.names[0]`) reported broken in the same
+  evaluation could NOT be reproduced on master — pinned with regression tests instead.
 - CLI responses that were not valid JSON used to fall through ProcessResponse's catch and
   get printed as if they were successful command data — protocol corruption masqueraded as
   "success with garbled content" (found by the Refrain silent_failure review, 2026-10-28;
