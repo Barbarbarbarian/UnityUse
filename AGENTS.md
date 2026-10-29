@@ -317,6 +317,13 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 - Use `JsonSerializer.Serialize(obj, JsonOptions)` with snake_case naming policy for Unity compatibility
 - Tools return JSON strings; MCP framework handles the response
+- MCP tool parameters are PHYSICALLY snake_case (`instance_id`), and this is deliberate:
+  ModelContextProtocol 1.1.0 emits tool parameter names verbatim (no naming-policy
+  conversion — tool METHOD names do convert, parameters don't) and
+  `[JsonPropertyName]` cannot legally target parameters (CS0592, property/indexer/field
+  only). Physical naming is the only channel under this SDK (PoC 2026-10-29). Before
+  retrying a PascalCase migration or upgrading the SDK, capture the wire schema with
+  `tools/mcp-schema-snapshot.py` and diff — it is the contract gate
 
 ### Editor Side Package (Unity)
 
