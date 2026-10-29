@@ -273,6 +273,19 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **release artifacts now ship companion .pdb symbols + SHA256SUMS** (auditability):
+  the publish pipeline stops stripping symbols (`DebugType=portable` +
+  `ContinuousIntegrationBuild=true`, so embedded source paths are normalized —
+  no build-machine paths leak) and records per-archive SHA-256 into
+  `Publish/SHA256SUMS`. Measured cost across all four RIDs: executables
+  byte-identical, ~155 KB of pdbs per platform (~80 KB compressed). Auditors get
+  line-accurate decompilation against the public source (the artifacts are IL —
+  decompilable regardless); a pdb kept next to the exe also adds file/line info
+  to runtime stack traces, and deleting it does not affect function. README
+  gains a "发布物校验与可审计性" section. Also fixed: tar.gz creation on
+  Windows-from-Git-Bash hosts silently failed (MSYS tar resolved "C:" as a
+  remote host) — System32 bsdtar is now preferred and tar exit codes are
+  checked, so a failed archive fails the publish.
 - **dsh-plugin synced with the CLI's recent contract changes**: `UnityUseError`
   now carries CLI-parity `exitCode`/`retryable` (type-derived, mirroring
   UnityUseCore's ExitCodeMap — locked in envelope.test.ts); the

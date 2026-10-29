@@ -279,6 +279,10 @@ cd dsh-plugin && pnpm build && pnpm pack && cd ..
 
 UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）；版本、发布与文档同步约定见 [AGENTS.md](AGENTS.md)。
 
+### 发布物校验与可审计性
+
+发布物是自包含 IL 二进制（非 AOT），随附伴生 `.pdb` 调试符号：审计者可用 ILSpy / dnSpyEx 反编译并按行号对回本仓库源码（`ContinuousIntegrationBuild` 已把符号内的源码路径归一化，无本机路径泄漏）；符号文件可随时删除，不影响功能。发布目录的 `SHA256SUMS` 记录每次发布全部压缩包的 SHA-256。最硬的验证是自行构建比对：同版本 .NET SDK 下从源码构建，核对你拿到的二进制与校验和。
+
 ## 文档
 
 - [用户手册](Docs/UserManual.md) - 安装、配置与完整功能说明

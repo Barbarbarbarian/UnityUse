@@ -151,20 +151,25 @@ function Compress-Output {
             finally {
                 Pop-Location
             }
-            # Mark binaries as executable in the archive
-            $null = (& tar --version 2>&1)
-        } elseif (Get-Command "tar" -ErrorAction SilentlyContinue) {
-            # Windows with tar (no --mode support); permissions set manually on target after extract
-            Push-Location $SourceDir
-            try {
-                & tar -czf $OutputFile *
-            }
-            finally {
-                Pop-Location
-            }
+            if ($LASTEXITCODE -ne 0) { throw "tar failed for $OutputFile (exit $LASTEXITCODE)" }
         } else {
-            # Fallback to zip (Windows without tar)
-            Compress-Archive -Path "$SourceDir/*" -DestinationPath $OutputFile
+            # Windows host: prefer System32 bsdtar — MSYS tar (Git Bash PATH) resolves
+            # "C:" as a remote host and fails the whole archive (diagnosed 2026-10-29);
+            # the MSYS fallback needs --force-local. tar exit is checked: a failed
+            # archive must fail the publish, not silently ship without it.
+            $WinTar = Join-Path $env:SystemRoot "System32\tar.exe"
+            if ((Test-Path $WinTar) -or (Get-Command "tar" -ErrorAction SilentlyContinue)) {
+                Push-Location $SourceDir
+                try {
+                    if (Test-Path $WinTar) { & $WinTar -czf $OutputFile * }
+                    else { & tar --force-local -czf $OutputFile * }
+                }
+                finally { Pop-Location }
+                if ($LASTEXITCODE -ne 0) { throw "tar failed for $OutputFile (exit $LASTEXITCODE)" }
+            } else {
+                # Fallback to zip (Windows without tar)
+                Compress-Archive -Path "$SourceDir/*" -DestinationPath $OutputFile
+            }
         }
     } else {
         # Windows: use zip
@@ -219,6 +224,12 @@ try {
 finally {
     Pop-Location
 }
+
+# SHA-256 checksums for every archive this run produces (Publish/SHA256SUMS).
+# Trust chain for the binaries: open source + companion .pdb symbols + verify
+# the build yourself — see README "发布物校验与可审计性".
+$ChecksumFile = Join-Path $OutputRoot "SHA256SUMS"
+if (Test-Path $ChecksumFile) { Remove-Item $ChecksumFile -Force }
 
 # Process each platform
 foreach ($TargetPlatform in $Platforms) {
@@ -297,6 +308,10 @@ foreach ($TargetPlatform in $Platforms) {
     $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
     $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
     Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile -TargetPlatform $TargetPlatform
+
+    # 10. Record the archive checksum
+    $ArchiveHash = (Get-FileHash -Algorithm SHA256 -Path $ZipFile).Hash.ToLower()
+    Add-Content -Path $ChecksumFile -Value "$ArchiveHash  NovaUnityUse_${Version}_${TargetPlatform}$ext"
 
     Write-Host "Done: $TargetPlatform" -ForegroundColor Green
 }
