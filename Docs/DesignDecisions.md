@@ -848,6 +848,18 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 ---
 
+### 2026-10-29: NativeAOT 评估与搁置——维持 IL 单文件 + 伴生符号
+
+**问题：** 自包含单文件发布物 74-80MB/个，NativeAOT 可压到 ~10MB 量级且启动瞬时；是否切换发布形态。
+
+**决策：** 暂不做，维持 IL 单文件 + 伴生 pdb（同日落地）。三道坎：①全库反射 JSON 序列化（含匿名类型信封）是 AOT/Trimming 的共同前提债，需迁移 System.Text.Json source-generator（约一会话量 + 全量回归）；②MCP C# SDK 的 AOT 兼容性未知，需 PoC；③NativeAOT 需目标平台链接工具链——本机只能出 win-x64（linux 需 WSL 且未装发行版、macOS 工具链不可能），"全平台 AOT"必须迁 CI tag 构建（与 release provenance 议题天然合并）。启动理由已被实测削弱：温态 p50=45ms（spawn 基线 7ms，CLR 净成本 ~38ms，20 次分布 ±2ms），且 .NET 10 superhost 单文件不再落盘解压（`%TEMP%\.net` 不重建，首启=温态）——体积是唯一剩余动机。
+
+**路线图（重启时的顺序）：** JSON source-gen 现代化（对现状零损）→ win-x64 PoC（trim 分析器列出全部反射点 + 验证 MCP SDK）→ 跨平台走 CI。
+
+**验证：** 启动测量 2026-10-29（温态 p50=45ms/±2ms；首启=温态且解压目录不重建）；体积对照与伴生符号决策见同日发布批次。
+
+---
+
 ## 附录：设计模式参考
 
 ### 添加新内置工具类的步骤
