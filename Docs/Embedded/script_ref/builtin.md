@@ -1,73 +1,73 @@
-## 类型可见性与成员访问
+## Type visibility and member access
 
-- 可访问**运行时已加载的全部程序集**中的类型：`UnityEngine` / `UnityEditor`（仅 Editor 环境）、`Assembly-CSharp` 及自定义 asmdef 程序集、已安装并加载的 Package 程序集（Cinemachine、TextMeshPro、URP 等）。解析路径：默认导入、显式 `using`、或全程序集唯一短名兜底（见 [overview.md](overview.md) 语言基线）
-- **仅 public 成员可直访**（方法/属性/字段）。私有与受保护成员（含 `[SerializeField]` 私有字段）走 `PropUtils`（Editor，Undo）或 `DebugUtils`（只读）
-- 方法/属性名与 C# API **完全一致**（大小写敏感）。写错名字报 `Method not found` / `Member not found`——先用 `findType` / `listTypesInAssembly` 确认类型名，再核对 API 拼写
-- 类型可访问 ≠ 方法可调用：部分 API 受安全沙箱拦截（见 [safety.md](safety.md)）
+- Types from **all assemblies loaded at runtime** are accessible: `UnityEngine` / `UnityEditor` (Editor environment only), `Assembly-CSharp` and custom asmdef assemblies, installed-and-loaded Package assemblies (Cinemachine, TextMeshPro, URP, etc.). Resolution paths: default imports, explicit `using`, or the unique-short-name fallback across all assemblies (see [overview.md](overview.md) language baseline)
+- **Only public members are directly accessible** (methods/properties/fields). Private and protected members (including `[SerializeField]` private fields) go through `PropUtils` (Editor, Undo) or `DebugUtils` (read-only)
+- Method/property names are **exactly identical to the C# API** (case-sensitive). A wrong name reports `Method not found` / `Member not found` — first confirm the type name with `findType` / `listTypesInAssembly`, then check the API spelling
+- Type accessible ≠ method callable: some APIs are blocked by the security sandbox (see [safety.md](safety.md))
 
 ```csharp
-// 第三方 Package 类型可直接用（前提：Package 已安装并加载）
+// Third-party Package types can be used directly (prerequisite: the Package is installed and loaded)
 var vc = cam.GetComponent<CinemachineVirtualCamera>();
 var composer = vc.GetCinemachineComponent<CinemachineComposer>();
 ```
 
-## 内置变量
+## Built-in variables
 
-| 变量 | 类型 | 说明 |
+| Variable | Type | Description |
 |------|------|------|
-| `gameObject` | GameObject | 上下文物体（通过 `context_object_path` 指定） |
-| `transform` | Transform | 上下文物体的 Transform |
+| `gameObject` | GameObject | Context object (specified via `context_object_path`) |
+| `transform` | Transform | The context object's Transform |
 
-## 内置函数
+## Built-in functions
 
-| 函数 | 说明 |
+| Function | Description |
 |------|------|
-| `print(message)` / `log(message)` | 输出日志到结果区（result.output），并同步写 `Debug.Log`（双通道，`get_logs` 可查） |
-| `warn(message)` | 输出警告日志 |
-| `error(message)` | 输出错误日志 |
-| `parseJson(jsonString)` | 解析 JSON 字符串，返回 `Dictionary`/`List`/原始值 |
-| `dump()` | 输出当前所有变量的值 + 源代码上下文，用于调试 |
-| `dump(expr)` | 输出指定表达式的值 + 源代码上下文 |
-| `dump(expr1, expr2, ...)` | 输出多个表达式的值（带变量名）+ 源代码上下文 |
+| `print(message)` / `log(message)` | Writes a log line to the result area (result.output) and also to `Debug.Log` (dual channel, queryable via `get_logs`) |
+| `warn(message)` | Writes a warning log |
+| `error(message)` | Writes an error log |
+| `parseJson(jsonString)` | Parses a JSON string, returns `Dictionary`/`List`/primitive values |
+| `dump()` | Outputs the values of all current variables + source code context, for debugging |
+| `dump(expr)` | Outputs the value of the given expression + source code context |
+| `dump(expr1, expr2, ...)` | Outputs the values of multiple expressions (with variable names) + source code context |
 
-**无目标的裸调用**按 用户函数 → 上表内置函数 → `UnityEngine.Object` 静态方法 的顺序解析：`Destroy(obj)`、`Instantiate(prefab)`、`FindObjectOfType<T>()`、`FindObjectsOfType<T>()`、`DontDestroyOnLoad(go)` 等无需 `Object.` 前缀；用户函数优先级最高。
+**Bare calls without a target** resolve in the order user functions → built-in functions in the table above → `UnityEngine.Object` static methods: `Destroy(obj)`, `Instantiate(prefab)`, `FindObjectOfType<T>()`, `FindObjectsOfType<T>()`, `DontDestroyOnLoad(go)` etc. need no `Object.` prefix; user functions have the highest priority.
 
-### 组件 API 的类型实参形态
+### Type-argument forms of the component APIs
 
-`GetComponent` 族（`GetComponent`/`GetComponents`/`GetComponentInChildren`/`GetComponentsInChildren`/`GetComponentInParent`/`GetComponentsInParent`）与 `AddComponent` 接受四种等价的类型实参：
+The `GetComponent` family (`GetComponent`/`GetComponents`/`GetComponentInChildren`/`GetComponentsInChildren`/`GetComponentInParent`/`GetComponentsInParent`) and `AddComponent` accept four equivalent type-argument forms:
 
 ```csharp
-var rb = go.GetComponent<Rigidbody>();          // 泛型（推荐，C# 形态）
-var rb2 = go.GetComponent(Rigidbody);           // 裸类型名
-var rb3 = go.GetComponent("Rigidbody");         // 字符串类型名
-var rb4 = go.GetComponent(typeof(Rigidbody));   // System.Type 实例
+var rb = go.GetComponent<Rigidbody>();          // generic (recommended, C# form)
+var rb2 = go.GetComponent(Rigidbody);           // bare type name
+var rb3 = go.GetComponent("Rigidbody");         // string type name
+var rb4 = go.GetComponent(typeof(Rigidbody));   // System.Type instance
 ```
 
-类型解析失败时报错附候选与 using 建议；字符串/裸名形态的排查用[类型诊断函数](#类型诊断函数)。
+On type-resolution failure the error includes candidates and a using suggestion; for troubleshooting the string/bare-name forms use the [type diagnostic functions](#type-diagnostic-functions).
 
-### 类型诊断函数
+### Type diagnostic functions
 
-用于排查类型解析问题（如 `GetComponent<T>()` 报"无法解析类型"）。所有函数返回字符串或字符串列表，不返回 `Type` 对象。
+For troubleshooting type-resolution problems (e.g. `GetComponent<T>()` reporting "cannot resolve type"). All functions return strings or string lists, never a `Type` object.
 
-| 函数 | 说明 |
+| Function | Description |
 |------|------|
-| `findType(name)` | 按短名或全名查找类型，返回完全限定名（`FullName`）**字符串**；未找到返回 `null` |
-| `getType(name)` | 同 `findType` 的查找逻辑，但返回**真实的 `System.Type` 实例**（未找到返回 `null`），可直接 `.GetProperty(...)` / `.GetField(...)`。要拿全名字符串才用 `findType` |
-| `canResolveType(name)` | 检查沙箱能否解析此类型名，返回 `true`/`false`（与 `GetComponent<T>()` 使用的解析逻辑一致） |
-| `listAssemblies()` | 列出所有已加载的程序集名称，返回字符串列表 |
-| `listTypesInAssembly(asmName, pattern?)` | 列出指定程序集中匹配的类型全名。`pattern` 支持 `*` 通配，结果上限 100 条 |
+| `findType(name)` | Finds a type by short or full name, returns the fully-qualified name (`FullName`) **string**; returns `null` when not found |
+| `getType(name)` | Same lookup logic as `findType`, but returns a **real `System.Type` instance** (null when not found), directly usable for `.GetProperty(...)` / `.GetField(...)`. Use `findType` only when you need the full-name string |
+| `canResolveType(name)` | Checks whether the sandbox can resolve this type name, returns `true`/`false` (same resolution logic as `GetComponent<T>()`) |
+| `listAssemblies()` | Lists all loaded assembly names, returns a string list |
+| `listTypesInAssembly(asmName, pattern?)` | Lists the matching type full names in the given assembly. `pattern` supports `*` wildcards, results capped at 100 entries |
 
 ```csharp
-// 诊断流程：当 GetComponent<T>() 报"无法解析类型"时
+// Diagnostic flow: when GetComponent<T>() reports "cannot resolve type"
 var fullName = findType("CastScreenButton");
-var t = getType("CastScreenButton");   // System.Type 本体：t.GetProperty("x") 可直接用
-print(fullName);  // 如 "Modules.CastScreen.CastScreenButton"
+var t = getType("CastScreenButton");   // the System.Type itself: t.GetProperty("x") is directly usable
+print(fullName);  // e.g. "Modules.CastScreen.CastScreenButton"
 
 if (!canResolveType("CastScreenButton")) {
-    print("沙箱无法解析，需用全名或加 using");
+    print("Sandbox cannot resolve it; use the full name or add a using");
 }
 
-// 探索程序集内的类型
+// Explore the types inside an assembly
 foreach (var n in listTypesInAssembly("Assembly-CSharp", "*Button*")) {
     print(n);
 }
@@ -75,193 +75,193 @@ foreach (var n in listTypesInAssembly("Assembly-CSharp", "*Button*")) {
 
 ### parseJson
 
-解析 JSON 字符串，递归转换为 UCMD 原生类型：
+Parses a JSON string, recursively converting to UCMD native types:
 
-| JSON 类型 | UCMD 类型 |
+| JSON type | UCMD type |
 |-----------|-----------|
 | Object | `Dictionary<string, object>` |
 | Array | `List<object>` |
 | String | `string` |
-| Integer | `int`（或 `long`） |
+| Integer | `int` (or `long`) |
 | Float | `double` |
 | Boolean | `bool` |
 | Null | `null` |
 
 ```csharp
 var data = parseJson("{\"name\":\"Hero\",\"level\":10}");
-print(data.name);        // Hero（点号语法）
-print(data["level"]);     // 10（索引器语法）
-print(data.nested.key);   // 嵌套访问
+print(data.name);        // Hero (dot syntax)
+print(data["level"]);     // 10 (indexer syntax)
+print(data.nested.key);   // nested access
 
 var arr = parseJson("[1, 2, 3]");
 print(arr[0]);            // 1
 foreach (var item in arr) { print(item); }
 
-// 与文件读取配合
+// Combined with file reading
 var content = System.IO.File.ReadAllText("Assets/config.json");
 var config = parseJson(content);
 print(config.someKey);
 ```
 
-注意：当 JSON key 是 UCMD 关键字（如 `int`、`float`、`bool`、`null`）时，必须使用索引器语法 `data["int"]`，不能用点号语法。
+Note: when a JSON key is a UCMD keyword (such as `int`, `float`, `bool`, `null`), you must use the indexer syntax `data["int"]`; the dot syntax does not work.
 
-## 内置 Editor 工具类
+## Built-in Editor utility classes
 
-脚本可使用 `PropUtils` 工具类来访问、修改包括标注为 `[SerializeField]` 的私有字段在内的序列化字段，可用于配置 Inspector 中暴露的参数。
+Scripts can use the `PropUtils` utility class to access and modify serialized fields, including private fields marked `[SerializeField]`; useful for configuring parameters exposed in the Inspector.
 
-> **命名空间**：`PropUtils`、`DebugUtils` 和 `TmpUtils` 都是 UCMD 的**隐式类型别名，可直接使用，无需 `using`**（也可写完全限定名 `UnityUse.Editor.PropUtils` / `UnityUse.Runtime.DebugUtils` / `UnityUse.Runtime.TmpUtils`）
+> **Namespace**: `PropUtils`, `DebugUtils` and `TmpUtils` are all **implicit type aliases of UCMD, usable directly without `using`** (you may also write the fully-qualified names `UnityUse.Editor.PropUtils` / `UnityUse.Runtime.DebugUtils` / `UnityUse.Runtime.TmpUtils`)
 
-### PropUtils 方法
+### PropUtils methods
 
-| 方法 | 说明 |
+| Method | Description |
 |------|------|
-| `PropUtils.SetProperty(target, propertyPath, value)` | 设置序列化属性值 |
-| `PropUtils.GetProperty(target, propertyPath)` | 获取序列化属性值 |
-| `PropUtils.HasProperty(target, propertyPath)` | 检查属性是否存在 |
-| `PropUtils.GetPropertyType(target, propertyPath)` | 获取属性类型名称 |
+| `PropUtils.SetProperty(target, propertyPath, value)` | Sets a serialized property value |
+| `PropUtils.GetProperty(target, propertyPath)` | Gets a serialized property value |
+| `PropUtils.HasProperty(target, propertyPath)` | Checks whether the property exists |
+| `PropUtils.GetPropertyType(target, propertyPath)` | Gets the property's type name |
 
-### 使用示例
+### Usage example
 
 ```csharp
-// 添加 using 语句（或使用完全限定名 UnityUse.Editor.PropUtils）
+// Add the using directive (or use the fully-qualified name UnityUse.Editor.PropUtils)
 using UnityUse.Editor;
 
-// 获取组件并设置序列化字段
+// Get the component and set serialized fields
 var player = GameObject.Find("Player").GetComponent<PlayerController>();
 
-// 设置值类型字段
+// Set value-type fields
 PropUtils.SetProperty(player, "moveSpeed", 10.0f);
 PropUtils.SetProperty(player, "maxHealth", 100);
 PropUtils.SetProperty(player, "isInvincible", true);
 
-// 设置引用字段
+// Set reference fields
 var target = Find("/Enemy");
 PropUtils.SetProperty(player, "target", target);
 
-// 设置枚举字段（支持 int 或 string）
+// Set enum fields (int or string)
 PropUtils.SetProperty(player, "difficulty", 2);
 PropUtils.SetProperty(player, "difficulty", "Hard");
 
-// 设置嵌套字段
+// Set nested fields
 PropUtils.SetProperty(player, "config.attackDamage", 25.5f);
 
-// 读取属性值
+// Read a property value
 var speed = PropUtils.GetProperty(player, "moveSpeed");
 print($"Current speed: {speed}");
 
-// 检查属性是否存在
+// Check whether a property exists
 if (PropUtils.HasProperty(player, "specialAbility")) {
     PropUtils.SetProperty(player, "specialAbility", true);
 }
 ```
 
-### 支持的属性类型
+### Supported property types
 
-- 基本类型：`int`, `float`, `bool`, `string`
-- 向量类型：`Vector2`, `Vector3`, `Vector4`
-- 其他类型：`Color`, `Quaternion`, `Rect`, `Bounds`, `AnimationCurve`
-- 整数向量：`Vector2Int`, `Vector3Int`, `BoundsInt`
-- 枚举：支持 `int` 索引或 `string` 名称
-- 引用：`GameObject`, `Component`, `Material` 等 `UnityEngine.Object` 子类
+- Primitives: `int`, `float`, `bool`, `string`
+- Vector types: `Vector2`, `Vector3`, `Vector4`
+- Other types: `Color`, `Quaternion`, `Rect`, `Bounds`, `AnimationCurve`
+- Integer vectors: `Vector2Int`, `Vector3Int`, `BoundsInt`
+- Enums: support an `int` index or a `string` name
+- References: `GameObject`, `Component`, `Material` and other `UnityEngine.Object` subclasses
 
-### 注意事项
+### Notes
 
-- 仅在 Unity 编辑器模式下可用
-- 修改会自动注册到 Undo 系统，支持撤销
-- 无法设置 `readonly` 或非序列化字段
-- 编辑器非 Play 模式下，对场景中 prefab 实例的序列化字段赋值（含普通属性赋值）会创建/更新 override 并在 Console 输出 `[PropUtils] prefab override created/updated: '<属性>' on '<对象>'` 日志（`get_logs --filter` 可查）。写回与源一致的值**不会**自动移除 override——还原用 `PrefabUtility.RevertPrefabInstance`（或 Inspector 右键 Revert）；查询现有 override 用 `get_object` 的 `include_prefab_overrides`；整体应用用 `PrefabUtility.ApplyPrefabInstance`
+- Only available in Unity Editor mode
+- Modifications are automatically registered with the Undo system and support Undo
+- `readonly` and non-serialized fields cannot be set
+- In Editor non-Play mode, assigning serialized fields on prefab instances in the scene (including ordinary property assignment) creates/updates an override and logs `[PropUtils] prefab override created/updated: '<property>' on '<object>'` to the Console (queryable via `get_logs --filter`). Writing back a value identical to the source does **not** automatically remove the override — revert with `PrefabUtility.RevertPrefabInstance` (or right-click Revert in the Inspector); query existing overrides via `get_object`'s `include_prefab_overrides`; apply wholesale with `PrefabUtility.ApplyPrefabInstance`
 
-## 内置运行时工具类
+## Built-in runtime utility classes
 
-### DebugUtils 方法
+### DebugUtils methods
 
-> **命名空间**：使用前需添加 `using UnityUse.Runtime;` 或使用完全限定名 `UnityUse.Runtime.DebugUtils`
+> **Namespace**: add `using UnityUse.Runtime;` or use the fully-qualified name `UnityUse.Runtime.DebugUtils` before use
 
-`DebugUtils` 是运行时调试工具类，使用反射获取对象的内部状态（包括私有字段）。与 `PropUtils` 不同，本类可用于任何 C# 对象，不限于 Unity.Object。
+`DebugUtils` is a runtime debugging utility class that uses reflection to reach an object's internal state (including private fields). Unlike `PropUtils`, this class works on any C# object, not limited to Unity.Object.
 
-| 方法 | 说明 |
+| Method | Description |
 |------|------|
-| `DebugUtils.GetFieldValue(obj, fieldName)` | 获取字段值（包括私有字段） |
-| `DebugUtils.SetFieldValue(obj, fieldName, value)` | 设置字段值（谨慎使用） |
-| `DebugUtils.HasField(obj, fieldName)` | 检查字段是否存在 |
-| `DebugUtils.GetFieldNames(obj)` | 获取所有字段名称 |
-| `DebugUtils.GetPropertyValue(obj, propertyName)` | 获取属性值 |
-| `DebugUtils.SetPropertyValue(obj, propertyName, value)` | 设置属性值 |
-| `DebugUtils.GetPropertyNames(obj)` | 获取所有属性名称 |
-| `DebugUtils.HasMethod(obj, methodName)` | 检查方法是否存在 |
-| `DebugUtils.GetTypeSummary(obj)` | 获取类型信息摘要 |
-| `DebugUtils.Dump(obj, maxDepth, includeProperties)` | 将对象状态转储为格式化字符串 |
+| `DebugUtils.GetFieldValue(obj, fieldName)` | Gets a field value (including private fields) |
+| `DebugUtils.SetFieldValue(obj, fieldName, value)` | Sets a field value (use with care) |
+| `DebugUtils.HasField(obj, fieldName)` | Checks whether the field exists |
+| `DebugUtils.GetFieldNames(obj)` | Gets all field names |
+| `DebugUtils.GetPropertyValue(obj, propertyName)` | Gets a property value |
+| `DebugUtils.SetPropertyValue(obj, propertyName, value)` | Sets a property value |
+| `DebugUtils.GetPropertyNames(obj)` | Gets all property names |
+| `DebugUtils.HasMethod(obj, methodName)` | Checks whether the method exists |
+| `DebugUtils.GetTypeSummary(obj)` | Gets a type-information summary |
+| `DebugUtils.Dump(obj, maxDepth, includeProperties)` | Dumps the object's state into a formatted string |
 
-### 使用示例
+### Usage example
 
 ```csharp
-// 添加 using 语句（或使用完全限定名 UnityUse.Runtime.DebugUtils）
+// Add the using directive (or use the fully-qualified name UnityUse.Runtime.DebugUtils)
 using UnityUse.Runtime;
 
-// 获取任意对象的私有字段值
+// Read a private field of any object
 var player = GameObject.Find("Player").GetComponent<PlayerController>();
 var privateSpeed = DebugUtils.GetFieldValue(player, "moveSpeed");
 print($"Private moveSpeed: {privateSpeed}");
 
-// 设置私有字段（谨慎使用）
+// Set a private field (use with care)
 DebugUtils.SetFieldValue(player, "moveSpeed", 15.0f);
 
-// 检查字段是否存在
+// Check whether a field exists
 if (DebugUtils.HasField(player, "secretBonus")) {
     print("Player has secret bonus!");
 }
 
-// 获取所有字段名称
+// Get all field names
 var fields = DebugUtils.GetFieldNames(player);
 print($"Player fields: {string.Join(\", \", fields)}");
 
-// 获取类型信息摘要
+// Get a type-information summary
 var summary = DebugUtils.GetTypeSummary(player);
 print($"Type: {summary.TypeName}, Base: {summary.BaseType}");
 print($"Fields: {summary.FieldCount}, Properties: {summary.PropertyCount}");
 
-// 转储对象完整状态（用于深度调试）
+// Dump the object's full state (for deep debugging)
 var dumpResult = DebugUtils.Dump(player, maxDepth: 2);
 print(dumpResult);
 ```
 
 ### PropUtils vs DebugUtils
 
-| 特性 | PropUtils | DebugUtils |
+| Feature | PropUtils | DebugUtils |
 |------|-----------|------------|
-| 适用对象 | 仅 Unity.Object | 任意 C# 对象 |
-| 访问方式 | SerializedObject | 反射 |
-| Undo 支持 | ✅ 支持 | ❌ 不支持 |
-| 运行时可用 | ❌ 仅编辑器 | ✅ 可用 |
-| 主要用途 | 配置 Inspector 属性 | 运行时调试/检查 |
+| Applies to | Unity.Object only | Any C# object |
+| Access mechanism | SerializedObject | Reflection |
+| Undo support | ✅ Yes | ❌ No |
+| Available at runtime | ❌ Editor only | ✅ Yes |
+| Main use | Configuring Inspector properties | Runtime debugging/inspection |
 
-### TmpUtils 方法
+### TmpUtils methods
 
-> **命名空间**：隐式类型别名（无需 `using`），完全限定名 `UnityUse.Runtime.TmpUtils`
+> **Namespace**: implicit type alias (no `using` needed); fully-qualified name `UnityUse.Runtime.TmpUtils`
 
-`TmpUtils` 是 TMP 感知的 UI 文本/控件工具：对 TMP 程序集做字符串反射探测（零编译期依赖），路由判定为 `TmpRenderable`（TMP 程序集在 **且** `TMP_Settings.defaultFontAsset` 非空——Essentials 未导入时 TMP 文本不渲染，一律回落 legacy）。运行时常驻（player 可用），失败显式抛错。
+`TmpUtils` is a TMP-aware UI text/widget utility: it probes the TMP assemblies via string-based reflection (zero compile-time dependency); the routing verdict is `TmpRenderable` (TMP assemblies present **and** `TMP_Settings.defaultFontAsset` non-null — when Essentials is not imported TMP text does not render, everything falls back to legacy). Resident at runtime (usable in players); failures throw explicitly.
 
-| 方法 / 属性 | 说明 |
+| Method / Property | Description |
 |------|------|
-| `TmpUtils.TmpAvailable` | TMP 程序集是否存在（不代表可渲染） |
-| `TmpUtils.TmpRenderable` | 路由判定：程序集在且默认字体资产非空 |
-| `TmpUtils.AddText(go, text [, fontSize] [, align, color])` | 新建文本组件，`TmpRenderable` 时 TMP 优先、legacy 兜底；重载按参数个数解析 |
-| `TmpUtils.AddTmpText(go, text, fontSize, align, color)` | 强制创建 TextMeshProUGUI（Essentials 缺失时结构照建但不渲染） |
-| `TmpUtils.AddLegacyText(go, text, fontSize, align, color)` | 强制创建 legacy Text（显式设内置字体） |
-| `TmpUtils.ReplaceWithTmp(legacyText)` | 把 legacy Text 替换为 TMP 并保持 text/字号/颜色/对齐/样式/换行/bestFit；不可渲染时抛错 |
-| `TmpUtils.CreateButton(res)` / `CreateDropdown(res)` / `CreateInputField(res)` | 复合控件工厂路由：可渲染走 TMP_DefaultControls，否则 uGUI DefaultControls；参数仍是 `DefaultControls.Resources` |
+| `TmpUtils.TmpAvailable` | Whether the TMP assemblies exist (does not imply renderable) |
+| `TmpUtils.TmpRenderable` | Routing verdict: assemblies present and default font asset non-null |
+| `TmpUtils.AddText(go, text [, fontSize] [, align, color])` | Creates a new text component — TMP first when `TmpRenderable`, legacy fallback; overloads resolved by argument count |
+| `TmpUtils.AddTmpText(go, text, fontSize, align, color)` | Force-creates TextMeshProUGUI (when Essentials is missing the structure is still built but does not render) |
+| `TmpUtils.AddLegacyText(go, text, fontSize, align, color)` | Force-creates legacy Text (explicitly sets the built-in font) |
+| `TmpUtils.ReplaceWithTmp(legacyText)` | Replaces a legacy Text with TMP while keeping text/font size/color/alignment/style/wrapping/bestFit; throws when not renderable |
+| `TmpUtils.CreateButton(res)` / `CreateDropdown(res)` / `CreateInputField(res)` | Composite-widget factory routing: renderable goes to TMP_DefaultControls, otherwise uGUI DefaultControls; the parameter is still `DefaultControls.Resources` |
 
 ```csharp
-// 按可用性创建文本（TMP 工程 → TextMeshProUGUI，无 TMP 工程 → Text）
+// Create text by availability (TMP project → TextMeshProUGUI, no TMP project → Text)
 var label = TmpUtils.AddText(go, "Score: 0", 18, TextAnchor.MiddleLeft, Color.white);
 
-// 把旧 legacy 按钮的 Text 换成 TMP（保持设定；仅限无人引用的朴素标签）
+// Replace an old legacy button's Text with TMP (keeps settings; plain labels nothing references only)
 var btn = GameObject.Find("Canvas/Button");
 var oldTxt = btn.GetComponentInChildren<Text>();
 if (oldTxt != null) TmpUtils.ReplaceWithTmp(oldTxt);
 
-// 控件工厂路由（内部文字组件随之切换到 TMP / legacy）
+// Widget factory routing (the inner text component switches to TMP / legacy accordingly)
 var go = TmpUtils.CreateButton(res);
 ```
 
-> ⚠️ **替换顺序陷阱**：TextMeshProUGUI 与 legacy Text 不能共存——对已含 Text 的 GameObject 先 `AddComponent<TMP>` 会得到 null（TMP 组件自毁）。`ReplaceWithTmp` 已内置「先删后加 + 设定先行捕获」；自己写脚本时同理。InputField/Dropdown 的 textComponent/captionText 引用不能逐组件替换，须整体换工厂。
+> ⚠️ **Replacement-order pitfall**: TextMeshProUGUI and legacy Text cannot coexist — calling `AddComponent<TMP>` on a GameObject that already has a Text yields null (the TMP component self-destructs). `ReplaceWithTmp` already builds in "remove first, then add, with settings captured first"; apply the same pattern in your own scripts. The textComponent/captionText references of InputField/Dropdown cannot be swapped component-by-component — replace the whole widget via the factory.

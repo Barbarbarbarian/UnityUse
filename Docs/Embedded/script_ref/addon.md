@@ -1,74 +1,74 @@
-## Addon 文件格式
+## Addon file format
 
-Addon 文件使用 `.ucmd` 扩展名，放置在项目任意位置。文件开头可以添加元数据注释，用于在 `list_addons` 中显示脚本信息。
+Addon files use the `.ucmd` extension and can be placed anywhere in the project. Metadata comments can be added at the top of the file; they display the script's information in `list_addons`.
 
-### 文件结构
+### File structure
 
 ```ucmd
-// === 元数据区（注释行） ===
-// @name 显示名称
-// @description 功能描述
-// @category 分类名称
-// @param name : type = default "参数说明"
-// @returns 返回值说明
+// === Metadata section (comment lines) ===
+// @name Display name
+// @description What it does
+// @category Category name
+// @param name : type = default "Parameter description"
+// @returns Return value description
 
-// === 脚本正文 ===
+// === Script body ===
 var result = DoSomething();
 return result;
 ```
 
-### 元数据标签
+### Metadata tags
 
-| 标签             | 用途    | 必需  | 示例                                                    |
-| -------------- | ----- | --- | ----------------------------------------------------- |
-| `@name`        | 显示名称  | ✅   | `// @name 创建立方体`                                      |
-| `@description` | 功能描述  | ✅   | `// @description 在指定位置创建一个立方体`                        |
-| `@param`       | 参数定义  | 可选  | `// @param position : Vector3 = {x:0,y:0,z:0} "初始位置"` |
-| `@category`    | 分类    | 可选  | `// @category 场景操作`                                   |
-| `@returns`     | 返回值说明 | 可选  | `// @returns 创建的 GameObject`                          |
+| Tag            | Purpose               | Required | Example                                                        |
+| -------------- | --------------------- | -------- | -------------------------------------------------------------- |
+| `@name`        | Display name          | ✅       | `// @name Create Cube`                                         |
+| `@description` | What it does          | ✅       | `// @description Creates a cube at the given position`         |
+| `@param`       | Parameter definition  | Optional | `// @param position : Vector3 = {x:0,y:0,z:0} "Initial position"` |
+| `@category`    | Category              | Optional | `// @category Scene operations`                                |
+| `@returns`     | Return value          | Optional | `// @returns The created GameObject`                           |
 
-### 参数格式
+### Parameter format
 
 ```
 @param <name> : <type> [= <default>] ["<description>"]
 ```
 
-**支持的基本类型：**
-- `string` - 字符串
-- `int` - 整数
-- `float` - 浮点数
-- `bool` - 布尔值
-- `Vector3` - 三维向量
-- `Vector2` - 二维向量
+**Supported primitive types:**
+- `string` - string
+- `int` - integer
+- `float` - floating-point number
+- `bool` - boolean
+- `Vector3` - 3D vector
+- `Vector2` - 2D vector
 
-**类型收敛**：注入值按 `@param` **声明类型**收敛，不按 JSON 到达形态落地——`7.0` 传给 `: int` 参数得到整型（`rowFrom / 2` 是整除），`2` 传给 `: float` 参数得到浮点（`ratio / 2` 是浮点除）；不可无损转换的值（`: int` 收到 `1.5`、类型不符的字符串/布尔）**显式报错并列出参数名**，绝不静默截断。探针实证背景：此前注入字面量按运行时类型生成，`7.0` 曾使 `: int` 参数静默走浮点除。
+**Type coercion**: injected values are coerced to the `@param` **declared type**, not landed as their JSON arrival shape — `7.0` passed to a `: int` parameter yields an integer (`rowFrom / 2` is integer division), `2` passed to a `: float` parameter yields a float (`ratio / 2` is float division); values that cannot be converted losslessly (`: int` receiving `1.5`, type-mismatched strings/booleans) **raise an explicit error naming the parameter**, never silently truncate. Probe-verified background: injection previously generated literals by runtime type, and `7.0` once made a `: int` parameter silently do float division.
 
-**默认值格式：**
-- 字符串：`"default value"`
-- 数值：`42`, `3.14`
-- 布尔：`true`, `false`
-- 向量：`{x:0, y:1, z:0}`
+**Default value formats:**
+- String: `"default value"`
+- Numeric: `42`, `3.14`
+- Boolean: `true`, `false`
+- Vector: `{x:0, y:1, z:0}`
 
-### 完整示例
+### Full example
 
 ```ucmd
-// @name 创建彩色立方体
-// @description 在指定位置创建带有指定颜色的立方体
-// @category 场景操作
-// @param name : string = "Cube" "立方体名称"
-// @param position : Vector3 = {x:0, y:0, z:0} "初始位置"
-// @param color_name : string = "red" "颜色名称 (red/green/blue)"
-// @returns 创建的 GameObject
+// @name Create Colored Cube
+// @description Creates a cube with the given color at the given position
+// @category Scene operations
+// @param name : string = "Cube" "Cube name"
+// @param position : Vector3 = {x:0, y:0, z:0} "Initial position"
+// @param color_name : string = "red" "Color name (red/green/blue)"
+// @returns The created GameObject
 
 var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
 cube.name = name;
 cube.transform.position = position;
 
 var renderer = cube.GetComponent<MeshRenderer>();
-// 从对象当前 shader 克隆一份——渲染管线无关（URP/Built-in 都成立），不依赖项目资产
+// Clone from the object's current shader — render-pipeline agnostic (holds for both URP/Built-in), no dependency on project assets
 var material = new Material(renderer.sharedMaterial.shader);
 
-// 根据参数选择颜色
+// Pick the color from the parameter
 if (color_name == "red") {
     material.color = Color.red;
 } else if (color_name == "green") {
@@ -83,9 +83,9 @@ renderer.material = material;
 return cube;
 ```
 
-### 调用带参数的 Addon
+### Calling an Addon with parameters
 
-通过 `execute_script` 工具调用 Addon 并传入参数：
+Call the Addon via the `execute_script` tool and pass arguments:
 
 ```
 execute_script(
@@ -98,48 +98,48 @@ execute_script(
 )
 ```
 
-参数会自动注入为脚本变量：
+The parameters are automatically injected as script variables:
 
 ```csharp
-// 自动生成的参数注入代码
+// Auto-generated parameter injection code
 var name = "MyCube";
 var position = Vector3(5, 0, 0);
 var color_name = "blue";
 
-// 脚本正文
+// Script body
 var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
 // ...
 ```
 
-## 编程调用
+## Programmatic invocation
 
-除了通过 MCP 工具执行，UCMD 脚本也可以从 C# 代码中直接调用。`ScriptRunner` 提供了类似 `LuaEnv.DoFile` 的 API：
+Besides executing via MCP tools, UCMD scripts can also be called directly from C# code. `ScriptRunner` provides an API similar to `LuaEnv.DoFile`:
 
 ```csharp
 using UnityUse.ScriptExecutor;
 
-// 从 StreamingAssets 加载并执行
+// Load and execute from StreamingAssets
 var result = ScriptRunner.DoFile("scripts/hello.ucmd");
 
-// 带参数执行
+// Execute with arguments
 var result = ScriptRunner.DoFile("scripts/spawn.ucmd", new Dictionary<string, object> {
     { "count", 10 },
     { "name", "Enemy" }
 });
 
-// 执行字符串
+// Execute a string
 var result = ScriptRunner.DoString("Debug.Log(\"hello\");");
 
-// 检查结果
+// Check the result
 if (result.success) {
-    Debug.Log($"返回值: {result.result?.return_value}");
+    Debug.Log($"Return value: {result.result?.return_value}");
 } else {
     Debug.LogError($"Line {result.error?.line}: {result.error?.message}");
 }
 ```
 
-**路径解析规则：**
-- 绝对路径直接使用
-- 相对路径基于 `Application.streamingAssetsPath` 解析
+**Path resolution rules:**
+- Absolute paths are used as-is
+- Relative paths resolve against `Application.streamingAssetsPath`
 
-**适用场景：** InGameDebugConsole 等运行时调试工具中的命令执行。
+**Use cases:** command execution from runtime debugging tools such as InGameDebugConsole.

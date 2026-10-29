@@ -1,13 +1,13 @@
-# 嵌入文档目录（Docs/Embedded/）
+# Embedded Docs Directory (Docs/Embedded/)
 
-这里的内容会在编译时经 `UnityUseCore.csproj` 的 `<EmbeddedResource>` 嵌入程序集，
-由 `DocCatalog` 运行时读取——**外部文本文件是唯一源**，二进制里的内容是构建产物。
+The content here is embedded into the assemblies at compile time via the `<EmbeddedResource>` entries in `UnityUseCore.csproj`,
+and read at runtime by `DocCatalog` — **the external text files are the single source**; the content inside the binaries is a build artifact.
 
-- `usl_ref/<section>.md` → MCP 工具 `usl_ref(section)` 的各节；`overview.md` = 无参速览
-- `script_ref/<section>.md` → MCP 工具 `script_ref(section)` 的各节；`overview.md` = 无参速览（手工维护，直接编辑）
-- `workflow/overview.md` → MCP 工具 `workflow()` 的全部内容
+- `usl_ref/<section>.md` → the sections of the MCP tool `usl_ref(section)`; `overview.md` = the no-argument overview
+- `script_ref/<section>.md` → the sections of the MCP tool `script_ref(section)`; `overview.md` = the no-argument overview (hand-maintained, edit directly)
+- `workflow/overview.md` → the entire content of the MCP tool `workflow()`
 
-规则：
-- 文件名即工具的 section 参数（全小写）；新增/删除文件必须同步 `UnityUseCore.csproj`
-  的显式嵌入清单（防腐化测试 `EmbeddedDocsCatalogTests` 会拦住漂移）
-- 这里只放"会被嵌入二进制"的内容；人类向大文档（UserManual、DesignDecisions 等）不进此目录
+Rules:
+- The file name is the tool's section parameter (all lowercase); adding/removing files must be synced with the explicit
+  embedding list in `UnityUseCore.csproj` (the anti-drift test `EmbeddedDocsCatalogTests` catches drift)
+- Only content that "gets embedded into binaries" belongs here; human-facing large documents (UserManual, DesignDecisions, etc.) do not go in this directory

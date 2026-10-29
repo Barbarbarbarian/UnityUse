@@ -303,6 +303,15 @@ it became a derived field), not official release dates.
   and lose on the next rename; project_path is the stable handle the self-heal
   mechanism already keys on. Docs/SKILL examples updated to path form; the
   `pair` help demotes the pipe-name form to legacy
+- **embedded doc content (script_ref / usl_ref / workflow) is now English**:
+  the docs ride the same channels as error messages (MCP tool results, CLI
+  stdout, dsh passthrough) and were the last CJK-heavy payload — on
+  non-UTF-8 terminals (Windows console codepages) they were a mojibake
+  risk. Section keys, file names, facts, table dimensions and cross-links
+  unchanged; full-width punctuation normalized to ASCII; same rationale as
+  the earlier Englishing of special-case error texts. Verified per-file:
+  line/fence/table/link counts identical to the Chinese originals, zero
+  CJK remaining, EmbeddedDocsCatalogTests green
 - **Editor/Player pipe names carry a path-hash suffix (BREAKING for anyone
   keying on the bare name)**: `unity_use_<basename>` →
   `unity_use_<basename>_<8hex>` where the hash derives deterministically

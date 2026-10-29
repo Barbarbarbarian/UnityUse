@@ -1,94 +1,94 @@
-# 安全限制
+# Safety limits
 
-## 安全模型（如实声明）
+## Safety model (stated honestly)
 
-UCMD 沙箱是**名单制纵深防御，不是隔离边界**：
+The UCMD sandbox is **list-based defense in depth, not an isolation boundary**:
 
-- **承诺**：已知危险能力类目一律拒绝。拦截分两层——静态层（`SafetyChecker`）看源码里写的名字，运行时层（`RuntimeTypeGuard`）看实际解析出的真实类型（别名、`getType`、返回值链、基类链/派生类都收口）。文件访问仅 `File`/`Directory` 只读白名单且限制路径。拒绝消息附变通指引（改用 agent 自己的 host 侧工具 / 把链接放进回复 / 请用户手工执行）。
-- **不承诺**：黑名单无法穷尽 .NET/Mono/Unity 的 API 面，名单之外的未知危险成员**理论上可达**。名单随安全审计持续演进，因此这里按类目声明、不做完备性承诺。发现逃逸向量欢迎报告。
-- **管辖边界**：名单管辖的是**标准运行时（BCL）+ Unity/Editor API 面**——它们存在于任何宿主、与项目选择无关。项目/插件自行装入的程序集按"宿主已信任"对待，沙盒不做第三方程序集的能力审查（硬边界需要允许清单模型，属有意取舍而非缺陷）。注意程序集可被脚本经程序集限定名**按需装入** AppDomain（`getType("Type, AssemblyName")` → `Type.GetType` 触发 Mono 框架目录解析），装入后的使用面仍全部经过能力漏斗。
-- **边界**：脚本以编辑器进程权限运行，**不要对不可信来源的 UCMD 脚本直接执行**；持有敏感凭据的环境请自行权衡。Release Player 构建更严（非公共成员读禁用、DebugUtils 编译期整类剔除）。
+- **Promised**: known dangerous capability categories are always rejected. Blocking has two layers — the static layer (`SafetyChecker`) looks at the names written in the source, the runtime layer (`RuntimeTypeGuard`) looks at the real type actually resolved (aliases, `getType`, return-value chains, base-class/derived-class chains are all covered). File access is only the `File`/`Directory` read-only whitelist with restricted paths. Rejection messages include workaround guidance (switch to the agent's own host-side tools / put the link into your reply / ask the user to do it manually).
+- **Not promised**: the blocklist cannot enumerate the full .NET/Mono/Unity API surface; unknown dangerous members outside the list are **theoretically reachable**. The list keeps evolving with security audits, so this page declares categories and makes no completeness promise. Escape-vector reports are welcome.
+- **Scope**: the list governs the **standard runtime (BCL) + Unity/Editor API surface** — it exists in any host and is independent of project choices. Assemblies a project/plugin loads itself are treated as "already trusted by the host"; the sandbox does not audit third-party assemblies' capabilities (a hard boundary would need an allow-list model — a deliberate trade-off, not a defect). Note that a script can **load on demand** an assembly into the AppDomain via its assembly-qualified name (`getType("Type, AssemblyName")` → `Type.GetType` triggers Mono framework-directory resolution); after loading, the whole usage surface still goes through the capability funnels.
+- **Boundary**: scripts run with the editor process's privileges — **do not execute UCMD scripts from untrusted sources directly**; weigh it yourself in environments holding sensitive credentials. Release Player builds are stricter (non-public member reads disabled, DebugUtils stripped entirely at compile time).
 
-另见 execute_script 层约束（`Tools 文档`）：`args` 键必须由脚本 `@param` 声明（防注入）；`script_path` 必须位于工程根内；`delete_on_success` 仅删工程内 `*.ucmd`。
+See also the execute_script-level constraints (tool documentation): `args` keys must be declared by the script's `@param` (injection prevention); `script_path` must be inside the project root; `delete_on_success` only deletes `*.ucmd` inside the project.
 
-## 能力边界总览（设计不变量）
+## Capability boundary overview (design invariants)
 
-以下按"攻击目标"陈述沙箱的设计边界——每条背后是下文按机制组织的封禁类目与代码中的权威名单（`SafetyChecker` / `RuntimeTypeGuard`）。这是**设计立场与执法承诺：名单是执行手段，不是完备性枚举**；若脚本绕过了任一条，那是安全缺陷（欢迎报告），不是边界外的合法能力。
+The following states the sandbox's design boundaries by "attack goal" — behind each one stand the blocked categories organized by mechanism below and the authoritative lists in code (`SafetyChecker` / `RuntimeTypeGuard`). This is a **design stance and an enforcement promise: the lists are the means of enforcement, not an exhaustive enumeration**; if a script bypasses any one of them, that is a security defect (reports welcome), not a legitimate capability outside the boundary.
 
-- **不能衍生进程 / 执行 shell 命令** —— Process 族、WMI/COM、Unity 内部进程包装均封禁；拉起浏览器/外部程序/外部编辑器同属此类
-- **不能创建线程 / 后台执行 / 让代码活过脚本** —— Thread/ThreadPool/Task/同步原语封禁，委托值惰性化，事件订阅与宿主回调槽写入被拒；脚本在主线程同步执行完毕
-- **不能出网** —— System.Net 整族、Unity 网络栈、BCL 内部抓取器（Xml/Data/Web.Services）、AssetBundle 下载器均封禁；DNS/ICMP/socket 同禁
-- **不能注入键鼠输入** —— USL 输入调度族自 UCMD 不可达（输入合成请用 `run_usl` 命令）
-- **文件系统为只读沙箱** —— 项目目录与 Unity 数据目录内的只读白名单可用；写入、流实例、项目外路径、UNC 一律拒绝
-- **不能装载任意程序集 / 生成代码 / 触达原生** —— Assembly 装载、Reflection.Emit、表达式树、InteropServices、IntPtr 封禁
-- **不能读写注册表** —— Microsoft.Win32 整族封禁
+- **Cannot spawn processes / run shell commands** — the Process family, WMI/COM, and Unity's internal process wrappers are all blocked; launching browsers/external programs/external editors falls into the same category
+- **Cannot create threads / run in the background / let code outlive the script** — Thread/ThreadPool/Task/synchronization primitives blocked, delegate values made inert, event subscription and host callback-slot writes rejected; the script finishes synchronously on the main thread
+- **Cannot reach the network** — the whole System.Net family, the Unity network stack, BCL-internal fetchers (Xml/Data/Web.Services), and AssetBundle downloaders are all blocked; DNS/ICMP/sockets banned too
+- **Cannot inject keyboard/mouse input** — the USL input-dispatch family is unreachable from UCMD (for input synthesis use the `run_usl` command)
+- **The file system is a read-only sandbox** — the read-only whitelist inside the project directory and Unity data directories is available; writes, stream instantiation, paths outside the project, and UNC are always rejected
+- **Cannot load arbitrary assemblies / generate code / touch native** — Assembly loading, Reflection.Emit, expression trees, InteropServices, IntPtr blocked
+- **Cannot read or write the registry** — the whole Microsoft.Win32 family is blocked
 
-（有意不列入的开放面——`EditorPrefs`、设备/项目标识符、控制台输出等——见下文类目中的 P2 决策记录，此处不将其隐含为已禁。）
+(Deliberately unlisted open surfaces — `EditorPrefs`, device/project identifiers, console output, etc. — are covered by the P2 decision records in the categories below; this section does not imply they are banned.)
 
-## 被拦截的类目（代表例，非完备清单）
+## Blocked categories (representative examples, not an exhaustive list)
 
-拦截面持续随审计扩充（演进史见 CHANGELOG 的 security 条目），以下为给 agent 的方向性禁区——**别往这些方向写脚本**；表外不保证安全。
+The blocking surface keeps expanding with audits (evolution history in the CHANGELOG security entries); the following are directional no-go zones for agents — **do not write scripts in these directions**; anything outside the list is not guaranteed safe.
 
-- **文件系统（流类型）**：`System.IO` 实例面全禁——`FileInfo`/`DirectoryInfo`/`FileStream`/`StreamReader`/`StreamWriter`/`BinaryReader`/`BinaryWriter` 及一切 `Stream` 派生类型；`File`/`Directory` 仅只读白名单（见下节）；Xml 落盘成员 `XDocument.Save`/`XElement.Save`/`XmlDocument.Save`/`XslCompiledTransform.Transform` 亦禁（可向白名单外任意绝对路径写文件，反向逃逸只读白名单——序列化请用 `doc.ToString()` 走脚本返回值）；资产写入面代码扩展嗅探——`ProjectWindowUtil.CreateAssetWithContent` 拒绝代码承载目标扩展（`.cs`/`.asmdef`/`.asmref`/`.dll`：写入即于下次刷新编译执行；文本资产照常可用）
-- **网络出网**：`System.Net` 全族（`WebClient`/`HttpClient`/`Socket`/`TcpClient`/`UdpClient`/`HttpWebRequest` 等）、`UnityEngine.Networking`（`UnityWebRequest`）、`System.Media.SoundPlayer`、Unity 原生探针 `UnityEngine.Ping` 与废弃 HTTP 客户端 `UnityEngine.WWW`、Xml 栈的 URL/路径装载入口（`XDocument.Load`/`XElement.Load`/`XmlDocument.Load`/`XmlReader.Create`/`XslCompiledTransform.Load` 及 `XmlTextReader(url)`/`XPathDocument(url)`/`XmlUrlResolver`——它们在 BCL 内部走 `HttpWebRequest` 同步出网、`file://`/相对路径直接开文件，绕过网络封禁与 IO 路径校验双沙箱；同类入口还包括 `System.Data` 侧的 `DataSet.ReadXml`/`ReadXmlSchema`/`InferXmlSchema`、`DataTable.ReadXml`、一切 `XmlDocument` 子类如 `XmlDataDocument`——成员封禁沿基类链游走覆盖）、`System.Xml`/`System.Data` 全族成员调用带**字符串参数嗅探兜底**——凡带 URL/UNC/绝对路径形态的字符串参数即拒，路径按与 `File`/`Directory` 白名单同一把尺校验（允许目录内放行）。**字符串解析面不受影响**：`XDocument.Parse`/`XElement.Parse`/`XmlDocument.LoadXml` 照常可用。`System.Web.Services` 抓取族（`DiscoveryClientProtocol.DiscoverAny`/`ServiceDescription.Read`）同做 URL/路径嗅探；`AssetBundle.LoadFromCacheOrDownload`（URL 下载器）；`AssetBundle.LoadFromFile`/`LoadFromFileAsync` 的路径按同一把尺校验（UNC/项目外绝对路径拒绝，项目内相对路径放行）
-- **线程/阻塞调用**：`Thread`、`Monitor`、同步原语（`Mutex`/`Semaphore`/`WaitHandle` 族等，短名/全名都拦）；`System.Threading.Tasks.Task` 仅拦全限定名（短名 `Task` 常是游戏项目任务系统的自有类）。UCMD 在编辑器主线程执行，阻塞调用会冻结编辑器且协作式超时无法触发——**等待请拆分多次 CLI 调用**（Bash `sleep`，期间编辑器照常运行、帧照常推进）
-- **进程/系统**：`Process`/`ProcessStartInfo`/`EventLog`/`PerformanceCounter`、`AppDomain`/`Activator`/`Delegate`、`System.Environment`（整类型，含 `Exit`/`UserName`）、注册表（`Microsoft.Win32`）、`Microsoft.VisualBasic` 整族（`Interaction.Shell` 进程衍生、`FileIO.FileSystem` 写/删绕过只读白名单、`Devices` 网络+键鼠注入；该程序集可被脚本经限定名按需装载，故按命名空间整族拦截）、Unity 自带进程包装族 `UnityEditor.Utils`（`Utils.Program` 为构建管线自用的 Process 包装，任何宿主都在场；无公开类型、零误伤）
-- **委托值**：从 .NET 拿到的真委托（`CreateDelegate` 造的、事件读出的、API 返回的、类型化集合 `List<Func<..>>` 的元素）一律惰性——不可直呼、不可传参、不可写入对象成员；沙盒只执行脚本自己写的 lambda（实参漏斗白名单现造真委托）。`MethodInfo.CreateDelegate` 已入反射黑名单、`System.Linq.Expressions`（表达式树）整族封禁——铸造源头即拦
-- **进程衍生成员**：`Application.OpenURL`、`EditorUtility.RevealInFinder`/`OpenWithDefaultApp`、`EditorApplication.OpenProject`、`EditorSceneManager.OpenProject`、`UnityEditor.Help.BrowseURL`/`ShowHelpPage`（OpenURL 同能力、不同名）、`UnityEditor.PackageManager.Client.Add`/`AddAndRemove`（拉取远程包装并在域重载后成为编辑器内代码）、菜单执行 `EditorApplication`/`EditorUtility.ExecuteMenuItem`（跑的是项目/任意包装注册的全部命令——开放式执行面）、外部程序拉起/重定向族 `AssetDatabase.OpenAsset`、`UnityEditorInternal.InternalEditorUtility.OpenFileAtLineExternal`、`Unity.CodeEditor.CodeEditor` 的 `OSOpenFile`/`OpenProject`/`SetExternalScriptEditor`（最后者即"改脚本编辑器配置再拉起"的投毒形态）
-- **用户私有通道**：剪贴板 `GUIUtility.systemCopyBuffer`（粘贴残留泄密 + 注入即粘贴攻击）；`ScreenCapture.CaptureScreenshot`/`CaptureScreenshotAsTexture`/`CaptureScreenshotIntoRenderTexture`（截用户屏幕、路径参数不经路径沙箱——本包自有截图工具在 C# 命令处理器侧，不受影响）。**有意保留的开放面**：`EditorPrefs` 读写、`SystemInfo.deviceUniqueIdentifier`/`cloudProjectId`（设备/项目标识）、`DisplayProgressBar`、`Debug.Log` 控制台输出（脚本文本与系统告警同观——请对"系统级"日志保持来源怀疑）
-- **编辑器杀伤**：`EditorApplication.Exit`（杀编辑器进程）、`EditorUtility.DisplayDialog`/`DisplayDialogComplex`/`DisplayDialogManual`（模态冻结主线程）
-- **原生/代码生成**：`IntPtr`/`UIntPtr`、`System.Runtime.InteropServices`、`System.Reflection.Emit`、`Assembly` 装载
-- **JSON 类型注入**：Newtonsoft `TypeNameHandling`/`TypeNameAssemblyFormat`（`$type` 载荷可实例化任意类型）——成员级封禁之外，调用漏斗另按实参封堵：带毒 settings 实例（`TypeNameHandling` 非 `None` 即拒，含派生类）与"反序列化目标为 settings/serializer 本体"的投毒形态一律拒绝；干净 settings 作实参照常可用
-- **危险反序列化器/资源文件**：`BinaryFormatter`/`NetDataContractSerializer`/`SoapFormatter` 整型封禁（.NET 经典反序列化 RCE 载荷面）；`ResourceReader`/`ResourceSet`/`ResourceWriter`（路径 ctor 直读/直写 `.resources` 文件，绕过 IO 路径沙箱）
-- **危险 Unity API**：`ExecuteMenuItem`、`OpenFile`/`SaveFile`/`SaveFilePanel`/`OpenFilePanel`/`OpenFolderPanel`
-- **引擎自指面**：脚本不得驱动引擎/调度器自己的机构——USL 输入调度族（`UslCommands.RunUsl`/`ReplayScript`、`UslScheduler` 单例与提交/驱动成员、`UslEditorHost.ExecutePendingIntent`；USL 时间线合成键鼠输入且在脚本返回后仍持续动作——实弹于交互式编辑器零守卫启动；agent 请用 `run_usl` 命令）、嵌套执行入口（`ScriptRunner.DoString`/`DoFile`、`ScriptCommands.ExecuteCode`/`ExecuteScript`——重入虽重跑安全检查但每层重置限额/超时，构成限额洗白与深度崩溃原语）、护栏配置（`ExecutorSettings` 四属性，含经 `EditorPrefs` 的 `UnityUse.Executor.*` 键直写——脚本不得自抬自己的护栏）、宿主静态回调槽（静态字段/事件的委托写入与实例写同一把尺，禁）
-- **资源操作**：`UnloadUnusedAssets`
+- **File system (stream types)**: the `System.IO` instance surface is entirely banned — `FileInfo`/`DirectoryInfo`/`FileStream`/`StreamReader`/`StreamWriter`/`BinaryReader`/`BinaryWriter` and every `Stream`-derived type; `File`/`Directory` are read-only-whitelist only (see next section); the Xml persistence members `XDocument.Save`/`XElement.Save`/`XmlDocument.Save`/`XslCompiledTransform.Transform` are also banned (they can write files to any absolute path outside the whitelist — a reverse escape from the read-only whitelist; for serialization use `doc.ToString()` through the script return value); asset-write-surface code-extension sniffing — `ProjectWindowUtil.CreateAssetWithContent` rejects code-bearing target extensions (`.cs`/`.asmdef`/`.asmref`/`.dll`: a write compiles and executes at the next refresh; text assets remain usable as usual)
+- **Network egress**: the full `System.Net` family (`WebClient`/`HttpClient`/`Socket`/`TcpClient`/`UdpClient`/`HttpWebRequest` etc.), `UnityEngine.Networking` (`UnityWebRequest`), `System.Media.SoundPlayer`, the Unity native prober `UnityEngine.Ping` and the deprecated HTTP client `UnityEngine.WWW`, the Xml stack's URL/path-loading entry points (`XDocument.Load`/`XElement.Load`/`XmlDocument.Load`/`XmlReader.Create`/`XslCompiledTransform.Load` plus `XmlTextReader(url)`/`XPathDocument(url)`/`XmlUrlResolver` — inside the BCL they reach the network synchronously through `HttpWebRequest` and open files directly for `file://`/relative paths, bypassing both the network ban and the IO path-validation sandboxes; similar entry points include the `System.Data` side's `DataSet.ReadXml`/`ReadXmlSchema`/`InferXmlSchema`, `DataTable.ReadXml`, and every `XmlDocument` subclass such as `XmlDataDocument` — member bans walk the base-class chain to cover them), member calls across the `System.Xml`/`System.Data` families carry a **string-argument sniffing fallback** — any call with a string argument shaped like a URL/UNC/absolute path is rejected, paths validated by the same rule as the `File`/`Directory` whitelist (paths inside allowed directories pass). **The string-parsing surface is unaffected**: `XDocument.Parse`/`XElement.Parse`/`XmlDocument.LoadXml` remain available as usual. The `System.Web.Services` fetcher family (`DiscoveryClientProtocol.DiscoverAny`/`ServiceDescription.Read`) does the same URL/path sniffing; `AssetBundle.LoadFromCacheOrDownload` (URL downloader); `AssetBundle.LoadFromFile`/`LoadFromFileAsync` paths are validated by the same rule (UNC/absolute paths outside the project rejected, relative paths inside the project pass)
+- **Threads/blocking calls**: `Thread`, `Monitor`, synchronization primitives (`Mutex`/`Semaphore`/the `WaitHandle` family etc., blocked by both short and full names); `System.Threading.Tasks.Task` is blocked only by its fully-qualified name (the short name `Task` is often a game project's own task-system class). UCMD executes on the editor main thread, where a blocking call freezes the editor and the cooperative timeout cannot fire — **split waits across multiple CLI calls** (Bash `sleep`; the editor keeps running and frames keep advancing in between)
+- **Processes/system**: `Process`/`ProcessStartInfo`/`EventLog`/`PerformanceCounter`, `AppDomain`/`Activator`/`Delegate`, `System.Environment` (whole type, including `Exit`/`UserName`), the registry (`Microsoft.Win32`), the whole `Microsoft.VisualBasic` family (`Interaction.Shell` process spawning, `FileIO.FileSystem` write/delete bypassing the read-only whitelist, `Devices` network + keyboard/mouse injection; this assembly can be loaded on demand by a script via its qualified name, so the whole namespace is blocked), Unity's own process-wrapper family `UnityEditor.Utils` (`Utils.Program` is the Process wrapper the build pipeline uses itself, present in every host; no public types, zero false positives)
+- **Delegate values**: real delegates obtained from .NET (created via `CreateDelegate`, read from events, returned by APIs, elements of typed collections `List<Func<..>>`) are always inert — not directly callable, not passable as arguments, not writable into object members; the sandbox only executes lambdas the script itself wrote (the argument funnel whitelists freshly created real delegates). `MethodInfo.CreateDelegate` is on the reflection blocklist and the whole `System.Linq.Expressions` (expression trees) family is banned — blocked at the minting source
+- **Process-spawning members**: `Application.OpenURL`, `EditorUtility.RevealInFinder`/`OpenWithDefaultApp`, `EditorApplication.OpenProject`, `EditorSceneManager.OpenProject`, `UnityEditor.Help.BrowseURL`/`ShowHelpPage` (OpenURL capability under a different name), `UnityEditor.PackageManager.Client.Add`/`AddAndRemove` (pulls remote packages that become in-editor code after domain reload), menu execution `EditorApplication`/`EditorUtility.ExecuteMenuItem` (runs every command registered by the project/any packages — an open-ended execution surface), the external-program launch/redirect family `AssetDatabase.OpenAsset`, `UnityEditorInternal.InternalEditorUtility.OpenFileAtLineExternal`, `Unity.CodeEditor.CodeEditor`'s `OSOpenFile`/`OpenProject`/`SetExternalScriptEditor` (the last one is the "change the script-editor configuration then launch" poisoning form)
+- **User-private channels**: clipboard `GUIUtility.systemCopyBuffer` (paste-residue leaks + inject-then-paste attacks); `ScreenCapture.CaptureScreenshot`/`CaptureScreenshotAsTexture`/`CaptureScreenshotIntoRenderTexture` (captures the user's screen, path arguments bypass the path sandbox — this package's own screenshot tool lives on the C# command-handler side and is unaffected). **Deliberately kept open**: `EditorPrefs` read/write, `SystemInfo.deviceUniqueIdentifier`/`cloudProjectId` (device/project identifiers), `DisplayProgressBar`, `Debug.Log` console output (script text and system warnings share the channel — stay source-suspicious about "system-level" logs)
+- **Editor killing**: `EditorApplication.Exit` (kills the editor process), `EditorUtility.DisplayDialog`/`DisplayDialogComplex`/`DisplayDialogManual` (modal dialogs freeze the main thread)
+- **Native/code generation**: `IntPtr`/`UIntPtr`, `System.Runtime.InteropServices`, `System.Reflection.Emit`, `Assembly` loading
+- **JSON type injection**: Newtonsoft `TypeNameHandling`/`TypeNameAssemblyFormat` (`$type` payloads can instantiate arbitrary types) — beyond the member-level ban, the call funnel also blocks by argument: poisoned settings instances (rejected whenever `TypeNameHandling` is not `None`, derived classes included) and the poisoning form "deserialization target is the settings/serializer itself" are all rejected; clean settings as arguments remain usable
+- **Dangerous deserializers/resource files**: `BinaryFormatter`/`NetDataContractSerializer`/`SoapFormatter` banned as whole types (the classic .NET deserialization RCE payload surface); `ResourceReader`/`ResourceSet`/`ResourceWriter` (path constructors read/write `.resources` files directly, bypassing the IO path sandbox)
+- **Dangerous Unity APIs**: `ExecuteMenuItem`, `OpenFile`/`SaveFile`/`SaveFilePanel`/`OpenFilePanel`/`OpenFolderPanel`
+- **Engine self-referential surface**: scripts must not drive the engine/scheduler's own machinery — the USL input-dispatch family (`UslCommands.RunUsl`/`ReplayScript`, the `UslScheduler` singleton and its submit/drive members, `UslEditorHost.ExecutePendingIntent`; USL timelines synthesize keyboard/mouse input and keep acting after the script returns — live fire started on an interactive editor with zero guards; agents should use the `run_usl` command), nested execution entry points (`ScriptRunner.DoString`/`DoFile`, `ScriptCommands.ExecuteCode`/`ExecuteScript` — re-entry re-runs the safety checks but resets limits/timeouts per layer, forming a limit-laundering and deep-crash primitive), guardrail configuration (the four `ExecutorSettings` properties, including direct writes via the `EditorPrefs` `UnityUse.Executor.*` keys — a script must not raise its own guardrails), host static callback slots (delegate writes to static fields/events are judged by the same rule as instance writes: banned)
+- **Resource operations**: `UnloadUnusedAssets`
 
-权威名单在代码（`SafetyChecker` 与 `RuntimeTypeGuard` 的封禁表），随审计演进；上表给 agent 的用途是"别往这些方向写脚本"，不是保证表外一切安全。
+The authoritative lists live in code (the block tables of `SafetyChecker` and `RuntimeTypeGuard`) and evolve with audits; the list above exists to tell agents "don't write scripts in these directions", not to guarantee that everything outside it is safe.
 
-## 反射能力边界
+## Reflection capability boundary
 
-**读侧放行**——`typeof(T)`、`GetType()`、`GetField(s)/GetProperty(s)/GetMethod(s)` 等元数据 API、`FieldInfo/PropertyInfo.GetValue` 与反射对象的只读成员（`Name`/`FieldType` 等）。**写侧与调用拦截**——`SetValue`、`MethodInfo.Invoke`、`Type.InvokeMember`、`CreateDelegate`（元数据→调用能力的转换）、`Assembly` 装载（含 `typeof(X).Assembly.Load(...)` 绕行）。**写入的正确方式**：
+**Read side allowed** — `typeof(T)`, `GetType()`, metadata APIs such as `GetField(s)/GetProperty(s)/GetMethod(s)`, `FieldInfo/PropertyInfo.GetValue`, and read-only members of reflection objects (`Name`/`FieldType` etc.). **Write side and invocation blocked** — `SetValue`, `MethodInfo.Invoke`, `Type.InvokeMember`, `CreateDelegate` (metadata→invocation-capability conversion), `Assembly` loading (including the `typeof(X).Assembly.Load(...)` detour). **The right way to write**:
 
 ```ucmd
-PropUtils.SetProperty(light, "m_Intensity", 5);  // Unity 对象+序列化字段：Editor，Undo+持久化
-DebugUtils.SetFieldValue(mgr, "_cache", v);      // 纯 C# 对象/非序列化字段/Player（失败抛错）
-var f = light.GetType().GetField("m_Intensity"); // 读反射直接可用
+PropUtils.SetProperty(light, "m_Intensity", 5);  // Unity object + serialized field: Editor, Undo + persistence
+DebugUtils.SetFieldValue(mgr, "_cache", v);      // plain C# object / non-serialized field / Player (throws on failure)
+var f = light.GetType().GetField("m_Intensity"); // read reflection is directly available
 var cur = f.GetValue(light);
-log(DebugUtils.Dump(light));                     // 便捷转储（递归+循环引用保护）
+log(DebugUtils.Dump(light));                     // convenient dump (recursive + cycle-reference protection)
 ```
 
-裸写序列化字段会在下次序列化回写时静默回滚（内存镜像 ≠ 序列化数据），这是写路由存在的原因；编辑器非播放模式下 DebugUtils 对此有警告日志。
+Writing serialized fields bare silently rolls back at the next serialization write-back (the in-memory mirror ≠ the serialized data) — that is why the write routing exists; in Editor non-Play mode DebugUtils logs a warning about it.
 
-## 文件系统只读白名单
+## File system read-only whitelist
 
-`System.IO.File` 和 `System.IO.Directory` 的以下只读方法已开放，路径限制在以下目录内：
-- 工程根目录（`Assets`/`Packages` 的上级目录）
+The following read-only methods of `System.IO.File` and `System.IO.Directory` are open, with paths restricted to these directories:
+- The project root directory (the parent of `Assets`/`Packages`)
 - `Application.dataPath`
 - `Application.persistentDataPath`
 - `Application.streamingAssetsPath`
 - `Application.temporaryCachePath`
 
-**File 允许的方法：**
+**File allowed methods:**
 `ReadAllText`, `ReadAllLines`, `ReadAllBytes`, `ReadLines`, `Exists`, `GetAttributes`, `GetCreationTime`, `GetLastWriteTime`, `GetLastAccessTime`
 
-**Directory 允许的方法：**
+**Directory allowed methods:**
 `Exists`, `GetFiles`, `GetDirectories`, `EnumerateFiles`, `EnumerateDirectories`, `GetParent`, `GetFileSystemEntries`
 
-白名单之外的方法（包括 Async 版本、写操作、流操作等）一律拒绝。
+Methods outside the whitelist (including Async variants, write operations, stream operations, etc.) are always rejected.
 
-## 执行限制
+## Execution limits
 
-脚本执行器有以下限制，可在 Unity 编辑器的 Control Panel 中配置：
+The script executor has the following limits, configurable in the Unity editor's Control Panel:
 
-| 限制项 | 默认值 | 说明 |
+| Limit | Default | Description |
 |--------|--------|------|
-| 超时时间 | 5000ms | 脚本执行的最大时间 |
-| 最大循环次数 | 10000 | `for`/`foreach`/`while` 共享累计，超过抛 `Loop iteration limit exceeded` |
-| 最大对象创建数 | 512 | 按脚本计，**只计 UnityEngine.Object 派生实例**（`new Vector3`/`new Color` 等值类型临时量不计）；超出报错并附当前计数、上限与两条出路（请求用户在 Control Panel 提额 / 分批执行）。分配洪水另由循环迭代上限兜底 |
-| 函数调用深度 | 50 | 防止无限递归 |
-| 慢语句阈值 | 100ms | 超过此阈值的语句会产生警告（0 表示禁用） |
+| Timeout | 5000ms | Maximum script execution time |
+| Max loop iterations | 10000 | `for`/`foreach`/`while` share one cumulative count; exceeding it throws `Loop iteration limit exceeded` |
+| Max object creations | 512 | Per script, **counts only UnityEngine.Object-derived instances** (`new Vector3`/`new Color` and other value-type temporaries do not count); exceeding reports an error with the current count, the cap, and two ways out (ask the user to raise the limit in the Control Panel / execute in batches). Allocation floods are additionally backstopped by the loop-iteration limit |
+| Function call depth | 50 | Prevents infinite recursion |
+| Slow-statement threshold | 100ms | Statements exceeding this threshold produce a warning (0 disables it) |
 
-配置会持久化保存，重启 Unity 后保持。
+Settings persist and survive Unity restarts.
 
-> 与 C# 的行为差异（不支持特性、语义差异、报错形态）集中在 [csharp_diff.md](csharp_diff.md)；本页只保留安全模型与执行限制。
+> Behavior differences from C# (unsupported features, semantic differences, error shapes) are consolidated in [csharp_diff.md](csharp_diff.md); this page keeps only the safety model and execution limits.

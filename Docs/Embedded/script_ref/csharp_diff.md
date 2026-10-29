@@ -1,45 +1,45 @@
-# 与 C# 的行为差异
+# Behavior differences from C#
 
-UCMD 与 Unity C# 语法高度兼容；本页只列**当前与 C# 表现不同的地方**——与 C# 一致的行为（含曾经不支持、现已对齐的特性）不再记录，能力速查见 [overview.md](overview.md)。
+UCMD is highly syntax-compatible with Unity C#; this page only lists **places that currently behave differently from C#** — behavior consistent with C# (including features that were once unsupported and are now aligned) is no longer recorded; for the capability quick reference see [overview.md](overview.md).
 
-报错形态提示：未注册的 C# 关键字（`await`、`lock`、`delegate` 等）会被词法分析器当作普通标识符，报错形如 `Unexpected token: {X}` 或 `Variable 'x' is not declared`，而不是"不支持该特性"。
+Error-shape hint: unregistered C# keywords (`await`, `lock`, `delegate`, etc.) are treated as ordinary identifiers by the lexer, so errors look like `Unexpected token: {X}` or `Variable 'x' is not declared` rather than "feature not supported".
 
-安全拦截（反射写、任意 `Invoke`、文件系统、成员黑名单）同样偏离 C# 行为，集中在 [safety.md](safety.md)。
+Security blocking (reflection writes, arbitrary `Invoke`, the file system, the member blocklist) also deviates from C# behavior; it is consolidated in [safety.md](safety.md).
 
-## 不支持（C# 支持、UCMD 拒绝）
+## Not supported (C# supports, UCMD rejects)
 
-| 写法 | 表现 | 替代 |
+| Syntax | Behavior | Alternative |
 |------|------|------|
-| `await` / `lock` | 被当作变量名（`Variable 'lock' is not declared`） | UCMD 同步单线程执行，无需异步/锁 |
-| 命名参数 `Foo(arg: 1)` | `Unexpected token: ':'` | 按位置传参 |
-| `default` 字面量（无括号形式） | 不支持（`default(T)` 可用） | `default(T)` |
-| delegate / event 声明 | 被当作变量名 | 不支持自定义委托/事件 |
-| `yield` | 被当作变量名 | 用 `List` 收集结果后返回 |
-| unsafe / 指针 | 被当作变量名（unsafe 块/指针语法不支持；指针面另有安全拦截） | — |
-| `goto case` | 不支持 | if-else 链 / 每节 `return`（switch 表达式已支持，见下） |
-| switch 表达式臂序语义 | **已支持**（C# 8，2026-10）：臂序首个命中求值；常量/null（UnityEquals 跨类型同 `==`）、类型+绑定+when 守卫、弃元 `_`（文本谓词，`_` 其余位置仍是标识符）；无命中报错并建议弃元兜底臂（C# SwitchExpressionException 的运行时等价） | 常量模式须编译期常量；非穷尽是编译警告 |
-| 类定义 | 不支持 | 顶层函数 + 内置/已解析类型 |
-| `out` / `ref` 参数 | 不支持 | 返回值带回（多个结果用数组/匿名对象） |
-| 静态方法的裸点分类型实参 `FindObjectOfType(X)` | 裸类型名实参仅内置包装函数（`GetComponent`/`AddComponent`）解包 TypeReference，原生静态方法不解包 | `X<T>()`（含点分实参）或 `X(typeof(T))` |
+| `await` / `lock` | Treated as variable names (`Variable 'lock' is not declared`) | UCMD executes synchronously on a single thread; no async/locking needed |
+| Named arguments `Foo(arg: 1)` | `Unexpected token: ':'` | Pass arguments positionally |
+| `default` literal (paren-less form) | Not supported (`default(T)` works) | `default(T)` |
+| delegate / event declarations | Treated as variable names | Custom delegates/events not supported |
+| `yield` | Treated as a variable name | Collect results into a `List` and return it |
+| unsafe / pointers | Treated as variable names (unsafe blocks/pointer syntax not supported; the pointer surface has separate security blocking) | — |
+| `goto case` | Not supported | if-else chain / `return` per section (switch expressions are supported, see below) |
+| Switch-expression arm-order semantics | **Supported** (C# 8, 2026-10): the first matching arm in arm order is evaluated; constant/null (UnityEquals, cross-type same as `==`), type + binding + when guard, discard `_` (a textual predicate; `_` in other positions remains an identifier); no match errors and suggests a discard fallback arm (the runtime equivalent of C#'s SwitchExpressionException) | Constant patterns must be compile-time constants; non-exhaustiveness is a compiler warning |
+| Class definitions | Not supported | Top-level functions + built-in/resolved types |
+| `out` / `ref` arguments | Not supported | Bring results back via return values (multiple results via arrays/anonymous objects) |
+| Bare dotted type argument on static methods `FindObjectOfType(X)` | Bare type-name arguments are unwrapped from TypeReference only by the built-in wrapper functions (`GetComponent`/`AddComponent`); native static methods do not unwrap | `X<T>()` (dotted arguments included) or `X(typeof(T))` |
 
-## 行为差异（写法存在、语义不同）
+## Behavioral differences (syntax exists, semantics differ)
 
-| 主题 | UCMD | C# |
+| Topic | UCMD | C# |
 |------|------|-----|
-| 变量类型约束的检查时机 | var 与显式标注同规则：var 按初始化值运行时类型绑定（`var x = 5` 绑 Int32）、显式标注按标注，赋不兼容值在**执行到该语句时**失败（此前语句已生效——错误只中止其后执行）。注意运行时为 null 的初始化器（`var go = GameObject.Find(x)` 未命中）同样不绑定——最常用的 Unity 惯用法下严格性恰好不存在 | 编译期整段拒绝（CS0029/CS0266） |
-| `var x = null` | 允许且不绑定，保持无约束（后续任意类型赋值）——运行时无类型可绑的刻意宽松（字面 null 与上一行的运行时 null 同规则） | 编译错误 CS0828（无类型可推断） |
-| 声明模式 `obj is T x` | **已支持**（2026-10），**总是绑定**：命中绑值、未命中绑 null（类型 T）——解释器无确定赋值分析，取反早返回惯用法（`if (!(o is T x)) return; x...`）直接工作，未命中分支误用得类型化 null 的干净 NRE 而非编译错；绑定变量按 T 类型受赋值检查（var 绑定同规则） | 编译期确定赋值分析：未命中分支引用模式变量是编译错 |
-| switch 类型模式 `case T x (when 条件)` | **已支持**（2026-10）：按节顺序类型测试，命中绑定后求值 when 守卫（守卫内可用绑定变量），守卫假继续扫后续标签；绑定只在命中时发生（switch 所在作用域）；`case null:` 走既有非常量 case 机制 | case 须编译期常量（C# 7 类型模式在 C# 侧同样支持）；模式变量作用域限本节 |
-| 声明上的访问/静态修饰词 | `public`/`private`/`protected`/`internal`/`static`（可叠加）在函数与类型化声明位被**解析并丢弃**——能跑，推荐省略（顶层函数本就全局、无类模型，丢弃无语义损失）；`async`/`virtual`/`override`/`abstract`/`partial`/`unsafe` 不吸收，照常解析错误 | 修饰词有可见性/静态语义（且 C# 顶层语句不允许修饰词） |
-| 跨类型 `==` | 静态不可比较的类型对（`5 == "hello"`、`"a" == 1`）合法，返回 False 不报错；枚举与整数按值比较（`mode == 1`）。switch 的 case 对比是同一 `==` 语义（字符串/枚举/数值跨类型可用） | 编译错误 CS0019 |
-| 嵌套函数 | 外层函数执行后注册为全局函数（注册时机依赖外层调用）；函数一律不捕获调用者局部变量——数据经参数传入、结果用返回值带出 | 局部函数作用域内捕获外层局部量 |
-| lambda 委托转换 | 仅 Func/Action/Predicate/Comparison（0-2 参）；事件委托（UnityAction 等）与自定义委托类型报错；闭包不逃逸脚本生命周期（脚本结束后调用报干净错误） | 委托类型任意；闭包存活不限 |
-| LINQ 结果元素 | `Select`/`OrderBy` 结果元素为 object（强类型聚合如 `Sum()` 先物化再转换）；`Cast<T>()` 需显式类型实参 | 强类型推断 |
-| `catch (T)` 匹配 | 额外沿被包裹异常的 InnerException 链命中（`catch (InvalidOperationException)` 能捕到反射调用抛出的内层异常） | 只匹配异常本身的运行时类型 |
-| 被捕获异常的副作用 | 每个被捕获异常写一条 `exception caught` 日志（get_logs 可见）+ EXCEPTION_CAUGHT hint | 无 |
-| switch 的 case 表达式 | 允许非常量（按节顺序求值对比）；末节可隐式退出（非末节须显式收尾，与 C# 一致） | case 须编译期常量；所有节须显式收尾 |
-| 位运算与枚举 | `枚举 \| 整数` 免显式转换；枚举参与移位按底层值参与、结果为整数 | 需显式转换 |
-| 枚举实参与枚举赋值 | 直接接受 `int` 索引或 `string` 名称（`shadowCastingMode = 2` / `= "On"`） | 须显式转换（`(ShadowCastingMode)2` / `Enum.Parse`） |
-| switch 的节作用域 | 每节独立（不同节可重复声明同名变量） | 全 switch 共享一个作用域 |
-| Unity 对象的属性/字段赋值 | 序列化字段走 `SerializedObject`（Inspector 同通道，支持 Undo）；对 prefab 实例产生 override 时写一条 Console 日志 | 直接内存写（Undo 须显式 `Undo.RecordObject`）；反射写另被沙箱拦截 |
-| 未知/无效转义序列 | 宽松吞反斜杠（`"\u12G4"` → `u12G4`，不报错——Windows 路径 `"C:\Users\x"` 可直接写） | 编译错误 CS1009 |
+| When variable type constraints are checked | var and explicit annotations follow the same rule: var binds to the runtime type of its initializer (`var x = 5` binds Int32), explicit annotations bind to the annotation; assigning an incompatible value fails **when execution reaches that statement** (statements before it have already taken effect — the error only aborts subsequent execution). Note that initializers null at runtime (`var go = GameObject.Find(x)` missing the target) likewise do not bind — under the most common Unity idiom the strictness is exactly absent | Whole program rejected at compile time (CS0029/CS0266) |
+| `var x = null` | Allowed and unbound, stays unconstrained (any type can be assigned later) — deliberate leniency for when the runtime has no type to bind (a literal null follows the same rule as the runtime null in the previous row) | Compile error CS0828 (no type to infer) |
+| Declaration pattern `obj is T x` | **Supported** (2026-10), **always binds**: on hit binds the value, on miss binds null (typed T) — the interpreter has no definite-assignment analysis, so the negate-and-early-return idiom (`if (!(o is T x)) return; x...`) works directly; misusing the variable in the miss branch yields a clean typed-null NRE rather than a compile error; bound variables are subject to assignment checks as type T (var bindings follow the same rule) | Compile-time definite-assignment analysis: referencing the pattern variable in the miss branch is a compile error |
+| Switch type pattern `case T x (when <condition>)` | **Supported** (2026-10): type tests in section order; on hit, binds and then evaluates the when guard (bound variables usable inside the guard); a false guard keeps scanning later labels; binding happens only on a hit (in the switch's enclosing scope); `case null:` uses the existing non-constant case mechanism | Cases must be compile-time constants (C# 7 type patterns are equally supported on the C# side); pattern-variable scope is limited to the section |
+| Access/static modifiers on declarations | `public`/`private`/`protected`/`internal`/`static` (combinable) are **parsed and discarded** at function and typed-declaration sites — they run; omitting them is recommended (top-level functions are global anyway and there is no class model, so discarding loses no semantics); `async`/`virtual`/`override`/`abstract`/`partial`/`unsafe` are not absorbed and produce the usual parse error | Modifiers carry visibility/static semantics (and C# top-level statements disallow modifiers) |
+| Cross-type `==` | Statically incomparable type pairs (`5 == "hello"`, `"a" == 1`) are legal and return False without an error; enums and integers compare by value (`mode == 1`). Switch case comparison uses the same `==` semantics (string/enum/numeric cross-type comparisons work) | Compile error CS0019 |
+| Nested functions | Register as global functions once the outer function has executed (registration timing depends on the outer call); functions never capture the caller's locals — data comes in via parameters and results go out via return values | Local functions capture outer locals within scope |
+| Lambda delegate conversion | Only Func/Action/Predicate/Comparison (0-2 parameters); event delegates (UnityAction etc.) and custom delegate types error; closures do not escape the script lifetime (calling after the script ends gives a clean error) | Any delegate type; closures live indefinitely |
+| LINQ result elements | `Select`/`OrderBy` result elements are object (strongly-typed aggregations like `Sum()` materialize first, then convert); `Cast<T>()` needs an explicit type argument | Strong type inference |
+| `catch (T)` matching | Additionally matches along the wrapped exception's InnerException chain (`catch (InvalidOperationException)` catches the inner exception thrown by a reflection call) | Matches only the exception's own runtime type |
+| Side effects of caught exceptions | Every caught exception writes one `exception caught` log (visible in get_logs) + an EXCEPTION_CAUGHT hint | None |
+| Switch case expressions | Non-constant allowed (evaluated and compared in section order); the final section may exit implicitly (non-final sections must terminate explicitly, matching C#) | Cases must be compile-time constants; all sections must terminate explicitly |
+| Bitwise ops and enums | `enum \| integer` needs no explicit cast; enums in shifts participate by their underlying value and the result is an integer | Explicit cast required |
+| Enum arguments and enum assignment | Accepts an `int` index or a `string` name directly (`shadowCastingMode = 2` / `= "On"`) | Explicit conversion required (`(ShadowCastingMode)2` / `Enum.Parse`) |
+| Switch section scope | Each section independent (the same variable name may be re-declared in different sections) | The whole switch shares one scope |
+| Property/field assignment on Unity objects | Serialized fields go through `SerializedObject` (same channel as the Inspector, Undo supported); writes that produce an override on a prefab instance log one Console line | Direct memory write (Undo requires explicit `Undo.RecordObject`); reflection writes are separately blocked by the sandbox |
+| Unknown/invalid escape sequences | Leniently swallows the backslash (`"\u12G4"` → `u12G4`, no error — Windows paths like `"C:\Users\x"` can be written directly) | Compile error CS1009 |

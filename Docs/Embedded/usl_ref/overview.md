@@ -1,82 +1,82 @@
-# USL 时序脚本速成
+# USL Sequence Script Crash Course
 
-USL（Unity Sequence Language）是跨帧时序序列语言：一行一个动作，**无变量、无控制流**（自适应逻辑属于 agent 编排循环）。
-动词分两族：
-- **输入动词**（click/drag/type 等物理输入模拟，受物理忠实契约约束——被遮挡/隐藏目标会被通报或拒绝）
-- **动作动词**（log/pause_editor/stop_play/screenshot/profiler 等世界与编辑器操作）。
+USL (Unity Sequence Language) is a cross-frame sequence language: one action per line, **no variables, no control flow** (adaptive logic belongs to the agent orchestration loop).
+Verbs come in two families:
+- **Input verbs** (click/drag/type etc., physical input simulation, bound by the physical-fidelity contract — occluded/hidden targets are reported or rejected)
+- **Action verbs** (log/pause_editor/stop_play/screenshot/profiler etc., world and editor operations).
 
-运行：`UnityUse usl <file.usl> --wait`（或 MCP 工具 `run_usl`）。
+Run: `UnityUse usl <file.usl> --wait` (or the MCP tool `run_usl`).
 
-**与 UCMD 的分界**：UCMD 管世界"是什么样"（同步单帧计算/操纵），USL 管"什么时候发生什么"（跨帧序列）。决策三分法：观察→工具（get_object 等）；操纵/计算→`execute_script`；时序→`run_usl`。
+**Boundary with UCMD**: UCMD governs what the world "is like" (synchronous single-frame computation/manipulation), USL governs "when what happens" (cross-frame sequences). Decision trichotomy: observe → tools (get_object etc.); manipulate/compute → `execute_script`; sequence → `run_usl`.
 
-## 最小工作脚本
+## Minimal Working Script
 
 ```usl
-// 点击 → 等面板出现 → 点击确认（路径定位，无需坐标）
+// click → wait for the panel to appear → click confirm (path targeting, no coordinates needed)
 click Canvas/Panel/OpenBtn
 wait-until-active Canvas/Panel/ConfirmBtn timeout 5s
 click Canvas/Panel/ConfirmBtn
 ```
 
-保存为 `.usl` 后 `usl <file> --wait` 执行；失败默认早停并给出四要素错误（见下）。
+Save as `.usl`, then run `usl <file> --wait`; on failure it early-stops by default and reports the four-element error (see below).
 
-## 动词速查
+## Verb Quick Reference
 
-| 动词 | 形态 | 说明 |
+| Verb | Form | Notes |
 |------|------|------|
-| click | `click [left\|right\|middle] <目标>` | down → 1 帧 → up |
-| drag | `drag <目标> -> <目标> [over Nf]` | down → 插值移动（默认 10 帧）→ up |
-| move | `move <目标>` | 瞬移指针 + hover 分发 |
-| scroll | `scroll [目标] ±N` | 滚轮 N 刻度（正=向上） |
-| type / key / tap / hold | `type [@<目标>] "文本"` 等 | 键盘族——**需 injected 后端** |
-| wait | `wait <时长>` | 30f=帧 / 500ms / 2s（单位必须带） |
-| wait-until-active | `wait-until-active <路径> [timeout 5s]` | 轮询物体激活 |
-| wait-until-log | `wait-until-log "过滤词" [timeout 3s]` | 轮询日志 |
-| wait-until-true | `wait-until-true "UCMD bool 表达式" [timeout 5s]` | 轮询任意谓词（严格 bool；求值错≠假） |
-| log | `log "消息" [info\|warning\|error]` | 时间线上的 agent 可见锚点 |
-| pause_editor | `pause_editor [true\|false]` | 播放态冻结/恢复（编排屏障） |
-| stop_play | `stop_play` | 退出 Play（本脚本随后按设计 aborted 收尾） |
-| screenshot | `screenshot ["路径.png"]` | 截 Game 视图（异步；后接 wait 10f） |
-| profiler_record / profiler_stop | `profiler_record ["文件.data"]` … | 性能录制对（会话文件或内存缓冲） |
-| repeat | `repeat N <动作>` 或 `repeat N { … }` | 固定次数循环 |
+| click | `click [left\|right\|middle] <target>` | down → 1 frame → up |
+| drag | `drag <target> -> <target> [over Nf]` | down → interpolated movement (default 10 frames) → up |
+| move | `move <target>` | Teleports the pointer + hover dispatch |
+| scroll | `scroll [target] ±N` | Wheel N ticks (positive = up) |
+| type / key / tap / hold | `type [@<target>] "text"` etc. | Keyboard family — **requires the injected backend** |
+| wait | `wait <duration>` | 30f=frames / 500ms / 2s (unit mandatory) |
+| wait-until-active | `wait-until-active <path> [timeout 5s]` | Polls object activation |
+| wait-until-log | `wait-until-log "filter" [timeout 3s]` | Polls logs |
+| wait-until-true | `wait-until-true "UCMD bool expression" [timeout 5s]` | Polls any predicate (strict bool; evaluation error ≠ false) |
+| log | `log "message" [info\|warning\|error]` | Agent-visible anchor on the timeline |
+| pause_editor | `pause_editor [true\|false]` | Play mode freeze/resume (orchestration barrier) |
+| stop_play | `stop_play` | Exits Play (this script then finishes as aborted by design) |
+| screenshot | `screenshot ["path.png"]` | Captures the Game view (async; follow with wait 10f) |
+| profiler_record / profiler_stop | `profiler_record ["file.data"]` … | Performance recording pair (session file or memory buffer) |
+| repeat | `repeat N <action>` or `repeat N { … }` | Fixed-count loop |
 
-## 编排范式：USL 段 → pause 屏障 → UCMD 工具 → 观察 → 再驱动
+## Orchestration Paradigm: USL Segment → pause Barrier → UCMD Tools → Observe → Drive Again
 
 ```usl
-click Canvas/Panel/OpenBtn          # 驱动到关键时刻
+click Canvas/Panel/OpenBtn          # drive to the key moment
 log "arrived — pausing for computation"
-pause_editor true                    # 屏障：冻结世界(player loop 停,编辑循环仍活)
+pause_editor true                    # barrier: freeze the world (player loop stopped, edit loop still alive)
 ```
 
-暂停后 `execute_script`(UCMD)照常可用——在冻结的确定性世界里计算/摆设/断言，
-然后用 `play_mode` 或 execute_script 解除暂停提交下一段 USL(下一段的
-ScriptStarting 会自动解除上段遗留暂停)。**长暂停要把 timeout_sec 开大**：
-超时时钟走墙钟，暂停期间照计。
+After pausing, `execute_script` (UCMD) remains fully available — compute/arrange/assert in the frozen deterministic world,
+then unpause with `play_mode` or execute_script and submit the next USL segment (the next segment's
+ScriptStarting automatically clears the pause left behind by the previous one). **For long pauses, raise timeout_sec**:
+the timeout clock runs on wall time and keeps counting through the pause.
 
-## 三条基本规则
+## Three Ground Rules
 
-1. **坐标是渲染画面像素**（编辑器=Game 视图尺寸、Player=游戏窗口分辨率，`Screen.width×height`——**不是物理显示器分辨率**），左下原点——但优先用路径定位，坐标是次要手段；CanvasScaler 换算在 Unity 侧发生，不要自己换算
-2. **行与行隐式隔 1 帧**——上一行的结果对下一行可见（布局重建在帧末）
-3. **失败默认早停**：行级加 `?` 容忍失败继续跑，加 `!` 严格要求命中（遮挡即失败）
+1. **Coordinates are rendered-frame pixels** (editor = Game view size, Player = game window resolution, `Screen.width×height` — **not the physical monitor resolution**), origin bottom-left — but prefer path targeting; coordinates are the secondary means; CanvasScaler conversion happens on the Unity side, never convert it yourself
+2. **Lines are implicitly 1 frame apart** — the previous line's result is visible to the next line (layout rebuild happens at frame end)
+3. **Failure early-stops by default**: append `?` on a line to tolerate failure and keep going, append `!` to strictly require a hit (occlusion = failure)
 
-## 后端与能力
+## Backends and Capabilities
 
-- `--backend=auto`（默认）按脚本与场景输入模块自动选择；
-- `--backend=dispatch`（ExecuteEvents）恒可用但不含键盘族；
-- `--backend=injected`（Input System 虚拟设备）覆盖键盘族与轮询 Input 的游戏逻辑，需工程含 Input System 包。
+- `--backend=auto` (default) selects automatically based on the script and the scene's input module;
+- `--backend=dispatch` (ExecuteEvents) always available but lacks the keyboard family;
+- `--backend=injected` (Input System virtual devices) covers the keyboard family and game logic that polls Input; requires the project to contain the Input System package.
 
-能力探测见 `usl_status` 的 `input_backends` 字段。
+Capability detection: the `input_backends` field of `usl_status`.
 
-## 失败了怎么办
+## What to Do on Failure
 
-- 错误四要素（行号/原因/上下文救济/补救指向）在 `usl_status` 的 `error` 字段——路径失败会列出父节点实际子物体
-- **un_hittable**（injected 播放态）→ 目标在屏幕外或被 ScrollRect viewport 裁掉，真实用户也点不到；先 `scroll` 滚进视口再交互，`?` 可容忍跳过（dispatch 后端是捷径语义：警告并照发）
-- `module_not_tracking`（injected 播放态）→ 退出再进一次 Play，重新提交脚本，不要原样重试
-- 遮挡告警想变成硬失败 → `!` 严格模式
+- The four error elements (line number/reason/contextual relief/remediation pointer) are in the `error` field of `usl_status` — a path failure lists the parent's actual children
+- **un_hittable** (injected play mode) → the target is off-screen or clipped by the ScrollRect viewport, and a real user could not click it either; `scroll` it into the viewport before interacting; `?` tolerates and skips (the dispatch backend keeps the shortcut semantics: warn and send anyway)
+- `module_not_tracking` (injected play mode) → exit and re-enter Play once and resubmit the script; do not retry as-is
+- To make the occlusion warning a hard failure → `!` strict mode
 
-## 章节索引
+## Section Index
 
-| section | 内容 |
+| section | Content |
 |---------|------|
-| `reference` | 语言参考全集：词法形态、动词全表、目标语法、帧语义、等待与超时、后端、错误语义 |
-| `examples` | 完整可运行示例（绑定演练场靶标） |
+| `reference` | Full language reference: lexical form, complete verb table, target syntax, frame semantics, waits and timeouts, backends, error semantics |
+| `examples` | Complete runnable examples (bound to the playground targets) |
