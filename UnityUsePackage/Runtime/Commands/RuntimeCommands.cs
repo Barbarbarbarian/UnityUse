@@ -686,7 +686,8 @@ namespace UnityUse.Runtime
                         if (logs.Count < count) logs.Add(entry);
                     }
 
-                    logs.Reverse(); // oldest first
+                    // newest-first（2026-10-29 与 Editor 侧同步翻转——两连接形态下顺序必须一致）
+                    // 需要正序：每条带时间戳，--json 下 jq '.result.logs |= reverse' 复原
                 }
 
                 return new

@@ -176,7 +176,7 @@ After acting, verify the effect actually landed — each row is the check; linke
 
 | Verify | How |
 |---|---|
-| Console logs | `UnityUse get_logs` (recent 50); `--level=error` errors only; `--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings) that floods the 4000-entry ring buffer and pushes real errors out — read diagnostic logs IMMEDIATELY with a precise `--filter`, don't come back later |
+| Console logs | `UnityUse get_logs` (recent 50, **newest-first**; every entry carries a timestamp, `--json` consumers can restore ascending order with `jq '.result.logs \|= reverse'`); `--level=error` errors only; `--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings) that floods the 4000-entry ring buffer and pushes real errors out — read diagnostic logs IMMEDIATELY with a precise `--filter`, don't come back later |
 | Play mode transition | `UnityUse play_mode --action=enter --wait` — `--wait` polls until the switch is confirmed |
 | Script compilation after editing .cs | `UnityUse refresh_assets` → `get_logs --since="<ts>" --level=error` — loop details: [After Editing .cs Files](#after-editing-cs-files-compilation-loop) |
 | Async command results (refresh / tests) | poll `get_logs --since "<ts>" --filter "<marker>"` — stub+marker contract and run_tests scope: [Async Commands & Domain Reloads](#async-commands--domain-reloads) |

@@ -273,6 +273,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **get_logs entries are now returned newest-first** (Editor + Runtime Player,
+  flipped together so the order does not depend on the connection type).
+  Rationale: the newest entries are the most valuable, and consumer-side
+  truncation (agent context windows, terminal scrollback) cuts the tail — the
+  old ascending order put the newest entries in the most at-risk position.
+  Selection semantics unchanged (still the newest N matches); every entry
+  carries a timestamp, and `--json` consumers can restore ascending order with
+  `jq '.result.logs |= reverse'`. Breaking for scripts that assumed ascending
+  order (e.g. reading logs[-1] as the newest entry).
 - **script-failure progress disclosure completed (BioMed evaluation D4)**: every
   failed script now carries a `LAST_CREATED_OBJECTS` llm_hint naming the most recent
   GameObject/component/ScriptableObject creations (previously only the

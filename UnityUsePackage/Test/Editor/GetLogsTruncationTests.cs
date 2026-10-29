@@ -55,8 +55,9 @@ namespace UnityUse.Test.Editor
             Assert.That(result.count, Is.EqualTo(2));
             Assert.That(result.total_matches, Is.EqualTo(3), "匹配计数必须扫满缓冲区，与返回条数区分");
             Assert.That(result.truncated, Is.True);
-            // 返回的是最新的 N 条（升序输出，最旧的一条被截掉）
-            Assert.That(result.logs[0].message, Does.Contain(Tag + "b"));
+            // 返回的是最新的 N 条，2026-10-29 起输出 newest-first（最旧的一条被截掉）
+            Assert.That(result.logs[0].message, Does.Contain(Tag + "c"), "newest match must be logs[0]");
+            Assert.That(result.logs[1].message, Does.Contain(Tag + "b"), "second-newest match must be logs[1]");
         }
 
         [Test]

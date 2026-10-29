@@ -130,8 +130,9 @@ namespace UnityUse.Editor.Commands {
 						if (logs.Count < count) logs.Add(entry);
 					}
 
-					// 恢复为时间升序（最旧到最新）
-					logs.Reverse();
+					// 输出保持遍历序：最新在前（2026-10-29 翻转，评测后拍板）——越新越有价值，
+					// 且消费端截断（agent 上下文/终端回滚）砍的是尾部，旧正序把最新条目置于最危险的位置。
+					// 需要正序的消费者：每条带时间戳可自排，--json 下 jq '.result.logs |= reverse' 一行复原
 
 					result.logs = logs;
 					result.count = logs.Count;
