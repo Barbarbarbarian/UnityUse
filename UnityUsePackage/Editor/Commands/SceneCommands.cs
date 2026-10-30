@@ -451,11 +451,21 @@ namespace UnityUse.Editor.Commands
             }
 
             // 未命中的请求字段（按请求顺序）——提示 agent 字段名可能拼错或不在该物体上；
-            // 只在有未命中时赋值（空列表没有信息量，序列化也省一个字段）
+            // 只在有未命中时赋值（空列表没有信息量，序列化也省一个字段）。
+            // 含 '.' 的条目追加原因（D17b，2026-10-30 评测）：点路径不支持≠字段不存在——
+            // 此前 missing 的 "not found" 措辞会让 agent 得出字段不存在的错误结论
             if (propFilter != null)
             {
                 var unmatched = propFilter.Where(p => !matchedProps!.Contains(p)).ToList();
-                if (unmatched.Count > 0) info.missing = unmatched;
+                if (unmatched.Count > 0)
+                {
+                    info.missing = unmatched
+                        .Select(p => p.IndexOf('.') >= 0
+                            ? p + " (dotted paths are not supported — request the TOP-LEVEL field " +
+                              "(the part before the first dot) and read the nested value from its display)"
+                            : p)
+                        .ToList();
+                }
             }
 
             // Prefab 实例信息（Editor only，include_prefab_info=true 时填充）

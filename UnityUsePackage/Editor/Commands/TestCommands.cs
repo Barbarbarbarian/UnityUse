@@ -208,6 +208,8 @@ namespace UnityUse.Editor.Commands
             // D9 假绿防线（2026-10-30 评测）：编译失败的测试程序集被 TestRunner 静默隐藏
             // （真实事故：asmdef 首编失败，scan 列表不含它、无任何提示）。把台账里的
             // 错误程序集附上，与 assemblies 列表互补——"存在但没编出来"从此可见。
+            // 先惰性清扫（程序集被删除的场景，防跨重启陈旧误报）。
+            CompileErrorLedger.PruneStale();
             var broken = CompileErrorLedger.AssembliesWithErrors();
             if (broken.Count > 0)
             {
@@ -462,6 +464,7 @@ namespace UnityUse.Editor.Commands
             string? testName = null;
             string? categoryName = null;
             var includeToolTests = false;
+            var force = false;
 
             if (!string.IsNullOrEmpty(intent.payloadJson))
             {
@@ -473,6 +476,7 @@ namespace UnityUse.Editor.Commands
                     testName = parsed.test_name;
                     categoryName = parsed.category_name;
                     includeToolTests = parsed.include_tool_tests;
+                    force = parsed.force;
                 }
             }
 
@@ -520,6 +524,9 @@ namespace UnityUse.Editor.Commands
             EditorCompileGate.RunWhenSettled(
                 () =>
                 {
+                    // 台账惰性清扫（程序集被删除的场景）——查询前执行，防跨重启陈旧误报
+                    CompileErrorLedger.PruneStale();
+
                     // D9 假绿防线（2026-10-30 评测）：编译沉降后先查错误台账——目标程序集
                     // 挂了 TestRunner 根本看不见它，total:0 会被当成"全绿"。此处直接报错终态。
                     if (assemblyName != null && CompileErrorLedger.TryGet(assemblyName, out var errCount, out var firstErr))
@@ -539,6 +546,34 @@ namespace UnityUse.Editor.Commands
                         Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {JsonConvert.SerializeObject(compileFailResult)} =====");
                         PendingActionQueue.Complete(intentId);
                         return;
+                    }
+
+                    // D9-R1（2026-10-30 复审热修）：dll 时效守卫——作用域内每个程序集的已编译
+                    // dll 不得旧于其任何源文件。堵台账的两个盲区：①编辑器重启清空内存态后
+                    // 旧 dll + 坏源码仍在（runner 加载陈旧 dll 跑旧测试，得到带数字的假绿）；
+                    // ②后台编辑器把编译推迟到聚焦前（坏源码未触发编译事件，台账无记录）。
+                    // --force 为知情逃生口。
+                    if (!force)
+                    {
+                        var stale = FindStaleAssemblies(filter.assemblyNames);
+                        if (stale.Count > 0)
+                        {
+                            var staleResult = new TestRunResultData
+                            {
+                                passed = 0,
+                                failed = 1,
+                                skipped = 0,
+                                total = 0,
+                                duration_ms = 0,
+                                failures = new List<TestFailureData>
+                                {
+                                    new() { name = "<internal>", message = $"Test run NOT started: compiled dll is older than source files for: {string.Join(", ", stale)}. A compile is pending or failed (background editors DEFER compilation until focused — the runner would load the STALE dll and report old tests as green). Run refresh_assets (and bring the editor to the foreground if backgrounded), then retry. Pass --force to run the possibly-stale tests anyway.", stack_trace = "" },
+                                },
+                            };
+                            Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {JsonConvert.SerializeObject(staleResult)} =====");
+                            PendingActionQueue.Complete(intentId);
+                            return;
+                        }
                     }
 
                     if (!ExecuteTestRun(filter, intentId, scopeNote))
@@ -564,6 +599,34 @@ namespace UnityUse.Editor.Commands
                     PendingActionQueue.Complete(intentId);
                 });
             return true;
+        }
+
+        /// <summary>
+        /// D9-R1 dll 时效守卫的实现：返回作用域内"已编译 dll 旧于任一源文件"的程序集名。
+        /// scopeNames 为 null 时检查全部程序集（裸 run 且无排除清单的场景）；dll 不存在的
+        /// 程序集跳过（未编译态由台账层负责披露）。
+        /// </summary>
+        internal static List<string> FindStaleAssemblies(string[]? scopeNames)
+        {
+            var stale = new List<string>();
+            var projectRoot = System.IO.Directory.GetParent(UnityEngine.Application.dataPath)!.FullName;
+            foreach (var asm in UnityEditor.Compilation.CompilationPipeline.GetAssemblies())
+            {
+                if (scopeNames != null && !scopeNames.Contains(asm.name)) continue;
+                var dll = System.IO.Path.Combine(projectRoot, "Library", "ScriptAssemblies", asm.name + ".dll");
+                if (!System.IO.File.Exists(dll)) continue;
+                var dllTime = System.IO.File.GetLastWriteTimeUtc(dll);
+                foreach (var src in asm.sourceFiles)
+                {
+                    var full = System.IO.Path.Combine(projectRoot, src);
+                    if (System.IO.File.Exists(full) && System.IO.File.GetLastWriteTimeUtc(full) > dllTime)
+                    {
+                        stale.Add(asm.name);
+                        break;
+                    }
+                }
+            }
+            return stale;
         }
 
         /// <summary>
@@ -837,6 +900,11 @@ namespace UnityUse.Editor.Commands
         /// true 恢复全量。显式 --assembly/--fixture/--test/--category 视为知情，不受此开关影响。
         /// </summary>
         public bool include_tool_tests = false;
+        /// <summary>
+        /// D9-R1（2026-10-30）：true = 跳过 dll 时效守卫（源文件新于已编译 dll 时本会拒绝
+        /// 执行——runner 会加载陈旧 dll 把旧测试跑成假绿）。知情逃生口，默认 false。
+        /// </summary>
+        public bool force = false;
     }
 
     #endregion

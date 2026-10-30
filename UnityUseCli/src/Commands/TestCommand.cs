@@ -119,7 +119,7 @@ public class RunTestsCommand : UnityCommandBase
     public RunTestsCommand() : base(
         name: "run_tests",
         description: "Run EditMode NUnit tests (async — returns stub; poll get_logs for results)",
-        usage: "run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]",
+        usage: "run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests] [--force]",
         detailDescription: @"Run EditMode NUnit tests asynchronously. Returns a stub immediately with a timestamp.
 
 Tests execute on the next editor frame via EditorApplication.delayCall.
@@ -153,11 +153,11 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
     {
         var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "--assembly", "--fixture", "--test", "--category", "--include-tool-tests"
+            "--assembly", "--fixture", "--test", "--category", "--include-tool-tests", "--force"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "--include-tool-tests"
+            "--include-tool-tests", "--force"
         };
 
         var flags = ParseFlags(args, knownFlags, boolFlags, out _);
@@ -168,13 +168,14 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
         var testName = GetFlag(flags, "--test");
         var categoryName = GetFlag(flags, "--category");
         var includeToolTests = GetBoolFlag(flags, "--include-tool-tests");
+        var force = GetBoolFlag(flags, "--force");
 
-        ExecuteAsync(assemblyName, fixtureName, testName, categoryName, includeToolTests).Wait();
+        ExecuteAsync(assemblyName, fixtureName, testName, categoryName, includeToolTests, force).Wait();
     }
 
     private static async Task ExecuteAsync(
         string? assemblyName, string? fixtureName,
-        string? testName, string? categoryName, bool includeToolTests)
+        string? testName, string? categoryName, bool includeToolTests, bool force)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -186,6 +187,7 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
                 TestName = testName,
                 CategoryName = categoryName,
                 IncludeToolTests = includeToolTests,
+                Force = force,
             };
 
             var response = await connection.SendCommandAsync("run_tests", parameters);

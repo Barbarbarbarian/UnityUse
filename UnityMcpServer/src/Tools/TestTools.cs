@@ -47,9 +47,10 @@ public class TestTools : StatelessToolBase
         [Description("Filter by fixture (fully qualified class name, e.g. MyGame.PlayerTests)")] string? fixture_name = null,
         [Description("Filter to a specific test case (fully qualified name)")] string? test_name = null,
         [Description("Filter by NUnit [Category]")] string? category_name = null,
-        [Description("Test mode: edit (default) / play (not yet supported, returns an error) / both")] TestExecutionMode test_mode = TestExecutionMode.Edit)
+        [Description("Test mode: edit (default) / play (not yet supported, returns an error) / both")] TestExecutionMode test_mode = TestExecutionMode.Edit,
+        [Description("Skip the dll-freshness guard (D9-R1): by default the run REFUSES when any in-scope assembly's compiled dll is older than its source files — the runner would load the stale dll and report old tests as green. Pass true only when you knowingly want stale results.")] bool force = false)
     {
-        Logger.Debug($"RunTests called, assembly_name={assembly_name}, fixture_name={fixture_name}, test_name={test_name}, category_name={category_name}, test_mode={test_mode}");
+        Logger.Debug($"RunTests called, assembly_name={assembly_name}, fixture_name={fixture_name}, test_name={test_name}, category_name={category_name}, test_mode={test_mode}, force={force}");
 
         return await ExecuteAsync(async connection =>
         {
@@ -60,6 +61,7 @@ public class TestTools : StatelessToolBase
                 FixtureName = fixture_name,
                 TestName = test_name,
                 CategoryName = category_name,
+                Force = force,
             };
 
             var response = await connection.SendCommandAsync("run_tests", parameters);

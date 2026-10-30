@@ -1,0 +1,229 @@
+using System.Text.Json;
+using UnityUse.Cli.CliFramework;
+using UnityUse.Core.Models;
+using UnityUse.Core.Services;
+
+namespace UnityUse.Cli.Commands;
+
+/// <summary>
+/// await_log command — 阻塞等待日志条目出现（D13，BioMed 2026-10-30 评测；评审放行的
+/// 冻结例外）。stub+timestamp+marker 契约的消费端此前全靠 agent 手搓
+/// "sleep N; get_logs --since --filter" 循环（两场会话 30+ 次，sleep 时长靠猜）。
+///
+/// 设计定稿（2026-10-30 讨论）：
+/// - 独立动词而非 get_logs --wait：await 等"别的命令产出的外部事件"（等世界），
+///   与 play_mode --wait 等"自身效果"（等自己）语义不同；且退出契约无条件（命中=0，
+///   超时=5），避免同一命令因旗标而双态。
+/// - --since 可选：给 = 免竞态锚点（传异步命令 stub 返回的时间戳——快操作会在 agent
+///   一轮推理时间内跑完，marker 先于本命令落地，发出时刻下界会漏）；缺省 = "等下一次
+///   出现"（首轮以已存在的最新匹配为地板，等严格更新的条目——无时钟参与）。
+/// - 客户端层轮询现有 get_logs wire 命令，零 Unity 侧改动。
+/// </summary>
+public class AwaitLogCommand : UnityCommandBase
+{
+    public AwaitLogCommand() : base(
+        name: "await_log",
+        description: "Block until a console log entry matches, or time out (exit 5)",
+        usage: "await_log --filter REGEX [--since TS] [--level=LEVEL] [--exclude=REGEX] [--timeout=SEC] [--count=N]",
+        detailDescription: @"Wait for a console log line instead of hand-rolling sleep+get_logs polls.
+
+Two intents, two forms:
+- Async-command marker (run_tests/refresh_assets/play_mode): pass the STUB's
+  timestamp via --since — fast operations finish within one agent reasoning
+  turn, so the marker may already be in the log before this call; anchoring at
+  the operation start (the stub ts) never misses it:
+    UnityUse run_tests --assembly=Foo.Tests        -> stub returns <ts>
+    UnityUse await_log --since ""<ts>"" --filter ""run_tests finished""
+- Next occurrence (no --since): waits for the NEXT entry matching --filter —
+  the floor is the newest EXISTING match at first poll, so stale markers from
+  earlier runs never false-hit.
+
+Exit codes: 0 = matched (lines printed); 5 (timeout, retryable) = no match
+within --timeout; 3 = connection lost.
+
+Parameters:
+- filter: Regex the message must match (REQUIRED — the marker pattern)
+- since: ISO 8601 timestamp floor (the stub's timestamp; see above)
+- level / exclude: same semantics as get_logs
+- timeout: wait budget in seconds, 1-600 (default 60)
+- count: max matched lines to return (default 5; waits for the FIRST match,
+  then returns up to count matches at or after it)
+
+Examples:
+- await_log --filter ""run_tests finished"" --since 2026-10-30T11:29:48.5566864+08:00
+- await_log --filter ""Screenshot finished"" --timeout 120",
+        validator: args => true,
+        action: ExecuteAwait)
+    {
+    }
+
+    private static void ExecuteAwait(string[] args)
+    {
+        var knownFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "--filter", "--since", "--level", "--exclude", "--timeout", "--count"
+        };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        var flags = ParseFlags(args, knownFlags, boolFlags, out _);
+        if (flags == null) return;
+
+        var filter = GetFlag(flags, "--filter");
+        if (string.IsNullOrEmpty(filter))
+        {
+            WriteError("await_log requires --filter (the marker pattern). Without a pattern any log line would match.");
+            return;
+        }
+
+        var since = GetFlag(flags, "--since");
+        if (!string.IsNullOrEmpty(since) && !DateTime.TryParse(since, out _))
+        {
+            WriteError($"Invalid --since timestamp: '{since}' (expected ISO 8601, e.g. the timestamp returned by run_tests/refresh_assets stubs)");
+            return;
+        }
+
+        var timeoutSec = 60;
+        var timeoutStr = GetFlag(flags, "--timeout");
+        if (!ParseIntFlag(timeoutStr, "--timeout", ref timeoutSec)) return;
+        if (timeoutSec < 1 || timeoutSec > 600)
+        {
+            WriteError($"--timeout expects seconds 1-600, got {timeoutSec}. Longer waits belong to host-side scheduling; the exit code on timeout is 5 (retryable), so chained short waits are the resilient pattern.");
+            return;
+        }
+
+        var count = 5;
+        var countStr = GetFlag(flags, "--count");
+        if (!ParseIntFlag(countStr, "--count", ref count)) return;
+
+        var level = GetFlag(flags, "--level") ?? "all";
+        var exclude = GetFlag(flags, "--exclude");
+
+        ExecuteAsync(filter!, since, level, exclude, timeoutSec, count).Wait();
+    }
+
+    private static async Task ExecuteAsync(string filter, string? since, string level, string? exclude, int timeoutSec, int count)
+    {
+        await ExecuteWithConnectionAsync(async connection =>
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var deadline = DateTime.UtcNow.AddSeconds(timeoutSec);
+            // 无 --since 的地板：首轮最新匹配的时间戳（"等下一次出现"）；null = 尚无匹配，之后任意匹配都算
+            DateTime? nextOccurrenceFloor = null;
+            var firstPoll = string.IsNullOrEmpty(since);
+
+            while (true)
+            {
+                var parameters = new GetLogsParameters
+                {
+                    Count = 100,
+                    Level = level,
+                    Filter = filter,
+                    Exclude = exclude,
+                    Since = since,
+                };
+                var response = await connection.SendCommandAsync("get_logs", parameters);
+                if (response == null)
+                {
+                    WriteError("No response from Unity while awaiting", "connection");
+                    return;
+                }
+
+                var (matched, floor) = ExtractMatches(response, firstPoll, nextOccurrenceFloor, count);
+                firstPoll = false;
+                if (matched.Count > 0)
+                {
+                    PrintMatched(matched, sw.Elapsed.TotalMilliseconds, since, nextOccurrenceFloor);
+                    return;
+                }
+                nextOccurrenceFloor = floor;
+
+                if (DateTime.UtcNow >= deadline)
+                {
+                    WriteError($"await_log timed out after {timeoutSec}s waiting for /{filter}/" +
+                               (since != null ? $" since {since}" : " (next occurrence)") +
+                               ". Exit 5 = retryable: re-run as-is, or pass the async command's stub timestamp via --since if you were waiting for its marker.",
+                        "timeout");
+                    return;
+                }
+                await Task.Delay(500);
+            }
+        });
+    }
+
+    /// <summary>从 get_logs 响应提取命中条目；返回（命中列表，更新后的下一出现地板）。
+    /// floorPoll=true 时只记地板（已存在的最新匹配）不算命中——缺省模式首轮，等"下一次出现"。</summary>
+    private static (List<JsonElement> matched, DateTime? floor) ExtractMatches(
+        string jsonStr, bool floorPoll, DateTime? currentFloor, int count)
+    {
+        var matched = new List<JsonElement>();
+        DateTime? newFloor = currentFloor;
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonStr);
+            if (!doc.RootElement.TryGetProperty("result", out var result) ||
+                !result.TryGetProperty("logs", out var logs) ||
+                logs.ValueKind != JsonValueKind.Array)
+                return (matched, newFloor);
+
+            foreach (var entry in logs.EnumerateArray())
+            {
+                var tsStr = GetStringProperty(entry, "timestamp");
+                if (tsStr == null || !DateTime.TryParse(tsStr, out var ts)) continue;
+
+                if (floorPoll)
+                {
+                    // 缺省模式首轮：只记地板（已存在的最新匹配），不算命中——等"下一次"
+                    if (newFloor == null || ts > newFloor) newFloor = ts;
+                    continue;
+                }
+                if (currentFloor != null && ts <= currentFloor) continue;
+
+                matched.Add(entry.Clone());
+                if (matched.Count >= count) break;
+            }
+        }
+        catch (JsonException)
+        {
+            // 响应异常：留给下一轮或超时，不在此炸（与 get_logs 的协议错误处理分工：
+            // 持续异常最终由超时/连接层披露）
+        }
+        return (matched, newFloor);
+    }
+
+    private static void PrintMatched(List<JsonElement> matched, double waitedMs, string? since, DateTime? floor)
+    {
+        if (CliOptions.JsonMode)
+        {
+            // 合成 get_logs 同形单文档（stdout 恒为可解析 JSON 的契约）
+            using var ms = new MemoryStream();
+            using (var writer = new System.Text.Json.Utf8JsonWriter(ms))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("id", System.Guid.NewGuid().ToString());
+                writer.WriteBoolean("success", true);
+                writer.WritePropertyName("result");
+                writer.WriteStartObject();
+                writer.WritePropertyName("logs");
+                writer.WriteStartArray();
+                foreach (var e in matched) e.WriteTo(writer);
+                writer.WriteEndArray();
+                writer.WriteNumber("count", matched.Count);
+                writer.WriteNumber("waited_ms", Math.Round(waitedMs));
+                writer.WriteEndObject();
+                writer.WriteEndObject();
+            }
+            Console.WriteLine(System.Text.Encoding.UTF8.GetString(ms.ToArray()));
+            return;
+        }
+
+        foreach (var e in matched)
+        {
+            var ts = GetStringProperty(e, "timestamp") ?? "?";
+            var lvl = GetStringProperty(e, "level") ?? "?";
+            var msg = GetStringProperty(e, "message") ?? "";
+            Console.WriteLine($"{ts} [{lvl}] {msg}");
+        }
+        Console.WriteLine($"\nMatched {matched.Count} entr{(matched.Count == 1 ? "y" : "ies")} after waiting {waitedMs / 1000.0:F1}s" +
+            (since != null ? $" (since {since})" : floor != null ? " (next occurrence)" : ""));
+    }
+}

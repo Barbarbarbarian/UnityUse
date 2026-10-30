@@ -57,6 +57,7 @@ namespace UnityUse.Cli
                 new ExecuteCodeCommand(),
                 new ExecuteStdinCommand(),
                 new GetLogsCommand(),
+                new AwaitLogCommand(),
                 new CaptureScreenshotCommand(),
                 new RefreshAssetsCommand(),
                 new ListAddonsCommand(),

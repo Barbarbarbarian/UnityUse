@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using Newtonsoft.Json;
 using UnityEditor;
 using UnityEditor.Compilation;
 using UnityEngine;
@@ -8,18 +10,35 @@ using UnityEngine;
 namespace UnityUse.Editor
 {
     /// <summary>
-    /// 程序集编译错误台账（D9 假绿防线，2026-10-30 评测）：Bee 编译的测试程序集挂掉时
-    /// TestRunner 根本看不见它——run_tests 跑出 total:0 的"全绿"、scan_test 静默缺失，
-    /// 三层信号集体指向"一切正常"（真实事故：AtomViz.Tests 编译失败被当测试全绿）。
-    /// 本台账订阅 assemblyCompilationFinished 把 error 级消息记入 SessionState
-    /// （跨域重载存活），成功编译清除；run_tests/scan_test 启动前查询，把
-    /// "没编出来"从假绿里捞出来大声报错。
+    /// 程序集编译错误台账（D9 假绿防线，2026-10-30 评测；D9-R1 同日热修为文件持久化）。
+    /// Bee 编译的测试程序集挂掉时 TestRunner 根本看不见它——run_tests 跑出 total:0 的
+    /// "全绿"、scan_test 静默缺失（真实事故：AtomViz.Tests 编译失败被当测试全绿）。
+    /// 更糟的复发形态：编辑器重启后 SessionState 清空、坏源码还在盘上、旧 dll 还在
+    /// ScriptAssemblies，runner 加载陈旧 dll 跑旧测试——带数字的绿。因此台账落
+    /// Library/UnityUse.compile-errors.json（跨域重载、跨编辑器重启，工程级缓存），
+    /// 成功编译即剪枝；run_tests/scan_test 启动前查询。
+    /// 陈旧条目防护：PruneStale() 剔除"既不在当前编译清单、又没有 dll"的程序集
+    /// （asmdef/目录被删除的场景），由 TestCommands 在查询前调用。
     /// </summary>
     [InitializeOnLoad]
     public static class CompileErrorLedger
     {
-        private const string ListKey = "UnityUse.CompileErrors.Assemblies";
-        private const string PerAsmPrefix = "UnityUse.CompileErrors.Asm.";
+        private static string DefaultStorePath =>
+            Path.Combine(Directory.GetParent(Application.dataPath)!.FullName,
+                "Library", "UnityUse.compile-errors.json");
+
+        /// <summary>测试注入用：覆盖存储路径。null 时用工程默认（Library/ 下）。</summary>
+        internal static string? StorePathOverride;
+
+        private static string StorePath => StorePathOverride ?? DefaultStorePath;
+
+        [Serializable]
+        private class Entry
+        {
+            public int count;
+            public string first = "";
+            public string at = "";
+        }
 
         static CompileErrorLedger()
         {
@@ -39,57 +58,92 @@ namespace UnityUse.Editor
             else Clear(name);
         }
 
+        internal static void Record(string assemblyName, int count, string firstMessage)
+        {
+            var store = Load();
+            // 存储层统一单行化（防注入路径绕过 Handle 的 Sanitize）
+            store[assemblyName] = new Entry { count = count, first = Sanitize(firstMessage), at = DateTime.Now.ToString("o") };
+            Save(store);
+        }
+
+        internal static void Clear(string assemblyName)
+        {
+            var store = Load();
+            if (!store.Remove(assemblyName)) return;
+            Save(store);
+        }
+
+        public static bool TryGet(string assemblyName, out int errorCount, out string firstMessage)
+        {
+            errorCount = 0;
+            firstMessage = "";
+            if (!Load().TryGetValue(assemblyName, out var e) || e == null) return false;
+            errorCount = e.count;
+            firstMessage = e.first;
+            return true;
+        }
+
+        public static List<string> AssembliesWithErrors() => Load().Keys.ToList();
+
+        /// <summary>
+        /// 惰性清扫：剔除"既不在当前编译清单、Library/ScriptAssemblies 又没有 dll"的条目
+        /// （程序集被删除的场景——不清扫则陈旧记录会让 scan_test 的 compile_errors 跨重启误报）。
+        /// </summary>
+        public static void PruneStale()
+        {
+            var store = Load();
+            if (store.Count == 0) return;
+            var known = new HashSet<string>(
+                CompilationPipeline.GetAssemblies().Select(a => a.name),
+                StringComparer.Ordinal);
+            var dllDir = Path.Combine(Directory.GetParent(Application.dataPath)!.FullName,
+                "Library", "ScriptAssemblies");
+            var changed = false;
+            foreach (var name in store.Keys.ToList())
+            {
+                if (known.Contains(name)) continue;
+                if (File.Exists(Path.Combine(dllDir, name + ".dll"))) continue;
+                store.Remove(name);
+                changed = true;
+            }
+            if (changed) Save(store);
+        }
+
+        private static Dictionary<string, Entry> Load()
+        {
+            try
+            {
+                if (!File.Exists(StorePath)) return new();
+                return JsonConvert.DeserializeObject<Dictionary<string, Entry>>(File.ReadAllText(StorePath))
+                       ?? new();
+            }
+            catch
+            {
+                // 存储损坏按空台账起步（fail-open：防线退回 total==0 警告层，绝不因台账自身故障阻塞测试）
+                return new();
+            }
+        }
+
+        private static void Save(Dictionary<string, Entry> store)
+        {
+            try
+            {
+                var dir = Path.GetDirectoryName(StorePath);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+                File.WriteAllText(StorePath, JsonConvert.SerializeObject(store, Formatting.Indented));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[CompileErrorLedger] store write failed (defenses degrade to total==0 warning): {ex.Message}");
+            }
+        }
+
         private static string NormalizeAssemblyName(string s)
         {
             var slash = s.LastIndexOf('/');
             var file = slash >= 0 ? s[(slash + 1)..] : s;
             return file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? file[..^4] : s;
         }
-
-        /// <summary>记录一个程序集的编译错误（测试可直调注入）。</summary>
-        internal static void Record(string assemblyName, int count, string firstMessage)
-        {
-            SessionState.SetString(PerAsmPrefix + assemblyName, count + "\n" + firstMessage);
-            var names = ReadList();
-            if (!names.Contains(assemblyName)) { names.Add(assemblyName); WriteList(names); }
-        }
-
-        /// <summary>清除一个程序集的记录（编译成功或测试注入清理）。</summary>
-        internal static void Clear(string assemblyName)
-        {
-            // SessionState 没有 ContainsKey——用 GetString 默认值探测存在性
-            if (SessionState.GetString(PerAsmPrefix + assemblyName, "").Length == 0 &&
-                !ReadList().Contains(assemblyName)) return;
-            SessionState.EraseString(PerAsmPrefix + assemblyName);
-            var names = ReadList();
-            names.Remove(assemblyName);
-            WriteList(names);
-        }
-
-        /// <summary>查询程序集是否有编译错误记录。</summary>
-        public static bool TryGet(string assemblyName, out int errorCount, out string firstMessage)
-        {
-            errorCount = 0;
-            firstMessage = "";
-            var raw = SessionState.GetString(PerAsmPrefix + assemblyName, "");
-            if (raw.Length == 0) return false;
-            var nl = raw.IndexOf('\n');
-            if (nl < 0) return false;
-            errorCount = int.TryParse(raw[..nl], out var n) ? n : 1;
-            firstMessage = raw[(nl + 1)..];
-            return true;
-        }
-
-        /// <summary>当前会话中有编译错误记录的全部程序集名。</summary>
-        public static List<string> AssembliesWithErrors() => ReadList();
-
-        private static List<string> ReadList()
-        {
-            var raw = SessionState.GetString(ListKey, "");
-            return string.IsNullOrEmpty(raw) ? new() : raw.Split('\n').Where(s => s.Length > 0).ToList();
-        }
-
-        private static void WriteList(List<string> names) => SessionState.SetString(ListKey, string.Join("\n", names));
 
         private static string Sanitize(string message) => message.Replace('\n', ' ').Replace('\r', ' ');
     }

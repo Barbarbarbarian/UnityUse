@@ -43,6 +43,7 @@ UnityUse help <command>          # detailed help
 | `execute_script <path> [--context <path>] [--args <json>\|--args-file <f>] [--delete-on-success]` | Execute UCMD script file |
 | `execute_code --code '...' \| --code-b64 <b64>` | Execute inline UCMD code (1-3 line probes; same semantics as execute_script) |
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer) |
+| `await_log --filter=REGEX [--since=TS] [--timeout=SEC]` | Block until a log line matches (stub+marker consumer; 0=hit, 5=timeout retryable; pass the stub's --since for async markers) |
 | `refresh_assets` | Force asset refresh + script recompile; returns a timestamp for `get_logs --since` scoping |
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
 | `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
@@ -335,7 +336,7 @@ UnityUse list_hierarchy "scene:DontDestroyOnLoad"
 
 ## Async Commands & Domain Reloads
 
-Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + timestamp + marker** contract: they return immediately with a timestamp; completion is a marker log line — poll with `get_logs --since "<timestamp>" --filter "<marker>"`.
+Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + timestamp + marker** contract: they return immediately with a timestamp; completion is a marker log line — wait for it with `await_log` (blocking, no sleep-guessing): `UnityUse await_log --since "<stub timestamp>" --filter "<marker>"` (exit 0 = matched with lines; 5 = timed out, retryable). Without `--since` it waits for the NEXT occurrence of the filter (floor = newest existing match — stale markers never false-hit); for async markers ALWAYS pass the stub timestamp: fast ops finish within one reasoning turn, so the marker may already be in the log before your await starts.
 
 **run_tests default scope**: a bare `run_tests` (no filters) runs YOUR project's tests only — the tool package's own test assemblies are excluded, and the completion marker carries `note: "tool package tests excluded (N assemblies) — pass --include-tool-tests to include"`. Pass `--include-tool-tests` to run everything. Explicit `--assembly`/`--fixture`/`--test`/`--category` is taken as informed choice and never filtered. Also: `run_tests` refuses to start while the active scene has unsaved changes (Unity's runner would pop a BLOCKING save dialog) — save or discard first, e.g. `execute_script` with `EditorSceneManager.SaveOpenScenes()`.
 

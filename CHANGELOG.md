@@ -273,6 +273,32 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **D9-R1 hotfix: fake-green defenses rebuilt on a dll-freshness invariant + persistent
+  ledger (review finding: the 45d5b7d defenses had two blind spots — editor restart
+  clears SessionState leaving a stale dll to run old tests as green-with-numbers, and
+  background editors defer compilation so broken sources never reach the ledger)**:
+  run_tests now refuses to start when any in-scope assembly's compiled dll is older
+  than its source files ("Test run NOT started: compiled dll is older than source
+  files for: X — the runner would load the STALE dll and report old tests as green"),
+  with `--force` as the informed escape (CLI + MCP `force` param); the compile-error
+  ledger moved from SessionState to `Library/UnityUse.compile-errors.json`
+  (survives editor restarts, pruned on successful compile, lazy-prunes assemblies
+  that no longer exist). Live-verified in all three states (refuse / --force runs /
+  restored runs); the refusal fired truthfully three times during acceptance.
+- **`await_log` — blocking marker wait (D13; the review-blessed freeze exception)**:
+  `await_log --filter REGEX [--since TS] [--level/--exclude] [--timeout=SEC 1-600]`.
+  A separate verb by design (it awaits EXTERNAL events, unlike play_mode --wait
+  which awaits its own effect; unconditional exit contract: 0=matched with lines,
+  5=timeout retryable). Two intents: pass the async stub's timestamp via --since
+  (race-free anchor — fast ops finish within one agent reasoning turn, so the marker
+  may predate the await call); without --since it waits for the NEXT occurrence
+  (floor = newest existing match; stale markers from earlier runs never false-hit).
+  Client-side polling of the existing get_logs wire command — zero Unity-side
+  changes. SKILL's async-contract section now leads with await_log.
+- **get_object --props: dotted-path misses are now annotated (D17b-minimal)**: an
+  unmatched `a.b`-style prop reports "dotted paths are not supported — request the
+  TOP-LEVEL field..." instead of a bare missing entry that read as "field doesn't
+  exist". (Full dotted-path support deferred to 0.3.0.)
 - **fake-green test runs are now impossible (D9, BioMed evaluation 2026-10-30)**:
   a compile-error ledger (`CompileErrorLedger`, fed by
   `assemblyCompilationFinished`, SessionState-backed across domain reloads)
