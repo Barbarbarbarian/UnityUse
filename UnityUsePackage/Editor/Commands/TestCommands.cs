@@ -205,6 +205,20 @@ namespace UnityUse.Editor.Commands
                 }
             }
 
+            // D9 假绿防线（2026-10-30 评测）：编译失败的测试程序集被 TestRunner 静默隐藏
+            // （真实事故：asmdef 首编失败，scan 列表不含它、无任何提示）。把台账里的
+            // 错误程序集附上，与 assemblies 列表互补——"存在但没编出来"从此可见。
+            var broken = CompileErrorLedger.AssembliesWithErrors();
+            if (broken.Count > 0)
+            {
+                merged.compile_errors = new List<ScanCompileErrorInfo>();
+                foreach (var asm in broken)
+                {
+                    if (CompileErrorLedger.TryGet(asm, out var count, out var first))
+                        merged.compile_errors.Add(new ScanCompileErrorInfo { assembly = asm, error_count = count, first_error = first });
+                }
+            }
+
             return merged;
         }
 
@@ -506,6 +520,27 @@ namespace UnityUse.Editor.Commands
             EditorCompileGate.RunWhenSettled(
                 () =>
                 {
+                    // D9 假绿防线（2026-10-30 评测）：编译沉降后先查错误台账——目标程序集
+                    // 挂了 TestRunner 根本看不见它，total:0 会被当成"全绿"。此处直接报错终态。
+                    if (assemblyName != null && CompileErrorLedger.TryGet(assemblyName, out var errCount, out var firstErr))
+                    {
+                        var compileFailResult = new TestRunResultData
+                        {
+                            passed = 0,
+                            failed = 1,
+                            skipped = 0,
+                            total = 0,
+                            duration_ms = 0,
+                            failures = new List<TestFailureData>
+                            {
+                                new() { name = "<internal>", message = $"Test run NOT started: target assembly '{assemblyName}' failed to compile ({errCount} error(s), first: {firstErr}). The runner cannot see it — total:0 would be FAKE GREEN. Fix the compile errors (refresh_assets + get_logs --level=error), then retry.", stack_trace = "" },
+                            },
+                        };
+                        Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {JsonConvert.SerializeObject(compileFailResult)} =====");
+                        PendingActionQueue.Complete(intentId);
+                        return;
+                    }
+
                     if (!ExecuteTestRun(filter, intentId, scopeNote))
                     {
                         PendingActionQueue.Complete(intentId);
@@ -607,6 +642,14 @@ namespace UnityUse.Editor.Commands
             {
                 resultData.duration_ms = sw.Elapsed.TotalMilliseconds;
                 resultData.note = scopeNote;
+                // D9 假绿防线（兜底层）：0 匹配不等于全绿——编译失败会把整个程序集从
+                // runner 视野里藏掉。显式 test_name 过滤落空是正常用法，措辞区分两者。
+                if (resultData.total == 0)
+                {
+                    resultData.warning = "0 tests matched — NOT a green run. A failed compile hides whole "
+                        + "assemblies from the runner (check scan_test compile_errors / get_logs --level=error), "
+                        + "or your --test_name/--fixture_name filter simply matched nothing.";
+                }
                 var resultJson = JsonConvert.SerializeObject(resultData,
                     new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
                 Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
@@ -819,6 +862,16 @@ namespace UnityUse.Editor.Commands
         public string? error = null;
         public List<ScanTestsAssemblyInfo> assemblies = new();
         public int total_test_count = 0;
+        /// <summary>编译失败被 runner 静默隐藏的程序集（D9，2026-10-30）。null 时序列化省略。</summary>
+        public List<ScanCompileErrorInfo>? compile_errors = null;
+    }
+
+    [Serializable]
+    public class ScanCompileErrorInfo
+    {
+        public string assembly = "";
+        public int error_count = 0;
+        public string first_error = "";
     }
 
     [Serializable]
@@ -877,6 +930,8 @@ namespace UnityUse.Editor.Commands
         public List<TestFailureData>? failures;
         /// <summary>作用域说明行（默认作用域排除工具包测试时的提示；全量运行为 null，序列化时省略）。</summary>
         public string? note;
+        /// <summary>total==0 时的假绿警告（D9，2026-10-30）：0 匹配 ≠ 全绿。null 时序列化省略。</summary>
+        public string? warning;
     }
 
     [Serializable]

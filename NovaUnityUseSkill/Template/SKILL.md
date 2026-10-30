@@ -176,12 +176,13 @@ After acting, verify the effect actually landed — each row is the check; linke
 
 | Verify | How |
 |---|---|
-| Console logs | `UnityUse get_logs` (recent 50, **newest-first**; every entry carries a timestamp, `--json` consumers can restore ascending order with `jq '.result.logs \|= reverse'`); `--level=error` errors only; `--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings) that floods the 4000-entry ring buffer and pushes real errors out — read diagnostic logs IMMEDIATELY with a precise `--filter`, don't come back later |
+| Console logs | `UnityUse get_logs` (recent 50, **newest-first**; every entry carries a timestamp, `--json` consumers can restore ascending order with `jq '.result.logs \|= reverse'`); `--level=error` errors only — level is a **single value** (no `error,warning` OR-combination); `--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings) that floods the 4000-entry ring buffer and pushes real errors out — read diagnostic logs IMMEDIATELY with a precise `--filter`, don't come back later |
 | Play mode transition | `UnityUse play_mode --action=enter --wait` — `--wait` polls until the switch is confirmed |
 | Script compilation after editing .cs | `UnityUse refresh_assets` → `get_logs --since="<ts>" --level=error` — loop details: [After Editing .cs Files](#after-editing-cs-files-compilation-loop) |
 | Async command results (refresh / tests) | poll `get_logs --since "<ts>" --filter "<marker>"` — stub+marker contract and run_tests scope: [Async Commands & Domain Reloads](#async-commands--domain-reloads) |
 | Visual state | `UnityUse capture_screenshot --view=game` — background editors use a slow off-screen fallback (Top Gotcha #5); for facts prefer `get_object` readback |
 | Input actually landed | `click_ui` (single action) or `usl` (sequence); "completed" ≠ landed — confirm via `get_object` state readback, not just `success:true` |
+| UI interaction changes | at least ONE verification through the real event path — `click_ui` on the actual button/toggle. Calling the handler method directly via `execute_code` verifies the handler, NOT the UI wiring: button-only bugs (onClick not hooked, raycast-blocking overlay) pass direct calls and only fail on real clicks (missed in production 2026-10-30; caught only by code audit) |
 
 ## Script Language Essentials
 
@@ -356,6 +357,8 @@ UnityUse get_logs --since="<timestamp>" --level=error
 
 > Do **not** rely on `AssetDatabase.Refresh()` inside UCMD scripts — folder-level imports may skip new files, and editor focus states can defer processing. `refresh_assets` is dispatched through the editor main-loop update, works in background, and forces script compilation explicitly. If compile errors persist across refreshes for types that visibly exist, suspect the asmdef pitfall: an .asmdef cannot reference Assembly-CSharp (Unity silently drops it → CS0246; give that code its own asmdef).
 
+**New/changed asmdef ritual (measured agent friction, 2026-10-30)**: the FIRST refresh after creating or editing an .asmdef often only parses it without compiling — `Library/ScriptAssemblies/<Name>.dll` won't exist yet and types stay unresolved. Run `refresh_assets` a **second** time, then verify the dll actually appeared (host-side `ls Library/ScriptAssemblies/<Name>*` or a `canResolveType` probe AFTER ping is stable — canResolveType returns False mid-domain-reload). A compile error in a TEST assembly additionally hides it from `scan_test`/`run_tests` — run_tests now fails loudly on that (compile-error ledger) instead of fake-green `total:0`.
+
 ## Security Restrictions (summary)
 
 Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `Invoke`, or blacklisted members (`OpenURL`, `EditorApplication.Exit`, dialogs); `System.IO` is a read-only whitelist inside the project. Reflection **reads** are allowed. Deny-list = defense-in-depth, **not an isolation boundary — never run untrusted scripts**. Full boundary and category lists: [references/script_ref/safety.md](references/script_ref/safety.md).
@@ -364,7 +367,7 @@ Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `I
 
 NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer` component, build, `scan`/`pair` (TCP via UDP beacon on LAN; beacon name is the readable `unity_use_runtime_<product>`). Command set differs from Editor (no refresh/play/tests; game-view screenshots only; ring-buffer logs) — full table and the Player.log path: [references/RuntimePlayer.md](references/RuntimePlayer.md).
 
-## Top Gotchas (the 9 that cost real agent time)
+## Top Gotchas (the 10 that cost real agent time)
 
 1. **`GameObject.Find` misses inactive objects** → `find_objects` (includes inactive) or `Transform.Find` on a known-active parent
 2. **Missing `;` reports cleanly** — every simple statement ends with `;` (`using`/`break`/`continue`/`return`/`throw` included; blocks exempt); the error is `Expected ';'` pointing at the next token, no cascades. Expressions continue across lines only after an operator or `.`. Plain dotted declarations (`TMPro.TMP_Text t;`) parse fine now — a dotted statement without a dangling declarator (`go.transform.position = v;`) is an expression, and a misspelled dotted type in a declaration surfaces as a type-resolution error with candidates
@@ -375,6 +378,7 @@ NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer`
 7. **`--delete-on-success` removes the script** — rerunning the path fails file-not-found; use `=false` or `execute_code`
 8. **Chained pwsh commands mix output** — split steps or add `echo "=== step ==="` separators; check `$LASTEXITCODE`
 9. **`IsValidFolder=True` but the disk folder is missing / `CreateAsset` says "Parent directory must exist"** — an external process (git baseline restore) deleted the folder behind Unity's back; the AssetDatabase cache is now desynced from disk. `refresh_assets` does NOT delete folders. Fix: recreate the folder with file-system tools (or do `CreateFolder` + `CreateAsset` in the SAME script so no window opens between them) — retrying `CreateFolder` alone keeps returning the stale guid
+10. **Inline `--code` gets shredded by the shell before Unity sees it** — quotes/generics/multi-line code through Git Bash or pwsh arrive mangled and fail to parse (orphan quote fragments, vanished backslashes). For anything beyond a trivial one-liner, reach FIRST for `execute_code --code-b64` (zero escaping) or pipe a file via `execute_stdin`; on failure the code is dumped to `Temp/last_error_code.ucmd` so you can fix that file and re-run it with `execute_script`
 
 ## Unattended / Long-Running Work
 

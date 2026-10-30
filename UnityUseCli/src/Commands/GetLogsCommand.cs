@@ -17,11 +17,13 @@ public class GetLogsCommand : UnityCommandBase
 
 Parameters:
 - count: Maximum number of logs to return (optional, default 50)
-- level: Log level filter (optional, default all)
+- level: Log level filter (optional, default all). SINGLE value only — exactly one of:
   - all: Return all logs
   - error: Return only errors
   - warning: Return only warnings
   - log: Return info and debug logs
+  (no OR-combination like "error,warning"; for warnings+errors use --level=warning
+  plus a second error pass, or --exclude to carve out noise)
 - filter: Regex pattern to filter log messages (optional, inclusive)
 - exclude: Regex pattern to exclude log messages (optional, suppresses matches —
   use to silence per-frame noise like ""There are 2 audio listeners"" so real

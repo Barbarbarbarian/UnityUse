@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UnityUse.Cli.CliFramework;
 using UnityUse.Core.Models;
 using UnityUse.Core.Services;
 
@@ -13,7 +14,7 @@ public class CaptureScreenshotCommand : UnityCommandBase
         name: "capture_screenshot",
         alias: "ss",
         description: "Capture Scene or Game view screenshot",
-        usage: "capture_screenshot [target] [--output=PATH] [--id=N] [--view=scene|game]",
+        usage: "capture_screenshot [target] [--output=PATH] [--id=N] [--view=scene|game] [--timeout=SEC]",
         detailDescription: @"Capture a screenshot of the Unity Scene or Game view.
 
 Parameters:
@@ -21,6 +22,8 @@ Parameters:
 - --output: Output file path (optional, defaults to project Temp directory)
 - --id: Target object InstanceId (optional, Scene view only)
 - --view: View type - 'scene' or 'game' (default: scene)
+- --timeout: Client-side wait in seconds, integer 1-3600 (default 15). Background editors'
+  off-screen fallback can exceed the default — extend per call like execute_* --timeout
 
 The screenshot is saved as PNG format at the view's current resolution.
 Game view capture is asynchronous (written at end of frame) and includes UI.
@@ -45,7 +48,8 @@ Examples:
             "--output", "--output_path",
             "--id", "--instance_id",
             "--view",
-            "--grid", "--at"
+            "--grid", "--at",
+            "--timeout"
         };
         var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "--grid" };
 
@@ -60,6 +64,11 @@ Examples:
 
         var idStr = GetFlag(flags, "--id", "--instance_id");
         if (!ParseIntFlag(idStr, "--id", ref instanceId)) return;
+
+        // D17a（2026-10-30 评测）：与 execute_* 系参数面对齐——后台编辑器的离屏回退
+        // 路径可能超过默认 15s，允许按次延长客户端等待
+        var timeoutMs = ParseTimeoutFlagMs(GetFlag(flags, "--timeout"));
+        if (timeoutMs < 0) return;
 
         var outputPath = GetFlag(flags, "--output", "--output_path");
 
@@ -104,11 +113,11 @@ Examples:
             atY = ay;
         }
 
-        ExecuteAsync(targetPath, instanceId, outputPath, view, grid, atX, atY).Wait();
+        ExecuteAsync(targetPath, instanceId, outputPath, view, grid, atX, atY, timeoutMs).Wait();
     }
 
     private static async Task ExecuteAsync(string? targetPath, int? instanceId, string? outputPath, string view,
-        int? grid, float? atX, float? atY)
+        int? grid, float? atX, float? atY, int timeoutMs)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -123,7 +132,7 @@ Examples:
                 AtY = atY
             };
 
-            var response = await connection.SendCommandAsync("capture_screenshot", parameters, ConnectionManager.ScreenshotTimeoutMs);
+            var response = await connection.SendCommandAsync("capture_screenshot", parameters, timeoutMs);
             if (response == null)
             {
                 WriteError("No response from Unity", "connection");

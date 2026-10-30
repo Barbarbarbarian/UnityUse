@@ -273,6 +273,25 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **fake-green test runs are now impossible (D9, BioMed evaluation 2026-10-30)**:
+  a compile-error ledger (`CompileErrorLedger`, fed by
+  `assemblyCompilationFinished`, SessionState-backed across domain reloads)
+  records failing assemblies; run_tests with a targeted --assembly that failed
+  to compile now fails loudly ("Test run NOT started: target assembly failed
+  to compile (N errors, first: ...)") instead of returning a `total:0` fake
+  green; every `total:0` result additionally carries a `warning` ("0 tests
+  matched — NOT a green run..."); scan_test results gain a `compile_errors[]`
+  section listing assemblies the runner silently hides. Verified live against
+  an intentionally broken test asmdef — the reporter's exact scenario (note:
+  the console-silence half of D9 was already fixed by the 1000→4000 ring
+  buffer; compile errors DO reach the console now).
+- **capture_screenshot gains --timeout=SEC** (D17a; parity with execute_*
+  --timeout — background editors' off-screen fallback can exceed the default
+  15s) and the get_logs help states --level is a single value with no
+  OR-combination (D17c). SKILL guidance: the new/changed-asmdef double-refresh
+  ritual + dll-presence check, "UI interaction changes need at least one REAL
+  click path" as a verification row, and Top Gotcha #10 (shell-shredded
+  --code — reach for --code-b64 / execute_stdin first).
 - **release artifacts now ship companion .pdb symbols + SHA256SUMS** (auditability):
   the publish pipeline stops stripping symbols (`DebugType=portable` +
   `ContinuousIntegrationBuild=true`, so embedded source paths are normalized —
