@@ -38,6 +38,11 @@ namespace UnityUse.Editor
             public int count;
             public string first = "";
             public string at = "";
+            /// <summary>首错引用的源文件（工程相对路径，如 "Assets/Foo.cs"）。R1b 死锁边的剪枝依据：
+            /// 删除坏文件且无其他内容变更时 Bee 空转（内容哈希驱动，mtime 骗不过）→ 永无成功编译
+            /// 事件 → 台账永不剪枝 → run_tests 永久拒绝。查询时校验该文件是否还在盘上，不在即剪。
+            /// 旧记录（无此字段）为 null，跳过该校验。</summary>
+            public string? file;
         }
 
         static CompileErrorLedger()
@@ -54,15 +59,17 @@ namespace UnityUse.Editor
             var errors = messages?.Where(m => m.type == CompilerMessageType.Error).ToList() ?? new();
             // 事件实参是 dll 路径形态（"Library/ScriptAssemblies/Foo.dll"），台账统一存裸程序集名
             var name = NormalizeAssemblyName(assemblyName);
-            if (errors.Count > 0) Record(name, errors.Count, Sanitize(errors[0].message));
-            else Clear(name);
+            if (errors.Count > 0)
+                Record(name, errors.Count, Sanitize(errors[0].message), errors[0].file);
+            else
+                Clear(name);
         }
 
-        internal static void Record(string assemblyName, int count, string firstMessage)
+        internal static void Record(string assemblyName, int count, string firstMessage, string? file = null)
         {
             var store = Load();
             // 存储层统一单行化（防注入路径绕过 Handle 的 Sanitize）
-            store[assemblyName] = new Entry { count = count, first = Sanitize(firstMessage), at = DateTime.Now.ToString("o") };
+            store[assemblyName] = new Entry { count = count, first = Sanitize(firstMessage), at = DateTime.Now.ToString("o"), file = file };
             Save(store);
         }
 
@@ -86,8 +93,13 @@ namespace UnityUse.Editor
         public static List<string> AssembliesWithErrors() => Load().Keys.ToList();
 
         /// <summary>
-        /// 惰性清扫：剔除"既不在当前编译清单、Library/ScriptAssemblies 又没有 dll"的条目
-        /// （程序集被删除的场景——不清扫则陈旧记录会让 scan_test 的 compile_errors 跨重启误报）。
+        /// 惰性清扫，两条规则（run_tests/scan_test 查询前调用）：
+        /// ① 程序集被删除：既不在当前编译清单、Library/ScriptAssemblies 又没有 dll 的条目剔除
+        ///   （不清扫则陈旧记录会让 scan_test 的 compile_errors 跨重启误报）；
+        /// ② R1b 死锁边（2026-10-30 消费侧验收）：错误引用的源文件已从盘上删除——此时 Bee 空转
+        ///   （内容哈希驱动，删文件后源集与上次成功编译一致 → 无重编译 → 无成功事件 → 永不剪枝），
+        ///   台账残留导致 run_tests 永久拒绝。文件不在即剪，"删除即修复"当场生效。
+        ///   旧记录（file 为 null）跳过规则②。
         /// </summary>
         public static void PruneStale()
         {
@@ -96,11 +108,20 @@ namespace UnityUse.Editor
             var known = new HashSet<string>(
                 CompilationPipeline.GetAssemblies().Select(a => a.name),
                 StringComparer.Ordinal);
-            var dllDir = Path.Combine(Directory.GetParent(Application.dataPath)!.FullName,
-                "Library", "ScriptAssemblies");
+            var projectRoot = Directory.GetParent(Application.dataPath)!.FullName;
+            var dllDir = Path.Combine(projectRoot, "Library", "ScriptAssemblies");
             var changed = false;
             foreach (var name in store.Keys.ToList())
             {
+                var entry = store[name];
+                // 规则②：引用文件已删除 → 剪枝（比规则①先判——文件删除是更明确的"已处理"信号）
+                if (!string.IsNullOrEmpty(entry?.file) &&
+                    !File.Exists(Path.Combine(projectRoot, entry.file)))
+                {
+                    store.Remove(name);
+                    changed = true;
+                    continue;
+                }
                 if (known.Contains(name)) continue;
                 if (File.Exists(Path.Combine(dllDir, name + ".dll"))) continue;
                 store.Remove(name);

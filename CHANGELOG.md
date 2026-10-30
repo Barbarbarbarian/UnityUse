@@ -273,6 +273,17 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **D9-R1 follow-up (consumer-acceptance findings R1a/R1b, same day)**: `--force` now
+  bypasses BOTH fake-green guards (it previously only reached the dll-freshness check,
+  leaving the compile-error-ledger refusal force-proof — an inconsistent escape hatch),
+  the ledger refusal message offers --force, and the CLI help documents the flag.
+  The ledger deadlock edge is closed: entries now record the first error's source
+  file (CompilerMessage.file) and PruneStale drops entries whose referenced file no
+  longer exists on disk — previously, deleting the broken file without any other
+  content change left Bee with nothing to recompile (content-hash driven: no
+  recompile → no success event → the entry never pruned → run_tests refused
+  FOREVER, and with R1a the agent had no escape). Live-verified: --force runs;
+  delete-file-without-recompile auto-unlocks at the next query.
 - **D9-R1 hotfix: fake-green defenses rebuilt on a dll-freshness invariant + persistent
   ledger (review finding: the 45d5b7d defenses had two blind spots — editor restart
   clears SessionState leaving a stale dll to run old tests as green-with-numbers, and

@@ -139,6 +139,10 @@ Parameters (all optional — omitting runs project-side EditMode tests):
 - test:     Filter by exact test full qualified name
 - category: Filter by NUnit [Category] attribute
 - include-tool-tests: also run the tool package's own tests (boolean, =true/=false/=1/=0)
+- force:    Skip BOTH fake-green guards (boolean). By default the run refuses when the
+  target assembly failed to compile, or when its compiled dll is older than its source
+  files — in both cases the runner would silently run stale/missing tests and report
+  them green. Pass --force only when you knowingly want that.
 
 Note: run_tests refuses to start while the active scene has unsaved changes (Unity's
 test runner would pop a BLOCKING save dialog) — save or discard the scene first.

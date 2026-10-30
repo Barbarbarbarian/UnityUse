@@ -86,6 +86,17 @@ namespace UnityUse.Test
         }
 
         [Test]
+        public void PruneStale_Removes_Entry_WhoseReferencedFileWasDeleted()
+        {
+            // R1b 死锁边（2026-10-30 消费侧验收）：删坏文件且无内容变更 → Bee 空转 →
+            // 永无成功编译事件 → 台账永驻 → run_tests 永久拒绝。引用文件已删 → 查询时剪枝
+            CompileErrorLedger.Record(ProbeAsm, 1, "error CS0246: boom", "Assets/ZLedgerProbe.cs");
+            CompileErrorLedger.PruneStale();
+            Assert.IsFalse(CompileErrorLedger.AssembliesWithErrors().Contains(ProbeAsm),
+                "entry whose referenced file no longer exists on disk must be pruned");
+        }
+
+        [Test]
         public void Record_Message_IsSingleLine()
         {
             CompileErrorLedger.Record(ProbeAsm, 1, "line1\nline2\r\nline3");

@@ -524,12 +524,13 @@ namespace UnityUse.Editor.Commands
             EditorCompileGate.RunWhenSettled(
                 () =>
                 {
-                    // 台账惰性清扫（程序集被删除的场景）——查询前执行，防跨重启陈旧误报
+                    // 台账惰性清扫（程序集被删除 + R1b 引用文件被删除的死锁边）——查询前执行
                     CompileErrorLedger.PruneStale();
 
                     // D9 假绿防线（2026-10-30 评测）：编译沉降后先查错误台账——目标程序集
                     // 挂了 TestRunner 根本看不见它，total:0 会被当成"全绿"。此处直接报错终态。
-                    if (assemblyName != null && CompileErrorLedger.TryGet(assemblyName, out var errCount, out var firstErr))
+                    // --force 为知情逃生口（R1a，2026-10-30 消费侧验收：与 dll 时效守卫同语义）
+                    if (!force && assemblyName != null && CompileErrorLedger.TryGet(assemblyName, out var errCount, out var firstErr))
                     {
                         var compileFailResult = new TestRunResultData
                         {
@@ -540,7 +541,7 @@ namespace UnityUse.Editor.Commands
                             duration_ms = 0,
                             failures = new List<TestFailureData>
                             {
-                                new() { name = "<internal>", message = $"Test run NOT started: target assembly '{assemblyName}' failed to compile ({errCount} error(s), first: {firstErr}). The runner cannot see it — total:0 would be FAKE GREEN. Fix the compile errors (refresh_assets + get_logs --level=error), then retry.", stack_trace = "" },
+                                new() { name = "<internal>", message = $"Test run NOT started: target assembly '{assemblyName}' failed to compile ({errCount} error(s), first: {firstErr}). The runner cannot see it — total:0 would be FAKE GREEN. Fix the compile errors (refresh_assets + get_logs --level=error), then retry — or pass --force to run whatever the runner can still see.", stack_trace = "" },
                             },
                         };
                         Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {JsonConvert.SerializeObject(compileFailResult)} =====");
