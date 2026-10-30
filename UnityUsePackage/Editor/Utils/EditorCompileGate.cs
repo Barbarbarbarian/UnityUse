@@ -45,6 +45,22 @@ namespace UnityUse.Editor.Utils
             RequestAge.Restart();
         }
 
+        /// <summary>编译请求标记当前是否仍挂起（未被 compilationFinished 清除）。</summary>
+        public static bool RequestPending => _requested;
+
+        /// <summary>
+        /// D18 停滞警报判据（2026-10-30 管线停摆事故）：编译请求已发出但管线至今未接手
+        /// （未在编译/导入），且已持续至少 after。与 IsSettling 的分工：老化后的未响应请求
+        /// 在 IsSettling 里已放行（防无限阻塞），这里把它作为"从未被调度"的信号暴露给
+        /// RefreshStallWatchdog——注意单用此信号不构成警报（无变更的空转 refresh 同样
+        /// 无人接手），看门狗会再与"源新于 dll"求合取。
+        /// </summary>
+        public static bool RequestUnansweredForAtLeast(TimeSpan after) =>
+            _requested &&
+            !EditorApplication.isCompiling &&
+            !EditorApplication.isUpdating &&
+            RequestAge.Elapsed >= after;
+
         /// <summary>编译/导入/待生效的编译请求任一存在时为 true。</summary>
         public static bool IsSettling =>
             EditorApplication.isCompiling ||

@@ -273,6 +273,20 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **refresh_assets stall watchdog (D18 minimal cut, review-approved freeze
+  exception)**: when a refresh-requested compilation goes ≥120s without being
+  picked up by the pipeline AND any assembly's sources are newer than its
+  compiled dll, an error-level `refresh_assets DEGRADED` marker now fires
+  (repeating every 60s while it persists): "'no compile errors' is EMPTY, not
+  clean — the editor may be stalled (heavy import / focus throttling)". The
+  conjunctive predicate is the exact signature of the 2026-10-30 production
+  incident (30-min blind loop where refresh kept succeeding vacuously); each
+  branch excludes a benign case on its own (no-op refresh = unanswered request
+  but fresh dlls; slow legit import = isUpdating marks the request as picked
+  up). Additive failure-path logging only — the happy path's domain reload
+  wipes the update tick, so the watchdog only lives on the stall path it
+  guards. The full truth surface (refresh finished marker with compiled=[...])
+  remains the 0.3.0 compile-truth project's opening item.
 - **D9-R1 follow-up (consumer-acceptance findings R1a/R1b, same day)**: `--force` now
   bypasses BOTH fake-green guards (it previously only reached the dll-freshness check,
   leaving the compile-error-ledger refusal force-proof — an inconsistent escape hatch),

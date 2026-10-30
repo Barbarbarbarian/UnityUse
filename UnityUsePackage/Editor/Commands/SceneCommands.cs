@@ -44,6 +44,10 @@ namespace UnityUse.Editor.Commands
             // "编译已请求但 isCompiling 尚未置位"的同帧窗口（见 EditorCompileGate）
             EditorCompileGate.MarkRequested();
             CompilationPipeline.RequestScriptCompilation();
+            // D18 停滞看门狗（2026-10-30 管线停摆事故）：请求 ≥120s 无人接手且存在
+            // 源新于 dll 的程序集 → error 级 DEGRADED 警报（"0 errors 是空洞不是干净"）。
+            // 正常路径的域重载随域销毁 tick，自然解除——只在停滞路径存活。
+            RefreshStallWatchdog.Arm();
             return false;
         }
 
