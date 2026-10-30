@@ -22,7 +22,7 @@ Parameters:
   - error: Return only errors
   - warning: Return only warnings
   - log: Return info and debug logs
-  (no OR-combination like "error,warning"; for warnings+errors use --level=warning
+  (no OR-combination like ""error,warning""; for warnings+errors use --level=warning
   plus a second error pass, or --exclude to carve out noise)
 - filter: Regex pattern to filter log messages (optional, inclusive)
 - exclude: Regex pattern to exclude log messages (optional, suppresses matches —
