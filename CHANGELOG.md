@@ -273,6 +273,20 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **failure-dump hints now fork on shell-shred signature (D14 minimal cut, consumer
+  postmortem 2026-10-30)**: when a failed --code dump has an odd double-quote count
+  (the clearest transport-shredding signature), the CODE_DUMPED_TO_FILE hint stops
+  advising "edit the dump and re-run" — that path is a dead end for shredded input
+  (the dump holds wreckage; resending via --code shreds again) — and instead ranks
+  transport switches (--code-b64 / execute_stdin / script file). The advice is a
+  recommendation, not an enforcement; known false positives (a legal '\"' char
+  literal, a quote inside a comment) carry a built-in escape clause ("READ the
+  dump — if your code arrived intact, edit it as usual"). Both dump paths now
+  state their retention semantics explicitly (inline: fixed name, each failure
+  overwrites; execute_script failure copy ERROR_<name>.ucmd: per-script name,
+  same-script overwrites), and the execute_script copy — previously only a
+  Debug.Log — now carries an llm_hint (SCRIPT_COPIED_TO_TEMP) pointing at the
+  untouched original as the primary edit target.
 - **refresh_assets stall watchdog (D18 minimal cut, review-approved freeze
   exception)**: when a refresh-requested compilation goes ≥120s without being
   picked up by the pipeline AND any assembly's sources are newer than its

@@ -144,12 +144,24 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
-            // 脚本执行失败时，将脚本复制到 Temp 目录
+            // 脚本执行失败时，将脚本复制到 Temp 目录。
+            // 2026-10-30 消费侧复盘：此前只有 Debug.Log（agent 常漏看），且命名/覆盖语义与
+            // 内联失败的 last_error_code.ucmd 不一致（那边固定名恒在、这边按名覆盖）——
+            // 补 llm_hint 显式说明语义，"这次还在不在"不再靠猜
             if (!result.success && !string.IsNullOrEmpty(resolvedScriptPath) && File.Exists(resolvedScriptPath))
             {
                 try
                 {
                     CopyFailedScriptToTemp(resolvedScriptPath);
+                    result.llm_hints.Add(new LlmHint
+                    {
+                        code = "SCRIPT_COPIED_TO_TEMP",
+                        message = $"The failing script was copied to 'Temp/ERROR_{Path.GetFileNameWithoutExtension(resolvedScriptPath)}.ucmd' " +
+                                  "(per-script name, each failure of the SAME script overwrites it).",
+                        suggestion = "The ORIGINAL script file is untouched — edit the original directly and re-run; " +
+                                     "the Temp copy is only a snapshot of the failing version (useful if you already " +
+                                     "rewrote the original and want to diff what failed)."
+                    });
                 }
                 catch (Exception copyEx)
                 {
@@ -219,24 +231,18 @@ namespace UnityUse.ScriptExecutor
             result = ExecuteScriptCore(code, contextObjectPath, args);
 
             // 失败转储（2026-10）：把出错的代码原样落到 Temp/last_error_code.ucmd（每次失败覆盖），
-            // 并以 llm_hint 告知路径——agent 只改出错部分即可经 execute_script 重跑，无需整段重传
+            // 并以 llm_hint 告知路径。提示语按撕裂特征分岔（2026-10-30 消费侧复盘）：
+            // --code 失败的主因是 shell 转义撕裂（转储里是残骸，改了也没用、重发再碎一次），
+            // 此时的正确指引是换传输方式而非"编辑转储再跑"；真代码错误才走编辑重跑路径
             if (!result.success)
             {
                 try
                 {
                     DumpFailedCodeToTemp(code);
                     Debug.Log("[ScriptExecutor] Dumped failed inline code to: Temp/last_error_code.ucmd");
-                    result.llm_hints.Add(new LlmHint
-                    {
-                        code = "CODE_DUMPED_TO_FILE",
-                        message = "The failing inline code was dumped to 'Temp/last_error_code.ucmd' " +
-                                  "(relative to the connected project root).",
-                        suggestion = "Edit just the failing part in that file, then re-run it with " +
-                                     "execute_script Temp/last_error_code.ucmd (re-pass --args if the code " +
-                                     "declares @param parameters) — no need to resend the whole code. If you keep " +
-                                     "hitting shell-escaping errors with --code, prefer writing the script to a " +
-                                     "file and passing its path, or use --code-b64 / execute_stdin."
-                    });
+                    result.llm_hints.Add(LooksShellShredded(code)
+                        ? ShreddedDumpHint()
+                        : EditableDumpHint());
                 }
                 catch (Exception dumpEx)
                 {
@@ -246,6 +252,45 @@ namespace UnityUse.ScriptExecutor
 
             return result;
         }
+
+        /// <summary>
+        /// 高置信 shell 撕裂特征（2026-10-30 消费侧复盘）：双引号数量为奇——合法 UCMD 的
+        /// 引号（含插值字符串内嵌）几乎必然成对，奇数意味着有引号被传输层吃掉。
+        /// 只用于切换提示语措辞，不改任何行为：误报的代价只是给了一条仍属合理的建议。
+        /// </summary>
+        internal static bool LooksShellShredded(string code)
+        {
+            var quotes = 0;
+            foreach (var ch in code)
+                if (ch == '"') quotes++;
+            return quotes % 2 != 0;
+        }
+
+        private static LlmHint EditableDumpHint() => new()
+        {
+            code = "CODE_DUMPED_TO_FILE",
+            message = "The failing inline code was dumped to 'Temp/last_error_code.ucmd' " +
+                      "(relative to the connected project root; fixed name, each failure OVERWRITES it).",
+            suggestion = "Edit just the failing part in that file, then re-run it with " +
+                         "execute_script Temp/last_error_code.ucmd (re-pass --args if the code " +
+                         "declares @param parameters) — no need to resend the whole code. If you keep " +
+                         "hitting shell-escaping errors with --code, prefer writing the script to a " +
+                         "file and passing its path, or use --code-b64 / execute_stdin."
+        };
+
+        private static LlmHint ShreddedDumpHint() => new()
+        {
+            code = "CODE_DUMPED_TO_FILE",
+            message = "The code AS RECEIVED was dumped to 'Temp/last_error_code.ucmd' — it looks " +
+                      "SHELL-SHREDDED (unbalanced quotes), so the dump probably holds transport " +
+                      "wreckage, not your intended code.",
+            suggestion = "Most likely the error is in TRANSPORT, not the code — editing the dump won't help " +
+                         "and resending via --code will shred it again. Switch transport: --code-b64 (base64 " +
+                         "of the exact source), pipe via execute_stdin, or write a file and execute_script it. " +
+                         "Before deciding: READ the dump — a legal '\"' char literal or a quote inside a comment " +
+                         "also trips this check; if your code arrived intact, treat it as a normal failure dump " +
+                         "and edit it as usual."
+        };
 
         /// <summary>
         /// 把失败的内联代码写到工程 Temp/last_error_code.ucmd（固定名，每次失败覆盖——

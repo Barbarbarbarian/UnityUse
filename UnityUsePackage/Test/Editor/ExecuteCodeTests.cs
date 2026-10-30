@@ -345,12 +345,45 @@ namespace UnityUse.Test.Editor
 			StringAssert.Contains("Temp/last_error_code.ucmd", hint!.message);
 			StringAssert.Contains("execute_script", hint.suggestion ?? "", "指引 agent 经 execute_script 重跑");
 			StringAssert.Contains("escaping", hint.suggestion ?? "", "含转义错误的选型建议（改走文件/b64/stdin）");
+			StringAssert.Contains("OVERWRITES", hint.message, "覆盖语义显式说明（2026-10-30 消费侧：'还在不在'不再靠猜）");
 
 			// 转储内容 = 原样传入代码（未含参数注入——agent 拿到的就是它发来的）
 			var root = System.IO.Directory.GetParent(Application.dataPath)!.FullName;
 			var dumped = System.IO.Path.Combine(root, "Temp", "last_error_code.ucmd");
 			Assert.IsTrue(System.IO.File.Exists(dumped), "转储文件应存在");
 			Assert.AreEqual(code, System.IO.File.ReadAllText(dumped), "转储内容=原样代码");
+		}
+
+		[Test]
+		public void ExecuteCode_ShreddedTransport_ForkHint_AdvisesTransportSwitch()
+		{
+			// 2026-10-30 消费侧复盘：--code 失败主因是 shell 转义撕裂（奇数引号 = 高置信特征），
+			// 此时"编辑转储再跑"是死路（改残骸没用、重发再碎）——提示语应分岔为换传输方式。
+			// 措辞是排序建议不是禁令，并保留假阳性逃生口（读转储、完整则照常编辑）
+			ExpectLog(LogType.Log, AuditLinePattern);
+			ExpectLog(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
+			ExpectLog(LogType.Log, new Regex(@"Dumped failed inline code"));
+
+			// 奇数个双引号：模拟 shell 吃掉了一个引号的残骸（必然 parse 失败）
+			var result = ScriptCommands.ExecuteCode(ParamsJson("var s = \"unterminated;"));
+
+			Assert.IsFalse(result.success);
+			var hint = result.llm_hints.FirstOrDefault(h => h.code == "CODE_DUMPED_TO_FILE");
+			Assert.IsNotNull(hint, "撕裂路径同样要有转储提示");
+			StringAssert.Contains("TRANSPORT", hint!.suggestion ?? "", "撕裂路径主建议=换传输方式");
+			StringAssert.Contains("--code-b64", hint.suggestion ?? "");
+			StringAssert.Contains("READ the dump", hint.suggestion ?? "", "假阳性逃生口：先读转储再决定");
+		}
+
+		[Test]
+		public void ShreddedHeuristic_KnownFalsePositive_CharLiteralAndComment()
+		{
+			// 假阳性清单（措辞已内置逃生口）：char 字面量 '"'、注释内引号——代码其实完整到达；
+			// 判据只切换措辞不拦截任何路径，假阳性的代价仅是建议多绕一轮
+			Assert.IsTrue(ScriptCommands.LooksShellShredded("var c = '\"';"));
+			Assert.IsTrue(ScriptCommands.LooksShellShredded("// she said \"hello\nvar x = 1;"));
+			Assert.IsFalse(ScriptCommands.LooksShellShredded("log(\"a\"); log(\"b\");"));
+			Assert.IsFalse(ScriptCommands.LooksShellShredded("var x = 1;"));
 		}
 
 		[Test]
