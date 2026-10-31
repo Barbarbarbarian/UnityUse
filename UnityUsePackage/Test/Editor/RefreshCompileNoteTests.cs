@@ -1,0 +1,133 @@
+#nullable enable
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityUse.Editor.Utils;
+
+namespace UnityUse.Test
+{
+    /// <summary>
+    /// refresh_assets 编译裁决组装的单测（2026-10-31 误判事故）：状态优先级（failed &gt; stale &gt;
+    /// never &gt; up_to_date）、四变体的 note 内容、未聚焦后缀只挂"编译尚未发生"的两态（stale/never，
+    /// 失败态编译已跑过与焦点无关）、mtime 局限披露句、长错误截断与单行化。事实采集
+    /// （FindStaleAssemblies / 台账 / dll 存在性扫描）由活编辑器验收覆盖——这里只锁纯函数。
+    /// </summary>
+    [TestFixture]
+    public class RefreshCompileNoteTests
+    {
+        private static RefreshCompileNote.FailedCompile Failed(string name, int count, string firstError) =>
+            new() { Assembly = name, ErrorCount = count, FirstError = firstError };
+
+        [Test]
+        public void UpToDate_KillShotNote_CarriesDllTimeAndAlreadyCompiledFact()
+        {
+            var v = RefreshCompileNote.Compose(null, null, null, editorFocused: true, newestDllMtime: "2026-10-31 02:21:06");
+            Assert.AreEqual(RefreshCompileNote.StateUpToDate, v.state);
+            StringAssert.Contains("nothing to compile", v.note);
+            StringAssert.Contains("02:21:06", v.note, "the incident kill-shot line must reference the dll time");
+            StringAssert.Contains("already in these dlls", v.note);
+            Assert.IsEmpty(v.stale_assemblies);
+            Assert.IsEmpty(v.never_assemblies);
+        }
+
+        [Test]
+        public void UpToDate_NoDllTime_OmitsReference()
+        {
+            var v = RefreshCompileNote.Compose(null, null, null, editorFocused: true, newestDllMtime: null);
+            Assert.AreEqual(RefreshCompileNote.StateUpToDate, v.state);
+            StringAssert.Contains("nothing to compile", v.note);
+            StringAssert.DoesNotContain("newest dll", v.note, "no dll time known — must not reference a nonexistent value");
+        }
+
+        [Test]
+        public void Stale_ListsAssemblies_AndDisclosesMtimeCaveat()
+        {
+            var v = RefreshCompileNote.Compose(
+                new List<string> { "AtomViz.Runtime", "Other.Tests" }, null, null,
+                editorFocused: true, newestDllMtime: "2026-10-31 02:21:06");
+            Assert.AreEqual(RefreshCompileNote.StateStale, v.state);
+            StringAssert.Contains("AtomViz.Runtime", v.note);
+            StringAssert.Contains("Other.Tests", v.note);
+            StringAssert.Contains("compile requested", v.note);
+            StringAssert.Contains("content-identical edit", v.note,
+                "mtime caveat must be disclosed — it defuses the 'stale but refresh does nothing' loop");
+            StringAssert.DoesNotContain("unfocused", v.note, "focused editor must not carry the deferral suffix");
+        }
+
+        [Test]
+        public void Stale_Unfocused_AppendsFocusSuffix()
+        {
+            var v = RefreshCompileNote.Compose(
+                new List<string> { "A.Runtime" }, null, null,
+                editorFocused: false, newestDllMtime: null);
+            StringAssert.Contains("unfocused", v.note);
+            StringAssert.Contains("deferred", v.note);
+        }
+
+        [Test]
+        public void Never_ListsAssemblies_AndCarriesFocusSuffixWhenUnfocused()
+        {
+            var v = RefreshCompileNote.Compose(
+                null, new List<string> { "NewAsm" }, null,
+                editorFocused: false, newestDllMtime: null);
+            Assert.AreEqual(RefreshCompileNote.StateNever, v.state);
+            StringAssert.Contains("NewAsm", v.note);
+            StringAssert.Contains("first compile pending", v.note);
+            StringAssert.Contains("unfocused", v.note, "never = compile pending — deferral suffix applies");
+
+            var focusedNote = RefreshCompileNote.Compose(
+                null, new List<string> { "NewAsm" }, null,
+                editorFocused: true, newestDllMtime: null).note;
+            StringAssert.DoesNotContain("unfocused", focusedNote);
+        }
+
+        [Test]
+        public void Failed_BeatsStale_AsHeadline()
+        {
+            var v = RefreshCompileNote.Compose(
+                new List<string> { "A.Runtime" }, null,
+                new List<RefreshCompileNote.FailedCompile> { Failed("A.Runtime", 3, "error CS1503: cannot convert") },
+                editorFocused: true, newestDllMtime: null);
+            Assert.AreEqual(RefreshCompileNote.StateFailed, v.state, "failed is the headline — stale is its corollary (dll not rewritten)");
+            StringAssert.Contains("FAILED", v.note);
+            StringAssert.Contains("A.Runtime (3 errors)", v.note);
+            StringAssert.Contains("CS1503", v.note);
+            StringAssert.Contains("CS1503", v.first_error);
+            CollectionAssert.AreEqual(new List<string> { "A.Runtime" }, v.failed_assemblies);
+            CollectionAssert.AreEqual(new List<string> { "A.Runtime" }, v.stale_assemblies, "raw facts stay in the lists even when the headline is failed");
+        }
+
+        [Test]
+        public void Failed_LongError_TruncatedAndSingleLine()
+        {
+            var longError = new string('x', 120) + "\n" + new string('y', 400);
+            var v = RefreshCompileNote.Compose(
+                null, null,
+                new List<RefreshCompileNote.FailedCompile> { Failed("A.Runtime", 1, longError) },
+                editorFocused: true, newestDllMtime: null);
+            Assert.That(v.first_error.Length, Is.LessThanOrEqualTo(221), "220 chars + ellipsis");
+            Assert.IsFalse(v.first_error.Contains('\n'), "ledger messages must stay single-line in the note");
+        }
+
+        [Test]
+        public void FailedAndNeverCoexist_BothListsKeepRawFacts()
+        {
+            var v = RefreshCompileNote.Compose(
+                null, new List<string> { "Fresh.Asm" },
+                new List<RefreshCompileNote.FailedCompile> { Failed("Broken.Asm", 2, "CS0246") },
+                editorFocused: true, newestDllMtime: null);
+            Assert.AreEqual(RefreshCompileNote.StateFailed, v.state, "failed outranks never");
+            CollectionAssert.AreEqual(new List<string> { "Fresh.Asm" }, v.never_assemblies);
+            CollectionAssert.AreEqual(new List<string> { "Broken.Asm" }, v.failed_assemblies);
+        }
+
+        [Test]
+        public void Failed_HeadlineDoesNotCarryFocusSuffix()
+        {
+            var v = RefreshCompileNote.Compose(
+                null, null,
+                new List<RefreshCompileNote.FailedCompile> { Failed("A.Runtime", 1, "CS1002") },
+                editorFocused: false, newestDllMtime: null);
+            StringAssert.DoesNotContain("unfocused", v.note, "the compile already ran (and failed) — focus is irrelevant");
+        }
+    }
+}

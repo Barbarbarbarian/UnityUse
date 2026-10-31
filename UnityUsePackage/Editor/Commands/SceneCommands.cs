@@ -852,6 +852,21 @@ namespace UnityUse.Editor.Commands
                 stopped = true;
             }
 
+            // 编译裁决（2026-10-31 BioMed 误判事故）：必须在 wire handler 内算——本响应立即返回，
+            // 实际刷新在后续 update tick 才跑（PendingActionQueue），pre-state 语义恰好正确（stale
+            // 列表 = 本次刷新将要编译的程序集）。源 vs dll mtime 的关系式判定只在这里可靠，
+            // agent 不再需要手搓墙钟阈值（那正是 20 分钟盲循环的失败链）。故障时 fail-open：
+            // 裁决缺席绝不能拖垮 refresh 本身。
+            RefreshCompileNote.ScriptCompileVerdict? verdict = null;
+            try
+            {
+                verdict = BuildScriptCompileVerdict();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[UnityUse] script_compile verdict failed (refresh continues): {ex.Message}");
+            }
+
             // 只登记意图，真正的 Refresh 由 PendingActionQueue 异步执行
             PendingActionQueue.Enqueue(KindRefreshAssets, null, PendingActionQueue.PolicyRerun, MarkerRefreshTriggered);
 
@@ -864,7 +879,61 @@ namespace UnityUse.Editor.Commands
                 success = true,
                 message = msg,
                 timestamp = DateTime.Now.ToString("o"),
+                script_compile = verdict,
             };
+        }
+
+        /// <summary>
+        /// 采集编译裁决的原始事实（stale/never/failed 三列表 + 最新 dll mtime + 焦点态），
+        /// 组装交给 RefreshCompileNote.Compose（纯函数，headless 单测锁定）。
+        /// never 自查 dll 存在性：FindStaleAssemblies 故意跳过无 dll 的程序集（run_tests 防线
+        /// 语义承重，不能改），refresh 语境需要把"首次编译未跑"如实报出。
+        /// </summary>
+        private static RefreshCompileNote.ScriptCompileVerdict BuildScriptCompileVerdict()
+        {
+            var stale = TestCommands.FindStaleAssemblies(null);
+
+            var never = new List<string>();
+            string? newestDllMtime = null;
+            var newest = DateTime.MinValue;
+            var projectRoot = System.IO.Directory.GetParent(Application.dataPath)!.FullName;
+            var dllDir = System.IO.Path.Combine(projectRoot, "Library", "ScriptAssemblies");
+            foreach (var asm in CompilationPipeline.GetAssemblies())
+            {
+                var dllPath = System.IO.Path.Combine(dllDir, asm.name + ".dll");
+                if (!System.IO.File.Exists(dllPath))
+                {
+                    never.Add(asm.name);
+                    continue;
+                }
+                var t = System.IO.File.GetLastWriteTimeUtc(dllPath);
+                if (t > newest) newest = t;
+            }
+            if (newest > DateTime.MinValue)
+                newestDllMtime = newest.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+
+            var failed = new List<RefreshCompileNote.FailedCompile>();
+            try
+            {
+                CompileErrorLedger.PruneStale();
+                foreach (var name in CompileErrorLedger.AssembliesWithErrors())
+                {
+                    if (CompileErrorLedger.TryGet(name, out var count, out var firstMsg))
+                        failed.Add(new RefreshCompileNote.FailedCompile
+                        {
+                            Assembly = name,
+                            ErrorCount = count,
+                            FirstError = firstMsg,
+                        });
+                }
+            }
+            catch (Exception ex)
+            {
+                // 台账故障不拖垮裁决（fail-open 与台账自身策略一致：防线退回 stale/up_to_date 层）
+                Debug.LogWarning($"[UnityUse] script_compile: ledger query failed: {ex.Message}");
+            }
+
+            return RefreshCompileNote.Compose(stale, never, failed, EditorApplication.isFocused, newestDllMtime);
         }
 
     }
@@ -1004,6 +1073,11 @@ namespace UnityUse.Editor.Commands
         /// 早于 marker 日志的时间戳，agent 可直接作为 get_logs 的 since 参数。
         /// </summary>
         public string timestamp = "";
+        /// <summary>
+        /// 脚本编译裁决（2026-10-31 误判事故）：关系式判定（源 mtime vs dll mtime）的服务端
+        /// 事实陈述，掐死"手搓墙钟阈值"失败链。故障时为 null（NullValueHandling.Ignore 丢弃）。
+        /// </summary>
+        public RefreshCompileNote.ScriptCompileVerdict? script_compile;
     }
 
     #endregion

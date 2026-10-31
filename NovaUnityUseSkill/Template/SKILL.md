@@ -44,7 +44,7 @@ UnityUse help <command>          # detailed help
 | `execute_code --code '...' \| --code-b64 <b64>` | Execute inline UCMD code (1-3 line probes; same semantics as execute_script) |
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer) |
 | `await_log --filter=REGEX [--since=TS] [--timeout=SEC]` | Block until a log line matches (stub+marker consumer; 0=hit, 5=timeout retryable; pass the stub's --since for async markers) |
-| `refresh_assets` | Force asset refresh + script recompile; returns a timestamp for `get_logs --since` scoping |
+| `refresh_assets` | Force asset refresh + script recompile; response carries `script_compile` (server-side source-vs-dll mtime verdict — the freshness answer) and a timestamp for `get_logs --since` scoping |
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
 | `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
 | `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
@@ -349,10 +349,12 @@ State files live under `.unityuse/` (both the CLI working directory and the proj
 Unity does **not** reliably auto-import changes made outside the editor. After creating/editing scripts on disk, always refresh before running scripts that depend on them:
 
 ```bash
-# 1. Force refresh + recompile (returns a timestamp; stops Play mode if active)
+# 1. Force refresh + recompile (stops Play mode if active). The response's
+#    script_compile.note is the server-side verdict: newest source mtime vs dll mtime.
 UnityUse refresh_assets
 
-# 2. Check only the NEW logs since the refresh (marker log is always included)
+# 2. script_compile: up_to_date + "nothing to compile" = your edits are ALREADY in the dlls — done.
+#    stale = compile requested; check only the NEW logs since the refresh (marker always included):
 UnityUse get_logs --since="<timestamp>" --level=error
 ```
 
@@ -360,7 +362,7 @@ UnityUse get_logs --since="<timestamp>" --level=error
 
 **New/changed asmdef ritual (measured agent friction, 2026-10-30)**: the FIRST refresh after creating or editing an .asmdef often only parses it without compiling — `Library/ScriptAssemblies/<Name>.dll` won't exist yet and types stay unresolved. Run `refresh_assets` a **second** time, then verify the dll actually appeared (host-side `ls Library/ScriptAssemblies/<Name>*` or a `canResolveType` probe AFTER ping is stable — canResolveType returns False mid-domain-reload). A compile error in a TEST assembly additionally hides it from `scan_test`/`run_tests` — run_tests now fails loudly on that (compile-error ledger) instead of fake-green `total:0`.
 
-**dll mtime is ground truth — "0 errors" is not (pipeline-stall discipline, 2026-10-30 real incident)**: `refresh_assets` returning a timestamp proves only that the command was ACCEPTED, not that a compile ran. Under a stalled editor main loop (heavy import + focus churn), refresh keeps succeeding vacuously, no compile is ever scheduled, and `get_logs --level=error` returns "0 entries" — ACCURATE but EMPTY; reading it as "clean" cost a 30-minute blind debugging loop in production. After EVERY code change, verify the target dll's mtime actually moved (host-side `ls -la Library/ScriptAssemblies/<Name>.dll`): console-zero-errors + unchanged dll mtime = compile never ran → investigate (foreground the editor; check for a stuck modal/import). Related stop rule: when the pipe throws repeated `OperationCanceledException` storms, editor state is untrustworthy — STOP verifying, restore first (the `FormatUnresponsiveError` hint in connection failures names the likely causes). run_tests carries this check as a hard guard (stale dll → refuses with `--force` escape), and refresh_assets now runs a stall watchdog: a `refresh_assets DEGRADED` error marker fires (repeating every 60s) when a requested compilation goes ≥120s without starting while sources are newer than their dlls — watch for it via `get_logs --filter "DEGRADED"` / `await_log`. The watchdog is a safety net, not a replacement for the dll-mtime check (its 120s window is blind, and it only covers refresh-triggered requests).
+**dll mtime is ground truth — "0 errors" is not (pipeline-stall discipline, 2026-10-30 real incident)**: `refresh_assets` returning a timestamp proves only that the command was ACCEPTED, not that a compile ran. Under a stalled editor main loop (heavy import + focus churn), refresh keeps succeeding vacuously, no compile is ever scheduled, and `get_logs --level=error` returns "0 entries" — ACCURATE but EMPTY; reading it as "clean" cost a 30-minute blind debugging loop in production. After EVERY code change, verify the target dll's mtime actually moved (host-side `ls -la Library/ScriptAssemblies/<Name>.dll`): console-zero-errors + unchanged dll mtime = compile never ran → investigate (foreground the editor; check for a stuck modal/import). Related stop rule: when the pipe throws repeated `OperationCanceledException` storms, editor state is untrustworthy — STOP verifying, restore first (the `FormatUnresponsiveError` hint in connection failures names the likely causes). run_tests carries this check as a hard guard (stale dll → refuses with `--force` escape), and refresh_assets now runs a stall watchdog: a `refresh_assets DEGRADED` error marker fires (repeating every 60s) when a requested compilation goes ≥120s without starting while sources are newer than their dlls — watch for it via `get_logs --filter "DEGRADED"` / `await_log`. The watchdog is a safety net, not a replacement for the dll-mtime check (its 120s window is blind, and it only covers refresh-triggered requests). The relational check is now also IN the response: every `refresh_assets` reply carries `script_compile` (state + note) — the server-side source-vs-dll mtime verdict. Read it as the freshness answer instead of reconstructing times from memory; repeated "stale" after a refresh means either a pending compile (unfocused editor — the note says so) or a content-identical edit (mtime bumped without content change, e.g. git checkout — the note discloses this), never stall evidence by itself.
 
 ## Security Restrictions (summary)
 
@@ -370,7 +372,7 @@ Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `I
 
 NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer` component, build, `scan`/`pair` (TCP via UDP beacon on LAN; beacon name is the readable `unity_use_runtime_<product>`). Command set differs from Editor (no refresh/play/tests; game-view screenshots only; ring-buffer logs) — full table and the Player.log path: [references/RuntimePlayer.md](references/RuntimePlayer.md).
 
-## Top Gotchas (the 10 that cost real agent time)
+## Top Gotchas (the 11 that cost real agent time)
 
 1. **`GameObject.Find` misses inactive objects** → `find_objects` (includes inactive) or `Transform.Find` on a known-active parent
 2. **Missing `;` reports cleanly** — every simple statement ends with `;` (`using`/`break`/`continue`/`return`/`throw` included; blocks exempt); the error is `Expected ';'` pointing at the next token, no cascades. Expressions continue across lines only after an operator or `.`. Plain dotted declarations (`TMPro.TMP_Text t;`) parse fine now — a dotted statement without a dangling declarator (`go.transform.position = v;`) is an expression, and a misspelled dotted type in a declaration surfaces as a type-resolution error with candidates
@@ -382,6 +384,7 @@ NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer`
 8. **Chained pwsh commands mix output** — split steps or add `echo "=== step ==="` separators; check `$LASTEXITCODE`
 9. **`IsValidFolder=True` but the disk folder is missing / `CreateAsset` says "Parent directory must exist"** — an external process (git baseline restore) deleted the folder behind Unity's back; the AssetDatabase cache is now desynced from disk. `refresh_assets` does NOT delete folders. Fix: recreate the folder with file-system tools (or do `CreateFolder` + `CreateAsset` in the SAME script so no window opens between them) — retrying `CreateFolder` alone keeps returning the stale guid
 10. **Inline `--code` gets shredded by the shell before Unity sees it** — quotes/generics/multi-line code through Git Bash or pwsh arrive mangled and fail to parse (orphan quote fragments, vanished backslashes). For anything beyond a trivial one-liner, reach FIRST for `execute_code --code-b64` (zero escaping) or pipe a file via `execute_stdin`; on failure the code is dumped to `Temp/last_error_code.ucmd` so you can fix that file and re-run it with `execute_script`
+11. **Never use remembered wall-clock times as dll-freshness thresholds** — an agent's memory of its own edit/compile ordering is unreliable (real incident, 2026-10-31: the compile had already succeeded at 02:21:06, the agent's "I edited at 02:25" recollection was inverted, and 20 minutes went into proving a stall that wasn't there — each re-test with the same wrong threshold reinforced the wrong diagnosis). Read `script_compile` in the refresh_assets response instead (server-side source-vs-dll mtime verdict): `up_to_date` means your edits are already in the dlls; repeated `stale` means a pending compile (possibly focus-deferred) or a content-identical edit (mtime bumped, e.g. git checkout) — never stall evidence on its own. Before declaring "pipeline stalled": verify the relation with `script_compile`/dll mtime first, only then check the error surface
 
 ## Unattended / Long-Running Work
 

@@ -1255,6 +1255,22 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`refresh_assets` responses now carry `script_compile`** — a server-side verdict
+  comparing each script assembly's newest source mtime against its compiled dll
+  mtime (`state`: `up_to_date | stale | never | failed`, plus `note` and the
+  per-state assembly lists). Closes the 2026-10-31 BioMed failure chain: a compile
+  that had ALREADY succeeded was misjudged "stalled" for 20 minutes because the
+  agent used a remembered wall-clock time as its freshness threshold — the
+  relational check (source mtime vs dll mtime) is the only sound criterion and
+  only the editor can run it, so the answer now ships in every response instead
+  of relying on agents to ask. `stale` discloses its mtime-based limitation
+  (content-identical edits like git checkout also trip it); `failed` surfaces
+  compile errors from the persistent ledger with a capped first-error; an
+  unfocused editor gets a deferral suffix on the two pre-compile states
+  (`stale`/`never` — refresh exits Play mode unconditionally, so play-paused
+  state is unreachable here; `run_in_background` stays with pair/status).
+  Composer is a pure function locked by `RefreshCompileNoteTests` (9 tests); the
+  CLI prints the verdict and its hint line now names it.
 - **`PropUtils.SetProperty` with a boxed enum value threw `InvalidCastException`**
   (BioMed evaluation D5) — `Convert.ToInt32` on a boxed enum is unreliable on Mono.
   The write path now extracts the enum's underlying raw value directly (no

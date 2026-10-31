@@ -38,7 +38,7 @@ namespace UnityUse.Runtime.Commands
             "Parse JSON strings in scripts with parseJson(str) - returns Dictionary/List/primitives. Essential when addons take structured params (e.g. fields_json).",
             "Don't leave useful scripts in Temp/ - move them to Assets/ or another persistent directory with @name/@description metadata to turn them into reusable, list_addons-discoverable addons. Temp/ is for one-off scripts only.",
             "list_hierarchy and find_objects results include instance_id - use get_object(instance_id: ...) or find_references(instance_id: ...) for unambiguous references that never break on duplicate names. More reliable than paths.",
-            "refresh_assets() returns a timestamp - pass it to get_logs(since: \"<timestamp>\", level: \"error\") to see only the new compilation errors from your script, not the entire log history.",
+            "refresh_assets() carries script_compile in its response - a server-side source-vs-dll mtime verdict (state + note). Read it instead of comparing remembered wall-clock times; pass the timestamp to get_logs(since: \"<timestamp>\", level: \"error\") to see only the new compilation errors from your script.",
         };
 
         public void RegisterCommand(string name, Func<string?, object> handler)

@@ -103,6 +103,12 @@ cd UnityUseCli && dotnet run -- scan
 #      Testing against a not-yet-reloaded assembly silently verifies stale code.
 
 # Run package tests HEADLESS (no GUI, no connected editor; run before pushing executor/grammar changes):
+# ⚠️ `dotnet build mcp-unity.sln` does NOT compile UnityUsePackage — Unity-side code lives in
+# Unity-generated projects outside the sln, so a green sln build proves nothing about package
+# files (a green build + broken package cost a wasted headless round, 2026-10-31). The headless
+# run IS the package's compile gate. Also: a C# `using Namespace;` does not import NESTED types
+# of classes in that namespace — nested verdict/result classes must be referenced fully qualified
+# (e.g. RefreshCompileNote.ScriptCompileVerdict).
 pwsh tools/headless-tests/run-tests.ps1
 # (Windows PowerShell 5.1 also works: powershell -ExecutionPolicy Bypass -File ...; scripts stay dual-compatible.)
 # Unity batchmode against tools/HeadlessTestProject (junction to this package, recreated by setup.ps1).
