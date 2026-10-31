@@ -97,7 +97,7 @@ agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——U
 
 - **`.usl` 时序脚本按帧调度**:行间隐式隔 1 帧、click 跨 2 帧,`hold 30f` 级别的精确输入序列可表达;wait-until-true 轮询任意 UCMD 谓词
 - **双后端注入**:dispatch 后端(uGUI 事件分发)+ 注入后端(Input System 虚拟设备 + StateEvent,`--real` 走真实设备层),`input_backends` 探测能力
-- **交互命令族**:`click_ui`(元素级)、`fill_inputfield`、`usl_status`、`usl_abort`、`play_mode`(带 wait 与状态语义)
+- **交互命令族**:`click_ui`(元素级)、`fill_inputfield`、`status`、`usl_abort`、`play_mode`(带 wait 与状态语义)
 - **视觉 grounding 基建**:截图可叠加**带数值标签的坐标网格 + 原点标记**——图像自身携带坐标系,不依赖模型的坐标习惯;`--at` 十字线做"预测 → 渲染 → 目视确认"闭环
 - **UI 测试 playground**:执行 `input_playground` addon 即建演练场靶标,示例脚本随包位于 `Samples~/USL/`
 

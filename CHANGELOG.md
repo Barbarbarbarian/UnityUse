@@ -291,6 +291,14 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **`status` is now dual-platform** — registered on Runtime Players with a
+  platform-appropriate section set: identity (`player` key, Runtime ping) + device/platform
+  (platform / device_model / device_name / operating_system / screen_resolution) + liveness
+  (uptime_seconds — restart detection; is_focused — mobile backgrounding suspends the player
+  for real) + persistent_data_path + usl. No compile section (Players don't compile — absent
+  section is correct behavior, not degradation). The CLI renderer branches on the identity
+  key ("player" vs "editor"). Editor behavior unchanged. Zero breaking change on the
+  Player surface (status didn't exist there before).
 - **failure-dump hints now fork on shell-shred signature (D14 minimal cut, consumer
   postmortem 2026-10-30)**: when a failed --code dump has an odd double-quote count
   (the clearest transport-shredding signature), the CODE_DUMPED_TO_FILE hint stops
@@ -1714,6 +1722,15 @@ it became a derived field), not official release dates.
 
 ### Removed
 
+- **`usl_status` user-facing verb retired (breaking for tool consumers)** — the one-shot
+  `status` command absorbs it (USL state lives in status's `usl` section, both platforms).
+  The wire command `usl_status` is RETAINED as `run_usl --wait`'s internal poll anchor
+  (Editor and Runtime wait loops poll it at 300ms — `status`'s Editor compile section
+  runs a full source-vs-dll mtime sweep that would be unacceptable at machine polling
+  rates, and `ping` already establishes the wire-internal precedent). Removed from: CLI
+  (`usl_status` command), MCP (`get_usl_status` tool), dsh plugin (`unity_use_usl_status`,
+  whose run_usl wait loop now polls `status` and unwraps the usl section), and all
+  user-facing docs. Product-consistency call: one status verb per product, not two.
 - `go.Find(name)` GameObject instance-method special case (**breaking** for
   scripts that used it): the case invented an API C# doesn't have and silently
   guessed between transform.Find and GameObject.Find intents with a fixed

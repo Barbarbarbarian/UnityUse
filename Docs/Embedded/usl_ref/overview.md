@@ -65,11 +65,11 @@ the timeout clock runs on wall time and keeps counting through the pause.
 - `--backend=dispatch` (ExecuteEvents) always available but lacks the keyboard family;
 - `--backend=injected` (Input System virtual devices) covers the keyboard family and game logic that polls Input; requires the project to contain the Input System package.
 
-Capability detection: the `input_backends` field of `usl_status`.
+Capability detection: the `usl` section of `status` (input_backends field).
 
 ## What to Do on Failure
 
-- The four error elements (line number/reason/contextual relief/remediation pointer) are in the `error` field of `usl_status` — a path failure lists the parent's actual children
+- The four error elements (line number/reason/contextual relief/remediation pointer) are in the `error` field of `status`'s usl section — a path failure lists the parent's actual children
 - **un_hittable** (injected play mode) → the target is off-screen or clipped by the ScrollRect viewport, and a real user could not click it either; `scroll` it into the viewport before interacting; `?` tolerates and skips (the dispatch backend keeps the shortcut semantics: warn and send anyway)
 - `module_not_tracking` (injected play mode) → exit and re-enter Play once and resubmit the script; do not retry as-is
 - To make the occlusion warning a hard failure → `!` strict mode

@@ -372,7 +372,7 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 
 - Unity 命令：Editor `UnityUseService` + Runtime `RuntimeCommands` 双侧注册（同 `click_ui`）。
 - MCP：`InteractionTools` 家族新增三工具。
-- CLI：`usl <file> [--wait]` / `usl_status` / `usl_abort`（`ConsoleShell` 构造注册），与 MCP 一一对应。
+- CLI：`usl <file> [--wait]` / `usl_abort`（`ConsoleShell` 构造注册），与 MCP 一一对应；`usl_status` 已由 `status` 的 usl 节承接（wire 命令保留为 run_usl --wait 的内部轮询锚）。
 - 响应契约遵循全局规范：成功 `{"id","success":true,"result",…}`（exit 0），任何失败 `{"success":false,"error":{"message","type"}}`（exit 1）。
 
 ---

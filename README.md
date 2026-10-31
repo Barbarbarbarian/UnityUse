@@ -163,7 +163,7 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `click_ui`                                                                     | ✓              |    ✓    | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发）       |
 | `fill_input_field`                                                             | ✓              |    ✓    | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`）        |
 | `run_usl`                                                             | ✓              |    ✓    | 执行 USL 时序脚本（CLI：`usl`）                      |
-| `usl_status`                                                             | ✓              |    ✓    | 查询输入脚本状态（CLI：`usl_status`）                         |
+
 | `usl_abort`                                                                  | ✓              |    ✓    | 中止输入脚本并释放按住的输入（CLI：`usl_abort`）                      |
 | `profile_analyze`                                                              | ✓              |    -    | Profiler 帧分析（Editor only；CLI 同名）                    |
 | `workflow` / `script_ref` / `usl_ref`                                          | ✓              |    -    | 自助文档工具（内容内嵌于二进制，离线可用；CLI 接入另以 references/ 目录获得同源文件）  |
@@ -233,7 +233,7 @@ wait-until-active Canvas/MainHUD timeout 5s
 - **行式时序语言**：一行一个动作（click / drag / hold / type / key / scroll / wait…），目标优先用物体路径（`@Canvas/HUD/StartBtn`），坐标系钉死屏幕像素、左下原点；默认时序贴近物理真实——行间隐式隔帧、click 按下/抬起分帧，不喂单帧 down+up 这类真实玩家不会产生的变异输入
 - **wait 家族查询游戏状态**：`wait-until-active` / `wait-until-log` / `wait-until-true "<UCMD bool 表达式>"`——时序脚本可经 UCMD 表达式查询任意游戏状态（单向桥：USL 查状态，UCMD 永不驱动输入）
 - **失败语义明确**：中间步骤失败默认早停；`?` 行级容忍（尽力而为）、`!` 严格必须命中；`pause_on_finish` 跑完冻结编辑器（仅 Editor）——"世界只在脚本驱动期间前进"，agent 在暂停的确定性世界里断言、计算，再提交下一段
-- **双后端自动选择**：dispatch（uGUI 事件分发，编辑态/播放态可用）与 injected（Input System 虚拟设备，真实输入管线可见——游戏自己的轮询代码也能看到；实验特性）；运行中 `usl_status` 实时可查、`usl_abort` 随时可中止
+- **双后端自动选择**：dispatch（uGUI 事件分发，编辑态/播放态可用）与 injected（Input System 虚拟设备，真实输入管线可见——游戏自己的轮询代码也能看到；实验特性）；运行中状态随 `status` 的 usl 节实时可查、`usl_abort` 随时可中止
 - **人机闭环**：编辑器内置 Input Recorder 可把真人操作录成 `.usl` 脚本（[录制器指南](Docs/USLRecorder.md)）——"人演示一次 → agent 验证并重复 N 次"；可运行示例见 `UnityUsePackage/Samples~/USL/`
 
 运行：`run_usl`（CLI：`usl`）提交，`--wait` 等待终态；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。

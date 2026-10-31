@@ -147,11 +147,11 @@ public class InteractionTools : StatelessToolBase
         [Description("Path to the .usl script (project-root-relative supported / .usl suffix auto-appended); provide this or code")] string? script_path = null,
         [Description("Inline UIS script text; provide this or script_path")] string? code = null,
         [Description("Script execution timeout in seconds (default 60)")] double? timeout_sec = null,
-        [Description("Block until a terminal state (recommended for short scripts; default false returns immediately, then poll usl_status or get_logs --filter \"usl finished\")")] bool wait = false,
+        [Description("Block until a terminal state (recommended for short scripts; default false returns immediately, then run status or get_logs --filter \"usl finished\")")] bool wait = false,
         [Description("Wait timeout in seconds (default 120)")] int wait_timeout_sec = 120,
         [Description("Delete the script file on success (default false)")] bool delete_on_success = false,
         [Description("Pause after the script finishes in Editor Play mode (default true — the world only advances while the script drives it, enabling turn-based assertions)")] bool? pause_on_finish = null,
-        [Description("Input backend: auto (default, injected preferred — the real input pipeline, covers game logic that polls Input) / dispatch (ExecuteEvents, the uGUI event listener chain) / injected; key/tap/hold/type require injected (only available when the project contains the Input System package; capabilities listed in usl_status's input_backends field)")] UslBackend? backend = null)
+        [Description("Input backend: auto (default, injected preferred — the real input pipeline, covers game logic that polls Input) / dispatch (ExecuteEvents, the uGUI event listener chain) / injected; key/tap/hold/type require injected (only available when the project contains the Input System package; capabilities listed in status's usl section, input_backends field)")] UslBackend? backend = null)
     {
         Logger.Debug($"RunUsl called, script_path={script_path}, code={(code != null ? code.Length + " chars" : "null")}, wait={wait}, backend={backend}");
 
@@ -222,18 +222,6 @@ public class InteractionTools : StatelessToolBase
             catch { /* 重载/断连期间继续轮询 */ }
         }
         return MergeWaitStatus(response, "wait_timeout", sw.Elapsed.TotalSeconds);
-    }
-
-    [McpServerTool(Title = "Get Input Script Status", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Query the status of a USL input script (poll this tool after submitting run_usl): status=idle/running/completed/failed/aborted; terminal states carry finished_reason (end/step_failed/wait_failed/timeout/aborted/domain_reload), error (four elements: line number/verb/cause/contextual remedy — for path failures the parent node's actual children are listed), failures (degradation warnings for ? lines), events_dispatched, input_state_clean.")]
-    public async Task<string> GetUslStatus()
-    {
-        Logger.Debug("GetUslStatus called");
-        return await ExecuteAsync(async connection =>
-        {
-            var resp = await connection.SendCommandAsync("usl_status", null);
-            return resp ?? JsonSerializer.Serialize(new ErrorResponse { Error = "No response from Unity" }, JsonOptions);
-        });
     }
 
     [McpServerTool(Title = "Abort Input Script", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),

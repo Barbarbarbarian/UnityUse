@@ -127,7 +127,7 @@ To simulate user actions (click/drag/wait), use USL sequence scripts — **on fi
 1. usl_ref()                              → crash course + verb quick reference + section index
 2. run_usl(code: 'click Canvas/Panel/OKBtn', wait: true)   → inline single-line actions directly
    or: write a .usl to Temp/ and submit via script_path (multi-line scripts, with delete_on_success)
-3. usl_status()                     → final state / progress / errors, four essentials (on failure it lists the parent node's children)
+3. status()                         → usl section: final state / progress / errors, four essentials (on failure it lists the parent node's children)
 4. When you need assertions: get_object to check state (the screen_rect field provides ground-truth screen coordinates)
 ```
 Key points: coordinates = screen pixels with a bottom-left origin, prefer paths for targets; intermediate-step failures stop early by default (`?` tolerates / `!` is strict);

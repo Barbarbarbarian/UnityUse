@@ -4,31 +4,32 @@ using UnityUse.Core.Services;
 namespace UnityUse.Cli.Commands;
 
 /// <summary>
-/// status command — one-shot read-only snapshot of the connected editor: identity + play +
-/// compile verdict + USL, collapsing what used to be a 3-5 command improvised sequence.
-/// Three admission rules (2026-10-31 design): read-only (never triggers compile/import/refresh),
-/// per-section degradation (a failing section sets its *_unavailable field instead of failing
-/// the command — status is exactly what an agent calls when it suspects the editor is in a
-/// weird state, so it must stay usable when things are weird), and cheap. Editor-only
-/// (Players don't compile; USL is experimental) — Player connections get unknown-command.
+/// status command — one-shot read-only snapshot of the connected Unity instance: identity +
+/// play/compile (Editor) or device/liveness (Player) + USL, collapsing what used to be a
+/// 3-5 command improvised sequence. Sections differ by platform (documented behavior, not
+/// absence). Three admission rules (2026-10-31 design): read-only (never triggers
+/// compile/import/refresh), per-section degradation (a failing section sets its
+/// *_unavailable field instead of failing the command — status is exactly what an agent
+/// calls when it suspects the instance is in a weird state, so it must stay usable when
+/// things are weird), and cheap.
 /// </summary>
 public class StatusCommand : UnityCommandBase
 {
     public StatusCommand() : base(
         name: "status",
-        description: "One-shot read-only editor snapshot: identity + play + compile verdict + USL",
+        description: "One-shot read-only snapshot: identity + play/compile (Editor) or device/liveness (Player) + USL",
         usage: "status",
-        detailDescription: @"One-shot read-only snapshot of the connected editor. Sections:
-- editor: unity version / scene / render pipeline / project path / interaction mode /
-  run_in_background / package link form (is_playing included here)
-- play: is_paused / is_updating (is_playing lives in the editor section)
-- compile: the same relational source-vs-dll mtime verdict refresh_assets carries
-  (state: up_to_date | stale | never | failed + note); plus compile_requested /
-  compile_settling from the compile gate. Read this instead of hand-rolled
-  wall-clock thresholds (see refresh_assets docs / SKILL Top Gotcha #11).
-- usl: usl_status snapshot (experimental tier); unavailable reason on failure.
-Each section degrades independently (a failing section sets *_unavailable, never
-fails the whole command). Editor-only — Player connections get unknown-command.",
+        detailDescription: @"One-shot read-only snapshot of the connected Unity instance. Sections differ by platform:
+- Editor: identity (unity version / scene / render pipeline / project path / interaction
+  mode / run_in_background / package link) + play (is_paused / is_updating) + compile
+  (the relational source-vs-dll mtime verdict refresh_assets carries — read it instead of
+  hand-rolled wall-clock thresholds, see SKILL Top Gotcha #11) + usl.
+- Player: identity (product / unity / scene / build path / log path) + device/platform
+  (platform / device_model / operating_system / screen) + liveness (uptime_seconds for
+  restart detection, is_focused — mobile backgrounding suspends the player for real) +
+  persistent_data_path (where screenshots/files land) + usl.
+Each section degrades independently (a failing section sets *_unavailable, never fails
+the whole command). USL state for BOTH platforms lives in the usl section.",
         validator: _ => true,
         action: Execute)
     {
@@ -76,6 +77,14 @@ fails the whole command). Editor-only — Player connections get unknown-command
 
     private static void RenderStatus(JsonElement r)
     {
+        // Player 变体：身份节键名是 "player"，节集合按平台不同（无 compile/play 补充，多设备/存活面）
+        if (r.TryGetProperty("player", out var pl) && pl.ValueKind == JsonValueKind.Object)
+        {
+            RenderPlayerStatus(pl, r);
+            PrintUsl(r);
+            return;
+        }
+
         if (r.TryGetProperty("editor", out var ed) && ed.ValueKind == JsonValueKind.Object)
         {
             Console.WriteLine("== editor ==");
@@ -86,12 +95,12 @@ fails the whole command). Editor-only — Player connections get unknown-command
             WriteLineStr(ed, "editor_interaction_mode", "interaction_mode");
             WriteLineBool(ed, "run_in_background", "run_in_background");
             WriteLineBool(ed, "is_playing", "playing");
-            if (ed.TryGetProperty("package_is_link", out var pl) &&
-                (pl.ValueKind == JsonValueKind.True || pl.ValueKind == JsonValueKind.False))
+            if (ed.TryGetProperty("package_is_link", out var plink) &&
+                (plink.ValueKind == JsonValueKind.True || plink.ValueKind == JsonValueKind.False))
             {
                 var path = ed.TryGetProperty("package_path", out var pp) && pp.ValueKind == JsonValueKind.String
                     ? pp.GetString() : null;
-                Console.WriteLine($"package: {(pl.GetBoolean() ? "link (junction/symlink)" : "plain import")}" +
+                Console.WriteLine($"package: {(plink.GetBoolean() ? "link (junction/symlink)" : "plain import")}" +
                                   $"{(path != null ? $" at {path}" : "")}");
             }
         }
@@ -118,7 +127,34 @@ fails the whole command). Editor-only — Player connections get unknown-command
         }
         WriteLineBool(r, "compile_requested", "compile_requested");
         WriteLineBool(r, "compile_settling", "compile_settling");
+        PrintUsl(r);
+    }
 
+    private static void RenderPlayerStatus(JsonElement pl, JsonElement r)
+    {
+        Console.WriteLine("== player ==");
+        WriteLineStr(pl, "product_name", "product");
+        WriteLineStr(pl, "unity_version", "unity");
+        WriteLineStr(pl, "current_scene", "scene");
+        WriteLineStr(pl, "project_path", "build");
+        WriteLineStr(pl, "log_file_path", "log");
+        WriteLineBool(pl, "run_in_background", "run_in_background");
+        WriteLineBool(pl, "is_playing", "playing");
+        Console.WriteLine("== device ==");
+        WriteLineStr(r, "platform", "platform");
+        WriteLineStr(r, "device_model", "device");
+        WriteLineStr(r, "device_name", "name");
+        WriteLineStr(r, "operating_system", "os");
+        WriteLineStr(r, "screen_resolution", "screen");
+        Console.WriteLine("== liveness ==");
+        if (r.TryGetProperty("uptime_seconds", out var up) && up.ValueKind == JsonValueKind.Number)
+            Console.WriteLine($"uptime_seconds: {up.GetDouble()}");
+        WriteLineBool(r, "is_focused", "focused");
+        WriteLineStr(r, "persistent_data_path", "persistent_data");
+    }
+
+    private static void PrintUsl(JsonElement r)
+    {
         Console.WriteLine("== usl ==");
         if (r.TryGetProperty("usl_unavailable", out var uu) && uu.ValueKind == JsonValueKind.String)
         {

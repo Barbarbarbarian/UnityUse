@@ -336,13 +336,12 @@ UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
 | 命令 | 说明 |
 |------|------|
 | `usl` | 执行 `.usl` 时序脚本或内联代码 |
-| `usl_status` | 查询执行状态与错误详情 |
 | `usl_abort` | 中止脚本并释放按住的输入 |
 
 ```bash
 UnityUse usl login_flow.usl --wait
 UnityUse usl --code='click @Canvas/OKBtn' --backend=dispatch
-UnityUse usl_status
+UnityUse status   # USL 状态在 usl 节（原 usl_status 已并入）
 UnityUse usl_abort
 ```
 

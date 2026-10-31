@@ -329,11 +329,10 @@ const SPECS: ToolSpec[] = [
   {
     name: 'unity_use_status',
     command: 'status',
-    description: 'One-shot READ-ONLY editor snapshot: identity (unity version / scene / pipeline / '
-      + 'project path / interaction mode / run_in_background / package link) + play state '
-      + '(is_playing / is_paused / is_updating) + compile verdict (same source-vs-dll mtime verdict '
-      + 'refresh_assets carries) + USL status (experimental). Per-section degradation via '
-      + '*_unavailable fields. Editor only.',
+    description: 'One-shot READ-ONLY instance snapshot: identity + play/compile (Editor) or '
+      + 'device/liveness (Player: platform / device / uptime_seconds / is_focused / '
+      + 'persistent_data_path / screen) + USL (per-section degradation). USL state for both '
+      + 'platforms lives in the usl section.',
   },
 
   // --- tests / profiler ------------------------------------------------------
@@ -461,7 +460,7 @@ const SPECS: ToolSpec[] = [
     description: 'Submit a USL sequence script (timeline of move/click/drag/type/key/wait verbs plus action verbs log/pause_editor/stop_play/screenshot/profiler_record/profiler_stop and the wait-until-true UCMD-expression predicate, one line '
       + 'per frame — see Docs/USL.md). Pass script_path (project-relative .usl file) or inline '
       + 'code. Parse errors return ALL errors without starting. Single flight: one script at a time. '
-      + 'wait=true polls usl_status client-side until a terminal state (recommended for short scripts). '
+      + 'wait=true polls the status command usl section client-side until a terminal state (recommended for short scripts). '
       + 'pause_on_finish defaults true (Editor play mode pauses after the script — turn-based assertions).',
     params: {
       script_path: { type: 'string', description: '.usl file path (absolute/project-root/auto .usl suffix).' },
@@ -480,20 +479,14 @@ const SPECS: ToolSpec[] = [
       let status: unknown = result
       while (Date.now() < deadline) {
         await sleep(500, exec.signal)
-        status = await call('usl_status', {}, 15_000)
-        if (isRecord(status) && typeof status.status === 'string' && status.status !== 'running') {
-          return { submitted: result, final: status }
+        status = await call('status', {}, 15_000)
+        const usl = isRecord(status) && isRecord(status.usl) ? status.usl : null
+        if (usl && typeof usl.status === 'string' && usl.status !== 'running') {
+          return { submitted: result, final: usl }
         }
       }
       return { submitted: result, waited: false, timeout: true, last_status: status }
     },
-  },
-  {
-    name: 'unity_use_usl_status',
-    command: 'usl_status',
-    description: 'Query the running/last USL sequence script: status (idle|running|completed|failed|aborted), '
-      + 'current_line, error four-parter (line/verb/message/remedy), failures, input_state_clean. '
-      + 'aborted+domain_reload means a play-mode switch killed it.',
   },
   {
     name: 'unity_use_usl_abort',

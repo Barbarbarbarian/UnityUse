@@ -110,7 +110,7 @@ Examples:
 
                 Console.WriteLine($"Started: {GetNum(result, "total_lines")} lines " +
                                   $"(backend: {GetStringProperty(result, "backend")})");
-                Console.WriteLine($"Poll: usl_status | logs: --filter \"usl finished\"");
+                Console.WriteLine($"Poll: status | logs: --filter \"usl finished\"");
                 Console.WriteLine($"Script: {GetStringProperty(result, "script_path") ?? "(inline code)"}");
 
                 if (wait)
@@ -141,7 +141,7 @@ Examples:
                                     var reason = GetStringProperty(st, "finished_reason");
                                     WriteError($"run_usl script {status}" +
                                                (reason != null ? $" (reason: {reason})" : "") +
-                                               " — use usl_status / get_logs for details", "unity");
+                                               " — use status / get_logs for details", "unity");
                                     ExitCodes.ExitWithCurrentCode();
                                 }
                                 return;
@@ -149,7 +149,7 @@ Examples:
                         }
                     }
                     // 等待超时（2026-10-28 拍板）：timeout=5——脚本可能仍在跑，但 --wait 的目标未达成
-                    WriteError("run_usl --wait timed out after 120s (script may still be running; poll usl_status)", "timeout");
+                    WriteError("run_usl --wait timed out after 120s (script may still be running; run status)", "timeout");
                 }
             }
             catch
@@ -169,81 +169,6 @@ Examples:
             _ => ""
         };
     }
-}
-
-/// <summary>
-/// usl_status command - Query USL sequence script status
-/// </summary>
-public class UslStatusCommand : UnityCommandBase
-{
-    public UslStatusCommand() : base(
-        name: "usl_status",
-        description: "Query USL sequence script status (progress / final result)",
-        usage: "usl_status",
-        detailDescription: @"Returns the current input script state:
-status (idle/running/completed/failed/aborted), current_line/total_lines,
-finished_reason, error (four elements), failures (? downgraded warnings).",
-        validator: args => true,
-        action: ExecuteStatus)
-    {
-    }
-
-    private static void ExecuteStatus(string[] args)
-    {
-        ExecuteAsync(args).Wait();
-    }
-
-    private static async Task ExecuteAsync(string[] args)
-    {
-        await ExecuteWithConnectionAsync(async connection =>
-        {
-            var response = await connection.SendCommandAsync("usl_status", null);
-            if (response == null)
-            {
-                WriteError("No response from Unity", "connection");
-                return;
-            }
-
-            if (EmitRawJsonIfEnabled(response)) return;
-            if (ProcessResponse(response)) return;
-
-            using var doc = JsonDocument.Parse(response);
-            if (doc.RootElement.TryGetProperty("result", out var r))
-            {
-                Console.WriteLine($"Status:    {GetStringProperty(r, "status")}" +
-                                  (GetStringProperty(r, "finished_reason") is { Length: > 0 } rr ? $" ({rr})" : ""));
-                if (GetInt(r, "total_lines") > 0)
-                    Console.WriteLine($"Progress:  line {GetInt(r, "current_line")}/{GetInt(r, "total_lines")}, " +
-                                      $"{GetNum(r, "events_dispatched")} events, {GetNum(r, "elapsed_ms")}ms");
-                if (r.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.Object)
-                {
-                    Console.WriteLine($"Error:     L{GetInt(e, "line")} {GetStringProperty(e, "verb")}: {GetStringProperty(e, "message")}");
-                    var ctx = GetStringProperty(e, "context");
-                    if (ctx != null) Console.WriteLine($"Context:   {ctx}");
-                    var remedy = GetStringProperty(e, "remedy");
-                    if (remedy != null) Console.WriteLine($"Remedy:    {remedy}");
-                }
-                if (r.TryGetProperty("failures", out var f) && f.ValueKind == JsonValueKind.Array)
-                    foreach (var item in f.EnumerateArray())
-                        Console.WriteLine($"Failure:   {item.GetString()}");
-            }
-            else Console.WriteLine(response);
-        });
-    }
-
-    private static string GetNum(JsonElement e, string name)
-    {
-        if (!e.TryGetProperty(name, out var v)) return "";
-        return v.ValueKind switch
-        {
-            JsonValueKind.Number => v.GetDouble().ToString("0.#", System.Globalization.CultureInfo.InvariantCulture),
-            JsonValueKind.String => v.GetString() ?? "",
-            _ => ""
-        };
-    }
-
-    private static int GetInt(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number ? (int)v.GetDouble() : 0;
 }
 
 /// <summary>

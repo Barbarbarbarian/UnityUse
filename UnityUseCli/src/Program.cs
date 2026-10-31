@@ -68,7 +68,6 @@ namespace UnityUse.Cli
                 new ClickUiCommand(),
                 new FillInputFieldCommand(),
                 new UslCommand(),
-                new UslStatusCommand(),
                 new UslAbortCommand(),
                 new ProfileAnalyzeCommand(),
                 new WorkflowCommand(),

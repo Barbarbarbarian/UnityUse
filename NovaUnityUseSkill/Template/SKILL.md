@@ -49,7 +49,7 @@ UnityUse help <command>          # detailed help
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
 | `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
 | `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
-| `usl <file> [--backend=...]` / `usl_status` / `usl_abort` | USL sequence scripts: frame-timed click/drag/type timeline; `--no-pause` skips the end-of-run editor pause |
+| `usl <file> [--backend=...]` / `usl_abort` | USL sequence scripts: frame-timed click/drag/type timeline; `--no-pause` skips the end-of-run editor pause. USL state lives in `status`'s usl section (the old `usl_status` verb retired; wire command retained as run_usl --wait's internal poll anchor) |
 | `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |

@@ -83,7 +83,7 @@ UnityUsePackage
     │
     ├── Runtime/
     │   ├── Commands/
-    │   │   ├── RuntimeCommands (ping, list_hierarchy, get_object, find_objects, get_logs, capture_screenshot, execute_script, list_addons, click_ui, fill_inputfield, run_usl, usl_status, usl_abort)
+    │   │   ├── RuntimeCommands (ping, status, list_hierarchy, get_object, find_objects, get_logs, capture_screenshot, execute_script, list_addons, click_ui, fill_inputfield, run_usl, usl_status*, usl_abort)
     │   │   ├── InputCommands   (click_ui — 模拟输入分发后端，Editor/Player 共用)
     │   │   ├── AddonScanner    (Addon 扫描 + list_addons 命令)
     │   │   ├── UnityUseCmdHandler (命令注册与分发)
@@ -225,7 +225,8 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `play_mode` | 进入/退出 Play 模式（Editor only；CLI --wait 轮询确认） | ✓ | - |
 | `click_ui` | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列） | ✓ | ✓ |
 | `fill_inputfield` | 填写输入框文本（TMP/Legacy 双类型；MCP 工具名 fill_input_field） | ✓ | ✓ |
-| `run_usl` / `usl_status` / `usl_abort` | USL 时序脚本：执行 / 查状态 / 中止 | ✓ | ✓ |
+| `run_usl` / `usl_abort` | USL 时序脚本：执行 / 中止（usl_status 保留为 wire 内部轮询锚；用户面由 status 承接） | ✓ | ✓ |
+| `status` | 只读快照：Editor=身份+play+编译裁决+usl；Player=身份+设备/存活+usl（节集合按平台裁剪） | ✓ | ✓ |
 | `profile_analyze` | Profiler 最差帧归因分析（只读缓冲，Editor only） | ✓ | - |
 | `debug_start/step/continue/stop/set_breakpoints/get_state` | 脚本调试器（管道直发，非 MCP 工具；实验性） | ✓ | - |
 | `workflow` | 获取工作流程指南（AI 自助；CLI 同名命令） | ✓ | - |

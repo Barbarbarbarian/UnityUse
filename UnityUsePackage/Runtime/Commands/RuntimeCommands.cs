@@ -50,6 +50,7 @@ namespace UnityUse.Runtime
         public static void RegisterAll(UnityUseCmdHandler handler, UnityUseRuntimeServer server)
         {
             handler.RegisterCommand("ping", _ => HandlePing());
+            handler.RegisterCommand("status", _ => HandleStatus());
             handler.RegisterCommand("list_hierarchy", HandleListHierarchy);
             handler.RegisterCommand("get_object", HandleGetObject);
             handler.RegisterCommand("find_objects", HandleFindObjects);
@@ -85,6 +86,45 @@ namespace UnityUse.Runtime
                 // Runtime Player 的 dataPath 是构建产物路径，非项目源码目录；本地 MCP/CLI 无法据此扫描 addon
                 project_path = Application.dataPath
             };
+        }
+
+        #endregion
+
+        #region status
+
+        /// <summary>
+        /// status 命令（Runtime Player 变体，2026-10-31）：与 Editor 版同名不同构——节集合按
+        /// 平台裁剪是正确行为不是缺失。Player 无编译/资产管线（compile/is_updating 整节缺席），
+        /// 换来 Player 独有的设备与存活面：platform/device/uptime（重启检测）/focus（移动端
+        /// 失焦真挂起）/persistent_data（截图落点）/screen（click_ui 像素基准）。
+        /// 三准入纪律与 Editor 版一致：只读、每节独立降级、廉价（无 mtime 重扫描）。
+        /// </summary>
+        private static object HandleStatus()
+        {
+            var result = new StatusResult
+            {
+                timestamp = DateTime.UtcNow.ToString("o"),
+                player = (PingResult)HandlePing(),
+                platform = Application.platform.ToString(),
+                device_model = SystemInfo.deviceModel,
+                device_name = SystemInfo.deviceName,
+                operating_system = SystemInfo.operatingSystem,
+                uptime_seconds = Math.Round(Time.realtimeSinceStartup, 1),
+                is_focused = Application.isFocused,
+                persistent_data_path = Application.persistentDataPath,
+                screen_resolution = $"{Screen.currentResolution.width}x{Screen.currentResolution.height}",
+            };
+
+            try
+            {
+                result.usl = Usl.UslCommands.GetUslStatus(null) as Usl.UslCommands.InputStatusResult;
+            }
+            catch (Exception ex)
+            {
+                result.usl_unavailable = $"usl_status failed: {ex.Message}";
+            }
+
+            return result;
         }
 
         #endregion
@@ -975,5 +1015,35 @@ namespace UnityUse.Runtime
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// status 命令的 Player 变体载荷（Newtonsoft 物理字段名）。与 Editor 版同名不同构：
+    /// 身份节键名是 "player"（Editor 是 "editor"），无 compile/is_updating/is_paused 节
+    /// （Player 无编译/资产管线——缺席是正确行为），多设备/存活面（platform/device/
+    /// uptime/focus/persistent_data/screen）。usl 节与 Editor 同源透传。
+    /// </summary>
+    [Serializable]
+    public class StatusResult
+    {
+        public bool success = true;
+        public string timestamp = "";
+
+        /// <summary>身份节：Runtime ping 直通（product/unity/scene/build path/log/run_in_background）。</summary>
+        public PingResult player = new();
+
+        /// <summary>设备与存活面（Player 独有）：真机矩阵的身份锚 + 崩溃/重启检测 + 移动端挂起态。</summary>
+        public string platform = "";
+        public string device_model = "";
+        public string device_name = "";
+        public string operating_system = "";
+        public double uptime_seconds;
+        public bool is_focused;
+        public string persistent_data_path = "";
+        public string screen_resolution = "";
+
+        /// <summary>USL 节（实验层）：usl_status 同源透传；异常时 null + usl_unavailable 说明。</summary>
+        public Usl.UslCommands.InputStatusResult? usl;
+        public string? usl_unavailable;
     }
 }

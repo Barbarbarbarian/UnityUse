@@ -89,7 +89,7 @@ the `?` suffix downgrades it to tolerated continuation: `wait-until-active? @Bos
 
 Backend selection: the `backend` parameter, auto (default; heuristic: the script contains keyboard verbs → injected; otherwise a scene EventSystem
 using InputSystemUIInputModule → injected, legacy module → dispatch) / dispatch / injected.
-Capability detection: the `input_backends` field of usl_status.
+Capability detection: the `usl` section of status (input_backends field).
 
 **Backend semantics differ between edit mode and Play mode**: dispatch dispatches directly via `ExecuteEvents`, so it lands for real on
 uGUI even in edit mode (except the `!` that depends on raycast verification — see the error semantics section). injected only writes virtual device state; UI events are
