@@ -153,8 +153,10 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `execute_code`                                                                 | ✓              |    ✓    | 内联执行 UCMD 代码（1-3 行探针；失败转储 Temp/last_error_code.ucmd） |
 | `list_addons`                                                                  | ✓              |    -    | 列出可用的 Addon 脚本                                       |
 | `get_logs`                                                                     | ✓              |    ✓    | 获取 Unity Console 日志（Runtime 环形缓冲区）                   |
+| `await_log`                                                                    | ✓              |    ✓    | 阻塞等待日志条目出现（客户端轮询 get_logs；仅 CLI，MCP parity 待 0.3.0） |
 | `capture_screenshot`                                                           | ✓              |    ✓    | 截取 Game 视图（Runtime 使用 ScreenCapture）                 |
 | `refresh_assets`                                                               | ✓              |    -    | 强制刷新资产数据库，触发脚本编译（Editor only）                        |
+| `status`                                                                       | ✓              |    -    | 一次性只读快照：身份 + play + 编译裁决（源 vs dll mtime）+ USL（Editor only） |
 | `scan_test`                                                                    | ✓              |    -    | 扫描 NUnit 测试（异步 stub + marker log 轮询，Editor only）     |
 | `run_tests`                                                                    | ✓              |    -    | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only）   |
 | `play_mode`                                                                    | ✓              |    -    | 进入/退出 Play 模式（Editor only；`--wait` 轮询确认切换完成）         |

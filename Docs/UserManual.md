@@ -292,6 +292,7 @@ UnityUse pair 192.168.1.100:62211   # 按 host:port 配对（TCP）
 | `list_hierarchy` | 查看场景层级 |
 | `get_object` | 获取物体详情 |
 | `find_objects` | 搜索物体（支持正则、类型过滤） |
+| `find_references` | 查找引用了指定物体的所有场景物体（Editor only） |
 
 ```bash
 UnityUse list_hierarchy                    # 根级别
@@ -351,11 +352,13 @@ UnityUse usl_abort
 
 | 命令 | 说明 |
 |------|------|
-| `get_logs` | 获取 Unity Console 日志（Runtime: 环形缓冲区最近 1000 条） |
+| `get_logs` | 获取 Unity Console 日志（Runtime: 环形缓冲区最近 4000 条） |
+| `await_log` | 阻塞等待日志条目出现（`--filter` 正则；客户端轮询 get_logs；仅 CLI，exit 0=命中 / 5=超时可重试） |
 | `capture_screenshot` | 截取视图（Runtime: 使用 ScreenCapture，输出到临时目录） |
 
 ```bash
 UnityUse get_logs --count=50 --level=error
+UnityUse await_log --since="<ts>" --filter "run_tests finished"   # 等到 marker 出现再返回
 UnityUse capture_screenshot --view=game
 # Runtime 截图输出示例: Screenshot saved (remote): C:\...\screenshot_xxx.png
 ```
@@ -365,12 +368,14 @@ UnityUse capture_screenshot --view=game
 | 命令 | 说明 |
 |------|------|
 | `execute_script` | 执行 UCMD 脚本 |
+| `execute_stdin` | 从 stdin 管道读入脚本执行（绕开 shell 引号粉碎，多行/复杂代码首选） |
 | `list_addons` | 列出可用的 Addon 脚本 |
 
 ```bash
 UnityUse execute_script myscript.ucmd
 UnityUse execute_script temp.ucmd --delete-on-success
 UnityUse execute_script create.ucmd --args '{"name": "Cube"}'  # Windows 用户见下方说明
+cat myscript.ucmd | UnityUse execute_stdin
 ```
 
 ### 测试
@@ -404,12 +409,14 @@ UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 |------|------|
 | `execute_code` | 内联执行 UCMD 代码（1-3 行探针，无需脚本文件） |
 | `refresh_assets` | 强制刷新资产数据库，触发脚本编译（Editor only） |
+| `status` | 一次性只读快照：编辑器身份 + play 状态 + 编译裁决 + USL（Editor only） |
 
 ```bash
 UnityUse execute_code --code='log("hello");'
 UnityUse execute_code 'var go = GameObject.Find("Player"); log(go.name);'
 UnityUse refresh_assets
 UnityUse get_logs --since="<refresh_assets 返回的 timestamp>" --level=error   # 只看本次新增的编译错误
+UnityUse status   # script_compile 裁决（源 vs dll mtime）直接回答"我的改动编译进去了吗"
 ```
 
 失败的代码会转储到 `Temp/last_error_code.ucmd`——修正出错部分后用 `execute_script Temp/last_error_code.ucmd` 重跑即可。

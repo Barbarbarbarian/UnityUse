@@ -213,10 +213,13 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `find_objects` | 搜索场景物体（名称/组件类型） | ✓ | ✓ |
 | `find_references` | 查找引用了指定物体的所有场景物体 | ✓ | - |
 | `execute_script` | 执行 UCMD 脚本（核心工具） | ✓ | ✓ |
+| `execute_code` | 内联执行 UCMD 代码（探针式；失败转储 Temp/last_error_code.ucmd） | ✓ | ✓ |
 | `get_logs` | 获取 Console 日志（Runtime: 环形缓冲区 + log_file_path） | ✓ | ✓ |
+| `await_log` | 阻塞等待日志条目出现（客户端轮询 get_logs；仅 CLI，MCP parity 待 0.3.0） | ✓ | ✓ |
 | `capture_screenshot` | 截取视图（Runtime: ScreenCapture.CaptureScreenshot） | ✓ | ✓ |
 | `list_addons` | 列出可用的 Addon 脚本 | ✓ | ✓ |
 | `refresh_assets` | 强制刷新资产数据库，触发脚本编译 | ✓ | - |
+| `status` | 只读快照：身份 + play + 编译裁决（源 vs dll mtime）+ USL，每节独立降级 | ✓ | - |
 | `scan_test` | 扫描 NUnit 测试（异步 stub + marker log 轮询） | ✓ | - |
 | `run_tests` | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） | ✓ | - |
 | `play_mode` | 进入/退出 Play 模式（Editor only；CLI --wait 轮询确认） | ✓ | - |

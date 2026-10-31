@@ -12,6 +12,24 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`status` command** (Editor only) — one-shot read-only snapshot of the connected editor:
+  identity (unity version / scene / render pipeline / project path / interaction mode /
+  run_in_background / package link form), play extras (`is_paused` / `is_updating`;
+  `is_playing` lives in the identity section), compile verdict (the same relational
+  source-vs-dll mtime verdict `refresh_assets` carries, plus `compile_requested` /
+  `compile_settling` from the compile gate), and the USL pipeline status (experimental
+  tier, transparent passthrough of `usl_status`). Three admission rules: read-only
+  (never triggers compile/import), per-section degradation (`*_unavailable` fields
+  instead of failing the whole command — status is what agents call when they suspect
+  the editor is misbehaving, so it must stay usable when things misbehave), and cheap.
+  Ships across CLI (`UnityUse status`), MCP (`status` tool, verbatim passthrough), and
+  the dsh plugin (`unity_use_status`). Runtime Player connections return unknown-command
+  (v1 scope, documented in RuntimePlayer.md).
+- **Idempotent-refresh pointer** — consecutive "nothing to compile" refreshes now count
+  (SessionState, survives domain reloads, editor-restart reset is correct semantics):
+  the 2nd consecutive up-to-date refresh appends "run status instead of re-refreshing"
+  to the verdict note, the 3rd repeats it, the 4th+ goes silent (an agent that ignored
+  two pointers will not read the fourth — noise discipline).
 - **`--timeout=SEC` on `execute_script` / `execute_code` / `execute_stdin`** (seconds,
   1-3600, default 30) — extends the client-side wait for known-duration heavy calls
   (BioMed evaluation D1, lightweight form). The editor still blocks while the script

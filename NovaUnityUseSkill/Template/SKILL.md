@@ -45,6 +45,7 @@ UnityUse help <command>          # detailed help
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer) |
 | `await_log --filter=REGEX [--since=TS] [--timeout=SEC]` | Block until a log line matches (stub+marker consumer; 0=hit, 5=timeout retryable; pass the stub's --since for async markers) |
 | `refresh_assets` | Force asset refresh + script recompile; response carries `script_compile` (server-side source-vs-dll mtime verdict — the freshness answer) and a timestamp for `get_logs --since` scoping |
+| `status` | One-shot read-only snapshot: identity + play + compile verdict + USL (per-section degradation; Editor only) |
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
 | `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
 | `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
@@ -356,6 +357,9 @@ UnityUse refresh_assets
 # 2. script_compile: up_to_date + "nothing to compile" = your edits are ALREADY in the dlls — done.
 #    stale = compile requested; check only the NEW logs since the refresh (marker always included):
 UnityUse get_logs --since="<timestamp>" --level=error
+
+# 3. In doubt about the editor's state at any point — one-shot snapshot (identity/play/compile/USL):
+UnityUse status
 ```
 
 > Do **not** rely on `AssetDatabase.Refresh()` inside UCMD scripts — folder-level imports may skip new files, and editor focus states can defer processing. `refresh_assets` is dispatched through the editor main-loop update, works in background, and forces script compilation explicitly. If compile errors persist across refreshes for types that visibly exist, suspect the asmdef pitfall: an .asmdef cannot reference Assembly-CSharp (Unity silently drops it → CS0246; give that code its own asmdef).

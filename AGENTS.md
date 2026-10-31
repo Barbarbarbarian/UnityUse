@@ -82,6 +82,9 @@ cd UnityUseCli && dotnet run -- scan
 # Plain refresh_assets + "no error logs" is NOT proof — junctioned package changes are often
 # missed by the change scan (compile never runs, so no errors exist to log), and UCMD print()
 # goes to the script result only, NOT the console/get_logs capture (sentinels must use Debug.Log).
+# Step 0 (2026-10-31): every refresh_assets response carries `script_compile` (state + note) —
+# the server-side source-vs-dll mtime verdict; `UnityUse status` pulls the full snapshot
+# (identity/play/compile/USL). Read those before hand-rolling any freshness check.
 # Reliable sequence when verifying against a connected editor:
 #   1. Force-import every changed .cs/.asmdef via execute_script:
 #      AssetDatabase.ImportAsset("<pkg>/<relpath>", ImportAssetOptions.ForceSynchronousImport)

@@ -129,5 +129,17 @@ namespace UnityUse.Test
                 editorFocused: false, newestDllMtime: null);
             StringAssert.DoesNotContain("unfocused", v.note, "the compile already ran (and failed) — focus is irrelevant");
         }
+
+        [Test]
+        public void NoOpPointer_SilentOnFirstAndFourth_FiresOnSecondAndThird()
+        {
+            Assert.IsNull(RefreshCompileNote.NoOpPointer(0));
+            Assert.IsNull(RefreshCompileNote.NoOpPointer(1), "first no-op refresh is a legitimate probe");
+            StringAssert.Contains("run status", RefreshCompileNote.NoOpPointer(2)!);
+            StringAssert.Contains("#2", RefreshCompileNote.NoOpPointer(2)!);
+            StringAssert.Contains("run status", RefreshCompileNote.NoOpPointer(3)!);
+            Assert.IsNull(RefreshCompileNote.NoOpPointer(4), "an agent that ignored two pointers will not read the fourth — stop repeating");
+            Assert.IsNull(RefreshCompileNote.NoOpPointer(17));
+        }
     }
 }

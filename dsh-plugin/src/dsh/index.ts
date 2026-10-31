@@ -319,9 +319,21 @@ const SPECS: ToolSpec[] = [
     name: 'unity_use_refresh_assets',
     command: 'refresh_assets',
     description: 'Force an AssetDatabase refresh (triggers compilation); returns immediately with a '
-      + 'timestamp. Poll get_logs(since: timestamp, level: "error") for compile results. '
-      + 'Editor only. Junctioned-package changes can be missed — force-reimport via execute_code '
+      + 'timestamp, and the response now carries script_compile — the server-side verdict comparing '
+      + 'each assembly’s newest source mtime against its dll mtime (up_to_date | stale | never | '
+      + 'failed + note). Read it instead of hand-rolled wall-clock thresholds; poll '
+      + 'get_logs(since: timestamp, level: "error") for the new error text. Editor only. '
+      + 'Junctioned-package changes can be missed — force-reimport via execute_code '
       + 'AssetDatabase.ImportAsset(..., ForceSynchronousImport) when in doubt.',
+  },
+  {
+    name: 'unity_use_status',
+    command: 'status',
+    description: 'One-shot READ-ONLY editor snapshot: identity (unity version / scene / pipeline / '
+      + 'project path / interaction mode / run_in_background / package link) + play state '
+      + '(is_playing / is_paused / is_updating) + compile verdict (same source-vs-dll mtime verdict '
+      + 'refresh_assets carries) + USL status (experimental). Per-section degradation via '
+      + '*_unavailable fields. Editor only.',
   },
 
   // --- tests / profiler ------------------------------------------------------

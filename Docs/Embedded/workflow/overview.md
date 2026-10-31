@@ -63,7 +63,7 @@ execute_code(code: 'log(GameObject.Find("Main Camera").name);')
 | What to verify | How to verify |
 |---|---|
 | General results | `get_logs()` / `get_logs(level: "error")` |
-| Compilation after editing .cs | `refresh_assets` returns a timestamp → `get_logs(since: "<ts>", level: "error")` |
+| Compilation after editing .cs | read `script_compile` in the `refresh_assets` response (server-side source-vs-dll mtime verdict: `up_to_date` = edits already in the dlls; `stale` = compile requested; `failed` = errors in `first_error`) → for new errors still `get_logs(since: "<ts>", level: "error")` |
 | Async command results (refresh/tests) | `get_logs(since: "<ts>", filter: "run_tests finished")` poll for the marker (see step 8) |
 | Visual state | `capture_screenshot(view: "game")` — but for factual checks prefer reading back with `get_object`; screenshots are for visual confirmation |
 | Scene side effects | `list_hierarchy` / `get_object` against expectations — **changes made before a failure are not rolled back**; `unity_console_errors` in the error response is a clue that Unity silently rejected something |

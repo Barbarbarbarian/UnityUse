@@ -6,6 +6,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityUse.Editor.Commands;
+using UnityUse.Editor.Utils;
 using UnityUse.Runtime.Commands;
 using UnityUse.Runtime.Communication;
 using UnityUse.Runtime.Communication.Protocol;
@@ -111,6 +112,7 @@ namespace UnityUse.Editor
 
             // 注册命令
             _commandHandler.RegisterCommand("ping", HandlePing);
+            _commandHandler.RegisterCommand("status", HandleStatus);
 
             // 场景命令
             _commandHandler.RegisterCommand("list_hierarchy", SceneCommands.ListHierarchy);
@@ -177,6 +179,23 @@ namespace UnityUse.Editor
                 catch { } // 解析失败，使用默认值（与 Editor 侧 GetLogs 同款约定；错键名静默落默认值是既有产品决策）
             }
 
+            var result = BuildEditorPingBase();
+
+            // include_addons=true 时附加工程内 addon 列表（扫描 Assets/+Packages/，排除测试脚本）
+            if (includeAddons)
+            {
+                try { result.addons = AddonScanner.ScanAddons(null); }
+                catch (Exception ex) { Debug.LogWarning($"[UnityUse] ping include_addons scan failed: {ex.Message}"); }
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// ping 身份组装基座（ping 与 status 共用；addons 由调用方按需附加——pair 才要）。
+        /// </summary>
+        private PingResult BuildEditorPingBase()
+        {
             var result = new PingResult
             {
                 status = "ok",
@@ -196,11 +215,46 @@ namespace UnityUse.Editor
             // 改完需强制重导入);普通导入 = 源码仓库改动与本编辑器无关
             TryFillPackageLinkInfo(result);
 
-            // include_addons=true 时附加工程内 addon 列表（扫描 Assets/+Packages/，排除测试脚本）
-            if (includeAddons)
+            return result;
+        }
+
+        /// <summary>
+        /// status 命令（2026-10-31 设计）：对已连编辑器的一次性只读快照——身份 + play +
+        /// 编译裁决 + USL，收拢 agent 原本要 3-5 个命令拼凑的"现在什么情况"。三条准入纪律：
+        /// ①只读（绝不触发编译/导入/刷新）；②每节独立降级（任一节失败不拖垮整命令——status
+        /// 恰是 agent 在怀疑编辑器不对劲时调用的，必须在不对劲时依然可用）；③廉价。
+        /// 仅 Editor 注册（Player 不编译、USL 实验层；Runtime 请求得 unknown-command）。
+        /// </summary>
+        private object HandleStatus(string? _)
+        {
+            var result = new StatusResult
             {
-                try { result.addons = AddonScanner.ScanAddons(null); }
-                catch (Exception ex) { Debug.LogWarning($"[UnityUse] ping include_addons scan failed: {ex.Message}"); }
+                timestamp = DateTime.UtcNow.ToString("o"),
+                editor = BuildEditorPingBase(),
+                is_paused = EditorApplication.isPaused,
+                is_updating = EditorApplication.isUpdating,
+            };
+
+            // 编译节：refresh_assets 同款关系式裁决复用；gate 补请求维度
+            try
+            {
+                result.compile = SceneCommands.BuildScriptCompileVerdict();
+                result.compile_requested = EditorCompileGate.RequestPending;
+                result.compile_settling = EditorCompileGate.IsSettling;
+            }
+            catch (Exception ex)
+            {
+                result.compile_unavailable = $"compile verdict failed: {ex.Message}";
+            }
+
+            // USL 节（实验层，独立降级）
+            try
+            {
+                result.usl = Usl.UslCommands.GetUslStatus(null) as Usl.UslCommands.InputStatusResult;
+            }
+            catch (Exception ex)
+            {
+                result.usl_unavailable = $"usl_status failed: {ex.Message}";
             }
 
             return result;
@@ -357,5 +411,35 @@ namespace UnityUse.Editor
             }
             OnMessageSent?.Invoke(message);
         }
+    }
+
+    /// <summary>
+    /// status 命令的聚合快照（Newtonsoft 物理字段名，wire snake_case）。每节独立降级：
+    /// 任一节失败置 unavailable 字符串而非拖垮整命令——status 恰是 agent 在怀疑编辑器
+    /// 不对劲时调用的命令，必须在不对劲时依然可用。仅 Editor 注册。
+    /// </summary>
+    [Serializable]
+    public class StatusResult
+    {
+        public bool success = true;
+        public string timestamp = "";
+
+        /// <summary>身份/编辑器节：ping 基座直通（is_playing 在此节内；无 addons）。</summary>
+        public PingResult editor = new();
+
+        /// <summary>play 补充：pause 态与资产管线忙闲（is_playing 见 editor 节）。</summary>
+        public bool is_paused;
+        public bool is_updating;
+
+        /// <summary>编译节：refresh_assets 同款关系式裁决（批次 1 composer 复用）+ gate 请求维度。
+        /// 失败时 null + compile_unavailable 说明。</summary>
+        public RefreshCompileNote.ScriptCompileVerdict? compile;
+        public bool compile_requested;
+        public bool compile_settling;
+        public string? compile_unavailable;
+
+        /// <summary>USL 节（实验层）：usl_status 快照透传；异常时 null + usl_unavailable 说明。</summary>
+        public Usl.UslCommands.InputStatusResult? usl;
+        public string? usl_unavailable;
     }
 }

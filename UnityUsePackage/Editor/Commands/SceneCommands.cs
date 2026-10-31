@@ -867,6 +867,19 @@ namespace UnityUse.Editor.Commands
                 Debug.LogWarning($"[UnityUse] script_compile verdict failed (refresh continues): {ex.Message}");
             }
 
+            // 刀 3（幂等 refresh 温和提示）：连续 up_to_date 计数，SessionState 跨重载存活；
+            // 编辑器重启清零是正确语义（重启后从零数起）。第 2 次起 note 追加指针、第 3 次后停报。
+            if (verdict != null)
+            {
+                const string NoOpStreakKey = "UnityUse.Refresh.NoOpStreak";
+                var streak = verdict.state == RefreshCompileNote.StateUpToDate
+                    ? SessionState.GetInt(NoOpStreakKey, 0) + 1
+                    : 0;
+                SessionState.SetInt(NoOpStreakKey, streak);
+                var pointer = RefreshCompileNote.NoOpPointer(streak);
+                if (pointer != null) verdict.note += pointer;
+            }
+
             // 只登记意图，真正的 Refresh 由 PendingActionQueue 异步执行
             PendingActionQueue.Enqueue(KindRefreshAssets, null, PendingActionQueue.PolicyRerun, MarkerRefreshTriggered);
 
@@ -889,7 +902,7 @@ namespace UnityUse.Editor.Commands
         /// never 自查 dll 存在性：FindStaleAssemblies 故意跳过无 dll 的程序集（run_tests 防线
         /// 语义承重，不能改），refresh 语境需要把"首次编译未跑"如实报出。
         /// </summary>
-        private static RefreshCompileNote.ScriptCompileVerdict BuildScriptCompileVerdict()
+        internal static RefreshCompileNote.ScriptCompileVerdict BuildScriptCompileVerdict()
         {
             var stale = TestCommands.FindStaleAssemblies(null);
 

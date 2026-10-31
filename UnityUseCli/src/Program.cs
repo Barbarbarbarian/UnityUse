@@ -60,6 +60,7 @@ namespace UnityUse.Cli
                 new AwaitLogCommand(),
                 new CaptureScreenshotCommand(),
                 new RefreshAssetsCommand(),
+                new StatusCommand(),
                 new ListAddonsCommand(),
                 new ScanTestCommand(),
                 new RunTestsCommand(),
