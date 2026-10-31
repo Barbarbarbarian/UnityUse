@@ -174,6 +174,13 @@ Repo is hosted on GitHub (`Barbarbarbarian/NovaUnityUseSkillMcp`), so CI is GitH
 
 `Directory.Build.props` (`<Version>`) is the single source of truth for the version number. MSBuild stamps it into all .NET assemblies and publish.ps1 names its output after it. The `version` field in `UnityUsePackage/package.json` is derived — never hand-edit it: after bumping the props run `pwsh tools/sync-package-version.ps1` (publish.ps1 does this automatically before copying the package) and commit both files together. The CI `version-sync` job fails on drift. Release = bump props → sync → `publish.ps1` (no `-Version` override) → commit → `git tag`.
 
+⚠️ `publish.ps1` DEFAULTS to `-Platform win-x64` — a plain invocation refreshes ONLY the
+Windows archive and leaves the linux/osx archives STALE at their previous version's
+content. The four-platform republish ritual MUST pass `-Platform all` explicitly, and
+verification means checking the timestamps of ALL FOUR archives in `Publish/` plus the
+four lines in `Publish/SHA256SUMS` (bit two consecutive "four-platform republishes" on
+2026-10-31 before it was caught — the win zip looked fresh, so the run "looked" done).
+
 ## Changelog
 
 Update CHANGELOG.md in the SAME commit as the code change, never deferred. Add a line to the open (topmost) section under Added / Changed / Fixed whenever a commit changes user-visible behavior: new or changed tools/commands/parameters, UCMD syntax, error messages or observable behavior (especially breaking changes), license, user-facing publish/CI changes. NO entries for internal refactors, doc syncs, or test-only changes. If one commit hides several visible changes behind a vague subject, write one line per change — commit subjects alone lose real content (proven by the 2026-09 backfill audit). On release: date the section and open a new empty one on top, as part of the Versioning ritual above. Released sections are frozen.
