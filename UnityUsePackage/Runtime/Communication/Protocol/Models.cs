@@ -29,7 +29,6 @@ namespace UnityUse.Runtime.Communication.Protocol
     public class PingResult
     {
         public string status { get; set; }
-        public string timestamp { get; set; }
         public string product_name { get; set; }
         public string unity_version { get; set; }
         public string scene_name { get; set; }

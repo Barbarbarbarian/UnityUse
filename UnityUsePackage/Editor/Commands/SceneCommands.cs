@@ -839,9 +839,8 @@ namespace UnityUse.Editor.Commands
         /// Play 模式下自动停止。意图登记到 PendingActionQueue（跨域重载可恢复），
         /// 由 EditorApplication.update 空闲时执行，立即返回避免阻塞管道通信。
         /// 不用 EditorApplication.delayCall（窗口失焦时可能不触发）；update 是主循环 tick，后台也持续运行。
-        /// 响应中的 timestamp（t0）早于执行器打 marker 日志的时间戳（t1），两者恒满足 t0 &lt; t1，
-        /// agent 可用此 timestamp 作为 get_logs 的 since 参数，marker 日志一定被包含在结果中，
-        /// 作为本次刷新后续编译报错的切分起点。
+        /// 重入锚由信封级 timestamp 承担（CommandHandler 打在请求接收时刻，恒早于执行器的 marker 日志），
+        /// agent 可直接作为 get_logs/await_log 的 since 参数。
         /// </summary>
         public static RefreshAssetsResult RefreshAssets(string? _ = null)
         {
@@ -891,7 +890,6 @@ namespace UnityUse.Editor.Commands
             {
                 success = true,
                 message = msg,
-                timestamp = DateTime.Now.ToString("o"),
                 script_compile = verdict,
             };
         }
@@ -1081,11 +1079,6 @@ namespace UnityUse.Editor.Commands
     {
         public bool success;
         public string message = "";
-        /// <summary>
-        /// 返回时刻的时间戳（ISO 8601 round-trip，与 get_logs 的 timestamp 格式一致）。
-        /// 早于 marker 日志的时间戳，agent 可直接作为 get_logs 的 since 参数。
-        /// </summary>
-        public string timestamp = "";
         /// <summary>
         /// 脚本编译裁决（2026-10-31 误判事故）：关系式判定（源 mtime vs dll mtime）的服务端
         /// 事实陈述，掐死"手搓墙钟阈值"失败链。故障时为 null（NullValueHandling.Ignore 丢弃）。

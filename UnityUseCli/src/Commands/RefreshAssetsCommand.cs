@@ -16,17 +16,16 @@ public class RefreshAssetsCommand : UnityCommandBase
         detailDescription: @"Force Unity to refresh the asset database, which triggers script compilation.
 
 Asynchronous: returns immediately while the refresh runs on the next editor frame.
-The response includes a 'timestamp' (ISO 8601) taken at return time, which is
-strictly earlier than the moment the actual AssetDatabase.Refresh() begins.
+The envelope-level 'timestamp' (ISO 8601) is stamped before the refresh begins — every
+effect of this command (markers, compile errors) is logged at or after it, so pass it
+to 'get_logs --since' or 'await_log --since' to scope exactly this refresh.
 
 The response also carries 'script_compile' — a server-side verdict comparing each
 script assembly's newest source mtime against its compiled dll mtime
 (state: up_to_date | stale | never | failed, plus a human-readable 'note').
 Read it instead of comparing remembered wall-clock times: the check is mtime-based,
 so a content-identical edit (e.g. git checkout) can report stale while nothing
-needs recompiling. After waiting for compilation to finish, pass the timestamp to
-'get_logs --since' to precisely scope the logs produced by this refresh
-(compilation errors, etc.).",
+needs recompiling.",
         validator: _ => true,
         action: ExecuteRefreshAssets)
     {
@@ -78,11 +77,11 @@ needs recompiling. After waiting for compilation to finish, pass the timestamp t
                             Console.WriteLine(note);
                     }
 
-                    // 打印 timestamp，提示用户可作为 get_logs --since 的切分起点
-                    if (result.TryGetProperty("timestamp", out var ts) && ts.ValueKind == JsonValueKind.String)
+                    // 重入锚：信封级 timestamp（本命令一切效应 ≥ 此值），提示 get_logs/await_log 的切分用法
+                    if (root.TryGetProperty("timestamp", out var ts) && ts.ValueKind == JsonValueKind.String)
                     {
                         Console.WriteLine($"timestamp: {ts.GetString()}");
-                        Console.WriteLine("(freshness verdict: script_compile above — server-side source-vs-dll mtime check; never use remembered wall-clock times as thresholds)");
+                        Console.WriteLine("(re-entry anchor: pass to get_logs --since / await_log --since; freshness verdict: script_compile above — server-side source-vs-dll mtime check)");
                     }
                 }
                 else

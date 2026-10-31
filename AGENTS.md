@@ -43,9 +43,13 @@ cd UnityUseCli && dotnet run -- scan
 # `execute_script` does not echo return_value — Debug.Log it and read via `get_logs --filter`.
 # Connection config: .unityuse/connection in the current working directory (TCP or pipe).
 # Global `--json` (or env UNITYUSE_JSON=1) on ANY command: Unity JSON response on stdout.
-# Contract: success -> {"id","success":true,"result",...} (exit 0); ANY failure (Unity handler
+# Contract: success -> {"id","success":true,"result","timestamp",...} (exit 0); ANY failure (Unity handler
 # exception, business error like invalid regex, connection failure, protocol limit) ->
 # {"id","success":false,"error":{"message","type","exit_code","retryable"},"_reminder",...original fields like result}
+# Envelope-level "timestamp" (2026-10-31): stamped at request receive, before any handler effect runs —
+# every effect of the command (sync output + async markers) is logged at or after it. Universal re-entry
+# anchor: pass it to get_logs --since / await_log --since to scope exactly that command's logs. Never use
+# remembered wall-clock times as anchors — this field is the only sanctioned clock handle.
 # (typed exit codes = f(error.type): unity=1 cli=2 connection=3 protocol=4 timeout=5, SIGINT=130,
 # SIGTERM=143-Unix-only; locked by tools/ExitCodeMappingTests.cs, "help" embeds the full table).
 # type: unity|connection|cli|protocol|timeout. Streams: text-mode errors go to stderr;

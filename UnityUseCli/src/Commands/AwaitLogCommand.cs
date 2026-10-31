@@ -43,7 +43,7 @@ within --timeout; 3 = connection lost.
 
 Parameters:
 - filter: Regex the message must match (REQUIRED — the marker pattern)
-- since: ISO 8601 timestamp floor (the stub's timestamp; see above)
+- since: ISO 8601 timestamp floor (any response's envelope timestamp; see above)
 - level / exclude: same semantics as get_logs
 - timeout: wait budget in seconds, 1-600 (default 60)
 - count: max matched lines to return (default 5; waits for the FIRST match,
@@ -78,7 +78,7 @@ Examples:
         var since = GetFlag(flags, "--since");
         if (!string.IsNullOrEmpty(since) && !DateTime.TryParse(since, out _))
         {
-            WriteError($"Invalid --since timestamp: '{since}' (expected ISO 8601, e.g. the timestamp returned by run_tests/refresh_assets stubs)");
+            WriteError($"Invalid --since timestamp: '{since}' (expected ISO 8601, e.g. the envelope timestamp of any prior response)");
             return;
         }
 
@@ -141,7 +141,7 @@ Examples:
                 {
                     WriteError($"await_log timed out after {timeoutSec}s waiting for /{filter}/" +
                                (since != null ? $" since {since}" : " (next occurrence)") +
-                               ". Exit 5 = retryable: re-run as-is, or pass the async command's stub timestamp via --since if you were waiting for its marker.",
+                               ". Exit 5 = retryable: re-run as-is, or pass the earlier response's envelope timestamp via --since if you were waiting for its marker.",
                         "timeout");
                     return;
                 }

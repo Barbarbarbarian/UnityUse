@@ -56,10 +56,10 @@ namespace UnityUse.Editor.Commands
         // ──────────────────────────────────────────────
 
         /// <summary>
-        /// 扫描项目中的测试。立即返回 stub（含 timestamp），
+        /// 扫描项目中的测试。立即返回 stub，
         /// 实际扫描通过 RetrieveTestList 异步回调执行（帧驱动，不阻塞主线程），
         /// 完成后通过 Debug.Log 输出 marker JSON。
-        /// Agent 使用 get_logs --since &lt;timestamp&gt; --filter "scan_test finished" 轮询结果。
+        /// Agent 使用 get_logs --since <响应信封 timestamp> --filter "scan_test finished" 轮询结果。
         /// </summary>
         public static ScanTestsStartedResult ScanTests(string? parametersJson)
         {
@@ -79,7 +79,6 @@ namespace UnityUse.Editor.Commands
                 }
             }
 
-            var timestamp = DateTime.Now.ToString("o");
 
             // 确定要扫描的模式列表
             var modes = new List<(TestMode unityMode, string label)>();
@@ -100,7 +99,6 @@ namespace UnityUse.Editor.Commands
                     {
                         success = false,
                         status = "error",
-                        timestamp = "",
                         message = $"Unknown test_mode '{testMode}'. Supported values: edit, play, both.",
                     };
             }
@@ -178,8 +176,7 @@ namespace UnityUse.Editor.Commands
             {
                 success = true,
                 status = "started",
-                timestamp = timestamp,
-                message = $"Test scan started (mode: {modeLabel}). Use get_logs --since \"{timestamp}\" --filter \"{ScanTestsMarker}\" to retrieve results when complete.",
+                message = $"Test scan started (mode: {modeLabel}). Use get_logs --since <response timestamp> --filter \"{ScanTestsMarker}\" to retrieve results when complete.",
             };
         }
 
@@ -389,11 +386,11 @@ namespace UnityUse.Editor.Commands
         // ──────────────────────────────────────────────
 
         /// <summary>
-        /// 运行 EditMode 测试。立即返回 stub（含 timestamp），
+        /// 运行 EditMode 测试。立即返回 stub，
         /// 意图登记到 PendingActionQueue 后由 EditorApplication.update 空闲时启动（窗口失焦也能触发；
         /// 域重载导致中断时按 abort-marker 输出终态 marker）。
         /// 完成后通过 Debug.Log 输出 marker JSON。
-        /// Agent 使用 get_logs --since &lt;timestamp&gt; --filter "run_tests finished" 轮询结果。
+        /// Agent 使用 get_logs --since <响应信封 timestamp> --filter "run_tests finished" 轮询结果。
         /// </summary>
         public static RunTestsResult RunTests(string? parametersJson)
         {
@@ -416,7 +413,6 @@ namespace UnityUse.Editor.Commands
                 {
                     success = false,
                     status = "error",
-                    timestamp = "",
                     message = "PlayMode test support is not yet implemented. Only test_mode=\"edit\" is currently supported.",
                 };
             }
@@ -433,7 +429,6 @@ namespace UnityUse.Editor.Commands
                 {
                     success = false,
                     status = "error",
-                    timestamp = "",
                     message = "Active scene '" + activeScene.name + "' has unsaved changes. Unity's test " +
                               "runner would show a BLOCKING save dialog (freezes the editor until a human " +
                               "answers; CLI calls time out). Save or discard the scene first, then retry. " +
@@ -442,7 +437,6 @@ namespace UnityUse.Editor.Commands
                 };
             }
 
-            var timestamp = DateTime.Now.ToString("o");
 
             // 只登记意图，真正的测试启动由 PendingActionQueue 异步执行（立即返回避免阻塞管道通信）
             PendingActionQueue.Enqueue(KindRunTests, parametersJson, PendingActionQueue.PolicyAbortMarker, RunTestsMarker);
@@ -451,8 +445,7 @@ namespace UnityUse.Editor.Commands
             {
                 success = true,
                 status = "started",
-                timestamp = timestamp,
-                message = $"Test run started (EditMode). Use get_logs --since \"{timestamp}\" --filter \"{RunTestsMarker}\" to retrieve results when complete.",
+                message = $"Test run started (EditMode). Use get_logs --since <response timestamp> --filter \"{RunTestsMarker}\" to retrieve results when complete.",
             };
         }
 
@@ -920,7 +913,6 @@ namespace UnityUse.Editor.Commands
     {
         public bool success;
         public string status = "";
-        public string timestamp = "";
         public string message = "";
     }
 
@@ -982,7 +974,6 @@ namespace UnityUse.Editor.Commands
     {
         public bool success;
         public string status = "";
-        public string timestamp = "";
         public string message = "";
     }
 

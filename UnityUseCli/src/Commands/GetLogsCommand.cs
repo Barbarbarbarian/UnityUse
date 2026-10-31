@@ -29,7 +29,7 @@ Parameters:
   use to silence per-frame noise like ""There are 2 audio listeners"" so real
   errors aren't pushed out of the ring buffer)
 - since: ISO 8601 timestamp; return only logs at or after this time (optional).
-  Use the timestamp returned by 'refresh_assets' to scope logs produced by
+  Use any response's envelope timestamp to scope logs produced by that command
   that refresh (e.g. compilation errors from modified scripts).
 
 Examples:

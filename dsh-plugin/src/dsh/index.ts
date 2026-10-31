@@ -257,7 +257,7 @@ const SPECS: ToolSpec[] = [
     description: 'Read Unity console logs (ring buffer, 4000 entries, returned newest-first — every '
       + 'entry carries a timestamp). level filter values are '
       + 'all/error/warning/log. filter/exclude are case-insensitive regexes; `since` takes an ISO '
-      + 'timestamp returned by refresh_assets/scan_test/run_tests to slice only new entries. '
+      + 'the envelope timestamp of any response to slice only new entries (every response is a re-entry anchor). '
       + 'Single-call cap 500; total_matches/truncated describe what the buffer still holds.',
     params: {
       level: { type: 'string', enum: ['all', 'error', 'warning', 'log'], description: 'Minimum log level filter (default all).' },

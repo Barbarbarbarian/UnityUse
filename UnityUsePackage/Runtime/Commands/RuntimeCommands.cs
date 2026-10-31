@@ -74,7 +74,6 @@ namespace UnityUse.Runtime
             return new PingResult
             {
                 status = "ok",
-                timestamp = DateTime.UtcNow.ToString("o"),
                 product_name = Application.productName,
                 unity_version = Application.unityVersion,
                 scene_name = SceneManager.GetActiveScene().name,
@@ -103,7 +102,6 @@ namespace UnityUse.Runtime
         {
             var result = new StatusResult
             {
-                timestamp = DateTime.UtcNow.ToString("o"),
                 player = (PingResult)HandlePing(),
                 platform = Application.platform.ToString(),
                 device_model = SystemInfo.deviceModel,
@@ -1027,9 +1025,8 @@ namespace UnityUse.Runtime
     public class StatusResult
     {
         public bool success = true;
-        public string timestamp = "";
 
-        /// <summary>身份节：Runtime ping 直通（product/unity/scene/build path/log/run_in_background）。</summary>
+        /// <summary>身份节：Runtime ping 直通（product/unity/scene/build path/log/run_in_background）。重入锚用信封级 timestamp。</summary>
         public PingResult player = new();
 
         /// <summary>设备与存活面（Player 独有）：真机矩阵的身份锚 + 崩溃/重启检测 + 移动端挂起态。</summary>

@@ -71,7 +71,12 @@ namespace UnityUse.Runtime.Commands
                     return JsonConvert.SerializeObject(errResp, JsonSettings);
                 }
 
-                var response = CreateSuccessResponse(request.id, result);
+                // 信封级时间戳（2026-10-31 设计）：打在请求接收时刻（此刻所有 handler 效应尚未发生），
+                // 保证"本命令的一切效应（handler 同步产物 + 后续异步 marker）时间戳均 ≥ 此值"——
+                // agent 拿它当 get_logs --since / await_log 的重入锚，永不漏掉命令自己的日志。
+                // 仅成功信封打点：走到 ErrorResponse 的路径（格式错/未知命令）零效应，锚无意义。
+                var envelopeTimestamp = DateTime.Now.ToString("o");
+                var response = CreateSuccessResponse(request.id, result, envelopeTimestamp);
                 // 10% 概率从池里随机选一条 reminder 附加（NullValueHandling.Ignore 保证不命中时 _reminder=null 被丢弃）
                 if (ReminderRng.NextDouble() < ReminderProbability)
                     response["_reminder"] = ReminderPrefix + Reminders[ReminderRng.Next(Reminders.Length)];
@@ -119,15 +124,16 @@ namespace UnityUse.Runtime.Commands
             }
         }
 
-        private static Dictionary<string, object?> CreateSuccessResponse(string? id, object result)
+        private static Dictionary<string, object?> CreateSuccessResponse(string? id, object result, string envelopeTimestamp)
         {
             // 用 Dictionary 以便调用方按需追加字段（如 _reminder）。
-            // 键名与协议契约一致（id/success/result）。
+            // 键名与协议契约一致（id/success/result/timestamp）。
             return new Dictionary<string, object?>
             {
                 ["id"] = id,
                 ["success"] = true,
                 ["result"] = result,
+                ["timestamp"] = envelopeTimestamp, // 信封级重入锚：本命令一切效应（同步+异步）时间戳均 ≥ 此值
                 ["_reminder"] = null, // 默认 null，NullValueHandling.Ignore 会丢弃；命中概率时由 Handle() 覆盖
             };
         }

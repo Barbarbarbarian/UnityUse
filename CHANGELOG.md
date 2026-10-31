@@ -1722,6 +1722,18 @@ it became a derived field), not official release dates.
 
 ### Removed
 
+- **Per-command `timestamp` fields removed — superseded by the envelope-level `timestamp`
+  (breaking for `--json` consumers)**: `refresh_assets`'s `result.timestamp`, the
+  `run_tests`/`scan_test` stub `timestamp`, and `StatusResult`/`PingResult` timestamps are
+  gone; every success envelope now carries a top-level `timestamp` stamped at request
+  receive (before any handler effect), so **all effects of a command — sync output and
+  async markers — are logged at or after it**. Consumers: jq path changes from
+  `.result.timestamp` to `.timestamp`. Format unchanged (ISO 8601 round-trip, editor-local
+  offset — byte-compatible with log-entry timestamps, so anchors copy-paste into
+  `--since` untouched). Rationale: one clock handle per response, stamped at the only
+  moment that guarantees both inclusion of the command's own logs and exclusion of
+  everything before it; per-command fields were strictly-worse duplicates stamped later.
+  `total_execution_time_ms` (a duration, not an instant) is unaffected.
 - **`usl_status` user-facing verb retired (breaking for tool consumers)** — the one-shot
   `status` command absorbs it (USL state lives in status's `usl` section, both platforms).
   The wire command `usl_status` is RETAINED as `run_usl --wait`'s internal poll anchor

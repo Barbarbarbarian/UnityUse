@@ -199,7 +199,6 @@ namespace UnityUse.Editor
             var result = new PingResult
             {
                 status = "ok",
-                timestamp = DateTime.UtcNow.ToString("o"),
                 unity_version = Application.unityVersion,
                 render_pipeline = GetRenderPipelineName(),
                 current_scene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name,
@@ -229,7 +228,6 @@ namespace UnityUse.Editor
         {
             var result = new StatusResult
             {
-                timestamp = DateTime.UtcNow.ToString("o"),
                 editor = BuildEditorPingBase(),
                 is_paused = EditorApplication.isPaused,
                 is_updating = EditorApplication.isUpdating,
@@ -422,9 +420,8 @@ namespace UnityUse.Editor
     public class StatusResult
     {
         public bool success = true;
-        public string timestamp = "";
 
-        /// <summary>身份/编辑器节：ping 基座直通（is_playing 在此节内；无 addons）。</summary>
+        /// <summary>身份/编辑器节：ping 基座直通（is_playing 在此节内；无 addons）。重入锚用信封级 timestamp。</summary>
         public PingResult editor = new();
 
         /// <summary>play 补充：pause 态与资产管线忙闲（is_playing 见 editor 节）。</summary>
