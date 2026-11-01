@@ -103,31 +103,64 @@ Examples:
 
     private static async Task ExecuteAsync(string filter, string? since, string level, string? exclude, int timeoutSec, int count)
     {
-        await ExecuteWithConnectionAsync(async connection =>
+        // 首连解析目标（保存配置/auto-pair；失败信息面向用户，与基类调用方同款退出）
+        var first = await GetConnectedAsync();
+        if (first == null)
         {
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            var deadline = DateTime.UtcNow.AddSeconds(timeoutSec);
-            // 无 --since 的地板：首轮最新匹配的时间戳（"等下一次出现"）；null = 尚无匹配，之后任意匹配都算
-            DateTime? nextOccurrenceFloor = null;
-            var firstPoll = string.IsNullOrEmpty(since);
+            ExitCodes.ExitWithCurrentCode();
+            return;
+        }
+        if (!first.TryGetConnectedTarget(out var pipeName, out var tcpHost, out var tcpPort, out var token))
+        {
+            WriteError("Connected, but the instance did not expose a reconnect target", "connection");
+            ExitCodes.ExitWithCurrentCode();
+            return;
+        }
+        first.Dispose();
 
-            while (true)
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSec);
+        // 无 --since 的地板：首个成功轮询里最新匹配的时间戳（"等下一次出现"）
+        DateTime? nextOccurrenceFloor = null;
+        var firstPoll = string.IsNullOrEmpty(since);
+        var polls = 0;
+        var connectedPolls = 0;
+
+        // 新鲜连接轮询（六件套第 3 件，判例 4 [修正] 的落地）：每轮独立 connect → 查 → 断。
+        // ① 单实例串行管道下，轮询间隙的槽位对其他客户端可用——旧实现整个等待独占连接，
+        //    其他调用全部排队饿死；② 编辑器域重载杀连接时下一轮自然重连——跨重载等待成立
+        //    （旧实现响应 null 即 exit 3，就地死亡）。目标锁定首连实例：轮询内不重新解析，
+        //    避免 auto-pair 把等待静默切到另一个实例（反模式 8）。
+        while (true)
+        {
+            polls++;
+            string? response = null;
+            try
             {
-                var parameters = new GetLogsParameters
+                using var conn = new ConnectionManager();
+                var cr = pipeName != null
+                    ? await conn.ConnectAsync(pipeName)
+                    : await conn.ConnectTcpAsync(tcpHost!, tcpPort!.Value, token: token);
+                if (cr.Success)
                 {
-                    Count = 100,
-                    Level = level,
-                    Filter = filter,
-                    Exclude = exclude,
-                    Since = since,
-                };
-                var response = await connection.SendCommandAsync("get_logs", parameters);
-                if (response == null)
-                {
-                    WriteError("No response from Unity while awaiting", "connection");
-                    return;
+                    connectedPolls++;
+                    response = await conn.SendCommandAsync("get_logs", new GetLogsParameters
+                    {
+                        Count = 100,
+                        Level = level,
+                        Filter = filter,
+                        Exclude = exclude,
+                        Since = since,
+                    });
                 }
+            }
+            catch
+            {
+                // 重载/断连窗口：下一轮再试（deadline 兜底）
+            }
 
+            if (response != null)
+            {
                 var (matched, floor) = ExtractMatches(response, firstPoll, nextOccurrenceFloor, count);
                 firstPoll = false;
                 if (matched.Count > 0)
@@ -136,18 +169,21 @@ Examples:
                     return;
                 }
                 nextOccurrenceFloor = floor;
-
-                if (DateTime.UtcNow >= deadline)
-                {
-                    WriteError($"await_log timed out after {timeoutSec}s waiting for /{filter}/" +
-                               (since != null ? $" since {since}" : " (next occurrence)") +
-                               ". Exit 5 = retryable: re-run as-is, or pass the earlier response's envelope timestamp via --since if you were waiting for its marker.",
-                        "timeout");
-                    return;
-                }
-                await Task.Delay(500);
             }
-        });
+
+            if (DateTime.UtcNow >= deadline)
+            {
+                var reachability = connectedPolls == 0
+                    ? " The editor was unreachable for the entire window (reloading, closed, or main loop stalled)."
+                    : "";
+                WriteError($"await_log timed out after {timeoutSec}s waiting for /{filter}/" +
+                           (since != null ? $" since {since}" : " (next occurrence)") +
+                           $".{reachability} Exit 5 = retryable: re-run as-is, or pass the earlier response's envelope timestamp via --since.",
+                    "timeout");
+                return;
+            }
+            await Task.Delay(500);
+        }
     }
 
     /// <summary>从 get_logs 响应提取命中条目；返回（命中列表，更新后的下一出现地板）。

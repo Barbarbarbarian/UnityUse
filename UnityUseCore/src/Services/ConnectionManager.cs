@@ -50,6 +50,30 @@ public class ConnectionManager : IConnectionManager, IDisposable
     private string? _tcpHost;
     private readonly object _lock = new();
 
+    // 已建立连接的目标快照（TryGetConnectedTarget 供轮询类调用方逐轮重连——
+    // 单实例串行管道下，长等待必须每轮新鲜连接，否则槽位被独占且跨重载即死）
+    private string? _connectedPipeName;
+    private int? _connectedTcpPort;
+    private string? _connectedToken;
+
+    /// <summary>已建立连接的重连目标。NamedPipe 连接后 pipeName 非空；TCP 连接后 tcpHost/tcpPort 非空。
+    /// 未连接（或已清理）返回 false。</summary>
+    public bool TryGetConnectedTarget(out string? pipeName, out string? tcpHost, out int? tcpPort, out string? token)
+    {
+        if (_connectedPipeName != null)
+        {
+            pipeName = _connectedPipeName; tcpHost = null; tcpPort = null; token = null;
+            return true;
+        }
+        if (_tcpHost != null && _connectedTcpPort != null)
+        {
+            pipeName = null; tcpHost = _tcpHost; tcpPort = _connectedTcpPort; token = _connectedToken;
+            return true;
+        }
+        pipeName = null; tcpHost = null; tcpPort = null; token = null;
+        return false;
+    }
+
         /// <summary>
         /// 扫描可用的连接。默认仅枚举本地 NamedPipe（零网络、零等待）；
         /// includeLan=true 时额外发 UDP 探测（v2 probe-response）发现局域网 Player——
@@ -241,6 +265,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
             CurrentProject = ExtractProjectName(pipeName);
             State = ConnectionState.Connected;
+            _connectedPipeName = actualPipeName;
+            _connectedTcpPort = null;
+            _connectedToken = null;
 
             return new ConnectResult
             {
@@ -338,6 +365,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
             CurrentProject = $"{host}:{port}";
             State = ConnectionState.Connected;
+            _connectedPipeName = null;
+            _connectedTcpPort = port;
+            _connectedToken = token;
 
             return new ConnectResult
             {
@@ -386,6 +416,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
         try { _tcpClient?.Dispose(); } catch { }
         _tcpClient = null;
         _tcpHost = null;
+        _connectedPipeName = null;
+        _connectedTcpPort = null;
+        _connectedToken = null;
 
         CurrentProject = null;
         State = ConnectionState.Disconnected;

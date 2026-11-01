@@ -31,7 +31,7 @@ public abstract class UnityCommandBase : Command
     /// 获取连接目标并自动连接。
     /// 返回已连接的 ConnectionManager（调用方负责 Dispose），或 null 表示连接失败。
     /// </summary>
-    private static async Task<ConnectionManager?> GetConnectedAsync()
+    protected static async Task<ConnectionManager?> GetConnectedAsync()
     {
         string? savedBypass = null;
         ConfigManager.TryLoadConnection(out var config, out var configFileProblem);

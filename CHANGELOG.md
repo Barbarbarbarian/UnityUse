@@ -1281,6 +1281,16 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`await_log` now survives a domain reload mid-wait** — the poll loop used to hold one
+  pipe connection for the entire wait: the reload that the awaited operation itself
+  triggers killed that connection and the wait died with `connection` error before the
+  marker existed. The loop now opens a **fresh connection per poll** (connect → query → 
+  disconnect, 500ms cadence): the wait crosses reload windows (live-verified: a wait
+  spanning a compile+reload caught a marker logged after the reload), and the single
+  pipe instance is free for other clients between polls (previously the whole wait
+  monopolized it — any concurrent CLI/MCP call queued or starved). Target is resolved
+  once and locked (no re-resolution drift mid-wait); timeout error now discloses
+  reachability ("unreachable the entire window" when no poll ever connected).
 - **`refresh_assets` responses now carry `script_compile`** — a server-side verdict
   comparing each script assembly's newest source mtime against its compiled dll
   mtime (`state`: `up_to_date | stale | never | failed`, plus `note` and the
