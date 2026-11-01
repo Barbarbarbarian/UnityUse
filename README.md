@@ -159,7 +159,7 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `status`                                                                       | ✓              |    -    | 一次性只读快照：身份 + play + 编译裁决（源 vs dll mtime）+ USL（Editor only） |
 | `scan_test`                                                                    | ✓              |    -    | 扫描 NUnit 测试（异步 stub + marker log 轮询，Editor only）     |
 | `run_tests`                                                                    | ✓              |    -    | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only）   |
-| `play_mode`                                                                    | ✓              |    -    | 进入/退出 Play 模式（Editor only；`--wait` 轮询确认切换完成）         |
+| `play_mode`                                                                    | ✓              |    -    | 进入/退出 Play 模式（Editor only；确认走 await_log "play mode changed"）|
 | `click_ui`                                                                     | ✓              |    ✓    | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发）       |
 | `fill_input_field`                                                             | ✓              |    ✓    | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`）        |
 | `run_usl`                                                             | ✓              |    ✓    | 执行 USL 时序脚本（CLI：`usl`）                      |
@@ -236,7 +236,7 @@ wait-until-active Canvas/MainHUD timeout 5s
 - **双后端自动选择**：dispatch（uGUI 事件分发，编辑态/播放态可用）与 injected（Input System 虚拟设备，真实输入管线可见——游戏自己的轮询代码也能看到；实验特性）；运行中状态随 `status` 的 usl 节实时可查、`usl_abort` 随时可中止
 - **人机闭环**：编辑器内置 Input Recorder 可把真人操作录成 `.usl` 脚本（[录制器指南](Docs/USLRecorder.md)）——"人演示一次 → agent 验证并重复 N 次"；可运行示例见 `UnityUsePackage/Samples~/USL/`
 
-运行：`run_usl`（CLI：`usl`）提交，`--wait` 等待终态；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。
+运行：`run_usl`（CLI：`usl`）提交，终态确认走 `await_log "usl finished"` 或 `status` 的 usl 节；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。
 
 
 ## 不接 AI 也能用

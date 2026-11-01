@@ -99,7 +99,7 @@ namespace UnityUse.Editor.Commands
                 status = "scheduled",
                 mode = targetMode,
                 message = $"Play mode switch to '{targetMode}' scheduled. " +
-                          "Confirm via ping is_playing, or get_logs --filter \"play mode changed\"."
+                          "Confirm via await_log --since <response timestamp> --filter \"play mode changed\"."
             };
         }
 

@@ -47,9 +47,9 @@ UnityUse help <command>          # detailed help
 | `refresh_assets` | Force asset refresh + script recompile; response carries `script_compile` (server-side source-vs-dll mtime verdict — the freshness answer). Every response's envelope `timestamp` is a re-entry anchor for `get_logs --since` / `await_log --since` |
 | `status` | One-shot read-only snapshot: identity + play + compile verdict + USL (per-section degradation; Editor only) |
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
-| `play_mode [--action=enter\|exit\|toggle] [--wait] [--timeout=SEC]` | Enter/exit Play mode (Editor only; `--wait` polls until the transition completes) |
+| `play_mode [--action=enter\|exit\|toggle]` | Enter/exit Play mode (Editor only; confirms via `await_log --filter "play mode changed"`) |
 | `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
-| `usl <file> [--backend=...]` / `usl_abort` | USL sequence scripts: frame-timed click/drag/type timeline; `--no-pause` skips the end-of-run editor pause. USL state lives in `status`'s usl section (the old `usl_status` verb retired; wire command retained as run_usl --wait's internal poll anchor) |
+| `usl <file> [--backend=...]` / `usl_abort` | USL sequence scripts: frame-timed click/drag/type timeline; `--no-pause` skips the end-of-run editor pause. USL state lives in `status`'s usl section (the old `usl_status` verb retired; the wire command remains the internal poll anchor for MCP/dsh wait implementations) |
 | `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
@@ -179,7 +179,7 @@ After acting, verify the effect actually landed — each row is the check; linke
 | Verify | How |
 |---|---|
 | Console logs | `UnityUse get_logs` (recent 50, **newest-first**; every entry carries a timestamp, `--json` consumers can restore ascending order with `jq '.result.logs \|= reverse'`); `--level=error` errors only — level is a **single value** (no `error,warning` OR-combination); `--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings) that floods the 4000-entry ring buffer and pushes real errors out — read diagnostic logs IMMEDIATELY with a precise `--filter`, don't come back later |
-| Play mode transition | `UnityUse play_mode --action=enter --wait` — `--wait` polls until the switch is confirmed |
+| Play mode transition | `UnityUse play_mode --action=enter` then `await_log --since <ts> --filter "play mode changed"` — marker names the target mode |
 | Script compilation after editing .cs | `UnityUse refresh_assets` → `get_logs --since="<ts>" --level=error` — loop details: [After Editing .cs Files](#after-editing-cs-files-compilation-loop) |
 | Async command results (refresh / tests) | poll `get_logs --since "<ts>" --filter "<marker>"` — stub+marker contract and run_tests scope: [Async Commands & Domain Reloads](#async-commands--domain-reloads) |
 | Visual state | `UnityUse capture_screenshot --view=game` — background editors use a slow off-screen fallback (Top Gotcha #5); for facts prefer `get_object` readback |

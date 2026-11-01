@@ -12,7 +12,7 @@ public class UslCommand : UnityCommandBase
     public UslCommand() : base(
         name: "usl",
         description: "Run a USL sequence script (frame-driven input timeline; see usl_ref)",
-        usage: "usl <file> [--code=<source>] [--timeout=N] [--wait] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]",
+        usage: "usl <file> [--code=<source>] [--timeout=N] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]",
         detailDescription: @"Submit a .usl input script for frame-driven execution in Unity.
 
 The script executes frame by frame (1-frame gap between lines, click spans
@@ -24,7 +24,7 @@ raycast hit. Coordinates are screen pixels, bottom-left origin — prefer
 path targets (click Canvas/Panel/Btn); get_object returns screen_rect.
 
 Examples:
-  usl Temp/login.usl --wait
+  usl Temp/login.usl
   usl --code=""click @Canvas/HUD/StartBtn""
   usl spam.usl --timeout=120 --no-pause",
         validator: args => args.Length > 0,
@@ -39,8 +39,8 @@ Examples:
 
     private static async Task ExecuteAsync(string[] args)
     {
-        var knownFlags = new HashSet<string> { "--code", "--timeout", "--wait", "--no-pause", "--delete-on-success", "--backend" };
-        var boolFlags = new HashSet<string> { "--wait", "--no-pause", "--delete-on-success" };
+        var knownFlags = new HashSet<string> { "--code", "--timeout", "--no-pause", "--delete-on-success", "--backend" };
+        var boolFlags = new HashSet<string> { "--no-pause", "--delete-on-success" };
         var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
         if (flags == null)
         {
@@ -64,8 +64,6 @@ Examples:
             ExitCodes.ExitWithCurrentCode();
             return;
         }
-
-        var wait = flags.ContainsKey("--wait");
 
         await ExecuteWithConnectionAsync(async connection =>
         {
@@ -112,45 +110,6 @@ Examples:
                                   $"(backend: {GetStringProperty(result, "backend")})");
                 Console.WriteLine($"Poll: status | logs: --filter \"usl finished\"");
                 Console.WriteLine($"Script: {GetStringProperty(result, "script_path") ?? "(inline code)"}");
-
-                if (wait)
-                {
-                    // 简单轮询：同连接上查 status（CLI 单连接场景没有 MCP 的信号量问题）
-                    var sw = System.Diagnostics.Stopwatch.StartNew();
-                    while (sw.Elapsed.TotalSeconds < 120)
-                    {
-                        await Task.Delay(300);
-                        var statusResp = await connection.SendCommandAsync("usl_status", null);
-                        if (statusResp == null) continue;
-                        using var sd = JsonDocument.Parse(statusResp);
-                        if (sd.RootElement.TryGetProperty("result", out var st))
-                        {
-                            var status = GetStringProperty(st, "status");
-                            if (status is "completed" or "failed" or "aborted")
-                            {
-                                Console.WriteLine($"Final: {status} (reason: {GetStringProperty(st, "finished_reason")})");
-                                if (st.TryGetProperty("error", out var errObj) && errObj.ValueKind == JsonValueKind.Object)
-                                {
-                                    var line = errObj.TryGetProperty("line", out var l) && l.ValueKind == JsonValueKind.Number ? l.GetInt32() : 0;
-                                    var msg = errObj.TryGetProperty("message", out var m) ? m.GetString() : null;
-                                    if (msg != null) Console.WriteLine($"Error: L{line} {msg}");
-                                }
-                                if (status is "failed" or "aborted")
-                                {
-                                    // 2026-10-28 拍板：未完成（failed/aborted）即失败 unity=1，且补 stderr 信封
-                                    var reason = GetStringProperty(st, "finished_reason");
-                                    WriteError($"run_usl script {status}" +
-                                               (reason != null ? $" (reason: {reason})" : "") +
-                                               " — use status / get_logs for details", "unity");
-                                    ExitCodes.ExitWithCurrentCode();
-                                }
-                                return;
-                            }
-                        }
-                    }
-                    // 等待超时（2026-10-28 拍板）：timeout=5——脚本可能仍在跑，但 --wait 的目标未达成
-                    WriteError("run_usl --wait timed out after 120s (script may still be running; run status)", "timeout");
-                }
             }
             catch
             {

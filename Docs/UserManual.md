@@ -311,8 +311,8 @@ UnityUse find_objects Main -t Camera       # 名称 + 类型组合
 | `play_mode` | 进入/退出 Play 模式（Editor only；进出都会触发域重载，管道短暂断开后自动恢复） |
 
 ```bash
-UnityUse play_mode --action=enter --wait   # --wait 等到切换完成再返回
-UnityUse play_mode --action=exit --wait
+UnityUse play_mode --action=enter   # 立即返回；await_log --filter "play mode changed" 确认切换完成
+UnityUse play_mode --action=exit
 UnityUse play_mode --action=toggle
 ```
 
@@ -339,7 +339,7 @@ UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
 | `usl_abort` | 中止脚本并释放按住的输入 |
 
 ```bash
-UnityUse usl login_flow.usl --wait
+UnityUse usl login_flow.usl
 UnityUse usl --code='click @Canvas/OKBtn' --backend=dispatch
 UnityUse status   # USL 状态在 usl 节（原 usl_status 已并入）
 UnityUse usl_abort

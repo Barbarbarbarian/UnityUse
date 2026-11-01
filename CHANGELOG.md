@@ -1749,6 +1749,19 @@ it became a derived field), not official release dates.
 
 ### Removed
 
+- **`--wait` retired from CLI `play_mode` and `run_usl` (breaking)** — the await_log
+  mechanism is now the single waiting surface (fresh-connection polling, survives
+  domain reloads mid-wait), and both commands' markers carry the verdict:
+  "play mode changed" names the target mode; "usl finished" carries
+  status/reason/line. Migration:
+  `play_mode --action=enter --wait` → `play_mode --action=enter` +
+  `await_log --since <ts> --filter "play mode changed"`;
+  `usl <file> --wait` → `usl <file>` + `await_log --since <ts> --filter "usl finished"`
+  (structured detail via `status`'s usl section). The MCP `run_usl`/`play_mode`
+  `wait` params and the dsh equivalents REMAIN until S6 (their agents lack
+  await_log — S6 is the unification point); the wire `usl_status` command remains
+  their internal poll anchor. Unknown `--wait` on the retired CLI commands fails
+  loudly (unknown option).
 - **Per-command `timestamp` fields removed — superseded by the envelope-level `timestamp`
   (breaking for `--json` consumers)**: `refresh_assets`'s `result.timestamp`, the
   `run_tests`/`scan_test` stub `timestamp`, and `StatusResult`/`PingResult` timestamps are
