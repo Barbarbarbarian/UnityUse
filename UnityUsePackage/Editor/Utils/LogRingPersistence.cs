@@ -16,7 +16,8 @@ namespace UnityUse.Editor.Utils
     ///
     /// 写入策略：防抖（50 条或 5 秒，EditorApplication.update 驱动）；
     /// beforeAssemblyReload / quitting 时强制 flush（黑障边缘不丢）。
-    /// 文件超 2000 行时轮转保留末尾 1000 行。
+    /// 文件超 8000 行时轮转保留末尾 4000 行（与内存环 4000 条对齐——2026-11-01 修复：
+    /// 旧封顶 2000→1000 是环升级 4000 时漏改的，跨重载回灌只恢复了宣称窗口的 25-50%）。
     /// 所有 IO 异常静默吞掉——日志落盘绝不允许影响日志主链路。
     /// </summary>
     [InitializeOnLoad]
@@ -24,8 +25,8 @@ namespace UnityUse.Editor.Utils
     {
         private const string LogSubDir = ".unityuse/logs";
         private const string FileName = "editor_ring.jsonl";
-        private const int RotateKeepLines = 1000;
-        private const int RotateTriggerLines = 2000;
+        internal const int RotateKeepLines = 4000;
+        internal const int RotateTriggerLines = 8000;
         private const int FlushEveryEntries = 50;
         private static readonly TimeSpan FlushInterval = TimeSpan.FromSeconds(5);
 

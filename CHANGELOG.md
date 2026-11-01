@@ -1296,6 +1296,10 @@ it became a derived field), not official release dates.
   failed-send warning now names the command and response size
   (`[command: get_logs, response N chars]`) — the warning fires when a reply
   outlives its client (slow dispatch, client killed, machine-sleep boundary).
+- **Ring persistence file cap aligned with the 4000-entry memory ring** — the
+  journal file rotated at 2000 lines keeping 1000 (constants never upgraded when
+  the in-memory ring went 1000→4000), so cross-reload backfill restored only
+  ~25-50% of the documented ring window. Now rotates at 8000 keeping 4000.
 - **`refresh_assets` responses now carry `script_compile`** — a server-side verdict
   comparing each script assembly's newest source mtime against its compiled dll
   mtime (`state`: `up_to_date | stale | never | failed`, plus `note` and the

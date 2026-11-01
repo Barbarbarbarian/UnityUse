@@ -107,7 +107,9 @@ namespace UnityUse.Test.Editor
         [Test]
         public void Rotation_KeepsTailWithinLimit()
         {
-            const int total = 2100;
+            // 与内存环 4000 条对齐（2026-11-01）：越过触发线 → 轮转保留 4000 行，
+            // LoadTail(4000) 的跨重载回灌窗口从此全额兑现
+            var total = LogRingPersistence.RotateTriggerLines + 500;
             for (var i = 0; i < total; i++)
             {
                 LogRingPersistence.Append(MakeEntry($"e{i:D4}"));
@@ -115,12 +117,13 @@ namespace UnityUse.Test.Editor
             LogRingPersistence.Flush();
 
             var lines = File.ReadAllLines(RingPath);
-            Assert.LessOrEqual(lines.Length, 1000, "轮转后文件应保留在 1000 行以内");
+            Assert.LessOrEqual(lines.Length, LogRingPersistence.RotateKeepLines,
+                "轮转后文件应保留在 4000 行以内");
 
             // 我自己的条目最后被写入，应完整保留在轮转后的尾部
-            var mine = LogRingPersistence.LoadTail(2000)
+            var mine = LogRingPersistence.LoadTail(LogRingPersistence.RotateKeepLines)
                 .Where(e => e.message.Contains(_tag)).ToList();
-            Assert.AreEqual(1000, mine.Count, "轮转应保留末尾 1000 条");
+            Assert.AreEqual(LogRingPersistence.RotateKeepLines, mine.Count, "轮转应保留末尾 4000 条");
             Assert.AreEqual($"{_tag}:e{total - 1:D4}", mine[mine.Count - 1].message);
         }
 
