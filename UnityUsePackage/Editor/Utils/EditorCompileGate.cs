@@ -35,7 +35,15 @@ namespace UnityUse.Editor.Utils
 
         static EditorCompileGate()
         {
-            CompilationPipeline.compilationFinished += _ => _requested = false;
+            CompilationPipeline.compilationFinished += _ =>
+            {
+                // ② 生命周期测量（refresh 三段之二）：请求打标 → 编译完成的时长。
+                // compilationFinished 在域重载之前触发（主线程存活，落环即持久）；
+                // 仅在本包发起过编译请求时记录（worker/自动编译不带标，不记）。
+                if (_requested)
+                    UnityEngine.Debug.Log($"[UnityUse] script compile completed in {RequestAge.ElapsedMilliseconds}ms (compile requested)");
+                _requested = false;
+            };
         }
 
         /// <summary>在调用 CompilationPipeline.RequestScriptCompilation 之前打标。</summary>

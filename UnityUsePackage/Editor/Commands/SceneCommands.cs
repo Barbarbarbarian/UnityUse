@@ -38,7 +38,13 @@ namespace UnityUse.Editor.Commands
             // ForceSynchronousImport：等待导入管线完成再返回，避免命令返回后 AssetDatabase 还在异步导入、
             // 紧接着的 LoadMainAssetAtPath 查到旧状态（外部新增/删除文件后"幽灵条目"问题的根因）。
             // ForceUpdate：忽略时间戳，强制重新导入（覆盖部分导入器对"未变化"的跳过优化）。
+            // ① 生命周期测量（refresh 三段之一）：导入段时长——ForceSynchronousImport 的
+            // 主线程占用是慢调度假设的嫌疑主体（3s vs 24-32s 两极），每次刷新自证。
+            // 测量在重载前完成并落环，无需跨重载机制（区别于 S1 的 compile 裁决）。
+            var importSw = System.Diagnostics.Stopwatch.StartNew();
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            var importSanity = importSw.ElapsedMilliseconds > 60000 ? " (measurement may span a suspend gap)" : "";
+            Debug.Log($"[UnityUse] refresh import completed in {importSw.ElapsedMilliseconds}ms{importSanity} — compile requested next");
             // 兜底：即使 Refresh 未触发编译（无文件变化的边缘情况），显式请求一次脚本编译。
             // 打标必须在请求之前：同一批 Tick 里后续的 run_tests/scan_test 意图靠它感知
             // "编译已请求但 isCompiling 尚未置位"的同帧窗口（见 EditorCompileGate）

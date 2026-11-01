@@ -1296,6 +1296,14 @@ it became a derived field), not official release dates.
   failed-send warning now names the command and response size
   (`[command: get_logs, response N chars]`) — the warning fires when a reply
   outlives its client (slow dispatch, client killed, machine-sleep boundary).
+- **Refresh lifecycle three-stage duration logging** — every refresh now self-reports
+  its timeline in the log stream: import (`refresh import completed in Xms` — the
+  ForceSynchronousImport main-thread occupancy is the prime suspect of the slow-dispatch
+  episodes), compile (`script compile completed in Xms`, only when a compile was
+  requested by this package), and domain reload (`domain reload completed in Xms`,
+  via SessionState across the reload boundary — also the 10-line rehearsal of the S1
+  pending-marker mechanism). Suspend gaps >5min/60s are annotated rather than
+  silently inflating the numbers.
 - **Ring persistence file cap aligned with the 4000-entry memory ring** — the
   journal file rotated at 2000 lines keeping 1000 (constants never upgraded when
   the in-memory ring went 1000→4000), so cross-reload backfill restored only
