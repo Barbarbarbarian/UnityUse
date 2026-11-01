@@ -395,14 +395,17 @@ namespace UnityUse.Editor
 
             // OnMessageReceived 由 NamedPipeServer 经 RuntimeThreadDispatcher 调度到主线程，无需再次调度
             var response = _commandHandler.Handle(message);
-            SendMessage(response);
+            // 失败发送的归因（命令名在 CommandHandler 内部解析，此处轻量自取）
+            string? commandLabel = null;
+            try { commandLabel = JsonConvert.DeserializeAnonymousType(message, new { command = "" })?.command; } catch { }
+            SendMessage(response, commandLabel);
         }
 
-        private void SendMessage(string message)
+        private void SendMessage(string message, string? commandLabel = null)
         {
             if (_pipeServer == null || !_pipeServer.IsConnected) return;
 
-            _pipeServer.SendMessage(message);
+            _pipeServer.SendMessage(message, commandLabel);
             if (EnableCommunicationLogs)
             {
                 Debug.Log($"{LogPrefix} Sent: {message}");

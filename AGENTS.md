@@ -59,7 +59,11 @@ cd UnityUseCli && dotnet run -- scan
 # into the structured [{key,value,display}] array and renames children_summary -> children.
 # Client-side file logging (off by default; CLI, MCP Server and dsh-plugin share the contract):
 #   UNITYUSE_LOG_FILE=1|<path> -> Info/Error appended to $TMPDIR/unity-use-cli.log (or <path>).
-#   UNITYUSE_DEBUG=1           -> adds DEBUG traces (connection setup, wire traffic); files >5MB
+#   UNITYUSE_DEBUG=1           -> adds DEBUG traces (connection setup, wire traffic,
+#                               await_log per-poll connect/query timings + failure reasons).
+#                               Server-side failed-send warnings name the command and response
+#                               size (they fire when a reply outlives its client: slow dispatch,
+#                               client killed, machine-sleep boundary); files >5MB
 #                                 rotate to .old at startup. Log names never match unity_use_*.
 
 # ⚠️ NAMED-PIPE "Access to the path is denied" PITFALL (diagnosed 2026-10-02, culprit identified:

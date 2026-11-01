@@ -1291,6 +1291,11 @@ it became a derived field), not official release dates.
   monopolized it — any concurrent CLI/MCP call queued or starved). Target is resolved
   once and locked (no re-resolution drift mid-wait); timeout error now discloses
   reachability ("unreachable the entire window" when no poll ever connected).
+  Diagnostics: per-poll connect/query timings under `UNITYUSE_DEBUG=1`
+  (`[await_log] poll N: connect+query Xms, resp=..., matched=...`), and the server's
+  failed-send warning now names the command and response size
+  (`[command: get_logs, response N chars]`) — the warning fires when a reply
+  outlives its client (slow dispatch, client killed, machine-sleep boundary).
 - **`refresh_assets` responses now carry `script_compile`** — a server-side verdict
   comparing each script assembly's newest source mtime against its compiled dll
   mtime (`state`: `up_to_date | stale | never | failed`, plus `note` and the

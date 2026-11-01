@@ -87,7 +87,7 @@ namespace UnityUse.Runtime.Communication
             Debug.Log($"{LogPrefix} NamedPipeServer stopped");
         }
 
-        public void SendMessage(string message)
+        public void SendMessage(string message, string? commandLabel = null)
         {
             NamedPipeServerStream? pipe;
             lock (_pipeLock)
@@ -115,13 +115,15 @@ namespace UnityUse.Runtime.Communication
                 });
                 if (!writeTask.Wait(WriteTimeoutMs))
                 {
-                    Debug.LogWarning($"{LogPrefix} Write timed out after {WriteTimeoutMs}ms (client not reading) — dropping connection");
+                    Debug.LogWarning($"{LogPrefix} Write timed out after {WriteTimeoutMs}ms (client not reading) — dropping connection" +
+                                     $" [command: {commandLabel ?? "unknown"}, response {message.Length} chars]");
                     HandleDisconnection(pipe);
                 }
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"{LogPrefix} Failed to send message (client may have disconnected): {ex.Message}");
+                Debug.LogWarning($"{LogPrefix} Failed to send message (client may have disconnected): {ex.Message}" +
+                                 $" [command: {commandLabel ?? "unknown"}, response {message.Length} chars]");
                 HandleDisconnection(pipe);
             }
         }

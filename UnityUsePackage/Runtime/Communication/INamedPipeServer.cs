@@ -12,7 +12,7 @@ namespace UnityUse.Runtime.Communication
         bool IsConnected { get; }
         void Start();
         void Stop();
-        void SendMessage(string message);
+        void SendMessage(string message, string? commandLabel = null);
         event Action OnConnected;
         event Action OnDisconnected;
         event Action<string> OnMessageReceived;

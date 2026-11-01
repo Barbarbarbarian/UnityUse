@@ -31,11 +31,11 @@ public class StatusCommand : UnityCommandBase
 Each section degrades independently (a failing section sets *_unavailable, never fails
 the whole command). USL state for BOTH platforms lives in the usl section.",
         validator: _ => true,
-        action: Execute)
+        action: ExecuteStatus)
     {
     }
 
-    private static void Execute(string[] _)
+    private static void ExecuteStatus(string[] _)
     {
         ExecuteAsync().Wait();
     }

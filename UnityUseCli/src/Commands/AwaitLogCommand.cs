@@ -135,6 +135,7 @@ Examples:
         {
             polls++;
             string? response = null;
+            var pollSw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 using var conn = new ConnectionManager();
@@ -153,23 +154,33 @@ Examples:
                         Since = since,
                     });
                 }
+                else
+                {
+                    Logger.Debug($"[await_log] poll {polls}: connect failed — {cr.Error}");
+                }
             }
-            catch
+            catch (Exception ex)
             {
-                // 重载/断连窗口：下一轮再试（deadline 兜底）
+                // 重载/断连窗口：下一轮再试（deadline 兜底）；失败原因 DEBUG 自志（客户端侧死亡取证）
+                Logger.Debug($"[await_log] poll {polls}: attempt threw after {pollSw.ElapsedMilliseconds}ms — {ex.GetType().Name}: {ex.Message}");
             }
 
+            var (matchedCount, floor) = (0, (DateTime?)null);
             if (response != null)
             {
-                var (matched, floor) = ExtractMatches(response, firstPoll, nextOccurrenceFloor, count);
+                var (matched, floor2) = ExtractMatches(response, firstPoll, nextOccurrenceFloor, count);
                 firstPoll = false;
+                matchedCount = matched.Count;
                 if (matched.Count > 0)
                 {
                     PrintMatched(matched, sw.Elapsed.TotalMilliseconds, since, nextOccurrenceFloor);
                     return;
                 }
-                nextOccurrenceFloor = floor;
+                nextOccurrenceFloor = floor2;
             }
+            Logger.Debug($"[await_log] poll {polls}: connect+query {pollSw.ElapsedMilliseconds}ms, " +
+                         $"resp={(response != null ? response.Length.ToString() : "null")}, matched={matchedCount}, total {sw.Elapsed.TotalSeconds:F1}s");
+
 
             if (DateTime.UtcNow >= deadline)
             {

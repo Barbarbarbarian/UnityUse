@@ -189,7 +189,7 @@ public abstract class UnityCommandBase : Command
             }
         }
 
-        if (pipeName == null) return null;
+        if (pipeName == null) return null; // switch 已覆盖全部失败路径（响亮 return）——防御性兜底，正常不可达
 
         // 连接 + ping 验证，带限次重试：域重载窗口内管道可能"存在但握手被打断"
         // （refresh_assets 触发重载后紧接的下一条命令最常见）。仅当配对管道仍存活时
