@@ -291,6 +291,12 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **Log prefixes unified to `[UnityUse]`** (breaking for consumers filtering
+  `[UnityMCP]` or `[UnityUseCore]` in log content): the stale mcp-unity-era
+  prefixes survived in NamedPipeServer, UnityUsePackage's lifecycle logs, the
+  TCP transport variant (now `[UnityUse-TCP]`, transport facet kept), and the
+  shared Logger used by CLI/MCP-server debug traces. Product brand is now the
+  only log-brand; source components remain identifiable via message content.
 - **`status` is now dual-platform** — registered on Runtime Players with a
   platform-appropriate section set: identity (`player` key, Runtime ping) + device/platform
   (platform / device_model / device_name / operating_system / screen_resolution) + liveness

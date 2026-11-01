@@ -15,7 +15,7 @@ namespace UnityUse.Runtime.Communication
     /// </summary>
     public class NamedPipeServer : INamedPipeServer
     {
-        private const string LogPrefix = "[UnityMCP]";
+        private const string LogPrefix = "[UnityUse]";
         private const int MaxMessageSize = 256 * 1024; // 256KB，与 PipeProtocol 保持一致
 
         public string PipeName { get; }

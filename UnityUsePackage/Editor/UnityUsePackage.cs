@@ -10,7 +10,7 @@ namespace UnityUse.Editor
     [InitializeOnLoad]
     public static class UnityMcpPackage
     {
-        private const string LogPrefix = "[UnityMCP]";
+        private const string LogPrefix = "[UnityUse]";
 
         static UnityMcpPackage()
         {

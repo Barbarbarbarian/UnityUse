@@ -17,7 +17,7 @@ namespace UnityUse.Runtime.Communication
     /// </summary>
     public class TcpTransportServer : INamedPipeServer
     {
-        private const string LogPrefix = "[UnityMCP-TCP]";
+        private const string LogPrefix = "[UnityUse-TCP]";
         private const int MaxMessageSize = 256 * 1024;
 
         public string PipeName => $"tcp://0.0.0.0:{_port}";

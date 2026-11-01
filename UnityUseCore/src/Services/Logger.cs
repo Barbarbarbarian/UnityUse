@@ -20,7 +20,7 @@ public static class Logger
     /// <summary>
     /// 日志前缀，用于区分不同组件的输出
     /// </summary>
-    public static string LogPrefix { get; set; } = "[UnityUseCore]";
+    public static string LogPrefix { get; set; } = "[UnityUse]";
 
     private static readonly object _lock = new();
 
