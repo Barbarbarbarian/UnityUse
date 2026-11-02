@@ -33,6 +33,7 @@ namespace UnityUse.Editor.Utils
         [Serializable]
         private sealed class RefreshTaskState
         {
+            public string preState = "";
             public bool compileFinished;
             public bool reloadExpected;
             public bool unexpectedReload;
@@ -60,7 +61,8 @@ namespace UnityUse.Editor.Utils
             AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
         }
 
-        internal static string CreatePayload() => JsonConvert.SerializeObject(new RefreshTaskState());
+        internal static string CreatePayload(string? preState) =>
+            JsonConvert.SerializeObject(new RefreshTaskState { preState = preState ?? "" });
 
         internal static bool Execute(PendingActionQueue.PendingIntent intent)
         {
@@ -261,7 +263,11 @@ namespace UnityUse.Editor.Utils
             EditorCompileGate.ClearRequest(taskId);
             RefreshStallWatchdog.Disarm(taskId);
 
-            if (status == TaskRegistry.StatusCompleted && reason == "no_compile")
+            // ILPP 等项目即使无可编译也会 reload：只有 pre/post 都 up_to_date 才是空刷；
+            // 真实编译（pre stale/never/failed）必须清零，不能靠 reason=reloaded 区分。
+            if (status == TaskRegistry.StatusCompleted &&
+                verdict.state == RefreshCompileNote.StateUpToDate &&
+                state.preState == RefreshCompileNote.StateUpToDate)
             {
                 var streak = SessionState.GetInt(NoOpStreakKey, 0) + 1;
                 SessionState.SetInt(NoOpStreakKey, streak);
@@ -304,7 +310,7 @@ namespace UnityUse.Editor.Utils
         private static RefreshCompileNote.ScriptCompileVerdict SafeVerdict()
         {
             if (VerdictOverrideForTest != null) return VerdictOverrideForTest();
-            try { return SceneCommands.BuildScriptCompileVerdict(); }
+            try { return SceneCommands.BuildScriptCompileVerdict(preState: false); }
             catch (Exception ex)
             {
                 return new RefreshCompileNote.ScriptCompileVerdict

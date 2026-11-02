@@ -1318,6 +1318,13 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **refresh no-op pointer now works through ILPP-style empty reloads** — streak counts require
+  both pre- and post-refresh verdicts to be up_to_date, rather than reason=no_compile. Projects
+  that reload on every refresh now get the #2/#3 guidance as intended, while a real compile
+  (pre stale/never/failed) still resets the counter.
+- **post-refresh notes no longer repeat pre-refresh blind-spot disclosure** — Compose(preState)
+  keeps the unimported-add/delete caveat in the stub but omits it from the task completion's
+  post-import verdict.
 - **run_tests no longer deletes its own Task during fixture isolation** — NUnit fixtures clear
   TaskRegistry between tests, which used to erase the active run_tests task itself and leave only
   the legacy marker. Test cleanup now preserves working run_tests records, so the outer Task can

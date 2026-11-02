@@ -72,6 +72,33 @@ namespace UnityUse.Test.Editor
             var note = TaskRegistry.Get(second)!.result!["script_compile"]!["note"]!.Value<string>();
             StringAssert.Contains("#2", note);
             Assert.AreEqual(TaskRegistry.StatusCompleted, TaskRegistry.Get(first)!.status);
+
+            var third = NewStartedTask("{\"compileRequestedUtc\":\"2026-11-02T03:14:11.0000000Z\"}");
+            RefreshTaskCoordinator.BeforePendingTick();
+            StringAssert.Contains("#3", TaskRegistry.Get(third)!.result!["script_compile"]!["note"]!.Value<string>());
+            var fourth = NewStartedTask("{\"compileRequestedUtc\":\"2026-11-02T03:14:11.0000000Z\"}");
+            RefreshTaskCoordinator.BeforePendingTick();
+            StringAssert.DoesNotContain("in a row with nothing to compile",
+                TaskRegistry.Get(fourth)!.result!["script_compile"]!["note"]!.Value<string>());
+        }
+
+        [Test]
+        public void RealCompileAfterNoOps_ResetsStreakInsteadOfCountingReloadAsNoOp()
+        {
+            var first = NewStartedTask("{\"compileRequestedUtc\":\"2026-11-02T03:14:11.0000000Z\"}");
+            RefreshTaskCoordinator.BeforePendingTick();
+            var second = NewStartedTask("{\"compileRequestedUtc\":\"2026-11-02T03:14:11.0000000Z\"}");
+            RefreshTaskCoordinator.BeforePendingTick();
+            Assert.AreEqual(2, SessionState.GetInt("UnityUse.Refresh.NoOpStreak", 0));
+
+            var real = NewStartedTask("{\"compileRequestedUtc\":\"2026-11-02T03:14:20.0000000Z\"}",
+                RefreshCompileNote.StateStale);
+            RefreshTaskCoordinator.OnCompilationFinished(new[] { real });
+            SimulateDomainReload();
+
+            Assert.AreEqual(0, SessionState.GetInt("UnityUse.Refresh.NoOpStreak", 0));
+            StringAssert.DoesNotContain("in a row with nothing to compile",
+                TaskRegistry.Get(real)!.result!["script_compile"]!["note"]!.Value<string>());
         }
 
         [Test]
@@ -101,6 +128,8 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual("reloaded", record.result!["reason"]!.Value<string>());
             Assert.AreEqual(id, record.task_id);
             Assert.AreEqual(0, PendingActionQueue.PendingCount);
+            Assert.AreEqual(1, SessionState.GetInt("UnityUse.Refresh.NoOpStreak", 0),
+                "pre/post up_to_date 的 ILPP 空 reload 同样算 no-op");
         }
 
         [Test]
@@ -148,8 +177,10 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual(completedAt, record.completed_at);
         }
 
-        private static string NewStartedTask(string payload)
+        private static string NewStartedTask(string payload, string preState = RefreshCompileNote.StateUpToDate)
         {
+            if (!payload.Contains("preState"))
+                payload = payload.Replace("{", "{\"preState\":\"" + preState + "\",");
             var id = TaskRegistry.Schedule(SceneCommands.KindRefreshAssets);
             TaskRegistry.Start(id);
             PendingActionQueue.Enqueue(

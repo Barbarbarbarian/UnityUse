@@ -59,7 +59,8 @@ namespace UnityUse.Editor.Utils
             List<string>? neverAssemblies,
             List<FailedCompile>? failedAssemblies,
             bool editorFocused,
-            string? newestDllMtime)
+            string? newestDllMtime,
+            bool preState = true)
         {
             staleAssemblies ??= new List<string>();
             neverAssemblies ??= new List<string>();
@@ -108,8 +109,12 @@ namespace UnityUse.Editor.Utils
             v.state = StateUpToDate;
             var dllRef = string.IsNullOrEmpty(newestDllMtime) ? "" : $" (newest dll {newestDllMtime})";
             v.note = $"no imported script sources newer than the compiled dlls{dllRef} — nothing to compile " +
-                     "among assets known to the compilation pipeline. Files created/deleted but not yet imported " +
-                     "are invisible to this check; the task completion carries the post-import verdict.";
+                     "among assets known to the compilation pipeline.";
+            if (preState)
+            {
+                v.note += " Files created/deleted but not yet imported are invisible to this check; " +
+                          "the task completion carries the post-import verdict.";
+            }
             return v;
         }
 
@@ -117,7 +122,7 @@ namespace UnityUse.Editor.Utils
         /// 刀 3（幂等 refresh 温和提示，2026-10-31 设计）：连续第 N 次 "nothing to compile" 时
         /// 追加的指针。第 2 次起、第 3 次止——第 1 次是合法探测；连两轮不理会的 agent 第 3 轮
         /// 也不会理会，再重复只产噪音（pipe-storm stop rule 同款纪律）。计数归零由调用方
-        /// （SceneCommands）在非 up_to_date 时执行，重启清零是 SessionState 的正确语义。
+        /// （RefreshTaskCoordinator）在非 up_to_date 时执行，重启清零是 SessionState 的正确语义。
         /// null = 本轮不加话。
         /// </summary>
         public static string? NoOpPointer(int consecutiveStreak)

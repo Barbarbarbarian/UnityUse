@@ -858,7 +858,7 @@ namespace UnityUse.Editor.Commands
             // pre-state 只回答请求时已知事实；未导入新增/删除由 post-state 终态兜底。
             var taskId = TaskRegistry.Schedule(KindRefreshAssets);
             PendingActionQueue.Enqueue(
-                taskId, KindRefreshAssets, RefreshTaskCoordinator.CreatePayload(),
+                taskId, KindRefreshAssets, RefreshTaskCoordinator.CreatePayload(verdict?.state),
                 PendingActionQueue.PolicyPreserve, MarkerRefreshTriggered);
 
             var msg = stopped
@@ -882,7 +882,7 @@ namespace UnityUse.Editor.Commands
         /// never 自查 dll 存在性：FindStaleAssemblies 故意跳过无 dll 的程序集（run_tests 防线
         /// 语义承重，不能改），refresh 语境需要把"首次编译未跑"如实报出。
         /// </summary>
-        internal static RefreshCompileNote.ScriptCompileVerdict BuildScriptCompileVerdict()
+        internal static RefreshCompileNote.ScriptCompileVerdict BuildScriptCompileVerdict(bool preState = true)
         {
             var stale = TestCommands.FindStaleAssemblies(null);
 
@@ -926,7 +926,7 @@ namespace UnityUse.Editor.Commands
                 Debug.LogWarning($"[UnityUse] script_compile: ledger query failed: {ex.Message}");
             }
 
-            return RefreshCompileNote.Compose(stale, never, failed, EditorApplication.isFocused, newestDllMtime);
+            return RefreshCompileNote.Compose(stale, never, failed, EditorApplication.isFocused, newestDllMtime, preState);
         }
 
     }

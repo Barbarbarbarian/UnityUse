@@ -32,6 +32,17 @@ namespace UnityUse.Test
         }
 
         [Test]
+        public void UpToDate_PostState_OmitsUnimportedCaveat()
+        {
+            var v = RefreshCompileNote.Compose(null, null, null, editorFocused: true,
+                newestDllMtime: "2026-11-02 16:40:00", preState: false);
+            Assert.AreEqual(RefreshCompileNote.StateUpToDate, v.state);
+            StringAssert.Contains("nothing to compile", v.note);
+            StringAssert.DoesNotContain("not yet imported", v.note);
+            StringAssert.DoesNotContain("post-import verdict", v.note);
+        }
+
+        [Test]
         public void UpToDate_NoDllTime_OmitsReference()
         {
             var v = RefreshCompileNote.Compose(null, null, null, editorFocused: true, newestDllMtime: null);
