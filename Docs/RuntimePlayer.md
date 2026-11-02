@@ -25,12 +25,12 @@
 | `list_addons`        |  ✅  | 与 Editor 同一扫描器；打包 Player 通常无源码 .ucmd，结果可能为空                            |
 | `click_ui`           |  ✅  | dispatch 后端，同 Editor                                                   |
 | `get_logs`           |  ✅  | 环形缓冲（最近 4000 条）；支持 level/filter/since/count                            |
-| `status`             |  ✅  | 只读快照：身份 + 平台/设备（platform/device/os/screen）+ 存活面（uptime/focused/persistent_data）+ usl；无 compile 节（Player 不编译） |
-| `capture_screenshot` |  ✅  | 仅 Game 视图；`ScreenCapture.CaptureScreenshot`，输出到临时目录（远程路径标注 `(remote)`） |
+| `status`             |  ✅  | 只读快照：身份 + 平台/设备（platform/device/os/screen）+ 存活面（uptime/focused/persistent_data）+ usl；`task_id`/`tasks` 查询进程内存 TaskRegistry（无 compile 节——Player 不编译） |
+| `capture_screenshot` |  ✅  | 仅 Game 视图；返回 task_id，`RuntimeScreenshotWatcher` 以新鲜非空文件或 10s 超时终结（远程路径标注 `(remote)`） |
 
 ## 注意事项
 
-- **后台运行**：Runtime 服务自动开启 `Application.runInBackground`，Player 失焦时管道保持响应。
+- **后台运行**：Runtime 服务自动开启 `Application.runInBackground`，Player 失焦时管道保持响应。TaskRegistry 为进程内存：场景切换/域无关，进程重启清空。
 - **完整日志**：CLI 没有独立 `ping` 命令（仅内部握手与 `play_mode --wait` 轮询用）；完整日志路径（`Application.consoleLogPath`，即 Player.log）随 ping/status 载荷返回。要看环形缓冲之外的完整日志直接读 Player 日志：Windows 在 `<用户>/AppData/LocalLow/<公司>/<产品>/Player.log`。
 - **编辑器专属能力不可用**：`refresh_assets`/`play_mode`/`scan_test`/`run_tests`/`find_references`/`profile_analyze`/`record_input`（已移除）均为 Editor only——Runtime 连接上调用会得到明确报错。
 - **is_playing 恒 true**：Player 无"编辑态"概念（构建即播放态），该字段无判别意义；判断存活/重启用 status 的 `uptime_seconds`，判断挂起用 `is_focused`（移动端后台会真挂起）。

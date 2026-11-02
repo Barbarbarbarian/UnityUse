@@ -45,15 +45,15 @@ UnityUse help <command>          # detailed help
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer) |
 | `await_log --filter=REGEX [--since=TS] [--timeout=SEC]` | Block until a log line matches (stub+marker consumer; 0=hit, 5=timeout retryable; pass the stub's --since for async markers) |
 | `refresh_assets` | Force asset refresh + script recompile; returns `task_id` + PRE-REFRESH `script_compile`. Wait for `task completed id=<task_id>` since the envelope timestamp; completion carries the final post-import/post-compile verdict |
-| `status [--task-id ID \| --tasks]` | One-shot read-only instance snapshot, or query one Task / list active+recent Tasks (Editor task selectors; no request-id workflow) |
-| `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot (default: scene in Editor, game in Runtime) |
-| `play_mode [--action=enter\|exit\|toggle]` | Enter/exit Play mode (Editor only; confirms via `await_log --filter "play mode changed"`) |
+| `status [--task-id ID \| --tasks]` | One-shot read-only instance snapshot, or query one Task / list active+recent Tasks (no request-id workflow) |
+| `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot; asynchronous paths return `task_id` and complete only when the file verdict is known |
+| `play_mode [--action=enter\|exit\|toggle]` | Enter/exit Play mode (Editor only); returns a reload-surviving `task_id`, wait for `task completed id=<id>` |
 | `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
-| `usl <file> [--backend=...]` / `usl_abort` | USL sequence scripts: frame-timed click/drag/type timeline; `--no-pause` skips the end-of-run editor pause. USL state lives in `status`'s usl section (the old `usl_status` verb retired; the wire command remains the internal poll anchor for MCP/dsh wait implementations) |
+| `usl <file> [--backend=...]` / `usl_abort` | One accepted USL run = one `task_id` (repeat/steps never create sub-Tasks); abort targets that run. Progress remains in `status`'s usl section, terminal truth in `status --task-id` / `task completed` |
 | `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
-| `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests (async stub + get_logs polling) |
-| `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]` | Run NUnit tests (async stub + get_logs polling, EditMode only). Bare run = project-side tests only; `--include-tool-tests` adds the tool package's own tests |
+| `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests asynchronously; returns `task_id`, full tree remains in the legacy marker |
+| `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]` | Run EditMode tests asynchronously; returns `task_id`. NUnit failures still complete the Task; infrastructure failures terminate failed. Bare run = project-side tests only |
 
 ## Workflow
 
@@ -179,9 +179,9 @@ After acting, verify the effect actually landed — each row is the check; linke
 | Verify | How |
 |---|---|
 | Console logs | `UnityUse get_logs` (recent 50, **newest-first**; every entry carries a timestamp, `--json` consumers can restore ascending order with `jq '.result.logs \|= reverse'`); `--level=error` errors only — level is a **single value** (no `error,warning` OR-combination); `--exclude=REGEX` suppresses per-frame spam (audio listener / EventSystems warnings) that floods the 4000-entry ring buffer and pushes real errors out — read diagnostic logs IMMEDIATELY with a precise `--filter`, don't come back later |
-| Play mode transition | `UnityUse play_mode --action=enter` then `await_log --since <ts> --filter "play mode changed"` — marker names the target mode |
-| Script compilation after editing .cs | `UnityUse refresh_assets` → `get_logs --since="<ts>" --level=error` — loop details: [After Editing .cs Files](#after-editing-cs-files-compilation-loop) |
-| Async command results (refresh / tests) | poll `get_logs --since "<ts>" --filter "<marker>"` — stub+marker contract and run_tests scope: [Async Commands & Domain Reloads](#async-commands--domain-reloads) |
+| Play mode transition | `UnityUse play_mode --action=enter` → wait `task completed id=<task_id>` (the ID survives the reload) |
+| Script compilation after editing .cs | `UnityUse refresh_assets` → wait its Task completion, then read errors — loop details: [After Editing .cs Files](#after-editing-cs-files-compilation-loop) |
+| Async command results (refresh / tests / USL / screenshots) | wait `task completed id=<task_id>` or pull `status --task-id`; legacy markers remain detail channels: [Async Commands & Domain Reloads](#async-commands--domain-reloads) |
 | Visual state | `UnityUse capture_screenshot --view=game` — background editors use a slow off-screen fallback (Top Gotcha #5); for facts prefer `get_object` readback |
 | Input actually landed | `click_ui` (single action) or `usl` (sequence); "completed" ≠ landed — confirm via `get_object` state readback, not just `success:true` |
 | UI interaction changes | at least ONE verification through the real event path — `click_ui` on the actual button/toggle. Calling the handler method directly via `execute_code` verifies the handler, NOT the UI wiring: button-only bugs (onClick not hooked, raycast-blocking overlay) pass direct calls and only fail on real clicks (missed in production 2026-10-30; caught only by code audit) |
@@ -337,9 +337,11 @@ UnityUse list_hierarchy "scene:DontDestroyOnLoad"
 
 ## Async Commands & Domain Reloads
 
-Async commands (`refresh_assets`, `run_tests`, `scan_test`) follow a **stub + marker** contract: they return immediately; completion is a marker log line — wait for it with `await_log` (blocking, no sleep-guessing; **fresh connection per poll — survives a domain reload mid-wait**, and the pipe stays usable for other clients between polls): `UnityUse await_log --since "<response timestamp>" --filter "<marker>"` (exit 0 = matched with lines; 5 = timed out, retryable). **Every response's envelope `timestamp` is a re-entry anchor**: all effects of that command (sync output and async markers) are logged at or after it. Without `--since` it waits for the NEXT occurrence of the filter (floor = newest existing match — stale markers never false-hit); for async markers ALWAYS pass the submitting command's timestamp: fast ops finish within one reasoning turn, so the marker may already be in the log before your await starts.
+Cross-frame commands (`refresh_assets`, `run_tests`, `scan_test`, `play_mode`, asynchronous `capture_screenshot`, `run_usl`/`click_ui --real`) follow the **stub + task_id + terminal marker** contract. Wait for THIS submission with `UnityUse await_log --since "<response timestamp>" --filter "task completed id=<task_id>"` (**fresh connection per poll — survives a domain reload mid-wait**; exit 0 = matched, 5 = wait timed out and is retryable). Fast tasks may finish before your await starts — the `--since` anchor plus exact ID prevents both misses and stale-marker false hits. Legacy command markers (run_tests finished, usl finished, screenshot_* finished) remain detail channels, not identity.
 
-**refresh_assets Task contract**: the stub returns `task_id` and a PRE-REFRESH verdict. Scheduled/started/phase/completed logs all carry that ID; the unique `task completed id=<task_id>` marker contains the final post-import/post-compile verdict. Use `UnityUse status --task-id <id>` for pull recovery or `UnityUse status --tasks` when the stub response was lost. The Registry survives domain reloads and is cleared on Editor restart; wire request IDs remain transport details, not a second agent-facing handle.
+**Universal Task rules**: every accepted asynchronous submission returns one `task_id`; scheduled/started/phase/completed logs share it, and completion is idempotent. `status --task-id <id>` is the pull twin; `status --tasks` recovers IDs after a lost stub. Editor Registry state survives domain reloads and clears on Editor restart; Runtime Player Registry is process-memory. Request IDs are transport/debug details, never an agent handle.
+
+**Per-command completion semantics**: refresh completes only after post-import/post-compile verdict; tests/scan complete when the runner finishes (NUnit failed>0 is still `completed`; compile/stale/start failures are `failed`); play_mode completes only at the requested Entered state; screenshots complete on a fresh non-empty file or explicit capture/timeout failure; one USL run (including repeat and quick click) is exactly one Task, and domain reload terminates it as `cancelled/domain_reload` without resuming.
 
 **run_tests default scope**: a bare `run_tests` (no filters) runs YOUR project's tests only — the tool package's own test assemblies are excluded, and the completion marker carries `note: "tool package tests excluded (N assemblies) — pass --include-tool-tests to include"`. Pass `--include-tool-tests` to run everything. Explicit `--assembly`/`--fixture`/`--test`/`--category` is taken as informed choice and never filtered. Also: `run_tests` refuses to start while the active scene has unsaved changes (Unity's runner would pop a BLOCKING save dialog) — save or discard first, e.g. `execute_script` with `EditorSceneManager.SaveOpenScenes()`.
 

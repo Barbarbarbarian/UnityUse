@@ -12,13 +12,11 @@ public class ScanTestCommand : UnityCommandBase
         name: "scan_test",
         description: "Scan for EditMode NUnit tests (async — returns stub; poll get_logs for results)",
         usage: "scan_test [--assembly=NAME] [--category=NAME] [--test-mode=edit|play|both]",
-        detailDescription: @"Scan for NUnit tests asynchronously. Returns a stub immediately with a timestamp.
+        detailDescription: @"Scan for NUnit tests asynchronously. Returns a task_id immediately.
 
-Scanning runs on the next editor frame via Unity's TestRunnerApi (frame-driven async).
-When scanning completes, a marker is written to the Unity Console log:
-  [UnityUse] ===== scan_test finished: {""assemblies"":[...],""total_test_count"":N} =====
-
-Use get_logs --since <timestamp> --filter ""scan_test finished"" to poll for results.
+Wait for THIS scan with:
+  await_log --filter ""task completed id=<task_id>"" --since <response timestamp>
+or query status --task-id. The legacy scan_test finished marker still carries the full tree.
 
 Parameters (all optional):
 - assembly:   Filter by assembly name (e.g., ""MyGame.Tests"", without .dll suffix)
@@ -88,7 +86,8 @@ Full qualified names (full_name) can be used directly with run_tests --fixture o
 
             var status = GetStringProperty(result, "status") ?? "";
             var message = GetStringProperty(result, "message") ?? "";
-            var timestamp = GetStringProperty(result, "timestamp") ?? "";
+            var taskId = GetStringProperty(result, "task_id");
+            var timestamp = GetStringProperty(root, "timestamp");
 
             if (status == "error")
             {
@@ -97,11 +96,10 @@ Full qualified names (full_name) can be used directly with run_tests --fixture o
             }
 
             Console.WriteLine(message);
-
-            if (!string.IsNullOrEmpty(timestamp))
+            if (!string.IsNullOrEmpty(taskId) && !string.IsNullOrEmpty(timestamp))
             {
-                Console.WriteLine($"timestamp: {timestamp}");
-                Console.WriteLine($"(poll with: get_logs --since \"{timestamp}\" --filter \"scan_test finished\")");
+                Console.WriteLine($"Task: {taskId}");
+                Console.WriteLine($"Wait: UnityUse await_log --filter \"task completed id={taskId}\" --since \"{timestamp}\"");
             }
         }
         catch (JsonException)
@@ -120,13 +118,11 @@ public class RunTestsCommand : UnityCommandBase
         name: "run_tests",
         description: "Run EditMode NUnit tests (async — returns stub; poll get_logs for results)",
         usage: "run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests] [--force]",
-        detailDescription: @"Run EditMode NUnit tests asynchronously. Returns a stub immediately with a timestamp.
+        detailDescription: @"Run EditMode NUnit tests asynchronously. Returns a task_id immediately.
 
-Tests execute on the next editor frame via EditorApplication.delayCall.
-When tests complete, a marker is written to the Unity Console log:
-  [UnityUse] ===== run_tests finished: {""passed"":N,""failed"":M,...} =====
-
-Use get_logs --since <timestamp> --filter ""run_tests finished"" to poll for results.
+Wait with await_log --filter ""task completed id=<task_id>"" --since <response timestamp>,
+or query status --task-id. NUnit test failures still complete the Task; compile/stale/start
+failures terminate as failed. The legacy run_tests finished marker carries full failures.
 
 Default scope: a bare run_tests (no filters) EXCLUDES the tool package's own test
 assemblies — you run YOUR project's tests, not the tool's (the marker carries a note
@@ -220,7 +216,8 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
 
             var status = GetStringProperty(result, "status") ?? "";
             var message = GetStringProperty(result, "message") ?? "";
-            var timestamp = GetStringProperty(result, "timestamp") ?? "";
+            var taskId = GetStringProperty(result, "task_id");
+            var timestamp = GetStringProperty(root, "timestamp");
 
             if (status == "error")
             {
@@ -229,11 +226,10 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
             }
 
             Console.WriteLine(message);
-
-            if (!string.IsNullOrEmpty(timestamp))
+            if (!string.IsNullOrEmpty(taskId) && !string.IsNullOrEmpty(timestamp))
             {
-                Console.WriteLine($"timestamp: {timestamp}");
-                Console.WriteLine($"(poll with: get_logs --since \"{timestamp}\" --filter \"run_tests finished\")");
+                Console.WriteLine($"Task: {taskId}");
+                Console.WriteLine($"Wait: UnityUse await_log --filter \"task completed id={taskId}\" --since \"{timestamp}\"");
             }
         }
         catch (JsonException)

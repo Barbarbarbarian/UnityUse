@@ -25,14 +25,14 @@ snake_case。所有工具均为 stateless 短连接，不会占住单实例管�
 DSH 特有语义：
 
 - `wait` / `wait_timeout_sec` 是**插件侧**实现的等待（服务端 DTO 无这些字段，转发前剥离）
-  ——`run_usl` 等到终态、`play_mode` 轮询 ping.is_playing
+  ——`run_usl` / `play_mode` 均按 stub 返回的 task_id 轮询 `status(task_id)`，后一次运行不会抢走前一次等待的终态
 - `unity_use_execute_script` Editor 侧为文件形态（写 `.ucmd` 进工程再传 `script_path`，
   响应带 `data.return_value`/`data.output`）；`unity_use_execute_code` 内联，短探针首选
 - `unity_use_refresh_assets` 返回 `task_id` 和 pre-state；`unity_use_get_logs` 以
   `task completed id=<task_id>` 为完成过滤，`unity_use_status` 的 `task_id`/`tasks`
   参数提供跨域重载后的 pull 查询，最终真值是完成结果中的 post-state
-- `unity_use_capture_screenshot` 返回 file_path——Game 视图帧末异步落盘，读文件前稍候；
-  图像用宿主自己的读图工具看
+- `unity_use_capture_screenshot` 异步路径返回 task_id + file_path——以 `status(task_id)` /
+  `task completed` 为文件终态，图像用宿主自己的读图工具看
 - 三个文档工具（`unity_use_script_ref` / `unity_use_usl_ref` / `unity_use_workflow`）随包
   携带本地 markdown 副本，无需 Unity 连接；无参返回 overview，未知 section 报错并列出可用项
   （与 MCP 行为一致）

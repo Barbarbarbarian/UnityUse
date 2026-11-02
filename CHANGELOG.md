@@ -12,15 +12,21 @@ it became a derived field), not official release dates.
 
 ### Added
 
-- **TaskRegistry + refresh_assets Task lifecycle** — asynchronous refreshes now return a
-  stable `task_id` (`refresh_assets_yyyyMMddTHHmmssfffZ`) alongside the pre-refresh verdict;
-  scheduled/started/phase/completed logs share that ID, and the unique terminal marker carries
-  the final post-import/post-compile verdict. Registry state survives domain reloads via
-  SessionState, resets on Editor restart, retains all active plus the latest 100 terminal tasks,
-  and never exposes wire request IDs or PAQ payloads as agent workflow state.
-- **Task queries through `status`** — `status --task-id <id>` retrieves one task and its terminal
-  result; `status --tasks` lists active/recent tasks for recovery after a lost stub response.
-  The same optional selectors ship through CLI, MCP and DSH without adding another status verb.
+- **Task lifecycle for every cross-frame command** — TaskRegistry moved to the Runtime assembly and is
+  shared by Editor and Players (Editor: SessionState across domain reloads, reset on Editor restart;
+  Player: process memory). `refresh_assets`, `run_tests`, `scan_test`, `play_mode`, asynchronous
+  `capture_screenshot`, and `run_usl`/`click_ui --real` all return one stable `task_id`
+  (`<kind>_yyyyMMddTHHmmssfffZ`); scheduled/started/phase/completed logs share it and completion is
+  idempotent. Command semantics: refresh completes with the post-import/post-compile verdict; test
+  runner completion is `completed` even when NUnit cases fail (compile/stale/start failures are
+  `failed`); play_mode waits for the requested Entered state across its reload; screenshots finish
+  only on a fresh file or explicit capture/timeout failure; one accepted USL run (including repeat
+  and quick click) is exactly one Task, and domain reload terminates it as `cancelled/domain_reload`
+  without claiming step resume.
+- **Task queries through `status` on both hosts** — `status --task-id <id>` retrieves one task and
+  its terminal result; `status --tasks` lists active/recent tasks for recovery after a lost stub
+  response. The same optional selectors ship through CLI, MCP, Runtime Players, and DSH without
+  adding another status verb; wire request IDs remain transport/debug details.
 - **NamedPipe transport regression suite in Windows CI** — real cross-generation reconnect tests
   now run alongside the existing connection/exit-code contract checks on every push and PR.
 - **`status` command** (Editor only) — one-shot read-only snapshot of the connected editor:
@@ -34,8 +40,8 @@ it became a derived field), not official release dates.
   instead of failing the whole command — status is what agents call when they suspect
   the editor is misbehaving, so it must stay usable when things misbehave), and cheap.
   Ships across CLI (`UnityUse status`), MCP (`status` tool, verbatim passthrough), and
-  the dsh plugin (`unity_use_status`). Runtime Player connections return unknown-command
-  (v1 scope, documented in RuntimePlayer.md).
+  the dsh plugin (`unity_use_status`); Runtime Player connections return the platform
+  section set described in the dual-platform entry below.
 - **Idempotent-refresh pointer** — consecutive "nothing to compile" refreshes now count
   (SessionState, survives domain reloads, editor-restart reset is correct semantics):
   the 2nd consecutive up-to-date refresh appends "run status instead of re-refreshing"
@@ -302,6 +308,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **Legacy async markers are detail channels now** — `run_tests finished`, `scan_test finished`,
+  `usl finished`, and screenshot markers remain compatible and carry `task_id`, but identity,
+  waiting, and terminal truth move to the unique `task completed id=<task_id>` marker plus
+  `status(task_id)`. MCP and DSH `wait` implementations now poll the submitted task_id (no more
+  accepting a later run's global USL terminal state or an unrelated manual play-mode toggle).
+- **Runtime Player screenshots are truly asynchronous** — ScreenCapture submissions now return
+  `task_id/status/completion_marker`, delete/replace the target file up front, serialize captures
+  on the same output path, and complete only when a fresh non-empty file lands (or capture/10s
+  timeout fails). Default screenshot filenames include milliseconds.
 - **refresh_assets verdict phases are explicit** — the stub's `script_compile` is now documented
   and worded as a pre-refresh snapshot of assets already known to the compilation pipeline;
   unimported additions/deletions are no longer covered by an over-broad "already compiled"
@@ -1303,6 +1318,10 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **run_tests no longer deletes its own Task during fixture isolation** — NUnit fixtures clear
+  TaskRegistry between tests, which used to erase the active run_tests task itself and leave only
+  the legacy marker. Test cleanup now preserves working run_tests records, so the outer Task can
+  reach its real completed state and remain queryable after RunFinished.
 - **Late responses can no longer cross NamedPipe connections** — requests carry their source
   connection generation through main-thread dispatch, and replies are dropped when that generation
   is no longer current. Core also validates response correlation IDs and ping result shape, while

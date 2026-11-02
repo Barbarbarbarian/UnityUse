@@ -13,17 +13,21 @@ public class CaptureScreenshotCommand : UnityCommandBase
     public CaptureScreenshotCommand() : base(
         name: "capture_screenshot",
         alias: "ss",
-        description: "Capture Scene or Game view screenshot",
+        description: "Capture Scene or Game view screenshot (async paths return a Task ID)",
         usage: "capture_screenshot [target] [--output=PATH] [--id=N] [--view=scene|game] [--timeout=SEC]",
         detailDescription: @"Capture a screenshot of the Unity Scene or Game view.
+
+Asynchronous paths (Game view, targeted Scene view, Runtime Player) return task_id +
+file_path. The authoritative terminal state is 'task completed id=<task_id>' / status
+--task-id (fresh file landed, capture failure, or timeout); a locally visible file is a
+read convenience, not the verdict.
 
 Parameters:
 - target: Target object path or name (optional, Scene view only, focuses camera on this object)
 - --output: Output file path (optional, defaults to project Temp directory)
 - --id: Target object InstanceId (optional, Scene view only)
 - --view: View type - 'scene' or 'game' (default: scene)
-- --timeout: Client-side wait in seconds, integer 1-3600 (default 15). Background editors'
-  off-screen fallback can exceed the default — extend per call like execute_* --timeout
+- --timeout: Client-side wire wait in seconds, integer 1-3600 (default 15).
 
 The screenshot is saved as PNG format at the view's current resolution.
 Game view capture is asynchronous (written at end of frame) and includes UI.
@@ -178,7 +182,19 @@ Examples:
                     filePath = filePathElem.GetString();
                 }
 
-                // 异步截图（game 视图）的提示信息——文件尚未写盘，需本地校验
+                var taskId = result.TryGetProperty("task_id", out var taskIdElem) &&
+                             taskIdElem.ValueKind == JsonValueKind.String
+                    ? taskIdElem.GetString() : null;
+                var timestamp = root.TryGetProperty("timestamp", out var timestampElem) &&
+                                timestampElem.ValueKind == JsonValueKind.String
+                    ? timestampElem.GetString() : null;
+                if (!string.IsNullOrEmpty(taskId) && !string.IsNullOrEmpty(timestamp))
+                {
+                    Console.WriteLine($"Task: {taskId}");
+                    Console.WriteLine($"Wait: UnityUse await_log --filter \"task completed id={taskId}\" --since \"{timestamp}\"");
+                }
+
+                // 异步截图（game 视图/targeted scene）的提示信息——文件尚未写盘，需本地校验
                 var hasAsyncNote = result.TryGetProperty("message", out var messageElem) &&
                                    messageElem.ValueKind == JsonValueKind.String;
                 var asyncNote = hasAsyncNote ? messageElem.GetString() : null;
@@ -188,25 +204,16 @@ Examples:
                     if (isRemote)
                     {
                         // 远程 Player 的文件路径在远端机器，本地无法 File.Exists 校验
-                        Console.WriteLine($"Screenshot saved (remote): {filePath}");
+                        Console.WriteLine($"Screenshot scheduled (remote): {filePath}");
                     }
                     else if (asyncNote != null)
                     {
-                        // 异步写盘：本地 poll File.Exists，落盘失败时明确报错（而非误报 "saved"）
+                        // 异步写盘：本地 poll File.Exists 只是读盘便利；Unity 侧 Task 才是权威终态。
                         Console.WriteLine($"Screenshot scheduled (async): {filePath}");
-                        Console.WriteLine($"Note: {asyncNote}");
-                        if (!WaitForFileWritten(filePath, timeoutSeconds: 10))
-                        {
-                            var origColor = Console.ForegroundColor;
-                            Console.ForegroundColor = ConsoleColor.Yellow;
-                            Console.WriteLine($"Warning: file was not written within 10s — the game view may not be rendering frames (editor unfocused/minimized, game view closed). Focus the editor and Game view, then retry.");
-                            Console.WriteLine($"Diagnostics: get_logs --filter \"screenshot_gameview finished\" — the editor-side watchdog reports a timeout with paused/focused state, or a completion marker with frame metadata (frame_before/frame_after).");
-                            Console.ForegroundColor = origColor;
-                        }
-                        else
-                        {
+                        if (WaitForFileWritten(filePath, timeoutSeconds: 10))
                             Console.WriteLine($"Screenshot saved: {filePath}");
-                        }
+                        else
+                            Console.WriteLine("File not visible locally yet — use the Task status/marker above for the authoritative result.");
                     }
                     else
                     {

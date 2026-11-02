@@ -21,9 +21,9 @@ Semantics: 'respond first, switch next frame'. The command returns a stub immedi
 the actual switch is scheduled via the pending-action queue. Both entering and exiting
 Play mode trigger a domain reload (the pipe disconnects briefly and reconnects).
 
-Confirmation: the switch logs a marker — await it with
-  await_log --since <response timestamp> --filter ""play mode changed""
-(Exit 0 = switched; the marker names the target mode).",
+Confirmation: the response carries a task_id that survives the reload it triggers — await
+  await_log --since <response timestamp> --filter ""task completed id=<task_id>""
+or query status --task-id <task_id>.",
         validator: _ => true,
         action: ExecutePlayMode)
     {
@@ -73,6 +73,13 @@ Confirmation: the switch logs a marker — await it with
                     targetMode = GetStringProperty(result, "mode");
                     var message = GetStringProperty(result, "message");
                     if (message != null) Console.WriteLine(message);
+                    var taskId = GetStringProperty(result, "task_id");
+                    var timestamp = GetStringProperty(doc.RootElement, "timestamp");
+                    if (!string.IsNullOrEmpty(taskId) && !string.IsNullOrEmpty(timestamp))
+                    {
+                        Console.WriteLine($"Task: {taskId}");
+                        Console.WriteLine($"Wait: UnityUse await_log --filter \"task completed id={taskId}\" --since \"{timestamp}\" --timeout 150");
+                    }
                 }
             }
             catch

@@ -13,7 +13,7 @@ namespace UnityUse.Mcp.Server.Tools;
 public class InteractionTools : StatelessToolBase
 {
     [McpServerTool(Title = "Toggle Play Mode", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false),
-     Description("Enter/exit Play mode (Editor only). Semantics are 'respond first, execute later': the command returns immediately and the actual switch happens on the next frame; entering or exiting Play mode both trigger a domain reload (the pipe drops briefly and recovers automatically). Completion check: poll the is_playing field of ping, or get_logs filtered by 'play mode changed'. status is scheduled (queued) / noop (already in target mode) / busy (a switch is already in progress).")]
+     Description("Enter/exit Play mode (Editor only). Responds first and switches on a later frame; the response carries a task_id that survives the reload the switch triggers. Query status(task_id=...) or wait for the unique 'task completed id=<task_id>' marker. status is working / noop / busy.")]
     public async Task<string> PlayMode(
         [Description("Target mode: enter / exit / toggle (default toggle)")] PlayModeAction action = PlayModeAction.Toggle,
         [Description("Whether to wait for the switch to complete (default false)")] bool wait = false,
@@ -22,7 +22,7 @@ public class InteractionTools : StatelessToolBase
         Logger.Debug($"PlayMode called, action={action}, wait={wait}, wait_timeout_sec={wait_timeout_sec}");
 
         string? status = null;
-        string? targetMode = null;
+        string? taskId = null;
 
         var response = await ExecuteAsync(async connection =>
         {
@@ -31,16 +31,15 @@ public class InteractionTools : StatelessToolBase
                    ?? JsonSerializer.Serialize(new ErrorResponse { Error = "No response from Unity" }, JsonOptions);
         });
 
-        // 解析 stub，提取 status/mode
+        // 解析 stub，提取 status/task_id
         try
         {
             using var doc = JsonDocument.Parse(response);
             if (doc.RootElement.TryGetProperty("result", out var result))
             {
                 status = result.TryGetProperty("status", out var s) ? s.GetString() : null;
-                targetMode = result.TryGetProperty("mode", out var m) ? m.GetString() : null;
+                taskId = result.TryGetProperty("task_id", out var t) ? t.GetString() : null;
             }
-            // 外层失败（如连接错误）直接透传
             if (doc.RootElement.TryGetProperty("success", out var successElem) &&
                 successElem.ValueKind == JsonValueKind.False)
             {
@@ -52,53 +51,55 @@ public class InteractionTools : StatelessToolBase
             return response;
         }
 
-        if (!wait || status != "scheduled" || targetMode == null)
+        if (!wait || status != "working" || string.IsNullOrEmpty(taskId))
             return response;
 
-        // wait：用独立短连接轮询 ping（不走 ExecuteAsync——避免占用全局信号量/长占主连接，
-        // 管道服务器是单连接串行的，持有主连接会让轮询连接全部排队超时）
-        var expectPlaying = targetMode == "play";
         var sw = System.Diagnostics.Stopwatch.StartNew();
-
         while (sw.Elapsed.TotalSeconds < wait_timeout_sec)
         {
             await Task.Delay(1000);
-
-            var config = ConfigManager.LoadConnection();
-            if (config == null || string.IsNullOrEmpty(config.Name)) break;
-
-            try
-            {
-                using var pollConn = new ConnectionManager();
-                ConnectResult connectResult;
-                if (config.IsTcp)
-                    connectResult = await pollConn.ConnectTcpAsync(config.Host!, config.Port!.Value, token: config.Token);
-                else
-                    connectResult = await pollConn.ConnectAsync(config.Name);
-
-                if (!connectResult.Success) continue; // 域重载中
-
-                var pingResponse = await pollConn.SendCommandAsync("ping", null);
-                if (pingResponse == null) continue;
-
-                using var pingDoc = JsonDocument.Parse(pingResponse);
-                if (pingDoc.RootElement.TryGetProperty("result", out var pingResult) &&
-                    pingResult.TryGetProperty("is_playing", out var playingElem))
-                {
-                    var isPlaying = playingElem.ValueKind == JsonValueKind.True;
-                    if (isPlaying == expectPlaying)
-                    {
-                        return AppendWaitResult(response, true, sw.Elapsed.TotalSeconds);
-                    }
-                }
-            }
-            catch
-            {
-                // 重载期间连接异常属正常，继续轮询
-            }
+            var taskStatus = await PollTaskStatus(taskId!);
+            if (taskStatus == "completed")
+                return AppendWaitResult(response, true, sw.Elapsed.TotalSeconds);
+            if (taskStatus == "failed" || taskStatus == "cancelled")
+                return MergeWaitStatus(response, taskStatus, sw.Elapsed.TotalSeconds);
         }
 
         return AppendWaitResult(response, false, sw.Elapsed.TotalSeconds);
+    }
+
+    /// <summary>独立短连接按 task_id 查询状态；重载/断连返回 null 继续轮询。</summary>
+    private static async Task<string?> PollTaskStatus(string taskId)
+    {
+        var config = ConfigManager.LoadConnection();
+        if (config == null || string.IsNullOrEmpty(config.Name)) return null;
+        try
+        {
+            using var pollConn = new ConnectionManager();
+            ConnectResult connectResult;
+            if (config.IsTcp)
+                connectResult = await pollConn.ConnectTcpAsync(config.Host!, config.Port!.Value, token: config.Token);
+            else
+                connectResult = await pollConn.ConnectAsync(config.Name);
+            if (!connectResult.Success) return null;
+
+            var response = await pollConn.SendCommandAsync("status", new { task_id = taskId });
+            if (response == null) return null;
+            using var doc = JsonDocument.Parse(response);
+            if (doc.RootElement.TryGetProperty("result", out var result) &&
+                result.TryGetProperty("task", out var task) &&
+                task.TryGetProperty("status", out var statusElem))
+            {
+                return statusElem.GetString();
+            }
+            if (result.TryGetProperty("found", out var found) && found.ValueKind == JsonValueKind.False)
+                return "not_found";
+            return null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     [McpServerTool(Title = "Fill Input Field", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
@@ -147,7 +148,7 @@ public class InteractionTools : StatelessToolBase
         [Description("Path to the .usl script (project-root-relative supported / .usl suffix auto-appended); provide this or code")] string? script_path = null,
         [Description("Inline UIS script text; provide this or script_path")] string? code = null,
         [Description("Script execution timeout in seconds (default 60)")] double? timeout_sec = null,
-        [Description("Block until a terminal state (recommended for short scripts; default false returns immediately, then run status or get_logs --filter \"usl finished\")")] bool wait = false,
+        [Description("Block until this submission's task_id reaches a terminal state (completed/failed/cancelled; default false returns immediately)")] bool wait = false,
         [Description("Wait timeout in seconds (default 120)")] int wait_timeout_sec = 120,
         [Description("Delete the script file on success (default false)")] bool delete_on_success = false,
         [Description("Pause after the script finishes in Editor Play mode (default true — the world only advances while the script drives it, enabling turn-based assertions)")] bool? pause_on_finish = null,
@@ -190,36 +191,27 @@ public class InteractionTools : StatelessToolBase
 
         if (!wait) return response;
 
-        // wait：独立短连接轮询 usl_status（不走 ExecuteAsync——避免占用全局信号量；
-        // 管道服务器单连接串行，持主连接会让轮询连接全部排队超时）
+        string? taskId = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(response);
+            if (doc.RootElement.TryGetProperty("result", out var result) &&
+                result.TryGetProperty("task_id", out var idElem))
+                taskId = idElem.GetString();
+        }
+        catch { return response; }
+        if (string.IsNullOrEmpty(taskId))
+            return MergeWaitStatus(response, "wait_unavailable", 0, "stub carried no task_id");
+
         var sw = System.Diagnostics.Stopwatch.StartNew();
         while (sw.Elapsed.TotalSeconds < wait_timeout_sec)
         {
             await Task.Delay(300);
-            var config = ConfigManager.LoadConnection();
-            if (config == null || string.IsNullOrEmpty(config.Name)) break;
-            try
-            {
-                using var pollConn = new ConnectionManager();
-                ConnectResult connectResult;
-                if (config.IsTcp)
-                    connectResult = await pollConn.ConnectTcpAsync(config.Host!, config.Port!.Value, token: config.Token);
-                else
-                    connectResult = await pollConn.ConnectAsync(config.Name);
-                if (!connectResult.Success) continue;
-
-                var statusResp = await pollConn.SendCommandAsync("usl_status", null);
-                if (statusResp == null) continue;
-                using var statusDoc = JsonDocument.Parse(statusResp);
-                if (statusDoc.RootElement.TryGetProperty("result", out var st) &&
-                    st.TryGetProperty("status", out var statusElem))
-                {
-                    var status = statusElem.GetString();
-                    if (status is "completed" or "failed" or "aborted" or "idle")
-                        return MergeWaitStatus(response, status, sw.Elapsed.TotalSeconds);
-                }
-            }
-            catch { /* 重载/断连期间继续轮询 */ }
+            var taskStatus = await PollTaskStatus(taskId!);
+            if (taskStatus is "completed" or "failed" or "cancelled")
+                return MergeWaitStatus(response, taskStatus, sw.Elapsed.TotalSeconds);
+            if (taskStatus == "not_found")
+                return MergeWaitStatus(response, "not_found", sw.Elapsed.TotalSeconds);
         }
         return MergeWaitStatus(response, "wait_timeout", sw.Elapsed.TotalSeconds);
     }
@@ -237,7 +229,7 @@ public class InteractionTools : StatelessToolBase
     }
 
     /// <summary>把 wait 结果合并进 stub 响应 JSON。</summary>
-    private static string MergeWaitStatus(string stubJson, string status, double elapsedSec)
+    private static string MergeWaitStatus(string stubJson, string status, double elapsedSec, string? note = null)
     {
         try
         {
@@ -251,6 +243,7 @@ public class InteractionTools : StatelessToolBase
                         prop.WriteTo(writer);
                 writer.WriteString("wait_final_status", status);
                 writer.WriteNumber("wait_elapsed_sec", Math.Round(elapsedSec, 1));
+                if (note != null) writer.WriteString("wait_note", note);
                 writer.WriteEndObject();
             }
             return System.Text.Encoding.UTF8.GetString(stream.ToArray());

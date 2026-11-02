@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityUse.Editor.Utils;
+using UnityUse.Runtime.Tasks;
 
 namespace UnityUse.Test.Editor
 {
@@ -21,6 +22,9 @@ namespace UnityUse.Test.Editor
 
         [TearDown]
         public void TearDown() => SetUp();
+
+        private static int CountExcludingActiveRunTests() =>
+            TaskRegistry.ListActiveAndRecent().Count(r => r.kind != "run_tests");
 
         [Test]
         public void Schedule_UsesKindAndCompactUtcMilliseconds()
@@ -74,7 +78,7 @@ namespace UnityUse.Test.Editor
             TaskRegistry.Start(id);
 
             TaskRegistry.ClearMemoryForTest();
-            Assert.AreEqual(0, TaskRegistry.Count);
+            Assert.AreEqual(0, CountExcludingActiveRunTests());
             TaskRegistry.RestoreForTest();
 
             var restored = TaskRegistry.Get(id)!;
@@ -94,9 +98,24 @@ namespace UnityUse.Test.Editor
             }
             var active = TaskRegistry.Schedule("refresh_assets");
 
-            Assert.AreEqual(101, TaskRegistry.Count);
+            Assert.AreEqual(101, CountExcludingActiveRunTests());
             Assert.IsNotNull(TaskRegistry.Get(active));
-            Assert.AreEqual(100, TaskRegistry.ListActiveAndRecent().Count(r => r.status != TaskRegistry.StatusWorking));
+            Assert.AreEqual(100, TaskRegistry.ListActiveAndRecent().Count(r => r.status != TaskRegistry.StatusWorking && r.kind != "run_tests"));
+        }
+
+        [Test]
+        public void ClearForTest_PreservesWorkingRunTestsUntilTerminal()
+        {
+            var running = TaskRegistry.Schedule("run_tests");
+            var other = TaskRegistry.Schedule("refresh_assets");
+
+            TaskRegistry.ClearForTest();
+
+            Assert.IsNotNull(TaskRegistry.Get(running));
+            Assert.IsNull(TaskRegistry.Get(other));
+            TaskRegistry.Complete(running, TaskRegistry.StatusCompleted);
+            TaskRegistry.ClearForTest();
+            Assert.IsNull(TaskRegistry.Get(running));
         }
 
         [Test]

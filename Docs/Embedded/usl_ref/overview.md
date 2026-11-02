@@ -5,7 +5,7 @@ Verbs come in two families:
 - **Input verbs** (click/drag/type etc., physical input simulation, bound by the physical-fidelity contract — occluded/hidden targets are reported or rejected)
 - **Action verbs** (log/pause_editor/stop_play/screenshot/profiler etc., world and editor operations).
 
-Run: `UnityUse usl <file.usl> --wait` (or the MCP tool `run_usl`).
+Run: `UnityUse usl <file.usl>` (or the MCP tool `run_usl`; MCP `wait=true` blocks client-side). One accepted run returns one `task_id` — wait for `task completed id=<task_id>` or query `status --task-id`.
 
 **Boundary with UCMD**: UCMD governs what the world "is like" (synchronous single-frame computation/manipulation), USL governs "when what happens" (cross-frame sequences). Decision trichotomy: observe → tools (get_object etc.); manipulate/compute → `execute_script`; sequence → `run_usl`.
 
@@ -18,7 +18,7 @@ wait-until-active Canvas/Panel/ConfirmBtn timeout 5s
 click Canvas/Panel/ConfirmBtn
 ```
 
-Save as `.usl`, then run `usl <file> --wait`; on failure it early-stops by default and reports the four-element error (see below).
+Save as `.usl`, then run `usl <file>` and await its Task; on failure it early-stops by default and reports the four-element error (see below).
 
 ## Verb Quick Reference
 

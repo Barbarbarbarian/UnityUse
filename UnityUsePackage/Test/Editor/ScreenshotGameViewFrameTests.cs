@@ -7,8 +7,10 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using Newtonsoft.Json.Linq;
 using UnityUse.Editor.Commands;
 using UnityUse.Editor.Utils;
+using UnityUse.Runtime.Tasks;
 
 namespace UnityUse.Test.Editor
 {
@@ -28,6 +30,7 @@ namespace UnityUse.Test.Editor
         public void SetUp()
         {
             _logs.Clear();
+            TaskRegistry.ClearForTest();
             Application.logMessageReceived += Capture;
         }
 
@@ -37,6 +40,7 @@ namespace UnityUse.Test.Editor
             Application.logMessageReceived -= Capture;
             // 同步测试不泵 update——挂着的看护会在交互 runner 泵动后误报超时，必须拆除
             ScreenshotCommands.ClearGameViewWatchesForTest();
+            TaskRegistry.ClearForTest();
         }
 
         private void Capture(string condition, string stackTrace, LogType type) => _logs.Add((condition, type));
@@ -151,6 +155,41 @@ namespace UnityUse.Test.Editor
                 StringAssert.Contains(path, logText);
                 StringAssert.Contains("screenshot_gameview finished: success=true", logText, "完成 marker");
                 StringAssert.Contains("frame_after=", logText, "完成 marker 带帧元数据");
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void Executor_RegisteredTask_CompletesWithFileResult()
+        {
+            var path = TempCapturePath("unityuse_capture_task_test.png");
+            try
+            {
+                File.WriteAllText(path, "png");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(1));
+                var taskId = TaskRegistry.Schedule("capture_screenshot");
+                var intent = new PendingActionQueue.PendingIntent
+                {
+                    id = taskId,
+                    kind = "screenshot_gameview",
+                    payloadJson = SerializePayload(new ScreenshotCommands.GameViewCapturePayload
+                    {
+                        file_path = path,
+                        requested_at_ticks = DateTime.UtcNow.AddSeconds(-1).Ticks,
+                        frame_before = 10,
+                    }),
+                };
+
+                ScreenshotCommands.ExecuteGameViewScreenshot(intent);
+
+                var task = TaskRegistry.Get(taskId)!;
+                Assert.AreEqual(TaskRegistry.StatusCompleted, task.status);
+                Assert.AreEqual(path, task.result!["file_path"]!.Value<string>());
+                StringAssert.Contains($"task_id={taskId}",
+                    string.Join("\n", _logs.Select(l => l.condition)));
             }
             finally
             {

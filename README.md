@@ -154,15 +154,15 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `list_addons`                                                                  | ✓              |    -    | 列出可用的 Addon 脚本                                       |
 | `get_logs`                                                                     | ✓              |    ✓    | 获取 Unity Console 日志（Runtime 环形缓冲区）                   |
 | `await_log`                                                                    | ✓              |    ✓    | 阻塞等待日志条目出现（每轮新鲜连接——跨域重载存活，轮询间隙管道对其他客户端可用；仅 CLI，MCP parity 待 0.3.0） |
-| `capture_screenshot`                                                           | ✓              |    ✓    | 截取 Game 视图（Runtime 使用 ScreenCapture）                 |
+| `capture_screenshot`                                                           | ✓              |    ✓    | 截图；异步路径返回 task_id，文件落盘/超时终结（Runtime 使用 ScreenCapture） |
 | `refresh_assets`                                                               | ✓              |    -    | 刷新并编译；返回 task_id + pre-state，Complete marker 携带跨域重载后的最终裁决（Editor only） |
 | `status`                                                                       | ✓              |    -    | 实例快照；Editor 另支持 `--task-id` 单查任务、`--tasks` 查活跃/近期任务 |
-| `scan_test`                                                                    | ✓              |    -    | 扫描 NUnit 测试（异步 stub + marker log 轮询，Editor only）     |
-| `run_tests`                                                                    | ✓              |    -    | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only）   |
-| `play_mode`                                                                    | ✓              |    -    | 进入/退出 Play 模式（Editor only；确认走 await_log "play mode changed"）|
+| `scan_test`                                                                    | ✓              |    -    | 扫描 NUnit 测试（异步 task + 兼容 marker，Editor only）     |
+| `run_tests`                                                                    | ✓              |    -    | 运行 NUnit 测试（异步 task；NUnit 失败仍 completed，EditMode only）   |
+| `play_mode`                                                                    | ✓              |    -    | 进入/退出 Play 模式（Editor only；task 跨它触发的域重载）|
 | `click_ui`                                                                     | ✓              |    ✓    | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发）       |
 | `fill_input_field`                                                             | ✓              |    ✓    | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`）        |
-| `run_usl`                                                             | ✓              |    ✓    | 执行 USL 时序脚本（CLI：`usl`）                      |
+| `run_usl`                                                             | ✓              |    ✓    | 执行 USL 时序脚本；一次运行一个 task_id（CLI：`usl`）                      |
 
 | `usl_abort`                                                                  | ✓              |    ✓    | 中止输入脚本并释放按住的输入（CLI：`usl_abort`）                      |
 | `profile_analyze`                                                              | ✓              |    -    | Profiler 帧分析（Editor only；CLI 同名）                    |
@@ -236,7 +236,7 @@ wait-until-active Canvas/MainHUD timeout 5s
 - **双后端自动选择**：dispatch（uGUI 事件分发，编辑态/播放态可用）与 injected（Input System 虚拟设备，真实输入管线可见——游戏自己的轮询代码也能看到；实验特性）；运行中状态随 `status` 的 usl 节实时可查、`usl_abort` 随时可中止
 - **人机闭环**：编辑器内置 Input Recorder 可把真人操作录成 `.usl` 脚本（[录制器指南](Docs/USLRecorder.md)）——"人演示一次 → agent 验证并重复 N 次"；可运行示例见 `UnityUsePackage/Samples~/USL/`
 
-运行：`run_usl`（CLI：`usl`）提交，终态确认走 `await_log "usl finished"` 或 `status` 的 usl 节；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。
+运行：`run_usl`（CLI：`usl`）提交，一次被接受的运行一个 task_id，终态走 `await_log "task completed id=<task_id>"` 或 `status --task-id`（进度仍在 status 的 usl 节）；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。
 
 
 ## 不接 AI 也能用

@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using UnityEngine;
+using UnityUse.Runtime.Tasks;
 
 namespace UnityUse.Usl
 {
@@ -12,6 +13,8 @@ namespace UnityUse.Usl
     {
         public double TimeoutSec = 60;
         public int MaxEvents = 10000;
+        /// <summary>为本次被接受的运行创建并终结一个 Task（调度器单测可关闭）。</summary>
+        public bool TrackTask;
         /// <summary>终态回调（主线程）：marker 日志、pause_on_finish、delete_on_success 在命令层挂这里。</summary>
         public Action<UslRunSnapshot>? OnFinished;
     }
@@ -34,6 +37,7 @@ namespace UnityUse.Usl
         /// <summary>环境性告警（编辑模式射线降级等，一次性说明，不逐行刷屏）。</summary>
         public string? note;
         public string? script_path;
+        public string task_id = "";
         public string backend = "";
         /// <summary>提交时是否在播放态——退出 Play 的终止裁决用（编辑态提交的脚本跨 Play 继续跑是设计行为）。</summary>
         public bool submitted_in_play;
@@ -130,15 +134,22 @@ namespace UnityUse.Usl
             _deadlineSec = options.TimeoutSec;
             _lastFailureLine = -1;   // 新运行重新计数：上一轮的失败行去重不能吞本轮失败
 
+            var taskId = options.TrackTask ? TaskRegistry.Schedule("run_usl") : "";
             _snapshot = new UslRunSnapshot
             {
                 status = "running",
                 total_lines = timeline.TotalLines,
                 script_path = scriptPath,
+                task_id = taskId,
                 backend = backend.Name,
                 submitted_in_play = Application.isPlaying,
                 started_at_unix_ms = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             };
+            if (taskId.Length > 0)
+            {
+                TaskRegistry.Start(taskId);
+                TaskRegistry.SetPhase(taskId, "running");
+            }
             _runner = Run();
             return true;
         }
@@ -213,7 +224,7 @@ namespace UnityUse.Usl
         /// 只从 idle（无信息态）合成：任何已有终态不可覆写——快脚本先于重载自然完成的
         /// completed 必须原样保留（marker 与 usl_status 两通道一致）。
         /// </summary>
-        public void SynthesizeDomainReloadTerminal(string? scriptPath)
+        public void SynthesizeDomainReloadTerminal(string? scriptPath, string? taskId = null)
         {
             if (_snapshot.status != "idle") return;
             _snapshot = new UslRunSnapshot
@@ -221,6 +232,7 @@ namespace UnityUse.Usl
                 status = "aborted",
                 finished_reason = "domain_reload",
                 script_path = scriptPath,
+                task_id = taskId ?? "",
                 backend = "dispatch",
                 input_state_clean = true
             };
@@ -867,6 +879,20 @@ namespace UnityUse.Usl
                 _snapshot.error = new UslFailureInfo { line = _snapshot.current_line, message = message };
 
             _env?.Dispose();
+
+            // Task 终态先于命令层 marker：status(task_id) 与旧 marker 由同一快照收口。
+            if (_options?.TrackTask == true && _snapshot.task_id.Length > 0)
+            {
+                var terminal = _snapshot.status == "completed"
+                    ? TaskRegistry.StatusCompleted
+                    : _snapshot.status == "failed"
+                        ? TaskRegistry.StatusFailed
+                        : TaskRegistry.StatusCancelled;
+                TaskRegistry.Complete(
+                    _snapshot.task_id, terminal, CloneSnapshot(),
+                    _snapshot.finished_reason,
+                    _snapshot.error?.message ?? $"USL run ended: {_snapshot.finished_reason}");
+            }
 
             var cb = _options?.OnFinished;
             _runner = null;

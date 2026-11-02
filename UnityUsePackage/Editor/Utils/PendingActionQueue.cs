@@ -5,6 +5,7 @@ using System.Linq;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
+using UnityUse.Runtime.Tasks;
 
 namespace UnityUse.Editor.Utils
 {
@@ -54,12 +55,14 @@ namespace UnityUse.Editor.Utils
         private static readonly Dictionary<string, Func<PendingIntent, bool>> _executors = new();
         private static readonly object _lock = new();
         private static bool _recovered;
+        internal static bool? EditorBusyOverrideForTest;
 
         /// <summary>恢复时产生的 abort marker 日志（测试可订阅观察）。</summary>
         public static event Action<PendingIntent>? OnAbortMarker;
 
         static PendingActionQueue()
         {
+            TaskRegistry.SetPendingIntentCompleter(Complete);
             EditorApplication.update += Tick;
             // 注意：恢复不在静态构造里做，推迟到首次 Tick——
             // 1) LogCommands 的日志订阅在域加载期间完成，恢复时的 abort marker 才能进日志缓冲；
@@ -148,12 +151,13 @@ namespace UnityUse.Editor.Utils
 
             // PAQ 先恢复 intent，再由任务续办器收口 started 状态，最后才允许新 dispatch。
             RefreshTaskCoordinator.BeforePendingTick();
+            PlayModeTaskCoordinator.BeforePendingTick();
 
             List<PendingIntent> batch;
             lock (_lock)
             {
                 if (_pending.Count == 0) return;
-                if (EditorApplication.isCompiling || EditorApplication.isUpdating) return;
+                if (EditorBusyOverrideForTest ?? (EditorApplication.isCompiling || EditorApplication.isUpdating)) return;
 
                 batch = new List<PendingIntent>();
                 foreach (var intent in _pending)
@@ -173,10 +177,10 @@ namespace UnityUse.Editor.Utils
 
                     if (!_executors.TryGetValue(intent.kind, out executor))
                     {
-                        // 无执行器的种类（如旧版本残留）：有 marker 打 abort，无则丢弃
+                        // 无执行器的种类（如旧版本残留）：明确失败，不能只出队留下 working Task。
                         _pending.Remove(intent);
                         Persist();
-                        EmitAbortMarker(intent);
+                        FailTask(intent, "executor_missing", $"No executor registered for '{intent.kind}'.");
                         continue;
                     }
 
@@ -196,16 +200,16 @@ namespace UnityUse.Editor.Utils
                 catch (Exception ex)
                 {
                     Debug.LogError($"{LogPrefix} pending action '{intent.kind}' failed: {ex}");
-                    // TaskRegistry 是已接入任务的唯一终态口；旧命令继续沿用私有 abort marker。
-                    if (TaskRegistry.Get(intent.id) != null)
-                        TaskRegistry.Complete(intent.id, TaskRegistry.StatusFailed, null, "executor_exception", ex.Message);
-                    else
-                        EmitAbortMarker(intent);
+                    // TaskRegistry 是已接入任务的唯一终态口；旧命令继续沿用私有 marker。
+                    FailTask(intent, "executor_exception", ex.Message);
                 }
 
                 if (!keepPending)
                 {
-                    Complete(intent.id);
+                    if (TaskRegistry.HasWorking(intent.id))
+                        FailTask(intent, "executor_ended_early", "The executor returned without reaching a task terminal state.");
+                    else
+                        Complete(intent.id);
                 }
             }
         }
@@ -250,17 +254,17 @@ namespace UnityUse.Editor.Utils
                                 _pending.Add(intent);
                                 break;
                             case PolicyRerun:
-                                // started + rerun：重载多半由它自己引发，marker 已发，丢弃。
-                                // 但带 markerName 的意图(如 screenshot_scene_target)例外——它们在
-                                // "开始执行"与"续帧完成"之间遇重载时,承诺的终态 marker 还没打,
-                                // 静默丢弃会让轮询方无限等(refresh_assets 无 marker,不受影响)
-                                if (!string.IsNullOrEmpty(intent.markerName))
+                                // started + rerun 不重放；已登记 Task 即使无旧 marker 也必须终结。
+                                if (TaskRegistry.Get(intent.id) != null || !string.IsNullOrEmpty(intent.markerName))
                                     EmitAbortMarker(intent);
                                 break;
                             case PolicyAbortMarker:
                                 EmitAbortMarker(intent);
                                 break;
-                            // ignore：静默丢弃
+                            case PolicyIgnore when TaskRegistry.Get(intent.id) != null:
+                                EmitAbortMarker(intent);
+                                break;
+                            // 未登记的 ignore：保持静默丢弃
                         }
                     }
                     catch (Exception ex)
@@ -273,17 +277,35 @@ namespace UnityUse.Editor.Utils
             }
         }
 
-        /// <summary>输出与正常完成同名的 abort marker，轮询方（--filter markerName）立即拿到终态。</summary>
+        /// <summary>domain reload 的统一取消口；旧 marker 只在首次终态时补发。</summary>
         private static void EmitAbortMarker(PendingIntent intent)
         {
-            OnAbortMarker?.Invoke(intent);
-            if (string.IsNullOrEmpty(intent.markerName)) return;
+            var first = TaskRegistry.Get(intent.id) == null ||
+                TaskRegistry.Complete(intent.id, TaskRegistry.StatusCancelled,
+                    new { kind = intent.kind, reason = "domain_reload" }, "domain_reload", "aborted by domain reload");
+            if (!first) return;
 
+            OnAbortMarker?.Invoke(intent);
+            EmitLegacyTerminalMarker(intent, "aborted by domain reload");
+        }
+
+        private static void FailTask(PendingIntent intent, string errorType, string message)
+        {
+            var first = TaskRegistry.Get(intent.id) == null ||
+                TaskRegistry.Complete(intent.id, TaskRegistry.StatusFailed,
+                    new { kind = intent.kind }, errorType, message);
+            if (first) EmitLegacyTerminalMarker(intent, message);
+        }
+
+        private static void EmitLegacyTerminalMarker(PendingIntent intent, string error)
+        {
+            if (string.IsNullOrEmpty(intent.markerName)) return;
             var payload = JsonConvert.SerializeObject(new
             {
                 success = false,
-                error = "aborted by domain reload",
+                error,
                 kind = intent.kind,
+                task_id = intent.id,
                 enqueued_at = intent.enqueuedAt,
                 aborted_at = DateTime.Now.ToString("o"),
             });
@@ -316,6 +338,8 @@ namespace UnityUse.Editor.Utils
 
         /// <summary>测试用：手动触发恢复流程（模拟域重载后的恢复）。</summary>
         public static void RecoverForTest() => RecoverFromSessionState();
+        public static void MarkRecoveredForTest() => _recovered = true;
+        public static void TickForTest() => Tick();
 
         /// <summary>只清内存、保留 SessionState，用于模拟 domain reload。</summary>
         public static void ClearMemoryForTest() { lock (_lock) _pending.Clear(); }
@@ -326,6 +350,8 @@ namespace UnityUse.Editor.Utils
             lock (_lock)
             {
                 _pending.Clear();
+                _recovered = false;
+                EditorBusyOverrideForTest = null;
                 Persist();
             }
         }

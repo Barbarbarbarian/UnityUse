@@ -193,7 +193,7 @@ public class SceneTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Capture Screenshot", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Capture a screenshot of a view. The image is returned inline as MCP image content (vision clients render it directly, saving a disk read); the file path and screen_size (resolution context at capture time) are in the text JSON. Resolution equals the view's current size. Game view screenshots include UI but are written to disk asynchronously at end of frame: the file may not exist yet when the command returns (in that case only the path is returned; read the file a moment later). Coordinate conventions match click_ui/input scripts: screen pixels, bottom-left origin.")]
+     Description("Capture a screenshot of a view. Asynchronous captures return task_id + file_path; the authoritative terminal state is status(task_id=...) or the unique 'task completed id=<task_id>' marker (fresh file / capture failure / timeout). The image is inlined only when the file already exists at response time. Resolution equals the view's current size; Game view includes UI. Coordinates match click_ui/input scripts: screen pixels, bottom-left origin.")]
     public async Task<CallToolResult> CaptureScreenshot(
         [Description("Target object path (optional; only effective in scene view)")] string? target_path = null,
         [Description("Target InstanceId (optional; only effective in scene view)")] int? target_instance_id = null,

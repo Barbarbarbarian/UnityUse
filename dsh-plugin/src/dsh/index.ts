@@ -99,6 +99,27 @@ function sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
   })
 }
 
+/** Poll status(task_id) with fresh caller connections until the Task is terminal.
+ * Returns the Task record, { status: 'not_found' }, or null on wait timeout. */
+async function waitTask(
+  call: Caller,
+  exec: ToolExecution,
+  taskId: string,
+  timeoutMs: number,
+): Promise<Record<string, unknown> | null> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    await sleep(500, exec.signal)
+    const status = await call('status', { task_id: taskId }, 15_000)
+    if (!isRecord(status)) continue
+    if (status.found === false) return { status: 'not_found' }
+    const task = isRecord(status.task) ? status.task : null
+    const taskStatus = task && typeof task.status === 'string' ? task.status : ''
+    if (taskStatus === 'completed' || taskStatus === 'failed' || taskStatus === 'cancelled') return task
+  }
+  return null
+}
+
 /** Strip undefined values and client-side-only keys — the server treats absent
  * keys as "use default"; `wait`/`wait_timeout_sec`/`timeout_sec` are implemented
  * here, not in Unity (their DTOs have no such fields). */
@@ -329,11 +350,11 @@ const SPECS: ToolSpec[] = [
     description: 'One-shot READ-ONLY instance snapshot: identity + play/compile (Editor) or '
       + 'device/liveness (Player: platform / device / uptime_seconds / is_focused / '
       + 'persistent_data_path / screen) + USL (per-section degradation). USL state for both '
-      + 'platforms lives in the usl section. Editor async work: task_id queries one Task; '
-      + 'tasks=true lists active/recent Tasks.',
+      + 'platforms lives in the usl section. task_id queries one Task; tasks=true lists active/recent '
+      + 'Tasks (Editor persists across domain reloads; Player is process-memory).',
     params: {
       task_id: { type: 'string', description: 'Task ID returned by an asynchronous command.' },
-      tasks: { type: 'boolean', description: 'List active and recent Tasks (Editor).' },
+      tasks: { type: 'boolean', description: 'List active and recent Tasks.' },
     },
   },
 
@@ -341,9 +362,9 @@ const SPECS: ToolSpec[] = [
   {
     name: 'unity_use_scan_test',
     command: 'scan_test',
-    description: 'Scan NUnit tests (assemblies→fixtures→cases). ASYNC STUB: returns a timestamp '
-      + 'immediately; poll get_logs(since: timestamp, filter: "scan_test finished") for the tree. '
-      + 'Editor only. Result full_names feed run_tests filters.',
+    description: 'Scan NUnit tests (assemblies→fixtures→cases). ASYNC STUB: returns task_id immediately; '
+      + 'wait for "task completed id=<task_id>" / query status(task_id). The legacy scan_test finished '
+      + 'marker still carries the full tree. Editor only. Result full_names feed run_tests filters.',
     params: {
       test_mode: { type: 'string', enum: ['edit', 'play', 'both'], description: 'Scan mode (default edit).' },
       assembly_name: { type: 'string', description: 'Assembly filter (no .dll suffix).' },
@@ -353,9 +374,9 @@ const SPECS: ToolSpec[] = [
   {
     name: 'unity_use_run_tests',
     command: 'run_tests',
-    description: 'Run EditMode NUnit tests (PlayMode unsupported). ASYNC STUB: returns a timestamp; '
-      + 'poll get_logs(since: timestamp, filter: "run_tests finished") for pass/fail counts and failures. '
-      + 'Editor only.',
+    description: 'Run EditMode NUnit tests (PlayMode unsupported). ASYNC STUB: returns task_id; wait for '
+      + '"task completed id=<task_id>" / query status(task_id). NUnit test failures still complete the Task; '
+      + 'infrastructure failures terminate as failed. The legacy run_tests finished marker carries full failures. ',
     params: {
       test_mode: { type: 'string', enum: ['edit'], description: 'Only edit is supported.' },
       assembly_name: { type: 'string', description: 'Assembly filter.' },
@@ -383,36 +404,30 @@ const SPECS: ToolSpec[] = [
     name: 'unity_use_play_mode',
     command: 'play_mode',
     description: 'Enter/exit Play mode (Editor only). Responds first, switches next frame (domain reload '
-      + 'briefly drops the pipe — the client retries). wait=true polls ping.is_playing until the switch '
-      + 'completes client-side. NEVER toggle isPlaying inside execute_script (aborts the call).',
+      + 'briefly drops the pipe — the client retries). The response carries a task_id; wait=true polls '
+      + 'status(task_id) until this Task reaches completed/failed/cancelled. NEVER toggle isPlaying inside '
+      + 'execute_script (aborts the call).',
     params: {
       action: { type: 'string', enum: ['enter', 'exit', 'toggle'], description: 'Default toggle.' },
-      wait: { type: 'boolean', description: 'Block until the switch completed (default false).' },
+      wait: { type: 'boolean', description: 'Block until the switch Task is terminal (default false).' },
       wait_timeout_sec: { type: 'number', description: 'Wait budget in seconds (default 120).' },
     },
     run: async (args, call, exec) => {
       const result = await call('play_mode', payload(args))
-      if (args.wait !== true || !isRecord(result) || result.status !== 'scheduled') return result
-      const wantPlaying = result.mode === 'play'
-      const deadline = Date.now() + (typeof args.wait_timeout_sec === 'number' ? args.wait_timeout_sec : 120) * 1000
-      let ping: unknown
-      while (Date.now() < deadline) {
-        await sleep(500, exec.signal)
-        ping = await call('ping', {}, 15_000)
-        if (isRecord(ping) && ping.is_playing === wantPlaying) {
-          return { play_mode: result, waited: true, is_playing: wantPlaying }
-        }
-      }
-      return { play_mode: result, waited: false, timeout: true, is_playing: isRecord(ping) ? ping.is_playing : null }
+      if (args.wait !== true || !isRecord(result) || typeof result.task_id !== 'string') return result
+      const budget = (typeof args.wait_timeout_sec === 'number' ? args.wait_timeout_sec : 120) * 1000
+      const task = await waitTask(call, exec, result.task_id, budget)
+      if (task) return { play_mode: result, task, waited: task.status !== 'not_found' }
+      return { play_mode: result, waited: false, timeout: true }
     },
   },
   {
     name: 'unity_use_capture_screenshot',
     command: 'capture_screenshot',
-    description: 'Capture the Scene or Game view to a PNG. Returns file_path — the Game view (and '
-      + 'targeted Scene shots) write asynchronously at end of frame, so wait a moment before reading '
-      + 'the file with your own image tool. grid/at_x/at_y are grounding aids: draw a labeled grid or a '
-      + 'crosshair to verify predicted screen coords (bottom-left origin) before click_ui.',
+    description: 'Capture the Scene or Game view to a PNG. Asynchronous captures return task_id + file_path; '
+      + 'query status(task_id) or watch "task completed id=<task_id>" for the authoritative file state. '
+      + 'grid/at_x/at_y are grounding aids: draw a labeled grid or a crosshair to verify predicted screen '
+      + 'coords (bottom-left origin) before click_ui.',
     params: {
       view: { type: 'string', enum: ['scene', 'game'], description: 'View to capture (default scene; Runtime only game).' },
       target_path: { type: 'string', description: 'Aim the Scene camera at this object first (Scene view only).' },
@@ -438,6 +453,7 @@ const SPECS: ToolSpec[] = [
       button: { type: 'string', enum: ['left', 'right', 'middle'], description: 'Default left.' },
       no_raycast: { type: 'boolean', description: 'Skip raycast validation, pure dispatch.' },
       require_hit: { type: 'boolean', description: 'Fail when the raycast does not hit the target.' },
+      real: { type: 'boolean', description: 'Injected-backend quick click: one USL Task spanning 2 frames; response carries task_id.' },
     },
   },
   {
@@ -461,9 +477,9 @@ const SPECS: ToolSpec[] = [
     command: 'run_usl',
     description: 'Submit a USL sequence script (timeline of move/click/drag/type/key/wait verbs plus action verbs log/pause_editor/stop_play/screenshot/profiler_record/profiler_stop and the wait-until-true UCMD-expression predicate, one line '
       + 'per frame — see Docs/USL.md). Pass script_path (project-relative .usl file) or inline '
-      + 'code. Parse errors return ALL errors without starting. Single flight: one script at a time. '
-      + 'wait=true polls the status command usl section client-side until a terminal state (recommended for short scripts). '
-      + 'pause_on_finish defaults true (Editor play mode pauses after the script — turn-based assertions).',
+      + 'code. Parse errors return ALL errors without starting. Single flight: one script at a time; one accepted '
+      + 'run = one task_id (repeat and steps never create sub-Tasks). wait=true polls status(task_id) until '
+      + 'completed/failed/cancelled. pause_on_finish defaults true (Editor play mode pauses after the script).',
     params: {
       script_path: { type: 'string', description: '.usl file path (absolute/project-root/auto .usl suffix).' },
       code: { type: 'string', description: 'Inline USL source (mutually exclusive with script_path).' },
@@ -476,18 +492,11 @@ const SPECS: ToolSpec[] = [
     },
     run: async (args, call, exec) => {
       const result = await call('run_usl', payload(args))
-      if (args.wait !== true || !isRecord(result) || result.status !== 'started') return result
-      const deadline = Date.now() + (typeof args.wait_timeout_sec === 'number' ? args.wait_timeout_sec : 120) * 1000
-      let status: unknown = result
-      while (Date.now() < deadline) {
-        await sleep(500, exec.signal)
-        status = await call('status', {}, 15_000)
-        const usl = isRecord(status) && isRecord(status.usl) ? status.usl : null
-        if (usl && typeof usl.status === 'string' && usl.status !== 'running') {
-          return { submitted: result, final: usl }
-        }
-      }
-      return { submitted: result, waited: false, timeout: true, last_status: status }
+      if (args.wait !== true || !isRecord(result) || typeof result.task_id !== 'string') return result
+      const budget = (typeof args.wait_timeout_sec === 'number' ? args.wait_timeout_sec : 120) * 1000
+      const task = await waitTask(call, exec, result.task_id, budget)
+      if (task) return { submitted: result, task, waited: task.status !== 'not_found' }
+      return { submitted: result, waited: false, timeout: true }
     },
   },
   {

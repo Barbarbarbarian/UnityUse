@@ -31,7 +31,7 @@ public class StatusCommand : UnityCommandBase
 Each section degrades independently (a failing section sets *_unavailable, never fails
 the whole command). USL state for BOTH platforms lives in the usl section.
 
-Task selectors (Editor):
+Task selectors:
 - status --task-id <id>  returns one task, including its terminal result when retained.
 - status --tasks         lists active and recent tasks; useful when the initial stub response was lost.
 Task IDs are the only agent-facing lifecycle handles; wire request IDs stay internal.",
@@ -222,6 +222,7 @@ Task IDs are the only agent-facing lifecycle handles; wire request IDs stay inte
         else if (r.TryGetProperty("usl", out var us) && us.ValueKind == JsonValueKind.Object)
         {
             WriteLineStr(us, "status", "status");
+            WriteLineStr(us, "task_id", "task");
             WriteLineStr(us, "finished_reason", "finished_reason");
             WriteLineStr(us, "script_path", "script");
             if (us.TryGetProperty("current_line", out var cl) && cl.ValueKind == JsonValueKind.Number &&

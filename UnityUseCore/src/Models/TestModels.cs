@@ -82,6 +82,8 @@ public class ScanTestsResponse
 {
     public bool Success { get; set; }
     public string Status { get; set; } = "";
+    public string TaskId { get; set; } = "";
+    public string CompletionMarker { get; set; } = "";
     public string Timestamp { get; set; } = "";
     public string Message { get; set; } = "";
 }
@@ -98,6 +100,8 @@ public class RunTestsResponse
 {
     public bool Success { get; set; }
     public string Status { get; set; } = "";
+    public string TaskId { get; set; } = "";
+    public string CompletionMarker { get; set; } = "";
     public string Timestamp { get; set; } = "";
     public string Message { get; set; } = "";
 }
@@ -117,6 +121,7 @@ public class TestFailureInfo
 /// </summary>
 public class TestRunResultData
 {
+    public string TaskId { get; set; } = "";
     public int Passed { get; set; }
     public int Failed { get; set; }
     public int Skipped { get; set; }

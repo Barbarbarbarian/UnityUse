@@ -26,6 +26,7 @@ namespace UnityUse.Usl.Editor
         private const string WasRunningKey = "UnityUse.USL.WasRunning";
         internal const string PendingPlayStartKey = "UnityUse.InputRecorder.PendingPlayStart";
         private const string LastPathKey = "UnityUse.USL.LastPath";
+        private const string LastTaskIdKey = "UnityUse.USL.LastTaskId";
 
         // 录制域重载恢复（对照 WasRunningKey 模式）：SessionState 标记 + 周期部分转储。
         // 录制状态全在静态单例，播放中脚本重编译（Recompile And Continue Playing）触发域重载
@@ -47,9 +48,12 @@ namespace UnityUse.Usl.Editor
             // 域重载后合成终态（status 不凭空消失，§5.5）
             if (SessionState.GetBool(WasRunningKey, false))
             {
-                UslScheduler.Instance.SynthesizeDomainReloadTerminal(SessionState.GetString(LastPathKey, null));
+                UslScheduler.Instance.SynthesizeDomainReloadTerminal(
+                    SessionState.GetString(LastPathKey, null),
+                    SessionState.GetString(LastTaskIdKey, null));
                 SessionState.EraseBool(WasRunningKey);
                 SessionState.EraseString(LastPathKey);
+                SessionState.EraseString(LastTaskIdKey);
             }
 
             // 域重载前在录制 → 转储文件捞回到输出目录（重载后静态状态已归零，文件是唯一幸存者）
@@ -389,12 +393,19 @@ namespace UnityUse.Usl.Editor
             }
         }
 
-        private static void OnScriptStarted(string? scriptPath)
+        private static void OnScriptStarted(string? scriptPath, string? taskId)
         {
             SessionState.SetBool(WasRunningKey, true);
             if (!string.IsNullOrEmpty(scriptPath)) SessionState.SetString(LastPathKey, scriptPath!);
-            _pendingIntentId = PendingActionQueue.Enqueue(KindUsl, scriptPath,
-                PendingActionQueue.PolicyAbortMarker, MarkerName);
+            var intentId = !string.IsNullOrEmpty(taskId) ? taskId! :
+                PendingActionQueue.Enqueue(KindUsl, scriptPath, PendingActionQueue.PolicyAbortMarker, MarkerName);
+            if (!string.IsNullOrEmpty(taskId))
+            {
+                SessionState.SetString(LastTaskIdKey, taskId!);
+                intentId = PendingActionQueue.Enqueue(intentId, KindUsl, scriptPath,
+                    PendingActionQueue.PolicyAbortMarker, MarkerName);
+            }
+            _pendingIntentId = intentId;
         }
 
         private static void OnScriptFinished(UslRunSnapshot snapshot, bool pauseOnFinish)
@@ -406,6 +417,7 @@ namespace UnityUse.Usl.Editor
             }
             SessionState.EraseBool(WasRunningKey);
             SessionState.EraseString(LastPathKey);
+            SessionState.EraseString(LastTaskIdKey);
 
             // 顺序不变式（§8）：时间线 drain 完 → 再暂停；绝不反过来
             if (pauseOnFinish && Application.isPlaying && snapshot.status != "running")

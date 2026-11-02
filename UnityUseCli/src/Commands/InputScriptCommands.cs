@@ -15,9 +15,13 @@ public class UslCommand : UnityCommandBase
         usage: "usl <file> [--code=<source>] [--timeout=N] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]",
         detailDescription: @"Submit a .usl input script for frame-driven execution in Unity.
 
+One accepted run = one task_id (repeat and steps never create sub-Tasks). Wait for
+'task completed id=<task_id>' since the response timestamp, or query status --task-id.
+Domain reload terminates the run as cancelled/domain_reload (no step resume).
+
 The script executes frame by frame (1-frame gap between lines, click spans
-2 frames down->up). Submission parses synchronously — all syntax errors are
-reported at once and the script does not start. Single-flight: only one
+2 frames down->up). Submission parses synchronously — all syntax errors
+are reported at once and the script does not start. Single-flight: only one
 script at a time. A failing step stops the script by default (early-stop);
 suffix a verb with '?' to tolerate failure on that line, '!' to require a
 raycast hit. Coordinates are screen pixels, bottom-left origin — prefer
@@ -108,7 +112,13 @@ Examples:
 
                 Console.WriteLine($"Started: {GetNum(result, "total_lines")} lines " +
                                   $"(backend: {GetStringProperty(result, "backend")})");
-                Console.WriteLine($"Poll: status | logs: --filter \"usl finished\"");
+                var taskId = GetStringProperty(result, "task_id");
+                var timestamp = GetStringProperty(doc.RootElement, "timestamp");
+                if (!string.IsNullOrEmpty(taskId) && !string.IsNullOrEmpty(timestamp))
+                {
+                    Console.WriteLine($"Task: {taskId}");
+                    Console.WriteLine($"Wait: UnityUse await_log --filter \"task completed id={taskId}\" --since \"{timestamp}\"");
+                }
                 Console.WriteLine($"Script: {GetStringProperty(result, "script_path") ?? "(inline code)"}");
             }
             catch
@@ -165,7 +175,12 @@ public class UslAbortCommand : UnityCommandBase
 
             using var doc = JsonDocument.Parse(response);
             if (doc.RootElement.TryGetProperty("result", out var r))
+            {
                 Console.WriteLine($"{GetStringProperty(r, "status")}: {GetStringProperty(r, "message")}");
+                var taskId = GetStringProperty(r, "task_id");
+                if (!string.IsNullOrEmpty(taskId))
+                    Console.WriteLine($"Task: {taskId}");
+            }
             else Console.WriteLine(response);
         });
     }

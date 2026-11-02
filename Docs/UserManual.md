@@ -308,10 +308,11 @@ UnityUse find_objects Main -t Camera       # 名称 + 类型组合
 
 | 命令 | 说明 |
 |------|------|
-| `play_mode` | 进入/退出 Play 模式（Editor only；进出都会触发域重载，管道短暂断开后自动恢复） |
+| `play_mode` | 进入/退出 Play 模式（Editor only；返回跨域重载的 task_id） |
 
 ```bash
-UnityUse play_mode --action=enter   # 立即返回；await_log --filter "play mode changed" 确认切换完成
+UnityUse play_mode --action=enter   # 立即返回 task_id
+UnityUse await_log --filter "task completed id=<task_id>" --since "<响应 timestamp>" --timeout 150
 UnityUse play_mode --action=exit
 UnityUse play_mode --action=toggle
 ```
@@ -335,13 +336,14 @@ UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
 
 | 命令 | 说明 |
 |------|------|
-| `usl` | 执行 `.usl` 时序脚本或内联代码 |
-| `usl_abort` | 中止脚本并释放按住的输入 |
+| `usl` | 执行 `.usl` 时序脚本或内联代码；一次被接受的运行一个 task_id |
+| `usl_abort` | 中止当前脚本并释放按住的输入；响应携带目标 task_id |
 
 ```bash
 UnityUse usl login_flow.usl
+UnityUse await_log --filter "task completed id=<task_id>" --since "<响应 timestamp>"
 UnityUse usl --code='click @Canvas/OKBtn' --backend=dispatch
-UnityUse status   # USL 状态在 usl 节（原 usl_status 已并入）
+UnityUse status   # 进度在 usl 节；最终真值用 status --task-id
 UnityUse usl_abort
 ```
 
@@ -353,13 +355,13 @@ UnityUse usl_abort
 |------|------|
 | `get_logs` | 获取 Unity Console 日志（Runtime: 环形缓冲区最近 4000 条） |
 | `await_log` | 阻塞等待日志条目出现（`--filter` 正则；客户端轮询 get_logs；仅 CLI，exit 0=命中 / 5=超时可重试） |
-| `capture_screenshot` | 截取视图（Runtime: 使用 ScreenCapture，输出到临时目录） |
+| `capture_screenshot` | 截取视图；异步路径返回 task_id，文件落盘/超时才是终态 |
 
 ```bash
 UnityUse get_logs --count=50 --level=error
-UnityUse await_log --since="<ts>" --filter "run_tests finished"   # 等到 marker 出现再返回
 UnityUse capture_screenshot --view=game
-# Runtime 截图输出示例: Screenshot saved (remote): C:\...\screenshot_xxx.png
+UnityUse await_log --filter "task completed id=<task_id>" --since "<响应 timestamp>"
+# Runtime 截图输出示例: Screenshot scheduled (remote): C:\...\screenshot_xxx.png
 ```
 
 ### 脚本执行
@@ -381,8 +383,8 @@ cat myscript.ucmd | UnityUse execute_stdin
 
 | 命令 | 说明 |
 |------|------|
-| `scan_test` | 扫描 NUnit 测试（异步 stub + marker log 轮询） |
-| `run_tests` | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） |
+| `scan_test` | 扫描 NUnit 测试（异步，返回 task_id；完整树在兼容 marker 中） |
+| `run_tests` | 运行 NUnit 测试（异步，返回 task_id，EditMode only） |
 
 ```bash
 # 扫描所有 EditMode 测试
@@ -400,7 +402,7 @@ UnityUse run_tests --fixture=MyGame.PlayerTests
 UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 ```
 
-> **注意**：`scan_test` 和 `run_tests` 都立即返回 stub（含 timestamp），实际结果通过 `get_logs --since <timestamp> --filter` 轮询。各命令的完整参数用 `UnityUse help <command>` 查看，或直接问你的 Agent。
+> **注意**：`scan_test` 和 `run_tests` 都立即返回 `task_id`。用 `await_log --filter "task completed id=<task_id>" --since <响应 timestamp>` 等待终态，或 `status --task-id` 拉取摘要；NUnit 用例失败仍表示任务完成，编译/陈旧 DLL/启动失败则任务 failed。各命令完整参数用 `UnityUse help <command>` 查看。
 
 ### 内联执行与刷新资产
 
@@ -408,7 +410,7 @@ UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 |------|------|
 | `execute_code` | 内联执行 UCMD 代码（1-3 行探针，无需脚本文件） |
 | `refresh_assets` | 刷新并触发编译；返回 task_id 和 pre-state，最终 post-state 在任务完成结果中（Editor only） |
-| `status [--task-id ID \| --tasks]` | 实例快照，或查询单个 / 活跃与近期异步任务（任务查询为 Editor only） |
+| `status [--task-id ID \| --tasks]` | 实例快照，或查询单个 / 活跃与近期异步任务（Editor 跨域重载，Player 进程内存） |
 
 ```bash
 UnityUse execute_code --code='log("hello");'

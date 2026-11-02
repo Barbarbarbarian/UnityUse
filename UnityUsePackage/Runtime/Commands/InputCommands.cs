@@ -380,6 +380,7 @@ namespace UnityUse.Runtime.Commands
             var r = new ClickUiResult { backend = "injected (async)" };
             r.success = quickResult.success;
             r.error = quickResult.error;
+            r.task_id = quickResult.task_id;
             if (r.success)
             {
                 r.warning = quickResult.message;
@@ -558,6 +559,7 @@ namespace UnityUse.Runtime.Commands
         {
             public bool success;
             public string? error;
+            public string task_id = "";
             public string backend = "dispatch";
             public string? target_path;
             public float[]? screen_pos;

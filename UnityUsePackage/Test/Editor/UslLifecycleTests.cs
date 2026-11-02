@@ -1,10 +1,12 @@
 #if UNITY_EDITOR
 #nullable enable
 using System;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityUse.Editor.Utils;
+using UnityUse.Runtime.Tasks;
 using UnityUse.Usl;
 using UnityUse.Usl.Editor;
 
@@ -28,6 +30,7 @@ namespace UnityUse.Test.Editor
         public void SetUp()
         {
             PendingActionQueue.ClearForTest();
+            TaskRegistry.ClearForTest();
             if (UslScheduler.Instance.IsRunning)
             {
                 UslScheduler.Instance.RequestAbort();
@@ -46,6 +49,7 @@ namespace UnityUse.Test.Editor
             // 闭环本次测试可能登记的 PAQ 意图与 SessionState 标记
             UslEditorHooks.ScriptFinished?.Invoke(UslScheduler.Instance.Snapshot, false);
             PendingActionQueue.ClearForTest();
+            TaskRegistry.ClearForTest();
             SessionState.EraseBool(WasRunningKey);
         }
 
@@ -75,7 +79,7 @@ namespace UnityUse.Test.Editor
         public void ScriptLifecycle_HooksDrivePaqIntent_Bookkeeping()
         {
             Assert.AreEqual(0, PendingActionQueue.PendingCount);
-            UslEditorHooks.ScriptStarted?.Invoke("lifecycle-test.usl");
+            UslEditorHooks.ScriptStarted?.Invoke("lifecycle-test.usl", null);
             Assert.AreEqual(1, PendingActionQueue.PendingCount, "提交即登记意图");
             Assert.IsTrue(SessionState.GetBool(WasRunningKey, false), "域重载恢复标记置位");
 
@@ -91,6 +95,53 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
+        public void TrackedRun_UsesOneTaskIdAndCompletesWithSnapshot()
+        {
+            var (timeline, _) = UslDriver.Parse("wait 2f");
+            var options = new UslRunOptions { TimeoutSec = 30, TrackTask = true };
+            Assert.IsTrue(UslScheduler.Instance.TrySubmit(timeline!, new UslBackendDispatch(),
+                UslRunEnvironment.Create(), options, "task-test.usl", out _));
+            var taskId = UslScheduler.Instance.Snapshot.task_id;
+            StringAssert.StartsWith("run_usl_", taskId);
+
+            UslEditorHooks.ScriptStarted?.Invoke("task-test.usl", taskId);
+            Assert.AreEqual(1, PendingActionQueue.PendingCount);
+            var ticks = 0;
+            while (UslScheduler.Instance.IsRunning && ticks++ < 500) UslScheduler.Instance.Tick();
+
+            var task = TaskRegistry.Get(taskId)!;
+            Assert.AreEqual(TaskRegistry.StatusCompleted, task.status);
+            Assert.AreEqual("completed", task.result!["status"]!.Value<string>());
+            Assert.AreEqual("end", task.result["finished_reason"]!.Value<string>());
+            Assert.AreEqual(0, PendingActionQueue.PendingCount);
+        }
+
+        [Test]
+        public void TrackedRun_DomainReload_KeepsSameIdAndCancels()
+        {
+            var (timeline, _) = UslDriver.Parse("wait 50f");
+            var options = new UslRunOptions { TimeoutSec = 30, TrackTask = true };
+            Assert.IsTrue(UslScheduler.Instance.TrySubmit(timeline!, new UslBackendDispatch(),
+                UslRunEnvironment.Create(), options, "reload-task.usl", out _));
+            var taskId = UslScheduler.Instance.Snapshot.task_id;
+            UslEditorHooks.ScriptStarted?.Invoke("reload-task.usl", taskId);
+
+            var mirror = SessionState.GetString(PendingActionQueue.PersistKey, "");
+            PendingActionQueue.ClearMemoryForTest();
+            TaskRegistry.ClearMemoryForTest();
+            SessionState.SetString(PendingActionQueue.PersistKey, mirror);
+            TaskRegistry.RestoreForTest();
+
+            UslScheduler.Instance.SynthesizeDomainReloadTerminal("reload-task.usl", taskId);
+            PendingActionQueue.RecoverForTest();
+
+            var task = TaskRegistry.Get(taskId)!;
+            Assert.AreEqual(TaskRegistry.StatusCancelled, task.status);
+            Assert.AreEqual("domain_reload", task.error!["type"]!.Value<string>());
+            Assert.AreEqual(taskId, UslScheduler.Instance.Snapshot.task_id);
+        }
+
+        [Test]
         public void DomainReloadSimulation_PendingIntent_EmitsAbortMarker()
         {
             PendingActionQueue.PendingIntent? observed = null;
@@ -98,7 +149,7 @@ namespace UnityUse.Test.Editor
             PendingActionQueue.OnAbortMarker += Handler;
             try
             {
-                UslEditorHooks.ScriptStarted?.Invoke("lifecycle-test.usl");
+                UslEditorHooks.ScriptStarted?.Invoke("lifecycle-test.usl", null);
 
                 // 模拟重载：内存队列清空，SessionState 镜像作为唯一幸存者走恢复矩阵
                 var mirror = SessionState.GetString(PendingActionQueue.PersistKey, "");

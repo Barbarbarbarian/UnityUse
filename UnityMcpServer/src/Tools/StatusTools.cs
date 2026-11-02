@@ -16,7 +16,7 @@ public class StatusTools : StatelessToolBase
                  "restart detection, is_focused — mobile backgrounding suspends the player for real) + " +
                  "persistent_data_path + usl. USL state for both platforms lives in the usl section. " +
                  "Per-section degradation: failures set *_unavailable, never fail the command. " +
-                 "For Editor asynchronous work, pass task_id to query one Task or tasks=true to list active/recent Tasks. " +
+                 "Pass task_id to query one Task or tasks=true to list active/recent Tasks (Editor survives domain reloads; Player is process-memory). " +
                  "Task IDs are the only agent-facing lifecycle handles; wire request IDs are internal.")]
     public async Task<string> Status(string? task_id = null, bool tasks = false)
     {

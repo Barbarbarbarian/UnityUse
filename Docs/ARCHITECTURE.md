@@ -84,6 +84,7 @@ UnityUsePackage
     ├── Runtime/
     │   ├── Commands/
     │   │   ├── RuntimeCommands (ping, status, list_hierarchy, get_object, find_objects, get_logs, capture_screenshot, execute_script, list_addons, click_ui, fill_inputfield, run_usl, usl_status*, usl_abort)
+    │   │   ├── Tasks/TaskRegistry (Editor SessionState / Player 进程内存的异步任务真值面)
     │   │   ├── InputCommands   (click_ui — 模拟输入分发后端，Editor/Player 共用)
     │   │   ├── AddonScanner    (Addon 扫描 + list_addons 命令)
     │   │   ├── UnityUseCmdHandler (命令注册与分发)
@@ -107,9 +108,9 @@ UnityUsePackage
 
 # 异步命令与域重载（黑障）
 
-编译与进出 Play 会触发域重载（静态状态清空、管道短暂断开）。异步命令遵循 **stub + timestamp + marker** 契约：立即返回含 timestamp 的 stub，完成时输出 marker 日志，调用方用 `get_logs --since/--filter` 轮询。refresh_assets 还返回 `task_id`，Schedule/Start/Phase/Complete 日志与 TaskRegistry 均以它作为唯一生命周期句柄。
+编译与进出 Play 会触发域重载（静态状态清空、管道短暂断开）。跨帧命令遵循 **stub + timestamp + task_id + terminal marker** 契约：立即返回含 timestamp 与 task_id 的 stub，Schedule/Start/Phase/Complete 日志共用该 ID，完成时输出唯一 `task completed`，调用方用 `await_log --since/--filter` 等待或 `status --task-id` 拉取。
 
-- **TaskRegistry**：Agent 可见的异步任务真值面，使用 `<kind>_yyyyMMddTHHmmssfffZ` 形式的 `task_id`，SessionState 跨域重载、Editor 重启清空；活跃任务全留，终态保留最近 100 条。`status --task-id/--tasks` 提供 pull，`task completed` marker 提供 push；Request ID 仅用于 wire correlation/调试，不进入 Agent 工作流。refresh_assets 的 PAQ intent 与 Registry 共用同一 ID
+- **TaskRegistry**（Runtime/Tasks，双宿主共享）：Agent 可见的异步任务真值面，使用 `<kind>_yyyyMMddTHHmmssfffZ` 形式的 `task_id`。Editor 经 SessionState 跨域重载、Editor 重启清空；Player 为进程内存。活跃任务全留，终态保留最近 100 条。`status --task-id/--tasks` 提供 pull，`task completed` marker 提供 push；Request ID 仅用于 wire correlation/调试，不进入 Agent 工作流。refresh/截图/Play/测试/USL 的 PAQ intent 与 Registry 共用同一 ID（USL 一次运行一个 ID，reload 只终结不续跑）
 - **PendingActionQueue**：挂起意图镜像到 `SessionState`，重载后按恢复矩阵处理（queued+rerun 重跑 / started+rerun 丢弃 / preserve 保留给任务续办器 / abort-marker 输出同名终态 marker / ignore 丢弃），轮询方永远有终态。执行器经 `[InitializeOnLoadMethod]` 注册，恢复在首次 update Tick 执行（保证日志订阅与执行器就绪）
 - **TriggerRuleManager**：触发规则引擎（Editor only）——规则 = 触发器（delay_seconds/delay_realtime/delay_frames/frame_index/UCMD 条件表达式）+ 动作序列（暂停编辑器、开关 Profiler 录制、profile_analyze、run_script、嵌套 schedule 等）+ marker 名。锚点在登记时刻快照进规则（play_start 锚由 EnteredPlayMode 写 SessionState），agent 的登记延迟不影响触发精度；规则表镜像 `SessionState` 跨域重载，条件 AST 缓存按源码重建；触发帧同一 update 回调内原子执行全部动作。**无对外入口**（已移除 UCMD builtin `Schedule`/`CancelRules`/`ListRules` 与 `EditorBuiltinHook` 桥——编排职能不属于 UCMD）；引擎保留为未来 USL 时间线编排的底座，USL 设计定型前不新增命令/MCP/CLI 入口
 - **LogRingPersistence**：日志环防抖落盘到 `.unityuse/logs/editor_ring.jsonl`（超 8000 行轮转留 4000），域加载时回灌，`--since` 契约跨重载不断裂
@@ -217,16 +218,16 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `execute_code` | 内联执行 UCMD 代码（探针式；失败转储 Temp/last_error_code.ucmd） | ✓ | ✓ |
 | `get_logs` | 获取 Console 日志（Runtime: 环形缓冲区 + log_file_path） | ✓ | ✓ |
 | `await_log` | 阻塞等待日志条目出现（客户端轮询 get_logs；仅 CLI，MCP parity 待 0.3.0） | ✓ | ✓ |
-| `capture_screenshot` | 截取视图（Runtime: ScreenCapture.CaptureScreenshot） | ✓ | ✓ |
+| `capture_screenshot` | 截取视图；异步路径返回 task_id，文件落盘/超时终结（Runtime: ScreenCapture.CaptureScreenshot） | ✓ | ✓ |
 | `list_addons` | 列出可用的 Addon 脚本 | ✓ | ✓ |
 | `refresh_assets` | 强制刷新资产数据库，触发脚本编译 | ✓ | - |
 | `status` | 只读快照：身份 + play + 编译裁决（源 vs dll mtime）+ USL，每节独立降级 | ✓ | - |
-| `scan_test` | 扫描 NUnit 测试（异步 stub + marker log 轮询） | ✓ | - |
-| `run_tests` | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only） | ✓ | - |
-| `play_mode` | 进入/退出 Play 模式（Editor only；CLI --wait 轮询确认） | ✓ | - |
+| `scan_test` | 扫描 NUnit 测试（异步 task + 兼容 marker） | ✓ | - |
+| `run_tests` | 运行 NUnit 测试（异步 task；NUnit 失败仍 completed，EditMode only） | ✓ | - |
+| `play_mode` | 进入/退出 Play 模式（Editor only；task 跨它触发的域重载） | ✓ | - |
 | `click_ui` | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列） | ✓ | ✓ |
 | `fill_inputfield` | 填写输入框文本（TMP/Legacy 双类型；MCP 工具名 fill_input_field） | ✓ | ✓ |
-| `run_usl` / `usl_abort` | USL 时序脚本：执行 / 中止（usl_status 保留为 wire 内部轮询锚；用户面由 status 承接） | ✓ | ✓ |
+| `run_usl` / `usl_abort` | USL 时序脚本：一次运行一个 task_id / 中止当前 run（reload 只终结不续跑） | ✓ | ✓ |
 | `status` | 只读快照：Editor=身份+play+编译裁决+usl；Player=身份+设备/存活+usl（节集合按平台裁剪） | ✓ | ✓ |
 | `profile_analyze` | Profiler 最差帧归因分析（只读缓冲，Editor only） | ✓ | - |
 | `debug_start/step/continue/stop/set_breakpoints/get_state` | 脚本调试器（管道直发，非 MCP 工具；实验性） | ✓ | - |

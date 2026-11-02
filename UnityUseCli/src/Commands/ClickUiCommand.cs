@@ -22,15 +22,16 @@ PointerEnter/Down/Up/Click through ExecuteEvents. Works in Editor (edit + play m
 and in built Players.
 
 This exercises handler chains and raycast occlusion, but does NOT go through input
-modules or drive Update-loop Input.mousePosition polling — that requires the future
---real (injected) backend.
+modules or drive Update-loop Input.mousePosition polling — use --real for the injected
+backend (one USL Task spanning two frames; wait for task completed id=<task_id>).
 
 Examples:
   click_ui ""Canvas/Panel/OKButton""
   click_ui --id=123456
   click_ui --pos=960,540
   click_ui ""Canvas/Item"" --button=right
-  click_ui ""Canvas/Blocked"" --require-hit",
+  click_ui ""Canvas/Blocked"" --require-hit
+  click_ui ""Canvas/PlayBtn"" --real",
         validator: args => args.Length > 0,
         action: ExecuteClickUi)
     {
@@ -132,6 +133,10 @@ Examples:
 
                 Console.WriteLine($"Clicked: {GetStringProperty(result, "target_path")} " +
                                   $"at {FormatPos(result)} (backend: {GetStringProperty(result, "backend")})");
+                var taskId = GetStringProperty(result, "task_id");
+                var timestamp = GetStringProperty(doc.RootElement, "timestamp");
+                if (!string.IsNullOrEmpty(taskId) && !string.IsNullOrEmpty(timestamp))
+                    Console.WriteLine($"Task: {taskId} (wait: await_log --filter \"task completed id={taskId}\" --since \"{timestamp}\")");
 
                 var raycastTop = GetStringProperty(result, "raycast_top_path");
                 if (raycastTop != null)

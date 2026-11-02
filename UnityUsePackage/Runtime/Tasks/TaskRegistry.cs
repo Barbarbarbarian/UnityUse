@@ -5,10 +5,12 @@ using System.Globalization;
 using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
-using UnityEditor;
 using UnityEngine;
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
 
-namespace UnityUse.Editor.Utils
+namespace UnityUse.Runtime.Tasks
 {
     /// <summary>Agent 可见的异步任务记录。只放公开状态与小型结果，内部执行 payload 留在 PAQ。</summary>
     [Serializable]
@@ -22,17 +24,19 @@ namespace UnityUse.Editor.Utils
         public string scheduled_at = "";
         public string? started_at;
         public string? completed_at;
-        public bool survives_reload = true;
+        public bool survives_reload = TaskRegistry.DefaultSurvivesReload;
         public bool survives_editor_restart = false;
         public JToken? result;
         public JToken? error;
     }
 
     /// <summary>
-    /// 跨 domain reload 的任务真值面。SessionState 在 Editor 退出时清空，
-    /// 因此这里故意不提供跨 Editor 重启恢复。
+    /// Editor 以 SessionState 跨 domain reload 保存任务；Player 仅保存进程内存。
+    /// 两种宿主都不承诺进程重启恢复。
     /// </summary>
+#if UNITY_EDITOR
     [InitializeOnLoad]
+#endif
     public static class TaskRegistry
     {
         public const string StatusWorking = "working";
@@ -43,6 +47,13 @@ namespace UnityUse.Editor.Utils
         public const string PhaseScheduled = "scheduled";
         public const string PhaseStarted = "started";
         public const string PhaseDone = "done";
+
+        public const bool DefaultSurvivesReload =
+#if UNITY_EDITOR
+            true;
+#else
+            false;
+#endif
 
         private const string SessionStateKey = "UnityUse.TaskRegistry.v1";
         private const string LogPrefix = "[UnityUse]";
@@ -58,10 +69,28 @@ namespace UnityUse.Editor.Utils
             public List<TaskRecord> tasks = new();
         }
 
+        /// <summary>Editor 程序集注入的 PAQ 清理钩子；Runtime 不设置。</summary>
+        private static Action<string>? _completePendingIntent;
+
         static TaskRegistry()
         {
-            if (SessionInfo.IsSubprocess()) return;
+#if UNITY_EDITOR
+            if (IsSubprocess()) return;
             Restore();
+#endif
+        }
+
+        public static void SetPendingIntentCompleter(Action<string>? completer) => _completePendingIntent = completer;
+
+        private static bool IsSubprocess()
+        {
+#if UNITY_EDITOR
+            foreach (var arg in Environment.GetCommandLineArgs())
+                if (arg == "-batchMode" || arg == "-adb2") return true;
+            return false;
+#else
+            return false;
+#endif
         }
 
         /// <summary>登记任务并持久化后才允许调用方把 task_id 写入 stub 响应。</summary>
@@ -157,7 +186,7 @@ namespace UnityUse.Editor.Utils
             }
 
             // Registry 先落终态：即使后面的日志被 reload 截断，pull 仍能恢复真值。
-            PendingActionQueue.Complete(taskId);
+            _completePendingIntent?.Invoke(taskId);
             var json = JsonConvert.SerializeObject(record, new JsonSerializerSettings
             {
                 NullValueHandling = NullValueHandling.Ignore,
@@ -172,6 +201,18 @@ namespace UnityUse.Editor.Utils
             {
                 return _tasks.TryGetValue(taskId, out var record) ? Clone(record) : null;
             }
+        }
+
+        public static bool HasWorking(string taskId)
+        {
+            lock (_lock)
+                return _tasks.TryGetValue(taskId, out var record) && record.status == StatusWorking;
+        }
+
+        public static bool HasActiveKind(string kind)
+        {
+            lock (_lock)
+                return _tasks.Values.Any(r => r.kind == kind && r.status == StatusWorking);
         }
 
         /// <summary>活跃任务全部保留；完成历史用于响应丢失后的恢复与中途加入查询。</summary>
@@ -216,6 +257,7 @@ namespace UnityUse.Editor.Utils
             lock (_lock)
             {
                 _tasks.Clear();
+#if UNITY_EDITOR
                 try
                 {
                     var json = SessionState.GetString(SessionStateKey, "");
@@ -233,11 +275,13 @@ namespace UnityUse.Editor.Utils
                     Debug.LogWarning($"{LogPrefix} failed to restore task registry: {ex.Message}");
                     _tasks.Clear();
                 }
+#endif
             }
         }
 
         private static void PersistLocked()
         {
+#if UNITY_EDITOR
             try
             {
                 var snapshot = new Snapshot { tasks = _tasks.Values.ToList() };
@@ -247,6 +291,7 @@ namespace UnityUse.Editor.Utils
             {
                 Debug.LogWarning($"{LogPrefix} failed to persist task registry: {ex.Message}");
             }
+#endif
         }
 
         private static TaskRecord Clone(TaskRecord record) => new()
@@ -279,15 +324,23 @@ namespace UnityUse.Editor.Utils
         public static int Count { get { lock (_lock) return _tasks.Count; } }
         public static Func<DateTime>? UtcNowOverride;
         public static void RestoreForTest() => Restore();
-        public static void ClearMemoryForTest() { lock (_lock) _tasks.Clear(); }
+        public static void ClearMemoryForTest() => ClearRecordsForTest(persist: false);
 
-        public static void ClearForTest()
+        public static void ClearForTest() => ClearRecordsForTest(persist: true);
+
+        private static void ClearRecordsForTest(bool persist)
         {
             lock (_lock)
             {
+                // NUnit 夹具会清空全局状态来隔离自己；正在执行这些夹具的 run_tests Task
+                // 必须幸存，否则外层任务在 RunFinished 时已经无从登记。
+                var activeRunTests = _tasks.Values
+                    .Where(r => r.kind == "run_tests" && r.status == StatusWorking)
+                    .ToList();
                 _tasks.Clear();
+                foreach (var task in activeRunTests) _tasks[task.task_id] = task;
                 UtcNowOverride = null;
-                SessionState.EraseString(SessionStateKey);
+                if (persist) PersistLocked();
             }
         }
     }

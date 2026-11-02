@@ -63,8 +63,8 @@ execute_code(code: 'log(GameObject.Find("Main Camera").name);')
 | What to verify | How to verify |
 |---|---|
 | General results | `get_logs()` / `get_logs(level: "error")` |
-| Compilation after editing .cs | read `script_compile` in the `refresh_assets` response (server-side source-vs-dll mtime verdict: `up_to_date` = edits already in the dlls; `stale` = compile requested; `failed` = errors in `first_error`) → for new errors still `get_logs(since: "<ts>", level: "error")` |
-| Async command results (refresh/tests) | `get_logs(since: "<ts>", filter: "run_tests finished")` poll for the marker (see step 8) |
+| Compilation after editing .cs | `refresh_assets` returns `task_id` + PRE-REFRESH `script_compile` (unimported additions/deletions are invisible); the Task completion carries the final post-state verdict |
+| Async command results (refresh/tests/USL/screenshots) | wait for `task completed id=<task_id>` / query `status(task_id)`; legacy markers carry full details |
 | Visual state | `capture_screenshot(view: "game")` — but for factual checks prefer reading back with `get_object`; screenshots are for visual confirmation |
 | Scene side effects | `list_hierarchy` / `get_object` against expectations — **changes made before a failure are not rolled back**; `unity_console_errors` in the error response is a clue that Unity silently rejected something |
 
@@ -86,12 +86,12 @@ run_tests(fixture_name: "MyGame.PlayerTests")
 // Run a single test case
 run_tests(test_name: "MyGame.PlayerTests.TakeDamage_ReducesHealth")
 
-// Poll for results (use the timestamp returned in the stub)
-get_logs(since: "<timestamp>", filter: "scan_test finished")   // scan results
-get_logs(since: "<timestamp>", filter: "run_tests finished")   // run results
+// Terminal truth: one Task per submission. status(task_id) carries the summary;
+// legacy scan_test/run_tests finished markers still carry the full tree/failure details.
+status(task_id: "<task_id>")
 ```
 
-> **Note**: both `scan_test` and `run_tests` are asynchronous — they return a stub (with timestamp) immediately; actual results come out as marker logs and must be polled with `get_logs`. `run_tests` supports EditMode only (PlayMode domain reload loses the callbacks).
+> **Note**: both commands are asynchronous and return `task_id` immediately. NUnit test failures still complete the Task (the counts are the result); compile/stale/start failures terminate as `failed`. `run_tests` supports EditMode only.
 
 ---
 
@@ -136,9 +136,9 @@ for one-shot operations (single click / text field fill), keep using click_ui / 
 ### Test-driven workflow
 Verify after changing code:
 ```
-1. scan_test() → get the stub timestamp, poll get_logs for the test tree
+1. scan_test() → returns task_id; status(task_id) / scan_test finished marker carries the tree
 2. Find the fixture or test case related to your change in the test tree
-3. run_tests(fixture_name: "...") → get the stub timestamp, poll get_logs for the run results
+3. run_tests(fixture_name: "...") → returns task_id; wait for task completed / query status(task_id)
 4. Check passed/failed; on failures, locate the problem via message + stack_trace
 ```
 

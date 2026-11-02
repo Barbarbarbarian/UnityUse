@@ -5,6 +5,7 @@ using System.IO;
 using UnityUse.Runtime.Commands;
 using UnityUse.Runtime.Communication.Protocol;
 using UnityUse.Runtime.Communication;
+using UnityUse.Runtime.Tasks;
 using UnityEngine;
 
 namespace UnityUse.Runtime
@@ -181,6 +182,7 @@ namespace UnityUse.Runtime
         private void Update()
         {
             RuntimeThreadDispatcher.ProcessQueue();
+            RuntimeScreenshotWatcher.Tick();
         }
 
         private void OnApplicationQuit() => StopAll();

@@ -9,6 +9,7 @@ using UnityEditor;
 using UnityEngine;
 using UnityUse.Editor.Utils;
 using UnityUse.Runtime.Models;
+using UnityUse.Runtime.Tasks;
 
 namespace UnityUse.Editor.Commands
 {
@@ -22,6 +23,22 @@ namespace UnityUse.Editor.Commands
 
         // game 视图捕获的看护参数（2026-10-08 陈旧帧修复）：总超时
         private const double GameViewCaptureTimeoutMs = 5000;
+
+        // 同一输出路径同时只允许一个活动捕获：两个 ScreenCapture/相机写盘互相覆盖时，
+        // 文件出现信号无法归属，Fresh-file 判定会被先落盘者伪造。
+        private static readonly HashSet<string> _activeCapturePaths = new(StringComparer.OrdinalIgnoreCase);
+
+        private static bool TryBeginCapturePath(string filePath, out string normalized)
+        {
+            normalized = Path.GetFullPath(filePath);
+            lock (_activeCapturePaths) return _activeCapturePaths.Add(normalized);
+        }
+
+        private static void EndCapturePath(string filePath)
+        {
+            if (string.IsNullOrEmpty(filePath)) return;
+            lock (_activeCapturePaths) _activeCapturePaths.Remove(Path.GetFullPath(filePath));
+        }
 
         // 后台离屏兜底阈值（2026-10-22 macOS 后台落盘修复）：超过此时间仍无文件即触发
         // 离屏合成。macOS 实测证据：失焦/最小化的编辑器里窗口服务器不再绘制 GUI 帧——
@@ -183,6 +200,14 @@ namespace UnityUse.Editor.Commands
                     "file lands.");
             }
 
+            if (!TryBeginCapturePath(filePath, out _))
+            {
+                result.success = false;
+                result.error = "Another capture for this output_path is already in flight; wait for its task or choose another path.";
+                return result;
+            }
+
+            var taskId = TaskRegistry.Schedule("capture_screenshot");
             var payload = new GameViewCapturePayload
             {
                 file_path = filePath,
@@ -192,20 +217,33 @@ namespace UnityUse.Editor.Commands
                 unpause_applied = wasPaused,
             };
 
-            // ScreenCapture.CaptureScreenshot 在帧末异步写盘，分辨率跟随 Game View 当前大小。
-            // 不能用 camera.Render() 手动渲染：Overlay Canvas 不属于任何相机，手动渲染永远拿不到 UI。
-            ScreenCapture.CaptureScreenshot(filePath);
-            // 强制泵动：命令能执行说明编辑器 update 循环活着（RuntimeThreadDispatcher 挂在它上面），
-            // 失焦（runInBackground=false 停泵）下显式请求重绘 + 一次玩家循环更新催出新帧
-            gameView.Repaint();
-            EditorApplication.QueuePlayerLoopUpdate();
-
-            // 跨帧看护：完成检测/持续泵动/暂停恢复/超时诊断都由 PendingActionQueue 的 Tick 驱动
-            PendingActionQueue.Enqueue(
-                KindGameViewScreenshot,
-                JsonConvert.SerializeObject(payload),
-                PendingActionQueue.PolicyAbortMarker,
+            // 副作用（帧末写盘）从这里开始：Task 先 Start，PAQ 后续重复 Start 是 no-op。
+            PendingActionQueue.Enqueue(taskId, KindGameViewScreenshot,
+                JsonConvert.SerializeObject(payload), PendingActionQueue.PolicyAbortMarker,
                 "screenshot_gameview finished");
+            TaskRegistry.Start(taskId);
+
+            try
+            {
+                // ScreenCapture.CaptureScreenshot 在帧末异步写盘，分辨率跟随 Game View 当前大小。
+                // 不能用 camera.Render() 手动渲染：Overlay Canvas 不属于任何相机，手动渲染永远拿不到 UI。
+                ScreenCapture.CaptureScreenshot(filePath);
+                // 强制泵动：命令能执行说明编辑器 update 循环活着（RuntimeThreadDispatcher 挂在它上面），
+                // 失焦（runInBackground=false 停泵）下显式请求重绘 + 一次玩家循环更新催出新帧
+                gameView.Repaint();
+                EditorApplication.QueuePlayerLoopUpdate();
+            }
+            catch (Exception ex)
+            {
+                if (wasPaused && Application.isPlaying) EditorApplication.isPaused = true;
+                EndCapturePath(filePath);
+                TaskRegistry.Complete(taskId, TaskRegistry.StatusFailed,
+                    new { file_path = filePath }, "capture_failed", ex.Message);
+                result.success = false;
+                result.task_id = taskId;
+                result.error = ex.Message;
+                return result;
+            }
 
             if (overlay != null)
             {
@@ -223,12 +261,14 @@ namespace UnityUse.Editor.Commands
             }
             else
             {
-                result.message = "Screenshot scheduled for the NEXT rendered frame; the file may not exist yet. " +
-                    "Terminal state + frame metadata (frame_before/frame_after, unpaused): " +
-                    "get_logs --filter \"screenshot_gameview finished\".";
+                result.message = "Screenshot scheduled for the NEXT rendered frame; wait for " +
+                                 $"task completed id={taskId} or query status --task-id.";
             }
 
             result.success = true;
+            result.task_id = taskId;
+            result.status = TaskRegistry.StatusWorking;
+            result.completion_marker = $"task completed id={taskId}";
             result.file_path = filePath;
             result.screen_size = new[] { Screen.width, Screen.height };
             result.frame_before = payload.frame_before;
@@ -298,6 +338,44 @@ namespace UnityUse.Editor.Commands
 
         private static readonly Dictionary<string, EditorApplication.CallbackFunction> _gameViewWatches = new();
 
+        /// <summary>Task 终态唯一仲裁；旧 marker 仅首次终态补发，兼容未登记的旧 GUID 意图。</summary>
+        private static void CompleteGameView(
+            PendingActionQueue.PendingIntent intent, bool success, object result,
+            string? errorType = null, string? errorMessage = null)
+        {
+            var first = TaskRegistry.Get(intent.id) == null;
+            if (first) PendingActionQueue.Complete(intent.id);
+            else first = TaskRegistry.Complete(intent.id,
+                success ? TaskRegistry.StatusCompleted : TaskRegistry.StatusFailed,
+                result, errorType, errorMessage);
+            EndCapturePath((result as GameViewCaptureResult)?.file_path ?? "");
+            if (!first) return;
+
+            if (success)
+            {
+                var r = (GameViewCaptureResult)result;
+                Debug.Log($"[UnityUse] ===== screenshot_gameview finished: success=true file={r.file_path} " +
+                          $"backend={r.backend} ui={r.ui} frame_before={r.frame_before} frame_after={r.frame_after} " +
+                          $"unpaused={(r.unpaused ? "true" : "false")} task_id={intent.id}");
+            }
+            else
+            {
+                Debug.Log("[UnityUse] ===== screenshot_gameview finished: success=false " +
+                          $"error={errorType} file={(result as GameViewCaptureResult)?.file_path} task_id={intent.id}");
+            }
+        }
+
+        [Serializable]
+        private sealed class GameViewCaptureResult
+        {
+            public string file_path = "";
+            public string backend = "";
+            public string ui = "";
+            public long frame_before;
+            public long frame_after;
+            public bool unpaused;
+        }
+
         /// <summary>单次检查：文件落盘 → 完成终态；超时 → 诊断终态；否则泵动并返回 false（继续看护）。</summary>
         private static bool CheckGameViewCaptureOnce(PendingActionQueue.PendingIntent intent)
         {
@@ -310,7 +388,12 @@ namespace UnityUse.Editor.Commands
             {
                 payload = null;
             }
-            if (payload == null || string.IsNullOrEmpty(payload.file_path)) return true; // 非法载荷直接终结
+            if (payload == null || string.IsNullOrEmpty(payload.file_path))
+            {
+                CompleteGameView(intent, false, new GameViewCaptureResult(), "invalid_payload",
+                    "Game view capture payload is missing or has no file_path.");
+                return true; // 非法载荷直接终结
+            }
 
             var requestedAt = new DateTime(payload.requested_at_ticks, DateTimeKind.Utc);
             var elapsedMs = (DateTime.UtcNow - requestedAt).TotalMilliseconds;
@@ -326,12 +409,15 @@ namespace UnityUse.Editor.Commands
                 }
                 var frameAfter = MonotonicFrameCount();
                 Debug.Log($"[UnityUse] capture frame={frameAfter} paused={Application.isPlaying && EditorApplication.isPaused} file={payload.file_path}");
-                Debug.Log($"[UnityUse] ===== screenshot_gameview finished: success=true file={payload.file_path} " +
-                          $"backend={(payload.fallback_applied ? "manual_rt" : "screencapture")} " +
-                          $"ui={(payload.fallback_applied ? (string.IsNullOrEmpty(payload.ui_disclosure) ? "na" : payload.ui_disclosure) : "na")} " +
-                          $"frame_before={payload.frame_before} frame_after={frameAfter} " +
-                          $"unpaused={(payload.unpause_applied ? "true" : "false")}");
-                PendingActionQueue.Complete(intent.id);
+                CompleteGameView(intent, true, new GameViewCaptureResult
+                {
+                    file_path = payload.file_path,
+                    backend = payload.fallback_applied ? "manual_rt" : "screencapture",
+                    ui = payload.fallback_applied ? (string.IsNullOrEmpty(payload.ui_disclosure) ? "na" : payload.ui_disclosure) : "na",
+                    frame_before = payload.frame_before,
+                    frame_after = frameAfter,
+                    unpaused = payload.unpause_applied,
+                });
                 return true;
             }
 
@@ -358,9 +444,8 @@ namespace UnityUse.Editor.Commands
                     EditorApplication.isPaused = true;
                 }
                 Debug.LogError(BuildGameViewCaptureTimeoutDiagnostics(payload, elapsedMs));
-                Debug.Log("[UnityUse] ===== screenshot_gameview finished: success=false error=timeout " +
-                          $"file={payload.file_path}");
-                PendingActionQueue.Complete(intent.id);
+                CompleteGameView(intent, false, new GameViewCaptureResult { file_path = payload.file_path },
+                    "timeout", "Game view capture did not produce a fresh file within 5s.");
                 return true;
             }
 
@@ -636,21 +721,30 @@ namespace UnityUse.Editor.Commands
                 }
 
                 // 登记意图：聚焦相机 + 等一帧截图 + 恢复状态，由 PendingActionQueue 执行
+                if (!TryBeginCapturePath(filePath, out _))
+                {
+                    result.success = false;
+                    result.error = "Another capture for this output_path is already in flight; wait for its task or choose another path.";
+                    return result;
+                }
+                var taskId = TaskRegistry.Schedule("capture_screenshot");
                 var payload = new SceneTargetPayload
                 {
                     file_path = filePath,
                     target_path = targetPath,
                     target_instance_id = targetInstanceId ?? 0,
                 };
-                PendingActionQueue.Enqueue(KindSceneTargetScreenshot,
+                PendingActionQueue.Enqueue(taskId, KindSceneTargetScreenshot,
                     JsonConvert.SerializeObject(payload), PendingActionQueue.PolicyRerun,
                     "screenshot_scene_target finished");
 
                 result.success = true;
+                result.task_id = taskId;
+                result.status = TaskRegistry.StatusWorking;
+                result.completion_marker = $"task completed id={taskId}";
                 result.file_path = filePath;
-                result.message = "Screenshot is written asynchronously after the camera update; poll " +
-                    "get_logs --filter \"screenshot_scene_target finished\" for the terminal state " +
-                    "(success carries file_path; failure carries error).";
+                result.message = "Screenshot is written asynchronously after the camera update; wait for " +
+                                 $"task completed id={taskId} or query status --task-id.";
                 return result;
             }
 
@@ -682,6 +776,29 @@ namespace UnityUse.Editor.Commands
         /// 域重载后按 PolicyRerun 重新入队:载荷里的原始相机状态先把上一轮的孤儿聚焦还原掉,
         /// 再重新聚焦重截——而不是把 SceneView 留在对焦状态 + 轮询方无终态。
         /// </summary>
+        /// <summary>scene+target 的唯一终态口；旧 JSON marker 只在首次终态时输出。</summary>
+        private static void CompleteSceneTarget(
+            PendingActionQueue.PendingIntent intent, bool success, string filePath,
+            string? error = null, string? errorType = null)
+        {
+            var first = TaskRegistry.Get(intent.id) == null;
+            if (first) PendingActionQueue.Complete(intent.id);
+            else first = TaskRegistry.Complete(intent.id,
+                success ? TaskRegistry.StatusCompleted : TaskRegistry.StatusFailed,
+                new { success, file_path = filePath, error }, errorType, error);
+            EndCapturePath(filePath);
+            if (!first) return;
+
+            var payload = JsonConvert.SerializeObject(new
+            {
+                success,
+                file_path = filePath,
+                error,
+                task_id = intent.id,
+            });
+            Debug.Log($"[UnityUse] ===== screenshot_scene_target finished: {payload} =====");
+        }
+
         private static bool ExecuteSceneTargetScreenshot(PendingActionQueue.PendingIntent intent)
         {
             var payload = JsonConvert.DeserializeObject<SceneTargetPayload>(intent.payloadJson ?? "{}");
@@ -744,30 +861,37 @@ namespace UnityUse.Editor.Commands
             void CaptureNextFrame()
             {
                 EditorApplication.update -= CaptureNextFrame;
+                Exception? captureError = null;
+                Exception? restoreError = null;
                 try
                 {
                     DoCapture(camera, filePath);
-                    // 终态 marker:stub 先返 success,轮询方靠它确认文件已落盘
-                    Debug.Log("[UnityUse] ===== screenshot_scene_target finished: " +
-                              $"{JsonConvert.SerializeObject(new { success = true, file_path = filePath })} =====");
                 }
                 catch (Exception ex)
                 {
+                    captureError = ex;
                     Debug.LogError($"[UnityUse] screenshot_scene_target capture failed: {ex.Message}");
-                    Debug.Log("[UnityUse] ===== screenshot_scene_target finished: " +
-                              $"{JsonConvert.SerializeObject(new { success = false, error = ex.Message, file_path = filePath })} =====");
                 }
-                finally
+
+                try
                 {
-                    // 恢复 Scene 视图状态
+                    // 恢复 Scene 视图状态；恢复失败同样是任务失败（相机被留在聚焦态）。
                     camera.targetTexture = originalTargetTexture;
                     sceneView.orthographic = originalOrthographic;
                     sceneView.size = originalSize;
                     sceneView.pivot = originalPivot;
                     sceneView.rotation = originalRotation;
                     sceneView.Repaint();
-                    PendingActionQueue.Complete(intent.id);
                 }
+                catch (Exception ex)
+                {
+                    restoreError = ex;
+                    Debug.LogError($"[UnityUse] screenshot_scene_target restore failed: {ex.Message}");
+                }
+
+                var error = restoreError ?? captureError;
+                CompleteSceneTarget(intent, error == null, filePath,
+                    error?.Message, restoreError != null ? "restore_failed" : "capture_failed");
             }
         }
 
@@ -1055,7 +1179,7 @@ namespace UnityUse.Editor.Commands
         private static string GenerateTimestampFileName(string view = "scene")
         {
             var prefix = view == "game" ? "game_screenshot" : "scene_screenshot";
-            return $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss}.png";
+            return $"{prefix}_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png";
         }
     }
 
@@ -1079,6 +1203,9 @@ namespace UnityUse.Editor.Commands
     public class ScreenshotResult
     {
         public bool success;
+        public string task_id = "";
+        public string status = "";
+        public string completion_marker = "";
         public string? file_path;
         public string? error;
         /// <summary>

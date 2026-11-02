@@ -9,6 +9,7 @@ using Newtonsoft.Json;
 using UnityUse.Runtime.Commands;
 using UnityUse.Runtime.Communication.Protocol;
 using UnityUse.Runtime.Models;
+using UnityUse.Runtime.Tasks;
 using UnityUse.Runtime.Utils;
 using UnityUse.ScriptExecutor;
 using UnityUse.ScriptExecutor.Models;
@@ -111,8 +112,20 @@ namespace UnityUse.Runtime
                 StatusTaskParams? selector = null;
                 try { selector = JsonConvert.DeserializeObject<StatusTaskParams>(parametersJson); }
                 catch (Exception ex) { return new ErrorResponse { Error = $"Invalid status parameters: {ex.Message}" }; }
-                if (selector?.task_id != null || selector?.tasks == true)
-                    return new ErrorResponse { Error = "Task status is Editor-only; Runtime Player has no TaskRegistry." };
+                if (selector?.task_id != null && selector.tasks)
+                    return new ErrorResponse { Error = "task_id and tasks are mutually exclusive" };
+                if (selector?.task_id != null)
+                {
+                    if (selector.task_id.Length == 0)
+                        return new ErrorResponse { Error = "task_id must be non-empty" };
+                    var task = TaskRegistry.Get(selector.task_id);
+                    return new TaskStatusResult { found = task != null, task = task };
+                }
+                if (selector?.tasks == true)
+                {
+                    var tasks = TaskRegistry.ListActiveAndRecent();
+                    return new TaskListResult { tasks = tasks, count = tasks.Count };
+                }
             }
 
             var result = new StatusResult
@@ -804,34 +817,76 @@ namespace UnityUse.Runtime
             if (string.IsNullOrEmpty(outputPath))
             {
                 outputPath = Path.Combine(Application.temporaryCachePath,
-                    $"screenshot_{DateTime.Now:yyyyMMdd_HHmmss}.png");
+                    $"screenshot_{DateTime.Now:yyyyMMdd_HHmmss_fff}.png");
             }
             else if (!Path.IsPathRooted(outputPath))
             {
                 outputPath = Path.Combine(Application.temporaryCachePath, outputPath);
             }
 
+            if (RuntimeScreenshotWatcher.HasActivePath(outputPath))
+            {
+                return new RuntimeScreenshotResult
+                {
+                    success = false,
+                    error = "A capture for this output_path is already in flight; wait for its task or choose another path."
+                };
+            }
+
             // Ensure directory exists
             var dir = Path.GetDirectoryName(outputPath);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
+            try
+            {
+                if (File.Exists(outputPath)) File.Delete(outputPath);
+            }
+            catch (Exception ex)
+            {
+                return new RuntimeScreenshotResult
+                {
+                    success = false,
+                    error = $"Cannot replace the existing screenshot file: {ex.Message}"
+                };
+            }
 
+            var taskId = TaskRegistry.Schedule("capture_screenshot");
+            TaskRegistry.Start(taskId);
             try
             {
                 // ScreenCapture.CaptureScreenshot writes asynchronously at end of frame
                 ScreenCapture.CaptureScreenshot(outputPath);
-                return new
+                RuntimeScreenshotWatcher.Begin(taskId, outputPath);
+                return new RuntimeScreenshotResult
                 {
                     success = true,
+                    task_id = taskId,
+                    status = TaskRegistry.StatusWorking,
+                    completion_marker = $"task completed id={taskId}",
                     file_path = outputPath,
                     file_location = "unity_instance",
-                    message = "Screenshot is written asynchronously at end of frame; the file may not exist yet — wait a moment before reading it."
+                    message = "Screenshot scheduled for the next rendered frame; wait for task completed or query status(task_id)."
                 };
             }
             catch (Exception ex)
             {
-                return new { success = false, error = ex.Message };
+                TaskRegistry.Complete(taskId, TaskRegistry.StatusFailed,
+                    new { file_path = outputPath }, "capture_failed", ex.Message);
+                return new RuntimeScreenshotResult { success = false, task_id = taskId, error = ex.Message };
             }
+        }
+
+        [Serializable]
+        private sealed class RuntimeScreenshotResult
+        {
+            public bool success;
+            public string task_id = "";
+            public string status = "";
+            public string completion_marker = "";
+            public string? file_path;
+            public string file_location = "unity_instance";
+            public string? message;
+            public string? error;
         }
 
         #endregion

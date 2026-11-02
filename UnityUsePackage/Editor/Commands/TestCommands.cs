@@ -9,6 +9,7 @@ using UnityEditor.TestTools.TestRunner.Api;
 using UnityEngine;
 using UnityUse.Editor.Utils;
 using UnityUse.Runtime.Models;
+using UnityUse.Runtime.Tasks;
 using Debug = UnityEngine.Debug;
 
 namespace UnityUse.Editor.Commands
@@ -28,6 +29,38 @@ namespace UnityUse.Editor.Commands
         {
             return ScriptableObject.CreateInstance<TestRunnerApi>();
         }
+
+        /// <summary>Task 终态唯一口：Registry 先落真值，旧 marker 仅首次终态输出。</summary>
+        private static void FinishTask(
+            string taskId, string markerName, string taskStatus, object summary,
+            string fullResultJson, string? errorType = null, string? errorMessage = null)
+        {
+            var first = TaskRegistry.Get(taskId) == null;
+            if (first) PendingActionQueue.Complete(taskId);
+            else first = TaskRegistry.Complete(taskId, taskStatus, summary, errorType, errorMessage);
+            if (first)
+                Debug.Log($"{LogPrefix} ===== {markerName}: {fullResultJson} =====");
+        }
+
+        private static object ScanSummary(ScanTestsResult result) => new
+        {
+            result.success,
+            result.error,
+            assembly_count = result.assemblies.Count,
+            result.total_test_count,
+            compile_error_count = result.compile_errors?.Count ?? 0,
+        };
+
+        private static object RunSummary(TestRunResultData result) => new
+        {
+            result.passed,
+            result.failed,
+            result.skipped,
+            result.total,
+            result.duration_ms,
+            result.note,
+            result.warning,
+        };
 
         // ──────────────────────────────────────────────
         // run_tests / scan_test 的异步启动与看门狗机制
@@ -111,8 +144,12 @@ namespace UnityUse.Editor.Commands
             var partialResults = new List<ScanTestsResult>();
             var markerLock = new object();
 
-            // 看门狗意图：域重载导致回调丢失时，按 abort-marker 输出终态 marker
-            var watchdogId = PendingActionQueue.Enqueue(KindScanTest, null, PendingActionQueue.PolicyAbortMarker, ScanTestsMarker);
+            // Task + PAQ 共用 ID；扫描在 handler 内显式 Start（副作用先于 PAQ Tick）。
+            var watchdogId = TaskRegistry.Schedule(KindScanTest);
+            PendingActionQueue.Enqueue(watchdogId, KindScanTest, parametersJson,
+                PendingActionQueue.PolicyAbortMarker, ScanTestsMarker);
+            TaskRegistry.Start(watchdogId);
+            TaskRegistry.SetPhase(watchdogId, "waiting_for_compile");
 
             // 等待编译沉降后再 RetrieveTestList：紧跟 refresh_assets 的扫描同样可能
             // 读到旧程序集的测试树（无守卫的旧路径）。超时则尽最大努力照常扫描。
@@ -150,9 +187,13 @@ namespace UnityUse.Editor.Commands
                             {
                                 // 所有模式扫描完毕，合并结果并输出一个 marker
                                 var merged = MergeScanResults(partialResults);
-                                var resultJson = JsonConvert.SerializeObject(merged);
-                                Debug.Log($"{LogPrefix} ===== {ScanTestsMarker}: {resultJson} =====");
-                                PendingActionQueue.Complete(watchdogId);
+                                merged.task_id = watchdogId;
+                                var resultJson = JsonConvert.SerializeObject(merged,
+                                    new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+                                FinishTask(watchdogId, ScanTestsMarker,
+                                    merged.success ? TaskRegistry.StatusCompleted : TaskRegistry.StatusFailed,
+                                    ScanSummary(merged), resultJson,
+                                    merged.success ? null : "scan_failed", merged.error);
                             }
                         }
                     });
@@ -161,13 +202,15 @@ namespace UnityUse.Editor.Commands
                 catch (Exception ex)
                 {
                     // 启动失败也走 marker 终态（stub 可能已返回 started，Agent 靠 marker 拿结果）
-                    PendingActionQueue.Complete(watchdogId);
-                    var errJson = JsonConvert.SerializeObject(new ScanTestsResult
+                    var failed = new ScanTestsResult
                     {
+                        task_id = watchdogId,
                         success = false,
                         error = $"Failed to start test scan: {ex.Message}",
-                    });
-                    Debug.Log($"{LogPrefix} ===== {ScanTestsMarker}: {errJson} =====");
+                    };
+                    FinishTask(watchdogId, ScanTestsMarker, TaskRegistry.StatusFailed,
+                        ScanSummary(failed), JsonConvert.SerializeObject(failed),
+                        "scan_start_failed", failed.error);
                 }
             });
 
@@ -176,7 +219,10 @@ namespace UnityUse.Editor.Commands
             {
                 success = true,
                 status = "started",
-                message = $"Test scan started (mode: {modeLabel}). Use get_logs --since <response timestamp> --filter \"{ScanTestsMarker}\" to retrieve results when complete.",
+                task_id = watchdogId,
+                completion_marker = $"task completed id={watchdogId}",
+                message = $"Test scan started (mode: {modeLabel}). Wait for task completed id={watchdogId} " +
+                          "or query status --task-id.",
             };
         }
 
@@ -439,13 +485,18 @@ namespace UnityUse.Editor.Commands
 
 
             // 只登记意图，真正的测试启动由 PendingActionQueue 异步执行（立即返回避免阻塞管道通信）
-            PendingActionQueue.Enqueue(KindRunTests, parametersJson, PendingActionQueue.PolicyAbortMarker, RunTestsMarker);
+            var taskId = TaskRegistry.Schedule(KindRunTests);
+            PendingActionQueue.Enqueue(taskId, KindRunTests, parametersJson,
+                PendingActionQueue.PolicyAbortMarker, RunTestsMarker);
 
             return new RunTestsResult
             {
                 success = true,
                 status = "started",
-                message = $"Test run started (EditMode). Use get_logs --since <response timestamp> --filter \"{RunTestsMarker}\" to retrieve results when complete.",
+                task_id = taskId,
+                completion_marker = $"task completed id={taskId}",
+                message = $"Test run started (EditMode). Wait for task completed id={taskId} " +
+                          "or query status --task-id.",
             };
         }
 
@@ -514,6 +565,7 @@ namespace UnityUse.Editor.Commands
             // 意图保持挂起（返回 true）；沉降后 ExecuteTestRun 启动、RunFinished 时 Complete。
             // 等待期间若域重载：started+abort-marker 恢复策略输出终态，Agent 重试即可。
             var intentId = intent.id;
+            TaskRegistry.SetPhase(intentId, "waiting_for_compile");
             EditorCompileGate.RunWhenSettled(
                 () =>
                 {
@@ -527,6 +579,7 @@ namespace UnityUse.Editor.Commands
                     {
                         var compileFailResult = new TestRunResultData
                         {
+                            task_id = intentId,
                             passed = 0,
                             failed = 1,
                             skipped = 0,
@@ -537,8 +590,9 @@ namespace UnityUse.Editor.Commands
                                 new() { name = "<internal>", message = $"Test run NOT started: target assembly '{assemblyName}' failed to compile ({errCount} error(s), first: {firstErr}). The runner cannot see it — total:0 would be FAKE GREEN. Fix the compile errors (refresh_assets + get_logs --level=error), then retry — or pass --force to run whatever the runner can still see.", stack_trace = "" },
                             },
                         };
-                        Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {JsonConvert.SerializeObject(compileFailResult)} =====");
-                        PendingActionQueue.Complete(intentId);
+                        FinishTask(intentId, RunTestsMarker, TaskRegistry.StatusFailed,
+                            RunSummary(compileFailResult), JsonConvert.SerializeObject(compileFailResult),
+                            "compile_failed", compileFailResult.failures![0].message);
                         return;
                     }
 
@@ -554,6 +608,7 @@ namespace UnityUse.Editor.Commands
                         {
                             var staleResult = new TestRunResultData
                             {
+                                task_id = intentId,
                                 passed = 0,
                                 failed = 1,
                                 skipped = 0,
@@ -564,21 +619,21 @@ namespace UnityUse.Editor.Commands
                                     new() { name = "<internal>", message = $"Test run NOT started: compiled dll is older than source files for: {string.Join(", ", stale)}. A compile is pending or failed (background editors DEFER compilation until focused — the runner would load the STALE dll and report old tests as green). Run refresh_assets (and bring the editor to the foreground if backgrounded), then retry. Pass --force to run the possibly-stale tests anyway.", stack_trace = "" },
                                 },
                             };
-                            Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {JsonConvert.SerializeObject(staleResult)} =====");
-                            PendingActionQueue.Complete(intentId);
+                            FinishTask(intentId, RunTestsMarker, TaskRegistry.StatusFailed,
+                                RunSummary(staleResult), JsonConvert.SerializeObject(staleResult),
+                                "stale_dll", staleResult.failures![0].message);
                             return;
                         }
                     }
 
-                    if (!ExecuteTestRun(filter, intentId, scopeNote))
-                    {
-                        PendingActionQueue.Complete(intentId);
-                    }
+                    // 启动失败时 ExecuteTestRun 已写 failed 终态；成功则保持挂起等 RunFinished。
+                    ExecuteTestRun(filter, intentId, scopeNote);
                 },
                 onTimeout: () =>
                 {
                     var timeoutResult = new TestRunResultData
                     {
+                        task_id = intentId,
                         passed = 0,
                         failed = 1,
                         skipped = 0,
@@ -589,8 +644,9 @@ namespace UnityUse.Editor.Commands
                             new() { name = "<internal>", message = "Test run deferred: compilation did not settle within 120s", stack_trace = "" },
                         },
                     };
-                    Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {JsonConvert.SerializeObject(timeoutResult)} =====");
-                    PendingActionQueue.Complete(intentId);
+                    FinishTask(intentId, RunTestsMarker, TaskRegistry.StatusFailed,
+                        RunSummary(timeoutResult), JsonConvert.SerializeObject(timeoutResult),
+                        "compile_settle_timeout", timeoutResult.failures![0].message);
                 });
             return true;
         }
@@ -693,24 +749,48 @@ namespace UnityUse.Editor.Commands
         private static bool ExecuteTestRun(Filter filter, string intentId, string? scopeNote = null)
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
+            TaskRegistry.SetPhase(intentId, "running");
             var api = CreateApi();
 
             var callbacks = new RunTestsCallbacks(api, (resultData) =>
             {
-                resultData.duration_ms = sw.Elapsed.TotalMilliseconds;
-                resultData.note = scopeNote;
-                // D9 假绿防线（兜底层）：0 匹配不等于全绿——编译失败会把整个程序集从
-                // runner 视野里藏掉。显式 test_name 过滤落空是正常用法，措辞区分两者。
-                if (resultData.total == 0)
+                try
                 {
-                    resultData.warning = "0 tests matched — NOT a green run. A failed compile hides whole "
-                        + "assemblies from the runner (check scan_test compile_errors / get_logs --level=error), "
-                        + "or your --test_name/--fixture_name filter simply matched nothing.";
+                    resultData.task_id = intentId;
+                    resultData.duration_ms = sw.Elapsed.TotalMilliseconds;
+                    resultData.note = scopeNote;
+                    // D9 假绿防线（兜底层）：0 匹配不等于全绿——编译失败会把整个程序集从
+                    // runner 视野里藏掉。显式 test_name 过滤落空是正常用法，措辞区分两者。
+                    if (resultData.total == 0)
+                    {
+                        resultData.warning = "0 tests matched — NOT a green run. A failed compile hides whole "
+                            + "assemblies from the runner (check scan_test compile_errors / get_logs --level=error), "
+                            + "or your --test_name/--fixture_name filter simply matched nothing.";
+                    }
+                    var resultJson = JsonConvert.SerializeObject(resultData,
+                        new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+                    // NUnit 用例失败属于测试结果：runner 完成本身是 Task completed。
+                    FinishTask(intentId, RunTestsMarker, TaskRegistry.StatusCompleted,
+                        RunSummary(resultData), resultJson);
                 }
-                var resultJson = JsonConvert.SerializeObject(resultData,
-                    new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
-                Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
-                PendingActionQueue.Complete(intentId);
+                catch (Exception ex)
+                {
+                    var processingError = new TestRunResultData
+                    {
+                        task_id = intentId,
+                        passed = 0,
+                        failed = 1,
+                        total = 0,
+                        duration_ms = sw.Elapsed.TotalMilliseconds,
+                        failures = new List<TestFailureData>
+                        {
+                            new() { name = "<internal>", message = $"Test finished but result processing failed: {ex.Message}", stack_trace = ex.StackTrace ?? "" },
+                        },
+                    };
+                    FinishTask(intentId, RunTestsMarker, TaskRegistry.StatusFailed,
+                        RunSummary(processingError), JsonConvert.SerializeObject(processingError),
+                        "result_processing_failed", ex.Message);
+                }
             });
 
             try
@@ -724,6 +804,7 @@ namespace UnityUse.Editor.Commands
                 // 出错时也输出 marker，让 Agent 能检测到
                 var errorResult = new TestRunResultData
                 {
+                    task_id = intentId,
                     passed = 0,
                     failed = 1,
                     skipped = 0,
@@ -734,8 +815,9 @@ namespace UnityUse.Editor.Commands
                         new() { name = "<internal>", message = $"Test run failed to start: {ex.Message}", stack_trace = ex.StackTrace ?? "" },
                     },
                 };
-                var resultJson = JsonConvert.SerializeObject(errorResult);
-                Debug.Log($"{LogPrefix} ===== {RunTestsMarker}: {resultJson} =====");
+                FinishTask(intentId, RunTestsMarker, TaskRegistry.StatusFailed,
+                    RunSummary(errorResult), JsonConvert.SerializeObject(errorResult),
+                    "run_start_failed", ex.Message);
                 return false;
             }
         }
@@ -913,6 +995,8 @@ namespace UnityUse.Editor.Commands
     {
         public bool success;
         public string status = "";
+        public string task_id = "";
+        public string completion_marker = "";
         public string message = "";
     }
 
@@ -920,6 +1004,7 @@ namespace UnityUse.Editor.Commands
     public class ScanTestsResult
     {
         public bool success = false;
+        public string task_id = "";
         public string? error = null;
         public List<ScanTestsAssemblyInfo> assemblies = new();
         public int total_test_count = 0;
@@ -974,6 +1059,8 @@ namespace UnityUse.Editor.Commands
     {
         public bool success;
         public string status = "";
+        public string task_id = "";
+        public string completion_marker = "";
         public string message = "";
     }
 
@@ -982,6 +1069,7 @@ namespace UnityUse.Editor.Commands
     /// </summary>
     public class TestRunResultData
     {
+        public string task_id = "";
         public int passed;
         public int failed;
         public int skipped;

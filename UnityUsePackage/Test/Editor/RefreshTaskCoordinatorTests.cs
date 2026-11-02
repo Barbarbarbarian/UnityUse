@@ -6,6 +6,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityUse.Editor.Commands;
 using UnityUse.Editor.Utils;
+using UnityUse.Runtime.Tasks;
 
 namespace UnityUse.Test.Editor
 {

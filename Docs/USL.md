@@ -328,11 +328,11 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 
 - 提交：`script_path`（路径解析/自动补 `.usl` 后缀/临时脚本工作流/失败留档）与 `code` 内联**双侧都接受**（Editor 与 Player 统一，Runtime 侧已有 `ScriptRunner.DoString` 先例）。
 - **工具层替 Player 内联**：MCP/CLI 在主机侧读取脚本文件、以 `code` 发送——agent 的文件工作流两端一致，顺手补掉 MCP `ExecuteScript` 只传 path 的既有缺口。
-- 执行：异步（管道单连接串行，长脚本阻塞会饿死通信）；`wait=true` 时 MCP 层用 `play_mode` 同款独立短连接轮询（短脚本一次调用拿全结果）；结束打 `"usl finished"` marker 日志（`get_logs --since` 轮询兼容，结构化结果以 status 为准）。
+- 执行：异步（管道单连接串行，长脚本阻塞会饿死通信）。一次被接受的运行分配一个 `task_id`；`wait=true` 时 MCP/DSH 按该 ID 独立短连接轮询 `status(task_id)`（短脚本一次调用拿全结果，后一次运行不会抢走前一次等待）。通用 `task completed id=<task_id>` 是唯一新终态 marker；`"usl finished"` 保留为结构化细节通道（`get_logs --since` 兼容，进度/最新快照以 status 为准）。
 
 ### 7.2 三命令
 
-> **三层命名**：Unity 管道命令与 MCP 工具 = `run_usl`；CLI 命令 = `usl`（flag 子集 `--code/--timeout/--wait/--no-pause/--delete-on-success/--backend`，其中 `--no-pause` 即 `pause_on_finish:false`）。本文按管道名记述。
+> **三层命名**：Unity 管道命令与 MCP 工具 = `run_usl`；CLI 命令 = `usl`（flag 子集 `--code/--timeout/--no-pause/--delete-on-success/--backend`，其中 `--no-pause` 即 `pause_on_finish:false`；CLI `--wait` 已退役，统一 `await_log`/Task 查询）。本文按管道名记述。
 
 **`run_usl`**
 
@@ -340,7 +340,7 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 |---|---|---|---|
 | `script_path` / `code` | string | — | 二选一 |
 | `timeout_sec` | int | 60 | 调用级超时（≤3600） |
-| `wait` | bool | false | MCP 层等待完成（独立短连接轮询 status） |
+| `wait` | bool | false | MCP/DSH 层等待完成（独立短连接按 task_id 轮询 status） |
 | `wait_timeout_sec` | int | 120 | 等待超时 |
 | `delete_on_success` | bool | false | 成功后删临时脚本文件 |
 | `pause_on_finish` | bool | **true**（MCP/CLI；Script Debugger 侧 false） | 见第 8 节 |
@@ -348,8 +348,8 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 提交时**同步解析校验**：语法错误当场全量返回（10.3），脚本一行不执行、文件保留供更正。响应：
 
 ```json
-{ "success": true, "result": { "status": "started", "total_lines": 12,
-  "input_backends": { "dispatch": true, "injected": true } } }
+{ "success": true, "result": { "status": "started", "task_id": "run_usl_20261102T…Z",
+  "total_lines": 12, "input_backends": { "dispatch": true, "injected": true } } }
 ```
 
 `status` ∈ `started` / `rejected`（已有脚本在跑）/ 解析失败（`errors[]`）。
@@ -357,7 +357,7 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 **`usl_status`**（无参数）
 
 ```json
-{ "status": "running", "current_line": 7, "total_lines": 12,
+{ "status": "running", "task_id": "run_usl_20261102T…Z", "current_line": 7, "total_lines": 12,
   "elapsed_ms": 3120, "events_dispatched": 89,
   "input_state_clean": null,
   "paused_by_us": false,
@@ -372,7 +372,7 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 
 - Unity 命令：Editor `UnityUseService` + Runtime `RuntimeCommands` 双侧注册（同 `click_ui`）。
 - MCP：`InteractionTools` 家族新增三工具。
-- CLI：`usl <file> [--wait]` / `usl_abort`（`ConsoleShell` 构造注册），与 MCP 一一对应；`usl_status` 已由 `status` 的 usl 节承接（wire 命令保留为 run_usl --wait 的内部轮询锚）。
+- CLI：`usl <file>` / `usl_abort`（`ConsoleShell` 构造注册），与 MCP 一一对应；`usl_status` 已由 `status` 的 usl 节承接，通用终态查询走 `status --task-id`。
 - 响应契约遵循全局规范：成功 `{"id","success":true,"result",…}`（exit 0），任何失败 `{"success":false,"error":{"message","type"}}`（exit 1）。
 
 ---

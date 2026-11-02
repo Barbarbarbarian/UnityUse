@@ -13,8 +13,8 @@ namespace UnityUse.Usl
         /// 暂停冻结 player loop 会饿死调度器（§8），上个脚本的 pause_on_finish 也靠此解除。</summary>
         public static Action? ScriptStarting;
 
-        /// <summary>脚本提交成功后（path 供域重载登记）。</summary>
-        public static Action<string?>? ScriptStarted;
+        /// <summary>脚本提交成功后（path 与 task_id 供域重载登记）。</summary>
+        public static Action<string?, string?>? ScriptStarted;
 
         /// <summary>脚本到达终态（快照 + pause_on_finish 意愿）。</summary>
         public static Action<UslRunSnapshot, bool>? ScriptFinished;

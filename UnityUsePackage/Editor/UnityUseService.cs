@@ -11,6 +11,7 @@ using UnityUse.Runtime.Commands;
 using UnityUse.Runtime.Communication;
 using UnityUse.Runtime.Communication.Protocol;
 using UnityUse.Runtime.Models;
+using UnityUse.Runtime.Tasks;
 using UnityUse.ScriptExecutor;
 
 namespace UnityUse.Editor
@@ -439,22 +440,6 @@ namespace UnityUse.Editor
             }
             OnMessageSent?.Invoke(message);
         }
-    }
-
-    [Serializable]
-    public class TaskStatusResult
-    {
-        public bool success = true;
-        public bool found;
-        public TaskRecord? task;
-    }
-
-    [Serializable]
-    public class TaskListResult
-    {
-        public bool success = true;
-        public System.Collections.Generic.List<TaskRecord> tasks = new();
-        public int count;
     }
 
     /// <summary>

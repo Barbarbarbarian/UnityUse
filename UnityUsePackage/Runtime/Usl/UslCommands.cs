@@ -131,12 +131,13 @@ namespace UnityUse.Usl
                 Application.runInBackground = true;
 
             var env = UslRunEnvironment.Create();
-            var options = new UslRunOptions { TimeoutSec = timeoutSec, MaxEvents = maxEvents };
+            var options = new UslRunOptions { TimeoutSec = timeoutSec, MaxEvents = maxEvents, TrackTask = true };
 
             var pathForBookkeeping = resolvedPath ?? scriptPath;
             options.OnFinished = snap =>
             {
                 Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} line={snap.current_line}/{snap.total_lines}"
+                    + (snap.task_id.Length > 0 ? $" task_id={snap.task_id}" : "")
                     + (snap.failures.Count > 0 ? $" warnings={snap.failures.Count} (usl_status failures[] for details)" : ""));
                 // 失败详情进 Console（marker 只有行号）：面板/人工工作流看日志就能拿到原因与补救
                 if (snap.status != "completed" && snap.error != null)
@@ -156,17 +157,20 @@ namespace UnityUse.Usl
             if (!UslScheduler.Instance.TrySubmit(timeline, backend, env, options, pathForBookkeeping, out var rejectReason))
                 return Reject(result, rejectReason!);
 
-            UslEditorHooks.ScriptStarted?.Invoke(pathForBookkeeping);
+            var taskId = UslScheduler.Instance.Snapshot.task_id;
+            UslEditorHooks.ScriptStarted?.Invoke(pathForBookkeeping, taskId);
             // 播放态确保 MonoBehaviour 宿主在位（编辑态由 EditorApplication.update 驱动）
             if (Application.isPlaying)
                 UslSchedulerHost.Ensure();
 
             result.success = true;
             result.status = "started";
+            result.task_id = taskId;
+            result.completion_marker = $"task completed id={taskId}";
             result.total_lines = timeline.TotalLines;
             result.backend = backendName;
             result.message = $"Input script started ({timeline.TotalLines} lines, backend: {backendName}). " +
-                             $"Poll usl_status for progress/result, or get_logs --filter \"{MarkerPrefix}\"." +
+                             $"Wait with await_log --filter \"task completed id={taskId}\" or query status --task-id." +
                              (moduleWarning != null ? $"\n⚠ {moduleWarning}" : "");
             return result;
         }
@@ -216,10 +220,11 @@ namespace UnityUse.Usl
                 return Reject(result, backendError!);
 
             var env = UslRunEnvironment.Create();
-            var options = new UslRunOptions { TimeoutSec = 30 };
+            var options = new UslRunOptions { TimeoutSec = 30, TrackTask = true };
             options.OnFinished = snap =>
             {
                 Debug.Log($"{MarkerPrefix} status={snap.status} reason={snap.finished_reason} (click_ui --real)"
+                    + (snap.task_id.Length > 0 ? $" task_id={snap.task_id}" : "")
                     + (snap.failures.Count > 0 ? $" warnings={snap.failures.Count}" : ""));
                 if (snap.status != "completed" && snap.error != null)
                     Debug.LogWarning($"[USL] failed L{snap.error.line} ({snap.error.verb}): {snap.error.message}" +
@@ -233,15 +238,18 @@ namespace UnityUse.Usl
                     rejectReason!.Contains("single-flight")
                         ? "another input script is running; wait or abort it, then retry --real"
                         : rejectReason!);
-            UslEditorHooks.ScriptStarted?.Invoke(null);
+            var taskId = UslScheduler.Instance.Snapshot.task_id;
+            UslEditorHooks.ScriptStarted?.Invoke(null, taskId);
             if (Application.isPlaying)
                 UslSchedulerHost.Ensure();
 
             result.success = true;
             result.status = "started";
+            result.task_id = taskId;
+            result.completion_marker = $"task completed id={taskId}";
             result.backend = backendName;
             result.message = "--real click submitted as a one-line input script (async; spans 2 frames). " +
-                             "Poll usl_status / usl finished marker for the result.";
+                             $"Wait with await_log --filter \"task completed id={taskId}\" or query status --task-id.";
             return result;
         }
 
@@ -254,6 +262,7 @@ namespace UnityUse.Usl
             {
                 success = true,
                 status = snap.status,
+                task_id = snap.task_id,
                 finished_reason = snap.finished_reason,
                 current_line = snap.current_line,
                 total_lines = snap.total_lines,
@@ -275,12 +284,14 @@ namespace UnityUse.Usl
 
         public static object AbortUsl(string? parametersJson)
         {
+            var current = UslScheduler.Instance.Snapshot;
             if (!UslScheduler.Instance.IsRunning)
             {
                 return new AbortResult
                 {
                     success = true,
-                    status = UslScheduler.Instance.Snapshot.status,
+                    status = current.status,
+                    task_id = current.task_id,
                     message = "no script running (idle/terminal)"
                 };
             }
@@ -290,6 +301,7 @@ namespace UnityUse.Usl
             {
                 success = true,
                 status = "abort_requested",
+                task_id = current.task_id,
                 message = "abort requested; takes effect at the next frame boundary (held inputs released)"
             };
         }
@@ -388,6 +400,8 @@ namespace UnityUse.Usl
             public bool success;
             public string? error;
             public string status = "rejected";       // started | rejected | parse_error
+            public string task_id = "";
+            public string completion_marker = "";
             public string? script_path;
             public int total_lines;
             public string? backend;
@@ -401,6 +415,7 @@ namespace UnityUse.Usl
         {
             public bool success;
             public string status = "idle";
+            public string task_id = "";
             public string? finished_reason;
             public int current_line;
             public int total_lines;
@@ -420,6 +435,7 @@ namespace UnityUse.Usl
         {
             public bool success;
             public string status = "";
+            public string task_id = "";
             public string? message;
         }
     }

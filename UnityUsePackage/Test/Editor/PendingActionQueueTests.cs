@@ -1,10 +1,12 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityUse.Editor.Utils;
+using UnityUse.Runtime.Tasks;
 
 namespace UnityUse.Test.Editor
 {
@@ -173,6 +175,65 @@ namespace UnityUse.Test.Editor
             var restored = PendingActionQueue.GetIntent("refresh_assets_test")!;
             Assert.AreEqual(PendingActionQueue.StatusStarted, restored.status);
             StringAssert.Contains("compileFinished", restored.payloadJson);
+        }
+
+        [Test]
+        public void Recover_RegisteredStartedRerun_CompletesCancelled()
+        {
+            var id = TaskRegistry.Schedule("test_kind");
+            WriteSessionState(MakeIntent(id, PendingActionQueue.StatusStarted, PendingActionQueue.PolicyRerun));
+
+            PendingActionQueue.RecoverForTest();
+
+            Assert.AreEqual(0, PendingActionQueue.PendingCount);
+            var task = TaskRegistry.Get(id)!;
+            Assert.AreEqual(TaskRegistry.StatusCancelled, task.status);
+            Assert.AreEqual("domain_reload", task.error!["type"]!.Value<string>());
+        }
+
+        [Test]
+        public void Recover_RegisteredIgnore_CompletesCancelled()
+        {
+            var id = TaskRegistry.Schedule("test_kind");
+            WriteSessionState(MakeIntent(id, PendingActionQueue.StatusStarted, PendingActionQueue.PolicyIgnore));
+
+            PendingActionQueue.RecoverForTest();
+
+            Assert.AreEqual(0, PendingActionQueue.PendingCount);
+            Assert.AreEqual(TaskRegistry.StatusCancelled, TaskRegistry.Get(id)!.status);
+        }
+
+        [Test]
+        public void Tick_RegisteredExecutorEndsEarly_CompletesFailed()
+        {
+            PendingActionQueue.RegisterExecutor("early_kind", _ => false);
+            var id = TaskRegistry.Schedule("early_kind");
+            PendingActionQueue.Enqueue(id, "early_kind", null, PendingActionQueue.PolicyAbortMarker, "early finished");
+            PendingActionQueue.EditorBusyOverrideForTest = false;
+            PendingActionQueue.MarkRecoveredForTest();
+
+            PendingActionQueue.TickForTest();
+
+            Assert.AreEqual(0, PendingActionQueue.PendingCount);
+            var task = TaskRegistry.Get(id)!;
+            Assert.AreEqual(TaskRegistry.StatusFailed, task.status);
+            Assert.AreEqual("executor_ended_early", task.error!["type"]!.Value<string>());
+        }
+
+        [Test]
+        public void Tick_RegisteredExecutorMissing_CompletesFailed()
+        {
+            var id = TaskRegistry.Schedule("missing_executor_kind");
+            PendingActionQueue.Enqueue(id, "missing_executor_kind", null, PendingActionQueue.PolicyAbortMarker, "missing finished");
+            PendingActionQueue.EditorBusyOverrideForTest = false;
+            PendingActionQueue.MarkRecoveredForTest();
+
+            PendingActionQueue.TickForTest();
+
+            Assert.AreEqual(0, PendingActionQueue.PendingCount);
+            var task = TaskRegistry.Get(id)!;
+            Assert.AreEqual(TaskRegistry.StatusFailed, task.status);
+            Assert.AreEqual("executor_missing", task.error!["type"]!.Value<string>());
         }
 
         [Test]

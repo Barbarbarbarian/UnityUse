@@ -4,6 +4,7 @@ using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
 using UnityUse.Editor.Utils;
+using UnityUse.Runtime.Tasks;
 
 namespace UnityUse.Editor.Commands
 {
@@ -87,33 +88,48 @@ namespace UnityUse.Editor.Commands
                 };
             }
 
-            // 登记意图：下一帧执行切换；policy=ignore（域重载后不重放，模式切换本身即是效果）
-            var payload = new PlayModePayload { target_playing = targetPlaying };
-            PendingActionQueue.Enqueue(KindPlayMode, JsonConvert.SerializeObject(payload),
-                PendingActionQueue.PolicyIgnore, "play mode changed");
+            if (TaskRegistry.HasActiveKind(KindPlayMode))
+            {
+                return new PlayModeResult
+                {
+                    success = false,
+                    status = "busy",
+                    mode = isPlaying ? "play" : "edit",
+                    error = "Another play_mode task is still waiting for its target state; query status --tasks first."
+                };
+            }
+
+            var taskId = TaskRegistry.Schedule(KindPlayMode);
+            PendingActionQueue.Enqueue(taskId, KindPlayMode,
+                PlayModeTaskCoordinator.CreatePayload(targetPlaying),
+                PendingActionQueue.PolicyPreserve, "play mode changed");
 
             var targetMode = targetPlaying ? "play" : "edit";
             return new PlayModeResult
             {
                 success = true,
-                status = "scheduled",
+                task_id = taskId,
+                status = TaskRegistry.StatusWorking,
+                completion_marker = $"task completed id={taskId}",
                 mode = targetMode,
-                message = $"Play mode switch to '{targetMode}' scheduled. " +
-                          "Confirm via await_log --since <response timestamp> --filter \"play mode changed\"."
+                message = $"Play mode switch to '{targetMode}' scheduled. Wait for " +
+                          $"task completed id={taskId} (survives the reload it triggers)."
             };
         }
 
-        /// <summary>执行器：下一帧执行切换。同步完成（域重载由 Unity 随后触发），返回 false。</summary>
+        /// <summary>执行器：下一帧发起切换，终态由 PlayModeTaskCoordinator 观察。</summary>
         private static bool ExecutePlayMode(PendingActionQueue.PendingIntent intent)
         {
             var payload = JsonConvert.DeserializeObject<PlayModePayload>(intent.payloadJson ?? "{}");
-            if (payload == null) return false;
+            if (payload == null)
+                throw new InvalidOperationException("play_mode: invalid persisted payload.");
 
+            TaskRegistry.SetPhase(intent.id, "switching");
             if (payload.target_playing != EditorApplication.isPlaying)
             {
                 EditorApplication.isPlaying = payload.target_playing;
             }
-            return false;
+            return true;
         }
 
         #region Models
@@ -134,7 +150,9 @@ namespace UnityUse.Editor.Commands
         public class PlayModeResult
         {
             public bool success;
+            public string task_id = "";
             public string status = "";
+            public string completion_marker = "";
             public string mode = "";
             public string? message;
             public string? error;

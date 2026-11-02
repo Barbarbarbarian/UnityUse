@@ -13,7 +13,7 @@ public class TestTools : StatelessToolBase
     private const string RunTestsMarker = "run_tests finished";
 
     [McpServerTool(Title = "Scan Tests", ReadOnly = true, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Scan NUnit tests in the project (asynchronous, returns a stub immediately). The return value is a stub (with timestamp); the scan executes asynchronously driven by the frame loop, and on completion a marker is emitted via Debug.Log: [UnityUse] ===== scan_test finished: {...} =====. Poll with get_logs(since: \"<timestamp>\", filter: \"scan_test finished\") to collect the structured tree (assemblies → fixtures → tests). Each assembly is annotated with a test_mode field (edit/play). The full_name values in the result can be used directly as run_tests filter parameters.")]
+     Description("Scan NUnit tests in the project (asynchronous, returns a task_id immediately). Wait for 'task completed id=<task_id>' or query status(task_id=...). The legacy scan_test finished marker still carries the structured tree (assemblies → fixtures → tests); each assembly is annotated with test_mode (edit/play), and full_name values feed run_tests filters.")]
     public async Task<string> ScanTests(
         [Description("Filter to a specific assembly (without the .dll suffix)")] string? assembly_name = null,
         [Description("Filter by NUnit [Category]")] string? category_name = null,
@@ -41,7 +41,7 @@ public class TestTools : StatelessToolBase
     }
 
     [McpServerTool(Title = "Run Tests", ReadOnly = false, Idempotent = false, Destructive = false, OpenWorld = false),
-     Description("Run EditMode NUnit tests (asynchronous, returns a stub immediately). The return value is a stub (with timestamp); tests execute asynchronously in the background, and on completion a marker is emitted via Debug.Log: [UnityUse] ===== run_tests finished: {...} =====. Poll with get_logs(since: \"<timestamp>\", filter: \"run_tests finished\") to collect the structured results. PlayMode is not yet supported (domain reload loses the callbacks); passing play returns an error.")]
+     Description("Run EditMode NUnit tests (asynchronous, returns a task_id immediately). Wait for 'task completed id=<task_id>' or query status(task_id=...). NUnit test failures still complete the Task; infrastructure failures (compile ledger, stale dll, settle timeout, start failure) terminate as failed. The legacy run_tests finished marker carries full failure details. PlayMode is not supported.")]
     public async Task<string> RunTests(
         [Description("Filter by assembly (without the .dll suffix)")] string? assembly_name = null,
         [Description("Filter by fixture (fully qualified class name, e.g. MyGame.PlayerTests)")] string? fixture_name = null,
