@@ -240,8 +240,8 @@ public abstract class UnityCommandBase : Command
     /// </summary>
     private static bool IsTransientPipeError(Exception ex)
     {
-        // 不含 OperationCanceledException/ResponseTimeoutException:命令发出后的等待超时
-        // 意味着命令可能已在 Unity 执行,重试会重复副作用(2026-10 传输层批次)。
+        // 不含 OperationCanceledException/ResponseTimeoutException/ResponseReceiveException:
+        // 命令发出后的等待超时或接收 I/O 故障都意味着命令可能已执行，重试会重复副作用。
         // 连接阶段的失败由 GetConnectedAsync 内部的重试循环处理。
         return ex is System.IO.IOException
             || ex is TimeoutException
@@ -292,6 +292,12 @@ public abstract class UnityCommandBase : Command
             try
             {
                 return await action(connection);
+            }
+            catch (ResponseReceiveException ex)
+            {
+                // 接收期故障发生在命令送达之后；与发送前 IOException 分开，绝不自动重试
+                WriteError(ex.Message, "connection");
+                return default;
             }
             catch (ResponseTimeoutException ex)
             {
@@ -350,6 +356,12 @@ public abstract class UnityCommandBase : Command
             try
             {
                 await action(connection);
+                return;
+            }
+            catch (ResponseReceiveException ex)
+            {
+                WriteError(ex.Message, "connection");
+                ExitCodes.ExitWithCurrentCode();
                 return;
             }
             catch (ResponseTimeoutException ex)

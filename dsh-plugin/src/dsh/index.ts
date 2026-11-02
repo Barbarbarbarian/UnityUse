@@ -318,13 +318,10 @@ const SPECS: ToolSpec[] = [
   {
     name: 'unity_use_refresh_assets',
     command: 'refresh_assets',
-    description: 'Force an AssetDatabase refresh (triggers compilation); returns immediately with a '
-      + 'timestamp, and the response now carries script_compile — the server-side verdict comparing '
-      + 'each assembly’s newest source mtime against its dll mtime (up_to_date | stale | never | '
-      + 'failed + note). Read it instead of hand-rolled wall-clock thresholds; poll '
-      + 'get_logs(since: timestamp, level: "error") for the new error text. Editor only. '
-      + 'Junctioned-package changes can be missed — force-reimport via execute_code '
-      + 'AssetDatabase.ImportAsset(..., ForceSynchronousImport) when in doubt.',
+    description: 'Force an AssetDatabase refresh (triggers compilation); returns a task_id, timestamp, '
+      + 'and PRE-REFRESH script_compile verdict. Wait for get_logs filter "task completed id=<task_id>" '
+      + 'since the envelope timestamp; the completion carries the final post-import/post-compile verdict. '
+      + 'Query status(task_id) or status(tasks=true) to recover state. Editor only.',
   },
   {
     name: 'unity_use_status',
@@ -332,7 +329,12 @@ const SPECS: ToolSpec[] = [
     description: 'One-shot READ-ONLY instance snapshot: identity + play/compile (Editor) or '
       + 'device/liveness (Player: platform / device / uptime_seconds / is_focused / '
       + 'persistent_data_path / screen) + USL (per-section degradation). USL state for both '
-      + 'platforms lives in the usl section.',
+      + 'platforms lives in the usl section. Editor async work: task_id queries one Task; '
+      + 'tasks=true lists active/recent Tasks.',
+    params: {
+      task_id: { type: 'string', description: 'Task ID returned by an asynchronous command.' },
+      tasks: { type: 'boolean', description: 'List active and recent Tasks (Editor).' },
+    },
   },
 
   // --- tests / profiler ------------------------------------------------------

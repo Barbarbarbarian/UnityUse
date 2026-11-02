@@ -17,8 +17,8 @@ public class StatusCommand : UnityCommandBase
 {
     public StatusCommand() : base(
         name: "status",
-        description: "One-shot read-only snapshot: identity + play/compile (Editor) or device/liveness (Player) + USL",
-        usage: "status",
+        description: "One-shot read-only snapshot, or query asynchronous tasks by Task ID",
+        usage: "status [--task-id ID | --tasks]",
         detailDescription: @"One-shot read-only snapshot of the connected Unity instance. Sections differ by platform:
 - Editor: identity (unity version / scene / render pipeline / project path / interaction
   mode / run_in_background / package link) + play (is_paused / is_updating) + compile
@@ -29,22 +29,49 @@ public class StatusCommand : UnityCommandBase
   restart detection, is_focused — mobile backgrounding suspends the player for real) +
   persistent_data_path (where screenshots/files land) + usl.
 Each section degrades independently (a failing section sets *_unavailable, never fails
-the whole command). USL state for BOTH platforms lives in the usl section.",
+the whole command). USL state for BOTH platforms lives in the usl section.
+
+Task selectors (Editor):
+- status --task-id <id>  returns one task, including its terminal result when retained.
+- status --tasks         lists active and recent tasks; useful when the initial stub response was lost.
+Task IDs are the only agent-facing lifecycle handles; wire request IDs stay internal.",
         validator: _ => true,
         action: ExecuteStatus)
     {
     }
 
-    private static void ExecuteStatus(string[] _)
+    private static void ExecuteStatus(string[] args)
     {
-        ExecuteAsync().Wait();
+        var flags = ParseFlags(args,
+            new HashSet<string> { "--task-id", "--tasks" },
+            new HashSet<string> { "--tasks" },
+            out var positionals);
+        if (flags == null) return;
+
+        var taskId = GetFlag(flags, "--task-id");
+        var listTasks = flags.ContainsKey("--tasks");
+        if (positionals.Count > 0 || (taskId != null && listTasks))
+        {
+            WriteError("Usage: status [--task-id ID | --tasks]", "cli");
+            return;
+        }
+        if (taskId != null && taskId.Length == 0)
+        {
+            WriteError("--task-id requires a non-empty Task ID", "cli");
+            return;
+        }
+
+        string? parametersJson = null;
+        if (taskId != null) parametersJson = JsonSerializer.Serialize(new { task_id = taskId }, JsonOptions);
+        else if (listTasks) parametersJson = JsonSerializer.Serialize(new { tasks = true }, JsonOptions);
+        ExecuteAsync(parametersJson).Wait();
     }
 
-    private static async Task ExecuteAsync()
+    private static async Task ExecuteAsync(string? parametersJson)
     {
         await ExecuteWithConnectionAsync(async connection =>
         {
-            var response = await connection.SendCommandAsync("status", null);
+            var response = await connection.SendCommandAsync("status", parametersJson);
             if (response == null)
             {
                 WriteError("No response from Unity", "connection");
@@ -77,6 +104,23 @@ the whole command). USL state for BOTH platforms lives in the usl section.",
 
     private static void RenderStatus(JsonElement r)
     {
+        if (r.TryGetProperty("task", out var task) && task.ValueKind == JsonValueKind.Object)
+        {
+            RenderTask(task);
+            return;
+        }
+        if (r.TryGetProperty("tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var item in tasks.EnumerateArray()) RenderTask(item);
+            if (tasks.GetArrayLength() == 0) Console.WriteLine("No active or recent tasks.");
+            return;
+        }
+        if (r.TryGetProperty("found", out var found) && found.ValueKind == JsonValueKind.False)
+        {
+            Console.WriteLine("Task not found or no longer retained.");
+            return;
+        }
+
         // Player 变体：身份节键名是 "player"，节集合按平台不同（无 compile/play 补充，多设备/存活面）
         if (r.TryGetProperty("player", out var pl) && pl.ValueKind == JsonValueKind.Object)
         {
@@ -128,6 +172,21 @@ the whole command). USL state for BOTH platforms lives in the usl section.",
         WriteLineBool(r, "compile_requested", "compile_requested");
         WriteLineBool(r, "compile_settling", "compile_settling");
         PrintUsl(r);
+    }
+
+    private static void RenderTask(JsonElement task)
+    {
+        WriteLineStr(task, "task_id", "task");
+        WriteLineStr(task, "kind", "kind");
+        WriteLineStr(task, "status", "status");
+        WriteLineStr(task, "phase", "phase");
+        WriteLineStr(task, "scheduled_at", "scheduled");
+        WriteLineStr(task, "started_at", "started");
+        WriteLineStr(task, "completed_at", "completed");
+        if (task.TryGetProperty("result", out var result) && result.ValueKind != JsonValueKind.Null)
+            Console.WriteLine($"result: {result.GetRawText()}");
+        if (task.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.Object)
+            Console.WriteLine($"error: {error.GetRawText()}");
     }
 
     private static void RenderPlayerStatus(JsonElement pl, JsonElement r)

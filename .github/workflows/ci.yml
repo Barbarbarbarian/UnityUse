@@ -42,6 +42,8 @@ jobs:
       # UnityUseCore via #:project, so run after the solution build.
       - name: Connection logic tests
         run: dotnet run tools/ConnectionLogicTests.cs
+      - name: NamedPipe transport regression tests
+        run: dotnet run --project tools/TransportTests/TransportTests.csproj -c Release
       - name: Exit code mapping lock test
         run: dotnet run tools/ExitCodeMappingTests.cs
       - name: Embedded docs catalog test

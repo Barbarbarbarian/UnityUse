@@ -17,8 +17,8 @@ namespace UnityUse.Editor.Commands
     /// </summary>
     public static class SceneCommands
     {
-        private const string KindRefreshAssets = "refresh_assets";
-        private const string MarkerRefreshTriggered = "refresh_assets triggered";
+        internal const string KindRefreshAssets = "refresh_assets";
+        internal const string MarkerRefreshTriggered = "refresh_assets triggered";
 
         // refresh_assets 的执行器登记到 PendingActionQueue（域重载后按 rerun 策略恢复）。
         // 不能用 EditorApplication.delayCall：它依赖 Inspector 更新，窗口失焦时可能不触发（薛定谔 bug）。
@@ -30,32 +30,9 @@ namespace UnityUse.Editor.Commands
             PendingActionQueue.RegisterExecutor(KindRefreshAssets, ExecuteRefresh);
         }
 
-        /// <summary>refresh_assets 执行器：打 marker → 强制同步刷新 → 兜底请求脚本编译。同步完成，返回 false。</summary>
-        private static bool ExecuteRefresh(PendingActionQueue.PendingIntent _)
-        {
-            var stamp = DateTime.Now.ToString("o");
-            Debug.Log($"[UnityUse] ===== {MarkerRefreshTriggered} @ {stamp} =====");
-            // ForceSynchronousImport：等待导入管线完成再返回，避免命令返回后 AssetDatabase 还在异步导入、
-            // 紧接着的 LoadMainAssetAtPath 查到旧状态（外部新增/删除文件后"幽灵条目"问题的根因）。
-            // ForceUpdate：忽略时间戳，强制重新导入（覆盖部分导入器对"未变化"的跳过优化）。
-            // ① 生命周期测量（refresh 三段之一）：导入段时长——ForceSynchronousImport 的
-            // 主线程占用是慢调度假设的嫌疑主体（3s vs 24-32s 两极），每次刷新自证。
-            // 测量在重载前完成并落环，无需跨重载机制（区别于 S1 的 compile 裁决）。
-            var importSw = System.Diagnostics.Stopwatch.StartNew();
-            AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-            var importSanity = importSw.ElapsedMilliseconds > 60000 ? " (measurement may span a suspend gap)" : "";
-            Debug.Log($"[UnityUse] refresh import completed in {importSw.ElapsedMilliseconds}ms{importSanity} — compile requested next");
-            // 兜底：即使 Refresh 未触发编译（无文件变化的边缘情况），显式请求一次脚本编译。
-            // 打标必须在请求之前：同一批 Tick 里后续的 run_tests/scan_test 意图靠它感知
-            // "编译已请求但 isCompiling 尚未置位"的同帧窗口（见 EditorCompileGate）
-            EditorCompileGate.MarkRequested();
-            CompilationPipeline.RequestScriptCompilation();
-            // D18 停滞看门狗（2026-10-30 管线停摆事故）：请求 ≥120s 无人接手且存在
-            // 源新于 dll 的程序集 → error 级 DEGRADED 警报（"0 errors 是空洞不是干净"）。
-            // 正常路径的域重载随域销毁 tick，自然解除——只在停滞路径存活。
-            RefreshStallWatchdog.Arm();
-            return false;
-        }
+        /// <summary>执行入口保持由 SceneCommands 注册，跨帧状态机由 RefreshTaskCoordinator 维护。</summary>
+        private static bool ExecuteRefresh(PendingActionQueue.PendingIntent intent) =>
+            RefreshTaskCoordinator.Execute(intent);
 
         /// <summary>
         /// 列举场景层级
@@ -870,23 +847,18 @@ namespace UnityUse.Editor.Commands
             catch (Exception ex)
             {
                 Debug.LogWarning($"[UnityUse] script_compile verdict failed (refresh continues): {ex.Message}");
+                verdict = new RefreshCompileNote.ScriptCompileVerdict
+                {
+                    state = RefreshCompileNote.StateUnavailable,
+                    note = $"pre-refresh compile verdict unavailable: {ex.Message}",
+                };
             }
 
-            // 刀 3（幂等 refresh 温和提示）：连续 up_to_date 计数，SessionState 跨重载存活；
-            // 编辑器重启清零是正确语义（重启后从零数起）。第 2 次起 note 追加指针、第 3 次后停报。
-            if (verdict != null)
-            {
-                const string NoOpStreakKey = "UnityUse.Refresh.NoOpStreak";
-                var streak = verdict.state == RefreshCompileNote.StateUpToDate
-                    ? SessionState.GetInt(NoOpStreakKey, 0) + 1
-                    : 0;
-                SessionState.SetInt(NoOpStreakKey, streak);
-                var pointer = RefreshCompileNote.NoOpPointer(streak);
-                if (pointer != null) verdict.note += pointer;
-            }
-
-            // 只登记意图，真正的 Refresh 由 PendingActionQueue 异步执行
-            PendingActionQueue.Enqueue(KindRefreshAssets, null, PendingActionQueue.PolicyRerun, MarkerRefreshTriggered);
+            // pre-state 只回答请求时已知事实；未导入新增/删除由 post-state 终态兜底。
+            var taskId = TaskRegistry.Schedule(KindRefreshAssets);
+            PendingActionQueue.Enqueue(
+                taskId, KindRefreshAssets, RefreshTaskCoordinator.CreatePayload(),
+                PendingActionQueue.PolicyPreserve, MarkerRefreshTriggered);
 
             var msg = stopped
                 ? "Play mode stopped. Refreshing in progress, that may take a while."
@@ -895,6 +867,9 @@ namespace UnityUse.Editor.Commands
             return new RefreshAssetsResult
             {
                 success = true,
+                task_id = taskId,
+                status = TaskRegistry.StatusWorking,
+                completion_marker = $"task completed id={taskId}",
                 message = msg,
                 script_compile = verdict,
             };
@@ -1084,11 +1059,11 @@ namespace UnityUse.Editor.Commands
     public class RefreshAssetsResult
     {
         public bool success;
+        public string task_id = "";
+        public string status = "";
+        public string completion_marker = "";
         public string message = "";
-        /// <summary>
-        /// 脚本编译裁决（2026-10-31 误判事故）：关系式判定（源 mtime vs dll mtime）的服务端
-        /// 事实陈述，掐死"手搓墙钟阈值"失败链。故障时为 null（NullValueHandling.Ignore 丢弃）。
-        /// </summary>
+        /// <summary>import 前的关系式裁决；未导入的新建/删除文件不在该快照中。</summary>
         public RefreshCompileNote.ScriptCompileVerdict? script_compile;
     }
 

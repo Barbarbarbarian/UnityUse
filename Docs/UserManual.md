@@ -407,16 +407,19 @@ UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 | 命令 | 说明 |
 |------|------|
 | `execute_code` | 内联执行 UCMD 代码（1-3 行探针，无需脚本文件） |
-| `refresh_assets` | 强制刷新资产数据库，触发脚本编译（Editor only） |
-| `status` | 一次性只读快照：编辑器身份 + play 状态 + 编译裁决 + USL（Editor only） |
+| `refresh_assets` | 刷新并触发编译；返回 task_id 和 pre-state，最终 post-state 在任务完成结果中（Editor only） |
+| `status [--task-id ID \| --tasks]` | 实例快照，或查询单个 / 活跃与近期异步任务（任务查询为 Editor only） |
 
 ```bash
 UnityUse execute_code --code='log("hello");'
 UnityUse execute_code 'var go = GameObject.Find("Player"); log(go.name);'
 UnityUse refresh_assets
-UnityUse get_logs --since="<refresh_assets 返回的 timestamp>" --level=error   # 只看本次新增的编译错误
-UnityUse status   # script_compile 裁决（源 vs dll mtime）直接回答"我的改动编译进去了吗"
+UnityUse await_log --filter "task completed id=<task_id>" --since="<refresh_assets 返回的 timestamp>" --timeout 120
+UnityUse status --task-id <task_id>   # 重连/上下文丢失后拉取同一最终裁决
+UnityUse status --tasks              # stub 响应丢失时恢复任务句柄
 ```
+
+`refresh_assets` stub 中的 `script_compile` 是导入前快照，尚未导入的新建/删除脚本不可见；`task completed` 和 `status --task-id` 中的 post-state 才是最终裁决。TaskRegistry 跨 domain reload 保留，Editor 重启清空；Request ID 仅是传输/调试字段，Agent 工作流只使用 Task ID。
 
 失败的代码会转储到 `Temp/last_error_code.ucmd`——修正出错部分后用 `execute_script Temp/last_error_code.ucmd` 重跑即可。
 

@@ -31,7 +31,15 @@ namespace UnityUse.Runtime.Communication
         public event Action? OnDisconnected;
         public event Action<string>? OnMessageReceived;
 
+        /// <summary>
+        /// NamedPipe 专用分发事件：generation 标识产生该请求的连接。响应必须携带同值回传，
+        /// 防止主线程队列中的旧请求在新客户端接入后把响应写进新连接。
+        /// 保留旧事件给共享接口/外部兼容；Editor 与 Runtime 的命令适配只订阅本事件。
+        /// </summary>
+        public event Action<string, long>? OnMessageReceivedWithGeneration;
+
         private NamedPipeServerStream? _pipeStream;
+        private long _generation;
         private readonly object _pipeLock = new();
         private bool _isRunning;
         private CancellationTokenSource? _cancellationToken;
@@ -89,14 +97,31 @@ namespace UnityUse.Runtime.Communication
 
         public void SendMessage(string message, string? commandLabel = null)
         {
+            long generation;
+            lock (_pipeLock) { generation = _generation; }
+            SendMessage(message, generation, commandLabel);
+        }
+
+        /// <summary>
+        /// 把响应写回产生请求的那一代连接。旧连接的迟到响应直接丢弃，绝不写当前连接。
+        /// 返回值表示响应是否已写给来源客户端； false 时调用方不应谎报 OnMessageSent。
+        /// </summary>
+        public bool SendMessage(string message, long generation, string? commandLabel = null)
+        {
             NamedPipeServerStream? pipe;
             lock (_pipeLock)
             {
                 pipe = _pipeStream;
+                if (generation != _generation)
+                {
+                    Debug.LogWarning($"{LogPrefix} Dropping stale response for pipe generation {generation} " +
+                                     $"(current {_generation}) [command: {commandLabel ?? "unknown"}]");
+                    return false;
+                }
                 if (pipe == null || !pipe.IsConnected)
                 {
                     Debug.LogWarning($"{LogPrefix} Cannot send message: not connected");
-                    return;
+                    return false;
                 }
             }
 
@@ -118,13 +143,16 @@ namespace UnityUse.Runtime.Communication
                     Debug.LogWarning($"{LogPrefix} Write timed out after {WriteTimeoutMs}ms (client not reading) — dropping connection" +
                                      $" [command: {commandLabel ?? "unknown"}, response {message.Length} chars]");
                     HandleDisconnection(pipe);
+                    return false;
                 }
+                return true;
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"{LogPrefix} Failed to send message (client may have disconnected): {ex.Message}" +
                                  $" [command: {commandLabel ?? "unknown"}, response {message.Length} chars]");
                 HandleDisconnection(pipe);
+                return false;
             }
         }
 
@@ -139,6 +167,8 @@ namespace UnityUse.Runtime.Communication
                 {
                     try
                     {
+                        NamedPipeServerStream pipe;
+                        long generation;
                         lock (_pipeLock)
                         {
                             // Stop() 可能在本循环等待锁的间隙完成——此时绝不能再绑定新的
@@ -147,22 +177,24 @@ namespace UnityUse.Runtime.Communication
                             if (!_isRunning) return;
 
                             try { _pipeStream?.Dispose(); } catch { }
-                            _pipeStream = new NamedPipeServerStream(
+                            pipe = new NamedPipeServerStream(
                                 PipeName, PipeDirection.InOut, 1,
                                 PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-                            SetHandleNonInheritable(_pipeStream);
+                            _pipeStream = pipe;
+                            generation = ++_generation;
+                            SetHandleNonInheritable(pipe);
                         }
 
                         if (VerboseLogging)
                             LogDebug($"{LogPrefix} Waiting for connection on {PipeName}");
 
-                        await _pipeStream.WaitForConnectionAsync(cancellationToken);
+                        await pipe.WaitForConnectionAsync(cancellationToken);
 
                         if (VerboseLogging)
                             LogDebug($"{LogPrefix} Client connected");
                         RuntimeThreadDispatcher.Dispatch(() => OnConnected?.Invoke());
 
-                        await ReadMessagesAsync(cancellationToken);
+                        await ReadMessagesAsync(pipe, generation, cancellationToken);
                     }
                     catch (OperationCanceledException)
                     {
@@ -195,7 +227,8 @@ namespace UnityUse.Runtime.Communication
             }
         }
 
-        private async Task ReadMessagesAsync(CancellationToken cancellationToken)
+        private async Task ReadMessagesAsync(
+            NamedPipeServerStream pipe, long generation, CancellationToken cancellationToken)
         {
             var lengthBuffer = new byte[4];
 
@@ -203,9 +236,7 @@ namespace UnityUse.Runtime.Communication
 
             while (!cancellationToken.IsCancellationRequested)
             {
-                NamedPipeServerStream? pipe;
-                lock (_pipeLock) { pipe = _pipeStream; }
-                if (pipe == null || !pipe.IsConnected) break;
+                if (!pipe.IsConnected) break;
 
                 try
                 {
@@ -213,7 +244,7 @@ namespace UnityUse.Runtime.Communication
                     while (totalRead < 4)
                     {
                         var bytesRead = await pipe.ReadAsync(lengthBuffer, totalRead, 4 - totalRead, cancellationToken);
-                        if (bytesRead == 0) { HandleDisconnection(); return; }
+                        if (bytesRead == 0) { HandleDisconnection(pipe); return; }
                         totalRead += bytesRead;
                     }
                     if (totalRead < 4) break;
@@ -227,7 +258,7 @@ namespace UnityUse.Runtime.Communication
                         // "drain"冻结整个读循环(期间 accept 也停,后续客户端全部连不上)。
                         // 协议是无状态一命令一连接,帧失步即弃连接
                         LogError($"{LogPrefix} Invalid message length {messageLength} — disconnecting client");
-                        HandleDisconnection();
+                        HandleDisconnection(pipe);
                         return;
                     }
 
@@ -236,20 +267,24 @@ namespace UnityUse.Runtime.Communication
                     while (totalRead < messageLength)
                     {
                         var bytesRead = await pipe.ReadAsync(messageBuffer, totalRead, messageLength - totalRead, cancellationToken);
-                        if (bytesRead == 0) { HandleDisconnection(); return; }
+                        if (bytesRead == 0) { HandleDisconnection(pipe); return; }
                         totalRead += bytesRead;
                     }
 
                     var message = Encoding.UTF8.GetString(messageBuffer, 0, messageLength);
                     if (VerboseLogging) LogDebug($"{LogPrefix} Received message: {message}");
                     var capturedMessage = message;
-                    RuntimeThreadDispatcher.Dispatch(() => OnMessageReceived?.Invoke(capturedMessage));
+                    RuntimeThreadDispatcher.Dispatch(() =>
+                    {
+                        OnMessageReceived?.Invoke(capturedMessage);
+                        OnMessageReceivedWithGeneration?.Invoke(capturedMessage, generation);
+                    });
                 }
                 catch (OperationCanceledException) { break; }
                 catch (Exception ex)
                 {
                     LogError($"{LogPrefix} Read error: {ex.Message}");
-                    HandleDisconnection();
+                    HandleDisconnection(pipe);
                     break;
                 }
             }
@@ -264,15 +299,7 @@ namespace UnityUse.Runtime.Communication
             lock (_pipeLock)
             {
                 if (!ReferenceEquals(_pipeStream, sender)) return;
-            }
-            HandleDisconnection();
-        }
-
-        private void HandleDisconnection()
-        {
-            lock (_pipeLock)
-            {
-                try { _pipeStream?.Dispose(); } catch { }
+                try { sender.Dispose(); } catch { }
                 _pipeStream = null;
             }
             RuntimeThreadDispatcher.Dispatch(() => OnDisconnected?.Invoke());

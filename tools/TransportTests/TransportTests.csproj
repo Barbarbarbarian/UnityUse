@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);CS8618</NoWarn>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../UnityUseCli/UnityUseCli.csproj" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Compile Include="../../UnityUsePackage/Runtime/Communication/INamedPipeServer.cs" Link="Package/INamedPipeServer.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/Communication/NamedPipeServer.cs" Link="Package/NamedPipeServer.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/Communication/Protocol/Models.cs" Link="Package/Models.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/Commands/CommandHandler.cs" Link="Package/CommandHandler.cs" />
+  </ItemGroup>
+</Project>

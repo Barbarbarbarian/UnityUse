@@ -16,10 +16,14 @@ namespace UnityUse.Test.Editor
     public class PendingActionQueueTests
     {
         [SetUp]
-        public void SetUp() => PendingActionQueue.ClearForTest();
+        public void SetUp()
+        {
+            PendingActionQueue.ClearForTest();
+            TaskRegistry.ClearForTest();
+        }
 
         [TearDown]
-        public void TearDown() => PendingActionQueue.ClearForTest();
+        public void TearDown() => SetUp();
 
         private static void WriteSessionState(params PendingActionQueue.PendingIntent[] intents)
         {
@@ -132,6 +136,43 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual(0, aborted.Count);
 
             void Handler(PendingActionQueue.PendingIntent intent) => aborted.Add(intent.id);
+        }
+
+        [Test]
+        public void Enqueue_ExternalTaskId_ReusesIdentity()
+        {
+            var taskId = TaskRegistry.Schedule("refresh_assets");
+
+            var id = PendingActionQueue.Enqueue(
+                taskId, "refresh_assets", "{}", PendingActionQueue.PolicyPreserve, null);
+
+            Assert.AreEqual(taskId, id);
+            Assert.AreEqual(taskId, PendingActionQueue.GetIntent(id)!.id);
+        }
+
+        [Test]
+        public void Recover_QueuedPreserve_RequeuesWithoutChangingId()
+        {
+            WriteSessionState(MakeIntent("refresh_assets_test", PendingActionQueue.StatusQueued, PendingActionQueue.PolicyPreserve));
+
+            PendingActionQueue.RecoverForTest();
+
+            var intent = PendingActionQueue.GetIntent("refresh_assets_test")!;
+            Assert.AreEqual(PendingActionQueue.StatusQueued, intent.status);
+        }
+
+        [Test]
+        public void Recover_StartedPreserve_KeepsIntentAndPayloadForContinuation()
+        {
+            var intent = MakeIntent("refresh_assets_test", PendingActionQueue.StatusStarted, PendingActionQueue.PolicyPreserve);
+            intent.payloadJson = "{\"compileFinished\":true}";
+            WriteSessionState(intent);
+
+            PendingActionQueue.RecoverForTest();
+
+            var restored = PendingActionQueue.GetIntent("refresh_assets_test")!;
+            Assert.AreEqual(PendingActionQueue.StatusStarted, restored.status);
+            StringAssert.Contains("compileFinished", restored.payloadJson);
         }
 
         [Test]

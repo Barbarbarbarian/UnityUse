@@ -50,7 +50,7 @@ namespace UnityUse.Editor
         /// </summary>
         public bool EnableConnectionLogs { get; set; } = false;
 
-        private INamedPipeServer? _pipeServer;
+        private NamedPipeServer? _pipeServer;
         private UnityUseCmdHandler? _commandHandler;
 
         // 事件
@@ -224,8 +224,36 @@ namespace UnityUse.Editor
         /// 恰是 agent 在怀疑编辑器不对劲时调用的，必须在不对劲时依然可用）；③廉价。
         /// 仅 Editor 注册（Player 不编译、USL 实验层；Runtime 请求得 unknown-command）。
         /// </summary>
-        private object HandleStatus(string? _)
+        private sealed class StatusTaskParams
         {
+            public string? task_id;
+            public bool tasks;
+        }
+
+        private object HandleStatus(string? parametersJson)
+        {
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                StatusTaskParams? selector = null;
+                try { selector = JsonConvert.DeserializeObject<StatusTaskParams>(parametersJson); }
+                catch (Exception ex) { return new ErrorResponse { Error = $"Invalid status parameters: {ex.Message}" }; }
+
+                if (selector?.task_id != null && selector.tasks)
+                    return new ErrorResponse { Error = "task_id and tasks are mutually exclusive" };
+                if (selector?.task_id != null)
+                {
+                    if (selector.task_id.Length == 0)
+                        return new ErrorResponse { Error = "task_id must be non-empty" };
+                    var task = TaskRegistry.Get(selector.task_id);
+                    return new TaskStatusResult { found = task != null, task = task };
+                }
+                if (selector?.tasks == true)
+                {
+                    var tasks = TaskRegistry.ListActiveAndRecent();
+                    return new TaskListResult { tasks = tasks, count = tasks.Count };
+                }
+            }
+
             var result = new StatusResult
             {
                 editor = BuildEditorPingBase(),
@@ -350,14 +378,14 @@ namespace UnityUse.Editor
                 OnClientDisconnected?.Invoke();
             };
 
-            _pipeServer.OnMessageReceived += (message) =>
+            _pipeServer.OnMessageReceivedWithGeneration += (message, generation) =>
             {
                 if (EnableCommunicationLogs)
                 {
                     Debug.Log($"{LogPrefix} Received: {message}");
                 }
                 OnMessageReceived?.Invoke(message);
-                HandleMessage(message);
+                HandleMessage(message, generation);
             };
 
             _pipeServer.Start();
@@ -389,29 +417,44 @@ namespace UnityUse.Editor
             Start();
         }
 
-        private void HandleMessage(string message)
+        private void HandleMessage(string message, long generation)
         {
             if (_commandHandler == null) return;
 
-            // OnMessageReceived 由 NamedPipeServer 经 RuntimeThreadDispatcher 调度到主线程，无需再次调度
+            // OnMessageReceivedWithGeneration 由 NamedPipeServer 经 RuntimeThreadDispatcher 调度到主线程，无需再次调度
             var response = _commandHandler.Handle(message);
             // 失败发送的归因（命令名在 CommandHandler 内部解析，此处轻量自取）
             string? commandLabel = null;
             try { commandLabel = JsonConvert.DeserializeAnonymousType(message, new { command = "" })?.command; } catch { }
-            SendMessage(response, commandLabel);
+            SendMessage(response, generation, commandLabel);
         }
 
-        private void SendMessage(string message, string? commandLabel = null)
+        private void SendMessage(string message, long generation, string? commandLabel = null)
         {
-            if (_pipeServer == null || !_pipeServer.IsConnected) return;
+            if (_pipeServer == null || !_pipeServer.SendMessage(message, generation, commandLabel)) return;
 
-            _pipeServer.SendMessage(message, commandLabel);
             if (EnableCommunicationLogs)
             {
                 Debug.Log($"{LogPrefix} Sent: {message}");
             }
             OnMessageSent?.Invoke(message);
         }
+    }
+
+    [Serializable]
+    public class TaskStatusResult
+    {
+        public bool success = true;
+        public bool found;
+        public TaskRecord? task;
+    }
+
+    [Serializable]
+    public class TaskListResult
+    {
+        public bool success = true;
+        public System.Collections.Generic.List<TaskRecord> tasks = new();
+        public int count;
     }
 
     /// <summary>

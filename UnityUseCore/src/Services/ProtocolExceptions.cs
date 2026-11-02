@@ -8,6 +8,17 @@ namespace UnityUse.Core.Services;
 public class ProtocolException : Exception
 {
     public ProtocolException(string message) : base(message) { }
+    public ProtocolException(string message, Exception innerException) : base(message, innerException) { }
+}
+
+/// <summary>
+/// 命令已成功发送后，接收响应时连接发生 I/O 故障。与发送前 IOException 必须区分：
+/// 此时命令可能已执行，调用方不得把它当作可安全重试的瞬态管道错误。
+/// 不继承 IOException，避免既有 `ex is IOException` 重试分类误收。
+/// </summary>
+public class ResponseReceiveException : Exception
+{
+    public ResponseReceiveException(string message, IOException innerException) : base(message, innerException) { }
 }
 
 /// <summary>

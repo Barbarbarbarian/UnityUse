@@ -107,11 +107,12 @@ UnityUsePackage
 
 # 异步命令与域重载（黑障）
 
-编译与进出 Play 会触发域重载（静态状态清空、管道短暂断开）。异步命令遵循 **stub + timestamp + marker** 契约：立即返回含 timestamp 的 stub，完成时输出 marker 日志，调用方用 `get_logs --since/--filter` 轮询。
+编译与进出 Play 会触发域重载（静态状态清空、管道短暂断开）。异步命令遵循 **stub + timestamp + marker** 契约：立即返回含 timestamp 的 stub，完成时输出 marker 日志，调用方用 `get_logs --since/--filter` 轮询。refresh_assets 还返回 `task_id`，Schedule/Start/Phase/Complete 日志与 TaskRegistry 均以它作为唯一生命周期句柄。
 
-- **PendingActionQueue**：挂起意图镜像到 `SessionState`，重载后按恢复矩阵处理（queued+rerun 重跑 / started+rerun 丢弃 / abort-marker 输出同名终态 marker / ignore 丢弃），轮询方永远有终态。执行器经 `[InitializeOnLoadMethod]` 注册，恢复在首次 update Tick 执行（保证日志订阅与执行器就绪）
+- **TaskRegistry**：Agent 可见的异步任务真值面，使用 `<kind>_yyyyMMddTHHmmssfffZ` 形式的 `task_id`，SessionState 跨域重载、Editor 重启清空；活跃任务全留，终态保留最近 100 条。`status --task-id/--tasks` 提供 pull，`task completed` marker 提供 push；Request ID 仅用于 wire correlation/调试，不进入 Agent 工作流。refresh_assets 的 PAQ intent 与 Registry 共用同一 ID
+- **PendingActionQueue**：挂起意图镜像到 `SessionState`，重载后按恢复矩阵处理（queued+rerun 重跑 / started+rerun 丢弃 / preserve 保留给任务续办器 / abort-marker 输出同名终态 marker / ignore 丢弃），轮询方永远有终态。执行器经 `[InitializeOnLoadMethod]` 注册，恢复在首次 update Tick 执行（保证日志订阅与执行器就绪）
 - **TriggerRuleManager**：触发规则引擎（Editor only）——规则 = 触发器（delay_seconds/delay_realtime/delay_frames/frame_index/UCMD 条件表达式）+ 动作序列（暂停编辑器、开关 Profiler 录制、profile_analyze、run_script、嵌套 schedule 等）+ marker 名。锚点在登记时刻快照进规则（play_start 锚由 EnteredPlayMode 写 SessionState），agent 的登记延迟不影响触发精度；规则表镜像 `SessionState` 跨域重载，条件 AST 缓存按源码重建；触发帧同一 update 回调内原子执行全部动作。**无对外入口**（已移除 UCMD builtin `Schedule`/`CancelRules`/`ListRules` 与 `EditorBuiltinHook` 桥——编排职能不属于 UCMD）；引擎保留为未来 USL 时间线编排的底座，USL 设计定型前不新增命令/MCP/CLI 入口
-- **LogRingPersistence**：日志环防抖落盘到 `.unityuse/logs/editor_ring.jsonl`（超 2000 行轮转留 1000），域加载时回灌，`--since` 契约跨重载不断裂
+- **LogRingPersistence**：日志环防抖落盘到 `.unityuse/logs/editor_ring.jsonl`（超 8000 行轮转留 4000），域加载时回灌，`--since` 契约跨重载不断裂
 - **SessionInfo**：`.unityuse/session.json`（pipe 名/项目/模式/pid），并监听 `playModeStateChanged` 打时间线日志
 - **不用 `EditorApplication.delayCall`**：窗口失焦时可能不触发（薛定谔 bug）；一律经 PendingActionQueue 的 update tick
 

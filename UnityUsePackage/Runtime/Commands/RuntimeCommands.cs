@@ -50,7 +50,7 @@ namespace UnityUse.Runtime
         public static void RegisterAll(UnityUseCmdHandler handler, UnityUseRuntimeServer server)
         {
             handler.RegisterCommand("ping", _ => HandlePing());
-            handler.RegisterCommand("status", _ => HandleStatus());
+            handler.RegisterCommand("status", HandleStatus);
             handler.RegisterCommand("list_hierarchy", HandleListHierarchy);
             handler.RegisterCommand("get_object", HandleGetObject);
             handler.RegisterCommand("find_objects", HandleFindObjects);
@@ -98,8 +98,23 @@ namespace UnityUse.Runtime
         /// 失焦真挂起）/persistent_data（截图落点）/screen（click_ui 像素基准）。
         /// 三准入纪律与 Editor 版一致：只读、每节独立降级、廉价（无 mtime 重扫描）。
         /// </summary>
-        private static object HandleStatus()
+        private sealed class StatusTaskParams
         {
+            public string? task_id;
+            public bool tasks;
+        }
+
+        private static object HandleStatus(string? parametersJson)
+        {
+            if (!string.IsNullOrEmpty(parametersJson))
+            {
+                StatusTaskParams? selector = null;
+                try { selector = JsonConvert.DeserializeObject<StatusTaskParams>(parametersJson); }
+                catch (Exception ex) { return new ErrorResponse { Error = $"Invalid status parameters: {ex.Message}" }; }
+                if (selector?.task_id != null || selector?.tasks == true)
+                    return new ErrorResponse { Error = "Task status is Editor-only; Runtime Player has no TaskRegistry." };
+            }
+
             var result = new StatusResult
             {
                 player = (PingResult)HandlePing(),

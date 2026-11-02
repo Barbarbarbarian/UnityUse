@@ -28,6 +28,9 @@ DSH 特有语义：
   ——`run_usl` 等到终态、`play_mode` 轮询 ping.is_playing
 - `unity_use_execute_script` Editor 侧为文件形态（写 `.ucmd` 进工程再传 `script_path`，
   响应带 `data.return_value`/`data.output`）；`unity_use_execute_code` 内联，短探针首选
+- `unity_use_refresh_assets` 返回 `task_id` 和 pre-state；`unity_use_get_logs` 以
+  `task completed id=<task_id>` 为完成过滤，`unity_use_status` 的 `task_id`/`tasks`
+  参数提供跨域重载后的 pull 查询，最终真值是完成结果中的 post-state
 - `unity_use_capture_screenshot` 返回 file_path——Game 视图帧末异步落盘，读文件前稍候；
   图像用宿主自己的读图工具看
 - 三个文档工具（`unity_use_script_ref` / `unity_use_usl_ref` / `unity_use_workflow`）随包

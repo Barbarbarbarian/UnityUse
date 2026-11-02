@@ -15,6 +15,7 @@ namespace UnityUse.Editor.Utils
     /// 恢复矩阵（域重载后新域 [InitializeOnLoad] 时执行）：
     ///   queued  + rerun        → 重新执行（还没轮到它，意图仍然有效）
     ///   started + rerun        → 丢弃（重载多半是它自己引发的，完成 marker 已发出）
+    ///   *       + preserve     → 保留意图与载荷，由对应 Task 的续办器在新域收口
     ///   *       + abort-marker → 输出与正常完成同名的 marker 日志（success=false），
     ///                          让 get_logs --since/--filter 轮询立即拿到明确终态
     ///   *       + ignore       → 静默丢弃
@@ -27,6 +28,7 @@ namespace UnityUse.Editor.Utils
     public static class PendingActionQueue
     {
         public const string PolicyRerun = "rerun";
+        public const string PolicyPreserve = "preserve";
         public const string PolicyAbortMarker = "abort-marker";
         public const string PolicyIgnore = "ignore";
 
@@ -78,12 +80,16 @@ namespace UnityUse.Editor.Utils
             }
         }
 
-        /// <summary>登记一个意图，返回意图 id。</summary>
-        public static string Enqueue(string kind, string? payloadJson, string resumePolicy, string? markerName)
+        /// <summary>登记一个未接入 TaskRegistry 的意图，返回内部 id。</summary>
+        public static string Enqueue(string kind, string? payloadJson, string resumePolicy, string? markerName) =>
+            Enqueue(Guid.NewGuid().ToString("N"), kind, payloadJson, resumePolicy, markerName);
+
+        /// <summary>以既有 task_id 登记意图；TaskRegistry 与 PAQ 由此共享同一身份。</summary>
+        public static string Enqueue(string taskId, string kind, string? payloadJson, string resumePolicy, string? markerName)
         {
             var intent = new PendingIntent
             {
-                id = Guid.NewGuid().ToString("N"),
+                id = taskId,
                 kind = kind,
                 payloadJson = payloadJson,
                 enqueuedAt = DateTime.Now.ToString("o"),
@@ -125,6 +131,12 @@ namespace UnityUse.Editor.Utils
             }
         }
 
+        /// <summary>读取执行意图（主线程续办器用）；调用方修改 payload 后仍需 UpdatePayload 持久化。</summary>
+        internal static PendingIntent? GetIntent(string id)
+        {
+            lock (_lock) return _pending.FirstOrDefault(i => i.id == id);
+        }
+
         /// <summary>主循环驱动：首次 Tick 先恢复域重载前的意图，之后空闲时执行所有 queued 意图。</summary>
         private static void Tick()
         {
@@ -133,6 +145,9 @@ namespace UnityUse.Editor.Utils
                 _recovered = true;
                 RecoverFromSessionState();
             }
+
+            // PAQ 先恢复 intent，再由任务续办器收口 started 状态，最后才允许新 dispatch。
+            RefreshTaskCoordinator.BeforePendingTick();
 
             List<PendingIntent> batch;
             lock (_lock)
@@ -169,6 +184,8 @@ namespace UnityUse.Editor.Utils
                     Persist();
                 }
 
+                TaskRegistry.Start(intent.id);
+
                 // keepPending=true 表示异步工作进行中（执行器稍后自行 Complete(id)），
                 // 域重载时按 resumePolicy 处理；false/异常都视为终结，防止卡死队列
                 var keepPending = false;
@@ -179,9 +196,11 @@ namespace UnityUse.Editor.Utils
                 catch (Exception ex)
                 {
                     Debug.LogError($"{LogPrefix} pending action '{intent.kind}' failed: {ex}");
-                    // 执行器异常也发 abort marker:轮询 markerName 的调用方(scan_test/run_tests/
-                    // screenshot 等)等不到正常终态 marker,只能无限轮询——LogError 它们看不见
-                    EmitAbortMarker(intent);
+                    // TaskRegistry 是已接入任务的唯一终态口；旧命令继续沿用私有 abort marker。
+                    if (TaskRegistry.Get(intent.id) != null)
+                        TaskRegistry.Complete(intent.id, TaskRegistry.StatusFailed, null, "executor_exception", ex.Message);
+                    else
+                        EmitAbortMarker(intent);
                 }
 
                 if (!keepPending)
@@ -221,6 +240,10 @@ namespace UnityUse.Editor.Utils
                     {
                         switch (intent.resumePolicy)
                         {
+                            case PolicyPreserve:
+                                // queued 继续等待执行；started 保持原阶段，由任务续办器读取 payload 收口。
+                                _pending.Add(intent);
+                                break;
                             case PolicyRerun when intent.status == StatusQueued:
                                 // 重新排队等 Tick 执行
                                 intent.status = StatusQueued;
@@ -293,6 +316,9 @@ namespace UnityUse.Editor.Utils
 
         /// <summary>测试用：手动触发恢复流程（模拟域重载后的恢复）。</summary>
         public static void RecoverForTest() => RecoverFromSessionState();
+
+        /// <summary>只清内存、保留 SessionState，用于模拟 domain reload。</summary>
+        public static void ClearMemoryForTest() { lock (_lock) _pending.Clear(); }
 
         /// <summary>清空队列与 SessionState（测试隔离用）。</summary>
         public static void ClearForTest()

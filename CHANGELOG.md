@@ -12,6 +12,17 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **TaskRegistry + refresh_assets Task lifecycle** — asynchronous refreshes now return a
+  stable `task_id` (`refresh_assets_yyyyMMddTHHmmssfffZ`) alongside the pre-refresh verdict;
+  scheduled/started/phase/completed logs share that ID, and the unique terminal marker carries
+  the final post-import/post-compile verdict. Registry state survives domain reloads via
+  SessionState, resets on Editor restart, retains all active plus the latest 100 terminal tasks,
+  and never exposes wire request IDs or PAQ payloads as agent workflow state.
+- **Task queries through `status`** — `status --task-id <id>` retrieves one task and its terminal
+  result; `status --tasks` lists active/recent tasks for recovery after a lost stub response.
+  The same optional selectors ship through CLI, MCP and DSH without adding another status verb.
+- **NamedPipe transport regression suite in Windows CI** — real cross-generation reconnect tests
+  now run alongside the existing connection/exit-code contract checks on every push and PR.
 - **`status` command** (Editor only) — one-shot read-only snapshot of the connected editor:
   identity (unity version / scene / render pipeline / project path / interaction mode /
   run_in_background / package link form), play extras (`is_paused` / `is_updating`;
@@ -291,6 +302,11 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **refresh_assets verdict phases are explicit** — the stub's `script_compile` is now documented
+  and worded as a pre-refresh snapshot of assets already known to the compilation pipeline;
+  unimported additions/deletions are no longer covered by an over-broad "already compiled"
+  promise, and the final Task result is the truth surface. The no-op pointer moved from counting
+  immediate pre-state responses to counting only actual `no_compile + post up_to_date` completions.
 - **Log prefixes unified to `[UnityUse]`** (breaking for consumers filtering
   `[UnityMCP]` or `[UnityUseCore]` in log content): the stale mcp-unity-era
   prefixes survived in NamedPipeServer, UnityUsePackage's lifecycle logs, the
@@ -1287,6 +1303,15 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Late responses can no longer cross NamedPipe connections** — requests carry their source
+  connection generation through main-thread dispatch, and replies are dropped when that generation
+  is no longer current. Core also validates response correlation IDs and ping result shape, while
+  refresh_assets rejects foreign/malformed bodies instead of printing a normal fallback (including
+  `--json`). This closes the domain-reload-window failure where a refresh result could look like ping.
+- **Receive failures no longer replay side-effecting commands** — an IOException after a request was
+  sent is now distinct from a pre-send transient pipe failure, so CLI retry applies only when the
+  command was not sent. Envelope timestamps are stamped before handler effects (including scheduled
+  logs), and reload duration now converts seconds to milliseconds instead of labeling seconds as ms.
 - **`await_log` now survives a domain reload mid-wait** — the poll loop used to hold one
   pipe connection for the entire wait: the reload that the awaited operation itself
   triggers killed that connection and the wait died with `connection` error before the

@@ -18,13 +18,15 @@ namespace UnityUse.Test
             new() { Assembly = name, ErrorCount = count, FirstError = firstError };
 
         [Test]
-        public void UpToDate_KillShotNote_CarriesDllTimeAndAlreadyCompiledFact()
+        public void UpToDate_PreState_CarriesDllTimeAndUnimportedCaveat()
         {
             var v = RefreshCompileNote.Compose(null, null, null, editorFocused: true, newestDllMtime: "2026-10-31 02:21:06");
             Assert.AreEqual(RefreshCompileNote.StateUpToDate, v.state);
             StringAssert.Contains("nothing to compile", v.note);
             StringAssert.Contains("02:21:06", v.note, "the incident kill-shot line must reference the dll time");
-            StringAssert.Contains("already in these dlls", v.note);
+            StringAssert.Contains("not yet imported", v.note);
+            StringAssert.Contains("post-import verdict", v.note);
+            StringAssert.DoesNotContain("any edit", v.note);
             Assert.IsEmpty(v.stale_assemblies);
             Assert.IsEmpty(v.never_assemblies);
         }

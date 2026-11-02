@@ -58,7 +58,7 @@ namespace UnityUse.Runtime
         [SerializeField] private bool _enableLanDiscovery = false;
 
         // 本地 NamedPipe 服务端
-        private INamedPipeServer? _pipeServer;
+        private NamedPipeServer? _pipeServer;
         // 远程 TCP 服务端
         private TcpTransportServer? _tcpServer;
         // UDP 信标广播器
@@ -121,7 +121,8 @@ namespace UnityUse.Runtime
             // 启动 NamedPipe（本地）
             _pipeServer = new NamedPipeServer(_pipeName);
             // 响应路由回来源通道(见 OnMessageReceived)
-            _pipeServer.OnMessageReceived += msg => OnMessageReceived(msg, fromPipe: true);
+            _pipeServer.OnMessageReceivedWithGeneration += (msg, generation) =>
+                OnMessageReceived(msg, fromPipe: true, pipeGeneration: generation);
             _pipeServer.Start();
             Debug.Log($"[UnityUseRuntime] Pipe server started: {_pipeName}");
 #endif
@@ -207,7 +208,7 @@ namespace UnityUse.Runtime
             RuntimeCommands.RegisterAll(handler, this);
         }
 
-        private void OnMessageReceived(string message, bool fromPipe)
+        private void OnMessageReceived(string message, bool fromPipe, long pipeGeneration = 0)
         {
             if (_commandHandler == null) return;
 
@@ -218,7 +219,7 @@ namespace UnityUse.Runtime
                     var response = _commandHandler.Handle(message);
                     // 响应只回来源通道:此前广播到所有活跃通道,管道与 TCP 客户端并存时
                     // 另一端会收到未请求的响应帧,其下次收响应时错读到别人的结果
-                    if (fromPipe) _pipeServer?.SendMessage(response);
+                    if (fromPipe) _pipeServer?.SendMessage(response, pipeGeneration);
                     else _tcpServer?.SendMessage(response);
                 }
                 catch (Exception ex)

@@ -155,8 +155,8 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `get_logs`                                                                     | ✓              |    ✓    | 获取 Unity Console 日志（Runtime 环形缓冲区）                   |
 | `await_log`                                                                    | ✓              |    ✓    | 阻塞等待日志条目出现（每轮新鲜连接——跨域重载存活，轮询间隙管道对其他客户端可用；仅 CLI，MCP parity 待 0.3.0） |
 | `capture_screenshot`                                                           | ✓              |    ✓    | 截取 Game 视图（Runtime 使用 ScreenCapture）                 |
-| `refresh_assets`                                                               | ✓              |    -    | 强制刷新资产数据库，触发脚本编译（Editor only）                        |
-| `status`                                                                       | ✓              |    -    | 一次性只读快照：身份 + play + 编译裁决（源 vs dll mtime）+ USL（Editor only） |
+| `refresh_assets`                                                               | ✓              |    -    | 刷新并编译；返回 task_id + pre-state，Complete marker 携带跨域重载后的最终裁决（Editor only） |
+| `status`                                                                       | ✓              |    -    | 实例快照；Editor 另支持 `--task-id` 单查任务、`--tasks` 查活跃/近期任务 |
 | `scan_test`                                                                    | ✓              |    -    | 扫描 NUnit 测试（异步 stub + marker log 轮询，Editor only）     |
 | `run_tests`                                                                    | ✓              |    -    | 运行 NUnit 测试（异步 stub + marker log 轮询，EditMode only）   |
 | `play_mode`                                                                    | ✓              |    -    | 进入/退出 Play 模式（Editor only；确认走 await_log "play mode changed"）|

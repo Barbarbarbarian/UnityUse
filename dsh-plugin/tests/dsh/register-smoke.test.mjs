@@ -53,6 +53,11 @@ console.log('OK')
 const repoRoot = resolve(import.meta.dirname, '../../..')
 const exec = { agent: { session: { header: { cwd: repoRoot } } }, signal: new AbortController().signal }
 const byName = (n) => tools.find((t) => t.name === n)
+const statusParams = byName('unity_use_status').parameters ?? {}
+if (statusParams.task_id?.type !== 'string' || statusParams.tasks?.type !== 'boolean') {
+  console.error('unity_use_status: task selectors missing from schema')
+  process.exit(1)
+}
 
 const builtin = await byName('unity_use_script_ref').execute({ section: 'builtin' }, exec)
 if (typeof builtin !== 'string' || builtin.length < 5000) { console.error('script_ref(builtin) too short'); process.exit(1) }

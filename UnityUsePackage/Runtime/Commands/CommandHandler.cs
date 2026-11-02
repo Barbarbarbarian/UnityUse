@@ -63,6 +63,10 @@ namespace UnityUse.Runtime.Commands
                     return JsonConvert.SerializeObject(new ErrorResponse { Error = $"Unknown command: {request.command}" }, JsonSettings);
                 }
 
+                // 信封级时间戳：必须在 handler 之前生成。此刻所有 handler 效应尚未发生，
+                // 保证"本命令的一切效应（同步产物 + 后续异步 marker）时间戳均 ≥ 此值"——
+                // agent 拿它当 get_logs --since / await_log 的重入锚，永不漏掉命令自己的日志。
+                var envelopeTimestamp = DateTime.Now.ToString("o");
                 var result = handler(request.parameters_json);
 
                 // 如果返回的是 ErrorResponse，直接序列化
@@ -71,11 +75,6 @@ namespace UnityUse.Runtime.Commands
                     return JsonConvert.SerializeObject(errResp, JsonSettings);
                 }
 
-                // 信封级时间戳（2026-10-31 设计）：打在请求接收时刻（此刻所有 handler 效应尚未发生），
-                // 保证"本命令的一切效应（handler 同步产物 + 后续异步 marker）时间戳均 ≥ 此值"——
-                // agent 拿它当 get_logs --since / await_log 的重入锚，永不漏掉命令自己的日志。
-                // 仅成功信封打点：走到 ErrorResponse 的路径（格式错/未知命令）零效应，锚无意义。
-                var envelopeTimestamp = DateTime.Now.ToString("o");
                 var response = CreateSuccessResponse(request.id, result, envelopeTimestamp);
                 // 10% 概率从池里随机选一条 reminder 附加（NullValueHandling.Ignore 保证不命中时 _reminder=null 被丢弃）
                 if (ReminderRng.NextDouble() < ReminderProbability)

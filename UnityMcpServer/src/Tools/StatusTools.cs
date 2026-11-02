@@ -15,14 +15,21 @@ public class StatusTools : StatelessToolBase
                  "wall-clock thresholds) + usl; Player → identity + device/platform + liveness (uptime_seconds " +
                  "restart detection, is_focused — mobile backgrounding suspends the player for real) + " +
                  "persistent_data_path + usl. USL state for both platforms lives in the usl section. " +
-                 "Per-section degradation: failures set *_unavailable, never fail the command.")]
-    public async Task<string> Status()
+                 "Per-section degradation: failures set *_unavailable, never fail the command. " +
+                 "For Editor asynchronous work, pass task_id to query one Task or tasks=true to list active/recent Tasks. " +
+                 "Task IDs are the only agent-facing lifecycle handles; wire request IDs are internal.")]
+    public async Task<string> Status(string? task_id = null, bool tasks = false)
     {
         Logger.Debug("Status called");
+        if (task_id != null && tasks)
+            return JsonSerializer.Serialize(new { success = false, error = "task_id and tasks are mutually exclusive" }, JsonOptions);
+        if (task_id != null && task_id.Length == 0)
+            return JsonSerializer.Serialize(new { success = false, error = "task_id must be non-empty" }, JsonOptions);
 
+        object? parameters = task_id != null ? new { task_id } : tasks ? new { tasks } : null;
         return await ExecuteAsync(async connection =>
         {
-            var response = await connection.SendCommandAsync("status", null);
+            var response = await connection.SendCommandAsync("status", parameters);
             return response ?? JsonSerializer.Serialize(new { success = false, error = "No response from Unity" }, JsonOptions);
         });
     }

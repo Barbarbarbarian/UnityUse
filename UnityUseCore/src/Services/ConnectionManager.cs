@@ -46,7 +46,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
 
     private NamedPipeClientStream? _pipe;
     private TcpClient? _tcpClient;
-    private NetworkStream? _tcpStream;
+    private Stream? _tcpStream;
     private string? _tcpHost;
     private readonly object _lock = new();
 
@@ -158,8 +158,10 @@ public class ConnectionManager : IConnectionManager, IDisposable
             using var cts = new CancellationTokenSource(timeoutMs);
             await client.ConnectAsync(pipe.Host!, pipe.Port!.Value, cts.Token);
             var stream = client.GetStream();
-            var response = await PipeProtocol.SendAndWaitAsync(stream, BuildPingJson(includeAddons: false), cts.Token);
+            var pingRequest = BuildPingJson(includeAddons: false, out var expectedPingId);
+            var response = await PipeProtocol.SendAndWaitAsync(stream, pingRequest, cts.Token);
             if (response == null) return;
+            ValidateResponseEnvelope(response, expectedPingId);
             // 受保护 Player 对未鉴权 ping 回 AUTH_REQUIRED+nonce：有应答即活，
             // 元数据以信标广播为准（不追加）
             if (ExtractAuthNonce(response) != null)
@@ -167,7 +169,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 pipe.Responding = true;
                 return;
             }
-            ApplyPing(pipe, ParsePingResponse(response));
+            ApplyPing(pipe, ParsePingResponse(response, expectedPingId));
             return;
         }
 
@@ -177,9 +179,10 @@ public class ConnectionManager : IConnectionManager, IDisposable
         using var namedPipe = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
         using var probeCts = new CancellationTokenSource(timeoutMs);
         await namedPipe.ConnectAsync(probeCts.Token);
-        var resp = await PipeProtocol.SendAndWaitAsync(namedPipe, BuildPingJson(includeAddons: false), probeCts.Token);
+        var request = BuildPingJson(includeAddons: false, out var pingId);
+        var resp = await PipeProtocol.SendAndWaitAsync(namedPipe, request, probeCts.Token);
         if (resp == null) return;
-        ApplyPing(pipe, ParsePingResponse(resp));
+        ApplyPing(pipe, ParsePingResponse(resp, pingId));
     }
 
     private static void ApplyPing(PipeInfo pipe, PingResponse? ping)
@@ -505,9 +508,17 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 "(or still be) executed on the Unity side — do NOT blindly retry side-effecting commands; verify the " +
                 "outcome first (e.g. get_logs --since <timestamp>, or re-read the scene state).");
         }
+        catch (IOException ex)
+        {
+            throw new ResponseReceiveException(
+                "Connection lost while receiving the response AFTER the command was sent. The command may already " +
+                $"have executed on the Unity side; do NOT blindly retry it. Underlying I/O error: {ex.Message}", ex);
+        }
 
         Logger.Debug($"[ConnectionManager] Command response: {response}");
 
+        // EOF 保留既有 null 语义；只有实际收到帧才做信封关联与形状校验。
+        if (response != null) ValidateResponseEnvelope(response, request.Id);
         return response;
     }
 
@@ -532,8 +543,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
         var stream = _tcpStream;
         if (stream == null || !stream.CanRead) return (null, null);
 
-        var request = BuildPingJson(includeAddons);
+        var request = BuildPingJson(includeAddons, out var pingId);
         var response = await PipeProtocol.SendAndWaitAsync(stream, request, new CancellationTokenSource(3000).Token);
+        if (response != null) ValidateResponseEnvelope(response, pingId);
 
         var nonce = ExtractAuthNonce(response);
         if (nonce != null)
@@ -561,10 +573,11 @@ public class ConnectionManager : IConnectionManager, IDisposable
             }
 
             // 鉴权通过：重新 ping（新 id，旧 id 的响应已被 auth 流程消费）
-            response = await PipeProtocol.SendAndWaitAsync(stream, BuildPingJson(includeAddons), new CancellationTokenSource(3000).Token);
+            response = await PipeProtocol.SendAndWaitAsync(
+                stream, BuildPingJson(includeAddons, out pingId), new CancellationTokenSource(3000).Token);
         }
 
-        return (ParsePingResponse(response), null);
+        return (ParsePingResponse(response, pingId), null);
 
         string host_display() => _tcpHost != null ? $"{_tcpHost}:{(_tcpClient?.Client.RemoteEndPoint as System.Net.IPEndPoint)?.Port ?? 0}" : "<host:port>";
     }
@@ -590,44 +603,104 @@ public class ConnectionManager : IConnectionManager, IDisposable
         return null;
     }
 
-    private static string BuildPingJson(bool includeAddons) =>
-        JsonSerializer.Serialize(new CommandRequest
+    /// <summary>
+    /// 已收到响应帧的关联/形状门。无 id 的旧式 {"Error":"..."} 是 Unity 侧保留契约，
+    /// 原样放行；其余帧必须是对本请求的响应，并带布尔 success。EOF(null) 不进入此门。
+    /// </summary>
+    private static void ValidateResponseEnvelope(string response, string expectedId)
+    {
+        try
         {
-            Id = Guid.NewGuid().ToString(),
+            using var doc = JsonDocument.Parse(response);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+                throw new ProtocolException("Unity response envelope must be a JSON object");
+
+            if (!root.TryGetProperty("id", out var id) &&
+                root.TryGetProperty("Error", out var legacyError) &&
+                legacyError.ValueKind == JsonValueKind.String)
+            {
+                return;
+            }
+
+            if (id.ValueKind != JsonValueKind.String || id.GetString() == null)
+                throw new ProtocolException("Unity response envelope is missing a string id");
+
+            var actualId = id.GetString()!;
+            if (!string.Equals(actualId, expectedId, StringComparison.Ordinal))
+            {
+                throw new ProtocolException(
+                    $"Unity response id mismatch: expected '{expectedId}', received '{actualId}'. " +
+                    "The response belongs to a different request and will not be delivered.");
+            }
+
+            if (!root.TryGetProperty("success", out var success) ||
+                success.ValueKind is not JsonValueKind.True and not JsonValueKind.False)
+            {
+                throw new ProtocolException("Unity response envelope is missing a boolean success field");
+            }
+        }
+        catch (JsonException ex)
+        {
+            throw new ProtocolException("Unity response is not valid JSON", ex);
+        }
+    }
+
+    private static string BuildPingJson(bool includeAddons, out string pingId)
+    {
+        pingId = Guid.NewGuid().ToString();
+        return JsonSerializer.Serialize(new CommandRequest
+        {
+            Id = pingId,
             Command = "ping",
             ParametersJson = includeAddons ? JsonSerializer.Serialize(new { include_addons = true }, JsonOptions) : null
         }, JsonOptions);
+    }
 
-    private static PingResponse? ParsePingResponse(string? response)
+    private static PingResponse? ParsePingResponse(string? response, string expectedId)
     {
         if (response == null) return null;
+        ValidateResponseEnvelope(response, expectedId);
+
+        UnityCommandResponse<PingResult>? wrapper;
         try
         {
-            var wrapper = JsonSerializer.Deserialize<UnityCommandResponse<PingResult>>(response, JsonOptions);
-            if (wrapper == null || !wrapper.Success || wrapper.Result == null) return null;
-            return new PingResponse
-            {
-                Success = true,
-                Status = wrapper.Result.Status,
-                Timestamp = wrapper.Result.Timestamp,
-                UnityVersion = wrapper.Result.UnityVersion,
-                RenderPipeline = wrapper.Result.RenderPipeline,
-                CurrentScene = wrapper.Result.CurrentScene,
-                IsPlaying = wrapper.Result.IsPlaying,
-                RunInBackground = wrapper.Result.RunInBackground,
-                EditorInteractionMode = wrapper.Result.EditorInteractionMode,
-                PackageIsLink = wrapper.Result.PackageIsLink,
-                PackagePath = wrapper.Result.PackagePath,
-                ProjectPath = wrapper.Result.ProjectPath,
-                IsEditor = wrapper.Result.IsEditor,
-                Addons = wrapper.Result.Addons
-            };
+            wrapper = JsonSerializer.Deserialize<UnityCommandResponse<PingResult>>(response, JsonOptions);
         }
-        catch (Exception e)
+        catch (JsonException ex)
         {
-            Logger.Error(e.ToString());
-            return null;
+            throw new ProtocolException($"Malformed ping response: {ex.Message}", ex);
         }
+
+        if (wrapper == null)
+            throw new ProtocolException("Malformed ping response: empty envelope");
+        if (!wrapper.Success) return null;
+        if (wrapper.Result == null)
+            throw new ProtocolException("Malformed ping response: successful envelope has no result");
+        if (!string.Equals(wrapper.Result.Status, "ok", StringComparison.Ordinal))
+        {
+            throw new ProtocolException(
+                $"Ping response id '{expectedId}' carried a non-ping result " +
+                $"(status '{wrapper.Result.Status ?? "<null>"}')");
+        }
+
+        return new PingResponse
+        {
+            Success = true,
+            Status = wrapper.Result.Status,
+            Timestamp = wrapper.Result.Timestamp,
+            UnityVersion = wrapper.Result.UnityVersion,
+            RenderPipeline = wrapper.Result.RenderPipeline,
+            CurrentScene = wrapper.Result.CurrentScene,
+            IsPlaying = wrapper.Result.IsPlaying,
+            RunInBackground = wrapper.Result.RunInBackground,
+            EditorInteractionMode = wrapper.Result.EditorInteractionMode,
+            PackageIsLink = wrapper.Result.PackageIsLink,
+            PackagePath = wrapper.Result.PackagePath,
+            ProjectPath = wrapper.Result.ProjectPath,
+            IsEditor = wrapper.Result.IsEditor,
+            Addons = wrapper.Result.Addons
+        };
     }
 
     private async Task<PingResponse?> DoPing(Stream stream, bool includeAddons = false)
@@ -645,33 +718,11 @@ public class ConnectionManager : IConnectionManager, IDisposable
             var json = JsonSerializer.Serialize(request, JsonOptions);
             var response = await PipeProtocol.SendAndWaitAsync(stream, json, new CancellationTokenSource(3000).Token);
             Logger.Debug($"[ConnectionManager] Ping response: {response}");
-
-            if (response == null) return null;
-
-            // 解析包装响应格式: {"id":"...", "success":true, "result":{...}}
-            var wrapper = JsonSerializer.Deserialize<UnityCommandResponse<PingResult>>(response, JsonOptions);
-            if (wrapper == null || !wrapper.Success || wrapper.Result == null)
-            {
-                return null;
-            }
-
-            return new PingResponse
-            {
-                Success = true,
-                Status = wrapper.Result.Status,
-                Timestamp = wrapper.Result.Timestamp,
-                UnityVersion = wrapper.Result.UnityVersion,
-                RenderPipeline = wrapper.Result.RenderPipeline,
-                CurrentScene = wrapper.Result.CurrentScene,
-                IsPlaying = wrapper.Result.IsPlaying,
-                RunInBackground = wrapper.Result.RunInBackground,
-                EditorInteractionMode = wrapper.Result.EditorInteractionMode,
-                PackageIsLink = wrapper.Result.PackageIsLink,
-                PackagePath = wrapper.Result.PackagePath,
-                ProjectPath = wrapper.Result.ProjectPath,
-                IsEditor = wrapper.Result.IsEditor,
-                Addons = wrapper.Result.Addons
-            };
+            return ParsePingResponse(response, request.Id);
+        }
+        catch (ProtocolException)
+        {
+            throw;
         }
         catch(Exception e)
         {

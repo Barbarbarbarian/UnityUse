@@ -24,6 +24,7 @@ namespace UnityUse.Editor.Utils
         public const string StateStale = "stale";
         public const string StateNever = "never";
         public const string StateFailed = "failed";
+        public const string StateUnavailable = "unavailable";
 
         private const int MaxFirstErrorLength = 220;
 
@@ -106,10 +107,9 @@ namespace UnityUse.Editor.Utils
 
             v.state = StateUpToDate;
             var dllRef = string.IsNullOrEmpty(newestDllMtime) ? "" : $" (newest dll {newestDllMtime})";
-            v.note = $"no script sources newer than the compiled dlls{dllRef} — nothing to compile";
-            if (!string.IsNullOrEmpty(newestDllMtime))
-                v.note += $"; any edit made before {newestDllMtime} is already in these dlls";
-            v.note += ".";
+            v.note = $"no imported script sources newer than the compiled dlls{dllRef} — nothing to compile " +
+                     "among assets known to the compilation pipeline. Files created/deleted but not yet imported " +
+                     "are invisible to this check; the task completion carries the post-import verdict.";
             return v;
         }
 

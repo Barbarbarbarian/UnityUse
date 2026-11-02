@@ -28,9 +28,9 @@ namespace UnityUse.Editor.Utils
             var start = SessionState.GetFloat(StartKey, -1f);
             if (start >= 0f)
             {
-                var dur = Time.realtimeSinceStartup - start;
-                var sanity = dur > 300f ? " (measurement may span a suspend gap)" : "";
-                Debug.Log($"[UnityUse] domain reload completed in {dur:F0}ms{sanity}");
+                var durSeconds = Time.realtimeSinceStartup - start;
+                var sanity = durSeconds > 300f ? " (measurement may span a suspend gap)" : "";
+                Debug.Log($"[UnityUse] domain reload completed in {durSeconds * 1000f:F0}ms{sanity}");
             }
             SessionState.SetFloat(StartKey, -1f);
 
