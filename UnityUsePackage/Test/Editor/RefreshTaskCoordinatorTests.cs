@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -28,6 +29,10 @@ namespace UnityUse.Test.Editor
             RefreshTaskCoordinator.VerdictOverrideForTest = () => Verdict(RefreshCompileNote.StateUpToDate);
             RefreshTaskCoordinator.IsCompilingOverrideForTest = false;
             RefreshTaskCoordinator.IsUpdatingOverrideForTest = false;
+            RefreshTaskCoordinator.PlayingOverrideForTest = false;
+            RefreshTaskCoordinator.PlayingOrWillChangeOverrideForTest = false;
+            RefreshTaskCoordinator.ImportOverrideForTest = null;
+            SceneCommands.PlayModeOverrideForTest = null;
             RefreshTaskCoordinator.SetRecoveryForTest(true);
         }
 
@@ -38,6 +43,10 @@ namespace UnityUse.Test.Editor
             RefreshTaskCoordinator.UtcNowOverrideForTest = null;
             RefreshTaskCoordinator.IsCompilingOverrideForTest = null;
             RefreshTaskCoordinator.IsUpdatingOverrideForTest = null;
+            RefreshTaskCoordinator.PlayingOverrideForTest = null;
+            RefreshTaskCoordinator.PlayingOrWillChangeOverrideForTest = null;
+            RefreshTaskCoordinator.ImportOverrideForTest = null;
+            SceneCommands.PlayModeOverrideForTest = null;
             RefreshTaskCoordinator.SetRecoveryForTest(true);
             RefreshStallWatchdog.ClearForTest();
             EditorCompileGate.ClearForTest();
@@ -59,6 +68,98 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual(RefreshCompileNote.StateUpToDate,
                 record.result["script_compile"]!["state"]!.Value<string>());
             Assert.AreEqual(0, PendingActionQueue.PendingCount);
+        }
+
+        [Test]
+        public void StopForRefresh_WaitsForStableEditBeforeImporting()
+        {
+            var payload = RefreshTaskCoordinator.CreatePayload(RefreshCompileNote.StateUpToDate, "playing");
+            var id = NewStartedTask(payload);
+            var imports = 0;
+            RefreshTaskCoordinator.ImportOverrideForTest = () => imports++;
+            RefreshTaskCoordinator.PlayingOverrideForTest = true;
+            RefreshTaskCoordinator.PlayingOrWillChangeOverrideForTest = true;
+            var intent = PendingActionQueue.GetIntent(id)!;
+
+            Assert.IsTrue(RefreshTaskCoordinator.Execute(intent));
+            Assert.AreEqual(0, imports, "退出过渡期间不得 import");
+            Assert.AreEqual("waiting_for_edit", TaskRegistry.Get(id)!.phase);
+
+            RefreshTaskCoordinator.PlayingOverrideForTest = false;
+            RefreshTaskCoordinator.PlayingOrWillChangeOverrideForTest = false;
+            RefreshTaskCoordinator.BeforePendingTick();
+
+            Assert.AreEqual(1, imports, "EnteredEditMode 后才允许 import");
+            Assert.AreEqual("compile", TaskRegistry.Get(id)!.phase);
+        }
+
+        [Test]
+        public void StopForRefresh_ExitReloadKeepsIdAndDoesNotFail()
+        {
+            var payload = RefreshTaskCoordinator.CreatePayload(RefreshCompileNote.StateUpToDate, "playing");
+            var id = NewStartedTask(payload);
+            var imports = 0;
+            RefreshTaskCoordinator.ImportOverrideForTest = () => imports++;
+            RefreshTaskCoordinator.PlayingOverrideForTest = true;
+            RefreshTaskCoordinator.PlayingOrWillChangeOverrideForTest = true;
+            RefreshTaskCoordinator.Execute(PendingActionQueue.GetIntent(id)!);
+
+            RefreshTaskCoordinator.PlayingOverrideForTest = false;
+            RefreshTaskCoordinator.PlayingOrWillChangeOverrideForTest = false;
+            SimulateDomainReload();
+
+            var task = TaskRegistry.Get(id)!;
+            Assert.AreEqual(TaskRegistry.StatusWorking, task.status);
+            Assert.AreEqual(id, task.task_id);
+            Assert.AreEqual(1, imports);
+        }
+
+        [Test]
+        public void StopForRefresh_TimeoutFailsWithoutImport()
+        {
+            var payload = RefreshTaskCoordinator.CreatePayload(RefreshCompileNote.StateUpToDate, "playing");
+            var id = NewStartedTask(payload);
+            var imports = 0;
+            RefreshTaskCoordinator.ImportOverrideForTest = () => imports++;
+            RefreshTaskCoordinator.PlayingOverrideForTest = true;
+            RefreshTaskCoordinator.PlayingOrWillChangeOverrideForTest = true;
+            var intent = PendingActionQueue.GetIntent(id)!;
+            var state = JsonConvert.DeserializeObject<Dictionary<string, object>>(intent.payloadJson!)!;
+            state["exitRequestedUtc"] = "2026-11-02T03:12:21.0000000Z";
+            state["exitRequested"] = true;
+            PendingActionQueue.UpdatePayload(id, JsonConvert.SerializeObject(state));
+
+            RefreshTaskCoordinator.BeforePendingTick();
+
+            Assert.AreEqual(0, imports);
+            var task = TaskRegistry.Get(id)!;
+            Assert.AreEqual(TaskRegistry.StatusFailed, task.status);
+            Assert.AreEqual("stop_play_timeout", task.error!["type"]!.Value<string>());
+            Assert.AreEqual(false, task.result!["will_resume"]!.Value<bool>());
+        }
+
+        [Test]
+        public void RefreshActive_BlocksPlayModeEnter()
+        {
+            var refreshId = TaskRegistry.Schedule(SceneCommands.KindRefreshAssets);
+            var result = PlayModeCommands.SetPlayMode("{\"action\":\"enter\"}");
+
+            Assert.IsFalse(result.success);
+            Assert.AreEqual("busy", result.status);
+            Assert.AreEqual(refreshId, result.blocking_task_id);
+        }
+
+        [Test]
+        public void PendingPlayEnter_BlocksRefresh()
+        {
+            var playId = TaskRegistry.Schedule("play_mode");
+            SceneCommands.PlayModeOverrideForTest = true;
+
+            var result = SceneCommands.RefreshAssets();
+
+            Assert.IsFalse(result.success);
+            Assert.AreEqual("busy", result.status);
+            Assert.AreEqual(playId, result.blocking_task_id);
         }
 
         [Test]

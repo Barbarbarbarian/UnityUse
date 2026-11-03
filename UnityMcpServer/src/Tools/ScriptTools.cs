@@ -140,7 +140,7 @@ The return value structure is identical to ExecuteScript (script_path is always 
     }
 
     [McpServerTool(Title = "Refresh Assets", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Force-refresh the Unity asset database and trigger script compilation. Fires asynchronously and returns immediately. The envelope-level timestamp (ISO 8601) is stamped before the refresh begins — every effect of this command (markers, compile errors) is logged at or after it, so use it as the since parameter of get_logs/await_log to precisely slice the logs produced by this refresh.")]
+     Description("Force-refresh assets and trigger compilation. Returns task_id; in Play, refresh first waits for EnteredEditMode and does not resume Play. Stub carries PRE-REFRESH script_compile plus play_mode_before/action/after; completion carries the final post-state. Wait for 'task completed id=<task_id>' since the envelope timestamp or query status(task_id=...).")]
     public async Task<string> RefreshAssets()
     {
         Logger.Debug("RefreshAssets called");

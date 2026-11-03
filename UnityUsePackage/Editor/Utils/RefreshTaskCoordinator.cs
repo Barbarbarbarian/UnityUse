@@ -24,16 +24,24 @@ namespace UnityUse.Editor.Utils
         private const string PhaseImport = "import";
         private const string PhaseCompile = "compile";
         private const string PhaseReload = "reload";
+        private const string PhaseWaitingForEdit = "waiting_for_edit";
         private const string NoOpStreakKey = "UnityUse.Refresh.NoOpStreak";
         private static readonly TimeSpan NoCompileQuietAfter = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan NoReloadQuietAfter = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan StallTimeoutAfter = TimeSpan.FromSeconds(120);
         private static bool _recovered;
+        internal static bool? PlayingOverrideForTest;
+        internal static bool? PlayingOrWillChangeOverrideForTest;
+        public static Action? ImportOverrideForTest;
 
         [Serializable]
         private sealed class RefreshTaskState
         {
             public string preState = "";
+            public string playModeBefore = "edit";
+            public string playModeAction = "none";
+            public bool exitRequested;
+            public string exitRequestedUtc = "";
             public bool compileFinished;
             public bool reloadExpected;
             public bool unexpectedReload;
@@ -50,6 +58,10 @@ namespace UnityUse.Editor.Utils
         {
             public string reason = "";
             public RefreshCompileNote.ScriptCompileVerdict script_compile = new();
+            public string play_mode_before = "edit";
+            public string play_mode_action = "none";
+            public string play_mode_after = "edit";
+            public bool will_resume;
             public long import_ms;
             public long compile_ms;
             public long reload_ms;
@@ -61,8 +73,13 @@ namespace UnityUse.Editor.Utils
             AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
         }
 
-        internal static string CreatePayload(string? preState) =>
-            JsonConvert.SerializeObject(new RefreshTaskState { preState = preState ?? "" });
+        internal static string CreatePayload(string? preState, string playModeBefore) =>
+            JsonConvert.SerializeObject(new RefreshTaskState
+            {
+                preState = preState ?? "",
+                playModeBefore = playModeBefore,
+                playModeAction = playModeBefore == "playing" ? "stop_for_refresh" : "none",
+            });
 
         internal static bool Execute(PendingActionQueue.PendingIntent intent)
         {
@@ -70,11 +87,14 @@ namespace UnityUse.Editor.Utils
             var state = ReadState(intent);
             try
             {
+                if (ContinueStopForRefresh(taskId, state)) return true;
+
                 TaskRegistry.SetPhase(taskId, PhaseImport);
                 Debug.Log($"[UnityUse] ===== {SceneCommands.MarkerRefreshTriggered} id={taskId} @ {DateTime.Now:o} =====");
 
                 var importSw = Stopwatch.StartNew();
-                AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+                if (ImportOverrideForTest != null) ImportOverrideForTest();
+                else AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
                 state.importMs = importSw.ElapsedMilliseconds;
                 var importSanity = state.importMs > 60000 ? " (measurement may span a suspend gap)" : "";
                 Debug.Log($"[UnityUse] refresh import completed in {state.importMs}ms id={taskId}{importSanity} — compile requested next");
@@ -155,6 +175,16 @@ namespace UnityUse.Editor.Utils
                     Save(record.task_id, state);
                     FinalizeAfterReload(record.task_id, state);
                 }
+                else if (state.playModeAction == "stop_for_refresh" && state.exitRequested)
+                {
+                    // 等待退出期间的 reload 不清算为失败；稳定状态由 TickStarted 继续判断。
+                    if (IsPlaying && !IsPlayingOrWillChange)
+                    {
+                        var verdict = SafeVerdict();
+                        Complete(record.task_id, state, TaskRegistry.StatusFailed, "stop_play_failed",
+                            verdict, "Play mode did not exit before its domain reload completed.", "stop_play_failed");
+                    }
+                }
                 else
                 {
                     var verdict = SafeVerdict();
@@ -164,9 +194,44 @@ namespace UnityUse.Editor.Utils
             }
         }
 
+        /// <summary>退出 Play 是一个独立、可持久化阶段；稳定回到 Edit 前绝不 import。</summary>
+        private static bool ContinueStopForRefresh(string taskId, RefreshTaskState state)
+        {
+            if (state.playModeAction != "stop_for_refresh") return false;
+            if (!IsPlaying && !IsPlayingOrWillChange)
+                return false;
+
+            if (!state.exitRequested)
+            {
+                state.exitRequested = true;
+                state.exitRequestedUtc = UtcNow().ToString("o");
+                Save(taskId, state);
+                TaskRegistry.SetPhase(taskId, PhaseWaitingForEdit);
+                EditorApplication.isPlaying = false;
+            }
+
+            if (Elapsed(state.exitRequestedUtc) >= StallTimeoutAfter)
+            {
+                var verdict = SafeVerdict();
+                Complete(taskId, state, TaskRegistry.StatusFailed, "stop_play_timeout",
+                    verdict, "Timed out waiting for the editor to leave Play mode before refresh.", "stop_play_timeout");
+            }
+            return true;
+        }
+
         private static void TickStarted(string taskId, RefreshTaskState state)
         {
             if (state.recoveredAfterReload) return;
+            if (ContinueStopForRefresh(taskId, state)) return;
+
+            // Execute 首轮只发出退出请求；稳定 Edit 后由 Tick 从持久化状态续进 import。
+            if (state.playModeAction == "stop_for_refresh" && state.exitRequested &&
+                state.compileRequestedUtc.Length == 0)
+            {
+                var intent = PendingActionQueue.GetIntent(taskId);
+                if (intent != null) Execute(intent);
+                return;
+            }
 
             if (state.compileFinished)
             {
@@ -224,6 +289,10 @@ namespace UnityUse.Editor.Utils
                 var state = ReadState(intent);
                 if (state.compileFinished && state.reloadExpected)
                     state.reloadStartedUtc = UtcNow().ToString("o");
+                else if (state.playModeAction == "stop_for_refresh" && state.exitRequested)
+                {
+                    // 退出 Play 自己引发的 reload 是预期路径，续办 waiting_for_edit，而非失败。
+                }
                 else
                     state.unexpectedReload = true;
                 Save(record.task_id, state);
@@ -282,6 +351,10 @@ namespace UnityUse.Editor.Utils
             {
                 reason = reason,
                 script_compile = verdict,
+                play_mode_before = state.playModeBefore,
+                play_mode_action = state.playModeAction,
+                play_mode_after = IsPlaying ? "playing" : "edit",
+                will_resume = false,
                 import_ms = state.importMs,
                 compile_ms = state.compileMs,
                 reload_ms = reloadMs,
@@ -320,6 +393,9 @@ namespace UnityUse.Editor.Utils
                 };
             }
         }
+
+        private static bool IsPlaying => PlayingOverrideForTest ?? EditorApplication.isPlaying;
+        private static bool IsPlayingOrWillChange => PlayingOrWillChangeOverrideForTest ?? EditorApplication.isPlayingOrWillChangePlaymode;
 
         private static bool EditorBusy =>
             (IsCompilingOverrideForTest ?? EditorApplication.isCompiling) ||

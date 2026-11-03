@@ -15,6 +15,69 @@ namespace UnityUse.Test.Editor
     {
         private readonly TestHelper _testHelper = new TestHelper();
 
+        [SetUp]
+        public void ResetPlayCapture()
+        {
+            PropUtils.PlayModeOverrideForTest = null;
+            PropUtils.BeginPlayWriteCapture();
+            PropUtils.ConsumePlaySceneWrite();
+        }
+
+        [TearDown]
+        public void ClearPlayCapture() => ResetPlayCapture();
+
+        [Test]
+        public void PlaySceneWrite_IsReportedOncePerCapture()
+        {
+            var go = new GameObject("PlayWriteScene");
+            try
+            {
+                PropUtils.PlayModeOverrideForTest = true;
+                PropUtils.BeginPlayWriteCapture();
+                Assert.IsTrue(PropUtils.SetProperty(go, "name", "After"));
+                Assert.IsTrue(PropUtils.ConsumePlaySceneWrite());
+                Assert.IsFalse(PropUtils.ConsumePlaySceneWrite(), "提示只消费一次，不重复刷屏");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void PlayAssetWrite_IsNotReportedAsSceneSessionOnly()
+        {
+            var asset = ScriptableObject.CreateInstance<ScriptableObject>();
+            try
+            {
+                PropUtils.PlayModeOverrideForTest = true;
+                PropUtils.BeginPlayWriteCapture();
+                Assert.IsTrue(PropUtils.SetProperty(asset, "name", "AssetAfter"));
+                Assert.IsFalse(PropUtils.ConsumePlaySceneWrite());
+            }
+            finally
+            {
+                Object.DestroyImmediate(asset);
+            }
+        }
+
+        [Test]
+        public void EditSceneWrite_DoesNotProducePlayNotice()
+        {
+            var go = new GameObject("EditWriteScene");
+            try
+            {
+                PropUtils.PlayModeOverrideForTest = false;
+                PropUtils.BeginPlayWriteCapture();
+                Assert.IsTrue(PropUtils.SetProperty(go, "name", "EditAfter"));
+                Assert.IsFalse(PropUtils.ConsumePlaySceneWrite());
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
         #region SetProperty 失败诊断（2026-09 LLM-feedback 批次）
 
         [Test]

@@ -12,6 +12,16 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **Play-aware refresh lifecycle** — calling refresh_assets in Play now persists an explicit
+  `waiting_for_edit` stage before import/compile: exit is requested only after the intent is saved,
+  refresh proceeds after EnteredEditMode plus a stable Edit check, and an exit-triggered reload
+  resumes the same Task without duplicate exit or false domain_reload failure. Stub and terminal
+  results disclose `play_mode_before/action/after` and `will_resume=false`; refresh and play_mode
+  enter also return busy with `blocking_task_id` instead of racing each other.
+- **Play scene-write persistence disclosure** — PropUtils scene GameObject/Component writes during
+  Play now mark execute results with `play_session_only=true` and `persistence_note`, including
+  when the script later fails. One notice per execute call clarifies that changes are session-only
+  and discarded on Play exit; asset writes and the Edit Mode Undo path are unchanged.
 - **Task lifecycle for every cross-frame command** — TaskRegistry moved to the Runtime assembly and is
   shared by Editor and Players (Editor: SessionState across domain reloads, reset on Editor restart;
   Player: process memory). `refresh_assets`, `run_tests`, `scan_test`, `play_mode`, asynchronous

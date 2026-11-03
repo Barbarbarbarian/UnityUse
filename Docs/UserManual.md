@@ -317,6 +317,8 @@ UnityUse play_mode --action=exit
 UnityUse play_mode --action=toggle
 ```
 
+> 在 Play 中调用 `refresh_assets` 时，工具会请求退出并等待 `EnteredEditMode` 后才刷新/编译，**不会自动恢复 Play**。stub 与终态的 `play_mode_before/action/after` 和 `will_resume=false` 会明确披露这一状态变化。
+
 ### UI 交互
 
 | 命令 | 说明 |
@@ -409,7 +411,7 @@ UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 | 命令 | 说明 |
 |------|------|
 | `execute_code` | 内联执行 UCMD 代码（1-3 行探针，无需脚本文件） |
-| `refresh_assets` | 刷新并触发编译；返回 task_id 和 pre-state，最终 post-state 在任务完成结果中（Editor only） |
+| `refresh_assets` | 刷新并触发编译；Play 中先等待回到 Edit 再编译且不自动恢复；返回 task_id 和 pre-state，最终 post-state 在任务完成结果中（Editor only） |
 | `status [--task-id ID \| --tasks]` | 实例快照，或查询单个 / 活跃与近期异步任务（Editor 跨域重载，Player 进程内存） |
 
 ```bash
@@ -496,10 +498,12 @@ rb.mass = 10f;
 | `dump()` | 输出所有变量 + 代码上下文 |
 | `dump(expr)` | 输出指定表达式的值 + 代码上下文 |
 | `parseJson(json)` | 解析 JSON 字符串 |
-| `PropUtils.SetProperty()` | 设置序列化属性（含 `[SerializeField]` 私有字段） |
+| `PropUtils.SetProperty()` | 设置序列化属性（含 `[SerializeField]` 私有字段）；Play 场景写入会在结果中标注 `play_session_only` 和 `persistence_note` |
 | `findType("X")` | 按短名/全名查找类型，返回全名或 null |
 | `canResolveType("X")` | 检查沙箱能否解析此类型名 |
 | `listTypesInAssembly("Assembly-CSharp", "Cast*")` | 列出程序集内匹配的类型 |
+
+> Play Mode 下修改场景 GameObject/Component 属性只影响当前会话，退出 Play 会丢弃，不会保存到场景资产。执行结果会带 `play_session_only=true` 和 `persistence_note`；如需持久化，请退出 Play 后重新写入并保存场景。
 
 ### 安全限制
 

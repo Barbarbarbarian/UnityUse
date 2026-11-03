@@ -10,6 +10,36 @@ namespace UnityUse.Editor {
 	/// </summary>
 	public class PropUtils
 	{
+		private static bool _capturePlayWrites;
+		private static bool _playWriteSeen;
+		internal static bool? PlayModeOverrideForTest;
+
+		/// <summary>每次 execute_* 调用开始一个新的 Play 场景写入收集窗口。</summary>
+		public static void BeginPlayWriteCapture()
+		{
+			_capturePlayWrites = true;
+			_playWriteSeen = false;
+		}
+
+		/// <summary>结束窗口并返回是否发生过真实 Play 场景写入；重复消费返回 false。</summary>
+		public static bool ConsumePlaySceneWrite()
+		{
+			var seen = _playWriteSeen;
+			_capturePlayWrites = false;
+			_playWriteSeen = false;
+			return seen;
+		}
+
+		private static void NotePlaySceneWriteIfNeeded(Object target)
+		{
+			if (!_capturePlayWrites || !(PlayModeOverrideForTest ?? Application.isPlaying)) return;
+			if (target is GameObject go && go.scene.IsValid() ||
+			    target is Component component && component.gameObject.scene.IsValid())
+			{
+				_playWriteSeen = true;
+			}
+		}
+
 		/// <summary>
 		/// 内部哨兵对象，用于 TryGetProperty 区分"属性未找到"和"属性值为 null"
 		/// </summary>
@@ -223,6 +253,8 @@ namespace UnityUse.Editor {
 			}
 
 			var applied = serializedObject.ApplyModifiedProperties();
+			if (applied)
+				NotePlaySceneWriteIfNeeded(target);
 			if (applied && partOfPrefabInstance)
 				ReportPrefabOverrideChange(target, resolvedPath, wasOverride);
 			return true;

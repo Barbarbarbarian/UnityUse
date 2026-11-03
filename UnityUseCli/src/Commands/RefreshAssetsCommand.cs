@@ -14,6 +14,10 @@ public class RefreshAssetsCommand : UnityCommandBase
         detailDescription: @"Force Unity to refresh the asset database, which triggers script compilation.
 
 Asynchronous: returns a task_id immediately while refresh runs on later editor frames.
+If the editor is in Play mode, refresh first requests exit and waits for EnteredEditMode
+before importing/compiling. It does NOT resume Play afterward. The response and final
+result disclose play_mode_before/action/after and will_resume=false.
+
 The envelope timestamp is the re-entry anchor. Wait for the unique terminal marker with:
   await_log --filter ""task completed id=<task_id>"" --since <response.timestamp>
 

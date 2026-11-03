@@ -340,9 +340,9 @@ const SPECS: ToolSpec[] = [
     name: 'unity_use_refresh_assets',
     command: 'refresh_assets',
     description: 'Force an AssetDatabase refresh (triggers compilation); returns a task_id, timestamp, '
-      + 'and PRE-REFRESH script_compile verdict. Wait for get_logs filter "task completed id=<task_id>" '
-      + 'since the envelope timestamp; the completion carries the final post-import/post-compile verdict. '
-      + 'Query status(task_id) or status(tasks=true) to recover state. Editor only.',
+      + 'and PRE-REFRESH script_compile verdict. In Play it first waits for EnteredEditMode and does not '
+      + 'resume Play. Wait for "task completed id=<task_id>" since the envelope timestamp; completion '
+      + 'carries the final post-state and play_mode_before/action/after. Editor only.',
   },
   {
     name: 'unity_use_status',

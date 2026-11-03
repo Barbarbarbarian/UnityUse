@@ -20,6 +20,7 @@ namespace UnityUse.Editor.Commands
     {
         internal const string KindRefreshAssets = "refresh_assets";
         internal const string MarkerRefreshTriggered = "refresh_assets triggered";
+        internal static bool? PlayModeOverrideForTest;
 
         // refresh_assets 的执行器登记到 PendingActionQueue（域重载后按 rerun 策略恢复）。
         // 不能用 EditorApplication.delayCall：它依赖 Inspector 更新，窗口失焦时可能不触发（薛定谔 bug）。
@@ -828,11 +829,28 @@ namespace UnityUse.Editor.Commands
         /// </summary>
         public static RefreshAssetsResult RefreshAssets(string? _ = null)
         {
-            var stopped = false;
-            if (EditorApplication.isPlaying)
+            var wasPlaying = PlayModeOverrideForTest ?? EditorApplication.isPlaying;
+            var playModeBefore = wasPlaying ? "playing" : "edit";
+            var playModeAction = wasPlaying ? "stop_for_refresh" : "none";
+
+            if (wasPlaying)
             {
-                EditorApplication.isPlaying = false;
-                stopped = true;
+                var enter = TaskRegistry.ListActiveAndRecent()
+                    .FirstOrDefault(t => t.kind == "play_mode" && t.status == TaskRegistry.StatusWorking);
+                if (enter != null)
+                {
+                    return new RefreshAssetsResult
+                    {
+                        success = false,
+                        status = "busy",
+                        error = "A play_mode enter is still pending; wait for it before refreshing.",
+                        blocking_task_id = enter.task_id,
+                        play_mode_before = playModeBefore,
+                        play_mode_action = playModeAction,
+                        play_mode_after = "pending",
+                        will_resume = false,
+                    };
+                }
             }
 
             // 编译裁决（2026-10-31 BioMed 误判事故）：必须在 wire handler 内算——本响应立即返回，
@@ -858,11 +876,11 @@ namespace UnityUse.Editor.Commands
             // pre-state 只回答请求时已知事实；未导入新增/删除由 post-state 终态兜底。
             var taskId = TaskRegistry.Schedule(KindRefreshAssets);
             PendingActionQueue.Enqueue(
-                taskId, KindRefreshAssets, RefreshTaskCoordinator.CreatePayload(verdict?.state),
+                taskId, KindRefreshAssets, RefreshTaskCoordinator.CreatePayload(verdict?.state, playModeBefore),
                 PendingActionQueue.PolicyPreserve, MarkerRefreshTriggered);
 
-            var msg = stopped
-                ? "Play mode stopped. Refreshing in progress, that may take a while."
+            var msg = wasPlaying
+                ? "Play exit requested. Refresh starts after EnteredEditMode; Play will NOT be resumed automatically."
                 : "Refreshing in progress, that may take a while.";
 
             return new RefreshAssetsResult
@@ -873,6 +891,10 @@ namespace UnityUse.Editor.Commands
                 completion_marker = $"task completed id={taskId}",
                 message = msg,
                 script_compile = verdict,
+                play_mode_before = playModeBefore,
+                play_mode_action = playModeAction,
+                play_mode_after = "pending",
+                will_resume = false,
             };
         }
 
@@ -1064,6 +1086,12 @@ namespace UnityUse.Editor.Commands
         public string status = "";
         public string completion_marker = "";
         public string message = "";
+        public string? error;
+        public string play_mode_before = "edit";
+        public string play_mode_action = "none";
+        public string play_mode_after = "pending";
+        public bool will_resume;
+        public string blocking_task_id = "";
         /// <summary>import 前的关系式裁决；未导入的新建/删除文件不在该快照中。</summary>
         public RefreshCompileNote.ScriptCompileVerdict? script_compile;
     }

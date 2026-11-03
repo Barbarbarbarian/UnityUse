@@ -159,6 +159,17 @@ Examples:
     /// execute_script / execute_code / execute_stdin 共用的结果打印（output/objects/return_value/
     /// unity_console_errors/errors/llm_hints 全套）。
     /// </summary>
+    private static void PrintPersistenceNotice(JsonElement result)
+    {
+        if (result.TryGetProperty("play_session_only", out var playOnly) &&
+            playOnly.ValueKind == JsonValueKind.True &&
+            result.TryGetProperty("persistence_note", out var note) &&
+            note.ValueKind == JsonValueKind.String)
+        {
+            Console.WriteLine($"\nPlay session only: {note.GetString()}");
+        }
+    }
+
     internal static void PrintScriptResult(string jsonStr)
     {
         if (EmitRawJsonIfEnabled(jsonStr))
@@ -187,6 +198,7 @@ Examples:
                 if (success)
                 {
                     Console.WriteLine("Script executed successfully.");
+                    PrintPersistenceNotice(result);
 
                     // Navigate to nested result data for output/objects
                     JsonElement resultData = default;
@@ -289,6 +301,7 @@ Examples:
                 else
                 {
                     Console.WriteLine("Script execution failed.");
+                    PrintPersistenceNotice(result);
 
                     // 脚本级失败 → 非零退出码（shell 层判定用；stdout 文本结构不变，纯增量）
                     Environment.ExitCode = ExitCodes.Unity;

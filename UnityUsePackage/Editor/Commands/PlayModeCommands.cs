@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Linq;
 using Newtonsoft.Json;
 using UnityEditor;
 using UnityEngine;
@@ -88,6 +89,23 @@ namespace UnityUse.Editor.Commands
                 };
             }
 
+            if (targetPlaying)
+            {
+                var refresh = TaskRegistry.ListActiveAndRecent()
+                    .FirstOrDefault(t => t.kind == SceneCommands.KindRefreshAssets && t.status == TaskRegistry.StatusWorking);
+                if (refresh != null)
+                {
+                    return new PlayModeResult
+                    {
+                        success = false,
+                        status = "busy",
+                        mode = isPlaying ? "play" : "edit",
+                        error = "refresh_assets is waiting for Edit mode or compiling; wait for it before entering Play.",
+                        blocking_task_id = refresh.task_id,
+                    };
+                }
+            }
+
             if (TaskRegistry.HasActiveKind(KindPlayMode))
             {
                 return new PlayModeResult
@@ -156,6 +174,7 @@ namespace UnityUse.Editor.Commands
             public string mode = "";
             public string? message;
             public string? error;
+            public string blocking_task_id = "";
         }
 
         #endregion

@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
+using UnityUse.Editor;
 using UnityUse.ScriptExecutor;
 
 namespace UnityUse.Test.Editor
@@ -65,8 +66,55 @@ namespace UnityUse.Test.Editor
 			Assert.IsNull(result.script_path, "内联形态没有脚本路径");
 		}
 
-		[Test]
-		public void ExecuteCode_MissingCode_Rejected()
+        [Test]
+        public void ExecuteCode_PlaySceneWrite_DisclosesSessionOnlyEvenOnFailure()
+        {
+            var go = new GameObject("PlayNoticeTarget");
+            try
+            {
+                PropUtils.PlayModeOverrideForTest = true;
+                var result = ScriptCommands.ExecuteCode(ParamsJson(
+                    "var go = GameObject.Find(\"PlayNoticeTarget\"); PropUtils.SetProperty(go, \"name\", \"ChangedInPlay\");"));
+                Assert.IsTrue(result.success, result.errors?.FirstOrDefault()?.message);
+                Assert.IsTrue(result.play_session_only);
+                StringAssert.Contains("not saved to the scene asset", result.persistence_note);
+
+                var failed = ScriptCommands.ExecuteCode(ParamsJson(
+                    "var go = GameObject.Find(\"ChangedInPlay\"); PropUtils.SetProperty(go, \"name\", \"ChangedAgain\"); return missingName;"));
+                Assert.IsFalse(failed.success);
+                Assert.IsTrue(failed.play_session_only, "写入后失败仍保留 session-only 提示");
+            }
+            finally
+            {
+                PropUtils.PlayModeOverrideForTest = null;
+                PropUtils.BeginPlayWriteCapture();
+                PropUtils.ConsumePlaySceneWrite();
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void ExecuteCode_EditSceneWrite_HasNoPlayNotice()
+        {
+            var go = new GameObject("EditNoticeTarget");
+            try
+            {
+                PropUtils.PlayModeOverrideForTest = false;
+                var result = ScriptCommands.ExecuteCode(ParamsJson(
+                    "var go = GameObject.Find(\"EditNoticeTarget\"); PropUtils.SetProperty(go, \"name\", \"ChangedInEdit\");"));
+                Assert.IsTrue(result.success, result.errors?.FirstOrDefault()?.message);
+                Assert.IsFalse(result.play_session_only);
+                Assert.IsNull(result.persistence_note);
+            }
+            finally
+            {
+                PropUtils.PlayModeOverrideForTest = null;
+                UnityEngine.Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void ExecuteCode_MissingCode_Rejected()
 		{
 			ExpectLog(LogType.Error, new Regex(@"\[UCMD\] Script failed"));
 

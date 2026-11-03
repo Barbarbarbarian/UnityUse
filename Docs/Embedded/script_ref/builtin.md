@@ -168,6 +168,7 @@ if (PropUtils.HasProperty(player, "specialAbility")) {
 
 - Only available in Unity Editor mode
 - Modifications are automatically registered with the Undo system and support Undo
+- **Play Mode scene writes are session-only**: the execute result carries `play_session_only=true` and `persistence_note`; they are not saved to the scene asset and are discarded on Play exit. To persist, exit Play, reapply, and save the scene. Asset/ScriptableObject writes do not produce this notice
 - `readonly` and non-serialized fields cannot be set
 - In Editor non-Play mode, assigning serialized fields on prefab instances in the scene (including ordinary property assignment) creates/updates an override and logs `[PropUtils] prefab override created/updated: '<property>' on '<object>'` to the Console (queryable via `get_logs --filter`). Writing back a value identical to the source does **not** automatically remove the override — revert with `PrefabUtility.RevertPrefabInstance` (or right-click Revert in the Inspector); query existing overrides via `get_object`'s `include_prefab_overrides`; apply wholesale with `PrefabUtility.ApplyPrefabInstance`
 

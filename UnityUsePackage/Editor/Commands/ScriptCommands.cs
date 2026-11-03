@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
+using UnityUse.Editor;
 using UnityUse.ScriptExecutor.Ast;
 using Newtonsoft.Json.Linq;
 using UnityUse.ScriptExecutor.Models;
@@ -416,6 +417,7 @@ namespace UnityUse.ScriptExecutor
 
                 ScriptResult scriptResult;
                 Executor executor;
+                PropUtils.BeginPlayWriteCapture();
                 try
                 {
                     executor = new Executor();
@@ -424,6 +426,11 @@ namespace UnityUse.ScriptExecutor
                 finally
                 {
                     Application.logMessageReceived -= CaptureUnityLog;
+                    if (PropUtils.ConsumePlaySceneWrite())
+                    {
+                        result.play_session_only = true;
+                        result.persistence_note = "This change affects only the current Play session. It is not saved to the scene asset and will be discarded when Play mode exits. To persist, exit Play, apply the change, and save the scene.";
+                    }
                 }
 
                 // 运行期 hints（2026-10-12）：GameObject.Find 实际落空等只有执行时才知道的
@@ -539,6 +546,8 @@ namespace UnityUse.ScriptExecutor
         public class ExecuteScriptResult
         {
             public bool success;
+            public bool play_session_only;
+            public string? persistence_note;
             public ScriptResultData? data;
             public List<ExecuteScriptError>? errors;  // 所有错误（统一使用 errors）
             public string? script_path;  // 实际加载的脚本路径
