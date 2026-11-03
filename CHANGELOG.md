@@ -1334,6 +1334,10 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **CLI grid annotations accept every documented form** — `capture_screenshot --grid`,
+  `--grid=100`, and `--grid 100` all select the 100px default/explicit spacing without swallowing
+  positional targets or following flags. The shared parser now supports optional numeric values,
+  and a dedicated CLI argument suite runs in CI.
 - **Game screenshot overlays now clean up through Editor update** — grid/crosshair teardown waits
   for its capture Task to reach a terminal state and then two actual `EditorApplication.update` ticks,
   instead of nested `delayCall`, which is skipped in unfocused EditMode and could leave the annotation

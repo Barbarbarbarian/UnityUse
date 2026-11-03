@@ -38,6 +38,8 @@ jobs:
       - run: dotnet build mcp-unity.sln -c Release --no-restore
       - name: CLI smoke test
         run: dotnet run --project UnityUseCli -c Release --no-build -- help
+      - name: CLI argument parsing tests
+        run: dotnet run --project tools/CliArgumentTests/CliArgumentTests.csproj -c Release
       # File-based console tests (xUnit-free; see each file's header). Both compile
       # UnityUseCore via #:project, so run after the solution build.
       - name: Connection logic tests

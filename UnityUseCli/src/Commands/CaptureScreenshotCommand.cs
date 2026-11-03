@@ -14,7 +14,7 @@ public class CaptureScreenshotCommand : UnityCommandBase
         name: "capture_screenshot",
         alias: "ss",
         description: "Capture Scene or Game view screenshot (async paths return a Task ID)",
-        usage: "capture_screenshot [target] [--output=PATH] [--id=N] [--view=scene|game] [--timeout=SEC]",
+        usage: "capture_screenshot [target] [--output=PATH] [--id=N] [--view=scene|game] [--grid[=N]] [--at=X,Y] [--timeout=SEC]",
         detailDescription: @"Capture a screenshot of the Unity Scene or Game view.
 
 Asynchronous paths (Game view, targeted Scene view, Runtime Player) return task_id +
@@ -27,6 +27,9 @@ Parameters:
 - --output: Output file path (optional, defaults to project Temp directory)
 - --id: Target object InstanceId (optional, Scene view only)
 - --view: View type - 'scene' or 'game' (default: scene)
+- --grid: Draw a labeled coordinate grid; optional pixel spacing N (default 100).
+  Accepted forms: --grid, --grid=100, --grid 100.
+- --at=X,Y: Draw the grid plus a labeled crosshair at screen coordinates X,Y.
 - --timeout: Client-side wire wait in seconds, integer 1-3600 (default 15).
 
 The screenshot is saved as PNG format at the view's current resolution.
@@ -55,9 +58,10 @@ Examples:
             "--grid", "--at",
             "--timeout"
         };
-        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "--grid" };
+        var boolFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var optionalNumericFlags = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "--grid" };
 
-        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals);
+        var flags = ParseFlags(args, knownFlags, boolFlags, out var positionals, optionalNumericFlags);
         if (flags == null) return;
 
         string? targetPath = positionals.Count > 0 ? positionals[0] : null;
@@ -92,8 +96,8 @@ Examples:
         if (flags.ContainsKey("--grid"))
         {
             var g = GetFlag(flags, "--grid");
-            grid = 0;
-            if (!ParseIntFlag(g, "--grid", ref grid)) return;
+            if (string.IsNullOrEmpty(g)) grid = 100;
+            else if (!ParseIntFlag(g, "--grid", ref grid)) return;
             if (grid <= 0)
             {
                 WriteError($"Invalid value for --grid: '{g}' (expected a positive pixel spacing)");

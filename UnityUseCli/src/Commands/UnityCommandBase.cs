@@ -846,11 +846,16 @@ public abstract class UnityCommandBase : Command
 
     #region 参数解析（ParseFlags / GetFlag）
 
+    /// <summary>
+    /// optionalNumericFlags：=N 始终记录 N；空格形式只在下一 token 为整数时消费它，
+    /// 否则记录空字符串，由调用方应用自己的默认值，避免吞掉 positional target 或后续 flag。
+    /// </summary>
     protected static Dictionary<string, string>? ParseFlags(
         string[] args,
         HashSet<string> knownFlags,
         HashSet<string> boolFlags,
-        out List<string> positionals)
+        out List<string> positionals,
+        HashSet<string>? optionalNumericFlags = null)
     {
         var flags = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         positionals = new List<string>();
@@ -863,6 +868,7 @@ public abstract class UnityCommandBase : Command
             {
                 var eqIdx = arg.IndexOf('=');
                 var flagName = eqIdx >= 0 ? arg.Substring(0, eqIdx) : arg;
+                var optionalNumeric = optionalNumericFlags?.Contains(flagName) == true;
 
                 if (!knownFlags.Contains(flagName))
                 {
@@ -873,7 +879,11 @@ public abstract class UnityCommandBase : Command
                 if (eqIdx >= 0)
                 {
                     var value = arg.Substring(eqIdx + 1);
-                    if (boolFlags.Contains(flagName))
+                    if (optionalNumeric)
+                    {
+                        flags[flagName] = value;
+                    }
+                    else if (boolFlags.Contains(flagName))
                     {
                         // bool 开关的显式赋值形式（2026-10 修复）：--flag=true|false（大小写不敏感，1/0 亦接受）。
                         // 此前 =value 原样入表而调用点按"出现即 true"消费，--flag=false 被静默强制为 true；
@@ -889,6 +899,13 @@ public abstract class UnityCommandBase : Command
                     {
                         flags[flagName] = value;
                     }
+                }
+                else if (optionalNumeric)
+                {
+                    if (i + 1 < args.Length && IsNumber(args[i + 1]))
+                        flags[flagName] = args[++i];
+                    else
+                        flags[flagName] = "";
                 }
                 else if (boolFlags.Contains(flagName))
                 {
@@ -912,7 +929,14 @@ public abstract class UnityCommandBase : Command
                     return null;
                 }
 
-                if (boolFlags.Contains(arg))
+                if (optionalNumericFlags?.Contains(arg) == true)
+                {
+                    if (i + 1 < args.Length && IsNumber(args[i + 1]))
+                        flags[arg] = args[++i];
+                    else
+                        flags[arg] = "";
+                }
+                else if (boolFlags.Contains(arg))
                 {
                     flags[arg] = "true";
                 }
