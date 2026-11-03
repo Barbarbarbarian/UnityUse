@@ -318,6 +318,12 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **Background guidance now matches actual Editor scheduling** — documentation plus Control Panel,
+  pair, refresh, run_tests, connection, and watchdog diagnostics no longer claim that No Throttling
+  disables unfocused EditMode throttling or that explicit compilation/domain reload universally
+  waits for focus. The corrected guidance distinguishes update-driven command progress, Play
+  `runInBackground`, automatic file discovery, modal/main-thread stalls, and assembly-reload locks;
+  macOS screenshot wording no longer assumes every background window stops rendering.
 - **Legacy async markers are detail channels now** — `run_tests finished`, `scan_test finished`,
   `usl finished`, and screenshot markers remain compatible and carry `task_id`, but identity,
   waiting, and terminal truth move to the unique `task completed id=<task_id>` marker plus

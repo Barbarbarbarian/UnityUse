@@ -31,6 +31,9 @@ namespace UnityUse.Test
             StringAssert.Contains("+1 more", msg!);
             StringAssert.Contains("EMPTY, not clean", msg!, "alarm must state the vacuous-truth fact");
             StringAssert.Contains("dll mtime", msg!, "alarm must point at the ground-truth check");
+            StringAssert.Contains("assembly-reload locks", msg!);
+            StringAssert.DoesNotContain("Foreground", msg!, "foregrounding is not a universal compilation fix");
+            StringAssert.DoesNotContain("focus throttling", msg!);
         }
 
         [Test]

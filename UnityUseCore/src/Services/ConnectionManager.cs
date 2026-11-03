@@ -260,9 +260,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 {
                     Success = false,
                     Error = "Unity is not processing commands: the pipe is alive and accepts connections, " +
-                            "but the editor main loop is not pumping (modal dialog open in the editor? " +
-                            "heavy import? unfocused/throttled window?). " +
-                            "Focus the Unity window, dismiss any dialog, then retry."
+                            "but the editor main loop is not pumping (modal dialog? synchronous import or " +
+                            "long-running main-thread work? process suspended?). Dismiss any modal dialog " +
+                            "and check the editor/main-thread state, then retry."
                 };
             }
 

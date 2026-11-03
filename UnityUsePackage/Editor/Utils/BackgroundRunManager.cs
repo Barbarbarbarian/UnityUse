@@ -8,10 +8,10 @@ namespace UnityUse.Editor
 {
     /// <summary>
     /// "允许后台运行"开关（控制面板）背后的两件事：
-    /// 1. 编辑器失焦不节流——把 Interaction Mode 切到 No Throttling。命令派发、UIS 编辑态回放、
-    ///    触发器轮询等全部由 EditorApplication.update 帧驱动，Default 模式下编辑器失焦即节流，
-    ///    后台命令会显著变慢甚至超时；
-    /// 2. Play Mode 失焦继续——Application.runInBackground = true（进 Play Mode 时 Unity 会用
+    /// 1. 前台 Editor 更新率——把 Interaction Mode 切到 No Throttling，取消前台空闲等待。
+    ///    失焦 EditMode 在所有 Interaction Mode 下仍会降频；update 命令泵继续运行，但不能承诺
+    ///    与前台相同的 tick 速率；
+    /// 2. Play Mode 失焦继续（未手动 Pause）——Application.runInBackground = true（进 Play Mode 时 Unity 会用
     ///    PlayerSettings.runInBackground 重新初始化该值，因此在 EnteredPlayMode 重应用）。
     /// Interaction Mode 是机器级偏好（影响本机所有 Unity 项目），开启前备份用户原值，关闭时恢复。
     /// </summary>
@@ -89,16 +89,14 @@ namespace UnityUse.Editor
         };
 
         /// <summary>
-        /// 后台运行在各平台的实际覆盖面（2026-10-22 macOS 活体实测：后台窗口被窗口系统
-        /// 停绘,Repaint/RepaintAllViews 均无法推进渲染帧）。
-        /// Windows/Linux——失焦后编辑器继续刷新与渲染（节流不停摆），提示照旧成立；
-        /// macOS——命令处理/update 循环不受影响，但 Game 视图渲染停止：Game 截图由
-        /// ScreenshotCommands 自动走离屏兜底，Scene 截图本就不经窗口。
+        /// 后台能力按状态区分：EditMode 命令由 update 驱动，失焦后可能降频；PlayMode
+        /// 由 runInBackground 与 Pause 决定。Game 窗口帧还受平台和窗口可见状态影响，
+        /// 截图保留离屏兜底，不把"失焦/最小化必然停绘"当成跨平台规则。
         /// </summary>
         public static string PlatformScopeNote =>
             Application.platform == RuntimePlatform.OSXEditor
-                ? "macOS: Game view is not rendered in background (window system stops drawing); editor commands unaffected, Game screenshots fall back to offscreen automatically"
-                : "Windows/Linux: editor keeps refreshing and rendering when unfocused";
+                ? "macOS: unfocused EditMode commands continue at a reduced rate; Game rendering varies with Play/window state, and screenshots retain an offscreen fallback"
+                : "Windows/Linux: editor commands are update-driven and unfocused EditMode may be throttled; Game rendering depends on Play/window state, with an offscreen screenshot fallback";
 
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
         {

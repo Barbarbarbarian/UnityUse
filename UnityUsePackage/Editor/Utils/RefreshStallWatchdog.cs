@@ -66,9 +66,11 @@ namespace UnityUse.Editor.Utils
             return
                 $"[UnityUse] refresh_assets DEGRADED: compilation was requested but has NOT started within " +
                 $"{(int)AlarmAfter.TotalSeconds}s, and {staleAssemblies.Count} assemblies have sources newer than their " +
-                $"compiled dlls ({first}{more}). The editor may be stalled (heavy import / focus throttling) — " +
-                $"'no compile errors' is EMPTY, not clean. Foreground the editor or verify the dll mtime " +
-                $"(Library/ScriptAssemblies) before trusting console silence.";
+                $"compiled dlls ({first}{more}). The editor main loop or compilation pipeline may be stalled " +
+                $"(modal dialog / synchronous import / compile or assembly-reload lock). 'no compile errors' " +
+                $"is EMPTY, not clean. Check the refresh task phase, editor update heartbeat, import/compile " +
+                $"state and assembly-reload locks; verify the dll mtime (Library/ScriptAssemblies) before " +
+                $"trusting console silence.";
         }
 
         public static void ClearForTest()

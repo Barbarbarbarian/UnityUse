@@ -52,7 +52,8 @@ namespace UnityUse.Editor.Utils
         /// <summary>
         /// 状态优先级：failed &gt; stale &gt; never &gt; up_to_date。失败是头条（stale 是失败的必然
         /// 推论——失败不重写 dll）；never 与 failed 可并存（首次编译即失败），note 按 failed 报。
-        /// 未聚焦后缀只挂在"编译尚未发生"的两态（stale/never）——失败态编译已经跑过，与焦点无关。
+        /// 后台诊断后缀只挂在"编译尚未发生"的两态（stale/never）——失败态编译已经跑过，与焦点无关。
+        /// 失焦不是显式编译的统一闸门；提示应引导检查主循环、模态、导入/编译状态、Play 和重载锁。
         /// </summary>
         public static ScriptCompileVerdict Compose(
             List<string>? staleAssemblies,
@@ -73,7 +74,9 @@ namespace UnityUse.Editor.Utils
                 failed_assemblies = failedAssemblies.Select(f => f.Assembly).ToList(),
             };
 
-            const string focusSuffix = " editor is unfocused — compilation may be deferred until it regains focus.";
+            const string backgroundDiagnostics =
+                " editor is unfocused; do not assume compilation is waiting for focus. If it does not start, " +
+                "check for a modal dialog or blocked main loop, import/compile activity, Play state, and assembly-reload locks.";
 
             if (failedAssemblies.Count > 0)
             {
@@ -94,7 +97,7 @@ namespace UnityUse.Editor.Utils
                          $"{string.Join(", ", staleAssemblies)} — compile requested as part of this refresh. " +
                          "(mtime-based check: a content-identical edit, e.g. git checkout/touch, also trips this — " +
                          "if the dlls do not change after this refresh, content was already current.)";
-                if (!editorFocused) v.note += focusSuffix;
+                if (!editorFocused) v.note += backgroundDiagnostics;
                 return v;
             }
 
@@ -102,7 +105,7 @@ namespace UnityUse.Editor.Utils
             {
                 v.state = StateNever;
                 v.note = $"no compiled dll yet for: {string.Join(", ", neverAssemblies)} — first compile pending.";
-                if (!editorFocused) v.note += focusSuffix;
+                if (!editorFocused) v.note += backgroundDiagnostics;
                 return v;
             }
 

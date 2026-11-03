@@ -250,8 +250,8 @@ public abstract class UnityCommandBase : Command
 
     /// <summary>
     /// 重试耗尽后的瞬态失败分类提示。管道仍存活（连接层由后台线程应答）而命令不被处理，
-    /// 是"主循环被堵"的指纹（模态弹窗/重度导入/失焦节流）——与域重载（管道消失）区分开，
-    /// 让 agent 知道该去检查编辑器窗口而不是干等重试。
+    /// 是"主循环被堵"的指纹（模态弹窗/同步导入/长主线程任务/进程挂起）——与域重载（管道消失）区分开，
+    /// 让 agent 知道该去检查实际阻塞原因而不是干等重试。
     /// </summary>
     private static string FormatUnresponsiveError(Exception ex)
     {
@@ -270,11 +270,11 @@ public abstract class UnityCommandBase : Command
 
         var state = pipeAlive
             ? "the pipe is alive but Unity is not processing commands (main loop blocked — " +
-              "likely a modal dialog in the editor, a heavy import, or an unfocused/throttled window)"
+              "likely a modal dialog, synchronous import/long main-thread work, or a suspended editor process)"
             : "the Unity listener is gone (domain reload in progress, or the project was closed)";
 
         return $"Unity is not responding ({ex.GetType().Name}: {ex.Message}). Based on pipe state, {state}.\n" +
-               "If a dialog is open: focus the Unity window, dismiss it, then retry. Pairing is kept.";
+               "Dismiss any modal dialog and check the editor/main-thread state before retrying. Pairing is kept.";
     }
 
     /// <summary>

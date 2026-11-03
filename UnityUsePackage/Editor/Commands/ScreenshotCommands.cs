@@ -41,11 +41,10 @@ namespace UnityUse.Editor.Commands
         }
 
         // 后台离屏兜底阈值（2026-10-22 macOS 后台落盘修复）：超过此时间仍无文件即触发
-        // 离屏合成。macOS 实测证据：失焦/最小化的编辑器里窗口服务器不再绘制 GUI 帧——
-        // Repaint/QueuePlayerLoopUpdate/RepaintAllViews 全部催不动 renderedFrameCount
-        // （09:22 活体探针 111→111→111），ScreenCapture 的"下一渲染帧"写盘等不到；
-        // 而离屏 RT 渲染不经过窗口（Scene 路径后台一直能成就是因为它）。阈值取总超时
-        // 的一半：给主路径(前焦/play+后台运行/Windows 后台)留足先行时间，再兜底不迟到
+        // 离屏合成。既有实测表明某些 macOS 窗口/播放状态下渲染帧可能不推进；后续实测
+        // 也证明失焦和最小化并非必然停绘，因此不能把平台或焦点当作唯一判据。
+        // 离屏 RT 渲染不经过窗口（Scene 路径后台一直能成就是因为它）。阈值取总超时
+        // 的一半：给主路径(前台/Play+后台运行/已验证可出帧的后台状态)留足先行时间，再兜底不迟到
         private const double GameViewFallbackMs = 2500;
 
         // scene+target 截图的执行器登记到 PendingActionQueue（域重载可按 rerun 恢复）。
@@ -143,7 +142,7 @@ namespace UnityUse.Editor.Commands
         /// 随截图帧渲染、拍完即拆——让视觉 grounding 的坐标约定由图像自身携带。
         /// <para>
         /// 新帧保证（2026-10-08 失焦/暂停陈旧帧修复）：ScreenCapture.CaptureScreenshot 落盘于
-        /// "下一个渲染帧"末——失焦(runInBackground=false)或暂停导致帧泵停止时，旧实现要么超时、
+        /// "下一个渲染帧"末——Play Mode 失焦且 runInBackground=false，或手动暂停导致帧泵停止时，旧实现要么超时、
         /// 要么拿到状态改变前的陈旧帧（R4 修复轮 ghost 帧事故）。现在：捕获前删除旧文件（防残留
         /// 伪造完成信号）→ 暂停态先解除暂停（BioMed 实测：暂停下 repaint 只能催出陈旧像素的
         /// "新文件"，相机/Overlay UI 均不重渲；解除暂停是拿到真实新帧的唯一可靠路径，结果以
@@ -229,7 +228,7 @@ namespace UnityUse.Editor.Commands
                 // 不能用 camera.Render() 手动渲染：Overlay Canvas 不属于任何相机，手动渲染永远拿不到 UI。
                 ScreenCapture.CaptureScreenshot(filePath);
                 // 强制泵动：命令能执行说明编辑器 update 循环活着（RuntimeThreadDispatcher 挂在它上面），
-                // 失焦（runInBackground=false 停泵）下显式请求重绘 + 一次玩家循环更新催出新帧
+                // Play Mode 失焦且 runInBackground=false 时，显式请求重绘 + 一次玩家循环更新催出新帧
                 gameView.Repaint();
                 EditorApplication.QueuePlayerLoopUpdate();
             }

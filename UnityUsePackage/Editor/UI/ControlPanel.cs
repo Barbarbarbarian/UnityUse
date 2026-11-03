@@ -162,7 +162,7 @@ namespace UnityUse.Editor.UI
                 UnityUseService.Instance.EnableCommunicationLogs = _enableCommunicationLogs;
             }
 
-            // 后台运行开关（BackgroundRunManager：编辑器失焦不节流 + Play Mode 失焦继续）
+            // 后台运行开关（前台 Editor 更新率偏好 + Play Mode 失焦继续）
             EditorGUILayout.Space(5);
             var newBgRun = EditorGUILayout.ToggleLeft("Allow Background Run", BackgroundRunManager.Enabled, GUILayout.Width(155));
             if (newBgRun != BackgroundRunManager.Enabled)
@@ -172,28 +172,27 @@ namespace UnityUse.Editor.UI
                     AddLog("Background run: preference saved, takes full effect after editor restart", LogType.Warning);
                 else
                     AddLog(newBgRun
-                        ? $"Background run enabled: no editor-focus throttling + Play Mode keeps running unfocused ({BackgroundRunManager.PlatformScopeNote})"
+                        ? $"Background run enabled: foreground Editor updates are unthrottled and unpaused Play Mode keeps running unfocused; unfocused EditMode still runs at a reduced rate ({BackgroundRunManager.PlatformScopeNote})"
                         : "Background run disabled: original Interaction Mode and runInBackground restored", LogType.Success);
             }
-            // 实际状态不良时的显眼警告——开关未开启，或用户在原生偏好窗口手动改掉导致漂移，都会触发；
-            // 反之编辑器已被手动调成 No Throttling + runInBackground 时不误报
+            // 检查前台更新率偏好与 Play 后台设置是否漂移；失焦 EditMode 在任何模式下都会降频。
             var modeThrottled = BackgroundRunManager.CurrentModeId != "no_throttling";
             var playPauseRisk = !Application.runInBackground;
             if (modeThrottled || playPauseRisk)
             {
                 var problems = new List<string>(2);
                 if (modeThrottled)
-                    problems.Add("editor may stop repainting when unfocused (background commands slow/timeout)");
+                    problems.Add("foreground Editor updates are throttled by Interaction Mode (unfocused EditMode is throttled in every mode)");
                 if (playPauseRisk)
                     problems.Add("Play Mode pauses on focus loss (profiling/automation gets frozen data)");
-                EditorGUILayout.HelpBox($"Background run not in effect: {string.Join("; ", problems)}", MessageType.Warning);
+                EditorGUILayout.HelpBox($"Background/run-rate preferences not fully applied: {string.Join("; ", problems)}", MessageType.Warning);
             }
             EditorGUILayout.LabelField(
-                $"Editor refresh: {BackgroundRunManager.CurrentModeLabel} / runInBackground={Application.runInBackground}",
+                $"Editor update preference: {BackgroundRunManager.CurrentModeLabel} / runInBackground={Application.runInBackground}",
                 EditorStyles.miniLabel);
             EditorGUILayout.LabelField(BackgroundRunManager.PlatformScopeNote, EditorStyles.miniLabel);
             EditorGUILayout.LabelField(
-                "Machine-level setting (affects all Unity projects on this machine); an unfocused editor keeps consuming CPU while enabled",
+                "Interaction Mode is machine-level (affects all Unity projects); No Throttling can increase foreground CPU use, and background Play also consumes CPU",
                 EditorStyles.miniLabel);
 
             EditorGUILayout.EndVertical();

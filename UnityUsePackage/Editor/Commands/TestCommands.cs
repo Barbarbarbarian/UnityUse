@@ -599,7 +599,7 @@ namespace UnityUse.Editor.Commands
                     // D9-R1（2026-10-30 复审热修）：dll 时效守卫——作用域内每个程序集的已编译
                     // dll 不得旧于其任何源文件。堵台账的两个盲区：①编辑器重启清空内存态后
                     // 旧 dll + 坏源码仍在（runner 加载陈旧 dll 跑旧测试，得到带数字的假绿）；
-                    // ②后台编辑器把编译推迟到聚焦前（坏源码未触发编译事件，台账无记录）。
+                    // ②后台自动文件发现未发生，或编译/重载被模态、同步任务、锁等阻断。
                     // --force 为知情逃生口。
                     if (!force)
                     {
@@ -616,7 +616,7 @@ namespace UnityUse.Editor.Commands
                                 duration_ms = 0,
                                 failures = new List<TestFailureData>
                                 {
-                                    new() { name = "<internal>", message = $"Test run NOT started: compiled dll is older than source files for: {string.Join(", ", stale)}. A compile is pending or failed (background editors DEFER compilation until focused — the runner would load the STALE dll and report old tests as green). Run refresh_assets (and bring the editor to the foreground if backgrounded), then retry. Pass --force to run the possibly-stale tests anyway.", stack_trace = "" },
+                                    new() { name = "<internal>", message = $"Test run NOT started: compiled dll is older than source files for: {string.Join(", ", stale)}. A compile is pending/failed or an assembly-reload lock is held — the runner would load the STALE dll and report old tests as green. Run refresh_assets, wait for its task to complete, then retry. If refresh stalls, check for a modal dialog, synchronous import, compile activity, Play state, or assembly-reload locks. Pass --force to run the possibly-stale tests anyway.", stack_trace = "" },
                                 },
                             };
                             FinishTask(intentId, RunTestsMarker, TaskRegistry.StatusFailed,

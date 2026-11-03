@@ -59,10 +59,10 @@ public class ConnectResult
     public string? RenderPipeline { get; set; }
     public string? CurrentScene { get; set; }
     public bool IsPlaying { get; set; }
-    /// <summary>Application.runInBackground——false 时失焦即暂停播放循环，后台采样/自动化前必须确认或开启</summary>
+    /// <summary>Application.runInBackground——Play Mode 下 false 时失焦会暂停播放循环，后台采样/自动化前必须确认或开启</summary>
     public bool RunInBackground { get; set; }
     /// <summary>编辑器 Interaction Mode（见 Unity 端 PingResult 同名字段；Runtime Player 连接为 null）。
-    /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢</summary>
+    /// no_throttling 只取消前台 update 空闲等待；失焦 EditMode 在所有模式下仍会降频</summary>
     public string? EditorInteractionMode { get; set; }
     /// <summary>UnityUse 包是否以 Junction/符号链接形式导入(仅 Editor)。
     /// true = 实时联动源码仓库,但 Unity 变更扫描偶发漏文件,源码改动后需强制重导入验证;
@@ -107,10 +107,10 @@ public class PingResponse
     public string? RenderPipeline { get; set; }
     public string? CurrentScene { get; set; }
     public bool IsPlaying { get; set; }
-    /// <summary>Application.runInBackground——false 时失焦即暂停播放循环（见 Unity 端 PingResult 同名字段）</summary>
+    /// <summary>Application.runInBackground——Play Mode 下 false 时失焦会暂停播放循环（见 Unity 端 PingResult 同名字段）</summary>
     public bool RunInBackground { get; set; }
     /// <summary>编辑器 Interaction Mode（见 Unity 端 PingResult 同名字段；Runtime Player 连接为 null）。
-    /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢</summary>
+    /// no_throttling 只取消前台 update 空闲等待；失焦 EditMode 在所有模式下仍会降频</summary>
     public string? EditorInteractionMode { get; set; }
     /// <summary>UnityUse 包是否以 Junction/符号链接形式导入(仅 Editor)。见 Unity 端 PingResult 同名字段。</summary>
     public bool? PackageIsLink { get; set; }
@@ -146,10 +146,10 @@ public class PingResult
     public string? RenderPipeline { get; set; }
     public string? CurrentScene { get; set; }
     public bool IsPlaying { get; set; }
-    /// <summary>Application.runInBackground——false 时失焦即暂停播放循环（见 Unity 端 PingResult 同名字段）</summary>
+    /// <summary>Application.runInBackground——Play Mode 下 false 时失焦会暂停播放循环（见 Unity 端 PingResult 同名字段）</summary>
     public bool RunInBackground { get; set; }
     /// <summary>编辑器 Interaction Mode（见 Unity 端 PingResult 同名字段；Runtime Player 连接为 null）。
-    /// 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢</summary>
+    /// no_throttling 只取消前台 update 空闲等待；失焦 EditMode 在所有模式下仍会降频</summary>
     public string? EditorInteractionMode { get; set; }
     /// <summary>UnityUse 包是否以 Junction/符号链接形式导入(仅 Editor)。见 Unity 端 PingResult 同名字段。</summary>
     public bool? PackageIsLink { get; set; }

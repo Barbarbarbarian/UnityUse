@@ -14,9 +14,9 @@ namespace UnityUse.Editor
     /// 前一个域泄漏的实例占住、监听任务意外死亡后 IsRunning 卡在 true、服务构造抛
     /// 异常）都会导致"停了且永不重启"。看门狗把所有这类死亡模式变成 ≤5 秒的自愈。
     ///
-    /// 局限（诚实声明）：编辑器失焦且 Interaction Mode 为 Focused/Minimized Only 时
-    /// 主循环暂停，update 不再 tick，看门狗与 [InitializeOnLoad] 一样冻结——这种情况
-    /// 只能等用户聚焦编辑器（Unity 自身行为，包内无法绕过）。
+    /// 局限（诚实声明）：普通失焦 EditMode 只是降频，看门狗仍会 tick；但模态窗口、
+    /// 同步长任务或进程挂起会阻断主循环，使看门狗与 [InitializeOnLoad] 一样冻结。
+    /// 这种情况需要先解除实际的 UI/主线程阻塞或恢复进程，不能靠包内 update 续办绕过。
     /// </summary>
     [InitializeOnLoad]
     internal static class UnityUseServiceWatchdog
@@ -25,7 +25,7 @@ namespace UnityUse.Editor
         private const double CheckIntervalSeconds = 5.0;
 
         /// <summary>主循环阻塞审计阈值：update 间隔超过它就在恢复时补一条日志，
-        /// 事后解释"编辑器那段时间为什么不应答"（模态弹窗/重度导入/失焦节流）。</summary>
+        /// 事后解释"编辑器那段时间为什么不应答"（模态弹窗/同步主线程工作/进程挂起）。</summary>
         private const double BlockedGapWarnSeconds = 10.0;
 
         private static double _nextCheck;
@@ -50,7 +50,7 @@ namespace UnityUse.Editor
             {
                 Debug.LogWarning(
                     $"{LogPrefix} watchdog: editor main loop was blocked for {now - _lastTickTime:F1}s " +
-                    "(modal dialog / heavy import / unfocused?) — commands sent during that window timed out");
+                    "(modal dialog / synchronous main-thread work / process suspended?) — commands sent during that window timed out");
             }
             _lastTickTime = now;
 

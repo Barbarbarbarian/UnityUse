@@ -36,11 +36,11 @@ namespace UnityUse.Runtime.Communication.Protocol
         public string current_scene { get; set; }
         public bool is_playing { get; set; }
         public bool is_editor { get; set; }
-        /// <summary>Application.runInBackground——false 时编辑器/播放器失焦即暂停播放循环（后台采样/自动化必须知道）</summary>
+        /// <summary>Application.runInBackground——Play Mode 下 false 时失焦会暂停播放循环（后台采样/自动化必须知道）</summary>
         public bool run_in_background { get; set; }
         /// <summary>编辑器 Interaction Mode（仅 Editor 填充，Runtime Player 为 null）。
-        /// default/monitor_refresh_rate/custom 时编辑器失焦会被节流，后台命令显著变慢；
-        /// no_throttling 为不节流。控制面板"允许后台运行"开关即切换此项 + run_in_background。</summary>
+        /// 此偏好控制前台 update 的外层空闲等待；no_throttling 只取消前台等待，
+        /// 失焦 EditMode 在所有模式下仍会降频。控制面板开关同时设置此项与 run_in_background。</summary>
         public string editor_interaction_mode { get; set; }
         /// <summary>UnityUse 包是否以 Junction/符号链接形式导入(仅 Editor;开发配置是
         /// Packages/&lt;junction 名&gt; 指向源码仓库)。true = 实时联动源码仓库:源码改动会被

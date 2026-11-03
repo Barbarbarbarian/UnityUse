@@ -110,19 +110,19 @@ Examples:
             Console.WriteLine($"Current scene: {result.CurrentScene}");
         if (result.IsPlaying)
             Console.WriteLine("Play mode: Playing");
-        // runInBackground=false 时编辑器失焦即暂停播放循环——后台采样/自动化前必须知道。
-        // 开启走 BackgroundRunManager（D3，2026-10-29 评测）：Interaction Mode 切 No Throttling +
-        // runInBackground 双管齐下，EditorPrefs 持久、域重载/进 Play 不丢——裸设
-        // Application.runInBackground 进 Play 时会被 PlayerSettings 重置且不解决失焦节流
+        // runInBackground=false 时 Play Mode 失焦会暂停播放循环——后台采样/自动化前必须知道。
+        // BackgroundRunManager 同时设置前台 Interaction Mode 与 Play 的 runInBackground；
+        // 前者只取消前台空闲等待，不能解除失焦 EditMode 的降频。裸设 runInBackground
+        // 进 Play 时会被 PlayerSettings 重置。
         if (!result.RunInBackground)
             Console.WriteLine("Run in background: DISABLED - play mode pauses when the editor window loses focus " +
                 "(enable durably: execute_code \"UnityUse.Editor.BackgroundRunManager.SetEnabled(true);\")");
-        // Interaction Mode 非 no_throttling 时编辑器失焦被节流，后台命令显著变慢
-        // （人工路径：Tools/NovaUnityUse/Control Panel 的"允许后台运行"开关一并解决两项）
+        // No Throttling 只影响前台 Editor/USL tick；失焦 EditMode 在所有模式下都会降频。
         if (result.IsEditor && !string.IsNullOrEmpty(result.EditorInteractionMode) &&
             result.EditorInteractionMode != "no_throttling")
-            Console.WriteLine($"Editor interaction mode: {result.EditorInteractionMode} (background-throttled) - " +
-                              "unfocused editor processes commands slowly; enable 'Allow background run' in Tools/NovaUnityUse/Control Panel");
+            Console.WriteLine($"Editor interaction mode: {result.EditorInteractionMode} (foreground-throttled) - " +
+                              "No Throttling only removes foreground idle waits; unfocused EditMode remains throttled in every mode " +
+                              "(Control Panel: 'Allow background run')");
         // 包导入形态:junction/符号链接 = 实时联动源码仓库(变更扫描偶发漏文件,源码改动需强制重导入验证)
         if (result.IsEditor && result.PackageIsLink == true)
             Console.WriteLine($"Package import: {result.PackagePath} (junction/symlink - live-linked to the source repo; " +

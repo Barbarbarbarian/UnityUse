@@ -7,7 +7,7 @@ namespace UnityUse.Test
 {
     /// <summary>
     /// refresh_assets 编译裁决组装的单测（2026-10-31 误判事故）：状态优先级（failed &gt; stale &gt;
-    /// never &gt; up_to_date）、四变体的 note 内容、未聚焦后缀只挂"编译尚未发生"的两态（stale/never，
+    /// never &gt; up_to_date）、四变体的 note 内容、后台诊断只挂"编译尚未发生"的两态（stale/never，
     /// 失败态编译已跑过与焦点无关）、mtime 局限披露句、长错误截断与单行化。事实采集
     /// （FindStaleAssemblies / 台账 / dll 存在性扫描）由活编辑器验收覆盖——这里只锁纯函数。
     /// </summary>
@@ -63,21 +63,23 @@ namespace UnityUse.Test
             StringAssert.Contains("compile requested", v.note);
             StringAssert.Contains("content-identical edit", v.note,
                 "mtime caveat must be disclosed — it defuses the 'stale but refresh does nothing' loop");
-            StringAssert.DoesNotContain("unfocused", v.note, "focused editor must not carry the deferral suffix");
+            StringAssert.DoesNotContain("unfocused", v.note, "focused editor must not carry the background diagnostics");
         }
 
         [Test]
-        public void Stale_Unfocused_AppendsFocusSuffix()
+        public void Stale_Unfocused_AppendsDiagnosticsWithoutFocusGateClaim()
         {
             var v = RefreshCompileNote.Compose(
                 new List<string> { "A.Runtime" }, null, null,
                 editorFocused: false, newestDllMtime: null);
             StringAssert.Contains("unfocused", v.note);
-            StringAssert.Contains("deferred", v.note);
+            StringAssert.Contains("do not assume compilation is waiting for focus", v.note);
+            StringAssert.Contains("assembly-reload locks", v.note);
+            StringAssert.DoesNotContain("deferred until", v.note);
         }
 
         [Test]
-        public void Never_ListsAssemblies_AndCarriesFocusSuffixWhenUnfocused()
+        public void Never_ListsAssemblies_AndCarriesBackgroundDiagnosticsWhenUnfocused()
         {
             var v = RefreshCompileNote.Compose(
                 null, new List<string> { "NewAsm" }, null,
@@ -85,7 +87,8 @@ namespace UnityUse.Test
             Assert.AreEqual(RefreshCompileNote.StateNever, v.state);
             StringAssert.Contains("NewAsm", v.note);
             StringAssert.Contains("first compile pending", v.note);
-            StringAssert.Contains("unfocused", v.note, "never = compile pending — deferral suffix applies");
+            StringAssert.Contains("unfocused", v.note, "never = compile pending — background diagnostics apply");
+            StringAssert.Contains("do not assume compilation is waiting for focus", v.note);
 
             var focusedNote = RefreshCompileNote.Compose(
                 null, new List<string> { "NewAsm" }, null,
@@ -134,7 +137,7 @@ namespace UnityUse.Test
         }
 
         [Test]
-        public void Failed_HeadlineDoesNotCarryFocusSuffix()
+        public void Failed_HeadlineDoesNotCarryBackgroundDiagnostics()
         {
             var v = RefreshCompileNote.Compose(
                 null, null,

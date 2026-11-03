@@ -105,12 +105,15 @@ cd UnityUseCli && dotnet run -- scan
 #   3. Only then trust get_logs --level=error — checked twice, a few seconds apart.
 #   4. Entering play mode forces a compile that blocks on errors — check errors after play_mode
 #      timeouts instead of retrying blindly.
-#   5. BACKGROUND EDITORS DEFER COMPILATION AND DOMAIN RELOAD (2026-10-22, verified live): an
-#      unfocused/minimized editor queues RequestScriptCompilation and only reloads assemblies
-#      when it regains focus — the user saw the reload prompt on foregrounding. After step 2,
-#      count "Begin MonoManager ReloadAssembly" occurrences in ~/Library/Logs/Unity/Editor.log
-#      (macOS) before and after; if the count did not rise within ~30s, ASK THE USER to bring
-#      Unity to the foreground, and only continue verification after the count increases.
+#   5. BACKGROUND IS NOT A UNIVERSAL COMPILE/RELOAD GATE (Windows/macOS 2022.3.62f3c1):
+#      unfocused EditMode keeps the update-driven command pump alive at a reduced rate;
+#      No Throttling does not remove that background limit. Explicit refresh/compilation can
+#      complete without foregrounding, but automatic file discovery may pause while backgrounded.
+#      After step 2, count "Begin MonoManager ReloadAssembly" occurrences in the Editor.log
+#      (~/Library/Logs/Unity/Editor.log on macOS) before and after. If it does not rise, inspect
+#      modal dialogs/synchronous main-thread work, the compile request and Bee/errors, Play state,
+#      and assembly-reload locks; on macOS also check menu/native-panel tracking and App Nap.
+#      Foregrounding is for dismissing an actual UI blockage, not a universal compilation fix.
 #      Testing against a not-yet-reloaded assembly silently verifies stale code.
 
 # Run package tests HEADLESS (no GUI, no connected editor; run before pushing executor/grammar changes):
