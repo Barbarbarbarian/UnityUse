@@ -1334,6 +1334,11 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Game screenshot overlays now clean up through Editor update** — grid/crosshair teardown waits
+  for its capture Task to reach a terminal state and then two actual `EditorApplication.update` ticks,
+  instead of nested `delayCall`, which is skipped in unfocused EditMode and could leave the annotation
+  alive until focus returned. The terminal gate also prevents teardown before the capture/fallback
+  frame; cleanup unsubscribes on completion and keeps independent lifetimes for concurrent captures.
 - **refresh no-op pointer now works through ILPP-style empty reloads** — streak counts require
   both pre- and post-refresh verdicts to be up_to_date, rather than reason=no_compile. Projects
   that reload on every refresh now get the #2/#3 guidance as intended, while a real compile

@@ -238,6 +238,7 @@ namespace UnityUse.Editor.Commands
                 EndCapturePath(filePath);
                 TaskRegistry.Complete(taskId, TaskRegistry.StatusFailed,
                     new { file_path = filePath }, "capture_failed", ex.Message);
+                if (overlay != null) ScheduleOverlayCleanup(overlay, gameView, taskId);
                 result.success = false;
                 result.task_id = taskId;
                 result.error = ex.Message;
@@ -247,15 +248,7 @@ namespace UnityUse.Editor.Commands
             if (overlay != null)
             {
                 // 拆除：等两轮 editor update（确保截图帧已渲染），不污染后续截图
-                var toDestroy = overlay;
-                EditorApplication.delayCall += () =>
-                {
-                    EditorApplication.delayCall += () =>
-                    {
-                        UnityEngine.Object.DestroyImmediate(toDestroy);
-                        gameView.Repaint();
-                    };
-                };
+                ScheduleOverlayCleanup(overlay, gameView, taskId);
                 result.message = "Screenshot with grid/crosshair overlay (labels + origin marker, bottom-left origin).";
             }
             else
@@ -274,6 +267,40 @@ namespace UnityUse.Editor.Commands
             result.paused = payload.paused_at_request;
             return result;
         }
+
+        /// <summary>
+        /// 截图标注清理先等捕获 Task 进入终态，再由 Editor update 驱动两拍。
+        /// 失焦 EditMode 不执行 delayCall，不能把一次性续办挂在它上面；等待终态则保证
+        /// 普通帧或离屏兜底完成前不会提前拆除。完成后先退订再销毁，避免静态订阅泄漏。
+        /// 返回回调供同步测试直接驱动（真实运行由 EditorApplication.update 调用）。
+        /// </summary>
+        internal static EditorApplication.CallbackFunction ScheduleOverlayCleanup(
+            GameObject overlay, EditorWindow? gameView, string taskId)
+        {
+            var remainingUpdates = 2;
+            var finished = false;
+            EditorApplication.CallbackFunction? cleanup = null;
+            cleanup = () =>
+            {
+                if (finished) return;
+                var task = TaskRegistry.Get(taskId);
+                if (task != null && task.status == TaskRegistry.StatusWorking) return;
+
+                remainingUpdates--;
+                if (remainingUpdates > 0) return;
+
+                finished = true;
+                EditorApplication.update -= cleanup!;
+                _overlayCleanupWatches.Remove(cleanup!);
+                if (overlay != null) UnityEngine.Object.DestroyImmediate(overlay);
+                if (gameView != null) gameView.Repaint();
+            };
+            _overlayCleanupWatches.Add(cleanup);
+            EditorApplication.update += cleanup;
+            return cleanup;
+        }
+
+        internal static int PendingOverlayCleanupCount => _overlayCleanupWatches.Count;
 
         [Serializable]
         internal class GameViewCapturePayload
@@ -325,7 +352,7 @@ namespace UnityUse.Editor.Commands
             return true; // started 保持挂起，看护循环自驱，终态时自行 Complete
         }
 
-        /// <summary>测试清理：拆除全部 game 视图看护订阅（同步测试不泵 update，挂着的看护会在交互 runner 泵动后误报超时）。</summary>
+        /// <summary>测试清理：拆除全部 game 视图看护与 overlay 清理订阅（同步测试不泵 update）。</summary>
         internal static void ClearGameViewWatchesForTest()
         {
             foreach (var watch in _gameViewWatches.Values)
@@ -333,9 +360,15 @@ namespace UnityUse.Editor.Commands
                 EditorApplication.update -= watch;
             }
             _gameViewWatches.Clear();
+            foreach (var cleanup in _overlayCleanupWatches)
+            {
+                EditorApplication.update -= cleanup;
+            }
+            _overlayCleanupWatches.Clear();
         }
 
         private static readonly Dictionary<string, EditorApplication.CallbackFunction> _gameViewWatches = new();
+        private static readonly List<EditorApplication.CallbackFunction> _overlayCleanupWatches = new();
 
         /// <summary>Task 终态唯一仲裁；旧 marker 仅首次终态补发，兼容未登记的旧 GUID 意图。</summary>
         private static void CompleteGameView(

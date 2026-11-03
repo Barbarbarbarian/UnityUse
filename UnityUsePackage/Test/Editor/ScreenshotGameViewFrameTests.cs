@@ -31,6 +31,7 @@ namespace UnityUse.Test.Editor
         {
             _logs.Clear();
             TaskRegistry.ClearForTest();
+            ScreenshotCommands.ClearGameViewWatchesForTest();
             Application.logMessageReceived += Capture;
         }
 
@@ -79,6 +80,83 @@ namespace UnityUse.Test.Editor
             var a = ScreenshotCommands.MonotonicFrameCount();
             var b = ScreenshotCommands.MonotonicFrameCount();
             Assert.GreaterOrEqual(b, a, "帧计数必须单调不回退");
+        }
+
+        [Test]
+        public void OverlayCleanup_WaitsForCaptureTerminalThenTwoUpdates()
+        {
+            var overlay = new GameObject("NovaUnityUse_OverlayCleanup_Test");
+            try
+            {
+                var taskId = TaskRegistry.Schedule("capture_screenshot");
+                TaskRegistry.Start(taskId);
+                var cleanup = ScreenshotCommands.ScheduleOverlayCleanup(overlay, null, taskId);
+                Assert.AreEqual(1, ScreenshotCommands.PendingOverlayCleanupCount);
+
+                cleanup();
+                Assert.IsTrue(overlay != null, "捕获仍进行中时必须保留 overlay，等待普通帧或离屏兜底");
+                Assert.AreEqual(1, ScreenshotCommands.PendingOverlayCleanupCount);
+
+                TaskRegistry.Complete(taskId, TaskRegistry.StatusCompleted);
+                cleanup();
+                Assert.IsTrue(overlay != null, "捕获终态后的第一轮 update 必须保留 overlay");
+                Assert.AreEqual(1, ScreenshotCommands.PendingOverlayCleanupCount);
+
+                cleanup();
+                Assert.IsTrue(overlay == null, "捕获终态后的第二轮 update 必须销毁 overlay");
+                Assert.AreEqual(0, ScreenshotCommands.PendingOverlayCleanupCount, "完成后必须移除静态记录并退订");
+
+                cleanup();
+                Assert.AreEqual(0, ScreenshotCommands.PendingOverlayCleanupCount, "重复进入已完成回调不得产生副作用");
+            }
+            finally
+            {
+                if (overlay != null) UnityEngine.Object.DestroyImmediate(overlay);
+            }
+        }
+
+        [Test]
+        public void OverlayCleanup_MultipleCapturesHaveIndependentLifetimes()
+        {
+            var first = new GameObject("NovaUnityUse_OverlayCleanup_First");
+            var second = new GameObject("NovaUnityUse_OverlayCleanup_Second");
+            try
+            {
+                var firstTask = TaskRegistry.Schedule("capture_screenshot");
+                var secondTask = TaskRegistry.Schedule("capture_screenshot");
+                TaskRegistry.Start(firstTask);
+                TaskRegistry.Start(secondTask);
+                var firstCleanup = ScreenshotCommands.ScheduleOverlayCleanup(first, null, firstTask);
+                var secondCleanup = ScreenshotCommands.ScheduleOverlayCleanup(second, null, secondTask);
+                Assert.AreEqual(2, ScreenshotCommands.PendingOverlayCleanupCount);
+
+                firstCleanup();
+                secondCleanup();
+                Assert.IsTrue(first != null && second != null);
+
+                TaskRegistry.Complete(firstTask, TaskRegistry.StatusCompleted);
+                firstCleanup();
+                secondCleanup();
+                Assert.IsTrue(first != null, "第一个 Task 终态后仍需等两个 update");
+                Assert.IsTrue(second != null, "第二个 Task 仍进行中，不得开始拆除倒计时");
+
+                firstCleanup();
+                Assert.IsTrue(first == null);
+                Assert.IsTrue(second != null);
+                Assert.AreEqual(1, ScreenshotCommands.PendingOverlayCleanupCount);
+
+                TaskRegistry.Complete(secondTask, TaskRegistry.StatusCompleted);
+                secondCleanup();
+                Assert.IsTrue(second != null);
+                secondCleanup();
+                Assert.IsTrue(second == null);
+                Assert.AreEqual(0, ScreenshotCommands.PendingOverlayCleanupCount);
+            }
+            finally
+            {
+                if (first != null) UnityEngine.Object.DestroyImmediate(first);
+                if (second != null) UnityEngine.Object.DestroyImmediate(second);
+            }
         }
 
         [Test]
