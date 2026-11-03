@@ -18,6 +18,13 @@ namespace UnityUse.Editor.Utils
     {
         private static readonly TimeSpan TimeoutAfter = TimeSpan.FromSeconds(120);
         private static readonly TimeSpan WrongStateQuietAfter = TimeSpan.FromSeconds(2);
+        private const string SourcePlayModeStateChanged = "play_mode_state_changed";
+        private const string SourceStableStatePoll = "stable_state_poll";
+        private const string SourceTimeout = "timeout";
+        private const string SourceStableWrongState = "stable_wrong_state";
+        internal static bool? PlayingOverrideForTest;
+        internal static bool? PlayingOrWillChangeOverrideForTest;
+        internal static Func<DateTime>? UtcNowOverrideForTest;
 
         [Serializable]
         private sealed class PlayModeState
@@ -35,7 +42,7 @@ namespace UnityUse.Editor.Utils
         internal static string CreatePayload(bool targetPlaying) => JsonConvert.SerializeObject(new PlayModeState
         {
             target_playing = targetPlaying,
-            requested_at_ticks = DateTime.UtcNow.Ticks,
+            requested_at_ticks = UtcNow().Ticks,
         });
 
         /// <summary>PAQ 恢复后、dispatch 前调用；处理 reload 后已稳定的目标状态。</summary>
@@ -53,10 +60,16 @@ namespace UnityUse.Editor.Utils
             foreach (var record in ActiveTasks())
             {
                 var intent = PendingActionQueue.GetIntent(record.task_id);
-                if (intent == null) continue;
+                if (intent == null)
+                {
+                    Debug.Log($"[UnityUse] play mode target event deferred: intent not recovered " +
+                              $"task_id={record.task_id} change={change}");
+                    continue;
+                }
                 var state = ReadState(intent);
-                if (EditorApplication.isPlaying == state.target_playing)
-                    Complete(record.task_id, state, TaskRegistry.StatusCompleted, "reached_target");
+                if (IsPlaying == state.target_playing)
+                    Complete(record.task_id, state, TaskRegistry.StatusCompleted,
+                        "reached_target", SourcePlayModeStateChanged);
             }
         }
 
@@ -64,23 +77,38 @@ namespace UnityUse.Editor.Utils
         {
             if (intent == null) return;
             var state = ReadState(intent);
-            var age = DateTime.UtcNow - new DateTime(state.requested_at_ticks, DateTimeKind.Utc);
+            var stable = IsPlayingOrWillChange == IsPlaying;
+
+            // Entered 事件可能早于 PAQ 恢复；后续 Tick 必须能独立补判稳定目标。
+            // 放在 timeout 前，避免到达目标后仍得到 is_playing=true 的 enter timeout。
+            if (stable && IsPlaying == state.target_playing)
+            {
+                Complete(record.task_id, state, TaskRegistry.StatusCompleted,
+                    "reached_target", SourceStableStatePoll);
+                return;
+            }
+
+            var age = UtcNow() - new DateTime(state.requested_at_ticks, DateTimeKind.Utc);
             if (age >= TimeoutAfter)
             {
-                Complete(record.task_id, state, TaskRegistry.StatusFailed, "timeout",
+                Complete(record.task_id, state, TaskRegistry.StatusFailed, "timeout", SourceTimeout,
                     $"Play mode did not reach {(state.target_playing ? "play" : "edit")} within 120s.");
                 return;
             }
 
             // 过渡中不判偏航；完全稳定后仍不是目标 = 编译拒绝/外部切换抢先。
-            if (EditorApplication.isPlayingOrWillChangePlaymode == EditorApplication.isPlaying &&
-                EditorApplication.isPlaying != state.target_playing &&
-                age >= WrongStateQuietAfter)
+            if (stable && IsPlaying != state.target_playing && age >= WrongStateQuietAfter)
             {
-                Complete(record.task_id, state, TaskRegistry.StatusFailed, "target_not_reached",
-                    $"Play mode stabilized in {(EditorApplication.isPlaying ? "play" : "edit")} mode instead of the requested target.");
+                Complete(record.task_id, state, TaskRegistry.StatusFailed,
+                    "target_not_reached", SourceStableWrongState,
+                    $"Play mode stabilized in {(IsPlaying ? "play" : "edit")} mode instead of the requested target.");
             }
         }
+
+        private static bool IsPlaying => PlayingOverrideForTest ?? EditorApplication.isPlaying;
+        private static bool IsPlayingOrWillChange =>
+            PlayingOrWillChangeOverrideForTest ?? EditorApplication.isPlayingOrWillChangePlaymode;
+        private static DateTime UtcNow() => UtcNowOverrideForTest?.Invoke() ?? DateTime.UtcNow;
 
         private static List<TaskRecord> ActiveTasks() =>
             TaskRegistry.ListActiveAndRecent()
@@ -94,15 +122,17 @@ namespace UnityUse.Editor.Utils
         }
 
         private static void Complete(
-            string taskId, PlayModeState state, string status, string reason, string? errorMessage = null)
+            string taskId, PlayModeState state, string status, string reason,
+            string completionSource, string? errorMessage = null)
         {
             var mode = state.target_playing ? "play" : "edit";
             var first = TaskRegistry.Complete(
                 taskId, status,
-                new { reason, mode, is_playing = EditorApplication.isPlaying },
+                new { reason, mode, is_playing = IsPlaying, completion_source = completionSource },
                 reason, errorMessage);
             if (!first) return;
-            Debug.Log($"[UnityUse] play mode changed mode={mode} task_id={taskId}");
+            Debug.Log($"[UnityUse] play mode changed mode={mode} task_id={taskId} " +
+                      $"completion_source={completionSource}");
         }
     }
 }

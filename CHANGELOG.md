@@ -1334,6 +1334,11 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **play_mode no longer times out after a missed target-state event** — if EnteredPlayMode/EnteredEditMode
+  arrives before the pending intent is restored, a later Editor update now recognizes the stable target
+  and completes `reached_target` before applying the 120s timeout. Terminal results disclose
+  `completion_source` (`play_mode_state_changed` vs `stable_state_poll`, or the failure path), and the
+  deferred-event race has a deterministic domain-reload regression test.
 - **CLI grid annotations accept every documented form** — `capture_screenshot --grid`,
   `--grid=100`, and `--grid 100` all select the 100px default/explicit spacing without swallowing
   positional targets or following flags. The shared parser now supports optional numeric values,
