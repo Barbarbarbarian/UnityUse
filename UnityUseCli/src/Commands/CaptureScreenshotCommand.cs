@@ -19,7 +19,7 @@ public class CaptureScreenshotCommand : UnityCommandBase
 
 Asynchronous paths (Game view, targeted Scene view, Runtime Player) return task_id +
 file_path. The authoritative terminal state is 'task completed id=<task_id>' / status
---task-id (fresh file landed, capture failure, or timeout); a locally visible file is a
+--task-id (a verified fresh frame or successful offscreen fallback, capture failure, or timeout); a locally visible file is a
 read convenience, not the verdict.
 
 Parameters:

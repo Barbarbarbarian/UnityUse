@@ -29,9 +29,11 @@ it became a derived field), not official release dates.
   (`<kind>_yyyyMMddTHHmmssfffZ`); scheduled/started/phase/completed logs share it and completion is
   idempotent. Command semantics: refresh completes with the post-import/post-compile verdict; test
   runner completion is `completed` even when NUnit cases fail (compile/stale/start failures are
-  `failed`); play_mode waits for the requested Entered state across its reload; screenshots finish
-  only on a fresh file or explicit capture/timeout failure; one accepted USL run (including repeat
-  and quick click) is exactly one Task, and domain reload terminates it as `cancelled/domain_reload`
+  `failed`); play_mode waits for the requested Entered state across its reload; Editor screenshots
+  finish only on a verified fresh frame (advanced frame counter or successful offscreen fallback)
+  or explicit capture/timeout failure, while Runtime Player screenshots retain fresh non-empty file
+  semantics; one accepted USL run (including repeat and quick click) is exactly one Task, and domain
+  reload terminates it as `cancelled/domain_reload`
   without claiming step resume.
 - **Task queries through `status` on both hosts** — `status --task-id <id>` retrieves one task and
   its terminal result; `status --tasks` lists active/recent tasks for recovery after a lost stub
@@ -1334,6 +1336,11 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Game screenshots no longer accept cached frames as fresh captures** — a new file alone is
+  insufficient: `screencapture` now requires an advanced frame counter, a previously rejected file
+  must be overwritten before the main path can recover, and `manual_rt` completes only when the
+  off-screen fallback actually succeeds. Cached files trigger the fallback immediately; fallback
+  failure or an unchanged stale file now reaches explicit timeout instead of reporting success.
 - **play_mode no longer times out after a missed target-state event** — if EnteredPlayMode/EnteredEditMode
   arrives before the pending intent is restored, a later Editor update now recognizes the stable target
   and completes `reached_target` before applying the 120s timeout. Terminal results disclose

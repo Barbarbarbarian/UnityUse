@@ -148,7 +148,7 @@ namespace UnityUse.Editor.Commands
         /// "新文件"，相机/Overlay UI 均不重渲；解除暂停是拿到真实新帧的唯一可靠路径，结果以
         /// unpaused=true 披露、落盘后恢复暂停）→ 请求捕获 → 立即强制泵动（Repaint +
         /// QueuePlayerLoopUpdate）→ 挂入 PendingActionQueue 跨帧看护：每 tick 继续泵动，
-        /// 文件落盘即完成并输出帧元数据；总超时 5s，超时报诊断（isPaused/isFocused/
+        /// 新鲜主帧或成功离屏兜底落盘才完成并输出帧元数据；总超时 5s，超时报诊断（isPaused/isFocused/
         /// runInBackground 等）而非静默返回陈旧帧。
         /// </para>
         /// </summary>
@@ -313,8 +313,14 @@ namespace UnityUse.Editor.Commands
             public bool paused_at_request;
             /// <summary>是否已应用"解除暂停"兜底（完成后需恢复暂停态并在结果披露）。</summary>
             public bool unpause_applied;
-            /// <summary>后台离屏兜底是否已触发（只触发一次；完成 marker 据此披露 backend）。</summary>
+            /// <summary>后台离屏兜底是否已触发（只触发一次；不代表成功）。</summary>
             public bool fallback_applied;
+            /// <summary>离屏兜底是否确实写出了新图；只有成功才能以 manual_rt 完成。</summary>
+            public bool fallback_succeeded;
+            /// <summary>是否已拒绝过帧号未前进的 screencapture 文件。</summary>
+            public bool stale_frame_rejected;
+            /// <summary>被拒绝文件的写入时间；主路径必须覆写后才能重新判为新鲜。</summary>
+            public long stale_file_write_ticks;
             /// <summary>离屏兜底的 UI 覆盖披露：composited / none / partial(原因)。随 marker 输出。</summary>
             public string ui_disclosure = "";
         }
@@ -322,8 +328,8 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// game 视图捕获看护执行器。注意 PendingActionQueue.Tick 只调度 queued 状态的意图，
         /// started 后由执行器自驱——这里挂自己的 EditorApplication.update 循环，
-        /// 每帧检查一次：文件落盘即完成（捕获前已删旧文件，出现即本次；暂停场景在请求时
-        /// 已前置解除暂停并恢复）；期间持续泵动；总超时 5s → 诊断报错。
+        /// 每帧检查一次：主路径要求帧号前进且旧文件已被替换，离屏路径要求确实成功；
+        /// 不满足则拒绝缓存帧并进入兜底或明确超时。暂停场景在请求时已前置解除暂停并在终态恢复。
         /// 域重载时按 abort-marker 恢复（跨重载的捕获帧已不可信，直接终态化）。
         /// </summary>
         internal static bool ExecuteGameViewScreenshot(PendingActionQueue.PendingIntent intent)
@@ -408,7 +414,7 @@ namespace UnityUse.Editor.Commands
             public bool unpaused;
         }
 
-        /// <summary>单次检查：文件落盘 → 完成终态；超时 → 诊断终态；否则泵动并返回 false（继续看护）。</summary>
+        /// <summary>单次检查：可信新帧 → 完成终态；超时 → 诊断终态；否则泵动并返回 false（继续看护）。</summary>
         private static bool CheckGameViewCaptureOnce(PendingActionQueue.PendingIntent intent)
         {
             GameViewCapturePayload? payload;
@@ -430,22 +436,26 @@ namespace UnityUse.Editor.Commands
             var requestedAt = new DateTime(payload.requested_at_ticks, DateTimeKind.Utc);
             var elapsedMs = (DateTime.UtcNow - requestedAt).TotalMilliseconds;
 
-            // 1. 完成：新文件已落盘（文件出现即本次捕获——请求前旧文件已删除；
-            //    暂停场景在请求时已前置解除暂停，落盘帧是真实渲染的新帧）
-            if (CaptureFileLanded(payload.file_path, requestedAt))
+            // 1. 完成：文件落盘只是候选条件。screencapture 必须证明帧号前进；
+            //    曾被拒绝的旧文件还必须被新写入替换。manual_rt 只在兜底确实成功后可信。
+            var fileLanded = CaptureFileLanded(payload.file_path, requestedAt);
+            var frameAfter = MonotonicFrameCount();
+            var frameAdvanced = frameAfter > payload.frame_before;
+            var mainFileRecovered = !payload.stale_frame_rejected ||
+                CaptureFileWriteTicks(payload.file_path) > payload.stale_file_write_ticks;
+            if (fileLanded && (payload.fallback_succeeded || (frameAdvanced && mainFileRecovered)))
             {
                 if (payload.unpause_applied && Application.isPlaying)
                 {
                     // 请求时曾解除暂停：恢复用户设定的暂停态（模拟前进量已在请求日志披露）
                     EditorApplication.isPaused = true;
                 }
-                var frameAfter = MonotonicFrameCount();
                 Debug.Log($"[UnityUse] capture frame={frameAfter} paused={Application.isPlaying && EditorApplication.isPaused} file={payload.file_path}");
                 CompleteGameView(intent, true, new GameViewCaptureResult
                 {
                     file_path = payload.file_path,
-                    backend = payload.fallback_applied ? "manual_rt" : "screencapture",
-                    ui = payload.fallback_applied ? (string.IsNullOrEmpty(payload.ui_disclosure) ? "na" : payload.ui_disclosure) : "na",
+                    backend = payload.fallback_succeeded ? "manual_rt" : "screencapture",
+                    ui = payload.fallback_succeeded ? (string.IsNullOrEmpty(payload.ui_disclosure) ? "na" : payload.ui_disclosure) : "na",
                     frame_before = payload.frame_before,
                     frame_after = frameAfter,
                     unpaused = payload.unpause_applied,
@@ -453,20 +463,21 @@ namespace UnityUse.Editor.Commands
                 return true;
             }
 
-            // 1.5. 后台离屏兜底（2026-10-22）：阈值前主路径优先，仍无文件即离屏合成落盘。
-            //      成功则下一 tick 走完成分支（backend=manual_rt）；失败原因进日志，
-            //      继续主路径等待/超时诊断。只触发一次
-            if (!payload.fallback_applied && elapsedMs > GameViewFallbackMs)
+            // 1.5. 帧号未前进的文件是缓存帧，不得成功。记录其写入时间，允许主路径以后
+            //      用真正的新帧覆写后恢复；只记录一次，避免后台等待期间逐 tick 刷屏。
+            if (fileLanded && !frameAdvanced && !payload.stale_frame_rejected)
             {
-                payload.fallback_applied = true;
+                payload.stale_frame_rejected = true;
+                payload.stale_file_write_ticks = CaptureFileWriteTicks(payload.file_path);
                 PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
-                var fallbackError = TryManualOffscreenCapture(payload.file_path, out var uiDisclosure);
-                payload.ui_disclosure = fallbackError == null ? uiDisclosure : "failed (" + uiDisclosure + ")";
-                PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
-                Debug.Log(fallbackError == null
-                    ? $"[UnityUse] capture: background fallback wrote {payload.file_path} (off-screen camera composite, ui={uiDisclosure})"
-                    : $"[UnityUse] capture: background fallback FAILED: {fallbackError} — continuing to wait for the main path / timeout diagnostics");
+                Debug.LogWarning($"[UnityUse] capture: rejected cached screen file without frame advance " +
+                                 $"(frame_before={payload.frame_before} frame_now={frameAfter}); " +
+                                 "waiting for a new frame or off-screen fallback");
             }
+
+            // 1.6. 无文件超时前先走离屏兜底；发现缓存帧则立即触发，避免多等 2.5s。
+            if (!payload.fallback_applied && (elapsedMs > GameViewFallbackMs || (fileLanded && !frameAdvanced)))
+                AttemptGameViewFallback(intent, payload);
 
             // 2. 总超时：报诊断（含暂停/焦点/后台运行状态），不静默返回陈旧帧也不无限挂起
             if (elapsedMs > GameViewCaptureTimeoutMs)
@@ -477,7 +488,7 @@ namespace UnityUse.Editor.Commands
                 }
                 Debug.LogError(BuildGameViewCaptureTimeoutDiagnostics(payload, elapsedMs));
                 CompleteGameView(intent, false, new GameViewCaptureResult { file_path = payload.file_path },
-                    "timeout", "Game view capture did not produce a fresh file within 5s.");
+                    "timeout", "Game view capture did not produce a fresh rendered frame within 5s.");
                 return true;
             }
 
@@ -494,6 +505,27 @@ namespace UnityUse.Editor.Commands
             }
             EditorApplication.QueuePlayerLoopUpdate();
             return false; // 未终态，看护循环继续
+        }
+
+        /// <summary>只尝试一次离屏兜底；applied 是尝试标记，succeeded 才能作为完成依据。</summary>
+        private static void AttemptGameViewFallback(
+            PendingActionQueue.PendingIntent intent, GameViewCapturePayload payload)
+        {
+            payload.fallback_applied = true;
+            PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
+            var fallbackError = TryManualOffscreenCapture(payload.file_path, out var uiDisclosure);
+            payload.fallback_succeeded = fallbackError == null;
+            payload.ui_disclosure = fallbackError == null ? uiDisclosure : "failed (" + uiDisclosure + ")";
+            PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
+            Debug.Log(fallbackError == null
+                ? $"[UnityUse] capture: background fallback wrote {payload.file_path} (off-screen camera composite, ui={uiDisclosure})"
+                : $"[UnityUse] capture: background fallback FAILED: {fallbackError} — continuing to wait for a fresh main frame / timeout diagnostics");
+        }
+
+        private static long CaptureFileWriteTicks(string filePath)
+        {
+            try { return File.Exists(filePath) ? File.GetLastWriteTimeUtc(filePath).Ticks : 0; }
+            catch { return 0; }
         }
 
         /// <summary>捕获文件是否已落盘（出现即本次捕获；时间戳兜底应对删除失败的旧文件）。</summary>
@@ -529,6 +561,9 @@ namespace UnityUse.Editor.Commands
         /// </summary>
         internal static string? TryManualOffscreenCapture(string filePath, out string uiDisclosure)
         {
+            if (OffscreenCaptureOverrideForTest != null)
+                return OffscreenCaptureOverrideForTest(filePath, out uiDisclosure);
+
             var width = Mathf.Max(Screen.width, 1);
             var height = Mathf.Max(Screen.height, 1);
             uiDisclosure = "none";
@@ -669,7 +704,10 @@ namespace UnityUse.Editor.Commands
         /// 两种模式都单调的帧计数：Time.renderedFrameCount 统计渲染帧（编辑器 repaint 也推进），
         /// 而 Time.frameCount 在编辑模式不推进（玩家循环不走）——staleness 元数据用它。
         /// </summary>
-        internal static long MonotonicFrameCount() => Time.renderedFrameCount;
+        internal static Func<long>? FrameCountOverrideForTest;
+        internal delegate string? OffscreenCaptureHandler(string filePath, out string uiDisclosure);
+        internal static OffscreenCaptureHandler? OffscreenCaptureOverrideForTest;
+        internal static long MonotonicFrameCount() => FrameCountOverrideForTest?.Invoke() ?? Time.renderedFrameCount;
 
         /// <summary>game 视图捕获超时诊断：状态快照 + 可能原因 + 后续动作（现象 → 原因 → 修复步骤）。</summary>
         internal static string BuildGameViewCaptureTimeoutDiagnostics(GameViewCapturePayload payload, double elapsedMs)
@@ -679,6 +717,7 @@ namespace UnityUse.Editor.Commands
                 $"State: isPlaying={Application.isPlaying} isPaused={Application.isPlaying && EditorApplication.isPaused} " +
                 $"editorFocused={EditorApplication.isFocused} runInBackground={Application.runInBackground} " +
                 $"gameViewOpen={HasGameViewWindow()} fallbackApplied={payload.fallback_applied} " +
+                $"fallbackSucceeded={payload.fallback_succeeded} staleFrameRejected={payload.stale_frame_rejected} " +
                 $"frame_before={payload.frame_before} frame_now={MonotonicFrameCount()}. " +
                 "Likely causes: Game view closed/hidden, editor minimized while runInBackground=off stops the frame pump, " +
                 "or repaint requests not being processed. If fallbackApplied=true, the off-screen fallback was attempted " +

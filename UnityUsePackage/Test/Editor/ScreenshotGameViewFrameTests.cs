@@ -25,6 +25,7 @@ namespace UnityUse.Test.Editor
     public class ScreenshotGameViewFrameTests
     {
         private readonly List<(string condition, LogType type)> _logs = new();
+        private long _frame;
 
         [SetUp]
         public void SetUp()
@@ -32,6 +33,9 @@ namespace UnityUse.Test.Editor
             _logs.Clear();
             TaskRegistry.ClearForTest();
             ScreenshotCommands.ClearGameViewWatchesForTest();
+            _frame = 1_000_000;
+            ScreenshotCommands.FrameCountOverrideForTest = () => _frame;
+            ScreenshotCommands.OffscreenCaptureOverrideForTest = null;
             Application.logMessageReceived += Capture;
         }
 
@@ -41,6 +45,8 @@ namespace UnityUse.Test.Editor
             Application.logMessageReceived -= Capture;
             // 同步测试不泵 update——挂着的看护会在交互 runner 泵动后误报超时，必须拆除
             ScreenshotCommands.ClearGameViewWatchesForTest();
+            ScreenshotCommands.FrameCountOverrideForTest = null;
+            ScreenshotCommands.OffscreenCaptureOverrideForTest = null;
             TaskRegistry.ClearForTest();
         }
 
@@ -60,6 +66,17 @@ namespace UnityUse.Test.Editor
                 payloadJson = SerializePayload(payload),
             };
 
+        private static PendingActionQueue.PendingIntent MakeRegisteredIntent(
+            string taskId, ScreenshotCommands.GameViewCapturePayload payload)
+        {
+            PendingActionQueue.Enqueue(taskId, "screenshot_gameview", SerializePayload(payload),
+                PendingActionQueue.PolicyAbortMarker, "screenshot_gameview finished");
+            var intent = PendingActionQueue.GetIntent(taskId)!;
+            intent.status = PendingActionQueue.StatusStarted;
+            PendingActionQueue.UpdatePayload(taskId, intent.payloadJson);
+            return intent;
+        }
+
         /// <summary>LogAssert.Expect 消化故意触发的 LogError；反射直跑 runner 无日志作用域时跳过注册。</summary>
         private static void ExpectErrorLog()
         {
@@ -72,11 +89,18 @@ namespace UnityUse.Test.Editor
             }
         }
 
+        private static void DriveOnce(PendingActionQueue.PendingIntent intent)
+        {
+            ScreenshotCommands.ExecuteGameViewScreenshot(intent);
+            ScreenshotCommands.ClearGameViewWatchesForTest();
+        }
+
         [Test]
         public void FrameCounter_NonDecreasing_EditMode()
         {
             // Time.frameCount 在编辑模式不推进；staleness 元数据用 renderedFrameCount，
             // 至少必须单调不回退（编辑模式两次调用间无渲染也允许相等）
+            ScreenshotCommands.FrameCountOverrideForTest = null;
             var a = ScreenshotCommands.MonotonicFrameCount();
             var b = ScreenshotCommands.MonotonicFrameCount();
             Assert.GreaterOrEqual(b, a, "帧计数必须单调不回退");
@@ -170,6 +194,9 @@ namespace UnityUse.Test.Editor
                 paused_at_request = true,
                 unpause_applied = true,
                 fallback_applied = true,
+                fallback_succeeded = true,
+                stale_frame_rejected = true,
+                stale_file_write_ticks = 456,
             };
             var intent = MakeIntent(payload);
             var back = JsonUtility.FromJson<ScreenshotCommands.GameViewCapturePayload>(intent.payloadJson!);
@@ -181,6 +208,9 @@ namespace UnityUse.Test.Editor
             Assert.IsTrue(back.paused_at_request);
             Assert.IsTrue(back.unpause_applied);
             Assert.IsTrue(back.fallback_applied);
+            Assert.IsTrue(back.fallback_succeeded);
+            Assert.IsTrue(back.stale_frame_rejected);
+            Assert.AreEqual(456, back.stale_file_write_ticks);
         }
 
         [Test]
@@ -268,6 +298,136 @@ namespace UnityUse.Test.Editor
                 Assert.AreEqual(path, task.result!["file_path"]!.Value<string>());
                 StringAssert.Contains($"task_id={taskId}",
                     string.Join("\n", _logs.Select(l => l.condition)));
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void Executor_CachedFrame_UsesSuccessfulOffscreenFallback()
+        {
+            var path = TempCapturePath("unityuse_capture_cached_fallback_test.png");
+            try
+            {
+                _frame = 7;
+                File.WriteAllText(path, "cached");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+                var taskId = TaskRegistry.Schedule("capture_screenshot");
+                var intent = MakeRegisteredIntent(taskId, new ScreenshotCommands.GameViewCapturePayload
+                {
+                    file_path = path,
+                    requested_at_ticks = DateTime.UtcNow.AddMilliseconds(-100).Ticks,
+                    frame_before = _frame,
+                });
+                var fallbackCalls = 0;
+                ScreenshotCommands.OffscreenCaptureOverrideForTest = (string p, out string ui) =>
+                {
+                    fallbackCalls++;
+                    File.WriteAllText(p, "fresh-offscreen");
+                    ui = "composited";
+                    return null;
+                };
+
+                DriveOnce(intent);
+                Assert.AreEqual(TaskRegistry.StatusWorking, TaskRegistry.Get(taskId)!.status,
+                    "兜底成功后的下一 tick 才完成");
+                Assert.AreEqual(1, fallbackCalls, "发现缓存帧应立即触发一次离屏兜底");
+
+                DriveOnce(intent);
+                var task = TaskRegistry.Get(taskId)!;
+                Assert.AreEqual(TaskRegistry.StatusCompleted, task.status);
+                Assert.AreEqual("manual_rt", task.result!["backend"]!.Value<string>());
+                Assert.AreEqual("composited", task.result["ui"]!.Value<string>());
+                Assert.AreEqual(1, fallbackCalls);
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void Executor_CachedFrameAndFallbackFailure_FailsInsteadOfSucceedingWithOldFile()
+        {
+            var path = TempCapturePath("unityuse_capture_cached_failure_test.png");
+            try
+            {
+                _frame = 42;
+                File.WriteAllText(path, "cached");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+                var taskId = TaskRegistry.Schedule("capture_screenshot");
+                var intent = MakeRegisteredIntent(taskId, new ScreenshotCommands.GameViewCapturePayload
+                {
+                    file_path = path,
+                    requested_at_ticks = DateTime.UtcNow.AddSeconds(-6).Ticks,
+                    frame_before = _frame,
+                });
+                var fallbackCalls = 0;
+                ScreenshotCommands.OffscreenCaptureOverrideForTest = (string p, out string ui) =>
+                {
+                    fallbackCalls++;
+                    ui = "none";
+                    return "forced fallback failure";
+                };
+
+                ExpectErrorLog();
+                DriveOnce(intent);
+
+                var task = TaskRegistry.Get(taskId)!;
+                Assert.AreEqual(TaskRegistry.StatusFailed, task.status);
+                Assert.AreEqual("timeout", task.error!["type"]!.Value<string>());
+                Assert.AreEqual(1, fallbackCalls);
+                StringAssert.DoesNotContain("screenshot_gameview finished: success=true",
+                    string.Join("\n", _logs.Select(l => l.condition)), "旧文件不得换成 manual_rt 标签后报成功");
+            }
+            finally
+            {
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void Executor_MainFrameRecoveryAfterStaleRejection_RequiresFileOverwrite()
+        {
+            var path = TempCapturePath("unityuse_capture_main_recovery_test.png");
+            try
+            {
+                _frame = 7;
+                File.WriteAllText(path, "cached");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
+                var taskId = TaskRegistry.Schedule("capture_screenshot");
+                var intent = MakeRegisteredIntent(taskId, new ScreenshotCommands.GameViewCapturePayload
+                {
+                    file_path = path,
+                    requested_at_ticks = DateTime.UtcNow.AddMilliseconds(-100).Ticks,
+                    frame_before = _frame,
+                });
+                var fallbackCalls = 0;
+                ScreenshotCommands.OffscreenCaptureOverrideForTest = (string p, out string ui) =>
+                {
+                    fallbackCalls++;
+                    ui = "none";
+                    return "forced fallback failure";
+                };
+
+                DriveOnce(intent);
+                Assert.AreEqual(TaskRegistry.StatusWorking, TaskRegistry.Get(taskId)!.status);
+
+                _frame++;
+                DriveOnce(intent);
+                Assert.AreEqual(TaskRegistry.StatusWorking, TaskRegistry.Get(taskId)!.status,
+                    "帧号前进但旧文件未覆写，仍不得把缓存帧当成新帧");
+
+                File.WriteAllText(path, "fresh-main-frame");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddSeconds(2));
+                DriveOnce(intent);
+
+                var task = TaskRegistry.Get(taskId)!;
+                Assert.AreEqual(TaskRegistry.StatusCompleted, task.status);
+                Assert.AreEqual("screencapture", task.result!["backend"]!.Value<string>());
+                Assert.AreEqual(1, fallbackCalls, "主路径恢复后不得重复调用兜底");
             }
             finally
             {
