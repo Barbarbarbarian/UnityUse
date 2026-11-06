@@ -63,7 +63,7 @@ execute_code(code: 'log(GameObject.Find("Main Camera").name);')
 | What to verify | How to verify |
 |---|---|
 | General results | `get_logs()` / `get_logs(level: "error")` |
-| Compilation after editing .cs | `refresh_assets` returns `task_id` + PRE-REFRESH `script_compile` (unimported additions/deletions are invisible); the Task completion carries the final post-state verdict |
+| Compilation after editing .cs | `refresh_assets` returns `task_id` + PRE-REFRESH `script_compile` (unimported additions/deletions are invisible); the Task completion carries the final post-state verdict. `raced_assemblies` = an edit saved mid-compile is missing from the dll → refresh again; an unchanged dll mtime after a content-identical edit is normal |
 | Async command results (refresh/tests/USL/screenshots) | wait for `task completed id=<task_id>` / query `status(task_id)`; legacy markers carry full details |
 | Visual state | `capture_screenshot(view: "game")` — but for factual checks prefer reading back with `get_object`; screenshots are for visual confirmation |
 | Scene side effects | `list_hierarchy` / `get_object` against expectations — **changes made before a failure are not rolled back**; `unity_console_errors` in the error response is a clue that Unity silently rejected something |

@@ -12,6 +12,10 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`script_compile.raced_assemblies` / `raced_files`** — assemblies (and up to 20 project-relative
+  source paths) whose source was saved while the compile that produced the current dll was running:
+  the dll is newer than the file but lacks the edit. Always a subset of `stale_assemblies`; the note
+  names them and says to refresh again. Present on refresh stubs, task completions and `status`.
 - **Play-aware refresh lifecycle** — calling refresh_assets in Play now persists an explicit
   `waiting_for_edit` stage before import/compile: exit is requested only after the intent is saved,
   refresh proceeds after EnteredEditMode plus a stable Edit check, and an exit-triggered reload
@@ -1336,6 +1340,27 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Content-identical edits no longer leave scripts permanently "stale"** — after `touch`,
+  `git checkout`, or reverting a file to its last-compiled text, Bee recompiles to byte-identical
+  output and skips copying the dll, so its mtime never moves. The freshness verdict compared sources
+  against that dll mtime: every `refresh_assets` then ended `failed: post_reload_stale` and
+  `run_tests` refused with `stale_dll` — an agent touching files to "force a compile" looped forever.
+  The cutoff is now the start of the compile that produced or confirmed each dll (recorded per
+  assembly in `Library/UnityUse.compile-windows.json`); one compile confirms the content and the
+  verdict clears although the dll is unchanged. Applies to `refresh_assets`, `status` and the
+  `run_tests` stale-dll guard.
+- **Edits saved while a compile is running are no longer reported up_to_date** — Csc has already
+  read the old file and the dll lands after the edit, so the dll-mtime relation called it fresh while
+  the dll lacked the edit (tests then ran against old code). Such sources now count as `stale` and are
+  named in `raced_assemblies`/`raced_files`; the next refresh compiles them.
+- **Reverting a broken script to its last-good text now clears its compile-error record** — that
+  success is an early cutoff (Unity reports the assembly as not requiring compilation instead of
+  finished), which the error ledger ignored, so `run_tests` kept refusing with `compile_failed`
+  while the dll was correct.
+- **`post_reload_stale` no longer reads as "the compile did not take effect"** — the old message
+  ("Sources remain newer than compiled dlls after domain reload") pushed agents into touch loops; it
+  now says the sources were saved during this refresh's compile or reload (naming raced assemblies)
+  and that one more refresh picks them up. Task status and `error.type` are unchanged.
 - **Game screenshots no longer accept cached frames as fresh captures** — a new file alone is
   insufficient: `screencapture` now requires an advanced frame counter, a previously rejected file
   must be overwritten before the main path can recover, and `manual_rt` completes only when the

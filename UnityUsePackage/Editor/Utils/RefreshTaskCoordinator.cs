@@ -313,8 +313,20 @@ namespace UnityUse.Editor.Utils
                     verdict, verdict.first_error, "compile_failed", reloadMs);
             else
                 Complete(taskId, state, TaskRegistry.StatusFailed, "post_reload_stale",
-                    verdict, "Sources remain newer than compiled dlls after domain reload.", "post_reload_stale", reloadMs);
+                    verdict, PostReloadStaleMessage(verdict), "post_reload_stale", reloadMs);
         }
+
+        /// <summary>
+        /// 编译后仍 stale 的错误文案。旧文案 "Sources remain newer than compiled dlls" 读起来像编译没
+        /// 生效，曾把 agent 推进 touch 死循环（2026-11-05 BioMed）。窗口台账下，本次构建后仍 stale 只能是
+        /// 编译起点之后落盘的编辑：raced 点名，其余归因编译/重载期间保存——动作唯一：再 refresh。
+        /// </summary>
+        internal static string PostReloadStaleMessage(RefreshCompileNote.ScriptCompileVerdict verdict) =>
+            verdict.raced_assemblies.Count > 0
+                ? $"A source was saved while this refresh was compiling (raced: {string.Join(", ", verdict.raced_assemblies)}); " +
+                  "the compile read the old content, so the dll lacks that edit. Refresh again."
+                : "Sources are still newer than this refresh's compile — most likely saved during the compile or the " +
+                  "domain reload. Refresh again.";
 
         private static void Complete(
             string taskId,

@@ -234,6 +234,39 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
+        public void PostReloadStale_Raced_NamesRaceAndSaysRefreshAgain()
+        {
+            var racedVerdict = Verdict(RefreshCompileNote.StateStale);
+            racedVerdict.raced_assemblies.Add("AtomViz.Runtime");
+            RefreshTaskCoordinator.VerdictOverrideForTest = () => racedVerdict;
+            var id = NewStartedTask("{\"compileRequestedUtc\":\"2026-11-02T03:14:20.0000000Z\"}",
+                RefreshCompileNote.StateStale);
+            RefreshTaskCoordinator.OnCompilationFinished(new[] { id });
+
+            SimulateDomainReload();
+
+            var record = TaskRegistry.Get(id)!;
+            Assert.AreEqual(TaskRegistry.StatusFailed, record.status);
+            Assert.AreEqual("post_reload_stale", record.error!["type"]!.Value<string>(),
+                "reason/type unchanged — the race is disclosed additively");
+            var message = record.error["message"]!.Value<string>();
+            StringAssert.Contains("raced: AtomViz.Runtime", message);
+            StringAssert.Contains("Refresh again", message);
+            StringAssert.DoesNotContain("Sources remain newer than compiled dlls", message,
+                "the old wording read as 'the compile did not take effect' and drove the BioMed touch loop");
+            CollectionAssert.AreEqual(new[] { "AtomViz.Runtime" },
+                record.result!["script_compile"]!["raced_assemblies"]!.ToObject<string[]>());
+        }
+
+        [Test]
+        public void PostReloadStale_NotRaced_AttributesToEditsDuringRefresh()
+        {
+            var message = RefreshTaskCoordinator.PostReloadStaleMessage(Verdict(RefreshCompileNote.StateStale));
+            StringAssert.Contains("saved during the compile or the domain reload", message);
+            StringAssert.Contains("Refresh again", message);
+        }
+
+        [Test]
         public void CompilationWithoutReload_CompletesAfterQuietWindow()
         {
             var id = NewStartedTask("{\"compileRequestedUtc\":\"2026-11-02T03:14:20.0000000Z\"}");

@@ -906,7 +906,8 @@ namespace UnityUse.Editor.Commands
         /// </summary>
         internal static RefreshCompileNote.ScriptCompileVerdict BuildScriptCompileVerdict(bool preState = true)
         {
-            var stale = TestCommands.FindStaleAssemblies(null);
+            var raced = new Dictionary<string, List<string>>();
+            var stale = TestCommands.FindStaleAssemblies(null, raced);
 
             var never = new List<string>();
             string? newestDllMtime = null;
@@ -948,7 +949,7 @@ namespace UnityUse.Editor.Commands
                 Debug.LogWarning($"[UnityUse] script_compile: ledger query failed: {ex.Message}");
             }
 
-            return RefreshCompileNote.Compose(stale, never, failed, EditorApplication.isFocused, newestDllMtime, preState);
+            return RefreshCompileNote.Compose(stale, never, failed, EditorApplication.isFocused, newestDllMtime, preState, raced);
         }
 
     }

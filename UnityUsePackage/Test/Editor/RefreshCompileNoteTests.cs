@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityUse.Editor.Utils;
 
@@ -144,6 +145,51 @@ namespace UnityUse.Test
                 new List<RefreshCompileNote.FailedCompile> { Failed("A.Runtime", 1, "CS1002") },
                 editorFocused: false, newestDllMtime: null);
             StringAssert.DoesNotContain("unfocused", v.note, "the compile already ran (and failed) — focus is irrelevant");
+        }
+
+        [Test]
+        public void Stale_Raced_PostState_NamesFilesAndSaysRefreshAgain()
+        {
+            var raced = new Dictionary<string, List<string>>
+            {
+                ["AtomViz.Runtime"] = new() { "Assets/AtomVisualizer/Runtime/BondStage.cs" },
+            };
+            var v = RefreshCompileNote.Compose(
+                new List<string> { "AtomViz.Runtime" }, null, null,
+                editorFocused: true, newestDllMtime: null, preState: false, racedFiles: raced);
+            Assert.AreEqual(RefreshCompileNote.StateStale, v.state, "a raced edit is not in the dll — the headline is stale");
+            CollectionAssert.AreEqual(new List<string> { "AtomViz.Runtime" }, v.raced_assemblies);
+            CollectionAssert.AreEqual(new List<string> { "Assets/AtomVisualizer/Runtime/BondStage.cs" }, v.raced_files);
+            StringAssert.Contains("RACED", v.note);
+            StringAssert.Contains("BondStage.cs", v.note);
+            StringAssert.Contains("even though the dll file is newer", v.note,
+                "the note must defuse the 'dll is newer, so it must be in' inference that fooled the old verdict");
+            StringAssert.Contains("refresh again", v.note);
+            StringAssert.DoesNotContain("compile requested as part of this refresh", v.note,
+                "post-state must not claim a compile is already on its way");
+        }
+
+        [Test]
+        public void Stale_NotRaced_LeavesRacedFieldsEmpty()
+        {
+            var v = RefreshCompileNote.Compose(
+                new List<string> { "A.Runtime" }, null, null,
+                editorFocused: true, newestDllMtime: null);
+            Assert.IsEmpty(v.raced_assemblies);
+            Assert.IsEmpty(v.raced_files);
+            StringAssert.DoesNotContain("RACED", v.note);
+        }
+
+        [Test]
+        public void Raced_ManyFiles_FieldCappedAndNoteCountsAll()
+        {
+            var files = Enumerable.Range(0, 30).Select(i => $"Assets/F{i}.cs").ToList();
+            var v = RefreshCompileNote.Compose(
+                new List<string> { "A" }, null, null,
+                editorFocused: true, newestDllMtime: null,
+                racedFiles: new Dictionary<string, List<string>> { ["A"] = files });
+            Assert.AreEqual(20, v.raced_files.Count, "machine-readable list is capped");
+            StringAssert.Contains("+27 more", v.note, "the note counts every raced file, not just the capped list");
         }
 
         [Test]

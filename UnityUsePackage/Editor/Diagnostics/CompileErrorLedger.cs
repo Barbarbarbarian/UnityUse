@@ -17,7 +17,8 @@ namespace UnityUse.Editor
     /// 更糟的复发形态：编辑器重启后 SessionState 清空、坏源码还在盘上、旧 dll 还在
     /// ScriptAssemblies，runner 加载陈旧 dll 跑旧测试——带数字的绿。因此台账落
     /// Library/UnityUse.compile-errors.json（跨域重载、跨编辑器重启，工程级缓存），
-    /// 成功编译即剪枝；run_tests/scan_test 启动前查询。
+    /// 成功编译即剪枝；run_tests/scan_test 启动前查询。早截断的成功（"改坏→恢复原样"后产物与上次
+    /// 成功逐字节相同，Unity 发 NotRequired 而非 Finished）由 CompileWindowLedger 代为剪枝。
     /// 陈旧条目防护：PruneStale() 剔除"既不在当前编译清单、又没有 dll"的程序集
     /// （asmdef/目录被删除的场景），由 TestCommands 在查询前调用。
     /// </summary>

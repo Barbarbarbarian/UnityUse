@@ -425,6 +425,8 @@ UnityUse status --tasks              # stub 响应丢失时恢复任务句柄
 
 `refresh_assets` stub 中的 `script_compile` 是导入前快照，尚未导入的新建/删除脚本不可见；`task completed` 和 `status --task-id` 中的 post-state 才是最终裁决。TaskRegistry 跨 domain reload 保留，Editor 重启清空；Request ID 仅是传输/调试字段，Agent 工作流只使用 Task ID。
 
+`script_compile` 的截止线是产出或确认当前 dll 的那次编译的**起点**，而不是 dll mtime：内容相同的改动（touch、git checkout、改坏后恢复原样）编译一次即被确认——产物逐字节相同时 Unity 不复制 dll，mtime 不动属正常；编译进行中保存的编辑早于 dll 文件却不在 dll 里，会报 `stale` 并在 `raced_assemblies` / `raced_files` 中点名，再 refresh 一次即可。
+
 失败的代码会转储到 `Temp/last_error_code.ucmd`——修正出错部分后用 `execute_script Temp/last_error_code.ucmd` 重跑即可。
 
 ### 文档命令（离线自助）

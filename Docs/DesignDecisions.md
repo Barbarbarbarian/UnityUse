@@ -860,6 +860,21 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 ---
 
+### 2026-11-06: 编译新鲜度截止线改为"构建起点"——编译窗口台账
+
+**问题：** `script_compile` / run_tests 守卫以"源 mtime 晚于 dll mtime"判 stale。BioMed 实战中 agent 怀疑编译没生效、touch 源文件后陷入死循环：每次 refresh 都 `post_reload_stale`。交接诊断归因于"编辑落进编译窗口"，但日志复原证伪了它——当次编辑早于 refresh，Csc 读的是新内容。UnitySandbox 受控实验复现出三个缺陷：A 内容相同的改动 → Bee 重跑 Csc 得到逐字节相同产物后早截断，不跑 ILPostProcess/CopyFiles，dll mtime 永不前进 → 永久 stale；B 编辑落在 Csc 读源之后、dll 复制之前 → dll 比文件新却不含编辑 → 谎报 up_to_date（Bee 存编译前签名，下一次构建自愈）；C 改坏后恢复原样 → 同样早截断 → 错误台账只认 assemblyCompilationFinished，永不剪枝 → run_tests 永久拒绝。三者同根：Unity 只对"已复制或失败"的程序集发 Finished，早截断发的是 assemblyCompilationNotRequired，dll mtime 与 Finished 事件都不是"编译已覆盖当前内容"的可靠信号。
+
+**决策：** 截止线 = 产出或确认当前 dll 那次构建的 `compilationStarted` 时刻（Unity 在 `BeeDriver.BuildAsync` 返回后同步触发，早于 Bee 进程读源）。按程序集记录 {起点, 终点, 提交时 dll mtime}，落 Library 文件（跨域重载、跨重启）。源 mtime ≤ 起点视为已编入；落在 (起点, 终点] 判 raced（新增 `raced_assemblies`/`raced_files`）；晚于终点为普通 stale。取舍：
+- **不用内容哈希：** 有了按起点排序的 mtime，哈希只能多报"同一编辑落在窗口内的哪一侧"，换来的是每次构建对全部源文件做 I/O。
+- **失败构建里的 NotRequired 不算验证：** `--continue-on-failure` 下游被上游失败阻塞时也收 NotRequired，旧记录保留；复制成功的程序集照记。
+- **记录绑定 dll mtime 校验：** dll 被未观察到的编译改写过（如批处理构建共用 Library）就回退旧判据，最坏情况退化为改前行为，绝不更差。
+- **成功构建里的 NotRequired 剪错误台账：** 失败节点每次构建必重跑，所以 NotRequired 说明当前源能编译。
+- **协调器 reason/status 不动：** `post_reload_stale` 仅改文案。旧文案"Sources remain newer than compiled dlls"读起来像编译没生效，正是 touch 循环的推手。
+
+**验证：** 2026-11-06 UnitySandbox 实验 A/A2/B/B2/C 修复前后对照（A：failed→completed；B：up_to_date 谎报→stale+raced；C：永久 compile_failed→一次 refresh 清除）；refresh_verify 式三阶段循环（真实改动、touch 循环、循环内竞态）分别在第 1/1/2 轮验证通过；headless 1468/0（新增 17 测，阴性对照确认执行）。
+
+---
+
 ## 附录：设计模式参考
 
 ### 添加新内置工具类的步骤

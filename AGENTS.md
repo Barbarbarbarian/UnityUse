@@ -91,8 +91,15 @@ cd UnityUseCli && dotnet run -- scan
 # missed by the change scan (compile never runs, so no errors exist to log), and UCMD print()
 # goes to the script result only, NOT the console/get_logs capture (sentinels must use Debug.Log).
 # Step 0 (2026-10-31): every refresh_assets response carries `script_compile` (state + note) —
-# the server-side source-vs-dll mtime verdict; `UnityUse status` pulls the full snapshot
+# the server-side freshness verdict; `UnityUse status` pulls the full snapshot
 # (identity/play/compile/USL). Read those before hand-rolling any freshness check.
+# Its cutoff is NOT the dll mtime (verified 2026-11-06, UnitySandbox experiments): CompileWindowLedger
+# (Library/UnityUse.compile-windows.json) records each build's compilationStarted time per assembly.
+# Bee EARLY-CUTS identical output (touch / git checkout / revert-to-last-good): Csc reruns, but
+# ILPostProcess + CopyFiles are skipped, the dll mtime never moves, and Unity fires
+# assemblyCompilationNotRequired INSTEAD of assemblyCompilationFinished — any "success = Finished
+# event" or "fresh = dll newer than source" logic is wrong in exactly that case. A source saved
+# while Csc runs is missing from a dll that is newer than the file → reported as raced_assemblies.
 # Reliable sequence when verifying against a connected editor:
 #   1. Force-import every changed .cs/.asmdef via execute_script:
 #      AssetDatabase.ImportAsset("<pkg>/<relpath>", ImportAssetOptions.ForceSynchronousImport)

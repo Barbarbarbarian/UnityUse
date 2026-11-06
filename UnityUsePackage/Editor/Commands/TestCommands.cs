@@ -652,29 +652,41 @@ namespace UnityUse.Editor.Commands
         }
 
         /// <summary>
-        /// D9-R1 dll 时效守卫的实现：返回作用域内"已编译 dll 旧于任一源文件"的程序集名。
-        /// scopeNames 为 null 时检查全部程序集（裸 run 且无排除清单的场景）；dll 不存在的
-        /// 程序集跳过（未编译态由台账层负责披露）。
+        /// D9-R1 dll 时效守卫的实现：返回作用域内"有源文件晚于其已编入内容"的程序集名。
+        /// 截止线由 CompileWindowLedger 给出（产出/验证当前 dll 那次构建的起点；无有效记录回退
+        /// dll mtime）——内容相同的改动经一次构建确认后不再判 stale（Bee 早截断不重写 dll），
+        /// 编译进行中落盘的编辑判 stale 而不被更晚的 dll mtime 掩盖。racedFiles 非 null 时收集
+        /// "编译进行中被改动"的源文件（程序集名 → 工程相对路径）。
+        /// scopeNames 为 null 时检查全部程序集；dll 不存在的程序集跳过（未编译态由台账层负责披露）。
         /// </summary>
-        internal static List<string> FindStaleAssemblies(string[]? scopeNames)
+        internal static List<string> FindStaleAssemblies(string[]? scopeNames,
+            Dictionary<string, List<string>>? racedFiles = null)
         {
             var stale = new List<string>();
             var projectRoot = System.IO.Directory.GetParent(UnityEngine.Application.dataPath)!.FullName;
+            var windows = CompileWindowLedger.LoadAll();
             foreach (var asm in UnityEditor.Compilation.CompilationPipeline.GetAssemblies())
             {
                 if (scopeNames != null && !scopeNames.Contains(asm.name)) continue;
                 var dll = System.IO.Path.Combine(projectRoot, "Library", "ScriptAssemblies", asm.name + ".dll");
                 if (!System.IO.File.Exists(dll)) continue;
                 var dllTime = System.IO.File.GetLastWriteTimeUtc(dll);
+                windows.TryGetValue(asm.name, out var window);
+                var isStale = false;
                 foreach (var src in asm.sourceFiles)
                 {
                     var full = System.IO.Path.Combine(projectRoot, src);
-                    if (System.IO.File.Exists(full) && System.IO.File.GetLastWriteTimeUtc(full) > dllTime)
-                    {
-                        stale.Add(asm.name);
-                        break;
-                    }
+                    if (!System.IO.File.Exists(full)) continue;
+                    var freshness = CompileWindowLedger.Classify(System.IO.File.GetLastWriteTimeUtc(full), window, dllTime);
+                    if (freshness == CompileWindowLedger.SourceFreshness.Compiled) continue;
+                    isStale = true;
+                    if (racedFiles == null) break;
+                    if (freshness != CompileWindowLedger.SourceFreshness.Raced) continue;
+                    if (!racedFiles.TryGetValue(asm.name, out var files))
+                        racedFiles[asm.name] = files = new List<string>();
+                    files.Add(src);
                 }
+                if (isStale) stale.Add(asm.name);
             }
             return stale;
         }

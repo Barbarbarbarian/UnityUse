@@ -13,9 +13,10 @@ namespace UnityUse.Editor.Utils
     /// 纯函数（headless 单测锁定），事实采集在 SceneCommands.RefreshAssets wire handler（响应
     /// 在 Enqueue 后立即返回，实际刷新在后续 update tick——pre-state 语义恰好正确：stale 列表
     /// 就是本次刷新将要编译的程序集）。
-    /// 纪律：只陈述 mtime 关系事实，不猜测 agent 意图；内容相同的编辑（git checkout/touch）也会
-    /// 触发 stale——此局限必须披露在 stale 变体里（Bee 内容哈希驱动，"stale 但刷新无效"的二号
-    /// 循环形态靠这句话拆弹）。runInBackground 不进 note：RefreshAssets 无条件先退 Play 模式，
+    /// 纪律：只陈述 mtime 关系事实，不猜测 agent 意图。截止线来自 CompileWindowLedger（产出/验证
+    /// 当前 dll 那次构建的起点，2026-11-06）：内容相同的编辑（git checkout/touch）在下一次构建确认
+    /// 前仍判 stale——披露句保留，但"stale 但刷新无效"的二号循环已由台账消除（Bee 早截断不重写
+    /// dll，台账照样记下确认）。runInBackground 不进 note：RefreshAssets 无条件先退 Play 模式，
     /// play-paused 态在刷新流程中不可达（该事实由 pair/status 的 run_in_background 字段承载）。
     /// </summary>
     public static class RefreshCompileNote
@@ -27,6 +28,8 @@ namespace UnityUse.Editor.Utils
         public const string StateUnavailable = "unavailable";
 
         private const int MaxFirstErrorLength = 220;
+        private const int MaxRacedFiles = 20;
+        private const int MaxRacedFilesInNote = 3;
 
         /// <summary>台账里带错误记录的程序集（composer 输入，plain 数据便于单测注入）。</summary>
         public sealed class FailedCompile
@@ -37,7 +40,8 @@ namespace UnityUse.Editor.Utils
         }
 
         /// <summary>裁决结果（Newtonsoft 物理字段名，wire snake_case 惯例，同 TestRunResultData.duration_ms）。
-        /// 三个列表恒填原始事实（机器可读），state/note 才是头条选择。</summary>
+        /// 列表恒填原始事实（机器可读），state/note 才是头条选择。raced_* 是 stale 的子集：源文件在
+        /// 产出当前 dll 的那次编译进行中被改动——dll 比文件新却不含该编辑（CompileWindowLedger）。</summary>
         [Serializable]
         public class ScriptCompileVerdict
         {
@@ -47,6 +51,8 @@ namespace UnityUse.Editor.Utils
             public List<string> never_assemblies = new();
             public List<string> failed_assemblies = new();
             public string first_error = "";
+            public List<string> raced_assemblies = new();
+            public List<string> raced_files = new();
         }
 
         /// <summary>
@@ -61,17 +67,22 @@ namespace UnityUse.Editor.Utils
             List<FailedCompile>? failedAssemblies,
             bool editorFocused,
             string? newestDllMtime,
-            bool preState = true)
+            bool preState = true,
+            Dictionary<string, List<string>>? racedFiles = null)
         {
             staleAssemblies ??= new List<string>();
             neverAssemblies ??= new List<string>();
             failedAssemblies ??= new List<FailedCompile>();
+            racedFiles ??= new Dictionary<string, List<string>>();
 
             var v = new ScriptCompileVerdict
             {
                 stale_assemblies = staleAssemblies,
                 never_assemblies = neverAssemblies,
                 failed_assemblies = failedAssemblies.Select(f => f.Assembly).ToList(),
+                raced_assemblies = racedFiles.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList(),
+                raced_files = racedFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal)
+                    .SelectMany(kv => kv.Value).Take(MaxRacedFiles).ToList(),
             };
 
             const string backgroundDiagnostics =
@@ -93,10 +104,26 @@ namespace UnityUse.Editor.Utils
             if (staleAssemblies.Count > 0)
             {
                 v.state = StateStale;
-                v.note = $"{staleAssemblies.Count} assemblies have script sources newer than their compiled dlls: " +
-                         $"{string.Join(", ", staleAssemblies)} — compile requested as part of this refresh. " +
-                         "(mtime-based check: a content-identical edit, e.g. git checkout/touch, also trips this — " +
-                         "if the dlls do not change after this refresh, content was already current.)";
+                v.note = $"{staleAssemblies.Count} assemblies have script sources newer than their last compile: " +
+                         string.Join(", ", staleAssemblies);
+                if (v.raced_assemblies.Count > 0)
+                {
+                    var shown = string.Join(", ", v.raced_files.Take(MaxRacedFilesInNote));
+                    var total = racedFiles.Values.Sum(files => files.Count);
+                    var more = total > MaxRacedFilesInNote ? $" +{total - MaxRacedFilesInNote} more" : "";
+                    v.note += $" — RACED: {string.Join(", ", v.raced_assemblies)} had sources saved WHILE that compile " +
+                              $"was running ({shown}{more}); it read the old content, so the dll lacks those edits even " +
+                              "though the dll file is newer";
+                }
+                v.note += preState
+                    ? " — compile requested as part of this refresh."
+                    : v.raced_assemblies.Count > 0
+                        ? " — refresh again to compile them."
+                        : " — still newer after this refresh's compile: most likely saved during the compile or the " +
+                          "domain reload; refresh again to compile them.";
+                v.note += " (mtime-based check: a content-identical edit, e.g. git checkout/touch, also trips this " +
+                          "until a compile confirms it — Bee then rebuilds to identical output without rewriting " +
+                          "the dll, and the verdict clears.)";
                 if (!editorFocused) v.note += backgroundDiagnostics;
                 return v;
             }
