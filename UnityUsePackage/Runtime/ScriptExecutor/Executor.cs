@@ -74,14 +74,8 @@ namespace UnityUse.ScriptExecutor
 
                 foreach (var stmt in program.Statements)
                 {
-                    if (_context.CheckTimeout())
-                    {
-                        totalStopwatch.Stop();
-                        var execTime = totalStopwatch.Elapsed.TotalMilliseconds;
-                        _context.Result.total_execution_time_ms = execTime;
-                        return ScriptResult.Fail(stmt?.Line ?? 0, stmt?.Column ?? 0,
-                            "Script execution timeout", executionTimeMs: execTime, data: _context.Result);
-                    }
+                    // 语句边界：Editor 注入的取消进度条在此检查（Player/未注入时为 null 零开销）
+                    _context.OnStatementBoundary?.Invoke();
 
                     // 跳过函数声明（已在预扫描中注册）
                     if (stmt is FunctionDeclaration) continue;
@@ -172,11 +166,6 @@ namespace UnityUse.ScriptExecutor
             // 更新当前执行位置（用于错误报告）
             _context.CurrentLine = stmt.Line;
             _context.CurrentColumn = stmt.Column;
-
-            if (_context.CheckTimeout())
-            {
-                throw new ScriptRuntimeException(0, 0, "Script execution timeout");
-            }
 
             // 计时执行语句
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();

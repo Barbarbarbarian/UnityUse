@@ -12,6 +12,9 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **Cancel-progress for long scripts** — scripts no longer have a wall-clock timeout (see Removed); in the editor a cancelable progress bar appears after ~1s and refreshes at statement boundaries ("executing line N"). Cancelling stops the script and reports that statements executed before that point already took effect and are not rolled back. Batchmode/headless and Players get no bar (no UI).
+- **Timeout recovery anchor** — when the client times out waiting for a response, the error now carries the request id and the client's send timestamp; when the command later finishes and its response can no longer be delivered, Unity logs the dead response (`Failed to send` / `Dropping stale response`) with that id and its success flag. `await_log --filter <id> --since <sent_at>` therefore yields the command's true outcome instead of a blind re-run. Applies to CLI and MCP.
+- **`timeout_sec` on the MCP execute_script / execute_code tools** (default 30s, max 3600s, matching the CLI's `--timeout`). The harness's own MCP wall clock still applies first (ZCode 30s, DSH 60s, Codex 300s) — the parameter description says so.
 - **`script_compile.raced_assemblies` / `raced_files`** — assemblies (and up to 20 project-relative
   source paths) whose source was saved while the compile that produced the current dll was running:
   the dll is newer than the file but lacks the edit. Always a subset of `stale_assemblies`; the note
@@ -1869,6 +1872,17 @@ it became a derived field), not official release dates.
 
 ### Removed
 
+- **UCMD wall-clock timeout removed (breaking for scripts that relied on being cut off)** —
+  the executor no longer aborts scripts at a time limit (default was 5s; the Control Panel
+  field, the ExecutorSettings property and its sandbox guardrail entry are gone). It could
+  not interrupt a single long native call, yet cut legitimate batch scripts in half mid-way:
+  statements before the cutoff had already taken effect (asset creates/deletes are not
+  undoable), the result only said "Script execution timeout", and the agent's blind re-run
+  duplicated every side effect. A slow build followed by a log statement reported failure
+  although the build succeeded. Runaway scripts remain caught by the deterministic limits
+  (10000 cumulative loop iterations, call depth 50, 512 object creations); the loop-limit
+  error now discloses that statements before it already took effect. Verified live: a 36s
+  script (3000 × FindAssets) completes; timeout-recovery via the new request-id anchor.
 - **`--wait` retired from CLI `play_mode` and `run_usl` (breaking)** — the await_log
   mechanism is now the single waiting surface (fresh-connection polling, survives
   domain reloads mid-wait), and both commands' markers carry the verdict:

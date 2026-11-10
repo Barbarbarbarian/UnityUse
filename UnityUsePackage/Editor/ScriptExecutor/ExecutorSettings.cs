@@ -12,7 +12,6 @@ namespace UnityUse.ScriptExecutor
     {
         #region 设置键名
 
-        private const string KeyTimeoutMs = "UnityUse.Executor.TimeoutMs";
         private const string KeyMaxLoopCount = "UnityUse.Executor.MaxLoopCount";
         private const string KeyMaxObjectCreateCount = "UnityUse.Executor.MaxObjectCreateCount";
         private const string KeySlowStatementThresholdMs = "UnityUse.Executor.SlowStatementThresholdMs";
@@ -21,7 +20,8 @@ namespace UnityUse.ScriptExecutor
 
         #region 默认值
 
-        public const int DefaultTimeoutMs = 5000;
+        // 没有墙钟超时（2026-11-10 移除）：它拦不住单条长调用，却把合法批处理拦腰截断
+        // （前半已生效不可回滚）；失控防线是确定性护栏（循环/调用深度/对象创建）+ 取消进度条。
         public const int DefaultMaxLoopCount = 10000;
         // 与 Runtime 侧 ExecutionContext.MaxObjectCreateCount 字面量保持同步（Control Panel 的 EditorPrefs 默认值）
         public const int DefaultMaxObjectCreateCount = 512;
@@ -30,15 +30,6 @@ namespace UnityUse.ScriptExecutor
         #endregion
 
         #region 设置属性
-
-        /// <summary>
-        /// 超时时间（毫秒）
-        /// </summary>
-        public static int TimeoutMs
-        {
-            get => EditorPrefs.GetInt(KeyTimeoutMs, DefaultTimeoutMs);
-            set => EditorPrefs.SetInt(KeyTimeoutMs, value);
-        }
 
         /// <summary>
         /// 最大循环次数
@@ -76,7 +67,6 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         public static void ResetToDefaults()
         {
-            TimeoutMs = DefaultTimeoutMs;
             MaxLoopCount = DefaultMaxLoopCount;
             MaxObjectCreateCount = DefaultMaxObjectCreateCount;
             SlowStatementThresholdMs = DefaultSlowStatementThresholdMs;
@@ -89,7 +79,6 @@ namespace UnityUse.ScriptExecutor
         {
             if (context == null) return;
 
-            context.TimeoutMs = TimeoutMs;
             context.MaxLoopCount = MaxLoopCount;
             context.MaxObjectCreateCount = MaxObjectCreateCount;
             context.SlowStatementThresholdMs = SlowStatementThresholdMs;

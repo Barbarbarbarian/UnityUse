@@ -358,19 +358,16 @@ namespace UnityUse.ScriptExecutor
         public Dictionary<string, object?> Variables => CurrentScope.Variables;
 
         /// <summary>
-        /// 是否已超时
-        /// </summary>
-        public bool IsTimeout { get; set; }
-
-        /// <summary>
-        /// 开始时间
+        /// 开始时间（慢语句统计用）
         /// </summary>
         public DateTime StartTime { get; set; }
 
         /// <summary>
-        /// 超时时间（毫秒）
+        /// 语句边界回调（每条顶层语句执行前由 Executor 调用）。Editor 侧注入取消进度条；
+        /// null（默认，含 Player 全部场景）时零开销。脚本没有墙钟超时——失控防线是
+        /// MaxLoopCount/MaxCallDepth/MaxObjectCreateCount 等确定性护栏 + 本回调的人工取消。
         /// </summary>
-        public int TimeoutMs { get; set; } = 5000;
+        public Action? OnStatementBoundary;
 
         /// <summary>
         /// 循环计数器
@@ -457,21 +454,7 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 检查是否超时
-        /// </summary>
-        public bool CheckTimeout()
-        {
-            if (IsTimeout) return true;
-            if ((DateTime.Now - StartTime).TotalMilliseconds > TimeoutMs)
-            {
-                IsTimeout = true;
-                return true;
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// 检查循环限制
+        /// 检查循环是否超限（每轮循环体执行前调用；达限后恒 true）
         /// </summary>
         public bool CheckLoopLimit()
         {

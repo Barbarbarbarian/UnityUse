@@ -420,5 +420,33 @@ sum;
         }
 
         #endregion
+
+        #region Guardrails
+
+        [Test]
+        public void Guard_LoopLimit_MessageDisclosesPartialEffects()
+        {
+            // 脚本无墙钟超时（2026-11-10 移除），循环护栏是唯一"中途停止"路径——
+            // 消息必须披露"到此为止已生效不回滚"，否则 agent 把中途停止当未执行盲目重跑
+            var ex = Assert.Throws<ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript("var i = 0; while (true) { i = i + 1; }"));
+            StringAssert.Contains("Loop iteration limit exceeded", ex!.Message);
+            StringAssert.Contains("NOT rolled back", ex.Message);
+            StringAssert.Contains("instead of re-running", ex.Message);
+        }
+
+        [Test]
+        public void Guard_LongScript_NoWallClockCutoff()
+        {
+            // 2026-11-10 前这条在 ~5s 墙钟处被 "Script execution timeout" 截断；
+            // 现在只要循环计数不越限，慢脚本跑完即成功（语句数少于循环限额即可）
+            var result = _testHelper.ExecuteScript(@"
+var acc = 0;
+for (var i = 0; i < 3000; i = i + 1) { acc = acc + i; }
+return acc;");
+            Assert.AreEqual(4498500, result);
+        }
+
+        #endregion
     }
 }

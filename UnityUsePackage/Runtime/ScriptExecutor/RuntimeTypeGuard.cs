@@ -454,10 +454,6 @@ namespace UnityUse.ScriptExecutor
                 GuardrailHint
             },
             {
-                ("UnityUse.ScriptExecutor.ExecutorSettings", "TimeoutMs"),
-                GuardrailHint
-            },
-            {
                 ("UnityUse.ScriptExecutor.ExecutorSettings", "MaxObjectCreateCount"),
                 GuardrailHint
             },
@@ -670,7 +666,7 @@ namespace UnityUse.ScriptExecutor
             {
                 throw new ScriptRuntimeException(
                     $"Runtime safety guard: '{memberName}' on type 'UnityEditor.EditorPrefs' was given the " +
-                    $"guardrail key '{key}' — that key persists the sandbox's own limits (loop/object/timeout). " +
+                    $"guardrail key '{key}' — that key persists the sandbox's own limits (loop/object). " +
                     "Scripts must not raise their own guardrails; ask the user to change them in the Control Panel.");
             }
         }

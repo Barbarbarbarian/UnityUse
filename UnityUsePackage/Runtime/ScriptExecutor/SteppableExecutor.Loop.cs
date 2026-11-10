@@ -59,7 +59,7 @@ namespace UnityUse.ScriptExecutor
                     if (_context.CheckLoopLimit())
                     {
                         throw new ScriptRuntimeException(forStmt.Line, forStmt.Column,
-                            "Loop iteration limit exceeded");
+                            LoopLimitMessage(_context));
                     }
 
                     // 评估条件
@@ -190,7 +190,7 @@ namespace UnityUse.ScriptExecutor
                     if (_context.CheckLoopLimit())
                     {
                         throw new ScriptRuntimeException(whileStmt.Line, whileStmt.Column,
-                            "Loop iteration limit exceeded");
+                            LoopLimitMessage(_context));
                     }
 
                     // 评估条件
@@ -215,7 +215,7 @@ namespace UnityUse.ScriptExecutor
                     if (_context.CheckLoopLimit())
                     {
                         throw new ScriptRuntimeException(whileStmt.Line, whileStmt.Column,
-                            "Loop iteration limit exceeded");
+                            LoopLimitMessage(_context));
                     }
 
                     // 评估条件
@@ -323,7 +323,7 @@ namespace UnityUse.ScriptExecutor
                     if (_context.CheckLoopLimit())
                     {
                         throw new ScriptRuntimeException(forEachStmt.Line, forEachStmt.Column,
-                            "Loop iteration limit exceeded");
+                            LoopLimitMessage(_context));
                     }
 
                     // 移动到下一个元素
@@ -347,7 +347,7 @@ namespace UnityUse.ScriptExecutor
                     if (_context.CheckLoopLimit())
                     {
                         throw new ScriptRuntimeException(forEachStmt.Line, forEachStmt.Column,
-                            "Loop iteration limit exceeded");
+                            LoopLimitMessage(_context));
                     }
 
                     // 移动到下一个元素

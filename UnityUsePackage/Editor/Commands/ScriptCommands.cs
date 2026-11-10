@@ -533,6 +533,9 @@ namespace UnityUse.ScriptExecutor
                 // 放在 finally 里：无论从哪个路径返回（解析失败提前 return / 异常 / 执行失败）都覆盖，
                 // 否则脚本解析/运行失败在 get_logs 里完全静默，用户无法区分"编译失败 / 脚本未加载 / 运行崩溃"。
                 LogScriptFailure(result);
+
+                // 长脚本的可取消进度条在此收尾（取消本身走 ScriptRuntimeException 路径）
+                ScriptProgressCancellation.Clear();
             }
 
             // （llm_hints 已在参数注入后、解析之前填充，确保语法错误时也能返回）

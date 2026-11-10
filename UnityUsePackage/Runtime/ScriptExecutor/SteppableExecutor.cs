@@ -328,19 +328,6 @@ namespace UnityUse.ScriptExecutor
 
             try
             {
-                // 检查超时
-                if (_context.CheckTimeout())
-                {
-                    return new StepResult
-                    {
-                        IsComplete = true,
-                        HasError = true,
-                        ErrorMessage = "Script execution timeout",
-                        CurrentLine = line,
-                        CurrentColumn = column
-                    };
-                }
-
                 // 执行单条语句并计时
                 var stopwatch = System.Diagnostics.Stopwatch.StartNew();
                 var stmtDescription = ExecuteStep();

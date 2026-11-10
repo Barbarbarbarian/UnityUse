@@ -494,6 +494,9 @@ public class ConnectionManager : IConnectionManager, IDisposable
         // 发送与等响应分两个阶段:发送阶段失败 = 命令未送达(可安全重试,异常类型不变);
         // 发出后等不到响应 = 命令可能已在 Unity 执行/排队,重试会重复副作用——
         // 专用异常让上层重试策略能区分这两种此前无法区分的 OperationCanceledException
+        // sentAt 是本机发送时刻（与 Unity 信封 timestamp 同一时区基准）：本地管道上它必然
+        // 早于服务端打的一切效应日志，是超时场景下唯一合法的 get_logs/await_log --since 锚。
+        var sentAt = DateTime.Now.ToString("o");
         await PipeProtocol.SendAsync(stream, json, cts.Token);
 
         string? response;
@@ -504,9 +507,11 @@ public class ConnectionManager : IConnectionManager, IDisposable
         catch (OperationCanceledException)
         {
             throw new ResponseTimeoutException(
-                $"No response from Unity within {timeoutMs}ms. The command WAS sent and may already have been " +
-                "(or still be) executed on the Unity side — do NOT blindly retry side-effecting commands; verify the " +
-                "outcome first (e.g. get_logs --since <timestamp>, or re-read the scene state).");
+                $"No response from Unity within {timeoutMs}ms (request id={request.Id}, sent at {sentAt}). " +
+                "The command WAS sent and may already have been (or still be) executed on the Unity side — do NOT " +
+                "blindly retry side-effecting commands. When it finishes, Unity logs the dead response with this " +
+                $"request id; await it with await_log --filter \"{request.Id}\" --since \"{sentAt}\", or " +
+                $"verify the outcome with get_logs --since \"{sentAt}\" / re-reading the scene state.");
         }
         catch (IOException ex)
         {

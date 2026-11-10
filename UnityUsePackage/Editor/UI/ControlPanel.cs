@@ -27,7 +27,6 @@ namespace UnityUse.Editor.UI
         private bool _enableCommunicationLogs = false;
 
         // 执行限制设置（本地缓存）
-        private int _timeoutMs;
         private int _maxLoopCount;
         private int _maxObjectCreateCount;
         private int _slowStatementThresholdMs;
@@ -66,7 +65,6 @@ namespace UnityUse.Editor.UI
 
         private void LoadSettings()
         {
-            _timeoutMs = ExecutorSettings.TimeoutMs;
             _maxLoopCount = ExecutorSettings.MaxLoopCount;
             _maxObjectCreateCount = ExecutorSettings.MaxObjectCreateCount;
             _slowStatementThresholdMs = ExecutorSettings.SlowStatementThresholdMs;
@@ -74,7 +72,6 @@ namespace UnityUse.Editor.UI
 
         private void SaveSettings()
         {
-            ExecutorSettings.TimeoutMs = _timeoutMs;
             ExecutorSettings.MaxLoopCount = _maxLoopCount;
             ExecutorSettings.MaxObjectCreateCount = _maxObjectCreateCount;
             ExecutorSettings.SlowStatementThresholdMs = _slowStatementThresholdMs;
@@ -215,7 +212,6 @@ namespace UnityUse.Editor.UI
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Reset", GUILayout.Width(70)))
             {
-                _timeoutMs = ExecutorSettings.DefaultTimeoutMs;
                 _maxLoopCount = ExecutorSettings.DefaultMaxLoopCount;
                 _maxObjectCreateCount = ExecutorSettings.DefaultMaxObjectCreateCount;
                 _slowStatementThresholdMs = ExecutorSettings.DefaultSlowStatementThresholdMs;
@@ -224,17 +220,6 @@ namespace UnityUse.Editor.UI
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-
-            // 超时时间
-            EditorGUILayout.BeginHorizontal();
-            EditorGUILayout.LabelField("Timeout (ms):", GUILayout.Width(120));
-            var newTimeout = EditorGUILayout.IntField(_timeoutMs, GUILayout.Width(80));
-            if (newTimeout != _timeoutMs)
-            {
-                _timeoutMs = Mathf.Max(100, newTimeout);
-                SaveSettings();
-            }
-            EditorGUILayout.EndHorizontal();
 
             // 最大循环次数
             EditorGUILayout.BeginHorizontal();

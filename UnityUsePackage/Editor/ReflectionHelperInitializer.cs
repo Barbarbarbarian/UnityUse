@@ -17,6 +17,18 @@ namespace UnityUse.Editor
             ExecutorBase.OnContextInitialized = context =>
             {
                 ExecutorSettings.ApplyToContext(context);
+
+                // 可取消进度条：脚本无墙钟超时（2026-11-10 移除），长脚本的人工出路。
+                // batchmode（headless 测试）无 UI，不注入——回调保持 null 零开销。
+                if (!UnityEngine.Application.isBatchMode)
+                {
+                    ScriptProgressCancellation.Reset();
+                    context.OnStatementBoundary = () => ScriptProgressCancellation.Check(context);
+                }
+                else
+                {
+                    context.OnStatementBoundary = null;
+                }
             };
         }
     }

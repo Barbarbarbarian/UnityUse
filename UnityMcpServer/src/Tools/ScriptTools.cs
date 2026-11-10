@@ -70,7 +70,8 @@ Return value:
         [Description("Script file path (required; project-root-relative / Assets-relative / absolute-inside-project paths supported, .ucmd suffix auto-appended, must stay inside the project root)")] string script_path,
         [Description("Context object path (optional, e.g. 'Main Camera' or 'Parent/Child', no leading slash)")] string? context_object_path = null,
         [Description("Parameter dictionary (optional), injected at the top of the script as var declarations; keys must be declared by the script's top-of-file @param metadata (e.g. '// @param name : string'), undeclared keys are rejected (injection guard); string values are fully escaped automatically, numeric values use locale-invariant formatting")] Dictionary<string, object>? args = null,
-        [Description("Delete the script file after successful execution (default false, for temporary scripts; only for *.ucmd inside the project)")] bool delete_on_success = false)
+        [Description("Delete the script file after successful execution (default false, for temporary scripts; only for *.ucmd inside the project)")] bool delete_on_success = false,
+        [Description("Client-side wait for the response, in seconds (default 30, max 3600). Raise for long batch scripts. NOTE the harness's own MCP tool wall clock applies first (e.g. ZCode 30s fixed, DSH 60s, Codex 300s) — a timeout_sec larger than that is moot unless the server's timeoutMs is raised too. On timeout the command WAS delivered and keeps running in Unity; recover with get_logs --since <sent_at> (the error carries both)")] int timeout_sec = 30)
     {
         Logger.Debug($"ExecuteScript: script_path={script_path}, delete_on_success={delete_on_success}");
 
@@ -84,7 +85,7 @@ Return value:
                 DeleteOnSuccess = delete_on_success
             };
 
-            var response = await connection.SendCommandAsync("execute_script", parameters, ConnectionManager.ScriptExecutionTimeoutMs);
+            var response = await connection.SendCommandAsync("execute_script", parameters, SecondsToMs(timeout_sec));
             if (response == null)
             {
                 return JsonSerializer.Serialize(new ExecuteScriptResponse
@@ -112,7 +113,8 @@ The return value structure is identical to ExecuteScript (script_path is always 
     public async Task<string> ExecuteCode(
         [Description("Inline UCMD source (required; error line numbers are computed relative to this string; every statement ends with ';')")] string code,
         [Description("Context object path (optional, e.g. 'Main Camera', bound to the script variable self)")] string? context_object_path = null,
-        [Description("Parameter dictionary (optional), injected at the top of the code as var declarations; keys must be declared by the code's top-of-file @param metadata")] Dictionary<string, object>? args = null)
+        [Description("Parameter dictionary (optional), injected at the top of the code as var declarations; keys must be declared by the code's top-of-file @param metadata")] Dictionary<string, object>? args = null,
+        [Description("Client-side wait for the response, in seconds (default 30, max 3600) — same semantics as ExecuteScript's timeout_sec")] int timeout_sec = 30)
     {
         Logger.Debug($"ExecuteCode: {code.Length} chars");
 
@@ -125,7 +127,7 @@ The return value structure is identical to ExecuteScript (script_path is always 
                 Args = args
             };
 
-            var response = await connection.SendCommandAsync("execute_code", parameters, ConnectionManager.ScriptExecutionTimeoutMs);
+            var response = await connection.SendCommandAsync("execute_code", parameters, SecondsToMs(timeout_sec));
             if (response == null)
             {
                 return JsonSerializer.Serialize(new ExecuteScriptResponse
@@ -151,4 +153,8 @@ The return value structure is identical to ExecuteScript (script_path is always 
             return response ?? JsonSerializer.Serialize(new { success = false, error = "No response from Unity" }, JsonOptions);
         });
     }
+
+    /// <summary>timeout_sec → ms，钳 [1, 3600]s（与 CLI --timeout 同界）。</summary>
+    private static int SecondsToMs(int timeoutSec) =>
+        Math.Clamp(timeoutSec, 1, 3600) * 1000;
 }

@@ -150,7 +150,7 @@ namespace UnityUse.ScriptExecutor
                 if (_context.CheckLoopLimit())
                 {
                     throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                        "Loop iteration limit exceeded");
+                        LoopLimitMessage(_context));
                 }
 
                 // 条件
@@ -205,7 +205,7 @@ namespace UnityUse.ScriptExecutor
                 if (_context.CheckLoopLimit())
                 {
                     throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                        "Loop iteration limit exceeded");
+                        LoopLimitMessage(_context));
                 }
 
                 if (!enumerator.MoveNext()) break;
@@ -389,7 +389,7 @@ namespace UnityUse.ScriptExecutor
                 if (_context.CheckLoopLimit())
                 {
                     throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                        "Loop iteration limit exceeded");
+                        LoopLimitMessage(_context));
                 }
 
                 var condition = EvaluateExpression(stmt.Condition);
@@ -428,7 +428,7 @@ namespace UnityUse.ScriptExecutor
                 if (_context.CheckLoopLimit())
                 {
                     throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                        "Loop iteration limit exceeded");
+                        LoopLimitMessage(_context));
                 }
 
                 _context.EnterScope();

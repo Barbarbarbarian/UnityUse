@@ -405,7 +405,9 @@ NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer`
 UnityUse execute_code 'UnityUse.Editor.BackgroundRunManager.SetEnabled(true);'
 ```
 
-**Known-duration heavy calls** (10s+ single API calls, e.g. mesh/surface building): pass `execute_script|execute_code|execute_stdin --timeout=SEC` (seconds, 1-3600, default 30) so the client waits for the result. The editor BLOCKS while any script runs synchronously — `--timeout` only extends how long the client waits.
+**Known-duration heavy calls** (10s+ single API calls, e.g. mesh/surface building): pass `execute_script|execute_code|execute_stdin --timeout=SEC` (seconds, 1-3600, default 30) so the client waits for the result. The editor BLOCKS while any script runs synchronously — `--timeout` only extends how long the client waits. Scripts have NO wall-clock limit in the executor anymore (the deterministic loop/call-depth/object caps remain; in the editor a cancelable progress bar appears after ~1s — cancelling stops the script keeping what already ran).
+
+**If the client times out anyway** (exit 5): the script KEEPS RUNNING in Unity — the error carries the request id and a `sent at` timestamp. Wait for the real outcome with `UnityUse await_log --filter "<request id>" --since "<sent at>"` (Unity logs the dead response with that id and its success flag when the script finishes); then verify state instead of re-running.
 
 **Longer / fire-and-forget work**: sink the async part into package Editor code and let UCMD only dispatch (the sanctioned pattern — `Task` is sandbox-blocked by design):
 

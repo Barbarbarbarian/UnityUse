@@ -126,14 +126,14 @@ namespace UnityUse.Runtime.Communication
                 if (!writeTask.Wait(WriteTimeoutMs))
                 {
                     Debug.LogWarning($"{LogPrefix} Write timed out after {WriteTimeoutMs}ms (client not reading) — dropping connection" +
-                                     $" [command: {commandLabel ?? "unknown"}, response {message.Length} chars]");
+                                     $" [command: {commandLabel ?? "unknown"}, response {message.Length} chars]{UnityUse.Runtime.Communication.ResponseTrace.Tag(message)}");
                     HandleDisconnection(stream);
                 }
             }
             catch (Exception ex)
             {
                 Debug.LogWarning($"{LogPrefix} Send failed: {ex.Message}" +
-                                 $" [command: {commandLabel ?? "unknown"}, response {message.Length} chars]");
+                                 $" [command: {commandLabel ?? "unknown"}, response {message.Length} chars]{UnityUse.Runtime.Communication.ResponseTrace.Tag(message)}");
                 HandleDisconnection(stream);
             }
         }

@@ -121,11 +121,10 @@ namespace UnityUse.ScriptExecutor
                 return null;
             }
 
-            // 重置计时/计数器，避免累积值导致误判
+            // 重置计数器，避免累积值导致误判（没有墙钟超时——StartTime 仅供慢语句统计）
             _context.StartTime = DateTime.Now;
             _context.LoopCount = 0;
             _context.ObjectCreateCount = 0;
-            _context.IsTimeout = false;
 
             try
             {
@@ -232,11 +231,6 @@ namespace UnityUse.ScriptExecutor
 
             _context.CurrentLine = stmt.Line;
             _context.CurrentColumn = stmt.Column;
-
-            if (_context.CheckTimeout())
-            {
-                throw new ScriptRuntimeException(0, 0, "Script execution timeout");
-            }
 
             switch (stmt)
             {

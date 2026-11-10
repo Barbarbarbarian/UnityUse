@@ -95,10 +95,7 @@ namespace UnityUse.Test
 				"ExecutorSettings.MaxLoopCount write");
 			StringAssert.Contains("blocked member 'MaxLoopCount'", ex.Message);
 
-			var ex2 = ExpectBlocked(
-				"return UnityUse.ScriptExecutor.ExecutorSettings.TimeoutMs;",
-				"ExecutorSettings.TimeoutMs read (no script-legitimate need)");
-			StringAssert.Contains("blocked member 'TimeoutMs'", ex2.Message);
+			// TimeoutMs 已随墙钟超时移除（2026-11-10），不再是护栏成员——不在此测。
 
 			// EditorPrefs 键直写路线(P2 开放面上的窄键位嗅探)
 			var ex3 = ExpectBlocked(

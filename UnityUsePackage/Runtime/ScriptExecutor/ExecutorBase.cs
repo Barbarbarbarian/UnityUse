@@ -36,6 +36,16 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         protected abstract Action<Statement> ExecuteStatementForCall { get; }
 
+        /// <summary>
+        /// 循环超限错误消息（统一模板）：脚本没有墙钟超时（2026-11-10 移除），循环护栏成了
+        /// 唯一的"中途停止"路径——消息必须如实披露"到此为止的语句已生效且不回滚"，
+        /// 否则 agent 会把中途停止当"未执行"盲目重跑（重复副作用）。
+        /// </summary>
+        protected static string LoopLimitMessage(ExecutionContext ctx) =>
+            $"Loop iteration limit exceeded ({ctx.MaxLoopCount} cumulative across all loops) — " +
+            "statements executed before this point already took effect and are NOT rolled back; " +
+            "verify the current state (get_object / find_objects) instead of re-running";
+
 
         #region Context Setup (Shared)
 
