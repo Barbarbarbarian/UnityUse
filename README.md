@@ -170,7 +170,7 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 
 > CLI 另有 `execute_stdin`（管道喂脚本）为 CLI 专属便利。
 >
-> **长操作选型（2026-11 宿主调研）**：各 Harness 对单次 MCP 工具调用设有墙钟上限——ZCode 固定 30 秒（进度通知不延长）、DeepSeek Harness 60 秒、Codex 300 秒；Claude Code 上限宽（~28h，主会话 2 分钟起自动转后台）。预计超过半分钟的操作（构建、大批量脚本、长等待）不要走 MCP 的 `execute_script`——用宿主 shell 调 CLI（`UnityUse execute_script <file> --timeout=N`，上限 3600s）更稳；异步命令（refresh/tests/截图）在两个接入形式下都返回 task_id，不受此限。
+> **长操作选型**：MCP 工具调用受接入方（harness）自身的单次调用时长约束，通常远小于 CLI 的等待上限；预计运行超过半分钟的操作（构建、大批量脚本、长等待）建议改用宿主 shell 调 CLI（`UnityUse execute_script <file> --timeout=N`，上限 3600s，MCP 侧亦有 `timeout_sec` 参数）。异步命令（refresh/tests/截图）在两种接入形式下都返回 task_id，不受此限。
 
 接口的权威说明内建于工具本身：CLI 用 `UnityUse help <command>`，MCP 看 tools/list 的 schema；操作速查见 [NovaUnityUseSkill/Template/SKILL.md](NovaUnityUseSkill/Template/SKILL.md)。脚本语法请参阅 [Docs/Embedded/script_ref/overview.md](Docs/Embedded/script_ref/overview.md)（按章节一文件）。
 
