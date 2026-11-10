@@ -153,7 +153,7 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `execute_code`                                                                 | ✓              |    ✓    | 内联执行 UCMD 代码（1-3 行探针；失败转储 Temp/last_error_code.ucmd） |
 | `list_addons`                                                                  | ✓              |    -    | 列出可用的 Addon 脚本                                       |
 | `get_logs`                                                                     | ✓              |    ✓    | 获取 Unity Console 日志（Runtime 环形缓冲区）                   |
-| `await_log`                                                                    | ✓              |    ✓    | 阻塞等待日志条目出现（每轮新鲜连接——跨域重载存活，轮询间隙管道对其他客户端可用；仅 CLI，MCP parity 待 0.3.0） |
+| `await_log`                                                                    | ✓              |    -    | 阻塞等待日志条目出现（现状为单连接轮询；跨域重载存活的重连容忍与 MCP parity 见 Roadmap S6，待 0.3.0） |
 | `capture_screenshot`                                                           | ✓              |    ✓    | 截图；异步路径返回 task_id，文件落盘/超时终结（Runtime 使用 ScreenCapture） |
 | `refresh_assets`                                                               | ✓              |    -    | 刷新并编译；返回 task_id + pre-state，Complete marker 携带跨域重载后的最终裁决（Editor only） |
 | `status`                                                                       | ✓              |    -    | 实例快照；Editor 另支持 `--task-id` 单查任务、`--tasks` 查活跃/近期任务 |
@@ -169,6 +169,8 @@ CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**
 | `workflow` / `script_ref` / `usl_ref`                                          | ✓              |    -    | 自助文档工具（内容内嵌于二进制，离线可用；CLI 接入另以 references/ 目录获得同源文件）  |
 
 > CLI 另有 `execute_stdin`（管道喂脚本）为 CLI 专属便利。
+>
+> **长操作选型（2026-11 宿主调研）**：各 Harness 对单次 MCP 工具调用设有墙钟上限——ZCode 固定 30 秒（进度通知不延长）、DeepSeek Harness 60 秒、Codex 300 秒；Claude Code 上限宽（~28h，主会话 2 分钟起自动转后台）。预计超过半分钟的操作（构建、大批量脚本、长等待）不要走 MCP 的 `execute_script`——用宿主 shell 调 CLI（`UnityUse execute_script <file> --timeout=N`，上限 3600s）更稳；异步命令（refresh/tests/截图）在两个接入形式下都返回 task_id，不受此限。
 
 接口的权威说明内建于工具本身：CLI 用 `UnityUse help <command>`，MCP 看 tools/list 的 schema；操作速查见 [NovaUnityUseSkill/Template/SKILL.md](NovaUnityUseSkill/Template/SKILL.md)。脚本语法请参阅 [Docs/Embedded/script_ref/overview.md](Docs/Embedded/script_ref/overview.md)（按章节一文件）。
 
