@@ -118,7 +118,20 @@ namespace UnityUse.Editor
         /// <summary>全部记录（键为程序集名）。查询方一次加载、逐文件分类。</summary>
         internal static Dictionary<string, WindowRecord> LoadAll() => Load();
 
-        private static void OnCompilationStarted(object _)
+        /// <summary>
+        /// 是否编辑器域编译事件：实参路径在 Library/ScriptAssemblies/ 下。Player 脚本编译
+        /// （PlayerBuildInterface/BuildPlayer，2026-11-10 UnitySandbox 实证）与编辑器编译共用
+        /// CompilationPipeline 事件，但实参是 Player 输出目录（"Temp/&lt;out&gt;/Foo.dll"）且
+        /// isCompiling 同样为 true——域只能靠路径判别。Player 构建的 NotRequired 没有"当前源
+        /// 已编入产物"的含义（Editor-only 程序集在 Player 构建里必然 NotRequired），记进窗口
+        /// 会隐藏未编译的编辑（假 up_to_date → run_tests 假绿）；Player defines 的编译错误
+        /// （编辑器域 #if 剪掉、根本不存在的错误）记进错误台账会让 refresh 误报 compile_failed。
+        /// </summary>
+        internal static bool IsEditorScriptAssemblyEvent(string? assemblyPath) =>
+            !string.IsNullOrEmpty(assemblyPath) &&
+            assemblyPath.Replace('\\', '/').StartsWith("Library/ScriptAssemblies/", StringComparison.OrdinalIgnoreCase);
+
+        internal static void OnCompilationStarted(object _)
         {
             _windowStartUtc = DateTime.UtcNow;
             _finishedOk.Clear();
@@ -126,21 +139,25 @@ namespace UnityUse.Editor
             _buildFailed = false;
         }
 
-        private static void OnAssemblyFinished(string assemblyPath, CompilerMessage[] messages)
+        // 事件处理方法 internal 化：headless 时间线测试直接驱动事件序列（静态构造的订阅
+        // 在 batchmode 下被 IsSubprocess 守卫跳过）
+        internal static void OnAssemblyFinished(string assemblyPath, CompilerMessage[] messages)
         {
             if (_windowStartUtc == null) return;
+            if (!IsEditorScriptAssemblyEvent(assemblyPath)) return;
             var hasErrors = messages != null && messages.Any(m => m.type == CompilerMessageType.Error);
             if (hasErrors) _buildFailed = true;
             else _finishedOk.Add(NormalizeAssemblyName(assemblyPath));
         }
 
-        private static void OnAssemblyNotRequired(string assemblyPath)
+        internal static void OnAssemblyNotRequired(string assemblyPath)
         {
             if (_windowStartUtc == null) return;
+            if (!IsEditorScriptAssemblyEvent(assemblyPath)) return;
             _notRequired.Add(NormalizeAssemblyName(assemblyPath));
         }
 
-        private static void OnCompilationFinished(object _)
+        internal static void OnCompilationFinished(object _)
         {
             if (_windowStartUtc == null) return;
             var start = _windowStartUtc.Value;

@@ -197,5 +197,44 @@ namespace UnityUse.Test
             File.WriteAllText(_windowStore, "{ not json");
             Assert.AreEqual(0, CompileWindowLedger.LoadAll().Count, "corrupted store reads as empty — verdicts fall back to dll mtime");
         }
+
+        [Test]
+        public void PlayerDomainEvents_TempOutputPaths_AreIgnoredByBothLedgers()
+        {
+            // 2026-11-10 UnitySandbox 实证：PlayerBuildInterface.CompilePlayerScripts 与编辑器编译共用
+            // CompilationPipeline 事件，实参是 Player 输出目录（Temp/<out>/Foo.dll），isCompiling 同为 true。
+            // Editor-only 程序集在 Player 构建里必然 NotRequired——若记入窗口，会把窗口起点刷成
+            // Player 构建时刻，隐藏"源已改、编辑器未编"的真实 stale（假 up_to_date → run_tests 假绿）。
+            var playerErr = new[] { new UnityEditor.Compilation.CompilerMessage { type = UnityEditor.Compilation.CompilerMessageType.Error, message = "CS0103: ThisTypeDoesNotExist" } };
+            CompileWindowLedger.OnCompilationStarted(null!);
+            CompileWindowLedger.OnAssemblyFinished("Temp/PBuildProbeOut/" + Asm + ".dll", playerErr);
+            CompileWindowLedger.OnAssemblyNotRequired("Temp/PBuildProbeOut/" + Asm + ".Editor.dll");
+            CompileWindowLedger.OnCompilationFinished(null!);
+
+            Assert.IsFalse(CompileWindowLedger.LoadAll().ContainsKey(Asm), "player-domain Finished must not open a window");
+            Assert.IsFalse(CompileWindowLedger.LoadAll().ContainsKey(Asm + ".Editor"), "player-domain NotRequired must not 'verify' an Editor-only assembly");
+
+            CompileErrorLedger.Handle("Temp/PBuildProbeOut/" + Asm + ".dll", playerErr);
+            Assert.IsFalse(CompileErrorLedger.TryGet(Asm, out _, out _),
+                "a player-defines error (which the editor domain never even compiles) must not pollute the editor error ledger");
+        }
+
+        [Test]
+        public void EditorDomainEvents_ScriptAssembliesPaths_StillRecorded()
+        {
+            // 真实程序集名（headless 工程的 ScriptAssemblies 下存在 dll），否则 Merge 的 dll 锚查询会跳过
+            const string real = "UnityMcp.Runtime";
+            CompileWindowLedger.OnCompilationStarted(null!);
+            CompileWindowLedger.OnAssemblyNotRequired("Library/ScriptAssemblies/" + real + ".dll");
+            CompileWindowLedger.OnCompilationFinished(null!);
+            Assert.IsTrue(CompileWindowLedger.LoadAll().ContainsKey(real),
+                "editor-domain NotRequired (the early-cutoff confirmation) must keep opening a window");
+
+            var err = new[] { new UnityEditor.Compilation.CompilerMessage { type = UnityEditor.Compilation.CompilerMessageType.Error, message = "CS1002" } };
+            CompileErrorLedger.Handle("Library/ScriptAssemblies/" + real + ".dll", err);
+            Assert.IsTrue(CompileErrorLedger.TryGet(real, out _, out _),
+                "editor-domain errors must still be recorded");
+            CompileErrorLedger.Clear(real);
+        }
     }
 }

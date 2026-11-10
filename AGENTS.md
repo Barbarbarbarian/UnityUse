@@ -100,6 +100,10 @@ cd UnityUseCli && dotnet run -- scan
 # assemblyCompilationNotRequired INSTEAD of assemblyCompilationFinished — any "success = Finished
 # event" or "fresh = dll newer than source" logic is wrong in exactly that case. A source saved
 # while Csc runs is missing from a dll that is newer than the file → reported as raced_assemblies.
+# Player script compiles (PlayerBuildInterface/BuildPlayer) share these events but emit them with
+# the player output path (Temp/<out>/Foo.dll) and isCompiling is ALSO true during them — domain
+# is only distinguishable by path; both ledgers filter on Library/ScriptAssemblies/ (verified
+# 2026-11-10, UnitySandbox: player-defines errors must not fake editor compile_failed).
 # Reliable sequence when verifying against a connected editor:
 #   1. Force-import every changed .cs/.asmdef via execute_script:
 #      AssetDatabase.ImportAsset("<pkg>/<relpath>", ImportAssetOptions.ForceSynchronousImport)

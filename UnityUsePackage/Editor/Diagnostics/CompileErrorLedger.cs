@@ -56,8 +56,13 @@ namespace UnityUse.Editor
             CompilationPipeline.assemblyCompilationFinished += Handle;
         }
 
-        private static void Handle(string assemblyName, CompilerMessage[] messages)
+        // internal 化：headless 直接驱动（Player 域路径过滤用例）。静态构造的订阅在
+        // batchmode 下被 IsSubprocess 守卫跳过，测试不依赖它。
+        internal static void Handle(string assemblyName, CompilerMessage[] messages)
         {
+            // Player 脚本编译共用本事件，实参是 Player 输出目录（Temp/<out>/Foo.dll）——
+            // Player defines 的编译错误（编辑器域 #if 剪掉、不存在的错误）不得进编辑器台账
+            if (!CompileWindowLedger.IsEditorScriptAssemblyEvent(assemblyName)) return;
             var errors = messages?.Where(m => m.type == CompilerMessageType.Error).ToList() ?? new();
             // 事件实参是 dll 路径形态（"Library/ScriptAssemblies/Foo.dll"），台账统一存裸程序集名
             var name = NormalizeAssemblyName(assemblyName);
