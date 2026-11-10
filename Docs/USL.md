@@ -366,13 +366,13 @@ idle ──run_usl──> running ──┬─> completed (reason: end)
 
 终态时增加 `finished_reason` ∈ `end | step_failed | wait_failed | timeout | aborted | domain_reload`、`error`（10.4 四要素）、`failures[]`（`?` 行的降级警告列表）。`idle` 时仅报能力字段。
 
-**`usl_abort`**（无参数）：在下一个帧边界停止，执行 5.3 清理（补发 key up，不留悬空按键）。
+**`abort`**（无参数或 task_id）：在下一个帧边界停止，执行 5.3 清理（补发 key up，不留悬空按键）。abort 是任务级取消入口——USL 之外的对象（排队意图可摘除、进行中的编译/测试不可取消）见命令文档。
 
 ### 7.3 注册面
 
 - Unity 命令：Editor `UnityUseService` + Runtime `RuntimeCommands` 双侧注册（同 `click_ui`）。
 - MCP：`InteractionTools` 家族新增三工具。
-- CLI：`usl <file>` / `usl_abort`（`ConsoleShell` 构造注册），与 MCP 一一对应；`usl_status` 已由 `status` 的 usl 节承接，通用终态查询走 `status --task-id`。
+- CLI：`usl <file>` / `abort`（`ConsoleShell` 构造注册），与 MCP 一一对应；`usl_status` 已由 `status` 的 usl 节承接，`usl_abort` 已由任务级 `abort` 承接（2026-11-10），通用终态查询走 `status --task-id`。
 - 响应契约遵循全局规范：成功 `{"id","success":true,"result",…}`（exit 0），任何失败 `{"success":false,"error":{"message","type"}}`（exit 1）。
 
 ---

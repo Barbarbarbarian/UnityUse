@@ -216,14 +216,18 @@ public class InteractionTools : StatelessToolBase
         return MergeWaitStatus(response, "wait_timeout", sw.Elapsed.TotalSeconds);
     }
 
-    [McpServerTool(Title = "Abort Input Script", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
-     Description("Abort the currently running USL input script: takes effect at the next frame boundary and releases all held keys/buttons (no dangling input left behind). A harmless no-op when idle.")]
-    public async Task<string> AbortUsl()
+    [McpServerTool(Title = "Abort Task", ReadOnly = false, Idempotent = true, Destructive = false, OpenWorld = false),
+     Description("Cancel a task by task_id. Without task_id, aborts the currently running USL input script (next frame boundary, held keys/buttons released). Honest per-kind capability: run_usl really aborts; QUEUED intents are removed before starting (terminal 'cancelled', error.type=aborted_by_user, abort marker); tasks ALREADY running (compile/test/screenshot) cannot be cancelled mid-flight — the call refuses and says so, they finish on their own; terminal tasks are an idempotent no-op. Find ids with status(tasks=true).")]
+    public async Task<string> Abort(
+        [Description("Task id to cancel (optional; omit = the running USL script)")] string? task_id = null)
     {
-        Logger.Debug("AbortUsl called");
+        Logger.Debug($"Abort called task_id={task_id}");
         return await ExecuteAsync(async connection =>
         {
-            var resp = await connection.SendCommandAsync("usl_abort", null);
+            var parameters = task_id != null
+                ? JsonSerializer.Serialize(new { task_id }, JsonOptions)
+                : null;
+            var resp = await connection.SendCommandAsync("abort", parameters);
             return resp ?? JsonSerializer.Serialize(new ErrorResponse { Error = "No response from Unity" }, JsonOptions);
         });
     }

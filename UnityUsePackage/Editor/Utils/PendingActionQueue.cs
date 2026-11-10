@@ -64,10 +64,40 @@ namespace UnityUse.Editor.Utils
         {
             TaskRegistry.SetPendingIntentCompleter(Complete);
             EditorApplication.update += Tick;
+            // 用户面任务取消（abort 命令）的 Editor 半边：排队意图可撤，已开始/不可达
+            UnityUse.Runtime.Tasks.TaskAbort.TryCancelQueuedIntent = TryCancel;
             // 注意：恢复不在静态构造里做，推迟到首次 Tick——
             // 1) LogCommands 的日志订阅在域加载期间完成，恢复时的 abort marker 才能进日志缓冲；
             // 2) 各命令类经 [InitializeOnLoadMethod] 注册执行器，首次 update 前必然就绪，
             //    恢复的 rerun 意图才不会落入"无执行器"分支被误 abort。
+        }
+
+        /// <summary>
+        /// 用户面取消（abort 命令）：摘除尚未开始的排队意图，落 cancelled 终态并补发 abort
+        /// marker（与域重载取消同形，error.type=aborted_by_user）。已开始的返回 false——
+        /// 执行器已持有它，取消不可达；不在队列同样 false。
+        /// </summary>
+        public static bool TryCancel(string id)
+        {
+            PendingIntent? removed;
+            lock (_lock)
+            {
+                var intent = _pending.FirstOrDefault(i => i.id == id);
+                if (intent == null || intent.status != StatusQueued) return false;
+                _pending.Remove(intent);
+                removed = intent;
+            }
+
+            var first = TaskRegistry.Get(removed.id) == null ||
+                TaskRegistry.Complete(removed.id, TaskRegistry.StatusCancelled,
+                    new { kind = removed.kind, reason = "aborted_by_user" }, "aborted_by_user",
+                    "cancelled by abort before it started");
+            if (first)
+            {
+                OnAbortMarker?.Invoke(removed);
+                EmitLegacyTerminalMarker(removed, "cancelled by abort");
+            }
+            return true;
         }
 
         /// <summary>

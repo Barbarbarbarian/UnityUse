@@ -500,10 +500,15 @@ const SPECS: ToolSpec[] = [
     },
   },
   {
-    name: 'unity_use_usl_abort',
-    command: 'usl_abort',
-    description: 'Abort the running USL sequence script at the next frame boundary, releasing all held '
-      + 'keys/buttons (drag gets a synthetic endDrag). Harmless no-op when idle.',
+    name: 'unity_use_abort',
+    command: 'abort',
+    description: 'Cancel a task by task_id (find ids with unity_use_status tasks=true). Without task_id, '
+      + 'aborts the running USL script (next frame boundary, held keys/buttons released). Honest per-kind '
+      + 'capability: queued intents are removed before starting (cancelled + abort marker); already-running '
+      + 'compiles/tests/screenshot runs cannot be cancelled mid-flight — refused with an explanation.',
+    params: {
+      task_id: { type: 'string', description: 'Task ID to cancel (omit = the running USL script).' },
+    },
   },
 
   // NOTE: the six debug_* pipe commands (SteppableExecutor session protocol) are

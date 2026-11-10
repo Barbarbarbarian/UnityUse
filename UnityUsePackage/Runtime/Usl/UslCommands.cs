@@ -280,31 +280,8 @@ namespace UnityUse.Usl
             return result;
         }
 
-        // ── usl_abort ──
-
-        public static object AbortUsl(string? parametersJson)
-        {
-            var current = UslScheduler.Instance.Snapshot;
-            if (!UslScheduler.Instance.IsRunning)
-            {
-                return new AbortResult
-                {
-                    success = true,
-                    status = current.status,
-                    task_id = current.task_id,
-                    message = "no script running (idle/terminal)"
-                };
-            }
-
-            UslScheduler.Instance.RequestAbort();
-            return new AbortResult
-            {
-                success = true,
-                status = "abort_requested",
-                task_id = current.task_id,
-                message = "abort requested; takes effect at the next frame boundary (held inputs released)"
-            };
-        }
+        // ── usl_abort 已退役（2026-11-10）：abort 一级命令（Runtime.Tasks.TaskAbort）以
+        // task_id 为对象承接，无参形态直系继任"中止当前 USL"。能力分级与排队意图摘除见彼处。
 
         // ── 共用 ──
 
@@ -430,13 +407,6 @@ namespace UnityUse.Usl
             public UslFailureInfo? error;
             public string? note;
             public Dictionary<string, object>? input_backends;
-        }
-        public sealed class AbortResult
-        {
-            public bool success;
-            public string status = "";
-            public string task_id = "";
-            public string? message;
         }
     }
 }
