@@ -230,8 +230,13 @@ namespace UnityUse.ScriptExecutor
                         }
 
                         // 全局命名空间类型：用短名建索引，供 ResolveType 兜底解析
-                        // （如用户项目里无 namespace 的 QuitButton，其 Name == FullName）
-                        if (type.Namespace == null && !string.IsNullOrEmpty(type.Name))
+                        // （如用户项目里无 namespace 的 QuitButton，其 Name == FullName）。
+                        // 仅顶层类型（DeclaringType == null，2026-11-11 WaterTreatment/ASE 事故）：
+                        // 嵌套类型继承声明类型的 Namespace（全局类的嵌套类型 Namespace 也是 null），
+                        // 按短名入索引会让 ASE 的 WindowsUtil+Rect 以 "Rect" 抢在 using 组合之前
+                        // 静默压过 UnityEngine.Rect——裸名被劫持且 _resolvedTypeCache 污染全进程。
+                        // 嵌套类型经 "Parent.Nested" 全名或唯一后缀兜底（+短名边界）解析。
+                        if (type.Namespace == null && type.DeclaringType == null && !string.IsNullOrEmpty(type.Name))
                         {
                             // first-match-wins，不覆盖已存在的（与项目现有策略一致，不报歧义）
                             if (!_globalTypeCache.ContainsKey(type.Name))

@@ -1138,11 +1138,38 @@ namespace UnityUse.ScriptExecutor
                 return Activator.CreateInstance(type);
             }
 
-            // 查找匹配的构造函数
-            foreach (var ctor in type.GetConstructors())
+            var constructors = type.GetConstructors();
+            var sameArity = Array.FindAll(constructors, c => c.GetParameters().Length == args.Length);
+
+            // 第一轮·严格匹配：每参与形参类型精确实例匹配（枚举值对同枚举、bool 对 bool）。
+            // 反射顺序兜底（2026-11-11 WaterTreatment 事故）:Texture2D 在 2022.3 有三个 4 参
+            // 构造（TextureFormat/DefaultFormat/GraphicsFormat 系），宽松 ConvertValue 曾把
+            // TextureFormat.RGBA32(4) 按值转成 DefaultFormat(4)、false 转成 TextureCreationFlags(0)，
+            // 反射顺序第一个 (int,int,DefaultFormat,TextureCreationFlags) 被错绑——纹理格式全错。
+            // 严格轮先走，正解 (int,int,TextureFormat,bool) 不再依赖反射顺序。
+            foreach (var ctor in sameArity)
             {
                 var parameters = ctor.GetParameters();
-                if (parameters.Length != args.Length) continue;
+                var strictMatch = true;
+                for (int i = 0; i < parameters.Length; i++)
+                {
+                    if (args[i] == null || !parameters[i].ParameterType.IsInstanceOfType(args[i]))
+                    {
+                        strictMatch = false;
+                        break;
+                    }
+                }
+                if (strictMatch)
+                {
+                    LogSelectedConstructor(type, ctor, sameArity, strict: true);
+                    return ctor.Invoke((object[])args.Clone());
+                }
+            }
+
+            // 第二轮·宽松匹配：逐参 ConvertValue（数值提升/字面量转换等既有语义）
+            foreach (var ctor in sameArity)
+            {
+                var parameters = ctor.GetParameters();
 
                 bool match = true;
                 var convertedArgs = new object[args.Length];
@@ -1162,6 +1189,7 @@ namespace UnityUse.ScriptExecutor
 
                 if (match)
                 {
+                    LogSelectedConstructor(type, ctor, sameArity, strict: false);
                     return ctor.Invoke(convertedArgs);
                 }
             }
@@ -1184,6 +1212,18 @@ namespace UnityUse.ScriptExecutor
                 $"No matching constructor for '{type.Name}' with {args.Length} argument(s). Available: " +
                 string.Join("; ", type.GetConstructors().Select(c =>
                     $"{type.Name}({string.Join(", ", c.GetParameters().Select(p => p.ParameterType.Name))})")));
+        }
+
+        /// <summary>
+        /// 构造选择诊断（2026-11-11 WaterTreatment 事故）：同元数构造 ≥2（歧义形状）时
+        /// 打印选中的签名与轮次——多原生重载类型（Texture2D 等）错绑时一眼可见。
+        /// 唯一构造不打（噪音无信息）。
+        /// </summary>
+        private static void LogSelectedConstructor(Type type, ConstructorInfo ctor, ConstructorInfo[] sameArity, bool strict)
+        {
+            if (sameArity.Length < 2) return;
+            var sig = string.Join(", ", ctor.GetParameters().Select(p => p.ParameterType.Name));
+            UnityEngine.Debug.Log($"[UCMD] new {type.Name}({sig}) [{(strict ? "exact" : "converted")} match, {sameArity.Length} same-arity ctors]");
         }
 
         /// <summary>
@@ -1296,10 +1336,22 @@ namespace UnityUse.ScriptExecutor
                     return Enum.Parse(targetType, strValue);
                 }
 
-                // 尝试将值转换为基础类型再转换
-                var underlyingType = Enum.GetUnderlyingType(targetType);
-                var convertedValue = Convert.ChangeType(value, underlyingType);
-                return Enum.ToObject(targetType, convertedValue);
+                // 底层值兜底仅接受整型族（byte/short/uint/ulong 等）。C# 语义里枚举间与
+                // bool/浮点→枚举都不存在隐式转换，此前无卫兵的 ChangeType 兜底曾让
+                // TextureFormat.RGBA32(4) 按值滑进 DefaultFormat(4)、false→0 滑进
+                // TextureCreationFlags(0)——多原生重载类型（Texture2D）被静默错绑
+                // （2026-11-11 WaterTreatment 事故，绑定器两轮制为第二道防线）
+                if (value is byte || value is sbyte || value is short || value is ushort ||
+                    value is uint || value is ulong || value is char)
+                {
+                    var underlyingType = Enum.GetUnderlyingType(targetType);
+                    var convertedValue = Convert.ChangeType(value, underlyingType);
+                    return Enum.ToObject(targetType, convertedValue);
+                }
+
+                throw new InvalidCastException(
+                    $"cannot convert {sourceType.Name} to enum {targetType.Name} (only same enum, " +
+                    $"integer, or name string is accepted; cross-enum/bool/float would silently pick the wrong value)");
             }
 
             // 基本类型转换

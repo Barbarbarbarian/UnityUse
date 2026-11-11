@@ -241,7 +241,7 @@ UCMD 采用 **using-only 解析**（核心短名表 CoreTypeNames 已移除）�
 |--------|------------|------|------|
 | 1 | 完全限定名 | `System.Collections.Generic.List<string>` | 直接解析 |
 | 2 | using 命名空间组合（默认集 + 显式） | `List`, `Vector3`, `Button`（写了 `using UnityEngine.UI;` 时） | 按插入顺序首个命中者胜出；默认集见下方 |
-| 3 | 全局命名空间类型 | `QuitButton`, `MyHelper` | 无 `namespace` 声明的全局类型，按短名解析（first-match-wins）——与 C# 一致：全局类型在正常查找即命中，压过 using 导入的同名类型 |
+| 3 | 全局命名空间**顶层**类型 | `QuitButton`, `MyHelper` | 无 `namespace` 声明的**顶层**类型按短名解析（first-match-wins）——与 C# 一致：全局类型在正常查找即命中，压过 using 导入的同名类型。嵌套类型不参加（2026-11-11 修复：全局类的嵌套类型 `Namespace` 也是 null，曾以短名入索引劫持裸名——装了 ASE 的工程里裸 `Rect` 被静默解析到 `WindowsUtil+Rect` 而非 `UnityEngine.Rect`）；嵌套类型走 `Parent.Nested` 全名或唯一后缀兜底 |
 | 4 | 唯一后缀兜底 | `NavMeshAgent`, `TMP_Text` | 裸短名在全程序集恰有一个 `命名空间.短名` 匹配时解析；多个命中（如 `Button`：UI 与 UIElements 同名）报歧义并列出全部候选与 using 建议 |
 
 ### 默认导入集（无需显式 using）
