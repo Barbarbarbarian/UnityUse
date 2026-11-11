@@ -411,7 +411,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [USL (Unity Sequence Language)](Docs/USL.md) - Sequence-script design spec
 - [USL Input Recorder](Docs/USLRecorder.md) - Input recorder guide (record live input to .usl)
 - NAMING (2026-10-21, completed same day): USL / Unity Sequence Language end to end —
-  tools run_usl / usl_ref (usl_status absorbed by status; usl_abort retired into the task-level abort, 2026-11-10), files .usl, marker "usl finished",
+  tools run_usl / usl_ref (usl_status absorbed by status; usl_abort retired without replacement, 2026-11-11 — time-scale verdict: a seconds-scale caller cannot hit a frame-level abort window), files .usl, marker "usl finished",
   AND internal identifiers (UslDriver, UslScheduler, namespace UnityUse.Usl, dirs
   Runtime/Usl + Editor/Usl, grammar tools/antlr/UslLexer.g4 + UslParser.g4 with
   -package UnityUse.Usl.Antlr.Gen). The early-UIS historical name survives only in

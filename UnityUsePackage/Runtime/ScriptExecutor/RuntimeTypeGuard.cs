@@ -414,6 +414,8 @@ namespace UnityUse.ScriptExecutor
                 UslDriverHint
             },
             {
+                // abort 命令已整体退役（2026-11-11，时间尺度判例：秒级反应的 agent 命不中
+                // 帧级中止窗口）；本条目是退役的执法者——UCMD 直调即绕过退役，必须继续封
                 ("UnityUse.Usl.UslScheduler", "RequestAbort"),
                 UslDriverHint
             },

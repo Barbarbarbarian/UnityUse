@@ -12,17 +12,6 @@ it became a derived field), not official release dates.
 
 ### Added
 
-- **`abort` — task-level cancellation** (`abort [task_id]`, CLI/MCP/dsh, Editor and Player). Cancels any
-  task by id with honest per-kind capability: a running USL really aborts at the next frame boundary
-  (held inputs released — the no-argument form targets it directly); a QUEUED intent is removed before
-  it starts and lands in terminal `cancelled` (`error.type=aborted_by_user`) with an abort marker
-  naming the task; something already in flight (compile/test/screenshot) is REFUSED with an
-  explanation — Unity exposes no way to cancel it mid-run and it finishes on its own, so the error
-  points at `await_log "task completed id=..."` instead of inviting a re-submit. Terminal tasks are an
-  idempotent no-op (`already_completed`). Symmetric with `status --task-id` and isomorphic to MCP
-  tasks/cancel and host TaskStop. Retires the domain-named `usl_abort` on every surface (wire, CLI,
-  MCP, dsh); the no-argument form is its direct successor (same next-frame semantics, same held-input
-  release).
 - **Cancel-progress for long scripts** — scripts no longer have a wall-clock timeout (see Removed); in the editor a cancelable progress bar appears after ~1s and refreshes at statement boundaries ("executing line N"). Cancelling stops the script and reports that statements executed before that point already took effect and are not rolled back. Batchmode/headless and Players get no bar (no UI).
 - **Timeout recovery anchor** — when the client times out waiting for a response, the error now carries the request id and the client's send timestamp; when the command later finishes and its response can no longer be delivered, Unity logs the dead response (`Failed to send` / `Dropping stale response`) with that id and its success flag. `await_log --filter <id> --since <sent_at>` therefore yields the command's true outcome instead of a blind re-run. Applies to CLI and MCP.
 - **`timeout_sec` on the MCP execute_script / execute_code tools** (default 30s, max 3600s, matching the CLI's `--timeout`). The harness's own MCP wall clock still applies first (ZCode 30s, DSH 60s, Codex 300s) — the parameter description says so.
@@ -1883,10 +1872,15 @@ it became a derived field), not official release dates.
 
 ### Removed
 
-- **`usl_abort` retired (breaking) — absorbed by the task-level `abort`** — the domain-named verb
-  (noun_verb; every other action command is verb-first: run_usl, run_tests, refresh_assets) is
-  replaced by `abort [task_id]` on every surface. Migration: `usl_abort` → `abort` (same no-argument
-  behavior); targeting a specific run → `abort <task_id>`.
+- **`usl_abort` retired without replacement (breaking)** — the command-level abort surface is gone
+  entirely (wire, CLI, MCP, dsh). A cancel capability must match its caller's reaction time: an agent
+  notices, decides and sends on a seconds scale, while USL scripts are frame-driven and typically
+  finish within seconds — by the time an abort could arrive the run is over, and the only hittable
+  window (queued redundant refreshes during a compile) is idempotent and not worth a turn. A running
+  USL therefore cannot be aborted mid-flight: wait-until steps carry their own timeouts; a runaway
+  run is killed by triggering a domain reload (refresh_assets → aborted/domain_reload terminal). The
+  Editor keeps its internal safety nets (external-pause and exit-play auto-abort; the Input Recorder
+  window's manual Abort button), and UCMD remains barred from calling UslScheduler.RequestAbort.
 - **UCMD wall-clock timeout removed (breaking for scripts that relied on being cut off)** —
   the executor no longer aborts scripts at a time limit (default was 5s; the Control Panel
   field, the ExecutorSettings property and its sandbox guardrail entry are gone). It could

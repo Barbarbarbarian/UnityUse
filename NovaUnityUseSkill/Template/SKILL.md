@@ -49,7 +49,7 @@ UnityUse help <command>          # detailed help
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot; asynchronous paths return `task_id` and complete only when the file verdict is known |
 | `play_mode [--action=enter\|exit\|toggle]` | Enter/exit Play mode (Editor only); returns a reload-surviving `task_id`, wait for `task completed id=<id>` |
 | `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |
-| `usl <file> [--backend=...]` / `abort [task_id]` | One accepted USL run = one `task_id` (repeat/steps never create sub-Tasks). `abort` cancels ANY task by id: USL really aborts (inputs released); queued intents are removed (cancelled + abort marker); already-running compiles/tests are honestly refused — they finish on their own. No arg = the running USL |
+| `usl <file> [--backend=...]` | One accepted USL run = one `task_id` (repeat/steps never create sub-Tasks); a running script CANNOT be aborted mid-flight — wait-until steps carry their own timeouts; kill a runaway run by triggering a domain reload (refresh_assets). Progress: `status`'s usl section; terminal truth: `status --task-id` / `task completed` |
 | `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
 | `scan_test [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests asynchronously; returns `task_id`, full tree remains in the legacy marker |

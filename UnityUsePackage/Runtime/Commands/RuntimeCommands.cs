@@ -65,8 +65,7 @@ namespace UnityUse.Runtime
             handler.RegisterCommand("fill_inputfield", InputCommands.FillInputField);
             handler.RegisterCommand("run_usl", Usl.UslCommands.RunUsl);
             handler.RegisterCommand("usl_status", Usl.UslCommands.GetUslStatus);
-            handler.RegisterCommand("abort", Tasks.TaskAbort.Abort);
-        }
+                    }
 
         #region ping
 

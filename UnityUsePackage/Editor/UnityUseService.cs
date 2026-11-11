@@ -146,8 +146,7 @@ namespace UnityUse.Editor
             // UIS 输入脚本（P1：dispatch 后端 + 帧调度器，单飞三命令）
             _commandHandler.RegisterCommand("run_usl", Usl.UslCommands.RunUsl);
             _commandHandler.RegisterCommand("usl_status", Usl.UslCommands.GetUslStatus);
-            _commandHandler.RegisterCommand("abort", Runtime.Tasks.TaskAbort.Abort);
-            // Play 模式切换（Editor only）
+                        // Play 模式切换（Editor only）
             _commandHandler.RegisterCommand("play_mode", PlayModeCommands.SetPlayMode);
 
             // 资产刷新（触发 Unity 重新编译）

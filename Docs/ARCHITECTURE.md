@@ -83,7 +83,7 @@ UnityUsePackage
     │
     ├── Runtime/
     │   ├── Commands/
-    │   │   ├── RuntimeCommands (ping, status, list_hierarchy, get_object, find_objects, get_logs, capture_screenshot, execute_script, list_addons, click_ui, fill_inputfield, run_usl, usl_status*, abort)
+    │   │   ├── RuntimeCommands (ping, status, list_hierarchy, get_object, find_objects, get_logs, capture_screenshot, execute_script, list_addons, click_ui, fill_inputfield, run_usl, usl_status*)
     │   │   ├── Tasks/TaskRegistry (Editor SessionState / Player 进程内存的异步任务真值面)
     │   │   ├── InputCommands   (click_ui — 模拟输入分发后端，Editor/Player 共用)
     │   │   ├── AddonScanner    (Addon 扫描 + list_addons 命令)
@@ -227,7 +227,7 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `play_mode` | 进入/退出 Play 模式（Editor only；task 跨它触发的域重载） | ✓ | - |
 | `click_ui` | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列） | ✓ | ✓ |
 | `fill_inputfield` | 填写输入框文本（TMP/Legacy 双类型；MCP 工具名 fill_input_field） | ✓ | ✓ |
-| `run_usl` / `abort` | USL 时序脚本：一次运行一个 task_id / abort 以 task_id 取消（USL 真中止、排队意图摘除、进行中如实拒绝；reload 只终结不续跑） | ✓ | ✓ |
+| `run_usl` | USL 时序脚本：一次运行一个 task_id（开跑后不可中途取消——等待动词自带超时，失控 run 以域重载终止；reload 只终结不续跑） | ✓ | ✓ |
 | `status` | 只读快照：Editor=身份+play+编译裁决+usl；Player=身份+设备/存活+usl（节集合按平台裁剪） | ✓ | ✓ |
 | `profile_analyze` | Profiler 最差帧归因分析（只读缓冲，Editor only） | ✓ | - |
 | `debug_start/step/continue/stop/set_breakpoints/get_state` | 脚本调试器（管道直发，非 MCP 工具；实验性） | ✓ | - |
