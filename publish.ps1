@@ -264,6 +264,7 @@ foreach ($TargetPlatform in $Platforms) {
     # 此前照抄导致 Join-Path 收到 null 直接中断发布，2026-10-12 修复）
     Copy-Item -Path (Join-Path $ScriptDir "Docs/Embedded/script_ref") -Destination (Join-Path $PlatformDir "ScriptLanguage") -Recurse -Force
     Copy-Item -Path $CSharpCompatibilityFile -Destination (Join-Path $PlatformDir "CSharpCompatibility.md") -Force
+    Copy-Item -Path (Join-Path $ScriptDir "Docs/Limitations.md") -Destination (Join-Path $PlatformDir "Limitations.md") -Force
     Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
 
@@ -276,6 +277,10 @@ foreach ($TargetPlatform in $Platforms) {
     $um = [System.IO.File]::ReadAllText($UserManualPublished)
     $um = $um.Replace('../UnityUsePackage/Docs/', 'unity_use_package/Docs/')
     $um = $um.Replace('Embedded/script_ref/', 'ScriptLanguage/')
+    $lmPath = Join-Path $PlatformDir "Limitations.md"
+    $lm = [System.IO.File]::ReadAllText($lmPath)
+    $lm = $lm.Replace('Embedded/script_ref/', 'ScriptLanguage/')
+    [System.IO.File]::WriteAllText($lmPath, $lm, [System.Text.UTF8Encoding]::new($false))
     $um = $um.Replace('../NovaUnityUseSkill/Template/SKILL.md', 'unity_use_cli_skill/SKILL.md')
     $um = $um.Replace("- [架构设计](ARCHITECTURE.md) - 系统架构说明`n", "")
     [System.IO.File]::WriteAllText($UserManualPublished, $um, [System.Text.UTF8Encoding]::new($false))

@@ -142,40 +142,66 @@ NovaUnityUse 让您的 AI Agent 顺畅、高效、安全地操控 Unity——用
 
 CLI、MCP 与 DeepSeek Harness 插件（DSH）暴露**同一套核心工具面**——"可用性"列的少数例外即全部宿主差异；Runtime 列 = 目标为打包后 Player 时的可用性。每个成功响应的信封携带 `timestamp`（重入锚：该命令一切效应的日志均 ≥ 此值，可作 `get_logs --since` / `await_log --since` 参数），三种宿主一致。
 
-| 工具                                                                             | 可用性            | Runtime | 说明                                                   |
-| ------------------------------------------------------------------------------ | -------------- | :-----: | ---------------------------------------------------- |
-| `scan` / `pair`                                                                | ✓（DSH 由宿主管理连接） |    ✓    | 扫描并配对 Unity 实例（本地管道恒扫；局域网需两端显式开启 UDP 发现，或 host:port 直连）   |
-| `list_hierarchy`                                                               | ✓              |    ✓    | 列举场景层级                                               |
-| `get_object`                                                                   | ✓              |    ✓    | 获取 GameObject 详细属性                                   |
-| `find_objects`                                                                 | ✓              |    ✓    | 搜索场景物体（名称/组件类型）                                      |
-| `find_references`                                                              | ✓              |    -    | 查找引用了指定物体的所有场景物体（Editor only）                        |
-| `execute_script`                                                               | ✓              |    ✓    | **执行脚本（核心）**                                         |
-| `execute_code`                                                                 | ✓              |    ✓    | 内联执行 UCMD 代码（1-3 行探针；失败转储 Temp/last_error_code.ucmd） |
-| `list_addons`                                                                  | ✓              |    -    | 列出可用的 Addon 脚本                                       |
-| `get_logs`                                                                     | ✓              |    ✓    | 获取 Unity Console 日志（Runtime 环形缓冲区）                   |
-| `await_log`                                                                    | ✓              |    -    | 阻塞等待日志条目出现（现状为单连接轮询；跨域重载存活的重连容忍与 MCP parity 见 Roadmap S6，待 0.3.0） |
-| `capture_screenshot`                                                           | ✓              |    ✓    | 截图；异步路径返回 task_id，文件落盘/超时终结（Runtime 使用 ScreenCapture） |
-| `refresh_assets`                                                               | ✓              |    -    | 刷新并编译；返回 task_id + pre-state，Complete marker 携带跨域重载后的最终裁决（Editor only） |
-| `status`                                                                       | ✓              |    -    | 实例快照；Editor 另支持 `--task-id` 单查任务、`--tasks` 查活跃/近期任务 |
-| `scan_test`                                                                    | ✓              |    -    | 扫描 NUnit 测试（异步 task + 兼容 marker，Editor only）     |
-| `run_tests`                                                                    | ✓              |    -    | 运行 NUnit 测试（异步 task；NUnit 失败仍 completed，EditMode only）   |
-| `play_mode`                                                                    | ✓              |    -    | 进入/退出 Play 模式（Editor only；task 跨它触发的域重载）|
-| `click_ui`                                                                     | ✓              |    ✓    | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发）       |
-| `fill_input_field`                                                             | ✓              |    ✓    | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`）        |
-| `run_usl`                                                             | ✓              |    ✓    | 执行 USL 时序脚本；一次运行一个 task_id（CLI：`usl`）                      |
+#### 连接
+| 工具 | 可用性 | Runtime | 说明 |
+| --- | -------------- | :-----: | ------ |
+| `scan` / `pair`                       | ✓（DSH 由宿主管理连接） |    ✓    | 扫描并配对 Unity 实例（本地管道恒扫；局域网需两端显式开启 UDP 发现，或 host:port 直连）                |
 
-| `profile_analyze`                                                              | ✓              |    -    | Profiler 帧分析（Editor only；CLI 同名）                    |
-| `workflow` / `script_ref` / `usl_ref`                                          | ✓              |    -    | 自助文档工具（内容内嵌于二进制，离线可用；CLI 接入另以 references/ 目录获得同源文件）  |
+#### 场景探索与读取
+| 工具 | 可用性 | Runtime | 说明 |
+| --- | -------------- | :-----: | ------ |
+| `list_hierarchy`                      | ✓              |    ✓    | 列举场景层级                                                                 |
+| `get_object`                          | ✓              |    ✓    | 获取 GameObject 详细属性                                                     |
+| `find_objects`                        | ✓              |    ✓    | 搜索场景物体（名称/组件类型）                                                        |
+| `find_references`                     | ✓              |    -    | 查找引用了指定物体的所有场景物体（Editor only）                                          |
+
+#### 脚本执行与复用
+| 工具 | 可用性 | Runtime | 说明 |
+| --- | -------------- | :-----: | ------ |
+| `execute_script`                      | ✓              |    ✓    | **执行脚本（核心）**                                                           |
+| `execute_code`                        | ✓              |    ✓    | 内联执行 UCMD 代码（1-3 行探针；失败转储 Temp/last_error_code.ucmd）                   |
+| `list_addons`                         | ✓              |    -    | 列出可用的 Addon 脚本                                                         |
+
+#### UI 交互与时序自动化
+| 工具 | 可用性 | Runtime | 说明 |
+| --- | -------------- | :-----: | ------ |
+| `click_ui`                            | ✓              |    ✓    | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发）                         |
+| `fill_input_field`                    | ✓              |    ✓    | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`）                          |
+| `run_usl`                             | ✓              |    ✓    | 执行 USL 时序脚本；一次运行一个 task_id（CLI：`usl`）                                  |
+| `abort [task_id]`                     | ✓              |    ✓    | 取消任务（USL 真中止并释放输入；排队意图摘除+cancelled；进行中不可取消的如实拒绝）                       |
+
+#### 异步与观测
+| 工具 | 可用性 | Runtime | 说明 |
+| --- | -------------- | :-----: | ------ |
+| `get_logs`                            | ✓              |    ✓    | 获取 Unity Console 日志（Runtime 环形缓冲区）                                     |
+| `await_log`                           | ✓              |    -    | 阻塞等待日志条目出现（现状为单连接轮询；跨域重载存活的重连容忍与 MCP parity 见 Roadmap S6，待 0.3.0）      |
+| `status`                              | ✓              |    -    | 实例快照；Editor 另支持 `--task-id` 单查任务、`--tasks` 查活跃/近期任务                    |
+| `capture_screenshot`                  | ✓              |    ✓    | 截图；异步路径返回 task_id，文件落盘/超时终结（Runtime 使用 ScreenCapture）                  |
+
+#### 工程迭代：编译 · 测试 · 性能
+| 工具 | 可用性 | Runtime | 说明 |
+| --- | -------------- | :-----: | ------ |
+| `refresh_assets`                      | ✓              |    -    | 刷新并编译；返回 task_id + pre-state，Complete marker 携带跨域重载后的最终裁决（Editor only） |
+| `scan_test`                           | ✓              |    -    | 扫描 NUnit 测试（异步 task + 兼容 marker，Editor only）                           |
+| `run_tests`                           | ✓              |    -    | 运行 NUnit 测试（异步 task；NUnit 失败仍 completed，EditMode only）                 |
+| `play_mode`                           | ✓              |    -    | 进入/退出 Play 模式（Editor only；task 跨它触发的域重载）                               |
+| `profile_analyze`                     | ✓              |    -    | Profiler 帧分析（Editor only；CLI 同名）                                       |
+
+#### 自助文档
+| 工具 | 可用性 | Runtime | 说明 |
+| --- | -------------- | :-----: | ------ |
+| `workflow` / `script_ref` / `usl_ref` | ✓              |    -    | 自助文档工具（内容内嵌于二进制，离线可用；CLI 接入另以 references/ 目录获得同源文件）                    |
+
 
 > CLI 另有 `execute_stdin`（管道喂脚本）为 CLI 专属便利。
 >
-> **长操作选型**：MCP 工具调用受接入方（harness）自身的单次调用时长约束，通常远小于 CLI 的等待上限；预计运行超过半分钟的操作（构建、大批量脚本、长等待）建议改用宿主 shell 调 CLI（`UnityUse execute_script <file> --timeout=N`，上限 3600s，MCP 侧亦有 `timeout_sec` 参数）。异步命令（refresh/tests/截图）在两种接入形式下都返回 task_id，不受此限。
+> **长操作选型（2026-11 宿主调研）**：各 Harness 对单次 MCP 工具调用设有墙钟上限——ZCode 固定 30 秒（进度通知不延长）、DeepSeek Harness 60 秒、Codex 300 秒；Claude Code 上限宽（~28h，主会话 2 分钟起自动转后台）。预计超过半分钟的操作（构建、大批量脚本、长等待）不要走 MCP 的 `execute_script`——用宿主 shell 调 CLI（`UnityUse execute_script <file> --timeout=N`，上限 3600s）更稳；异步命令（refresh/tests/截图）在两个接入形式下都返回 task_id，不受此限。
 
 接口的权威说明内建于工具本身：CLI 用 `UnityUse help <command>`，MCP 看 tools/list 的 schema；操作速查见 [NovaUnityUseSkill/Template/SKILL.md](NovaUnityUseSkill/Template/SKILL.md)。脚本语法请参阅 [Docs/Embedded/script_ref/overview.md](Docs/Embedded/script_ref/overview.md)（按章节一文件）。
 
 ## 脚本系统
 
-### UCMD：AI 驱动的主路径
+### Unity 命令脚本（UCMD）：AI 驱动的主路径
 
 `execute_script` 是 AI 操作 Unity 的核心入口。C# 风格脚本，可直接调用任意 Unity API：
 
@@ -202,7 +228,7 @@ for (var i = 0; i < 10; i++) {
 
 临时脚本工作流：AI 创建临时脚本文件（如 `Temp/xxx.ucmd`）→ 调用 `execute_script(script_path: "Temp/xxx.ucmd", delete_on_success: true)` → 执行成功后自动清理。
 
-#### Addon：可复用的参数化脚本
+#### Addon：可复用的参数化 UCMD 脚本
 
 Addon 是带 `@name`/`@param` 元数据的 `.ucmd` 脚本——同一份脚本，可被 AI 通过 `execute_script(args: ...)` 直接调用，也可被手动执行：
 
@@ -219,7 +245,7 @@ return newGo;
 
 内置 Addon 覆盖 UI 控件生成（toggle/slider/scroll_view/dropdown/input_field/button）、场景对象操作、资产查询、输入演练场等场景；`list_addons` 可列出并按名称/描述过滤。自己写 `.ucmd` 文件、加上 `@name`/`@param` 元数据即可被自动发现。
 
-### USL：帧级时序自动化
+### Unity 时序语言 (USL)：帧级时序自动化
 
 AI Agent 的"观察-决策"往返以秒计，而游戏的反应窗口以帧计——"面板一出现立刻点确认""长按 30 帧再松开"这类时序操作，靠 agent 逐条轮询永远赶不上。USL（Unity Sequence Language）把整段时序一次性下发，由 Unity 进程内按帧调度执行：
 
@@ -234,7 +260,7 @@ wait-until-active Canvas/MainHUD timeout 5s
 - **行式时序语言**：一行一个动作（click / drag / hold / type / key / scroll / wait…），目标优先用物体路径（`@Canvas/HUD/StartBtn`），坐标系钉死屏幕像素、左下原点；默认时序贴近物理真实——行间隐式隔帧、click 按下/抬起分帧，不喂单帧 down+up 这类真实玩家不会产生的变异输入
 - **wait 家族查询游戏状态**：`wait-until-active` / `wait-until-log` / `wait-until-true "<UCMD bool 表达式>"`——时序脚本可经 UCMD 表达式查询任意游戏状态（单向桥：USL 查状态，UCMD 永不驱动输入）
 - **失败语义明确**：中间步骤失败默认早停；`?` 行级容忍（尽力而为）、`!` 严格必须命中；`pause_on_finish` 跑完冻结编辑器（仅 Editor）——"世界只在脚本驱动期间前进"，agent 在暂停的确定性世界里断言、计算，再提交下一段
-- **双后端自动选择**：dispatch（uGUI 事件分发，编辑态/播放态可用）与 injected（Input System 虚拟设备，真实输入管线可见——游戏自己的轮询代码也能看到；实验特性）；运行中状态随 `status` 的 usl 节实时可查；运行中的脚本不可中途取消（等待动词自带超时，失控 run 以 `refresh_assets` 触发域重载终止）
+- **双后端自动选择**：dispatch（uGUI 事件分发，编辑态/播放态可用）与 injected（Input System 虚拟设备，真实输入管线可见——游戏自己的轮询代码也能看到；实验特性）；运行中状态随 `status` 的 usl 节实时可查、`abort`（无参=当前 USL）随时可中止
 - **人机闭环**：编辑器内置 Input Recorder 可把真人操作录成 `.usl` 脚本（[录制器指南](Docs/USLRecorder.md)）——"人演示一次 → agent 验证并重复 N 次"；可运行示例见 `UnityUsePackage/Samples~/USL/`
 
 运行：`run_usl`（CLI：`usl`）提交，一次被接受的运行一个 task_id，终态走 `await_log "task completed id=<task_id>"` 或 `status --task-id`（进度仍在 status 的 usl 节）；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。
@@ -296,6 +322,7 @@ CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户
 - [架构设计](Docs/ARCHITECTURE.md) - 系统架构与传输细节
 - [脚本语言](Docs/Embedded/script_ref/overview.md) - UCMD 语言速成与章节索引（`script_ref` 工具同源）
 - [C# 兼容性](Docs/CSharpCompatibility.md) - UCMD 与 C# 的行为差异
+- [功能边界](Docs/Limitations.md) - 系统做不到与不承诺的事（安全/执行模型/工具面/产品 Non-Goals 总索引）
 - [USL 时序脚本](Docs/USL.md) - USL 语言设计规范
 - [USL 输入录制器](Docs/USLRecorder.md) - 把实时操作录成 .usl 脚本
 - [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具

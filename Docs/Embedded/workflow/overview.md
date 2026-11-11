@@ -64,7 +64,7 @@ execute_code(code: 'log(GameObject.Find("Main Camera").name);')
 |---|---|
 | General results | `get_logs()` / `get_logs(level: "error")` |
 | Compilation after editing .cs | `refresh_assets` returns `task_id` + PRE-REFRESH `script_compile` (unimported additions/deletions are invisible); the Task completion carries the final post-state verdict. `raced_assemblies` = an edit saved mid-compile is missing from the dll → refresh again; an unchanged dll mtime after a content-identical edit is normal |
-| Async command results (refresh/tests/USL/screenshots) | wait for `task completed id=<task_id>` / query `status(task_id)`; legacy markers carry full details |
+| Async command results (refresh/tests/USL/screenshots) | commands return a `task_id` immediately — **poll `status(task_id: "<id>")`** until it reaches completed/failed/cancelled (MCP has no blocking-wait tool; each poll is one tool call, ~1s cadence is fine). Legacy markers are detail channels; `get_logs(since: "<response timestamp>", filter: "task completed id=<id>")` works if you prefer log filtering |
 | Visual state | `capture_screenshot(view: "game")` — but for factual checks prefer reading back with `get_object`; screenshots are for visual confirmation |
 | Scene side effects | `list_hierarchy` / `get_object` against expectations — **changes made before a failure are not rolled back**; `unity_console_errors` in the error response is a clue that Unity silently rejected something |
 
@@ -92,6 +92,8 @@ status(task_id: "<task_id>")
 ```
 
 > **Note**: both commands are asynchronous and return `task_id` immediately. NUnit test failures still complete the Task (the counts are the result); compile/stale/start failures terminate as `failed`. `run_tests` supports EditMode only.
+>
+> **Waiting (MCP-specific)**: there is no blocking-wait tool on this surface — **you are the polling loop**. Call `status(task_id: "...")` per tool roundtrip (~1s cadence is fine) until completed/failed/cancelled, or scope `get_logs(since: "<response timestamp>", filter: ...)` with the response's envelope timestamp. All three clients (CLI / MCP / DSH) end at the same unified Task lifecycle; only the polling loop's home differs — CLI blocks inside `await_log`, MCP polls from the agent, DSH blocks inside the plugin with `wait=true`.
 
 ---
 

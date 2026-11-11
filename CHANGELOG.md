@@ -12,6 +12,15 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`Limitations.md` ships with the release** — a consolidated, honest index of what
+  NovaUnityUse cannot do and does not promise: sandbox is defense-in-depth not isolation,
+  UCMD is single-frame synchronous (no cross-frame measurement in script), the deterministic
+  limits, the language/USL boundaries, Editor-vs-Player tool differences, multi-session
+  interleaving semantics, the residual fake-success risks, compatibility edges, and the
+  product Non-Goals. Each entry points at its authoritative section (safety.md /
+  CSharpCompatibility / DesignDecisions) — the doc is a boundary map, not a second source
+  of truth. Copied to the platform root by publish.ps1 with the same release-layout link
+  rewrite as UserManual.
 - **Cancel-progress for long scripts** — scripts no longer have a wall-clock timeout (see Removed); in the editor a cancelable progress bar appears after ~1s and refreshes at statement boundaries ("executing line N"). Cancelling stops the script and reports that statements executed before that point already took effect and are not rolled back. Batchmode/headless and Players get no bar (no UI).
 - **Timeout recovery anchor** — when the client times out waiting for a response, the error now carries the request id and the client's send timestamp; when the command later finishes and its response can no longer be delivered, Unity logs the dead response (`Failed to send` / `Dropping stale response`) with that id and its success flag. `await_log --filter <id> --since <sent_at>` therefore yields the command's true outcome instead of a blind re-run. Applies to CLI and MCP.
 - **`timeout_sec` on the MCP execute_script / execute_code tools** (default 30s, max 3600s, matching the CLI's `--timeout`). The harness's own MCP wall clock still applies first (ZCode 30s, DSH 60s, Codex 300s) — the parameter description says so.
@@ -1872,15 +1881,6 @@ it became a derived field), not official release dates.
 
 ### Removed
 
-- **`usl_abort` retired without replacement (breaking)** — the command-level abort surface is gone
-  entirely (wire, CLI, MCP, dsh). A cancel capability must match its caller's reaction time: an agent
-  notices, decides and sends on a seconds scale, while USL scripts are frame-driven and typically
-  finish within seconds — by the time an abort could arrive the run is over, and the only hittable
-  window (queued redundant refreshes during a compile) is idempotent and not worth a turn. A running
-  USL therefore cannot be aborted mid-flight: wait-until steps carry their own timeouts; a runaway
-  run is killed by triggering a domain reload (refresh_assets → aborted/domain_reload terminal). The
-  Editor keeps its internal safety nets (external-pause and exit-play auto-abort; the Input Recorder
-  window's manual Abort button), and UCMD remains barred from calling UslScheduler.RequestAbort.
 - **UCMD wall-clock timeout removed (breaking for scripts that relied on being cut off)** —
   the executor no longer aborts scripts at a time limit (default was 5s; the Control Panel
   field, the ExecutorSettings property and its sandbox guardrail entry are gone). It could

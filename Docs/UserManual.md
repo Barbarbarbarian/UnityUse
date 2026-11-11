@@ -339,12 +339,14 @@ UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
 | 命令 | 说明 |
 |------|------|
 | `usl` | 执行 `.usl` 时序脚本或内联代码；一次被接受的运行一个 task_id |
+| `abort [task_id]` | 任务级取消：USL 真中止并释放按住的输入；排队意图摘除（cancelled + abort marker）；进行中的编译/测试等不可取消的如实拒绝；已终态幂等。无参 = 当前 USL |
 
 ```bash
 UnityUse usl login_flow.usl
 UnityUse await_log --filter "task completed id=<task_id>" --since "<响应 timestamp>"
 UnityUse usl --code='click @Canvas/OKBtn' --backend=dispatch
 UnityUse status   # 进度在 usl 节；最终真值用 status --task-id
+UnityUse abort
 ```
 
 语法速览与完整参考见 `usl_ref` 命令（见下文"文档命令"）。
@@ -355,6 +357,16 @@ UnityUse status   # 进度在 usl 节；最终真值用 status --task-id
 |------|------|
 | `get_logs` | 获取 Unity Console 日志（Runtime: 环形缓冲区最近 4000 条） |
 | `await_log` | 阻塞等待日志条目出现（`--filter` 正则；客户端轮询 get_logs；仅 CLI，exit 0=命中 / 5=超时可重试） |
+
+#### 三种客户端的异步等待对比
+
+底层契约三者一致（统一 Task 生命周期、marker 为明细通道、envelope timestamp 锚点），差别只在**轮询循环住在哪**：
+
+| 客户端 | 阻塞等待 | 任务查询 | 长脚本耐心 |
+|---|---|---|---|
+| CLI | `await_log`（唯一等待面；每次轮询新建连接，跨域重载存活） | `status --task-id` | `--timeout` |
+| MCP | 无阻塞等待工具——**agent 自身是轮询循环**（`status(task_id)` 每 ~1s 一次工具调用即可） | `status(task_id)` / `status(tasks=true)` | `timeout_sec`（宿主自身的墙钟可能先行生效） |
+| DSH 插件 | `wait=true`（插件内每 500ms 轮询 status，可中止） | 同 MCP | `timeout_sec`（每调用覆盖） |
 | `capture_screenshot` | 截取视图；异步路径返回 task_id，文件落盘/超时才是终态 |
 
 ```bash
@@ -765,5 +777,6 @@ UnityUse pair /path/to/target/project  # 按工程路径选择目标
 
 - [脚本语言参考](Embedded/script_ref/overview.md) - 完整的 UCMD 语法说明（章节目录）
 - [与 C# 兼容性说明](CSharpCompatibility.md) - UCMD 与 C# 行为差异对照
+- [功能边界](Limitations.md) - 系统做不到与不承诺的事（发布物随附）
 - [架构设计](ARCHITECTURE.md) - 系统架构说明
 - [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具

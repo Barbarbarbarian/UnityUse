@@ -63,3 +63,6 @@ tools/UcmdHarness/obj/
 *.tokens.meta
 
 dsh-plugin/Docs/
+
+# local-only planning docs (not a public commitment)
+Docs/Roadmap.local.md
