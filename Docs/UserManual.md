@@ -339,14 +339,12 @@ UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
 | 命令 | 说明 |
 |------|------|
 | `usl` | 执行 `.usl` 时序脚本或内联代码；一次被接受的运行一个 task_id |
-| `abort [task_id]` | 任务级取消：USL 真中止并释放按住的输入；排队意图摘除（cancelled + abort marker）；进行中的编译/测试等不可取消的如实拒绝；已终态幂等。无参 = 当前 USL |
 
 ```bash
 UnityUse usl login_flow.usl
 UnityUse await_log --filter "task completed id=<task_id>" --since "<响应 timestamp>"
 UnityUse usl --code='click @Canvas/OKBtn' --backend=dispatch
 UnityUse status   # 进度在 usl 节；最终真值用 status --task-id
-UnityUse abort
 ```
 
 语法速览与完整参考见 `usl_ref` 命令（见下文"文档命令"）。
