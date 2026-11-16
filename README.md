@@ -101,9 +101,9 @@ flowchart LR
     NU <--> PKG
     PKG -->|"Unity API"| U1
 
-    %% 置顶钉序：不可见边把 NovaUnityUse 组排到 Harness 容器最上（ dagre 的自发布局会把它沉到靠近 Unity 的底部）
+    %% 置顶钉序：不可见边把三组链成严格纵向排序（ NU 最上—— dagre 的自发布局会把它拖向 Unity 一侧）
     NU ~~~ NATIVE
-    NU ~~~ OTHER
+    NATIVE ~~~ OTHER
 
     classDef nu fill:#2d7d46,stroke:#1a5c30,color:#ffffff,font-weight:bold
     class SKILL,MCPS,DSH,PKG nu
