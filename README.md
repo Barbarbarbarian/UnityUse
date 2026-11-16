@@ -61,7 +61,7 @@ NovaUnityUse 让您的 AI Agent 顺畅、高效、安全地操控 Unity——用
 
 ```mermaid
 flowchart LR
-    subgraph
+    subgraph HARNESS[" "]
         direction TB
         AGENT["Harness（Claude Code / DeepSeek Harness 等，任选其一）"]
 
