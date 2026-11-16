@@ -15,23 +15,29 @@
 
 ## Runtime 模式可用命令
 
-| 命令                   | 支持  | 说明                                                                     |
-| -------------------- | :-: | ---------------------------------------------------------------------- |
-| `scan` / `pair`      |  ✅  | 同 Editor；TCP 经 UDP 探测发现（`--include-lan`，两端显式开启）                |
-| `list_hierarchy`     |  ✅  | 场景层级（无 Prefab/asset_path）                                              |
-| `execute_script`     |  ✅  | UCMD 脚本（无 `UnityEditor` 默认导入——Player 中该程序集不存在）                         |
-| `get_object`         |  ✅  | `scene_path` / `instance_id`；`asset_path` 仅 Resources 目录               |
-| `find_objects`       |  ✅  | 名称（子串/正则）与组件类型搜索完整支持                                                   |
-| `list_addons`        |  ✅  | 与 Editor 同一扫描器；打包 Player 通常无源码 .ucmd，结果可能为空                            |
-| `click_ui`           |  ✅  | dispatch 后端，同 Editor                                                   |
-| `get_logs`           |  ✅  | 环形缓冲（最近 4000 条）；支持 level/filter/since/count                            |
-| `status`             |  ✅  | 只读快照：身份 + 平台/设备（platform/device/os/screen）+ 存活面（uptime/focused/persistent_data）+ usl；`task_id`/`tasks` 查询进程内存 TaskRegistry（无 compile 节——Player 不编译） |
-| `capture_screenshot` |  ✅  | 仅 Game 视图；返回 task_id，`RuntimeScreenshotWatcher` 以新鲜非空文件或 10s 超时终结（远程路径标注 `(remote)`） |
+| 命令 | 说明 |
+| --- | ------ |
+| `scan` / `pair` | 同 Editor；TCP 经 UDP 探测发现（`--include-lan`，两端显式开启） |
+| `list_hierarchy` | 场景层级（无 Prefab/asset_path） |
+| `execute_script` / `execute_code` | UCMD 脚本与内联代码（无 `UnityEditor` 默认导入——Player 中该程序集不存在） |
+| `get_object` | `scene_path` / `instance_id`；`asset_path` 仅 Resources 目录 |
+| `find_objects` | 名称（子串/正则）与组件类型搜索完整支持 |
+| `fill_inputfield` | 填写输入框文本（TMP/Legacy 双类型），同 Editor |
+| `run_usl` | USL 时序脚本；一次运行一个 task_id（CLI：`usl`） |
+| `list_addons` | 与 Editor 同一扫描器；打包 Player 通常无源码 .ucmd，结果可能为空 |
+| `click_ui` | dispatch 后端，同 Editor |
+| `get_logs` | 环形缓冲（最近 4000 条）；支持 level/filter/since/count |
+| `status` | 只读快照：身份 + 平台/设备（platform/device/os/screen）+ 存活面（uptime/focused/persistent_data）+ usl；`task_id`/`tasks` 查询进程内存 TaskRegistry（无 compile 节——Player 不编译） |
+| `capture_screenshot` | 仅 Game 视图；返回 task_id，`RuntimeScreenshotWatcher` 以新鲜非空文件或 10s 超时终结（远程路径标注 `(remote)`） |
+
+> 未列出的命令（`refresh_assets` / `play_mode` / 测试 / 引用查找 / Profiler 等）为 Editor only，调用会得到明确报错。
+
+## 注意事项
 
 ## 注意事项
 
 - **后台运行**：Runtime 服务自动开启 `Application.runInBackground`，Player 失焦时管道保持响应。TaskRegistry 为进程内存：场景切换/域无关，进程重启清空。
-- **完整日志**：CLI 没有独立 `ping` 命令（仅内部握手与 `play_mode --wait` 轮询用）；完整日志路径（`Application.consoleLogPath`，即 Player.log）随 ping/status 载荷返回。要看环形缓冲之外的完整日志直接读 Player 日志：Windows 在 `<用户>/AppData/LocalLow/<公司>/<产品>/Player.log`。
+- **完整日志**：CLI 没有独立 `ping` 命令（仅内部握手用）；完整日志路径（`Application.consoleLogPath`，即 Player.log）随 ping/status 载荷返回。要看环形缓冲之外的完整日志直接读 Player 日志：Windows 在 `<用户>/AppData/LocalLow/<公司>/<产品>/Player.log`。
 - **编辑器专属能力不可用**：`refresh_assets`/`play_mode`/`scan_test`/`run_tests`/`find_references`/`profile_analyze`/`record_input`（已移除）均为 Editor only——Runtime 连接上调用会得到明确报错。
 - **is_playing 恒 true**：Player 无"编辑态"概念（构建即播放态），该字段无判别意义；判断存活/重启用 status 的 `uptime_seconds`，判断挂起用 `is_focused`（移动端后台会真挂起）。
 - 脚本语言面差异：`UnityEditor` API 不可用（程序集不存在）；`DebugUtils` 在非 Development 构建中被编译剔除；非公共成员读取在 Release 构建被拦截。沙箱与构建差异详见 `script_ref` 的 safety 章节（本包 references/script_ref/safety.md）。

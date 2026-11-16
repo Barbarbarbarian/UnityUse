@@ -1352,23 +1352,6 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
-- **Multi-overload native constructors no longer mis-bind (`new Texture2D(w, h, TextureFormat.RGBA32, false)` built a YUY2 texture)** —
-  Unity 2022.3 has THREE 4-arg Texture2D constructors (TextureFormat/DefaultFormat/GraphicsFormat families);
-  the binder took the first same-arity constructor in reflection order and the lenient converter happily
-  turned `TextureFormat.RGBA32(4)` into `DefaultFormat(4)` by value and `false` into
-  `TextureCreationFlags(0)` — the DefaultFormat ctor won and the texture came out with a packed
-  format (SetPixel/Apply/GetPixel returned noise, EncodeToPNG produced a garbage image). The binder now
-  runs an exact-match pass first (arg types must instance-match parameter types) before the converted
-  pass, and enum-target conversion rejects cross-enum / bool / float sources (only same-enum, integer,
-  or name-string accepted). Same-arity-overloads selections are logged when a type has 2+ candidates
-  (`[UCMD] new Texture2D(Int32, Int32, TextureFormat, Boolean) [exact match, N same-arity ctors]`).
-- **Bare type names are no longer hijacked by nested types of global classes** — a nested type inherits
-  its declaring type's namespace, so ASE's `WindowsUtil+Rect` (global class, namespace == null) was
-  indexed under the bare short name "Rect" and silently won over `UnityEngine.Rect` BEFORE using
-  directives were even consulted (a project with Amplify Shader Editor made every bare `Rect` — new,
-  typeof, static calls — resolve to the constructor-less ASE struct). The global-type short-name index
-  now admits only top-level types (DeclaringType == null); nested types resolve via `Parent.Nested` or
-  the unique-suffix fallback (which keeps listing all candidates on ambiguity).
 - **Player script compiles no longer pollute the editor compile verdict** — `PlayerBuildInterface`/`BuildPlayer` share the CompilationPipeline events with editor compiles, and a player-defines error (code inside `#if !UNITY_EDITOR` that the editor domain never even compiles) landed in the compile-error ledger: refresh/status then reported `compile_failed` and run_tests refused until the next successful editor compile, for an error that cannot be reproduced in the editor. Both ledgers now accept events only for `Library/ScriptAssemblies/` assemblies (player-domain events carry the player output path, e.g. `Temp/<out>/Foo.dll` — verified live). The window ledger also stops opening windows from player-domain NotRequired/Finished, which never describe the editor dll's content.
 - **Content-identical edits no longer leave scripts permanently "stale"** — after `touch`,
   `git checkout`, or reverting a file to its last-compiled text, Bee recompiles to byte-identical

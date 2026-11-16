@@ -57,6 +57,10 @@ execute_code(code: 'log(GameObject.Find("Main Camera").name);')
 
 > **Note**: `execute_script(script_path: ..., delete_on_success: true)` **deletes the script file** on success — meant for temp scripts; do not enable it for scripts you need to re-run. On failure, inline code is automatically dumped to `Temp/last_error_code.ucmd`; fix it and re-run via `execute_script`.
 
+### UCMD can't express it? Drop to C# (fallback)
+
+When UCMD cannot express a task, write real C# (e.g. `Assets/Editor/MyHelper.cs` with public static methods — Editor APIs OK there), compile it via `refresh_assets`, and call it back: `execute_code(code: 'return MyHelper.DoThing("x");')` (new files: import first via `execute_code` with `AssetDatabase.ImportAsset(path, ForceSynchronousImport)`; the compile triggers a domain reload — wait for it). Rules: **fallback only** when the UCMD workflow can't handle a task, not the default; the C# runs as project code — **the UCMD sandbox does not apply** (mind security); **clean up** task helpers when done (+ `refresh_assets`).
+
 ### 7. Verify the effect actually landed
 **"Command succeeded" ≠ "effect happened"** — choose the verification method by action type:
 

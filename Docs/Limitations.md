@@ -4,6 +4,8 @@
 > 机制类边界（安全类目定界表、语言不支持清单、产品 Non-Goals）的权威版本在各自文档，
 > 本文只在指针节索引、不重复。配套阅读：[用户手册](UserManual.md)、[C# 兼容性](CSharpCompatibility.md)、[UCMD 语言速成](Embedded/script_ref/overview.md)。
 
+> **多数条目存在 C# 兜底路径**：写 C# 文件（公共静态方法）、`refresh_assets` 编译后经 `execute_code` 调用，具体实现由 agent 决定——可覆盖跨帧、等待、沙箱受限 API 类的限制；Frame Debugger 类管线内省与产品 Non-Goals 连 C# 也无法绕过。兜底代码是项目代码（**不受 UCMD 沙箱约束**），仅作兜底、注意安全、用后清理。
+
 ## 1. 图形与渲染调试：没有 Frame Debugger 类能力
 
 - 无法逐 draw call 检查一帧——渲染顺序、谁在画什么、overdraw、pass 结构都不可见。"这个物体为什么没被画出来 / 为什么画了两次 / 被谁挡住了"没有打包诊断。

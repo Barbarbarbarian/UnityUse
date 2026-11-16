@@ -133,7 +133,7 @@ MCP 已包含“工作流程”和“语言参考”工具。AI Agent 可借助�
 
 **方式三：DeepSeek 插件（DSH）**
 
-DeepSeek Harness 用户可把发布包中的 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 Harness（按 DeepSeek Harness 的插件安装方式）。同一套核心工具以宿主原生工具面暴露（无需 schema 发现），另含全套脚本调试工具。
+DeepSeek Harness 用户可把发布包中的 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 Harness（按 DeepSeek Harness 的插件安装方式）。同一套核心工具以宿主原生工具面暴露（无需 schema 发现）；脚本调试走编辑器的 Script Debugger 窗口（debug_* 命令未封装为工具面）。
 
 > **注意**：MCP 和 CLI Skill 方式二选一即可，无需同时安装；DeepSeek 插件与二者也不冲突。
 

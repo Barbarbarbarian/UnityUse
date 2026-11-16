@@ -7,19 +7,11 @@
 
 但是实际情况比理想状况更复杂，而且复杂的方式不止一种。例如对于操作编辑器删除场景物体的任务，Agent 很容易生成类似的语句：
 ```csharp
-Object.Destroy(ObjToBeDestroy); // Assume ObjToBeDestroy exists，not "fake null"
+Object.Destroy(ObjToBeDestroy); // Assume ObjToBeDestroy exists (not "fake null")
 ```
 如果在编辑器下完全按照 Unity C# 的方式来执行：`Object.Destroy` 的延迟销毁挂在帧末，而编辑模式没有帧循环——ObjToBeDestroy 可能永远不会从编辑器里消失。脚本执行的行为和结果确实符合相应 C# 代码在被 Unity 执行时的语义，但这是 Agent 所期待的行为吗？UCMD 在编辑器下将其改调 `Undo.DestroyObjectImmediate`（立即销毁，且可撤销）。
 
-另一类问题方向相反：代码完全合法、执行也"成功"，后果却静默偏离预期。例如反射写入私有字段：
-
-```csharp
-var list = new List<int> { 1, 2, 3 };
-typeof(List<int>).GetField("_size", BindingFlags.NonPublic | BindingFlags.Instance)
-                 .SetValue(list, 0);   // C# 合法且可执行；UCMD 拦截并直接指路正确写法
-```
-
-UCMD 拦截反射写入并给出正确通道（Unity 对象的序列化字段 → `PropUtils.SetProperty`，有 Undo 且持久化；纯 C# 对象 → `DebugUtils.SetFieldValue`）。动机是**正确性**而不只是安全：裸反射写改的是内存镜像，对 Unity 序列化字段而言会在编辑器下次序列化回写时静默还原——"明明改了又变回去"。
+另一类问题方向相反：代码完全合法、执行也"成功"，后果却可能静默偏离预期——典型如反射写入序列化字段（绕过 Undo 与脏标记管线，写入可能不落盘或被旧序列化快照覆盖）。对这类"合法但危险/易错"的路径，UCMD 的答案是**统一拦截并指路正确通道**（如 `PropUtils.SetProperty` / `DebugUtils.SetFieldValue`），完整拦截类目收录在[安全限制章节](Embedded/script_ref/safety.md)，本文不展开。
 
 因此，UCMD 在少数情况下与 Unity 执行 C# 代码的行为刻意不一致——有时比 C# 更贴心（编辑器语境的立即销毁与撤销），有时比 C# 更严格（拦截合法但后果错误的路径），有时更宽容（放行 Agent 语料里的常见写法）——来让脚本的执行更符合实际使用时的预期。
 

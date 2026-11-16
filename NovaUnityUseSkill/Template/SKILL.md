@@ -335,6 +335,19 @@ UnityUse get_object "scene:DontDestroyOnLoad/Enviro 3"
 UnityUse list_hierarchy "scene:DontDestroyOnLoad"
 ```
 
+## UCMD Can't Express It? Drop to C# (Fallback)
+
+When a task exceeds what UCMD can express, the fallback is to write real C# and call it back:
+
+1. Write `Assets/Editor/MyHelper.cs` (Editor APIs OK there; runtime APIs → any runtime folder) with **public static** methods
+2. Compile: `UnityUse execute_code --code 'UnityEditor.AssetDatabase.ImportAsset("Assets/Editor/MyHelper.cs", UnityEditor.ImportAssetOptions.ForceSynchronousImport); UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation();'` — new files need the explicit import (background discovery may pause); this triggers a domain reload, so wait for it before the next call (or just `refresh_assets` and check `script_compile`)
+3. Call it: `UnityUse execute_code --code 'return MyHelper.DoThing("x");'` — bare short names resolve like any type
+
+Rules:
+- **Fallback only**: prefer UCMD (script / Addon); drop to C# only when the UCMD workflow cannot handle the task — how to implement the C# side is your call
+- **Security**: the C# runs as project code — **the UCMD sandbox does not apply**; treat it with the same care as any project source, and never vendor downloaded code without review
+- **Cleanup**: delete task helpers when done (or fold them into the project properly), then `refresh_assets`
+
 ## Async Commands & Domain Reloads
 
 Cross-frame commands (`refresh_assets`, `run_tests`, `scan_test`, `play_mode`, asynchronous `capture_screenshot`, `run_usl`/`click_ui --real`) follow the **stub + task_id + terminal marker** contract. Wait for THIS submission with `UnityUse await_log --since "<response timestamp>" --filter "task completed id=<task_id>"` (exit 0 = matched, 5 = wait timed out and is retryable). Fast tasks may finish before your await starts — the `--since` anchor plus exact ID prevents both misses and stale-marker false hits. Caveat: an await that spans a domain reload currently dies with a connection error (single-connection polling) — the task_id is durable, so after a reload just re-issue the same await or `status --task-id` to pull the terminal state. Legacy command markers (run_tests finished, usl finished, screenshot_* finished) remain detail channels, not identity.
