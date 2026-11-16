@@ -12,6 +12,16 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **reflection-write rejection copy states the verified risks** — the Tip
+  ("silently reverted at the next serialization pass") claimed a revert
+  behavior that did not reproduce against an edit-mode scene object
+  (live-verified: the raw write propagates to the serialized view
+  immediately). The Tip and the DebugUtils warning now state the verified
+  risks instead: the write bypasses Undo and the modified-tracking
+  pipeline — not persisted (lost on reload unless the scene is dirtied by
+  another change) and can be silently overwritten by later serialization
+  passes or stale Inspector views. Guidance (PropUtils / DebugUtils
+  channels) unchanged
 - **`Limitations.md` ships with the release** — a consolidated, honest index of what
   NovaUnityUse cannot do and does not promise: sandbox is defense-in-depth not isolation,
   UCMD is single-frame synchronous (no cross-frame measurement in script), the deterministic

@@ -678,7 +678,7 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 设计动机：
 
 - **读侧没有可划的边界**——`DebugUtils.GetFieldValue` 与 `field.GetValue` 能力完全等价（前者内部就是反射实现）：拦截一种拼写，同样的读取换个名字仍然可达，安全增益为零，唯一效果是逼 agent 多走一轮改写。所以读不设界
-- **写侧边界由后果决定**——裸写有可观测的错误后果：反射写改的是内存镜像，编辑器下次序列化回写时静默还原（"明明改了又变回去"的灵异现场）；PropUtils 经 SerializedObject 才有 Undo 与持久化。写路由是为了**正确性**，不只是安全
+- **写侧边界由后果决定**——裸写绕过 Undo 与脏标记管线：改动仅存于内存（场景未被标记修改，不落盘，重载即丢），且可能被后续序列化/Inspector 回写覆盖；PropUtils 经 SerializedObject 才有 Undo 与持久化。写路由是为了**正确性**，不只是安全
 - **任意 Invoke 是最尖的边缘**——可调任何私有编辑器 API，是崩编辑器的主要风险面
 - DebugUtils.SetFieldValue 对 Unity 对象的序列化字段裸写在编辑器非播放模式下输出回滚警告（不阻断）
 

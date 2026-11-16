@@ -96,7 +96,8 @@ namespace UnityUse.Runtime
 
         /// <summary>
         /// 序列化字段裸写陷阱警告（仅编辑器非播放模式——播放态内存值即真相，无回滚问题）：
-        /// 裸写改的是内存镜像，编辑器下次序列化回写时会静默回滚；需持久化请用 PropUtils.SetProperty。
+        /// 裸写绕过 Undo 与脏标记管线：改动仅存于内存（未标记场景修改，不落盘，重载即丢），
+        /// 可能被后续序列化/Inspector 回写覆盖；需持久化请用 PropUtils.SetProperty。
         /// </summary>
         private static void WarnIfSerializedFieldWrite(object obj, FieldInfo field, string fieldName)
         {
@@ -106,7 +107,8 @@ namespace UnityUse.Runtime
             if (!isSerialized) return;
             UnityEngine.Debug.LogWarning(
                 $"[DebugUtils] Raw write to serialized field '{fieldName}' on Unity object '{unityObj.name}': " +
-                "not persisted and will be reverted at the next serialization pass. " +
+                "not undoable and not marked as modified — the change lives only in memory (lost on reload unless " +
+                "the scene is dirtied by another change) and can be silently overwritten by later serialization passes. " +
                 "Use PropUtils.SetProperty(obj, \"fieldName\", value) for a persisted, undoable change (Editor).");
 #endif
         }

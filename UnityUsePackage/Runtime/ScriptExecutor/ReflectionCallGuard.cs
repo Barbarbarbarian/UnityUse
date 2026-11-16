@@ -78,8 +78,10 @@ namespace UnityUse.ScriptExecutor
                    "PropUtils.SetProperty(obj, \"fieldName\", value) — Undo support and persisted via SerializedObject (Editor).\n" +
                    "  - Plain C# object, non-serialized runtime field, or Player builds: " +
                    "DebugUtils.SetFieldValue(obj, \"fieldName\", value).\n" +
-                   "Tip: raw reflection writes on serialized fields are silently reverted at the next serialization pass — " +
-                   "that is why they are routed through the supported write APIs.";
+                   "Tip: raw reflection writes bypass Undo and the modified-tracking pipeline — the value may look applied but " +
+                   "is not persisted (the scene/asset is not marked modified, so it is lost on reload) and can be silently " +
+                   "overwritten by later serialization passes or stale Inspector views; that is why they are routed through " +
+                   "the supported write APIs.";
         }
 
         /// <summary>调用文案：任意私有方法调用不支持。</summary>
