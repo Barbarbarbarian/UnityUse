@@ -1400,6 +1400,15 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **findType/getType lookups are now indexed (miss latency 494ms → ~0ms)** — the cross-assembly
+  search linearly scanned every loaded assembly per call; an agent looping over names that don't
+  exist accumulated half-second stalls per call (the run3d "findType scan timeout" verdict).
+  Preload now builds a short-name index alongside the full-name cache (forwarded-type deduped);
+  post-Preload assembly loads are folded in via a copy-on-write AssemblyLoad handler, and the
+  Player (which has no InitializeOnLoad) self-bootstraps the index lazily. Lookup semantics are
+  locked by tests: full-name-exact first, then short-name first-match in assembly order;
+  ambiguity candidates keep the FullName-suffix definition (bare global types excluded).
+
 - **Player script compiles no longer pollute the editor compile verdict** — `PlayerBuildInterface`/`BuildPlayer` share the CompilationPipeline events with editor compiles, and a player-defines error (code inside `#if !UNITY_EDITOR` that the editor domain never even compiles) landed in the compile-error ledger: refresh/status then reported `compile_failed` and run_tests refused until the next successful editor compile, for an error that cannot be reproduced in the editor. Both ledgers now accept events only for `Library/ScriptAssemblies/` assemblies (player-domain events carry the player output path, e.g. `Temp/<out>/Foo.dll` — verified live). The window ledger also stops opening windows from player-domain NotRequired/Finished, which never describe the editor dll's content.
 - **Content-identical edits no longer leave scripts permanently "stale"** — after `touch`,
   `git checkout`, or reverting a file to its last-compiled text, Bee recompiles to byte-identical

@@ -524,8 +524,10 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 诊断用：全名缓存中所有 FullName 以 ".短名"/"+短名" 结尾的类型（歧义候选全集）。
-        /// 仅在解析失败路径调用（报错文案构建），无缓存。
+        /// 诊断用：短名的全部歧义候选（解析失败路径的报错文案构建）。
+        /// 索引查询（2026-11-17 与 FindTypeInAssemblies 同批）。语义锁定（ShortNameSuffix
+        /// 测试实证）：与 findType 的 first-match 不同，这里匹配的是 FullName "后缀"——
+        /// 裸全局类型（FullName == Name，无分隔符）不算候选；消费端按 FullName != Name 过滤。
         /// </summary>
         internal static IReadOnlyList<Type> FindTypesByShortName(string shortName)
         {
@@ -536,16 +538,10 @@ namespace UnityUse.ScriptExecutor
                 return result;
             }
 
-            var dotSuffix = "." + shortName;
-            var plusSuffix = "+" + shortName;
-            foreach (var kv in _fullNameCache)
-            {
-                if (kv.Key.EndsWith(dotSuffix, StringComparison.Ordinal) ||
-                    kv.Key.EndsWith(plusSuffix, StringComparison.Ordinal))
-                {
-                    result.Add(kv.Value);
-                }
-            }
+            if (!_isPreloaded) PreloadAllTypes();
+            if (!_shortNameIndex.TryGetValue(shortName, out var list))
+                return result;
+            result.AddRange(list.Where(t => !string.IsNullOrEmpty(t.FullName) && t.FullName != t.Name));
             return result;
         }
 

@@ -32,29 +32,10 @@ namespace UnityUse.ScriptExecutor
         {
             if (string.IsNullOrEmpty(typeName)) return null;
 
-            Type found = null;
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                try
-                {
-                    foreach (var type in assembly.GetTypes())
-                    {
-                        // 优先匹配全名（精确）
-                        if (type.FullName == typeName)
-                            return type;
-
-                        // 短名匹配（first-match-wins）
-                        if (found == null && type.Name == typeName)
-                            found = type;
-                    }
-                }
-                catch
-                {
-                    // 忽略无法加载的程序集（与 PreloadAllTypes 一致）
-                }
-            }
-
-            return found;
+            // 索引查询（2026-11-17 run3d ISSUE-4.2：线性全扫 miss 实测 494ms，agent 循环
+            // 反复查不存在的名字时累积成"超时"表象）。语义与原单遍扫描等价：全名精确优先，
+            // 短名 first-match（索引 List 保程序集扫描序）。懒触发 Preload 见封装内
+            return ReflectionHelper.TryFindIndexed(typeName, out var match) ? match : null;
         }
 
         /// <summary>

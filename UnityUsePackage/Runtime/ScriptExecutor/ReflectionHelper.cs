@@ -11,8 +11,14 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     public static partial class ReflectionHelper
     {
-        // 全名类型缓存（只缓存完全限定名）
-        private static readonly Dictionary<string, Type> _fullNameCache = new Dictionary<string, Type>();
+        // 全名类型缓存（只缓存完全限定名）。非 readonly：AssemblyLoad 增量走 copy-on-write
+        // 整体替换（见 OnAssemblyLoad）——读者无锁拿旧快照（完整一致），写者原子发布新引用
+        private static Dictionary<string, Type> _fullNameCache = new Dictionary<string, Type>();
+
+        // 短名索引（type.Name → 该短名的全部类型，List 保程序集扫描序 = first-match 语义）。
+        // findType/FindTypesByShortName 的 O(1) 查询面（2026-11-17 run3d ISSUE-4.2：线性全扫
+        // 实测 miss 494ms/次，agent 循环里反复查不存在的名字时累积成"超时"表象）
+        private static Dictionary<string, List<Type>> _shortNameIndex = new Dictionary<string, List<Type>>();
 
         // 已解析类型缓存（用于缓存已解析的类型，包括泛型实例如 List&lt;string&gt;）
         private static readonly Dictionary<string, Type> _resolvedTypeCache = new Dictionary<string, Type>();
@@ -223,27 +229,7 @@ namespace UnityUse.ScriptExecutor
                 {
                     foreach (var type in assembly.GetTypes())
                     {
-                        // 只缓存完全限定名（避免短名称冲突）
-                        if (!string.IsNullOrEmpty(type.FullName))
-                        {
-                            _fullNameCache[type.FullName] = type;
-                        }
-
-                        // 全局命名空间类型：用短名建索引，供 ResolveType 兜底解析
-                        // （如用户项目里无 namespace 的 QuitButton，其 Name == FullName）。
-                        // 仅顶层类型（DeclaringType == null，2026-11-11 WaterTreatment/ASE 事故）：
-                        // 嵌套类型继承声明类型的 Namespace（全局类的嵌套类型 Namespace 也是 null），
-                        // 按短名入索引会让 ASE 的 WindowsUtil+Rect 以 "Rect" 抢在 using 组合之前
-                        // 静默压过 UnityEngine.Rect——裸名被劫持且 _resolvedTypeCache 污染全进程。
-                        // 嵌套类型经 "Parent.Nested" 全名或唯一后缀兜底（+短名边界）解析。
-                        if (type.Namespace == null && type.DeclaringType == null && !string.IsNullOrEmpty(type.Name))
-                        {
-                            // first-match-wins，不覆盖已存在的（与项目现有策略一致，不报歧义）
-                            if (!_globalTypeCache.ContainsKey(type.Name))
-                            {
-                                _globalTypeCache[type.Name] = type;
-                            }
-                        }
+                        IndexTypeIntoCaches(type);
                         typeCount++;
                     }
                 }
@@ -253,8 +239,107 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
+            // Preload 之后新加载的程序集（getType("Type, AssemblyName") 的按名加载、插件
+            // 程序集）走增量索引——原线性扫是每次实时的，索引化必须补这条尾巴才能等价
+            AppDomain.CurrentDomain.AssemblyLoad -= OnAssemblyLoadIncremental;
+            AppDomain.CurrentDomain.AssemblyLoad += OnAssemblyLoadIncremental;
+
             stopwatch.Stop();
             UnityEngine.Debug.Log($"[ReflectionHelper] Preloaded {typeCount} types in {stopwatch.ElapsedMilliseconds}ms");
+        }
+
+        /// <summary>单个类型进两个缓存（Preload 主线程直写；增量路径走 copy-on-write 副本）。</summary>
+        private static void IndexTypeIntoCaches(Type type, Dictionary<string, Type> fullNameCache, Dictionary<string, List<Type>> shortNameIndex)
+        {
+            // 类型转发去重（ShortNameSuffix 测试实证：TypeForwardedTo 让同一 Type 从多个
+            // 程序集的 GetTypes() 重复枚举——原实现扫字典 key 天然去重，List 索引必须显式防；
+            // 同一全名已指向同一 Type 实例 = 转发重复，跳过）
+            if (!string.IsNullOrEmpty(type.FullName) &&
+                fullNameCache.TryGetValue(type.FullName, out var forwarded) && forwarded == type)
+            {
+                return;
+            }
+            if (!string.IsNullOrEmpty(type.FullName))
+            {
+                fullNameCache[type.FullName] = type;
+            }
+            if (!string.IsNullOrEmpty(type.Name))
+            {
+                if (!shortNameIndex.TryGetValue(type.Name, out var list))
+                {
+                    list = new List<Type>(1);
+                    shortNameIndex[type.Name] = list;
+                }
+                list.Add(type);
+            }
+        }
+
+        private static void IndexTypeIntoCaches(Type type)
+        {
+            IndexTypeIntoCaches(type, _fullNameCache, _shortNameIndex);
+
+            // 全局命名空间类型：用短名建索引，供 ResolveType 兜底解析
+            // （如用户项目里无 namespace 的 QuitButton，其 Name == FullName）。
+            // 仅顶层类型（DeclaringType == null，2026-11-11 WaterTreatment/ASE 事故）：
+            // 嵌套类型继承声明类型的 Namespace（全局类的嵌套类型 Namespace 也是 null），
+            // 按短名入索引会让 ASE 的 WindowsUtil+Rect 以 "Rect" 抢在 using 组合之前
+            // 静默压过 UnityEngine.Rect——裸名被劫持且 _resolvedTypeCache 污染全进程。
+            // 嵌套类型经 "Parent.Nested" 全名或唯一后缀兜底（+短名边界）解析。
+            if (type.Namespace == null && type.DeclaringType == null && !string.IsNullOrEmpty(type.Name))
+            {
+                // first-match-wins，不覆盖已存在的（与项目现有策略一致，不报歧义）
+                if (!_globalTypeCache.ContainsKey(type.Name))
+                {
+                    _globalTypeCache[type.Name] = type;
+                }
+            }
+        }
+
+        /// <summary>
+        /// AssemblyLoad 增量（可在任意线程触发）：copy-on-write——构建两个缓存的副本、
+        /// 加入新程序集类型、原子替换引用。读者无锁拿旧快照（旧快照本身完整一致），
+        /// 避免对解析热路径的 _fullNameCache 加锁。~45k 条目的字典复制在后台线程毫秒级。
+        /// </summary>
+        private static void OnAssemblyLoadIncremental(object sender, AssemblyLoadEventArgs args)
+        {
+            try
+            {
+                var fullNameCopy = new Dictionary<string, Type>(_fullNameCache);
+                var shortNameCopy = new Dictionary<string, List<Type>>(_shortNameIndex.Count);
+                foreach (var kv in _shortNameIndex)
+                {
+                    shortNameCopy[kv.Key] = new List<Type>(kv.Value);
+                }
+                foreach (var type in args.LoadedAssembly.GetTypes())
+                {
+                    IndexTypeIntoCaches(type, fullNameCopy, shortNameCopy);
+                }
+                _fullNameCache = fullNameCopy;
+                _shortNameIndex = shortNameCopy;
+            }
+            catch
+            {
+                // 无法枚举类型的程序集：跳过增量（下一次域重载的 Preload 全量重建）
+            }
+        }
+
+        /// <summary>
+        /// 索引查询（findType/FindTypeInAssemblies 的统一入口，2026-11-17 索引化）：
+        /// 全名精确优先，短名 first-match。懒触发 Preload（Player 侧无 InitializeOnLoad，
+        /// 原线性扫描不依赖 Preload——索引版必须自举）。
+        /// </summary>
+        internal static bool TryFindIndexed(string typeName, out Type match)
+        {
+            match = null;
+            if (string.IsNullOrEmpty(typeName)) return false;
+            if (!_isPreloaded) PreloadAllTypes();
+            if (_fullNameCache.TryGetValue(typeName, out var byFull)) { match = byFull; return true; }
+            if (_shortNameIndex.TryGetValue(typeName, out var byShort) && byShort.Count > 0)
+            {
+                match = byShort[0];
+                return true;
+            }
+            return false;
         }
 
         /// <summary>
