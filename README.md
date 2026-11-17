@@ -128,6 +128,7 @@ flowchart LR
 | `unity_use_cli_skill/` | CLI 可执行文件 + SKILL.md + 参考文档（Agent Skill 接入用） |
 | `unity_use_mcp/` | `UnityMcpServer.exe`（MCP 接入用） |
 | `unity_use_package/` | UnityUsePackage（安装进 Unity 项目） |
+| `Limitations.md`、`THIRD-PARTY-NOTICES.md` | 功能边界总索引；第三方组件许可声明（ANTLR/ModelContextProtocol/Microsoft.Extensions 等） |
 | `UserManual.md`、`IdePlugins/` 等 | 用户手册、`.ucmd` 语法高亮 IDE 插件 |
 
 ### 第 2 步：安装 Unity 包
@@ -235,6 +236,7 @@ flowchart LR
 | 结果形态     | 结构化 JSON（errors 数组）               | 结构化错误/提示原生透传                                                  |
 | 独有面      | 常驻 server 进程，工具 schema 即文档        | 与宿主同进程                                                        |
 | 成本/限制    | 每会话常驻一个 server 进程                 | 仅 DeepSeek Harness 可用；未封装 pair （连接靠 session cwd / project 参数） |
+
 接口的权威说明内建于工具本身：
 - CLI:  `UnityUse help <command>`
 - MCP: tools/list 的 schema；

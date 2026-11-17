@@ -70,6 +70,8 @@ UnityUse_<version>/<platform>/
 ├── ScriptLanguage/            # UCMD 语言参考（章节文件，script_ref 命令同源）
 ├── UserManual.md              # 本手册
 ├── CSharpCompatibility.md     # 与 C# 的行为差异
+├── Limitations.md             # 功能边界总索引
+├── THIRD-PARTY-NOTICES.md     # 第三方组件许可声明
 ├── novaunity-client-plugin-dsh-<版本>.tgz  # DeepSeek Harness 插件（可选）
 └── IdePlugins/                # IDE 插件（可选）
     ├── VSCode/                # VSCode 扩展（.vsix 安装包）

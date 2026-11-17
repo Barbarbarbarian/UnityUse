@@ -22,6 +22,16 @@ it became a derived field), not official release dates.
   another change) and can be silently overwritten by later serialization
   passes or stale Inspector views. Guidance (PropUtils / DebugUtils
   channels) unchanged
+- **`THIRD-PARTY-NOTICES.md` ships with the release** — consolidated
+  third-party license declarations, grouped by license: ANTLR4 C# Runtime
+  (BSD-3-Clause, the one third-party binary actually redistributed in the
+  archive), ModelContextProtocol (Apache-2.0) and the Microsoft.Extensions
+  family (MIT, embedded in the self-contained binaries), the Unity-side
+  package dependencies (Unity Companion License — resolved by the user's
+  Unity project, not redistributed by this archive) and the DSH plugin
+  peers (provided by the Harness host, MIT). Copies to the platform root
+  via publish.ps1. `package.json` gains the missing `license` field
+  (Apache-2.0)
 - **`Limitations.md` ships with the release** — a consolidated, honest index of what
   NovaUnityUse cannot do and does not promise: sandbox is defense-in-depth not isolation,
   UCMD is single-frame synchronous (no cross-frame measurement in script), the deterministic

@@ -267,6 +267,7 @@ foreach ($TargetPlatform in $Platforms) {
     Copy-Item -Path (Join-Path $ScriptDir "Docs/Limitations.md") -Destination (Join-Path $PlatformDir "Limitations.md") -Force
     Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
     Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
+    Copy-Item -Path (Join-Path $ScriptDir "THIRD-PARTY-NOTICES.md") -Destination (Join-Path $PlatformDir "THIRD-PARTY-NOTICES.md") -Force
 
     # 4b. 发布布局链接重写：UserManual 的相对链接按仓库布局书写，发布布局不同
     #     （script_ref 以 ScriptLanguage/ 扁平目录分发；包目录为小写 unity_use_package/
