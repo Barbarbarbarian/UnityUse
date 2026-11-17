@@ -51,17 +51,17 @@ For troubleshooting type-resolution problems (e.g. `GetComponent<T>()` reporting
 
 | Function | Description |
 |------|------|
-| `findType(name)` | Finds a type by short or full name, returns the fully-qualified name (`FullName`) **string**; returns `null` when not found |
-| `getType(name)` | Same lookup logic as `findType`, but returns a **real `System.Type` instance** (null when not found), directly usable for `.GetProperty(...)` / `.GetField(...)`. Use `findType` only when you need the full-name string |
+| `findType(name)` | Loose domain lookup: finds a type by short or full name across ALL loaded assemblies and returns the **real `System.Type`** (null when not found; `"" + t` gives the full name) — the "does this type exist in the domain" diagnostic, sibling of `canResolveType` |
+| `getType(name)` | The PRIMARY type-lookup builtin: resolves like the sandbox does (`ResolveType`, honoring `using` directives and the built-in short-name mapping), then falls back to the same cross-assembly search. Returns `System.Type` (null when not found), directly usable for `.GetProperty(...)` / `.GetField(...)` and for feeding `Type`-parameter overloads (`GetComponent(t)` / `AddComponent(t)`). `findType` and `getType` now agree on the return type — picking the wrong name costs nothing |
 | `canResolveType(name)` | Checks whether the sandbox can resolve this type name, returns `true`/`false` (same resolution logic as `GetComponent<T>()`) |
 | `listAssemblies()` | Lists all loaded assembly names, returns a string list |
 | `listTypesInAssembly(asmName, pattern?)` | Lists the matching type full names in the given assembly. `pattern` supports `*` wildcards, results capped at 100 entries |
 
 ```csharp
 // Diagnostic flow: when GetComponent<T>() reports "cannot resolve type"
-var fullName = findType("CastScreenButton");
-var t = getType("CastScreenButton");   // the System.Type itself: t.GetProperty("x") is directly usable
-print(fullName);  // e.g. "Modules.CastScreen.CastScreenButton"
+var t = getType("CastScreenButton");   // the System.Type: t.GetProperty("x") and GetComponent(t) work directly
+print(t);        // Type.ToString() is the full name, e.g. "Modules.CastScreen.CastScreenButton"
+// findType("CastScreenButton") returns the same System.Type via the loose cross-assembly search
 
 if (!canResolveType("CastScreenButton")) {
     print("Sandbox cannot resolve it; use the full name or add a using");

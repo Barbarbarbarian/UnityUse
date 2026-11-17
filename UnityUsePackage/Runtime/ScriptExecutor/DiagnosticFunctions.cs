@@ -58,12 +58,20 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 按短名或全名查找类型，返回完全限定名。
+        /// 按短名或全名跨全部已加载程序集查找类型，返回 System.Type 本体
+        /// （2026-11-17 breaking：此前返回 FullName 字符串——主用例"喂 Type 参数的
+        /// API 重载"不可组合，实测基准 ATP run3e 中 agent 被迫绕行）。
         /// <para>
         /// 匹配优先级：完全限定名精确匹配 > 短名（Name）精确匹配
         /// </para>
+        /// <para>
+        /// 与 getType 的分工：getType 是主用（先走沙箱一致的 ResolveType——感知
+        /// using 指令与内置短名映射——再落到本查找兜底）；findType 只做跨程序集
+        /// 宽松查找，是"域里有没有这个类型"的诊断工具（canResolveType 的姊妹）。
+        /// 两者现在都返回 System.Type，选错名字的代价归零。
+        /// </para>
         /// </summary>
-        /// <returns>类型的完全限定名（FullName），未找到返回 null</returns>
+        /// <returns>类型的 System.Type 实例，未找到返回 null（Type 的 ToString 即全名）</returns>
         public static object FindType(object[] args)
         {
             if (args == null || args.Length == 0)
@@ -77,8 +85,7 @@ namespace UnityUse.ScriptExecutor
                     $"findType: argument type error, expected string, got {args[0]?.GetType().Name ?? "null"}. Usage: findType(\"TypeName\")");
             }
 
-            var found = FindTypeInAssemblies(name);
-            return found?.FullName;
+            return FindTypeInAssemblies(name);
         }
 
         /// <summary>
@@ -86,9 +93,10 @@ namespace UnityUse.ScriptExecutor
         /// <para>查找顺序：ReflectionHelper.ResolveType（与沙箱实际解析一致，感知 using 指令
         /// 与内置短名映射）> FindTypeInAssemblies（跨全部已加载程序集按短名/全名兜底）。
         /// 未找到返回 null。</para>
-        /// <para>与 findType 的区别：findType 返回完全限定名字符串（诊断用），
-        /// getType 返回 System.Type 本体，可直接 .GetProperty(...) / .GetField(...)——
-        /// 与 2026-09 "反射读已放行" 的能力分界一致（读 OK，写/任意 Invoke 仍由守卫拦截）。</para>
+        /// <para>与 findType 的分工（2026-11-17 起两者都返回 System.Type）：getType 是主用——
+        /// 先走沙箱一致的 ResolveType（感知 using 与内置短名映射）再跨程序集兜底，结果可直接
+        /// .GetProperty(...) / .GetField(...)——与 2026-09 "反射读已放行" 的能力分界一致
+        /// （读 OK，写/任意 Invoke 仍由守卫拦截）；findType 只做跨程序集宽松查找（诊断用）。</para>
         /// </summary>
         public static object GetType(object[] args, ExecutionContext context)
         {

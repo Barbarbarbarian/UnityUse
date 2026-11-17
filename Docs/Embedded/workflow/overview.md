@@ -260,7 +260,7 @@ pair(project_path: "/path/to/newprojectname")
 - Using a variable without declaring it first
 - Type mismatch
 - Calling a nonexistent method or property
-- Class name missing a using directive or not fully qualified → use `findType("X")` to get the full name, `canResolveType("X")` to check whether the sandbox can resolve it
+- Class name missing a using directive or not fully qualified → use `getType("X")` / `findType("X")` (both return the `System.Type`; `"" + t` gives the full name), `canResolveType("X")` to check whether the sandbox can resolve it
 - Using forbidden APIs such as `Process.*`
 - Using unsupported language features (statement-bodied lambdas, lock, async/await, etc.) — see `script_ref(section: "csharp_diff")` for details
 

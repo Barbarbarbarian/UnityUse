@@ -39,7 +39,6 @@ namespace UnityUse.Test {
 
 		[Test]
 		public void Diagnostic_GetType_ReturnsRealSystemType() {
-			// 与 findType 的关键差异：返回 System.Type 本体而非全名字符串
 			var result = _testHelper.ExecuteScript("getType(\"PureCsharpClass\");");
 			Assert.IsInstanceOf<System.Type>(result);
 			Assert.AreEqual(typeof(Dummies.PureCsharpClass), result);
@@ -47,8 +46,7 @@ namespace UnityUse.Test {
 
 		[Test]
 		public void Diagnostic_GetType_SupportsReadReflectionChain() {
-			// 事故形态：findType(...).GetProperty(...) 必炸（String.GetProperty）；
-			// getType 应可直接接读反射
+			// 反射读链可直接接在返回的 Type 上（读放行；写/Invoke 由守卫拦）
 			var result = _testHelper.ExecuteScript(
 				"var t = getType(\"PureCsharpClass\"); return t.GetField(\"PublicField\") != null;");
 			Assert.AreEqual(true, result);
@@ -63,12 +61,14 @@ namespace UnityUse.Test {
 		}
 
 		[Test]
-		public void Diagnostic_GetType_FullyQualifiedNameAndFindTypeCompat() {
-			// 全名同样可解析；findType 保持字符串语义（向后兼容）
+		public void Diagnostic_GetType_FullyQualifiedNameAndFindTypeParity() {
+			// 全名同样可解析；两者都返回 System.Type 且解析到同一个类型对象（2026-11-17
+			// breaking：findType 不再返回 FullName 字符串——名字选错的代价归零）
 			Assert.IsInstanceOf<System.Type>(_testHelper.ExecuteScript(
 				"getType(\"UnityUse.Test.Dummies.PureCsharpClass\");"));
-			Assert.AreEqual("UnityUse.Test.Dummies.PureCsharpClass",
-				_testHelper.ExecuteScript("return findType(\"PureCsharpClass\");"));
+			var byFind = _testHelper.ExecuteScript("return findType(\"PureCsharpClass\");");
+			Assert.IsInstanceOf<System.Type>(byFind);
+			Assert.AreEqual(typeof(Dummies.PureCsharpClass), byFind);
 		}
 
 		#endregion
@@ -77,30 +77,31 @@ namespace UnityUse.Test {
 
 		[Test]
 		public void Diagnostic_FindType_GlobalType_ShortName() {
-			// 全局类型按短名查找，返回其 FullName（对全局类型而言就是类名本身）
-			var result = _testHelper.ExecuteScript("findType(\"GlobalNamespaceDummy\");");
+			// 全局类型按短名查找，返回 Type 本体（FullName 从 Type 上读）
+			var result = _testHelper.ExecuteScript("return findType(\"GlobalNamespaceDummy\").FullName;");
 			Assert.AreEqual("GlobalNamespaceDummy", result);
 		}
 
 		[Test]
 		public void Diagnostic_FindType_NamespacedType_ShortName() {
-			// 有命名空间的类型按短名查找
+			// 有命名空间的类型按短名查找，返回 System.Type 本体
 			var result = _testHelper.ExecuteScript("findType(\"PureCsharpClass\");");
-			Assert.AreEqual("UnityUse.Test.Dummies.PureCsharpClass", result);
+			Assert.IsInstanceOf<System.Type>(result);
+			Assert.AreEqual(typeof(Dummies.PureCsharpClass), result);
 		}
 
 		[Test]
 		public void Diagnostic_FindType_CoreType_FullName() {
 			// 按 FullName 精确查找核心类型
 			var result = _testHelper.ExecuteScript("findType(\"UnityEngine.Vector3\");");
-			Assert.AreEqual("UnityEngine.Vector3", result);
+			Assert.AreEqual(typeof(UnityEngine.Vector3), result);
 		}
 
 		[Test]
 		public void Diagnostic_FindType_CoreType_ShortName() {
 			// 核心类型按短名查找
 			var result = _testHelper.ExecuteScript("findType(\"Vector3\");");
-			Assert.AreEqual("UnityEngine.Vector3", result);
+			Assert.AreEqual(typeof(UnityEngine.Vector3), result);
 		}
 
 		[Test]
@@ -108,6 +109,26 @@ namespace UnityUse.Test {
 			// 不存在的类型返回 null
 			var result = _testHelper.ExecuteScript("findType(\"ThisTypeDoesNotExist12345\");");
 			Assert.IsNull(result);
+		}
+
+		[Test]
+		public void Diagnostic_FindType_FeedsComponentTypeOverloads() {
+			// 主用例（ATP run3e 实测痛点）：findType 的返回值直接喂 Type 参数的
+			// API 重载（GetComponent(Type)/AddComponent(Type)），无需中转字符串
+			var added = _testHelper.ExecuteScript(
+				"var go = new GameObject(\"probe_ft\");" +
+				"var c = go.AddComponent(findType(\"UnityEngine.BoxCollider\"));" +
+				"var ok = go.GetComponent(findType(\"BoxCollider\")) != null;" +
+				"UnityEngine.Object.DestroyImmediate(go); return ok;");
+			Assert.AreEqual(true, added);
+		}
+
+		[Test]
+		public void Diagnostic_FindType_NonStringArgument_Throws() {
+			Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript("findType(12345);"));
+			Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript("findType();"));
 		}
 
 		#endregion

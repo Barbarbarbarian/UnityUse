@@ -270,7 +270,7 @@ var obj = new MyCustomType();
 if (canResolveType("MyCustomType")) {
     print("可解析");
 } else {
-    print(findType("MyCustomType"));  // 查看实际全名
+    print(findType("MyCustomType"));  // Type.ToString() 即实际全名
 }
 ```
 

@@ -296,10 +296,10 @@ Not supported (parse or resolution error):
 | `warn(msg)` / `error(msg)` | Output warning/error |
 | `dump()` / `dump(expr)` | Output all variables or specific expression value + code context |
 | `parseJson(json)` | Parse JSON string, returns Dictionary/List/primitives |
-| `findType("X")` / `canResolveType("X")` | Find type by short/full name (FullName or null) / check sandbox resolvability |
+| `getType("X")` / `findType("X")` / `canResolveType("X")` | Type lookup returning the real `System.Type` (getType = sandbox-consistent primary, findType = loose cross-assembly diagnostic; `"" + t` = full name) / check sandbox resolvability |
 | `listAssemblies()` / `listTypesInAssembly(asm, "Cast*")` | List loaded assemblies / types matching pattern |
 
-> **Type resolution errors**: `findType("X")` returns the full name, `canResolveType("X")` checks sandbox resolvability.
+> **Type resolution errors**: `getType("X")` / `findType("X")` return the `System.Type` itself (feeds `Type`-parameter overloads directly; `"" + t` for the full name), `canResolveType("X")` checks sandbox resolvability.
 
 > **Bare Unity statics**: calls like `Destroy(obj)` / `Instantiate(prefab)` / `FindObjectOfType<T>()` / `DontDestroyOnLoad(go)` resolve through the fallback order **user functions → built-ins → `UnityEngine.Object` statics** — no `Object.` prefix needed. Only `Object` statics work bare (`GameObject.CreatePrimitive` still needs its prefix). Full mechanism: `script_ref builtin`.
 

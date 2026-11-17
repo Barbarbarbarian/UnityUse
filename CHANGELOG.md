@@ -356,6 +356,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **`findType` now returns the `System.Type` itself instead of a FullName string (breaking)** —
+  its primary use case (feeding `Type`-parameter overloads like `GetComponent(t)` /
+  `AddComponent(t)`) was incomposable with a string return; the ATP run3e benchmark caught
+  agents working around it. Not-found still returns null; `"" + t` yields the full name.
+  Relationship with `getType` settled: `getType` is the PRIMARY lookup (sandbox-consistent
+  `ResolveType` honoring usings, cross-assembly fallback), `findType` is the loose
+  cross-assembly domain diagnostic (sibling of `canResolveType`) — both now return
+  `System.Type`, so picking the wrong name costs nothing.
+
 - **Background guidance now matches actual Editor scheduling** — documentation plus Control Panel,
   pair, refresh, run_tests, connection, and watchdog diagnostics no longer claim that No Throttling
   disables unfocused EditMode throttling or that explicit compilation/domain reload universally
