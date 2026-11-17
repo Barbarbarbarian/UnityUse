@@ -10,12 +10,21 @@ namespace UnityUse.Test.Editor
 {
 	/// <summary>
 	/// D9 守卫测试（2026-10 基准 T8：SaveOpenScenes 对无标题场景弹阻塞式另存为，
-	/// 主循环卡 75s、关闭后不落盘）。守卫在 RuntimeTypeGuard.ThrowIfSceneSaveWouldOpenModal，
+	/// 主循环卡 75s、关闭后不落盘）。守卫在 RuntimeTypeGuard.ThrowIfSceneSaveWouldOpenModal,
 	/// 经静态调用漏斗（方法解析前）拦截；判别式 = 任一已打开场景 path == ""（从未保存）。
 	/// 无标题场景的建立/收尾经 UCMD 脚本自身驱动（NewScene(Additive)/CloseScene 走反射
 	/// 调用路径——本包程序集无 UnityEditor.SceneManagerModule 编译期引用，C# 侧同样引用不到），
 	/// 全程不触发任何真实模态。配套：PARTIAL_RESULTS 在场景 dirty 时附落盘指引
 	/// （SceneUnsavedChangesNote——只提示不拦执行，dirty 是 agent 工作常态）。
+	/// <para>
+	/// Editor.log 断言刷屏归因备注（2026-11-17 UHB 全量实测）：跑完后尾部连续爆发的
+	/// ~530 条 `Assertion failed on expression: 'targetScene != nullptr'` 堆栈全部位于
+	/// com.unity.test-framework@1.1.33 的 PerformUndoTask.cs:28——是 TestFramework 收尾
+	/// 阶段批量 flush 逐测试 Undo 任务时、在域重载后失效的 undo 目标上的引擎断言
+	/// （日志前文有 PAQ abort marker 证明当轮发生过域重载）。非本仓库测试关场景所致、
+	/// 不产生判定影响（真实 runner 唯一败因是 Unhandled Error 日志，见 ExecuteCodeTests）。
+	/// 本 fixture 是场景操作第一嫌疑处，排查者会先看这里——故注明于此。
+	/// </para>
 	/// </summary>
 	[TestFixture]
 	public class SceneSaveModalGuardTests

@@ -73,12 +73,19 @@ namespace UnityUse.Test.Editor
             try
             {
                 PropUtils.PlayModeOverrideForTest = true;
+                ExpectLog(LogType.Log, AuditLinePattern);
                 var result = ScriptCommands.ExecuteCode(ParamsJson(
                     "var go = GameObject.Find(\"PlayNoticeTarget\"); PropUtils.SetProperty(go, \"name\", \"ChangedInPlay\");"));
                 Assert.IsTrue(result.success, result.errors?.FirstOrDefault()?.message);
                 Assert.IsTrue(result.play_session_only);
                 StringAssert.Contains("not saved to the scene asset", result.persistence_note);
 
+                // 故意失败的调用（未声明变量）必产三连日志：审计行 → Script failed(Error)
+                // → Dumped 转储。真实 TestRunner 的 LogAssert 警察对 Unhandled Error 一律
+                // 判败（UHB 2026-11-17 全量唯一败因）；清单与顺序同 PartialResults_OnDirtyScene
+                ExpectLog(LogType.Log, AuditLinePattern);
+                ExpectLog(LogType.Error, new Regex(@"\[UCMD\] Script failed L\d+: Use of undeclared variable"));
+                ExpectLog(LogType.Log, new Regex(@"Dumped failed inline code"));
                 var failed = ScriptCommands.ExecuteCode(ParamsJson(
                     "var go = GameObject.Find(\"ChangedInPlay\"); PropUtils.SetProperty(go, \"name\", \"ChangedAgain\"); return missingName;"));
                 Assert.IsFalse(failed.success);
