@@ -1141,39 +1141,55 @@ namespace UnityUse.ScriptExecutor
             var constructors = type.GetConstructors();
             var sameArity = Array.FindAll(constructors, c => c.GetParameters().Length == args.Length);
 
-            // 第一轮·严格匹配：每参与形参类型精确实例匹配（枚举值对同枚举、bool 对 bool）。
-            // 反射顺序兜底（2026-11-11 WaterTreatment 事故）:Texture2D 在 2022.3 有三个 4 参
-            // 构造（TextureFormat/DefaultFormat/GraphicsFormat 系），宽松 ConvertValue 曾把
-            // TextureFormat.RGBA32(4) 按值转成 DefaultFormat(4)、false 转成 TextureCreationFlags(0)，
-            // 反射顺序第一个 (int,int,DefaultFormat,TextureCreationFlags) 被错绑——纹理格式全错。
-            // 严格轮先走，正解 (int,int,TextureFormat,bool) 不再依赖反射顺序。
+            // 两轮绑定（2026-11-11 WaterTreatment 事故）：严格轮优先，宽松轮兜底——
+            // Texture2D 在 2022.3 有三个 4 参构造（TextureFormat/DefaultFormat/GraphicsFormat 系），
+            // 宽松 ConvertValue 曾把 TextureFormat.RGBA32(4) 按值转成 DefaultFormat(4)、false 转成
+            // TextureCreationFlags(0)，反射顺序第一个 (int,int,DefaultFormat,TextureCreationFlags)
+            // 被错绑——纹理格式全错。严格轮先走，正解 (int,int,TextureFormat,bool) 不再依赖反射顺序。
+            var bound = BindConstructorExact(type, args, sameArity)
+                        ?? BindConstructorConverted(type, args, sameArity);
+            if (bound != null)
+            {
+                LogSelectedConstructor(type, bound.Value.Constructor, sameArity, bound.Value.Strict);
+                return bound.Value.Constructor.Invoke(bound.Value.Args);
+            }
+
+            throw new ScriptRuntimeException(
+                $"No matching constructor for '{type.Name}' with {args.Length} argument(s). Available: " +
+                string.Join("; ", constructors.Select(c =>
+                    $"{type.Name}({string.Join(", ", c.GetParameters().Select(p => p.ParameterType.Name))})")));
+        }
+
+        /// <summary>构造绑定结果（两轮制：Strict 标记命中轮次，供诊断日志）。</summary>
+        private static (ConstructorInfo Constructor, object[] Args, bool Strict)? BindConstructorExact(
+            Type type, object[] args, ConstructorInfo[] sameArity)
+        {
             foreach (var ctor in sameArity)
             {
                 var parameters = ctor.GetParameters();
-                var strictMatch = true;
+                var match = true;
                 for (int i = 0; i < parameters.Length; i++)
                 {
                     if (args[i] == null || !parameters[i].ParameterType.IsInstanceOfType(args[i]))
                     {
-                        strictMatch = false;
+                        match = false;
                         break;
                     }
                 }
-                if (strictMatch)
-                {
-                    LogSelectedConstructor(type, ctor, sameArity, strict: true);
-                    return ctor.Invoke((object[])args.Clone());
-                }
+                if (match) return (ctor, (object[])args.Clone(), Strict: true);
             }
+            return null;
+        }
 
-            // 第二轮·宽松匹配：逐参 ConvertValue（数值提升/字面量转换等既有语义）
+        /// <summary>宽松轮：逐参 ConvertValue（数值提升/字面量转换等既有语义）。</summary>
+        private static (ConstructorInfo Constructor, object[] Args, bool Strict)? BindConstructorConverted(
+            Type type, object[] args, ConstructorInfo[] sameArity)
+        {
             foreach (var ctor in sameArity)
             {
                 var parameters = ctor.GetParameters();
-
-                bool match = true;
                 var convertedArgs = new object[args.Length];
-
+                var match = true;
                 for (int i = 0; i < parameters.Length; i++)
                 {
                     try
@@ -1186,32 +1202,9 @@ namespace UnityUse.ScriptExecutor
                         break;
                     }
                 }
-
-                if (match)
-                {
-                    LogSelectedConstructor(type, ctor, sameArity, strict: false);
-                    return ctor.Invoke(convertedArgs);
-                }
+                if (match) return (ctor, convertedArgs, Strict: false);
             }
-
-            // 无参构造兜底:仅当调用本来就无实参时才允许。带实参时静默丢弃实参会
-            // "成功创建"一个未初始化的对象(new Color32(300,...) → 透明黑而非报错)
-            if (args == null || args.Length == 0)
-            {
-                try
-                {
-                    return Activator.CreateInstance(type);
-                }
-                catch
-                {
-                    return null;
-                }
-            }
-
-            throw new ScriptRuntimeException(
-                $"No matching constructor for '{type.Name}' with {args.Length} argument(s). Available: " +
-                string.Join("; ", type.GetConstructors().Select(c =>
-                    $"{type.Name}({string.Join(", ", c.GetParameters().Select(p => p.ParameterType.Name))})")));
+            return null;
         }
 
         /// <summary>
