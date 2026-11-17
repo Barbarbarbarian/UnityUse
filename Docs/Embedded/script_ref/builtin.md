@@ -101,6 +101,22 @@ foreach (var item in arr) { print(item); }
 var content = System.IO.File.ReadAllText("Assets/config.json");
 var config = parseJson(content);
 print(config.someKey);
+
+// Manifest-driven batch assembly (the standard pattern for data-driven building):
+// read the whole manifest, expand it with parseJson, and CROSS-CHECK counts —
+// a hand-rolled Split('|') positional encoding instead is how items get silently
+// skipped (33 components missed with zero errors in a real benchmark run)
+var raw = System.IO.File.ReadAllText("Assets/manifests/atp/S1.json");
+var manifest = parseJson(raw);          // Dictionary<string, object>
+var items = manifest["items"];          // List<object>
+var created = 0;
+foreach (var item in items) {
+    var go = new GameObject(item["name"]);   // dot syntax works on parsed dicts too
+    created = created + 1;
+}
+// created vs items.Count agreement is the cheap cross-assertion that catches
+// silently-skipped work; assert it explicitly before returning
+if (created != items.Count) { throw "assembled " + created + " of " + items.Count; }
 ```
 
 Note: when a JSON key is a UCMD keyword (such as `int`, `float`, `bool`, `null`), you must use the indexer syntax `data["int"]`; the dot syntax does not work.

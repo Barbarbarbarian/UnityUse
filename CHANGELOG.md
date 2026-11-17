@@ -12,6 +12,17 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`INT_SUFFIX` llm_hint** — `2L` fails to parse (no L/l integer suffix; f/d float suffixes work);
+  the hint states the plain-integer and Convert.ToInt64 alternatives. From the ATP run3e issue list.
+- **Ambiguous-short-name errors now also point at the serialized-field bypass** — when a name clash
+  only blocks assigning a serialized enum field (the run3e FontStyles case), the error adds
+  `PropUtils.SetProperty(obj, "m_field", value)` — the shortest UCMD path, since a using directive
+  is not always convenient to inject.
+- **parseJson manifest-driven assembly pattern documented** (script_ref builtin + workflow) — read
+  the whole manifest, expand with parseJson, cross-check `created == items.Count`. The run3e S3
+  incident (33 components silently skipped by a hand-rolled `Split('|')` encoding, zero errors) is
+  cited in-place; the builtin itself already existed — this closes the discoverability gap.
+
 - **reflection-write rejection copy states the verified risks** — the Tip
   ("silently reverted at the next serialization pass") claimed a revert
   behavior that did not reproduce against an edit-mode scene object

@@ -45,6 +45,9 @@ namespace UnityUse.Test.Editor
             StringAssert.Contains("UnityUse.Test.Editor.SuffixAmbA.UcmdSuffixAmbTwin", message);
             StringAssert.Contains("UnityUse.Test.Editor.SuffixAmbB.UcmdSuffixAmbTwin", message);
             StringAssert.Contains("fully qualified name", message);
+            // 序列化字段直写指路（2026-11-17 run3e ISSUE-6）：FontStyle 双候选实战的
+            // UCMD 语境最优路径必须出现在歧义报错里
+            StringAssert.Contains("PropUtils.SetProperty", message);
         }
 
         [Test]

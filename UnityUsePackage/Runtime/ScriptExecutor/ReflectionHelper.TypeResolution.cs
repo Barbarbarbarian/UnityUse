@@ -655,6 +655,13 @@ namespace UnityUse.ScriptExecutor
                               "or use the fully qualified name of the intended type.");
                 }
 
+                // 序列化字段直写指路（2026-11-17 run3e ISSUE-6）：歧义发生在给序列化枚举
+                // 字段赋值时（FontStyle 双候选实战），PropUtils 绕开类型解析是最短路径——
+                // using 建议对 UCMD 脚本头部的注入并非总是顺手
+                sb.Append("\n  UCMD alternative: when the ambiguity only blocks a serialized-field assignment " +
+                          "(e.g. fontStyle), PropUtils.SetProperty(obj, \"m_fontStyle\", value) writes the " +
+                          "serialized field directly — no type resolution involved.");
+
                 // IO 白名单指路（2026-10-13）：System.IO 不默认导入（防遮蔽用户项目的
                 // Path/File 类），但候选里的 System.IO.File/Directory/Path 对脚本开放
                 // （只读白名单 + 工程根沙箱）——明示全限定可用，省一轮试错

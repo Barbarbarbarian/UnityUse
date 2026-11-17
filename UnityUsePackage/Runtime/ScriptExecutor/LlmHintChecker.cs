@@ -174,6 +174,15 @@ namespace UnityUse.ScriptExecutor
             //（C# 8，x switch { ... }）改为解析失败路径的 SWITCH_EXPRESSION 定向提示
             //（ScriptCommands 在 antlrErrors 非空且源含 'switch {' 时追加，见 SwitchExpressionHint）
             (
+                // 整数字面量 L 后缀（2026-11-17 run3e ISSUE-7）：UCMD 支持 f/d 浮点后缀，
+                // 不支持 L/l 长整型后缀——2L 直接解析失败。数字后紧跟 L/l 是精确形态，
+                // 误报面极小（标识符不以数字开头）
+                "INT_SUFFIX",
+                new Regex(@"(?<![\w.])\d+[Ll]\b", RegexOptions.Compiled),
+                "UCMD integer literals do not support the L/l suffix — '2L' fails to parse (f/d float suffixes ARE supported).",
+                "Write the plain integer (2) — it widens automatically where an API takes a long; for an explicit long use Convert.ToInt64(2)"
+            ),
+            (
                 // 收窄（2026-10-25）：\block\b 对合法脚本误报——door.lock = true 成员写、
                 // var lock = 5 声明都是合法用法（lock 从不是 UCMD 关键字，与已删的
                 // SWITCH_STATEMENT/ARROW_FUNCTION 同一教训）。事故形态必有括号且不在

@@ -104,6 +104,21 @@ namespace UnityUse.Test {
 		}
 
 		[Test]
+		public void Hint_IntegerLSuffix_Detected() {
+			AssertHasHint("var n = 2L;", "INT_SUFFIX");
+			AssertHasHint("var big = 12345678901l;", "INT_SUFFIX");
+		}
+
+		[Test]
+		public void Hint_PlainIntegerOrFloatSuffix_NotFlagged() {
+			AssertNoHint("var n = 2;", "INT_SUFFIX");
+			AssertNoHint("var f = 2.5f;", "INT_SUFFIX");
+			AssertNoHint("var d = 2.5d;", "INT_SUFFIX");
+			// 标识符含 l/L 但非数字后缀（误报面检查）
+			AssertNoHint("var pos = transform.localPosition;", "INT_SUFFIX");
+		}
+
+		[Test]
 		public void Hint_LockMemberOrVariable_NotFlagged() {
 			// 收窄（2026-10-25）：lock 从不是 UCMD 关键字——成员写与变量声明是合法用法，
 			// 旧 \block\b 正则对它们误报（SWITCH_STATEMENT/ARROW_FUNCTION 同一教训）

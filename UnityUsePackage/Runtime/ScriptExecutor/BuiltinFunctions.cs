@@ -355,9 +355,9 @@ namespace UnityUse.ScriptExecutor
                 case "findType":
                     return DiagnosticFunctions.FindType(args);
 
-                // 按名字取真实 System.Type（2026-09 LLM-feedback 批次）：findType 返回的是
-                // 完全限定名字符串，LLM 极易误用 t.GetProperty(...)。getType 返回 Type 本体，
-                // 未找到返回 null；读反射放行、写/Invoke 仍被守卫拦截（与 typeof(T) 同一能力分界）。
+                // 按名字取 System.Type（2026-09 起；2026-11-17 起与 findType 同返回 Type）：
+                // getType 是主用（沙箱一致解析 + 跨程序集兜底）；findType 是宽松域诊断。
+                // 读反射放行、写/Invoke 仍由守卫拦截（与 typeof(T) 同一能力分界）。
                 case "getType":
                     return DiagnosticFunctions.GetType(args, context);
 
