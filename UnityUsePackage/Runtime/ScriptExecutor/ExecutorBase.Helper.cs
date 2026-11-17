@@ -141,6 +141,18 @@ namespace UnityUse.ScriptExecutor
                 {
                     var type = targetObj.GetType();
 
+                    // fake-null 分型（2026-11-17 run3e ISSUE-3）：Unity 重载 ==null 的目标
+                    //（GetComponent 未命中的占位符/已销毁对象）上 setter 必抛 NRE，旧文案把它
+                    // 并进 "value type incompatible (Single → Single)"——类型明明相同，纯误导
+                    if (targetObj is UnityEngine.Object fakeNull && fakeNull == null)
+                    {
+                        throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
+                            $"Cannot set '{memberAccess.MemberName}' — the target {type.Name} is null " +
+                            "(Unity fake-null: the component/object is missing or destroyed; a GetComponent " +
+                            "miss returns this placeholder). Verify the component exists before assigning " +
+                            "(get_object / GetComponents<Component>() name check).");
+                    }
+
                     // 非公共成员：提示用 PropUtils（原有逻辑）
                     if (ReflectionHelper.HasNonPublicMember(type, memberAccess.MemberName))
                     {

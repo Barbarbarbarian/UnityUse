@@ -421,6 +421,22 @@ sum;
 
         #endregion
 
+        #region Unity fake-null
+
+        [Test]
+        public void FakeNull_Assignment_ErrorNamesMissingComponentNotTypeIncompatible()
+        {
+            // run3e ISSUE-3：对无 Light 的 GO，GetComponent 占位符上赋值曾报
+            // "value type incompatible (Single → Single)"——类型明明相同，真因是 fake-null
+            var ex = Assert.Throws<ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(
+                    "var go = new GameObject(\"fnp\"); var l = go.GetComponent<Light>(); l.intensity = 5f;"));
+            StringAssert.Contains("fake-null", ex.Message);
+            StringAssert.Contains("missing or destroyed", ex.Message);
+        }
+
+        #endregion
+
         #region Guardrails
 
         [Test]

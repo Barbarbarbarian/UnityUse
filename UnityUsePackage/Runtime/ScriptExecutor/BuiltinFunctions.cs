@@ -142,9 +142,12 @@ namespace UnityUse.ScriptExecutor
         {
             if (value == null) return "null";
 
-            // 已销毁的 Unity 对象
+            // Unity fake-null（2026-11-17 run3e ISSUE-3 文案修正）：GetComponent 未命中与
+            // 真销毁都走 Unity 重载 ==null——旧文案 "(Light destroyed)" 误导 agent 以为
+            // "组件存在但已销毁"，实际九成是 GO 上根本没有该组件
             if (value is UnityEngine.Object unityObj && unityObj == null)
-                return $"({value.GetType().Name} destroyed)";
+                return $"null ({value.GetType().Name} missing-or-destroyed — GetComponent returns " +
+                       "this placeholder when the object lacks the component)";
 
             var type = value.GetType();
 

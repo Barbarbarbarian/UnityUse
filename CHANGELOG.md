@@ -12,6 +12,14 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **fake-null assignment errors are now typed correctly** — assigning a member on a
+  GetComponent placeholder (component absent from the GameObject) used to report
+  "value type incompatible (Single → Single) or setter threw" — identical types, pure
+  misdirection; the error now says the target is Unity fake-null (missing or destroyed)
+  and points at component verification (run3e issue list). The variable dump's
+  "(Light destroyed)" wording (which suggested destroyed-rather-than-absent) now reads
+  "null (Light missing-or-destroyed — GetComponent returns this placeholder...)".
+
 - **`INT_SUFFIX` llm_hint** — `2L` fails to parse (no L/l integer suffix; f/d float suffixes work);
   the hint states the plain-integer and Convert.ToInt64 alternatives. From the ATP run3e issue list.
 - **Ambiguous-short-name errors now also point at the serialized-field bypass** — when a name clash
