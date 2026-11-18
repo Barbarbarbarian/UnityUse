@@ -513,6 +513,22 @@ namespace UnityUse.Editor {
 					break;
 
 				case SerializedPropertyType.ObjectReference:
+				{
+					// 槽类型兼容校验（2026-11-18 DEF-3，run3h S4）：错误类型的引用写入
+					// 曾静默置 null 零报错（Unity 拒收不兼容引用但不抛）。两道防线：
+					// ①值不是 UnityEngine.Object → 原有检查；
+					// ②值是 Object 但与槽声明类型不兼容（Material 写进 Mesh 槽形态）→
+					//   经 targetObject 字段反射拿槽声明类型校验（拿不到字段时跳过——
+					//   内置 m_ 别名/托管引用等边缘不误伤，宁可漏检不可误报）
+					if (value != null && value is Object refToAssign)
+					{
+						if (TryResolveFieldOwner(property, out _, out var slotField) &&
+						    slotField != null && !slotField.FieldType.IsInstanceOfType(refToAssign))
+						{
+							error = $"cannot assign {refToAssign.GetType().Name} to reference property '{property.propertyPath}' (slot type: {slotField.FieldType.Name}) — Unity would silently store null";
+							return false;
+						}
+					}
 					property.objectReferenceValue = value as Object;
 					if (property.objectReferenceValue == null && value != null)
 					{
@@ -520,6 +536,7 @@ namespace UnityUse.Editor {
 						return false;
 					}
 					return true;
+				}
 
 				case SerializedPropertyType.LayerMask:
 					property.intValue = ToInt32Value(value);

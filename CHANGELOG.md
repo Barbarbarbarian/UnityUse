@@ -1408,6 +1408,18 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Dictionary bracket miss no longer returns silent null (DEF-2, run3f S2)** — `d["bad_key"]`
+  silently returned null (43 material writes went to null with zero errors in the benchmark):
+  .NET's non-generic IDictionary explicit implementation returns null on a missing key (only the
+  generic this[K] throws KeyNotFound) and UCMD's indexer hits exactly that interface. A missing key
+  now throws with the key name and up to 5 existing keys — slice off-by-ones surface immediately.
+- **Wrong-type reference writes to serialized object-reference slots are rejected (DEF-3, run3h
+  S4)** — assigning e.g. a Material to an AudioMixerGroup slot used to store silent null (Unity
+  rejects incompatible references without throwing). The write path now resolves the slot's declared
+  field type and rejects incompatible objects with both type names; null clears a slot as before.
+  When the declared type cannot be resolved the check is skipped (no false positives on managed
+  references / built-in aliases).
+
 - **findType/getType lookups are now indexed (miss latency 494ms → ~0ms)** — the cross-assembly
   search linearly scanned every loaded assembly per call; an agent looping over names that don't
   exist accumulated half-second stalls per call (the run3d "findType scan timeout" verdict).
