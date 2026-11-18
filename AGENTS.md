@@ -60,7 +60,11 @@ cd UnityUseCli && dotnet run -- scan
 # Client-side file logging (off by default; CLI, MCP Server and dsh-plugin share the contract):
 #   UNITYUSE_LOG_FILE=1|<path> -> Info/Error appended to $TMPDIR/unity-use-cli.log (or <path>).
 #   UNITYUSE_DEBUG=1           -> adds DEBUG traces (connection setup, wire traffic,
-#                               await_log per-poll connect/query timings + failure reasons).
+#                               await_log per-poll connect/query timings + failure reasons)
+#                               to the LOG FILE ONLY (2026-11-18, run3f: Debug/Info once wrote
+#                               stderr - 346 noise lines per benchmark run drowned the error
+#                               channel; stderr now carries Error only; live stream = tail -f
+#                               the log file).
 #                               Server-side failed-send warnings name the command and response
 #                               size (they fire when a reply outlives its client: slow dispatch,
 #                               client killed, machine-sleep boundary); files >5MB

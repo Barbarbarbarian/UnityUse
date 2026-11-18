@@ -25,26 +25,25 @@ public static class Logger
     private static readonly object _lock = new();
 
     /// <summary>
-    /// 输出调试日志
+    /// 输出调试日志（只进文件，2026-11-18 run3f：Debug 曾写 stderr——agent 语境里 stderr 是
+    /// 错误信号通道，开启 UNITYUSE_DEBUG 后每命令 ~10 行成功路径追踪灌进转录（实测 346 行/
+    /// run），噪声即掩盖，真正的连接错误被同类形态淹没。实时看流：UNITYUSE_LOG_FILE=1 +
+    /// tail -f（文件实时 append）。stderr 现在只有 Error 级——与信封哲学对齐：success 静默、
+    /// failure 响亮）
     /// </summary>
     public static void Debug(string message)
     {
-        if (DebugEnabled)
-        {
-            var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [DEBUG] {message}";
-            Console.Error.WriteLine($"{LogPrefix} {message}");
-            WriteToFile(logMessage);
-        }
+        if (!DebugEnabled) return;
+        WriteToFile($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [DEBUG] {message}");
     }
 
     /// <summary>
-    /// 输出信息日志
+    /// 输出信息日志（只进文件，2026-11-18 与 Debug 同批：成功路径细节不占 agent 的
+    /// stderr 错误信号通道；stderr 只留 Error）
     /// </summary>
     public static void Info(string message)
     {
-        var logMessage = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [INFO] {message}";
-        Console.Error.WriteLine($"{LogPrefix} {message}");
-        WriteToFile(logMessage);
+        WriteToFile($"[{DateTime.Now:yyyy-MM-dd HH:mm:ss.fff}] [INFO] {message}");
     }
 
     /// <summary>

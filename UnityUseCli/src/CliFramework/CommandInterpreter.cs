@@ -207,7 +207,7 @@ namespace UnityUse.Cli.CliFramework
             "  properties to the structured [{key,value,display}] array and renames children_summary to children.\n" +
             "\nClient-side file logging (off by default; same env vars for CLI, MCP Server and dsh-plugin):\n" +
             "  UNITYUSE_LOG_FILE=1|<path>  append Info/Error log to $TMPDIR/unity-use-cli.log (or <path>).\n" +
-            "  UNITYUSE_DEBUG=1            add DEBUG-level traces (connection setup, wire traffic). Files\n" +
+            "  UNITYUSE_DEBUG=1            add DEBUG-level traces to the log FILE (connection setup, wire traffic, await_log per-poll timings). stderr carries only real errors; tail -f the log file for a live stream. Files\n" +
             "  over 5 MB rotate to .old at startup. Names never match the unity_use_* pipe glob.";
 
         private void RunBatchFile(string filePath)

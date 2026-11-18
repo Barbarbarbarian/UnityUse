@@ -375,6 +375,14 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **DEBUG/INFO logs go to the log file only — stderr now carries errors exclusively (CLI, MCP
+  Server)** — with UNITYUSE_DEBUG=1 set, every command dumped ~10 lines of successful connection
+  tracing (pipe enumeration, ping, wire traffic) to stderr; a benchmark transcript measured 346
+  noise lines per run, drowning the very channel agents watch for real errors (the "main loop not
+  pumping" lifeline looks identical to "Found pipe" chatter). Debug and Info now write only to the
+  UNITYUSE_LOG_FILE stream (tail -f for a live view); Error keeps stderr. Help text and the shared
+  logging contract note updated to match.
+
 - **`findType` now returns the `System.Type` itself instead of a FullName string (breaking)** —
   its primary use case (feeding `Type`-parameter overloads like `GetComponent(t)` /
   `AddComponent(t)`) was incomposable with a string return; the ATP run3e benchmark caught
