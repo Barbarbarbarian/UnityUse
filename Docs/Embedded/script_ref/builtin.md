@@ -138,6 +138,8 @@ Scripts can use the `PropUtils` utility class to access and modify serialized fi
 | `PropUtils.HasProperty(target, propertyPath)` | Checks whether the property exists |
 | `PropUtils.GetPropertyType(target, propertyPath)` | Gets the property's type name |
 
+**Array fields** (NU-19): whole-array assignment (`SetProperty(target, "field", arrayOrList)`) rewrites the array element-by-element — object-reference arrays accept `null` elements (persisted as `{fileID: 0}`); arrays of inline `[Serializable]` classes reject `null` elements loudly (Unity cannot store them — construct each element, e.g. `new ViewPreset()`). To grow an array, write its size: `PropUtils.SetProperty(target, "fieldName.Array.size", n)` — appended inline-class elements materialize with serialized default values (zeros; field initializers do not run), ready for per-element writes via `"fieldName.Array.data[i]..."` paths. Keep every step on the PropUtils/SerializedObject channel; mixing raw reflection field writes with PropUtils element writes desyncs persistence (elements can be lost on save — the run3g S4 lesson).
+
 ### Usage example
 
 ```csharp

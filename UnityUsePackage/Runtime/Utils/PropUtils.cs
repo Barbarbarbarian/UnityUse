@@ -471,10 +471,25 @@ namespace UnityUse.Editor {
 				{
 					// 内联 [SerializeField] class：Unity 序列化系统不支持 null（域重载后会被重新实例化），
 					// 必须明确拒绝并给出可行替代，绝不静默失败（agent 反馈的真实踩坑）。
-					error = $"cannot set '{property.propertyPath}' to null: it is an inline [SerializeField] class, " +
-					        "and Unity does not serialize null for inline managed objects (it would be re-instantiated on reload). " +
-					        "Use DebugUtils.SetFieldValue for a runtime-only change (not persisted), " +
-					        "or declare the field with [SerializeReference] to allow null.";
+					if (property.propertyPath.Contains(".Array.data["))
+					{
+						// 数组元素位（NU-19，run3g S4：new ViewPreset[3] 全 null 写入被拒）。
+						// 元素位的可行解与整字段不同：逐元素 new，或经 Array.size 增长让 Unity
+						// 原生物化默认实例——DebugUtils（不持久）/[SerializeReference]（改不了
+						// 声明）在这里都是死路，指引必须指向真正可走的路
+						error = $"cannot set '{property.propertyPath}' to null: inline-class array elements " +
+						        "cannot hold null (Unity re-materializes them as defaults on save/reload). " +
+						        "Construct each element (e.g. new ViewPreset()) before writing the array, or grow " +
+						        "it with PropUtils.SetProperty(obj, \"fieldName.Array.size\", n) — appended " +
+						        "elements become Unity-default instances (same as the Inspector's +).";
+					}
+					else
+					{
+						error = $"cannot set '{property.propertyPath}' to null: it is an inline [SerializeField] class, " +
+						        "and Unity does not serialize null for inline managed objects (it would be re-instantiated on reload). " +
+						        "Use DebugUtils.SetFieldValue for a runtime-only change (not persisted), " +
+						        "or declare the field with [SerializeReference] to allow null.";
+					}
 					return false;
 				}
 				error = $"cannot set null for property type {property.propertyType}";
@@ -651,6 +666,14 @@ namespace UnityUse.Editor {
 					}
 					break;
 
+				case SerializedPropertyType.ArraySize:
+					// 数组长度写入（NU-19，run3g S4 的 "views.Array.size" 曾被整体拒绝）：
+					// intValue 即长度——增长时 Unity 原生为内联类元素物化默认实例（Inspector
+					// "+" 同源），也是"先增长后逐元素填充"模式在 SerializedObject 单管道内
+					// 的正路（反射写字段 + SerializedObject 写元素混管道曾致 run3g 元素丢失）
+					property.intValue = ToInt32Value(value);
+					return true;
+
 				case SerializedPropertyType.Generic:
 				case SerializedPropertyType.ManagedReference:
 					// 数组/List 类型：boxedValue 不支持，需逐元素赋值
@@ -677,7 +700,6 @@ namespace UnityUse.Editor {
 				case SerializedPropertyType.Gradient:
 				case SerializedPropertyType.ExposedReference:
 				case SerializedPropertyType.FixedBufferSize:
-				case SerializedPropertyType.ArraySize:
 				case SerializedPropertyType.Character:
 				case SerializedPropertyType.Hash128:
 				default:

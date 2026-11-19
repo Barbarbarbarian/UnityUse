@@ -1422,6 +1422,16 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`PropUtils.SetProperty` supports `"field.Array.size"` writes (NU-19)** — the `ArraySize` property type sat on
+  the "does not support" list, so the canonical grow-then-fill pattern (`"views.Array.size"`, then
+  `"views.Array.data[i]"` per element) was rejected outright (run3g S4: the agent fell back to raw reflection
+  writes mixed with PropUtils element writes, whose channel desync lost elements on save). Size writes now
+  resize through the same SerializedObject pipeline; appended inline-class elements materialize with
+  serialized default values (zeros — field initializers do not run, unlike the Inspector's `+`). Null
+  elements in object-reference arrays were already legal and persist as `{fileID: 0}` (now
+  test-locked); null elements in inline-class arrays stay rejected, but the error now points at the two paths
+  that actually work for arrays (construct each element with `new T()`, or grow via `Array.size`) instead of the
+  field-level advice (`[SerializeReference]` / `DebugUtils`) that a script cannot act on.
 - **AddComponent on an already-present duplicate-forbidding component returns the existing instance (NU-18)** — TextMesh's
   `RequireComponent` auto-adds a MeshRenderer; explicitly adding MeshRenderer afterwards hit Unity's
   duplicate rejection and surfaced as "failed (returned null)" whose Likely-causes list
