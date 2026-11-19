@@ -502,8 +502,17 @@ namespace UnityUse.ScriptExecutor
                 var fullTypeName = GetFullTypeName(methodCall.Target);
                 if (fullTypeName != null && ForbiddenTypes.Contains(fullTypeName))
                 {
+                    // NU-6（run3g S4）：Activator.CreateInstance 是"动态反射造对象"的逃逸
+                    // 原语所以被禁——但 agent 用它的意图几乎总是"造一个实例"，正路就是 new。
+                    // 泛型指引不进静态层（措辞随漏斗），这里点名最短正路
+                    var creationHint = fullTypeName == "System.Activator"
+                        ? " To create an instance, use the 'new' expression instead: new TypeName(args) " +
+                          "resolves nested and generic types (new ATPTeaching.PresentationCamera.ViewPreset(), " +
+                          "new List<int>()); for managed-reference slots use PropUtils.SetProperty " +
+                          "on a [SerializeReference] field."
+                        : "";
                     throw new ScriptSafetyException(methodCall.Line, methodCall.Column,
-                        $"Cannot call method on type '{fullTypeName}'. " + GuidanceTail);
+                        $"Cannot call method on type '{fullTypeName}'.{creationHint} " + GuidanceTail);
                 }
             }
 

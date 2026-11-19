@@ -989,6 +989,11 @@ namespace UnityUse.ScriptExecutor
         private static ScriptRuntimeException Blocked(Type type, string operation, string reason) =>
             new ScriptRuntimeException(
                 $"Runtime safety guard: {operation} on type '{type.FullName}' is not allowed ({reason}). " +
+                // NU-6：Activator 的运行时层拒绝同样指路 new（静态层先拦，这里是绕行到达时）
+                (type.FullName == "System.Activator"
+                    ? "To create an instance use the 'new' expression (new TypeName(args) — nested and " +
+                      "generic types resolve); for [SerializeReference] slots use PropUtils.SetProperty. "
+                    : "") +
                 GuidanceTail);
 
         private static ScriptRuntimeException BlockedMember(Type type, string operation, string member, string hint) =>

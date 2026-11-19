@@ -1422,6 +1422,13 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Activator rejection now points at the sanctioned path (NU-6)** — `Activator.CreateInstance`
+  is a reflection escape primitive and stays blocked, but agents calling it almost always just want
+  to create an instance; the rejection (both the static SafetyChecker and the runtime guard layer)
+  now says to use the `new` expression (nested and generic types resolve:
+  `new ATPTeaching.PresentationCamera.ViewPreset()`, `new List<int>()`) and mentions
+  `PropUtils.SetProperty` for `[SerializeReference]` slots.
+
 - **`SerializedPropertyType.Double` comparison error now explains the 2022.3 semantics** — Unity 6
   added that enum member; on 2022.3 `double` fields are exposed as `Float`, and agents comparing
   against `Double` got a bare "has no member" with no version guidance (two benchmark rounds hit
