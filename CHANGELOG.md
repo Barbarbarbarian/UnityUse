@@ -1422,6 +1422,13 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`SerializedPropertyType.Double` comparison error now explains the 2022.3 semantics** — Unity 6
+  added that enum member; on 2022.3 `double` fields are exposed as `Float`, and agents comparing
+  against `Double` got a bare "has no member" with no version guidance (two benchmark rounds hit
+  it). The enum-member error now appends: double fields are Float here — compare against Float and
+  read/write via floatValue (PropUtils converts doubles automatically). Locked by tests, including
+  the PropUtils double→float auto-conversion path.
+
 - **Dictionary bracket miss no longer returns silent null (DEF-2, run3f S2)** — `d["bad_key"]`
   silently returned null (43 material writes went to null with zero errors in the benchmark):
   .NET's non-generic IDictionary explicit implementation returns null on a missing key (only the

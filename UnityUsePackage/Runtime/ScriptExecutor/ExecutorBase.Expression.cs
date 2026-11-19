@@ -1269,7 +1269,8 @@ namespace UnityUse.ScriptExecutor
                         var availableMembers = string.Join(", ", System.Enum.GetNames(resolvedType));
                         throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
                             $"Enum '{resolvedType.Name}' has no member '{remainingMember}'. " +
-                            $"Available: {availableMembers}. Check the exact member name.");
+                            $"Available: {availableMembers}. Check the exact member name." +
+                            CrossVersionEnumHint(resolvedType, remainingMember));
                     }
 
                     // 再尝试获取静态字段值
@@ -1384,7 +1385,8 @@ namespace UnityUse.ScriptExecutor
                     var availableMembers = string.Join(", ", System.Enum.GetNames(typeRef.Type));
                     throw new ScriptRuntimeException(memberAccess.Line, memberAccess.Column,
                         $"Enum '{typeRef.Type.Name}' has no member '{memberAccess.MemberName}'. " +
-                        $"Available: {availableMembers}. Check the exact member name.");
+                        $"Available: {availableMembers}. Check the exact member name." +
+                        CrossVersionEnumHint(typeRef.Type, memberAccess.MemberName));
                 }
 
                 // 尝试获取静态字段（包括枚举值）——同前,NonPublic 在 Release Player 被封
@@ -1911,6 +1913,15 @@ namespace UnityUse.ScriptExecutor
             return ReadCustomIndexerValue(target, index, indexer);
         }
 
+
+        // NU-5（run3g/h 两轮复踩）：'Double' 不在 2022.3 的 SerializedPropertyType 成员表
+        //（Unity 6 才加入；本引擎 double 字段以 Float 暴露、写值走 floatValue/Convert.ToSingle）
+        //——点名跨版本陷阱，省 agent 一轮试错。两个枚举报错站点共用
+        private static string CrossVersionEnumHint(Type enumType, string member) =>
+            enumType.Name == "SerializedPropertyType" && member == "Double"
+                ? " Unity 2022.3 exposes double fields as Float — compare against Float " +
+                  "and read/write via floatValue (PropUtils converts doubles automatically)."
+                : "";
         #endregion
     }
 }
