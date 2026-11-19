@@ -27,6 +27,14 @@ namespace UnityUse.Test.Editor
         [SetUp]
         public void SetUp()
         {
+            // 防御性调度器重置（2026-11-19 基准侧反馈的隔离缺陷）：上一测试若在 TearDown 前
+            // 抛异常会绕过 TearDown 的兜底清理，单例运行态泄漏给本测试。TearDown 兜底的
+            // 前置镜像，幂等（idle 时无操作）
+            if (UslScheduler.Instance.IsRunning)
+            {
+                UslScheduler.Instance.RequestAbort();
+                UslScheduler.Instance.Tick();
+            }
             // 真实 Test Runner(UTF EditMode)复用夹具实例——所有可变实例状态必须在 SetUp 重置
             // (headless 反射跑测器每测试新建实例,掩盖过这个依赖)
             _clickCount = 0;
@@ -305,8 +313,10 @@ namespace UnityUse.Test.Editor
             // 实测 bug：驱动把每条动作回显成 Console 日志（[USL] … L1: wait-until-log X timeout …），
             // 回显本身是"脚本开始后"的日志且含过滤词原文 → 轮询立即命中自身 → completed，
             // 文档承诺的 wait_failed 不可达。修复后回显被排除 → 必然超时。
-            // 注意：wait 超时走墙钟，timeout 100ms 控制测试时长；提交级 TimeoutSec=10 兜底死循环。
-            var (timeline, errors) = UslDriver.Parse("wait-until-log \"NO_SUCH_MARKER_XYZ\" timeout 100ms");
+            // 注意：wait 超时走墙钟，timeout 500ms 控制测试时长；提交级 TimeoutSec=10 兜底死循环。
+            // 100ms 曾在全量套件重载下漂移（2026-11-19 基准反馈：536 套件 20.3s 轮 4-5 败、
+            // 轻载轮全绿——墙钟断言的负载竞态）；500ms 保确定性，测试时长仍亚秒级
+            var (timeline, errors) = UslDriver.Parse("wait-until-log \"NO_SUCH_MARKER_XYZ\" timeout 500ms");
             Assert.IsEmpty(errors);
             Assert.IsTrue(UslScheduler.Instance.TrySubmit(timeline!, new UslBackendDispatch(),
                 UslRunEnvironment.Create(), new UslRunOptions { TimeoutSec = 10 }, null, out _));
@@ -486,7 +496,7 @@ namespace UnityUse.Test.Editor
         public void WaitUntilTrue_NeverTrue_TimesOutAsWaitFailed()
         {
             var env = new FakeCondEnv();
-            var snap = RunWithEnv("wait-until-true \"false forever\" timeout 1s", env);
+            var snap = RunWithEnv("wait-until-true \"false forever\" timeout 2s", env);
             Assert.AreEqual("failed", snap.status);
             Assert.AreEqual("wait_failed", snap.finished_reason);
             StringAssert.Contains("never became true", snap.error!.message);
@@ -496,7 +506,7 @@ namespace UnityUse.Test.Editor
         public void WaitUntilTrue_Tolerant_DowngradesTimeout()
         {
             var env = new FakeCondEnv();
-            var snap = RunWithEnv("wait-until-true? \"nope\" timeout 1s", env);
+            var snap = RunWithEnv("wait-until-true? \"nope\" timeout 2s", env);
             Assert.AreEqual("completed", snap.status);
             Assert.AreEqual(1, snap.failures.Count);
         }
