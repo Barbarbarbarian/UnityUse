@@ -12,6 +12,20 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **Verbatim strings `@"..."`** — no escape processing (except `""` for one quote), raw newlines
+  preserved, C# semantics. Windows paths are the headline: `@"C:\Assets\M.mat"` needs no doubled
+  backslashes (a recurring shell-shredding error source in benchmark runs). Grammar + corpus-locked.
+- **Array-typed function parameters** — `int Sum(int[] xs)`, `int Count(List<string>[] rows)` now
+  parse and call (the parameter type rule gained the `[]` suffix; `parameterTypeName` itself is
+  shared with typeof/catch and unchanged).
+- **`OUT_REF_PARAM` llm_hint** — `out`/`ref` calls (e.g. `int.TryParse("5", out var n)`) fail to
+  parse with no pointer; the hint states the return-value / container alternatives. out/ref itself
+  stays unsupported (call-convention writeback is an executor semantics change not worth it).
+- **Corpus: misreported gaps locked as supported** — namespace-qualified enum casts
+  (`(UnityEngine.FontStyles)v`), dotted generic args (`List<UnityEngine.Vector3>`), and 3-param lambdas
+  all parsed fine when probed; they are now corpus-locked against regression (the run3f/g/h feedback
+  listed them as unsupported).
+
 - **fake-null assignment errors are now typed correctly** — assigning a member on a
   GetComponent placeholder (component absent from the GameObject) used to report
   "value type incompatible (Single → Single) or setter threw" — identical types, pure

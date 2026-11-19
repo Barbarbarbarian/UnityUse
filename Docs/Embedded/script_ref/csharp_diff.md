@@ -19,7 +19,7 @@ Security blocking (reflection writes, arbitrary `Invoke`, the file system, the m
 | `goto case` | Not supported | if-else chain / `return` per section (switch expressions are supported, see below) |
 | Switch-expression arm-order semantics | **Supported** (C# 8, 2026-10): the first matching arm in arm order is evaluated; constant/null (UnityEquals, cross-type same as `==`), type + binding + when guard, discard `_` (a textual predicate; `_` in other positions remains an identifier); no match errors and suggests a discard fallback arm (the runtime equivalent of C#'s SwitchExpressionException) | Constant patterns must be compile-time constants; non-exhaustiveness is a compiler warning |
 | Class definitions | Not supported | Top-level functions + built-in/resolved types |
-| `out` / `ref` arguments | Not supported | Bring results back via return values (multiple results via arrays/anonymous objects) |
+| `out` / `ref` arguments | Not supported (an `OUT_REF_PARAM` llm_hint points at the alternatives) | Bring results back via return values (multiple results via arrays/anonymous objects) |
 | Bare dotted type argument on static methods `FindObjectOfType(X)` | Bare type-name arguments are unwrapped from TypeReference only by the built-in wrapper functions (`GetComponent`/`AddComponent`); native static methods do not unwrap | `X<T>()` (dotted arguments included) or `X(typeof(T))` |
 
 ## Behavioral differences (syntax exists, semantics differ)

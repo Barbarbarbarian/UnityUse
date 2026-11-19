@@ -830,6 +830,13 @@ public interface IUcmdParserVisitor<Result> : IParseTreeVisitor<Result> {
 	/// <return>The visitor result.</return>
 	Result VisitStringLiteral([NotNull] UcmdParser.StringLiteralContext context);
 	/// <summary>
+	/// Visit a parse tree produced by the <c>verbatimStringLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	/// <return>The visitor result.</return>
+	Result VisitVerbatimStringLiteral([NotNull] UcmdParser.VerbatimStringLiteralContext context);
+	/// <summary>
 	/// Visit a parse tree produced by the <c>charLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// </summary>

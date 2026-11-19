@@ -118,6 +118,12 @@ fragment HEX_DIGIT : [0-9a-fA-F] ;
 // (legacy emits a StringLiteral token for unterminated strings).
 STRING : '"' ( '\\' . | ~["\\\r\n] )* '"'? ;
 
+// Verbatim string (2026-11-19 DEF-8, run3f/h feedback): @"..." — no escape
+// processing except "" for one quote, raw newlines allowed (C# semantics).
+// The @ prefix cannot collide with IDENTIFIER (never starts with @) and must
+// precede STRING only in token-set order; ANTLR disambiguates by first char.
+VERBATIM_STRING : '@' '"' ( '""' | ~["] )* '"' ;
+
 // Hex integer literal (2026-09 hex batch): 0xFF. Progression int -> long ->
 // ulong handled in the AstBuilder (uint skipped: UCMD arithmetic only knows
 // int/float/double, a uint literal would silently lose +/== support).

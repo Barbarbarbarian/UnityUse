@@ -1,0 +1,2 @@
+int Sum(int[] xs) { var s = 0; foreach (var x in xs) { s = s + x; } return s; }
+return Sum(new int[]{1,2,3});

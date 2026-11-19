@@ -1,0 +1,2 @@
+int.TryParse("5", out var n);
+return n;

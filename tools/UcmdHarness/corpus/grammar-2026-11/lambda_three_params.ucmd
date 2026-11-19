@@ -1,0 +1,2 @@
+var f = (a, b, c) => a + b + c;
+return f(1, 2, 3);

@@ -1,0 +1,2 @@
+int Count(List<string>[] rows) { return rows.Length; }
+return 1;

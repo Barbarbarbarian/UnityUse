@@ -288,7 +288,9 @@ parameterList
     | IDENTIFIER (COMMA IDENTIFIER)*           # untypedParameters
     ;
 
-typedParameter : parameterTypeName IDENTIFIER ;
+// 数组后缀（2026-11-19 DEF-11，run3h S4 实测）：函数参数可声明数组类型（int[] xs /
+// List<int>[] matrix）。parameterTypeName 本身被 typeof/catch 共用不动，后缀挂在本层。
+typedParameter : parameterTypeName (LBRACKET RBRACKET)? IDENTIFIER ;
 
 // Legacy ParseParameterTypeName: type keyword (incl. void) or identifier,
 // optional generic args, then dot-separated segments each optionally generic.
@@ -553,6 +555,7 @@ primaryExpression
     : NUMBER                       # numberLiteral
     | HEX_INTEGER                  # hexLiteral
     | STRING                       # stringLiteral
+    | VERBATIM_STRING             # verbatimStringLiteral
     | CHAR                         # charLiteral
     | interpolatedString           # interpolatedStringLiteral
     | BOOLEAN                      # booleanLiteral

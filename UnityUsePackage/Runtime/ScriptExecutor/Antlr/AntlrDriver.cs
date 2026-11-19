@@ -460,7 +460,8 @@ namespace UnityUse.ScriptExecutor.Antlr
                 {
                     case UcmdParser.IDENTIFIER: return "identifier";
                     case UcmdParser.NUMBER: return "number";
-                    case UcmdParser.STRING: return "string";
+                    case UcmdParser.STRING:
+                    case UcmdParser.VERBATIM_STRING: return "string";
                     case UcmdParser.BOOLEAN: return "'true' or 'false'";
                     case UcmdParser.INTERP_START: return "interpolated string";
                     case TokenConstants.EOF: return "end of file";
@@ -514,6 +515,10 @@ namespace UnityUse.ScriptExecutor.Antlr
                         // Legacy string token Value excludes the quotes (and is
                         // unescaped); position math uses the content length.
                         return LegacyStringContentLength(token.Text);
+                    case UcmdParser.VERBATIM_STRING:
+                        // verbatim 内容长度：去 @ 与首尾引号后折叠 "" 成 "
+                        var vb = token.Text.Length >= 3 ? token.Text.Substring(2, token.Text.Length - 3) : "";
+                        return vb.Replace("\"\"", "\"").Length;
                     case UcmdParser.IDENTIFIER:
                     case UcmdParser.NUMBER:
                     case UcmdParser.VAR:

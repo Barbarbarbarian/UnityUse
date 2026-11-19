@@ -1378,6 +1378,18 @@ public interface IUcmdParserListener : IParseTreeListener {
 	/// <param name="context">The parse tree.</param>
 	void ExitStringLiteral([NotNull] UcmdParser.StringLiteralContext context);
 	/// <summary>
+	/// Enter a parse tree produced by the <c>verbatimStringLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void EnterVerbatimStringLiteral([NotNull] UcmdParser.VerbatimStringLiteralContext context);
+	/// <summary>
+	/// Exit a parse tree produced by the <c>verbatimStringLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	void ExitVerbatimStringLiteral([NotNull] UcmdParser.VerbatimStringLiteralContext context);
+	/// <summary>
 	/// Enter a parse tree produced by the <c>charLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// </summary>

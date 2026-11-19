@@ -174,6 +174,18 @@ namespace UnityUse.ScriptExecutor
             //（C# 8，x switch { ... }）改为解析失败路径的 SWITCH_EXPRESSION 定向提示
             //（ScriptCommands 在 antlrErrors 非空且源含 'switch {' 时追加，见 SwitchExpressionHint）
             (
+                // out/ref 参数（2026-11-19 DEF-15，run3f/g 两轮复踩）：UCMD 不支持 out/ref
+                // 声明与调用（调用约定需回写变量绑定——执行器语义改造，收益不配成本）。
+                // 事故形态：int.TryParse("5", out var n) 解析失败无指引。正则锚 out/ref 后跟
+                // 标识符/var（误报面：字符串里的 "about" 等不会被 \b(out|ref)\s 匹配到）
+                "OUT_REF_PARAM",
+                new Regex(@"\b(out|ref)\s+(?:var\s+)?[A-Za-z_]\w*\s*(?:,|\))", RegexOptions.Compiled),
+                "UCMD does not support out/ref parameters (declaration or call site).",
+                "Use the return value (most .NET Try-parse pairs have a non-throwing alternative: " +
+                "int.TryParse style APIs can be replaced by parseJson/pre-checks), or return a " +
+                "List/Dictionary and read members back after the call"
+            ),
+            (
                 // 整数字面量 L 后缀（2026-11-17 run3e ISSUE-7）：UCMD 支持 f/d 浮点后缀，
                 // 不支持 L/l 长整型后缀——2L 直接解析失败。数字后紧跟 L/l 是精确形态，
                 // 误报面极小（标识符不以数字开头）

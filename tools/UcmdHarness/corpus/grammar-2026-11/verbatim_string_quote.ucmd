@@ -1,0 +1,2 @@
+var q = @"say ""hi"" now";
+return q;

@@ -694,6 +694,7 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 | `0.5f` / `0.5F` | Single | Single |
 | `2.5d` / `2.5D`（d/D 后缀，新增支持） | 词法不支持 | Double |
 | `42`（无后缀整数） | Int32 | Int32 |
+| `@"..."`（逐字字符串，新增支持） | 词法不支持 | String（无转义处理、`""` 转义单引号、跨行保留——Windows 路径首选 `@"C:\Assets"`，免去双反斜杠） |
 
 配套语义：
 - **算术提升**：任一 double 操作数 → double 运算（`1 + 0.5` 是 double，不再静默走整数/float 路径）；任一 float → float；全整 → int（`7 / 3` 仍是 2）

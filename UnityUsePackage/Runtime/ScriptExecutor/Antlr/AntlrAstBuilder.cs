@@ -164,7 +164,11 @@ namespace UnityUse.ScriptExecutor.Antlr
                     parameters.Add(new FunctionParameter
                     {
                         Name = p.IDENTIFIER().GetText(),
+                        // 数组后缀（2026-11-19 DEF-11）由本层拼回：BuildParameterTypeName
+                        // 只产出 parameterTypeName（共用规则，typeof/catch 也在用），[] 挂在
+                        // typedParameter 层——GetText 含 token 间隙不可靠，显式拼接
                         TypeName = BuildParameterTypeName(p.parameterTypeName())
+                                   + (p.LBRACKET() != null ? "[]" : "")
                     });
                 }
             }
@@ -1330,6 +1334,24 @@ namespace UnityUse.ScriptExecutor.Antlr
             {
                 Type = LiteralType.String,
                 Value = UnescapeStringToken(tok.Text)
+            };
+            SetPos(literal, Pos(tok));
+            return literal;
+        }
+
+        // 逐字字符串（2026-11-19 DEF-8）：@"..."——无转义处理（"" → "），保留原始换行。
+        // Windows 路径是 agent 高频形态：@"C:\Assets\M.mat" 免去双反斜杠（shell 剪碎后
+        // 的高发错误源）。token 文本含 @ 与首尾引号，这里剥壳并折叠成对引号。
+        public override object? VisitVerbatimStringLiteral(UcmdParser.VerbatimStringLiteralContext context)
+        {
+            var tok = context.VERBATIM_STRING().Symbol;
+            var text = tok.Text;
+            // 容错：未闭合形态（规则允许 EOF 截断？本规则要求闭合引号——防御性剥壳）
+            var body = text.Length >= 2 ? text.Substring(2, text.Length - 3) : "";
+            var literal = new LiteralExpression
+            {
+                Type = LiteralType.String,
+                Value = body.Replace("\"\"", "\"")
             };
             SetPos(literal, Pos(tok));
             return literal;

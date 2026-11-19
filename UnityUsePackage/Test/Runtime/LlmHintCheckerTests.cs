@@ -104,6 +104,18 @@ namespace UnityUse.Test {
 		}
 
 		[Test]
+		public void Hint_OutRefParam_Detected() {
+			AssertHasHint("int.TryParse(\"5\", out var n); return n;", "OUT_REF_PARAM");
+			AssertHasHint("Foo(ref x, out y);", "OUT_REF_PARAM");
+		}
+
+		[Test]
+		public void Hint_OutInsideWord_NotFlagged() {
+			AssertNoHint("var s = \"about the rollout\"; return s.Length;", "OUT_REF_PARAM");
+			AssertNoHint("var refactor = 3; return refactor;", "OUT_REF_PARAM");
+		}
+
+		[Test]
 		public void Hint_IntegerLSuffix_Detected() {
 			AssertHasHint("var n = 2L;", "INT_SUFFIX");
 			AssertHasHint("var big = 12345678901l;", "INT_SUFFIX");

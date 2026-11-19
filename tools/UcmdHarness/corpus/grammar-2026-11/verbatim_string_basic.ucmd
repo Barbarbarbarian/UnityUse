@@ -1,0 +1,2 @@
+var p = @"C:\Assets\M.mat";
+return p.Length;

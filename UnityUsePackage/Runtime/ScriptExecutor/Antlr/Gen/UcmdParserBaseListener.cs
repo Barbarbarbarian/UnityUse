@@ -1631,6 +1631,20 @@ public partial class UcmdParserBaseListener : IUcmdParserListener {
 	/// <param name="context">The parse tree.</param>
 	public virtual void ExitStringLiteral([NotNull] UcmdParser.StringLiteralContext context) { }
 	/// <summary>
+	/// Enter a parse tree produced by the <c>verbatimStringLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void EnterVerbatimStringLiteral([NotNull] UcmdParser.VerbatimStringLiteralContext context) { }
+	/// <summary>
+	/// Exit a parse tree produced by the <c>verbatimStringLiteral</c>
+	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
+	/// <para>The default implementation does nothing.</para>
+	/// </summary>
+	/// <param name="context">The parse tree.</param>
+	public virtual void ExitVerbatimStringLiteral([NotNull] UcmdParser.VerbatimStringLiteralContext context) { }
+	/// <summary>
 	/// Enter a parse tree produced by the <c>charLiteral</c>
 	/// labeled alternative in <see cref="UcmdParser.primaryExpression"/>.
 	/// <para>The default implementation does nothing.</para>
