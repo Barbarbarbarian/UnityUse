@@ -43,6 +43,8 @@ var rb3 = go.GetComponent("Rigidbody");         // string type name
 var rb4 = go.GetComponent(typeof(Rigidbody));   // System.Type instance
 ```
 
+`AddComponent` never fails on an already-present component of a duplicate-forbidding type (e.g. the `MeshRenderer` auto-added by TextMesh's `RequireComponent`): it returns the existing instance and appends an `ADDCOMPONENT_DUPLICATE_SKIPPED` llm_hint. For engine-native types Unity may still log its own one-line "Can't add component" error for the rejected duplicate — the script is not affected and the llm_hint explains that line. Types that allow multiple instances (e.g. `AudioSource`) still add a second component.
+
 On type-resolution failure the error includes candidates and a using suggestion; for troubleshooting the string/bare-name forms use the [type diagnostic functions](#type-diagnostic-functions).
 
 ### Type diagnostic functions

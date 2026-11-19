@@ -66,35 +66,7 @@ namespace UnityUse.ScriptExecutor
                         throw new ScriptRuntimeException(line, column,
                             $"AddComponent: type '{resolvedType.FullName}' is not a Component subclass and cannot be added to a GameObject.");
                     }
-                    if (context.CheckObjectCreateLimit())
-                    {
-                        // 共享限流文案（上限/计数/出路/最近创建对象）——此前这里是裸文案，
-                        // 与 EvaluateNewObject 的富文案不一致（2026-10-12 对齐）
-                        throw new ScriptRuntimeException(line, column,
-                            context.BuildObjectCreateLimitExceededMessage());
-                    }
-#if UNITY_EDITOR
-                    // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
-                    if (!Application.isPlaying)
-                    {
-                        var addedComp = UnityEditor.Undo.AddComponent(go, resolvedType);
-                        if (addedComp == null)
-                        {
-                            throw new ScriptRuntimeException(line, column,
-                                $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
-                        }
-                        context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
-                        return addedComp;
-                    }
-#endif
-                    var result = go.AddComponent(resolvedType);
-                    if (result == null)
-                    {
-                        throw new ScriptRuntimeException(line, column,
-                            $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
-                    }
-                    context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
-                    return result;
+                    return AddComponentChecked(go, resolvedType, context, line, column);
 
                 case "GetComponent":
                     if (resolvedType == null)
@@ -213,35 +185,7 @@ namespace UnityUse.ScriptExecutor
                         throw new ScriptRuntimeException(line, column,
                             $"AddComponent: type '{resolvedType.FullName}' is not a Component subclass and cannot be added to a GameObject.");
                     }
-                    if (context.CheckObjectCreateLimit())
-                    {
-                        // 共享限流文案（上限/计数/出路/最近创建对象）——此前这里是裸文案，
-                        // 与 EvaluateNewObject 的富文案不一致（2026-10-12 对齐）
-                        throw new ScriptRuntimeException(line, column,
-                            context.BuildObjectCreateLimitExceededMessage());
-                    }
-#if UNITY_EDITOR
-                    // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
-                    if (!Application.isPlaying)
-                    {
-                        var addedComp = UnityEditor.Undo.AddComponent(comp.gameObject, resolvedType);
-                        if (addedComp == null)
-                        {
-                            throw new ScriptRuntimeException(line, column,
-                                $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
-                        }
-                        context.RecordCreatedComponent(resolvedType.Name, comp.gameObject.name, comp.gameObject.GetInstanceID());
-                        return addedComp;
-                    }
-#endif
-                    var result = comp.gameObject.AddComponent(resolvedType);
-                    if (result == null)
-                    {
-                        throw new ScriptRuntimeException(line, column,
-                            $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
-                    }
-                    context.RecordCreatedComponent(resolvedType.Name, comp.gameObject.name, comp.gameObject.GetInstanceID());
-                    return result;
+                    return AddComponentChecked(comp.gameObject, resolvedType, context, line, column);
 
                 case "GetComponents":
                     if (resolvedType == null)
@@ -297,6 +241,82 @@ namespace UnityUse.ScriptExecutor
         /// Extract the type name string from typeArgument or the first argument in args.
         /// Returns null if no type name is available.
         /// </summary>
+        /// <summary>
+        /// AddComponent 双站点共享体（GameObject 直挂 / Component 转挂同语义）。
+        /// NU-18（run3g S2）可见跳过：重复添加禁重复组件（典型：TextMesh 的
+        /// RequireComponent 已自动带上 MeshRenderer，再显式 Add）曾被 Unity 拒绝并
+        /// 走进 "returned null" 报错，Likely causes 指向依赖/抽象——误导排查。
+        /// 判据分两层（2026-11-19 实测：MeshRenderer 等引擎原生组件的禁重复规则
+        /// 只在 native 元数据里，托管层没有 DisallowMultipleComponent；而 AudioSource
+        /// 这类原生类型又允许多实例，"已存在"单独不能当判据）：
+        /// ① 托管 attribute 在场 + 已存在 → 干净跳过（不调 Unity，无原生报错日志）；
+        /// ② 原生类型 → 先尝试添加，Unity 拒绝（返 null + 它自己的 Can't add 日志）
+        ///    且已有同型组件在场 → 恢复为返回已有实例 + hint（说明那行原生日志）。
+        /// 两层都返回已有实例 + ADDCOMPONENT_DUPLICATE_SKIPPED llm_hint：不报错
+        /// （脚本继续），也不静默（hint 经 RuntimeHints 汇入结果 llm_hints）。
+        /// 跳过检查在限流之前——重复返回不消耗创建预算；允许多实例的类型
+        /// （如 AudioSource）不走任何跳过路径，照常添加第二个。
+        /// </summary>
+        private static object AddComponentChecked(GameObject go, Type resolvedType, ExecutionContext context, int line, int column)
+        {
+            var existing = go.GetComponent(resolvedType);
+            if (existing != null && resolvedType.IsDefined(typeof(DisallowMultipleComponent), true))
+            {
+                AppendDuplicateSkipHint(context, resolvedType, go, nativeLogMentioned: false);
+                return existing;
+            }
+            if (context.CheckObjectCreateLimit())
+            {
+                // 共享限流文案（上限/计数/出路/最近创建对象）——此前这里是裸文案，
+                // 与 EvaluateNewObject 的富文案不一致（2026-10-12 对齐）
+                throw new ScriptRuntimeException(line, column,
+                    context.BuildObjectCreateLimitExceededMessage());
+            }
+#if UNITY_EDITOR
+            Component addedComp;
+            if (!Application.isPlaying)
+            {
+                // 编辑器非播放模式：使用 Undo.AddComponent 支持撤销并标记场景为脏
+                addedComp = UnityEditor.Undo.AddComponent(go, resolvedType);
+            }
+            else
+            {
+                addedComp = go.AddComponent(resolvedType);
+            }
+#else
+            var addedComp = go.AddComponent(resolvedType);
+#endif
+            if (addedComp == null)
+            {
+                if (existing != null)
+                {
+                    // 原生禁重复类型（无托管 attribute）：Unity 已拒绝并记了它自己的
+                    // "Can't add component" 错误日志——那行指的是这次跳过，hint 里点明
+                    AppendDuplicateSkipHint(context, resolvedType, go, nativeLogMentioned: true);
+                    return existing;
+                }
+                throw new ScriptRuntimeException(line, column,
+                    $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
+            }
+            context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
+            return addedComp;
+        }
+
+        /// <summary>ADDCOMPONENT_DUPLICATE_SKIPPED 的共享产出。nativeLogMentioned：
+        /// 原生恢复路径下 Unity 已记了一条自己的 Can't add 错误日志，hint 需向读者
+        /// 说明那行日志与本次跳过的关系——否则读错误日志的 agent 会误判为失败。</summary>
+        private static void AppendDuplicateSkipHint(ExecutionContext context, Type resolvedType, GameObject go, bool nativeLogMentioned)
+        {
+            context.RuntimeHints.Add(new LlmHint
+            {
+                code = "ADDCOMPONENT_DUPLICATE_SKIPPED",
+                message = $"AddComponent: '{resolvedType.Name}' is already on '{go.name}' — returning the existing instance (Unity forbids duplicates of this component type).",
+                suggestion = nativeLogMentioned
+                    ? "It was likely auto-added by another component's RequireComponent. Unity also logged its own \"Can't add component\" error for the rejected duplicate — that line refers to this skip; configure the component via the returned instance, no re-add needed."
+                    : "It was likely auto-added by another component's RequireComponent; configure it via the returned instance, no re-add needed."
+            });
+        }
+
         private static string ExtractTypeNameArgs(string typeArgument, object[] args)
         {
             if (!string.IsNullOrEmpty(typeArgument))

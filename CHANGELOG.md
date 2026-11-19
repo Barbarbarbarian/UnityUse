@@ -1422,6 +1422,18 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **AddComponent on an already-present duplicate-forbidding component returns the existing instance (NU-18)** — TextMesh's
+  `RequireComponent` auto-adds a MeshRenderer; explicitly adding MeshRenderer afterwards hit Unity's
+  duplicate rejection and surfaced as "failed (returned null)" whose Likely-causes list
+  (dependencies/abstract/interface) pointed the agent the wrong way. Types carrying a managed
+  `[DisallowMultipleComponent]` are pre-checked and skip cleanly (no Unity call, no native log);
+  engine-native types (MeshRenderer and friends keep their duplicate rule in native metadata only —
+  verified 2026-11-19, there is no managed attribute to read) are recovered after Unity's rejection:
+  either way the existing instance is returned with an `ADDCOMPONENT_DUPLICATE_SKIPPED` llm_hint that
+  also explains Unity's own "Can't add component" log line when one was emitted. Multi-instance types
+  (e.g. `AudioSource`) still add a second component as before. Both call forms (`go.AddComponent(...)`
+  and via a component's `gameObject`) now share one implementation.
+
 - **Activator rejection now points at the sanctioned path (NU-6)** — `Activator.CreateInstance`
   is a reflection escape primitive and stays blocked, but agents calling it almost always just want
   to create an instance; the rejection (both the static SafetyChecker and the runtime guard layer)
