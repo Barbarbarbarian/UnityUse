@@ -43,7 +43,7 @@
 
 agent 最大的浪费不是失败,是**以为成功了**。以下机制让"半成功"显形:
 
-- **`unity_console_errors`**:脚本执行期间 Unity Console 的 Error/Exception 被捕获并塞进响应——`SaveAsPrefabAsset` 等 Unity 侧拒绝不再隐形
+- **`unity_console_errors`**:脚本执行期间 Unity Console 的 Error/Exception 被捕获并塞进响应——`SaveAsPrefabAsset` 等 Unity 侧拒绝不再隐形。同文本重复错误聚合为 `(×N)` 并封顶 10 条 + 溢出行（全量经 `get_logs --level=error`）
 - 静态成员拼接未解析 → 响亮报错而非静默 null
 - 对 prefab 实例写入时报告 override 状态,agent 知道写入为什么"看起来没生效"
 - CLI 绝不静默连到另一个 Unity 实例(宁可报错)

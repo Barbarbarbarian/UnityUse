@@ -447,7 +447,7 @@ namespace UnityUse.ScriptExecutor
                 // 把 Unity Console 错误挂到结果数据，让调用方得知 Unity 拒绝了操作
                 if (scriptResult.result != null && capturedUnityErrors.Count > 0)
                 {
-                    scriptResult.result.unity_console_errors = capturedUnityErrors;
+                    scriptResult.result.unity_console_errors = AggregateConsoleErrors(capturedUnityErrors);
                     // 有 Unity 错误但脚本逻辑没报错时，仍然保留 success=true（脚本本身确实跑完了），
                     // 但通过 unity_console_errors 字段把信息暴露给调用方，由 CLI/agent 决定如何处理。
                     // 不强行改 success 是为了不破坏"脚本异常 vs Unity 拒绝"的语义区分。
@@ -591,6 +591,53 @@ namespace UnityUse.ScriptExecutor
                     msg += $"\n{err.variable_dump}";
                 Debug.LogError(msg);
             }
+        }
+
+        /// <summary>
+        /// NU-58（run3j-CLI S2，2026-11-20）：同文本控制台错误曾全量原样回传——261 条
+        /// "type is not a supported int value" 把单条结果灌到 20KB+（重复占 38%，全库
+        /// 92% 会话命中污染模式）。聚合规则：同文本合并为 "<msg> (×N)"；按首现顺序保留
+        /// （最老的最有因果实价）；去重后封顶 10 条 + 溢出行（指向 get_logs 全量通道）。
+        /// 单条出现的消息保持原样——聚合后语义无损，只有重复才标注。
+        /// </summary>
+        public static List<string> AggregateConsoleErrors(List<string> errors)
+        {
+            const int maxDistinct = 10;
+            var firstSeenOrder = new List<string>();
+            var counts = new Dictionary<string, int>();
+            foreach (var e in errors)
+            {
+                if (counts.ContainsKey(e)) counts[e]++;
+                else
+                {
+                    counts[e] = 1;
+                    firstSeenOrder.Add(e);
+                }
+            }
+
+            var aggregated = new List<string>();
+            var omittedGroups = 0;
+            var omittedOccurrences = 0;
+            for (var i = 0; i < firstSeenOrder.Count; i++)
+            {
+                if (i < maxDistinct)
+                {
+                    aggregated.Add(counts[firstSeenOrder[i]] > 1
+                        ? $"{firstSeenOrder[i]} (×{counts[firstSeenOrder[i]]})"
+                        : firstSeenOrder[i]);
+                }
+                else
+                {
+                    omittedGroups++;
+                    omittedOccurrences += counts[firstSeenOrder[i]];
+                }
+            }
+            if (omittedGroups > 0)
+            {
+                aggregated.Add($"... and {omittedGroups} more distinct error(s) ({omittedOccurrences} occurrences) — " +
+                               "get_logs --level=error carries the full list");
+            }
+            return aggregated;
         }
 
         /// <summary>

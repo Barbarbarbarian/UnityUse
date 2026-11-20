@@ -1434,6 +1434,13 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`unity_console_errors` in execute_script results is aggregated (NU-58)** — same-text console errors
+  were returned verbatim: one benchmark run fed 261 identical "type is not a supported int value" errors
+  into a single 20KB result (38% of it), and a store-wide scan found the pollution pattern in 92% of
+  runner sessions (~560KB / ~140K tokens wasted). Identical messages now collapse to `"<msg> (×N)"`
+  in first-seen order, capped at 10 distinct entries plus an overflow line pointing at
+  `get_logs --level=error` for the full list. Single-occurrence messages are unchanged; the capture
+  semantics (Error/Exception/Assert during the execution window) are unchanged.
 - **Shorthand `= { ... }` advice no longer suggests nonsense types (NU-10 residue)** —
   `List<int> x = { 1, 2 };` is rejected (matching C#'s CS0622), but the advice used to echo the
   type with a mechanical `[]` suffix — "write `List<int>[] x`", an array-of-List. Generic types now
