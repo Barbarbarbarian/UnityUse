@@ -195,6 +195,16 @@ namespace UnityUse.ScriptExecutor
                 "Write the plain integer (2) — it widens automatically where an API takes a long; for an explicit long use Convert.ToInt64(2)"
             ),
             (
+                // 多维/锯齿数组（2026-11-20 NU-9，run3g-MCP S3）：rank 逗号（new int[3,4]、
+                // int[,]）与锯齿创建（new int[3][]）都不解析——反馈推荐的锯齿绕行自己
+                // 也不成立，必须把真实可用的绕行写进指引。误报面：合法的 m[i][j] 链式
+                // 索引无 new 前缀不匹配；[,] 声明形要求括号内仅逗号
+                "MULTIDIM_ARRAY",
+                new Regex(@"new\s+\w[\w.<>]*\s*\[(?:[^\]]*,|[^\]]*\]\s*\[)|\w\s*\[\s*,\s*\]\s*\w", RegexOptions.Compiled),
+                "UCMD does not support multi-dimensional arrays (new int[3,4], int[,]) or jagged array creation (new int[3][]) — the jagged form fails to parse too.",
+                "Use List<List<T>> for 2D data (index with m[i][j]), or List<T>[] built as new List<T>[n] then per-element new List<T>()"
+            ),
+            (
                 // 收窄（2026-10-25）：\block\b 对合法脚本误报——door.lock = true 成员写、
                 // var lock = 5 声明都是合法用法（lock 从不是 UCMD 关键字，与已删的
                 // SWITCH_STATEMENT/ARROW_FUNCTION 同一教训）。事故形态必有括号且不在

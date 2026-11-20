@@ -1,0 +1,8 @@
+UnityEngine.Vector3 GetPos() { return new UnityEngine.Vector3(1f, 2f, 3f); }
+System.Collections.Generic.List<int> GetL() { var l = new System.Collections.Generic.List<int>(); l.Add(7); return l; }
+Dictionary<string, int> GetD() { return null; }
+function UnityEngine.Vector3 GetP2() { return new UnityEngine.Vector3(4f, 5f, 6f); }
+Vector3 GetBare() { return new Vector3(7f, 8f, 9f); }
+var p = GetPos();
+var q = GetP2();
+return "" + p.x + q.y;

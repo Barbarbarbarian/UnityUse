@@ -275,9 +275,31 @@ namespace UnityUse.ScriptExecutor.Antlr
                     if (typeName == null || !typeName.EndsWith("[]"))
                     {
                         var (errLine, errCol) = Pos(declarator.IDENTIFIER().Symbol);
-                        AddError(errLine, errCol,
-                            $"Array initializer '{{ ... }}' requires an array type declaration; write '{typeName ?? "T"}[] {declarator.IDENTIFIER().GetText()} = {{ ... }}' or use 'new {typeName ?? "T"}[] {{ ... }}'",
-                            legacyPrefix: false);
+                        if (typeName == null)
+                        {
+                            // var + {...}：C# 同样禁止隐式类型的数组初始化器（CS0820）
+                            AddError(errLine, errCol,
+                                $"Array initializer '{{ ... }}' requires an explicit array type — 'var' cannot infer it (C# rejects this too). " +
+                                $"Write 'T[] {declarator.IDENTIFIER().GetText()} = {{ ... }}' or use 'new T[] {{ ... }}'",
+                                legacyPrefix: false);
+                        }
+                        else if (typeName.Contains("<"))
+                        {
+                            // 泛型集合类型（List<int> x = {...}）：C# 同禁（CS0622）。机械建议
+                            // '{type}[]' 会产出 List<int>[]（List 数组）怪胎（NU-10 残留，
+                            // 2026-11-20）；正路是集合初始化器——UCMD 已支持（实测）
+                            AddError(errLine, errCol,
+                                $"'{{ ... }}' array initializers only apply to array declarations — '{typeName} {declarator.IDENTIFIER().GetText()} = {{ ... }}' is rejected by C# as well (CS0622). " +
+                                $"For a collection write '{typeName} {declarator.IDENTIFIER().GetText()} = new {typeName}() {{ ... }}' (collection initializer, supported)",
+                                legacyPrefix: false);
+                        }
+                        else
+                        {
+                            // 非数组非泛型（int y = {...}）：意图多半是元素数组——数组后缀建议仍是对的
+                            AddError(errLine, errCol,
+                                $"Array initializer '{{ ... }}' requires an array type declaration; write '{typeName}[] {declarator.IDENTIFIER().GetText()} = {{ ... }}' or use 'new {typeName}[] {{ ... }}'",
+                                legacyPrefix: false);
+                        }
                     }
                     else
                     {

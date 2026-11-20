@@ -103,23 +103,63 @@ options { tokenVocab = UcmdLexer ; }
     // a function declaration. 2026-10 batch 2: also `function <type> Name (`
     // (return type after the function keyword — high-frequency agent shape).
     // 2026-10 修饰词批次：先跳过前导修饰词（public static void Foo() 形态）
+    // NU-13（2026-11-20）：返回类型全形态扫描。此前只认"单 token 类型 + 名 + ("三点式
+    // ——点分（UnityEngine.Vector3 GetPos）与泛型（List<int> GetL）返回类型的函数声明
+    // 在语句门卫就被拒，returnType 规则扩了也到不了。手法同 IsVarDeclTypeAhead：
+    // 点分段跳过、泛型平衡尖括号，随后必须 IDENTIFIER LPAREN（声明符 + 参数表开头）。
     private bool IsFunctionDeclarationAhead()
     {
         int off = DeclarationModifierOffset();
         int t1 = TokenStream.LA(1 + off);
-        bool isReturnType = t1 == VOID || t1 == FUNCTION || t1 == IDENTIFIER ||
-                            t1 == INT || t1 == FLOAT || t1 == STRING_KW || t1 == BOOL;
-        if (isReturnType && TokenStream.LA(2 + off) == IDENTIFIER && TokenStream.LA(3 + off) == LPAREN)
+
+        // 无类型形态快路径（function Name(）——保持原有语义
+        if (t1 == FUNCTION && TokenStream.LA(2 + off) == IDENTIFIER && TokenStream.LA(3 + off) == LPAREN)
             return true;
-        if (t1 == FUNCTION)
+
+        int k = t1 == FUNCTION ? 2 : 1;
+        if (!IsTypeStartToken(TokenStream.LA(k + off))) return false;
+        k++;
+
+        // 点分段 + 每段可选泛型实参：System.Collections.Generic.List<int>
+        while (true)
         {
-            int t2 = TokenStream.LA(2 + off);
-            bool t2IsType = t2 == VOID || t2 == INT || t2 == FLOAT || t2 == STRING_KW ||
-                            t2 == BOOL || t2 == IDENTIFIER;
-            if (t2IsType && TokenStream.LA(3 + off) == IDENTIFIER && TokenStream.LA(4 + off) == LPAREN)
-                return true;
+            if (TokenStream.LA(k + off) == LESS)
+            {
+                int depth = 1;
+                bool closed = false;
+                for (int j = k + 1; j < k + 200; j++)
+                {
+                    int t = TokenStream.LA(j + off);
+                    if (t == TokenConstants.EOF) return false;
+                    if (t == LESS) { depth++; continue; }
+                    if (t == GREATER)
+                    {
+                        depth--;
+                        if (depth == 0) { k = j + 1; closed = true; break; }
+                        continue;
+                    }
+                    // 泛型实参顶层只允许类型形态 token；出现其他（a < b; 的 ';',
+                    // 比较表达式的运算符等）即为表达式不是声明
+                    if (depth == 1 && t != IDENTIFIER && t != INT && t != FLOAT &&
+                        t != STRING_KW && t != BOOL && t != COMMA && t != DOT)
+                        return false;
+                }
+                if (!closed) return false;
+            }
+            if (TokenStream.LA(k + off) == DOT && TokenStream.LA(k + 1 + off) == IDENTIFIER)
+            {
+                k += 2;
+                continue;
+            }
+            break;
         }
-        return false;
+
+        return TokenStream.LA(k + off) == IDENTIFIER && TokenStream.LA(k + 1 + off) == LPAREN;
+    }
+
+    private static bool IsTypeStartToken(int t)
+    {
+        return t == VOID || t == INT || t == FLOAT || t == STRING_KW || t == BOOL || t == IDENTIFIER;
     }
 
     // Legacy StatementParser.IsExplicitTypeDeclaration: Identifier Identifier
@@ -275,12 +315,14 @@ functionDeclaration : declarationModifiers? returnType IDENTIFIER LPAREN paramet
 
 // 2026-10 批次二：`function <type> Name(...)`（返回类型在 function 关键字后，评测 agent
 // 高频笔误形态）与既有三种单 token 形态并存；`function` 单独出现保持"无返回类型标注"。
+// NU-13（2026-11-20，run3h-CLI S3）：返回类型位复用 parameterTypeName——此前点分
+//（UnityEngine.Vector3 GetPos()）与泛型（List<int> GetL()）都不解析，裸短名是唯一
+// 可用形态。parameterTypeName 自带 builtin/VOID/点分/泛型全形态；语句路由无需改——
+// IsVarDeclTypeAhead 声称的 varDecl 备选在 '(' 处失配即被 ALL(*) 模拟丢弃，让位本规则。
 returnType
-    : VOID
-    | builtinType
-    | IDENTIFIER
+    : parameterTypeName
     | FUNCTION
-    | FUNCTION (VOID | builtinType | IDENTIFIER)
+    | FUNCTION parameterTypeName
     ;
 
 parameterList

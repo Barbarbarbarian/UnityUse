@@ -12,6 +12,18 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **Function return types accept the full type grammar (NU-13)** — the return-type position took
+  only single-token types: `UnityEngine.Vector3 GetPos()`, `List<int> GetL()` and
+  `Dictionary<string, int> GetD()` all failed to parse (bare `Vector3 GetV()` was the only usable
+  form; run3h-CLI S3). Both the grammar rule and the statement gate
+  (`IsFunctionDeclarationAhead`, a 3-token lookahead that rejected dotted/generic shapes before the
+  rule was ever reached) now handle dotted, generic and combined forms, including the
+  `function <type> Name(...)` variant. Corpus-locked.
+- **`MULTIDIM_ARRAY` llm_hint** — multi-dimensional (`new int[3,4]`, `int[,]`) and jagged creation
+  (`new int[3][]`) forms fail to parse with raw syntax errors (run3g-MCP S3); the hint states both
+  are unsupported — including that the commonly-suggested jagged workaround itself fails to parse —
+  and points at the working alternatives (`List<List<T>>`, `List<T>[]` built per element). Full
+  multi-dim support is deferred to the next version line.
 - **Verbatim strings `@"..."`** — no escape processing (except `""` for one quote), raw newlines
   preserved, C# semantics. Windows paths are the headline: `@"C:\Assets\M.mat"` needs no doubled
   backslashes (a recurring shell-shredding error source in benchmark runs). Grammar + corpus-locked.
@@ -1422,6 +1434,12 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Shorthand `= { ... }` advice no longer suggests nonsense types (NU-10 residue)** —
+  `List<int> x = { 1, 2 };` is rejected (matching C#'s CS0622), but the advice used to echo the
+  type with a mechanical `[]` suffix — "write `List<int>[] x`", an array-of-List. Generic types now
+  get the C#-correct pointer: use the collection initializer `new List<int>() { 1, 2 }` (supported);
+  plain non-array types (`int y = { ... }`, likely an intended element array) keep the array-suffix
+  advice; `var x = { ... }` now explains that C# rejects implicit typing here as well.
 - **`PropUtils.SetProperty` supports `"field.Array.size"` writes (NU-19)** — the `ArraySize` property type sat on
   the "does not support" list, so the canonical grow-then-fill pattern (`"views.Array.size"`, then
   `"views.Array.data[i]"` per element) was rejected outright (run3g S4: the agent fell back to raw reflection

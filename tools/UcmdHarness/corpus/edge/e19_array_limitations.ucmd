@@ -1,0 +1,4 @@
+var g = new int[3, 4];
+int[,] grid;
+var j = new int[3][];
+List<int> x = { 1, 2 };

@@ -130,6 +130,27 @@ namespace UnityUse.Test {
 			AssertNoHint("var pos = transform.localPosition;", "INT_SUFFIX");
 		}
 
+		#region 多维/锯齿数组（2026-11-20 NU-9，run3g-MCP S3）
+
+		[Test]
+		public void Hint_MultidimArray_Detected() {
+			AssertHasHint("var g = new int[3, 4];", "MULTIDIM_ARRAY");
+			AssertHasHint("var g = new int[,];", "MULTIDIM_ARRAY");
+			AssertHasHint("int[,] grid;", "MULTIDIM_ARRAY");
+			AssertHasHint("var j = new int[3][];", "MULTIDIM_ARRAY");
+		}
+
+		[Test]
+		public void Hint_LegalArrayForms_NotFlagged() {
+			// 一维数组、List<List<T>> 绕行、链式索引都是合法形态——不误报
+			AssertNoHint("var arr = new int[3];", "MULTIDIM_ARRAY");
+			AssertNoHint("var m = new List<List<int>>();", "MULTIDIM_ARRAY");
+			AssertNoHint("var x = m[0][1];", "MULTIDIM_ARRAY");
+			AssertNoHint("var rows = new List<int>[3];", "MULTIDIM_ARRAY");
+		}
+
+		#endregion
+
 		[Test]
 		public void Hint_LockMemberOrVariable_NotFlagged() {
 			// 收窄（2026-10-25）：lock 从不是 UCMD 关键字——成员写与变量声明是合法用法，
