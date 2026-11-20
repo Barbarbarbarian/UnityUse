@@ -172,14 +172,16 @@ namespace UnityUse.Test.Editor
             stream.Write(len, 0, 4);
             stream.Write(frame, 0, frame.Length);
             stream.Flush();
-            for (var i = 0; i < 60; i++)
+            // 3s→20s（NU-42 负载敏感族，与 ReadExactly 同步加宽）：dispatch 泵 + 回显
+            // 在全量套件负载下可超 3s；健康路径通常一两个循环即命中
+            for (var i = 0; i < 400; i++)
             {
                 RuntimeThreadDispatcher.ProcessQueue();
                 if (stream.DataAvailable)
                     return ReadFrame(stream);
                 Thread.Sleep(50);
             }
-            Assert.Fail("dispatched frame got no echo within 3s (queue not pumped?)");
+            Assert.Fail("dispatched frame got no echo within 20s (queue not pumped?)");
             return "";
         }
 
@@ -197,11 +199,14 @@ namespace UnityUse.Test.Editor
         /// Unity Mono 的同步 NetworkStream.Read 在数据晚于读调用到达时会错报超时
         /// （读启动时缓冲已有数据则永远正常——2026-10-27 字节级诊断实测）。测试客户端
         /// 因此只在 DataAvailable 后才发起 Read；真实客户端（.NET Core 异步 IO）不受影响。
+        /// 轮询预算 5s→20s（NU-42，与 NU-36 USL 同族）：真实编辑器全量套件负载下服务端
+        /// 响应可迟到 5s 以上（UHB 活体 4/5/6 三轮漂移实测）；健康路径零影响——
+        /// 数据已在缓冲时轮询立即退出，只有真等待才消耗预算。
         /// </summary>
         private static void ReadExactly(NetworkStream stream, byte[] buffer, int count)
         {
             var total = 0;
-            var deadline = DateTime.UtcNow.AddSeconds(5);
+            var deadline = DateTime.UtcNow.AddSeconds(20);
             while (total < count)
             {
                 while (!stream.DataAvailable)
