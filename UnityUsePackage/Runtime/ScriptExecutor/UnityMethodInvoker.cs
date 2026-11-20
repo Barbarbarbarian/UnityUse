@@ -298,6 +298,17 @@ namespace UnityUse.ScriptExecutor
                 throw new ScriptRuntimeException(line, column,
                     $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
             }
+            // 播放模式形态（NU-41，2026-11-20 UHB 活体）：play-mode 的 AddComponent 对
+            // 禁重复类型不拒绝也不报错，静默返回既有实例——attempt 结果与入口快照同
+            // instance id 即为该形态。统一走可见跳过（hint 在场）；不依赖 Unity 的
+            // 报错日志（live editor 的 LogAssert 管制环境下该日志是否落地依模式而变，
+            // 两用例期望落空的事故根源）。允许多实例的类型 existing 是首个实例、
+            // added 是新实例，id 必不同，不误入本分支
+            if (existing != null && addedComp.GetInstanceID() == existing.GetInstanceID())
+            {
+                AppendDuplicateSkipHint(context, resolvedType, go, nativeLogMentioned: false);
+                return addedComp;
+            }
             context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
             return addedComp;
         }

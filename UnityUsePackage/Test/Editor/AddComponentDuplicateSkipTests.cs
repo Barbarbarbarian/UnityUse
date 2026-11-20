@@ -1,6 +1,5 @@
 #if UNITY_EDITOR
 using System.Linq;
-using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEngine;
 using UnityUse.ScriptExecutor;
@@ -28,14 +27,29 @@ namespace UnityUse.Test.Editor
         [DisallowMultipleComponent]
         public class Nu18SingleTestComponent : MonoBehaviour { }
 
-        // 与 ScriptCommandsHintTests 相同的守卫：原生恢复路径会落 Unity 自己的
-        // "Can't add component" LogError，interactive runner 需 LogAssert 消化；
-        // AntlrTestRunner（反射直跑）没有日志作用域时跳过注册
-        private static void ExpectNativeDuplicateLog()
+        // NU-41（2026-11-20，UHB 真实 TestRunner 事故）：Unity 的 "Can't add component"
+        // 原生错误是否落地依模式而变——edit-mode 拒绝并记错误日志，play-mode 静默返回
+        // 既有实例（产品侧已用 attempt 后同 id 判定统一两种形态）。LogAssert.Expect
+        // 依赖该日志 = 模式耦合，期望落空即失败。改为行为断言 + 短路日志管制：
+        // edit-mode 下触发的原生错误不再是"意外错误"，play-mode 下没有日志也无期望悬空。
+        // AntlrTestRunner（反射直跑）没有日志作用域时属性不可写，吞掉
+        private static void TolerateNativeDuplicateLog()
         {
             try
             {
-                LogAssert.Expect(LogType.Error, new Regex("Can't add component 'MeshRenderer'"));
+                LogAssert.ignoreFailingMessages = true;
+            }
+            catch (System.InvalidOperationException ex) when (ex.Message.Contains("No log scope"))
+            {
+            }
+        }
+
+        [TearDown]
+        public void RestoreLogPolicing()
+        {
+            try
+            {
+                LogAssert.ignoreFailingMessages = false;
             }
             catch (System.InvalidOperationException ex) when (ex.Message.Contains("No log scope"))
             {
@@ -45,7 +59,7 @@ namespace UnityUse.Test.Editor
         [Test]
         public void RequireComponent_AutoAddedComponent_ExplicitReAdd_ReturnsExistingInstance()
         {
-            ExpectNativeDuplicateLog();
+            TolerateNativeDuplicateLog();
             var sameInstance = _testHelper.ExecuteScript(
                 "var go = new GameObject(\"nu18a\");\n" +
                 "var tm = go.AddComponent(\"TextMesh\");\n" +
@@ -62,8 +76,9 @@ namespace UnityUse.Test.Editor
         {
             // 不经 RequireComponent 的直白重复：跳过依据是"类型禁重复且已存在"，
             // 不是"谁自动加的"——两种来源行为必须一致。MeshRenderer 无托管
-            // attribute，走 Unity 拒绝后的恢复路径
-            ExpectNativeDuplicateLog();
+            // attribute：edit-mode 走 Unity 拒绝（返 null）后的恢复路径，
+            // play-mode 走同 id 判定路径——两形态都必须返回既有实例 + hint
+            TolerateNativeDuplicateLog();
             var (program, parseErrors) = UnityUse.ScriptExecutor.Antlr.AntlrDriver.Parse(
                 "var go = new GameObject(\"nu18b\");\n" +
                 "var r1 = go.AddComponent(\"MeshRenderer\");\n" +

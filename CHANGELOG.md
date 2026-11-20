@@ -1456,9 +1456,11 @@ it became a derived field), not official release dates.
   (dependencies/abstract/interface) pointed the agent the wrong way. Types carrying a managed
   `[DisallowMultipleComponent]` are pre-checked and skip cleanly (no Unity call, no native log);
   engine-native types (MeshRenderer and friends keep their duplicate rule in native metadata only —
-  verified 2026-11-19, there is no managed attribute to read) are recovered after Unity's rejection:
-  either way the existing instance is returned with an `ADDCOMPONENT_DUPLICATE_SKIPPED` llm_hint that
-  also explains Unity's own "Can't add component" log line when one was emitted. Multi-instance types
+  verified 2026-11-19, there is no managed attribute to read) are recovered after Unity's rejection,
+  and in play mode — where `AddComponent` neither rejects nor logs but silently returns the existing
+  instance — a post-add same-instance check produces the same visible skip: either way the existing
+  instance is returned with an `ADDCOMPONENT_DUPLICATE_SKIPPED` llm_hint that also explains Unity's
+  own "Can't add component" log line when one was emitted. Multi-instance types
   (e.g. `AudioSource`) still add a second component as before. Both call forms (`go.AddComponent(...)`
   and via a component's `gameObject`) now share one implementation.
 
