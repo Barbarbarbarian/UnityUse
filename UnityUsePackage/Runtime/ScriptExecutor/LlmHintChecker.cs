@@ -205,6 +205,19 @@ namespace UnityUse.ScriptExecutor
                 "Use List<List<T>> for 2D data (index with m[i][j]), or List<T>[] built as new List<T>[n] then per-element new List<T>()"
             ),
             (
+                // 裸 SerializedProperty 类型化写入（2026-11-20 NU-60-B，run3j-CLI S2）：
+                // p.intValue = x 是普通成员赋值，沙箱不拦（拦的是反射 SetValue）；但绕开
+                // propertyType 分派——Boolean 槽（m_Enabled 等）调 intValue 被 Unity 静默
+                // 拒收（控制台报错×261、字段全未生效，run3j 实测）。YAML 落盘 0/1 ≠ API
+                // propertyType 是认知陷阱的根源。成员名集合是 SerializedProperty 专属
+                //（误报面可忽略）；arraySize 刻意豁免——直设 arraySize 是合法扩容惯用法
+                //（NU-19 背书）；== 比较与 => 箭头由负向环视排除
+                "RAW_SERIALIZEDPROPERTY_WRITE",
+                new Regex(@"\.(intValue|boolValue|floatValue|doubleValue|longValue|stringValue|objectReferenceValue|colorValue|vector2Value|vector3Value|vector2IntValue|vector3IntValue|quaternionValue|boundsValue|boundsIntValue|rectValue|boxedValue)\s*=(?![=>])", RegexOptions.Compiled),
+                "Raw SerializedProperty writes ('.intValue =' etc.) bypass the propertyType dispatch — a Boolean slot (m_Enabled etc.) silently rejects 'intValue': Unity logs a console error per attempt and the field stays unset (the YAML 0/1 on disk is NOT the API-level type).",
+                "Use PropUtils.SetProperty(target, path, value) for single fields or PropUtils.SetProperties(target, path1, value1, path2, value2, ...) for batches — they dispatch on the slot's propertyType ('1' into a Boolean slot just works). Setting 'arraySize' directly is fine (legitimate resize idiom)."
+            ),
+            (
                 // 收窄（2026-10-25）：\block\b 对合法脚本误报——door.lock = true 成员写、
                 // var lock = 5 声明都是合法用法（lock 从不是 UCMD 关键字，与已删的
                 // SWITCH_STATEMENT/ARROW_FUNCTION 同一教训）。事故形态必有括号且不在

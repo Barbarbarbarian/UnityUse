@@ -151,6 +151,27 @@ namespace UnityUse.Test {
 
 		#endregion
 
+		#region 裸 SerializedProperty 写入（2026-11-20 NU-60-B，run3j S2）
+
+		[Test]
+		public void Hint_RawSerializedPropertyWrite_Detected() {
+			AssertHasHint("var p = so.FindProperty(\"m_Enabled\"); p.intValue = 1;", "RAW_SERIALIZEDPROPERTY_WRITE");
+			AssertHasHint("p.boolValue = true;", "RAW_SERIALIZEDPROPERTY_WRITE");
+			AssertHasHint("prop.floatValue = 2.5;", "RAW_SERIALIZEDPROPERTY_WRITE");
+			AssertHasHint("p.objectReferenceValue = mat;", "RAW_SERIALIZEDPROPERTY_WRITE");
+		}
+
+		[Test]
+		public void Hint_LegalPropertyAccess_NotFlagged() {
+			// arraySize 直设是合法扩容惯用法（NU-19 背书）；比较不是赋值；
+			// PropUtils 调用本身不含裸写
+			AssertNoHint("p.arraySize = 3;", "RAW_SERIALIZEDPROPERTY_WRITE");
+			AssertNoHint("if (p.intValue == 1) { return 1; }", "RAW_SERIALIZEDPROPERTY_WRITE");
+			AssertNoHint("PropUtils.SetProperty(obj, \"m_Enabled\", 1);", "RAW_SERIALIZEDPROPERTY_WRITE");
+		}
+
+		#endregion
+
 		[Test]
 		public void Hint_LockMemberOrVariable_NotFlagged() {
 			// 收窄（2026-10-25）：lock 从不是 UCMD 关键字——成员写与变量声明是合法用法，

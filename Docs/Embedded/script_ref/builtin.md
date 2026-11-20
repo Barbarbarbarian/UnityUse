@@ -134,11 +134,14 @@ Scripts can use the `PropUtils` utility class to access and modify serialized fi
 | Method | Description |
 |------|------|
 | `PropUtils.SetProperty(target, propertyPath, value)` | Sets a serialized property value |
+| `PropUtils.SetProperties(target, "path1", value1, "path2", value2, ...)` | Batch-writes several serialized fields atomically — one SerializedObject/Apply/Undo; any failing pair throws (pair index + path + reason) BEFORE anything persists, so there are never partial writes; returns the count written |
 | `PropUtils.GetProperty(target, propertyPath)` | Gets a serialized property value |
 | `PropUtils.HasProperty(target, propertyPath)` | Checks whether the property exists |
 | `PropUtils.GetPropertyType(target, propertyPath)` | Gets the property's type name |
 
 **Array fields** (NU-19): whole-array assignment (`SetProperty(target, "field", arrayOrList)`) rewrites the array element-by-element — object-reference arrays accept `null` elements (persisted as `{fileID: 0}`); arrays of inline `[Serializable]` classes reject `null` elements loudly (Unity cannot store them — construct each element, e.g. `new ViewPreset()`). To grow an array, write its size: `PropUtils.SetProperty(target, "fieldName.Array.size", n)` — appended inline-class elements materialize with serialized default values (zeros; field initializers do not run), ready for per-element writes via `"fieldName.Array.data[i]..."` paths. Keep every step on the PropUtils/SerializedObject channel; mixing raw reflection field writes with PropUtils element writes desyncs persistence (elements can be lost on save — the run3g S4 lesson).
+
+**Raw `SerializedProperty` writes & the Boolean-slot trap** (the run3j lesson): `var p = so.FindProperty("m_Enabled"); p.intValue = 1;` is a plain member assignment — syntactically legal and NOT sandbox-blocked — but it bypasses the propertyType-aware dispatch: `m_Enabled` is a **Boolean** slot at the API level (the 0/1 you see in scene YAML is only the on-disk serialization, not the API type), and Unity silently rejects `intValue` on it (one console error per attempt, the field stays unset — 261 such errors in one benchmark run). Single fields: `PropUtils.SetProperty` (dispatches on the slot type — `1` into a Boolean slot just works); multiple fields: `PropUtils.SetProperties(target, "path1", value1, ...)` — atomic, one Undo entry. Setting `arraySize` directly is fine (legitimate resize idiom).
 
 ### Usage example
 

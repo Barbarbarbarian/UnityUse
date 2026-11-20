@@ -12,6 +12,20 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`PropUtils.SetProperties(target, "path", value, ...)` — atomic batch writes** — one SerializedObject, one
+  Apply, one Undo record for any number of fields; every pair goes through the propertyType-aware dispatch
+  and slot-type validation (the run3j trap just works: `1` into a Boolean slot becomes `true`). All-or-nothing:
+  pairs are resolved and validated first, and any failure (unresolvable path, wrong ref-slot type, odd argument
+  count) throws naming the pair index, path and reason BEFORE anything persists — no partial writes. From UCMD
+  both call forms work: variadic (`PropUtils.SetProperties(c, "m_Intensity", 2.5, ...)`, binder packs params)
+  and a prebuilt `object[]`. Motivation: per-call Apply in `SetProperty` is what pushed bulk scenarios
+  (261-field builds) into hand-rolled raw `SerializedObject` writes.
+- **`RAW_SERIALIZEDPROPERTY_WRITE` llm_hint** — raw `SerializedProperty` typed-value assignments
+  (`.intValue = x` etc.) are plain member writes the sandbox does not block, but they bypass the
+  propertyType dispatch: the run3j incident wrote `1` via `intValue` into 261 Boolean slots (`m_Enabled` etc.)
+  — Unity silently rejects each (console error per attempt, field unset). The hint fires on raw typed-value
+  writes and points at `PropUtils.SetProperty`/`SetProperties`; `arraySize` is deliberately exempt (legitimate
+  resize idiom) and comparisons (`==`) never match.
 - **Typed lambda delegates cover all .NET arities up to 16 parameters (NU-14)** — the delegate-conversion
   whitelist accepted only ≤2-parameter `Func`/`Action` shapes (hand-written adapters), so 6-parameter
   factory delegates failed with "up to 2 parameters" (three benchmark rounds burned turns on it), while

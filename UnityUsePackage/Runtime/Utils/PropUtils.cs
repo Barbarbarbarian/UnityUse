@@ -215,6 +215,71 @@ namespace UnityUse.Editor {
 		public static bool TrySetProperty(Object target, string propertyPath, object value)
 			=> SetPropertyCore(target, propertyPath, value, out _);
 
+		/// <summary>
+		/// 批量写入多个序列化字段（params 形态：path/value 成对）。
+		/// NU-60-A（run3j-CLI S2 的结构性解）：每调用一趟 Apply 的 SetProperty 把 bulk
+		/// 场景（261 字段）推向手搓裸 SerializedObject——然后 propertyType 分派写错
+		///（Boolean 槽调 intValue 被 Unity 静默拒收 ×261）。本方法给 bulk 一条正当路径：
+		/// 单 SerializedObject、单 Apply、单 Undo 记录，逐对复用 SetPropertyValue 的
+		/// propertyType 分派与类型校验（DEF-3 引用槽校验在内）。
+		/// 原子语义（最重要的设计决策）：先全量解析+校验，再统一写入；任一对失败即抛
+		/// InvalidOperationException（点名第几对/路径/原因）——Apply 未发生，零部分
+		/// 写入。批量场景 agent 要的是一处报错一处修，不是 244 成 17 败的半张表；
+		/// 想要 best-effort 的人本就该逐字段调 SetProperty。
+		/// 返回写入的字段数（确认面）。UCMD 两种调用形态都通（binder 已支持 ParamArray
+		/// 打包，2026-11-20 活体实测）：变长平铺与预构建 object[]。
+		/// </summary>
+		/// <param name="target">目标对象（Component 或 ScriptableObject）</param>
+		/// <param name="pathValuePairs">path/value 成对参数：("m_Enabled", true, "m_Intensity", 2.5)</param>
+		public static int SetProperties(Object target, params object[] pathValuePairs)
+		{
+			if (pathValuePairs == null || pathValuePairs.Length == 0)
+				throw new System.InvalidOperationException("[PropUtils] SetProperties: no path/value pairs given — pass (\"fieldName\", value) pairs");
+			if (pathValuePairs.Length % 2 != 0)
+				throw new System.InvalidOperationException(
+					$"[PropUtils] SetProperties: expected path/value pairs, got {pathValuePairs.Length} arguments (odd count — the last path \"{pathValuePairs[pathValuePairs.Length - 1]}\" has no value)");
+
+			using var serializedObject = new SerializedObject(target);
+			var partOfPrefabInstance = PrefabUtility.IsPartOfPrefabInstance(target);
+
+			// 阶段一：全量解析（失败在写入之前——原子性的前半）
+			var pairs = new (string path, SerializedProperty prop, string resolvedPath, bool wasOverride)[pathValuePairs.Length / 2];
+			for (int i = 0; i < pairs.Length; i++)
+			{
+				var path = pathValuePairs[i * 2] as string;
+				if (string.IsNullOrEmpty(path))
+					throw new System.InvalidOperationException(
+						$"[PropUtils] SetProperties: pair {i + 1} has a non-string path ({pathValuePairs[i * 2]?.GetType().Name ?? "null"}) — paths are strings");
+				var property = FindPropertyAuto(serializedObject, path);
+				if (property == null)
+					throw new System.InvalidOperationException(
+						$"[PropUtils] SetProperties: pair {i + 1} failed: {BuildNotFoundDiagnostic(target, path)}");
+				pairs[i] = (path, property, property.propertyPath, partOfPrefabInstance && property.prefabOverride);
+			}
+
+			// Record 必须先于任何写入（单条 Undo 记录覆盖整批）
+			Undo.RecordObject(target, $"Set {pairs.Length} properties");
+
+			// 阶段二：写入（失败则抛、不 Apply——SerializedObject 未 Apply 的写入随
+			// dispose 丢弃，已写的对不落地：原子性的后半）
+			for (int i = 0; i < pairs.Length; i++)
+			{
+				if (!SetPropertyValue(pairs[i].prop, pathValuePairs[i * 2 + 1], out var error))
+					throw new System.InvalidOperationException(
+						$"[PropUtils] SetProperties: pair {i + 1} ('{pairs[i].path}') failed: {error}");
+			}
+
+			var applied = serializedObject.ApplyModifiedProperties();
+			if (applied)
+				NotePlaySceneWriteIfNeeded(target);
+			if (applied && partOfPrefabInstance)
+			{
+				foreach (var p in pairs)
+					ReportPrefabOverrideChange(target, p.resolvedPath, p.wasOverride);
+			}
+			return pairs.Length;
+		}
+
 		private static bool SetPropertyCore(Object target, string propertyPath, object value, out string error)
 		{
 			error = null;
