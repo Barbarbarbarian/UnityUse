@@ -30,8 +30,10 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     internal sealed class ScriptLambda
     {
-        // 工厂方法与 ToDelegate 之间传递的解释回调（同一委托类型，反射 Invoke 才能直通）
-        private delegate object? BodyFn(object?[] args);
+        // 工厂方法与 ToDelegate 之间传递的解释回调（同一委托类型，反射 Invoke 才能直通）。
+        // internal：T4 生成的 LambdaAdapters（namespace 级，Templates/LambdaAdapters.tt）
+        // 持有本类型并回调——生成的适配器与本类同程序集
+        internal delegate object? BodyFn(object?[] args);
 
         private readonly ExecutorBase _executor;
         private readonly LambdaExpression _node;
@@ -51,11 +53,14 @@ namespace UnityUse.ScriptExecutor
                 : $"({string.Join(", ", _node.Parameters)}) => <expression @L{_node.Body.Line}>";
 
         /// <summary>
-        /// 按白名单委托形状造真委托。只认 System.Func/Action/Predicate/Comparison（形参 ≤2）——
-        /// 显式名单而非任意 Invoke 签名匹配：UnityAction 等事件委托不在名单即清晰报错，
-        /// 这同时是"不做回调存储/事件订阅"边界的执行机制。
-        /// 经 LambdaAdapters 的泛型工厂 + MakeGenericMethod 实例化（代码库既有反射路径，
-        /// 零 System.Linq.Expressions 依赖），回调进 InvokeBody 解释执行。
+        /// 按白名单委托形状造真委托。白名单 = Func/Action 族（.NET BCL 全幅 arity，至
+        /// T16——NU-14，2026-11-20：参数数不是安全轴，run3f/g/j 三轮实测的 6 参工厂
+        /// 委托需求真实）+ Predicate/Comparison。显式名单而非任意 Invoke 签名匹配：
+        /// UnityAction 等事件委托不在名单即清晰报错——这同时是"不做回调存储/事件订阅"
+        /// 边界的执行机制，且该边界与 arity 正交。
+        /// 裁决源是 T4 生成的 LambdaAdapters.DelegateFactoryNames 表；适配器扇出同由
+        /// 模板产出（Templates/LambdaAdapters.tt），经 MakeGenericMethod 实例化（代码库
+        /// 既有反射路径，零 System.Linq.Expressions 依赖），回调进 InvokeBody 解释执行。
         /// </summary>
         internal Delegate ToDelegate(Type delegateType)
         {
@@ -65,28 +70,17 @@ namespace UnityUse.ScriptExecutor
             MethodInfo factory;
             if (delegateType == typeof(Action))
                 factory = Adapt(nameof(LambdaAdapters.Action0), Type.EmptyTypes);
-            else if (def == typeof(Action<>))
-                factory = Adapt(nameof(LambdaAdapters.Action1), args);
-            else if (def == typeof(Action<,>))
-                factory = Adapt(nameof(LambdaAdapters.Action2), args);
-            else if (def == typeof(Func<>))
-                factory = Adapt(nameof(LambdaAdapters.Func0), args);
-            else if (def == typeof(Func<,>))
-                factory = Adapt(nameof(LambdaAdapters.Func1), args);
-            else if (def == typeof(Func<,,>))
-                factory = Adapt(nameof(LambdaAdapters.Func2), args);
-            else if (def == typeof(Predicate<>))
-                factory = Adapt(nameof(LambdaAdapters.PredicateOf), args);
-            else if (def == typeof(Comparison<>))
-                factory = Adapt(nameof(LambdaAdapters.ComparisonOf), args);
+            else if (def != null && LambdaAdapters.DelegateFactoryNames.TryGetValue(def, out var factoryName))
+                factory = Adapt(factoryName, args);
             else
                 throw new ScriptRuntimeException(_node.Line, _node.Column,
                     $"Cannot convert script lambda to delegate type '{delegateType.Name}' — only the " +
-                    "Func/Action/Predicate/Comparison families (up to 2 parameters) are supported. " +
-                    "Lambdas may be stored in typed script variables (System.Func<string,bool> f = s => ...) " +
-                    "and invoked later within the script, but Unity event delegates (UnityAction etc.) and " +
-                    "other custom delegate types are outside the whitelist: lambdas must not escape the " +
-                    "script's lifetime (no event subscriptions, no storing into component fields).");
+                    "Func/Action/Predicate/Comparison families are supported (Func/Action at the .NET " +
+                    "arities, up to 16 parameters). Lambdas may be stored in typed script variables " +
+                    "(System.Func<string,bool> f = s => ...) and invoked later within the script, but " +
+                    "Unity event delegates (UnityAction etc.) and other custom delegate types are " +
+                    "outside the whitelist: lambdas must not escape the script's lifetime (no event " +
+                    "subscriptions, no storing into component fields).");
 
             var invokeParams = delegateType.GetMethod("Invoke")!.GetParameters();
             if (invokeParams.Length != _node.Parameters.Count)
@@ -171,9 +165,10 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// Func&lt;T,TResult&gt; 的结果转换：TResult=object 直通（嵌套 lambda 原样传递）。
         /// bool 走严格校验（ConvertToBool）——LINQ 谓词形参是 Func&lt;T,bool&gt; 而非 Predicate&lt;T&gt;，
-        /// 若放任 ConvertValue 的 ChangeType 会把 int 隐式转成 truthy（Count(x =&gt; x+1) 悄悄数全部元素）
+        /// 若放任 ConvertValue 的 ChangeType 会把 int 隐式转成 truthy（Count(x =&gt; x+1) 悄悄数全部元素）。
+        /// internal：T4 生成的 LambdaAdapters 回调（同程序集）
         /// </summary>
-        private object? ConvertResult(Type resultType, object? result)
+        internal object? ConvertResult(Type resultType, object? result)
         {
             if (resultType == typeof(object)) return result;
             if (resultType == typeof(bool)) return ConvertToBool(result);
@@ -181,7 +176,7 @@ namespace UnityUse.ScriptExecutor
             return ReflectionHelper.ConvertValue(result, resultType);
         }
 
-        private bool ConvertToBool(object? result)
+        internal bool ConvertToBool(object? result)
         {
             if (result is bool b) return b;
             throw new ScriptRuntimeException(_node.Body.Line, _node.Body.Column,
@@ -190,7 +185,7 @@ namespace UnityUse.ScriptExecutor
                     : $"Lambda predicate body returned {result.GetType().Name}, expected bool.");
         }
 
-        private int ConvertToInt(object? result)
+        internal int ConvertToInt(object? result)
         {
             if (result is int i) return i;
             if (result != null)
@@ -204,36 +199,9 @@ namespace UnityUse.ScriptExecutor
                     : $"Lambda comparison body returned {result.GetType().Name}, expected int.");
         }
 
-        /// <summary>
-        /// 泛型适配工厂：签名与目标委托一一对应，body 回调进解释器。工厂方法经
-        /// MakeGenericMethod 用委托自身的泛型实参实例化——MakeGenericMethod 是代码库
-        /// 既有反射路径（扩展方法解析已在用），IL2CPP 同风险类，无新依赖。
-        /// </summary>
-        private static class LambdaAdapters
-        {
-            internal static Func<TResult> Func0<TResult>(BodyFn body, ScriptLambda owner)
-                => () => (TResult)owner.ConvertResult(typeof(TResult), body(Array.Empty<object?>()))!;
-
-            internal static Func<T, TResult> Func1<T, TResult>(BodyFn body, ScriptLambda owner)
-                => x => (TResult)owner.ConvertResult(typeof(TResult), body(new object?[] { x }))!;
-
-            internal static Func<T1, T2, TResult> Func2<T1, T2, TResult>(BodyFn body, ScriptLambda owner)
-                => (x, y) => (TResult)owner.ConvertResult(typeof(TResult), body(new object?[] { x, y }))!;
-
-            internal static Action Action0(BodyFn body, ScriptLambda owner)
-                => () => body(Array.Empty<object?>());
-
-            internal static Action<T> Action1<T>(BodyFn body, ScriptLambda owner)
-                => x => body(new object?[] { x });
-
-            internal static Action<T1, T2> Action2<T1, T2>(BodyFn body, ScriptLambda owner)
-                => (x, y) => body(new object?[] { x, y });
-
-            internal static Predicate<T> PredicateOf<T>(BodyFn body, ScriptLambda owner)
-                => x => owner.ConvertToBool(body(new object?[] { x }));
-
-            internal static Comparison<T> ComparisonOf<T>(BodyFn body, ScriptLambda owner)
-                => (x, y) => owner.ConvertToInt(body(new object?[] { x, y }));
-        }
+        // 泛型适配工厂已迁移至 T4 生成的 LambdaAdapters（LambdaAdapters.g.cs，
+        // 源模板 Templates/LambdaAdapters.tt）——NU-14 扩 .NET 全幅 arity 时手写
+        // 28 个仅 arity 不同的小方法错型不可见（索引滑位编译过、运行静默错传参），
+        // 扇出与白名单表统一由模板产出、CI t4-codegen 门保 drift
     }
 }

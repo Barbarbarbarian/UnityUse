@@ -482,5 +482,50 @@ return mixed.OrderBy(v => v).First();"));
 		}
 
 		#endregion
+
+		#region NU-14 白名单 arity 全幅（T4 生成适配器，.NET BCL 至 T16）
+
+		[Test]
+		public void TypedFunc_Arity1To16_ArgumentsArriveIntact()
+		{
+			// 逐 arity 求和：任何位置的传参错位/丢失都会破坏 n(n+1)/2——
+			// 这正是 T4 扇出要杜绝的"索引滑位编译不可见、运行静默错传参"错型
+			for (var n = 1; n <= 16; n++)
+			{
+				var ts = string.Join(",", Enumerable.Repeat("int", n));
+				var ps = string.Join(",", Enumerable.Range(1, n).Select(i => "x" + i));
+				var sum = string.Join("+", Enumerable.Range(1, n).Select(i => "x" + i));
+				var callArgs = string.Join(",", Enumerable.Range(1, n));
+				var result = _testHelper.ExecuteScript(
+					$"System.Func<{ts},int> f = ({ps}) => {sum};\nreturn f({callArgs});");
+				Assert.AreEqual(n * (n + 1) / 2, result, $"Func arity {n} 传参必须逐位正确");
+			}
+		}
+
+		[Test]
+		public void TypedAction_Arity1To16_InvokesWithSideEffect()
+		{
+			for (var n = 1; n <= 16; n++)
+			{
+				var ts = string.Join(",", Enumerable.Repeat("int", n));
+				var ps = string.Join(",", Enumerable.Range(1, n).Select(i => "x" + i));
+				var callArgs = string.Join(",", Enumerable.Range(1, n));
+				var result = _testHelper.ExecuteScript(
+					$"var hits = 0;\nSystem.Action<{ts}> a = ({ps}) => {{ hits = hits + 1; }};\na({callArgs});\nreturn hits;");
+				Assert.AreEqual(1, result, $"Action arity {n} 应被调用一次");
+			}
+		}
+
+		[Test]
+		public void TypedFunc_ArityMismatch_ReportsBothCounts()
+		{
+			// arity 失配守卫（与白名单裁决互补）：报错必须带两侧计数
+			var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+				"System.Func<int,int,int,int> f = (a, b) => a + b;\nreturn f(1,2);"));
+			StringAssert.Contains("2 parameter(s)", ex.Message);
+			StringAssert.Contains("expects 3", ex.Message);
+		}
+
+		#endregion
 	}
 }

@@ -12,6 +12,17 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **Typed lambda delegates cover all .NET arities up to 16 parameters (NU-14)** — the delegate-conversion
+  whitelist accepted only ≤2-parameter `Func`/`Action` shapes (hand-written adapters), so 6-parameter
+  factory delegates failed with "up to 2 parameters" (three benchmark rounds burned turns on it), while
+  dynamic invocation of untyped lambdas had no limit at all — a two-layer boundary nobody had documented.
+  The whitelist is now table-driven and the per-arity adapter fan-out is T4-generated
+  (`Templates/LambdaAdapters.tt` → `LambdaAdapters.g.cs`, gated by the CI t4-codegen job): hand-writing
+  28 arity-only-different methods invites index slips that compile clean and silently mis-pass arguments.
+  The safety boundary is orthogonal to arity and unchanged: BCL compute delegate families only —
+  `UnityAction` and other event delegates stay rejected (lambdas must not escape the script's lifetime).
+  Every arity 1..16 is test-locked with a sum check that breaks if any argument position is dropped or
+  duplicated.
 - **Function return types accept the full type grammar (NU-13)** — the return-type position took
   only single-token types: `UnityEngine.Vector3 GetPos()`, `List<int> GetL()` and
   `Dictionary<string, int> GetD()` all failed to parse (bare `Vector3 GetV()` was the only usable

@@ -115,7 +115,8 @@ jobs:
           dotnet t4 -o Ast/Generated/IExpressionVisitor.g.cs Templates/ExpressionVisitor.tt
           dotnet t4 -o Ast/Generated/Statements.g.cs         Templates/Statements.tt
           dotnet t4 -o Ast/Generated/IStatementVisitor.g.cs  Templates/StatementVisitor.tt
+          dotnet t4 -o LambdaAdapters.g.cs                   Templates/LambdaAdapters.tt
       # Committed output is byte-exact LF no BOM (see AGENTS.md); t4 reproduces it
       # on Linux, and checkout does not convert line endings on ubuntu runners.
       - name: Verify no drift
-        run: git diff --exit-code -- UnityUsePackage/Runtime/ScriptExecutor/Ast/Generated
+        run: git diff --exit-code -- UnityUsePackage/Runtime/ScriptExecutor/Ast/Generated UnityUsePackage/Runtime/ScriptExecutor/LambdaAdapters.g.cs
