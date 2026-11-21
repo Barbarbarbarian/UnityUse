@@ -14,7 +14,7 @@ namespace UnityUse.Editor.Utils
     /// false，让命令层走"Profiler 缓冲无数据/API 不可用"的可操作错误分支；
     /// GetMainThreadView 抛 ProfilerApiException，由命令层统一转错误信息。
     /// </summary>
-    public static class ProfilerDriverAdapter
+    internal static class ProfilerDriverAdapter
     {
         public static bool IsRecording
         {
@@ -230,7 +230,7 @@ namespace UnityUse.Editor.Utils
     }
 
     /// <summary>Profiler API 不可用/行为异常的统一异常（仅包内部使用）。</summary>
-    public class ProfilerApiException : Exception
+    internal class ProfilerApiException : Exception
     {
         public ProfilerApiException(string message) : base(message) { }
     }

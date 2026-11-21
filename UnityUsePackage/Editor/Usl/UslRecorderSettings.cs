@@ -9,7 +9,7 @@ namespace UnityUse.Usl.Editor
     /// 录制设置（EditorPrefs 惯例，跟人走不进版本库）。边界：可调的是归纳口味与输出行为；
     /// 执行帧语义/严重度/坐标约定是契约不可调（UISUsl.md §17）。
     /// </summary>
-    public static class UslRecorderSettings
+    internal static class UslRecorderSettings
     {
         public enum AfterStopMode { Reveal, OpenScript, None }
 

@@ -11,7 +11,7 @@ namespace UnityUse.Editor.Commands
     /// <summary>
     /// 调试命令处理 - 维护活跃的 SteppableExecutor 调试会话
     /// </summary>
-    public static class DebugCommands
+    internal static class DebugCommands
     {
         private static SteppableExecutor _activeExecutor;
         private static string _activeSessionId;

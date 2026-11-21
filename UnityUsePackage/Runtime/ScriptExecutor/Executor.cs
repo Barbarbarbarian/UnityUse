@@ -45,7 +45,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 执行引擎
     /// </summary>
-    public class Executor : ExecutorBase
+    internal class Executor : ExecutorBase
     {
         protected override Action<Statement> ExecuteStatementForCall => ExecuteStatement;
         /// <summary>

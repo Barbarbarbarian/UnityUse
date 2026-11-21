@@ -11,7 +11,7 @@ namespace UnityUse.Runtime.Communication
     /// 客户端侧镜像实现是 UnityUseCore 的 PipeName（包不引用 Core，算法两侧必须保持一致）。
     /// 注意 Unity 2021.3 起的 C# 9 不支持 file-scoped namespace，保持块级。
     /// </summary>
-    public static class PipeNameHash
+    internal static class PipeNameHash
     {
         /// <summary>规范化：分隔符统一 '/'、去尾分隔符、小写不变文化——跨 OS/大小写稳定。</summary>
         public static string Normalize(string path) =>

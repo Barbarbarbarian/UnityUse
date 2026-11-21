@@ -13,7 +13,7 @@ namespace UnityUse.Usl
     /// 提交形态照抄 execute_script（script_path + 自动补 .usl + 失败留档 + delete_on_success）；
     /// 执行异步（status/marker 双通道，UISUsl.md §7）。
     /// </summary>
-    public static class UslCommands
+    internal static class UslCommands
     {
         private const string MarkerPrefix = "usl finished";
         private const double DefaultTimeoutSec = 60;

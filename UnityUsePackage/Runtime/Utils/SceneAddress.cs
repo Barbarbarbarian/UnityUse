@@ -18,7 +18,7 @@ namespace UnityUse.Runtime.Utils
     /// 未知 scheme（如 `asset:`）抛出带指引的异常，而不是静默按普通路径解析失败。
     /// </para>
     /// </summary>
-    public static class SceneAddress
+    internal static class SceneAddress
     {
         public const string Scheme = "scene:";
         public const string DontDestroyOnLoadName = "DontDestroyOnLoad";

@@ -12,7 +12,7 @@ namespace UnityUse.Runtime.Utils
     /// Shared scene search utilities used by both Editor and Runtime command handlers.
     /// All methods use only Runtime-compatible APIs (no Editor dependencies).
     /// </summary>
-    public static class SceneSearch
+    internal static class SceneSearch
     {
         /// <summary>
         /// Find a GameObject by Unity instance ID across all loaded objects.

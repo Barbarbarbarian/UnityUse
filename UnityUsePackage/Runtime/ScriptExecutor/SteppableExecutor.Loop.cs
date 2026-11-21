@@ -6,7 +6,7 @@ using UnityUse.ScriptExecutor.Models;
 
 namespace UnityUse.ScriptExecutor
 {
-    public partial class SteppableExecutor
+    internal partial class SteppableExecutor
     {
         #region For Loop
 

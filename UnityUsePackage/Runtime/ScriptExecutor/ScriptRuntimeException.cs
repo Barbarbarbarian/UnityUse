@@ -4,7 +4,7 @@ namespace UnityUse.ScriptExecutor {
 	/// <summary>
 	/// 脚本运行时异常
 	/// </summary>
-	public class ScriptRuntimeException : Exception
+	internal class ScriptRuntimeException : Exception
 	{
 		public int Line { get; }
 		public int Column { get; }

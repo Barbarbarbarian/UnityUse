@@ -18,7 +18,7 @@ namespace UnityUse.Editor.Utils
     /// 路径沙箱：只允许项目根内；"auto" 落在 Logs/ 下按时间戳命名。
     /// 落盘失败不抛出——写回 result.dump_error，主结果照常返回。
     /// </summary>
-    public static class ProfileDumpWriter
+    internal static class ProfileDumpWriter
     {
         public const string AutoKeyword = "auto";
         /// <summary>dump 平铺榜深度（比管道 JSON 的 top 10 更全）。</summary>

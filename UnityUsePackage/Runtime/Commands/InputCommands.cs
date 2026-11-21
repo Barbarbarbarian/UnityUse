@@ -19,7 +19,7 @@ namespace UnityUse.Runtime.Commands
     /// InputSystemUIInputModule），也不驱动在 Update 里轮询 Input.mousePosition 的逻辑——
     /// 那需要后续的 --real 注入后端（backend: "injected"）。
     /// </summary>
-    public static class InputCommands
+    internal static class InputCommands
     {
         /// <summary>
         /// 点击 UI 元素。参数：path / instance_id / pos(x,y)、button、no_raycast、require_hit、real、space。

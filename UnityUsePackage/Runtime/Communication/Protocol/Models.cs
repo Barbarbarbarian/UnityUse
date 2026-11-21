@@ -4,7 +4,7 @@ namespace UnityUse.Runtime.Communication.Protocol
     using UnityUse.Runtime.Models;
 
     /// <summary>命令请求</summary>
-    public class Request
+    internal class Request
     {
         public string id { get; set; }
         public string command { get; set; }
@@ -12,7 +12,7 @@ namespace UnityUse.Runtime.Communication.Protocol
     }
 
     /// <summary>成功响应</summary>
-    public class Response
+    internal class Response
     {
         public string id { get; set; }
         public bool success { get; set; }
@@ -20,13 +20,13 @@ namespace UnityUse.Runtime.Communication.Protocol
     }
 
     /// <summary>错误响应</summary>
-    public class ErrorResponse
+    internal class ErrorResponse
     {
         public string Error { get; set; }
     }
 
     /// <summary>Ping 结果（Editor/Runtime 共用）</summary>
-    public class PingResult
+    internal class PingResult
     {
         public string status { get; set; }
         public string product_name { get; set; }

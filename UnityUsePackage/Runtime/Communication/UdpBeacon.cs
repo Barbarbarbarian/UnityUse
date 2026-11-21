@@ -33,7 +33,7 @@ namespace UnityUse.Runtime.Communication
     /// 只有第一个能绑 19876 响应探测（v1 广播无此限制；同机多远程 Player 属
     /// 实验性边缘场景，记录之）。
     /// </summary>
-    public class UdpBeacon : IDisposable
+    internal class UdpBeacon : IDisposable
     {
         public const int BeaconPort = 19876;
         /// <summary>探测包魔数（ASCII）。客户端据此识别协议、避免误回复任意 UDP 流量。</summary>

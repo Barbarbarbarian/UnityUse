@@ -23,7 +23,7 @@ namespace UnityUse.Editor
     /// （asmdef/目录被删除的场景），由 TestCommands 在查询前调用。
     /// </summary>
     [InitializeOnLoad]
-    public static class CompileErrorLedger
+    internal static class CompileErrorLedger
     {
         private static string DefaultStorePath =>
             Path.Combine(Directory.GetParent(Application.dataPath)!.FullName,

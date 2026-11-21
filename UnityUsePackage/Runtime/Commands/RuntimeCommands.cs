@@ -21,7 +21,7 @@ namespace UnityUse.Runtime
     /// <summary>
     /// Runtime command handlers: ping, list_hierarchy, get_object, find_objects, get_logs, execute_script.
     /// </summary>
-    public static class RuntimeCommands
+    internal static class RuntimeCommands
     {
         // Log ring buffer
         private static readonly List<LogEntry> _logHistory = new();
@@ -1091,7 +1091,7 @@ namespace UnityUse.Runtime
     /// uptime/focus/persistent_data/screen）。usl 节与 Editor 同源透传。
     /// </summary>
     [Serializable]
-    public class StatusResult
+    internal class StatusResult
     {
         public bool success = true;
 

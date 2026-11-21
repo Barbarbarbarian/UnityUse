@@ -14,7 +14,7 @@ namespace UnityUse.Runtime.Tasks
 {
     /// <summary>Agent 可见的异步任务记录。只放公开状态与小型结果，内部执行 payload 留在 PAQ。</summary>
     [Serializable]
-    public sealed class TaskRecord
+    internal sealed class TaskRecord
     {
         public string task_id = "";
         public string kind = "";
@@ -37,7 +37,7 @@ namespace UnityUse.Runtime.Tasks
 #if UNITY_EDITOR
     [InitializeOnLoad]
 #endif
-    public static class TaskRegistry
+    internal static class TaskRegistry
     {
         public const string StatusWorking = "working";
         public const string StatusCompleted = "completed";

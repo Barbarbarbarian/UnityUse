@@ -12,7 +12,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 可单步执行的执行器 - 使用执行栈模型支持 Step Into
     /// </summary>
-    public partial class SteppableExecutor : ExecutorBase
+    internal partial class SteppableExecutor : ExecutorBase
     {
         protected override Action<Statement> ExecuteStatementForCall => stmt =>
         {

@@ -13,7 +13,7 @@ namespace UnityUse.Editor.Commands
     /// Unity Component 属性打印工具
     /// 使用 SerializedObject 遍历所有序列化字段，对已知类型附加格式化提示。
     /// </summary>
-    public static class ComponentPropertyPrinter
+    internal static class ComponentPropertyPrinter
     {
         private const int MaxDepth = 3;
         private const int MaxProperties = 50;

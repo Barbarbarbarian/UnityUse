@@ -15,7 +15,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 脚本执行命令入口
     /// </summary>
-    public static class ScriptCommands
+    internal static class ScriptCommands
     {
         // C# 上下文关键字（2026-10-25 提示批次）：await/async/yield 不是 UCMD 关键字
         //（合法标识符，与 C# 一致），但事故形态（await Foo() / async 修饰 / yield return）

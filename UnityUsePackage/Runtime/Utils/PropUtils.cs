@@ -7,8 +7,11 @@ using UnityEngine;
 namespace UnityUse.Editor {
 	/// <summary>
 	/// Editor 工具类，用于在脚本中设置组件的序列化字段（包括 [SerializeField] 私有字段）。
+	/// UCMD-only（internal by design）：仅供 UCMD 脚本经隐式别名/全限定名调用，用户程序集
+	/// 不可 C# 直调（防意外依赖）；脚本可达性由 ScriptAliasVisibilityTests 锁定，改回 public
+	/// 前先读 DesignDecisions.md 决策记录 2026-11-21。
 	/// </summary>
-	public class PropUtils
+	internal class PropUtils
 	{
 		private static bool _capturePlayWrites;
 		private static bool _playWriteSeen;

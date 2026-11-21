@@ -11,7 +11,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 内置函数和变量注册
     /// </summary>
-    public static partial class BuiltinFunctions
+    internal static partial class BuiltinFunctions
     {
         /// <summary>
         /// 标记对象，用于区分"方法未处理"和"方法返回 null"

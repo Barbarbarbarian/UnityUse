@@ -9,7 +9,7 @@ using UnityUse.Runtime.Tasks;
 namespace UnityUse.Usl
 {
     /// <summary>运行选项（调用级；全局上限在 UslSettings / 命令层钳制）。</summary>
-    public sealed class UslRunOptions
+    internal sealed class UslRunOptions
     {
         public double TimeoutSec = 60;
         public int MaxEvents = 10000;
@@ -21,7 +21,7 @@ namespace UnityUse.Usl
 
     /// <summary>运行状态快照（命令层直接序列化；字段名即响应契约）。</summary>
     [Serializable]
-    public sealed class UslRunSnapshot
+    internal sealed class UslRunSnapshot
     {
         public string status = "idle";                  // idle | running | completed | failed | aborted
         public string finished_reason = "";             // end | step_failed | wait_failed | timeout | aborted | domain_reload
@@ -54,7 +54,7 @@ namespace UnityUse.Usl
 
     /// <summary>失败四要素（UISUsl.md §10.4）：位置 / 原因 / 上下文救济 / 补救指向。</summary>
     [Serializable]
-    public sealed class UslFailureInfo
+    internal sealed class UslFailureInfo
     {
         public int line;
         public string verb = "";
@@ -79,7 +79,7 @@ namespace UnityUse.Usl
     /// 单飞：同一时刻仅一脚本在跑（一个虚拟鼠标）。所有方法只在主线程调用（命令经
     /// RuntimeThreadDispatcher 进主线程，宿主 Tick 也在主线程——无需锁）。
     /// </summary>
-    public sealed class UslScheduler
+    internal sealed class UslScheduler
     {
         /// <summary>全局唯一实例（单飞语义所在）。</summary>
         public static readonly UslScheduler Instance = new();

@@ -30,7 +30,7 @@ namespace UnityUse.ScriptExecutor
     /// LLM 常见错误模式检查器
     /// 扫描脚本中常见的 LLM 生成错误，返回提示信息
     /// </summary>
-    public static class LlmHintChecker
+    internal static class LlmHintChecker
     {
         /// <summary>
         /// 编译期降级备注(catch 丢弃/throw 丢弃)转 LlmHint。

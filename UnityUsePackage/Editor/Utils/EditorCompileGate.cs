@@ -12,7 +12,7 @@ namespace UnityUse.Editor.Utils
     /// 编译沉降闸门：run_tests/scan_test 等待本包发起的编译请求沉降。
     /// 请求按 task_id 归属，聚合 IsSettling 视图继续服务既有测试命令。
     /// </summary>
-    public static class EditorCompileGate
+    internal static class EditorCompileGate
     {
         private const string LegacyRequestId = "";
         private static readonly Dictionary<string, Stopwatch> _requests = new();

@@ -15,7 +15,7 @@ namespace UnityUse.Editor.Commands
     /// 本命令只读：扫描最近 N 帧主线程帧时间，输出窗口摘要 + 最差 K 帧归因详情。
     /// 不控制采集、不写 PendingActionQueue：纯同步读，与 get_logs 同级。
     /// </summary>
-    public static class ProfilerCommands
+    internal static class ProfilerCommands
     {
         private const int DefaultFrames = 120;
         private const int MaxFrames = 300;
@@ -274,7 +274,7 @@ namespace UnityUse.Editor.Commands
     // 命令模型放命名空间级（Utils 的 ProfileDumpWriter 与测试都要引用，
     // 不学 LogCommands 的嵌套写法）
     [Serializable]
-    public class ProfileAnalyzeParams
+    internal class ProfileAnalyzeParams
     {
         public int frames;
         public int top;
@@ -282,7 +282,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ProfileAnalyzeResult
+    internal class ProfileAnalyzeResult
     {
         public bool success;
         public ProfileCaptureInfo? capture;
@@ -295,7 +295,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ProfileCaptureInfo
+    internal class ProfileCaptureInfo
     {
         public int frames_scanned;
         public int first_frame;

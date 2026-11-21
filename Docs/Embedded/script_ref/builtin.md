@@ -127,7 +127,7 @@ Note: when a JSON key is a UCMD keyword (such as `int`, `float`, `bool`, `null`)
 
 Scripts can use the `PropUtils` utility class to access and modify serialized fields, including private fields marked `[SerializeField]`; useful for configuring parameters exposed in the Inspector.
 
-> **Namespace**: `PropUtils`, `DebugUtils` and `TmpUtils` are all **implicit type aliases of UCMD, usable directly without `using`** (you may also write the fully-qualified names `UnityUse.Editor.PropUtils` / `UnityUse.Runtime.DebugUtils` / `UnityUse.Runtime.TmpUtils`)
+> **Namespace**: `PropUtils`, `DebugUtils` and `TmpUtils` are all **implicit type aliases of UCMD, usable directly without `using`** (you may also write the fully-qualified names `UnityUse.Editor.PropUtils` / `UnityUse.Runtime.DebugUtils` / `UnityUse.Runtime.TmpUtils`). These builtins are **UCMD-only**: they are package-internal types, callable from UCMD scripts but not from user C# assemblies (the script channel is contract-locked by tests).
 
 ### PropUtils methods
 

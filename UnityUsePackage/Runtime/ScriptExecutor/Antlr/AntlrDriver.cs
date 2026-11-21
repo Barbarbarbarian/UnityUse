@@ -9,7 +9,7 @@ using UnityUse.ScriptExecutor.Antlr.Gen;
 namespace UnityUse.ScriptExecutor.Antlr
 {
     /// <summary>One parse error from the ANTLR pipeline (1-based line/column).</summary>
-    public sealed class AntlrParseError
+    internal sealed class AntlrParseError
     {
         public int Line;
         public int Column;
@@ -23,7 +23,7 @@ namespace UnityUse.ScriptExecutor.Antlr
     /// <see cref="AntlrAstBuilder"/>. Any lexer error, syntax error or builder
     /// error is collected; a non-empty error list means parse failure.
     /// </summary>
-    public static class AntlrDriver
+    internal static class AntlrDriver
     {
         public static (AstProgram? program, List<AntlrParseError> errors) Parse(string source)
         {

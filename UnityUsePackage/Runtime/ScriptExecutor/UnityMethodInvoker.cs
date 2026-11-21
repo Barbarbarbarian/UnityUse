@@ -8,7 +8,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// Unity 方法调用器 - 处理 GameObject 和 Component 的常用方法
     /// </summary>
-    public static class UnityMethodInvoker
+    internal static class UnityMethodInvoker
     {
         /// <summary>
         /// 支持从参数中提取类型的方法名集合

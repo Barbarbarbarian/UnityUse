@@ -6,7 +6,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 变量快照
     /// </summary>
-    public class VariableSnapshot
+    internal class VariableSnapshot
     {
         /// <summary>
         /// 用户变量

@@ -16,7 +16,7 @@ namespace UnityUse.Usl.Editor
     /// Play 仅出现在组合宏 "Play & Record"（先进 Play 再延迟启动录制）。
     /// 面板/热键/CLI 命令共享 UslRecorder 单例——面板状态实时反映其他入口的发起。
     /// </summary>
-    public sealed class InputRecorderWindow : EditorWindow
+    internal sealed class InputRecorderWindow : EditorWindow
     {
         private static readonly Color RecColor = new(0.92f, 0.25f, 0.25f);
         private static readonly Color PauseColor = new(0.9f, 0.7f, 0.2f);

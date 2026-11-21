@@ -11,7 +11,7 @@ namespace UnityUse.Editor.Utils
     /// 利用 UnityEditor.PrefabUtility 检测场景物体是否为 prefab 实例、嵌套、variant、override。
     /// Runtime（独立构建 Player）无对应 API，由调用方负责条件调用。
     /// </summary>
-    public static class PrefabInfoHelper
+    internal static class PrefabInfoHelper
     {
         /// <summary>
         /// 填充 GameObjectInfo 的 prefab 基础字段（is_prefab_instance / asset_path / type / status / nearest+outermost root）。

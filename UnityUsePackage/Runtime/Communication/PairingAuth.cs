@@ -19,7 +19,7 @@ namespace UnityUse.Runtime.Communication
     /// 拥有二进制的攻击者可提取 pairingHash 或直接 patch 掉校验——这类攻击者
     /// 本就有代码执行能力，不在本设计的防线内。本地管道豁免（OS 已做同用户鉴权）。
     /// </summary>
-    public static class PairingAuth
+    internal static class PairingAuth
     {
         /// <summary>token → pairingHash（十六进制小写）。Inspector 落盘与客户端侧共用。</summary>
         public static string HashToken(string token) => Sha256Hex(Encoding.UTF8.GetBytes(token));

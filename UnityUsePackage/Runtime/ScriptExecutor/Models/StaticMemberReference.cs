@@ -5,7 +5,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 静态成员引用
     /// </summary>
-    public class StaticMemberReference
+    internal class StaticMemberReference
     {
         public Type Type { get; }
         public string MemberName { get; }

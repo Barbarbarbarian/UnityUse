@@ -9,7 +9,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 反射辅助工具
     /// </summary>
-    public static partial class ReflectionHelper
+    internal static partial class ReflectionHelper
     {
         // 全名类型缓存（只缓存完全限定名）。非 readonly：AssemblyLoad 增量走 copy-on-write
         // 整体替换（见 OnAssemblyLoad）——读者无锁拿旧快照（完整一致），写者原子发布新引用

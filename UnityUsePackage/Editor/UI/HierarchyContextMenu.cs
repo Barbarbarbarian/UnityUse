@@ -10,7 +10,7 @@ namespace UnityUse.Editor
     /// <summary>
     /// Hierarchy 窗口右键菜单：NovaUnityUse 子菜单（复制场景路径、复制层级、复制对象信息）
     /// </summary>
-    public static class HierarchyContextMenu
+    internal static class HierarchyContextMenu
     {
         private const string MenuRoot = "GameObject/NovaUnityUse/";
 

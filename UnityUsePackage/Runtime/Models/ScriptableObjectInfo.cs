@@ -7,7 +7,7 @@ namespace UnityUse.Runtime.Models
     /// ScriptableObject 资产信息（用于序列化）
     /// </summary>
     [Serializable]
-    public class ScriptableObjectInfo : AssetInfo
+    internal class ScriptableObjectInfo : AssetInfo
     {
         /// <summary>
         /// C# 类型名（如 "MyGameConfig"）
@@ -27,7 +27,7 @@ namespace UnityUse.Runtime.Models
     /// ScriptableObject 的单个序列化字段
     /// </summary>
     [Serializable]
-    public class SoField
+    internal class SoField
     {
         public string name;
         public string type;

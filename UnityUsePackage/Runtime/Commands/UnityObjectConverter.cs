@@ -8,7 +8,7 @@ namespace UnityUse.Runtime.Commands
     /// Custom JSON converter for Unity objects. Editor/Runtime 共用。
     /// 运行时用 #if UNITY_EDITOR 跳过 AssetDatabase 分支。
     /// </summary>
-    public class UnityObjectConverter : JsonConverter
+    internal class UnityObjectConverter : JsonConverter
     {
         public override bool CanConvert(Type objectType)
         {

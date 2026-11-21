@@ -5,7 +5,7 @@ using System.Reflection;
 
 namespace UnityUse.ScriptExecutor
 {
-    public static partial class BuiltinFunctions
+    internal static partial class BuiltinFunctions
     {
         /// <summary>
         /// 按优先级顺序查找最佳匹配的方法

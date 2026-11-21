@@ -10,7 +10,7 @@ namespace UnityUse.ScriptExecutor.Ast.Visitors
     /// 实现为单例模式，通过 <see cref="Describe"/> 方法使用。
     /// </para>
     /// </summary>
-    public class StatementDescriptor : IStatementVisitor<string>
+    internal class StatementDescriptor : IStatementVisitor<string>
     {
         /// <summary>
         /// 单例实例

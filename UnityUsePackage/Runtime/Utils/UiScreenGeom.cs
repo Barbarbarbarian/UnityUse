@@ -11,7 +11,7 @@ namespace UnityUse.Runtime.Utils
     /// screen_rect/screen_pos、将来的输入脚本执行器四处同源，LLM 永远不做这个换算。
     /// 坐标约定：屏幕像素，左下原点，y 向上。
     /// </summary>
-    public static class UiScreenGeom
+    internal static class UiScreenGeom
     {
         /// <summary>
         /// UI 元素（RectTransform）的屏幕矩形。世界四角 → WorldToScreenPoint → 轴对齐 min/max

@@ -13,7 +13,7 @@ namespace UnityUse.Runtime.Communication
     /// <summary>
     /// 命名管道服务端实现。Editor/Runtime 共用——通过 RuntimeThreadDispatcher 调度回调到主线程。
     /// </summary>
-    public class NamedPipeServer : INamedPipeServer
+    internal class NamedPipeServer : INamedPipeServer
     {
         private const string LogPrefix = "[UnityUse]";
         private const int MaxMessageSize = 256 * 1024; // 256KB，与 PipeProtocol 保持一致

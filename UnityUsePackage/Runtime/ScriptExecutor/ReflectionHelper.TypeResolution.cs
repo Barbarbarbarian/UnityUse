@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace UnityUse.ScriptExecutor
 {
-    public static partial class ReflectionHelper
+    internal static partial class ReflectionHelper
     {
         /// <summary>
         /// 解析类型名称

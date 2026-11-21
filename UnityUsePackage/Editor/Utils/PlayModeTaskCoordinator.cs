@@ -14,7 +14,7 @@ namespace UnityUse.Editor.Utils
     /// Entered 状态是否等于目标，超时或稳定偏航则失败。
     /// </summary>
     [InitializeOnLoad]
-    public static class PlayModeTaskCoordinator
+    internal static class PlayModeTaskCoordinator
     {
         private static readonly TimeSpan TimeoutAfter = TimeSpan.FromSeconds(120);
         private static readonly TimeSpan WrongStateQuietAfter = TimeSpan.FromSeconds(2);

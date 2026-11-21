@@ -11,7 +11,7 @@ namespace UnityUse.Editor
     /// 场景路径工具类。路径解析/生成统一委托给共享层 <see cref="SceneAddress"/>
     /// （scene: 限定地址、DontDestroyOnLoad 场景覆盖、未知 scheme 报错均在那里实现）。
     /// </summary>
-    public static class ScenePathUtil
+    internal static class ScenePathUtil
     {
         /// <summary>
         /// 根据 InstanceId 获取 GameObject

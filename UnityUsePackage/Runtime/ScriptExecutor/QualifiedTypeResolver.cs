@@ -8,7 +8,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 限定类型名解析器 - 将成员访问链解析为类型引用
     /// </summary>
-    public static class QualifiedTypeResolver
+    internal static class QualifiedTypeResolver
     {
         /// <summary>
         /// 尝试将成员访问链解析为完全限定类型名

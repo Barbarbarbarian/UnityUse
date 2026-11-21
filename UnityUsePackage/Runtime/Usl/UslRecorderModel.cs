@@ -65,7 +65,7 @@ namespace UnityUse.Usl
     }
 
     /// <summary>目标/路径格式化（归纳输出用）：无路径出坐标，含非常规字符出引号路径。</summary>
-    public static class UslPathFormat
+    internal static class UslPathFormat
     {
         /// <summary>目标文本：路径优先（需要时引号），否则坐标。</summary>
         public static string Target(string? path, Vector2 pos)

@@ -16,7 +16,7 @@ namespace UnityUse.Editor.Commands
     /// <summary>
     /// 截图命令处理器
     /// </summary>
-    public static class ScreenshotCommands
+    internal static class ScreenshotCommands
     {
         private const string KindSceneTargetScreenshot = "screenshot_scene_target";
         private const string KindGameViewScreenshot = "screenshot_gameview";
@@ -1257,7 +1257,7 @@ namespace UnityUse.Editor.Commands
     #region Parameter and Result Classes
 
     [Serializable]
-    public class ScreenshotParams
+    internal class ScreenshotParams
     {
         public string? target_path;
         public int? target_instance_id;
@@ -1271,7 +1271,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ScreenshotResult
+    internal class ScreenshotResult
     {
         public bool success;
         public string task_id = "";

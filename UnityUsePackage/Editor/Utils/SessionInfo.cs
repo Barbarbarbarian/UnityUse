@@ -15,7 +15,7 @@ namespace UnityUse.Editor.Utils
     /// 同时把 Play 模式切换打成日志行，方便 agent 在 get_logs 里关联时间线。
     /// </summary>
     [InitializeOnLoad]
-    public static class SessionInfo
+    internal static class SessionInfo
     {
         private const string LogPrefix = "[UnityUse]";
         private const string FileSubPath = ".unityuse/session.json";

@@ -5,7 +5,7 @@ namespace UnityUse.Runtime.Communication
     /// <summary>
     /// 命名管道服务端接口。Editor/Runtime 共用。
     /// </summary>
-    public interface INamedPipeServer
+    internal interface INamedPipeServer
     {
         string PipeName { get; }
         bool IsRunning { get; }

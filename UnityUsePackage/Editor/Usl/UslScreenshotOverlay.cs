@@ -12,7 +12,7 @@ namespace UnityUse.Usl.Editor
     /// 图像自身携带坐标系（每条网格线的数值 + 左下角 (0,0) 原点显式标记）；
     /// --at 十字线是校验环（预测坐标 → 渲染标记 → 目视确认）。
     /// </summary>
-    public static class UslScreenshotOverlay
+    internal static class UslScreenshotOverlay
     {
         /// <summary>构建 overlay 画布；返回根 GO（用完 DestroyImmediate）。</summary>
         public static GameObject Build(int gridStep, Vector2? crossAt, int width, int height)

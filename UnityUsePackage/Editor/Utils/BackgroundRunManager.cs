@@ -14,9 +14,12 @@ namespace UnityUse.Editor
     /// 2. Play Mode 失焦继续（未手动 Pause）——Application.runInBackground = true（进 Play Mode 时 Unity 会用
     ///    PlayerSettings.runInBackground 重新初始化该值，因此在 EnteredPlayMode 重应用）。
     /// Interaction Mode 是机器级偏好（影响本机所有 Unity 项目），开启前备份用户原值，关闭时恢复。
+    /// UCMD-only（internal by design）：SKILL.md 教的是 execute_code 全限定名调用（UCMD 反射通道，
+    /// 不受可见性影响），用户程序集不可 C# 直调（防意外依赖）；脚本可达性由
+    /// ScriptAliasVisibilityTests 锁定，改回 public 前先读 DesignDecisions.md 决策记录 2026-11-21。
     /// </summary>
     [InitializeOnLoad]
-    public static class BackgroundRunManager
+    internal static class BackgroundRunManager
     {
         // Unity 原生偏好键（Preferences > General > Interaction Mode）。键名与枚举值以 UnityCsReference
         // Editor/Mono/PreferencesWindow/PreferencesSettingsProviders.cs 的 DrawInteractionModeOptions 为准：

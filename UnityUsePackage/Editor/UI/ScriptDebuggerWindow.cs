@@ -13,7 +13,7 @@ namespace UnityUse.Editor.UI
     /// <summary>
     /// 脚本元数据
     /// </summary>
-    public class ScriptMetadata
+    internal class ScriptMetadata
     {
         public string name = null!;
         public string description = null!;
@@ -25,7 +25,7 @@ namespace UnityUse.Editor.UI
     /// <summary>
     /// 脚本参数定义
     /// </summary>
-    public class ScriptParameter
+    internal class ScriptParameter
     {
         public string name = null!;
         public string type = null!;
@@ -36,7 +36,7 @@ namespace UnityUse.Editor.UI
     /// <summary>
     /// UCMD 脚本调试器窗口
     /// </summary>
-    public class ScriptDebuggerWindow : EditorWindow
+    internal class ScriptDebuggerWindow : EditorWindow
     {
         private const string MenuPath = "Tools/NovaUnityUse/Script Debugger";
 

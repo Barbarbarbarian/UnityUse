@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace UnityUse.ScriptExecutor
 {
-    public static partial class ReflectionHelper
+    internal static partial class ReflectionHelper
     {
         /// <summary>
         /// 获取属性值

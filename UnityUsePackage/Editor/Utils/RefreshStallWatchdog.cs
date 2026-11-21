@@ -9,7 +9,7 @@ using UnityUse.Runtime.Tasks;
 namespace UnityUse.Editor.Utils
 {
     /// <summary>按 task_id 归属的 D18 停滞警报；终态与超时收口由 RefreshTaskCoordinator 负责。</summary>
-    public static class RefreshStallWatchdog
+    internal static class RefreshStallWatchdog
     {
         private static readonly TimeSpan AlarmAfter = TimeSpan.FromSeconds(120);
         private static readonly TimeSpan RepeatEvery = TimeSpan.FromSeconds(60);

@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace UnityUse.Runtime.Tasks
 {
     [Serializable]
-    public class TaskStatusResult
+    internal class TaskStatusResult
     {
         public bool success = true;
         public bool found;
@@ -13,7 +13,7 @@ namespace UnityUse.Runtime.Tasks
     }
 
     [Serializable]
-    public class TaskListResult
+    internal class TaskListResult
     {
         public bool success = true;
         public List<TaskRecord> tasks = new();

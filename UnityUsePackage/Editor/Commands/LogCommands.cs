@@ -13,7 +13,7 @@ namespace UnityUse.Editor.Commands {
 	/// 日志命令处理器
 	/// </summary>
 	[InitializeOnLoad]
-	public static class LogCommands {
+	internal static class LogCommands {
 		// 日志缓存
 		private static readonly List<LogEntry> _logHistory = new List<LogEntry>();
 		private static readonly object _lock = new object();

@@ -12,7 +12,7 @@ namespace UnityUse.Editor.UI
     /// Tools/Unity Use/Addons 菜单：扫描工程中的 Addon 并弹窗列出。
     /// 扫描逻辑复用 Runtime.AddonScanner（与 list_addons 命令、ping include_addons 一致）。
     /// </summary>
-    public static class AddonMenu
+    internal static class AddonMenu
     {
         private const string MenuPath = "Tools/NovaUnityUse/";
 

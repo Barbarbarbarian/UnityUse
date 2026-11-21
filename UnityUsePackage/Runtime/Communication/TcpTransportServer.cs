@@ -15,7 +15,7 @@ namespace UnityUse.Runtime.Communication
     /// 用于局域网远程连接（Player → CLI/MCP）。
     /// 协议完全复用：4字节 Int32 LE 长度前缀 + UTF-8 JSON。
     /// </summary>
-    public class TcpTransportServer : INamedPipeServer
+    internal class TcpTransportServer : INamedPipeServer
     {
         private const string LogPrefix = "[UnityUse-TCP]";
         private const int MaxMessageSize = 256 * 1024;

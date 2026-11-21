@@ -4,7 +4,7 @@ namespace UnityUse.ScriptExecutor {
 	/// <summary>
 	/// 安全检查异常
 	/// </summary>
-	public class ScriptSafetyException : Exception
+	internal class ScriptSafetyException : Exception
 	{
 		public int Line { get; }
 		public int Column { get; }

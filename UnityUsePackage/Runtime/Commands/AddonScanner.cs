@@ -14,7 +14,7 @@ namespace UnityUse.Runtime.Commands
     /// 解析头部 @name/@description/@category/@param 元数据。
     /// Editor/Runtime 共用。Runtime Player 通常无源码 .ucmd，扫描结果为空。
     /// </summary>
-    public static class AddonScanner
+    internal static class AddonScanner
     {
         // 元数据解析正则（与 ScriptDebuggerWindow 保持一致）
         private static readonly Regex NameRegex = new(@"@name\s+(.+)", RegexOptions.Compiled);
@@ -191,7 +191,7 @@ namespace UnityUse.Runtime.Commands
     /// <summary>
     /// list_addons 命令处理器（Editor/Runtime 共用）。
     /// </summary>
-    public static class AddonCommands
+    internal static class AddonCommands
     {
         public class ListAddonsResult
         {

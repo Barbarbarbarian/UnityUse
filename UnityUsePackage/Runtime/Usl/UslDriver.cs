@@ -15,7 +15,7 @@ namespace UnityUse.Usl
     /// 错误策略：**一次性全报**（语法 + 语义混编、按行排序），每条带修复建议——
     /// 对迭代中的 agent，报错文本是阅读频率最高的文档（UISUsl.md §10.3）。
     /// </summary>
-    public static class UslDriver
+    internal static class UslDriver
     {
         /// <summary>支持的动词表（驱动层语义校验 + 未知动词建议来源）。两族并存：
         /// 输入动词（物理忠实契约）+ 动作动词（世界/编辑器操作，2026-10 批次）。</summary>

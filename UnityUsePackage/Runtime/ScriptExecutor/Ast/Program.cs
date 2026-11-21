@@ -5,7 +5,7 @@ namespace UnityUse.ScriptExecutor.Ast {
 	/// <summary>
 	/// 程序（语句列表）
 	/// </summary>
-	public class Program : AstNode
+	internal class Program : AstNode
 	{
 		public List<Statement> Statements { get; } = new List<Statement>();
 

@@ -7,7 +7,7 @@ namespace UnityUse.ScriptExecutor
     /// 在编辑器模式下使用 SerializedObject 访问属性（支持 Undo 和私有字段）
     /// 在运行时回退到反射
     /// </summary>
-    public static class EditorPropertyHelper
+    internal static class EditorPropertyHelper
     {
         /// <summary>
         /// 尝试使用编辑器方式设置属性值

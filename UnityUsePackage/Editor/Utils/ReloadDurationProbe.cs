@@ -17,7 +17,7 @@ namespace UnityUse.Editor.Utils
     /// 机器睡眠落在重载中间会膨胀读数（墙钟）——&gt;300s 附注。
     /// </summary>
     [InitializeOnLoad]
-    public static class ReloadDurationProbe
+    internal static class ReloadDurationProbe
     {
         private const string StartKey = "UnityUse.ReloadDuration.StartRealtime";
 

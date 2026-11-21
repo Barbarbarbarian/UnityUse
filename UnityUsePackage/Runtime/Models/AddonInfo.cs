@@ -7,7 +7,7 @@ namespace UnityUse.Runtime.Models
     /// Addon 元数据（扫描 .ucmd 文件头注释得到）。与 Core 的 AddonInfo 在线缆格式上一致（snake_case）。
     /// </summary>
     [Serializable]
-    public class AddonInfo
+    internal class AddonInfo
     {
         public string path = string.Empty;
         public string name = string.Empty;
@@ -24,7 +24,7 @@ namespace UnityUse.Runtime.Models
     /// Addon 参数定义
     /// </summary>
     [Serializable]
-    public class AddonParameter
+    internal class AddonParameter
     {
         public string name = string.Empty;
         public string type = string.Empty;

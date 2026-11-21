@@ -10,7 +10,7 @@ namespace UnityUse.Editor.UI
     /// <summary>
     /// UnityUse 控制面板
     /// </summary>
-    public class ControlPanel : EditorWindow
+    internal class ControlPanel : EditorWindow
     {
         private const string MenuPath = "Tools/NovaUnityUse/Control Panel";
 

@@ -204,7 +204,7 @@ namespace UnityUse.Runtime
             RuntimeThreadDispatcher.ClearQueue();
         }
 
-        protected virtual void RegisterCommands(UnityUseCmdHandler handler)
+        internal virtual void RegisterCommands(UnityUseCmdHandler handler)
         {
             RuntimeCommands.Initialize();
             RuntimeCommands.RegisterAll(handler, this);

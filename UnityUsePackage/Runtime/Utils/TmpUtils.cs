@@ -19,8 +19,11 @@ namespace UnityUse.Runtime
     ///   故路由一律以 TmpRenderable 为准。该判定纯 UCMD 脚本做不了（TMP_Settings
     ///   的类型解析在无 TMP 工程会失败），这正是本类存在的核心理由。
     /// - 替换/创建失败显式抛错（DebugUtils 修缮先例：不静默 return false）。
+    /// - UCMD-only（internal by design）：仅供 UCMD 脚本经隐式别名/全限定名调用，用户程序集
+    ///   不可 C# 直调（防意外依赖）；脚本可达性由 ScriptAliasVisibilityTests 锁定，改回 public
+    ///   前先读 DesignDecisions.md 决策记录 2026-11-21。
     /// </summary>
-    public static class TmpUtils
+    internal static class TmpUtils
     {
         // ── 反射缓存（UI 创建在主线程，无需加锁） ──
 

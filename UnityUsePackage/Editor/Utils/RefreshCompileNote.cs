@@ -19,7 +19,7 @@ namespace UnityUse.Editor.Utils
     /// dll，台账照样记下确认）。runInBackground 不进 note：RefreshAssets 无条件先退 Play 模式，
     /// play-paused 态在刷新流程中不可达（该事实由 pair/status 的 run_in_background 字段承载）。
     /// </summary>
-    public static class RefreshCompileNote
+    internal static class RefreshCompileNote
     {
         public const string StateUpToDate = "up_to_date";
         public const string StateStale = "stale";

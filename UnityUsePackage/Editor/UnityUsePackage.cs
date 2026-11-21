@@ -8,7 +8,7 @@ namespace UnityUse.Editor
     /// Unity MCP 包入口点，在 Unity 启动时自动初始化
     /// </summary>
     [InitializeOnLoad]
-    public static class UnityMcpPackage
+    internal static class UnityMcpPackage
     {
         private const string LogPrefix = "[UnityUse]";
 

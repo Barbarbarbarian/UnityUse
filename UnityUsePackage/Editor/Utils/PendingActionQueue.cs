@@ -26,7 +26,7 @@ namespace UnityUse.Editor.Utils
     /// 因此恢复只入队，分发发生在 Tick。
     /// </summary>
     [InitializeOnLoad]
-    public static class PendingActionQueue
+    internal static class PendingActionQueue
     {
         public const string PolicyRerun = "rerun";
         public const string PolicyPreserve = "preserve";

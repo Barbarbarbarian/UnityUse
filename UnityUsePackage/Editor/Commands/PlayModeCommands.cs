@@ -20,7 +20,7 @@ namespace UnityUse.Editor.Commands
     ///   1. ping 的 is_playing 字段（CLI --wait 轮询此字段）
     ///   2. get_logs --filter "play mode changed"（SessionInfo 在 playModeStateChanged 时打日志行）
     /// </summary>
-    public static class PlayModeCommands
+    internal static class PlayModeCommands
     {
         private const string KindPlayMode = "play_mode";
 

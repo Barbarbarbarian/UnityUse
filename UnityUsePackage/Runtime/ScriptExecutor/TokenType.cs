@@ -92,7 +92,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 关键字映射
     /// </summary>
-    public static class Keywords
+    internal static class Keywords
     {
         private static readonly System.Collections.Generic.Dictionary<string, TokenType> _keywords =
             new System.Collections.Generic.Dictionary<string, TokenType>(StringComparer.Ordinal)

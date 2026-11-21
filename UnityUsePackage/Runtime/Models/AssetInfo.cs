@@ -6,7 +6,7 @@ namespace UnityUse.Runtime.Models
     /// 资产信息基类（GameObject、ScriptableObject 等共享字段）
     /// </summary>
     [Serializable]
-    public class AssetInfo
+    internal class AssetInfo
     {
         public int instance_id;
         public string name = string.Empty;

@@ -15,8 +15,11 @@ namespace UnityUse.Runtime
     /// <summary>
     /// 运行时调试工具类，使用 Reflection 获取对象的内部状态（包括私有字段）。
     /// 与 PropUtils 不同，本类可用于任何 C# 对象，不限于 Unity.Object。
+    /// UCMD-only（internal by design）：仅供 UCMD 脚本经隐式别名/全限定名调用，
+    /// 用户程序集不可 C# 直调（防意外依赖）；脚本可达性由 ScriptAliasVisibilityTests 锁定，
+    /// 勿改回 public 前先读 DesignDecisions.md 决策记录 2026-11-21。
     /// </summary>
-    public static class DebugUtils
+    internal static class DebugUtils
     {
         #region 字段操作
 
@@ -418,7 +421,7 @@ namespace UnityUse.Runtime
     /// <summary>
     /// 类型信息摘要。
     /// </summary>
-    public class TypeSummary
+    internal class TypeSummary
     {
         public string TypeName { get; set; }
         public string FullName { get; set; }

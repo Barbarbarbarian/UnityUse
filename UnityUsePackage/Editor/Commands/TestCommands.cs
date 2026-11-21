@@ -19,7 +19,7 @@ namespace UnityUse.Editor.Commands
     /// 基于 Unity TestRunnerApi v1.x（实例方法：RetrieveTestList / RegisterCallbacks / Execute）。
     /// PlayMode 暂不支持（域重载导致回调丢失）。
     /// </summary>
-    public static class TestCommands
+    internal static class TestCommands
     {
         private const string LogPrefix = "[UnityUse]";
         private const string ScanTestsMarker = "scan_test finished";
@@ -968,7 +968,7 @@ namespace UnityUse.Editor.Commands
     #region Parameter Classes
 
     [Serializable]
-    public class ScanTestsParams
+    internal class ScanTestsParams
     {
         public string? test_mode = "edit";
         public string? assembly_name = null;
@@ -976,7 +976,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class RunTestsParams
+    internal class RunTestsParams
     {
         public string? test_mode = "edit";
         public string? assembly_name = null;
@@ -1003,7 +1003,7 @@ namespace UnityUse.Editor.Commands
     /// scan_test 即时响应（stub）—— 扫描通过 RetrieveTestList 帧驱动异步执行，结果打在 marker log 中
     /// </summary>
     [Serializable]
-    public class ScanTestsStartedResult
+    internal class ScanTestsStartedResult
     {
         public bool success;
         public string status = "";
@@ -1013,7 +1013,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ScanTestsResult
+    internal class ScanTestsResult
     {
         public bool success = false;
         public string task_id = "";
@@ -1025,7 +1025,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ScanCompileErrorInfo
+    internal class ScanCompileErrorInfo
     {
         public string assembly = "";
         public int error_count = 0;
@@ -1033,7 +1033,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ScanTestsAssemblyInfo
+    internal class ScanTestsAssemblyInfo
     {
         public string name = "";
         public string test_mode = "";
@@ -1042,7 +1042,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ScanTestsFixtureInfo
+    internal class ScanTestsFixtureInfo
     {
         public string name = "";
         public string full_name = "";
@@ -1052,7 +1052,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ScanTestsTestInfo
+    internal class ScanTestsTestInfo
     {
         public string name = "";
         public string full_name = "";
@@ -1067,7 +1067,7 @@ namespace UnityUse.Editor.Commands
     /// run_tests 即时响应（stub）
     /// </summary>
     [Serializable]
-    public class RunTestsResult
+    internal class RunTestsResult
     {
         public bool success;
         public string status = "";
@@ -1079,7 +1079,7 @@ namespace UnityUse.Editor.Commands
     /// <summary>
     /// 测试运行结果数据，嵌入 marker log JSON 中
     /// </summary>
-    public class TestRunResultData
+    internal class TestRunResultData
     {
         public string task_id = "";
         public int passed;
@@ -1095,7 +1095,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class TestFailureData
+    internal class TestFailureData
     {
         public string name = "";
         public string message = "";

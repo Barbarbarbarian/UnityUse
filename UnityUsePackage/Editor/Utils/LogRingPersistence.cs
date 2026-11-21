@@ -21,7 +21,7 @@ namespace UnityUse.Editor.Utils
     /// 所有 IO 异常静默吞掉——日志落盘绝不允许影响日志主链路。
     /// </summary>
     [InitializeOnLoad]
-    public static class LogRingPersistence
+    internal static class LogRingPersistence
     {
         private const string LogSubDir = ".unityuse/logs";
         private const string FileName = "editor_ring.jsonl";

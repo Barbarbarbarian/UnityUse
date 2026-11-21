@@ -8,7 +8,7 @@ namespace UnityUse.Runtime.Utils
     /// <summary>
     /// Scene 层级遍历工具。Editor/Runtime 共用——从根节点递归构建 GameObjectInfo 树。
     /// </summary>
-    public static class SceneHierarchy
+    internal static class SceneHierarchy
     {
         /// <summary>
         /// 从指定根节点递归构建层级树。

@@ -15,7 +15,7 @@ namespace UnityUse.Editor.Utils
     ///   actions 本身可为单个字符串；
     ///   anchor = "play_start" 等价于 anchor_kind = "play_start"。
     /// </summary>
-    public static class TriggerRuleSpecFactory
+    internal static class TriggerRuleSpecFactory
     {
         public static TriggerRuleSpec FromObject(object specObj)
         {

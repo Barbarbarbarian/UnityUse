@@ -10,7 +10,7 @@ namespace UnityUse.Usl
     /// 运行环境抽象：调度器保持纯 C#（可单测、可双宿主），时钟/激活查询/日志钩子由此提供。
     /// 时钟用 Stopwatch（编辑态/播放态/测试手动 Tick 全部确定）。
     /// </summary>
-    public interface IUslEnvironment : IDisposable
+    internal interface IUslEnvironment : IDisposable
     {
         double NowSeconds();
         /// <summary>目标出现 = 解析成功且激活（SceneAddress 统一寻址，scene:/DDOL 可寻址）。</summary>
@@ -30,7 +30,7 @@ namespace UnityUse.Usl
     }
 
     /// <summary>每次运行创建：自起点捕获 Unity 日志（Editor/Player 同一实现），用完 Dispose。</summary>
-    public sealed class UslRunEnvironment : IUslEnvironment, IDisposable
+    internal sealed class UslRunEnvironment : IUslEnvironment, IDisposable
     {
         private readonly System.Diagnostics.Stopwatch _clock = System.Diagnostics.Stopwatch.StartNew();
         private readonly List<(double t, string msg)> _logs = new();

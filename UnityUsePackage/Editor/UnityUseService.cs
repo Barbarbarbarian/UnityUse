@@ -19,7 +19,7 @@ namespace UnityUse.Editor
     /// <summary>
     /// UnityUse 服务管理器（单例），负责命名管道服务的生命周期管理和命令分发
     /// </summary>
-    public class UnityUseService
+    internal class UnityUseService
     {
         private const string LogPrefix = "[UnityUse]";
 
@@ -447,7 +447,7 @@ namespace UnityUse.Editor
     /// 不对劲时调用的命令，必须在不对劲时依然可用。仅 Editor 注册。
     /// </summary>
     [Serializable]
-    public class StatusResult
+    internal class StatusResult
     {
         public bool success = true;
 

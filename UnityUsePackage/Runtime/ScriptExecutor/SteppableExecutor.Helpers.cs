@@ -4,7 +4,7 @@ using UnityUse.ScriptExecutor.Ast.Visitors;
 
 namespace UnityUse.ScriptExecutor
 {
-    public partial class SteppableExecutor
+    internal partial class SteppableExecutor
     {
         #region Helpers
 

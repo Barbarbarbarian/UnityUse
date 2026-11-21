@@ -9,7 +9,7 @@ namespace UnityUse.Runtime.Models
     /// GameObject 信息（用于序列化）
     /// </summary>
     [Serializable]
-    public class GameObjectInfo : AssetInfo
+    internal class GameObjectInfo : AssetInfo
     {
         /// <summary>
         /// 格式化 Layer 数值为 "5 (UI)" 格式
@@ -138,7 +138,7 @@ namespace UnityUse.Runtime.Models
     /// Prefab 属性级 override（修改的属性）
     /// </summary>
     [Serializable]
-    public class PrefabOverrideDetail
+    internal class PrefabOverrideDetail
     {
         public string path = string.Empty;   // 被修改属性的路径，如 "m_LocalPosition"
         public string type = string.Empty;   // override 类型描述
@@ -148,7 +148,7 @@ namespace UnityUse.Runtime.Models
     /// Prefab 实例上新增的组件
     /// </summary>
     [Serializable]
-    public class PrefabAddedComponent
+    internal class PrefabAddedComponent
     {
         public string path = string.Empty;   // 组件挂载的 GameObject 场景路径
         public string type = string.Empty;   // 组件类型名
@@ -158,7 +158,7 @@ namespace UnityUse.Runtime.Models
     /// Prefab 实例上删除的组件
     /// </summary>
     [Serializable]
-    public class PrefabRemovedComponent
+    internal class PrefabRemovedComponent
     {
         public string path = string.Empty;   // 原组件所在 GameObject 场景路径
         public string type = string.Empty;   // 被删除的组件类型名
@@ -168,7 +168,7 @@ namespace UnityUse.Runtime.Models
     /// Prefab 实例上新增的子 GameObject
     /// </summary>
     [Serializable]
-    public class PrefabAddedGameObject
+    internal class PrefabAddedGameObject
     {
         public string path = string.Empty;   // 新增物体的场景路径
         public string name = string.Empty;   // 新增物体名
@@ -178,7 +178,7 @@ namespace UnityUse.Runtime.Models
     /// 组件详细信息
     /// </summary>
     [Serializable]
-    public class ComponentDetail
+    internal class ComponentDetail
     {
         public string type = string.Empty;
         public bool? enabled;  // null 表示组件没有 enabled 属性（如 Transform）
@@ -200,7 +200,7 @@ namespace UnityUse.Runtime.Models
     /// 结构化属性条目。字段名即 --json 契约（key/value/display），下游会写死。
     /// </summary>
     [Serializable]
-    public class PropertyEntry
+    internal class PropertyEntry
     {
         /// <summary>序列化字段名（如 m_GroundMask；截断标记行以 _ 开头，如 _truncated）。</summary>
         public string key = string.Empty;
@@ -224,7 +224,7 @@ namespace UnityUse.Runtime.Models
     /// 子物体导航摘要（get_object children=true）。字段名即 --json 契约。
     /// </summary>
     [Serializable]
-    public class ChildrenSummary
+    internal class ChildrenSummary
     {
         /// <summary>真实子物体总数（可能大于 items 条数）。</summary>
         public int total;
@@ -238,7 +238,7 @@ namespace UnityUse.Runtime.Models
     /// 注意 id 是 InstanceId（与 --json 契约一致，区别于其他结构的 instance_id 命名）。
     /// </summary>
     [Serializable]
-    public class ChildObjectStub
+    internal class ChildObjectStub
     {
         public int id;
         public string name = string.Empty;
@@ -251,7 +251,7 @@ namespace UnityUse.Runtime.Models
     /// 场景层级列表结果
     /// </summary>
     [Serializable]
-    public class HierarchyListResult
+    internal class HierarchyListResult
     {
         public string path = string.Empty;
         public List<GameObjectInfo> children = new();
@@ -261,7 +261,7 @@ namespace UnityUse.Runtime.Models
     /// 创建 GameObject 结果
     /// </summary>
     [Serializable]
-    public class CreateGameObjectResult
+    internal class CreateGameObjectResult
     {
         public bool success;
         public GameObjectInfo? game_object;
@@ -272,7 +272,7 @@ namespace UnityUse.Runtime.Models
     /// 添加组件结果
     /// </summary>
     [Serializable]
-    public class AddComponentResult
+    internal class AddComponentResult
     {
         public bool success;
         public string? component_type;

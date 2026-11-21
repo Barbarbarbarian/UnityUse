@@ -8,7 +8,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 脚本执行器设置（持久化存储）
     /// </summary>
-    public static class ExecutorSettings
+    internal static class ExecutorSettings
     {
         #region 设置键名
 

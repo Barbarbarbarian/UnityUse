@@ -8,7 +8,7 @@ namespace UnityUse.Usl.Editor
     /// UIS 全局限额（仿 ExecutorSettings 的 EditorPrefs 模式，§5.4）：
     /// 调用级 timeout_sec 之外的第二层——脚本级最大时长与事件数上限（跑飞 repeat 的掐死阀）。
     /// </summary>
-    public static class UslSettings
+    internal static class UslSettings
     {
         private const string MaxDurationKey = "UnityUse.Usl.MaxDurationSec";
         private const string MaxEventsKey = "UnityUse.Usl.MaxEvents";

@@ -19,7 +19,7 @@ namespace UnityUse.Editor.Utils
     /// compilationFinished 不是完成，成功 reload 后必须重新采集 post-state。
     /// </summary>
     [InitializeOnLoad]
-    public static class RefreshTaskCoordinator
+    internal static class RefreshTaskCoordinator
     {
         private const string PhaseImport = "import";
         private const string PhaseCompile = "compile";

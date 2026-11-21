@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace UnityUse.ScriptExecutor
 {
-    public static partial class BuiltinFunctions
+    internal static partial class BuiltinFunctions
     {
         /// <summary>
         /// Debug 静态方法拦截（DebugWrapper 退役的迁移点，2026-08）：Log/LogWarning/LogError

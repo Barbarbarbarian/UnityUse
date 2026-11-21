@@ -12,7 +12,7 @@ namespace UnityUse.Runtime.Utils
 	/// 性能口径：全部运行在失败已发生的错误路径上；长度预过滤（距离 ≥ 长度差）先剪枝，
 	/// DP 两行滚动数组按 NearestBy 单次分配复用——500 候选的大类约 1ms 量级。
 	/// </summary>
-	public static class FuzzyHint
+	internal static class FuzzyHint
 	{
 		/// <summary>大小写不敏感 Levenshtein 编辑距离（两行滚动数组）。</summary>
 		public static int Distance(string a, string b)

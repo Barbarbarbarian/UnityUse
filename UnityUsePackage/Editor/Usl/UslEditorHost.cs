@@ -19,7 +19,7 @@ namespace UnityUse.Usl.Editor
     /// - 域重载：SessionState 标记 + PendingActionQueue 意图——重载后合成 aborted/domain_reload 终态 + marker 日志
     /// </summary>
     [InitializeOnLoad]
-    public static class UslEditorHost
+    internal static class UslEditorHost
     {
         private const string KindUsl = "usl";
         private const string MarkerName = "usl finished";

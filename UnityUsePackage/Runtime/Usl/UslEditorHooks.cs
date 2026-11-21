@@ -7,7 +7,7 @@ namespace UnityUse.Usl
     /// Runtime → Editor 的反转依赖钩子（Runtime 程序集不能引用 Editor 程序集）。
     /// Editor 宿主（UslEditorHost，[InitializeOnLoad]）在加载时订阅；Player 下恒为 null。
     /// </summary>
-    public static class UslEditorHooks
+    internal static class UslEditorHooks
     {
         /// <summary>脚本即将提交（TrySubmit 之前）：Editor 播放态清除外来暂停——
         /// 暂停冻结 player loop 会饿死调度器（§8），上个脚本的 pause_on_finish 也靠此解除。</summary>

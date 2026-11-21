@@ -19,7 +19,7 @@ namespace UnityUse.Editor
     /// 报错文案为英文。层 2（编译完成时归因）见 <see cref="AsmdefCompileDiagnostics"/>；
     /// 层 3（运行时短名解析失败报错升级）见 ReflectionHelper.BuildShortNameResolutionHint。
     /// </summary>
-    public class AsmdefReferenceValidator : AssetPostprocessor
+    internal class AsmdefReferenceValidator : AssetPostprocessor
     {
         private const string LogTag = "[UnityUse][asmdef]";
 

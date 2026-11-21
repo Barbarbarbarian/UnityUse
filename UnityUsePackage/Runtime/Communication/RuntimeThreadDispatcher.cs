@@ -10,7 +10,7 @@ namespace UnityUse.Runtime.Communication
     /// Editor 模式下自动挂载到 EditorApplication.update；
     /// Player 模式下由 MonoBehaviour.Update 调用 ProcessQueue。
     /// </summary>
-    public static class RuntimeThreadDispatcher
+    internal static class RuntimeThreadDispatcher
     {
         private static readonly ConcurrentQueue<Action> _queue = new ConcurrentQueue<Action>();
         /// <summary>

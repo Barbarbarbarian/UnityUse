@@ -16,7 +16,7 @@ namespace UnityUse.Editor.Commands
     /// <summary>
     /// 场景命令处理器
     /// </summary>
-    public static class SceneCommands
+    internal static class SceneCommands
     {
         internal const string KindRefreshAssets = "refresh_assets";
         internal const string MarkerRefreshTriggered = "refresh_assets triggered";
@@ -958,7 +958,7 @@ namespace UnityUse.Editor.Commands
     /// 搜索结果
     /// </summary>
     [Serializable]
-    public class FindResult
+    internal class FindResult
     {
         public string query = string.Empty;
         public List<GameObjectInfo> results = new();
@@ -972,7 +972,7 @@ namespace UnityUse.Editor.Commands
     #region Parameter Classes
 
     [Serializable]
-    public class LhParams
+    internal class LhParams
     {
         public string path = "/";
         public int? instance_id = null;
@@ -984,7 +984,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class GetObjParams
+    internal class GetObjParams
     {
         public string scene_path = string.Empty;
         public int? instance_id = null;
@@ -1001,7 +1001,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class FindParams
+    internal class FindParams
     {
         public string query = string.Empty;
         public bool use_regex = false;
@@ -1019,7 +1019,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class Vector3Data
+    internal class Vector3Data
     {
         public float x = 0f;
         public float y = 0f;
@@ -1034,7 +1034,7 @@ namespace UnityUse.Editor.Commands
     /// Vector3.normalized 等属性返回自身类型，反射序列化会无限递归（self-referencing loop）。
     /// </summary>
     [Serializable]
-    public class QuaternionData
+    internal class QuaternionData
     {
         public float x = 0f;
         public float y = 0f;
@@ -1046,7 +1046,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class XrefParams
+    internal class XrefParams
     {
         public string? target_path = null;
         public int? target_instance_id = null;
@@ -1054,7 +1054,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class FindReferencesResult
+    internal class FindReferencesResult
     {
         public ReferenceTargetEntry? target;
         public List<ReferenceEntry> references = new();
@@ -1063,7 +1063,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ReferenceTargetEntry
+    internal class ReferenceTargetEntry
     {
         public string name = "";
         public string path = "";
@@ -1071,7 +1071,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class ReferenceEntry
+    internal class ReferenceEntry
     {
         public ReferenceTargetEntry source = new();
         public string component = "";
@@ -1080,7 +1080,7 @@ namespace UnityUse.Editor.Commands
     }
 
     [Serializable]
-    public class RefreshAssetsResult
+    internal class RefreshAssetsResult
     {
         public bool success;
         public string task_id = "";

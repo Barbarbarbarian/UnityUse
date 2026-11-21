@@ -9,7 +9,7 @@ namespace UnityUse.Usl
     /// 编辑态宿主只在 !isPlaying 时 Tick，本宿主只在 isPlaying 时 Tick，避免双驱动。
     /// 懒创建 + DontDestroyOnLoad；场景里无残留（hideFlags 隐藏）。
     /// </summary>
-    public sealed class UslSchedulerHost : MonoBehaviour
+    internal sealed class UslSchedulerHost : MonoBehaviour
     {
         private static UslSchedulerHost? _instance;
 

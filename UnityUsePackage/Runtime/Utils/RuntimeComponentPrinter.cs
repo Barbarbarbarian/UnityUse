@@ -11,7 +11,7 @@ namespace UnityUse.Runtime.Utils
     /// Runtime-safe component property printer.
     /// Uses reflection to iterate ALL fields on any Component/ScriptableObject.
     /// </summary>
-    public static class RuntimeComponentPrinter
+    internal static class RuntimeComponentPrinter
     {
         private const int MaxProperties = 50;
         private const int MaxStringLength = 200;

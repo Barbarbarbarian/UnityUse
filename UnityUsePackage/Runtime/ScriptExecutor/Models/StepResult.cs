@@ -3,7 +3,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// 单步执行结果
     /// </summary>
-    public class StepResult
+    internal class StepResult
     {
         /// <summary>
         /// 是否执行完成

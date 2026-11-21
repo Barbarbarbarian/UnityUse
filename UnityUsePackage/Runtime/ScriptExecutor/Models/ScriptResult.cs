@@ -8,7 +8,7 @@ namespace UnityUse.ScriptExecutor.Models
     /// <summary>
     /// 语法解析结果（支持多错误收集）
     /// </summary>
-    public class ParseResult
+    internal class ParseResult
     {
         /// <summary>
         /// 解析后的 AST 程序
@@ -43,7 +43,7 @@ namespace UnityUse.ScriptExecutor.Models
     /// 语法解析错误
     /// </summary>
     [Serializable]
-    public class ScriptParseError
+    internal class ScriptParseError
     {
         /// <summary>
         /// 错误行号

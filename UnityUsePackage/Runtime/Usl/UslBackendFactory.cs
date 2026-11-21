@@ -9,7 +9,7 @@ namespace UnityUse.Usl
     /// define UNITYUSE_INPUTSYSTEM）里，Runtime 主程序集不能编译期引用——反射发现，
     /// 不存在则优雅退化 dispatch（能力探测如实上报，UISUsl.md §13）。
     /// </summary>
-    public static class UslBackendFactory
+    internal static class UslBackendFactory
     {
         private const string InjectedTypeName =
             "UnityUse.Usl.Injection.UslBackendInjected, UnityUse.Usl.Injection";

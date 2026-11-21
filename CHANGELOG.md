@@ -426,6 +426,31 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **`PropUtils` / `DebugUtils` / `TmpUtils` / `BackgroundRunManager` are now `internal` — UCMD-only by
+  design (breaking for user C# code only)** — these script-facing utils remain fully usable from UCMD
+  (implicit type aliases and fully-qualified names resolve via reflection, which is visibility-
+  independent), but user assemblies can no longer call them from C#, preventing accidental host-code
+  dependencies on the package's script surface. Documented usage is unaffected (script_ref builtin
+  aliases; the SKILL `execute_code 'UnityUse.Editor.BackgroundRunManager.SetEnabled(true)'` form), and
+  the script channel is now contract-locked by `ScriptAliasVisibilityTests` (alias ×3 + fully-qualified
+  ×1, read-only probes) instead of resting on reflection implementation details. `ScriptRunner` stays
+  public — it is the documented host C# API (addon.md).
+
+- **Package-internal types tightened to `internal` (breaking for user C# code only)** — UnityUsePackage
+  Runtime/Editor types with no documented user/script/addon contract are no longer visible from user
+  assemblies: command handlers, Editor windows/menus, USL machinery (driver/scheduler/commands), executor
+  internals, and internal DTO models — 194 top-level declarations across 107 files (including the
+  UCMD-only pass below). One member-level demotion: `UnityUseRuntimeServer.RegisterCommands`
+  (protected virtual, no overriders, undocumented) became `internal virtual` — subclassors overriding
+  it in C# are affected. The script-facing
+  surface is unchanged (UCMD type resolution and member invocation are visibility-independent):
+  `ScriptRunner`, the UcmdBehaviour component
+  family (+ inspectors), `UnityUseRuntimeServer`, the addon-referenced fixtures
+  (UIDragDrop/UIHoverLog/UslPlaygroundApp), the no-IVT `UnityUse.Usl.Injection` contract
+  (`IUslBackend` + recorder family), and signature-locked types (AST core, `ExecutorBase`/
+  `ExecutionContext`/`ScriptResult` chain, `ScriptParameterHelper`/`LifecycleExecutor`) all remain
+  `public`. New package types should start `internal` and justify any `public`.
+
 - **DEBUG/INFO logs go to the log file only — stderr now carries errors exclusively (CLI, MCP
   Server)** — with UNITYUSE_DEBUG=1 set, every command dumped ~10 lines of successful connection
   tracing (pipe enumeration, ping, wire traffic) to stderr; a benchmark transcript measured 346

@@ -33,7 +33,7 @@ namespace UnityUse.Editor.Utils
     /// 对外暴露时机与形态随 UIS 编排设计定，未定之前不新增任何入口。
     /// </summary>
     [InitializeOnLoad]
-    public static class TriggerRuleManager
+    internal static class TriggerRuleManager
     {
         private const string LogPrefix = "[UnityUse]";
         private const string PlayAnchorKey = "UnityUse.TriggerRules.PlayStartAnchor";
@@ -750,7 +750,7 @@ namespace UnityUse.Editor.Utils
     }
 
     /// <summary>规则登记/校验失败的统一异常（builtin 层转 ScriptRuntimeException 报给脚本作者）。</summary>
-    public class TriggerRuleException : Exception
+    internal class TriggerRuleException : Exception
     {
         public TriggerRuleException(string message) : base(message) { }
     }
@@ -758,7 +758,7 @@ namespace UnityUse.Editor.Utils
     #region 模型（snake_case 字段与 UCMD 对象字面量键一致，Newtonsoft 直接往返）
 
     [Serializable]
-    public class TriggerRuleSpec
+    internal class TriggerRuleSpec
     {
         public string id = "";
         public string name = "";
@@ -788,7 +788,7 @@ namespace UnityUse.Editor.Utils
     }
 
     [Serializable]
-    public class TriggerSpec
+    internal class TriggerSpec
     {
         /// <summary>delay_seconds | delay_realtime | delay_frames | frame_index | condition。</summary>
         public string type = "";
@@ -807,7 +807,7 @@ namespace UnityUse.Editor.Utils
     }
 
     [Serializable]
-    public class ActionSpec
+    internal class ActionSpec
     {
         public string type = "";
 
@@ -834,7 +834,7 @@ namespace UnityUse.Editor.Utils
     }
 
     [Serializable]
-    public class RepeatSpec
+    internal class RepeatSpec
     {
         /// <summary>触发后的冷却帧数。</summary>
         public int interval_frames;
@@ -845,7 +845,7 @@ namespace UnityUse.Editor.Utils
 
     /// <summary>单个动作的执行结果（进 marker payload）。</summary>
     [Serializable]
-    public class ActionResult
+    internal class ActionResult
     {
         public string type = "";
         public bool ok;
@@ -860,7 +860,7 @@ namespace UnityUse.Editor.Utils
 
     /// <summary>规则终态（marker 的 payload）：fired / expired / condition_error / invalid_after_reload。</summary>
     [Serializable]
-    public class TriggerFireResult
+    internal class TriggerFireResult
     {
         public bool success;
         public string rule_id = "";

@@ -374,6 +374,18 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Pipe/TCP server runs in background thread via `Task.Run()`; events are dispatched to main thread
 - `#nullable enable` is enabled project-wide (~22 files)
 - Error responses use `errors` (plural array) field for consistency between Editor and Runtime
+- Package type visibility (2026-11-21 sweep + same-day UCMD-only pass, see DesignDecisions.md 决策记录):
+  Runtime/Editor types default to `internal` — `public` is reserved for the documented user contract
+  (`ScriptRunner` as host C# API, Ucmd*Behaviour family + their inspectors, UnityUseRuntimeServer, addon
+  fixtures UIDragDrop/UIHoverLog/UslPlaygroundApp), the no-IVT `UnityUse.Usl.Injection` contract
+  (`IUslBackend` + recorder family), and compiler-locked cascades (AST core locked by generated code;
+  ExecutorBase/ExecutionContext/ScriptResult chain; ScriptParameterHelper/LifecycleExecutor locked by
+  UcmdBehaviour's public members). PropUtils/DebugUtils/TmpUtils/BackgroundRunManager are internal
+  UCMD-only: reachable from scripts via implicit aliases / fully-qualified names (visibility-independent
+  reflection), NOT callable from user C# — the script channel is contract-locked by
+  ScriptAliasVisibilityTests, never "fix" them back to public. New types start `internal` and justify
+  any `public`. UCMD script access is visibility-independent, so internal-ness never changes script
+  behavior; never hand-edit `Ast/Generated/` or `Antlr/Gen/` to fix cascades.
 
 ### Script Executor
 

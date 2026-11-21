@@ -26,7 +26,7 @@ namespace UnityUse.Editor
     /// 存 Library/UnityUse.compile-windows.json（同错误台账：跨域重载、跨编辑器重启）。
     /// </summary>
     [InitializeOnLoad]
-    public static class CompileWindowLedger
+    internal static class CompileWindowLedger
     {
         /// <summary>一次构建对某程序集的验证记录：窗口起止 + 提交时的 dll mtime（校验锚）。</summary>
         [Serializable]

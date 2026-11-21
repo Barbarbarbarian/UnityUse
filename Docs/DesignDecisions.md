@@ -873,6 +873,22 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **验证：** 2026-11-06 UnitySandbox 实验 A/A2/B/B2/C 修复前后对照（A：failed→completed；B：up_to_date 谎报→stale+raced；C：永久 compile_failed→一次 refresh 清除）；refresh_verify 式三阶段循环（真实改动、touch 循环、循环内竞态）分别在第 1/1/2 轮验证通过；headless 1468/0（新增 17 测，阴性对照确认执行）。
 
+### 2026-11-21: 包类型默认 internal——收窄用户可见 API 面
+
+**问题：** `UnityMcp.Runtime`/`UnityMcp.Editor` 两个程序集有 285 个顶层 public 类型，而 asmdef 默认 `autoReferenced`，junction 进用户项目后用户的 Assembly-CSharp 能看到全部——但其中真正有文档契约的只有一小撮（script_ref 内嵌文档点名的 PropUtils/DebugUtils/TmpUtils、SKILL.md 字面命令的 BackgroundRunManager、文档化宿主 C# API ScriptRunner、用户挂载组件 Ucmd*Behaviour/UnityUseRuntimeServer、随包 addon findType+AddComponent 依赖的三个 TestFixtures）。其余命令处理器、编辑器窗口、USL 机器、executor 内部全是实现细节，public 只是没关门。约束：`UnityUse.Usl.Injection`（无 IVT 的 asmdef 引用方）与两个测试程序集（有 IVT）、Editor 跨 asmdef 用 Runtime（有 IVT）；UCMD 脚本经反射可达的类型面与可见性无关（`GetTypes()` 不过滤、Public 成员标志照常枚举），故收 internal 不改变脚本行为。
+
+**决策：** 按"默认 internal、按契约 public"翻转：引用表脚本枚举顶层 public 声明 + 全语料引用映射（排除 junction 副本/Publish 归档），两个子代理取证文档契约面与 Injection 最小契约，定 29 名白名单后机械翻转，再由编译器级联补齐三类连带 public——① 生成代码锁定的 AST 核心（AstNode/Expression/Statement/LiteralType/TokenType，Gen 不可改）；② 无 IVT 的 Injection 契约家族（IUslBackend/UslRecorder 等 10 类）；③ 公共签名锁定链（ExecutorBase→ExecutionContext→ScriptResultData 等、UcmdBehaviour protected 成员锁 ScriptParameterHelper/LifecycleExecutor）。最终净翻 188 处声明/102 文件。取舍：
+- **成员不动，只翻类型声明**：internal 类型的 public 成员等效 internal，diff 最小。
+- **Gen 不可手改**：首轮误翻 `Ast/Generated/*.g.cs`（目录段是 Generated 不是 Gen，排除规则漏了），`git checkout` 回滚——CI t4-codegen 的 drift 闸门是兜底。
+- **safety.md 的"可见但禁止"五类（UslCommands/UslScheduler/UslEditorHost/ScriptCommands/ExecutorSettings）一并 internal**：沙箱拦截靠 SafetyChecker 名单与类型可见性无关，文档记载仍为真。
+- **Server/Core/CLI 不动**：Core 被跨程序集消费必须 public，Server/CLI 是无引用者的叶子可执行程序，可见性无语义。
+
+**验证：** 2026-11-21 headless 全量 `passed=1532 failed=0 ignored=12`（含 UnityUse.Usl.Injection.dll 编译），UcmdHarness 构建零错误；残留顶层 public 恰为白名单 + 级联锁定集；`git diff` 确认 Gen/Generated 零改动。
+
+**同日追加（UCMD-only 内化，用户提案）：** PropUtils/DebugUtils/TmpUtils/BackgroundRunManager 四类进一步收 internal——可见性挡住用户 C# 的意外依赖，UCMD 反射通道（隐式别名 + 全限定名，`GetTypes()` 全量索引 + Public 成员枚举，均与可见性无关）不受影响；`ScriptRunner` 保持 public（addon.md 文档化的宿主 C# API）。此举同时把上一条决策里"脚本可达是实现巧合"的保留意见转为显式契约：新增 `ScriptAliasVisibilityTests`（隐式别名×3 + SKILL 全限定名形态×1，全部只读探针、不改 EditorPrefs、TmpRenderable 只断言返回 bool 不断言值）——任何重构若改变脚本可达性（换 `GetExportedTypes`、加 `IsVisible` 过滤、隐式别名映射漂移），测试先行失败而不是内嵌文档教用户写的脚本静默死亡。四类头注释已标注 UCMD-only 设计意图，防被"修"回 public。
+
+**同日追加二（收尾清点）：** 对外 C# 面清点为 40 类型（设计契约 11 + Injection 契约 10 + 编译器级联锁定 19）。两个疑似无锚点复检：`TypeSummary` 确认无锚（唯一消费者 DebugUtils 已 internal）直接收；`UnityUseCmdHandler` 复检发现被 `UnityUseRuntimeServer.RegisterCommands` 的 protected virtual 签名锚定——该缝零覆写、零外部调用、文档未承诺子类扩展，降为 `internal virtual` 后类型随之收 internal。教训：查锚点不能只看"哪些文件引用"，要看"是否出现在 public/protected 成员签名里"。
+
 ---
 
 ## 附录：设计模式参考

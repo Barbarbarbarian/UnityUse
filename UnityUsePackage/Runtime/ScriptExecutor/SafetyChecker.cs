@@ -13,7 +13,7 @@ namespace UnityUse.ScriptExecutor
     /// 新增 AST 节点时不会遗漏检查。
     /// </para>
     /// </summary>
-    public class SafetyChecker : IExpressionVisitor<object?>, IStatementVisitor<object?>
+    internal class SafetyChecker : IExpressionVisitor<object?>, IStatementVisitor<object?>
     {
         // 禁止的类型（完整名称）
         private static readonly HashSet<string> ForbiddenTypes = new HashSet<string>(StringComparer.Ordinal)

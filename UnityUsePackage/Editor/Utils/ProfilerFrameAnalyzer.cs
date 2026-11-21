@@ -10,7 +10,7 @@ namespace UnityUse.Editor.Utils
 
     /// <summary>扫描阶段的最小帧信息（只读帧时间，不 walk 树）。</summary>
     [Serializable]
-    public class FrameBrief
+    internal class FrameBrief
     {
         public int frame_index;
         public double ms;
@@ -18,7 +18,7 @@ namespace UnityUse.Editor.Utils
     }
 
     [Serializable]
-    public class ProfileWindowStats
+    internal class ProfileWindowStats
     {
         public double min_ms;
         public double avg_ms;
@@ -29,7 +29,7 @@ namespace UnityUse.Editor.Utils
     /// 帧树快照的节点（与 HierarchyFrameDataView 解耦，测试直接构造合成树）。
     /// total_ms 含子级（父子会重叠）；self_ms 为自身耗时；gc_bytes 为该节点 GC 分配。
     /// </summary>
-    public class NodeRecord
+    internal class NodeRecord
     {
         public string name = "";
         public double total_ms;
@@ -40,7 +40,7 @@ namespace UnityUse.Editor.Utils
     }
 
     /// <summary>单帧完整快照（主线程）。</summary>
-    public class FrameRecord
+    internal class FrameRecord
     {
         public int frame_index;
         public double frame_ms;
@@ -50,7 +50,7 @@ namespace UnityUse.Editor.Utils
 
     /// <summary>最热路径脊柱上的一个节点。</summary>
     [Serializable]
-    public class PathNode
+    internal class PathNode
     {
         public int depth;
         public string marker = "";
@@ -61,7 +61,7 @@ namespace UnityUse.Editor.Utils
 
     /// <summary>按 marker 名跨树聚合的统计（total 含子级会重复计，归因以 self 为主）。</summary>
     [Serializable]
-    public class MarkerStat
+    internal class MarkerStat
     {
         public string marker = "";
         public long count;
@@ -72,7 +72,7 @@ namespace UnityUse.Editor.Utils
 
     /// <summary>邻域帧时间点（最差帧 ±N 帧的形态上下文）。</summary>
     [Serializable]
-    public class FrameTimePoint
+    internal class FrameTimePoint
     {
         public int frame_index;
         public double ms;
@@ -80,7 +80,7 @@ namespace UnityUse.Editor.Utils
 
     /// <summary>单帧归因详情。</summary>
     [Serializable]
-    public class FrameDetail
+    internal class FrameDetail
     {
         public int frame_index;
         public double total_ms;
@@ -132,7 +132,7 @@ namespace UnityUse.Editor.Utils
     /// 纯聚合逻辑：最差 K 帧选取、窗口统计、单帧归因（最热路径 / self 榜 / GC 榜 / 全量表）。
     /// 不触碰任何 Unity API —— 单元测试喂合成树即可覆盖。
     /// </summary>
-    public static class ProfilerFrameAnalyzer
+    internal static class ProfilerFrameAnalyzer
     {
         /// <summary>平铺榜入榜阈值：self ≥ max(0.5ms, 帧时间 1%)。</summary>
         public const double SelfTimeFloorMs = 0.5;

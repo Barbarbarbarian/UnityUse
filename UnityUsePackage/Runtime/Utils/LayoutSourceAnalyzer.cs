@@ -27,7 +27,7 @@ namespace UnityUse.Runtime.Utils
     ///           <driver1>
     ///           <driver2>
     /// </summary>
-    public static class LayoutSourceAnalyzer
+    internal static class LayoutSourceAnalyzer
     {
         /// <summary>
         /// Returns a human-readable description of what drives this RectTransform's
