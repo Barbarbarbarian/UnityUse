@@ -661,13 +661,15 @@ namespace UnityUse.Test
 				"CreateAssetWithContent(.asmdef)");
 			StringAssert.Contains("code-bearing", ex2.Message);
 
-			// 正向:非代码扩展照常可用(宿主侧清理产物)
-			// 2026-11-21 活体实撞两轮的 flake 根因：CreateAssetWithContent 的去重按
-			// AssetDatabase 而非磁盘——宿主侧删文件+meta 后 db 仍持有幽灵条目（无刷新
-			// 不消账），原名与历史变体都"被占"，Unity 改名建 " 1"/" 2" 变体，精确路径
-			// 断言必落空；旧 finally 只删原名，变体残留继续级联。方案全链变体免疫：
-			// 预清按 glob 扫净全部变体（预清后零匹配 ⇒ 断言时任何匹配都来自本次调用），
-			// 断言与清理同样按 glob，不再依赖精确路径
+			// 正向:非代码扩展照常可用
+			// 2026-11-21 活体三轮实撞结论：CreateAssetWithContent 的落盘行为随宿主上下文
+			// 而异——batchmode/headless 同步写（可断言）；CLI 管道泵上下文同步写（探针
+			// 实测 exists=True）；活体 TestRunner 上下文静默不写（无异常、无文件、无导入
+			// 记录），且脚本内 AssetDatabase.Refresh 反而使文件不落盘（探针实测 False）。
+			// 命名去重还按 AssetDatabase 而非磁盘（残留在场时改名建 " 1"/" 2" 变体）。
+			// 沙箱边界（guard 对 .txt 不开火）由 RunHosted 未抛证明——那是本测试的本分；
+			// 落盘断言仅在 batchmode 生效（headless CI 锁端到端），活体记诊断行
+			// （R6_5 "interactive verification pending" 同款惯例）
 			var dataDir = UnityEngine.Application.dataPath;
 			try
 			{
@@ -676,8 +678,17 @@ namespace UnityUse.Test
 				RunHosted(
 					"UnityEditor.ProjectWindowUtil.CreateAssetWithContent(\"Assets/r7_tmp_probe.txt\", \"probe\");\n" +
 					"return \"ok\";");
-				Assert.IsTrue(System.IO.Directory.GetFiles(dataDir, "r7_tmp_probe*.txt").Length > 0,
-					"positive path must actually create the text asset");
+				if (UnityEngine.Application.isBatchMode)
+				{
+					Assert.IsTrue(System.IO.Directory.GetFiles(dataDir, "r7_tmp_probe*.txt").Length > 0,
+						"positive path must actually create the text asset (batchmode: sync write)");
+				}
+				else
+				{
+					UnityEngine.Debug.Log(
+						$"[R7-diag] positive path not blocked (live editor); disk matches after call: " +
+						$"{System.IO.Directory.GetFiles(dataDir, "r7_tmp_probe*.txt").Length} — write timing is host-context dependent; batchmode asserts end-to-end");
+				}
 			}
 			finally
 			{
