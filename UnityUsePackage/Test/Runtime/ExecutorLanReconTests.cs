@@ -345,7 +345,7 @@ namespace UnityUse.Test
 		// data"）——原注释明知"由 Unity 内部报错"，但 headless 无 LogAssert 管制所以从未
 		// 暴露；真实 TestRunner 按"未处理日志"判负。短路管制消化；headless 无日志作用域
 		// 时属性不可写——吞掉
-		private void TolerateProbeLogs()
+		public void TolerateProbeLogs()
 		{
 			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; }
 			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }

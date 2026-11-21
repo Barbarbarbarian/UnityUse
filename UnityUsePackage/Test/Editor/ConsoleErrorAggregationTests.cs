@@ -21,7 +21,7 @@ namespace UnityUse.Test.Editor
     {
         // 12 条 LogAssert 逐条 Expect 太啰嗦——短路管制 + TearDown 恢复
         //（与 AddComponentDuplicateSkipTests 同款守卫；无日志作用域的反射 runner 吞掉）
-        private static void TolerateProbeLogs()
+        public static void TolerateProbeLogs()
         {
             try { LogAssert.ignoreFailingMessages = true; }
             catch (System.InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }

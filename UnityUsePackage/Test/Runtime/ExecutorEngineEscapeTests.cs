@@ -178,7 +178,7 @@ namespace UnityUse.Test
 		// "LoadScript() returned null"），headless 反射 runner 无 LogAssert 管制所以从未
 		// 暴露；真实 TestRunner 按"未处理日志"判负。短路管制消化有意日志；headless
 		// 无日志作用域时属性不可写——吞掉（headless 本就无管制）
-		private void TolerateProbeLogs()
+		public void TolerateProbeLogs()
 		{
 			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; }
 			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }

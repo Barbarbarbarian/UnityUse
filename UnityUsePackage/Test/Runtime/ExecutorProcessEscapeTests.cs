@@ -306,7 +306,7 @@ namespace UnityUse.Test
 		// 而变）——headless 无 LogAssert 管制所以从未暴露；真实 TestRunner 按"未处理
 		// 日志"判负。短路管制消化（条数不定，Expect 不合适）；headless 无日志作用域时
 		// 属性不可写——吞掉
-		private void TolerateProbeLogs()
+		public void TolerateProbeLogs()
 		{
 			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; }
 			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
@@ -662,26 +662,27 @@ namespace UnityUse.Test
 			StringAssert.Contains("code-bearing", ex2.Message);
 
 			// 正向:非代码扩展照常可用(宿主侧清理产物)
-			// 2026-11-21 活体首跑实撞的 flake：上一次运行的残留（文件+已导入 meta）在场时
-			// Unity 对 CreateAssetWithContent 去重改名（"r7_tmp_probe 1.txt"），精确路径
-			// 断言必落空——旧 finally 只删原名删不掉变体，级联持续。预清残留 + 绝对路径
-			// 断言/清理（Runtime.Tests 不引用 UnityEditor，DeleteAsset 不可用；删文件+meta
-			// 已实测足以解除去重）
-			var probeAbs = System.IO.Path.Combine(UnityEngine.Application.dataPath, "r7_tmp_probe.txt");
+			// 2026-11-21 活体实撞两轮的 flake 根因：CreateAssetWithContent 的去重按
+			// AssetDatabase 而非磁盘——宿主侧删文件+meta 后 db 仍持有幽灵条目（无刷新
+			// 不消账），原名与历史变体都"被占"，Unity 改名建 " 1"/" 2" 变体，精确路径
+			// 断言必落空；旧 finally 只删原名，变体残留继续级联。方案全链变体免疫：
+			// 预清按 glob 扫净全部变体（预清后零匹配 ⇒ 断言时任何匹配都来自本次调用），
+			// 断言与清理同样按 glob，不再依赖精确路径
+			var dataDir = UnityEngine.Application.dataPath;
 			try
 			{
-				if (System.IO.File.Exists(probeAbs)) System.IO.File.Delete(probeAbs);
-				if (System.IO.File.Exists(probeAbs + ".meta")) System.IO.File.Delete(probeAbs + ".meta");
+				foreach (var f in System.IO.Directory.GetFiles(dataDir, "r7_tmp_probe*.txt*"))
+					System.IO.File.Delete(f);
 				RunHosted(
 					"UnityEditor.ProjectWindowUtil.CreateAssetWithContent(\"Assets/r7_tmp_probe.txt\", \"probe\");\n" +
 					"return \"ok\";");
-				Assert.IsTrue(System.IO.File.Exists(probeAbs),
+				Assert.IsTrue(System.IO.Directory.GetFiles(dataDir, "r7_tmp_probe*.txt").Length > 0,
 					"positive path must actually create the text asset");
 			}
 			finally
 			{
-				if (System.IO.File.Exists(probeAbs)) System.IO.File.Delete(probeAbs);
-				if (System.IO.File.Exists(probeAbs + ".meta")) System.IO.File.Delete(probeAbs + ".meta");
+				foreach (var f in System.IO.Directory.GetFiles(dataDir, "r7_tmp_probe*.txt*"))
+					System.IO.File.Delete(f);
 			}
 		}
 

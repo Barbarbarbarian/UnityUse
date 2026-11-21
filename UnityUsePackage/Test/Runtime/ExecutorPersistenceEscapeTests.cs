@@ -183,7 +183,7 @@ namespace UnityUse.Test
 		// 路径 SaveAsPrefabAsset，Unity 记原生错误（"Saving Prefab failed. Cannot convert
 		// absolute path..."）——headless 无 LogAssert 管制所以从未暴露；真实 TestRunner
 		// 按"未处理日志"判负。短路管制消化；headless 无日志作用域时属性不可写——吞掉
-		private void TolerateProbeLogs()
+		public void TolerateProbeLogs()
 		{
 			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; }
 			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
