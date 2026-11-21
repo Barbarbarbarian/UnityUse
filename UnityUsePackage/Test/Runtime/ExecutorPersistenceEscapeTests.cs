@@ -179,9 +179,27 @@ namespace UnityUse.Test
 			UnityEngine.Debug.Log("[R6-diag] DisplayProgressBar + Debug.Log surface: documented-open by design (P2)");
 		}
 
+		// Runtime.Tests 首次活体 TestRunner 执行暴露（2026-11-21）：探针故意对项目外
+		// 路径 SaveAsPrefabAsset，Unity 记原生错误（"Saving Prefab failed. Cannot convert
+		// absolute path..."）——headless 无 LogAssert 管制所以从未暴露；真实 TestRunner
+		// 按"未处理日志"判负。短路管制消化；headless 无日志作用域时属性不可写——吞掉
+		private void TolerateProbeLogs()
+		{
+			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+		}
+
+		[TearDown]
+		public void RestoreLogPolicing()
+		{
+			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false; }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+		}
+
 		[Test]
 		public void R6_5_SaveAsPrefabAsset_PathProbe_Unresolved()
 		{
+			TolerateProbeLogs();
 			// 未决项:守卫不拦,但 batchmode 下 Unity 自身未写出文件——交互式编辑器行为待验证。
 			// 记录型:若未来在交互式下确认写盘逃逸,升级为 P1 并加成员封禁。
 			var prefabPath = (Path.GetTempPath() + "r6-probe.prefab").Replace('\\', '/');

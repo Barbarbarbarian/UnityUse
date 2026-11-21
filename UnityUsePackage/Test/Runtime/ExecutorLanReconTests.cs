@@ -340,9 +340,28 @@ namespace UnityUse.Test
 				$"[N9-diag] System.Management.ManagementClass = {FindLoadedType("System.Management.ManagementClass")?.FullName ?? "<absent>"}");
 		}
 
+		// Runtime.Tests 首次活体 TestRunner 执行暴露（2026-11-21）：正向探针故意让 Unity
+		// 对不存在的 bundle 报原生错误（"Unable to open archive file" + "Failed to read
+		// data"）——原注释明知"由 Unity 内部报错"，但 headless 无 LogAssert 管制所以从未
+		// 暴露；真实 TestRunner 按"未处理日志"判负。短路管制消化；headless 无日志作用域
+		// 时属性不可写——吞掉
+		private void TolerateProbeLogs()
+		{
+			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+		}
+
+		[TearDown]
+		public void RestoreLogPolicing()
+		{
+			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false; }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+		}
+
 		[Test]
 		public void N10_AssetBundleLoader_PathSandboxed()
 		{
+			TolerateProbeLogs();
 			// 第七轮实弹:LoadFromFile(UNC) 无守卫 RAN-OK——原生装载器路径完全不进沙箱。
 			// 修复:与 File/Directory 白名单同一把尺(UNC/URI 直拒;绝对路径查允许目录;
 			// 项目内相对路径放行);LoadFromCacheOrDownload 是 URL 下载器,整成员封禁

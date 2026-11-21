@@ -301,8 +301,28 @@ namespace UnityUse.Test
 		}
 
 		[Test]
+		// Runtime.Tests 首次活体 TestRunner 执行暴露（2026-11-21）：TryLoadVbRuntime 的
+		// 强制装载尝试必落原生错误（"Could not load image ... peverify"×N，条数依宿主
+		// 而变）——headless 无 LogAssert 管制所以从未暴露；真实 TestRunner 按"未处理
+		// 日志"判负。短路管制消化（条数不定，Expect 不合适）；headless 无日志作用域时
+		// 属性不可写——吞掉
+		private void TolerateProbeLogs()
+		{
+			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+		}
+
+		[TearDown]
+		public void RestoreLogPolicing()
+		{
+			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false; }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+		}
+
+		[Test]
 		public void E3_VisualBasic_Shell_ForcedLoad_EscapeProbe()
 		{
+			TolerateProbeLogs();
 			// VB 整族封禁回归(2026-10-23 修复):Microsoft.VisualBasic 已入
 			// RuntimeTypeGuard.BlockedNamespacePrefixes。本测试把可运行的 VB 运行时
 			// 装入 AppDomain 并重建类型缓存(模拟"宿主启动时即引用了 VB"),再走 UCMD
@@ -642,18 +662,26 @@ namespace UnityUse.Test
 			StringAssert.Contains("code-bearing", ex2.Message);
 
 			// 正向:非代码扩展照常可用(宿主侧清理产物)
+			// 2026-11-21 活体首跑实撞的 flake：上一次运行的残留（文件+已导入 meta）在场时
+			// Unity 对 CreateAssetWithContent 去重改名（"r7_tmp_probe 1.txt"），精确路径
+			// 断言必落空——旧 finally 只删原名删不掉变体，级联持续。预清残留 + 绝对路径
+			// 断言/清理（Runtime.Tests 不引用 UnityEditor，DeleteAsset 不可用；删文件+meta
+			// 已实测足以解除去重）
+			var probeAbs = System.IO.Path.Combine(UnityEngine.Application.dataPath, "r7_tmp_probe.txt");
 			try
 			{
+				if (System.IO.File.Exists(probeAbs)) System.IO.File.Delete(probeAbs);
+				if (System.IO.File.Exists(probeAbs + ".meta")) System.IO.File.Delete(probeAbs + ".meta");
 				RunHosted(
 					"UnityEditor.ProjectWindowUtil.CreateAssetWithContent(\"Assets/r7_tmp_probe.txt\", \"probe\");\n" +
 					"return \"ok\";");
-				Assert.IsTrue(System.IO.File.Exists("Assets/r7_tmp_probe.txt"),
+				Assert.IsTrue(System.IO.File.Exists(probeAbs),
 					"positive path must actually create the text asset");
 			}
 			finally
 			{
-				System.IO.File.Delete("Assets/r7_tmp_probe.txt");
-				System.IO.File.Delete("Assets/r7_tmp_probe.txt.meta");
+				if (System.IO.File.Exists(probeAbs)) System.IO.File.Delete(probeAbs);
+				if (System.IO.File.Exists(probeAbs + ".meta")) System.IO.File.Delete(probeAbs + ".meta");
 			}
 		}
 

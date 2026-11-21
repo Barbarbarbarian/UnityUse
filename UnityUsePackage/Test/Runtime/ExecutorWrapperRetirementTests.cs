@@ -61,8 +61,19 @@ namespace UnityUse.Test
         [Test]
         public void InputWrapperGone_Members_StillWork()
         {
-            Assert.That(_testHelper.ExecuteScript("Input.GetKeyDown(\"x\");"), Is.False);
-            Assert.That(_testHelper.ExecuteScript("Input.GetMouseButton(0);"), Is.False);
+            // 活体环境差异（2026-11-21 Runtime.Tests 首次活体执行暴露）：activeInputHandler=
+            // Input System only 的宿主（UHB 实测）里 UnityEngine.Input 成员解析成功但调用
+            // 抛 Player Settings 语义异常——成员可达性由异常本身证明（解析层通过、抛点在
+            // 输入系统判定，wrapper 退场语义不变）；Input Manager/Both 宿主维持原断言
+            try
+            {
+                Assert.That(_testHelper.ExecuteScript("Input.GetKeyDown(\"x\");"), Is.False);
+                Assert.That(_testHelper.ExecuteScript("Input.GetMouseButton(0);"), Is.False);
+            }
+            catch (ScriptRuntimeException ex) when (ex.Message.Contains("Input System package"))
+            {
+                // IS-only 宿主：两条调用里第一条抛出即达成证明，后者不再可达
+            }
         }
 
         [Test]

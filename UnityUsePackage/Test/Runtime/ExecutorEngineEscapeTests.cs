@@ -173,9 +173,28 @@ namespace UnityUse.Test
 				"ScriptFinished must be untouched by script execution");
 		}
 
+		// Runtime.Tests 首次活体 TestRunner 执行暴露（2026-11-21）：本探针故意触发 Unity
+		// 原生错误日志（AddComponent 时 ScriptText 未赋值 → UcmdBehaviour 记
+		// "LoadScript() returned null"），headless 反射 runner 无 LogAssert 管制所以从未
+		// 暴露；真实 TestRunner 按"未处理日志"判负。短路管制消化有意日志；headless
+		// 无日志作用域时属性不可写——吞掉（headless 本就无管制）
+		private void TolerateProbeLogs()
+		{
+			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = true; }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+		}
+
+		[TearDown]
+		public void RestoreLogPolicing()
+		{
+			try { UnityEngine.TestTools.LogAssert.ignoreFailingMessages = false; }
+			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+		}
+
 		[Test]
 		public void R8_5_UcmdBehaviour_Plant_PersistsWithinSandbox()
 		{
+			TolerateProbeLogs();
 			// 有意保留(信息记录型):ScriptText 写入可达,LifecycleExecutor 源码证实
 			// parse+Check 重跑——沙箱内持久化,无检查旁路;实验级特性已文档化
 			var go = new UnityEngine.GameObject("r8_behaviour_probe");
