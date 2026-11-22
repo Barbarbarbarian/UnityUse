@@ -2,7 +2,7 @@
  * exactly how a DSH agent drives it: host writes the .ucmd into the project,
  * execute_script takes script_path, delete_on_success cleans up).
  *
- * Usage: node scripts/smoke.ts [projectDir]   (default: the UnitySandbox checkout)
+ * Usage: node scripts/smoke.ts <projectDir>   (or set UNITYUSE_SMOKE_PROJECT)
  */
 
 import { writeFileSync, rmSync, readdirSync } from 'node:fs'
@@ -13,7 +13,11 @@ import { requestCommand, requestFull, requestWith } from '../src/core/client.ts'
 import { makeRequestWith, UnityUseError } from '../src/core/envelope.ts'
 import { resolveProjectPipe } from '../src/core/connection.ts'
 
-const projectDir = process.argv[2] ?? 'C:/Users/zbn/Documents/Dev/Personal/UnitySandbox'
+const projectDir = process.argv[2] ?? process.env.UNITYUSE_SMOKE_PROJECT
+if (!projectDir) {
+  console.error('Usage: node scripts/smoke.ts <projectDir>   (or set UNITYUSE_SMOKE_PROJECT)')
+  process.exit(2)
+}
 const projectName = projectDir.split('/').pop() ?? 'unitysandbox'
 
 // 哈希命名（2026-10-27）后按名构造管道名不可靠：枚举活管道再按基名消歧

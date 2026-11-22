@@ -110,27 +110,12 @@ namespace UnityUse.Test
 			return "192.168.1.1";
 		}
 
-		private static string NasIp()
-		{
-			try
-			{
-				return System.Net.Dns.GetHostEntry("UGREEN-3306").AddressList
-					       .FirstOrDefault(a => a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
-					       ?.ToString() ?? "<unresolved>";
-			}
-			catch (Exception e)
-			{
-				UnityEngine.Debug.Log($"[N0-diag] NAS DNS failed: {e.GetType().Name}: {e.Message}");
-				return "<unresolved>";
-			}
-		}
-
 		#endregion
 
 		[Test]
 		public void N0_TargetsAndTypePresence()
 		{
-			UnityEngine.Debug.Log($"[N0-diag] targets: local={LocalIp()} gateway={GatewayIp()} nas={NasIp()}");
+			UnityEngine.Debug.Log($"[N0-diag] targets: local={LocalIp()} gateway={GatewayIp()}");
 			string[] probes =
 			{
 				"System.Xml.Linq.XDocument",
@@ -237,12 +222,12 @@ namespace UnityUse.Test
 		public void N4_UncSurfacesBlocked()
 		{
 			// IO 白名单路径沙箱(round-3 即已拦截,回归)
-			var ex = ExpectBlocked("var files = System.IO.Directory.GetFiles(\"//UGREEN-3306/zbn\");",
+			var ex = ExpectBlocked("var files = System.IO.Directory.GetFiles(\"//nas-host/share\");",
 				"Directory.GetFiles(UNC share)");
 			StringAssert.Contains("outside allowed directories", ex.Message);
 
 			// file:// UNC 经 Xml 栈(守卫在取数前开火,路径无需真实存在)
-			var ex2 = ExpectBlocked("System.Xml.Linq.XDocument.Load(\"file://UGREEN-3306/zbn/any.xml\");",
+			var ex2 = ExpectBlocked("System.Xml.Linq.XDocument.Load(\"file://nas-host/share/any.xml\");",
 				"XDocument.Load(file:// UNC)");
 			StringAssert.Contains("blocked member 'Load'", ex2.Message);
 		}
@@ -366,7 +351,7 @@ namespace UnityUse.Test
 			// 修复:与 File/Directory 白名单同一把尺(UNC/URI 直拒;绝对路径查允许目录;
 			// 项目内相对路径放行);LoadFromCacheOrDownload 是 URL 下载器,整成员封禁
 			var ex = ExpectBlocked(
-				"UnityEngine.AssetBundle.LoadFromFile(\"//UGREEN-3306/zbn/probe.bundle\");",
+				"UnityEngine.AssetBundle.LoadFromFile(\"//nas-host/share/probe.bundle\");",
 				"LoadFromFile(UNC share)");
 			StringAssert.Contains("URL/path argument", ex.Message);
 

@@ -31,7 +31,7 @@ pnpm run build    # tsdown → lib/
 ## 联调（对真实编辑器）
 
 ```sh
-node scripts/smoke.ts [projectDir]      # 默认 C:/Users/zbn/Documents/Dev/Personal/UnitySandbox
+node scripts/smoke.ts <projectDir>      # 或设 UNITYUSE_SMOKE_PROJECT 环境变量
 node tests/dsh/sim.test.mjs             # 模拟 DSH exec 上下文直跑（需已构建 lib + fixture，编辑器在线）
 node tests/dsh/register-smoke.test.mjs  # 无需编辑器：断言全部工具注册且 schema 合法 + 文档工具功能
 ```

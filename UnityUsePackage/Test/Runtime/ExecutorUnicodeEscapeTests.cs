@@ -16,7 +16,7 @@ namespace UnityUse.Test
 	/// 对不上，仍是词法错误，与 \U-in-char 同类）。
 	///
 	/// 宽松行为约定（未知/无效转义不报错，与本文件锁定）：
-	/// - 普通字符串：吞反斜杠、余下原样（"\u12G4" → "u12G4"、"C:\Users\zbn" 直接可用）
+	/// - 普通字符串：吞反斜杠、余下原样（"\u12G4" → "u12G4"、"C:\Users\Public" 直接可用）
 	/// - 插值字符串：与普通字符串同一映射（2026-10 对齐），另解码 }} → }；
 	///   孤立 } 保持字面量（宽松扩展，C# 报错而 UCMD 接受）
 	/// - char 字面量：'\u'（无十六进制位）仍走宽松回落得 'u'——既有行为不变
@@ -283,9 +283,9 @@ namespace UnityUse.Test
 		[Test]
 		public void String_WindowsPath_LenientBehaviorUnchanged()
 		{
-			// "C:\Users\zbn" 直接可用不报错——刻意的 LLM 友好设计（C# 反而报 CS1009）；
-			// 宽松语义是吞反斜杠留字母（\U → U、\z → z），本断言锁定输出与改动前逐字符一致
-			Assert.AreEqual("C:Userszbn", _testHelper.ExecuteScript("return \"C:\\Users\\zbn\";"));
+			// "C:\Users\Public" 直接可用不报错——刻意的 LLM 友好设计（C# 反而报 CS1009）；
+			// 宽松语义是吞反斜杠留字母（\U → U、\P → P），本断言锁定输出与改动前逐字符一致
+			Assert.AreEqual("C:UsersPublic", _testHelper.ExecuteScript("return \"C:\\Users\\Public\";"));
 		}
 
 		// ── Executor 与 SteppableExecutor 一致性（共享 AST，防漂移断言）──

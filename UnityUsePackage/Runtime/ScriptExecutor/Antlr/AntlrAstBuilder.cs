@@ -1420,7 +1420,7 @@ namespace UnityUse.ScriptExecutor.Antlr
         /// <summary>
         /// 普通字符串 token 文本解码：C# 简单转义（\a \b \f \n \r \t \v \\ \" \0 \'）、
         /// \uXXXX / \UXXXXXXXX、\x 变长转义全部经共享的 TryDecodeEscape 解码（三个解码点
-        /// 一致）；未知/无效转义维持宽松——吞反斜杠、余下原样（"C:\Users\zbn" 直接可用，
+        /// 一致）；未知/无效转义维持宽松——吞反斜杠、余下原样（"C:\Users\Public" 直接可用，
         /// 刻意的 LLM 友好设计，C# 反而报 CS1009）。
         /// </summary>
         private static string UnescapeStringToken(string tokenText)

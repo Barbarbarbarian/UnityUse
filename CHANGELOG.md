@@ -847,7 +847,7 @@ it became a derived field), not official release dates.
   greedily (`"\x1B"` → ESC, `"A\x1234B"` → U+1234 + `B`), yielding a single
   UTF-16 code unit. `\x` followed by no hex digit is not a valid escape and
   falls back to the lenient rule (`"\xG"` → `xG`). Unknown/invalid escapes
-  keep the backslash-dropping lenient behavior everywhere (`"C:\Users\zbn"`
+  keep the backslash-dropping lenient behavior everywhere (`"C:\Users\Public"`
   stays usable without error — the deliberate LLM-friendly divergence from
   C#'s CS1009)
 - **llm_hints for C# contextual-keyword accidents (await / async / yield),
