@@ -251,27 +251,39 @@ namespace UnityUse.ScriptExecutor
         /// <summary>单个类型进两个缓存（Preload 主线程直写；增量路径走 copy-on-write 副本）。</summary>
         private static void IndexTypeIntoCaches(Type type, Dictionary<string, Type> fullNameCache, Dictionary<string, List<Type>> shortNameIndex)
         {
-            // 类型转发去重（ShortNameSuffix 测试实证：TypeForwardedTo 让同一 Type 从多个
-            // 程序集的 GetTypes() 重复枚举——原实现扫字典 key 天然去重，List 索引必须显式防；
-            // 同一全名已指向同一 Type 实例 = 转发重复，跳过）
-            if (!string.IsNullOrEmpty(type.FullName) &&
-                fullNameCache.TryGetValue(type.FullName, out var forwarded) && forwarded == type)
-            {
-                return;
-            }
+            // 全名缓存：单值字典（全名精确查询的 first-match 语义，TryFindIndexed 的契约）。
+            // 同全名的不同类型（见下）在此互相顶替——所以去重不能依赖它
             if (!string.IsNullOrEmpty(type.FullName))
             {
                 fullNameCache[type.FullName] = type;
             }
-            if (!string.IsNullOrEmpty(type.Name))
+            if (string.IsNullOrEmpty(type.Name))
             {
-                if (!shortNameIndex.TryGetValue(type.Name, out var list))
-                {
-                    list = new List<Type>(1);
-                    shortNameIndex[type.Name] = list;
-                }
-                list.Add(type);
+                return;
             }
+
+            if (!shortNameIndex.TryGetValue(type.Name, out var list))
+            {
+                list = new List<Type>(1);
+                shortNameIndex[type.Name] = list;
+            }
+
+            // 同一类型重复枚举去重（ShortNameSuffix 测试实证：TypeForwardedTo 让同一类型从
+            // 多个程序的 GetTypes() 反复出现——原实现扫字典 key 天然去重，List 索引必须显式防）。
+            // 判据是"列表里已有同一实例"，不是全名缓存命中（NU-65，2026-11-23 修正）：
+            // 旧守卫 `fullNameCache[FullName] == type` 在"同全名的不同类型"下双向失效——
+            // UnityEditor.SearchService.Scene 在 UnityEditor 与 UnityEditor.CoreModule 各有
+            // 一个真实定义（TypeHandle 不同，非转发），两者轮流顶替全名缓存槽，守卫对两者
+            // 都恒为 false，重复枚举时各进两次（索引 5 条 = 3 个类型 + 2 条重复）。
+            // 必须按实例而非全名去重：同全名的不同类型是真歧义，按全名去重会把它吞成静默错绑
+            for (var i = 0; i < list.Count; i++)
+            {
+                if (list[i] == type)
+                {
+                    return;
+                }
+            }
+            list.Add(type);
         }
 
         private static void IndexTypeIntoCaches(Type type)

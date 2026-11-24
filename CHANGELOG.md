@@ -1484,6 +1484,19 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Short-name ambiguity errors: no duplicate candidates, no off-topic advice (NU-65)** — three fixes
+  to the "short name 'X' is ambiguous" error, found when a benchmark runner hit bare `Scene`:
+  (1) the short-name index could list the same type twice: its duplicate guard compared against the
+  full-name cache, but two genuinely different types sharing one full name
+  (`UnityEditor.SearchService.Scene` exists in both `UnityEditor` and `UnityEditor.CoreModule`)
+  kept evicting each other from that single-value cache, so the guard failed for both and a re-run
+  of the preload indexed each twice. Dedup is now per instance in the index list itself — the
+  same-full-name pair is still listed as a real ambiguity (it is), only the duplicate entries are
+  gone. (2) When candidates share a fully-qualified name the error now says so — a fully-qualified
+  name cannot pick between them — and points at `getType("Full.Name, AssemblyName")`, verified live
+  to resolve each assembly's type. (3) The `PropUtils.SetProperty` bypass hint is appended only when
+  a candidate is an enum; it is about writing enum values into serialized fields and was noise on
+  every class-type ambiguity (`Scene`, `Image`, `Button`).
 - **`unity_console_errors` in execute_script results is aggregated (NU-58)** — same-text console errors
   were returned verbatim: one benchmark run fed 261 identical "type is not a supported int value" errors
   into a single 20KB result (38% of it), and a store-wide scan found the pollution pattern in 92% of

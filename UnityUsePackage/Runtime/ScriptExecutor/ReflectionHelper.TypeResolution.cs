@@ -631,6 +631,22 @@ namespace UnityUse.ScriptExecutor
                     }
                     sb.Append($"\n  - {candidate.FullName} ({AssemblyNameOf(candidate)})");
                 }
+
+                // 同全名的不同类型（NU-65，run3k-MCP S1）：UnityEditor.SearchService.Scene 在
+                // UnityEditor 与 UnityEditor.CoreModule 各有真实定义——全限定名无法区分，
+                // 候选对 agent 不可区分。明示这一点并给出路（using 取命名空间内唯一候选，
+                // 或经 getType 的程序集限定名拿特定那一个）
+                var indistinguishable = candidates
+                    .GroupBy(c => c.FullName)
+                    .Where(g => g.Count() > 1)
+                    .ToList();
+                if (indistinguishable.Count > 0)
+                {
+                    sb.Append($"\n  Note: some candidates share a fully-qualified name and differ only by assembly — " +
+                              "a fully-qualified name alone cannot pick between them; a 'using' directive resolves " +
+                              "the name within its namespace, or use getType(\"Full.Name, AssemblyName\") for a specific one.");
+                }
+
                 // using 指路（2026-10-14 核心短名表移除）：候选全部同命名空间时直接给
                 // using 建议；多命名空间时给示例 using（UnityEngine.* 优先——Button 的
                 // UI/UIElements 双候选，脚本场景九成要的是前者）+ 全限定名兜底
@@ -653,10 +669,16 @@ namespace UnityUse.ScriptExecutor
 
                 // 序列化字段直写指路（2026-11-17 run3e ISSUE-6）：歧义发生在给序列化枚举
                 // 字段赋值时（FontStyle 双候选实战），PropUtils 绕开类型解析是最短路径——
-                // using 建议对 UCMD 脚本头部的注入并非总是顺手
-                sb.Append("\n  UCMD alternative: when the ambiguity only blocks a serialized-field assignment " +
-                          "(e.g. fontStyle), PropUtils.SetProperty(obj, \"m_fontStyle\", value) writes the " +
-                          "serialized field directly — no type resolution involved.");
+                // using 建议对 UCMD 脚本头部的注入并非总是顺手。
+                // 条件化（NU-65）：仅当候选含枚举类型时附加——这条指路只对"枚举值写进
+                // 序列化字段"成立；Scene/Image 这类类型歧义（变量声明、GetComponent）每条
+                // 报错都白带三行无关的 PropUtils 提示（run3k 实测噪声）
+                if (candidates.Any(c => c.IsEnum))
+                {
+                    sb.Append("\n  UCMD alternative: when the ambiguity only blocks a serialized-field assignment " +
+                              "(e.g. fontStyle), PropUtils.SetProperty(obj, \"m_fontStyle\", value) writes the " +
+                              "serialized field directly — no type resolution involved.");
+                }
 
                 // IO 白名单指路（2026-10-13）：System.IO 不默认导入（防遮蔽用户项目的
                 // Path/File 类），但候选里的 System.IO.File/Directory/Path 对脚本开放

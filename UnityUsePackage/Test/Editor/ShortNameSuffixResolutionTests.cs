@@ -35,6 +35,46 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
+        public void SameFullNameDistinctTypes_Reindex_DedupesInstancesKeepsBothTypes()
+        {
+            // NU-65（run3k-MCP S1）：UnityEditor.SearchService.Scene 在 UnityEditor 与
+            // UnityEditor.CoreModule 各有一个真实定义——同全名、TypeHandle 不同（非转发）。
+            // 旧去重守卫 `fullNameCache[FullName] == type` 在此双向失效：两者轮流顶替全名
+            // 缓存槽，守卫恒 false，重跑 Preload 后各进两次（索引 5 条 = 3 类型 + 2 重复），
+            // 歧义报错把同一候选列两遍。回归锁两层语义：
+            //   ① 去重：重跑 Preload 后每个（类型, 程序集）只出现一次；
+            //   ② 不吞歧义：同全名的两个不同类型都必须保留（按全名去重会把它压成
+            //      first-match 静默错绑——这正是本修复第一版的错误形态，实测证伪后纠正）
+            var preloadedField = typeof(ReflectionHelper).GetField("_isPreloaded",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.IsNotNull(preloadedField, "ReflectionHelper._isPreloaded not found (implementation changed)");
+
+            var before = ReflectionHelper.FindTypesByShortName("Scene");
+            Assert.IsTrue(before.Any(c => c.FullName == "UnityEditor.SearchService.Scene"),
+                "前提：本宿主域内 UnityEditor.SearchService.Scene 应在场（Editor 测试程序集）");
+
+            // 强制重跑 Preload——制造"同类型再次枚举"的条件（E3 探针也会触发，但测试顺序不可依赖）
+            preloadedField!.SetValue(null, false);
+            ReflectionHelper.PreloadAllTypes();
+            var after = ReflectionHelper.FindTypesByShortName("Scene").ToList();
+
+            // ① 去重：同一实例不得出现两次
+            for (var i = 0; i < after.Count; i++)
+                for (var j = i + 1; j < after.Count; j++)
+                    Assert.AreNotSame(after[i], after[j],
+                        $"重跑 Preload 后同一类型实例被重复索引：{after[i].AssemblyQualifiedName}");
+
+            // ② 不吞歧义：同全名的不同类型都要在，且数量与重跑前一致（没有多也没有少）
+            var distinctSearchScene = after.Where(c => c.FullName == "UnityEditor.SearchService.Scene")
+                .Select(c => c.AssemblyQualifiedName).Distinct().ToList();
+            Assert.IsTrue(distinctSearchScene.Count >= 2,
+                "同全名的不同类型（UnityEditor / UnityEditor.CoreModule 各一个 Scene）必须都保留为真歧义候选，实际："
+                + string.Join(" ; ", distinctSearchScene));
+            Assert.AreEqual(after.Count, before.Count,
+                "重跑 Preload 前后候选集必须一致（幂等）");
+        }
+
+        [Test]
         public void AmbiguousSuffix_Diagnostics_ListsAllCandidates()
         {
             var candidates = ReflectionHelper.FindTypesByShortName("UcmdSuffixAmbTwin");
@@ -45,9 +85,40 @@ namespace UnityUse.Test.Editor
             StringAssert.Contains("UnityUse.Test.Editor.SuffixAmbA.UcmdSuffixAmbTwin", message);
             StringAssert.Contains("UnityUse.Test.Editor.SuffixAmbB.UcmdSuffixAmbTwin", message);
             StringAssert.Contains("fully qualified name", message);
-            // 序列化字段直写指路（2026-11-17 run3e ISSUE-6）：FontStyle 双候选实战的
-            // UCMD 语境最优路径必须出现在歧义报错里
-            StringAssert.Contains("PropUtils.SetProperty", message);
+            // 反向锁（NU-65 条件化）：class 候选的歧义不带 PropUtils 提示——那条指路只对
+            // "枚举值写进序列化字段"成立；Scene/Image 类类型歧义每条报错白带三行是噪声
+            //（run3k-MCP S1 实测）
+            StringAssert.DoesNotContain("PropUtils.SetProperty", message);
+        }
+
+        [Test]
+        public void AmbiguousEnumCandidates_Diagnostics_CarryPropUtilsBypass()
+        {
+            // 正向锁（2026-11-17 run3e ISSUE-6 的原意，NU-65 条件化后由枚举探针承担）：
+            // FontStyle 双候选实战——候选含枚举时，序列化字段直写的 UCMD 最短路径必须在场
+            var candidates = ReflectionHelper.FindTypesByShortName("UcmdSuffixAmbEnumTwin");
+            Assert.IsTrue(candidates.Count >= 2 && candidates.All(c => c.IsEnum),
+                "前提：两个枚举歧义探针在场且均为枚举");
+
+            var message = UnityMethodInvoker.BuildTypeNotFoundErrorMessage("GetComponent", "UcmdSuffixAmbEnumTwin");
+            StringAssert.Contains("ambiguous", message);
+            StringAssert.Contains("PropUtils.SetProperty", message,
+                "枚举候选的歧义必须带序列化字段直写指路（NU-25 的原始诉求）");
+        }
+
+        [Test]
+        public void SameFullNameCandidates_Diagnostics_ExplainIndistinguishability()
+        {
+            // NU-65（run3k-MCP S1）：UnityEditor.SearchService.Scene 在两个程序集各有真实定义，
+            // 全限定名相同——候选对 agent 不可区分。报错必须点明并给出真能区分的路
+            //（getType 的程序集限定名形态，活体验证两个程序集各返回正确那个）
+            var message = UnityMethodInvoker.BuildTypeNotFoundErrorMessage("GetComponent", "Scene");
+            StringAssert.Contains("share a fully-qualified name", message,
+                "同全名候选存在时必须说明全限定名无法区分");
+            StringAssert.Contains("getType(", message);
+            StringAssert.Contains("AssemblyName", message);
+            StringAssert.DoesNotContain("PropUtils.SetProperty", message,
+                "Scene 的候选无枚举——不得带序列化字段直写提示");
         }
 
         [Test]
@@ -154,4 +225,16 @@ namespace UnityUse.Test.Editor.SuffixAmbB
     {
         public static int MarkerValue = 2;
     }
+}
+
+// 枚举歧义孪生（NU-65 条件化的正向锁）：FontStyle/FontStyles 双候选实战的复刻——
+// 候选均为枚举时，歧义报错才携带 PropUtils 序列化字段直写指路
+namespace UnityUse.Test.Editor.SuffixAmbEnumA
+{
+    public enum UcmdSuffixAmbEnumTwin { A = 0, B = 1 }
+}
+
+namespace UnityUse.Test.Editor.SuffixAmbEnumB
+{
+    public enum UcmdSuffixAmbEnumTwin { X = 0, Y = 1 }
 }
