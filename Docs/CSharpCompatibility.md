@@ -21,7 +21,9 @@ Object.Destroy(ObjToBeDestroy); // Assume ObjToBeDestroy exists (not "fake null"
 
 > **不在本文档范围内**：C# 合法但 UCMD 不支持/禁止的特性（如变量遮蔽、`out`/`ref`、安全限制等）属于 UCMD 语言本身的约束，见[安全限制章节](Embedded/script_ref/safety.md)。
 
-## 1. 匿名对象实现差异（语法兼容，运行时有差异）
+> **1.0 冻结契约**：本文档记录的差异与宽松行为自 1.0 起逐条冻结（NU-71 逐条签字，决策记录见 [DesignDecisions](DesignDecisions.md)）——后续版本不得收紧或改变任何标注【1.0 起冻结】的条目；语义破坏的唯一合法边界是主版本线（NU-68 替代政策），安全修复例外。冻结只约束已签条目，不追溯新增条目。
+
+## 1. 匿名对象实现差异（语法兼容，运行时有差异）【1.0 起冻结】
 
 ```ucmd
 var obj = new { name = "Hero", level = 10 };
@@ -59,7 +61,7 @@ dict["newKey"] = "value";  // ✅ 支持动态添加
 
 ---
 
-## 2. Unity 对象 null 比较（设计差异）
+## 2. Unity 对象 null 比较（设计差异）【1.0 起冻结】
 
 ```ucmd
 var destroyedObj = ...; // 已被 Destroy() 的 Unity 对象
@@ -78,7 +80,7 @@ if (destroyedObj == null) { }  // 正确
 
 ---
 
-## 3. 编辑器模式下的撤销支持（行为增强）
+## 3. 编辑器模式下的撤销支持（行为增强）【1.0 起冻结】
 
 UCMD 在 Unity 编辑器非播放模式下，对部分操作自动添加撤销支持：
 
@@ -118,7 +120,7 @@ go.transform.position = newPos;
 
 ---
 
-## 4. 属性访问支持私有字段（行为增强）
+## 4. 属性访问支持私有字段（行为增强）【1.0 起冻结】
 
 ```ucmd
 // 访问 [SerializeField] 私有字段
@@ -154,7 +156,7 @@ serializedObject.ApplyModifiedProperties();
 
 ---
 
-## 5. 条件位置的完整 truthiness（行为增强）
+## 5. 条件位置的完整 truthiness（行为增强）【1.0 起冻结】
 
 所有条件位置（`if`/`while`/`for`/三元 `?:`/`&&`/`||`/`!`）统一按以下规则求值：
 
@@ -193,7 +195,7 @@ if (unityObj) { }
 
 ---
 
-## 6. UCMD 内置全局函数（LLM 兼容性, 行为增强）
+## 6. UCMD 内置全局函数（LLM 兼容性, 行为增强）【1.0 起冻结】
 
 UCMD 提供了几个内置全局函数，不属于 C# 或 Unity API。其中 `print`/`log`/`warn`/`error` 主要兼容 LLM 常见输出模式，`dump` 为调试扩展，`parseJson` 为数据解析：
 
@@ -223,7 +225,7 @@ dump(a, b, c);           // 输出多个值（带变量名）+ 代码上下文
 
 ---
 
-## 7. 类型解析与默认导入（行为差异）
+## 7. 类型解析与默认导入（行为差异）【1.0 起冻结】
 
 UCMD 采用 **using-only 解析**（核心短名表 CoreTypeNames 已移除）：类型短名按与 C# 相同的心智模型解析——using 导入什么就看见什么，全局命名空间类型正常查找即命中，全程序集唯一的短名由唯一后缀兜底接住。
 
@@ -282,7 +284,7 @@ if (canResolveType("MyCustomType")) {
 
 ---
 
-## 8. 泛型方法的非标准类型参数语法（LLM 兼容性）
+## 8. 泛型方法的非标准类型参数语法（LLM 兼容性）【1.0 起冻结】
 
 UCMD 支持 LLM 常见的非标准 GetComponent/AddComponent 调用语法：
 
@@ -342,7 +344,7 @@ public int counter = 5;                  // 等价于 int counter = 5;
 
 ---
 
-## 9. UnityEngine.Object 静态方法的全局回退（LLM 兼容性）
+## 9. UnityEngine.Object 静态方法的全局回退（LLM 兼容性）【1.0 起冻结】
 
 在 C# 中，`Instantiate`、`Destroy`、`FindObjectOfType` 等方法定义在 `UnityEngine.Object` 上，而非 `GameObject`。Unity 脚本通常通过 `using UnityEngine;` 引入后直接调用：
 
@@ -388,7 +390,7 @@ GameObject.FindGameObjectWithTag("Enemy");
 
 ---
 
-## 10. 内置上下文变量（LLM 兼容性，行为增强）
+## 10. 内置上下文变量（LLM 兼容性，行为增强）【1.0 起冻结】
 
 LLM 常在 MonoBehaviour 上下文中生成代码，UCMD 自动注入这些上下文变量以兼容此类输出，且方便在操作编辑器情景下使用：
 
@@ -422,7 +424,7 @@ go.transform.position = new Vector3(0, 5, 0);
 
 ---
 
-## 11. 顶层函数定义（功能子集）
+## 11. 顶层函数定义（功能子集）【1.0 起冻结】
 
 UCMD 支持顶层函数定义，语法类似 C# 的静态方法声明，但存在以下与 C# 的差异：
 
@@ -470,7 +472,7 @@ void Outer() {
 
 ---
 
-## 12. LINQ 与扩展方法（行为差异）
+## 12. LINQ 与扩展方法（行为差异）【1.0 起冻结】
 
 `System.Linq` 需要显式 `using System.Linq;`（不在默认导入集，与 C# 一致——默认集与排除理由见第 7 节）。缺 using 时 LINQ 扩展方法解析失败，错误会直接给出 using 建议。
 
@@ -503,7 +505,7 @@ var f = x => { return x + 1; };         // ✅ f(2) == 3
 | 使用 LINQ 方法 | 需要 `using System.Linq;` | 需要 `using System.Linq;` |
 | 无参 LINQ 方法（`First`/`Count`/`Reverse` 等） | ✅ 支持 | ✅ 支持 |
 | 表达式体 Lambda 参数 LINQ 方法（`Where`/`Select`/`OrderBy` 等） | ✅ 支持（动态参数——见 §21） | ✅ 支持（静态类型推断） |
-| 语句体 Lambda（`x => { ... }`） | ❌ 不支持（解析错误 + LAMBDA_SYNTAX 提示） | ✅ 支持 |
+| 语句体 Lambda（`x => { ... }`） | ✅ 支持（`return` 经保留通道取值，void 体跑副作用；语义与边界见 §21） | ✅ 支持 |
 | `Select` 结果元素类型 | object（TResult 经 object 回填；强类型聚合如 `Sum()` 需先物化再转换，见 §21） | 按选择器静态推断 |
 | 扩展方法冲突 | 静默选择第一个匹配项 | 编译错误 CS0121（歧义） |
 
@@ -543,7 +545,7 @@ var comp = obj?.GetComponent<Rigidbody>();
 x ??= CalculateDefault();
 ```
 
-## 14. 字符串插值的转义差异（历史差异，均已闭合）
+## 14. 字符串插值的转义差异（历史差异，均已闭合）【1.0 起冻结】
 
 UCMD 支持 C# 风格插值字符串，包括格式说明符（`{x:F2}`）和对齐（`{x,5}`，脱糖为 `string.Format`）。转义规则历史上与 C# 有两点差异，均已闭合：
 
@@ -553,7 +555,7 @@ UCMD 支持 C# 风格插值字符串，包括格式说明符（`{x:F2}`）和对
    Debug.Log($"{{{x}}}");   // 输出 {值}（与 C# 一致）
    ```
 
-## 15. try-catch（行为一致）
+## 15. try-catch（行为一致）【1.0 起冻结】
 
 try/catch/finally/throw 完整支持（曾为"catch 丢弃、finally 真实"的降级——当时的执行器基础设施不足以安全实现捕捉，见 DesignDecisions）：
 
@@ -588,7 +590,7 @@ catch (System.Exception ex2) { print("final: " + ex2.Message); }
 
 ---
 
-## 16. 位运算符与转换运算符（行为增强）
+## 16. 位运算符与转换运算符（行为增强）【1.0 起冻结】
 
 ### 16.1 位运算符 `| & ^ ~`
 
@@ -652,7 +654,7 @@ Mathf.Max(0, 32) == 32    // 不再因重载返回 float 而意外失败
 
 ---
 
-## 17. 反射能力边界（行为增强）
+## 17. 反射能力边界（行为增强）【1.0 起冻结】
 
 按**能力**（而非拼写）划界，与 C# 的最大差异是写侧与任意调用：
 
@@ -684,7 +686,7 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 
 注意事项：`GetValue` 可能触发属性 getter 副作用（与 `DebugUtils.GetPropertyValue` 等价暴露）；IL2CPP/Player 构建上被 stripped 的类型读反射可能 `MissingMethodException`（编辑器主战场不受影响）；静态字段的读经 `BindingFlags.Static` 可用，**静态写无通道**（出现真实需求再加指定写 API）。
 
-## 18. 浮点字面量类型（行为修正）
+## 18. 浮点字面量类型（行为修正）【1.0 起冻结】
 
 对齐 C# 规范的数值字面量类型（此前无后缀小数被推断为 float）：
 
@@ -716,7 +718,7 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 - 不支持：U/L 后缀（`0xFFL` 需求出现再加）、十六进制浮点（`0x1.8p3`）、数字分隔符 `_`；`0x` 后无数字是语法错误
 - 枚举与数值（含 hex 字面量）的 `==`/`!=` 取枚举底层值做数值比较
 
-## 19. 集合与对象初始化器（行为增强）
+## 19. 集合与对象初始化器（行为增强）【1.0 起冻结】
 
 支持 C# 的 `new T(...) { ... }` 初始化器语法（此前 `{` 直接语法错误）：
 
@@ -736,23 +738,23 @@ DebugUtils.SetFieldValue(manager, "_cache", list);
 
 ---
 
-## 20. 已知运行时宽容（低优先队列，如实记载）
+## 20. 已知运行时宽容（低优先队列，如实记载）【1.0 起冻结】
 
-系统审计后**刻意保留**的静默宽容——低频、修复收益低于破坏面，按 C# 语义它们多为编译错，UCMD 以运行时宽容处理。记载于此供 agent 预期行为；优先级提升时逐条转严格：
+系统审计后**刻意保留**的静默宽容——低频、修复收益低于破坏面，按 C# 语义它们多为编译错，UCMD 以运行时宽容处理。记载于此供 agent 预期行为。NU-71 逐条签字后本表全部冻结：1.0 起不再"转严格"，唯一的语义破坏边界是主版本线。
 
 | # | 宽容点 | 行为 | C# 对应 | 位置 |
 |---|--------|------|----------|------|
-| A4 | 实例方法绑定时 `null` 实参配值类型参数 | 静默传零值/默认值（`AddForce(null)` → Vector3.zero；枚举参数得 0）。静态 binder 已拒绝，仅实例路径宽容 | CS1503/CS0037 | `ReflectionHelper.MemberAccess.cs`（ConvertValue null 分支） |
-| A5 | Dictionary → Vector3/Vector2/Quaternion/Color 转换缺 key | 缺失分量静默置 0（Quaternion/Color 的 w/rgb 置 1），多余 key 忽略 | 无此转换（CS0029） | 同上 |
-| A6 | GetComponent 家族字符串形态的尾参非 bool | `GetComponent("T", 1)` 的第二实参静默忽略，`includeInactive` 默认 false（仅非标准字符串形态可达） | CS1503 | `UnityMethodInvoker.cs` |
-| A7 | Destroy 延迟参数非数值 | 静默 0f（立即销毁）；半记载（XML 注释） | CS1503 | `BuiltinFunctions.Runtime.cs` GetFloatArg |
-| A8 | 异类型枚举/无相等语义对象的 `==` | 裸 `Equals` 静默 false（`if` 体被静默关门），不报不可比较 | CS0019 | `ExecutorBase.Helper.cs` |
+| A4【1.0 起冻结】 | 实例方法绑定时 `null` 实参配值类型参数 | 静默传零值/默认值（`AddForce(null)` → Vector3.zero；枚举参数得 0）。静态 binder 已拒绝，仅实例路径宽容 | CS1503/CS0037 | `ReflectionHelper.MemberAccess.cs`（ConvertValue null 分支） |
+| A5【1.0 起冻结】 | Dictionary → Vector3/Vector2/Quaternion/Color 转换缺 key | 缺失分量静默置 0（Quaternion/Color 的 w/rgb 置 1），多余 key 忽略 | 无此转换（CS0029） | 同上 |
+| A6【1.0 起冻结】 | GetComponent 家族字符串形态的尾参非 bool | `GetComponent("T", 1)` 的第二实参静默忽略，`includeInactive` 默认 false（仅非标准字符串形态可达） | CS1503 | `UnityMethodInvoker.cs` |
+| A7【1.0 起冻结】 | Destroy 延迟参数非数值 | 静默 0f（立即销毁）；半记载（XML 注释） | CS1503 | `BuiltinFunctions.Runtime.cs` GetFloatArg |
+| A8【1.0 起冻结】 | 跨类型等值比较 `==`/`!=`（`5 == "hello"`、枚举 == 字符串、bool == 字符串等静态不可比配对） | 合法，恒为 False（分支不执行；无警告、不抛错、不强转）——与 Python/Go 运行时等值语义一致。排除：null 比较、数值族互比（§16.4 按值）、枚举-整数（按值）。NU-71 裁决① | CS0019 | `ExecutorBase.Helper.cs` |
 
 同轮已转严格的四项（Destroy 非法参数、foreach 非可迭代、foreach 类型标注、声明初始化器）见[类型定界表](Embedded/script_ref/safety.md)。
 
 ---
 
-## 21. Lambda（表达式体与语句体）
+## 21. Lambda（表达式体与语句体）【1.0 起冻结】
 
 UCMD 支持双形态 lambda。表达式体：`x => x > 3`、`(a, b) => a - b`、`() => 42`、嵌套 `x => y => x + y`；语句体：`x => { ...; return r; }`（`return` 经保留通道退出块并取值，void 体跑副作用；闭包与 LINQ 谓词漏斗对两种形态一致，块体同受 CallDepth 限额与生命周期闩锁覆盖，调试器按整块原子步进）。可出现在 var 初始化器、方法实参、赋值右侧、return 值、插值洞——与 C# 相同的表达式槽位。
 
@@ -770,11 +772,11 @@ UCMD 支持双形态 lambda。表达式体：`x => x > 3`、`(a, b) => a - b`、
 
 **委托值直呼与类型化存储**：`var f = x => x * 2; f(21);` 成立（变量持有 lambda 令牌时直接调用，参数/返回全动态；实参里的 lambda 也会按需转换，`f(g)` 可组合）。类型化存储是**惰性令牌**：`System.Func<string,bool> isB = s => s.StartsWith("B");` 在声明/赋值/cast 位只校验委托形状（白名单外类型清晰报错），变量里存的是令牌——`isB("x")` 照常直呼，传参时在实参漏斗现造真委托（显式 cast 形态 `(System.Func<string,bool>)(s => ...)` 同效，lambda 需自带括号）。**真委托值一律惰性（委托封禁）**：从 .NET 拿到的委托（反射 `CreateDelegate` 造的、事件读出的、API 返回的，含类型化集合 `new List<Func<int,int>>{...}` 的元素）不可直呼、不可传参、不可写入对象成员——收委托的 API（`Select`/`Sort(comparison)`/`AddListener`…）会在沙盒外调用它，等价于任意方法调用走私；`MethodInfo.CreateDelegate` 已入反射黑名单、`System.Linq.Expressions` 命名空间封禁（铸造源头即拦）。数组/序列的 `Cast<T>()`/`OfType<T>()` 需要显式类型实参（`arr.Cast<GameObject>()`）——泛型参数只活在返回类型里，无可推断。
 
-**不支持**（定向 `LAMBDA_SYNTAX` hint 指路）：语句体 `x => { ... }`（多语句逻辑请用 foreach/for 或顶层函数）；类型化参数；事件订阅模式。
+**不支持**：类型化参数 `(T x) =>`（语法错误——参数动态绑定是本节核心差异）；事件订阅模式（真委托一律惰性，见上）。语句体 `x => { ... }` 已合法，不在此列。
 
 ---
 
-## 22. 变量类型绑定与检查时机（行为差异）
+## 22. 变量类型绑定与检查时机（行为差异）【1.0 起冻结】
 
 UCMD 变量带**执行期强制的类型绑定**。与 C# 的差异不在"要不要检查"（都检查），在**检查时机**：C# 在编译期整段拒绝（CS0029/CS0266），UCMD 执行到该语句才失败——**此前语句已生效**（部分成功可观测；对 agent 的长脚本，修一行比重写整段便宜）。
 

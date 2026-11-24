@@ -889,6 +889,19 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **同日追加二（收尾清点）：** 对外 C# 面清点为 40 类型（设计契约 11 + Injection 契约 10 + 编译器级联锁定 19）。两个疑似无锚点复检：`TypeSummary` 确认无锚（唯一消费者 DebugUtils 已 internal）直接收；`UnityUseCmdHandler` 复检发现被 `UnityUseRuntimeServer.RegisterCommands` 的 protected virtual 签名锚定——该缝零覆写、零外部调用、文档未承诺子类扩展，降为 `internal virtual` 后类型随之收 internal。教训：查锚点不能只看"哪些文件引用"，要看"是否出现在 public/protected 成员签名里"。
 
+### 2026-11-24: NU-71 语言语义 1.0 封盘——三项裁决与冻结契约
+
+**问题：** NU-68（#langver）wontfix 后，语言宽松语义的长期保护缺位——CSharpCompatibility.md 积累的刻意分歧/宽松行为在 1.0 发布后全是 breaking 债。NU-71 要求逐条签字：41 项中 38 项可直接签保留，3 项需用户裁决：①跨类型等值比较、②命名参数、③交错数组。
+
+**决策（三项裁决）：**
+- **① 跨类型 `==`/`!=`：签静默 False 冻结。** 依据：Python/Ruby/Lua/Go 的运行时等值通道主流答案即静默 False（JS 强转是唯一反面教材，明确否决）；误判方向 fail-safe——误判 False 只是少走分支由 agent verify 兜住，误判 True 会执行未预期分支；C# 的 CS0019/dynamic 抛错需要静态类型阶段，UCMD 没有。排除项：null 比较、数值族互比（§16.4 按值）、枚举-整数（按值）。CROSS_TYPE_COMPARISON 运行时 hint 本版**不上**：零观测案例 + hint 系统死于误报不死于缺失；列 1.x 候选。签核行落在 §20 A8。
+- **② 命名参数：签 1.0"不支持"，推迟至 1.x 作纯加法特性。** 纯加法不欠冻结窗的债（不改变任何 1.0 合法脚本含义，NU-68 替换政策允许）；失败模式是响的（解析错 + 差异表兜底），删名重试一轮自愈，与 ① 的静默语义不同级。冻结三件套：拒绝语义 + 错误文案 + 差异表行（NU-53 继续跟踪，触发器=基准高频踩踏）。可选尾巴：解析失败定向 NAMED_ARGUMENTS hint（AWAIT_SYNTAX 同款，零误报面）随 1.0 文档批。
+- **③ 交错数组 `new T[n][]`：本版实现；矩形 `[,]` 与嵌套花括号初始化器签不支持。** 风险评估通过：类型解析层已预置 `[][]` 后缀循环（`TypeResolution.cs:275-289`，支持与泛型组合）；`EvaluateNewArray` 零改动（`ResolveType("int[]")` + `Array.CreateInstance` 天然产出 outer-null-rows，恰为 C# 语义）；链式索引/foreach/.Length 全复用既有路径。改动面：语法六处单后缀 `?`→`*`、两个前瞻谓词 `[]` 跳对循环（唯一静默翻车面）、AstBuilder 拼 ElementTypeName、MULTIDIM_ARRAY hint 收窄至矩形专属 + 测试翻转、新 runtime 测试 + corpus + e19 更新。NU-9 随实现提交关闭。
+
+**决策（冻结机制）：** CSharpCompatibility.md 全部签保留条目标注【1.0 起冻结】（§20 A 表逐行标注——它们曾计划"优先级提升时转严格"，与冻结契约矛盾，引言已改写）；文档头部新增冻结契约段（NU-68 替代政策：主版本线是语义破坏唯一边界，安全修复例外）。**元教训（Casier 侧）：** 票据 title 是名字不是状态板——裁决只落 note，不改门面定语（NU-53 改 title 后已回退）；由此暴露的工具缺口（无 retitle 命令、title 不进 journal/doctor 管理面）登记 CA-20。
+
+**验证：** Casier NU-71/NU-53 双 note + reembed 落库；本批为纯文档提交（CSharpCompatibility / csharp_diff / overview / 本记录），EmbeddedDocsCatalogTests 保持绿；③的实现验证（headless + dump-diff 双门 + live 探针）在紧随的实现提交中完成。
+
 ---
 
 ## 附录：设计模式参考
