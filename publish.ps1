@@ -80,10 +80,6 @@ $OutputRoot = Join-Path $ScriptDir "Publish"
 $VersionDir = Join-Path $OutputRoot "NovaUnityUse_$Version"
 
 # Source file paths
-$CSharpCompatibilityFile = Join-Path $ScriptDir "Docs/CSharpCompatibility.md"
-$UserManualFile = Join-Path $ScriptDir "Docs/UserManual.md"
-$LicenseFile = Join-Path $ScriptDir "LICENSE"
-$UnityPackageDir = Join-Path $ScriptDir "UnityUsePackage"
 $VscodeExtDir = Join-Path $ScriptDir "IdePlugins/VSCode/ucmd-syntax"
 
 # Latest directory (without version number)
@@ -101,81 +97,6 @@ Write-Host "Nova Unity MCP Publish Script" -ForegroundColor Cyan
 Write-Host "Version: $Version" -ForegroundColor Cyan
 Write-Host "Platform: $Platform" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
-
-function Copy-Directory {
-    param(
-        [string]$Source,
-        [string]$Destination
-    )
-
-    if (Test-Path $Destination) {
-        Remove-Item -Path $Destination -Recurse -Force
-    }
-
-    Copy-Item -Path $Source -Destination $Destination -Recurse -Force
-}
-
-function Compress-Output {
-    param(
-        [string]$SourceDir,
-        [string]$OutputFile,
-        [string]$TargetPlatform = "win-x64"
-    )
-
-    Write-Host "Compressing: $OutputFile" -ForegroundColor Yellow
-
-    if (Test-Path $OutputFile) {
-        Remove-Item -Path $OutputFile -Force
-    }
-
-    # Linux/macOS: use .tar.gz for proper permission preservation
-    if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") {
-        # Set executable permission on binaries before archiving
-        Get-ChildItem -Path $SourceDir -Recurse -File | Where-Object {
-            $_.Extension -eq "" -or $_.Extension -eq ".exe" -or
-            $_.Name -match '^UnityUse' -or $_.Name -match '^UnityMCP'
-        } | ForEach-Object {
-            try {
-                # Mark as executable (chmod +x equivalent on Windows is for archive metadata)
-                # On Linux/macOS host this works; on Windows host we preserve via tar
-                $_.Attributes = $_.Attributes -band -bnot [System.IO.FileAttributes]::ReadOnly
-            } catch { }
-        }
-
-        if ($IsLinux -or $IsMacOS) {
-            # Native: use tar + gzip
-            Push-Location $SourceDir
-            try {
-                & tar -czf $OutputFile *
-            }
-            finally {
-                Pop-Location
-            }
-            if ($LASTEXITCODE -ne 0) { throw "tar failed for $OutputFile (exit $LASTEXITCODE)" }
-        } else {
-            # Windows host: prefer System32 bsdtar — MSYS tar (Git Bash PATH) resolves
-            # "C:" as a remote host and fails the whole archive (diagnosed 2026-10-29);
-            # the MSYS fallback needs --force-local. tar exit is checked: a failed
-            # archive must fail the publish, not silently ship without it.
-            $WinTar = Join-Path $env:SystemRoot "System32\tar.exe"
-            if ((Test-Path $WinTar) -or (Get-Command "tar" -ErrorAction SilentlyContinue)) {
-                Push-Location $SourceDir
-                try {
-                    if (Test-Path $WinTar) { & $WinTar -czf $OutputFile * }
-                    else { & tar --force-local -czf $OutputFile * }
-                }
-                finally { Pop-Location }
-                if ($LASTEXITCODE -ne 0) { throw "tar failed for $OutputFile (exit $LASTEXITCODE)" }
-            } else {
-                # Fallback to zip (Windows without tar)
-                Compress-Archive -Path "$SourceDir/*" -DestinationPath $OutputFile
-            }
-        }
-    } else {
-        # Windows: use zip
-        Compress-Archive -Path "$SourceDir/*" -DestinationPath $OutputFile
-    }
-}
 
 # Package VSCode extension as VSIX (platform-independent, only once)
 $VsixOutputPath = $null
@@ -225,101 +146,92 @@ finally {
     Pop-Location
 }
 
-# SHA-256 checksums for every archive this run produces (Publish/SHA256SUMS).
+# Process each platform. With more than one platform the pipelines run as
+# isolated child pwsh processes (works on both Windows PowerShell 5.1 and
+# pwsh 7), dispatched only after the shared one-time payloads (VSIX, dsh
+# tarball) exist. Start-Job was rejected here: its -ArgumentList binds strictly
+# positionally and nested arrays do not round-trip, so the platform script's
+# named parameters got mangled. A plain child process gets normal command-line
+# parameter binding, a real exit code, and per-platform log files. Every
+# platform builds in a private --artifacts-path tree (tools/publish-platform.ps1)
+# so concurrent dotnet publishes never share obj/project.assets.json or the
+# UnityUseCore bin — the in-tree restore/clean ritual races when run
+# concurrently.
+$PlatformScript = Join-Path $ScriptDir "tools/publish-platform.ps1"
+$ArtifactsRoot = Join-Path $ScriptDir "Temp/publish-artifacts"
+if (Test-Path $ArtifactsRoot) { Remove-Item -Path $ArtifactsRoot -Recurse -Force }
+New-Item -ItemType Directory -Path $ArtifactsRoot -Force | Out-Null
+
+$ShellExe = if ($PSVersionTable.PSEdition -eq "Core") { "pwsh" } else { "powershell" }
+
+$Processes = @{}
+foreach ($TargetPlatform in $Platforms) {
+    $ScriptArgs = @(
+        "-ScriptDir", $ScriptDir,
+        "-TargetPlatform", $TargetPlatform,
+        "-Version", $Version,
+        "-VersionDir", $VersionDir,
+        "-LatestDir", $LatestDir,
+        "-OutputRoot", $OutputRoot,
+        "-ArtifactsRoot", (Join-Path $ArtifactsRoot $TargetPlatform)
+    )
+    if ($VsixOutputPath) { $ScriptArgs += @("-VsixOutputPath", $VsixOutputPath) }
+    if ($DshTgzPath)     { $ScriptArgs += @("-DshTgzPath", $DshTgzPath) }
+
+    if ($Platforms.Count -gt 1) {
+        Write-Host "Scheduling platform process: $TargetPlatform" -ForegroundColor Green
+        # Quote every argument (Start-Process -ArgumentList joins with spaces and
+        # never adds quotes itself — a path containing a space would silently split).
+        $ChildArgs = @("-NoProfile", "-File", $PlatformScript) + $ScriptArgs
+        $CmdLine = ($ChildArgs | ForEach-Object { '"{0}"' -f $_ }) -join ' '
+        $StdOutLog = Join-Path $ArtifactsRoot "$TargetPlatform.stdout.log"
+        $StdErrLog = Join-Path $ArtifactsRoot "$TargetPlatform.stderr.log"
+        $proc = Start-Process -FilePath $ShellExe -ArgumentList $CmdLine `
+            -WorkingDirectory $ScriptDir -NoNewWindow -PassThru `
+            -RedirectStandardOutput $StdOutLog -RedirectStandardError $StdErrLog
+        $Processes[$TargetPlatform] = @{ Process = $proc; StdOut = $StdOutLog; StdErr = $StdErrLog }
+    } else {
+        & $PlatformScript @ScriptArgs
+    }
+}
+
+if ($Processes.Count -gt 0) {
+    Write-Host "`nWaiting for $($Processes.Count) platform processes..." -ForegroundColor Cyan
+    $FailedPlatforms = @()
+    foreach ($TargetPlatform in $Platforms) {
+        if (-not $Processes.ContainsKey($TargetPlatform)) { continue }
+        $info = $Processes[$TargetPlatform]
+        $info.Process.WaitForExit()
+        if (Test-Path $info.StdOut) {
+            Get-Content -Path $info.StdOut -Encoding UTF8 | ForEach-Object { Write-Host $_ }
+        }
+        if ($info.Process.ExitCode -ne 0) {
+            $FailedPlatforms += $TargetPlatform
+            if (Test-Path $info.StdErr) {
+                Get-Content -Path $info.StdErr -Encoding UTF8 | ForEach-Object { Write-Host $_ -ForegroundColor Red }
+            }
+            Write-Host "Platform $TargetPlatform exited with code $($info.Process.ExitCode)" -ForegroundColor Red
+        }
+    }
+    if ($FailedPlatforms.Count -gt 0) {
+        throw "Platform publish failed: $($FailedPlatforms -join ', ') — see per-platform logs in $ArtifactsRoot"
+    }
+}
+
+# SHA-256 checksums for every archive this run produces (Publish/SHA256SUMS),
+# written in canonical platform order after all platform jobs finish (the
+# pre-parallelization loop appended per platform as it went — concurrent
+# appends would race and completion order is nondeterministic).
 # Trust chain for the binaries: open source + companion .pdb symbols + verify
 # the build yourself — see README "发布物校验与可审计性".
 $ChecksumFile = Join-Path $OutputRoot "SHA256SUMS"
 if (Test-Path $ChecksumFile) { Remove-Item $ChecksumFile -Force }
-
-# Process each platform
 foreach ($TargetPlatform in $Platforms) {
-    Write-Host "`nProcessing platform: $TargetPlatform" -ForegroundColor Green
-
-    $PlatformDir = Join-Path $VersionDir $TargetPlatform
-
-    # Clean previous output
-    if (Test-Path $PlatformDir) {
-        Remove-Item -Path $PlatformDir -Recurse -Force
-    }
-
-    # Create directory structure
-    $CliComponentDir = Join-Path $PlatformDir "unity_use_cli_skill"
-    $McpComponentDir = Join-Path $PlatformDir "unity_use_mcp"
-    $PackageDir = Join-Path $PlatformDir "unity_use_package"
-
-    # 1. Publish CLI (binary + SKILL.md + reference docs) — component script owns the internal layout
-    & (Join-Path $ScriptDir "UnityUseCli/publish.ps1") -Platform $TargetPlatform -OutputDir $CliComponentDir
-
-    # 2. Publish MCP Server (binary + MCP SKILL.md) — component script owns the internal layout
-    & (Join-Path $ScriptDir "UnityMcpServer/publish.ps1") -Platform $TargetPlatform -OutputDir $McpComponentDir
-
-    # 3. Copy Unity Package
-    Copy-Directory -Source $UnityPackageDir -Destination $PackageDir
-    # Remove T4 template files (only needed for code generation, not at runtime)
-    Get-ChildItem -Path $PackageDir -Filter "*.tt" -Recurse | Remove-Item -Force
-
-    # 4. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
-    # ScriptLanguage 以目录形态分发（章节文件与 script_ref 工具同一份源）
-    # 注意：本脚本里仓库根是 $ScriptDir（$RepoRoot 是组件脚本 UnityUseCli/publish.ps1 的惯例名，
-    # 此前照抄导致 Join-Path 收到 null 直接中断发布，2026-10-12 修复）
-    Copy-Item -Path (Join-Path $ScriptDir "Docs/Embedded/script_ref") -Destination (Join-Path $PlatformDir "ScriptLanguage") -Recurse -Force
-    Copy-Item -Path $CSharpCompatibilityFile -Destination (Join-Path $PlatformDir "CSharpCompatibility.md") -Force
-    Copy-Item -Path (Join-Path $ScriptDir "Docs/Limitations.md") -Destination (Join-Path $PlatformDir "Limitations.md") -Force
-    Copy-Item -Path $UserManualFile -Destination (Join-Path $PlatformDir "UserManual.md") -Force
-    Copy-Item -Path $LicenseFile -Destination (Join-Path $PlatformDir "LICENSE") -Force
-    Copy-Item -Path (Join-Path $ScriptDir "THIRD-PARTY-NOTICES.md") -Destination (Join-Path $PlatformDir "THIRD-PARTY-NOTICES.md") -Force
-
-    # 4b. 发布布局链接重写：UserManual 的相对链接按仓库布局书写，发布布局不同
-    #     （script_ref 以 ScriptLanguage/ 扁平目录分发；包目录为小写 unity_use_package/
-    #     且 Docs/ 随包自带；ARCHITECTURE.md 是贡献者文档不随发布——其文档地图条目剥除）。
-    #     只改发布副本，仓库源文件不动。编码显式 BOM-less UTF8 读写
-    #     （Windows PowerShell 5.1 的 Set-Content 默认 ANSI，会弄坏中文）
-    $UserManualPublished = Join-Path $PlatformDir "UserManual.md"
-    $um = [System.IO.File]::ReadAllText($UserManualPublished)
-    $um = $um.Replace('../UnityUsePackage/Docs/', 'unity_use_package/Docs/')
-    $um = $um.Replace('Embedded/script_ref/', 'ScriptLanguage/')
-    $lmPath = Join-Path $PlatformDir "Limitations.md"
-    $lm = [System.IO.File]::ReadAllText($lmPath)
-    $lm = $lm.Replace('Embedded/script_ref/', 'ScriptLanguage/')
-    [System.IO.File]::WriteAllText($lmPath, $lm, [System.Text.UTF8Encoding]::new($false))
-    $um = $um.Replace('../NovaUnityUseSkill/Template/SKILL.md', 'unity_use_cli_skill/SKILL.md')
-    $um = $um.Replace("- [架构设计](ARCHITECTURE.md) - 系统架构说明`n", "")
-    [System.IO.File]::WriteAllText($UserManualPublished, $um, [System.Text.UTF8Encoding]::new($false))
-
-    # 5. Copy IDE plugins (JetBrains only, VSCode provided as VSIX below)
-    $JetBrainsDir = Join-Path $ScriptDir "IdePlugins/JetBrains"
-    if (Test-Path $JetBrainsDir) {
-        Copy-Directory -Source $JetBrainsDir -Destination (Join-Path $PlatformDir "IdePlugins/JetBrains")
-    }
-
-    # 6. Copy VSIX (built once before the loop, no source code)
-    if ($VsixOutputPath) {
-        $VscodeOutDir = Join-Path $PlatformDir "IdePlugins/VSCode"
-        New-Item -ItemType Directory -Path $VscodeOutDir -Force | Out-Null
-        Copy-Item -Path $VsixOutputPath -Destination (Join-Path $VscodeOutDir (Split-Path $VsixOutputPath -Leaf)) -Force
-    }
-
-    # 7. Copy the dsh-plugin tarball to the platform root (built once before
-    #    the loop; single self-describing file — no wrapper directory needed).
-    #    Install with: dsh plugin --profile <name> add <platform-dir>/<tgz>
-    if ($DshTgzPath) {
-        Copy-Item -Path $DshTgzPath -Destination (Join-Path $PlatformDir (Split-Path $DshTgzPath -Leaf)) -Force
-    }
-
-    # 8. Copy to Latest directory
-    $LatestPlatformDir = Join-Path $LatestDir $TargetPlatform
-    Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
-
-    # 9. Compress（Linux/macOS 用 .tar.gz 保留可执行权限）
     $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
     $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
-    Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile -TargetPlatform $TargetPlatform
-
-    # 10. Record the archive checksum
+    if (-not (Test-Path $ZipFile)) { throw "Archive missing after publish: $ZipFile" }
     $ArchiveHash = (Get-FileHash -Algorithm SHA256 -Path $ZipFile).Hash.ToLower()
     Add-Content -Path $ChecksumFile -Value "$ArchiveHash  NovaUnityUse_${Version}_${TargetPlatform}$ext"
-
-    Write-Host "Done: $TargetPlatform" -ForegroundColor Green
 }
 
 Write-Host "`n========================================" -ForegroundColor Cyan

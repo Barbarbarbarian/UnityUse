@@ -21,7 +21,10 @@ param(
     [string]$Platform = "win-x64",
 
     [Parameter(Mandatory = $false)]
-    [string]$OutputDir = (Join-Path $PSScriptRoot "releases/$Platform")
+    [string]$OutputDir = (Join-Path $PSScriptRoot "releases/$Platform"),
+
+    [Parameter(Mandatory = $false)]
+    [string]$ArtifactsPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -36,7 +39,7 @@ Write-Host "========================================" -ForegroundColor Cyan
 
 # 1. Publish the CLI binary
 $BinDir = Join-Path $OutputDir "bin"
-Invoke-DotNetPublish -ProjectPath (Join-Path $PSScriptRoot "UnityUseCli.csproj") -Runtime $Platform -OutputDir $BinDir
+Invoke-DotNetPublish -ProjectPath (Join-Path $PSScriptRoot "UnityUseCli.csproj") -Runtime $Platform -OutputDir $BinDir -ArtifactsPath $ArtifactsPath
 
 # 2. Copy the CLI SKILL
 Copy-Item -Path (Join-Path $RepoRoot "NovaUnityUseSkill/Template/SKILL.md") -Destination (Join-Path $OutputDir "SKILL.md") -Force

@@ -426,6 +426,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **`publish.ps1 -Platform all` builds the four platforms in parallel** — each platform pipeline runs
+  as an isolated child `pwsh` process with a private `--artifacts-path` build tree, so the concurrent
+  `dotnet publish` invocations never share the RID-specific `obj/project.assets.json` or the
+  `UnityUseCore` bin (the in-tree restore/clean ritual races when run concurrently). `Publish/SHA256SUMS`
+  is written in canonical platform order after all platform processes finish (per-worker appends would
+  race). The per-platform pipeline moves to `tools/publish-platform.ps1`; single-platform publishes keep
+  the identical in-process flow. Measured warm-cache on the dev machine: `-Platform all` 64s → 19s, with
+  byte-identical payloads across independent runs except per-run-rebuilt VSIX zip timestamps and
+  single-file/pdb identity tokens (deterministic per build-tree layout)
 - **`PropUtils` / `DebugUtils` / `TmpUtils` / `BackgroundRunManager` are now `internal` — UCMD-only by
   design (breaking for user C# code only)** — these script-facing utils remain fully usable from UCMD
   (implicit type aliases and fully-qualified names resolve via reflection, which is visibility-

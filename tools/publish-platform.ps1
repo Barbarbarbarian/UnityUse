@@ -1,0 +1,213 @@
+<#
+.SYNOPSIS
+    Publish and assemble ONE platform tree (extracted from repo-root publish.ps1
+    so the per-platform pipeline can run as an isolated Start-Job process).
+
+.DESCRIPTION
+    Runs the full per-platform pipeline for a single RID: component publishes
+    (CLI + MCP Server, build-isolated via -ArtifactsPath so concurrent
+    platform jobs never share obj/bin — the legacy shared-tree restore/clean
+    ritual races when run concurrently), Unity package + docs + IDE plugins +
+    VSIX + dsh tarball copies, UserManual/Limitations link rewrites, the
+    NovaUnityUse_Latest mirror, and archive compression.
+
+    Checksums are NOT written here: the orchestrator hashes every archive in
+    canonical platform order after all platform jobs complete, so
+    Publish/SHA256SUMS stays deterministic regardless of completion order.
+#>
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$ScriptDir,
+
+    [Parameter(Mandatory = $true)]
+    [string]$TargetPlatform,
+
+    [Parameter(Mandatory = $true)]
+    [string]$Version,
+
+    [Parameter(Mandatory = $true)]
+    [string]$VersionDir,
+
+    [Parameter(Mandatory = $true)]
+    [string]$LatestDir,
+
+    [Parameter(Mandatory = $true)]
+    [string]$OutputRoot,
+
+    [Parameter(Mandatory = $false)]
+    [string]$VsixOutputPath,
+
+    [Parameter(Mandatory = $false)]
+    [string]$DshTgzPath,
+
+    [Parameter(Mandatory = $true)]
+    [string]$ArtifactsRoot
+)
+
+$ErrorActionPreference = "Stop"
+
+function Copy-Directory {
+    param(
+        [string]$Source,
+        [string]$Destination
+    )
+
+    if (Test-Path $Destination) {
+        Remove-Item -Path $Destination -Recurse -Force
+    }
+
+    Copy-Item -Path $Source -Destination $Destination -Recurse -Force
+}
+
+function Compress-Output {
+    param(
+        [string]$SourceDir,
+        [string]$OutputFile,
+        [string]$TargetPlatform = "win-x64"
+    )
+
+    Write-Host "Compressing: $OutputFile" -ForegroundColor Yellow
+
+    if (Test-Path $OutputFile) {
+        Remove-Item -Path $OutputFile -Force
+    }
+
+    # Linux/macOS: use .tar.gz for proper permission preservation
+    if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") {
+        # Set executable permission on binaries before archiving
+        Get-ChildItem -Path $SourceDir -Recurse -File | Where-Object {
+            $_.Extension -eq "" -or $_.Extension -eq ".exe" -or
+            $_.Name -match '^UnityUse' -or $_.Name -match '^UnityMCP'
+        } | ForEach-Object {
+            try {
+                # Mark as executable (chmod +x equivalent on Windows is for archive metadata)
+                # On Linux/macOS host this works; on Windows host we preserve via tar
+                $_.Attributes = $_.Attributes -band -bnot [System.IO.FileAttributes]::ReadOnly
+            } catch { }
+        }
+
+        if ($IsLinux -or $IsMacOS) {
+            # Native: use tar + gzip
+            Push-Location $SourceDir
+            try {
+                & tar -czf $OutputFile *
+            }
+            finally {
+                Pop-Location
+            }
+            if ($LASTEXITCODE -ne 0) { throw "tar failed for $OutputFile (exit $LASTEXITCODE)" }
+        } else {
+            # Windows host: prefer System32 bsdtar — MSYS tar (Git Bash PATH) resolves
+            # "C:" as a remote host and fails the whole archive (diagnosed 2026-10-29);
+            # the MSYS fallback needs --force-local. tar exit is checked: a failed
+            # archive must fail the publish, not silently ship without it.
+            $WinTar = Join-Path $env:SystemRoot "System32\tar.exe"
+            if ((Test-Path $WinTar) -or (Get-Command "tar" -ErrorAction SilentlyContinue)) {
+                Push-Location $SourceDir
+                try {
+                    if (Test-Path $WinTar) { & $WinTar -czf $OutputFile * }
+                    else { & tar --force-local -czf $OutputFile * }
+                }
+                finally { Pop-Location }
+                if ($LASTEXITCODE -ne 0) { throw "tar failed for $OutputFile (exit $LASTEXITCODE)" }
+            } else {
+                # Fallback to zip (Windows without tar)
+                Compress-Archive -Path "$SourceDir/*" -DestinationPath $OutputFile
+            }
+        }
+    } else {
+        # Windows: use zip
+        Compress-Archive -Path "$SourceDir/*" -DestinationPath $OutputFile
+    }
+}
+
+Write-Host "`nProcessing platform: $TargetPlatform" -ForegroundColor Green
+
+$PlatformDir = Join-Path $VersionDir $TargetPlatform
+
+# Clean previous output
+if (Test-Path $PlatformDir) {
+    Remove-Item -Path $PlatformDir -Recurse -Force
+}
+
+# Create directory structure
+$CliComponentDir = Join-Path $PlatformDir "unity_use_cli_skill"
+$McpComponentDir = Join-Path $PlatformDir "unity_use_mcp"
+$PackageDir = Join-Path $PlatformDir "unity_use_package"
+
+# 1. Publish CLI (binary + SKILL.md + reference docs) — component script owns the internal layout.
+#    Build isolated per platform+component: concurrent dotnet publishes of the same
+#    csproj race on the shared obj/project.assets.json (RID-specific restore graph)
+#    and on dotnet clean of the shared UnityUseCore bin — --artifacts-path gives each
+#    job a private obj/bin tree (project + P2P references), which is also the
+#    clean-rebuild guarantee (fresh tree every run, no stale pdb/dll generations).
+& (Join-Path $ScriptDir "UnityUseCli/publish.ps1") -Platform $TargetPlatform -OutputDir $CliComponentDir `
+    -ArtifactsPath (Join-Path $ArtifactsRoot "cli")
+
+# 2. Publish MCP Server (binary + MCP SKILL.md) — component script owns the internal layout
+& (Join-Path $ScriptDir "UnityMcpServer/publish.ps1") -Platform $TargetPlatform -OutputDir $McpComponentDir `
+    -ArtifactsPath (Join-Path $ArtifactsRoot "mcp")
+
+# 3. Copy Unity Package
+Copy-Directory -Source (Join-Path $ScriptDir "UnityUsePackage") -Destination $PackageDir
+# Remove T4 template files (only needed for code generation, not at runtime)
+Get-ChildItem -Path $PackageDir -Filter "*.tt" -Recurse | Remove-Item -Force
+
+# 4. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
+# ScriptLanguage 以目录形态分发（章节文件与 script_ref 工具同一份源）
+# 注意：本脚本里仓库根是 $ScriptDir（$RepoRoot 是组件脚本 UnityUseCli/publish.ps1 的惯例名，
+# 此前照抄导致 Join-Path 收到 null 直接中断发布，2026-10-12 修复）
+Copy-Item -Path (Join-Path $ScriptDir "Docs/Embedded/script_ref") -Destination (Join-Path $PlatformDir "ScriptLanguage") -Recurse -Force
+Copy-Item -Path (Join-Path $ScriptDir "Docs/CSharpCompatibility.md") -Destination (Join-Path $PlatformDir "CSharpCompatibility.md") -Force
+Copy-Item -Path (Join-Path $ScriptDir "Docs/Limitations.md") -Destination (Join-Path $PlatformDir "Limitations.md") -Force
+Copy-Item -Path (Join-Path $ScriptDir "Docs/UserManual.md") -Destination (Join-Path $PlatformDir "UserManual.md") -Force
+Copy-Item -Path (Join-Path $ScriptDir "LICENSE") -Destination (Join-Path $PlatformDir "LICENSE") -Force
+Copy-Item -Path (Join-Path $ScriptDir "THIRD-PARTY-NOTICES.md") -Destination (Join-Path $PlatformDir "THIRD-PARTY-NOTICES.md") -Force
+
+# 4b. 发布布局链接重写：UserManual 的相对链接按仓库布局书写，发布布局不同
+#     （script_ref 以 ScriptLanguage/ 扁平目录分发；包目录为小写 unity_use_package/
+#     且 Docs/ 随包自带；ARCHITECTURE.md 是贡献者文档不随发布——其文档地图条目剥除）。
+#     只改发布副本，仓库源文件不动。编码显式 BOM-less UTF8 读写
+#     （Windows PowerShell 5.1 的 Set-Content 默认 ANSI，会弄坏中文）
+$UserManualPublished = Join-Path $PlatformDir "UserManual.md"
+$um = [System.IO.File]::ReadAllText($UserManualPublished)
+$um = $um.Replace('../UnityUsePackage/Docs/', 'unity_use_package/Docs/')
+$um = $um.Replace('Embedded/script_ref/', 'ScriptLanguage/')
+$lmPath = Join-Path $PlatformDir "Limitations.md"
+$lm = [System.IO.File]::ReadAllText($lmPath)
+$lm = $lm.Replace('Embedded/script_ref/', 'ScriptLanguage/')
+[System.IO.File]::WriteAllText($lmPath, $lm, [System.Text.UTF8Encoding]::new($false))
+$um = $um.Replace('../NovaUnityUseSkill/Template/SKILL.md', 'unity_use_cli_skill/SKILL.md')
+$um = $um.Replace("- [架构设计](ARCHITECTURE.md) - 系统架构说明`n", "")
+[System.IO.File]::WriteAllText($UserManualPublished, $um, [System.Text.UTF8Encoding]::new($false))
+
+# 5. Copy IDE plugins (JetBrains only, VSCode provided as VSIX below)
+$JetBrainsDir = Join-Path $ScriptDir "IdePlugins/JetBrains"
+if (Test-Path $JetBrainsDir) {
+    Copy-Directory -Source $JetBrainsDir -Destination (Join-Path $PlatformDir "IdePlugins/JetBrains")
+}
+
+# 6. Copy VSIX (built once by the orchestrator before the jobs spawn, no source code)
+if ($VsixOutputPath) {
+    $VscodeOutDir = Join-Path $PlatformDir "IdePlugins/VSCode"
+    New-Item -ItemType Directory -Path $VscodeOutDir -Force | Out-Null
+    Copy-Item -Path $VsixOutputPath -Destination (Join-Path $VscodeOutDir (Split-Path $VsixOutputPath -Leaf)) -Force
+}
+
+# 7. Copy the dsh-plugin tarball to the platform root (built once by the orchestrator;
+#    single self-describing file — no wrapper directory needed).
+#    Install with: dsh plugin --profile <name> add <platform-dir>/<tgz>
+if ($DshTgzPath) {
+    Copy-Item -Path $DshTgzPath -Destination (Join-Path $PlatformDir (Split-Path $DshTgzPath -Leaf)) -Force
+}
+
+# 8. Copy to Latest directory
+$LatestPlatformDir = Join-Path $LatestDir $TargetPlatform
+Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
+
+# 9. Compress（Linux/macOS 用 .tar.gz 保留可执行权限）
+$ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
+$ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
+Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile -TargetPlatform $TargetPlatform
+
+Write-Host "Done: $TargetPlatform" -ForegroundColor Green

@@ -21,7 +21,10 @@ param(
     [string]$Platform = "win-x64",
 
     [Parameter(Mandatory = $false)]
-    [string]$OutputDir = (Join-Path $PSScriptRoot "releases/$Platform")
+    [string]$OutputDir = (Join-Path $PSScriptRoot "releases/$Platform"),
+
+    [Parameter(Mandatory = $false)]
+    [string]$ArtifactsPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -35,6 +38,6 @@ Write-Host "Output: $OutputDir" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
 
 # 1. Publish the server binary
-Invoke-DotNetPublish -ProjectPath (Join-Path $PSScriptRoot "UnityMcpServer.csproj") -Runtime $Platform -OutputDir $OutputDir
+Invoke-DotNetPublish -ProjectPath (Join-Path $PSScriptRoot "UnityMcpServer.csproj") -Runtime $Platform -OutputDir $OutputDir -ArtifactsPath $ArtifactsPath
 
 Write-Host "UnityMcpServer publish completed: $OutputDir" -ForegroundColor Green
