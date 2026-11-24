@@ -21,6 +21,8 @@ public class PipeInfo
     public string? Host { get; init; }
     /// <summary>远程 TCP 端口（null = 本地 NamedPipe）</summary>
     public int? Port { get; init; }
+    /// <summary>线协议版本（NU-69）：来自 UDP 信标的 version 字段；本地管道与旧 Player（信标无此键）读作 1（v1 语义）。</summary>
+    public int Version { get; init; } = 1;
 
     // ── ping 富化字段（2026-10-27 路径寻址）：raw 枚举时为 null，
     //    ScanPipesEnrichedAsync 逐实例 ping 后回填；探测失败 Responding=false ──

@@ -106,6 +106,7 @@ namespace UnityUse.Runtime.Commands
                     {
                         ["id"] = request?.id,
                         ["success"] = false,
+                        ["protocol_version"] = 1,
                         ["error"] = new
                         {
                             message = $"response failed to serialize: {ex.Message}",
@@ -118,7 +119,7 @@ namespace UnityUse.Runtime.Commands
                 catch
                 {
                     // 连兜底信封都序列化失败（writer/状态已坏）：返回最小硬编码信封，进程绝不因响应路径而死
-                    return "{\"id\":null,\"success\":false,\"error\":{\"message\":\"response failed to serialize\",\"type\":\"protocol\"}}";
+                    return "{\"id\":null,\"success\":false,\"protocol_version\":1,\"error\":{\"message\":\"response failed to serialize\",\"type\":\"protocol\"}}";
                 }
             }
         }
@@ -133,6 +134,7 @@ namespace UnityUse.Runtime.Commands
                 ["success"] = true,
                 ["result"] = result,
                 ["timestamp"] = envelopeTimestamp, // 信封级重入锚：本命令一切效应（同步+异步）时间戳均 ≥ 此值
+                ["protocol_version"] = 1, // 线协议版本槽位（NU-69）：server→client 能力声明
                 ["_reminder"] = null, // 默认 null，NullValueHandling.Ignore 会丢弃；命中概率时由 Handle() 覆盖
             };
         }

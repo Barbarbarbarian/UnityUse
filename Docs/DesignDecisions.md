@@ -904,6 +904,20 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 ---
 
+### 2026-11-24: 版本兼容放行政策——分层规则与 DEV/LATEST 否决（NU-69 配套）
+
+**问题：** NU-69 落了 protocol_version 槽位后，版本不匹配的放行规则需要定调：客户端与包版本要不要 Major.Minor 完全对上？dogfood 的 dev 包（junction 工作树）要不要用 DEV/LATEST 标记换取放行？
+
+**决策（分层放行规则）：**
+- **protocol_version 是唯一可硬闸的层**——且只在高版本侧显式声明不兼容时才拒；v1 时代无此声明，任何组合放行。
+- **包版本永不阻塞、不改退出码**（S11"对账只提示"提升为 1.0 冻结契约）：`-dev` 后缀静默放行（dogfood 是常态）；同 Major.Minor 静默放行；Minor 不同（0.x）info 级提示；Major 不同（1.0 后）可见警告仍 exit 0。依据：协议失败模式是逐命令优雅降级（unknown-command 明确报错、STJ/Newtonsoft 双向忽略未知字段），没有配得上硬闸的灾难面。
+- **版本号不做兼容判据**：同版本≠同能力（0.2.0 zip 与 dev 树功能差一大批的实证），不同版本≠不兼容。版本号只负责人读/日志/支持诊断；机器决策用能力枚举（S11 plan B：CommandHandler._commands 运行时探测）。
+- **DEV/LATEST 否决**：非法 semver（UPM 校验拒绝）、丢版本线信息、LATEST 会对陈旧 junction 说谎。dev 标记的正确形态是 semver 预发布 `0.2.0-dev`（+commit），落点在 S11 的运行时版本报告（Version.g.cs），不在磁盘 package.json——"junction 时滞下磁盘 package.json 会说谎，正在运行的代码必须报自己"。
+
+**验证：** NU-69 实现批（CommandRequest/Response + 包侧 Request/ErrorResponse + 信标三层 stamp；TransportTests +4 双向兼容检查；headless 全量）。
+
+---
+
 ## 附录：设计模式参考
 
 ### 添加新内置工具类的步骤

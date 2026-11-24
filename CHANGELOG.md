@@ -12,6 +12,16 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **Wire protocol version slot (NU-69)** — `CommandRequest`/`CommandResponse` now carry
+  `protocol_version` (stamped `1` by all senders; absent on pre-slot peers reads as `1`, since they
+  speak v1 semantics), and the UDP beacon payload carries `version` (parsed into scan results; old
+  players without it read as `1`). Both JSON stacks ignore unknown fields (STJ Skip / Newtonsoft
+  Ignore), so old↔new is compatible in both directions. This is the free-now slot that lets a future
+  protocol v2 negotiate instead of requiring heuristic detection. The layered pass policy that goes
+  with it (protocol_version is the only hard-gate candidate; package version never blocks, only
+  informs; capability enumeration is the real compatibility instrument; DEV/LATEST rejected in favor
+  of semver `X.Y.Z-dev` prerelease identity reported by the running code) is recorded in
+  DesignDecisions.md.
 - **Jagged arrays `new T[n][]` (NU-9, NU-71 ruling ③)** — jagged array creation, declarations, and
   type positions now work across the board: `new int[3][]` (outer array with null rows — exactly C#
   semantics), `int[][] grid`, chained indexing `g[i][j]`, `foreach (int[] row in g)`, `typeof(int[][])`,

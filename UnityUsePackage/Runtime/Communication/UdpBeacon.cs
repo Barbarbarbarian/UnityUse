@@ -178,7 +178,9 @@ namespace UnityUse.Runtime.Communication
         }
 
         private string BuildBeaconData(string host) =>
-            $"{{\"name\":\"{EscapeJson(_name)}\",\"host\":\"{host}\",\"port\":{_tcpPort},\"product\":\"{EscapeJson(_productName)}\"}}";
+            // version 是线协议版本槽位（NU-69）：发现层先于连接层宣告协议代际，
+            // 客户端据此在握手前即可判别新旧 Player。旧客户端忽略未知字段。
+            $"{{\"name\":\"{EscapeJson(_name)}\",\"host\":\"{host}\",\"port\":{_tcpPort},\"product\":\"{EscapeJson(_productName)}\",\"version\":1}}";
 
         /// <summary>
         /// 选择用于宣告的本机 IPv4:带默认网关的 UP 网卡优先(真实局域网路径;

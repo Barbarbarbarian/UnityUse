@@ -156,6 +156,49 @@ await ExpectAsync<IOException>(
     Check(timestamp <= handlerEntered, "CommandHandler timestamp 在 handler 前生成");
 }
 
+// ── 线协议版本槽位（NU-69）：双向兼容与三层 stamp ──
+{
+    var wireOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
+
+    // 客户端侧（STJ）：CommandRequest 默认盖 1，snake_case 上线
+    var reqJson = JsonSerializer.Serialize(new CommandRequest { Id = "v", Command = "ping" }, wireOptions);
+    using (var d = JsonDocument.Parse(reqJson))
+        Check(d.RootElement.GetProperty("protocol_version").GetInt32() == 1,
+            "CommandRequest 序列化默认携带 protocol_version=1");
+
+    // 旧信封（无版本字段）反序列化：缺席读作 1——旧端说的就是 v1 语义
+    var oldResp = JsonSerializer.Deserialize<CommandResponse>(
+        "{\"id\":\"x\",\"success\":true,\"result\":{}}", wireOptions);
+    Check(oldResp != null && oldResp.ProtocolVersion == 1,
+        "无版本字段的旧响应反序列化为 v1");
+
+    // 未知字段忽略（STJ 默认 Skip）：带未来字段的信封不炸——前向兼容
+    var futureResp = JsonSerializer.Deserialize<CommandResponse>(
+        "{\"id\":\"x\",\"success\":true,\"result\":{},\"future_field\":123}", wireOptions);
+    Check(futureResp != null && futureResp.Success, "未知字段被忽略（前向兼容）");
+
+    // 包侧（Newtonsoft）：带/不带版本字段的请求都正常处理，响应统一盖章
+    var h = new UnityUseCmdHandler();
+    h.RegisterCommand("echo", _ => new { ok = true });
+    var withVersion = JsonDocument.Parse(h.Handle("{\"id\":\"a\",\"command\":\"echo\",\"protocol_version\":1}"));
+    var withoutVersion = JsonDocument.Parse(h.Handle("{\"id\":\"b\",\"command\":\"echo\"}"));
+    var withUnknown = JsonDocument.Parse(h.Handle("{\"id\":\"c\",\"command\":\"echo\",\"future_field\":123}"));
+    Check(withVersion.RootElement.GetProperty("protocol_version").GetInt32() == 1 &&
+          withoutVersion.RootElement.GetProperty("protocol_version").GetInt32() == 1 &&
+          withUnknown.RootElement.GetProperty("success").GetBoolean(),
+        "CommandHandler 响应统一 stamp protocol_version=1，旧/新/未来请求均兼容");
+
+    // 信标解析：旧信标（无 version 键）读作 1，新信标读出真实值
+    var parseBeacon = typeof(UdpBeaconListener).GetMethod("ParseBeacon",
+        BindingFlags.Static | BindingFlags.NonPublic)!;
+    var oldBeacon = (PipeInfo?)parseBeacon.Invoke(null,
+        new object?[] { "{\"name\":\"n\",\"host\":\"127.0.0.1\",\"port\":12345,\"product\":\"p\"}" });
+    var newBeacon = (PipeInfo?)parseBeacon.Invoke(null,
+        new object?[] { "{\"name\":\"n\",\"host\":\"127.0.0.1\",\"port\":12345,\"product\":\"p\",\"version\":1}" });
+    Check(oldBeacon != null && oldBeacon.Version == 1 && newBeacon != null && newBeacon.Version == 1,
+        "信标 version 字段：缺席读作 1，在场正确解析");
+}
+
 // ── NamedPipe：旧 generation 的迟到响应不得进入新客户端 ──
 await TestNamedPipeSourceRouting();
 

@@ -102,11 +102,12 @@ namespace UnityUse.Core.Services
         {
             try
             {
-                // 简单 JSON 解析：提取 name, host, port, product
+                // 简单 JSON 解析：提取 name, host, port, product, version
                 var name = ExtractValue(json, "name");
                 var host = ExtractValue(json, "host");
                 var portStr = ExtractValue(json, "port");
                 var product = ExtractValue(json, "product");
+                var versionStr = ExtractValue(json, "version");
 
                 if (string.IsNullOrEmpty(host) || !int.TryParse(portStr, out var port))
                     return null;
@@ -116,7 +117,9 @@ namespace UnityUse.Core.Services
                     Name = name ?? "unknown",
                     ProjectName = product ?? name ?? "unknown",
                     Host = host,
-                    Port = port
+                    Port = port,
+                    // 线协议版本槽位（NU-69）：旧 Player 的信标无此键，读作 1（v1 语义）
+                    Version = int.TryParse(versionStr, out var v) ? v : 1
                 };
             }
             catch

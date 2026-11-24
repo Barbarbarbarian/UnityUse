@@ -9,6 +9,12 @@ namespace UnityUse.Runtime.Communication.Protocol
         public string id { get; set; }
         public string command { get; set; }
         public string parameters_json { get; set; }
+
+        /// <summary>
+        /// 线协议版本槽位（NU-69，1.0 冻结闸门）。缺席（槽位引入前的旧客户端）读作 1——
+        /// 旧客户端说的本来就是 v1 语义。Newtonsoft 默认忽略未知字段，新旧双向兼容。
+        /// </summary>
+        public int protocol_version { get; set; } = 1;
     }
 
     /// <summary>成功响应</summary>
@@ -23,6 +29,9 @@ namespace UnityUse.Runtime.Communication.Protocol
     internal class ErrorResponse
     {
         public string Error { get; set; }
+
+        /// <summary>线协议版本槽位（NU-69）——server→client 方向的能力声明，默认盖 1。</summary>
+        public int protocol_version { get; set; } = 1;
     }
 
     /// <summary>Ping 结果（Editor/Runtime 共用）</summary>
