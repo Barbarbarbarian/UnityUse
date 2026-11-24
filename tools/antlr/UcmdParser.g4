@@ -154,6 +154,10 @@ options { tokenVocab = UcmdLexer ; }
             break;
         }
 
+        // 数组返回类型（2026-11 jagged 批次）：int[] Foo() / int[][] Grid(...)
+        while (TokenStream.LA(k + off) == LBRACKET && TokenStream.LA(k + 1 + off) == RBRACKET)
+            k += 2;
+
         return TokenStream.LA(k + off) == IDENTIFIER && TokenStream.LA(k + 1 + off) == LPAREN;
     }
 
@@ -215,9 +219,12 @@ options { tokenVocab = UcmdLexer ; }
         if (k > 2 && TokenStream.LA(k + off) == IDENTIFIER &&
             (TokenStream.LA(k + 1 + off) == SEMI || TokenStream.LA(k + 1 + off) == EQUAL)) return true;
 
-        // 数组声明：TYPE '[' ']' IDENTIFIER
-        if (TokenStream.LA(k + off) == LBRACKET && TokenStream.LA(k + 1 + off) == RBRACKET &&
-            TokenStream.LA(k + 2 + off) == IDENTIFIER) return true;
+        // 数组声明：TYPE ('[' ']')* IDENTIFIER——多级跳对（2026-11 jagged 批次：int[][] grid;）。
+        // k2 与 k 分离：数组形态不命中时，下方泛型分支仍从原 k 扫描
+        int k2 = k;
+        while (TokenStream.LA(k2 + off) == LBRACKET && TokenStream.LA(k2 + 1 + off) == RBRACKET)
+            k2 += 2;
+        if (k2 > k && TokenStream.LA(k2 + off) == IDENTIFIER) return true;
 
         // 泛型声明：TYPE '<' 平衡扫描 '>'，其后必须是 IDENTIFIER（声明符）
         if (TokenStream.LA(k + off) == LESS)
@@ -320,9 +327,9 @@ functionDeclaration : declarationModifiers? returnType IDENTIFIER LPAREN paramet
 // 可用形态。parameterTypeName 自带 builtin/VOID/点分/泛型全形态；语句路由无需改——
 // IsVarDeclTypeAhead 声称的 varDecl 备选在 '(' 处失配即被 ALL(*) 模拟丢弃，让位本规则。
 returnType
-    : parameterTypeName
+    : parameterTypeName (LBRACKET RBRACKET)*
     | FUNCTION
-    | FUNCTION parameterTypeName
+    | FUNCTION parameterTypeName (LBRACKET RBRACKET)*
     ;
 
 parameterList
@@ -332,7 +339,7 @@ parameterList
 
 // 数组后缀（2026-11-19 DEF-11，run3h S4 实测）：函数参数可声明数组类型（int[] xs /
 // List<int>[] matrix）。parameterTypeName 本身被 typeof/catch 共用不动，后缀挂在本层。
-typedParameter : parameterTypeName (LBRACKET RBRACKET)? IDENTIFIER ;
+typedParameter : parameterTypeName (LBRACKET RBRACKET)* IDENTIFIER ;
 
 // Legacy ParseParameterTypeName: type keyword (incl. void) or identifier,
 // optional generic args, then dot-separated segments each optionally generic.
@@ -348,8 +355,8 @@ builtinType : INT | FLOAT | STRING_KW | BOOL ;
 varDeclaration : declarationModifiers? declaredVarType varDeclarator (COMMA varDeclarator)* SEMI ;
 // 类型保真（2026-08）：builtinType 数组形态（int[]）+ 原有 VAR/builtinType + 点分类型的
 // 泛型/数组后缀形态（List<int>、Foo[]、System.String[]）。谓词 IsVarDeclTypeAhead 守卫。
-declaredVarType : builtinType (LBRACKET RBRACKET)? | VAR | dottedTypeWithSuffix ;
-dottedTypeWithSuffix : dottedIdentifier genericParamArgs? (LBRACKET RBRACKET)? ;
+declaredVarType : builtinType (LBRACKET RBRACKET)* | VAR | dottedTypeWithSuffix ;
+dottedTypeWithSuffix : dottedIdentifier genericParamArgs? (LBRACKET RBRACKET)* ;
 varTypeKeyword : VAR | builtinType ;
 // C# array initializer shorthand（2026-09 LLM-feedback 批次）：T[] x = { e1, e2 };
 // 仅当声明类型是数组形态时合法（AstBuilder 校验并给出定向报错——此前这种写法
@@ -395,7 +402,7 @@ compoundAssignOp
     ;
 
 foreachStatement
-    : FOREACH LPAREN (VAR | parameterTypeName) IDENTIFIER IN expression RPAREN controlFlowBody
+    : FOREACH LPAREN (VAR | parameterTypeName (LBRACKET RBRACKET)*) IDENTIFIER IN expression RPAREN controlFlowBody
     ;
 
 whileStatement : WHILE LPAREN expression RPAREN controlFlowBody ;
@@ -437,7 +444,7 @@ returnStatement
 tryStatement : TRY block (catchClause+ finallyClause? | finallyClause) ;
 
 catchClause
-    : CATCH LPAREN parameterTypeName IDENTIFIER? RPAREN block
+    : CATCH LPAREN parameterTypeName (LBRACKET RBRACKET)* IDENTIFIER? RPAREN block
     | CATCH block
     ;
 
@@ -518,13 +525,13 @@ bitwiseAndExpression : isExpression (AMP isExpression)* ;
 // 悬垂标识符判别结构性干净：表达式语法不存在裸并置标识符
 isExpression : asExpression (IS isTypeName IDENTIFIER?)* ;
 
-isTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? (LBRACKET RBRACKET)? ;
+isTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? (LBRACKET RBRACKET)* ;
 
 asExpression : equalityExpression (AS asTypeName)* ;
 
 // RELAXED (phase 2): generic type arguments allowed in 'as' (legacy quirk 15:
 // 'as' bound looser than '<', so 'obj as List<int>' was a parse error).
-asTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? (LBRACKET RBRACKET)? ;
+asTypeName : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? (LBRACKET RBRACKET)* ;
 
 equalityExpression
     : comparisonExpression ((EQUAL_EQUAL | BANG_EQUAL) comparisonExpression)*
@@ -621,7 +628,7 @@ nameofExpression : NAMEOF LPAREN dottedIdentifier RPAREN ;
 // 不是表达式——此前按"标识符+括号"解析、BuiltinFunctions 按名特判，泛型实参
 // （typeof(List<int>)）在表达式路径的 genericTypeRefOp 谓词处永远解析失败。
 typeofExpression : TYPEOF LPAREN typeofTypeName RPAREN ;
-typeofTypeName : parameterTypeName (LBRACKET RBRACKET)? ;
+typeofTypeName : parameterTypeName (LBRACKET RBRACKET)* ;
 
 // Shared dotted type name for default(T) (includes generics).
 typeNameForDefault : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamArgs? ;
@@ -633,7 +640,7 @@ typeNameForDefault : (builtinType | IDENTIFIER) (DOT IDENTIFIER)* genericParamAr
 newExpression
     : NEW LBRACKET RBRACKET LBRACE expressionList? RBRACE                            # implicitlyTypedArray
     | NEW LBRACE objectPropertyList? RBRACE                                          # anonymousObject
-    | NEW newTypeName LBRACKET expression? RBRACKET (LBRACE expressionList? RBRACE)? # newArray
+    | NEW newTypeName LBRACKET expression? RBRACKET (LBRACKET RBRACKET)* (LBRACE expressionList? RBRACE)? # newArray
     | NEW newTypeName argumentList? newInitializer?                                  # newObject
     ;
 

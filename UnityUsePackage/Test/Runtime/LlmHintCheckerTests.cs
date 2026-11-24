@@ -137,16 +137,18 @@ namespace UnityUse.Test {
 			AssertHasHint("var g = new int[3, 4];", "MULTIDIM_ARRAY");
 			AssertHasHint("var g = new int[,];", "MULTIDIM_ARRAY");
 			AssertHasHint("int[,] grid;", "MULTIDIM_ARRAY");
-			AssertHasHint("var j = new int[3][];", "MULTIDIM_ARRAY");
+			// 2026-11-24 jagged 合法化：new int[3][] 已能解析——不得再触发本 hint（误报面翻转）
 		}
 
 		[Test]
 		public void Hint_LegalArrayForms_NotFlagged() {
-			// 一维数组、List<List<T>> 绕行、链式索引都是合法形态——不误报
+			// 一维数组、List<List<T>> 绕行、链式索引、jagged 创建（NU-71 裁决③落地后合法）都是合法形态——不误报
 			AssertNoHint("var arr = new int[3];", "MULTIDIM_ARRAY");
 			AssertNoHint("var m = new List<List<int>>();", "MULTIDIM_ARRAY");
 			AssertNoHint("var x = m[0][1];", "MULTIDIM_ARRAY");
 			AssertNoHint("var rows = new List<int>[3];", "MULTIDIM_ARRAY");
+			AssertNoHint("var j = new int[3][];", "MULTIDIM_ARRAY");
+			AssertNoHint("var jj = new int[2][][];", "MULTIDIM_ARRAY");
 		}
 
 		#endregion

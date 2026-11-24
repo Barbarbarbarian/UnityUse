@@ -11738,7 +11738,10 @@ root.Column = Int32:0
 REJECT corpus\edge\e19_array_limitations.ucmd
   error L1:18 Expected ']' after '3'
   error L1:20 Expected identifier, got '4'
-  error L3:20 Unexpected token: ']' (expected an expression)
+  error L3:28 Unexpected token: '{' (expected an expression)
+  error L3:38 Expected identifier, got '{'
+  error L3:41 Unexpected token: ','
+  error L3:47 Unexpected token: '}' (expected an expression)
 ACCEPT corpus\edge\e19_incdec.ucmd
 root : Program
 root.Statements = List`1[4]
@@ -17346,6 +17349,226 @@ root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
+ACCEPT corpus\edge\e77_jagged_arrays.ucmd
+root : Program
+root.Statements = List`1[11]
+root.Statements[0] : VarDeclaration
+root.Statements[0].Name = String:"j"
+root.Statements[0].TypeName = null
+root.Statements[0].Initializer : NewArrayExpression
+root.Statements[0].Initializer.ElementTypeName = String:"int[]"
+root.Statements[0].Initializer.SizeExpression : LiteralExpression
+root.Statements[0].Initializer.SizeExpression.Value = Int32:3
+root.Statements[0].Initializer.SizeExpression.Type = LiteralType:Integer
+root.Statements[0].Initializer.SizeExpression.Line = Int32:4
+root.Statements[0].Initializer.SizeExpression.Column = Int32:17
+root.Statements[0].Initializer.Initializers = List`1[0]
+root.Statements[0].Initializer.Line = Int32:4
+root.Statements[0].Initializer.Column = Int32:9
+root.Statements[0].Line = Int32:4
+root.Statements[0].Column = Int32:1
+root.Statements[1] : VarDeclaration
+root.Statements[1].Name = String:"grid"
+root.Statements[1].TypeName = String:"int[][]"
+root.Statements[1].Initializer : NewArrayExpression
+root.Statements[1].Initializer.ElementTypeName = String:"int[]"
+root.Statements[1].Initializer.SizeExpression : LiteralExpression
+root.Statements[1].Initializer.SizeExpression.Value = Int32:2
+root.Statements[1].Initializer.SizeExpression.Type = LiteralType:Integer
+root.Statements[1].Initializer.SizeExpression.Line = Int32:5
+root.Statements[1].Initializer.SizeExpression.Column = Int32:24
+root.Statements[1].Initializer.Initializers = List`1[0]
+root.Statements[1].Initializer.Line = Int32:5
+root.Statements[1].Initializer.Column = Int32:16
+root.Statements[1].Line = Int32:5
+root.Statements[1].Column = Int32:1
+root.Statements[2] : ExpressionStatement
+root.Statements[2].Expression : AssignmentExpression
+root.Statements[2].Expression.Target : IndexerExpression
+root.Statements[2].Expression.Target.Target : IdentifierExpression
+root.Statements[2].Expression.Target.Target.Name = String:"j"
+root.Statements[2].Expression.Target.Target.TypeArgument = null
+root.Statements[2].Expression.Target.Target.Line = Int32:6
+root.Statements[2].Expression.Target.Target.Column = Int32:1
+root.Statements[2].Expression.Target.Index : LiteralExpression
+root.Statements[2].Expression.Target.Index.Value = Int32:0
+root.Statements[2].Expression.Target.Index.Type = LiteralType:Integer
+root.Statements[2].Expression.Target.Index.Line = Int32:6
+root.Statements[2].Expression.Target.Index.Column = Int32:3
+root.Statements[2].Expression.Target.IsConditional = Boolean:False
+root.Statements[2].Expression.Target.Line = Int32:6
+root.Statements[2].Expression.Target.Column = Int32:1
+root.Statements[2].Expression.Value : NewArrayExpression
+root.Statements[2].Expression.Value.ElementTypeName = String:"int"
+root.Statements[2].Expression.Value.SizeExpression : LiteralExpression
+root.Statements[2].Expression.Value.SizeExpression.Value = Int32:2
+root.Statements[2].Expression.Value.SizeExpression.Type = LiteralType:Integer
+root.Statements[2].Expression.Value.SizeExpression.Line = Int32:6
+root.Statements[2].Expression.Value.SizeExpression.Column = Int32:16
+root.Statements[2].Expression.Value.Initializers = List`1[0]
+root.Statements[2].Expression.Value.Line = Int32:6
+root.Statements[2].Expression.Value.Column = Int32:8
+root.Statements[2].Expression.Line = Int32:6
+root.Statements[2].Expression.Column = Int32:1
+root.Statements[2].Line = Int32:6
+root.Statements[2].Column = Int32:1
+root.Statements[3] : ExpressionStatement
+root.Statements[3].Expression : AssignmentExpression
+root.Statements[3].Expression.Target : IndexerExpression
+root.Statements[3].Expression.Target.Target : IndexerExpression
+root.Statements[3].Expression.Target.Target.Target : IdentifierExpression
+root.Statements[3].Expression.Target.Target.Target.Name = String:"j"
+root.Statements[3].Expression.Target.Target.Target.TypeArgument = null
+root.Statements[3].Expression.Target.Target.Target.Line = Int32:7
+root.Statements[3].Expression.Target.Target.Target.Column = Int32:1
+root.Statements[3].Expression.Target.Target.Index : LiteralExpression
+root.Statements[3].Expression.Target.Target.Index.Value = Int32:0
+root.Statements[3].Expression.Target.Target.Index.Type = LiteralType:Integer
+root.Statements[3].Expression.Target.Target.Index.Line = Int32:7
+root.Statements[3].Expression.Target.Target.Index.Column = Int32:3
+root.Statements[3].Expression.Target.Target.IsConditional = Boolean:False
+root.Statements[3].Expression.Target.Target.Line = Int32:7
+root.Statements[3].Expression.Target.Target.Column = Int32:1
+root.Statements[3].Expression.Target.Index : LiteralExpression
+root.Statements[3].Expression.Target.Index.Value = Int32:1
+root.Statements[3].Expression.Target.Index.Type = LiteralType:Integer
+root.Statements[3].Expression.Target.Index.Line = Int32:7
+root.Statements[3].Expression.Target.Index.Column = Int32:6
+root.Statements[3].Expression.Target.IsConditional = Boolean:False
+root.Statements[3].Expression.Target.Line = Int32:7
+root.Statements[3].Expression.Target.Column = Int32:1
+root.Statements[3].Expression.Value : LiteralExpression
+root.Statements[3].Expression.Value.Value = Int32:5
+root.Statements[3].Expression.Value.Type = LiteralType:Integer
+root.Statements[3].Expression.Value.Line = Int32:7
+root.Statements[3].Expression.Value.Column = Int32:11
+root.Statements[3].Expression.Line = Int32:7
+root.Statements[3].Expression.Column = Int32:1
+root.Statements[3].Line = Int32:7
+root.Statements[3].Column = Int32:1
+root.Statements[4] : VarDeclaration
+root.Statements[4].Name = String:"v"
+root.Statements[4].TypeName = null
+root.Statements[4].Initializer : IndexerExpression
+root.Statements[4].Initializer.Target : IndexerExpression
+root.Statements[4].Initializer.Target.Target : IdentifierExpression
+root.Statements[4].Initializer.Target.Target.Name = String:"j"
+root.Statements[4].Initializer.Target.Target.TypeArgument = null
+root.Statements[4].Initializer.Target.Target.Line = Int32:8
+root.Statements[4].Initializer.Target.Target.Column = Int32:9
+root.Statements[4].Initializer.Target.Index : LiteralExpression
+root.Statements[4].Initializer.Target.Index.Value = Int32:0
+root.Statements[4].Initializer.Target.Index.Type = LiteralType:Integer
+root.Statements[4].Initializer.Target.Index.Line = Int32:8
+root.Statements[4].Initializer.Target.Index.Column = Int32:11
+root.Statements[4].Initializer.Target.IsConditional = Boolean:False
+root.Statements[4].Initializer.Target.Line = Int32:8
+root.Statements[4].Initializer.Target.Column = Int32:9
+root.Statements[4].Initializer.Index : LiteralExpression
+root.Statements[4].Initializer.Index.Value = Int32:1
+root.Statements[4].Initializer.Index.Type = LiteralType:Integer
+root.Statements[4].Initializer.Index.Line = Int32:8
+root.Statements[4].Initializer.Index.Column = Int32:14
+root.Statements[4].Initializer.IsConditional = Boolean:False
+root.Statements[4].Initializer.Line = Int32:8
+root.Statements[4].Initializer.Column = Int32:9
+root.Statements[4].Line = Int32:8
+root.Statements[4].Column = Int32:1
+root.Statements[5] : ForEachStatement
+root.Statements[5].VariableName = String:"row"
+root.Statements[5].TypeName = String:"int[]"
+root.Statements[5].Iterable : IdentifierExpression
+root.Statements[5].Iterable.Name = String:"j"
+root.Statements[5].Iterable.TypeArgument = null
+root.Statements[5].Iterable.Line = Int32:9
+root.Statements[5].Iterable.Column = Int32:23
+root.Statements[5].Body : BlockStatement
+root.Statements[5].Body.Statements = List`1[0]
+root.Statements[5].Body.Line = Int32:9
+root.Statements[5].Body.Column = Int32:26
+root.Statements[5].Line = Int32:9
+root.Statements[5].Column = Int32:1
+root.Statements[6] : VarDeclaration
+root.Statements[6].Name = String:"names"
+root.Statements[6].TypeName = String:"string[][]"
+root.Statements[6].Initializer : NewArrayExpression
+root.Statements[6].Initializer.ElementTypeName = String:"string[]"
+root.Statements[6].Initializer.SizeExpression : LiteralExpression
+root.Statements[6].Initializer.SizeExpression.Value = Int32:1
+root.Statements[6].Initializer.SizeExpression.Type = LiteralType:Integer
+root.Statements[6].Initializer.SizeExpression.Line = Int32:10
+root.Statements[6].Initializer.SizeExpression.Column = Int32:31
+root.Statements[6].Initializer.Initializers = List`1[0]
+root.Statements[6].Initializer.Line = Int32:10
+root.Statements[6].Initializer.Column = Int32:20
+root.Statements[6].Line = Int32:10
+root.Statements[6].Column = Int32:1
+root.Statements[7] : VarDeclaration
+root.Statements[7].Name = String:"t"
+root.Statements[7].TypeName = null
+root.Statements[7].Initializer : TypeofExpression
+root.Statements[7].Initializer.TypeName = String:"int[][]"
+root.Statements[7].Initializer.Line = Int32:11
+root.Statements[7].Initializer.Column = Int32:9
+root.Statements[7].Line = Int32:11
+root.Statements[7].Column = Int32:1
+root.Statements[8] : IfStatement
+root.Statements[8].Condition : IsExpression
+root.Statements[8].Condition.Expression : IdentifierExpression
+root.Statements[8].Condition.Expression.Name = String:"j"
+root.Statements[8].Condition.Expression.TypeArgument = null
+root.Statements[8].Condition.Expression.Line = Int32:12
+root.Statements[8].Condition.Expression.Column = Int32:5
+root.Statements[8].Condition.TypeName = String:"int[[]]"
+root.Statements[8].Condition.BindingName = String:"g2"
+root.Statements[8].Condition.Line = Int32:12
+root.Statements[8].Condition.Column = Int32:16
+root.Statements[8].ThenBranch : BlockStatement
+root.Statements[8].ThenBranch.Statements = List`1[0]
+root.Statements[8].ThenBranch.Line = Int32:12
+root.Statements[8].ThenBranch.Column = Int32:22
+root.Statements[8].ElseBranch = null
+root.Statements[8].Line = Int32:12
+root.Statements[8].Column = Int32:1
+root.Statements[9] : VarDeclaration
+root.Statements[9].Name = String:"o"
+root.Statements[9].TypeName = null
+root.Statements[9].Initializer : AsExpression
+root.Statements[9].Initializer.Expression : IdentifierExpression
+root.Statements[9].Initializer.Expression.Name = String:"j"
+root.Statements[9].Initializer.Expression.TypeArgument = null
+root.Statements[9].Initializer.Expression.Line = Int32:13
+root.Statements[9].Initializer.Expression.Column = Int32:9
+root.Statements[9].Initializer.TypeName = String:"object[][]"
+root.Statements[9].Initializer.Line = Int32:13
+root.Statements[9].Initializer.Column = Int32:23
+root.Statements[9].Line = Int32:13
+root.Statements[9].Column = Int32:1
+root.Statements[10] : FunctionDeclaration
+root.Statements[10].ReturnTypeName = String:"int[]"
+root.Statements[10].Name = String:"Echo"
+root.Statements[10].Parameters = List`1[1]
+root.Statements[10].Parameters[0] : FunctionParameter
+root.Statements[10].Parameters[0].Name = String:"xs"
+root.Statements[10].Parameters[0].TypeName = String:"int[]"
+root.Statements[10].Body : BlockStatement
+root.Statements[10].Body.Statements = List`1[1]
+root.Statements[10].Body.Statements[0] : ReturnStatement
+root.Statements[10].Body.Statements[0].Value : IdentifierExpression
+root.Statements[10].Body.Statements[0].Value.Name = String:"xs"
+root.Statements[10].Body.Statements[0].Value.TypeArgument = null
+root.Statements[10].Body.Statements[0].Value.Line = Int32:14
+root.Statements[10].Body.Statements[0].Value.Column = Int32:31
+root.Statements[10].Body.Statements[0].Line = Int32:14
+root.Statements[10].Body.Statements[0].Column = Int32:24
+root.Statements[10].Body.Line = Int32:14
+root.Statements[10].Body.Column = Int32:22
+root.Statements[10].Line = Int32:14
+root.Statements[10].Column = Int32:1
+root.CompilerNotes = List`1[0]
+root.Line = Int32:0
+root.Column = Int32:0
+
 REJECT corpus\edge\n01_unterminated_string.ucmd
   error L1:24 Unexpected token: '<EOF>' (expected ',' or ';')
 ACCEPT corpus\edge\n02_unterminated_comment.ucmd
@@ -17375,7 +17598,7 @@ REJECT corpus\edge\n08_if_noparen.ucmd
   error L1:4 Expected '(', got 'x'
   error L1:9 Expected ')' after '0'
 REJECT corpus\edge\n09_foreach_novar.ucmd
-  error L1:15 Unexpected token: 'in' (expected identifier)
+  error L1:15 Unexpected token: 'in' (expected '[' or identifier)
   error L1:23 Expected 'in' after 'items', got ')'
 REJECT corpus\edge\n10_missing_rparen.ucmd
   error L1:15 Expected ')' after '2'
@@ -17458,6 +17681,8 @@ REJECT corpus\edge\n33_pattern_label_missing_colon.ucmd
   error L2:24 Unexpected token: 'print'
 REJECT corpus\edge\n34_using_resource_missing_block.ucmd
   error L2:17 Expected '{' after ')', got ';'
+REJECT corpus\edge\n35_jagged_flat_initializer.ucmd
+  error L1:9 Array initializers are not supported on jagged array creation — use the sized form 'new T[n][]' and assign each row ('g[i] = new T[m]'), or use List<List<T>>
 ACCEPT corpus\grammar-2026-11\dotted_generic_supported.ucmd
 root : Program
 root.Statements = List`1[3]

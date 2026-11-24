@@ -1,0 +1,14 @@
+// NU-71 裁决③（2026-11-24）：交错数组合法化正例——创建/声明/逐行填充/链式索引/
+// foreach 行遍历/typeof/is/as/数组返回类型与数组参数。矩形 [,] 与嵌套花括号
+// 初始化器见 e19（仍拒绝，MULTIDIM_ARRAY hint 指路）。
+var j = new int[3][];
+int[][] grid = new int[2][];
+j[0] = new int[2];
+j[0][1] = 5;
+var v = j[0][1];
+foreach (int[] row in j) { }
+string[][] names = new string[1][];
+var t = typeof(int[][]);
+if (j is int[][] g2) { }
+var o = j as object[][];
+int[] Echo(int[] xs) { return xs; }

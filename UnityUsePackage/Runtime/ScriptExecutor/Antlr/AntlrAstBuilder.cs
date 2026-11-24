@@ -164,11 +164,10 @@ namespace UnityUse.ScriptExecutor.Antlr
                     parameters.Add(new FunctionParameter
                     {
                         Name = p.IDENTIFIER().GetText(),
-                        // 数组后缀（2026-11-19 DEF-11）由本层拼回：BuildParameterTypeName
-                        // 只产出 parameterTypeName（共用规则，typeof/catch 也在用），[] 挂在
-                        // typedParameter 层——GetText 含 token 间隙不可靠，显式拼接
-                        TypeName = BuildParameterTypeName(p.parameterTypeName())
-                                   + (p.LBRACKET() != null ? "[]" : "")
+                        // 数组后缀（DEF-11 单级 → 2026-11 jagged 多级）：由本层拼回——
+                        // BuildParameterTypeName 只产出 parameterTypeName（共用规则，
+                        // typeof/catch 也在用），[] 挂在 typedParameter 层，按对数显式拼接
+                        TypeName = BuildParameterTypeName(p.parameterTypeName()) + BracketPairs(p.LBRACKET().Length)
                     });
                 }
             }
@@ -195,6 +194,16 @@ namespace UnityUse.ScriptExecutor.Antlr
             };
             SetPos(decl, Start(context));
             return decl;
+        }
+
+        // [] 对拼接（2026-11 jagged 批次）：必须逐对 "[]"——new string('[', n) +
+        // new string(']', n) 会产出 "[[]]"（全开再全合，头less 实测踩过），解析层不认。
+        private static string BracketPairs(int n)
+        {
+            if (n <= 0) return "";
+            var sb = new System.Text.StringBuilder(n * 2);
+            for (int i = 0; i < n; i++) sb.Append("[]");
+            return sb.ToString();
         }
 
         private string BuildParameterTypeName(UcmdParser.ParameterTypeNameContext ctx)
@@ -493,7 +502,13 @@ namespace UnityUse.ScriptExecutor.Antlr
             var ctx = context.foreachStatement();
             string? typeName = null;
             var ptn = ctx.parameterTypeName();
-            if (ptn != null) typeName = BuildParameterTypeName(ptn);
+            if (ptn != null)
+            {
+                // 数组后缀（2026-11 jagged 批次）：foreach (int[] row in ...) / 多级 [][]——
+                // [] 挂在 foreachStatement 层，手工拼回（同 typedParameter 手法）
+                int pairs = ctx.LBRACKET().Length;
+                typeName = BuildParameterTypeName(ptn) + BracketPairs(pairs);
+            }
 
             var stmt = new ForEachStatement
             {
@@ -678,7 +693,10 @@ namespace UnityUse.ScriptExecutor.Antlr
                 };
                 if (catchCtx.parameterTypeName() != null)
                 {
-                    clause.TypeName = catchCtx.parameterTypeName().GetText();
+                    // 数组后缀（2026-11 jagged 批次）：catch (System.Exception[] ex)——
+                    // [] 挂在 catchClause 层，GetText(parameterTypeName) 不含，手工拼回
+                    int cb = catchCtx.LBRACKET().Length;
+                    clause.TypeName = catchCtx.parameterTypeName().GetText() + BracketPairs(cb);
                     clause.VarName = catchCtx.IDENTIFIER() != null ? catchCtx.IDENTIFIER().GetText() : null;
                 }
                 SetPos(clause, Start(catchCtx));
@@ -981,7 +999,7 @@ namespace UnityUse.ScriptExecutor.Antlr
         private string BuildAsTypeName(UcmdParser.AsTypeNameContext ctx)
         {
             // 数组后缀（T[]，2026-08 类型保真）：手工拼接分支追加；GetText() 分支已含 []（token 连接）
-            var suffix = ctx.LBRACKET() != null ? "[]" : "";
+            var suffix = BracketPairs(ctx.LBRACKET().Length);
             if (ctx.builtinType() != null) return ctx.builtinType().GetText() + suffix;
             if (ctx.genericParamArgs() != null)
             {
@@ -1631,7 +1649,7 @@ namespace UnityUse.ScriptExecutor.Antlr
         private string BuildIsTypeName(UcmdParser.IsTypeNameContext ctx)
         {
             // 数组后缀（T[]，2026-08 类型保真）：手工拼接分支追加；GetText() 分支已含 []（token 连接）
-            var suffix = ctx.LBRACKET() != null ? "[]" : "";
+            var suffix = BracketPairs(ctx.LBRACKET().Length);
             if (ctx.builtinType() != null) return ctx.builtinType().GetText() + suffix;
             if (ctx.genericParamArgs() != null)
             {
@@ -1681,12 +1699,28 @@ namespace UnityUse.ScriptExecutor.Antlr
             var initList = context.expressionList();
             bool hasInitializerBraces = context.LBRACE() != null;
 
+            // 尾部 [][] 层数（2026-11 jagged 批次）：LBRACKET 列表的第一对是尺寸/空位对，
+            // 其后每多一对 [] 即多一层——拼进 ElementTypeName（解析层 [][] 后缀循环原样吃掉）。
+            int extraLevels = context.LBRACKET().Length - 1;
+            var jaggedSuffix = BracketPairs(extraLevels);
+
             if (sizeCtx == null && !hasInitializerBraces)
             {
                 // Legacy: "Array creation must have either a size expression or an initializer"
-                var after = _tokens.Get(context.RBRACKET().Symbol.TokenIndex + 1);
+                var lastRb = context.RBRACKET()[context.RBRACKET().Length - 1].Symbol;
+                var after = _tokens.Get(lastRb.TokenIndex + 1);
                 var (line, col) = Pos(after);
                 AddError(line, col, "Array creation must have either a size expression or an initializer");
+            }
+
+            if (extraLevels > 0 && hasInitializerBraces)
+            {
+                // jagged 嵌套初始化器（new int[][] { {1}, {2} }）刻意不支持：平铺初始化器
+                // 表达不了嵌套行；C# 的 new int[3][] { ... } 同样非法。报错指路尺寸式。
+                var (errLine, errCol) = Start(context);
+                AddError(errLine, errCol,
+                    "Array initializers are not supported on jagged array creation — use the sized form 'new T[n][]' and assign each row ('g[i] = new T[m]'), or use List<List<T>>",
+                    legacyPrefix: false);
             }
 
             if (sizeCtx == null)
@@ -1697,7 +1731,7 @@ namespace UnityUse.ScriptExecutor.Antlr
                 // 依赖这一点。无初始化器时同样映射（空 T[]，语义与 C# 的 new T[]{} 一致）。
                 var typedArray = new NewArrayExpression
                 {
-                    ElementTypeName = BuildNewTypeName(context.newTypeName()),
+                    ElementTypeName = BuildNewTypeName(context.newTypeName()) + jaggedSuffix,
                     SizeExpression = null
                 };
                 SetPos(typedArray, Start(context));
@@ -1710,7 +1744,7 @@ namespace UnityUse.ScriptExecutor.Antlr
 
             var newArray = new NewArrayExpression
             {
-                ElementTypeName = BuildNewTypeName(context.newTypeName()),
+                ElementTypeName = BuildNewTypeName(context.newTypeName()) + jaggedSuffix,
                 SizeExpression = (Expression)Visit(sizeCtx)!
             };
             SetPos(newArray, Start(context));

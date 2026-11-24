@@ -12,6 +12,16 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **Jagged arrays `new T[n][]` (NU-9, NU-71 ruling ③)** — jagged array creation, declarations, and
+  type positions now work across the board: `new int[3][]` (outer array with null rows — exactly C#
+  semantics), `int[][] grid`, chained indexing `g[i][j]`, `foreach (int[] row in g)`, `typeof(int[][])`,
+  `is`/`as` with multi-`[]` suffixes, array return types and parameters (`int[] Foo(int[] xs)`),
+  jagged-of-generic (`List<int>[]`), three-plus levels (`new int[2][][]`). Grammar: nine single-`[]`
+  type positions extended to `*` and `new T[size]` accepts trailing `[]` ranks; two declaration-routing
+  predicates learned multi-pair skips. Rectangular `[,]` / `new int[3,4]` and nested-brace initializers
+  (`new int[][] { {1,2} }`) remain unsupported by signature (NU-71); the `MULTIDIM_ARRAY` hint narrowed
+  to rectangular forms only — jagged creation no longer trips it. Flat initializers on jagged creation
+  (`new int[3][] { 1, 2 }`) get a targeted error pointing at the sized form.
 - **`PropUtils.SetProperties(target, "path", value, ...)` — atomic batch writes** — one SerializedObject, one
   Apply, one Undo record for any number of fields; every pair goes through the propertyType-aware dispatch
   and slot-type validation (the run3j trap just works: `1` into a Boolean slot becomes `true`). All-or-nothing:

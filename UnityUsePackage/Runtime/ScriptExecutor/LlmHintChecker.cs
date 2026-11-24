@@ -195,14 +195,14 @@ namespace UnityUse.ScriptExecutor
                 "Write the plain integer (2) — it widens automatically where an API takes a long; for an explicit long use Convert.ToInt64(2)"
             ),
             (
-                // 多维/锯齿数组（2026-11-20 NU-9，run3g-MCP S3）：rank 逗号（new int[3,4]、
-                // int[,]）与锯齿创建（new int[3][]）都不解析——反馈推荐的锯齿绕行自己
-                // 也不成立，必须把真实可用的绕行写进指引。误报面：合法的 m[i][j] 链式
-                // 索引无 new 前缀不匹配；[,] 声明形要求括号内仅逗号
+                // 矩形多维数组（2026-11-20 NU-9，run3g-MCP S3；2026-11-24 jagged 合法化后收窄）：
+                // rank 逗号（new int[3,4]、int[,]）仍不解析。锯齿创建（new int[3][]）已合法，
+                // 从正则删除——否则合法脚本误报（SWITCH_STATEMENT 同教训）。误报面：合法的
+                // m[i][j] 链式索引无 new 前缀不匹配；[,] 声明形要求括号内仅逗号
                 "MULTIDIM_ARRAY",
-                new Regex(@"new\s+\w[\w.<>]*\s*\[(?:[^\]]*,|[^\]]*\]\s*\[)|\w\s*\[\s*,\s*\]\s*\w", RegexOptions.Compiled),
-                "UCMD does not support multi-dimensional arrays (new int[3,4], int[,]) or jagged array creation (new int[3][]) — the jagged form fails to parse too.",
-                "Use List<List<T>> for 2D data (index with m[i][j]), or List<T>[] built as new List<T>[n] then per-element new List<T>()"
+                new Regex(@"new\s+\w[\w.<>]*\s*\[[^\]]*,|\w\s*\[\s*,\s*\]\s*\w", RegexOptions.Compiled),
+                "UCMD does not support rectangular multi-dimensional arrays (new int[3,4], int[,]) — jagged arrays (new int[n][]) are supported.",
+                "For 2D data use jagged int[][] — new int[n][] with per-row new int[m] — or List<List<T>>"
             ),
             (
                 // 裸 SerializedProperty 类型化写入（2026-11-20 NU-60-B，run3j-CLI S2）：
