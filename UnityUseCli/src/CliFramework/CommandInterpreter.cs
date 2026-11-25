@@ -59,6 +59,10 @@ namespace UnityUse.Cli.CliFramework
             }
         }
 
+        /// <summary>去重后的已注册命令集（主名挂一份；别名是同实例的第二键）。
+        /// CliHelpManifestTests 用它重建 help --json manifest 做冻结契约比对。</summary>
+        public IReadOnlyCollection<Command> Commands => _commands.Values.Distinct().ToList();
+
         /// <summary>
         /// 从字符串执行（交互模式/批处理用，走 SplitArguments 解析）
         /// </summary>

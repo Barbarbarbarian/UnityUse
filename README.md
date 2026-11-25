@@ -202,8 +202,8 @@ flowchart LR
 | 工具 | Runtime | 说明 |
 | --- | :-----: | ------ |
 | `click_ui`                            |    ✓    | 点击 UI 元素（dispatch 后端：射线验证 + 指针事件序列；编辑模式降级为仅分发）                         |
-| `fill_input_field`                    |    ✓    | 填写输入框文本（TMP/Legacy 双类型；CLI：`fill_inputfield`）                          |
-| `run_usl`                             |    ✓    | 执行 USL 时序脚本；一次运行一个 task_id（CLI：`usl`）                                  |
+| `fill_input_field`                    |    ✓    | 填写输入框文本（TMP/Legacy 双类型；CLI 同名）                          |
+| `run_usl`                             |    ✓    | 执行 USL 时序脚本；一次运行一个 task_id（CLI 同名）                                  |
 #### 异步与观测
 | 工具 | Runtime | 说明 |
 | --- | :-----: | ------ |
@@ -215,7 +215,7 @@ flowchart LR
 | 工具                | Runtime | 说明                                                                     |
 | ----------------- | :-----: | ---------------------------------------------------------------------- |
 | `refresh_assets`  |    -    | 刷新并编译；返回 task_id + pre-state，Complete marker 携带跨域重载后的最终裁决（Editor only） |
-| `scan_test`       |    -    | 扫描 NUnit 测试（异步 task + 兼容 marker，Editor only）                           |
+| `scan_tests`       |    -    | 扫描 NUnit 测试（异步 task + 兼容 marker，Editor only）                           |
 | `run_tests`       |    -    | 运行 NUnit 测试（异步 task；NUnit 失败仍 completed，EditMode only）                 |
 | `play_mode`       |    -    | 进入/退出 Play 模式（Editor only；task 跨它触发的域重载）                               |
 | `profile_analyze` |    -    | Profiler 帧分析（Editor only；CLI 同名）                                       |
@@ -305,7 +305,7 @@ wait-until-active Canvas/MainHUD timeout 5s
 - **双后端自动选择**：dispatch（uGUI 事件分发，编辑态/播放态可用）与 injected（Input System 虚拟设备，真实输入管线可见——游戏自己的轮询代码也能看到；实验特性）；运行中状态随 `status` 的 usl 节实时可查（USL 运行秒级完成、无外部中止命令——跑飞由 wait 超时兜底）
 - **人机闭环**：编辑器内置 Input Recorder 可把真人操作录成 `.usl` 脚本（[录制器指南](Docs/USLRecorder.md)）——"人演示一次 → agent 验证并重复 N 次"；可运行示例见 `UnityUsePackage/Samples~/USL/`
 
-运行：`run_usl`（CLI：`usl`）提交，一次被接受的运行一个 task_id，终态走 `await_log "task completed id=<task_id>"` 或 `status --task-id`（进度仍在 status 的 usl 节）；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。
+运行：`run_usl` 提交，一次被接受的运行一个 task_id，终态走 `await_log "task completed id=<task_id>"` 或 `status --task-id`（进度仍在 status 的 usl 节）；语法与执行语义 Agent 可用 `usl_ref` 自助获取，完整设计见 [USL 设计文档](Docs/USL.md)。
 
 
 ## 不接 AI 也能用

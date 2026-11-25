@@ -7,6 +7,8 @@
 #               committed baseline (tools/UcmdHarness/corpus-baseline.txt)
 #   t4-codegen  Ast/Generated/*.g.cs must be byte-identical to what the .tt
 #               templates produce (catches hand-edits and forgot-to-regenerate)
+#   mcp-schema  MCP wire schema drift gate: live tools/list diffed against the
+#               committed baseline (tools/mcp-schema-baseline.json, NU-72)
 #
 # Unity package tests are separate: .github/workflows/unity-tests.yml
 # (self-hosted Windows runner with Unity 2022.3, manual trigger only).
@@ -48,6 +50,8 @@ jobs:
         run: dotnet run --project tools/TransportTests/TransportTests.csproj -c Release
       - name: Exit code mapping lock test
         run: dotnet run tools/ExitCodeMappingTests.cs
+      - name: CLI help manifest freeze test
+        run: dotnet run tools/CliHelpManifestTests.cs
       - name: Embedded docs catalog test
         run: dotnet run tools/EmbeddedDocsCatalogTests.cs
 
@@ -120,3 +124,14 @@ jobs:
       # on Linux, and checkout does not convert line endings on ubuntu runners.
       - name: Verify no drift
         run: git diff --exit-code -- UnityUsePackage/Runtime/ScriptExecutor/Ast/Generated UnityUsePackage/Runtime/ScriptExecutor/LambdaAdapters.g.cs
+
+  mcp-schema:
+    name: MCP wire schema drift gate (NU-72)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Snapshot live tools/list and diff against frozen baseline
+        run: python tools/mcp-schema-snapshot.py --check tools/mcp-schema-baseline.json dotnet run --project UnityMcpServer -c Release Temp/schema-probe.json

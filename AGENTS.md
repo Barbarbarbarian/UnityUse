@@ -173,8 +173,8 @@ pwsh tools/headless-tests/run-tests.ps1
 # "finished passed=N failed=M [ignored=K]" (+ failure list). PlayMode via TestRunnerApi is
 # deliberately avoided — its callbacks do not survive the play-mode domain reload.
 #
-# For user project tests, use the scan_test / run_tests tools instead:
-#   scan_test  → stub + get_logs polling (scan_test finished marker)
+# For user project tests, use the scan_tests / run_tests tools instead:
+#   scan_tests → stub + get_logs polling (scan_test finished marker — wire 名不变)
 #   run_tests  → stub + get_logs polling (run_tests finished marker)
 # These use Unity's TestRunnerApi and support EditMode only (same domain-reload limitation).
 
@@ -348,7 +348,7 @@ When modifying shared components, ensure both MCP Server and CLI continue to wor
 UnityUseCli provides a stateless command-line interface for controlling Unity:
 
 - **Configuration**: Uses `.unityuse/connection` file for persistent connection settings
-- **Commands**: Mirrors MCP tools (`list_hierarchy`, `get_object`, `execute_script`, `find_references`, `scan_test`, `run_tests`, etc.)
+- **Commands**: Mirrors MCP tools (`list_hierarchy`, `get_object`, `execute_script`, `find_references`, `scan_tests`, `run_tests`, etc.)
 - **Auto-connection**: Detects Editor (Named Pipe) vs Player (TCP) automatically
 
 CLI commands should maintain parity with MCP tools where applicable.

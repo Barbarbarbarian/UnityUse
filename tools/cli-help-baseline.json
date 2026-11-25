@@ -1,0 +1,236 @@
+{
+  "commands": [
+    {
+      "name": "help",
+      "alias": null,
+      "description": "Show help information",
+      "usage": "help [command]"
+    },
+    {
+      "name": "run",
+      "alias": null,
+      "description": "Execute a batch file",
+      "usage": "run \u003Cfile_path\u003E"
+    },
+    {
+      "name": "cwd",
+      "alias": null,
+      "description": "Show current working directory",
+      "usage": "cwd"
+    },
+    {
+      "name": "print",
+      "alias": null,
+      "description": "Print a message",
+      "usage": "print \u003Cmessage\u003E"
+    },
+    {
+      "name": "scan",
+      "alias": null,
+      "description": "Scan for available Unity editor connections",
+      "usage": "scan [query] [--include-lan] [--verbose]"
+    },
+    {
+      "name": "pair",
+      "alias": null,
+      "description": "Pair with Unity Editor",
+      "usage": "pair [project_path | pipe_name | host:port] [--include-lan] [--token \u003Ctoken\u003E]"
+    },
+    {
+      "name": "list_hierarchy",
+      "alias": "lh",
+      "description": "List scene hierarchy",
+      "usage": "list_hierarchy [path] [--id=INSTANCE_ID] [--depth=N] [--include-inactive=true|false] [--asset=PATH] [--show-id] [--scripts-only] [--include-prefab-info]"
+    },
+    {
+      "name": "get_object",
+      "alias": "go",
+      "description": "Get detailed info for a GameObject (scene object or Prefab)",
+      "usage": "get_object \u003Cpath\u003E [--id=N] [--asset=PATH] [--include-prefab-info] [--include-prefab-overrides] [--children] [--props=field1,field2]"
+    },
+    {
+      "name": "find_objects",
+      "alias": "find",
+      "description": "Search scene objects",
+      "usage": "find_objects [query] [-r|--regex] [-t|--type=\u003CTypeName\u003E] [-p|--path=\u003CRootPath\u003E] [--id=\u003CInstanceId\u003E] [--include-inactive] [--max-results=N]"
+    },
+    {
+      "name": "find_references",
+      "alias": "xref",
+      "description": "Find all scene objects referencing a target GameObject",
+      "usage": "find_references [target_path] [--id=\u003CInstanceId\u003E] [--max=\u003CMaxResults\u003E]"
+    },
+    {
+      "name": "execute_script",
+      "alias": "exec",
+      "description": "Execute C# style scripts to operate on Unity instance",
+      "usage": "execute_script \u003Cscript_path\u003E [--context \u003Cpath\u003E] [--args \u003Cjson\u003E | --args-file \u003Cpath\u003E] [--delete-on-success] [--timeout=SEC]"
+    },
+    {
+      "name": "execute_code",
+      "alias": null,
+      "description": "Execute inline UCMD code (no script file needed)",
+      "usage": "execute_code [--code \u003Ccode\u003E | --code-b64 \u003Cbase64\u003E] [--context \u003Cpath\u003E] [--args \u003Cjson\u003E | --args-file \u003Cpath\u003E] [--timeout=SEC]"
+    },
+    {
+      "name": "execute_stdin",
+      "alias": null,
+      "description": "Execute UCMD code read from stdin (pipe form of execute_code)",
+      "usage": "execute_stdin [--context \u003Cpath\u003E] [--args \u003Cjson\u003E | --args-file \u003Cpath\u003E] [--timeout=SEC] \u003C code"
+    },
+    {
+      "name": "get_logs",
+      "alias": "logs",
+      "description": "Get Unity Console logs",
+      "usage": "get_logs [--count=N] [--level=LEVEL] [--filter=REGEX] [--exclude=REGEX] [--since=TIMESTAMP]"
+    },
+    {
+      "name": "await_log",
+      "alias": null,
+      "description": "Block until a console log entry matches, or time out (exit 5)",
+      "usage": "await_log --filter REGEX [--since TS] [--level=LEVEL] [--exclude=REGEX] [--timeout=SEC] [--count=N]"
+    },
+    {
+      "name": "capture_screenshot",
+      "alias": "ss",
+      "description": "Capture Scene or Game view screenshot (async paths return a Task ID)",
+      "usage": "capture_screenshot [target] [--output=PATH] [--id=N] [--view=scene|game] [--grid[=N]] [--at=X,Y] [--timeout=SEC]"
+    },
+    {
+      "name": "refresh_assets",
+      "alias": "refresh",
+      "description": "Force Unity to refresh asset database (triggers script compilation)",
+      "usage": "refresh_assets"
+    },
+    {
+      "name": "status",
+      "alias": null,
+      "description": "One-shot read-only snapshot, or query asynchronous tasks by Task ID",
+      "usage": "status [--task-id ID | --tasks]"
+    },
+    {
+      "name": "list_addons",
+      "alias": "addons",
+      "description": "List available UCMD addons (scanned by Unity)",
+      "usage": "list_addons [--query \u003Ckeyword\u003E]"
+    },
+    {
+      "name": "scan_tests",
+      "alias": null,
+      "description": "Scan for EditMode NUnit tests (async \u2014 returns stub; poll get_logs for results)",
+      "usage": "scan_tests [--assembly=NAME] [--category=NAME] [--test-mode=edit|play|both]"
+    },
+    {
+      "name": "run_tests",
+      "alias": null,
+      "description": "Run EditMode NUnit tests (async \u2014 returns stub; poll get_logs for results)",
+      "usage": "run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests] [--force]"
+    },
+    {
+      "name": "play_mode",
+      "alias": "play",
+      "description": "Enter/exit Play mode (Editor only; triggers domain reload \u2014 pipe briefly disconnects)",
+      "usage": "play_mode [--action=enter|exit|toggle]"
+    },
+    {
+      "name": "click_ui",
+      "alias": "click",
+      "description": "Click a UI element (event dispatch backend: raycast validation \u002B pointer event sequence)",
+      "usage": "click_ui \u003Cpath|--id=N\u003E [--pos=x,y] [--button=left|right|middle] [--no-raycast] [--require-hit] [--real]"
+    },
+    {
+      "name": "fill_input_field",
+      "alias": "fill",
+      "description": "Fill an input field\u0027s text (TMP_InputField / InputField, arrange semantics)",
+      "usage": "fill_input_field \u003Cpath|--id=N\u003E --value=\u003Ctext\u003E [--submit]"
+    },
+    {
+      "name": "run_usl",
+      "alias": null,
+      "description": "Run a USL sequence script (frame-driven input timeline; see usl_ref)",
+      "usage": "run_usl \u003Cfile\u003E [--code=\u003Csource\u003E] [--timeout=N] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]"
+    },
+    {
+      "name": "profile_analyze",
+      "alias": "profile",
+      "description": "Read Unity Profiler buffer and analyze worst frames (Editor only)",
+      "usage": "profile_analyze [--frames=N] [--top=K] [--dump[=path]]"
+    },
+    {
+      "name": "workflow",
+      "alias": null,
+      "description": "Print the UnityUse workflow guide (embedded; works offline)",
+      "usage": "workflow"
+    },
+    {
+      "name": "script_ref",
+      "alias": null,
+      "description": "Print UCMD language reference (embedded; section optional)",
+      "usage": "script_ref [section]"
+    },
+    {
+      "name": "usl_ref",
+      "alias": null,
+      "description": "Print USL sequence-script language reference (embedded; section optional)",
+      "usage": "usl_ref [section]"
+    }
+  ],
+  "exit_codes": [
+    {
+      "code": 0,
+      "name": "SUCCESS",
+      "type": null,
+      "retry": false,
+      "meaning": "command succeeded"
+    },
+    {
+      "code": 1,
+      "name": "UNITY",
+      "type": "unity",
+      "retry": false,
+      "meaning": "Unity-side operation failed (incl. UCMD parse/safety/runtime and business errors)"
+    },
+    {
+      "code": 2,
+      "name": "CLI",
+      "type": "cli",
+      "retry": false,
+      "meaning": "usage / argument error"
+    },
+    {
+      "code": 3,
+      "name": "CONNECTION",
+      "type": "connection",
+      "retry": true,
+      "meaning": "cannot establish or keep the instance connection \u2014 retry after the Editor/Player is back"
+    },
+    {
+      "code": 4,
+      "name": "PROTOCOL",
+      "type": "protocol",
+      "retry": false,
+      "meaning": "frame format / serialization violation"
+    },
+    {
+      "code": 5,
+      "name": "TIMEOUT",
+      "type": "timeout",
+      "retry": true,
+      "meaning": "timed out waiting \u2014 retry is usually safe"
+    },
+    {
+      "code": 130,
+      "name": "INTERRUPTED",
+      "type": null,
+      "retry": true,
+      "meaning": "interrupted by Ctrl\u002BC (SIGINT)"
+    },
+    {
+      "code": 143,
+      "name": "TERMINATED",
+      "type": null,
+      "retry": true,
+      "meaning": "terminated by SIGTERM (Unix only; Windows taskkill /F gives no code)"
+    }
+  ]
+}

@@ -326,12 +326,12 @@ UnityUse play_mode --action=toggle
 | 命令 | 说明 |
 |------|------|
 | `click_ui` | 点击 UI 元素（按路径或屏幕坐标；Play 模式下带射线验证） |
-| `fill_inputfield` | 填写输入框文本（TMP 与 Legacy 输入框都支持） |
+| `fill_input_field` | 填写输入框文本（TMP 与 Legacy 输入框都支持） |
 
 ```bash
 UnityUse click_ui "Canvas/Panel/OKButton"
 UnityUse click_ui --pos=960,540                      # 按屏幕坐标（像素，左下原点）
-UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
+UnityUse fill_input_field "Canvas/Login/NameField" --value="player" --submit
 ```
 
 ### 时序脚本（USL）
@@ -340,12 +340,12 @@ UnityUse fill_inputfield "Canvas/Login/NameField" --value="player" --submit
 
 | 命令 | 说明 |
 |------|------|
-| `usl` | 执行 `.usl` 时序脚本或内联代码；一次被接受的运行一个 task_id |
+| `run_usl` | 执行 `.usl` 时序脚本或内联代码；一次被接受的运行一个 task_id |
 
 ```bash
-UnityUse usl login_flow.usl
+UnityUse run_usl login_flow.usl
 UnityUse await_log --filter "task completed id=<task_id>" --since "<响应 timestamp>"
-UnityUse usl --code='click @Canvas/OKBtn' --backend=dispatch
+UnityUse run_usl --code='click @Canvas/OKBtn' --backend=dispatch
 UnityUse status   # 进度在 usl 节；最终真值用 status --task-id
 ```
 
@@ -395,16 +395,16 @@ cat myscript.ucmd | UnityUse execute_stdin
 
 | 命令 | 说明 |
 |------|------|
-| `scan_test` | 扫描 NUnit 测试（异步，返回 task_id；完整树在兼容 marker 中） |
+| `scan_tests` | 扫描 NUnit 测试（异步，返回 task_id；完整树在兼容 marker 中） |
 | `run_tests` | 运行 NUnit 测试（异步，返回 task_id，EditMode only） |
 
 ```bash
 # 扫描所有 EditMode 测试
-UnityUse scan_test
+UnityUse scan_tests
 # 扫描所有模式（EditMode + PlayMode）
-UnityUse scan_test --test-mode=both
+UnityUse scan_tests --test-mode=both
 # 只扫描指定程序集
-UnityUse scan_test --assembly=MyGame.Tests
+UnityUse scan_tests --assembly=MyGame.Tests
 
 # 运行所有 EditMode 测试
 UnityUse run_tests
@@ -414,7 +414,7 @@ UnityUse run_tests --fixture=MyGame.PlayerTests
 UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 ```
 
-> **注意**：`scan_test` 和 `run_tests` 都立即返回 `task_id`。用 `await_log --filter "task completed id=<task_id>" --since <响应 timestamp>` 等待终态，或 `status --task-id` 拉取摘要；NUnit 用例失败仍表示任务完成，编译/陈旧 DLL/启动失败则任务 failed。各命令完整参数用 `UnityUse help <command>` 查看。
+> **注意**：`scan_tests` 和 `run_tests` 都立即返回 `task_id`。用 `await_log --filter "task completed id=<task_id>" --since <响应 timestamp>` 等待终态，或 `status --task-id` 拉取摘要；NUnit 用例失败仍表示任务完成，编译/陈旧 DLL/启动失败则任务 failed。各命令完整参数用 `UnityUse help <command>` 查看。
 
 ### 内联执行与刷新资产
 

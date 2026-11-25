@@ -73,18 +73,18 @@ When UCMD cannot express a task, write real C# (e.g. `Assets/Editor/MyHelper.cs`
 | Scene side effects | `list_hierarchy` / `get_object` against expectations — **changes made before a failure are not rolled back**; `unity_console_errors` in the error response is a clue that Unity silently rejected something |
 
 ### 8. Run tests
-After changing code, use `scan_test` to discover relevant tests, then `run_tests` to verify:
+After changing code, use `scan_tests` to discover relevant tests, then `run_tests` to verify:
 ```
 // Scan all EditMode tests (returns assembly -> fixture -> test case tree)
-scan_test()
+scan_tests()
 
 // Scan all modes (EditMode + PlayMode metadata)
-scan_test(test_mode: "both")
+scan_tests(test_mode: "both")
 
 // Run all EditMode tests
 run_tests()
 
-// Run a specific fixture (use the full_name returned by scan_test)
+// Run a specific fixture (use the full_name returned by scan_tests)
 run_tests(fixture_name: "MyGame.PlayerTests")
 
 // Run a single test case
@@ -137,12 +137,12 @@ To simulate user actions (click/drag/wait), use USL sequence scripts — **on fi
 4. When you need assertions: get_object to check state (the screen_rect field provides ground-truth screen coordinates)
 ```
 Key points: coordinates = screen pixels with a bottom-left origin, prefer paths for targets; intermediate-step failures stop early by default (`?` tolerates / `!` is strict);
-for one-shot operations (single click / text field fill), keep using click_ui / fill_inputfield — more efficient.
+for one-shot operations (single click / text field fill), keep using click_ui / fill_input_field — more efficient.
 
 ### Test-driven workflow
 Verify after changing code:
 ```
-1. scan_test() → returns task_id; status(task_id) / scan_test finished marker carries the tree
+1. scan_tests() → returns task_id; status(task_id) / scan_test finished marker carries the tree
 2. Find the fixture or test case related to your change in the test tree
 3. run_tests(fixture_name: "...") → returns task_id; wait for task completed / query status(task_id)
 4. Check passed/failed; on failures, locate the problem via message + stack_trace
@@ -267,20 +267,20 @@ pair(project_path: "/path/to/newprojectname")
 
 ### Test scan/run yields no results
 
-**Symptom**: `scan_test` returns an empty list, or the `run_tests` marker log shows `total: 0`
+**Symptom**: `scan_tests` returns an empty list, or the `run_tests` marker log shows `total: 0`
 
 **Troubleshooting steps**:
 1. Confirm the Unity Test Framework package (`com.unity.test-framework`) is installed in the project
 2. Confirm the test assembly's `asmdef` includes the `UNITY_INCLUDE_TESTS` define constraint
-3. `scan_test(test_mode: "both")` tries both modes — Runtime test assemblies (`includePlatforms: []`) belong to PlayMode and are missed by the default `test_mode: "edit"`
-4. With `scan_test(assembly_name: "...")`, confirm the assembly name has no `.dll` suffix
+3. `scan_tests(test_mode: "both")` tries both modes — Runtime test assemblies (`includePlatforms: []`) belong to PlayMode and are missed by the default `test_mode: "edit"`
+4. With `scan_tests(assembly_name: "...")`, confirm the assembly name has no `.dll` suffix
 
 ### Test marker log never appears
 
 **Symptom**: polling `get_logs` for a long time never surfaces the `scan_test finished` or `run_tests finished` marker
 
 **Causes**:
-- `scan_test`: `RetrieveTestList` is frame-driven and asynchronous; if the Unity main thread is blocked for a long time after the callback is registered (compilation, large scene loading), the callback is delayed
+- `scan_tests`: `RetrieveTestList` is frame-driven and asynchronous; if the Unity main thread is blocked for a long time after the callback is registered (compilation, large scene loading), the callback is delayed
 - `run_tests`: the test run itself can take a long time; if a test loops forever or blocks the main thread, the marker never appears
 
 **Solutions**:

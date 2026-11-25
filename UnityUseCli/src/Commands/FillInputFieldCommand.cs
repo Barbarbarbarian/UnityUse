@@ -5,15 +5,15 @@ using UnityUse.Core.Services;
 namespace UnityUse.Cli.Commands;
 
 /// <summary>
-/// fill_inputfield command - Fill an input field's text (arrange semantics)
+/// fill_input_field command - Fill an input field's text (arrange semantics)
 /// </summary>
 public class FillInputFieldCommand : UnityCommandBase
 {
     public FillInputFieldCommand() : base(
-        name: "fill_inputfield",
+        name: "fill_input_field",
         alias: "fill",
         description: "Fill an input field's text (TMP_InputField / InputField, arrange semantics)",
-        usage: "fill_inputfield <path|--id=N> --value=<text> [--submit]",
+        usage: "fill_input_field <path|--id=N> --value=<text> [--submit]",
         detailDescription: @"Fill a TMP_InputField or UnityEngine.UI.InputField by path or instance id.
 
 Semantics: arrange — programmatic assignment bypasses character validation and
@@ -27,8 +27,8 @@ value on end-edit / Enter). Filling an identical value is a no-op
 (value_changed=false, no events).
 
 Examples:
-  fill_inputfield ""Canvas/Dialog/NameField"" --value=""Player One""
-  fill_inputfield --id=123456 --value=""hello"" --submit",
+  fill_input_field ""Canvas/Dialog/NameField"" --value=""Player One""
+  fill_input_field --id=123456 --value=""hello"" --submit",
         validator: args => args.Length > 0,
         action: ExecuteFill)
     {
@@ -78,7 +78,7 @@ Examples:
 
         if (!paramDict.ContainsKey("path") && !paramDict.ContainsKey("instance_id"))
         {
-            WriteError("fill_inputfield requires a target: <path> or --id=N");
+            WriteError("fill_input_field requires a target: <path> or --id=N");
             ExitCodes.ExitWithCurrentCode();
             return;
         }

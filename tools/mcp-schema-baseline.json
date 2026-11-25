@@ -1,0 +1,860 @@
+{
+ "tool_count": 23,
+ "tools": [
+  {
+   "inputSchema": {
+    "properties": {
+     "at_x": {
+      "default": null,
+      "description": "x of the crosshair to draw at the given coordinate (screen pixels, bottom-left origin; verification loop: predict coordinates \u2192 visually confirm), game view only",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "at_y": {
+      "default": null,
+      "description": "y of the crosshair (same as at_x), game view only",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "grid": {
+      "default": null,
+      "description": "Grounding grid spacing in pixels (e.g. 100), game view only: draws a grid with coordinate labels plus a (0,0) origin marker at the bottom-left \u2014 the image itself carries a coordinate system, so screen coordinates can be read directly off it",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "output_path": {
+      "default": null,
+      "description": "Output path (optional; defaults to the project's Temp directory)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "target_instance_id": {
+      "default": null,
+      "description": "Target InstanceId (optional; only effective in scene view)",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "target_path": {
+      "default": null,
+      "description": "Target object path (optional; only effective in scene view)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "view": {
+      "default": "Scene",
+      "description": "Which view to capture: scene (Scene view, default) or game (Game view, includes UI)",
+      "enum": [
+       "Scene",
+       "Game"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "capture_screenshot"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "button": {
+      "default": null,
+      "description": "Mouse button: left (default; uGUI Button.onClick only responds to the left button) / right / middle (custom IPointerClickHandler implementations can distinguish buttons)",
+      "enum": [
+       "Left",
+       "Right",
+       "Middle",
+       null
+      ],
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "instance_id": {
+      "default": null,
+      "description": "Target InstanceId",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "no_raycast": {
+      "default": false,
+      "description": "Skip raycast verification and dispatch purely (default false)",
+      "type": "boolean"
+     },
+     "path": {
+      "default": null,
+      "description": "Target scene path (one of three: path / instance_id / x+y)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "real": {
+      "default": false,
+      "description": "Reserved for the injection backend (currently returns a not-implemented error)",
+      "type": "boolean"
+     },
+     "require_hit": {
+      "default": false,
+      "description": "Fail when the raycast misses the target (default: warn and continue dispatching)",
+      "type": "boolean"
+     },
+     "space": {
+      "default": null,
+      "description": "Reserved; only 'ui' is supported",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "x": {
+      "default": null,
+      "description": "Screen x (pixels, bottom-left origin; depends on raycast, unavailable in edit mode)",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "y": {
+      "default": null,
+      "description": "Screen y",
+      "type": [
+       "number",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "click_ui"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "args": {
+      "default": null,
+      "description": "Parameter dictionary (optional), injected at the top of the code as var declarations; keys must be declared by the code's top-of-file @param metadata",
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "code": {
+      "description": "Inline UCMD source (required; error line numbers are computed relative to this string; every statement ends with ';')",
+      "type": "string"
+     },
+     "context_object_path": {
+      "default": null,
+      "description": "Context object path (optional, e.g. 'Main Camera', bound to the script variable self)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "timeout_sec": {
+      "default": 30,
+      "description": "Client-side wait for the response, in seconds (default 30, max 3600) \u2014 same semantics as ExecuteScript's timeout_sec",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "type": "object"
+   },
+   "name": "execute_code"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "args": {
+      "default": null,
+      "description": "Parameter dictionary (optional), injected at the top of the script as var declarations; keys must be declared by the script's top-of-file @param metadata (e.g. '// @param name : string'), undeclared keys are rejected (injection guard); string values are fully escaped automatically, numeric values use locale-invariant formatting",
+      "type": [
+       "object",
+       "null"
+      ]
+     },
+     "context_object_path": {
+      "default": null,
+      "description": "Context object path (optional, e.g. 'Main Camera' or 'Parent/Child', no leading slash)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "delete_on_success": {
+      "default": false,
+      "description": "Delete the script file after successful execution (default false, for temporary scripts; only for *.ucmd inside the project)",
+      "type": "boolean"
+     },
+     "script_path": {
+      "description": "Script file path (required; project-root-relative / Assets-relative / absolute-inside-project paths supported, .ucmd suffix auto-appended, must stay inside the project root)",
+      "type": "string"
+     },
+     "timeout_sec": {
+      "default": 30,
+      "description": "Client-side wait for the response, in seconds (default 30, max 3600). Raise for long batch scripts. NOTE the harness's own MCP tool wall clock applies first (e.g. ZCode 30s fixed, DSH 60s, Codex 300s) \u2014 a timeout_sec larger than that is moot unless the server's timeoutMs is raised too. On timeout the command WAS delivered and keeps running in Unity; recover with get_logs --since <sent_at> (the error carries both)",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "script_path"
+    ],
+    "type": "object"
+   },
+   "name": "execute_script"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "instance_id": {
+      "default": null,
+      "description": "Target InstanceId (provide this or path)",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "path": {
+      "default": null,
+      "description": "Scene path of the target input field object (provide this or instance_id)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "submit": {
+      "default": false,
+      "description": "Also fire onEndEdit/onSubmit (required for games that commit the value on focus loss/Enter; default false)",
+      "type": "boolean"
+     },
+     "value": {
+      "default": null,
+      "description": "Text to fill in (required)",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "fill_input_field"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "include_inactive": {
+      "default": true,
+      "description": "Include inactive objects (default true)",
+      "type": "boolean"
+     },
+     "instance_id": {
+      "default": null,
+      "description": "Search root InstanceId (optional; takes priority over path)",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "max_results": {
+      "default": 100,
+      "description": "Maximum number of results (default 100)",
+      "type": "integer"
+     },
+     "path": {
+      "default": null,
+      "description": "Search root path (optional; scene:-qualified addresses supported)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "query": {
+      "default": null,
+      "description": "Name search keyword (substring or regex; provide this or type)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "type": {
+      "default": null,
+      "description": "Component type name filter (e.g. 'Rigidbody', 'Camera')",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "use_regex": {
+      "default": false,
+      "description": "Treat query as a regular expression for name matching (default false)",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "name": "find_objects"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "max_results": {
+      "default": 50,
+      "description": "Maximum number of results (default 50)",
+      "type": "integer"
+     },
+     "target_instance_id": {
+      "default": null,
+      "description": "Target InstanceId (takes priority over target_path)",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "target_path": {
+      "default": null,
+      "description": "Target object path",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "find_references"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "count": {
+      "default": 50,
+      "description": "Maximum number of logs to return (default 50)",
+      "type": "integer"
+     },
+     "exclude": {
+      "default": null,
+      "description": "Regex exclusion (matching entries are not returned); use it to eliminate per-frame repeating noise logs like 'There are 2 audio listeners' so real errors are not pushed out of the ring buffer",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "filter": {
+      "default": null,
+      "description": "Regex filter (matched against message content, inclusive)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "level": {
+      "default": "All",
+      "description": "Log level filter (default all)",
+      "enum": [
+       "All",
+       "Error",
+       "Warning",
+       "Log"
+      ],
+      "type": "string"
+     },
+     "since": {
+      "default": null,
+      "description": "ISO 8601 timestamp (e.g. 2026-01-01T12:00:00.1234567+08:00); only logs after that instant are returned \u2014 the timestamp in the responses of async commands such as refresh_assets/run_tests/scan_test can be used directly; an invalid timestamp format returns an error instead of being silently ignored",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "get_logs"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "asset_path": {
+      "default": null,
+      "description": "Prefab asset path (e.g. 'Assets/Prefabs/Player.prefab'). Priority: asset_path > instance_id > scene_path",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "children": {
+      "default": false,
+      "description": "Include the child navigation summary children_summary (total/truncated/items, a one-page stub: id/name/active/childCount/components; items caps at 100, beyond that truncated=true with the real total returned; when false only childCount + children_truncated)",
+      "type": "boolean"
+     },
+     "include_prefab_info": {
+      "default": false,
+      "description": "Populate prefab instance info (is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root; Editor only including Play mode; default false)",
+      "type": "boolean"
+     },
+     "include_prefab_overrides": {
+      "default": false,
+      "description": "Expand prefab override details and summary counts (added/removed components, added gameobjects, object overrides list; requires include_prefab_info=true, Editor only; default false)",
+      "type": "boolean"
+     },
+     "instance_id": {
+      "default": null,
+      "description": "Unity InstanceId",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "scene_path": {
+      "default": null,
+      "description": "Scene object path (e.g. 'Main Camera'; scene:-qualified addresses supported, e.g. 'scene:DontDestroyOnLoad/Enviro 3' to address play-mode persistent objects)",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "get_object"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "query": {
+      "default": null,
+      "description": "Keyword for fuzzy filtering by name/description/category (optional, case-insensitive)",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "list_addons"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "asset_path": {
+      "default": null,
+      "description": "Prefab asset path (e.g. 'Assets/Prefabs/Player.prefab'); when given, loads the prefab and lists its child hierarchy. Priority: asset_path > instance_id > path",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "depth": {
+      "default": 1,
+      "description": "Recursion depth (default 1)",
+      "type": "integer"
+     },
+     "include_inactive": {
+      "default": true,
+      "description": "Whether to include inactive objects (default true)",
+      "type": "boolean"
+     },
+     "include_prefab_info": {
+      "default": false,
+      "description": "Populate prefab instance info for every node (is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root; Editor only including Play mode, ignored on Runtime Players; default false)",
+      "type": "boolean"
+     },
+     "instance_id": {
+      "default": null,
+      "description": "Unity InstanceId; locates the object directly by ID, takes priority over path",
+      "type": [
+       "integer",
+       "null"
+      ]
+     },
+     "path": {
+      "default": null,
+      "description": "Scene path such as 'Parent/Child' (no leading slash). Supports scene:-qualified addresses ('scene:<scene name>/<path>' restricts resolution to a single scene; the reserved name 'scene:DontDestroyOnLoad' without a sub-path lists that scene's roots \u2014 play-mode persistent objects such as Enviro and other managers live there). Defaults to the root",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "scripts_only": {
+      "default": false,
+      "description": "Only show objects that have MonoBehaviour scripts; the component list contains scripts only, each with its enabled state (default false)",
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "name": "list_hierarchy"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "include_lan": {
+      "default": false,
+      "description": "Auto-scan also covers LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false). When the target is known, passing host:port directly is simpler",
+      "type": "boolean"
+     },
+     "pipe_name": {
+      "default": null,
+      "description": "Legacy form: full pipe name (e.g. 'unity_use_myproject_a1b2c3d4' \u2014 still accepted for old saved configs; scan no longer lists pipe names). For a remote Player pass 'host:port'. Precedence: host:port syntax > project_path > pipe_name",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "project_path": {
+      "default": null,
+      "description": "Unity project root path (or its tail / folder name) \u2014 preferred over pipe_name when several editors are open; resolved against the live instances' pinged project paths",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "token": {
+      "default": null,
+      "description": "Pairing token for a token-protected remote Player (set on its UnityUseRuntimeServer component). Stored in .unityuse/connection; only a one-time proof ever goes on the wire",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "pair"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "action": {
+      "default": "Toggle",
+      "description": "Target mode: enter / exit / toggle (default toggle)",
+      "enum": [
+       "Enter",
+       "Exit",
+       "Toggle"
+      ],
+      "type": "string"
+     },
+     "wait": {
+      "default": false,
+      "description": "Whether to wait for the switch to complete (default false)",
+      "type": "boolean"
+     },
+     "wait_timeout_sec": {
+      "default": 120,
+      "description": "Wait timeout in seconds (default 120)",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "play_mode"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "dump_path": {
+      "default": null,
+      "description": "Pass 'auto' to generate a deep-read text report under the project's Logs/ (includes top 50 rankings and a full marker aggregation table) and return its absolute path \u2014 it is a supplementary data source for the agent; when the summary JSON is not enough to localize the issue, grep/read the file in segments instead of loading it whole",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "frames": {
+      "default": 120,
+      "description": "Scan main-thread frame times of the most recent N frames (default 120, max 300)",
+      "type": "integer"
+     },
+     "top": {
+      "default": 3,
+      "description": "Number of worst top frames (default 3, max 5)",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "profile_analyze"
+  },
+  {
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "refresh_assets"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "assembly_name": {
+      "default": null,
+      "description": "Filter by assembly (without the .dll suffix)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "category_name": {
+      "default": null,
+      "description": "Filter by NUnit [Category]",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "fixture_name": {
+      "default": null,
+      "description": "Filter by fixture (fully qualified class name, e.g. MyGame.PlayerTests)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "force": {
+      "default": false,
+      "description": "Skip the dll-freshness guard (D9-R1): by default the run REFUSES when any in-scope assembly's compiled dll is older than its source files \u2014 the runner would load the stale dll and report old tests as green. Pass true only when you knowingly want stale results.",
+      "type": "boolean"
+     },
+     "test_mode": {
+      "default": "Edit",
+      "description": "Test mode: edit (default) / play (not yet supported, returns an error) / both",
+      "enum": [
+       "Edit",
+       "Play",
+       "Both"
+      ],
+      "type": "string"
+     },
+     "test_name": {
+      "default": null,
+      "description": "Filter to a specific test case (fully qualified name)",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "run_tests"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "backend": {
+      "default": null,
+      "description": "Input backend: auto (default, injected preferred \u2014 the real input pipeline, covers game logic that polls Input) / dispatch (ExecuteEvents, the uGUI event listener chain) / injected; key/tap/hold/type require injected (only available when the project contains the Input System package; capabilities listed in status's usl section, input_backends field)",
+      "enum": [
+       "Auto",
+       "Dispatch",
+       "Injected",
+       null
+      ],
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "code": {
+      "default": null,
+      "description": "Inline UIS script text; provide this or script_path",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "delete_on_success": {
+      "default": false,
+      "description": "Delete the script file on success (default false)",
+      "type": "boolean"
+     },
+     "pause_on_finish": {
+      "default": null,
+      "description": "Pause after the script finishes in Editor Play mode (default true \u2014 the world only advances while the script drives it, enabling turn-based assertions)",
+      "type": [
+       "boolean",
+       "null"
+      ]
+     },
+     "script_path": {
+      "default": null,
+      "description": "Path to the .usl script (project-root-relative supported / .usl suffix auto-appended); provide this or code",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "timeout_sec": {
+      "default": null,
+      "description": "Script execution timeout in seconds (default 60)",
+      "type": [
+       "number",
+       "null"
+      ]
+     },
+     "wait": {
+      "default": false,
+      "description": "Block until this submission's task_id reaches a terminal state (completed/failed/cancelled; default false returns immediately)",
+      "type": "boolean"
+     },
+     "wait_timeout_sec": {
+      "default": 120,
+      "description": "Wait timeout in seconds (default 120)",
+      "type": "integer"
+     }
+    },
+    "type": "object"
+   },
+   "name": "run_usl"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "include_lan": {
+      "default": false,
+      "description": "Also discover LAN Players (UDP probes; requires Enable Lan Discovery on the Player side, default false)",
+      "type": "boolean"
+     },
+     "include_pipe_name": {
+      "default": false,
+      "description": "Diagnostics escape hatch: include the internal pipe name (a path-derived hash). Agents identify instances by project_path \u2014 the pipe name is an implementation detail (default false)",
+      "type": "boolean"
+     },
+     "query": {
+      "default": null,
+      "description": "Keyword to filter by project name, project path, or pipe name substring (optional)",
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "scan"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "assembly_name": {
+      "default": null,
+      "description": "Filter to a specific assembly (without the .dll suffix)",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "category_name": {
+      "default": null,
+      "description": "Filter by NUnit [Category]",
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "test_mode": {
+      "default": "Edit",
+      "description": "Test mode: edit / play / both (default edit; affects discovery only, not execution)",
+      "enum": [
+       "Edit",
+       "Play",
+       "Both"
+      ],
+      "type": "string"
+     }
+    },
+    "type": "object"
+   },
+   "name": "scan_tests"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "section": {
+      "default": null,
+      "description": "Section: builtin (built-in variables/functions, type visibility, component API forms, PropUtils/DebugUtils/TmpUtils) / safety (safety restrictions) / addon (addon format) / csharp_diff (behavioral differences from C#). Default null returns the overview",
+      "enum": [
+       "Builtin",
+       "Safety",
+       "Addon",
+       "CSharpDiff",
+       null
+      ],
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "script_ref"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "task_id": {
+      "default": null,
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "tasks": {
+      "default": false,
+      "type": "boolean"
+     }
+    },
+    "type": "object"
+   },
+   "name": "status"
+  },
+  {
+   "inputSchema": {
+    "properties": {
+     "section": {
+      "default": null,
+      "description": "Section: reference (full language grammar) / examples (runnable sample scripts). Default null returns the overview",
+      "enum": [
+       "Reference",
+       "Examples",
+       null
+      ],
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "type": "object"
+   },
+   "name": "usl_ref"
+  },
+  {
+   "inputSchema": {
+    "properties": {},
+    "type": "object"
+   },
+   "name": "workflow"
+  }
+ ]
+}

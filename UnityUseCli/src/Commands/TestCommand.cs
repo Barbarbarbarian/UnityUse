@@ -4,14 +4,14 @@ using UnityUse.Core.Models;
 namespace UnityUse.Cli.Commands;
 
 /// <summary>
-/// scan_test command - Scan for NUnit tests in the project (async stub, results via get_logs)
+/// scan_tests command - Scan for NUnit tests in the project (async stub, results via get_logs)
 /// </summary>
 public class ScanTestCommand : UnityCommandBase
 {
     public ScanTestCommand() : base(
-        name: "scan_test",
+        name: "scan_tests",
         description: "Scan for EditMode NUnit tests (async — returns stub; poll get_logs for results)",
-        usage: "scan_test [--assembly=NAME] [--category=NAME] [--test-mode=edit|play|both]",
+        usage: "scan_tests [--assembly=NAME] [--category=NAME] [--test-mode=edit|play|both]",
         detailDescription: @"Scan for NUnit tests asynchronously. Returns a task_id immediately.
 
 Wait for THIS scan with:

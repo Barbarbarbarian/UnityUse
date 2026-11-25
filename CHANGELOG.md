@@ -454,6 +454,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **CLI commands renamed for CLI↔MCP parity + both surfaces frozen as 1.0 contracts (NU-72/NU-82 audit)** —
+  `scan_test` → `scan_tests`, `fill_inputfield` → `fill_input_field`, `usl` → `run_usl` (aligns with
+  the MCP tool names; the `usl` command already submitted wire command `run_usl` — verb-level rename
+  only). No legacy aliases kept (no external users pre-release). Wire command names and log markers
+  (`scan_test finished` etc.) are unchanged — protocol-internal, not user-facing. The two surfaces
+  are now drift-gated: CLI `tools/cli-help-baseline.json` (help --json manifest) +
+  `tools/CliHelpManifestTests.cs` (paren… reflection-based semantic diff); MCP
+  `tools/mcp-schema-baseline.json` + snapshot `--check` mode + new CI `mcp-schema` drift-gate job.
+  Aliases are equally committed as part of the contract.
 - **`publish.ps1 -Platform all` builds the four platforms in parallel** — each platform pipeline runs
   as an isolated child `pwsh` process with a private `--artifacts-path` build tree, so the concurrent
   `dotnet publish` invocations never share the RID-specific `obj/project.assets.json` or the

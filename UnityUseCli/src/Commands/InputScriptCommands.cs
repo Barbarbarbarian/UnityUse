@@ -10,9 +10,9 @@ namespace UnityUse.Cli.Commands;
 public class UslCommand : UnityCommandBase
 {
     public UslCommand() : base(
-        name: "usl",
+        name: "run_usl",
         description: "Run a USL sequence script (frame-driven input timeline; see usl_ref)",
-        usage: "usl <file> [--code=<source>] [--timeout=N] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]",
+        usage: "run_usl <file> [--code=<source>] [--timeout=N] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]",
         detailDescription: @"Submit a .usl input script for frame-driven execution in Unity.
 
 One accepted run = one task_id (repeat and steps never create sub-Tasks). Wait for
@@ -29,7 +29,7 @@ path targets (click Canvas/Panel/Btn); get_object returns screen_rect.
 
 Examples:
   usl Temp/login.usl
-  usl --code=""click @Canvas/HUD/StartBtn""
+  run_usl --code=""click @Canvas/HUD/StartBtn""
   usl spam.usl --timeout=120 --no-pause",
         validator: args => args.Length > 0,
         action: ExecuteInputScript)
@@ -64,7 +64,7 @@ Examples:
 
         if (!paramDict.ContainsKey("script_path") && !paramDict.ContainsKey("code"))
         {
-            WriteError("usl requires a script: <file> or --code=<source>");
+            WriteError("run_usl requires a script: <file> or --code=<source>");
             ExitCodes.ExitWithCurrentCode();
             return;
         }
