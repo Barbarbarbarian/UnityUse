@@ -454,6 +454,19 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **Three-surface (CLI/MCP/DSH) audit unification (NU-72/NU-82)** — the pre-1.0 surface audit found
+  and fixed: MCP `get_object` gains `props` (serialized-field name filter — completes parity with
+  CLI `--props` / DSH, wire model already had it); MCP + DSH `run_tests` gain `include_tool_tests`
+  (CLI already had it); the stale `click_ui` `real` description (claimed "not-implemented" — the
+  injected-backend quick-click path has been real since the P2 batch) corrected. DSH fixes:
+  `run_usl` `timeout_sec` was silently dropped by the client `payload()` stripper and never reached
+  Unity (it is a genuine wire parameter there, default 60 — now exempted from the stripper);
+  `get_logs` `level` described as "minimum" is actually an exact single value; execute_*
+  `timeout_sec` "default 60" reworded (wire default 30 / plugin transport 60); `run_tests` gains
+  `force`; tool names unified with CLI/MCP (`unity_use_scan_tests` / `unity_use_fill_input_field`);
+  `scan` description states the local-pipes-only boundary. SKILL.md quick reference gains the
+  missing `fill_input_field` row. Baselines re-shot — `mcp-schema-baseline.json` carries the two
+  new params, `--check` green.
 - **CLI commands renamed for CLI↔MCP parity + both surfaces frozen as 1.0 contracts (NU-72/NU-82 audit)** —
   `scan_test` → `scan_tests`, `fill_inputfield` → `fill_input_field`, `usl` → `run_usl` (aligns with
   the MCP tool names; the `usl` command already submitted wire command `run_usl` — verb-level rename

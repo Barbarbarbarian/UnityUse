@@ -106,7 +106,7 @@
      },
      "real": {
       "default": false,
-      "description": "Reserved for the injection backend (currently returns a not-implemented error)",
+      "description": "Injected-backend quick click: submits a single-click USL timeline through the scheduler (spans 2 frames; async \u2014 the response carries a task_id, poll status / 'task completed' marker)",
       "type": "boolean"
      },
      "require_hit": {
@@ -423,6 +423,20 @@
        "null"
       ]
      },
+     "props": {
+      "default": null,
+      "description": "Optional serialized-field name filter (array of names, e.g. [\"m_Health\", \"armor\"]): the result keeps only these fields plus identity, and a 'missing' list carries names not found on the object",
+      "items": {
+       "type": [
+        "string",
+        "null"
+       ]
+      },
+      "type": [
+       "array",
+       "null"
+      ]
+     },
      "scene_path": {
       "default": null,
       "description": "Scene object path (e.g. 'Main Camera'; scene:-qualified addresses supported, e.g. 'scene:DontDestroyOnLoad/Enviro 3' to address play-mode persistent objects)",
@@ -465,7 +479,7 @@
      },
      "depth": {
       "default": 1,
-      "description": "Recursion depth (default 1)",
+      "description": "Recursion depth (default 1; negative = unlimited)",
       "type": "integer"
      },
      "include_inactive": {
@@ -632,6 +646,11 @@
      "force": {
       "default": false,
       "description": "Skip the dll-freshness guard (D9-R1): by default the run REFUSES when any in-scope assembly's compiled dll is older than its source files \u2014 the runner would load the stale dll and report old tests as green. Pass true only when you knowingly want stale results.",
+      "type": "boolean"
+     },
+     "include_tool_tests": {
+      "default": false,
+      "description": "Include the UnityUse tool package's own test assemblies (UnityMcp.Runtime.Tests / UnityMcp.Editor.Tests); default false \u2014 they are excluded unless asked",
       "type": "boolean"
      },
      "test_mode": {
@@ -814,6 +833,7 @@
     "properties": {
      "task_id": {
       "default": null,
+      "description": "Query a single Task by ID (current state + result summary)",
       "type": [
        "string",
        "null"
@@ -821,6 +841,7 @@
      },
      "tasks": {
       "default": false,
+      "description": "List active/recent Tasks instead of the snapshot",
       "type": "boolean"
      }
     },

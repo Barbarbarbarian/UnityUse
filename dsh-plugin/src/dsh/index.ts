@@ -122,11 +122,13 @@ async function waitTask(
 
 /** Strip undefined values and client-side-only keys — the server treats absent
  * keys as "use default"; `wait`/`wait_timeout_sec`/`timeout_sec` are implemented
- * here, not in Unity (their DTOs have no such fields). */
-function payload(args: Record<string, unknown>): Record<string, unknown> {
+ * here, not in Unity (their DTOs have no such fields) — EXCEPT run_usl, whose
+ * wire DTO genuinely carries timeout_sec (Unity-side script execution timeout):
+ * callers must pass keepTimeoutSec=true or the parameter is silently dropped. */
+function payload(args: Record<string, unknown>, keepTimeoutSec = false): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(args)) {
-    if (key === 'project' || key === 'wait' || key === 'wait_timeout_sec' || key === 'timeout_sec' || value === undefined) continue
+    if (key === 'project' || key === 'wait' || key === 'wait_timeout_sec' || (key === 'timeout_sec' && !keepTimeoutSec) || value === undefined) continue
     out[key] = key === 'args' ? normalizeArgs(value) : value
   }
   return out
@@ -281,7 +283,7 @@ const SPECS: ToolSpec[] = [
       + 'the envelope timestamp of any response to slice only new entries (every response is a re-entry anchor). '
       + 'Single-call cap 500; total_matches/truncated describe what the buffer still holds.',
     params: {
-      level: { type: 'string', enum: ['all', 'error', 'warning', 'log'], description: 'Minimum log level filter (default all).' },
+      level: { type: 'string', enum: ['all', 'error', 'warning', 'log'], description: 'Exact log level filter — a single value: all (default) / error / warning / log (no OR-combination).' },
       filter: { type: 'string', description: 'Regex the message must match (case-insensitive).' },
       exclude: { type: 'string', description: 'Regex to drop matching messages (noise suppression).' },
       since: { type: 'string', description: 'ISO 8601 timestamp — only logs after it. Invalid format errors, never silently ignored.' },
@@ -308,7 +310,7 @@ const SPECS: ToolSpec[] = [
       delete_on_success: { type: 'boolean', description: 'Delete the script file after successful execution (*.ucmd only).' },
       context_object_path: { type: 'string', description: 'Scene path of an object exposed to the script as context.' },
       args: { type: 'json', description: 'Parameter injection — keys must be declared by the script\'s @param metadata.' },
-      timeout_sec: { type: 'number', description: 'Client-side wait in seconds, integer 1-3600 (default 60). The editor BLOCKS while the script runs — this only extends how long the client waits; longer jobs belong in package Editor code + log-marker polling.' },
+      timeout_sec: { type: 'number', description: 'Client-side wait in seconds, integer 1-3600. Wire-side default 30s; absent, this plugin waits 60s. The editor BLOCKS while the script runs — this only extends the client wait; longer jobs belong in package Editor code + log-marker polling.' },
     },
     run: (args, call) => call('execute_script', payload(args), takeTimeoutMs(args)),
   },
@@ -323,7 +325,7 @@ const SPECS: ToolSpec[] = [
       code: { type: 'string', required: true, description: 'UCMD source (strict semicolons; UnityEngine imported + UnityEditor under the Editor; System.* needs explicit using, e.g. using System.Linq;).' },
       context_object_path: { type: 'string', description: 'Scene path of an object exposed to the script as context.' },
       args: { type: 'json', description: 'Parameter injection — keys must be declared by @param metadata.' },
-      timeout_sec: { type: 'number', description: 'Client-side wait in seconds, integer 1-3600 (default 60). The editor BLOCKS while the script runs — this only extends how long the client waits; longer jobs belong in package Editor code + log-marker polling.' },
+      timeout_sec: { type: 'number', description: 'Client-side wait in seconds, integer 1-3600. Wire-side default 30s; absent, this plugin waits 60s. The editor BLOCKS while the script runs — this only extends the client wait; longer jobs belong in package Editor code + log-marker polling.' },
     },
     run: (args, call) => call('execute_code', payload(args), takeTimeoutMs(args)),
   },
@@ -360,7 +362,7 @@ const SPECS: ToolSpec[] = [
 
   // --- tests / profiler ------------------------------------------------------
   {
-    name: 'unity_use_scan_test',
+    name: 'unity_use_scan_tests',
     command: 'scan_test',
     description: 'Scan NUnit tests (assemblies→fixtures→cases). ASYNC STUB: returns task_id immediately; '
       + 'wait for "task completed id=<task_id>" / query status(task_id). The legacy scan_test finished '
@@ -383,6 +385,8 @@ const SPECS: ToolSpec[] = [
       fixture_name: { type: 'string', description: 'Fixture full name filter.' },
       test_name: { type: 'string', description: 'Test full name filter.' },
       category_name: { type: 'string', description: 'NUnit Category filter.' },
+      force: { type: 'boolean', description: 'Skip the dll-freshness guard (default refuses stale-dll runs — pass only to knowingly accept stale results).' },
+      include_tool_tests: { type: 'boolean', description: 'Include the UnityUse tool package own test assemblies (default false — excluded unless asked).' },
     },
   },
   {
@@ -457,7 +461,7 @@ const SPECS: ToolSpec[] = [
     },
   },
   {
-    name: 'unity_use_fill_inputfield',
+    name: 'unity_use_fill_input_field',
     command: 'fill_inputfield',
     description: 'Set an input field\'s text (TMP and legacy). ARRANGE semantics: bypasses validators and '
       + 'length limits (they live in the keyboard path) — for pre-seeded state, not for testing input '
@@ -483,7 +487,7 @@ const SPECS: ToolSpec[] = [
     params: {
       script_path: { type: 'string', description: '.usl file path (absolute/project-root/auto .usl suffix).' },
       code: { type: 'string', description: 'Inline USL source (mutually exclusive with script_path).' },
-      timeout_sec: { type: 'number', description: 'Per-call timeout (default 60, cap 3600).' },
+      timeout_sec: { type: 'number', description: 'Script execution timeout in seconds (wire-side default 60 — passed through to Unity, unlike execute_* where it is client-wait only). Cap 3600.' },
       wait: { type: 'boolean', description: 'Block until terminal state (default false).' },
       wait_timeout_sec: { type: 'number', description: 'Wait budget in seconds (default 120).' },
       delete_on_success: { type: 'boolean', description: 'Delete the .usl file after success.' },
@@ -491,7 +495,7 @@ const SPECS: ToolSpec[] = [
       backend: { type: 'string', enum: ['auto', 'dispatch', 'injected'], description: 'Input backend (default auto).' },
     },
     run: async (args, call, exec) => {
-      const result = await call('run_usl', payload(args))
+      const result = await call('run_usl', payload(args, true))
       if (args.wait !== true || !isRecord(result) || typeof result.task_id !== 'string') return result
       const budget = (typeof args.wait_timeout_sec === 'number' ? args.wait_timeout_sec : 120) * 1000
       const task = await waitTask(call, exec, result.task_id, budget)
@@ -659,7 +663,7 @@ export function apply(ctx: Context): void {
       + 'Each entry names the pipe and its project; pass a project\'s name as the `project` argument '
       + 'to any other unity_use_* tool to target it. Use this when the workspace has no '
       + '.unityuse/connection or the task spans multiple editors (e.g. reference project A while '
-      + 'configuring project B). No Unity connection needed.',
+      + 'configuring project B). Local pipe enumeration only — LAN Players are not discoverable here (use CLI/MCP scan with include_lan). No Unity connection needed.',
     parameters: {
       query: { type: 'string', description: 'Case-insensitive substring of the pipe/project name to filter by.' },
     },

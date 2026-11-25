@@ -52,6 +52,7 @@ UnityUse help <command>          # detailed help
 | `run_usl <file> [--backend=...]` | One accepted USL run = one `task_id` (repeat/steps never create sub-Tasks); a running script CANNOT be aborted mid-flight — wait-until steps carry their own timeouts; kill a runaway run by triggering a domain reload (refresh_assets). Progress: `status`'s usl section; terminal truth: `status --task-id` / `task completed` |
 | `profile_analyze [--frames=N] [--top=N] [--dump=PATH]` | Analyze recorded Profiler frames (Editor only) |
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
+| `fill_input_field <path\|--id=N> --value=<text> [--submit]` | Fill a TMP_InputField/InputField by path or instance id (arrange semantics; --submit presses enter) |
 | `scan_tests [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests asynchronously; returns `task_id`, full tree remains in the legacy marker |
 | `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]` | Run EditMode tests asynchronously; returns `task_id`. NUnit failures still complete the Task; infrastructure failures terminate failed. Bare run = project-side tests only |
 

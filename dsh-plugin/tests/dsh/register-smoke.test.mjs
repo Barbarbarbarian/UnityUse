@@ -31,9 +31,9 @@ for (const t of tools) {
 const expected = [
   'unity_use_ping', 'unity_use_list_hierarchy', 'unity_use_get_object', 'unity_use_find_objects',
   'unity_use_find_references', 'unity_use_get_logs', 'unity_use_execute_script', 'unity_use_execute_code',
-  'unity_use_list_addons', 'unity_use_refresh_assets', 'unity_use_status', 'unity_use_scan_test', 'unity_use_run_tests',
+  'unity_use_list_addons', 'unity_use_refresh_assets', 'unity_use_status', 'unity_use_scan_tests', 'unity_use_run_tests',
   'unity_use_profile_analyze', 'unity_use_play_mode', 'unity_use_capture_screenshot', 'unity_use_click_ui',
-  'unity_use_fill_inputfield', 'unity_use_run_usl', 'unity_use_scan',
+  'unity_use_fill_input_field', 'unity_use_run_usl', 'unity_use_scan',
   'unity_use_script_ref', 'unity_use_usl_ref', 'unity_use_workflow',
 ]
 const docTools = new Set(['unity_use_script_ref', 'unity_use_usl_ref', 'unity_use_workflow'])

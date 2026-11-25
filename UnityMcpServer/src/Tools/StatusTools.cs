@@ -18,7 +18,7 @@ public class StatusTools : StatelessToolBase
                  "Per-section degradation: failures set *_unavailable, never fail the command. " +
                  "Pass task_id to query one Task or tasks=true to list active/recent Tasks (Editor survives domain reloads; Player is process-memory). " +
                  "Task IDs are the only agent-facing lifecycle handles; wire request IDs are internal.")]
-    public async Task<string> Status(string? task_id = null, bool tasks = false)
+    public async Task<string> Status([Description("Query a single Task by ID (current state + result summary)")] string? task_id = null, [Description("List active/recent Tasks instead of the snapshot")] bool tasks = false)
     {
         Logger.Debug("Status called");
         if (task_id != null && tasks)

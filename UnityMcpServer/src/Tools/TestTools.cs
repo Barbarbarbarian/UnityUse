@@ -48,9 +48,10 @@ public class TestTools : StatelessToolBase
         [Description("Filter to a specific test case (fully qualified name)")] string? test_name = null,
         [Description("Filter by NUnit [Category]")] string? category_name = null,
         [Description("Test mode: edit (default) / play (not yet supported, returns an error) / both")] TestExecutionMode test_mode = TestExecutionMode.Edit,
-        [Description("Skip the dll-freshness guard (D9-R1): by default the run REFUSES when any in-scope assembly's compiled dll is older than its source files — the runner would load the stale dll and report old tests as green. Pass true only when you knowingly want stale results.")] bool force = false)
+        [Description("Skip the dll-freshness guard (D9-R1): by default the run REFUSES when any in-scope assembly's compiled dll is older than its source files — the runner would load the stale dll and report old tests as green. Pass true only when you knowingly want stale results.")] bool force = false,
+        [Description("Include the UnityUse tool package's own test assemblies (UnityMcp.Runtime.Tests / UnityMcp.Editor.Tests); default false — they are excluded unless asked")] bool include_tool_tests = false)
     {
-        Logger.Debug($"RunTests called, assembly_name={assembly_name}, fixture_name={fixture_name}, test_name={test_name}, category_name={category_name}, test_mode={test_mode}, force={force}");
+        Logger.Debug($"RunTests called, assembly_name={assembly_name}, fixture_name={fixture_name}, test_name={test_name}, category_name={category_name}, test_mode={test_mode}, force={force}, include_tool_tests={include_tool_tests}");
 
         return await ExecuteAsync(async connection =>
         {
@@ -62,6 +63,7 @@ public class TestTools : StatelessToolBase
                 TestName = test_name,
                 CategoryName = category_name,
                 Force = force,
+                IncludeToolTests = include_tool_tests,
             };
 
             var response = await connection.SendCommandAsync("run_tests", parameters);

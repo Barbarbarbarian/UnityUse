@@ -279,7 +279,7 @@ public class InteractionTools : StatelessToolBase
         [Description("Mouse button: left (default; uGUI Button.onClick only responds to the left button) / right / middle (custom IPointerClickHandler implementations can distinguish buttons)")] MouseButton? button = null,
         [Description("Skip raycast verification and dispatch purely (default false)")] bool no_raycast = false,
         [Description("Fail when the raycast misses the target (default: warn and continue dispatching)")] bool require_hit = false,
-        [Description("Reserved for the injection backend (currently returns a not-implemented error)")] bool real = false,
+        [Description("Injected-backend quick click: submits a single-click USL timeline through the scheduler (spans 2 frames; async — the response carries a task_id, poll status / 'task completed' marker)")] bool real = false,
         [Description("Reserved; only 'ui' is supported")] string? space = null)
     {
         Logger.Debug($"ClickUi called, path={path}, instance_id={instance_id}, x={x}, y={y}, button={button}, no_raycast={no_raycast}, require_hit={require_hit}, real={real}, space={space}");

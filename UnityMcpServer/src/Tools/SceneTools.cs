@@ -15,7 +15,7 @@ public class SceneTools : StatelessToolBase
     public async Task<string> ListHierarchy(
         [Description("Scene path such as 'Parent/Child' (no leading slash). Supports scene:-qualified addresses ('scene:<scene name>/<path>' restricts resolution to a single scene; the reserved name 'scene:DontDestroyOnLoad' without a sub-path lists that scene's roots — play-mode persistent objects such as Enviro and other managers live there). Defaults to the root")] string? path = null,
         [Description("Unity InstanceId; locates the object directly by ID, takes priority over path")] int? instance_id = null,
-        [Description("Recursion depth (default 1)")] int depth = 1,
+        [Description("Recursion depth (default 1; negative = unlimited)")] int depth = 1,
         [Description("Whether to include inactive objects (default true)")] bool include_inactive = true,
         [Description("Prefab asset path (e.g. 'Assets/Prefabs/Player.prefab'); when given, loads the prefab and lists its child hierarchy. Priority: asset_path > instance_id > path")] string? asset_path = null,
         [Description("Only show objects that have MonoBehaviour scripts; the component list contains scripts only, each with its enabled state (default false)")] bool scripts_only = false,
@@ -54,7 +54,8 @@ public class SceneTools : StatelessToolBase
         [Description("Prefab asset path (e.g. 'Assets/Prefabs/Player.prefab'). Priority: asset_path > instance_id > scene_path")] string? asset_path = null,
         [Description("Populate prefab instance info (is_prefab_instance/prefab_asset_path/prefab_asset_type/prefab_instance_status/nearest+outermost_prefab_instance_root; Editor only including Play mode; default false)")] bool include_prefab_info = false,
         [Description("Expand prefab override details and summary counts (added/removed components, added gameobjects, object overrides list; requires include_prefab_info=true, Editor only; default false)")] bool include_prefab_overrides = false,
-        [Description("Include the child navigation summary children_summary (total/truncated/items, a one-page stub: id/name/active/childCount/components; items caps at 100, beyond that truncated=true with the real total returned; when false only childCount + children_truncated)")] bool children = false)
+        [Description("Include the child navigation summary children_summary (total/truncated/items, a one-page stub: id/name/active/childCount/components; items caps at 100, beyond that truncated=true with the real total returned; when false only childCount + children_truncated)")] bool children = false,
+        [Description("Optional serialized-field name filter (array of names, e.g. [\"m_Health\", \"armor\"]): the result keeps only these fields plus identity, and a 'missing' list carries names not found on the object")] string[]? props = null)
     {
         Logger.Debug($"GetObject called, scene_path={scene_path}, instance_id={instance_id}, asset_path={asset_path}, include_prefab_info={include_prefab_info}, include_prefab_overrides={include_prefab_overrides}, children={children}");
 
@@ -72,7 +73,8 @@ public class SceneTools : StatelessToolBase
                 AssetPath = asset_path,
                 IncludePrefabInfo = include_prefab_info,
                 IncludePrefabOverrides = include_prefab_overrides,
-                Children = children
+                Children = children,
+                Props = props == null ? null : new List<string>(props)
             };
 
             var response = await connection.SendCommandAsync("get_object", parameters);
