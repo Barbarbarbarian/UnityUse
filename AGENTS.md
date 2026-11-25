@@ -125,6 +125,11 @@ cd UnityUseCli && dotnet run -- scan
 #      ⚠️ ImportAsset does NOT compile: request it explicitly via
 #      UnityEditor.Compilation.CompilationPipeline.RequestScriptCompilation().
 #   3. Only then trust get_logs --level=error — checked twice, a few seconds apart.
+#      ⚠️ Zero error entries is NOT compile-passed evidence by itself (D20, 2026-11-25): a newly
+#      added/renamed embedded package can dodge the first refresh entirely while the summary reads
+#      success, and the following run_tests goes green with that package's test assembly missing.
+#      Wait for the task completed marker, and for test runs read the result's per-assembly
+#      `assemblies[]` counts — compare totals against the previous run before declaring green.
 #   4. Entering play mode forces a compile that blocks on errors — check errors after play_mode
 #      timeouts instead of retrying blindly.
 #   5. BACKGROUND IS NOT A UNIVERSAL COMPILE/RELOAD GATE (Windows/macOS 2022.3.62f3c1):

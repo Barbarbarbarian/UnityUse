@@ -804,6 +804,7 @@ namespace UnityUse.Editor.Commands
                     file_path = filePath,
                     target_path = targetPath,
                     target_instance_id = targetInstanceId ?? 0,
+                    frame_before = MonotonicFrameCount(),
                 };
                 PendingActionQueue.Enqueue(taskId, KindSceneTargetScreenshot,
                     JsonConvert.SerializeObject(payload), PendingActionQueue.PolicyRerun,
@@ -829,6 +830,8 @@ namespace UnityUse.Editor.Commands
             public string file_path = "";
             public string? target_path;
             public int target_instance_id;
+            /// <summary>请求时帧计数（NU-86：失焦冻结时 frame_before==frame_after 即"零帧出图"判据，随 marker 披露）。</summary>
+            public long frame_before;
 
             // 域重载重跑支持:首轮聚焦前把用户原始相机状态存进载荷(局部变量活不过重载),
             // 重跑时先还原孤儿聚焦状态再重新走完整流程;has_original 为 false 表示首轮或已还原。
@@ -860,14 +863,21 @@ namespace UnityUse.Editor.Commands
             EndCapturePath(filePath);
             if (!first) return;
 
-            var payload = JsonConvert.SerializeObject(new
+            // NU-86：失焦冻结时 frame_before==frame_after 即"零帧出图"——画面可能是
+            // 陈旧残影或不含仅靠 Update 提交的绘制；backend 让 Scene 路径与 Game 路径
+            // 的 marker 元数据对齐（D8/D19）。frame_before 从 intent 载荷取（注册时刻）
+            var scenePayload = JsonConvert.DeserializeObject<SceneTargetPayload>(intent.payloadJson ?? "{}");
+            var marker = JsonConvert.SerializeObject(new
             {
                 success,
                 file_path = filePath,
                 error,
                 task_id = intent.id,
+                backend = "scene_camera",
+                frame_before = scenePayload?.frame_before ?? 0,
+                frame_after = MonotonicFrameCount(),
             });
-            Debug.Log($"[UnityUse] ===== screenshot_scene_target finished: {payload} =====");
+            Debug.Log($"[UnityUse] ===== screenshot_scene_target finished: {marker} =====");
         }
 
         private static bool ExecuteSceneTargetScreenshot(PendingActionQueue.PendingIntent intent)

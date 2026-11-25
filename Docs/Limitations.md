@@ -63,6 +63,8 @@
 ## 9. 如实声明的残留风险
 
 - Unity 侧**静默拒绝**的形态无法穷尽——响应中的 `unity_console_errors` 是线索通道，不是完整保证；关键操作建议读回状态验证。
+- **新增/换名 embedded 包后，首次 `refresh_assets` 可能整体报成功却未导入该包**（Unity 包解析滞后；后续 `run_tests` 会以缺失该包测试程序集的覆盖完成全绿）。缓解已内建：`run_tests` 结果按程序集分列用例数（`assemblies[]`），包级变更后对比上次运行的 total 与程序集清单；纪律是等 `task completed` 标记、不以 `get_logs --level=error` 零条目当编译通过（详见 SKILL Top Gotcha #12）。包解析检测的本体修复在 1.0.x/1.1 排期。
+- **失焦编辑器里，仅靠 `Update` 提交的绘制（RenderPrimitives/RenderMesh 类）在截图中缺席或陈旧**：失焦下 player loop 可实测冻结（帧计数不动），`capture_screenshot` 仍返回 success。缓解已内建：scene-target marker 披露 `backend`/`frame_before`/`frame_after`（前后相等 = 零帧出图）；纪律是截图前先经 `execute_code` 提交绘制、用两次 `Time.renderedFrameCount` 读数判帧（详见 SKILL Top Gotcha #13）。
 - 脚本失败前的语句**已生效且不回滚**（错误信息会披露这一点）；Play 模式下的场景写入不随退出 Play 持久（写入时响应有显式披露）。
 - 后台（失焦）编辑器的截图存在平台差异（macOS 不重绘后台窗口，走慢速回退路径）；`profile_analyze` 的编辑器数据受 Interaction Mode 节流影响，不可外推真机。
 - **不要执行不可信来源的脚本**——UCMD 沙箱是名单制纵深防御，不是隔离边界（`System.IO` 仅开放只读白名单方法，路径限于工程目录）；随插件捆绑的 C# 程序集完全不受沙箱约束，须按普通第三方代码对待。类目定界表见 [safety](Embedded/script_ref/safety.md)。

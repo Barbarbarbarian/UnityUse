@@ -947,6 +947,26 @@ namespace UnityUse.Editor.Commands
                 failures = CollectFailures(root),
             };
 
+            // 按程序集分列用例计数（NU-87/D20 缓解）：根的直接子节点 = 程序集节点，
+            // 其聚合计数即子树全量。结果非零但覆盖静默缩水时（被测包程序集没编出来），
+            // 程序集级可见性让"少了哪个包"一眼可察
+            if (root.HasChildren)
+            {
+                var assemblies = new List<TestAssemblyCount>();
+                foreach (var child in root.Children)
+                {
+                    assemblies.Add(new TestAssemblyCount
+                    {
+                        name = child.Name,
+                        passed = child.PassCount,
+                        failed = child.FailCount,
+                        skipped = child.SkipCount > 0 ? child.SkipCount : (child.InconclusiveCount > 0 ? child.InconclusiveCount : 0),
+                        total = child.PassCount + child.FailCount + child.SkipCount + child.InconclusiveCount,
+                    });
+                }
+                if (assemblies.Count > 0) data.assemblies = assemblies;
+            }
+
             return data;
         }
 
@@ -1147,6 +1167,19 @@ namespace UnityUse.Editor.Commands
         public string? note;
         /// <summary>total==0 时的假绿警告（D9，2026-10-30）：0 匹配 ≠ 全绿。null 时序列化省略。</summary>
         public string? warning;
+        /// <summary>按测试程序集分列的用例计数（NU-87/D20 缓解）：结果非零但覆盖静默缩水时
+        /// （被测包程序集没编出来），程序集级可见性让"少了哪个包"一眼可察。null 时序列化省略。</summary>
+        public List<TestAssemblyCount>? assemblies;
+    }
+
+    /// <summary>单个测试程序集的用例计数（NU-87/D20 缓解）。</summary>
+    internal class TestAssemblyCount
+    {
+        public string name = "";
+        public int passed;
+        public int failed;
+        public int skipped;
+        public int total;
     }
 
     [Serializable]

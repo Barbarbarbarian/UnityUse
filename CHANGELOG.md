@@ -454,6 +454,17 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **Silent-failure mitigations for the compile/test/screenshot loop (NU-86/NU-87, D19/D20)** —
+  `run_tests` results now carry per-assembly case counts (`assemblies[]`): coverage that silently
+  shrank (a newly added/renamed embedded package dodged the import — real incident: 38/38 green
+  with 30 tests absent) becomes visible per assembly. `capture_screenshot` scene-target markers now
+  disclose `backend` + `frame_before`/`frame_after` (parity with the game path): a frozen unfocused
+  loop reads as equal frame counts instead of a silent missing/stale image. SKILL Top Gotchas #12/#13,
+  AGENTS.md compile protocol, and Limitations.md document the disciplines: wait for the task
+  completed marker (error-entry emptiness is not compile-passed evidence), compare per-assembly
+  totals across runs, submit Update-driven draws right before unfocused captures and judge frames
+  with two `Time.renderedFrameCount` reads. The refresh_assets package-resolution detection本体 is
+  scheduled for 1.0.x/1.1.
 - **Three-surface (CLI/MCP/DSH) audit unification (NU-72/NU-82)** — the pre-1.0 surface audit found
   and fixed: MCP `get_object` gains `props` (serialized-field name filter — completes parity with
   CLI `--props` / DSH, wire model already had it); MCP + DSH `run_tests` gain `include_tool_tests`
