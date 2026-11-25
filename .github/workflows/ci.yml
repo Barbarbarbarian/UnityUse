@@ -133,5 +133,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      - name: Build MCP server (cold-runner restore+build exceeds the probe's 20s handshake window)
+        run: dotnet build UnityMcpServer/UnityMcpServer.csproj -c Release
       - name: Snapshot live tools/list and diff against frozen baseline
-        run: python tools/mcp-schema-snapshot.py --check tools/mcp-schema-baseline.json dotnet run --project UnityMcpServer -c Release Temp/schema-probe.json
+        run: python tools/mcp-schema-snapshot.py --check tools/mcp-schema-baseline.json dotnet run --no-build --project UnityMcpServer -c Release Temp/schema-probe.json
