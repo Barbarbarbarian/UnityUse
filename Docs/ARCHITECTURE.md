@@ -217,7 +217,7 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `execute_script` | 执行 UCMD 脚本（核心工具） | ✓ | ✓ |
 | `execute_code` | 内联执行 UCMD 代码（探针式；失败转储 Temp/last_error_code.ucmd） | ✓ | ✓ |
 | `get_logs` | 获取 Console 日志（Runtime: 环形缓冲区 + log_file_path） | ✓ | ✓ |
-| `await_log` | 阻塞等待日志条目出现（客户端轮询 get_logs；仅 CLI，MCP parity 待 0.3.0） | ✓ | ✓ |
+| `await_log` | 阻塞等待日志条目出现（客户端轮询 get_logs；仅 CLI，MCP parity 待 1.1.0） | ✓ | ✓ |
 | `capture_screenshot` | 截取视图；异步路径返回 task_id，文件落盘/超时终结（Runtime: ScreenCapture.CaptureScreenshot） | ✓ | ✓ |
 | `list_addons` | 列出可用的 Addon 脚本 | ✓ | ✓ |
 | `refresh_assets` | 强制刷新资产数据库，触发脚本编译 | ✓ | - |

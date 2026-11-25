@@ -558,7 +558,7 @@ it became a derived field), not official release dates.
   up). Additive failure-path logging only — the happy path's domain reload
   wipes the update tick, so the watchdog only lives on the stall path it
   guards. The full truth surface (refresh finished marker with compiled=[...])
-  remains the 0.3.0 compile-truth project's opening item.
+  remains the 1.1.0 compile-truth project's opening item.
 - **D9-R1 follow-up (consumer-acceptance findings R1a/R1b, same day)**: `--force` now
   bypasses BOTH fake-green guards (it previously only reached the dll-freshness check,
   leaving the compile-error-ledger refusal force-proof — an inconsistent escape hatch),
@@ -595,7 +595,7 @@ it became a derived field), not official release dates.
 - **get_object --props: dotted-path misses are now annotated (D17b-minimal)**: an
   unmatched `a.b`-style prop reports "dotted paths are not supported — request the
   TOP-LEVEL field..." instead of a bare missing entry that read as "field doesn't
-  exist". (Full dotted-path support deferred to 0.3.0.)
+  exist". (Full dotted-path support deferred to 1.1.0.)
 - **fake-green test runs are now impossible (D9, BioMed evaluation 2026-10-30)**:
   a compile-error ledger (`CompileErrorLedger`, fed by
   `assemblyCompilationFinished`, SessionState-backed across domain reloads)
