@@ -13,7 +13,7 @@ Usage: python mcp-schema-snapshot.py [--check BASELINE] <server-command...> <out
 committed baseline (the frozen 1.0 contract, NU-72). Exit 1 with a drift
 summary on any difference (tool added/removed/renamed, inputSchema changed).
 """
-import json, subprocess, sys, threading
+import json, os, subprocess, sys, threading
 
 def main():
     argv = sys.argv[1:]
@@ -64,6 +64,8 @@ def main():
     tools = sorted(
         ({"name": t["name"], "inputSchema": t.get("inputSchema", {})} for t in result["tools"]),
         key=lambda t: t["name"])
+    out_dir = os.path.dirname(os.path.abspath(out_path))
+    os.makedirs(out_dir, exist_ok=True)   # fresh CI checkouts have no Temp/ — create on demand
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({"tool_count": len(tools), "tools": tools}, f, indent=1, sort_keys=True)
     print(f"snapshot: {len(tools)} tools -> {out_path}")
