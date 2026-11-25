@@ -29,6 +29,8 @@ namespace UnityUse.Test.Editor
             AsmdefCompileDiagnostics.SnapshotPathOverride = TempSnapshotPath();
             if (File.Exists(TempSnapshotPath())) File.Delete(TempSnapshotPath());
             _logs.Clear();
+            // 图不可用 → 归因走修复前的名字归因（既有用例的基线）；新用例按需注入
+            AssemblyGraphProvider.OverrideForTest = () => null;
             Application.logMessageReceived += Capture;
         }
 
@@ -36,6 +38,7 @@ namespace UnityUse.Test.Editor
         public void TearDown()
         {
             Application.logMessageReceived -= Capture;
+            AssemblyGraphProvider.OverrideForTest = null;
             AsmdefCompileDiagnostics.SnapshotPathOverride = null;
             AsmdefCompileDiagnostics.ResetForTests();
             if (File.Exists(TempSnapshotPath())) File.Delete(TempSnapshotPath());
@@ -211,6 +214,214 @@ namespace UnityUse.Test.Editor
 
             Assert.AreEqual(0, CapturedErrors.Count, "非 CS0246 错误不归因");
         }
+
+        #region 归因先查程序集图（NU-56，2026-11-25 UnitySandbox 复现）
+
+        private const string Failing = "_Nu56.P2";
+
+        private static AssemblyNodeInput Node(string name, params string[] references) => new()
+        {
+            Name = name,
+            RawReferences = new List<string>(references),
+        };
+
+        private static AssemblyGraph GraphOf(params AssemblyNodeInput[] nodes) =>
+            AssemblyGraph.Build(nodes, new Dictionary<string, string>(), new HashSet<string>());
+
+        private static AsmdefCompileDiagnostics.SourceCandidate Candidate(string assembly, string fullName) =>
+            new() { Assembly = assembly, FullName = fullName };
+
+        private static string MessageFor(string typeName, AssemblyGraph? graph, params AsmdefCompileDiagnostics.SourceCandidate[] candidates) =>
+            AsmdefCompileDiagnostics.BuildAttributionMessage(Failing, typeName, candidates, graph);
+
+        [Test]
+        public void Attribution_ReferenceAlreadyPresent_GivesUsingLine_NotMissingReference()
+        {
+            // asmdef 的 references 里明写着源程序集，真实原因是缺 using——旧文案仍断言"缺引用"
+            AsmdefCompileDiagnostics.SaveSnapshot(
+                new Dictionary<string, List<string>> { ["_Nu56.SourceA"] = new() { "Nu56.Ns.Nu56MarkerB" } },
+                TempSnapshotPath());
+            AssemblyGraphProvider.OverrideForTest = () =>
+                GraphOf(Node(Failing, "_Nu56.SourceA"), Node("_Nu56.SourceA"));
+
+            ExpectErrorLog();
+            AsmdefCompileDiagnostics.HandleAssemblyCompilationFinished(
+                "Library/ScriptAssemblies/_Nu56.P2.dll", new[] { Cs0246("Nu56MarkerB") });
+
+            var message = CapturedErrors.Single();
+            StringAssert.Contains("already references '_Nu56.SourceA'", message);
+            StringAssert.Contains("the assembly reference is NOT the problem", message);
+            StringAssert.Contains("using Nu56.Ns;", message);
+            StringAssert.Contains("'Nu56.Ns.Nu56MarkerB'", message);
+            StringAssert.DoesNotContain("missing a reference", message);
+            StringAssert.DoesNotContain("Check the references of recently changed .asmdef files", message);
+        }
+
+        [Test]
+        public void ReferenceExists_GlobalNamespace_SaysNoUsingNeeded()
+        {
+            var graph = GraphOf(Node(Failing, "S"), Node("S"));
+            var message = MessageFor("PlainType", graph, Candidate("S", "PlainType"));
+            StringAssert.Contains("already references 'S'", message);
+            StringAssert.Contains("global namespace", message);
+            StringAssert.Contains("generic", message);
+        }
+
+        [Test]
+        public void ReferenceExists_NestedType_QualifiesThroughOuterType()
+        {
+            var graph = GraphOf(Node(Failing, "S"), Node("S"));
+            var message = MessageFor("Inner", graph, Candidate("S", "Game.Outer+Inner"));
+            StringAssert.Contains("using Game;", message);
+            StringAssert.Contains("'Game.Outer.Inner'", message);
+        }
+
+        [Test]
+        public void ReferenceExists_NamespacedOuterNested_TakesWholeNamespace()
+        {
+            // 命名空间是最外层类型名之前的全部点分段——首测里 NamespaceOf 只取到第一个点（"using Nu56;"）
+            var graph = GraphOf(Node(Failing, "S"), Node("S"));
+            var message = MessageFor("Inner", graph, Candidate("S", "A.B.Outer+Inner"));
+            StringAssert.Contains("using A.B;", message);
+            StringAssert.DoesNotContain("using A;", message);
+            StringAssert.Contains("'A.B.Outer.Inner'", message);
+        }
+
+        [Test]
+        public void ReferenceExists_DeepNamespace_UsingLineIsComplete()
+        {
+            var graph = GraphOf(Node(Failing, "S"), Node("S"));
+            var message = MessageFor("MarkerB", graph, Candidate("S", "Nu56.Ns.MarkerB"));
+            StringAssert.Contains("using Nu56.Ns;", message);
+            StringAssert.DoesNotContain("using Nu56;", message, "截断的 using 行本身就是一个新的编译错误");
+        }
+
+        [Test]
+        public void AmbiguousShortName_ListsEveryOwner_InsteadOfFirstMatch()
+        {
+            var graph = GraphOf(Node(Failing), Node("A"), Node("B"));
+            var message = MessageFor("Nu56Dup", graph, Candidate("A", "Nu56Dup"), Candidate("B", "Other.Nu56Dup"));
+
+            StringAssert.Contains("2 types", message);
+            StringAssert.Contains("'Nu56Dup' in 'A'", message);
+            StringAssert.Contains("'Other.Nu56Dup' in 'B'", message, "second-match 所有者必须出现");
+            StringAssert.Contains("namespace and owner, not by the name alone", message);
+        }
+
+        [Test]
+        public void AmbiguousWithObstacle_MarksWhichCandidateCannotBeReferenced()
+        {
+            var editorSource = Node("Ed"); editorSource.IsEditorOnly = true;
+            var graph = GraphOf(Node(Failing), Node("A"), editorSource);
+            var message = MessageFor("Dup", graph, Candidate("Ed", "Dup"), Candidate("A", "Ns.Dup"));
+
+            StringAssert.Contains("'Dup' in 'Ed' (cannot be referenced: 'Ed' is Editor-only", message);
+            StringAssert.Contains("'Ns.Dup' in 'A'", message);
+        }
+
+        [Test]
+        public void SingleAddableCandidate_KeepsMissingReferenceWording()
+        {
+            var graph = GraphOf(Node(Failing), Node("S"));
+            var message = MessageFor("MarkerA", graph, Candidate("S", "MarkerA"));
+            StringAssert.Contains($"'{Failing}' is missing a reference to 'S'", message);
+            StringAssert.DoesNotContain("already references", message);
+        }
+
+        [Test]
+        public void SourceDependsOnFailing_SaysCircular_CannotBeFixedByReference()
+        {
+            var graph = GraphOf(Node(Failing), Node("S", Failing));
+            var message = MessageFor("Shared", graph, Candidate("S", "Shared"));
+
+            StringAssert.Contains("cannot fix this by adding an assembly reference", message);
+            StringAssert.Contains("circular", message);
+            StringAssert.DoesNotContain("missing a reference", message);
+        }
+
+        [Test]
+        public void EditorOnlySourceIntoRuntimeAssembly_WarnsPlayerBreak()
+        {
+            var editorSource = Node("Lib.Editor"); editorSource.IsEditorOnly = true;
+            var graph = GraphOf(Node(Failing), editorSource);
+            var message = MessageFor("EditorOnlyType", graph, Candidate("Lib.Editor", "Ns.EditorOnlyType"));
+
+            StringAssert.Contains("is Editor-only while '_Nu56.P2' builds for all platforms", message);
+            StringAssert.Contains("break Player builds", message);
+            StringAssert.DoesNotContain("missing a reference", message);
+        }
+
+        [Test]
+        public void EditorOnlySourceIntoEditorAssembly_IsAddable()
+        {
+            var editorSource = Node("Lib.Editor"); editorSource.IsEditorOnly = true;
+            var editorFailing = Node(Failing); editorFailing.IsEditorOnly = true;
+            var graph = GraphOf(editorFailing, editorSource);
+            var message = MessageFor("EditorOnlyType", graph, Candidate("Lib.Editor", "Ns.EditorOnlyType"));
+
+            StringAssert.Contains("is missing a reference to 'Lib.Editor'", message, "Editor → Editor 无边界问题");
+        }
+
+        [Test]
+        public void TestAssemblySourceIntoProduction_SaysMoveType()
+        {
+            var tests = Node("Lib.Tests"); tests.IsTestAssembly = true;
+            var graph = GraphOf(Node(Failing), tests);
+            var message = MessageFor("TestHelper", graph, Candidate("Lib.Tests", "Ns.TestHelper"));
+
+            StringAssert.Contains("is a test assembly", message);
+            StringAssert.Contains("non-test assembly", message);
+        }
+
+        [Test]
+        public void FailingReferencesUnknown_FallsBackToNameAttribution()
+        {
+            var unknown = Node(Failing, "S"); unknown.ReferencesUnknown = true;
+            var message = MessageFor("X", GraphOf(unknown, Node("S")), Candidate("S", "Ns.X"));
+
+            StringAssert.Contains("missing a reference to 'S'", message, "引用集不完整：不下'已引用'的肯定结论");
+            StringAssert.DoesNotContain("already references", message);
+        }
+
+        [Test]
+        public void FailingNotInGraph_OrGraphNull_FallsBackToNameAttribution()
+        {
+            var candidates = new[] { Candidate("Assembly-CSharp", "Game.AtpDriver") };
+            StringAssert.Contains("predefined assembly",
+                MessageFor("AtpDriver", GraphOf(Node("Unrelated")), candidates));
+            StringAssert.Contains("predefined assembly", MessageFor("AtpDriver", null, candidates));
+        }
+
+        [Test]
+        public void PredefinedSource_KeepsPredefinedWording_UnderKnownGraph()
+        {
+            var graph = GraphOf(Node(Failing));
+            var message = MessageFor("AtpDriver", graph, Candidate("Assembly-CSharp", "Game.AtpDriver"));
+            StringAssert.Contains("the type existed in 'Assembly-CSharp'", message);
+            StringAssert.Contains("give the target code its own asmdef", message);
+        }
+
+        [Test]
+        public void SnapshotCandidates_ReturnEveryOwnerInSnapshotOrder()
+        {
+            var lookup = new Dictionary<string, List<string>>
+            {
+                ["A"] = new() { "Nu56Dup" },
+                ["B"] = new() { "Other.Nu56Dup", "Game.Outer+Inner" },
+            };
+
+            var dup = AsmdefCompileDiagnostics.FindSnapshotSourceCandidates(lookup, "Nu56Dup");
+            CollectionAssert.AreEqual(new[] { "A", "B" }, dup.Select(c => c.Assembly));
+            Assert.AreEqual("Other.Nu56Dup", dup[1].FullName);
+
+            var nested = AsmdefCompileDiagnostics.FindSnapshotSourceCandidates(lookup, "Inner");
+            Assert.AreEqual(1, nested.Count);
+            Assert.AreEqual("Game.Outer+Inner", nested[0].FullName);
+
+            Assert.IsEmpty(AsmdefCompileDiagnostics.FindSnapshotSourceCandidates(lookup, "Missing"));
+        }
+
+        #endregion
 
         private void SaveDefaultSnapshot()
         {

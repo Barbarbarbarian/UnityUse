@@ -167,6 +167,7 @@ Task IDs are the only agent-facing lifecycle handles; wire request IDs stay inte
             PrintList(c, "stale_assemblies", "stale");
             PrintList(c, "never_assemblies", "never");
             PrintList(c, "failed_assemblies", "failed");
+            PrintList(c, "blocked_assemblies", "blocked (not compiled this round — upstream failed, fix the failed ones first)");
             WriteLineStr(c, "first_error", "first_error");
         }
         WriteLineBool(r, "compile_requested", "compile_requested");

@@ -251,17 +251,29 @@ namespace UnityUse.Editor.Commands
             // D9 假绿防线（2026-10-30 评测）：编译失败的测试程序集被 TestRunner 静默隐藏
             // （真实事故：asmdef 首编失败，scan 列表不含它、无任何提示）。把台账里的
             // 错误程序集附上，与 assemblies 列表互补——"存在但没编出来"从此可见。
-            // 先惰性清扫（程序集被删除的场景，防跨重启陈旧误报）。
-            CompileErrorLedger.PruneStale();
-            var broken = CompileErrorLedger.AssembliesWithErrors();
-            if (broken.Count > 0)
+            // 先惰性清扫 + 归因分类（NU-56，2026-11-25）：本轮因上游失败被跳过的程序集列为
+            // blocked_by=根因、error_count=0——把历史失败报成当前失败，与漏报同样把 agent 带偏。
+            var ledgerStatus = CompileErrorLedger.Status();
+            if (ledgerStatus.Failed.Count > 0 || ledgerStatus.Blocked.Count > 0)
             {
                 merged.compile_errors = new List<ScanCompileErrorInfo>();
-                foreach (var asm in broken)
-                {
-                    if (CompileErrorLedger.TryGet(asm, out var count, out var first))
-                        merged.compile_errors.Add(new ScanCompileErrorInfo { assembly = asm, error_count = count, first_error = first });
-                }
+                foreach (var failure in ledgerStatus.Failed)
+                    merged.compile_errors.Add(new ScanCompileErrorInfo
+                    {
+                        assembly = failure.Assembly,
+                        error_count = failure.Count,
+                        first_error = failure.First,
+                    });
+                foreach (var blocked in ledgerStatus.Blocked)
+                    merged.compile_errors.Add(new ScanCompileErrorInfo
+                    {
+                        assembly = blocked.Assembly,
+                        error_count = 0,
+                        first_error = "not compiled in the last compile round — skipped because upstream dependency '" +
+                                      string.Join("', '", blocked.BlockedBy) + "' failed to compile. Fix that first; " +
+                                      "this assembly's own sources were not compiled this round.",
+                        blocked_by = string.Join(", ", blocked.BlockedBy),
+                    });
             }
 
             return merged;
@@ -569,14 +581,44 @@ namespace UnityUse.Editor.Commands
             EditorCompileGate.RunWhenSettled(
                 () =>
                 {
-                    // 台账惰性清扫（程序集被删除 + R1b 引用文件被删除的死锁边）——查询前执行
-                    CompileErrorLedger.PruneStale();
+                    // 台账惰性清扫（程序集被删除 + R1b 引用文件被删除的死锁边）+ 归因分类——查询前执行
+                    var ledgerStatus = CompileErrorLedger.Status();
+
+                    // NU-56（2026-11-25）：目标程序集若是"本轮因上游失败被跳过"，它自身可能早已修好——
+                    // 沿用 "failed to compile" 文案会把 agent 派去改错误的文件。仍然拒绝启动（它的 dll
+                    // 是旧的，跑出来的绿不代表当前源码），但指向真正的阻塞点。
+                    if (!force && assemblyName != null &&
+                        ledgerStatus.Blocked.FirstOrDefault(b => b.Assembly == assemblyName) is { } blockedTarget)
+                    {
+                        var root = blockedTarget.BlockedBy[0];
+                        var rootFirst = CompileErrorLedger.TryGet(root, out _, out var rootFirstErr) ? rootFirstErr : "";
+                        var compileFailResult = new TestRunResultData
+                        {
+                            task_id = intentId,
+                            passed = 0,
+                            failed = 1,
+                            skipped = 0,
+                            total = 0,
+                            duration_ms = 0,
+                            failures = new List<TestFailureData>
+                            {
+                                new() { name = "<internal>", message = CompileBlockedMessage(assemblyName, root, rootFirst), stack_trace = "" },
+                            },
+                        };
+                        FinishTask(intentId, RunTestsMarker, TaskRegistry.StatusFailed,
+                            RunSummary(compileFailResult), JsonConvert.SerializeObject(compileFailResult),
+                            "compile_failed", compileFailResult.failures![0].message); // 词表不变：动作仍是"修编译再重试"，区别在文案
+                        return;
+                    }
 
                     // D9 假绿防线（2026-10-30 评测）：编译沉降后先查错误台账——目标程序集
                     // 挂了 TestRunner 根本看不见它，total:0 会被当成"全绿"。此处直接报错终态。
                     // --force 为知情逃生口（R1a，2026-10-30 消费侧验收：与 dll 时效守卫同语义）
-                    if (!force && assemblyName != null && CompileErrorLedger.TryGet(assemblyName, out var errCount, out var firstErr))
+                    if (!force && assemblyName != null &&
+                        ledgerStatus.Failed.FirstOrDefault(f => f.Assembly == assemblyName) is { } failedTarget)
                     {
+                        var errCount = failedTarget.Count;
+                        var firstErr = failedTarget.First;
                         var compileFailResult = new TestRunResultData
                         {
                             task_id = intentId,
@@ -650,6 +692,17 @@ namespace UnityUse.Editor.Commands
                 });
             return true;
         }
+
+        /// <summary>
+        /// run_tests 编译门禁文案（NU-56）：目标程序集本轮因上游失败被跳过。它自身可能早已修好——
+        /// 仍拒绝启动（dll 是旧的，跑出来的绿不代表当前源码），但指向真正的阻塞点。
+        /// </summary>
+        internal static string CompileBlockedMessage(string assemblyName, string root, string rootFirst) =>
+            $"Test run NOT started: target assembly '{assemblyName}' was NOT compiled in the last compile round — " +
+            $"it was skipped because its upstream dependency '{root}' failed to compile (first: {rootFirst}). " +
+            $"'{assemblyName}' itself may already be fixed. Fix '{root}' first " +
+            "(refresh_assets + get_logs --level=error), then retry — or pass --force to run whatever the " +
+            "runner can still see (the previously compiled dll).";
 
         /// <summary>
         /// D9-R1 dll 时效守卫的实现：返回作用域内"有源文件晚于其已编入内容"的程序集名。
@@ -1030,6 +1083,8 @@ namespace UnityUse.Editor.Commands
         public string assembly = "";
         public int error_count = 0;
         public string first_error = "";
+        /// <summary>NU-56：非空 = 该程序集本轮因上游失败被跳过（列阻塞它的根因），error_count 为 0。</summary>
+        public string? blocked_by = null;
     }
 
     [Serializable]

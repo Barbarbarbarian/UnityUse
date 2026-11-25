@@ -916,6 +916,21 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **验证：** NU-69 实现批（CommandRequest/Response + 包侧 Request/ErrorResponse + 信标三层 stamp；TransportTests +4 双向兼容检查；headless 全量）。
 
+### 2026-11-25: 编译错误归因——台账按轮次分类 + hint 先查程序集图（NU-56）
+
+**问题：** asmdef 工程里编译错误的"程序集归因"会错位，hint 把 agent 派去修错误的文件。BioMed 评测记为 D11（仅一句话记录，现场已不可得）；UnitySandbox 受控复现出全部机制。**A 台账陈旧归因**（影响最大）：上游失败时 Bee 跳过其下游，下游没有 assemblyCompilationFinished 事件、条目不刷新，上一轮的失败被当成本轮失败上报——已修好的程序集仍报 "failed (1 errors)" 并带陈旧错误文本；三个消费面同病（script_compile 裁决、scan_tests.compile_errors、run_tests 门禁），first_error 还是台账字典序首项而非根因。**B** 层 2 hint 无条件断言"缺引用"，而引用其实已存在（真实原因是缺 using，LLM 代码最常见的 CS0246 形态）。**C** 短名有多个所有者时只报 first-match。**D** Editor-only 源的"加引用"在 Editor 里能过但埋下 Player 构建断裂。已排除：事件串线（同时失败的程序集各自归因自己的类型）、BioMed 同名类型指错源（项目短名零碰撞）。
+
+**决策：**
+- **归因按编译轮次，不按时间戳**：compilationStarted 开轮，本轮收到失败事件的才是当前失败；其余条目若（经传递）依赖某个本轮失败 → 改判"被阻塞"（`blocked_assemblies` / `blocked_by`），无上游解释 → 按现状上报。
+- **NotRequired 即验证**：本轮 NotRequired（产物与上次成功一致）且未被阻塞的条目直接剪枝，即使整次构建失败——修正 CompileWindowLedger 里"失败构建的 NotRequired 一律不当验证"的保守面。实测被跳过的下游也可能发 NotRequired，故阻塞判定优先于"已验证"。
+- **图未知一律 fail-closed**：分类与"已验证"剪枝都要求图已知、包含该程序集、其引用集完整；否则保留原上报。宁可多报失败，不可漏报——漏报就是陈旧 dll 上的假绿，正是 D9 防线要堵的。
+- **依赖图从 asmdef 资产解析**：UnityEditor.Compilation.Assembly 不暴露 asmdef 之间的引用（compiledAssemblyReferences 只列预编译引用，2022.3 实测），只能读 asmdef 的 references（名字 / GUID / 旧式对象数组）。预编译 DLL 引用经已加载程序集名识别为外部引用，悬空引用把节点标记为"引用未知"。测试程序集没有专用标志（AssemblyFlags 只有 EditorAssembly），按引用 nunit.framework / TestRunner 识别。
+- **hint 的结论纪律**：下"缺引用"之前先查图——已引用 → 给出 using 行或全限定名（快照里有全名）；多候选 → 列全并标明哪个能加；加不了 → 说明结构性原因（成环 / 跨 Editor·Tests 边界）。图未知或引用集不完整时退回名字归因，不猜。
+- **不新增错误类型词表**：run_tests 门禁的"被上游阻塞"仍报 `compile_failed`——agent 已有识别逻辑对应的动作（修编译再重试）不变，区别由文案承载。
+- **被阻塞者仍拒绝启动测试**：它的 dll 是旧的，跑出来的绿不代表当前源码；门禁只是改为指向真正的阻塞点。
+
+**验证：** headless 1599/0（新增 41 例：依赖图 11 / 台账 10 / 裁决 3 / 归因 16 / 门禁文案 1）。UnitySandbox 活体四阶段：五条归因在真实编译图上逐条符合设计（已引用 → `using Nu56.Ns;`、同名双所有者、Editor-only 障碍、引用确实缺失与预定义源沿用原文案）；同一场景修复前后对照——P2 从 failed 移入 blocked_by {SourceA}、first_error 由叶子错误变为根因、还原成与上次成功一致的 Y 经 NotRequired 剪枝消失、修掉根因后 P2 自行恢复。run_tests 门禁文案未能活体触发（位于场景未保存保护检查之后，未替人存盘），抽成纯函数以单测锁定。首测抓到 NamespaceOf 只取到第一个点（产出 `using Nu56;`）——截断的 using 行本身就是一个新的编译错误，已修并加边界用例。沙箱探针已清理。
+
 ---
 
 ## 附录：设计模式参考

@@ -929,19 +929,23 @@ namespace UnityUse.Editor.Commands
                 newestDllMtime = newest.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
             var failed = new List<RefreshCompileNote.FailedCompile>();
+            var blocked = new List<RefreshCompileNote.BlockedCompile>();
             try
             {
-                CompileErrorLedger.PruneStale();
-                foreach (var name in CompileErrorLedger.AssembliesWithErrors())
+                // Status() 内含惰性清扫 + 归因分类（NU-56）：本轮因上游失败被跳过的程序集是
+                // "被阻塞"而非"失败"，不进 failed/first_error——曾把已修好的程序集报成当前失败
+                var status = CompileErrorLedger.Status();
+                failed = status.Failed.Select(f => new RefreshCompileNote.FailedCompile
                 {
-                    if (CompileErrorLedger.TryGet(name, out var count, out var firstMsg))
-                        failed.Add(new RefreshCompileNote.FailedCompile
-                        {
-                            Assembly = name,
-                            ErrorCount = count,
-                            FirstError = firstMsg,
-                        });
-                }
+                    Assembly = f.Assembly,
+                    ErrorCount = f.Count,
+                    FirstError = f.First,
+                }).ToList();
+                blocked = status.Blocked.Select(b => new RefreshCompileNote.BlockedCompile
+                {
+                    Assembly = b.Assembly,
+                    BlockedBy = b.BlockedBy,
+                }).ToList();
             }
             catch (Exception ex)
             {
@@ -949,7 +953,7 @@ namespace UnityUse.Editor.Commands
                 Debug.LogWarning($"[UnityUse] script_compile: ledger query failed: {ex.Message}");
             }
 
-            return RefreshCompileNote.Compose(stale, never, failed, EditorApplication.isFocused, newestDllMtime, preState, raced);
+            return RefreshCompileNote.Compose(stale, never, failed, EditorApplication.isFocused, newestDllMtime, preState, raced, blocked);
         }
 
     }

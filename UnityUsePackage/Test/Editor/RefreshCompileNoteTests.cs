@@ -193,6 +193,73 @@ namespace UnityUse.Test
         }
 
         [Test]
+        public void Blocked_SkippedByUpstream_IsNotReportedAsFailed_RootLeads()
+        {
+            // NU-56（2026-11-25 UnitySandbox 复现）：下游本轮被跳过，其上一轮失败曾被当成本轮失败。
+            // Leaf.Tests 故意同时出现在 failed 入参里：Compose 须防御性剔除（正常调用方经 Status() 已分流）
+            var v = RefreshCompileNote.Compose(
+                null, null,
+                new List<RefreshCompileNote.FailedCompile>
+                {
+                    Failed("Leaf.Tests", 1, "Assets/Tests/Old.cs(1,22): error CS0246: 'X'"),
+                    Failed("Root.Runtime", 2, "Assets/Runtime/Broken.cs(3,1): error CS1002: ; expected"),
+                },
+                editorFocused: true, newestDllMtime: null,
+                blockedAssemblies: new List<RefreshCompileNote.BlockedCompile>
+                {
+                    new() { Assembly = "Leaf.Tests", BlockedBy = { "Root.Runtime" } },
+                });
+
+            Assert.AreEqual(RefreshCompileNote.StateFailed, v.state);
+            CollectionAssert.AreEqual(new List<string> { "Root.Runtime" }, v.failed_assemblies,
+                "被跳过的程序集不进 failed——它的失败是历史");
+            CollectionAssert.AreEqual(new List<string> { "Leaf.Tests" }, v.blocked_assemblies);
+            CollectionAssert.AreEqual(new List<string> { "Root.Runtime" }, v.blocked_by["Leaf.Tests"]);
+            StringAssert.Contains("CS1002", v.first_error, "first_error 取自根因，不是台账字典序首项");
+            StringAssert.Contains("Root.Runtime (2 errors)", v.note);
+            StringAssert.Contains("NOT compiled this round", v.note);
+            StringAssert.Contains("Leaf.Tests (upstream Root.Runtime failed)", v.note);
+            StringAssert.Contains("stale", v.note);
+            StringAssert.DoesNotContain("Leaf.Tests (1 errors)", v.note, "陈旧错误计数不得以当前失败的面目出现");
+        }
+
+        [Test]
+        public void Blocked_WithMultipleRoots_MapsEachSkippedAssembly()
+        {
+            var v = RefreshCompileNote.Compose(
+                null, null,
+                new List<RefreshCompileNote.FailedCompile>
+                {
+                    Failed("A.Tests", 1, "a"),
+                    Failed("R1.Runtime", 1, "r1"),
+                    Failed("R2.Runtime", 1, "r2"),
+                },
+                editorFocused: true, newestDllMtime: null,
+                blockedAssemblies: new List<RefreshCompileNote.BlockedCompile>
+                {
+                    new() { Assembly = "A.Tests", BlockedBy = { "R1.Runtime", "R2.Runtime" } },
+                });
+
+            CollectionAssert.AreEqual(new List<string> { "R1.Runtime", "R2.Runtime" }, v.failed_assemblies,
+                "有下游被跳过的根因排最前；被阻塞者不进 failed（即便误传入参）");
+            StringAssert.Contains("A.Tests (upstream R1.Runtime/R2.Runtime failed)", v.note);
+        }
+
+        [Test]
+        public void NoBlocked_NoteKeepsLegacyShape()
+        {
+            var v = RefreshCompileNote.Compose(
+                null, null,
+                new List<RefreshCompileNote.FailedCompile> { Failed("A.Runtime", 1, "CS1002") },
+                editorFocused: true, newestDllMtime: null);
+
+            Assert.IsEmpty(v.blocked_assemblies);
+            Assert.IsEmpty(v.blocked_by);
+            StringAssert.DoesNotContain("NOT compiled this round", v.note);
+            StringAssert.Contains("— dlls were not rewritten", v.note, "无被跳过程序集时沿用原文案");
+        }
+
+        [Test]
         public void NoOpPointer_SilentOnFirstAndFourth_FiresOnSecondAndThird()
         {
             Assert.IsNull(RefreshCompileNote.NoOpPointer(0));

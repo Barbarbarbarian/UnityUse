@@ -1543,6 +1543,28 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Compile verdict no longer reports skipped assemblies as failed (NU-56)** — when an assembly fails
+  to compile, Unity skips the assemblies that depend on it; their error-ledger entries from an earlier
+  round were still reported as current failures (`failed_assemblies`, `first_error`, `scan_tests`
+  `compile_errors`, the `run_tests` compile gate) with stale error text, sending the agent to "fix" an
+  assembly that was already correct. The ledger is now classified per compile round: only assemblies
+  that failed in the last round are failures; assemblies skipped because an upstream dependency failed
+  move to the new `blocked_assemblies` / `blocked_by` fields, the note names the root, and
+  `first_error` is taken from a root failure. `scan_tests` lists them with `error_count: 0` and a
+  `blocked_by` root; the `run_tests` gate names the upstream root to fix instead of claiming the
+  target assembly failed to compile. An entry whose assembly was verified unchanged in the last round
+  (NotRequired) and is not blocked is pruned even when another assembly failed. Classification reads
+  the assembly graph parsed from asmdef references; when the graph is unavailable every ledger entry is
+  still listed as failed.
+- **`UnityUse status` prints `blocked_assemblies`** in the compile section (text output).
+- **CS0246 attribution hint checks the assembly graph before concluding "missing a reference" (NU-56)**
+  — three wrong directions fixed: (1) the failing asmdef already references the assembly that defines
+  the type (the usual real cause is a missing `using`) — the hint now says the reference is not the
+  problem and gives the exact `using` line or fully-qualified name; (2) several loaded assemblies define
+  a type with the same short name — all owners are listed instead of the first match; (3) adding the
+  reference cannot work (circular dependency, or an Editor-only / test assembly consumed by an
+  assembly that is neither) — the hint explains why and where to move the code or the type. The hint
+  falls back to the previous name-only wording whenever the graph is unknown.
 - **Short-name ambiguity errors: no duplicate candidates, no off-topic advice (NU-65)** — three fixes
   to the "short name 'X' is ambiguous" error, found when a benchmark runner hit bare `Scene`:
   (1) the short-name index could list the same type twice: its duplicate guard compared against the

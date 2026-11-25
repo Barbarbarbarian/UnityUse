@@ -97,6 +97,13 @@ cd UnityUseCli && dotnet run -- scan
 # Step 0 (2026-10-31): every refresh_assets response carries `script_compile` (state + note) —
 # the server-side freshness verdict; `UnityUse status` pulls the full snapshot
 # (identity/play/compile/USL). Read those before hand-rolling any freshness check.
+# Failed state (2026-11-25): failed_assemblies = assemblies that failed in the LAST compile round
+# only; blocked_assemblies/blocked_by = assemblies skipped because an upstream dependency failed
+# (earlier errors are stale — fix the failed roots, do not edit the blocked ones); first_error comes
+# from a root failure. Classification needs the asmdef dependency graph; graph unknown → every
+# ledger entry is listed as failed (fail-closed). The CS0246 `[UnityUse][asmdef]` hint consults the
+# same graph: "already references" (→ gives the using line), all owners of an ambiguous short name,
+# and why a reference cannot be added (cycle / Editor-only / test assembly).
 # Its cutoff is NOT the dll mtime (verified 2026-11-06, UnitySandbox experiments): CompileWindowLedger
 # (Library/UnityUse.compile-windows.json) records each build's compilationStarted time per assembly.
 # Bee EARLY-CUTS identical output (touch / git checkout / revert-to-last-good): Csc reruns, but

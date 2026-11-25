@@ -437,6 +437,8 @@ UnityUse status --tasks              # stub 响应丢失时恢复任务句柄
 
 `script_compile` 的截止线是产出或确认当前 dll 的那次编译的**起点**，而不是 dll mtime：内容相同的改动（touch、git checkout、改坏后恢复原样）编译一次即被确认——产物逐字节相同时 Unity 不复制 dll，mtime 不动属正常；编译进行中保存的编辑早于 dll 文件却不在 dll 里，会报 `stale` 并在 `raced_assemblies` / `raced_files` 中点名，再 refresh 一次即可。
 
+`failed` 态按**最近一轮编译**归因：`failed_assemblies` 只列本轮真正编译失败的程序集；依赖它们、本轮被跳过的程序集进 `blocked_assemblies`，`blocked_by` 给出各自的上游根因。被跳过程序集的旧错误是历史，不要去改它们——先修 `failed_assemblies` 里的（`first_error` 取自有下游被跳过的根因）。`scan_tests` 的 `compile_errors` 对这类程序集给 `error_count: 0` 和 `blocked_by`；`run_tests` 的编译门禁同样指向上游根因。程序集依赖图取自 asmdef 的 references，图不可用时所有台账条目按失败上报。
+
 失败的代码会转储到 `Temp/last_error_code.ucmd`——修正出错部分后用 `execute_script Temp/last_error_code.ucmd` 重跑即可。
 
 ### 文档命令（离线自助）

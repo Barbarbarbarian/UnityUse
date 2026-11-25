@@ -21,6 +21,15 @@ namespace UnityUse.Editor
     /// 成功逐字节相同，Unity 发 NotRequired 而非 Finished）由 CompileWindowLedger 代为剪枝。
     /// 陈旧条目防护：PruneStale() 剔除"既不在当前编译清单、又没有 dll"的程序集
     /// （asmdef/目录被删除的场景），由 TestCommands 在查询前调用。
+    /// <para>
+    /// 归因新鲜度（NU-56，2026-11-25 UnitySandbox 复现）：上游程序集编译失败时 Bee 跳过其下游，
+    /// 下游没有 assemblyCompilationFinished 事件，条目不刷新——上一轮的失败曾被当成本轮失败上报
+    /// （已修好的测试程序集仍被报 "failed (1 errors)" 并带陈旧错误文本，agent 被派去修错的程序集）。
+    /// 现按编译轮次判定：compilationStarted 开轮，本轮收到失败事件的才是当前失败；其余条目若
+    /// （经传递）依赖某个本轮失败，改判"被上游阻塞"（Status().Blocked，不进 failed 列表）；
+    /// 本轮收到 NotRequired（产物与上次成功一致）且图已知、未被阻塞的，直接剪枝。
+    /// 图未知一律保留原上报（fail-closed：宁可多报失败，不可漏报）。
+    /// </para>
     /// </summary>
     [InitializeOnLoad]
     internal static class CompileErrorLedger
@@ -54,6 +63,108 @@ namespace UnityUse.Editor
 
             CompilationPipeline.assemblyCompilationFinished -= Handle;
             CompilationPipeline.assemblyCompilationFinished += Handle;
+            CompilationPipeline.compilationStarted -= OnCompilationStarted;
+            CompilationPipeline.compilationStarted += OnCompilationStarted;
+            CompilationPipeline.assemblyCompilationNotRequired -= OnNotRequired;
+            CompilationPipeline.assemblyCompilationNotRequired += OnNotRequired;
+        }
+
+        // 编译轮次状态：域内存活即可——编译失败不重载域；编译成功重载时条目已被成功事件/
+        // NotRequired 剪枝清空。编辑器重启后 _roundActive=false，全部条目按现状上报
+        // （盘上的坏源码仍在），直到下一轮编译给出事实。
+        private static bool _roundActive;
+        private static readonly HashSet<string> _failedThisRound = new(StringComparer.Ordinal);
+        private static readonly HashSet<string> _notRequiredThisRound = new(StringComparer.Ordinal);
+
+        /// <summary>internal 化：测试直接驱动轮次（静态构造的订阅在 batchmode 下被守卫跳过）。</summary>
+        internal static void OnCompilationStarted(object _)
+        {
+            _roundActive = true;
+            _failedThisRound.Clear();
+            _notRequiredThisRound.Clear();
+        }
+
+        internal static void OnNotRequired(string assemblyPath)
+        {
+            if (!CompileWindowLedger.IsEditorScriptAssemblyEvent(assemblyPath)) return;
+            _notRequiredThisRound.Add(NormalizeAssemblyName(assemblyPath));
+        }
+
+        /// <summary>测试用：回到"编辑器刚启动、尚未编译"的状态。</summary>
+        internal static void ResetRoundForTest()
+        {
+            _roundActive = false;
+            _failedThisRound.Clear();
+            _notRequiredThisRound.Clear();
+        }
+
+        /// <summary>本轮编译失败（编译失败）的程序集快照。</summary>
+        internal sealed class FailureInfo
+        {
+            public string Assembly = "";
+            public int Count;
+            public string First = "";
+            public string? File;
+        }
+
+        /// <summary>本轮未被编译的程序集——被列出的上游根因（本轮失败）阻塞。</summary>
+        internal sealed class BlockedInfo
+        {
+            public string Assembly = "";
+            public List<string> BlockedBy = new();
+        }
+
+        internal sealed class LedgerStatus
+        {
+            /// <summary>当前失败（含图未知/轮次未知时按现状上报的全部条目）。</summary>
+            public List<FailureInfo> Failed = new();
+            /// <summary>历史失败条目，本轮因上游失败被跳过——不是当前失败。</summary>
+            public List<BlockedInfo> Blocked = new();
+        }
+
+        /// <summary>
+        /// 台账的归因视图（先惰性清扫）。轮次未开或图不可用时 Blocked 恒空、Failed 即全部条目。
+        /// </summary>
+        internal static LedgerStatus Status()
+        {
+            PruneStale();
+            var status = new LedgerStatus();
+            var graph = _roundActive ? AssemblyGraphProvider.Current : null;
+            foreach (var kv in Load())
+            {
+                var entry = kv.Value;
+                var failure = new FailureInfo
+                {
+                    Assembly = kv.Key,
+                    Count = entry?.count ?? 0,
+                    First = entry?.first ?? "",
+                    File = entry?.file,
+                };
+                if (graph == null || _failedThisRound.Contains(kv.Key) || !graph.Contains(kv.Key))
+                {
+                    status.Failed.Add(failure);
+                    continue;
+                }
+                var roots = _failedThisRound
+                    .Where(failed => graph.DependsTransitively(kv.Key, failed))
+                    .ToList();
+                if (roots.Count == 0) status.Failed.Add(failure); // 本轮未刷新且无上游失败解释：按现状上报
+                else status.Blocked.Add(new BlockedInfo { Assembly = kv.Key, BlockedBy = roots });
+            }
+            return status;
+        }
+
+        /// <summary>该程序集是否为"本轮因上游失败被跳过"；是则给出根因列表。</summary>
+        internal static bool TryGetBlocked(string assemblyName, out List<string> blockedBy)
+        {
+            blockedBy = new List<string>();
+            foreach (var blocked in Status().Blocked)
+            {
+                if (blocked.Assembly != assemblyName) continue;
+                blockedBy = blocked.BlockedBy;
+                return true;
+            }
+            return false;
         }
 
         // internal 化：headless 直接驱动（Player 域路径过滤用例）。静态构造的订阅在
@@ -78,10 +189,12 @@ namespace UnityUse.Editor
             // 存储层统一单行化（防注入路径绕过 Handle 的 Sanitize）
             store[assemblyName] = new Entry { count = count, first = Sanitize(firstMessage), at = DateTime.Now.ToString("o"), file = file };
             Save(store);
+            _failedThisRound.Add(assemblyName); // 本轮的失败事实（Status() 据此区分当前失败与历史条目）
         }
 
         internal static void Clear(string assemblyName)
         {
+            _failedThisRound.Remove(assemblyName);
             var store = Load();
             if (!store.Remove(assemblyName)) return;
             Save(store);
@@ -100,13 +213,17 @@ namespace UnityUse.Editor
         public static List<string> AssembliesWithErrors() => Load().Keys.ToList();
 
         /// <summary>
-        /// 惰性清扫，两条规则（run_tests/scan_test 查询前调用）：
+        /// 惰性清扫，三条规则（run_tests/scan_test/裁决查询前调用）：
         /// ① 程序集被删除：既不在当前编译清单、Library/ScriptAssemblies 又没有 dll 的条目剔除
         ///   （不清扫则陈旧记录会让 scan_test 的 compile_errors 跨重启误报）；
         /// ② R1b 死锁边（2026-10-30 消费侧验收）：错误引用的源文件已从盘上删除——此时 Bee 空转
         ///   （内容哈希驱动，删文件后源集与上次成功编译一致 → 无重编译 → 无成功事件 → 永不剪枝），
         ///   台账残留导致 run_tests 永久拒绝。文件不在即剪，"删除即修复"当场生效。
         ///   旧记录（file 为 null）跳过规则②。
+        /// ③ NU-56（2026-11-25）：本轮 NotRequired（产物与上次成功一致 = 当前源无错）且未被上游
+        ///   失败阻塞 → 剪枝。只在轮次活跃、图已知且包含该程序集、其引用集完整时生效——否则
+        ///   "未被阻塞"不可判，保留条目（防陈旧 dll 上的假绿）。失败构建里被跳过的下游也可能发
+        ///   NotRequired，故必须先排除被阻塞者。
         /// </summary>
         public static void PruneStale()
         {
@@ -117,6 +234,7 @@ namespace UnityUse.Editor
                 StringComparer.Ordinal);
             var projectRoot = Directory.GetParent(Application.dataPath)!.FullName;
             var dllDir = Path.Combine(projectRoot, "Library", "ScriptAssemblies");
+            AssemblyGraph? graph = _roundActive ? AssemblyGraphProvider.Current : null;
             var changed = false;
             foreach (var name in store.Keys.ToList())
             {
@@ -124,6 +242,15 @@ namespace UnityUse.Editor
                 // 规则②：引用文件已删除 → 剪枝（比规则①先判——文件删除是更明确的"已处理"信号）
                 if (!string.IsNullOrEmpty(entry?.file) &&
                     !File.Exists(Path.Combine(projectRoot, entry.file)))
+                {
+                    store.Remove(name);
+                    changed = true;
+                    continue;
+                }
+                // 规则③：本轮已验证无错且未被阻塞 → 剪枝
+                if (_roundActive && _notRequiredThisRound.Contains(name) && !_failedThisRound.Contains(name) &&
+                    graph != null && graph.Contains(name) && !graph.ReferencesUnknown(name) &&
+                    !_failedThisRound.Any(failed => graph.DependsTransitively(name, failed)))
                 {
                     store.Remove(name);
                     changed = true;

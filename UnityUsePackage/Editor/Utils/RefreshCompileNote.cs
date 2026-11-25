@@ -39,9 +39,17 @@ namespace UnityUse.Editor.Utils
             public string FirstError = "";
         }
 
+        /// <summary>本轮未被编译的程序集——被上游根因（FailedCompile）阻塞（NU-56）。</summary>
+        public sealed class BlockedCompile
+        {
+            public string Assembly = "";
+            public List<string> BlockedBy = new();
+        }
+
         /// <summary>裁决结果（Newtonsoft 物理字段名，wire snake_case 惯例，同 TestRunResultData.duration_ms）。
         /// 列表恒填原始事实（机器可读），state/note 才是头条选择。raced_* 是 stale 的子集：源文件在
-        /// 产出当前 dll 的那次编译进行中被改动——dll 比文件新却不含该编辑（CompileWindowLedger）。</summary>
+        /// 产出当前 dll 的那次编译进行中被改动——dll 比文件新却不含该编辑（CompileWindowLedger）。
+        /// blocked_*（NU-56）：上一轮失败、本轮因上游失败被跳过的程序集——它们的失败是历史，不是当前。</summary>
         [Serializable]
         public class ScriptCompileVerdict
         {
@@ -53,6 +61,9 @@ namespace UnityUse.Editor.Utils
             public string first_error = "";
             public List<string> raced_assemblies = new();
             public List<string> raced_files = new();
+            public List<string> blocked_assemblies = new();
+            /// <summary>被跳过程序集 → 阻塞它的本轮失败根因。</summary>
+            public Dictionary<string, List<string>> blocked_by = new();
         }
 
         /// <summary>
@@ -60,6 +71,8 @@ namespace UnityUse.Editor.Utils
         /// 推论——失败不重写 dll）；never 与 failed 可并存（首次编译即失败），note 按 failed 报。
         /// 后台诊断后缀只挂在"编译尚未发生"的两态（stale/never）——失败态编译已经跑过，与焦点无关。
         /// 失焦不是显式编译的统一闸门；提示应引导检查主循环、模态、导入/编译状态、Play 和重载锁。
+        /// blocked（NU-56）：本轮因上游失败被跳过的程序集不进 failed；有下游被跳过的失败（根因）排
+        /// 最前，first_error 取自它——否则 first_error 是台账字典序首项（任意历史顺序）。
         /// </summary>
         public static ScriptCompileVerdict Compose(
             List<string>? staleAssemblies,
@@ -68,18 +81,33 @@ namespace UnityUse.Editor.Utils
             bool editorFocused,
             string? newestDllMtime,
             bool preState = true,
-            Dictionary<string, List<string>>? racedFiles = null)
+            Dictionary<string, List<string>>? racedFiles = null,
+            List<BlockedCompile>? blockedAssemblies = null)
         {
             staleAssemblies ??= new List<string>();
             neverAssemblies ??= new List<string>();
             failedAssemblies ??= new List<FailedCompile>();
             racedFiles ??= new Dictionary<string, List<string>>();
+            blockedAssemblies ??= new List<BlockedCompile>();
+
+            // 被阻塞者不是当前失败：调用方正常不会把它放进 failed（Status() 已分流），这里防御性剔除
+            var blockedSet = new HashSet<string>(
+                blockedAssemblies.Select(b => b.Assembly), StringComparer.Ordinal);
+            failedAssemblies = failedAssemblies.Where(f => !blockedSet.Contains(f.Assembly)).ToList();
+
+            // 根因优先（NU-56）：有下游被跳过的失败排最前，first_error 取自它——否则 first_error 是
+            // 台账字典序首项（任意历史顺序），agent 被一个叶子失败带偏离真正的阻塞点
+            var roots = new HashSet<string>(
+                blockedAssemblies.SelectMany(b => b.BlockedBy), StringComparer.Ordinal);
+            failedAssemblies = failedAssemblies.OrderByDescending(f => roots.Contains(f.Assembly)).ToList();
 
             var v = new ScriptCompileVerdict
             {
                 stale_assemblies = staleAssemblies,
                 never_assemblies = neverAssemblies,
                 failed_assemblies = failedAssemblies.Select(f => f.Assembly).ToList(),
+                blocked_assemblies = blockedAssemblies.Select(b => b.Assembly).ToList(),
+                blocked_by = blockedAssemblies.ToDictionary(b => b.Assembly, b => b.BlockedBy, StringComparer.Ordinal),
                 raced_assemblies = racedFiles.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList(),
                 raced_files = racedFiles.OrderBy(kv => kv.Key, StringComparer.Ordinal)
                     .SelectMany(kv => kv.Value).Take(MaxRacedFiles).ToList(),
@@ -98,6 +126,16 @@ namespace UnityUse.Editor.Utils
                     f.ErrorCount > 0 ? $"{f.Assembly} ({f.ErrorCount} errors)" : f.Assembly));
                 v.note = $"last compile FAILED for: {list} — dlls were not rewritten; read the errors " +
                          $"(get_logs --level=error) and refresh again after fixing. first: {v.first_error}";
+                if (blockedAssemblies.Count > 0)
+                {
+                    var blockedText = string.Join("; ", blockedAssemblies.Select(b =>
+                        $"{b.Assembly} (upstream {string.Join("/", b.BlockedBy)} failed)"));
+                    v.note = $"last compile FAILED for: {list}. NOT compiled this round — skipped because an " +
+                             $"upstream dependency failed: {blockedText}. Their earlier errors are stale: fix the " +
+                             $"failed assemblies above first and do not edit the skipped ones for this. dlls were not " +
+                             $"rewritten; read the errors (get_logs --level=error) and refresh again after fixing — " +
+                             $"errors logged before this compile belong to earlier rounds. first: {v.first_error}";
+                }
                 return v;
             }
 

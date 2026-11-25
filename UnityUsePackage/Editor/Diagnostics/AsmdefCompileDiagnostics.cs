@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Compilation;
@@ -24,6 +25,13 @@ namespace UnityUse.Editor
     /// 成功编译"的产物（编译失败的程序集不会进入域），据此把 {程序集名 → 类型全名集合}
     /// 持久化到 Library/UnityUse/lastGoodTypes.json。无快照（首次/清库）时本层静默降级。
     /// 报错文本不包含 "error CS" 字样，避免被 headless 测试门的编译错误 grep 误伤。
+    /// </para>
+    /// <para>
+    /// 归因先查程序集图（NU-56，2026-11-25 UnitySandbox 复现）：旧文案无条件断言"缺引用"，
+    /// 而引用其实已存在时（真实原因是缺 using——LLM 写代码最常见的 CS0246 形态）它把 agent
+    /// 派去翻 .asmdef；短名在多个程序集各有定义时只报 first-match 一个所有者。现在：
+    /// 引用已存在 → 直接给 using 行/全限定名；多候选 → 列全并标明哪个可加；加不了（成环 /
+    /// 跨 Editor·Tests 边界）→ 说明结构性原因与正路。图未知时退回修复前的名字归因。
     /// </para>
     /// </summary>
     [InitializeOnLoad]
@@ -92,10 +100,10 @@ namespace UnityUse.Editor
                 {
                     if (!_reportedThisCompilation.Add(assemblyName + "|" + typeName)) continue;
 
-                    var sourceAssembly = FindSnapshotSourceAssembly(snapshot, typeName);
-                    if (sourceAssembly == null) continue; // 快照中不存在 → 新类型/拼写错误，不制造噪音
+                    var candidates = FindSnapshotSourceCandidates(snapshot, typeName);
+                    if (candidates.Count == 0) continue; // 快照中不存在 → 新类型/拼写错误，不制造噪音
 
-                    Debug.LogError(BuildAttributionMessage(assemblyName, typeName, sourceAssembly));
+                    Debug.LogError(BuildAttributionMessage(assemblyName, typeName, candidates, AssemblyGraphProvider.Current));
                 }
             }
             catch (Exception ex)
@@ -152,11 +160,92 @@ namespace UnityUse.Editor
             return null;
         }
 
+        /// <summary>CS0246 短名在快照里的一个候选来源（程序集 + 类型全名）。</summary>
+        internal sealed class SourceCandidate
+        {
+            public string Assembly = "";
+            public string FullName = "";
+        }
+
         /// <summary>
-        /// 归因报错（现象 → 原因 → 修复步骤）。来源程序集是预定义程序集与 asmdef 程序集时
-        /// 原因不同，分开措辞。注意：不写 "error CS" 字面量（headless 测试门按此 grep 编译失败）。
+        /// 快照里名字匹配的全部候选（全名精确，或以 ".短名"/"+短名" 结尾），按快照顺序。
         /// </summary>
-        internal static string BuildAttributionMessage(string failingAssembly, string typeName, string sourceAssembly)
+        internal static List<SourceCandidate> FindSnapshotSourceCandidates(
+            Dictionary<string, List<string>> snapshot, string typeName)
+        {
+            var result = new List<SourceCandidate>();
+            if (snapshot == null || string.IsNullOrEmpty(typeName)) return result;
+            var dotSuffix = "." + typeName;
+            var plusSuffix = "+" + typeName;
+            foreach (var kv in snapshot)
+            {
+                foreach (var fullName in kv.Value)
+                {
+                    if (string.IsNullOrEmpty(fullName)) continue;
+                    if (fullName == typeName ||
+                        fullName.EndsWith(dotSuffix, StringComparison.Ordinal) ||
+                        fullName.EndsWith(plusSuffix, StringComparison.Ordinal))
+                    {
+                        result.Add(new SourceCandidate { Assembly = kv.Key, FullName = fullName });
+                    }
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 归因报错（现象 → 原因 → 修复步骤），按程序集图分四路（NU-56）。图未知（采集失败 /
+        /// 失败程序集不在编译清单 / 其引用集不完整）时不下"已引用/成环"的结论，退回名字归因。
+        /// 注意：不写 "error CS" 字面量（headless 测试门按此 grep 编译失败）。
+        /// </summary>
+        internal static string BuildAttributionMessage(
+            string failingAssembly, string typeName, IReadOnlyList<SourceCandidate> candidates, AssemblyGraph? graph)
+        {
+            if (graph == null || !graph.Contains(failingAssembly) || graph.ReferencesUnknown(failingAssembly))
+                return BuildMissingReferenceMessage(failingAssembly, typeName, candidates[0].Assembly);
+
+            // 引用已存在：缺的是命名空间，不是程序集引用
+            var referenced = candidates
+                .Where(c => graph.ReferencesDirectly(failingAssembly, c.Assembly))
+                .ToList();
+            if (referenced.Count > 0)
+                return BuildReferenceExistsMessage(failingAssembly, typeName, referenced);
+
+            // 未引用：逐候选看"加引用"是否可行
+            var addable = new List<SourceCandidate>();
+            var obstacles = new Dictionary<SourceCandidate, (string description, string fix)>();
+            foreach (var candidate in candidates)
+            {
+                if (ReflectionHelper.IsPredefinedScriptAssemblyName(candidate.Assembly)) continue;
+                var obstacle = DescribeObstacle(failingAssembly, candidate, graph);
+                if (obstacle.HasValue) obstacles[candidate] = obstacle.Value;
+                else addable.Add(candidate);
+            }
+
+            if (addable.Count > 0)
+            {
+                // 恰有一个可加的 asmdef 候选且无歧义 → "缺引用"结论成立，沿用原文案
+                if (candidates.Count == 1)
+                    return BuildMissingReferenceMessage(failingAssembly, typeName, addable[0].Assembly);
+                return BuildAmbiguousMessage(failingAssembly, typeName, candidates, obstacles);
+            }
+
+            // 没有任何候选能靠加引用解决
+            var onlyPredefined = candidates.Where(c => ReflectionHelper.IsPredefinedScriptAssemblyName(c.Assembly)).ToList();
+            if (onlyPredefined.Count > 0)
+                return BuildMissingReferenceMessage(failingAssembly, typeName, onlyPredefined[0].Assembly);
+
+            var parts = obstacles.Select(kv =>
+                $"'{kv.Key.FullName}' in '{kv.Key.Assembly}': {kv.Value.description}. {kv.Value.fix}");
+            return
+                $"{LogTag} CS0246 '{typeName}': '{failingAssembly}' cannot fix this by adding an assembly reference — " +
+                $"{string.Join(" / ", parts)}";
+        }
+
+        /// <summary>
+        /// "缺引用"文案。来源程序集是预定义程序集与 asmdef 程序集时原因不同，分开措辞。
+        /// </summary>
+        internal static string BuildMissingReferenceMessage(string failingAssembly, string typeName, string sourceAssembly)
         {
             if (ReflectionHelper.IsPredefinedScriptAssemblyName(sourceAssembly))
             {
@@ -176,6 +265,95 @@ namespace UnityUse.Editor
                 $"Most likely cause: '{failingAssembly}' is missing a reference to '{sourceAssembly}' " +
                 "(or that .asmdef was renamed/deleted). " +
                 "Check the references of recently changed .asmdef files.";
+        }
+
+        /// <summary>引用已存在——真实原因在命名空间层。快照里有全名，直接给 using 行。</summary>
+        internal static string BuildReferenceExistsMessage(
+            string failingAssembly, string typeName, IReadOnlyList<SourceCandidate> referenced)
+        {
+            var sources = string.Join(" and ", referenced.Select(c => $"'{c.Assembly}'").Distinct());
+            var matches = string.Join("; ", referenced.Select(c => $"'{c.FullName}' in '{c.Assembly}'"));
+            var first = referenced[0];
+            var ns = NamespaceOf(first.FullName);
+            string fix;
+            if (ns.Length == 0)
+            {
+                fix = $"It sits in the global namespace there (no using needed) — check the spelling, the generic " +
+                      $"type arguments (e.g. 'Foo<T>' when 'Foo' is generic) and whether the type is nested in " +
+                      $"another type.";
+            }
+            else if (first.FullName.IndexOf('+') >= 0)
+            {
+                fix = $"Fix: add 'using {ns};' and qualify it through the outer type — " +
+                      $"'{first.FullName.Replace('+', '.')}'.";
+            }
+            else
+            {
+                fix = $"Fix: add 'using {ns};' to the file, or write the fully-qualified name '{first.FullName}'.";
+            }
+            return
+                $"{LogTag} CS0246 '{typeName}': '{failingAssembly}' already references {sources} — the assembly " +
+                $"reference is NOT the problem. The name matches: {matches}. {fix}";
+        }
+
+        /// <summary>短名命中多个程序集：列全候选并标明哪个能加、哪个加不了——不再只报 first-match。</summary>
+        internal static string BuildAmbiguousMessage(
+            string failingAssembly, string typeName, IReadOnlyList<SourceCandidate> candidates,
+            IReadOnlyDictionary<SourceCandidate, (string description, string fix)> obstacles)
+        {
+            var listed = candidates.Select(c =>
+                obstacles.TryGetValue(c, out var obstacle)
+                    ? $"'{c.FullName}' in '{c.Assembly}' (cannot be referenced: {obstacle.description})"
+                    : $"'{c.FullName}' in '{c.Assembly}'");
+            return
+                $"{LogTag} CS0246 '{typeName}': the short name matches {candidates.Count} types from the last " +
+                $"successful compilation — {string.Join("; ", listed)} — and '{failingAssembly}' references none " +
+                $"of them. Most likely cause: '{failingAssembly}' is missing a reference to the one you mean (or " +
+                "that .asmdef was renamed/deleted). Decide by the type's namespace and owner, not by the name " +
+                $"alone, then add that assembly to '{failingAssembly}''s .asmdef references.";
+        }
+
+        /// <summary>
+        /// "给 failing 加上对 candidate 所在程序集的引用"行不通的结构性原因；可行返回 null。
+        /// </summary>
+        internal static (string description, string fix)? DescribeObstacle(
+            string failingAssembly, SourceCandidate candidate, AssemblyGraph graph)
+        {
+            var source = candidate.Assembly;
+            if (graph.DependsTransitively(source, failingAssembly))
+            {
+                return ($"'{source}' already depends on '{failingAssembly}' (directly or through its references), " +
+                        "so the reference would be circular and Unity drops it",
+                        $"Fix: move the code in '{source}' that needs '{failingAssembly}' into '{failingAssembly}' " +
+                        $"or into a third assembly both can reference, or move '{candidate.FullName}' into " +
+                        $"'{failingAssembly}'.");
+            }
+            if (graph.IsEditorOnly(source) && !graph.IsEditorOnly(failingAssembly))
+            {
+                return ($"'{source}' is Editor-only while '{failingAssembly}' builds for all platforms — the " +
+                        "reference would compile in the Editor but break Player builds",
+                        $"Fix: move this code into an Editor-only assembly, or move '{candidate.FullName}' into a " +
+                        "runtime assembly.");
+            }
+            if (graph.IsTestAssembly(source) && !graph.IsTestAssembly(failingAssembly))
+            {
+                return ($"'{source}' is a test assembly (it references the test framework) — production " +
+                        "assemblies must not reference it",
+                        $"Fix: move '{candidate.FullName}' into a non-test assembly.");
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 全名 = 命名空间 . 外层类型 (+ 嵌套类型)*：命名空间是最外层类型名之前的全部点分段
+        /// （"Nu56.Ns.MarkerB" → "Nu56.Ns"；"Game.Outer+Inner" → "Game"；"PlainType" → ""）。
+        /// </summary>
+        private static string NamespaceOf(string fullName)
+        {
+            var outerEnd = fullName.IndexOf('+');
+            var outerDeclaration = outerEnd >= 0 ? fullName.Substring(0, outerEnd) : fullName;
+            var lastDot = outerDeclaration.LastIndexOf('.');
+            return lastDot > 0 ? outerDeclaration.Substring(0, lastDot) : "";
         }
 
         /// <summary>
