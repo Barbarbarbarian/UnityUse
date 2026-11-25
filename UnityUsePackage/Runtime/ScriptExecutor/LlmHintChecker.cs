@@ -109,6 +109,80 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 解析失败路径的命名参数定向提示（2026-11-25 NU-71 裁决②尾巴）：命名参数
+        /// Foo(name: value) 解析必败，1.0 冻结"不支持"（1.x 可作纯加法引入，NU-68 替换
+        /// 政策——不改任何 1.0 合法脚本含义）。触发条件由调用方保证：antlrErrors 非空。
+        /// 与 AWAIT_SYNTAX 等同族，但判定走括号上下文栈扫描（见 HasNamedArgumentCall）
+        /// </summary>
+        public static LlmHint NamedArgumentsHint()
+        {
+            return new LlmHint
+            {
+                code = "NAMED_ARGUMENTS",
+                message = "The script failed to parse and contains named arguments (Foo(name: value)) — " +
+                          "named arguments are not supported in UCMD (frozen at 1.0).",
+                suggestion = "Pass arguments positionally in declaration order: Foo(1, \"x\") instead of " +
+                             "Foo(count: 1, name: \"x\") — check the parameter list with script_ref if unsure"
+            };
+        }
+
+        /// <summary>
+        /// 命名参数事故形态判定（实参位锚定的括号上下文栈扫描）：仅当 ident: 的 ident
+        /// 紧跟在「括号层内、最近开括号是 ( 」的实参起始位（( 之后，或该 ( 层内的逗号
+        /// 之后）才判命中。关键区分：逗号在 {} 内是对象初始化器属性分隔——UCMD 匿名
+        /// 对象 name: 属性合法，{ a: 1, b: 2 } 的 "b:" 不得命中（首轮正则版
+        /// (?<=[(,]\s*) 恰被这个逗号击穿，headless 误报守卫抓回）。三元 a : b /
+        /// switch 的 case X:/default:（ident 非实参起始）天然不落网；字面量/注释先掩码
+        /// </summary>
+        public static bool HasNamedArgumentCall(string script)
+        {
+            if (string.IsNullOrEmpty(script)) return false;
+            var s = MaskLiteralsAndComments(script);
+            var stack = new System.Collections.Generic.Stack<char>();
+            bool argStart = false;
+            int i = 0, n = s.Length;
+            while (i < n)
+            {
+                char c = s[i];
+                if (c == '(' || c == '{' || c == '[')
+                {
+                    stack.Push(c);
+                    argStart = c == '(';   // 只有 ( 层开启实参位；{ [ 的首个元素不是实参
+                    i++;
+                    continue;
+                }
+                if (c == ')' || c == '}' || c == ']')
+                {
+                    if (stack.Count > 0) stack.Pop();
+                    argStart = false;
+                    i++;
+                    continue;
+                }
+                if (c == ',')
+                {
+                    // ( 层内的逗号 = 实参分隔 → 下一个 token 重新进入实参位判定
+                    argStart = stack.Count > 0 && stack.Peek() == '(';
+                    i++;
+                    continue;
+                }
+                if (argStart && (char.IsLetter(c) || c == '_'))
+                {
+                    int j = i;
+                    while (j < n && (char.IsLetterOrDigit(s[j]) || s[j] == '_')) j++;
+                    int k = j;
+                    while (k < n && char.IsWhiteSpace(s[k])) k++;
+                    if (k < n && s[k] == ':') return true;
+                    // 该实参位被普通表达式占据：其后表达式内部的 ':'（三元等）不再判定
+                    argStart = false;
+                    i = j;
+                    continue;
+                }
+                i++;
+            }
+            return false;
+        }
+
+        /// <summary>
         /// 已知的 LLM 错误模式（正则预编译）
         /// </summary>
         private static readonly (string Code, Regex Regex, string Message, string Suggestion)[] Patterns =

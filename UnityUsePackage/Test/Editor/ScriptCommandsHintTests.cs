@@ -376,5 +376,45 @@ namespace UnityUse.Test.Editor {
 			Assert.IsTrue(result.success, "正常流程不应被收紧破坏");
 			Assert.IsFalse(File.Exists(fullPath), "成功执行后临时 .ucmd 应被删除");
 		}
+
+		[Test]
+		public void NamedArguments_ParseError_ReturnsNamedArgumentsHint()
+		{
+			// Foo(x: 1) 解析必败（命名参数 1.0 冻结"不支持"，NU-71 裁决②）→ NAMED_ARGUMENTS；
+			// 实参跨行形态一并锁定（锚 (?<=[(,]\s*) 的 \s* 跨换行）
+			var path = WriteTempScript("hint_named_args_test.ucmd",
+				"var t = FindObject(\"Player\");\n" +
+				"SetPos(t,\n" +
+				"    x: 1,\n" +
+				"    y: 2);\n");
+
+			ExpectFailureLogs(1);
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+
+			Assert.IsFalse(result.success, "命名参数应解析失败");
+			CollectionAssert.Contains(result.llm_hints.Select(h => h.code).ToList(), "NAMED_ARGUMENTS",
+				"解析失败且实参位含 name: 形态时应返回 NAMED_ARGUMENTS 定向提示");
+		}
+
+		[Test]
+		public void LegalColonShapes_UnrelatedParseError_NoNamedArgumentsHint()
+		{
+			// 误报面锁定：解析因 2L（INT_SUFFIX）失败，脚本含全部合法冒号形态——
+			// 匿名对象 name: 属性、三元 a : b、switch 的 case X:/default: 都不得触发
+			// NAMED_ARGUMENTS（锚定实参位 + 掩码的双重防线）
+			var path = WriteTempScript("hint_named_args_misfire_test.ucmd",
+				"var o = new { name: \"x\", mode: 2 };\n" +
+				"var r = mode > 1 ? o.name : \"fallback\";\n" +
+				"switch (mode) { case 1: return \"one\"; default: return \"other\"; }\n" +
+				"return 2L;\n");
+
+			ExpectFailureLogs(1);
+			var result = ScriptCommands.ExecuteScript(ParamsJson(path));
+
+			Assert.IsFalse(result.success, "2L 应解析失败（INT_SUFFIX 事故形态）");
+			var codes = result.llm_hints?.Select(h => h.code).ToList() ?? new List<string>();
+			CollectionAssert.DoesNotContain(codes, "NAMED_ARGUMENTS",
+				"匿名对象冒号属性/三元/switch case 不得误触发 NAMED_ARGUMENTS");
+		}
 	}
 }

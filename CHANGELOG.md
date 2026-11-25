@@ -12,6 +12,14 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`NAMED_ARGUMENTS` llm_hint** — named arguments (`Foo(x: 1)`) are frozen as "not supported" at 1.0
+  (NU-71 ruling ②: a later version may still add them as a purely additive feature per the NU-68
+  replacement policy); the parse-failure path now emits a targeted hint (AWAIT_SYNTAX family) instead
+  of a bare `Unexpected token: ':'`. The trigger is a paren-context stack scan — `ident:` only fires
+  at the argument-start position of an open `(` (a comma inside `{}` is an object-initializer
+  property separator, not an argument separator) — on literal/comment-masked source, so legal colon
+  shapes — anonymous object `{ name: v }` properties, ternary `a : b`, switch `case X:`/`default:` —
+  never misfire even when the script fails to parse for an unrelated reason
 - **Wire protocol version slot (NU-69)** — `CommandRequest`/`CommandResponse` now carry
   `protocol_version` (stamped `1` by all senders; absent on pre-slot peers reads as `1`, since they
   speak v1 semantics), and the UDP beacon payload carries `version` (parsed into scan results; old

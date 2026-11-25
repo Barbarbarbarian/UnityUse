@@ -387,6 +387,11 @@ namespace UnityUse.ScriptExecutor
                         result.llm_hints.Add(LlmHintChecker.YieldSyntaxHint());
                     if (AsyncModifierRegex.IsMatch(script))
                         result.llm_hints.Add(LlmHintChecker.AsyncSyntaxHint());
+                    // 命名参数事故形态（2026-11-25 NU-71 裁决②尾巴）：Foo(x: 1) 解析必败，
+                    // 1.0 冻结"不支持"。与上面三个词形提示不同：冒号形态需掩码匹配
+                    //（字面量里的 "time: 5" 不得触发），判定收在 LlmHintChecker.HasNamedArgumentCall
+                    if (LlmHintChecker.HasNamedArgumentCall(script))
+                        result.llm_hints.Add(LlmHintChecker.NamedArgumentsHint());
                     return result;
                 }
 

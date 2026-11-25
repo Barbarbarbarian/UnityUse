@@ -11,7 +11,7 @@ Security blocking (reflection writes, arbitrary `Invoke`, the file system, the m
 | Syntax | Behavior | Alternative |
 |------|------|------|
 | `await` / `lock` | Treated as variable names (`Variable 'lock' is not declared`) | UCMD executes synchronously on a single thread; no async/locking needed |
-| Named arguments `Foo(arg: 1)` | `Unexpected token: ':'` (rejection semantics frozen at 1.0; a later version may still add them as a purely additive feature — no valid 1.0 script changes meaning, per the NU-68 replacement policy) | Pass arguments positionally |
+| Named arguments `Foo(arg: 1)` | `Unexpected token: ':'` (rejection semantics frozen at 1.0; a later version may still add them as a purely additive feature — no valid 1.0 script changes meaning, per the NU-68 replacement policy). A `NAMED_ARGUMENTS` llm_hint fires on this parse failure | Pass arguments positionally |
 | Rectangular arrays `int[,]`, `new int[3,4]` | Not supported — the `MULTIDIM_ARRAY` hint fires and points to the alternatives (frozen at 1.0) | Use jagged `int[][]` (`new int[n][]` + per-row `new int[m]`) or `List<List<T>>` |
 | Nested-brace jagged initializers `new int[][] { {1,2} }` / `int[][] g = { {1}, {2} };` | Not supported (parse error — flat initializers cannot express nested rows; frozen at 1.0) | Use the sized form `new int[n][]` with per-row assignment, or `List<List<T>>` |
 | `default` literal (paren-less form) | Not supported (`default(T)` works) | `default(T)` |
