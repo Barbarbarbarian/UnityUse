@@ -27,11 +27,31 @@ namespace UnityUse.Test
                 client.Client.ReceiveTimeout = 3000;
 
                 var probe = Encoding.ASCII.GetBytes(UdpBeacon.ProbeMagic);
-                client.Send(probe, probe.Length, new IPEndPoint(IPAddress.Loopback, UdpBeacon.BeaconPort));
-
                 var endpoint = new IPEndPoint(IPAddress.Any, 0);
-                var reply = client.Receive(ref endpoint);
-                var json = Encoding.UTF8.GetString(reply);
+
+                // NU-64：batchmode 冷启动首跑 loopback UDP 往返偶发丢包/延迟（2026-11-22 发布评估
+                // 两连跑实证：首跑 3s 超时、60s 后复跑全绿；bind 成功、无端口占用——非代码回归，
+                // 判定环境型 flake）。本用例探测重试最多 3 次、间隔 500ms；IgnoresNonProbePackets
+                // 的 500ms"无应答"语义一个字不动。
+                byte[]? reply = null;
+                SocketException? lastTimeout = null;
+                for (var attempt = 1; attempt <= 3 && reply == null; attempt++)
+                {
+                    try
+                    {
+                        client.Send(probe, probe.Length, new IPEndPoint(IPAddress.Loopback, UdpBeacon.BeaconPort));
+                        reply = client.Receive(ref endpoint);
+                    }
+                    catch (SocketException ex)
+                    {
+                        lastTimeout = ex;
+                        if (attempt < 3) System.Threading.Thread.Sleep(500);
+                    }
+                }
+                Assert.IsNotNull(reply,
+                    $"beacon reply not received after 3 probe attempts (last: {lastTimeout?.Message})");
+
+                var json = Encoding.UTF8.GetString(reply!);
 
                 StringAssert.Contains("\"name\":\"unity_use_testhost\"", json);
                 StringAssert.Contains("\"port\":62299", json);
