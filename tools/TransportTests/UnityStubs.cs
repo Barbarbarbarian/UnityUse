@@ -31,6 +31,21 @@ namespace UnityUse.Runtime.Commands
             JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer) =>
             throw new NotSupportedException();
     }
+
+    // NU-97：CommandHandler 的 JsonSettings 新增了 UnityValueTypeConverter（真实实现引用
+    // UnityEngine 值类型，无法在无 UnityEngine 的 TransportTests 编译域存在）——桩与
+    // UnityObjectConverter 同款：只为让 CommandHandler.cs 编译通过，TransportTests 的
+    // 载荷全是字符串形态，不会走到任何 Unity 值类型序列化
+    public sealed class UnityValueTypeConverter : JsonConverter
+    {
+        public override bool CanConvert(Type objectType) => false;
+        public override bool CanRead => false;
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer) =>
+            throw new NotSupportedException();
+        public override object ReadJson(
+            JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer) =>
+            throw new NotSupportedException();
+    }
 }
 
 namespace UnityUse.Runtime.Models
