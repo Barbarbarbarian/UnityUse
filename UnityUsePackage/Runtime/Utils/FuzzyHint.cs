@@ -70,7 +70,7 @@ namespace UnityUse.Runtime.Utils
 			if (string.IsNullOrEmpty(json)) return null;
 			try
 			{
-				var obj = Newtonsoft.Json.Linq.JObject.Parse(json);
+				var obj = Newtonsoft.Json.Linq.JObject.Parse(json!);
 				if (obj.Count == 0) return null;
 
 				var legal = new[] { "scene_path", "instance_id", "asset_path" };   // 优先序

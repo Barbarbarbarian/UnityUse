@@ -527,7 +527,7 @@ namespace UnityUse.ScriptExecutor
             reason = string.Empty;
             if (string.IsNullOrEmpty(s)) return false;
 
-            if (s.Contains("://") || s.StartsWith("//") || s.StartsWith("\\"))
+            if (s!.Contains("://") || s.StartsWith("//") || s.StartsWith("\\"))
             {
                 reason = $"URI '{TrimForMessage(s)}'";
                 return true;

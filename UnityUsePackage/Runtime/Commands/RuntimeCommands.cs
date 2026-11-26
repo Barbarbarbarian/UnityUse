@@ -109,7 +109,7 @@ namespace UnityUse.Runtime
             if (!string.IsNullOrEmpty(parametersJson))
             {
                 StatusTaskParams? selector = null;
-                try { selector = JsonConvert.DeserializeObject<StatusTaskParams>(parametersJson); }
+                try { selector = JsonConvert.DeserializeObject<StatusTaskParams>(parametersJson!); }
                 catch (Exception ex) { return new ErrorResponse { Error = $"Invalid status parameters: {ex.Message}" }; }
                 if (selector?.task_id != null && selector.tasks)
                     return new ErrorResponse { Error = "task_id and tasks are mutually exclusive" };
@@ -823,7 +823,7 @@ namespace UnityUse.Runtime
                 outputPath = Path.Combine(Application.temporaryCachePath, outputPath);
             }
 
-            if (RuntimeScreenshotWatcher.HasActivePath(outputPath))
+            if (RuntimeScreenshotWatcher.HasActivePath(outputPath!))
             {
                 return new RuntimeScreenshotResult
                 {

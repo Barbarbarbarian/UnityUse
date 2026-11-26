@@ -270,7 +270,7 @@ namespace UnityUse.Runtime.Communication
                     {
                         var pj = frame["parameters_json"]?.ToString();
                         if (!string.IsNullOrEmpty(pj))
-                            proof = Newtonsoft.Json.Linq.JObject.Parse(pj)["proof"]?.ToString() ?? "";
+                            proof = Newtonsoft.Json.Linq.JObject.Parse(pj!)["proof"]?.ToString() ?? "";
                     }
                     catch { /* 参数畸形按空 proof 处理 */ }
 
