@@ -1554,6 +1554,28 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`execute_stdin --args` now accepts the same shell-escaped JSON as the other execute commands** —
+  the `--args`/`--args-file` parse block was copy-pasted into three commands and drifted: only
+  `execute_stdin` lost the `NormalizeJsonArgs` fallback, so PowerShell-style escaped JSON
+  (`--args '{\"a\":1}'`) parsed fine on `execute_code`/`execute_script` but failed with
+  "Invalid JSON for --args" on `execute_stdin`. All three commands now share one parser
+  (`TryParseScriptArgs`); error output is also consistent (reason + received payload) — verified
+  end-to-end: the previously failing form now parses and reaches Unity
+- **Dictionary compound assignment/`++` on a missing key now gets the DEF-2 diagnosis** — the
+  friendly missing-key error (wrong-key hint + existing-key list, added 2026-11-18 after 43
+  silent-null assignments) existed only on the plain read path; `d["k"] += v` / `d["k"]++` read
+  through a second indexer helper whose dict branch was a bare `dict[index]`, silently producing
+  null and failing with a misleading "cannot increment" message instead. Both read paths share one
+  check now
+- **CS0246 snapshot attribution no longer aborts on a null type-name entry** — the single-result
+  snapshot lookup lacked the null-entry guard its multi-candidate sibling had; a null name in the
+  last-good-types snapshot would NRE through the attribution pass and be swallowed by the outer
+  catch, silently disabling attribution for that assembly until the next successful compile. The
+  lookup now delegates to the guarded implementation
+- **Log-ring backfill failure is no longer fully silent** — if reading the persisted log tail
+  fails at domain reload, `get_logs --since` continuity breaks with no explanation; the backfill
+  catch now emits a `Debug.LogWarning` naming the broken contract (same loud-failure discipline as
+  the `--since` parse error in the same file)
 - **Error ledger no longer records backslash-separated assembly paths as ghost entries** — the
   `assemblyCompilationFinished` guard already accepts `\` separators (it compares after normalizing to
   `/`), but the error ledger's own path-to-name step only stripped `/` directories. A path such as

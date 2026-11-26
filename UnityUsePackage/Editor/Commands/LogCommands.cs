@@ -26,8 +26,11 @@ namespace UnityUse.Editor.Commands {
 				try {
 					_logHistory.AddRange(LogRingPersistence.LoadTail(4000));
 			}
-			catch (Exception) {
-				// 回灌失败不影响启动
+			catch (Exception ex) {
+				// 回灌失败不影响启动，但 --since 轮询契约依赖这条连续性——不能全静默：
+				// 同文件 GetLogs 对 since 解析失败显式报错是同一纪律（静默跳过会让轮询方
+				// 拿上一轮 marker 当本轮结果）。留一条警告，agent 才能解释为何要重读完整日志。
+				Debug.LogWarning($"[UnityUse] log tail backfill failed, get_logs --since continuity may break across domain reloads: {ex.Message}");
 			}
 			Application.logMessageReceived += OnLogMessageReceived;
 		}

@@ -100,33 +100,7 @@ Examples:
             }
         }
 
-        // Parse args JSON to dictionary
-        Dictionary<string, object>? scriptArgs = null;
-        if (!string.IsNullOrEmpty(argsJson))
-        {
-            try
-            {
-                // 先直接解析原始 JSON：标准 JSON 自身已支持内嵌转义引号（如 fields_json 值本身是 JSON 字符串）。
-                // 从 --args-file 读入的内容或 MCP 转发的标准 JSON 走这条路径，保持 \" 不被破坏。
-                scriptArgs = JsonSerializer.Deserialize<Dictionary<string, object>>(argsJson);
-            }
-            catch (JsonException)
-            {
-                // Fallback：原始解析失败时，尝试 Normalize 处理 PowerShell/CMD 命令行的外层引号风格
-                // （如 '{\"name\":\"X\"}' 或 "{\"name\":\"X\"}"），再解析一次。
-                try
-                {
-                    var normalized = NormalizeJsonArgs(argsJson);
-                    scriptArgs = JsonSerializer.Deserialize<Dictionary<string, object>>(normalized);
-                }
-                catch (JsonException ex)
-                {
-                    WriteError($"Invalid JSON for --args: {ex.Message}");
-                    WriteError($"Received: {argsJson}");
-                    return;
-                }
-            }
-        }
+        if (!TryParseScriptArgs(argsFile, argsJson, out Dictionary<string, object>? scriptArgs)) return;
 
         // Execute script
         ExecuteAsync(scriptPath, contextPath, scriptArgs, deleteOnSuccess, timeoutMs).Wait();
@@ -432,23 +406,7 @@ Examples:
         }
     }
 
-    private static string? GetStringValue(JsonElement obj, string name)
-    {
-        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.String)
-        {
-            return prop.GetString();
-        }
-        return null;
-    }
 
-    private static int GetIntValue(JsonElement obj, string name)
-    {
-        if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
-        {
-            return prop.GetInt32();
-        }
-        return 0;
-    }
 
     /// <summary>从原文判定脚本级失败：外层 success=true 但 result.success=false（脚本执行失败）。</summary>
     private static bool LooksLikeScriptFailure(string jsonStr)
@@ -465,30 +423,5 @@ Examples:
         {
             return false;
         }
-    }
-
-    /// <summary>
-    /// Normalize JSON args string from various PowerShell/CMD quoting styles
-    /// （execute_script / execute_code / execute_stdin 共用）
-    /// </summary>
-    internal static string NormalizeJsonArgs(string argsJson)
-    {
-        argsJson = argsJson.Trim();
-
-        // 1. Remove outer single quotes: '{"name":"Enemy"}' -> {"name":"Enemy"}
-        if (argsJson.StartsWith('\'') && argsJson.EndsWith('\''))
-        {
-            argsJson = argsJson[1..^1];
-        }
-        // 2. Remove outer double quotes: "{\"name\":\"Enemy\"}" -> {\"name\":\"Enemy\"}
-        else if (argsJson.StartsWith('"') && argsJson.EndsWith('"'))
-        {
-            argsJson = argsJson[1..^1];
-        }
-
-        // 3. Unescape backslash-escaped quotes (PowerShell style): {\"name\":\"Enemy\"} -> {"name":"Enemy"}
-        argsJson = argsJson.Replace("\\\"", "\"");
-
-        return argsJson;
     }
 }

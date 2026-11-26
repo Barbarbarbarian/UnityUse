@@ -142,23 +142,12 @@ namespace UnityUse.Editor
         /// </summary>
         internal static string? FindSnapshotSourceAssembly(Dictionary<string, List<string>> snapshot, string typeName)
         {
+            // 与 FindSnapshotSourceCandidates 同一匹配语义（全名精确 / .短名 / +短名，快照顺序）取首个。
+            // 曾各写一份循环而这份漏了空名守卫（candidates 版有 if (IsNullOrEmpty(fullName)) continue）：
+            // 快照列表里出现 null 全名时此处 NRE，被 HandleAssemblyCompilationFinished 的总 catch 吞掉，
+            // 该程序集整轮归因静默失效——委托单一实现后守卫随之而来。
             if (snapshot == null || string.IsNullOrEmpty(typeName)) return null;
-            var dotSuffix = "." + typeName;
-            var plusSuffix = "+" + typeName;
-
-            foreach (var kv in snapshot)
-            {
-                foreach (var fullName in kv.Value)
-                {
-                    if (fullName == typeName ||
-                        fullName.EndsWith(dotSuffix, StringComparison.Ordinal) ||
-                        fullName.EndsWith(plusSuffix, StringComparison.Ordinal))
-                    {
-                        return kv.Key;
-                    }
-                }
-            }
-            return null;
+            return FindSnapshotSourceCandidates(snapshot, typeName).FirstOrDefault()?.Assembly;
         }
 
         /// <summary>CS0246 短名在快照里的一个候选来源（程序集 + 类型全名）。</summary>

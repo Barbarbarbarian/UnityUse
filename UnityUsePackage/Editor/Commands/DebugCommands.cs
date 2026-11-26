@@ -317,9 +317,9 @@ namespace UnityUse.Editor.Commands
     {
         public static bool IsNumericType(this object obj)
         {
-            return obj is int || obj is long || obj is float || obj is double
-                || obj is decimal || obj is short || obj is byte
-                || obj is uint || obj is ulong || obj is ushort || obj is sbyte;
+            // 数值 11 型清单的唯一权威在 ReflectionHelper.IsNumericType（Type 层）——
+            // 此处曾是第二份手抄清单（家族收敛残留）；装箱值的 GetType() 判定与模式匹配等价
+            return obj != null && ReflectionHelper.IsNumericType(obj.GetType());
         }
     }
 }

@@ -109,6 +109,21 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
+        public void SnapshotLookup_ToleratesNullFullNameEntries()
+        {
+            // 旧单结果版缺 IsNullOrEmpty(fullName) 守卫（candidates 版有）：快照列表里的 null 全名
+            // 会让查找 NRE，被 HandleAssemblyCompilationFinished 的总 catch 吞掉后整轮归因静默失效。
+            // 收敛到单一实现（candidates 版带守卫）后，null 条目被跳过、查找照常命中。
+            var lookup = new Dictionary<string, List<string>>
+            {
+                ["A"] = new List<string> { null!, "Game.AtpDriver" },
+            };
+            Assert.AreEqual("A", AsmdefCompileDiagnostics.FindSnapshotSourceAssembly(lookup, "AtpDriver"),
+                "null 全名条目必须被跳过而不是 NRE");
+            Assert.AreEqual("A", AsmdefCompileDiagnostics.FindSnapshotSourceCandidates(lookup, "AtpDriver")[0].Assembly);
+        }
+
+        [Test]
         public void ExtractCs0246TypeNames_FiltersAndDedupes()
         {
             var messages = new[]

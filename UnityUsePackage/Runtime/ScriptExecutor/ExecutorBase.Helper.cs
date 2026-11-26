@@ -243,6 +243,31 @@ namespace UnityUse.ScriptExecutor
         /// 索引器读取（容器与下标已求值）——与 EvaluateIndexer 的读取语义一致
         /// (bounds 检查/string/字典),供复合赋值/自增在"地址只求值一次"的前提下读旧值。
         /// </summary>
+        /// <summary>
+        /// 字典缺键显式报错（2026-11-18 DEF-2，run3f S2：43 次赋值写空"零错误成功"）。
+        /// 根因：Dictionary&lt;K,V&gt; 的非泛型 IDictionary 显式实现缺键静默返回 null
+        /// （泛型 this[K] 才抛 KeyNotFound）——UCMD 恰走非泛型接口，C# 语义被悄悄放宽。
+        /// agent 手里的 key 几乎总来自切片/拼接，"差一位"是高频形态，静默 null 即写空。
+        /// EvaluateIndexer（普通读）与 ReadIndexerValue（复合赋值/自增的读路径）共用——
+        /// 后者此前漏了这份诊断：d["k"] = v 缺键响亮报错而 d["k"] += v 缺键静默写空
+        /// （拷贝漂移，2026-11-26 收敛为单一检查）。
+        /// </summary>
+        private static void ThrowIfDictionaryKeyMissing(IDictionary dict, object index, IndexerExpression indexer)
+        {
+            if (dict.Contains(index)) return;
+            var sample = new List<string>();
+            foreach (var k in dict.Keys)
+            {
+                sample.Add(k?.ToString() ?? "null");
+                if (sample.Count >= 5) break;
+            }
+            var more = dict.Count > 5 ? $" (+{dict.Count - 5} more)" : "";
+            throw new ScriptRuntimeException(indexer.Line, indexer.Column,
+                $"KeyNotFoundException: key '{index}' not found in dictionary — " +
+                $"this is almost always a wrong key (slice off-by-one / typo). Existing keys: " +
+                $"{string.Join(", ", sample)}{more}. Read them back first (foreach over the dict, or parseJson the source) if unsure.");
+        }
+
         private static object ReadIndexerValue(object target, object index, IndexerExpression indexer)
         {
             if (target == null)
@@ -277,6 +302,7 @@ namespace UnityUse.ScriptExecutor
 
             if (target is IDictionary dict)
             {
+                ThrowIfDictionaryKeyMissing(dict, index, indexer);
                 return dict[index];
             }
 

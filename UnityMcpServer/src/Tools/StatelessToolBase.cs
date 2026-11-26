@@ -158,38 +158,21 @@ public abstract class StatelessToolBase
     }
 
     private static string AppendConnectInfo(string json, ConnectResult result)
-    {
-        try
+        => RewriteJsonObject(json, writer =>
         {
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-            if (root.ValueKind == JsonValueKind.Object)
-            {
-                using var stream = new MemoryStream();
-                using var writer = new Utf8JsonWriter(stream);
-                writer.WriteStartObject();
-                foreach (var prop in root.EnumerateObject())
-                    prop.WriteTo(writer);
-                writer.WriteString("_auto_connected_to", result.ProjectName);
-                // 打中的工程路径：多编辑器并开时 agent 第一时间核对目标（2026-10-27 路径寻址）
-                if (!string.IsNullOrEmpty(result.ProjectPath))
-                    writer.WriteString("_auto_connected_path", result.ProjectPath);
-                if (!string.IsNullOrEmpty(result.UnityVersion))
-                    writer.WriteString("_unity_version", result.UnityVersion);
-                if (!string.IsNullOrEmpty(result.RenderPipeline))
-                    writer.WriteString("_render_pipeline", result.RenderPipeline);
-                if (!string.IsNullOrEmpty(result.CurrentScene))
-                    writer.WriteString("_current_scene", result.CurrentScene);
-                if (result.IsPlaying)
-                    writer.WriteBoolean("_is_playing", true);
-                writer.WriteEndObject();
-                writer.Flush();
-                return Encoding.UTF8.GetString(stream.ToArray());
-            }
-            return json;
-        }
-        catch { return json; }
-    }
+            writer.WriteString("_auto_connected_to", result.ProjectName);
+            // 打中的工程路径：多编辑器并开时 agent 第一时间核对目标（2026-10-27 路径寻址）
+            if (!string.IsNullOrEmpty(result.ProjectPath))
+                writer.WriteString("_auto_connected_path", result.ProjectPath);
+            if (!string.IsNullOrEmpty(result.UnityVersion))
+                writer.WriteString("_unity_version", result.UnityVersion);
+            if (!string.IsNullOrEmpty(result.RenderPipeline))
+                writer.WriteString("_render_pipeline", result.RenderPipeline);
+            if (!string.IsNullOrEmpty(result.CurrentScene))
+                writer.WriteString("_current_scene", result.CurrentScene);
+            if (result.IsPlaying)
+                writer.WriteBoolean("_is_playing", true);
+        }, appendEvenIfNotObject: false);
 
     private sealed record AutoScanResult(string? PipeName, string? TcpHost, int? TcpPort, bool IsTcp, PipeInfo? Pipe, string? Error);
 
@@ -236,6 +219,38 @@ public abstract class StatelessToolBase
     protected static string Error(string message)
     {
         return JsonSerializer.Serialize(new ErrorResponse { Error = message }, JsonOptions);
+    }
+
+    /// <summary>
+    /// "复制 stub JSON 的全部既有字段并追加字段"的共享骨架。InteractionTools 的 wait 系列
+    /// （MergeWaitStatus / AppendWaitResult）与本类 AppendConnectInfo 曾各写一份逐行相同的
+    /// 实现：Parse → 逐属性写入新对象 → 追加字段 → flush；解析失败返回原文（增强是尽力而为，
+    /// 主结果不受影响）。非对象根的语义由 appendAlways 区分：wait 系列追加到空对象（对
+    /// 非 JSON stub 也给得出 wait 状态），connect 注入返回原文。
+    /// </summary>
+    protected static string RewriteJsonObject(string json, Action<Utf8JsonWriter> appendFields, bool appendEvenIfNotObject = true)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            using var stream = new MemoryStream();
+            using (var writer = new Utf8JsonWriter(stream))
+            {
+                writer.WriteStartObject();
+                var root = doc.RootElement;
+                if (root.ValueKind == JsonValueKind.Object)
+                    foreach (var prop in root.EnumerateObject())
+                        prop.WriteTo(writer);
+                if (root.ValueKind == JsonValueKind.Object || appendEvenIfNotObject)
+                    appendFields(writer);
+                writer.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(stream.ToArray());
+        }
+        catch
+        {
+            return json;
+        }
     }
 
     /// <summary>

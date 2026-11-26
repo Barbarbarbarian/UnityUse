@@ -103,64 +103,9 @@ Examples:
             return;
         }
 
-        Dictionary<string, object>? scriptArgs = null;
-        if (!string.IsNullOrEmpty(argsFile))
-        {
-            try
-            {
-                argsJson = File.ReadAllText(argsFile);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-            {
-                WriteError($"Failed to read --args-file '{argsFile}': {ex.Message}");
-                return;
-            }
-        }
-        if (!string.IsNullOrEmpty(argsJson))
-        {
-            try
-            {
-                scriptArgs = JsonSerializer.Deserialize<Dictionary<string, object>>(argsJson);
-            }
-            catch (JsonException)
-            {
-                try
-                {
-                    var normalized = ExecuteScriptCommand.NormalizeJsonArgs(argsJson);
-                    scriptArgs = JsonSerializer.Deserialize<Dictionary<string, object>>(normalized);
-                }
-                catch (JsonException ex)
-                {
-                    WriteError($"Invalid JSON for --args: {ex.Message}");
-                    WriteError($"Received: {argsJson}");
-                    return;
-                }
-            }
-        }
+        if (!TryParseScriptArgs(argsFile, argsJson, out Dictionary<string, object>? scriptArgs)) return;
 
-        ExecuteAsync(code, contextPath, scriptArgs, timeoutMs).Wait();
-    }
-
-    private static async Task ExecuteAsync(string code, string? contextPath, Dictionary<string, object>? args, int timeoutMs)
-    {
-        await ExecuteWithConnectionAsync(async connection =>
-        {
-            var parameters = new ExecuteCodeParameters
-            {
-                Code = code,
-                ContextObjectPath = contextPath,
-                Args = args
-            };
-
-            var response = await connection.SendCommandAsync("execute_code", parameters, timeoutMs);
-            if (response == null)
-            {
-                WriteError("No response from Unity", "connection");
-                return;
-            }
-
-            ExecuteScriptCommand.PrintScriptResult(response);
-        });
+        ExecuteCodeAsync(code, contextPath, scriptArgs, timeoutMs).Wait();
     }
 
     /// <summary>base64 里的换行/空格是复制粘贴的常见污染，解码前清掉。</summary>

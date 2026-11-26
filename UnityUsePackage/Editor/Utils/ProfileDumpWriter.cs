@@ -216,11 +216,10 @@ namespace UnityUse.Editor.Utils
             }
         }
 
-        /// <summary>项目根目录（Assets 的上级；测试断言路径沙箱用）。</summary>
-        public static string ProjectRoot()
-        {
-            return Directory.GetParent(Application.dataPath)!.FullName;
-        }
+        /// <summary>项目根目录（Assets 的上级；测试断言路径沙箱用）。
+        /// 唯一实现在 BuiltinFunctions.GetProjectRoot——与 IO 白名单/装载器路径校验同一工程根定义，
+        /// 此前是第三份同式推导。</summary>
+        public static string ProjectRoot() => UnityUse.ScriptExecutor.BuiltinFunctions.GetProjectRoot();
 
         private static void AppendFlatList(StringBuilder sb, IEnumerable<MarkerStat> list)
         {

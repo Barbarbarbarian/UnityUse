@@ -1888,24 +1888,7 @@ namespace UnityUse.ScriptExecutor
             // 字典索引
             if (target is IDictionary dict)
             {
-                // 缺键显式报错（2026-11-18 DEF-2，run3f S2：43 次赋值写空"零错误成功"）。
-                // 根因：Dictionary<K,V> 的非泛型 IDictionary 显式实现缺键静默返回 null
-                //（泛型 this[K] 才抛 KeyNotFound）——UCMD 恰走非泛型接口，C# 语义被悄悄放宽。
-                // agent 手里的 key 几乎总来自切片/拼接，"差一位"是高频形态，静默 null 即写空
-                if (!dict.Contains(index))
-                {
-                    var sample = new List<string>();
-                    foreach (var k in dict.Keys)
-                    {
-                        sample.Add(k?.ToString() ?? "null");
-                        if (sample.Count >= 5) break;
-                    }
-                    var more = dict.Count > 5 ? $" (+{dict.Count - 5} more)" : "";
-                    throw new ScriptRuntimeException(indexer.Line, indexer.Column,
-                        $"KeyNotFoundException: key '{index}' not found in dictionary — " +
-                        $"this is almost always a wrong key (slice off-by-one / typo). Existing keys: " +
-                        $"{string.Join(", ", sample)}{more}. Read them back first (foreach over the dict, or parseJson the source) if unsure.");
-                }
+                ThrowIfDictionaryKeyMissing(dict, index, indexer);
                 return dict[index];
             }
 

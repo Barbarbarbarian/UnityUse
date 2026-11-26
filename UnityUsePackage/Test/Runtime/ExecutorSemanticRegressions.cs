@@ -417,5 +417,17 @@ namespace UnityUse.Test
 				new Dictionary<string, object> { { "f", 1.5f } });
 			Assert.AreEqual(1.5f, _testHelper.ExecuteScript(script));
 		}
+
+		[Test]
+		public void Dict_CompoundAssign_MissingKey_GetsDef2Diagnosis()
+		{
+			// DEF-2 收敛（2026-11-26）：缺键友好诊断（键不存在 + 现有键清单）原先只在普通读
+			// 路径（EvaluateIndexer），复合赋值/自增走 ReadIndexerValue——裸 dict[index] 静默
+			// null 后落到"不可自增"的误导文案。两条读路径现在共用同一检查。
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript("var d = parseJson(\"{}\");\nd[\"x\"] += 1;\nreturn 1;"));
+			StringAssert.Contains("not found in dictionary", ex!.Message);
+			StringAssert.Contains("Existing keys", ex!.Message);
+		}
 	}
 }

@@ -219,55 +219,19 @@ public class InteractionTools : StatelessToolBase
 
     /// <summary>把 wait 结果合并进 stub 响应 JSON。</summary>
     private static string MergeWaitStatus(string stubJson, string status, double elapsedSec, string? note = null)
-    {
-        try
+        => RewriteJsonObject(stubJson, writer =>
         {
-            using var doc = JsonDocument.Parse(stubJson);
-            using var stream = new MemoryStream();
-            using (var writer = new Utf8JsonWriter(stream))
-            {
-                writer.WriteStartObject();
-                if (doc.RootElement.ValueKind == JsonValueKind.Object)
-                    foreach (var prop in doc.RootElement.EnumerateObject())
-                        prop.WriteTo(writer);
-                writer.WriteString("wait_final_status", status);
-                writer.WriteNumber("wait_elapsed_sec", Math.Round(elapsedSec, 1));
-                if (note != null) writer.WriteString("wait_note", note);
-                writer.WriteEndObject();
-            }
-            return System.Text.Encoding.UTF8.GetString(stream.ToArray());
-        }
-        catch
-        {
-            return stubJson;
-        }
-    }
+            writer.WriteString("wait_final_status", status);
+            writer.WriteNumber("wait_elapsed_sec", Math.Round(elapsedSec, 1));
+            if (note != null) writer.WriteString("wait_note", note);
+        });
 
     private static string AppendWaitResult(string stubJson, bool reached, double elapsedSec)
-    {
-        try
+        => RewriteJsonObject(stubJson, writer =>
         {
-            using var doc = JsonDocument.Parse(stubJson);
-            using var stream = new MemoryStream();
-            using (var writer = new Utf8JsonWriter(stream))
-            {
-                writer.WriteStartObject();
-                if (doc.RootElement.ValueKind == JsonValueKind.Object)
-                {
-                    foreach (var prop in doc.RootElement.EnumerateObject())
-                        prop.WriteTo(writer);
-                }
-                writer.WriteBoolean("wait_reached", reached);
-                writer.WriteNumber("wait_elapsed_sec", Math.Round(elapsedSec, 1));
-                writer.WriteEndObject();
-            }
-            return System.Text.Encoding.UTF8.GetString(stream.ToArray());
-        }
-        catch
-        {
-            return stubJson;
-        }
-    }
+            writer.WriteBoolean("wait_reached", reached);
+            writer.WriteNumber("wait_elapsed_sec", Math.Round(elapsedSec, 1));
+        });
 
     [McpServerTool(Title = "Click UI Element", ReadOnly = false, Idempotent = false, Destructive = true, OpenWorld = false),
      Description("Click a uGUI element (dispatch backend: compute the screen center → EventSystem raycast to verify occlusion → ExecuteEvents dispatches PointerEnter/Down/Up/Click). In edit mode event dispatch works but raycast verification degrades to a skip (flagged in the result's raycast_validation field); require_hit fails closed when verification is impossible. Typical verification loop: after click_ui, call get_object to assert the target window/panel is active. Note that Destroy takes effect at end of frame — split the click and the assertion into two calls.")]
