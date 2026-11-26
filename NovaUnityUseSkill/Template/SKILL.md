@@ -109,6 +109,8 @@ UnityUse list_addons
 UnityUse execute_script UcmdScripts/create_game_object.ucmd
 ```
 
+A graphics-debugging addon pack ships alongside the UI/scene templates (frame frozen probe, mesh renderer inventory, RT numeric readback, SSAO feature settings, unowned mesh audit) — experimental in 1.0.
+
 ### 4. Execute Scripts
 
 **File vs inline — pick by reuse:**

@@ -1,0 +1,51 @@
+// @name SSAO Feature Settings
+// @category Graphics
+// @description Read/write the SSAO renderer-feature settings of every URP renderer asset (radius / intensity / AfterOpaque / depth source). Params default -1 = read-only; save=1 persists to the assets. SSAO applies to OPAQUE geometry only (Shell Alpha < 1 routes atoms/ribbons to the transparent path, which SSAO skips). Radius scale must match scene content (~0.3 for atoms, ~1-2 for smooth surfaces)
+// @param radius : float = -1 "Radius (world units)"
+// @param intensity : float = -1 "Intensity"
+// @param afteropaque : float = -1 "AfterOpaque: 1 = apply as fullscreen pass"
+// @param source : float = -1 "Depth source: 0 = Depth, 1 = DepthNormals"
+// @param save : float = 0 "1 = AssetDatabase.SaveAssets"
+// @returns Per-renderer-asset SSAO values
+
+using UnityEngine;
+using UnityEditor;
+
+string info = "";
+foreach (var guid in AssetDatabase.FindAssets("t:ScriptableRendererData")) {
+    var path = AssetDatabase.GUIDToAssetPath(guid);
+    var data = AssetDatabase.LoadAssetAtPath<Object>(path);
+    if (data == null) continue;
+    var feats = new SerializedObject(data).FindProperty("m_RendererFeatures");
+    if (feats == null || !feats.isArray) continue;
+    for (int k = 0; k < feats.arraySize; k++) {
+        var f = feats.GetArrayElementAtIndex(k).objectReferenceValue;
+        if (f == null) continue;
+        var so = new SerializedObject(f);
+        var s = so.FindProperty("m_Settings");
+        if (s == null) continue;
+        var rp = s.FindPropertyRelative("Radius");
+        var ip = s.FindPropertyRelative("Intensity");
+        if (rp == null || ip == null || rp.propertyType != SerializedPropertyType.Float) continue;
+        var ap = s.FindPropertyRelative("AfterOpaque");
+        var sp = s.FindPropertyRelative("Source");
+        var dls = s.FindPropertyRelative("DirectLightingStrength");
+        var act = so.FindProperty("m_Active");
+        bool write = false;
+        if (radius >= 0f) { rp.floatValue = radius; write = true; }
+        if (intensity >= 0f) { ip.floatValue = intensity; write = true; }
+        if (afteropaque >= 0f && ap != null) { ap.boolValue = afteropaque >= 0.5f; write = true; }
+        if (source >= 0f && sp != null) { sp.enumValueIndex = (int)source; write = true; }
+        if (write) { so.ApplyModifiedPropertiesWithoutUndo(); EditorUtility.SetDirty(f); }
+        string nm = System.IO.Path.GetFileNameWithoutExtension(path);
+        string rq = rp.floatValue.ToString("F2");
+        string iq = ip.floatValue.ToString("F2");
+        string aq = ap != null ? ap.boolValue.ToString() : "?";
+        string sq = sp != null ? sp.enumValueIndex.ToString() : "?";
+        string dq = dls != null ? dls.floatValue.ToString("F2") : "?";
+        string al = act != null ? act.boolValue.ToString() : "?";
+        info += nm + ": R=" + rq + " I=" + iq + " afterOpaque=" + aq + " source=" + sq + " direct=" + dq + " active=" + al + " | ";
+    }
+}
+if (save >= 1f) AssetDatabase.SaveAssets();
+return info + "focused=" + Application.isFocused;

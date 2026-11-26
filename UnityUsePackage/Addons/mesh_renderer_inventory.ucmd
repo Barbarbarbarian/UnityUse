@@ -1,0 +1,46 @@
+// @name Mesh Renderer Inventory
+// @category Graphics
+// @description 固化自场景排查（MV 会话）：全场景 MeshRenderer 清单——mesh 名、父链、世界坐标、bounds、shader、屏幕坐标（Scene 视图相机，0-1 归一）、激活/启用状态。回答"画面上这个东西是谁画的、画在哪"。大场景自动抽样（保持循环总数在 UCMD 限制内），截断时给出 total
+// @param name_filter : string = "" "mesh 或 object 名包含的子串（不区分大小写，空 = 全部）"
+// @param cap : int = 30 "最多列出的行数"
+// @param include_inactive : float = 0 "1 = 包含未激活对象"
+// @returns 每行一个 renderer 的摘要
+
+using UnityEngine;
+using UnityEditor;
+
+var sv = SceneView.lastActiveSceneView;
+if (sv == null) return "no active Scene view (screen coords need it)";
+var cam = sv.camera;
+float w = sv.position.width;
+float h = sv.position.height;
+string f = name_filter == null ? "" : name_filter.ToLowerInvariant();
+var roots = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects();
+string info = "filter='" + f + "'; walking active scene...";
+int total = 0;
+int matched = 0;
+int listed = 0;
+var stack = new System.Collections.Generic.Stack<Transform>();
+for (int r = 0; r < roots.Length; r++) stack.Push(roots[r].transform);
+while (stack.Count > 0) {
+    var t = stack.Pop();
+    for (int c = t.childCount - 1; c >= 0; c--) stack.Push(t.GetChild(c));
+    total++;
+    var mr = t.GetComponent(typeof(MeshRenderer)) as MeshRenderer;
+    if (mr == null) continue;
+    if (include_inactive < 0.5f) { if (!mr.gameObject.activeInHierarchy) continue; }
+    var mf = mr.GetComponent(typeof(MeshFilter)) as MeshFilter;
+    string meshName = (mf != null && mf.sharedMesh != null) ? mf.sharedMesh.name : "null";
+    string objName = t.name.ToLowerInvariant();
+    bool match = f.Length == 0 || objName.IndexOf(f) >= 0 || meshName.ToLowerInvariant().IndexOf(f) >= 0;
+    if (!match) continue;
+    matched++;
+    if (listed >= cap) continue;
+    listed++;
+    string chain = t.parent != null ? t.parent.name + "/" + t.name : t.name;
+    var mat = mr.sharedMaterial;
+    var sp = cam.WorldToScreenPoint(mr.bounds.center);
+    info += "\n#" + (listed) + " " + chain + " goId=" + t.gameObject.GetInstanceID() + " active=" + mr.gameObject.activeInHierarchy + " mr.enabled=" + mr.enabled + "\n   mesh=" + meshName + " shader=" + (mat != null ? mat.shader.name : "null") + " worldPos=" + t.position.ToString("F2") + " bounds=" + mr.bounds.center.ToString("F2") + "/" + mr.bounds.extents.ToString("F2") + " screen(topLeft)=" + (sp.x / w).ToString("F3") + "," + (1f - sp.y / h).ToString("F3");
+}
+info += "\nlisted=" + listed + " matched=" + matched + (matched > listed ? " (truncated — raise cap)" : "");
+return info;

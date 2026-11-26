@@ -1,0 +1,73 @@
+// @name Read Render Texture
+// @category Graphics
+// @description 固化自 SSAO 排查（BioMed D19 会话）：把全局渲染纹理（如 _ScreenSpaceOcclusionTexture / _CameraDepthTexture）读成粗网格数值摘要。AsyncGPUReadback 不支持 Depth 原生格式时自动回退为 ARGBFloat 颜色 blit（数值为线性化近似，报告中标注）。失焦冻结的编辑器里读到的是最后一帧的陈旧内容——先用 frame_frozen_probe 确认编辑器在出帧。仅数值摘要，无 PNG（UCMD 沙箱禁写盘）
+// @param texture_name : string = "_ScreenSpaceOcclusionTexture" "全局纹理名"
+// @param cols : int = 30 "摘要网格列数"
+// @param rows : int = 9 "摘要网格行数"
+// @returns 网格数值摘要（0-255，行优先，图像顶部在前）
+
+using UnityEngine;
+using UnityEngine.Rendering;
+
+var tex = Shader.GetGlobalTexture(texture_name) as RenderTexture;
+if (tex == null) return "no global texture '" + texture_name + "' (never rendered this session, or it is a plain Texture2D)";
+string info = "rt=" + tex.name + " " + tex.width + "x" + tex.height + " " + tex.format + " created=" + tex.IsCreated();
+if (!tex.IsCreated()) return info + " | never rendered yet — no frame data";
+
+var req = AsyncGPUReadback.Request(tex, 0, TextureFormat.RGBA32);
+req.WaitForCompletion();
+if (req.hasError) {
+    // Depth 原生格式等不支持异步回读：颜色 blit 到 ARGBFloat 再读（近似）
+    var tmp = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGBFloat);
+    Graphics.Blit(tex, tmp);
+    req = AsyncGPUReadback.Request(tmp, 0, TextureFormat.RGBAFloat);
+    req.WaitForCompletion();
+    if (req.hasError) { RenderTexture.ReleaseTemporary(tmp); return info + " | readback ERROR (even after blit fallback)"; }
+    var f = req.GetData<float>();
+    int colsN = cols, rowsN = rows, sx = colsN * 2, sy = rowsN * 16;
+    var grid = new float[colsN * rowsN];
+    var cnt = new int[colsN * rowsN];
+    for (int iy = 0; iy < sy; iy++) {
+        int y = iy * tex.height / sy;
+        int rowBase = y * tex.width * 4;
+        for (int ix = 0; ix < sx; ix++) {
+            int x = ix * tex.width / sx;
+            int idx = (iy * rowsN / sy) * colsN + (ix * colsN / sx);
+            float v = (f[rowBase + x * 4] + f[rowBase + x * 4 + 1] + f[rowBase + x * 4 + 2]) / 3f;
+            grid[idx] += v;
+            cnt[idx]++;
+        }
+    }
+    RenderTexture.ReleaseTemporary(tmp);
+    for (int i = 0; i < colsN * rowsN; i++) if (cnt[i] > 0) grid[i] /= cnt[i];
+    string outp = info + " | via ARGBFloat blit (approx) | grid rows " + rowsN + " x cols " + colsN + ":\n";
+    for (int r = 0; r < rowsN; r++) {
+        for (int c = 0; c < colsN; c++) outp += (grid[r * colsN + c] * 100f).ToString("F0").PadLeft(4) + " ";
+        outp += "\n";
+    }
+    return outp;
+}
+var data = req.GetData<byte>();
+int w = tex.width, h = tex.height;
+int sx2 = cols * 2, sy2 = rows * 16;
+var grid2 = new float[cols * rows];
+var cnt2 = new int[cols * rows];
+for (int iy = 0; iy < sy2; iy++) {
+    int y = iy * h / sy2;
+    int rowBase = y * w * 4;
+    for (int ix = 0; ix < sx2; ix++) {
+        int x = ix * w / sx2;
+        int idx = (iy * rows / sy2) * cols + (ix * cols / sx2);
+        grid2[idx] += data[rowBase + x * 4];
+        cnt2[idx]++;
+    }
+}
+for (int i = 0; i < cols * rows; i++) if (cnt2[i] > 0) grid2[i] /= cnt2[i];
+int lit = 0;
+for (int i = 0; i < cols * rows; i++) if (grid2[i] < 250f) lit++;
+string res = info + " | cells with content(<>255)=" + lit + "/" + (cols * rows) + " (0-255, top row first):\n";
+for (int r = 0; r < rows; r++) {
+    for (int c = 0; c < cols; c++) res += ((int)grid2[r * cols + c]).ToString("D3").PadLeft(4) + " ";
+    res += "\n";
+}
+return res;

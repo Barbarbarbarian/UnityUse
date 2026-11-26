@@ -1,0 +1,29 @@
+// @name Frame Frozen Probe
+// @category Graphics
+// @description 固化自 D8/D19 教训：失焦/后台编辑器的 player loop 可能完全冻结（实测零帧，BackgroundRunManager 开启也一样），而 UCMD 命令照常执行——截图与画面验证会静默拿到陈旧内容。两次调用配对使用：第一次记录基线（SessionState），第二次报告帧数差并给出 frozen/advancing 判定。判 frozen 时所有画面类验证（截图对比、AO/后处理效果）均不可信，先切前台
+// @param reset : float = 0 "1 = 清除基线（重新开始配对）"
+// @returns frozen/advancing 判定与帧计数
+
+using UnityEngine;
+
+if (reset >= 1f) {
+    SessionState.SetBool("ffp_has", false);
+    SessionState.EraseInt("ffp_base_f");
+    SessionState.EraseInt("ffp_base_r");
+    return "baseline cleared";
+}
+int fc = Time.frameCount;
+int rfc = Time.renderedFrameCount;
+string keyF = "ffp_base_f";
+if (!SessionState.GetBool("ffp_has", false)) {
+    SessionState.SetBool("ffp_has", true);
+    SessionState.SetInt(keyF, fc);
+    SessionState.SetInt("ffp_base_r", rfc);
+    return "baseline recorded (frame=" + fc + " renderedFrame=" + rfc + ") — call again after a few seconds";
+}
+int f0 = SessionState.GetInt(keyF, -1);
+int r0 = SessionState.GetInt("ffp_base_r", -1);
+SessionState.SetBool("ffp_has", false);
+string verdict = (fc > f0 || rfc > r0) ? "ADVANCING (frames are being rendered — captures are trustworthy)"
+                                      : "FROZEN (player loop stalled — captures return stale pixels; bring the editor to the foreground)";
+return "frame " + f0 + "->" + fc + ", renderedFrame " + r0 + "->" + rfc + " | " + verdict + " | focused=" + Application.isFocused + " bgRun=" + Application.runInBackground;
