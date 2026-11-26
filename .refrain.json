@@ -1,3 +1,8 @@
 {
-  "allow_snake_case": ["UnityMcpServer/src/Tools/**"]
+  "allow_snake_case": ["UnityMcpServer/src/Tools/**"],
+  "ignore": [
+    "UnityUsePackage/Test/**",
+    "tools/CliArgumentTests/**",
+    "tools/TransportTests/**"
+  ]
 }
