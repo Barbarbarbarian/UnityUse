@@ -450,6 +450,9 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private static List<string> SplitTopLevelGenericArgs(string typeName)
         {
+            // 括号配对骨架保留（只取首个 <...> 组、未闭合输入按既有行为处理），段切分委托
+            // ReflectionHelper.SplitAtTopLevelCommas（同一算法曾双写；本消费方自带 .Trim()，
+            // 统一为 Trim+跳空段语义后行为不变）。
             var result = new List<string>();
             var lt = typeName.IndexOf('<');
             if (lt < 0) return result;
@@ -468,13 +471,13 @@ namespace UnityUse.ScriptExecutor
                     depth--;
                     if (depth == 0)
                     {
-                        result.Add(typeName.Substring(start, i - start));
+                        result.AddRange(ReflectionHelper.SplitAtTopLevelCommas(typeName, start, i));
                         return result;
                     }
                 }
                 else if (c == ',' && depth == 1)
                 {
-                    result.Add(typeName.Substring(start, i - start));
+                    result.AddRange(ReflectionHelper.SplitAtTopLevelCommas(typeName, start, i));
                     start = i + 1;
                 }
             }

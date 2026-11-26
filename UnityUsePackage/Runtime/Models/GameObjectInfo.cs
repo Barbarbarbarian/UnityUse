@@ -20,6 +20,28 @@ namespace UnityUse.Runtime.Models
             return string.IsNullOrEmpty(name) ? layer.ToString() : $"{layer} ({name})";
         }
 
+        /// <summary>
+        /// get_object 详情（RuntimeCommands.BuildGameObjectDetail）与层级树节点
+        /// （SceneHierarchy.BuildNode）共用的 10 字段基座——两处曾各写一份逐字相同的
+        /// 初始化器。组件列表由调用方按各自契约填充（详情含 properties/note，树节点
+        /// 仅类型 + enabled）。
+        /// </summary>
+        public static GameObjectInfo CreateBase(UnityEngine.GameObject go)
+        {
+            return new GameObjectInfo
+            {
+                instance_id = go.GetInstanceID(),
+                name = go.name,
+                path = Utils.SceneHierarchy.GetPath(go),
+                scene = go.scene.IsValid() ? go.scene.name : "",
+                active = go.activeInHierarchy,
+                active_self = go.activeSelf,
+                childCount = go.transform.childCount,
+                tag = go.tag,
+                layer = FormatLayer(go.layer)
+            };
+        }
+
         public string path = string.Empty;
         /// <summary>所属场景名（DontDestroyOnLoad 场景的对象为 "DontDestroyOnLoad"，可用 scene: 限定地址寻址）。</summary>
         public string scene = string.Empty;

@@ -217,15 +217,27 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 解析泛型参数列表，如 "string, int" 或 "Dictionary<string, int>, List<int>"
         /// </summary>
+        /// <summary>
+        /// 泛型实参列表解析，如 "string, int" 或 "Dictionary<string, int>, List<int>"——
+        /// 整串即实参区，委托顶层逗号切分。
+        /// </summary>
         private static List<string> ParseGenericArguments(string argsPart)
+            => SplitAtTopLevelCommas(argsPart, 0, argsPart.Length);
+
+        /// <summary>
+        /// 按"括号深度 0 的逗号"切分 [start, end) 区间，段 Trim 后跳过空段。
+        /// 反射绑定（本类）与 UnityMethodInvoker 的类型名拆分曾各写一份同算法扫描器，
+        /// 本方法是唯一实现。泛型语法嵌套 &lt; &gt; 内的逗号不切。
+        /// </summary>
+        internal static List<string> SplitAtTopLevelCommas(string s, int start, int end)
         {
             var result = new List<string>();
             var depth = 0;
-            var start = 0;
+            var segStart = start;
 
-            for (int i = 0; i < argsPart.Length; i++)
+            for (int i = start; i < end; i++)
             {
-                var c = argsPart[i];
+                var c = s[i];
                 if (c == '<')
                 {
                     depth++;
@@ -236,18 +248,18 @@ namespace UnityUse.ScriptExecutor
                 }
                 else if (c == ',' && depth == 0)
                 {
-                    var arg = argsPart.Substring(start, i - start).Trim();
+                    var arg = s.Substring(segStart, i - segStart).Trim();
                     if (!string.IsNullOrEmpty(arg))
                     {
                         result.Add(arg);
                     }
 
-                    start = i + 1;
+                    segStart = i + 1;
                 }
             }
 
             // 添加最后一个参数
-            var lastArg = argsPart.Substring(start).Trim();
+            var lastArg = s.Substring(segStart, end - segStart).Trim();
             if (!string.IsNullOrEmpty(lastArg))
             {
                 result.Add(lastArg);

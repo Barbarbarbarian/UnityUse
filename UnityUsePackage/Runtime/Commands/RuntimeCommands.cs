@@ -347,18 +347,7 @@ namespace UnityUse.Runtime
         /// </summary>
         private static GameObjectInfo BuildGameObjectDetail(GameObject obj, bool includeChildren = false)
         {
-            var info = new GameObjectInfo
-            {
-                instance_id = obj.GetInstanceID(),
-                name = obj.name,
-                path = SceneHierarchy.GetPath(obj),
-                scene = obj.scene.IsValid() ? obj.scene.name : "",
-                active = obj.activeInHierarchy,
-                active_self = obj.activeSelf,
-                childCount = obj.transform.childCount,
-                tag = obj.tag,
-                layer = GameObjectInfo.FormatLayer(obj.layer)
-            };
+            var info = GameObjectInfo.CreateBase(obj);
 
             // 与 Editor 端同一约定：children=true 填充导航摘要，否则置截断标记
             if (includeChildren && obj.transform.childCount > 0)

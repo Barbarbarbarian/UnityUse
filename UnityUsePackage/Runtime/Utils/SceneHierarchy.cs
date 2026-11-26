@@ -65,18 +65,7 @@ namespace UnityUse.Runtime.Utils
         {
             if (!visited.Add(obj.transform)) return null; // 防止循环引用
 
-            var info = new GameObjectInfo
-            {
-                instance_id = obj.GetInstanceID(),
-                name = obj.name,
-                path = GetPath(obj),
-                scene = obj.scene.IsValid() ? obj.scene.name : "",
-                active = obj.activeInHierarchy,
-                active_self = obj.activeSelf,
-                childCount = obj.transform.childCount,
-                tag = obj.tag,
-                layer = GameObjectInfo.FormatLayer(obj.layer)
-            };
+            var info = GameObjectInfo.CreateBase(obj);
 
             // 收集组件
             if (scriptsOnly)
