@@ -823,7 +823,12 @@ namespace UnityUse.Runtime
                 outputPath = Path.Combine(Application.temporaryCachePath, outputPath);
             }
 
-            if (RuntimeScreenshotWatcher.HasActivePath(outputPath!))
+            // 归一化链后必非空（默认生成或拼上缓存根）。提升为非空局部供尾段使用：
+            // 宿主项目的 API profile 缺 NotNullWhen 契约时 IsNullOrEmpty 窄化不可靠，
+            // 逐处 null-forgiving 是打地鼠
+            var capturePath = outputPath!;
+
+            if (RuntimeScreenshotWatcher.HasActivePath(capturePath))
             {
                 return new RuntimeScreenshotResult
                 {
@@ -833,12 +838,12 @@ namespace UnityUse.Runtime
             }
 
             // Ensure directory exists
-            var dir = Path.GetDirectoryName(outputPath);
+            var dir = Path.GetDirectoryName(capturePath);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 Directory.CreateDirectory(dir);
             try
             {
-                if (File.Exists(outputPath)) File.Delete(outputPath);
+                if (File.Exists(capturePath)) File.Delete(capturePath);
             }
             catch (Exception ex)
             {
@@ -854,15 +859,15 @@ namespace UnityUse.Runtime
             try
             {
                 // ScreenCapture.CaptureScreenshot writes asynchronously at end of frame
-                ScreenCapture.CaptureScreenshot(outputPath);
-                RuntimeScreenshotWatcher.Begin(taskId, outputPath);
+                ScreenCapture.CaptureScreenshot(capturePath);
+                RuntimeScreenshotWatcher.Begin(taskId, capturePath);
                 return new RuntimeScreenshotResult
                 {
                     success = true,
                     task_id = taskId,
                     status = TaskRegistry.StatusWorking,
                     completion_marker = $"task completed id={taskId}",
-                    file_path = outputPath,
+                    file_path = capturePath,
                     file_location = "unity_instance",
                     message = "Screenshot scheduled for the next rendered frame; wait for task completed or query status(task_id)."
                 };
@@ -870,7 +875,7 @@ namespace UnityUse.Runtime
             catch (Exception ex)
             {
                 TaskRegistry.Complete(taskId, TaskRegistry.StatusFailed,
-                    new { file_path = outputPath }, "capture_failed", ex.Message);
+                    new { file_path = capturePath }, "capture_failed", ex.Message);
                 return new RuntimeScreenshotResult { success = false, task_id = taskId, error = ex.Message };
             }
         }
