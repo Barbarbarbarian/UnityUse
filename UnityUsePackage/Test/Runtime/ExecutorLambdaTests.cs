@@ -9,7 +9,7 @@ namespace UnityUse.Test
 	/// <summary>委托封禁回归靶：带公开委托字段的纯 C# 对象（member-write 闸口的靶子）。</summary>
 	public class ForgeSink
 	{
-		public System.Func<string, object> Sink;
+		public System.Func<string, object>? Sink;
 	}
 
 	/// <summary>

@@ -73,7 +73,7 @@ namespace UnityUse.Test.Editor
                 PendingActionQueue.PolicyAbortMarker, "screenshot_gameview finished");
             var intent = PendingActionQueue.GetIntent(taskId)!;
             intent.status = PendingActionQueue.StatusStarted;
-            PendingActionQueue.UpdatePayload(taskId, intent.payloadJson);
+            PendingActionQueue.UpdatePayload(taskId, intent.payloadJson!);
             return intent;
         }
 

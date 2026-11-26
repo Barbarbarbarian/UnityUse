@@ -167,7 +167,7 @@ namespace UnityUse.Editor
             if (string.IsNullOrWhiteSpace(jsonText)) return (new List<string>(), true, false);
             try
             {
-                var obj = JObject.Parse(jsonText);
+                var obj = JObject.Parse(jsonText!);
                 var references = new List<string>();
                 if (obj["references"] is JArray array)
                 {
@@ -176,7 +176,7 @@ namespace UnityUse.Editor
                         if (token.Type == JTokenType.String)
                         {
                             var value = token.Value<string>();
-                            if (!string.IsNullOrWhiteSpace(value)) references.Add(value);
+                            if (!string.IsNullOrWhiteSpace(value)) references.Add(value!);
                         }
                         else if (token.Type == JTokenType.Object && token["GUID"] != null)
                         {

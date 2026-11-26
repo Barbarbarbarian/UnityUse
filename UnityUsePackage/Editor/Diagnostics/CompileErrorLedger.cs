@@ -240,8 +240,9 @@ namespace UnityUse.Editor
             {
                 var entry = store[name];
                 // 规则②：引用文件已删除 → 剪枝（比规则①先判——文件删除是更明确的"已处理"信号）
-                if (!string.IsNullOrEmpty(entry?.file) &&
-                    !File.Exists(Path.Combine(projectRoot, entry.file)))
+                var entryFile = entry?.file;
+                if (!string.IsNullOrEmpty(entryFile) &&
+                    !File.Exists(Path.Combine(projectRoot, entryFile!)))
                 {
                     store.Remove(name);
                     changed = true;

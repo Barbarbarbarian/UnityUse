@@ -50,7 +50,7 @@ namespace UnityUse.ScriptExecutor
         public override string ToString() =>
             _node.BodyBlock != null
                 ? $"({string.Join(", ", _node.Parameters)}) => <block @L{_node.BodyBlock.Line}>"
-                : $"({string.Join(", ", _node.Parameters)}) => <expression @L{_node.Body.Line}>";
+                : $"({string.Join(", ", _node.Parameters)}) => <expression @L{_node.Body!.Line}>";
 
         /// <summary>
         /// 按白名单委托形状造真委托。白名单 = Func/Action 族（.NET BCL 全幅 arity，至
@@ -179,10 +179,10 @@ namespace UnityUse.ScriptExecutor
         internal bool ConvertToBool(object? result)
         {
             if (result is bool b) return b;
-            throw new ScriptRuntimeException(_node.Body.Line, _node.Body.Column,
+            throw new ScriptRuntimeException(_node.Body!.Line, _node.Body!.Column,
                 result == null
                     ? "Lambda predicate body evaluated to null — expected a bool expression."
-                    : $"Lambda predicate body returned {result.GetType().Name}, expected bool.");
+                    : $"Lambda predicate body returned {result!.GetType().Name}, expected bool.");
         }
 
         internal int ConvertToInt(object? result)
@@ -193,10 +193,10 @@ namespace UnityUse.ScriptExecutor
                 try { return Convert.ToInt32(result); }
                 catch { /* fall through to the error below */ }
             }
-            throw new ScriptRuntimeException(_node.Body.Line, _node.Body.Column,
+            throw new ScriptRuntimeException(_node.Body!.Line, _node.Body!.Column,
                 result == null
                     ? "Lambda comparison body evaluated to null — expected an int expression."
-                    : $"Lambda comparison body returned {result.GetType().Name}, expected int.");
+                    : $"Lambda comparison body returned {result!.GetType().Name}, expected int.");
         }
 
         // 泛型适配工厂已迁移至 T4 生成的 LambdaAdapters（LambdaAdapters.g.cs，

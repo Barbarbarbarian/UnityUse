@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -48,11 +49,11 @@ namespace UnityUse.Editor
         private static readonly HashSet<string> _reportedThisCompilation = new HashSet<string>();
 
         // 快照缓存（域内单次加载，路径变更时失效）
-        private static Dictionary<string, List<string>> _snapshotCache;
-        private static string _snapshotCachePath;
+        private static Dictionary<string, List<string>>? _snapshotCache;
+        private static string? _snapshotCachePath;
 
         /// <summary>测试注入用：覆盖快照读写路径。null 时用工程默认路径。</summary>
-        internal static string SnapshotPathOverride;
+        internal static string? SnapshotPathOverride;
 
         static AsmdefCompileDiagnostics()
         {
@@ -139,7 +140,7 @@ namespace UnityUse.Editor
         /// 在快照中查找类型来源程序集：全名精确匹配，或以 ".短名"/"+短名" 结尾
         /// （CS0246 提取到的是短名，快照里是全名）。first-match-wins。
         /// </summary>
-        internal static string FindSnapshotSourceAssembly(Dictionary<string, List<string>> snapshot, string typeName)
+        internal static string? FindSnapshotSourceAssembly(Dictionary<string, List<string>> snapshot, string typeName)
         {
             if (snapshot == null || string.IsNullOrEmpty(typeName)) return null;
             var dotSuffix = "." + typeName;
@@ -419,7 +420,7 @@ namespace UnityUse.Editor
         }
 
         /// <summary>读取并解析快照。文件缺失/解析失败返回 null（调用方按无快照静默降级）。</summary>
-        internal static Dictionary<string, List<string>> LoadSnapshotFromPath(string path)
+        internal static Dictionary<string, List<string>>? LoadSnapshotFromPath(string path)
         {
             if (_snapshotCache != null && _snapshotCachePath == path) return _snapshotCache;
             _snapshotCache = null;
@@ -451,7 +452,7 @@ namespace UnityUse.Editor
             _snapshotCachePath = null;
         }
 
-        private static Dictionary<string, List<string>> BuildLookup(AssemblyTypesEntry[] entries)
+        private static Dictionary<string, List<string>>? BuildLookup(AssemblyTypesEntry[]? entries)
         {
             if (entries == null) return null;
             var lookup = new Dictionary<string, List<string>>();
@@ -465,7 +466,8 @@ namespace UnityUse.Editor
 
         private static Dictionary<string, List<string>> BuildLookup(List<AssemblyTypesEntry> entries)
         {
-            return BuildLookup(entries.ToArray());
+            // entries 非空 → 数组重载仅在入参 null 时返回 null，此处断言非空
+            return BuildLookup(entries.ToArray())!;
         }
 
         private static List<string> GetTypeFullNames(System.Reflection.Assembly assembly)
@@ -499,14 +501,15 @@ namespace UnityUse.Editor
         [Serializable]
         public class LastGoodTypesFile
         {
-            public AssemblyTypesEntry[] assemblies;
+            // JsonUtility 反序列化会整体替换数组/字符串字段，初始化器只为可空流分析服务
+            public AssemblyTypesEntry[] assemblies = Array.Empty<AssemblyTypesEntry>();
         }
 
         [Serializable]
         public class AssemblyTypesEntry
         {
-            public string name;
-            public string[] types;
+            public string name = "";
+            public string[] types = Array.Empty<string>();
         }
     }
 }

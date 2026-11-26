@@ -235,7 +235,7 @@ namespace UnityUse.Editor
             if (!string.IsNullOrEmpty(parametersJson))
             {
                 StatusTaskParams? selector = null;
-                try { selector = JsonConvert.DeserializeObject<StatusTaskParams>(parametersJson); }
+                try { selector = JsonConvert.DeserializeObject<StatusTaskParams>(parametersJson!); }
                 catch (Exception ex) { return new ErrorResponse { Error = $"Invalid status parameters: {ex.Message}" }; }
 
                 if (selector?.task_id != null && selector.tasks)

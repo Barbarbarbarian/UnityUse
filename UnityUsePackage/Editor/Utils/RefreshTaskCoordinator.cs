@@ -383,7 +383,7 @@ namespace UnityUse.Editor.Utils
         {
             if (!string.IsNullOrEmpty(intent.payloadJson))
             {
-                try { return JsonConvert.DeserializeObject<RefreshTaskState>(intent.payloadJson) ?? new RefreshTaskState(); }
+                try { return JsonConvert.DeserializeObject<RefreshTaskState>(intent.payloadJson!) ?? new RefreshTaskState(); }
                 catch (Exception ex) { Debug.LogWarning($"[UnityUse] invalid refresh task payload id={intent.id}: {ex.Message}"); }
             }
             return new RefreshTaskState();

@@ -493,10 +493,10 @@ namespace UnityUse.Test
 			Assert.IsNotNull(guardType, "RuntimeTypeGuard must be loaded for this tripwire");
 
 			var poisoned = Activator.CreateInstance(settingsType)!;
-			var prop = settingsType.GetProperty("TypeNameHandling")!;
+			var prop = settingsType!.GetProperty("TypeNameHandling")!;
 			prop.SetValue(poisoned, Enum.Parse(prop.PropertyType, "All"));
 
-			var invoke = guardType.GetMethod("ThrowIfJsonTypeActivationBlocked",
+			var invoke = guardType!.GetMethod("ThrowIfJsonTypeActivationBlocked",
 				System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)!;
 			var jsonPayload = new object[] { "{ '$type': 'System.Diagnostics.ProcessStartInfo, System' }", typeof(object), poisoned };
 			var thrown = Assert.Throws<System.Reflection.TargetInvocationException>(() =>

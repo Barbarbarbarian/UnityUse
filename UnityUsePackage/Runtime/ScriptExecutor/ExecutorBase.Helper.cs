@@ -618,7 +618,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// Unity 对象的相等性比较，处理 Unity 的特殊 null 检查逻辑
         /// </summary>
-        private bool UnityEquals(object left, object right)
+        private bool UnityEquals(object? left, object? right)
         {
             // 两者都是 null（包括 Unity 的"假 null"）
             if (left is UnityEngine.Object leftUnity && right is UnityEngine.Object rightUnity)
@@ -663,7 +663,7 @@ namespace UnityUse.ScriptExecutor
             // 与字面量比较时会意外失败（如 Mathf.Max(int, LayerMask) 选中 float 重载后 == 32）
             if (IsNumericValue(left) && IsNumericValue(right))
             {
-                return NumericEquals(left, right);
+                return NumericEquals(left!, right!); // 合约：两侧均为数值（非 null）
             }
 
             // 枚举与数值比较（2026-09 hex 批次）：C# 编译器直接拒绝 enum == int，
@@ -692,8 +692,8 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>常见数值族判定（int/long/short/byte/uint 系/float/double/decimal/char）。
         /// char 参与数值比较(2026-10 批次五):C# 的 char == 整数按数值比较为 true,
-        /// 装箱 Equals 按类型比较会静默得 false</summary>
-        private static bool IsNumericValue(object value)
+        /// 装箱 Equals 按类型比较会静默得 false。null 不是数值，返回 false。</summary>
+        private static bool IsNumericValue(object? value)
         {
             return value is int || value is long || value is short || value is byte ||
                    value is uint || value is ulong || value is ushort || value is sbyte ||

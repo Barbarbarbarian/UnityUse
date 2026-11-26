@@ -129,7 +129,7 @@ namespace UnityUse.Editor
         /// </summary>
         internal static bool IsEditorScriptAssemblyEvent(string? assemblyPath) =>
             !string.IsNullOrEmpty(assemblyPath) &&
-            assemblyPath.Replace('\\', '/').StartsWith("Library/ScriptAssemblies/", StringComparison.OrdinalIgnoreCase);
+            assemblyPath!.Replace('\\', '/').StartsWith("Library/ScriptAssemblies/", StringComparison.OrdinalIgnoreCase);
 
         internal static void OnCompilationStarted(object _)
         {

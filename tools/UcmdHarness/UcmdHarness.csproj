@@ -8,6 +8,10 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AssemblyName>UcmdHarness</AssemblyName>
     <RootNamespace>UcmdHarness</RootNamespace>
+    <!-- ANTLR-generated sources (Antlr/Gen, regenerated per syntax change — never hand-edit)
+         carry [CLSCompliant(false)] on every class; this assembly has no assembly-level
+         CLSCompliant attribute, so Roslyn emits CS3021 for each. Noise, suppressed here. -->
+    <NoWarn>$(NoWarn);CS3021</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
