@@ -12,6 +12,11 @@
 
   <ItemGroup>
     <ProjectReference Include="../../UnityUseCli/UnityUseCli.csproj" />
+    <!-- ⚠️ 本清单是显式枚举而非通配：Runtime/Commands 下多数文件引用 UnityEngine，通配会
+         在无 UnityEngine 的编译域炸掉。新增/修改 CommandHandler.cs 引用到的包内文件时，
+         必须同步维护此清单（UnityEngine 依赖文件改在 tools/TransportTests/UnityStubs.cs
+         打桩）。此坑已三次以同一形态咬人：ResponseTrace.cs(2026-11-17)、
+         UnityValueTypeConverter 桩 + ResponseJson.cs(2026-11-26，NU-97)。 -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="../../UnityUsePackage/Runtime/Communication/INamedPipeServer.cs" Link="Package/INamedPipeServer.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/Communication/NamedPipeServer.cs" Link="Package/NamedPipeServer.cs" />
