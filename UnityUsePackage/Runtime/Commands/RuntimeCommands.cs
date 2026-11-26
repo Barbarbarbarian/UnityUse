@@ -659,102 +659,17 @@ namespace UnityUse.Runtime
 
         private static object HandleGetLogs(string? parametersJson)
         {
-            var count = 50;
-            var requestedCount = 50;
-            var level = "all";
-            string? since = null;
-            string? filter = null;
-            string? exclude = null;
-
-            if (!string.IsNullOrEmpty(parametersJson))
-            {
-                try
-                {
-                    var parsed = JsonConvert.DeserializeObject<GetLogsParams>(parametersJson!);
-                    if (parsed != null)
-                    {
-                        if (parsed.count > 0)
-                        {
-                            requestedCount = parsed.count;
-                            // 钳制上限 500：requested_count 回显原始请求，让调用方能看出返回被削减
-                            count = Math.Min(parsed.count, 500);
-                        }
-                        if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
-                        if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
-                        if (!string.IsNullOrEmpty(parsed.filter)) filter = parsed.filter;
-                        if (!string.IsNullOrEmpty(parsed.exclude)) exclude = parsed.exclude;
-                    }
-                }
-                catch { } // 解析失败，使用默认值（与 Editor 侧 GetLogs 同款约定；错键名静默落默认值是既有产品决策）
-            }
-
-            Regex? filterRegex = null;
-            if (!string.IsNullOrEmpty(filter))
-            {
-                try
-                {
-                    filterRegex = new Regex(filter, RegexOptions.IgnoreCase);
-                }
-                catch (ArgumentException)
-                {
-                    return new { success = false, error = $"Invalid regex pattern: {filter}" };
-                }
-            }
-
-            Regex? excludeRegex = null;
-            if (!string.IsNullOrEmpty(exclude))
-            {
-                try
-                {
-                    excludeRegex = new Regex(exclude, RegexOptions.IgnoreCase);
-                }
-                catch (ArgumentException)
-                {
-                    return new { success = false, error = $"Invalid exclude regex pattern: {exclude}" };
-                }
-            }
-
-            // since：解析失败按协议错误返回——静默跳过时间过滤会让轮询方拿到上一轮的同名 marker
-            DateTime sinceTime = DateTime.MinValue;
-            var filterByTime = !string.IsNullOrEmpty(since);
-            if (filterByTime && !DateTime.TryParse(since, out sinceTime))
-                return new { success = false, error = $"Invalid since timestamp: '{since}' (expected ISO 8601, e.g. 2026-01-01T12:00:00.1234567+08:00)" };
+            if (!GetLogsCore.TryPrepare(parametersJson, out var count, out var requestedCount, out var level,
+                    out var sinceTime, out var filterByTime, out var filterRegex, out var excludeRegex, out var error))
+                return new { success = false, error };
 
             try
             {
                 List<LogEntry> logs;
-                var totalMatches = 0;
+                int totalMatches;
                 lock (_logLock)
                 {
-                    logs = new List<LogEntry>();
-
-                    // 扫满整个缓冲区统计匹配总数（上限 1000 条，代价可忽略），截断对调用方可见
-                    for (var i = _logHistory.Count - 1; i >= 0; i--)
-                    {
-                        var entry = _logHistory[i];
-
-                        // Filter by level
-                        if (level != "all" && !entry.level.Equals(level, StringComparison.OrdinalIgnoreCase))
-                            continue;
-
-                        // Filter by time: keep only entries after since; entries whose timestamp
-                        // fails to parse count as older (better to miss than to hand the poller
-                        // a stale marker from a previous run)
-                        if (filterByTime && (!DateTime.TryParse(entry.timestamp, out var entryTime) || entryTime < sinceTime))
-                            continue;
-
-                        // Filter by regex
-                        if (filterRegex != null && !filterRegex.IsMatch(entry.message ?? ""))
-                            continue;
-
-                        // Exclude by regex (suppress per-frame noise like audio listener warnings)
-                        if (excludeRegex != null && excludeRegex.IsMatch(entry.message ?? ""))
-                            continue;
-
-                        totalMatches++;
-                        if (logs.Count < count) logs.Add(entry);
-                    }
-
+                    GetLogsCore.Filter(_logHistory, count, level, sinceTime, filterByTime, filterRegex, excludeRegex, out logs, out totalMatches);
                     // newest-first（2026-10-29 与 Editor 侧同步翻转——两连接形态下顺序必须一致）
                     // 需要正序：每条带时间戳，--json 下 jq '.result.logs |= reverse' 复原
                 }
@@ -774,6 +689,7 @@ namespace UnityUse.Runtime
                 return new { success = false, error = ex.Message };
             }
         }
+
 
         private static void OnLogMessageReceived(string condition, string stackTrace, LogType type)
         {
@@ -1066,7 +982,113 @@ namespace UnityUse.Runtime
         }
 
         [Serializable]
-        private class GetLogsParams
+                /// <summary>
+        /// get_logs 的共享管线。Editor 的 LogCommands.GetLogs 与本文件 HandleGetLogs 曾各写一份
+        /// ~90 行逐行同构的实现，靠注释互相提醒"与另一侧一致"。这里集中纯逻辑：参数解析 +
+        /// 500 钳制、filter/exclude 正则编译、since ISO-8601 校验、过滤阶梯（最新优先遍历、
+        /// 级别/时间/正则/排除、total_matches 扫满缓冲区）。两端的锁、存储与返回形状各自保留
+        /// （Editor 强类型 GetLogsResult 含 frame 字段，Runtime 匿名对象），只有逻辑在此。
+        /// </summary>
+        internal static class GetLogsCore
+        {
+            public static bool TryPrepare(string? parametersJson,
+                out int count, out int requestedCount, out string level,
+                out DateTime sinceTime, out bool filterByTime,
+                out Regex? filterRegex, out Regex? excludeRegex, out string? error)
+            {
+                count = 50;
+                requestedCount = 50;
+                level = "all";
+                error = null;
+                filterRegex = null;
+                excludeRegex = null;
+                sinceTime = DateTime.MinValue;
+                filterByTime = false;
+                string? since = null, filter = null, exclude = null;
+
+                if (!string.IsNullOrEmpty(parametersJson))
+                {
+                    try
+                    {
+                        var parsed = JsonConvert.DeserializeObject<GetLogsParams>(parametersJson!);
+                        if (parsed != null)
+                        {
+                            if (parsed.count > 0)
+                            {
+                                requestedCount = parsed.count;
+                                // 钳制上限 500：requested_count 回显原始请求，让调用方能看出返回被削减
+                                count = Math.Min(parsed.count, 500);
+                            }
+                            if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
+                            if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
+                            if (!string.IsNullOrEmpty(parsed.filter)) filter = parsed.filter;
+                            if (!string.IsNullOrEmpty(parsed.exclude)) exclude = parsed.exclude;
+                        }
+                    }
+                    catch { } // 解析失败，使用默认值（错键名静默落默认值是既有产品决策）
+                }
+
+                if (!string.IsNullOrEmpty(filter))
+                {
+                    try { filterRegex = new Regex(filter, RegexOptions.IgnoreCase); }
+                    catch (ArgumentException) { error = $"Invalid regex pattern: {filter}"; return false; }
+                }
+
+                // exclude：排除正则（用于过滤掉 "There are 2 audio listeners" 这类每帧重复的噪声日志）
+                if (!string.IsNullOrEmpty(exclude))
+                {
+                    try { excludeRegex = new Regex(exclude, RegexOptions.IgnoreCase); }
+                    catch (ArgumentException) { error = $"Invalid exclude regex pattern: {exclude}"; return false; }
+                }
+
+                // since：ISO 8601 时间戳。解析失败按协议错误返回——静默跳过时间过滤会让
+                // stub+marker 轮询方(run_tests/scan_test)拿到上一轮的同名 marker 当本轮结果
+                sinceTime = DateTime.MinValue;
+                filterByTime = !string.IsNullOrEmpty(since);
+                if (filterByTime && !DateTime.TryParse(since, out sinceTime))
+                {
+                    error = $"Invalid since timestamp: '{since}' (expected ISO 8601, e.g. 2026-01-01T12:00:00.1234567+08:00)";
+                    return false;
+                }
+                return true;
+            }
+
+            /// <summary>过滤阶梯。在调用方的锁内调用（history 由调用方持有）。
+            /// TEntry 协变入参让 Editor 的带 frame 子类列表与 Runtime 基类列表共用同一阶梯。</summary>
+            public static void Filter<TEntry>(IReadOnlyList<TEntry> history, int count, string level,
+                DateTime sinceTime, bool filterByTime, Regex? filterRegex, Regex? excludeRegex,
+                out List<TEntry> logs, out int totalMatches) where TEntry : LogEntry
+            {
+                logs = new List<TEntry>();
+                totalMatches = 0;
+                for (var i = history.Count - 1; i >= 0; i--)
+                {
+                    var entry = history[i];
+
+                    // 过滤级别
+                    if (level != "all" && !entry.level.Equals(level, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    // 过滤时间：只保留 since 之后；时间戳无法解析的条目按"早于 since"处理
+                    // （宁缺勿旧——旧条目混入会破坏轮询切分契约）
+                    if (filterByTime && (!DateTime.TryParse(entry.timestamp, out var entryTime) || entryTime < sinceTime))
+                        continue;
+
+                    // 按 regex 过滤消息
+                    if (filterRegex != null && !filterRegex.IsMatch(entry.message ?? ""))
+                        continue;
+
+                    // 按 exclude regex 排除消息（去噪：每帧重复的 audio listener / event system 警告）
+                    if (excludeRegex != null && excludeRegex.IsMatch(entry.message ?? ""))
+                        continue;
+
+                    totalMatches++;
+                    if (logs.Count < count) logs.Add(entry);
+                }
+            }
+        }
+
+        internal class GetLogsParams
         {
             public int count = 50;
             public string level = "all";
@@ -1076,7 +1098,7 @@ namespace UnityUse.Runtime
         }
 
         [Serializable]
-        private class LogEntry
+        internal class LogEntry
         {
             public string timestamp = null!;
             public string level = null!;

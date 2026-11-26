@@ -14,8 +14,12 @@ namespace UnityUse.Runtime.Utils
 	/// </summary>
 	internal static class FuzzyHint
 	{
-		/// <summary>大小写不敏感 Levenshtein 编辑距离（两行滚动数组）。</summary>
-		public static int Distance(string a, string b)
+		/// <summary>
+		/// Levenshtein 编辑距离（两行滚动数组）。默认大小写不敏感（UCMD 错误提示的模糊匹配口径）；
+		/// caseSensitive=true 供 USL 动词建议等严格匹配场景（该调用点的 StartsWith 守卫也是
+		/// Ordinal——包内唯一实现，UslDriver 的私有版已并 herein）。
+		/// </summary>
+		public static int Distance(string? a, string? b, bool caseSensitive = false)
 		{
 			if (a == null || b == null) return int.MaxValue;
 			if (a.Length == 0) return b.Length;
@@ -29,10 +33,10 @@ namespace UnityUse.Runtime.Utils
 			for (int i = 1; i <= a.Length; i++)
 			{
 				curr[0] = i;
-				var ca = char.ToLowerInvariant(a[i - 1]);
+				var ca = caseSensitive ? a[i - 1] : char.ToLowerInvariant(a[i - 1]);
 				for (int j = 1; j <= b.Length; j++)
 				{
-					var cost = ca == char.ToLowerInvariant(b[j - 1]) ? 0 : 1;
+					var cost = ca == (caseSensitive ? b[j - 1] : char.ToLowerInvariant(b[j - 1])) ? 0 : 1;
 					curr[j] = Math.Min(Math.Min(curr[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
 				}
 				(prev, curr) = (curr, prev);

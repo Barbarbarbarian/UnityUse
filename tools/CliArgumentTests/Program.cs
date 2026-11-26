@@ -62,6 +62,16 @@ Check(flags != null && flags["--real"] == "true", "ordinary bool flags keep thei
 flags = Parse(["--output"], out positionals, optionalGrid);
 Check(flags == null, "ordinary required-value flags still reject a missing value");
 
+// ── Levenshtein 镜像向量：与包侧 FuzzyHintTests 共享同一组值（大小写不敏感口径）。
+// UnityCommandBase.LevenshteinDistance 与包 FuzzyHint.Distance 跨程序集互不可引用（NU-89），
+// 两侧实现或向量漂移即红。探针暴露 protected 基成员。
+Check(ParserProbe.Lev("kitten", "sitting") == 3, "lev kitten/sitting = 3");
+Check(ParserProbe.Lev("repeat", "repete") == 2, "lev repeat/repete = 2");
+Check(ParserProbe.Lev("Repeat", "repete") == 2, "lev Repeat/repete = 2 (case-insensitive)");
+Check(ParserProbe.Lev("get_logs", "get_log") == 1, "lev get_logs/get_log = 1");
+Check(ParserProbe.Lev("objct", "object") == 1, "lev objct/object = 1");
+Check(ParserProbe.Lev("", "abc") == 3, "lev empty/a = len(a)");
+
 Console.WriteLine($"cli argument parsing: passed={checks - failures} failed={failures}");
 return failures == 0 ? 0 : 1;
 
@@ -79,4 +89,6 @@ sealed class ParserProbe : UnityCommandBase
         out List<string> positionals,
         HashSet<string>? optionalNumericFlags) =>
         ParseFlags(args, knownFlags, boolFlags, out positionals, optionalNumericFlags);
+
+    public static int Lev(string a, string b) => LevenshteinDistance(a, b);
 }

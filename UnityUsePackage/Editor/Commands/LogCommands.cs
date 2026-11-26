@@ -39,60 +39,9 @@ namespace UnityUse.Editor.Commands {
 		/// 获取 Unity Console 日志
 		/// </summary>
 		public static GetLogsResult GetLogs(string? parametersJson) {
-			var count = 50;
-			var requestedCount = 50;
-			var level = "all";
-			string? since = null;
-			string? filter = null;
-			string? exclude = null;
-
-			if (!string.IsNullOrEmpty(parametersJson)) {
-				try {
-					var parsed = JsonConvert.DeserializeObject<GetLogsParams>(parametersJson!);
-					if (parsed != null) {
-						if (parsed.count > 0) {
-							requestedCount = parsed.count;
-							// 钳制上限 500：requested_count 回显原始请求，让调用方能看出返回被削减
-							count = Math.Min(parsed.count, 500);
-						}
-						if (!string.IsNullOrEmpty(parsed.level)) level = parsed.level;
-						if (!string.IsNullOrEmpty(parsed.since)) since = parsed.since;
-						if (!string.IsNullOrEmpty(parsed.filter)) filter = parsed.filter;
-						if (!string.IsNullOrEmpty(parsed.exclude)) exclude = parsed.exclude;
-					}
-				}
-				catch {
-					// 解析参数失败，使用默认值
-				}
-			}
-
-			Regex? filterRegex = null;
-			if (!string.IsNullOrEmpty(filter)) {
-				try {
-					filterRegex = new Regex(filter, RegexOptions.IgnoreCase);
-				}
-				catch (ArgumentException) {
-					return new GetLogsResult { success = false, error = $"Invalid regex pattern: {filter}" };
-				}
-			}
-
-			// exclude：排除正则（用于过滤掉 "There are 2 audio listeners" 这类每帧重复的噪声日志）
-			Regex? excludeRegex = null;
-			if (!string.IsNullOrEmpty(exclude)) {
-				try {
-					excludeRegex = new Regex(exclude, RegexOptions.IgnoreCase);
-				}
-				catch (ArgumentException) {
-					return new GetLogsResult { success = false, error = $"Invalid exclude regex pattern: {exclude}" };
-				}
-			}
-
-			// since：ISO 8601 时间戳。解析失败按协议错误返回——静默跳过时间过滤会让
-			// stub+marker 轮询方(run_tests/scan_test)拿到上一轮的同名 marker 当本轮结果
-			DateTime sinceTime = DateTime.MinValue;
-			var filterByTime = !string.IsNullOrEmpty(since);
-			if (filterByTime && !DateTime.TryParse(since, out sinceTime)) {
-				return new GetLogsResult { success = false, error = $"Invalid since timestamp: '{since}' (expected ISO 8601, e.g. 2026-01-01T12:00:00.1234567+08:00)" };
+			if (!UnityUse.Runtime.RuntimeCommands.GetLogsCore.TryPrepare(parametersJson, out var count, out var requestedCount, out var level,
+				    out var sinceTime, out var filterByTime, out var filterRegex, out var excludeRegex, out var error)) {
+				return new GetLogsResult { success = false, error = error };
 			}
 
 			var result = new GetLogsResult { success = true };
@@ -102,36 +51,7 @@ namespace UnityUse.Editor.Commands {
 				// total_matches 让"返回 N 条"和"缓冲区里共有 M 条匹配"可区分（截断可见），
 				// 缓冲区上限 1000 条，多扫一遍的代价可忽略
 				lock (_lock) {
-					var logs = new List<LogEntry>();
-					var totalMatches = 0;
-
-					for (var i = _logHistory.Count - 1; i >= 0; i--) {
-						var entry = _logHistory[i];
-
-						// 过滤级别
-						if (level != "all" && !entry.level.Equals(level, StringComparison.OrdinalIgnoreCase)) {
-							continue;
-						}
-
-						// 过滤时间：只保留 since 之后；时间戳无法解析的条目按"早于 since"处理
-						// （宁缺勿旧——旧条目混入会破坏轮询切分契约）
-						if (filterByTime && (!DateTime.TryParse(entry.timestamp, out var entryTime) || entryTime < sinceTime)) {
-							continue;
-						}
-
-						// 按 regex 过滤消息
-						if (filterRegex != null && !filterRegex.IsMatch(entry.message ?? "")) {
-							continue;
-						}
-
-						// 按 exclude regex 排除消息（去噪：每帧重复的 audio listener / event system 警告）
-						if (excludeRegex != null && excludeRegex.IsMatch(entry.message ?? "")) {
-							continue;
-						}
-
-						totalMatches++;
-						if (logs.Count < count) logs.Add(entry);
-					}
+					UnityUse.Runtime.RuntimeCommands.GetLogsCore.Filter(_logHistory, count, level, sinceTime, filterByTime, filterRegex, excludeRegex, out var logs, out var totalMatches);
 
 					// 输出保持遍历序：最新在前（2026-10-29 翻转，评测后拍板）——越新越有价值，
 					// 且消费端截断（agent 上下文/终端回滚）砍的是尾部，旧正序把最新条目置于最危险的位置。
@@ -211,15 +131,6 @@ namespace UnityUse.Editor.Commands {
 		#region Models
 
 		[Serializable]
-		public class GetLogsParams {
-			public int count = 50;
-			public string level = "all";
-			public string? filter;
-			public string? since;
-			public string? exclude;
-		}
-
-		[Serializable]
 		public class GetLogsResult {
 			public bool success;
 			public List<LogEntry> logs = new();
@@ -234,12 +145,9 @@ namespace UnityUse.Editor.Commands {
 		}
 
 		[Serializable]
-		public class LogEntry {
-			public string timestamp = null!;
-			public string level = null!;
-			public string message = null!;
-			public string? stack_trace;
-
+		/// <summary>Editor 侧条目：在共享基类（timestamp/level/message/stack_trace，
+		/// 见 RuntimeCommands.LogEntry）上仅补 frame。</summary>
+		public class LogEntry : UnityUse.Runtime.RuntimeCommands.LogEntry {
 			/// <summary>所属 Profiler 帧号（与 profile_analyze 的 frame_index 同域）。
 			/// 仅录制期间打的日志有值；未录制 / 旧环数据为 null。Editor only。</summary>
 			public int? frame;

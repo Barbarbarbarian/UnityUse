@@ -6,6 +6,7 @@ using System.Linq;
 using Antlr4.Runtime;
 using Antlr4.Runtime.Misc;
 using Antlr4.Runtime.Tree;
+using UnityUse.Runtime.Utils;
 using UnityUse.Usl.Antlr.Gen;
 
 namespace UnityUse.Usl
@@ -364,21 +365,9 @@ namespace UnityUse.Usl
         private static string? SuggestVerb(string verb)
         {
             foreach (var known in KnownVerbs)
-                if (known.StartsWith(verb, StringComparison.Ordinal) || EditDistance(verb, known) <= 2)
+                if (known.StartsWith(verb, StringComparison.Ordinal) || FuzzyHint.Distance(verb, known, caseSensitive: true) <= 2)
                     return known;
             return null;
-        }
-
-        private static int EditDistance(string a, string b)
-        {
-            var dp = new int[a.Length + 1, b.Length + 1];
-            for (var i = 0; i <= a.Length; i++) dp[i, 0] = i;
-            for (var j = 0; j <= b.Length; j++) dp[0, j] = j;
-            for (var i = 1; i <= a.Length; i++)
-                for (var j = 1; j <= b.Length; j++)
-                    dp[i, j] = Math.Min(Math.Min(dp[i - 1, j] + 1, dp[i, j - 1] + 1),
-                        dp[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-            return dp[a.Length, b.Length];
         }
 
         // ── 解析树 → AST ──

@@ -1184,7 +1184,13 @@ public abstract class UnityCommandBase : Command
             WriteError($"Unknown option: {option}");
     }
 
-    private static int LevenshteinDistance(string a, string b)
+    /// <summary>
+    /// 大小写不敏感 Levenshtein（unknown-option 的 did-you-mean 用）。与包侧
+    /// FuzzyHint.Distance 是同一算法的镜像实现——CLI 与包跨程序集互不可引用（NU-89 的
+    /// 共享源码方案落地前只能各留一份），两侧由同一组测试向量锁定（CliArgumentTests 与
+    /// 包侧 FuzzyHintTests 共享向量集）：改动任一侧必须同步实现与向量。
+    /// </summary>
+    protected static int LevenshteinDistance(string a, string b)
     {
         var m = a.Length;
         var n = b.Length;
