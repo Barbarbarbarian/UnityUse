@@ -124,13 +124,32 @@ await ExpectAsync<IOException>(
         "ping 拒绝缺失 result 的成功信封");
 }
 
-// ── CLI：发送前瞬态错误可重试，接收期专用错误不可重试 ──
+// ── 瞬态故障分类（Core 唯一实现，CLI / MCP Server 的重试守卫共用）──
 {
-    var classifier = typeof(UnityCommandBase).GetMethod(
+    // 可重试：连接在命令送达前断开（域重载 / 管道消失），重跑不会重复副作用
+    Check(TransientPipeError.IsTransient(new IOException("before send")),
+        "发送前 IOException 判为瞬态（可重试）");
+    Check(TransientPipeError.IsTransient(new TimeoutException("connect")),
+        "连接阶段 TimeoutException 判为瞬态（可重试）");
+    Check(TransientPipeError.IsTransient(new InvalidOperationException("Connection to Unity was lost")),
+        "'Connection to Unity was lost' 判为瞬态（可重试）");
+
+    // 不可重试：命令可能已在 Unity 执行，重试会重复副作用
+    Check(!TransientPipeError.IsTransient(new ResponseReceiveException("after send", new IOException("read reset"))),
+        "ResponseReceiveException 不判为瞬态（IOException 只在 InnerException 里，不得被误匹配）");
+    Check(!TransientPipeError.IsTransient(new ResponseTimeoutException("no reply")),
+        "ResponseTimeoutException 不判为瞬态");
+    Check(!TransientPipeError.IsTransient(new OperationCanceledException("cancelled")),
+        "OperationCanceledException 不判为瞬态");
+    Check(!TransientPipeError.IsTransient(new InvalidOperationException("some unrelated invalid operation")),
+        "无关的 InvalidOperationException 不判为瞬态");
+
+    // 两个前端的重试守卫必须转发到同一实现——改了一处漏另一处即分叉
+    var cliClassifier = typeof(UnityCommandBase).GetMethod(
         "IsTransientPipeError", BindingFlags.Static | BindingFlags.NonPublic)!;
-    Check((bool)classifier.Invoke(null, new object[] { new IOException("before send") })!,
-        "CLI 保留发送前 IOException 瞬态分类");
-    Check(!(bool)classifier.Invoke(null, new object[]
+    Check((bool)cliClassifier.Invoke(null, new object[] { new IOException("x") })!,
+        "CLI 重试守卫转发到 Core 分类器");
+    Check(!(bool)cliClassifier.Invoke(null, new object[]
         { new ResponseReceiveException("after send", new IOException("read reset")) })!,
         "CLI 不把 ResponseReceiveException 当瞬态错误");
 }

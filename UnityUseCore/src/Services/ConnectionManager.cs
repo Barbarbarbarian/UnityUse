@@ -266,7 +266,8 @@ public class ConnectionManager : IConnectionManager, IDisposable
                 };
             }
 
-            CurrentProject = ExtractProjectName(pipeName);
+            // BaseNameOf 处理 \\.\pipe\ 与 /tmp/ 前缀、unity_use_ 前缀与路径哈希后缀
+            CurrentProject = PipeName.BaseNameOf(pipeName);
             State = ConnectionState.Connected;
             _connectedPipeName = actualPipeName;
             _connectedTcpPort = null;
@@ -736,18 +737,7 @@ public class ConnectionManager : IConnectionManager, IDisposable
         }
     }
 
-    private static string ExtractProjectName(string pipeName)
-    {
-        var name = pipeName;
 
-        if (pipeName.StartsWith("/tmp/", StringComparison.Ordinal))
-        {
-            name = pipeName.Substring("/tmp/".Length);
-        }
-
-        // BaseNameOf 处理 \\.\pipe\ 前缀、unity_use_ 前缀与 2026-10-27 哈希后缀
-        return PipeName.BaseNameOf(name);
-    }
 
     public void Dispose()
     {

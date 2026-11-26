@@ -4,6 +4,7 @@ using System.Text;
 using UnityEditor;
 using UnityEngine;
 using UnityUse.Runtime;
+using UnityUse.Runtime.Communication;
 
 namespace UnityUse.Editor.Communication
 {
@@ -70,7 +71,7 @@ namespace UnityUse.Editor.Communication
                 {
                     if (GUILayout.Button("Set (hashes plaintext)"))
                     {
-                        hashProp.stringValue = Hash(_tokenInput);
+                        hashProp.stringValue = HashTokenForInspector(_tokenInput);
                         serializedObject.ApplyModifiedProperties();
                         _tokenInput = "";
                         Debug.Log("[UnityUseRuntimeServer] Pairing token hash updated (plaintext discarded)");
@@ -87,16 +88,12 @@ namespace UnityUse.Editor.Communication
             }
         }
 
-        private static string Hash(string token)
-        {
-            using (var sha = SHA256.Create())
-            {
-                var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(token));
-                var sb = new StringBuilder(bytes.Length * 2);
-                foreach (var b in bytes) sb.Append(b.ToString("x2"));
-                return sb.ToString();
-            }
-        }
+        /// <summary>
+        /// Inspector"Set"落盘的哈希——必须与握手校验用的是同一公式（TcpTransportServer 拿它当
+        /// pairingHash 比对 proof），所以直接走 PairingAuth.HashToken，不在此处另写一份
+        /// SHA-256 十六进制：两份实现各自演化会让"Inspector 设了令牌、客户端却永远握不上手"。
+        /// </summary>
+        internal static string HashTokenForInspector(string token) => PairingAuth.HashToken(token);
 
         private static bool IsLowerHex(string s)
         {

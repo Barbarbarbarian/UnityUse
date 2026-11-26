@@ -87,7 +87,7 @@ namespace UnityUse.Editor
         internal static void OnNotRequired(string assemblyPath)
         {
             if (!CompileWindowLedger.IsEditorScriptAssemblyEvent(assemblyPath)) return;
-            _notRequiredThisRound.Add(NormalizeAssemblyName(assemblyPath));
+            _notRequiredThisRound.Add(CompileWindowLedger.NormalizeAssemblyName(assemblyPath));
         }
 
         /// <summary>测试用：回到"编辑器刚启动、尚未编译"的状态。</summary>
@@ -176,7 +176,7 @@ namespace UnityUse.Editor
             if (!CompileWindowLedger.IsEditorScriptAssemblyEvent(assemblyName)) return;
             var errors = messages?.Where(m => m.type == CompilerMessageType.Error).ToList() ?? new();
             // 事件实参是 dll 路径形态（"Library/ScriptAssemblies/Foo.dll"），台账统一存裸程序集名
-            var name = NormalizeAssemblyName(assemblyName);
+            var name = CompileWindowLedger.NormalizeAssemblyName(assemblyName);
             if (errors.Count > 0)
                 Record(name, errors.Count, Sanitize(errors[0].message), errors[0].file);
             else
@@ -292,13 +292,6 @@ namespace UnityUse.Editor
             {
                 Debug.LogWarning($"[CompileErrorLedger] store write failed (defenses degrade to total==0 warning): {ex.Message}");
             }
-        }
-
-        private static string NormalizeAssemblyName(string s)
-        {
-            var slash = s.LastIndexOf('/');
-            var file = slash >= 0 ? s[(slash + 1)..] : s;
-            return file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) ? file[..^4] : s;
         }
 
         private static string Sanitize(string message) => message.Replace('\n', ' ').Replace('\r', ' ');

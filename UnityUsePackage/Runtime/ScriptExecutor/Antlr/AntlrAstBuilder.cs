@@ -996,21 +996,34 @@ namespace UnityUse.ScriptExecutor.Antlr
             return expr;
         }
 
-        private string BuildAsTypeName(UcmdParser.AsTypeNameContext ctx)
+        /// <summary>
+        /// 'as' / 'is' 类型名的统一构建（语法规则 asTypeName 与 isTypeName 逐字相同，两个构建器曾各写
+        /// 一份逐字相同的实现——任何类型名构建的修改都必须双写）。入参是两个规则共有的原料，
+        /// 不依赖具体的 Context 类型。数组后缀（T[]，2026-08 类型保真）：手工拼接分支追加；
+        /// GetText() 分支已含 []（token 连接）。
+        /// </summary>
+        private string BuildRelaxedTypeName(
+            UcmdParser.BuiltinTypeContext? builtinType,
+            UcmdParser.GenericParamArgsContext? genericArgs,
+            ITerminalNode[] identifiers,
+            int bracketPairs,
+            string rawText)
         {
-            // 数组后缀（T[]，2026-08 类型保真）：手工拼接分支追加；GetText() 分支已含 []（token 连接）
-            var suffix = BracketPairs(ctx.LBRACKET().Length);
-            if (ctx.builtinType() != null) return ctx.builtinType().GetText() + suffix;
-            if (ctx.genericParamArgs() != null)
+            var suffix = BracketPairs(bracketPairs);
+            if (builtinType != null) return builtinType.GetText() + suffix;
+            if (genericArgs != null)
             {
                 // Dotted base name + legacy-formatted generic args ("<A, B>").
-                var idents = ctx.IDENTIFIER();
+                var idents = identifiers;
                 var text = idents[0].GetText();
                 for (int i = 1; i < idents.Length; i++) text += "." + idents[i].GetText();
-                return text + BuildGenericParamArgs(ctx.genericParamArgs()) + suffix;
+                return text + BuildGenericParamArgs(genericArgs) + suffix;
             }
-            return ctx.GetText(); // 已含 []（规则 token 连接），追加会得 "char[][]" // IDENTIFIER (DOT IDENTIFIER)* -- no whitespace in tokens
+            return rawText; // 已含 []（规则 token 连接），追加会得 "char[][]" // IDENTIFIER (DOT IDENTIFIER)* -- no whitespace in tokens
         }
+
+        private string BuildAsTypeName(UcmdParser.AsTypeNameContext ctx) =>
+            BuildRelaxedTypeName(ctx.builtinType(), ctx.genericParamArgs(), ctx.IDENTIFIER(), ctx.LBRACKET().Length, ctx.GetText());
 
         public override object? VisitUnaryOpExpr(UcmdParser.UnaryOpExprContext context)
         {
@@ -1646,20 +1659,8 @@ namespace UnityUse.ScriptExecutor.Antlr
             return expr;
         }
 
-        private string BuildIsTypeName(UcmdParser.IsTypeNameContext ctx)
-        {
-            // 数组后缀（T[]，2026-08 类型保真）：手工拼接分支追加；GetText() 分支已含 []（token 连接）
-            var suffix = BracketPairs(ctx.LBRACKET().Length);
-            if (ctx.builtinType() != null) return ctx.builtinType().GetText() + suffix;
-            if (ctx.genericParamArgs() != null)
-            {
-                var idents = ctx.IDENTIFIER();
-                var text = idents[0].GetText();
-                for (int i = 1; i < idents.Length; i++) text += "." + idents[i].GetText();
-                return text + BuildGenericParamArgs(ctx.genericParamArgs()) + suffix;
-            }
-            return ctx.GetText(); // 已含 []（规则 token 连接），追加会得 "char[][]"
-        }
+        private string BuildIsTypeName(UcmdParser.IsTypeNameContext ctx) =>
+            BuildRelaxedTypeName(ctx.builtinType(), ctx.genericParamArgs(), ctx.IDENTIFIER(), ctx.LBRACKET().Length, ctx.GetText());
 
         // ============================ new expressions ============================
 

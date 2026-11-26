@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 using UnityEngine;
 using UnityEditor;
 using UnityEditor.Compilation;
+using UnityUse.Runtime;
 using UnityUse.Runtime.Models;
 using UnityUse.Runtime.Utils;
 using UnityUse.Runtime.Tasks;
@@ -363,7 +364,7 @@ namespace UnityUse.Editor.Commands
             // 共用同一约定（"有子物体但未展开"），消费者不必依赖 children 缺席的隐式推断。
             // children=true 时改为填充 children_summary 导航摘要，此时不再置截断标记
             if (includeChildren && obj.transform.childCount > 0)
-                FillChildrenSummary(info, obj);
+                RuntimeCommands.FillChildrenSummary(info, obj);
             else
                 info.children_truncated = obj.transform.childCount > 0;
 
@@ -466,39 +467,9 @@ namespace UnityUse.Editor.Commands
             return info;
         }
 
-        /// <summary>children 摘要的 items 上限——超限置 truncated 并保留真实 total。</summary>
-        private const int MaxChildStubs = 100;
-
-        /// <summary>
-        /// 填充子物体导航摘要（get_object children=true）：一页 stub（id/name/active/childCount/components），
-        /// 让调用方一次拿到下钻句柄，不必对每个子物体再发一次查询。
-        /// </summary>
-        private static void FillChildrenSummary(GameObjectInfo info, GameObject obj)
-        {
-            var summary = new ChildrenSummary { total = obj.transform.childCount };
-            foreach (Transform child in obj.transform)
-            {
-                if (summary.items.Count >= MaxChildStubs)
-                {
-                    summary.truncated = true;
-                    break;
-                }
-
-                var childGo = child.gameObject;
-                summary.items.Add(new ChildObjectStub
-                {
-                    id = childGo.GetInstanceID(),
-                    name = childGo.name,
-                    active = childGo.activeInHierarchy,
-                    childCount = child.childCount,
-                    components = childGo.GetComponents<Component>()
-                        .Where(c => c != null)
-                        .Select(c => c.GetType().Name)
-                        .ToList()
-                });
-            }
-            info.children_summary = summary;
-        }
+        // 子物体导航摘要（get_object children=true）：一页 stub（id/name/active/childCount/components），
+        // 让调用方一次拿到下钻句柄，不必对每个子物体再发一次查询；超限置 truncated 并保留真实 total。
+        // 唯一实现在 RuntimeCommands.FillChildrenSummary（Editor 经 IVT 可见）。
 
         /// <summary>
         /// 获取 ScriptableObject 资产的详细信息

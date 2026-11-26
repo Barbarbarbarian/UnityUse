@@ -690,15 +690,12 @@ namespace UnityUse.ScriptExecutor
             return Equals(left, right);
         }
 
-        /// <summary>常见数值族判定（int/long/short/byte/uint 系/float/double/decimal/char）。
+        /// <summary>相等比较（UnityEquals）用的数值族判定——与算术/关系运算的 <see cref="IsNumber"/>
+        /// 是同一集合（int/long/short/byte/uint 系/float/double/decimal/char），转发唯一实现：
+        /// 两者曾各写一份 12 型枚举，数值语义修复只会落到其中一份，同一操作数两种判定。
         /// char 参与数值比较(2026-10 批次五):C# 的 char == 整数按数值比较为 true,
         /// 装箱 Equals 按类型比较会静默得 false。null 不是数值，返回 false。</summary>
-        private static bool IsNumericValue(object? value)
-        {
-            return value is int || value is long || value is short || value is byte ||
-                   value is uint || value is ulong || value is ushort || value is sbyte ||
-                   value is float || value is double || value is decimal || value is char;
-        }
+        private static bool IsNumericValue(object? value) => value != null && IsNumber(value);
 
         /// <summary>
         /// 按 C# 数值提升语义比较：任一 double/decimal → double；任一 float → float；

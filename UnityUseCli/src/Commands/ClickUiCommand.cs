@@ -146,7 +146,7 @@ Examples:
                 if (warning != null)
                     Console.WriteLine($"Warning: {warning}");
 
-                Console.WriteLine($"Handlers: {GetStringProperty(result, "handlers_invoked") ?? FormatHandlers(result)}");
+                Console.WriteLine($"Handlers: {GetStringOrArrayProperty(result, "handlers_invoked")}");
             }
             catch
             {
@@ -166,13 +166,4 @@ Examples:
         return "(?,?)";
     }
 
-    private static string FormatHandlers(JsonElement result)
-    {
-        if (result.TryGetProperty("handlers_invoked", out var handlers) &&
-            handlers.ValueKind == JsonValueKind.Array)
-        {
-            return string.Join(",", handlers.EnumerateArray().Select(h => h.GetString()));
-        }
-        return "-";
-    }
 }

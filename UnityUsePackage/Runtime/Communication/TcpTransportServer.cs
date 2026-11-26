@@ -279,7 +279,7 @@ namespace UnityUse.Runtime.Communication
                     {
                         _authenticated = true;
                         Debug.Log($"{LogPrefix} Client authenticated");
-                        SendMessage("{\"id\":\"" + Escape(id) + "\",\"success\":true,\"result\":{\"authenticated\":true}}");
+                        SendMessage("{\"id\":\"" + JsonEscape.Escape(id) + "\",\"success\":true,\"result\":{\"authenticated\":true}}");
                         return false; // auth 帧到此为止，不进命令分发
                     }
 
@@ -287,13 +287,13 @@ namespace UnityUse.Runtime.Communication
                     Debug.LogWarning($"{LogPrefix} Auth failed ({_authFailures}/{MaxAuthFailures})");
                     if (_authFailures >= MaxAuthFailures)
                     {
-                        SendMessage("{\"id\":\"" + Escape(id) +
+                        SendMessage("{\"id\":\"" + JsonEscape.Escape(id) +
                                     "\",\"success\":false,\"error\":{\"code\":\"AUTH_FAILED\"," +
                                     "\"message\":\"Too many failed auth attempts - disconnecting.\"}}");
                         HandleDisconnection();
                         return false;
                     }
-                    SendMessage("{\"id\":\"" + Escape(id) +
+                    SendMessage("{\"id\":\"" + JsonEscape.Escape(id) +
                                 "\",\"success\":false,\"error\":{\"code\":\"AUTH_FAILED\"," +
                                 "\"message\":\"Invalid pairing proof. Compute proof = sha256(pairingHashHex + nonce); " +
                                 "pairingHashHex = sha256(token).\"}}");
@@ -301,7 +301,7 @@ namespace UnityUse.Runtime.Communication
                 }
 
                 // 未鉴权的普通命令：回 AUTH_REQUIRED + 本连接 nonce（客户端据此补 auth）
-                SendMessage("{\"id\":\"" + Escape(id) +
+                SendMessage("{\"id\":\"" + JsonEscape.Escape(id) +
                             "\",\"success\":false,\"error\":{\"code\":\"AUTH_REQUIRED\"," +
                             "\"message\":\"This Player requires a pairing token. Send command 'auth' with " +
                             "parameters_json {\\\"proof\\\":\\\"<sha256(pairingHashHex+nonce)>\\\"} (pairingHashHex = sha256(token), hex lowercase).\"}," +
@@ -314,9 +314,6 @@ namespace UnityUse.Runtime.Communication
                 return _authenticated; // 帧畸形且未鉴权：丢弃；已鉴权：放行（后续层报协议错）
             }
         }
-
-        private static string Escape(string s) =>
-            s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
         private async Task DrainAsync(NetworkStream stream, int remaining, CancellationToken ct)
         {

@@ -67,46 +67,10 @@ Full qualified names (full_name) can be used directly with run_tests --fixture o
                 return;
             }
 
-            PrintScanTestsResult(response);
+            PrintTestTaskStub(response);
         });
     }
 
-    private static void PrintScanTestsResult(string jsonStr)
-    {
-        if (EmitRawJsonIfEnabled(jsonStr)) return;
-        if (CheckAndWriteError(jsonStr)) return;
-
-        try
-        {
-            using var doc = JsonDocument.Parse(jsonStr);
-            var root = doc.RootElement;
-
-            if (!root.TryGetProperty("result", out var result) ||
-                result.ValueKind != JsonValueKind.Object) return;
-
-            var status = GetStringProperty(result, "status") ?? "";
-            var message = GetStringProperty(result, "message") ?? "";
-            var taskId = GetStringProperty(result, "task_id");
-            var timestamp = GetStringProperty(root, "timestamp");
-
-            if (status == "error")
-            {
-                WriteError(message, "unity");
-                return;
-            }
-
-            Console.WriteLine(message);
-            if (!string.IsNullOrEmpty(taskId) && !string.IsNullOrEmpty(timestamp))
-            {
-                Console.WriteLine($"Task: {taskId}");
-                Console.WriteLine($"Wait: UnityUse await_log --filter \"task completed id={taskId}\" --since \"{timestamp}\"");
-            }
-        }
-        catch (JsonException)
-        {
-            Console.WriteLine(jsonStr);
-        }
-    }
 }
 
 /// <summary>
@@ -197,44 +161,8 @@ PlayMode tests are NOT currently supported (Unity domain reload causes callback 
                 return;
             }
 
-            PrintRunTestsResult(response);
+            PrintTestTaskStub(response);
         });
     }
 
-    private static void PrintRunTestsResult(string jsonStr)
-    {
-        if (EmitRawJsonIfEnabled(jsonStr)) return;
-        if (CheckAndWriteError(jsonStr)) return;
-
-        try
-        {
-            using var doc = JsonDocument.Parse(jsonStr);
-            var root = doc.RootElement;
-
-            if (!root.TryGetProperty("result", out var result) ||
-                result.ValueKind != JsonValueKind.Object) return;
-
-            var status = GetStringProperty(result, "status") ?? "";
-            var message = GetStringProperty(result, "message") ?? "";
-            var taskId = GetStringProperty(result, "task_id");
-            var timestamp = GetStringProperty(root, "timestamp");
-
-            if (status == "error")
-            {
-                WriteError(message, "unity");
-                return;
-            }
-
-            Console.WriteLine(message);
-            if (!string.IsNullOrEmpty(taskId) && !string.IsNullOrEmpty(timestamp))
-            {
-                Console.WriteLine($"Task: {taskId}");
-                Console.WriteLine($"Wait: UnityUse await_log --filter \"task completed id={taskId}\" --since \"{timestamp}\"");
-            }
-        }
-        catch (JsonException)
-        {
-            Console.WriteLine(jsonStr);
-        }
-    }
 }

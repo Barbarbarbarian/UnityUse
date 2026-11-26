@@ -30,6 +30,18 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual(ExpectedProof, PairingAuth.ComputeProof(ExpectedHash, TestNonce));
         }
 
+        /// <summary>
+        /// Inspector"Set"落盘的哈希必须等于握手校验所用的 pairingHash：Inspector 曾自带一份
+        /// SHA-256 十六进制实现（与 PairingAuth 平行），两份实现各自演化会让"Inspector 设了
+        /// 令牌、客户端却永远握不上手"。钉到同一锁定向量上。
+        /// </summary>
+        [Test]
+        public void InspectorTokenHash_MatchesHandshakePairingHash()
+        {
+            Assert.AreEqual(ExpectedHash,
+                UnityUse.Editor.Communication.UnityUseRuntimeServerEditor.HashTokenForInspector(TestToken));
+        }
+
         [Test]
         public void Auth_ChallengeResponse_RoundTrip()
         {

@@ -77,34 +77,14 @@ namespace UnityUse.Editor
         /// （旧方案第二个编辑器反复 "All pipe instances are busy"），且域重载/
         /// 重启不漂移；客户端配置按 project_path 自愈迁移到新名。
         /// </summary>
-        private static string GeneratePipeName()
+        internal static string GeneratePipeName()
         {
             var projectPath = Directory.GetParent(Application.dataPath)?.FullName ?? "Unknown";
             var projectName = Path.GetFileName(projectPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
-            var safeName = SanitizeName(projectName);
+            var safeName = PipeNameHash.Sanitize(projectName);
 
             // NamedPipeServerStream 只需要管道名称本身，不需要路径前缀
             return $"unity_use_{safeName}_{PipeNameHash.Suffix(projectPath)}";
-        }
-
-        /// <summary>
-        /// 清理名称中的特殊字符
-        /// </summary>
-        private static string SanitizeName(string name)
-        {
-            var result = new System.Text.StringBuilder();
-            foreach (var c in name)
-            {
-                if (char.IsLetterOrDigit(c) || c == '_')
-                {
-                    result.Append(c);
-                }
-                else
-                {
-                    result.Append('_');
-                }
-            }
-            return result.ToString().ToLowerInvariant();
         }
 
         private void InitializeUnityUseCmdHandler()

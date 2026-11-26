@@ -104,7 +104,7 @@ namespace UnityUse.Runtime
             // 本地管道加构建路径哈希（2026-10-27）：同名产品的多个构建共存时不互抢
             // 单实例管道；显式 override 原样使用不加哈希。信标 name 保持可读形态——
             // 纯展示/过滤元数据，客户端从不当管道连它（端点是 TCP host:port）
-            var readableName = $"unity_use_runtime_{SanitizePipeName(Application.productName)}";
+            var readableName = $"unity_use_runtime_{PipeNameHash.Sanitize(Application.productName)}";
             _beaconName = readableName;
             _pipeName = string.IsNullOrEmpty(_pipeNameOverride)
                 ? $"{readableName}_{PipeNameHash.Suffix(BuildRootPath())}"
@@ -229,20 +229,6 @@ namespace UnityUse.Runtime
                     Debug.LogError($"[UnityUseRuntime] Command error: {ex}");
                 }
             });
-        }
-
-        private static string SanitizePipeName(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return "unknown";
-            var sb = new System.Text.StringBuilder(name.Length);
-            foreach (var c in name)
-            {
-                if (char.IsLetterOrDigit(c) || c == '_')
-                    sb.Append(c);
-                else
-                    sb.Append('_');
-            }
-            return sb.ToString().ToLowerInvariant();
         }
     }
 }

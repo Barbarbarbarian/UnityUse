@@ -229,8 +229,14 @@ namespace UnityUse.Editor
             File.WriteAllText(StorePath, JsonConvert.SerializeObject(store, Formatting.Indented));
         }
 
-        // 事件实参是 dll 路径形态（"Library/ScriptAssemblies/Foo.dll"），台账统一存裸程序集名
-        private static string NormalizeAssemblyName(string s)
+        /// <summary>
+        /// 事件实参是 dll 路径形态（"Library/ScriptAssemblies/Foo.dll"），两个台账统一存裸程序集名。
+        /// 两种台账共用这一份（原先各写一份，而错误台账那份只认 '/'：<see cref="IsEditorScriptAssemblyEvent"/>
+        /// 已按 '/' 归一化放行反斜杠路径，随后的剥目录却失效，整条路径被当成程序集名入账——
+        /// 与按裸名查询/剪枝的 PruneStale、Status 全部对不上，留下一条匹配不上的幽灵条目）。
+        /// 两种分隔符都剥；无 .dll 后缀时同样返回已剥目录的文件名。
+        /// </summary>
+        internal static string NormalizeAssemblyName(string s)
         {
             var slash = s.LastIndexOfAny(new[] { '/', '\\' });
             var file = slash >= 0 ? s[(slash + 1)..] : s;

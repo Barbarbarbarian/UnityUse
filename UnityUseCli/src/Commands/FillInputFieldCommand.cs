@@ -124,7 +124,7 @@ Examples:
                                   $"(type: {GetStringProperty(result, "field_type")}, " +
                                   $"was: {GetStringProperty(result, "previous_value") ?? "''"})");
 
-                Console.WriteLine($"Events: {GetStringProperty(result, "events_fired") ?? FormatEvents(result)}");
+                Console.WriteLine($"Events: {GetStringOrArrayProperty(result, "events_fired")}");
 
                 var note = GetStringProperty(result, "note");
                 if (note != null)
@@ -137,12 +137,4 @@ Examples:
         });
     }
 
-    private static string FormatEvents(JsonElement result)
-    {
-        if (result.TryGetProperty("events_fired", out var events) && events.ValueKind == JsonValueKind.Array)
-        {
-            return string.Join(",", events.EnumerateArray().Select(e => e.GetString()));
-        }
-        return "-";
-    }
 }

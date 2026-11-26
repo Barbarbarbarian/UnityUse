@@ -237,16 +237,9 @@ public abstract class UnityCommandBase : Command
     /// <summary>
     /// 判断异常是否属于"管道被域重载断开"——这类瞬时故障值得自动重试一次。
     /// 业务异常（脚本运行时错误等）会作为响应内容返回，不会以异常形式抛到这里。
+    /// 唯一实现在 Core 的 <see cref="TransientPipeError.IsTransient"/>（与 MCP Server 共用）。
     /// </summary>
-    private static bool IsTransientPipeError(Exception ex)
-    {
-        // 不含 OperationCanceledException/ResponseTimeoutException/ResponseReceiveException:
-        // 命令发出后的等待超时或接收 I/O 故障都意味着命令可能已执行，重试会重复副作用。
-        // 连接阶段的失败由 GetConnectedAsync 内部的重试循环处理。
-        return ex is System.IO.IOException
-            || ex is TimeoutException
-            || (ex is InvalidOperationException ioe && ioe.Message.Contains("Connection to Unity was lost"));
-    }
+    private static bool IsTransientPipeError(Exception ex) => TransientPipeError.IsTransient(ex);
 
     /// <summary>
     /// 重试耗尽后的瞬态失败分类提示。管道仍存活（连接层由后台线程应答）而命令不被处理，
@@ -804,6 +797,47 @@ public abstract class UnityCommandBase : Command
         return null;
     }
 
+    /// <summary>
+    /// 异步桩响应（scan_tests / run_tests：立即返回 task_id，结果靠轮询）的文本渲染。两条命令的
+    /// 响应信封同形（status / message / task_id / timestamp），各自曾带一份逐字节相同的打印方法。
+    /// </summary>
+    protected static void PrintTestTaskStub(string jsonStr)
+    {
+        if (EmitRawJsonIfEnabled(jsonStr)) return;
+        if (CheckAndWriteError(jsonStr)) return;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(jsonStr);
+            var root = doc.RootElement;
+
+            if (!root.TryGetProperty("result", out var result) ||
+                result.ValueKind != JsonValueKind.Object) return;
+
+            var status = GetStringProperty(result, "status") ?? "";
+            var message = GetStringProperty(result, "message") ?? "";
+            var taskId = GetStringProperty(result, "task_id");
+            var timestamp = GetStringProperty(root, "timestamp");
+
+            if (status == "error")
+            {
+                WriteError(message, "unity");
+                return;
+            }
+
+            Console.WriteLine(message);
+            if (!string.IsNullOrEmpty(taskId) && !string.IsNullOrEmpty(timestamp))
+            {
+                Console.WriteLine($"Task: {taskId}");
+                Console.WriteLine($"Wait: UnityUse await_log --filter \"task completed id={taskId}\" --since \"{timestamp}\"");
+            }
+        }
+        catch (JsonException)
+        {
+            Console.WriteLine(jsonStr);
+        }
+    }
+
     protected static bool GetBoolProperty(JsonElement obj, string name)
     {
         if (obj.TryGetProperty(name, out var prop)) return prop.ValueKind == JsonValueKind.True;
@@ -826,6 +860,20 @@ public abstract class UnityCommandBase : Command
         if (obj.TryGetProperty(name, out var prop) && prop.ValueKind == JsonValueKind.Number)
             return prop.GetInt32();
         return 0;
+    }
+
+    /// <summary>
+    /// 读一个"字符串或字符串数组"形态的属性并渲染成一行：字符串原样；数组逗号拼接；
+    /// 缺失或其他类型返回 "-"。（click_ui 的 handlers_invoked、fill_input_field 的 events_fired
+    /// 曾各带一份相同实现，只差属性名。）
+    /// </summary>
+    protected static string GetStringOrArrayProperty(JsonElement obj, string name)
+    {
+        if (!obj.TryGetProperty(name, out var prop)) return "-";
+        if (prop.ValueKind == JsonValueKind.String) return prop.GetString() ?? "-";
+        if (prop.ValueKind == JsonValueKind.Array)
+            return string.Join(",", prop.EnumerateArray().Select(e => e.GetString()));
+        return "-";
     }
 
     #region 配置保存回显

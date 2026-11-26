@@ -13,7 +13,5 @@ namespace UnityUse.ScriptExecutor.Ast
         /// 接受访问者
         /// </summary>
         public abstract TResult Accept<TResult>(IStatementVisitor<TResult> visitor);
-
-        public override string ToString() => $"{GetType().Name}";
     }
 }

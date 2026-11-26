@@ -236,5 +236,34 @@ namespace UnityUse.Test
                 "editor-domain errors must still be recorded");
             CompileErrorLedger.Clear(real);
         }
+
+        /// <summary>
+        /// 事件实参以反斜杠分隔时（IsEditorScriptAssemblyEvent 已按 '/' 归一化放行），两个台账都必须
+        /// 归到裸程序集名。错误台账原先自带一份只认 '/' 的剥目录实现：守卫放行了反斜杠路径，随后的
+        /// 剥目录却不生效，整条路径被当成程序集名入账——与按裸名查询的 TryGet / PruneStale / Status
+        /// 全部对不上，留下一条匹配不上的幽灵条目。既有用例全喂正斜杠，从未覆盖。
+        /// </summary>
+        [Test]
+        public void BackslashSeparatedAssemblyPaths_NormalizeToBareNameInBothLedgers()
+        {
+            Assert.AreEqual("Foo", CompileWindowLedger.NormalizeAssemblyName(@"Library\ScriptAssemblies\Foo.dll"));
+            Assert.AreEqual("Foo", CompileWindowLedger.NormalizeAssemblyName("Library/ScriptAssemblies/Foo.dll"));
+            // 无 .dll 后缀同样只取文件名（不是原串）
+            Assert.AreEqual("Foo", CompileWindowLedger.NormalizeAssemblyName(@"Library\ScriptAssemblies\Foo"));
+
+            // 真实程序集名：窗口台账的 Merge 会查 ScriptAssemblies 下的 dll 锚
+            const string real = "UnityMcp.Runtime";
+            CompileWindowLedger.OnCompilationStarted(null!);
+            CompileWindowLedger.OnAssemblyNotRequired(@"Library\ScriptAssemblies\" + real + ".dll");
+            CompileWindowLedger.OnCompilationFinished(null!);
+            Assert.IsTrue(CompileWindowLedger.LoadAll().ContainsKey(real),
+                "反斜杠路径的 NotRequired 必须以裸程序集名开窗");
+
+            var err = new[] { new UnityEditor.Compilation.CompilerMessage { type = UnityEditor.Compilation.CompilerMessageType.Error, message = "CS1002" } };
+            CompileErrorLedger.Handle(@"Library\ScriptAssemblies\" + real + ".dll", err);
+            Assert.IsTrue(CompileErrorLedger.TryGet(real, out _, out _),
+                "反斜杠路径的错误必须以裸程序集名入账，否则 TryGet/PruneStale 永远匹配不上");
+            CompileErrorLedger.Clear(real);
+        }
     }
 }

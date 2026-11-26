@@ -52,7 +52,7 @@ public static class NamedPipeEnumerator
                     continue;
                 }
 
-                var projectName = ExtractProjectName(pipeName);
+                var projectName = PipeName.BaseNameOf(pipeName);
                 pipes.Add(new PipeInfo
                 {
                     Name = pipeName,
@@ -112,7 +112,7 @@ public static class NamedPipeEnumerator
                         continue;
                     }
 
-                    var projectName = ExtractProjectName(pipeName);
+                    var projectName = PipeName.BaseNameOf(pipeName);
                     pipes.Add(new PipeInfo
                     {
                         Name = pipeName,
@@ -132,9 +132,4 @@ public static class NamedPipeEnumerator
         return pipes;
     }
 
-    private static string ExtractProjectName(string pipeName)
-    {
-        // BaseNameOf 处理 unity_use_ 前缀与 2026-10-27 路径哈希后缀（显示用基名）
-        return PipeName.BaseNameOf(pipeName);
-    }
 }

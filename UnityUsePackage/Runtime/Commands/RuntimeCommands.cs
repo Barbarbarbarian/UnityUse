@@ -401,11 +401,15 @@ namespace UnityUse.Runtime
             return info;
         }
 
-        /// <summary>children 摘要的 items 上限（与 Editor 端一致）。</summary>
+        /// <summary>children 摘要的 items 上限。</summary>
         private const int MaxChildStubs = 100;
 
-        /// <summary>填充子物体导航摘要——与 Editor 端 SceneCommands.FillChildrenSummary 同一契约。</summary>
-        private static void FillChildrenSummary(GameObjectInfo info, GameObject obj)
+        /// <summary>
+        /// 填充子物体导航摘要（Editor 的 get_object 与 Runtime 共用）。Editor 端曾自带一份逐字节
+        /// 相同的实现（连 MaxChildStubs 常量也各抄一份），靠注释"与 Editor 端一致"人肉同步——
+        /// 数据模型（ChildrenSummary / ChildObjectStub）本就住在 Runtime，实现也只留这一份。
+        /// </summary>
+        internal static void FillChildrenSummary(GameObjectInfo info, GameObject obj)
         {
             var summary = new ChildrenSummary { total = obj.transform.childCount };
             foreach (Transform child in obj.transform)

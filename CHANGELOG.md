@@ -1554,6 +1554,14 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Error ledger no longer records backslash-separated assembly paths as ghost entries** — the
+  `assemblyCompilationFinished` guard already accepts `\` separators (it compares after normalizing to
+  `/`), but the error ledger's own path-to-name step only stripped `/` directories. A path such as
+  `Library\ScriptAssemblies\Foo.dll` therefore passed the guard and was stored under its **full path**
+  instead of `Foo`, so `TryGet` / `PruneStale` / `Status` — which all look assemblies up by bare name —
+  never matched it: a stale entry that could neither be reported against the right assembly nor pruned.
+  Both ledgers now share one `NormalizeAssemblyName` (strips either separator, drops `.dll`); existing
+  coverage only ever fed forward slashes, which is why it never went red
 - **Compile verdict no longer reports skipped assemblies as failed (NU-56)** — when an assembly fails
   to compile, Unity skips the assemblies that depend on it; their error-ledger entries from an earlier
   round were still reported as current failures (`failed_assemblies`, `first_error`, `scan_tests`

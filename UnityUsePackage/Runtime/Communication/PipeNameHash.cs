@@ -26,5 +26,25 @@ namespace UnityUse.Runtime.Communication
             for (var i = 0; i < 4; i++) sb.Append(bytes[i].ToString("x2"));
             return sb.ToString();
         }
+
+        /// <summary>
+        /// 管道名基名的清洗：字母数字与下划线保留、其余→'_'、小写（非 ASCII 字母保留）。
+        /// 客户端侧镜像是 UnityUseCore 的 PipeName.Sanitize——两侧改动必须同步。
+        /// 包内唯一实现：Editor 的管道名生成与 Runtime 的信标名共用，不得各写一份。
+        /// 空/ null 输入返回 "unknown"（Editor 侧的工程目录名恒非空，此兜底对其不可达）。
+        /// </summary>
+        public static string Sanitize(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "unknown";
+            var sb = new StringBuilder(name.Length);
+            foreach (var c in name)
+            {
+                if (char.IsLetterOrDigit(c) || c == '_')
+                    sb.Append(c);
+                else
+                    sb.Append('_');
+            }
+            return sb.ToString().ToLowerInvariant();
+        }
     }
 }
