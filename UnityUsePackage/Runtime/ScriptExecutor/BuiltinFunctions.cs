@@ -554,6 +554,11 @@ namespace UnityUse.ScriptExecutor
                     });
             }
 
+            // NU-95：FindObjectsOfType / FindObjectOfType 返回空时核实一次"是否因为 HideFlags.DontSave"
+            // （Unity 文档行为，C# 同）——只在所查类型确有带该标志的场景实例时追加提示
+            if (context != null && IsSceneObjectFinder(type, methodName))
+                AddDontSaveHiddenHint(context, method, methodName, args, invokeResult);
+
             return invokeResult;
         }
 

@@ -163,6 +163,12 @@ namespace UnityUse.ScriptExecutor
         public readonly List<LlmHint> RuntimeHints = new();
 
         /// <summary>
+        /// NU-95：FindObjectsOfType / FindObjectOfType 空结果的 HideFlags.DontSave 核实检测，
+        /// 按所查类型每脚本一次（同类型反复调用不重复扫描）。
+        /// </summary>
+        internal readonly HashSet<Type> DontSaveFindProbed = new();
+
+        /// <summary>
         /// 默认导入的命名空间（无需脚本中显式 using）。
         /// 2026-10-14 核心短名表（CoreTypeNames）移除后的新口径：类型解析纯 using 化，
         /// 默认集 = Unity 命名空间 + .NET ImplicitUsings 安全子集（System.Collections.Generic /

@@ -185,12 +185,24 @@ namespace UnityUse.Test {
 		#region ListTypesInAssembly
 
 		[Test]
-		public void Diagnostic_ListTypesInAssembly_NoPattern_ContainsGlobalDummy() {
-			// 无 pattern：列出测试程序集所有类型，应包含全局 Dummy
+		public void Diagnostic_ListTypesInAssembly_NoPattern_ListsUpToCap_SpecificTypesReachableByPattern() {
+			// 无 pattern：列出测试程序集类型，不做名字过滤。结果有 100 条上限（GetTypes 序）——
+			// 程序集类型数随测试增长，"某个具体类型一定落在前 100 条"没有保证（NU-95 批次往测试
+			// 程序集加类型后即被挤出）。未截断时断言全覆盖；截断时断言带上限标记，具体类型改由
+			// pattern 查询验证——过滤后的结果不受位置影响
 			var result = _testHelper.ExecuteScript($"listTypesInAssembly(\"{TestAssemblyName}\");");
 			var names = ToStringList(result);
-			CollectionAssert.Contains(names, "GlobalNamespaceDummy");
-			CollectionAssert.Contains(names, "UnityUse.Test.Dummies.PureCsharpClass");
+			Assert.IsNotEmpty(names, "无 pattern 也应列出类型");
+			if (names.Any(n => n.Contains("result limit"))) {
+				StringAssert.Contains("use a more precise pattern", names.Last());
+			} else {
+				CollectionAssert.Contains(names, "GlobalNamespaceDummy");
+				CollectionAssert.Contains(names, "UnityUse.Test.Dummies.PureCsharpClass");
+			}
+			var dummies = ToStringList(_testHelper.ExecuteScript(
+				$"listTypesInAssembly(\"{TestAssemblyName}\", \"*PureCsharpClass\");"));
+			CollectionAssert.Contains(dummies, "UnityUse.Test.Dummies.PureCsharpClass",
+				"pattern 过滤后的结果不受上限的位置影响");
 		}
 
 		[Test]

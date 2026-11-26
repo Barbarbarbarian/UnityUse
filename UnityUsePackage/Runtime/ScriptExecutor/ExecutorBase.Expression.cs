@@ -1585,9 +1585,10 @@ namespace UnityUse.ScriptExecutor
                                 "script lambda (x => ...)."));
                 }
 
-                // 回退到 UnityEngine.Object 的静态方法（FindObjectOfType、Instantiate、Destroy 等）
+                // 回退到 UnityEngine.Object 的静态方法（FindObjectOfType、Instantiate、Destroy 等）。
+                // 带 context：与带目标的静态调用同一入口，运行期 hint（NU-95 的 DontSave 核实）才能挂上
                 var objResult = BuiltinFunctions.InvokeStaticMethod(
-                    typeof(UnityEngine.Object), methodCall.MethodName, args, methodCall.TypeArgument, _context.Usings);
+                    _context, typeof(UnityEngine.Object), methodCall.MethodName, args, methodCall.TypeArgument, _context.Usings);
                 if (!object.ReferenceEquals(objResult, BuiltinFunctions.MethodNotHandled))
                 {
                     return objResult;

@@ -12,6 +12,15 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`FINDOBJECTS_DONTSAVE_HIDDEN` runtime llm_hint (NU-95)** — `Object.FindObjectsOfType` /
+  `FindObjectOfType` returning nothing (type and generic overloads, with or without the `Object.` prefix —
+  the bare-call fallback now goes through the same context-carrying entry as targeted static calls) triggers
+  a one-time check per queried type: when instances of that type exist in loaded scenes with
+  `HideFlags.DontSave`, the result carries a hint saying `FindObjectsOfType` never returns DontSave objects
+  (documented Unity behavior — identical in C#), naming the count and the scene, and pointing at
+  `find_objects` (hierarchy walk), `Resources.FindObjectsOfTypeAll` filtered by scene, or a transform walk.
+  Until now an empty result was silently read as "the scene has none" (NU-91 was filed as a UCMD defect on
+  exactly that reading). No hint when the result is non-empty or no DontSave instance exists.
 - **Graphics-debugging addon pack (experimental)** — five production Addons in `UnityUsePackage/Addons/`, distilled from real-project rendering troubleshooting (BioMed session) and hardened for 1.0: **frame_frozen_probe** — paired-call frame baseline (SessionState) that detects a focus-frozen editor whose player loop is stalled while UCMD commands still execute, so stale-capture false verdicts surface before they mislead; **mesh_renderer_inventory** — whole-scene MeshRenderer listing (mesh/parent chain/world bounds/shader/Scene-view screen coords) with auto-sampling on large scenes; **read_render_texture** — numeric grid summary of a global RT (e.g. `_ScreenSpaceOcclusionTexture`) with an ARGBFloat blit fallback for Depth-native formats AsyncGPUReadback cannot read; **ssao_settings** — read/write SSAO renderer-feature settings across all URP renderer assets via SerializedObject (save=1 persists); **unowned_mesh_audit** — inventory (optional destroy) of unowned in-memory meshes named `(Clone)`/DontSave after a failed probe script — destroy is gated on `EditorUtility.IsPersistent` plus a scene-reference guard, so disk assets and scene-referenced meshes are never touched even when names match. All five carry `@param` metadata, degrade gracefully headless, and are verified by a headless smoke entry (`UnityUse.Test.Editor.AddonSmokeRunner.RunHeadless`); real-GPU readback and a focus-frozen editor verdict remain live-editor verification.
 - **`NAMED_ARGUMENTS` llm_hint** — named arguments (`Foo(x: 1)`) are frozen as "not supported" at 1.0
   (NU-71 ruling ②: a later version may still add them as a purely additive feature per the NU-68
