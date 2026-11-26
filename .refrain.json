@@ -2,7 +2,9 @@
   "allow_snake_case": ["UnityMcpServer/src/Tools/**"],
   "ignore": [
     "UnityUsePackage/Test/**",
+    "tools/*.cs",
     "tools/CliArgumentTests/**",
-    "tools/TransportTests/**"
+    "tools/TransportTests/**",
+    "tools/UcmdHarness/**"
   ]
 }

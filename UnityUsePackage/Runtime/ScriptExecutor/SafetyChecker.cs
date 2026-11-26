@@ -472,9 +472,18 @@ namespace UnityUse.ScriptExecutor
             expr.Accept(this);
         }
 
+        /// <summary>
+        /// 类型名是否落在静态封禁集内（全名或短名）。CheckIdentifier / CheckNewObject /
+        /// CheckPatternTypeName / CheckCastTarget 四个检查点共用这一判定："哪些集合算禁用"只此一处
+        /// 定义，新增检查点不会漏掉短名集。CheckMethodCall 对成员访问链得到的全名只查
+        /// ForbiddenTypes，是有意不同的判定，不走这里。
+        /// </summary>
+        private static bool IsForbiddenType(string typeName) =>
+            ForbiddenTypes.Contains(typeName) || ForbiddenTypeShortNames.Contains(typeName);
+
         private void CheckIdentifier(string name, int line, int column)
         {
-            if (ForbiddenTypes.Contains(name) || ForbiddenTypeShortNames.Contains(name))
+            if (IsForbiddenType(name))
             {
                 throw new ScriptSafetyException(line, column,
                     $"Access to type '{name}' is not allowed. " + GuidanceTail);
@@ -540,7 +549,7 @@ namespace UnityUse.ScriptExecutor
 
         private void CheckNewObject(NewObjectExpression newObj)
         {
-            if (ForbiddenTypes.Contains(newObj.TypeName) || ForbiddenTypeShortNames.Contains(newObj.TypeName))
+            if (IsForbiddenType(newObj.TypeName))
             {
                 throw new ScriptSafetyException(newObj.Line, newObj.Column,
                     $"Cannot create instance of type '{newObj.TypeName}'. " + GuidanceTail);
@@ -562,7 +571,7 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private void CheckPatternTypeName(string typeName, int line, int column)
         {
-            if (ForbiddenTypes.Contains(typeName) || ForbiddenTypeShortNames.Contains(typeName))
+            if (IsForbiddenType(typeName))
             {
                 throw new ScriptSafetyException(line, column,
                     $"Type '{typeName}' is not allowed in a pattern ('is {typeName} x' / 'case {typeName} x')");
@@ -571,7 +580,7 @@ namespace UnityUse.ScriptExecutor
 
         private void CheckCastTarget(CastExpression castExpr)
         {
-            if (ForbiddenTypes.Contains(castExpr.TypeName) || ForbiddenTypeShortNames.Contains(castExpr.TypeName))
+            if (IsForbiddenType(castExpr.TypeName))
             {
                 throw new ScriptSafetyException(castExpr.Line, castExpr.Column,
                     $"Cannot cast to type '{castExpr.TypeName}'. " + GuidanceTail);

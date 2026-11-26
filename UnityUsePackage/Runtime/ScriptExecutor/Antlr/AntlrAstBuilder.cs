@@ -165,9 +165,9 @@ namespace UnityUse.ScriptExecutor.Antlr
                     {
                         Name = p.IDENTIFIER().GetText(),
                         // 数组后缀（DEF-11 单级 → 2026-11 jagged 多级）：由本层拼回——
-                        // BuildParameterTypeName 只产出 parameterTypeName（共用规则，
+                        // BuildTypeNameText 只产出 parameterTypeName（共用规则，
                         // typeof/catch 也在用），[] 挂在 typedParameter 层，按对数显式拼接
-                        TypeName = BuildParameterTypeName(p.parameterTypeName()) + BracketPairs(p.LBRACKET().Length)
+                        TypeName = BuildTypeNameText(p.parameterTypeName()) + BracketPairs(p.LBRACKET().Length)
                     });
                 }
             }
@@ -206,24 +206,20 @@ namespace UnityUse.ScriptExecutor.Antlr
             return sb.ToString();
         }
 
-        private string BuildParameterTypeName(UcmdParser.ParameterTypeNameContext ctx)
+        /// <summary>
+        /// 类型名上下文的文本：依次拼接各子节点的 token 文本（点号两侧无空格），嵌套的泛型参数走
+        /// BuildGenericParamArgs 的 legacy 格式。适用于任何"类型名 + 可选泛型参数"形状的规则上下文
+        /// （parameterTypeName：含 VOID 与逐段泛型；genericParamArg），两者曾各写一份逐字相同的实现。
+        /// </summary>
+        private string BuildTypeNameText(ParserRuleContext ctx)
         {
-            // Children: (builtinType | VOID | IDENTIFIER) genericParamArgs?
-            //           (DOT IDENTIFIER genericParamArgs?)*
-            // Legacy concatenates raw token text (dots without spaces).
             var sb = new System.Text.StringBuilder();
             foreach (var child in ctx.children)
             {
-                if (child is UcmdParser.GenericParamArgsContext g)
-                {
-                    sb.Append(BuildGenericParamArgs(g));
-                }
-                else
-                {
-                    // terminals (IDENTIFIER, VOID, DOT) and BuiltinTypeContext alike:
-                    // GetText() concatenates token text without whitespace
-                    sb.Append(child.GetText());
-                }
+                // terminals (IDENTIFIER, VOID, DOT) and BuiltinTypeContext alike:
+                // GetText() concatenates token text without whitespace
+                if (child is UcmdParser.GenericParamArgsContext g) sb.Append(BuildGenericParamArgs(g));
+                else sb.Append(child.GetText());
             }
             return sb.ToString();
         }
@@ -233,20 +229,9 @@ namespace UnityUse.ScriptExecutor.Antlr
             var parts = new List<string>();
             foreach (var arg in ctx.genericParamArg())
             {
-                parts.Add(BuildGenericParamArg(arg));
+                parts.Add(BuildTypeNameText(arg));
             }
             return "<" + string.Join(", ", parts) + ">";
-        }
-
-        private string BuildGenericParamArg(UcmdParser.GenericParamArgContext ctx)
-        {
-            var sb = new System.Text.StringBuilder();
-            foreach (var child in ctx.children)
-            {
-                if (child is UcmdParser.GenericParamArgsContext g) sb.Append(BuildGenericParamArgs(g));
-                else sb.Append(child.GetText());
-            }
-            return sb.ToString();
         }
 
         public override object? VisitVarDeclStatement(UcmdParser.VarDeclStatementContext context)
@@ -507,7 +492,7 @@ namespace UnityUse.ScriptExecutor.Antlr
                 // 数组后缀（2026-11 jagged 批次）：foreach (int[] row in ...) / 多级 [][]——
                 // [] 挂在 foreachStatement 层，手工拼回（同 typedParameter 手法）
                 int pairs = ctx.LBRACKET().Length;
-                typeName = BuildParameterTypeName(ptn) + BracketPairs(pairs);
+                typeName = BuildTypeNameText(ptn) + BracketPairs(pairs);
             }
 
             var stmt = new ForEachStatement
@@ -1289,7 +1274,7 @@ namespace UnityUse.ScriptExecutor.Antlr
             if (ctx == null) return null!;
             // Inner text only (no angle brackets), legacy format: args joined with ", ".
             var parts = new List<string>();
-            foreach (var arg in ctx.genericParamArg()) parts.Add(BuildGenericParamArg(arg));
+            foreach (var arg in ctx.genericParamArg()) parts.Add(BuildTypeNameText(arg));
             return string.Join(", ", parts);
         }
 
