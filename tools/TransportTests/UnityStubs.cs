@@ -35,7 +35,8 @@ namespace UnityUse.Runtime.Commands
     // NU-97：CommandHandler 的 JsonSettings 新增了 UnityValueTypeConverter（真实实现引用
     // UnityEngine 值类型，无法在无 UnityEngine 的 TransportTests 编译域存在）——桩与
     // UnityObjectConverter 同款：只为让 CommandHandler.cs 编译通过，TransportTests 的
-    // 载荷全是字符串形态，不会走到任何 Unity 值类型序列化
+    // 载荷全是字符串形态，不会走到任何 Unity 值类型序列化。
+    // ResponseJson.cs 则走真实文件（纯 BCL+Newtonsoft，见 csproj Compile Include）
     public sealed class UnityValueTypeConverter : JsonConverter
     {
         public override bool CanConvert(Type objectType) => false;

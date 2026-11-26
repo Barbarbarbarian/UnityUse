@@ -18,5 +18,6 @@
     <Compile Include="../../UnityUsePackage/Runtime/Communication/ResponseTrace.cs" Link="Package/ResponseTrace.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/Communication/Protocol/Models.cs" Link="Package/Models.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/Commands/CommandHandler.cs" Link="Package/CommandHandler.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/Commands/ResponseJson.cs" Link="Package/ResponseJson.cs" />
   </ItemGroup>
 </Project>
