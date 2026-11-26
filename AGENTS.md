@@ -382,6 +382,13 @@ CLI commands should maintain parity with MCP tools where applicable.
 ### Editor Side Package (Unity)
 
 - `JsonUtility` cannot serialize `object?` fields or anonymous types - use concrete `[Serializable]` classes
+- Wire responses are serialized ONLY through `UnityUseCmdHandler` → `ResponseJson` (NU-97): a bounded writer
+  caps nesting (128 levels) and output size DURING writing. Responses can carry script-controlled values
+  (`execute_script`'s `return_value` is whatever the script evaluated last — an assignment counts), and some
+  object graphs never bottom out (`Color.linear`, `Matrix4x4.inverse`, user types that mint a new object per
+  level); `StackOverflowException` is uncatchable in .NET, so a post-serialization check is too late. Never
+  serialize such values with a bare `JsonConvert.SerializeObject`, and keep the private `ContractResolver` on
+  the handler's settings — the Unity value-type converters must not reach other Newtonsoft users in the project
 - All Unity API calls must go through `RuntimeThreadDispatcher.Dispatch()` when invoked from background threads
 - Pipe/TCP server runs in background thread via `Task.Run()`; events are dispatched to main thread
 - `#nullable enable` is enabled project-wide (~22 files)

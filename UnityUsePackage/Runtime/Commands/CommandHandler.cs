@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Serialization;
 using UnityUse.Runtime.Communication.Protocol;
 
 namespace UnityUse.Runtime.Commands
@@ -18,10 +19,19 @@ namespace UnityUse.Runtime.Commands
 
         private static readonly JsonSerializerSettings JsonSettings = new()
         {
-            Converters = new List<JsonConverter> { new UnityObjectConverter() },
+            // Unity 值类型转换器（NU-97）：缺位时 Color / Matrix4x4 的自返回计算属性会让反射序列化
+            // 无界递归到爆栈；其余值类型（Vector / Quaternion / Rect / Bounds）此前只是碰巧安全
+            Converters = new List<JsonConverter> { new UnityObjectConverter(), new UnityValueTypeConverter() },
             ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
-            NullValueHandling = NullValueHandling.Ignore
+            NullValueHandling = NullValueHandling.Ignore,
+            // 私有 contract 缓存：上面的转换器只在 UnityUse 的序列化里生效，不会经由共享的默认
+            // resolver 外溢到用户工程里其他用 Newtonsoft 的代码
+            ContractResolver = new DefaultContractResolver()
         };
+
+        // 响应写出的字符上限。超过 256KB 的响应本来就会被拒；这里只防"边写边涨"的失控输出撑爆内存
+        // （界卡在写入时——写完再判对内存失控已经太晚，对爆栈更是无效）
+        private const int MaxResponseChars = 4 * 1024 * 1024;
 
         // 概率性 reminder：在成功响应里随机附一条提示，帮助 agent 发现内置能力。
         // 10% 触发概率，从池里随机选一条。NullValueHandling.Ignore 保证不触发时 _reminder=null 被丢弃。
@@ -55,12 +65,12 @@ namespace UnityUse.Runtime.Commands
                 request = JsonConvert.DeserializeObject<Request>(jsonRequest);
                 if (request == null)
                 {
-                    return JsonConvert.SerializeObject(new ErrorResponse { Error = "Invalid request format" }, JsonSettings);
+                    return SerializeResponse(new ErrorResponse { Error = "Invalid request format" }, null);
                 }
 
                 if (!_commands.TryGetValue(request.command, out var handler))
                 {
-                    return JsonConvert.SerializeObject(new ErrorResponse { Error = $"Unknown command: {request.command}" }, JsonSettings);
+                    return SerializeResponse(new ErrorResponse { Error = $"Unknown command: {request.command}" }, request.id);
                 }
 
                 // 信封级时间戳：必须在 handler 之前生成。此刻所有 handler 效应尚未发生，
@@ -72,24 +82,25 @@ namespace UnityUse.Runtime.Commands
                 // 如果返回的是 ErrorResponse，直接序列化
                 if (result is ErrorResponse errResp)
                 {
-                    return JsonConvert.SerializeObject(errResp, JsonSettings);
+                    return SerializeResponse(errResp, request.id);
                 }
 
                 var response = CreateSuccessResponse(request.id, result, envelopeTimestamp);
                 // 10% 概率从池里随机选一条 reminder 附加（NullValueHandling.Ignore 保证不命中时 _reminder=null 被丢弃）
                 if (ReminderRng.NextDouble() < ReminderProbability)
                     response["_reminder"] = ReminderPrefix + Reminders[ReminderRng.Next(Reminders.Length)];
-                var responseJson = JsonConvert.SerializeObject(response, JsonSettings);
+                // 限深限长（NU-97）：序列化本身有界——超深换成兜底信封而不是让进程死于爆栈
+                var responseJson = SerializeResponse(response, request.id);
 
                 // 响应大小保护:按 UTF-8 字节数判——客户端按线上字节拒收,此前按字符数
                 // 放行的多字节内容(CJK 日志/物体名)会在客户端撞上限变成协议错误
                 var responseBytes = System.Text.Encoding.UTF8.GetByteCount(responseJson);
                 if (responseBytes > MaxResponseBytes)
                 {
-                    return JsonConvert.SerializeObject(new ErrorResponse
+                    return SerializeResponse(new ErrorResponse
                     {
                         Error = $"RESPONSE_TOO_LARGE: response size {responseBytes} bytes exceeds maximum {MaxResponseBytes} bytes"
-                    }, JsonSettings);
+                    }, request.id);
                 }
 
                 return responseJson;
@@ -100,27 +111,55 @@ namespace UnityUse.Runtime.Commands
                 // 旧文案 "Handler error: ..." 有两个问题：丢掉请求 id（客户端无法关联）、丢掉
                 // "命令可能已执行"的事实——agent 会误判为未执行而重跑。命令的真实错误/输出
                 // 都会落 Unity 控制台，get_logs 可取回，指过去。
-                try
+                return FallbackEnvelope(request?.id, $"response failed to serialize: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// 响应序列化的唯一出口（NU-97）：限深限长。超深 → 兜底信封（命令可能已执行，指路 get_logs）；
+        /// 写出途中超长 → 按超限处理（最终必然超过字节上限，只是不必先把整串写出来）。
+        /// </summary>
+        private static string SerializeResponse(object value, string? requestId)
+        {
+            try
+            {
+                return ResponseJson.Serialize(value, JsonSettings, MaxResponseChars);
+            }
+            catch (ResponseJson.TooLargeException)
+            {
+                return JsonConvert.SerializeObject(new ErrorResponse
                 {
-                    return JsonConvert.SerializeObject(new Dictionary<string, object?>
+                    Error = $"RESPONSE_TOO_LARGE: response exceeded the maximum of {MaxResponseBytes} bytes while it was still being written"
+                }, JsonSettings);
+            }
+            catch (Exception ex)
+            {
+                return FallbackEnvelope(requestId, $"response failed to serialize: {ex.Message}");
+            }
+        }
+
+        private static string FallbackEnvelope(string? requestId, string message)
+        {
+            try
+            {
+                return JsonConvert.SerializeObject(new Dictionary<string, object?>
+                {
+                    ["id"] = requestId,
+                    ["success"] = false,
+                    ["protocol_version"] = 1,
+                    ["error"] = new
                     {
-                        ["id"] = request?.id,
-                        ["success"] = false,
-                        ["protocol_version"] = 1,
-                        ["error"] = new
-                        {
-                            message = $"response failed to serialize: {ex.Message}",
-                            type = "protocol"
-                        },
-                        ["note"] = "the command may have partially or fully executed; its errors and output " +
-                                   "are in the Unity console — recover them with get_logs instead of re-running"
-                    }, JsonSettings);
-                }
-                catch
-                {
-                    // 连兜底信封都序列化失败（writer/状态已坏）：返回最小硬编码信封，进程绝不因响应路径而死
-                    return "{\"id\":null,\"success\":false,\"protocol_version\":1,\"error\":{\"message\":\"response failed to serialize\",\"type\":\"protocol\"}}";
-                }
+                        message,
+                        type = "protocol"
+                    },
+                    ["note"] = "the command may have partially or fully executed; its errors and output " +
+                               "are in the Unity console — recover them with get_logs instead of re-running"
+                }, JsonSettings);
+            }
+            catch
+            {
+                // 连兜底信封都序列化失败（writer/状态已坏）：返回最小硬编码信封，进程绝不因响应路径而死
+                return "{\"id\":null,\"success\":false,\"protocol_version\":1,\"error\":{\"message\":\"response failed to serialize\",\"type\":\"protocol\"}}";
             }
         }
 

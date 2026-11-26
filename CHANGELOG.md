@@ -464,6 +464,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **`UnityEngine` value types in responses now serialize compactly (NU-97)** — `Color` / `Color32` →
+  `{r,g,b,a}`; `Vector2/3/4` and the `Int` variants → `{x,y(,z(,w))}`; `Quaternion` → `{x,y,z,w}`;
+  `Rect` / `RectInt` → `{x,y,width,height}`; `Bounds` → `{center,size}`; `Matrix4x4` → `{e00..e33}`
+  (Unity's own field names). Previously they were expanded by reflection — `Vector3` came back as about
+  280 bytes with nested `normalized` objects and a single `Matrix4x4` could exceed the response limit —
+  and `Color` / `Matrix4x4` crashed the Editor (see Fixed). Clients reading `.x` / `.r` are unaffected;
+  computed members such as `magnitude` / `normalized` are no longer present in the JSON. The converters
+  live only on UnityUse's own serializer settings and were verified to leave other Newtonsoft users in the
+  project and Unity's own serialization untouched.
 - **Silent-failure mitigations for the compile/test/screenshot loop (NU-86/NU-87, D19/D20)** —
   `run_tests` results now carry per-assembly case counts (`assemblies[]`): coverage that silently
   shrank (a newly added/renamed embedded package dodged the import — real incident: 38/38 green
@@ -1564,6 +1573,17 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **A script response can no longer crash the Unity Editor with a StackOverflowException (NU-97)** —
+  `execute_script` / `execute_code` responses carry the script's `return_value`, which can be any .NET object
+  (and on a failed script it is whatever the last executed statement evaluated to — an assignment counts).
+  Some `UnityEngine` value types cannot be serialized by reflection: `Color.linear` / `gamma` and
+  `Matrix4x4.inverse` return a new, never-equal value at every step, so the serializer recursed until the
+  stack overflowed. That exception is uncatchable in .NET, so the Editor process died outright (two Editor
+  kills in one benchmark session; almost any non-primary color triggers it, on successful scripts too).
+  Responses are now bounded by construction: serialization goes through a depth-limited (128 levels) and
+  size-limited writer. An over-deep object graph yields the existing fallback envelope (request id kept,
+  pointer to `get_logs`) instead of a dead process, and a runaway output is reported as `RESPONSE_TOO_LARGE`
+  while it is still being written rather than after the whole string has been built.
 - **`execute_stdin --args` now accepts the same shell-escaped JSON as the other execute commands** —
   the `--args`/`--args-file` parse block was copy-pasted into three commands and drifted: only
   `execute_stdin` lost the `NormalizeJsonArgs` fallback, so PowerShell-style escaped JSON

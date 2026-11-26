@@ -931,6 +931,25 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 **验证：** headless 1599/0（新增 41 例：依赖图 11 / 台账 10 / 裁决 3 / 归因 16 / 门禁文案 1）。UnitySandbox 活体四阶段：五条归因在真实编译图上逐条符合设计（已引用 → `using Nu56.Ns;`、同名双所有者、Editor-only 障碍、引用确实缺失与预定义源沿用原文案）；同一场景修复前后对照——P2 从 failed 移入 blocked_by {SourceA}、first_error 由叶子错误变为根因、还原成与上次成功一致的 Y 经 NotRequired 剪枝消失、修掉根因后 P2 自行恢复。run_tests 门禁文案未能活体触发（位于场景未保存保护检查之后，未替人存盘），抽成纯函数以单测锁定。首测抓到 NamespaceOf 只取到第一个点（产出 `using Nu56;`）——截断的 using 行本身就是一个新的编译错误，已修并加边界用例。沙箱探针已清理。
 
+### 2026-11-27: 响应序列化按构造有界——值类型转换器 + 限深限长 writer（NU-97）
+
+**问题：** run3l 一个基准会话里 Unity 编辑器被杀了两次。失败脚本的响应在序列化时递归八千余帧后 StackOverflowException——.NET 里不可捕获，进程直接死亡，未保存的编辑器状态全部丢失。票面归因为"深层或自引用对象图"并建议 ReferenceLoopHandling；随后的代码交底归因到 UnityObjectConverter 的自定义递归。两份崩溃日志的栈否定了后者：1823 帧里只有 Newtonsoft 自己的 SerializeValue / SerializeObject，没有任何转换器帧；前者不成立——ReferenceLoopHandling.Ignore 早已配置。真正的根因是两件事叠加：
+
+- **失败响应的 return_value 不是脚本的返回值。** 每条语句级表达式（赋值语句也算）都把它的原始值写进 `return_value`，失败时原样进响应。出事脚本在灯光分支里刚执行完 `lt.color = new Color(...)`，随后 `lint[i]` 越界——响应里因此带着一个 Color。
+- **Color 按反射序列化是无界的。** 它的 `linear` / `gamma` 每次返回与父节点按值不相等的新 Color。`Ignore` 命中祖先后只是跳过该属性，深度优先遍历随即回溯去走别的分支，越走越深。用默认的 `Error` 本会抛可捕获的异常——把报错变成崩溃的恰恰是 `Ignore`。`Matrix4x4` 的 TRS / Rotate 同理；Vector / Quaternion / Rect / Bounds 只是碰巧安全（归一化后再归一化与父节点按值相等）。
+
+无头实验室里用限深 writer（超界抛普通异常，不溢栈）探测 68 个候选：除纯黑 / 纯白 / 纯红外的全部颜色都无界递归；成功路径同样中招——`return mat.color;`、"最后一条语句是颜色赋值"、返回装颜色的匿名对象。这解释了为什么此前没被频繁撞到：最常用的具名色恰是安全端点。
+
+**决策：**
+
+- **界卡在写入时，而不是写完再判。** 新增 ResponseJson：JsonTextWriter 子类限深（128 层），TextWriter 限长（4M 字符）。超深落既有兜底信封（保留请求 id、声明命令可能已执行、指路 get_logs）；写出途中超长按 RESPONSE_TOO_LARGE 处理。旧的 RESPONSE_TOO_LARGE 是序列化完才判断——对爆栈无效，对内存失控也太晚。CommandHandler 的全部响应序列化走这一个出口。
+- **值类型转换器产出紧凑 JSON。** 限深 writer 单独也能止住崩溃，但 `return mat.color;` 会落进兜底信封——脚本执行了，结果却丢了。Color / Color32 → {r,g,b,a}，Vector 族 → {x,y,…}，Quaternion，Rect，Bounds，Matrix4x4 → {eRC}（与 Unity 自己的序列化同名）。只写不读：没有任何路径用这套设置反序列化。
+- **保留 ReferenceLoopHandling.Ignore。** 它的用途是容忍真实的引用环（跳过而不是让整个响应失败），是合理的；改回 Error 会让带自引用字典的正常响应整体失败。代价是它对"每层都产生新值"的图无能为力——这类图 Error 和 Ignore 都救不了，所以限深是必需的，不是可选的。
+- **转换器不外溢由构造保证。** JsonSettings 配私有的 ContractResolver，不碰 JsonConvert.DefaultSettings。实测（同一进程里先记"别人的代码"的行为，再让 UnityUse 序列化同样的类型，再测）：其他用 Newtonsoft 的代码行为不变，Unity 自己的序列化不受影响，现有的 UnityObjectConverter 也不外漏。实测里这个版本的 Newtonsoft 本就不外漏，私有 resolver 是防将来版本变化的保险。
+- **不做"失败响应不再携带 return_value"。** 用户追问"只做这条够不够"时实测：成功路径有同一问题——没有 return 的脚本，最后一条语句是颜色赋值时 return_value 就是那个颜色。这条只堵失败响应，对安全性没有额外贡献；成功路径的"最后一个表达式的值"是文档化语义，保留。
+
+**验证：** headless 1640/0（新增 14 例：值类型紧凑输出、含 NaN 的向量、各类容器、超深链落兜底信封、链在上限内正常序列化、失控输出、普通负载与 JsonConvert.SerializeObject 逐字节一致、不外溢、真实脚本经 execute_code 的成功与失败两条路径）。限深用例用 200 层的有限链——护栏若被拆掉，测试是普通失败而不是进程死亡。UnitySandbox 活体：`return new Color(0.2f, 0.4f, 0.6f, 1f)` 返回 {r,g,b,a}；NU-97 原形的失败脚本正常送达；字典里同装颜色、TRS 矩阵、位置、NaN 向量全部紧凑输出；200 层嵌套字典得到兜底信封（stopped at depth 129）。修复前这些脚本都会杀死编辑器，所以从未在活编辑器上实际触发过崩溃——结论由"return_value 确实是该类型"与"该类型在同一套设置下无界递归"两项已验证事实合成。崩溃当刻的脚本原文未留存（Temp 副本已被重写版覆盖），出事语句是按同变量名的近邻版本与日志变量转储推断的。
+
 ---
 
 ## 附录：设计模式参考
