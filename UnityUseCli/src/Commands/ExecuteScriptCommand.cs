@@ -280,120 +280,56 @@ Examples:
                     // 脚本级失败 → 非零退出码（shell 层判定用；stdout 文本结构不变，纯增量）
                     Environment.ExitCode = ExitCodes.Unity;
 
+                    // NU-127：Errors 与 Hints 最先。失败披露段（Objects 清单）曾排在它们前面——建场景
+                    // 脚本失败前已创建几十上百个对象，真正的错误被挤到 30 行以后，读的人得自己写过滤
+                    // 脚本才看得到错误
+                    PrintErrors(result);
+                    PrintHints(result);
+
                     // 失败前已打印的 log() 输出按成功同款格式保留（2026-10 评测：侦察脚本打印
                     // 半份发现后崩溃，诊断信息曾随失败全丢）。展示上限 200 行防管道膨胀——
                     // 完整缓冲仍按执行器预算（MaxOutputEntries=500）在 JSON 字段里。
-                    if (result.TryGetProperty("data", out var failData) && failData.ValueKind == JsonValueKind.Object &&
-                        failData.TryGetProperty("output", out var failOut) && failOut.ValueKind == JsonValueKind.Array)
+                    if (result.TryGetProperty("data", out var failData) && failData.ValueKind == JsonValueKind.Object)
                     {
-                        var outLines = failOut.EnumerateArray()
-                            .Select(o => o.GetString())
-                            .Where(l => !string.IsNullOrEmpty(l))
-                            .ToList();
-                        var shown = outLines.Take(200).ToList();
-                        if (shown.Count > 0)
+                        if (failData.TryGetProperty("output", out var failOut) && failOut.ValueKind == JsonValueKind.Array)
                         {
-                            Console.WriteLine("\nOutput (printed before the failure):");
-                            foreach (var l in shown)
-                                Console.WriteLine($"  {l}");
-                            if (outLines.Count > shown.Count)
-                                Console.WriteLine($"  ... (+{outLines.Count - shown.Count} more output lines)");
-                        }
-                        if (failData.TryGetProperty("output_truncated", out var truncElem) &&
-                            truncElem.ValueKind == JsonValueKind.Number && truncElem.GetInt32() > 0)
-                        {
-                            Console.WriteLine($"  (output_truncated: {truncElem.GetInt32()} lines dropped by the output budget during execution)");
+                            var outLines = failOut.EnumerateArray()
+                                .Select(o => o.GetString())
+                                .Where(l => !string.IsNullOrEmpty(l))
+                                .ToList();
+                            var shown = outLines.Take(200).ToList();
+                            if (shown.Count > 0)
+                            {
+                                Console.WriteLine("\nOutput (printed before the failure):");
+                                foreach (var l in shown)
+                                    Console.WriteLine($"  {l}");
+                                if (outLines.Count > shown.Count)
+                                    Console.WriteLine($"  ... (+{outLines.Count - shown.Count} more output lines)");
+                            }
+                            if (failData.TryGetProperty("output_truncated", out var truncElem) &&
+                                truncElem.ValueKind == JsonValueKind.Number && truncElem.GetInt32() > 0)
+                            {
+                                Console.WriteLine($"  (output_truncated: {truncElem.GetInt32()} lines dropped by the output budget during execution)");
+                            }
                         }
 
-                        // D4-b（2026-10-29 评测）：失败前已创建/修改的 GameObject 与 Output 节
-                        // 同款披露——JSON 模式在信封原字段里本就完整，文本模式此前缺失；
-                        // 非 GameObject 创建物（SO 等）经 llm_hints 的 LAST_CREATED_OBJECTS 披露
+                        // D4-b（2026-10-29 评测）：失败前已创建/修改的 GameObject 也要披露——JSON 模式
+                        // 在信封原字段里完整；非 GameObject 创建物（SO 等）经 llm_hints 的
+                        // LAST_CREATED_OBJECTS 披露。文本模式压成一行（NU-127）
                         if (failData.TryGetProperty("objects", out var failObjs) && failObjs.ValueKind == JsonValueKind.Array)
                         {
-                            var objEntries = failObjs.EnumerateArray().ToList();
-                            if (objEntries.Count > 0)
-                            {
-                                var shownObjs = objEntries.Take(20).ToList();
-                                Console.WriteLine("\nObjects (created/modified before the failure):");
-                                foreach (var o in shownObjs)
-                                    Console.WriteLine($"  {GetStringProperty(o, "name")} ({GetStringProperty(o, "path")}, id={GetIntProperty(o, "instance_id")})");
-                                if (objEntries.Count > shownObjs.Count)
-                                    Console.WriteLine($"  ... (+{objEntries.Count - shownObjs.Count} more objects)");
-                                if (failData.TryGetProperty("objects_truncated", out var objTrunc) &&
-                                    objTrunc.ValueKind == JsonValueKind.Number && objTrunc.GetInt32() > 0)
-                                    Console.WriteLine($"  (objects_truncated: {objTrunc.GetInt32()} creations not listed by the 200-entry budget)");
-                            }
-                        }
-                    }
-
-                    // Print errors (supports both "errors" array and "error" singular object)
-                    List<JsonElement> errorList = new();
-                    if (result.TryGetProperty("errors", out var errorsElem) &&
-                        errorsElem.ValueKind == JsonValueKind.Array)
-                    {
-                        errorList = errorsElem.EnumerateArray().ToList();
-                    }
-                    else if (result.TryGetProperty("error", out var errorElem) &&
-                             errorElem.ValueKind == JsonValueKind.Object)
-                    {
-                        errorList.Add(errorElem);
-                    }
-
-                    if (errorList.Count > 0)
-                    {
-                        Console.WriteLine("\nErrors:");
-                        foreach (var errorItem in errorList)
-                        {
-                            var line = GetIntProperty(errorItem, "line");
-                            var column = GetIntProperty(errorItem, "column");
-                            var message = GetStringProperty(errorItem, "message") ?? "Unknown error";
-                            var stackTrace = GetStringProperty(errorItem, "stack_trace") ?? GetStringProperty(errorItem, "stackTrace");
-                            var code = GetStringProperty(errorItem, "code");
-
-                            var location = line > 0 ? $"Line {line}" : "";
-                            if (column > 0) location += $", Column {column}";
-                            if (!string.IsNullOrEmpty(location))
-                                Console.WriteLine($"  {location}: {message}");
-                            else
-                                Console.WriteLine($"  {message}");
-
-                            if (!string.IsNullOrEmpty(code))
-                                Console.WriteLine($"    Code: {code}");
-                            if (!string.IsNullOrEmpty(stackTrace))
-                                Console.WriteLine($"    {stackTrace}");
-
-                            var variableDump = GetStringProperty(errorItem, "variable_dump");
-                            if (!string.IsNullOrEmpty(variableDump))
-                            {
-                                Console.WriteLine($"    Variables:");
-                                foreach (var dumpLine in variableDump.Split('\n'))
-                                {
-                                    Console.WriteLine($"      {dumpLine.TrimEnd()}");
-                                }
-                            }
+                            var names = failObjs.EnumerateArray()
+                                .Select(o => GetStringProperty(o, "name") ?? "?")
+                                .ToList();
+                            if (names.Count > 0)
+                                Console.WriteLine("\n" + FormatObjectsSummary(names, GetIntProperty(failData, "objects_truncated")));
                         }
                     }
                 }
 
-                // Print llm_hints (returned for both success and failure)
-                if (result.TryGetProperty("llm_hints", out var hintsElem) &&
-                    hintsElem.ValueKind == JsonValueKind.Array)
-                {
-                    var hints = hintsElem.EnumerateArray().ToList();
-                    if (hints.Count > 0)
-                    {
-                        Console.WriteLine("\nHints:");
-                        foreach (var hint in hints)
-                        {
-                            var code = GetStringProperty(hint, "code") ?? "";
-                            var message = GetStringProperty(hint, "message") ?? "";
-                            var suggestion = GetStringProperty(hint, "suggestion") ?? "";
-                            Console.WriteLine($"  [{code}] {message}");
-                            if (!string.IsNullOrEmpty(suggestion))
-                                Console.WriteLine($"    → {suggestion}");
-                        }
-                    }
-                }
+                // llm_hints 成功与失败都返回。失败分支里已紧随 Errors 打印过（NU-127）——那里才是
+                // 读的人第一眼要看的位置；这里只管成功分支
+                if (success) PrintHints(result);
             }
             else
             {
@@ -403,6 +339,78 @@ Examples:
         catch (JsonException)
         {
             Console.WriteLine(jsonStr);
+        }
+    }
+
+    /// <summary>失败分支的错误段（支持 "errors" 数组与 "error" 单对象两种形状）。</summary>
+    private static void PrintErrors(JsonElement result)
+    {
+        List<JsonElement> errorList = new();
+        if (result.TryGetProperty("errors", out var errorsElem) &&
+            errorsElem.ValueKind == JsonValueKind.Array)
+        {
+            errorList = errorsElem.EnumerateArray().ToList();
+        }
+        else if (result.TryGetProperty("error", out var errorElem) &&
+                 errorElem.ValueKind == JsonValueKind.Object)
+        {
+            errorList.Add(errorElem);
+        }
+
+        if (errorList.Count == 0) return;
+
+        Console.WriteLine("\nErrors:");
+        foreach (var errorItem in errorList)
+        {
+            var line = GetIntProperty(errorItem, "line");
+            var column = GetIntProperty(errorItem, "column");
+            var message = GetStringProperty(errorItem, "message") ?? "Unknown error";
+            var stackTrace = GetStringProperty(errorItem, "stack_trace") ?? GetStringProperty(errorItem, "stackTrace");
+            var code = GetStringProperty(errorItem, "code");
+
+            var location = line > 0 ? $"Line {line}" : "";
+            if (column > 0) location += $", Column {column}";
+            if (!string.IsNullOrEmpty(location))
+                Console.WriteLine($"  {location}: {message}");
+            else
+                Console.WriteLine($"  {message}");
+
+            if (!string.IsNullOrEmpty(code))
+                Console.WriteLine($"    Code: {code}");
+            if (!string.IsNullOrEmpty(stackTrace))
+                Console.WriteLine($"    {stackTrace}");
+
+            var variableDump = GetStringProperty(errorItem, "variable_dump");
+            if (!string.IsNullOrEmpty(variableDump))
+            {
+                Console.WriteLine($"    Variables:");
+                foreach (var dumpLine in variableDump.Split('\n'))
+                {
+                    Console.WriteLine($"      {dumpLine.TrimEnd()}");
+                }
+            }
+        }
+    }
+
+    /// <summary>llm_hints 段。成功与失败都返回：失败时紧随 Errors 打印（NU-127），成功时在末尾。</summary>
+    private static void PrintHints(JsonElement result)
+    {
+        if (!result.TryGetProperty("llm_hints", out var hintsElem) ||
+            hintsElem.ValueKind != JsonValueKind.Array)
+            return;
+
+        var hints = hintsElem.EnumerateArray().ToList();
+        if (hints.Count == 0) return;
+
+        Console.WriteLine("\nHints:");
+        foreach (var hint in hints)
+        {
+            var code = GetStringProperty(hint, "code") ?? "";
+            var message = GetStringProperty(hint, "message") ?? "";
+            var suggestion = GetStringProperty(hint, "suggestion") ?? "";
+            Console.WriteLine($"  [{code}] {message}");
+            if (!string.IsNullOrEmpty(suggestion))
+                Console.WriteLine($"    → {suggestion}");
         }
     }
 

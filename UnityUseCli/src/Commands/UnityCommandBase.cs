@@ -1185,6 +1185,26 @@ public abstract class UnityCommandBase : Command
     }
 
     /// <summary>
+    /// 失败披露的对象行（NU-127）：计数加最后 3 个名字。失败前已创建几十上百个对象时，逐条清单会把
+    /// 真正的 Errors 挤出首屏，而且与末尾的 LAST_CREATED_OBJECTS hint 重复；完整列表在 --json 里。
+    /// protected 而非 private：CliArgumentTests 经 ParserProbe 探针锁定格式。
+    /// </summary>
+    protected static string FormatObjectsSummary(List<string> names, int truncatedCreations)
+    {
+        truncatedCreations = Math.Max(0, truncatedCreations);
+        var shown = names.Skip(Math.Max(0, names.Count - 3)).ToList();
+        var detail = shown.Count == 0
+            ? ""
+            : names.Count > 3
+                ? $" (last: {string.Join(", ", shown)} — the full list is in --json)"
+                : $" ({string.Join(", ", shown)})";
+        var truncation = truncatedCreations > 0
+            ? $" [+{truncatedCreations} creations not listed by the 200-entry budget]"
+            : "";
+        return $"Objects created/modified before the failure: {names.Count + truncatedCreations}{detail}{truncation}";
+    }
+
+    /// <summary>
     /// 大小写不敏感 Levenshtein（unknown-option 的 did-you-mean 用）。与包侧
     /// FuzzyHint.Distance 是同一算法的镜像实现——CLI 与包跨程序集互不可引用（NU-89 的
     /// 共享源码方案落地前只能各留一份），两侧由同一组测试向量锁定（CliArgumentTests 与

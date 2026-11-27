@@ -495,6 +495,12 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **A failed script's text output leads with the error (NU-127)** — `Errors:` (first error, code context,
+  variables) and `Hints:` now come first. The `Output (printed before the failure)` section follows, and the
+  per-object list is replaced by a one-line `Objects created/modified before the failure: N (last: …)`
+  summary (the full list is in `--json`). Until now up to 20 object lines — and up to 200 output lines —
+  were printed ahead of `Errors:`, pushing the actual error past the first screen for scene-building
+  scripts. Applies to `execute_script`, `execute_code` and `execute_stdin`; `--json` is unchanged
 - **`TMP_TEXT` hint replaced by `ABSTRACT_LOOKUP_EMPTY` (NU-124)** — the old hint fired on every script that
   contained `GetComponent<TMP_Text>()` and claimed it "returns null", which is false: the lookup returns the
   `TextMeshPro` / `TextMeshProUGUI` on the object, a form the skill recommends. A hint is now emitted only

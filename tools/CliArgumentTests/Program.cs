@@ -72,6 +72,22 @@ Check(ParserProbe.Lev("get_logs", "get_log") == 1, "lev get_logs/get_log = 1");
 Check(ParserProbe.Lev("objct", "object") == 1, "lev objct/object = 1");
 Check(ParserProbe.Lev("", "abc") == 3, "lev empty/a = len(a)");
 
+// ── 失败披露的对象摘要行（NU-127）：Errors 之后的单行披露，计数加最后 3 个名字。逐条清单曾把
+// 建场景脚本的真正错误挤出首屏。合成方式（截断数并入计数、>3 指向 --json、无名字不留空括号）在此锁定。
+Check(ParserProbe.Objects(new List<string> { "A" }, 0) ==
+      "Objects created/modified before the failure: 1 (A)", "objects summary: one name inline");
+Check(ParserProbe.Objects(new List<string> { "A", "B", "C" }, 0) ==
+      "Objects created/modified before the failure: 3 (A, B, C)", "objects summary: three names inline");
+Check(ParserProbe.Objects(new List<string> { "A", "B", "C", "D", "E" }, 0) ==
+      "Objects created/modified before the failure: 5 (last: C, D, E — the full list is in --json)",
+    "objects summary: more than three keeps the last 3 and points at --json");
+Check(ParserProbe.Objects(new List<string> { "A", "B", "C", "D" }, 12) ==
+      "Objects created/modified before the failure: 16 (last: B, C, D — the full list is in --json) " +
+      "[+12 creations not listed by the 200-entry budget]", "objects summary: truncated creations join the count and are disclosed");
+Check(ParserProbe.Objects(new List<string>(), 3) ==
+      "Objects created/modified before the failure: 3 [+3 creations not listed by the 200-entry budget]",
+    "objects summary: no listed names leaves no empty parentheses");
+
 Console.WriteLine($"cli argument parsing: passed={checks - failures} failed={failures}");
 return failures == 0 ? 0 : 1;
 
@@ -91,4 +107,6 @@ sealed class ParserProbe : UnityCommandBase
         ParseFlags(args, knownFlags, boolFlags, out positionals, optionalNumericFlags);
 
     public static int Lev(string a, string b) => LevenshteinDistance(a, b);
+
+    public static string Objects(List<string> names, int truncatedCreations) => FormatObjectsSummary(names, truncatedCreations);
 }
