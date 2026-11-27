@@ -210,6 +210,7 @@ flowchart LR
 | `get_logs`                            |    ✓    | 获取 Unity Console 日志（Runtime 环形缓冲区）                                     |
 | `await_log`                           |    -    | 仅 CLI——阻塞等待日志条目出现（现状为单连接轮询；跨域重载存活的重连容忍与 MCP parity 见 Roadmap S6，待 1.1.0）      |
 | `status`                              |    -    | 实例快照；Editor 另支持 `--task-id` 单查任务、`--tasks` 查活跃/近期任务                    |
+| `version`                             |    -    | CLI 版本、构建提交号与协议版本（`--version` / `-v` 同义）；纯本地不连 Unity，与 `status` 的 `package_version` 对照      |
 | `capture_screenshot`                  |    ✓    | 截图；异步路径返回 task_id，文件落盘/超时终结（Runtime 使用 ScreenCapture）                  |
 #### 工程迭代：编译 · 测试 · 性能
 | 工具                | Runtime | 说明                                                                     |

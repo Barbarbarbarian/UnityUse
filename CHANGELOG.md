@@ -12,6 +12,14 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **CLI `version` command and `--version` / `-v` switch (NU-129)** — prints the CLI version, the build
+  identity (the informational version, which carries the git commit the binary was built from) and the wire
+  protocol version; `--json` returns the same three facts as a document. It never connects to Unity. `status`
+  now also reports `package_version` — the version of the UnityUse package inside the connected project — so
+  a CLI that is newer than the project's package can be spotted by comparing the two. Adding the command
+  extends the frozen `help --json` command manifest (`tools/cli-help-baseline.json` was re-shot: one entry
+  added, nothing else moved). Build time is not reported: nothing stamps it today, and the commit is the
+  better identity
 - **Control Panel setting "Max Returned Sequence"** (`Max returned sequence length`, default 100) — the
   per-sequence element limit for everything a script returns, whether the script materialized it itself or
   it was materialized implicitly from a lazy LINQ result. Stored like the other execution limits (EditorPrefs,

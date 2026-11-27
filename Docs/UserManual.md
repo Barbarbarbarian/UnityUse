@@ -278,6 +278,7 @@ cube.name = "MyCube";
 |------|------|
 | `scan` | 扫描本地管道实例（`--include-lan` 额外探测局域网，默认关） |
 | `pair` | 配对 Unity 实例（自动识别 NamedPipe / TCP） |
+| `version` | CLI 版本、构建标识与线协议版本（`--version` / `-v` 同义）；纯本地，不连接 Unity。与 `status` 的 `package_version` 对照，可发现 CLI 比工程里的包新 |
 
 ```bash
 UnityUse scan                        # 实例清单带工程路径 / 版本 / 存活状态

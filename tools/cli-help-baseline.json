@@ -25,6 +25,12 @@
       "usage": "print \u003Cmessage\u003E"
     },
     {
+      "name": "version",
+      "alias": null,
+      "description": "Show CLI version, build identity and protocol version",
+      "usage": "version"
+    },
+    {
       "name": "scan",
       "alias": null,
       "description": "Scan for available Unity editor connections",

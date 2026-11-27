@@ -48,6 +48,16 @@ namespace UnityUse.Cli.CliFramework
 	            validator: p => p.Length > 0,
 	            action: p => OnOutput.Invoke(string.Join(" ", p)))
             );
+
+            // NU-129：agent 此前无从自报被测 CLI 版本。纯本地，不连 Unity——所连工程里包的版本在
+            // status 的 editor 段（package_version），两者并报才能对出 CLI 与包的版本不一致
+            AddCommand(new Command(
+                name: "version",
+                description: "Show CLI version, build identity and protocol version",
+                usage: "version",
+                validator: p => p.Length == 0,
+                action: _ => PrintVersion()
+            ));
         }
 
         public void AddCommand(Command cmd)
@@ -95,6 +105,13 @@ namespace UnityUse.Cli.CliFramework
                     return true;
                 }
 
+                // 顶级 --version / -v（NU-129）：与 --help 同级的全局开关
+                if (commandName == "--version" || commandName == "-v")
+                {
+                    PrintVersion();
+                    return true;
+                }
+
                 // P1-5: 子命令 --help / -h（如 "get_object --help"）
                 if (parameters.Length > 0 && (parameters[^1] == "--help" || parameters[^1] == "-h"))
                 {
@@ -131,6 +148,29 @@ namespace UnityUse.Cli.CliFramework
                 ExitCodes.WriteError($"unexpected CLI error (internal): {detail}", "cli");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// CLI 自报版本（NU-129）：version 命令与顶级 --version / -v 共用。纯本地、不连 Unity、恒 exit 0。
+        /// 所连工程里包的版本不在这里——那是 status 的 editor.package_version；两者并报才能对出
+        /// 「CLI 已更新、工程里的包还是旧版」。
+        /// </summary>
+        private void PrintVersion()
+        {
+            if (CliOptions.JsonMode)
+            {
+                var doc = new
+                {
+                    cli_version = CliVersion.Version,
+                    build = CliVersion.Build,
+                    protocol_version = CliVersion.ProtocolVersion
+                };
+                Console.WriteLine(JsonSerializer.Serialize(doc, HelpJsonOptions));
+                return;
+            }
+
+            OnOutput?.Invoke($"{CliVersion.Product} {CliVersion.Version} (build {CliVersion.Build}) — protocol {CliVersion.ProtocolVersion}");
+            OnOutput?.Invoke("The version of the UnityUse package inside the connected project is reported by: status (editor.package_version)");
         }
 
         private void HelpCommand(string[] parameters)

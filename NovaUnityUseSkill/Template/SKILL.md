@@ -28,6 +28,7 @@ This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI 
 <skill_dir>/bin/UnityUse         # default publish path (.exe on Windows; relative to skill dir)
 UnityUse help                    # list all available commands
 UnityUse help <command>          # detailed help
+UnityUse version                 # CLI version + build commit + protocol version (same as: UnityUse --version)
 ```
 
 ## Command Quick Reference
@@ -45,7 +46,8 @@ UnityUse help <command>          # detailed help
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer) |
 | `await_log --filter=REGEX [--since=TS] [--timeout=SEC]` | Block until a log line matches (stub+marker consumer; 0=hit, 5=timeout retryable; pass the stub's --since for async markers) |
 | `refresh_assets` | Force asset refresh + recompile; returns `task_id` + PRE-REFRESH verdict. In Play it first waits for EnteredEditMode, then compiles, and does not resume Play. Completion carries the final post-state and play_mode_before/action/after, plus `script_compile.compiled_assemblies` — the assemblies this refresh actually rebuilt (a brand-new assembly compiled from unimported files is reported there, not as "nothing to compile") |
-| `status [--task-id ID \| --tasks]` | One-shot read-only instance snapshot, or query one Task / list active+recent Tasks (no request-id workflow) |
+| `status [--task-id ID \| --tasks]` | One-shot read-only instance snapshot, or query one Task / list active+recent Tasks (no request-id workflow). Editor section includes `package_version` — the version of the UnityUse package inside the project |
+| `version` (also `--version` / `-v`) | CLI version, build commit and protocol version — local only, never connects. Compare with `status`'s `package_version` to spot a CLI that is newer than the package inside the project |
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot; asynchronous paths return `task_id` and complete only when the file verdict is known |
 | `play_mode [--action=enter\|exit\|toggle]` | Enter/exit Play mode (Editor only); returns a reload-surviving `task_id`, wait for `task completed id=<id>` |
 | `click_ui <path\|--id=N> [--pos=x,y] [--button=...] [--require-hit]` | Click a UI element (dispatch backend: raycast check + PointerEnter/Down/Up/Click; edit mode skips raycast) |

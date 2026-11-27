@@ -88,6 +88,21 @@ Check(ParserProbe.Objects(new List<string>(), 3) ==
       "Objects created/modified before the failure: 3 [+3 creations not listed by the 200-entry budget]",
     "objects summary: no listed names leaves no empty parentheses");
 
+// ── version 命令的事实来源（NU-129）：报出的版本必须就是 Directory.Build.props 打进程序集的那个；
+// 协议版本与 Core 的请求/响应默认槽位同源；version 是已注册命令。
+var cliAssemblyVersion = typeof(UnityUse.Cli.Commands.UnityCommandBase).Assembly.GetName().Version!;
+var expectedVersion = $"{cliAssemblyVersion.Major}.{cliAssemblyVersion.Minor}.{cliAssemblyVersion.Build}";
+Check(UnityUse.Cli.CliFramework.CliVersion.Version == expectedVersion,
+    $"version reported ({UnityUse.Cli.CliFramework.CliVersion.Version}) == assembly version ({expectedVersion})");
+Check(UnityUse.Cli.CliFramework.CliVersion.Build.StartsWith(UnityUse.Cli.CliFramework.CliVersion.Version, StringComparison.Ordinal),
+    "build identity starts with the product version");
+Check(UnityUse.Cli.CliFramework.CliVersion.ProtocolVersion == UnityUse.Core.Models.CommandRequest.CurrentProtocolVersion &&
+      UnityUse.Cli.CliFramework.CliVersion.ProtocolVersion == new UnityUse.Core.Models.CommandRequest().ProtocolVersion &&
+      UnityUse.Cli.CliFramework.CliVersion.ProtocolVersion == new UnityUse.Core.Models.CommandResponse().ProtocolVersion,
+    "protocol version: CLI report == request slot == response slot");
+Check(new UnityUse.Cli.CliFramework.CommandInterpreter().Commands.Any(c => c.Name == "version"),
+    "version is a registered command");
+
 Console.WriteLine($"cli argument parsing: passed={checks - failures} failed={failures}");
 return failures == 0 ? 0 : 1;
 

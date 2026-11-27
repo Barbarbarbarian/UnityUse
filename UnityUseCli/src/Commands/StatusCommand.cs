@@ -21,7 +21,9 @@ public class StatusCommand : UnityCommandBase
         usage: "status [--task-id ID | --tasks]",
         detailDescription: @"One-shot read-only snapshot of the connected Unity instance. Sections differ by platform:
 - Editor: identity (unity version / scene / render pipeline / project path / interaction
-  mode / run_in_background / package link) + play (is_paused / is_updating) + compile
+  mode / run_in_background / package link + the UnityUse package version — compare it with
+  `version` to spot a CLI that is newer than the package in the project) + play (is_paused /
+  is_updating) + compile
   (the relational source-vs-dll mtime verdict refresh_assets carries — read it instead of
   hand-rolled wall-clock thresholds, see SKILL Top Gotcha #11) + usl.
 - Player: identity (product / unity / scene / build path / log path) + device/platform
@@ -144,8 +146,12 @@ Task IDs are the only agent-facing lifecycle handles; wire request IDs stay inte
             {
                 var path = ed.TryGetProperty("package_path", out var pp) && pp.ValueKind == JsonValueKind.String
                     ? pp.GetString() : null;
+                // NU-129：包版本与 CLI 的 version 并报，可对出「CLI 已更新、工程里的包还是旧版」
+                var pkgVersion = ed.TryGetProperty("package_version", out var pv) && pv.ValueKind == JsonValueKind.String &&
+                                 !string.IsNullOrEmpty(pv.GetString())
+                    ? $" v{pv.GetString()}" : "";
                 Console.WriteLine($"package: {(plink.GetBoolean() ? "link (junction/symlink)" : "plain import")}" +
-                                  $"{(path != null ? $" at {path}" : "")}");
+                                  $"{(path != null ? $" at {path}" : "")}{pkgVersion}");
             }
         }
 

@@ -287,10 +287,12 @@ namespace UnityUse.Editor
                     if (!File.Exists(manifest)) continue;
 
                     string name;
+                    string version;
                     try
                     {
                         var json = Newtonsoft.Json.Linq.JObject.Parse(File.ReadAllText(manifest));
                         name = json.Value<string>("name") ?? "";
+                        version = json.Value<string>("version") ?? "";
                     }
                     catch { continue; }
 
@@ -298,6 +300,7 @@ namespace UnityUse.Editor
 
                     result.package_path = $"Packages/{dir.Name}";
                     result.package_is_link = (dir.Attributes & FileAttributes.ReparsePoint) != 0;
+                    result.package_version = version;
                     return;
                 }
             }

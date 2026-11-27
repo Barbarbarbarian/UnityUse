@@ -59,6 +59,9 @@ namespace UnityUse.Runtime.Communication.Protocol
         /// <summary>UnityUse 包在本项目的导入路径(Packages/ 下的相对形式,如
         /// "Packages/UnityUsePackage"——junction 名因宿主项目而异,不要猜测)。</summary>
         public string package_path { get; set; }
+        /// <summary>所连工程里 UnityUse 包的版本（package.json 的 version，由 Directory.Build.props 派生）。
+        /// 仅 Editor 且定位到本包时填充——与 CLI 的 version 并报，可对出「CLI 已更新、工程里的包还是旧版」。</summary>
+        public string package_version { get; set; }
         public string log_file_path { get; set; }
         /// <summary>Unity 项目根目录（Assets 的父目录）。Editor 才有意义；Runtime Player 为构建路径。</summary>
         public string project_path { get; set; }
