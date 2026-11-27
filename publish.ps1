@@ -191,7 +191,13 @@ foreach ($TargetPlatform in $Platforms) {
             -RedirectStandardOutput $StdOutLog -RedirectStandardError $StdErrLog
         $Processes[$TargetPlatform] = @{ Process = $proc; StdOut = $StdOutLog; StdErr = $StdErrLog }
     } else {
-        & $PlatformScript @ScriptArgs
+        # 命名实参直呼：@array 展开是按位置绑定，会把 "-TargetPlatform" 等参数名
+        # 当位置实参喂给子脚本（cc63d48 引入，单平台分支必炸——多平台走上面的
+        # Start-Process 命令行路径不受影响）。
+        & $PlatformScript -ScriptDir $ScriptDir -TargetPlatform $TargetPlatform `
+            -Version $Version -VersionDir $VersionDir -LatestDir $LatestDir `
+            -OutputRoot $OutputRoot -ArtifactsRoot (Join-Path $ArtifactsRoot $TargetPlatform) `
+            -VsixOutputPath $VsixOutputPath -DshTgzPath $DshTgzPath
     }
 }
 
