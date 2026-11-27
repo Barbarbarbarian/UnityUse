@@ -33,7 +33,7 @@ namespace UnityUse.Runtime.Commands
 
         public override bool CanRead => false;
 
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
             switch (value)
             {

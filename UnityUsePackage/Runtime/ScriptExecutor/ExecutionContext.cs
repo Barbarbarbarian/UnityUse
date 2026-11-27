@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using UnityUse.ScriptExecutor.Models;
 
@@ -167,6 +168,25 @@ namespace UnityUse.ScriptExecutor
         /// 按所查类型每脚本一次（同类型反复调用不重复扫描）。
         /// </summary>
         internal readonly HashSet<Type> DontSaveFindProbed = new();
+
+        /// <summary>
+        /// 由脚本 lambda 支撑的惰性序列（NU-100）：方法调用带 lambda 实参、或接收者/实参已是此类
+        /// 序列，且返回非集合的 IEnumerable 时登记（ExecutorBase.EvaluateMethodCall）。脚本收尾时
+        /// 只对从 return_value 可达的登记对象做实体化（LazyResultMaterializer）。靠登记而不是
+        /// 探测：不登记就分不出"建在 lambda 上"与"普通的惰性序列"（Skip/Take），后者不该动。
+        /// 按对象身份比较。
+        /// </summary>
+        internal readonly HashSet<object> LambdaBackedSequences = new(RefEqualityComparer.Instance);
+
+        internal bool IsLambdaBackedSequence(object? value) =>
+            value != null && LambdaBackedSequences.Contains(value);
+
+        /// <summary>惰性 = 是 IEnumerable、但不是已物化的集合（ICollection）、也不是字符串。</summary>
+        internal void RegisterLazySequence(object? result)
+        {
+            if (result is IEnumerable sequence && !(result is ICollection) && !(result is string))
+                LambdaBackedSequences.Add(sequence);
+        }
 
         /// <summary>
         /// 默认导入的命名空间（无需脚本中显式 using）。

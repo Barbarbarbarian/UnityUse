@@ -12,6 +12,16 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`LAZY_SEQUENCE_MATERIALIZED` llm_hint + implicit materialization of returned lazy sequences (NU-100)** —
+  `return xs.Select(p => …)` (also nested in a dictionary / list / array / object literal) no longer kills the
+  response: a sequence still backed by a script lambda is enumerated into a list at the end of the script —
+  before the lambda lifetime latch closes — up to 100 elements, using the element type the sequence itself
+  declares (`Where` → `List<string>`, `Select` → `List<object>`, same as an explicit `.ToList()`). Because
+  this is implicit, every such response carries a hint saying what happened and how to make it explicit.
+  A longer sequence fails as a script error with paging guidance (`.Skip(n).Take(100).ToList()`) instead of
+  being truncated; discarded queries are never evaluated; on a failed script the sequence is replaced by a
+  stub so the real error is delivered. For complete data, write the `--json` response to a file host-side
+  (the skill now documents this; scripts cannot write files themselves)
 - **`UNTERMINATED_STRING` llm_hint** — emitted first among the hints whenever a script fails on an
   unterminated string literal (NU-99): a regular string cannot contain a raw line break; write `\n`, or
   use a verbatim string `@"..."` or an interpolated string `$"..."` (both may span lines). The hint
@@ -1621,6 +1631,14 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Returning a lazy LINQ result no longer collapses the whole response (NU-100)** —
+  `return paths.Select(p => …)` returned an iterator backed by a script lambda; the response serializer
+  enumerated it after the script had ended, the lifetime latch threw, and the D1 fallback envelope replaced
+  the result — `success: false`, "response failed to serialize: Lambda invoked after script execution
+  completed…", plus "the command may have partially or fully executed … instead of re-running" — although
+  the script had in fact succeeded. The same happened with a sequence nested in an object literal or a
+  dictionary, and on the failure path (the last statement-level expression value). See Added for the
+  behavior that replaces it
 - **Errors raised while resolving an instance method carried no source position (NU-92)** —
   `Method not found: Object.Foobar(1 args)…` and every other runtime error thrown by the reflection
   layer came back with `line` / `column` `-1` (text output showed no line at all). A position-less

@@ -1530,13 +1530,40 @@ namespace UnityUse.ScriptExecutor
             }
         }
 
+        // 惰性序列登记的污点标记（NU-100）：本次调用是否沾上了脚本 lambda——实参是 lambda 令牌，
+        // 或接收者/实参已是登记过的序列。按调用层级保存/恢复（嵌套求值各算各的）
+        private bool _lazySequenceTainted;
+
+        /// <summary>
+        /// 方法调用的唯一出口包装：结果若是"沾了 lambda 的惰性 IEnumerable"，登记到上下文，
+        /// 供脚本收尾时实体化（LazyResultMaterializer）。`return xs.Select(f)` 的值此刻只是一个
+        /// 迭代器，lambda 要到枚举时才跑——不登记就分不清它和 Skip/Take 这类不依赖脚本的惰性序列
+        /// </summary>
         private object EvaluateMethodCall(MethodCallExpression methodCall)
+        {
+            var outerTainted = _lazySequenceTainted;
+            _lazySequenceTainted = false;
+            try
+            {
+                var result = EvaluateMethodCallCore(methodCall);
+                if (_lazySequenceTainted) _context.RegisterLazySequence(result);
+                return result;
+            }
+            finally
+            {
+                _lazySequenceTainted = outerTainted;
+            }
+        }
+
+        private object EvaluateMethodCallCore(MethodCallExpression methodCall)
         {
             object[] args = new object[methodCall.Arguments.Count];
             string[] argNames = new string[methodCall.Arguments.Count];
             for (int i = 0; i < methodCall.Arguments.Count; i++)
             {
                 args[i] = EvaluateExpression(methodCall.Arguments[i]);
+                if (args[i] is ScriptLambda || _context.IsLambdaBackedSequence(args[i]))
+                    _lazySequenceTainted = true;
                 // 提取简单变量名（用于 dump 等调试函数显示）
                 if (methodCall.Arguments[i] is IdentifierExpression ident)
                     argNames[i] = ident.Name;
@@ -1600,6 +1627,8 @@ namespace UnityUse.ScriptExecutor
 
             // AST 有目标 → 求值
             var target = EvaluateExpression(methodCall.Target);
+            if (_context.IsLambdaBackedSequence(target))
+                _lazySequenceTainted = true;
 
             // 目标求值为 null → NullReferenceException（?. 短路则返回 null）
             if (target == null)

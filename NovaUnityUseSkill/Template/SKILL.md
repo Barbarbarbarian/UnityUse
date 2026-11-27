@@ -175,6 +175,17 @@ UnityUse execute_script Temp/create_cubes.ucmd --delete-on-success
 - **Unity may reject an operation without failing the script** (e.g. `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script logs a Unity Error but doesn't throw): the rejection appears under `Unity console errors (N)` / the `unity_console_errors` field. Treat that section as "the script ran, but Unity refused an operation — verify the side effect actually happened."
 - **Runtime failures are NOT rolled back**: a `PARTIAL_RESULTS` hint means objects created / properties changed before the failure (plus leftovers from earlier attempts) may still be in the scene. Compare `list_hierarchy`/`get_object` against your plan, clean up (`Destroy` / `DestroyImmediate` — both immediate in Editor scripts), then retry.
 
+#### Full results without loading them into context
+
+A response is capped at 256 KB (`RESPONSE_TOO_LARGE` beyond it), and a returned lazy sequence is materialized implicitly only up to 100 elements (see Lambdas). When you need the complete data, write the JSON response to a file on the host and query it with your own tools instead of printing it:
+
+```bash
+UnityUse execute_stdin --json < probe.ucmd > result.json     # any command: --json puts the Unity response on stdout
+jq '.result.data.return_value | length' result.json          # then filter / aggregate host-side; print only what you need
+```
+
+Scripts cannot write files themselves (script IO is read-only by design), so this redirect is the sanctioned "dump to JSON file". Above the 256 KB cap, page the script (`.Skip(n).Take(m).ToList()`) across several calls.
+
 ### 5. Verifications
 
 After acting, verify the effect actually landed — each row is the check; linked sections carry the details.
@@ -195,7 +206,7 @@ UCMD is a command-style, interpreted scripting language based on C# syntax, with
 
 - **Statements end with `;` (strictly enforced)** — every simple statement, including `using`/`break`/`continue`/`return`/`throw`; block statements (`if`/`while`/`for`/`foreach`/function bodies) are exempt. A missing semicolon is reported as `Expected ';'` pointing at the next token. Expressions continue across lines when a line ends with an operator or `.`
 - **Declaration forms** (live-verified): `var` always works (binds the initializer's runtime type, like C#'s `var`; `var x = null;` is the unconstrained form); explicit declarations accept primitives (`int i = 0;`), using-resolved short names (`Button b;`), **plain dotted names** (`TMPro.TMP_Text t;` — declared as null without initializer, `TMPro.TMP_Text t = ...;` with one), and generic/array forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`). Dotted statements WITHOUT a dangling declarator stay expressions (`go.transform.position = v;`, `Button.enabled = true;`)
-- **Lambdas** (`x => x + 3`, `(a, b) => a - b`) — expression-body AND statement-body (`n => { var r = n * 2; return r; }`; `return` exits the body, void bodies via side effects) — with a delegate whitelist (`Func`/`Action` 0–2 args, `Predicate<T>`, `Comparison<T>`). LINQ methods taking lambda arguments (`Where`/`Select`/`OrderBy`) work with either body form
+- **Lambdas** (`x => x + 3`, `(a, b) => a - b`) — expression-body AND statement-body (`n => { var r = n * 2; return r; }`; `return` exits the body, void bodies via side effects) — with a delegate whitelist (`Func`/`Action` up to 16 parameters, `Predicate<T>`, `Comparison<T>`, `Converter<T,TResult>`). LINQ methods taking lambda arguments (`Where`/`Select`/`OrderBy`) work with either body form. LINQ results are lazy as in C#; a sequence you `return` while it is still backed by a script lambda (`return xs.Select(f);`, also nested in a dictionary / list / array / object literal) is materialized at the end of the script, up to 100 elements (hint `LAZY_SEQUENCE_MATERIALIZED`); a longer one fails with paging guidance (`.Skip(n).Take(100).ToList()`) — append `.ToList()` to make the materialization explicit or to return more
 - Reflection **reads** are allowed (`typeof`, `GetType()`, `GetField(s)`, `GetValue`); reflection **writes** and arbitrary `Invoke` are blocked — writes go through `PropUtils.SetProperty` (serialized fields, Undo) or `DebugUtils.SetFieldValue` (plain C# objects); inspect via `DebugUtils.GetFields`/`Dump`
 - Auto-imported: `UnityEngine`, `UnityEditor` (Editor only), `System.Collections.Generic` (bare `List<T>`/`Dictionary<K,V>`), `System` (bare String/Convert/Action/Math resolve deterministically; UnityEngine stays first, so bare `Object`/`Random` stay UnityEngine-side). Everything else — including `System.Linq` — needs an explicit `using`, like real Unity C#. Extension-method discovery matches namespaces EXACTLY (a using is not recursive), so importing System does not leak System.Linq extensions. Bare short names that are globally unique in the loaded domain (e.g. `TextMeshProUGUI`, `NavMeshAgent`) still resolve via unique-suffix fallback — ambiguity is project-dependent and errors list all candidates + a using suggestion (bare `Button` — UI vs UIElements, where loaded). Nested types never hijack a bare name (a global class's nested `Rect` cannot shadow `UnityEngine.Rect`; use `Parent.Nested` for nested types). Bare `File`/`Path`: use `System.IO.File` fully qualified (read-only whitelist, project-root sandbox)
 

@@ -88,7 +88,7 @@ namespace UnityUse.ScriptExecutor
 
                 totalStopwatch.Stop();
                 _context.Result.total_execution_time_ms = totalStopwatch.Elapsed.TotalMilliseconds;
-                return ScriptResult.Success(_context.Result);
+                return CompleteResult(null);
             }
             catch (ReturnException rex)
             {
@@ -97,7 +97,7 @@ namespace UnityUse.ScriptExecutor
                 CopySlowStatementWarnings();
                 totalStopwatch.Stop();
                 _context.Result.total_execution_time_ms = totalStopwatch.Elapsed.TotalMilliseconds;
-                return ScriptResult.Success(_context.Result);
+                return CompleteResult(null);
             }
             catch (ScriptRuntimeException ex)
             {
@@ -114,7 +114,7 @@ namespace UnityUse.ScriptExecutor
                 var codeContext = _context.GetCodeContext(errorLine);
                 var dump = GenerateErrorDump();
                 AddLastCreatedHint();
-                return ScriptResult.Fail(errorLine, errorColumn, message, code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result);
+                return CompleteResult(ScriptResult.Fail(errorLine, errorColumn, message, code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result));
             }
             catch (Exception ex)
             {
@@ -125,7 +125,7 @@ namespace UnityUse.ScriptExecutor
                 var codeContext = _context.GetCodeContext(_context.CurrentLine);
                 var dump = GenerateErrorDump();
                 AddLastCreatedHint();
-                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result);
+                return CompleteResult(ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, $"Runtime error: {message}", code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result));
             }
             finally
             {
@@ -134,6 +134,37 @@ namespace UnityUse.ScriptExecutor
                 // 组件字段后晚枚举的漏网。LifecycleExecutor 刻意不置位：组件存活期内合法
                 _context.IsExecutionComplete = true;
             }
+        }
+
+        /// <summary>
+        /// 所有结果出口的汇合点（NU-100）：闩锁关闭前处理 return_value 里可达的、建在脚本 lambda
+        /// 上的惰性序列——成功时实体化成列表，失败时换成占位说明。不处理的话它会在响应序列化时
+        /// 才被枚举，撞上已关闭的闩锁，整个响应塌成兜底信封。实体化本身失败（超过隐式上限 /
+        /// lambda 体内抛错）按脚本失败报告，位置是产出返回值的那条语句。
+        /// failure 为 null 表示脚本成功。
+        /// </summary>
+        private ScriptResult CompleteResult(ScriptResult failure)
+        {
+            var succeeded = failure == null;
+            try
+            {
+                LazyResultMaterializer.Process(_context.Result, _context, succeeded);
+            }
+            catch (Exception ex) when (succeeded)
+            {
+                // 实体化中途失败：return_value 里还留着惰性序列（出错的那个，以及尚未遍历到的）。
+                // 再过一遍换成占位说明（不枚举，不会再抛）——否则失败响应自己又会在序列化时
+                // 撞上已关闭的闩锁，落回兜底信封
+                LazyResultMaterializer.Process(_context.Result, _context, succeeded: false);
+                var (message, stackTrace) = UnwrapException(ex);
+                var prefix = ex is ScriptRuntimeException ? "" : "Runtime error: ";
+                var dump = GenerateErrorDump();
+                AddLastCreatedHint();
+                return ScriptResult.Fail(_context.CurrentLine, _context.CurrentColumn, prefix + message,
+                    code: _context.GetCodeContext(_context.CurrentLine), stackTrace: stackTrace,
+                    variableDump: dump, executionTimeMs: _context.Result.total_execution_time_ms, data: _context.Result);
+            }
+            return failure ?? ScriptResult.Success(_context.Result);
         }
 
         /// <summary>

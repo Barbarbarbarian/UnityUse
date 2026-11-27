@@ -12,6 +12,12 @@ namespace UnityUse.Test
 		public System.Func<string, object>? Sink;
 	}
 
+	/// <summary>闩锁回归靶：惰性序列存进对象字段后逃逸脚本（NU-100 的返回边界实体化不进 POCO）。</summary>
+	public class LazyHolder
+	{
+		public System.Collections.Generic.IEnumerable<int>? Items;
+	}
+
 	/// <summary>
 	/// lambda（2026-10 表达式体最小版）：
 	/// - 语法：x => expr / (a, b) => expr / () => expr，无类型参数（动态绑定）
@@ -439,18 +445,22 @@ try {
 		[Test]
 		public void Lambda_AfterScriptCompletion_FailsCleanly()
 		{
-			// 生命周期闩锁：return 惰性 IEnumerable（内嵌委托），Execute 结束后枚举 →
-			// 干净报错而不是未定义行为（文档化的"不外逃"边界，防组件字段晚枚举漏网）
+			// 生命周期闩锁：惰性 IEnumerable 经对象字段逃逸脚本，Execute 结束后枚举 →
+			// 干净报错而不是未定义行为（文档化的"不外逃"边界，防组件字段晚枚举漏网）。
+			// 返回边界上的实体化（NU-100）只走字典/列表/数组、不进 POCO——这条路径故意绕开它
 			var (program, errors) = AntlrDriver.Parse(@"
 using System.Linq;
 var nums = new List<int>() { 1, 2, 3 };
-return nums.Where(x => x > 1);");
+var holder = new LazyHolder();
+holder.Items = nums.Where(x => x > 1);
+return holder;");
 			Assert.AreEqual(0, errors.Count);
 			var executor = new Executor();
 			var result = executor.Execute(program!);
 			Assert.IsTrue(result.success);
 
-			var lazy = (System.Collections.Generic.IEnumerable<int>)result.result!.return_value!;
+			var holder = (LazyHolder)result.result!.return_value!;
+			var lazy = holder.Items!;
 			var ex = Assert.Throws<ScriptRuntimeException>(() => lazy.Count());
 			StringAssert.Contains("after script execution completed", ex!.Message);
 		}
