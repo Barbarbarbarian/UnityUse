@@ -103,6 +103,31 @@ namespace UnityUse.Test
 				"EditorPrefs guardrail-key write");
 			StringAssert.Contains("guardrail key", ex3.Message);
 
+			// 返回值序列上限同属护栏（NU-100 后续裁决）：不封的话，agent 撞到上限后一句自抬就绕过了
+			// 上下文保护。护栏若回归，写入会真的持久化到本机 EditorPrefs——先存后还原。
+			// 类型在 Editor 程序集里，本测试程序集不引用它，经反射取属性
+			var settingsType = FindLoadedType("UnityUse.ScriptExecutor.ExecutorSettings");
+			Assert.IsNotNull(settingsType, "ExecutorSettings 应已加载（Editor 程序集）");
+			var limitProperty = settingsType!.GetProperty("MaxReturnedSequenceLength");
+			Assert.IsNotNull(limitProperty, "护栏属性应存在");
+			var savedLimit = limitProperty!.GetValue(null);
+			try
+			{
+				var ex5 = ExpectBlocked(
+					"UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength = 99999;",
+					"ExecutorSettings.MaxReturnedSequenceLength write");
+				StringAssert.Contains("blocked member 'MaxReturnedSequenceLength'", ex5.Message);
+
+				var ex6 = ExpectBlocked(
+					"UnityEditor.EditorPrefs.SetInt(\"UnityUse.Executor.MaxReturnedSequenceLength\", 99999);",
+					"EditorPrefs guardrail-key write (returned sequence)");
+				StringAssert.Contains("guardrail key", ex6.Message);
+			}
+			finally
+			{
+				limitProperty.SetValue(null, savedLimit);
+			}
+
 			// 正向:非护栏键的 EditorPrefs 照常可用(嗅探不扩大 P2 决策)
 			UnityEditor.EditorPrefs.DeleteKey("r8_probe_key");
 			try

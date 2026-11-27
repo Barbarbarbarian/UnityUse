@@ -463,6 +463,12 @@ namespace UnityUse.ScriptExecutor
                 ("UnityUse.ScriptExecutor.ExecutorSettings", "SlowStatementThresholdMs"),
                 GuardrailHint
             },
+            // 返回值序列上限（NU-100 后续裁决）：不封的话，agent 撞到上限后一句自抬就绕过了
+            // 上下文保护——调整权必须在用户手里
+            {
+                ("UnityUse.ScriptExecutor.ExecutorSettings", "MaxReturnedSequenceLength"),
+                GuardrailHint
+            },
         };
 
         /// <summary>静态调用漏斗:BuiltinFunctions.InvokeStaticMethod 解析出 Type 后调用。</summary>
@@ -668,7 +674,7 @@ namespace UnityUse.ScriptExecutor
             {
                 throw new ScriptRuntimeException(
                     $"Runtime safety guard: '{memberName}' on type 'UnityEditor.EditorPrefs' was given the " +
-                    $"guardrail key '{key}' — that key persists the sandbox's own limits (loop/object). " +
+                    $"guardrail key '{key}' — that key persists the sandbox's own limits (loop / object / returned-sequence). " +
                     "Scripts must not raise their own guardrails; ask the user to change them in the Control Panel.");
             }
         }

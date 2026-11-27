@@ -177,14 +177,14 @@ UnityUse execute_script Temp/create_cubes.ucmd --delete-on-success
 
 #### Full results without loading them into context
 
-A response is capped at 256 KB (`RESPONSE_TOO_LARGE` beyond it), and a returned lazy sequence is materialized implicitly only up to 100 elements (see Lambdas). When you need the complete data, write the JSON response to a file on the host and query it with your own tools instead of printing it:
+Every array or list in a returned value is capped at 100 elements by default (`Max Returned Sequence`, Control Panel → Execution Limits), and a response is capped at 256 KB (`RESPONSE_TOO_LARGE` beyond it). When you need data beyond that, do not print it — page the script and write each JSON response to a file on the host, then query it with your own tools:
 
 ```bash
-UnityUse execute_stdin --json < probe.ucmd > result.json     # any command: --json puts the Unity response on stdout
+UnityUse execute_stdin --json < page.ucmd > result.json     # any command: --json puts the Unity response on stdout
 jq '.result.data.return_value | length' result.json          # then filter / aggregate host-side; print only what you need
 ```
 
-Scripts cannot write files themselves (script IO is read-only by design), so this redirect is the sanctioned "dump to JSON file". Above the 256 KB cap, page the script (`.Skip(n).Take(m).ToList()`) across several calls.
+`page.ucmd` selects one page, e.g. `return source.Skip(0).Take(100).Select(x => x.name).ToList();` (next call: `Skip(100)`). Scripts cannot write files themselves (script IO is read-only by design), so this redirect is the sanctioned "dump to JSON file". To return more per call, ask the user to raise the limit.
 
 ### 5. Verifications
 
@@ -206,7 +206,7 @@ UCMD is a command-style, interpreted scripting language based on C# syntax, with
 
 - **Statements end with `;` (strictly enforced)** — every simple statement, including `using`/`break`/`continue`/`return`/`throw`; block statements (`if`/`while`/`for`/`foreach`/function bodies) are exempt. A missing semicolon is reported as `Expected ';'` pointing at the next token. Expressions continue across lines when a line ends with an operator or `.`
 - **Declaration forms** (live-verified): `var` always works (binds the initializer's runtime type, like C#'s `var`; `var x = null;` is the unconstrained form); explicit declarations accept primitives (`int i = 0;`), using-resolved short names (`Button b;`), **plain dotted names** (`TMPro.TMP_Text t;` — declared as null without initializer, `TMPro.TMP_Text t = ...;` with one), and generic/array forms incl. dotted bases (`List<int> l;`, `System.Collections.Generic.List<int> l;`). Dotted statements WITHOUT a dangling declarator stay expressions (`go.transform.position = v;`, `Button.enabled = true;`)
-- **Lambdas** (`x => x + 3`, `(a, b) => a - b`) — expression-body AND statement-body (`n => { var r = n * 2; return r; }`; `return` exits the body, void bodies via side effects) — with a delegate whitelist (`Func`/`Action` up to 16 parameters, `Predicate<T>`, `Comparison<T>`, `Converter<T,TResult>`). LINQ methods taking lambda arguments (`Where`/`Select`/`OrderBy`) work with either body form. LINQ results are lazy as in C#; a sequence you `return` while it is still backed by a script lambda (`return xs.Select(f);`, also nested in a dictionary / list / array / object literal) is materialized at the end of the script, up to 100 elements (hint `LAZY_SEQUENCE_MATERIALIZED`); a longer one fails with paging guidance (`.Skip(n).Take(100).ToList()`) — append `.ToList()` to make the materialization explicit or to return more
+- **Lambdas** (`x => x + 3`, `(a, b) => a - b`) — expression-body AND statement-body (`n => { var r = n * 2; return r; }`; `return` exits the body, void bodies via side effects) — with a delegate whitelist (`Func`/`Action` up to 16 parameters, `Predicate<T>`, `Comparison<T>`, `Converter<T,TResult>`). LINQ methods taking lambda arguments (`Where`/`Select`/`OrderBy`) work with either body form. LINQ results are lazy as in C#; a sequence you `return` while it is still backed by a script lambda (`return xs.Select(f);`, also nested in a dictionary / list / array / object literal) is materialized at the end of the script (hint `LAZY_SEQUENCE_MATERIALIZED`). Every array or list in a returned value is capped at 100 elements by default — materialized by you or implicitly — and a longer one fails with paging guidance (`.Skip(n).Take(100).ToList()`); the cap is the user's to raise (Control Panel → Execution Limits → Max Returned Sequence), never the script's
 - Reflection **reads** are allowed (`typeof`, `GetType()`, `GetField(s)`, `GetValue`); reflection **writes** and arbitrary `Invoke` are blocked — writes go through `PropUtils.SetProperty` (serialized fields, Undo) or `DebugUtils.SetFieldValue` (plain C# objects); inspect via `DebugUtils.GetFields`/`Dump`
 - Auto-imported: `UnityEngine`, `UnityEditor` (Editor only), `System.Collections.Generic` (bare `List<T>`/`Dictionary<K,V>`), `System` (bare String/Convert/Action/Math resolve deterministically; UnityEngine stays first, so bare `Object`/`Random` stay UnityEngine-side). Everything else — including `System.Linq` — needs an explicit `using`, like real Unity C#. Extension-method discovery matches namespaces EXACTLY (a using is not recursive), so importing System does not leak System.Linq extensions. Bare short names that are globally unique in the loaded domain (e.g. `TextMeshProUGUI`, `NavMeshAgent`) still resolve via unique-suffix fallback — ambiguity is project-dependent and errors list all candidates + a using suggestion (bare `Button` — UI vs UIElements, where loaded). Nested types never hijack a bare name (a global class's nested `Rect` cannot shadow `UnityEngine.Rect`; use `Parent.Nested` for nested types). Bare `File`/`Path`: use `System.IO.File` fully qualified (read-only whitelist, project-root sandbox)
 
@@ -311,7 +311,7 @@ Not supported (parse or resolution error):
 | `dump()` / `dump(expr)` | Output all variables or specific expression value + code context |
 | `parseJson(json)` | Parse JSON string, returns Dictionary/List/primitives |
 | `getType("X")` / `findType("X")` / `canResolveType("X")` | Type lookup returning the real `System.Type` (getType = sandbox-consistent primary, findType = loose cross-assembly diagnostic; `"" + t` = full name) / check sandbox resolvability |
-| `listAssemblies()` / `listTypesInAssembly(asm, "Cast*")` | List loaded assemblies / types matching pattern |
+| `listAssemblies("Unity*")` / `listTypesInAssembly(asm, "Cast*")` | List loaded assemblies / types matching a `*` wildcard pattern (both accept none; results are sized to be returnable as is — truncated with a marker, narrow with a pattern) |
 
 > **Type resolution errors**: `getType("X")` / `findType("X")` return the `System.Type` itself (feeds `Type`-parameter overloads directly; `"" + t` for the full name), `canResolveType("X")` checks sandbox resolvability.
 

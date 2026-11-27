@@ -18,6 +18,56 @@ namespace UnityUse.Test.Editor
                 new ExecutionContext().MaxObjectCreateCount,
                 UnityUse.ScriptExecutor.ExecutorSettings.DefaultMaxObjectCreateCount);
         }
+
+        [Test]
+        public void EditorDefault_ReturnedSequenceLength_MatchesRuntimeDefault()
+        {
+            Assert.AreEqual(
+                ExecutionContext.DefaultMaxReturnedSequenceLength,
+                UnityUse.ScriptExecutor.ExecutorSettings.DefaultMaxReturnedSequenceLength);
+            Assert.AreEqual(ExecutionContext.DefaultMaxReturnedSequenceLength,
+                new ExecutionContext().MaxReturnedSequenceLength,
+                "Runtime 侧没有控制面板，用的就是这个默认值");
+        }
+
+        [Test]
+        public void ApplyToContext_CarriesReturnedSequenceLength()
+        {
+            // EditorPrefs 是机器级持久化（与本机真实编辑器共用）：先存后还原
+            var saved = UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength;
+            try
+            {
+                UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength = 250;
+
+                var context = new ExecutionContext();
+                UnityUse.ScriptExecutor.ExecutorSettings.ApplyToContext(context);
+
+                Assert.AreEqual(250, context.MaxReturnedSequenceLength);
+            }
+            finally
+            {
+                UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength = saved;
+            }
+        }
+
+        [Test]
+        public void ReturnedSequenceLength_HasNoUnlimited_NeverStoresBelowOne()
+        {
+            // 隐式实体化没有墙钟超时兜底，必须有界：0 不表示无限，最小是 1
+            var saved = UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength;
+            try
+            {
+                UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength = 0;
+                Assert.AreEqual(1, UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength);
+
+                UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength = -5;
+                Assert.AreEqual(1, UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength);
+            }
+            finally
+            {
+                UnityUse.ScriptExecutor.ExecutorSettings.MaxReturnedSequenceLength = saved;
+            }
+        }
     }
 }
 #endif

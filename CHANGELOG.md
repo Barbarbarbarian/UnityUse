@@ -12,16 +12,24 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **Control Panel setting "Max Returned Sequence"** (`Max returned sequence length`, default 100) — the
+  per-sequence element limit for everything a script returns, whether the script materialized it itself or
+  it was materialized implicitly from a lazy LINQ result. Stored like the other execution limits (EditorPrefs,
+  per user/machine), applied through `ExecutorSettings.ApplyToContext`, minimum 1 — there is no "unlimited"
+  because implicit materialization has no wall-clock timeout to back it up. It is a guardrail the user owns:
+  scripts cannot raise it (`ExecutorSettings.MaxReturnedSequenceLength` is a blocked member and the
+  `UnityUse.Executor.*` EditorPrefs key is rejected), and the limit error names the setting
 - **`LAZY_SEQUENCE_MATERIALIZED` llm_hint + implicit materialization of returned lazy sequences (NU-100)** —
   `return xs.Select(p => …)` (also nested in a dictionary / list / array / object literal) no longer kills the
   response: a sequence still backed by a script lambda is enumerated into a list at the end of the script —
-  before the lambda lifetime latch closes — up to 100 elements, using the element type the sequence itself
-  declares (`Where` → `List<string>`, `Select` → `List<object>`, same as an explicit `.ToList()`). Because
-  this is implicit, every such response carries a hint saying what happened and how to make it explicit.
-  A longer sequence fails as a script error with paging guidance (`.Skip(n).Take(100).ToList()`) instead of
-  being truncated; discarded queries are never evaluated; on a failed script the sequence is replaced by a
-  stub so the real error is delivered. For complete data, write the `--json` response to a file host-side
-  (the skill now documents this; scripts cannot write files themselves)
+  before the lambda lifetime latch closes — up to the returned-sequence limit (100 by default), using the
+  element type the sequence itself declares (`Where` → `List<string>`, `Select` → `List<object>`, same as an
+  explicit `.ToList()`). Because this is implicit, every such response carries a hint saying what happened and
+  how to make it explicit. A longer sequence fails as a script error with paging guidance
+  (`.Skip(n).Take(100).ToList()`) instead of being truncated; discarded queries are never evaluated; on a
+  failed script the sequence is replaced by a stub so the real error is delivered. For data beyond the limit,
+  page the script and write each `--json` response to a file host-side (the skill documents this; scripts
+  cannot write files themselves)
 - **`UNTERMINATED_STRING` llm_hint** — emitted first among the hints whenever a script fails on an
   unterminated string literal (NU-99): a regular string cannot contain a raw line break; write `\n`, or
   use a verbatim string `@"..."` or an interpolated string `$"..."` (both may span lines). The hint
@@ -487,6 +495,24 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **Returned sequences are capped at 100 elements by default — explicit lists included (NU-100 follow-up)** —
+  the limit first covered only the implicit materialization of lazy LINQ results, so `return xs.ToList()` (or
+  any ready-made list / array, at any depth of the returned value) still dumped thousands of elements into the
+  agent's context. Now every array or list in a returned value is limited to `Max returned sequence length`:
+  a longer one fails the script (`… with 500 elements, above the returned-sequence limit of 100 — nothing was
+  returned`) with three ways out (page with `.Skip(n).Take(100).ToList()`, narrow / aggregate the data, ask
+  the user to raise the limit), and the returned value is withheld rather than truncated. Dictionaries and
+  strings are not sequences; a lazy sequence not backed by a script lambda (`Enumerable.Range(0, 5000)`) has
+  no length and is not checked (the 256 KB response limit still applies). **Behavior change:** a script that
+  returned more than 100 elements in one sequence now fails until it pages, narrows, or the user raises the
+  limit
+- **`listAssemblies()` takes an optional `pattern` and no longer returns an unbounded list;
+  `listTypesInAssembly` follows the returned-sequence limit** — `listAssemblies()` returned every loaded
+  assembly (122 in a bare project) and `listTypesInAssembly` returned 100 entries plus a marker, so
+  `return listAssemblies();` / `return listTypesInAssembly("X");` failed under the new limit. Both now size
+  their output to fit it: `listAssemblies()` truncates at limit − 1 names and ends with a marker that points
+  at its new `pattern` argument (`listAssemblies("Unity*")`); `listTypesInAssembly` returns at most limit − 1
+  entries (99 by default) plus the marker, and adds the marker only when something was actually cut
 - **An unterminated string literal is now a targeted error — including the shape that used to run
   silently (NU-99, split out of NU-90)** — the lexer tolerates a missing closing quote (legacy
   behavior), so the diagnosis fell to the parser, which reported whatever came next: the *next line's*

@@ -30,6 +30,7 @@ namespace UnityUse.Editor.UI
         private int _maxLoopCount;
         private int _maxObjectCreateCount;
         private int _slowStatementThresholdMs;
+        private int _maxReturnedSequenceLength;
 
         // 样式
         private GUIStyle? _statusLabelStyle;
@@ -68,6 +69,7 @@ namespace UnityUse.Editor.UI
             _maxLoopCount = ExecutorSettings.MaxLoopCount;
             _maxObjectCreateCount = ExecutorSettings.MaxObjectCreateCount;
             _slowStatementThresholdMs = ExecutorSettings.SlowStatementThresholdMs;
+            _maxReturnedSequenceLength = ExecutorSettings.MaxReturnedSequenceLength;
         }
 
         private void SaveSettings()
@@ -75,6 +77,7 @@ namespace UnityUse.Editor.UI
             ExecutorSettings.MaxLoopCount = _maxLoopCount;
             ExecutorSettings.MaxObjectCreateCount = _maxObjectCreateCount;
             ExecutorSettings.SlowStatementThresholdMs = _slowStatementThresholdMs;
+            ExecutorSettings.MaxReturnedSequenceLength = _maxReturnedSequenceLength;
         }
 
         private void OnDisable()
@@ -215,6 +218,7 @@ namespace UnityUse.Editor.UI
                 _maxLoopCount = ExecutorSettings.DefaultMaxLoopCount;
                 _maxObjectCreateCount = ExecutorSettings.DefaultMaxObjectCreateCount;
                 _slowStatementThresholdMs = ExecutorSettings.DefaultSlowStatementThresholdMs;
+                _maxReturnedSequenceLength = ExecutorSettings.DefaultMaxReturnedSequenceLength;
                 SaveSettings();
             }
             EditorGUILayout.EndHorizontal();
@@ -253,6 +257,19 @@ namespace UnityUse.Editor.UI
                 SaveSettings();
             }
             EditorGUILayout.LabelField("(0 = off)", EditorStyles.miniLabel);
+            EditorGUILayout.EndHorizontal();
+
+            // 返回值里每个序列（数组 / 列表）的元素上限：防止大结果撑爆 agent 上下文。
+            // 超限的脚本会报错并指路分页——agent 被告知"请用户调高"，调整权在用户手里
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("Max Returned Sequence:", GUILayout.Width(150));
+            var newReturnedSequence = EditorGUILayout.IntField(_maxReturnedSequenceLength, GUILayout.Width(80));
+            if (newReturnedSequence != _maxReturnedSequenceLength)
+            {
+                _maxReturnedSequenceLength = Mathf.Max(1, newReturnedSequence);
+                SaveSettings();
+            }
+            EditorGUILayout.LabelField("(elements per array/list)", EditorStyles.miniLabel);
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.EndVertical();

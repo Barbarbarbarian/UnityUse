@@ -95,6 +95,22 @@ namespace UnityUse.Test.Editor
 		}
 
 		[Test]
+		public void ReturnedExplicitListOverTheLimit_IsAScriptError_NotAFallbackEnvelope()
+		{
+			// 上限对显式列表同样生效：只拦惰性那条路的话，一个 .ToList() 就绕过去了
+			ExpectLog(LogType.Log, AuditLine);
+			ExpectLog(LogType.Error, ScriptFailed);
+			var result = ExecuteCode("using System.Linq;\nreturn Enumerable.Range(0, 500).ToList();");
+
+			Assert.IsFalse((bool)result["success"]!);
+			var error = result["errors"]![0]!;
+			Assert.AreEqual(2, (int)error["line"]!, "位置=产出返回值的 return 语句");
+			StringAssert.Contains("with 500 elements, above the returned-sequence limit of 100", (string)error["message"]!);
+			StringAssert.Contains("Max Returned Sequence", (string)error["message"]!);
+			StringAssert.StartsWith("<return value withheld", (string)result["data"]!["return_value"]!);
+		}
+
+		[Test]
 		public void FailureAfterALazyExpression_DeliversTheRealError()
 		{
 			// 失败响应的 return_value 是最后一条语句级表达式的值——此处是一个惰性序列。

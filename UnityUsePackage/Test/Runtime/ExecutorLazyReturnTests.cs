@@ -56,7 +56,7 @@ return nums.Where(x => x > 1);");
 			var hint = Hint(executor);
 			Assert.IsNotNull(hint, "隐式行为必须带提示");
 			StringAssert.Contains("List<Int32> × 2", hint!.message);
-			StringAssert.Contains("up to 100 elements", hint.suggestion);
+			StringAssert.Contains("limited to 100 elements", hint.suggestion);
 			StringAssert.Contains(".Skip(n).Take(100).ToList()", hint.suggestion);
 		}
 

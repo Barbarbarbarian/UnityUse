@@ -406,6 +406,19 @@ namespace UnityUse.ScriptExecutor
         public int MaxLoopCount { get; set; } = 10000;
 
         /// <summary>
+        /// 返回值里每个序列的元素上限的默认值（控制面板"Execution Limits"的"重置默认"同源）。
+        /// </summary>
+        public const int DefaultMaxReturnedSequenceLength = 100;
+
+        /// <summary>
+        /// 返回值里每个序列（数组 / 有长度的集合，任意嵌套深度）的元素上限；惰性序列的隐式实体化
+        /// 也以它为界（LazyResultMaterializer）。大结果直接读进上下文会把它撑爆，而只拦隐式那条路
+        /// 的话一个 .ToList() 就绕过去了。Editor 侧由 ExecutorSettings 从控制面板注入——这是护栏，
+        /// 脚本不得自抬（见 RuntimeTypeGuard）；Runtime 侧用默认值。
+        /// </summary>
+        public int MaxReturnedSequenceLength { get; set; } = DefaultMaxReturnedSequenceLength;
+
+        /// <summary>
         /// 对象创建计数
         /// </summary>
         public int ObjectCreateCount { get; set; }

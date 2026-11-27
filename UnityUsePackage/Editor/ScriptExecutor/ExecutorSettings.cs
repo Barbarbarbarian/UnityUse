@@ -15,6 +15,9 @@ namespace UnityUse.ScriptExecutor
         private const string KeyMaxLoopCount = "UnityUse.Executor.MaxLoopCount";
         private const string KeyMaxObjectCreateCount = "UnityUse.Executor.MaxObjectCreateCount";
         private const string KeySlowStatementThresholdMs = "UnityUse.Executor.SlowStatementThresholdMs";
+        // 键名必须保持 "UnityUse.Executor." 前缀：RuntimeTypeGuard.ThrowIfPrefsGuardrailWriteBlocked
+        // 按前缀拦截脚本对护栏键的直写
+        private const string KeyMaxReturnedSequenceLength = "UnityUse.Executor.MaxReturnedSequenceLength";
 
         #endregion
 
@@ -26,6 +29,7 @@ namespace UnityUse.ScriptExecutor
         // 与 Runtime 侧 ExecutionContext.MaxObjectCreateCount 字面量保持同步（Control Panel 的 EditorPrefs 默认值）
         public const int DefaultMaxObjectCreateCount = 512;
         public const int DefaultSlowStatementThresholdMs = 100;
+        public const int DefaultMaxReturnedSequenceLength = ExecutionContext.DefaultMaxReturnedSequenceLength;
 
         #endregion
 
@@ -58,6 +62,16 @@ namespace UnityUse.ScriptExecutor
             set => EditorPrefs.SetInt(KeySlowStatementThresholdMs, value);
         }
 
+        /// <summary>
+        /// 返回值里每个序列（数组 / 列表，任意嵌套深度）的元素上限，最小 1，没有"无限"——
+        /// 惰性序列的隐式实体化没有墙钟超时兜底，必须有界。护栏：脚本不得自抬（RuntimeTypeGuard）。
+        /// </summary>
+        public static int MaxReturnedSequenceLength
+        {
+            get => Math.Max(1, EditorPrefs.GetInt(KeyMaxReturnedSequenceLength, DefaultMaxReturnedSequenceLength));
+            set => EditorPrefs.SetInt(KeyMaxReturnedSequenceLength, Math.Max(1, value));
+        }
+
         #endregion
 
         #region 辅助方法
@@ -70,6 +84,7 @@ namespace UnityUse.ScriptExecutor
             MaxLoopCount = DefaultMaxLoopCount;
             MaxObjectCreateCount = DefaultMaxObjectCreateCount;
             SlowStatementThresholdMs = DefaultSlowStatementThresholdMs;
+            MaxReturnedSequenceLength = DefaultMaxReturnedSequenceLength;
         }
 
         /// <summary>
@@ -82,6 +97,7 @@ namespace UnityUse.ScriptExecutor
             context.MaxLoopCount = MaxLoopCount;
             context.MaxObjectCreateCount = MaxObjectCreateCount;
             context.SlowStatementThresholdMs = SlowStatementThresholdMs;
+            context.MaxReturnedSequenceLength = MaxReturnedSequenceLength;
         }
 
         #endregion

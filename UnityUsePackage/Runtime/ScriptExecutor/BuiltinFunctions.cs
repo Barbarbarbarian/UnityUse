@@ -368,10 +368,11 @@ namespace UnityUse.ScriptExecutor
                     return DiagnosticFunctions.CanResolveType(args, context);
 
                 case "listAssemblies":
-                    return DiagnosticFunctions.ListAssemblies();
+                    // 可选 pattern + 读上下文里的返回值序列上限（产物必须能原样 return）
+                    return DiagnosticFunctions.ListAssemblies(args, context);
 
                 case "listTypesInAssembly":
-                    return DiagnosticFunctions.ListTypesInAssembly(args);
+                    return DiagnosticFunctions.ListTypesInAssembly(args, context);
 
                 // 触发规则引擎的 Schedule/CancelRules/ListRules 已移除（2026-10-21）：
                 // 编排职能不属于 UCMD（脚本是同步单发的短命世界——lambda 生命周期闩锁

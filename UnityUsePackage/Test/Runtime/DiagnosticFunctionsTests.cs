@@ -165,19 +165,37 @@ namespace UnityUse.Test {
 		#region ListAssemblies
 
 		[Test]
-		public void Diagnostic_ListAssemblies_ContainsTestAssembly() {
-			// 返回值应为列表，且包含测试程序集
-			var result = _testHelper.ExecuteScript("listAssemblies();");
+		public void Diagnostic_ListAssemblies_Pattern_FindsTheAssembly() {
+			// 返回值应为列表，且包含测试程序集。无 pattern 的结果受返回值序列上限约束（默认 100——
+			// 已加载程序集动辄上百，超出预算时截断）：具体程序集改由 pattern 查询验证，不受位置影响
+			var result = _testHelper.ExecuteScript($"listAssemblies(\"*{TestAssemblyName}*\");");
 			var names = ToStringList(result);
 			CollectionAssert.Contains(names, TestAssemblyName);
+			Assert.GreaterOrEqual(names.Count, 1);
+			Assert.IsTrue(names.Count(n => n == TestAssemblyName) == 1, "精确匹配只应出现一次");
 		}
 
 		[Test]
-		public void Diagnostic_ListAssemblies_ContainsCoreAssemblies() {
-			// 应包含核心 Unity 程序集 + 测试 asmdef
+		public void Diagnostic_ListAssemblies_DefaultOutput_FitsTheReturnedSequenceLimit() {
+			// 内置函数的默认产物必须能原样 return（NU-100 后续裁决：返回值里每个序列受上限约束）。
+			// 之前它不分场合返回全部已加载程序集（headless 工程 122 个），默认上限下 return 即报超限
 			var result = _testHelper.ExecuteScript("listAssemblies();");
 			var names = ToStringList(result);
-			CollectionAssert.Contains(names, TestAssemblyName);
+			var limit = new ExecutionContext().MaxReturnedSequenceLength;
+			Assert.LessOrEqual(names.Count, limit, "默认产物超出返回值序列上限");
+			if (names.Any(n => n.Contains("returned-sequence limit"))) {
+				StringAssert.Contains("listAssemblies(\"", names.Last(), "截断标记必须指路过滤——否则被截掉的名字再也拿不到");
+			}
+		}
+
+		[Test]
+		public void Diagnostic_ListAssemblies_PatternIsOptionalAndFilters() {
+			// 不传 pattern 照常可用；带 pattern 只留匹配项（无 pattern 的结果可能被截断，不能拿来当全集比）
+			Assert.DoesNotThrow(() => _testHelper.ExecuteScript("listAssemblies();"));
+			var filtered = ToStringList(_testHelper.ExecuteScript("listAssemblies(\"Unity*\");"))
+				.Where(n => !n.StartsWith("...")).ToList();
+			Assert.IsNotEmpty(filtered, "应至少有 UnityEngine 等程序集");
+			Assert.IsTrue(filtered.All(n => n.StartsWith("Unity")), "只应留下匹配 pattern 的名字");
 		}
 
 		#endregion
@@ -241,14 +259,14 @@ namespace UnityUse.Test {
 
 		[Test]
 		public void Diagnostic_ListTypesInAssembly_LimitCap_DoesNotThrow() {
-			// 列举测试程序集全部类型（数量远小于 100），验证正常返回不抛异常。
-			// 上限保护逻辑（MaxTypeResults=100）在源码中硬编码，此处主要验证
-			// 无 pattern 路径的稳定性，而非边界值。
+			// 列举测试程序集全部类型，验证正常返回不抛异常、且默认产物能原样 return：
+			// 结果数不超过 ListBudget = min(100, 返回值序列上限 - 1)，截断时多一行标记——
+			// 之前是 100 条 + 标记 = 101 项，在默认上限（100）下 return 即报超限
 			var result = _testHelper.ExecuteScript($"listTypesInAssembly(\"{TestAssemblyName}\");");
 			var names = ToStringList(result);
 			Assert.IsTrue(names.Count > 0, "测试程序集至少应包含 Dummy 类型");
-			// 上限 100 条 + 1 行 "…上限" 提示行（2026-10-14 测试程序集类型数越过上限后会出现）
-			Assert.IsTrue(names.Count <= 101, "结果不应超过上限 100 + 提示行");
+			Assert.IsTrue(names.Count <= new ExecutionContext().MaxReturnedSequenceLength,
+				"默认产物不应超过返回值序列上限");
 		}
 
 		#endregion

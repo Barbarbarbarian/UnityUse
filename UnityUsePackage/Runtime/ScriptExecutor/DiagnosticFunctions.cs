@@ -119,23 +119,49 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 诊断列表的结果预算：返回值里每个序列都受 MaxReturnedSequenceLength 约束（NU-100 后续裁决），
+        /// 内置函数的默认产物必须能原样 return——否则 `return listTypesInAssembly("X")` 在默认设置下
+        /// 就会报超限。给截断标记留一行；上限为 1 时预算为 0（只返回标记）。
+        /// </summary>
+        private static int ListBudget(ExecutionContext context) =>
+            Math.Max(0, Math.Min(MaxTypeResults, context.MaxReturnedSequenceLength - 1));
+
+        /// <summary>
         /// 列出所有已加载的程序集名称。
         /// </summary>
-        /// <returns>程序集名称列表（List&lt;string&gt;）</returns>
-        public static object ListAssemblies()
+        /// <param name="args">args[0]: 可选，匹配模式（string，支持 * 通配，如 "Unity*"、"*Mcp*"）</param>
+        /// <param name="context">执行上下文（读取返回值序列上限）</param>
+        /// <returns>程序集名称列表（List&lt;string&gt;）；超出预算时截断并以一行标记收尾</returns>
+        public static object ListAssemblies(object[] args, ExecutionContext context)
         {
-            var result = new List<string>();
+            string pattern = null;
+            if (args != null && args.Length > 0 && args[0] is string p && !string.IsNullOrEmpty(p))
+            {
+                pattern = p;
+            }
+
+            var matching = new List<string>();
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
                 try
                 {
-                    result.Add(assembly.GetName().Name);
+                    var name = assembly.GetName().Name;
+                    if (pattern != null && !MatchesPattern(name, pattern)) continue;
+                    matching.Add(name);
                 }
                 catch
                 {
                     // 忽略无法访问的程序集
                 }
             }
+
+            var budget = ListBudget(context);
+            if (matching.Count <= budget) return matching;
+
+            // 已加载程序集动辄上百：截断后必须指路过滤——否则被截掉的名字再也拿不到
+            var result = matching.GetRange(0, budget);
+            result.Add("... (" + (matching.Count - budget) + " more assemblies not shown — hit the returned-sequence " +
+                       "limit; filter with a pattern, e.g. listAssemblies(\"Unity*\") or listAssemblies(\"*Mcp*\"))");
             return result;
         }
 
@@ -146,8 +172,8 @@ namespace UnityUse.ScriptExecutor
         /// args[0]: 程序集名称（string，如 "Assembly-CSharp"）
         /// args[1]: 可选，匹配模式（string，支持 * 通配，如 "Cast*"、"*Button"、"Module.*"）
         /// </param>
-        /// <returns>匹配类型的完全限定名列表（List&lt;string&gt;），上限 100 条</returns>
-        public static object ListTypesInAssembly(object[] args)
+        /// <returns>匹配类型的完全限定名列表（List&lt;string&gt;），结果数不超过 ListBudget（默认 99），截断时末行是标记</returns>
+        public static object ListTypesInAssembly(object[] args, ExecutionContext context)
         {
             if (args == null || args.Length == 0)
             {
@@ -168,6 +194,8 @@ namespace UnityUse.ScriptExecutor
             }
 
             var result = new List<string>();
+            var maxResults = ListBudget(context);
+            var limitMarker = $"... (hit the {maxResults} result limit, use a more precise pattern to filter)";
 
             // 按名称查找目标程序集
             System.Reflection.Assembly targetAssembly = null;
@@ -205,12 +233,13 @@ namespace UnityUse.ScriptExecutor
                         continue;
                     }
 
-                    result.Add(type.FullName);
-                    if (result.Count >= MaxTypeResults)
+                    // 预算用完且还有匹配：以标记收尾（恰好填满预算时不加——没有东西被截掉）
+                    if (result.Count >= maxResults)
                     {
-                        result.Add($"... (hit the {MaxTypeResults} result limit, use a more precise pattern to filter)");
+                        result.Add(limitMarker);
                         break;
                     }
+                    result.Add(type.FullName);
                 }
             }
             catch (Exception ex) when (ex is System.Reflection.ReflectionTypeLoadException)
@@ -229,12 +258,12 @@ namespace UnityUse.ScriptExecutor
                             continue;
                         }
 
-                        result.Add(type.FullName);
-                        if (result.Count >= MaxTypeResults)
+                        if (result.Count >= maxResults)
                         {
-                            result.Add($"... (hit the {MaxTypeResults} result limit, use a more precise pattern to filter)");
+                            result.Add(limitMarker);
                             break;
                         }
+                        result.Add(type.FullName);
                     }
                 }
             }
