@@ -95,7 +95,10 @@ namespace UnityUse.Runtime.Commands
 
         public override void Write(string? value)
         {
-            if (string.IsNullOrEmpty(value)) return;
+            // 显式判空而非 string.IsNullOrEmpty：Unity 的目标框架上该函数没有 [NotNullWhen(false)]，
+            // 编译器看不见空状态，下面的 value.Length 会报 CS8602（.NET 10 目标下不报——
+            // TransportTests 侧编译不出来，只在 Unity 控制台可见）
+            if (value == null || value.Length == 0) return;
             Charge(value.Length);
             if (!_tripped) _sb.Append(value);
         }

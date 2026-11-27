@@ -25,6 +25,8 @@ namespace UnityUse.ScriptExecutor
         /// 按短名或全名在所有已加载的程序集中查找类型。
         /// <para>匹配优先级：完全限定名精确匹配 > 短名（Name）精确匹配（first-match-wins）</para>
         /// <para>不做参数解析，供 DiagnosticFunctions 自身和 UnityMethodInvoker 等错误消息构建复用。</para>
+        /// <para>脚本面（findType / getType）命中后经 <see cref="ThrowIfAmbiguousShortName"/> 守卫：
+        /// 本函数对歧义短名仍取扫描序第一个，只有诊断文案构建处自己处理歧义。</para>
         /// </summary>
         /// <param name="typeName">类型短名或完全限定名</param>
         /// <returns>匹配到的 Type，未找到返回 null</returns>
@@ -39,6 +41,88 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 短名歧义守卫（NU-43）：裸短名在域里有多个同名类型时，first-match 按程序集扫描序静默
+        /// 返回其中一个——实测 Button / Image / Toggle / Slider 落到 UIElements 版、Text 落到
+        /// System.Net.Mime.MediaTypeNames+Text、EventSystem 落到 U2D.Interface。表达式路径对同一
+        /// 名字报 "ambiguous" 并列候选，这里却给出一个看似确定的错误答案，是 D8 族的静默失真。
+        /// 改为响亮报错并列出候选。全限定名与嵌套名不经此守卫；无同名歧义的短名照常返回。
+        /// </summary>
+        /// <param name="functionName">脚本面函数名（findType / getType），进报错文案</param>
+        /// <param name="name">脚本传入的类型名</param>
+        /// <exception cref="ScriptRuntimeException">短名对应多个已加载类型</exception>
+        private static void ThrowIfAmbiguousShortName(string functionName, string name)
+        {
+            if (name.IndexOf('.') >= 0 || name.IndexOf('<') >= 0 || name.IndexOf('+') >= 0) return;
+
+            var candidates = ReflectionHelper.FindAllTypesByShortName(name);
+            if (candidates.Count <= 1) return;
+
+            throw new ScriptRuntimeException(BuildAmbiguousShortNameMessage(functionName, name, candidates));
+        }
+
+        /// <summary>
+        /// 短名歧义报错文案：点明"无法返回单个 Type"、列出候选（程序集限定）、给出全限定名示例。
+        /// 候选先排序——UnityEngine / UnityEditor 顶层类型、其子命名空间的非嵌套类型在前，嵌套类与第三方
+        /// 包在后，组内按全名不区分大小写：程序集扫描序会把 UnityEditorInternal、PlasticSCM、InputSystem
+        /// 的嵌套类排在 UnityEngine.UI.Button 前面（UnitySandbox 实测 9 个 Button），截断与示例都会
+        /// 指到最不像的那个，而 agent 会照抄示例。
+        /// </summary>
+        private static string BuildAmbiguousShortNameMessage(string functionName, string name, IReadOnlyList<Type> candidates)
+        {
+            const int maxShown = 12;
+            var ordered = new List<Type>(candidates);
+            ordered.Sort(CompareAmbiguityCandidates);
+
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"{functionName}(\"{name}\"): short name '{name}' is ambiguous — {candidates.Count} loaded types share it, " +
+                      "so no single Type can be returned:");
+            var seenFullNames = new HashSet<string>();
+            var hasIndistinguishable = false;
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                var fullName = FullNameOf(ordered[i]);
+                if (!seenFullNames.Add(fullName)) hasIndistinguishable = true;
+                if (i >= maxShown) continue;
+                sb.Append($"\n  - {fullName} ({ReflectionHelper.AssemblyNameOf(ordered[i])})");
+            }
+            if (ordered.Count > maxShown)
+                sb.Append($"\n  ... and {ordered.Count - maxShown} more");
+
+            sb.Append($"\n  Fix: pass the fully qualified name of the intended type, " +
+                      $"e.g. {functionName}(\"{FullNameOf(ordered[0])}\").");
+            // 同全名的不同类型（NU-65：UnityEditor.SearchService.Scene 在两个程序集各有一份）——
+            // 全限定名选不出其中一个，程序集限定名才行
+            if (hasIndistinguishable)
+            {
+                sb.Append("\n  Note: some candidates share a fully-qualified name and differ only by assembly — " +
+                          "pick one with getType(\"Full.Name, AssemblyName\").");
+            }
+            return sb.ToString();
+        }
+
+        private static string FullNameOf(Type type) => type.FullName ?? type.Name;
+
+        /// <summary>候选排序键的命名空间档位：UnityEngine / UnityEditor 顶层 = 0，其子命名空间 = 1，其余 = 2。</summary>
+        private static int NamespaceRank(Type type)
+        {
+            var ns = type.Namespace ?? "";
+            if (ns == "UnityEngine" || ns == "UnityEditor") return 0;
+            return ns.StartsWith("UnityEngine.", StringComparison.Ordinal) ||
+                   ns.StartsWith("UnityEditor.", StringComparison.Ordinal) ? 1 : 2;
+        }
+
+        private static int CompareAmbiguityCandidates(Type a, Type b)
+        {
+            var byNamespace = NamespaceRank(a).CompareTo(NamespaceRank(b));
+            if (byNamespace != 0) return byNamespace;
+
+            var byNesting = FullNameOf(a).Contains("+").CompareTo(FullNameOf(b).Contains("+"));
+            if (byNesting != 0) return byNesting;
+
+            return string.Compare(FullNameOf(a), FullNameOf(b), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// 按短名或全名跨全部已加载程序集查找类型，返回 System.Type 本体
         /// （2026-11-17 breaking：此前返回 FullName 字符串——主用例"喂 Type 参数的
         /// API 重载"不可组合，实测基准 ATP run3e 中 agent 被迫绕行）。
@@ -50,6 +134,8 @@ namespace UnityUse.ScriptExecutor
         /// using 指令与内置短名映射——再落到本查找兜底）；findType 只做跨程序集
         /// 宽松查找，是"域里有没有这个类型"的诊断工具（canResolveType 的姊妹）。
         /// 两者现在都返回 System.Type，选错名字的代价归零。
+        /// 裸短名对应多个已加载类型时报错并列出候选（ThrowIfAmbiguousShortName）——
+        /// 之前按程序集扫描序静默返回第一个（NU-43）。
         /// </para>
         /// </summary>
         /// <returns>类型的 System.Type 实例，未找到返回 null（Type 的 ToString 即全名）</returns>
@@ -66,7 +152,9 @@ namespace UnityUse.ScriptExecutor
                     $"findType: argument type error, expected string, got {args[0]?.GetType().Name ?? "null"}. Usage: findType(\"TypeName\")");
             }
 
-            return FindTypeInAssemblies(name);
+            var match = FindTypeInAssemblies(name);
+            if (match != null) ThrowIfAmbiguousShortName("findType", name);
+            return match;
         }
 
         /// <summary>
@@ -77,7 +165,9 @@ namespace UnityUse.ScriptExecutor
         /// <para>与 findType 的分工（2026-11-17 起两者都返回 System.Type）：getType 是主用——
         /// 先走沙箱一致的 ResolveType（感知 using 与内置短名映射）再跨程序集兜底，结果可直接
         /// .GetProperty(...) / .GetField(...)——与 2026-09 "反射读已放行" 的能力分界一致
-        /// （读 OK，写/任意 Invoke 仍由守卫拦截）；findType 只做跨程序集宽松查找（诊断用）。</para>
+        /// （读 OK，写/任意 Invoke 仍由守卫拦截）；findType 只做跨程序集宽松查找（诊断用）。
+        /// 兜底查找命中裸短名且该短名对应多个已加载类型时报错并列出候选（NU-43）——
+        /// 带 using 的脚本由 ResolveType 在命名空间内消歧，不进兜底。</para>
         /// </summary>
         public static object GetType(object[] args, ExecutionContext context)
         {
@@ -92,8 +182,12 @@ namespace UnityUse.ScriptExecutor
                     $"getType: argument type error, expected string, got {args[0]?.GetType().Name ?? "null"}. Usage: getType(\"TypeName\")");
             }
 
-            return ReflectionHelper.ResolveType(name, context.Usings)
-                ?? (object)FindTypeInAssemblies(name);
+            var resolved = ReflectionHelper.ResolveType(name, context.Usings);
+            if (resolved != null) return resolved;
+
+            var match = FindTypeInAssemblies(name);
+            if (match != null) ThrowIfAmbiguousShortName("getType", name);
+            return match;
         }
 
         /// <summary>

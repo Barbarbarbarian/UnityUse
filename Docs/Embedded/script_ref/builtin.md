@@ -53,8 +53,8 @@ For troubleshooting type-resolution problems (e.g. `GetComponent<T>()` reporting
 
 | Function | Description |
 |------|------|
-| `findType(name)` | Loose domain lookup: finds a type by short or full name across ALL loaded assemblies and returns the **real `System.Type`** (null when not found; `"" + t` gives the full name) — the "does this type exist in the domain" diagnostic, sibling of `canResolveType` |
-| `getType(name)` | The PRIMARY type-lookup builtin: resolves like the sandbox does (`ResolveType`, honoring `using` directives and the built-in short-name mapping), then falls back to the same cross-assembly search. Returns `System.Type` (null when not found), directly usable for `.GetProperty(...)` / `.GetField(...)` and for feeding `Type`-parameter overloads (`GetComponent(t)` / `AddComponent(t)`). `findType` and `getType` now agree on the return type — picking the wrong name costs nothing |
+| `findType(name)` | Loose domain lookup: finds a type by short or full name across ALL loaded assemblies and returns the **real `System.Type`** (null when not found; `"" + t` gives the full name) — the "does this type exist in the domain" diagnostic, sibling of `canResolveType`. A bare short name that several loaded types share **errors and lists the candidates** instead of guessing (`Button`/`Image`/`Toggle`/`Slider` exist in both `UnityEngine.UI` and `UnityEngine.UIElements`) — pass the full name |
+| `getType(name)` | The PRIMARY type-lookup builtin: resolves like the sandbox does (`ResolveType`, honoring `using` directives and the built-in short-name mapping), then falls back to the same cross-assembly search — with the same ambiguity rule when the `using` directives do not settle the name. Returns `System.Type` (null when not found), directly usable for `.GetProperty(...)` / `.GetField(...)` and for feeding `Type`-parameter overloads (`GetComponent(t)` / `AddComponent(t)`). `findType` and `getType` agree on the return type — picking the wrong name costs nothing |
 | `canResolveType(name)` | Checks whether the sandbox can resolve this type name, returns `true`/`false` (same resolution logic as `GetComponent<T>()`) |
 | `listAssemblies(pattern?)` | Lists loaded assembly names, returns a string list. `pattern` supports `*` wildcards (e.g. `"Unity*"`, `"*Mcp*"`). Loaded assemblies easily exceed a hundred, so the result is sized to be returnable as is: when more names match than fit the returned-sequence limit, the list is truncated and ends with a marker — narrow with a pattern |
 | `listTypesInAssembly(asmName, pattern?)` | Lists the matching type full names in the given assembly. `pattern` supports `*` wildcards; results are capped at the returned-sequence limit minus one (99 by default) followed by a marker line — use a more precise pattern to see the rest |
@@ -64,6 +64,8 @@ For troubleshooting type-resolution problems (e.g. `GetComponent<T>()` reporting
 var t = getType("CastScreenButton");   // the System.Type: t.GetProperty("x") and GetComponent(t) work directly
 print(t);        // Type.ToString() is the full name, e.g. "Modules.CastScreen.CastScreenButton"
 // findType("CastScreenButton") returns the same System.Type via the loose cross-assembly search
+// findType("Button") ERRORS: the short name is ambiguous — the message lists every candidate
+// (UnityEngine.UI.Button, UnityEngine.UIElements.Button, ...); use findType("UnityEngine.UI.Button")
 
 if (!canResolveType("CastScreenButton")) {
     print("Sandbox cannot resolve it; use the full name or add a using");

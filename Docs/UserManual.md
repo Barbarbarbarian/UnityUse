@@ -513,7 +513,7 @@ rb.mass = 10f;
 | `dump(expr)` | 输出指定表达式的值 + 代码上下文 |
 | `parseJson(json)` | 解析 JSON 字符串 |
 | `PropUtils.SetProperty()` | 设置序列化属性（含 `[SerializeField]` 私有字段）；Play 场景写入会在结果中标注 `play_session_only` 和 `persistence_note` |
-| `findType("X")` | 按短名/全名查找类型，返回全名或 null |
+| `findType("X")` | 按短名/全名查找类型，返回 `System.Type` 或 null；裸短名对应多个已加载类型时报错并列出候选（`Button`/`Image` 等 UI 类型名常见），改用全名 |
 | `canResolveType("X")` | 检查沙箱能否解析此类型名 |
 | `listTypesInAssembly("Assembly-CSharp", "Cast*")` | 列出程序集内匹配的类型 |
 

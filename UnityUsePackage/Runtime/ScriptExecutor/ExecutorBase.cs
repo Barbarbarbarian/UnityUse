@@ -40,11 +40,17 @@ namespace UnityUse.ScriptExecutor
         /// 循环超限错误消息（统一模板）：脚本没有墙钟超时（2026-11-10 移除），循环护栏成了
         /// 唯一的"中途停止"路径——消息必须如实披露"到此为止的语句已生效且不回滚"，
         /// 否则 agent 会把中途停止当"未执行"盲目重跑（重复副作用）。
+        /// 尾部指路（NU-105）：去哪调、怎么绕。BioMed 实测 8 次撞限，每次都靠自己摸出
+        /// "换原生聚合"的路；上限是控制面板设置，脚本自己改不了（护栏成员封禁）。
         /// </summary>
         protected static string LoopLimitMessage(ExecutionContext ctx) =>
             $"Loop iteration limit exceeded ({ctx.MaxLoopCount} cumulative across all loops) — " +
             "statements executed before this point already took effect and are NOT rolled back; " +
-            "verify the current state (get_object / find_objects) instead of re-running";
+            "verify the current state (get_object / find_objects) instead of re-running. " +
+            "To fit: do bulk work with native calls instead of element-wise loops (.Count() / .Max() / .Min() / " +
+            ".Sum() / .Where(...).ToList(), array .Length, mesh.triangles.Length iterate inside C# and do not " +
+            "count as loop iterations), or ask the user to raise 'Max Loop Count' in Tools > NovaUnityUse > " +
+            "Control Panel (Execution Limits) — scripts cannot change it.";
 
 
         #region Context Setup (Shared)

@@ -497,6 +497,17 @@ namespace UnityUse.ScriptExecutor
                         "like GetComponent/AddComponent which unwrap them.");
                 }
 
+                // 显式类型实参解析不了时先诊断实参（NU-98 残留）：T 填不上，泛型候选在匹配阶段
+                // 就被跳过，剩下的只有非泛型重载——"no overload matches" 把 agent 引向参数类型，
+                // 只字不提真正失败的类型名（BioMed 实测：命名空间笔误）。实例路径
+                // （UnityMethodInvoker）一直先查类型，这里补齐静态侧；多实参表只点名解析不了的那个
+                var unresolvedTypeArg = ReflectionHelper.FirstUnresolvedTypeArgument(typeArgument, usings);
+                if (unresolvedTypeArg != null)
+                {
+                    throw new ScriptRuntimeException(
+                        UnityMethodInvoker.BuildTypeNotFoundErrorMessage($"{type.Name}.{methodName}<T>", unresolvedTypeArg));
+                }
+
                 var argTypes = args?.Select(a => a?.GetType().Name ?? "null").ToArray() ?? Array.Empty<string>();
                 var sig = string.Join(", ", argTypes);
 

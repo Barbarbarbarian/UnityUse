@@ -269,6 +269,21 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 显式类型实参表（"string, int" 形态）里第一个解析不了的名字；实参为空或全部可解析返回 null。
+        /// 调用失败路径用它把"类型实参写错了"从"重载不匹配"里拆出来（NU-98 残留）：T 填不上时
+        /// 泛型候选在匹配阶段就被跳过，剩余的 "no overload matches" 只会把人引向参数类型。
+        /// </summary>
+        internal static string FirstUnresolvedTypeArgument(string typeArgument, List<string> usings)
+        {
+            if (string.IsNullOrEmpty(typeArgument)) return null;
+            foreach (var part in SplitAtTopLevelCommas(typeArgument, 0, typeArgument.Length))
+            {
+                if (ResolveType(part, usings) == null) return part;
+            }
+            return null;
+        }
+
+        /// <summary>
         /// 解析类型名称（带 using 支持）
         /// </summary>
         public static Type ResolveType(string typeName, List<string> usings)
@@ -555,6 +570,18 @@ namespace UnityUse.ScriptExecutor
                 return result;
             result.AddRange(list.Where(t => !string.IsNullOrEmpty(t.FullName) && t.FullName != t.Name));
             return result;
+        }
+
+        /// <summary>
+        /// 短名索引的原始视图：Name == shortName 的全部类型（含裸全局类型与嵌套类型，不按 FullName 过滤）。
+        /// findType / getType 的歧义守卫用（NU-43）——"这个名字在域里对应几个类型"必须与 first-match
+        /// 的取值面一致，否则裸全局类型与同名带命名空间类型并存时守卫看不见歧义。
+        /// </summary>
+        internal static IReadOnlyList<Type> FindAllTypesByShortName(string shortName)
+        {
+            if (string.IsNullOrEmpty(shortName)) return Array.Empty<Type>();
+            if (!_isPreloaded) PreloadAllTypes();
+            return _shortNameIndex.TryGetValue(shortName, out var list) ? (IReadOnlyList<Type>)list : Array.Empty<Type>();
         }
 
         /// <summary>

@@ -98,10 +98,26 @@ namespace UnityUse.Test {
 		}
 
 		[Test]
-		public void Diagnostic_FindType_CoreType_ShortName() {
-			// 核心类型按短名查找
-			var result = _testHelper.ExecuteScript("findType(\"Vector3\");");
-			Assert.AreEqual(typeof(UnityEngine.Vector3), result);
+		public void Diagnostic_FindType_CoreType_ShortName_AmbiguousWithSystemNumerics() {
+			// "Vector3" 在域里有两个（UnityEngine.Vector3 / System.Numerics.Vector3）——first-match 此前
+			// 碰巧给对（碰的是程序集扫描序），现在按歧义规则报错并列出两者；全名照常解析
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript("return findType(\"Vector3\");"));
+			if (ex == null) Assert.Ignore("Vector3 unique in this domain (System.Numerics not loaded) — ambiguity path not reachable");
+			StringAssert.Contains("is ambiguous", ex.Message);
+			StringAssert.Contains("UnityEngine.Vector3 (UnityEngine.CoreModule)", ex.Message);
+			StringAssert.Contains("System.Numerics.Vector3", ex.Message);
+			// 候选排序：UnityEngine 顶层在前，示例行取排序后的第一个——agent 会照抄示例
+			StringAssert.Contains("e.g. findType(\"UnityEngine.Vector3\")", ex.Message);
+			Assert.Less(ex.Message.IndexOf("UnityEngine.Vector3 ("), ex.Message.IndexOf("System.Numerics.Vector3"));
+			Assert.AreEqual(typeof(UnityEngine.Vector3),
+				_testHelper.ExecuteScript("return findType(\"UnityEngine.Vector3\");"));
+		}
+
+		[Test]
+		public void Diagnostic_GetType_CoreType_ShortName_ResolvesThroughDefaultImports() {
+			// getType 先走沙箱一致的 ResolveType：默认导入的 UnityEngine 把名字定下来，不进歧义兜底
+			Assert.AreEqual(typeof(UnityEngine.Vector3), _testHelper.ExecuteScript("return getType(\"Vector3\");"));
 		}
 
 		[Test]
@@ -129,6 +145,58 @@ namespace UnityUse.Test {
 				_testHelper.ExecuteScript("findType(12345);"));
 			Assert.Throws<ScriptRuntimeException>(() =>
 				_testHelper.ExecuteScript("findType();"));
+		}
+
+		#endregion
+
+		#region 短名歧义守卫（NU-43）
+
+		[Test]
+		public void Diagnostic_FindType_AmbiguousShortName_ThrowsAndListsCandidates() {
+			// first-match 曾按程序集扫描序静默返回其中一个（实测 Button/Image 落到 UIElements 版、
+			// Text 落到 MediaTypeNames+Text）——诊断函数给出一个看似确定的错误答案，比报错更糟
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript("return findType(\"AmbGenericTwin\");"));
+			StringAssert.Contains("findType(\"AmbGenericTwin\")", ex!.Message);
+			StringAssert.Contains("is ambiguous", ex.Message);
+			StringAssert.Contains("UnityUse.Test.Dummies.SuffixAmbA.AmbGenericTwin", ex.Message);
+			StringAssert.Contains("UnityUse.Test.Dummies.SuffixAmbB.AmbGenericTwin", ex.Message);
+			StringAssert.Contains("pass the fully qualified name", ex.Message);
+		}
+
+		[Test]
+		public void Diagnostic_GetType_AmbiguousShortName_ThrowsAndListsCandidates() {
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript("return getType(\"AmbGenericTwin\");"));
+			StringAssert.Contains("getType(\"AmbGenericTwin\")", ex!.Message);
+			StringAssert.Contains("is ambiguous", ex.Message);
+			StringAssert.Contains("SuffixAmbA.AmbGenericTwin", ex.Message);
+			StringAssert.Contains("SuffixAmbB.AmbGenericTwin", ex.Message);
+		}
+
+		[Test]
+		public void Diagnostic_GetType_AmbiguousShortName_UsingDisambiguates() {
+			// 带 using 时由 ResolveType 在命名空间内消歧，不进兜底——与表达式路径一致
+			var result = _testHelper.ExecuteScript(
+				"using UnityUse.Test.Dummies.SuffixAmbA;\nreturn getType(\"AmbGenericTwin\");");
+			Assert.AreEqual(typeof(Dummies.SuffixAmbA.AmbGenericTwin), result);
+		}
+
+		[Test]
+		public void Diagnostic_FindType_FullName_BypassesAmbiguityGuard() {
+			var result = _testHelper.ExecuteScript("return findType(\"UnityUse.Test.Dummies.SuffixAmbB.AmbGenericTwin\");");
+			Assert.AreEqual(typeof(Dummies.SuffixAmbB.AmbGenericTwin), result);
+		}
+
+		[Test]
+		public void Diagnostic_FindType_GlobalAndNamespacedTwin_CountsAsAmbiguous() {
+			// 歧义面与 first-match 的取值面一致：裸全局类型与同名带命名空间类型并存也算——
+			// 按 FullName 过滤的候选视图看不见全局类型，守卫会漏掉这道并存
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript("return findType(\"LookupTwinOfGlobal\");"));
+			StringAssert.Contains("is ambiguous", ex!.Message);
+			StringAssert.Contains("LookupTwinOfGlobal (", ex.Message);
+			StringAssert.Contains("UnityUse.Test.Dummies.LookupTwinNs.LookupTwinOfGlobal", ex.Message);
 		}
 
 		#endregion

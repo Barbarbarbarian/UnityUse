@@ -32,3 +32,20 @@ namespace UnityUse.Test.Dummies.SuffixAmbB
         public static int Marker = 2;
     }
 }
+
+/// <summary>
+/// 全局/命名空间同名探针（NU-43）：与 LookupTwinNs.LookupTwinOfGlobal 同短名。
+/// findType / getType 的歧义守卫按短名索引的原始视图计数（含裸全局类型）——
+/// 按 FullName 过滤的候选视图看不见全局类型，这道并存形态必须仍被认作歧义。
+/// </summary>
+public class LookupTwinOfGlobal
+{
+}
+
+namespace UnityUse.Test.Dummies.LookupTwinNs
+{
+    /// <summary>短名歧义探针：与全局类型的 LookupTwinOfGlobal 同短名。</summary>
+    public class LookupTwinOfGlobal
+    {
+    }
+}

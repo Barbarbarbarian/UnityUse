@@ -323,6 +323,10 @@ namespace UnityUse.ScriptExecutor
             var indexerProperty = ReflectionHelper.FindIndexerProperty(targetType, index.GetType());
             if (indexerProperty == null || !indexerProperty.CanRead)
             {
+                var mismatch = BuildIndexTypeMismatchMessage(target, index, writeSide: false);
+                if (mismatch != null)
+                    throw new ScriptRuntimeException(indexer.Line, indexer.Column, mismatch);
+
                 throw new ScriptRuntimeException(indexer.Line, indexer.Column,
                     BuildUnsupportedIndexingMessage(targetType, readSide: true));
             }
@@ -365,6 +369,10 @@ namespace UnityUse.ScriptExecutor
             var indexerProperty = ReflectionHelper.FindIndexerProperty(targetType, indexObj.GetType());
             if (indexerProperty == null || !indexerProperty.CanWrite)
             {
+                var mismatch = BuildIndexTypeMismatchMessage(listObj, indexObj, writeSide: true);
+                if (mismatch != null)
+                    throw new ScriptRuntimeException(indexer.Line, indexer.Column, mismatch + " The assignment was NOT performed.");
+
                 throw new ScriptRuntimeException(indexer.Line, indexer.Column,
                     BuildUnsupportedIndexingMessage(targetType, readSide: false) + " The assignment was NOT performed.");
             }
@@ -398,6 +406,25 @@ namespace UnityUse.ScriptExecutor
             return $"Type '{targetType.Name}' does not support {verb} in UCMD " +
                    "(supported: IList/string with int index, IDictionary, single-parameter this[] via reflection; " +
                    "multi-dimensional or multi-argument indexers are not available)";
+        }
+
+        /// <summary>
+        /// 数组/列表/字符串的下标不是 int 时的定向文案（NU-104）：三条 fast path 只收 int 下标，其余落到
+        /// 自定义索引器兜底——找不到 this[] 时终结文案按容器类型描述（"Int32[] does not support
+        /// indexing in UCMD"），agent 被引向怀疑数组本身。下标类型才是根因时点名它。写侧排除 string：
+        /// s[0] = 'a' 的真实原因是字符串不可变，不是下标类型。不适用时返回 null（调用方保留通用文案）。
+        /// </summary>
+        private static string? BuildIndexTypeMismatchMessage(object target, object index, bool writeSide)
+        {
+            if (index is int) return null;
+            var isIndexedByInt = target is System.Array || target is IList || (!writeSide && target is string);
+            if (!isIndexedByInt) return null;
+
+            var value = index.ToString() ?? "null";
+            if (value.Length > 40) value = value.Substring(0, 40) + "...";
+
+            return $"Cannot index '{target.GetType().Name}' with an index of type '{index.GetType().Name}' ({value}) — " +
+                   "an array, list or string index must be an int. Cast the index, e.g. x[(int)expr].";
         }
 
         /// <summary>

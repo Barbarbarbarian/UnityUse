@@ -265,5 +265,92 @@ list.First();
         }
 
         #endregion
+
+        #region 显式类型实参（NU-101）
+
+        [Test]
+        public void Executor_Linq_Select_ExplicitTypeArguments_FullArity()
+        {
+            // C# 形态 Select<TSource,TResult>：this 是开放泛型 IEnumerable<TSource>，此前的
+            // 兼容性守卫对开放泛型 this 恒为假，整族被挡成 Method not found
+            var result = _testHelper.ExecuteScript(@"
+using System.Linq;
+var xs = new string[] { ""a"", ""bb"", ""ccc"" };
+var ys = xs.Select<string, int>(s => s.Length);
+return string.Join("","", ys);
+");
+            Assert.AreEqual("1,2,3", result);
+        }
+
+        [Test]
+        public void Executor_Linq_Select_ExplicitSingleArgument_FillsFirstMissingSlot()
+        {
+            // UCMD 宽松形态：一个实参填第一个缺失槽（TSource 已从 this 推断，落 TResult）
+            var result = _testHelper.ExecuteScript(@"
+using System.Linq;
+var xs = new string[] { ""a"", ""bb"", ""ccc"" };
+var ys = xs.Select<int>(s => s.Length).ToList();
+return ys[0].GetType().Name + "":"" + ys[2];
+");
+            Assert.AreEqual("Int32:3", result);
+        }
+
+        [Test]
+        public void Executor_Linq_OrderBy_ExplicitTypeArguments()
+        {
+            var result = _testHelper.ExecuteScript(@"
+using System.Linq;
+var xs = new string[] { ""ccc"", ""a"", ""bb"" };
+var ys = xs.OrderBy<string, int>(s => s.Length);
+return string.Join("","", ys);
+");
+            Assert.AreEqual("a,bb,ccc", result);
+        }
+
+        [Test]
+        public void Executor_Linq_Select_ExplicitResultType_DecidesElementType()
+        {
+            // 脚本由此可以声明 Select 的结果元素类型（裸 Select 的 TResult 由 object 回填）
+            var result = _testHelper.ExecuteScript(@"
+using System.Linq;
+var xs = new string[] { ""a"", ""bb"" };
+var ys = xs.Select<string, string>(s => s.ToUpper()).ToList();
+return ys[1] + "" "" + ys[1].GetType().Name;
+");
+            Assert.AreEqual("BB String", result);
+        }
+
+        [Test]
+        public void Executor_Linq_Select_UnresolvableExplicitTypeArgument_NamesTheType()
+        {
+            // 类型实参写错：先点名解析不了的那个，而不是 Method not found + 检查拼写（NU-98 残留）
+            var ex = Assert.Throws<UnityUse.ScriptExecutor.ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(@"
+using System.Linq;
+var xs = new string[] { ""a"" };
+var ys = xs.Select<NoSuch.Namespace.Thing, int>(s => s.Length);
+return ys.Count();
+"));
+            StringAssert.Contains("type 'NoSuch.Namespace.Thing' not found", ex!.Message);
+        }
+
+        [Test]
+        public void Executor_Linq_Select_ReceiverElementTypeMismatch_NamesBothTypes()
+        {
+            // new[] { ... } 被 UCMD 造成 object[]（C# 推断 string[]）：显式 TSource 与接收者对不上时，
+            // 此前是裸 Convert.ChangeType 的 "Object must implement IConvertible"，看不出与类型实参的关系
+            var ex = Assert.Throws<UnityUse.ScriptExecutor.ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(@"
+using System.Linq;
+var xs = new[] { ""a"" };
+var ys = xs.Select<string, int>(s => s.Length);
+return ys.Count();
+"));
+            StringAssert.Contains("Cannot apply 'Select<String, Int32>' to a value of type 'System.Object[]'", ex!.Message);
+            StringAssert.Contains("new string[] { ... }", ex.Message);
+            StringAssert.DoesNotContain("IConvertible", ex.Message);
+        }
+
+        #endregion
     }
 }

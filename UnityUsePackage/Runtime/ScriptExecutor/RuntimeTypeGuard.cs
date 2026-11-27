@@ -1000,6 +1000,13 @@ namespace UnityUse.ScriptExecutor
                     ? "To create an instance use the 'new' expression (new TypeName(args) — nested and " +
                       "generic types resolve); for [SerializeReference] slots use PropUtils.SetProperty. "
                     : "") +
+                // NU-94：AppDomain 上最常见的合法诉求是"枚举已加载程序集 / 找类型"——类型级封禁
+                // 把 CurrentDomain 也拦了，而通用指引（文件读 / 宿主工具）对不上这个诉求，
+                // agent 只看到失败、自己绕路（BioMed 实测）。指名内置替代
+                (type.FullName == "System.AppDomain"
+                    ? "To enumerate loaded assemblies use listAssemblies(pattern), to list the types of one use " +
+                      "listTypesInAssembly(assemblyName, pattern), and to locate a type use findType(name) / getType(name). "
+                    : "") +
                 GuidanceTail);
 
         private static ScriptRuntimeException BlockedMember(Type type, string operation, string member, string hint) =>

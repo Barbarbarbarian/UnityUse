@@ -495,6 +495,41 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **`findType` / `getType` reject an ambiguous short name instead of returning an arbitrary type (NU-43)** —
+  **breaking**: both builtins used to answer a bare short name with whichever same-named type came first in
+  assembly scan order, silently. In a stock project that answer is wrong for the most common UI names —
+  `findType("Button")`, `"Image"`, `"Toggle"`, `"Slider"` returned the `UnityEngine.UIElements` types,
+  `findType("Text")` returned `System.Net.Mime.MediaTypeNames+Text`, `"EventSystem"` the one in
+  `UnityEngine.U2D.Interface`, `"Input"` the `UnityEngine.Windows` one — while using the same bare name in an
+  expression reports "short name … is ambiguous" with every candidate. Now both builtins fail with
+  `findType("Button"): short name 'Button' is ambiguous — N loaded types share it, so no single Type can be
+  returned:` followed by the candidates (full name + assembly) and `Fix: pass the fully qualified name …`.
+  Full names and unique short names behave as before; `getType` still resolves inside the script's `using`
+  directives first, so `using UnityEngine.UI;` + `getType("Button")` keeps working. The ambiguity count uses
+  the raw short-name index (a global type and a same-named namespaced type count as two)
+- **A wrong type argument on a generic call is named in the error (NU-98 residual)** —
+  `Object.FindObjectOfType<Wrong.Namespace.Thing>()` and `list.ConvertAll<Wrong.Namespace.Thing>(x => x)`
+  used to fall through to `Cannot call UnityEngine.Object.FindObjectOfType(): the method exists but no
+  overload matches these argument types` (non-generic overloads only) or `Method not found … check the method
+  name spelling`, never mentioning the type. Both the static and the instance path now report
+  `…<T>: type 'Wrong.Namespace.Thing' not found in any loaded assembly` with the `findType(...)` tip, the
+  same diagnosis the `GetComponent<T>` family always gave. The original report was a namespace typo
+  (`MoleculeViewer` for `MolecularViewer`) that cost two round trips
+- **Indexing an array / list / string with a non-int index names the index (NU-104)** —
+  `names[QualitySettings.GetQualitySettings()]` reported `Type 'String[]' does not support indexing in UCMD`,
+  sending the reader after the array. It now reads `Cannot index 'String[]' with an index of type
+  'QualitySettings' (…) — an array, list or string index must be an int. Cast the index, e.g. x[(int)expr].`
+  (assignment: `… The assignment was NOT performed.`). Assigning into a string keeps the generic message —
+  there the real reason is immutability
+- **The loop-limit error names the setting and the alternative (NU-105)** — `Loop iteration limit exceeded`
+  only said the statements so far were not rolled back. It now also says that native bulk calls
+  (`.Count()` / `.Max()` / `.Where(...).ToList()`, array `.Length`) iterate inside C# and do not count, and
+  that the user can raise 'Max Loop Count' in Tools > NovaUnityUse > Control Panel (scripts cannot)
+- **The `AppDomain` guard points at the built-in diagnostics (NU-94 residual)** — reading
+  `System.AppDomain.CurrentDomain` (a deliberately blocked type) is still rejected, but the message now
+  names `listAssemblies(pattern)` / `listTypesInAssembly(assemblyName, pattern)` / `findType(name)` /
+  `getType(name)` instead of only the file-read and host-tools guidance. The report behind it read a blocked
+  script as "GetAssemblies returned an empty set"
 - **Returned sequences are capped at 100 elements by default — explicit lists included (NU-100 follow-up)** —
   the limit first covered only the implicit materialization of lazy LINQ results, so `return xs.ToList()` (or
   any ready-made list / array, at any depth of the returned value) still dumped thousands of elements into the
@@ -1657,6 +1692,23 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Extension methods accept explicit type arguments when `this` is generic — `Select<T>` / `OrderBy<T>`
+  work (NU-101)** — `xs.Select<int>(s => s.Length)` and `xs.OrderBy<string, int>(s => s.Length)` failed with
+  `Method not found … Tip: check the method name spelling`: the compatibility guard for an explicit type
+  argument (`thisParamType.IsAssignableFrom(targetType)`) is always false for an open generic `this`
+  (`IEnumerable<TSource>`), so the whole family was rejected before the argument was even looked at.
+  Compatibility is now judged by the inference from the receiver, and the argument list is honored in both
+  forms — full arity as in C# (`Select<string, int>`) and the single-argument form that fills the first type
+  parameter inference could not (`Select<int>` → the result element type). A bare `Select` still yields
+  `object` elements; `Cast<T>` / `OfType<T>` / `ToList<T>` are unchanged. When the declared element type does
+  not fit the receiver, the error now names both (`Cannot apply 'Select<String, Int32>' to a value of type
+  'System.Object[]': the method's receiver parameter is 'IEnumerable<String>' …`) instead of a bare
+  `Object must implement IConvertible` — the usual cause is `new[] { "a", "b" }`, which UCMD types as
+  `object[]` where C# infers `string[]` (declare it: `new string[] { ... }`)
+- **`CS8602` compiler warning in `ResponseJson.cs` under Unity's compiler** — `Write(string? value)` guarded
+  with `string.IsNullOrEmpty(value)`, which has no `[NotNullWhen(false)]` on Unity's target framework, so
+  `value.Length` on the next line warned in the Console on every package recompile (the .NET 10 builds did
+  not). The guard is an explicit null check now
 - **Returning a lazy LINQ result no longer collapses the whole response (NU-100)** —
   `return paths.Select(p => …)` returned an iterator backed by a script lambda; the response serializer
   enumerated it after the script had ended, the lifetime latch threw, and the D1 fallback envelope replaced

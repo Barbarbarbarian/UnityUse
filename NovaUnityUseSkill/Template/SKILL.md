@@ -310,7 +310,7 @@ Not supported (parse or resolution error):
 | `warn(msg)` / `error(msg)` | Output warning/error |
 | `dump()` / `dump(expr)` | Output all variables or specific expression value + code context |
 | `parseJson(json)` | Parse JSON string, returns Dictionary/List/primitives |
-| `getType("X")` / `findType("X")` / `canResolveType("X")` | Type lookup returning the real `System.Type` (getType = sandbox-consistent primary, findType = loose cross-assembly diagnostic; `"" + t` = full name) / check sandbox resolvability |
+| `getType("X")` / `findType("X")` / `canResolveType("X")` | Type lookup returning the real `System.Type` (getType = sandbox-consistent primary, findType = loose cross-assembly diagnostic; `"" + t` = full name; a short name shared by several types errors with the candidate list — pass the full name) / check sandbox resolvability |
 | `listAssemblies("Unity*")` / `listTypesInAssembly(asm, "Cast*")` | List loaded assemblies / types matching a `*` wildcard pattern (both accept none; results are sized to be returnable as is — truncated with a marker, narrow with a pattern) |
 
 > **Type resolution errors**: `getType("X")` / `findType("X")` return the `System.Type` itself (feeds `Type`-parameter overloads directly; `"" + t` for the full name), `canResolveType("X")` checks sandbox resolvability.

@@ -415,6 +415,15 @@ namespace UnityUse.ScriptExecutor
 
                 if (method == null)
                 {
+                    // 显式类型实参解析不了：先诊断实参（与静态侧 BuiltinFunctions.InvokeStaticMethod
+                    // 对称，NU-98 残留）——"Method not found" 会把 agent 引向拼写/参数个数
+                    var unresolvedTypeArg = FirstUnresolvedTypeArgument(typeArgument, usings);
+                    if (unresolvedTypeArg != null)
+                    {
+                        throw new ScriptRuntimeException(
+                            UnityMethodInvoker.BuildTypeNotFoundErrorMessage($"{type.Name}.{methodName}<T>", unresolvedTypeArg));
+                    }
+
                     // LINQ 兜底指路（2026-10-13 System.* 收敛）：System.Linq 不再默认导入，
                     // 扩展方法解析受 using 门控——.First() 等忘写 using 时落进这里，
                     // 错误直接给正字法（最后一道网，静态 LINQ_MISSING_USING hint 是第一道）
@@ -447,7 +456,7 @@ namespace UnityUse.ScriptExecutor
                 // 扩展方法：第一个参数是 this target，需要将 target 插入到参数数组首位
                 var extParams = method.GetParameters();
                 var extArgs = new object[extParams.Length];
-                extArgs[0] = ConvertValue(target, extParams[0].ParameterType);
+                extArgs[0] = ConvertExtensionReceiver(target, method, extParams[0].ParameterType);
                 for (int i = 1; i < extParams.Length; i++)
                 {
                     extArgs[i] = i - 1 < args?.Length ? ConvertValue(args[i - 1], extParams[i].ParameterType) :
@@ -497,6 +506,37 @@ namespace UnityUse.ScriptExecutor
             }
 
             return method.Invoke(method.IsStatic ? null : target, convertedArgs);
+        }
+
+        /// <summary>
+        /// 扩展方法接收者到 this 形参的转换。显式类型实参把 TSource 定死之后，接收者的实际元素类型
+        /// 可能对不上——最常见的是 `new[] { "a", "b" }`：UCMD 把它造成 object[]（C# 推断 string[]），
+        /// `xs.Select&lt;string, int&gt;(...)` 的 this 是 IEnumerable&lt;string&gt;，裸 ConvertValue 落到
+        /// ChangeType 抛 "Object must implement IConvertible"，看不出与类型实参的关系。只翻译这一种
+        /// 裸异常：点名接收者与 this 形参，并提示声明元素类型。
+        /// </summary>
+        private static object ConvertExtensionReceiver(object target, MethodInfo method, Type thisParamType)
+        {
+            try
+            {
+                return ConvertValue(target, thisParamType);
+            }
+            catch (InvalidCastException ex) when (ex.Message.StartsWith("Object must implement IConvertible", StringComparison.Ordinal))
+            {
+                var typeArgs = method.IsGenericMethod
+                    ? "<" + string.Join(", ", method.GetGenericArguments().Select(t => t.Name)) + ">"
+                    : "";
+                var message =
+                    $"Cannot apply '{method.Name}{typeArgs}' to a value of type '{target.GetType()}': " +
+                    $"the method's receiver parameter is '{thisParamType}'. " +
+                    "Check the explicit type arguments against the element type of the sequence";
+                if (target is Array array && array.GetType().GetElementType() == typeof(object))
+                {
+                    message += " — note that new[] { ... } is typed object[] by UCMD (C# infers the element type): " +
+                               "declare it (new string[] { ... }) or use a List<T>";
+                }
+                throw new ScriptRuntimeException(message + ".");
+            }
         }
 
         /// <summary>方法是否为 params 展开形式（末参数带 [ParamArray]）。</summary>
@@ -871,11 +911,14 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>
         /// 泛型回填版推断（2026-10 lambda 批次）：与 TryMakeGenericMethod 同，但缺失泛型参数被补齐。
-        /// 两个补齐源：(1) 显式类型实参（<typeparam name="T"/> 调用形态）填第一个缺失槽——无条件，
-        /// 用户意图（Cast&lt;T&gt;/OfType&lt;T&gt; 的 T 只活在返回类型里，参数图守卫不适用）；
+        /// 两个补齐源：(1) 显式类型实参（&lt;typeparam name="T"/&gt; 调用形态）——实参个数等于泛型参数
+        /// 个数时按声明序全量填充（C# 形态 Select&lt;string,int&gt;），否则填第一个缺失槽（UCMD 宽松形态
+        /// Cast&lt;T&gt;/OfType&lt;T&gt;/Select&lt;int&gt;）。显式实参优先于从 this 推断的结果，用户意图
+        /// 无条件生效（Cast&lt;T&gt;/OfType&lt;T&gt; 的 T 只活在返回类型，参数图守卫不适用）；
         /// (2) 其余缺失槽用 object 回填，守卫：只回填出现在非 this 形参类型图里的泛型参数
         /// （OrderBy 的 TKey、Select 的 TResult——用户经 lambda 实参表达意图，动态求值可比）；
         /// 只活在 receiver/返回类型里的参数不回填。
+        /// this 形参兼容性由从 this 的推断结果裁决（开放泛型与非泛型一视同仁，见方法内注释）。
         /// </summary>
         private static MethodInfo TryMakeGenericMethodWithFill(MethodInfo genericMethod, Type thisParamType,
             Type targetType, string typeArgument, List<string> usings)
@@ -883,34 +926,49 @@ namespace UnityUse.ScriptExecutor
             var genericArgs = genericMethod.GetGenericArguments();
             var inferred = new Type[genericArgs.Length];
 
-            // 推断失败仅在不带显式实参时致命——Cast<T>/OfType<T> 的 this 参数是非泛型
-            // IEnumerable，InferGenericArgs 无从结构匹配，显式实参路径要继续走。
-            // 但放宽后必须复核 this 形参兼容性（2026-10 存储支持批次的教训）：System.Linq 里
-            // ParallelEnumerable.Cast 与 Enumerable.Cast 同名且同参元数，前者 receiver 是
-            // ParallelQuery——不复核会让它先于 Enumerable.Cast 命中，
-            // ConvertValue(Int32[]→ParallelQuery) 炸 "Object must implement IConvertible"
-            if (!string.IsNullOrEmpty(typeArgument) && !thisParamType.IsAssignableFrom(targetType))
-                return null;
-
-            if (!InferGenericArgs(thisParamType, targetType, genericArgs, inferred) &&
-                string.IsNullOrEmpty(typeArgument))
+            // this 形参的兼容性统一交给推断结果裁决：openType 非泛型时 InferGenericArgs 就是
+            // IsAssignableFrom（Cast<T>/OfType<T> 的 this 是非泛型 IEnumerable，显式实参路径照走；
+            // ParallelEnumerable.Cast 的 receiver 是 ParallelQuery，守卫仍在——不复核会让它先于
+            // Enumerable.Cast 命中，ConvertValue(Int32[]→ParallelQuery) 炸 "Object must implement
+            // IConvertible"），开放泛型时推断成功即兼容。此前另有一道独立的
+            // `!thisParamType.IsAssignableFrom(targetType)` 守卫，对开放泛型 this（Select/OrderBy 的
+            // IEnumerable<TSource>）恒为假——显式类型实参在场时整族被挡成 Method not found（NU-101）
+            if (!InferGenericArgs(thisParamType, targetType, genericArgs, inferred))
                 return null;
 
             var parameters = genericMethod.GetParameters();
             var anyFilled = false;
 
-            // 显式类型实参：填第一个缺失槽（解析失败 = 整体放弃，让上层走 method-not-found 报错）
+            // 显式类型实参（解析失败 = 整体放弃，让上层走 method-not-found 报错）
             if (!string.IsNullOrEmpty(typeArgument))
             {
-                var explicitType = ResolveType(typeArgument, usings);
-                if (explicitType == null) return null;
-                for (int i = 0; i < inferred.Length; i++)
+                var explicitTypes = new List<Type>();
+                foreach (var part in SplitAtTopLevelCommas(typeArgument, 0, typeArgument.Length))
                 {
-                    if (inferred[i] != null) continue;
-                    inferred[i] = explicitType;
-                    anyFilled = true;
-                    break;
+                    var explicitType = ResolveType(part, usings);
+                    if (explicitType == null) return null;
+                    explicitTypes.Add(explicitType);
                 }
+                if (explicitTypes.Count > inferred.Length) return null;
+
+                if (explicitTypes.Count == inferred.Length)
+                {
+                    // 完整实参表（C# 形态 Select<TSource,TResult>）：按声明序全量填充——
+                    // 显式实参优先于从 this 推断的结果（C# 语义），与 source 冲突时由 Invoke 报类型不匹配
+                    for (int i = 0; i < inferred.Length; i++)
+                        inferred[i] = explicitTypes[i];
+                }
+                else
+                {
+                    // 部分实参（UCMD 宽松形态 Select<int>）：填第一个缺失槽
+                    for (int i = 0; i < inferred.Length; i++)
+                    {
+                        if (inferred[i] != null) continue;
+                        inferred[i] = explicitTypes[0];
+                        break;
+                    }
+                }
+                anyFilled = true;
             }
 
             for (int i = 0; i < inferred.Length; i++)

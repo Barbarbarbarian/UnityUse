@@ -1010,6 +1010,22 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 遗留：`DebugUtils.GetFieldNames` / `GetPropertyNames` 等返回列表的内置函数未接预算（字段数超过上限的类型很少见）。NU-101、NU-102 未动。
 
+### 2026-11-27: 诊断类内置函数不猜、扩展方法认显式类型实参、四处报错指向真实原因（NU-43 / NU-98 / NU-101 / NU-104 / NU-105）
+
+**问题：** 1.0 前把存量的 UCMD 票逐张对着当前代码复现，并把会话库里全部 1876 次脚本执行（含 BioMed、WaterTreatment 的真实 agent 会话）做了失败聚类，留下六项小改动。三张存疑票的定性：NU-94 是 agent 用 `tail -8` 截掉了沙箱的拒绝行，把"被封禁"读成"返回空集"；NU-98 的两次失败是命名空间笔误（`MoleculeViewer` 对 `MolecularViewer`），报错的归因其实是对的；NU-43 不是程序集覆盖缺口，是 first-match 取错类型。
+
+**决策（与用户确认）：**
+
+- **`findType` / `getType` 遇到歧义短名报错并列候选，不再返回扫描序第一个。** 这是 D8 族的静默失真，且波及面比票面大：裸项目里 `Button` / `Image` / `Toggle` / `Slider` 全落到 UIElements 版，`Text` 落到 `System.Net.Mime.MediaTypeNames+Text`，`EventSystem` 落到 `UnityEngine.U2D.Interface`；表达式路径对同一个名字却报 "ambiguous" 并列候选。诊断函数给出一个看似确定的错误答案比报错更糟，所以取严格方案而不是"返回第一个并挂 hint"。两个要点：歧义计数用短名索引的原始视图（裸全局类型与同名带命名空间类型并存也算两个——按 FullName 过滤的候选视图看不见全局类型）；`getType` 仍先走沙箱一致的解析，带 `using` 的脚本在命名空间内消歧。代价是 `findType("Vector3")` 这类调用现在报歧义（域里确有 `System.Numerics.Vector3`），`getType("Vector3")` 不受影响（默认导入先解析）——既有测试 `Diagnostic_FindType_CoreType_ShortName` 的断言原本靠的是扫描序碰巧正确，按新规则重写。
+- **扩展方法 this 形参的兼容性由推断结果裁决，显式类型实参两种形态都认。** 原守卫 `thisParamType.IsAssignableFrom(targetType)` 对开放泛型 this（`Select` / `OrderBy` 的 `IEnumerable<TSource>`）恒为假，整族在看到实参之前就被挡成 Method not found。统一成 `InferGenericArgs` 的结果：它对非泛型 openType 就是 IsAssignableFrom（`ParallelEnumerable.Cast` 的 receiver 守卫仍在）。实参表按声明序拆开：个数等于泛型参数个数时全量填充（C# 形态 `Select<string, int>`），否则填第一个缺失槽（UCMD 宽松形态 `Select<int>`，即结果元素类型）。显式实参优先于从 this 推断的结果，与 C# 一致。
+- **四处报错先点名真实原因，而不是让 agent 去怀疑别处。** 泛型调用的显式类型实参解析失败时先诊断实参（静态侧与实例侧对称，`GetComponent<T>` 族一直如此）；数组 / 列表 / 字符串的非 int 下标点名下标类型（写侧排除 string——`s[0] = 'a'` 的真实原因是不可变）；循环超限文案补设置项与原生替代；`AppDomain` 拦截文案补"枚举程序集 / 找类型"的内置替代。
+- **`new[] { ... }` 被造成 object[] 这件事不在本轮修。** 它是实现 NU-101 时撞出来的：C# 推断 `string[]`，UCMD 给 `object[]`，`xs.Select<string, int>(...)` 的接收者就对不上，裸异常是 `Object must implement IConvertible`。只加了定向报错（点名接收者与 this 形参、提示声明元素类型），根因另行立项。
+- **NU-104 不放行 byte / short / enum 下标。** 只改诊断，不动接受范围——保持本轮零行为变更面（除前两条）。
+
+**验证：** headless 1728/0/12（新增 22 例：歧义短名报错与候选、using 消歧、全名绕过守卫、全局 / 命名空间同名、`getType("Vector3")`、`Select` 完整与单实参形态、`OrderBy` 显式实参、结果元素类型、解析不了的实参被点名、接收者类型不匹配、静态 / 实例泛型实参诊断、`AppDomain` 指路、其它封禁类型不沾、数组 / 列表 / 字符串非 int 下标读写、循环超限文案）。Unity 编译日志 0 warning。首轮 headless 抓到三处测试写法问题（`List<T>` / `string` 的数字下标经反射兜底本来就能转换、`new[] { ... }` 是 object[]、实例泛型在形参数匹配时走的是既有文案），都是测试按真实行为修正，产品逻辑未改。
+
+遗留：`'<$'` 多字符 char 的定向诊断（NU-43 后半，历史一例，C# 同样拒绝）；`new[] { ... }` 的元素类型推断；`const` / `readonly` 声明修饰符（NU-107）与两处数值字面量文案（NU-106）排 1.1。
+
 ---
 
 ## 附录：设计模式参考
