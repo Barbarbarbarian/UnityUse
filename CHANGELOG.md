@@ -495,6 +495,31 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **Typed numeric variables are really typed (NU-112)** — **breaking**: `float f = 1;` now holds a
+  Single, `double d = 1;` a Double, `long l = 1;` an Int64 — the declaration converts the initializer, and
+  later assignments convert too, by C#'s implicit numeric conversion table (int → long/float/double, byte →
+  int, char → int, float → double …). Until now the annotation was only *checked* and the original value was
+  stored: `float f = 1; f / 2` gave 0 (integer division on a hidden Int32), `long l = 2147483647; l + 1` wrapped
+  to -2147483648, and `foreach (float x in intList)` handed out Int32s — the documented contract ("数值拓宽走
+  隐式转换，与 C# 一致") was not implemented. **Behavior change**: a script that relied on the accidental
+  Int32 (for example using a `float` variable as an array index) now fails — `… index must be an int` — which
+  is what C# says too
+- **In-range int constants bind to the narrow integral types (NU-106)** — `byte b = 2;`, `short s = 2;`,
+  `sbyte`, `ushort`, `uint`, `ulong`, the assignment `b = 3;`, array literals `new byte[] { 1, 2, 3 }` (which
+  used to fail outright with a bare `not a widening conversion / Parameter name: value`) and element writes
+  `a[0] = 1;` now follow C#'s constant-expression conversion. Out-of-range constants fail with the range
+  (`Constant value '300' cannot be converted to a 'Byte' … 0..255`, CS0031); a non-constant int still needs a
+  cast (`byte b = x` → CS0266), and `char c = 65` needs a cast as in C#. Compound assignment and increment
+  follow C# as well: the result is cast back only when the right operand is implicitly convertible to the
+  target — `byte b = 255; b += 1` gives 0, `b++` works (and `++`/`--` on `byte`/`short`/`sbyte`/`ushort`/`uint`
+  is supported at all now), while `int i = 1; i += 1.6` is rejected exactly as in C#
+- **Conversion errors quote the real C# verdict** — numeric narrowing cites CS0266 (it used to say CS0029 for
+  every case, and claimed "C# rejects this" for `byte b = 2`, which C# accepts); `float f = 1.5;` suggests the
+  `f` suffix (CS0664); array-element failures name the element and the needed cast instead of surfacing the
+  raw `Array.SetValue` exception
+- **`Vector3 * 1.5` explains itself** — `Cannot apply operator '*' to 'Vector3' and 'Double'` now adds that
+  the type defines the operator for float operands only and to write the literal as `1.5f` or cast
+  `(float)value` (C# rejects it too, CS0019)
 - **`findType` / `getType` reject an ambiguous short name instead of returning an arbitrary type (NU-43)** —
   **breaking**: both builtins used to answer a bare short name with whichever same-named type came first in
   assembly scan order, silently. In a stock project that answer is wrong for the most common UI names —

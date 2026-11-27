@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using UnityEngine;
@@ -18,16 +19,18 @@ namespace UnityUse.ScriptExecutor
         #region Helpers
 
         /// <summary>
-        /// 赋值操作
+        /// 赋值操作。返回目标实际持有的值——脚本变量按声明类型物化后可能已被转换（NU-112）。
+        /// valueNode：值的源表达式，用来判断整型常量（NU-106）。数值的复合赋值 / 自增不经过这里
+        ///（TryExecuteCompoundAssignment 与 ComputeIncrementValue 已按 C# 语义算好）。
         /// </summary>
-        protected void AssignValue(Expression target, object value)
+        protected object AssignValue(Expression target, object value, Expression? valueNode = null)
         {
             // 委托封禁（2026-10）：对象成员/索引器写拒绝真委托值——事件订阅等会把未检查
             // 代码延迟到沙盒外执行。脚本变量赋值（ScriptLambda 令牌/惰性值留在脚本侧）不受限
             if (value is Delegate && !(target is IdentifierExpression))
                 throw new ScriptRuntimeException(target.Line, target.Column,
                     RuntimeTypeGuard.DelegateValueBlockedMessage("Storing into an object member",
-                        "Event subscriptions would defer unchecked code past the sandbox. Keep the value in a " +
+                        "Event subscriptions would defer unchecked code past the script. Keep the value in a " +
                         "script variable if you only need to inspect it (f.Method)."));
 
             switch (target)
@@ -36,7 +39,7 @@ namespace UnityUse.ScriptExecutor
                     // 变量赋值 - 变量必须已声明
                     if (_context.ContainsVariable(ident.Name))
                     {
-                        // 显式类型声明：检查类型兼容性。
+                        // 显式类型声明：按声明类型绑定。
                         // lambda 例外（2026-10 存储支持→惰性令牌）：委托类型的已声明变量接收
                         // 脚本 lambda 时只校验形状（ToDelegate 守白名单），令牌原样落槽——
                         // 真委托只在实参漏斗现造现用（2026-10 委托封禁：真委托值是惰性数据）
@@ -51,21 +54,16 @@ namespace UnityUse.ScriptExecutor
                         if (declaredType != null && value is ScriptLambda assignLambda &&
                             typeof(Delegate).IsAssignableFrom(declaredType))
                             assignLambda.ToDelegate(declaredType); // 校验后弃置结果
-                        else if (declaredType != null && !IsTypeCompatible(value, declaredType))
+                        else if (declaredType != null)
                         {
-                            var valueType = value?.GetType().Name ?? "null";
-                            // 措辞按绑定来源分形（2026-10 var 语义收紧）：Initializer 绑定不止
-                            // 来自 var 初始化（还有 catch 参数、foreach var 形态），文案不能只
-                            // 说 "var x = ..."——统一表述为"按运行时值绑定"
-                            var bindingNote =
-                                _context.GetVariableBindingKind(ident.Name) == VariableBindingKind.Initializer
-                                    ? $"Variable '{ident.Name}' currently holds '{declaredType.Name}' " +
-                                      "(bound by its runtime value — var, foreach and catch parameters " +
-                                      "follow the value's runtime type, same rule as C# var). Convert " +
-                                      "explicitly (cast / int.Parse / .ToString()) or use a separate variable."
-                                    : $"Variable '{ident.Name}' was declared with explicit type.";
-                            throw new ScriptRuntimeException(ident.Line, ident.Column,
-                                $"Cannot implicitly convert '{valueType}' to '{declaredType.Name}'. {bindingNote}");
+                            var isConstant = IsConstantExpression(valueNode);
+                            var binding = TryBindToDeclaredType(value, declaredType, isConstant, out var bound);
+                            if (binding != TypeBinding.Compatible)
+                            {
+                                throw new ScriptRuntimeException(ident.Line, ident.Column,
+                                    DescribeVariableBindingFailure(binding, value, declaredType, isConstant, ident.Name));
+                            }
+                            value = bound!;
                         }
                         _context.SetVariable(ident.Name, value);
                     }
@@ -93,13 +91,15 @@ namespace UnityUse.ScriptExecutor
 
                 case IndexerExpression indexer:
                     WriteIndexerValue(EvaluateExpression(indexer.Target), EvaluateExpression(indexer.Index),
-                        value, indexer);
+                        value, indexer, valueIsConstant: IsConstantExpression(valueNode));
                     break;
 
                 default:
                     throw new ScriptRuntimeException(target.Line, target.Column,
                         "Invalid assignment target");
             }
+
+            return value;
         }
 
         /// <summary>
@@ -196,7 +196,7 @@ namespace UnityUse.ScriptExecutor
         /// 编辑器 SerializedObject 数组写入不再重复求值宿主;普通路径为 null,保持原行为。
         /// </summary>
         private void WriteIndexerValue(object listObj, object indexObj, object? value,
-            IndexerExpression indexer, object? preEvaluatedOwner = null)
+            IndexerExpression indexer, object? preEvaluatedOwner = null, bool valueIsConstant = false)
         {
             if (listObj == null)
             {
@@ -225,7 +225,22 @@ namespace UnityUse.ScriptExecutor
                 }
 #endif
                 if (!assigned)
+                {
+                    // 元素绑定与变量声明同一规则（NU-106）：范围内的整型常量、宽化照 C#。
+                    // 此前把值直接交给 IList.Set——它只认宽化，byte[] a; a[0] = 1 抛的是裸的
+                    // "not a widening conversion / Parameter name: value"
+                    // decimal 不在绑定表里（UCMD 的数值面没有它），留给 IList.Set 的既有行为
+                    if (value != null)
+                    {
+                        var elementType = GetElementAccessType(listObj);
+                        if (elementType != null && elementType != typeof(decimal) && value.GetType() != elementType)
+                        {
+                            value = BindElement(value, elementType, valueIsConstant,
+                                $"for element {idx} of the collection", indexer.Line, indexer.Column);
+                        }
+                    }
                     list[idx] = value;
+                }
             }
             else if (listObj is IDictionary dict)
             {
@@ -431,7 +446,8 @@ namespace UnityUse.ScriptExecutor
         /// 复合赋值(x op= v,脱糖形态 Value=Binary 且 Binary.Left 与 Target 同一节点):
         /// 目标地址(容器/下标/宿主)只求值一次。脱糖求值两次会让 list[i++] += 10 的 i
         /// 自增两次、GetObj().count += 1 调用两次 GetObj——C# 语义是目标只求值一次。
-        /// 标识符目标读无副作用,走原路径(返回 false)。
+        /// 标识符目标读无副作用,非数值声明走原路径(返回 false);数值声明按 C# 的复合赋值
+        /// 规则求值(ComputeNumericCompoundValue)。
         /// </summary>
         private bool TryExecuteCompoundAssignment(Assignment stmt)
         {
@@ -440,6 +456,17 @@ namespace UnityUse.ScriptExecutor
 
             switch (stmt.Target)
             {
+                case IdentifierExpression ident when _context.ContainsVariable(ident.Name):
+                {
+                    // 只读的 foreach 迭代变量留给原路径报 CS1654 等价错误
+                    var declaredType = _context.GetVariableDeclaredType(ident.Name);
+                    if (declaredType == null || !IsNumericPrimitive(declaredType) ||
+                        _context.GetVariableBindingKind(ident.Name) == VariableBindingKind.LoopVariable)
+                        return false;
+
+                    ExecuteNumericCompoundToVariable(ident, binary, declaredType);
+                    return true;
+                }
                 case IndexerExpression indexer:
                 {
                     // obj.Field[i] op= v:宿主求值一次,列表从宿主读
@@ -457,6 +484,15 @@ namespace UnityUse.ScriptExecutor
 
                     var indexObj = EvaluateExpression(indexer.Index);
                     var current = ReadIndexerValue(listObj, indexObj, indexer);
+                    var elementType = GetElementAccessType(listObj);
+                    if (elementType != null && IsNumericPrimitive(elementType))
+                    {
+                        // 数值元素按 C# 的复合赋值规则（byte[] a; a[0] += 1 合法，a[0] += someIntVar 被拒）
+                        var rhs = EvaluateExpression(binary.Right);
+                        var numericValue = ComputeNumericCompoundValue(current, binary, elementType, rhs, indexer.Line, indexer.Column);
+                        WriteIndexerValue(listObj, indexObj, numericValue, indexer, owner);
+                        return true;
+                    }
                     var newValue = ComputeCompoundValue(current, binary);
                     WriteIndexerValue(listObj, indexObj, newValue, indexer, owner);
                     return true;
@@ -579,6 +615,66 @@ namespace UnityUse.ScriptExecutor
 
             var rhs = EvaluateExpression(binary.Right);
             return ApplyBinaryOperator(current, binary.Operator, rhs, binary);
+        }
+
+        /// <summary>
+        /// 数值的复合赋值（x op= y）按 C# 的规则求值：y 须能按隐式转换规则绑定到 x 的类型（常量表达式
+        /// 也算，移位运算除外），x op y 再按常规数值提升计算，结果显式转回 x 的类型、unchecked。
+        /// byte b = 255; b += 1 得 0；int i = 1; i += 1.6 被拒（CS0266，csc 实测）——C# 的回转
+        /// 只在右操作数本身可隐式转换时成立，不是"运算结果一律转回"。
+        /// </summary>
+        private object ComputeNumericCompoundValue(object current, BinaryExpression binary, Type targetType,
+            object? rhs, int line, int column)
+        {
+            var isConstant = IsConstantExpression(binary.Right);
+            var isShift = binary.Operator == TokenType.ShiftLeft || binary.Operator == TokenType.ShiftRight;
+            if (!isShift)
+            {
+                var binding = TryBindToDeclaredType(rhs, targetType, isConstant, out _);
+                if (binding != TypeBinding.Compatible)
+                {
+                    var head = binding == TypeBinding.ConstantOutOfRange
+                        ? $"Constant value '{rhs}' cannot be converted to a '{targetType.Name}' in this compound assignment. "
+                        : $"Cannot implicitly convert '{rhs?.GetType().Name ?? "null"}' to '{targetType.Name}' in this compound assignment. ";
+                    throw new ScriptRuntimeException(line, column,
+                        head + ConversionGuidance(binding, rhs, targetType, isConstant, $"({targetType.Name})value"));
+                }
+            }
+
+            var result = ApplyBinaryOperator(current, binary.Operator, rhs, binary);
+            return result == null || result.GetType() == targetType
+                ? result!
+                : ConvertNumericUnchecked(result, targetType);
+        }
+
+        /// <summary>数值变量的复合赋值（x op= y）：按 C# 规则算出新值并写回，返回写回的值。</summary>
+        private object ExecuteNumericCompoundToVariable(IdentifierExpression ident, BinaryExpression binary, Type declaredType)
+        {
+            var current = EvaluateExpression(ident);
+            var rhs = EvaluateExpression(binary.Right);
+            var newValue = ComputeNumericCompoundValue(current, binary, declaredType, rhs, ident.Line, ident.Column);
+            _context.SetVariable(ident.Name, newValue);
+            return newValue;
+        }
+
+        /// <summary>变量绑定失败的完整文案（赋值位；声明位有自己的句式）。</summary>
+        private string DescribeVariableBindingFailure(TypeBinding binding, object? value, Type declaredType,
+            bool valueIsConstant, string variableName)
+        {
+            // 措辞按绑定来源分形（2026-10 var 语义收紧）：Initializer 绑定不止来自 var 初始化
+            //（还有 catch 参数、foreach var 形态），文案不能只说 "var x = ..."——统一表述为"按运行时值绑定"
+            var bindingNote =
+                _context.GetVariableBindingKind(variableName) == VariableBindingKind.Initializer
+                    ? $"Variable '{variableName}' currently holds '{declaredType.Name}' " +
+                      "(bound by its runtime value — var, foreach and catch parameters " +
+                      "follow the value's runtime type, same rule as C# var). Convert " +
+                      "explicitly (cast / int.Parse / .ToString()) or use a separate variable."
+                    : $"Variable '{variableName}' was declared with explicit type.";
+            var head = binding == TypeBinding.ConstantOutOfRange
+                ? $"Constant value '{value}' cannot be converted to a '{declaredType.Name}'. "
+                : $"Cannot implicitly convert '{value?.GetType().Name ?? "null"}' to '{declaredType.Name}'. ";
+            return head + bindingNote + " " +
+                   ConversionGuidance(binding, value, declaredType, valueIsConstant, $"({declaredType.Name})value");
         }
 
         /// <summary>
@@ -877,36 +973,261 @@ namespace UnityUse.ScriptExecutor
             return value is Vector2 || value is Vector3 || value is Vector4;
         }
 
-        /// <summary>
-        /// 检查值是否与声明的类型兼容
-        /// </summary>
-        private static bool IsTypeCompatible(object? value, Type declaredType)
+        /// <summary>脚本值绑定到声明类型的结果（声明位 / 赋值位 / foreach 元素 / 数组元素共用）。</summary>
+        private enum TypeBinding
         {
+            Compatible,
+            /// <summary>C# 里也没有对应的隐式转换（或值不是常量表达式，够不上常量规则）</summary>
+            NotConvertible,
+            /// <summary>常量表达式本身越界（C# CS0031）</summary>
+            ConstantOutOfRange,
+        }
+
+        /// <summary>
+        /// C# 允许 int 常量表达式隐式转入的整型（常量表达式隐式转换）。char 不在其列——
+        /// char c = 65 报 CS0266（csc 实测），UCMD 拒绝它是对的。
+        /// </summary>
+        private static readonly Dictionary<Type, string> IntegralConstantTargets = new()
+        {
+            [typeof(sbyte)] = "-128..127",
+            [typeof(byte)] = "0..255",
+            [typeof(short)] = "-32768..32767",
+            [typeof(ushort)] = "0..65535",
+            [typeof(uint)] = "0..4294967295",
+            [typeof(ulong)] = "0..18446744073709551615",
+        };
+
+        private static bool IsNumericPrimitive(Type type) => Type.GetTypeCode(type) switch
+        {
+            TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32
+                or TypeCode.Int64 or TypeCode.UInt64 or TypeCode.Single or TypeCode.Double or TypeCode.Char => !type.IsEnum,
+            _ => false,
+        };
+
+        private static bool IsIntegral(Type type) => Type.GetTypeCode(type) switch
+        {
+            TypeCode.SByte or TypeCode.Byte or TypeCode.Int16 or TypeCode.UInt16 or TypeCode.Int32 or TypeCode.UInt32
+                or TypeCode.Int64 or TypeCode.UInt64 => !type.IsEnum,
+            _ => false,
+        };
+
+        /// <summary>
+        /// C# 的隐式数值转换表（decimal 不在 UCMD 的数值面里，略）。枚举一律按"无隐式转换"处理，
+        /// 保持此前的行为（同枚举类型的值由 IsAssignableFrom 分支放行）。
+        /// </summary>
+        private static bool HasImplicitNumericConversion(Type from, Type to)
+        {
+            if (!IsNumericPrimitive(from) || !IsNumericPrimitive(to)) return false;
+            var t = Type.GetTypeCode(to);
+            switch (Type.GetTypeCode(from))
+            {
+                case TypeCode.SByte: return t == TypeCode.Int16 || t == TypeCode.Int32 || t == TypeCode.Int64 || t == TypeCode.Single || t == TypeCode.Double;
+                case TypeCode.Byte: return t == TypeCode.Int16 || t == TypeCode.UInt16 || t == TypeCode.Int32 || t == TypeCode.UInt32 || t == TypeCode.Int64 || t == TypeCode.UInt64 || t == TypeCode.Single || t == TypeCode.Double;
+                case TypeCode.Int16: return t == TypeCode.Int32 || t == TypeCode.Int64 || t == TypeCode.Single || t == TypeCode.Double;
+                case TypeCode.UInt16: return t == TypeCode.Int32 || t == TypeCode.UInt32 || t == TypeCode.Int64 || t == TypeCode.UInt64 || t == TypeCode.Single || t == TypeCode.Double;
+                case TypeCode.Int32: return t == TypeCode.Int64 || t == TypeCode.Single || t == TypeCode.Double;
+                case TypeCode.UInt32: return t == TypeCode.Int64 || t == TypeCode.UInt64 || t == TypeCode.Single || t == TypeCode.Double;
+                case TypeCode.Int64: return t == TypeCode.Single || t == TypeCode.Double;
+                case TypeCode.UInt64: return t == TypeCode.Single || t == TypeCode.Double;
+                case TypeCode.Char: return t == TypeCode.UInt16 || t == TypeCode.Int32 || t == TypeCode.UInt32 || t == TypeCode.Int64 || t == TypeCode.UInt64 || t == TypeCode.Single || t == TypeCode.Double;
+                case TypeCode.Single: return t == TypeCode.Double;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// 值能否按 C# 的隐式转换规则绑定到声明的类型；能则给出绑定后的值。
+        /// 此前这里只回答"兼容与否"（IsTypeCompatible），兼容时原值落槽——float f = 1 通过了检查，
+        /// 变量里存的却是 Int32，f / 2 整除得 0、long l = 2147483647; l + 1 回绕（C# 是 0.5 / 2147483648）。
+        /// 现在兼容即转换（NU-112）：宽化按上表物化；C# 的常量表达式隐式转换也认——范围内的 int 常量
+        /// 可绑定到窄整型（NU-106），越界单独报出。复合赋值（x op= y）不在这里处理：C# 的回转规则
+        /// 要求先看右操作数，见 ComputeNumericCompoundValue。
+        /// </summary>
+        private static TypeBinding TryBindToDeclaredType(object? value, Type declaredType, bool valueIsConstant,
+            out object? bound)
+        {
+            bound = value;
             if (value == null)
             {
-                // null 可以赋给引用类型
-                return !declaredType.IsValueType || Nullable.GetUnderlyingType(declaredType) != null;
+                return declaredType.IsValueType && Nullable.GetUnderlyingType(declaredType) == null
+                    ? TypeBinding.NotConvertible
+                    : TypeBinding.Compatible;
             }
 
             var valueType = value.GetType();
+            if (valueType == declaredType || declaredType.IsAssignableFrom(valueType))
+                return TypeBinding.Compatible;
 
-            // 完全匹配
-            if (valueType == declaredType)
-                return true;
+            if (HasImplicitNumericConversion(valueType, declaredType))
+            {
+                bound = Convert.ChangeType(value, declaredType, CultureInfo.InvariantCulture);
+                return TypeBinding.Compatible;
+            }
 
-            // 子类 → 父类
-            if (declaredType.IsAssignableFrom(valueType))
-                return true;
+            if (valueIsConstant)
+            {
+                if (value is int intConst && IntegralConstantTargets.ContainsKey(declaredType))
+                {
+                    if (intConst < 0 && Type.GetTypeCode(declaredType) != TypeCode.SByte && Type.GetTypeCode(declaredType) != TypeCode.Int16)
+                        return TypeBinding.ConstantOutOfRange;
+                    try
+                    {
+                        bound = Convert.ChangeType(intConst, declaredType, CultureInfo.InvariantCulture);
+                        return TypeBinding.Compatible;
+                    }
+                    catch (OverflowException)
+                    {
+                        return TypeBinding.ConstantOutOfRange;
+                    }
+                }
 
-            // 数值宽化：int → long → float → double
-            if (declaredType == typeof(long) && valueType == typeof(int))
-                return true;
-            if (declaredType == typeof(float) && (valueType == typeof(int) || valueType == typeof(long)))
-                return true;
-            if (declaredType == typeof(double) && (valueType == typeof(int) || valueType == typeof(long) || valueType == typeof(float)))
-                return true;
+                // long 常量 → ulong：C# 只要求非负
+                if (value is long longConst && declaredType == typeof(ulong))
+                {
+                    if (longConst < 0) return TypeBinding.ConstantOutOfRange;
+                    bound = (ulong)longConst;
+                    return TypeBinding.Compatible;
+                }
+            }
 
-            return false;
+            return TypeBinding.NotConvertible;
+        }
+
+        /// <summary>
+        /// 复合赋值的回转：浮点→整型截断（C# 的显式数值转换语义，不是 Convert 的四舍六入五取偶——
+        /// int i = 1; i += 1.6 在 C# 得 2），整型之间 unchecked 回绕（Convert.ChangeType 对越界会抛）。
+        /// </summary>
+        private static object ConvertNumericUnchecked(object value, Type to)
+        {
+            unchecked
+            {
+                switch (Type.GetTypeCode(to))
+                {
+                    case TypeCode.SByte: return (sbyte)TruncateToInt64(value);
+                    case TypeCode.Byte: return (byte)TruncateToInt64(value);
+                    case TypeCode.Int16: return (short)TruncateToInt64(value);
+                    case TypeCode.UInt16: return (ushort)TruncateToInt64(value);
+                    case TypeCode.Int32: return (int)TruncateToInt64(value);
+                    case TypeCode.UInt32: return (uint)TruncateToInt64(value);
+                    case TypeCode.Int64: return TruncateToInt64(value);
+                    case TypeCode.UInt64: return (ulong)TruncateToInt64(value);
+                    case TypeCode.Single: return Convert.ToSingle(value, CultureInfo.InvariantCulture);
+                    case TypeCode.Double: return Convert.ToDouble(value, CultureInfo.InvariantCulture);
+                    default: return Convert.ChangeType(value, to, CultureInfo.InvariantCulture);
+                }
+            }
+        }
+
+        private static long TruncateToInt64(object value) => value switch
+        {
+            double d => (long)d,
+            float f => (long)f,
+            ulong ul => (long)ul,
+            _ => Convert.ToInt64(value, CultureInfo.InvariantCulture),
+        };
+
+        /// <summary>
+        /// 表达式是否为编译期可知的整型常量（C# 常量表达式隐式转换的适用面）：整数字面量及其负号 /
+        /// 按位取反 / 括号 / 算术与位运算组合 / 数值 cast。标识符、成员、方法调用一律不算——
+        /// 即使运行时值恰好是 int（C# 对 byte b = x 的 x 同样要求常量）。
+        /// </summary>
+        private static bool IsConstantExpression(Expression? node)
+        {
+            switch (node)
+            {
+                case null:
+                    return false;
+                case LiteralExpression literal:
+                    return literal.Type == LiteralType.Integer;
+                case ParenthesizedExpression paren:
+                    return IsConstantExpression(paren.Expression);
+                case UnaryExpression unary:
+                    return unary.Operator != TokenType.Bang && IsConstantExpression(unary.Operand);
+                case CastExpression cast:
+                    return IsConstantExpression(cast.Expression);
+                case BinaryExpression binary:
+                    // 运算符不限：结果不是 int 时由 TryBindToDeclaredType 按值的类型过滤
+                    return IsConstantExpression(binary.Left) && IsConstantExpression(binary.Right);
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// 绑定失败的指引（接在 "Cannot implicitly convert …" 之后）。错误码按 C# 的实际判罚引用
+        /// （csc 实测）：非数值 CS0029，数值窄化 CS0266，double → float 的字面量 CS0664，常量越界 CS0031。
+        /// 此前数值窄化一律写 CS0029，且对 byte b = 2 这类 C# 接受的写法也声称 "C# rejects this"。
+        /// </summary>
+        private static string ConversionGuidance(TypeBinding binding, object? value, Type declaredType,
+            bool valueIsConstant, string castExpression)
+        {
+            if (binding == TypeBinding.ConstantOutOfRange)
+            {
+                var range = IntegralConstantTargets.TryGetValue(declaredType, out var r) ? r : "non-negative";
+                return $"The valid range is {range}. (C# rejects this too — CS0031.)";
+            }
+
+            var from = value?.GetType() ?? typeof(object);
+            if (!IsNumericPrimitive(from) || !IsNumericPrimitive(declaredType))
+            {
+                return $"Cast explicitly if intended: {castExpression}. (C# rejects this at compile time — CS0029.)";
+            }
+
+            if (from == typeof(double) && declaredType == typeof(float))
+            {
+                return "Write the literal with the f suffix (1.5f) or cast the value: (float)value. " +
+                       "(C# rejects this too — CS0664 for literals, CS0266 otherwise.)";
+            }
+
+            // 只有"int 值 → 窄整型"才谈得上常量规则；double / long → 窄整型在 C# 里没有隐式转换
+            if (IntegralConstantTargets.ContainsKey(declaredType) && value is int)
+            {
+                return valueIsConstant
+                    ? $"C# has no implicit conversion for this pair — cast explicitly: {castExpression}. (C# rejects this too — CS0266.)"
+                    : "C# converts an int constant to this type implicitly only when it is a constant expression in range " +
+                      $"(byte b = 2; compiles); otherwise cast explicitly: {castExpression}. (C# rejects this too — CS0266.)";
+            }
+
+            return $"No implicit numeric conversion exists in C# either — cast explicitly if intended: {castExpression}. " +
+                   "(C# rejects this too — CS0266.)";
+        }
+
+        /// <summary>
+        /// 绑定失败的完整文案。context 形如 "in declaration of 'b'" / "for element 0 of the collection"。
+        /// </summary>
+        private static string DescribeBindingFailure(TypeBinding binding, object? value, Type declaredType,
+            bool valueIsConstant, string context)
+        {
+            var from = value?.GetType() ?? typeof(object);
+            var head = binding == TypeBinding.ConstantOutOfRange
+                ? $"Constant value '{value}' cannot be converted to a '{declaredType.Name}' {context}. "
+                : $"Cannot implicitly convert '{from.Name}' to '{declaredType.Name}' {context}. ";
+            return head + ConversionGuidance(binding, value, declaredType, valueIsConstant, $"({declaredType.Name})value");
+        }
+
+        /// <summary>按元素类型绑定并在失败时抛出（数组 / 列表元素写入用）。</summary>
+        private static object BindElement(object value, Type elementType, bool valueIsConstant,
+            string context, int line, int column)
+        {
+            var binding = TryBindToDeclaredType(value, elementType, valueIsConstant, out var bound);
+            if (binding != TypeBinding.Compatible)
+            {
+                throw new ScriptRuntimeException(line, column,
+                    DescribeBindingFailure(binding, value, elementType, valueIsConstant, context));
+            }
+            return bound!;
+        }
+
+        /// <summary>数组 / IList&lt;T&gt; 的元素访问类型（元素绑定用；其它容器返回 null）。</summary>
+        private static Type? GetElementAccessType(object list)
+        {
+            if (list is Array array) return array.GetType().GetElementType();
+            foreach (var iface in list.GetType().GetInterfaces())
+            {
+                if (iface.IsGenericType && iface.GetGenericTypeDefinition() == typeof(IList<>))
+                    return iface.GetGenericArguments()[0];
+            }
+            return null;
         }
 
         /// <summary>

@@ -221,16 +221,23 @@ namespace UnityUse.Test {
         }
 
         [Test]
-        public void Declaration_TypeMismatch_ThrowsCS0029Style() {
+        public void Declaration_TypeMismatch_ThrowsWithCSharpErrorCode() {
             // 声明位此前静默收下不兼容值（int x = 1.5f 持 float），后续赋值反而报错——行为撕裂
             var ex = Assert.Throws<ScriptRuntimeException>(
                 () => _testHelper.ExecuteScript("int x = 1.5f;\nreturn x;"));
             StringAssert.Contains("Cannot implicitly convert 'Single' to 'Int32'", ex.Message);
-            StringAssert.Contains("CS0029", ex.Message);
+            // 数值窄化在 C# 是 CS0266（csc 实测）；CS0029 是"转换不存在"的那一类（如 int → string）
+            StringAssert.Contains("CS0266", ex.Message);
 
-            // 隐式数值转换（int→float）仍正常
+            var nonNumeric = Assert.Throws<ScriptRuntimeException>(
+                () => _testHelper.ExecuteScript("int y = 0;\ny = \"1\";\nreturn y;"));
+            StringAssert.Contains("Cannot implicitly convert 'String' to 'Int32'", nonNumeric.Message);
+            StringAssert.Contains("CS0029", nonNumeric.Message);
+
+            // 隐式数值转换（int→float）仍正常，且变量真的是 Single（NU-112）
             var ok = _testHelper.ExecuteScript("float f = 1;\nreturn f;");
             Assert.AreEqual(1f, ok);
+            Assert.IsInstanceOf<float>(ok);
         }
 
         [Test]

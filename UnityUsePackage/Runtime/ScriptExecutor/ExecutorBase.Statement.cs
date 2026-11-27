@@ -59,7 +59,7 @@ namespace UnityUse.ScriptExecutor
                         typeHint ?? $"Type not found: {stmt.TypeName}");
                 }
 
-                // 声明位类型校验（2026-10 静默审计）：与后续赋值同一 IsTypeCompatible——
+                // 声明位类型绑定（2026-10 静默审计）：与后续赋值同一套规则——
                 // 此前声明静默收下不兼容值（int x = 1.5f 持 float、Transform t = 5 晚爆在
                 // 别处的 "Member not found on Int32"），而后续 x = x; 反而报错，行为撕裂。
                 // lambda 例外（2026-10 存储支持→惰性令牌）：声明为委托类型时只校验形状
@@ -68,11 +68,21 @@ namespace UnityUse.ScriptExecutor
                 // 真委托值在脚本手里是惰性数据，不可直呼/传参/写入对象成员）
                 if (value is ScriptLambda declLambda && typeof(Delegate).IsAssignableFrom(type))
                     declLambda.ToDelegate(type); // 校验后弃置结果
-                else if (value != null && !IsTypeCompatible(value, type))
+                else if (value != null)
                 {
-                    throw new ScriptRuntimeException(stmt.Line, stmt.Column,
-                        $"Cannot implicitly convert '{value.GetType().Name}' to '{type.Name}' in declaration of '{stmt.Name}'. " +
-                        $"Cast explicitly if intended: ({stmt.TypeName})initializer. (C# rejects this at compile time — CS0029.)");
+                    // 兼容即转换（NU-112 / NU-106）：float f = 1 之后 f 必须真的是 Single，
+                    // byte b = 2 按常量表达式隐式转换成立——此前只校验，原值落槽
+                    var isConstant = IsConstantExpression(stmt.Initializer);
+                    var binding = TryBindToDeclaredType(value, type, isConstant, out var bound);
+                    if (binding != TypeBinding.Compatible)
+                    {
+                        var head = binding == TypeBinding.ConstantOutOfRange
+                            ? $"Constant value '{value}' cannot be converted to a '{type.Name}' in declaration of '{stmt.Name}'. "
+                            : $"Cannot implicitly convert '{value.GetType().Name}' to '{type.Name}' in declaration of '{stmt.Name}'. ";
+                        throw new ScriptRuntimeException(stmt.Line, stmt.Column,
+                            head + ConversionGuidance(binding, value, type, isConstant, $"({stmt.TypeName})initializer"));
+                    }
+                    value = bound;
                 }
 
                 _context.DeclareVariable(stmt.Name, value, type, VariableBindingKind.Explicit);
@@ -80,7 +90,7 @@ namespace UnityUse.ScriptExecutor
             else
             {
                 // var 形态（2026-10 语义收紧）：按初始化值运行时类型绑定，后续赋值走与
-                // 显式标注同一的 IsTypeCompatible 检查（C# 的 var 在编译期静态绑定类型，
+                // 显式标注同一套类型绑定检查（TryBindToDeclaredType）（C# 的 var 在编译期静态绑定类型，
                 // UCMD 在声明语句执行时绑定——可观察语义对齐）。null 初始化是唯一刻意
                 // 宽松：运行时无类型可绑，保持无约束（C# 连 var x = null 都编译不过）
                 if (value != null)
@@ -98,8 +108,7 @@ namespace UnityUse.ScriptExecutor
             // 复合赋值(脱糖形态):目标地址只求值一次,否则读旧值与写回各求值一次
             if (TryExecuteCompoundAssignment(stmt)) return;
 
-            var value = EvaluateExpression(stmt.Value);
-            AssignValue(stmt.Target, value);
+            AssignValue(stmt.Target, EvaluateExpression(stmt.Value), stmt.Value);
         }
 
         /// <summary>
@@ -192,7 +201,7 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>
         /// 执行 foreach 语句。可迭代判定与 C# foreach 绑定一致（见 ResolveForEachEnumerator）；
-        /// 类型标注（foreach (Transform c in ...)）逐项校验（见 ValidateForEachItem）。
+        /// 类型标注（foreach (Transform c in ...)）逐项绑定（见 BindForeachItem）。
         /// </summary>
         protected void ExecuteForEachStatement(ForEachStatement stmt, Action<Statement> executeStatement)
         {
@@ -211,7 +220,8 @@ namespace UnityUse.ScriptExecutor
                 if (!enumerator.MoveNext()) break;
 
                 var item = enumerator.Current;
-                ValidateForEachItem(stmt, item, itemType);
+                // 元素按标注类型绑定（foreach (float x in intList) 里 x 必须真的是 Single）
+                item = BindForeachItem(stmt, item, itemType);
 
                 // 进入新作用域
                 // 注意：不在 finally 中退出作用域，以便运行时错误时保留变量用于诊断
@@ -291,12 +301,17 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// foreach 迭代项与类型标注的逐项校验（2026-10 静默审计：标注此前解析进 AST 后被
-        /// 静默丢弃，错型 item 带着错误类型进循环体、晚爆在别处或静默"成功"）。
+        /// foreach 元素按标注类型绑定（2026-10 静默审计起标注不再被静默丢弃，错型 item 带着错误类型
+        /// 进循环体、晚爆在别处或静默"成功"）：不兼容报 CS0030 等价错误；兼容则给出绑定后的值——
+        /// 与变量声明同一规则（NU-112），foreach (float x in intList) 里 x 必须真的是 Single。
+        /// 无标注（var）返回原值。
         /// </summary>
-        protected static void ValidateForEachItem(ForEachStatement stmt, object? item, Type? declaredItemType)
+        protected static object? BindForeachItem(ForEachStatement stmt, object? item, Type? declaredItemType)
         {
-            if (declaredItemType == null || IsTypeCompatible(item, declaredItemType)) return;
+            if (declaredItemType == null) return item;
+
+            var binding = TryBindToDeclaredType(item, declaredItemType, valueIsConstant: false, out var bound);
+            if (binding == TypeBinding.Compatible) return bound;
 
             throw new ScriptRuntimeException(stmt.Line, stmt.Column,
                 $"foreach type mismatch: cannot convert '{(item?.GetType().Name ?? "null")}' to " +

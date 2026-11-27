@@ -367,9 +367,9 @@ namespace UnityUse.ScriptExecutor
                     // 进入新作用域
                     _context.EnterScope();
 
-                    var loopItem = frame.Enumerator.Current;
+                    // 元素按标注类型绑定（foreach (float x in intList) 里 x 必须真的是 Single）
                     var itemType = ResolveForEachItemType(forEachStmt);
-                    ValidateForEachItem(forEachStmt, loopItem, itemType);
+                    var loopItem = BindForeachItem(forEachStmt, frame.Enumerator.Current, itemType);
 
                     // 声明迭代变量：只读槽位（2026-10 收紧，与主执行器同款——C# CS1654
                     // 运行时等价，循环体内赋值一律拒绝）

@@ -114,9 +114,16 @@ namespace UnityUse.ScriptExecutor
 
         public object VisitAssignment(AssignmentExpression expr)
         {
-            var value = EvaluateExpression(expr.Value);
-            AssignValue(expr.Target, value);
-            return value;
+            // 数值变量的脱糖复合赋值作表达式使用（var y = (x += 1);）：与语句形态同一套 C# 规则
+            if (expr.Value is BinaryExpression compound && ReferenceEquals(compound.Left, expr.Target) &&
+                expr.Target is IdentifierExpression compoundIdent && _context.ContainsVariable(compoundIdent.Name))
+            {
+                var compoundType = _context.GetVariableDeclaredType(compoundIdent.Name);
+                if (compoundType != null && IsNumericPrimitive(compoundType) &&
+                    _context.GetVariableBindingKind(compoundIdent.Name) != VariableBindingKind.LoopVariable)
+                    return ExecuteNumericCompoundToVariable(compoundIdent, compound, compoundType);
+            }
+            return AssignValue(expr.Target, EvaluateExpression(expr.Value), expr.Value);
         }
 
         #endregion
@@ -565,7 +572,16 @@ namespace UnityUse.ScriptExecutor
 
                 for (int i = 0; i < newArray.Initializers.Count; i++)
                 {
-                    var initValue = EvaluateExpression(newArray.Initializers[i]);
+                    var elementExpr = newArray.Initializers[i];
+                    var initValue = EvaluateExpression(elementExpr);
+                    // 元素绑定与变量声明同一规则（NU-106）：new byte[] { 1, 2, 3 } 里的整型常量按
+                    // 常量表达式隐式转换落槽——此前直接 Array.SetValue，它只认宽化，报的是
+                    // 裸异常 "not a widening conversion / Parameter name: value"
+                    if (initValue != null && elementType != typeof(decimal) && initValue.GetType() != elementType)
+                    {
+                        initValue = BindElement(initValue, elementType, IsConstantExpression(elementExpr),
+                            $"for element {i} of the array", newArray.Line, newArray.Column);
+                    }
                     try
                     {
                         array.SetValue(initValue, i);
@@ -778,7 +794,41 @@ namespace UnityUse.ScriptExecutor
             var leftName = left?.GetType().Name ?? "null";
             var rightName = right?.GetType().Name ?? "null";
             throw new ScriptRuntimeException(binary.Line, binary.Column,
-                $"Cannot apply operator '{opChar}' to '{leftName}' and '{rightName}'");
+                $"Cannot apply operator '{opChar}' to '{leftName}' and '{rightName}'" +
+                FloatOnlyOperatorHint(op, left, right));
+        }
+
+        /// <summary>
+        /// Unity 数学类型只给 float 定义运算符（NU-106）：Vector3 * 1.5 在 C# 里同样不合法（CS0019），
+        /// 但报错没点破"字面量要加 f 后缀"——BioMed 实测 agent 连撞两次（toOld * (bestR * 2.2)）。
+        /// 判据：一侧是 double，另一侧的类型为这个运算符声明了 float 形参的重载、且没有 double 形参的。
+        /// </summary>
+        // 形参沿用调用方的非可空标注（本段不在 nullable 上下文里，不加 ? 注解）
+        private static string FloatOnlyOperatorHint(TokenType op, object left, object right)
+        {
+            object other;
+            if (left is double && right is not double) other = right;
+            else if (right is double && left is not double) other = left;
+            else return "";
+
+            if (other == null || !OperatorMethodNames.TryGetValue(op, out var methodName)) return "";
+            var takesFloat = false;
+            var takesDouble = false;
+            foreach (var method in other.GetType().GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+            {
+                if (method.Name != methodName) continue;
+                foreach (var parameter in method.GetParameters())
+                {
+                    if (parameter.ParameterType == typeof(float)) takesFloat = true;
+                    if (parameter.ParameterType == typeof(double)) takesDouble = true;
+                }
+            }
+
+            return takesFloat && !takesDouble
+                ? " — this type defines the operator for float operands only (UnityEngine's Vector2/3/4, Color, " +
+                  "Quaternion and similar math types): write numeric literals with the f suffix (1.5 → 1.5f) or " +
+                  "cast the operand: (float)value. (C# rejects this too — CS0019.)"
+                : "";
         }
 
         /// <summary>
@@ -992,8 +1042,9 @@ namespace UnityUse.ScriptExecutor
                     var currentValue = EvaluateExpression(increment.Operand);
                     ThrowIfNotIncrementable(currentValue, increment);
                     var newValue = ComputeIncrementValue(currentValue, increment.Operator);
-                    AssignValue(increment.Operand, newValue);
-                    return increment.IsPrefix ? newValue : currentValue;
+                    // 前缀形态返回变量实际持有的值
+                    var stored = AssignValue(increment.Operand, newValue);
+                    return increment.IsPrefix ? stored : currentValue;
                 }
             }
         }
@@ -1004,19 +1055,33 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private static void ThrowIfNotIncrementable(object currentValue, IncrementExpression increment)
         {
-            if (!(currentValue is int || currentValue is double || currentValue is float ||
-                  currentValue is long || currentValue is ulong))
+            // char 不在其列（char++ 走 C# 的"下一个字符"，UCMD 不支持）；窄整型 2026-11 起支持
+            //（NU-106 让 byte b = 0 这样的声明成立之后，b++ 是紧随其后的写法）
+            if (currentValue == null || currentValue is char || !IsNumericPrimitive(currentValue.GetType()))
             {
                 throw new ScriptRuntimeException(increment.Line, increment.Column,
                     $"Cannot apply '{(increment.Operator == TokenType.PlusPlus ? "++" : "--")}' to a value of type " +
-                    $"'{currentValue?.GetType().Name ?? "null"}' (supported: int, long, ulong, float, double). " +
+                    $"'{currentValue?.GetType().Name ?? "null"}' (supported: the numeric types except char and decimal). " +
                     "The variable was NOT modified.");
             }
         }
 
-        /// <summary>类型保持的自增/自减(int/float/double/long/ulong 各自往返,2026-09 hex 批次:long/ulong 不截断回 int)。</summary>
+        /// <summary>类型保持的自增/自减(int/float/double/long/ulong 各自往返,2026-09 hex 批次:long/ulong 不截断回 int)。
+        /// 窄整型（sbyte/byte/short/ushort/uint）按 C# 的 ++ 语义：在 int 里加一后转回原类型、unchecked
+        /// （byte b = 255; b++ 得 0）。</summary>
         private object ComputeIncrementValue(object currentValue, TokenType op)
         {
+            if (currentValue is sbyte || currentValue is byte || currentValue is short ||
+                currentValue is ushort || currentValue is uint)
+            {
+                unchecked
+                {
+                    var narrow = Convert.ToInt64(currentValue, System.Globalization.CultureInfo.InvariantCulture) +
+                                 (op == TokenType.PlusPlus ? 1 : -1);
+                    return ConvertNumericUnchecked(narrow, currentValue.GetType());
+                }
+            }
+
             var isDouble = currentValue is double;
             var isFloat = currentValue is float;
             var isULong = currentValue is ulong;
