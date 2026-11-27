@@ -217,12 +217,11 @@ namespace UnityUse.ScriptExecutor
                 "Reflection READS are allowed (GetFields/GetField/GetValue/typeof...), but SetValue writes, InvokeMember arbitrary calls, and Assembly.Load are blocked.",
                 "Writes must go through the designated channels: Unity object + serialized field -> PropUtils.SetProperty(obj, \"fieldName\", value) (Editor, Undo+persistent); plain C# object / non-serialized field / Player -> DebugUtils.SetFieldValue(obj, \"fieldName\", value). Assembly.Load is forbidden"
             ),
-            (
-                "TMP_TEXT",
-                new Regex(@"GetComponent\s*<\s*TMP_Text\s*>", RegexOptions.IgnoreCase | RegexOptions.Compiled),
-                "TMP_Text is an abstract base class; GetComponent<TMP_Text>() returns null.",
-                "Use TextMeshProUGUI (UGUI) or TextMeshPro (world-space 3D)"
-            ),
+            // TMP_TEXT 已删除（2026-11-27 NU-124）：预扫文案"GetComponent<TMP_Text>() returns null"
+            // 与事实相反——查找匹配派生组件，挂在 TextMeshPro / TextMeshProUGUI 的对象上返回的
+            // 就是它们（SKILL 还把这个写法当推荐）。presence 预扫断言不了运行期结果；空结果的
+            // 披露改到真正落空的那一刻（UnityMethodInvoker.DiscloseEmptyLookup，抽象基类类型实参
+            // 且结果为 null / 空数组才提示）。同批另两条属实，保留
             (
                 "ADD_COMPONENT_TMP_TEXT",
                 new Regex(@"AddComponent\s*<\s*TMP_Text\s*>", RegexOptions.IgnoreCase | RegexOptions.Compiled),

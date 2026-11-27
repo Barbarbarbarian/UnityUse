@@ -227,11 +227,15 @@ namespace UnityUse.Test {
 
 		#endregion
 
-		#region TMP_TEXT（原有提示，确认未被破坏）
+		#region TMP 提示（GetComponent 一条已退役，另两条确认未被破坏）
 
 		[Test]
-		public void Hint_TmpText_GetComponent_Detected() {
-			AssertHasHint("go.GetComponent<TMP_Text>();", "TMP_TEXT");
+		public void Hint_TmpText_GetComponent_IsNoLongerAPresenceHint() {
+			// NU-124：查找匹配派生组件，GetComponent<TMP_Text>() 在挂了 TextMeshPro / TextMeshProUGUI
+			// 的对象上返回的就是它们——presence 预扫的"returns null"与事实相反。空结果的披露移到
+			// 运行期（AbstractLookupHintTests）。源码里出现这个写法不得再挂静态提示
+			AssertNoHint("go.GetComponent<TMP_Text>();", "TMP_TEXT");
+			AssertNoHint("go.GetComponentInChildren(TMPro.TMP_Text);", "TMP_TEXT");
 		}
 
 		[Test]

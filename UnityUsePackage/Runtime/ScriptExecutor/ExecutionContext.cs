@@ -170,6 +170,13 @@ namespace UnityUse.ScriptExecutor
         internal readonly HashSet<Type> DontSaveFindProbed = new();
 
         /// <summary>
+        /// NU-124：以抽象基类为类型实参的 GetComponent 家族空结果披露，按（类型、目标名）
+        /// 每脚本提示一次——遍历/轮询里同一对象反复落空、或 GetComponent 与 GetComponents 先后
+        /// 落空，都不重复挂提示。
+        /// </summary>
+        internal readonly HashSet<(string Type, string Target)> AbstractLookupReported = new();
+
+        /// <summary>
         /// 由脚本 lambda 支撑的惰性序列（NU-100）：方法调用带 lambda 实参、或接收者/实参已是此类
         /// 序列，且返回非集合的 IEnumerable 时登记（ExecutorBase.EvaluateMethodCall）。脚本收尾时
         /// 只对从 return_value 可达的登记对象做实体化（LazyResultMaterializer）。靠登记而不是

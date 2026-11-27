@@ -495,6 +495,13 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **`TMP_TEXT` hint replaced by `ABSTRACT_LOOKUP_EMPTY` (NU-124)** — the old hint fired on every script that
+  contained `GetComponent<TMP_Text>()` and claimed it "returns null", which is false: the lookup returns the
+  `TextMeshPro` / `TextMeshProUGUI` on the object, a form the skill recommends. A hint is now emitted only
+  when an abstract-base lookup (`GetComponent` / `GetComponents` / `GetComponentInChildren` /
+  `GetComponentInParent`) actually comes back null or empty; it names the object and appears once per
+  object and type per script. The two accurate TMP hints (an abstract class cannot be `AddComponent`ed or
+  `new`ed) are unchanged
 - **Typed numeric variables are really typed (NU-112)** — **breaking**: `float f = 1;` now holds a
   Single, `double d = 1;` a Double, `long l = 1;` an Int64 — the declaration converts the initializer, and
   later assignments convert too, by C#'s implicit numeric conversion table (int → long/float/double, byte →

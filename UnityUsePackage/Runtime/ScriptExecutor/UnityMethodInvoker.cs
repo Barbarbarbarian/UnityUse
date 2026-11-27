@@ -74,7 +74,7 @@ namespace UnityUse.ScriptExecutor
                         throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponent", ExtractTypeNameArgs(typeArgument, args)));
                     }
-                    return go.GetComponent(resolvedType);
+                    return DiscloseEmptyLookup(go.GetComponent(resolvedType), "GetComponent", resolvedType, go.name, context);
 
                 case "GetComponents":
                     if (resolvedType == null)
@@ -82,7 +82,7 @@ namespace UnityUse.ScriptExecutor
                         throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponents", ExtractTypeNameArgs(typeArgument, args)));
                     }
-                    return go.GetComponents(resolvedType);
+                    return DiscloseEmptyLookup(go.GetComponents(resolvedType), "GetComponents", resolvedType, go.name, context);
 
                 case "GetComponentInChildren":
                     if (resolvedType == null)
@@ -91,7 +91,7 @@ namespace UnityUse.ScriptExecutor
                             BuildTypeNotFoundErrorMessage("GetComponentInChildren", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive1 = remainingArgs.Length > 0 && remainingArgs[0] is bool b1 && b1;
-                    return go.GetComponentInChildren(resolvedType, includeInactive1);
+                    return DiscloseEmptyLookup(go.GetComponentInChildren(resolvedType, includeInactive1), "GetComponentInChildren", resolvedType, go.name, context);
 
                 case "GetComponentsInChildren":
                     if (resolvedType == null)
@@ -100,7 +100,7 @@ namespace UnityUse.ScriptExecutor
                             BuildTypeNotFoundErrorMessage("GetComponentsInChildren", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive2 = remainingArgs.Length > 0 && remainingArgs[0] is bool b2 && b2;
-                    return go.GetComponentsInChildren(resolvedType, includeInactive2);
+                    return DiscloseEmptyLookup(go.GetComponentsInChildren(resolvedType, includeInactive2), "GetComponentsInChildren", resolvedType, go.name, context);
 
                 case "GetComponentInParent":
                     if (resolvedType == null)
@@ -109,7 +109,7 @@ namespace UnityUse.ScriptExecutor
                             BuildTypeNotFoundErrorMessage("GetComponentInParent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive3 = remainingArgs.Length > 0 && remainingArgs[0] is bool b3 && b3;
-                    return go.GetComponentInParent(resolvedType, includeInactive3);
+                    return DiscloseEmptyLookup(go.GetComponentInParent(resolvedType, includeInactive3), "GetComponentInParent", resolvedType, go.name, context);
 
                 case "GetComponentsInParent":
                     if (resolvedType == null)
@@ -118,7 +118,7 @@ namespace UnityUse.ScriptExecutor
                             BuildTypeNotFoundErrorMessage("GetComponentsInParent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive4 = remainingArgs.Length > 0 && remainingArgs[0] is bool b4 && b4;
-                    return go.GetComponentsInParent(resolvedType, includeInactive4);
+                    return DiscloseEmptyLookup(go.GetComponentsInParent(resolvedType, includeInactive4), "GetComponentsInParent", resolvedType, go.name, context);
 
                 case "Find":
                     // GameObject 没有实例 Find（2026-10-24 移除吸收特例）：该特例曾在
@@ -172,7 +172,7 @@ namespace UnityUse.ScriptExecutor
                         throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponent", ExtractTypeNameArgs(typeArgument, args)));
                     }
-                    return comp.GetComponent(resolvedType);
+                    return DiscloseEmptyLookup(comp.GetComponent(resolvedType), "GetComponent", resolvedType, comp.gameObject.name, context);
 
                 case "AddComponent":
                     if (resolvedType == null)
@@ -193,7 +193,7 @@ namespace UnityUse.ScriptExecutor
                         throw new ScriptRuntimeException(line, column,
                             BuildTypeNotFoundErrorMessage("GetComponents", ExtractTypeNameArgs(typeArgument, args)));
                     }
-                    return comp.GetComponents(resolvedType);
+                    return DiscloseEmptyLookup(comp.GetComponents(resolvedType), "GetComponents", resolvedType, comp.gameObject.name, context);
 
                 case "GetComponentInChildren":
                     if (resolvedType == null)
@@ -202,7 +202,7 @@ namespace UnityUse.ScriptExecutor
                             BuildTypeNotFoundErrorMessage("GetComponentInChildren", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive1 = remainingArgs.Length > 0 && remainingArgs[0] is bool b1 && b1;
-                    return comp.GetComponentInChildren(resolvedType, includeInactive1);
+                    return DiscloseEmptyLookup(comp.GetComponentInChildren(resolvedType, includeInactive1), "GetComponentInChildren", resolvedType, comp.gameObject.name, context);
 
                 case "GetComponentsInChildren":
                     if (resolvedType == null)
@@ -211,7 +211,7 @@ namespace UnityUse.ScriptExecutor
                             BuildTypeNotFoundErrorMessage("GetComponentsInChildren", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive2 = remainingArgs.Length > 0 && remainingArgs[0] is bool b2 && b2;
-                    return comp.GetComponentsInChildren(resolvedType, includeInactive2);
+                    return DiscloseEmptyLookup(comp.GetComponentsInChildren(resolvedType, includeInactive2), "GetComponentsInChildren", resolvedType, comp.gameObject.name, context);
 
                 case "GetComponentInParent":
                     if (resolvedType == null)
@@ -220,7 +220,7 @@ namespace UnityUse.ScriptExecutor
                             BuildTypeNotFoundErrorMessage("GetComponentInParent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive3 = remainingArgs.Length > 0 && remainingArgs[0] is bool b3 && b3;
-                    return comp.GetComponentInParent(resolvedType, includeInactive3);
+                    return DiscloseEmptyLookup(comp.GetComponentInParent(resolvedType, includeInactive3), "GetComponentInParent", resolvedType, comp.gameObject.name, context);
 
                 case "GetComponentsInParent":
                     if (resolvedType == null)
@@ -229,11 +229,50 @@ namespace UnityUse.ScriptExecutor
                             BuildTypeNotFoundErrorMessage("GetComponentsInParent", ExtractTypeNameArgs(typeArgument, args)));
                     }
                     var includeInactive4 = remainingArgs.Length > 0 && remainingArgs[0] is bool b4 && b4;
-                    return comp.GetComponentsInParent(resolvedType, includeInactive4);
+                    return DiscloseEmptyLookup(comp.GetComponentsInParent(resolvedType, includeInactive4), "GetComponentsInParent", resolvedType, comp.gameObject.name, context);
             }
 
             return ReflectionHelper.InvokeMethod(comp, methodName, args, typeArgument, context.Usings);
         }
+
+        /// <summary>
+        /// GetComponent 家族以抽象基类为类型实参时的空结果披露（NU-124）。查找本身匹配派生组件——
+        /// GetComponent&lt;TMP_Text&gt;() 在挂了 TextMeshPro / TextMeshProUGUI 的对象上返回的就是它们，
+        /// 所以命中时这里什么都不做；只有结果为 null / 空数组才追加 hint，说明空结果的含义是
+        /// "对象上没有这一族组件"。非抽象类型落空不提示（那只是普通的没找到）。按（类型、目标）
+        /// 每脚本提示一次——同一对象上 GetComponent / GetComponents 先后落空说的是同一件事。
+        /// 原静态预扫（TMP_TEXT）无条件声称 returns null，已删除。
+        /// </summary>
+        private static object DiscloseEmptyLookup(object result, string methodName, Type resolvedType, string targetName, ExecutionContext context)
+        {
+            if (!resolvedType.IsAbstract || !IsEmptyLookup(result)) return result;
+            if (!context.AbstractLookupReported.Add((resolvedType.FullName ?? resolvedType.Name, targetName))) return result;
+
+            var isTmpText = resolvedType.FullName == "TMPro.TMP_Text";
+            context.RuntimeHints.Add(new LlmHint
+            {
+                code = "ABSTRACT_LOOKUP_EMPTY",
+                message = $"{methodName}<{resolvedType.Name}>() found nothing on '{targetName}' — {resolvedType.Name} is an " +
+                          "abstract base class and the lookup matches its derived components too, so an empty result means " +
+                          "the object has none of that family.",
+                suggestion = AbstractLookupSuggestion(resolvedType.FullName)
+            });
+            return result;
+        }
+
+        /// <summary>ABSTRACT_LOOKUP_EMPTY 的 suggestion：TMP 多说一句具体类型（它是最常见的抽象基类查找），
+        /// 其余给通用出路。按全名匹配——本程序集不引用 TMPro。internal：单测不必装 TMP 包。</summary>
+        internal static string AbstractLookupSuggestion(string typeFullName) =>
+            typeFullName == "TMPro.TMP_Text"
+                ? "TextMeshProUGUI (UGUI) and TextMeshPro (world-space 3D) both derive from TMP_Text, so one " +
+                  "GetComponent<TMP_Text>() matches either; legacy UI text (UnityEngine.UI.Text) is a different family. " +
+                  "Check the object's components with get_object, or widen the search (GetComponentInChildren / find_objects)."
+                : "Check the object's components with get_object, or widen the search (GetComponentInChildren / find_objects).";
+
+        private static bool IsEmptyLookup(object result) =>
+            result == null ||
+            (result is UnityEngine.Object unityObject && unityObject == null) ||
+            (result is Array array && array.Length == 0);
 
         #region Type Extraction Helpers
 
