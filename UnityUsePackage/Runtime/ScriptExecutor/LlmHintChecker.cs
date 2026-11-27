@@ -126,6 +126,47 @@ namespace UnityUse.ScriptExecutor
             };
         }
 
+        // NU-123：数组类型做泛型实参（new List<int[]>() / Dictionary<string, int[]>）解析必败，
+        // 报错只说 Unexpected token ']'。定向提示点名形状与替代写法；该场景的
+        // LINQ_MISSING_USING presence 误报由 ApplyArrayGenericArgumentHint 一并抑制
+        private static readonly Regex ArrayGenericArgRegex = new(
+            @"\[\s*\]\s*>|\[\s*,\s*\]\s*>", RegexOptions.Compiled);
+
+        /// <summary>
+        /// 空的 [] 紧贴 '&gt;'——只在泛型实参位置出现（索引 [i] 括号内有内容，不匹配；
+        /// 字面量/注释已掩码）。判定独立成函数供单测直测
+        /// </summary>
+        public static bool HasArrayGenericArgument(string script)
+        {
+            if (string.IsNullOrEmpty(script)) return false;
+            return ArrayGenericArgRegex.IsMatch(MaskLiteralsAndComments(script));
+        }
+
+        /// <summary>
+        /// NU-123 调用方入口：解析失败且源码含数组泛型实参形状时，追加定向提示并
+        /// 移除 LINQ_MISSING_USING（此时它是无验证的 presence 匹配——atp2 的结构脚本
+        /// 无任何 LINQ 调用也挂上了）。触发条件由调用方保证：antlrErrors 非空
+        /// </summary>
+        public static void ApplyArrayGenericArgumentHint(List<LlmHint> hints, string script)
+        {
+            if (!HasArrayGenericArgument(script)) return;
+            hints.RemoveAll(h => h.code == "LINQ_MISSING_USING");
+            hints.Add(ArrayGenericArgumentHint());
+        }
+
+        public static LlmHint ArrayGenericArgumentHint()
+        {
+            return new LlmHint
+            {
+                code = "ARRAY_GENERIC_ARGUMENT",
+                message = "The script failed to parse and uses an array type as a generic type argument " +
+                          "(e.g. new List<int[]>() / Dictionary<string, int[]>) — not supported; the parser " +
+                          "reports it as an unspecific 'Unexpected token ]'.",
+                suggestion = "Nest instead: List<List<int>>, or store coordinate pairs as List<Vector2> " +
+                             "(or a small struct). Jagged array declarations themselves (int[][]) are supported."
+            };
+        }
+
         /// <summary>
         /// 解析失败路径的未闭合字符串定向提示（NU-99）：词法器对缺闭合引号是容忍的，
         /// 报错落在下一行的闭合引号或 EOF 上。触发条件由调用方保证

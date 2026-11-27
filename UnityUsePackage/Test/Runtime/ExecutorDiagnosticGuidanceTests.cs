@@ -115,5 +115,63 @@ namespace UnityUse.Test {
 			StringAssert.Contains("Tools > NovaUnityUse > Control Panel", ex.Message);
 			StringAssert.Contains(".Count()", ex.Message);
 		}
+
+		// ── NU-130：Assembly 族按基类型整体拦截是有意边界，拒绝话术不得套文件读取模板 ──
+
+		[Test]
+		public void AssemblyFamilyBlocked_ReflectionGuidance_NamesBuiltinAlternatives() {
+			var asmType = typeof(UnityEngine.Mesh).Assembly.GetType()!; // System.Reflection.RuntimeAssembly
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				RuntimeTypeGuard.ThrowIfInstanceCallBlocked(asmType, "GetName"));
+			StringAssert.Contains("blocked as a whole", ex!.Message);
+			StringAssert.Contains("listAssemblies(pattern)", ex.Message);
+			StringAssert.Contains("listTypesInAssembly(assemblyName, pattern)", ex.Message);
+			StringAssert.DoesNotContain("For sandboxed file reads", ex.Message, "文件读取模板话术不得再出现在反射读拦截上");
+		}
+
+		[Test]
+		public void AssemblyGetTypes_ViaScript_SameTargetedGuidance() {
+			// NU-130 的原始现场：Type.Assembly 读放行（反射读），其后的成员调用撞整体拦截
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var t = findType(\"UnityEngine.Mesh\");\nvar asm = t.Assembly;\nreturn asm.GetName().Name;"));
+			StringAssert.Contains("blocked as a whole", ex!.Message);
+			StringAssert.Contains("listAssemblies", ex.Message);
+			StringAssert.DoesNotContain("ReadAllText", ex.Message);
+		}
+
+		[Test]
+		public void NonAssemblyBlockedType_KeepsGenericGuidance() {
+			// 定向话术只换在 Assembly 族：其他拦截类别维持文件读/宿主工具通用指引
+			//（直调守卫——System.IO 类型在静态层还有自己的拒绝路径，不混淆测试对象）
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				RuntimeTypeGuard.ThrowIfInstanceCallBlocked(typeof(System.IO.MemoryStream), "WriteByte"));
+			StringAssert.Contains("For sandboxed file reads", ex!.Message);
+			StringAssert.DoesNotContain("blocked as a whole", ex.Message);
+		}
+
+		// ── NU-120：非基元实参转换失败走静态路径同款诊断，不再裸抛 IConvertible ──
+
+		[Test]
+		public void InstanceMethod_NonPrimitiveArgMismatch_NamesMethodSlotAndTypes() {
+			// BioMed 实测：首参记成 Mesh[]（实为 CombineInstance[]），裸异常让 agent 先怀疑
+			// 重载选错、做了 3 轮探针才定位是自己记错 API
+			var ex = Assert.Throws<ScriptRuntimeException>(() =>
+				_testHelper.ExecuteScript(
+					"var m = new Mesh();\nvar parts = new Mesh[] { m };\nm.CombineMeshes(parts, true, true);\nreturn m.vertexCount;"));
+			StringAssert.Contains("Cannot call UnityEngine.Mesh.CombineMeshes(Mesh[], Boolean, Boolean)", ex!.Message);
+			StringAssert.Contains("argument 1 ('combine')", ex.Message);
+			StringAssert.Contains("UnityEngine.CombineInstance[]", ex.Message);
+			StringAssert.Contains("Available overloads: CombineMeshes(CombineInstance[]", ex.Message);
+			StringAssert.DoesNotContain("IConvertible", ex.Message);
+		}
+
+		[Test]
+		public void InstanceMethod_ConvertibleArgs_StillInvokeNormally() {
+			// 诊断只挂在 InvalidCastException 上：能转换的实参语义不变
+			var result = _testHelper.ExecuteScript(
+				"var m = new Mesh();\nm.CombineMeshes(new UnityEngine.CombineInstance[0], true, true);\nreturn m.vertexCount;");
+			Assert.AreEqual(0, result);
+		}
 	}
 }

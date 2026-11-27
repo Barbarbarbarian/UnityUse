@@ -454,13 +454,15 @@ namespace UnityUse.ScriptExecutor
                 }
 
                 // 扩展方法：第一个参数是 this target，需要将 target 插入到参数数组首位
+                //（接收者有 ConvertExtensionReceiver 的专项翻译；其余实参同走 NU-120 诊断）
                 var extParams = method.GetParameters();
                 var extArgs = new object[extParams.Length];
                 extArgs[0] = ConvertExtensionReceiver(target, method, extParams[0].ParameterType);
                 for (int i = 1; i < extParams.Length; i++)
                 {
-                    extArgs[i] = i - 1 < args?.Length ? ConvertValue(args[i - 1], extParams[i].ParameterType) :
-                        extParams[i].HasDefaultValue ? extParams[i].DefaultValue : null;
+                    extArgs[i] = i - 1 < args?.Length
+                        ? ConvertScriptArg(args[i - 1], extParams[i].ParameterType, extParams[i], i - 1, type, methodName, method, args, isParamsElement: false)
+                        : extParams[i].HasDefaultValue ? extParams[i].DefaultValue : null;
                 }
 
                 return method.Invoke(null, extArgs);
@@ -479,20 +481,22 @@ namespace UnityUse.ScriptExecutor
                 method = method.MakeGenericMethod(genericType);
             }
 
-            // 转换参数（含 params 尾部打包）
+            // 转换参数（含 params 尾部打包）。逐实参走 ConvertScriptArg：转换失败时
+            // 诊断点名实参槽位（NU-120），不再裸抛 ChangeType 的 IConvertible
             var methodParams = method.GetParameters();
             object[] convertedArgs;
             if (IsParamsMethod(method) && args != null && NeedsParamsPacking(methodParams, args))
             {
                 var fixedCount = methodParams.Length - 1;
-                var elementType = methodParams[methodParams.Length - 1].ParameterType.GetElementType()!;
+                var lastParam = methodParams[methodParams.Length - 1];
+                var elementType = lastParam.ParameterType.GetElementType()!;
                 var tail = Array.CreateInstance(elementType, args.Length - fixedCount);
                 for (int i = fixedCount; i < args.Length; i++)
-                    tail.SetValue(ConvertValue(args[i], elementType), i - fixedCount);
+                    tail.SetValue(ConvertScriptArg(args[i], elementType, lastParam, i, type, methodName, method, args, isParamsElement: true), i - fixedCount);
 
                 convertedArgs = new object[methodParams.Length];
                 for (int i = 0; i < fixedCount; i++)
-                    convertedArgs[i] = ConvertValue(args[i], methodParams[i].ParameterType);
+                    convertedArgs[i] = ConvertScriptArg(args[i], methodParams[i].ParameterType, methodParams[i], i, type, methodName, method, args, isParamsElement: false);
                 convertedArgs[methodParams.Length - 1] = tail;
             }
             else
@@ -500,12 +504,63 @@ namespace UnityUse.ScriptExecutor
                 convertedArgs = new object[methodParams.Length];
                 for (int i = 0; i < methodParams.Length; i++)
                 {
-                    convertedArgs[i] = i < args?.Length ? ConvertValue(args[i], methodParams[i].ParameterType) :
-                        methodParams[i].HasDefaultValue ? methodParams[i].DefaultValue : null;
+                    convertedArgs[i] = i < args?.Length
+                        ? ConvertScriptArg(args[i], methodParams[i].ParameterType, methodParams[i], i, type, methodName, method, args, isParamsElement: false)
+                        : methodParams[i].HasDefaultValue ? methodParams[i].DefaultValue : null;
                 }
             }
 
             return method.Invoke(method.IsStatic ? null : target, convertedArgs);
+        }
+
+        /// <summary>
+        /// 单实参转换（NU-120）：重载匹配全落空后的第三层兜底按参数个数盲选，转不动的
+        /// 实参此前裸抛 Convert.ChangeType 的 InvalidCastException——"Object must implement
+        /// IConvertible"，不带方法名/参数位/源与目标类型，agent 会先怀疑重载选错
+        /// （BioMed 实测：把首参记错成 Mesh[] 后做了 3 轮探针才定位是自己记错 API）。
+        /// 翻译成静态路径（BuiltinFunctions）同款诊断：点名方法、实参槽位、源与目标类型，
+        /// 并列候选重载。只翻 InvalidCastException——本漏斗里的 ICE 都是实参转换失败；
+        /// 其他异常类型语义不同（用户 op_Implicit 抛错等），原样上抛
+        /// </summary>
+        private static object ConvertScriptArg(
+            object value, Type targetType, ParameterInfo param, int argIndex,
+            Type type, string methodName, MethodInfo method, object[] args, bool isParamsElement)
+        {
+            try
+            {
+                return ConvertValue(value, targetType);
+            }
+            catch (InvalidCastException ex)
+            {
+                throw ArgConversionDiagnostic(type, methodName, method, args, argIndex, param, targetType, isParamsElement, ex);
+            }
+        }
+
+        private static ScriptRuntimeException ArgConversionDiagnostic(
+            Type type, string methodName, MethodInfo method, object[] args,
+            int argIndex, ParameterInfo param, Type targetType, bool isParamsElement, InvalidCastException ex)
+        {
+            var argSig = string.Join(", ", (args ?? Array.Empty<object>()).Select(a => a?.GetType().Name ?? "null"));
+            var slot = isParamsElement
+                ? $"argument {argIndex + 1} (an element of params '{param.Name}')"
+                : $"argument {argIndex + 1} ('{param.Name}')";
+            var dest = isParamsElement ? "the params element type" : "parameter type";
+            var sb = new System.Text.StringBuilder();
+            sb.Append($"Cannot call {type.FullName}.{methodName}({argSig}): the method exists but {slot} " +
+                      $"cannot convert to {dest} '{targetType.FullName ?? targetType.Name}'.");
+            var overloads = type.GetMethods(MemberBindingFlags)
+                .Where(m => m.Name == methodName)
+                .Select(m => $"{methodName}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name))})")
+                .ToList();
+            if (overloads.Count > 0)
+            {
+                const int maxOverloads = 8;
+                sb.Append(" Available overloads: ");
+                sb.Append(string.Join("; ", overloads.Take(maxOverloads)));
+                if (overloads.Count > maxOverloads) sb.Append($"; (+{overloads.Count - maxOverloads} more)");
+                sb.Append('.');
+            }
+            return new ScriptRuntimeException(sb.ToString());
         }
 
         /// <summary>

@@ -415,7 +415,7 @@ UnityUse run_tests --fixture=MyGame.PlayerTests
 UnityUse run_tests --test=MyGame.PlayerTests.TakeDamage_ReducesHealth
 ```
 
-> **注意**：`scan_tests` 和 `run_tests` 都立即返回 `task_id`。用 `await_log --filter "task completed id=<task_id>" --since <响应 timestamp>` 等待终态，或 `status --task-id` 拉取摘要；NUnit 用例失败仍表示任务完成，编译/陈旧 DLL/启动失败则任务 failed。各命令完整参数用 `UnityUse help <command>` 查看。
+> **注意**：`scan_tests` 和 `run_tests` 都立即返回 `task_id`。用 `await_log --filter "task completed id=<task_id>" --since <响应 timestamp>` 等待终态，或 `status --task-id` 拉取摘要（终态自带前 5 条失败明细 `failures[]`，全量在 `run_tests finished` marker）；NUnit 用例失败仍表示任务完成，编译/陈旧 DLL/启动失败则任务 failed。各命令完整参数用 `UnityUse help <command>` 查看。
 
 ### 内联执行与刷新资产
 
@@ -508,7 +508,7 @@ rb.mass = 10f;
 
 | 功能 | 说明 |
 |------|------|
-| `print(msg)` / `log(msg)` | 输出日志 |
+| `print(msg)` / `log(msg)` | 输出日志；集合实参按元素渲染（`[a, b, c]`、字典 `{k=v}`，超 20 个截断并注明总数） |
 | `warn(msg)` / `error(msg)` | 输出警告/错误 |
 | `dump()` | 输出所有变量 + 代码上下文 |
 | `dump(expr)` | 输出指定表达式的值 + 代码上下文 |
@@ -527,7 +527,7 @@ rb.mass = 10f;
 - 文件系统写操作（`System.IO.File`/`Directory` 仅开放指定目录内的只读白名单方法：工程目录、dataPath、persistentDataPath、streamingAssetsPath、temporaryCachePath）
 - 网络操作（`System.Net` 全族、`UnityWebRequest` 等）
 - 进程 / 注册表 / 系统环境 / 原生互操作 / 线程阻塞调用，含进程衍生成员（`Application.OpenURL`、`RevealInFinder` 等）与编辑器杀伤 API（`EditorApplication.Exit`、`DisplayDialog`）
-- 反射：读放行；写与任意 `Invoke`、`Assembly` 装载拦截
+- 反射：读放行；写与任意 `Invoke`、`Assembly` 装载拦截。例外：`System.Reflection.Assembly` 实例面整体拦截（`GetName`/`GetTypes` 等纯读在内）——程序集/类型探查走 `listAssemblies` / `listTypesInAssembly` / `findType` / `getType`
 
 > **如实声明**：黑名单无法穷尽全部 API，名单之外的未知危险成员理论上可达——沙箱是纵深防御的一层，不是隔离边界，**不要执行不可信来源的脚本**。完整安全模型与拦截类目见[脚本语言文档](Embedded/script_ref/safety.md)。
 

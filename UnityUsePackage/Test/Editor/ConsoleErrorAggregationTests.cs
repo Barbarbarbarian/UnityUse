@@ -85,6 +85,38 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual(1, errs!.Count, "12 条同文本应聚合为 1 条");
             StringAssert.Contains("×12", errs[0]);
         }
+
+        // ── NU-121：失败的真实原因可能只以 Warning 记录——失败结果必须披露 ──
+
+        [Test]
+        public void ExecuteScript_FailingScriptWithWarning_HintCarriesWarning()
+        {
+            TolerateProbeLogs();
+            var path = WriteTempScript("nu121_warn_failure.ucmd",
+                "warn(\"NU121-PROBE font face load failed\");\n" +
+                "var go = (GameObject)null;\n" +
+                "return go.name;");
+            var result = ScriptCommands.ExecuteScript("{\"script_path\":\"" + path + "\"}");
+            Assert.IsFalse(result.success, "脚本在 warn 之后失败（null 引用）");
+            var hint = result.llm_hints?.Find(h => h.code == "CONSOLE_WARNINGS");
+            Assert.IsNotNull(hint, "失败 + 执行窗口内有 Warning → 必须有 CONSOLE_WARNINGS 提示");
+            StringAssert.Contains("Unity console warning", hint!.message);
+            StringAssert.Contains("NU121-PROBE font face load failed", hint.message, "首条随提示携带");
+            StringAssert.Contains("get_logs --level=warning", hint.suggestion);
+        }
+
+        [Test]
+        public void ExecuteScript_SuccessfulScriptWithWarning_NoHint()
+        {
+            TolerateProbeLogs();
+            var path = WriteTempScript("nu121_warn_success.ucmd",
+                "warn(\"NU121-PROBE benign warning\");\n" +
+                "return \"ok\";");
+            var result = ScriptCommands.ExecuteScript("{\"script_path\":\"" + path + "\"}");
+            Assert.IsTrue(result.success);
+            Assert.IsNull(result.llm_hints?.Find(h => h.code == "CONSOLE_WARNINGS"),
+                "NU-121 范围是失败输出——脚本成功时 Warning 不触发提示");
+        }
     }
 }
 #endif

@@ -109,6 +109,42 @@ namespace UnityUse.Test {
 			AssertHasHint("Foo(ref x, out y);", "OUT_REF_PARAM");
 		}
 
+		#region 数组泛型实参（NU-123：定向提示 + 该场景 LINQ 误报抑制）
+
+		[Test]
+		public void ArrayGenericArg_Shape_Detected() {
+			Assert.IsTrue(LlmHintChecker.HasArrayGenericArgument("var slots = new List<int[]>();"));
+			Assert.IsTrue(LlmHintChecker.HasArrayGenericArgument("var m = new Dictionary<string, int[]>();"));
+			Assert.IsTrue(LlmHintChecker.HasArrayGenericArgument("var n = new List<List<int[]>>();"));
+		}
+
+		[Test]
+		public void ArrayGenericArg_Shape_NotConfusedWithIndexOrLiterals() {
+			Assert.IsFalse(LlmHintChecker.HasArrayGenericArgument("var x = arr[0] > 3;"),
+				"带内容的索引 [] 不匹配空 []>");
+			Assert.IsFalse(LlmHintChecker.HasArrayGenericArgument("var ok = new List<int>();"));
+			Assert.IsFalse(LlmHintChecker.HasArrayGenericArgument("var s = \"List<int[]> in a string\";"),
+				"字面量已掩码");
+			Assert.IsFalse(LlmHintChecker.HasArrayGenericArgument("// List<int[]> comment\nreturn 1;"),
+				"注释已掩码");
+		}
+
+		[Test]
+		public void Apply_SuppressesLinqFalsePositive_AndAddsTargetedHint() {
+			// atp2 现场：结构脚本无任何 LINQ 调用，解析失败却挂着 LINQ_MISSING_USING——
+			// List<T>.Reverse() 这类实例方法名形状即可触发 presence 匹配
+			var script = "var slots = new List<int[]>();\nvar names = new List<string>();\nnames.Reverse();";
+			var hints = LlmHintChecker.Check(script);
+			CollectionAssert.Contains(hints.Select(h => h.code).ToList(), "LINQ_MISSING_USING",
+				"前提：presence 匹配对 Reverse() 误报（本断言若挂说明正则行为变了）");
+			LlmHintChecker.ApplyArrayGenericArgumentHint(hints, script);
+			CollectionAssert.DoesNotContain(hints.Select(h => h.code).ToList(), "LINQ_MISSING_USING",
+				"该场景的 LINQ presence 提示属误报，必须抑制");
+			CollectionAssert.Contains(hints.Select(h => h.code).ToList(), "ARRAY_GENERIC_ARGUMENT");
+		}
+
+		#endregion
+
 		[Test]
 		public void Hint_OutInsideWord_NotFlagged() {
 			AssertNoHint("var s = \"about the rollout\"; return s.Length;", "OUT_REF_PARAM");

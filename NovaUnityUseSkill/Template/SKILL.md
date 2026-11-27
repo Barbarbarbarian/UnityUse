@@ -56,7 +56,7 @@ UnityUse version                 # CLI version + build commit + protocol version
 | `list_addons [--query=Q]` | List available Addon scripts (Unity scans Assets/ + Packages/) |
 | `fill_input_field <path\|--id=N> --value=<text> [--submit]` | Fill a TMP_InputField/InputField by path or instance id (arrange semantics; --submit presses enter) |
 | `scan_tests [--assembly=NAME] [--test-mode=edit\|play\|both]` | Scan NUnit tests asynchronously; returns `task_id`, full tree remains in the legacy marker |
-| `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]` | Run EditMode tests asynchronously; returns `task_id`. NUnit failures still complete the Task; infrastructure failures terminate failed. Bare run = project-side tests only |
+| `run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests]` | Run EditMode tests asynchronously; returns `task_id`. NUnit failures still complete the Task (the terminal state carries the first `failures[]` — no marker scrape needed); infrastructure failures terminate failed. Bare run = project-side tests only |
 
 ## Workflow
 
@@ -172,7 +172,7 @@ UnityUse execute_script Temp/create_cubes.ucmd --delete-on-success
 
 `execute_script` returns `success=true` only when the script ran to completion without throwing. Three things to know:
 
-- **Exit code**: a failed script (parse/safety/runtime) makes the CLI process exit non-zero (1 / type `unity` — see Error Handling); success exits 0 — shell-level automation can branch on it. On failure the CLI text output leads with `Errors:` (first error + code context + variables) and `Hints:`, then keeps an `Output (printed before the failure)` section (up to 200 lines) — diagnostics already logged before the crash are never lost, no need to re-run with null guards just to recover them — and closes with a one-line `Objects created/modified before the failure: N (last: …)` summary (the full list is in `--json`).
+- **Exit code**: a failed script (parse/safety/runtime) makes the CLI process exit non-zero (1 / type `unity` — see Error Handling); success exits 0 — shell-level automation can branch on it. On failure the CLI text output leads with `Errors:` (first error + code context + variables) and `Hints:`, then keeps an `Output (printed before the failure)` section (up to 200 lines) — diagnostics already logged before the crash are never lost, no need to re-run with null guards just to recover them — and closes with a one-line `Objects created/modified before the failure: N (last: …)` summary (the full list is in `--json`). Hints also disclose Unity console warnings logged while the script ran (`CONSOLE_WARNINGS`, count + first warning) — a failure whose real cause is only a warning (an API warns, then returns null) is visible there without a blind `get_logs --level=warning` sweep.
 - **Empty output is normal**: `log()` inside a branch that didn't run prints `Output: (none — script ran but log()/print() was not reached)` — re-check the script's conditionals before assuming output was lost.
 - **Unity may reject an operation without failing the script** (e.g. `PrefabUtility.SaveAsPrefabAsset` on a prefab with a missing script logs a Unity Error but doesn't throw): the rejection appears under `Unity console errors (N)` / the `unity_console_errors` field. Treat that section as "the script ran, but Unity refused an operation — verify the side effect actually happened."
 - **Runtime failures are NOT rolled back**: a `PARTIAL_RESULTS` hint means objects created / properties changed before the failure (plus leftovers from earlier attempts) may still be in the scene. Compare `list_hierarchy`/`get_object` against your plan, clean up (`Destroy` / `DestroyImmediate` — both immediate in Editor scripts), then retry.
@@ -287,7 +287,7 @@ Return value from the live run: `fib(10)=55 avg=75.3 top=boss:99 size=many safeD
 - **Switch expressions** (`v switch { 1 => "a", string s when s.Length > 3 => s.Length, _ => "other" }`) — arms in order: constants/null (UnityEquals), type+binding+when guard, discard `_`; no-match throws with discard advice
 - **`is` type checks** (returns bool; `null is T` is false) **with declaration pattern** (`o is T x` — always binds: the value on match, typed null otherwise, so the negated early-return idiom works; bound variable is type-checked like `var`) and **switch type patterns** (`case T x when <bool>:`, `case null:`)
 - **Bitwise `& | ^ ~` and shifts `<< >>`** (C# precedence and semantics; enum ops via underlying type, shifts use the low 5/6 bits of the right operand)
-- **`typeof(T)`** returns `System.Type`; reflection reads (`GetField(s)`/`GetValue`) work on readable members
+- **`typeof(T)`** returns `System.Type`; reflection reads (`GetField(s)`/`GetValue`) work on readable members — but the `System.Reflection.Assembly` instance surface is blocked as a whole (GetName/GetTypes included): use listAssemblies / listTypesInAssembly / findType / getType for assembly & type discovery
 - Compound assignment `++` / `+=`, array/List indexers, `foreach` / `for` / `while` / **`do`-`while`** (body-first), early `return`
 - Indexing `a[i]`: arrays/List + strings (int index), dictionaries, and any single-parameter public `this[]` indexer via reflection (e.g. Newtonsoft `jObj["key"]` read/write/chain)
 - Enum member access and **enum values as method parameters** (`EnumType.Member` or numeric cast `(EnumType)0`). Generic method calls (`GetComponentInChildren<T>(true)`) and constructed generics (`new System.Collections.Generic.List<UnityEditor.Foo>()`), including using-resolved type args
@@ -295,7 +295,7 @@ Return value from the live run: `fib(10)=55 avg=75.3 top=boss:99 size=many safeD
 - Arrays: element read/write `a[i]`, `.Length`, foreach all work
 - Top-level functions: typed (`int Fib(int n) { ... }`) or `function Fib(n) { ... }`; recursion works (depth limit 50). Defining a function inside another function body also runs — it registers as a global function once the outer function executes, so prefer top-level definitions
 - Custom serializable structs on Unity components: `vlg.padding = new RectOffset(10, 10, 82, 10)`; on older package versions this fails with "could not be serialized" — then mutate fields in place (`vlg.padding.top = 82`)
-- `log(a, b, c)` joins all args with spaces (multi-arg print supported)
+- `log(a, b, c)` joins all args with spaces (multi-arg print supported); collection args render element-wise (`[a, b, c]`, dictionaries `{k=v}`, capped at 20 with a `(+N more, M total)` marker) — listAssemblies/listTypesInAssembly results can be logged as is
 - `//` comments; expressions may continue on the next line after a binary operator (`1 +\n 2`), but one line per statement is recommended
 
 Not supported (parse or resolution error):

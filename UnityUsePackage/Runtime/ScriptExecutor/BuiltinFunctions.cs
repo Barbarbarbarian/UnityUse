@@ -305,6 +305,73 @@ namespace UnityUse.ScriptExecutor
             // 其他类型
             return value.ToString();
         }
+
+        // NU-126：log/print/warn/error 的单实参渲染。集合以元素 join 展示而非 .NET 类型名；
+        // 这是 LLM-friendly 宽松语义的候选项（C# 里 "" + list 也是类型名），不是 parity 缺口。
+        // 字符串按原样（log("x", list) 的第一段不受影响）；GameObject 等 Unity 类型维持
+        // 既有 ToString 观感，不做 JSON 化重渲染。
+        private const int LogEnumerableElementCap = 20;
+        // 无界 IEnumerable（脚本自己的 yield 死循环形态）的计数安全网：显示元素照常封顶，
+        // 计数到达上限即停并按"至少"口径表述
+        private const int LogEnumerableCountLimit = 10000;
+
+        private static string FormatLogArg(object a)
+        {
+            if (a is string s) return s;
+            if (a is System.Collections.IDictionary dict) return FormatLogDictionary(dict);
+            if (a is System.Collections.IEnumerable en) return FormatLogEnumerable(en);
+            return a?.ToString() ?? "null";
+        }
+
+        private static string FormatLogEnumerable(System.Collections.IEnumerable en)
+        {
+            var items = new List<string>();
+            int total = 0;
+            bool exhaustive = true;
+            var e = en.GetEnumerator();
+            try
+            {
+                while (e.MoveNext())
+                {
+                    total++;
+                    if (items.Count < LogEnumerableElementCap)
+                        items.Add(FormatLogArg(e.Current));
+                    if (total >= LogEnumerableCountLimit)
+                    {
+                        exhaustive = false;
+                        break;
+                    }
+                }
+            }
+            finally
+            {
+                (e as IDisposable)?.Dispose();
+            }
+
+            var shown = string.Join(", ", items);
+            if (items.Count < total)
+            {
+                var more = total - items.Count;
+                return exhaustive
+                    ? $"[{shown}, … (+{more} more, {total} total)]"
+                    : $"[{shown}, … (+{more}+ more, at least {total})]";
+            }
+            return $"[{shown}]";
+        }
+
+        private static string FormatLogDictionary(System.Collections.IDictionary dict)
+        {
+            var items = new List<string>();
+            foreach (var key in dict.Keys)
+            {
+                if (items.Count >= LogEnumerableElementCap) break;
+                items.Add($"{key}={FormatLogArg(dict[key])}");
+            }
+            var shown = string.Join(", ", items);
+            if (dict.Count > items.Count)
+                return $"{{{shown}, … (+{dict.Count - items.Count} more, {dict.Count} entries)}}";
+            return $"{{{shown}}}";
+        }
         
         /// <summary>
         /// 调用全局方法
@@ -321,10 +388,12 @@ namespace UnityUse.ScriptExecutor
                 // 可折叠且域重载清空，观测一致性优先于控制台整洁。
                 case "print":
                 case "log":
-                    // 多参数用空格拼接（agent 常写 log("Created", go.name) 期望两段都显示）
+                    // 多参数用空格拼接（agent 常写 log("Created", go.name) 期望两段都显示）。
+                    // NU-126：集合实参按元素渲染——.NET 类型名（List`1[System.String]）对 agent
+                    // 零信息量，listAssemblies 的返回值只能改 string.Join 或 return
                     if (args.Length > 0)
                     {
-                        var msg = string.Join(" ", args.Select(a => a?.ToString() ?? "null"));
+                        var msg = string.Join(" ", args.Select(FormatLogArg));
                         context.AddOutput(msg);
                         UnityEngine.Debug.Log(msg);
                     }
@@ -333,7 +402,7 @@ namespace UnityUse.ScriptExecutor
                 case "warn":
                     if (args.Length > 0)
                     {
-                        var warnMsg = string.Join(" ", args.Select(a => a?.ToString() ?? "null"));
+                        var warnMsg = string.Join(" ", args.Select(FormatLogArg));
                         context.AddOutput("[Warning] " + warnMsg);
                         UnityEngine.Debug.LogWarning(warnMsg);
                     }
@@ -342,7 +411,7 @@ namespace UnityUse.ScriptExecutor
                 case "error":
                     if (args.Length > 0)
                     {
-                        var errMsg = string.Join(" ", args.Select(a => a?.ToString() ?? "null"));
+                        var errMsg = string.Join(" ", args.Select(FormatLogArg));
                         context.AddOutput("[Error] " + errMsg);
                         UnityEngine.Debug.LogError(errMsg);
                     }

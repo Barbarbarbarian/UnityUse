@@ -206,6 +206,30 @@ namespace UnityUse.Test.Editor
 			Assert.AreEqual("UNTERMINATED_STRING", result.llm_hints[0].code);
 		}
 
+		// ── 数组泛型实参（NU-123）：解析失败的定向提示 + LINQ 误报抑制 ──
+
+		[Test]
+		public void ArrayGenericArg_ParseFailure_TargetedHint_SuppressesLinqNoise()
+		{
+			ExpectLog(LogType.Error, ScriptFailedPattern);
+
+			// names.Reverse() 是 List<T> 实例方法、并非 LINQ——presence 匹配对它误报，
+			// 复刻 atp2 "无 LINQ 调用却挂 LINQ_MISSING_USING" 的现场
+			var result = ScriptCommands.ExecuteCode(ParamsJson(
+				"var slots = new List<int[]>();\n" +
+				"var names = new List<string>();\n" +
+				"names.Reverse();\n" +
+				"return slots;"));
+
+			Assert.IsFalse(result.success);
+			StringAssert.Contains("Unexpected token: ']'", result.errors![0].message);
+			var targeted = result.llm_hints.FirstOrDefault(h => h.code == "ARRAY_GENERIC_ARGUMENT");
+			Assert.IsNotNull(targeted, "解析失败 + 数组泛型实参形状 → 定向提示");
+			StringAssert.Contains("generic type argument", targeted!.message);
+			CollectionAssert.DoesNotContain(result.llm_hints.Select(h => h.code).ToList(), "LINQ_MISSING_USING",
+				"该场景的 LINQ presence 提示属误报，必须抑制");
+		}
+
 		// ── 泛型实例方法（NU-92）──
 
 		[Test]

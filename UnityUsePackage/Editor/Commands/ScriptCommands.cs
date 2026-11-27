@@ -400,6 +400,9 @@ namespace UnityUse.ScriptExecutor
                     // 原因，其余源码级提示只是一般性模式警告
                     if (antlrErrors.Any(e => e.UnterminatedString))
                         result.llm_hints.Insert(0, LlmHintChecker.UnterminatedStringHint());
+                    // 数组泛型实参（NU-123）：解析失败且源码含该形状时给定向提示，并抑制
+                    // 该场景的 LINQ_MISSING_USING presence 误报（脚本没有任何 LINQ 调用也挂）
+                    LlmHintChecker.ApplyArrayGenericArgumentHint(result.llm_hints, script);
                     return result;
                 }
 
@@ -418,12 +421,20 @@ namespace UnityUse.ScriptExecutor
                 // 捕获执行窗口内 Unity 内部 API（如 PrefabUtility.SaveAsPrefabAsset）打的
                 // LogError/Exception——这些不抛异常、不影响 success，但意味着 Unity 拒绝了操作。
                 // 没有这一层，agent 会看到 success=true 误以为保存成功。
+                // NU-121：Warning 同窗捕获——失败的真实原因可能只以 Warning 记录
+                //（TMP 3.0.7 CreateFontAsset 失败时先 LogWarning 再 return null），
+                // 失败输出此前只回显 Error，agent 只能靠 get_logs --level=warning 盲查
                 var capturedUnityErrors = new List<string>();
+                var capturedUnityWarnings = new List<string>();
                 void CaptureUnityLog(string condition, string stackTrace, LogType type)
                 {
                     if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert)
                     {
                         capturedUnityErrors.Add(condition);
+                    }
+                    else if (type == LogType.Warning)
+                    {
+                        capturedUnityWarnings.Add(condition);
                     }
                 }
                 Application.logMessageReceived += CaptureUnityLog;
@@ -497,6 +508,24 @@ namespace UnityUse.ScriptExecutor
                                      "the scene is clean." +
                                      SceneUnsavedChangesNote()
                     });
+
+                    // NU-121：失败的真实原因可能只以 Warning 记录在 Unity 控制台——失败输出
+                    // 此前只回显 Error 级，agent 无从得知要去查 warning（D8"如实披露"口径：
+                    // NU-58 聚合的是 errors，warnings 完全缺席）。带计数与首条，指针指向
+                    // get_logs 的 since 锚点（响应信封 timestamp，唯一被认可的时钟句柄）
+                    if (capturedUnityWarnings.Count > 0)
+                    {
+                        result.llm_hints.Add(new LlmHint
+                        {
+                            code = "CONSOLE_WARNINGS",
+                            message = $"{capturedUnityWarnings.Count} Unity console warning(s) were logged while this " +
+                                      $"script ran — the failure's real cause may only be described there (an API can " +
+                                      $"warn and then return null instead of throwing). First: " +
+                                      TruncateForHint(capturedUnityWarnings[0]),
+                            suggestion = "See all of them: UnityUse get_logs --level=warning --since <the envelope " +
+                                         "timestamp of this execute_script response> (the \"timestamp\" field on this response)."
+                        });
+                    }
                 }
 
                 // result 已包含 output 和 objects，无需额外复制
@@ -685,6 +714,16 @@ namespace UnityUse.ScriptExecutor
                     msg += $"\n{err.variable_dump}";
                 Debug.LogError(msg);
             }
+        }
+
+        /// <summary>NU-121：hint 文案里的 warning 首条——单行化（warning 可带内嵌换行的
+        /// 详情）、超长截断；全文走 get_logs 通道。</summary>
+        private static string TruncateForHint(string warning)
+        {
+            const int max = 200;
+            if (string.IsNullOrEmpty(warning)) return "";
+            var one = warning.Replace("\r", "").Replace("\n", " ").TrimEnd();
+            return one.Length <= max ? one : one.Substring(0, max) + $"… ({one.Length} chars total, see get_logs)";
         }
 
         /// <summary>

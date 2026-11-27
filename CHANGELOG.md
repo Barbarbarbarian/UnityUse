@@ -501,8 +501,34 @@ it became a derived field), not official release dates.
   indexer on a struct is explicitly rejected (the boxed-copy write would be
   silently lost)
 
+- **`run_tests` task terminal state carries the failure details (NU-128)** — the task result
+  (`status --task-id`, the Registry record's result) used to hold only the counts; the failing test
+  names, messages and stack traces lived only in the one-line legacy `run_tests finished` marker,
+  which agents had to re-query and parse out of a log. The terminal summary now carries `failures[]` —
+  the first five with `name` / `result_state` / `message` / `stack_trace` (single-lined and capped;
+  the full text stays in the marker) — plus a `full_list` pointer to the marker when there are more.
+  Green runs gain no keys; `execute`'s `--json` is unchanged
+- **`CONSOLE_WARNINGS` runtime llm_hint (NU-121)** — a script's failure may be explained only by a
+  Warning some API logged during execution (TMP 3.0.7 `CreateFontAsset` logs "Unable to load font
+  face …" and then returns null; the script then throws on that null, and the failure output used to
+  carry no trace of it). Failed scripts now disclose what the console warned while they ran: the hint
+  names the count, quotes the first warning (single-lined, capped) and points at `get_logs
+  --level=warning --since <the response's envelope timestamp>`. Successful scripts stay silent
+- **`ARRAY_GENERIC_ARGUMENT` parse-failure llm_hint (NU-123)** — array types are not supported as
+  generic type arguments (`new List<int[]>()` / `Dictionary<string, int[]>` fail with an unspecific
+  `Unexpected token ]`). When a parse failure meets that shape in the source, the response now names
+  the limitation and the alternatives (nest as `List<List<int>>`, store coordinate pairs as
+  `List<Vector2>`; jagged array declarations themselves, `int[][]`, are supported)
+
 ### Changed
 
+- **`log` / `print` / `warn` / `error` render collections element-wise (NU-126)** — a collection
+  argument used to print its .NET type name ("List`1[System.String]"), zero information for an agent,
+  so list-shaped values (e.g. `listAssemblies` results) had to be `string.Join`ed or returned instead
+  of logged. Collections now render as `[a, b, c]` — dictionaries as `{k=v, …}`, nested collections
+  recursively — capped at 20 elements with a `(+N more, M total)` marker; strings stay verbatim and
+  non-collection arguments keep their existing formatting (GameObject names, floats, bools). This is
+  the documented LLM-friendly divergence, not a C# parity gap: `"" + list` is a type name in C# too
 - **A failed script's text output leads with the error (NU-127)** — `Errors:` (first error, code context,
   variables) and `Hints:` now come first. The `Output (printed before the failure)` section follows, and the
   per-object list is replaced by a one-line `Objects created/modified before the failure: N (last: …)`
@@ -1738,6 +1764,29 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **A non-primitive argument mismatch no longer throws a bare `IConvertible` exception (NU-120)** —
+  calling an instance method whose argument cannot convert (e.g. `m.CombineMeshes(meshArray, true,
+  true)` where the parameter is `CombineInstance[]`) fell through overload matching to the
+  count-based fallback and surfaced `Object must implement IConvertible` with no method name,
+  argument slot, source or target type — so an agent first suspects the wrong overload was picked
+  (BioMed atp2: three probe rounds for a misremembered parameter type). The conversion funnel now
+  translates it into the static path's diagnostic: `Cannot call
+  UnityEngine.Mesh.CombineMeshes(Mesh[], Boolean, Boolean): the method exists but argument 1
+  ('combine') cannot convert to parameter type 'UnityEngine.CombineInstance[]'. Available overloads: …`.
+  Only `InvalidCastException` at the argument funnel is translated; convertible arguments behave as
+  before
+- **Reflection-read interception guidance no longer borrows the file-read template (NU-130)** —
+  blocking `Assembly.GetName()` / `GetTypes()` (the whole `System.Reflection.Assembly` instance
+  surface is blocked by base type, read-only members included) answered with the sandboxed-file-read /
+  host-tools boilerplate — wording that contradicts the safety docs' "read reflection is allowed"
+  premise, so agents disbelieved the rejection instead of rerouting. Assembly-family rejections now name the built-in replacements
+  (`listAssemblies` / `listTypesInAssembly` / `findType` / `getType`) and state the boundary; the
+  script_ref safety section (and SKILL / UserManual) now documents the whole-family block on the read
+  side. The blocking behavior itself is unchanged
+- **`LINQ_MISSING_USING` no longer rides on unrelated parse failures (NU-123)** — the presence scan
+  matches method-name shapes, so a structural script that failed to parse could carry the hint while
+  containing no LINQ calls at all (BioMed atp2). When the failure is a parse error and the source has
+  the array-generic-argument shape, the LINQ hint is suppressed; other scripts keep it unchanged
 - **Sample `castle_pb.ucmd` names its parts correctly (NU-125)** — ProBuilder's
   `ShapeFactory.Instantiate` returns a `ProBuilderMesh` component, so the sample's `go.name = name` renamed
   the component and every GameObject kept its shape name (`Cube`, `Cylinder`, …); lookups by the intended

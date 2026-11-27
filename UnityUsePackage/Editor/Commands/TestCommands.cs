@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEditor;
 using UnityEditor.TestTools.TestRunner.Api;
 using UnityEngine;
@@ -51,16 +52,56 @@ namespace UnityUse.Editor.Commands
             compile_error_count = result.compile_errors?.Count ?? 0,
         };
 
-        private static object RunSummary(TestRunResultData result) => new
+        /// <summary>任务终态摘要里携带的失败明细条数上限；完整列表在 legacy marker JSON 里。</summary>
+        private const int MaxFailuresInSummary = 5;
+
+        /// <summary>
+        /// run_tests 的任务终态摘要（status --task-id / Registry 记录的 result）。
+        /// NU-128：终态此前只有计数，失败明细只在 legacy marker 一行超长日志里——
+        /// pull twin 应自足，失败明细前几条随终态携带；被截断时给取全量的指针。
+        /// JObject 组装以保持"键只在有值时出现"（绿跑无 failures 键，非 null 噪音）。
+        /// </summary>
+        internal static object RunSummary(TestRunResultData result)
         {
-            result.passed,
-            result.failed,
-            result.skipped,
-            result.total,
-            result.duration_ms,
-            result.note,
-            result.warning,
-        };
+            var summary = new JObject
+            {
+                ["passed"] = result.passed,
+                ["failed"] = result.failed,
+                ["skipped"] = result.skipped,
+                ["total"] = result.total,
+                ["duration_ms"] = result.duration_ms,
+            };
+            if (!string.IsNullOrEmpty(result.note)) summary["note"] = result.note;
+            if (!string.IsNullOrEmpty(result.warning)) summary["warning"] = result.warning;
+            if (result.failures is { Count: > 0 })
+            {
+                var failures = new JArray();
+                foreach (var f in result.failures.Take(MaxFailuresInSummary))
+                {
+                    failures.Add(new JObject
+                    {
+                        ["name"] = f.name,
+                        ["result_state"] = f.result_state,
+                        ["message"] = TruncateOneLine(f.message, 300),
+                        ["stack_trace"] = TruncateOneLine(f.stack_trace, 200),
+                    });
+                }
+                summary["failures"] = failures;
+                if (result.failures.Count > MaxFailuresInSummary)
+                    summary["full_list"] = $"{result.failures.Count - MaxFailuresInSummary} more — UnityUse get_logs "
+                        + "--count=1 --filter 'run_tests finished' --since <this command's envelope timestamp>";
+            }
+            return summary;
+        }
+
+        /// <summary>摘要用单行化：换行/制表符折空格、连续空白折叠、超长截断（完整原文在 marker JSON）。</summary>
+        private static string TruncateOneLine(string text, int max)
+        {
+            if (string.IsNullOrEmpty(text)) return "";
+            var one = text.Replace("\r", " ").Replace("\n", " ").Replace("\t", " ");
+            while (one.Contains("  ")) one = one.Replace("  ", " ");
+            return one.Length <= max ? one : one.Substring(0, max) + "…";
+        }
 
         // ──────────────────────────────────────────────
         // run_tests / scan_test 的异步启动与看门狗机制

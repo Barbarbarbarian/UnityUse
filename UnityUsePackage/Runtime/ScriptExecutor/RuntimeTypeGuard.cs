@@ -992,9 +992,24 @@ namespace UnityUse.ScriptExecutor
             "later scripts. If a legitimate workload needs higher limits, ask the user to change them in the " +
             "Control Panel.";
 
-        private static ScriptRuntimeException Blocked(Type type, string operation, string reason) =>
-            new ScriptRuntimeException(
-                $"Runtime safety guard: {operation} on type '{type.FullName}' is not allowed ({reason}). " +
+        private static ScriptRuntimeException Blocked(Type type, string operation, string reason)
+        {
+            var head = $"Runtime safety guard: {operation} on type '{type.FullName}' is not allowed ({reason}). ";
+            // NU-130：Assembly 族按基类型整体拦截是有意边界（script_ref safety 已写明），
+            // 拒绝话术不能套文件读取/宿主工具的通用模板——文档"反射读放行"的口径让
+            // agent 预期纯读可用，撞墙后指引必须对准真正的替代品：内置诊断函数。
+            // GetName/GetTypes 这类纯读也在拦截面内，读侧例外不存在（fail-closed）
+            if (typeof(System.Reflection.Assembly).IsAssignableFrom(type) ||
+                reason.Contains("System.Reflection", StringComparison.Ordinal))
+            {
+                return new ScriptRuntimeException(head +
+                    "The System.Reflection.Assembly surface is blocked as a whole (assembly/member inspection is " +
+                    "read-only, but the boundary is drawn by type family, not per-member — see the script_ref " +
+                    "safety section). Built-in replacements cover the common needs: listAssemblies(pattern) " +
+                    "enumerates loaded assemblies, listTypesInAssembly(assemblyName, pattern) lists one " +
+                    "assembly's types, findType(name) / getType(name) locate a type.");
+            }
+            return new ScriptRuntimeException(head +
                 // NU-6：Activator 的运行时层拒绝同样指路 new（静态层先拦，这里是绕行到达时）
                 (type.FullName == "System.Activator"
                     ? "To create an instance use the 'new' expression (new TypeName(args) — nested and " +
@@ -1008,6 +1023,7 @@ namespace UnityUse.ScriptExecutor
                       "listTypesInAssembly(assemblyName, pattern), and to locate a type use findType(name) / getType(name). "
                     : "") +
                 GuidanceTail);
+        }
 
         private static ScriptRuntimeException BlockedMember(Type type, string operation, string member, string hint) =>
             new ScriptRuntimeException(
