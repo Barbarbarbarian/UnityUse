@@ -55,9 +55,10 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 按白名单委托形状造真委托。白名单 = Func/Action 族（.NET BCL 全幅 arity，至
         /// T16——NU-14，2026-11-20：参数数不是安全轴，run3f/g/j 三轮实测的 6 参工厂
-        /// 委托需求真实）+ Predicate/Comparison。显式名单而非任意 Invoke 签名匹配：
-        /// UnityAction 等事件委托不在名单即清晰报错——这同时是"不做回调存储/事件订阅"
-        /// 边界的执行机制，且该边界与 arity 正交。
+        /// 委托需求真实）+ Predicate/Comparison + Converter（NU-92：List&lt;T&gt;.ConvertAll /
+        /// Array.ConvertAll 的形参，计算型 BCL 委托，与 Func 同族同语义）。显式名单而非任意
+        /// Invoke 签名匹配：UnityAction 等事件委托不在名单即清晰报错——这同时是"不做回调存储/
+        /// 事件订阅"边界的执行机制，且该边界与 arity 正交。
         /// 裁决源是 T4 生成的 LambdaAdapters.DelegateFactoryNames 表；适配器扇出同由
         /// 模板产出（Templates/LambdaAdapters.tt），经 MakeGenericMethod 实例化（代码库
         /// 既有反射路径，零 System.Linq.Expressions 依赖），回调进 InvokeBody 解释执行。
@@ -75,7 +76,7 @@ namespace UnityUse.ScriptExecutor
             else
                 throw new ScriptRuntimeException(_node.Line, _node.Column,
                     $"Cannot convert script lambda to delegate type '{delegateType.Name}' — only the " +
-                    "Func/Action/Predicate/Comparison families are supported (Func/Action at the .NET " +
+                    "Func/Action/Predicate/Comparison/Converter families are supported (Func/Action at the .NET " +
                     "arities, up to 16 parameters). Lambdas may be stored in typed script variables " +
                     "(System.Func<string,bool> f = s => ...) and invoked later within the script, but " +
                     "Unity event delegates (UnityAction etc.) and other custom delegate types are " +
@@ -92,6 +93,15 @@ namespace UnityUse.ScriptExecutor
             BodyFn bodyFn = InvokeBody;
             return (Delegate)factory.Invoke(null, new object[] { bodyFn, this })!;
         }
+
+        /// <summary>
+        /// 委托类型是否在白名单内（与 ToDelegate 同一张裁决表）。供方法解析在"还没走到
+        /// 参数转换"时就能判断某个委托形参装不装得下脚本 lambda（NU-92 的定向文案）
+        /// </summary>
+        internal static bool IsWhitelistedDelegate(Type delegateType) =>
+            delegateType == typeof(Action) ||
+            (delegateType.IsGenericType &&
+             LambdaAdapters.DelegateFactoryNames.ContainsKey(delegateType.GetGenericTypeDefinition()));
 
         private static MethodInfo Adapt(string name, Type[] genericArgs) =>
             typeof(LambdaAdapters).GetMethod(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!

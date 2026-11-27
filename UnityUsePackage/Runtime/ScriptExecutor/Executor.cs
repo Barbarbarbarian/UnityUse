@@ -104,11 +104,17 @@ namespace UnityUse.ScriptExecutor
                 totalStopwatch.Stop();
                 var execTime = totalStopwatch.Elapsed.TotalMilliseconds;
                 _context.Result.total_execution_time_ms = execTime;
+                // 无位置的 SRE 回退到当前语句（NU-92）：反射层在方法解析/参数转换处抛出的
+                // "Method not found" 之类不带行列，此前原样报 line/column -1——agent 拿不到任何
+                // 定位。与下方非 SRE 分支同一口径（CurrentLine/CurrentColumn = 正在执行的语句）；
+                // 还没开始执行任何语句就失败的保持 -1
+                var errorLine = ex.Line >= 0 ? ex.Line : _context.CurrentLine > 0 ? _context.CurrentLine : ex.Line;
+                var errorColumn = ex.Line >= 0 ? ex.Column : _context.CurrentLine > 0 ? _context.CurrentColumn : ex.Column;
                 var (message, stackTrace) = UnwrapException(ex);
-                var codeContext = _context.GetCodeContext(ex.Line);
+                var codeContext = _context.GetCodeContext(errorLine);
                 var dump = GenerateErrorDump();
                 AddLastCreatedHint();
-                return ScriptResult.Fail(ex.Line, ex.Column, message, code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result);
+                return ScriptResult.Fail(errorLine, errorColumn, message, code: codeContext, stackTrace: stackTrace, variableDump: dump, executionTimeMs: execTime, data: _context.Result);
             }
             catch (Exception ex)
             {

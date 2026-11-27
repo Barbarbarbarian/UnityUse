@@ -127,6 +127,27 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 解析失败路径的未闭合字符串定向提示（NU-99）：词法器对缺闭合引号是容忍的，
+        /// 报错落在下一行的闭合引号或 EOF 上。触发条件由调用方保证
+        ///（AntlrParseError.UnterminatedString）。文案必须写明"语句可以跨行"——缺这句时
+        /// agent 会从"多行语句报错"反推出续行不支持（NU-90 的误报正是如此）
+        /// </summary>
+        public static LlmHint UnterminatedStringHint()
+        {
+            return new LlmHint
+            {
+                code = "UNTERMINATED_STRING",
+                message = "The script failed to parse because a string literal is not closed — a regular " +
+                          "string cannot contain a raw line break (an unbalanced quote can also mean the " +
+                          "shell transport ate one).",
+                suggestion = "Close the string on the same line. For a line break inside the text write \\n; " +
+                             "for multi-line text use a verbatim string @\"...\" or an interpolated string " +
+                             "$\"...\" (both may span lines). Statements themselves MAY span lines — break " +
+                             "after an operator/dot/comma/open bracket, or start the next line with the operator."
+            };
+        }
+
+        /// <summary>
         /// 命名参数事故形态判定（实参位锚定的括号上下文栈扫描）：仅当 ident: 的 ident
         /// 紧跟在「括号层内、最近开括号是 ( 」的实参起始位（( 之后，或该 ( 层内的逗号
         /// 之后）才判命中。关键区分：逗号在 {} 内是对象初始化器属性分隔——UCMD 匿名

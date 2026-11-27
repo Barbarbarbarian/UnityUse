@@ -1549,7 +1549,7 @@ namespace UnityUse.ScriptExecutor
                     throw new ScriptRuntimeException(methodCall.Line, methodCall.Column,
                         RuntimeTypeGuard.DelegateValueBlockedMessage("Passing as an argument",
                             "Write the predicate/selector inline as a script lambda, or store one in a variable " +
-                            "(typed Func/Action/Predicate/Comparison) and pass that."));
+                            "(typed Func/Action/Predicate/Comparison/Converter) and pass that."));
             }
 
             // AST 无目标 → 全局函数路径（print/log/Destroy/Instantiate 等）
@@ -1687,7 +1687,7 @@ namespace UnityUse.ScriptExecutor
                     throw new ScriptRuntimeException(newObj.Line, newObj.Column,
                         RuntimeTypeGuard.DelegateValueBlockedMessage("Passing as a constructor argument",
                             "Write the predicate/selector inline as a script lambda, or store one in a variable " +
-                            "(typed Func/Action/Predicate/Comparison) and pass that."));
+                            "(typed Func/Action/Predicate/Comparison/Converter) and pass that."));
             }
 
             var typeName = newObj.TypeName;

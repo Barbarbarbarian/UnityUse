@@ -1,0 +1,7 @@
+var v = @"raw
+text with ""quotes"" and a \n that stays";
+var t = $"start
+end {1 + 1} tail";
+var c = '"';
+// "unterminated inside a comment
+return v.Length + t.Length + c;

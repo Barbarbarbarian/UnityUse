@@ -428,9 +428,7 @@ namespace UnityUse.ScriptExecutor
                     }
 
                     throw new ScriptRuntimeException(
-                        $"Method not found: {type.Name}.{methodName}({argCount} args). " +
-                        $"Tip: check the method name spelling and argument count (the method must be public). " +
-                        $"List candidate methods via listTypesInAssembly / reflection or consult the type's API documentation.");
+                        DescribeMissingInstanceMethod(type, methodName, argCount, args, typeArgument));
                 }
 
                 // 扩展方法：处理泛型
@@ -966,6 +964,71 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private static bool IsUnclosableGeneric(MethodInfo m, string typeArgument) =>
             m.IsGenericMethodDefinition && string.IsNullOrEmpty(typeArgument);
+
+        /// <summary>
+        /// 实例方法"找不到"的文案。基线是拼写/参数个数提示；类型上存在同名泛型定义时换成定向指引
+        ///（NU-92，与静态侧的 "type inference could not fill &lt;T&gt;" 对称）：UCMD 不为泛型
+        /// 实例方法推断类型实参——无显式实参时三遍匹配全部跳过它（IsUnclosableGeneric），
+        /// 基线文案会把 agent 引向拼写/参数个数（BioMed 实测：浪费一轮）。候选的形参里有脚本
+        /// lambda 装不进的委托类型时把话说全：写了显式实参也过不了参数转换，直接指路。
+        /// 纯函数（只读反射元数据），便于直接测试。
+        /// </summary>
+        internal static string DescribeMissingInstanceMethod(
+            Type type, string methodName, int argCount, object[] args, string typeArgument)
+        {
+            args = args ?? Array.Empty<object>();
+            var candidates = type.GetMethods(MemberBindingFlags)
+                .Where(m => m.Name == methodName && m.IsGenericMethodDefinition)
+                .ToArray();
+            if (candidates.Length == 0)
+            {
+                return $"Method not found: {type.Name}.{methodName}({argCount} args). " +
+                       $"Tip: check the method name spelling and argument count (the method must be public). " +
+                       $"List candidate methods via listTypesInAssembly / reflection or consult the type's API documentation.";
+            }
+
+            var message = $"Method not found: {type.Name}.{methodName}({argCount} args) — '{methodName}' is a generic method: " +
+                          string.Join("; ", candidates.Select(m =>
+                              $"{m.Name}<{string.Join(", ", m.GetGenericArguments().Select(g => g.Name))}>(" +
+                              string.Join(", ", m.GetParameters().Select(p => PrettyTypeName(p.ParameterType))) + ")")) +
+                          ".";
+            if (string.IsNullOrEmpty(typeArgument))
+            {
+                message += " UCMD does not infer type arguments for generic instance methods — pass them explicitly " +
+                           $"(e.g. {methodName}<ConcreteType>(...)); the signature above names the type parameters to fill.";
+            }
+
+            // lambda 实参对不上委托白名单：即便类型实参写对了，参数转换那一关也过不了
+            var blocked = new List<string>();
+            foreach (var m in candidates)
+            {
+                var ps = m.GetParameters();
+                if (ps.Length != args.Length) continue;
+                for (var i = 0; i < ps.Length; i++)
+                {
+                    var pt = ps[i].ParameterType;
+                    if (args[i] is ScriptLambda && typeof(Delegate).IsAssignableFrom(pt) &&
+                        !ScriptLambda.IsWhitelistedDelegate(pt) && !blocked.Contains(PrettyTypeName(pt)))
+                        blocked.Add(PrettyTypeName(pt));
+                }
+            }
+            if (blocked.Count > 0)
+            {
+                message += " Note: its parameter is a " + string.Join(" / ", blocked) + " delegate — script lambdas convert only " +
+                           "to Func/Action/Predicate/Comparison/Converter, so this method cannot take a lambda even with the " +
+                           "type argument given. Use 'using System.Linq;' + Select(...).ToList() or a foreach loop instead.";
+            }
+            return message;
+        }
+
+        /// <summary>可读的类型名：泛型参数按名（TOutput），构造泛型按 C# 形态（Converter&lt;String, TOutput&gt;）。</summary>
+        private static string PrettyTypeName(Type t)
+        {
+            if (t.IsGenericParameter) return t.Name;
+            if (!t.IsGenericType) return t.Name;
+            var name = t.Name.Contains("`") ? t.Name.Substring(0, t.Name.IndexOf("`", StringComparison.Ordinal)) : t.Name;
+            return name + "<" + string.Join(", ", t.GetGenericArguments().Select(PrettyTypeName)) + ">";
+        }
 
         /// <summary>
         /// 脚本 lambda 实参只能装进委托形参（ConvertValue 对 ScriptLambda 的唯一转换路径）——

@@ -12,6 +12,19 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **`UNTERMINATED_STRING` llm_hint** — emitted first among the hints whenever a script fails on an
+  unterminated string literal (NU-99): a regular string cannot contain a raw line break; write `\n`, or
+  use a verbatim string `@"..."` or an interpolated string `$"..."` (both may span lines). The hint
+  states explicitly that *statements* may span lines — that sentence is the point: without it an agent
+  reads "multi-line statement → parse error" as "UCMD has no line continuation" (the NU-90 misreport)
+- **`Converter<T,TResult>` joins the lambda delegate whitelist (NU-92)** — `List<T>.ConvertAll<TOutput>`
+  and any other method whose parameter is a `Converter<T,TResult>` now accept a script lambda when the
+  type argument is written explicitly: `paths.ConvertAll<string>(p => Path.GetFileName(p))` returns a
+  `List<string>`, `paths.ConvertAll<int>(p => p.Length)` a `List<int>`; typed variables work too
+  (`Converter<string,int> c = s => s.Length;`). Same adapter shape as `Func<T,TResult>` and the same
+  lifetime rule (the lambda must run inside the script). The decision table
+  (`LambdaAdapters.DelegateFactoryNames`, T4-generated) gains exactly one entry — event delegates and
+  custom delegate types stay out
 - **`FINDOBJECTS_DONTSAVE_HIDDEN` runtime llm_hint (NU-95)** — `Object.FindObjectsOfType` /
   `FindObjectOfType` returning nothing (type and generic overloads, with or without the `Object.` prefix —
   the bare-call fallback now goes through the same context-carrying entry as targeted static calls) triggers
@@ -464,6 +477,41 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **An unterminated string literal is now a targeted error — including the shape that used to run
+  silently (NU-99, split out of NU-90)** — the lexer tolerates a missing closing quote (legacy
+  behavior), so the diagnosis fell to the parser, which reported whatever came next: the *next line's*
+  closing quote (`Unexpected token: '";'` — up to three errors for one cause, at the end of the quote)
+  or `<EOF>` (`var s = "unterminated` → `L2:1 Unexpected token: '<EOF>'` in a one-line file). Worse,
+  a quote lost at the end of a line was **accepted**: `log("hello` + line break + `);` ran as
+  `log("hello")` (C#: CS1010). Now `AntlrDriver` checks the token stream itself and reports exactly one
+  error at the literal's start — `Unterminated string literal` (regular), `Unterminated verbatim string
+  literal` (`@"`), `Unterminated interpolated string literal` (`$"`) — and discards the cascade that
+  follows it (after one unclosed quote, every later quote pairing is flipped). Scripts that relied on the
+  silent shape now fail; this is the only behavior change for previously-accepted input. Multi-line
+  statements are unaffected (both C# continuation styles parse) and so are multi-line verbatim /
+  interpolated strings. Background: this diagnostic is what produced NU-90 — an agent hit it on a
+  six-line `info += "…" +` chain, concluded "UCMD statements cannot span lines", and single-lined two
+  addons to work around it
+- **Error positions in `execute_script` / `execute_code` / `execute_stdin` are relative to the code you
+  passed — for `@param` scripts too (NU-90)** — a script declaring `@param` defaults runs with an
+  injected preamble (two comment lines plus one `var` line per parameter), and every reported line
+  number was counted in that preamble-augmented text: a 50-line addon reported `Line 52`, a runtime
+  error on line 3 came back as line 6, the `code` context window showed the injected `var` lines, and
+  the `EXCEPTION_CAUGHT` hint cited shifted lines. The response carried the offset (`line_offset`), but
+  only the Script Debugger window subtracted it — CLI, MCP and agents had no way to know. All positions
+  (parse errors, the `line N` inside the `Expected ';'` message, runtime errors with their code context,
+  slow-statement warnings, the `L<n>` references in `EXCEPTION_CAUGHT`) are converted back before the
+  result is returned and `line_offset` is always `0`. Breakpoint debugging is unaffected (it has always
+  addressed the injected text)
+- **Instance "method not found" names the generic signature instead of suggesting a typo (NU-92)** —
+  `paths.ConvertAll(p => …)` (no type argument) failed with `Method not found: List`1.ConvertAll(1 args).
+  Tip: check the method name spelling and argument count…`. UCMD does not infer type arguments for
+  generic *instance* methods, so the generic definition is skipped during overload matching; the message
+  now reads `'ConvertAll' is a generic method: ConvertAll<TOutput>(Converter<String, TOutput>). UCMD
+  does not infer type arguments for generic instance methods — pass them explicitly (e.g.
+  ConvertAll<ConcreteType>(...))`, mirroring what static generic calls already said. When a parameter is
+  a delegate type outside the lambda whitelist, it adds that the method cannot take a lambda at all and
+  points at `Select(...).ToList()` or a `foreach` loop. Non-generic misses keep the old text
 - **`UnityEngine` value types in responses now serialize compactly (NU-97)** — `Color` / `Color32` →
   `{r,g,b,a}`; `Vector2/3/4` and the `Int` variants → `{x,y(,z(,w))}`; `Quaternion` → `{x,y,z,w}`;
   `Rect` / `RectInt` → `{x,y,width,height}`; `Bounds` → `{center,size}`; `Matrix4x4` → `{e00..e33}`
@@ -1573,6 +1621,12 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Errors raised while resolving an instance method carried no source position (NU-92)** —
+  `Method not found: Object.Foobar(1 args)…` and every other runtime error thrown by the reflection
+  layer came back with `line` / `column` `-1` (text output showed no line at all). A position-less
+  runtime error now falls back to the statement being executed, the same rule every other runtime
+  error already followed; errors raised before any statement runs (e.g. an undeclared `@param` name)
+  keep `-1`
 - **A script response can no longer crash the Unity Editor with a StackOverflowException (NU-97)** —
   `execute_script` / `execute_code` responses carry the script's `return_value`, which can be any .NET object
   (and on a failed script it is whatever the last executed statement evaluated to — an assignment counts).

@@ -15,6 +15,12 @@ namespace UnityUse.ScriptExecutor.Antlr
         public int Column;
         public string Message = "";
 
+        /// <summary>
+        /// 未闭合字符串字面量的定向诊断（NU-99）：调用方据此追加定向 llm_hint。
+        /// 报错文案本身只说"哪里没闭合"，"语句可以跨行"这类反误判信息走提示通道。
+        /// </summary>
+        public bool UnterminatedString;
+
         public override string ToString() => $"L{Line}:{Column} {Message}";
     }
 
@@ -31,6 +37,20 @@ namespace UnityUse.ScriptExecutor.Antlr
             try
             {
                 var (tree, tokens) = RunAntlr(source, errors);
+
+                // 未闭合字符串字面量（NU-99）先于一切语法诊断。词法器对缺闭合引号是容忍的
+                //（STRING 规则的 '"'? 可选，legacy 行为），语法分析器看到的是合法 token，只能报
+                // "后面的 token 不对"——而那往往是下一行的闭合引号或 EOF；行尾漏引号的形态甚至
+                // 整段被静默接受。判定在 token 流上做（与词法器同一份输入，权威）
+                var unterminated = FindUnterminatedString(tokens);
+                if (unterminated != null)
+                {
+                    // 首个未闭合字符串之后引号配对全部翻转，其后的语法报错都是它的回声——
+                    // 只报这一条，级联全丢
+                    errors.Clear();
+                    errors.Add(unterminated);
+                    return (null, errors);
+                }
 
                 if (errors.Count > 0)
                 {
@@ -76,6 +96,80 @@ namespace UnityUse.ScriptExecutor.Antlr
             parser.ErrorHandler = new LegacyPositionErrorStrategy(errors);
 
             return (parser.program(), tokens);
+        }
+
+        // ==================== 未闭合字符串字面量（NU-99） ====================
+
+        /// <summary>
+        /// token 流上的未闭合字符串判定。三种形态：常规 STRING 扫到行尾/EOF 没遇到闭合引号；
+        /// 逐字字符串 @"..." 未闭合时整条规则不匹配——'@' 落成 UNKNOWN、其后的引号成为未闭合
+        /// STRING（按前一个 token 识别）；插值字符串 $"..." 的 INTERP_START 找不到配对的
+        /// INTERP_END。返回首个问题的定向报错（位置=字面量起始），没有则 null。
+        /// </summary>
+        private static AntlrParseError? FindUnterminatedString(CommonTokenStream tokens)
+        {
+            try
+            {
+                // GetTokens 先 Fill：解析器因错提前收束时，这里把余下的输入词法完
+                var all = tokens.GetTokens();
+                IToken? interpStart = null;
+                var interpDepth = 0;
+                for (var i = 0; i < all.Count; i++)
+                {
+                    var t = all[i];
+                    if (t.Type == UcmdLexer.STRING && !IsClosedString(t.Text!))
+                    {
+                        var verbatim = i > 0 && all[i - 1].Type == UcmdLexer.UNKNOWN && all[i - 1].Text == "@";
+                        var at = verbatim ? all[i - 1] : t;
+                        return new AntlrParseError
+                        {
+                            Line = at.Line,
+                            Column = at.Column + 1,
+                            UnterminatedString = true,
+                            Message = verbatim
+                                ? "Unterminated verbatim string literal: no closing '\"' found for the @\" starting here"
+                                : "Unterminated string literal: the string starting at this quote has no closing '\"' " +
+                                  "before the end of the line — a regular string cannot contain a line break"
+                        };
+                    }
+                    if (t.Type == UcmdLexer.INTERP_START)
+                    {
+                        // 嵌套插值：只记最外层的起点——那是脚本作者要回去看的位置
+                        if (interpDepth == 0) interpStart = t;
+                        interpDepth++;
+                    }
+                    else if (t.Type == UcmdLexer.INTERP_END && interpDepth > 0)
+                    {
+                        interpDepth--;
+                        if (interpDepth == 0) interpStart = null;
+                    }
+                }
+                if (interpStart != null)
+                    return new AntlrParseError
+                    {
+                        Line = interpStart.Line,
+                        Column = interpStart.Column + 1,
+                        UnterminatedString = true,
+                        Message = "Unterminated interpolated string literal: no closing '\"' found for the $\" starting here"
+                    };
+            }
+            catch (Exception)
+            {
+                // 词法中途抛出（如 '}' 导致 mode 栈下溢）：交给既有的异常/语法错误路径
+            }
+            return null;
+        }
+
+        /// <summary>STRING token 文本是否带着闭合引号结束（转义对里的 '\"' 不算闭合）。</summary>
+        private static bool IsClosedString(string text)
+        {
+            for (var i = 1; i < text.Length; i++)
+            {
+                var c = text[i];
+                if (c == '\\') i++;
+                else if (c == '"') return true;
+            }
+            return false;
         }
 
         // ==================== 严格分号诊断（2026-10） ====================

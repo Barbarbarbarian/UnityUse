@@ -10,7 +10,7 @@ namespace UnityUse.ScriptExecutor
     /// <summary>
     /// ScriptLambda 的白名单委托适配器（T4 生成）。Func&lt;T1..Tn,TResult&gt; /
     /// Action&lt;T1..Tn&gt;（n ≤ 16，.NET BCL 全幅）+ Predicate&lt;T&gt; /
-    /// Comparison&lt;T&gt;。body 回调进解释器（ScriptLambda.InvokeBody），结果经 owner
+    /// Comparison&lt;T&gt; / Converter&lt;T,TResult&gt;。body 回调进解释器（ScriptLambda.InvokeBody），结果经 owner
     /// 的 ConvertResult 家族按目标类型收口。工厂方法经 MakeGenericMethod 用委托自身的
     /// 泛型实参实例化——代码库既有反射路径，IL2CPP 同风险类，无新依赖。
     /// 白名单边界 = 委托族（计算型 BCL 委托）而非 arity：UnityAction 等事件委托不在
@@ -59,6 +59,7 @@ namespace UnityUse.ScriptExecutor
             { typeof(Func<,,,,,,,,,,,,,,,,>), nameof(Func16) },
             { typeof(Predicate<>), nameof(PredicateOf) },
             { typeof(Comparison<>), nameof(ComparisonOf) },
+            { typeof(Converter<,>), nameof(ConverterOf) },
         };
 
         // ---- Func 家族：结果经 ConvertResult 按目标类型收口 ----
@@ -174,5 +175,11 @@ namespace UnityUse.ScriptExecutor
 
         internal static Comparison<T> ComparisonOf<T>(ScriptLambda.BodyFn body, ScriptLambda owner)
             => (x1, x2) => owner.ConvertToInt(body(new object?[] { x1, x2 }));
+
+        // ---- 转换委托：List<T>.ConvertAll / Array.ConvertAll 的形参。形状同 Func<T,TResult>，
+        //      但委托类型不同（.NET 委托间无协变），需要独立的适配器（NU-92）----
+
+        internal static Converter<T, TResult> ConverterOf<T, TResult>(ScriptLambda.BodyFn body, ScriptLambda owner)
+            => x => (TResult)owner.ConvertResult(typeof(TResult), body(new object?[] { x }))!;
     }
 }

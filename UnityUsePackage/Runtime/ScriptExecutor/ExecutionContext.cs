@@ -431,9 +431,15 @@ namespace UnityUse.ScriptExecutor
         /// <summary>
         /// 获取指定行号的代码上下文（前后各 2 行）
         /// </summary>
-        public string? GetCodeContext(int line)
+        public string? GetCodeContext(int line) => FormatCodeContext(SourceLines, line);
+
+        /// <summary>
+        /// 按行数组渲染代码上下文（前后各 2 行，出错行带 "// ← here"）。独立成静态函数：
+        /// 行坐标与行数组必须配套——@param 注入脚本的错误换算回调用方坐标后，要拿调用方
+        /// 的原始脚本来渲染（ScriptCommands.RemapLinesToSource）
+        /// </summary>
+        public static string? FormatCodeContext(string[]? lines, int line)
         {
-            var lines = SourceLines;
             if (lines == null || lines.Length == 0 || line <= 0 || line > lines.Length)
                 return null;
 

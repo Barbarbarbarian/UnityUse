@@ -345,6 +345,10 @@ namespace UnityUse.ScriptExecutor
         private static ExecuteScriptResult ExecuteScriptCore(string script, string? contextObjectPath, Dictionary<string, object>? args)
         {
             var result = new ExecuteScriptResult { success = true };
+            // 参数注入会改写 script；行号换算与代码上下文渲染都要调用方传入的原始文本
+            var originalScript = script;
+            // @param 注入前导的行数。> 0 时执行器给出的一切行号都是注入后脚本的坐标
+            int lineOffset = 0;
 
             // LLM 提示检查(检查常见错误模式)——无论成功/失败/语法错误都返回,
             // 语法错误时 LLM 最需要这些提示,因此必须在任何提前 return 之前填充
@@ -354,9 +358,8 @@ namespace UnityUse.ScriptExecutor
             {
                 // 注入参数变量（包含默认值处理）。放在 try 内：注入失败时变成结构化脚本错误，
                 // 而不是逃逸成 CommandHandler 的泛化 "Handler error"。
-                int lineOffset;
                 (script, lineOffset) = InjectParameters(script, args ?? new Dictionary<string, object>());
-                result.line_offset = lineOffset;  // 记录行号偏移量供调用者使用
+                result.line_offset = lineOffset;  // 记录行号偏移量供调用者使用（返回前由 RemapLinesToSource 归零）
 
                 Program program;
 
@@ -392,6 +395,11 @@ namespace UnityUse.ScriptExecutor
                     //（字面量里的 "time: 5" 不得触发），判定收在 LlmHintChecker.HasNamedArgumentCall
                     if (LlmHintChecker.HasNamedArgumentCall(script))
                         result.llm_hints.Add(LlmHintChecker.NamedArgumentsHint());
+                    // 未闭合字符串（NU-99）：报错本身只说"哪里没闭合"，这里补上反误判信息
+                    //（语句可以跨行、字符串里的换行怎么写）。插在最前——它是本次失败的直接
+                    // 原因，其余源码级提示只是一般性模式警告
+                    if (antlrErrors.Any(e => e.UnterminatedString))
+                        result.llm_hints.Insert(0, LlmHintChecker.UnterminatedStringHint());
                     return result;
                 }
 
@@ -534,6 +542,11 @@ namespace UnityUse.ScriptExecutor
             }
             finally
             {
+                // 行号坐标（NU-90）：与 LogScriptFailure 同在 finally——所有退出路径（解析失败
+                // 提前 return / 异常 / 执行失败）都要过，且必须先于日志落盘，get_logs 取回的
+                // 行号才与响应一致
+                RemapLinesToSource(result, originalScript, lineOffset);
+
                 // 失败时把错误打到 Unity 日志（get_logs 只捕获 UnityEngine.Debug 输出）。
                 // 放在 finally 里：无论从哪个路径返回（解析失败提前 return / 异常 / 执行失败）都覆盖，
                 // 否则脚本解析/运行失败在 get_logs 里完全静默，用户无法区分"编译失败 / 脚本未加载 / 运行崩溃"。
@@ -559,7 +572,7 @@ namespace UnityUse.ScriptExecutor
             public ScriptResultData? data;
             public List<ExecuteScriptError>? errors;  // 所有错误（统一使用 errors）
             public string? script_path;  // 实际加载的脚本路径
-            public int line_offset;  // 参数注入导致的行号偏移量
+            public int line_offset;  // 恒为 0：errors[].line 返回前已换算到调用方坐标（RemapLinesToSource）；保留仅为线协议兼容
             public List<LlmHint> llm_hints = new List<LlmHint>();  // LLM 提示（顶层，确保语法错误时也能返回）
         }
 
@@ -572,6 +585,82 @@ namespace UnityUse.ScriptExecutor
             public string? code;          // 错误上下文代码
             public string? stack_trace;
             public string? variable_dump; // 错误发生时的变量 dump
+        }
+
+        #endregion
+
+        #region 行号坐标换算（NU-90）
+
+        /// <summary>"Expected ';'" 定向报错文案里内嵌的语句结束行号（AntlrDriver.DiagnoseMissingSemicolons）。</summary>
+        private static readonly Regex StatementEndsAtLine = new Regex(@"statement ends at line (\d+)");
+
+        /// <summary>EXCEPTION_CAUGHT 提示文案里的行号（ExecutorBase 的 "at L{n}"）。</summary>
+        private static readonly Regex LineRef = new Regex(@"\bL(\d+)\b");
+
+        /// <summary>
+        /// 把结果里的行号从"注入后脚本的坐标"换算回"调用方传入脚本的坐标"。
+        /// <para>
+        /// 带 @param 的脚本执行前会在开头拼一段前导（2 行注释 + 每个参数一行声明，见
+        /// ScriptParameterHelper.InjectParameters），解析错误、运行期错误、慢语句警告、
+        /// EXCEPTION_CAUGHT 提示里的行号因此整体后移 lineOffset 行——50 行的脚本报 Line 52，
+        /// agent 无从定位。契约：响应里的位置一律相对调用方传入的代码（execute_code 的
+        /// "行号相对传入代码"承诺，对带参数的脚本同样兑现）。
+        /// </para>
+        /// <para>
+        /// 只动结果，不动执行器：断点调试（DebugCommands）按注入后坐标下断点，那边不受影响。
+        /// line_offset 字段随之归零——它此前只有 Script Debugger 窗口会减，对 0 的减法是空操作。
+        /// </para>
+        /// <para>internal：纯结果变换，直接以构造的结果对象做单元测试。</para>
+        /// </summary>
+        internal static void RemapLinesToSource(ExecuteScriptResult result, string originalScript, int lineOffset)
+        {
+            if (lineOffset <= 0) return;
+
+            var sourceLines = originalScript.Split('\n');
+            if (result.errors != null)
+            {
+                foreach (var error in result.errors)
+                    RemapError(error, sourceLines, lineOffset);
+            }
+
+            var warnings = result.data?.slow_statement_warnings;
+            if (warnings != null)
+            {
+                // 前导里的声明不可能成为慢语句——行号必然在调用方脚本内
+                foreach (var warning in warnings)
+                    warning.line -= lineOffset;
+            }
+
+            foreach (var hint in result.llm_hints)
+            {
+                if (hint.code != "EXCEPTION_CAUGHT") continue;
+                // 文案形如 "exception caught at L12 handled by catch at L14: <异常消息>"——只换算
+                // 冒号前的两处；异常消息正文里的 "L5"（图层名之类）不是行号
+                var separator = hint.message.IndexOf(": ", StringComparison.Ordinal);
+                var head = separator >= 0 ? hint.message.Substring(0, separator) : hint.message;
+                var tail = separator >= 0 ? hint.message.Substring(separator) : "";
+                hint.message = LineRef.Replace(head, m => "L" + (int.Parse(m.Groups[1].Value) - lineOffset)) + tail;
+            }
+
+            result.line_offset = 0;
+        }
+
+        private static void RemapError(ExecuteScriptError error, string[] sourceLines, int lineOffset)
+        {
+            if (error.line <= 0) return;   // 无位置的报错（如参数未声明——注入本身就失败了）
+
+            // 前导是生成的代码，调用方脚本里没有对应行：指到第 1 行并在文案里说明出处
+            var inPreamble = error.line <= lineOffset;
+            var line = inPreamble ? 1 : error.line - lineOffset;
+
+            error.message = StatementEndsAtLine.Replace(error.message,
+                m => "statement ends at line " + (int.Parse(m.Groups[1].Value) - lineOffset));
+            if (inPreamble)
+                error.message = "[error in the injected @param preamble, not in your script] " + error.message;
+
+            error.line = line;
+            if (!string.IsNullOrEmpty(error.code))
+                error.code = inPreamble ? null : ExecutionContext.FormatCodeContext(sourceLines, line);
         }
 
         #endregion

@@ -1,0 +1,10 @@
+var info = "a"
+    + "b";
+var info2 = "c" +
+    "d";
+info +=
+    "e";
+var chain = new System.Text.StringBuilder()
+    .Append("x")
+    .Append("y");
+return info + "|" + info2 + "|" + chain.ToString();
