@@ -64,6 +64,9 @@ namespace UnityUse.Editor.Utils
             public List<string> blocked_assemblies = new();
             /// <summary>被跳过程序集 → 阻塞它的本轮失败根因。</summary>
             public Dictionary<string, List<string>> blocked_by = new();
+            /// <summary>本次刷新真正重建了的程序集（dll 的 LastWriteTimeUtc 不早于任务起点，NU-118）。
+            /// pre-state 时未知、恒为空；完成裁决里由 RefreshTaskCoordinator 填。</summary>
+            public List<string> compiled_assemblies = new();
         }
 
         /// <summary>
@@ -198,6 +201,56 @@ namespace UnityUse.Editor.Utils
             if (consecutiveStreak < 2 || consecutiveStreak > 3) return null;
             return $" (refresh #{consecutiveStreak} in a row with nothing to compile — " +
                    "if you expected new code to compile, run status instead of re-refreshing)";
+        }
+
+        /// <summary>dll mtime 早于任务起点多少以内仍算"本次重建"：吸收文件系统时间戳粒度与时钟微调。
+        /// 必须小于 RefreshTaskCoordinator 的编译后静默窗（2 s）——否则紧跟着上一次真编译的重刷会把
+        /// 那次编译的 dll 算到自己头上。</summary>
+        internal const int CompiledSlackSeconds = 1;
+        private const int MaxCompiledInNote = 8;
+
+        /// <summary>
+        /// NU-118：哪些程序集在本次刷新里真的被重建了——dll 的 LastWriteTimeUtc 不早于任务起点即算。
+        /// pre-state 对磁盘上尚未导入的新文件是盲的（新建 asmdef 时 pre 与 post 都是 up_to_date），
+        /// 只看 pre/post 会把一次真编译判成空刷。dll 是否被重写不依赖 AssetDatabase 的可见性：Bee 对
+        /// 相同输出早切、不重写 dll，所以真·空刷这里恒为空；新程序集的 dll 一定出现在这里。
+        /// 纯函数（候选由调用方采集，headless 单测用临时文件锁定时间边界）。
+        /// </summary>
+        internal static List<string> CompiledSince(DateTime taskStartedUtc, IEnumerable<(string Assembly, string DllPath)> dlls)
+        {
+            var threshold = taskStartedUtc.ToUniversalTime();
+            if (threshold.Ticks > CompiledSlackSeconds * TimeSpan.TicksPerSecond)
+                threshold = threshold.AddSeconds(-CompiledSlackSeconds);
+            var compiled = new List<string>();
+            foreach (var (assembly, dllPath) in dlls)
+            {
+                try
+                {
+                    if (System.IO.File.Exists(dllPath) && System.IO.File.GetLastWriteTimeUtc(dllPath) >= threshold)
+                        compiled.Add(assembly);
+                }
+                catch (Exception)
+                {
+                    // 单个 dll 的 IO 故障不拖垮裁决（与 SafeVerdict 的 fail-open 一致）
+                }
+            }
+            compiled.Sort(StringComparer.Ordinal);
+            return compiled;
+        }
+
+        /// <summary>
+        /// up_to_date 且本次刷新确有重建时的 note（NU-118）。原文案"nothing to compile"紧跟在一次
+        /// 真编译之后，读起来像编译没发生；这里改为陈述编译了什么。完整列表在 compiled_assemblies。
+        /// </summary>
+        public static string CompiledRefreshNote(List<string> compiledAssemblies)
+        {
+            var shown = string.Join(", ", compiledAssemblies.Take(MaxCompiledInNote));
+            var more = compiledAssemblies.Count > MaxCompiledInNote
+                ? $" +{compiledAssemblies.Count - MaxCompiledInNote} more (full list: compiled_assemblies)"
+                : "";
+            return $"this refresh compiled {compiledAssemblies.Count} " +
+                   $"{(compiledAssemblies.Count == 1 ? "assembly" : "assemblies")}: {shown}{more} — " +
+                   "no script sources remain newer than their dlls.";
         }
 
         private static string Truncate(string s)

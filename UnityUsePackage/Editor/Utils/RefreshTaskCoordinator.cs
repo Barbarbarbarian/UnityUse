@@ -46,6 +46,9 @@ namespace UnityUse.Editor.Utils
             public bool reloadExpected;
             public bool unexpectedReload;
             public bool recoveredAfterReload;
+            /// <summary>本次刷新的起点（import 之前）。完成裁决据此判断有没有 dll 被重建（NU-118）；
+            /// 早于本字段加入的 payload 为空，此时退回 compileRequestedUtc。</summary>
+            public string taskStartedUtc = "";
             public string compileRequestedUtc = "";
             public string compileFinishedUtc = "";
             public string reloadStartedUtc = "";
@@ -91,6 +94,9 @@ namespace UnityUse.Editor.Utils
 
                 TaskRegistry.SetPhase(taskId, PhaseImport);
                 Debug.Log($"[UnityUse] ===== {SceneCommands.MarkerRefreshTriggered} id={taskId} @ {DateTime.Now:o} =====");
+
+                // 必须早于 import：import 本身就可能触发编译并重写 dll（NU-118）
+                state.taskStartedUtc = UtcNow().ToString("o");
 
                 var importSw = Stopwatch.StartNew();
                 if (ImportOverrideForTest != null) ImportOverrideForTest();
@@ -344,11 +350,23 @@ namespace UnityUse.Editor.Utils
             EditorCompileGate.ClearRequest(taskId);
             RefreshStallWatchdog.Disarm(taskId);
 
-            // ILPP 等项目即使无可编译也会 reload：只有 pre/post 都 up_to_date 才是空刷；
-            // 真实编译（pre stale/never/failed）必须清零，不能靠 reason=reloaded 区分。
+            // NU-118：完成裁决里陈述这次刷新到底编译了什么。pre-state 对磁盘上尚未导入的新文件是盲的
+            //（新建 asmdef 时 pre 与 post 都是 up_to_date），只有 dll 是否被重写能证明真编译发生过。
+            var compiled = CollectCompiledAssemblies(state, status);
+            if (compiled.Count > 0)
+            {
+                verdict.compiled_assemblies = compiled;
+                if (verdict.state == RefreshCompileNote.StateUpToDate)
+                    verdict.note = RefreshCompileNote.CompiledRefreshNote(compiled);
+            }
+
+            // ILPP 等项目即使无可编译也会 reload：只有 pre/post 都 up_to_date 且没有任何 dll 被重建
+            // 才是空刷；真实编译（pre stale/never/failed，或本次有 dll 重建）必须清零，不能靠
+            // reason=reloaded 区分。
             if (status == TaskRegistry.StatusCompleted &&
                 verdict.state == RefreshCompileNote.StateUpToDate &&
-                state.preState == RefreshCompileNote.StateUpToDate)
+                state.preState == RefreshCompileNote.StateUpToDate &&
+                compiled.Count == 0)
             {
                 var streak = SessionState.GetInt(NoOpStreakKey, 0) + 1;
                 SessionState.SetInt(NoOpStreakKey, streak);
@@ -372,6 +390,30 @@ namespace UnityUse.Editor.Utils
                 reload_ms = reloadMs,
             };
             TaskRegistry.Complete(taskId, status, result, errorType, errorMessage);
+        }
+
+        /// <summary>本次刷新起点之后被重建的程序集；非完成态、起点未知或采集失败时为空（退回旧判定）。</summary>
+        private static List<string> CollectCompiledAssemblies(RefreshTaskState state, string status)
+        {
+            if (status != TaskRegistry.StatusCompleted) return new List<string>();
+            var sinceText = state.taskStartedUtc.Length > 0 ? state.taskStartedUtc : state.compileRequestedUtc;
+            if (sinceText.Length == 0 ||
+                !DateTime.TryParse(sinceText, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var since))
+                return new List<string>();
+            try
+            {
+                var sinceUtc = since.ToUniversalTime();
+                return CompiledAssembliesOverrideForTest != null
+                    ? CompiledAssembliesOverrideForTest(sinceUtc)
+                    : SceneCommands.AssembliesCompiledSince(sinceUtc);
+            }
+            catch (Exception ex)
+            {
+                // 采集故障不拖垮完成裁决（与 SafeVerdict 同一 fail-open 策略）；代价只是这次没有
+                // 重建证据，按空刷处理——与 NU-118 之前的行为一致
+                Debug.LogWarning($"[UnityUse] script_compile: compiled-assembly scan failed: {ex.Message}");
+                return new List<string>();
+            }
         }
 
         private static List<TaskRecord> ActiveRefreshTasks() =>
@@ -432,6 +474,8 @@ namespace UnityUse.Editor.Utils
         }
 
         public static Func<RefreshCompileNote.ScriptCompileVerdict>? VerdictOverrideForTest;
+        /// <summary>替换"任务起点之后被重建的程序集"的磁盘采集（单测不得依赖测试工程 Library 的真实 mtime）。</summary>
+        public static Func<DateTime, List<string>>? CompiledAssembliesOverrideForTest;
         public static Func<DateTime>? UtcNowOverrideForTest;
         public static bool? IsCompilingOverrideForTest;
         public static bool? IsUpdatingOverrideForTest;

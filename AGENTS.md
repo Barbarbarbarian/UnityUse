@@ -97,6 +97,10 @@ cd UnityUseCli && dotnet run -- scan
 # Step 0 (2026-10-31): every refresh_assets response carries `script_compile` (state + note) —
 # the server-side freshness verdict; `UnityUse status` pulls the full snapshot
 # (identity/play/compile/USL). Read those before hand-rolling any freshness check.
+# Completion verdict (2026-11-27): `script_compile.compiled_assemblies` lists the assemblies that
+# refresh actually rebuilt (dll written at/after the refresh start). The `refresh #N in a row with
+# nothing to compile` pointer only counts refreshes with none — a brand-new assembly compiled from
+# not-yet-imported files is reported as compiled, never as a no-op (NU-118).
 # Failed state (2026-11-25): failed_assemblies = assemblies that failed in the LAST compile round
 # only; blocked_assemblies/blocked_by = assemblies skipped because an upstream dependency failed
 # (earlier errors are stale — fix the failed roots, do not edit the blocked ones); first_error comes

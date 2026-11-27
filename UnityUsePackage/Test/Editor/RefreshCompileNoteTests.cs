@@ -30,6 +30,7 @@ namespace UnityUse.Test
             StringAssert.DoesNotContain("any edit", v.note);
             Assert.IsEmpty(v.stale_assemblies);
             Assert.IsEmpty(v.never_assemblies);
+            Assert.IsEmpty(v.compiled_assemblies, "pre-state cannot know what the refresh will compile (NU-118)");
         }
 
         [Test]
@@ -269,6 +270,54 @@ namespace UnityUse.Test
             StringAssert.Contains("run status", RefreshCompileNote.NoOpPointer(3)!);
             Assert.IsNull(RefreshCompileNote.NoOpPointer(4), "an agent that ignored two pointers will not read the fourth — stop repeating");
             Assert.IsNull(RefreshCompileNote.NoOpPointer(17));
+        }
+
+        [Test]
+        public void CompiledSince_UsesDllWriteTimeAgainstTaskStart_WithSlack()
+        {
+            var dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "nu118_" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(dir);
+            try
+            {
+                var start = new System.DateTime(2026, 11, 27, 13, 37, 36, System.DateTimeKind.Utc);
+                string Dll(string name, System.DateTime? writtenUtc)
+                {
+                    var path = System.IO.Path.Combine(dir, name + ".dll");
+                    if (writtenUtc == null) return path;   // 从未编译过
+                    System.IO.File.WriteAllText(path, "x");
+                    System.IO.File.SetLastWriteTimeUtc(path, writtenUtc.Value);
+                    return path;
+                }
+
+                var candidates = new (string, string)[]
+                {
+                    ("WrittenDuringRefresh", Dll("a", start.AddSeconds(2))),            // 本次刷新重建
+                    ("WrittenJustBeforeStart", Dll("b", start.AddMilliseconds(-400))),  // slack 以内：时间戳粒度
+                    ("WrittenEarlier", Dll("c", start.AddSeconds(-3))),                 // 上一次编译的产物
+                    ("NeverBuilt", Dll("d", null)),
+                };
+
+                var compiled = RefreshCompileNote.CompiledSince(start, candidates);
+
+                CollectionAssert.AreEqual(new[] { "WrittenDuringRefresh", "WrittenJustBeforeStart" }, compiled);
+            }
+            finally
+            {
+                System.IO.Directory.Delete(dir, true);
+            }
+        }
+
+        [Test]
+        public void CompiledRefreshNote_NamesAssemblies_TruncatesTheList()
+        {
+            StringAssert.Contains("this refresh compiled 1 assembly: AtpDemo.Runtime",
+                RefreshCompileNote.CompiledRefreshNote(new List<string> { "AtpDemo.Runtime" }));
+
+            var many = Enumerable.Range(0, 11).Select(i => "Asm" + i).ToList();
+            var note = RefreshCompileNote.CompiledRefreshNote(many);
+            StringAssert.Contains("this refresh compiled 11 assemblies: Asm0, Asm1, Asm2, Asm3, Asm4, Asm5, Asm6, Asm7 " +
+                                  "+3 more (full list: compiled_assemblies)", note);
+            StringAssert.DoesNotContain("Asm8", note);
         }
     }
 }

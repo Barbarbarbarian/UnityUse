@@ -44,7 +44,7 @@ UnityUse help <command>          # detailed help
 | `execute_code --code '...' \| --code-b64 <b64>` | Execute inline UCMD code (1-3 line probes; same semantics as execute_script) |
 | `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer) |
 | `await_log --filter=REGEX [--since=TS] [--timeout=SEC]` | Block until a log line matches (stub+marker consumer; 0=hit, 5=timeout retryable; pass the stub's --since for async markers) |
-| `refresh_assets` | Force asset refresh + recompile; returns `task_id` + PRE-REFRESH verdict. In Play it first waits for EnteredEditMode, then compiles, and does not resume Play. Completion carries the final post-state and play_mode_before/action/after |
+| `refresh_assets` | Force asset refresh + recompile; returns `task_id` + PRE-REFRESH verdict. In Play it first waits for EnteredEditMode, then compiles, and does not resume Play. Completion carries the final post-state and play_mode_before/action/after, plus `script_compile.compiled_assemblies` — the assemblies this refresh actually rebuilt (a brand-new assembly compiled from unimported files is reported there, not as "nothing to compile") |
 | `status [--task-id ID \| --tasks]` | One-shot read-only instance snapshot, or query one Task / list active+recent Tasks (no request-id workflow) |
 | `capture_screenshot [--view=scene\|game] [--output=PATH]` | Capture screenshot; asynchronous paths return `task_id` and complete only when the file verdict is known |
 | `play_mode [--action=enter\|exit\|toggle]` | Enter/exit Play mode (Editor only); returns a reload-surviving `task_id`, wait for `task completed id=<id>` |

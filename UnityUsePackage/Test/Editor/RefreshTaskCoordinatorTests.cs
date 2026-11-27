@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
@@ -32,6 +33,7 @@ namespace UnityUse.Test.Editor
             RefreshTaskCoordinator.PlayingOverrideForTest = false;
             RefreshTaskCoordinator.PlayingOrWillChangeOverrideForTest = false;
             RefreshTaskCoordinator.ImportOverrideForTest = null;
+            RefreshTaskCoordinator.CompiledAssembliesOverrideForTest = _ => new List<string>();
             SceneCommands.PlayModeOverrideForTest = null;
             RefreshTaskCoordinator.SetRecoveryForTest(true);
         }
@@ -40,6 +42,7 @@ namespace UnityUse.Test.Editor
         public void TearDown()
         {
             RefreshTaskCoordinator.VerdictOverrideForTest = null;
+            RefreshTaskCoordinator.CompiledAssembliesOverrideForTest = null;
             RefreshTaskCoordinator.UtcNowOverrideForTest = null;
             RefreshTaskCoordinator.IsCompilingOverrideForTest = null;
             RefreshTaskCoordinator.IsUpdatingOverrideForTest = null;
@@ -231,7 +234,93 @@ namespace UnityUse.Test.Editor
             Assert.AreEqual(0, PendingActionQueue.PendingCount);
             Assert.AreEqual(1, SessionState.GetInt("UnityUse.Refresh.NoOpStreak", 0),
                 "pre/post up_to_date 的 ILPP 空 reload 同样算 no-op");
+            CollectionAssert.IsEmpty(
+                record.result!["script_compile"]!["compiled_assemblies"]!.ToObject<string[]>(),
+                "没有 dll 被重建——这个空列表正是它算 no-op 的依据（NU-118）");
         }
+
+        [Test]
+        public void NewAssemblyCompiled_PreAndPostUpToDate_ResetsStreakInsteadOfCountingNoOp()
+        {
+            var first = NewStartedTask(NoOpPayload);
+            RefreshTaskCoordinator.BeforePendingTick();
+            var second = NewStartedTask(NoOpPayload);
+            RefreshTaskCoordinator.BeforePendingTick();
+            Assert.AreEqual(2, SessionState.GetInt("UnityUse.Refresh.NoOpStreak", 0));
+
+            // NU-118：磁盘上新建的程序集对 pre-state 不可见 → pre/post 都是 up_to_date，但 dll 确被重建
+            RefreshTaskCoordinator.CompiledAssembliesOverrideForTest = _ => new List<string> { "Nu118Probe" };
+            var real = NewStartedTask(NoOpPayload);
+            RefreshTaskCoordinator.OnCompilationFinished(new[] { real });
+            SimulateDomainReload();
+
+            var record = TaskRegistry.Get(real)!;
+            Assert.AreEqual(TaskRegistry.StatusCompleted, record.status);
+            Assert.AreEqual(0, SessionState.GetInt("UnityUse.Refresh.NoOpStreak", 0), "真编译必须清零计数");
+            var note = record.result!["script_compile"]!["note"]!.Value<string>();
+            StringAssert.DoesNotContain("in a row with nothing to compile", note);
+            StringAssert.Contains("this refresh compiled 1 assembly: Nu118Probe", note);
+            CollectionAssert.AreEqual(new[] { "Nu118Probe" },
+                record.result["script_compile"]["compiled_assemblies"]!.ToObject<string[]>());
+        }
+
+        [Test]
+        public void CompiledAssemblies_AreDisclosedEvenWhenPreStateWasStale()
+        {
+            RefreshTaskCoordinator.CompiledAssembliesOverrideForTest = _ => new List<string> { "Game.Runtime", "Game.Tests" };
+            var real = NewStartedTask(NoOpPayload, RefreshCompileNote.StateStale);
+            RefreshTaskCoordinator.OnCompilationFinished(new[] { real });
+            SimulateDomainReload();
+
+            var scriptCompile = TaskRegistry.Get(real)!.result!["script_compile"]!;
+            StringAssert.Contains("this refresh compiled 2 assemblies: Game.Runtime, Game.Tests",
+                scriptCompile["note"]!.Value<string>());
+            CollectionAssert.AreEqual(new[] { "Game.Runtime", "Game.Tests" },
+                scriptCompile["compiled_assemblies"]!.ToObject<string[]>());
+        }
+
+        [Test]
+        public void Execute_RecordsTaskStartBeforeImportAndCompileRequestAfterIt()
+        {
+            var id = TaskRegistry.Schedule(SceneCommands.KindRefreshAssets);
+            TaskRegistry.Start(id);
+            PendingActionQueue.Enqueue(id, SceneCommands.KindRefreshAssets,
+                RefreshTaskCoordinator.CreatePayload(RefreshCompileNote.StateUpToDate, "edit"),
+                PendingActionQueue.PolicyPreserve, SceneCommands.MarkerRefreshTriggered);
+            var intent = PendingActionQueue.GetIntent(id)!;
+            intent.status = PendingActionQueue.StatusStarted;
+            PendingActionQueue.UpdatePayload(id, intent.payloadJson!);
+            RefreshTaskCoordinator.ImportOverrideForTest = () => _now = _now.AddSeconds(5);
+
+            Assert.IsTrue(RefreshTaskCoordinator.Execute(intent));
+
+            // 必须走类型化的反序列化（同生产 ReadState）：JObject.Parse 再强转 string 会把 ISO 时间戳
+            // 变成 "11/02/2026 03:14:22"——那是 JObject 路径的行为，不是 payload 的真实内容
+            var state = JsonConvert.DeserializeObject<Dictionary<string, string>>(
+                PendingActionQueue.GetIntent(id)!.payloadJson!)!;
+            Assert.AreEqual("2026-11-02T03:14:22.0000000Z", state["taskStartedUtc"],
+                "起点必须取 import 之前：import 本身就可能触发编译并重写 dll");
+            Assert.AreEqual("2026-11-02T03:14:27.0000000Z", state["compileRequestedUtc"]);
+        }
+
+        [Test]
+        public void SceneCommandsCollector_OnlyListsAssembliesWithARewrittenDll()
+        {
+            // 真实磁盘采集的冒烟：不依赖具体程序集，只约束形状与边界
+            var projectRoot = System.IO.Directory.GetParent(UnityEngine.Application.dataPath)!.FullName;
+            var sinceNow = SceneCommands.AssembliesCompiledSince(DateTime.UtcNow);
+            CollectionAssert.IsEmpty(sinceNow, "此刻没有任何 dll 是在'现在之后'写的");
+
+            var sinceEpoch = SceneCommands.AssembliesCompiledSince(DateTime.MinValue);
+            Assert.IsNotNull(sinceEpoch);
+            CollectionAssert.AreEquivalent(sinceEpoch.OrderBy(n => n, StringComparer.Ordinal).ToList(), sinceEpoch,
+                "结果按 Ordinal 排序，便于阅读与对比");
+            foreach (var name in sinceEpoch)
+                Assert.IsTrue(System.IO.File.Exists(System.IO.Path.Combine(projectRoot, "Library", "ScriptAssemblies", name + ".dll")),
+                    $"{name}: 列表里的程序集必须有 dll");
+        }
+
+        private const string NoOpPayload = "{\"compileRequestedUtc\":\"2026-11-02T03:14:11.0000000Z\"}";
 
         [Test]
         public void PostReloadStale_Raced_NamesRaceAndSaysRefreshAgain()

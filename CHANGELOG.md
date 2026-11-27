@@ -1717,6 +1717,16 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`refresh_assets` no longer counts a real compile as an empty refresh (NU-118)** — after a refresh that
+  compiled a brand-new assembly (an asmdef and sources created on disk, invisible to the pre-refresh
+  verdict), the completion note still appended `refresh #N in a row with nothing to compile` and the no-op
+  streak kept counting — the opposite of what had just happened, read by agents as "the new code did not
+  compile / stop refreshing". The completion verdict now also looks at what was actually rebuilt: any dll
+  under `Library/ScriptAssemblies` written at or after the refresh's start counts as compiled. Bee does not
+  rewrite a dll for identical output, so a genuinely empty refresh still counts as a no-op. The completion's
+  `script_compile` gains `compiled_assemblies` (the assemblies this refresh rebuilt), and its note names
+  them — `this refresh compiled 2 assemblies: AtpDemo.Runtime, AtpDemo.Tests — no script sources remain
+  newer than their dlls.` — instead of `nothing to compile`
 - **Extension methods accept explicit type arguments when `this` is generic — `Select<T>` / `OrderBy<T>`
   work (NU-101)** — `xs.Select<int>(s => s.Length)` and `xs.OrderBy<string, int>(s => s.Length)` failed with
   `Method not found … Tip: check the method name spelling`: the compatibility guard for an explicit type

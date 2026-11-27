@@ -927,6 +927,18 @@ namespace UnityUse.Editor.Commands
             return RefreshCompileNote.Compose(stale, never, failed, EditorApplication.isFocused, newestDllMtime, preState, raced, blocked);
         }
 
+        /// <summary>
+        /// NU-118：任务起点之后被重建的程序集名（dll 路径约定同上）。只看 Library/ScriptAssemblies——
+        /// Player 脚本编译的事件带 Temp/ 下的输出路径，不属于编辑器程序集。
+        /// </summary>
+        internal static List<string> AssembliesCompiledSince(DateTime taskStartedUtc)
+        {
+            var projectRoot = System.IO.Directory.GetParent(Application.dataPath)!.FullName;
+            var dllDir = System.IO.Path.Combine(projectRoot, "Library", "ScriptAssemblies");
+            return RefreshCompileNote.CompiledSince(taskStartedUtc,
+                CompilationPipeline.GetAssemblies().Select(asm => (asm.name, System.IO.Path.Combine(dllDir, asm.name + ".dll"))));
+        }
+
     }
 
     /// <summary>
