@@ -1724,6 +1724,11 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Sample `castle_pb.ucmd` names its parts correctly (NU-125)** — ProBuilder's
+  `ShapeFactory.Instantiate` returns a `ProBuilderMesh` component, so the sample's `go.name = name` renamed
+  the component and every GameObject kept its shape name (`Cube`, `Cylinder`, …); lookups by the intended
+  names (Tower1, Keep, GateArch…) failed. The sample takes `.gameObject` now and its header documents the
+  return type
 - **`refresh_assets` no longer counts a real compile as an empty refresh (NU-118)** — after a refresh that
   compiled a brand-new assembly (an asmdef and sources created on disk, invisible to the pre-refresh
   verdict), the completion note still appended `refresh #N in a row with nothing to compile` and the no-op

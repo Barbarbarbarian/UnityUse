@@ -4,6 +4,9 @@
 // PB 专属形状：Cone（锥顶）、Arch（拱门）、Stairs（台阶）、Door（堡门）、Torus（环饰）、Pipe（火炬柱）
 // 已知约束：UCMD 反射不支持可选参数 → Instantiate(type, PivotLocation.Center) 显式两参；
 //          PB 形状默认单位盒，圆柱/圆锥 z 边界 0.87 → z 缩放补偿 1.15 倍成正圆
+//          ShapeFactory.Instantiate 返回的是 ProBuilderMesh 组件（不是 GameObject），且已把物体名设成
+//          形状名（Cube/Cylinder…）——要 GameObject 必须 .gameObject；直接写 go.name = x 改的是组件，
+//          物体名不会变，之后按名字 Find 全部落空
 using UnityEngine;
 using UnityEngine.ProBuilder;
 using UnityEngine.ProBuilder.Shapes;
@@ -18,9 +21,9 @@ if (old != null) {
 var root = new GameObject("CastlePB");
 root.transform.position = new Vector3(40f, 0f, 0f);
 
-// ProBuilder 构件：实例化形状 → 挂到 root → 局部位置/缩放 → 共享材质
+// ProBuilder 构件：实例化形状（返回 ProBuilderMesh 组件 → 取 .gameObject）→ 改名 → 挂到 root → 局部位置/缩放 → 共享材质
 GameObject PBPart(string name, Type shape, float x, float y, float z, float sx, float sy, float sz, Material mat) {
-    var go = ShapeFactory.Instantiate(shape, PivotLocation.Center);
+    var go = ShapeFactory.Instantiate(shape, PivotLocation.Center).gameObject;
     go.name = name;
     go.transform.SetParent(root.transform, false);
     go.transform.localPosition = new Vector3(x, y, z);
