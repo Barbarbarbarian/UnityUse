@@ -531,6 +531,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **USL's `screenshot` verb carries its capture receipt (NU-137)** — the verb used to return bare
+  Ok, so agents could not tell which backend produced the image (the screencapture/RenderTexture
+  backend receipt lives in the capture task's terminal state) and a screenshot taken in a foreground
+  editor can bake editor windows overlapping the Game view into the image — one such phantom was
+  chased as a scene problem for ten minutes. The run snapshot's note now carries the output path and
+  the capture task id (receipt via `status --task-id <id>`), and usl_ref discloses the overlap
+  possibility with a cross-check pointer. The Player fallback's bare `ScreenCapture` path (no
+  new-frame guarantee) is unchanged — the editor path already runs through the capture_screenshot
+  pipeline
 - **`log` / `print` / `warn` / `error` render collections element-wise (NU-126)** — a collection
   argument used to print its .NET type name ("List`1[System.String]"), zero information for an agent,
   so list-shaped values (e.g. `listAssemblies` results) had to be `string.Join`ed or returned instead

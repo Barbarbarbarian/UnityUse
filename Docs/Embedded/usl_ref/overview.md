@@ -36,7 +36,7 @@ Save as `.usl`, then run `usl <file>` and await its Task; on failure it early-st
 | log | `log "message" [info\|warning\|error]` | Agent-visible anchor on the timeline |
 | pause_editor | `pause_editor [true\|false]` | Play mode freeze/resume (orchestration barrier) |
 | stop_play | `stop_play` | Exits Play (this script then finishes as aborted by design) |
-| screenshot | `screenshot ["path.png"]` | Captures the Game view (async; follow with wait 10f) |
+| screenshot | `screenshot ["path.png"]` | Captures the Game view (async; follow with wait 10f); receipt in the snapshot note (output path + capture task id) |
 | profiler_record / profiler_stop | `profiler_record ["file.data"]` … | Performance recording pair (session file or memory buffer) |
 | repeat | `repeat N <action>` or `repeat N { … }` | Fixed-count loop |
 

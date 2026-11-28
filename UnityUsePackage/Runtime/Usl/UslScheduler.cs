@@ -656,6 +656,13 @@ namespace UnityUse.Usl
                         "'!' requires raycast hit — target is blocked or validation unavailable; remove '!' or clear the occluder");
                 RecordFailure(act, null, r.Warning, tolerated: act.Severity == UslSeverity.Tolerant);
             }
+            if (r.Detail != null)
+            {
+                // NU-137：信息性回执（screenshot 的输出路径/捕获任务号）——追加进快照 note，
+                // 不参与严重度裁决、不进 failures（成功动词的回执不是失败）；追加而非 ??=，
+                // 与 raycast-skip 的一次性 note 共存
+                _snapshot.note = _snapshot.note == null ? r.Detail : _snapshot.note + "; " + r.Detail;
+            }
         }
 
         private void TolerateOrFail(UslActionStmt act, UslArg? arg, string reason, string message, string? context, string remedy)

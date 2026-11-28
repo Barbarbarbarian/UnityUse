@@ -378,9 +378,13 @@ namespace UnityUse.Usl.Editor
                             ? $"{{\"view\":\"game\",\"output_path\":\"{outputPath.Replace("\\", "\\\\")}\"}}"
                             : "{\"view\":\"game\"}";
                         var result = ScreenshotCommands.CaptureScreenshot(json);
-                        return result.success
-                            ? UslResult.Ok()
-                            : UslResult.Fail(result.error ?? "screenshot failed");
+                        if (!result.success)
+                            return UslResult.Fail(result.error ?? "screenshot failed");
+                        // NU-137：动词回执进快照 note——此前只回 Ok，agent 拿不到捕获任务号，
+                        // backend/帧号回执（在捕获任务的终态 marker 里）无从取回比对
+                        var detail = $"screenshot -> {result.file_path} (capture task {result.task_id}; " +
+                                     "backend/frame receipt: status --task-id " + result.task_id + ")";
+                        return UslResult.Ok(detail: detail);
                     }
 
                     default:

@@ -17,20 +17,24 @@ namespace UnityUse.Usl
         public bool Quoted;                     // 引号路径形态（"Scroll View" 等含空格名字）
     }
 
-    /// <summary>后端操作结果：Error = 失败（严重度裁决在调度器）；Warning = 告警（遮挡/降级）；RaycastTop = 遮挡者。</summary>
+    /// <summary>后端操作结果：Error = 失败（严重度裁决在调度器）；Warning = 告警（遮挡/降级）；
+    /// RaycastTop = 遮挡者；Detail = 信息性回执（NU-137：screenshot 的输出路径/捕获任务号），
+    /// 进快照 note，不参与严重度裁决。</summary>
     public readonly struct UslResult
     {
         public readonly string? Error;
         public readonly string? Warning;
         public readonly string? RaycastTop;
+        public readonly string? Detail;
 
-        private UslResult(string? error, string? warning, string? raycastTop)
+        private UslResult(string? error, string? warning, string? raycastTop, string? detail)
         {
-            Error = error; Warning = warning; RaycastTop = raycastTop;
+            Error = error; Warning = warning; RaycastTop = raycastTop; Detail = detail;
         }
 
-        public static UslResult Ok(string? warning = null, string? raycastTop = null) => new(null, warning, raycastTop);
-        public static UslResult Fail(string error) => new(error, null, null);
+        public static UslResult Ok(string? warning = null, string? raycastTop = null, string? detail = null)
+            => new(null, warning, raycastTop, detail);
+        public static UslResult Fail(string error) => new(error, null, null, null);
     }
 
     /// <summary>输入后端：消费时间线产生的输入事件。dispatch（ExecuteEvents）/ injected（Input System，P2）同檐。</summary>

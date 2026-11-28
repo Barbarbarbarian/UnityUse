@@ -435,6 +435,19 @@ namespace UnityUse.Test.Editor
             }
             finally { UnityUse.Usl.UslEditorHooks.RunEditorAction = savedHook; }
 
+            // NU-137：信息性回执（screenshot 的输出路径/捕获任务号）进快照 note——
+            // 不参与严重度裁决、不进 failures，与 raycast-skip 的一次性 note 共存（追加）
+            UnityUse.Usl.UslEditorHooks.RunEditorAction = (verb, args) =>
+                UnityUse.Usl.UslResult.Ok(detail: "screenshot -> Temp/x.png (capture task runtests_t1; backend receipt)");
+            try
+            {
+                var snapD = RunToTerminal("screenshot \"Temp/x.png\"");
+                Assert.AreEqual("completed", snapD.status);
+                Assert.IsEmpty(snapD.failures, "成功动词的回执不是失败");
+                StringAssert.Contains("capture task runtests_t1", snapD.note!, "回执进快照 note");
+            }
+            finally { UnityUse.Usl.UslEditorHooks.RunEditorAction = savedHook; }
+
             // 失败传播:`?` 降级记录
             UnityUse.Usl.UslEditorHooks.RunEditorAction = (verb, args) =>
                 UnityUse.Usl.UslResult.Fail("boom");
