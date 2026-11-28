@@ -1764,6 +1764,14 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`await_log` no longer dies on the first connect landing in an editor-busy window (NU-134)** —
+  issuing `await_log` right after `refresh_assets` used to fail fast with exit 3 ("Unity is not
+  processing commands…") when the one-time instance resolution hit the import/compile/reload window,
+  while the polling loop retried through the exact same state every 500 ms. The first resolution is
+  now inside the same deadline as the polls: resolution failures retry until the deadline, and only
+  a window spent entirely without a reachable instance exits as a timeout (exit 5, retryable) with a
+  reachability note. Behavior change: a genuinely absent editor now fails after the deadline instead
+  of immediately; the resolved instance is still locked for the polls (no auto-pair switching)
 - **`run_tests` keeps fixture-level failures that coincide with child-test failures (NU-133)** — a
   fixture's own `OneTimeSetUp`/`OneTimeTearDown` exception (result state `Failed:Error(TearDown)`-style,
   message = the real exception) used to be dropped from `failures` whenever any child test in the same

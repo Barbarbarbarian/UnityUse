@@ -103,12 +103,38 @@ Examples:
 
     private static async Task ExecuteAsync(string filter, string? since, string level, string? exclude, int timeoutSec, int count)
     {
-        // 首连解析目标（保存配置/auto-pair；失败信息面向用户，与基类调用方同款退出）
-        var first = await GetConnectedAsync();
-        if (first == null)
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        var deadline = DateTime.UtcNow.AddSeconds(timeoutSec);
+
+        // 首连解析目标（保存配置/auto-pair）。NU-134：失败不再即刻退出——refresh_assets
+        // 紧跟 await_log 时，首连恰好撞进导入/编译/域重载窗口（管道活着但主循环不泵命令）
+        // 是常态而非异常：轮询循环对同一状态每轮都在重试，首连没有理由例外。deadline 内
+        // 始终解析不到实例才按 timeout（exit 5，可重试）退出并带可达性说明；每个解析尝试
+        // 的具体失败原因由 GetConnectedAsync 自己打 stderr。目标锁定首个成功解析的实例
+        // （下方轮询内不重新解析，避免 auto-pair 把等待静默切到另一实例——反模式 8）。
+        // 注：单次解析内部自带宽限/重试（保存连接 20s 宽限 + 握手 2×3s），可能越过
+        // deadline 才返回——越过幅度有界（≤ 一轮解析时长），等待型命令可接受
+        ConnectionManager? first = null;
+        var resolutionNoted = false;
+        while (true)
         {
-            ExitCodes.ExitWithCurrentCode();
-            return;
+            first = await GetConnectedAsync();
+            if (first != null) break;
+            if (DateTime.UtcNow >= deadline)
+            {
+                WriteError($"await_log could not resolve a Unity instance within {timeoutSec}s " +
+                           "(reloading, closed, or main loop stalled; per-attempt reasons above). " +
+                           "Exit 5 = retryable: re-run as-is once the editor responds.",
+                    "timeout");
+                return;
+            }
+            if (!resolutionNoted)
+            {
+                Console.Error.WriteLine(
+                    "(await_log: instance resolution failed — retrying until the deadline; per-attempt reasons above)");
+                resolutionNoted = true;
+            }
+            await Task.Delay(500);
         }
         if (!first.TryGetConnectedTarget(out var pipeName, out var tcpHost, out var tcpPort, out var token))
         {
@@ -118,8 +144,6 @@ Examples:
         }
         first.Dispose();
 
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var deadline = DateTime.UtcNow.AddSeconds(timeoutSec);
         // 无 --since 的地板：首个成功轮询里最新匹配的时间戳（"等下一次出现"）
         DateTime? nextOccurrenceFloor = null;
         var firstPoll = string.IsNullOrEmpty(since);
