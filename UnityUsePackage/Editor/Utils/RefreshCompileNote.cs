@@ -229,9 +229,13 @@ namespace UnityUse.Editor.Utils
                     if (System.IO.File.Exists(dllPath) && System.IO.File.GetLastWriteTimeUtc(dllPath) >= threshold)
                         compiled.Add(assembly);
                 }
-                catch (Exception)
+                catch (Exception ex) when (
+                    ex is System.IO.IOException ||
+                    ex is System.UnauthorizedAccessException)
                 {
-                    // 单个 dll 的 IO 故障不拖垮裁决（与 SafeVerdict 的 fail-open 一致）
+                    // 单个 dll 的 IO 故障不拖垮裁决（与 SafeVerdict 的 fail-open 一致）。
+                    // 只收口文件系统的现实故障集——其余异常不掩盖，让它炸出来
+                    //（Refrain broad_catch 裁决，2026-11-28；File.Exists 已排除无效路径）
                 }
             }
             compiled.Sort(StringComparer.Ordinal);

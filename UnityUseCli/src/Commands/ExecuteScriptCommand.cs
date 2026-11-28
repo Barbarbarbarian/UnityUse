@@ -345,7 +345,20 @@ Examples:
     /// <summary>失败分支的错误段（支持 "errors" 数组与 "error" 单对象两种形状）。</summary>
     private static void PrintErrors(JsonElement result)
     {
-        List<JsonElement> errorList = new();
+        var errorList = CollectErrors(result);
+        if (errorList.Count == 0) return;
+
+        Console.WriteLine("\nErrors:");
+        foreach (var errorItem in errorList)
+        {
+            PrintOneError(errorItem);
+        }
+    }
+
+    /// <summary>从响应里收拢错误元素：优先 "errors" 数组，回退 "error" 单对象。</summary>
+    private static List<JsonElement> CollectErrors(JsonElement result)
+    {
+        var errorList = new List<JsonElement>();
         if (result.TryGetProperty("errors", out var errorsElem) &&
             errorsElem.ValueKind == JsonValueKind.Array)
         {
@@ -356,38 +369,37 @@ Examples:
         {
             errorList.Add(errorElem);
         }
+        return errorList;
+    }
 
-        if (errorList.Count == 0) return;
+    /// <summary>单条错误的渲染：位置行、Code、堆栈、变量转储。</summary>
+    private static void PrintOneError(JsonElement errorItem)
+    {
+        var line = GetIntProperty(errorItem, "line");
+        var column = GetIntProperty(errorItem, "column");
+        var message = GetStringProperty(errorItem, "message") ?? "Unknown error";
+        var stackTrace = GetStringProperty(errorItem, "stack_trace") ?? GetStringProperty(errorItem, "stackTrace");
+        var code = GetStringProperty(errorItem, "code");
 
-        Console.WriteLine("\nErrors:");
-        foreach (var errorItem in errorList)
+        var location = line > 0 ? $"Line {line}" : "";
+        if (column > 0) location += $", Column {column}";
+        if (!string.IsNullOrEmpty(location))
+            Console.WriteLine($"  {location}: {message}");
+        else
+            Console.WriteLine($"  {message}");
+
+        if (!string.IsNullOrEmpty(code))
+            Console.WriteLine($"    Code: {code}");
+        if (!string.IsNullOrEmpty(stackTrace))
+            Console.WriteLine($"    {stackTrace}");
+
+        var variableDump = GetStringProperty(errorItem, "variable_dump");
+        if (!string.IsNullOrEmpty(variableDump))
         {
-            var line = GetIntProperty(errorItem, "line");
-            var column = GetIntProperty(errorItem, "column");
-            var message = GetStringProperty(errorItem, "message") ?? "Unknown error";
-            var stackTrace = GetStringProperty(errorItem, "stack_trace") ?? GetStringProperty(errorItem, "stackTrace");
-            var code = GetStringProperty(errorItem, "code");
-
-            var location = line > 0 ? $"Line {line}" : "";
-            if (column > 0) location += $", Column {column}";
-            if (!string.IsNullOrEmpty(location))
-                Console.WriteLine($"  {location}: {message}");
-            else
-                Console.WriteLine($"  {message}");
-
-            if (!string.IsNullOrEmpty(code))
-                Console.WriteLine($"    Code: {code}");
-            if (!string.IsNullOrEmpty(stackTrace))
-                Console.WriteLine($"    {stackTrace}");
-
-            var variableDump = GetStringProperty(errorItem, "variable_dump");
-            if (!string.IsNullOrEmpty(variableDump))
+            Console.WriteLine($"    Variables:");
+            foreach (var dumpLine in variableDump.Split('\n'))
             {
-                Console.WriteLine($"    Variables:");
-                foreach (var dumpLine in variableDump.Split('\n'))
-                {
-                    Console.WriteLine($"      {dumpLine.TrimEnd()}");
-                }
+                Console.WriteLine($"      {dumpLine.TrimEnd()}");
             }
         }
     }

@@ -456,12 +456,13 @@ namespace UnityUse.ScriptExecutor
                 // 扩展方法：第一个参数是 this target，需要将 target 插入到参数数组首位
                 //（接收者有 ConvertExtensionReceiver 的专项翻译；其余实参同走 NU-120 诊断）
                 var extParams = method.GetParameters();
+                var extSite = new ArgSite(type, methodName, args);
                 var extArgs = new object[extParams.Length];
                 extArgs[0] = ConvertExtensionReceiver(target, method, extParams[0].ParameterType);
                 for (int i = 1; i < extParams.Length; i++)
                 {
                     extArgs[i] = i - 1 < args?.Length
-                        ? ConvertScriptArg(args[i - 1], extParams[i].ParameterType, extParams[i], i - 1, type, methodName, method, args, isParamsElement: false)
+                        ? ConvertScriptArg(extSite, args[i - 1], extParams[i].ParameterType, extParams[i], i - 1, isParamsElement: false)
                         : extParams[i].HasDefaultValue ? extParams[i].DefaultValue : null;
                 }
 
@@ -484,6 +485,7 @@ namespace UnityUse.ScriptExecutor
             // 转换参数（含 params 尾部打包）。逐实参走 ConvertScriptArg：转换失败时
             // 诊断点名实参槽位（NU-120），不再裸抛 ChangeType 的 IConvertible
             var methodParams = method.GetParameters();
+            var argSite = new ArgSite(type, methodName, args);
             object[] convertedArgs;
             if (IsParamsMethod(method) && args != null && NeedsParamsPacking(methodParams, args))
             {
@@ -492,11 +494,11 @@ namespace UnityUse.ScriptExecutor
                 var elementType = lastParam.ParameterType.GetElementType()!;
                 var tail = Array.CreateInstance(elementType, args.Length - fixedCount);
                 for (int i = fixedCount; i < args.Length; i++)
-                    tail.SetValue(ConvertScriptArg(args[i], elementType, lastParam, i, type, methodName, method, args, isParamsElement: true), i - fixedCount);
+                    tail.SetValue(ConvertScriptArg(argSite, args[i], elementType, lastParam, i, isParamsElement: true), i - fixedCount);
 
                 convertedArgs = new object[methodParams.Length];
                 for (int i = 0; i < fixedCount; i++)
-                    convertedArgs[i] = ConvertScriptArg(args[i], methodParams[i].ParameterType, methodParams[i], i, type, methodName, method, args, isParamsElement: false);
+                    convertedArgs[i] = ConvertScriptArg(argSite, args[i], methodParams[i].ParameterType, methodParams[i], i, isParamsElement: false);
                 convertedArgs[methodParams.Length - 1] = tail;
             }
             else
@@ -505,12 +507,31 @@ namespace UnityUse.ScriptExecutor
                 for (int i = 0; i < methodParams.Length; i++)
                 {
                     convertedArgs[i] = i < args?.Length
-                        ? ConvertScriptArg(args[i], methodParams[i].ParameterType, methodParams[i], i, type, methodName, method, args, isParamsElement: false)
+                        ? ConvertScriptArg(argSite, args[i], methodParams[i].ParameterType, methodParams[i], i, isParamsElement: false)
                         : methodParams[i].HasDefaultValue ? methodParams[i].DefaultValue : null;
                 }
             }
 
             return method.Invoke(method.IsStatic ? null : target, convertedArgs);
+        }
+
+        /// <summary>
+        /// NU-120 实参转换诊断的调用点上下文：诊断的方法全名与候选重载清单都要它。
+        /// 打包后单实参转换只剩槽位语义（site + 槽位 + 目标类型），不再九参平铺
+        /// （Refrain long_params 裁决，2026-11-28）
+        /// </summary>
+        private sealed class ArgSite
+        {
+            public ArgSite(Type type, string methodName, object[] args)
+            {
+                Type = type;
+                MethodName = methodName;
+                Args = args ?? Array.Empty<object>();
+            }
+
+            public Type Type { get; }
+            public string MethodName { get; }
+            public object[] Args { get; }
         }
 
         /// <summary>
@@ -523,44 +544,47 @@ namespace UnityUse.ScriptExecutor
         /// 其他异常类型语义不同（用户 op_Implicit 抛错等），原样上抛
         /// </summary>
         private static object ConvertScriptArg(
-            object value, Type targetType, ParameterInfo param, int argIndex,
-            Type type, string methodName, MethodInfo method, object[] args, bool isParamsElement)
+            ArgSite site, object value, Type targetType, ParameterInfo param, int argIndex, bool isParamsElement)
         {
             try
             {
                 return ConvertValue(value, targetType);
             }
-            catch (InvalidCastException ex)
+            catch (InvalidCastException)
             {
-                throw ArgConversionDiagnostic(type, methodName, method, args, argIndex, param, targetType, isParamsElement, ex);
+                throw ArgConversionDiagnostic(site, argIndex, param, targetType, isParamsElement);
             }
         }
 
         private static ScriptRuntimeException ArgConversionDiagnostic(
-            Type type, string methodName, MethodInfo method, object[] args,
-            int argIndex, ParameterInfo param, Type targetType, bool isParamsElement, InvalidCastException ex)
+            ArgSite site, int argIndex, ParameterInfo param, Type targetType, bool isParamsElement)
         {
-            var argSig = string.Join(", ", (args ?? Array.Empty<object>()).Select(a => a?.GetType().Name ?? "null"));
+            var argSig = string.Join(", ", site.Args.Select(a => a?.GetType().Name ?? "null"));
             var slot = isParamsElement
                 ? $"argument {argIndex + 1} (an element of params '{param.Name}')"
                 : $"argument {argIndex + 1} ('{param.Name}')";
             var dest = isParamsElement ? "the params element type" : "parameter type";
             var sb = new System.Text.StringBuilder();
-            sb.Append($"Cannot call {type.FullName}.{methodName}({argSig}): the method exists but {slot} " +
+            sb.Append($"Cannot call {site.Type.FullName}.{site.MethodName}({argSig}): the method exists but {slot} " +
                       $"cannot convert to {dest} '{targetType.FullName ?? targetType.Name}'.");
+            var overloadText = DescribeOverloads(site.Type, site.MethodName);
+            if (overloadText.Length > 0) sb.Append(' ').Append(overloadText);
+            return new ScriptRuntimeException(sb.ToString());
+        }
+
+        /// <summary>同方法名的候选重载清单（静态路径诊断的同款格式，封顶 8 条 + 溢出计数）；
+        /// 无候选时返回空串。</summary>
+        private static string DescribeOverloads(Type type, string methodName)
+        {
             var overloads = type.GetMethods(MemberBindingFlags)
                 .Where(m => m.Name == methodName)
                 .Select(m => $"{methodName}({string.Join(", ", m.GetParameters().Select(p => p.ParameterType.Name))})")
                 .ToList();
-            if (overloads.Count > 0)
-            {
-                const int maxOverloads = 8;
-                sb.Append(" Available overloads: ");
-                sb.Append(string.Join("; ", overloads.Take(maxOverloads)));
-                if (overloads.Count > maxOverloads) sb.Append($"; (+{overloads.Count - maxOverloads} more)");
-                sb.Append('.');
-            }
-            return new ScriptRuntimeException(sb.ToString());
+            if (overloads.Count == 0) return "";
+            const int maxOverloads = 8;
+            var text = "Available overloads: " + string.Join("; ", overloads.Take(maxOverloads));
+            if (overloads.Count > maxOverloads) text += $"; (+{overloads.Count - maxOverloads} more)";
+            return text + ".";
         }
 
         /// <summary>
