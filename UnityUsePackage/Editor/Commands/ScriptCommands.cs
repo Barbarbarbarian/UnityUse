@@ -6,6 +6,8 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityUse.Editor;
+using UnityUse.Editor.Commands;
+using UnityUse.Editor.Utils;
 using UnityUse.ScriptExecutor.Ast;
 using Newtonsoft.Json.Linq;
 using UnityUse.ScriptExecutor.Models;
@@ -528,6 +530,12 @@ namespace UnityUse.ScriptExecutor
                     }
                 }
 
+                // NU-138：编译台账不干净时脚本是在旧程序集上执行的——结果不可信却看不出来
+                //（"Member not found" 读起来像笔误，真实原因是旧 dll）。带警告 hint 指向真实
+                // 原因；不改拒绝语义（run_tests 的拒启 + --force 是另一档裁决）。
+                // 解析失败/安全拒绝路径不经过这里（脚本未执行，无"不可信结果"可言）
+                TryAddCompileStateHints(result);
+
                 // result 已包含 output 和 objects，无需额外复制
             }
             catch (ScriptSafetyException ex)
@@ -724,6 +732,59 @@ namespace UnityUse.ScriptExecutor
             if (string.IsNullOrEmpty(warning)) return "";
             var one = warning.Replace("\r", "").Replace("\n", " ").TrimEnd();
             return one.Length <= max ? one : one.Substring(0, max) + $"… ({one.Length} chars total, see get_logs)";
+        }
+
+        /// <summary>
+        /// NU-138：编译台账不干净（最后一轮编译失败 / 存在源比 dll 新的程序集）时给执行结果
+        /// 附加警告 hint——脚本跑在可能过期的程序集上，报错（如 Member not found）的真实原因
+        /// 是旧 dll 而非笔误；会 SaveAssets/SaveScene 的脚本尤其不该在旧程序集上跑。只加提示
+        /// 不改拒绝语义（run_tests 的拒启 + --force 是另一档，未裁决）。台账读取失败时静默
+        /// 跳过——hint 不是命令的一部分，不能拖垮它（AddDontSaveHiddenHint 同款哲学）
+        /// </summary>
+        private static void TryAddCompileStateHints(ExecuteScriptResult result)
+        {
+            RefreshCompileNote.ScriptCompileVerdict verdict;
+            try
+            {
+                verdict = SceneCommands.BuildScriptCompileVerdict(preState: false);
+            }
+            catch (Exception)
+            {
+                // 台账读取失败不给提示——hint 不能拖垮命令本身
+                return;
+            }
+
+            if (verdict.state == RefreshCompileNote.StateFailed && verdict.failed_assemblies.Count > 0)
+            {
+                result.llm_hints.Add(new LlmHint
+                {
+                    code = "COMPILE_FAILED",
+                    message = $"The editor's compile state is failed ({verdict.failed_assemblies.Count} assemblies) — " +
+                              "this script ran against the last good dll; members added in the pending changes are " +
+                              "missing, so a 'Member not found' here may be the stale dll rather than a typo. " +
+                              $"First error: {TruncateForHint(verdict.first_error)}",
+                    suggestion = "See get_logs --level=error for the compile errors, fix them, then refresh_assets and " +
+                                 "wait for its task to complete. Re-run scripts that depended on the pending members — " +
+                                 "especially ones that saved scenes or assets in the meantime."
+                });
+                return;
+            }
+
+            if (verdict.state == RefreshCompileNote.StateStale && verdict.stale_assemblies.Count > 0)
+            {
+                var names = string.Join(", ", verdict.stale_assemblies.Take(3)) +
+                            (verdict.stale_assemblies.Count > 3
+                                ? $" (+{verdict.stale_assemblies.Count - 3} more)"
+                                : "");
+                result.llm_hints.Add(new LlmHint
+                {
+                    code = "STALE_SOURCES",
+                    message = $"{verdict.stale_assemblies.Count} assemblies have sources newer than their dlls " +
+                              $"({names}) — this script ran against possibly-stale code (a compile is pending or failed).",
+                    suggestion = "Run refresh_assets and wait for its task to complete before steps that depend on the " +
+                                 "new code; re-run this script afterwards if it used pending members."
+                });
+            }
         }
 
         /// <summary>

@@ -875,8 +875,12 @@ namespace UnityUse.Editor.Commands
         /// never 自查 dll 存在性：FindStaleAssemblies 故意跳过无 dll 的程序集（run_tests 防线
         /// 语义承重，不能改），refresh 语境需要把"首次编译未跑"如实报出。
         /// </summary>
+        /// <summary>NU-138 测试钩子：单测伪造台账状态用（RefreshTaskCoordinator.VerdictOverrideForTest 同模式）。</summary>
+        internal static Func<RefreshCompileNote.ScriptCompileVerdict>? BuildVerdictOverrideForTest;
+
         internal static RefreshCompileNote.ScriptCompileVerdict BuildScriptCompileVerdict(bool preState = true)
         {
+            if (BuildVerdictOverrideForTest != null) return BuildVerdictOverrideForTest();
             var raced = new Dictionary<string, List<string>>();
             var stale = TestCommands.FindStaleAssemblies(null, raced);
 

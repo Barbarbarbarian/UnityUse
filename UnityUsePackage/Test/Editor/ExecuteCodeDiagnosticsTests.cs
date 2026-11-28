@@ -230,6 +230,65 @@ namespace UnityUse.Test.Editor
 				"该场景的 LINQ presence 提示属误报，必须抑制");
 		}
 
+		// ── 编译台账警告（NU-138）：脚本跑在旧程序集上时披露真实原因 ──
+
+		[Test]
+		public void CompileFailedLedger_WarningHint_RidesOnSuccess()
+		{
+			ExpectLog(LogType.Log, AuditLinePattern);
+			UnityUse.Editor.Commands.SceneCommands.BuildVerdictOverrideForTest = () =>
+				new UnityUse.Editor.Utils.RefreshCompileNote.ScriptCompileVerdict
+				{
+					state = UnityUse.Editor.Utils.RefreshCompileNote.StateFailed,
+					failed_assemblies = { "A.Foo", "B.Bar", "C.Baz" },
+					first_error = "Assets\\x.cs(3,7): error CS0104: ambiguous 'Object'",
+				};
+			try
+			{
+				var result = ScriptCommands.ExecuteCode(ParamsJson("return 42;"));
+				Assert.IsTrue(result.success, "脚本本身成功——hint 是增量披露，不改拒绝语义");
+				var hint = result.llm_hints.FirstOrDefault(h => h.code == "COMPILE_FAILED");
+				Assert.IsNotNull(hint, "台账 failed → COMPILE_FAILED hint");
+				StringAssert.Contains("3 assemblies", hint!.message);
+				StringAssert.Contains("stale dll rather than a typo", hint.message);
+				StringAssert.Contains("CS0104", hint.message);
+				StringAssert.Contains("get_logs --level=error", hint.suggestion);
+			}
+			finally { UnityUse.Editor.Commands.SceneCommands.BuildVerdictOverrideForTest = null; }
+		}
+
+		[Test]
+		public void StaleSourcesLedger_WarningHint_NamesAssemblies()
+		{
+			ExpectLog(LogType.Log, AuditLinePattern);
+			UnityUse.Editor.Commands.SceneCommands.BuildVerdictOverrideForTest = () =>
+				new UnityUse.Editor.Utils.RefreshCompileNote.ScriptCompileVerdict
+				{
+					state = UnityUse.Editor.Utils.RefreshCompileNote.StateStale,
+					stale_assemblies = { "A.Foo", "B.Bar", "C.Baz", "D.Qux" },
+				};
+			try
+			{
+				var result = ScriptCommands.ExecuteCode(ParamsJson("return 1;"));
+				var hint = result.llm_hints.FirstOrDefault(h => h.code == "STALE_SOURCES");
+				Assert.IsNotNull(hint, "台账 stale → STALE_SOURCES hint");
+				StringAssert.Contains("4 assemblies have sources newer than their dlls", hint!.message);
+				StringAssert.Contains("(+1 more)", hint.message);
+				StringAssert.Contains("refresh_assets", hint.suggestion);
+			}
+			finally { UnityUse.Editor.Commands.SceneCommands.BuildVerdictOverrideForTest = null; }
+		}
+
+		[Test]
+		public void CleanLedger_NoCompileHints()
+		{
+			ExpectLog(LogType.Log, AuditLinePattern);
+			var result = ScriptCommands.ExecuteCode(ParamsJson("return 1;"));
+			Assert.IsNull(result.llm_hints.FirstOrDefault(h => h.code == "COMPILE_FAILED"),
+				"台账干净时不加编译警告（无覆盖钩子，读真实台账）");
+			Assert.IsNull(result.llm_hints.FirstOrDefault(h => h.code == "STALE_SOURCES"));
+		}
+
 		// ── 泛型实例方法（NU-92）──
 
 		[Test]

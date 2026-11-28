@@ -12,6 +12,15 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **Compile-ledger warning hints on `execute_script` / `execute_code` (NU-138)** — with a failed
+  compile (`COMPILE_FAILED`) or sources newer than their dlls (`STALE_SOURCES`), a script now runs
+  against possibly-stale assemblies and its errors read wrong: `Member not found` looks like a typo
+  when the real cause is the old dll, and later steps may save a half-built scene. The result now
+  carries a hint naming the situation, the assemblies and the first compile error, pointing at
+  `get_logs --level=error` and `refresh_assets`. Advisory only — the rejection + `--force` semantics
+  of `run_tests` were deliberately not applied (building scripts that trigger the compile are a
+  legitimate use); parse failures and safety rejections happen before execution and get no hint.
+  A failure in ledger reading silently skips the hint (it must not break the command)
 - **CLI `version` command and `--version` / `-v` switch (NU-129)** — prints the CLI version, the build
   identity (the informational version, which carries the git commit the binary was built from) and the wire
   protocol version; `--json` returns the same three facts as a document. It never connects to Unity. `status`
