@@ -1764,6 +1764,14 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`run_tests` keeps fixture-level failures that coincide with child-test failures (NU-133)** — a
+  fixture's own `OneTimeSetUp`/`OneTimeTearDown` exception (result state `Failed:Error(TearDown)`-style,
+  message = the real exception) used to be dropped from `failures` whenever any child test in the same
+  fixture also failed, so the teardown error stayed invisible until a green run "surfaced" it —
+  reading as a newly introduced error. The collector now distinguishes the aggregate suite ("One or
+  more child tests had errors", still not collected to avoid double counting) from a suite that failed
+  on its own (collected alongside the child failures). The `failed` count is unchanged (NUnit does not
+  count fixture-level failures there) — the fixture entry appears only in `failures[]`/the marker
 - **`LINQ_MISSING_USING` no longer fires on static `Min`/`Max` of the math types (NU-135)** —
   `Vector2.Min(a, b)` / `Mathf.Min(a, b)` / `Math.Max(a, b)` (and the Vector3/Vector4/Vector2Int/
   Vector3Int variants, `UnityEngine.`-qualified included) share the `.Min(` call shape with the LINQ

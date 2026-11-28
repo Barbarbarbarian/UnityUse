@@ -1025,9 +1025,15 @@ namespace UnityUse.Editor.Commands
         /// failures 空"的间歇性根源）。
         /// 套件节点（如 fixture SetUp 失败）在自身失败且子树未收集到任何明细时也会被
         /// 收集——只看叶子会丢夹具级失败；子测试已失败时不再收集父套件（防重复计数）。
-        /// Inconclusive 叶子一并附上（result_state 可区分），维持旧有行为但可识别。
+        /// NU-133：两种套件此前被混为一谈——"仅因子测试失败而 Failed"的聚合套件
+        /// （NUnit 的 message 固定为 "One or more child tests had errors"）与"自身另有
+        /// 失败"的套件（SetUp/TearDown 异常、取消，message 是真实异常文本）。旧实现
+        /// 判断前把 ResultState 剥了标签无法区分，子树有失败时连夹具自身失败一起丢——
+        /// 夹具级失败被同夹具的红测试遮住，修红后才"冒出来"。现在聚合套件照旧不收
+        /// （防重复计数），带自身失败的套件照收。Inconclusive 叶子一并附上
+        /// （result_state 可区分），维持旧有行为但可识别。
         /// </summary>
-        private static List<TestFailureData> CollectFailures(ITestResultAdaptor node)
+        internal static List<TestFailureData> CollectFailures(ITestResultAdaptor node)
         {
             var failures = new List<TestFailureData>();
 
@@ -1047,7 +1053,11 @@ namespace UnityUse.Editor.Commands
                                  string.Equals(status, "Error", StringComparison.OrdinalIgnoreCase);
                 bool isInconclusive = string.Equals(status, "Inconclusive", StringComparison.OrdinalIgnoreCase);
 
-                bool collect = isFailure && (!subtreeHasFailure || !n.HasChildren)
+                bool aggregateOnly = isFailure && n.HasChildren &&
+                                     (n.Message ?? "").StartsWith("One or more child tests had errors",
+                                         StringComparison.Ordinal);
+
+                bool collect = isFailure && (!subtreeHasFailure || !n.HasChildren || !aggregateOnly)
                                || (!n.HasChildren && isInconclusive);
                 if (collect)
                 {
