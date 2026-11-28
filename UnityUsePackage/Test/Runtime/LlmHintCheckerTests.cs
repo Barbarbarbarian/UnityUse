@@ -145,6 +145,38 @@ namespace UnityUse.Test {
 
 		#endregion
 
+		#region 静态数学类型 Min/Max（NU-135：与 LINQ 扩展同名同形的另一误报触发点）
+
+		[Test]
+		public void Hint_VectorStaticMinMax_NotFlagged() {
+			AssertNoHint("Vector2.Min(min, p); Vector2.Max(max, p);", "LINQ_MISSING_USING");
+			AssertNoHint("var v = Vector3.Min(a, b);", "LINQ_MISSING_USING");
+			AssertNoHint("var w = UnityEngine.Vector2.Min(a, b);", "LINQ_MISSING_USING");
+			AssertNoHint("var q = Vector2Int.Min(a, b);", "LINQ_MISSING_USING");
+		}
+
+		[Test]
+		public void Hint_MathStaticMinMax_NotFlagged() {
+			AssertNoHint("var m = Mathf.Min(a, b);", "LINQ_MISSING_USING");
+			AssertNoHint("var m2 = Mathf.Max(a, b);", "LINQ_MISSING_USING");
+			AssertNoHint("var m3 = Math.Max(a, b);", "LINQ_MISSING_USING");
+		}
+
+		[Test]
+		public void Hint_RealLinqMin_StillFlagged() {
+			AssertHasHint("var xs = new List<int>();\nvar m = xs.Min();", "LINQ_MISSING_USING");
+			AssertHasHint("var ys = new List<int>();\nvar n = ys.Max();", "LINQ_MISSING_USING");
+		}
+
+		[Test]
+		public void Hint_MixedStaticMathAndLinq_StillFlagged() {
+			// 静态数学命中与真 LINQ 命中混在一份脚本里：抑制只对前者，后者照常提示
+			AssertHasHint("Vector2.Min(a, b);\nvar xs = new List<int>();\nvar f = xs.First();",
+				"LINQ_MISSING_USING");
+		}
+
+		#endregion
+
 		[Test]
 		public void Hint_OutInsideWord_NotFlagged() {
 			AssertNoHint("var s = \"about the rollout\"; return s.Length;", "OUT_REF_PARAM");

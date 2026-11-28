@@ -1764,6 +1764,12 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`LINQ_MISSING_USING` no longer fires on static `Min`/`Max` of the math types (NU-135)** —
+  `Vector2.Min(a, b)` / `Mathf.Min(a, b)` / `Math.Max(a, b)` (and the Vector3/Vector4/Vector2Int/
+  Vector3Int variants, `UnityEngine.`-qualified included) share the `.Min(` call shape with the LINQ
+  extensions and triggered the presence hint. The check now looks at the receiver identifier per
+  match; a script whose only LINQ-shaped matches are these static calls gets no hint, a script with
+  real LINQ calls alongside still does
 - **A non-primitive argument mismatch no longer throws a bare `IConvertible` exception (NU-120)** —
   calling an instance method whose argument cannot convert (e.g. `m.CombineMeshes(meshArray, true,
   true)` where the parameter is `CombineInstance[]`) fell through overload matching to the

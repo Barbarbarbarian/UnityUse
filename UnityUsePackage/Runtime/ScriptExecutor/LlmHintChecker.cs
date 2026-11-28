@@ -398,10 +398,12 @@ namespace UnityUse.ScriptExecutor
 
             // LINQ_MISSING_USING（2026-10-13 System.* 收敛）：System.Linq 不再默认导入
             // （与真实 Unity C# 一致），扩展方法解析受 using 门控——.First()/.Count() 等
-            // 没写 using 会解析失败。源码出现 LINQ 方法调用形态且无 using 时
-            // 预先提示（presence 触发在这里是对的：调用意图就写在源码里）
-            if (!script.Contains("using System.Linq") &&
-                LinqMethodCall.IsMatch(masked))
+            // 没写 using 会解析失败。源码出现 LINQ 方法调用形状且无 using 时
+            // 预先提示（presence 触发在这里是对的：调用意图就写在源码里）。
+            // NU-135：静态数学类型的 Min/Max（Vector2.Min / Mathf.Min / Math.Max …）与
+            // LINQ 扩展同名同形——按命中回看接收者，全部命中都落在这些静态类型上时
+            // 不提示（presence 扫描不知道接收者类型，但看得到接收者标识符）
+            if (!script.Contains("using System.Linq") && HasLinqShapedCall(masked))
             {
                 hints.Add(new LlmHint
                 {
@@ -421,6 +423,41 @@ namespace UnityUse.ScriptExecutor
         private static readonly Regex LinqMethodCall = new Regex(
             @"\.\s*(?:First|Last|Reverse|OrderBy|OrderByDescending|Any|All|Sum|Max|Min|Average|Distinct|ToList|ToArray|Count|Select|Where|Skip|Take)\s*\(",
             RegexOptions.Compiled);
+
+        /// <summary>
+        /// 与 LINQ 扩展方法同名同形的静态数学成员（NU-135）：默认导入域内这类调用真实存在——
+        /// Mathf.Min/Max、System.Math.Min/Max、Vector2/3/4(+Int).Min/Max。接收者标识符
+        /// （点号前的最后一段标识符，含 UnityEngine. 前缀形态）命中其一即非 LINQ。
+        /// 命中集合全部落在这里才抑制；混有真 LINQ 调用时照常提示
+        /// </summary>
+        private static readonly string[] StaticMathReceiverNames =
+        {
+            "Mathf", "Math", "Vector2", "Vector2Int", "Vector3", "Vector3Int", "Vector4",
+        };
+
+        private static bool HasLinqShapedCall(string masked)
+        {
+            foreach (Match m in LinqMethodCall.Matches(masked))
+            {
+                if (!IsStaticMathReceiver(masked, m.Index)) return true;
+            }
+            return false;
+        }
+
+        private static bool IsStaticMathReceiver(string masked, int dotIndex)
+        {
+            var windowStart = Math.Max(0, dotIndex - 32);
+            var before = masked.Substring(windowStart, dotIndex - windowStart);
+            foreach (var name in StaticMathReceiverNames)
+            {
+                if (!before.EndsWith(name, StringComparison.Ordinal)) continue;
+                var idStart = before.Length - name.Length;
+                if (idStart == 0) return true;
+                var preceding = before[idStart - 1];
+                if (!char.IsLetterOrDigit(preceding) && preceding != '_') return true;
+            }
+            return false;
+        }
 
         /// <summary>
         /// 把字符串/插值/字符字面量与行/块注释的内容替换为空格（保留换行与总长度，
