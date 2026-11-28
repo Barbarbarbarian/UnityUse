@@ -1782,6 +1782,17 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`run_usl` drag no longer reports `completed` when nothing received the drag (NU-132, A-layer
+  disclosure, experimental)** — the dispatch backend delivers drag moves only to the raycast-hit
+  object itself: uGUI's standard pattern (handler on a parent Slider/ScrollRect, hit on a child
+  Graphic) saw `OnPointerDown`/`OnBeginDrag` bubble to the parent while every move went nowhere —
+  yet the run reported `completed` and `events_dispatched` inflated by one per move (the counter
+  was incremented unconditionally). DragEnd now fails explicitly ("drag delivered nowhere …") when
+  zero drag handlers answered any of the issued moves, with the root cause named by whether the
+  begin was acknowledged (parent-hosted handler vs no handler in the chain), `events_dispatched`
+  counts only real dispatch responses, and the guidance points at scripted
+  `ExecuteEvents.GetEventHandler<IBeginDragHandler>` / `click_ui` (`?` tolerates). Parent bubbling
+  for the moves themselves is the B-layer fix, queued for 1.1
 - **`await_log` no longer dies on the first connect landing in an editor-busy window (NU-134)** —
   issuing `await_log` right after `refresh_assets` used to fail fast with exit 3 ("Unity is not
   processing commands…") when the one-time instance resolution hit the import/compile/reload window,
