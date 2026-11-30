@@ -1782,6 +1782,17 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`create_slider` addon: a non-default `height` no longer deforms the slider (NU-149)** — the addon builds
+  the control with Unity's `DefaultControls.CreateSlider` and then resizes only the root rect, so the children
+  kept following the factory's anchors: the handle is 20 wide and was stretched to the control's height with no
+  `preserveAspect` (an ellipse at every `height` other than 20), and the track / fill take half the height,
+  where the built-in sprites' 5-unit 9-slice borders stop fitting below 20 — `Image` squeezes only the top and
+  bottom borders, turning both round ends into flat ellipses. The handle now keeps its aspect ratio (diameter
+  `min(20, height)`), and when the track is shorter than 10 the track and the fill scale their borders with it
+  (`pixelsPerUnitMultiplier`), keeping semicircular ends. The default `height` of 20 is unchanged. The slider also
+  places its fill and handle for the given `value` right away: a UCMD property assignment writes the serialized
+  field (`m_Value`) and never runs the setter's `UpdateVisuals`, so an edit-time slider kept the knob at the left
+  until Play mode or a layout change; the addon assigns through `SetValueWithoutNotify`
 - **`get_logs` / `await_log` `--level=error` now matches everything Unity Console counts as errors
   (NU-143)** — level matching was an exact string compare on the entry's LogType name, so uncaught
   exceptions (`Exception`) and failed assertions (`Assert`) were invisible to the error pass the

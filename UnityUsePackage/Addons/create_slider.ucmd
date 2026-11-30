@@ -1,5 +1,5 @@
 // @name Create Slider
-// @description 用 Unity 官方 DefaultControls 创建标准 Slider（与 GameObject/UI/Slider 菜单产物一致）：背景槽 + 填充条 + 手柄，可直接拖动。同父同名先拆旧（幂等），EventSystem 缺失时自动补建
+// @description 用 Unity 官方 DefaultControls 创建标准 Slider（与 GameObject/UI/Slider 菜单产物一致）：背景槽 + 填充条 + 手柄，可直接拖动。height 不是默认的 20 时，手柄仍保持圆形、轨道两端的圆头不变形。同父同名先拆旧（幂等），EventSystem 缺失时自动补建
 // @category UI Template
 // @param min_value : float = 0 "最小值"
 // @param max_value : float = 1 "最大值"
@@ -9,7 +9,7 @@
 // @param pos_x : float = 0 "X 位置（相对父中心）"
 // @param pos_y : float = 0 "Y 位置（相对父中心）"
 // @param width : float = 160 "控件宽度"
-// @param height : float = 20 "控件高度"
+// @param height : float = 20 "控件高度（轨道占一半；手柄直径 = min(20, height)）"
 // @param name : string = "Slider" "根物体名称"
 // @returns 创建的 Slider 根 GameObject
 
@@ -78,6 +78,22 @@ var sld = go.GetComponent<Slider>();
 sld.minValue = min_value;
 sld.maxValue = max_value;
 sld.wholeNumbers = whole_numbers;
-sld.value = value;
+// UCMD 给 Unity 对象的属性赋值走 SerializedObject、直接写 m_Value，不执行 value 的 setter（UpdateVisuals）：
+// 编辑态下滑块 / 填充条的锚点会停在 0，存盘后外观与取值不符。经方法赋值，锚点立即与取值一致
+sld.SetValueWithoutNotify(value);
+
+// ── 尺寸只改了根节点，子节点仍按 Unity 默认锚点跟随：轨道 / 填充条占高度的 25%–75%，手柄 20 宽、竖向被拉到控件高度 ──
+// height ≠ 20 时它们会变形，按 height 修正：
+// 手柄是圆形精灵，被拉成 20×height 的椭圆 → 保持宽高比（直径 = min(20, height)）
+var handleImage = go.transform.Find("Handle Slide Area/Handle").GetComponent<Image>();
+handleImage.preserveAspect = true;
+// 轨道 / 填充条的内置精灵九宫格边框是 5，轨道矮于 10 时上下边框装不下——Image 只压上下两边，圆头成了扁椭圆。
+// 用 pixelsPerUnitMultiplier 把边框按轨道高度等比缩小（边框 = 半高），圆头保持半圆；轨道不低于 10 时原样不动
+var trackHeight = height * 0.5f;
+if (trackHeight < 10f) {
+    var borderScale = 10f / Mathf.Max(trackHeight, 0.5f);
+    go.transform.Find("Background").GetComponent<Image>().pixelsPerUnitMultiplier = borderScale;
+    sld.fillRect.GetComponent<Image>().pixelsPerUnitMultiplier = borderScale;
+}
 
 return go;
