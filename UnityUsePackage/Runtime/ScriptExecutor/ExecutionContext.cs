@@ -177,6 +177,12 @@ namespace UnityUse.ScriptExecutor
         internal readonly HashSet<(string Type, string Target)> AbstractLookupReported = new();
 
         /// <summary>
+        /// NU-151：TMP 组件默认字体披露，按组件类型每脚本提示一次——批量建 33 个
+        /// TextMeshProUGUI 的场景不逐个刷屏。
+        /// </summary>
+        internal readonly HashSet<string> TmpDefaultFontHintReported = new();
+
+        /// <summary>
         /// 由脚本 lambda 支撑的惰性序列（NU-100）：方法调用带 lambda 实参、或接收者/实参已是此类
         /// 序列，且返回非集合的 IEnumerable 时登记（ExecutorBase.EvaluateMethodCall）。脚本收尾时
         /// 只对从 return_value 可达的登记对象做实体化（LazyResultMaterializer）。靠登记而不是

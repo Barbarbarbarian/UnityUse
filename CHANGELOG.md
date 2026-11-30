@@ -531,7 +531,7 @@ it became a derived field), not official release dates.
 
 ### Changed
 
-- **`execute_code` guidance now names the length boundary (NU-155, description half)** — all four
+- **`execute_code` guidance now names the length boundary (NU-155)** — all four
   surfaces stated only the positive routing ("1-3 line probes"), never the inverse rule or why it
   matters: anything beyond a few dozen lines belongs in a .ucmd file run via `execute_script` — on
   failure, retries re-send only the path, not the whole code, which is otherwise re-billed in full
@@ -539,7 +539,9 @@ it became a derived field), not official release dates.
   inline script; cached-token amplification over ~55 subsequent steps nearly doubled the run's
   token total). The MCP tool description, CLI help, DSH plugin text and the SKILL quick reference
   now all state the boundary and point at `Temp/last_error_code.ucmd` as the migration starting
-  point. The >8KB runtime hint remains queued for 1.1
+  point. Runtime half shipped alongside: an `execute_code` response whose code exceeds 8KB carries
+  the `LARGE_INLINE_CODE` hint naming the per-retry re-billing (success or failure — the next
+  script should be a file)
 - **USL's `screenshot` verb carries its capture receipt (NU-137)** — the verb used to return bare
   Ok, so agents could not tell which backend produced the image (the screencapture/RenderTexture
   backend receipt lives in the capture task's terminal state) and a screenshot taken in a foreground
@@ -1791,6 +1793,27 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`click_ui` warns when the click was delivered nowhere (NU-57)** — a click on an object without
+  any pointer handler (Button / IPointerClickHandler on the target or its parents) used to return
+  `success: true` with an empty `handlers_invoked` list — no way to tell whether the click did
+  anything, so agents retried against unwired targets. The response now carries a
+  "click delivered nowhere …" warning naming the two escapes (wire the handler, or drive the
+  handler method directly); appended, not overwritten, when the occlusion-tolerance warning
+  already occupies the field
+- **AddComponent of a TMP component discloses its default font asset (NU-151)** — `AddComponent<
+  TextMeshProUGUI>` / `<TextMeshPro>` hands back TMP's bundled no-space `LiberationSansSDF`
+  default even when the project's TMP Essentials "LiberationSans SDF" asset exists alongside it
+  (the two variants co-exist and name lookups are genuinely ambiguous; run3n measured 66
+  acceptance failures across 33 components in one round). The `ADDCOMPONENT_TMP_DEFAULT_FONT`
+  hint now names both assets and the explicit-assignment escape; once per component type per
+  script, so batch creation doesn't spam
+- **A doubled backslash escape in a string literal warns at execution (NU-153)** — UCMD string
+  literals are verbatim (no escape processing), so a generator writing C#-style `\\xB0` / `\\n`
+  lands two characters (backslash backslash) plus the letter — silent wrong values surfaced only
+  at acceptance comparison (run3n: 3 acceptance fails, one rework round). The
+  `DOUBLED_ESCAPE_IN_LITERAL` hint fires when a literal contains such a sequence; it states both
+  readings (intended escape → single backslash; intended literal backslash → correct, ignore).
+  Scans string-literal contents only — comments and code don't trigger it
 - **`create_slider` addon: a non-default `height` no longer deforms the slider (NU-149)** — the addon builds
   the control with Unity's `DefaultControls.CreateSlider` and then resizes only the root rect, so the children
   kept following the factory's anchors: the handle is 20 wide and was stretched to the control's height with no

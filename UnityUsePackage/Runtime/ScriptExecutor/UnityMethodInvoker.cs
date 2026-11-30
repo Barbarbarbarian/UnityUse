@@ -337,6 +337,24 @@ namespace UnityUse.ScriptExecutor
                 throw new ScriptRuntimeException(line, column,
                     $"AddComponent: adding component '{resolvedType.FullName}' failed (returned null). Likely causes: the component requires other dependencies, or the type is abstract or an interface.");
             }
+            // NU-151：TMP 组件创建时的默认字体披露。AddComponent 得到的是 TMP 包内无空格
+            // 的 LiberationSansSDF 变体（TMP 的静态默认），与工程导入 TMP Essentials 后
+            // 存在的 "LiberationSans SDF"（带空格）资产不同——两变体常并存，按名找会歧义，
+            // 验收比对才暴露字号/材质全落默认（run3n 实测 33 个组件 66 项验收失败）。
+            // 按组件类型每脚本提示一次
+            if ((resolvedType.Name == "TextMeshProUGUI" || resolvedType.Name == "TextMeshPro") &&
+                context.TmpDefaultFontHintReported.Add(resolvedType.Name))
+            {
+                context.RuntimeHints.Add(new LlmHint
+                {
+                    code = "ADDCOMPONENT_TMP_DEFAULT_FONT",
+                    message = "AddComponent created a TMP component; it comes with TMP's bundled default " +
+                              "font asset (LiberationSansSDF, no space) — not the project's TMP Essentials " +
+                              "'LiberationSans SDF' asset even when that exists alongside it.",
+                    suggestion = "If the design expects the Essentials asset, assign it explicitly (m_fontData.m_FontAsset / " +
+                                 "m_sharedMaterial via PropUtils.SetProperty on the component) instead of relying on the default."
+                });
+            }
             // 播放模式形态（NU-41，2026-11-20 UHB 活体）：play-mode 的 AddComponent 对
             // 禁重复类型不拒绝也不报错，静默返回既有实例——attempt 结果与入口快照同
             // instance id 即为该形态。统一走可见跳过（hint 在场）；不依赖 Unity 的

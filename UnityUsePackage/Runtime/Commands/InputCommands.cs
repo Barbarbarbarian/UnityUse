@@ -401,6 +401,21 @@ namespace UnityUse.Runtime.Commands
             if (ExecuteEvents.ExecuteHierarchy(go, ped, ExecuteEvents.pointerClickHandler) != null)
                 result.handlers_invoked.Add("pointerClick");
 
+            // NU-57：零接手 = 点击没送到任何 handler——此前 success=true + 空 handlers_invoked
+            // 静默返回，agent 无法判断点没点上，对着没 wired 的物体反复重试。警告与
+            // UslBackendDispatch 的 "drag delivered nowhere"（NU-132）同一诚实派发口径。
+            // 追加而非覆盖：遮挡容忍路径（"Dispatched anyway"）可能已占 warning 位
+            if (result.handlers_invoked.Count == 0)
+            {
+                var deliveredNowhere = "click delivered nowhere: no pointer handler (Button / IPointerClickHandler) " +
+                                       "on the target or its parents responded. The click did nothing — wire the handler " +
+                                       "(add Button or an IPointerClickHandler) or drive the handler method directly " +
+                                       "via execute_code.";
+                result.warning = string.IsNullOrEmpty(result.warning)
+                    ? deliveredNowhere
+                    : result.warning + " | " + deliveredNowhere;
+            }
+
             // 贴近真实点击：同步选中态
             if (eventSystem != null)
                 eventSystem.SetSelectedGameObject(go, ped);

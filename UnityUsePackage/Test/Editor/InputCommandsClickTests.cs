@@ -142,6 +142,28 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
+        public void Click_NoHandlerAnywhere_WarnsDeliveredNowhere()
+        {
+            // NU-57：纯 Image 无任何 pointer handler——click 零接手。此前 success=true
+            // 且 handlers_invoked 为空静默返回；现在必须带 "click delivered nowhere" 警告
+            var bareGo = new GameObject("BareImage", typeof(RectTransform), typeof(Image));
+            bareGo.transform.SetParent(_canvasGo.transform, false);
+            try
+            {
+                var result = InputCommands.ClickUi(Params("\"path\":\"TestCanvas/BareImage\""));
+
+                Assert.IsTrue(result.success, "零接手不是命令失败——是诚实警告（'?' 容忍语义由调用方裁决）");
+                Assert.AreEqual(0, result.handlers_invoked.Count);
+                StringAssert.Contains("click delivered nowhere", result.warning);
+                StringAssert.Contains("IPointerClickHandler", result.warning);
+            }
+            finally
+            {
+                Object.DestroyImmediate(bareGo);
+            }
+        }
+
+        [Test]
         public void Click_Real_P2_SubmitsViaScheduler_BatchmodeRejectedHere()
         {
             // 宿主工程未装 Input System 时（asmdef 引用被 Unity 静默丢弃、UNITYUSE_INPUTSYSTEM

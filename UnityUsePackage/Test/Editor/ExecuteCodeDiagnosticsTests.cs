@@ -240,6 +240,36 @@ namespace UnityUse.Test.Editor
 				"该场景的 LINQ presence 提示属误报，必须抑制");
 		}
 
+		// ── 大内联代码传输成本提示（NU-155）：>8KB 挂 LARGE_INLINE_CODE，重试只重发路径 ──
+
+		[Test]
+		public void LargeInlineCode_Hint_RidesOnSuccess()
+		{
+			ExpectLog(LogType.Log, AuditLinePattern);
+
+			// 注释行填充跨过 8KB 阈值；代码本身合法（解析零错误 → 不需要 LogAssert.Expect Error）
+			var padding = "// " + new string('x', 80) + "\n";
+			var code = string.Concat(System.Linq.Enumerable.Repeat(padding, (8 * 1024) / padding.Length + 1)) + "return 1;";
+			Assert.Greater(code.Length, 8 * 1024, "填充必须跨过阈值");
+			var result = ScriptCommands.ExecuteCode(ParamsJson(code));
+
+			Assert.IsTrue(result.success);
+			var large = result.llm_hints.FirstOrDefault(h => h.code == "LARGE_INLINE_CODE");
+			Assert.IsNotNull(large, "超阈值内联代码必须挂传输成本提示");
+			StringAssert.Contains("execute_script", large!.suggestion);
+		}
+
+		[Test]
+		public void LargeInlineCode_ShortCode_NoHint()
+		{
+			ExpectLog(LogType.Log, AuditLinePattern);
+			var result = ScriptCommands.ExecuteCode(ParamsJson("return 1;"));
+
+			Assert.IsTrue(result.success);
+			CollectionAssert.DoesNotContain(result.llm_hints.Select(h => h.code).ToList(), "LARGE_INLINE_CODE",
+				"阈值以下的内联代码不挂提示");
+		}
+
 		// ── 编译台账警告（NU-138）：脚本跑在旧程序集上时披露真实原因 ──
 
 		[Test]

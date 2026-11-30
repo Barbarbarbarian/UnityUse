@@ -253,8 +253,27 @@ namespace UnityUse.ScriptExecutor
                 }
             }
 
+            // NU-155：大内联代码的传输成本提示。失败重试会把整段代码重新计入输出 token
+            //（run3n 实测：~2750 行内联失败 5 次，缓存放大后整轮 token 近翻倍）——文件形式
+            // 重试只重发路径。成功时同样提示：下一个同类脚本别再内联
+            if (code.Length > LargeInlineCodeChars)
+                result.llm_hints.Add(LargeInlineCodeHint());
+
             return result;
         }
+
+        /// <summary>NU-155 阈值：超过即挂 LARGE_INLINE_CODE 提示（8KB ≈ 数百行 UCMD）。</summary>
+        private const int LargeInlineCodeChars = 8 * 1024;
+
+        private static LlmHint LargeInlineCodeHint() => new()
+        {
+            code = "LARGE_INLINE_CODE",
+            message = $"This inline code exceeds {LargeInlineCodeChars} characters — every retry of this " +
+                      "execute_code call re-sends (and re-bills) the full text as output tokens.",
+            suggestion = "Write it to a .ucmd file and run execute_script instead: retries then re-send only " +
+                         "the path, and the script survives for editing/reuse. A failed call already dumped " +
+                         "the code to Temp/last_error_code.ucmd — that file is the ready-made starting point."
+        };
 
         /// <summary>
         /// 高置信 shell 撕裂特征（2026-10-30 消费侧复盘）：双引号数量为奇——合法 UCMD 的

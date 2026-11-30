@@ -388,5 +388,30 @@ var result = Compute(5);
 		}
 
 		#endregion
+
+		#region DOUBLED_ESCAPE_IN_LITERAL（NU-153：verbatim 字面量里的双反斜杠转义形态）
+
+		[Test]
+		public void Hint_DoubledEscape_InStringLiteral_Detected() {
+			// UCMD 源码文本（C# 测试源里的 \\\\ = 两个字符反斜杠）：生成器按 C# 转义习惯
+			// 写的 "\\xB0" 在 verbatim 字面量里原样落盘
+			AssertHasHint("return \"step +120\\\\xB0\";", "DOUBLED_ESCAPE_IN_LITERAL");
+			Assert.IsTrue(LlmHintChecker.HasDoubledEscapeSequence("log(\"\\\\n stays literal\");"));
+		}
+
+		[Test]
+		public void Hint_DoubledEscape_SingleBackslash_Silent() {
+			// 单反斜杠（UCMD 里就是字面反斜杠，本就是正确写法）不触发
+			AssertNoHint("log(\"C:\\temp folder\");", "DOUBLED_ESCAPE_IN_LITERAL");
+			AssertNoHint("var s = \"a/b\"; log(s);", "DOUBLED_ESCAPE_IN_LITERAL");
+		}
+
+		[Test]
+		public void Hint_DoubledEscape_InComment_Silent() {
+			// 注释里提到该形态不算字面量内容
+			AssertNoHint("// the value \\\\x lands verbatim\nlog(\"ok\");", "DOUBLED_ESCAPE_IN_LITERAL");
+		}
+
+		#endregion
 	}
 }

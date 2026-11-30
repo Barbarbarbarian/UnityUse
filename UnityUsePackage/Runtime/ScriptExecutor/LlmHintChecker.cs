@@ -132,6 +132,53 @@ namespace UnityUse.ScriptExecutor
         private static readonly Regex ArrayGenericArgRegex = new(
             @"\[\s*\]\s*>|\[\s*,\s*\]\s*>", RegexOptions.Compiled);
 
+        // NU-153：字面量内容里的双反斜杠+转义样字符（\\x / \\n / \\u …）——C# 转义习惯
+        // 写进 verbatim 字面量会原样落盘两个反斜杠+字母
+        private static readonly Regex DoubledEscapeRegex = new(
+            @"\\\\[xuUnrt0]", RegexOptions.Compiled);
+
+        /// <summary>
+        /// NU-153 判定：只扫字符串字面量的内容（UCMD 无转义处理，每个未配对引号即开闭——
+        /// 与词法器的 STRING 语义一致）；注释与代码区不看。判定独立成函数供单测直测
+        /// </summary>
+        public static bool HasDoubledEscapeSequence(string script)
+        {
+            if (string.IsNullOrEmpty(script)) return false;
+            var contents = new System.Text.StringBuilder();
+            var inString = false;
+            for (var i = 0; i < script.Length; i++)
+            {
+                var ch = script[i];
+                if (inString)
+                {
+                    if (ch == '"') inString = false;
+                    else contents.Append(ch);
+                    continue;
+                }
+                if (ch == '"') { inString = true; continue; }
+                if (ch == '/' && i + 1 < script.Length && script[i + 1] == '/')
+                {
+                    while (i < script.Length && script[i] != '\n') i++;   // 行注释吞到行尾
+                }
+            }
+            return DoubledEscapeRegex.IsMatch(contents.ToString());
+        }
+
+        public static LlmHint DoubledEscapeHint()
+        {
+            return new LlmHint
+            {
+                code = "DOUBLED_ESCAPE_IN_LITERAL",
+                message = "A string literal contains a doubled backslash sequence (e.g. \\\\x, \\\\n, \\\\u) — " +
+                          "UCMD string literals are verbatim (no escape processing), so it lands exactly as " +
+                          "written: two characters (backslash backslash) plus the letter.",
+                suggestion = "If you intended an escape sequence (newline, unicode escape, tab), use a SINGLE " +
+                             "backslash. If you intended a literal backslash (Windows path, regex), this is " +
+                             "correct and the hint can be ignored. Doubled sequences in generated text values " +
+                             "are the usual accidental case — check the landed value with get_object."
+            };
+        }
+
         /// <summary>
         /// 空的 [] 紧贴 '&gt;'——只在泛型实参位置出现（索引 [i] 括号内有内容，不匹配；
         /// 字面量/注释已掩码）。判定独立成函数供单测直测
@@ -395,6 +442,14 @@ namespace UnityUse.ScriptExecutor
                     });
                 }
             }
+
+            // NU-153：字面量内的双反斜杠转义形态。UCMD 字符串字面量是 verbatim 语义
+            //（无 C# 转义处理），生成器按 C# 习惯写的 `\\xB0` / `\\n` 会原样落成
+            // 两个反斜杠+字母，静默错值只在验收比对时暴露（run3n 实测 3 项验收失败）。
+            // 只扫字面量内容（注释/代码区不看）；presence 提示不假定对错——本意就是
+            // 字面反斜杠（Windows 路径/正则）时该写法正确，提示语里写明这一点
+            if (HasDoubledEscapeSequence(script))
+                hints.Add(DoubledEscapeHint());
 
             // LINQ_MISSING_USING（2026-10-13 System.* 收敛）：System.Linq 不再默认导入
             // （与真实 Unity C# 一致），扩展方法解析受 using 门控——.First()/.Count() 等
