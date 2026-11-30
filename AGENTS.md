@@ -382,6 +382,12 @@ CLI commands should maintain parity with MCP tools where applicable.
   only). Physical naming is the only channel under this SDK (PoC 2026-10-29). Before
   retrying a PascalCase migration or upgrading the SDK, capture the wire schema with
   `tools/mcp-schema-snapshot.py` and diff — it is the contract gate
+- Tool-facing text (MCP tool/parameter descriptions, CLI help strings, DSH plugin text):
+  NEVER cite internal ticket IDs (`NU-*` etc.) — readers have no context for maintainer
+  coordinates; state the rule and its rationale plainly. Ticket refs belong in code
+  comments and CHANGELOG only. (Tool-level descriptions are not part of the schema
+  baseline — `tools/mcp-schema-snapshot.py` captures name + inputSchema only — but
+  parameter descriptions ARE; re-shoot after parameter-text changes)
 
 ### Editor Side Package (Unity)
 
