@@ -452,7 +452,7 @@ public abstract class UnityCommandBase : Command
                 return true;
             }
 
-            var failed = DetectResponseFailure(root, out var errorMessage);
+            var failed = DetectResponseFailure(root, out var errorMessage, out var errorType);
             if (!failed && !ResultNeedsTransform(root))
             {
                 Console.WriteLine(jsonStr);
@@ -464,7 +464,7 @@ public abstract class UnityCommandBase : Command
             using var ms = new MemoryStream();
             using (var writer = new Utf8JsonWriter(ms, RelaxedWriterOptions))
             {
-                WriteNormalizedResponse(writer, root, failed, errorMessage);
+                WriteNormalizedResponse(writer, root, failed, errorMessage, errorType);
             }
             Console.WriteLine(Encoding.UTF8.GetString(ms.ToArray()));
         }
@@ -478,10 +478,15 @@ public abstract class UnityCommandBase : Command
     };
 
     /// <summary>
-    /// 判定响应是否失败（三种形态，见 EmitRawJsonIfEnabled 注释），失败时提取 message。
+    /// 判定响应是否失败（三种形态，见 EmitRawJsonIfEnabled 注释），失败时提取 message 与 type。
+    /// NU-142：message 提取增加 result.message 兜底（run_tests 的同步预检拒绝、PlayMode
+    /// 拒绝等业务结果只有 message 没有 error 字段——此前落到通用 "command failed"，
+    /// 真实原因要手动再查一次原始响应）；type 优先取 result.error_type（Unity 侧预检
+    /// 拒绝的类型槽，如 dirty_scene）与 error.type，兜底 "unity"。
     /// </summary>
-    private static bool DetectResponseFailure(JsonElement root, out string message)
+    private static bool DetectResponseFailure(JsonElement root, out string message, out string errorType)
     {
+        errorType = "unity";
         if (root.TryGetProperty("Error", out var legacy) && legacy.ValueKind == JsonValueKind.String)
         {
             message = legacy.GetString() ?? "Unknown error";
@@ -491,6 +496,7 @@ public abstract class UnityCommandBase : Command
         if (root.TryGetProperty("success", out var rootSuccess) && rootSuccess.ValueKind == JsonValueKind.False)
         {
             message = ExtractErrorMessageFrom(root) ?? "command failed";
+            errorType = ExtractErrorTypeFrom(root) ?? errorType;
             return true;
         }
 
@@ -507,13 +513,43 @@ public abstract class UnityCommandBase : Command
 
             if (businessFail)
             {
-                message = ExtractErrorMessageFrom(result) ?? ExtractFirstError(result) ?? "command failed";
+                message = ExtractErrorMessageFrom(result)
+                    ?? ExtractResultMessage(result)
+                    ?? ExtractFirstError(result)
+                    ?? "command failed";
+                errorType = ExtractErrorTypeFrom(result) ?? errorType;
                 return true;
             }
         }
 
         message = "";
         return false;
+    }
+
+    /// <summary>NU-142：result.message 兜底（业务结果的平铺消息字段，run_tests 预检拒绝等）。</summary>
+    private static string? ExtractResultMessage(JsonElement elem)
+    {
+        return elem.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String
+            ? m.GetString()
+            : null;
+    }
+
+    /// <summary>
+    /// NU-142：错误类型提取——error.type（string 或 object 内）或 result.error_type（Unity 侧
+    /// 预检拒绝的类型槽）；无则 null（调用方保持默认 "unity"）。
+    /// </summary>
+    private static string? ExtractErrorTypeFrom(JsonElement elem)
+    {
+        if (elem.TryGetProperty("error", out var error))
+        {
+            if (error.ValueKind == JsonValueKind.String) return null; // 旧式裸串错误无类型
+            if (error.ValueKind == JsonValueKind.Object &&
+                error.TryGetProperty("type", out var t) && t.ValueKind == JsonValueKind.String)
+                return t.GetString();
+        }
+        if (elem.TryGetProperty("error_type", out var et) && et.ValueKind == JsonValueKind.String)
+            return et.GetString();
+        return null;
     }
 
     /// <summary>从元素的 error 属性提取消息（string / {message} 兼容），无则 null。</summary>
@@ -557,7 +593,8 @@ public abstract class UnityCommandBase : Command
         return false;
     }
 
-    private static void WriteNormalizedResponse(Utf8JsonWriter writer, JsonElement root, bool failed, string errorMessage)
+    private static void WriteNormalizedResponse(Utf8JsonWriter writer, JsonElement root, bool failed,
+        string errorMessage, string errorType)
     {
         writer.WriteStartObject();
         if (failed)
@@ -578,7 +615,9 @@ public abstract class UnityCommandBase : Command
             writer.WritePropertyName("error");
             writer.WriteStartObject();
             writer.WriteString("message", errorMessage);
-            writer.WriteString("type", "unity");
+            // NU-142：type 来自响应的类型槽（result.error_type，如 run_tests 的 dirty_scene）
+            // 或既有 error.type；无槽位时保持 "unity"
+            writer.WriteString("type", errorType);
             // 与信封契约同步（2026-10-28）：error 对象携带类型化退出码两标量
             writer.WriteNumber("exit_code", ExitCodes.Unity);
             writer.WriteBoolean("retryable", false);

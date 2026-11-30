@@ -166,7 +166,7 @@ public class SceneTools : StatelessToolBase
      Description("Get Unity Console logs. Polling with since + filter is the standard way to collect results from asynchronous commands (refresh_assets/run_tests/scan_test): use the response's timestamp as since, then filter on the marker keyword.")]
     public async Task<string> GetLogs(
         [Description("Maximum number of logs to return (default 50)")] int count = 50,
-        [Description("Log level filter (default all)")] LogLevelFilter level = LogLevelFilter.All,
+        [Description("Log level filter (default all); 'error' matches everything Unity Console counts as errors — LogError, uncaught exceptions and failed assertions — so an empty error result means the Console red counter is truly zero")] LogLevelFilter level = LogLevelFilter.All,
         [Description("Regex filter (matched against message content, inclusive)")] string? filter = null,
         [Description("Regex exclusion (matching entries are not returned); use it to eliminate per-frame repeating noise logs like 'There are 2 audio listeners' so real errors are not pushed out of the ring buffer")] string? exclude = null,
         [Description("ISO 8601 timestamp (e.g. 2026-01-01T12:00:00.1234567+08:00); only logs after that instant are returned — the timestamp in the responses of async commands such as refresh_assets/run_tests/scan_test can be used directly; an invalid timestamp format returns an error instead of being silently ignored")] string? since = null)

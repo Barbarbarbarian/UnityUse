@@ -322,8 +322,11 @@ namespace UnityUse.Test.Editor
                     frame_before = _frame,
                 });
                 var fallbackCalls = 0;
-                ScreenshotCommands.OffscreenCaptureOverrideForTest = (string p, out string ui) =>
+                ScreenshotCommands.OffscreenCaptureOverrideForTest = (string p, out string ui, out string sizeSource, out int capW, out int capH) =>
                 {
+                    sizeSource = "camera";
+                    capW = 64;
+                    capH = 32;
                     fallbackCalls++;
                     File.WriteAllText(p, "fresh-offscreen");
                     ui = "composited";
@@ -365,8 +368,11 @@ namespace UnityUse.Test.Editor
                     frame_before = _frame,
                 });
                 var fallbackCalls = 0;
-                ScreenshotCommands.OffscreenCaptureOverrideForTest = (string p, out string ui) =>
+                ScreenshotCommands.OffscreenCaptureOverrideForTest = (string p, out string ui, out string sizeSource, out int capW, out int capH) =>
                 {
+                    sizeSource = "camera";
+                    capW = 64;
+                    capH = 32;
                     fallbackCalls++;
                     ui = "none";
                     return "forced fallback failure";
@@ -405,8 +411,11 @@ namespace UnityUse.Test.Editor
                     frame_before = _frame,
                 });
                 var fallbackCalls = 0;
-                ScreenshotCommands.OffscreenCaptureOverrideForTest = (string p, out string ui) =>
+                ScreenshotCommands.OffscreenCaptureOverrideForTest = (string p, out string ui, out string sizeSource, out int capW, out int capH) =>
                 {
+                    sizeSource = "camera";
+                    capW = 64;
+                    capH = 32;
                     fallbackCalls++;
                     ui = "none";
                     return "forced fallback failure";
@@ -495,7 +504,8 @@ namespace UnityUse.Test.Editor
             var path = TempCapturePath("unityuse_capture_manual_rt_test.png");
             try
             {
-                var error = ScreenshotCommands.TryManualOffscreenCapture(path, out var uiDisclosure);
+                var error = ScreenshotCommands.TryManualOffscreenCapture(path, out var uiDisclosure,
+                    out var sizeSource, out var capW, out var capH);
 
                 if (error == null)
                 {
@@ -504,7 +514,13 @@ namespace UnityUse.Test.Editor
                     Assert.Greater(bytes.Length, 8, "PNG 不能是空文件");
                     Assert.AreEqual(0x89, bytes[0], "PNG 魔数");
                     Assert.AreEqual('P', (char)bytes[1], "PNG 魔数");
-                    Assert.IsNotEmpty(uiDisclosure, "UI 披露必须非空（composited/none/partial 三态）");                }
+                    Assert.IsNotEmpty(uiDisclosure, "UI 披露必须非空（composited/none/partial 三态）");
+                    // NU-141：尺寸披露必须有来源且为正——相机可用时 camera（真实 Game 视图同源），
+                    // 无相机回退 screen（Game 标签页不可见时 Screen.* 是默认 640×480，但披露了来源）
+                    Assert.IsTrue(sizeSource == "camera" || sizeSource == "screen", $"size_source={sizeSource}");
+                    Assert.Greater(capW, 0, "成功路径必须报告实际宽度");
+                    Assert.Greater(capH, 0, "成功路径必须报告实际高度");
+                }
                 else
                 {
                     Assert.IsNotEmpty(error, "失败原因不能为空串");

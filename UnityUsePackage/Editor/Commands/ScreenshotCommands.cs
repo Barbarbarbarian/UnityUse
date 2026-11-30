@@ -323,6 +323,11 @@ namespace UnityUse.Editor.Commands
             public long stale_file_write_ticks;
             /// <summary>离屏兜底的 UI 覆盖披露：composited / none / partial(原因)。随 marker 输出。</summary>
             public string ui_disclosure = "";
+            /// <summary>NU-141：manual_rt 截图尺寸来源 camera / screen（Game 标签页不可见时
+            /// Screen.* 塌到默认 640×480，RT 尺寸改按相机像素取）。随 marker 输出。</summary>
+            public string size_source = "";
+            public int size_w;
+            public int size_h;
         }
 
         /// <summary>
@@ -394,7 +399,8 @@ namespace UnityUse.Editor.Commands
                 var r = (GameViewCaptureResult)result;
                 Debug.Log($"[UnityUse] ===== screenshot_gameview finished: success=true file={r.file_path} " +
                           $"backend={r.backend} ui={r.ui} frame_before={r.frame_before} frame_after={r.frame_after} " +
-                          $"unpaused={(r.unpaused ? "true" : "false")} task_id={intent.id}");
+                          $"unpaused={(r.unpaused ? "true" : "false")} task_id={intent.id}" +
+                          (r.size.Length == 2 ? $" size={r.size[0]}x{r.size[1]} size_source={r.size_source}" : ""));
             }
             else
             {
@@ -412,6 +418,9 @@ namespace UnityUse.Editor.Commands
             public long frame_before;
             public long frame_after;
             public bool unpaused;
+            /// <summary>NU-141：manual_rt 回执的截图尺寸与来源（camera / screen）。</summary>
+            public string size_source = "";
+            public int[] size = System.Array.Empty<int>();
         }
 
         /// <summary>单次检查：可信新帧 → 完成终态；超时 → 诊断终态；否则泵动并返回 false（继续看护）。</summary>
@@ -459,6 +468,8 @@ namespace UnityUse.Editor.Commands
                     frame_before = payload.frame_before,
                     frame_after = frameAfter,
                     unpaused = payload.unpause_applied,
+                    size_source = payload.size_source,
+                    size = payload.fallback_succeeded ? new[] { payload.size_w, payload.size_h } : System.Array.Empty<int>(),
                 });
                 return true;
             }
@@ -513,9 +524,13 @@ namespace UnityUse.Editor.Commands
         {
             payload.fallback_applied = true;
             PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
-            var fallbackError = TryManualOffscreenCapture(payload.file_path, out var uiDisclosure);
+            var fallbackError = TryManualOffscreenCapture(payload.file_path, out var uiDisclosure,
+                out var sizeSource, out var sizeW, out var sizeH);
             payload.fallback_succeeded = fallbackError == null;
             payload.ui_disclosure = fallbackError == null ? uiDisclosure : "failed (" + uiDisclosure + ")";
+            payload.size_source = sizeSource;
+            payload.size_w = sizeW;
+            payload.size_h = sizeH;
             PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
             Debug.Log(fallbackError == null
                 ? $"[UnityUse] capture: background fallback wrote {payload.file_path} (off-screen camera composite, ui={uiDisclosure})"
@@ -556,16 +571,17 @@ namespace UnityUse.Editor.Commands
         /// 缺失而前景仍在——一张看似合理实则错误的图比没有 UI 更误导（违背"让半成功
         /// 显形"）。此时不做 Overlay 切换，世界趟照常（被覆盖的 SSC 仍在），uiDisclosure
         /// 披露 ui=partial。</para>
-        /// <returns>null = 已写盘（uiDisclosure 披露 UI 覆盖情况）；否则返回失败原因
-        /// （进入日志，主路径/超时诊断接管）。</returns>
+        /// <returns>null = 已写盘（uiDisclosure 披露 UI 覆盖情况，sizeSource/width/height 报告
+        /// 实际出图像素尺寸与来源）；否则返回失败原因（进入日志，主路径/超时诊断接管）。</returns>
         /// </summary>
-        internal static string? TryManualOffscreenCapture(string filePath, out string uiDisclosure)
+        internal static string? TryManualOffscreenCapture(string filePath, out string uiDisclosure,
+            out string sizeSource, out int outWidth, out int outHeight)
         {
+            sizeSource = "";
+            outWidth = outHeight = 0;
             if (OffscreenCaptureOverrideForTest != null)
-                return OffscreenCaptureOverrideForTest(filePath, out uiDisclosure);
+                return OffscreenCaptureOverrideForTest(filePath, out uiDisclosure, out sizeSource, out outWidth, out outHeight);
 
-            var width = Mathf.Max(Screen.width, 1);
-            var height = Mathf.Max(Screen.height, 1);
             uiDisclosure = "none";
 
             // -nographics 守卫（2026-10-24 无头实测）：该模式下 RenderTexture.GetTemporary
@@ -578,16 +594,32 @@ namespace UnityUse.Editor.Commands
                        "run the headless suite with -WithGraphics, or capture from a GUI editor";
             }
 
+            // NU-141：Game 视图标签页不可见时 Screen.width/height 塌到默认 640×480（4:3），
+            // 而相机的 pixelWidth/Height 仍是最后一次真实渲染的尺寸（16:10 等）——按 Screen.*
+            // 取 RT 尺寸会让 HUD 按错误比例重排，布局核对得出错误结论。RT 尺寸改按世界趟
+            // 将使用的最高深度相机的像素尺寸取值（与真实 Game 视图渲染同源）；无可用相机
+            // 才回退 Screen.*。相机集在此查询一次，下方世界趟复用同一集合（单一真值）
+            var cameras = Camera.allCameras
+                .Where(c => c.enabled && c.targetTexture == null)
+                .OrderBy(c => c.depth)
+                .ToArray();
+            var width = Mathf.Max(Screen.width, 1);
+            var height = Mathf.Max(Screen.height, 1);
+            sizeSource = "screen";
+            var topCam = cameras.Length > 0 ? cameras[cameras.Length - 1] : null; // depth 升序 → 末位最高
+            if (topCam != null && topCam.pixelWidth > 1 && topCam.pixelHeight > 1)
+            {
+                width = topCam.pixelWidth;
+                height = topCam.pixelHeight;
+                sizeSource = "camera";
+            }
+
             var rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
             var prevActive = RenderTexture.active;
             GameObject? uiCamGo = null;
             var switchedCanvases = new List<Canvas>();
             try
             {
-                var cameras = Camera.allCameras
-                    .Where(c => c.enabled && c.targetTexture == null)
-                    .OrderBy(c => c.depth)
-                    .ToArray();
                 var capturedSet = new HashSet<Camera>(cameras);
 
                 // 根 Canvas 分拣：Overlay 可安全前景化（语义=永远在最上）；SSC 校验其
@@ -676,6 +708,8 @@ namespace UnityUse.Editor.Commands
                 tex.Apply();
                 File.WriteAllBytes(filePath, tex.EncodeToPNG());
                 UnityEngine.Object.DestroyImmediate(tex);
+                outWidth = width;
+                outHeight = height;
                 return null;
             }
             catch (Exception ex)
@@ -705,7 +739,8 @@ namespace UnityUse.Editor.Commands
         /// 而 Time.frameCount 在编辑模式不推进（玩家循环不走）——staleness 元数据用它。
         /// </summary>
         internal static Func<long>? FrameCountOverrideForTest;
-        internal delegate string? OffscreenCaptureHandler(string filePath, out string uiDisclosure);
+        internal delegate string? OffscreenCaptureHandler(string filePath, out string uiDisclosure,
+            out string sizeSource, out int width, out int height);
         internal static OffscreenCaptureHandler? OffscreenCaptureOverrideForTest;
         internal static long MonotonicFrameCount() => FrameCountOverrideForTest?.Invoke() ?? Time.renderedFrameCount;
 

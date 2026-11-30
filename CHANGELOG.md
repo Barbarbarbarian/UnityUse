@@ -1782,6 +1782,41 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **`get_logs` / `await_log` `--level=error` now matches everything Unity Console counts as errors
+  (NU-143)** — level matching was an exact string compare on the entry's LogType name, so uncaught
+  exceptions (`Exception`) and failed assertions (`Assert`) were invisible to the error pass the
+  tool itself recommends everywhere (help text, refresh_assets' random tip, run_tests' rejection
+  guidance, CommandHandler's reminders): a Play session with red text in the Console answered
+  "0 errors" (real incident: 13 verification rounds reported a clean console while an Assert fired
+  on every Play entry). `error` now merges the three Console-error types — the same semantics as
+  execute_script's `CaptureUnityLog` and the Console's red counter — while `assert` / `exception`
+  remain available as precise single-type filters; `warning` / `log` stay single-type. The merge
+  lives in `GetLogsCore.LevelMatches`, the single choke point shared by the Editor and Runtime
+  get_logs paths and await_log; CLI help, MCP tool description and the DSH plugin param text now
+  state the semantics
+- **`run_tests` synchronous rejections carry their reason in the envelope (NU-142)** — a dirty-scene
+  precheck rejection (and the PlayMode-unsupported rejection) used to normalize to the generic
+  `command failed` with `type: "unity"` because the result carried only a flat `message` field, so
+  envelope-branching agents had to re-run the raw command to learn the real cause. The Unity side
+  now stamps a typed slot (`error_type`: `dirty_scene` / `playmode_unsupported`), and the CLI's
+  failure detection extracts `result.message` as the envelope message plus `error_type` /
+  `error.type` as the envelope type — every business result with a flat message benefits, not just
+  run_tests
+- **The dropped-stale-response bookkeeping no longer occupies the user's warning channel (NU-144)** —
+  the late response of an old pipe generation discarded during a domain-reload window is normal,
+  mandatory internal bookkeeping, but it was logged at Warning level: 12 entries (11-25..11-30)
+  made "Console has no warnings" permanently unachievable and pushed real Unity warnings out of
+  `get_logs --level=warning`'s first lines. Now Log level — still diagnosable via get_logs with
+  the command name and the dropped response's trace tag. The deeper half of the ticket (3 dropped
+  *successful* execute_script responses inducing a non-idempotent re-run) is open for 1.1
+- **`capture_screenshot --view=game` manual_rt fallback sizes its render target from the camera,
+  not `Screen.*` (NU-141)** — with the Game view tab not visible, `Screen.width/height` collapses
+  to the default 640×480 (4:3) while the cameras' `pixelWidth/Height` still hold the last real
+  render size (16:10 etc.), so the offscreen capture re-laid-out the HUD at the wrong aspect and
+  layout verification concluded from a misarranged image. The RT now uses the pixel size of the
+  highest-depth camera the world pass will render anyway (the same camera set, queried once) and
+  falls back to `Screen.*` only with no camera; the receipt and the `screenshot_gameview finished`
+  marker carry `size=WxH size_source=camera|screen` so callers can see what sized the image
 - **`run_usl` drag no longer reports `completed` when nothing received the drag (NU-132, A-layer
   disclosure, experimental)** — the dispatch backend delivers drag moves only to the raycast-hit
   object itself: uGUI's standard pattern (handler on a parent Slider/ScrollRect, hit on a child

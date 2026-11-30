@@ -367,7 +367,7 @@
      },
      "level": {
       "default": "All",
-      "description": "Log level filter (default all)",
+      "description": "Log level filter (default all); 'error' matches everything Unity Console counts as errors \u2014 LogError, uncaught exceptions and failed assertions \u2014 so an empty error result means the Console red counter is truly zero",
       "enum": [
        "All",
        "Error",

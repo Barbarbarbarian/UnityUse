@@ -279,11 +279,13 @@ const SPECS: ToolSpec[] = [
     command: 'get_logs',
     description: 'Read Unity console logs (ring buffer, 4000 entries, returned newest-first — every '
       + 'entry carries a timestamp). level filter values are '
-      + 'all/error/warning/log. filter/exclude are case-insensitive regexes; `since` takes an ISO '
+      + 'all/error/warning/log (error matches LogError + uncaught exceptions + failed assertions — '
+      + 'everything Unity Console counts as errors, so an empty error result means the red counter is zero). '
+      + 'filter/exclude are case-insensitive regexes; `since` takes an ISO '
       + 'the envelope timestamp of any response to slice only new entries (every response is a re-entry anchor). '
       + 'Single-call cap 500; total_matches/truncated describe what the buffer still holds.',
     params: {
-      level: { type: 'string', enum: ['all', 'error', 'warning', 'log'], description: 'Exact log level filter — a single value: all (default) / error / warning / log (no OR-combination).' },
+      level: { type: 'string', enum: ['all', 'error', 'warning', 'log'], description: 'Log level filter — a single value: all (default) / error (matches Error + Exception + Assert, Console red-count semantics) / warning / log (no OR-combination).' },
       filter: { type: 'string', description: 'Regex the message must match (case-insensitive).' },
       exclude: { type: 'string', description: 'Regex to drop matching messages (noise suppression).' },
       since: { type: 'string', description: 'ISO 8601 timestamp — only logs after it. Invalid format errors, never silently ignored.' },

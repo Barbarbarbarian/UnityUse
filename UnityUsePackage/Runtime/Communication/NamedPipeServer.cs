@@ -114,8 +114,12 @@ namespace UnityUse.Runtime.Communication
                 pipe = _pipeStream;
                 if (generation != _generation)
                 {
-                    Debug.LogWarning($"{LogPrefix} Dropping stale response for pipe generation {generation} " +
-                                     $"(current {_generation}) [command: {commandLabel ?? "unknown"}]{UnityUse.Runtime.Communication.ResponseTrace.Tag(message)}");
+                    // NU-144：域重载窗口里旧一代连接的迟到响应被丢弃是正常且必然的内部簿记，
+                    // 不占用户的警告通道（"Console 无警告"此前永远做不到，还把 get_logs
+                    // --level=warning 的头几行让给了自家条目）。保留 Log 级可诊断：
+                    // 消息带命令名与被丢响应摘要，get_logs 全量查询仍能取到
+                    Debug.Log($"{LogPrefix} Dropping stale response for pipe generation {generation} " +
+                              $"(current {_generation}) [command: {commandLabel ?? "unknown"}]{UnityUse.Runtime.Communication.ResponseTrace.Tag(message)}");
                     return false;
                 }
                 if (pipe == null || !pipe.IsConnected)

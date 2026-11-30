@@ -1042,6 +1042,27 @@ namespace UnityUse.Runtime
                 return true;
             }
 
+            /// <summary>
+            /// 级别匹配（NU-143）：error 归并 Unity Console 计入错误数的全部三类
+            /// （Error / Exception / Assert——Console 红色计数与 execute_script 的
+            /// CaptureUnityLog 同一语义），warning/log 各自单类，assert/exception 是
+            /// 可单独取的精确级别，其他值保持字面精确匹配（无校验是既有产品决策）。
+            /// Editor 与 Runtime 两条 get_logs / await_log 共用此一处。
+            /// </summary>
+            public static bool LevelMatches(string entryLevel, string requestedLevel)
+            {
+                switch (requestedLevel.ToLowerInvariant())
+                {
+                    case "all": return true;
+                    case "error":
+                        return entryLevel is "Error" or "Exception" or "Assert";
+                    case "warning": return entryLevel == "Warning";
+                    case "log": return entryLevel == "Log";
+                    default:
+                        return entryLevel.Equals(requestedLevel, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+
             /// <summary>过滤阶梯。在调用方的锁内调用（history 由调用方持有）。
             /// TEntry 协变入参让 Editor 的带 frame 子类列表与 Runtime 基类列表共用同一阶梯。</summary>
             public static void Filter<TEntry>(IReadOnlyList<TEntry> history, int count, string level,
@@ -1054,8 +1075,10 @@ namespace UnityUse.Runtime
                 {
                     var entry = history[i];
 
-                    // 过滤级别
-                    if (level != "all" && !entry.level.Equals(level, StringComparison.OrdinalIgnoreCase))
+                    // 过滤级别（NU-143：error 归并 Error/Exception/Assert 三类——Console 窗口的
+                    // 红色错误计数就是这三类；此前精确匹配让 --level=error 对 Play 里的未捕获
+                    // 异常与 Assert 返回 0 条，工具各处推荐的验证配方成了假绿）
+                    if (level != "all" && !LevelMatches(entry.level, level))
                         continue;
 
                     // 过滤时间：只保留 since 之后；时间戳无法解析的条目按"早于 since"处理

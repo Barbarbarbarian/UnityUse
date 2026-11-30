@@ -513,6 +513,7 @@ namespace UnityUse.Editor.Commands
                     success = false,
                     status = "error",
                     message = "PlayMode test support is not yet implemented. Only test_mode=\"edit\" is currently supported.",
+                    error_type = "playmode_unsupported",
                 };
             }
 
@@ -533,6 +534,7 @@ namespace UnityUse.Editor.Commands
                               "answers; CLI calls time out). Save or discard the scene first, then retry. " +
                               "To save deliberately: execute_script with " +
                               "\"using UnityEditor.SceneManagement; EditorSceneManager.SaveOpenScenes();\"",
+                    error_type = "dirty_scene",
                 };
             }
 
@@ -1200,6 +1202,10 @@ namespace UnityUse.Editor.Commands
         public string task_id = "";
         public string completion_marker = "";
         public string message = "";
+        /// <summary>NU-142：同步预检拒绝的类型槽（dirty_scene / playmode_unsupported）。
+        /// CLI 信封把它提升为 error.type，与 result.message 一起构成自足拒绝信封；
+        /// started 路径留空（nullValueHandling 忽略）。</summary>
+        public string? error_type;
     }
 
     /// <summary>
