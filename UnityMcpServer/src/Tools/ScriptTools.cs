@@ -104,7 +104,7 @@ Return value:
 
 Intended for: probe/verification calls of 1-3 lines (read state, assert conditions, quick dump). Reusable build scripts should still be persisted as .ucmd files or addons.
 
-Length boundary (NU-155): for anything beyond a few dozen lines, write a .ucmd file and call ExecuteScript instead — on failure, retries then re-send only the path, not the whole code, and the script survives for editing/reuse. A failed inline call dumps the code to Temp/last_error_code.ucmd for exactly this migration; re-sending a large inline blob on every retry re-bills the full text as output tokens each attempt.
+Length boundary: for anything beyond a few dozen lines, write a .ucmd file and call ExecuteScript instead — on failure, retries then re-send only the path, not the whole code, and the script survives for editing/reuse. A failed inline call dumps the code to Temp/last_error_code.ucmd for exactly this migration; re-sending a large inline blob on every retry re-bills the full text as output tokens each attempt.
 
 Notes:
 - The code travels as a JSON string, so there are no command-line escaping issues (only the CLI's --code form hits Windows quote-escaping pitfalls)

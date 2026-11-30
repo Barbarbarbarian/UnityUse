@@ -35,7 +35,7 @@ Parameters:
 The screenshot is saved as PNG format at the view's current resolution.
 Game view capture is asynchronous (written at end of frame) and includes UI.
 For UI/2D objects in Scene view, the camera automatically switches to orthographic mode.
-Known limitation (NU-146): an Edit-mode Game-view capture may lack URP post-processing
+Known limitation: an Edit-mode Game-view capture may lack URP post-processing
 (Bloom / tone mapping / vignette) while the same frame rendered directly and any Play-mode
 capture include it — verify visual post effects in Play mode, never conclude ""no effect""
 from an Edit-mode capture.

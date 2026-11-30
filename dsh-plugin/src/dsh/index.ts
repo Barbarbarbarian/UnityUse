@@ -322,7 +322,7 @@ const SPECS: ToolSpec[] = [
     description: 'Execute inline UCMD code — same executor/semantics as execute_script but without the '
       + 'file round trip (error line numbers are relative to the passed code). Ideal for 1-3 line probes. '
       + 'On failure the code is dumped to Temp/last_error_code.ucmd (hint in llm_hints) so you can fix '
-      + 'and re-run via execute_script. Length boundary (NU-155): anything beyond a few dozen lines belongs '
+      + 'and re-run via execute_script. Length boundary: anything beyond a few dozen lines belongs '
       + 'in a .ucmd file run via execute_script — retries re-send only the path, not the whole code '
       + '(a large inline blob is re-billed in full as output tokens on every retry). Same domain-reload caveat as execute_script.',
     params: {
