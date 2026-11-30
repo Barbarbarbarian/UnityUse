@@ -531,6 +531,15 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **`execute_code` guidance now names the length boundary (NU-155, description half)** — all four
+  surfaces stated only the positive routing ("1-3 line probes"), never the inverse rule or why it
+  matters: anything beyond a few dozen lines belongs in a .ucmd file run via `execute_script` — on
+  failure, retries re-send only the path, not the whole code, which is otherwise re-billed in full
+  as output tokens on every attempt (run3n measured 0.15-0.35 CNY per failed loop on a ~2750-line
+  inline script; cached-token amplification over ~55 subsequent steps nearly doubled the run's
+  token total). The MCP tool description, CLI help, DSH plugin text and the SKILL quick reference
+  now all state the boundary and point at `Temp/last_error_code.ucmd` as the migration starting
+  point. The >8KB runtime hint remains queued for 1.1
 - **USL's `screenshot` verb carries its capture receipt (NU-137)** — the verb used to return bare
   Ok, so agents could not tell which backend produced the image (the screencapture/RenderTexture
   backend receipt lives in the capture task's terminal state) and a screenshot taken in a foreground

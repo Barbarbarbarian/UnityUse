@@ -118,7 +118,10 @@ A graphics-debugging addon pack ships alongside the UI/scene templates (frame fr
 **File vs inline — pick by reuse:**
 - **Reusable build logic** → write a `.ucmd` file (or an Addon) and `execute_script` it
 - **One-shot probes/verifications (1-3 lines)** → `execute_code` inline — no file round-trip,
-  no `Temp/` litter, no `--delete-on-success` trap
+  no `Temp/` litter, no `--delete-on-success` trap. **Longer than a few dozen lines → write a .ucmd
+  file and use `execute_script` instead**: on failure retries re-send only the path, not the whole
+  code (a large inline blob is re-billed in full as output tokens on every retry; the failure dump
+  `Temp/last_error_code.ucmd` is the migration starting point)
 
 ```bash
 UnityUse execute_script myscript.ucmd                              # from file

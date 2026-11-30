@@ -40,6 +40,11 @@ Audit trail: inline code has no disk trail; the Unity console echoes the code
 on every execution (success and failure, truncated to ~500 chars) — fetchable
 via get_logs --filter ""execute_code"".
 
+Length boundary: for anything beyond a few dozen lines, write a .ucmd file and
+run execute_script instead — on failure, retries re-send only the path (the
+dumped Temp/last_error_code.ucmd already points there), not the whole code,
+which is otherwise re-billed in full on every attempt.
+
 Examples:
 - unity_use execute_code --code 'log(1 + 2);'
 - unity_use execute_code --code-b64 <base64>
