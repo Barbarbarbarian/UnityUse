@@ -366,6 +366,14 @@ namespace UnityUse.ScriptExecutor
                 AppendDuplicateSkipHint(context, resolvedType, go, nativeLogMentioned: false);
                 return addedComp;
             }
+            // NU-160 候选的防御后检（run3m 单次未复现）：AddComponent 不抛不返回 null、
+            // 但组件事后不在对象上——静默空转是项目声明的最坏失败类，宁可显式失败
+            if (go.GetComponent(resolvedType) == null)
+                throw new ScriptRuntimeException(line, column,
+                    $"AddComponent: '{resolvedType.FullName}' reported success but the component is not on " +
+                    $"'{go.name}' afterwards (Unity accepted then discarded it). Verify with get_object; re-add " +
+                    "or use the constructor form new GameObject(name, typeof("
+                    + resolvedType.Name + ")).");
             context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
             return addedComp;
         }
