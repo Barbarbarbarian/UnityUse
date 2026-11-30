@@ -30,10 +30,18 @@ namespace UnityUse.Test.Editor
 			"\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r") + "\"";
 
 		// LogAssert 需要 log scope——headless 反射 runner 没有时跳过注册（ExecuteCodeTests 同款）
-		private static void ExpectLog(LogType type, Regex pattern)
+		private static void ExpectLog(LogType type, Regex pattern) => ExpectLog(type, pattern, 1);
+
+		// NU-150：一条失败脚本会按 result.errors.Count 逐条 LogScriptFailure——交互式 Test Runner
+		// 的 LogAssert 对未 Expect 的 Error 判失败（无头 runner 不做 LogAssert 检查，AGENTS.md
+		// 「TWO RUNNER DIVERGENCES」第 2 条），Expect 条数必须与将产生的错误条数一致
+		private static void ExpectLog(LogType type, Regex pattern, int count)
 		{
-			try { LogAssert.Expect(type, pattern); }
-			catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+			for (var i = 0; i < count; i++)
+			{
+				try { LogAssert.Expect(type, pattern); }
+				catch (InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+			}
 		}
 
 		private static string ParamsJson(string code, string? argsJson = null)
@@ -211,7 +219,9 @@ namespace UnityUse.Test.Editor
 		[Test]
 		public void ArrayGenericArg_ParseFailure_TargetedHint_SuppressesLinqNoise()
 		{
-			ExpectLog(LogType.Error, ScriptFailedPattern);
+			// 该输入确定性产生两条 ANTLR 解析错误（']' 与级联 ')'，见 NU-150）——
+			// LogScriptFailure 逐条记 Error，Expect 条数必须对齐
+			ExpectLog(LogType.Error, ScriptFailedPattern, 2);
 
 			// names.Reverse() 是 List<T> 实例方法、并非 LINQ——presence 匹配对它误报，
 			// 复刻 atp2 "无 LINQ 调用却挂 LINQ_MISSING_USING" 的现场
