@@ -7,6 +7,14 @@
 //          ShapeFactory.Instantiate 返回的是 ProBuilderMesh 组件（不是 GameObject），且已把物体名设成
 //          形状名（Cube/Cylinder…）——要 GameObject 必须 .gameObject；直接写 go.name = x 改的是组件，
 //          物体名不会变，之后按名字 Find 全部落空
+// 布尔运算（union/subtract/intersect）在 UCMD 里不可达（NU-145）：实现在 Unity.ProBuilder.Csg 程序集，
+//          入口 UnityEngine.ProBuilder.Csg.CSG 是 internal（InternalsVisibleTo 只给 Unity.ProBuilder(.Editor)），
+//          5.2.4 没有公开脚本 API；该程序集 autoReferenced=false，用户程序集默认也引用不到。
+//          唯一通路：工程内自带一个 Editor 程序集，反射调 CSG.Subtract(a, b)，包装成公开静态方法给 UCMD 用。
+//          ProBuilder 自身两个坑（反射层也躲不开）：① 切割体法线朝内时，减法出的凹坑面全部背对视线被剔除
+//          ——看上去是"墙上一个洞"而不是坑，不报错，只能看图发现；② CSG 要求输入闭合且不自相交——
+//          对带急弯的扫掠管做并集会爆到几十万顶点并丢几何。菜单入口（Tools ▸ ProBuilder ▸ Boolean）
+//          走的 BooleanEditor 同样 internal，反射过去不如直接打 CSG 静态方法。
 using UnityEngine;
 using UnityEngine.ProBuilder;
 using UnityEngine.ProBuilder.Shapes;
