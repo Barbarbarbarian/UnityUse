@@ -164,6 +164,20 @@ if ($compileErrors) {
     exit 1
 }
 
+# 编译警告门（2026-12-01）：CS 警告只在"装了包的宿主编辑器"控制台可见——sln 不编译
+# UnityUsePackage，headless 工程裸（无第三方包），这里的 warning CS 即包内警告全集
+# （CS8632 系列 2026-11-28/30 批次实测：测试文件漏 #nullable enable，三台质量门都没拦住，
+# 只有 biomed 控制台如实显示）。有 CS 警告即失败——与 corpus 基线同款的零容忍；
+# 真需要豁免时在源头修（或 assembly-level pragma 并注明 ticket），不在门上开洞
+$compileWarnings = Select-String -Path $LogFile -Pattern "warning CS" -ErrorAction SilentlyContinue
+if ($compileWarnings) {
+    $unique = $compileWarnings | ForEach-Object { $_.Line.Trim() } | Select-Object -Unique
+    Write-Host ("[run] COMPILE WARNINGS in Unity log: {0} occurrence(s), {1} distinct (failing the run):" -f $compileWarnings.Count, $unique.Count)
+    foreach ($w in ($unique | Select-Object -First 5)) { Write-Host ("    " + $w) }
+    Write-Host "[run] Fix at the source (or pragma + ticket) - warnings are host-editor-visible even when this gate is blind."
+    exit 1
+}
+
 if (Test-Path $ResultsPath) {
     Write-Host "----- results (tail) -----"
     Get-Content $ResultsPath -Tail 40 | Write-Host

@@ -178,7 +178,10 @@ pwsh tools/headless-tests/run-tests.ps1
 # (elapsed | log size | last log line) and warns after 120s of no log growth — never run this
 # script with output piped through `tail` (buffering hides the progress lines and makes a normal
 # multi-minute import indistinguishable from a hang). Exit codes: 0 pass, 1 test/compile failure
-# (compile errors in the Unity log fail the run even if results look green), 3 watchdog timeout.
+# (compile errors in the Unity log fail the run even if results look green; `warning CS` likewise
+# fails the run — CS warnings are host-editor-visible only, since the sln never compiles the
+# package and the headless project is bare, so this gate is the only place that sees them all;
+# fix at the source or pragma + ticket, don't hole the gate), 3 watchdog timeout.
 # Note: use Start-Process to launch Unity.exe from either PowerShell — plain & does not wait for
 # GUI-subsystem binaries (verified pitfall on 5.1); the scripts already do this, keep the pattern
 # when editing them.
