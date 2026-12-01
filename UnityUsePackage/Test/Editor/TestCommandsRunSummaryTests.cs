@@ -1,3 +1,4 @@
+#nullable enable
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using Newtonsoft.Json.Linq;

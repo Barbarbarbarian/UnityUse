@@ -1,3 +1,4 @@
+#nullable enable
 #if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
@@ -207,8 +208,9 @@ namespace UnityUse.Test.Editor
             var stats = ProfilerFrameAnalyzer.ComputeWindowStats(new List<FrameBrief>());
             Assert.AreEqual(0, stats.min_ms, 1e-9);
 
-            // root 为 null（无树）：不炸、脊柱为空
-            var detail = ProfilerFrameAnalyzer.AnalyzeFrame(new FrameRecord { frame_ms = 10, root = null });
+            // root 为 null（无树）：不炸、脊柱为空（FrameRecord.root 声明非空但 analyzer 有 null
+            // 分支——null! 标注测试意图；把 root 改成可空属生产类型修正，归 1.1）
+            var detail = ProfilerFrameAnalyzer.AnalyzeFrame(new FrameRecord { frame_ms = 10, root = null! });
             Assert.AreEqual(0, detail.hot_path.Count);
         }
 
