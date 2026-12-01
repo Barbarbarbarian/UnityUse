@@ -1,8 +1,8 @@
 # NovaUnityUse
 
-> Script is (almost)  All You Need.
+> Script is (almost) All You Need.
 
-NovaUnityUse 让您的 AI Agent 顺畅、高效、安全地操控 Unity——用两套为此专造的脚本语言（Unity 操作命令语言 UCMD、Unity 时序脚本语言 USL）减少工具调用轮次、执行时长与词元消耗；同时提供一组精心打磨的工具，覆盖无法靠执行脚本高效完成的功能。您的 AI Agent 可以用它完整执行从配置、修改到验证的闭环 Unity 操作：
+NovaUnityUse 让您的 AI Agent 顺畅、高效、安全地操控 Unity——用两套为此专造的脚本语言（Unity 操作命令语言 UCMD、Unity 时序脚本语言 USL）减少工具调用轮次、执行时长与词元消耗；靠执行脚本无法高效完成的功能由数量精简的一组工具兜底。您的 AI Agent 可以用它完整执行从配置、修改到验证的闭环 Unity 操作：
 
 - 探测项目与场景信息
 - 搭建场景、批量配置组件
@@ -23,43 +23,33 @@ NovaUnityUse 提供三种 Harness 接入形式（任选其一）：MCP, Skill/CL
 
 > "Less, but Better." — Dieter Rams
 
-| 优势                          | 说明                                                                                                                                                     |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **上下文精简**                   | 不为每个 Unity API 包装工具，为 LLM 留出注意力空间理解你的项目。任意 Unity API 操作的长尾交给脚本执行工具，其余工具有意保持精简、克制，仅做脚本做不到、不容易做对，或高频常用的功能                                                |
-| **场景操作脚本（UCMD）**            | 自研 **UCMD** 脚本语言：面向 Agent 的 Unity 编辑器、运行时操作的脚本语言。语法高度兼容 C#。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示；解释执行，改脚本即跑，无编译与域重载等待。自带相关帮助文档，Agent 可随时查阅 |
-| **批量高效**                    | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可调试、可参数化、可复用、可插件化（Addon）                                                                                                    |
-| **放心的安全边界**                 | 脚本执行沙箱会拦截网络、进程、工程目录之外的文件操作、JSON 类型注入等高风险操作                                                                                                             |
-| **时序脚本（USL）**               | 支持使用自研脚本 **Unity Sequence Language (USL)** 来编排按键/点击/拖拽/长按及其组合等帧级时序操作与编辑器动作                                                                             |
-| **编辑器后台自动化**                | 经 Control Panel"允许后台运行"或脚本开启后，失焦 EditMode 仍可执行 Agent 命令（空闲更新会降频），Play Mode 在未暂停时可持续推进；脚本执行沙箱会拦截会弹出模态弹框的 API （避免早晨到工位时发现 agent 工作被弹出的保存场景对话框阻断）         |
-| **跨域重载持续工作**                | 无状态短连接无惧域重载黑障——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预）                                                                  |
-| **支持多会话、多编辑器**              | 连接无状态、用完即断，多个会话与多个编辑器实例可并行工作、互不占用；支持"参照 A 项目的场景配置 B 项目"这类需要同时开多个编辑器的用法                                                                                 |
-| **兼容旧版本 Unity**             | 实测 Unity 2021.3、Unity 2022.3 可用。旧项目无需为集成它升级 Unity 版本                                                                                                   |
-| **Runtime Player 支持**（实验特性） | 不仅可驱动 Unity Editor，还可驱动打包后的 Runtime Player。可 Live Debug 与局域网远程驱动（实验特性）                                                                                 |
-| **跨操作系统**                   | 支持 Windows (x64)、macOS (ARM64)、Linux (x64) 三系统                                                                                                         |
-| **零外部依赖**                   | 无需安装 uv、pip、npm 或其他包管理器，开箱即用                                                                                                                           |
-| **多种接入方式**                  | Agent Skill、CLI、MCP、DeepSeek 插件（DSH）——任选其一。适用于各种 Harness 产品，避免被供应商锁定                                                                                   |
-| **编辑器增强**                   | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本——不接 AI 也有价值                                                                                              |
+| 优势                          | 说明                                                                                                                                                                              |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **上下文精简**                   | 不为每个 Unity API 包装工具，为 LLM 留出注意力空间理解你的项目。任意 Unity API 操作的长尾交给脚本执行工具，其余工具有意保持精简、克制，仅做脚本做不到、不容易做对，或高频常用的功能                                                                         |
+| **场景操作脚本（UCMD）**            | 自研 **UCMD** 脚本语言：面向 Agent 的 Unity 编辑器、运行时操作的脚本语言。语法高度兼容 C#。可完成场景搭建、对象赋值与接线等常见 Unity 操作，并提供对 AI Agent 友好的报错提示；解释执行，改脚本即跑，无编译与域重载等待；无需放入 Assets 目录、不会进入项目程序集。自带相关帮助文档，Agent 可随时查阅 |
+| **批量高效**                    | 一个脚本执行多个操作，无需多次往返通信；脚本即代码——可调试、可参数化、可复用、可插件化（Addon）。自带用于执行常用操作（如创建 UI 元素）的插件。                                                                                                                   |
+| **放心的安全边界**                 | 脚本执行沙箱会拦截网络、进程、工程目录之外的文件操作、JSON 类型注入等高风险操作                                                                                                                                      |
+| **时序脚本（USL）**               | 支持使用自研脚本 **Unity Sequence Language (USL)** 来编排按键/点击/拖拽/长按及其组合等帧级时序操作与编辑器动作                                                                                                      |
+| **编辑器后台自动化**                | 经 Control Panel"允许后台运行"或脚本开启后，失焦 EditMode 仍可执行 Agent 命令（空闲更新会降频），Play Mode 在未暂停时可持续推进；脚本执行沙箱会拦截会弹出模态弹框的 API （避免早晨到工位时发现 agent 工作被弹出的保存场景对话框阻断）                                  |
+| **跨域重载持续工作**                | 无状态短连接无惧域重载黑障——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预）                                                                                           |
+| **支持多会话、多编辑器**              | 连接无状态、用完即断，多个会话与多个编辑器实例可并行工作、互不占用；支持"参照 A 项目的场景配置 B 项目"这类需要同时开多个编辑器的用法                                                                                                          |
+| **兼容旧版本 Unity**             | 实测 Unity 2021.3、Unity 2022.3 可用。旧项目无需为集成它升级 Unity 版本                                                                                                                            |
+| **Runtime Player 支持**（实验特性） | 不仅可驱动 Unity Editor，还可驱动打包后的 Runtime Player。可 Live Debug 与局域网远程驱动（实验特性）                                                                                                          |
+| **跨操作系统**                   | 支持 Windows (x64)、macOS (ARM64)、Linux (x64) 三系统                                                                                                                                  |
+| **零外部依赖**                   | 无需安装 uv、pip、npm 或其他包管理器，开箱即用                                                                                                                                                    |
+| **多种接入方式**                  | Agent Skill、CLI、MCP、DeepSeek 插件（DSH）——任选其一。适用于各种 Harness 产品，避免被供应商锁定                                                                                                            |
+| **编辑器增强**                   | Hierarchy 右键菜单、内置 Script Debugger、Addon 可复用脚本——不接 AI 也有价值                                                                                                                       |
 
-### 比起其他用于操控 Unity 的 MCP 怎么样？
 
-设计理念不同：NovaUnityUse 把**脚本执行当作一等公民**——工具只做脚本做不好或做不到的事（截图、点击、测试、性能分析）；大多数同类 Unity MCP 则把脚本/批量调用当作工具集不够用时的兜底。
+就本项目与其他相似产品的经济性指标，我们进行了基准测评。基准测评项目为，按照给定的形式化规格文件，完整复刻一个 ATP 合酶工作原理教学演示场景。经济性指标包含总词元消耗（输入未命中缓存、输入命中缓存、输出之和）、工具调用轮次两个直接关系到成本和执行时长的项目。每个产品的测试使用 subagents 隔离上下文，并使用同一种模型，连续执行三次测试。结果显示，在所有产品均完成测试任务的情况下，本项目在经济性指标上全面占优：
 
-**ATP 合酶场景施工基准（n=3 跨轮统计）**——按给定 Manifest 文件复刻 ATP 合酶演示场景的端到端协议：4 个连续施工阶段（合计 **5,574 项验收 checks**：场景骨架 405 → 渲染装配 1,882 → UI 装配 3,141 → 行为接线 146）+ Play 态活体验收（旋转催化计数、状态机、幂等重建逐位核对）+ 接口隔离审计。七个工具形态同台——NovaUnityUse 三种接入形式（CLI / MCP / DSH）× 四家同类方案——统一由 DeepSeek Harness + GLM 5.3 Flash 驱动，仅通过各自官方接口评测；manifest-as-spec 反作弊（规格文件只许阅读、禁止程序化消费）、对称预算帽、逐面隔离审计。
-
-**三轮 n=3 结果：84/84 阶段全部首轮满分、Play 活体 21/21 PASS、外部返工轮为 0**——质量天花板一致，差距在成本：
-
-- **词元效率（token/check，n=3 均值）**：NovaUnityUse 三接口 **1,511–1,947**；四家同类方案 **2,991–4,387**（最优竞品仍为 NovaUnityUse 最优接入的 ~2.0×）
-- **词元总量（链级 runner 会话，n=3 均值）**：NovaUnityUse 8.4M–10.9M；同类方案 16.7M–24.5M
-- **参考成本（n=3 均值）**：NovaUnityUse ¥2.22–2.77；同类方案 ¥4.22–6.09（按智谱官方标价折算）
-- **工具调用轮次（宿主全部调用，n=3 均值）**：NovaUnityUse **58.3–74.3** 次/链；四家同类方案 **113.0–139.3** 次/链
-- **被测接口调用（runner 申报，n=3 均值）**：NovaUnityUse **13.0–16.7** 次/链；同类方案 **26.3–132.3** 次/链
+- **词元总量（n=3 均值）**：NovaUnityUse 8.4M–10.9M；同类方案 16.7M–24.5M
+- **工具调用轮次（n=3 均值）**：NovaUnityUse **58.3–74.3** 次/链；四家同类方案 **113.0–139.3** 次/链
 
 <p align="center">
   <img src="Docs/Img/bench-tokens.png" width="49%" alt="链级词元总量对比（n=3 均值）：NovaUnityUse CLI/MCP/DSH 9.4M/8.4M/10.9M，四家同类方案 16.7M–24.5M"/>
   <img src="Docs/Img/bench-rounds.png" width="49%" alt="工具调用轮次对比（n=3 均值）：NovaUnityUse CLI/MCP/DSH 65.3/58.3/74.3，四家同类方案 113.0–139.3"/>
 </p>
-
-统计口径：token 总量 = uncached + cached + output 三分量之和，不区分缓存命中；token/check = 面总词元 ÷ 5,574。
 
 ## NovaUnityUse 与 Harness 关系示意
 一个可用来执行完整 Unity 项目开发流程、带有 NovaUnityUse 的典型 Harness 配置如图所示：
@@ -322,9 +312,10 @@ wait-until-active Canvas/MainHUD timeout 5s
 | **Addon 浏览器** (`Tools/NovaUnityUse/Browse Addons...`)      | 弹窗浏览/搜索所有 Addon，一键打开                                                                                             |
 | **UcmdFileBehaviour** 组件（实验特性）                             | 挂载到 GameObject，关联 `.ucmd` 文件，脚本中的 `Awake`/`Start`/`Update` 等函数自动映射到 Unity 生命周期；运行时改脚本后可热重载（Inspector 按钮，可保留同名变量） |
 | **UcmdInlineBehaviour** 组件（实验特性）                           | 脚本直接写在 Inspector 的 TextArea 中，无需外部文件，适合快速原型；同支持热重载                                                               |
+
 典型场景：快速原型验证逻辑、设计师编写简单交互行为、运行时热修复。
 
-## 实验性特性
+## 实验特性
 
 以下特性**可用，但属实验性**：
 
@@ -358,20 +349,6 @@ UCMD 语法/执行器改动走 dump-diff 语料回归（`tools/UcmdHarness`）�
 
 CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户无需安装任何依赖、框架即可运行。发布产物**有意**保留了调试符号，以供用户（您）审计二进制可执行文件的安全风险。符号文件可随时删除，不影响功能。  
 发布目录的 `SHA256SUMS` 记录每次发布全部压缩包的 SHA-256。可用同版本 .NET SDK 从源码自行构建，核对您拿到的二进制与校验和。
-
-## 文档
-
-- [用户手册](Docs/UserManual.md) - 安装、配置与完整功能说明
-- [设计决策](Docs/DesignDecisions.md) - 设计理念、架构边界与 Non-Goals
-- [项目亮点](Docs/Highlights.md) - 完整亮点清单（AI 错误工程 / grounding / USL / 沙箱 / 调试与回归）
-- [架构设计](Docs/ARCHITECTURE.md) - 系统架构与传输细节
-- [脚本语言](Docs/Embedded/script_ref/overview.md) - UCMD 语言速成与章节索引（`script_ref` 工具同源）
-- [C# 兼容性](Docs/CSharpCompatibility.md) - UCMD 与 C# 的行为差异
-- [功能边界](Docs/Limitations.md) - 系统做不到与不承诺的事（安全/执行模型/工具面/产品 Non-Goals 总索引）
-- [USL 时序脚本](Docs/USL.md) - USL 语言设计规范
-- [USL 输入录制器](Docs/USLRecorder.md) - 把实时操作录成 .usl 脚本
-- [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
-- [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
 
 ## 常见问题
 
@@ -408,7 +385,6 @@ CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户
 >
 > 不用 Lua 的原因是：
 > - 它长得不像 C#，与 LLM 最常用的 Unity 相关训练语料不同
-> - Lua 有一堆语法与语义上的坑，如数组（实际上是 table）下标从 1 开始、无三元表达式、默认变量作用域是全局、无原生面向对象且使用 metatable 模拟类与对象又有自己的坑（如点号成员访问与冒号成员访问区别）等
 > - Lua 自己的数据结构与 C# 有 gap
 > - 不同的 Unity 绑定层又会带来额外不同的坑
 > - 脚本安全性依赖宿主对 Lua VM 沙箱的正确配置（如按需裁剪 os/io 库），配置面大且易错
@@ -432,12 +408,28 @@ CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户
 > - 完整 Harness 产品。不会做成「用于操控 Unity 的 OpenClaw / Claude Code」，而是让用户以自己最常用的 Harness 接入 NovaUnityUse——无需迁移数据、无需大改工作习惯，选择 Harness 的自由也完整保留。
 > - 通常由其他 Harness 产品集成的工具，如文件编辑工具、文件系统管理工具等
 > - 资产生成管线，如超越 Unity API 能力之外的三维模型、贴图生成能力
-> - 对 Unity API 的简单封装，如创建 GameObject 等：与 NovaUnityUse 的设计哲学明确抵触
+
+> 部分功能与 NovaUnityUse 的设计理念和定位相抵触，故不做：
+> - 对 Unity API 的简单封装，如创建 GameObject 等
 > - UCMD 字节码编译器、字节码虚拟机：UCMD 定位为让 Agent 操作 Unity 编辑器、运行时的脚本语言，以字节码形式执行带来的性能收益不足以覆盖其复杂度、调试难度上升带来的成本
 > - UCMD 的更全面的热更新支持、模块引用、自定义类、协程/线程/Task 调度等特性：违反 UCMD 作为“面向 Agent 的 Unity 编辑器、运行时操作语言”这一定位，且不该重新发明 C#。但在不违反 UCMD 定位的原则下，会在日后演进中尽可能减少与 C# 在语法上的差异。
 
 > Q: 我从网上下载的 UCMD 插件会带病毒吗？  
 > A: UCMD 执行环境已经禁用或限制了大量 C# 和 Unity 的不安全特性，如文件系统、进程、网络相关的 API。项目已经过了多轮内部红队测试，并在测试中修复了大量安全相关问题。尽管如此，仍不能保证我们完全枚举所有可能的恶意攻击形态。**注意：这一保护只覆盖 UCMD 脚本本身**——如果插件捆绑了 C# 程序集或以 Unity Package 形式安装，其中的 C# 代码会编译进编辑器、不受 UCMD 沙箱约束，须按普通第三方代码对待。因此，作为通用原则，“不信任网上下载的任何可执行文件、脚本”，对本项目来讲仍然如此。
+
+## 文档
+
+- [用户手册](Docs/UserManual.md) - 安装、配置与完整功能说明
+- [设计决策](Docs/DesignDecisions.md) - 设计理念、架构边界与 Non-Goals
+- [项目亮点](Docs/Highlights.md) - 完整亮点清单（AI 错误工程 / grounding / USL / 沙箱 / 调试与回归）
+- [架构设计](Docs/ARCHITECTURE.md) - 系统架构与传输细节
+- [脚本语言](Docs/Embedded/script_ref/overview.md) - UCMD 语言速成与章节索引（`script_ref` 工具同源）
+- [C# 兼容性](Docs/CSharpCompatibility.md) - UCMD 与 C# 的行为差异
+- [功能边界](Docs/Limitations.md) - 系统做不到与不承诺的事（安全/执行模型/工具面/产品 Non-Goals 总索引）
+- [USL 时序脚本](Docs/USL.md) - USL 语言设计规范
+- [USL 输入录制器](Docs/USLRecorder.md) - 把实时操作录成 .usl 脚本
+- [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
+- [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
 
 ## 许可证
 

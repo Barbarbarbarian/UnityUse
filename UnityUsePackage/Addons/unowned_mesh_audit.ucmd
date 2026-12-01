@@ -1,6 +1,6 @@
 // @name Unowned Mesh Audit
 // @category Debug
-// @description 固化自孤儿网格事故（MV 会话：探针脚本中途失败遗留 340k 顶点的 mesh 副本）：列出（可选销毁）内存中无归属的临时网格——名字以 (Clone) 结尾或带 DontSave 的网格。失败脚本不回滚（UnityUse PARTIAL_RESULTS），用本插件对账清理。destroy=1 只销毁匹配的非持久化、且未被任何已加载场景引用的克隆/DontSave 网格；磁盘资产（PERSISTENT-ASSET）与场景引用网格（SCENE-REFERENCED）即使名字匹配也自动跳过并标注 SKIPPED，永不触碰
+// @description 列出（可选销毁）内存中无归属的临时网格——名字以 (Clone) 结尾或带 DontSave 的网格。失败脚本不回滚（UnityUse PARTIAL_RESULTS），用本插件对账清理。destroy=1 只销毁匹配的非持久化、且未被任何已加载场景引用的克隆/DontSave 网格；磁盘资产（PERSISTENT-ASSET）与场景引用网格（SCENE-REFERENCED）即使名字匹配也自动跳过并标注 SKIPPED，永不触碰
 // @param name_contains : string = "surface" "名字子串过滤（区分大小写）"
 // @param destroy : float = 0 "1 = 销毁匹配的 (Clone)/DontSave 网格（资产与场景引用网格自动跳过）"
 // @returns 网格清单（含 PERSISTENT-ASSET / SCENE-REFERENCED 标注）与销毁计数
