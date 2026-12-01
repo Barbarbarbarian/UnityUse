@@ -54,12 +54,12 @@ bar_chart([v for _, v in tokens_m], [l for l, _ in tokens_m],
           "Tokens (millions)", OUT / "bench-tokens.png",
           lambda v: f"{v:.1f}M")
 
-# tool-call rounds, run3-18 single-round aperture (ROUNDS-STATS.md table 5)
+# host tool-call rounds, n=3 per-form means (ROUNDS-STATS.md: total rounds matrix)
 rounds = [
-    ("CLI", 65), ("MCP", 48), ("DSH", 77),
-    ("Alt A", 98), ("Alt B", 116), ("Alt C", 115), ("Alt D", 116),
+    ("CLI", 65.3), ("MCP", 58.3), ("DSH", 74.3),
+    ("Alt A", 118.0), ("Alt B", 113.0), ("Alt C", 137.7), ("Alt D", 139.3),
 ]
 bar_chart([v for _, v in rounds], [l for l, _ in rounds],
-          "ATP synthase scene-build benchmark: tool-call rounds (run3-18)",
-          "Host tool-call rounds", OUT / "bench-rounds.png",
-          lambda v: f"{v}")
+          "Tool-call rounds per chain (n=3 mean)",
+          "Host tool-call rounds (n=3 mean)", OUT / "bench-rounds.png",
+          lambda v: f"{v:.1f}")
