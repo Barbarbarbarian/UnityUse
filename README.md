@@ -53,6 +53,11 @@ NovaUnityUse 提供三种 Harness 接入形式（任选其一）：MCP, Skill/CL
 - **参考成本（n=3 均值）**：NovaUnityUse ¥2.22–2.77；同类方案 ¥4.22–6.09（按智谱官方标价折算）
 - **工具调用轮次（单轮口径）**：NovaUnityUse 48–77 次/链；同类方案 98–116 次/链
 
+<p align="center">
+  <img src="Docs/Img/bench-tokens.png" width="49%" alt="链级词元总量对比（n=3 均值）：NovaUnityUse CLI/MCP/DSH 9.4M/8.4M/10.9M，四家同类方案 16.7M–24.5M"/>
+  <img src="Docs/Img/bench-rounds.png" width="49%" alt="工具调用轮次对比（run3-18 单轮口径）：NovaUnityUse CLI/MCP/DSH 65/48/77，四家同类方案 98–116"/>
+</p>
+
 统计口径：token 总量 = uncached + cached + output 三分量之和，不区分缓存命中；token/check = 面总词元 ÷ 5,574。
 
 ## NovaUnityUse 与 Harness 关系示意
