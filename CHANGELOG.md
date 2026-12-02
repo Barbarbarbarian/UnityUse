@@ -8,7 +8,14 @@ History before 0.2.0 was reconstructed from the git log (project started 2026-03
 each version line (Directory.Build.props bumps, kept in lockstep with package.json before
 it became a derived field), not official release dates.
 
-## [0.2.0] - UNRELEASED (version line since 2026-07-22)
+## [1.1.0] - UNRELEASED
+
+## [1.0.1] - UNRELEASED
+
+## [1.0.0] - 2026-12-02
+
+> **版本线说明**：0.2.0 版本线自 2026-07-22 起未公开发布，全部内容并入 1.0.0 作为首个
+> 公开发行版本；1.0.0 也是首个正式 git tag（此前唯一 tag 为 v0.0.1-alpha）。
 
 ### Added
 
