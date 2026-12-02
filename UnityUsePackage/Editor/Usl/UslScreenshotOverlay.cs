@@ -85,7 +85,7 @@ namespace UnityUse.Usl.Editor
             t.text = text;
             t.fontSize = size;
             t.color = color;
-            t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            t.font = UnityUse.Runtime.TmpUtils.GetBuiltinFont();
             t.raycastTarget = false;
             t.alignment = TextAnchor.LowerLeft;
             var rt = (RectTransform)go.transform;

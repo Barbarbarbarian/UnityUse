@@ -1793,6 +1793,15 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- **Unity 2021.3 LTS compatibility (compile + built-in font)** — the package declares Unity `2021.3`
+  minimum support, but three Unity 2022+ APIs broke compilation or runtime behavior on 2021.3:
+  `CompilationPipeline.assemblyCompilationNotRequired` (2022.1+, now `#if UNITY_2022_1_OR_NEWER` in
+  `CompileErrorLedger` and `CompileWindowLedger`), `EditorApplication.isFocused` (2022.1+, routed
+  through `EditorFocusCompat.IsFocused()` falling back to `InternalEditorUtility.isApplicationActive`
+  on 2021), and `Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf")` (2022.2+, which logged a
+  native `[Assert] Failed to find LegacyRuntime.ttf` and returned null on 2021 even with a null
+  fallback — now compile-time selected via `TmpUtils.GetBuiltinFont()` using `Arial.ttf` on pre-2022.2,
+  shared by `UslScreenshotOverlay` and the `input_playground` addon)
 - **`click_ui` warns when the click was delivered nowhere (NU-57)** — a click on an object without
   any pointer handler (Button / IPointerClickHandler on the target or its parents) used to return
   `success: true` with an empty `handlers_invoked` list — no way to tell whether the click did

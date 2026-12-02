@@ -68,8 +68,11 @@ namespace UnityUse.Editor
             CompilationPipeline.compilationStarted += OnCompilationStarted;
             CompilationPipeline.assemblyCompilationFinished -= OnAssemblyFinished;
             CompilationPipeline.assemblyCompilationFinished += OnAssemblyFinished;
+#if UNITY_2022_1_OR_NEWER
+            // 2022.1+ 事件（Bee early-cut 信号）；2021 上剪枝标记为空，窗口裁决回退完成事件
             CompilationPipeline.assemblyCompilationNotRequired -= OnAssemblyNotRequired;
             CompilationPipeline.assemblyCompilationNotRequired += OnAssemblyNotRequired;
+#endif
             CompilationPipeline.compilationFinished -= OnCompilationFinished;
             CompilationPipeline.compilationFinished += OnCompilationFinished;
         }

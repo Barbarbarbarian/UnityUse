@@ -37,11 +37,14 @@ namespace UnityUse.Test.Editor
         [Test]
         public void SameFullNameDistinctTypes_Reindex_DedupesInstancesKeepsBothTypes()
         {
-            // NU-65（run3k-MCP S1）：UnityEditor.SearchService.Scene 在 UnityEditor 与
-            // UnityEditor.CoreModule 各有一个真实定义——同全名、TypeHandle 不同（非转发）。
+            // NU-65（run3k-MCP S1）：同全名、不同程序集的两个真实类型定义（原始现场为
+            // Unity 2022 中 UnityEditor 与 UnityEditor.CoreModule 各有一份
+            // UnityEditor.SearchService.Scene；2021 仅有一份，故改用自建跨程序集探针
+            // UnityUse.Test.SameFullNameProbe.UcmdSameFullNameTwin，Runtime.Tests 与
+            // Editor.Tests 各定义一份 internal 类，全版本确定性复现）。
             // 旧去重守卫 `fullNameCache[FullName] == type` 在此双向失效：两者轮流顶替全名
-            // 缓存槽，守卫恒 false，重跑 Preload 后各进两次（索引 5 条 = 3 类型 + 2 重复），
-            // 歧义报错把同一候选列两遍。回归锁两层语义：
+            // 缓存槽，守卫恒 false，重跑 Preload 后各进两次，歧义报错把同一候选列两遍。
+            // 回归锁两层语义：
             //   ① 去重：重跑 Preload 后每个（类型, 程序集）只出现一次；
             //   ② 不吞歧义：同全名的两个不同类型都必须保留（按全名去重会把它压成
             //      first-match 静默错绑——这正是本修复第一版的错误形态，实测证伪后纠正）
@@ -49,14 +52,16 @@ namespace UnityUse.Test.Editor
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
             Assert.IsNotNull(preloadedField, "ReflectionHelper._isPreloaded not found (implementation changed)");
 
-            var before = ReflectionHelper.FindTypesByShortName("Scene");
-            Assert.IsTrue(before.Any(c => c.FullName == "UnityEditor.SearchService.Scene"),
-                "前提：本宿主域内 UnityEditor.SearchService.Scene 应在场（Editor 测试程序集）");
+            const string probeFullName = "UnityUse.Test.SameFullNameProbe.UcmdSameFullNameTwin";
+            var before = ReflectionHelper.FindTypesByShortName("UcmdSameFullNameTwin");
+            Assert.AreEqual(2, before.Count,
+                "前提：Runtime.Tests 与 Editor.Tests 的两个同全名探针类型均应在场，实际："
+                + string.Join(" ; ", before.Select(c => c.AssemblyQualifiedName)));
 
             // 强制重跑 Preload——制造"同类型再次枚举"的条件（E3 探针也会触发，但测试顺序不可依赖）
             preloadedField!.SetValue(null, false);
             ReflectionHelper.PreloadAllTypes();
-            var after = ReflectionHelper.FindTypesByShortName("Scene").ToList();
+            var after = ReflectionHelper.FindTypesByShortName("UcmdSameFullNameTwin").ToList();
 
             // ① 去重：同一实例不得出现两次
             for (var i = 0; i < after.Count; i++)
@@ -65,11 +70,11 @@ namespace UnityUse.Test.Editor
                         $"重跑 Preload 后同一类型实例被重复索引：{after[i].AssemblyQualifiedName}");
 
             // ② 不吞歧义：同全名的不同类型都要在，且数量与重跑前一致（没有多也没有少）
-            var distinctSearchScene = after.Where(c => c.FullName == "UnityEditor.SearchService.Scene")
+            var distinctTwins = after.Where(c => c.FullName == probeFullName)
                 .Select(c => c.AssemblyQualifiedName).Distinct().ToList();
-            Assert.IsTrue(distinctSearchScene.Count >= 2,
-                "同全名的不同类型（UnityEditor / UnityEditor.CoreModule 各一个 Scene）必须都保留为真歧义候选，实际："
-                + string.Join(" ; ", distinctSearchScene));
+            Assert.AreEqual(2, distinctTwins.Count,
+                "同全名的不同类型（Runtime.Tests / Editor.Tests 各一个）必须都保留为真歧义候选，实际："
+                + string.Join(" ; ", distinctTwins));
             Assert.AreEqual(after.Count, before.Count,
                 "重跑 Preload 前后候选集必须一致（幂等）");
         }
@@ -109,16 +114,16 @@ namespace UnityUse.Test.Editor
         [Test]
         public void SameFullNameCandidates_Diagnostics_ExplainIndistinguishability()
         {
-            // NU-65（run3k-MCP S1）：UnityEditor.SearchService.Scene 在两个程序集各有真实定义，
-            // 全限定名相同——候选对 agent 不可区分。报错必须点明并给出真能区分的路
-            //（getType 的程序集限定名形态，活体验证两个程序集各返回正确那个）
-            var message = UnityMethodInvoker.BuildTypeNotFoundErrorMessage("GetComponent", "Scene");
+            // NU-65（run3k-MCP S1）：两个程序集各有同全名真实定义（Runtime.Tests 与 Editor.Tests 的
+            // UcmdSameFullNameTwin），全限定名相同——候选对 agent 不可区分。报错必须点明并给出
+            // 真能区分的路（getType 的程序集限定名形态）
+            var message = UnityMethodInvoker.BuildTypeNotFoundErrorMessage("GetComponent", "UcmdSameFullNameTwin");
             StringAssert.Contains("share a fully-qualified name", message,
                 "同全名候选存在时必须说明全限定名无法区分");
             StringAssert.Contains("getType(", message);
             StringAssert.Contains("AssemblyName", message);
             StringAssert.DoesNotContain("PropUtils.SetProperty", message,
-                "Scene 的候选无枚举——不得带序列化字段直写提示");
+                "候选无枚举——不得带序列化字段直写提示");
         }
 
         [Test]
@@ -237,4 +242,10 @@ namespace UnityUse.Test.Editor.SuffixAmbEnumA
 namespace UnityUse.Test.Editor.SuffixAmbEnumB
 {
     public enum UcmdSuffixAmbEnumTwin { X = 0, Y = 1 }
+}
+
+// 同全名跨程序集探针（Editor.Tests 侧）：与 Test/Runtime/TestHelper.cs 里的同名 internal 类配对
+namespace UnityUse.Test.SameFullNameProbe
+{
+    internal class UcmdSameFullNameTwin { }
 }

@@ -546,10 +546,17 @@ namespace UnityUse.Test.Editor
         [Test]
         public void ScreenshotVerb_PlayerFallback_CompletesInEditMode()
         {
-            // 编辑态(等价 player 兜底路径:钩子 null 走 ScreenCapture)不炸即过——
-            // 真实落盘由活体冒烟覆盖
-            var snap = RunToTerminal("screenshot?");
-            Assert.AreEqual("completed", snap.status);
+            // 编辑态验证 player 兜底路径（钩子置 null 走 ScreenCapture，不经编辑器 GameView
+            // 捕获——此前漏清钩子导致在 -nographics 下落进 ScreenshotCommands.GetGameView()
+            // 触发 "No graphic device" Error）；真实落盘由活体冒烟覆盖
+            var savedHook = UnityUse.Usl.UslEditorHooks.RunEditorAction;
+            UnityUse.Usl.UslEditorHooks.RunEditorAction = null;
+            try
+            {
+                var snap = RunToTerminal("screenshot? \"Temp/usl_player_fallback_test.png\"");
+                Assert.AreEqual("completed", snap.status);
+            }
+            finally { UnityUse.Usl.UslEditorHooks.RunEditorAction = savedHook; }
         }
     }
 }

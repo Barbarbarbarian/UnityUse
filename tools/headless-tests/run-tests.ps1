@@ -1,4 +1,4 @@
-# Run the full NovaUnityUse package test suite headlessly (no GUI, no live editor).
+﻿# Run the full NovaUnityUse package test suite headlessly (no GUI, no live editor).
 #
 #   powershell tools/headless-tests/run-tests.ps1
 #
@@ -18,6 +18,10 @@ param(
     [string]$UnityPath,
     [string]$ResultsPath,
     [string]$LogFile,
+    # Alternate host project (e.g. HeadlessTestProject-u2021 for cross-version
+    # verification runs against another Unity version). Keeps each version's
+    # Library cache isolated so 2021/2022 verification runs don't thrash.
+    [string]$HostProject,
     # Some tests may need a graphics device; add this switch if -nographics breaks them
     [switch]$WithGraphics,
     [switch]$SkipSetup,
@@ -29,7 +33,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $RepoRoot = (Resolve-Path "$PSScriptRoot\..\..").Path
-$HostProject = Join-Path $RepoRoot "tools\HeadlessTestProject"
+if (-not $HostProject) { $HostProject = Join-Path $RepoRoot "tools\HeadlessTestProject" }
 if (-not $ResultsPath) { $ResultsPath = Join-Path $RepoRoot "Temp\headless-results.txt" }
 if (-not $LogFile)     { $LogFile = Join-Path $RepoRoot "Temp\headless-unity.log" }
 

@@ -207,7 +207,7 @@ namespace UnityUse.Test.Editor
             // 用户工程里其他用 Newtonsoft 的代码走默认设置。在 UnityUse 序列化过同样的类型之后，
             // 它们的行为必须不变——默认设置下 UnityEngine.Object / Color 的反射展开会触发
             // 可捕获的环检测异常，而不是被 UnityUse 的转换器接管
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var font = UnityUse.Runtime.TmpUtils.GetBuiltinFont();
             var go = new GameObject("NU97_ISO_TMP");
             try
             {

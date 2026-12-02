@@ -36,7 +36,7 @@ namespace UnityUse.Test.Editor
             var textGo = new GameObject("Text", typeof(RectTransform), typeof(Text));
             textGo.transform.SetParent(_fieldGo.transform, false);
             var label = textGo.GetComponent<Text>();
-            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.font = UnityUse.Runtime.TmpUtils.GetBuiltinFont();
             label.raycastTarget = false;
 
             _field = _fieldGo.GetComponent<InputField>();

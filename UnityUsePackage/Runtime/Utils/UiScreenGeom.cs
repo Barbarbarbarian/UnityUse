@@ -238,7 +238,7 @@ namespace UnityUse.Runtime.Utils
                 const string backgroundNote = "edit mode background: layout reflows on read, but the canvas " +
                                               "size may lag the current game view — screen-mapped values use a " +
                                               "possibly-stale coordinate space";
-                var editModeNote = UnityEditor.EditorApplication.isFocused ? focusedNote : backgroundNote;
+                var editModeNote = EditorFocusCompat.IsFocused() ? focusedNote : backgroundNote;
                 info.screen_geometry_note = string.IsNullOrEmpty(info.screen_geometry_note)
                     ? editModeNote
                     : info.screen_geometry_note + "; " + editModeNote;

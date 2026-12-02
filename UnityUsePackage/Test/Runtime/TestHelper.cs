@@ -38,11 +38,18 @@ namespace UnityUse.Test {
 				// 脚本可以没有 return(或 return null),null 是合法返回值——签名与事实一致
 				return result.result?.return_value;
 			}
-			finally {
-				if (configureContext != null) {
-					ExecutorBase.OnContextInitialized = null;
+				finally {
+					if (configureContext != null) {
+						ExecutorBase.OnContextInitialized = null;
+					}
 				}
 			}
 		}
 	}
-}
+
+	// 同全名跨程序集探针（Runtime.Tests 侧）：与 Editor.Tests 里的同名 internal 类配对，
+	// 让 ShortNameSuffixResolutionTests 的 NU-65 回归不依赖 Unity 2022 独有的
+	// UnityEditor.SearchService.Scene 双程序集分包（2021 里该类型只在 CoreModule 有一份）
+	namespace UnityUse.Test.SameFullNameProbe {
+		internal class UcmdSameFullNameTwin { }
+	}

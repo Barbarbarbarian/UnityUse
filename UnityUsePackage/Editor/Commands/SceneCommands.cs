@@ -928,7 +928,7 @@ namespace UnityUse.Editor.Commands
                 Debug.LogWarning($"[UnityUse] script_compile: ledger query failed: {ex.Message}");
             }
 
-            return RefreshCompileNote.Compose(stale, never, failed, EditorApplication.isFocused, newestDllMtime, preState, raced, blocked);
+            return RefreshCompileNote.Compose(stale, never, failed, UnityUse.Runtime.Utils.EditorFocusCompat.IsFocused(), newestDllMtime, preState, raced, blocked);
         }
 
         /// <summary>

@@ -140,11 +140,18 @@ namespace UnityUse.Runtime
             return t;
         }
 
-        private static Font GetBuiltinFont()
+        /// <summary>
+        /// 取当前 Unity 版本的内置字体（2022.2+ 为 LegacyRuntime.ttf，此前为 Arial.ttf）。
+        /// 不能在 2021 上先试 LegacyRuntime.ttf 再判 null 兜底——Unity 原生层在返回 null 前
+        /// 会先打一条 [Assert] Failed to find LegacyRuntime.ttf，污染控制台并打挂 TestRunner。
+        /// </summary>
+        public static Font GetBuiltinFont()
         {
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf"); // 2021 及更早版本
-            return font;
+#if UNITY_2022_2_OR_NEWER
+            return Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+#else
+            return Resources.GetBuiltinResource<Font>("Arial.ttf");
+#endif
         }
 
         // ── 替换（保持设定） ──

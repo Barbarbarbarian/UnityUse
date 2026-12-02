@@ -163,7 +163,7 @@ Text MakeLabel(Transform parent, string name, string txt, int size, float x, flo
     t.fontSize = size;
     t.alignment = TextAnchor.MiddleCenter;
     t.color = Color.white;
-    t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+    t.font = TmpUtils.GetBuiltinFont();
     t.raycastTarget = false;
     return t;
 }

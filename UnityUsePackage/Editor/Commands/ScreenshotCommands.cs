@@ -750,7 +750,7 @@ namespace UnityUse.Editor.Commands
             return
                 $"[UnityUse] screenshot_gameview TIMEOUT after {elapsedMs / 1000:F1}s: no fresh frame landed for {payload.file_path}. " +
                 $"State: isPlaying={Application.isPlaying} isPaused={Application.isPlaying && EditorApplication.isPaused} " +
-                $"editorFocused={EditorApplication.isFocused} runInBackground={Application.runInBackground} " +
+                $"editorFocused={UnityUse.Runtime.Utils.EditorFocusCompat.IsFocused()} runInBackground={Application.runInBackground} " +
                 $"gameViewOpen={HasGameViewWindow()} fallbackApplied={payload.fallback_applied} " +
                 $"fallbackSucceeded={payload.fallback_succeeded} staleFrameRejected={payload.stale_frame_rejected} " +
                 $"frame_before={payload.frame_before} frame_now={MonotonicFrameCount()}. " +

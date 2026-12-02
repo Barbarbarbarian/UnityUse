@@ -42,7 +42,7 @@ namespace UnityUse.Test.Editor
             var labelGo = new GameObject("Text", typeof(Text));
             labelGo.transform.SetParent(fieldGo.transform, false);
             var label = labelGo.GetComponent<Text>();
-            label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            label.font = UnityUse.Runtime.TmpUtils.GetBuiltinFont();
             _field = fieldGo.GetComponent<InputField>();
             _field.textComponent = label;
 

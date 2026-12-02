@@ -65,8 +65,12 @@ namespace UnityUse.Editor
             CompilationPipeline.assemblyCompilationFinished += Handle;
             CompilationPipeline.compilationStarted -= OnCompilationStarted;
             CompilationPipeline.compilationStarted += OnCompilationStarted;
+#if UNITY_2022_1_OR_NEWER
+            // assemblyCompilationNotRequired 是 2022.1+ 事件（Bee early-cut 信号）；
+            // 2021 上无此事件，该剪枝标记自然为空——完成事件仍覆盖全部程序集，裁决不受影响
             CompilationPipeline.assemblyCompilationNotRequired -= OnNotRequired;
             CompilationPipeline.assemblyCompilationNotRequired += OnNotRequired;
+#endif
         }
 
         // 编译轮次状态：域内存活即可——编译失败不重载域；编译成功重载时条目已被成功事件/
