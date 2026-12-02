@@ -1,16 +1,16 @@
 // @name Create UI Button
-// @description 经 TmpUtils 工厂路由创建标准按钮：TMP 可渲染时走 TMP_DefaultControls（与 2022.3.62+ 菜单默认按钮一致，TMP 文本），否则回落 uGUI DefaultControls（Button (Legacy)，legacy Text）。背景 Sprite 为内置 UISprite（Sliced），color_name 可着色。同父同名先拆旧（幂等），EventSystem 缺失时自动补建
+// @description Creates a standard button routed through the TmpUtils factory: TMP_DefaultControls when TMP can render (matches the 2022.3.62+ menu default button, TMP text), otherwise falls back to uGUI DefaultControls (Button (Legacy), legacy Text). Background sprite is the built-in UISprite (Sliced), tintable via color_name. Idempotent - an existing same-name sibling is torn down first; auto-creates a missing EventSystem
 // @category UI Template
-// @param text : string = "Button" "按钮文本"
-// @param font_size : int = 14 "文字字号（两工厂默认均为 14）"
-// @param color_name : string = "blue" "背景色（blue/green/red/gray/white/default；default = 工厂原生配色）"
-// @param parent_path : string = "" "父物体路径（如 Canvas/Panel），留空挂到 Canvas 根"
-// @param pos_x : float = 0 "X 位置（相对父中心）"
-// @param pos_y : float = 0 "Y 位置（相对父中心）"
-// @param width : float = 160 "按钮宽度"
-// @param height : float = 30 "按钮高度"
-// @param name : string = "Button" "根物体名称"
-// @returns 创建的按钮根 GameObject
+// @param text : string = "Button" "Button text"
+// @param font_size : int = 14 "Font size (both factories default to 14)"
+// @param color_name : string = "blue" "Background color (blue/green/red/gray/white/default; default = factory-native colors)"
+// @param parent_path : string = "" "Parent object path (e.g. Canvas/Panel); empty = attach to the Canvas root"
+// @param pos_x : float = 0 "X position (relative to parent center)"
+// @param pos_y : float = 0 "Y position (relative to parent center)"
+// @param width : float = 160 "Button width"
+// @param height : float = 30 "Button height"
+// @param name : string = "Button" "Root object name"
+// @returns The created button root GameObject
 
 using UnityEngine;
 using UnityEngine.UI;

@@ -1,16 +1,16 @@
 // @name Create Input Field (TMP)
-// @description 用 Unity 官方 TMP_DefaultControls 创建标准 TMP 输入框（与 GameObject/UI/Input Field - TextMeshPro 菜单产物一致）：占位符 + 文本区，可直接输入。字体取 TMP Settings 默认字体资产。同父同名先拆旧（幂等），EventSystem 缺失时自动补建
+// @description Creates a standard TMP Input Field via Unity's built-in TMP_DefaultControls (same output as the GameObject/UI/Input Field - TextMeshPro menu): placeholder + text area, ready for input. Font comes from the TMP Settings default font asset. Idempotent - an existing same-name sibling is torn down first; auto-creates a missing EventSystem
 // @category UI Template
-// @param placeholder : string = "Enter text..." "占位符文本（无输入时显示）"
-// @param text : string = "" "初始文本"
-// @param char_limit : int = 0 "最大输入字符数（0 = 不限制）"
-// @param parent_path : string = "" "父物体路径（如 Canvas/Panel），留空挂到 Canvas 根"
-// @param pos_x : float = 0 "X 位置（相对父中心）"
-// @param pos_y : float = 0 "Y 位置（相对父中心）"
-// @param width : float = 160 "控件宽度"
-// @param height : float = 30 "控件高度"
-// @param name : string = "InputField (TMP)" "根物体名称"
-// @returns 创建的 TMP_InputField 根 GameObject
+// @param placeholder : string = "Enter text..." "Placeholder text (shown when empty)"
+// @param text : string = "" "Initial text"
+// @param char_limit : int = 0 "Max input characters (0 = unlimited)"
+// @param parent_path : string = "" "Parent object path (e.g. Canvas/Panel); empty = attach to the Canvas root"
+// @param pos_x : float = 0 "X position (relative to parent center)"
+// @param pos_y : float = 0 "Y position (relative to parent center)"
+// @param width : float = 160 "Control width"
+// @param height : float = 30 "Control height"
+// @param name : string = "InputField (TMP)" "Root object name"
+// @returns The created TMP_InputField root GameObject
 
 using UnityEngine;
 using UnityEngine.UI;

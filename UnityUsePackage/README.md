@@ -1,89 +1,89 @@
 # Unity Use Package
 
-Unity 编辑器端包，负责接收 UnityUse 客户端的命令并调用 Unity API 执行。**本包不单独驱动 Unity 自动化——需配套 CLI / MCP Server / DeepSeek 插件任一形式使用**（接入方式见根目录 [README](../README.md)）。不接 AI 时，内置的编辑器增强（Script Debugger、Addon 浏览器、Hierarchy 右键菜单）仍可独立使用。
+The Unity Editor-side package for NovaUnityUse: receives commands from UnityUse clients and executes them against the Unity API. **This package does not drive Unity automation on its own — pair it with the CLI, the MCP Server, or the DeepSeek plugin** (see the root [README](../README.md) for integration options). Without AI, the built-in editor enhancements (Script Debugger, Addon browser, Hierarchy context menu) still work standalone.
 
-> **相关文档**
-> - [设计决策](../Docs/DesignDecisions.md) - 设计理念与决策记录
-> - [脚本调试器](Docs/ScriptDebugger.md) - UCMD 脚本调试工具
-> - [脚本语言](../Docs/Embedded/script_ref/overview.md) - UCMD 语言速成与章节索引（`script_ref` 工具同源）
-> - [项目架构](../Docs/ARCHITECTURE.md) - 整体架构概览
+> **Related docs**
+> - [Design decisions](../Docs/DesignDecisions.md) - design philosophy and decision log
+> - [Script Debugger](Docs/ScriptDebugger.md) - the UCMD script debugging tool
+> - [Script language](../Docs/Embedded/script_ref/overview.md) - UCMD crash course and section index (same source as the `script_ref` tool)
+> - [Architecture](../Docs/ARCHITECTURE.md) - system architecture overview
 
 ---
 
-## 功能
+## What it does
 
-- 创建并监听命名管道，等待 CLI / MCP Server / DeepSeek 插件连接
-- 接收并执行来自 CLI 或 MCP Server 的命令
-- 调用 Unity Editor API 操作场景和资产
-- 返回执行结果
-- 提供编辑器面板，可视化控制服务状态
-- 内置 UCMD Script Debugger，支持脚本编写、执行和单步调试
+- Creates and listens on a named pipe, waiting for CLI / MCP Server / DSH plugin connections
+- Receives and executes commands from the CLI or MCP Server
+- Calls the Unity Editor API to operate on scenes and assets
+- Returns execution results
+- Provides an editor panel for visual service control
+- Ships the UCMD Script Debugger: write, execute, and step-debug scripts
 
-## 安装
+## Installation
 
-### 方式一：本地包安装
+### Option 1: install from disk
 
-1. 打开 Unity 项目
-2. 打开 Package Manager（Window > Package Manager）
-3. 点击 `+` 按钮，选择 "Add package from disk..."
-4. 选择本目录下的 `package.json` 文件
+1. Open your Unity project
+2. Open the Package Manager (Window > Package Manager)
+3. Click `+`, choose "Add package from disk..."
+4. Pick the `package.json` in this directory
 
-### 方式二：直接复制
+### Option 2: copy directly
 
-将本目录复制到 Unity 项目的 `Packages` 目录下：
+Copy this directory into the Unity project's `Packages` folder:
 
 ```
 YourUnityProject/
 ├── Assets/
 ├── Packages/
-│   └── UnityUsePackage/   <-- 复制到这里
+│   └── UnityUsePackage/   <-- copy here
 └── ProjectSettings/
 ```
 
-## 使用
+## Usage
 
-安装后，包会自动初始化：
+After installation the package initializes automatically:
 
-1. Unity 启动时自动创建命名管道
-2. 命名管道名由工程路径派生（`unity_use_<项目名>_<8位路径哈希>`）
-3. 在 Unity 控制台中可以看到连接状态日志
+1. The named pipe is created on Unity startup
+2. The pipe name derives from the project path (`unity_use_<project>_<8-char path hash>`)
+3. Connection status shows up in the Unity Console
 
 ### Control Panel
 
-通过菜单 `Tools > NovaUnityUse > Control Panel` 打开控制面板：
+Open it via `Tools > NovaUnityUse > Control Panel`:
 
-- **服务状态**：显示命名管道服务是否运行
-- **命名管道名称**：显示当前使用的命名管道路径
-- **MCP Server 连接状态**：显示是否有客户端连接
-- **启动/停止服务**：手动控制命名管道服务
-- **通信日志**：显示最近的消息收发记录
+- **Service status**: whether the named-pipe service is running
+- **Pipe name**: the named pipe path currently in use
+- **Client connections**: whether any client is connected
+- **Start/stop service**: manual control of the named-pipe service
+- **Communication log**: recent message traffic
 
-### 手动操作
+### Manual operations
 
-通过菜单 `Tools > NovaUnityUse` 可以：
-- 打开控制面板
-- 查看当前命名管道状态
-- 手动重启命名管道服务
-- 查看连接日志
+Via the `Tools > NovaUnityUse` menu:
+- Open the Control Panel
+- Check the current named-pipe state
+- Manually restart the named-pipe service
+- View connection logs
 
-## 兼容性
+## Compatibility
 
-- Unity 2021.3 或更高版本
-- 支持 Windows、macOS、Linux
-- **依赖**：需要 Newtonsoft.Json（可通过 Package Manager 安装 `com.unity.nuget.newtonsoft-json`）
+- Unity 2021.3 or newer
+- Windows, macOS, Linux
+- **Dependency**: Newtonsoft.Json (install `com.unity.nuget.newtonsoft-json` via the Package Manager)
 
-## 故障排除
+## Troubleshooting
 
-### 命名管道创建失败
+### Named pipe creation fails
 
-- 检查是否有同名管道已存在
-- 确认项目名称不包含特殊字符
+- Check whether a pipe with the same name already exists
+- Make sure the project name contains no special characters
 
-### 连接断开
+### Connection drops
 
-- 检查 Unity 编辑器是否仍在运行
-- 查看 Unity 控制台中的错误日志
+- Check that the Unity Editor is still running
+- Check the Unity Console for error logs
 
-## 许可证
+## License
 
 Apache License Version 2.0

@@ -1,8 +1,8 @@
 // @name Create ScriptableObject
 // @description Create a ScriptableObject .asset file with optional scalar fields
 // @category Asset
-// @param type_name : string "ScriptableObject 类型名（短名或全限定名，如 MyConfig 或 MyApp.MyConfig）"
-// @param asset_path : string "输出资产路径，如 Assets/Settings/MyConfig.asset。父目录必须已存在。"
+// @param type_name : string "ScriptableObject type name (short or fully qualified, e.g. MyConfig or MyApp.MyConfig)"
+// @param asset_path : string "Output asset path, e.g. Assets/Settings/MyConfig.asset. The parent directory must already exist."
 // @param fields_json : string = "{}" "JSON object of scalar fields to set, e.g. {value:42,name:Hero,enabled:true}. Only scalar fields (int/float/string/bool) supported."
 // @returns Created ScriptableObject instance
 

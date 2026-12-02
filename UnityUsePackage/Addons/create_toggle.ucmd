@@ -1,15 +1,15 @@
 // @name Create Toggle
-// @description 用 Unity 官方 DefaultControls 创建标准 Toggle（与 GameObject/UI/Toggle 菜单产物一致）：背景框 + 对勾 + 标签，可直接交互。同父同名先拆旧（幂等），EventSystem 缺失时自动补建
+// @description Creates a standard Toggle via Unity's built-in DefaultControls (same output as the GameObject/UI/Toggle menu): background + checkmark + label, interactive out of the box. Idempotent - an existing same-name sibling is torn down first; auto-creates a missing EventSystem
 // @category UI Template
-// @param label : string = "Toggle" "标签文本"
-// @param is_on : bool = true "初始勾选状态"
-// @param parent_path : string = "" "父物体路径（如 Canvas/Panel），留空挂到 Canvas 根"
-// @param pos_x : float = 0 "X 位置（相对父中心）"
-// @param pos_y : float = 0 "Y 位置（相对父中心）"
-// @param width : float = 160 "控件宽度"
-// @param height : float = 20 "控件高度"
-// @param name : string = "Toggle" "根物体名称"
-// @returns 创建的 Toggle 根 GameObject
+// @param label : string = "Toggle" "Label text"
+// @param is_on : bool = true "Initial checked state"
+// @param parent_path : string = "" "Parent object path (e.g. Canvas/Panel); empty = attach to the Canvas root"
+// @param pos_x : float = 0 "X position (relative to parent center)"
+// @param pos_y : float = 0 "Y position (relative to parent center)"
+// @param width : float = 160 "Control width"
+// @param height : float = 20 "Control height"
+// @param name : string = "Toggle" "Root object name"
+// @returns The created Toggle root GameObject
 
 using UnityEngine;
 using UnityEngine.UI;

@@ -1,7 +1,7 @@
 // @name Input Playground
-// @description 构建 UIS 输入演练场（幂等，重复执行先拆旧）：主面板（开门按钮/计数标签/遮挡对 PanelA-PanelB/可拖拽格子 SlotA-D，挂 UIDragDrop 可见跟随，拖出 UI 面板会在指针处生成同色 Sphere 并跟随，松手落位）+ 对话框（TMP 输入框 + 确认/取消，UslPlaygroundApp 接线）+ 延迟面板（默认 inactive）。作为 click_ui / fill_inputfield / 输入脚本 drag / get_object screen_rect 的狗食靶场（Docs/USL.md）。
+// @description Builds the UIS input playground (idempotent - reruns tear down the old one first): main panel (open-door button / counter label / occluding pair PanelA-PanelB / draggable slots SlotA-D with UIDragDrop visible-follow; dragging out of the UI panel spawns a same-color sphere at the pointer that follows and drops on release) + dialog (TMP input field + OK/Cancel, wired to UslPlaygroundApp) + delayed panel (inactive by default). Serves as the dogfood target for click_ui / fill_input_field / USL drag / get_object screen_rect (Docs/USL.md).
 // @category Testing
-// @returns Playground 根 Canvas
+// @returns The playground root Canvas
 
 using UnityEngine;
 using UnityEngine.UI;

@@ -1,10 +1,10 @@
 // @name Mesh Renderer Inventory
 // @category Graphics
-// @description 全场景 MeshRenderer 清单——mesh 名、父链、世界坐标、bounds、shader、屏幕坐标（Scene 视图相机，0-1 归一）、激活/启用状态。回答"画面上这个东西是谁画的、画在哪"。大场景自动抽样（保持循环总数在 UCMD 限制内），截断时给出 total
-// @param name_filter : string = "" "mesh 或 object 名包含的子串（不区分大小写，空 = 全部）"
-// @param cap : int = 30 "最多列出的行数"
-// @param include_inactive : float = 0 "1 = 包含未激活对象"
-// @returns 每行一个 renderer 的摘要
+// @description Inventory of every MeshRenderer in the scene - mesh name, parent chain, world position, bounds, shader, screen coordinates (Scene view camera, normalized 0-1), active/enabled state. Answers who drew this thing on screen and where. Large scenes auto-sample (keeping the loop count within UCMD limits) and report total when truncated
+// @param name_filter : string = "" "Substring to match in mesh or object names (case-insensitive, empty = all)"
+// @param cap : int = 30 "Max rows to list"
+// @param include_inactive : float = 0 "1 = include inactive objects"
+// @returns One summary line per renderer
 
 using UnityEngine;
 using UnityEditor;

@@ -1,10 +1,10 @@
 // @name Read Render Texture
 // @category Graphics
-// @description 把全局渲染纹理（如 _ScreenSpaceOcclusionTexture / _CameraDepthTexture）读成粗网格数值摘要。AsyncGPUReadback 不支持 Depth 原生格式时自动回退为 ARGBFloat 颜色 blit（数值为线性化近似，报告中标注）。失焦冻结的编辑器里读到的是最后一帧的陈旧内容——先用 frame_frozen_probe 确认编辑器在出帧。仅数值摘要，无 PNG（UCMD 沙箱禁写盘）
-// @param texture_name : string = "_ScreenSpaceOcclusionTexture" "全局纹理名"
-// @param cols : int = 30 "摘要网格列数"
-// @param rows : int = 9 "摘要网格行数"
-// @returns 网格数值摘要（0-255，行优先，图像顶部在前）
+// @description Reads a global render texture (e.g. _ScreenSpaceOcclusionTexture / _CameraDepthTexture) into a coarse grid numeric summary. Falls back automatically to an ARGBFloat color blit when AsyncGPUReadback doesn't support the native Depth format (values are linearized approximations, noted in the report). A frozen unfocused editor returns the last frame's stale content - run frame_frozen_probe first to confirm the editor is producing frames. Numeric summary only, no PNG (the UCMD sandbox forbids disk writes)
+// @param texture_name : string = "_ScreenSpaceOcclusionTexture" "Global texture name"
+// @param cols : int = 30 "Summary grid columns"
+// @param rows : int = 9 "Summary grid rows"
+// @returns Grid numeric summary (0-255, row-major, image top first)
 
 using UnityEngine;
 using UnityEngine.Rendering;

@@ -12,10 +12,16 @@ it became a derived field), not official release dates.
 
 ## [1.0.1] - UNRELEASED
 
+### Changed
+
+- Built-in addon metadata translated to English: `@description` / `@param` / `@returns` labels across 13 of 17 bundled addons (script bodies, parameter names, and defaults unchanged)
+- Package metadata translated to English: package.json description and sample entries, package README (Unity Package Manager display)
+
 ## [1.0.0] - 2026-12-02
 
-> **版本线说明**：0.2.0 版本线自 2026-07-22 起未公开发布，全部内容并入 1.0.0 作为首个
-> 公开发行版本；1.0.0 也是首个正式 git tag（此前唯一 tag 为 v0.0.1-alpha）。
+> **Version-line note**: the 0.2.0 line was never publicly released (last state 2026-07-22); its
+> full contents were folded into 1.0.0 as the first public release. 1.0.0 is also the first
+> proper git tag (the only earlier tag is `v0.0.1-alpha`).
 
 ### Added
 

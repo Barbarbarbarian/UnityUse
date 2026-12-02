@@ -1,14 +1,14 @@
 // @name Create Scroll View
-// @description 用 Unity 官方 DefaultControls 创建标准 Scroll View（与 GameObject/UI/Scroll View 菜单产物一致）：遮罩视口 + Content + 横纵滚动条，可直接滚动。同父同名先拆旧（幂等）
+// @description Creates a standard Scroll View via Unity's built-in DefaultControls (same output as the GameObject/UI/Scroll View menu): masked viewport + Content + horizontal/vertical scrollbars, scrollable out of the box. Idempotent - an existing same-name sibling is torn down first
 // @category UI Template
-// @param content_height : float = 300 "Content 内容高度（大于视口时出现纵向滚动条）"
-// @param parent_path : string = "" "父物体路径（如 Canvas/Panel），留空挂到 Canvas 根"
-// @param pos_x : float = 0 "X 位置（相对父中心）"
-// @param pos_y : float = 0 "Y 位置（相对父中心）"
-// @param width : float = 200 "控件宽度"
-// @param height : float = 200 "控件高度"
-// @param name : string = "Scroll View" "根物体名称"
-// @returns 创建的 Scroll View 根 GameObject
+// @param content_height : float = 300 "Content height (vertical scrollbar appears when taller than the viewport)"
+// @param parent_path : string = "" "Parent object path (e.g. Canvas/Panel); empty = attach to the Canvas root"
+// @param pos_x : float = 0 "X position (relative to parent center)"
+// @param pos_y : float = 0 "Y position (relative to parent center)"
+// @param width : float = 200 "Control width"
+// @param height : float = 200 "Control height"
+// @param name : string = "Scroll View" "Root object name"
+// @returns The created Scroll View root GameObject
 
 using UnityEngine;
 using UnityEngine.UI;

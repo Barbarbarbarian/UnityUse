@@ -1,8 +1,8 @@
 // @name Frame Frozen Probe
 // @category Graphics
-// @description 固化自 D8/D19 教训：失焦/后台编辑器的 player loop 可能完全冻结（实测零帧，BackgroundRunManager 开启也一样），而 UCMD 命令照常执行——截图与画面验证会静默拿到陈旧内容。两次调用配对使用：第一次记录基线（SessionState），第二次报告帧数差并给出 frozen/advancing 判定。判 frozen 时所有画面类验证（截图对比、AO/后处理效果）均不可信，先切前台
-// @param reset : float = 0 "1 = 清除基线（重新开始配对）"
-// @returns frozen/advancing 判定与帧计数
+// @description Distilled from the D8/D19 lessons: an unfocused/backgrounded editor's player loop can freeze entirely (observed zero frames, even with BackgroundRunManager on) while UCMD commands keep executing - screenshots and visual verification silently receive stale content. Use in pairs: the first call records a baseline (SessionState), the second reports the frame delta and a frozen/advancing verdict. When frozen, all visual verification (screenshot comparison, AO/post-processing effects) is untrustworthy - foreground the editor first
+// @param reset : float = 0 "1 = clear the baseline (restart the pair)"
+// @returns frozen/advancing verdict and frame counts
 
 using UnityEngine;
 

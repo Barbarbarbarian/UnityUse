@@ -1,17 +1,17 @@
 // @name Create Slider
-// @description 用 Unity 官方 DefaultControls 创建标准 Slider（与 GameObject/UI/Slider 菜单产物一致）：背景槽 + 填充条 + 手柄，可直接拖动。height 不是默认的 20 时，手柄仍保持圆形、轨道两端的圆头不变形。同父同名先拆旧（幂等），EventSystem 缺失时自动补建
+// @description Creates a standard Slider via Unity's built-in DefaultControls (same output as the GameObject/UI/Slider menu): background track + fill + handle, draggable out of the box. At non-default heights the handle stays circular and the track's rounded ends don't distort. Idempotent - an existing same-name sibling is torn down first; auto-creates a missing EventSystem
 // @category UI Template
-// @param min_value : float = 0 "最小值"
-// @param max_value : float = 1 "最大值"
-// @param value : float = 0 "初始值（自动夹取到 min/max 区间）"
-// @param whole_numbers : bool = false "是否只取整数"
-// @param parent_path : string = "" "父物体路径（如 Canvas/Panel），留空挂到 Canvas 根"
-// @param pos_x : float = 0 "X 位置（相对父中心）"
-// @param pos_y : float = 0 "Y 位置（相对父中心）"
-// @param width : float = 160 "控件宽度"
-// @param height : float = 20 "控件高度（轨道占一半；手柄直径 = min(20, height)）"
-// @param name : string = "Slider" "根物体名称"
-// @returns 创建的 Slider 根 GameObject
+// @param min_value : float = 0 "Minimum value"
+// @param max_value : float = 1 "Maximum value"
+// @param value : float = 0 "Initial value (clamped to min/max)"
+// @param whole_numbers : bool = false "Whether to restrict to whole numbers"
+// @param parent_path : string = "" "Parent object path (e.g. Canvas/Panel); empty = attach to the Canvas root"
+// @param pos_x : float = 0 "X position (relative to parent center)"
+// @param pos_y : float = 0 "Y position (relative to parent center)"
+// @param width : float = 160 "Control width"
+// @param height : float = 20 "Control height (track takes half; handle diameter = min(20, height))"
+// @param name : string = "Slider" "Root object name"
+// @returns The created Slider root GameObject
 
 using UnityEngine;
 using UnityEngine.UI;

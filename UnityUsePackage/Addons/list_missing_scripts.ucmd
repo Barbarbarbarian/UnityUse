@@ -1,7 +1,7 @@
 // @name List Missing Scripts
 // @category Debug
-// @description 枚举当前场景（含未激活物体）中所有带 Missing Script 的 GameObject 及缺失组件数量
-// @returns 文本报告（场景路径 + 各物体缺失数 + 汇总）
+// @description Enumerates every GameObject in the open scene (including inactive objects) that has missing scripts, with the count per object
+// @returns Text report (scene path + per-object missing counts + total)
 
 using UnityEngine;
 using UnityEngine.SceneManagement;

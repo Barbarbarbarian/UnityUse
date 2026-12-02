@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "license": "Apache-2.0",
   "unity": "2021.3",
-  "description": "Nova Unity Use - 让 AI Agent 自动操作 Unity",
+  "description": "Unity Editor package for NovaUnityUse - receives commands from UnityUse CLI/MCP/DSH clients and executes them against the Unity API; editor enhancements (Script Debugger, Addon browser) work standalone",
   "keywords": [
     "agent",
     "cli",
@@ -22,13 +22,13 @@
   },
   "samples": [
     {
-      "displayName": "UCMD 示例：城堡搭建（Primitive / ProBuilder）",
-      "description": "两个自包含 UCMD 脚本：castle.ucmd（纯 Primitive 搭建）与 castle_pb.ucmd（ProBuilder 形状，建于 x=40 便于对比）。用 UnityUse execute_script 运行；创建对象较多，详见脚本头部说明。",
+      "displayName": "UCMD samples: castle building (Primitive / ProBuilder)",
+      "description": "Two self-contained UCMD scripts: castle.ucmd (primitives only) and castle_pb.ucmd (ProBuilder shapes, built at x=40 for comparison). Run with UnityUse execute_script; creates many objects - see script headers for details.",
       "path": "Samples~/UCMD"
     },
     {
-      "displayName": "USL 示例：输入时序脚本",
-      "description": "三个 .usl 输入时序脚本（bag_sort / dialog_flow / drag_out_spawn），靶标绑定输入演练场（UslPlayground 层级）。用 UnityUse usl 运行。",
+      "displayName": "USL samples: input timing scripts",
+      "description": "Three .usl input timing scripts (bag_sort / dialog_flow / drag_out_spawn), targeting the input playground hierarchy (UslPlayground). Run with UnityUse run_usl.",
       "path": "Samples~/USL"
     }
   ]
