@@ -1046,6 +1046,23 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 ---
 
+### 2026-12-01: 1.x 破坏性变更政策——minor 只做加法、弃用先行、Migration 指引（业界规范调研后成文）
+
+**背景：** 1.0 是首个公开发布版本，发布前的破坏性变更（var 运行时类型绑定、严格分号、`System.*` 显式 using、核心短名表移除、触发器 builtins 移除等）无迁移义务——road to 1.0 的表述已按此处理。发布后需要一个成文的破坏性变更政策，避免每次凭感觉裁量。
+
+**业界调研（2026-12-01）：** Go 1 的兼容承诺放永久文档（*Go 1 and the Future of Go Programs*），release notes 只含 delta，且每个 breaking 条目自带 "Updating:" 迁移说明与 `go fix` 工具；Rust 用 edition 机制（破坏性语言变更打包进 opt-in edition，单编译器多 edition 共存，`cargo fix --edition` 半自动迁移）——即 NU-68 讨论过并裁决不做的 `#langver` 流派；ESLint 破坏性变更与弃用 API 移除只在 major 发生，每个 major 配官方迁移指南（migrate-to-v8/v9/v10），弃用规则先行公告；Python/Kubernetes 为弃用警告先行 N 个版本周期后移除。
+
+**政策（1.x 生效）：**
+
+1. **minor 只做加法**——新增工具、参数、语言能力随时可进；既有名字与参数形状的变更/移除不进 minor
+2. **弃用先行**——撤除/变更前，以 llm_hint 弃用警告至少一个 minor 周期：点名替代品与预计移除的 major 版本。llm_hints 是天然的弃用报警通道（agent 实时可见，比人类的 deprecation warning 更有效）
+3. **语义破坏累积到下一个 major**——主版本线是唯一合法语义破坏边界（沿 NU-68 裁决，安全修复例外）
+4. **Migration 指引**——每个 breaking 的 CHANGELOG 条目附一行 "Migration: ..."（Go 式 Updating 注记）；major 发布配完整迁移文档
+
+**与既有的关系：** 本政策是 NU-68（#langver wontfix、主版本线政策）在发布后语境的执行细则；语言语义冻结本体在 CSharpCompatibility.md 签字契约；release note 的相关表述按 Go 惯例只留指针不放承诺节（2026-12-01 评审裁决）。
+
+---
+
 ## 附录：设计模式参考
 
 ### 添加新内置工具类的步骤
