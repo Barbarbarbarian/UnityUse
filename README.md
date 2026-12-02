@@ -325,6 +325,7 @@ wait-until-active Canvas/MainHUD timeout 5s
 - **IDE 插件**（VSCode 调试适配器 + JetBrains 语法包）：单步调试的下游，受众为手写 `.ucmd` 的场景
 - **触发规则引擎**（Editor 侧 `TriggerRuleManager`）：UCMD builtin 入口已移除（编排职能不属于脚本语言）；引擎保留为未来 USL 时间线编排的底座，未定型前无对外入口
 - **USL injected 后端**（`--backend=injected`）：需要 Input System 包与输入模块跟踪状态，环境敏感——dispatch 后端与 USL 语言本体是稳定面
+- **UCMD 插件包（11 月批次）**：图形/调试包（frame_frozen_probe、mesh_renderer_inventory、read_render_texture、ssao_settings、unowned_mesh_audit——smoke 级验证）与 UI 控件包（create_dropdown、create_scroll_view、create_slider、create_toggle、create_input_field——create_slider 有专项测试，其余无系统覆盖）。均经实场使用，但未经充分测试；非共用面问题按实验层政策排队不阻塞
 - **Linux 支持**：发布管线可出 linux-x64 包；CLI 有作者在离网 Linux 虚拟机调试 Player 的实际使用，编辑器驱动与 MCP 等完整面未系统验证
 
 ## 开发

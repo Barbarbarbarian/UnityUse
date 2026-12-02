@@ -1814,7 +1814,7 @@ it became a derived field), not official release dates.
   `DOUBLED_ESCAPE_IN_LITERAL` hint fires when a literal contains such a sequence; it states both
   readings (intended escape → single backslash; intended literal backslash → correct, ignore).
   Scans string-literal contents only — comments and code don't trigger it
-- **`create_slider` addon: a non-default `height` no longer deforms the slider (NU-149)** — the addon builds
+- **`create_slider` addon: a non-default `height` no longer deforms the slider (NU-149, experimental)** — the addon builds
   the control with Unity's `DefaultControls.CreateSlider` and then resizes only the root rect, so the children
   kept following the factory's anchors: the handle is 20 wide and was stretched to the control's height with no
   `preserveAspect` (an ellipse at every `height` other than 20), and the track / fill take half the height,
@@ -3287,7 +3287,7 @@ points, all logging with the `[UnityUse][asmdef]` tag (symptom → cause → fix
 
 ### Added
 
-**UI control addons (Unity DefaultControls-based)**
+**UI control addons (Unity DefaultControls-based) (experimental)**
 
 - five new bundled addons that generate Unity's standard interactive controls,
   pixel-identical to the GameObject/UI menu output by delegating to
