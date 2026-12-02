@@ -1793,7 +1793,7 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
-- **Unity 2021.3 LTS compatibility (compile + built-in font)** — the package declares Unity `2021.3`
+- **Unity 2021.3 LTS compatibility (compile + built-in font) (experimental)** — the package declares Unity `2021.3`
   minimum support, but three Unity 2022+ APIs broke compilation or runtime behavior on 2021.3:
   `CompilationPipeline.assemblyCompilationNotRequired` (2022.1+, now `#if UNITY_2022_1_OR_NEWER` in
   `CompileErrorLedger` and `CompileWindowLedger`), `EditorApplication.isFocused` (2022.1+, routed

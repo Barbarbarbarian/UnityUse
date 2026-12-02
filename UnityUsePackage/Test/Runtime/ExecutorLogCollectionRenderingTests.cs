@@ -78,6 +78,15 @@ namespace UnityUse.Test {
 
 		[Test]
 		public void Warn_Error_SameCollectionRendering() {
+			// 正式 Unity Test Runner 下 LogAssert 对未 Expect 的 Error 级日志判失败（headless 反射
+			// runner 无 log scope，Expect 抛 "No log scope"——防御性包裹，两边兼容；Console 侧是
+			// 渲染后的裸消息，output 才带 [Warning]/[Error] 前缀）
+			try {
+				UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Warning, "[alpha]");
+				UnityEngine.TestTools.LogAssert.Expect(UnityEngine.LogType.Error, "[alpha]");
+			}
+			catch (System.InvalidOperationException ex) when (ex.Message.Contains("No log scope")) { }
+
 			var output = RunOutput(
 				"var names = new List<string>();\n" +
 				"names.Add(\"alpha\");\n" +

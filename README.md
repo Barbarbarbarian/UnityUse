@@ -33,7 +33,7 @@ NovaUnityUse 提供三种 Harness 接入形式（任选其一）：MCP, Skill/CL
 | **编辑器后台自动化**                | 经 Control Panel"允许后台运行"或脚本开启后，失焦 EditMode 仍可执行 Agent 命令（空闲更新会降频），Play Mode 在未暂停时可持续推进；脚本执行沙箱会拦截会弹出模态弹框的 API （避免早晨到工位时发现 agent 工作被弹出的保存场景对话框阻断）                                  |
 | **跨域重载持续工作**                | 无状态短连接无惧域重载黑障——长工作流（改代码 → 刷新 → 重测 → 进 Play 验证）全程无需人工重连或重启编辑器（与同类方案横向对比实测：整个评测周期零人工干预）                                                                                           |
 | **支持多会话、多编辑器**              | 连接无状态、用完即断，多个会话与多个编辑器实例可并行工作、互不占用；支持"参照 A 项目的场景配置 B 项目"这类需要同时开多个编辑器的用法                                                                                                          |
-| **兼容旧版本 Unity**             | 实测 Unity 2021.3、Unity 2022.3 可用。旧项目无需为集成它升级 Unity 版本                                                                                                                            |
+| **兼容旧版本 Unity**             | Unity 2022.3 实测成熟；Unity 2021.3 LTS 支持为**实验特性**（编译与测试套件通过，未做充分实场验证）。旧项目无需为集成它升级 Unity 版本                                                                                                                            |
 | **Runtime Player 支持**（实验特性） | 不仅可驱动 Unity Editor，还可驱动打包后的 Runtime Player。可 Live Debug 与局域网远程驱动（实验特性）                                                                                                          |
 | **跨操作系统**                   | 支持 Windows (x64)、macOS (ARM64)、Linux (x64) 三系统                                                                                                                                  |
 | **零外部依赖**                   | 无需安装 uv、pip、npm 或其他包管理器，开箱即用                                                                                                                                                    |
@@ -325,6 +325,7 @@ wait-until-active Canvas/MainHUD timeout 5s
 - **IDE 插件**（VSCode 调试适配器 + JetBrains 语法包）：单步调试的下游，受众为手写 `.ucmd` 的场景
 - **触发规则引擎**（Editor 侧 `TriggerRuleManager`）：UCMD builtin 入口已移除（编排职能不属于脚本语言）；引擎保留为未来 USL 时间线编排的底座，未定型前无对外入口
 - **USL injected 后端**（`--backend=injected`）：需要 Input System 包与输入模块跟踪状态，环境敏感——dispatch 后端与 USL 语言本体是稳定面
+- **Unity 2021.3 LTS 支持**：编译与 headless 测试套件全量通过（含 2022-only API 的版本 guard 收口），但未做充分实场验证；2022.3 为实测成熟的主力版本
 - **UCMD 插件包（11 月批次）**：图形/调试包（frame_frozen_probe、mesh_renderer_inventory、read_render_texture、ssao_settings、unowned_mesh_audit——smoke 级验证）与 UI 控件包（create_dropdown、create_scroll_view、create_slider、create_toggle、create_input_field——create_slider 有专项测试，其余无系统覆盖）。均经实场使用，但未经充分测试；非共用面问题按实验层政策排队不阻塞
 - **Linux 支持**：发布管线可出 linux-x64 包；CLI 有作者在离网 Linux 虚拟机调试 Player 的实际使用，编辑器驱动与 MCP 等完整面未系统验证
 
