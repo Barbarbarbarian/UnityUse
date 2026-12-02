@@ -226,6 +226,22 @@ verification means checking the timestamps of ALL FOUR archives in `Publish/` pl
 four lines in `Publish/SHA256SUMS` (bit two consecutive "four-platform republishes" on
 2026-10-31 before it was caught — the win zip looked fresh, so the run "looked" done).
 
+## Branching
+
+Trunk-based on `master`; `v`-prefixed tags mark releases (`git tag v1.x.x && git push --tags` is
+the release act). Multiple agent sessions push directly to `master` in parallel — every commit
+must be a complete unit (no WIP commits). Do NOT introduce feature branches: the multi-session
+direct-to-master workflow is validated and is what keeps sessions conflict-free.
+
+`release/1.0` is created ONLY trigger-based: when a 1.0.x fix must ship while `master` already
+carries unreleased next-minor work. Branch from the last release tag, apply fixes there, tag
+from the branch; `master` keeps moving toward the next minor (it will contain those fixes
+naturally). After the public launch this becomes the standing 1.x maintenance branch. Never
+create long-lived per-version branches beyond that (release/1.1, release/1.2 — each is merge
+debt a single maintainer cannot carry).
+
+Dated decision record and rationale: `Docs/DesignDecisions.md` (branching policy entry).
+
 ## Changelog
 
 Update CHANGELOG.md in the SAME commit as the code change, never deferred. Add a line to the open (topmost) section under Added / Changed / Fixed whenever a commit changes user-visible behavior: new or changed tools/commands/parameters, UCMD syntax, error messages or observable behavior (especially breaking changes), license, user-facing publish/CI changes. NO entries for internal refactors, doc syncs, or test-only changes. If one commit hides several visible changes behind a vague subject, write one line per change — commit subjects alone lose real content (proven by the 2026-09 backfill audit). On release: date the section and open a new empty one on top, as part of the Versioning ritual above. Released sections are frozen.
