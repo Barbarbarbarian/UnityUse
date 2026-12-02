@@ -55,33 +55,30 @@ NovaUnityUse 提供三种 Harness 接入形式（任选其一）：MCP, Skill/CL
 一个可用来执行完整 Unity 项目开发流程、带有 NovaUnityUse 的典型 Harness 配置如图所示：
 
 ```mermaid
-flowchart LR
-    subgraph HARNESS[" "]
-        direction TD
-        AGENT["Harness（Claude Code / DeepSeek Harness 等，任选其一）"]
+flowchart TD
+    AGENT["Harness（Claude Code / DeepSeek Harness 等，任选其一）"]
 
-        subgraph NATIVE["Harness 自带工具"]
-            direction LR
-            NT1["文件编辑<br/>编辑代码、配置文件"]
-            NT2["Shell<br/>文件系统管理、执行其他程序"]
-            NT3["网络检索与网页抓取<br/>检索文档、资料"]
-            NT4["知识库管理<br/>跨会话文本 / 向量化 / 多模态知识提取 · 存储与检索"]
-            NT5["任务规划 / Subagent 管理"]
-        end
+    subgraph NU["NovaUnityUse 接入（三选一）"]
+        direction LR
+        SKILL["Agent Skill<br/>（CLI + 参考文档）"]
+        MCPS["MCP Server"]
+        DSH["DSH 插件"]
+    end
 
-        subgraph OTHER["其他插件 / MCP / Skill（按需安装）"]
-            direction LR
-            O1["资产创作<br/>模型 / 贴图 / 音频资源"]
-            O2["DOCX / XLSX 文档技能<br/>需求 / 配置参数"]
-            O3["IM / 邮件 / 协作平台"]
-        end
+    subgraph NATIVE["Harness 自带工具"]
+        direction LR
+        NT1["文件编辑<br/>编辑代码、配置文件"]
+        NT2["Shell<br/>文件系统管理、执行其他程序"]
+        NT3["网络检索与网页抓取<br/>检索文档、资料"]
+        NT4["知识库管理<br/>跨会话文本 / 向量化 / 多模态知识提取 · 存储与检索"]
+        NT5["任务规划 / Subagent 管理"]
+    end
 
-        subgraph NU["NovaUnityUse 接入（三选一）"]
-            direction LR
-            SKILL["Agent Skill<br/>（CLI + 参考文档）"]
-            MCPS["MCP Server"]
-            DSH["DSH 插件"]
-        end
+    subgraph OTHER["其他插件 / MCP / Skill（按需安装）"]
+        direction LR
+        O1["资产创作<br/>模型 / 贴图 / 音频资源"]
+        O2["DOCX / XLSX 文档技能<br/>需求 / 配置参数"]
+        O3["IM / 邮件 / 协作平台"]
     end
 
     subgraph UNITY["Unity 工程"]
@@ -90,13 +87,14 @@ flowchart LR
         U1["Unity Editor / Player"]
     end
 
+    AGENT --> NU
     AGENT --> NATIVE
     AGENT --> OTHER
-    AGENT --> NU
     NU <--> PKG
     PKG -->|"Unity API"| U1
 
-    %% 置顶钉序：不可见边把三组链成严格纵向排序（ NU 最上—— dagre 的自发布局会把它拖向 Unity 一侧）
+    %% 竖直堆叠钉序：TD 模式下不可见边把三组链成自上而下的严格纵向排序
+    %%（LR 模式下同样的边会把组水平推开——两渲染器布局分歧的根因）
     NU ~~~ NATIVE
     NATIVE ~~~ OTHER
 
