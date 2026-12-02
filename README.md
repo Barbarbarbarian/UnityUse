@@ -109,14 +109,14 @@ flowchart LR
 
 ### 前置条件
 
-- Unity 2021.3 或更高版本
+- Unity 2022.3（充分验证）；Unity 2021.3 LTS 可用但属实验支持（见[实验特性](#实验特性)）
 - 一个支持接入 Skill / MCP 的 AI Harness（如 Claude Code、DeepSeek Harness）
 
 无需安装 .NET、Python 或 Node 运行时——发布物是自包含的可执行文件（仅从源码构建时才需要 .NET 10 SDK 与 PowerShell，见[开发](#开发)）。
 
 ### 第 1 步：下载并解压发布包
 
-从 [Releases](../../releases) 页下载发布包（如 `NovaUnityUse_<版本>_win-x64.zip`）并解压：
+从 [Releases](https://github.com/Barbarbarbarian/NovaUnityUseSkillMcp/releases) 页下载发布包（如 `NovaUnityUse_<版本>_win-x64.zip`）并解压：
 
 | 解压后目录/文件 | 内容 |
 |------|------|
@@ -153,6 +153,7 @@ flowchart LR
 三个接口版本自带 `workflow` / `script_ref` / `usl_ref` 三个自助文档工具。
 
 > **验收**：Unity 菜单 **Tools > NovaUnityUse > Control Panel** 确认服务显示运行中，然后给 AI 一句指令："看看打开的 Unity 场景里有哪些物体"。
+
 ## 使用案例
 
 > 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > NovaUnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
