@@ -55,7 +55,7 @@ NovaUnityUse 提供三种 Harness 接入形式（任选其一）：MCP, Skill/CL
 一个可用来执行完整 Unity 项目开发流程、带有 NovaUnityUse 的典型 Harness 配置如图所示：
 
 ```mermaid
-flowchart TD
+flowchart LR
     AGENT["Harness（Claude Code / DeepSeek Harness 等，任选其一）"]
 
     subgraph NU["NovaUnityUse 接入（三选一）"]
@@ -93,11 +93,8 @@ flowchart TD
     NU <--> PKG
     PKG -->|"Unity API"| U1
 
-    %% 竖直堆叠钉序：TD 模式下不可见边把三组链成自上而下的严格纵向排序
-    %%（LR 模式下同样的边会把组水平推开——两渲染器布局分歧的根因）
-    NU ~~~ NATIVE
-    NATIVE ~~~ OTHER
-    OTHER ~~~ UNITY
+    %% 三列布局：AGENT（左 rank0）→ 三组同 rank1 竖直堆叠（中列）→ Unity 工程（右 rank2+）。
+    %% 注意：不可见钉序边（~~~）在 LR 模式会把组拆到不同 rank 水平散开——正是此前的布局翻车根因，勿加回
 
     classDef nu fill:#2d7d46,stroke:#1a5c30,color:#ffffff,font-weight:bold
     class SKILL,MCPS,DSH,PKG nu
