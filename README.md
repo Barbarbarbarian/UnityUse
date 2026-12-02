@@ -97,6 +97,7 @@ flowchart TD
     %%（LR 模式下同样的边会把组水平推开——两渲染器布局分歧的根因）
     NU ~~~ NATIVE
     NATIVE ~~~ OTHER
+    OTHER ~~~ UNITY
 
     classDef nu fill:#2d7d46,stroke:#1a5c30,color:#ffffff,font-weight:bold
     class SKILL,MCPS,DSH,PKG nu
