@@ -67,17 +67,17 @@ flowchart LR
 
     subgraph NATIVE["Harness 自带工具"]
         direction LR
-        NT1["文件编辑<br/>编辑代码、配置文件"]
-        NT2["Shell<br/>文件系统管理、执行其他程序"]
-        NT3["网络检索与网页抓取<br/>检索文档、资料"]
-        NT4["知识库管理<br/>跨会话文本 / 向量化 / 多模态知识提取 · 存储与检索"]
+        NT1["文件编辑<br/>（编辑代码、配置文件）"]
+        NT2["Shell<br/>（文件系统管理、执行其他程序）"]
+        NT3["网络检索与网页抓取<br/>（检索文档、资料）"]
+        NT4["知识库管理<br/>（跨会话文本 / 向量化 / 多模态知识提取 · 存储与检索）"]
         NT5["任务规划 / Subagent 管理"]
     end
 
     subgraph OTHER["其他插件 / MCP / Skill（按需安装）"]
         direction LR
-        O1["资产创作<br/>模型 / 贴图 / 音频资源"]
-        O2["DOCX / XLSX 文档技能<br/>需求 / 配置参数"]
+        O1["资产创作<br/>（生成模型 / 贴图 / 音频资源）"]
+        O2["DOCX / XLSX 文档技能<br/>（查看需求 / 配置参数）"]
         O3["IM / 邮件 / 协作平台"]
     end
 
