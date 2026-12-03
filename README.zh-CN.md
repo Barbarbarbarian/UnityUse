@@ -18,7 +18,7 @@ NovaUnityUse 提供三种 Harness 接入形式（任选其一）：MCP, Skill/CL
 <p align="center">
   <img src="Docs/Img/ATP_synthase_Demo.gif" width="720" alt="ATP 合酶旋转催化教学演示 GIF"/>
   <br>
-  <em>AI Agent 用 NovaUnityUse 全自动搭建的 ATP 合酶旋转催化教学演示——总览 / F₀ / F₁ / 顶视四个机位，发光质子沿 a 亚基半通道进入 c 环、随环转过一圈后释放，β 亚基每 120° 走「松散 → 紧密 → 开放」合成一个 ATP。几何按冷冻电镜结构 6J5J 校准（1 单位 = 1 nm），211 个场景物体由 7 个 UCMD 脚本整体幂等重建，16 个 C# 类与 129 个 EditMode 测试守护机制与接线；全程 agent 自动执行，作者仅在验收时提出反馈。</em>
+  <em>AI Agent 用 NovaUnityUse 端到端搭建的 ATP 合酶旋转催化教学演示。如图所示：211 个 GameObject（789 个序列化对象），9 个自写 MonoBehaviour 的 33 个实例驱动 227 个序列化字段槽位；26 万顶点的磷脂双分子层；23 个世界标注；9 按钮中文 HUD。整个场景由 7 个 UCMD 脚本搭建；因 UCMD 的沙盒安全限制、循环次数上限与语法表达范围，仅在网格编辑操作上调用一个编辑期 C# 辅助类；运行时行为由 12 个运行时 C# 类（9 个 MonoBehaviour + 3 个工具类）实现；129 个 EditMode 测试守护以上全部。几何按冷冻电镜结构 6J5J 逐链实测（1 单位 = 1 nm）；机制——每转动一圈产生 8 H⁺ / 3 ATP、质子在 a 亚基两条半通道之间随环转动、β 每 120° 在「松散 → 紧密 → 开放」状态之间轮换——逐条对得上文献。本场景的早期迭代版本是下方跨工具基准评测的参照对象（页首动图为当前状态）。</em>
 </p>
 
 ## 为什么选择 NovaUnityUse
