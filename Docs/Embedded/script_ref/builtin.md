@@ -1,7 +1,7 @@
 ## Type visibility and member access
 
 - Types from **all assemblies loaded at runtime** are accessible: `UnityEngine` / `UnityEditor` (Editor environment only), `Assembly-CSharp` and custom asmdef assemblies, installed-and-loaded Package assemblies (Cinemachine, TextMeshPro, URP, etc.). Resolution paths: default imports, explicit `using`, or the unique-short-name fallback across all assemblies (see [overview.md](overview.md) language baseline)
-- **Only public members are directly accessible** (methods/properties/fields). Private and protected members (including `[SerializeField]` private fields) go through `PropUtils` (Editor, Undo) or `DebugUtils` (read-only)
+- **Public members are directly accessible** (methods/properties/fields). For **Unity objects in Editor non-Play mode**, dot reads/writes route through `SerializedObject` first (the Inspector's own channel) — private `[SerializeField]` fields included, with Undo and persistence. Private/protected members elsewhere go through `PropUtils` (Editor, Undo) or `DebugUtils` (read-only; **Release Players block non-public reads** — introspect in a Development build instead). When the routed path fails, the error names the right tool: `Use PropUtils.GetProperty/SetProperty for serialized private fields`
 - Method/property names are **exactly identical to the C# API** (case-sensitive). A wrong name reports `Method not found` / `Member not found` — first confirm the type name with `findType` / `listTypesInAssembly`, then check the API spelling
 - Type accessible ≠ method callable: some APIs are blocked by the security sandbox (see [safety.md](safety.md))
 
