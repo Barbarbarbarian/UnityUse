@@ -129,6 +129,7 @@ Download a release from the [Releases](https://github.com/Barbarbarbarian/NovaUn
 ### Step 2: install the Unity package
 
 - Package Manager (Window > Package Manager) → `+` → "Add package from disk..." → pick `unity_use_package/package.json` from the unpacked directory; or copy that directory straight into the Unity project's `Packages/` folder
+- Or hand it to the agent: with the Agent Skill integration, the bundled SKILL.md knows how to install the package from `unity_use_package.zip` in the skill directory — "set up this Unity project" suffices (the import runs when the editor gains focus)
 - Install the dependency `com.unity.nuget.newtonsoft-json` via the Package Manager
 
 ### Step 3: connect your harness

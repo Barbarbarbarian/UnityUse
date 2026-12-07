@@ -12,6 +12,10 @@ it became a derived field), not official release dates.
 
 ## [1.0.1] - UNRELEASED
 
+### Added
+
+- The Agent Skill directory ships `unity_use_package.zip` alongside SKILL.md; the new "Package Install" section teaches the agent to install/refresh the Unity package into a project's `Packages/` from that zip (first install needs one editor focus to trigger the import). Binaries unchanged
+
 ### Changed
 
 - Built-in addon metadata translated to English: `@description` / `@param` / `@returns` labels across 13 of 17 bundled addons (script bodies, parameter names, and defaults unchanged)

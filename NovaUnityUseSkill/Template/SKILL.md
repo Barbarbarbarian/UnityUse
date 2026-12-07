@@ -16,11 +16,25 @@ This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI 
 | Full language details / declaration forms / semicolon boundaries | [references/script_ref/overview.md](references/script_ref/overview.md) — crash course + section index; one file per section (builtin/csharp_diff/safety/addon), same source the script_ref tool serves |
 | UCMD vs C# behavioral differences | [references/script_ref/csharp_diff.md](references/script_ref/csharp_diff.md) (concise); [references/CSharpCompatibility.md](references/CSharpCompatibility.md) (in-depth) |
 | Built Player / remote debugging | [references/RuntimePlayer.md](references/RuntimePlayer.md) |
+| First-time project setup (install the Unity package) | "Package Install" below |
 
 ## Prerequisites
 
 1. Unity Editor is open with a project loaded, **or** a built Player has the `UnityUseRuntimeServer` component
-2. UnityUsePackage is installed in the Unity project
+2. UnityUsePackage is installed in the Unity project — if not, see **Package Install** below (the zip is bundled in this skill)
+
+## Package Install (per project, one-time setup)
+
+The package ships inside this skill as `<skill_dir>/unity_use_package.zip` (its version lives in the bundled package.json — read it when comparing versions; nothing here is version-pinned).
+
+Check first: does `<project>/Packages/com.novaunity.use/package.json` exist?
+
+- **Missing** → create `<project>/Packages/com.novaunity.use/` and extract the zip into it (`tar -xf <skill_dir>/unity_use_package.zip -C <dir>` works on Windows/macOS/Linux; `Expand-Archive` is the Windows alternative). Verify `package.json` landed at the root of that directory.
+- **Present, same version as `UnityUse version`** → nothing to do.
+- **Present, different version** → delete `<project>/Packages/com.novaunity.use/` entirely, then extract fresh into the empty directory. Never unzip over the old tree — files removed in the new version would linger as stale duplicates.
+- **Existing directory is a junction/symlink** (development setups) → STOP and ask the user. Deleting or writing through it hits the linked source repo.
+
+After a **first install** the Unity side is not alive yet: no pipe exists, so scan/pair/status cannot reach the project until Unity imports the package. Tell the user to focus (or open) the editor and wait for the import, then `UnityUse scan` / `pair` as usual. After an **in-place update** the old assemblies are still loaded — run `UnityUse refresh_assets`, wait for its terminal marker, then re-check `status` package_version against `UnityUse version`.
 
 ## CLI Path
 
@@ -80,6 +94,8 @@ UnityUse pair unity_use_mygame_a1b2c3d4
 # Pair with Runtime Player by host:port (TCP)
 UnityUse pair 192.168.1.100:62211
 ```
+
+scan shows nothing for a project you expected? The package may not be installed — see **Package Install** above.
 
 #### Auto-Pairing
 

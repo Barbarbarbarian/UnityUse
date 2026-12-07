@@ -153,6 +153,15 @@ Copy-Directory -Source (Join-Path $ScriptDir "UnityUsePackage") -Destination $Pa
 # Remove T4 template files (only needed for code generation, not at runtime)
 Get-ChildItem -Path $PackageDir -Filter "*.tt" -Recurse | Remove-Item -Force
 
+# 3b. Bundle the package as a zip inside the CLI skill dir: the bundled SKILL.md's
+#     "Package Install" section teaches the agent to install/refresh the package into a
+#     project's Packages/ from this zip (first install: extract; update: delete old dir,
+#     extract fresh). Zipped AFTER the .tt strip so the bundled copy is content-identical
+#     to the shipped unity_use_package/ dir in the same archive. Fixed file name —
+#     SKILL.md references it by path; the version lives in the bundled package.json.
+$SkillPackageZip = Join-Path $CliComponentDir "unity_use_package.zip"
+Compress-Archive -Path (Join-Path $PackageDir "*") -DestinationPath $SkillPackageZip
+
 # 4. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
 # ScriptLanguage 以目录形态分发（章节文件与 script_ref 工具同一份源）
 # 注意：本脚本里仓库根是 $ScriptDir（$RepoRoot 是组件脚本 UnityUseCli/publish.ps1 的惯例名，

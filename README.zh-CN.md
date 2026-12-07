@@ -129,6 +129,7 @@ flowchart LR
 ### 第 2 步：安装 Unity 包
 
 - Package Manager（Window > Package Manager）→ `+` → "Add package from disk..." → 选择解压目录中的 `unity_use_package/package.json`；或直接把该目录复制到 Unity 项目的 `Packages/` 目录中
+- 或者直接交给 agent：Agent Skill 接入下，SKILL 自带的 SKILL.md 知道如何把 skill 目录中的 `unity_use_package.zip` 装进工程——一句"帮我配好这个 Unity 工程"即可（编辑器聚焦后自动触发导入）
 - 通过 Package Manager 安装依赖 `com.unity.nuget.newtonsoft-json`
 
 ### 第 3 步：接入 Harness
