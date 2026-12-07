@@ -49,6 +49,8 @@ $ReferencesDir = Join-Path $OutputDir "references"
 # 清空重建：发布产物必须确定性（防止已下线的参考文件残留在包里）
 if (Test-Path $ReferencesDir) { Remove-Item -Recurse -Force $ReferencesDir }
 New-Item -ItemType Directory -Path $ReferencesDir -Force | Out-Null
+# Skill 打包安装指引（SKILL.md 文档地图指向 references/install.md——按需加载，不进主提示词）
+Copy-Item -Path (Join-Path $RepoRoot "UnityUseSkill/Template/references/install.md") -Destination (Join-Path $ReferencesDir "install.md") -Force
 Copy-Item -Path (Join-Path $RepoRoot "Docs/CSharpCompatibility.md") -Destination (Join-Path $ReferencesDir "CSharpCompatibility.md") -Force
 # 嵌入文档目录整树拷贝（工具章节文件 = script_ref/usl_ref 的单一源；SKILL.md 文档地图指向它们）
 Copy-Item -Path (Join-Path $RepoRoot "Docs/Embedded/usl_ref") -Destination $ReferencesDir -Recurse -Force

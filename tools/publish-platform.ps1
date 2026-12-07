@@ -198,6 +198,7 @@ $lm = [System.IO.File]::ReadAllText($lmPath)
 $lm = $lm.Replace('Embedded/script_ref/', 'ScriptLanguage/')
 [System.IO.File]::WriteAllText($lmPath, $lm, [System.Text.UTF8Encoding]::new($false))
 $um = $um.Replace('../UnityUseSkill/Template/SKILL.md', 'unity-use/SKILL.md')
+$um = $um.Replace('../UnityUseSkill/Template/references/install.md', 'unity-use/references/install.md')
 $um = $um.Replace("- [架构设计](ARCHITECTURE.md) - 系统架构说明`n", "")
 [System.IO.File]::WriteAllText($UserManualPublished, $um, [System.Text.UTF8Encoding]::new($false))
 

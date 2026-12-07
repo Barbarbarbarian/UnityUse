@@ -93,7 +93,7 @@ UnityUse_<version>/<platform>/
 
 或者直接将 `unity_use_package` 目录复制到 Unity 项目的 `Packages` 目录中。
 
-也可以交给 AI Agent 完成：Agent Skill 集成自带 `unity-use/assets/unity_use_package.zip` 与安装指引（SKILL.md 的 Package Install 节），对 agent 说"配置这个 Unity 工程"即可；首次安装后需将编辑器切到前台触发导入。
+也可以交给 AI Agent 完成：Agent Skill 集成自带 `unity-use/assets/unity_use_package.zip` 与[安装指引](../UnityUseSkill/Template/references/install.md)，对 agent 说"配置这个 Unity 工程"即可；首次安装后需将编辑器切到前台触发导入。
 
 ### 步骤 2：安装依赖
 

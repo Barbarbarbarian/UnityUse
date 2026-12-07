@@ -12,6 +12,10 @@ it became a derived field), not official release dates.
 
 ## [1.0.2] - UNRELEASED
 
+### Changed
+
+- SKILL.md: the Package Install steps moved to `references/install.md` (linked from the Document Map, Prerequisites, and the pair troubleshooting line) — every skill load no longer carries the one-time setup steps in the main prompt; the reference loads on demand only. No content changes
+
 ## [1.0.1] - 2026-12-07
 
 ### Fixed
