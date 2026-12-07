@@ -181,6 +181,7 @@ Copy-Item -Path (Join-Path $ScriptDir "Docs/Embedded/script_ref") -Destination (
 Copy-Item -Path (Join-Path $ScriptDir "Docs/CSharpCompatibility.md") -Destination (Join-Path $PlatformDir "CSharpCompatibility.md") -Force
 Copy-Item -Path (Join-Path $ScriptDir "Docs/Limitations.md") -Destination (Join-Path $PlatformDir "Limitations.md") -Force
 Copy-Item -Path (Join-Path $ScriptDir "Docs/UserManual.md") -Destination (Join-Path $PlatformDir "UserManual.md") -Force
+Copy-Item -Path (Join-Path $ScriptDir "Docs/UserManual.zh-CN.md") -Destination (Join-Path $PlatformDir "UserManual.zh-CN.md") -Force
 Copy-Item -Path (Join-Path $ScriptDir "LICENSE") -Destination (Join-Path $PlatformDir "LICENSE") -Force
 Copy-Item -Path (Join-Path $ScriptDir "THIRD-PARTY-NOTICES.md") -Destination (Join-Path $PlatformDir "THIRD-PARTY-NOTICES.md") -Force
 
@@ -201,6 +202,18 @@ $um = $um.Replace('../UnityUseSkill/Template/SKILL.md', 'unity-use/SKILL.md')
 $um = $um.Replace('../UnityUseSkill/Template/references/install.md', 'unity-use/references/install.md')
 $um = $um.Replace("- [架构设计](ARCHITECTURE.md) - 系统架构说明`n", "")
 [System.IO.File]::WriteAllText($UserManualPublished, $um, [System.Text.UTF8Encoding]::new($false))
+
+# 4c. 中文版手册（UserManual.zh-CN.md）同规则重写发布副本
+$UserManualZhPublished = Join-Path $PlatformDir "UserManual.zh-CN.md"
+if (Test-Path $UserManualZhPublished) {
+    $umzh = [System.IO.File]::ReadAllText($UserManualZhPublished)
+    $umzh = $umzh.Replace('../UnityUsePackage/Docs/', 'unity_use_package/Docs/')
+    $umzh = $umzh.Replace('Embedded/script_ref/', 'ScriptLanguage/')
+    $umzh = $umzh.Replace('../UnityUseSkill/Template/SKILL.md', 'unity-use/SKILL.md')
+    $umzh = $umzh.Replace('../UnityUseSkill/Template/references/install.md', 'unity-use/references/install.md')
+    $umzh = $umzh.Replace("- [架构设计](ARCHITECTURE.md) - 系统架构说明`n", "")
+    [System.IO.File]::WriteAllText($UserManualZhPublished, $umzh, [System.Text.UTF8Encoding]::new($false))
+}
 
 # 5. Copy IDE plugins (JetBrains only, VSCode provided as VSIX below)
 $JetBrainsDir = Join-Path $ScriptDir "IdePlugins/JetBrains"

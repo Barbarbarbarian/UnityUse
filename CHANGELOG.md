@@ -18,6 +18,7 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- **The user manual ships in both languages**: `UserManual.md` (English) + `UserManual.zh-CN.md` (中文); both are link-rewritten for the release layout at publish time
 - The Agent Skill directory ships `unity_use_package.zip` alongside SKILL.md; the install steps live in `references/install.md` (per-shell extraction, four-state install logic, bare-tar trap warning) — the agent can install/refresh the Unity package into a project's `Packages/` from that zip (first install needs one editor focus to trigger the import). The install guide loads on demand and is not part of the main SKILL.md prompt. Binaries unchanged
 
 ### Changed

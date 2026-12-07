@@ -421,7 +421,7 @@ CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户
 
 ## 文档
 
-- [用户手册](Docs/UserManual.md) - 安装、配置与完整功能说明
+- [用户手册（中文）](Docs/UserManual.zh-CN.md) - 安装、配置与完整功能说明（English: [User Manual](Docs/UserManual.md)）
 - [设计决策](Docs/DesignDecisions.md) - 设计理念、架构边界与 Non-Goals
 - [项目亮点](Docs/Highlights.md) - 完整亮点清单（AI 错误工程 / grounding / USL / 沙箱 / 调试与回归）
 - [架构设计](Docs/ARCHITECTURE.md) - 系统架构与传输细节

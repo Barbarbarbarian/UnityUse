@@ -1,113 +1,114 @@
-# UnityUse 使用手册
+# UnityUse User Manual
 
-> 本手册面向 UnityUse 的最终使用者，帮助你快速上手并高效使用 UnityUse 控制 Unity 编辑器。
+> This manual targets end users of UnityUse, helping you get started quickly and drive the Unity editor with UnityUse efficiently.
 
-> **读者路线**：本手册是人类读者的入口（安装、快速上手、提示词示例、排查、卸载）。AI agent 请直接使用专用参考——UCMD 语法速成与全集见 [Embedded/script_ref/overview.md](Embedded/script_ref/overview.md)（与 `script_ref` 工具同源，也可直接经工具读取），工作流与命令速查见 [SKILL.md](../UnityUseSkill/Template/SKILL.md)。本章"提示词示例"是人类抄写的提示模板，不是对 agent 的指令。
-
----
-
-## 目录
-
-- [简介](#简介)
-- [模块组成](#模块组成)
-- [安装](#安装)
-- [IDE 插件](#ide-插件实验性)
-- [快速开始](#快速开始)
-- [提示词示例](#提示词示例)
-- [问题排查](#问题排查)
-- [卸载](#卸载)
-- [更多文档](#更多文档)
+> **Reader route**: this manual is the entry point for human readers (installation, quick start, prompt examples, troubleshooting, uninstall). AI agents should go straight to the dedicated references — the UCMD crash course and full language guide live in [Embedded/script_ref/overview.md](Embedded/script_ref/overview.md) (the same source the `script_ref` tool serves; you can also read it through the tool), and the workflow + command quick reference live in [SKILL.md](../UnityUseSkill/Template/SKILL.md). The "Prompt examples" section here is a template for humans to copy into the agent's dialog — it is not an instruction for agents.
 
 ---
 
-## 简介
+## Table of contents
 
-UnityUse 是一个让 AI Agent 通过脚本驱动 Unity 的工具，同时支持 Editor（开发期）和打包后的 Runtime Player（运行时调试）：
-
-- 探测项目与场景信息
-- 搭建场景、批量配置组件
-- 复用已有脚本（Addon）执行常用操作
-- 运行测试套件、进入 Play 模式自动测试，并通过日志与截图验证改动、排查问题
-- 在多个 agent 会话之间交错工作；在多个 Unity 项目之间并行工作
-- 组合上述能力，配合 Harness（如 Claude Code、DeepSeek Harness 等）自带的工具，以及您在其上配置的其他 MCP、Skill，自动在 Unity 里实现完整功能特性
+- [Introduction](#introduction)
+- [Module layout](#module-layout)
+- [Installation](#installation)
+- [IDE plugins](#ide-plugins-experimental)
+- [Quick start](#quick-start)
+- [Prompt examples](#prompt-examples)
+- [Troubleshooting](#troubleshooting)
+- [Uninstall](#uninstall)
+- [More documentation](#more-documentation)
 
 ---
 
-## 模块组成
+## Introduction
 
-UnityUse 发布包包含三个模块，你可以根据使用方式选择：
+UnityUse is a tool that lets AI agents drive Unity through scripts, supporting both the Editor (during development) and packaged Runtime Players (runtime debugging):
+
+- Inspect project and scene information
+- Build scenes, configure components in batch
+- Reuse existing scripts (Addons) for common operations
+- Run test suites, enter Play mode for automated testing, verify changes and debug through logs and screenshots
+- Interleave work across multiple agent sessions; work on multiple Unity projects in parallel
+- Combine all of the above with your harness's built-in tools (Claude Code, DeepSeek Harness, etc.) and whatever other MCP servers and Skills you have configured on it, to deliver complete features in Unity autonomously
+
+---
+
+## Module layout
+
+The UnityUse release bundle contains three modules; pick per usage:
 
 ```
 UnityUse_<version>/<platform>/
-├── unity-use/       # CLI Skill - 命令行工具
-│   ├── bin/UnityUse           # 可执行文件
-│   ├── SKILL.md               # Skill 定义
-│   ├── references/            # 参考文档
-│   └── assets/unity_use_package.zip  # 内嵌 Unity 包（Agent 据此安装，见安装节）
+├── unity-use/       # CLI Skill - command-line tool
+│   ├── bin/UnityUse           # executable
+│   ├── SKILL.md               # Skill definition
+│   ├── references/            # reference docs
+│   └── assets/unity_use_package.zip  # bundled Unity package (agents install from this - see Installation)
 │
-├── unity_use_mcp/             # MCP Server - AI Agent 集成
-│   └── UnityMcpServer         # MCP 服务可执行文件
+├── unity_use_mcp/             # MCP Server - AI agent integration
+│   └── UnityMcpServer         # MCP server executable
 │
-├── unity_use_package/         # Unity Package - 编辑器端
-│   ├── Editor/                # 编辑器代码
-│   ├── Runtime/               # 运行时代码
-│   ├── Addons/                # 内置 Addon 脚本
-│   └── Docs/                  # 文档
+├── unity_use_package/         # Unity Package - editor side
+│   ├── Editor/                # editor code
+│   ├── Runtime/               # runtime code
+│   ├── Addons/                # bundled Addon scripts
+│   └── Docs/                  # docs
 │
-├── ScriptLanguage/            # UCMD 语言参考（章节文件，script_ref 命令同源）
-├── UserManual.md              # 本手册
-├── CSharpCompatibility.md     # 与 C# 的行为差异
-├── Limitations.md             # 功能边界总索引
-├── THIRD-PARTY-NOTICES.md     # 第三方组件许可声明
-├── unityuse-client-plugin-dsh-<版本>.tgz  # DeepSeek Harness 插件（可选）
-└── IdePlugins/                # IDE 插件（可选）
-    ├── VSCode/                # VSCode 扩展（.vsix 安装包）
-    └── JetBrains/             # JetBrains TextMate 语法包
+├── ScriptLanguage/            # UCMD language reference (section files, same source as script_ref)
+├── UserManual.md              # this manual
+├── UserManual.zh-CN.md        # Chinese edition of this manual
+├── CSharpCompatibility.md     # behavioral differences from C#
+├── Limitations.md             # index of capability boundaries
+├── THIRD-PARTY-NOTICES.md     # third-party license notices
+├── unityuse-client-plugin-dsh-<version>.tgz  # DeepSeek Harness plugin (optional)
+└── IdePlugins/                # IDE plugins (optional)
+    ├── VSCode/                # VSCode extension (.vsix installer)
+    └── JetBrains/             # JetBrains TextMate grammar bundle
 ```
 
-> `bin/` 与 `unity_use_mcp/` 内随附的 `.pdb` 为调试符号文件（供二进制安全审计使用；可安全删除，不影响功能）。
+> The `.pdb` files bundled in `bin/` and `unity_use_mcp/` are debug symbol files (for binary security auditing; safe to delete, no functional impact).
 
-### 使用方式
+### Usage modes
 
-| 方式 | 说明 | 适用场景 |
+| Mode | Description | Audience |
 |------|------|----------|
-| **CLI Skill** | 通过命令行工具 `UnityUse` 控制 Unity | 脚本自动化、手动操作 |
-| **MCP Server** | 通过 MCP 协议连接 AI Agent | Claude Code 等 AI 助手 |
-| **DeepSeek 插件** | 将 `unityuse-client-plugin-dsh-<版本>.tgz` 安装进 DeepSeek Harness | DeepSeek 用户的原生工具面（含脚本调试套件） |
-| **Unity Package** | 安装到 Unity 项目中 | 必需，提供通信服务 |
+| **CLI Skill** | Drive Unity through the `UnityUse` command-line tool | script automation, manual operation |
+| **MCP Server** | Connect AI agents over the MCP protocol | Claude Code and similar AI assistants |
+| **DeepSeek plugin** | Install `unityuse-client-plugin-dsh-<version>.tgz` into the DeepSeek Harness | DeepSeek users' native tool surface (incl. script debugging suite) |
+| **Unity Package** | Install into the Unity project | required - provides the communication service |
 
 ---
 
-## 安装
+## Installation
 
-### 前置条件
+### Prerequisites
 
-- Unity 2022.3（充分验证的主力版本）；Unity 2021.3 LTS 可用，属实验性支持
-- 操作系统：Windows 深度验证，macOS 实测可用，Linux 为实验性支持
-- 无需安装 .NET Runtime——发布物是自包含的单文件可执行（仅从源码构建时需要 .NET 10.0 SDK）
+- Unity 2022.3 (the fully verified, primary version); Unity 2021.3 LTS works but is experimental support
+- OS: Windows deeply verified, macOS field-tested, Linux experimental
+- No .NET Runtime to install — the release artifacts are self-contained single-file executables (only building from source needs the .NET 10.0 SDK)
 
-### 步骤 1：安装 Unity Package
+### Step 1: install the Unity Package
 
-1. 打开 Unity 项目
-2. 打开 Package Manager（Window > Package Manager）
-3. 点击 `+` 按钮，选择 "Add package from disk..."
-4. 选择 `unity_use_package/package.json` 文件
+1. Open the Unity project
+2. Open the Package Manager (Window > Package Manager)
+3. Click `+`, choose "Add package from disk..."
+4. Pick the `unity_use_package/package.json` file
 
-或者直接将 `unity_use_package` 目录复制到 Unity 项目的 `Packages` 目录中。
+Or copy the `unity_use_package` directory straight into the Unity project's `Packages` folder.
 
-也可以交给 AI Agent 完成：Agent Skill 集成自带 `unity-use/assets/unity_use_package.zip` 与[安装指引](../UnityUseSkill/Template/references/install.md)，对 agent 说"配置这个 Unity 工程"即可；首次安装后需将编辑器切到前台触发导入。
+You can also hand it to the AI Agent: the Agent Skill integration bundles `unity-use/assets/unity_use_package.zip` and an [install guide](../UnityUseSkill/Template/references/install.md) — just tell the agent to "set up this Unity project"; after a first install, focus the editor to trigger the import.
 
-### 步骤 2：安装依赖
+### Step 2: install the dependency
 
-UnityUsePackage 需要 Newtonsoft.Json。通过 Package Manager 安装 `com.unity.nuget.newtonsoft-json`。
+UnityUsePackage needs Newtonsoft.Json. Install `com.unity.nuget.newtonsoft-json` via the Package Manager.
 
-### 步骤 3：配置 AI Agent
+### Step 3: connect the AI Agent
 
-如果想让 AI Agent（如 Claude Code）自动控制 Unity，可以配置 MCP Server 或 CLI Skill。
+To let an AI Agent (Claude Code, for example) drive Unity automatically, configure the MCP Server or the CLI Skill.
 
-**方式一：MCP Server**
+**Option 1: MCP Server**
 
-在 AI Agent 的配置文件中添加 MCP Server。以 Claude Code 为例，在项目目录创建 `.claude/settings.local.json` 或 `.mcp.json`，并添加如下配置：
+Add the MCP Server to the agent's configuration file. With Claude Code, create `.claude/settings.local.json` or `.mcp.json` in the project directory with:
 
 ```json
 {
@@ -118,46 +119,46 @@ UnityUsePackage 需要 Newtonsoft.Json。通过 Package Manager 安装 `com.unit
   }
 }
 ```
-MCP 内嵌 `workflow` / `script_ref` 自助文档工具（离线可用），AI Agent 可借其了解 UnityUse MCP Server 的使用方法，无需额外安装。
+The MCP server embeds the `workflow` / `script_ref` self-serve documentation tools (usable offline); agents can learn how to use the UnityUse MCP Server through them — nothing extra to install.
 
-**方式二：CLI Skill**
+**Option 2: CLI Skill**
 
-优先使用你 Harness 的 Skill 安装入口（如"安装技能"按钮选择 Skill 目录），或将 `unity-use` 目录复制/符号链接到 AI Agent 的 skills 目录中。
+Prefer your harness's native skill-install entry (an "Install Skill" button picking the skill directory), or copy/symlink the `unity-use` directory into the AI agent's skills directory.
 
-**方式三：DeepSeek 插件（DSH）**
+**Option 3: DeepSeek plugin (DSH)**
 
-DeepSeek Harness 用户可把发布包中的 `unityuse-client-plugin-dsh-<版本>.tgz` 安装进 Harness（按 DeepSeek Harness 的插件安装方式）。同一套核心工具以宿主原生工具面暴露（无需 schema 发现）；脚本调试走编辑器的 Script Debugger 窗口（debug_* 命令未封装为工具面）。
+DeepSeek Harness users can install `unityuse-client-plugin-dsh-<version>.tgz` from the release bundle into the Harness (per its plugin-install flow). The same core tool surface is exposed as host-native tools (no schema discovery); script debugging goes through the editor's Script Debugger window (debug_* commands are not wrapped as a tool surface).
 
-> **注意**：MCP 和 CLI Skill 方式二选一即可，无需同时安装；DeepSeek 插件与二者也不冲突。
+> **Note**: MCP and CLI Skill are either/or — no need to install both; the DeepSeek plugin does not conflict with either.
 
-### 验证安装
+### Verify the installation
 
-在 Unity 中打开菜单 **Tools > UnityUse > Control Panel**，确认服务状态显示为运行中。
+In Unity, open **Tools > UnityUse > Control Panel** and confirm the service status shows running.
 
 ---
 
-## IDE 插件（实验性）
+## IDE plugins (experimental)
 
-发布包中包含 IDE 插件，为 `.ucmd` 文件提供语法高亮和调试支持。插件为可选项，不影响核心功能。
+The release bundle includes IDE plugins providing syntax highlighting and debugging support for `.ucmd` files. Optional — core functionality is unaffected without them.
 
 ### VSCode
 
-提供语法高亮、括号补全和调试支持（断点、单步执行、变量检查）。
+Syntax highlighting, bracket completion, and debugging support (breakpoints, stepping, variable inspection).
 
-**安装：**
+**Install:**
 
 ```bash
-code --install-extension <发布包>/IdePlugins/VSCode/ucmd-syntax-<版本>.vsix
+code --install-extension <release bundle>/IdePlugins/VSCode/ucmd-syntax-<version>.vsix
 ```
 
-或在 VSCode 中按 `Ctrl+Shift+P`，输入 `Install from VSIX...`，选择 `.vsix` 文件。
+Or in VSCode, `Ctrl+Shift+P` → `Install from VSIX...` → pick the `.vsix` file.
 
-**调试：**
+**Debugging:**
 
-1. 确保 Unity Editor 正在运行且已安装 UnityUsePackage
-2. 在 VSCode 中打开 `.ucmd` 文件，设置断点
-3. 按 `F5` 启动调试，选择 "Debug UCMD Script"
-4. 可在 `launch.json` 中配置 `args` 传递脚本参数：
+1. Make sure the Unity Editor is running with UnityUsePackage installed
+2. Open a `.ucmd` file in VSCode and set a breakpoint
+3. Press `F5` to start debugging, choose "Debug UCMD Script"
+4. You can pass script args via `launch.json`:
    ```json
    {
      "type": "ucmd",
@@ -169,156 +170,156 @@ code --install-extension <发布包>/IdePlugins/VSCode/ucmd-syntax-<版本>.vsix
    }
    ```
 
-### JetBrains IDE（Rider / IntelliJ）
+### JetBrains IDE (Rider / IntelliJ)
 
-提供基于 TextMate 的语法高亮。将 `IdePlugins/JetBrains` 目录中的 TextMate bundle 安装到 IDE 中即可。
+TextMate-based syntax highlighting. Install the TextMate bundle from the `IdePlugins/JetBrains` directory into your IDE.
 
 ---
 
-## 快速开始
+## Quick start
 
-### 使用 CLI
+### Using the CLI
 
-以下示例中的 `UnityUse` 指 `unity-use/bin/` 下的可执行文件（Windows 为 `UnityUse.exe`）：可将该目录加入 PATH，或直接用相对/绝对路径调用。
+In the examples below, `UnityUse` refers to the executable under `unity-use/bin/` (`UnityUse.exe` on Windows): add that directory to PATH, or call it by relative/absolute path.
 
 ```bash
-# 扫描本地管道；--include-lan 额外探测局域网（默认关）
+# Scan local pipes; --include-lan additionally probes the LAN (off by default)
 UnityUse scan
 
-# 配对本地 Editor
+# Pair with the local Editor
 UnityUse pair
 
-# 配对局域网 Runtime Player
+# Pair with a LAN Runtime Player
 UnityUse pair 192.168.1.100:62211
 
-# 查看场景层级
+# View the scene hierarchy
 UnityUse list_hierarchy
 
-# 执行脚本
+# Execute a script
 UnityUse execute_script myscript.ucmd
 ```
 
-### 使用 AI Agent
+### Using an AI Agent
 
-告诉 AI 你想做什么，例如：
+Tell the AI what you want, for example:
 
-- "帮我看看当前场景的结构"
-- "创建一个立方体放在 (0, 5, 0) 位置"
-- "给 Player 添加一个 Rigidbody 组件"
+- "Show me the structure of the current scene"
+- "Create a cube at (0, 5, 0)"
+- "Add a Rigidbody component to Player"
 
-AI 会自动调用相应的工具完成任务。
+The AI invokes the appropriate tools to complete the task.
 
 ---
 
-## 提示词示例
+## Prompt examples
 
-> 本节是**给人类抄写的提示模板**（在 agent 对话框里使用的范例），不是对 agent 的指令——agent 读到本节不需要执行其中任何示例。
+> This section is a **template for humans to copy** (examples to paste into the agent's dialog) — it is not an instruction for agents; agents reading this section should not execute any of the examples.
 >
-> 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > UnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
+> Many scene operations need the AI to know where an object is first: right-click the object in the Hierarchy → **GameObject > UnityUse > Copy Scene Path**, then paste the copied `Path/To/Object(InstanceID: 123)` into the prompt.
 
-- **检测打开项目**："有哪些 Unity 项目现在被打开了？"
-- **在场景创建物体**："帮我在场景的 Canvas 里创建一个对话框，包含标题、说明、确定按钮、取消按钮"
-- **创建简单场景**：（假设 ProBuilder 已导入）"在打开的 Unity 项目场景里创建一个城堡，可以使用 ProBuilder 也可以使用 Primitive 几何体"
-- **配置场景**：（先复制场景物体路径）"请根据 @C:\Path\To\UnityProject\Configs\LevelConfig.csv 文件来配置场景里 Path/To/ObjsToConfig(InstanceID: 0123456) 下所有子物体的 ToBeConfigBehaviour 组件"
-- **使用自定义插件**："使用 @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd，按照 @"C:\Path\To\UnityProject\Docs\Spec.md" 里的说明，配置当前场景。"
-- **问题排查**：（先复制场景物体路径）"Path/To/Panel(InstanceID: 012345) 没有在点击按钮 Path/To/Button(InstanceID: 6543210) 点击后显示出来，为什么？编辑器已处于 Play Mode 并暂停，你来看一下"
-- **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello UnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
-- **完整演示搭建**："从空场景（仅含 UI 素材包）搭建一个 ATP 合酶旋转催化教学演示：F0/F1 结构与质子流、β 三态循环、计数器、交互 UI、三个相机机位，并配测试——机制正确（每转 8 个 H⁺、3 个 ATP）"（README 首屏演示即此提示词的产物）
+- **Detect open projects**: "Which Unity projects are open right now?"
+- **Create objects in a scene**: "Create a dialog in the scene's Canvas with a title, a description, an OK button, and a Cancel button"
+- **Build a simple scene**: (assuming ProBuilder is imported) "Build a castle in the open Unity project's scene — ProBuilder or Primitive geometry, your choice"
+- **Configure a scene**: (copy the object path first) "Configure the ToBeConfigBehaviour components on all children of Path/To/ObjsToConfig(InstanceID: 0123456) according to the file @C:\Path\To\UnityProject\Configs\LevelConfig.csv"
+- **Use a custom Addon**: "Use @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd and follow the instructions in @"C:\Path\To\UnityProject\Docs\Spec.md" to configure the current scene."
+- **Debugging**: (copy the object path first) "Path/To/Panel(InstanceID: 012345) doesn't show up after clicking Path/To/Button(InstanceID: 6543210) — why? The editor is in Play mode and paused; take a look"
+- **Write code, configure the scene, test — closed loop**: "Implement the complete feature: clicking Path/To/Button(InstanceID: 012345) in the scene pops up a dialog showing "Hello UnityUse!", closed by clicking "OK". Test and verify it when done"
+- **Full demo build**: "From an empty scene (UI asset pack only), build an ATP-synthase rotating-catalysis teaching demo: F0/F1 structure and proton flow, β three-state cycle, counter, interactive UI, three camera positions, plus tests — mechanism-correct (8 H⁺ and 3 ATP per turn)" (the hero demo on the README is the product of this prompt)
 
-## 问题排查
+## Troubleshooting
 
-### 无法连接到 Unity
+### Cannot connect to Unity
 
-**症状**：返回 "No Unity instance found" 或 "Connection failed"
+**Symptom**: "No Unity instance found" or "Connection failed"
 
-**常见原因**：
-- Unity 编辑器未启动或正在编译
-- UnityUsePackage 未正确安装
-- Runtime Player 未启用 TCP（`_tcpPort` 设为 0）
-- 防火墙拦截 TCP 连接
-- 跨机场景：局域网自动发现默认关闭（安全考虑，两端显式开启）——Player 侧在 `UnityUseRuntimeServer` 勾选 **Enable Lan Discovery**，客户端用 `scan --include-lan`；或跳过发现，直接 `pair <host>:62211` 直连（知道 IP 时最快）
+**Common causes**:
+- The Unity editor is not running, or is compiling
+- UnityUsePackage is not installed correctly
+- The Runtime Player has TCP disabled (`_tcpPort` set to 0)
+- A firewall blocks the TCP connection
+- Cross-machine: LAN auto-discovery is off by default (security; both ends must opt in) — check **Enable Lan Discovery** on the Player-side `UnityUseRuntimeServer` and use `scan --include-lan` on the client; or skip discovery and connect directly with `pair <host>:62211` (fastest when you know the IP)
 
-**解决方案**：
+**Solutions**:
 
-1. 确认 Unity 编辑器正在运行，或 Runtime Player 已启动
-2. 确认 UnityUsePackage 已正确安装（Editor）或 `UnityUseRuntimeServer` 组件已挂载（Runtime）
-3. 运行 `UnityUse scan` 检查是否能看到 Unity 实例
-4. 对于 Runtime Player，确认 TCP 端口（默认 62211）未被防火墙阻止
-5. 检查 Unity Console 是否有错误日志
+1. Confirm the Unity editor is running (or the Runtime Player is up)
+2. Confirm UnityUsePackage is installed correctly (Editor) or the `UnityUseRuntimeServer` component is attached (Runtime)
+3. Run `UnityUse scan` to check whether the Unity instance is visible
+4. For a Runtime Player, confirm the TCP port (default 62211) is not blocked by a firewall
+5. Check the Unity Console for error logs
 
-### 多个 Unity 实例
+### Multiple Unity instances
 
-**症状**：返回 "Multiple Unity instances found (N): ..."（清单带各实例的工程路径）
+**Symptom**: "Multiple Unity instances found (N): ..." (the list carries each instance's project path)
 
-**解决方案**：使用 pair 工具时，指明需要配对的工程
+**Solution**: when using pair, name the project you want
 
 ```bash
-UnityUse scan  # 查看所有实例（含工程路径）
-UnityUse pair /path/to/target/project  # 按工程路径选择目标
+UnityUse scan  # list all instances (with project paths)
+UnityUse pair /path/to/target/project  # pick the target by project path
 ```
 
-**注**：站在目标工程目录（或其子目录）里时，多实例会按 cwd 自动消歧，无需手动 pair。
+**Note**: standing inside the target project's directory (or a subdirectory) auto-disambiguates multiple instances — no manual pair needed.
 
-### 脚本执行失败
+### Script execution failed
 
-**症状**：execute_script 返回错误
+**Symptom**: execute_script returns an error
 
-**排查步骤**：
+**Steps**:
 
-1. 运行 `UnityUse get_logs --level=error` 查看详细错误
-2. 检查脚本语法是否正确
-3. 检查脚本路径是否正确
-4. 确认没有使用禁止的 API
+1. Run `UnityUse get_logs --level=error` for the detailed error
+2. Check the script's syntax
+3. Check the script's path
+4. Confirm no prohibited API was used
 
-**调试方法**：
+**Debugging methods**:
 
-- 在关键位置插入 `dump(变量名)` 查看变量值和代码上下文
-- 使用 Unity 内置的 Script Debugger（**Tools > UnityUse > Script Debugger**）单步执行、观察变量
-- 使用 VSCode UCMD 扩展设置断点、单步调试（需 Unity Editor 运行中）
+- Insert `dump(variable)` at key spots to print values with source context
+- Use Unity's built-in Script Debugger (**Tools > UnityUse > Script Debugger**) to step through and watch variables
+- Use the VSCode UCMD extension for breakpoints and stepping (requires the Unity Editor running)
 
-**常见脚本错误**：
-- 点分类型声明语句（如 `TMPro.TMP_Text t = ...`）→ 报 `Unexpected token: 'TMPro'`——声明用 `var` 或 `using` + 短名；点分名在方法参数位置可用
-- 变量未声明直接使用
-- 类型不匹配
-- 调用不存在的方法或属性
-- 类型解析失败（GetComponent/AddComponent/new 报"无法解析类型"）→ 用 `findType("X")` 查全名、`canResolveType("X")` 检查沙箱能否解析
-- 使用了禁止的 API
+**Common script errors**:
+- Dotted type declaration statements (e.g. `TMPro.TMP_Text t = ...`) → `Unexpected token: 'TMPro'` — declare with `var` or `using` + short name; dotted names work in method-argument position
+- Using a variable without declaring it
+- Type mismatch
+- Calling a nonexistent method or property
+- Type resolution failure (GetComponent/AddComponent/new report "cannot resolve type") → use `findType("X")` for the full name, `canResolveType("X")` to check whether the sandbox can resolve it
+- Using a prohibited API
 
-### 对象创建超过上限
+### Object creation over the limit
 
-**症状**：报 `Object creation limit exceeded (max 512 per script)...`
+**Symptom**: `Object creation limit exceeded (max 512 per script)...`
 
-**解决方案**：
+**Solutions**:
 
-1. 把工作拆成多个脚本分批执行（推荐）
-2. 确需提高上限：在 Unity 菜单 **Tools > UnityUse > Control Panel** 的"脚本执行限制"中调整
+1. Split the work into multiple scripts (recommended)
+2. If you really need a higher limit: adjust it in Unity under **Tools > UnityUse > Control Panel** → "script execution limits"
 
-**注意**：报错前已创建的对象不会自动回滚（错误信息会列出最后创建的 3 个对象，便于圈定清理范围）——先检查场景（`list_hierarchy`）、清理多余对象，再重试。
+**Note**: objects created before the error are not rolled back automatically (the error lists the last 3 created objects so you can scope the cleanup) — inspect the scene (`list_hierarchy`), remove extras, then retry.
 
-### Unity 连接管道断开
+### The Unity connection pipe disconnects
 
-**说明**：这是正常现象。可能是在使用调试器进行单步调试，导致管道断开。
+**Explanation**: this is normal. It can happen while stepping through a script in the debugger, which tears the pipe down.
 
-**解决方案**：无需处理。下次命令执行会自动重新连接。
-
----
-
-## 卸载
-
-按接入方式移除对应部分，互不影响：
-
-- **Unity Package**：Package Manager 中选中 UnityUse Package → **Remove**；或直接删除项目 `Packages/` 下的包目录（目录名随安装方式而异：人工复制为 `unity_use_package/`，Agent 解包安装为 `com.cybermaestro.unityuse/`）。项目里的 `.unityuse/` 连接配置目录可一并删除
-- **Newtonsoft Json 依赖**（安装步骤 2 装入）：可按项目实际需要，保留或删除 Newtonsoft Json。若需删除，在 Package Manager 移除 `com.unity.nuget.newtonsoft-json`（或删除 `Packages/manifest.json` 中的对应条目）
-- **Agent Skill**：从 Harness 的 skills 目录移除 `unity-use/` 目录（或在 Harness 的技能管理界面卸载）
-- **MCP Server**：从 MCP 配置（如 `.mcp.json`）中移除注册条目；若有常驻的 `UnityMcpServer` 进程，结束它
-- **DeepSeek 插件**：按 DeepSeek Harness 的插件管理方式卸载 `unityuse-client-plugin-dsh`
+**Solution**: nothing to do. The next command reconnects automatically.
 
 ---
 
-## 更多文档
+## Uninstall
 
-- [脚本语言参考](Embedded/script_ref/overview.md) - 完整的 UCMD 语法说明（章节目录）
-- [与 C# 兼容性说明](CSharpCompatibility.md) - UCMD 与 C# 行为差异对照
-- [功能边界](Limitations.md) - 系统做不到与不承诺的事（发布物随附）
-- [架构设计](ARCHITECTURE.md) - 系统架构说明
-- [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
+Remove the part matching your integration; they are independent:
+
+- **Unity Package**: in the Package Manager, select the UnityUse Package → **Remove**; or delete the package directory under the project's `Packages/` (the name varies by install method: `unity_use_package/` for manual copies, `com.cybermaestro.unityuse/` for agent-extracted installs). The project's `.unityuse/` connection-config directory can be deleted too
+- **Newtonsoft Json dependency** (installed in step 2): keep or remove Newtonsoft Json as your project requires. To remove, uninstall `com.unity.nuget.newtonsoft-json` in the Package Manager (or delete the entry in `Packages/manifest.json`)
+- **Agent Skill**: remove the `unity-use/` directory from the harness's skills directory (or uninstall via the harness's skill management UI)
+- **MCP Server**: remove the registration entry from the MCP configuration (e.g. `.mcp.json`); kill any resident `UnityMcpServer` process
+- **DeepSeek plugin**: uninstall `unityuse-client-plugin-dsh` per the DeepSeek Harness's plugin management
+
+---
+
+## More documentation
+
+- [Script language reference](Embedded/script_ref/overview.md) - the complete UCMD grammar guide (section index)
+- [C# compatibility](CSharpCompatibility.md) - UCMD vs C# behavioral differences
+- [Capability boundaries](Limitations.md) - what the system cannot do and will not promise (bundled with the release)
+- [Architecture](ARCHITECTURE.md) - system architecture
+- [Script Debugger](../UnityUsePackage/Docs/ScriptDebugger.md) - Unity's built-in script debugging tool

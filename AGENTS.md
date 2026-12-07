@@ -487,6 +487,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - [Design Decisions](Docs/DesignDecisions.md) - Design rationale and decision log
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour
 - [User Manual](Docs/UserManual.md) - User-facing manual
+- [用户手册（中文）](Docs/UserManual.zh-CN.md) - Chinese edition of the user manual
 - [Script Debugger](UnityUsePackage/Docs/ScriptDebugger.md) - Built-in script debugging tool
 - [USL (Unity Sequence Language)](Docs/USL.md) - Sequence-script design spec
 - [USL Input Recorder](Docs/USLRecorder.md) - Input recorder guide (record live input to .usl)
