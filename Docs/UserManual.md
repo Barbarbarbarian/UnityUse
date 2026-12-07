@@ -65,6 +65,8 @@ UnityUse_<version>/<platform>/
     └── JetBrains/             # JetBrains TextMate 语法包
 ```
 
+> `bin/` 与 `unity_use_mcp/` 内随附的 `.pdb` 为调试符号文件（供二进制安全审计使用；可安全删除，不影响功能）。
+
 ### 使用方式
 
 | 方式 | 说明 | 适用场景 |
