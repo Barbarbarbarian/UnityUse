@@ -45,11 +45,11 @@ This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI 
 
 The package ships inside this skill as `<skill_dir>/assets/unity_use_package.zip` (its version lives in the bundled package.json — read it when comparing versions; nothing here is version-pinned).
 
-Check first: does `<project>/Packages/com.unityuse.use/package.json` exist?
+Check first: does `<project>/Packages/com.cybermaestro.unityuse/package.json` exist?
 
-- **Missing** → create `<project>/Packages/com.unityuse.use/` and extract the zip into it (`tar -xf <skill_dir>/assets/unity_use_package.zip -C <dir>` works on Windows/macOS/Linux; `Expand-Archive` is the Windows alternative). Verify `package.json` landed at the root of that directory.
+- **Missing** → create `<project>/Packages/com.cybermaestro.unityuse/` and extract the zip into it (`tar -xf <skill_dir>/assets/unity_use_package.zip -C <dir>` works on Windows/macOS/Linux; `Expand-Archive` is the Windows alternative). Verify `package.json` landed at the root of that directory.
 - **Present, same version as `UnityUse version`** → nothing to do.
-- **Present, different version** → delete `<project>/Packages/com.unityuse.use/` entirely, then extract fresh into the empty directory. Never unzip over the old tree — files removed in the new version would linger as stale duplicates.
+- **Present, different version** → delete `<project>/Packages/com.cybermaestro.unityuse/` entirely, then extract fresh into the empty directory. Never unzip over the old tree — files removed in the new version would linger as stale duplicates.
 - **Existing directory is a junction/symlink** (development setups) → STOP and ask the user. Deleting or writing through it hits the linked source repo.
 
 After a **first install** the Unity side is not alive yet: no pipe exists, so scan/pair/status cannot reach the project until Unity imports the package. Tell the user to focus (or open) the editor and wait for the import, then `UnityUse scan` / `pair` as usual. After an **in-place update** the old assemblies are still loaded — run `UnityUse refresh_assets`, wait for its terminal marker, then re-check `status` package_version against `UnityUse version`.

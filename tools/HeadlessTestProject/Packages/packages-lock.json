@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "com.unityuse.use": {
+    "com.cybermaestro.unityuse": {
       "version": "file:unity_use_package",
       "depth": 0,
       "source": "embedded",

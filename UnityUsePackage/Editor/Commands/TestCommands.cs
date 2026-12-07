@@ -790,7 +790,7 @@ namespace UnityUse.Editor.Commands
         /// <summary>
         /// 默认作用域的程序集清单：全部测试程序集（引用 nunit 的脚本程序集）中排除
         /// 工具包自有的那些。工具包根目录从本程序集自身的源码路径推导（宿主工程的
-        /// junction 名各不相同——com.unityuse.use / unity_use_package 等，不硬编码）。
+        /// junction 名各不相同——com.cybermaestro.unityuse / unity_use_package 等，不硬编码）。
         /// 返回 (项目侧程序集名列表, 被排除数量)。
         /// </summary>
         internal static (List<string> included, int excludedCount) BuildProjectScopeAssemblies()

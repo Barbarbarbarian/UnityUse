@@ -276,7 +276,7 @@ namespace UnityUse.Editor
         {
             try
             {
-                const string ourPackageId = "com.unityuse.use";
+                const string ourPackageId = "com.cybermaestro.unityuse";
                 var packagesRoot = Path.Combine(
                     Directory.GetParent(Application.dataPath)!.FullName, "Packages");
                 if (!Directory.Exists(packagesRoot)) return;
