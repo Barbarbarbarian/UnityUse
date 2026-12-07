@@ -238,6 +238,10 @@ foreach ($TargetPlatform in $Platforms) {
     if (-not (Test-Path $ZipFile)) { throw "Archive missing after publish: $ZipFile" }
     $ArchiveHash = (Get-FileHash -Algorithm SHA256 -Path $ZipFile).Hash.ToLower()
     Add-Content -Path $ChecksumFile -Value "$ArchiveHash  UnityUse_${Version}_${TargetPlatform}$ext"
+    $SkillZipFile = Join-Path $OutputRoot "UnityUse_skill_${Version}_${TargetPlatform}.zip"
+    if (-not (Test-Path $SkillZipFile)) { throw "Skill archive missing after publish: $SkillZipFile" }
+    $SkillHash = (Get-FileHash -Algorithm SHA256 -Path $SkillZipFile).Hash.ToLower()
+    Add-Content -Path $ChecksumFile -Value "$SkillHash  UnityUse_skill_${Version}_${TargetPlatform}.zip"
 }
 
 Write-Host "`n========================================" -ForegroundColor Cyan
@@ -254,6 +258,11 @@ if ($Platform -eq "all") {
             $Size = (Get-Item $file).Length / 1MB
             Write-Host "  - UnityUse_${Version}_${TargetPlatform}$ext ($([math]::Round($Size, 2)) MB)" -ForegroundColor White
         }
+        $skillFile = Join-Path $OutputRoot "UnityUse_skill_${Version}_${TargetPlatform}.zip"
+        if (Test-Path $skillFile) {
+            $Size = (Get-Item $skillFile).Length / 1MB
+            Write-Host "  - UnityUse_skill_${Version}_${TargetPlatform}.zip ($([math]::Round($Size, 2)) MB)" -ForegroundColor White
+        }
     }
 } else {
     $ext = if ($Platform -like "linux-*" -or $Platform -like "osx-*") { ".tar.gz" } else { ".zip" }
@@ -261,6 +270,11 @@ if ($Platform -eq "all") {
     if (Test-Path $file) {
         $Size = (Get-Item $file).Length / 1MB
         Write-Host "Generated package: UnityUse_${Version}_${Platform}$ext ($([math]::Round($Size, 2)) MB)" -ForegroundColor Cyan
+    }
+    $skillFile = Join-Path $OutputRoot "UnityUse_skill_${Version}_${Platform}.zip"
+    if (Test-Path $skillFile) {
+        $Size = (Get-Item $skillFile).Length / 1MB
+        Write-Host "Skill bundle: UnityUse_skill_${Version}_${Platform}.zip ($([math]::Round($Size, 2)) MB)" -ForegroundColor Cyan
     }
 }
 
