@@ -136,7 +136,7 @@ flowchart LR
 
 > 三种接入形式能力等同（背后是同一 UnityUse 服务、同一工具面），按你的 Harness 生态任选其一；UnityUse 只补 Unity 域的能力拼图——与 Harness 自带工具、其他插件互为组合而非替代。
 
-- Agent Skill/CLI——无需配置常驻进程：把 `unity-use/` 目录配置到 AI Agent 的 skills 目录，Agent 自动识别并使用其中的 UnityUse CLI 控制 Unity。
+- Agent Skill/CLI——无需常驻进程：优先用你 Harness 的 Skill 安装入口（如“安装技能”按钮选择 Skill 目录），或手动把 `unity-use/` 目录配置到 AI Agent 的 skills 目录，Agent 自动识别并使用其中的 UnityUse CLI 控制 Unity。
 - **MCP**——按照你的 Harness 的配置指引，在 Agent 的 MCP 配置中注册 `UnityMcpServer`。以 Claude Code 的 `.mcp.json` 为例：
 
 ```json

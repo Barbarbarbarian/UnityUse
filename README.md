@@ -136,7 +136,7 @@ Download a release from the [Releases](https://github.com/Barbarbarbarian/UnityU
 
 > All three surfaces are equivalent (the same UnityUse service and the same tool surface behind them); pick whichever fits your harness ecosystem. UnityUse only fills in the Unity piece of the puzzle — it combines with your harness's built-in tools and other plugins rather than replacing them.
 
-- **Agent Skill/CLI** — no resident process to configure: point the AI agent's skills directory at `unity-use/`, and the agent discovers it and drives Unity through the UnityUse CLI.
+- **Agent Skill/CLI** — no resident process: prefer your harness's native skill-install flow (an "Install Skill" button picking the skill directory), or point the AI agent's skills directory at `unity-use/`; the agent discovers it and drives Unity through the UnityUse CLI.
 - **MCP** — register `UnityMcpServer` in the agent's MCP configuration, following your harness's own instructions. Claude Code's `.mcp.json`, for example:
 
 ```json
