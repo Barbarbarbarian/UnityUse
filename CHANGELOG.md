@@ -12,6 +12,10 @@ it became a derived field), not official release dates.
 
 ## [1.0.1] - UNRELEASED
 
+### Fixed
+
+- TCP server (Runtime Player): a client connection torn down mid-read no longer logs an Error. Windows aborts the pending overlapped read with ERROR_OPERATION_ABORTED when the server stops or the client drops — a connection-lifecycle event (its message text also varies by system locale), now handled as a normal disconnect instead of occupying the user's error channel
+
 ### Added
 
 - Release artifacts add `UnityUse_skill_<version>_<platform>.zip` — the standalone hub-upload skill bundle: the complete `unity-use/` directory (SKILL.md + platform binary + reference docs + the bundled package zip), base directory included so extraction yields the ready-to-register skill folder. Checksummed in SHA256SUMS alongside the platform archives

@@ -239,6 +239,22 @@ namespace UnityUse.Runtime.Communication
                     RuntimeThreadDispatcher.Dispatch(() => OnMessageReceived?.Invoke(message));
                 }
                 catch (OperationCanceledException) { break; }
+                catch (IOException ex) when (ex.InnerException is SocketException se
+                                             && se.SocketErrorCode == SocketError.OperationAborted)
+                {
+                    // Stop() 的 Dispose 与挂起的重叠读竞速时，Windows 以 ERROR_OPERATION_ABORTED
+                    // 中止读（消息文本随系统 locale 变化——用 SocketErrorCode 结构化判定，勿改消息匹配）。
+                    // 连接终结是正常生命周期事件：静默断连（与 bytesRead==0 同路径），不以 Error
+                    // 级别占用用户 Console（NU-144 同族教训）。
+                    HandleDisconnection();
+                    break;
+                }
+                catch (ObjectDisposedException)
+                {
+                    // 同族：Stop() 已 Dispose 流而读调用仍发起/在飞——生命周期终结，静默断连
+                    HandleDisconnection();
+                    break;
+                }
                 catch (Exception ex)
                 {
                     Debug.LogError($"{LogPrefix} Read error: {ex.Message}");
