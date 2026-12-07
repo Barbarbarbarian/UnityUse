@@ -25,11 +25,11 @@ This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI 
 
 ## Package Install (per project, one-time setup)
 
-The package ships inside this skill as `<skill_dir>/unity_use_package.zip` (its version lives in the bundled package.json — read it when comparing versions; nothing here is version-pinned).
+The package ships inside this skill as `<skill_dir>/assets/unity_use_package.zip` (its version lives in the bundled package.json — read it when comparing versions; nothing here is version-pinned).
 
 Check first: does `<project>/Packages/com.novaunity.use/package.json` exist?
 
-- **Missing** → create `<project>/Packages/com.novaunity.use/` and extract the zip into it (`tar -xf <skill_dir>/unity_use_package.zip -C <dir>` works on Windows/macOS/Linux; `Expand-Archive` is the Windows alternative). Verify `package.json` landed at the root of that directory.
+- **Missing** → create `<project>/Packages/com.novaunity.use/` and extract the zip into it (`tar -xf <skill_dir>/assets/unity_use_package.zip -C <dir>` works on Windows/macOS/Linux; `Expand-Archive` is the Windows alternative). Verify `package.json` landed at the root of that directory.
 - **Present, same version as `UnityUse version`** → nothing to do.
 - **Present, different version** → delete `<project>/Packages/com.novaunity.use/` entirely, then extract fresh into the empty directory. Never unzip over the old tree — files removed in the new version would linger as stale duplicates.
 - **Existing directory is a junction/symlink** (development setups) → STOP and ask the user. Deleting or writing through it hits the linked source repo.

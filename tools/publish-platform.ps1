@@ -157,9 +157,12 @@ Get-ChildItem -Path $PackageDir -Filter "*.tt" -Recurse | Remove-Item -Force
 #     "Package Install" section teaches the agent to install/refresh the package into a
 #     project's Packages/ from this zip (first install: extract; update: delete old dir,
 #     extract fresh). Zipped AFTER the .tt strip so the bundled copy is content-identical
-#     to the shipped unity_use_package/ dir in the same archive. Fixed file name —
-#     SKILL.md references it by path; the version lives in the bundled package.json.
-$SkillPackageZip = Join-Path $CliComponentDir "unity_use_package.zip"
+#     to the shipped unity_use_package/ dir in the same archive. Fixed file name under
+#     assets/ — the Agent Skills standard's home for bundled static resources; SKILL.md
+#     references it by path and the version lives in the bundled package.json.
+$SkillAssetsDir = Join-Path $CliComponentDir "assets"
+New-Item -ItemType Directory -Path $SkillAssetsDir -Force | Out-Null
+$SkillPackageZip = Join-Path $SkillAssetsDir "unity_use_package.zip"
 Compress-Archive -Path (Join-Path $PackageDir "*") -DestinationPath $SkillPackageZip
 
 # 4. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
