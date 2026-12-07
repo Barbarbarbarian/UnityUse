@@ -27,22 +27,12 @@
 
 UnityUse 是一个让 AI Agent 通过脚本驱动 Unity 的工具，同时支持 Editor（开发期）和打包后的 Runtime Player（运行时调试）：
 
-- 创建、修改、删除场景物体
-- 批量操作（批量创建、批量重命名等）
-- 调整组件属性
-- 获取场景信息和日志
-- 截图查看场景状态
-
-### 核心优势
-
-| 特性 | 说明 |
-|------|------|
-| **自动连接** | 无需手动连接，命令执行时自动建立连接 |
-| **双平台支持** | 一套工具同时覆盖 Editor 和 Runtime Player |
-| **Named Pipe + TCP** | 本地用命名管道，局域网用 TCP 直连；UDP 自动发现为可选项（默认关，两端显式开启） |
-| **批量高效** | 一个脚本完成多个操作 |
-| **C# 风格语法** | 无需学习新语言，与 Unity C# 代码互通 |
-| **安全沙箱** | 危险操作（网络/进程/工程目录外文件）一律拦截；序列化字段写入与组件增删走 Undo 通道（编辑器内可撤销）；方法调用类修改与 Play 模式变更不保证可撤销 |
+- 探测项目与场景信息
+- 搭建场景、批量配置组件
+- 复用已有脚本（Addon）执行常用操作
+- 运行测试套件、进入 Play 模式自动测试，并通过日志与截图验证改动、排查问题
+- 在多个 agent 会话之间交错工作；在多个 Unity 项目之间并行工作
+- 组合上述能力，配合 Harness（如 Claude Code、DeepSeek Harness 等）自带的工具，以及您在其上配置的其他 MCP、Skill，自动在 Unity 里实现完整功能特性
 
 ---
 
@@ -528,6 +518,8 @@ rb.mass = 10f;
 - 网络操作（`System.Net` 全族、`UnityWebRequest` 等）
 - 进程 / 注册表 / 系统环境 / 原生互操作 / 线程阻塞调用，含进程衍生成员（`Application.OpenURL`、`RevealInFinder` 等）与编辑器杀伤 API（`EditorApplication.Exit`、`DisplayDialog`）
 - 反射：读放行；写与任意 `Invoke`、`Assembly` 装载拦截。例外：`System.Reflection.Assembly` 实例面整体拦截（`GetName`/`GetTypes` 等纯读在内）——程序集/类型探查走 `listAssemblies` / `listTypesInAssembly` / `findType` / `getType`
+
+**可撤销性**：属性写入与组件增删走 Unity 的 Undo 通道（编辑器内可撤销）；方法调用产生的修改、Play 模式下的变更不保证可撤销。
 
 > **如实声明**：黑名单无法穷尽全部 API，名单之外的未知危险成员理论上可达——沙箱是纵深防御的一层，不是隔离边界，**不要执行不可信来源的脚本**。完整安全模型与拦截类目见[脚本语言文档](Embedded/script_ref/safety.md)。
 
