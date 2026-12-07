@@ -160,10 +160,18 @@ Get-ChildItem -Path $PackageDir -Filter "*.tt" -Recurse | Remove-Item -Force
 #     to the shipped unity_use_package/ dir in the same archive. Fixed file name under
 #     assets/ — the Agent Skills standard's home for bundled static resources; SKILL.md
 #     references it by path and the version lives in the bundled package.json.
+#     ZipFile.CreateFromDirectory (NOT Compress-Archive): the inner zip travels inside
+#     the osx/linux archives and gets extracted there — Compress-Archive writes entries
+#     with backslash separators (caught in the 2026-12-07 inspection run: 7z listed
+#     'Addons\create_dropdown.ucmd'), which strict extractors (Python zipfile) flatten
+#     into literal 'Addons\xxx' filenames instead of a directory tree. The .NET API
+#     normalizes to spec-required forward slashes. includeBaseDirectory=$false keeps
+#     package.json at the zip root, matching the SKILL.md extraction layout.
 $SkillAssetsDir = Join-Path $CliComponentDir "assets"
 New-Item -ItemType Directory -Path $SkillAssetsDir -Force | Out-Null
 $SkillPackageZip = Join-Path $SkillAssetsDir "unity_use_package.zip"
-Compress-Archive -Path (Join-Path $PackageDir "*") -DestinationPath $SkillPackageZip
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($PackageDir, $SkillPackageZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
 
 # 4. Copy ScriptLanguage.md, CSharpCompatibility.md, UserManual.md and LICENSE to platform root
 # ScriptLanguage 以目录形态分发（章节文件与 script_ref 工具同一份源）
