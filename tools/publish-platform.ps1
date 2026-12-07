@@ -230,4 +230,18 @@ $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { 
 $ZipFile = Join-Path $OutputRoot "UnityUse_${Version}_${TargetPlatform}$ext"
 Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile -TargetPlatform $TargetPlatform
 
+# 10. Standalone skill archive (hub-upload unit): the complete unity-use/ dir
+#     (SKILL.md + bin + references + assets) with the base directory included,
+#     so extraction yields the ready-to-register skill folder. ZipFile (not
+#     Compress-Output): this zip is uploaded cross-platform to skill hubs -
+#     forward-slash entries are mandatory (same reason as step 3b). The
+#     platform suffix says which binary bin/ carries; per-hub size policies
+#     decide which of these get uploaded (SkillHub 100MB OK; ClawHub 50MB
+#     excludes bundled binaries -> its skill ships without bin/ - NU-168).
+$SkillZip = Join-Path $OutputRoot "UnityUse_skill_${Version}_${TargetPlatform}.zip"
+if (Test-Path $SkillZip) { Remove-Item $SkillZip -Force }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $PlatformDir "unity-use"), $SkillZip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+Write-Host "Skill bundle: $SkillZip" -ForegroundColor DarkGray
+
 Write-Host "Done: $TargetPlatform" -ForegroundColor Green

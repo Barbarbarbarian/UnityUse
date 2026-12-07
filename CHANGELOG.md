@@ -14,6 +14,7 @@ it became a derived field), not official release dates.
 
 ### Added
 
+- Release artifacts add `UnityUse_skill_<version>_<platform>.zip` — the standalone hub-upload skill bundle: the complete `unity-use/` directory (SKILL.md + platform binary + reference docs + the bundled package zip), base directory included so extraction yields the ready-to-register skill folder. Checksummed in SHA256SUMS alongside the platform archives
 - The Agent Skill directory ships `unity_use_package.zip` alongside SKILL.md; the new "Package Install" section teaches the agent to install/refresh the Unity package into a project's `Packages/` from that zip (first install needs one editor focus to trigger the import). Binaries unchanged
 
 ### Changed
