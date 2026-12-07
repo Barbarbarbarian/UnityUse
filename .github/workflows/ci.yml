@@ -2,7 +2,8 @@
 #
 #   build       .NET solution (MCP Server / Core / CLI) + CLI smoke test
 #   version-sync Directory.Build.props is the single version source of truth;
-#               UnityUsePackage/package.json must match it (no hand-edits)
+#               UnityUsePackage/package.json and the SKILL.md frontmatter
+#               version must match it (no hand-edits)
 #   ucmd-parser UCMD grammar regression gate: corpus dump diffed against the
 #               committed baseline (tools/UcmdHarness/corpus-baseline.txt)
 #   t4-codegen  Ast/Generated/*.g.cs must be byte-identical to what the .tt
@@ -62,7 +63,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: UnityUsePackage/package.json must match Directory.Build.props
+      - name: package.json + SKILL.md frontmatter must match Directory.Build.props
         shell: pwsh
         run: tools/sync-package-version.ps1 -Check
 

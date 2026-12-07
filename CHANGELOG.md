@@ -18,6 +18,7 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- SKILL.md frontmatter enriched for skill-hub distribution: `slug` / `displayName` / `version` / `summary` / `license` / `compatibility` / `tags` / `metadata` added (Tencent SkillHub's required set plus the agentskills.io optional fields) and `allowed-tools` switched to the spec's space-separated form. The frontmatter version syncs from Directory.Build.props — a third sync leg alongside package.json and the dsh-plugin manifest, covered by the CI version-sync gate
 - Built-in addon metadata translated to English: `@description` / `@param` / `@returns` labels across 13 of 17 bundled addons (script bodies, parameter names, and defaults unchanged)
 - Package metadata translated to English: package.json description and sample entries, package README (Unity Package Manager display)
 

@@ -1,7 +1,25 @@
 ---
 name: unity-use
+slug: novaunity-unity-use
+displayName: NovaUnityUse — Unity control for AI agents
+version: "1.0.0"
+summary: Let AI agents drive Unity end-to-end — scenes, tests, screenshots, UI timing — via UCMD/USL scripts and a lean CLI.
 description: Control Unity Editor via NovaUnityUse's UnityUse CLI tool. Use immediately when users mention Unity, scene operations, GameObject manipulation, component modification, hierarchy inspection, script execution, or Unity workflow automation (creating/deleting objects, Transforms, components, batch operations, scene management).
-allowed-tools: Bash(UnityUse *), Read, Write, Edit, Glob, Grep
+license: Apache-2.0
+compatibility: Bundles the UnityUse CLI (bin/); targets Unity 2021.3+ Editor or built Runtime Players on Windows/macOS/Linux
+tags:
+  - unity
+  - gamedev
+  - ai-agents
+  - automation
+allowed-tools: Bash(UnityUse *) Read Write Edit Glob Grep
+metadata:
+  author: cyberMaestro
+  homepage: https://github.com/Barbarbarbarian/NovaUnityUseSkillMcp
+  openclaw:
+    requires:
+      bins:
+        - UnityUse
 ---
 
 # NovaUnityUse CLI Skill
