@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Nova Unity MCP publish and package script
+    UnityUse publish and package script
 
 .DESCRIPTION
-    Publish Nova Unity MCP project as distributable format, including CLI, MCP Server, Unity Package
+    Publish UnityUse project as distributable format, including CLI, MCP Server, Unity Package
     and the DSH plugin bundle (npm tarball under unity_use_dsh_plugin/).
     The CLI and MCP Server binaries are built by their component-level publish
     scripts (UnityUseCli/publish.ps1, UnityMcpServer/publish.ps1); this script
@@ -77,13 +77,13 @@ if (Test-Path $DshPluginManifest) {
 # Project root directory
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $OutputRoot = Join-Path $ScriptDir "Publish"
-$VersionDir = Join-Path $OutputRoot "NovaUnityUse_$Version"
+$VersionDir = Join-Path $OutputRoot "UnityUse_$Version"
 
 # Source file paths
 $VscodeExtDir = Join-Path $ScriptDir "IdePlugins/VSCode/ucmd-syntax"
 
 # Latest directory (without version number)
-$LatestDir = Join-Path $OutputRoot "NovaUnityUse_Latest"
+$LatestDir = Join-Path $OutputRoot "UnityUse_Latest"
 
 # Determine platforms to build
 $Platforms = if ($Platform -eq "all") {
@@ -93,7 +93,7 @@ $Platforms = if ($Platform -eq "all") {
 }
 
 Write-Host "========================================" -ForegroundColor Cyan
-Write-Host "Nova Unity MCP Publish Script" -ForegroundColor Cyan
+Write-Host "UnityUse Publish Script" -ForegroundColor Cyan
 Write-Host "Version: $Version" -ForegroundColor Cyan
 Write-Host "Platform: $Platform" -ForegroundColor Cyan
 Write-Host "========================================" -ForegroundColor Cyan
@@ -133,7 +133,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "dsh-plugin build (tsdown) failed" }
     & pnpm pack
     if ($LASTEXITCODE -ne 0) { throw "dsh-plugin pack failed" }
-    $DshTgz = Get-ChildItem -Path $DshPluginDir -Filter "novaunity-client-plugin-dsh-*.tgz" |
+    $DshTgz = Get-ChildItem -Path $DshPluginDir -Filter "unityuse-client-plugin-dsh-*.tgz" |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if ($DshTgz) {
         $DshTgzPath = $DshTgz.FullName
@@ -234,10 +234,10 @@ $ChecksumFile = Join-Path $OutputRoot "SHA256SUMS"
 if (Test-Path $ChecksumFile) { Remove-Item $ChecksumFile -Force }
 foreach ($TargetPlatform in $Platforms) {
     $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
-    $ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
+    $ZipFile = Join-Path $OutputRoot "UnityUse_${Version}_${TargetPlatform}$ext"
     if (-not (Test-Path $ZipFile)) { throw "Archive missing after publish: $ZipFile" }
     $ArchiveHash = (Get-FileHash -Algorithm SHA256 -Path $ZipFile).Hash.ToLower()
-    Add-Content -Path $ChecksumFile -Value "$ArchiveHash  NovaUnityUse_${Version}_${TargetPlatform}$ext"
+    Add-Content -Path $ChecksumFile -Value "$ArchiveHash  UnityUse_${Version}_${TargetPlatform}$ext"
 }
 
 Write-Host "`n========================================" -ForegroundColor Cyan
@@ -249,18 +249,18 @@ if ($Platform -eq "all") {
     Write-Host "Generated packages:" -ForegroundColor Cyan
     foreach ($TargetPlatform in $Platforms) {
         $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
-        $file = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
+        $file = Join-Path $OutputRoot "UnityUse_${Version}_${TargetPlatform}$ext"
         if (Test-Path $file) {
             $Size = (Get-Item $file).Length / 1MB
-            Write-Host "  - NovaUnityUse_${Version}_${TargetPlatform}$ext ($([math]::Round($Size, 2)) MB)" -ForegroundColor White
+            Write-Host "  - UnityUse_${Version}_${TargetPlatform}$ext ($([math]::Round($Size, 2)) MB)" -ForegroundColor White
         }
     }
 } else {
     $ext = if ($Platform -like "linux-*" -or $Platform -like "osx-*") { ".tar.gz" } else { ".zip" }
-    $file = Join-Path $OutputRoot "NovaUnityUse_${Version}_${Platform}$ext"
+    $file = Join-Path $OutputRoot "UnityUse_${Version}_${Platform}$ext"
     if (Test-Path $file) {
         $Size = (Get-Item $file).Length / 1MB
-        Write-Host "Generated package: NovaUnityUse_${Version}_${Platform}$ext ($([math]::Round($Size, 2)) MB)" -ForegroundColor Cyan
+        Write-Host "Generated package: UnityUse_${Version}_${Platform}$ext ($([math]::Round($Size, 2)) MB)" -ForegroundColor Cyan
     }
 }
 

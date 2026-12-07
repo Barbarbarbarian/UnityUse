@@ -316,7 +316,7 @@ namespace UnityUse.Test.Editor {
 		{
 			// 工程根外的绝对路径此前直接放行（可加载任意文件 + delete_on_success 删任意文件）
 			var driveRoot = Path.GetPathRoot(Path.GetFullPath("/"))!;
-			var outside = (driveRoot + "novaunity_outside_sandbox_test.ucmd").Replace('\\', '/');
+			var outside = (driveRoot + "unityuse_outside_sandbox_test.ucmd").Replace('\\', '/');
 
 			ExpectFailureLog();
 			var result = ScriptCommands.ExecuteScript("{\"script_path\":\"" + outside + "\"}");
@@ -336,7 +336,7 @@ namespace UnityUse.Test.Editor {
 			// "../" 出工程根：Combine 出的字符串仍以工程根开头，必须 GetFullPath 归一后再判边界
 			ExpectFailureLog();
 			var result = ScriptCommands.ExecuteScript(
-				"{\"script_path\":\"../../../../../../outside_novaunity.ucmd\"}");
+				"{\"script_path\":\"../../../../../../outside_unityuse.ucmd\"}");
 
 			Assert.IsFalse(result.success, "越出工程根的相对路径应被拒绝");
 			StringAssert.Contains("outside the Unity project", result.errors![0].message);

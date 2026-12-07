@@ -1,8 +1,8 @@
 # Third-Party Notices
 
-This distribution of NovaUnityUse includes third-party software reproduced
+This distribution of UnityUse includes third-party software reproduced
 below under the terms required by each component's license, grouped by license.
-NovaUnityUse itself is licensed under the Apache License 2.0 — see the
+UnityUse itself is licensed under the Apache License 2.0 — see the
 accompanying `LICENSE` file.
 
 ## Apache License 2.0
@@ -254,7 +254,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 **Microsoft.Extensions.* (Hosting 10.0.4 and the transitive Microsoft.Extensions
 / System packages), System.Diagnostics.EventLog**
-Used by: `unity_use_mcp` and `unity_use_cli_skill` (embedded in the
+Used by: `unity_use_mcp` and `unity-use` (embedded in the
 self-contained binaries).
 Copyright (c) .NET Foundation and Contributors
 
@@ -278,7 +278,7 @@ SOFTWARE.
 
 ## Unity-side dependencies (resolved by the user's Unity project)
 
-The NovaUnityUse Unity package declares the following Unity packages as
+The UnityUse Unity package declares the following Unity packages as
 dependencies. They are installed by the Unity Editor from Unity's own package
 registry and are **not redistributed** with this archive; their license terms
 apply through the user's Unity installation:

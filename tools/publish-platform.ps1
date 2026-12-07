@@ -9,7 +9,7 @@
     platform jobs never share obj/bin — the legacy shared-tree restore/clean
     ritual races when run concurrently), Unity package + docs + IDE plugins +
     VSIX + dsh tarball copies, UserManual/Limitations link rewrites, the
-    NovaUnityUse_Latest mirror, and archive compression.
+    UnityUse_Latest mirror, and archive compression.
 
     Checksums are NOT written here: the orchestrator hashes every archive in
     canonical platform order after all platform jobs complete, so
@@ -131,7 +131,7 @@ if (Test-Path $PlatformDir) {
 }
 
 # Create directory structure
-$CliComponentDir = Join-Path $PlatformDir "unity_use_cli_skill"
+$CliComponentDir = Join-Path $PlatformDir "unity-use"
 $McpComponentDir = Join-Path $PlatformDir "unity_use_mcp"
 $PackageDir = Join-Path $PlatformDir "unity_use_package"
 
@@ -197,7 +197,7 @@ $lmPath = Join-Path $PlatformDir "Limitations.md"
 $lm = [System.IO.File]::ReadAllText($lmPath)
 $lm = $lm.Replace('Embedded/script_ref/', 'ScriptLanguage/')
 [System.IO.File]::WriteAllText($lmPath, $lm, [System.Text.UTF8Encoding]::new($false))
-$um = $um.Replace('../NovaUnityUseSkill/Template/SKILL.md', 'unity_use_cli_skill/SKILL.md')
+$um = $um.Replace('../UnityUseSkill/Template/SKILL.md', 'unity-use/SKILL.md')
 $um = $um.Replace("- [架构设计](ARCHITECTURE.md) - 系统架构说明`n", "")
 [System.IO.File]::WriteAllText($UserManualPublished, $um, [System.Text.UTF8Encoding]::new($false))
 
@@ -227,7 +227,7 @@ Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
 
 # 9. Compress（Linux/macOS 用 .tar.gz 保留可执行权限）
 $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
-$ZipFile = Join-Path $OutputRoot "NovaUnityUse_${Version}_${TargetPlatform}$ext"
+$ZipFile = Join-Path $OutputRoot "UnityUse_${Version}_${TargetPlatform}$ext"
 Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile -TargetPlatform $TargetPlatform
 
 Write-Host "Done: $TargetPlatform" -ForegroundColor Green

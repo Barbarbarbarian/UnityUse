@@ -9,7 +9,7 @@ namespace UnityUse.Core.Services
 {
     /// <summary>
     /// UDP 发现客户端（发现协议 v2，2026-10-19）。绑定一个**随机端口**，向
-    /// 255.255.255.255:19876 广播 PROBE 探测包（魔数 NOVAUNITY_PROBE_V2），
+    /// 255.255.255.255:19876 广播 PROBE 探测包（魔数 UNITYUSE_PROBE_V2），
     /// Player 侧 UdpBeacon 收到后把信标 JSON 单播回复到本端口。
     ///
     /// 为什么不绑 19876 收广播（v1 形态）：绑定固定端口收"未请求的入站包"会触发
@@ -28,7 +28,7 @@ namespace UnityUse.Core.Services
         public const int BeaconPort = 19876;
 
         /// <summary>探测包魔数（与 Player 侧 UdpBeacon.ProbeMagic 一致）。</summary>
-        private const string ProbeMagic = "NOVAUNITY_PROBE_V2";
+        private const string ProbeMagic = "UNITYUSE_PROBE_V2";
 
         /// <summary>
         /// 发探测、收回复，发现局域网内的远程 UnityUse 实例。

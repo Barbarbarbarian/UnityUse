@@ -192,7 +192,7 @@ Check(PairingPolicy.ExpandUserPath("~/x").EndsWith("x") &&
 // ── 10. ConnectionConfig round-trip（project_path 字段 + 旧格式兼容） ──
 {
     var origDir = Directory.GetCurrentDirectory();
-    var tmp = Path.Combine(Path.GetTempPath(), "novaunity-conn-test-" + Guid.NewGuid().ToString("N")[..8]);
+    var tmp = Path.Combine(Path.GetTempPath(), "unityuse-conn-test-" + Guid.NewGuid().ToString("N")[..8]);
     Directory.CreateDirectory(tmp);
     try
     {

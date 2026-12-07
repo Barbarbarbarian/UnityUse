@@ -8,11 +8,11 @@ using UnityUse.Runtime.Utils;
 namespace UnityUse.Editor
 {
     /// <summary>
-    /// Hierarchy 窗口右键菜单：NovaUnityUse 子菜单（复制场景路径、复制层级、复制对象信息）
+    /// Hierarchy 窗口右键菜单：UnityUse 子菜单（复制场景路径、复制层级、复制对象信息）
     /// </summary>
     internal static class HierarchyContextMenu
     {
-        private const string MenuRoot = "GameObject/NovaUnityUse/";
+        private const string MenuRoot = "GameObject/UnityUse/";
 
         [MenuItem(MenuRoot + "Copy Scene Path", false, 0)]
         private static void CopyScenePath()

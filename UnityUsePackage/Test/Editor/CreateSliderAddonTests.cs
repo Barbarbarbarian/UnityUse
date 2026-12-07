@@ -151,7 +151,7 @@ namespace UnityUse.Test.Editor
 
         private static string ResolveAddonPath()
         {
-            // 包目录名随宿主工程而异（com.novaunity.use / unity_use_package …）：用包里一个已知的脚本资产反查包根目录，不写死
+            // 包目录名随宿主工程而异（com.unityuse.use / unity_use_package …）：用包里一个已知的脚本资产反查包根目录，不写死
             const string tail = "/Runtime/ScriptExecutor/ScriptRunner.cs";
             foreach (var guid in AssetDatabase.FindAssets("ScriptRunner t:MonoScript"))
             {

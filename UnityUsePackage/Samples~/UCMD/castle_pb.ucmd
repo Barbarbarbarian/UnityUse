@@ -1,4 +1,4 @@
-// castle_pb.ucmd — 用 ProBuilder 形状在场景搭建城堡（NovaUnityUse 能力测试，ProBuilder 版）
+// castle_pb.ucmd — 用 ProBuilder 形状在场景搭建城堡（UnityUse 能力测试，ProBuilder 版）
 // 运行：UnityUse.exe execute_script castle_pb.ucmd
 // 与 castle.ucmd（Primitive 版）并存，本城堡在 x=40 便于对比
 // PB 专属形状：Cone（锥顶）、Arch（拱门）、Stairs（台阶）、Door（堡门）、Torus（环饰）、Pipe（火炬柱）

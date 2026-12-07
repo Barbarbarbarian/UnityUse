@@ -223,7 +223,7 @@ namespace UnityUse.Test.Editor
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(resultsPath)!);
                 var sb = new StringBuilder();
-                sb.AppendLine("# NovaUnityUse headless addon smoke run");
+                sb.AppendLine("# UnityUse headless addon smoke run");
                 sb.AppendLine($"# finished: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
                 sb.AppendLine($"passed={_passed} failed={_failed}");
                 sb.AppendLine();

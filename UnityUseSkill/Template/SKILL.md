@@ -1,10 +1,10 @@
 ---
 name: unity-use
-slug: novaunity-unity-use
-displayName: NovaUnityUse — Unity control for AI agents
+slug: unity-use
+displayName: UnityUse — Unity control for AI agents
 version: "1.0.0"
 summary: Let AI agents drive Unity end-to-end — scenes, tests, screenshots, UI timing — via UCMD/USL scripts and a lean CLI.
-description: Control Unity Editor via NovaUnityUse's UnityUse CLI tool. Use immediately when users mention Unity, scene operations, GameObject manipulation, component modification, hierarchy inspection, script execution, or Unity workflow automation (creating/deleting objects, Transforms, components, batch operations, scene management).
+description: Control Unity Editor via the UnityUse CLI tool. Use immediately when users mention Unity, scene operations, GameObject manipulation, component modification, hierarchy inspection, script execution, or Unity workflow automation (creating/deleting objects, Transforms, components, batch operations, scene management).
 license: Apache-2.0
 compatibility: Bundles the UnityUse CLI (bin/); targets Unity 2021.3+ Editor or built Runtime Players on Windows/macOS/Linux
 tags:
@@ -15,14 +15,14 @@ tags:
 allowed-tools: Bash(UnityUse *) Read Write Edit Glob Grep
 metadata:
   author: cyberMaestro
-  homepage: https://github.com/Barbarbarbarian/NovaUnityUseSkillMcp
+  homepage: https://github.com/Barbarbarbarian/UnityUse
   openclaw:
     requires:
       bins:
         - UnityUse
 ---
 
-# NovaUnityUse CLI Skill
+# UnityUse CLI Skill
 
 This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI and UCMD scripts — local Named Pipe or LAN TCP.
 
@@ -45,11 +45,11 @@ This skill controls Unity (Editor + built Runtime Players) via the UnityUse CLI 
 
 The package ships inside this skill as `<skill_dir>/assets/unity_use_package.zip` (its version lives in the bundled package.json — read it when comparing versions; nothing here is version-pinned).
 
-Check first: does `<project>/Packages/com.novaunity.use/package.json` exist?
+Check first: does `<project>/Packages/com.unityuse.use/package.json` exist?
 
-- **Missing** → create `<project>/Packages/com.novaunity.use/` and extract the zip into it (`tar -xf <skill_dir>/assets/unity_use_package.zip -C <dir>` works on Windows/macOS/Linux; `Expand-Archive` is the Windows alternative). Verify `package.json` landed at the root of that directory.
+- **Missing** → create `<project>/Packages/com.unityuse.use/` and extract the zip into it (`tar -xf <skill_dir>/assets/unity_use_package.zip -C <dir>` works on Windows/macOS/Linux; `Expand-Archive` is the Windows alternative). Verify `package.json` landed at the root of that directory.
 - **Present, same version as `UnityUse version`** → nothing to do.
-- **Present, different version** → delete `<project>/Packages/com.novaunity.use/` entirely, then extract fresh into the empty directory. Never unzip over the old tree — files removed in the new version would linger as stale duplicates.
+- **Present, different version** → delete `<project>/Packages/com.unityuse.use/` entirely, then extract fresh into the empty directory. Never unzip over the old tree — files removed in the new version would linger as stale duplicates.
 - **Existing directory is a junction/symlink** (development setups) → STOP and ask the user. Deleting or writing through it hits the linked source repo.
 
 After a **first install** the Unity side is not alive yet: no pipe exists, so scan/pair/status cannot reach the project until Unity imports the package. Tell the user to focus (or open) the editor and wait for the import, then `UnityUse scan` / `pair` as usual. After an **in-place update** the old assemblies are still loaded — run `UnityUse refresh_assets`, wait for its terminal marker, then re-check `status` package_version against `UnityUse version`.
@@ -411,7 +411,7 @@ Cross-frame commands (`refresh_assets`, `run_tests`, `scan_tests`, `play_mode`, 
 
 **run_tests default scope**: a bare `run_tests` (no filters) runs YOUR project's tests only — the tool package's own test assemblies are excluded, and the completion marker carries `note: "tool package tests excluded (N assemblies) — pass --include-tool-tests to include"`. Pass `--include-tool-tests` to run everything. Explicit `--assembly`/`--fixture`/`--test`/`--category` is taken as informed choice and never filtered. Also: `run_tests` refuses to start while the active scene has unsaved changes (Unity's runner would pop a BLOCKING save dialog) — save or discard first, e.g. `execute_script` with `EditorSceneManager.SaveOpenScenes()`.
 
-Compilation and entering Play mode trigger a **domain reload** (static state wiped). NovaUnityUse survives it: pending intents persist (idempotent ones resume; non-replayable ones emit an abort marker — same marker name with `success:false`, e.g. `run_tests finished: {"success":false,"error":"aborted by domain reload"}`), and recent logs are rehydrated, so `--since` filtering works across the boundary. Your `--filter` always terminates: real result or abort marker. Never poll without a timeout.
+Compilation and entering Play mode trigger a **domain reload** (static state wiped). UnityUse survives it: pending intents persist (idempotent ones resume; non-replayable ones emit an abort marker — same marker name with `success:false`, e.g. `run_tests finished: {"success":false,"error":"aborted by domain reload"}`), and recent logs are rehydrated, so `--since` filtering works across the boundary. Your `--filter` always terminates: real result or abort marker. Never poll without a timeout.
 
 State files live under `.unityuse/` (both the CLI working directory and the project root) — paths and .gitignore guidance: [Conventions → File Paths](#conventions).
 
@@ -447,7 +447,7 @@ Scripts cannot: network, process spawn, registry, reflection writes/arbitrary `I
 
 ## Runtime Players (Experimental Feature)
 
-NovaUnityUse also connects to **built Players**: add the `UnityUseRuntimeServer` component, build, `scan`/`pair` (TCP via UDP beacon on LAN; beacon name is the readable `unity_use_runtime_<product>`). Command set differs from Editor (no refresh/play/tests; game-view screenshots only; ring-buffer logs) — full table and the Player.log path: [references/RuntimePlayer.md](references/RuntimePlayer.md).
+UnityUse also connects to **built Players**: add the `UnityUseRuntimeServer` component, build, `scan`/`pair` (TCP via UDP beacon on LAN; beacon name is the readable `unity_use_runtime_<product>`). Command set differs from Editor (no refresh/play/tests; game-view screenshots only; ring-buffer logs) — full table and the Player.log path: [references/RuntimePlayer.md](references/RuntimePlayer.md).
 
 ## Top Gotchas (the 13 that cost real agent time)
 

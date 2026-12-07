@@ -109,7 +109,7 @@ namespace UnityUse.Test.Editor
         [Test]
         public void OverlayCleanup_WaitsForCaptureTerminalThenTwoUpdates()
         {
-            var overlay = new GameObject("NovaUnityUse_OverlayCleanup_Test");
+            var overlay = new GameObject("UnityUse_OverlayCleanup_Test");
             try
             {
                 var taskId = TaskRegistry.Schedule("capture_screenshot");
@@ -142,8 +142,8 @@ namespace UnityUse.Test.Editor
         [Test]
         public void OverlayCleanup_MultipleCapturesHaveIndependentLifetimes()
         {
-            var first = new GameObject("NovaUnityUse_OverlayCleanup_First");
-            var second = new GameObject("NovaUnityUse_OverlayCleanup_Second");
+            var first = new GameObject("UnityUse_OverlayCleanup_First");
+            var second = new GameObject("UnityUse_OverlayCleanup_Second");
             try
             {
                 var firstTask = TaskRegistry.Schedule("capture_screenshot");

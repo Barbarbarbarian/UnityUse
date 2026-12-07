@@ -1,4 +1,4 @@
-/** Cordis plugin: NovaUnityUse tools for the DeepSeek Harness.
+/** Cordis plugin: UnityUse tools for the DeepSeek Harness.
  *
  * Thin shell over `src/core/`: every tool is a stateless UnityUse request
  * (connect → send → receive → close), same contract as the CLI. No protocol
@@ -26,7 +26,7 @@ import type { ConnectionTarget, ConnectionFile } from '../core/connection.ts'
 import { parseConnectionFile, toTarget, resolveProjectPipe, stripHashSuffix } from '../core/connection.ts'
 import { NetTransport } from '../node/transport.ts'
 
-export const name = 'novaunity-dsh-plugin'
+export const name = 'unityuse-dsh-plugin'
 export const inject = ['tools']
 
 /** Resolve the Unity target for a tool call: explicit `project` param, else
@@ -298,7 +298,7 @@ const SPECS: ToolSpec[] = [
   {
     name: 'unity_use_execute_script',
     command: 'execute_script',
-    description: 'Execute a UCMD script file in the connected Unity Editor/Player through NovaUnityUse. '
+    description: 'Execute a UCMD script file in the connected Unity Editor/Player through UnityUse. '
       + 'FILE-FORM ONLY on the Editor side: write the .ucmd file into the Unity project first '
       + '(with your own file tools), then pass its project-root-relative path as script_path '
       + '(auto-appends .ucmd; absolute paths must stay inside the project). Prefer '
@@ -559,7 +559,7 @@ function scanPipes(query: string | undefined): { pipes: Array<{ name: string; pr
 // ---------------------------------------------------------------------------
 // Documentation tools (no Unity connection — local reads only)
 // ---------------------------------------------------------------------------
-// Single source: `Docs/Embedded/` in the NovaUnityUse repo (the same files the
+// Single source: `Docs/Embedded/` in the UnityUse repo (the same files the
 // C# binaries embed via EmbeddedResource and serve through script_ref/usl_ref/
 // workflow — see Docs/Embedded/README.md). The plugin ships a copy (package.json
 // `files`), resolved module-relative; the session workspace is the dev fallback.
@@ -596,7 +596,7 @@ const DOC_TOOLS: DocToolSpec[] = [
   {
     name: 'unity_use_workflow',
     kind: 'workflow',
-    description: 'NovaUnityUse workflow guide (markdown, Docs/Embedded/workflow/overview.md): quick '
+    description: 'UnityUse workflow guide (markdown, Docs/Embedded/workflow/overview.md): quick '
       + 'start, typical flows (scene exploration, script execution, temp scripts), path formats, '
       + 'common script examples, caveats. Read this when unsure how to begin.',
   },
@@ -639,7 +639,7 @@ function readDoc(kind: DocToolSpec['kind'], section: string | undefined, exec: T
   throw new UnityUseError(
     'cli',
     `Docs/Embedded/${kind}/ not found (looked in ${roots.join('; ')}) — the plugin ships a copy at install time; `
-    + 'point the session workspace at the NovaUnityUse repo or reinstall the bundle',
+    + 'point the session workspace at the UnityUse repo or reinstall the bundle',
   )
 }
 
@@ -663,7 +663,7 @@ export function apply(ctx: Context): void {
 
   ctx.tools.register(defineTool({
     name: 'unity_use_scan',
-    description: 'Scan for live NovaUnityUse pipe servers — one per running Unity Editor/Player host. '
+    description: 'Scan for live UnityUse pipe servers — one per running Unity Editor/Player host. '
       + 'Each entry names the pipe and its project; pass a project\'s name as the `project` argument '
       + 'to any other unity_use_* tool to target it. Use this when the workspace has no '
       + '.unityuse/connection or the task spans multiple editors (e.g. reference project A while '

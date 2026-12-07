@@ -1,6 +1,6 @@
 # Unity Use Package
 
-The Unity Editor-side package for NovaUnityUse: receives commands from UnityUse clients and executes them against the Unity API. **This package does not drive Unity automation on its own — pair it with the CLI, the MCP Server, or the DeepSeek plugin** (see the root [README](../README.md) for integration options). Without AI, the built-in editor enhancements (Script Debugger, Addon browser, Hierarchy context menu) still work standalone.
+The Unity Editor-side package for UnityUse: receives commands from UnityUse clients and executes them against the Unity API. **This package does not drive Unity automation on its own — pair it with the CLI, the MCP Server, or the DeepSeek plugin** (see the root [README](../README.md) for integration options). Without AI, the built-in editor enhancements (Script Debugger, Addon browser, Hierarchy context menu) still work standalone.
 
 > **Related docs**
 > - [Design decisions](../Docs/DesignDecisions.md) - design philosophy and decision log
@@ -50,7 +50,7 @@ After installation the package initializes automatically:
 
 ### Control Panel
 
-Open it via `Tools > NovaUnityUse > Control Panel`:
+Open it via `Tools > UnityUse > Control Panel`:
 
 - **Service status**: whether the named-pipe service is running
 - **Pipe name**: the named pipe path currently in use
@@ -60,7 +60,7 @@ Open it via `Tools > NovaUnityUse > Control Panel`:
 
 ### Manual operations
 
-Via the `Tools > NovaUnityUse` menu:
+Via the `Tools > UnityUse` menu:
 - Open the Control Panel
 - Check the current named-pipe state
 - Manually restart the named-pipe service

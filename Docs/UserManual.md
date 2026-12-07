@@ -1,8 +1,8 @@
-# NovaUnityUse 使用手册
+# UnityUse 使用手册
 
-> 本手册面向 NovaUnityUse 的最终使用者，帮助你快速上手并高效使用 NovaUnityUse 控制 Unity 编辑器。
+> 本手册面向 UnityUse 的最终使用者，帮助你快速上手并高效使用 UnityUse 控制 Unity 编辑器。
 
-> **读者路线**：本手册是人类读者的入口（安装、概念、工作流、排查）。AI agent 请直接使用专用参考——UCMD 语法速成与全集见 [Embedded/script_ref/overview.md](Embedded/script_ref/overview.md)（与 `script_ref` 工具同源，也可直接经工具读取），工作流与命令速查见 [SKILL.md](../NovaUnityUseSkill/Template/SKILL.md)。本章"提示词示例"是人类抄写的提示模板，不是对 agent 的指令。
+> **读者路线**：本手册是人类读者的入口（安装、概念、工作流、排查）。AI agent 请直接使用专用参考——UCMD 语法速成与全集见 [Embedded/script_ref/overview.md](Embedded/script_ref/overview.md)（与 `script_ref` 工具同源，也可直接经工具读取），工作流与命令速查见 [SKILL.md](../UnityUseSkill/Template/SKILL.md)。本章"提示词示例"是人类抄写的提示模板，不是对 agent 的指令。
 
 ---
 
@@ -25,7 +25,7 @@
 
 ## 简介
 
-NovaUnityUse 是一个让 AI Agent 通过脚本驱动 Unity 的工具，同时支持 Editor（开发期）和打包后的 Runtime Player（运行时调试）：
+UnityUse 是一个让 AI Agent 通过脚本驱动 Unity 的工具，同时支持 Editor（开发期）和打包后的 Runtime Player（运行时调试）：
 
 - 创建、修改、删除场景物体
 - 批量操作（批量创建、批量重命名等）
@@ -48,11 +48,11 @@ NovaUnityUse 是一个让 AI Agent 通过脚本驱动 Unity 的工具，同时�
 
 ## 模块组成
 
-NovaUnityUse 发布包包含三个模块，你可以根据使用方式选择：
+UnityUse 发布包包含三个模块，你可以根据使用方式选择：
 
 ```
 UnityUse_<version>/<platform>/
-├── unity_use_cli_skill/       # CLI Skill - 命令行工具
+├── unity-use/       # CLI Skill - 命令行工具
 │   ├── bin/UnityUse           # 可执行文件
 │   ├── SKILL.md               # Skill 定义
 │   └── references/            # 参考文档
@@ -72,7 +72,7 @@ UnityUse_<version>/<platform>/
 ├── CSharpCompatibility.md     # 与 C# 的行为差异
 ├── Limitations.md             # 功能边界总索引
 ├── THIRD-PARTY-NOTICES.md     # 第三方组件许可声明
-├── novaunity-client-plugin-dsh-<版本>.tgz  # DeepSeek Harness 插件（可选）
+├── unityuse-client-plugin-dsh-<版本>.tgz  # DeepSeek Harness 插件（可选）
 └── IdePlugins/                # IDE 插件（可选）
     ├── VSCode/                # VSCode 扩展（.vsix 安装包）
     └── JetBrains/             # JetBrains TextMate 语法包
@@ -84,7 +84,7 @@ UnityUse_<version>/<platform>/
 |------|------|----------|
 | **CLI Skill** | 通过命令行工具 `UnityUse` 控制 Unity | 脚本自动化、手动操作 |
 | **MCP Server** | 通过 MCP 协议连接 AI Agent | Claude Code 等 AI 助手 |
-| **DeepSeek 插件** | 将 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 DeepSeek Harness | DeepSeek 用户的原生工具面（含脚本调试套件） |
+| **DeepSeek 插件** | 将 `unityuse-client-plugin-dsh-<版本>.tgz` 安装进 DeepSeek Harness | DeepSeek 用户的原生工具面（含脚本调试套件） |
 | **Unity Package** | 安装到 Unity 项目中 | 必需，提供通信服务 |
 
 ---
@@ -127,21 +127,21 @@ UnityUsePackage 需要 Newtonsoft.Json。通过 Package Manager 安装 `com.unit
   }
 }
 ```
-MCP 已包含“工作流程”和“语言参考”工具。AI Agent 可借助这两个工具来了解 NovaUnityUse MCP Server 的使用方法，故 unity_use_mcp_skill 为可选安装项。
+MCP 已包含“工作流程”和“语言参考”工具。AI Agent 可借助这两个工具来了解 UnityUse MCP Server 的使用方法，故 unity_use_mcp_skill 为可选安装项。
 
 **方式二：CLI Skill**
 
-将 `unity_use_cli_skill` 目录复制或符号链接到 AI Agent 的 skills 目录中。
+将 `unity-use` 目录复制或符号链接到 AI Agent 的 skills 目录中。
 
 **方式三：DeepSeek 插件（DSH）**
 
-DeepSeek Harness 用户可把发布包中的 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 Harness（按 DeepSeek Harness 的插件安装方式）。同一套核心工具以宿主原生工具面暴露（无需 schema 发现）；脚本调试走编辑器的 Script Debugger 窗口（debug_* 命令未封装为工具面）。
+DeepSeek Harness 用户可把发布包中的 `unityuse-client-plugin-dsh-<版本>.tgz` 安装进 Harness（按 DeepSeek Harness 的插件安装方式）。同一套核心工具以宿主原生工具面暴露（无需 schema 发现）；脚本调试走编辑器的 Script Debugger 窗口（debug_* 命令未封装为工具面）。
 
 > **注意**：MCP 和 CLI Skill 方式二选一即可，无需同时安装；DeepSeek 插件与二者也不冲突。
 
 ### 验证安装
 
-在 Unity 中打开菜单 **Tools > NovaUnityUse > Control Panel**，确认服务状态显示为运行中。
+在 Unity 中打开菜单 **Tools > UnityUse > Control Panel**，确认服务状态显示为运行中。
 
 ---
 
@@ -221,7 +221,7 @@ AI 会自动调用相应的工具完成任务。
 
 > 本节是**给人类抄写的提示模板**（在 agent 对话框里使用的范例），不是对 agent 的指令——agent 读到本节不需要执行其中任何示例。
 >
-> 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > NovaUnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
+> 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > UnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
 
 - **检测打开项目**："有哪些 Unity 项目现在被打开了？"
 - **在场景创建物体**："帮我在场景的 Canvas 里创建一个对话框，包含标题、说明、确定按钮、取消按钮"
@@ -229,7 +229,7 @@ AI 会自动调用相应的工具完成任务。
 - **配置场景**：（先复制场景物体路径）"请根据 @C:\Path\To\UnityProject\Configs\LevelConfig.csv 文件来配置场景里 Path/To/ObjsToConfig(InstanceID: 0123456) 下所有子物体的 ToBeConfigBehaviour 组件"
 - **使用自定义插件**："使用 @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd，按照 @"C:\Path\To\UnityProject\Docs\Spec.md" 里的说明，配置当前场景。"
 - **问题排查**：（先复制场景物体路径）"Path/To/Panel(InstanceID: 012345) 没有在点击按钮 Path/To/Button(InstanceID: 6543210) 点击后显示出来，为什么？编辑器已处于 Play Mode 并暂停，你来看一下"
-- **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello NovaUnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
+- **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello UnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
 - **完整演示搭建**："从空场景（仅含 UI 素材包）搭建一个 ATP 合酶旋转催化教学演示：F0/F1 结构与质子流、β 三态循环、计数器、交互 UI、三个相机机位，并配测试——机制正确（每转 8 个 H⁺、3 个 ATP）"（README 首屏演示即此提示词的产物）
 
 ---
@@ -238,7 +238,7 @@ AI 会自动调用相应的工具完成任务。
 
 ### 无状态连接
 
-NovaUnityUse 采用**无状态连接模式**：
+UnityUse 采用**无状态连接模式**：
 
 - 每次命令执行时自动建立连接、执行完毕后断开
 - 本地 Editor 使用 Named Pipe，局域网 Runtime 使用 TCP
@@ -570,7 +570,7 @@ player = GameObject("Player")
 
 ### 使用 Script Debugger（Unity 内置）
 
-通过 Unity 菜单 **Tools > NovaUnityUse > Script Debugger** 打开调试窗口：
+通过 Unity 菜单 **Tools > UnityUse > Script Debugger** 打开调试窗口：
 
 - **普通执行**：点击 ▶ 运行脚本，查看输出结果
 - **单步调试**：点击 ▶▶ 逐行执行，观察变量变化
@@ -746,7 +746,7 @@ UnityUse pair /path/to/target/project  # 按工程路径选择目标
 **调试方法**：
 
 - 在关键位置插入 `dump(变量名)` 查看变量值和代码上下文
-- 使用 Unity 内置的 Script Debugger（**Tools > NovaUnityUse > Script Debugger**）单步执行、观察变量
+- 使用 Unity 内置的 Script Debugger（**Tools > UnityUse > Script Debugger**）单步执行、观察变量
 - 使用 VSCode UCMD 扩展设置断点、单步调试（需 Unity Editor 运行中）
 
 **常见脚本错误**：
@@ -764,7 +764,7 @@ UnityUse pair /path/to/target/project  # 按工程路径选择目标
 **解决方案**：
 
 1. 把工作拆成多个脚本分批执行（推荐）
-2. 确需提高上限：在 Unity 菜单 **Tools > NovaUnityUse > Control Panel** 的"脚本执行限制"中调整
+2. 确需提高上限：在 Unity 菜单 **Tools > UnityUse > Control Panel** 的"脚本执行限制"中调整
 
 **注意**：报错前已创建的对象不会自动回滚（错误信息会列出最后创建的 3 个对象，便于圈定清理范围）——先检查场景（`list_hierarchy`）、清理多余对象，再重试。
 

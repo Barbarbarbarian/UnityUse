@@ -6,7 +6,7 @@
     Directory.Build.props <Version> is the single source of truth for the version
     number. This script propagates it into every derived version location:
       - UnityUsePackage/package.json "version" field (never hand-edit)
-      - NovaUnityUseSkill/Template/SKILL.md frontmatter "version:" (hub distribution)
+      - UnityUseSkill/Template/SKILL.md frontmatter "version:" (hub distribution)
 
     With -Check, only verifies and exits 1 on drift (used by the CI
     version-sync job). publish.ps1 calls the sync automatically before
@@ -28,7 +28,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $BuildPropsPath = Join-Path $RepoRoot "Directory.Build.props"
 $PackageJsonPath = Join-Path $RepoRoot "UnityUsePackage/package.json"
-$SkillMdPath = Join-Path $RepoRoot "NovaUnityUseSkill/Template/SKILL.md"
+$SkillMdPath = Join-Path $RepoRoot "UnityUseSkill/Template/SKILL.md"
 
 # 1. Canonical version from Directory.Build.props
 if (-not (Test-Path $BuildPropsPath)) { throw "Directory.Build.props not found: $BuildPropsPath" }

@@ -11,7 +11,7 @@ using UnityUse.Usl;
 namespace UnityUse.Usl.Editor
 {
     /// <summary>
-    /// Input Recorder 面板（Tools/NovaUnityUse/Input Recorder）——录制三入口之一。
+    /// Input Recorder 面板（Tools/UnityUse/Input Recorder）——录制三入口之一。
     /// 词汇表（捕获域四元组）：Record / Pause⇄Resume / Stop（原子带保存）/ Discard；
     /// Play 仅出现在组合宏 "Play & Record"（先进 Play 再延迟启动录制）。
     /// 面板/热键/CLI 命令共享 UslRecorder 单例——面板状态实时反映其他入口的发起。
@@ -22,12 +22,12 @@ namespace UnityUse.Usl.Editor
         private static readonly Color PauseColor = new(0.9f, 0.7f, 0.2f);
         private Vector2 _feedScroll;
 
-        [MenuItem("Tools/NovaUnityUse/Input Recorder")]
+        [MenuItem("Tools/UnityUse/Input Recorder")]
         public static void Open() => GetWindow<InputRecorderWindow>("Input Recorder");
 
-        // 二元热键（start/stop 切换）；注册进 Shortcuts 窗口（NovaUnityUse 分类），用户可改键——
+        // 二元热键（start/stop 切换）；注册进 Shortcuts 窗口（UnityUse 分类），用户可改键——
         // 改键后捕获过滤自动跟随（UslEditorHost 同步把实际绑定喂给 recorder）
-        [Shortcut("NovaUnityUse/Toggle Input Recording", KeyCode.R, ShortcutModifiers.Alt | ShortcutModifiers.Control)]
+        [Shortcut("UnityUse/Toggle Input Recording", KeyCode.R, ShortcutModifiers.Alt | ShortcutModifiers.Control)]
         private static void ToggleHotkey()
         {
             var rec = UslRecorder.Instance;

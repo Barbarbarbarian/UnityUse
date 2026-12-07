@@ -1,10 +1,10 @@
 English | [简体中文](README.zh-CN.md)
 
-# NovaUnityUse
+# UnityUse
 
 > Script is (almost) All You Need.
 
-NovaUnityUse lets your AI agent drive Unity smoothly, efficiently, and safely. Two purpose-built scripting languages — UCMD, the Unity operation command language, and USL, the Unity sequence language — cut tool-call rounds, execution wall-time, and token spend; a deliberately small set of tools backstops the work scripts don't do efficiently. With it, your AI agent runs the full loop of Unity operations — configure, modify, verify:
+UnityUse lets your AI agent drive Unity smoothly, efficiently, and safely. Two purpose-built scripting languages — UCMD, the Unity operation command language, and USL, the Unity sequence language — cut tool-call rounds, execution wall-time, and token spend; a deliberately small set of tools backstops the work scripts don't do efficiently. With it, your AI agent runs the full loop of Unity operations — configure, modify, verify:
 
 - Inspect project and scene information
 - Build scenes, configure components in batch
@@ -13,15 +13,15 @@ NovaUnityUse lets your AI agent drive Unity smoothly, efficiently, and safely. T
 - Interleave work across multiple agent sessions; work on multiple Unity projects in parallel
 - Combine all of the above with your harness's built-in tools (Claude Code, DeepSeek Harness, etc.) and whatever other MCP servers and Skills you have configured on it, to deliver complete features in Unity autonomously
 
-NovaUnityUse ships three harness integration surfaces (pick one): MCP, Skill/CLI, DeepSeek Harness plugin
+UnityUse ships three harness integration surfaces (pick one): MCP, Skill/CLI, DeepSeek Harness plugin
 
 <p align="center">
   <img src="Docs/Img/ATP_synthase_Demo.gif" width="720" alt="ATP synthase rotating-catalysis teaching demo GIF"/>
   <br>
-  <em>An ATP-synthase rotating-catalysis teaching demo built end-to-end by an AI agent with NovaUnityUse. As shown: 211 GameObjects (789 serialized objects) carrying 33 instances of 9 purpose-built MonoBehaviours across 227 serialized-field slots; a 260k-vertex lipid bilayer; 23 world labels; a 9-button Chinese HUD. The whole scene is built by 7 UCMD scripts; owing to UCMD's sandbox-security limits, loop-count cap and syntax expressiveness, the scripts call one editor-side C# helper only for mesh-editing operations; Play-mode behaviour lives in 12 runtime C# classes (9 MonoBehaviours + 3 static helpers); 129 EditMode tests guard all of it. Geometry is measured per-chain from cryo-EM structure 6J5J (1 unit = 1 nm); the mechanism — 8 H⁺ and 3 ATP per turn, protons riding the ring between the a-subunit half-channels, β cycling loose → tight → open every 120° — matches the cited literature. An earlier iteration of this scene served as the reference for the cross-tool benchmark below (the GIF shows the scene in its current state).</em>
+  <em>An ATP-synthase rotating-catalysis teaching demo built end-to-end by an AI agent with UnityUse. As shown: 211 GameObjects (789 serialized objects) carrying 33 instances of 9 purpose-built MonoBehaviours across 227 serialized-field slots; a 260k-vertex lipid bilayer; 23 world labels; a 9-button Chinese HUD. The whole scene is built by 7 UCMD scripts; owing to UCMD's sandbox-security limits, loop-count cap and syntax expressiveness, the scripts call one editor-side C# helper only for mesh-editing operations; Play-mode behaviour lives in 12 runtime C# classes (9 MonoBehaviours + 3 static helpers); 129 EditMode tests guard all of it. Geometry is measured per-chain from cryo-EM structure 6J5J (1 unit = 1 nm); the mechanism — 8 H⁺ and 3 ATP per turn, protons riding the ring between the a-subunit half-channels, β cycling loose → tight → open every 120° — matches the cited literature. An earlier iteration of this scene served as the reference for the cross-tool benchmark below (the GIF shows the scene in its current state).</em>
 </p>
 
-## Why NovaUnityUse
+## Why UnityUse
 
 > "Less, but Better." — Dieter Rams
 
@@ -43,26 +43,26 @@ NovaUnityUse ships three harness integration surfaces (pick one): MCP, Skill/CLI
 | **Editor enhancements** | Hierarchy context menu, built-in Script Debugger, reusable Addon scripts — valuable without any AI attached |
 
 
-The author benchmarked NovaUnityUse against similar products on efficiency metrics. The benchmark task: rebuild a feature-complete ATP-synthase teaching demo scene from a written formal spec. The efficiency metrics are total tokens per chain (uncached input + cached input + output) and tool-call rounds — the two numbers that directly drive cost and execution time. Each product ran the task three times (n=3), on the same model, with context isolated via subagents. All products completed the task, and NovaUnityUse led on every efficiency metric:
+The author benchmarked UnityUse against similar products on efficiency metrics. The benchmark task: rebuild a feature-complete ATP-synthase teaching demo scene from a written formal spec. The efficiency metrics are total tokens per chain (uncached input + cached input + output) and tool-call rounds — the two numbers that directly drive cost and execution time. Each product ran the task three times (n=3), on the same model, with context isolated via subagents. All products completed the task, and UnityUse led on every efficiency metric:
 
-- **Total tokens (n=3 mean)**: NovaUnityUse 8.4M–10.9M; alternatives 16.7M–24.5M
-- **Tool-call rounds (n=3 mean)**: NovaUnityUse **58.3–74.3** per chain; the four alternatives **113.0–139.3** per chain
+- **Total tokens (n=3 mean)**: UnityUse 8.4M–10.9M; alternatives 16.7M–24.5M
+- **Tool-call rounds (n=3 mean)**: UnityUse **58.3–74.3** per chain; the four alternatives **113.0–139.3** per chain
 
 <p align="center">
-  <img src="Docs/Img/bench-tokens.png" width="49%" alt="Total tokens per chain (n=3 mean): NovaUnityUse CLI/MCP/DSH 9.4M/8.4M/10.9M; four alternatives 16.7M–24.5M"/>
-  <img src="Docs/Img/bench-rounds.png" width="49%" alt="Tool-call rounds per chain (n=3 mean): NovaUnityUse CLI/MCP/DSH 65.3/58.3/74.3; four alternatives 113.0–139.3"/>
+  <img src="Docs/Img/bench-tokens.png" width="49%" alt="Total tokens per chain (n=3 mean): UnityUse CLI/MCP/DSH 9.4M/8.4M/10.9M; four alternatives 16.7M–24.5M"/>
+  <img src="Docs/Img/bench-rounds.png" width="49%" alt="Tool-call rounds per chain (n=3 mean): UnityUse CLI/MCP/DSH 65.3/58.3/74.3; four alternatives 113.0–139.3"/>
 </p>
 
-Full methodology and per-item data (quality-parity criteria, anti-cheat rules, cache-randomness effects on token counts, tokens per acceptance check, reference cost) live in the [v1.0.0 release notes](https://github.com/Barbarbarbarian/NovaUnityUseSkillMcp/releases/tag/v1.0.0#performance).
+Full methodology and per-item data (quality-parity criteria, anti-cheat rules, cache-randomness effects on token counts, tokens per acceptance check, reference cost) live in the [v1.0.0 release notes](https://github.com/Barbarbarbarian/UnityUse/releases/tag/v1.0.0#performance).
 
-## How NovaUnityUse fits with a harness
-A typical harness setup with NovaUnityUse attached, covering the complete Unity development workflow:
+## How UnityUse fits with a harness
+A typical harness setup with UnityUse attached, covering the complete Unity development workflow:
 
 ```mermaid
 flowchart LR
     AGENT["Harness (Claude Code / DeepSeek Harness etc. — pick one)"]
 
-    subgraph NU["NovaUnityUse integration (pick one)"]
+    subgraph NU["UnityUse integration (pick one)"]
         direction LR
         SKILL["Agent Skill<br/>(CLI + reference docs)"]
         MCPS["MCP Server"]
@@ -116,11 +116,11 @@ No .NET, Python, or Node runtime to install — the release artifacts are self-c
 
 ### Step 1: download and unpack a release
 
-Download a release from the [Releases](https://github.com/Barbarbarbarian/NovaUnityUseSkillMcp/releases) page (e.g. `NovaUnityUse_<version>_win-x64.zip`) and unpack it:
+Download a release from the [Releases](https://github.com/Barbarbarbarian/UnityUse/releases) page (e.g. `UnityUse_<version>_win-x64.zip`) and unpack it:
 
 | Unpacked directory/file | Contents |
 |------|------|
-| `unity_use_cli_skill/` | CLI executable + SKILL.md + reference docs (for the Agent Skill integration) |
+| `unity-use/` | CLI executable + SKILL.md + reference docs (for the Agent Skill integration) |
 | `unity_use_mcp/` | `UnityMcpServer.exe` (for the MCP integration) |
 | `unity_use_package/` | UnityUsePackage (install into the Unity project) |
 | `Limitations.md`, `THIRD-PARTY-NOTICES.md` | Index of capability boundaries; third-party license notices (ANTLR/ModelContextProtocol/Microsoft.Extensions etc.) |
@@ -134,9 +134,9 @@ Download a release from the [Releases](https://github.com/Barbarbarbarian/NovaUn
 
 ### Step 3: connect your harness
 
-> All three surfaces are equivalent (the same UnityUse service and the same tool surface behind them); pick whichever fits your harness ecosystem. NovaUnityUse only fills in the Unity piece of the puzzle — it combines with your harness's built-in tools and other plugins rather than replacing them.
+> All three surfaces are equivalent (the same UnityUse service and the same tool surface behind them); pick whichever fits your harness ecosystem. UnityUse only fills in the Unity piece of the puzzle — it combines with your harness's built-in tools and other plugins rather than replacing them.
 
-- **Agent Skill/CLI** — no resident process to configure: point the AI agent's skills directory at `unity_use_cli_skill/`, and the agent discovers it and drives Unity through the UnityUse CLI.
+- **Agent Skill/CLI** — no resident process to configure: point the AI agent's skills directory at `unity-use/`, and the agent discovers it and drives Unity through the UnityUse CLI.
 - **MCP** — register `UnityMcpServer` in the agent's MCP configuration, following your harness's own instructions. Claude Code's `.mcp.json`, for example:
 
 ```json
@@ -149,17 +149,17 @@ Download a release from the [Releases](https://github.com/Barbarbarbarian/NovaUn
 }
 ```
 
-- **DeepSeek plugin (DSH)** — the native integration for DeepSeek Harness users: install `novaunity-client-plugin-dsh-<version>.tgz` from the release into DeepSeek Harness, and the same core tools surface as host-native tools (no schema discovery needed), in-process with the harness, with structured errors and hints passed through natively.
+- **DeepSeek plugin (DSH)** — the native integration for DeepSeek Harness users: install `unityuse-client-plugin-dsh-<version>.tgz` from the release into DeepSeek Harness, and the same core tools surface as host-native tools (no schema discovery needed), in-process with the harness, with structured errors and hints passed through natively.
 
 All three surfaces carry the `workflow` / `script_ref` / `usl_ref` self-serve documentation tools.
 
-> **Acceptance check**: in Unity, **Tools > NovaUnityUse > Control Panel** should show the service running; then give the AI one instruction: "list the objects in the open Unity scene".
+> **Acceptance check**: in Unity, **Tools > UnityUse > Control Panel** should show the service running; then give the AI one instruction: "list the objects in the open Unity scene".
 
 ## Use cases
 
-> Many scene operations need the AI to know where an object is first: right-click the object in the Hierarchy → **GameObject > NovaUnityUse > Copy Scene Path**, and paste the copied `Path/To/Object(InstanceID: 123)` into the prompt.
+> Many scene operations need the AI to know where an object is first: right-click the object in the Hierarchy → **GameObject > UnityUse > Copy Scene Path**, and paste the copied `Path/To/Object(InstanceID: 123)` into the prompt.
 
-- **A full demo built autonomously from an empty project**: "From an empty scene (UI asset pack only), build an ATP-synthase rotating-catalysis teaching demo: F0/F1 structure and proton flow, β three-state cycle, counter, interactive UI, three camera positions, plus tests and a README — mechanism-correct (8 H⁺ and 3 ATP per turn)." Four iterations drove the whole build through NovaUnityUse alone, zero manual edits throughout; the hero GIF above shows the demo in its current state
+- **A full demo built autonomously from an empty project**: "From an empty scene (UI asset pack only), build an ATP-synthase rotating-catalysis teaching demo: F0/F1 structure and proton flow, β three-state cycle, counter, interactive UI, three camera positions, plus tests and a README — mechanism-correct (8 H⁺ and 3 ATP per turn)." Four iterations drove the whole build through UnityUse alone, zero manual edits throughout; the hero GIF above shows the demo in its current state
 - **Multi-round iteration on human acceptance feedback**: hand the findings over one by one ("the slider won't drag", "ADP+Pi should be two separate models", "the γ cam phase is out of sync with the state wave"), demanding "fix each item with numeric verification (0.000 minimum distance between path and channel markers), all tests passing, zero regressions" — the same agent across multiple rounds closed all 13/13 items
 - **Detect open projects**: "Which Unity projects are open right now?"
 - **Create objects in a scene**: "Create a dialog in the scene's Canvas with a title, a description, an OK button, and a Cancel button"
@@ -167,7 +167,7 @@ All three surfaces carry the `workflow` / `script_ref` / `usl_ref` self-serve do
 - **Configure a scene**: (copy the object path first) "Configure the ToBeConfigBehaviour components on all children of Path/To/ObjsToConfig(InstanceID: 0123456) according to the file @C:\Path\To\UnityProject\Configs\LevelConfig.csv"
 - **Use a custom Addon**: "Use @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd and follow the instructions in @"C:\Path\To\UnityProject\Docs\Spec.md" to configure the current scene."
 - **Debugging**: (copy the object path first) "Path/To/Panel(InstanceID: 012345) doesn't show up after clicking Path/To/Button(InstanceID: 6543210) — why? The editor is in Play mode and paused; take a look"
-- **Write code, configure the scene, test — closed loop**: "Implement the complete feature: clicking Path/To/Button(InstanceID: 012345) in the scene pops up a dialog showing "Hello NovaUnityUse!", closed by clicking "OK". Test and verify it when done"
+- **Write code, configure the scene, test — closed loop**: "Implement the complete feature: clicking Path/To/Button(InstanceID: 012345) in the scene pops up a dialog showing "Hello UnityUse!", closed by clicking "OK". Test and verify it when done"
 - **UI timing operations**: "In Play mode, drag the item in inventory SlotA to SlotB, and the moment the settlement panel appears, click Confirm" — frame-level timing goes into a `.usl` script for Unity to execute per frame (see the USL section under "Scripting")
 
 ![Actual output of the simple-scene case: two castles built from primitives and from ProBuilder respectively](Docs/Img/Castles.png)
@@ -311,8 +311,8 @@ These entry points work directly inside the Unity editor, with no AI integration
 
 | Entry point                                                         | Description                                                                                                               |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **Script Debugger** (`Tools/NovaUnityUse/Script Debugger`) | A full script IDE: syntax validation, multi-error collection, execution, **step debugging** (Step Into / Run To Line), variable snapshots, parameter panel                                              |
-| **Addon browser** (`Tools/NovaUnityUse/Browse Addons...`)      | Browse/search all Addons in a popup window, one-click open                                                                                             |
+| **Script Debugger** (`Tools/UnityUse/Script Debugger`) | A full script IDE: syntax validation, multi-error collection, execution, **step debugging** (Step Into / Run To Line), variable snapshots, parameter panel                                              |
+| **Addon browser** (`Tools/UnityUse/Browse Addons...`)      | Browse/search all Addons in a popup window, one-click open                                                                                             |
 | **UcmdFileBehaviour** component (experimental)                             | Attach to a GameObject and bind a `.ucmd` file; functions in the script like `Awake`/`Start`/`Update` map automatically onto Unity lifecycle events; hot-reload after editing the script at runtime (Inspector button, same-named variables preserved) |
 | **UcmdInlineBehaviour** component (experimental)                           | The script lives directly in an Inspector TextArea — no external file, ideal for quick prototypes; hot-reload too                                                               |
 
@@ -358,17 +358,17 @@ CLI/MCP ship as .NET self-contained executables, so users can run them with no d
 ## FAQ
 
 > Q: **We're still on Unity 2022 LTS — can we use it?**  
-> A: Yes. Many of the author's own projects are on Unity 2022 and 2021, and NovaUnityUse is deeply integrated into the author's own workflow for maintaining those older projects.
+> A: Yes. Many of the author's own projects are on Unity 2022 and 2021, and UnityUse is deeply integrated into the author's own workflow for maintaining those older projects.
 
-> Q: **What is the relationship between NovaUnityUse and XXX MCP/CLI/Skill?**  
-> A: NovaUnityUse was written from scratch to solve the author's own work pain points and has been improved continuously over months. It is not based on any existing official or third-party project, so other solutions' features and limitations may not apply to this project. This project has no affiliation with Unity Technologies or the Tuanjie engine (Unity China).
+> Q: **What is the relationship between UnityUse and XXX MCP/CLI/Skill?**  
+> A: UnityUse was written from scratch to solve the author's own work pain points and has been improved continuously over months. It is not based on any existing official or third-party project, so other solutions' features and limitations may not apply to this project. This project has no affiliation with Unity Technologies or the Tuanjie engine (Unity China).
 
-> Q: **Unity officially ships an MCP/CLI/Skill too — how does NovaUnityUse differ?**  
-> A: The official offerings differ in scope: the official MCP is an interface into Unity; the CLI centers on driving project creation, CI, and similar business flows; the Skill focuses on providing Unity domain knowledge — and they require Unity 6 or newer. NovaUnityUse's MCP and CLI capabilities are close to equivalent, and its Skill is a wrapper over the CLI. NovaUnityUse's minimum version is Unity 2021. The official offering includes asset-creation features; NovaUnityUse does not provide those.
+> Q: **Unity officially ships an MCP/CLI/Skill too — how does UnityUse differ?**  
+> A: The official offerings differ in scope: the official MCP is an interface into Unity; the CLI centers on driving project creation, CI, and similar business flows; the Skill focuses on providing Unity domain knowledge — and they require Unity 6 or newer. UnityUse's MCP and CLI capabilities are close to equivalent, and its Skill is a wrapper over the CLI. UnityUse's minimum version is Unity 2021. The official offering includes asset-creation features; UnityUse does not provide those.
 
 > Q: **Which surface should I use — Skill, CLI, MCP, or the DSH plugin?**  
 > A: The backends are completely identical across surfaces, the capabilities highly converged, and all carry their own help docs. Async commands (refresh assets / tests / screenshot / USL) return a task_id immediately on all three surfaces and reach terminal state via status — immune to host wall-clock limits. Differences worth knowing:
-> - MCP: the interface format enforces structured data — tool calls usually succeed at a higher rate, with fewer command-character escaping problems — but each agent session runs and keeps one NovaUnityUse MCP process alive; and harnesses generally cap a single tool call by wall clock (tens of seconds to minutes), so long-running synchronous operations don't fit MCP (async commands unaffected).
+> - MCP: the interface format enforces structured data — tool calls usually succeed at a higher rate, with fewer command-character escaping problems — but each agent session runs and keeps one UnityUse MCP process alive; and harnesses generally cap a single tool call by wall clock (tens of seconds to minutes), so long-running synchronous operations don't fit MCP (async commands unaffected).
 > - CLI/Skill: the CLI is a command-line program usable by human users, while deeply optimized for agent workflows. It doesn't need to stay resident in memory. The Skill wraps the "CLI program + manual" into a form that's simpler to configure in harness products. The CLI carries its own help docs and works without the Skill wrapper. The trade-off: character-escaping parse problems are more likely. Exit codes distinguish error types, handy for shell-script branching. The CLI also runs entirely outside harness products — the author has used it by hand to debug a Unity-built program in an offline Linux VM with no harness installed.
 > - DSH plugin: in-process with DeepSeek Harness, structured errors and hints pass through natively; waiting commands (Play/USL) support wait=true for terminal state in a single call, and the native tool surface has no host wall clock (timeout_sec capped at 3600s, wait budget uncapped). But only one harness product — DeepSeek Harness — can use it.
 > - Long-operation picks: long-running synchronous operations (builds, large batch scripts, long waits) are not recommended over MCP (host wall-clock cap) — call the CLI from the host shell (--timeout up to 3600s) or the DSH plugin surface (no host wall clock); this is also the usual shape for CI scenarios.
@@ -376,7 +376,7 @@ CLI/MCP ship as .NET self-contained executables, so users can run them with no d
 > The author personally uses the CLI most, mainly because debugging, improving, and updating it is more convenient. The author makes no special recommendation of any surface.
 
 > Q: **What models can use it smoothly?**  
-> A: The author uses GLM 5.x, Kimi K3, and DeepSeek v4.x. Models with native vision are recommended. NovaUnityUse post-processes UGUI object output to include layout information, so even a model without vision can, in most cases, build and debug UI without trouble.
+> A: The author uses GLM 5.x, Kimi K3, and DeepSeek v4.x. Models with native vision are recommended. UnityUse post-processes UGUI object output to include layout information, so even a model without vision can, in most cases, build and debug UI without trouble.
 
 > Q: **Why not use C#, Lua, or another existing language as the script?**  
 > A: C# has several traits that unfit it as a Unity editor-operation language:
@@ -403,15 +403,15 @@ CLI/MCP ship as .NET self-contained executables, so users can run them with no d
 > As a fallback: if you truly hit a task UCMD can't finish, you can still write a C# script, import it into the current assembly via the refresh_assets tool, and call the freshly-imported C# code from a UCMD script. For safety and efficiency reasons, UCMD is still recommended for the vast majority of editor-operation tasks; use the C# path only as the fallback when UCMD genuinely can't cope.
 
 > Q: **Does UCMD need to be learned separately?**  
-> A: UCMD is a language highly similar to C# but not identical, so yes, it needs learning. But every surface of NovaUnityUse carries its own reference docs, making it easy for the agent to learn before working; the agent's learning cost amortizes across long-task rounds; and good error guidance lets the agent return to track quickly after mistakes. Alternatives not built on a custom scripting language have their own learning costs too — loading tool descriptions into context, for instance, also spends tokens and adds tool-call rounds. On balance, the author judges that UCMD's advantages outweigh the burden of its learning cost.
+> A: UCMD is a language highly similar to C# but not identical, so yes, it needs learning. But every surface of UnityUse carries its own reference docs, making it easy for the agent to learn before working; the agent's learning cost amortizes across long-task rounds; and good error guidance lets the agent return to track quickly after mistakes. Alternatives not built on a custom scripting language have their own learning costs too — loading tool descriptions into context, for instance, also spends tokens and adds tool-call rounds. On balance, the author judges that UCMD's advantages outweigh the burden of its learning cost.
 
-> Q: **Does NovaUnityUse support / plan to build XXX feature?**  
-> A: NovaUnityUse focuses on being the bridge between harness products and the Unity editor, letting AI agents use Unity smoothly. The following capabilities fit better with the harness itself or with tools plugged into the harness:
-> - A full harness product. It will not become "an OpenClaw / Claude Code for driving Unity" — instead, you plug NovaUnityUse into the harness you already prefer: no data migration, no major rework of work habits, and your freedom to choose a harness stays fully preserved.
+> Q: **Does UnityUse support / plan to build XXX feature?**  
+> A: UnityUse focuses on being the bridge between harness products and the Unity editor, letting AI agents use Unity smoothly. The following capabilities fit better with the harness itself or with tools plugged into the harness:
+> - A full harness product. It will not become "an OpenClaw / Claude Code for driving Unity" — instead, you plug UnityUse into the harness you already prefer: no data migration, no major rework of work habits, and your freedom to choose a harness stays fully preserved.
 > - Tools that harness products normally integrate themselves, like file-editing tools and filesystem-management tools
 > - Asset-generation pipelines, like 3D-model and texture generation beyond what the Unity API offers
 
-> Some features contradict NovaUnityUse's design philosophy and positioning, so they are deliberately not built:
+> Some features contradict UnityUse's design philosophy and positioning, so they are deliberately not built:
 > - Thin wrappers of Unity APIs, like creating a GameObject
 > - A UCMD bytecode compiler or bytecode VM: UCMD's position is a scripting language for agents operating the Unity editor and runtime; the performance gains of bytecode execution don't cover the costs of the added complexity and debugging difficulty
 > - Fuller hot-reload support, module references, custom classes, coroutine/thread/Task scheduling for UCMD: these violate UCMD's position as "an agent-facing Unity editor and runtime operation language", and C# should not be reinvented. Within the principle of not violating UCMD's position, future evolution will narrow the syntax gaps with C# as much as possible.
@@ -431,7 +431,7 @@ CLI/MCP ship as .NET self-contained executables, so users can run them with no d
 - [USL timing scripts](Docs/USL.md) - the USL language design spec
 - [USL input recorder](Docs/USLRecorder.md) - record live operations into .usl scripts
 - [Script debugger](UnityUsePackage/Docs/ScriptDebugger.md) - the built-in Unity script debugging tool
-- [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - the AI agent Skill definition
+- [Agent Skill](UnityUseSkill/Template/SKILL.md) - the AI agent Skill definition
 
 ## License
 

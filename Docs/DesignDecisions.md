@@ -1080,6 +1080,18 @@ Unity 控制台——`get_logs` 永远查不到，agent 轮询观测脚本执行
 
 ---
 
+## 2026-12-07 产品更名：UnityUse（原 NovaUnityUse）
+
+**背景：** "Nova" 前缀自立项起无产品语义，仅取"新"意、用于区分既有的 Unity 控制方案。工程面（CLI 命令 `UnityUse`、exe、程序集与命名空间 `UnityUse.*`）一直就叫 UnityUse，品牌面叫 NovaUnityUse——名实分裂是长期品牌债。转公开（NU-79）前经查证 UnityUse 在 GitHub / npm / PyPI / ClawHub 全线未被占用，是更名的最后零成本窗口。
+
+**决定：** 产品名改为 UnityUse。同步更名：Unity 包 id `com.novaunity.use` → `com.unityuse.use`、dsh 插件包 `@novaunity/client-plugin-dsh` → `@unityuse/client-plugin-dsh`、发布归档名 `NovaUnityUse_<version>_<platform>` → `UnityUse_<version>_<platform>`、发布树 skill 目录 `unity_use_cli_skill` → `unity-use/`（对齐 Agent Skills 规范 name=目录名的强制项；规范同时禁止 name 字段含下划线，故旧目录名与新 name 永远无法自洽，这是比观感更硬的改名理由）、发现协议探针魔数 `NOVAUNITY_PROBE_V2` → `UNITYUSE_PROBE_V2`（发送/监听同发同改，1.0.0 与改名后实例无法互相发现——零用户期无实际影响）、GitHub 仓库 → `UnityUse`。
+
+**保持不改：** v1.0.0 release 页、`Docs/ReleaseNotes/v1.0.0.md`、CHANGELOG 已发布节、Archived/、本日志既有条目——更名前历史保留原名是诚实记录；`[1.0.1]` 起新名字面世，release note 首行注明 formerly NovaUnityUse。
+
+**代价与缓解：** "Unity" 成为名字的显著部分，商标注意义务高于 Nova 开头——生态惯例（unity-mcp / unity-cli 等第三方工具普遍含 Unity 词根）可接受，FAQ 的"与 Unity Technologies 无关联"声明保留为常设缓解。SkillHub slug 随更名定为 `unity-use`（per-OS 包 `unity-use-<rid>`，NU-168 同步更新）。
+
+---
+
 ## 附录：设计模式参考
 
 ### 添加新内置工具类的步骤

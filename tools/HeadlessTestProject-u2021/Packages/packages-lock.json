@@ -1,6 +1,6 @@
 {
   "dependencies": {
-    "com.novaunity.use": {
+    "com.unityuse.use": {
       "version": "file:unity_use_package",
       "depth": 0,
       "source": "embedded",

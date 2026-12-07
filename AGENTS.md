@@ -4,7 +4,7 @@ This file provides guidance to AI coding agents when working with code in this r
 
 ## Project Overview
 
-NovaUnityUse enables AI Agents to interact with Unity (Editor and Runtime Player) via CLI and MCP. It also provides standalone Unity editor enhancements (hierarchy context menus, UCMD script debugger, addon system). The project consists of four components:
+UnityUse enables AI Agents to interact with Unity (Editor and Runtime Player) via CLI and MCP. It also provides standalone Unity editor enhancements (hierarchy context menus, UCMD script debugger, addon system). The project consists of four components:
 
 - **UnityMcpServer**: .NET 10.0 MCP Server (C#) - interfaces with AI Agents via stdio
 - **UnityUsePackage**: Unity package (C#) - interfaces with Unity via Editor API and runtime MonoBehaviour, contains UCMD script executor
@@ -35,7 +35,7 @@ npx @modelcontextprotocol/inspector dotnet run -p UnityMcpServer
 cd UnityUseCli && dotnet run -- scan
 
 # Or the published CLI (no dotnet needed):
-#   Publish/NovaUnityUse_Latest/win-x64/unity_use_cli_skill/bin/UnityUse.exe
+#   Publish/UnityUse_Latest/win-x64/unity-use/bin/UnityUse.exe
 # Notes: `pair` takes a project path (full, path suffix like `Dev/MyGame`, or just the
 # project folder name), the FULL pipe name (e.g. `unity_use_myproject_a1b2c3d4`), or
 # host:port — pipe names carry a path-hash suffix (2026-10-27); scan lists them with
@@ -207,7 +207,7 @@ diff before.txt after.txt                  # every change must be intentional; u
 
 ## Continuous Integration (GitHub Actions)
 
-Repo is hosted on GitHub (`Barbarbarbarian/NovaUnityUseSkillMcp`), so CI is GitHub Actions. Two workflows:
+Repo is hosted on GitHub (`Barbarbarbarian/UnityUse`), so CI is GitHub Actions. Two workflows:
 
 - **`.github/workflows/ci.yml`** — runs on every push to master and every PR (GitHub-hosted ubuntu runners, no Unity needed):
   1. `build` — `dotnet build mcp-unity.sln -c Release` + CLI smoke test (`help`)
@@ -346,15 +346,15 @@ Note: a change that intentionally alters behavior of currently-valid scripts (no
 
 ## Addon System
 
-Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata comments. Located in `UnityUsePackage/Addons/`. Metadata parsing by `AddonScanner` (in `UnityUsePackage/Runtime/Commands/`, served to clients via the `list_addons` command) and `ScriptDebuggerWindow` (in Editor). Addons are discoverable via `list_addons` (CLI/MCP) or `Tools/NovaUnityUse/Browse Addons...` (Editor menu).
+Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata comments. Located in `UnityUsePackage/Addons/`. Metadata parsing by `AddonScanner` (in `UnityUsePackage/Runtime/Commands/`, served to clients via the `list_addons` command) and `ScriptDebuggerWindow` (in Editor). Addons are discoverable via `list_addons` (CLI/MCP) or `Tools/UnityUse/Browse Addons...` (Editor menu).
 
 ### Editor-side standalone features (no AI agent needed)
 
-- **Hierarchy context menu** (`GameObject/NovaUnityUse/`): Copy Scene Path, Copy Hierarchy, Copy Object Info — implemented in `HierarchyContextMenu.cs`
-- **Script Debugger** (`Tools/NovaUnityUse/Script Debugger`): Full UCMD IDE with syntax validation, execution, step debugging, variable inspection, parameter panel
-- **Addon Browser** (`Tools/NovaUnityUse/Browse Addons...`): `AddonBrowserPopup` scans and lists all addons with search/filter
+- **Hierarchy context menu** (`GameObject/UnityUse/`): Copy Scene Path, Copy Hierarchy, Copy Object Info — implemented in `HierarchyContextMenu.cs`
+- **Script Debugger** (`Tools/UnityUse/Script Debugger`): Full UCMD IDE with syntax validation, execution, step debugging, variable inspection, parameter panel
+- **Addon Browser** (`Tools/UnityUse/Browse Addons...`): `AddonBrowserPopup` scans and lists all addons with search/filter
 - **UcmdBehaviour components**: `UcmdFileBehaviour` (reference .ucmd file) and `UcmdInlineBehaviour` (inline script) — map UCMD functions to Unity lifecycle events, with custom Inspectors
-- **Control Panel** (`Tools/NovaUnityUse/Control Panel`): Service status, execution limit settings
+- **Control Panel** (`Tools/UnityUse/Control Panel`): Service status, execution limit settings
 
 ### Runtime Component Printer
 

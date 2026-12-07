@@ -276,7 +276,7 @@ namespace UnityUse.Editor
         {
             try
             {
-                const string ourPackageId = "com.novaunity.use";
+                const string ourPackageId = "com.unityuse.use";
                 var packagesRoot = Path.Combine(
                     Directory.GetParent(Application.dataPath)!.FullName, "Packages");
                 if (!Directory.Exists(packagesRoot)) return;

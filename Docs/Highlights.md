@@ -1,6 +1,6 @@
 # 项目亮点
 
-> NovaUnityUse 的能力清单,按"AI 用得顺、人用得顺、工程靠得住"三个维度组织。
+> UnityUse 的能力清单,按"AI 用得顺、人用得顺、工程靠得住"三个维度组织。
 > 每一条只陈述本项目做什么——具体用法见各链接文档。
 
 ---
@@ -110,7 +110,7 @@ agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——U
 ## 七、全链路调试与回归
 
 - **单步调试解释器**:断点、逐语句执行、变量快照——解释执行独有的调试深度
-- **内置脚本 IDE**(`Tools/NovaUnityUse/Script Debugger`):语法校验、多错误收集、执行、单步(Step Into / Run To Line)、变量面板、`@param` 自动生成参数控件
+- **内置脚本 IDE**(`Tools/UnityUse/Script Debugger`):语法校验、多错误收集、执行、单步(Step Into / Run To Line)、变量面板、`@param` 自动生成参数控件
 - **回归基建**:251 案例语料库 + dump-diff 仪式(CI 里做 baseline 门禁)、headless 测试 runner(一条命令全量回归)、Executor/SteppableExecutor 一致性 harness(33 案例零分叉)、T4 生成物漂移检查
 - **CI**:构建 + CLI 冒烟、语料门禁、生成物一致性、自托管 Unity 全量测试
 

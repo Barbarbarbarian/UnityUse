@@ -13,8 +13,8 @@
 
 | 入口 | 形态 |
 |---|---|
-| 面板 | `Tools → NovaUnityUse → Input Recorder`（本文主线） |
-| 热键 | `Ctrl+Alt+R`（ShortcutManager 注册项 `NovaUnityUse/Toggle Input Recording`；改键后捕获过滤自动跟随实际绑定） |
+| 面板 | `Tools → UnityUse → Input Recorder`（本文主线） |
+| 热键 | `Ctrl+Alt+R`（ShortcutManager 注册项 `UnityUse/Toggle Input Recording`；改键后捕获过滤自动跟随实际绑定） |
 
 入口共享同一个录制器单例，同一时刻至多一场录制。（CLI/MCP 的 record_input 已移除——录制由人发起；
 agent 拾取录制产物：`get_logs --filter "input_record finished"` 拿路径后直接读文件。）
@@ -45,7 +45,7 @@ agent 拾取录制产物：`get_logs --filter "input_record finished"` 拿路径
 
 ## 典型工作流
 
-1. 打开 `Tools → NovaUnityUse → Input Recorder`，点 **Enter Play Mode & Record**（已在 Play 中可直接开始，或用热键）。
+1. 打开 `Tools → UnityUse → Input Recorder`，点 **Enter Play Mode & Record**（已在 Play 中可直接开始，或用热键）。
 2. 像玩家一样操作：点击、拖拽、滚轮、键盘输入。
 3. 点 **Stop Recording & Save** 保存；录制中直接退出 Play 也会自动保存，并在脚本尾部注明。
 4. 产物是带 2-3 行元信息头（recorded/scene/viewport/module/frames）的 `.usl` 脚本。

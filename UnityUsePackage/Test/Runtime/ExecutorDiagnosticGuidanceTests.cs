@@ -112,7 +112,7 @@ namespace UnityUse.Test {
 			var ex = Assert.Throws<ScriptRuntimeException>(() =>
 				_testHelper.ExecuteScript("var i = 0; while (true) { i = i + 1; }"));
 			StringAssert.Contains("'Max Loop Count'", ex!.Message);
-			StringAssert.Contains("Tools > NovaUnityUse > Control Panel", ex.Message);
+			StringAssert.Contains("Tools > UnityUse > Control Panel", ex.Message);
 			StringAssert.Contains(".Count()", ex.Message);
 		}
 

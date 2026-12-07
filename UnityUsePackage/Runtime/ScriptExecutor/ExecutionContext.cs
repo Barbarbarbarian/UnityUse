@@ -150,7 +150,7 @@ namespace UnityUse.ScriptExecutor
                 $"UnityEngine.Object creation limit exceeded ({ObjectCreateCount} creations, " +
                 $"max {MaxObjectCreateCount} per script — only GameObject/Component/asset objects " +
                 "count; value-type temporaries like Vector3/Color are not limited). " +
-                "To proceed: ask the user to raise the limit in Tools > NovaUnityUse > Control Panel (Script Execution Limits), " +
+                "To proceed: ask the user to raise the limit in Tools > UnityUse > Control Panel (Script Execution Limits), " +
                 "or split the work into multiple smaller scripts / execute_script batches.";
             var last = DescribeLastCreatedObjects();
             return last != null ? message + " " + last : message;

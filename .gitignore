@@ -27,7 +27,7 @@ UnityUseCli/releases/
 InputRecordings/
 
 # Published skill packages
-NovaUnityUseSkill/Publish/
+UnityUseSkill/Publish/
 
 # CLI build outputs
 UnityUseCli/win-x64/

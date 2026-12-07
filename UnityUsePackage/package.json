@@ -1,10 +1,10 @@
 {
-  "name": "com.novaunity.use",
-  "displayName": "Nova Unity Use",
+  "name": "com.unityuse.use",
+  "displayName": "UnityUse",
   "version": "1.0.0",
   "license": "Apache-2.0",
   "unity": "2021.3",
-  "description": "Unity Editor package for NovaUnityUse - receives commands from UnityUse CLI/MCP/DSH clients and executes them against the Unity API; editor enhancements (Script Debugger, Addon browser) work standalone",
+  "description": "Unity Editor package for UnityUse - receives commands from UnityUse CLI/MCP/DSH clients and executes them against the Unity API; editor enhancements (Script Debugger, Addon browser) work standalone",
   "keywords": [
     "agent",
     "cli",

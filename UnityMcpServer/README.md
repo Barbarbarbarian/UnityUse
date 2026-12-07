@@ -1,11 +1,11 @@
-# UnityMcpServer（NovaUnityUse 的 MCP Server）
+# UnityMcpServer（UnityUse 的 MCP Server）
 
-NovaUnityUse 的 MCP Server 端，作为 AI Agent 与 Unity（编辑器 / 打包后 Player）之间的桥梁。
+UnityUse 的 MCP Server 端，作为 AI Agent 与 Unity（编辑器 / 打包后 Player）之间的桥梁。
 
 > **相关文档**
 > - [设计决策](../Docs/DesignDecisions.md) - 设计理念与决策记录
 > - [架构设计](../Docs/ARCHITECTURE.md) - 整体架构概览
-> - [操作速查](../NovaUnityUseSkill/Template/SKILL.md) - Agent 侧命令速查（工具接口真源是 tools/list 的 schema）
+> - [操作速查](../UnityUseSkill/Template/SKILL.md) - Agent 侧命令速查（工具接口真源是 tools/list 的 schema）
 
 ---
 

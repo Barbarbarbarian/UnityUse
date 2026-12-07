@@ -14,7 +14,7 @@ import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
 from pathlib import Path
 
-NOVA_COLOR = "#2d7d46"   # matches the README mermaid NovaUnityUse class fill
+NOVA_COLOR = "#2d7d46"   # matches the README mermaid UnityUse class fill
 ALT_COLOR = "#9aa0a6"
 
 def bar_chart(values, labels, title, ylabel, out, format_value):
@@ -33,7 +33,7 @@ def bar_chart(values, labels, title, ylabel, out, format_value):
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     ax.tick_params(labelsize=11)
-    ax.legend(handles=[Patch(facecolor=NOVA_COLOR, label="NovaUnityUse"),
+    ax.legend(handles=[Patch(facecolor=NOVA_COLOR, label="UnityUse"),
                        Patch(facecolor=ALT_COLOR, label="Alternatives")],
               fontsize=10, frameon=False)
     fig.tight_layout()

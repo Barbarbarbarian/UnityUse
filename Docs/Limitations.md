@@ -1,6 +1,6 @@
-# NovaUnityUse 功能边界（Limitations）
+# UnityUse 功能边界（Limitations）
 
-> 本文档从**实际工作流视角**列出 NovaUnityUse 做不到、做不好或只能绕行的事，如实声明。
+> 本文档从**实际工作流视角**列出 UnityUse 做不到、做不好或只能绕行的事，如实声明。
 > 机制类边界（安全类目定界表、语言不支持清单、产品 Non-Goals）的权威版本在各自文档，
 > 本文只在指针节索引、不重复。配套阅读：[用户手册](UserManual.md)、[C# 兼容性](CSharpCompatibility.md)、[UCMD 语言速成](Embedded/script_ref/overview.md)。
 

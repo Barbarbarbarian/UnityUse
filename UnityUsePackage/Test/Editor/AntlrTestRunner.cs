@@ -42,7 +42,7 @@ namespace UnityUse.Test.Editor
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(resultsPath)!);
                 var sb = new StringBuilder();
-                sb.AppendLine($"# NovaUnityUse headless test run");
+                sb.AppendLine($"# UnityUse headless test run");
                 sb.AppendLine($"# finished: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
                 sb.AppendLine($"passed={passed} failed={failed}");
                 sb.AppendLine();

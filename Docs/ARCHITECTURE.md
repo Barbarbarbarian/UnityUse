@@ -1,4 +1,4 @@
-# Nova Unity MCP 架构
+# UnityUse 架构
 
 > **相关文档**
 > - [脚本语言](Embedded/script_ref/overview.md) - 脚本语法（章节目录，`script_ref` 工具同源）
@@ -157,7 +157,7 @@ UnityUsePackage 负责创建和监听命名管道，与 MCP Server/CLI 进行通
 
 ## TCP + UDP 发现（局域网 Runtime）
 
-Runtime Player 可启用 TCP 服务器（默认端口 62211），并绑定 UDP 19876 作为发现端点（发现协议 v2）。CLI/MCP 的 `scan` 命令从**随机端口**向 `255.255.255.255:19876` 广播探测包（魔数 `NOVAUNITY_PROBE_V2`），Player 收到后把信标 JSON 单播回复到探测来源端口，自动发现局域网内的 Runtime 实例。
+Runtime Player 可启用 TCP 服务器（默认端口 62211），并绑定 UDP 19876 作为发现端点（发现协议 v2）。CLI/MCP 的 `scan` 命令从**随机端口**向 `255.255.255.255:19876` 广播探测包（魔数 `UNITYUSE_PROBE_V2`），Player 收到后把信标 JSON 单播回复到探测来源端口，自动发现局域网内的 Runtime 实例。
 
 两端默认关：Player 侧 `UnityUseRuntimeServer._enableLanDiscovery` 默认 false（不响应探测，host:port 直连不受影响）；客户端仅在显式请求时发探测——CLI `scan/pair --include-lan`、MCP `include_lan=true`，其余路径（含无配置自动发现）只枚举本机命名管道。协议反转的原因：v1（Player 周期广播、客户端绑 19876 收）会让客户端进程收到"未请求的入站包"——Windows 防火墙对 UnityUse.exe / UnityMcpServer.exe 弹"允许访问"对话框（且只在局域网恰有广播时弹，表现为"初始化时有时弹窗"）。v2 客户端只收"自己探测的单播回复"（匹配出站会话状态），防火墙不弹；Player 侧的 UDP 监听与既有 TCP 监听共享同一 per-exe 防火墙授权，不新增弹窗。**跨版本兼容（BREAKING）**：只广播不回探测的 v1 Player 不再被 v2 客户端发现，反之亦然——远程 Player 属实验特性，按同版本部署对待。同机多个 Player 时只有第一个能绑 19876 响应探测（Windows 上 SO_REUSEADDR 对 UDP 语义不可靠；其余实例仍可 host:port 直连）。
 
@@ -196,7 +196,7 @@ UnityUsePackage 与 MCP Server/CLI 之间使用 **Named Pipe 或 TCP** 进行通
 
 ## 序列化格式
 
-Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列化。
+UnityUse Package 与 MCP Server 之间使用 **JSON** 进行消息序列化。
 
 - **MCP Server 端**：使用 `System.Text.Json` 的 snake_case 命名策略
 - **Unity 端**：使用 `Newtonsoft.Json`
@@ -235,7 +235,7 @@ Nova Unity MCP Package 与 MCP Server 之间使用 **JSON** 进行消息序列�
 | `script_ref` | 获取 UCMD 脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
 | `usl_ref` | 获取 USL 时序脚本语言参考（AI 自助；CLI 同名命令） | ✓ | - |
 
-工具接口由 `UnityUse help <command>` 与 MCP tools/list 自文档渲染；操作速查见 [SKILL.md](../NovaUnityUseSkill/Template/SKILL.md)，脚本语法详见[脚本语言章节目录](Embedded/script_ref/overview.md)。
+工具接口由 `UnityUse help <command>` 与 MCP tools/list 自文档渲染；操作速查见 [SKILL.md](../UnityUseSkill/Template/SKILL.md)，脚本语法详见[脚本语言章节目录](Embedded/script_ref/overview.md)。
 
 ---
 
@@ -319,4 +319,4 @@ MCP Server 采用 **无状态连接模式**：
 1. 在 MCP Server 中定义工具类和方法，添加 `[McpServerTool]` 特性
 2. 在 UnityUsePackage 中实现对应的命令处理（Editor 端 `Editor/Commands/`，Runtime 端 `Runtime/Commands/RuntimeCommands.cs`）
 3. 如需在 Editor 和 Runtime 间共享逻辑，放入 `Runtime/Utils/`（如 `SceneSearch`、`SceneHierarchy`）
-4. 更新命令 `help` 元数据与 [SKILL.md](../NovaUnityUseSkill/Template/SKILL.md) 快查表，本文档随动
+4. 更新命令 `help` 元数据与 [SKILL.md](../UnityUseSkill/Template/SKILL.md) 快查表，本文档随动

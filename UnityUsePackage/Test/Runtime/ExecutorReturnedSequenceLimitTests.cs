@@ -57,7 +57,7 @@ return big;");
 			StringAssert.Contains("List`1 with 500 elements, above the returned-sequence limit of 100", result.error.message);
 			StringAssert.Contains("nothing was returned", result.error.message);
 			StringAssert.Contains(".Skip(n).Take(100).ToList()", result.error.message);
-			StringAssert.Contains("'Max Returned Sequence' in Tools > NovaUnityUse > Control Panel", result.error.message);
+			StringAssert.Contains("'Max Returned Sequence' in Tools > UnityUse > Control Panel", result.error.message);
 			StringAssert.Contains("returned-sequence limit of 100 elements", AssertWithheld(result));
 		}
 

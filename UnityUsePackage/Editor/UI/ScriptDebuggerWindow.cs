@@ -38,7 +38,7 @@ namespace UnityUse.Editor.UI
     /// </summary>
     internal class ScriptDebuggerWindow : EditorWindow
     {
-        private const string MenuPath = "Tools/NovaUnityUse/Script Debugger";
+        private const string MenuPath = "Tools/UnityUse/Script Debugger";
 
         // 脚本内容
         private string _scriptContent = "";

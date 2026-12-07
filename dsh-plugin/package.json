@@ -1,6 +1,6 @@
 {
-  "name": "@novaunity/client-plugin-dsh",
-  "description": "DeepSeek Harness plugin client for NovaUnityUse — drives Unity Editor/Player over the existing stateless UnityUse protocol",
+  "name": "@unityuse/client-plugin-dsh",
+  "description": "DeepSeek Harness plugin client for UnityUse — drives Unity Editor/Player over the existing stateless UnityUse protocol",
   "version": "1.0.0",
   "private": true,
   "type": "module",

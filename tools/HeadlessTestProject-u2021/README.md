@@ -1,4 +1,4 @@
-Headless test host project for the NovaUnityUse package.
+Headless test host project for the UnityUse package.
 
 Do not open this in an interactive editor alongside another project unless needed;
 its purpose is to be driven by `tools/headless-tests/run-tests.ps1` (Unity batchmode).

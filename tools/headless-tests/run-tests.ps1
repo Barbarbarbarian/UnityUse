@@ -1,4 +1,4 @@
-﻿# Run the full NovaUnityUse package test suite headlessly (no GUI, no live editor).
+﻿﻿# Run the full UnityUse package test suite headlessly (no GUI, no live editor).
 #
 #   powershell tools/headless-tests/run-tests.ps1
 #

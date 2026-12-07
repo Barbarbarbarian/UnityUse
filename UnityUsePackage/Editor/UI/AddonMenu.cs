@@ -14,7 +14,7 @@ namespace UnityUse.Editor.UI
     /// </summary>
     internal static class AddonMenu
     {
-        private const string MenuPath = "Tools/NovaUnityUse/";
+        private const string MenuPath = "Tools/UnityUse/";
 
         internal struct AddonEntry
         {

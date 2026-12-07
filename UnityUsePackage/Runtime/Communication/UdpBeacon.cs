@@ -12,7 +12,7 @@ namespace UnityUse.Runtime.Communication
 {
     /// <summary>
     /// UDP 发现端点（发现协议 v2，2026-10-19）。绑定 UDP 19876 等待客户端的
-    /// PROBE 探测包（魔数 NOVAUNITY_PROBE_V2），收到后把信标 JSON 单播回复到
+    /// PROBE 探测包（魔数 UNITYUSE_PROBE_V2），收到后把信标 JSON 单播回复到
     /// 探测包的来源端口。
     ///
     /// 协议反转的动机（v1 是 Player 周期性全网广播、客户端绑 19876 收）：
@@ -37,7 +37,7 @@ namespace UnityUse.Runtime.Communication
     {
         public const int BeaconPort = 19876;
         /// <summary>探测包魔数（ASCII）。客户端据此识别协议、避免误回复任意 UDP 流量。</summary>
-        public const string ProbeMagic = "NOVAUNITY_PROBE_V2";
+        public const string ProbeMagic = "UNITYUSE_PROBE_V2";
         private const float IpRefreshInterval = 30f;
 
         private readonly string _name;

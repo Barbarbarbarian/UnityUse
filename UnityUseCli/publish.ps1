@@ -42,7 +42,7 @@ $BinDir = Join-Path $OutputDir "bin"
 Invoke-DotNetPublish -ProjectPath (Join-Path $PSScriptRoot "UnityUseCli.csproj") -Runtime $Platform -OutputDir $BinDir -ArtifactsPath $ArtifactsPath
 
 # 2. Copy the CLI SKILL
-Copy-Item -Path (Join-Path $RepoRoot "NovaUnityUseSkill/Template/SKILL.md") -Destination (Join-Path $OutputDir "SKILL.md") -Force
+Copy-Item -Path (Join-Path $RepoRoot "UnityUseSkill/Template/SKILL.md") -Destination (Join-Path $OutputDir "SKILL.md") -Force
 
 # 3. Copy reference docs
 $ReferencesDir = Join-Path $OutputDir "references"

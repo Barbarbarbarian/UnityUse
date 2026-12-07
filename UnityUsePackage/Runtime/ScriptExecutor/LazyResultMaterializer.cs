@@ -263,7 +263,7 @@ namespace UnityUse.ScriptExecutor
 
         private static string LimitGuidance(int limit) =>
             "Page through it with .Skip(n).Take(" + limit + ").ToList(), narrow / aggregate the data, or ask the user " +
-            "to raise 'Max Returned Sequence' in Tools > NovaUnityUse > Control Panel (Execution Limits).";
+            "to raise 'Max Returned Sequence' in Tools > UnityUse > Control Panel (Execution Limits).";
 
         private static string Describe(object? item)
         {

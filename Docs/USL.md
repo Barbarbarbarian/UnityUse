@@ -613,8 +613,8 @@ Player 是一等公民场景（TCP + beacon 链路现成，`click_ui`/`execute_s
 
 | 入口 | 形态 |
 |---|---|
-| 热键 | `Ctrl+Alt+R`（默认，ShortcutManager 注册为 `NovaUnityUse/Toggle Input Recording`，用户可改键；改键后捕获过滤自动跟随） |
-| 面板 | `Tools/NovaUnityUse/Input Recorder`（Enter Play Mode & Record / Pause Recording⇄Resume Recording / Stop Recording & Save / Discard / Live feed / Settings） |
+| 热键 | `Ctrl+Alt+R`（默认，ShortcutManager 注册为 `UnityUse/Toggle Input Recording`，用户可改键；改键后捕获过滤自动跟随） |
+| 面板 | `Tools/UnityUse/Input Recorder`（Enter Play Mode & Record / Pause Recording⇄Resume Recording / Stop Recording & Save / Discard / Live feed / Settings） |
 
 **agent 拾取回路**（人录完 → agent 接手）：`get_logs --filter "input_record finished"` 拿输出路径（marker 带 `path=`），直接读文件即可改写/回放。
 

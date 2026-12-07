@@ -1,4 +1,4 @@
-# dsh-plugin — NovaUnityUse 的 DeepSeek Harness 插件
+# dsh-plugin — UnityUse 的 DeepSeek Harness 插件
 
 以 DSH 插件形式驱动 Unity Editor/Player，走**现有 stateless UnityUse 协议**（4 字节长度前缀
 + JSON，一命令一连接），与 UnityUseCli 平级——不改协议、不改 UnityUsePackage。
@@ -9,7 +9,7 @@
 
 ```sh
 dsh plugin --profile <name> add <repo>/dsh-plugin
-dsh --profile <name> --dump-config   # 应看到 "# == @novaunity/client-plugin-dsh" 层
+dsh --profile <name> --dump-config   # 应看到 "# == @unityuse/client-plugin-dsh" 层
 ```
 
 ## 工具面

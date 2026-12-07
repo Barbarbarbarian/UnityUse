@@ -49,7 +49,7 @@ namespace UnityUse.ScriptExecutor
             "verify the current state (get_object / find_objects) instead of re-running. " +
             "To fit: do bulk work with native calls instead of element-wise loops (.Count() / .Max() / .Min() / " +
             ".Sum() / .Where(...).ToList(), array .Length, mesh.triangles.Length iterate inside C# and do not " +
-            "count as loop iterations), or ask the user to raise 'Max Loop Count' in Tools > NovaUnityUse > " +
+            "count as loop iterations), or ask the user to raise 'Max Loop Count' in Tools > UnityUse > " +
             "Control Panel (Execution Limits) — scripts cannot change it.";
 
 

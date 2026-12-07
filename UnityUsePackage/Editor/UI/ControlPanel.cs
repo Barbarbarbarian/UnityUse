@@ -12,7 +12,7 @@ namespace UnityUse.Editor.UI
     /// </summary>
     internal class ControlPanel : EditorWindow
     {
-        private const string MenuPath = "Tools/NovaUnityUse/Control Panel";
+        private const string MenuPath = "Tools/UnityUse/Control Panel";
 
         private Vector2 _logScrollPosition;
         private readonly List<LogEntry> _logs = new();

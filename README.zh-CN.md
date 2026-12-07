@@ -1,10 +1,10 @@
 [English](README.md) | 简体中文
 
-# NovaUnityUse
+# UnityUse
 
 > Script is (almost) All You Need.
 
-NovaUnityUse 让您的 AI Agent 顺畅、高效、安全地操控 Unity——用两套为此专造的脚本语言（Unity 操作命令语言 UCMD、Unity 时序脚本语言 USL）减少工具调用轮次、执行时长与词元消耗；靠执行脚本无法高效完成的功能由数量精简的一组工具兜底。您的 AI Agent 可以用它完整执行从配置、修改到验证的闭环 Unity 操作：
+UnityUse 让您的 AI Agent 顺畅、高效、安全地操控 Unity——用两套为此专造的脚本语言（Unity 操作命令语言 UCMD、Unity 时序脚本语言 USL）减少工具调用轮次、执行时长与词元消耗；靠执行脚本无法高效完成的功能由数量精简的一组工具兜底。您的 AI Agent 可以用它完整执行从配置、修改到验证的闭环 Unity 操作：
 
 - 探测项目与场景信息
 - 搭建场景、批量配置组件
@@ -13,15 +13,15 @@ NovaUnityUse 让您的 AI Agent 顺畅、高效、安全地操控 Unity——用
 - 在多个 agent 会话之间交错工作；在多个 Unity 项目之间并行工作
 - 组合上述能力，配合 Harness（如 Claude Code、DeepSeek Harness 等）自带的工具，以及您在其上配置的其他 MCP、Skill，自动在 Unity 里实现完整功能特性
 
-NovaUnityUse 提供三种 Harness 接入形式（任选其一）：MCP, Skill/CLI, DeepSeek Harness Plugin
+UnityUse 提供三种 Harness 接入形式（任选其一）：MCP, Skill/CLI, DeepSeek Harness Plugin
 
 <p align="center">
   <img src="Docs/Img/ATP_synthase_Demo.gif" width="720" alt="ATP 合酶旋转催化教学演示 GIF"/>
   <br>
-  <em>AI Agent 用 NovaUnityUse 端到端搭建的 ATP 合酶旋转催化教学演示。如图所示：211 个 GameObject（789 个序列化对象），9 个自写 MonoBehaviour 的 33 个实例驱动 227 个序列化字段槽位；26 万顶点的磷脂双分子层；23 个世界标注；9 按钮中文 HUD。整个场景由 7 个 UCMD 脚本搭建；因 UCMD 的沙盒安全限制、循环次数上限与语法表达范围，仅在网格编辑操作上调用一个编辑期 C# 辅助类；运行时行为由 12 个运行时 C# 类（9 个 MonoBehaviour + 3 个工具类）实现；129 个 EditMode 测试守护以上全部。几何按冷冻电镜结构 6J5J 逐链实测（1 单位 = 1 nm）；机制——每转动一圈产生 8 H⁺ / 3 ATP、质子在 a 亚基两条半通道之间随环转动、β 每 120° 在「松散 → 紧密 → 开放」状态之间轮换——逐条对得上文献。本场景的早期迭代版本是下方跨工具基准评测的参照对象（页首动图为当前状态）。</em>
+  <em>AI Agent 用 UnityUse 端到端搭建的 ATP 合酶旋转催化教学演示。如图所示：211 个 GameObject（789 个序列化对象），9 个自写 MonoBehaviour 的 33 个实例驱动 227 个序列化字段槽位；26 万顶点的磷脂双分子层；23 个世界标注；9 按钮中文 HUD。整个场景由 7 个 UCMD 脚本搭建；因 UCMD 的沙盒安全限制、循环次数上限与语法表达范围，仅在网格编辑操作上调用一个编辑期 C# 辅助类；运行时行为由 12 个运行时 C# 类（9 个 MonoBehaviour + 3 个工具类）实现；129 个 EditMode 测试守护以上全部。几何按冷冻电镜结构 6J5J 逐链实测（1 单位 = 1 nm）；机制——每转动一圈产生 8 H⁺ / 3 ATP、质子在 a 亚基两条半通道之间随环转动、β 每 120° 在「松散 → 紧密 → 开放」状态之间轮换——逐条对得上文献。本场景的早期迭代版本是下方跨工具基准评测的参照对象（页首动图为当前状态）。</em>
 </p>
 
-## 为什么选择 NovaUnityUse
+## 为什么选择 UnityUse
 
 > "Less, but Better." — Dieter Rams
 
@@ -45,24 +45,24 @@ NovaUnityUse 提供三种 Harness 接入形式（任选其一）：MCP, Skill/CL
 
 就本项目与其他相似产品的经济性指标，作者进行了基准测评。基准测评任务是：按照给定的形式化规格文件，完整复刻一个 ATP 合酶工作原理教学演示场景。经济性指标包含总词元消耗（输入未命中缓存、输入命中缓存、输出之和）、工具调用轮次两个直接关系到成本和执行时长的项目。每个产品的测试使用 subagents 隔离上下文，并使用同一种模型，连续执行三次测试。结果显示，在所有产品均完成测试任务的情况下，本项目在经济性指标上全面占优：
 
-- **词元总量（n=3 均值）**：NovaUnityUse 8.4M–10.9M；同类方案 16.7M–24.5M
-- **工具调用轮次（n=3 均值）**：NovaUnityUse **58.3–74.3** 次/链；四家同类方案 **113.0–139.3** 次/链
+- **词元总量（n=3 均值）**：UnityUse 8.4M–10.9M；同类方案 16.7M–24.5M
+- **工具调用轮次（n=3 均值）**：UnityUse **58.3–74.3** 次/链；四家同类方案 **113.0–139.3** 次/链
 
 <p align="center">
-  <img src="Docs/Img/bench-tokens.png" width="49%" alt="链级词元总量对比（n=3 均值）：NovaUnityUse CLI/MCP/DSH 9.4M/8.4M/10.9M，四家同类方案 16.7M–24.5M"/>
-  <img src="Docs/Img/bench-rounds.png" width="49%" alt="工具调用轮次对比（n=3 均值）：NovaUnityUse CLI/MCP/DSH 65.3/58.3/74.3，四家同类方案 113.0–139.3"/>
+  <img src="Docs/Img/bench-tokens.png" width="49%" alt="链级词元总量对比（n=3 均值）：UnityUse CLI/MCP/DSH 9.4M/8.4M/10.9M，四家同类方案 16.7M–24.5M"/>
+  <img src="Docs/Img/bench-rounds.png" width="49%" alt="工具调用轮次对比（n=3 均值）：UnityUse CLI/MCP/DSH 65.3/58.3/74.3，四家同类方案 113.0–139.3"/>
 </p>
 
-完整方法学与逐项数据（质量对齐判据、防作弊规则、缓存随机性对词元统计的影响、单检查词元与参考费用）见 [v1.0.0 Release Note](https://github.com/Barbarbarbarian/NovaUnityUseSkillMcp/releases/tag/v1.0.0#performance)。
+完整方法学与逐项数据（质量对齐判据、防作弊规则、缓存随机性对词元统计的影响、单检查词元与参考费用）见 [v1.0.0 Release Note](https://github.com/Barbarbarbarian/UnityUse/releases/tag/v1.0.0#performance)。
 
-## NovaUnityUse 与 Harness 关系示意
-下图是一个接入 NovaUnityUse 的典型 Harness 配置，覆盖完整的 Unity 开发流程：
+## UnityUse 与 Harness 关系示意
+下图是一个接入 UnityUse 的典型 Harness 配置，覆盖完整的 Unity 开发流程：
 
 ```mermaid
 flowchart LR
     AGENT["Harness（Claude Code / DeepSeek Harness 等，任选其一）"]
 
-    subgraph NU["NovaUnityUse 接入（三选一）"]
+    subgraph NU["UnityUse 接入（三选一）"]
         direction LR
         SKILL["Agent Skill<br/>（CLI + 参考文档）"]
         MCPS["MCP Server"]
@@ -116,11 +116,11 @@ flowchart LR
 
 ### 第 1 步：下载并解压发布包
 
-从 [Releases](https://github.com/Barbarbarbarian/NovaUnityUseSkillMcp/releases) 页下载发布包（如 `NovaUnityUse_<版本>_win-x64.zip`）并解压：
+从 [Releases](https://github.com/Barbarbarbarian/UnityUse/releases) 页下载发布包（如 `UnityUse_<版本>_win-x64.zip`）并解压：
 
 | 解压后目录/文件 | 内容 |
 |------|------|
-| `unity_use_cli_skill/` | CLI 可执行文件 + SKILL.md + 参考文档（Agent Skill 接入用） |
+| `unity-use/` | CLI 可执行文件 + SKILL.md + 参考文档（Agent Skill 接入用） |
 | `unity_use_mcp/` | `UnityMcpServer.exe`（MCP 接入用） |
 | `unity_use_package/` | UnityUsePackage（安装进 Unity 项目） |
 | `Limitations.md`、`THIRD-PARTY-NOTICES.md` | 功能边界总索引；第三方组件许可声明（ANTLR/ModelContextProtocol/Microsoft.Extensions 等） |
@@ -134,9 +134,9 @@ flowchart LR
 
 ### 第 3 步：接入 Harness
 
-> 三种接入形式能力等同（背后是同一 UnityUse 服务、同一工具面），按你的 Harness 生态任选其一；NovaUnityUse 只补 Unity 域的能力拼图——与 Harness 自带工具、其他插件互为组合而非替代。
+> 三种接入形式能力等同（背后是同一 UnityUse 服务、同一工具面），按你的 Harness 生态任选其一；UnityUse 只补 Unity 域的能力拼图——与 Harness 自带工具、其他插件互为组合而非替代。
 
-- Agent Skill/CLI——无需配置常驻进程：把 `unity_use_cli_skill/` 目录配置到 AI Agent 的 skills 目录，Agent 自动识别并使用其中的 UnityUse CLI 控制 Unity。
+- Agent Skill/CLI——无需配置常驻进程：把 `unity-use/` 目录配置到 AI Agent 的 skills 目录，Agent 自动识别并使用其中的 UnityUse CLI 控制 Unity。
 - **MCP**——按照你的 Harness 的配置指引，在 Agent 的 MCP 配置中注册 `UnityMcpServer`。以 Claude Code 的 `.mcp.json` 为例：
 
 ```json
@@ -149,17 +149,17 @@ flowchart LR
 }
 ```
 
-- **DeepSeek 插件（DSH）**——DeepSeek Harness 用户的原生接入：把发布包中的 `novaunity-client-plugin-dsh-<版本>.tgz` 安装进 DeepSeek Harness，同一套核心工具以宿主原生工具面暴露（无需 schema 发现），与 Harness 同进程、结构化错误与提示原生透传。
+- **DeepSeek 插件（DSH）**——DeepSeek Harness 用户的原生接入：把发布包中的 `unityuse-client-plugin-dsh-<版本>.tgz` 安装进 DeepSeek Harness，同一套核心工具以宿主原生工具面暴露（无需 schema 发现），与 Harness 同进程、结构化错误与提示原生透传。
 
 三种接入形式均自带 `workflow` / `script_ref` / `usl_ref` 自助文档工具。
 
-> **验收**：Unity 菜单 **Tools > NovaUnityUse > Control Panel** 确认服务显示运行中，然后给 AI 一句指令："看看打开的 Unity 场景里有哪些物体"。
+> **验收**：Unity 菜单 **Tools > UnityUse > Control Panel** 确认服务显示运行中，然后给 AI 一句指令："看看打开的 Unity 场景里有哪些物体"。
 
 ## 使用案例
 
-> 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > NovaUnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
+> 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > UnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
 
-- **从空项目全自动搭建完整演示**："从空场景（仅含 UI 素材包）搭建一个 ATP 合酶旋转催化教学演示：F0/F1 结构与质子流、β 三态循环、计数器、交互 UI、三个相机机位，并配测试与 README——机制正确（每转 8 个 H⁺、3 个 ATP）"。整场搭建经四轮迭代全部只通过 NovaUnityUse 驱动，全程无手工编辑；页首动图为该演示的当前状态
+- **从空项目全自动搭建完整演示**："从空场景（仅含 UI 素材包）搭建一个 ATP 合酶旋转催化教学演示：F0/F1 结构与质子流、β 三态循环、计数器、交互 UI、三个相机机位，并配测试与 README——机制正确（每转 8 个 H⁺、3 个 ATP）"。整场搭建经四轮迭代全部只通过 UnityUse 驱动，全程无手工编辑；页首动图为该演示的当前状态
 - **按人工验收反馈多轮迭代**：逐条给出验收发现（"slider 拖不动"、"ADP+Pi 应是两个模型"、"γ 凸轮相位与状态波不同步"），要求"逐项修复，每项给数值验证（路径与通道标记最近距离 0.000），测试全部通过、零回退"——同一 agent 多轮续修，13/13 项闭环
 - **检测打开项目**："有哪些 Unity 项目现在被打开了？"
 - **在场景创建物体**："帮我在场景的 Canvas 里创建一个对话框，包含标题、说明、确定按钮、取消按钮"
@@ -167,7 +167,7 @@ flowchart LR
 - **配置场景**：（先复制场景物体路径）"请根据 @C:\Path\To\UnityProject\Configs\LevelConfig.csv 文件来配置场景里 Path/To/ObjsToConfig(InstanceID: 0123456) 下所有子物体的 ToBeConfigBehaviour 组件"
 - **使用自定义插件**："使用 @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd，按照 @"C:\Path\To\UnityProject\Docs\Spec.md" 里的说明，配置当前场景。"
 - **问题排查**：（先复制场景物体路径）"Path/To/Panel(InstanceID: 012345) 没有在点击按钮 Path/To/Button(InstanceID: 6543210) 点击后显示出来，为什么？编辑器已处于 Play Mode 并暂停，你来看一下"
-- **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello NovaUnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
+- **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello UnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
 - **UI 时序操作**："进 Play 后，把背包里 SlotA 的道具拖到 SlotB，等结算面板出现立刻点确认按钮"——帧级时序操作写进 `.usl` 交给 Unity 按帧执行（见"脚本系统"的 USL 节）
 
 ![创建简单场景案例的实际产出：分别用基本几何体与 ProBuilder 搭建的两座城堡](Docs/Img/Castles.png)
@@ -311,8 +311,8 @@ wait-until-active Canvas/MainHUD timeout 5s
 
 | 入口                                                         | 说明                                                                                                               |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| **Script Debugger** (`Tools/NovaUnityUse/Script Debugger`) | 完整的脚本 IDE：语法校验、多错误收集、执行、**单步调试**（Step Into / Run To Line）、变量快照、参数面板                                              |
-| **Addon 浏览器** (`Tools/NovaUnityUse/Browse Addons...`)      | 弹窗浏览/搜索所有 Addon，一键打开                                                                                             |
+| **Script Debugger** (`Tools/UnityUse/Script Debugger`) | 完整的脚本 IDE：语法校验、多错误收集、执行、**单步调试**（Step Into / Run To Line）、变量快照、参数面板                                              |
+| **Addon 浏览器** (`Tools/UnityUse/Browse Addons...`)      | 弹窗浏览/搜索所有 Addon，一键打开                                                                                             |
 | **UcmdFileBehaviour** 组件（实验特性）                             | 挂载到 GameObject，关联 `.ucmd` 文件，脚本中的 `Awake`/`Start`/`Update` 等函数自动映射到 Unity 生命周期；运行时改脚本后可热重载（Inspector 按钮，可保留同名变量） |
 | **UcmdInlineBehaviour** 组件（实验特性）                           | 脚本直接写在 Inspector 的 TextArea 中，无需外部文件，适合快速原型；同支持热重载                                                               |
 
@@ -358,17 +358,17 @@ CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户
 ## 常见问题
 
 > Q: **我们仍使用 Unity 2022 LTS，可以用吗？**  
-> A: 可以！作者自己的很多项目就是基于 Unity 2022、2021 的，NovaUnityUse 已经深度集成进作者自己维护老项目的工作流里。
+> A: 可以！作者自己的很多项目就是基于 Unity 2022、2021 的，UnityUse 已经深度集成进作者自己维护老项目的工作流里。
 
-> Q: **NovaUnityUse 与 XXX MCP/CLI/Skill 有什么关系？**  
-> A: NovaUnityUse 是为了解决作者工作中的痛点从零编写并连续改进几个月的，没有基于任何已有的官方或第三方项目，故其他方案的特性、限制等可能不适用本项目。本项目与 Unity Technologies/团结引擎官方无任何关联。
+> Q: **UnityUse 与 XXX MCP/CLI/Skill 有什么关系？**  
+> A: UnityUse 是为了解决作者工作中的痛点从零编写并连续改进几个月的，没有基于任何已有的官方或第三方项目，故其他方案的特性、限制等可能不适用本项目。本项目与 Unity Technologies/团结引擎官方无任何关联。
 
-> Q: **Unity 官方也有 MCP/CLI/Skill，NovaUnityUse 和它们有何区别？**  
-> A: Unity 官方的 MCP/CLI/Skill 能力各有不同：MCP 为接入 Unity 的接口，CLI 侧重驱动项目创建、CI 等业务，Skill 侧重提供 Unity 领域知识。且至少需要 Unity 6 以上版本。NovaUnityUse 的 MCP/CLI 能力高度相近，Skill 为对 CLI 的封装。NovaUnityUse 需要的最低版本为 Unity 2021。Unity 官方的方案包含资产创作功能，NovaUnityUse 不提供。
+> Q: **Unity 官方也有 MCP/CLI/Skill，UnityUse 和它们有何区别？**  
+> A: Unity 官方的 MCP/CLI/Skill 能力各有不同：MCP 为接入 Unity 的接口，CLI 侧重驱动项目创建、CI 等业务，Skill 侧重提供 Unity 领域知识。且至少需要 Unity 6 以上版本。UnityUse 的 MCP/CLI 能力高度相近，Skill 为对 CLI 的封装。UnityUse 需要的最低版本为 Unity 2021。Unity 官方的方案包含资产创作功能，UnityUse 不提供。
 
 > Q: **Skill, CLI, MCP, DSH 插件这几种接口我该用哪个？**  
 > A: 不同接口的后端完全一致，能力高度趋同，且均自带帮助文档。异步命令（刷新资产/测试/截图/USL）在三种接口下都立即返回 task_id、经 status 查询终态，不受宿主墙钟限制。有如下不同点值得注意：
-> - MCP：接口格式强制约束了使用结构化数据，通常工具调用成功率更高、更少出现命令字符转义相关错误，但每个 Agent 会话需要运行、常驻一个 NovaUnityUse MCP 程序实例；且 Harness 对单次工具调用普遍设有墙钟上限（数十秒到数分钟不等）——耗时长且同步的操作不适合走 MCP（异步命令不受影响）。
+> - MCP：接口格式强制约束了使用结构化数据，通常工具调用成功率更高、更少出现命令字符转义相关错误，但每个 Agent 会话需要运行、常驻一个 UnityUse MCP 程序实例；且 Harness 对单次工具调用普遍设有墙钟上限（数十秒到数分钟不等）——耗时长且同步的操作不适合走 MCP（异步命令不受影响）。
 > - CLI/Skill：CLI 为命令行程序，可由人类用户使用，同时对 Agent 操作流程做了深度优化。它不需常驻内存。Skill 为“CLI 程序 + 说明书文档”形式的包装，在 Harness 产品里配置更简单。CLI 自带了帮助文档，无需被 Skill 包装也可以使用。但更可能出现字符转义解析问题。退出码按错误类型区分，便于 shell 脚本分支处理。CLI 也可以脱离 Harness 产品，在无法使用 Harness 的平台人工操作用于调试——如作者自己曾使用它来在离网、未安装任何 Harness 产品的 Linux 虚拟机里调试 Unity 打包的程序。
 > - DSH 插件：与 DeepSeek Harness 在一个进程里，结构化错误与提示原生透传；等待类命令（Play/USL）支持 wait=true 一次调用拿到终态，且原生工具面无宿主墙钟（timeout_sec 上限 3600s、wait 等待预算无上限）。但仅 DeepSeek Harness 一个 Harness 产品能够使用。
 > - 长操作选型：耗时长且同步的操作（构建、大批量脚本、长等待）不建议走 MCP（宿主墙钟上限）——用宿主 shell 调 CLI（--timeout 上限 3600s）或 DSH 插件面（原生工具无宿主墙钟）；这也常是 CI 场景的推荐形态。
@@ -376,7 +376,7 @@ CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户
 > 作者自己常用的是 CLI 版本，但主要是因为调试、改进、更新更加便利。作者自己不对任何的接口形式做特别推荐。
 
 > Q: **需要什么样的模型能够顺利使用？**  
-> A: 作者自己使用 GLM 5.x，Kimi K3，DeepSeek v4.x。推荐使用带原生视觉能力的模型。NovaUnityUse 对 UGUI 物体信息输出有特殊处理，包含了布局信息，因此即使模型没有视觉能力，大多数情况下也可以顺利搭建与调试 UI。
+> A: 作者自己使用 GLM 5.x，Kimi K3，DeepSeek v4.x。推荐使用带原生视觉能力的模型。UnityUse 对 UGUI 物体信息输出有特殊处理，包含了布局信息，因此即使模型没有视觉能力，大多数情况下也可以顺利搭建与调试 UI。
 
 > Q: **为啥不直接用 C#、Lua 等作为脚本？**  
 > A: C# 有以下不适合作为 Unity 编辑器操作语言的特性：
@@ -403,15 +403,15 @@ CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户
 > 退一步讲，若真遇到了无法使用 UCMD 完成的任务，仍可通过写 C# 脚本、使用 refresh_assets 工具导入到当前程序集、用 UCMD 脚本来调用刚进入程序集的 C# 脚本执行流程。但基于安全性、效率等原因，仍推荐使用 UCMD 来进行绝大多数编辑器操作任务；仅当 UCMD 流程不能胜任时，使用 C# 流程作为兜底方案。
  
 > Q: **UCMD 需要单独学习吗？**  
-> A: UCMD 是一款与 C# 高度相似但仍不同的语言，故需要学习。但不同接口形式的 NovaUnityUse 均自带相关帮助说明方便 agent 在干活前学习，且 agent 的学习成本在长任务轮次中可被摊薄，且有良好的出错引导，让 agent 在犯错后可快速回到正轨继续工作。而且不基于自定义脚本语言的其他方案也有学习成本，如需加载工具说明进入上下文等，同样会消耗词元且增加工具调用轮次。综合来看，作者认为 UCMD 相对于其他方案带来的优势大过学习成本带来的负担。
+> A: UCMD 是一款与 C# 高度相似但仍不同的语言，故需要学习。但不同接口形式的 UnityUse 均自带相关帮助说明方便 agent 在干活前学习，且 agent 的学习成本在长任务轮次中可被摊薄，且有良好的出错引导，让 agent 在犯错后可快速回到正轨继续工作。而且不基于自定义脚本语言的其他方案也有学习成本，如需加载工具说明进入上下文等，同样会消耗词元且增加工具调用轮次。综合来看，作者认为 UCMD 相对于其他方案带来的优势大过学习成本带来的负担。
 
-> Q: **NovaUnityUse 是否支持/会做 XXX 特性？**  
-> A: NovaUnityUse 专注作为 Harness 产品与 Unity 编辑器之间的桥梁，让 AI Agent 能够顺畅使用 Unity。以下的能力更适合由 Harness 本身或其他接入 Harness 产品的工具提供：
-> - 完整 Harness 产品。不会做成「用于操控 Unity 的 OpenClaw / Claude Code」，而是让用户以自己最常用的 Harness 接入 NovaUnityUse——无需迁移数据、无需大改工作习惯，选择 Harness 的自由也完整保留。
+> Q: **UnityUse 是否支持/会做 XXX 特性？**  
+> A: UnityUse 专注作为 Harness 产品与 Unity 编辑器之间的桥梁，让 AI Agent 能够顺畅使用 Unity。以下的能力更适合由 Harness 本身或其他接入 Harness 产品的工具提供：
+> - 完整 Harness 产品。不会做成「用于操控 Unity 的 OpenClaw / Claude Code」，而是让用户以自己最常用的 Harness 接入 UnityUse——无需迁移数据、无需大改工作习惯，选择 Harness 的自由也完整保留。
 > - 通常由其他 Harness 产品集成的工具，如文件编辑工具、文件系统管理工具等
 > - 资产生成管线，如超越 Unity API 能力之外的三维模型、贴图生成能力
 
-> 部分功能与 NovaUnityUse 的设计理念和定位相抵触，故不做：
+> 部分功能与 UnityUse 的设计理念和定位相抵触，故不做：
 > - 对 Unity API 的简单封装，如创建 GameObject 等
 > - UCMD 字节码编译器、字节码虚拟机：UCMD 定位为让 Agent 操作 Unity 编辑器、运行时的脚本语言，以字节码形式执行带来的性能收益不足以覆盖其复杂度、调试难度上升带来的成本
 > - UCMD 的更全面的热更新支持、模块引用、自定义类、协程/线程/Task 调度等特性：违反 UCMD 作为“面向 Agent 的 Unity 编辑器、运行时操作语言”这一定位，且不该重新发明 C#。但在不违反 UCMD 定位的原则下，会在日后演进中尽可能减少与 C# 在语法上的差异。
@@ -431,7 +431,7 @@ CLI/MCP 以 .NET self-contained 二进制可执行文件形式发布，供用户
 - [USL 时序脚本](Docs/USL.md) - USL 语言设计规范
 - [USL 输入录制器](Docs/USLRecorder.md) - 把实时操作录成 .usl 脚本
 - [脚本调试器](UnityUsePackage/Docs/ScriptDebugger.md) - Unity 内置脚本调试工具
-- [Agent Skill](NovaUnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
+- [Agent Skill](UnityUseSkill/Template/SKILL.md) - AI Agent Skill 定义
 
 ## 许可证
 

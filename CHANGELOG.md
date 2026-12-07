@@ -18,6 +18,7 @@ it became a derived field), not official release dates.
 
 ### Changed
 
+- **Project renamed: UnityUse (formerly NovaUnityUse)** — the Nova prefix carried no product meaning; the brand now matches what users type (`UnityUse` CLI), the assemblies, and the namespaces that were already UnityUse*. Renames: Unity package id `com.novaunity.use` → `com.unityuse.use`, dsh plugin `@novaunity/client-plugin-dsh` → `@unityuse/client-plugin-dsh`, release archives `NovaUnityUse_<version>_<platform>` → `UnityUse_<version>_<platform>`, release skill directory `unity_use_cli_skill` → `unity-use`, discovery probe magic `NOVAUNITY_PROBE_V2` → `UNITYUSE_PROBE_V2`. v1.0.0 remains published under the old name; no functional changes
 - SKILL.md frontmatter enriched for skill-hub distribution: `slug` / `displayName` / `version` / `summary` / `license` / `compatibility` / `tags` / `metadata` added (Tencent SkillHub's required set plus the agentskills.io optional fields) and `allowed-tools` switched to the spec's space-separated form. The frontmatter version syncs from Directory.Build.props — a third sync leg alongside package.json and the dsh-plugin manifest, covered by the CI version-sync gate
 - Built-in addon metadata translated to English: `@description` / `@param` / `@returns` labels across 13 of 17 bundled addons (script bodies, parameter names, and defaults unchanged)
 - Package metadata translated to English: package.json description and sample entries, package README (Unity Package Manager display)
