@@ -225,23 +225,46 @@ if ($DshTgzPath) {
 $LatestPlatformDir = Join-Path $LatestDir $TargetPlatform
 Copy-Directory -Source $PlatformDir -Destination $LatestPlatformDir
 
-# 9. Compress（Linux/macOS 用 .tar.gz 保留可执行权限）
+# 9. Compress（Linux/macOS 用 .tar.gz；Windows 用 zip）
 $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
 $ZipFile = Join-Path $OutputRoot "UnityUse_${Version}_${TargetPlatform}$ext"
 Compress-Output -SourceDir $PlatformDir -OutputFile $ZipFile -TargetPlatform $TargetPlatform
 
+if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") {
+    # Windows NTFS 无 unix 权限位：bsdtar 直包的条目是 dirs 0777 / files 0666（发布
+    # 二进制无执行位，unix 上解包即 permission denied）。System32 bsdtar 不支持创建
+    # 侧 --mode（2026-12-07 实测）——用 python tarfile 流式重写归一并归一化模式：
+    # dirs 0755、发布二进制（UnityUse / UnityMcpServer）0755、其余文件 0644。
+    python (Join-Path $ScriptDir "tools/fix-tar-modes.py") $ZipFile
+    if ($LASTEXITCODE -ne 0) { throw "tar mode normalization failed for $ZipFile (exit $LASTEXITCODE)" }
+}
+
 # 10. Standalone skill archive (hub-upload unit): the complete unity-use/ dir
 #     (SKILL.md + bin + references + assets) with the base directory included,
-#     so extraction yields the ready-to-register skill folder. ZipFile (not
-#     Compress-Output): this zip is uploaded cross-platform to skill hubs -
-#     forward-slash entries are mandatory (same reason as step 3b). The
-#     platform suffix says which binary bin/ carries; per-hub size policies
-#     decide which of these get uploaded (SkillHub 100MB OK; ClawHub 50MB
-#     excludes bundled binaries -> its skill ships without bin/ - NU-168).
+#     so extraction yields the ready-to-register skill folder. Built entry-by-
+#     entry (not ZipFile.CreateFromDirectory): unix skill bundles carry the
+#     platform binary in bin/ - Python ZipFile / CreateFromDirectory 默认不写
+#     unix 权限属性，unix 上解出的二进制不可执行——这里显式设 ExternalAttributes
+#     （bin/UnityUse 0755，其余 0644）。Fixed file name under assets/ — the
+#     Agent Skills standard's home for bundled static resources; SKILL.md
+#     references it by path and the version lives in the bundled package.json.
 $SkillZip = Join-Path $OutputRoot "UnityUse_skill_${Version}_${TargetPlatform}.zip"
 if (Test-Path $SkillZip) { Remove-Item $SkillZip -Force }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $PlatformDir "unity-use"), $SkillZip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
+$srcRoot = Join-Path $PlatformDir "unity-use"
+$archiveFs = [System.IO.File]::Open($SkillZip, [System.IO.FileMode]::Create)
+$archive = New-Object System.IO.Compression.ZipArchive($archiveFs, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    Get-ChildItem -Path $srcRoot -Recurse -File | ForEach-Object {
+        $rel = $_.FullName.Substring($srcRoot.Length).Replace('\', '/').TrimStart('/')
+        $entry = $archive.CreateEntry("unity-use/$rel", [System.IO.Compression.CompressionLevel]::Optimal)
+        # bin/UnityUse → 0755 (493)；其余 0644 (420)；external_attr = mode << 16
+        $entry.ExternalAttributes = if ($rel -eq 'bin/UnityUse') { (493 -shl 16) } else { (420 -shl 16) }
+        $entryStream = $entry.Open()
+        $fileStream = [System.IO.File]::OpenRead($_.FullName)
+        try { $fileStream.CopyTo($entryStream) } finally { $fileStream.Dispose(); $entryStream.Dispose() }
+    }
+} finally { $archive.Dispose(); $archiveFs.Dispose() }
 Write-Host "Skill bundle: $SkillZip" -ForegroundColor DarkGray
 
 Write-Host "Done: $TargetPlatform" -ForegroundColor Green
