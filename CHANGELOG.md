@@ -10,7 +10,9 @@ it became a derived field), not official release dates.
 
 ## [1.1.0] - UNRELEASED
 
-## [1.0.1] - UNRELEASED
+## [1.0.2] - UNRELEASED
+
+## [1.0.1] - 2026-12-07
 
 ### Fixed
 

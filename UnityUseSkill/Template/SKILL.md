@@ -2,7 +2,7 @@
 name: unity-use
 slug: unity-use
 displayName: UnityUse — Unity control for AI agents
-version: "1.0.0"
+version: "1.0.1"
 summary: Let AI agents drive Unity end-to-end — scenes, tests, screenshots, UI timing — via UCMD/USL scripts and a lean CLI.
 description: Control Unity Editor via the UnityUse CLI tool. Use immediately when users mention Unity, scene operations, GameObject manipulation, component modification, hierarchy inspection, script execution, or Unity workflow automation (creating/deleting objects, Transforms, components, batch operations, scene management).
 license: Apache-2.0

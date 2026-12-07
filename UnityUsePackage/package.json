@@ -1,7 +1,7 @@
 {
   "name": "com.cybermaestro.unityuse",
   "displayName": "UnityUse",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "Apache-2.0",
   "unity": "2021.3",
   "description": "Unity Editor package for UnityUse - receives commands from UnityUse CLI/MCP/DSH clients and executes them against the Unity API; editor enhancements (Script Debugger, Addon browser) work standalone",
