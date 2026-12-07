@@ -232,17 +232,20 @@ if ($Processes.Count -gt 0) {
 # the build yourself — see README "发布物校验与可审计性".
 $ChecksumFile = Join-Path $OutputRoot "SHA256SUMS"
 if (Test-Path $ChecksumFile) { Remove-Item $ChecksumFile -Force }
+$checksumLines = [System.Collections.Generic.List[string]]::new()
 foreach ($TargetPlatform in $Platforms) {
     $ext = if ($TargetPlatform -like "linux-*" -or $TargetPlatform -like "osx-*") { ".tar.gz" } else { ".zip" }
     $ZipFile = Join-Path $OutputRoot "UnityUse_${Version}_${TargetPlatform}$ext"
     if (-not (Test-Path $ZipFile)) { throw "Archive missing after publish: $ZipFile" }
     $ArchiveHash = (Get-FileHash -Algorithm SHA256 -Path $ZipFile).Hash.ToLower()
-    Add-Content -Path $ChecksumFile -Value "$ArchiveHash  UnityUse_${Version}_${TargetPlatform}$ext"
+    $checksumLines.Add("$ArchiveHash  UnityUse_${Version}_${TargetPlatform}$ext")
     $SkillZipFile = Join-Path $OutputRoot "UnityUse_skill_${Version}_${TargetPlatform}.zip"
     if (-not (Test-Path $SkillZipFile)) { throw "Skill archive missing after publish: $SkillZipFile" }
     $SkillHash = (Get-FileHash -Algorithm SHA256 -Path $SkillZipFile).Hash.ToLower()
-    Add-Content -Path $ChecksumFile -Value "$SkillHash  UnityUse_skill_${Version}_${TargetPlatform}.zip"
+    $checksumLines.Add("$SkillHash  UnityUse_skill_${Version}_${TargetPlatform}.zip")
 }
+# LF 行尾（unix 上 sha256sum -c 会把 CRLF 的 \r 当文件名的一部分）——显式 LF + 无 BOM
+[System.IO.File]::WriteAllText($ChecksumFile, (($checksumLines -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
 
 Write-Host "`n========================================" -ForegroundColor Cyan
 Write-Host "Publish completed!" -ForegroundColor Cyan
