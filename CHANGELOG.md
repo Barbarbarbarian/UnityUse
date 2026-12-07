@@ -10,12 +10,6 @@ it became a derived field), not official release dates.
 
 ## [1.1.0] - UNRELEASED
 
-## [1.0.2] - UNRELEASED
-
-### Changed
-
-- SKILL.md: the Package Install steps moved to `references/install.md` (linked from the Document Map, Prerequisites, and the pair troubleshooting line) — every skill load no longer carries the one-time setup steps in the main prompt; the reference loads on demand only. No content changes
-
 ## [1.0.1] - 2026-12-07
 
 ### Fixed
@@ -25,7 +19,7 @@ it became a derived field), not official release dates.
 ### Added
 
 - Release artifacts add `UnityUse_skill_<version>_<platform>.zip` — the standalone hub-upload skill bundle: the complete `unity-use/` directory (SKILL.md + platform binary + reference docs + the bundled package zip), base directory included so extraction yields the ready-to-register skill folder. Checksummed in SHA256SUMS alongside the platform archives
-- The Agent Skill directory ships `unity_use_package.zip` alongside SKILL.md; the new "Package Install" section teaches the agent to install/refresh the Unity package into a project's `Packages/` from that zip (first install needs one editor focus to trigger the import). Binaries unchanged
+- The Agent Skill directory ships `unity_use_package.zip` alongside SKILL.md; the install steps live in `references/install.md` (per-shell extraction, four-state install logic, bare-tar trap warning) — the agent can install/refresh the Unity package into a project's `Packages/` from that zip (first install needs one editor focus to trigger the import). The install guide loads on demand and is not part of the main SKILL.md prompt. Binaries unchanged
 
 ### Changed
 
