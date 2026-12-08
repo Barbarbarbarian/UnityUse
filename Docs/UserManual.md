@@ -217,7 +217,6 @@ If all three succeed, the installation is good to go. The AI invokes the appropr
 >
 > Many scene operations need the AI to know where an object is first: right-click the object in the Hierarchy → **GameObject > UnityUse > Copy Scene Path**, then paste the copied `Path/To/Object(InstanceID: 123)` into the prompt.
 
-- **Detect open projects**: "Which Unity projects are open right now?"
 - **Create objects in a scene**: "Create a dialog in the scene's Canvas with a title, a description, an OK button, and a Cancel button"
 - **Build a simple scene**: (assuming ProBuilder is imported) "Build a castle in the open Unity project's scene — ProBuilder or Primitive geometry, your choice"
 - **Configure a scene**: (copy the object path first) "Configure the ToBeConfigBehaviour components on all children of Path/To/ObjsToConfig(InstanceID: 0123456) according to the file @C:\Path\To\UnityProject\Configs\LevelConfig.csv"
