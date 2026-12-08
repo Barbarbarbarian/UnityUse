@@ -159,16 +159,16 @@ flowchart LR
 
 > 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > UnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
 
-- **从空项目全自动搭建完整演示**："从空场景（仅含 UI 素材包）搭建一个 ATP 合酶旋转催化教学演示：F0/F1 结构与质子流、β 三态循环、计数器、交互 UI、三个相机机位，并配测试与 README——机制正确（每转 8 个 H⁺、3 个 ATP）"。整场搭建经四轮迭代全部只通过 UnityUse 驱动，全程无手工编辑；页首动图为该演示的当前状态
-- **按人工验收反馈多轮迭代**：逐条给出验收发现（"slider 拖不动"、"ADP+Pi 应是两个模型"、"γ 凸轮相位与状态波不同步"），要求"逐项修复，每项给数值验证（路径与通道标记最近距离 0.000），测试全部通过、零回退"——同一 agent 多轮续修，13/13 项闭环
 - **检测打开项目**："有哪些 Unity 项目现在被打开了？"
 - **在场景创建物体**："帮我在场景的 Canvas 里创建一个对话框，包含标题、说明、确定按钮、取消按钮"
 - **创建简单场景**：（假设 ProBuilder 已导入）"在打开的 Unity 项目场景里创建一个城堡，可以使用 ProBuilder 也可以使用 Primitive 几何体"——现成脚本见 `UnityUsePackage/Samples~/UCMD/`：`castle.ucmd`（Primitive 版）与 `castle_pb.ucmd`（ProBuilder 版），使用 `execute_script` 工具调用或通过 UCMD Script Debugger 即可复现下图
 - **配置场景**：（先复制场景物体路径）"请根据 @C:\Path\To\UnityProject\Configs\LevelConfig.csv 文件来配置场景里 Path/To/ObjsToConfig(InstanceID: 0123456) 下所有子物体的 ToBeConfigBehaviour 组件"
 - **使用自定义插件**："使用 @C:\Path\To\UnityProject\UcmdAddons\BatchConfig.ucmd，按照 @"C:\Path\To\UnityProject\Docs\Spec.md" 里的说明，配置当前场景。"
 - **问题排查**：（先复制场景物体路径）"Path/To/Panel(InstanceID: 012345) 没有在点击按钮 Path/To/Button(InstanceID: 6543210) 点击后显示出来，为什么？编辑器已处于 Play Mode 并暂停，你来看一下"
-- **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello UnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
 - **UI 时序操作**："进 Play 后，把背包里 SlotA 的道具拖到 SlotB，等结算面板出现立刻点确认按钮"——帧级时序操作写进 `.usl` 交给 Unity 按帧执行（见"脚本系统"的 USL 节）
+- **写代码、配置场景、测试闭环**："帮我实现点击场景的 Path/To/Button(InstanceID: 012345) 弹出对话框完整功能。对话框显示 "Hello UnityUse!"，点击 "OK" 按钮关闭。做完后你测试验证一下"
+- **从空项目全自动搭建完整演示**："从空场景（仅含 UI 素材包）搭建一个 ATP 合酶旋转催化教学演示：F0/F1 结构与质子流、β 三态循环、计数器、交互 UI、三个相机机位，并配测试与 README——机制正确（每转 8 个 H⁺、3 个 ATP）"。整场搭建经四轮迭代全部只通过 UnityUse 驱动，全程无手工编辑；页首动图为该演示的当前状态
+- **按人工验收反馈多轮迭代**：逐条给出验收发现（"slider 拖不动"、"ADP+Pi 应是两个模型"、"γ 凸轮相位与状态波不同步"），要求"逐项修复，每项给数值验证（路径与通道标记最近距离 0.000），测试全部通过、零回退"——同一 agent 多轮续修，13/13 项闭环
 
 ![创建简单场景案例的实际产出：分别用基本几何体与 ProBuilder 搭建的两座城堡](Docs/Img/Castles.png)
 
