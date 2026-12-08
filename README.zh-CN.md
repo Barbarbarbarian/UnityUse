@@ -126,6 +126,8 @@ flowchart LR
 | `Limitations.md`、`THIRD-PARTY-NOTICES.md` | 功能边界总索引；第三方组件许可声明（ANTLR/ModelContextProtocol/Microsoft.Extensions 等） |
 | `UserManual.md`、`IdePlugins/` 等 | 用户手册、`.ucmd` 语法高亮 IDE 插件 |
 
+> **macOS**：浏览器下载的归档带 GateKeeper 隔离标记——解压后执行一次 `xattr -dr com.apple.quarantine <解压目录>` 即可（或系统设置 → 隐私与安全性 → 仍要打开）。
+
 ### 第 2 步：安装 Unity 包
 
 - Package Manager（Window > Package Manager）→ `+` → "Add package from disk..." → 选择解压目录中的 `unity_use_package/package.json`；或直接把该目录复制到 Unity 项目的 `Packages/` 目录中

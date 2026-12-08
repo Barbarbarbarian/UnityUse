@@ -126,6 +126,8 @@ Download a release from the [Releases](https://github.com/Barbarbarbarian/UnityU
 | `Limitations.md`, `THIRD-PARTY-NOTICES.md` | Index of capability boundaries; third-party license notices (ANTLR/ModelContextProtocol/Microsoft.Extensions etc.) |
 | `UserManual.md`, `IdePlugins/`, etc. | User manual, `.ucmd` syntax-highlighting IDE plugins |
 
+> **macOS**: browser downloads carry the GateKeeper quarantine flag - after extracting, run `xattr -dr com.apple.quarantine <extracted dir>` once (or System Settings > Privacy & Security > Allow Anyway).
+
 ### Step 2: install the Unity package
 
 - Package Manager (Window > Package Manager) → `+` → "Add package from disk..." → pick `unity_use_package/package.json` from the unpacked directory; or copy that directory straight into the Unity project's `Packages/` folder

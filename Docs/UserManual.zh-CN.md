@@ -84,6 +84,7 @@ UnityUse_<version>/<platform>/
 
 - Unity 2022.3（充分验证的主力版本）；Unity 2021.3 LTS 可用，属实验性支持
 - 操作系统：Windows 深度验证，macOS 实测可用，Linux 为实验性支持
+- macOS 注意：浏览器下载的归档带 GateKeeper 隔离标记——解压后执行一次 `xattr -dr com.apple.quarantine <解压目录>` 即可（或系统设置 → 隐私与安全性 → 仍要打开）
 - 无需安装 .NET Runtime——发布物是自包含的单文件可执行（仅从源码构建时需要 .NET 10.0 SDK）
 
 ### 步骤 1：安装 Unity Package
@@ -216,7 +217,6 @@ UnityUse execute_script myscript.ucmd
 >
 > 许多场景操作需要先让 AI 知道物体在哪：右键 Hierarchy 中的物体 → **GameObject > UnityUse > Copy Scene Path**，把复制出的 `Path/To/Object(InstanceID: 123)` 粘贴进提示词。
 
-- **检测打开项目**："有哪些 Unity 项目现在被打开了？"
 - **在场景创建物体**："帮我在场景的 Canvas 里创建一个对话框，包含标题、说明、确定按钮、取消按钮"
 - **创建简单场景**：（假设 ProBuilder 已导入）"在打开的 Unity 项目场景里创建一个城堡，可以使用 ProBuilder 也可以使用 Primitive 几何体"
 - **配置场景**：（先复制场景物体路径）"请根据 @C:\Path\To\UnityProject\Configs\LevelConfig.csv 文件来配置场景里 Path/To/ObjsToConfig(InstanceID: 0123456) 下所有子物体的 ToBeConfigBehaviour 组件"

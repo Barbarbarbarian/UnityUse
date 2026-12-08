@@ -85,6 +85,7 @@ UnityUse_<version>/<platform>/
 
 - Unity 2022.3 (the fully verified, primary version); Unity 2021.3 LTS works but is experimental support
 - OS: Windows deeply verified, macOS field-tested, Linux experimental
+- macOS: browser downloads carry the GateKeeper quarantine flag - after extracting, run `xattr -dr com.apple.quarantine <extracted dir>` once (or System Settings > Privacy & Security > Allow Anyway)
 - No .NET Runtime to install — the release artifacts are self-contained single-file executables (only building from source needs the .NET 10.0 SDK)
 
 ### Step 1: install the Unity Package
