@@ -201,13 +201,13 @@ UnityUse execute_script myscript.ucmd
 
 ### Using an AI Agent
 
-Tell the AI what you want, for example:
+Tell the AI what you want, for example (after pairing, try these in order to quickly verify the install):
 
-- "Show me the structure of the current scene"
-- "Create a cube at (0, 5, 0)"
-- "Add a Rigidbody component to Player"
+- "Which Unity projects are open right now?" — the agent should report the open project(s)
+- "Create a cube at (0, 5, 0)" — a cube should appear in the Scene view immediately
+- Right-click a scene object with **GameObject > UnityUse > Copy Scene Path**, then paste and ask: "What components does this object have?" — you should get the component list
 
-The AI invokes the appropriate tools to complete the task.
+If all three succeed, the installation is good to go. The AI invokes the appropriate tools to complete the task.
 
 ---
 
