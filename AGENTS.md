@@ -11,6 +11,8 @@ UnityUse enables AI Agents to interact with Unity (Editor and Runtime Player) vi
 - **UnityUseCore**: .NET 10.0 shared library (C#) - common models and services shared between MCP Server and CLI
 - **UnityUseCli**: .NET 10.0 CLI tool (C#) - command-line interface for controlling Unity without MCP
 
+The TypeScript clients sit outside that solution: `dsh-plugin/` (DeepSeek Harness plugin) is built on **UnityUseTsCore** — the shared TypeScript library (wire protocol core in `src/core/`, Node transport in `src/node/`; zero dependencies and no package manifest by design — consumers import its sources by relative path). Its rules live in `UnityUseTsCore/AGENTS.md`; `UnityUseTsCore/tests/boundary.test.ts` enforces the import direction.
+
 Communication uses a length-prefixed JSON protocol over Named Pipes (local Editor) or TCP (local/remote Runtime Player), with UDP beacon for auto-discovery.
 
 ## Common Commands

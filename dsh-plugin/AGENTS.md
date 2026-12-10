@@ -5,26 +5,26 @@
 
 ## 模块纪律
 
-- **结构**：`src/core/`（可摘除的协议核心：`protocol.ts` 帧编解码、`envelope.ts` 信封、
-  `connection.ts` 连接目标解析、`client.ts` stateless 客户端）｜`src/node/transport.ts`
-  （唯一碰 Node I/O 的地方：named pipe / TCP）｜`src/dsh/index.ts`（Cordis 插件，工具注册，
-  本包唯一的 DSH 面）｜`tests/core/`（协议/信封契约测试 + 边界守卫）
-- **依赖边界**：`src/core/` 不得 import `node:*`、`@deepseek-ai/*`，也不得反向引用
-  `dsh/`、`node/`——`tests/core/boundary.test.ts` 把这条变成测试失败，不是口头约定。
-  将来的 TS CLI / MCP / 独立客户端 = `core/` + 一个新 transport/入口
-- **契约对齐方式**：C# 侧行为变了 → 先改 `tests/core/envelope.test.ts` 的 fixture，再改代码
+- **结构**：`src/dsh/index.ts`（Cordis 插件，工具注册，本包唯一的源码）｜协议核心与 Node
+  传输层不在本包——它们在 `../UnityUseTsCore/`（`src/core/` 帧编解码、信封、连接目标、无状态
+  客户端与会话；`src/node/` named pipe / TCP 传输、管道枚举、文档查找、文件日志），由本包与
+  TS 版 CLI 共用，纪律见 [UnityUseTsCore/AGENTS.md](../UnityUseTsCore/AGENTS.md)
+- **依赖边界**：本包的 `src/` 只能 import 自己与 `UnityUseTsCore/src/`；`@deepseek-ai/*` 是
+  全仓库唯一允许出现在这里的裸 import——`UnityUseTsCore/tests/boundary.test.ts` 把这些变成
+  测试失败，不是口头约定
+- **契约对齐方式**：C# 侧行为变了 → 先改 `../UnityUseTsCore/tests/envelope.test.ts` 的 fixture，再改代码
 - **文档工具内容**：单一源是仓库 `Docs/Embedded/{script_ref,usl_ref,workflow}/*.md`（与 C#
   二进制 EmbeddedResource、MCP 工具、skill 包 references/ 同源），安装时经 `prepack` 拷贝
-  随包分发（`dsh-plugin/Docs/` 是构建产物，已 gitignore）；运行时优先读随包副本（模块相对
-  定位），会话工作区的 `Docs/Embedded` 作开发兜底
+  随包分发（`dsh-plugin/Docs/` 是构建产物，已 gitignore）；运行时经 `UnityUseTsCore/src/node/docs.ts`
+  跨 root 查找——先读随包副本（模块相对定位），会话工作区的 `Docs/Embedded` 作开发兜底
 
 ## 常用命令
 
 ```sh
 cd dsh-plugin
 pnpm install
-pnpm run check    # tsc --noEmit
-pnpm test         # node tests/core/*.test.ts 进程内直跑
+pnpm run check    # tsc --noEmit（覆盖本包 src/ + UnityUseTsCore 的 src 与 tests）
+pnpm test         # = node ../UnityUseTsCore/tests/all.ts，共享库的契约测试与边界守卫，进程内直跑
 pnpm run build    # tsdown → lib/
 ```
 
@@ -39,22 +39,14 @@ node tests/dsh/register-smoke.test.mjs  # 无需编辑器：断言全部工具�
 smoke 五步：get_logs → 写 sentinel `.ucmd` 并 execute_script(delete_on_success) →
 get_logs(filter) 回读验证 → list_hierarchy → 非法脚本拿结构化 errors[]。
 
-## 线上契约（fixture 已入库）
+## 线上契约
 
-1. **请求键是 snake_case**：C# 侧 `JsonNamingPolicy.SnakeCaseLower` 把 `ParametersJson`
-   变成线上的 `parameters_json`——发 camelCase 会被服务端**静默丢弃**，所有命令
-   按默认参数执行（症状：filter 不生效、"空脚本"执行成功）。envelope.test.ts 有专项断言
-2. **单实例管道的重建窗口**：上一连接断开后服务端销毁重建管道实例，紧随其后的连接
-   会 ENOENT。NetTransport.connect 对 ENOENT/EPIPE/ETIMEDOUT 做 250ms 间隔、
-   5s 预算内的重试
-3. **旧式失败帧 `{"Error": "..."}`**：CommandHandler 的兜底（handler 异常 / 未知命令 /
-   响应超限）序列化时**不走** snake_case 策略也无 id——PascalCase 的 `Error` 字段
-   （扩工具面时经 get_object 不存在路径实测踩中）。core 现把它合成为
-   `success:false + HANDLER_ERROR`（CLI 的 `UnityCommandBase.ProcessResponse` 同样接受
-   该形态）。业务失败（外层 success=true 但 result.success=false/errors[]）**不抛**，
-   原样返回给 agent 自行检视——与 CLI 的信息保留策略一致
-4. **get_logs 的 level 枚举是 all/error/warning/log**（管道层口径），不是 error/warning/info
-   ——写错 `info` 会静默返回空
+线上契约（snake_case 请求键、单实例管道的重建窗口、旧式失败帧、get_logs 的 level 枚举）随
+协议核心一起住在 [UnityUseTsCore/AGENTS.md](../UnityUseTsCore/AGENTS.md) 的"线上契约"一节，
+fixture 在 `../UnityUseTsCore/tests/`——这里不留第二份，免得两边漂移。
+
+本包自己的口径只有一条：业务失败（外层 success=true 但 result.success=false/errors[]）
+**不抛**，原样返回给 agent 自行检视——与 CLI 的信息保留策略一致
 
 ## 已知坑
 
@@ -80,13 +72,13 @@ get_logs(filter) 回读验证 → list_hierarchy → 非法脚本拿结构化 er
 - **类型检查**：`tsconfig.json` 的 `paths` 把 `@deepseek-ai/*` 映射到本地
   `../deepseek-harness` 检出的**已构建** `lib/types/*.d.ts`（源码路径会追逐整个
   workspace 依赖链，勿改回 src）。若 harness 检出不在该位置或未 `pnpm run build`，
-  `pnpm run check` 会因找不到模块而失败——只影响 `src/dsh/`，`src/core/` 无此依赖
+  `pnpm run check` 会因找不到模块而失败——只影响 `src/dsh/`，`../UnityUseTsCore/` 无此依赖
 - **pnpm 11**：配置在 `pnpm-workspace.yaml`（不是 `.npmrc`）。`autoInstallPeers: false`
   是硬前提——`@deepseek-ai/*` 不在公共 npm 上，自动安装 peers 会 404。
   `nodeLinker: hoisted` 规避 junction 解析问题
-- **测试**：`node tests/core/*.test.ts` 进程内直跑（Node 24 原生 TS 类型剥离，
-  零构建、零子进程）。不要改回 `node --test` / `tsx`——它们要 spawn 子进程，
-  在受限环境下会 EPERM
+- **测试**：`pnpm test`（= `node ../UnityUseTsCore/tests/all.ts`，单个测试文件同样可直跑）
+  进程内直跑（Node 24 原生 TS 类型剥离，零构建、零子进程）。不要改回 `node --test` /
+  `tsx`——它们要 spawn 子进程，在受限环境下会 EPERM
 
 ## 验证记录
 
@@ -98,3 +90,6 @@ get_logs(filter) 回读验证 → list_hierarchy → 非法脚本拿结构化 er
 - 2026-10-10：desktop profile + 两个编辑器实测——list_hierarchy 完整层级、execute_script
   的 return_value/output/unity_console_errors/delete_on_success 正确、get_logs 的
   filter/level/count 正常、无目标时结构化错误符合预期
+- 2026-12-10：协议核心与 Node 传输层摘出到 `../UnityUseTsCore/` 后复验——库测试 36 项、
+  `pnpm run check`、`pnpm run build` 全绿；构建产物上 `register-smoke.test.mjs`（全部工具
+  注册 + schema 合法 + 文档工具 + 对在线编辑器枚举管道）与 `args-probe.mjs` 通过

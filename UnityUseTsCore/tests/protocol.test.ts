@@ -2,7 +2,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { encodeFrame, FrameReader, MAX_MESSAGE_SIZE, ProtocolError } from '../../src/core/protocol.ts'
+import { encodeFrame, FrameReader, MAX_MESSAGE_SIZE, ProtocolError } from '../src/core/protocol.ts'
 
 test('encodeFrame prefixes an Int32 LE length', () => {
   const body = JSON.stringify({ id: '1', command: 'ping' })

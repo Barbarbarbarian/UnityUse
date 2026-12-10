@@ -4,7 +4,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { makeRequest, makeRequestWith, parseResponse, legacyErrorMessage, UnityUseError, type ErrorType } from '../../src/core/envelope.ts'
+import { makeRequest, makeRequestWith, parseResponse, legacyErrorMessage, UnityUseError, type ErrorType } from '../src/core/envelope.ts'
 
 test('makeRequestWith encodes parameters as an embedded JSON string', () => {
   const req = makeRequestWith('get_logs', { level: 'error', count: 5 })
@@ -85,4 +85,21 @@ test('UnityUseError carries the CLI-parity exit code and retryable flag', () => 
     assert.equal(err.exitCode, code, `${type} -> exit code ${code}`)
     assert.equal(err.retryable, retryable, `${type} retryable=${retryable}`)
   }
+})
+
+test('UnityUseError carries the wire stamps only when a request was involved', () => {
+  // The C# CLI's timeout error quotes both (Unity logs the dead response under
+  // the request id; sentAt is the only safe --since anchor) — a client that
+  // words its own message reads them off the error instead of re-deriving them.
+  const plain = new UnityUseError('connection', 'no instance')
+  assert.equal(plain.requestId, undefined)
+  assert.equal(plain.sentAt, undefined)
+
+  const wired = new UnityUseError('timeout', 'late', undefined, { requestId: 'abc', sentAt: '2026-12-10T19:07:00.1234567+08:00' })
+  assert.equal(wired.requestId, 'abc')
+  assert.equal(wired.sentAt, '2026-12-10T19:07:00.1234567+08:00')
+  // The optional details change neither the message nor the classification.
+  assert.equal(wired.message, '[timeout] late')
+  assert.equal(wired.exitCode, 5)
+  assert.equal(wired.retryable, true)
 })

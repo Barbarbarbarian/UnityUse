@@ -1,8 +1,8 @@
 /** Cordis plugin: UnityUse tools for the DeepSeek Harness.
  *
- * Thin shell over `src/core/`: every tool is a stateless UnityUse request
- * (connect → send → receive → close), same contract as the CLI. No protocol
- * logic lives here; no DSH types live in `core/`.
+ * Thin shell over `UnityUseTsCore/`: every tool is a stateless UnityUse
+ * request (connect → send → receive → close), same contract as the CLI. No
+ * protocol logic lives here; no DSH types live in the shared library.
  *
  * The tool surface mirrors the CLI/pipe command set: every pipe command
  * becomes one host tool whose parameters are forwarded verbatim — the wire
@@ -12,19 +12,20 @@
  * (requires pnpm; the profile then lists this package in `dsh.profile.bundles`).
  */
 
-import { readFileSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Context } from '@deepseek-ai/cordis'
 import type { ToolExecution, ParameterPropertySpec } from '@deepseek-ai/dsh-tools'
 import { defineTool } from '@deepseek-ai/dsh-tools'
 import type { JsonValue } from '@deepseek-ai/dsh-util-values'
-import { requestWith } from '../core/client.ts'
-import { UnityUseError } from '../core/envelope.ts'
-import type { ConnectionTarget, ConnectionFile } from '../core/connection.ts'
-import { parseConnectionFile, toTarget, resolveProjectPipe, stripHashSuffix } from '../core/connection.ts'
-import { NetTransport } from '../node/transport.ts'
+import { requestWith } from '../../../UnityUseTsCore/src/core/client.ts'
+import { UnityUseError } from '../../../UnityUseTsCore/src/core/envelope.ts'
+import type { ConnectionTarget, ConnectionFile } from '../../../UnityUseTsCore/src/core/connection.ts'
+import { parseConnectionFile, toTarget, resolveProjectPipe } from '../../../UnityUseTsCore/src/core/connection.ts'
+import { NetTransport } from '../../../UnityUseTsCore/src/node/transport.ts'
+import { scanPipes } from '../../../UnityUseTsCore/src/node/pipes.ts'
+import { findDocFile, listDocSections } from '../../../UnityUseTsCore/src/node/docs.ts'
 
 export const name = 'unityuse-dsh-plugin'
 export const inject = ['tools']
@@ -518,51 +519,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 // ---------------------------------------------------------------------------
-// Discovery (no Unity connection — local pipe enumeration, mirrors the CLI scan)
-// ---------------------------------------------------------------------------
-
-const PIPE_PREFIX = 'unity_use_'
-
-/** List live UnityUse pipe servers (one per running Editor/Player host).
- * Mirrors UnityUseCore's NamedPipeEnumerator: Windows lists \\.\pipe\, Unix
- * scans GetTempPath() (os.tmpdir()) with a /tmp fallback — .NET lays sockets
- * at $TMPDIR/CoreFxPipe_<name>, /tmp only on Linux — plus the raw-name
- * variant, stripped to the logical name. */
-function scanPipes(query: string | undefined): { pipes: Array<{ name: string; project_name: string }> } {
-  const names = new Set<string>()
-  const dirs = process.platform === 'win32'
-    ? ['\\\\.\\pipe\\']
-    : [...new Set([tmpdir().replace(/\/$/, ''), '/tmp'])]
-  for (const dir of dirs) {
-    let entries: string[]
-    try {
-      entries = readdirSync(dir)
-    } catch {
-      continue
-    }
-    for (const entry of entries) {
-      if (entry.startsWith(PIPE_PREFIX)) {
-        names.add(entry)
-      } else if (process.platform !== 'win32' && entry.startsWith(`CoreFxPipe_${PIPE_PREFIX}`)) {
-        names.add(entry.slice('CoreFxPipe_'.length))
-      }
-    }
-  }
-  const needle = query?.toLowerCase()
-  const pipes = [...names]
-    .filter((name) => needle === undefined || name.toLowerCase().includes(needle))
-    .sort()
-    .map((name) => ({ name, project_name: stripHashSuffix(name).slice(PIPE_PREFIX.length) }))
-  return { pipes }
-}
-
-// ---------------------------------------------------------------------------
 // Documentation tools (no Unity connection — local reads only)
 // ---------------------------------------------------------------------------
 // Single source: `Docs/Embedded/` in the UnityUse repo (the same files the
 // C# binaries embed via EmbeddedResource and serve through script_ref/usl_ref/
 // workflow — see Docs/Embedded/README.md). The plugin ships a copy (package.json
 // `files`), resolved module-relative; the session workspace is the dev fallback.
+// Pipe discovery for `unity_use_scan` lives in the shared library
+// (`UnityUseTsCore/src/node/pipes.ts`) — it is the same enumeration the CLI's
+// `scan` starts from.
 
 /** The plugin-shipped copy: lib/dsh/index.js → <plugin>/Docs/Embedded/. */
 const SHIPPED_DOC_ROOT = fileURLToPath(new URL('../../Docs/Embedded/', import.meta.url))
@@ -610,27 +575,12 @@ function docRoots(exec: ToolExecution): string[] {
 }
 
 function readDoc(kind: DocToolSpec['kind'], section: string | undefined, exec: ToolExecution): string {
-  const file = `${section ?? 'overview'}.md`
   const roots = docRoots(exec)
-  for (const root of roots) {
-    try {
-      return readFileSync(join(root, kind, file), 'utf-8')
-    } catch {
-      // try the next root
-    }
-  }
+  const content = findDocFile(roots, kind, section)
+  if (content !== undefined) return content
   // Distinguish "unknown section" (list what exists) from "docs not found".
-  for (const root of roots) {
-    let entries: string[]
-    try {
-      entries = readdirSync(join(root, kind))
-    } catch {
-      continue
-    }
-    const available = entries
-      .filter((name) => name.endsWith('.md') && name !== 'overview.md')
-      .map((name) => name.slice(0, -3))
-      .sort()
+  const available = listDocSections(roots, kind)
+  if (available !== undefined) {
     throw new UnityUseError(
       'cli',
       `unknown ${kind} section '${section}' — available: ${available.length > 0 ? available.join(', ') : '(none besides overview)'}`,

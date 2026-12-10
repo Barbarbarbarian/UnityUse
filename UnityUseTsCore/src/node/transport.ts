@@ -1,7 +1,7 @@
 /** Node.js transport for the UnityUse protocol: named pipes and TCP.
  *
- * This is the ONLY module that touches Node I/O. `src/core/` must never
- * import from here (see tests/core/boundary.test.ts).
+ * This is the ONLY module in the shared library that touches the network —
+ * `src/core/` must never import from here (see tests/boundary.test.ts).
  */
 
 import { connect as netConnect } from 'node:net'
@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ConnectionTarget } from '../core/connection.ts'
 import type { Transport } from '../core/client.ts'
-import { trace } from './log.ts'
+import { trace as dshTrace } from './log.ts'
 
 /** Windows named pipes live under the `\\.\pipe\` device path. */
 const WINDOWS_PIPE_PREFIX = '\\\\.\\pipe\\'
@@ -26,11 +26,23 @@ export function pipePath(name: string): string {
   return process.platform === 'win32' ? `${WINDOWS_PIPE_PREFIX}${name}` : join(tmpdir(), `CoreFxPipe_${name}`)
 }
 
+/** `NetTransport` construction hooks. */
+export interface NetTransportOptions {
+  /** Wire-level trace sink. Defaults to the DSH plugin's file log; a client
+   * with its own log name injects the `trace` of its `createFileLog(...)`. */
+  trace?: (line: string) => void
+}
+
 /** Default {@link Transport} backed by Node's `net` module (pipes and TCP alike). */
 export class NetTransport implements Transport {
   private socket: Socket | undefined
   private reader: ((chunk: Uint8Array | undefined) => void) | undefined
   private readonly buffered: Uint8Array[] = []
+  private readonly trace: (line: string) => void
+
+  constructor(options: NetTransportOptions = {}) {
+    this.trace = options.trace ?? dshTrace
+  }
 
   /**
    * The Editor pipe is single-instance and the server disposes/recreates it
@@ -41,7 +53,15 @@ export class NetTransport implements Transport {
   private static readonly CONNECT_RETRY_MS = 250
   private static readonly CONNECT_RETRY_BUDGET_MS = 5_000
 
+  /** Set once the peer is gone (EOF, socket error or a local close). The end
+   * event can arrive before anyone is reading — a server that accepts a
+   * request and drops the link without answering does exactly that — and
+   * without remembering it, the next read would wait for an end that already
+   * happened and only a timeout would end it. */
+  private ended = false
+
   async connect(target: ConnectionTarget): Promise<void> {
+    this.ended = false
     const deadline = Date.now() + NetTransport.CONNECT_RETRY_BUDGET_MS
     for (;;) {
       try {
@@ -55,13 +75,13 @@ export class NetTransport implements Transport {
         break
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code
-        trace(`connect ${describe(target)} failed (${code ?? error}) — retrying`)
+        this.trace(`connect ${describe(target)} failed (${code ?? error}) — retrying`)
         const transient = code === 'ENOENT' || code === 'EPIPE' || code === 'ETIMEDOUT'
         if (!transient || Date.now() + NetTransport.CONNECT_RETRY_MS > deadline) throw error
         await new Promise((resolve) => setTimeout(resolve, NetTransport.CONNECT_RETRY_MS))
       }
     }
-    trace(`connect ${describe(target)} ok`)
+    this.trace(`connect ${describe(target)} ok`)
     this.socket.setNoDelay(true)
     this.socket.on('data', (chunk: Buffer) => this.deliver(new Uint8Array(chunk)))
     this.socket.on('end', () => this.deliver(undefined))
@@ -69,7 +89,7 @@ export class NetTransport implements Transport {
   }
 
   async write(bytes: Uint8Array): Promise<void> {
-    trace(`write ${bytes.length}B ${frameSnippet(bytes)}`)
+    this.trace(`write ${bytes.length}B ${frameSnippet(bytes)}`)
     const socket = this.requireSocket()
     if (!socket.write(bytes)) {
       await new Promise<void>((resolve) => socket.once('drain', resolve))
@@ -79,11 +99,13 @@ export class NetTransport implements Transport {
   async read(): Promise<Uint8Array | undefined> {
     const buffered = this.buffered.shift()
     if (buffered !== undefined) return buffered
+    if (this.ended) return undefined
     return new Promise((resolve) => { this.reader = resolve })
   }
 
   close(): void {
-    trace('close')
+    this.trace('close')
+    this.ended = true
     this.reader?.(undefined)
     this.reader = undefined
     this.socket?.destroy()
@@ -91,6 +113,7 @@ export class NetTransport implements Transport {
   }
 
   private deliver(chunk: Uint8Array | undefined): void {
+    if (chunk === undefined) this.ended = true
     const waiting = this.reader
     if (waiting !== undefined) {
       this.reader = undefined

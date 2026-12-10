@@ -24,6 +24,11 @@ export interface ConnectionFile {
   host: string | null
   port: number | null
   is_tcp: boolean
+  /** Pairing token for token-protected Players (TCP only); null when unset. */
+  token: string | null
+  /** Project root the saved pipe belonged to — what the C# CLI re-pairs by when
+   * a package upgrade renames the pipe (see `PairingPolicy.ReresolveConfig`). */
+  project_path: string | null
 }
 
 export function parseConnectionFile(json: string): ConnectionFile | undefined {
@@ -42,6 +47,8 @@ export function parseConnectionFile(json: string): ConnectionFile | undefined {
     host: typeof record['host'] === 'string' ? record['host'] : null,
     port: typeof record['port'] === 'number' ? record['port'] : null,
     is_tcp: isTcp === true,
+    token: typeof record['token'] === 'string' ? record['token'] : null,
+    project_path: typeof record['project_path'] === 'string' ? record['project_path'] : null,
   }
 }
 

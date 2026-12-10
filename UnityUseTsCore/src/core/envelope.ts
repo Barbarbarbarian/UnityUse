@@ -54,6 +54,14 @@ export const EXIT_CODES: Record<ErrorType, number> = {
  * recovers; the rest need a changed input first. */
 export const RETRYABLE_TYPES: ReadonlySet<ErrorType> = new Set(['connection', 'timeout'])
 
+/** Where a wire failure happened, for callers that word their own message
+ * (the C# CLI's timeout error quotes both: Unity logs the dead response under
+ * the request id, and `sentAt` is the only safe `--since` anchor for it). */
+export interface WireFailureDetails {
+  requestId?: string | undefined
+  sentAt?: string | undefined
+}
+
 /** A structured failure — thrown by `request()`, never a bare string. */
 export class UnityUseError extends Error {
   readonly type: ErrorType
@@ -63,14 +71,20 @@ export class UnityUseError extends Error {
   readonly exitCode: number
   /** CLI-parity retry guidance derived from `type` (see RETRYABLE_TYPES). */
   readonly retryable: boolean
+  /** Request the failure belongs to; undefined for failures that never reached the wire. */
+  readonly requestId: string | undefined
+  /** Local clock stamp taken right before that request was written (see `localRoundTrip`). */
+  readonly sentAt: string | undefined
 
-  constructor(type: ErrorType, message: string, code?: ErrorCode) {
+  constructor(type: ErrorType, message: string, code?: ErrorCode, details: WireFailureDetails = {}) {
     super(`[${type}] ${message}`)
     this.name = 'UnityUseError'
     this.type = type
     this.code = code
     this.exitCode = EXIT_CODES[type]
     this.retryable = RETRYABLE_TYPES.has(type)
+    this.requestId = details.requestId
+    this.sentAt = details.sentAt
   }
 }
 

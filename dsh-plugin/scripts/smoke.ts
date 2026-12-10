@@ -5,13 +5,13 @@
  * Usage: node scripts/smoke.ts <projectDir>   (or set UNITYUSE_SMOKE_PROJECT)
  */
 
-import { writeFileSync, rmSync, readdirSync } from 'node:fs'
+import { writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { tmpdir } from 'node:os'
-import { NetTransport } from '../src/node/transport.ts'
-import { requestCommand, requestFull, requestWith } from '../src/core/client.ts'
-import { makeRequestWith, UnityUseError } from '../src/core/envelope.ts'
-import { resolveProjectPipe } from '../src/core/connection.ts'
+import { NetTransport } from '../../UnityUseTsCore/src/node/transport.ts'
+import { listPipeNames } from '../../UnityUseTsCore/src/node/pipes.ts'
+import { requestCommand, requestFull, requestWith } from '../../UnityUseTsCore/src/core/client.ts'
+import { makeRequestWith, UnityUseError } from '../../UnityUseTsCore/src/core/envelope.ts'
+import { resolveProjectPipe } from '../../UnityUseTsCore/src/core/connection.ts'
 
 const projectDir = process.argv[2] ?? process.env.UNITYUSE_SMOKE_PROJECT
 if (!projectDir) {
@@ -21,26 +21,7 @@ if (!projectDir) {
 const projectName = projectDir.split('/').pop() ?? 'unitysandbox'
 
 // 哈希命名（2026-10-27）后按名构造管道名不可靠：枚举活管道再按基名消歧
-const pipeNames = new Set<string>()
-const pipeDirs = process.platform === 'win32'
-  ? ['\\\\.\\pipe\\']
-  : [...new Set([tmpdir().replace(/\/$/, ''), '/tmp'])]
-for (const dir of pipeDirs) {
-  let entries: string[]
-  try {
-    entries = readdirSync(dir)
-  } catch {
-    continue
-  }
-  for (const entry of entries) {
-    if (entry.startsWith('unity_use_')) {
-      pipeNames.add(entry)
-    } else if (process.platform !== 'win32' && entry.startsWith('CoreFxPipe_unity_use_')) {
-      pipeNames.add(entry.slice('CoreFxPipe_'.length))
-    }
-  }
-}
-const target = resolveProjectPipe(projectName, [...pipeNames].map((name) => ({ name })))
+const target = resolveProjectPipe(projectName, listPipeNames().map((name) => ({ name })))
 const transport = new NetTransport()
 
 let failures = 0

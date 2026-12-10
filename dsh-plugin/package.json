@@ -23,7 +23,7 @@
   "scripts": {
     "build": "tsdown",
     "prepack": "node -e \"const fs=require('fs');fs.rmSync('Docs/Embedded',{recursive:true,force:true});fs.cpSync('../Docs/Embedded','Docs/Embedded',{recursive:true})\"",
-    "test": "node tests/core/protocol.test.ts && node tests/core/envelope.test.ts && node tests/core/boundary.test.ts",
+    "test": "node ../UnityUseTsCore/tests/all.ts",
     "check": "tsc --noEmit"
   },
   "peerDependencies": {
