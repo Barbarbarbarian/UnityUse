@@ -1,0 +1,11 @@
+{
+  "id": "version-extra-arg",
+  "argv": [
+    "version",
+    "x"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: version\n"
+}

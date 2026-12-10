@@ -1,0 +1,11 @@
+{
+  "id": "help-print",
+  "argv": [
+    "help",
+    "print"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: print\nDescription: Print a message\nUsage: print <message>\n",
+  "stderr": ""
+}

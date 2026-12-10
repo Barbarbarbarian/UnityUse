@@ -1,0 +1,11 @@
+{
+  "id": "help-list_hierarchy",
+  "argv": [
+    "help",
+    "list_hierarchy"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: list_hierarchy\nAlias: lh\nDescription: List scene hierarchy\nUsage: list_hierarchy [path] [--id=INSTANCE_ID] [--depth=N] [--include-inactive=true|false] [--asset=PATH] [--show-id] [--scripts-only] [--include-prefab-info]\nDetails:\n List scene hierarchy as a tree structure.\n\nParameters:\n- path: Root object path (optional, default '/' for root-level objects)\n- --id=INSTANCE_ID: Look up object by Unity InstanceId (optional)\n- depth: Depth of traverse (optional, default 1)\n- include-inactive: Include inactive objects (optional, default true)\n- --asset=PATH: Prefab asset path (e.g. Assets/Prefabs/Player.prefab)\n- --show-id: Show InstanceId for each object (optional)\n- --scripts-only: Only show GameObjects with MonoBehaviour scripts\n- --include-prefab-info: Tag prefab instance nodes (prefab/prefab variant/nested) + asset path. Editor only.\n\nPriority: --asset > --id > path\n\nExamples:\n- list_hierarchy                    # List root objects (depth 1)\n- list_hierarchy --depth=3           # List 3 levels deep\n- list_hierarchy --show-id           # List with InstanceId displayed\n- list_hierarchy --id=12345          # List children of object by InstanceId\n- list_hierarchy FPS_Controller      # List children of FPS_Controller\n- list_hierarchy --asset=Assets/Prefabs/Player.prefab  # List Prefab hierarchy\n- list_hierarchy --scripts-only      # Only show GameObjects with scripts\n- list_hierarchy --include-prefab-info  # Tag prefab instances + asset paths\n",
+  "stderr": ""
+}

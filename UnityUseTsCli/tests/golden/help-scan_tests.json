@@ -1,0 +1,11 @@
+{
+  "id": "help-scan_tests",
+  "argv": [
+    "help",
+    "scan_tests"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: scan_tests\nDescription: Scan for EditMode NUnit tests (async — returns stub; poll get_logs for results)\nUsage: scan_tests [--assembly=NAME] [--category=NAME] [--test-mode=edit|play|both]\nDetails:\n Scan for NUnit tests asynchronously. Returns a task_id immediately.\n\nWait for THIS scan with:\n  await_log --filter \"task completed id=<task_id>\" --since <response timestamp>\nor query status --task-id. The legacy scan_test finished marker still carries the full tree.\n\nParameters (all optional):\n- assembly:   Filter by assembly name (e.g., \"MyGame.Tests\", without .dll suffix)\n- category:   Filter by NUnit [Category] attribute\n- test-mode:  Test modes to scan: \"edit\" (default), \"play\", or \"both\"\n              Note: PlayMode scan does not enter PlayMode — it only discovers test metadata.\n\nEach assembly in the result includes a test_mode field (\"edit\" or \"play\").\nFull qualified names (full_name) can be used directly with run_tests --fixture or --test.\n",
+  "stderr": ""
+}

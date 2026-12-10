@@ -1,0 +1,12 @@
+{
+  "id": "sub-help-not-last",
+  "argv": [
+    "version",
+    "--help",
+    "x"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: version\n"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "help-run",
+  "argv": [
+    "help",
+    "run"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: run\nDescription: Execute a batch file\nUsage: run <file_path>\n",
+  "stderr": ""
+}

@@ -1,0 +1,11 @@
+{
+  "id": "help-capture_screenshot",
+  "argv": [
+    "help",
+    "capture_screenshot"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: capture_screenshot\nAlias: ss\nDescription: Capture Scene or Game view screenshot (async paths return a Task ID)\nUsage: capture_screenshot [target] [--output=PATH] [--id=N] [--view=scene|game] [--grid[=N]] [--at=X,Y] [--timeout=SEC]\nDetails:\n Capture a screenshot of the Unity Scene or Game view.\n\nAsynchronous paths (Game view, targeted Scene view, Runtime Player) return task_id +\nfile_path. The authoritative terminal state is 'task completed id=<task_id>' / status\n--task-id (a verified fresh frame or successful offscreen fallback, capture failure, or timeout); a locally visible file is a\nread convenience, not the verdict.\n\nParameters:\n- target: Target object path or name (optional, Scene view only, focuses camera on this object)\n- --output: Output file path (optional, defaults to project Temp directory)\n- --id: Target object InstanceId (optional, Scene view only)\n- --view: View type - 'scene' or 'game' (default: scene)\n- --grid: Draw a labeled coordinate grid; optional pixel spacing N (default 100).\n  Accepted forms: --grid, --grid=100, --grid 100.\n- --at=X,Y: Draw the grid plus a labeled crosshair at screen coordinates X,Y.\n- --timeout: Client-side wire wait in seconds, integer 1-3600 (default 15).\n\nThe screenshot is saved as PNG format at the view's current resolution.\nGame view capture is asynchronous (written at end of frame) and includes UI.\nFor UI/2D objects in Scene view, the camera automatically switches to orthographic mode.\nKnown limitation: an Edit-mode Game-view capture may lack URP post-processing\n(Bloom / tone mapping / vignette) while the same frame rendered directly and any Play-mode\ncapture include it — verify visual post effects in Play mode, never conclude \"no effect\"\nfrom an Edit-mode capture.\n\nExamples:\n- ss                              # Capture current Scene view\n- ss MainCamera                   # Focus on MainCamera and capture Scene view\n- ss --view=game                  # Capture Game view (includes UI)\n- ss Canvas --output=./ui.png     # Save to specific path\n- ss --id=12345                   # Use InstanceId to focus target\n- ss --view=game --output=game.png # Capture Game view to specific file\n",
+  "stderr": ""
+}

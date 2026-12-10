@@ -1,0 +1,10 @@
+{
+  "id": "unknown-case",
+  "argv": [
+    "NOPE"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Command not found: 'NOPE'. Type 'help' for available commands.\n"
+}

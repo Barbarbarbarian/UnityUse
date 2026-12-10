@@ -1,0 +1,11 @@
+{
+  "id": "print-json-flag",
+  "argv": [
+    "print",
+    "--json"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Invalid arguments. Usage: print \\u003Cmessage\\u003E\",\n    \"type\": \"cli\",\n    \"exit_code\": 2,\n    \"retryable\": false\n  },\n  \"_reminder\": null\n}\n"
+}

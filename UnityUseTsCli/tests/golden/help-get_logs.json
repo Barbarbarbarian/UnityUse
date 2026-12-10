@@ -1,0 +1,11 @@
+{
+  "id": "help-get_logs",
+  "argv": [
+    "help",
+    "get_logs"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: get_logs\nAlias: logs\nDescription: Get Unity Console logs\nUsage: get_logs [--count=N] [--level=LEVEL] [--filter=REGEX] [--exclude=REGEX] [--since=TIMESTAMP]\nDetails:\n Get Unity Console logs.\n\nParameters:\n- count: Maximum number of logs to return (optional, default 50)\n- level: Log level filter (optional, default all). SINGLE value only — exactly one of:\n  - all: Return all logs\n  - error: Errors as Unity Console counts them — LogError, uncaught exceptions (LogException)\n    and failed assertions (LogAssert) all match, so \"--level=error\" returning empty means\n    the Console red counter is truly zero\n  - warning: Return only warnings\n  - log: Return info and debug logs\n  - assert / exception: precise single-type filters (subsets of error)\n  (no OR-combination like \"error,warning\"; for warnings+errors use --level=warning\n  plus a second error pass, or --exclude to carve out noise)\n- filter: Regex pattern to filter log messages (optional, inclusive)\n- exclude: Regex pattern to exclude log messages (optional, suppresses matches —\n  use to silence per-frame noise like \"There are 2 audio listeners\" so real\n  errors aren't pushed out of the ring buffer)\n- since: ISO 8601 timestamp; return only logs at or after this time (optional).\n  Use any response's envelope timestamp to scope logs produced by that command\n  that refresh (e.g. compilation errors from modified scripts).\n\nExamples:\n- get_logs                    # Get last 50 logs\n- get_logs --count=10 --level=error  # Get last 10 error logs\n- get_logs --level=warning             # Get warnings only\n- get_logs --filter=\"NullReference\"  # Filter logs matching pattern\n- get_logs --exclude=\"audio listener|EventSystems\"  # Silence per-frame noise\n- get_logs --since=2026-07-22T15:04:05.1234567+08:00 --level=error  # Errors after a refresh\n",
+  "stderr": ""
+}

@@ -1,0 +1,11 @@
+{
+  "id": "help-fill_input_field",
+  "argv": [
+    "help",
+    "fill_input_field"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: fill_input_field\nAlias: fill\nDescription: Fill an input field's text (TMP_InputField / InputField, arrange semantics)\nUsage: fill_input_field <path|--id=N> --value=<text> [--submit]\nDetails:\n Fill a TMP_InputField or UnityEngine.UI.InputField by path or instance id.\n\nSemantics: arrange — programmatic assignment bypasses character validation and\nlength limits. Use it to set up \"field already has this value\" preconditions;\ndo NOT use it to test how the game handles typed input (that requires the future\ninput-script 'type' verb).\n\nEvents: assignment fires onValueChanged; onEndEdit/onSubmit do NOT fire from\nassignment — pass --submit to also fire them (needed when the game commits the\nvalue on end-edit / Enter). Filling an identical value is a no-op\n(value_changed=false, no events).\n\nExamples:\n  fill_input_field \"Canvas/Dialog/NameField\" --value=\"Player One\"\n  fill_input_field --id=123456 --value=\"hello\" --submit\n",
+  "stderr": ""
+}

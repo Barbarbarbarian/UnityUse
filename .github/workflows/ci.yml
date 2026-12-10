@@ -1,9 +1,13 @@
 # Core CI — everything that runs on GitHub-hosted runners, no Unity needed.
 #
-#   build       .NET solution (MCP Server / Core / CLI) + CLI smoke test
+#   build       .NET solution (MCP Server / Core / CLI) + CLI smoke test + the
+#               TypeScript CLI's recorded goldens re-shot from the built UnityUse.exe
 #   version-sync Directory.Build.props is the single version source of truth;
-#               UnityUsePackage/package.json and the SKILL.md frontmatter
-#               version must match it (no hand-edits)
+#               UnityUsePackage/package.json, UnityUseTsCli/package.json and the
+#               SKILL.md frontmatter version must match it (no hand-edits)
+#   ts          TypeScript clients: UnityUseTsCore contract tests straight from the
+#               sources, then UnityUseTsCli (tests incl. the golden replay, type
+#               check, bundle, the bundle replayed in a child process)
 #   ucmd-parser UCMD grammar regression gate: corpus dump diffed against the
 #               committed baseline (tools/UcmdHarness/corpus-baseline.txt)
 #   t4-codegen  Ast/Generated/*.g.cs must be byte-identical to what the .tt
@@ -37,6 +41,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
+      # Node 24 runs the TypeScript sources directly (native type stripping).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - run: dotnet restore mcp-unity.sln
       - run: dotnet build mcp-unity.sln -c Release --no-restore
       - name: CLI smoke test
@@ -55,15 +63,51 @@ jobs:
         run: dotnet run tools/CliHelpManifestTests.cs
       - name: Embedded docs catalog test
         run: dotnet run tools/EmbeddedDocsCatalogTests.cs
+      # The TypeScript CLI (UnityUseTsCli) is a second engine for the same command
+      # surface; its tests/golden are recordings of UnityUse.exe. Re-record them from
+      # the engine just built: any diff means the C# CLI's output changed without the
+      # TS engine being brought along. Re-record locally, port the change, commit both.
+      - name: TypeScript CLI goldens match this build of the C# CLI
+        run: |
+          node UnityUseTsCli/tests/record-golden.ts UnityUseCli/bin/Release/net10.0/win-x64/UnityUse.exe
+          git diff --exit-code --stat -- UnityUseTsCli/tests/golden UnityUseTsCli/src/command-details.json
+
+  ts:
+    name: TypeScript clients (UnityUseTsCore + UnityUseTsCli)
+    # Nothing here needs .NET or Unity. The shared library has no dependencies and no
+    # build step — its contract and boundary tests run straight from the sources.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node UnityUseTsCore/tests/all.ts
+      - run: pnpm install --frozen-lockfile
+        working-directory: UnityUseTsCli
+      # In-process: the units, then every golden case replayed through run() and
+      # compared with what the C# engine printed (stdout, stderr, exit code).
+      - run: pnpm test
+        working-directory: UnityUseTsCli
+      - run: pnpm run check
+        working-directory: UnityUseTsCli
+      - run: pnpm run build
+        working-directory: UnityUseTsCli
+      # The built bundle in a real child process: stream wiring, exit code, stamped version.
+      - run: pnpm run test:bundle
+        working-directory: UnityUseTsCli
 
   version-sync:
     name: Version single-source check
-    # Directory.Build.props <Version> is the single source of truth; the
+    # Directory.Build.props <Version> is the single source of truth; every
     # package.json "version" field is derived (tools/sync-package-version.ps1).
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: package.json + SKILL.md frontmatter must match Directory.Build.props
+      - name: package.json files + SKILL.md frontmatter must match Directory.Build.props
         shell: pwsh
         run: tools/sync-package-version.ps1 -Check
 

@@ -1,0 +1,11 @@
+{
+  "id": "run-missing",
+  "argv": [
+    "run",
+    "missing.txt"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: run: file not found: missing.txt\n"
+}

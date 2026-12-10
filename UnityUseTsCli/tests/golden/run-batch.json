@@ -1,0 +1,11 @@
+{
+  "id": "run-batch",
+  "argv": [
+    "run",
+    "batch.txt"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "double quoted   arg single quoted a\"b c\"d\n<CWD>\nCommand: version\nDescription: Show CLI version, build identity and protocol version\nUsage: version\nafter a failed command\n",
+  "stderr": "Error: Command not found: 'nope'. Type 'help' for available commands.\n"
+}

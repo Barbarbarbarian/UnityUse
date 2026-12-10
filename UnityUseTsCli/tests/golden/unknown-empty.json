@@ -1,0 +1,10 @@
+{
+  "id": "unknown-empty",
+  "argv": [
+    ""
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Command not found: ''. Type 'help' for available commands.\n"
+}

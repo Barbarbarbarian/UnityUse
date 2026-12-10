@@ -11,7 +11,7 @@ UnityUse enables AI Agents to interact with Unity (Editor and Runtime Player) vi
 - **UnityUseCore**: .NET 10.0 shared library (C#) - common models and services shared between MCP Server and CLI
 - **UnityUseCli**: .NET 10.0 CLI tool (C#) - command-line interface for controlling Unity without MCP
 
-The TypeScript clients sit outside that solution: `dsh-plugin/` (DeepSeek Harness plugin) is built on **UnityUseTsCore** — the shared TypeScript library (wire protocol core in `src/core/`, Node transport in `src/node/`; zero dependencies and no package manifest by design — consumers import its sources by relative path). Its rules live in `UnityUseTsCore/AGENTS.md`; `UnityUseTsCore/tests/boundary.test.ts` enforces the import direction.
+The TypeScript clients sit outside that solution. `dsh-plugin/` (DeepSeek Harness plugin) and `UnityUseTsCli/` (a TypeScript engine for the same CLI command surface as UnityUse.exe — one dependency-free `dist/UnityUse.mjs` for skill platforms that reject binaries) are both built on **UnityUseTsCore**, the shared TypeScript library (wire protocol core in `src/core/`, Node transport in `src/node/`; zero dependencies and no package manifest by design — consumers import its sources by relative path). Its rules live in `UnityUseTsCore/AGENTS.md`; `UnityUseTsCore/tests/boundary.test.ts` enforces the import direction. The TS CLI's parity discipline (recorded goldens, help text read from the C# engine) lives in `UnityUseTsCli/AGENTS.md`.
 
 Communication uses a length-prefixed JSON protocol over Named Pipes (local Editor) or TCP (local/remote Runtime Player), with UDP beacon for auto-discovery.
 
@@ -205,6 +205,21 @@ dotnet run -- --dump-corpus > before.txt   # BEFORE editing grammar/AstBuilder
 # ...make the change...
 dotnet run -- --dump-corpus > after.txt
 diff before.txt after.txt                  # every change must be intentional; unplanned accept/reject flips or AST diffs are regressions
+
+# TypeScript clients: the shared library + the TS CLI engine. The library has no dependencies and
+# no build step — its contract and boundary tests run straight from the sources (Node 22+). Run after
+# ANY change under UnityUseTsCore/, dsh-plugin/ or UnityUseTsCli/:
+node UnityUseTsCore/tests/all.ts
+cd UnityUseTsCli && pnpm install && pnpm test && pnpm run check && pnpm run build && pnpm run test:bundle
+#   pnpm test            in-process: the units, then every case in tests/golden-cases.ts replayed through
+#                        run() and compared with what UnityUse.exe printed (tests/golden: stdout, stderr,
+#                        exit code). pnpm run test:bundle replays the same cases through the built
+#                        dist/UnityUse.mjs in a child process (stream wiring, exit code, stamped version).
+#   Re-record when the C# CLI's output or help text changes — never hand-edit the goldens:
+#     cd UnityUseTsCli && node tests/record-golden.ts <path-to-UnityUse.exe>
+#   (also re-extracts src/command-details.json). CI re-shoots both from the UnityUse.exe it just built
+#   and fails on a diff: a changed C# CLI with a TS engine left behind does not merge. Details:
+#   UnityUseTsCli/AGENTS.md
 ```
 
 ## Continuous Integration (GitHub Actions)
@@ -212,9 +227,10 @@ diff before.txt after.txt                  # every change must be intentional; u
 Repo is hosted on GitHub (`Barbarbarbarian/UnityUse`), so CI is GitHub Actions. Two workflows:
 
 - **`.github/workflows/ci.yml`** — runs on every push to master and every PR (GitHub-hosted ubuntu runners, no Unity needed):
-  1. `build` — `dotnet build mcp-unity.sln -c Release` + CLI smoke test (`help`)
+  1. `build` — `dotnet build mcp-unity.sln -c Release` + CLI smoke test (`help`) + the TypeScript CLI's goldens and help texts re-recorded from the UnityUse.exe just built (`git diff --exit-code`: the TS engine must not be left behind by a C# CLI change)
   2. `ucmd-parser` — grammar regression gate: dumps all `tools/UcmdHarness/corpus/**.ucmd` and diffs against the committed baseline `tools/UcmdHarness/corpus-baseline.txt`. After an INTENTIONAL grammar/AstBuilder change, refresh it (from `tools/UcmdHarness/`): `dotnet run -- --dump-corpus > corpus-baseline.txt`, then commit. Review the diff with the same scrutiny as the local dump-diff ritual; never hand-edit the baseline. (CI normalizes CR and path separators and sorts lines before diffing, so regenerating on Windows is fine.) ⚠️ Encoding is NOT normalized: redirected .NET console output uses the active console code page — on a CJK-locale Windows box (chcp 936) a plain `dotnet run … > corpus-baseline.txt` redirected from Git Bash (verified 2026-11-27) re-encodes every non-ASCII literal as GBK and turns emoji into `?`, so the "refresh" diff shows dozens of bogus changes and CI (UTF-8) would fail on them. Run the dump under `chcp 65001` (a 3-line `cmd /c` wrapper: `chcp 65001 >nul` + the dump command) and check the first non-ASCII line is real UTF-8 (`xxd` shows `c3a9`, not `a8a6`) before committing.
   3. `t4-codegen` — regenerates `Ast/Generated/*.g.cs` from the .tt templates via `dotnet tool restore` + `dotnet t4` and fails on any drift; if this fails you edited a generated file or forgot to regenerate.
+  4. `ts` — the TypeScript clients without .NET: `UnityUseTsCore` tests straight from the sources, then `UnityUseTsCli` install → `pnpm test` (golden replay) → `tsc --noEmit` → bundle → the bundle replayed in a child process.
 - **`.github/workflows/unity-tests.yml`** — runs `tools/headless-tests/run-tests.ps1` on a **self-hosted Windows runner** (GitHub-hosted runners have no Unity/license), manual `workflow_dispatch` only so fork PRs can never execute on the self-hosted machine. `checkout` uses `clean:false` to preserve the HeadlessTestProject Library cache between runs.
 
 ## Versioning
@@ -374,6 +390,7 @@ Addons are reusable parameterized `.ucmd` scripts with `@name`/`@param` metadata
 4. Add shared models in `UnityUseCore/src/Models/` if needed
 5. Add CLI command in `UnityUseCli/src/Commands/` and register in `Program.cs`
 6. Update the CLI `help` metadata (it renders usage/detail) and the SKILL.md quick reference; `ARCHITECTURE.md` if the surface changed
+7. Mirror the CLI command in the TypeScript engine — it is a second engine for the same frozen surface, not a fork that may drift: implement it in `UnityUseTsCli/src/commands/` and register it in `commands/index.ts`, re-shoot `tools/cli-help-baseline.json` from the C# `help --json` (the TS `help` reads that file), then `node UnityUseTsCli/tests/record-golden.ts <UnityUse.exe>` and add golden cases for the new command. CI fails on either half missing.
 
 ## Shared Components (UnityUseCore)
 

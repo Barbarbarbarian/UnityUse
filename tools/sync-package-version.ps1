@@ -7,6 +7,8 @@
     number. This script propagates it into every derived version location:
       - UnityUsePackage/package.json "version" field (never hand-edit)
       - UnityUseSkill/Template/SKILL.md frontmatter "version:" (hub distribution)
+      - UnityUseTsCli/package.json "version" field (TypeScript CLI engine; its
+        `version` command and build identity are stamped from it at bundle time)
 
     With -Check, only verifies and exits 1 on drift (used by the CI
     version-sync job). publish.ps1 calls the sync automatically before
@@ -29,6 +31,7 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $BuildPropsPath = Join-Path $RepoRoot "Directory.Build.props"
 $PackageJsonPath = Join-Path $RepoRoot "UnityUsePackage/package.json"
 $SkillMdPath = Join-Path $RepoRoot "UnityUseSkill/Template/SKILL.md"
+$TsCliPackageJsonPath = Join-Path $RepoRoot "UnityUseTsCli/package.json"
 
 # 1. Canonical version from Directory.Build.props
 if (-not (Test-Path $BuildPropsPath)) { throw "Directory.Build.props not found: $BuildPropsPath" }
@@ -56,10 +59,21 @@ $skillMatch = [regex]::Match($skillMd, '(?m)^version:\s*"([^"]+)"')
 if (-not $skillMatch.Success) { throw "No frontmatter `"version:`" field found in $SkillMdPath" }
 $SkillVersion = $skillMatch.Groups[1].Value
 
+# 3b. UnityUseTsCli/package.json version (TypeScript CLI engine; same surgical approach)
+if (-not (Test-Path $TsCliPackageJsonPath)) { throw "package.json not found: $TsCliPackageJsonPath" }
+$tsCliJson = [System.IO.File]::ReadAllText($TsCliPackageJsonPath)
+$tsCliHasBom = $tsCliJson[0] -eq [char]0xFEFF
+if ($tsCliHasBom) { $tsCliJson = $tsCliJson.Substring(1) }
+
+$tsCliMatch = [regex]::Match($tsCliJson, '(?m)^\s*"version"\s*:\s*"([^"]*)"')
+if (-not $tsCliMatch.Success) { throw "No `"version`" field found in $TsCliPackageJsonPath" }
+$TsCliVersion = $tsCliMatch.Groups[1].Value
+
 # 4. One combined verdict; each drifted file syncs independently
 $drifts = @()
 if ($JsonVersion -ne $PropsVersion) { $drifts += "UnityUsePackage/package.json = '$JsonVersion'" }
 if ($SkillVersion -ne $PropsVersion) { $drifts += "SKILL.md frontmatter = '$SkillVersion'" }
+if ($TsCliVersion -ne $PropsVersion) { $drifts += "UnityUseTsCli/package.json = '$TsCliVersion'" }
 
 if ($drifts.Count -eq 0) {
     Write-Host "Version in sync: $PropsVersion"
@@ -85,4 +99,11 @@ if ($SkillVersion -ne $PropsVersion) {
     $updated = $skillMd.Substring(0, $g.Index) + $PropsVersion + $skillMd.Substring($g.Index + $g.Length)
     [System.IO.File]::WriteAllText($SkillMdPath, $updated, (New-Object System.Text.UTF8Encoding($skillHasBom)))
     Write-Host "Synced SKILL.md frontmatter: $SkillVersion -> $PropsVersion"
+}
+
+if ($TsCliVersion -ne $PropsVersion) {
+    $g = $tsCliMatch.Groups[1]
+    $updated = $tsCliJson.Substring(0, $g.Index) + $PropsVersion + $tsCliJson.Substring($g.Index + $g.Length)
+    [System.IO.File]::WriteAllText($TsCliPackageJsonPath, $updated, (New-Object System.Text.UTF8Encoding($tsCliHasBom)))
+    Write-Host "Synced UnityUseTsCli/package.json: $TsCliVersion -> $PropsVersion"
 }

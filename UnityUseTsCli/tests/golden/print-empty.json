@@ -1,0 +1,11 @@
+{
+  "id": "print-empty",
+  "argv": [
+    "print",
+    ""
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "\n",
+  "stderr": ""
+}

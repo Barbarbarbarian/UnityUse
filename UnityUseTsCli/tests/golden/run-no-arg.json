@@ -1,0 +1,10 @@
+{
+  "id": "run-no-arg",
+  "argv": [
+    "run"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: run <file_path>\n"
+}

@@ -1,0 +1,11 @@
+{
+  "id": "help-usl_ref",
+  "argv": [
+    "help",
+    "usl_ref"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: usl_ref\nDescription: Print USL sequence-script language reference (embedded; section optional)\nUsage: usl_ref [section]\nDetails:\n Print USL (Unity Sequence Language) reference. Without an argument prints\nthe overview (crash course + section index); with a section name prints the\nfull chapter. Same source files the MCP usl_ref tool serves.\n\nSections:\n- reference  full grammar: lexical rules, verb table, target syntax, frame semantics, waits, backends, error semantics\n- examples   complete runnable sample scripts\n\nExamples:\n- usl_ref                     # overview (crash course + section index)\n- usl_ref reference           # full language grammar\n",
+  "stderr": ""
+}

@@ -1,0 +1,11 @@
+{
+  "id": "help-list_addons",
+  "argv": [
+    "help",
+    "list_addons"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: list_addons\nAlias: addons\nDescription: List available UCMD addons (scanned by Unity)\nUsage: list_addons [--query <keyword>]\nDetails:\n List available UCMD addon scripts. Unity recursively scans the project root for .ucmd files\n(covering Assets/, Packages/, and custom directories) and parses their metadata\n(@name, @description, @category, @param). Temp/, Library/, and test scripts are excluded.\n\nParameters:\n- --query / -q: Filter by name/description/category (case-insensitive, optional)\n\nExamples:\n- list_addons                       # List all addons in the project\n- list_addons --query create        # Filter addons matching 'create'\n",
+  "stderr": ""
+}

@@ -1,0 +1,8 @@
+{
+  "id": "no-args",
+  "argv": [],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Usage: UnityUse <command> [options] [--json]\nType 'UnityUse help' for available commands and the --json output contract.\n",
+  "stderr": ""
+}

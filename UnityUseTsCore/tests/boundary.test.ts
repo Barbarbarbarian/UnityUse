@@ -33,6 +33,13 @@ const CONSUMERS: ReadonlyArray<readonly [name: string, src: string]> = [
   ['UnityUseTsCli', join(REPO_ROOT, 'UnityUseTsCli', 'src')],
 ]
 
+/** The files outside a consumer's own src/ and the library that it may import:
+ * data it shares with the C# engine instead of copying it. */
+const CONSUMER_EXTRA_FILES: Readonly<Record<string, readonly string[]>> = {
+  // The frozen CLI surface — table.ts turns it into `help`.
+  UnityUseTsCli: [join(REPO_ROOT, 'tools', 'cli-help-baseline.json')],
+}
+
 /** Static imports/exports, side-effect imports and dynamic `import(...)`. */
 const SPECIFIER = /(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"\n]+)\1/g
 
@@ -126,6 +133,7 @@ test('consumers import their own sources and the library — never each other, n
       if (isInside(target, src)) return undefined
       if (isInside(target, join(LIB_ROOT, 'src'))) return undefined
       if (isInside(target, join(LIB_ROOT, 'tests'))) return 'reaches into the library tests'
+      if ((CONSUMER_EXTRA_FILES[name] ?? []).includes(target)) return undefined
       if (others.some((other) => isInside(target, other))) return 'imports another consumer'
       return `resolves outside ${name}/src and the library (${toPosix(relative(REPO_ROOT, target))})`
     }))

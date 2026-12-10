@@ -1,0 +1,11 @@
+{
+  "id": "cwd-extra-arg",
+  "argv": [
+    "cwd",
+    "x"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: cwd\n"
+}

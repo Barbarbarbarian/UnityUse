@@ -1,0 +1,12 @@
+{
+  "id": "print",
+  "argv": [
+    "print",
+    "hello",
+    "world"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "hello world\n",
+  "stderr": ""
+}

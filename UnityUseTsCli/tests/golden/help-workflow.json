@@ -1,0 +1,11 @@
+{
+  "id": "help-workflow",
+  "argv": [
+    "help",
+    "workflow"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: workflow\nDescription: Print the UnityUse workflow guide (embedded; works offline)\nUsage: workflow\nDetails:\n Print the UnityUse workflow guide: tool tiers, pairing, explore → execute →\nverify loop, compilation loop, and typical recipes. Content is embedded in the\nbinary — no Unity connection and no skill package needed.\n\nExamples:\n- workflow\n",
+  "stderr": ""
+}

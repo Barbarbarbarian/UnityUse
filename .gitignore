@@ -17,7 +17,7 @@ UnityUseCli/releases/
 # Unity Use CLI configuration
 .unityuse/
 
-# pnpm package store (dsh-plugin installs)
+# pnpm package store (dsh-plugin / UnityUseTsCli installs)
 /.pnpm-store/
 
 # Local scratch area (headless results, temp .uis/.ucmd scripts)

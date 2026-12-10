@@ -1,0 +1,12 @@
+{
+  "id": "print-json",
+  "argv": [
+    "--json",
+    "print",
+    "hi"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "hi\n",
+  "stderr": ""
+}

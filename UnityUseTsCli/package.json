@@ -1,0 +1,21 @@
+{
+  "name": "@unityuse/skill-cli",
+  "description": "UnityUse CLI, TypeScript edition — the UnityUse.exe command surface as one dependency-free Node bundle (the engine for skill platforms that reject binaries)",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsdown",
+    "test": "node tests/all.ts",
+    "test:bundle": "node tests/smoke-bundle.ts",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.0",
+    "tsdown": "^0.14.2",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

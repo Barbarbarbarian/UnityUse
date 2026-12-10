@@ -1,0 +1,10 @@
+{
+  "id": "print-none",
+  "argv": [
+    "print"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: print <message>\n"
+}

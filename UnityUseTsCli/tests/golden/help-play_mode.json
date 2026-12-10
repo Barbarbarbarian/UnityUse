@@ -1,0 +1,11 @@
+{
+  "id": "help-play_mode",
+  "argv": [
+    "help",
+    "play_mode"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: play_mode\nAlias: play\nDescription: Enter/exit Play mode (Editor only; triggers domain reload — pipe briefly disconnects)\nUsage: play_mode [--action=enter|exit|toggle]\nDetails:\n Switch Play mode in the Unity Editor.\n\nSemantics: 'respond first, switch next frame'. The command returns a stub immediately;\nthe actual switch is scheduled via the pending-action queue. Both entering and exiting\nPlay mode trigger a domain reload (the pipe disconnects briefly and reconnects).\n\nConfirmation: the response carries a task_id that survives the reload it triggers — await\n  await_log --since <response timestamp> --filter \"task completed id=<task_id>\"\nor query status --task-id <task_id>.\n",
+  "stderr": ""
+}

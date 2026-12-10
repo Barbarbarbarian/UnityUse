@@ -1,0 +1,11 @@
+{
+  "id": "help-scan",
+  "argv": [
+    "help",
+    "scan"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: scan\nDescription: Scan for available Unity editor connections\nUsage: scan [query] [--include-lan] [--verbose]\nDetails:\n Scan for available Unity editor connections (local named pipes by default).\nEach instance is pinged (parallel, ~3s budget) so the listing carries liveness and\nproject metadata: project_path / unity_version / is_editor / responding. Dead socket\nfiles from crashed editors show up as [not responding] instead of looking alive.\nInstances are identified by project_path — the underlying pipe name is an internal\nimplementation detail (path-derived hash) and is only shown with --verbose (diagnostics).\n\nParameters:\n- query: Filter instances by project name, project path, or pipe name substring (optional)\n- include-lan: also probe the LAN for remote Players (boolean, =true/=false/=1/=0).\n  Both ends must opt in: the Player needs UnityUseRuntimeServer's Enable Lan Discovery\n  checked (off by default). Without the flag scan never touches the network.\n- verbose: also show the internal pipe name in TEXT output (--json always includes it)\n\nExamples:\n- scan                    # Local Unity instances with project paths\n- scan MyGameProject      # Filter by project name / path substring\n- scan --include-lan      # Local + LAN Players (UDP probe; Player must enable discovery)\n- scan --verbose          # Also show internal pipe names (diagnostics)\n",
+  "stderr": ""
+}

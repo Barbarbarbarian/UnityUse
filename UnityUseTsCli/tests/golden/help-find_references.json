@@ -1,0 +1,11 @@
+{
+  "id": "help-find_references",
+  "argv": [
+    "help",
+    "find_references"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Command: find_references\nAlias: xref\nDescription: Find all scene objects referencing a target GameObject\nUsage: find_references [target_path] [--id=<InstanceId>] [--max=<MaxResults>]\nDetails:\n Find all scene objects that reference a target GameObject (or its components).\n\nParameters:\n- target_path: Target object path (optional if --id is specified)\n- --id: Target InstanceId (optional, takes priority over target_path)\n- --max: Maximum results (optional, default 50)\n\nExamples:\n- xref Main Camera                        # Find references to Main Camera\n- find_references Main Camera --max=20    # Limit to 20 results\n- xref --id=12345                         # Find references by InstanceId\n",
+  "stderr": ""
+}

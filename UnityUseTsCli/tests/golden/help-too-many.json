@@ -1,0 +1,12 @@
+{
+  "id": "help-too-many",
+  "argv": [
+    "help",
+    "a",
+    "b"
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: help [command]\n"
+}

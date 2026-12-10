@@ -1,0 +1,11 @@
+{
+  "id": "help-unknown-alias",
+  "argv": [
+    "help",
+    "zz"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "No help available for 'zz'\n",
+  "stderr": ""
+}

@@ -1,0 +1,12 @@
+packages:
+  - '.'
+
+# pnpm 11 reads settings from here, not .npmrc. Same layout as dsh-plugin.
+autoInstallPeers: false
+strictPeerDependencies: false
+# Junction-based isolated layout resolves unreliably in this sandbox; flat layout
+# avoids symlinked transitive deps entirely.
+nodeLinker: hoisted
+
+allowBuilds:
+  esbuild: false

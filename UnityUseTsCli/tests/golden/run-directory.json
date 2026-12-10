@@ -1,0 +1,11 @@
+{
+  "id": "run-directory",
+  "argv": [
+    "run",
+    "."
+  ],
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: run: file not found: .\n"
+}

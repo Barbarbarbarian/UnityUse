@@ -1,0 +1,11 @@
+{
+  "id": "version-json",
+  "argv": [
+    "--json",
+    "version"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\n  \"cli_version\": \"<VERSION>\",\n  \"build\": \"<BUILD>\",\n  \"protocol_version\": 1\n}\n",
+  "stderr": ""
+}

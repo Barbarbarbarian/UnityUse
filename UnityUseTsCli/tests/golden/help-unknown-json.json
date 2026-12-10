@@ -1,0 +1,12 @@
+{
+  "id": "help-unknown-json",
+  "argv": [
+    "--json",
+    "help",
+    "nope"
+  ],
+  "env": {},
+  "exitCode": 0,
+  "stdout": "No help available for 'nope'\n",
+  "stderr": ""
+}
