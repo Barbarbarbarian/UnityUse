@@ -72,3 +72,6 @@ Docs/Drafts/
 
 # 决策日志（维护者本地，不入版本管理；历史 blob 保留不动）
 Docs/DesignDecisions.md
+
+# Marketing 草稿与素材（公众号/知乎/博客工作区，永不入版本管理）
+Docs/Marketing/
