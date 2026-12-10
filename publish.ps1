@@ -10,24 +10,15 @@
     orchestrates them and assembles the shared payload (Unity package, docs,
     IDE plugins) into the per-platform output tree.
 
-.PARAMETER Version
-    Version number in X.Y.Z format (e.g. 1.0.0), optional — overrides ONLY the
-    output directory/zip naming. Assemblies and the Unity package always carry
-    the version from Directory.Build.props (single source of truth); prefer
-    bumping Directory.Build.props and omitting -Version.
-
 .PARAMETER Platform
     Target platform: win-x64, linux-x64, osx-x64, osx-arm64, all (default: win-x64)
 
 .EXAMPLE
-    ./publish.ps1 -Version "0.0.1" -Platform "win-x64"
-    ./publish.ps1 -Platform "all"            # version from Directory.Build.props
+    ./publish.ps1 -Platform "win-x64"
+    ./publish.ps1 -Platform "all"    # version always from Directory.Build.props
 #>
 
 param(
-    [Parameter(Mandatory = $false)]
-    [string]$Version,
-
     [Parameter(Mandatory = $false)]
     [ValidateSet("win-x64", "linux-x64", "osx-x64", "osx-arm64", "all")]
     [string]$Platform = "win-x64"
@@ -35,25 +26,24 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# Version source of truth: Directory.Build.props. -Version only renames output.
+. (Join-Path $PSScriptRoot "tools/PublishCommon.ps1")
+
+# Version source of truth: Directory.Build.props — the ONLY input. The -Version
+# rename override was removed (2026-12-10): it renamed outputs while assemblies
+# and packages carried the props version, a name-vs-content lie waiting to ship.
 $buildProps = Join-Path $PSScriptRoot "Directory.Build.props"
 $PropsVersion = $null
 if (Test-Path $buildProps) {
     $xml = [xml](Get-Content $buildProps)
     $PropsVersion = $xml.Project.PropertyGroup.Version
 }
-if (-not $Version) {
-    $Version = $PropsVersion
-} elseif ($PropsVersion -and ($Version.TrimStart('v') -ne $PropsVersion)) {
-    Write-Warning "-Version '$Version' renames the output only; assemblies and the Unity package still carry Directory.Build.props version '$PropsVersion'. Bump Directory.Build.props instead."
+if (-not $PropsVersion) {
+    Write-Error "Cannot read <Version> from Directory.Build.props — it is the single source of truth for the publish output name and every stamped artifact."
+    exit 1
 }
-
-# Validate version format (allow optional v prefix)
-$verRegex = [regex]'v?\d+\.\d+\.\d+'
-if ($verRegex.IsMatch($Version)) {
-    $Version = $Version -replace '^v', ''
-} else {
-    Write-Error "Invalid version format: '$Version', expected X.Y.Z (e.g. 1.0.0) or vX.Y.Z. Provide -Version or define <Version> in Directory.Build.props."
+$Version = "$PropsVersion".TrimStart('v')
+if (-not [regex]::IsMatch($Version, '^\d+\.\d+\.\d+$')) {
+    Write-Error "Invalid version format in Directory.Build.props: '$PropsVersion', expected X.Y.Z (e.g. 1.0.0)."
     exit 1
 }
 
@@ -224,11 +214,8 @@ if ($Processes.Count -gt 0) {
     }
 }
 
-# SHA-256 checksums for the archives this run produces, written in canonical
-# platform order after all platform jobs finish (the pre-parallelization loop
-# appended per platform as it went — concurrent appends would race and
-# completion order is nondeterministic).
-# Two files, matching the two distribution channels:
+# SHA-256 checksums for the archives this run produces. Two files, matching the
+# two distribution channels:
 #   SHA256SUMS        — the four platform archives (uploaded to the GitHub release)
 #   SHA256SUMS-skills — the four standalone skill bundles (kept local for hub
 #                       uploads per NU-168/NU-78; NOT release-page assets —
@@ -236,10 +223,13 @@ if ($Processes.Count -gt 0) {
 #                       decision, 2026-12-07)
 # Trust chain for the binaries: open source + companion .pdb symbols + verify
 # the build yourself — see README "发布物校验与可审计性".
+# Single-platform runs MERGE into the existing files (PublishCommon's
+# Merge-ChecksumFile): same-version lines from earlier partial runs are kept,
+# older versions' lines dropped — the old delete-and-rewrite truncated the
+# files to this run's platforms and lost the other archives' checksums
+# (2026-12-10, found while auditing the version-vs-Latest mismatch surface).
 $ChecksumFile = Join-Path $OutputRoot "SHA256SUMS"
 $SkillChecksumFile = Join-Path $OutputRoot "SHA256SUMS-skills"
-if (Test-Path $ChecksumFile) { Remove-Item $ChecksumFile -Force }
-if (Test-Path $SkillChecksumFile) { Remove-Item $SkillChecksumFile -Force }
 $checksumLines = [System.Collections.Generic.List[string]]::new()
 $skillChecksumLines = [System.Collections.Generic.List[string]]::new()
 foreach ($TargetPlatform in $Platforms) {
@@ -253,10 +243,8 @@ foreach ($TargetPlatform in $Platforms) {
     $SkillHash = (Get-FileHash -Algorithm SHA256 -Path $SkillZipFile).Hash.ToLower()
     $skillChecksumLines.Add("$SkillHash  UnityUse_skill_${Version}_${TargetPlatform}.zip")
 }
-# LF 行尾（unix 上 sha256sum -c 会把 CRLF 的 \r 当文件名的一部分）——显式 LF + 无 BOM
-$Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
-[System.IO.File]::WriteAllText($ChecksumFile, (($checksumLines -join "`n") + "`n"), $Utf8NoBom)
-[System.IO.File]::WriteAllText($SkillChecksumFile, (($skillChecksumLines -join "`n") + "`n"), $Utf8NoBom)
+Merge-ChecksumFile -Path $ChecksumFile -Lines @($checksumLines) -Version $Version
+Merge-ChecksumFile -Path $SkillChecksumFile -Lines @($skillChecksumLines) -Version $Version
 
 Write-Host "`n========================================" -ForegroundColor Cyan
 Write-Host "Publish completed!" -ForegroundColor Cyan

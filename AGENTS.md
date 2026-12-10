@@ -217,14 +217,18 @@ Repo is hosted on GitHub (`Barbarbarbarian/UnityUse`), so CI is GitHub Actions. 
 
 ## Versioning
 
-`Directory.Build.props` (`<Version>`) is the single source of truth for the version number. MSBuild stamps it into all .NET assemblies and publish.ps1 names its output after it. The `version` field in `UnityUsePackage/package.json` is derived — never hand-edit it: after bumping the props run `pwsh tools/sync-package-version.ps1` (publish.ps1 does this automatically before copying the package) and commit both files together. The CI `version-sync` job fails on drift. Release = bump props → sync → `publish.ps1` (no `-Version` override) → commit → `git tag`.
+`Directory.Build.props` (`<Version>`) is the single source of truth for the version number. MSBuild stamps it into all .NET assemblies and publish.ps1 names its output after it. The `version` field in `UnityUsePackage/package.json` is derived — never hand-edit it: after bumping the props run `pwsh tools/sync-package-version.ps1` (publish.ps1 does this automatically before copying the package) and commit both files together. The CI `version-sync` job fails on drift. Release = bump props → sync → `publish.ps1` → commit → `git tag`. (`-Version` was removed 2026-12-10 — props is the only source; publish.ps1 errors without it.)
 
 ⚠️ `publish.ps1` DEFAULTS to `-Platform win-x64` — a plain invocation refreshes ONLY the
 Windows archive and leaves the linux/osx archives STALE at their previous version's
 content. The four-platform republish ritual MUST pass `-Platform all` explicitly, and
-verification means checking the timestamps of ALL FOUR archives in `Publish/` plus the
-four lines in `Publish/SHA256SUMS` (bit two consecutive "four-platform republishes" on
-2026-10-31 before it was caught — the win zip looked fresh, so the run "looked" done).
+verification means checking the timestamps of ALL FOUR archives in `Publish/` (bit two
+consecutive "four-platform republishes" on 2026-10-31 before it was caught — the win
+zip looked fresh, so the run "looked" done). Checksums do not truncate anymore
+(2026-12-10): single-platform runs merge into `SHA256SUMS` / `SHA256SUMS-skills`,
+keeping same-version lines from earlier partial runs — after a full four-platform run
+the files hold exactly the four current-version lines, so a line count below four is
+itself a staleness signal.
 
 ## Branching
 

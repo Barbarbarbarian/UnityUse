@@ -74,3 +74,45 @@ function Invoke-DotNetPublish {
         throw "Publish failed: $ProjectPath ($Runtime)"
     }
 }
+
+function Merge-ChecksumFile {
+    # Single-platform publish runs must NOT clobber the other platforms' lines in
+    # Publish/SHA256SUMS(-skills) — the old delete-and-rewrite truncated the files to
+    # this run's platforms, losing the checksums of archives still sitting in
+    # Publish/ (2026-12-10, found while auditing the version-vs-Latest mismatch
+    # surface). Merge semantics: this run's lines upsert by archive filename; prior
+    # lines are kept ONLY for the same version (a previous partial run of THIS
+    # version — the repeated single-platform re-cut case) and dropped for older
+    # versions (those archives are stale debris; their checksum lines would only
+    # invite uploading them). Output is LF, no BOM — sha256sum -c on unix treats
+    # \r as part of the filename. Lines are emitted sorted by archive filename:
+    # deterministic regardless of platform completion order.
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path,
+
+        # This run's "hash  filename" lines (archives already verified to exist).
+        [Parameter(Mandatory = $true)]
+        [string[]]$Lines,
+
+        [Parameter(Mandatory = $true)]
+        [string]$Version
+    )
+
+    $byName = @{}
+    if (Test-Path $Path) {
+        foreach ($line in [System.IO.File]::ReadAllLines($Path)) {
+            if ($line -match '^[0-9a-f]{64}  (.+)$') {
+                $name = $Matches[1]
+                if ($name -like "*_${Version}_*" -or $name -like "*_${Version}.*") {
+                    $byName[$name] = $line
+                }
+            }
+        }
+    }
+    foreach ($line in $Lines) {
+        if ($line -match '^[0-9a-f]{64}  (.+)$') { $byName[$Matches[1]] = $line }
+    }
+    $merged = @($byName.Keys | Sort-Object | ForEach-Object { $byName[$_] })
+    [System.IO.File]::WriteAllText($Path, (($merged -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
+}

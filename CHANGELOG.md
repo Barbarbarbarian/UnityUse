@@ -10,6 +10,14 @@ it became a derived field), not official release dates.
 
 ## [1.1.0] - UNRELEASED
 
+### Fixed
+
+- publish: single-platform runs merge checksum lines into the existing `SHA256SUMS` / `SHA256SUMS-skills` (same-version lines from earlier partial runs kept, older versions' lines dropped) instead of truncating the files to this run's platforms and losing the other archives' checksums
+
+### Changed
+
+- publish.ps1: removed the `-Version` parameter — `Directory.Build.props` is the only version source (the parameter renamed outputs while assemblies and packages carried the props version, a name-vs-content mismatch generator)
+
 ## [1.0.1] - 2026-12-07
 
 ### Fixed
