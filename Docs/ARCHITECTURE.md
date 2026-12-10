@@ -2,7 +2,6 @@
 
 > **相关文档**
 > - [脚本语言](Embedded/script_ref/overview.md) - 脚本语法（章节目录，`script_ref` 工具同源）
-> - [设计决策](DesignDecisions.md) - 设计理念、架构边界
 > - [README](../README.md) - 项目概述和快速开始
 
 ## 目标

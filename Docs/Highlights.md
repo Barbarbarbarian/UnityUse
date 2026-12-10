@@ -132,7 +132,7 @@ agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——U
 
 ## 十、工程纪律作为特性
 
-- **带日期的决策记录**([DesignDecisions.md](DesignDecisions.md)):为什么做、为什么不做、何时改主意——包括被推翻的决策与"考虑过但否决"的记录
+- **带日期的决策记录**（DesignDecisions，维护者本地文档，不随库发布）:为什么做、为什么不做、何时改主意——包括被推翻的决策与"考虑过但否决"的记录
 - **版本与变更可追溯**:Directory.Build.props 单一版本源(CI 拦漂移)、Keep a Changelog 格式、"变更与 changelog 同 commit"制度
 - **为下一个 agent 写的文档**:AGENTS.md 里的编译验证协议、dump-diff 仪式——工程知识沉淀给人类和 AI 共用
 
@@ -141,4 +141,4 @@ agent 一轮"观察-决策"往返以秒计,游戏的反应窗口以帧计——U
 ## 相关文档
 
 - [脚本语言](Embedded/script_ref/overview.md) | [USL 时序脚本](USL.md)
-- [设计决策](DesignDecisions.md) | [架构](ARCHITECTURE.md) | [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md)
+- [架构](ARCHITECTURE.md) | [脚本调试器](../UnityUsePackage/Docs/ScriptDebugger.md)

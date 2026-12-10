@@ -240,7 +240,7 @@ naturally). After the public launch this becomes the standing 1.x maintenance br
 create long-lived per-version branches beyond that (release/1.1, release/1.2 — each is merge
 debt a single maintainer cannot carry).
 
-Dated decision record and rationale: `Docs/DesignDecisions.md` (branching policy entry).
+Dated decision record and rationale: `Docs/DesignDecisions.md` (branching policy entry) — **maintainer-LOCAL, untracked since 2026-12-10**; the file lives on disk only, do NOT re-add it to the repo (history up to that date still carries old entries).
 
 ## Changelog
 
@@ -476,7 +476,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 ## Documentation
 
-> **日期纪律**：读者向文档（README、`Docs/**`、SKILL、各子目录 README、嵌入文档）不记录日期类内容——feature 新增/改动/验证日期一律不写，"是否过期"由内容与代码的一致性保证，不靠日期标注。日期只活在两个寄存器：`DesignDecisions.md`（决策日志，日期是其结构）与 `CHANGELOG.md`。两类例外：①AGENTS.md 内的验证记录日期（如 "verified 2026-10-22"）是验证 provenance；②README 的项目史实日期（如"自 2026 年三月立项"）是可信度 provenance——对外声明项目成熟度、永不随演进过期的静态事实，保留。
+> **日期纪律**：读者向文档（README、`Docs/**`、SKILL、各子目录 README、嵌入文档）不记录日期类内容——feature 新增/改动/验证日期一律不写，"是否过期"由内容与代码的一致性保证，不靠日期标注。日期只活在两个寄存器：`DesignDecisions.md`（决策日志，日期是其结构；2026-12-10 起为维护者本地文档、不入库）与 `CHANGELOG.md`。两类例外：①AGENTS.md 内的验证记录日期（如 "verified 2026-10-22"）是验证 provenance；②README 的项目史实日期（如"自 2026 年三月立项"）是可信度 provenance——对外声明项目成熟度、永不随演进过期的静态事实，保留。
 
 - [Changelog](CHANGELOG.md) - Notable changes per version line (Keep a Changelog format; see the Changelog section above for the update rule)
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
@@ -484,7 +484,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Grammar (authoritative): `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4` — the old pointer page (Docs/ScriptGrammar.md) is archived; the .g4 files are the single source of truth
 - Experimental tier (2026-10 designation): Runtime Player support, SteppableExecutor + script debugger, UcmdBehaviour, IDE plugins, the trigger-rule engine (Editor-side TriggerRuleManager core RETAINED as the future UIS timeline-orchestration substrate; its UCMD builtins Schedule/CancelRules/ListRules were REMOVED 2026-10-21 — orchestration is not a scripting-language job; no external entry point until the UIS design lands), UIS injected backend. Policy: docs stay as-is (not expanded), non-shared bugs are queued not release-blocking, no new capabilities; regressions in the shared ExecutorBase core are always fixed. The list lives in README (实验性特性 section) — update it there, not here. Experimental fixes in CHANGELOG must be tagged "(experimental)".
 - [C# Compatibility](Docs/CSharpCompatibility.md) - Behavioral differences from C#
-- [Design Decisions](Docs/DesignDecisions.md) - Design rationale and decision log
+- Design decision log - `Docs/DesignDecisions.md`, maintainer-LOCAL and untracked (design rationale; not published — do not re-add)
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour
 - [User Manual](Docs/UserManual.md) - User-facing manual
 - [用户手册（中文）](Docs/UserManual.zh-CN.md) - Chinese edition of the user manual

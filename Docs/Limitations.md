@@ -74,4 +74,4 @@
 - **安全类目定界表**（网络/进程/文件/反射/成员拦截）：[safety](Embedded/script_ref/safety.md)
 - **语言面不支持清单**（命名参数、类定义、协程、事件回调白名单、`goto case` 等）：[script_ref](Embedded/script_ref/overview.md) 与 [CSharpCompatibility](CSharpCompatibility.md)
 - **USL 边界**（时间线不是图灵完备语言、OS 级注入永久非目标、batchmode 拒绝）：`usl_ref` 工具 与 仓库 `Docs/USL.md`
-- **产品 Non-Goals**（不做 Harness / 资产生成 / 简单 API 包装 / 字节码 VM）：README 常见问题 与 仓库 `Docs/DesignDecisions.md`
+- **产品 Non-Goals**（不做 Harness / 资产生成 / 简单 API 包装 / 字节码 VM）：README 常见问题 与 `DesignDecisions.md`（维护者本地文档，不入库）

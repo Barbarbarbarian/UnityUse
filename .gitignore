@@ -69,3 +69,6 @@ Docs/Roadmap.local.md
 
 # 作者草稿区（个人想法/未定稿笔记，永不入版本管理）
 Docs/Drafts/
+
+# 决策日志（维护者本地，不入版本管理；历史 blob 保留不动）
+Docs/DesignDecisions.md
