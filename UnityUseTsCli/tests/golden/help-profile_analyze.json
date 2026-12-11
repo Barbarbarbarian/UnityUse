@@ -1,11 +1,9 @@
 {
   "id": "help-profile_analyze",
-  "argv": [
-    "help",
-    "profile_analyze"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: profile_analyze\nAlias: profile\nDescription: Read Unity Profiler buffer and analyze worst frames (Editor only)\nUsage: profile_analyze [--frames=N] [--top=K] [--dump[=path]]\nDetails:\n Read Unity Profiler buffer and analyze worst frames (Editor only).\n\nSemi-automated workflow — timing is human-controlled: record in the Unity\nProfiler window first (you or your user), then call this command. It only\nreads the buffer — it never starts/stops recording. If the buffer is empty\nor the data looks stale (not currently recording), ask the user to record\nthe target scenario and retry.\n\nParameters:\n- frames: How many recent frames to scan (optional, default 120, max 300;\n  clamped to what the buffer actually holds)\n- top: How many worst frames get full detail (optional, default 3, max 5).\n  Each detail includes hot_path (heaviest call chain with total/self ms and\n  % of frame), top_self_time and top_gc_alloc marker lists\n- dump: Write a fuller text report inside the project (optional). The report\n  targets agents (grep/segment reads over the full marker table); for human\n  analysis the Profiler window is more informative.\n  Bare --dump or --dump=auto writes Logs/profile_analyze_<timestamp>.txt;\n  --dump=<relative path> is resolved against the project root — paths that\n  escape the project root are rejected\n\nExamples:\n- profile_analyze                        # Last 120 frames, top 3 worst\n- profile_analyze --frames=60 --top=2    # Last 60 frames, top 2 worst\n- profile_analyze --dump                 # Also export text report to Logs/\n- profile_analyze --dump=Reports/slow.txt\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

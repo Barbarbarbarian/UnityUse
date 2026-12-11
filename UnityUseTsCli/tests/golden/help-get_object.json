@@ -1,11 +1,9 @@
 {
   "id": "help-get_object",
-  "argv": [
-    "help",
-    "get_object"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: get_object\nAlias: go\nDescription: Get detailed info for a GameObject (scene object or Prefab)\nUsage: get_object <path> [--id=N] [--asset=PATH] [--include-prefab-info] [--include-prefab-overrides] [--children] [--props=field1,field2]\nDetails:\n Get detailed information for a GameObject.\n\nSupports scene objects and Prefab assets. Returns the same GameObjectInfo structure for both.\n\nParameters:\n- path: Scene object path (optional if --id or --asset is specified)\n- --id: Unity InstanceId (optional)\n- --asset: Prefab asset path (optional)\n- --include-prefab-info: Fill prefab instance info (is_prefab_instance/prefab_asset_path/type/status/roots). Editor only.\n- --include-prefab-overrides: Also expand prefab override details (implies --include-prefab-info). Editor only.\n- --children: One-page child navigation stubs. Editor+Runtime.\n- --props: Comma-separated field filter (2026-10, Editor only) — return only the requested\n  fields (case-insensitive; entry keys match with their m_ prefix stripped, so\n  localPosition matches m_LocalPosition), unmatched names land in the result's\n  missing list. Verification probes that only need 2-3 fields (currentAngle, text)\n  stop paying for the full dump.\n\nPriority: --asset > --id > path\n\nExamples:\n- get_object Main Camera       # Get info for Main Camera object\n- get_object FPS_Controller/MainCamera  # Get info for nested object\n- get_object --id=12345        # Get info by InstanceId\n- get_object --asset=Assets/Prefabs/Player.prefab  # Get Prefab info\n- get_object Player --include-prefab-info  # Show prefab instance status\n- get_object Player --include-prefab-overrides  # List prefab overrides\n- get_object StateManager --children  # One-page child stubs (id/name/active/components)\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

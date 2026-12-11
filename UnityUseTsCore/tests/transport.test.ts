@@ -11,6 +11,7 @@ import { test } from 'node:test'
 import { requestRaw } from '../src/core/client.ts'
 import type { ConnectionTarget } from '../src/core/connection.ts'
 import { makeRequest, UnityUseError } from '../src/core/envelope.ts'
+import { encodeFrame } from '../src/core/protocol.ts'
 import { NetTransport } from '../src/node/transport.ts'
 
 /** Start a server on an ephemeral port; `onSocket` owns the connection. */
@@ -80,6 +81,20 @@ test('a server that drops the link without answering fails fast as a connection 
     )
     // Before EOF was remembered this hung until the deadline.
     assert.ok(Date.now() - started < 2_000, 'the failure must come from the EOF, not from the timeout')
+  } finally {
+    server.close()
+  }
+})
+
+test('a write on a link the peer already closed rejects at once — it never waits for a drain that cannot come', async () => {
+  const server = await serve((socket) => socket.destroy())
+  const transport = new NetTransport()
+  try {
+    await transport.connect(server.target)
+    assert.equal(await transport.read(), undefined, 'the peer is gone')
+    const started = Date.now()
+    await assert.rejects(transport.write(encodeFrame('{"id":"x","command":"ping"}')), /closed/)
+    assert.ok(Date.now() - started < 1_000)
   } finally {
     server.close()
   }

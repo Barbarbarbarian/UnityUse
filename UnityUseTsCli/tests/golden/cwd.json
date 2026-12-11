@@ -1,10 +1,9 @@
 {
   "id": "cwd",
-  "argv": [
-    "cwd"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "<CWD>\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

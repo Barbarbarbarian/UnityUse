@@ -1,0 +1,27 @@
+{
+  "id": "pair-cwd-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\n  \"id\": null,\n  \"success\": true,\n  \"result\": {\n    \"success\": true,\n    \"project_name\": \"cwdgame\",\n    \"unity_version\": \"2022.3.62f3c1\",\n    \"render_pipeline\": \"URP\",\n    \"current_scene\": \"SampleScene\",\n    \"is_playing\": false,\n    \"run_in_background\": true,\n    \"editor_interaction_mode\": \"no_throttling\",\n    \"package_is_link\": false,\n    \"package_path\": \"Packages/com.cybermaestro.unityuse\",\n    \"error\": null,\n    \"project_path\": \"<PROJECT:cwdgame>\",\n    \"is_editor\": true,\n    \"addons\": null\n  }\n}\n",
+  "stderr": "Pairing with: cwdgame (<PROJECT:cwdgame>) — matches the current working directory\n[unityuse] connection dir created: <PROJECT:cwdgame>/.unityuse (it follows the process CWD — verify this is your intended working root) | keep it out of version control: add '.unityuse/' to .gitignore\n",
+  "requests": [
+    {
+      "instance": "cwdgame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "cwdgame",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    },
+    {
+      "instance": "othergame",
+      "command": "ping",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:cwdgame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":\"<PROJECT:cwdgame>\"}"
+}

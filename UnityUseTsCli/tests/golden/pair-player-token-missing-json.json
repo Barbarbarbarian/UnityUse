@@ -1,0 +1,17 @@
+{
+  "id": "pair-player-token-missing-json",
+  "env": {},
+  "exitCode": 3,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Pairing failed: This Player requires a pairing token (AUTH_REQUIRED). Pair with: pair 127.0.0.1:<PORT:playerbuild> --token \\u003Ctoken\\u003E  (token was set on the Player\\u0027s UnityUseRuntimeServer component)\",\n    \"type\": \"connection\",\n    \"exit_code\": 3,\n    \"retryable\": true\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [
+    {
+      "instance": "playerbuild",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    }
+  ],
+  "saved": null
+}

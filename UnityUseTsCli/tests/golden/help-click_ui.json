@@ -1,11 +1,9 @@
 {
   "id": "help-click_ui",
-  "argv": [
-    "help",
-    "click_ui"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: click_ui\nAlias: click\nDescription: Click a UI element (event dispatch backend: raycast validation + pointer event sequence)\nUsage: click_ui <path|--id=N> [--pos=x,y] [--button=left|right|middle] [--no-raycast] [--require-hit] [--real]\nDetails:\n Click a uGUI element by path or instance id, or at an explicit screen position.\n\nBackend: dispatch — computes the target's screen center, validates via EventSystem\nraycast (reports what is on top / whether the target is blocked), then dispatches\nPointerEnter/Down/Up/Click through ExecuteEvents. Works in Editor (edit + play mode)\nand in built Players.\n\nThis exercises handler chains and raycast occlusion, but does NOT go through input\nmodules or drive Update-loop Input.mousePosition polling — use --real for the injected\nbackend (one USL Task spanning two frames; wait for task completed id=<task_id>).\n\nExamples:\n  click_ui \"Canvas/Panel/OKButton\"\n  click_ui --id=123456\n  click_ui --pos=960,540\n  click_ui \"Canvas/Item\" --button=right\n  click_ui \"Canvas/Blocked\" --require-hit\n  click_ui \"Canvas/PlayBtn\" --real\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

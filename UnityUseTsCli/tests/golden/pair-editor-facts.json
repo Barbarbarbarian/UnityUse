@@ -1,0 +1,22 @@
+{
+  "id": "pair-editor-facts",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "[unityuse] connection dir created: <CWD>/.unityuse (it follows the process CWD — verify this is your intended working root) | keep it out of version control: add '.unityuse/' to .gitignore\nPaired with Unity project: fakegame\nProject path: <PROJECT:fakegame>\nUnity version: 2022.3.62f3c1\nRender pipeline: URP\nCurrent scene: SampleScene\nPlay mode: Playing\nRun in background: DISABLED - play mode pauses when the editor window loses focus (enable durably: execute_code \"UnityUse.Editor.BackgroundRunManager.SetEnabled(true);\")\nEditor interaction mode: default (foreground-throttled) - No Throttling only removes foreground idle waits; unfocused EditMode remains throttled in every mode (Control Panel: 'Allow background run')\nPackage import: Packages/com.cybermaestro.unityuse (junction/symlink - live-linked to the source repo; source edits need a forced reimport to be picked up reliably)\n\nAddons (2): prefer reusing these via execute_script before writing a new script.\n  [Scene] build-scene - Builds the garden\n  probe\n(run 'list_addons' for parameters and paths)\n",
+  "stderr": "Pairing with: fakegame (<PROJECT:fakegame>) — matched by project path\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":\"<PROJECT:fakegame>\"}"
+}

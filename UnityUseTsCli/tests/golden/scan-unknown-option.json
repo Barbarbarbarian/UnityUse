@@ -1,0 +1,9 @@
+{
+  "id": "scan-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --verbos. Did you mean --verbose?\n",
+  "requests": [],
+  "saved": null
+}

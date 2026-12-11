@@ -1,11 +1,9 @@
 {
   "id": "help-find_objects",
-  "argv": [
-    "help",
-    "find_objects"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: find_objects\nAlias: find\nDescription: Search scene objects\nUsage: find_objects [query] [-r|--regex] [-t|--type=<TypeName>] [-p|--path=<RootPath>] [--id=<InstanceId>] [--include-inactive] [--max-results=N]\nDetails:\n Search scene objects by name and/or component type.\nSearch scope covers all loaded scenes AND the DontDestroyOnLoad scene (play-mode\npersistent objects like managers are found; their paths return as\n'scene:DontDestroyOnLoad/...' qualified addresses that can be fed back directly).\n\nParameters:\n- query: Search keyword (optional if type is specified)\n- -r, --regex: Use regex matching for name query (optional, default false)\n- -t, --type: Filter by component type name (optional, e.g., 'Rigidbody', 'Camera')\n- -p, --path: Search root path (optional, search only under this object; supports 'scene:<SceneName>/<path>' qualified addresses incl. DontDestroyOnLoad)\n- --id: Search root InstanceId (optional, takes priority over path)\n- --include-inactive: Include inactive objects (optional, default true)\n- --max-results: Maximum results (optional, default 100)\n\nAt least one of query or type is required.\n\nExamples:\n- find_objects Camera                    # Find all objects with 'Camera' in name\n- find_objects Player --max-results=10   # Find up to 10 objects with 'Player' in name\n- find_objects -r '^Main.*'              # Regex: find objects starting with 'Main'\n- find_objects -t Rigidbody              # Find all objects with Rigidbody component\n- find_objects Main -t Camera            # Find objects with 'Main' in name AND Camera component\n- find_objects -t Camera -r '.*Main.*'   # Regex + type filter combined\n- find_objects Button -p Canvas          # Find Button objects only under Canvas\n- find_objects Button --id=12345         # Find Button objects under object with InstanceId 12345\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

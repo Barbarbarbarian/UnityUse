@@ -7,8 +7,13 @@
  */
 
 import type { Command } from '../interpreter.ts'
+import { pairCommand } from './pair.ts'
+import { scanCommand } from './scan.ts'
 
 /** What an implementation adds to its table row. */
 export type UnityCommand = Pick<Command, 'validate' | 'execute'>
 
-export const UNITY_COMMANDS: Readonly<Record<string, UnityCommand>> = {}
+export const UNITY_COMMANDS: Readonly<Record<string, UnityCommand>> = {
+  scan: scanCommand,
+  pair: pairCommand,
+}

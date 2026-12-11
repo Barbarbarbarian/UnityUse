@@ -1,11 +1,9 @@
 {
   "id": "help-run_tests",
-  "argv": [
-    "help",
-    "run_tests"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: run_tests\nDescription: Run EditMode NUnit tests (async — returns stub; poll get_logs for results)\nUsage: run_tests [--assembly=NAME] [--fixture=NAME] [--test=NAME] [--category=NAME] [--include-tool-tests] [--force]\nDetails:\n Run EditMode NUnit tests asynchronously. Returns a task_id immediately.\n\nWait with await_log --filter \"task completed id=<task_id>\" --since <response timestamp>,\nor query status --task-id. NUnit test failures still complete the Task; compile/stale/start\nfailures terminate as failed. The legacy run_tests finished marker carries full failures.\n\nDefault scope: a bare run_tests (no filters) EXCLUDES the tool package's own test\nassemblies — you run YOUR project's tests, not the tool's (the marker carries a note\nline when exclusion applies). Pass --include-tool-tests to run everything. Explicit\n--assembly/--fixture/--test/--category is taken as informed choice and never filtered.\n\nParameters (all optional — omitting runs project-side EditMode tests):\n- assembly: Filter by assembly name (e.g., \"MyGame.Tests\")\n- fixture:  Filter by fixture full qualified name (e.g., \"MyGame.PlayerTests\")\n- test:     Filter by exact test full qualified name\n- category: Filter by NUnit [Category] attribute\n- include-tool-tests: also run the tool package's own tests (boolean, =true/=false/=1/=0)\n- force:    Skip BOTH fake-green guards (boolean). By default the run refuses when the\n  target assembly failed to compile, or when its compiled dll is older than its source\n  files — in both cases the runner would silently run stale/missing tests and report\n  them green. Pass --force only when you knowingly want that.\n\nNote: run_tests refuses to start while the active scene has unsaved changes (Unity's\ntest runner would pop a BLOCKING save dialog) — save or discard the scene first.\n\nPlayMode tests are NOT currently supported (Unity domain reload causes callback loss).\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

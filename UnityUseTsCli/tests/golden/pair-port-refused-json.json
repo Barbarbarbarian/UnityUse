@@ -1,0 +1,9 @@
+{
+  "id": "pair-port-refused-json",
+  "env": {},
+  "exitCode": 3,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Pairing failed: TCP connection failed: <SOCKET-ERROR>\",\n    \"type\": \"connection\",\n    \"exit_code\": 3,\n    \"retryable\": true\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [],
+  "saved": null
+}

@@ -1,0 +1,15 @@
+{
+  "id": "scan-switch-false",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Found 1 Unity instance(s):\n  1. fakegame\n     <PROJECT:fakegame>  Unity 2022.3.62f3c1\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    }
+  ],
+  "saved": null
+}

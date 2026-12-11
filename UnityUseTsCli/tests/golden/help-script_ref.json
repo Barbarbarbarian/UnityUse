@@ -1,11 +1,9 @@
 {
   "id": "help-script_ref",
-  "argv": [
-    "help",
-    "script_ref"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: script_ref\nDescription: Print UCMD language reference (embedded; section optional)\nUsage: script_ref [section]\nDetails:\n Print UCMD language reference content. Without an argument prints the\noverview (crash course + section index); with a section name prints the\nfull chapter. Same source files the MCP script_ref tool serves.\n\nSections:\n- builtin   built-in variables/functions, type visibility & member access, component API forms, PropUtils, DebugUtils, TmpUtils\n- csharp_diff  behavioral differences from C# (unsupported features, semantics, error shapes)\n- safety    safety model, blocked categories, execution limits\n- addon     Addon file format and programmatic invocation\n\nExamples:\n- script_ref                  # overview (crash course + section index)\n- script_ref safety           # full safety chapter (sandbox/limits)\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

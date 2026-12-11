@@ -1,0 +1,15 @@
+{
+  "id": "scan-verbose-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "[\n  {\n    \"pipe\": \"<PIPE:fakegame>\",\n    \"project\": \"fakegame\",\n    \"project_path\": \"<PROJECT:fakegame>\",\n    \"unity_version\": \"2022.3.62f3c1\",\n    \"is_editor\": true,\n    \"responding\": true,\n    \"is_remote\": false,\n    \"host\": null,\n    \"port\": null\n  }\n]\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    }
+  ],
+  "saved": null
+}

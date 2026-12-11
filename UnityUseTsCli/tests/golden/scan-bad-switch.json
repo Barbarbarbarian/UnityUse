@@ -1,0 +1,9 @@
+{
+  "id": "scan-bad-switch",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid value for --verbose: 'maybe' (expected true or false; 1 or 0 also accepted)\n",
+  "requests": [],
+  "saved": null
+}

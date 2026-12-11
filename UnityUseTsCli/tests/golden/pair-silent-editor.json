@@ -1,0 +1,22 @@
+{
+  "id": "pair-silent-editor",
+  "env": {},
+  "exitCode": 3,
+  "stdout": "",
+  "stderr": "Pairing with: silentgame (<PIPE:silentgame>) — matched by project name\n[UnityUse] ERROR: <ENGINE-ERROR>\nError: Pairing failed: Unity is not processing commands: the pipe is alive and accepts connections, but the editor main loop is not pumping (modal dialog? synchronous import or long-running main-thread work? process suspended?). Dismiss any modal dialog and check the editor/main-thread state, then retry.\n",
+  "requests": [
+    {
+      "instance": "silentgame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "silentgame",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    }
+  ],
+  "saved": null
+}

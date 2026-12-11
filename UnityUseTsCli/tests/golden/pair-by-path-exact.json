@@ -1,0 +1,22 @@
+{
+  "id": "pair-by-path-exact",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "[unityuse] connection dir created: <CWD>/.unityuse (it follows the process CWD — verify this is your intended working root) | keep it out of version control: add '.unityuse/' to .gitignore\nPaired with Unity project: fakegame\nProject path: <PROJECT:fakegame>\nUnity version: 2022.3.62f3c1\nRender pipeline: URP\nCurrent scene: SampleScene\nPackage import: Packages/com.cybermaestro.unityuse (regular copy - source repo edits do NOT reach this editor)\n",
+  "stderr": "Pairing with: fakegame (<PROJECT:fakegame>) — matched by project path\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":\"<PROJECT:fakegame>\"}"
+}

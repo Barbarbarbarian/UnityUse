@@ -1,0 +1,24 @@
+{
+  "id": "pair-player-token-wrong",
+  "env": {},
+  "exitCode": 3,
+  "stdout": "",
+  "stderr": "Error: Pairing failed: Pairing rejected (AUTH_FAILED): wrong token for this Player. Re-pair with the token set on the Player's UnityUseRuntimeServer component.\n",
+  "requests": [
+    {
+      "instance": "playerbuild",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    },
+    {
+      "instance": "playerbuild",
+      "command": "auth",
+      "params": {
+        "proof": "<PROOF>"
+      }
+    }
+  ],
+  "saved": null
+}

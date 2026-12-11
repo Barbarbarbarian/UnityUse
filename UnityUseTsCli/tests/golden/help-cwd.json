@@ -1,11 +1,9 @@
 {
   "id": "help-cwd",
-  "argv": [
-    "help",
-    "cwd"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: cwd\nDescription: Show current working directory\nUsage: cwd\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

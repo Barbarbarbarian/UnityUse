@@ -1,0 +1,9 @@
+{
+  "id": "scan-player",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "No Unity instances found. Make sure Unity Editor is running.\n",
+  "stderr": "",
+  "requests": [],
+  "saved": null
+}

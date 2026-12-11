@@ -1,10 +1,9 @@
 {
   "id": "version-top-long",
-  "argv": [
-    "--version"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "UnityUse <VERSION> (build <BUILD>) — protocol 1\nThe version of the UnityUse package inside the connected project is reported by: status (editor.package_version)\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

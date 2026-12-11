@@ -1,0 +1,9 @@
+{
+  "id": "pair-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --tokem. Did you mean --token?\n",
+  "requests": [],
+  "saved": null
+}

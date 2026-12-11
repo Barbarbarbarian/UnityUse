@@ -1,0 +1,31 @@
+{
+  "id": "pair-player-token-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\n  \"id\": null,\n  \"success\": true,\n  \"result\": {\n    \"success\": true,\n    \"project_name\": \"127.0.0.1:<PORT:playerbuild>\",\n    \"unity_version\": \"2022.3.62f3c1\",\n    \"render_pipeline\": \"URP\",\n    \"current_scene\": \"SampleScene\",\n    \"is_playing\": false,\n    \"run_in_background\": true,\n    \"editor_interaction_mode\": null,\n    \"package_is_link\": null,\n    \"package_path\": null,\n    \"error\": null,\n    \"project_path\": \"<PROJECT:playerbuild>\",\n    \"is_editor\": false,\n    \"addons\": null\n  }\n}\n",
+  "stderr": "[unityuse] connection dir created: <CWD>/.unityuse (it follows the process CWD — verify this is your intended working root) | keep it out of version control: add '.unityuse/' to .gitignore\n",
+  "requests": [
+    {
+      "instance": "playerbuild",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    },
+    {
+      "instance": "playerbuild",
+      "command": "auth",
+      "params": {
+        "proof": "<PROOF>"
+      }
+    },
+    {
+      "instance": "playerbuild",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"127.0.0.1:<PORT:playerbuild>\",\"host\":\"127.0.0.1\",\"port\":<PORT:playerbuild>,\"is_tcp\":true,\"token\":\"secret\",\"project_path\":\"<PROJECT:playerbuild>\"}"
+}

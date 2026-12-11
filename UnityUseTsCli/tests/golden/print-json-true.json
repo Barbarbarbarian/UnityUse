@@ -1,11 +1,9 @@
 {
   "id": "print-json-true",
-  "argv": [
-    "print",
-    "--json=true"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "--json=true\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

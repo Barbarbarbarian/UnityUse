@@ -1,0 +1,15 @@
+{
+  "id": "scan-silent-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "[\n  {\n    \"pipe\": \"<PIPE:silentgame>\",\n    \"project\": \"silentgame\",\n    \"project_path\": null,\n    \"unity_version\": null,\n    \"is_editor\": null,\n    \"responding\": false,\n    \"is_remote\": false,\n    \"host\": null,\n    \"port\": null\n  }\n]\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "silentgame",
+      "command": "ping",
+      "params": null
+    }
+  ],
+  "saved": null
+}

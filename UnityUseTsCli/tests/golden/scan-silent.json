@@ -1,0 +1,15 @@
+{
+  "id": "scan-silent",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Found 1 Unity instance(s):\n  1. silentgame  [not responding]\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "silentgame",
+      "command": "ping",
+      "params": null
+    }
+  ],
+  "saved": null
+}

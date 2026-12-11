@@ -50,7 +50,8 @@ Node 原生 TS 类型剥离，零构建、零子进程、零依赖（本目录�
    按默认参数执行（症状：filter 不生效、"空脚本"执行成功）。envelope.test.ts 有专项断言
 2. **单实例管道的重建窗口**：上一连接断开后服务端销毁重建管道实例，紧随其后的连接
    会 ENOENT。NetTransport.connect 对 ENOENT/EPIPE/ETIMEDOUT 做 250ms 间隔、
-   5s 预算内的重试
+   预算内的重试（默认 5s；`connectRetryBudgetMs` 可改——.NET 的 `ConnectAsync(token)` 对
+   "管道不存在 / 忙" 也是重试到 token 的截止时间，CLI 传它自己的连接超时）
 3. **旧式失败帧 `{"Error": "..."}`**：CommandHandler 的兜底（handler 异常 / 未知命令 /
    响应超限）序列化时**不走** snake_case 策略也无 id——PascalCase 的 `Error` 字段
    （扩工具面时经 get_object 不存在路径实测踩中）。core 现把它合成为
@@ -69,6 +70,12 @@ Node 原生 TS 类型剥离，零构建、零子进程、零依赖（本目录�
   迟到的帧不能冒充下一个请求的答案
 - `requestRaw` / `Session.send` 返回**原始帧文本**（`json`，不重新序列化）、解析后的信封、
   请求本身与 `sentAt`——CLI 的 `--json` 要把 Unity 的响应原样回显
+- **`Transport.write` 的两种结局**：字节交给操作系统时 resolve，连接已断时 reject——调用方
+  必须分得清"没发出去"（可安全重试）和"发了没回音"（可能已执行）。它不等 drain：对端已经
+  关闭时 drain 永远不来（由 `tests/transport.test.ts` 对真实管道测出）
+- **直接用 `Transport` 等响应时自带截止时间**：传输层不知道一条命令该等多久，一个接受连接
+  却不应答的对端（主循环卡死的编辑器）会让没有截止时间的 `read()` 永远挂着。无状态 API 与
+  会话 API 都替你管超时；绕开它们就得自己管
 - 失败一律抛 `UnityUseError`：`type`（unity|connection|cli|protocol|timeout）、`exitCode`、
   `retryable`；线上失败另带 `requestId` / `sentAt`（C# CLI 的超时消息要引用这两项）
 - 时间戳用 `localRoundTrip()`（.NET "o" 格式，本地时间）：与 C# 客户端和 Unity 信封同一格式，

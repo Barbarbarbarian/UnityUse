@@ -2,8 +2,9 @@
  *
  *   node tests/record-golden.ts <path-to-UnityUse.exe>      (relative to the current directory)
  *
- *  - tests/golden/<id>.json — stdout / stderr / exit code of every golden-cases.ts
- *    case, as UnityUse.exe produced them in a fresh directory
+ *  - tests/golden/<id>.json — what UnityUse.exe printed, how it exited, what it
+ *    sent to Unity and what it saved, for every golden-cases.ts case, each in a
+ *    fresh directory against that case's scripted instances
  *  - src/command-details.json — the long text `help <command>` prints for each
  *    command of the frozen surface
  *
@@ -16,15 +17,17 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { COMMAND_TABLE } from '../src/table.ts'
 import { GOLDEN_CASES } from './golden-cases.ts'
-import { GOLDEN_DIR, makeRunDir, recordWith, removeRunDir } from './golden.ts'
+import type { GoldenCase } from './golden-cases.ts'
+import { buildRecord, cleanEnv, GOLDEN_DIR, runProcess, setupCase, teardownCase } from './golden.ts'
 
 // Absolute: each case runs with a temp directory as its cwd, so a relative engine
 // path (the way CI passes it, from the repo root) would resolve against that directory.
-const engine = resolve(process.argv[2] ?? '')
-if (process.argv[2] === undefined) {
+const engineArgument = process.argv[2]
+if (engineArgument === undefined) {
   console.error('usage: node tests/record-golden.ts <path-to-UnityUse.exe>')
   process.exit(2)
 }
+const engine = resolve(engineArgument)
 if (!existsSync(engine)) {
   console.error(`engine not found: ${engine}`)
   process.exit(2)
@@ -32,28 +35,29 @@ if (!existsSync(engine)) {
 
 mkdirSync(GOLDEN_DIR, { recursive: true })
 for (const goldenCase of GOLDEN_CASES) {
-  const dir = makeRunDir(goldenCase.files)
+  const rig = await setupCase(goldenCase)
   try {
-    const record = recordWith([engine], goldenCase, dir)
+    const record = buildRecord(rig, await runProcess([engine, ...rig.argv], rig.dir, cleanEnv(goldenCase.env)))
     writeFileSync(join(GOLDEN_DIR, `${goldenCase.id}.json`), `${JSON.stringify(record, null, 2)}\n`)
   } finally {
-    removeRunDir(dir)
+    await teardownCase(rig)
   }
 }
 console.log(`recorded ${GOLDEN_CASES.length} golden cases -> tests/golden`)
 
 // The long help is everything after the "Details:" header, minus Console.WriteLine's final newline.
+// Taken raw (line endings aside): it is this engine's own text — there is nothing to normalize in it.
 const details: Record<string, string> = {}
-const dir = makeRunDir(undefined)
-try {
-  for (const { name } of COMMAND_TABLE) {
-    const record = recordWith([engine], { id: `help-${name}`, argv: ['help', name] }, dir)
+for (const { name } of COMMAND_TABLE) {
+  const rig = await setupCase({ id: `help-details-${name}`, argv: ['help', name] } satisfies GoldenCase)
+  try {
+    const stdout = (await runProcess([engine, 'help', name], rig.dir, cleanEnv())).stdout.replace(/\r\n/g, '\n')
     const marker = 'Details:\n '
-    const at = record.stdout.indexOf(marker)
-    if (at >= 0) details[name] = record.stdout.slice(at + marker.length).replace(/\n$/, '')
+    const at = stdout.indexOf(marker)
+    if (at >= 0) details[name] = stdout.slice(at + marker.length).replace(/\n$/, '')
+  } finally {
+    await teardownCase(rig)
   }
-} finally {
-  removeRunDir(dir)
 }
 const detailsPath = join(import.meta.dirname, '..', 'src', 'command-details.json')
 writeFileSync(detailsPath, `${JSON.stringify(details, null, 2)}\n`)

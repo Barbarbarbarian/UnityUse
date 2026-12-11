@@ -1,11 +1,9 @@
 {
   "id": "help-execute_stdin",
-  "argv": [
-    "help",
-    "execute_stdin"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: execute_stdin\nDescription: Execute UCMD code read from stdin (pipe form of execute_code)\nUsage: execute_stdin [--context <path>] [--args <json> | --args-file <path>] [--timeout=SEC] < code\nDetails:\n Reads UCMD code from stdin and executes it — identical semantics to\nexecute_code (same executor, object limit, PARTIAL_RESULTS hint, error\nline/column relative to the passed code). Ideal for humans: pipe a script\nfile without copying it into the Unity project, and for callers that want to\navoid command-line escaping entirely.\n\nOnly runs with redirected (piped) stdin; an interactive terminal would block\nforever waiting for EOF.\n\n--timeout=SEC overrides the client-side wait (seconds, 1-3600, default 30). The editor\nBLOCKS while the script runs synchronously — this only extends how long the client waits.\n\nExamples:\n- Get-Content -Raw probe.ucmd | unity_use execute_stdin\n- type probe.ucmd | unity_use execute_stdin\n- echo 'log(1 + 2);' | unity_use execute_stdin\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

@@ -1,11 +1,9 @@
 {
   "id": "help-execute_script",
-  "argv": [
-    "help",
-    "execute_script"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: execute_script\nAlias: exec\nDescription: Execute C# style scripts to operate on Unity instance\nUsage: execute_script <script_path> [--context <path>] [--args <json> | --args-file <path>] [--delete-on-success] [--timeout=SEC]\nDetails:\n Execute C# style scripts to operate Unity instance.\n\nParameters:\n- script_path: Path to .ucmd script file (required)\n- context: Context object path for variable 'self' binding (optional)\n- args: JSON object with script arguments (optional)\n- args-file: Path to a JSON file with script arguments (optional)\n- delete-on-success: Delete script after successful execution (optional)\n- timeout: Client-side wait in seconds, 1-3600, default 30. The editor BLOCKS while the\n  script runs synchronously — this only extends how long the client waits (optional)\n\nNote on --args vs --args-file:\n  Windows command-line argument parsing (CommandLineToArgvW) consumes backslashes\n  before quotes (\\\" -> \"), so a JSON value containing nested escaped quotes (e.g.\n  an addon parameter whose value is itself a JSON string) cannot be reliably passed\n  via --args. Use --args-file to pass such JSON from a file, avoiding shell escaping\n  entirely. If both are given, --args-file takes precedence.\n\nExamples:\n- execute_script test.ucmd\n- execute_script temp.ucmd --delete-on-success\n- execute_script create_cube.ucmd --context \"Root/MyObject\"\n- execute_script create_game_object.ucmd --args '{\"name\":\"Enemy\",\"position\":{\"x\":10,\"y\":0,\"z\":5}}'\n- execute_script create_game_object.ucmd --args-file args.json\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

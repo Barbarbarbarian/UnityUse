@@ -1,11 +1,9 @@
 {
   "id": "help-version",
-  "argv": [
-    "help",
-    "version"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: version\nDescription: Show CLI version, build identity and protocol version\nUsage: version\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

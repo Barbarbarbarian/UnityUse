@@ -1,0 +1,20 @@
+{
+  "id": "pair-ambiguous",
+  "env": {},
+  "exitCode": 3,
+  "stdout": "",
+  "stderr": "Error: <N> live instances match (the working directory does not uniquely identify one) — specify one: pair <project-path-or-pipe-name>\n  1. fakegame  <PROJECT:fakegame>\n  2. othergame  <PROJECT:othergame>\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "othergame",
+      "command": "ping",
+      "params": null
+    }
+  ],
+  "saved": null
+}

@@ -1,11 +1,9 @@
 {
   "id": "help-run_usl",
-  "argv": [
-    "help",
-    "run_usl"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: run_usl\nDescription: Run a USL sequence script (frame-driven input timeline; see usl_ref)\nUsage: run_usl <file> [--code=<source>] [--timeout=N] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]\nDetails:\n Submit a .usl input script for frame-driven execution in Unity.\n\nOne accepted run = one task_id (repeat and steps never create sub-Tasks). Wait for\n'task completed id=<task_id>' since the response timestamp, or query status --task-id.\nDomain reload terminates the run as cancelled/domain_reload (no step resume).\n\nThe script executes frame by frame (1-frame gap between lines, click spans\n2 frames down->up). Submission parses synchronously — all syntax errors\nare reported at once and the script does not start. Single-flight: only one\nscript at a time. A failing step stops the script by default (early-stop);\nsuffix a verb with '?' to tolerate failure on that line, '!' to require a\nraycast hit. Coordinates are screen pixels, bottom-left origin — prefer\npath targets (click Canvas/Panel/Btn); get_object returns screen_rect.\n\nExamples:\n  usl Temp/login.usl\n  run_usl --code=\"click @Canvas/HUD/StartBtn\"\n  usl spam.usl --timeout=120 --no-pause\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

@@ -31,6 +31,9 @@ export interface NetTransportOptions {
   /** Wire-level trace sink. Defaults to the DSH plugin's file log; a client
    * with its own log name injects the `trace` of its `createFileLog(...)`. */
   trace?: (line: string) => void
+  /** How long `connect` keeps retrying inside the single-instance rebuild
+   * window. Default 5 s; the CLI passes its own connect timeout. */
+  connectRetryBudgetMs?: number
 }
 
 /** Default {@link Transport} backed by Node's `net` module (pipes and TCP alike). */
@@ -39,9 +42,11 @@ export class NetTransport implements Transport {
   private reader: ((chunk: Uint8Array | undefined) => void) | undefined
   private readonly buffered: Uint8Array[] = []
   private readonly trace: (line: string) => void
+  private readonly connectRetryBudgetMs: number
 
   constructor(options: NetTransportOptions = {}) {
     this.trace = options.trace ?? dshTrace
+    this.connectRetryBudgetMs = options.connectRetryBudgetMs ?? NetTransport.CONNECT_RETRY_BUDGET_MS
   }
 
   /**
@@ -62,7 +67,7 @@ export class NetTransport implements Transport {
 
   async connect(target: ConnectionTarget): Promise<void> {
     this.ended = false
-    const deadline = Date.now() + NetTransport.CONNECT_RETRY_BUDGET_MS
+    const deadline = Date.now() + this.connectRetryBudgetMs
     for (;;) {
       try {
         this.socket = await new Promise<Socket>((resolve, reject) => {
@@ -88,12 +93,20 @@ export class NetTransport implements Transport {
     this.socket.on('error', () => this.deliver(undefined))
   }
 
+  /** Resolves once the bytes are handed to the OS; REJECTS when the link is
+   * gone. A caller must be able to tell "not sent" from "sent, no answer" —
+   * the C# clients branch on exactly that (an I/O error during send is safe
+   * to retry, a lost answer is not). */
   async write(bytes: Uint8Array): Promise<void> {
     this.trace(`write ${bytes.length}B ${frameSnippet(bytes)}`)
+    if (this.ended) throw new Error('the connection is closed')
     const socket = this.requireSocket()
-    if (!socket.write(bytes)) {
-      await new Promise<void>((resolve) => socket.once('drain', resolve))
-    }
+    await new Promise<void>((resolve, reject) => {
+      socket.write(bytes, (error) => {
+        if (error) reject(error)
+        else resolve()
+      })
+    })
   }
 
   async read(): Promise<Uint8Array | undefined> {

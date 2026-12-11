@@ -1,0 +1,17 @@
+{
+  "id": "pair-player",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "[unityuse] connection dir created: <CWD>/.unityuse (it follows the process CWD — verify this is your intended working root) | keep it out of version control: add '.unityuse/' to .gitignore\nPaired with remote Player: 127.0.0.1:<PORT:playerbuild>\nProject path: <PROJECT:playerbuild>\nUnity version: 2022.3.62f3c1\nRender pipeline: URP\nCurrent scene: SampleScene\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "playerbuild",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"127.0.0.1:<PORT:playerbuild>\",\"host\":\"127.0.0.1\",\"port\":<PORT:playerbuild>,\"is_tcp\":true,\"token\":null,\"project_path\":\"<PROJECT:playerbuild>\"}"
+}

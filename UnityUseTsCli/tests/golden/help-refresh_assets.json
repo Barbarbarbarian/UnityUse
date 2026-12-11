@@ -1,11 +1,9 @@
 {
   "id": "help-refresh_assets",
-  "argv": [
-    "help",
-    "refresh_assets"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: refresh_assets\nAlias: refresh\nDescription: Force Unity to refresh asset database (triggers script compilation)\nUsage: refresh_assets\nDetails:\n Force Unity to refresh the asset database, which triggers script compilation.\n\nAsynchronous: returns a task_id immediately while refresh runs on later editor frames.\nIf the editor is in Play mode, refresh first requests exit and waits for EnteredEditMode\nbefore importing/compiling. It does NOT resume Play afterward. The response and final\nresult disclose play_mode_before/action/after and will_resume=false.\n\nThe envelope timestamp is the re-entry anchor. Wait for the unique terminal marker with:\n  await_log --filter \"task completed id=<task_id>\" --since <response.timestamp>\n\nThe response carries a PRE-REFRESH script_compile verdict (up_to_date | stale | never |\nfailed | unavailable). It only sees assets already known to the compilation pipeline;\nnew/deleted files not yet imported are invisible. The task completion carries the\npost-import/post-compile verdict and is the final source of truth.\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

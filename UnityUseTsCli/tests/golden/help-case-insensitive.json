@@ -1,11 +1,9 @@
 {
   "id": "help-case-insensitive",
-  "argv": [
-    "help",
-    "HELP"
-  ],
   "env": {},
   "exitCode": 0,
   "stdout": "Command: help\nDescription: Show help information\nUsage: help [command]\n",
-  "stderr": ""
+  "stderr": "",
+  "requests": [],
+  "saved": null
 }

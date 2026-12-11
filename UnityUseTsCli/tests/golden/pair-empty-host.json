@@ -1,0 +1,15 @@
+{
+  "id": "pair-empty-host",
+  "env": {},
+  "exitCode": 3,
+  "stdout": "",
+  "stderr": "Error: No live instance matches ':62211'. Live instance(s):\n  1. fakegame  <PROJECT:fakegame>\nAccepted: full pipe name | project path (exact/suffix/basename) | host:port\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    }
+  ],
+  "saved": null
+}
