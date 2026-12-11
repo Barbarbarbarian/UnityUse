@@ -1,0 +1,27 @@
+{
+  "id": "status-task-missing",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Task not found or no longer retained.\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": {
+        "task_id": "nope"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

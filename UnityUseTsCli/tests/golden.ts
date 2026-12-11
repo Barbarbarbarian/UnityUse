@@ -139,6 +139,9 @@ export function normalizeGolden(text: string, scope: NormalizeScope): string {
     }
   })
   swap(scope.dir, '<CWD>')
+  // The request id is the engine's own choice (a GUID), and Unity echoes it back
+  // inside a response that --json passes through
+  for (const { id } of scope.fake?.requests ?? []) swap(id, '<ID>')
   // The separator right after a path placeholder is the OS's: the C# engine is
   // recorded on Windows (`<CWD>\.unityuse`) and re-recorded on Linux (`<CWD>/.unityuse`)
   out = out.replace(/(<(?:CWD|PROJECT:[\w.-]+)>)\\+/g, '$1/')

@@ -1,0 +1,25 @@
+{
+  "id": "refresh",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Refresh scheduled (task task_refresh_9c21)\nTask: task_refresh_9c21\nscript_compile: stale\n2 imported script sources are newer than their dlls — a compile is due\ntimestamp: 2026-01-02T03:04:05.6789012+00:00\nWait: UnityUse await_log --filter \"task completed id=task_refresh_9c21\" --since \"2026-01-02T03:04:05.6789012+00:00\" --timeout 120\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "refresh_assets",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

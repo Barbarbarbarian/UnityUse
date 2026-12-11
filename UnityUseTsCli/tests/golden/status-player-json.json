@@ -1,0 +1,25 @@
+{
+  "id": "status-player-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"player\":{\"status\":\"ok\",\"product_name\":\"Garden Game\",\"unity_version\":\"2022.3.62f3c1\",\"render_pipeline\":\"URP\",\"current_scene\":\"GardenScene\",\"is_playing\":true,\"is_editor\":false,\"run_in_background\":false,\"editor_interaction_mode\":null,\"package_is_link\":null,\"package_path\":null,\"package_version\":null,\"log_file_path\":\"D:/Builds/Garden/Player.log\",\"project_path\":\"D:/Builds/Garden/Garden.exe\"},\"platform\":\"WindowsPlayer\",\"device_model\":\"System Product Name (System manufacturer)\",\"device_name\":\"DESKTOP-GARDEN\",\"operating_system\":\"Windows 11  (10.0.0) 64bit\",\"uptime_seconds\":123.5,\"is_focused\":true,\"persistent_data_path\":\"C:/AppData/LocalLow/Acme/Garden Game\",\"screen_resolution\":\"2560x1440\",\"usl\":{\"success\":true,\"status\":\"running\",\"task_id\":\"task_usl_1\",\"finished_reason\":\"\",\"script_path\":\"Assets/USL/demo.usl\",\"current_line\":12,\"total_lines\":48,\"elapsed_ms\":3400,\"events_dispatched\":27,\"backend\":\"dispatch\",\"submitted_in_play\":true,\"failures\":[],\"error\":null}},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

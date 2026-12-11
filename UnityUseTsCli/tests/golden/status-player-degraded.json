@@ -1,0 +1,25 @@
+{
+  "id": "status-player-degraded",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "== player ==\nproduct: Garden Game\nunity: 2022.3.62f3c1\nscene: GardenScene\nrun_in_background: False\nplaying: True\n== device ==\nplatform: Android\ndevice: Pixel 8\nname: pixel_8\nos: Android OS 14 / API-34\nscreen: 1080x2400\n== liveness ==\nuptime_seconds: 1\nfocused: False\npersistent_data: /storage/emulated/0/Android/data/com.acme.garden/files\n== usl ==\nunavailable: usl_status failed: USL is not available in the Player\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "status-case-sensitive-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --TASKS. Did you mean --tasks?\n",
+  "requests": [],
+  "saved": null
+}

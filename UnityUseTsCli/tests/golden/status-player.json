@@ -1,0 +1,25 @@
+{
+  "id": "status-player",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "== player ==\nproduct: Garden Game\nunity: 2022.3.62f3c1\nscene: GardenScene\nbuild: D:/Builds/Garden/Garden.exe\nlog: D:/Builds/Garden/Player.log\nrun_in_background: False\nplaying: True\n== device ==\nplatform: WindowsPlayer\ndevice: System Product Name (System manufacturer)\nname: DESKTOP-GARDEN\nos: Windows 11  (10.0.0) 64bit\nscreen: 2560x1440\n== liveness ==\nuptime_seconds: 123.5\nfocused: True\npersistent_data: C:/AppData/LocalLow/Acme/Garden Game\n== usl ==\nstatus: running\ntask: task_usl_1\nscript: Assets/USL/demo.usl\nline: 12/48\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

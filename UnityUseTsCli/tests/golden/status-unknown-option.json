@@ -1,0 +1,9 @@
+{
+  "id": "status-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --task. Did you mean --tasks?\n",
+  "requests": [],
+  "saved": null
+}

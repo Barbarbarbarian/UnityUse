@@ -1,0 +1,25 @@
+{
+  "id": "status-legacy-error-json",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "{\"id\":null,\"success\":false,\"error\":{\"message\":\"Object not found at path: No/Such\",\"type\":\"unity\",\"exit_code\":1,\"retryable\":false},\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

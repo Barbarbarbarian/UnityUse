@@ -1,0 +1,25 @@
+{
+  "id": "status-tricky-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"editor\":{\"unity_version\":\"2022.3.62f3c1\",\"current_scene\":\"场景 \\\"一\\\" \\\\ \\n\\t😀\",\"render_pipeline\":\"URP & ' + ` <b>\",\"project_path\":\"D:\\\\Dev\\\\场景\",\"package_is_link\":true,\"package_path\":\"Packages\\\\UnityUsePackage\",\"package_version\":\"1.0.1\"},\"is_paused\":false,\"compile\":{\"state\":\"stale\",\"stale_assemblies\":[\"Assembly-CSharp\",\"游戏.Editor\"],\"failed_assemblies\":[],\"first_error\":\"\"},\"uptime_seconds\":1.0E+17,\"big\":12345678901234567890,\"pi\":1.50,\"exp\":1E+05,\"neg\":-0,\"tiny\":1.5e-7},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":\"提示：可复用的脚本是 <b>addons</b> & more 'quoted' `code` 😀\"}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

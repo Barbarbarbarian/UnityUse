@@ -1,0 +1,33 @@
+{
+  "id": "find-objects-instance-id-alias",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Found 0 object(s) with name matching \"Button\" under object (instance_id: 12345):\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_objects",
+      "params": {
+        "include_inactive": true,
+        "instance_id": 12345,
+        "max_results": 5,
+        "path": null,
+        "query": "Button",
+        "type": null,
+        "use_regex": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

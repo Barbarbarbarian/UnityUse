@@ -1,0 +1,25 @@
+{
+  "id": "refresh-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"task_id\":\"task_refresh_9c21\",\"status\":\"working\",\"completion_marker\":\"refresh_assets finished id=task_refresh_9c21\",\"message\":\"Refresh scheduled (task task_refresh_9c21)\",\"error\":null,\"play_mode_before\":\"edit\",\"play_mode_action\":\"none\",\"play_mode_after\":\"edit\",\"will_resume\":false,\"blocking_task_id\":\"\",\"script_compile\":{\"state\":\"stale\",\"note\":\"2 imported script sources are newer than their dlls — a compile is due\",\"stale_assemblies\":[\"Assembly-CSharp\"],\"never_assemblies\":[],\"failed_assemblies\":[],\"first_error\":\"\",\"raced_assemblies\":[],\"raced_files\":[],\"blocked_assemblies\":[],\"blocked_by\":{},\"compiled_assemblies\":[]}},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "refresh_assets",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

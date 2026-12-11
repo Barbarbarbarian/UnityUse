@@ -1,0 +1,9 @@
+{
+  "id": "find-objects-no-args",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: find_objects [query] [-r|--regex] [-t|--type=<TypeName>] [-p|--path=<RootPath>] [--id=<InstanceId>] [--include-inactive] [--max-results=N]\n",
+  "requests": [],
+  "saved": null
+}

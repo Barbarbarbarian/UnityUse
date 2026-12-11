@@ -1,0 +1,9 @@
+{
+  "id": "list-addons-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --queryy. Did you mean --query?\n",
+  "requests": [],
+  "saved": null
+}

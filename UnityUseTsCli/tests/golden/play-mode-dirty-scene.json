@@ -1,0 +1,27 @@
+{
+  "id": "play-mode-dirty-scene",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: Scene 'GardenScene' has unsaved changes. Save or discard them before play_mode.\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "play_mode",
+      "params": {
+        "action": "toggle"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "play-mode-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --actoin. Did you mean --action?\n",
+  "requests": [],
+  "saved": null
+}

@@ -1,0 +1,33 @@
+{
+  "id": "find-objects-none-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"query\":\"zzz_never_zzz\",\"results\":[],\"count\":0,\"truncated\":false},\"timestamp\":\"2026-12-10T20:02:26.9369032+08:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_objects",
+      "params": {
+        "include_inactive": true,
+        "instance_id": null,
+        "max_results": 100,
+        "path": null,
+        "query": "zzz_never_zzz",
+        "type": null,
+        "use_regex": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

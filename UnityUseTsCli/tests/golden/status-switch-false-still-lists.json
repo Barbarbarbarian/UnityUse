@@ -1,0 +1,27 @@
+{
+  "id": "status-switch-false-still-lists",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "task: task_tests_a91c\nkind: run_tests\nstatus: working\nphase: started\nscheduled: 2026-01-02T03:05:00.0000000+00:00\nstarted: 2026-01-02T03:05:00.2000000+00:00\ntask: task_usl_e4d2\nkind: run_usl\nstatus: failed\nphase: done\nscheduled: 2026-01-02T03:06:00.0000000+00:00\nstarted: 2026-01-02T03:06:00.3000000+00:00\ncompleted: 2026-01-02T03:06:04.0000000+00:00\nerror: {\"message\":\"Line 12: no object at path Player/Missing\",\"kind\":\"usl_target_missing\"}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": {
+        "tasks": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

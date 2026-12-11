@@ -1,0 +1,29 @@
+{
+  "id": "xref-truncated-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"target\":{\"name\":\"Canvas\",\"path\":\"Canvas\",\"instance_id\":1001},\"references\":[{\"source\":{\"name\":\"EventSystem\",\"path\":\"EventSystem\",\"instance_id\":1002},\"component\":\"StandaloneInputModule\",\"property\":\"\",\"matched_type\":\"GameObject\"},{\"component\":\"GraphicRaycaster\",\"property\":\"eventCamera\"}],\"count\":50,\"truncated\":true},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_references",
+      "params": {
+        "max_results": 20,
+        "target_instance_id": null,
+        "target_path": "Canvas"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

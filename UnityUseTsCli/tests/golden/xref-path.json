@@ -1,0 +1,29 @@
+{
+  "id": "xref-path",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "References to Main Camera (Cameras/FPS_Controller/MainCamera):\n  CinemachineVirtualCamera on Cameras/FPS_Controller/PlayerFollowCamera\n    → Follow (Transform)\n  CinemachineVirtualCamera on Cameras/FPS_Controller/PlayerFollowCamera\n    → LookAt (Transform)\n\nFound 2 reference(s).\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_references",
+      "params": {
+        "max_results": 50,
+        "target_instance_id": null,
+        "target_path": "Cameras/FPS_Controller/MainCamera"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

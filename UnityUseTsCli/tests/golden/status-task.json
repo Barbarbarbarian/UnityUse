@@ -1,0 +1,27 @@
+{
+  "id": "status-task",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "task: task_refresh_7f3a\nkind: refresh_assets\nstatus: completed\nphase: done\nscheduled: 2026-01-02T03:04:05.0000000+00:00\nstarted: 2026-01-02T03:04:05.1000000+00:00\ncompleted: 2026-01-02T03:04:09.5000000+00:00\nresult: {\"success\":true,\"script_compile\":{\"state\":\"up_to_date\",\"compiled_assemblies\":[\"Assembly-CSharp\",\"UnityMcp.Runtime\"]}}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": {
+        "task_id": "task_refresh_7f3a"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

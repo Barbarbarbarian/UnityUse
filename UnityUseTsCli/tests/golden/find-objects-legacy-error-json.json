@@ -1,0 +1,33 @@
+{
+  "id": "find-objects-legacy-error-json",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "{\"id\":null,\"success\":false,\"error\":{\"message\":\"Object not found with instance_id: 12345\",\"type\":\"unity\",\"exit_code\":1,\"retryable\":false},\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_objects",
+      "params": {
+        "include_inactive": true,
+        "instance_id": null,
+        "max_results": 100,
+        "path": null,
+        "query": "Nope",
+        "type": null,
+        "use_regex": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

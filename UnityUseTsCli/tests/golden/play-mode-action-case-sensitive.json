@@ -1,0 +1,9 @@
+{
+  "id": "play-mode-action-case-sensitive",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --ACTION. Did you mean --action?\n",
+  "requests": [],
+  "saved": null
+}

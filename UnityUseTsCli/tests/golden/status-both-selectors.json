@@ -1,0 +1,9 @@
+{
+  "id": "status-both-selectors",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Usage: status [--task-id ID | --tasks]\n",
+  "requests": [],
+  "saved": null
+}

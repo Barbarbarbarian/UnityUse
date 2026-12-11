@@ -1,0 +1,33 @@
+{
+  "id": "find-objects-legacy-error",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"Error\":\"Object not found with instance_id: 12345\",\"protocol_version\":1}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_objects",
+      "params": {
+        "include_inactive": true,
+        "instance_id": null,
+        "max_results": 100,
+        "path": null,
+        "query": "Nope",
+        "type": null,
+        "use_regex": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

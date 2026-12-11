@@ -1,0 +1,25 @@
+{
+  "id": "status",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "== editor ==\nunity: 2022.3.62f3c1\nscene: GardenScene\npipeline: URP\nproject: D:\\Dev\\UnitySandbox\ninteraction_mode: no_throttling\nrun_in_background: True\nplaying: False\npackage: link (junction/symlink) at Packages/UnityUsePackage v1.0.1\n== play ==\npaused: False\nupdating: False\n== compile ==\nstate: up_to_date\nno imported script sources newer than the compiled dlls (newest dll 2026-12-07 16:37:57) — nothing to compile among assets known to the compilation pipeline. Files created/deleted but not yet imported are invisible to this check; the task completion carries the post-import verdict.\ncompile_requested: False\ncompile_settling: False\n== usl ==\nstatus: idle\nline: 0/0\n",
+  "stderr": "Random tip (unrelated to this result): Don't leave useful scripts in Temp/ - move them to Assets/ or another persistent directory with @name/@description metadata to turn them into reusable, list_addons-discoverable addons. Temp/ is for one-off scripts only.\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

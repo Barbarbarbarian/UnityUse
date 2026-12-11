@@ -1,10 +1,11 @@
 /** The expected strings below were written down from what System.Text.Json actually
- * prints (a throwaway `dotnet run` probe over the .NET runtime the C# engine ships with),
- * not from its documentation. Any change to jsonText.ts must keep them byte-exact. */
+ * prints on the .NET runtime the C# engine bundles, not from its documentation —
+ * throwaway `dotnet run` probes, and tests/probes/RelaxedEscapes.probe.cs for the
+ * relaxed path's table. Any change to jsonText.ts must keep them byte-exact. */
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { RawNumber, stringifyJson } from '../src/jsonText.ts'
+import { INCOMPLETE_UTF16_MESSAGE, RawNumber, stringifyJson } from '../src/jsonText.ts'
 
 test('default encoder: HTML-sensitive ASCII is escaped as upper-case \\uXXXX, including the double quote', () => {
   assert.equal(
@@ -20,11 +21,21 @@ test('default encoder: every non-ASCII code unit is escaped on its own, surrogat
   )
 })
 
-test('relaxed encoder: only the JSON-mandated escapes remain', () => {
-  assert.equal(
-    stringifyJson(` !"#$%&'()*+,-.<=>?\`\\é—😀\u2028\u0085\u00A0`, 'relaxed'),
-    `" !\\"#$%&'()*+,-.<=>?\`\\\\é—😀\u2028\u0085\u00A0"`,
-  )
+test('relaxed path: HTML-sensitive ASCII and ordinary non-ASCII stay raw', () => {
+  assert.equal(stringifyJson(` !"#$%&'()*+,-.<=>?\`\\é—中文`, 'relaxed'), `" !\\"#$%&'()*+,-.<=>?\`\\\\é—中文"`)
+  // Format characters (a zero-width space here), combining marks and variation selectors are left alone too
+  assert.equal(stringifyJson('\u200B\u200D\u0301\uFE00\u00AD', 'relaxed'), `"\u200B\u200D\u0301\uFE00\u00AD"`)
+})
+
+test('relaxed path: separators, the invisible format characters, private-use and unassigned code points are still escaped', () => {
+  // Line/paragraph separators, NEL, the Unicode spaces other than U+0020, the BOM
+  assert.equal(stringifyJson('\u2028\u2029\u0085\u00A0\u2000\u2009\u202F\u3000\uFEFF', 'relaxed'), `"\\u2028\\u2029\\u0085\\u00A0\\u2000\\u2009\\u202F\\u3000\\uFEFF"`)
+  // Private use, and code points unassigned in the runtime's Unicode tables
+  assert.equal(stringifyJson('\uE000\uF8FF\u0378\uFFFF', 'relaxed'), `"\\uE000\\uF8FF\\u0378\\uFFFF"`)
+})
+
+test('relaxed path: a character outside the BMP is always escaped, as its surrogate pair', () => {
+  assert.equal(stringifyJson('x😀y 𝄀', 'relaxed'), `"x\\uD83D\\uDE00y \\uD834\\uDD00"`)
 })
 
 test('both encoders: control characters use the short forms where JSON has them, DEL included', () => {
@@ -34,10 +45,11 @@ test('both encoders: control characters use the short forms where JSON has them,
   }
 })
 
-test('both encoders: a lone surrogate is written as the escape \\uFFFD, never as itself', () => {
+test('a lone surrogate: the default encoder writes the escape \\uFFFD, the relaxed path refuses it', () => {
   assert.equal(stringifyJson(`a\uD83Db`), `"a\\uFFFDb"`)
-  assert.equal(stringifyJson(`a\uD83Db`, 'relaxed'), `"a\\uFFFDb"`)
-  assert.equal(stringifyJson(`a\uDE00b`, 'relaxed'), `"a\\uFFFDb"`)
+  for (const lone of [`a\uD83Db`, `a\uDE00b`]) {
+    assert.throws(() => stringifyJson(lone, 'relaxed'), (error: unknown) => error instanceof TypeError && error.message === INCOMPLETE_UTF16_MESSAGE)
+  }
 })
 
 test('layout: two-space indentation, empty containers inline, keys in insertion order', () => {
@@ -103,7 +115,9 @@ test('wire numbers survive a rewrite exactly as they were written', () => {
   )
 })
 
-test('this side\'s own numbers are written the short way and undefined means absent', () => {
+test('this side\'s own numbers are written the .NET way and undefined means absent', () => {
   assert.equal(stringifyJson({ code: 0, ratio: 0.5, skip: undefined }), '{\n  "code": 0,\n  "ratio": 0.5\n}')
+  // .NET switches to scientific notation at other thresholds than JavaScript, and keeps a negative zero
+  assert.equal(stringifyJson([1e21, 1e-5, -0, 0.1 + 0.2, 1e16]), '[\n  1E+21,\n  1E-05,\n  -0,\n  0.30000000000000004,\n  10000000000000000\n]')
   assert.throws(() => stringifyJson(Number.NaN), TypeError)
 })

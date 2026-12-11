@@ -1,0 +1,27 @@
+{
+  "id": "addons-no-result",
+  "env": {},
+  "exitCode": 4,
+  "stdout": "",
+  "stderr": "Error: Unexpected response format from Unity\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "list_addons",
+      "params": {
+        "query": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

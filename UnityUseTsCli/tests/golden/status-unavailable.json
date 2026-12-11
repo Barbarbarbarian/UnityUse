@@ -1,0 +1,25 @@
+{
+  "id": "status-unavailable",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "== editor ==\nunity: 2022.3.62f3c1\nproject: D:\\Dev\\UnitySandbox\n== play ==\npaused: False\nupdating: False\n== compile ==\nunavailable: compile verdict failed: Library/ScriptAssemblies is not readable\ncompile_requested: False\ncompile_settling: False\n== usl ==\nstatus: idle\nline: 0/0\nerror: \n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

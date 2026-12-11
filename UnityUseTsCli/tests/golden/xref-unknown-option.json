@@ -1,0 +1,9 @@
+{
+  "id": "xref-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --limit\n",
+  "requests": [],
+  "saved": null
+}

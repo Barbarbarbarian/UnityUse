@@ -1,0 +1,27 @@
+{
+  "id": "addons-edge",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Available addons (3):\n\n  \n    Path: Assets/a.ucmd\n\n  \n    Path: \n    Parameters: x: , y: int\n\n  Zed\n    中文 描述 😀 <b>&'\n    Category: Cat\n    Path: Assets\\Addons\\zed.ucmd\n\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "list_addons",
+      "params": {
+        "query": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

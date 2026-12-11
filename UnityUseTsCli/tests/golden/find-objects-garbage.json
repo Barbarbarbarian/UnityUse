@@ -1,0 +1,33 @@
+{
+  "id": "find-objects-garbage",
+  "env": {},
+  "exitCode": 4,
+  "stdout": "",
+  "stderr": "Error: Response too large (531739KB > 256KB limit)\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_objects",
+      "params": {
+        "include_inactive": true,
+        "instance_id": null,
+        "max_results": 100,
+        "path": null,
+        "query": "x",
+        "type": null,
+        "use_regex": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

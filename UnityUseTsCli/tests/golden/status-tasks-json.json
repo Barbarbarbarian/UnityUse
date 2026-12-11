@@ -1,0 +1,27 @@
+{
+  "id": "status-tasks-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"tasks\":[{\"task_id\":\"task_tests_a91c\",\"kind\":\"run_tests\",\"status\":\"working\",\"phase\":\"started\",\"attempt\":1,\"scheduled_at\":\"2026-01-02T03:05:00.0000000+00:00\",\"started_at\":\"2026-01-02T03:05:00.2000000+00:00\",\"completed_at\":null,\"survives_reload\":true,\"survives_editor_restart\":false,\"result\":null,\"error\":null},{\"task_id\":\"task_usl_e4d2\",\"kind\":\"run_usl\",\"status\":\"failed\",\"phase\":\"done\",\"attempt\":2,\"scheduled_at\":\"2026-01-02T03:06:00.0000000+00:00\",\"started_at\":\"2026-01-02T03:06:00.3000000+00:00\",\"completed_at\":\"2026-01-02T03:06:04.0000000+00:00\",\"survives_reload\":false,\"survives_editor_restart\":false,\"result\":null,\"error\":{\"message\":\"Line 12: no object at path Player/Missing\",\"kind\":\"usl_target_missing\"}}],\"count\":2},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": {
+        "tasks": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

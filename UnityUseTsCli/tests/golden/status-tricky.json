@@ -1,0 +1,25 @@
+{
+  "id": "status-tricky",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "== editor ==\nunity: 2022.3.62f3c1\nscene: 场景 \"一\" \\ \n\t😀\npipeline: URP & ' + ` <b>\nproject: D:\\Dev\\场景\npackage: link (junction/symlink) at Packages\\UnityUsePackage v1.0.1\n== play ==\npaused: False\n== compile ==\nstate: stale\nstale: Assembly-CSharp, 游戏.Editor\n== usl ==\n",
+  "stderr": "提示：可复用的脚本是 <b>addons</b> & more 'quoted' `code` 😀\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "status-dirty-scene",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: Scene 'GardenScene' has unsaved changes. Save or discard them before status.\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

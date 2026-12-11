@@ -1,0 +1,9 @@
+{
+  "id": "find-objects-type-attached-value",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: -t=Button\n",
+  "requests": [],
+  "saved": null
+}

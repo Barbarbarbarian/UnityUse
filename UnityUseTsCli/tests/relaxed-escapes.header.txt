@@ -1,0 +1,20 @@
+/** Code points that the C# engine's relaxed re-write path still escapes as \uXXXX.
+ *
+ * That path (UnityCommandBase.EmitRawJsonIfEnabled: JsonElement.WriteTo through an
+ * Utf8JsonWriter with UnsafeRelaxedJsonEscaping) does not simply leave every
+ * non-ASCII character alone. It still escapes controls, every separator except
+ * U+0020, U+FEFF, private-use and UNASSIGNED code points — and which code points
+ * are unassigned is a property of the .NET runtime's Unicode tables. A rule
+ * written from the general categories would follow the JavaScript engine's own
+ * Unicode version instead, and Node 18, Node 24, bun and .NET do not agree.
+ *
+ * So this is the measured set, BMP only, as [first, last] ranges, measured by
+ * driving the runtime the C# engine bundles (10.0.x) over every BMP code point.
+ * Characters outside the BMP never get here: the writer always escapes those, as
+ * the two code units of their surrogate pair. Sorted — look up by binary search.
+ *
+ * GENERATED DATA — do not hand-edit. Regenerate with
+ *   dotnet run tests/probes/RelaxedEscapes.probe.cs | node tests/generate-relaxed-escapes.ts
+ * and treat the diff as a contract change (a newer runtime only moves recently
+ * assigned code points).
+ */

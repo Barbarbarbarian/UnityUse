@@ -1,0 +1,9 @@
+{
+  "id": "play-mode-action-no-value",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Option --action requires a value\n",
+  "requests": [],
+  "saved": null
+}

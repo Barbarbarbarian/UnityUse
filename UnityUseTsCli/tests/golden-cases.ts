@@ -15,7 +15,9 @@
  * unit tests with a scripted instance list instead.
  */
 
-import type { FakeInstance } from './fake-unity.ts'
+import { okFrame } from './fake-unity.ts'
+import type { FakeBehavior, FakeInstance } from './fake-unity.ts'
+import { FRAMES, dirtySceneFrame, fixture, legacyErrorFrame } from './frames.ts'
 
 export interface GoldenCase {
   /** Id, also the file stem under tests/golden/. */
@@ -59,6 +61,27 @@ const SILENT: FakeInstance = { name: 'silentgame', silent: true }
 /** A Runtime Player build (found over TCP, reports is_editor=false). */
 const PLAYER: FakeInstance = { name: 'playerbuild', tcp: true, ping: { is_editor: false, editor_interaction_mode: null, package_is_link: null, package_path: null } }
 const LOCKED_PLAYER: FakeInstance = { ...PLAYER, token: 'secret' }
+
+/** `.unityuse/connection` pointing at the first scripted instance, in the form `pair`
+ * writes it. No project path: the placeholder would put raw backslashes into the
+ * document on Windows, and the pipe name alone is what the connection goes by. */
+const SAVED = '{"name":"<PIPE>","host":null,"port":null,"is_tcp":false,"token":null,"project_path":null}'
+
+/** The scripted instance, answering the given commands with the given frames. */
+const answering = (respond: Readonly<Record<string, string | FakeBehavior>>): FakeInstance => ({ ...FAKE, respond })
+
+/** A command run in a directory that is already paired with the scripted instance. */
+function paired(id: string, argv: readonly string[], instance: FakeInstance): GoldenCase {
+  return { id, argv, unity: [instance], files: { '.unityuse/connection': SAVED } }
+}
+
+/** The scripted instance, answering one command with one frame. */
+const status = (frame: string): FakeInstance => answering({ status: frame })
+const addons = (frame: string): FakeInstance => answering({ list_addons: frame })
+const refresh = (frame: string): FakeInstance => answering({ refresh_assets: frame })
+const play = (frame: string): FakeInstance => answering({ play_mode: frame })
+const find = (frame: string): FakeInstance => answering({ find_objects: frame })
+const xref = (frame: string): FakeInstance => answering({ find_references: frame })
 
 export const GOLDEN_CASES: readonly GoldenCase[] = [
   // ── entry forms ──
@@ -193,6 +216,153 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   { id: 'pair-bad-port', argv: ['pair', '127.0.0.1:99999'], unity: [FAKE], listsInstances: true },
   { id: 'pair-empty-host', argv: ['pair', ':62211'], unity: [FAKE], listsInstances: true },
   { id: 'pair-windows-drive', argv: ['pair', 'C:\\Dev'], unity: [FAKE], listsInstances: true },
+
+  // ── commands against the paired instance ──
+  // The run directory starts out paired with the scripted instance (the file `pair`
+  // leaves behind), so the command reaches exactly that instance whether or not
+  // real Editors are live on the box. Usage errors need no instance at all.
+  { id: 'status-positional', argv: ['status', 'extra'] },
+  { id: 'status-both-selectors', argv: ['status', '--task-id', 'a', '--tasks'] },
+  { id: 'status-empty-task-id', argv: ['status', '--task-id', ''] },
+  { id: 'status-empty-task-id-eq', argv: ['status', '--task-id='] },
+  // status builds its option sets with the default comparer: names are case-sensitive here
+  { id: 'status-case-sensitive-option', argv: ['status', '--TASKS'] },
+  { id: 'status-unknown-option', argv: ['status', '--task', 'a'] },
+  { id: 'status-unknown-option-json', argv: ['--json', 'status', '--taskid', 'a'] },
+  { id: 'status-task-id-no-value', argv: ['status', '--task-id'] },
+  { id: 'list-addons-unknown-option', argv: ['list_addons', '--queryy', 'x'] },
+  // find_objects documents "-t|--type=<TypeName>" but its parser does not split an
+  // attached value on a single-dash option: an unknown option, exactly as recorded
+  { id: 'find-objects-type-attached-value', argv: ['find_objects', '-t=Button'] },
+  { id: 'find-objects-no-args', argv: ['find_objects'] },
+  { id: 'find-objects-bad-id', argv: ['find_objects', 'x', '--id=abc'] },
+  { id: 'find-objects-bad-id-json', argv: ['--json', 'find_objects', 'x', '--id=abc'] },
+  { id: 'find-objects-bad-include-inactive', argv: ['find_objects', 'x', '--include-inactive=0'] },
+  { id: 'find-objects-bad-max-results', argv: ['find_objects', 'x', '--max-results=abc'] },
+  // play_mode's option set uses the default comparer too
+  { id: 'play-mode-action-case-sensitive', argv: ['play_mode', '--ACTION=enter'] },
+  { id: 'play-mode-action-no-value', argv: ['play_mode', '--action'] },
+  { id: 'play-mode-unknown-option', argv: ['play_mode', '--actoin', 'enter'] },
+  { id: 'xref-no-args', argv: ['find_references'] },
+  { id: 'xref-unknown-option', argv: ['find_references', 'x', '--limit', '5'] },
+
+  paired('status', ['status'], status(fixture('status'))),
+  paired('status-json', ['--json', 'status'], status(fixture('status'))),
+  paired('status-task', ['status', '--task-id', 'task_refresh_7f3a'], status(FRAMES.statusTask)),
+  paired('status-task-failed', ['status', '--task-id', 'task_usl_e4d2'], status(FRAMES.statusTaskFailed)),
+  paired('status-task-json', ['--json', 'status', '--task-id', 'task_refresh_7f3a'], status(FRAMES.statusTask)),
+  paired('status-task-missing', ['status', '--task-id', 'nope'], status(fixture('status-task-missing'))),
+  paired('status-tasks', ['status', '--tasks'], status(FRAMES.statusTasks)),
+  paired('status-tasks-empty', ['status', '--tasks'], status(FRAMES.statusTasksEmpty)),
+  paired('status-tasks-json', ['--json', 'status', '--tasks'], status(FRAMES.statusTasks)),
+  // A switch recorded as "false" still selects the list — the command asks only whether it is there
+  paired('status-switch-false-still-lists', ['status', '--tasks=false'], status(FRAMES.statusTasks)),
+  paired('status-player', ['status'], status(FRAMES.statusPlayer)),
+  paired('status-player-json', ['--json', 'status'], status(FRAMES.statusPlayer)),
+  paired('status-player-degraded', ['status'], status(FRAMES.statusPlayerDegraded)),
+  paired('status-compile-failed', ['status'], status(FRAMES.statusCompileFailed)),
+  paired('status-unavailable', ['status'], status(FRAMES.statusUnavailable)),
+  paired('status-tricky', ['status'], status(FRAMES.statusTricky)),
+  paired('status-tricky-json', ['--json', 'status'], status(FRAMES.statusTricky)),
+  // The three failure shapes, in text mode and lifted into the envelope
+  paired('status-legacy-error', ['status'], status(legacyErrorFrame('Object not found at path: No/Such'))),
+  paired('status-legacy-error-json', ['--json', 'status'], status(legacyErrorFrame('Object not found at path: No/Such'))),
+  paired('status-too-large-json', ['--json', 'status'], status(fixture('list_hierarchy-depth2'))),
+  paired('status-dirty-scene', ['status'], status(dirtySceneFrame('status'))),
+  paired('status-dirty-scene-json', ['--json', 'status'], status(dirtySceneFrame('status'))),
+  paired('status-result-error', ['status'], status(FRAMES.resultError)),
+  paired('status-result-error-json', ['--json', 'status'], status(FRAMES.resultError)),
+  paired('status-no-result', ['status'], status(FRAMES.noResult)),
+  paired('status-no-result-json', ['--json', 'status'], status(FRAMES.noResult)),
+  paired('status-result-not-object', ['status'], status(FRAMES.resultNotObject)),
+  paired('status-result-not-object-json', ['--json', 'status'], status(FRAMES.resultNotObject)),
+  paired('status-garbage', ['status'], answering({ status: 'garbage' })),
+  paired('status-garbage-json', ['--json', 'status'], answering({ status: 'garbage' })),
+  // The instance closes the connection after the command went out: reported, never retried
+  paired('status-closed', ['status'], answering({ status: 'close' })),
+  paired('status-closed-json', ['--json', 'status'], answering({ status: 'close' })),
+
+  paired('addons', ['list_addons'], addons(fixture('list_addons'))),
+  paired('addons-json', ['--json', 'list_addons'], addons(fixture('list_addons'))),
+  paired('addons-alias', ['addons'], addons(fixture('list_addons'))),
+  paired('addons-query', ['list_addons', '--query', 'create'], addons(fixture('list_addons'))),
+  paired('addons-query-short', ['addons', '-q', 'create'], addons(fixture('list_addons'))),
+  paired('addons-query-eq', ['list_addons', '--query=create'], addons(fixture('list_addons'))),
+  paired('addons-empty', ['list_addons'], addons(FRAMES.addonsEmpty)),
+  paired('addons-edge', ['list_addons'], addons(FRAMES.addonsEdge)),
+  paired('addons-edge-json', ['--json', 'list_addons'], addons(FRAMES.addonsEdge)),
+  paired('addons-no-list', ['list_addons'], addons(FRAMES.noAddons)),
+  paired('addons-no-list-json', ['--json', 'list_addons'], addons(FRAMES.noAddons)),
+  // No `result` at all is "unexpected response format"; a result that is no object
+  // refuses the property read, and that reads "failed to parse" — with the C# exception's text
+  paired('addons-no-result', ['list_addons'], addons(FRAMES.noResult)),
+  paired('addons-no-result-json', ['--json', 'list_addons'], addons(FRAMES.noResult)),
+  paired('addons-result-not-object', ['list_addons'], addons(FRAMES.resultNotObject)),
+  paired('addons-result-not-object-json', ['--json', 'list_addons'], addons(FRAMES.resultNotObject)),
+
+  paired('refresh', ['refresh_assets'], refresh(FRAMES.refreshStub)),
+  paired('refresh-json', ['--json', 'refresh_assets'], refresh(FRAMES.refreshStub)),
+  paired('refresh-alias', ['refresh'], refresh(FRAMES.refreshStub)),
+  paired('refresh-no-note', ['refresh_assets'], refresh(FRAMES.refreshStubNoNote)),
+  // The shape check comes before anything is printed, under --json too
+  paired('refresh-blank-task-id', ['refresh_assets'], refresh(okFrame({ success: true, task_id: '', message: 'm', script_compile: { state: 'up_to_date' } }))),
+  paired('refresh-blank-task-id-json', ['--json', 'refresh_assets'], refresh(okFrame({ success: true, task_id: '  ', message: 'm', script_compile: { state: 'up_to_date' } }))),
+  paired('refresh-result-not-success', ['refresh_assets'], refresh(okFrame({ success: false, message: 'refused: a refresh is already running' }))),
+  paired('refresh-result-not-success-json', ['--json', 'refresh_assets'], refresh(okFrame({ success: false, message: 'refused: a refresh is already running' }))),
+  paired('refresh-no-compile', ['refresh_assets'], refresh(okFrame({ success: true, task_id: 'task_refresh_1', message: 'm' }))),
+  paired('refresh-no-compile-json', ['--json', 'refresh_assets'], refresh(okFrame({ success: true, task_id: 'task_refresh_1', message: 'm' }))),
+  // A top-level failure is reported by the response check, before --json gets to echo: the
+  // envelope goes to stderr and stdout stays empty — unlike status, which echoes first
+  paired('refresh-dirty-scene', ['refresh_assets'], refresh(dirtySceneFrame('refresh_assets'))),
+  paired('refresh-dirty-scene-json', ['--json', 'refresh_assets'], refresh(dirtySceneFrame('refresh_assets'))),
+  paired('refresh-legacy-error', ['refresh_assets'], refresh(fixture('list_hierarchy-inactive'))),
+  paired('refresh-legacy-error-json', ['--json', 'refresh_assets'], refresh(fixture('list_hierarchy-inactive'))),
+
+  paired('play-mode-toggle', ['play_mode'], play(FRAMES.playModeStub)),
+  paired('play-mode-toggle-json', ['--json', 'play_mode'], play(FRAMES.playModeStub)),
+  paired('play-mode-alias', ['play'], play(FRAMES.playModeStub)),
+  paired('play-mode-enter', ['play_mode', '--action=enter'], play(FRAMES.playModeStub)),
+  paired('play-mode-exit', ['play_mode', '--action', 'exit'], play(FRAMES.playModeStub)),
+  // A response without a result has nothing to say
+  paired('play-mode-no-result', ['play_mode'], play(FRAMES.playModeNoResult)),
+  paired('play-mode-no-result-json', ['--json', 'play_mode'], play(FRAMES.playModeNoResult)),
+  paired('play-mode-result-not-object', ['play_mode'], play(FRAMES.playModeResultNotObject)),
+  paired('play-mode-result-not-object-json', ['--json', 'play_mode'], play(FRAMES.playModeResultNotObject)),
+  paired('play-mode-dirty-scene', ['play_mode'], play(dirtySceneFrame('play_mode'))),
+  paired('play-mode-dirty-scene-json', ['--json', 'play_mode'], play(dirtySceneFrame('play_mode'))),
+
+  paired('find-objects-name', ['find_objects', 'Camera'], find(fixture('find_objects-camera'))),
+  paired('find-objects-name-json', ['--json', 'find_objects', 'Camera'], find(fixture('find_objects-camera'))),
+  paired('find-objects-type', ['find_objects', '-t', 'Light'], find(fixture('find_objects-light'))),
+  paired('find-objects-type-eq', ['find_objects', '--type=Light'], find(fixture('find_objects-light'))),
+  paired('find-objects-none', ['find_objects', 'zzz_never_zzz'], find(fixture('find_objects-none'))),
+  paired('find-objects-none-json', ['--json', 'find_objects', 'zzz_never_zzz'], find(fixture('find_objects-none'))),
+  paired('find-objects-all-filters', ['find_objects', 'Main', '-t', 'Camera', '-p', 'Cameras', '--id', '-14568', '--include-inactive=false', '--max-results=10', '-r'], find(fixture('find_objects-camera'))),
+  paired('find-objects-instance-id-alias', ['find_objects', 'Button', '--instance_id=12345', '--max_results', '5'], find(fixture('find_objects-none'))),
+  paired('find-objects-result-error', ['find_objects', 'Nope'], find(FRAMES.resultError)),
+  paired('find-objects-result-error-json', ['--json', 'find_objects', 'Nope'], find(FRAMES.resultError)),
+  paired('find-objects-legacy-error', ['find_objects', 'Nope'], find(legacyErrorFrame('Object not found with instance_id: 12345'))),
+  paired('find-objects-legacy-error-json', ['--json', 'find_objects', 'Nope'], find(legacyErrorFrame('Object not found with instance_id: 12345'))),
+  paired('find-objects-no-result', ['find_objects', 'x'], find(FRAMES.noResult)),
+  paired('find-objects-no-result-json', ['--json', 'find_objects', 'x'], find(FRAMES.noResult)),
+  paired('find-objects-result-not-object', ['find_objects', 'x'], find(FRAMES.resultNotObject)),
+  paired('find-objects-garbage', ['find_objects', 'x'], answering({ find_objects: 'garbage' })),
+  paired('find-objects-garbage-json', ['--json', 'find_objects', 'x'], answering({ find_objects: 'garbage' })),
+
+  paired('xref-path', ['find_references', 'Cameras/FPS_Controller/MainCamera'], xref(FRAMES.references)),
+  paired('xref-path-json', ['--json', 'find_references', 'Cameras/FPS_Controller/MainCamera'], xref(FRAMES.references)),
+  // Unquoted words are one path
+  paired('xref-alias', ['xref', 'Main', 'Camera'], xref(FRAMES.references)),
+  paired('xref-by-id', ['find_references', '--id=12345'], xref(FRAMES.references)),
+  paired('xref-truncated', ['find_references', 'Canvas', '--max', '20'], xref(FRAMES.referencesTruncated)),
+  paired('xref-truncated-json', ['--json', 'find_references', 'Canvas', '--max_results=20'], xref(FRAMES.referencesTruncated)),
+  // find_references reads --id and --max leniently: a value that is not an integer leaves the default
+  paired('xref-lenient-values', ['find_references', 'Canvas', '--max=abc', '--id', 'xyz'], xref(FRAMES.references)),
+  paired('xref-result-error', ['find_references', 'Nope'], xref(FRAMES.resultError)),
+  paired('xref-result-error-json', ['--json', 'find_references', 'Nope'], xref(FRAMES.resultError)),
+  paired('xref-legacy-error', ['find_references', 'Nope'], xref(legacyErrorFrame('Object not found at path: Nope'))),
+  paired('xref-no-result', ['find_references', 'x'], xref(FRAMES.noResult)),
+  paired('xref-no-result-json', ['--json', 'find_references', 'x'], xref(FRAMES.noResult)),
 
   ...HELP_PER_COMMAND,
 ]

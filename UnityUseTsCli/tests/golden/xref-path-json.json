@@ -1,0 +1,29 @@
+{
+  "id": "xref-path-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"target\":{\"name\":\"Main Camera\",\"path\":\"Cameras/FPS_Controller/MainCamera\",\"instance_id\":-429800},\"references\":[{\"source\":{\"name\":\"PlayerFollowCamera\",\"path\":\"Cameras/FPS_Controller/PlayerFollowCamera\",\"instance_id\":-429828},\"component\":\"CinemachineVirtualCamera\",\"property\":\"Follow\",\"matched_type\":\"Transform\"},{\"source\":{\"name\":\"PlayerFollowCamera\",\"path\":\"Cameras/FPS_Controller/PlayerFollowCamera\",\"instance_id\":-429828},\"component\":\"CinemachineVirtualCamera\",\"property\":\"LookAt\",\"matched_type\":\"Transform\"}],\"count\":2,\"truncated\":false},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_references",
+      "params": {
+        "max_results": 50,
+        "target_instance_id": null,
+        "target_path": "Cameras/FPS_Controller/MainCamera"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

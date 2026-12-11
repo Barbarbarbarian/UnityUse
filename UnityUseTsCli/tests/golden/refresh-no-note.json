@@ -1,0 +1,25 @@
+{
+  "id": "refresh-no-note",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Refresh scheduled while in Play mode: exit requested first (task task_refresh_1a2b)\nTask: task_refresh_1a2b\nscript_compile: up_to_date\ntimestamp: 2026-01-02T03:04:05.6789012+00:00\nWait: UnityUse await_log --filter \"task completed id=task_refresh_1a2b\" --since \"2026-01-02T03:04:05.6789012+00:00\" --timeout 120\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "refresh_assets",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

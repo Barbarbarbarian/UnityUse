@@ -60,9 +60,17 @@ node tests/<name>.test.ts   # 单跑一个测试文件
     `N live instances match` 的计数→`<N>`；版本与 build 串→`<VERSION>` / `<BUILD>`；
     引擎专属细节→`<ENGINE-ERROR>`（`[UnityUse] ERROR:` 行）、`<SOCKET-ERROR>`、`<JSON-ERROR>`
   - 请求列表（`requests`）按实例分组、实例名排序（探测顺序是枚举顺序），实例内保持到达顺序；
-    `auth` 的 proof→`<PROOF>`（每次连接的 nonce 都不同；proof 对不对体现在输出里）
+    `auth` 的 proof→`<PROOF>`（每次连接的 nonce 都不同；proof 对不对体现在输出里）；请求 id→`<ID>`
+    （引擎自己生成的 GUID，`--json` 透传的响应里带着它）
   - 哨兵：`golden.test.ts` 断言没有任何黄金文件含运行目录名、用户目录、Windows / Linux 的
     用户路径——录制时漏掉的本机信息进不了仓库
+- **已配对目录里的命令**：`paired(id, argv, answering({ <command>: <frame> }))` 起一个按命令脚本化
+  应答的实例，并在运行目录里放好指向它的 `.unityuse/connection`——不管录制机上有没有真实编辑器，
+  命令都只连它。`project_path` 写 null：占位符在 Windows 上会把裸反斜杠带进 JSON 文档
+- **应答帧**：`tests/frames.ts`——`fixture(name)` 读 `tests/fixtures/` 里**真实编辑器录下的帧**
+  （逐字节保持 Unity 发出的样子，`--json` 是透传它的；录制机的路径已替换，id 是 `<ID>`）；
+  `FRAMES.*` 是为没有录到的形态手工搭的帧，字段名与顺序照抄 Unity 侧的结果类（`Editor/Commands`、
+  `Runtime/Commands`），每条帧的注释写清它演练哪个分支
 - **CI**：`build` job 用刚构建的 UnityUse.exe 重录并 `git diff --exit-code`——C# 输出变了而
   TS 引擎没跟上就红；`ts` job 在 ubuntu 上回放
 - **移植或修改一个命令**：读 C# 命令文件 → 写 `src/commands/` 里的实现并注册 → 在
@@ -81,7 +89,11 @@ src/interpreter.ts   命令注册表（大小写不敏感，别名是第二个�
 src/args.ts          ParseFlags 移植 + 严格值解析 + Levenshtein did-you-mean
 src/context.ts       RunContext（C# 里的静态状态：JsonMode / ExitCode / Console / 环境）+ writeError + ExitNow
 src/exitCodes.ts     退出码 = f(error.type)
-src/jsonText.ts      System.Text.Json 兼容写出
+src/jsonText.ts      System.Text.Json 兼容写出（默认 / 宽松两种编码器）
+src/jsonElement.ts   JsonElement：记得自己原文的 JSON 文档（原文、数字记号、重复键、会抛的读）
+src/envelope.ts      响应管线：--json 的透传 / 失败归一 / 契约变换；文本模式的 _reminder 与失败检查
+src/dotnetNumber.ts .NET 的数字文本：double / float 的 ToString、F 与自定义格式、Math.Round
+src/relaxedEscapes.ts 生成文件：宽松编码器仍会转义的码点区间（生成方式见下）
 src/logger.ts        Logger：Error 上 stderr 并进日志文件；Info / Debug 只进日志文件
 src/table.ts         冻结命令面
 src/connection/      UnityUseCore 连接层的移植
@@ -93,9 +105,13 @@ src/connection/      UnityUseCore 连接层的移植
   beacon.ts          LAN 发现（UDP 探测，只在 --include-lan 时发生）
   autoConnect.ts     命令怎么拿到连接：保存的配对 → 自愈 / 宽限 → 自动配对（UnityCommandBase）
   errors.ts          四种失败：Protocol / ResponseTimeout / ResponseReceive / TransientConnection
-src/commands/        Unity 命令实现的注册表（index.ts）；shared.ts 是公共输出助手
-tests/               fake-unity、golden-*、record-golden、smoke-bundle、helpers + 单元测试
+src/commands/        Unity 命令实现的注册表（index.ts）；shared.ts 是公共助手（发命令、读属性、任务桩）
+tests/               fake-unity、frames + fixtures、golden-*、record-golden、smoke-bundle、helpers + 单元测试
 ```
+
+`src/relaxedEscapes.ts` 不手改：它是 .NET 的 `JavaScriptEncoder.UnsafeRelaxedJsonEscaping` 在绑定的
+运行时上实际转义的码点区间表。重新生成（在 UnityUseTsCli 下，探针是 net10.0 的文件式应用）：
+`dotnet run tests/probes/RelaxedEscapes.probe.cs | node tests/generate-relaxed-escapes.ts`。
 
 ## 约定
 
@@ -110,7 +126,25 @@ tests/               fake-unity、golden-*、record-golden、smoke-bundle、help
   直接用 `JSON.stringify` 就与 C# 输出差一个字节。从线上来的数字用 `RawNumber` 保原样
   （`1.0` 不能变成 `1`，20 位的 id 不能丢精度）
 - **选项名大小写**：每个命令的 `FlagSpec` 必须写明 `ignoreCase`，照抄 C# 那个命令的
-  `HashSet` 比较器——多数是 `OrdinalIgnoreCase`，个别用默认比较器（区分大小写）
+  `HashSet` 比较器——多数是 `OrdinalIgnoreCase`，个别用默认比较器（区分大小写：`status`、`play_mode`）
+- **读 Unity 的响应只用 `JsonElement`**（`JsonElement.parse(frame)`），不用 `JSON.parse`：命令靠
+  C# `JsonElement` 的几条规矩决定输出，缺一条输出就不同——
+  - `get(key)` 对非对象**会抛**（C# `TryGetProperty` 也抛），所以 C# 里的 `a.TryGetProperty("x") || …`
+  短路顺序要照搬：`result` 缺席和 `result` 不是对象可能走两条报错
+  - 读错的文案就是 C# 异常的文案（`The requested operation requires an element of type 'String',
+    but the target element has type 'Number'.`、缺席元素上的 `Operation is not valid due to the
+    current state of the object.`、`One of the identified items was in an invalid format.`）——
+    `list_addons` 把 `ex.Message` 原样打给用户
+  - `getString()` 只认字符串；C# 未加检查直接调 `GetString()` 的地方用 `readString()`（JSON null 读成 null）
+  - 数字记号原样保留（`raw`）：`status` 打印任务的 `result` 用 `GetRawText()`
+  - 兜底的 `catch` 里**先放行 `ExitNow`**，其余照 C# 的 catch 范围处理（`catch (JsonException)` 只对应
+    `JsonSyntaxError`；`JsonReadError` 该往上抛就抛）
+- **`emitRawJson` 与 `processResponse` 的先后顺序照抄 C#**，不是笔误：多数命令先 `emitRawJson`
+  （`--json` 下失败响应归一后打到 **stdout**）；`refresh_assets` 先 `processResponse`（失败信封打到
+  **stderr**、stdout 为空）再验形状、最后才 `emitRawJson`
+- **文本里的数字走 `dotnetNumber.ts`**：`double.ToString()`（`formatDouble`，科学计数法阈值与 JS 不同）、
+  `F1`（`formatFixed`，按**精确二进制值**四舍六入五成双）、`0.#` / `0.0##`（`formatCustom`，先缩到
+  15 位有效数字再**远离零**舍入）、`GetSingle():F0`、`Math.Round`。C# 的布尔插值是 `True` / `False`
 - **发命令的命令走 `runWithConnection(ctx, action)`**：拿到的是已通过 ping 验证的连接，
   action 里只管 `connection.sendCommand(command, parameters, timeoutMs)`。action 抛出的四种
   错误由它映射成退出码——发出去之后超时（timeout, 5）和断连（connection, 3）**绝不重发**，
@@ -131,7 +165,9 @@ tests/               fake-unity、golden-*、record-golden、smoke-bundle、help
 - `[UnityUse] ERROR:` 只有一行：C# 引擎把异常的整个调用栈也打到 stderr，这里把栈写进
   日志文件（`UNITYUSE_LOG_FILE`）
 - 引擎专属的文字不同：JSON 解析失败的具体原因、socket 错误的系统文案、异常类名
-  （`Unity is not responding (<类名>: …)`）。给 agent 的指引部分一致
+  （`Unity is not responding (<类名>: …)`）、`JsonException` 的报错原因。给 agent 的指引部分一致
+- 数字与日期一律不变文化（invariant）：C# 引擎的文本输出跟随操作系统的区域格式（德语区的小数
+  分隔符是逗号），`--json` 两边都不受影响。给 agent 读的文本应当稳定，所以这里不跟随
 
 ## 契约对齐方式
 
@@ -149,3 +185,10 @@ C# 侧行为变了 → 重录黄金 → 测试变红 → 改 TS 实现。
   `tests/pipeName.test.ts`）；自动连接的"列全部实例"分支由脚本发现范围的单元测试覆盖
   （`tests/autoConnect.test.ts`）。全套 256 项在进程内通过；`dist/UnityUse.mjs` 在 Node 24.12、
   Node 18.20、bun 1.3.9 下的子进程回放各 113 项全绿
+- 2026-12-11：新增 `status` / `list_addons` / `refresh_assets` / `play_mode` / `find_objects` /
+  `find_references`。黄金 233 条（新增 121：六个命令的成功、参数错误、空结果、三种失败信封的文本与
+  `--json`、`refresh_assets` 先检查后透传的顺序、闭嘴 / 断连 / 垃圾字节的实例，以及一条带中文、
+  转义、代理对、`1.50` / `1E+05` / `-0` / 20 位整数的帧）与仓库源码现构建的 UnityUse.exe 的输出、
+  退出码、请求、保存的配对逐字段一致。`jsonElement` / `envelope` / `dotnetNumber` 的期望值来自
+  在绑定的 .NET 10 运行时上实测的探针（含 `F1` 与 `0.#` 两种舍入规则的差别）。全套 427 项在
+  进程内通过；`dist/UnityUse.mjs` 在 Node 24.12、Node 18.20、bun 1.3.9 下的子进程回放各 234 项全绿

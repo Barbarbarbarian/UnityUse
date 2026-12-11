@@ -1,0 +1,9 @@
+{
+  "id": "xref-no-args",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: find_references [target_path] [--id=<InstanceId>] [--max=<MaxResults>]\n",
+  "requests": [],
+  "saved": null
+}

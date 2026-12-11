@@ -4,20 +4,27 @@
  * it goes through System.Text.Json with one of two encoders, and a consumer that
  * compares engines byte for byte sees the difference:
  *
- *   default   (help --json, version --json, local failure envelopes) also escapes
- *             " & ' + < > ` and every non-ASCII code unit, as \uXXXX with UPPER-case hex
- *   relaxed   (normalized Unity responses) leaves all of that alone
+ *   default   (help --json, version --json, local failure envelopes, everything
+ *             the CLI serializes itself) also escapes " & ' + < > ` and every
+ *             non-ASCII code unit, as \uXXXX with UPPER-case hex
+ *   relaxed   (normalized Unity responses) leaves most of that alone — but not
+ *             everything, see {@link RELAXED_ESCAPED}
  *
  * Both keep control characters escaped (\b \f \n \r \t short forms, \u00XX otherwise,
- * including DEL) and both write a lone surrogate as the escape \uFFFD.
+ * including DEL). The default encoder writes a lone surrogate as the escape \uFFFD;
+ * the relaxed path is JsonElement.WriteTo, which refuses one.
  *
  * Numbers that came off the wire are carried as {@link RawNumber} so a response
  * value survives a rewrite exactly as Unity wrote it — "1.0" must not become "1",
  * and a 20-digit id must not lose its last digits to a double.
  *
  * Output is always indented (two spaces, `\n` between lines) because every
- * serializer option in the C# CLI sets WriteIndented.
+ * serializer options object in the C# CLI sets WriteIndented. The one place that
+ * writes compact JSON (the normalized response) has its own writer over parsed values.
  */
+
+import { formatDouble } from './dotnetNumber.ts'
+import { RELAXED_ESCAPED } from './relaxedEscapes.ts'
 
 /** Which System.Text.Json encoder to mirror. */
 export type Encoder = 'default' | 'relaxed'
@@ -93,16 +100,22 @@ function writeValue(parts: string[], value: unknown, encoder: Encoder, depth: nu
   parts.push(pad, '}')
 }
 
-/** A number this side produced. Only the small integers and ordinary doubles of
- * self-built documents go through here; wire numbers arrive as RawNumber. */
+/** A number this side produced, the way Utf8JsonWriter.WriteNumber(double) prints it.
+ * Only the small integers and ordinary doubles of self-built documents go through
+ * here; wire numbers arrive as RawNumber. */
 function numberText(value: number): string {
   if (!Number.isFinite(value)) throw new TypeError(`cannot write the non-finite number ${value}`)
-  return String(value)
+  return formatDouble(value)
 }
 
 const HEX_SPECIAL = new Set([0x26, 0x27, 0x2b, 0x3c, 0x3e, 0x60])
 
-function quote(text: string, encoder: Encoder): string {
+/** What JsonElement.WriteTo says about a lone surrogate it is asked to write. */
+export const INCOMPLETE_UTF16_MESSAGE = 'Cannot read incomplete UTF-16 JSON text as string with missing low surrogate.'
+
+/** One JSON string literal. Exported for the normalized-response writer, which
+ * works on parsed values rather than on documents this side built. */
+export function quote(text: string, encoder: Encoder): string {
   let out = '"'
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i)
@@ -117,18 +130,19 @@ function quote(text: string, encoder: Encoder): string {
       default: break
     }
     if (code >= 0xd800 && code <= 0xdfff) {
-      // A well-formed pair is two code units (escaped separately by the default
-      // encoder, raw under the relaxed one); a lone one is written as the escape \uFFFD.
+      // A well-formed pair is two code units and is always escaped, one \uXXXX each
       const next = text.charCodeAt(i + 1)
       if (code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
-        out += encoder === 'default' ? unicodeEscape(code) + unicodeEscape(next) : text[i]! + text[i + 1]!
+        out += unicodeEscape(code) + unicodeEscape(next)
         i++
-      } else {
+      } else if (encoder === 'default') {
         out += '\\uFFFD'
+      } else {
+        throw new TypeError(INCOMPLETE_UTF16_MESSAGE)
       }
       continue
     }
-    if (code < 0x20 || code === 0x7f || (encoder === 'default' && (code >= 0x80 || HEX_SPECIAL.has(code)))) {
+    if (code < 0x20 || code === 0x7f || (encoder === 'default' ? code >= 0x80 || HEX_SPECIAL.has(code) : isRelaxedEscaped(code))) {
       out += unicodeEscape(code)
       continue
     }
@@ -138,3 +152,17 @@ function quote(text: string, encoder: Encoder): string {
 }
 
 const unicodeEscape = (code: number): string => `\\u${code.toString(16).toUpperCase().padStart(4, '0')}`
+
+/** Binary search over the generated {@link RELAXED_ESCAPED} ranges. */
+function isRelaxedEscaped(code: number): boolean {
+  let low = 0
+  let high = RELAXED_ESCAPED.length - 1
+  while (low <= high) {
+    const middle = (low + high) >> 1
+    const [first, last] = RELAXED_ESCAPED[middle]!
+    if (code < first) high = middle - 1
+    else if (code > last) low = middle + 1
+    else return true
+  }
+  return false
+}

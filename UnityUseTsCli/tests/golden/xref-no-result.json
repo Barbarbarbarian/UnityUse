@@ -1,0 +1,29 @@
+{
+  "id": "xref-no-result",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "References to ? (?):\n\nFound 0 reference(s).\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_references",
+      "params": {
+        "max_results": 50,
+        "target_instance_id": null,
+        "target_path": "x"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

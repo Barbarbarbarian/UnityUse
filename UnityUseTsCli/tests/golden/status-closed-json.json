@@ -1,0 +1,25 @@
+{
+  "id": "status-closed-json",
+  "env": {},
+  "exitCode": 3,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"No response from Unity\",\n    \"type\": \"connection\",\n    \"exit_code\": 3,\n    \"retryable\": true\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "status",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

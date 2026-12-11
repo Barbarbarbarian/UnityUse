@@ -1,0 +1,33 @@
+{
+  "id": "find-objects-all-filters",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Found 4 object(s) with name matching \"Main\" and type \"Camera\" under object (instance_id: -14568):\n  Cameras\n  Cameras/FPS_Controller/MainCamera\n  Cameras/FPS_Controller/PlayerFollowCamera\n  Cameras/FPS_Controller/PlayerCapsule/PlayerCameraRoot\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_objects",
+      "params": {
+        "include_inactive": false,
+        "instance_id": -14568,
+        "max_results": 10,
+        "path": "Cameras",
+        "query": "Main",
+        "type": "Camera",
+        "use_regex": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

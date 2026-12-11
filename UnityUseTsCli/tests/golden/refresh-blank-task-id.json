@@ -1,0 +1,25 @@
+{
+  "id": "refresh-blank-task-id",
+  "env": {},
+  "exitCode": 4,
+  "stdout": "",
+  "stderr": "Error: Invalid refresh_assets response shape: missing result.task_id\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "refresh_assets",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}
