@@ -1,0 +1,33 @@
+{
+  "id": "hierarchy-scripts-only",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "├── Player [Rigidbody (enabled), PlayerController (disabled)]\n│   └── CameraRoot [CinemachineVirtualCamera (enabled)]\n├── UI (inactive) [Canvas (enabled), GraphicRaycaster (enabled)]\n├── Manager [GameManager (enabled)]\n└── Empty\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "list_hierarchy",
+      "params": {
+        "asset_path": null,
+        "depth": 1,
+        "include_inactive": true,
+        "include_prefab_info": false,
+        "instance_id": null,
+        "path": null,
+        "scripts_only": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -1,0 +1,33 @@
+{
+  "id": "object-result-error-json",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "{\"id\":\"<ID>\",\"success\":false,\"error\":{\"message\":\"Object not found at path: Cameras/Nope\",\"type\":\"unity\",\"exit_code\":1,\"retryable\":false},\"result\":{\"error\":\"Object not found at path: Cameras/Nope\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": false,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": null,
+        "scene_path": "Nope"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

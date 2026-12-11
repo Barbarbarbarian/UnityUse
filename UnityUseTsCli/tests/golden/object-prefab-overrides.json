@@ -1,0 +1,33 @@
+{
+  "id": "object-prefab-overrides",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Name: Walls\nInstanceId: -429600\nPath: Level/Walls\nActive: True (self: True)\nTag: Untagged\nLayer: 0 (Default)\nChildren: 4 (not expanded here — use 'list_hierarchy \"Level/Walls\" --depth=N' or --children to inspect)\n\nPrefab Instance Info:\n  Asset Path: Assets/Prefabs/Walls.prefab\n  Asset Type: Regular\n  Instance Status: Connected\n  Nearest Instance Root: Level/Walls\n  Outermost Instance Root: Level/Walls\n  Has Overrides: True\n  Override Summary: modified=3, added components=1, removed components=1, added objects=2\n  Modified Properties:\n    [modified] m_LocalPosition.y\n    [modified] m_LocalScale.x\n    [modified] m_Name\n  Added Components:\n    [added comp] BoxCollider (at Level/Walls/Door)\n  Removed Components:\n    [removed comp] MeshRenderer (at Level/Walls/Window)\n  Added GameObjects:\n    [added obj] Torch (at Level/Walls/Torch)\n    [added obj] Light (at Level/Walls/Torch/Light)\nComponents: Transform\n\nComponent Details:\n  [Transform]\n    localPosition: (0.00, 0.00, 0.00)\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": false,
+        "include_prefab_info": true,
+        "include_prefab_overrides": true,
+        "instance_id": null,
+        "props": null,
+        "scene_path": "Level/Walls"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

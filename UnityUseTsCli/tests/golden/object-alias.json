@@ -1,0 +1,33 @@
+{
+  "id": "object-alias",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Name: MainCamera\nInstanceId: -429800\nPath: Cameras/FPS_Controller/MainCamera\nActive: True (self: True)\nTag: MainCamera\nLayer: 11 (Camera)\nChildren: 2 (not expanded here — use 'list_hierarchy \"Cameras/FPS_Controller/MainCamera\" --depth=N' or --children to inspect)\nComponents: Transform, Camera, AudioListener, Missing Script\n\nComponent Details:\n  [Transform]\n    position: (0.00, 1.50, -6.00)\n    localPosition: (0.00, 1.50, -6.00)\n    localRotation: (0.00, 0.00, 0.00, 1.00)\n      ── euler: (0.00, 0.00, 0.00)\n    _truncated: 5 more\n  [Camera] (enabled)\n    enabled: True\n    field of view: 60.00\n    near clip plane: 0.30\n    far clip plane: 1000.00\n    culling Mask: Everything\n    target Texture: None\n  [AudioListener] (disabled)\n    enabled: False\n  [Missing Script]\n\nScreen: pos=(512.5, 384.3) view=1920x1080 camera=MainCamera\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": false,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": null,
+        "scene_path": "Cameras/FPS_Controller/MainCamera"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

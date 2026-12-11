@@ -1,0 +1,9 @@
+{
+  "id": "object-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --child. Did you mean --id?\n",
+  "requests": [],
+  "saved": null
+}

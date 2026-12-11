@@ -1,0 +1,36 @@
+{
+  "id": "object-props-spaced",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Name: Player\nInstanceId: -429700\nPath: Root/Player\nActive: True (self: True)\nTag: Player\nLayer: 0 (Default)\nChildren: 1 (not expanded here — use 'list_hierarchy \"Root/Player\" --depth=N' or --children to inspect)\nComponents: Transform, Rigidbody, PlayerController\n\nComponent Details:\n  [Transform]\n    m_LocalPosition = (0.00, 0.00, 0.00)\n  [Rigidbody] (enabled)\n    (no requested fields on this component)\n  [PlayerController] (enabled)\n    move Speed = 6.50\n    max Speed = 12\n\nmissing (requested via --props but not found): currentAngl, text\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": false,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": [
+          "localPosition",
+          "move Speed"
+        ],
+        "scene_path": "Root/Player"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

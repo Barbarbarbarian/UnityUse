@@ -1,0 +1,33 @@
+{
+  "id": "hierarchy-asset-many-roots",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Level (id: -100)\n├── Props (id: -101)\n│   ├── Crate (id: -102)\n│   └── Inner (id: -103)\n├── Statue (id: -104) [LODGroup]\n│   └── (4 children, depth-limited — increase --depth to expand)\n└── Ruin (id: -105, inactive)\n    └── (2 children, filtered out by --include-inactive/--scripts-only)\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "list_hierarchy",
+      "params": {
+        "asset_path": "Assets/Level.prefab",
+        "depth": 1,
+        "include_inactive": true,
+        "include_prefab_info": false,
+        "instance_id": null,
+        "path": null,
+        "scripts_only": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

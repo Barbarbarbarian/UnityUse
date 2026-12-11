@@ -1,0 +1,33 @@
+{
+  "id": "hierarchy",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "├── SceneSetup (id: 104512) [SceneMetaData]\n├── Cameras (id: 98318)\n│   ├── RuntimeDataCanvas (id: -409146, inactive) [RectTransform, Canvas, CanvasScaler, GraphicRaycaster]\n│   │   └── (5 children, depth-limited — increase --depth to expand)\n│   └── FPS_Controller (id: -429796) [PlayerManager]\n│       └── (5 children, depth-limited — increase --depth to expand)\n├── Root (id: 103998)\n│   ├── Lighting (id: 100898)\n│   │   └── (7 children, depth-limited — increase --depth to expand)\n│   ├── InteriorGeometry (id: 104480)\n│   │   └── (557 children, depth-limited — increase --depth to expand)\n│   ├── InteriorGeometryHallway (id: 102058)\n│   │   └── (204 children, depth-limited — increase --depth to expand)\n│   ├── InteriorProps (id: 98616)\n│   │   └── (42 children, depth-limited — increase --depth to expand)\n│   ├── ExteriorGeometryWall (id: 101040)\n│   │   └── (19 children, depth-limited — increase --depth to expand)\n│   ├── ExteriorGeometryRoof (id: 101458)\n│   │   └── (45 children, depth-limited — increase --depth to expand)\n│   ├── ExteriorProps (id: 98158)\n│   │   └── (50 children, depth-limited — increase --depth to expand)\n│   ├── Terrain (id: 99826)\n│   │   └── (5 children, depth-limited — increase --depth to expand)\n│   ├── Vegetation (id: 104536)\n│   │   └── (184 children, depth-limited — increase --depth to expand)\n│   ├── Colliders (id: 104186)\n│   │   └── (21 children, depth-limited — increase --depth to expand)\n│   ├── Background (id: 101574)\n│   │   └── (23 children, depth-limited — increase --depth to expand)\n│   ├── VFX (id: -447342)\n│   │   └── (4 children, depth-limited — increase --depth to expand)\n│   ├── ScreensB Variant (id: -430388)\n│   │   └── (4 children, depth-limited — increase --depth to expand)\n│   ├── TerminalLoader (id: 104534, inactive)\n│   │   └── (3 children, depth-limited — increase --depth to expand)\n│   └── Media (id: 104572)\n│       └── (1 children, depth-limited — increase --depth to expand)\n├── UnityUse (id: 103114) [UnityUseRuntimeServer]\n├── D4Probe_Orphan (id: 103592)\n├── D4Probe_2 (id: 102234)\n├── Test (id: -396628)\n├── EventSystem (id: -392082) [EventSystem]\n├── Test (id: -396564)\n├── nu18d (id: -391216)\n├── EventSystem (id: -391818) [EventSystem]\n├── Test (id: -396692)\n├── nu61e (id: -398158)\n├── probe_identifiers (id: -399284)\n├── Test (id: -396586)\n├── Test (id: -396540)\n├── nu18a (id: -391272)\n├── Test (id: -398334)\n├── nu18c (id: -391234)\n├── nu61f (id: -398140)\n├── nu61g (id: -398122)\n├── probe_ctor_matrix (id: -391596)\n├── EventSystem (id: -391906) [EventSystem]\n├── XC_ENUMHOST (id: -394364)\n├── Test (id: -396600)\n├── Test (id: -396680)\n├── Test (id: -396552)\n├── Test (id: -396614)\n├── nu18b (id: -391254)\n├── Test (id: -396668)\n├── Test (id: -396528)\n├── XC_COMPFLOOD_HOST (id: -392304)\n├── Test (id: -396654)\n├── EventSystem (id: -391642) [EventSystem]\n├── EventSystem (id: -391994) [EventSystem]\n├── alias_proputils_probe (id: -399260)\n├── Test (id: -396572)\n├── Test (id: -398322)\n├── EventSystem (id: -391730) [EventSystem]\n└── Test (id: -396640)\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "list_hierarchy",
+      "params": {
+        "asset_path": null,
+        "depth": 1,
+        "include_inactive": true,
+        "include_prefab_info": false,
+        "instance_id": null,
+        "path": null,
+        "scripts_only": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

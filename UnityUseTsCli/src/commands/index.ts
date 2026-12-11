@@ -9,7 +9,9 @@
 import type { Command } from '../interpreter.ts'
 import { findObjectsCommand } from './find_objects.ts'
 import { findReferencesCommand } from './find_references.ts'
+import { getObjectCommand } from './get_object.ts'
 import { listAddonsCommand } from './list_addons.ts'
+import { listHierarchyCommand } from './list_hierarchy.ts'
 import { pairCommand } from './pair.ts'
 import { playModeCommand } from './play_mode.ts'
 import { refreshAssetsCommand } from './refresh_assets.ts'
@@ -22,6 +24,8 @@ export type UnityCommand = Pick<Command, 'validate' | 'execute'>
 export const UNITY_COMMANDS: Readonly<Record<string, UnityCommand>> = {
   scan: scanCommand,
   pair: pairCommand,
+  list_hierarchy: listHierarchyCommand,
+  get_object: getObjectCommand,
   status: statusCommand,
   list_addons: listAddonsCommand,
   refresh_assets: refreshAssetsCommand,

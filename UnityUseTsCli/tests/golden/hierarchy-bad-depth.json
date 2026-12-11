@@ -1,0 +1,9 @@
+{
+  "id": "hierarchy-bad-depth",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid value for --depth: 'abc' (expected an integer)\n",
+  "requests": [],
+  "saved": null
+}

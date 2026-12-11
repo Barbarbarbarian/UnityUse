@@ -1,0 +1,9 @@
+{
+  "id": "object-no-args",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: get_object <path> [--id=N] [--asset=PATH] [--include-prefab-info] [--include-prefab-overrides] [--children] [--props=field1,field2]\n",
+  "requests": [],
+  "saved": null
+}

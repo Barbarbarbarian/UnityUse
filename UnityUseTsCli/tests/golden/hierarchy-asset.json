@@ -1,0 +1,33 @@
+{
+  "id": "hierarchy-asset",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Player [Rigidbody, CapsuleCollider]\n├── Model [SkinnedMeshRenderer]\n│   └── (3 children, filtered out by --include-inactive/--scripts-only)\n└── CameraRoot\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "list_hierarchy",
+      "params": {
+        "asset_path": "Assets/Prefabs/Player.prefab",
+        "depth": 1,
+        "include_inactive": true,
+        "include_prefab_info": false,
+        "instance_id": null,
+        "path": null,
+        "scripts_only": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

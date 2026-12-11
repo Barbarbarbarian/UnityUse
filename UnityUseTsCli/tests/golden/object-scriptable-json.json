@@ -1,0 +1,33 @@
+{
+  "id": "object-scriptable-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"so_type\":\"ItemDatabase\",\"serialized_fields\":[{\"name\":\"items\",\"type\":\"List<ItemDefinition>\",\"value\":\"[3 items]\"},{\"name\":\"default Item\",\"type\":\"ItemDefinition\",\"value\":\"Sword (InstanceId: 91055)\"},{\"name\":\"gold Multiplier\",\"type\":\"System.Single\",\"value\":1.5}],\"instance_id\":91001,\"name\":\"ItemDatabase\",\"asset_path\":\"Assets/Data/ItemDatabase.asset\",\"asset_guid\":\"3f2a9c1e5b7d4e6f8a0b1c2d3e4f5a6b\",\"asset_type\":\"scriptable_object\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": "Assets/Data/ItemDatabase.asset",
+        "children": false,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": null,
+        "scene_path": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

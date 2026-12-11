@@ -1,0 +1,33 @@
+{
+  "id": "object-children-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"path\":\"Canvas/Menu/StartButton\",\"scene\":\"GardenScene\",\"active\":true,\"active_self\":true,\"childCount\":3,\"tag\":\"Untagged\",\"layer\":\"5 (UI)\",\"components\":[\"Transform\",\"Image\",\"Button\"],\"componentDetails\":[{\"type\":\"RectTransform\",\"enabled\":null,\"note\":\"layout_source: driven by VerticalLayoutGroup on Canvas/Menu\",\"properties\":[{\"key\":\"m_AnchoredPosition\",\"value\":{\"x\":0.0,\"y\":-120.0},\"display\":\"(0.00, -120.00)\"},{\"key\":\"m_SizeDelta\",\"value\":{\"x\":240.0,\"y\":64.0},\"display\":\"(240.00, 64.00)\"}]},{\"type\":\"Image\",\"enabled\":true,\"properties\":[{\"key\":\"m_Color\",\"value\":{\"r\":1.0,\"g\":1.0,\"b\":1.0,\"a\":1.0},\"display\":\"(1.00, 1.00, 1.00, 1.00)\"}]},{\"type\":\"Button\",\"enabled\":true,\"properties\":[{\"key\":\"m_Interactable\",\"value\":true,\"display\":\"True\"}]}],\"children\":{\"total\":3,\"truncated\":false,\"items\":[{\"id\":-500101,\"name\":\"Label\",\"active\":true,\"childCount\":0,\"components\":[\"RectTransform\",\"TextMeshProUGUI\"]},{\"id\":-500102,\"name\":\"Icon\",\"active\":false,\"childCount\":2,\"components\":[\"RectTransform\",\"Image\"]},{\"id\":-500103,\"name\":\"Glow\",\"active\":false,\"childCount\":0,\"components\":[]}]},\"screen_rect\":[816.0,428.0,240.0,64.0],\"screen_size\":[1920,1080],\"screen_geometry_note\":\"edit mode: layout not driven yet — the rect is the serialized RectTransform; run in Play mode for the driven layout\",\"instance_id\":-500100,\"name\":\"StartButton\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": true,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": null,
+        "scene_path": "Canvas/Menu/StartButton"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

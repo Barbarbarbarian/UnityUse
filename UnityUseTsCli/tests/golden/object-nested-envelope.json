@@ -1,0 +1,33 @@
+{
+  "id": "object-nested-envelope",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Name: Wrapped\nInstanceId: 77\nPath: Wrapped\nActive: True (self: False)\nTag: Untagged\nLayer: 0\nChildren: 1\nComponents: Transform, Light\n\nComponent Details:\n  [Light] (enabled)\n    intensity: 1.00\n\nmissing (requested via --props but not found): nope\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": false,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": null,
+        "scene_path": "Wrapped"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

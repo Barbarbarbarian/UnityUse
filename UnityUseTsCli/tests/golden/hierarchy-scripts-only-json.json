@@ -1,0 +1,33 @@
+{
+  "id": "hierarchy-scripts-only-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"path\":\"Root\",\"children\":[{\"path\":\"Root/Player\",\"scene\":\"GardenScene\",\"active\":true,\"active_self\":true,\"childCount\":1,\"tag\":\"Player\",\"layer\":\"0 (Default)\",\"components\":[\"Transform\",\"Rigidbody\",\"PlayerController\"],\"component_details\":[{\"type\":\"Rigidbody\",\"enabled\":true},{\"type\":\"PlayerController\",\"enabled\":false}],\"children\":[{\"path\":\"Root/Player/CameraRoot\",\"scene\":\"GardenScene\",\"active\":true,\"active_self\":true,\"childCount\":0,\"tag\":\"Untagged\",\"layer\":\"0 (Default)\",\"components\":[\"Transform\",\"CinemachineVirtualCamera\"],\"component_details\":[{\"type\":\"CinemachineVirtualCamera\",\"enabled\":true}],\"name\":\"CameraRoot\"}],\"name\":\"Player\"},{\"path\":\"Root/UI\",\"scene\":\"GardenScene\",\"active\":false,\"active_self\":false,\"childCount\":0,\"tag\":\"Untagged\",\"layer\":\"0 (Default)\",\"components\":[\"Transform\",\"Canvas\"],\"component_details\":[{\"type\":\"Canvas\",\"enabled\":true},{\"type\":\"GraphicRaycaster\",\"enabled\":true}],\"name\":\"UI\"},{\"path\":\"Root/Manager\",\"scene\":\"GardenScene\",\"active\":true,\"active_self\":true,\"childCount\":0,\"tag\":\"Untagged\",\"layer\":\"0 (Default)\",\"components\":[\"Transform\",\"GameManager\"],\"component_details\":[{\"type\":\"\",\"enabled\":true},{\"type\":\"GameManager\",\"enabled\":true}],\"name\":\"Manager\"},{\"path\":\"Root/Empty\",\"scene\":\"GardenScene\",\"active\":true,\"active_self\":true,\"childCount\":0,\"tag\":\"Untagged\",\"layer\":\"0 (Default)\",\"components\":[\"Transform\"],\"name\":\"Empty\"}]},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "list_hierarchy",
+      "params": {
+        "asset_path": null,
+        "depth": 1,
+        "include_inactive": true,
+        "include_prefab_info": false,
+        "instance_id": null,
+        "path": null,
+        "scripts_only": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

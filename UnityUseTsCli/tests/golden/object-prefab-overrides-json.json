@@ -1,0 +1,33 @@
+{
+  "id": "object-prefab-overrides-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"path\":\"Level/Walls\",\"scene\":\"GardenScene\",\"active\":true,\"active_self\":true,\"childCount\":4,\"children_truncated\":true,\"tag\":\"Untagged\",\"layer\":\"0 (Default)\",\"components\":[\"Transform\"],\"is_prefab_instance\":true,\"prefab_asset_path\":\"Assets/Prefabs/Walls.prefab\",\"prefab_asset_type\":\"Regular\",\"prefab_instance_status\":\"Connected\",\"nearest_prefab_instance_root\":\"Level/Walls\",\"outermost_prefab_instance_root\":\"Level/Walls\",\"has_overrides\":true,\"added_component_count\":1,\"removed_component_count\":1,\"added_gameobject_count\":2,\"object_override_count\":3,\"override_scope_root\":\"Level/Walls\",\"prefab_overrides\":[{\"path\":\"m_LocalPosition.y\",\"type\":\"Property\"},{\"path\":\"m_LocalScale.x\",\"type\":\"Property\"},{\"path\":\"m_Name\",\"type\":\"Property\"}],\"prefab_added_components\":[{\"path\":\"Level/Walls/Door\",\"type\":\"BoxCollider\"}],\"prefab_removed_components\":[{\"path\":\"Level/Walls/Window\",\"type\":\"MeshRenderer\"}],\"prefab_added_gameobjects\":[{\"path\":\"Level/Walls/Torch\",\"name\":\"Torch\"},{\"path\":\"Level/Walls/Torch/Light\",\"name\":\"Light\"}],\"componentDetails\":[{\"type\":\"Transform\",\"enabled\":null,\"properties\":[{\"key\":\"m_LocalPosition\",\"value\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"display\":\"(0.00, 0.00, 0.00)\"}]}],\"instance_id\":-429600,\"name\":\"Walls\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": false,
+        "include_prefab_info": true,
+        "include_prefab_overrides": true,
+        "instance_id": null,
+        "props": null,
+        "scene_path": "Level/Walls"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -1,0 +1,9 @@
+{
+  "id": "object-bad-id-json",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Invalid value for --id: \\u00277.5\\u0027 (expected an integer)\",\n    \"type\": \"cli\",\n    \"exit_code\": 2,\n    \"retryable\": false\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [],
+  "saved": null
+}

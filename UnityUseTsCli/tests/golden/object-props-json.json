@@ -1,0 +1,36 @@
+{
+  "id": "object-props-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"path\":\"Root/Player\",\"scene\":\"GardenScene\",\"active\":true,\"active_self\":true,\"childCount\":1,\"children_truncated\":true,\"tag\":\"Player\",\"layer\":\"0 (Default)\",\"components\":[\"Transform\",\"Rigidbody\",\"PlayerController\"],\"componentDetails\":[{\"type\":\"Transform\",\"enabled\":null,\"properties\":[{\"key\":\"m_LocalPosition\",\"value\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"display\":\"(0.00, 0.00, 0.00)\",\"note\":\"euler: (0.00, 0.00, 0.00)\"},{\"key\":\"_truncated\",\"value\":11,\"display\":\"11 more\"}]},{\"type\":\"Rigidbody\",\"enabled\":true,\"properties\":[]},{\"type\":\"PlayerController\",\"enabled\":true,\"properties\":[{\"key\":\"move Speed\",\"value\":6.5,\"display\":\"6.50\"},{\"key\":\"max Speed\",\"value\":12,\"display\":\"12\"}]}],\"missing\":[\"currentAngl\",\"text\"],\"instance_id\":-429700,\"name\":\"Player\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": false,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": [
+          "localPosition",
+          "move Speed"
+        ],
+        "scene_path": "Root/Player"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

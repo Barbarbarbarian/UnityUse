@@ -1,0 +1,33 @@
+{
+  "id": "object-scriptable",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Name: ItemDatabase\nInstanceId: 91001\nAsset Path: Assets/Data/ItemDatabase.asset\nAsset GUID: 3f2a9c1e5b7d4e6f8a0b1c2d3e4f5a6b\nAsset Type: scriptable_object\nScript Type: ItemDatabase\n\nSerialized Fields:\n  items (List<ItemDefinition>): [3 items]\n  default Item (ItemDefinition): Sword (InstanceId: 91055)\n  gold Multiplier (System.Single): \n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": "Assets/Data/ItemDatabase.asset",
+        "children": false,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": null,
+        "scene_path": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

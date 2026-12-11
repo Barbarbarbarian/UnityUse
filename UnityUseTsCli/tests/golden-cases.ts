@@ -82,6 +82,8 @@ const refresh = (frame: string): FakeInstance => answering({ refresh_assets: fra
 const play = (frame: string): FakeInstance => answering({ play_mode: frame })
 const find = (frame: string): FakeInstance => answering({ find_objects: frame })
 const xref = (frame: string): FakeInstance => answering({ find_references: frame })
+const hierarchy = (frame: string): FakeInstance => answering({ list_hierarchy: frame })
+const object = (frame: string): FakeInstance => answering({ get_object: frame })
 
 export const GOLDEN_CASES: readonly GoldenCase[] = [
   // ── entry forms ──
@@ -245,6 +247,69 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   { id: 'play-mode-unknown-option', argv: ['play_mode', '--actoin', 'enter'] },
   { id: 'xref-no-args', argv: ['find_references'] },
   { id: 'xref-unknown-option', argv: ['find_references', 'x', '--limit', '5'] },
+  { id: 'hierarchy-bad-depth', argv: ['list_hierarchy', '--depth=abc'] },
+  { id: 'hierarchy-bad-depth-json', argv: ['--json', 'list_hierarchy', '--depth=1.5'] },
+  // include-inactive is not a switch here: 1 / 0 are refused, only true / false parse
+  { id: 'hierarchy-bad-include-inactive', argv: ['list_hierarchy', '--include-inactive=1'] },
+  { id: 'hierarchy-bad-id', argv: ['list_hierarchy', '--id=x'] },
+  { id: 'hierarchy-unknown-option', argv: ['list_hierarchy', '--dept', '2'] },
+  { id: 'object-no-args', argv: ['get_object'] },
+  { id: 'object-bad-id', argv: ['get_object', 'x', '--id=abc'] },
+  { id: 'object-bad-id-json', argv: ['--json', 'get_object', '--id', '7.5'] },
+  { id: 'object-unknown-option', argv: ['get_object', 'x', '--child'] },
+
+  paired('hierarchy', ['list_hierarchy'], hierarchy(fixture('list_hierarchy'))),
+  paired('hierarchy-json', ['--json', 'list_hierarchy'], hierarchy(fixture('list_hierarchy'))),
+  paired('hierarchy-alias', ['lh'], hierarchy(fixture('list_hierarchy'))),
+  paired('hierarchy-depth', ['list_hierarchy', 'Root', '--depth=3', '--show-id'], hierarchy(fixture('list_hierarchy'))),
+  paired('hierarchy-nameless-node', ['list_hierarchy'], hierarchy(FRAMES.hierarchyNameless)),
+  paired('hierarchy-nameless-node-json', ['--json', 'list_hierarchy'], hierarchy(FRAMES.hierarchyNameless)),
+  paired('hierarchy-scripts-only', ['list_hierarchy', '--scripts-only'], hierarchy(FRAMES.hierarchyScriptsOnly)),
+  paired('hierarchy-scripts-only-json', ['--json', 'list_hierarchy', '--scripts-only'], hierarchy(FRAMES.hierarchyScriptsOnly)),
+  paired('hierarchy-prefab-info', ['list_hierarchy', '--include-prefab-info'], hierarchy(FRAMES.hierarchyPrefab)),
+  paired('hierarchy-asset', ['list_hierarchy', '--asset', 'Assets/Prefabs/Player.prefab'], hierarchy(FRAMES.hierarchyAsset)),
+  // An asset query whose answer is not exactly one root prints as an ordinary tree
+  paired('hierarchy-asset-many-roots', ['list_hierarchy', '--asset_path=Assets/Level.prefab'], hierarchy(FRAMES.hierarchyPrefab)),
+  paired('hierarchy-empty', ['list_hierarchy'], hierarchy(okFrame({ path: '/', children: [] }))),
+  paired('hierarchy-empty-json', ['--json', 'list_hierarchy'], hierarchy(okFrame({ path: '/', children: [] }))),
+  // The real frame Unity's listener sends when a response outgrows the protocol limit
+  paired('hierarchy-too-large', ['list_hierarchy', '--depth=2'], hierarchy(fixture('list_hierarchy-depth2'))),
+  paired('hierarchy-too-large-json', ['--json', 'list_hierarchy', '--depth', '2'], hierarchy(fixture('list_hierarchy-depth2'))),
+  paired('hierarchy-result-error', ['list_hierarchy', 'Nope'], hierarchy(FRAMES.resultError)),
+  paired('hierarchy-result-error-json', ['--json', 'list_hierarchy', 'Nope'], hierarchy(FRAMES.resultError)),
+  paired('hierarchy-no-result', ['list_hierarchy'], hierarchy(FRAMES.noResult)),
+  paired('hierarchy-no-result-json', ['--json', 'list_hierarchy'], hierarchy(FRAMES.noResult)),
+  paired('hierarchy-result-not-object', ['list_hierarchy'], hierarchy(FRAMES.resultNotObject)),
+  paired('hierarchy-result-not-object-json', ['--json', 'list_hierarchy'], hierarchy(FRAMES.resultNotObject)),
+
+  paired('object', ['get_object', 'Cameras/FPS_Controller/MainCamera'], object(FRAMES.objectCamera)),
+  // --json applies both contract transforms to this one: property_entries take the
+  // place of the concatenated properties text
+  paired('object-json', ['--json', 'get_object', 'Cameras/FPS_Controller/MainCamera'], object(FRAMES.objectCamera)),
+  paired('object-alias', ['go', 'Cameras/FPS_Controller/MainCamera'], object(FRAMES.objectCamera)),
+  paired('object-by-id', ['get_object', '--id=-429800'], object(FRAMES.objectCamera)),
+  // A bare negative number is an InstanceId
+  paired('object-by-negative-positional', ['get_object', '-14568'], object(FRAMES.objectCamera)),
+  paired('object-children', ['get_object', 'Canvas/Menu/StartButton', '--children'], object(FRAMES.objectChildren)),
+  // children_summary is renamed to children under --json
+  paired('object-children-json', ['--json', 'get_object', 'Canvas/Menu/StartButton', '--children'], object(FRAMES.objectChildren)),
+  paired('object-props', ['get_object', 'Root/Player', '--props=localPosition,move Speed', '--include-prefab-info'], object(FRAMES.objectPropsFilter)),
+  paired('object-props-json', ['--json', 'get_object', 'Root/Player', '--props=localPosition,move Speed'], object(FRAMES.objectPropsFilter)),
+  // Blank entries and surrounding space in --props are dropped
+  paired('object-props-spaced', ['get_object', 'Root/Player', '--props', ' localPosition , ,move Speed,'], object(FRAMES.objectPropsFilter)),
+  paired('object-prefab-overrides', ['get_object', 'Level/Walls', '--include-prefab-overrides'], object(FRAMES.objectPrefab)),
+  paired('object-prefab-overrides-json', ['--json', 'get_object', 'Level/Walls', '--include-prefab-overrides'], object(FRAMES.objectPrefab)),
+  paired('object-prefab-nested', ['get_object', 'Level/Walls/Inner', '--include-prefab-overrides'], object(FRAMES.objectPrefabNested)),
+  paired('object-scriptable', ['get_object', '--asset=Assets/Data/ItemDatabase.asset'], object(FRAMES.objectScriptable)),
+  paired('object-scriptable-json', ['--json', 'get_object', '--asset_path', 'Assets/Data/ItemDatabase.asset'], object(FRAMES.objectScriptable)),
+  paired('object-nested-envelope', ['get_object', 'Wrapped'], object(FRAMES.objectNested)),
+  paired('object-nested-envelope-json', ['--json', 'get_object', 'Wrapped'], object(FRAMES.objectNested)),
+  paired('object-result-error', ['get_object', 'Nope'], object(FRAMES.resultError)),
+  paired('object-result-error-json', ['--json', 'get_object', 'Nope'], object(FRAMES.resultError)),
+  paired('object-legacy-error', ['get_object', 'Nope'], object(legacyErrorFrame('Object not found at path: Nope'))),
+  paired('object-legacy-error-json', ['--json', 'get_object', 'Nope'], object(legacyErrorFrame('Object not found at path: Nope'))),
+  paired('object-no-result', ['get_object', 'x'], object(FRAMES.noResult)),
+  paired('object-no-result-json', ['--json', 'get_object', 'x'], object(FRAMES.noResult)),
 
   paired('status', ['status'], status(fixture('status'))),
   paired('status-json', ['--json', 'status'], status(fixture('status'))),

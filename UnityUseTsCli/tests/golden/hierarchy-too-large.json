@@ -1,0 +1,33 @@
+{
+  "id": "hierarchy-too-large",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"Error\":\"RESPONSE_TOO_LARGE: response size 421892 bytes exceeds maximum 262144 bytes\",\"protocol_version\":1}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "list_hierarchy",
+      "params": {
+        "asset_path": null,
+        "depth": 2,
+        "include_inactive": true,
+        "include_prefab_info": false,
+        "instance_id": null,
+        "path": null,
+        "scripts_only": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

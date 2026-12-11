@@ -116,6 +116,15 @@ export class JsonElement {
     return this.get(key).kind !== 'undefined'
   }
 
+  /** JsonElement's indexer / GetProperty: the key must be there — an absent one is
+   * a KeyNotFoundException (its bare message names no key), whatever the command's
+   * catch does with it. */
+  property(key: string): JsonElement {
+    const value = this.get(key)
+    if (value.kind === 'undefined') throw new JsonReadError('The given key was not present in the dictionary.')
+    return value
+  }
+
   /** Object members in document order, duplicates included (EnumerateObject). */
   properties(): readonly (readonly [string, JsonElement])[] {
     return this.objectMembers()

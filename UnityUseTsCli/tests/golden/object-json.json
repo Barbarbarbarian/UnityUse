@@ -1,0 +1,33 @@
+{
+  "id": "object-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"path\":\"Cameras/FPS_Controller/MainCamera\",\"scene\":\"GardenScene\",\"active\":true,\"active_self\":true,\"childCount\":2,\"children_truncated\":true,\"tag\":\"MainCamera\",\"layer\":\"11 (Camera)\",\"components\":[\"Transform\",\"Camera\",\"AudioListener\",\"Missing Script\"],\"componentDetails\":[{\"type\":\"Transform\",\"enabled\":null,\"properties\":[{\"key\":\"m_LocalPosition\",\"value\":[0.0,1.5,-6.0],\"display\":\"(0.00, 1.50, -6.00)\"},{\"key\":\"m_LocalRotation\",\"value\":{\"x\":0.0,\"y\":0.0,\"z\":0.0,\"w\":1.0},\"display\":\"(0.00, 0.00, 0.00, 1.00)\",\"note\":\"euler: (0.00, 0.00, 0.00)\"},{\"key\":\"m_LocalEulerAnglesHint\",\"value\":{\"x\":0.0,\"y\":0.0,\"z\":0.0},\"display\":\"(0.00, 0.00, 0.00)\"},{\"key\":\"m_GameObject\",\"value\":-429800,\"display\":\"MainCamera (InstanceId: -429800)\"},{\"key\":\"m_Father\",\"value\":-429810,\"display\":\"FPS_Controller (InstanceId: -429810)\"},{\"key\":\"_truncated\",\"value\":5,\"display\":\"5 more\"}]},{\"type\":\"Camera\",\"enabled\":true,\"properties\":[{\"key\":\"enabled\",\"value\":true,\"display\":\"True\"},{\"key\":\"field of view\",\"value\":60.0,\"display\":\"60.00\"},{\"key\":\"near clip plane\",\"value\":0.3,\"display\":\"0.30\"},{\"key\":\"far clip plane\",\"value\":1000.0,\"display\":\"1000.00\"},{\"key\":\"culling Mask\",\"value\":18446744073709552000,\"display\":\"Everything\"},{\"key\":\"target Texture\",\"value\":null,\"display\":\"None\"}]},{\"type\":\"AudioListener\",\"enabled\":false,\"properties\":[{\"key\":\"enabled\",\"value\":false,\"display\":\"False\"}]},{\"type\":\"Missing Script\",\"enabled\":null,\"properties\":\"\"}],\"screen_pos\":[512.5,384.25],\"screen_size\":[1920.0,1080.0],\"screen_camera\":\"MainCamera\",\"instance_id\":-429800,\"name\":\"MainCamera\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": false,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": null,
+        "scene_path": "Cameras/FPS_Controller/MainCamera"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

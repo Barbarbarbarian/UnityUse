@@ -85,6 +85,41 @@ const compileVerdict = (state: string, note: string | null, extra: Record<string
 const rawFrame = (result: string, reminder = 'null'): string =>
   `{"id":"<ID>","success":true,"result":${result},"timestamp":"2026-01-02T03:04:05.6789012+00:00","protocol_version":1,"_reminder":${reminder}}`
 
+/** A number token spelled as Unity writes it, where JSON.stringify would normalize
+ * it away: `1.0` (a float that happens to be whole), `18446744073709551615`. */
+class Token {
+  readonly text: string
+
+  constructor(text: string) {
+    this.text = text
+  }
+}
+
+const num = (text: string): Token => new Token(text)
+
+/** The success envelope around a result that may contain {@link num} tokens. */
+function tokenFrame(result: unknown, reminder = 'null'): string {
+  // A token travels through stringify as a private string marker and is unwrapped afterwards
+  const json = JSON.stringify(result, (_key, item: unknown) => (item instanceof Token ? `\u0000${item.text}\u0000` : item))
+  return rawFrame(json!.replace(/"\\u0000([^"]*)\\u0000"/g, '$1'), reminder)
+}
+
+/** A tree node as Unity's hierarchy list and find_objects report it (GameObjectInfo.CreateBase):
+ * the path first, the instance id and name last. `name` defaults to the last path segment. */
+function node(fields: Record<string, unknown>): Record<string, unknown> {
+  const { path, ...rest } = fields
+  const name = rest.name ?? String(path).split('/').pop()
+  return { path, scene: 'GardenScene', active: true, active_self: true, childCount: 0, tag: 'Untagged', layer: '0 (Default)', components: ['Transform'], ...rest, name }
+}
+
+const prefabNode = {
+  is_prefab_instance: true,
+  prefab_instance_status: 'Connected',
+  nearest_prefab_instance_root: 'Level/Props/Crate',
+  outermost_prefab_instance_root: 'Level/Props/Crate',
+  prefab_asset_path: 'Assets/Prefabs/Crate.prefab',
+}
+
 export const FRAMES = {
   // ── status ──
   statusTask: okFrame({ success: true, found: true, task: completedTask }),
@@ -288,6 +323,254 @@ export const FRAMES = {
     count: 50,
     truncated: true,
   }),
+
+  // ── list_hierarchy ──
+  /** A node without a name is not a tree node: the reader insists on the key, and the
+   * exception escapes the command's catch — a connection error with the exception's text. */
+  hierarchyNameless: okFrame({ path: '/', children: [{ path: 'Broken', active: true, childCount: 0, instance_id: 5 }, { path: 'Fine', active: true, childCount: 0, instance_id: 6, name: 'Fine' }] }),
+  /** --scripts-only answers with component_details (type + enabled) instead of component names. */
+  hierarchyScriptsOnly: okFrame({
+    path: 'Root',
+    children: [
+      node({
+        path: 'Root/Player',
+        tag: 'Player',
+        childCount: 1,
+        components: ['Transform', 'Rigidbody', 'PlayerController'],
+        component_details: [{ type: 'Rigidbody', enabled: true }, { type: 'PlayerController', enabled: false }],
+        children: [node({ path: 'Root/Player/CameraRoot', components: ['Transform', 'CinemachineVirtualCamera'], component_details: [{ type: 'CinemachineVirtualCamera', enabled: true }] })],
+      }),
+      node({ path: 'Root/UI', active: false, active_self: false, components: ['Transform', 'Canvas'], component_details: [{ type: 'Canvas', enabled: true }, { type: 'GraphicRaycaster', enabled: true }] }),
+      node({ path: 'Root/Manager', components: ['Transform', 'GameManager'], component_details: [{ type: '', enabled: true }, { type: 'GameManager', enabled: true }] }),
+      // no scripts at all: nothing to list
+      node({ path: 'Root/Empty' }),
+    ],
+  }),
+  /** --include-prefab-info: the prefab tag behind a node, the asset path behind that. */
+  hierarchyPrefab: okFrame({
+    path: '/',
+    children: [
+      node({
+        path: 'Level',
+        childCount: 3,
+        instance_id: -100,
+        name: 'Level',
+        children: [
+          node({ path: 'Level/Props', childCount: 2, instance_id: -101, name: 'Props', children: [
+            node({ ...prefabNode, path: 'Level/Props/Crate', prefab_asset_type: 'Regular', instance_id: -102, name: 'Crate' }),
+            node({ ...prefabNode, path: 'Level/Props/Crate/Inner', nearest_prefab_instance_root: 'Level/Props/Crate/Inner', outermost_prefab_instance_root: 'Level/Props/Crate', prefab_asset_type: 'Variant', prefab_instance_status: 'Disconnected', prefab_asset_path: 'Assets/Prefabs/Crate_Inner_Variant.prefab', instance_id: -103, name: 'Inner' }),
+          ] }),
+          node({ ...prefabNode, path: 'Level/Statue', nearest_prefab_instance_root: 'Level/Statue', outermost_prefab_instance_root: 'Level/Statue', prefab_asset_type: 'Model', prefab_asset_path: 'Assets/Models/Statue.fbx', childCount: 4, children_truncated: true, components: ['Transform', 'LODGroup'], instance_id: -104, name: 'Statue' }),
+          node({ ...prefabNode, path: 'Level/Ruin', nearest_prefab_instance_root: 'Level/Ruin', outermost_prefab_instance_root: 'Level/Ruin', prefab_asset_type: 'MissingAsset', prefab_asset_path: '', childCount: 2, active: false, instance_id: -105, name: 'Ruin' }),
+        ],
+      }),
+    ],
+  }),
+  /** An asset query: one root — the Prefab that was asked for — with the levels below it. */
+  hierarchyAsset: okFrame({
+    path: 'Player.prefab',
+    children: [
+      node({
+        path: 'Player',
+        childCount: 2,
+        instance_id: 0,
+        components: ['Transform', 'Rigidbody', 'CapsuleCollider'],
+        children: [
+          node({ path: 'Player/Model', childCount: 3, components: ['Transform', 'SkinnedMeshRenderer'] }),
+          node({ path: 'Player/CameraRoot', childCount: 0 }),
+        ],
+      }),
+    ],
+  }),
+
+  // ── get_object ──
+  /** A scene object with everything get_object fills: component details with their
+   * structured entries, the children note, screen geometry. */
+  objectCamera: tokenFrame({
+    path: 'Cameras/FPS_Controller/MainCamera',
+    scene: 'GardenScene',
+    active: true,
+    active_self: true,
+    childCount: 2,
+    children_truncated: true,
+    tag: 'MainCamera',
+    layer: '11 (Camera)',
+    components: ['Transform', 'Camera', 'AudioListener', 'Missing Script'],
+    componentDetails: [
+      {
+        type: 'Transform',
+        enabled: null,
+        properties: 'position: (0.00, 1.50, -6.00)\nlocalPosition: (0.00, 1.50, -6.00)\nlocalRotation: (0.00, 0.00, 0.00, 1.00)\n  ── euler: (0.00, 0.00, 0.00)\n_truncated: 5 more',
+        property_entries: [
+          { key: 'm_LocalPosition', value: [num('0.0'), num('1.5'), num('-6.0')], display: '(0.00, 1.50, -6.00)' },
+          { key: 'm_LocalRotation', value: { x: num('0.0'), y: num('0.0'), z: num('0.0'), w: num('1.0') }, display: '(0.00, 0.00, 0.00, 1.00)', note: 'euler: (0.00, 0.00, 0.00)' },
+          { key: 'm_LocalEulerAnglesHint', value: { x: num('0.0'), y: num('0.0'), z: num('0.0') }, display: '(0.00, 0.00, 0.00)' },
+          { key: 'm_GameObject', value: -429800, display: 'MainCamera (InstanceId: -429800)' },
+          { key: 'm_Father', value: -429810, display: 'FPS_Controller (InstanceId: -429810)' },
+          { key: '_truncated', value: 5, display: '5 more' },
+        ],
+      },
+      {
+        type: 'Camera',
+        enabled: true,
+        properties: 'enabled: True\nfield of view: 60.00\nnear clip plane: 0.30\nfar clip plane: 1000.00\nculling Mask: Everything\ntarget Texture: None',
+        property_entries: [
+          { key: 'enabled', value: true, display: 'True' },
+          { key: 'field of view', value: num('60.0'), display: '60.00' },
+          { key: 'near clip plane', value: num('0.3'), display: '0.30' },
+          { key: 'far clip plane', value: num('1000.0'), display: '1000.00' },
+          { key: 'culling Mask', value: 18446744073709551615, display: 'Everything' },
+          { key: 'target Texture', value: null, display: 'None' },
+        ],
+      },
+      { type: 'AudioListener', enabled: false, properties: 'enabled: False', property_entries: [{ key: 'enabled', value: false, display: 'False' }] },
+      { type: 'Missing Script', enabled: null, properties: '' },
+    ],
+    screen_pos: [num('512.5'), num('384.25')],
+    screen_size: [num('1920.0'), num('1080.0')],
+    screen_camera: 'MainCamera',
+    instance_id: -429800,
+    name: 'MainCamera',
+  }),
+  /** --children: one page of navigation stubs instead of the "not expanded here" note. */
+  objectChildren: tokenFrame({
+    path: 'Canvas/Menu/StartButton',
+    scene: 'GardenScene',
+    active: true,
+    active_self: true,
+    childCount: 3,
+    tag: 'Untagged',
+    layer: '5 (UI)',
+    components: ['Transform', 'Image', 'Button'],
+    componentDetails: [
+      {
+        type: 'RectTransform',
+        enabled: null,
+        properties: 'anchoredPosition: (0.00, -120.00)\nsizeDelta: (240.00, 64.00)\npivot: (0.50, 0.50)',
+        property_entries: [
+          { key: 'm_AnchoredPosition', value: { x: num('0.0'), y: num('-120.0') }, display: '(0.00, -120.00)' },
+          { key: 'm_SizeDelta', value: { x: num('240.0'), y: num('64.0') }, display: '(240.00, 64.00)' },
+        ],
+        note: 'layout_source: driven by VerticalLayoutGroup on Canvas/Menu',
+      },
+      { type: 'Image', enabled: true, properties: 'color: (1.00, 1.00, 1.00, 1.00)', property_entries: [{ key: 'm_Color', value: { r: num('1.0'), g: num('1.0'), b: num('1.0'), a: num('1.0') }, display: '(1.00, 1.00, 1.00, 1.00)' }] },
+      { type: 'Button', enabled: true, properties: 'interactable: True\ntransition: ColorTint', property_entries: [{ key: 'm_Interactable', value: true, display: 'True' }] },
+    ],
+    children_summary: {
+      total: 3,
+      truncated: false,
+      items: [
+        { id: -500101, name: 'Label', active: true, childCount: 0, components: ['RectTransform', 'TextMeshProUGUI'] },
+        { id: -500102, name: 'Icon', active: false, childCount: 2, components: ['RectTransform', 'Image'] },
+        { id: -500103, name: 'Glow', active: false, childCount: 0, components: [] },
+      ],
+    },
+    screen_rect: [num('816.0'), num('428.0'), num('240.0'), num('64.0')],
+    screen_size: [1920, 1080],
+    screen_geometry_note: 'edit mode: layout not driven yet — the rect is the serialized RectTransform; run in Play mode for the driven layout',
+    instance_id: -500100,
+    name: 'StartButton',
+  }),
+  /** --props: only the requested fields per component, and the ones nobody has. */
+  objectPropsFilter: tokenFrame({
+    path: 'Root/Player',
+    scene: 'GardenScene',
+    active: true,
+    active_self: true,
+    childCount: 1,
+    children_truncated: true,
+    tag: 'Player',
+    layer: '0 (Default)',
+    components: ['Transform', 'Rigidbody', 'PlayerController'],
+    componentDetails: [
+      {
+        type: 'Transform',
+        enabled: null,
+        properties: 'm_LocalPosition = (0.00, 0.00, 0.00)',
+        property_entries: [
+          { key: 'm_LocalPosition', value: { x: num('0.0'), y: num('0.0'), z: num('0.0') }, display: '(0.00, 0.00, 0.00)', note: 'euler: (0.00, 0.00, 0.00)' },
+          { key: '_truncated', value: 11, display: '11 more' },
+        ],
+      },
+      { type: 'Rigidbody', enabled: true, properties: '(no requested fields on this component)', property_entries: [] },
+      { type: 'PlayerController', enabled: true, properties: 'move Speed = 6.50\nmax Speed = 12', property_entries: [{ key: 'move Speed', value: num('6.5'), display: '6.50' }, { key: 'max Speed', value: 12, display: '12' }] },
+    ],
+    missing: ['currentAngl', 'text'],
+    instance_id: -429700,
+    name: 'Player',
+  }),
+  /** --include-prefab-overrides: the instance's summary and its override lists. */
+  objectPrefab: tokenFrame({
+    path: 'Level/Walls',
+    scene: 'GardenScene',
+    active: true,
+    active_self: true,
+    childCount: 4,
+    children_truncated: true,
+    tag: 'Untagged',
+    layer: '0 (Default)',
+    components: ['Transform'],
+    is_prefab_instance: true,
+    prefab_asset_path: 'Assets/Prefabs/Walls.prefab',
+    prefab_asset_type: 'Regular',
+    prefab_instance_status: 'Connected',
+    nearest_prefab_instance_root: 'Level/Walls',
+    outermost_prefab_instance_root: 'Level/Walls',
+    has_overrides: true,
+    added_component_count: 1,
+    removed_component_count: 1,
+    added_gameobject_count: 2,
+    object_override_count: 3,
+    override_scope_root: 'Level/Walls',
+    prefab_overrides: [{ path: 'm_LocalPosition.y', type: 'Property' }, { path: 'm_LocalScale.x', type: 'Property' }, { path: 'm_Name', type: 'Property' }],
+    prefab_added_components: [{ path: 'Level/Walls/Door', type: 'BoxCollider' }],
+    prefab_removed_components: [{ path: 'Level/Walls/Window', type: 'MeshRenderer' }],
+    prefab_added_gameobjects: [{ path: 'Level/Walls/Torch', name: 'Torch' }, { path: 'Level/Walls/Torch/Light', name: 'Light' }],
+    componentDetails: [{ type: 'Transform', enabled: null, properties: 'localPosition: (0.00, 0.00, 0.00)', property_entries: [{ key: 'm_LocalPosition', value: { x: num('0.0'), y: num('0.0'), z: num('0.0') }, display: '(0.00, 0.00, 0.00)' }] }],
+    instance_id: -429600,
+    name: 'Walls',
+  }),
+  /** The same prefab, asked at a nested instance: the overrides belong to the outer root. */
+  objectPrefabNested: okFrame({
+    path: 'Level/Walls/Inner',
+    scene: 'GardenScene',
+    active: true,
+    active_self: true,
+    childCount: 0,
+    tag: 'Untagged',
+    layer: '0 (Default)',
+    components: ['Transform'],
+    is_prefab_instance: true,
+    prefab_asset_path: 'Assets/Prefabs/Walls_Inner.prefab',
+    prefab_asset_type: 'Variant',
+    prefab_instance_status: 'Connected',
+    nearest_prefab_instance_root: 'Level/Walls/Inner',
+    outermost_prefab_instance_root: 'Level/Walls',
+    has_overrides: false,
+    added_component_count: 0,
+    removed_component_count: 0,
+    added_gameobject_count: 0,
+    object_override_count: 0,
+    override_scope_root: 'Level/Walls',
+    instance_id: -429650,
+    name: 'Inner',
+  }),
+  /** A ScriptableObject asset: no GameObject fields at all. */
+  objectScriptable: tokenFrame({
+    so_type: 'ItemDatabase',
+    serialized_fields: [
+      { name: 'items', type: 'List<ItemDefinition>', value: '[3 items]' },
+      { name: 'default Item', type: 'ItemDefinition', value: 'Sword (InstanceId: 91055)' },
+      { name: 'gold Multiplier', type: 'System.Single', value: num('1.5') },
+    ],
+    instance_id: 91001,
+    name: 'ItemDatabase',
+    asset_path: 'Assets/Data/ItemDatabase.asset',
+    asset_guid: '3f2a9c1e5b7d4e6f8a0b1c2d3e4f5a6b',
+    asset_type: 'scriptable_object',
+  }),
+  /** The object inside a wrapper rather than as the result itself. */
+  objectNested: okFrame({ success: true, object: { name: 'Wrapped', instance_id: 77, path: 'Wrapped', active: true, active_self: false, childCount: 1, components: ['Transform', 'Light'], componentDetails: [{ type: 'Light', enabled: true, properties: 'intensity: 1.00' }] }, missing: ['nope'] }),
 
   // ── the failure shapes the --json pipeline lifts into the standard envelope ──
   /** A Runtime Player's `{error: ...}` return: no success field to tell it by. */

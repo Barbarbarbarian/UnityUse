@@ -135,13 +135,17 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
     but the target element has type 'Number'.`、缺席元素上的 `Operation is not valid due to the
     current state of the object.`、`One of the identified items was in an invalid format.`）——
     `list_addons` 把 `ex.Message` 原样打给用户
-  - `getString()` 只认字符串；C# 未加检查直接调 `GetString()` 的地方用 `readString()`（JSON null 读成 null）
+  - `getString()` 只认字符串；C# 未加检查直接调 `GetString()` 的地方用 `readString()`（JSON null 读成 null）；
+    C# 的索引器 / `GetProperty`（键必须在）用 `property()`——缺席时抛的是 KeyNotFoundException 的裸文案
   - 数字记号原样保留（`raw`）：`status` 打印任务的 `result` 用 `GetRawText()`
   - 兜底的 `catch` 里**先放行 `ExitNow`**，其余照 C# 的 catch 范围处理（`catch (JsonException)` 只对应
     `JsonSyntaxError`；`JsonReadError` 该往上抛就抛）
 - **`emitRawJson` 与 `processResponse` 的先后顺序照抄 C#**，不是笔误：多数命令先 `emitRawJson`
   （`--json` 下失败响应归一后打到 **stdout**）；`refresh_assets` 先 `processResponse`（失败信封打到
   **stderr**、stdout 为空）再验形状、最后才 `emitRawJson`
+- **逃逸出命令的异常也照搬**：C# 的兜底 catch 把 `ex.Message` 写成 connection 类型的失败（退出码 3）。
+  `JsonReadError` 的文案与 .NET 异常逐字相同，所以这条路径两个引擎输出一致——命令里**不要**随手把
+  `JsonReadError` 吞掉或改写
 - **文本里的数字走 `dotnetNumber.ts`**：`double.ToString()`（`formatDouble`，科学计数法阈值与 JS 不同）、
   `F1`（`formatFixed`，按**精确二进制值**四舍六入五成双）、`0.#` / `0.0##`（`formatCustom`，先缩到
   15 位有效数字再**远离零**舍入）、`GetSingle():F0`、`Math.Round`。C# 的布尔插值是 `True` / `False`
@@ -192,3 +196,11 @@ C# 侧行为变了 → 重录黄金 → 测试变红 → 改 TS 实现。
   退出码、请求、保存的配对逐字段一致。`jsonElement` / `envelope` / `dotnetNumber` 的期望值来自
   在绑定的 .NET 10 运行时上实测的探针（含 `F1` 与 `0.#` 两种舍入规则的差别）。全套 427 项在
   进程内通过；`dist/UnityUse.mjs` 在 Node 24.12、Node 18.20、bun 1.3.9 下的子进程回放各 234 项全绿
+- 2026-12-11：新增 `list_hierarchy` / `get_object`。黄金 286 条（新增 53：真实编辑器录下的层级树
+  的文本与 `--json`、`--scripts-only`、`--include-prefab-info`、Prefab 资产查询、Unity 监听端真实发出的
+  `RESPONSE_TOO_LARGE` 旧式帧、`get_object` 的组件明细 / `--children` / `--props` / Prefab override /
+  ScriptableObject，以及 `--json` 的两个契约变换——`property_entries` 顶替 `properties`、
+  `children_summary` 改名 `children`，重写时 `1.0` / `60.0` / 20 位整数原样保留）。一个没有 `name`
+  的树节点让 KeyNotFoundException 逃出命令的 catch，两个引擎都报 `Error: The given key was not
+  present in the dictionary.`、退出码 3。同一次录制重复两次逐字节相同。全套 480 项在进程内通过；
+  `dist/UnityUse.mjs` 在 Node 24.12、Node 18.20、bun 1.3.9 下的子进程回放各 287 项全绿

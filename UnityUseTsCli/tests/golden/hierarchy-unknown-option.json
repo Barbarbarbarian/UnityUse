@@ -1,0 +1,9 @@
+{
+  "id": "hierarchy-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --dept. Did you mean --depth?\n",
+  "requests": [],
+  "saved": null
+}

@@ -1,0 +1,33 @@
+{
+  "id": "object-children",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Name: StartButton\nInstanceId: -500100\nPath: Canvas/Menu/StartButton\nActive: True (self: True)\nTag: Untagged\nLayer: 5 (UI)\nChildren: 3\n  - Label (id: -500101) [RectTransform, TextMeshProUGUI]\n  - Icon (id: -500102, inactive, 2 children) [RectTransform, Image]\n  - Glow (id: -500103, inactive) []\nComponents: Transform, Image, Button\n\nComponent Details:\n  [RectTransform]\n    anchoredPosition: (0.00, -120.00)\n    sizeDelta: (240.00, 64.00)\n    pivot: (0.50, 0.50)\n    ── layout_source: driven by VerticalLayoutGroup on Canvas/Menu\n  [Image] (enabled)\n    color: (1.00, 1.00, 1.00, 1.00)\n  [Button] (enabled)\n    interactable: True\n    transition: ColorTint\n\nScreen: rect=[816, 428, 240, 64] view=1920x1080\n  Screen note: edit mode: layout not driven yet — the rect is the serialized RectTransform; run in Play mode for the driven layout\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_object",
+      "params": {
+        "asset_path": null,
+        "children": true,
+        "include_prefab_info": false,
+        "include_prefab_overrides": false,
+        "instance_id": null,
+        "props": null,
+        "scene_path": "Canvas/Menu/StartButton"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}
