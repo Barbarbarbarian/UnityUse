@@ -1,0 +1,9 @@
+{
+  "id": "exec-code-missing-empty",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Missing code: pass --code, --code-b64, or a positional argument (or pipe to execute_stdin)\n",
+  "requests": [],
+  "saved": null
+}

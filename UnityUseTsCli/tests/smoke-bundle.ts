@@ -13,7 +13,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { GOLDEN_CASES } from './golden-cases.ts'
-import { buildRecord, cleanEnv, firstDivergence, GOLDEN_DIR, runProcess, setupCase, teardownCase } from './golden.ts'
+import { buildRecord, cleanEnv, firstDivergence, GOLDEN_DIR, onlyCases, runProcess, setupCase, teardownCase } from './golden.ts'
 import type { GoldenRecord } from './golden.ts'
 
 const packageRoot = join(import.meta.dirname, '..')
@@ -43,10 +43,10 @@ function problemsOf(expected: GoldenRecord, actual: GoldenRecord): string[] {
 
 let failures = 0
 let passed = 0
-for (const goldenCase of GOLDEN_CASES) {
+for (const goldenCase of onlyCases(GOLDEN_CASES)) {
   const rig = await setupCase(goldenCase)
   try {
-    const problems = problemsOf(load(goldenCase.id), buildRecord(rig, await runProcess([...engine, ...rig.argv], rig.dir, cleanEnv(goldenCase.env))))
+    const problems = problemsOf(load(goldenCase.id), buildRecord(rig, await runProcess([...engine, ...rig.argv], rig.dir, cleanEnv(goldenCase.env), rig.stdin)))
     if (problems.length > 0) {
       failures++
       console.log(`FAIL ${goldenCase.id}\n  ${problems.join('\n  ')}`)

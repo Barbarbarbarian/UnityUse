@@ -1,0 +1,9 @@
+{
+  "id": "exec-stdin-args-bad",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid JSON for --args: <ARGS-ERROR>\nError: Received: 12\n",
+  "requests": [],
+  "saved": null
+}

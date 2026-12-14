@@ -1,0 +1,36 @@
+{
+  "id": "await-next-occurrence",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "2026-01-02T03:04:07.3000000+00:00 [Log] refresh_assets finished id=task_refresh_7f3a (compile: up to date)\n\nMatched 1 entry after waiting <WAIT>s (next occurrence)\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 100,
+        "exclude": null,
+        "filter": "refresh_assets finished",
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -16,7 +16,7 @@
  */
 
 import { okFrame } from './fake-unity.ts'
-import type { FakeBehavior, FakeInstance } from './fake-unity.ts'
+import type { FakeBehavior, FakeInstance, ScriptedSequence } from './fake-unity.ts'
 import { FRAMES, dirtySceneFrame, fixture, legacyErrorFrame } from './frames.ts'
 
 export interface GoldenCase {
@@ -35,6 +35,8 @@ export interface GoldenCase {
   readonly unity?: readonly FakeInstance[]
   /** Reserve a TCP port, release it, and expose it as `<CLOSED_PORT>` — nothing listens there. */
   readonly closedPort?: boolean
+  /** What is piped to the engine's stdin (same placeholders). Absent: stdin is the null device. */
+  readonly stdin?: string
   /** The command's output lists every live instance (the "pick one" errors). The
    * comparison then keeps the scripted instances only: a developer box may have
    * real Editors running, and the OS decides the listing order. */
@@ -68,11 +70,29 @@ const LOCKED_PLAYER: FakeInstance = { ...PLAYER, token: 'secret' }
 const SAVED = '{"name":"<PIPE>","host":null,"port":null,"is_tcp":false,"token":null,"project_path":null}'
 
 /** The scripted instance, answering the given commands with the given frames. */
-const answering = (respond: Readonly<Record<string, string | FakeBehavior>>): FakeInstance => ({ ...FAKE, respond })
+const answering = (respond: Readonly<Record<string, string | FakeBehavior | ScriptedSequence>>): FakeInstance => ({ ...FAKE, respond })
+
+/** A command run in a directory that is already paired with the scripted instance,
+ * with further files in place and (for execute_stdin) code on stdin. A file of the
+ * same name as the pairing overrides it — a TCP pairing is written differently. */
+function pairedCase(
+  id: string,
+  argv: readonly string[],
+  instance: FakeInstance,
+  extra: { readonly files?: Readonly<Record<string, string>>; readonly stdin?: string } = {},
+): GoldenCase {
+  return {
+    id,
+    argv,
+    unity: [instance],
+    files: { '.unityuse/connection': SAVED, ...extra.files },
+    ...(extra.stdin === undefined ? {} : { stdin: extra.stdin }),
+  }
+}
 
 /** A command run in a directory that is already paired with the scripted instance. */
 function paired(id: string, argv: readonly string[], instance: FakeInstance): GoldenCase {
-  return { id, argv, unity: [instance], files: { '.unityuse/connection': SAVED } }
+  return pairedCase(id, argv, instance)
 }
 
 /** The scripted instance, answering one command with one frame. */
@@ -84,6 +104,18 @@ const find = (frame: string): FakeInstance => answering({ find_objects: frame })
 const xref = (frame: string): FakeInstance => answering({ find_references: frame })
 const hierarchy = (frame: string): FakeInstance => answering({ list_hierarchy: frame })
 const object = (frame: string): FakeInstance => answering({ get_object: frame })
+const script = (frame: string): FakeInstance => answering({ execute_script: frame })
+// execute_stdin is execute_code on the wire
+const code = (frame: string): FakeInstance => answering({ execute_code: frame })
+const logs = (frame: string | ScriptedSequence): FakeInstance => answering({ get_logs: frame })
+
+/** A --code-b64 payload: the UTF-8 base64 of the code, as any caller would spell it. */
+const base64 = (text: string): string => Buffer.from(text, 'utf-8').toString('base64')
+const B64_CODE = 'var 名 = "灯 😀";\nlog("said \\"hi\\" \\\\ twice");\nreturn 名;\n'
+/** The same payload as a copy-paste leaves it: a line break and indentation every few characters. */
+const wrapped = (payload: string): string => payload.replace(/.{12}/g, '$&\n  ')
+/** The floor of a wait: a timestamp well before the scripted entries. */
+const SINCE = '2026-01-02T03:04:00.0000000+00:00'
 
 export const GOLDEN_CASES: readonly GoldenCase[] = [
   // ── entry forms ──
@@ -428,6 +460,220 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   paired('xref-legacy-error', ['find_references', 'Nope'], xref(legacyErrorFrame('Object not found at path: Nope'))),
   paired('xref-no-result', ['find_references', 'x'], xref(FRAMES.noResult)),
   paired('xref-no-result-json', ['--json', 'find_references', 'x'], xref(FRAMES.noResult)),
+
+  // ── execute_script / execute_code / execute_stdin ──
+  // The three print a finished script the same way, so the result's shapes are walked
+  // through execute_script; the other two are checked on what is theirs — how the
+  // code arrives, what stdin makes of itself.
+  paired('exec-script', ['execute_script', 'Assets/Addons/create_cube.ucmd'], script(FRAMES.scriptDone)),
+  paired('exec-script-json', ['--json', 'execute_script', 'Assets/Addons/create_cube.ucmd'], script(FRAMES.scriptDone)),
+  paired('exec-script-alias', ['exec', 'Assets/Addons/create_cube.ucmd'], script(FRAMES.scriptDone)),
+  paired('exec-script-quiet', ['execute_script', 'probe.ucmd'], script(FRAMES.scriptQuiet)),
+  paired('exec-script-full', ['execute_script', 'build.ucmd'], script(FRAMES.scriptFull)),
+  paired('exec-script-full-json', ['--json', 'execute_script', 'build.ucmd'], script(FRAMES.scriptFull)),
+  paired('exec-script-returned-text', ['execute_script', 'x'], script(FRAMES.scriptReturnedText)),
+  // the camelCase spelling of the key is read too
+  paired('exec-script-returned-camel', ['execute_script', 'x'], script(FRAMES.scriptReturnedCamel)),
+  // A script-level failure leaves exit code 1 — under --json too, where the frame is echoed as it came
+  paired('exec-script-failed', ['execute_script', 'Assets/Addons/broken.ucmd'], script(FRAMES.scriptFailed)),
+  paired('exec-script-failed-json', ['--json', 'execute_script', 'Assets/Addons/broken.ucmd'], script(FRAMES.scriptFailed)),
+  paired('exec-script-failed-single', ['execute_script', 'x'], script(FRAMES.scriptFailedSingle)),
+  paired('exec-script-failed-single-json', ['--json', 'execute_script', 'x'], script(FRAMES.scriptFailedSingle)),
+  paired('exec-script-failed-bare', ['execute_script', 'x'], script(FRAMES.scriptFailedBare)),
+  paired('exec-script-failed-no-verdict', ['execute_script', 'x'], script(FRAMES.scriptFailedNoVerdict)),
+  paired('exec-script-failed-first-statement', ['execute_script', 'x'], script(FRAMES.scriptFailedFirstStatement)),
+  // A result that is not an object, or none at all: the response itself, as its text
+  paired('exec-script-result-not-object', ['execute_script', 'x'], script(FRAMES.resultNotObject)),
+  paired('exec-script-result-not-object-json', ['--json', 'execute_script', 'x'], script(FRAMES.resultNotObject)),
+  paired('exec-script-no-result', ['execute_script', 'x'], script(FRAMES.noResult)),
+  paired('exec-script-no-result-json', ['--json', 'execute_script', 'x'], script(FRAMES.noResult)),
+  paired('exec-script-garbage', ['execute_script', 'x'], answering({ execute_script: 'garbage' })),
+  paired('exec-script-garbage-json', ['--json', 'execute_script', 'x'], answering({ execute_script: 'garbage' })),
+  paired('exec-script-legacy-error', ['execute_script', 'x'], script(legacyErrorFrame('Script not found: Assets/Nope.ucmd'))),
+  paired('exec-script-legacy-error-json', ['--json', 'execute_script', 'x'], script(legacyErrorFrame('Script not found: Assets/Nope.ucmd'))),
+  paired('exec-script-dirty-scene', ['execute_script', 'x'], script(dirtySceneFrame('execute_script'))),
+  paired('exec-script-dirty-scene-json', ['--json', 'execute_script', 'x'], script(dirtySceneFrame('execute_script'))),
+  paired('exec-script-closed', ['execute_script', 'x'], answering({ execute_script: 'close' })),
+  paired('exec-script-closed-json', ['--json', 'execute_script', 'x'], answering({ execute_script: 'close' })),
+
+  paired('exec-script-context', ['execute_script', 'create_cube.ucmd', '--context', 'Root/MyObject'], script(FRAMES.scriptDone)),
+  paired('exec-script-context-alias-eq', ['execute_script', 'create_cube.ucmd', '--context_object_path=Root/MyObject'], script(FRAMES.scriptDone)),
+  paired('exec-script-context-empty', ['execute_script', 'create_cube.ucmd', '--context', ''], script(FRAMES.scriptDone)),
+  paired('exec-script-delete', ['execute_script', 'temp.ucmd', '--delete-on-success'], script(FRAMES.scriptDone)),
+  paired('exec-script-delete-false', ['execute_script', 'temp.ucmd', '--delete_on_success=false'], script(FRAMES.scriptDone)),
+  { id: 'exec-script-bad-switch', argv: ['execute_script', 'temp.ucmd', '--delete-on-success=maybe'] },
+  // --timeout is the client's wait: only its bounds show, in an error
+  { id: 'exec-script-bad-timeout-zero', argv: ['execute_script', 'x', '--timeout=0'] },
+  { id: 'exec-script-bad-timeout-high', argv: ['--json', 'execute_script', 'x', '--timeout', '3601'] },
+  { id: 'exec-script-bad-timeout-text', argv: ['execute_script', 'x', '--timeout=soon'] },
+  { id: 'exec-script-no-path', argv: ['execute_script', '--delete-on-success'] },
+  { id: 'exec-script-no-path-json', argv: ['--json', 'execute_script', '--context', 'Root'] },
+  { id: 'exec-script-unknown-option', argv: ['execute_script', 'x', '--contex', 'Root'] },
+
+  // --args: an object of arguments goes on the wire as it came …
+  paired('exec-script-args', ['execute_script', 'create_game_object.ucmd', '--args', '{"name":"Enemy","position":{"x":10,"y":0,"z":5},"count":1.50,"tags":["a","b"]}'], script(FRAMES.scriptDone)),
+  paired('exec-script-args-eq', ['execute_script', 'x', '--args={"name":"Enemy"}'], script(FRAMES.scriptDone)),
+  // … also in the shapes a shell hands over: the outer quotes PowerShell left, backslash-escaped inner quotes
+  paired('exec-script-args-single-quoted', ['execute_script', 'x', '--args', '\'{"name":"Enemy"}\''], script(FRAMES.scriptDone)),
+  paired('exec-script-args-escaped', ['execute_script', 'x', '--args', '{\\"name\\":\\"Enemy\\"}'], script(FRAMES.scriptDone)),
+  paired('exec-script-args-double-quoted-escaped', ['execute_script', 'x', '--args', '"{\\"name\\":\\"Enemy\\"}"'], script(FRAMES.scriptDone)),
+  paired('exec-script-args-spaced', ['execute_script', 'x', '--args', ' { "spaced" : 1 } '], script(FRAMES.scriptDone)),
+  // A repeated key keeps its first place and takes its last value; a JSON null is no arguments
+  paired('exec-script-args-duplicate-key', ['execute_script', 'x', '--args', '{"a":1,"b":0,"a":{"x":9}}'], script(FRAMES.scriptDone)),
+  paired('exec-script-args-null', ['execute_script', 'x', '--args', 'null'], script(FRAMES.scriptDone)),
+  paired('exec-script-args-empty', ['execute_script', 'x', '--args', ''], script(FRAMES.scriptDone)),
+  // Not an object of arguments: reported with what was received, and nothing is sent
+  // (how the parser words its refusal is the engine's)
+  paired('exec-script-args-array', ['execute_script', 'x', '--args', '[1,2]'], script(FRAMES.scriptDone)),
+  paired('exec-script-args-array-json', ['--json', 'execute_script', 'x', '--args', '[1,2]'], script(FRAMES.scriptDone)),
+  paired('exec-script-args-number', ['execute_script', 'x', '--args', '12.5'], script(FRAMES.scriptDone)),
+  paired('exec-script-args-unterminated', ['execute_script', 'x', '--args', '{"a":'], script(FRAMES.scriptDone)),
+  paired('exec-script-args-trailing-comma', ['execute_script', 'x', '--args', '\'{"a":1,}\''], script(FRAMES.scriptDone)),
+  // (A lone quote as --args — `--args '"'` — is no golden: the C# engine crashes on
+  // it, an internal error with exit code 2; this engine reports the invalid JSON
+  // instead, with the same exit code. tests/scriptTools.test.ts holds the case.)
+
+  // --args-file wins over --args (its JSON never passes a command line); a byte-order mark is consumed
+  pairedCase('exec-script-args-file', ['execute_script', 'x', '--args-file', 'args/arguments.json', '--args', '{"from":"arg"}'], script(FRAMES.scriptDone), {
+    files: { 'args/arguments.json': '\uFEFF{ "from" : "file", "nested": { "x" : 1.50 } }\n' },
+  }),
+  pairedCase('exec-script-args-file-underscore', ['execute_script', 'x', '--args_file=args.json'], script(FRAMES.scriptDone), { files: { 'args.json': '{"from":"file"}' } }),
+  pairedCase('exec-script-args-file-empty', ['execute_script', 'x', '--args-file', 'empty.json', '--args', '{"from":"arg"}'], script(FRAMES.scriptDone), { files: { 'empty.json': '' } }),
+  pairedCase('exec-script-args-file-not-object', ['execute_script', 'x', '--args-file', 'args.json'], script(FRAMES.scriptDone), { files: { 'args.json': '[1]' } }),
+  // An empty --args-file value is no file at all: --args is read
+  paired('exec-script-args-file-empty-value', ['execute_script', 'x', '--args-file', '', '--args', '{"from":"arg"}'], script(FRAMES.scriptDone)),
+  // (how the OS words a file error is the engine's)
+  { id: 'exec-script-args-file-missing', argv: ['execute_script', 'x', '--args-file', 'no-such-file.json'] },
+  { id: 'exec-script-args-file-missing-json', argv: ['--json', 'execute_script', 'x', '--args-file', 'no-such-file.json'] },
+  { id: 'exec-script-args-file-directory', argv: ['execute_script', 'x', '--args-file', '.'] },
+  { id: 'exec-script-args-file-directory-json', argv: ['--json', 'execute_script', 'x', '--args-file', '.'] },
+
+  // ── execute_code ──
+  paired('exec-code', ['execute_code', '--code', 'log(1 + 2);'], code(FRAMES.scriptDone)),
+  paired('exec-code-json', ['--json', 'execute_code', '--code', 'log(1 + 2);'], code(FRAMES.scriptDone)),
+  paired('exec-code-code-eq', ['execute_code', '--code=log(1 + 2);'], code(FRAMES.scriptDone)),
+  paired('exec-code-positional', ['execute_code', 'var v = 3; return v * 2;'], code(FRAMES.scriptDone)),
+  // --code wins over the positional; a second positional is nobody's
+  paired('exec-code-code-over-positional', ['execute_code', 'a', '--code', 'b', 'c'], code(FRAMES.scriptDone)),
+  paired('exec-code-quotes', ['execute_code', '--code', 'log("said \\"hi\\" \\\\ twice");'], code(FRAMES.scriptDone)),
+  paired('exec-code-b64', ['execute_code', '--code-b64', base64(B64_CODE)], code(FRAMES.scriptDone)),
+  paired('exec-code-b64-wrapped', ['execute_code', '--code-b64', wrapped(base64(B64_CODE))], code(FRAMES.scriptDone)),
+  paired('exec-code-b64-underscore', ['execute_code', '--code_b64', base64('log(1 + 2);')], code(FRAMES.scriptDone)),
+  // --code-b64 wins when both are given: it is the form that cannot be mangled
+  paired('exec-code-b64-over-code', ['execute_code', '--code', 'log("mangled");', '--code-b64', base64('log("trusted");')], code(FRAMES.scriptDone)),
+  // The bits before the padding are not checked; bytes that are not UTF-8 read as the replacement character
+  paired('exec-code-b64-non-canonical', ['execute_code', '--code-b64', 'Zm9='], code(FRAMES.scriptDone)),
+  paired('exec-code-b64-invalid-utf8', ['execute_code', '--code-b64', '/w=='], code(FRAMES.scriptDone)),
+  // Anything else is refused, with the one message the decoder has
+  { id: 'exec-code-b64-bad-padding', argv: ['execute_code', '--code-b64', 'Zm9v='] },
+  { id: 'exec-code-b64-bad-padding-inside', argv: ['execute_code', '--code-b64', 'AB=C'] },
+  { id: 'exec-code-b64-bad-character', argv: ['execute_code', '--code-b64', 'Zm9v_'] },
+  { id: 'exec-code-b64-bad-length', argv: ['execute_code', '--code-b64', 'Zm9vY'] },
+  { id: 'exec-code-b64-bad-json', argv: ['--json', 'execute_code', '--code-b64', 'A'] },
+  // An empty payload is empty code: the missing-code report, nothing about base64
+  { id: 'exec-code-b64-empty', argv: ['execute_code', '--code-b64='] },
+  { id: 'exec-code-b64-empty-json', argv: ['--json', 'execute_code', '--code-b64', ''] },
+  { id: 'exec-code-missing', argv: ['execute_code', '--context', 'Root'] },
+  { id: 'exec-code-missing-empty', argv: ['execute_code', ''] },
+  { id: 'exec-code-missing-json', argv: ['--json', 'execute_code', '--timeout=30'] },
+  { id: 'exec-code-unknown-option', argv: ['execute_code', '--b64', 'x'] },
+  { id: 'exec-code-bad-timeout', argv: ['execute_code', '--code', 'x', '--timeout=3601'] },
+  paired('exec-code-context-args', ['execute_code', 'log(1);', '--context', 'Root/Player', '--args', '{"hp":5}'], code(FRAMES.scriptDone)),
+  pairedCase('exec-code-args-file', ['execute_code', '--code', 'log(1);', '--args-file', 'a.json'], code(FRAMES.scriptDone), { files: { 'a.json': '{"hp":5}' } }),
+  { id: 'exec-code-args-bad', argv: ['execute_code', '--code', 'log(1);', '--args', '12'] },
+  paired('exec-code-failed', ['execute_code', '--code', 'x'], code(FRAMES.scriptFailed)),
+  paired('exec-code-failed-json', ['--json', 'execute_code', '--code', 'x'], code(FRAMES.scriptFailed)),
+  paired('exec-code-quiet', ['execute_code', '--code', 'x'], code(FRAMES.scriptQuiet)),
+  paired('exec-code-no-result', ['execute_code', '--code', 'x'], code(FRAMES.noResult)),
+  paired('exec-code-closed', ['execute_code', '--code', 'x'], answering({ execute_code: 'close' })),
+
+  // ── execute_stdin ──
+  pairedCase('exec-stdin', ['execute_stdin'], code(FRAMES.scriptDone), { stdin: B64_CODE }),
+  pairedCase('exec-stdin-json', ['--json', 'execute_stdin'], code(FRAMES.scriptDone), { stdin: 'log(1 + 2);' }),
+  // the code is sent as it came: line endings, indentation and all
+  pairedCase('exec-stdin-crlf', ['execute_stdin'], code(FRAMES.scriptDone), { stdin: 'log(1);\r\nlog(2);\r\n' }),
+  pairedCase('exec-stdin-untrimmed', ['execute_stdin'], code(FRAMES.scriptDone), { stdin: '\n\n  log(1);  \n' }),
+  pairedCase('exec-stdin-flags', ['execute_stdin', '--context', 'Root/Player', '--args', '{"hp":5}', '--timeout=120'], code(FRAMES.scriptDone), { stdin: 'log(1);' }),
+  // A byte-order mark is not whitespace: on its own it is code
+  pairedCase('exec-stdin-bom-only', ['execute_stdin'], code(FRAMES.scriptDone), { stdin: '\uFEFF' }),
+  pairedCase('exec-stdin-failed', ['execute_stdin'], code(FRAMES.scriptFailedSingle), { stdin: 'log(nope);' }),
+  // Nothing piped — the null device — or only whitespace
+  { id: 'exec-stdin-null-stdin', argv: ['execute_stdin'] },
+  { id: 'exec-stdin-empty', argv: ['execute_stdin'], stdin: '' },
+  { id: 'exec-stdin-empty-json', argv: ['--json', 'execute_stdin'], stdin: '' },
+  { id: 'exec-stdin-whitespace', argv: ['execute_stdin'], stdin: ' \t\r\n\u0085\u3000' },
+  // stdin is read before the flags are judged
+  { id: 'exec-stdin-bad-timeout', argv: ['execute_stdin', '--timeout=0'], stdin: 'log(1);' },
+  { id: 'exec-stdin-args-bad', argv: ['execute_stdin', '--args', '12'], stdin: 'log(1);' },
+  { id: 'exec-stdin-unknown-option', argv: ['execute_stdin', '--code', 'x'] },
+
+  // ── get_logs ──
+  paired('logs', ['get_logs'], logs(fixture('get_logs-5'))),
+  paired('logs-json', ['--json', 'get_logs'], logs(fixture('get_logs-5'))),
+  paired('logs-alias', ['logs'], logs(fixture('get_logs-5'))),
+  paired('logs-alias-json', ['--json', 'logs'], logs(fixture('get_logs-5'))),
+  paired('logs-none', ['get_logs'], logs(fixture('get_logs-nomatch'))),
+  // Unity's complaint about the pattern sits in the result; the (empty) list is what is printed
+  paired('logs-bad-regex', ['get_logs', '--filter=['], logs(fixture('get_logs-badregex'))),
+  paired('logs-bad-regex-json', ['--json', 'get_logs', '--filter=['], logs(fixture('get_logs-badregex'))),
+  paired('logs-levels', ['get_logs'], logs(FRAMES.logsLevels)),
+  paired('logs-levels-json', ['--json', 'get_logs'], logs(FRAMES.logsLevels)),
+  paired('logs-requested-too-many', ['get_logs', '--count=2000'], logs(FRAMES.logsRequestedTooMany)),
+  paired('logs-odd-counts', ['get_logs'], logs(FRAMES.logsOddCounts)),
+  paired('logs-no-logs', ['get_logs'], logs(FRAMES.logsNoLogs)),
+  paired('logs-no-logs-json', ['--json', 'get_logs'], logs(FRAMES.logsNoLogs)),
+  paired('logs-all-flags', ['get_logs', '--count=10', '--level=error', '--filter=NullReference', '--exclude=audio listener|EventSystems', '--since=2026-07-22T15:04:05.1234567+08:00'], logs(fixture('get_logs-5'))),
+  paired('logs-flags-spaced', ['get_logs', '--count', '0', '--level', 'warning'], logs(fixture('get_logs-nomatch'))),
+  { id: 'logs-bad-count', argv: ['get_logs', '--count=abc'] },
+  { id: 'logs-bad-count-json', argv: ['--json', 'get_logs', '--count', '1.5'] },
+  { id: 'logs-unknown-option', argv: ['get_logs', '--levl=error'] },
+  // The reader's exception escapes the command; the entry before it was printed already
+  paired('logs-entry-not-object', ['get_logs'], logs(FRAMES.logsEntryNotObject)),
+  paired('logs-result-not-object', ['get_logs'], logs(FRAMES.resultNotObject)),
+  paired('logs-result-not-object-json', ['--json', 'get_logs'], logs(FRAMES.resultNotObject)),
+  paired('logs-no-result', ['get_logs'], logs(FRAMES.noResult)),
+  paired('logs-no-result-json', ['--json', 'get_logs'], logs(FRAMES.noResult)),
+  paired('logs-garbage', ['get_logs'], answering({ get_logs: 'garbage' })),
+  paired('logs-garbage-json', ['--json', 'get_logs'], answering({ get_logs: 'garbage' })),
+  paired('logs-dirty-scene', ['get_logs'], logs(dirtySceneFrame('get_logs'))),
+  paired('logs-legacy-error', ['get_logs'], logs(legacyErrorFrame('Object not found at path: Nope'))),
+  paired('logs-closed', ['get_logs'], answering({ get_logs: 'close' })),
+
+  // ── await_log ──
+  // With --since every entry Unity returns is a match, at once
+  paired('await-since', ['await_log', '--filter', 'run_tests finished', '--since', SINCE], logs(FRAMES.awaitMatches)),
+  paired('await-since-json', ['--json', 'await_log', '--filter', 'run_tests finished', '--since', SINCE], logs(FRAMES.awaitMatches)),
+  paired('await-since-count', ['await_log', '--filter=run_tests finished', `--since=${SINCE}`, '--count=1'], logs(FRAMES.awaitMatches)),
+  // count 0 still returns the first match: the list is only cut once it is too long
+  paired('await-since-count-zero', ['await_log', '--filter=run_tests finished', '--since', SINCE, '--count=0'], logs(FRAMES.awaitMatches)),
+  paired('await-since-level-exclude', ['await_log', '--filter', 'finished', '--since', SINCE, '--level=Warning', '--exclude=noise'], logs(FRAMES.awaitMatches)),
+  // Without --since the marker that is already there is the floor, and the next one is the match
+  paired('await-next-occurrence', ['await_log', '--filter', 'refresh_assets finished', '--timeout=10'], logs({ first: FRAMES.awaitExisting, then: FRAMES.awaitGrown })),
+  paired('await-next-occurrence-json', ['--json', 'await_log', '--filter', 'refresh_assets finished', '--timeout=10'], logs({ first: FRAMES.awaitExisting, then: FRAMES.awaitGrown })),
+  // … and one that never comes is a timeout: exit 5, retryable
+  paired('await-since-timeout', ['await_log', '--filter', 'never written', '--since', SINCE, '--timeout=1'], logs(FRAMES.awaitMatches)),
+  paired('await-next-occurrence-timeout', ['await_log', '--filter', 'refresh_assets finished', '--timeout=1'], logs(FRAMES.awaitExisting)),
+  paired('await-next-occurrence-timeout-json', ['--json', 'await_log', '--filter', 'refresh_assets finished', '--timeout=1'], logs(FRAMES.awaitExisting)),
+  // The instance closes the connection on every poll: the wait runs to its deadline.
+  // (How many polls fit in a second is timing — the request list keeps the first round.)
+  paired('await-polls-closed', ['await_log', '--filter', 'x', '--since', SINCE, '--timeout=1'], answering({ get_logs: 'close' })),
+  // The same over TCP, to a Player behind a pairing token: every poll is a fresh
+  // connection through the gate (ping, auth, get_logs)
+  pairedCase('await-tcp-token-polls', ['await_log', '--filter', 'x', '--since', SINCE, '--timeout=1'], { ...LOCKED_PLAYER, respond: { get_logs: 'close' } }, {
+    files: { '.unityuse/connection': '{"name":"127.0.0.1:<PORT>","host":"127.0.0.1","port":<PORT>,"is_tcp":true,"token":"secret","project_path":null}' },
+  }),
+  // Paired with an Editor whose main loop is blocked: nothing resolves before the deadline
+  paired('await-unresolvable', ['await_log', '--filter', 'x', '--timeout=1'], SILENT),
+  paired('await-unresolvable-json', ['--json', 'await_log', '--filter', 'x', '--timeout=1'], SILENT),
+  { id: 'await-no-filter', argv: ['await_log'] },
+  { id: 'await-no-filter-json', argv: ['--json', 'await_log', '--filter='] },
+  { id: 'await-bad-since', argv: ['await_log', '--filter', 'x', '--since', 'yesterday'] },
+  { id: 'await-bad-since-json', argv: ['--json', 'await_log', '--filter', 'x', '--since=2026-10-30T25:00:00'] },
+  { id: 'await-bad-timeout-zero', argv: ['await_log', '--filter', 'x', '--timeout=0'] },
+  { id: 'await-bad-timeout-high', argv: ['await_log', '--filter', 'x', '--timeout', '601'] },
+  { id: 'await-bad-timeout-text', argv: ['--json', 'await_log', '--filter', 'x', '--timeout=soon'] },
+  { id: 'await-bad-count', argv: ['await_log', '--filter', 'x', '--count', 'abc'] },
+  { id: 'await-unknown-option', argv: ['await_log', '--filt', 'x'] },
 
   ...HELP_PER_COMMAND,
 ]

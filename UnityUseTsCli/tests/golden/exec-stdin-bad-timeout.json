@@ -1,0 +1,9 @@
+{
+  "id": "exec-stdin-bad-timeout",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid --timeout '0' (expected seconds 1-3600; default 30). For longer jobs sink the async work into package Editor code and poll a log marker via get_logs --filter\n",
+  "requests": [],
+  "saved": null
+}

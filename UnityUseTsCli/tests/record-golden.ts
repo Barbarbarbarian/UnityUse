@@ -18,13 +18,13 @@ import { join, resolve } from 'node:path'
 import { COMMAND_TABLE } from '../src/table.ts'
 import { GOLDEN_CASES } from './golden-cases.ts'
 import type { GoldenCase } from './golden-cases.ts'
-import { buildRecord, cleanEnv, GOLDEN_DIR, runProcess, setupCase, teardownCase } from './golden.ts'
+import { buildRecord, cleanEnv, GOLDEN_DIR, onlyCases, runProcess, setupCase, teardownCase } from './golden.ts'
 
 // Absolute: each case runs with a temp directory as its cwd, so a relative engine
 // path (the way CI passes it, from the repo root) would resolve against that directory.
 const engineArgument = process.argv[2]
 if (engineArgument === undefined) {
-  console.error('usage: node tests/record-golden.ts <path-to-UnityUse.exe>')
+  console.error('usage: node tests/record-golden.ts <path-to-UnityUse.exe> [--only id1,id2]')
   process.exit(2)
 }
 const engine = resolve(engineArgument)
@@ -33,17 +33,20 @@ if (!existsSync(engine)) {
   process.exit(2)
 }
 
+const onlyAt = process.argv.indexOf('--only')
+const cases = onlyCases(GOLDEN_CASES, onlyAt === -1 ? undefined : process.argv[onlyAt + 1])
+
 mkdirSync(GOLDEN_DIR, { recursive: true })
-for (const goldenCase of GOLDEN_CASES) {
+for (const goldenCase of cases) {
   const rig = await setupCase(goldenCase)
   try {
-    const record = buildRecord(rig, await runProcess([engine, ...rig.argv], rig.dir, cleanEnv(goldenCase.env)))
+    const record = buildRecord(rig, await runProcess([engine, ...rig.argv], rig.dir, cleanEnv(goldenCase.env), rig.stdin))
     writeFileSync(join(GOLDEN_DIR, `${goldenCase.id}.json`), `${JSON.stringify(record, null, 2)}\n`)
   } finally {
     await teardownCase(rig)
   }
 }
-console.log(`recorded ${GOLDEN_CASES.length} golden cases -> tests/golden`)
+console.log(`recorded ${cases.length} golden cases -> tests/golden`)
 
 // The long help is everything after the "Details:" header, minus Console.WriteLine's final newline.
 // Taken raw (line endings aside): it is this engine's own text — there is nothing to normalize in it.

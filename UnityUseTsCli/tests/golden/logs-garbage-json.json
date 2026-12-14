@@ -1,0 +1,31 @@
+{
+  "id": "logs-garbage-json",
+  "env": {},
+  "exitCode": 4,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Response too large (531739KB \\u003E 256KB limit)\",\n    \"type\": \"protocol\",\n    \"exit_code\": 4,\n    \"retryable\": false\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 50,
+        "exclude": null,
+        "filter": null,
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

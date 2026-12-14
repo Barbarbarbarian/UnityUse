@@ -1,0 +1,9 @@
+{
+  "id": "logs-bad-count",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid value for --count: 'abc' (expected an integer)\n",
+  "requests": [],
+  "saved": null
+}

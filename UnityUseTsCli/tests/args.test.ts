@@ -14,6 +14,7 @@ import {
   tryParseInt32,
 } from '../src/args.ts'
 import type { FlagSpec } from '../src/args.ts'
+import { CLOSED_STDIN } from '../src/context.ts'
 import type { RunContext } from '../src/context.ts'
 
 /** A context whose stderr sink keeps the message writeError reports, without the
@@ -25,6 +26,7 @@ function makeContext(jsonMode = false): { ctx: RunContext; errors: string[] } {
     cwd: process.cwd(),
     env: process.env,
     log: { fileLog: () => {}, trace: () => {} },
+    stdin: CLOSED_STDIN,
     exitCode: 0,
     out: () => {},
     err: (line) => {

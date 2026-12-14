@@ -1,0 +1,9 @@
+{
+  "id": "logs-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --levl. Did you mean --level?\n",
+  "requests": [],
+  "saved": null
+}

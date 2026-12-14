@@ -55,6 +55,8 @@ export interface CaseRig {
   readonly fake: FakeUnity | null
   readonly instances: readonly FakeInstance[]
   readonly argv: readonly string[]
+  /** What the case pipes to the engine's stdin; null = nothing was piped. */
+  readonly stdin: string | null
 }
 
 export async function setupCase(goldenCase: GoldenCase): Promise<CaseRig> {
@@ -69,7 +71,8 @@ export async function setupCase(goldenCase: GoldenCase): Promise<CaseRig> {
     mkdirSync(dirname(target), { recursive: true })
     writeFileSync(target, fill(content))
   }
-  return { goldenCase, dir, fake, instances, argv: goldenCase.argv.map(fill) }
+  const stdin = goldenCase.stdin === undefined ? null : fill(goldenCase.stdin)
+  return { goldenCase, dir, fake, instances, argv: goldenCase.argv.map(fill), stdin }
 }
 
 export async function teardownCase(rig: CaseRig): Promise<void> {
@@ -155,6 +158,11 @@ export function normalizeGolden(text: string, scope: NormalizeScope): string {
     .replace(/UnityUse (\S+) \(build (\S+)\)/g, 'UnityUse <VERSION> (build <BUILD>)')
     .replace(/"cli_version": "([^"]*)"/g, '"cli_version": "<VERSION>"')
     .replace(/"build": "([^"]*)"/g, '"build": "<BUILD>"')
+    // An id the engine minted itself (await_log's synthesized document never reaches Unity)
+    .replace(/"id": ?"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"/g, '"id":"<ID>"')
+    // How long a wait took is no contract, only that it took within the budget
+    .replace(/after waiting [\d.]+s/g, 'after waiting <WAIT>s')
+    .replace(/("waited_ms": ?)-?\d+(?:\.\d+)?/g, '$1<WAIT>')
 
   // Engine-specific detail an agent reads past anyway.
   let lines = out.split('\n').filter((line) => !/^\s+at /.test(line) && !/^--- End of stack trace/.test(line))
@@ -165,6 +173,16 @@ export function normalizeGolden(text: string, scope: NormalizeScope): string {
       .replace(/TCP connection failed: [^"\n]*(?=")/, 'TCP connection failed: <SOCKET-ERROR>')
       .replace(/TCP connection failed: [^"\n]*$/, 'TCP connection failed: <SOCKET-ERROR>'),
   )
+  // A message whose first words already say what went wrong, and whose remainder is
+  // an engine's to phrase (a JSON parser's diagnostic, the OS's own file error): the
+  // prefix stays, the rest is a placeholder — bare on a text line, or inside the
+  // --json envelope's message string, which keeps its closing quote.
+  // Inside the --json envelope the default encoder spells a quote \u0027 (both engines'
+  // does): read as a quote again, so one rule covers the bare and the quoted line
+  lines = lines.map((line) => (/^\s*"message": "(?:Invalid JSON for --args: |Failed to read --args-file )/.test(line) ? line.replaceAll('\\u0027', "'") : line))
+  for (const { bare, quoted, placeholder } of SCOPED_MESSAGES) {
+    lines = lines.map((line) => line.replace(quoted, `$1${placeholder}",`).replace(bare, `$1${placeholder}`))
+  }
   if (scope.listsInstances) lines = keepScriptedInstances(lines, scope.instances)
   out = lines.join('\n')
   return out.replace(
@@ -172,6 +190,23 @@ export function normalizeGolden(text: string, scope: NormalizeScope): string {
     '$1: <JSON-ERROR> — re-pair to rewrite it',
   )
 }
+
+/** Messages whose first words say what went wrong and whose remainder is the
+ * engine's to phrase (a JSON parser's diagnostic, the OS's own file error). `bare`
+ * matches the text-mode line, `quoted` the same message inside the --json envelope's
+ * string — whose closing quote the replacement puts back. */
+const SCOPED_MESSAGES: ReadonlyArray<{ readonly bare: RegExp; readonly quoted: RegExp; readonly placeholder: string }> = [
+  {
+    bare: /^(Error: Invalid JSON for --args: ).*$/,
+    quoted: /^(\s*"message": "Invalid JSON for --args: ).*",$/,
+    placeholder: '<ARGS-ERROR>',
+  },
+  {
+    bare: /^(Error: Failed to read --args-file '[^']*': ).*$/,
+    quoted: /^(\s*"message": "Failed to read --args-file .*?': ).*",$/,
+    placeholder: '<FILE-ERROR>',
+  },
+]
 
 /** An instance listing (`  1. <name>  <path>`) reduced to the scripted instances:
  * the others are dropped, the rest renumbered and sorted. The order of a listing
@@ -217,18 +252,48 @@ function canonical(value: unknown): unknown {
  * different instances is the OS's enumeration order) and in arrival order
  * within one. The pairing proof is reduced to a marker: it is derived from a
  * nonce the server picks per connection, so it differs on every run — whether it
- * was RIGHT is what the scripted gate answered, and that is in the output. */
+ * was RIGHT is what the scripted gate answered, and that is in the output.
+ *
+ * await_log asks get_logs again and again, each time on a fresh connection (a
+ * ping, and an auth over TCP, go before the ask). After an instance's first ask,
+ * every later identical one closes one more such round: the rounds are folded
+ * into the first — how many a wait took is timing, not contract. */
 export function wireRequests(fake: FakeUnity | null): WireRequest[] {
   const byInstance = new Map<string, WireRequest[]>()
+  // Per instance: the parameters it was first asked get_logs with, and whether a poll round is open
+  const polls = new Map<string, { readonly params: string; inCycle: boolean }>()
   for (const request of fake?.requests ?? []) {
     const params = canonical(request.params) as Record<string, unknown> | null
     const proof =
       request.command === 'auth' && params !== null && typeof params === 'object' ? { ...params, proof: '<PROOF>' } : params
     const list = byInstance.get(request.instance) ?? []
+    const poll = polls.get(request.instance)
+    if (request.command === 'get_logs' && poll === undefined) {
+      polls.set(request.instance, { params: JSON.stringify(params), inCycle: true })
+    } else if (poll !== undefined) {
+      if (request.command === 'get_logs' && JSON.stringify(params) === poll.params) {
+        poll.inCycle = true
+        continue
+      }
+      if (poll.inCycle && (request.command === 'ping' || request.command === 'auth')) continue
+      poll.inCycle = false
+    }
     list.push({ instance: request.instance, command: request.command, params: proof })
     byInstance.set(request.instance, list)
   }
   return [...byInstance.keys()].sort().flatMap((instance) => byInstance.get(instance)!)
+}
+
+/** The cases a run is narrowed to — for iterating on a few: `UNITYUSE_GOLDEN_ONLY=id1,id2`
+ * (the recorder also takes `--only id1,id2`) replays those alone. Absent: every case.
+ * The narrowed runs are a shortcut only; what is committed is recorded and replayed whole. */
+export function onlyCases<T extends { readonly id: string }>(cases: readonly T[], argument?: string): readonly T[] {
+  const ids = argument ?? process.env['UNITYUSE_GOLDEN_ONLY']
+  if (ids === undefined || ids === '') return cases
+  const wanted = new Set(ids.split(','))
+  const missing = [...wanted].filter((id) => !cases.some((goldenCase) => goldenCase.id === id))
+  if (missing.length > 0) throw new Error(`no golden case: ${missing.join(', ')}`)
+  return cases.filter((goldenCase) => wanted.has(goldenCase.id))
 }
 
 function readSavedConnection(dir: string): string | null {
@@ -265,14 +330,16 @@ export function buildRecord(rig: CaseRig, outcome: EngineOutcome): GoldenRecord 
 
 /** Run an external engine to completion and collect its output. Asynchronous on
  * purpose: the scripted instances listen in THIS process and must stay alive
- * to answer while the engine runs. */
-export function runProcess(command: readonly string[], cwd: string, env: NodeJS.ProcessEnv): Promise<EngineOutcome> {
+ * to answer while the engine runs. `stdin` is piped to the engine; without it
+ * the engine's stdin is the null device, as for a command run by an agent. */
+export function runProcess(command: readonly string[], cwd: string, env: NodeJS.ProcessEnv, stdin: string | null = null): Promise<EngineOutcome> {
   return new Promise<EngineOutcome>((resolve, reject) => {
-    const child = spawn(command[0]!, command.slice(1), { cwd, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(command[0]!, command.slice(1), { cwd, env, windowsHide: true, stdio: [stdin === null ? 'ignore' : 'pipe', 'pipe', 'pipe'] })
+    if (stdin !== null) child.stdin!.end(stdin)
     const stdout: Buffer[] = []
     const stderr: Buffer[] = []
-    child.stdout.on('data', (chunk: Buffer) => stdout.push(chunk))
-    child.stderr.on('data', (chunk: Buffer) => stderr.push(chunk))
+    child.stdout!.on('data', (chunk: Buffer) => stdout.push(chunk))
+    child.stderr!.on('data', (chunk: Buffer) => stderr.push(chunk))
     const guard = setTimeout(() => {
       child.kill()
       reject(new Error(`the engine did not exit within ${PROCESS_GUARD_MS}ms`))

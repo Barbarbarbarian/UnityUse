@@ -7,9 +7,14 @@
  */
 
 import type { Command } from '../interpreter.ts'
+import { awaitLogCommand } from './await_log.ts'
+import { executeCodeCommand } from './execute_code.ts'
+import { executeScriptCommand } from './execute_script.ts'
+import { executeStdinCommand } from './execute_stdin.ts'
 import { findObjectsCommand } from './find_objects.ts'
 import { findReferencesCommand } from './find_references.ts'
 import { getObjectCommand } from './get_object.ts'
+import { getLogsCommand } from './get_logs.ts'
 import { listAddonsCommand } from './list_addons.ts'
 import { listHierarchyCommand } from './list_hierarchy.ts'
 import { pairCommand } from './pair.ts'
@@ -32,4 +37,9 @@ export const UNITY_COMMANDS: Readonly<Record<string, UnityCommand>> = {
   play_mode: playModeCommand,
   find_objects: findObjectsCommand,
   find_references: findReferencesCommand,
+  execute_script: executeScriptCommand,
+  execute_code: executeCodeCommand,
+  execute_stdin: executeStdinCommand,
+  get_logs: getLogsCommand,
+  await_log: awaitLogCommand,
 }

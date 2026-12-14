@@ -1,0 +1,9 @@
+{
+  "id": "exec-code-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --b64\n",
+  "requests": [],
+  "saved": null
+}

@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { RunContext } from '../src/context.ts'
+import { CLOSED_STDIN } from '../src/context.ts'
+import type { RunContext, StdinSource } from '../src/context.ts'
 
 const SCRUBBED = ['UNITYUSE_JSON', 'UNITYUSE_LOG_FILE', 'UNITYUSE_DEBUG'] as const
 
@@ -36,7 +37,16 @@ export interface Harness {
   close(): void
 }
 
-export async function makeHarness(options: { json?: boolean; env?: Readonly<Record<string, string>> } = {}): Promise<Harness> {
+export interface HarnessOptions {
+  readonly json?: boolean
+  readonly env?: Readonly<Record<string, string>>
+  /** What execute_stdin finds on stdin, as a pipe would deliver it. Absent: nothing was piped. */
+  readonly stdin?: string
+  /** stdin is an interactive terminal: execute_stdin must refuse to wait for it. */
+  readonly interactiveStdin?: boolean
+}
+
+export async function makeHarness(options: HarnessOptions = {}): Promise<Harness> {
   const dir = mkdtempSync(join(tmpdir(), 'unityuse-test-'))
   const env: NodeJS.ProcessEnv = { ...process.env }
   for (const name of SCRUBBED) delete env[name]
@@ -56,6 +66,7 @@ export async function makeHarness(options: { json?: boolean; env?: Readonly<Reco
         file += `${line}\n`
       },
     },
+    stdin: stdinOf(options),
     exitCode: 0,
     out: (line) => {
       stdout += `${line}\n`
@@ -73,4 +84,11 @@ export async function makeHarness(options: { json?: boolean; env?: Readonly<Reco
     fileLog: () => file,
     close: () => rmSync(dir, { recursive: true, force: true }),
   }
+}
+
+function stdinOf(options: HarnessOptions): StdinSource {
+  if (options.interactiveStdin === true) return { redirected: false, readAll: () => new Promise(() => {}) }
+  if (options.stdin === undefined) return CLOSED_STDIN
+  const text = options.stdin
+  return { redirected: true, readAll: async () => text }
 }

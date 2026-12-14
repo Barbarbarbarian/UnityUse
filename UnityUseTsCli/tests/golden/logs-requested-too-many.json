@@ -1,0 +1,31 @@
+{
+  "id": "logs-requested-too-many",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Logs (1 of 1162 matching entries — buffer has more; narrow with --since/--filter): [requested 2000, count is capped at 500 per call]\n\n2026-12-08T17:01:56.1471927+08:00 [LOG] only one\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 2000,
+        "exclude": null,
+        "filter": null,
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

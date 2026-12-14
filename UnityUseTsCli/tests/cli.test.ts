@@ -7,6 +7,7 @@ import { EXIT_CODES, RETRYABLE_TYPES } from '../../UnityUseTsCore/src/core/envel
 import type { ErrorType } from '../../UnityUseTsCore/src/core/envelope.ts'
 import { isRetryable, mapExitCode } from '../src/exitCodes.ts'
 import { CommandInterpreter, splitArguments } from '../src/interpreter.ts'
+import { CLOSED_STDIN } from '../src/context.ts'
 import type { RunContext } from '../src/context.ts'
 import type { CliIo } from '../src/io.ts'
 import { UNITY_COMMANDS } from '../src/commands/index.ts'
@@ -158,6 +159,7 @@ test('an exception escaping a command is reported as a CLI failure, never dumped
     cwd: process.cwd(),
     env: process.env,
     log: { fileLog: () => {}, trace: () => {} },
+    stdin: CLOSED_STDIN,
     exitCode: 0,
     out: (line) => {
       out.push(line)

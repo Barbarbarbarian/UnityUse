@@ -1,0 +1,30 @@
+{
+  "id": "await-unresolvable-json",
+  "env": {},
+  "exitCode": 5,
+  "stdout": "",
+  "stderr": "[UnityUse] ERROR: <ENGINE-ERROR>\n(connection attempt 1 failed during reload window; retrying...)\n[UnityUse] ERROR: <ENGINE-ERROR>\n(connection attempt 2 failed during reload window; retrying...)\n[UnityUse] ERROR: <ENGINE-ERROR>\n{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Connection failed: Unity is not processing commands: the pipe is alive and accepts connections, but the editor main loop is not pumping (modal dialog? synchronous import or long-running main-thread work? process suspended?). Dismiss any modal dialog and check the editor/main-thread state, then retry.\",\n    \"type\": \"connection\",\n    \"exit_code\": 3,\n    \"retryable\": true\n  },\n  \"_reminder\": null\n}\n{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"await_log could not resolve a Unity instance within 1s (reloading, closed, or main loop stalled; per-attempt reasons above). Exit 5 = retryable: re-run as-is once the editor responds.\",\n    \"type\": \"timeout\",\n    \"exit_code\": 5,\n    \"retryable\": true\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [
+    {
+      "instance": "silentgame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "silentgame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "silentgame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "silentgame",
+      "command": "ping",
+      "params": null
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:silentgame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

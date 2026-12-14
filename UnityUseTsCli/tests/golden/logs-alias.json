@@ -1,0 +1,31 @@
+{
+  "id": "logs-alias",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Logs (5 of 1162 matching entries — buffer has more; narrow with --since/--filter):\n\n2026-12-08T17:01:56.1471927+08:00 [LOG] VerifyCube removed - scene restored\n2026-12-08T17:01:56.1194995+08:00 [LOG] [UCMD] execute_code (159 chars):\nvar c = GameObject.Find(\"VerifyCube\"); if (c != null) { Object.DestroyImmediate(c); log(\"VerifyCube removed - scene restored\"); } else { log(\"already gone\"); }\n2026-12-08T17:00:13.3386150+08:00 [LOG] created: VerifyCube @ (0.00, 5.00, 0.00)\n2026-12-08T17:00:13.1007565+08:00 [LOG] [UCMD] execute_code (181 chars):\nvar c = GameObject.CreatePrimitive(PrimitiveType.Cube); c.name = \"VerifyCube\"; c.transform.position = new Vector3(0, 5, 0); log(\"created: \" + c.name + \" @ \" + c.transform.position);\n2026-12-07T16:39:15.8273846+08:00 [ASS] Assertion failed on expression: 'targetScene != nullptr'\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 50,
+        "exclude": null,
+        "filter": null,
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

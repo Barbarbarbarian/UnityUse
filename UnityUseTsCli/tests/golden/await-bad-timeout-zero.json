@@ -1,0 +1,9 @@
+{
+  "id": "await-bad-timeout-zero",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: --timeout expects seconds 1-600, got 0. Longer waits belong to host-side scheduling; the exit code on timeout is 5 (retryable), so chained short waits are the resilient pattern.\n",
+  "requests": [],
+  "saved": null
+}

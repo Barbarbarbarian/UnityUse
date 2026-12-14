@@ -1,0 +1,9 @@
+{
+  "id": "await-no-filter",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: await_log requires --filter (the marker pattern). Without a pattern any log line would match.\n",
+  "requests": [],
+  "saved": null
+}

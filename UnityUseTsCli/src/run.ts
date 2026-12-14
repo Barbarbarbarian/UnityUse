@@ -8,7 +8,7 @@ import type { FileLog } from '../../UnityUseTsCore/src/node/log.ts'
 import commandDetails from './command-details.json' with { type: 'json' }
 import { UNITY_COMMANDS } from './commands/index.ts'
 import { ExitNow, writeError } from './context.ts'
-import type { RunContext } from './context.ts'
+import type { RunContext, StdinSource } from './context.ts'
 import type { CliIo } from './io.ts'
 import { CommandInterpreter } from './interpreter.ts'
 import type { Command } from './interpreter.ts'
@@ -25,6 +25,25 @@ export interface RunOptions {
   readonly cwd?: string
   /** Client-side file log; default the real one (`unity-use-cli`). */
   readonly log?: FileLog
+  /** What `execute_stdin` reads; default the process's stdin. */
+  readonly stdin?: StdinSource
+}
+
+/** The process's stdin: a terminal is not read (nothing would ever end it). */
+function processStdin(): StdinSource {
+  return {
+    redirected: process.stdin.isTTY !== true,
+    readAll: () =>
+      new Promise((resolve, reject) => {
+        let text = ''
+        process.stdin.setEncoding('utf8')
+        process.stdin.on('data', (chunk: string) => {
+          text += chunk
+        })
+        process.stdin.on('end', () => resolve(text))
+        process.stdin.on('error', reject)
+      }),
+  }
 }
 
 export async function run(argv: readonly string[], io: CliIo, options: RunOptions = {}): Promise<number> {
@@ -44,8 +63,9 @@ export async function run(argv: readonly string[], io: CliIo, options: RunOption
     cwd: options.cwd ?? process.cwd(),
     env,
     log: options.log ?? createFileLog('unity-use-cli'),
+    stdin: options.stdin ?? processStdin(),
     exitCode: 0,
-    out: (line) => io.out(line),
+    out: (line, style) => io.out(line, style),
     err: (line, style) => io.err(line, style),
   }
 

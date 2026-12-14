@@ -1,0 +1,9 @@
+{
+  "id": "await-no-filter-json",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"await_log requires --filter (the marker pattern). Without a pattern any log line would match.\",\n    \"type\": \"cli\",\n    \"exit_code\": 2,\n    \"retryable\": false\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [],
+  "saved": null
+}

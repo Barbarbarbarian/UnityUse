@@ -1,0 +1,9 @@
+{
+  "id": "exec-stdin-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --code\n",
+  "requests": [],
+  "saved": null
+}

@@ -19,6 +19,7 @@
  */
 
 import { writeError } from './context.ts'
+import { dotnetTrim } from './dotnetText.ts'
 import type { RunContext } from './context.ts'
 
 export interface FlagSpec {
@@ -181,7 +182,7 @@ export function parseBoolFlag(ctx: RunContext, raw: string | undefined, flagName
 
 /** int.TryParse: optional surrounding white space, optional sign, ASCII digits, int32 range. */
 export function tryParseInt32(text: string): number | undefined {
-  const trimmed = text.trim()
+  const trimmed = dotnetTrim(text)
   if (!/^[+-]?[0-9]+$/.test(trimmed)) return undefined
   const negative = trimmed.startsWith('-')
   const digits = trimmed.slice(negative || trimmed.startsWith('+') ? 1 : 0).replace(/^0+(?=[0-9])/, '')
@@ -193,7 +194,7 @@ export function tryParseInt32(text: string): number | undefined {
 
 /** bool.TryParse: "true"/"false" (case-insensitive), optionally surrounded by white space. */
 export function tryParseBoolean(text: string): boolean | undefined {
-  const trimmed = text.trim().toLowerCase()
+  const trimmed = dotnetTrim(text).toLowerCase()
   return trimmed === 'true' ? true : trimmed === 'false' ? false : undefined
 }
 

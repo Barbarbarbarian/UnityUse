@@ -11,11 +11,11 @@
  * cannot color (a redirected stream, a test buffer) prints the line unchanged,
  * which is also exactly what the C# engine writes when its output is captured.
  */
-export type Style = 'red' | 'dim'
+export type Style = 'red' | 'dim' | 'yellow'
 
 export interface CliIo {
   /** One line to the data channel (stdout). The newline is the sink's. */
-  out(line: string): void
+  out(line: string, style?: Style): void
   /** One line to the diagnostics channel (stderr). The newline is the sink's. */
   err(line: string, style?: Style): void
 }

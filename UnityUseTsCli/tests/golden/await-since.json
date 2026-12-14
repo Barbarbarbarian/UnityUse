@@ -1,0 +1,36 @@
+{
+  "id": "await-since",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "2026-01-02T03:04:05.1000000+00:00 [Log] run_tests finished id=task_tests_a91c\n2026-01-02T03:04:06.2000000+00:00 [Warning] run_tests finished id=task_tests_a91c (summary)\n\nMatched 2 entries after waiting <WAIT>s (since 2026-01-02T03:04:00.0000000+00:00)\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 100,
+        "exclude": null,
+        "filter": "run_tests finished",
+        "level": "all",
+        "since": "2026-01-02T03:04:00.0000000+00:00"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

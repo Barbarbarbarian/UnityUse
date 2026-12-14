@@ -160,6 +160,12 @@ export class JsonElement {
     return this.getString()
   }
 
+  /** A string's UTF-16 text, a lone surrogate included — what a C# `string` holds
+   * when it was deserialized rather than read (script arguments). Null unless a string. */
+  decodedText(): string | null {
+    return this.kind === 'string' ? this.text! : null
+  }
+
   getBoolean(): boolean {
     if (this.kind !== 'true' && this.kind !== 'false') {
       // The one read that names the kinds even for an absent property

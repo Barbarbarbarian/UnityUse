@@ -1,0 +1,30 @@
+{
+  "id": "exec-script-full",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Script executed successfully.\n\nPlay session only: these objects vanish when Play mode ends\n\nOutput:\n  created Cube\n  created Light\n  (+12 more output lines not captured — per-script capture cap reached; narrow the logging to see all)\n\nObjects (2):\n  - Cube (Cube)\n  - Light (?)\n  (+3 more objects created but not listed — tracking cap reached)\n\nReturn value: {\"ok\":true,\"ratio\":1.50}\n\nUnity console errors (2) — script ran but Unity rejected an operation:\n  ! Saving Prefab with missing script: Assets/P.prefab\n  ! Second\n\nHints:\n  [ADDON] this is a common task\n    → list_addons --query create\n  [BARE] no suggestion to give\n  [] \n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "execute_script",
+      "params": {
+        "args": null,
+        "context_object_path": null,
+        "delete_on_success": false,
+        "script_path": "build.ucmd"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

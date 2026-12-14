@@ -8,6 +8,17 @@ import { EXIT_UNITY, isRetryable, mapExitCode } from './exitCodes.ts'
 import { stringifyJson } from './jsonText.ts'
 import type { CliIo } from './io.ts'
 
+/** What `execute_stdin` reads — the C# CLI's `Console.In` and `Console.IsInputRedirected`. */
+export interface StdinSource {
+  /** False for an interactive terminal: a terminal never reaches EOF, so execute_stdin refuses one. */
+  readonly redirected: boolean
+  /** Everything stdin has, up to EOF. */
+  readAll(): Promise<string>
+}
+
+/** Stdin with nothing on it — what a process sees whose stdin was not piped. */
+export const CLOSED_STDIN: StdinSource = { redirected: true, readAll: async () => '' }
+
 export interface RunContext extends CliIo {
   /** Global --json / --format=json / UNITYUSE_JSON=1, stripped before command parsing. */
   readonly jsonMode: boolean
@@ -16,6 +27,7 @@ export interface RunContext extends CliIo {
   readonly env: Readonly<Record<string, string | undefined>>
   /** Client-side file log (UNITYUSE_LOG_FILE); a no-op unless the environment turned it on. */
   readonly log: FileLog
+  readonly stdin: StdinSource
   /** The exit code as it stands (Environment.ExitCode). writeError sets it; nothing resets it. */
   exitCode: number
 }

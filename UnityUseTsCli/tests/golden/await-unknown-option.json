@@ -1,0 +1,9 @@
+{
+  "id": "await-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --filt. Did you mean --filter?\n",
+  "requests": [],
+  "saved": null
+}

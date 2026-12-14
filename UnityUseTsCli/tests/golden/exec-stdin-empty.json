@@ -1,0 +1,9 @@
+{
+  "id": "exec-stdin-empty",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: stdin was empty — nothing to execute\n",
+  "requests": [],
+  "saved": null
+}

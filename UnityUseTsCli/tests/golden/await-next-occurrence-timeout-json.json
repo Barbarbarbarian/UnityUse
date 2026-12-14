@@ -1,0 +1,36 @@
+{
+  "id": "await-next-occurrence-timeout-json",
+  "env": {},
+  "exitCode": 5,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"await_log timed out after 1s waiting for /refresh_assets finished/ (next occurrence). Exit 5 = retryable: re-run as-is, or pass the earlier response\\u0027s envelope timestamp via --since.\",\n    \"type\": \"timeout\",\n    \"exit_code\": 5,\n    \"retryable\": true\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 100,
+        "exclude": null,
+        "filter": "refresh_assets finished",
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

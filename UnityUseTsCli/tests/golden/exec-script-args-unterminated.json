@@ -1,0 +1,9 @@
+{
+  "id": "exec-script-args-unterminated",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid JSON for --args: <ARGS-ERROR>\nError: Received: {\"a\":\n",
+  "requests": [],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

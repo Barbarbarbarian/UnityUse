@@ -1,0 +1,30 @@
+{
+  "id": "exec-script-full-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"play_session_only\":true,\"persistence_note\":\"these objects vanish when Play mode ends\",\"llm_hints\":[{\"code\":\"ADDON\",\"message\":\"this is a common task\",\"suggestion\":\"list_addons --query create\"},{\"code\":\"BARE\",\"message\":\"no suggestion to give\"},{\"code\":\"\",\"message\":\"\"}],\"data\":{\"output\":[\"created Cube\",\"created Light\"],\"output_truncated\":12,\"objects\":[{\"name\":\"Cube\",\"path\":\"Cube\"},{\"name\":\"Light\"}],\"objects_truncated\":3,\"return_value\":{\"ok\":true,\"ratio\":1.50},\"unity_console_errors\":[\"Saving Prefab with missing script: Assets/P.prefab\",\"\",\"Second\"]}},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "execute_script",
+      "params": {
+        "args": null,
+        "context_object_path": null,
+        "delete_on_success": false,
+        "script_path": "build.ucmd"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

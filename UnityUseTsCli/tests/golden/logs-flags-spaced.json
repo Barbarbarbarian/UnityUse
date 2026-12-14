@@ -1,0 +1,31 @@
+{
+  "id": "logs-flags-spaced",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Logs (0 entries):\n\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 0,
+        "exclude": null,
+        "filter": null,
+        "level": "warning",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

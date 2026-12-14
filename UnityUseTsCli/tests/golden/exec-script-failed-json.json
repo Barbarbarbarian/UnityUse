@@ -1,0 +1,30 @@
+{
+  "id": "exec-script-failed-json",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "{\"id\":\"<ID>\",\"success\":false,\"error\":{\"message\":\"Object not found at path: Player/Missing  \\n  (did you mean Player/Model?)\",\"type\":\"unity\",\"exit_code\":1,\"retryable\":false},\"result\":{\"success\":false,\"errors\":[{\"line\":12,\"column\":9,\"message\":\"Object not found at path: Player/Missing  \\n  (did you mean Player/Model?)\",\"code\":\"var c = GameObject.Find(\\\"Player/Missing\\\");\",\"stack_trace\":\"UCMD.Runtime.ThrowHelper.ThrowNotFound()\\n   at UCMD.Executor.Run()\",\"variable_dump\":\"self = Player (id: -12)  \\nname = \\\"Player/Missing\\\"\\t\\n\"},{\"column\":3,\"message\":\"a column without a line\",\"stackTrace\":\"the camelCase stack key\"},{\"line\":7,\"code\":\"x = ;\",\"variable_dump\":\" \\n\"},{\"message\":\"\"},{}],\"llm_hints\":[{\"code\":\"LAST_CREATED_OBJECTS\",\"message\":\"objects so far\",\"suggestion\":\"get_object Root/Cube0\"}],\"data\":{\"output\":[\"step 1 ok\",\"\",\"step 2 ok\"],\"output_truncated\":2,\"objects\":[{\"name\":\"Cube0\"},{\"name\":\"Cube1\"},{\"name\":\"Cube2\"},{\"name\":\"Cube3\"}],\"objects_truncated\":1}},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "execute_script",
+      "params": {
+        "args": null,
+        "context_object_path": null,
+        "delete_on_success": false,
+        "script_path": "Assets/Addons/broken.ucmd"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

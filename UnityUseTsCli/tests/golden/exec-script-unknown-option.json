@@ -1,0 +1,9 @@
+{
+  "id": "exec-script-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --contex. Did you mean --context?\n",
+  "requests": [],
+  "saved": null
+}

@@ -1,0 +1,9 @@
+{
+  "id": "exec-script-args-file-directory-json",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Failed to read --args-file '.': <FILE-ERROR>\",\n    \"type\": \"cli\",\n    \"exit_code\": 2,\n    \"retryable\": false\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [],
+  "saved": null
+}

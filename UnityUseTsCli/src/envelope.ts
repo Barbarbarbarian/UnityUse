@@ -32,6 +32,7 @@ import { EXIT_UNITY } from './exitCodes.ts'
 import { JsonElement } from './jsonElement.ts'
 import type { ValueKind } from './jsonElement.ts'
 import { quote } from './jsonText.ts'
+import type { Encoder } from './jsonText.ts'
 
 interface ResponseFailure {
   readonly message: string
@@ -197,21 +198,28 @@ function writeNormalized(root: JsonElement, failure: ResponseFailure | null): st
 
 /** A value as JsonElement.WriteTo writes it: structure rebuilt without whitespace,
  * strings re-escaped, numbers and literals as they came. */
-function writeValue(element: JsonElement): string {
+function writeValue(element: JsonElement, encoder: Encoder = 'relaxed'): string {
   switch (element.kind) {
     case 'string':
-      return quote(element.getString(), 'relaxed')
+      return quote(element.getString(), encoder)
     case 'object': {
-      const members = element.properties().map(([name, value]) => `${quote(name, 'relaxed')}:${writeValue(value)}`)
+      const members = element.properties().map(([name, value]) => `${quote(name, encoder)}:${writeValue(value, encoder)}`)
       return `{${members.join(',')}}`
     }
     case 'array':
-      return `[${element.items().map(writeValue).join(',')}]`
+      return `[${element.items().map((item) => writeValue(item, encoder)).join(',')}]`
     case 'undefined':
       throw new TypeError('an absent property has nothing to write')
     default:
       return element.raw
   }
+}
+
+/** A value copied into a document this side writes with the DEFAULT encoder
+ * (await_log's under --json): the same rewrite, with the stricter escaping — a `+`
+ * becomes `\u002B`, a non-ASCII letter `\uXXXX`. */
+export function writeValueDefaultEncoded(element: JsonElement): string {
+  return writeValue(element, 'default')
 }
 
 /** The two contract transforms of a successful response; everything else as it is. */

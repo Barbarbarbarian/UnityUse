@@ -1,0 +1,31 @@
+{
+  "id": "logs-bad-regex-json",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "{\"id\":\"<ID>\",\"success\":false,\"error\":{\"message\":\"Invalid regex pattern: [\",\"type\":\"unity\",\"exit_code\":1,\"retryable\":false},\"result\":{\"success\":false,\"logs\":[],\"count\":0,\"requested_count\":0,\"total_matches\":0,\"truncated\":false,\"error\":\"Invalid regex pattern: [\"},\"timestamp\":\"2026-12-10T20:02:26.5011408+08:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 50,
+        "exclude": null,
+        "filter": "[",
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

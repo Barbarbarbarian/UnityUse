@@ -12,7 +12,8 @@ C# CLI（`UnityUseCli/`，即 `UnityUse.exe`）的 TypeScript 引擎：同一套
 **对等是契约**：SKILL.md、agent 记忆、用户脚本都锚定 C# 引擎的行为，这里不"顺手改进"。
 C# 引擎的怪癖同样照搬——例如 `find_objects -t=Button` 报 `Unknown option: -t=Button`（usage
 写着 `-t=<TypeName>`，但单横线选项不拆 `=值`，只有 `--type=` 可用）。要改行为：先改 C#
-引擎，再重录黄金（见下），不要在 TS 侧单独 diverge。
+引擎，再重录黄金（见下），不要在 TS 侧单独 diverge。唯一一处有意的例外——不照搬 C# 的一个崩溃——
+记在"有意的差异"里。
 
 ## 常用命令
 
@@ -24,7 +25,12 @@ pnpm test             # node tests/all.ts：共享库测试 + 本包单元测试
 pnpm run build        # tsdown → dist/UnityUse.mjs
 pnpm run test:bundle  # 黄金用例逐条经子进程跑构建产物；node tests/smoke-bundle.ts <运行时路径> 可换运行时
 node tests/<name>.test.ts   # 单跑一个测试文件
+node tests/record-golden.ts <UnityUse.exe 路径> [--only id1,id2]   # 重录黄金（从 UnityUseTsCli 下运行）；可只录几条
+UNITYUSE_GOLDEN_ONLY=id1,id2 node tests/golden.test.ts              # 只回放这几条（smoke-bundle.ts 认同一个变量）
 ```
+
+`--only` / `UNITYUSE_GOLDEN_ONLY` 是迭代的捷径：改一条用例后几秒钟就能录完、回放完。提交前仍然整体录、整体放
+（CI 两个方向都是全量）。
 
 测试方式与 dsh-plugin 相同：Node 原生 TS 类型剥离、进程内直跑，不用 `node --test` / `tsx`
 （它们要 spawn 子进程，受限环境下 EPERM）。因此代码只能用**可擦除的 TS 语法**
@@ -58,15 +64,25 @@ node tests/<name>.test.ts   # 单跑一个测试文件
     JSON 转义两种形态都换），其后紧跟的路径分隔符→`/`（C# 在 Windows 上录、CI 在 Linux 上重录）；
     "N other instance(s) live" 整句删掉、`found N instances` /
     `N live instances match` 的计数→`<N>`；版本与 build 串→`<VERSION>` / `<BUILD>`；
-    引擎专属细节→`<ENGINE-ERROR>`（`[UnityUse] ERROR:` 行）、`<SOCKET-ERROR>`、`<JSON-ERROR>`
+    引擎专属细节→`<ENGINE-ERROR>`（`[UnityUse] ERROR:` 行）、`<SOCKET-ERROR>`、`<JSON-ERROR>`；
+    开头已经说清是什么错、后半句是引擎自己措辞的消息只留开头——`Invalid JSON for --args: <ARGS-ERROR>`、
+    `Failed to read --args-file '<名字>': <FILE-ERROR>`（C# 报 .NET 的异常文案，这里报 Node 的）。这条规则
+    对文本行和 `--json` 信封里的同一句话各写一次；信封里默认编码器把单引号写成 `\u0027`，先还原成 `'` 再比
   - 请求列表（`requests`）按实例分组、实例名排序（探测顺序是枚举顺序），实例内保持到达顺序；
     `auth` 的 proof→`<PROOF>`（每次连接的 nonce 都不同；proof 对不对体现在输出里）；请求 id→`<ID>`
-    （引擎自己生成的 GUID，`--json` 透传的响应里带着它）
+    （引擎自己生成的 GUID，`--json` 透传的响应里带着它）。`await_log` 每轮轮询都是一次新连接
+    （`ping`、TCP 上还有 `auth`、然后同一个 `get_logs`）：某实例第一次 `get_logs` 之后的重复轮次全部
+    折进第一轮——一秒之内轮询了几次是时序，不是契约
   - 哨兵：`golden.test.ts` 断言没有任何黄金文件含运行目录名、用户目录、Windows / Linux 的
     用户路径——录制时漏掉的本机信息进不了仓库
 - **已配对目录里的命令**：`paired(id, argv, answering({ <command>: <frame> }))` 起一个按命令脚本化
   应答的实例，并在运行目录里放好指向它的 `.unityuse/connection`——不管录制机上有没有真实编辑器，
-  命令都只连它。`project_path` 写 null：占位符在 Windows 上会把裸反斜杠带进 JSON 文档
+  命令都只连它。`project_path` 写 null：占位符在 Windows 上会把裸反斜杠带进 JSON 文档。
+  `pairedCase(id, argv, instance, { files, stdin })` 在此之上多放几个文件（`--args-file` 读的）、
+  或者往 stdin 里灌代码（`execute_stdin`）；`files` 里的 `.unityuse/connection` 顶替默认的那份
+  （TCP 的配对是另一个写法）。不带 `stdin` 的用例，引擎的 stdin 是空设备
+- **会变的应答**：`respond` 的值可以是 `{ first, then }`（`ScriptedSequence`）——该命令第一次被问
+  答 `first`、之后答 `then`，用来演"日志在两轮轮询之间长出来"
 - **应答帧**：`tests/frames.ts`——`fixture(name)` 读 `tests/fixtures/` 里**真实编辑器录下的帧**
   （逐字节保持 Unity 发出的样子，`--json` 是透传它的；录制机的路径已替换，id 是 `<ID>`）；
   `FRAMES.*` 是为没有录到的形态手工搭的帧，字段名与顺序照抄 Unity 侧的结果类（`Editor/Commands`、
@@ -93,6 +109,7 @@ src/jsonText.ts      System.Text.Json 兼容写出（默认 / 宽松两种编码
 src/jsonElement.ts   JsonElement：记得自己原文的 JSON 文档（原文、数字记号、重复键、会抛的读）
 src/envelope.ts      响应管线：--json 的透传 / 失败归一 / 契约变换；文本模式的 _reminder 与失败检查
 src/dotnetNumber.ts .NET 的数字文本：double / float 的 ToString、F 与自定义格式、Math.Round
+src/dotnetText.ts   .NET 的文本规则：char.IsWhiteSpace 的字符集、Trim / TrimEnd、IsNullOrWhiteSpace、DateTime.TryParse 的 ISO 8601 子集
 src/relaxedEscapes.ts 生成文件：宽松编码器仍会转义的码点区间（生成方式见下）
 src/logger.ts        Logger：Error 上 stderr 并进日志文件；Info / Debug 只进日志文件
 src/table.ts         冻结命令面
@@ -105,7 +122,8 @@ src/connection/      UnityUseCore 连接层的移植
   beacon.ts          LAN 发现（UDP 探测，只在 --include-lan 时发生）
   autoConnect.ts     命令怎么拿到连接：保存的配对 → 自愈 / 宽限 → 自动配对（UnityCommandBase）
   errors.ts          四种失败：Protocol / ResponseTimeout / ResponseReceive / TransientConnection
-src/commands/        Unity 命令实现的注册表（index.ts）；shared.ts 是公共助手（发命令、读属性、任务桩）
+src/commands/        Unity 命令实现的注册表（index.ts）；shared.ts 是公共助手（发命令、读属性、--args、任务桩）；
+                     scriptResult.ts 是 execute_* 三个命令共用的结果渲染
 tests/               fake-unity、frames + fixtures、golden-*、record-golden、smoke-bundle、helpers + 单元测试
 ```
 
@@ -125,6 +143,25 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
   `" & ' + < >` 加反引号，以及全部非 ASCII（大写十六进制 `\uXXXX`），`JSON.stringify` 不会——
   直接用 `JSON.stringify` 就与 C# 输出差一个字节。从线上来的数字用 `RawNumber` 保原样
   （`1.0` 不能变成 `1`，20 位的 id 不能丢精度）
+- **stdin 只经 `ctx.stdin`**（`redirected` = stdin 不是终端；`readAll()` 读到 EOF）：`execute_stdin` 先看
+  `redirected`——是终端就不读（永远等不到 EOF）。读进来的代码**原样**上送：不裁空白、不去 BOM（.NET 的
+  Console 读入不识别 BOM，U+FEFF 也不算 `char.IsWhiteSpace`——只灌一个 BOM 进去，两个引擎都把它当代码发出去）。
+  进程内的测试用 `run()` 的 `options.stdin` 或 `makeHarness({ stdin })` 喂
+- **C# 的文本规则走 `dotnetText.ts`，不要用 JS 的同名词**：`trim()` 的空白集与 `char.IsWhiteSpace` 两头都不一样
+  （JS 多 U+FEFF、少 U+0085）；`Date.parse` 也不是 `DateTime.TryParse`（它接受 `2026-02-30` 这种不存在的日期）。
+  `tryParseTimestamp` 返回的是 .NET 那种**本地墙上时钟的 ticks**：带偏移的时间戳先换算到本机时区，不带的照原样——
+  C# 比较的就是这个数
+- **`--args` 不是透传，是"读成 `Dictionary<string, object>` 再写出去"**（`asArguments`）：重复的键留在第一次
+  出现的位置、取最后一次的值；字符串值按默认编码器重写（孤立代理项写成 `\uFFFD`）；其余值（数字、嵌套文档）
+  原样抄。`--args-file` 优先于 `--args`，读文件时吃掉 BOM
+- **等一个外部事件（`await_log`）**：目标只在开头发连一次并锁定（之后不重新解析，自动配对不会把等待悄悄挪到
+  别的实例）；每轮都是一条新连接——连上、`get_logs`、断开——单实例的管道在两轮之间对别的客户端空着，域重载
+  也只损失一轮；500ms 一轮，deadline 兜底，超时报 timeout 类（退出码 5）。无 `--since` 时首轮只记地板（已存在
+  的最新匹配），之后只认严格更新的条目。`--json` 下由本侧合成的文档用**默认编码器**抄条目
+  （`writeValueDefaultEncoded`，`+` 写成 `\u002B`）——与响应管线重写时用的宽松编码器不是一回事
+- **大小写**：C# 的 `ToLowerInvariant` / `ToUpperInvariant` 是一对一的简单映射（`ß` 还是 `ß`、`ﬁ` 还是 `ﬁ`），
+  JS 的 `toUpperCase()` 会把它们拼开（`SS`、`FI`）。只拿来比较关键词时用 `toLowerCase()` 即可；结果要进输出的，
+  按码点逐个映射、映射后长度变了的保留原字符（`get_logs` 的 `upperSimple`）
 - **选项名大小写**：每个命令的 `FlagSpec` 必须写明 `ignoreCase`，照抄 C# 那个命令的
   `HashSet` 比较器——多数是 `OrdinalIgnoreCase`，个别用默认比较器（区分大小写：`status`、`play_mode`）
 - **读 Unity 的响应只用 `JsonElement`**（`JsonElement.parse(frame)`），不用 `JSON.parse`：命令靠
@@ -172,6 +209,15 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
   （`Unity is not responding (<类名>: …)`）、`JsonException` 的报错原因。给 agent 的指引部分一致
 - 数字与日期一律不变文化（invariant）：C# 引擎的文本输出跟随操作系统的区域格式（德语区的小数
   分隔符是逗号），`--json` 两边都不受影响。给 agent 读的文本应当稳定，所以这里不跟随
+- `await_log --since` 只认 ISO 8601。C# 的 `DateTime.TryParse` 还接受操作系统的区域格式（`10/30/2026`、
+  `Oct 30, 2026`），那些因机器而异，这里不接
+- `Invalid JSON for --args:` 后面的原因、读 `--args-file` 失败的原因，是各自运行时的措辞（.NET 的
+  `JsonException` / `IOException` 文案对 Node 的）；开头与"怎么办"的部分一致
+- **`--args '"'`（或 `"'"`，单独一个引号）**：C# 引擎在这里崩——两头各切一个字符，切出负长度，报
+  `unexpected CLI error (internal): length ('-1') must be a non-negative value …`，退出码 2。这里报
+  `Invalid JSON for --args`，退出码同样是 2。上面几条差的是格式和措辞，这一条差的是报错内容，是经过取舍的：
+  崩溃不是契约，照搬只是把 C# 的 bug 变成两份。它没有黄金（黄金的期望值只能来自 C# 的输出），由
+  `tests/scriptTools.test.ts` 守着；C# 侧修好以后，把这两条用例加回 golden-cases.ts 重录即可
 
 ## 契约对齐方式
 
@@ -204,3 +250,15 @@ C# 侧行为变了 → 重录黄金 → 测试变红 → 改 TS 实现。
   的树节点让 KeyNotFoundException 逃出命令的 catch，两个引擎都报 `Error: The given key was not
   present in the dictionary.`、退出码 3。同一次录制重复两次逐字节相同。全套 480 项在进程内通过；
   `dist/UnityUse.mjs` 在 Node 24.12、Node 18.20、bun 1.3.9 下的子进程回放各 287 项全绿
+- 2026-12-14：新增 `execute_script` / `execute_code` / `execute_stdin` / `get_logs` / `await_log`。黄金 445 条
+  （新增 159：脚本结果的各种形态——输出 / 对象 / 返回值 / 提示 / Unity 自己的报错 / 失败时的错误清单与
+  失败前的产物；`--args` 的对象、重复键、shell 转义后的几种样子、`--args-file` 压过 `--args`；`--code-b64`
+  的换行包裹、非规范填充位、非法 UTF-8 与各种拒绝；stdin 的 CRLF、不裁空白、只有 BOM；`get_logs` 的每种
+  日志级别、稀疏条目、截断表头、真实编辑器录下的三帧；`await_log` 的 `--since` 命中、无 `--since` 的地板与
+  下一次出现、三种超时、解析不了实例的编辑器、TCP 令牌门下的轮询）与仓库源码现构建的 UnityUse.exe 的
+  输出、退出码、请求、保存的配对逐字段一致，同一台机器两次完整录制逐字节相同。`await_log --json` 合成的
+  文档用默认编码器抄条目（`+` 写成 `\u002B`），与响应管线的宽松编码器不同——最初就差在这一处。
+  `char.IsWhiteSpace` 的字符集、`Convert.FromBase64String` 的接受范围、控制台 stdin 对 BOM 的处理（不识别）、
+  `ToLowerInvariant` / `ToUpperInvariant` 的一对一映射、`DateTime.TryParse` 的接受范围，都是在绑定的 .NET 10
+  运行时上实测的探针。全套 662 项在进程内通过；`dist/UnityUse.mjs` 在 Node 24.12、Node 18.20、bun 1.3.9
+  下的子进程回放各 446 项全绿

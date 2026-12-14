@@ -1,0 +1,30 @@
+{
+  "id": "exec-script-closed",
+  "env": {},
+  "exitCode": 3,
+  "stdout": "",
+  "stderr": "Error: No response from Unity\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "execute_script",
+      "params": {
+        "args": null,
+        "context_object_path": null,
+        "delete_on_success": false,
+        "script_path": "x"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

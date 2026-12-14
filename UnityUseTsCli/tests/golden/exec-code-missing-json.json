@@ -1,0 +1,9 @@
+{
+  "id": "exec-code-missing-json",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Missing code: pass --code, --code-b64, or a positional argument (or pipe to execute_stdin)\",\n    \"type\": \"cli\",\n    \"exit_code\": 2,\n    \"retryable\": false\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [],
+  "saved": null
+}

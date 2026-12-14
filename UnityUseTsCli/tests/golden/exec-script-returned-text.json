@@ -1,0 +1,30 @@
+{
+  "id": "exec-script-returned-text",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Script executed successfully.\n\nOutput:\n  ok\n\nReturn value: done 中文 <b>&\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "execute_script",
+      "params": {
+        "args": null,
+        "context_object_path": null,
+        "delete_on_success": false,
+        "script_path": "x"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

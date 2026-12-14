@@ -1,0 +1,31 @@
+{
+  "id": "logs-levels-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"logs\":[{\"timestamp\":\"2026-12-08T17:01:56.1471927+08:00\",\"level\":\"Error\",\"message\":\"NullReferenceException: Object reference not set to an instance of an object\",\"stackTrace\":\"PlayerController.Update () [0x00012] in D:/Dev/Garden/Assets/Scripts/PlayerController.cs:24  \\n\\nUnityEngine.Debug:Log(Object)\"},{\"timestamp\":\"2026-12-08T17:00:13.3386150+08:00\",\"level\":\"Warn\",\"message\":\"There are 2 audio listeners in the scene\"},{\"timestamp\":\"2026-12-08T17:00:13.1007565+08:00\",\"level\":\"WARNING\",\"message\":\"\"},{\"timestamp\":\"2026-12-08T16:39:15.8273846+08:00\",\"level\":\"warn\",\"message\":\"warn in lower case\"},{\"timestamp\":\"2026-12-08T16:39:15.8273846+08:00\",\"level\":\"Debug\",\"message\":\"frame 120\",\"stackTrace\":\"\"},{\"timestamp\":\"2026-12-07T16:39:15.8273846+08:00\",\"level\":\"Assert\",\"message\":\"Assertion failed on expression: 'targetScene != nullptr'\"},{\"timestamp\":\"2026-12-07T16:39:15.8273846+08:00\",\"level\":\"Exception\",\"message\":\"uncaught\"},{\"timestamp\":\"2026-12-07T16:39:15.8273846+08:00\",\"level\":\"Log\",\"message\":\"an info line\",\"stackTrace\":42},{\"timestamp\":\"2026-12-07T16:39:15.8273846+08:00\",\"level\":\"CustomLevel\",\"message\":\"a level of its own\"},{\"timestamp\":\"2026-12-07T16:39:15.8273846+08:00\",\"level\":\"ßﬁ\",\"message\":\"a level JavaScript would spell out\"},{\"timestamp\":\"2026-12-07T16:39:15.8273846+08:00\",\"level\":\"\",\"message\":\"an empty level\"},{\"timestamp\":\"2026-12-07T16:39:15.8273846+08:00\",\"message\":\"no level at all\"},{\"level\":\"Info\",\"message\":\"no timestamp\"},{\"timestamp\":\"\",\"level\":\"Info\",\"message\":\"an empty timestamp\"},{\"timestamp\":17,\"level\":\"Info\",\"message\":\"a numeric timestamp\"},{\"timestamp\":\"2026-12-07T16:39:15.8273846+08:00\",\"level\":\"Error\"},{\"timestamp\":\"2026-12-07T16:39:15.8273846+08:00\",\"level\":\"Error\",\"message\":\"first line\\nsecond line\"}],\"count\":17,\"requested_count\":50,\"total_matches\":1162,\"truncated\":true},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 50,
+        "exclude": null,
+        "filter": null,
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

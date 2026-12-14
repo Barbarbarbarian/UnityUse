@@ -1,0 +1,31 @@
+{
+  "id": "logs-levels",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Logs (17 of 1162 matching entries — buffer has more; narrow with --since/--filter):\n\n2026-12-08T17:01:56.1471927+08:00 [ERR] NullReferenceException: Object reference not set to an instance of an object\n    PlayerController.Update () [0x00012] in D:/Dev/Garden/Assets/Scripts/PlayerController.cs:24\n    \n    UnityEngine.Debug:Log(Object)\n2026-12-08T17:00:13.3386150+08:00 [WRN] There are 2 audio listeners in the scene\n2026-12-08T17:00:13.1007565+08:00 [WRN] \n2026-12-08T16:39:15.8273846+08:00 [WRN] warn in lower case\n2026-12-08T16:39:15.8273846+08:00 [DBG] frame 120\n2026-12-07T16:39:15.8273846+08:00 [ASS] Assertion failed on expression: 'targetScene != nullptr'\n2026-12-07T16:39:15.8273846+08:00 [EXC] uncaught\n2026-12-07T16:39:15.8273846+08:00 [LOG] an info line\n2026-12-07T16:39:15.8273846+08:00 [CUS] a level of its own\n2026-12-07T16:39:15.8273846+08:00 [ßﬁ] a level JavaScript would spell out\n2026-12-07T16:39:15.8273846+08:00 [] an empty level\n2026-12-07T16:39:15.8273846+08:00 [INF] no level at all\n[INF] no timestamp\n[INF] an empty timestamp\n[INF] a numeric timestamp\n2026-12-07T16:39:15.8273846+08:00 [ERR] \n2026-12-07T16:39:15.8273846+08:00 [ERR] first line\nsecond line\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 50,
+        "exclude": null,
+        "filter": null,
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

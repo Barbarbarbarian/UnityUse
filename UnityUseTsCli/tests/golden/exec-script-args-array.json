@@ -1,0 +1,9 @@
+{
+  "id": "exec-script-args-array",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid JSON for --args: <ARGS-ERROR>\nError: Received: [1,2]\n",
+  "requests": [],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

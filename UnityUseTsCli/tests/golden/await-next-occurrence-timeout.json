@@ -1,0 +1,36 @@
+{
+  "id": "await-next-occurrence-timeout",
+  "env": {},
+  "exitCode": 5,
+  "stdout": "",
+  "stderr": "Error: await_log timed out after 1s waiting for /refresh_assets finished/ (next occurrence). Exit 5 = retryable: re-run as-is, or pass the earlier response's envelope timestamp via --since.\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 100,
+        "exclude": null,
+        "filter": "refresh_assets finished",
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

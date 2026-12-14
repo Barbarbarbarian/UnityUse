@@ -6,7 +6,7 @@ import { EXIT_INTERRUPTED, EXIT_TERMINATED, EXIT_UNITY } from './exitCodes.ts'
 import type { CliIo, Style } from './io.ts'
 import { run } from './run.ts'
 
-const SGR: Record<Style, string> = { red: '\u001B[31m', dim: '\u001B[90m' }
+const SGR: Record<Style, string> = { red: '\u001B[31m', dim: '\u001B[90m', yellow: '\u001B[33m' }
 const SGR_RESET = '\u001B[39m'
 
 /** stdout/stderr as line sinks. Every write is tracked so the process can be
@@ -29,7 +29,7 @@ function createProcessIo(): CliIo & { flush(): Promise<void> } {
   process.stdout.on('error', () => {})
   process.stderr.on('error', () => {})
   return {
-    out: (line) => write(process.stdout, line),
+    out: (line, style) => write(process.stdout, line, style),
     err: (line, style) => write(process.stderr, line, style),
     flush: async () => {
       await Promise.all([...pending])

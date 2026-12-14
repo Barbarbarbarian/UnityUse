@@ -1,0 +1,9 @@
+{
+  "id": "exec-code-b64-bad-length",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid --code-b64 payload: The input is not a valid Base-64 string as it contains a non-base 64 character, more than two padding characters, or an illegal character among the padding characters.\n",
+  "requests": [],
+  "saved": null
+}

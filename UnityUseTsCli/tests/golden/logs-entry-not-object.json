@@ -1,0 +1,31 @@
+{
+  "id": "logs-entry-not-object",
+  "env": {},
+  "exitCode": 3,
+  "stdout": "Logs (2 entries):\n\n2026-12-08T17:01:56.1471927+08:00 [LOG] the entry before the bad one\n",
+  "stderr": "Error: The requested operation requires an element of type 'Object', but the target element has type 'Number'.\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "get_logs",
+      "params": {
+        "count": 50,
+        "exclude": null,
+        "filter": null,
+        "level": "all",
+        "since": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

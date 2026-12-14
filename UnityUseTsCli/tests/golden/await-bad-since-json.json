@@ -1,0 +1,9 @@
+{
+  "id": "await-bad-since-json",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"Invalid --since timestamp: \\u00272026-10-30T25:00:00\\u0027 (expected ISO 8601, e.g. the envelope timestamp of any prior response)\",\n    \"type\": \"cli\",\n    \"exit_code\": 2,\n    \"retryable\": false\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [],
+  "saved": null
+}

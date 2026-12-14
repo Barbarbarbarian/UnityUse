@@ -1,0 +1,9 @@
+{
+  "id": "exec-script-no-path",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Missing required parameter: <script_path>\n",
+  "requests": [],
+  "saved": null
+}

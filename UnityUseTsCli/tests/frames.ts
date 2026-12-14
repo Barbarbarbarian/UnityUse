@@ -572,6 +572,134 @@ export const FRAMES = {
   /** The object inside a wrapper rather than as the result itself. */
   objectNested: okFrame({ success: true, object: { name: 'Wrapped', instance_id: 77, path: 'Wrapped', active: true, active_self: false, childCount: 1, components: ['Transform', 'Light'], componentDetails: [{ type: 'Light', enabled: true, properties: 'intensity: 1.00' }] }, missing: ['nope'] }),
 
+  // ── execute_script / execute_code / execute_stdin ──
+  /** A finished script: what it logged (empty and null lines are not output), the
+   * objects it created (a missing name or path reads "?"), what it returned. */
+  scriptDone: okFrame({
+    success: true,
+    data: {
+      output: ['hello', '', null, 'world 中文 😀 <b>&\'`', 'a message\nthat broke into two lines', 'trailing spaces kept   '],
+      objects: [{ name: 'Cube', path: 'Root/Cube' }, { name: '灯' }, { path: 'Root/Bare' }, {}],
+      return_value: 42,
+    },
+  }),
+  /** Nothing logged, nothing created: said out loud, so "no output" does not read as lost output. */
+  scriptQuiet: okFrame({ success: true, data: { output: ['', null], objects: [] } }),
+  /** A script that ran in Play mode, hit both capture caps, drew hints, and asked for
+   * an operation Unity refused. The return value is a document: printed as its text. */
+  scriptFull: tokenFrame({
+    success: true,
+    play_session_only: true,
+    persistence_note: 'these objects vanish when Play mode ends',
+    llm_hints: [
+      { code: 'ADDON', message: 'this is a common task', suggestion: 'list_addons --query create' },
+      { code: 'BARE', message: 'no suggestion to give' },
+      { code: '', message: '' },
+    ],
+    data: {
+      output: ['created Cube', 'created Light'],
+      output_truncated: 12,
+      objects: [{ name: 'Cube', path: 'Cube' }, { name: 'Light' }],
+      objects_truncated: 3,
+      return_value: { ok: true, ratio: num('1.50') },
+      unity_console_errors: ['Saving Prefab with missing script: Assets/P.prefab', '', 'Second'],
+    },
+  }),
+  /** A return value that is a string: printed bare. */
+  scriptReturnedText: okFrame({ success: true, data: { output: ['ok'], return_value: 'done 中文 <b>&' } }),
+  scriptReturnedCamel: okFrame({ success: true, data: { returnValue: 'camelCase key' } }),
+  /** A failed script: where, in what code, the stack, the variables — and what it had
+   * logged and created before it failed. */
+  scriptFailed: okFrame({
+    success: false,
+    errors: [
+      {
+        line: 12,
+        column: 9,
+        message: 'Object not found at path: Player/Missing  \n  (did you mean Player/Model?)',
+        code: 'var c = GameObject.Find("Player/Missing");',
+        stack_trace: 'UCMD.Runtime.ThrowHelper.ThrowNotFound()\n   at UCMD.Executor.Run()',
+        variable_dump: 'self = Player (id: -12)  \nname = "Player/Missing"\t\n',
+      },
+      { column: 3, message: 'a column without a line', stackTrace: 'the camelCase stack key' },
+      { line: 7, code: 'x = ;', variable_dump: ' \n' },
+      { message: '' },
+      {},
+    ],
+    llm_hints: [{ code: 'LAST_CREATED_OBJECTS', message: 'objects so far', suggestion: 'get_object Root/Cube0' }],
+    data: { output: ['step 1 ok', '', 'step 2 ok'], output_truncated: 2, objects: [{ name: 'Cube0' }, { name: 'Cube1' }, { name: 'Cube2' }, { name: 'Cube3' }], objects_truncated: 1 },
+  }),
+  /** The single-error shape; a result without a success field (it failed); one that failed first thing. */
+  scriptFailedSingle: okFrame({ success: false, error: { message: 'boom', line: 3, column: 2 } }),
+  scriptFailedBare: okFrame({ success: false }),
+  scriptFailedNoVerdict: okFrame({ errors: [{ message: 'no success field at all' }] }),
+  scriptFailedFirstStatement: okFrame({ success: false, errors: [{ message: 'first statement failed' }], data: { output: [] } }),
+
+  // ── get_logs ──
+  /** Every level Unity has, and what a sparse entry prints as. */
+  logsLevels: okFrame({
+    success: true,
+    logs: [
+      { timestamp: '2026-12-08T17:01:56.1471927+08:00', level: 'Error', message: 'NullReferenceException: Object reference not set to an instance of an object', stackTrace: 'PlayerController.Update () [0x00012] in D:/Dev/Garden/Assets/Scripts/PlayerController.cs:24  \n\nUnityEngine.Debug:Log(Object)' },
+      { timestamp: '2026-12-08T17:00:13.3386150+08:00', level: 'Warn', message: 'There are 2 audio listeners in the scene' },
+      { timestamp: '2026-12-08T17:00:13.1007565+08:00', level: 'WARNING', message: '' },
+      { timestamp: '2026-12-08T16:39:15.8273846+08:00', level: 'warn', message: 'warn in lower case' },
+      { timestamp: '2026-12-08T16:39:15.8273846+08:00', level: 'Debug', message: 'frame 120', stackTrace: '' },
+      { timestamp: '2026-12-07T16:39:15.8273846+08:00', level: 'Assert', message: 'Assertion failed on expression: \'targetScene != nullptr\'' },
+      { timestamp: '2026-12-07T16:39:15.8273846+08:00', level: 'Exception', message: 'uncaught' },
+      { timestamp: '2026-12-07T16:39:15.8273846+08:00', level: 'Log', message: 'an info line', stackTrace: 42 },
+      { timestamp: '2026-12-07T16:39:15.8273846+08:00', level: 'CustomLevel', message: 'a level of its own' },
+      { timestamp: '2026-12-07T16:39:15.8273846+08:00', level: 'ßﬁ', message: 'a level JavaScript would spell out' },
+      { timestamp: '2026-12-07T16:39:15.8273846+08:00', level: '', message: 'an empty level' },
+      { timestamp: '2026-12-07T16:39:15.8273846+08:00', message: 'no level at all' },
+      { level: 'Info', message: 'no timestamp' },
+      { timestamp: '', level: 'Info', message: 'an empty timestamp' },
+      { timestamp: 17, level: 'Info', message: 'a numeric timestamp' },
+      { timestamp: '2026-12-07T16:39:15.8273846+08:00', level: 'Error' },
+      { timestamp: '2026-12-07T16:39:15.8273846+08:00', level: 'Error', message: 'first line\nsecond line' },
+    ],
+    count: 17,
+    requested_count: 50,
+    total_matches: 1162,
+    truncated: true,
+  }),
+  /** One call returns at most 500 entries: a larger request is said to have been cut. */
+  logsRequestedTooMany: okFrame({ success: true, logs: [{ timestamp: '2026-12-08T17:01:56.1471927+08:00', level: 'Log', message: 'only one' }], count: 1, requested_count: 2000, total_matches: 1162, truncated: true }),
+  /** Counts of the wrong kind: read as zero and as "not truncated". */
+  logsOddCounts: okFrame({ success: true, logs: [], count: 0, requested_count: 50.9, total_matches: -1, truncated: 'true' }),
+  /** A result without a `logs` array: the whole response, as its text. */
+  logsNoLogs: okFrame({ success: true, message: 'nothing here' }),
+  /** A list with an entry that is no object: the reader's exception escapes the command. */
+  logsEntryNotObject: okFrame({ success: true, logs: [{ timestamp: '2026-12-08T17:01:56.1471927+08:00', level: 'Log', message: 'the entry before the bad one' }, 5] }),
+
+  // ── await_log ──
+  /** Markers after a --since, as Unity wrote them (an entry with no timestamp, or one
+   * that does not parse, is passed over; number tokens stay as written). */
+  awaitMatches: tokenFrame({
+    success: true,
+    logs: [
+      { level: 'Log', message: 'no timestamp: passed over' },
+      { timestamp: 'not a time', level: 'Log', message: 'unparseable timestamp: passed over' },
+      { timestamp: '2026-01-02T03:04:05.1000000+00:00', level: 'Log', message: 'run_tests finished id=task_tests_a91c', metrics: { duration_ms: num('1.50'), passed: 12 } },
+      { timestamp: '2026-01-02T03:04:06.2000000+00:00', level: 'Warning', message: 'run_tests finished id=task_tests_a91c (summary)', stack_trace: 'first frame\n   second frame' },
+    ],
+    count: 2,
+    requested_count: 100,
+    total_matches: 2,
+    truncated: false,
+  }),
+  /** Without --since, the first poll finds a marker that was already there. */
+  awaitExisting: okFrame({ success: true, logs: [{ timestamp: '2026-01-02T03:04:05.1000000+00:00', level: 'Log', message: 'refresh_assets finished id=task_refresh_7f3a' }], count: 1 }),
+  /** … and a later one finds it and a newer entry: the newer one is the match. */
+  awaitGrown: okFrame({
+    success: true,
+    logs: [
+      { timestamp: '2026-01-02T03:04:05.1000000+00:00', level: 'Log', message: 'refresh_assets finished id=task_refresh_7f3a' },
+      { timestamp: '2026-01-02T03:04:07.3000000+00:00', level: 'Log', message: 'refresh_assets finished id=task_refresh_7f3a (compile: up to date)' },
+    ],
+    count: 2,
+  }),
+
   // ── the failure shapes the --json pipeline lifts into the standard envelope ──
   /** A Runtime Player's `{error: ...}` return: no success field to tell it by. */
   resultError: okFrame({ error: 'Object not found at path: Cameras/Nope' }),

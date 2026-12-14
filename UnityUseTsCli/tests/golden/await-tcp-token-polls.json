@@ -1,0 +1,55 @@
+{
+  "id": "await-tcp-token-polls",
+  "env": {},
+  "exitCode": 5,
+  "stdout": "",
+  "stderr": "Error: await_log timed out after 1s waiting for /x/ since 2026-01-02T03:04:00.0000000+00:00. Exit 5 = retryable: re-run as-is, or pass the earlier response's envelope timestamp via --since.\n",
+  "requests": [
+    {
+      "instance": "playerbuild",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "playerbuild",
+      "command": "auth",
+      "params": {
+        "proof": "<PROOF>"
+      }
+    },
+    {
+      "instance": "playerbuild",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "playerbuild",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "playerbuild",
+      "command": "auth",
+      "params": {
+        "proof": "<PROOF>"
+      }
+    },
+    {
+      "instance": "playerbuild",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "playerbuild",
+      "command": "get_logs",
+      "params": {
+        "count": 100,
+        "exclude": null,
+        "filter": "x",
+        "level": "all",
+        "since": "2026-01-02T03:04:00.0000000+00:00"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"127.0.0.1:<PORT:playerbuild>\",\"host\":\"127.0.0.1\",\"port\":<PORT:playerbuild>,\"is_tcp\":true,\"token\":\"secret\",\"project_path\":null}"
+}

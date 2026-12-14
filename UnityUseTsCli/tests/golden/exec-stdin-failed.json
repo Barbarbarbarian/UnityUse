@@ -1,0 +1,29 @@
+{
+  "id": "exec-stdin-failed",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "Script execution failed.\n\nErrors:\n  Line 3, Column 2: boom\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "execute_code",
+      "params": {
+        "args": null,
+        "code": "log(nope);",
+        "context_object_path": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

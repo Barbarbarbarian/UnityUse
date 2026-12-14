@@ -38,6 +38,13 @@ export interface FakePing {
 /** Scripted ways to misbehave on a command, in place of a response frame. */
 export type FakeBehavior = 'close' | 'hang' | 'garbage'
 
+/** The answers to a polled command (await_log asks get_logs again and again): the
+ * first request gets `first`, every later one `then` — as if the log grew in between. */
+export interface ScriptedSequence {
+  readonly first: string
+  readonly then: string
+}
+
 export interface FakeInstance {
   /** Project base name. The pipe is `unity_use_<name>_<hash>`; the default project
    * path is `<run dir>/<name>`. */
@@ -57,11 +64,12 @@ export interface FakeInstance {
   readonly silent?: boolean
   /** What `ping` reports when asked for addons (include_addons=true); absent = no addon list. */
   readonly addons?: readonly unknown[]
-  /** Reply per command in place of a response frame: the raw frame text, or a
-   * behavior. `<ID>` in the text is replaced with the request's id (a scripted
-   * response answers the request that triggered it, like the real server); a
-   * command without an entry gets Unity's unknown-command frame. */
-  readonly respond?: Readonly<Record<string, string | FakeBehavior>>
+  /** Reply per command in place of a response frame: the raw frame text, a
+   * behavior, or for a polled command {@link ScriptedSequence}. `<ID>` in the text is
+   * replaced with the request's id (a scripted response answers the request that
+   * triggered it, like the real server); a command without an entry gets Unity's
+   * unknown-command frame. */
+  readonly respond?: Readonly<Record<string, string | FakeBehavior | ScriptedSequence>>
 }
 
 /** One request as it arrived, for asserting what an engine put on the wire. */
@@ -236,17 +244,19 @@ function answer(
 
   // A behavior keyword is a string too: it is checked before "a scripted frame"
   const script = instance.respond?.[command]
-  if (script === 'close') {
+  const frame =
+    isSequence(script) ? (requests.filter((earlier) => earlier.instance === instance.name && earlier.command === command).length === 1 ? script.first : script.then) : script
+  if (frame === 'close') {
     socket.destroy()
     return
   }
-  if (script === 'hang') return
-  if (script === 'garbage') {
+  if (frame === 'hang') return
+  if (frame === 'garbage') {
     socket.write('not json at all')
     return
   }
-  if (typeof script === 'string') {
-    send(socket, script.split('<ID>').join(id))
+  if (typeof frame === 'string') {
+    send(socket, frame.split('<ID>').join(id))
     return
   }
   if (command === 'ping') {
@@ -297,6 +307,10 @@ function authGate(instance: FakeInstance, session: Session, socket: Socket, id: 
       }),
     )
   }
+}
+
+function isSequence(script: string | FakeBehavior | ScriptedSequence | undefined): script is ScriptedSequence {
+  return typeof script === 'object' && script !== null
 }
 
 function defaultPing(instance: FakeInstance, runDir: string): FakePing {

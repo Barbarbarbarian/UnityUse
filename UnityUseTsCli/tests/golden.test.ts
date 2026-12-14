@@ -11,10 +11,11 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
+import { CLOSED_STDIN } from '../src/context.ts'
 import type { CliIo } from '../src/io.ts'
 import { run } from '../src/run.ts'
 import { GOLDEN_CASES } from './golden-cases.ts'
-import { buildRecord, cleanEnv, firstDivergence, GOLDEN_DIR, setupCase, teardownCase } from './golden.ts'
+import { buildRecord, cleanEnv, firstDivergence, GOLDEN_DIR, onlyCases, setupCase, teardownCase } from './golden.ts'
 import type { GoldenRecord } from './golden.ts'
 
 const recorded = new Map(
@@ -77,17 +78,19 @@ test('no golden carries anything of the machine it was recorded on', () => {
 // forever: a wait that never ends must fail its test, not hang the suite.
 const CASE_TIMEOUT_MS = 120_000
 
-for (const goldenCase of GOLDEN_CASES) {
+for (const goldenCase of onlyCases(GOLDEN_CASES)) {
   test(`golden: ${goldenCase.id}`, { timeout: CASE_TIMEOUT_MS }, async () => {
     const expected = recorded.get(goldenCase.id)
     assert.ok(expected !== undefined, 'recorded output missing — run tests/record-golden.ts <UnityUse.exe>')
     const rig = await setupCase(goldenCase)
     const captured = capture()
     try {
+      const stdin = rig.stdin
       const exitCode = await run(rig.argv, captured.io, {
         cwd: rig.dir,
         env: cleanEnv(goldenCase.env),
         log: { fileLog: () => {}, trace: () => {} },
+        stdin: stdin === null ? CLOSED_STDIN : { redirected: true, readAll: async () => stdin },
       })
       compareRecords(expected, buildRecord(rig, { status: exitCode, stdout: captured.stdout(), stderr: captured.stderr() }))
     } finally {

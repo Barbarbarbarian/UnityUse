@@ -1,0 +1,9 @@
+{
+  "id": "exec-script-args-file-directory",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Failed to read --args-file '.': <FILE-ERROR>\n",
+  "requests": [],
+  "saved": null
+}

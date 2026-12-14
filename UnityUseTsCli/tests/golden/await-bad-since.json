@@ -1,0 +1,9 @@
+{
+  "id": "await-bad-since",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid --since timestamp: 'yesterday' (expected ISO 8601, e.g. the envelope timestamp of any prior response)\n",
+  "requests": [],
+  "saved": null
+}
