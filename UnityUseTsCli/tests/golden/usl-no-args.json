@@ -1,0 +1,9 @@
+{
+  "id": "usl-no-args",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: run_usl <file> [--code=<source>] [--timeout=N] [--no-pause] [--delete-on-success] [--backend=auto|dispatch|injected]\n",
+  "requests": [],
+  "saved": null
+}

@@ -1,0 +1,33 @@
+{
+  "id": "run-tests-dirty-scene",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: Scene 'GardenScene' has unsaved changes. Save or discard them before run_tests.\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "run_tests",
+      "params": {
+        "assembly_name": null,
+        "category_name": null,
+        "fixture_name": null,
+        "force": false,
+        "include_tool_tests": false,
+        "test_mode": "edit",
+        "test_name": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

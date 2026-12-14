@@ -1,0 +1,9 @@
+{
+  "id": "fill-bad-id",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid value for --id: '1.5' (expected an integer InstanceId; use a path positional for paths)\n",
+  "requests": [],
+  "saved": null
+}

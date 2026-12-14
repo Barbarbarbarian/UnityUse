@@ -1,0 +1,9 @@
+{
+  "id": "shot-bad-at",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid --at format '960'. Expected --at=x,y (e.g. --at=960,540)\n",
+  "requests": [],
+  "saved": null
+}

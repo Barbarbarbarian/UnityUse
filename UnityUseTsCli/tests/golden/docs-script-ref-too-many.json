@@ -1,0 +1,9 @@
+{
+  "id": "docs-script-ref-too-many",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: script_ref [section]\n",
+  "requests": [],
+  "saved": null
+}

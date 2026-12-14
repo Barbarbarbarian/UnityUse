@@ -19,7 +19,7 @@
  */
 
 import { writeError } from './context.ts'
-import { dotnetTrim } from './dotnetText.ts'
+import { dotnetTrim, trimNumberWhite } from './dotnetText.ts'
 import type { RunContext } from './context.ts'
 
 export interface FlagSpec {
@@ -180,9 +180,11 @@ export function parseBoolFlag(ctx: RunContext, raw: string | undefined, flagName
   return { ok: true, value }
 }
 
-/** int.TryParse: optional surrounding white space, optional sign, ASCII digits, int32 range. */
+/** int.TryParse: optional surrounding white space — only the ASCII kind (space and
+ * the controls U+0009-U+000D: the number parser does not take char.IsWhiteSpace's
+ * whole set, so an NBSP makes it fail) —, optional sign, ASCII digits, int32 range. */
 export function tryParseInt32(text: string): number | undefined {
-  const trimmed = dotnetTrim(text)
+  const trimmed = trimNumberWhite(text)
   if (!/^[+-]?[0-9]+$/.test(trimmed)) return undefined
   const negative = trimmed.startsWith('-')
   const digits = trimmed.slice(negative || trimmed.startsWith('+') ? 1 : 0).replace(/^0+(?=[0-9])/, '')

@@ -214,10 +214,14 @@ cd UnityUseTsCli && pnpm install && pnpm test && pnpm run check && pnpm run buil
 #   pnpm test            in-process: the units, then every case in tests/golden-cases.ts replayed through
 #                        run() and compared with what UnityUse.exe printed (tests/golden: stdout, stderr,
 #                        exit code). pnpm run test:bundle replays the same cases through the built
-#                        dist/UnityUse.mjs in a child process (stream wiring, exit code, stamped version).
+#                        dist/UnityUse.mjs in a child process (stream wiring, exit code, stamped version)
+#                        and checks the documentation commands against Docs/Embedded, which a bundle
+#                        reads from references/ next to it.
 #   Re-record when the C# CLI's output or help text changes — never hand-edit the goldens:
 #     cd UnityUseTsCli && node tests/record-golden.ts <path-to-UnityUse.exe>
-#   (also re-extracts src/command-details.json). CI re-shoots both from the UnityUse.exe it just built
+#   (also re-extracts src/command-details.json, and fails if the C# engine does not print the
+#   documentation as the files stand — a chapter's text itself is never a golden, so editing
+#   Docs/Embedded needs no re-recording). CI re-shoots everything from the UnityUse.exe it just built
 #   and fails on a diff: a changed C# CLI with a TS engine left behind does not merge. Details:
 #   UnityUseTsCli/AGENTS.md
 ```

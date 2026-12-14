@@ -1,0 +1,28 @@
+{
+  "id": "fill-no-change",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "No change: Canvas/Dialog/NameField already had this value (no events fired)\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "fill_inputfield",
+      "params": {
+        "path": "Canvas/Dialog/NameField",
+        "value": "Player One"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

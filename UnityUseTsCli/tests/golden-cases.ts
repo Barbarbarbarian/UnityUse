@@ -108,6 +108,13 @@ const script = (frame: string): FakeInstance => answering({ execute_script: fram
 // execute_stdin is execute_code on the wire
 const code = (frame: string): FakeInstance => answering({ execute_code: frame })
 const logs = (frame: string | ScriptedSequence): FakeInstance => answering({ get_logs: frame })
+const scanTests = (frame: string): FakeInstance => answering({ scan_test: frame })
+const runTests = (frame: string): FakeInstance => answering({ run_tests: frame })
+const click = (frame: string): FakeInstance => answering({ click_ui: frame })
+const fill = (frame: string): FakeInstance => answering({ fill_inputfield: frame })
+const usl = (frame: string): FakeInstance => answering({ run_usl: frame })
+const shot = (frame: string): FakeInstance => answering({ capture_screenshot: frame })
+const profile = (frame: string): FakeInstance => answering({ profile_analyze: frame })
 
 /** A --code-b64 payload: the UTF-8 base64 of the code, as any caller would spell it. */
 const base64 = (text: string): string => Buffer.from(text, 'utf-8').toString('base64')
@@ -222,6 +229,30 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
     }],
   },
   { id: 'pair-editor-facts-json', argv: ['--json', 'pair', 'fakegame'], unity: [{ name: 'fakegame', addons: [{ name: 'build-scene', description: 'Builds the garden', category: 'Scene', path: 'Assets/Addons/build-scene.ucmd' }], ping: { is_playing: true, run_in_background: false, editor_interaction_mode: 'default', package_is_link: true } }] },
+  // An addon with parameters. The result is the engine's own model serialized
+  // (snake_case all the way down: default_value), not the ping frame passed through
+  {
+    id: 'pair-addon-params-json',
+    argv: ['--json', 'pair', 'fakegame'],
+    unity: [{
+      name: 'fakegame',
+      addons: [
+        {
+          path: 'Assets/Addons/build-scene.ucmd',
+          name: 'build-scene',
+          description: 'Builds the garden',
+          category: 'Scene',
+          parameters: [
+            { name: 'level', type: 'int', default_value: '3', description: 'How deep to build' },
+            { name: 'quiet', type: 'bool' },
+            { name: 'label', type: 'string', default_value: null, description: null },
+          ],
+        },
+        { path: 'Assets/probe.ucmd', name: 'probe', description: '', category: '', parameters: [] },
+        { description: null },
+      ],
+    }],
+  },
   { id: 'pair-silent-editor', argv: ['pair', 'silentgame'], unity: [SILENT] },
   { id: 'pair-unknown-option', argv: ['pair', '--tokem', 'x'] },
   { id: 'pair-unknown-option-json', argv: ['--json', 'pair', '--tokem', 'x'] },
@@ -674,6 +705,165 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   { id: 'await-bad-timeout-text', argv: ['--json', 'await_log', '--filter', 'x', '--timeout=soon'] },
   { id: 'await-bad-count', argv: ['await_log', '--filter', 'x', '--count', 'abc'] },
   { id: 'await-unknown-option', argv: ['await_log', '--filt', 'x'] },
+
+  // ── scan_tests / run_tests ──
+  paired('scan-tests', ['scan_tests'], scanTests(FRAMES.testsScanStub)),
+  paired('scan-tests-json', ['--json', 'scan_tests'], scanTests(FRAMES.testsScanStub)),
+  paired('scan-tests-filters', ['scan_tests', '--assembly=MyGame.Tests', '--category=Smoke', '--test-mode=both'], scanTests(FRAMES.testsScanStub)),
+  paired('scan-tests-refused', ['scan_tests', '--assembly=Nope.Tests'], scanTests(FRAMES.testsRefused)),
+  paired('scan-tests-refused-json', ['--json', 'scan_tests', '--assembly=Nope.Tests'], scanTests(FRAMES.testsRefused)),
+  paired('scan-tests-no-result', ['scan_tests'], scanTests(FRAMES.noResult)),
+  paired('scan-tests-dirty-scene', ['scan_tests'], scanTests(dirtySceneFrame('scan_tests'))),
+  { id: 'scan-tests-unknown-option', argv: ['scan_tests', '--assembl', 'x'] },
+  // Any arguments are accepted; a positional is nobody's
+  paired('scan-tests-extra-positional', ['scan_tests', 'extra'], scanTests(FRAMES.testsScanStub)),
+
+  paired('run-tests', ['run_tests'], runTests(FRAMES.testsRunStub)),
+  paired('run-tests-json', ['--json', 'run_tests'], runTests(FRAMES.testsRunStub)),
+  paired('run-tests-filters', ['run_tests', '--assembly=MyGame.Tests', '--fixture=MyGame.PlayerTests', '--test=MyGame.PlayerTests.Moves', '--category=Fast', '--include-tool-tests', '--force'], runTests(FRAMES.testsRunStub)),
+  paired('run-tests-switches-false', ['run_tests', '--include-tool-tests=false', '--force=0'], runTests(FRAMES.testsRunStub)),
+  paired('run-tests-dirty-scene', ['run_tests'], runTests(dirtySceneFrame('run_tests'))),
+  paired('run-tests-dirty-scene-json', ['--json', 'run_tests'], runTests(dirtySceneFrame('run_tests'))),
+  // The switch is reported and the run goes on (exit code 2 stays set)
+  paired('run-tests-bad-switch', ['run_tests', '--force=maybe'], runTests(FRAMES.testsRunStub)),
+  { id: 'run-tests-unknown-option', argv: ['run_tests', '--fixtures', 'x'] },
+
+  // ── click_ui, fill_input_field, run_usl ──
+  // These three build their option sets with the default comparer: names are case-sensitive
+  paired('click', ['click_ui', 'Canvas/Menu/StartButton'], click(FRAMES.clickDispatch)),
+  paired('click-json', ['--json', 'click_ui', 'Canvas/Menu/StartButton'], click(FRAMES.clickDispatch)),
+  paired('click-alias', ['click', 'Canvas/Menu/StartButton'], click(FRAMES.clickDispatch)),
+  paired('click-by-id', ['click_ui', '--id=-429500'], click(FRAMES.clickDispatch)),
+  // A bare negative number is an InstanceId elsewhere; here it is the path positional
+  paired('click-by-negative-positional', ['click_ui', '-429500'], click(FRAMES.clickDispatch)),
+  paired('click-position', ['click_ui', '--pos=960,540'], click(FRAMES.clickDispatch)),
+  paired('click-position-fraction', ['click_ui', '--pos=960.5,+.5', '--button=right', '--space=Screen'], click(FRAMES.clickDispatch)),
+  paired('click-switches', ['click_ui', 'Canvas/Blocked', '--no-raycast', '--require-hit=false', '--real'], click(FRAMES.clickReal)),
+  paired('click-real', ['click_ui', 'Canvas/PlayBtn', '--real'], click(FRAMES.clickReal)),
+  paired('click-blocked', ['click_ui', 'Canvas/Blocked', '--require-hit'], click(FRAMES.clickBlocked)),
+  paired('click-blocked-json', ['--json', 'click_ui', 'Canvas/Blocked'], click(FRAMES.clickBlocked)),
+  paired('click-no-verdict', ['click_ui', 'x'], click(FRAMES.clickNoVerdict)),
+  paired('click-sparse', ['click_ui', 'x'], click(FRAMES.clickSparse)),
+  paired('click-no-result', ['click_ui', 'x'], click(FRAMES.noResult)),
+  paired('click-result-not-object', ['click_ui', 'x'], click(FRAMES.resultNotObject)),
+  paired('click-garbage', ['click_ui', 'x'], answering({ click_ui: 'garbage' })),
+  // NaN and an infinity parse as coordinates all right — and cannot be written as JSON
+  paired('click-position-nan', ['click_ui', '--pos=NaN,5'], click(FRAMES.clickDispatch)),
+  paired('click-position-overflow-json', ['--json', 'click_ui', '--pos=1e39,2'], click(FRAMES.clickDispatch)),
+  { id: 'click-no-args', argv: ['click_ui'] },
+  { id: 'click-no-target', argv: ['click_ui', '--button=right'] },
+  { id: 'click-bad-id', argv: ['click_ui', '--id', 'abc'] },
+  // The number parser's white space is the ASCII kind only: an NBSP is not white
+  { id: 'click-bad-id-nbsp', argv: ['click_ui', '--id', ' 123\u00A0'] },
+  { id: 'click-bad-pos', argv: ['click_ui', '--pos=960'] },
+  { id: 'click-bad-pos-json', argv: ['--json', 'click_ui', '--pos=960,abc'] },
+  { id: 'click-case-sensitive-option', argv: ['click_ui', 'x', '--ID=5'] },
+  { id: 'click-unknown-option', argv: ['click_ui', 'x', '--buton=left'] },
+
+  paired('fill', ['fill_input_field', 'Canvas/Dialog/NameField', '--value=Player One'], fill(FRAMES.fillChanged)),
+  paired('fill-json', ['--json', 'fill_input_field', 'Canvas/Dialog/NameField', '--value=Player One'], fill(FRAMES.fillChanged)),
+  paired('fill-alias', ['fill', 'Canvas/Dialog/NameField', '--value=Player One'], fill(FRAMES.fillChanged)),
+  paired('fill-submit', ['fill_input_field', '--id=123456', '--value=hello', '--submit'], fill(FRAMES.fillSubmitted)),
+  paired('fill-no-change', ['fill_input_field', 'Canvas/Dialog/NameField', '--value=Player One'], fill(FRAMES.fillNoChange)),
+  // --value= clears the field: present and empty is a value
+  paired('fill-empty-value', ['fill_input_field', 'Canvas/Dialog/NameField', '--value='], fill(FRAMES.fillChanged)),
+  paired('fill-failed', ['fill_input_field', 'Canvas/Dialog/NameField', '--value=x'], fill(FRAMES.fillFailed)),
+  paired('fill-failed-json', ['--json', 'fill_input_field', 'Canvas/Dialog/NameField', '--value=x'], fill(FRAMES.fillFailed)),
+  { id: 'fill-no-value', argv: ['fill_input_field', 'Canvas/Dialog/NameField'] },
+  { id: 'fill-no-value-json', argv: ['--json', 'fill_input_field', '--id=5'] },
+  { id: 'fill-no-target', argv: ['fill_input_field', '--value=x'] },
+  { id: 'fill-bad-id', argv: ['fill_input_field', 'x', '--id=1.5', '--value=x'] },
+  { id: 'fill-no-args', argv: ['fill_input_field'] },
+  { id: 'fill-case-sensitive-option', argv: ['fill_input_field', 'x', '--VALUE=a'] },
+
+  paired('usl', ['run_usl', 'Temp/login.usl'], usl(FRAMES.uslStarted)),
+  paired('usl-json', ['--json', 'run_usl', 'Temp/login.usl'], usl(FRAMES.uslStarted)),
+  paired('usl-alias', ['usl', 'Temp/login.usl'], usl(FRAMES.uslStarted)),
+  paired('usl-inline', ['run_usl', '--code=click @Canvas/HUD/StartBtn'], usl(FRAMES.uslInline)),
+  paired('usl-all-flags', ['run_usl', 'spam.usl', '--timeout=120', '--no-pause', '--delete-on-success', '--backend=injected'], usl(FRAMES.uslStarted)),
+  // The switches are asked only whether they are there: =false counts as given
+  paired('usl-switch-false', ['run_usl', 'spam.usl', '--no-pause=false', '--delete-on-success=0'], usl(FRAMES.uslStarted)),
+  // --timeout is read leniently: not an integer, not sent
+  paired('usl-timeout-ignored', ['run_usl', 'spam.usl', '--timeout=soon'], usl(FRAMES.uslStarted)),
+  paired('usl-lines-as-text', ['run_usl', 'spam.usl'], usl(FRAMES.uslLinesAsText)),
+  paired('usl-parse-errors', ['run_usl', 'Temp/broken.usl'], usl(FRAMES.uslParseErrors)),
+  paired('usl-parse-errors-json', ['--json', 'run_usl', 'Temp/broken.usl'], usl(FRAMES.uslParseErrors)),
+  paired('usl-failed-bare', ['run_usl', 'x.usl'], usl(FRAMES.uslFailedBare)),
+  paired('usl-no-result', ['run_usl', 'x.usl'], usl(FRAMES.noResult)),
+  // --code= (empty) is a script as far as the check goes
+  paired('usl-empty-code', ['run_usl', '--code='], usl(FRAMES.uslInline)),
+  { id: 'usl-no-args', argv: ['run_usl'] },
+  { id: 'usl-no-script', argv: ['run_usl', '--timeout=30'] },
+  { id: 'usl-no-script-json', argv: ['--json', 'run_usl', '--no-pause'] },
+  { id: 'usl-case-sensitive-option', argv: ['run_usl', 'x.usl', '--BACKEND=auto'] },
+  { id: 'usl-unknown-option', argv: ['run_usl', 'x.usl', '--bakend=auto'] },
+
+  // ── capture_screenshot ──
+  paired('shot', ['capture_screenshot'], shot(FRAMES.shotSync)),
+  paired('shot-json', ['--json', 'capture_screenshot'], shot(FRAMES.shotSync)),
+  paired('shot-alias', ['ss'], shot(FRAMES.shotSync)),
+  paired('shot-target', ['ss', 'MainCamera', '--output=./ui.png'], shot(FRAMES.shotSync)),
+  paired('shot-by-id', ['ss', '--id=12345', '--view=GAME', '--instance_id=7'], shot(FRAMES.shotSync)),
+  paired('shot-grid', ['ss', '--grid'], shot(FRAMES.shotSync)),
+  paired('shot-grid-spacing', ['ss', '--grid=250', '--at=960.5,540'], shot(FRAMES.shotSync)),
+  paired('shot-grid-space-form', ['ss', '--grid', '50'], shot(FRAMES.shotSync)),
+  // --grid followed by something that is not a number: the default spacing
+  paired('shot-grid-then-option', ['ss', '--grid', '--view=game'], shot(FRAMES.shotSync)),
+  paired('shot-bare-path', ['ss'], shot(FRAMES.shotBarePath)),
+  paired('shot-no-path', ['ss'], shot(FRAMES.shotNoPath)),
+  paired('shot-failed', ['ss'], shot(FRAMES.shotFailed)),
+  paired('shot-failed-json', ['--json', 'ss'], shot(FRAMES.shotFailed)),
+  paired('shot-failed-bare', ['ss'], shot(FRAMES.shotFailedBare)),
+  paired('shot-failed-null-error', ['ss'], shot(FRAMES.shotFailedNullError)),
+  // A scheduled capture whose file is there already
+  pairedCase('shot-async-file-present', ['ss', '--view=game'], shot(FRAMES.shotAsync), { files: { 'Temp/unityuse_shot_game.png': 'not really a PNG' } }),
+  // An infinity parses as a coordinate — and cannot be written as JSON
+  paired('shot-at-overflow', ['ss', '--at=1e39,2'], shot(FRAMES.shotSync)),
+  // --view= (empty) leaves the default
+  paired('shot-view-empty', ['ss', '--view='], shot(FRAMES.shotSync)),
+  { id: 'shot-bad-view', argv: ['ss', '--view=editor'] },
+  paired('shot-bad-view-json', ['--json', 'ss', '--view= Scene'], shot(FRAMES.shotSync)),
+  { id: 'shot-bad-grid-zero', argv: ['ss', '--grid=0'] },
+  { id: 'shot-bad-grid-text', argv: ['ss', '--grid=wide'] },
+  { id: 'shot-bad-at', argv: ['ss', '--at=960'] },
+  { id: 'shot-bad-id', argv: ['ss', '--id=x'] },
+  { id: 'shot-unknown-option', argv: ['ss', '--outpu=x.png'] },
+
+  // ── profile_analyze ──
+  paired('profile', ['profile_analyze'], profile(FRAMES.profile)),
+  paired('profile-json', ['--json', 'profile_analyze'], profile(FRAMES.profile)),
+  paired('profile-alias', ['profile', '--frames=60', '--top=2'], profile(FRAMES.profileThin)),
+  paired('profile-dump', ['profile_analyze', '--dump'], profile(FRAMES.profileThin)),
+  paired('profile-dump-path', ['profile_analyze', '--dump=Reports/slow.txt'], profile(FRAMES.profileThin)),
+  // The switch is normalized like any other: =false is the text "false", a path of that name
+  paired('profile-dump-false', ['profile_analyze', '--dump=false'], profile(FRAMES.profileThin)),
+  paired('profile-failed', ['profile_analyze'], profile(FRAMES.profileFailed)),
+  paired('profile-failed-json', ['--json', 'profile_analyze'], profile(FRAMES.profileFailed)),
+  paired('profile-failed-bare', ['profile_analyze'], profile(FRAMES.profileFailedBare)),
+  paired('profile-result-not-object', ['profile_analyze'], profile(FRAMES.resultNotObject)),
+  paired('profile-garbage', ['profile_analyze'], answering({ profile_analyze: 'garbage' })),
+  { id: 'profile-bad-frames', argv: ['profile_analyze', '--frames=abc'] },
+  { id: 'profile-bad-top-json', argv: ['--json', 'profile_analyze', '--top', '2.5'] },
+  { id: 'profile-unknown-option', argv: ['profile_analyze', '--frame=60'] },
+
+  // ── the documentation ──
+  // (A chapter's text is not a golden: it is the repository's own Docs/Embedded, and
+  // what is checked is that an engine prints the file as it is — tests/docSections.ts.
+  // Here is everything that is not a chapter's text.)
+  // The section name is a catalog key: trimmed, but a space after the tool's slash is part of the key
+  { id: 'docs-script-ref-leading-space', argv: ['script_ref', ' Safety'] },
+  { id: 'docs-script-ref-unknown', argv: ['script_ref', 'nope'] },
+  { id: 'docs-script-ref-unknown-json', argv: ['--json', 'script_ref', 'nope'] },
+  // … and the file name is not one either
+  { id: 'docs-script-ref-dot-md', argv: ['script_ref', 'safety.md'] },
+  // (A section name that walks out of the catalog — `../workflow/overview` — is no
+  // golden: it depends on where the C# engine is installed (its disk fallback
+  // follows the ".." when a Docs/Embedded sits five levels up; an installed engine
+  // has none). This engine never looks outside the catalog; tests/moreTools.test.ts
+  // holds the case.)
+  { id: 'docs-script-ref-too-many', argv: ['script_ref', 'a', 'b'] },
+  { id: 'docs-usl-ref-unknown', argv: ['usl_ref', 'verbs'] },
+  { id: 'docs-usl-ref-unknown-json', argv: ['--json', 'usl_ref', 'Verbs'] },
 
   ...HELP_PER_COMMAND,
 ]

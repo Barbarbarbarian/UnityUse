@@ -1,0 +1,29 @@
+{
+  "id": "profile-failed",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: Profiler module not available in a Runtime Player\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "profile_analyze",
+      "params": {
+        "dump_path": null,
+        "frames": 120,
+        "top": 3
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

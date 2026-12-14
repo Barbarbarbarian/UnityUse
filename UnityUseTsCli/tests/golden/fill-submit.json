@@ -1,0 +1,29 @@
+{
+  "id": "fill-submit",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Filled: Canvas/Dialog/NameField (type: TMP_InputField, was: '')\nEvents: onValueChanged,onEndEdit,onSubmit\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "fill_inputfield",
+      "params": {
+        "instance_id": 123456,
+        "submit": true,
+        "value": "hello"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

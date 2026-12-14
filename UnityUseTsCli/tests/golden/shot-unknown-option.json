@@ -1,0 +1,9 @@
+{
+  "id": "shot-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --outpu. Did you mean --output?\n",
+  "requests": [],
+  "saved": null
+}

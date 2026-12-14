@@ -1,0 +1,28 @@
+{
+  "id": "fill-empty-value",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Filled: Canvas/Dialog/NameField (type: TMP_InputField, was: )\nEvents: onValueChanged\nNote: onEndEdit / onSubmit do not fire from an assignment: pass --submit when the game commits on end-edit\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "fill_inputfield",
+      "params": {
+        "path": "Canvas/Dialog/NameField",
+        "value": ""
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

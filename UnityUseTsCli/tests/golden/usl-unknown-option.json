@@ -1,0 +1,9 @@
+{
+  "id": "usl-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --bakend. Did you mean --backend?\n",
+  "requests": [],
+  "saved": null
+}

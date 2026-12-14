@@ -1,0 +1,28 @@
+{
+  "id": "click-blocked",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: Target Canvas/Menu/StartButton is covered by Canvas/Modal/Backdrop (raycast top: Canvas/Modal/Backdrop)\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "click_ui",
+      "params": {
+        "path": "Canvas/Blocked",
+        "require_hit": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

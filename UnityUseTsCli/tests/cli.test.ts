@@ -11,8 +11,9 @@ import { CLOSED_STDIN } from '../src/context.ts'
 import type { RunContext } from '../src/context.ts'
 import type { CliIo } from '../src/io.ts'
 import { UNITY_COMMANDS } from '../src/commands/index.ts'
-import { run } from '../src/run.ts'
+import { createInterpreter, run } from '../src/run.ts'
 import { COMMAND_TABLE, EXIT_CODE_TABLE } from '../src/table.ts'
+import { makeHarness } from './helpers.ts'
 
 interface Outcome {
   readonly code: number
@@ -26,6 +27,9 @@ async function cli(argv: readonly string[], env: Record<string, string> = {}, cw
   const io: CliIo = {
     out: (line) => {
       stdout += `${line}\n`
+    },
+    write: (text) => {
+      stdout += text
     },
     err: (line) => {
       stderr += `${line}\n`
@@ -102,18 +106,36 @@ test('--json is stripped as an exact token only — an option value that merely 
   assert.equal(stderr, '')
 })
 
-test('a Unity command this engine has not implemented yet refuses with exit 2 instead of pretending', async () => {
+test('the surface is complete: every Unity-facing command of the frozen table has an implementation, and nothing else is registered', () => {
   const local = ['help', 'run', 'cwd', 'print', 'version']
-  const unported = COMMAND_TABLE.map((meta) => meta.name).filter((name) => !local.includes(name) && UNITY_COMMANDS[name] === undefined)
-  // Shrinks as commands are ported; empty once the surface is complete.
-  for (const name of unported) {
-    const text = await cli([name])
-    assert.equal(text.code, 2, name)
-    assert.equal(text.stderr, `Error: '${name}' is not available in this build of the TypeScript CLI yet\n`)
-    assert.equal(text.stdout, '', name)
-    const json = await cli([name], { UNITYUSE_JSON: '1' })
-    assert.equal(json.stdout, '', name)
-    assert.equal((JSON.parse(json.stderr) as { error: { exit_code: number } }).error.exit_code, 2, name)
+  const expected = COMMAND_TABLE.map((meta) => meta.name).filter((name) => !local.includes(name)).sort()
+  // A command the C# engine gains is not ported until it is registered here; this is what a re-shot baseline meets
+  assert.deepEqual(Object.keys(UNITY_COMMANDS).sort(), expected)
+})
+
+test('a command of the table without an implementation refuses with exit 2 instead of pretending', async () => {
+  // None is missing today (the test above). The stand-in is for the day the baseline gains a command
+  const interpreter = createInterpreter({})
+  assert.ok(interpreter.has('scan'), 'listed and dispatchable like every other command')
+  for (const json of [false, true]) {
+    const h = await makeHarness({ json })
+    try {
+      await interpreter.executeParsed(['scan'], h.ctx)
+      assert.equal(h.ctx.exitCode, 2)
+      assert.equal(h.stdout(), '', `stdout stays empty (json: ${json})`)
+      if (json) {
+        assert.deepEqual(JSON.parse(h.stderr()), {
+          id: null,
+          success: false,
+          error: { message: "'scan' is not available in this build of the TypeScript CLI yet", type: 'cli', exit_code: 2, retryable: false },
+          _reminder: null,
+        })
+      } else {
+        assert.equal(h.stderr(), "Error: 'scan' is not available in this build of the TypeScript CLI yet\n")
+      }
+    } finally {
+      h.close()
+    }
   }
 })
 
@@ -164,6 +186,7 @@ test('an exception escaping a command is reported as a CLI failure, never dumped
     out: (line) => {
       out.push(line)
     },
+    write: () => {},
     err: (line) => {
       errors.push(line)
     },

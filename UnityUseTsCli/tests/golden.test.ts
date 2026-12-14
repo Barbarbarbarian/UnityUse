@@ -32,6 +32,9 @@ function capture(): { io: CliIo; stdout(): string; stderr(): string } {
       out: (line) => {
         stdout += `${line}\n`
       },
+      write: (text) => {
+        stdout += text
+      },
       err: (line) => {
         stderr += `${line}\n`
       },

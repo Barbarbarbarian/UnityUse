@@ -1,0 +1,9 @@
+{
+  "id": "click-no-args",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: click_ui <path|--id=N> [--pos=x,y] [--button=left|right|middle] [--no-raycast] [--require-hit] [--real]\n",
+  "requests": [],
+  "saved": null
+}

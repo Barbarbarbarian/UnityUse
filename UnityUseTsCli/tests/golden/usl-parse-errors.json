@@ -1,0 +1,27 @@
+{
+  "id": "usl-parse-errors",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "  L3: Unknown verb: clik\n      hint: did you mean click?\n  L7: Target not found: Canvas/Nope\n  L0: no line number reads as 0\n  L0: \n",
+  "stderr": "Error: 2 syntax errors in script\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "run_usl",
+      "params": {
+        "script_path": "Temp/broken.usl"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

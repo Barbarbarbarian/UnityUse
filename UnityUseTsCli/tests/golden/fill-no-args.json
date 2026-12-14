@@ -1,0 +1,9 @@
+{
+  "id": "fill-no-args",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid arguments. Usage: fill_input_field <path|--id=N> --value=<text> [--submit]\n",
+  "requests": [],
+  "saved": null
+}

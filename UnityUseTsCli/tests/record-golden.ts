@@ -8,6 +8,10 @@
  *  - src/command-details.json — the long text `help <command>` prints for each
  *    command of the frozen surface
  *
+ * It also holds the C# engine to the documentation files (tests/docSections.ts):
+ * their text is no golden, but every recording checks that it prints each chapter
+ * as it is — the recording fails otherwise.
+ *
  * Run it after the C# CLI's behavior or help text changes, review the resulting
  * git diff like any other contract change, and commit both together. Never
  * hand-edit the outputs.
@@ -16,6 +20,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { COMMAND_TABLE } from '../src/table.ts'
+import { docPrintingProblems } from './docSections.ts'
 import { GOLDEN_CASES } from './golden-cases.ts'
 import type { GoldenCase } from './golden-cases.ts'
 import { buildRecord, cleanEnv, GOLDEN_DIR, onlyCases, runProcess, setupCase, teardownCase } from './golden.ts'
@@ -65,3 +70,21 @@ for (const { name } of COMMAND_TABLE) {
 const detailsPath = join(import.meta.dirname, '..', 'src', 'command-details.json')
 writeFileSync(detailsPath, `${JSON.stringify(details, null, 2)}\n`)
 console.log(`extracted help details for ${Object.keys(details).length} of ${COMMAND_TABLE.length} commands -> src/command-details.json`)
+
+// The documentation commands print the repository's files. Their text is not a
+// golden (tests/docSections.ts says why), but the C# engine is held to the files
+// on every recording: the day it stops printing a chapter as it is, this engine
+// has to follow — so that is where the recording stops.
+{
+  const rig = await setupCase({ id: 'documentation', argv: [] } satisfies GoldenCase)
+  try {
+    const problems = await docPrintingProblems((argv) => runProcess([engine, ...argv], rig.dir, cleanEnv()))
+    if (problems.length > 0) {
+      console.error(`the C# engine does not print the documentation as the files stand:\n  ${problems.join('\n  ')}`)
+      process.exit(1)
+    }
+  } finally {
+    await teardownCase(rig)
+  }
+}
+console.log('the documentation commands print Docs/Embedded as the files stand')

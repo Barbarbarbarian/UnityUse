@@ -1,0 +1,33 @@
+{
+  "id": "shot-failed-null-error",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: Unknown error\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "capture_screenshot",
+      "params": {
+        "at_x": null,
+        "at_y": null,
+        "grid": null,
+        "output_path": null,
+        "target_instance_id": null,
+        "target_path": null,
+        "view": "scene"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -1,0 +1,27 @@
+{
+  "id": "usl-failed-bare",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: run_usl failed\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "run_usl",
+      "params": {
+        "script_path": "x.usl"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

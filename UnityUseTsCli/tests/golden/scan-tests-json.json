@@ -1,0 +1,29 @@
+{
+  "id": "scan-tests-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"task_id\":\"task_scan_3f9c\",\"status\":\"working\",\"completion_marker\":\"scan_test finished id=task_scan_3f9c\",\"message\":\"Scanning EditMode tests (task task_scan_3f9c)\",\"error\":null},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "scan_test",
+      "params": {
+        "assembly_name": null,
+        "category_name": null,
+        "test_mode": "edit"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

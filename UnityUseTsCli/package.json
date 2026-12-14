@@ -5,7 +5,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsdown",
+    "build": "tsdown && node scripts/copy-references.mjs",
     "test": "node tests/all.ts",
     "test:bundle": "node tests/smoke-bundle.ts",
     "check": "tsc --noEmit"

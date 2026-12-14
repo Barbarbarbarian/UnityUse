@@ -1,0 +1,28 @@
+{
+  "id": "fill-failed",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: No TMP_InputField or InputField on Canvas/Dialog/NameField\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "fill_inputfield",
+      "params": {
+        "path": "Canvas/Dialog/NameField",
+        "value": "x"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -173,7 +173,10 @@ function printConnectionInfo(ctx: RunContext, result: ConnectResult): void {
 }
 
 /** The ConnectResult as the C# serializer writes it: its properties in
- * declaration order, snake_case. Addons pass through as Unity sent them. */
+ * declaration order, snake_case — and the addons with it: AddonInfo and
+ * AddonParameter go through the same naming policy (they are model objects on
+ * this side, `default_value` on the wire and in the output, never the model's
+ * own `defaultValue`). */
 function connectResultJson(result: ConnectResult): unknown {
   return {
     success: result.success,
@@ -189,6 +192,19 @@ function connectResultJson(result: ConnectResult): unknown {
     error: result.error,
     project_path: result.projectPath,
     is_editor: result.isEditor,
-    addons: result.addons,
+    addons:
+      result.addons?.map((addon) => ({
+        path: addon.path,
+        name: addon.name,
+        description: addon.description,
+        category: addon.category,
+        parameters:
+          addon.parameters?.map((parameter) => ({
+            name: parameter.name,
+            type: parameter.type,
+            default_value: parameter.defaultValue,
+            description: parameter.description,
+          })) ?? null,
+      })) ?? null,
   }
 }

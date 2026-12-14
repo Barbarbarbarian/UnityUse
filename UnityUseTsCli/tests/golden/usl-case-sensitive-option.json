@@ -1,0 +1,9 @@
+{
+  "id": "usl-case-sensitive-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --BACKEND. Did you mean --backend?\n",
+  "requests": [],
+  "saved": null
+}

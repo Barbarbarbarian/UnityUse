@@ -20,22 +20,39 @@ export default defineConfig([
     sourcemap: false,
     clean: true,
     outExtensions: () => ({ js: '.mjs' }),
-    plugins: [stampBuildInfo(packageVersion)],
+    plugins: [stampBuildModules(packageVersion)],
   },
 ])
 
-/** Replaces src/buildInfo.ts with the real identity while bundling: `version` then
- * reports the package version and the commit the bundle was built from (the `.ts`
- * suffix tells the two engines apart in a bug report). */
-function stampBuildInfo(version: string): Plugin {
-  const buildInfoModule = normalize(fileURLToPath(new URL('src/buildInfo.ts', import.meta.url)))
+/** Replaces two modules while bundling.
+ *
+ * src/buildInfo.ts gets the real identity: `version` then reports the package
+ * version and the commit the bundle was built from (the `.ts` suffix tells the two
+ * engines apart in a bug report).
+ *
+ * src/docsRoots.ts loses its second root: from the bundle there is only the
+ * `references/` folder that ships next to it, never a directory three levels up. */
+function stampBuildModules(version: string): Plugin {
+  const modulePath = (relative: string): string => normalize(fileURLToPath(new URL(relative, import.meta.url)))
+  const buildInfoModule = modulePath('src/buildInfo.ts')
+  const docsRootsModule = modulePath('src/docsRoots.ts')
   const build = `${version}+${gitCommit()}.ts`
-  const source = `export const VERSION = ${JSON.stringify(version)}\nexport const BUILD = ${JSON.stringify(build)}\n`
+  const buildInfo = `export const VERSION = ${JSON.stringify(version)}\nexport const BUILD = ${JSON.stringify(build)}\n`
+  const docsRoots = [
+    "import { join } from 'node:path'",
+    "import { fileURLToPath } from 'node:url'",
+    '',
+    "const here = fileURLToPath(new URL('.', import.meta.url))",
+    'export const DOC_ROOTS: readonly string[] = [join(here, "references")]',
+    '',
+  ].join('\n')
   return {
-    name: 'unityuse:stamp-build-info',
+    name: 'unityuse:stamp-build-modules',
     transform(_code, id) {
-      if (normalize(id) !== buildInfoModule) return null
-      return { code: source }
+      const normalized = normalize(id)
+      if (normalized === buildInfoModule) return { code: buildInfo }
+      if (normalized === docsRootsModule) return { code: docsRoots }
+      return null
     },
   }
 }

@@ -1,0 +1,9 @@
+{
+  "id": "scan-tests-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --assembl. Did you mean --assembly?\n",
+  "requests": [],
+  "saved": null
+}

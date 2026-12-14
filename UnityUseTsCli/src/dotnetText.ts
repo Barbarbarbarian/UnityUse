@@ -37,6 +37,36 @@ export function isNullOrWhiteSpace(text: string | null | undefined): boolean {
   return true
 }
 
+const NUMBER_WHITE = /^[ \t\n\v\f\r]+|[ \t\n\v\f\r]+$/g
+
+/** The white space the NUMBER parsers skip at both ends of their input — a narrower
+ * set than char.IsWhiteSpace: the space and the controls U+0009-U+000D, nothing
+ * else. int.TryParse(" 123\u00A0") fails; bool.TryParse(" true\u00A0") does not
+ * (that one trims the string first). */
+export function trimNumberWhite(text: string): string {
+  return text.replace(NUMBER_WHITE, '')
+}
+
+const SINGLE_FLOAT = /^([+-]?)((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?|nan|infinity)$/i
+
+/** float.TryParse with NumberStyles.Float and the invariant culture — how the
+ * coordinates of `--at=x,y` / `--pos=x,y` are read. The grammar: an optional sign,
+ * a mantissa with digits before or after the point, an optional exponent — or NaN /
+ * Infinity in any spelling of the case. A value out of the single's range parses
+ * all the same, as ±Infinity; one far below it as (signed) zero. */
+export function tryParseSingle(text: string): number | undefined {
+  const match = SINGLE_FLOAT.exec(trimNumberWhite(text))
+  if (match === null) return undefined
+  const sign = match[1]!
+  const body = match[2]!.toLowerCase()
+  if (body === 'nan') return Number.NaN
+  if (body === 'infinity') return sign === '-' ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY
+  // Narrowed through a double: correctly rounded unless a decimal sits within a
+  // double's own rounding error of two singles' midpoint
+  const value = Math.fround(Number(body))
+  return sign === '-' ? -value : value
+}
+
 // ── timestamps ─────────────────────────────────────────────────────────────────
 
 const ISO_8601 = /^(?:(\d{4})-(\d{2})(?:-(\d{2})(?:[Tt ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,7}))?)?(?:([Zz])|([+-])(\d{2}):(\d{2}))?)?)?)$/

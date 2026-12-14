@@ -1,0 +1,9 @@
+{
+  "id": "click-bad-pos",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid --pos format '960'. Expected --pos=x,y (e.g. --pos=960,540)\n",
+  "requests": [],
+  "saved": null
+}

@@ -1,0 +1,29 @@
+{
+  "id": "profile-dump-false",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Profiler window: 0 frames [0 .. 0]\n(gpu time unavailable — ask the user to enable the GPU Profiler module in the Profiler window and re-record if GPU-side analysis is needed; gpu_ms=0 means unmeasured)\n(not currently recording — buffer data may be stale; confirm with the user which scenario was recorded)\n(window truncated: scan budget exceeded or buffer rolled off)\n\nDump failed: dump path escapes the project root: ../outside.txt\n\n{\n  \"id\": \"<ID>\",\n  \"success\": true,\n  \"result\": {\n    \"success\": true,\n    \"capture\": {\n      \"frames_scanned\": 0,\n      \"first_frame\": 0,\n      \"last_frame\": 0,\n      \"gpu_time_available\": false,\n      \"is_recording\": false\n    },\n    \"truncated\": true,\n    \"worst_frames\": [],\n    \"dump_path\": null,\n    \"dump_error\": \"dump path escapes the project root: ../outside.txt\"\n  },\n  \"timestamp\": \"2026-01-02T03:04:05.6789012\\u002B00:00\",\n  \"protocol_version\": 1,\n  \"_reminder\": null\n}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "profile_analyze",
+      "params": {
+        "dump_path": "false",
+        "frames": 120,
+        "top": 3
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

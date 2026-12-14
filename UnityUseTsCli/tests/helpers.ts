@@ -71,6 +71,9 @@ export async function makeHarness(options: HarnessOptions = {}): Promise<Harness
     out: (line) => {
       stdout += `${line}\n`
     },
+    write: (text) => {
+      stdout += text
+    },
     err: (line) => {
       stderr += `${line}\n`
     },

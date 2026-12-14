@@ -1,0 +1,9 @@
+{
+  "id": "fill-case-sensitive-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --VALUE. Did you mean --value?\n",
+  "requests": [],
+  "saved": null
+}

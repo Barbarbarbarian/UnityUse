@@ -1,0 +1,28 @@
+{
+  "id": "click-real",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Clicked: Canvas/Menu/StartButton at (512,384) (backend: injected)\nTask: task_usl_5c21 (wait: await_log --filter \"task completed id=task_usl_5c21\" --since \"2026-01-02T03:04:05.6789012+00:00\")\nWarning: goes through the input module: the task spans two frames\nHandlers: dispatched by the input module\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "click_ui",
+      "params": {
+        "path": "Canvas/PlayBtn",
+        "real": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

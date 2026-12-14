@@ -1,0 +1,28 @@
+{
+  "id": "fill-failed-json",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "{\"id\":\"<ID>\",\"success\":false,\"error\":{\"message\":\"No TMP_InputField or InputField on Canvas/Dialog/NameField\",\"type\":\"unity\",\"exit_code\":1,\"retryable\":false},\"result\":{\"success\":false,\"error\":\"No TMP_InputField or InputField on Canvas/Dialog/NameField\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "fill_inputfield",
+      "params": {
+        "path": "Canvas/Dialog/NameField",
+        "value": "x"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

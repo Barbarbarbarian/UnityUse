@@ -1,0 +1,9 @@
+{
+  "id": "docs-script-ref-unknown",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown section 'nope' for script_ref. Available: addon, builtin, csharp_diff, safety\n",
+  "requests": [],
+  "saved": null
+}

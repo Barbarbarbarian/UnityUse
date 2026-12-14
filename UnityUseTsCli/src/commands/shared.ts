@@ -8,9 +8,10 @@ import type { RunContext } from '../context.ts'
 import type { LiveConnection } from '../connection/manager.ts'
 import { SCRIPT_EXECUTION_TIMEOUT_MS } from '../connection/manager.ts'
 import { dotnetTrim } from '../dotnetText.ts'
+import { formatSingle } from '../dotnetNumber.ts'
 import { emitRawJson, processResponse, stringProperty } from '../envelope.ts'
 import { JsonElement, JsonSyntaxError } from '../jsonElement.ts'
-import { quote, stringifyJson } from '../jsonText.ts'
+import { quote, RawNumber, stringifyJson } from '../jsonText.ts'
 
 /** Print a JSON document this side built — indented, snake_case field names
  * already written out, through the System.Text.Json-compatible writer. */
@@ -144,6 +145,59 @@ export function jsonString(text: string | null): string {
  * ({@link jsonString}, `true`, a number, a nested document). */
 export function jsonObject(members: readonly (readonly [string, string])[]): string {
   return `{${members.map(([name, value]) => `${quote(name, 'default')}:${value}`).join(',')}}`
+}
+
+/** A single-precision number of a parameter document — a `float` in the C# dictionary. */
+export class Single {
+  readonly value: number
+
+  constructor(value: number) {
+    this.value = value
+  }
+}
+
+export type WireValue = string | boolean | number | Single
+
+/** What System.Text.Json says when asked to write NaN or an infinity. */
+export const NON_FINITE_JSON_MESSAGE =
+  ".NET number values such as positive and negative infinity cannot be written as valid JSON. To make it work when using 'JsonSerializer', "
+  + "consider specifying 'JsonNumberHandling.AllowNamedFloatingPointLiterals' (see https://learn.microsoft.com/dotnet/api/system.text.json.serialization.jsonnumberhandling)."
+
+/** The parameters of the commands that fill a Dictionary<string, object?> and hand it
+ * over as text (click_ui, fill_input_field, run_usl): only the members that were
+ * given, in the order they were added, indented the way the C# engine serializes it,
+ * strings through the default encoder. A single that is NaN or infinite cannot be
+ * written: the serializer's refusal in its own words — build this inside the
+ * connection wrapper's action, where the C# engine builds it, so the refusal is
+ * reported the same way (a connection failure, exit code 3). */
+export function jsonDocument(members: ReadonlyArray<readonly [string, WireValue]>): string {
+  const document: Record<string, unknown> = {}
+  for (const [name, value] of members) {
+    document[name] = value instanceof Single ? new RawNumber(wireSingle(value.value)) : value
+  }
+  return stringifyJson(document, 'default')
+}
+
+/** A `float` as System.Text.Json writes it — or its refusal, when the value is NaN
+ * or infinite. Call it where the C# engine serializes its parameters: inside the
+ * connection wrapper's action, so the refusal is reported the same way. */
+export function wireSingle(value: number): string {
+  if (!Number.isFinite(value)) throw new Error(NON_FINITE_JSON_MESSAGE)
+  return formatSingle(value)
+}
+
+/** A stub's task id and the envelope's timestamp, when both are given: what a caller
+ * needs to print how to wait for the task. */
+export function taskAnchor(root: JsonElement, result: JsonElement): { readonly taskId: string; readonly timestamp: string } | null {
+  const taskId = stringProperty(result, 'task_id')
+  const timestamp = stringProperty(root, 'timestamp')
+  return isFilled(taskId) && isFilled(timestamp) ? { taskId, timestamp } : null
+}
+
+/** GetStringProperty inside a C# string interpolation: absent, null and of another
+ * type all read as the empty string. */
+export function text(obj: JsonElement, name: string): string {
+  return stringProperty(obj, name) ?? ''
 }
 
 // ── --args / --args-file ───────────────────────────────────────────────────────

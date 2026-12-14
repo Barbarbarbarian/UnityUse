@@ -222,6 +222,34 @@ export function writeValueDefaultEncoded(element: JsonElement): string {
   return writeValue(element, 'default')
 }
 
+/** The document as JsonSerializer.Serialize<JsonElement>(element, options) writes it
+ * with WriteIndented (profile_analyze prints the whole analysis this way): two spaces
+ * per level, `"key": value`, an empty array `[]` and an empty object `{}`, strings
+ * through the default encoder, numbers and the rest as they came. A string with a
+ * lone surrogate cannot be written — {@link JsonElement.getString} refuses it. */
+export function stringifyElementIndented(element: JsonElement, encoder: Encoder = 'default'): string {
+  return writeValueIndented(element, encoder, '')
+}
+
+function writeValueIndented(element: JsonElement, encoder: Encoder, pad: string): string {
+  const inner = `${pad}  `
+  switch (element.kind) {
+    case 'object': {
+      const members = element.properties()
+      if (members.length === 0) return '{}'
+      const lines = members.map(([name, value]) => `${inner}${quote(name, encoder)}: ${writeValueIndented(value, encoder, inner)}`)
+      return `{\n${lines.join(',\n')}\n${pad}}`
+    }
+    case 'array': {
+      const items = element.items()
+      if (items.length === 0) return '[]'
+      return `[\n${items.map((item) => `${inner}${writeValueIndented(item, encoder, inner)}`).join(',\n')}\n${pad}]`
+    }
+    default:
+      return writeValue(element, encoder)
+  }
+}
+
 /** The two contract transforms of a successful response; everything else as it is. */
 function writeValueTransformed(element: JsonElement): string {
   if (element.kind !== 'object') return writeValue(element)

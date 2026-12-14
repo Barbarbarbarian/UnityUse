@@ -1,0 +1,27 @@
+{
+  "id": "usl-timeout-ignored",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Started: 48 lines (backend: dispatch)\nTask: task_usl_9d4e\nWait: UnityUse await_log --filter \"task completed id=task_usl_9d4e\" --since \"2026-01-02T03:04:05.6789012+00:00\"\nScript: Assets/USL/login.usl\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "run_usl",
+      "params": {
+        "script_path": "spam.usl"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -29,6 +29,7 @@ function makeContext(jsonMode = false): { ctx: RunContext; errors: string[] } {
     stdin: CLOSED_STDIN,
     exitCode: 0,
     out: () => {},
+    write: () => {},
     err: (line) => {
       errors.push(line.replace(/^Error: /, ''))
     },

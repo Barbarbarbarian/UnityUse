@@ -1,0 +1,27 @@
+{
+  "id": "usl-lines-as-text",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Started: twelve lines lines (backend: dispatch)\nScript: (inline code)\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "run_usl",
+      "params": {
+        "script_path": "spam.usl"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -8,12 +8,14 @@
 C# CLI（`UnityUseCli/`，即 `UnityUse.exe`）的 TypeScript 引擎：同一套冻结的命令面——命令、
 别名、参数规则、退出码、`--json` 契约、文本输出——打包成单文件、零依赖的 `dist/UnityUse.mjs`
 （Node 18+，bun 可直接跑）。存在的理由：部分 Skill 分发平台不接受二进制文件。
+命令面已经完整：冻结表里的 30 个命令（5 个本地命令 + 25 个 Unity 命令）全部有实现，
+`tests/cli.test.ts` 断言没有哪一个落回占位。
 
 **对等是契约**：SKILL.md、agent 记忆、用户脚本都锚定 C# 引擎的行为，这里不"顺手改进"。
 C# 引擎的怪癖同样照搬——例如 `find_objects -t=Button` 报 `Unknown option: -t=Button`（usage
 写着 `-t=<TypeName>`，但单横线选项不拆 `=值`，只有 `--type=` 可用）。要改行为：先改 C#
-引擎，再重录黄金（见下），不要在 TS 侧单独 diverge。唯一一处有意的例外——不照搬 C# 的一个崩溃——
-记在"有意的差异"里。
+引擎，再重录黄金（见下），不要在 TS 侧单独 diverge。少数几处有意的例外——其中一处是不照搬 C# 的一个
+崩溃——逐条记在"有意的差异"里。
 
 ## 常用命令
 
@@ -22,7 +24,7 @@ cd UnityUseTsCli
 pnpm install
 pnpm run check        # tsc --noEmit（含 UnityUseTsCore 的 src 与 tests）
 pnpm test             # node tests/all.ts：共享库测试 + 本包单元测试 + 黄金回放，进程内直跑
-pnpm run build        # tsdown → dist/UnityUse.mjs
+pnpm run build        # tsdown → dist/UnityUse.mjs，再把 Docs/Embedded 拷成 dist/references/（文档命令读它）
 pnpm run test:bundle  # 黄金用例逐条经子进程跑构建产物；node tests/smoke-bundle.ts <运行时路径> 可换运行时
 node tests/<name>.test.ts   # 单跑一个测试文件
 node tests/record-golden.ts <UnityUse.exe 路径> [--only id1,id2]   # 重录黄金（从 UnityUseTsCli 下运行）；可只录几条
@@ -30,7 +32,7 @@ UNITYUSE_GOLDEN_ONLY=id1,id2 node tests/golden.test.ts              # 只回放�
 ```
 
 `--only` / `UNITYUSE_GOLDEN_ONLY` 是迭代的捷径：改一条用例后几秒钟就能录完、回放完。提交前仍然整体录、整体放
-（CI 两个方向都是全量）。
+（CI 两个方向都是全量）。`--only` 也照样核对文档命令（见"对等机制"）。
 
 测试方式与 dsh-plugin 相同：Node 原生 TS 类型剥离、进程内直跑，不用 `node --test` / `tsx`
 （它们要 spawn 子进程，受限环境下 EPERM）。因此代码只能用**可擦除的 TS 语法**
@@ -75,6 +77,16 @@ UNITYUSE_GOLDEN_ONLY=id1,id2 node tests/golden.test.ts              # 只回放�
     折进第一轮——一秒之内轮询了几次是时序，不是契约
   - 哨兵：`golden.test.ts` 断言没有任何黄金文件含运行目录名、用户目录、Windows / Linux 的
     用户路径——录制时漏掉的本机信息进不了仓库
+  - 录制机不是静止的。一条用例只有 `requests` 与黄金不同、输出和退出码全同（见过一次：bun 回放
+    `pair-bad-port`，单独重放 30 次、整体再跑两遍都没有再现），先怀疑有别的进程探过脚本实例的管道——
+    同一台机器上另一个会话跑 `scan` / `pair`，探的是全部 `unity_use_*`。冒烟脚本会把两边的请求清单都打出来；
+    单独重放那一条（`UNITYUSE_GOLDEN_ONLY=<id> node tests/smoke-bundle.ts`），稳定复现才算引擎的问题
+- **文档命令的正文不进黄金**（`tests/docSections.ts`）：章节的文本就是仓库自己的 `Docs/Embedded`
+  （C# 引擎嵌进去的、本引擎读出来的都是它），几乎每个提交都在改，冻结 250 KB 进黄金学不到任何东西。
+  查的是"引擎把文件原样打出来"——每一章、每一种能选中它的节名写法：本引擎进程内查
+  （`tests/moreTools.test.ts`），C# 引擎每次录制时查（`record-golden.ts`，不过就让录制失败），构建产物
+  在 bundle 冒烟里查（文件在它旁边是 `references/`，不读仓库）。黄金里只留不是正文的那些：未知章节的报错、
+  参数检查（`docs-*`）
 - **已配对目录里的命令**：`paired(id, argv, answering({ <command>: <frame> }))` 起一个按命令脚本化
   应答的实例，并在运行目录里放好指向它的 `.unityuse/connection`——不管录制机上有没有真实编辑器，
   命令都只连它。`project_path` 写 null：占位符在 Windows 上会把裸反斜杠带进 JSON 文档。
@@ -95,12 +107,20 @@ UNITYUSE_GOLDEN_ONLY=id1,id2 node tests/golden.test.ts              # 只回放�
 - **录不了黄金的流程**用带脚本发现范围的单元测试覆盖（`tests/autoConnect.test.ts`）：把
   `ConnectOptions.discover` / `listLocal` 换成返回固定实例列表的函数，就能在开着真实编辑器的
   机器上测"唯一实例""歧义""一个都没有"这些分支——连上的仍是真实的脚本实例
+- **依赖引擎装在哪里的输出同样录不了黄金**：`script_ref ../workflow/overview`。C# 引擎的磁盘回退会顺着节名里的
+  `..` 越过 catalog（`DocCatalog.ReadFromDisk` 直接拼路径）：exe 往上五层正好是仓库根时就命中——仓库里的构建和
+  `Publish/` 下的已发布副本都是这样；装到别处时三个候选根都不存在，按 catalog 拒绝。拒绝才是用户实际看到的
+  行为，也是本引擎实现的行为。期望值不能随引擎装在哪而变，所以不录——`tests/moreTools.test.ts` 断言拒绝
+  （C# 侧的问题是 NU-178）
+- **黄金到不了的分支**（远程 Player、文件迟迟不落盘、NaN 坐标、带 NBSP 的 `--id`……）由单元测试
+  守着：`tests/moreTools.test.ts` 直接调命令导出的渲染函数，期望值同样来自 .NET 探针或 C# 源码
 
 ## 结构
 
 ```
 src/main.ts          进程接线：argv、真实 stdout/stderr、信号、退出码
-src/run.ts           run(argv, io, options) → 退出码；剥全局 --json；装配解释器
+src/io.ts            CliIo：out（一行）/ write（原样，文档命令用）/ err（一行，可带样式）
+src/run.ts           run(argv, io, options) → 退出码；剥全局 --json；装配解释器（表里没实现的命令落回占位）
 src/interpreter.ts   命令注册表（大小写不敏感，别名是第二个键）、help、run 批处理、兜底错误
 src/args.ts          ParseFlags 移植 + 严格值解析 + Levenshtein did-you-mean
 src/context.ts       RunContext（C# 里的静态状态：JsonMode / ExitCode / Console / 环境）+ writeError + ExitNow
@@ -109,7 +129,9 @@ src/jsonText.ts      System.Text.Json 兼容写出（默认 / 宽松两种编码
 src/jsonElement.ts   JsonElement：记得自己原文的 JSON 文档（原文、数字记号、重复键、会抛的读）
 src/envelope.ts      响应管线：--json 的透传 / 失败归一 / 契约变换；文本模式的 _reminder 与失败检查
 src/dotnetNumber.ts .NET 的数字文本：double / float 的 ToString、F 与自定义格式、Math.Round
-src/dotnetText.ts   .NET 的文本规则：char.IsWhiteSpace 的字符集、Trim / TrimEnd、IsNullOrWhiteSpace、DateTime.TryParse 的 ISO 8601 子集
+src/dotnetText.ts   .NET 的文本规则：char.IsWhiteSpace 的字符集、Trim / TrimEnd、IsNullOrWhiteSpace、
+                     int / float 的 TryParse、DateTime.TryParse 的 ISO 8601 子集
+src/docsRoots.ts     文档命令去哪里找文件（打包时被换成只有 references/ 的版本）
 src/relaxedEscapes.ts 生成文件：宽松编码器仍会转义的码点区间（生成方式见下）
 src/logger.ts        Logger：Error 上 stderr 并进日志文件；Info / Debug 只进日志文件
 src/table.ts         冻结命令面
@@ -122,9 +144,13 @@ src/connection/      UnityUseCore 连接层的移植
   beacon.ts          LAN 发现（UDP 探测，只在 --include-lan 时发生）
   autoConnect.ts     命令怎么拿到连接：保存的配对 → 自愈 / 宽限 → 自动配对（UnityCommandBase）
   errors.ts          四种失败：Protocol / ResponseTimeout / ResponseReceive / TransientConnection
-src/commands/        Unity 命令实现的注册表（index.ts）；shared.ts 是公共助手（发命令、读属性、--args、任务桩）；
-                     scriptResult.ts 是 execute_* 三个命令共用的结果渲染
-tests/               fake-unity、frames + fixtures、golden-*、record-golden、smoke-bundle、helpers + 单元测试
+src/commands/        Unity 命令实现的注册表（index.ts）；shared.ts 是公共助手（发命令、读属性、--args、
+                     参数字典、任务桩）；scriptResult.ts 是 execute_* 三个命令共用的结果渲染；
+                     capture_screenshot.ts 与 profile_analyze.ts 导出自己的结果渲染（单元测试直接调）
+scripts/copy-references.mjs  build 的后半段：Docs/Embedded/{workflow,script_ref,usl_ref} → dist/references/
+dist/references/     构建产物的一部分：文档命令在 bundle 旁读它（skill 连同 UnityUse.mjs 一起分发）
+tests/               fake-unity、frames + fixtures、golden-*、record-golden、smoke-bundle、docSections（文档命令怎么查）、
+                     helpers + 单元测试
 ```
 
 `src/relaxedEscapes.ts` 不手改：它是 .NET 的 `JavaScriptEncoder.UnsafeRelaxedJsonEscaping` 在绑定的
@@ -148,9 +174,18 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
   Console 读入不识别 BOM，U+FEFF 也不算 `char.IsWhiteSpace`——只灌一个 BOM 进去，两个引擎都把它当代码发出去）。
   进程内的测试用 `run()` 的 `options.stdin` 或 `makeHarness({ stdin })` 喂
 - **C# 的文本规则走 `dotnetText.ts`，不要用 JS 的同名词**：`trim()` 的空白集与 `char.IsWhiteSpace` 两头都不一样
-  （JS 多 U+FEFF、少 U+0085）；`Date.parse` 也不是 `DateTime.TryParse`（它接受 `2026-02-30` 这种不存在的日期）。
+  （JS 多 U+FEFF、少 U+0085）；数字解析器（`int.TryParse` / `float.TryParse`）的空白集比 `char.IsWhiteSpace`
+  **更窄**——只认 ASCII 空格和 U+0009–U+000D（NBSP / U+0085 / U+3000 都拒，见 `trimNumberWhite`）；`bool.TryParse`
+  认的仍是 `char.IsWhiteSpace` 全集。`tryParseSingle` 照 `float.TryParse(NumberStyles.Float, InvariantCulture)`：
+  单精度（`Math.fround`）、溢出成 `±Infinity`、下溢成带符号的 0、`NaN`/`Infinity` 不分大小写。
+  `Date.parse` 也不是 `DateTime.TryParse`（它接受 `2026-02-30` 这种不存在的日期）。
   `tryParseTimestamp` 返回的是 .NET 那种**本地墙上时钟的 ticks**：带偏移的时间戳先换算到本机时区，不带的照原样——
   C# 比较的就是这个数
+- **参数字典与单精度数**：`click_ui` / `fill_input_field` / `run_usl` 在 C# 里填一个稀疏的
+  `Dictionary<string, object?>` 再缩进序列化成文本上送——这里走 `jsonDocument`（只写给定的键、保插入顺序、
+  默认编码器、两格缩进）。`--pos` / `--at` 解析的是单精度浮点数（`Single` / `wireSingle`）：`NaN` 与 `±Infinity`
+  **解析阶段通过**，真正往线上写的时候由 `wireSingle` 抛出 System.Text.Json 自己的拒绝文案——必须在
+  `runWithConnection` 的 action 里序列化，好让拒绝和 C# 一样落进 connection 类错误（退出码 3）
 - **`--args` 不是透传，是"读成 `Dictionary<string, object>` 再写出去"**（`asArguments`）：重复的键留在第一次
   出现的位置、取最后一次的值；字符串值按默认编码器重写（孤立代理项写成 `\uFFFD`）；其余值（数字、嵌套文档）
   原样抄。`--args-file` 优先于 `--args`，读文件时吃掉 BOM
@@ -159,11 +194,17 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
   也只损失一轮；500ms 一轮，deadline 兜底，超时报 timeout 类（退出码 5）。无 `--since` 时首轮只记地板（已存在
   的最新匹配），之后只认严格更新的条目。`--json` 下由本侧合成的文档用**默认编码器**抄条目
   （`writeValueDefaultEncoded`，`+` 写成 `\u002B`）——与响应管线重写时用的宽松编码器不是一回事
+- **异步任务怎么等**（`scan_tests` / `run_tests` 的桩，`click_ui` / `run_usl` / `capture_screenshot` 的异步路径）：
+  `taskAnchor` 从结果里取 `task_id`、从**信封**里取 `timestamp`，`Wait:` 行是
+  `await_log --filter "task completed id=<task_id>" --since "<信封时间戳>"`。锚点只能是信封的时间戳，永远不是
+  本地时钟。`capture_screenshot` 等文件落盘同样有上限（10 秒，300ms 一探）：到点没等到就说没看到
+  （`File not visible locally yet — …`），任务的完成标记才是裁决；远程 Player 不找文件
 - **大小写**：C# 的 `ToLowerInvariant` / `ToUpperInvariant` 是一对一的简单映射（`ß` 还是 `ß`、`ﬁ` 还是 `ﬁ`），
   JS 的 `toUpperCase()` 会把它们拼开（`SS`、`FI`）。只拿来比较关键词时用 `toLowerCase()` 即可；结果要进输出的，
   按码点逐个映射、映射后长度变了的保留原字符（`get_logs` 的 `upperSimple`）
 - **选项名大小写**：每个命令的 `FlagSpec` 必须写明 `ignoreCase`，照抄 C# 那个命令的
-  `HashSet` 比较器——多数是 `OrdinalIgnoreCase`，个别用默认比较器（区分大小写：`status`、`play_mode`）
+  `HashSet` 比较器——多数是 `OrdinalIgnoreCase`，五个用默认比较器（区分大小写：`status`、`play_mode`、
+  `click_ui`、`fill_input_field`、`run_usl`）
 - **读 Unity 的响应只用 `JsonElement`**（`JsonElement.parse(frame)`），不用 `JSON.parse`：命令靠
   C# `JsonElement` 的几条规矩决定输出，缺一条输出就不同——
   - `get(key)` 对非对象**会抛**（C# `TryGetProperty` 也抛），所以 C# 里的 `a.TryGetProperty("x") || …`
@@ -173,10 +214,15 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
     current state of the object.`、`One of the identified items was in an invalid format.`）——
     `list_addons` 把 `ex.Message` 原样打给用户
   - `getString()` 只认字符串；C# 未加检查直接调 `GetString()` 的地方用 `readString()`（JSON null 读成 null）；
+    在 C# 字符串插值里用 `GetStringProperty` 时 null 会插成空串——这里用 `text(obj, name)`，别把 `stringProperty`
+    直接塞进模板字符串（会印出 `"null"`）；
     C# 的索引器 / `GetProperty`（键必须在）用 `property()`——缺席时抛的是 KeyNotFoundException 的裸文案
-  - 数字记号原样保留（`raw`）：`status` 打印任务的 `result` 用 `GetRawText()`
-  - 兜底的 `catch` 里**先放行 `ExitNow`**，其余照 C# 的 catch 范围处理（`catch (JsonException)` 只对应
-    `JsonSyntaxError`；`JsonReadError` 该往上抛就抛）
+  - 数字记号原样保留（`raw`）：`status` 打印任务的 `result` 用 `GetRawText()`；`profile_analyze` 把整份响应
+    缩进重写（`stringifyElementIndented`：两格缩进、空容器 `[]`/`{}`、默认编码器、数字原样、重复键保留；
+    孤立 UTF-16 代理项同样抛，被命令的 catch 兜住后回退打印原帧）
+  - 兜底的 `catch` 里**先放行 `ExitNow`**（包括 `autoConnect.ts` 的连接包装器——命令在 action 里调
+    `exitWithCurrentCode` 不能被吃成 connection 错误），其余照 C# 的 catch 范围处理（`catch (JsonException)`
+    只对应 `JsonSyntaxError`；`JsonReadError` 该往上抛就抛）
 - **`emitRawJson` 与 `processResponse` 的先后顺序照抄 C#**，不是笔误：多数命令先 `emitRawJson`
   （`--json` 下失败响应归一后打到 **stdout**）；`refresh_assets` 先 `processResponse`（失败信封打到
   **stderr**、stdout 为空）再验形状、最后才 `emitRawJson`
@@ -184,8 +230,9 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
   `JsonReadError` 的文案与 .NET 异常逐字相同，所以这条路径两个引擎输出一致——命令里**不要**随手把
   `JsonReadError` 吞掉或改写
 - **文本里的数字走 `dotnetNumber.ts`**：`double.ToString()`（`formatDouble`，科学计数法阈值与 JS 不同）、
-  `F1`（`formatFixed`，按**精确二进制值**四舍六入五成双）、`0.#` / `0.0##`（`formatCustom`，先缩到
-  15 位有效数字再**远离零**舍入）、`GetSingle():F0`、`Math.Round`。C# 的布尔插值是 `True` / `False`
+  `F1`（`formatFixed`，按**精确二进制值**四舍六入五成双）、`0.#` / `0.0##`（`formatCustom(value, minDecimals, maxDecimals)`——
+  第二参是**最少**小数位、第三参是**最多总**小数位，`0.0##` 是 `(v, 1, 3)` 不是 `(v, 1, 2)`，先缩到 15 位有效数字再
+  **远离零**舍入）、`GetSingle():F0`、`Math.Round`。C# 的布尔插值是 `True` / `False`
 - **发命令的命令走 `runWithConnection(ctx, action)`**：拿到的是已通过 ping 验证的连接，
   action 里只管 `connection.sendCommand(command, parameters, timeoutMs)`。action 抛出的四种
   错误由它映射成退出码——发出去之后超时（timeout, 5）和断连（connection, 3）**绝不重发**，
@@ -194,13 +241,16 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
   "等一个可能永远不来的应答"都必须有截止时间——漏一个就是挂死，不是报错
 - **ping 的结果按模型读**：缺字段取模型默认值，类型不对算 `Malformed ping response`（C# 的
   模型绑定就是这么严）。别把线上 JSON 原样透传成结果
-- **版本号注入**：tsdown 0.14.2 的 `define` / `env` 静默不生效（实测），版本与 build 串由
-  `tsdown.config.ts` 的插件在打包时替换 `src/buildInfo.ts`；从源码直跑时看到的是占位符
-  `0.0.0-dev`。`package.json` 的 version 由 `tools/sync-package-version.ps1` 同步，勿手改
+- **打包时替换的两个模块**：tsdown 0.14.2 的 `define` / `env` 静默不生效（实测），`tsdown.config.ts` 的插件
+  `stampBuildModules` 在打包时替换两份源码：①`src/buildInfo.ts` 注入真实版本与 build 串（从源码直跑时是占位符
+  `0.0.0-dev`；`package.json` 的 version 由 `tools/sync-package-version.ps1` 同步，勿手改）；②`src/docsRoots.ts`
+  去掉指向仓库 `Docs/Embedded` 的第二根，只留 bundle 旁的 `references/`（由 `scripts/copy-references.mjs` 在
+  `pnpm run build` 末尾拷进去）。文档命令 `script_ref` / `usl_ref` 走 `CliIo.write`（对应 `Console.Write`，不加换行），
+  `workflow` 走 `ctx.out`（对应 `Console.WriteLine`，补一个换行）
 
 ## 有意的差异
 
-- 换行一律 LF（C# 引擎在 Windows 上是 CRLF）
+- 换行一律 LF（C# 引擎在 Windows 上是 CRLF；文档命令打印的 markdown 文件原样保留磁盘上的换行）
 - 颜色只在 TTY 上以 ANSI 输出（C# 走 `Console.ForegroundColor`，重定向时同样没有转义）
 - `version` 的 build 串带 `.ts` 后缀（`1.0.1+<sha>.ts`），便于支持时分辨引擎
 - `[UnityUse] ERROR:` 只有一行：C# 引擎把异常的整个调用栈也打到 stderr，这里把栈写进
@@ -218,6 +268,10 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
   `Invalid JSON for --args`，退出码同样是 2。上面几条差的是格式和措辞，这一条差的是报错内容，是经过取舍的：
   崩溃不是契约，照搬只是把 C# 的 bug 变成两份。它没有黄金（黄金的期望值只能来自 C# 的输出），由
   `tests/scriptTools.test.ts` 守着；C# 侧修好以后，把这两条用例加回 golden-cases.ts 重录即可
+- **文档章节名越出 catalog（如 `script_ref ../workflow/overview`）**：本引擎只按 catalog 里的章节名匹配，越界
+  的一律报 `Unknown section`（退出码 2）——与**装在仓库之外**的 UnityUse.exe 一致。C# 引擎的磁盘回退不折叠 `..`：
+  exe 往上五层是仓库根时（仓库里的构建、`Publish/` 下的副本）会顺着路径打出 `workflow/overview.md`。所以这条不进
+  黄金，由 `tests/moreTools.test.ts` 守着
 
 ## 契约对齐方式
 
@@ -262,3 +316,15 @@ C# 侧行为变了 → 重录黄金 → 测试变红 → 改 TS 实现。
   `ToLowerInvariant` / `ToUpperInvariant` 的一对一映射、`DateTime.TryParse` 的接受范围，都是在绑定的 .NET 10
   运行时上实测的探针。全套 662 项在进程内通过；`dist/UnityUse.mjs` 在 Node 24.12、Node 18.20、bun 1.3.9
   下的子进程回放各 446 项全绿
+- 2026-12-14：新增 `scan_tests` / `run_tests` / `click_ui` / `fill_input_field` / `run_usl` / `capture_screenshot` /
+  `profile_analyze` 与三个文档命令，命令面完整（冻结表 30 个命令全部有实现）。黄金 567 条（新增 122：测试桩与被拒；
+  `click_ui` 的按 id / 按坐标、三种后端裁决、被遮挡、无裁决、NaN 坐标、带 NBSP 的 `--id`；`fill_input_field` 的改与没改；
+  `run_usl` 的行数、内联代码、解析错误清单；截图的同步 / 异步 / 失败 / 文件已在 / 越界的坐标；`profile_analyze` 的整份
+  缩进文档与 dump；文档命令的报错路径）与仓库源码现构建的 UnityUse.exe 的输出、退出码、请求、保存的配对逐字段一致；
+  同一台机器多次完整录制逐字节相同，此前提交的 445 条一条未变。文档命令的 16 种打印（每一章、每种能选中它的节名写法）
+  不进黄金：录制时对 C# 引擎、bundle 冒烟时对构建产物逐一核对 `Docs/Embedded` 的文件；对已发布的 1.0.1 抽查了 5 种，也一致。
+  真实编辑器对照（只读命令：仓库构建的 UnityUse.exe 与 `dist/UnityUse.mjs` 在同一目录先后运行，互相读对方保存的配对）
+  83 项一致，顺带查出并修了 `pair --json` 的 `default_value`（黄金 `pair-addon-params-json`）。
+  `float.TryParse` 的溢出 / 下溢 / NaN / 单精度舍入、`int.TryParse` 的空白集、`Dictionary<string, object?>` 的缩进序列化、
+  `JsonSerializer.Serialize<JsonElement>` 的缩进写出（空容器、重复键、孤立代理项），都是在绑定的 .NET 10 运行时上实测的探针。
+  全套 796 项在进程内通过；`dist/UnityUse.mjs` 在 Node 24.12、Node 18.20、bun 1.3.9 下的子进程回放各 569 项全绿

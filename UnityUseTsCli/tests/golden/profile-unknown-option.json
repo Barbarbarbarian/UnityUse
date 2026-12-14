@@ -1,0 +1,9 @@
+{
+  "id": "profile-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --frame. Did you mean --frames?\n",
+  "requests": [],
+  "saved": null
+}

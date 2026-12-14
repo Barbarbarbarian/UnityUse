@@ -1,0 +1,29 @@
+{
+  "id": "scan-tests-refused",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: No test assemblies found matching Fake.Tests\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "scan_test",
+      "params": {
+        "assembly_name": "Nope.Tests",
+        "category_name": null,
+        "test_mode": "edit"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "pair-addon-params-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\n  \"id\": null,\n  \"success\": true,\n  \"result\": {\n    \"success\": true,\n    \"project_name\": \"fakegame\",\n    \"unity_version\": \"2022.3.62f3c1\",\n    \"render_pipeline\": \"URP\",\n    \"current_scene\": \"SampleScene\",\n    \"is_playing\": false,\n    \"run_in_background\": true,\n    \"editor_interaction_mode\": \"no_throttling\",\n    \"package_is_link\": false,\n    \"package_path\": \"Packages/com.cybermaestro.unityuse\",\n    \"error\": null,\n    \"project_path\": \"<PROJECT:fakegame>\",\n    \"is_editor\": true,\n    \"addons\": [\n      {\n        \"path\": \"Assets/Addons/build-scene.ucmd\",\n        \"name\": \"build-scene\",\n        \"description\": \"Builds the garden\",\n        \"category\": \"Scene\",\n        \"parameters\": [\n          {\n            \"name\": \"level\",\n            \"type\": \"int\",\n            \"default_value\": \"3\",\n            \"description\": \"How deep to build\"\n          },\n          {\n            \"name\": \"quiet\",\n            \"type\": \"bool\",\n            \"default_value\": null,\n            \"description\": null\n          },\n          {\n            \"name\": \"label\",\n            \"type\": \"string\",\n            \"default_value\": null,\n            \"description\": null\n          }\n        ]\n      },\n      {\n        \"path\": \"Assets/probe.ucmd\",\n        \"name\": \"probe\",\n        \"description\": \"\",\n        \"category\": \"\",\n        \"parameters\": []\n      },\n      {\n        \"path\": \"\",\n        \"name\": \"\",\n        \"description\": null,\n        \"category\": null,\n        \"parameters\": null\n      }\n    ]\n  }\n}\n",
+  "stderr": "Pairing with: fakegame (<PROJECT:fakegame>) — matched by project path\n[unityuse] connection dir created: <CWD>/.unityuse (it follows the process CWD — verify this is your intended working root) | keep it out of version control: add '.unityuse/' to .gitignore\n",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": {
+        "include_addons": true
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":\"<PROJECT:fakegame>\"}"
+}

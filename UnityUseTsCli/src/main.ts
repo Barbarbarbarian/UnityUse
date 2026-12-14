@@ -16,13 +16,16 @@ function createProcessIo(): CliIo & { flush(): Promise<void> } {
   const colorizes = (stream: NodeJS.WriteStream): boolean =>
     stream.isTTY === true && process.env['NO_COLOR'] === undefined
   const pending = new Set<Promise<void>>()
-  const write = (stream: NodeJS.WriteStream, text: string, style?: Style): void => {
-    const body = style !== undefined && colorizes(stream) ? SGR[style] + text + SGR_RESET : text
+  const send = (stream: NodeJS.WriteStream, text: string): void => {
     const done = new Promise<void>((resolve) => {
-      stream.write(`${body}\n`, () => resolve())
+      stream.write(text, () => resolve())
     })
     pending.add(done)
     void done.then(() => pending.delete(done))
+  }
+  const write = (stream: NodeJS.WriteStream, text: string, style?: Style): void => {
+    const body = style !== undefined && colorizes(stream) ? SGR[style] + text + SGR_RESET : text
+    send(stream, `${body}\n`)
   }
   // A reader that hung up (`UnityUse help | head -1`) is not this process's error.
   // Console.WriteLine ignores it in the C# engine; without a listener it would crash here.
@@ -30,6 +33,7 @@ function createProcessIo(): CliIo & { flush(): Promise<void> } {
   process.stderr.on('error', () => {})
   return {
     out: (line, style) => write(process.stdout, line, style),
+    write: (text) => send(process.stdout, text),
     err: (line, style) => write(process.stderr, line, style),
     flush: async () => {
       await Promise.all([...pending])

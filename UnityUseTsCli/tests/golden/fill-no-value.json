@@ -1,0 +1,9 @@
+{
+  "id": "fill-no-value",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: --value=<text> is required\n",
+  "requests": [],
+  "saved": null
+}

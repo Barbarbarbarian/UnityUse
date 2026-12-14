@@ -1,0 +1,9 @@
+{
+  "id": "usl-no-script-json",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "{\n  \"id\": null,\n  \"success\": false,\n  \"error\": {\n    \"message\": \"run_usl requires a script: \\u003Cfile\\u003E or --code=\\u003Csource\\u003E\",\n    \"type\": \"cli\",\n    \"exit_code\": 2,\n    \"retryable\": false\n  },\n  \"_reminder\": null\n}\n",
+  "requests": [],
+  "saved": null
+}

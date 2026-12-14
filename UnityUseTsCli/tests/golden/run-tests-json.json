@@ -1,0 +1,33 @@
+{
+  "id": "run-tests-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"task_id\":\"task_tests_a91c\",\"status\":\"working\",\"message\":\"Tests scheduled (task task_tests_a91c)\",\"error\":null},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "run_tests",
+      "params": {
+        "assembly_name": null,
+        "category_name": null,
+        "fixture_name": null,
+        "force": false,
+        "include_tool_tests": false,
+        "test_mode": "edit",
+        "test_name": null
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

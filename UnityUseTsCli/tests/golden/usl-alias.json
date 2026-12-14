@@ -1,0 +1,9 @@
+{
+  "id": "usl-alias",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Command not found: 'usl'. Type 'help' for available commands.\n",
+  "requests": [],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

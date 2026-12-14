@@ -1,0 +1,29 @@
+{
+  "id": "profile-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"capture\":{\"frames_scanned\":120,\"first_frame\":1840,\"last_frame\":1959,\"gpu_time_available\":true,\"is_recording\":true},\"window\":{\"min_ms\":4.1,\"avg_ms\":16.702,\"max_ms\":38.914},\"truncated\":false,\"worst_frames\":[{\"frame_index\":1904,\"total_ms\":38.914,\"gpu_ms\":21.5,\"wait_dominant\":true,\"wait_pct_of_frame\":42.75,\"neighbor_frames\":[{\"frame_index\":1903,\"ms\":16.6},{\"frame_index\":1904,\"ms\":38.914},{\"frame_index\":1905,\"ms\":16.7}],\"user_markers\":[{\"marker\":\"EnemyAI.Update\",\"count\":240,\"self_ms\":3.2,\"total_ms\":18.4,\"gc_bytes\":0}],\"render_thread_available\":true,\"render_thread_ms\":9.8,\"render_markers\":[{\"marker\":\"UI.Batch\",\"count\":12,\"self_ms\":4.4,\"total_ms\":6.1,\"gc_bytes\":0}],\"frame_logs\":[{\"level\":\"Warning\",\"message\":\"There are 2 audio listeners in the scene\"}],\"frame_logs_total\":3,\"hot_path\":[{\"depth\":0,\"marker\":\"PlayerLoop\",\"total_ms\":38.9,\"self_ms\":0.1,\"pct_of_frame\":100.0},{\"depth\":1,\"marker\":\"Update.ScriptRunBehaviourUpdate\",\"total_ms\":25,\"self_ms\":0.4,\"pct_of_frame\":64.25},{\"depth\":2,\"marker\":\"EnemyAI.Update\",\"total_ms\":18.4,\"self_ms\":3.2,\"pct_of_frame\":47.28}],\"top_self_time\":[{\"marker\":\"GC.Collect\",\"count\":1,\"self_ms\":6.2,\"total_ms\":6.2,\"gc_bytes\":0}],\"top_gc_alloc\":[{\"marker\":\"EnemyAI.Update\",\"count\":240,\"self_ms\":0,\"total_ms\":0,\"gc_bytes\":81920}]},{\"frame_index\":1866,\"total_ms\":22.5,\"gpu_ms\":0,\"render_thread_available\":false,\"render_thread_note\":\"RenderThread.Main\"}],\"dump_path\":\"Logs/profile_analyze_20261211_101500.txt\",\"dump_error\":null},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "profile_analyze",
+      "params": {
+        "dump_path": null,
+        "frames": 120,
+        "top": 3
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

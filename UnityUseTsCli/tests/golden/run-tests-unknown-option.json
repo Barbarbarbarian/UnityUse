@@ -1,0 +1,9 @@
+{
+  "id": "run-tests-unknown-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --fixtures. Did you mean --fixture?\n",
+  "requests": [],
+  "saved": null
+}

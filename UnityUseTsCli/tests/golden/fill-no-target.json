@@ -1,0 +1,9 @@
+{
+  "id": "fill-no-target",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: fill_input_field requires a target: <path> or --id=N\n",
+  "requests": [],
+  "saved": null
+}

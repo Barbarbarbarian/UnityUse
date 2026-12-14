@@ -1,0 +1,27 @@
+{
+  "id": "click-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"target_path\":\"Canvas/Menu/StartButton\",\"backend\":\"dispatch\",\"screen_pos\":[512.5,384.25],\"handlers_invoked\":[\"Button.onClick\",\"IPointerClickHandler.OnPointerClick\"],\"raycast_top_path\":\"Canvas/Menu/StartButton\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "click_ui",
+      "params": {
+        "path": "Canvas/Menu/StartButton"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

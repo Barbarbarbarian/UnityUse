@@ -7,6 +7,7 @@ import { createFileLog } from '../../UnityUseTsCore/src/node/log.ts'
 import type { FileLog } from '../../UnityUseTsCore/src/node/log.ts'
 import commandDetails from './command-details.json' with { type: 'json' }
 import { UNITY_COMMANDS } from './commands/index.ts'
+import type { UnityCommand } from './commands/index.ts'
 import { ExitNow, writeError } from './context.ts'
 import type { RunContext, StdinSource } from './context.ts'
 import type { CliIo } from './io.ts'
@@ -66,6 +67,7 @@ export async function run(argv: readonly string[], io: CliIo, options: RunOption
     stdin: options.stdin ?? processStdin(),
     exitCode: 0,
     out: (line, style) => io.out(line, style),
+    write: (text) => io.write(text),
     err: (line, style) => io.err(line, style),
   }
 
@@ -88,13 +90,16 @@ export async function run(argv: readonly string[], io: CliIo, options: RunOption
 
 /** The interpreter with the full frozen surface: the five local commands from its
  * constructor, then every Unity-facing command in table order. The long help text
- * comes from src/command-details.json for every command alike, ported or not. */
-function createInterpreter(): CommandInterpreter {
+ * comes from src/command-details.json for every command alike.
+ *
+ * `implementations` is the registry to draw from — the real one, unless a test
+ * wants to see what a missing entry does. */
+export function createInterpreter(implementations: Readonly<Record<string, UnityCommand>> = UNITY_COMMANDS): CommandInterpreter {
   const interpreter = new CommandInterpreter()
   for (const meta of COMMAND_TABLE) {
     if (interpreter.has(meta.name)) continue
     const detail = COMMAND_DETAILS[meta.name] ?? null
-    const implementation = UNITY_COMMANDS[meta.name]
+    const implementation = implementations[meta.name]
     interpreter.addCommand(
       implementation === undefined
         ? { ...meta, detail, validate: () => true, execute: notYetPorted(meta.name) }
@@ -104,8 +109,10 @@ function createInterpreter(): CommandInterpreter {
   return interpreter
 }
 
-/** Stand-in for a command of the frozen surface this engine does not implement yet:
- * listed by `help` like the C# engine lists it, refused clearly when invoked. */
+/** Stand-in for a command of the frozen surface without an implementation: listed
+ * by `help` like the C# engine lists it, refused clearly when invoked. The surface
+ * is complete today (tests/cli.test.ts locks it) — this is what a re-shot baseline
+ * meets until its new command is ported, never a silent "success". */
 function notYetPorted(name: string): Command['execute'] {
   return (_params, ctx) => {
     writeError(ctx, `'${name}' is not available in this build of the TypeScript CLI yet`, 'cli')

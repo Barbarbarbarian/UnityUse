@@ -1,0 +1,9 @@
+{
+  "id": "docs-script-ref-dot-md",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown section 'safety.md' for script_ref. Available: addon, builtin, csharp_diff, safety\n",
+  "requests": [],
+  "saved": null
+}

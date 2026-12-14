@@ -1,0 +1,9 @@
+{
+  "id": "click-no-target",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: click_ui requires a target: <path>, --id=N, or --pos=x,y\n",
+  "requests": [],
+  "saved": null
+}

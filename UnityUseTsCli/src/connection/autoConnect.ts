@@ -17,7 +17,7 @@
  * error — nobody knows whether Unity already ran it.
  */
 
-import { writeError } from '../context.ts'
+import { ExitNow, writeError } from '../context.ts'
 import { exitWithCurrentCode } from '../context.ts'
 import type { RunContext } from '../context.ts'
 import { isTcp, saveConnection, tryLoadConnection } from './config.ts'
@@ -251,6 +251,8 @@ async function attemptWithConnection<T>(
     try {
       return await action(connection)
     } catch (error) {
+      // A command that ended the run from inside (Environment.Exit in the C# engine) is not a failure of the connection
+      if (error instanceof ExitNow) throw error
       // A failure while receiving happened after the command was delivered: never retried
       if (error instanceof ResponseReceiveError) {
         writeError(ctx, error.message, 'connection')

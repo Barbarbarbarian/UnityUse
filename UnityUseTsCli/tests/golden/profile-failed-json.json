@@ -1,0 +1,29 @@
+{
+  "id": "profile-failed-json",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "{\"id\":\"<ID>\",\"success\":false,\"error\":{\"message\":\"Profiler module not available in a Runtime Player\",\"type\":\"unity\",\"exit_code\":1,\"retryable\":false},\"result\":{\"success\":false,\"error\":\"Profiler module not available in a Runtime Player\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "profile_analyze",
+      "params": {
+        "dump_path": null,
+        "frames": 120,
+        "top": 3
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

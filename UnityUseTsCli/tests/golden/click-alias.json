@@ -1,0 +1,27 @@
+{
+  "id": "click-alias",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Clicked: Canvas/Menu/StartButton at (512,384) (backend: dispatch)\nRaycast top: Canvas/Menu/StartButton\nHandlers: Button.onClick,IPointerClickHandler.OnPointerClick\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "click_ui",
+      "params": {
+        "path": "Canvas/Menu/StartButton"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

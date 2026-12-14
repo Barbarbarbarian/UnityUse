@@ -1,0 +1,9 @@
+{
+  "id": "shot-bad-grid-text",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid value for --grid: 'wide' (expected an integer)\n",
+  "requests": [],
+  "saved": null
+}

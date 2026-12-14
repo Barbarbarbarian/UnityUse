@@ -1,0 +1,9 @@
+{
+  "id": "shot-bad-grid-zero",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid value for --grid: '0' (expected a positive pixel spacing)\n",
+  "requests": [],
+  "saved": null
+}

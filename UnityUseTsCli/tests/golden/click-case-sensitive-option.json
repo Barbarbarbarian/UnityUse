@@ -1,0 +1,9 @@
+{
+  "id": "click-case-sensitive-option",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: --ID. Did you mean --id?\n",
+  "requests": [],
+  "saved": null
+}

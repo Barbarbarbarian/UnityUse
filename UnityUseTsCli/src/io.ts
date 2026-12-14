@@ -16,6 +16,9 @@ export type Style = 'red' | 'dim' | 'yellow'
 export interface CliIo {
   /** One line to the data channel (stdout). The newline is the sink's. */
   out(line: string, style?: Style): void
+  /** Text to the data channel exactly as given, newline or none — Console.Write
+   * (the documentation commands print their files as they are). */
+  write(text: string): void
   /** One line to the diagnostics channel (stderr). The newline is the sink's. */
   err(line: string, style?: Style): void
 }

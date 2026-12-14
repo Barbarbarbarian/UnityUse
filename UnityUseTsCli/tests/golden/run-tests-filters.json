@@ -1,0 +1,33 @@
+{
+  "id": "run-tests-filters",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "Tests scheduled (task task_tests_a91c)\nTask: task_tests_a91c\nWait: UnityUse await_log --filter \"task completed id=task_tests_a91c\" --since \"2026-01-02T03:04:05.6789012+00:00\"\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "run_tests",
+      "params": {
+        "assembly_name": "MyGame.Tests",
+        "category_name": "Fast",
+        "fixture_name": "MyGame.PlayerTests",
+        "force": true,
+        "include_tool_tests": true,
+        "test_mode": "edit",
+        "test_name": "MyGame.PlayerTests.Moves"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

@@ -173,6 +173,9 @@ test('pair with no argument and several candidates, --json: a typed envelope who
     out: (line) => {
       stdout += `${line}\n`
     },
+    write: (text) => {
+      stdout += text
+    },
     err: (line) => {
       stderr += `${line}\n`
     },

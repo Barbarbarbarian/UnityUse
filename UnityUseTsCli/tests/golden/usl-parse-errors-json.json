@@ -1,0 +1,27 @@
+{
+  "id": "usl-parse-errors-json",
+  "env": {},
+  "exitCode": 1,
+  "stdout": "{\"id\":\"<ID>\",\"success\":false,\"error\":{\"message\":\"2 syntax errors in script\",\"type\":\"unity\",\"exit_code\":1,\"retryable\":false},\"result\":{\"success\":false,\"error\":\"2 syntax errors in script\",\"parse_errors\":[{\"line\":3,\"message\":\"Unknown verb: clik\",\"hint\":\"did you mean click?\"},{\"line\":7,\"message\":\"Target not found: Canvas/Nope\",\"hint\":null},{\"message\":\"no line number reads as 0\"},{}]},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "run_usl",
+      "params": {
+        "script_path": "Temp/broken.usl"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

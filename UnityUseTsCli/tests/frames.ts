@@ -700,6 +700,131 @@ export const FRAMES = {
     count: 2,
   }),
 
+  // ── scan_tests / run_tests: task stubs, printed by the same renderer as refresh_assets' ──
+  testsScanStub: okFrame({
+    success: true,
+    task_id: 'task_scan_3f9c',
+    status: 'working',
+    completion_marker: 'scan_test finished id=task_scan_3f9c',
+    message: 'Scanning EditMode tests (task task_scan_3f9c)',
+    error: null,
+  }),
+  testsRunStub: okFrame({ success: true, task_id: 'task_tests_a91c', status: 'working', message: 'Tests scheduled (task task_tests_a91c)', error: null }),
+  testsRefused: okFrame({ success: false, status: 'error', message: 'No test assemblies found matching Fake.Tests', task_id: null, error: null }),
+
+  // ── click_ui ──
+  /** The dispatch backend: clicked, validated by raycast, the handlers that ran. */
+  clickDispatch: tokenFrame({
+    success: true,
+    target_path: 'Canvas/Menu/StartButton',
+    backend: 'dispatch',
+    screen_pos: [num('512.5'), num('384.25')],
+    handlers_invoked: ['Button.onClick', 'IPointerClickHandler.OnPointerClick'],
+    raycast_top_path: 'Canvas/Menu/StartButton',
+  }),
+  /** The injected backend: one task spanning two frames. */
+  clickReal: tokenFrame({
+    success: true,
+    target_path: 'Canvas/Menu/StartButton',
+    backend: 'injected',
+    task_id: 'task_usl_5c21',
+    screen_pos: [num('512.0'), num('384.0')],
+    handlers_invoked: 'dispatched by the input module',
+    warning: 'goes through the input module: the task spans two frames',
+  }),
+  clickBlocked: okFrame({ success: false, error: 'Target Canvas/Menu/StartButton is covered by Canvas/Modal/Backdrop (raycast top: Canvas/Modal/Backdrop)' }),
+  clickNoVerdict: okFrame({ error: 'no success field at all' }),
+  clickSparse: okFrame({ success: true }),
+
+  // ── fill_input_field ──
+  fillChanged: okFrame({
+    success: true,
+    target_path: 'Canvas/Dialog/NameField',
+    field_type: 'TMP_InputField',
+    previous_value: '',
+    value_changed: true,
+    events_fired: ['onValueChanged'],
+    note: 'onEndEdit / onSubmit do not fire from an assignment: pass --submit when the game commits on end-edit',
+  }),
+  fillNoChange: okFrame({ success: true, target_path: 'Canvas/Dialog/NameField', field_type: 'UnityEngine.UI.InputField', previous_value: 'Player One', value_changed: false, events_fired: [] }),
+  fillSubmitted: okFrame({ success: true, target_path: 'Canvas/Dialog/NameField', field_type: 'TMP_InputField', previous_value: null, value_changed: true, events_fired: 'onValueChanged,onEndEdit,onSubmit' }),
+  fillFailed: okFrame({ success: false, error: 'No TMP_InputField or InputField on Canvas/Dialog/NameField' }),
+
+  // ── run_usl ──
+  uslStarted: okFrame({ success: true, task_id: 'task_usl_9d4e', total_lines: 48, backend: 'dispatch', script_path: 'Assets/USL/login.usl' }),
+  /** Inline code: no script path to name. The line count as a number token and as text. */
+  uslInline: tokenFrame({ success: true, task_id: 'task_usl_1a2b', total_lines: num('1.0'), backend: 'injected' }),
+  uslLinesAsText: okFrame({ success: true, total_lines: 'twelve lines', backend: 'dispatch' }),
+  /** Nothing started: every syntax error, then the refusal. */
+  uslParseErrors: okFrame({
+    success: false,
+    error: '2 syntax errors in script',
+    parse_errors: [
+      { line: 3, message: 'Unknown verb: clik', hint: 'did you mean click?' },
+      { line: 7, message: 'Target not found: Canvas/Nope', hint: null },
+      { message: 'no line number reads as 0' },
+      {},
+    ],
+  }),
+  uslFailedBare: okFrame({ success: false }),
+
+  // ── capture_screenshot ──
+  shotSync: okFrame({ success: true, file_path: 'Temp/unityuse_screenshot_20261211_101112.png' }),
+  /** A scheduled capture: the file shows up later — or is there already, in a test. */
+  shotAsync: okFrame({ success: true, file_path: 'Temp/unityuse_shot_game.png', task_id: 'task_shot_77aa', message: 'Game view capture scheduled (written at end of frame)' }),
+  shotNoPath: okFrame({ success: true }),
+  shotFailed: okFrame({ success: false, error: 'No Scene view is open to capture' }),
+  shotFailedBare: okFrame({ success: false }),
+  shotFailedNullError: okFrame({ success: false, error: null }),
+  /** The file path on the response itself, without a result wrapper. */
+  shotBarePath: '{"id":"<ID>","success":true,"file_path":"Temp/bare.png","timestamp":"2026-01-02T03:04:05.6789012+00:00","protocol_version":1,"_reminder":null}',
+
+  // ── profile_analyze ──
+  /** A window with everything filled, and a second worst frame with almost nothing. */
+  profile: tokenFrame({
+    success: true,
+    capture: { frames_scanned: 120, first_frame: 1840, last_frame: 1959, gpu_time_available: true, is_recording: true },
+    window: { min_ms: num('4.1'), avg_ms: 16.702, max_ms: num('38.914') },
+    truncated: false,
+    worst_frames: [
+      {
+        frame_index: 1904,
+        total_ms: num('38.914'),
+        gpu_ms: 21.5,
+        wait_dominant: true,
+        wait_pct_of_frame: 42.75,
+        neighbor_frames: [{ frame_index: 1903, ms: 16.6 }, { frame_index: 1904, ms: num('38.914') }, { frame_index: 1905, ms: 16.7 }],
+        user_markers: [{ marker: 'EnemyAI.Update', count: 240, self_ms: 3.2, total_ms: 18.4, gc_bytes: 0 }],
+        render_thread_available: true,
+        render_thread_ms: 9.8,
+        render_markers: [{ marker: 'UI.Batch', count: 12, self_ms: 4.4, total_ms: 6.1, gc_bytes: 0 }],
+        frame_logs: [{ level: 'Warning', message: 'There are 2 audio listeners in the scene' }],
+        frame_logs_total: 3,
+        hot_path: [
+          { depth: 0, marker: 'PlayerLoop', total_ms: num('38.9'), self_ms: 0.1, pct_of_frame: num('100.0') },
+          { depth: 1, marker: 'Update.ScriptRunBehaviourUpdate', total_ms: 25.0, self_ms: 0.4, pct_of_frame: 64.25 },
+          { depth: 2, marker: 'EnemyAI.Update', total_ms: 18.4, self_ms: 3.2, pct_of_frame: 47.28 },
+        ],
+        top_self_time: [{ marker: 'GC.Collect', count: 1, self_ms: 6.2, total_ms: 6.2, gc_bytes: 0 }],
+        top_gc_alloc: [{ marker: 'EnemyAI.Update', count: 240, self_ms: 0.0, total_ms: 0.0, gc_bytes: 81920 }],
+      },
+      { frame_index: 1866, total_ms: 22.5, gpu_ms: 0, render_thread_available: false, render_thread_note: 'RenderThread.Main' },
+    ],
+    dump_path: 'Logs/profile_analyze_20261211_101500.txt',
+    dump_error: null,
+  }),
+  /** Nothing to analyze: the buffer is empty and nothing records; the dump was refused. */
+  profileThin: okFrame({
+    success: true,
+    capture: { frames_scanned: 0, first_frame: 0, last_frame: 0, gpu_time_available: false, is_recording: false },
+    truncated: true,
+    worst_frames: [],
+    dump_path: null,
+    dump_error: 'dump path escapes the project root: ../outside.txt',
+  }),
+  profileFailed: okFrame({ success: false, error: 'Profiler module not available in a Runtime Player' }),
+  profileFailedBare: okFrame({ success: false }),
+
   // ── the failure shapes the --json pipeline lifts into the standard envelope ──
   /** A Runtime Player's `{error: ...}` return: no success field to tell it by. */
   resultError: okFrame({ error: 'Object not found at path: Cameras/Nope' }),

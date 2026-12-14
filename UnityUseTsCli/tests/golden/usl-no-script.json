@@ -1,0 +1,9 @@
+{
+  "id": "usl-no-script",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: run_usl requires a script: <file> or --code=<source>\n",
+  "requests": [],
+  "saved": null
+}
