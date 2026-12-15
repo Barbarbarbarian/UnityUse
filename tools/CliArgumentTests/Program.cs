@@ -151,6 +151,42 @@ Check(sf != null && numPos.SequenceEqual(["-14568"]), "裸负数仍是位置参�
     Check(unknownShort == null, "未知单横线 =值形式仍报 Unknown option（按选项名报）");
 }
 
+// ── NU-177：get_logs 文本模式业务失败冒泡（契约级，TS parity 基准）──
+// Unity 侧拒绝（result.success=false + error）此前被渲染成 "Logs (0 entries):" 退出 0，
+// 与 --json 模式（归一失败信封 + 退出 1）结论相反
+(string stdoutText, string stderrText, int code) CaptureRender(string json)
+{
+    var outWriter = new StringWriter();
+    var errWriter = new StringWriter();
+    var savedOut = Console.Out;
+    var savedErr = Console.Error;
+    var savedCode = Environment.ExitCode;
+    Console.SetOut(outWriter);
+    Console.SetError(errWriter);
+    Environment.ExitCode = 0;
+    int code;
+    try { GetLogsRenderProbe.Render(json); }
+    finally
+    {
+        code = Environment.ExitCode;
+        Console.SetOut(savedOut);
+        Console.SetError(savedErr);
+        Environment.ExitCode = savedCode;
+    }
+    return (outWriter.ToString(), errWriter.ToString(), code);
+}
+
+var bizFailJson = "{\"id\":\"t1\",\"success\":true,\"result\":{\"success\":false,\"error\":\"Invalid regex pattern: [\",\"logs\":[]}}";
+var renderFail = CaptureRender(bizFailJson);
+Check(renderFail.code == 1, "NU-177: result.success=false → 退出码 1（与 --json 一致）");
+Check(renderFail.stderrText.Contains("Invalid regex pattern"), "NU-177: 业务失败消息进 stderr");
+Check(!renderFail.stdoutText.Contains("Logs (0 entries)"), "NU-177: 不再渲染成假绿日志头");
+var healthyJson = "{\"id\":\"t2\",\"success\":true,\"result\":{\"success\":true,\"total_matches\":1,\"logs\":[" +
+                 "{\"level\":\"error\",\"message\":\"boom\",\"timestamp\":\"2026-12-15T00:00:00Z\"}]}}";
+var renderOk = CaptureRender(healthyJson);
+Check(renderOk.code == 0 && renderOk.stdoutText.Contains("Logs (1 entries)") && renderOk.stdoutText.Contains("boom"),
+    "NU-177: 健康响应照常渲染，退出 0");
+
 Console.WriteLine($"cli argument parsing: passed={checks - failures} failed={failures}");
 return failures == 0 ? 0 : 1;
 
@@ -189,3 +225,7 @@ sealed class ParserProbe : UnityCommandBase
         TryParseScriptArgs(argsFile, argsJson, out scriptArgs);
 }
 
+sealed class GetLogsRenderProbe : GetLogsCommand
+{
+    public static void Render(string json) => PrintLogs(json);
+}

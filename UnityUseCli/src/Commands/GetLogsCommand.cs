@@ -102,7 +102,9 @@ Examples:
         });
     }
 
-    private static void PrintLogs(string jsonStr)
+    // NU-177：protected——文本模式的业务失败冒泡由 tools/CliArgumentTests 的渲染探针锁死
+    //（result.success=false → stderr + 退出 1，TS CLI parity 的基准）
+    protected static void PrintLogs(string jsonStr)
     {
         if (EmitRawJsonIfEnabled(jsonStr)) return;
 
@@ -116,6 +118,16 @@ Examples:
         {
             using var doc = JsonDocument.Parse(jsonStr);
             var root = doc.RootElement;
+
+            // NU-177：业务失败（result.success=false / result.error / result.errors[]）必须在文本
+            // 模式冒泡——此前只查顶层信封，Unity 侧拒绝（如非法 --filter 正则）被渲染成
+            // "Logs (0 entries):" 退出 0，与 --json 模式（归一失败信封 + 退出 1）结论相反。
+            // 与 --json 归一路径共用同一份三形态检测
+            if (DetectResponseFailure(root, out var errorMessage, out var errorType))
+            {
+                WriteError(errorMessage, errorType);
+                return;
+            }
 
             if (root.TryGetProperty("result", out var result) &&
                 result.ValueKind == JsonValueKind.Object)

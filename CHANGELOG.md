@@ -24,6 +24,9 @@ it became a derived field), not official release dates.
 - `pair` accepts POSIX drive-letter paths - `/c/Users/...` (Git Bash) and `/mnt/c/...` (WSL)
   now match the corresponding `C:\\...` project paths instead of resolving to `<current-drive>:\\c\\...`
   and missing; non-drive first segments (`/usr/...`) are not converted (NU-163)
+- `get_logs` text mode reports Unity-side business failures (e.g. an invalid `--filter` regex)
+  on stderr with exit code 1 instead of printing "Logs (0 entries):" and exiting 0 - the same
+  conclusion as `--json` mode on the same response (NU-177)
 
 ## [1.1.0] - UNRELEASED
 
