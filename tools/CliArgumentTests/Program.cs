@@ -103,8 +103,36 @@ Check(UnityUse.Cli.CliFramework.CliVersion.ProtocolVersion == UnityUse.Core.Mode
 Check(new UnityUse.Cli.CliFramework.CommandInterpreter().Commands.Any(c => c.Name == "version"),
     "version is a registered command");
 
+// ── NU-174：--args 单独一个引号字符不再崩溃。NormalizeJsonArgs 对 1 字符串
+// StartsWith/EndsWith 同一字符同时成立，[1..^1] 切负长度 → ArgumentOutOfRange
+// 逃逸成 unexpected CLI error；现在落"Invalid JSON for --args"用法错误 + 退出 2
+Check(ParserProbe.Normalize("\"") == "\"", "--args '\"' 单字符原样保留（不剥离不崩溃）");
+Check(ParserProbe.Normalize("'") == "'", "--args \"'\" 单字符原样保留");
+Check(ParserProbe.Normalize("'{}'") == "{}", "成对外层单引号仍剥离");
+Check(ParserProbe.Normalize("\"{\\\"a\\\":1}\"") == "{\"a\":1}", "成对外层双引号 + 反斜杠转义仍归一");
+{
+    bool argsOk = true;
+    var (noThrow, code) = ProbeExit(() => argsOk = ParserProbe.Args(null, "\"", out _));
+    Check(noThrow && !argsOk && code == 2, "--args '\"' 报用法错误退出 2（不再抛 internal）");
+    noThrow = ProbeExit(() => argsOk = ParserProbe.Args(null, "'", out _)).Item1;
+    Check(noThrow && !argsOk, "--args \"'\" 同样落用法错误（不崩溃）");
+    argsOk = true;
+    ProbeExit(() => argsOk = ParserProbe.Args(null, "{\"n\":\"Enemy\"}", out var parsed));
+    Check(argsOk, "合法 JSON --args 不回归");
+}
+
 Console.WriteLine($"cli argument parsing: passed={checks - failures} failed={failures}");
 return failures == 0 ? 0 : 1;
+
+// 探针内跑一个会 WriteError 的动作，回报 (未抛异常, 退出码)；恢复原退出码防污染后续断言
+(bool ok, int code) ProbeExit(Action act)
+{
+    var saved = Environment.ExitCode;
+    Environment.ExitCode = 0;
+    try { act(); return (true, Environment.ExitCode); }
+    catch { return (false, Environment.ExitCode); }
+    finally { Environment.ExitCode = saved; }
+}
 
 sealed class ParserProbe : UnityCommandBase
 {
@@ -124,4 +152,10 @@ sealed class ParserProbe : UnityCommandBase
     public static int Lev(string a, string b) => LevenshteinDistance(a, b);
 
     public static string Objects(List<string> names, int truncatedCreations) => FormatObjectsSummary(names, truncatedCreations);
+
+    public static string Normalize(string argsJson) => NormalizeJsonArgs(argsJson);
+
+    public static bool Args(string? argsFile, string? argsJson, out Dictionary<string, object>? scriptArgs) =>
+        TryParseScriptArgs(argsFile, argsJson, out scriptArgs);
 }
+

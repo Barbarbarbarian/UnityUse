@@ -981,12 +981,14 @@ public abstract class UnityCommandBase : Command
         argsJson = argsJson.Trim();
 
         // 1. Remove outer single quotes: '{"name":"Enemy"}' -> {"name":"Enemy"}
-        if (argsJson.StartsWith('\'') && argsJson.EndsWith('\''))
+        // NU-174：单字符引号（--args '"' / --args "'"）对同一字符 StartsWith/EndsWith 同时
+        // 成立，[1..^1] 会切出负长度崩溃——长度 < 2 不剥离，留给 JSON 解析报用法错误
+        if (argsJson.Length >= 2 && argsJson.StartsWith('\'') && argsJson.EndsWith('\''))
         {
             argsJson = argsJson[1..^1];
         }
         // 2. Remove outer double quotes: "{\"name\":\"Enemy\"}" -> {\"name\":\"Enemy\"}
-        else if (argsJson.StartsWith('"') && argsJson.EndsWith('"'))
+        else if (argsJson.Length >= 2 && argsJson.StartsWith('"') && argsJson.EndsWith('"'))
         {
             argsJson = argsJson[1..^1];
         }

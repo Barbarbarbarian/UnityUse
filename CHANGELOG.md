@@ -16,6 +16,18 @@ it became a derived field), not official release dates.
   bare name) said "the only instance" even with several instances live, contradicting the
   "N other instance(s) live" suffix on the same line - it now says "matched by pipe name" (NU-176)
 
+## [1.0.2] - UNRELEASED
+
+### Fixed
+
+- `pair` announcement: pairing by an exact pipe name (full name, `\\.\\pipe\\` form, or legacy
+  bare name) said "the only instance" even with several instances live, contradicting the
+  "N other instance(s) live" suffix on the same line - it now says "matched by pipe name" (NU-176)
+- `execute_*` `--args` with a lone quote character (`"` or `') crashed with an internal error
+  (quote-stripping went negative on a 1-char string); outer quotes are now only stripped when
+  actually paired, so the input lands in the normal "Invalid JSON for --args" usage error with
+  exit code 2 (NU-174)
+
 ## [1.1.0] - UNRELEASED
 
 ## [1.0.1] - 2026-12-07
