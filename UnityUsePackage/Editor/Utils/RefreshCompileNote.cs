@@ -67,6 +67,10 @@ namespace UnityUse.Editor.Utils
             /// <summary>本次刷新真正重建了的程序集（dll 的 LastWriteTimeUtc 不早于任务起点，NU-118）。
             /// pre-state 时未知、恒为空；完成裁决里由 RefreshTaskCoordinator 填。</summary>
             public List<string> compiled_assemblies = new();
+            /// <summary>NU-87：完成时仍不在编辑器编译集里的 Packages/ 包（"包名 (原因)" 条目，
+            /// 采集见 PackageResolutionScan）。非空 = 本轮编译不含它们的脚本/测试程序集——
+            /// 紧随的 run_tests 会缺整个测试程序集（D20 假绿），note 同步披露。</summary>
+            public List<string> missing_packages = new();
         }
 
         /// <summary>
@@ -255,6 +259,25 @@ namespace UnityUse.Editor.Utils
             return $"this refresh compiled {compiledAssemblies.Count} " +
                    $"{(compiledAssemblies.Count == 1 ? "assembly" : "assemblies")}: {shown}{more} — " +
                    "no script sources remain newer than their dlls.";
+        }
+
+        private const int MaxMissingInNote = 3;
+
+        /// <summary>
+        /// NU-87：完成裁决里"包不在本轮编译集"的披露（catch-up 补刷后仍缺失时追加）。此时刷新
+        /// 本身成功、state 多为 up_to_date，但被测包的整个测试程序集不在编译集——紧随的
+        /// run_tests 全绿是假绿（D20）。纯函数，headless 单测锁定。
+        /// </summary>
+        public static string MissingPackagesNote(List<string> missingPackages)
+        {
+            var shown = string.Join("; ", missingPackages.Take(MaxMissingInNote));
+            var more = missingPackages.Count > MaxMissingInNote
+                ? $" (+{missingPackages.Count - MaxMissingInNote} more)"
+                : "";
+            return $"{missingPackages.Count} package(s) under Packages/ are NOT part of the editor's compile set: " +
+                   $"{shown}{more} — their scripts and test assemblies are missing, so a green run_tests right now " +
+                   "would not include them (full list: missing_packages). Refresh again; if this persists, check the " +
+                   "package (valid package.json and asmdef) or restart the editor.";
         }
 
         private static string Truncate(string s)

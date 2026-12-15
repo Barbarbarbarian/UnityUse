@@ -134,6 +134,10 @@ cd UnityUseCli && dotnet run -- scan
 #      success, and the following run_tests goes green with that package's test assembly missing.
 #      Wait for the task completed marker, and for test runs read the result's per-assembly
 #      `assemblies[]` counts — compare totals against the previous run before declaring green.
+#      (1.0.2, NU-87: the mechanism is now understood — one refresh REGISTERS such a package but
+#      its compile set lags one round behind; refresh_assets self-heals with an in-task catch-up
+#      import+compile, and whatever is still missing is disclosed in the completion verdict's
+#      `missing_packages`. Keep the assemblies[] discipline anyway — it is the pull-truth check.)
 #   4. Entering play mode forces a compile that blocks on errors — check errors after play_mode
 #      timeouts instead of retrying blindly.
 #   5. BACKGROUND IS NOT A UNIVERSAL COMPILE/RELOAD GATE (Windows/macOS 2022.3.62f3c1):

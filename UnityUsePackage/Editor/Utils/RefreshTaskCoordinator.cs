@@ -25,6 +25,7 @@ namespace UnityUse.Editor.Utils
         private const string PhaseCompile = "compile";
         private const string PhaseReload = "reload";
         private const string PhaseWaitingForEdit = "waiting_for_edit";
+        private const string PhasePackageCatchup = "package_catchup";
         private const string NoOpStreakKey = "UnityUse.Refresh.NoOpStreak";
         private static readonly TimeSpan NoCompileQuietAfter = TimeSpan.FromSeconds(10);
         private static readonly TimeSpan NoReloadQuietAfter = TimeSpan.FromSeconds(2);
@@ -46,6 +47,8 @@ namespace UnityUse.Editor.Utils
             public bool reloadExpected;
             public bool unexpectedReload;
             public bool recoveredAfterReload;
+            /// <summary>NU-87：本任务是否已跑过缺包 catch-up 补刷（每任务至多一次，防循环）。</summary>
+            public bool packageCatchupDone;
             /// <summary>本次刷新的起点（import 之前）。完成裁决据此判断有没有 dll 被重建（NU-118）；
             /// 早于本字段加入的 payload 为空，此时退回 compileRequestedUtc。</summary>
             public string taskStartedUtc = "";
@@ -97,20 +100,7 @@ namespace UnityUse.Editor.Utils
 
                 // 必须早于 import：import 本身就可能触发编译并重写 dll（NU-118）
                 state.taskStartedUtc = UtcNow().ToString("o");
-
-                var importSw = Stopwatch.StartNew();
-                if (ImportOverrideForTest != null) ImportOverrideForTest();
-                else AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
-                state.importMs = importSw.ElapsedMilliseconds;
-                var importSanity = state.importMs > 60000 ? " (measurement may span a suspend gap)" : "";
-                Debug.Log($"[UnityUse] refresh import completed in {state.importMs}ms id={taskId}{importSanity} — compile requested next");
-
-                state.compileRequestedUtc = UtcNow().ToString("o");
-                Save(taskId, state);
-                TaskRegistry.SetPhase(taskId, PhaseCompile);
-                EditorCompileGate.MarkRequested(taskId);
-                RefreshStallWatchdog.Arm(taskId);
-                CompilationPipeline.RequestScriptCompilation();
+                RunImportAndCompile(taskId, state);
                 return true;
             }
             catch (Exception ex)
@@ -120,6 +110,31 @@ namespace UnityUse.Editor.Utils
                     verdict, ex.Message, "refresh_failed");
                 return false;
             }
+        }
+
+        /// <summary>
+        /// import + 编译请求（Execute 首轮与 NU-87 缺包 catch-up 补刷共用）。catch-up 场景下
+        /// 必须清掉首轮的编译完成标志——TickStarted 会拿旧 compileFinishedUtc 判"已静默"，
+        /// 不清就会在补刷编译启动前的空窗把任务提前收口。
+        /// </summary>
+        private static void RunImportAndCompile(string taskId, RefreshTaskState state)
+        {
+            var importSw = Stopwatch.StartNew();
+            if (ImportOverrideForTest != null) ImportOverrideForTest();
+            else AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport | ImportAssetOptions.ForceUpdate);
+            state.importMs = importSw.ElapsedMilliseconds;
+            var importSanity = state.importMs > 60000 ? " (measurement may span a suspend gap)" : "";
+            Debug.Log($"[UnityUse] refresh import completed in {state.importMs}ms id={taskId}{importSanity} — compile requested next");
+
+            state.compileFinished = false;
+            state.reloadExpected = false;
+            state.compileFinishedUtc = "";
+            state.compileRequestedUtc = UtcNow().ToString("o");
+            Save(taskId, state);
+            TaskRegistry.SetPhase(taskId, PhaseCompile);
+            EditorCompileGate.MarkRequested(taskId);
+            RefreshStallWatchdog.Arm(taskId);
+            CompilationPipeline.RequestScriptCompilation();
         }
 
         internal static void OnCompilationFinished(IReadOnlyCollection<string> taskIds)
@@ -350,6 +365,30 @@ namespace UnityUse.Editor.Utils
             EditorCompileGate.ClearRequest(taskId);
             RefreshStallWatchdog.Disarm(taskId);
 
+            // NU-87：完成前对账——Packages/ 下有包不在编辑器编译集（新增/改名 embedded 包的注册
+            // 与编译不同步，实测一轮 refresh 注册了包但编译没带上它）。同任务内先补一轮
+            // import+compile（至多一次）；补过仍缺失则不阻塞完成，裁决披露（run_tests 假绿防线）。
+            string? missingDisclosure = null;
+            if (status == TaskRegistry.StatusCompleted)
+            {
+                var missing = PackageResolutionScan.FindPackagesMissingFromCompile();
+                if (missing.Count > 0 && !state.packageCatchupDone)
+                {
+                    state.packageCatchupDone = true;
+                    Save(taskId, state);
+                    TaskRegistry.SetPhase(taskId, PhasePackageCatchup);
+                    Debug.Log($"[UnityUse] refresh: {missing.Count} package(s) missing from this compile " +
+                              $"({string.Join(", ", missing.Take(3))}) — running a catch-up import+compile id={taskId}");
+                    RunImportAndCompile(taskId, state);
+                    return;
+                }
+                if (missing.Count > 0)
+                {
+                    verdict.missing_packages = missing;
+                    missingDisclosure = RefreshCompileNote.MissingPackagesNote(missing);
+                }
+            }
+
             // NU-118：完成裁决里陈述这次刷新到底编译了什么。pre-state 对磁盘上尚未导入的新文件是盲的
             //（新建 asmdef 时 pre 与 post 都是 up_to_date），只有 dll 是否被重写能证明真编译发生过。
             var compiled = CollectCompiledAssemblies(state, status);
@@ -359,14 +398,19 @@ namespace UnityUse.Editor.Utils
                 if (verdict.state == RefreshCompileNote.StateUpToDate)
                     verdict.note = RefreshCompileNote.CompiledRefreshNote(compiled);
             }
+            // NU-87 披露在 compiled note 之后追加（上面的赋值语义是"本轮编译了什么"，不覆盖缺包事实）
+            if (missingDisclosure != null)
+                verdict.note = (verdict.note.Length > 0 ? verdict.note + " " : "") + missingDisclosure;
 
             // ILPP 等项目即使无可编译也会 reload：只有 pre/post 都 up_to_date 且没有任何 dll 被重建
             // 才是空刷；真实编译（pre stale/never/failed，或本次有 dll 重建）必须清零，不能靠
-            // reason=reloaded 区分。
+            // reason=reloaded 区分。有缺包披露时也不是空刷——"nothing to compile" 指针会把 agent
+            // 引离真正的动作（再来一轮 refresh 补包）。
             if (status == TaskRegistry.StatusCompleted &&
                 verdict.state == RefreshCompileNote.StateUpToDate &&
                 state.preState == RefreshCompileNote.StateUpToDate &&
-                compiled.Count == 0)
+                compiled.Count == 0 &&
+                verdict.missing_packages.Count == 0)
             {
                 var streak = SessionState.GetInt(NoOpStreakKey, 0) + 1;
                 SessionState.SetInt(NoOpStreakKey, streak);

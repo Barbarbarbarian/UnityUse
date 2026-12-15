@@ -36,6 +36,7 @@ namespace UnityUse.Test.Editor
             RefreshTaskCoordinator.CompiledAssembliesOverrideForTest = _ => new List<string>();
             SceneCommands.PlayModeOverrideForTest = null;
             RefreshTaskCoordinator.SetRecoveryForTest(true);
+            PackageResolutionScan.ResultOverrideForTest = () => new List<string>();
         }
 
         [TearDown]
@@ -51,6 +52,7 @@ namespace UnityUse.Test.Editor
             RefreshTaskCoordinator.ImportOverrideForTest = null;
             SceneCommands.PlayModeOverrideForTest = null;
             RefreshTaskCoordinator.SetRecoveryForTest(true);
+            PackageResolutionScan.ResultOverrideForTest = null;
             RefreshStallWatchdog.ClearForTest();
             EditorCompileGate.ClearForTest();
             PendingActionQueue.ClearForTest();
@@ -423,6 +425,66 @@ namespace UnityUse.Test.Editor
             TaskRegistry.RestoreForTest();
             RefreshTaskCoordinator.SetRecoveryForTest(false);
             RefreshTaskCoordinator.BeforePendingTick();
+        }
+
+        // ── NU-87：完成前缺包对账（Packages/ 包不在编译集 → 同任务 catch-up 补刷一轮；仍缺则披露）──
+
+        [Test]
+        public void MissingPackages_OnFirstCompletion_RunCatchUpImportInsteadOfCompleting()
+        {
+            var id = NewStartedTask(NoOpPayload);
+            var imports = 0;
+            RefreshTaskCoordinator.ImportOverrideForTest = () => imports++;
+            PackageResolutionScan.ResultOverrideForTest = () =>
+                new List<string> { "com.zbn.probe (resolved but not in this compile)" };
+
+            RefreshTaskCoordinator.BeforePendingTick();
+
+            var task = TaskRegistry.Get(id)!;
+            Assert.AreEqual(TaskRegistry.StatusWorking, task.status, "缺包未处理完不得收口——D20 的假绿正是收口太早");
+            Assert.AreEqual(1, imports, "catch-up 补刷了一轮 import");
+            Assert.AreEqual("compile", task.phase, "补刷后回到编译阶段");
+
+            // 包进编译集后正常收口（第二轮编译完成 + 静默）
+            PackageResolutionScan.ResultOverrideForTest = () => new List<string>();
+            MarkCompileFinishedAndSettled(id);
+            RefreshTaskCoordinator.BeforePendingTick();
+
+            Assert.AreEqual(TaskRegistry.StatusCompleted, TaskRegistry.Get(id)!.status);
+        }
+
+        [Test]
+        public void MissingPackages_AfterCatchUpStillMissing_CompletesWithDisclosure()
+        {
+            var id = NewStartedTask(NoOpPayload);
+            var imports = 0;
+            RefreshTaskCoordinator.ImportOverrideForTest = () => imports++;
+            var alwaysMissing = new List<string> { "com.zbn.probe (present under Packages/ but not resolved)" };
+            PackageResolutionScan.ResultOverrideForTest = () => alwaysMissing;
+
+            RefreshTaskCoordinator.BeforePendingTick();      // catch-up 一轮
+            MarkCompileFinishedAndSettled(id);
+            RefreshTaskCoordinator.BeforePendingTick();      // 仍缺 → 收口 + 披露（不再补刷）
+
+            var task = TaskRegistry.Get(id)!;
+            Assert.AreEqual(TaskRegistry.StatusCompleted, task.status, "补过一轮仍缺不阻塞完成——披露而非卡死");
+            Assert.AreEqual(1, imports, "catch-up 每任务至多一次，不循环");
+            var verdict = task.result!["script_compile"]!;
+            CollectionAssert.AreEqual(alwaysMissing, verdict["missing_packages"]!.ToObject<string[]>());
+            StringAssert.Contains("NOT part of the editor's compile set", verdict["note"]!.Value<string>());
+            StringAssert.Contains("green run_tests", verdict["note"]!.Value<string>(), "D20 假绿的直接警告");
+            StringAssert.DoesNotContain("in a row with nothing to compile", verdict["note"]!.Value<string>(),
+                "有缺包披露不是干净空刷——no-op 指针会把 agent 引离补包动作");
+        }
+
+        /// <summary>把 payload 标记为"编译已完成且已过静默窗"（_now=03:14:22，静默窗 2s）。</summary>
+        private static void MarkCompileFinishedAndSettled(string id)
+        {
+            var intent = PendingActionQueue.GetIntent(id)!;
+            var state = JsonConvert.DeserializeObject<Dictionary<string, object>>(intent.payloadJson!)!;
+            state["compileFinished"] = true;
+            state["compileFinishedUtc"] = "2026-11-02T03:14:20.0000000Z";
+            PendingActionQueue.UpdatePayload(id, JsonConvert.SerializeObject(state));
         }
 
         private static RefreshCompileNote.ScriptCompileVerdict Verdict(string state) => new()

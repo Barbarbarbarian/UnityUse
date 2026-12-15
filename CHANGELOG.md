@@ -75,6 +75,16 @@ it became a derived field), not official release dates.
 - `pair` accepts POSIX drive-letter paths - `/c/Users/...` (Git Bash) and `/mnt/c/...` (WSL)
   now match the corresponding `C:\\...` project paths instead of resolving to `<current-drive>:\\c\\...`
   and missing; non-drive first segments (`/usr/...`) are not converted (NU-163)
+- **`refresh_assets` self-heals packages the first compile round misses (NU-87)** - an embedded package
+  added or renamed under `Packages/` while the editor is running gets *registered* by the next
+  refresh, but that same refresh's compile does not include its assemblies: the completion summary
+  reads success and a `run_tests` right after goes green without the package's entire test assembly
+  (BioMed D20: 38/38 passed where 68 were expected). The refresh coordinator now reconciles
+  `Packages/` against the editor's compile set before completing - a package missing from the
+  compile set triggers one catch-up import+compile inside the same task (verified end-to-end:
+  assemblies 14 -> 16 in one refresh_assets task, probe dll written), and anything still missing is
+  disclosed in the completion verdict (`missing_packages` + note naming the run_tests false-green
+  risk) instead of a silent success
 - `get_logs` text mode reports Unity-side business failures (e.g. an invalid `--filter` regex)
   on stderr with exit code 1 instead of printing "Logs (0 entries):" and exiting 0 - the same
   conclusion as `--json` mode on the same response (NU-177)
