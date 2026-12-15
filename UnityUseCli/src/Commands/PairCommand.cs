@@ -197,7 +197,10 @@ Examples:
             PairTargetKind.CwdUnique => "matches the current working directory",
             PairTargetKind.ByPath => "matched by project path",
             PairTargetKind.ByName => "matched by project name",
-            _ => "the only instance",
+            // NU-176：管道名精确命中（含 \\.\pipe\ 前缀写法与旧裸名剥哈希兜底）此前落进
+            // 默认文案 "the only instance"——与同一行的 "N other instance(s) live" 自相矛盾
+            PairTargetKind.ExactPipe => "matched by pipe name",
+            _ => "the only instance", // Single；TcpExplicit 在此之前已直连返回
         };
         Console.Error.WriteLine(
             $"Pairing with: {pipe.ProjectName} ({pipe.ProjectPath ?? pipe.Name}) — {why}" +
