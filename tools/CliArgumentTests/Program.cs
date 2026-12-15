@@ -121,6 +121,36 @@ Check(ParserProbe.Normalize("\"{\\\"a\\\":1}\"") == "{\"a\":1}", "成对外层�
     Check(argsOk, "合法 JSON --args 不回归");
 }
 
+// ── NU-175：单横线选项同样拆 =值（usage 明写 -t=<TypeName>，此前 -t=Button 报 Unknown option）──
+Dictionary<string, string>? ParseShort(string[] args, out List<string> positionals) =>
+    ParserProbe.Parse(
+        args,
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "-t", "-r", "--type", "--regex" },
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "-r" },
+        out positionals,
+        optionalNumericFlags: null);
+
+var sf = ParseShort(["-t=Button"], out var shortPos1);
+Check(sf != null && sf["-t"] == "Button", "-t=Button 拆出值（与 usage 一致）");
+Check(shortPos1.Count == 0, "-t=Button 不留位置参数");
+sf = ParseShort(["-t", "Button"], out _);
+Check(sf != null && sf["-t"] == "Button", "-t Button 空格形式不变");
+sf = ParseShort(["--type=Button"], out _);
+Check(sf != null && sf["--type"] == "Button", "--type=Button 不回归");
+sf = ParseShort(["-t="], out _);
+Check(sf != null && sf["-t"] == "", "-t= 空值与 --type= 同语义");
+sf = ParseShort(["-r=false"], out _);
+Check(sf != null && sf["-r"] == "false", "单横线 bool =false 生效（与 --flag=false 对齐）");
+sf = ParseShort(["-r"], out _);
+Check(sf != null && sf["-r"] == "true", "单横线 bool 开关不变");
+sf = ParseShort(["-14568"], out var numPos);
+Check(sf != null && numPos.SequenceEqual(["-14568"]), "裸负数仍是位置参数（不回归）");
+{
+    Dictionary<string, string>? unknownShort = new();
+    ProbeExit(() => unknownShort = ParseShort(["-x=1"], out _));
+    Check(unknownShort == null, "未知单横线 =值形式仍报 Unknown option（按选项名报）");
+}
+
 Console.WriteLine($"cli argument parsing: passed={checks - failures} failed={failures}");
 return failures == 0 ? 0 : 1;
 

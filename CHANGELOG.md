@@ -19,6 +19,8 @@ it became a derived field), not official release dates.
   (quote-stripping went negative on a 1-char string); outer quotes are now only stripped when
   actually paired, so the input lands in the normal "Invalid JSON for --args" usage error with
   exit code 2 (NU-174)
+- Single-dash options accept `=value` (`-t=Button` is now equivalent to `-t Button`), matching
+  the documented usage that previously failed as "Unknown option" (NU-175)
 
 ## [1.1.0] - UNRELEASED
 
