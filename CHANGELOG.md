@@ -59,6 +59,26 @@ it became a derived field), not official release dates.
   now match the corresponding `C:\\...` project paths instead of resolving to `<current-drive>:\\c\\...`
   and missing; non-drive first segments (`/usr/...`) are not converted (NU-163)
 
+## [1.0.2] - UNRELEASED
+
+### Fixed
+
+- `pair` announcement: pairing by an exact pipe name (full name, `\\.\\pipe\\` form, or legacy
+  bare name) said "the only instance" even with several instances live, contradicting the
+  "N other instance(s) live" suffix on the same line - it now says "matched by pipe name" (NU-176)
+- `execute_*` `--args` with a lone quote character (`"` or `') crashed with an internal error
+  (quote-stripping went negative on a 1-char string); outer quotes are now only stripped when
+  actually paired, so the input lands in the normal "Invalid JSON for --args" usage error with
+  exit code 2 (NU-174)
+- Single-dash options accept `=value` (`-t=Button` is now equivalent to `-t Button`), matching
+  the documented usage that previously failed as "Unknown option" (NU-175)
+- `pair` accepts POSIX drive-letter paths - `/c/Users/...` (Git Bash) and `/mnt/c/...` (WSL)
+  now match the corresponding `C:\\...` project paths instead of resolving to `<current-drive>:\\c\\...`
+  and missing; non-drive first segments (`/usr/...`) are not converted (NU-163)
+- `get_logs` text mode reports Unity-side business failures (e.g. an invalid `--filter` regex)
+  on stderr with exit code 1 instead of printing "Logs (0 entries):" and exiting 0 - the same
+  conclusion as `--json` mode on the same response (NU-177)
+
 ## [1.1.0] - UNRELEASED
 
 ## [1.0.1] - 2026-12-07

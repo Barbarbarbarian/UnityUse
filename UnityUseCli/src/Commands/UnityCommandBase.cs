@@ -483,8 +483,10 @@ public abstract class UnityCommandBase : Command
     /// 拒绝等业务结果只有 message 没有 error 字段——此前落到通用 "command failed"，
     /// 真实原因要手动再查一次原始响应）；type 优先取 result.error_type（Unity 侧预检
     /// 拒绝的类型槽，如 dirty_scene）与 error.type，兜底 "unity"。
+    /// NU-177：protected——文本模式的业务失败检测（get_logs 等自定义渲染命令）与
+    /// --json 归一路径必须共用同一份三形态决策，两种模式对同一响应结论相反即契约违约。
     /// </summary>
-    private static bool DetectResponseFailure(JsonElement root, out string message, out string errorType)
+    protected static bool DetectResponseFailure(JsonElement root, out string message, out string errorType)
     {
         errorType = "unity";
         if (root.TryGetProperty("Error", out var legacy) && legacy.ValueKind == JsonValueKind.String)
