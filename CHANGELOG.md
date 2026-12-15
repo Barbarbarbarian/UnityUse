@@ -8,6 +8,14 @@ History before 0.2.0 was reconstructed from the git log (project started 2026-03
 each version line (Directory.Build.props bumps, kept in lockstep with package.json before
 it became a derived field), not official release dates.
 
+## [1.0.2] - UNRELEASED
+
+### Fixed
+
+- `pair` announcement: pairing by an exact pipe name (full name, `\\.\\pipe\\` form, or legacy
+  bare name) said "the only instance" even with several instances live, contradicting the
+  "N other instance(s) live" suffix on the same line - it now says "matched by pipe name" (NU-176)
+
 ## [1.1.0] - UNRELEASED
 
 ### Fixed
