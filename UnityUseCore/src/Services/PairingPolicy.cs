@@ -117,16 +117,23 @@ public static class PairingPolicy
             ? PipeName.NormalizePath(Path.GetFullPath(expanded))
             : PipeName.NormalizePath(expanded);
 
+        // NU-163：POSIX 驱动器形式（Git Bash /c/...、WSL /mnt/c/...）的第二解释，与原解释
+        // 并列参与 tier 匹配——无 MSYS 转换层的入口（MCP/DSH 的 JSON 参数通道）生成的这种
+        // 路径在 Path.GetFullPath 下解析为 <当前盘>:\c\...，逐层失配 → NotFound 白耗一轮。
+        // 只有真实命中 live pipe 才配对（唯一命中/歧义机制复用，不引入误配）
+        string? posixTarget = null;
+        if (TryPosixDrivePath(expanded, out var drivePath))
+            posixTarget = PipeName.NormalizePath(Path.GetFullPath(drivePath));
+
         var bestTier = 0;
         List<PipeInfo>? hits = null;
         foreach (var p in probed)
         {
             if (p.ProjectPath == null) continue;
             var pp = PipeName.NormalizePath(Path.GetFullPath(p.ProjectPath));
-            var tier =
-                string.Equals(pp, target, PipeName.PathComparison) ? 3 :
-                pp.EndsWith("/" + target, PipeName.PathComparison) ? 2 :
-                allowSubstring && pp.Contains(target, PipeName.PathComparison) ? 1 : 0;
+            var tier = PathTier(pp, target, allowSubstring);
+            if (posixTarget != null)
+                tier = Math.Max(tier, PathTier(pp, posixTarget, allowSubstring));
             if (tier == 0) continue;
             if (tier > bestTier)
             {
@@ -146,6 +153,41 @@ public static class PairingPolicy
             0 => null,
             _ => new PairTarget { Kind = PairTargetKind.Ambiguous, Candidates = ToList(probed) },
         };
+    }
+
+    /// <summary>单解释的三档打分：精确 = 3 &gt; 段对齐后缀 = 2 &gt; 子串（开放时）= 1 &gt; 无 = 0。</summary>
+    private static int PathTier(string normalizedProjectPath, string target, bool allowSubstring) =>
+        string.Equals(normalizedProjectPath, target, PipeName.PathComparison) ? 3 :
+        normalizedProjectPath.EndsWith("/" + target, PipeName.PathComparison) ? 2 :
+        allowSubstring && normalizedProjectPath.Contains(target, PipeName.PathComparison) ? 1 : 0;
+
+    /// <summary>
+    /// POSIX 驱动器形式归一化（NU-163）：Git Bash 的 <c>/c/Users/...</c> 与 WSL 的
+    /// <c>/mnt/c/Users/...</c> → <c>C:\Users\...</c>。仅单字母盘符形态转换，其余
+    /// （/usr/local、/mnt/usb 等非盘符首段）不认。纯字符串映射，不验证盘符是否存在——
+    /// 转换后仍走既有 tier 匹配，无 live pipe 命中自然 NotFound。
+    /// </summary>
+    public static bool TryPosixDrivePath(string path, out string windowsPath)
+    {
+        windowsPath = path;
+        if (string.IsNullOrEmpty(path) || path[0] != '/') return false;
+
+        // /mnt/<盘>/...（WSL 挂载风格）
+        if (path.Length > 6 &&
+            path.StartsWith("/mnt/", StringComparison.OrdinalIgnoreCase) &&
+            char.IsAsciiLetter(path[5]) && path[6] == '/')
+        {
+            windowsPath = char.ToUpperInvariant(path[5]) + ":\\" + path[7..];
+            return true;
+        }
+
+        // /<盘>/...（Git Bash / MSYS 风格）
+        if (path.Length > 2 && char.IsAsciiLetter(path[1]) && path[2] == '/')
+        {
+            windowsPath = char.ToUpperInvariant(path[1]) + ":\\" + path[3..];
+            return true;
+        }
+        return false;
     }
 
     /// <summary>按名兜底：剥哈希管道基名 == sanitize(arg)，或工程目录名 == arg（大小写不敏感）。唯一才中。</summary>

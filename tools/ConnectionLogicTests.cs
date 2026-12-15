@@ -126,6 +126,35 @@ Check(t.Kind == PairTargetKind.ByPath, "~ 展开后命中");
 t = PairingPolicy.Resolve("nomatch", probed2, null);
 Check(t.Kind == PairTargetKind.NotFound && t.Candidates.Count == 2, "全不中 → NotFound 带候选");
 
+// ── 6b. NU-163：POSIX 驱动器形式（Git Bash /c/...、WSL /mnt/c/...）第二解释 ──
+// 无 MSYS 转换层的入口（MCP/DSH JSON 参数通道）生成这种路径时，Path.GetFullPath 解析成
+// <当前盘>:\c\... 逐层失配——第二解释与原解释并列参与既有 tier，只有真实命中才配对
+var winProbed = new List<PipeInfo>
+{
+    new() { Name = "unity_use_mygame_ab12cd34", ProjectName = "mygame", ProjectPath = "C:\\Users\\z\\Dev\\MyGame" },
+    new() { Name = "unity_use_biomed_ef987612", ProjectName = "biomed", ProjectPath = "D:\\Dev\\BioMed" },
+};
+Check(PairingPolicy.TryPosixDrivePath("/c/Users/z", out var win1) &&
+      win1.Replace('/', '\\') == "C:\\Users\\z", "TryPosixDrivePath Git Bash 形式（剩余段分隔符归一后比对）");
+Check(PairingPolicy.TryPosixDrivePath("/mnt/d/Game", out var win2) &&
+      win2.Replace('/', '\\') == "D:\\Game", "TryPosixDrivePath WSL 形式");
+Check(!PairingPolicy.TryPosixDrivePath("/usr/local/bin", out _), "非盘符首段不转换");
+Check(!PairingPolicy.TryPosixDrivePath("/mnt/usb/x", out _), "/mnt/ 多字母段不转换");
+Check(!PairingPolicy.TryPosixDrivePath("C:\\x", out _), "Windows 路径不进 POSIX 分支");
+t = PairingPolicy.Resolve("/c/Users/z/Dev/MyGame", winProbed, null);
+Check(t.Kind == PairTargetKind.ByPath && t.Pipe!.ProjectName == "mygame", "Git Bash /c/... 命中 C:\\ 工程");
+t = PairingPolicy.Resolve("/mnt/d/Dev/BioMed", winProbed, null);
+Check(t.Kind == PairTargetKind.ByPath && t.Pipe!.ProjectName == "biomed", "WSL /mnt/d/... 命中 D:\\ 工程");
+t = PairingPolicy.Resolve("/c/Users/z/Dev/MyGame2", winProbed, null);
+Check(t.Kind == PairTargetKind.NotFound, "POSIX 形式无命中 → NotFound（不猜）");
+t = PairingPolicy.Resolve("/z/Game", winProbed, null);
+Check(t.Kind == PairTargetKind.NotFound, "盘符无 live pipe（/z/...）→ NotFound，行为明确");
+t = PairingPolicy.Resolve("/usr/local/bin", winProbed, null);
+Check(t.Kind == PairTargetKind.NotFound, "/usr/... 不转换 → NotFound");
+// Windows 原生形式与 POSIX 形式并存时同一工程两个写法都命中
+t = PairingPolicy.Resolve("C:\\Users\\z\\Dev\\MyGame", winProbed, null);
+Check(t.Kind == PairTargetKind.ByPath && t.Pipe!.ProjectName == "mygame", "Windows 原生形式不回归");
+
 // ── 7. PairingPolicy.Resolve：自动策略（0/1/N+cwd/歧义） ──
 t = PairingPolicy.Resolve(null, Array.Empty<PipeInfo>(), "/Users/z");
 Check(t.Kind == PairTargetKind.None, "0 实例 → None");
