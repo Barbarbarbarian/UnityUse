@@ -256,7 +256,7 @@ Update CHANGELOG.md in the SAME commit as the code change, never deferred. Add a
 
 ## Bug Tracking
 
-Defect and improvement tickets for this project live in the maintainer's Casier store (`NU` prefix; store layout and full conventions in the global AGENTS.md Casier section). When creating a ticket, pass `--project NovaUnityUse` explicitly: the field does not follow the prefix and silently lands null (or drifts to the public product name), which breaks board/search grouping. A missing or wrong value is corrected by direct frontmatter edit — non-status fields are not journaled.
+Defect and improvement tickets for this project live in the maintainer's Casier store (`NU` prefix; store layout and full conventions in the global AGENTS.md Casier section). When creating a ticket, pass `--project NovaUnityUse` explicitly: the field does not follow the prefix and silently lands null (or drifts to the public product name), which breaks board/search grouping. A missing or wrong value is corrected by direct frontmatter edit — non-status fields are not journaled. The `version` field records the version a bug was observed against, never the fix target — scope fixes with tags instead (e.g. `1.0.2`, `1.1.0`).
 
 ## Architecture
 
