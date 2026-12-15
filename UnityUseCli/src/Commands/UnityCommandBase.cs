@@ -1057,7 +1057,12 @@ public abstract class UnityCommandBase : Command
         {
             var arg = args[i];
 
-            if (arg.StartsWith("--", StringComparison.Ordinal))
+            // 选项 token：--xxx 与单横线 -x 同一套 =值拆分（NU-175：usage 明写 -t=<TypeName>，
+            // 此前单横线不拆 =，-t=Button 被当整个选项名报 Unknown option）。裸 "-" 与纯负数
+            // 不是选项——后者是常见的位置参数（负 InstanceId）
+            var isDoubleDash = arg.StartsWith("--", StringComparison.Ordinal);
+            var isSingleDash = !isDoubleDash && arg.Length > 1 && arg.StartsWith('-') && !IsNumber(arg);
+            if (isDoubleDash || isSingleDash)
             {
                 var eqIdx = arg.IndexOf('=');
                 var flagName = eqIdx >= 0 ? arg.Substring(0, eqIdx) : arg;
@@ -1111,35 +1116,6 @@ public abstract class UnityCommandBase : Command
                 else
                 {
                     WriteError($"Option {flagName} requires a value");
-                    return null;
-                }
-            }
-            else if (arg.StartsWith('-') && arg.Length > 1 && !IsNumber(arg))
-            {
-                if (!knownFlags.Contains(arg))
-                {
-                    WriteUnknownOption(arg, knownFlags);
-                    return null;
-                }
-
-                if (optionalNumericFlags?.Contains(arg) == true)
-                {
-                    if (i + 1 < args.Length && IsNumber(args[i + 1]))
-                        flags[arg] = args[++i];
-                    else
-                        flags[arg] = "";
-                }
-                else if (boolFlags.Contains(arg))
-                {
-                    flags[arg] = "true";
-                }
-                else if (i + 1 < args.Length && IsArgValue(args[i + 1]))
-                {
-                    flags[arg] = args[++i];
-                }
-                else
-                {
-                    WriteError($"Option {arg} requires a value");
                     return null;
                 }
             }
