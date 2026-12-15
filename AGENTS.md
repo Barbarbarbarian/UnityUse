@@ -134,6 +134,10 @@ cd UnityUseCli && dotnet run -- scan
 #      success, and the following run_tests goes green with that package's test assembly missing.
 #      Wait for the task completed marker, and for test runs read the result's per-assembly
 #      `assemblies[]` counts — compare totals against the previous run before declaring green.
+#      (1.0.2, NU-87: the mechanism is now understood — one refresh REGISTERS such a package but
+#      its compile set lags one round behind; refresh_assets self-heals with an in-task catch-up
+#      import+compile, and whatever is still missing is disclosed in the completion verdict's
+#      `missing_packages`. Keep the assemblies[] discipline anyway — it is the pull-truth check.)
 #   4. Entering play mode forces a compile that blocks on errors — check errors after play_mode
 #      timeouts instead of retrying blindly.
 #   5. BACKGROUND IS NOT A UNIVERSAL COMPILE/RELOAD GATE (Windows/macOS 2022.3.62f3c1):
@@ -217,18 +221,14 @@ Repo is hosted on GitHub (`Barbarbarbarian/UnityUse`), so CI is GitHub Actions. 
 
 ## Versioning
 
-`Directory.Build.props` (`<Version>`) is the single source of truth for the version number. MSBuild stamps it into all .NET assemblies and publish.ps1 names its output after it. The `version` field in `UnityUsePackage/package.json` is derived — never hand-edit it: after bumping the props run `pwsh tools/sync-package-version.ps1` (publish.ps1 does this automatically before copying the package) and commit both files together. The CI `version-sync` job fails on drift. Release = bump props → sync → `publish.ps1` → commit → `git tag`. (`-Version` was removed 2026-12-10 — props is the only source; publish.ps1 errors without it.)
+`Directory.Build.props` (`<Version>`) is the single source of truth for the version number. MSBuild stamps it into all .NET assemblies and publish.ps1 names its output after it. The `version` field in `UnityUsePackage/package.json` is derived — never hand-edit it: after bumping the props run `pwsh tools/sync-package-version.ps1` (publish.ps1 does this automatically before copying the package) and commit both files together. The CI `version-sync` job fails on drift. Release = bump props → sync → `publish.ps1` (no `-Version` override) → commit → `git tag`.
 
 ⚠️ `publish.ps1` DEFAULTS to `-Platform win-x64` — a plain invocation refreshes ONLY the
 Windows archive and leaves the linux/osx archives STALE at their previous version's
 content. The four-platform republish ritual MUST pass `-Platform all` explicitly, and
-verification means checking the timestamps of ALL FOUR archives in `Publish/` (bit two
-consecutive "four-platform republishes" on 2026-10-31 before it was caught — the win
-zip looked fresh, so the run "looked" done). Checksums do not truncate anymore
-(2026-12-10): single-platform runs merge into `SHA256SUMS` / `SHA256SUMS-skills`,
-keeping same-version lines from earlier partial runs — after a full four-platform run
-the files hold exactly the four current-version lines, so a line count below four is
-itself a staleness signal.
+verification means checking the timestamps of ALL FOUR archives in `Publish/` plus the
+four lines in `Publish/SHA256SUMS` (bit two consecutive "four-platform republishes" on
+2026-10-31 before it was caught — the win zip looked fresh, so the run "looked" done).
 
 ## Branching
 
@@ -244,7 +244,7 @@ naturally). After the public launch this becomes the standing 1.x maintenance br
 create long-lived per-version branches beyond that (release/1.1, release/1.2 — each is merge
 debt a single maintainer cannot carry).
 
-Dated decision record and rationale: `Docs/DesignDecisions.md` (branching policy entry) — **maintainer-LOCAL, untracked since 2026-12-10**; the file lives on disk only, do NOT re-add it to the repo (history up to that date still carries old entries).
+Dated decision record and rationale: `Docs/DesignDecisions.md` (branching policy entry).
 
 ## Changelog
 
@@ -480,7 +480,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 
 ## Documentation
 
-> **日期纪律**：读者向文档（README、`Docs/**`、SKILL、各子目录 README、嵌入文档）不记录日期类内容——feature 新增/改动/验证日期一律不写，"是否过期"由内容与代码的一致性保证，不靠日期标注。日期只活在两个寄存器：`DesignDecisions.md`（决策日志，日期是其结构；2026-12-10 起为维护者本地文档、不入库）与 `CHANGELOG.md`。两类例外：①AGENTS.md 内的验证记录日期（如 "verified 2026-10-22"）是验证 provenance；②README 的项目史实日期（如"自 2026 年三月立项"）是可信度 provenance——对外声明项目成熟度、永不随演进过期的静态事实，保留。
+> **日期纪律**：读者向文档（README、`Docs/**`、SKILL、各子目录 README、嵌入文档）不记录日期类内容——feature 新增/改动/验证日期一律不写，"是否过期"由内容与代码的一致性保证，不靠日期标注。日期只活在两个寄存器：`DesignDecisions.md`（决策日志，日期是其结构）与 `CHANGELOG.md`。两类例外：①AGENTS.md 内的验证记录日期（如 "verified 2026-10-22"）是验证 provenance；②README 的项目史实日期（如"自 2026 年三月立项"）是可信度 provenance——对外声明项目成熟度、永不随演进过期的静态事实，保留。
 
 - [Changelog](CHANGELOG.md) - Notable changes per version line (Keep a Changelog format; see the Changelog section above for the update rule)
 - [Architecture](Docs/ARCHITECTURE.md) - Full system design
@@ -488,8 +488,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - Grammar (authoritative): `tools/antlr/UcmdLexer.g4` + `UcmdParser.g4` — the old pointer page (Docs/ScriptGrammar.md) is archived; the .g4 files are the single source of truth
 - Experimental tier (2026-10 designation): Runtime Player support, SteppableExecutor + script debugger, UcmdBehaviour, IDE plugins, the trigger-rule engine (Editor-side TriggerRuleManager core RETAINED as the future UIS timeline-orchestration substrate; its UCMD builtins Schedule/CancelRules/ListRules were REMOVED 2026-10-21 — orchestration is not a scripting-language job; no external entry point until the UIS design lands), UIS injected backend. Policy: docs stay as-is (not expanded), non-shared bugs are queued not release-blocking, no new capabilities; regressions in the shared ExecutorBase core are always fixed. The list lives in README (实验性特性 section) — update it there, not here. Experimental fixes in CHANGELOG must be tagged "(experimental)".
 - [C# Compatibility](Docs/CSharpCompatibility.md) - Behavioral differences from C#
-- Design decision log - `Docs/DesignDecisions.md`, maintainer-LOCAL and untracked (design rationale; not published — do not re-add)
-- Local content (untracked by design, never published): `Docs/Drafts/` (scratch drafts), `Docs/Roadmap.local.md` (local roadmap), `Docs/Marketing/` (marketing materials workspace for 公众号/知乎/博客 — NU-77/NU-80). The decision log above belongs to this family. Future local-only content goes in `Docs/` following the same pattern: an adjacent `.gitignore` line next to its siblings, plus a pointer here.
+- [Design Decisions](Docs/DesignDecisions.md) - Design rationale and decision log
 - [UcmdBehaviour](Docs/UcmdBehaviour.md) - Lifecycle-binding MonoBehaviour
 - [User Manual](Docs/UserManual.md) - User-facing manual
 - [用户手册（中文）](Docs/UserManual.zh-CN.md) - Chinese edition of the user manual

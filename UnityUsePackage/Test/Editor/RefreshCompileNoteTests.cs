@@ -319,5 +319,30 @@ namespace UnityUse.Test
                                   "+3 more (full list: compiled_assemblies)", note);
             StringAssert.DoesNotContain("Asm8", note);
         }
+
+        // ── NU-87：缺包披露（catch-up 补刷后仍缺失时的完成裁决文案）──
+
+        [Test]
+        public void MissingPackagesNote_SinglePackage_CarriesReasonAndRunTestsWarning()
+        {
+            var note = RefreshCompileNote.MissingPackagesNote(
+                new List<string> { "com.cybermaestro.moleculeviewer (resolved but not in this compile)" });
+            StringAssert.Contains("1 package(s) under Packages/ are NOT part of the editor's compile set", note);
+            StringAssert.Contains("com.cybermaestro.moleculeviewer (resolved but not in this compile)", note);
+            StringAssert.Contains("green run_tests right now would not include them", note,
+                "D20 假绿的直接警告——这正是本披露存在的理由");
+            StringAssert.Contains("Refresh again", note);
+        }
+
+        [Test]
+        public void MissingPackagesNote_TruncatesBeyondThree()
+        {
+            var missing = Enumerable.Range(0, 5).Select(i => $"com.p{i} (reason {i})").ToList();
+            var note = RefreshCompileNote.MissingPackagesNote(missing);
+            StringAssert.Contains("5 package(s)", note);
+            StringAssert.Contains("(+2 more)", note);
+            StringAssert.Contains("full list: missing_packages", note);
+            StringAssert.DoesNotContain("com.p3", note);
+        }
     }
 }
