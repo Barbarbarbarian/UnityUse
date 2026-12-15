@@ -21,6 +21,9 @@ it became a derived field), not official release dates.
   exit code 2 (NU-174)
 - Single-dash options accept `=value` (`-t=Button` is now equivalent to `-t Button`), matching
   the documented usage that previously failed as "Unknown option" (NU-175)
+- `pair` accepts POSIX drive-letter paths - `/c/Users/...` (Git Bash) and `/mnt/c/...` (WSL)
+  now match the corresponding `C:\\...` project paths instead of resolving to `<current-drive>:\\c\\...`
+  and missing; non-drive first segments (`/usr/...`) are not converted (NU-163)
 
 ## [1.1.0] - UNRELEASED
 
