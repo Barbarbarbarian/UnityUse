@@ -254,6 +254,10 @@ Dated decision record and rationale: `Docs/DesignDecisions.md` (branching policy
 
 Update CHANGELOG.md in the SAME commit as the code change, never deferred. Add a line to the open (topmost) section under Added / Changed / Fixed whenever a commit changes user-visible behavior: new or changed tools/commands/parameters, UCMD syntax, error messages or observable behavior (especially breaking changes), license, user-facing publish/CI changes. NO entries for internal refactors, doc syncs, or test-only changes. If one commit hides several visible changes behind a vague subject, write one line per change — commit subjects alone lose real content (proven by the 2026-09 backfill audit). On release: date the section and open a new empty one on top, as part of the Versioning ritual above. Released sections are frozen.
 
+## Bug Tracking
+
+Defect and improvement tickets for this project live in the maintainer's Casier store (`NU` prefix; store layout and full conventions in the global AGENTS.md Casier section). When creating a ticket, pass `--project NovaUnityUse` explicitly: the field does not follow the prefix and silently lands null (or drifts to the public product name), which breaks board/search grouping. A missing or wrong value is corrected by direct frontmatter edit — non-status fields are not journaled.
+
 ## Architecture
 
 ```
