@@ -8,6 +8,20 @@ History before 0.2.0 was reconstructed from the git log (project started 2026-03
 each version line (Directory.Build.props bumps, kept in lockstep with package.json before
 it became a derived field), not official release dates.
 
+## [1.1.0] - UNRELEASED
+
+### Fixed
+
+- `script_ref` / `usl_ref` / `workflow` section names with `..` segments (e.g. `script_ref ../workflow/overview`)
+  escaped the embedded-docs catalog and read arbitrary markdown off disk — the result depended on where
+  the binary lives. The disk fallback now serves only the nine known catalog keys; anything else is the
+  normal "Unknown section" error, matching the TS CLI (NU-178)
+- publish: single-platform runs merge checksum lines into the existing `SHA256SUMS` / `SHA256SUMS-skills` (same-version lines from earlier partial runs kept, older versions' lines dropped) instead of truncating the files to this run's platforms and losing the other archives' checksums
+
+### Changed
+
+- publish.ps1: removed the `-Version` parameter — `Directory.Build.props` is the only version source (the parameter renamed outputs while assemblies and packages carried the props version, a name-vs-content mismatch generator)
+
 ## [1.0.2] - 2026-12-15
 
 ### Fixed
@@ -37,16 +51,6 @@ it became a derived field), not official release dates.
 - `get_logs` text mode reports Unity-side business failures (e.g. an invalid `--filter` regex)
   on stderr with exit code 1 instead of printing "Logs (0 entries):" and exiting 0 - the same
   conclusion as `--json` mode on the same response (NU-177)
-
-## [1.1.0] - UNRELEASED
-
-### Fixed
-
-- publish: single-platform runs merge checksum lines into the existing `SHA256SUMS` / `SHA256SUMS-skills` (same-version lines from earlier partial runs kept, older versions' lines dropped) instead of truncating the files to this run's platforms and losing the other archives' checksums
-
-### Changed
-
-- publish.ps1: removed the `-Version` parameter — `Directory.Build.props` is the only version source (the parameter renamed outputs while assemblies and packages carried the props version, a name-vs-content mismatch generator)
 
 ## [1.0.1] - 2026-12-07
 

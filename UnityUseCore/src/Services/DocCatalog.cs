@@ -41,6 +41,10 @@ public static class DocCatalog
         Load();
         var k = Normalize(key);
         if (Cache.TryGetValue(k, out var content)) return content;
+        // NU-178：磁盘回退只服务 catalog 的已知键。节名带 ".."/路径段时此前经 Path.Combine
+        // 越过 Docs/Embedded 读到任意 markdown——结果随 exe 位置变（开发机命中仓库根、
+        // 用户安装位置拒绝），不是有意的接口。未知键一律 null（= Unknown section 报错）
+        if (Array.IndexOf(KnownKeys, k) < 0) return null;
         return ReadFromDisk(k);
     }
 

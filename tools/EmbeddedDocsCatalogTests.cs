@@ -54,6 +54,34 @@ foreach (var tool in new[] { "usl_ref", "script_ref", "workflow" })
     }
 }
 
+// NU-178：节名越界必须按 Unknown section 拒绝——磁盘回退只服务已知键，节名里的
+// "../" 段此前经 Path.Combine 越过 Docs/Embedded 读到任意 markdown（结果随 exe
+// 位置变）。TS 版 CLI 已按此行为实现（UnityUseTsCli/tests/moreTools.test.ts），此处锁 parity
+var escapes = new[]
+{
+    ("script_ref", "../workflow/overview"),
+    ("script_ref", "..\\usl_ref\\reference"),
+    ("script_ref", "../../README"),
+    ("workflow", ".."),
+};
+foreach (var (tool, section) in escapes)
+{
+    if (DocCatalog.Get(tool, section) != null)
+    {
+        Console.WriteLine($"ESCAPE: {tool} {section} reads outside the catalog (must be null)");
+        mismatches++;
+    }
+}
+// 合法键仍非空（门不能把正常服务挡掉）
+foreach (var key in new[] { "script_ref/overview", "usl_ref/reference", "workflow/overview" })
+{
+    if (string.IsNullOrEmpty(DocCatalog.Get(key)))
+    {
+        Console.WriteLine($"REGRESSION: {key} must still serve content");
+        mismatches++;
+    }
+}
+
 Console.WriteLine(mismatches == 0
     ? $"OK: {disk.Count} embedded docs match disk exactly (" + string.Join(", ", disk) + ")"
     : $"FAIL: {mismatches} mismatches");
