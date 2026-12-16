@@ -157,7 +157,7 @@ UnityUse execute_code 'var v = go.GetComponent<TMPro.TMP_Text>(); return v.text;
 # Multi-line / quotes / Unicode → --code-b64 (UTF-8 base64, no shell escaping). PowerShell:
 $code = @'
 var v = go.GetComponent<TMPro.TMP_Text>();
-log("角度: 45\u00B0");
+log("angle: 45\u00B0");
 '@
 UnityUse execute_code --code-b64 ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($code)))
 Get-Content -Raw probe.ucmd | UnityUse execute_stdin               # pipe form (no project copy needed)

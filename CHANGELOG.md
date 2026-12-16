@@ -12,6 +12,9 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- English-only sweep, part 2: the IdePlugins READMEs (VSCode, JetBrains), the dsh-plugin README,
+  and the SKILL.md teaching example no longer carry Chinese lines - the remaining
+  user-visible surfaces that shipped mixed-language (NU-166)
 - `script_ref` / `usl_ref` / `workflow` section names with `..` segments (e.g. `script_ref ../workflow/overview`)
   escaped the embedded-docs catalog and read arbitrary markdown off disk — the result depended on where
   the binary lives. The disk fallback now serves only the nine known catalog keys; anything else is the
