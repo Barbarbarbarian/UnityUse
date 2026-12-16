@@ -23,6 +23,13 @@ it became a derived field), not official release dates.
 - multi-character char literals (`'ab'`, `'<$'` - e.g. PPtr-style field names written as chars) failed with a bare `Unexpected token: '''`; they now fail with one targeted error naming the literal and suggesting a string literal, plus a `MULTI_CHAR_LITERAL` hint (C# rejects them too - CS1012) (NU-109)
 - `const`/`readonly` in declaration position (`const int cols = 30;`) now parse instead of failing - the keywords are absorbed and dropped like `public`/`static` (no compile-time constant or read-only semantics is introduced) (NU-107)
 - for-loop variable declarations accept the same type syntax as other declarations (`for (long i = 0; ...)`, dotted/generic/array types) instead of only `var`/`int`/`float` - declared-type binding applies, so `for (long i = 0; ...)` holds a real `Int64` (NU-113)
+- enum slots in `PropUtils.SetProperty`/`SetProperties` treat a numeric string as the member VALUE (same channel as an `int` argument), validated against the member values - a number that is also a valid member index selecting a DIFFERENT member logs/echoes a dual-interpretation warning, a number matching neither is rejected listing every member value (run3n: `m_ClearFlags` 2 meant SolidColor but landed Depth as an index) (NU-152)
+- unparseable values on numeric slots no longer leak a raw `FormatException` from `PropUtils.SetProperty`/`SetProperties` - Integer/Float/Boolean slots reject with an error naming the slot type and the value (numeric-string input like `"0"`/`"2.5"`/`"true"` remains accepted, and String slots still land any scalar as its string form, so a coerced `0` writes `"0"`) (NU-159)
+
+### Added
+
+- Vector2/Vector3/Vector4 serialized slots accept component strings in `PropUtils.SetProperty`/`SetProperties` (`"x,y"`, `"x,y,z"`, `"x,y,z,w"` - the m_RaycastPadding/m_margin/m_maskOffset family), with arity/parse errors naming the expected form (NU-157)
+- `PropUtils.SetProperties` returns an echo result instead of a bare count: `result.count` (fields written, the old return) plus `result.fields` with per-field `path`/`requested`/`readBack`/`valueSet`/`warning` - a landed value that differs from the request is flagged in the same response instead of surfacing at external acceptance (NU-154, breaking for scripts that used the int return directly - read `result.count`)
 
 ### Changed
 

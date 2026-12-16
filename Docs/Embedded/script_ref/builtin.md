@@ -135,8 +135,8 @@ Scripts can use the `PropUtils` utility class to access and modify serialized fi
 
 | Method | Description |
 |------|------|
-| `PropUtils.SetProperty(target, propertyPath, value)` | Sets a serialized property value |
-| `PropUtils.SetProperties(target, "path1", value1, "path2", value2, ...)` | Batch-writes several serialized fields atomically — one SerializedObject/Apply/Undo; any failing pair throws (pair index + path + reason) BEFORE anything persists, so there are never partial writes; returns the count written |
+| `PropUtils.SetProperty(target, propertyPath, value)` | Sets a serialized property value. The write dispatches on the slot's `propertyType`, and several value forms are accepted per slot kind: Vector2/3/4 slots take component strings (`"x,y"`, `"x,y,z"`, `"x,y,z,w"`), Integer/Float/Boolean slots take numeric/boolean strings (`"0"`, `"2.5"`, `"true"`), String slots take any scalar (it lands as its string form — a coerced `0` still writes `"0"`), and enum slots treat a NUMBER as the member VALUE, never as a member index (member names still select by name); unparseable input for a numeric slot is rejected with an error naming the slot type instead of a raw conversion exception |
+| `PropUtils.SetProperties(target, "path1", value1, "path2", value2, ...)` | Batch-writes several serialized fields atomically — one SerializedObject/Apply/Undo; any failing pair throws (pair index + path + reason) BEFORE anything persists, so there are never partial writes. Returns an echo result: `result.count` (fields written) plus `result.fields` — a per-field read-back list with `path`, `requested`, `readBack`, `valueSet` (false = the landed value differs from what you asked for — fix it in the same turn, not at external acceptance) and `warning` (semantic warnings, e.g. an enum number that would select a different member if read as an index) |
 | `PropUtils.GetProperty(target, propertyPath)` | Gets a serialized property value |
 | `PropUtils.HasProperty(target, propertyPath)` | Checks whether the property exists |
 | `PropUtils.GetPropertyType(target, propertyPath)` | Gets the property's type name |
