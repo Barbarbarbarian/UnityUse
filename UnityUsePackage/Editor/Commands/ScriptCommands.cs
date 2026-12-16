@@ -421,6 +421,11 @@ namespace UnityUse.ScriptExecutor
                     // 原因，其余源码级提示只是一般性模式警告
                     if (antlrErrors.Any(e => e.UnterminatedString))
                         result.llm_hints.Insert(0, LlmHintChecker.UnterminatedStringHint());
+                    // 多字符 char 字面量（NU-109）：'ab' 碎片化后语法层只报裸 Unexpected token，
+                    // 定向报错已换掉级联，这里补"用字符串写 <$ 这类多字符文本"的指路（插最前，
+                    // 它是本次失败的直接原因）
+                    if (antlrErrors.Any(e => e.MultiCharLiteral))
+                        result.llm_hints.Insert(0, LlmHintChecker.MultiCharLiteralHint());
                     // 数组泛型实参（NU-123）：解析失败且源码含该形状时给定向提示，并抑制
                     // 该场景的 LINQ_MISSING_USING presence 误报（脚本没有任何 LINQ 调用也挂）
                     LlmHintChecker.ApplyArrayGenericArgumentHint(result.llm_hints, script);

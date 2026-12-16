@@ -1,0 +1,14 @@
+// NU-113: for 变量声明走通用类型语法（declaredVarType）——long/short/byte/点分/泛型/数组
+for (long i = 0; i < 3; i++) { log(i); }
+for (short s = 0; s < 5; s++) { log(s); }
+for (byte b = 0; b < 2; b++) { log(b); }
+for (double d = 0.0; d < 1.0; d = d + 0.5) { log(d); }
+for (UnityEngine.GameObject go = null; false; ) { break; }
+for (List<int> xs = new List<int>(); false; ) { break; }
+for (int[] arr = new int[3]; false; ) { break; }
+// 表达式 init 不受影响：比较/赋值/空 init 路由原样
+var n = 5;
+for (n = 0; n < 2; n++) { log(n); }
+for (n = 0; n < 1; n++) { break; }
+for (n = 0; n < 2 && n >= 0; n++) { break; }
+for (;;) { break; }

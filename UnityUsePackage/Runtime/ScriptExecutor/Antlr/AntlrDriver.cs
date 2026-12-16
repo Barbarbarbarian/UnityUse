@@ -21,6 +21,13 @@ namespace UnityUse.ScriptExecutor.Antlr
         /// </summary>
         public bool UnterminatedString;
 
+        /// <summary>
+        /// 多字符 char 字面量的定向诊断（NU-109）：'ab' 不匹配 CHAR 规则（char 只装得下一个
+        /// 字符），词法碎片落到 UNKNOWN/普通 token 上，语法层只报裸 "Unexpected token"。
+        /// 调用方据此追加定向 llm_hint（替代文案走提示通道，与 NU-99 同款分工）。
+        /// </summary>
+        public bool MultiCharLiteral;
+
         public override string ToString() => $"L{Line}:{Column} {Message}";
     }
 
@@ -49,6 +56,16 @@ namespace UnityUse.ScriptExecutor.Antlr
                     // 只报这一条，级联全丢
                     errors.Clear();
                     errors.Add(unterminated);
+                    return (null, errors);
+                }
+
+                // 多字符 char 字面量（NU-109）：'ab' 不匹配 CHAR，碎片化的 token 让语法层
+                // 只能报裸 "Unexpected token: '"'"。同款先于一切语法诊断：找到即定向单错
+                var multiChar = FindMultiCharLiteral(tokens);
+                if (multiChar != null)
+                {
+                    errors.Clear();
+                    errors.Add(multiChar);
                     return (null, errors);
                 }
 
@@ -170,6 +187,59 @@ namespace UnityUse.ScriptExecutor.Antlr
                 else if (c == '"') return true;
             }
             return false;
+        }
+
+        // ==================== 多字符 char 字面量（NU-109） ====================
+
+        /// <summary>
+        /// token 流上的多字符 char 判定：'ab' 不匹配 CHAR（char 只装一个字符），开引号落成
+        /// UNKNOWN '\''，中间内容按普通 token 词法，闭引号又是一个 UNKNOWN '\''。形态 =
+        /// 同一行的 UNKNOWN '\'' …（内容 token 总字符数 ≥ 2）… UNKNOWN '\''。返回定向报错
+        ///（位置=开引号），没有则 null。空 '' 与单字符合法 CHAR 都不在此列。
+        /// </summary>
+        private static AntlrParseError? FindMultiCharLiteral(CommonTokenStream tokens)
+        {
+            try
+            {
+                var all = tokens.GetTokens();
+                for (var i = 0; i < all.Count; i++)
+                {
+                    if (all[i].Type != UcmdLexer.UNKNOWN || all[i].Text != "'") continue;
+                    var open = all[i];
+
+                    // 同行向后找闭引号；内容字符数按 token 文本累计（跳过隐藏通道的空白）
+                    var content = 0;
+                    var contentSb = new System.Text.StringBuilder();
+                    for (var j = i + 1; j < all.Count; j++)
+                    {
+                        var t = all[j];
+                        if (t.Channel != TokenConstants.DefaultChannel) continue;
+                        if (t.Line != open.Line) break; // 引号配对不跨行——那是别的错误
+                        if (t.Type == UcmdLexer.UNKNOWN && t.Text == "'")
+                        {
+                            if (content >= 2)
+                            {
+                                return new AntlrParseError
+                                {
+                                    Line = open.Line,
+                                    Column = open.Column + 1,
+                                    MultiCharLiteral = true,
+                                    Message = $"Character literal '{contentSb}' has {content} characters — a char holds " +
+                                              "exactly one; use a string literal \"" + contentSb + "\" instead"
+                                };
+                            }
+                            break; // ''（空）或 1 字符：交回既有错误路径
+                        }
+                        content += t.Text!.Length;
+                        if (contentSb.Length < 12) contentSb.Append(t.Text); // 文案里的字面量截断到可读长度
+                    }
+                }
+            }
+            catch (Exception)
+            {
+                // 词法中途抛出（mode 栈等）：交给既有的异常/语法错误路径
+            }
+            return null;
         }
 
         // ==================== 严格分号诊断（2026-10） ====================

@@ -19,6 +19,7 @@ namespace UnityUse.Test.Editor
 	/// <item>行号坐标：带 @param 的脚本，响应里的位置必须相对调用方传入的代码（参数注入前导
 	///   此前让 50 行的脚本报 Line 52）</item>
 	/// <item>未闭合字符串：行尾漏引号的形态此前被静默接受，现在报错并带定向提示</item>
+	/// <item>多字符 char 字面量：'<$' 此前报裸 Unexpected token，现在单条定向报错 + 提示</item>
 	/// <item>泛型实例方法：裸调用给定向文案 + 位置；ConvertAll&lt;T&gt;(lambda) 可用</item>
 	/// </list>
 	/// </summary>
@@ -212,6 +213,24 @@ namespace UnityUse.Test.Editor
 			Assert.AreEqual(9, result.errors[0].column);
 			StringAssert.StartsWith("Unterminated string literal", result.errors[0].message);
 			Assert.AreEqual("UNTERMINATED_STRING", result.llm_hints[0].code);
+		}
+
+		// ── 多字符 char 字面量（NU-109）：词法层不可见形态的定向诊断 ──
+
+		[Test]
+		public void MultiCharLiteral_ParseFailure_TargetedHintInsertedFirst()
+		{
+			ExpectLog(LogType.Log, AuditLinePattern);
+			ExpectLog(LogType.Error, ScriptFailedPattern);
+			ExpectLog(LogType.Log, DumpedPattern);
+
+			// run3i S4 原形：PPtr 类字段名 '<$' 应写字符串。此前报裸 "Unexpected token: '''" 无提示
+			var result = ScriptCommands.ExecuteCode(ParamsJson("var c = '<$';\nreturn c;"));
+
+			Assert.IsFalse(result.success);
+			Assert.AreEqual(1, result.errors!.Count, "单条定向报错，不带动词法碎片引起的语法级联");
+			StringAssert.StartsWith("Character literal '<$' has 2 characters", result.errors[0].message);
+			Assert.AreEqual("MULTI_CHAR_LITERAL", result.llm_hints[0].code, "排最前：它是本次失败的直接原因");
 		}
 
 		// ── 数组泛型实参（NU-123）：解析失败的定向提示 + LINQ 误报抑制 ──

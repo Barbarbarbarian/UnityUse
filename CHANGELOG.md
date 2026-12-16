@@ -20,6 +20,9 @@ it became a derived field), not official release dates.
   the binary lives. The disk fallback now serves only the nine known catalog keys; anything else is the
   normal "Unknown section" error, matching the TS CLI (NU-178)
 - publish: single-platform runs merge checksum lines into the existing `SHA256SUMS` / `SHA256SUMS-skills` (same-version lines from earlier partial runs kept, older versions' lines dropped) instead of truncating the files to this run's platforms and losing the other archives' checksums
+- multi-character char literals (`'ab'`, `'<$'` - e.g. PPtr-style field names written as chars) failed with a bare `Unexpected token: '''`; they now fail with one targeted error naming the literal and suggesting a string literal, plus a `MULTI_CHAR_LITERAL` hint (C# rejects them too - CS1012) (NU-109)
+- `const`/`readonly` in declaration position (`const int cols = 30;`) now parse instead of failing - the keywords are absorbed and dropped like `public`/`static` (no compile-time constant or read-only semantics is introduced) (NU-107)
+- for-loop variable declarations accept the same type syntax as other declarations (`for (long i = 0; ...)`, dotted/generic/array types) instead of only `var`/`int`/`float` - declared-type binding applies, so `for (long i = 0; ...)` holds a real `Int64` (NU-113)
 
 ### Changed
 

@@ -236,6 +236,23 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 多字符 char 字面量的定向提示（NU-109）：'ab' 不匹配 CHAR 规则，碎片 token 让语法层
+        /// 只报裸 "Unexpected token: '"'"。触发条件由调用方保证（AntlrParseError.MultiCharLiteral）。
+        /// 高频现场是 PPtr&lt;T&gt; 类泛型字段名要写 "&lt;$"（字符串）而非多字符 char。
+        /// </summary>
+        public static LlmHint MultiCharLiteralHint()
+        {
+            return new LlmHint
+            {
+                code = "MULTI_CHAR_LITERAL",
+                message = "The script failed to parse because a character literal holds more than one " +
+                          "character — a char holds exactly one.",
+                suggestion = "Use a string literal for multi-character text (\"ab\", \"<$\") — or a single " +
+                             "character if a char is intended. C# rejects multi-character char literals too (CS1012)."
+            };
+        }
+
+        /// <summary>
         /// 命名参数事故形态判定（实参位锚定的括号上下文栈扫描）：仅当 ident: 的 ident
         /// 紧跟在「括号层内、最近开括号是 ( 」的实参起始位（( 之后，或该 ( 层内的逗号
         /// 之后）才判命中。关键区分：逗号在 {} 内是对象初始化器属性分隔——UCMD 匿名

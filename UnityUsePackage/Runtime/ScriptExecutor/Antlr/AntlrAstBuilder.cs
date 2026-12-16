@@ -462,8 +462,11 @@ namespace UnityUse.ScriptExecutor.Antlr
 
         private VarDeclaration BuildForVarDecl(UcmdParser.ForVarDeclContext ctx)
         {
-            var typeTok = ctx.Start;
-            string? typeName = typeTok.Type == UcmdParser.VAR ? null : typeTok.Text;
+            // NU-113：类型文本与普通声明同源——VAR → null（推断）；declaredVarType 完整文本
+            //（含点分/泛型/[] 后缀），绑定走既有 TryBindToDeclaredType。此前只读单 token
+            //（VAR/INT/FLOAT），long/byte/自定义类型在语法层就被拒
+            var dvt = ctx.declaredVarType();
+            string? typeName = dvt.VAR() != null ? null : dvt.GetText();
 
             Expression? initializer = null;
             var initCtx = ctx.expression();
