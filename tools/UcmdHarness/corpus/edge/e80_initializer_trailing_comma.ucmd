@@ -1,0 +1,27 @@
+// NU-181 (2026-12): trailing commas in initializer element lists — C# allows ',' before
+// the closing '}' in every initializer form; the actual trap in the report was the trailing
+// comma, NOT the newlines (multi-line without trailing comma has parsed since NU-90).
+// argumentList deliberately does NOT allow a trailing comma (C# rejects it there) —
+// see negative/trailing_comma_args.ucmd.
+var scenes = new string[] {
+    "",
+    "Assets/Scenes/DoesNotExist.unity",
+    "Assets/Scenes/Garden/GardenScene.unity",
+};
+var singleLine = new int[] { 1, 2, 3, };
+var implicitForm = new[] {
+    "one",
+    "two",
+};
+var lookup = new Dictionary<string, int> {
+    { "a", 1 },
+    { "b", 2 },
+};
+var collection = new List<int> { 1, 2, 3, };
+int[] shorthand = { 4, 5, };
+var obj = new object(); obj = obj;
+var sum = singleLine[0] + singleLine[1] + singleLine[2] + shorthand[0] + shorthand[1]
+    + collection[0] + collection[2] + implicitForm.Length + scenes.Length + lookup["a"];
+log("trailing comma total " + sum);
+var anon = new { Name = "nu181", Score = 3, };
+log(anon.Name);

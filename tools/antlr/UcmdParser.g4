@@ -695,7 +695,11 @@ newExpression
 // objectProperty is listed BEFORE expression so '{ X = 1 }' prefers the property
 // reading over an assignment expression (C# resolves by member lookup at bind time;
 // we resolve at build time: any property element => object initializer).
-newInitializer : LBRACE (initializerElement (COMMA initializerElement)*)? RBRACE ;
+// 尾逗号（NU-181，2026-12）：C# 允许初始化器元素列表以 ',' 结尾（LLM 多行排版的常见
+// 收尾）；此前每个 ',' 都强制后随元素，"…,\n};" 报裸 Unexpected token——真正的坑是
+// 尾逗号不是跨行（多行无尾逗号自 NU-90 起就解析）。argumentList 刻意不加：C# 的
+// 实参列表不允许尾逗号。
+newInitializer : LBRACE (initializerElement (COMMA initializerElement)* COMMA?)? RBRACE ;
 
 initializerElement
     : LBRACE expressionList RBRACE   # pairInitializer
@@ -707,12 +711,15 @@ initializerElement
 // RELAXED (phase 2): nested generic args allowed (legacy rejected them in 'new').
 newTypeName : (builtinType | IDENTIFIER (DOT IDENTIFIER)*) genericParamArgs? ;
 
-objectPropertyList : objectProperty (COMMA objectProperty)* ;
+// 尾逗号同 NU-181：匿名对象初始化器也是初始化器列表，C# 允许 ',' 结尾
+objectPropertyList : objectProperty (COMMA objectProperty)* COMMA? ;
 // RELAXED (phase 2): ':' accepted as property separator in addition to '='
 // (legacy requires '=', but the docs example used ':').
 objectProperty : (IDENTIFIER | STRING) (EQUAL | COLON) expression ;
 
-expressionList : expression (COMMA expression)* ;
+// 尾逗号（NU-181）：本规则只出现在初始化器上下文（shorthand/隐式数组/newArray/字典
+// pair），C# 全部允许 ',' 结尾；argumentList 是独立规则、不受影响
+expressionList : expression (COMMA expression)* COMMA? ;
 
 // ============================ String interpolation ============================
 
