@@ -11,7 +11,7 @@ namespace UnityUse.ScriptExecutor
     public class LlmHint
     {
         /// <summary>
-        /// 提示代码（如 TMP_TEXT）
+        /// 提示代码（注册表唯一定义，见 <see cref="HintCodes"/>；如 GAMEOBJECT_FIND）
         /// </summary>
         public string code = "";
 
@@ -24,6 +24,42 @@ namespace UnityUse.ScriptExecutor
         /// 建议修正方式
         /// </summary>
         public string suggestion = "";
+
+        /// <summary>
+        /// 关联位置（NU-115 结构化字段，替代"行号写进文案再正则拆出"）：hint 的主位置
+        ///（如 EXCEPTION_CAUGHT 的 throw 行）。1-based 调用方坐标（@param 前导由
+        /// RemapLinesToSource 按字段换算）。无位置为 null。
+        /// </summary>
+        public int? line;
+
+        /// <summary>
+        /// 次位置（如 EXCEPTION_CAUGHT 的 catch 子句行）；无则 null。
+        /// </summary>
+        public int? line2;
+
+        /// <summary>
+        /// 类别（HintPipeline.Apply 盖章）：diagnostic / result / notice——只影响排序。
+        /// </summary>
+        public string category = "";
+
+        /// <summary>
+        /// 去重键（NU-115）：同一 code 按参数变化时由发射点提供（如查找名），会话抑制
+        /// 与响应内 ×N 聚合按 (code + dedupKey) 分键。不进线协议。
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public string dedupKey;
+
+        /// <summary>Pipeline 内部簿记：本响应内同键出现次数。不进线协议。</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public int ResponseRepeatCount;
+
+        /// <summary>Pipeline 内部簿记：全会话累计次数（短讯渲染用）。不进线协议。</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public int SessionTotalCount;
+
+        /// <summary>Pipeline 内部簿记：本条已转短讯形态。不进线协议。</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public bool Suppressed;
     }
 
     /// <summary>

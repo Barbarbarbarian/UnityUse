@@ -850,6 +850,8 @@ namespace UnityUse.Runtime
                 // 键名与 Editor 端对齐(Editor 用 data):CLI/MCP 消费方只找 result.data,
                 // 此前 Runtime 用 result 会导致连到 Player 时输出/返回值静默不显示
                 data = result.result,
+                // NU-115：Player 侧 execute 响应此前完全丢弃 hints——与 Editor 对齐顶层携带
+                llm_hints = result.llm_hints,
                 errors = result.error != null ? new[]
                 {
                     new

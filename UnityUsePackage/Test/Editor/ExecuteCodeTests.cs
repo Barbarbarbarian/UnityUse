@@ -315,11 +315,11 @@ namespace UnityUse.Test.Editor
 				Assert.IsTrue(hit.success);
 				CollectionAssert.DoesNotContain(
 					(hit.llm_hints ?? new List<LlmHint>()).Select(h => h.code).ToList(),
-					"HINT-GAMEOBJECT_FIND", "Find 命中不应挂提示（常驻误报的根因）");
+					HintCodes.GameObjectFind, "Find 命中不应挂提示（常驻误报的根因）");
 
 				var miss = ScriptCommands.ExecuteCode(ParamsJson("return GameObject.Find(\"NoSuchXYZ_123\");"));
 				Assert.IsTrue(miss.success, "Find 落空本身不是脚本错误（返回 null）");
-				var hint = (miss.llm_hints ?? new List<LlmHint>()).FirstOrDefault(h => h.code == "HINT-GAMEOBJECT_FIND");
+				var hint = (miss.llm_hints ?? new List<LlmHint>()).FirstOrDefault(h => h.code == HintCodes.GameObjectFind);
 				Assert.IsNotNull(hint, "落空应挂运行期提示");
 				StringAssert.Contains("\"NoSuchXYZ_123\"", hint!.message, "内插实际查找名");
 				StringAssert.Contains("FindObjectsOfType<GameObject>(true)", hint.suggestion ?? "");
@@ -331,7 +331,7 @@ namespace UnityUse.Test.Editor
 				Assert.IsTrue(findFree.success);
 				CollectionAssert.DoesNotContain(
 					(findFree.llm_hints ?? new List<LlmHint>()).Select(h => h.code).ToList(),
-					"HINT-GAMEOBJECT_FIND", "无 Find 调用的脚本不应挂提示");
+					HintCodes.GameObjectFind, "无 Find 调用的脚本不应挂提示");
 			}
 			finally
 			{

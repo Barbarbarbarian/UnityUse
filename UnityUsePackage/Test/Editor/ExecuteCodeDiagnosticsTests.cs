@@ -26,6 +26,14 @@ namespace UnityUse.Test.Editor
 	[TestFixture]
 	public class ExecuteCodeDiagnosticsTests
 	{
+		// NU-115 会话级抑制：本 fixture 断言 hint 全文（EXCEPTION_CAUGHT 的 L2/L5 等）
+		// ——每个测试重置为"会话首次"，收尾恢复生产表
+		[SetUp]
+		public void ResetHintSession() => UnityUse.ScriptExecutor.HintPipeline.ResetSessionForTest();
+
+		[TearDown]
+		public void ClearHintSessionOverride() => UnityUse.ScriptExecutor.HintPipeline.ClearStateOverrideForTest();
+
 		// 测试程序集不引用 Newtonsoft——自带最小 JSON 字符串转义（\ " \n \r）
 		private static string JsonStr(string s) =>
 			"\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r") + "\"";
@@ -138,7 +146,8 @@ namespace UnityUse.Test.Editor
 				line_offset = 7,
 			};
 			result.data.slow_statement_warnings.Add(new SlowStatementWarning { line = 45, column = 1, statement = "s" });
-			result.llm_hints.Add(new LlmHint { code = "EXCEPTION_CAUGHT", message = "exception caught at L44 handled by catch at L47: layer L99 missing" });
+			result.llm_hints.Add(new LlmHint { code = "EXCEPTION_CAUGHT", line = 44, line2 = 47,
+				message = "exception caught at L44 handled by catch at L47: layer L99 missing" });
 			result.llm_hints.Add(new LlmHint { code = "OTHER", message = "L99 is not a script line" });
 
 			ScriptCommands.RemapLinesToSource(result, "a\nb\nc", 7);
@@ -150,9 +159,12 @@ namespace UnityUse.Test.Editor
 			Assert.IsNull(result.errors[1].code, "前导错误没有可展示的脚本上下文");
 			Assert.AreEqual(-1, result.errors[2].line, "无位置的报错保持原样");
 			Assert.AreEqual(38, result.data!.slow_statement_warnings[0].line);
+			// NU-115：位置是结构化字段（line/line2），换算按字段进行、文案按字段值重建
+			Assert.AreEqual(37, result.llm_hints[0].line);
+			Assert.AreEqual(40, result.llm_hints[0].line2);
 			Assert.AreEqual("exception caught at L37 handled by catch at L40: layer L99 missing", result.llm_hints[0].message,
-				"只换算冒号前的两处，异常消息正文里的 L99 不是行号");
-			Assert.AreEqual("L99 is not a script line", result.llm_hints[1].message, "非 EXCEPTION_CAUGHT 的提示文案不动");
+				"只换算两处行号引用，异常消息正文里的 L99 不是行号");
+			Assert.AreEqual("L99 is not a script line", result.llm_hints[1].message, "无位置字段的提示文案不动");
 			Assert.AreEqual(0, result.line_offset);
 		}
 

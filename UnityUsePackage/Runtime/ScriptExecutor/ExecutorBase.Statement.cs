@@ -630,9 +630,13 @@ namespace UnityUse.ScriptExecutor
                 // 观测性：静默吞错违背响亮失败哲学——每个被捕获的异常写控制台（get_logs 可见）
                 UnityEngine.Debug.Log($"[ScriptExecutor] exception caught at L{stmt.Line}: {ex.Message} " +
                                       $"→ handled by catch({clause.TypeName ?? ""}) at L{clause.Line}");
+                // NU-115：位置走结构化字段（line=throw 行，line2=catch 行）——@param 前导的
+                // 行号换算按字段进行，不再从文案正则拆数
                 _context.RuntimeHints.Add(new LlmHint
                 {
                     code = "EXCEPTION_CAUGHT",
+                    line = stmt.Line,
+                    line2 = clause.Line,
                     message = $"exception caught at L{stmt.Line} handled by catch at L{clause.Line}: {ex.Message}",
                     suggestion = "The script recovered via a catch handler; check get_logs ('exception caught') for the full trail if this surprised you."
                 });

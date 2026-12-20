@@ -88,6 +88,14 @@ namespace UnityUse.ScriptExecutor.Models
         public ScriptError? error;
 
         /// <summary>
+        /// LLM 提示（NU-115 Player 通道）：静态预扫 + 运行期提示经 HintPipeline 策略后
+        /// 由 ScriptRunner 填充——此前 Player 的 execute 响应完全丢弃 hints。C# 宿主
+        ///（ScriptRunner 直调）同样可见。Editor 命令层（ScriptCommands）不经过此字段，
+        /// 它在自己的 ExecuteScriptResult 顶层组装 llm_hints。
+        /// </summary>
+        public List<LlmHint> llm_hints = new List<LlmHint>();
+
+        /// <summary>
         /// 总执行时间（毫秒）
         /// </summary>
         public double total_execution_time_ms;

@@ -634,9 +634,14 @@ namespace UnityUse.ScriptExecutor
                 // 行号才与响应一致
                 RemapLinesToSource(result, originalScript, lineOffset);
 
+                // NU-115 统一出口：所有来源（静态表/解析失败定向/运行期/命令层通知）已在
+                // result.llm_hints 汇总——返回前过一遍策略（响应内 ×N 去重、会话级抑制、
+                // 类别排序、上限）。在 Remap 之后：行号字段先换算到调用方坐标
+                HintPipeline.Apply(result.llm_hints);
+
                 // 失败时把错误打到 Unity 日志（get_logs 只捕获 UnityEngine.Debug 输出）。
                 // 放在 finally 里：无论从哪个路径返回（解析失败提前 return / 异常 / 执行失败）都覆盖，
-                // 否则脚本解析/运行失败在 get_logs 里完全静默，用户无法区分"编译失败 / 脚本未加载 / 运行崩溃"。
+                // 否则脚本解析/运行失败对 get_logs 完全静默，用户无法区分"编译失败 / 脚本未加载 / 运行崩溃"。
                 LogScriptFailure(result);
 
                 // 长脚本的可取消进度条在此收尾（取消本身走 ScriptRuntimeException 路径）
@@ -681,8 +686,19 @@ namespace UnityUse.ScriptExecutor
         /// <summary>"Expected ';'" 定向报错文案里内嵌的语句结束行号（AntlrDriver.DiagnoseMissingSemicolons）。</summary>
         private static readonly Regex StatementEndsAtLine = new Regex(@"statement ends at line (\d+)");
 
-        /// <summary>EXCEPTION_CAUGHT 提示文案里的行号（ExecutorBase 的 "at L{n}"）。</summary>
+        /// <summary>hint 文案里的行号引用（"at L{n}"）——重建文案时按结构化字段的
+        /// 换算值替换（NU-115：字段是真相源，文案只是展示）。</summary>
         private static readonly Regex LineRef = new Regex(@"\bL(\d+)\b");
+
+        /// <summary>替换文本中第二个 L{n} 引用（EXCEPTION_CAUGHT 的 catch 行位置）。</summary>
+        private static string ReplaceSecondLineRef(string text, int newLine)
+        {
+            var first = LineRef.Match(text);
+            if (!first.Success) return text;
+            var second = LineRef.Match(text, first.Index + first.Length);
+            if (!second.Success) return text;
+            return text.Substring(0, second.Index) + "L" + newLine + text.Substring(second.Index + second.Length);
+        }
 
         /// <summary>
         /// 把结果里的行号从"注入后脚本的坐标"换算回"调用方传入脚本的坐标"。
@@ -720,13 +736,24 @@ namespace UnityUse.ScriptExecutor
 
             foreach (var hint in result.llm_hints)
             {
-                if (hint.code != "EXCEPTION_CAUGHT") continue;
-                // 文案形如 "exception caught at L12 handled by catch at L14: <异常消息>"——只换算
-                // 冒号前的两处；异常消息正文里的 "L5"（图层名之类）不是行号
+                // NU-115：位置走结构化字段（line=throw 行，line2=catch 行），换算不再从
+                // 文案正则拆数；文案里的 "at L12 ... at L14" 按同一对字段重建——异常消息
+                // 正文（冒号后）里的 "L5"（图层名之类）不是行号，原样保留
+                if (hint.line == null && hint.line2 == null) continue;
                 var separator = hint.message.IndexOf(": ", StringComparison.Ordinal);
-                var head = separator >= 0 ? hint.message.Substring(0, separator) : hint.message;
                 var tail = separator >= 0 ? hint.message.Substring(separator) : "";
-                hint.message = LineRef.Replace(head, m => "L" + (int.Parse(m.Groups[1].Value) - lineOffset)) + tail;
+                var head = separator >= 0 ? hint.message.Substring(0, separator) : hint.message;
+                if (hint.line != null)
+                {
+                    hint.line = System.Math.Max(1, hint.line.Value - lineOffset);
+                    head = LineRef.Replace(head, m => "L" + hint.line.Value, 1);
+                }
+                if (hint.line2 != null)
+                {
+                    hint.line2 = System.Math.Max(1, hint.line2.Value - lineOffset);
+                    head = ReplaceSecondLineRef(head, hint.line2.Value);
+                }
+                hint.message = head + tail;
             }
 
             result.line_offset = 0;
