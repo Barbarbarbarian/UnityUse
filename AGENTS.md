@@ -258,6 +258,15 @@ Update CHANGELOG.md in the SAME commit as the code change, never deferred. Add a
 
 Defect and improvement tickets for this project live in the maintainer's Casier store (`NU` prefix; store layout and full conventions in the global AGENTS.md Casier section). When creating a ticket, pass `--project NovaUnityUse` explicitly: the field does not follow the prefix and silently lands null (or drifts to the public product name), which breaks board/search grouping. A missing or wrong value is corrected by direct frontmatter edit — non-status fields are not journaled. The `version` field records the version a bug was observed against, never the fix target — scope fixes with tags instead (e.g. `1.0.2`, `1.1.0`).
 
+## Release Gate
+
+顺序固定（established 2026-12, practiced on 1.0.2 + the 1.1.0 shallow batch）。Tag 之前四步全过：
+
+1. **干净 session 验收**（NU-172）：新开 agent session 只给产物 + 文档 + 票据，对照每张修复票逐条验收（diff 审查 / 契约四件套：CliArgument·ConnectionLogic·ExitCode·EmbeddedDocsCatalog / headless / release 资产逐文件哈希），全闭环无人工救援
+2. **Refrain 复扫**（NU-165）：`findings <repo> --unreviewed` 必须为 0——新债当轮裁决，不滚入下一版（RF-4 修复后为真全覆盖）
+3. **Versioning 仪式**：props bump → sync → CHANGELOG 日期节 → tag
+4. **资产核验**：release 资产逐文件对照 SHA256SUMS（网络残包会伪装成功——逐文件哈希重试）
+
 ## Architecture
 
 ```
