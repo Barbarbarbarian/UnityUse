@@ -24,7 +24,6 @@ namespace UnityUse.ScriptExecutor
 		public const string UnterminatedString = "UNTERMINATED_STRING";
 		public const string MultiCharLiteral = "MULTI_CHAR_LITERAL";
 		public const string ArrayGenericArgument = "ARRAY_GENERIC_ARGUMENT";
-		public const string SyntaxDegraded = "SYNTAX_DEGRADED";
 
 		// ── 静态预扫（diagnostic）──
 		public const string DomainReload = "DOMAIN_RELOAD";
@@ -57,6 +56,9 @@ namespace UnityUse.ScriptExecutor
 		public const string CompileFailed = "COMPILE_FAILED";
 		public const string StaleSources = "STALE_SOURCES";
 
+		/// <summary>上限尾条（HintPipeline 合成，非发射点 hint）。</summary>
+		public const string HintsTruncated = "HINTS_TRUNCATED";
+
 		/// <summary>类别排序权重：diagnostic(0) → result(1) → notice(2)。</summary>
 		public static int CategoryRank(string code)
 		{
@@ -69,7 +71,6 @@ namespace UnityUse.ScriptExecutor
 				case UnterminatedString:
 				case MultiCharLiteral:
 				case ArrayGenericArgument:
-				case SyntaxDegraded:
 				case DomainReload:
 				case RawSerializedPropertyWrite:
 				case LinqMissingUsing:
@@ -207,7 +208,7 @@ namespace UnityUse.ScriptExecutor
 				ordered = ordered.Take(MaxHintsPerResponse).ToList();
 				ordered.Add(new LlmHint
 				{
-					code = "HINTS_TRUNCATED",
+					code = HintCodes.HintsTruncated,
 					message = $"{dropped} more hint(s) were dropped from this response (per-response cap " +
 					          $"{MaxHintsPerResponse}) — narrow the script or split the work.",
 					suggestion = "",

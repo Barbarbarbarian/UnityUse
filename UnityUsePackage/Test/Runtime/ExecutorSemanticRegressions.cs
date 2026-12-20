@@ -255,15 +255,15 @@ namespace UnityUse.Test
 		}
 
 		// ── try-catch 真语义（2026-10）：降级备注通道退役，catch/throw 进 AST ──
+		//（CompilerNotes 通道本身已随 NU-115 拆除——真语义后它再无生产者；本测试继续锁
+		// "catch 子句与 throw 语句进 AST"的形态）
 
 		[Test]
-		public void CompilerNotes_TryCatchAndThrow_NoLongerDegraded()
+		public void TryCatchAndThrow_EnterAst_NotDegraded()
 		{
 			var (program, errors) = AntlrDriver.Parse(
 				"try { print(1); } catch { print(2); }\nthrow new System.Exception();");
 			Assert.AreEqual(0, errors.Count);
-			Assert.AreEqual(0, program!.CompilerNotes.Count,
-				"真语义后无降级备注");
 			// catch 子句与 throw 语句进 AST（此前 catch 丢弃、throw 返回 null）
 			var tryStmt = program!.Statements.OfType<TryStatement>().First();
 			Assert.AreEqual(1, tryStmt.CatchClauses.Count);

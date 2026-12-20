@@ -189,10 +189,8 @@ namespace UnityUse.ScriptExecutor.Models
         /// </summary>
         public List<SlowStatementWarning> slow_statement_warnings = new List<SlowStatementWarning>();
 
-        /// <summary>
-        /// LLM 提示列表（常见错误模式警告）
-        /// </summary>
-        public List<LlmHint> llm_hints = new List<LlmHint>();
+        // data.llm_hints 已随 NU-115 拆除：恒空死通道（Editor 在响应顶层组装 llm_hints，
+        // Player 在 ScriptResult.llm_hints 携带）——线协议上消失的是"恒为空数组的字段"
 
         /// <summary>
         /// 脚本执行期间 Unity Console 产生的 Error/Exception 日志（如 PrefabUtility.SaveAsPrefabAsset

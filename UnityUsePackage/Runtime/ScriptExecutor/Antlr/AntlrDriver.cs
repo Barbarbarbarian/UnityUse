@@ -80,12 +80,6 @@ namespace UnityUse.ScriptExecutor.Antlr
 
                 var builder = new AntlrAstBuilder(tokens, source, errors);
                 var program = builder.BuildProgram(tree);
-                // 降级备注(catch/throw 丢弃)随 Program 带出,消费方并入 llm_hints
-                if (program != null && builder.CompilerNotes.Count > 0)
-                {
-                    foreach (var note in builder.CompilerNotes)
-                        program.CompilerNotes.Add(note);
-                }
 
                 return (errors.Count == 0 ? program : null, errors);
             }

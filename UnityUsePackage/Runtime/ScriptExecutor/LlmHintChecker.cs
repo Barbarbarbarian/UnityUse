@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace UnityUse.ScriptExecutor
@@ -68,25 +69,49 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     internal static class LlmHintChecker
     {
+        // SYNTAX_DEGRADED / FromCompilerNotes / Program.CompilerNotes 已随 NU-115 拆除：
+        // try/catch/throw 2026-10 转正后降级备注再无生产者（死通道—— CompilerNotes 零写入，
+        // hint 恒不出现）；"catch 真实语义"的锁定改由 ExecutorTryCatchTests 承担。
+
+        // C# 上下文关键字（2026-10-25 提示批次；NU-115 自命令层收编）：await/async/yield
+        // 不是 UCMD 关键字（合法标识符，与 C# 一致），但事故形态（await Foo() / async 修饰 /
+        // yield return）解析必败——仅在解析失败分支匹配追加，合法标识符用法不会到达那里
+        private static readonly Regex AwaitRegex = new Regex(@"\bawait\b", RegexOptions.Compiled);
+        private static readonly Regex YieldIteratorRegex = new Regex(@"\byield\s+(?:return|break)\b", RegexOptions.Compiled);
+        private static readonly Regex AsyncModifierRegex = new Regex(@"\basync\b", RegexOptions.Compiled);
+
         /// <summary>
-        /// 编译期降级备注(catch 丢弃/throw 丢弃)转 LlmHint。
-        /// AntlrAstBuilder 采集、Program.CompilerNotes 携带,execute_script 并入结果——
-        /// 只进 Unity 控制台时,只看结果的 agent 会误以为自己的 catch 生效了
+        /// 解析失败路径的定向提示汇总（NU-115 收编——触发条件与 hint 工厂同归检查器，
+        /// 此前正则在 Editor 命令层、工厂在 Runtime，条件/文案分家）。调用方保证：
+        /// antlrErrors 非空（解析确实失败了）。
         /// </summary>
-        public static List<LlmHint> FromCompilerNotes(Ast.Program program)
+        public static void ApplyParseFailureHints(List<LlmHint> hints, string script,
+            System.Collections.Generic.List<Antlr.AntlrParseError> antlrErrors)
         {
-            var hints = new List<LlmHint>();
-            foreach (var note in program.CompilerNotes)
-            {
-                hints.Add(new LlmHint
-                {
-                    code = "SYNTAX_DEGRADED",
-                    message = note,
-                    suggestion = "Rewrite without catch/throw: check conditions before the failing call, " +
-                                 "or structure the script so the failure path is the return value."
-                });
-            }
-            return hints;
+            // LAMBDA_SYNTAX / SWITCH_EXPRESSION 定向提示已退役（2026-10 T2 批次）：
+            // 语句体 lambda 与 switch 表达式均已合法，两提示文案（"不支持"）对合法
+            // 脚本为假——解析失败路径不再需要专门的 =>/switch { 指路
+            if (AwaitRegex.IsMatch(script))
+                hints.Add(AwaitSyntaxHint());
+            if (YieldIteratorRegex.IsMatch(script))
+                hints.Add(YieldSyntaxHint());
+            if (AsyncModifierRegex.IsMatch(script))
+                hints.Add(AsyncSyntaxHint());
+            // 命名参数事故形态（2026-11-25 NU-71 裁决②尾巴）：Foo(x: 1) 解析必败，1.0 冻结
+            // "不支持"。冒号形态需掩码匹配（字面量里的 "time: 5" 不得触发）
+            if (HasNamedArgumentCall(script))
+                hints.Add(NamedArgumentsHint());
+            // 未闭合字符串（NU-99）：报错本身只说"哪里没闭合"，这里补上反误判信息
+            //（语句可以跨行、字符串里的换行怎么写）。插在最前——它是本次失败的直接原因
+            if (antlrErrors.Any(e => e.UnterminatedString))
+                hints.Insert(0, UnterminatedStringHint());
+            // 多字符 char 字面量（NU-109）：定向报错已换掉级联，这里补"用字符串写 <$ 这类
+            // 多字符文本"的指路（插最前，它是本次失败的直接原因）
+            if (antlrErrors.Any(e => e.MultiCharLiteral))
+                hints.Insert(0, MultiCharLiteralHint());
+            // 数组泛型实参（NU-123）：解析失败且源码含该形状时给定向提示，并抑制该场景的
+            // LINQ_MISSING_USING presence 误报（脚本没有任何 LINQ 调用也挂）
+            ApplyArrayGenericArgumentHint(hints, script);
         }
 
         /// <summary>
@@ -102,7 +127,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "AWAIT_SYNTAX",
+                code = HintCodes.AwaitSyntax,
                 message = "The script failed to parse and contains 'await' — async/await is not " +
                           "supported: UCMD executes synchronously to completion on the editor main thread.",
                 suggestion = "Drop await and use the result directly (var r = Foo();). For real waiting, " +
@@ -119,7 +144,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "YIELD_SYNTAX",
+                code = HintCodes.YieldSyntax,
                 message = "The script failed to parse and contains 'yield return'/'yield break' — " +
                           "iterator blocks are not supported.",
                 suggestion = "Collect into a List and return it: function List<int> Gen() { " +
@@ -135,7 +160,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "ASYNC_SYNTAX",
+                code = HintCodes.AsyncSyntax,
                 message = "The script failed to parse and contains 'async' — async modifiers are not " +
                           "supported: UCMD scripts run synchronously to completion.",
                 suggestion = "Drop async (and await): call the function directly. For timing/orchestration " +
@@ -154,7 +179,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "NAMED_ARGUMENTS",
+                code = HintCodes.NamedArguments,
                 message = "The script failed to parse and contains named arguments (Foo(name: value)) — " +
                           "named arguments are not supported in UCMD (frozen at 1.0).",
                 suggestion = "Pass arguments positionally in declaration order: Foo(1, \"x\") instead of " +
@@ -204,7 +229,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "DOUBLED_ESCAPE_IN_LITERAL",
+                code = HintCodes.DoubledEscapeInLiteral,
                 message = "A string literal contains a doubled backslash sequence (e.g. \\\\x, \\\\n, \\\\u) — " +
                           "UCMD string literals are verbatim (no escape processing), so it lands exactly as " +
                           "written: two characters (backslash backslash) plus the letter.",
@@ -233,7 +258,7 @@ namespace UnityUse.ScriptExecutor
         public static void ApplyArrayGenericArgumentHint(List<LlmHint> hints, string script)
         {
             if (!HasArrayGenericArgument(script)) return;
-            hints.RemoveAll(h => h.code == "LINQ_MISSING_USING");
+            hints.RemoveAll(h => h.code == HintCodes.LinqMissingUsing);
             hints.Add(ArrayGenericArgumentHint());
         }
 
@@ -241,7 +266,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "ARRAY_GENERIC_ARGUMENT",
+                code = HintCodes.ArrayGenericArgument,
                 message = "The script failed to parse and uses an array type as a generic type argument " +
                           "(e.g. new List<int[]>() / Dictionary<string, int[]>) — not supported; the parser " +
                           "reports it as an unspecific 'Unexpected token ]'.",
@@ -260,7 +285,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "UNTERMINATED_STRING",
+                code = HintCodes.UnterminatedString,
                 message = "The script failed to parse because a string literal is not closed — a regular " +
                           "string cannot contain a raw line break (an unbalanced quote can also mean the " +
                           "shell transport ate one).",
@@ -280,7 +305,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "MULTI_CHAR_LITERAL",
+                code = HintCodes.MultiCharLiteral,
                 message = "The script failed to parse because a character literal holds more than one " +
                           "character — a char holds exactly one.",
                 suggestion = "Use a string literal for multi-character text (\"ab\", \"<$\") — or a single " +
@@ -515,7 +540,7 @@ namespace UnityUse.ScriptExecutor
             {
                 hints.Add(new LlmHint
                 {
-                    code = "LINQ_MISSING_USING",
+                    code = HintCodes.LinqMissingUsing,
                     message = "LINQ extension method calls detected (.First()/.Count()...) but System.Linq is no longer default-imported (2026-10-13, aligned with real Unity C#) — without the using these calls fail to resolve.",
                     suggestion = "Add using System.Linq; at the top of the script (same as real C#); or use instance members / explicit loops instead"
                 });

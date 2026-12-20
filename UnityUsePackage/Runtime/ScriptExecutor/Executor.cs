@@ -320,7 +320,7 @@ namespace UnityUse.ScriptExecutor
             if (lastCreated == null) return;
             _context.RuntimeHints.Add(new LlmHint
             {
-                code = "LAST_CREATED_OBJECTS",
+                code = HintCodes.LastCreatedObjects,
                 message = lastCreated,
                 suggestion = "The script failed partway; these are the most recent objects it created. Failures do not roll back — decide cleanup yourself (beware: a later SaveAssets can absorb orphan ScriptableObjects into assets)."
             });

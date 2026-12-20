@@ -251,7 +251,7 @@ namespace UnityUse.ScriptExecutor
             var isTmpText = resolvedType.FullName == "TMPro.TMP_Text";
             context.RuntimeHints.Add(new LlmHint
             {
-                code = "ABSTRACT_LOOKUP_EMPTY",
+                code = HintCodes.AbstractLookupEmpty,
                 message = $"{methodName}<{resolvedType.Name}>() found nothing on '{targetName}' — {resolvedType.Name} is an " +
                           "abstract base class and the lookup matches its derived components too, so an empty result means " +
                           "the object has none of that family.",
@@ -352,7 +352,7 @@ namespace UnityUse.ScriptExecutor
                 {
                     context.RuntimeHints.Add(new LlmHint
                     {
-                        code = "ADDCOMPONENT_TMP_DEFAULT_FONT",
+                        code = HintCodes.AddComponentTmpDefaultFont,
                         message = $"AddComponent created '{resolvedType.Name}' and its default font landed on TMP's " +
                                   "bundled 'LiberationSansSDF' (no space) while this project also contains the TMP " +
                                   "Essentials 'LiberationSans SDF' asset — name-based lookups between the two are " +
@@ -366,7 +366,7 @@ namespace UnityUse.ScriptExecutor
                 {
                     context.RuntimeHints.Add(new LlmHint
                     {
-                        code = "ADDCOMPONENT_TMP_DEFAULT_FONT",
+                        code = HintCodes.AddComponentTmpDefaultFont,
                         message = "AddComponent created a TMP component; it comes with TMP's bundled default " +
                                   "font asset (LiberationSansSDF, no space) — not the project's TMP Essentials " +
                                   "'LiberationSans SDF' asset even when that exists alongside it.",
@@ -428,7 +428,7 @@ namespace UnityUse.ScriptExecutor
         {
             context.RuntimeHints.Add(new LlmHint
             {
-                code = "ADDCOMPONENT_DUPLICATE_SKIPPED",
+                code = HintCodes.AddComponentDuplicateSkipped,
                 message = $"AddComponent: '{resolvedType.Name}' is already on '{go.name}' — returning the existing instance (Unity forbids duplicates of this component type).",
                 suggestion = nativeLogMentioned
                     ? "It was likely auto-added by another component's RequireComponent. Unity also logged its own \"Can't add component\" error for the rejected duplicate — that line refers to this skip; configure the component via the returned instance, no re-add needed."

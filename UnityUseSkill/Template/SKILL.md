@@ -212,6 +212,16 @@ jq '.result.data.return_value | length' result.json          # then filter / agg
 
 `page.ucmd` selects one page, e.g. `return source.Skip(0).Take(100).Select(x => x.name).ToList();` (next call: `Skip(100)`). Scripts cannot write files themselves (script IO is read-only by design), so this redirect is the sanctioned "dump to JSON file". To return more per call, ask the user to raise the limit.
 
+#### Reading an execute_* result (in this order)
+
+| Field | Meaning | Read it as |
+|---|---|---|
+| `success` + `errors[]` | The script's own outcome (parse/safety/runtime). Positions are caller-relative (`@param` preamble already remapped out). `success:false` = nothing after the failing statement ran, and **failures are not rolled back** — earlier side effects stand |
+| `data.unity_console_errors` | Unity-API failures the script didn't see: an API can LogError and return quietly (e.g. SaveAsPrefabAsset on a prefab with missing scripts). **A script can be `success:true` while Unity rejected the operation** — this field is where that surfaces |
+| `llm_hints[]` | Advisory signals, each `{code, message, suggestion, line?, line2?, category}` (`diagnostic`/`result`/`notice`, in that order). Repeats are compressed: identical hints within one response merge with an `(xN in this response)` marker, and a hint already reported earlier in the same Unity session (domain lifetime) comes back as a one-line short form — the `code` is always preserved, the full text was in the first report |
+
+`llm_hints` never changes `success`; treat diagnostics as likely causes to check before retrying, and `PERSISTENT_WRITE_NOT_DIRTIED` / `CONSOLE_WARNINGS`-style notices as follow-ups (SetDirty before SaveAssets; check get_logs for the real cause). For the authoritative trail, cross-check `get_logs` (`--since=<envelope timestamp>` or `--since=reload`) — hints summarize, logs are the source.
+
 ### 5. Verifications
 
 After acting, verify the effect actually landed — each row is the check; linked sections carry the details.

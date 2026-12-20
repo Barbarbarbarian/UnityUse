@@ -43,6 +43,12 @@ it became a derived field), not official release dates.
 - publish.ps1: removed the `-Version` parameter — `Directory.Build.props` is the only version source (the parameter renamed outputs while assemblies and packages carried the props version, a name-vs-content mismatch generator)
 - `ADDCOMPONENT_TMP_DEFAULT_FONT` is conditional in the Editor: it fires only when the project actually contains the TMP Essentials `LiberationSans SDF` asset AND the created component's font landed on the bundled no-space `LiberationSansSDF` variant (single-variant projects no longer see the hint); Player builds keep the unconditional static hint (NU-151)
 - hint code `HINT-GAMEOBJECT_FIND` renamed to `GAMEOBJECT_FIND` (earlier historical name: `GAMEOBJECT_FIND_INACTIVE`) - the naming now matches the uppercase-snake convention of every other code (NU-115)
+- every hint code is now defined exactly once in the `HintCodes` registry, enforced by a source-scan test (an uppercase-snake `code = "..."` literal outside the registry file fails the suite); parse-failure hint triggers (await/yield/async/named-args/unterminated-string/multi-char/array-generic) moved from the Editor command layer into `LlmHintChecker.ApplyParseFailureHints`, and the Player execute path applies the same targeted hints it previously lacked (NU-115)
+
+### Removed
+
+- `data.llm_hints` (the always-empty hint array nested inside `data` on execute responses) - hints live at the response top level on Editor and in the new Player channel; the nested copy had no writer (NU-115)
+- the `SYNTAX_DEGRADED` hint and the `CompilerNotes` channel behind it - dead since try/catch/throw gained real semantics (the notes had no producer, so the hint could never appear); "catch is no longer degraded" stays pinned by ExecutorTryCatchTests (NU-115)
 
 ## [1.0.2] - 2026-12-15
 

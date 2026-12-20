@@ -19,20 +19,8 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     internal static class ScriptCommands
     {
-        // C# 上下文关键字（2026-10-25 提示批次）：await/async/yield 不是 UCMD 关键字
-        //（合法标识符，与 C# 一致），但事故形态（await Foo() / async 修饰 / yield return）
-        // 解析必败——仅在解析失败分支匹配追加，合法标识符用法不会到达那里
-        private static readonly System.Text.RegularExpressions.Regex AwaitRegex =
-            new System.Text.RegularExpressions.Regex(@"\bawait\b",
-                System.Text.RegularExpressions.RegexOptions.Compiled);
-
-        private static readonly System.Text.RegularExpressions.Regex YieldIteratorRegex =
-            new System.Text.RegularExpressions.Regex(@"\byield\s+(?:return|break)\b",
-                System.Text.RegularExpressions.RegexOptions.Compiled);
-
-        private static readonly System.Text.RegularExpressions.Regex AsyncModifierRegex =
-            new System.Text.RegularExpressions.Regex(@"\basync\b",
-                System.Text.RegularExpressions.RegexOptions.Compiled);
+        // await/async/yield 三个触发正则已随 NU-115 移入 LlmHintChecker
+        //（解析失败定向提示的触发条件与 hint 工厂同归检查器，条件/文案不再分家）
 
         /// <summary>
         /// 执行脚本命令（文件形态）
@@ -158,7 +146,7 @@ namespace UnityUse.ScriptExecutor
                     CopyFailedScriptToTemp(resolvedScriptPath);
                     result.llm_hints.Add(new LlmHint
                     {
-                        code = "SCRIPT_COPIED_TO_TEMP",
+                        code = HintCodes.ScriptCopiedToTemp,
                         message = $"The failing script was copied to 'Temp/ERROR_{Path.GetFileNameWithoutExtension(resolvedScriptPath)}.ucmd' " +
                                   "(per-script name, each failure of the SAME script overwrites it).",
                         suggestion = "The ORIGINAL script file is untouched — edit the original directly and re-run; " +
@@ -267,7 +255,7 @@ namespace UnityUse.ScriptExecutor
 
         private static LlmHint LargeInlineCodeHint() => new()
         {
-            code = "LARGE_INLINE_CODE",
+            code = HintCodes.LargeInlineCode,
             message = $"This inline code exceeds {LargeInlineCodeChars} characters — every retry of this " +
                       "execute_code call re-sends (and re-bills) the full text as output tokens.",
             suggestion = "Write it to a .ucmd file and run execute_script instead: retries then re-send only " +
@@ -290,7 +278,7 @@ namespace UnityUse.ScriptExecutor
 
         private static LlmHint EditableDumpHint() => new()
         {
-            code = "CODE_DUMPED_TO_FILE",
+            code = HintCodes.CodeDumpedToFile,
             message = "The failing inline code was dumped to 'Temp/last_error_code.ucmd' " +
                       "(relative to the connected project root; fixed name, each failure OVERWRITES it).",
             suggestion = "Edit just the failing part in that file, then re-run it with " +
@@ -302,7 +290,7 @@ namespace UnityUse.ScriptExecutor
 
         private static LlmHint ShreddedDumpHint() => new()
         {
-            code = "CODE_DUMPED_TO_FILE",
+            code = HintCodes.CodeDumpedToFile,
             message = "The code AS RECEIVED was dumped to 'Temp/last_error_code.ucmd' — it looks " +
                       "SHELL-SHREDDED (unbalanced quotes), so the dump probably holds transport " +
                       "wreckage, not your intended code.",
@@ -400,42 +388,11 @@ namespace UnityUse.ScriptExecutor
                             message = err.Message
                         });
                     }
-                    // LAMBDA_SYNTAX / SWITCH_EXPRESSION 定向提示已退役（2026-10 T2 批次）：
-                    // 语句体 lambda 与 switch 表达式均已合法，两提示文案（"不支持"）对合法
-                    // 脚本为假——解析失败路径不再需要专门的 =>/switch { 指路
-                    // C# 异步/迭代器事故形态（2026-10-25）：解析必败，定向提示指路
-                    //（词本身是合法标识符——await/async/yield 的标识符用法不会解析失败）
-                    if (AwaitRegex.IsMatch(script))
-                        result.llm_hints.Add(LlmHintChecker.AwaitSyntaxHint());
-                    if (YieldIteratorRegex.IsMatch(script))
-                        result.llm_hints.Add(LlmHintChecker.YieldSyntaxHint());
-                    if (AsyncModifierRegex.IsMatch(script))
-                        result.llm_hints.Add(LlmHintChecker.AsyncSyntaxHint());
-                    // 命名参数事故形态（2026-11-25 NU-71 裁决②尾巴）：Foo(x: 1) 解析必败，
-                    // 1.0 冻结"不支持"。与上面三个词形提示不同：冒号形态需掩码匹配
-                    //（字面量里的 "time: 5" 不得触发），判定收在 LlmHintChecker.HasNamedArgumentCall
-                    if (LlmHintChecker.HasNamedArgumentCall(script))
-                        result.llm_hints.Add(LlmHintChecker.NamedArgumentsHint());
-                    // 未闭合字符串（NU-99）：报错本身只说"哪里没闭合"，这里补上反误判信息
-                    //（语句可以跨行、字符串里的换行怎么写）。插在最前——它是本次失败的直接
-                    // 原因，其余源码级提示只是一般性模式警告
-                    if (antlrErrors.Any(e => e.UnterminatedString))
-                        result.llm_hints.Insert(0, LlmHintChecker.UnterminatedStringHint());
-                    // 多字符 char 字面量（NU-109）：'ab' 碎片化后语法层只报裸 Unexpected token，
-                    // 定向报错已换掉级联，这里补"用字符串写 <$ 这类多字符文本"的指路（插最前，
-                    // 它是本次失败的直接原因）
-                    if (antlrErrors.Any(e => e.MultiCharLiteral))
-                        result.llm_hints.Insert(0, LlmHintChecker.MultiCharLiteralHint());
-                    // 数组泛型实参（NU-123）：解析失败且源码含该形状时给定向提示，并抑制
-                    // 该场景的 LINQ_MISSING_USING presence 误报（脚本没有任何 LINQ 调用也挂）
-                    LlmHintChecker.ApplyArrayGenericArgumentHint(result.llm_hints, script);
+                    // 解析失败定向提示（NU-115 收编）：触发条件与 hint 工厂同归检查器——
+                    // 此前正则在命令层、工厂在 Runtime，条件/文案分家
+                    LlmHintChecker.ApplyParseFailureHints(result.llm_hints, script, antlrErrors);
                     return result;
                 }
-
-                // 编译期降级备注并入 llm_hints:catch/throw 丢弃只进 Unity 控制台时,
-                // 只看结果的 agent 会误以为自己的 catch 生效了
-                foreach (var hint in LlmHintChecker.FromCompilerNotes(antlrProgram!))
-                    result.llm_hints.Add(hint);
 
                 program = antlrProgram!;
 
@@ -497,7 +454,7 @@ namespace UnityUse.ScriptExecutor
                     if (persistentWrites.Count > listCap) listText += $", (+{persistentWrites.Count - listCap} more)";
                     result.llm_hints.Add(new LlmHint
                     {
-                        code = "PERSISTENT_WRITE_NOT_DIRTIED",
+                        code = HintCodes.PersistentWriteNotDirtied,
                         message = $"{persistentWrites.Count} persistent asset object(s) were modified by this script through " +
                                   $"plain reflection (not the SerializedObject channel): {listText}. " +
                                   "AssetDatabase.SaveAssets() silently skips objects that are not dirty, so these " +
@@ -551,7 +508,7 @@ namespace UnityUse.ScriptExecutor
                 {
                     result.llm_hints.Add(new LlmHint
                     {
-                        code = "PARTIAL_RESULTS",
+                        code = HintCodes.PartialResults,
                         message = "Failed scripts are NOT rolled back — objects created, properties changed, " +
                                   "or assets written before the failure may still exist; if this was a retry, " +
                                   "leftovers from earlier failed attempts may also remain in the scene.",
@@ -569,7 +526,7 @@ namespace UnityUse.ScriptExecutor
                     {
                         result.llm_hints.Add(new LlmHint
                         {
-                            code = "CONSOLE_WARNINGS",
+                            code = HintCodes.ConsoleWarnings,
                             message = $"{capturedUnityWarnings.Count} Unity console warning(s) were logged while this " +
                                       $"script ran — the failure's real cause may only be described there (an API can " +
                                       $"warn and then return null instead of throwing). First: " +
@@ -835,7 +792,7 @@ namespace UnityUse.ScriptExecutor
             {
                 result.llm_hints.Add(new LlmHint
                 {
-                    code = "COMPILE_FAILED",
+                    code = HintCodes.CompileFailed,
                     message = $"The editor's compile state is failed ({verdict.failed_assemblies.Count} assemblies) — " +
                               "this script ran against the last good dll; members added in the pending changes are " +
                               "missing, so a 'Member not found' here may be the stale dll rather than a typo. " +
@@ -855,7 +812,7 @@ namespace UnityUse.ScriptExecutor
                                 : "");
                 result.llm_hints.Add(new LlmHint
                 {
-                    code = "STALE_SOURCES",
+                    code = HintCodes.StaleSources,
                     message = $"{verdict.stale_assemblies.Count} assemblies have sources newer than their dlls " +
                               $"({names}) — this script ran against possibly-stale code (a compile is pending or failed).",
                     suggestion = "Run refresh_assets and wait for its task to complete before steps that depend on the " +

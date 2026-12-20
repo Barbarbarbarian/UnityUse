@@ -711,11 +711,6 @@ namespace UnityUse.ScriptExecutor.Antlr
             return stmt;
         }
 
-        /// <summary>
-        /// 编译期备注,由 AntlrDriver 拷入 Program.CompilerNotes
-        /// </summary>
-        public List<string> CompilerNotes { get; } = new List<string>();
-
         public override object? VisitCompoundAssignStmt(UcmdParser.CompoundAssignStmtContext context)
         {
             var ctx = context.compoundAssignmentStatement();

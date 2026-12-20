@@ -54,7 +54,7 @@ namespace UnityUse.ScriptExecutor
         /// <summary>返回值图的遍历深度上限（防深嵌套/自引用容器）。</summary>
         private const int MaxDepth = 32;
 
-        internal const string HintCode = "LAZY_SEQUENCE_MATERIALIZED";
+        internal const string HintCode = HintCodes.LazySequenceMaterialized;
 
         private const string SequenceStub = "<lazy IEnumerable backed by a script lambda — not evaluated: the script failed>";
 

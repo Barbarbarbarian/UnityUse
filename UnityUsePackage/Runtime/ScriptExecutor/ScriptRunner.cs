@@ -81,8 +81,10 @@ namespace UnityUse.ScriptExecutor
             // "program == null 时 result 必已赋值" 的不变量，会报 CS0165；
             // 正常执行路径（解析成功/失败/异常）总会覆盖此默认值。
             ScriptResult result = ScriptResult.Fail(0, 0, "Unknown error");
-            // NU-115：执行器提升到方法级——收尾时取 LastContext 的运行期提示
+            // NU-115：执行器提升到方法级——收尾时取 LastContext 的运行期提示；
+            // 解析错误同样留存（收尾时喂定向提示）
             Executor executor = null;
+            List<Antlr.AntlrParseError> antlrErrors = null;
 
             try
             {
@@ -93,7 +95,8 @@ namespace UnityUse.ScriptExecutor
                 Ast.Program program;
 
                 // ANTLR 词法/语法分析（2026-08 起唯一前端，旧手写解析器已删除）
-                var (antlrProgram, antlrErrors) = Antlr.AntlrDriver.Parse(injectedScript);
+                var (antlrProgram, parseErrors) = Antlr.AntlrDriver.Parse(injectedScript);
+                antlrErrors = parseErrors;
                 if (antlrErrors.Count > 0)
                 {
                     var firstError = antlrErrors[0];
@@ -127,10 +130,13 @@ namespace UnityUse.ScriptExecutor
                 result = ScriptResult.Fail(0, 0, $"Error: {ex.Message}");
             }
 
-            // NU-115 Player/C# 宿主通道：静态预扫 + 运行期提示汇总进 ScriptResult.llm_hints
-            //（此前 Player 的 execute 响应完全丢弃 hints；解析失败路径 executor 为 null，
-            // 只有静态提示）。返回前过统一策略（×N 去重/会话抑制/排序/上限）
+            // NU-115 Player/C# 宿主通道：静态预扫 + 解析失败定向 + 运行期提示汇总进
+            // ScriptResult.llm_hints（此前 Player 的 execute 响应完全丢弃 hints；解析
+            // 失败路径 executor 为 null，只有静态 + 定向提示）。返回前过统一策略
+            //（×N 去重/会话抑制/排序/上限）
             result.llm_hints = LlmHintChecker.Check(script);
+            if (antlrErrors != null && antlrErrors.Count > 0)
+                LlmHintChecker.ApplyParseFailureHints(result.llm_hints, script, antlrErrors);
             if (executor?.LastContext?.RuntimeHints.Count > 0)
                 result.llm_hints.AddRange(executor.LastContext.RuntimeHints);
             HintPipeline.Apply(result.llm_hints);
