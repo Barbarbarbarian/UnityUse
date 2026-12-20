@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -45,10 +46,10 @@ namespace UnityUse.ScriptExecutor
 
         /// <summary>
         /// 去重键（NU-115）：同一 code 按参数变化时由发射点提供（如查找名），会话抑制
-        /// 与响应内 ×N 聚合按 (code + dedupKey) 分键。不进线协议。
+        /// 与响应内 ×N 聚合按 (code + dedupKey) 分键。不进线协议。无键为 null。
         /// </summary>
         [Newtonsoft.Json.JsonIgnore]
-        public string dedupKey;
+        public string? dedupKey;
 
         /// <summary>Pipeline 内部簿记：本响应内同键出现次数。不进线协议。</summary>
         [Newtonsoft.Json.JsonIgnore]
