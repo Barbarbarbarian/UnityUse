@@ -284,6 +284,13 @@ namespace UnityUse.ScriptExecutor.Models
         /// </summary>
         public Dictionary<string, VariableBindingKind> VariableBindingKinds { get; }
             = new Dictionary<string, VariableBindingKind>();
+
+        /// <summary>
+        /// 函数体边界（NU-122，CallUserFunction 压入时置位）：最近的函数边界界定
+        /// "本声明空间"——函数体（含嵌套块）与全局顶层及其他函数互为独立声明空间
+        ///（C# 方法局部 vs 字段同名可遮蔽）。见 IsVariableDeclaredInParentScopes。
+        /// </summary>
+        public bool IsFunctionScope { get; set; }
     }
 
     /// <summary>

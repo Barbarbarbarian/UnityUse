@@ -740,8 +740,10 @@ namespace UnityUse.ScriptExecutor
                         $"Function '{func.Name}' expects {func.Parameters.Count} arguments, got {args.Length}");
                 }
 
-                // 进入新作用域（此时栈为 [全局, 函数]）
-                _context.EnterScope();
+                // 进入函数体作用域（此时栈为 [全局, 函数]）。IsFunctionScope 置位界定
+                // 独立声明空间（NU-122）：函数局部可与顶层变量同名（声明冲突检查止步
+                // 于函数边界），读取仍内层优先、可及全局
+                _context.EnterFunctionScope();
 
                 // 绑定参数到局部变量
                 for (int i = 0; i < func.Parameters.Count; i++)

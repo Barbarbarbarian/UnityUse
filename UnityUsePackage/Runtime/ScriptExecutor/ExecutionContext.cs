@@ -244,6 +244,16 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
+        /// 进入函数体作用域（NU-122）：与普通块的区别仅在 IsFunctionScope 置位——
+        /// 该标志界定独立声明空间（函数体与其嵌套块一侧，全局顶层/其他函数另一侧），
+        /// 只影响声明冲突判定，不影响变量解析（读取仍沿栈内层优先、可及全局）
+        /// </summary>
+        public void EnterFunctionScope()
+        {
+            ScopeStack.Push(new VariableScope { IsFunctionScope = true });
+        }
+
+        /// <summary>
         /// 离开当前作用域
         /// </summary>
         public void ExitScope()
@@ -263,12 +273,23 @@ namespace UnityUse.ScriptExecutor
         }
 
         /// <summary>
-        /// 检查变量是否在任何父作用域已存在（用于检测子作用域隐藏父作用域变量）
+        /// 检查变量是否在父作用域已存在（用于检测子作用域隐藏父作用域变量）。
+        /// NU-122：最近的函数边界（IsFunctionScope）界定"本声明空间"——边界之上的
+        /// 作用域（全局顶层、其他函数的栈帧）不参与冲突判定，函数局部与顶层变量
+        /// 同名合法（C# 方法局部 vs 字段的遮蔽语义）。此前逐层查到全局且在执行期
+        /// 对全局"当前内容"求值：顶层变量声明之前调用正常、之后调用才抛
+        /// already declared——顺序依赖报错 + 已执行的副作用不回滚。无函数边界时
+        ///（顶层、顶层块、lambda）保持旧行为全链检查。
         /// </summary>
         public bool IsVariableDeclaredInParentScopes(string name)
         {
-            var scopes = ScopeStack.ToArray();
-            for (int i = 1; i < scopes.Length; i++) // 从1开始，跳过当前作用域
+            var scopes = ScopeStack.ToArray();   // LIFO：[0]=当前，末尾=全局
+            int limit = scopes.Length - 1;       // 默认：全部父作用域（旧行为）
+            for (int i = 0; i < scopes.Length; i++)
+            {
+                if (scopes[i].IsFunctionScope) { limit = i; break; }
+            }
+            for (int i = 1; i <= limit; i++)
             {
                 if (scopes[i].Variables.ContainsKey(name))
                     return true;
