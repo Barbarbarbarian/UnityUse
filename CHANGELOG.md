@@ -33,6 +33,7 @@ it became a derived field), not official release dates.
 - Vector2/Vector3/Vector4 serialized slots accept component strings in `PropUtils.SetProperty`/`SetProperties` (`"x,y"`, `"x,y,z"`, `"x,y,z,w"` - the m_RaycastPadding/m_margin/m_maskOffset family), with arity/parse errors naming the expected form (NU-157)
 - `PropUtils.SetProperties` returns an echo result instead of a bare count: `result.count` (fields written, the old return) plus `result.fields` with per-field `path`/`requested`/`readBack`/`valueSet`/`warning` - a landed value that differs from the request is flagged in the same response instead of surfacing at external acceptance (NU-154, breaking for scripts that used the int return directly - read `result.count`)
 - `execute_*` responses disclose persistent assets modified through plain reflection (`DebugUtils.SetFieldValue`, reflection member-assignment fallback) with a `PERSISTENT_WRITE_NOT_DIRTIED` hint naming the objects - `AssetDatabase.SaveAssets()` silently skips objects that are not dirty, so these in-memory-only changes previously surfaced only at the next external check; PropUtils writes (SerializedObject, auto-dirtied) and scene objects are not flagged (NU-148)
+- `get_logs --since=reload` (Editor only): entries after the most recent domain boundary (editor start or the last domain reload) - the natural "what happened since the reload" question without timestamp bookkeeping; on the Player the anchor is a protocol error (no domain reloads there), and ISO-8601 `--since` values are unchanged (NU-84)
 
 ### Changed
 

@@ -31,9 +31,12 @@ Parameters:
 - exclude: Regex pattern to exclude log messages (optional, suppresses matches —
   use to silence per-frame noise like ""There are 2 audio listeners"" so real
   errors aren't pushed out of the ring buffer)
-- since: ISO 8601 timestamp; return only logs at or after this time (optional).
-  Use any response's envelope timestamp to scope logs produced by that command
-  that refresh (e.g. compilation errors from modified scripts).
+- since: ISO 8601 timestamp, or the anchor ""reload"" (Editor only): return only logs
+  at or after this time. ""reload"" means after the most recent domain boundary
+  (editor start or the last domain reload) — the natural question after
+  refresh/compile is ""what happened since the reload"" without bookkeeping
+  timestamps. Use any response's envelope timestamp to scope logs produced by
+  that command that refresh (e.g. compilation errors from modified scripts).
 
 Examples:
 - get_logs                    # Get last 50 logs
@@ -41,6 +44,7 @@ Examples:
 - get_logs --level=warning             # Get warnings only
 - get_logs --filter=""NullReference""  # Filter logs matching pattern
 - get_logs --exclude=""audio listener|EventSystems""  # Silence per-frame noise
+- get_logs --since=reload --level=error  # Errors since the last domain reload
 - get_logs --since=2026-07-22T15:04:05.1234567+08:00 --level=error  # Errors after a refresh",
         validator: args => true,
         action: ExecuteGetLogs)
