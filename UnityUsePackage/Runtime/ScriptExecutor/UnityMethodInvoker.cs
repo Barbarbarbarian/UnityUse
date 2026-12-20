@@ -341,19 +341,40 @@ namespace UnityUse.ScriptExecutor
             // 的 LiberationSansSDF 变体（TMP 的静态默认），与工程导入 TMP Essentials 后
             // 存在的 "LiberationSans SDF"（带空格）资产不同——两变体常并存，按名找会歧义，
             // 验收比对才暴露字号/材质全落默认（run3n 实测 33 个组件 66 项验收失败）。
-            // 按组件类型每脚本提示一次
-            if ((resolvedType.Name == "TextMeshProUGUI" || resolvedType.Name == "TextMeshPro") &&
-                context.TmpDefaultFontHintReported.Add(resolvedType.Name))
+            // 按组件类型每脚本提示一次。Editor 侧条件化（roadmap W1 精化）：仅当工程确有
+            // Essentials 资产、且该组件实际落在无空格变体上才提示——单一变体工程不刷屏；
+            // Player 无 AssetDatabase 可查，保持无条件静态提示
+            if (resolvedType.Name == "TextMeshProUGUI" || resolvedType.Name == "TextMeshPro")
             {
-                context.RuntimeHints.Add(new LlmHint
+#if UNITY_EDITOR
+                if (context.TmpDefaultFontHintReported.Add(resolvedType.Name) &&
+                    LandedOnBundledTmpDefault(addedComp) && EssentialsTmpFontAssetExists())
                 {
-                    code = "ADDCOMPONENT_TMP_DEFAULT_FONT",
-                    message = "AddComponent created a TMP component; it comes with TMP's bundled default " +
-                              "font asset (LiberationSansSDF, no space) — not the project's TMP Essentials " +
-                              "'LiberationSans SDF' asset even when that exists alongside it.",
-                    suggestion = "If the design expects the Essentials asset, assign it explicitly (m_fontData.m_FontAsset / " +
-                                 "m_sharedMaterial via PropUtils.SetProperty on the component) instead of relying on the default."
-                });
+                    context.RuntimeHints.Add(new LlmHint
+                    {
+                        code = "ADDCOMPONENT_TMP_DEFAULT_FONT",
+                        message = $"AddComponent created '{resolvedType.Name}' and its default font landed on TMP's " +
+                                  "bundled 'LiberationSansSDF' (no space) while this project also contains the TMP " +
+                                  "Essentials 'LiberationSans SDF' asset — name-based lookups between the two are " +
+                                  "genuinely ambiguous, and acceptance comparisons only surface the wrong font later.",
+                        suggestion = "If the design expects the Essentials asset, assign it explicitly (m_fontData.m_FontAsset / " +
+                                     "m_sharedMaterial via PropUtils.SetProperty on the component) instead of relying on the default."
+                    });
+                }
+#else
+                if (context.TmpDefaultFontHintReported.Add(resolvedType.Name))
+                {
+                    context.RuntimeHints.Add(new LlmHint
+                    {
+                        code = "ADDCOMPONENT_TMP_DEFAULT_FONT",
+                        message = "AddComponent created a TMP component; it comes with TMP's bundled default " +
+                                  "font asset (LiberationSansSDF, no space) — not the project's TMP Essentials " +
+                                  "'LiberationSans SDF' asset even when that exists alongside it.",
+                        suggestion = "If the design expects the Essentials asset, assign it explicitly (m_fontData.m_FontAsset / " +
+                                     "m_sharedMaterial via PropUtils.SetProperty on the component) instead of relying on the default."
+                    });
+                }
+#endif
             }
             // 播放模式形态（NU-41，2026-11-20 UHB 活体）：play-mode 的 AddComponent 对
             // 禁重复类型不拒绝也不报错，静默返回既有实例——attempt 结果与入口快照同
@@ -377,6 +398,28 @@ namespace UnityUse.ScriptExecutor
             context.RecordCreatedComponent(resolvedType.Name, go.name, go.GetInstanceID());
             return addedComp;
         }
+
+#if UNITY_EDITOR
+        /// <summary>NU-151 条件化：TMP 组件的默认字体是否为包内无空格 LiberationSansSDF
+        /// 变体（经 TMP_Text.font 反射读取，无 TMPro 程序集引用）。读不到（尚未赋值等）
+        /// 视为不是——披露宁可漏报不可误报。</summary>
+        private static bool LandedOnBundledTmpDefault(Component addedComp)
+        {
+            try
+            {
+                var fontProperty = addedComp.GetType().GetProperty("font");
+                return fontProperty?.GetValue(addedComp) is UnityEngine.Object font &&
+                       font.name == "LiberationSansSDF";
+            }
+            catch { return false; }
+        }
+
+        /// <summary>NU-151 条件化：工程是否含有 TMP Essentials 的 "LiberationSans SDF"
+        ///（带空格）字体资产——FindAssets 名字过滤是子串匹配，无空格变体不含带空格串，
+        /// 不会误命中；t:TMP_FontAsset 限定只看字体资产本体。</summary>
+        private static bool EssentialsTmpFontAssetExists() =>
+            UnityEditor.AssetDatabase.FindAssets("LiberationSans SDF t:TMP_FontAsset").Length > 0;
+#endif
 
         /// <summary>ADDCOMPONENT_DUPLICATE_SKIPPED 的共享产出。nativeLogMentioned：
         /// 原生恢复路径下 Unity 已记了一条自己的 Can't add 错误日志，hint 需向读者

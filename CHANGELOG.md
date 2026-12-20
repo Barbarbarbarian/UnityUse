@@ -37,6 +37,7 @@ it became a derived field), not official release dates.
 ### Changed
 
 - publish.ps1: removed the `-Version` parameter — `Directory.Build.props` is the only version source (the parameter renamed outputs while assemblies and packages carried the props version, a name-vs-content mismatch generator)
+- `ADDCOMPONENT_TMP_DEFAULT_FONT` is conditional in the Editor: it fires only when the project actually contains the TMP Essentials `LiberationSans SDF` asset AND the created component's font landed on the bundled no-space `LiberationSansSDF` variant (single-variant projects no longer see the hint); Player builds keep the unconditional static hint (NU-151)
 
 ## [1.0.2] - 2026-12-15
 
