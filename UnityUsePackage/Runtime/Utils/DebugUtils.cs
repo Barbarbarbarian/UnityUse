@@ -94,6 +94,9 @@ namespace UnityUse.Runtime
             }
 
             WarnIfSerializedFieldWrite(obj, field, fieldName);
+            // NU-148：持久资产的裸写进执行窗口——Console 警告之外，execute_* 响应
+            // 也披露（SaveAssets 对未标脏对象静默跳过，只看响应的 agent 无从得知）
+            UnityUse.Editor.PersistentWriteTracker.RecordIfPersistent(obj);
             return true;
         }
 

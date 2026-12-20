@@ -468,6 +468,7 @@ namespace UnityUse.ScriptExecutor
                 ScriptResult scriptResult;
                 Executor executor;
                 PropUtils.BeginPlayWriteCapture();
+                PersistentWriteTracker.BeginCapture();
                 try
                 {
                     executor = new Executor();
@@ -481,6 +482,31 @@ namespace UnityUse.ScriptExecutor
                         result.play_session_only = true;
                         result.persistence_note = "This change affects only the current Play session. It is not saved to the scene asset and will be discarded when Play mode exits. To persist, exit Play, apply the change, and save the scene.";
                     }
+                }
+
+                // NU-148（atp2-fx 第 3 诉求）：持久资产被裸反射写过（绕过 SerializedObject
+                // 的自动标脏）——SaveAssets 对未标脏对象静默跳过，agent 只看响应会以为
+                // 已存上。纯披露（失败路径同样适用：写了没标脏的资产照样不落盘）
+                var persistentWrites = PersistentWriteTracker.Consume();
+                if (persistentWrites.Count > 0)
+                {
+                    const int listCap = 5;
+                    var listText = string.Join(", ",
+                        System.Linq.Enumerable.Range(0, System.Math.Min(listCap, persistentWrites.Count))
+                            .Select(i => $"'{persistentWrites[i].name}' ({persistentWrites[i].GetType().Name})"));
+                    if (persistentWrites.Count > listCap) listText += $", (+{persistentWrites.Count - listCap} more)";
+                    result.llm_hints.Add(new LlmHint
+                    {
+                        code = "PERSISTENT_WRITE_NOT_DIRTIED",
+                        message = $"{persistentWrites.Count} persistent asset object(s) were modified by this script through " +
+                                  $"plain reflection (not the SerializedObject channel): {listText}. " +
+                                  "AssetDatabase.SaveAssets() silently skips objects that are not dirty, so these " +
+                                  "changes will NOT persist unless each object is marked dirty first.",
+                        suggestion = "Call EditorUtility.SetDirty(obj) on every modified object before " +
+                                     "AssetDatabase.SaveAssets(), or write these fields through " +
+                                     "PropUtils.SetProperty / SetProperties (they go through SerializedObject and " +
+                                     "mark dirty automatically)."
+                    });
                 }
 
                 // 运行期 hints（2026-10-12）：GameObject.Find 实际落空等只有执行时才知道的

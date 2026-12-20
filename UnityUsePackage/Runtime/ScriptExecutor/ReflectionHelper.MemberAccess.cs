@@ -221,6 +221,9 @@ namespace UnityUse.ScriptExecutor
                     var convertedValue = ConvertValue(value, property.PropertyType);
                     var setMethod = property.GetSetMethod(true);
                     property.SetValue(setMethod?.IsStatic == true ? null : target, convertedValue);
+                    // NU-148：持久对象经裸反射写入（绕过 SerializedObject 的自动标脏）——
+                    // 执行窗口记录，execute_* 响应披露"写了但 SaveAssets 不会存"
+                    UnityUse.Editor.PersistentWriteTracker.RecordIfPersistent(setMethod?.IsStatic == true ? null : target);
                     return true;
                 }
                 catch
@@ -255,6 +258,8 @@ namespace UnityUse.ScriptExecutor
                 {
                     var convertedValue = ConvertValue(value, field.FieldType);
                     field.SetValue(field.IsStatic ? null : target, convertedValue);
+                    // NU-148：同上——字段路径的裸反射写，持久目标入窗
+                    UnityUse.Editor.PersistentWriteTracker.RecordIfPersistent(field.IsStatic ? null : target);
                     return true;
                 }
                 catch
