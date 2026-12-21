@@ -25,6 +25,8 @@ The following states the sandbox's design boundaries by "attack goal" — behind
 
 (Deliberately unlisted open surfaces — `EditorPrefs`, device/project identifiers, console output, etc. — are covered by the P2 decision records in the categories below; this section does not imply they are banned.)
 
+How this sandbox composes with the outer agent harness's own security policy — the sandbox must stay self-sufficient under a fully permissive harness, must not launder host effects the harness has restricted, and rejection guidance delegates host-side actions back to the harness's permissioned tools — is a system-level design stance; see the "Trust model & harness composition" section in `Docs/ARCHITECTURE.md`.
+
 ## Blocked categories (representative examples, not an exhaustive list)
 
 The blocking surface keeps expanding with audits (evolution history in the CHANGELOG security entries); the following are directional no-go zones for agents — **do not write scripts in these directions**; anything outside the list is not guaranteed safe.

@@ -2,6 +2,7 @@
 
 > **相关文档**
 > - [脚本语言](Embedded/script_ref/overview.md) - 脚本语法（章节目录，`script_ref` 工具同源）
+> - [安全边界](Embedded/script_ref/safety.md) - 沙箱承诺与封禁类别（`script_ref` 工具同源）
 > - [README](../README.md) - 项目概述和快速开始
 
 ## 目标
@@ -123,6 +124,56 @@ UnityUsePackage
 - 不为每个 Unity API 包装工具 —— 避免占用上下文空间、稀释 LLM 注意力
 - 需要专门后端或结构化返回的高频操作（截图/点击/测试/日志/性能）做成工具；任意 Unity API 操作的长尾交给脚本
 - 两套脚本系统按域分工：UCMD（C# 风格通用命令脚本，方便 LLM 生成且与 Unity C# 代码互通）覆盖状态摆设/批量操作/查询断言；USL（跨帧时序序列，刻意极简）覆盖真实用户输入的录制回放与时序编排
+
+---
+
+# 信任模型与 Harness 组合
+
+UnityUse 通常运行在某个 agent harness（ZCode、DSH、Claude Code 或裸 MCP 客户端）之内，而 harness 自带安全策略——工具调用审批、沙箱模式、文件/命令权限。两层策略的关系是**分工**，不是嵌套保险箱：
+
+| 层 | 归属 | 管辖范围 |
+|---|---|---|
+| OS/用户边界 | UnityUse | 管道仅本机同用户可达；TCP 显式开启 + 配对令牌（见「通信方式 → 配对鉴权」） |
+| UCMD 沙箱 | UnityUse | 脚本在 Unity 进程内可触达的能力面（SafetyChecker + RuntimeTypeGuard 双层拒绝） |
+| 制裁工具面 | UnityUse | `execute_script` / `capture_screenshot` / `run_tests` 等 MCP/CLI 工具，即有意授予的能力 |
+| Harness 策略 | harness | agent 何时可调用上述工具，以及宿主机上的文件、进程、网络权限 |
+
+总原则一句话：**沙箱自身完备，既不依赖、也不破坏外层策略。** harness 是变量（不同产品、不同权限模式、乃至全放行的 yolo 模式），沙箱是常量——一切安全性质必须落在常量里。展开为三条要求、一条不变式与一个反模式。
+
+## 要求一：独立性 —— harness 全放行时沙箱仍须自足
+
+多轮红队演练的实弹结论：探针全部运行在"已批准"的上下文中——当 harness 层放行一切时，挡住载荷的只有守卫链（扩展名嗅探、委托封禁、成员封禁）。依赖顺序的正确形态即此：沙箱不得把任何安全性质寄托在"上层会拦"上。
+
+推论：**策略输入不得来自 agent 可控的环境信号**。读 `DSH_PERMISSION_MODE` 之类的环境变量来"自适应"放宽安全等级，是可伪造的信任输入——agent 往往能在发起调用的同一条 Bash 命令里设置它。策略旋钮只来自人类侧（控制面板设置、用户手改的配置文件），与 `ExecutorSettings` 属性及 `UnityUse.Executor.*` EditorPrefs 键直写封堵遵循同一条规则。
+
+## 要求二：不旁路 —— 不洗白 harness 已限制的效果
+
+harness 限制宿主效果（只读模式、文件工具门禁）时，UnityUse 的制裁面不得悄悄重新暴露它们。判据是**可见性判据**：一个被制裁的操作在 Unity 内存之外的一切效果，必须落在项目已有的复查面上——场景/资产文件（git diff 可见）、`Library` 台账、Console 日志。`save_scene` 写 `.unity`、`CreateAssetWithContent` 写导入资产、`execute_script` 的效果进层级与日志，全部通过；原始文件写入被否决（文件系统保持只读，见安全边界页），正因为它同时绕过 harness 的文件工具权限与项目的复查面。
+
+如实记录的残余：只读模式的 harness 挡不住 Unity 语义的变更——授予 `execute_script` 即授予工程变更权。这是用户授权工具时的范围声明，不是 UnityUse 能（或应）替用户推断的事。
+
+## 要求三：委托契约 —— 拒绝即指路
+
+拒绝消息尾部的可行动指引把宿主侧动作引向 harness 自己有权限、可见、可撤销的通道："use your own host-side tools, or ask the user"。这是沙箱能保持窄的原因：宿主侧能力归属于拥有权限与可见性的那一层。已知失效面：契约假设 harness 具备带权限的文件/进程工具；对无工具的裸 MCP 客户端退化为"请用户手动操作"——UCMD 文件写入能力因此保持搁置，直到这类客户端成为现实需求。
+
+## 不变式：路由收敛
+
+agent 抵达 Unity 的路径有多条——MCP 工具、Bash 中的 CLI、Script Debugger、UcmdBehaviour——harness 策略对每条路径各不相同（放行的 exe、弹确认框的 MCP 调用、人类点击的菜单），但终点必须相同：**每条路径都收敛到同一套 parse → SafetyChecker → 守卫链**。沙箱路由无关，才可能 harness 无关。由此得出扩展纪律：任何新的执行入口都必须过 Check——跳过检查的入口本身就是旁路（引擎自指攻击面的教训）。
+
+## 可辨识性与审计可组合性
+
+让 harness 管好 UnityUse 的前提是让它看得懂：
+
+- **MCP 工具注解**：`[McpServerTool]` 的 `ReadOnly`/`Destructive`/`Idempotent`/`OpenWorld` 如实标注，策略感知的 harness 无需理解 Unity 语义即可把"只读检查"与"变更操作"分组门禁
+- **审计可组合性**：harness 日志只记录工具调用，看不见 Unity 内部效果；UnityUse 的可观测性契约就是 harness 的眼睛——请求时间戳重入锚点（`get_logs --since`）、`script_compile` 编译裁决、结构化 hint 行、单一 JSON 信封。这些契约对上层是承重墙，保持稳定
+
+## 远端 Player：没有 harness 的场景
+
+TCP Runtime Player 的 Unity 端没有 harness——"外部策略"实际等于曾接入的最弱 harness 的策略，也就是没有。此时守卫链不是第二层而是唯一一层；且守卫随二进制冻结——修改守卫后必须重编 Player，旧二进制携带旧守卫快照。
+
+## 反模式：运行时镜像 harness 策略
+
+不要在运行时感知并追随 harness 的策略状态：信号可伪造（要求一）、语义不映射（harness 模式面向文件/进程，Unity 效果面向场景/资产）、把安全耦合到他人产品的配置会使保证不可测试（headless 绊网将无法断言与环境无关的行为）。需要比默认更窄的面时，正确形态是**静态的、人类控制的配置档**——例如一个只读服务档只暴露 `get_*` 类工具，由用户手改配置启用——永不 agent 可写。另注：harness 沙箱与 UnityUse 也可能发生机理性冲突（例如 harness 给工作区打的 Low 完整性标签会让构建产物无法连接编辑器管道），这类冲突按环境问题记录处置（见 AGENTS.md），不在代码里绕过 harness 的内部机制。
 
 ---
 
