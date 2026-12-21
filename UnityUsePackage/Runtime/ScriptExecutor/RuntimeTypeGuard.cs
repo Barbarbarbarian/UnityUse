@@ -469,6 +469,16 @@ namespace UnityUse.ScriptExecutor
                 ("UnityUse.ScriptExecutor.ExecutorSettings", "MaxReturnedSequenceLength"),
                 GuardrailHint
             },
+            // scratch 写预算（NU-182 v1）：同为护栏——脚本不得自抬单次/累计上限
+            //（EditorPrefs 键直写由 ThrowIfPrefsGuardrailWriteBlocked 的前缀嗅探覆盖）
+            {
+                ("UnityUse.ScriptExecutor.ExecutorSettings", "MaxScratchWriteBytes"),
+                GuardrailHint
+            },
+            {
+                ("UnityUse.ScriptExecutor.ExecutorSettings", "MaxScratchWriteBytesPerScript"),
+                GuardrailHint
+            },
         };
 
         /// <summary>静态调用漏斗:BuiltinFunctions.InvokeStaticMethod 解析出 Type 后调用。</summary>
@@ -654,8 +664,11 @@ namespace UnityUse.ScriptExecutor
             return false;
         }
 
-        /// <summary>代码承载扩展名:写入 Assets 的内容若是这些形态,会在下次刷新时被编译执行。</summary>
-        private static readonly string[] CodeAssetExtensions = { ".cs", ".asmdef", ".asmref", ".dll" };
+        /// <summary>
+        /// 代码承载扩展名:写入 Assets 的内容若是这些形态,会在下次刷新时被编译执行。
+        /// internal(NU-182):ScratchFileWriter 的 scratch 写 deny 表与此同源引用(单一事实源)。
+        /// </summary>
+        internal static readonly string[] CodeAssetExtensions = { ".cs", ".asmdef", ".asmref", ".dll" };
 
         /// <summary>
         /// 护栏配置的 EditorPrefs 键直写封堵(2026-10-24 第八轮):UnityUse.Executor.* 键即

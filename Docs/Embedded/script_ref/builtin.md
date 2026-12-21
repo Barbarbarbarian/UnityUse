@@ -26,6 +26,8 @@ var composer = vc.GetCinemachineComponent<CinemachineComposer>();
 | `warn(message)` | Writes a warning log |
 | `error(message)` | Writes an error log |
 | `parseJson(jsonString)` | Parses a JSON string, returns `Dictionary`/`List`/primitive values |
+| `writeText(path, text)` | Writes text (UTF-8, no BOM) into the scratch directory `<project>/Temp/UnityUse` (Editor only; ephemeral — wiped on editor restart; size-budgeted) and returns the absolute path written. Read back with `File.ReadAllText` |
+| `writeBytes(path, bytes)` | Writes raw bytes (e.g. `tex.EncodeToPNG()`) under the same scratch policy and returns the absolute path written. Read back with `File.ReadAllBytes` |
 | `dump()` | Outputs the values of all current variables + source code context, for debugging |
 | `dump(expr)` | Outputs the value of the given expression + source code context |
 | `dump(expr1, expr2, ...)` | Outputs the values of multiple expressions (with variable names) + source code context |

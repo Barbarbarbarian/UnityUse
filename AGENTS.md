@@ -487,6 +487,7 @@ CLI commands should maintain parity with MCP tools where applicable.
 - `using` directives supported (e.g., `using UnityEditor;`)
 - `else if` chains supported (any number of branches)
 - `System.IO.File`/`Directory` read-only methods whitelisted, path-sandboxed to project root and Unity app data directories
+- Scratch write channel (NU-182 v1): `writeText(path, text)` / `writeBytes(path, bytes)` builtins — single funnel `ScratchFileWriter` (name-dispatched, zero reflection-funnel changes), root `<project>/Temp/UnityUse` only, Editor-only (`Application.isEditor` explicit gate), per-write/per-script byte budgets (`ExecutorSettings` + Control Panel, raise-blocked), form/containment/reparse/dotfile/extension fail-closed pipeline, audit log line per write. Durable and out-of-project writes stay host-side by design (full rationale + rejected alternatives: Casier NU-182)
 
 ### Threading
 

@@ -31,6 +31,8 @@ namespace UnityUse.Editor.UI
         private int _maxObjectCreateCount;
         private int _slowStatementThresholdMs;
         private int _maxReturnedSequenceLength;
+        private int _maxScratchWriteBytes;
+        private int _maxScratchWriteBytesPerScript;
 
         // 样式
         private GUIStyle? _statusLabelStyle;
@@ -70,6 +72,8 @@ namespace UnityUse.Editor.UI
             _maxObjectCreateCount = ExecutorSettings.MaxObjectCreateCount;
             _slowStatementThresholdMs = ExecutorSettings.SlowStatementThresholdMs;
             _maxReturnedSequenceLength = ExecutorSettings.MaxReturnedSequenceLength;
+            _maxScratchWriteBytes = ExecutorSettings.MaxScratchWriteBytes;
+            _maxScratchWriteBytesPerScript = ExecutorSettings.MaxScratchWriteBytesPerScript;
         }
 
         private void SaveSettings()
@@ -78,6 +82,8 @@ namespace UnityUse.Editor.UI
             ExecutorSettings.MaxObjectCreateCount = _maxObjectCreateCount;
             ExecutorSettings.SlowStatementThresholdMs = _slowStatementThresholdMs;
             ExecutorSettings.MaxReturnedSequenceLength = _maxReturnedSequenceLength;
+            ExecutorSettings.MaxScratchWriteBytes = _maxScratchWriteBytes;
+            ExecutorSettings.MaxScratchWriteBytesPerScript = _maxScratchWriteBytesPerScript;
         }
 
         private void OnDisable()
@@ -219,6 +225,8 @@ namespace UnityUse.Editor.UI
                 _maxObjectCreateCount = ExecutorSettings.DefaultMaxObjectCreateCount;
                 _slowStatementThresholdMs = ExecutorSettings.DefaultSlowStatementThresholdMs;
                 _maxReturnedSequenceLength = ExecutorSettings.DefaultMaxReturnedSequenceLength;
+                _maxScratchWriteBytes = ExecutorSettings.DefaultMaxScratchWriteBytes;
+                _maxScratchWriteBytesPerScript = ExecutorSettings.DefaultMaxScratchWriteBytesPerScript;
                 SaveSettings();
             }
             EditorGUILayout.EndHorizontal();
@@ -270,6 +278,30 @@ namespace UnityUse.Editor.UI
                 SaveSettings();
             }
             EditorGUILayout.LabelField("(elements per array/list)", EditorStyles.miniLabel);
+            EditorGUILayout.EndHorizontal();
+
+            // scratch 文件写预算（NU-182 v1）：writeText/writeBytes 的单次/脚本累计字节上限——
+            // 沙箱护栏，调整权在用户手里（脚本侧自抬会被封）
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("Max Scratch Write (bytes):", GUILayout.Width(160));
+            var newScratchWrite = EditorGUILayout.IntField(_maxScratchWriteBytes, GUILayout.Width(90));
+            if (newScratchWrite != _maxScratchWriteBytes)
+            {
+                _maxScratchWriteBytes = Mathf.Max(1, newScratchWrite);
+                SaveSettings();
+            }
+            EditorGUILayout.LabelField("(per writeText/writeBytes call)", EditorStyles.miniLabel);
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField("Max Scratch Write Per Script:", GUILayout.Width(160));
+            var newScratchPerScript = EditorGUILayout.IntField(_maxScratchWriteBytesPerScript, GUILayout.Width(90));
+            if (newScratchPerScript != _maxScratchWriteBytesPerScript)
+            {
+                _maxScratchWriteBytesPerScript = Mathf.Max(1, newScratchPerScript);
+                SaveSettings();
+            }
+            EditorGUILayout.LabelField("(cumulative bytes)", EditorStyles.miniLabel);
             EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.EndVertical();

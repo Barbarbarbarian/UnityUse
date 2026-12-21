@@ -443,6 +443,14 @@ namespace UnityUse.ScriptExecutor
                 case "listTypesInAssembly":
                     return DiagnosticFunctions.ListTypesInAssembly(args, context);
 
+                // scratch 文件写（NU-182 v1）：唯一写根 <project>/Temp/UnityUse，Editor-only，
+                // 预算护栏 + 审计行；文本/字节两通道严格分型（错型在写点具名拒绝并指路姊妹函数）
+                case "writeText":
+                    return ScratchFileWriter.WriteText(context, args);
+
+                case "writeBytes":
+                    return ScratchFileWriter.WriteBytes(context, args);
+
                 // 触发规则引擎的 Schedule/CancelRules/ListRules 已移除（2026-10-21）：
                 // 编排职能不属于 UCMD（脚本是同步单发的短命世界——lambda 生命周期闩锁
                 // 同款哲学）。引擎本体 TriggerRuleManager 保留在 Editor 侧，作为未来
@@ -764,8 +772,9 @@ namespace UnityUse.ScriptExecutor
                 throw new ScriptRuntimeException(
                     $"Method '{typeName}.{methodName}' is not allowed. Only read-only methods are permitted " +
                     "(File: ReadAllText/ReadAllLines/ReadAllBytes/ReadLines/Exists; Directory: Exists/GetFiles/" +
-                    "GetDirectories/Enumerate*; project directory only). For writes use your host-side file tools, " +
-                    "or ask the user.");
+                    "GetDirectories/Enumerate*; project directory only). For scratch-sized writes use " +
+                    "writeText/writeBytes (<project>/Temp/UnityUse only, Editor); for durable or out-of-project " +
+                    "writes use your host-side file tools, or ask the user.");
             }
 
             // 从参数中提取路径（第一个 string 参数）

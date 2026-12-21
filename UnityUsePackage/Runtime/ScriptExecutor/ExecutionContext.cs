@@ -453,6 +453,26 @@ namespace UnityUse.ScriptExecutor
         public int MaxReturnedSequenceLength { get; set; } = DefaultMaxReturnedSequenceLength;
 
         /// <summary>
+        /// scratch 文件写（writeText/writeBytes，NU-182 v1）单次/脚本累计上限的默认值。
+        /// Editor 侧由 ExecutorSettings 从控制面板注入；Runtime（Player）侧用默认值——
+        /// 但 scratch 写本身 Editor-only，Player 上内建直接拒绝。
+        /// </summary>
+        public const int DefaultMaxScratchWriteBytes = 16 * 1024 * 1024;
+        public const int DefaultMaxScratchWriteBytesPerScript = 64 * 1024 * 1024;
+
+        /// <summary>
+        /// scratch 文件写的单次字节上限。护栏——脚本不得自抬
+        /// （RuntimeTypeGuard 封 ExecutorSettings 属性 + EditorPrefs 键前缀嗅探）。
+        /// </summary>
+        public int MaxScratchWriteBytes { get; set; } = DefaultMaxScratchWriteBytes;
+
+        /// <summary>scratch 文件写的脚本累计字节上限（同上，护栏）。</summary>
+        public int MaxScratchWriteBytesPerScript { get; set; } = DefaultMaxScratchWriteBytesPerScript;
+
+        /// <summary>本脚本已写出的 scratch 字节累计（预算计数器，每脚本清零）。</summary>
+        public long ScratchWriteByteCount { get; set; }
+
+        /// <summary>
         /// 对象创建计数
         /// </summary>
         public int ObjectCreateCount { get; set; }
