@@ -3,7 +3,7 @@
  * See golden-cases.ts for the idea. */
 
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { pipeNameOf, projectPathOf, startFakeUnity } from './fake-unity.ts'
@@ -60,7 +60,10 @@ export interface CaseRig {
 }
 
 export async function setupCase(goldenCase: GoldenCase): Promise<CaseRig> {
-  const dir = mkdtempSync(join(tmpdir(), 'unityuse-golden-'))
+  // Realpath'd: on the Windows runners TEMP is spelled in 8.3 short form
+  // (RUNNER~1), while the C# engine echoes its current directory in the long form
+  // — the placeholder swaps must see the same string both engines print
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'unityuse-golden-')))
   const instances = goldenCase.unity ?? []
   const fake = instances.length > 0 ? await startFakeUnity(instances, dir) : null
   const closedPort = goldenCase.closedPort === true ? await reserveReleasedPort() : null

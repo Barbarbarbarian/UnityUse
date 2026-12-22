@@ -106,14 +106,13 @@ test('project path: a POSIX drive-letter spelling is a second reading of the arg
     assert.equal(posixDrivePath(path), null, path)
   }
 
-  // Hitting a Windows project path through it needs a Windows resolver; on POSIX
-  // both readings resolve under the current directory and miss — as the C# engine
-  // does there too (its CI runs this file's original on Windows only).
+  // The pairing: on Windows the second reading turns /c/... into C:\... and hits
+  // tier 3. On POSIX a C:\... project path is a RELATIVE path, and both engines
+  // resolve it against the working directory — where the second reading lands on
+  // exactly the same resolved string, so both report by-path there too (verified
+  // against the C# engine's PairingPolicy on linux). Real projects on POSIX have
+  // /-paths and pair by the plain reading; this synthetic one pins the shared rule.
   const windows = pipe('unity_use_mygame_ab12cd34', 'C:\\Dev\\MyGame')
-  if (process.platform !== 'win32') {
-    assert.equal(resolvePairTarget(root, '/c/Dev/MyGame', [windows]).kind, 'not-found')
-    return
-  }
   assert.equal(resolvePairTarget(root, '/c/Dev/MyGame', [windows]).kind, 'by-path')
   assert.equal(resolvePairTarget(root, '/mnt/c/Dev/MyGame', [windows]).kind, 'by-path')
   assert.equal(resolvePairTarget(root, '/c/Dev/MyGame', [windows]).pipe?.projectName, 'mygame')

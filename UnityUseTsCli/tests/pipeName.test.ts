@@ -75,7 +75,10 @@ test('pathContains: equal or an ancestor, segment-aligned, never the reverse', (
   assert.equal(pathContains(cwd, '/a/b', '/x/y'), false, 'unrelated')
   assert.equal(pathContains(cwd, '/a/b/', '/a/b/c/'), true, 'trailing separators')
   assert.equal(pathContains(cwd, '/A/B', '/a/b/c'), true, 'case does not matter on any OS')
-  assert.equal(pathContains(cwd, at('Dev', 'MyGame').replaceAll(sep, '\\'), `${at('dev', 'mygame', 'Assets').replaceAll(sep, '/')}/`), true, 'either separator')
+  // Either separator — spelled without the platform's own: on POSIX a leading
+  // backslash would not be a root, so only the separators after it are swapped
+  const either = at('Dev', 'MyGame')
+  assert.equal(pathContains(cwd, `${either[0]}${either.slice(1).replaceAll(sep, '\\')}`, `${either[0]}${at('dev', 'mygame', 'Assets').slice(1).replaceAll(sep, '/')}/`), true, 'either separator')
 })
 
 test('samePath: the same location however it is written', () => {

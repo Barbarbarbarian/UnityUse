@@ -17,7 +17,8 @@
  * hand-edit the outputs.
  */
 
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { COMMAND_TABLE } from '../src/table.ts'
 import { docPrintingProblems } from './docSections.ts'
@@ -46,6 +47,19 @@ for (const goldenCase of cases) {
   const rig = await setupCase(goldenCase)
   try {
     const record = buildRecord(rig, await runProcess([engine, ...rig.argv], rig.dir, cleanEnv(goldenCase.env), rig.stdin))
+    // The same machine-independence the replay's meta test asserts, checked where
+    // the recording happens: a leak fails THIS run (and stays out of the commit),
+    // instead of surfacing as a diff on the next CI re-record
+    const text = JSON.stringify(record)
+    const leak = text.includes('unityuse-golden-') ? 'the run directory leaked'
+      : text.includes(homedir()) ? 'the user profile directory leaked'
+        : /[A-Za-z]:\\+Users\\/.test(text) ? 'a Windows profile path leaked'
+          : /\/home\/[^/\s"]+\//.test(text) ? 'a Linux home directory leaked'
+            : null
+    if (leak !== null) {
+      console.error(`${goldenCase.id}: ${leak} — normalization missed it, see tests/golden.ts`)
+      process.exit(1)
+    }
     writeFileSync(join(GOLDEN_DIR, `${goldenCase.id}.json`), `${JSON.stringify(record, null, 2)}\n`)
   } finally {
     await teardownCase(rig)
