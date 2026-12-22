@@ -40,6 +40,7 @@ namespace UnityUse.ScriptExecutor
 		public const string AbstractLookupEmpty = "ABSTRACT_LOOKUP_EMPTY";
 		public const string AddComponentDuplicateSkipped = "ADDCOMPONENT_DUPLICATE_SKIPPED";
 		public const string AddComponentTmpDefaultFont = "ADDCOMPONENT_TMP_DEFAULT_FONT";
+		public const string RawSerializedPropertyTypeMismatch = "RAW_SERIALIZEDPROPERTY_TYPE_MISMATCH";
 
 		// ── 结果上下文（result）──
 		public const string ExceptionCaught = "EXCEPTION_CAUGHT";
@@ -82,6 +83,7 @@ namespace UnityUse.ScriptExecutor
 				case AbstractLookupEmpty:
 				case AddComponentDuplicateSkipped:
 				case AddComponentTmpDefaultFont:
+				case RawSerializedPropertyTypeMismatch:
 					return 0;
 				case ExceptionCaught:
 				case LastCreatedObjects:
