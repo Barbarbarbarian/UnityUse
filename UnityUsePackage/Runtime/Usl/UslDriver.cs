@@ -489,15 +489,14 @@ namespace UnityUse.Usl
             return inner.Replace("\\\"", "\"").Replace("\\\\", "\\");
         }
 
-        private static int CountLines(string source)
+        /// <summary>物理行数（NU-140 口径统一）：与解析器行号（stmt.Line / 错误 line）同源
+        /// ——注释与空行计入。旧实现只数非注释非空行（逻辑行），current_line（物理）可以
+        /// 超过 total_lines（逻辑），进度/截断读数自相矛盾。末尾换行不算新行。</summary>
+        internal static int CountLines(string source)
         {
-            var count = 0;
-            foreach (var line in source.Split('\n'))
-            {
-                var trimmed = line.Trim().TrimStart('\r');
-                if (trimmed.Length > 0 && !trimmed.StartsWith("//"))
-                    count++;
-            }
+            if (string.IsNullOrEmpty(source)) return 0;
+            var count = source.Split('\n').Length;
+            if (count > 1 && source.EndsWith("\n", StringComparison.Ordinal)) count--;
             return count;
         }
 

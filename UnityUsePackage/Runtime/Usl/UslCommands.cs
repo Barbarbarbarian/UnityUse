@@ -86,6 +86,9 @@ namespace UnityUse.Usl
             {
                 result.status = "parse_error";
                 result.parse_errors = ConvertErrors(errors);
+                // NU-140：解析失败也给出同一口径的 total_lines（物理行）——此前恒 0，
+                // 而 parse_errors[].line 已是物理行号，两者对不上
+                result.total_lines = UslDriver.CountLines(source);
                 result.error = $"{errors.Count} parse error(s); see parse_errors (all reported at once, script not started, file preserved)";
                 return result;
             }
