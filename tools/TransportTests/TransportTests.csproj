@@ -16,11 +16,13 @@
          在无 UnityEngine 的编译域炸掉。新增/修改 CommandHandler.cs 引用到的包内文件时，
          必须同步维护此清单（UnityEngine 依赖文件改在 tools/TransportTests/UnityStubs.cs
          打桩）。此坑已三次以同一形态咬人：ResponseTrace.cs(2026-11-17)、
-         UnityValueTypeConverter 桩 + ResponseJson.cs(2026-11-26，NU-97)。 -->
+         UnityValueTypeConverter 桩 + ResponseJson.cs(2026-11-26，NU-97)、
+         StaleResponseDrop.cs(2026-12-22，NU-144)。 -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="../../UnityUsePackage/Runtime/Communication/INamedPipeServer.cs" Link="Package/INamedPipeServer.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/Communication/NamedPipeServer.cs" Link="Package/NamedPipeServer.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/Communication/ResponseTrace.cs" Link="Package/ResponseTrace.cs" />
+    <Compile Include="../../UnityUsePackage/Runtime/Communication/StaleResponseDrop.cs" Link="Package/StaleResponseDrop.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/Communication/Protocol/Models.cs" Link="Package/Models.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/Commands/CommandHandler.cs" Link="Package/CommandHandler.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/Commands/ResponseJson.cs" Link="Package/ResponseJson.cs" />
