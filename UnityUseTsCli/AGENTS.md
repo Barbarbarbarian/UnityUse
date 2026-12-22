@@ -324,3 +324,11 @@ C# 侧行为变了 → 重录黄金 → 测试变红 → 改 TS 实现。
   重录变化 9——每条 diff 对应上述一项；`help get_logs` 长文本随之更新）与合并后现构建的 UnityUse.exe
   （win-x64）逐字段一致。全套 808 项在进程内通过；版本同步 1.0.2；`dist/UnityUse.mjs` 在 Node 24.12、
   Node 18.20、bun 1.3.9 下的子进程回放各 580 项全绿
+- 2026-12-22：CI 首跑验证关闭（NU-183）。`ts` job（ubuntu）一次全绿——578 条黄金回放、bundle 冒烟、共享库
+  测试在 Linux 上直接通过（`CoreFxPipe_` socket 传输、路径归一、POSIX 用例的占位退化全部成立）；
+  `build` job 在 en-US 的 windows-latest 重录与提交黄金一致。首跑实际暴露三点、修于同一提交：CI runner 的
+  `TEMP` 是 8.3 短名而 C# 引擎回显长名（运行目录现在 `realpathSync` 规范化，录制器逐条跑泄漏哨兵——泄漏
+  在录制时就失败）；`pathContains` 的混合分隔符断言在 POSIX 下把开头的 `\` 当了根（测试改写）；
+  POSIX 盘符配对测试在 Linux 的期望写反（`C:\...` 在那里是相对路径，两个引擎都经 cwd 解析后相等命中
+  by-path——与 C# 的 `PairingPolicy` 在 linux 上核对过），期望已改、平台分支已删。此前的 445/578 条黄金在
+  两个平台两轮 CI 上原样通过，归一化与哨兵经受住了第一次异机异区域验证
