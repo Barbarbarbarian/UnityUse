@@ -532,5 +532,42 @@ namespace UnityUse.Test.Editor
                 if (File.Exists(path)) File.Delete(path);
             }
         }
+
+        #region PostProcessingDisclosure（NU-146：Edit 模式 Game 截图不含 URP 后处理的回执披露）
+
+        [Test]
+        public void PostProcessingDisclosure_EditModeScreencapture_FalseWithPlayModeGuidance()
+        {
+            var (included, note) = ScreenshotCommands.PostProcessingDisclosure("screencapture", false, null);
+            Assert.IsFalse(included);
+            StringAssert.Contains("Play mode", note);
+            StringAssert.Contains("post-processing", note);
+        }
+
+        [Test]
+        public void PostProcessingDisclosure_PlayModeScreencapture_True()
+        {
+            var (included, note) = ScreenshotCommands.PostProcessingDisclosure("screencapture", true, null);
+            Assert.IsTrue(included);
+            Assert.AreEqual("", note);
+        }
+
+        [Test]
+        public void PostProcessingDisclosure_ManualRt_ReflectsCameraFlag()
+        {
+            var (on, noteOn) = ScreenshotCommands.PostProcessingDisclosure("manual_rt", false, true);
+            Assert.IsTrue(on);
+            Assert.AreEqual("", noteOn);
+
+            var (off, noteOff) = ScreenshotCommands.PostProcessingDisclosure("manual_rt", false, false);
+            Assert.IsFalse(off);
+            StringAssert.Contains("renderPostProcessing", noteOff);
+
+            var (unknown, noteUnknown) = ScreenshotCommands.PostProcessingDisclosure("manual_rt", false, null);
+            Assert.IsNull(unknown);
+            StringAssert.Contains("unknown", noteUnknown);
+        }
+
+        #endregion
     }
 }

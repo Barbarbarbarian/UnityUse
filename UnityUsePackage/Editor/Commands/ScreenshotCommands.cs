@@ -213,6 +213,7 @@ namespace UnityUse.Editor.Commands
                 requested_at_ticks = DateTime.UtcNow.Ticks,
                 frame_before = MonotonicFrameCount(),
                 paused_at_request = wasPaused,
+                is_playing_at_request = Application.isPlaying,
                 unpause_applied = wasPaused,
             };
 
@@ -311,8 +312,14 @@ namespace UnityUse.Editor.Commands
             /// <summary>请求时帧计数（staleness 基准，两种模式都单调）。</summary>
             public long frame_before;
             public bool paused_at_request;
+            /// <summary>请求时是否处于 Play 模式（NU-146：screencapture 路径的后处理披露
+            /// 依据——Edit 模式 Game 视图截图不含 URP 后处理，Play 模式含）。</summary>
+            public bool is_playing_at_request;
             /// <summary>是否已应用"解除暂停"兜底（完成后需恢复暂停态并在结果披露）。</summary>
             public bool unpause_applied;
+            /// <summary>NU-146：manual_rt 兜底所渲染最高深度相机的 URP renderPostProcessing
+            /// 标志（反射读；null=无 URP 相机数据/未知）。</summary>
+            public bool? rt_post_processing;
             /// <summary>后台离屏兜底是否已触发（只触发一次；不代表成功）。</summary>
             public bool fallback_applied;
             /// <summary>离屏兜底是否确实写出了新图；只有成功才能以 manual_rt 完成。</summary>
@@ -421,6 +428,13 @@ namespace UnityUse.Editor.Commands
             /// <summary>NU-141：manual_rt 回执的截图尺寸与来源（camera / screen）。</summary>
             public string size_source = "";
             public int[] size = System.Array.Empty<int>();
+            /// <summary>NU-146：这一帧是否包含 URP 后处理（null=未知）。Edit 模式的
+            /// Game 视图 screencapture 路径在本 Unity 版本不渲染后处理（Bloom/色调映射/
+            /// 暗角缺席而帧本身是新鲜的）；manual_rt 按兜底所渲染相机的
+            /// renderPostProcessing 标志如实上报。</summary>
+            public bool? post_processing;
+            /// <summary>NU-146：后处理缺席/未知时的一句话原因与核对指引。</summary>
+            public string post_processing_note = "";
         }
 
         /// <summary>单次检查：可信新帧 → 完成终态；超时 → 诊断终态；否则泵动并返回 false（继续看护）。</summary>
@@ -460,16 +474,21 @@ namespace UnityUse.Editor.Commands
                     EditorApplication.isPaused = true;
                 }
                 Debug.Log($"[UnityUse] capture frame={frameAfter} paused={Application.isPlaying && EditorApplication.isPaused} file={payload.file_path}");
+                var backendName = payload.fallback_succeeded ? "manual_rt" : "screencapture";
+                var (postProcessing, postNote) = PostProcessingDisclosure(backendName,
+                    payload.is_playing_at_request, payload.rt_post_processing);
                 CompleteGameView(intent, true, new GameViewCaptureResult
                 {
                     file_path = payload.file_path,
-                    backend = payload.fallback_succeeded ? "manual_rt" : "screencapture",
+                    backend = backendName,
                     ui = payload.fallback_succeeded ? (string.IsNullOrEmpty(payload.ui_disclosure) ? "na" : payload.ui_disclosure) : "na",
                     frame_before = payload.frame_before,
                     frame_after = frameAfter,
                     unpaused = payload.unpause_applied,
                     size_source = payload.size_source,
                     size = payload.fallback_succeeded ? new[] { payload.size_w, payload.size_h } : System.Array.Empty<int>(),
+                    post_processing = postProcessing,
+                    post_processing_note = postNote,
                 });
                 return true;
             }
@@ -523,6 +542,7 @@ namespace UnityUse.Editor.Commands
             PendingActionQueue.PendingIntent intent, GameViewCapturePayload payload)
         {
             payload.fallback_applied = true;
+            payload.rt_post_processing = ReadTopCameraPostProcessing();
             PendingActionQueue.UpdatePayload(intent.id, JsonConvert.SerializeObject(payload));
             var fallbackError = TryManualOffscreenCapture(payload.file_path, out var uiDisclosure,
                 out var sizeSource, out var sizeW, out var sizeH);
@@ -535,6 +555,54 @@ namespace UnityUse.Editor.Commands
             Debug.Log(fallbackError == null
                 ? $"[UnityUse] capture: background fallback wrote {payload.file_path} (off-screen camera composite, ui={uiDisclosure})"
                 : $"[UnityUse] capture: background fallback FAILED: {fallbackError} — continuing to wait for a fresh main frame / timeout diagnostics");
+        }
+
+        /// <summary>
+        /// NU-146：截图帧的后处理披露。screencapture 在 Edit 模式拿到的 Game 视图帧不含
+        /// URP 后处理（Bloom/色调映射/暗角缺席而帧本身新鲜——BioMed 三通道对照实测：
+        /// Edit 截图像素与覆盖无关、相机直渲 RT 与 Play 截图都含），据实上报并给核对指引；
+        /// manual_rt 走相机渲染，按兜底时最高深度相机的 renderPostProcessing 标志。
+        /// </summary>
+        internal static (bool? included, string note) PostProcessingDisclosure(
+            string backend, bool wasPlayingAtRequest, bool? rtPostProcessing)
+        {
+            if (backend == "manual_rt")
+            {
+                if (rtPostProcessing == null)
+                    return (null, "unknown: no URP camera data readable for the off-screen render");
+                return rtPostProcessing.Value
+                    ? (true, "")
+                    : (false, "the camera's renderPostProcessing is disabled — enable it to capture post effects");
+            }
+            if (!wasPlayingAtRequest)
+                return (false,
+                    "the Edit-mode Game-view screencapture path skips URP post-processing on this Unity " +
+                    "version — the frame is fresh but bloom/tonemapping/vignette are absent; verify volume " +
+                    "overrides in Play mode before concluding 'no effect'");
+            return (true, "");
+        }
+
+        /// <summary>manual_rt 所渲染最高深度相机的 URP renderPostProcessing 标志。
+        /// 反射读 UniversalAdditionalCameraData（Editor 程序集不引 URP 程序集）；
+        /// 相机/组件/属性缺失 → null=unknown。</summary>
+        private static bool? ReadTopCameraPostProcessing()
+        {
+            try
+            {
+                var topCam = Camera.allCameras
+                    .Where(c => c.enabled && c.targetTexture == null)
+                    .OrderBy(c => c.depth)
+                    .LastOrDefault();
+                if (topCam == null) return null;
+                var data = topCam.GetComponent("UniversalAdditionalCameraData");
+                if (data == null) return null;
+                var prop = data.GetType().GetProperty("renderPostProcessing");
+                return prop != null && prop.GetValue(data) is bool b ? b : (bool?)null;
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         private static long CaptureFileWriteTicks(string filePath)
