@@ -504,14 +504,88 @@ namespace UnityUse.ScriptExecutor
         /// </summary>
         private object EvaluateArrayLiteral(ArrayLiteralExpression arrayLiteral)
         {
-            var array = new object[arrayLiteral.Elements.Count];
-            for (int i = 0; i < arrayLiteral.Elements.Count; i++)
+            var values = new object[arrayLiteral.Elements.Count];
+            for (int i = 0; i < values.Length; i++)
             {
-                array[i] = EvaluateExpression(arrayLiteral.Elements[i]);
+                values[i] = EvaluateExpression(arrayLiteral.Elements[i]);
             }
 
-            return array;
+            return MaterializeImplicitlyTypedArray(values);
         }
+
+        /// <summary>
+        /// 隐式类型数组（new[] { ... }）的元素类型推断（NU-108，1.1.0 行为变更）：产物从
+        /// 恒 object[] 改为 C# 对齐的强类型数组。规则（C# 编译器实测边界，非记忆）：
+        /// 候选只来自元素的运行时类型集合，按标准隐式数值表折叠收敛（int+double→double[]、
+        /// int+long→long[]、uint+long→long[]、char+int→int[]）；null 归附胜出的引用类型
+        ///（string+null→string[]）。候选不扩基类——D1+D2 在 C# 就是 CS0826（实测），UCMD
+        /// 对 C# 报错的两处（CS0826 无共同候选：int+"a" / 两个不相关引用类型；CS0037
+        /// null 进值类型槽）一律宽松回退 object[]：异构数组是 agent 的常用形态（params
+        /// 打包 / 混排汇报），错误化无对齐收益。差异记录于 CSharpCompatibility。
+        /// </summary>
+        private object MaterializeImplicitlyTypedArray(object[] values)
+        {
+            // 折叠求唯一候选：新类型能落入当前候选则保持，反之当前能落入新类型则放宽
+            Type best = null;
+            foreach (var v in values)
+            {
+                if (v == null) continue;   // null 不贡献类型——归附胜出的引用类型
+                var t = v.GetType();
+                if (best == null || t == best) { best = t; continue; }
+                if (ImplicitlyConvertsNumeric(t, best)) continue;
+                if (ImplicitlyConvertsNumeric(best, t)) { best = t; continue; }
+                best = typeof(object);   // 不可收敛（C# CS0826 形态）——回退
+                break;
+            }
+
+            // 回退形态：无候选（空 / 全 null / 不可收敛），或 null 撞值类型槽（CS0037 形态）
+            if (best == null || best == typeof(object) ||
+                (best.IsValueType && Array.IndexOf(values, null) >= 0))
+                return values;
+
+            var typed = Array.CreateInstance(best, values.Length);
+            for (int i = 0; i < values.Length; i++)
+            {
+                var v = values[i];
+                if (v == null || best.IsInstanceOfType(v))
+                {
+                    typed.SetValue(v, i);
+                }
+                else if (TryBindToDeclaredType(v, best, valueIsConstant: false, out var bound)
+                         == TypeBinding.Compatible)
+                {
+                    typed.SetValue(bound, i);
+                }
+                else
+                {
+                    return values;   // 防御：个别元素按隐式表转不动（理论不可达——best 由同表选出）
+                }
+            }
+            return typed;
+        }
+
+        /// <summary>C# 标准隐式数值转换表（源 → 可达目标集合，含自身）。枚举/字符串/
+        /// 委托等不在表内——除同型外互不可达，折叠时自然落入 object[] 回退。</summary>
+        private static readonly Dictionary<Type, Type[]> ImplicitNumericTargets = new Dictionary<Type, Type[]>
+        {
+            [typeof(sbyte)] = new[] { typeof(sbyte), typeof(short), typeof(int), typeof(long), typeof(float), typeof(double), typeof(decimal) },
+            [typeof(byte)] = new[] { typeof(byte), typeof(short), typeof(ushort), typeof(int), typeof(uint), typeof(long), typeof(ulong), typeof(float), typeof(double), typeof(decimal) },
+            [typeof(short)] = new[] { typeof(short), typeof(int), typeof(long), typeof(float), typeof(double), typeof(decimal) },
+            [typeof(ushort)] = new[] { typeof(ushort), typeof(int), typeof(uint), typeof(long), typeof(ulong), typeof(float), typeof(double), typeof(decimal) },
+            [typeof(int)] = new[] { typeof(int), typeof(long), typeof(float), typeof(double), typeof(decimal) },
+            [typeof(uint)] = new[] { typeof(uint), typeof(long), typeof(ulong), typeof(float), typeof(double), typeof(decimal) },
+            [typeof(long)] = new[] { typeof(long), typeof(float), typeof(double), typeof(decimal) },
+            [typeof(ulong)] = new[] { typeof(ulong), typeof(float), typeof(double), typeof(decimal) },
+            [typeof(char)] = new[] { typeof(char), typeof(ushort), typeof(int), typeof(uint), typeof(long), typeof(ulong), typeof(float), typeof(double), typeof(decimal) },
+            [typeof(float)] = new[] { typeof(float), typeof(double) },
+            [typeof(double)] = new[] { typeof(double) },
+            [typeof(decimal)] = new[] { typeof(decimal) },
+            [typeof(bool)] = new[] { typeof(bool) },
+        };
+
+        /// <summary>from 类型是否按标准隐式数值表可达 to（含同型）。</summary>
+        private static bool ImplicitlyConvertsNumeric(Type from, Type to) =>
+            ImplicitNumericTargets.TryGetValue(from, out var targets) && Array.IndexOf(targets, to) >= 0;
 
         /// <summary>
         /// 评估数组创建表达式 (new Type[size] 或 new Type[size] { ... })

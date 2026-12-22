@@ -335,14 +335,30 @@ return ys.Count();
         }
 
         [Test]
+        public void Executor_Linq_Select_ExplicitTypeArgs_OnInferredTypedArray_Works()
+        {
+            // NU-108 修复后的头号场景：new[] { "a" } 推断为 string[]（C# 对齐），
+            // 显式 TSource 的 Select 不再撞"接收者对不上"——这正是 NU-101 时代被
+            // object[] 卡死、只能靠定向报错指路的形态
+            var result = _testHelper.ExecuteScript(@"
+using System.Linq;
+var xs = new[] { ""a"", ""bb"", ""ccc"" };
+var ys = xs.Select<string, int>(s => s.Length);
+return ys.Sum();
+");
+            Assert.AreEqual(6, result);
+        }
+
+        [Test]
         public void Executor_Linq_Select_ReceiverElementTypeMismatch_NamesBothTypes()
         {
-            // new[] { ... } 被 UCMD 造成 object[]（C# 推断 string[]）：显式 TSource 与接收者对不上时，
-            // 此前是裸 Convert.ChangeType 的 "Object must implement IConvertible"，看不出与类型实参的关系
+            // 真·异构数组仍回退 object[]（UCMD 宽松形态）：显式 TSource 与接收者对不上时，
+            // 定向报错点名双方类型（此前是裸 Convert.ChangeType 的 "Object must implement
+            // IConvertible"，看不出与类型实参的关系）
             var ex = Assert.Throws<UnityUse.ScriptExecutor.ScriptRuntimeException>(() =>
                 _testHelper.ExecuteScript(@"
 using System.Linq;
-var xs = new[] { ""a"" };
+var xs = new[] { 1, ""a"" };
 var ys = xs.Select<string, int>(s => s.Length);
 return ys.Count();
 "));
