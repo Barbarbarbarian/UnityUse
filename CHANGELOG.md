@@ -10,6 +10,10 @@ it became a derived field), not official release dates.
 
 ## [1.1.0] - UNRELEASED
 
+### Added
+
+- UnityUseTsCli: a second engine for the same CLI command surface — one dependency-free `dist/UnityUse.mjs` bundle (Node 18+, runs under bun) for skill platforms that reject binaries. Parity is mechanical, not aspirational: the command table and `help` texts are the C# engine's frozen baseline (`tools/cli-help-baseline.json`), and 578 golden cases recorded from UnityUse.exe (stdout/stderr/exit codes, wire requests, saved pairing files) are re-shot from every fresh CI build — a C# output change without the TS engine following fails the merge. Built on UnityUseTsCore, the shared TypeScript client library extracted from dsh-plugin (one wire-protocol/transport implementation for both consumers; the import boundary is test-enforced). npm/skill packaging lands as a separate step (NU-173/NU-78); the Unity package and the .NET CLI/MCP are unchanged
+
 ### Fixed
 
 - English-only sweep, part 2: the IdePlugins READMEs (VSCode, JetBrains), the dsh-plugin README,
