@@ -230,6 +230,53 @@ namespace UnityUse.Test {
 
 		#endregion
 
+		#region AttributeSuffixTwin（NU-180：Unity 自家 attribute 类不带 Attribute 后缀）
+
+		// Unity 的 attribute 类按自家惯例后缀省略——类名就是 SerializeField / HideInInspector /
+		// ContextMenu 本体（CoreModule 索引实测；C# 编译器同样拒绝 "HideInInspectorAttribute"）。
+		// agent 的 C# 惯性后缀此前撞出静默 null 假"类型不存在"（NU-180 现场）——诊断层
+		//（findType/getType/canResolveType）未命中时回退去后缀孪生，命中返回真实类型自纠错；
+		// 脚本执行层（ResolveType 主路径 / typeof() 语义）保持严格不发散。
+
+		[Test]
+		public void Diagnostic_FindType_AttributeSuffix_ResolvesSuffixlessTwin() {
+			var result = _testHelper.ExecuteScript("findType(\"UnityEngine.HideInInspectorAttribute\");");
+			Assert.IsNotNull(result);
+			Assert.AreEqual("UnityEngine.HideInInspector", result.ToString(),
+				"孪生命中必须返回真实类型——ToString 展示真名，agent 当场看到正确拼法");
+		}
+
+		[Test]
+		public void Diagnostic_GetType_AttributeSuffix_ResolvesSuffixlessTwin() {
+			var result = _testHelper.ExecuteScript("getType(\"UnityEngine.HideInInspectorAttribute\");");
+			Assert.IsNotNull(result);
+			Assert.AreEqual("UnityEngine.HideInInspector", result.ToString());
+		}
+
+		[Test]
+		public void Diagnostic_CanResolveType_AttributeSuffix_True() {
+			var result = _testHelper.ExecuteScript("canResolveType(\"UnityEngine.HideInInspectorAttribute\");");
+			Assert.AreEqual(true, result);
+		}
+
+		[Test]
+		public void Diagnostic_AttributeSuffix_TwinMissing_StillNullAndFalse() {
+			// 孪生也不存在：维持诚实否定，不因带后缀而放宽存在性
+			Assert.IsNull(_testHelper.ExecuteScript("findType(\"UnityEngine.NoSuchThingAttribute\");"));
+			Assert.IsNull(_testHelper.ExecuteScript("getType(\"UnityEngine.NoSuchThingAttribute\");"));
+			Assert.AreEqual(false, _testHelper.ExecuteScript("canResolveType(\"UnityEngine.NoSuchThingAttribute\");"));
+		}
+
+		[Test]
+		public void Diagnostic_FindType_ExactSuffixlessName_Unchanged() {
+			// 本体名直查不受孪生逻辑影响（优先级：原样精确命中 > 孪生）
+			var result = _testHelper.ExecuteScript("findType(\"UnityEngine.SerializeField\");");
+			Assert.IsNotNull(result);
+			Assert.AreEqual("UnityEngine.SerializeField", result.ToString());
+		}
+
+		#endregion
+
 		#region ListAssemblies
 
 		[Test]
