@@ -1,0 +1,9 @@
+{
+  "id": "find-objects-single-dash-unknown-eq",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Unknown option: -q. Did you mean -r?\n",
+  "requests": [],
+  "saved": null
+}

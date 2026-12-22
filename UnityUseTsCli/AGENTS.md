@@ -12,10 +12,9 @@ C# CLI（`UnityUseCli/`，即 `UnityUse.exe`）的 TypeScript 引擎：同一套
 `tests/cli.test.ts` 断言没有哪一个落回占位。
 
 **对等是契约**：SKILL.md、agent 记忆、用户脚本都锚定 C# 引擎的行为，这里不"顺手改进"。
-C# 引擎的怪癖同样照搬——例如 `find_objects -t=Button` 报 `Unknown option: -t=Button`（usage
-写着 `-t=<TypeName>`，但单横线选项不拆 `=值`，只有 `--type=` 可用）。要改行为：先改 C#
-引擎，再重录黄金（见下），不要在 TS 侧单独 diverge。少数几处有意的例外——其中一处是不照搬 C# 的一个
-崩溃——逐条记在"有意的差异"里。
+C# 引擎的怪癖同样照搬——例如 `find_objects -t=Button` 曾在 C# 引擎被当整个选项名拒绝（NU-175 修好后
+两个引擎都接受 `-t=Button` 了），黄金里留着重录前后的这条痕迹。要改行为：先改 C# 引擎，再重录黄金
+（见下），不要在 TS 侧单独 diverge。有意的例外——换行、颜色、引擎专属措辞这类——逐条记在"有意的差异"里。
 
 ## 常用命令
 
@@ -107,13 +106,9 @@ UNITYUSE_GOLDEN_ONLY=id1,id2 node tests/golden.test.ts              # 只回放�
 - **录不了黄金的流程**用带脚本发现范围的单元测试覆盖（`tests/autoConnect.test.ts`）：把
   `ConnectOptions.discover` / `listLocal` 换成返回固定实例列表的函数，就能在开着真实编辑器的
   机器上测"唯一实例""歧义""一个都没有"这些分支——连上的仍是真实的脚本实例
-- **依赖引擎装在哪里的输出同样录不了黄金**：`script_ref ../workflow/overview`。C# 引擎的磁盘回退会顺着节名里的
-  `..` 越过 catalog（`DocCatalog.ReadFromDisk` 直接拼路径）：exe 往上五层正好是仓库根时就命中——仓库里的构建和
-  `Publish/` 下的已发布副本都是这样；装到别处时三个候选根都不存在，按 catalog 拒绝。拒绝才是用户实际看到的
-  行为，也是本引擎实现的行为。期望值不能随引擎装在哪而变，所以不录——`tests/moreTools.test.ts` 断言拒绝
-  （C# 侧的问题是 NU-178）
-- **黄金到不了的分支**（远程 Player、文件迟迟不落盘、NaN 坐标、带 NBSP 的 `--id`……）由单元测试
-  守着：`tests/moreTools.test.ts` 直接调命令导出的渲染函数，期望值同样来自 .NET 探针或 C# 源码
+- **黄金到不了的分支**（远程 Player、文件迟迟不落盘、NaN 坐标、带 NBSP 的 `--id`、POSIX 盘符路径在
+  非 Windows 解析器下的行为……）由单元测试守着：`tests/moreTools.test.ts`、`tests/pairing.test.ts`
+  直接调导出的函数，期望值同样来自 .NET 探针或 C# 源码
 
 ## 结构
 
@@ -263,15 +258,6 @@ tests/               fake-unity、frames + fixtures、golden-*、record-golden�
   `Oct 30, 2026`），那些因机器而异，这里不接
 - `Invalid JSON for --args:` 后面的原因、读 `--args-file` 失败的原因，是各自运行时的措辞（.NET 的
   `JsonException` / `IOException` 文案对 Node 的）；开头与"怎么办"的部分一致
-- **`--args '"'`（或 `"'"`，单独一个引号）**：C# 引擎在这里崩——两头各切一个字符，切出负长度，报
-  `unexpected CLI error (internal): length ('-1') must be a non-negative value …`，退出码 2。这里报
-  `Invalid JSON for --args`，退出码同样是 2。上面几条差的是格式和措辞，这一条差的是报错内容，是经过取舍的：
-  崩溃不是契约，照搬只是把 C# 的 bug 变成两份。它没有黄金（黄金的期望值只能来自 C# 的输出），由
-  `tests/scriptTools.test.ts` 守着；C# 侧修好以后，把这两条用例加回 golden-cases.ts 重录即可
-- **文档章节名越出 catalog（如 `script_ref ../workflow/overview`）**：本引擎只按 catalog 里的章节名匹配，越界
-  的一律报 `Unknown section`（退出码 2）——与**装在仓库之外**的 UnityUse.exe 一致。C# 引擎的磁盘回退不折叠 `..`：
-  exe 往上五层是仓库根时（仓库里的构建、`Publish/` 下的副本）会顺着路径打出 `workflow/overview.md`。所以这条不进
-  黄金，由 `tests/moreTools.test.ts` 守着
 
 ## 契约对齐方式
 
@@ -328,3 +314,13 @@ C# 侧行为变了 → 重录黄金 → 测试变红 → 改 TS 实现。
   `float.TryParse` 的溢出 / 下溢 / NaN / 单精度舍入、`int.TryParse` 的空白集、`Dictionary<string, object?>` 的缩进序列化、
   `JsonSerializer.Serialize<JsonElement>` 的缩进写出（空容器、重复键、孤立代理项），都是在绑定的 .NET 10 运行时上实测的探针。
   全套 796 项在进程内通过；`dist/UnityUse.mjs` 在 Node 24.12、Node 18.20、bun 1.3.9 下的子进程回放各 569 项全绿
+- 2026-12-22：同步 master（1.0.2 线，32 个提交）并移植四项 CLI 行为：单横线选项的 `=值` 拆分（NU-175）、
+  pair 管道名命中公告 "matched by pipe name"（NU-176）、POSIX 盘符路径作为参数的第二解释（NU-163；黄金用
+  `<PROJECT-POSIX>` 占位，Linux 上退化为原路径、配对结果相同）、get_logs 文本模式接三形态失败检测（NU-177；
+  `detectResponseFailure` 从响应管线导出共用——坏的 `--filter` 正则从 "Logs (0 entries):" 退出 0 变为报错
+  退出 1，旧式 `{"Error"}` 帧同）。`--args` 单引号（NU-174）与文档节名越界（NU-178）随 C# 修复成为对等，
+  两条"有意差异"随之删除、用例转为黄金。`--since=reload`（NU-84）本就透传给 Unity，补黄金锁定线上参数；
+  `post_processing` 回执（NU-146）文本不打印、`--json` 逐字节透传，各补一条黄金。黄金 578 条（新增 11、
+  重录变化 9——每条 diff 对应上述一项；`help get_logs` 长文本随之更新）与合并后现构建的 UnityUse.exe
+  （win-x64）逐字段一致。全套 808 项在进程内通过；版本同步 1.0.2；`dist/UnityUse.mjs` 在 Node 24.12、
+  Node 18.20、bun 1.3.9 下的子进程回放各 580 项全绿

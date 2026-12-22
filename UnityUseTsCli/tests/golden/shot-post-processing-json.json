@@ -1,0 +1,33 @@
+{
+  "id": "shot-post-processing-json",
+  "env": {},
+  "exitCode": 0,
+  "stdout": "{\"id\":\"<ID>\",\"success\":true,\"result\":{\"success\":true,\"file_path\":\"Temp/unityuse_shot_game.png\",\"post_processing\":false,\"post_processing_note\":\"Edit-mode Game view capture skips URP post-processing on this Unity version\"},\"timestamp\":\"2026-01-02T03:04:05.6789012+00:00\",\"protocol_version\":1,\"_reminder\":null}\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "capture_screenshot",
+      "params": {
+        "at_x": null,
+        "at_y": null,
+        "grid": null,
+        "output_path": null,
+        "target_instance_id": null,
+        "target_path": null,
+        "view": "game"
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
+}

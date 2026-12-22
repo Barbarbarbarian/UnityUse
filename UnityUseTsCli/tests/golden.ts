@@ -81,9 +81,11 @@ export async function teardownCase(rig: CaseRig): Promise<void> {
 }
 
 /** `<PIPE>`, `<PORT>` and `<PROJECT>` stand for the first scripted instance that
- * has the thing; `<PIPE:name>` etc. for a named one. `<CLOSED_PORT>` is a port
- * nothing listens on. A placeholder nothing answers for is left as written, so
- * it shows up in a golden instead of failing silently. */
+ * has the thing; `<PIPE:name>` etc. for a named one. `<PROJECT-POSIX[:name]>` is
+ * the same path in the POSIX drive-letter spelling (`/c/...`, what a Git Bash or
+ * WSL entrance hands over — NU-163). `<CLOSED_PORT>` is a port nothing listens on.
+ * A placeholder nothing answers for is left as written, so it shows up in a golden
+ * instead of failing silently. */
 function fillPlaceholders(
   text: string,
   dir: string,
@@ -91,16 +93,27 @@ function fillPlaceholders(
   fake: FakeUnity | null,
   closedPort: number | null,
 ): string {
-  const filled = text.replace(/<(PIPE|PORT|PROJECT)(?::([\w.-]+))?>/g, (whole, kind: string, name: string | undefined) => {
+  const filled = text.replace(/<(PIPE|PORT|PROJECT)(-POSIX)?(?::([\w.-]+))?>/g, (whole, kind: string, posix: string | undefined, name: string | undefined) => {
     for (const [index, instance] of instances.entries()) {
       if (name !== undefined && instance.name !== name) continue
-      if (kind === 'PROJECT') return projectPathOf(instance, dir)
+      if (kind === 'PROJECT') {
+        const path = projectPathOf(instance, dir)
+        return posix === undefined ? path : posixDriveSpelling(path)
+      }
       if (kind === 'PIPE' && instance.tcp !== true) return pipeNameOf(instance, dir)
       if (kind === 'PORT' && fake?.ports[index] != null) return String(fake.ports[index])
     }
     return whole
   })
   return closedPort === null ? filled : filled.replaceAll('<CLOSED_PORT>', String(closedPort))
+}
+
+/** `C:\a\b` → `/c/a/b`; a path without a Windows drive is itself (a Linux checkout's
+ * paths have no drive letter, and the argument then pairs by its plain reading). */
+function posixDriveSpelling(path: string): string {
+  const drive = /^[A-Za-z]:[\\/](.*)$/.exec(path)
+  if (drive === null) return path
+  return `/${drive[0]![0]!.toLowerCase()}/${drive[1]!.replaceAll('\\', '/')}`
 }
 
 // ── normalizing what an engine printed ────────────────────────────────────────

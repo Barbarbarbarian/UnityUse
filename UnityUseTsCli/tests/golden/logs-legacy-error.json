@@ -1,9 +1,9 @@
 {
   "id": "logs-legacy-error",
   "env": {},
-  "exitCode": 0,
-  "stdout": "{\"Error\":\"Object not found at path: Nope\",\"protocol_version\":1}\n",
-  "stderr": "",
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: Object not found at path: Nope\n",
   "requests": [
     {
       "instance": "fakegame",

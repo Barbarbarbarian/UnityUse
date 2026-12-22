@@ -770,6 +770,14 @@ export const FRAMES = {
 
   // ── capture_screenshot ──
   shotSync: okFrame({ success: true, file_path: 'Temp/unityuse_screenshot_20261211_101112.png' }),
+  /** A Game-view receipt disclosing the post-processing state (the text renderer
+   * ignores it — the C# CLI prints it neither; --json passes it through). */
+  shotPostProcessing: okFrame({
+    success: true,
+    file_path: 'Temp/unityuse_shot_game.png',
+    post_processing: false,
+    post_processing_note: 'Edit-mode Game view capture skips URP post-processing on this Unity version',
+  }),
   /** A scheduled capture: the file shows up later — or is there already, in a test. */
   shotAsync: okFrame({ success: true, file_path: 'Temp/unityuse_shot_game.png', task_id: 'task_shot_77aa', message: 'Game view capture scheduled (written at end of frame)' }),
   shotNoPath: okFrame({ success: true }),

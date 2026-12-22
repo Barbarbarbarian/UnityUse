@@ -67,10 +67,9 @@ test('--args: what a shell hands over — outer quotes, backslash-escaped quotes
   assert.deepEqual(await argsOf(null, '{\\"name\\":\\"Enemy\\"}'), { ok: true, args: '{"name":"Enemy"}' })
   // the same, in PowerShell single quotes with escaped inner quotes
   assert.deepEqual(await argsOf(null, "'{\\\"name\\\":\\\"Enemy\\\"}'"), { ok: true, args: '{"name":"Enemy"}' })
-  // A quote on its own: nothing to strip, not an object, reported. (The C# engine
-  // crashes on this argument — it cuts both ends off a one-character string — and
-  // reports an internal error with exit code 2; this engine says what is wrong, same
-  // code. Deliberate: a crash is not a contract worth copying.)
+  // A quote on its own starts and ends with itself: not stripped, not an object,
+  // reported (both engines — the C# engine stripped its own ends off a
+  // one-character string and crashed until NU-174)
   assert.deepEqual(await argsOf(null, '"'), { ok: false })
   assert.deepEqual(await argsOf(null, "'"), { ok: false })
 })

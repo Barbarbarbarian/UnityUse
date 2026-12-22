@@ -260,7 +260,9 @@ function asArguments(text: string): ArgumentsRead {
  * quotes, backslash-escaped quotes inside. */
 function normalizeJsonArgs(argsJson: string): string {
   let text = dotnetTrim(argsJson)
-  if (text.startsWith('\'') && text.endsWith('\'')) text = text.slice(1, -1)
-  else if (text.startsWith('"') && text.endsWith('"')) text = text.slice(1, -1)
+  // A lone quote character starts AND ends with itself: only a real pair is
+  // stripped — a single one goes to the JSON parser and its usage error
+  if (text.length >= 2 && text.startsWith('\'') && text.endsWith('\'')) text = text.slice(1, -1)
+  else if (text.length >= 2 && text.startsWith('"') && text.endsWith('"')) text = text.slice(1, -1)
   return text.replaceAll('\\"', '"')
 }

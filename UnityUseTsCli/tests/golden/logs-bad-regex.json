@@ -1,9 +1,9 @@
 {
   "id": "logs-bad-regex",
   "env": {},
-  "exitCode": 0,
-  "stdout": "Logs (0 entries):\n\n",
-  "stderr": "",
+  "exitCode": 1,
+  "stdout": "",
+  "stderr": "Error: Invalid regex pattern: [\n",
   "requests": [
     {
       "instance": "fakegame",

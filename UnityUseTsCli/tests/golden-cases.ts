@@ -215,6 +215,9 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   // to the working directory: './fakegame' matches nothing (sanitize keeps the ./)
   { id: 'pair-by-path-miss', argv: ['pair', './fakegame'], unity: [FAKE], listsInstances: true },
   { id: 'pair-by-path-exact', argv: ['pair', '<PROJECT>'], unity: [FAKE] },
+  // The same path in the POSIX drive-letter spelling (Git Bash / WSL entrances
+  // without an MSYS conversion layer produce it): a second reading of the argument
+  { id: 'pair-posix-path', argv: ['pair', '<PROJECT-POSIX>'], unity: [FAKE] },
   { id: 'pair-by-pipe', argv: ['pair', '<PIPE>'], unity: [FAKE] },
   { id: 'pair-by-pipe-prefix', argv: ['pair', '\\\\.\\pipe\\<PIPE>'], unity: [FAKE] },
   { id: 'pair-by-legacy-bare-name', argv: ['pair', 'unity_use_fakegame'], unity: [FAKE] },
@@ -296,9 +299,13 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   { id: 'status-unknown-option-json', argv: ['--json', 'status', '--taskid', 'a'] },
   { id: 'status-task-id-no-value', argv: ['status', '--task-id'] },
   { id: 'list-addons-unknown-option', argv: ['list_addons', '--queryy', 'x'] },
-  // find_objects documents "-t|--type=<TypeName>" but its parser does not split an
-  // attached value on a single-dash option: an unknown option, exactly as recorded
-  { id: 'find-objects-type-attached-value', argv: ['find_objects', '-t=Button'] },
+  // Single-dash options take the same =value split as the double-dash spelling
+  // (the usage line documents -t=<TypeName>; it used to be refused as unknown).
+  // Both spellings reach the connection now — each against its scripted instance,
+  // like every case whose outcome depends on what Unity answers.
+  paired('find-objects-type-attached-value', ['find_objects', '-t=Button'], find(fixture('find_objects-light'))),
+  paired('find-objects-single-dash-bool-eq', ['find_objects', 'Camera', '-r=true'], find(fixture('find_objects-camera'))),
+  { id: 'find-objects-single-dash-unknown-eq', argv: ['find_objects', '-q=1'] },
   { id: 'find-objects-no-args', argv: ['find_objects'] },
   { id: 'find-objects-bad-id', argv: ['find_objects', 'x', '--id=abc'] },
   { id: 'find-objects-bad-id-json', argv: ['--json', 'find_objects', 'x', '--id=abc'] },
@@ -553,6 +560,10 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   paired('exec-script-args-duplicate-key', ['execute_script', 'x', '--args', '{"a":1,"b":0,"a":{"x":9}}'], script(FRAMES.scriptDone)),
   paired('exec-script-args-null', ['execute_script', 'x', '--args', 'null'], script(FRAMES.scriptDone)),
   paired('exec-script-args-empty', ['execute_script', 'x', '--args', ''], script(FRAMES.scriptDone)),
+  // A lone quote: only a pair is stripped — the quote itself reaches the JSON parser
+  // and its usage error (it used to crash the C# engine)
+  { id: 'exec-script-args-lone-quote-double', argv: ['execute_script', 'x', '--args', '"'] },
+  { id: 'exec-script-args-lone-quote-single', argv: ['execute_script', 'x', '--args', "'"] },
   // Not an object of arguments: reported with what was received, and nothing is sent
   // (how the parser words its refusal is the engine's)
   paired('exec-script-args-array', ['execute_script', 'x', '--args', '[1,2]'], script(FRAMES.scriptDone)),
@@ -644,9 +655,12 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   paired('logs-alias', ['logs'], logs(fixture('get_logs-5'))),
   paired('logs-alias-json', ['--json', 'logs'], logs(fixture('get_logs-5'))),
   paired('logs-none', ['get_logs'], logs(fixture('get_logs-nomatch'))),
-  // Unity's complaint about the pattern sits in the result; the (empty) list is what is printed
+  // Unity's complaint about the pattern sits in the result; text mode surfaces it
+  // (the same three-shape detection --json normalizes with) instead of an empty list
   paired('logs-bad-regex', ['get_logs', '--filter=['], logs(fixture('get_logs-badregex'))),
   paired('logs-bad-regex-json', ['--json', 'get_logs', '--filter=['], logs(fixture('get_logs-badregex'))),
+  // The reload anchor goes to Unity as it is written; the answer is ordinary entries
+  paired('logs-since-reload', ['get_logs', '--since=reload', '--level=error'], logs(FRAMES.logsLevels)),
   paired('logs-levels', ['get_logs'], logs(FRAMES.logsLevels)),
   paired('logs-levels-json', ['--json', 'get_logs'], logs(FRAMES.logsLevels)),
   paired('logs-requested-too-many', ['get_logs', '--count=2000'], logs(FRAMES.logsRequestedTooMany)),
@@ -801,6 +815,9 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   // ── capture_screenshot ──
   paired('shot', ['capture_screenshot'], shot(FRAMES.shotSync)),
   paired('shot-json', ['--json', 'capture_screenshot'], shot(FRAMES.shotSync)),
+  // The post-processing disclosure rides along; text mode ignores it, --json passes it through
+  paired('shot-post-processing', ['capture_screenshot', '--view=game'], shot(FRAMES.shotPostProcessing)),
+  paired('shot-post-processing-json', ['--json', 'capture_screenshot', '--view=game'], shot(FRAMES.shotPostProcessing)),
   paired('shot-alias', ['ss'], shot(FRAMES.shotSync)),
   paired('shot-target', ['ss', 'MainCamera', '--output=./ui.png'], shot(FRAMES.shotSync)),
   paired('shot-by-id', ['ss', '--id=12345', '--view=GAME', '--instance_id=7'], shot(FRAMES.shotSync)),
@@ -856,11 +873,12 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   { id: 'docs-script-ref-unknown-json', argv: ['--json', 'script_ref', 'nope'] },
   // … and the file name is not one either
   { id: 'docs-script-ref-dot-md', argv: ['script_ref', 'safety.md'] },
-  // (A section name that walks out of the catalog — `../workflow/overview` — is no
-  // golden: it depends on where the C# engine is installed (its disk fallback
-  // follows the ".." when a Docs/Embedded sits five levels up; an installed engine
-  // has none). This engine never looks outside the catalog; tests/moreTools.test.ts
-  // holds the case.)
+  // A name that walks out of the catalog is an unknown section, everywhere — the
+  // C# disk fallback serves only the nine catalog keys now (it used to follow the
+  // ".." when a Docs/Embedded sat where it looks)
+  { id: 'docs-script-ref-outside', argv: ['script_ref', '../workflow/overview'] },
+  { id: 'docs-script-ref-outside-json', argv: ['--json', 'script_ref', '../workflow/overview'] },
+  { id: 'docs-script-ref-outside-backslashes', argv: ['script_ref', '..\\workflow\\overview'] },
   { id: 'docs-script-ref-too-many', argv: ['script_ref', 'a', 'b'] },
   { id: 'docs-usl-ref-unknown', argv: ['usl_ref', 'verbs'] },
   { id: 'docs-usl-ref-unknown-json', argv: ['--json', 'usl_ref', 'Verbs'] },

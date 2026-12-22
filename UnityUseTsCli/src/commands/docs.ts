@@ -46,11 +46,10 @@ function resolve(ctx: RunContext, tool: string, section: string | undefined): st
   }
 
   // The name is matched the way the C# catalog normalizes its key — and only against
-  // the sections that exist. Nothing outside the catalog is looked up on disk: the C#
-  // engine's disk fallback follows a ".." in the name when a Docs/Embedded sits where it
-  // looks (a build inside the repository, the copy under Publish/); an installed
-  // UnityUse.exe has none and refuses — the refusal is what a user sees, and so it is
-  // the contract here (tests/moreTools.test.ts)
+  // the sections that exist. Nothing outside the catalog is looked up on disk, in
+  // either engine: the C# disk fallback serves only the catalog's known keys (it
+  // used to follow a ".." in the name when a Docs/Embedded sat where it looks —
+  // a result that depended on where the engine was installed)
   const sections = listDocSections(ROOTS, tool) ?? []
   const key = catalogKey(tool, section)
   if (key === `${tool}/overview`) {

@@ -12,7 +12,7 @@ import type { CliIo } from '../src/io.ts'
 import { run } from '../src/run.ts'
 import type { ConnectionConfig } from '../src/connection/config.ts'
 import { baseNameOf } from '../src/connection/pipeName.ts'
-import { formatCandidates, resolvePairTarget, reresolveConfig, splitHostPort } from '../src/connection/pairing.ts'
+import { formatCandidates, posixDrivePath, resolvePairTarget, reresolveConfig, splitHostPort } from '../src/connection/pairing.ts'
 import { isRemote } from '../src/connection/types.ts'
 import type { PipeInfo } from '../src/connection/types.ts'
 import { cleanEnv, GOLDEN_DIR, setupCase, teardownCase } from './golden.ts'
@@ -94,6 +94,33 @@ test('project path: a relative argument is a path tail and is never anchored to 
 test('project path: ~ expands to the user profile', () => {
   const home = pipe('unity_use_mygame_ab12cd34', join(homedir(), 'MyGame'))
   assert.equal(resolvePairTarget(root, '~/MyGame', [home]).kind, 'by-path')
+})
+
+test('project path: a POSIX drive-letter spelling is a second reading of the argument', () => {
+  // The mapping itself is platform-free (single-letter drive forms only)
+  assert.equal(posixDrivePath('/c/Users/x'), 'C:\\Users/x')
+  assert.equal(posixDrivePath('/mnt/c/Users/x'), 'C:\\Users/x')
+  assert.equal(posixDrivePath('/C/Dev'), 'C:\\Dev')
+  assert.equal(posixDrivePath('/mnt/Z/thing'), 'Z:\\thing')
+  for (const path of ['', 'relative/x', '/c', '/usr/local', '/mnt/usb/thing', '/mnt/c', '/12/x', 'C:\\Dev']) {
+    assert.equal(posixDrivePath(path), null, path)
+  }
+
+  // Hitting a Windows project path through it needs a Windows resolver; on POSIX
+  // both readings resolve under the current directory and miss — as the C# engine
+  // does there too (its CI runs this file's original on Windows only).
+  const windows = pipe('unity_use_mygame_ab12cd34', 'C:\\Dev\\MyGame')
+  if (process.platform !== 'win32') {
+    assert.equal(resolvePairTarget(root, '/c/Dev/MyGame', [windows]).kind, 'not-found')
+    return
+  }
+  assert.equal(resolvePairTarget(root, '/c/Dev/MyGame', [windows]).kind, 'by-path')
+  assert.equal(resolvePairTarget(root, '/mnt/c/Dev/MyGame', [windows]).kind, 'by-path')
+  assert.equal(resolvePairTarget(root, '/c/Dev/MyGame', [windows]).pipe?.projectName, 'mygame')
+  assert.equal(resolvePairTarget(root, '/usr/local', [windows]).kind, 'not-found')
+  assert.equal(resolvePairTarget(root, '/mnt/usb/MyGame', [windows]).kind, 'not-found')
+  // a real hit still must be a live pipe — the mapping invents nothing
+  assert.equal(resolvePairTarget(root, '/c/Dev/Nowhere', [windows]).kind, 'not-found')
 })
 
 test('no argument: none / the only instance / the one containing the working directory / ambiguous', () => {

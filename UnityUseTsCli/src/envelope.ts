@@ -34,7 +34,7 @@ import type { ValueKind } from './jsonElement.ts'
 import { quote } from './jsonText.ts'
 import type { Encoder } from './jsonText.ts'
 
-interface ResponseFailure {
+export interface ResponseFailure {
   readonly message: string
   readonly type: string
 }
@@ -97,7 +97,12 @@ export function stringProperty(element: JsonElement, name: string): string | nul
   return property.kind === 'string' ? property.getString() : null
 }
 
-function detectResponseFailure(root: JsonElement): ResponseFailure | null {
+/** The three failure shapes, decided once: the legacy `{"Error": "..."}`, a
+ * top-level `success: false`, and a business failure inside `result`. The --json
+ * normalization and the text-mode renderers of commands that read `result`
+ * themselves (get_logs) must agree on it — two modes with opposite conclusions on
+ * one response is a contract break. */
+export function detectResponseFailure(root: JsonElement): ResponseFailure | null {
   const legacy = root.get('Error')
   if (legacy.kind === 'string') return { message: legacy.getString(), type: 'unity' }
 

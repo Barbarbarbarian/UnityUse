@@ -240,7 +240,9 @@ test('a section name is a catalog key: nothing outside the catalog is looked up 
   const unknown = (section: string): string[] => [`Error: Unknown section '${section}' for script_ref. Available: addon, builtin, csharp_diff, safety`]
 
   // A name that walks out of the catalog — whatever a relative path would reach from
-  // a root: this engine refuses, as a UnityUse.exe installed outside the repository does
+  // a root. Both engines refuse it everywhere now (the C# disk fallback used to
+  // follow the ".." when a Docs/Embedded sat five levels up); the goldens hold the
+  // recorded side, this test the branches around it
   const outside = await docs(['script_ref', '../workflow/overview'])
   assert.equal(outside.code, 2)
   assert.equal(outside.stdout, '')

@@ -1,0 +1,9 @@
+{
+  "id": "exec-script-args-lone-quote-double",
+  "env": {},
+  "exitCode": 2,
+  "stdout": "",
+  "stderr": "Error: Invalid JSON for --args: <ARGS-ERROR>\nError: Received: \"\n",
+  "requests": [],
+  "saved": null
+}

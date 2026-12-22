@@ -1,9 +1,33 @@
 {
   "id": "find-objects-type-attached-value",
   "env": {},
-  "exitCode": 2,
-  "stdout": "",
-  "stderr": "Error: Unknown option: -t=Button\n",
-  "requests": [],
-  "saved": null
+  "exitCode": 0,
+  "stdout": "Found 86 object(s) with type \"Button\":\n  Root/Lighting/DirectionalLight\n  Root/Lighting/InteriorPropsLights/Lantern_BigCeiling_01_Prefab/CeilingSpotlight\n  Root/Lighting/InteriorPropsLights/Lantern_BigCeiling_01_Prefab/CeilingPointLight\n  Root/Lighting/InteriorPropsLights/Lantern_BigCeiling_01_Prefab (1)/CeilingSpotlight\n  Root/Lighting/InteriorPropsLights/Lantern_BigCeiling_01_Prefab (1)/CeilingPointLight\n  Root/Lighting/InteriorPropsLights/Lantern_BigCeiling_01_Prefab (2)/CeilingSpotlight\n  Root/Lighting/InteriorPropsLights/Lantern_BigCeiling_01_Prefab (2)/CeilingPointLight\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (2)/Spot Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (2)/Point Light\n  Root/Lighting/InteriorPropsLights/Lantern_Paper_01_Prefab (2)/Point Light\n  Root/Lighting/InteriorPropsLights/Lantern_Paper_01_Prefab (1)/Point Light\n  Root/Lighting/InteriorPropsLights/Lantern_Paper_01_Prefab/Point Light\n  Root/Lighting/InteriorPropsLights/CeilingTubeLight_01_Prefab/AreaLight\n  Root/Lighting/InteriorPropsLights/CeilingTubeLight_01_Prefab (1)/AreaLight\n  Root/Lighting/InteriorPropsLights/CeilingTubeLight_01_Prefab (2)/AreaLight\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (9)/Spot Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (9)/Point Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (10)/Spot Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (10)/Point Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab/Spot Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab/Point Light\n  Root/Lighting/InteriorPropsLights/CeilingTubeLight_01_Prefab (3)/AreaLight\n  Root/Lighting/InteriorPropsLights/Lantern_Paper_01_Prefab (4)/Point Light\n  Root/Lighting/InteriorPropsLights/CeilingTubeLight_01_Prefab (4)/AreaLight\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (1)/Spot Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (1)/Point Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (3)/Spot Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (3)/Point Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (4)/Spot Light\n  Root/Lighting/InteriorPropsLights/Lantern_MediumHanging_01_Prefab (4)/Point Light\n  Root/Lighting/InteriorPropsLights/Lantern_Paper_01_Prefab (3)/Point Light\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (5)/Point Light Cookie\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (5)/Point Light Core\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (1)/Point Light Cookie\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (1)/Point Light Core\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (3)/Point Light Cookie\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (3)/Point Light Core\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (8)/Point Light Cookie\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (8)/Point Light Core\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (6)/Point Light Cookie\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (6)/Point Light Core\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (2)/Point Light Cookie\n  Root/Lighting/ExteriorPropsLights/LanternStone_01_Prefab (2)/Point Light Core\n  Root/Lighting/ExteriorPropsLights/Spotlight_01_Prefab (2)/Spotlight_01_Mesh/Spotlight_01_LightTube/Spot Light\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab/Point Light\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab/Point Light\n  Root/Lighting/ExteriorPropsLights/Spotlight_01_Prefab (4)/Spotlight_01_Mesh/Spotlight_01_LightTube/Spot Light\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab (1)/Point Light\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab (4)/Point Light\n  Root/Lighting/ExteriorPropsLights/Spotlight_01_Prefab (7)/Spotlight_01_Mesh/Spotlight_01_LightTube/Spot Light\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab (5)/Point Light\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab (8)/Point Light\n  Root/Lighting/ExteriorPropsLights/Spotlight_01_Prefab (8)/Spotlight_01_Mesh/Spotlight_01_LightTube/Spot Light\n  Root/Lighting/ExteriorPropsLights/Spotlight_01_Prefab (9)/Spotlight_01_Mesh/Spotlight_01_LightTube/Spot Light\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab (2)/Point Light\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab (6)/Point Light\n  Root/Lighting/ExteriorPropsLights/Lantern_MediumHanging_01_Prefab (7)/Spot Light\n  Root/Lighting/ExteriorPropsLights/Lantern_MediumHanging_01_Prefab (7)/Point Light\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab (7)/Point Light\n  Root/Lighting/ExteriorPropsLights/Area Light (12)\n  Root/Lighting/ExteriorPropsLights/Area Light (13)\n  Root/Lighting/ExteriorPropsLights/Area Light (14)\n  Root/Lighting/ExteriorPropsLights/Area Light (15)\n  Root/Lighting/ExteriorPropsLights/Lantern_Medium_01_Prefab (9)/Point Light\n  Root/Lighting/ExteriorPropsLights/Spotlight_01_Prefab (10)/Spotlight_01_Mesh/Spotlight_01_LightTube/Spot Light\n  Root/Background/Spot Light (18)\n  Root/Background/Area Light\n  Root/Background/Area Light (1)\n  Root/Background/Area Light (2)\n  Root/Background/Area Light (3)\n  Root/Background/Area Light (4)\n  Root/Background/Area Light (5)\n  Root/Background/Area Light (6)\n  Root/Background/Area Light (7)\n  Root/Background/Area Light (8)\n  Root/Background/Area Light (9)\n  Root/Background/Area Light (10)\n  Root/Background/Area Light (11)\n  Root/Background/Area Light (12)\n  Root/Background/Area Light (13)\n  Root/Background/Area Light (14)\n  Root/Background/Area Light (15)\n  Root/Background/Area Light (16)\n  Root/Background/Area Light (17)\n  Root/TerminalLoader/ControlPanel2/HologramLight2 [inactive]\n  Root/TerminalLoader/ControlPanel2/HologramLight1 [inactive]\n",
+  "stderr": "",
+  "requests": [
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "ping",
+      "params": null
+    },
+    {
+      "instance": "fakegame",
+      "command": "find_objects",
+      "params": {
+        "include_inactive": true,
+        "instance_id": null,
+        "max_results": 100,
+        "path": null,
+        "query": "",
+        "type": "Button",
+        "use_regex": false
+      }
+    }
+  ],
+  "saved": "{\"name\":\"<PIPE:fakegame>\",\"host\":null,\"port\":null,\"is_tcp\":false,\"token\":null,\"project_path\":null}"
 }

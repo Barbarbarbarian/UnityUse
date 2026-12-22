@@ -108,17 +108,25 @@ test('unknown options: a near match within distance 3 is suggested, in declarati
   assert.deepEqual(parse(['--zzzzzzzz'], find).errors, ['Unknown option: --zzzzzzzz'])
 })
 
-test('single-dash options never split an attached =value (parity with the C# engine)', () => {
+test('single-dash options take the same =value split as the double-dash spelling', () => {
   const find: FlagSpec = {
     known: ['-r', '-t', '--type'],
     bool: ['-r'],
     ignoreCase: true,
   }
-  const attached = parse(['-t=Button'], find)
-  assert.equal(attached.parsed, undefined)
-  assert.deepEqual(attached.errors, ['Unknown option: -t=Button'])
+  assert.equal(parse(['-t=Button'], find).parsed?.flags.get('-t'), 'Button')
   assert.equal(parse(['-t', 'Button'], find).parsed?.flags.get('-t'), 'Button')
   assert.equal(parse(['--type=Button'], find).parsed?.flags.get('--type'), 'Button')
+  // a switch with an attached value
+  assert.equal(parse(['-r=true'], find).parsed?.flags.get('-r'), 'true')
+  assert.equal(parse(['-r'], find).parsed?.flags.get('-r'), 'true')
+  // the name alone is reported when unknown — not the whole token
+  const unknown = parse(['-q=1'], find)
+  assert.equal(unknown.parsed, undefined)
+  assert.deepEqual(unknown.errors, ['Unknown option: -q. Did you mean -r?'])
+  // a bare negative number stays a positional, a bare "-" too
+  assert.deepEqual(parse(['-5'], find).parsed?.positionals, ['-5'])
+  assert.deepEqual(parse(['-'], find).parsed?.positionals, ['-'])
 })
 
 test('bool switches accept =true/false/1/0 in any case; anything else is an error', () => {

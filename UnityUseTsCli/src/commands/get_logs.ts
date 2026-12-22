@@ -1,11 +1,11 @@
 /** `get_logs` (alias `logs`) — what Unity's Console holds. */
 
 import { getFlag, parseIntFlag, parseFlags } from '../args.ts'
-import { ExitNow } from '../context.ts'
+import { ExitNow, writeError } from '../context.ts'
 import type { RunContext } from '../context.ts'
 import { runWithConnection } from '../connection/autoConnect.ts'
+import { detectResponseFailure, emitRawJson, processResponse, stringProperty } from '../envelope.ts'
 import { dotnetTrim } from '../dotnetText.ts'
-import { emitRawJson, processResponse, stringProperty } from '../envelope.ts'
 import { JsonElement, JsonSyntaxError } from '../jsonElement.ts'
 import type { UnityCommand } from './index.ts'
 import { boolProperty, intProperty, isFilled, sendToUnity } from './shared.ts'
@@ -46,6 +46,15 @@ function printLogs(ctx: RunContext, frame: string): void {
 
   try {
     const root = JsonElement.parse(frame)
+    // A Unity-side refusal (a bad --filter regex, a refused run) must bubble in text
+    // mode the way --json normalizes it: the same three-shape detection decides in
+    // both modes — "Logs (0 entries):" with exit 0 would disagree with --json on the
+    // very same response.
+    const failure = detectResponseFailure(root)
+    if (failure !== null) {
+      writeError(ctx, failure.message, failure.type)
+      return
+    }
     const result = root.get('result')
     const logs = result.kind === 'object' ? result.get('logs') : JsonElement.UNDEFINED
     if (logs.kind !== 'array') {

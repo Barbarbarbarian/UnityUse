@@ -86,7 +86,8 @@ export const pairCommand: UnityCommand = {
       target.kind === 'cwd-unique' ? 'matches the current working directory'
         : target.kind === 'by-path' ? 'matched by project path'
           : target.kind === 'by-name' ? 'matched by project name'
-            : 'the only instance'
+            : target.kind === 'exact-pipe' ? 'matched by pipe name'
+              : 'the only instance'
     ctx.err(
       `Pairing with: ${pipe.projectName} (${pipe.projectPath ?? pipe.name}) — ${why}`
       + (probed.length > 1 ? ` — ${probed.length - 1} other instance(s) live` : ''),

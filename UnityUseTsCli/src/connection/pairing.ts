@@ -81,24 +81,35 @@ function resolveExplicit(cwd: string, arg: string, probed: readonly PipeInfo[]):
 /** Exact = 3 > segment-aligned suffix = 2 > substring = 1 (only for arguments
  * that look like paths). The strongest tier wins, and only when it is unique.
  * A relative argument is not anchored to the working directory — it means "a
- * path that ends like this". */
+ * path that ends like this". A POSIX drive-letter spelling (`/c/...` — Git Bash,
+ * `/mnt/c/...` — WSL) is a second reading of the same argument, alongside the
+ * first: entrances without an MSYS conversion layer (the MCP/DSH JSON parameter
+ * channel) produce these, where the only reading resolved against the current
+ * drive and missed tier by tier. Only a hit on a live pipe pairs — no new
+ * guessing. */
+function pathTier(projectPath: string, target: string, allowSubstring: boolean): number {
+  return projectPath === target ? 3
+    : projectPath.endsWith(`/${target}`) ? 2
+      : allowSubstring && projectPath.includes(target) ? 1
+        : 0
+}
+
 function matchByPath(cwd: string, arg: string, probed: readonly PipeInfo[]): PairTarget | null {
   const expanded = expandUserPath(arg)
   // Substring is for arguments with a separator or a root only: a bare name goes
   // to the name fallback, or "MyGame" would hit /x/MyGame2.
   const allowSubstring = arg.includes('/') || arg.includes('\\') || isAbsolute(arg)
   const target = normalizePath(isAbsolute(expanded) ? resolve(cwd, expanded) : expanded)
+  const posix = posixDrivePath(expanded)
+  const posixTarget = posix === null ? null : normalizePath(resolve(cwd, posix))
 
   let bestTier = 0
   let hits: PipeInfo[] = []
   for (const pipe of probed) {
     if (pipe.projectPath === null) continue
     const projectPath = normalizePath(resolve(cwd, pipe.projectPath))
-    const tier =
-      projectPath === target ? 3
-        : projectPath.endsWith(`/${target}`) ? 2
-          : allowSubstring && projectPath.includes(target) ? 1
-            : 0
+    let tier = pathTier(projectPath, target, allowSubstring)
+    if (posixTarget !== null) tier = Math.max(tier, pathTier(projectPath, posixTarget, allowSubstring))
     if (tier === 0) continue
     if (tier > bestTier) {
       bestTier = tier
@@ -112,6 +123,34 @@ function matchByPath(cwd: string, arg: string, probed: readonly PipeInfo[]): Pai
   if (hits.length === 1) return { kind: 'by-path', pipe: hits[0]!, candidates, tcpHost: null, tcpPort: null }
   if (hits.length === 0) return null
   return { kind: 'ambiguous', pipe: null, candidates, tcpHost: null, tcpPort: null }
+}
+
+/** The POSIX drive-letter readings of a path, as a Windows path: `/c/Users/...`
+ * (Git Bash / MSYS) and `/mnt/c/Users/...` (WSL mounts) read as `C:\Users\...`.
+ * Single-letter drive forms only — `/usr/local` and `/mnt/usb` are not drives.
+ * A pure string mapping: whether the drive exists is decided by the tier match. */
+export function posixDrivePath(path: string): string | null {
+  if (path === '' || !path.startsWith('/')) return null
+
+  // /mnt/<drive>/... (the WSL mount style)
+  if (
+    path.length > 6
+    && path.startsWith('/mnt/')
+    && isAsciiLetter(path[5]!)
+    && path[6] === '/'
+  ) {
+    return `${path[5]!.toUpperCase()}:\\${path.slice(7)}`
+  }
+
+  // /<drive>/... (the Git Bash / MSYS style)
+  if (path.length > 2 && isAsciiLetter(path[1]!) && path[2] === '/') {
+    return `${path[1]!.toUpperCase()}:\\${path.slice(3)}`
+  }
+  return null
+}
+
+function isAsciiLetter(character: string): boolean {
+  return (character >= 'a' && character <= 'z') || (character >= 'A' && character <= 'Z')
 }
 
 /** By name: hash-stripped pipe base name == sanitize(arg), or the project's

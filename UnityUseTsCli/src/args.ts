@@ -8,8 +8,9 @@
  *   --grid=v | --grid 100        optional numeric — `=v` is always recorded; the space
  *                                form only takes the next token when it is an integer,
  *                                so a positional target after a bare `--grid` survives
- *   -o v | -o=…                  single-dash options take a value by space only — an
- *                                attached `=v` is NOT split (parity with the C# engine)
+ *   -o v | -o=v                  single-dash options take the same =value split as the
+ *                                double-dash spelling (the usage lines document
+ *                                -t=<TypeName>; it used to be refused as "Unknown option")
  *   negative numbers             always positionals (`get_object -14568`)
  *   unknown option               error with a "Did you mean" for a known option within
  *                                Levenshtein distance 3 (case-insensitive)
@@ -95,7 +96,12 @@ export function parseFlags(ctx: RunContext, args: readonly string[], spec: FlagS
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]!
-    if (arg.startsWith('--')) {
+    // One option shape for both spellings (--xxx and -x), the same =value split —
+    // a bare "-" and a bare negative number stay positionals (negative InstanceIds
+    // are common).
+    const isDoubleDash = arg.startsWith('--')
+    const isSingleDash = !isDoubleDash && arg.length > 1 && arg.startsWith('-') && tryParseInt32(arg) === undefined
+    if (isDoubleDash || isSingleDash) {
       const eq = arg.indexOf('=')
       const name = eq >= 0 ? arg.slice(0, eq) : arg
       if (!knownSet.has(fold(name))) {
@@ -105,16 +111,7 @@ export function parseFlags(ctx: RunContext, args: readonly string[], spec: FlagS
       const next = consume(name, eq >= 0 ? arg.slice(eq + 1) : undefined, i)
       if (next === undefined) return undefined
       i = next
-    } else if (arg.startsWith('-') && arg.length > 1 && tryParseInt32(arg) === undefined) {
-      if (!knownSet.has(fold(arg))) {
-        writeUnknownOption(ctx, arg, known)
-        return undefined
-      }
-      const next = consume(arg, undefined, i)
-      if (next === undefined) return undefined
-      i = next
     } else {
-      // A bare negative number is a positional — negative InstanceIds are common.
       positionals.push(arg)
     }
   }

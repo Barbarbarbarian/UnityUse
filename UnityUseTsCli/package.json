@@ -1,7 +1,7 @@
 {
   "name": "@unityuse/skill-cli",
   "description": "UnityUse CLI, TypeScript edition — the UnityUse.exe command surface as one dependency-free Node bundle (the engine for skill platforms that reject binaries)",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "scripts": {
