@@ -221,7 +221,14 @@ namespace UnityUse.Runtime
                     var response = _commandHandler.Handle(message);
                     // 响应只回来源通道:此前广播到所有活跃通道,管道与 TCP 客户端并存时
                     // 另一端会收到未请求的响应帧,其下次收响应时错读到别人的结果
-                    if (fromPipe) _pipeServer?.SendMessage(response, pipeGeneration);
+                    if (fromPipe)
+                    {
+                        // 命令名自取(失败发送的归因,与编辑器侧 HandleMessage 同一手法)——
+                        // 缺标签的迟到响应会按副作用命令 fail-closed 进 Warning
+                        string? commandLabel = null;
+                        try { commandLabel = Newtonsoft.Json.JsonConvert.DeserializeAnonymousType(message, new { command = "" })?.command; } catch { }
+                        _pipeServer?.SendMessage(response, pipeGeneration, commandLabel);
+                    }
                     else _tcpServer?.SendMessage(response);
                 }
                 catch (Exception ex)

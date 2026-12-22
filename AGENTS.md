@@ -69,7 +69,14 @@ cd UnityUseCli && dotnet run -- scan
 #                               the log file).
 #                               Server-side failed-send warnings name the command and response
 #                               size (they fire when a reply outlives its client: slow dispatch,
-#                               client killed, machine-sleep boundary); files >5MB
+#                               client killed, machine-sleep boundary); stale-response drops
+#                               (client connection replaced, pipe generation moved on) are
+#                               graded: read-only commands log routine bookkeeping at info,
+#                               side-effecting/unknown commands warn "already ran — a client
+#                               retry re-runs it" with the request id (get_logs --filter <id>
+#                               answers "did it execute"; classification table lives in
+#                               StaleResponseDrop, new read-only commands register there);
+#                               files >5MB
 #                                 rotate to .old at startup. Log names never match unity_use_*.
 
 # ⚠️ NAMED-PIPE "Access to the path is denied" PITFALL (diagnosed 2026-10-02, culprit identified:
