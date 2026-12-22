@@ -1,5 +1,6 @@
 #nullable enable
 using System.Collections.Generic;
+using UnityUse.Runtime.Utils;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -83,7 +84,8 @@ namespace UnityUse.Usl
                     null);
             }
 
-            if (!HitChainContainsTarget(hits, go))
+            // NU-132：命中链判定收敛进共享工具（与 click 派发验证同款，原两份逐字节相同的实现）
+            if (!UiHitChain.ContainsTarget(hits, go))
             {
                 if (failOnUnhittable)
                     return Result.Fail(
@@ -106,26 +108,6 @@ namespace UnityUse.Usl
                     topName);
 
             return Result.Pass(go, pos, null, topName);
-        }
-
-        private static bool HitChainContainsTarget(List<RaycastResult> hits, GameObject target)
-        {
-            foreach (var hit in hits)
-            {
-                var t = hit.gameObject.transform;
-                while (t != null)
-                {
-                    if (t.gameObject == target) return true;
-                    t = t.parent;
-                }
-                t = target.transform;
-                while (t != null)
-                {
-                    if (t.gameObject == hit.gameObject) return true;
-                    t = t.parent;
-                }
-            }
-            return false;
         }
 
         /// <summary>顶部命中是否属于目标链（top 是目标、目标的祖先、或目标的子孙——如 Button 内的 Text）。</summary>
