@@ -154,6 +154,16 @@ namespace UnityUse.ScriptExecutor
 
             var match = FindTypeInAssemblies(name);
             if (match != null) ThrowIfAmbiguousShortName("findType", name);
+            if (match != null) return match;
+
+            // NU-180：Attribute 后缀孪生——Unity 自家 attribute 类不带后缀，C# 惯性
+            // 拼法撞 null 假"不存在"；命中返回真实类型（ToString 即真名，自纠错）
+            var twin = AttributeSuffixTwin(name);
+            if (twin != null)
+            {
+                match = FindTypeInAssemblies(twin);
+                if (match != null) ThrowIfAmbiguousShortName("findType", twin);
+            }
             return match;
         }
 
@@ -187,12 +197,27 @@ namespace UnityUse.ScriptExecutor
 
             var match = FindTypeInAssemblies(name);
             if (match != null) ThrowIfAmbiguousShortName("getType", name);
+            if (match != null) return match;
+
+            // NU-180：Attribute 后缀孪生（脚本执行层不参与——ResolveType 主路径与
+            // typeof() 语义保持 C# 严格，诊断层才回退）
+            var twin = AttributeSuffixTwin(name);
+            if (twin != null)
+            {
+                resolved = ReflectionHelper.ResolveType(twin, context.Usings);
+                if (resolved != null) return resolved;
+                match = FindTypeInAssemblies(twin);
+                if (match != null) ThrowIfAmbiguousShortName("getType", twin);
+            }
             return match;
         }
 
         /// <summary>
         /// 检查沙箱能否解析此类型名。
-        /// 直接调用 ReflectionHelper.ResolveType，与实际类型解析逻辑一致。
+        /// 与实际类型解析逻辑一致（ResolveType，感知 using）；名字带 "Attribute" 后缀且
+        /// 原样不可解析时再试一次去后缀孪生（NU-180，见 <see cref="AttributeSuffixTwin"/>）。
+        /// 不做跨程序集宽松兜底——canResolveType 与 GetComponent&lt;T&gt;() 的解析口径
+        /// 对齐，宽松查找是 findType 的职责（否则歧义短名会假阳性）。
         /// </summary>
         /// <returns>true 表示可解析，false 表示不可解析</returns>
         public static object CanResolveType(object[] args, ExecutionContext context)
@@ -208,8 +233,27 @@ namespace UnityUse.ScriptExecutor
                     $"CanResolveType: wrong argument type, expected string, got {args[0]?.GetType().Name ?? "null"}. Correct usage: CanResolveType(\"TypeName\").");
             }
 
-            var type = ReflectionHelper.ResolveType(name, context.Usings);
-            return type != null;
+            if (ReflectionHelper.ResolveType(name, context.Usings) != null) return true;
+            var twin = AttributeSuffixTwin(name);
+            return twin != null && ReflectionHelper.ResolveType(twin, context.Usings) != null;
+        }
+
+        /// <summary>
+        /// NU-180：名字带 "Attribute" 后缀时的去后缀孪生形态。Unity 自家的 attribute 类
+        /// 按自家惯例不带 Attribute 后缀——类名就是 SerializeField / HideInInspector /
+        /// ContextMenu 本体（CoreModule 索引实测），而 C# 惯性写 "SerializeFieldAttribute"
+        /// / "HideInInspectorAttribute" 会撞出静默 null，被读成"类型不存在"的假阴性
+        /// （C# 编译器同样拒绝——真实类名无后缀，[HideInInspector] 用本体名）。
+        /// 诊断层（findType/getType/canResolveType）在原样未命中时试一次孪生：命中返回
+        /// 真实类型（ToString 展示真名，自纠错）。脚本执行层（ResolveType 主路径、
+        /// typeof() 语义）保持严格——不在脚本类型语义上与 C# 发散。
+        /// </summary>
+        private static string AttributeSuffixTwin(string name)
+        {
+            const string suffix = "Attribute";
+            return name.EndsWith(suffix, StringComparison.Ordinal) && name.Length > suffix.Length
+                ? name.Substring(0, name.Length - suffix.Length)
+                : null;
         }
 
         /// <summary>

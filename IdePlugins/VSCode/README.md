@@ -1,43 +1,43 @@
-# UCMD VSCode 扩展
+# UCMD VSCode Extension
 
-为 VSCode 提供 `.ucmd` 文件的语法高亮和调试支持。
+Syntax highlighting and debugging support for `.ucmd` files in VSCode.
 
-## 安装
+## Installation
 
-### 方式一：VSIX 安装（推荐）
+### Option 1: VSIX install (recommended)
 
-使用发布包中的 `.vsix` 文件安装：
+Install with the `.vsix` file from the release archive:
 
 ```powershell
 code --install-extension ucmd-syntax-0.2.0.vsix
 ```
 
-或在 VSCode 中按 `Ctrl+Shift+P`，输入 `Install from VSIX...`，选择 `.vsix` 文件。
+Or in VSCode press `Ctrl+Shift+P`, run `Install from VSIX...`, and pick the `.vsix` file.
 
-安装后重启 VSCode，打开任意 `.ucmd` 文件即可使用。
+Restart VSCode and open any `.ucmd` file to use the extension.
 
-### 方式二：符号链接（开发时推荐）
+### Option 2: Symbolic link (recommended during development)
 
-将扩展目录链接到 VSCode 扩展目录，修改后无需重新安装：
+Link the extension directory into the VSCode extensions folder so changes take effect without reinstalling:
 
 ```powershell
 # Windows
 New-Item -ItemType SymbolicLink -Path "$env:USERPROFILE\.vscode\extensions\nova-unity-mcp.ucmd-syntax-0.2.0" -Target "IdePlugins\VSCode\ucmd-syntax"
 ```
 
-## 功能
+## Features
 
-- 语法高亮（关键字、字符串、注释、数字、Unity 类型等）
-- 括号自动补全
-- 注释切换（`Ctrl+/` 单行注释，`Shift+Alt+A` 块注释）
-- 调试支持：断点、单步执行、变量检查（需 Unity Editor 运行）
+- Syntax highlighting (keywords, strings, comments, numbers, Unity types, ...)
+- Automatic bracket closing
+- Comment toggling (`Ctrl+/` line comments, `Shift+Alt+A` block comments)
+- Debugging support: breakpoints, stepping, variable inspection (requires a running Unity Editor)
 
-## 调试
+## Debugging
 
-1. 确保 Unity Editor 正在运行且已安装 UnityUse Package
-2. 在 VSCode 中打开 `.ucmd` 文件
-3. 设置断点后按 `F5` 启动调试
-4. 可在 `launch.json` 中配置 `args` 传递脚本参数：
+1. Make sure the Unity Editor is running with the UnityUse package installed
+2. Open a `.ucmd` file in VSCode
+3. Set breakpoints and press `F5` to start debugging
+4. Script arguments can be configured in `launch.json`:
    ```json
    {
      "type": "ucmd",
@@ -49,14 +49,14 @@ New-Item -ItemType SymbolicLink -Path "$env:USERPROFILE\.vscode\extensions\nova-
    }
    ```
 
-## 支持的语法元素
+## Supported Syntax Elements
 
-- 关键字：`var`、`if`、`for`、`foreach`、`while`、`new`、`using` 等
-- 内置类型：`int`、`float`、`string`、`bool`
-- 字符串：普通字符串 `"..."` 和插值字符串 `$"..."`
-- 注释：单行 `//`（含 Addon 元数据标签如 `@name`、`@param`）、多行 `/* */`
-- 数字字面量：`42`、`3.14f`、`1e10`
-- 布尔/null 字面量：`true`、`false`、`null`
-- 内置函数：`print`、`log`、`warn`、`error`、`dump` 等
-- Unity 类型：`GameObject`、`Transform`、`Vector3` 等
-- 内置工具类：`PropUtils`、`DebugUtils`、`TmpUtils`
+- Keywords: `var`, `if`, `for`, `foreach`, `while`, `new`, `using`, and more
+- Built-in types: `int`, `float`, `string`, `bool`
+- Strings: regular `"..."` and interpolated `$"..."`
+- Comments: line `//` (including Addon metadata tags like `@name`, `@param`), block `/* */`
+- Numeric literals: `42`, `3.14f`, `1e10`
+- Boolean/null literals: `true`, `false`, `null`
+- Built-in functions: `print`, `log`, `warn`, `error`, `dump`, and more
+- Unity types: `GameObject`, `Transform`, `Vector3`, and more
+- Built-in utility classes: `PropUtils`, `DebugUtils`, `TmpUtils`

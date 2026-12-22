@@ -1,0 +1,3 @@
+// NU-181 companion: trailing comma in an ARGUMENT list is not legal C# and must stay
+// rejected — only initializer element lists gained the trailing comma.
+log(1, 2,);

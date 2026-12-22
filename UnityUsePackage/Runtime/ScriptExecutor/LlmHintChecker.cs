@@ -1,5 +1,7 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 
 namespace UnityUse.ScriptExecutor
@@ -11,7 +13,7 @@ namespace UnityUse.ScriptExecutor
     public class LlmHint
     {
         /// <summary>
-        /// 提示代码（如 TMP_TEXT）
+        /// 提示代码（注册表唯一定义，见 <see cref="HintCodes"/>；如 GAMEOBJECT_FIND）
         /// </summary>
         public string code = "";
 
@@ -24,6 +26,42 @@ namespace UnityUse.ScriptExecutor
         /// 建议修正方式
         /// </summary>
         public string suggestion = "";
+
+        /// <summary>
+        /// 关联位置（NU-115 结构化字段，替代"行号写进文案再正则拆出"）：hint 的主位置
+        ///（如 EXCEPTION_CAUGHT 的 throw 行）。1-based 调用方坐标（@param 前导由
+        /// RemapLinesToSource 按字段换算）。无位置为 null。
+        /// </summary>
+        public int? line;
+
+        /// <summary>
+        /// 次位置（如 EXCEPTION_CAUGHT 的 catch 子句行）；无则 null。
+        /// </summary>
+        public int? line2;
+
+        /// <summary>
+        /// 类别（HintPipeline.Apply 盖章）：diagnostic / result / notice——只影响排序。
+        /// </summary>
+        public string category = "";
+
+        /// <summary>
+        /// 去重键（NU-115）：同一 code 按参数变化时由发射点提供（如查找名），会话抑制
+        /// 与响应内 ×N 聚合按 (code + dedupKey) 分键。不进线协议。无键为 null。
+        /// </summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public string? dedupKey;
+
+        /// <summary>Pipeline 内部簿记：本响应内同键出现次数。不进线协议。</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public int ResponseRepeatCount;
+
+        /// <summary>Pipeline 内部簿记：全会话累计次数（短讯渲染用）。不进线协议。</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public int SessionTotalCount;
+
+        /// <summary>Pipeline 内部簿记：本条已转短讯形态。不进线协议。</summary>
+        [Newtonsoft.Json.JsonIgnore]
+        public bool Suppressed;
     }
 
     /// <summary>
@@ -32,25 +70,49 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     internal static class LlmHintChecker
     {
+        // SYNTAX_DEGRADED / FromCompilerNotes / Program.CompilerNotes 已随 NU-115 拆除：
+        // try/catch/throw 2026-10 转正后降级备注再无生产者（死通道—— CompilerNotes 零写入，
+        // hint 恒不出现）；"catch 真实语义"的锁定改由 ExecutorTryCatchTests 承担。
+
+        // C# 上下文关键字（2026-10-25 提示批次；NU-115 自命令层收编）：await/async/yield
+        // 不是 UCMD 关键字（合法标识符，与 C# 一致），但事故形态（await Foo() / async 修饰 /
+        // yield return）解析必败——仅在解析失败分支匹配追加，合法标识符用法不会到达那里
+        private static readonly Regex AwaitRegex = new Regex(@"\bawait\b", RegexOptions.Compiled);
+        private static readonly Regex YieldIteratorRegex = new Regex(@"\byield\s+(?:return|break)\b", RegexOptions.Compiled);
+        private static readonly Regex AsyncModifierRegex = new Regex(@"\basync\b", RegexOptions.Compiled);
+
         /// <summary>
-        /// 编译期降级备注(catch 丢弃/throw 丢弃)转 LlmHint。
-        /// AntlrAstBuilder 采集、Program.CompilerNotes 携带,execute_script 并入结果——
-        /// 只进 Unity 控制台时,只看结果的 agent 会误以为自己的 catch 生效了
+        /// 解析失败路径的定向提示汇总（NU-115 收编——触发条件与 hint 工厂同归检查器，
+        /// 此前正则在 Editor 命令层、工厂在 Runtime，条件/文案分家）。调用方保证：
+        /// antlrErrors 非空（解析确实失败了）。
         /// </summary>
-        public static List<LlmHint> FromCompilerNotes(Ast.Program program)
+        public static void ApplyParseFailureHints(List<LlmHint> hints, string script,
+            System.Collections.Generic.List<Antlr.AntlrParseError> antlrErrors)
         {
-            var hints = new List<LlmHint>();
-            foreach (var note in program.CompilerNotes)
-            {
-                hints.Add(new LlmHint
-                {
-                    code = "SYNTAX_DEGRADED",
-                    message = note,
-                    suggestion = "Rewrite without catch/throw: check conditions before the failing call, " +
-                                 "or structure the script so the failure path is the return value."
-                });
-            }
-            return hints;
+            // LAMBDA_SYNTAX / SWITCH_EXPRESSION 定向提示已退役（2026-10 T2 批次）：
+            // 语句体 lambda 与 switch 表达式均已合法，两提示文案（"不支持"）对合法
+            // 脚本为假——解析失败路径不再需要专门的 =>/switch { 指路
+            if (AwaitRegex.IsMatch(script))
+                hints.Add(AwaitSyntaxHint());
+            if (YieldIteratorRegex.IsMatch(script))
+                hints.Add(YieldSyntaxHint());
+            if (AsyncModifierRegex.IsMatch(script))
+                hints.Add(AsyncSyntaxHint());
+            // 命名参数事故形态（2026-11-25 NU-71 裁决②尾巴）：Foo(x: 1) 解析必败，1.0 冻结
+            // "不支持"。冒号形态需掩码匹配（字面量里的 "time: 5" 不得触发）
+            if (HasNamedArgumentCall(script))
+                hints.Add(NamedArgumentsHint());
+            // 未闭合字符串（NU-99）：报错本身只说"哪里没闭合"，这里补上反误判信息
+            //（语句可以跨行、字符串里的换行怎么写）。插在最前——它是本次失败的直接原因
+            if (antlrErrors.Any(e => e.UnterminatedString))
+                hints.Insert(0, UnterminatedStringHint());
+            // 多字符 char 字面量（NU-109）：定向报错已换掉级联，这里补"用字符串写 <$ 这类
+            // 多字符文本"的指路（插最前，它是本次失败的直接原因）
+            if (antlrErrors.Any(e => e.MultiCharLiteral))
+                hints.Insert(0, MultiCharLiteralHint());
+            // 数组泛型实参（NU-123）：解析失败且源码含该形状时给定向提示，并抑制该场景的
+            // LINQ_MISSING_USING presence 误报（脚本没有任何 LINQ 调用也挂）
+            ApplyArrayGenericArgumentHint(hints, script);
         }
 
         /// <summary>
@@ -66,7 +128,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "AWAIT_SYNTAX",
+                code = HintCodes.AwaitSyntax,
                 message = "The script failed to parse and contains 'await' — async/await is not " +
                           "supported: UCMD executes synchronously to completion on the editor main thread.",
                 suggestion = "Drop await and use the result directly (var r = Foo();). For real waiting, " +
@@ -83,7 +145,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "YIELD_SYNTAX",
+                code = HintCodes.YieldSyntax,
                 message = "The script failed to parse and contains 'yield return'/'yield break' — " +
                           "iterator blocks are not supported.",
                 suggestion = "Collect into a List and return it: function List<int> Gen() { " +
@@ -99,7 +161,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "ASYNC_SYNTAX",
+                code = HintCodes.AsyncSyntax,
                 message = "The script failed to parse and contains 'async' — async modifiers are not " +
                           "supported: UCMD scripts run synchronously to completion.",
                 suggestion = "Drop async (and await): call the function directly. For timing/orchestration " +
@@ -118,7 +180,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "NAMED_ARGUMENTS",
+                code = HintCodes.NamedArguments,
                 message = "The script failed to parse and contains named arguments (Foo(name: value)) — " +
                           "named arguments are not supported in UCMD (frozen at 1.0).",
                 suggestion = "Pass arguments positionally in declaration order: Foo(1, \"x\") instead of " +
@@ -168,7 +230,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "DOUBLED_ESCAPE_IN_LITERAL",
+                code = HintCodes.DoubledEscapeInLiteral,
                 message = "A string literal contains a doubled backslash sequence (e.g. \\\\x, \\\\n, \\\\u) — " +
                           "UCMD string literals are verbatim (no escape processing), so it lands exactly as " +
                           "written: two characters (backslash backslash) plus the letter.",
@@ -197,7 +259,7 @@ namespace UnityUse.ScriptExecutor
         public static void ApplyArrayGenericArgumentHint(List<LlmHint> hints, string script)
         {
             if (!HasArrayGenericArgument(script)) return;
-            hints.RemoveAll(h => h.code == "LINQ_MISSING_USING");
+            hints.RemoveAll(h => h.code == HintCodes.LinqMissingUsing);
             hints.Add(ArrayGenericArgumentHint());
         }
 
@@ -205,7 +267,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "ARRAY_GENERIC_ARGUMENT",
+                code = HintCodes.ArrayGenericArgument,
                 message = "The script failed to parse and uses an array type as a generic type argument " +
                           "(e.g. new List<int[]>() / Dictionary<string, int[]>) — not supported; the parser " +
                           "reports it as an unspecific 'Unexpected token ]'.",
@@ -224,7 +286,7 @@ namespace UnityUse.ScriptExecutor
         {
             return new LlmHint
             {
-                code = "UNTERMINATED_STRING",
+                code = HintCodes.UnterminatedString,
                 message = "The script failed to parse because a string literal is not closed — a regular " +
                           "string cannot contain a raw line break (an unbalanced quote can also mean the " +
                           "shell transport ate one).",
@@ -232,6 +294,23 @@ namespace UnityUse.ScriptExecutor
                              "for multi-line text use a verbatim string @\"...\" or an interpolated string " +
                              "$\"...\" (both may span lines). Statements themselves MAY span lines — break " +
                              "after an operator/dot/comma/open bracket, or start the next line with the operator."
+            };
+        }
+
+        /// <summary>
+        /// 多字符 char 字面量的定向提示（NU-109）：'ab' 不匹配 CHAR 规则，碎片 token 让语法层
+        /// 只报裸 "Unexpected token: '"'"。触发条件由调用方保证（AntlrParseError.MultiCharLiteral）。
+        /// 高频现场是 PPtr&lt;T&gt; 类泛型字段名要写 "&lt;$"（字符串）而非多字符 char。
+        /// </summary>
+        public static LlmHint MultiCharLiteralHint()
+        {
+            return new LlmHint
+            {
+                code = HintCodes.MultiCharLiteral,
+                message = "The script failed to parse because a character literal holds more than one " +
+                          "character — a char holds exactly one.",
+                suggestion = "Use a string literal for multi-character text (\"ab\", \"<$\") — or a single " +
+                             "character if a char is intended. C# rejects multi-character char literals too (CS1012)."
             };
         }
 
@@ -389,15 +468,20 @@ namespace UnityUse.ScriptExecutor
             (
                 // 裸 SerializedProperty 类型化写入（2026-11-20 NU-60-B，run3j-CLI S2）：
                 // p.intValue = x 是普通成员赋值，沙箱不拦（拦的是反射 SetValue）；但绕开
-                // propertyType 分派——Boolean 槽（m_Enabled 等）调 intValue 被 Unity 静默
-                // 拒收（控制台报错×261、字段全未生效，run3j 实测）。YAML 落盘 0/1 ≠ API
-                // propertyType 是认知陷阱的根源。成员名集合是 SerializedProperty 专属
-                //（误报面可忽略）；arraySize 刻意豁免——直设 arraySize 是合法扩容惯用法
-                //（NU-19 背书）；== 比较与 => 箭头由负向环视排除
+                // propertyType 分派。NU-111 实测修正（隔离活体探针 + 兼容矩阵）：
+                // intValue=1 在 Boolean 槽上真实写入——run3j 把 261 条 int 拒收错误归因给
+                // Boolean 槽是按条数猜的误归因（真凶是 Float/Color/PPtr/vector 槽）；真实
+                // 规则是表示族匹配：整数族 setter（intValue/boolValue/longValue…）落
+                // Integer/Boolean/LayerMask/Enum/Character，跨族（如 Enum 槽 + floatValue）
+                // 一律控制台报错 + 不写值。运行期逐写入归因见
+                // SerializedPropertyWriteAdvisor（RAW_SERIALIZEDPROPERTY_TYPE_MISMATCH）。
+                // 成员名集合是 SerializedProperty 专属（误报面可忽略）；arraySize 刻意
+                // 豁免——直设 arraySize 是合法扩容惯用法（NU-19 背书）；== 比较与 =>
+                // 箭头由负向环视排除
                 "RAW_SERIALIZEDPROPERTY_WRITE",
                 new Regex(@"\.(intValue|boolValue|floatValue|doubleValue|longValue|stringValue|objectReferenceValue|colorValue|vector2Value|vector3Value|vector2IntValue|vector3IntValue|quaternionValue|boundsValue|boundsIntValue|rectValue|boxedValue)\s*=(?![=>])", RegexOptions.Compiled),
-                "Raw SerializedProperty writes ('.intValue =' etc.) bypass the propertyType dispatch — a Boolean slot (m_Enabled etc.) silently rejects 'intValue': Unity logs a console error per attempt and the field stays unset (the YAML 0/1 on disk is NOT the API-level type).",
-                "Use PropUtils.SetProperty(target, path, value) for single fields or PropUtils.SetProperties(target, path1, value1, path2, value2, ...) for batches — they dispatch on the slot's propertyType ('1' into a Boolean slot just works). Setting 'arraySize' directly is fine (legitimate resize idiom)."
+                "Raw SerializedProperty writes ('.intValue =' etc.) bypass the propertyType dispatch — the setter must match the slot's representation family: integer-family setters (intValue/boolValue/longValue...) write Integer/Boolean/LayerMask/Enum/Character slots, but a cross-family write is silently rejected — an Enum slot (m_Type, m_CastShadows ...) rejects 'floatValue', a Float slot rejects 'intValue' (one console error per attempt, the field stays unset; the YAML 0/1 on disk is NOT the API-level type).",
+                "Match the slot family (intValue = 1 does write a Boolean slot; an Enum slot takes intValue for the raw value), or use PropUtils.SetProperty(target, path, value) for single fields / PropUtils.SetProperties(target, path1, value1, path2, value2, ...) for batches — they dispatch on the slot's propertyType. Setting 'arraySize' directly is fine (legitimate resize idiom)."
             ),
             (
                 // 收窄（2026-10-25）：\block\b 对合法脚本误报——door.lock = true 成员写、
@@ -462,7 +546,7 @@ namespace UnityUse.ScriptExecutor
             {
                 hints.Add(new LlmHint
                 {
-                    code = "LINQ_MISSING_USING",
+                    code = HintCodes.LinqMissingUsing,
                     message = "LINQ extension method calls detected (.First()/.Count()...) but System.Linq is no longer default-imported (2026-10-13, aligned with real Unity C#) — without the using these calls fail to resolve.",
                     suggestion = "Add using System.Linq; at the top of the script (same as real C#); or use instance members / explicit loops instead"
                 });

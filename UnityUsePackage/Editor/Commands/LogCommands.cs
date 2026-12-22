@@ -18,6 +18,11 @@ namespace UnityUse.Editor.Commands {
 		private static readonly List<LogEntry> _logHistory = new List<LogEntry>();
 		private static readonly object _lock = new object();
 
+		// NU-84：最近一次域边界（域加载/重载）时间戳——get_logs --since=reload 的锚。
+		// SessionState 持久（重载存活）；本域尚无记录时取当前时刻（编辑器启动后的首次
+		// 域加载即"编辑器起点"，语义自洽）
+		private const string DomainReloadBoundaryKey = "UnityUse.Logs.DomainReloadBoundary";
+
 		// 静态构造函数 - 在编辑器加载时初始化日志回调
 		static LogCommands() {
 			// 注意:子进程(import worker)不守卫这里——订阅只写内存缓冲(随进程死亡,无害),
@@ -33,6 +38,22 @@ namespace UnityUse.Editor.Commands {
 				Debug.LogWarning($"[UnityUse] log tail backfill failed, get_logs --since continuity may break across domain reloads: {ex.Message}");
 			}
 			Application.logMessageReceived += OnLogMessageReceived;
+
+			// NU-84：域边界锚。beforeAssemblyReload 在 LogRingPersistence Flush 之前的同事件
+			// 序里盖章（重载前的最后时刻）——重载后即"最近一次重载边界之后"；
+			// 无重载的域（编辑器启动首次加载）首次落到当前时刻
+			if (string.IsNullOrEmpty(SessionState.GetString(DomainReloadBoundaryKey, "")))
+				SessionState.SetString(DomainReloadBoundaryKey, DateTime.Now.ToString("o"));
+			AssemblyReloadEvents.beforeAssemblyReload +=
+				() => SessionState.SetString(DomainReloadBoundaryKey, DateTime.Now.ToString("o"));
+			UnityUse.Runtime.RuntimeCommands.GetLogsCore.SinceAnchorResolver = ResolveSinceAnchor;
+		}
+
+		/// <summary>NU-84："reload" 锚 → 最近一次域边界时间戳（SessionState，重载存活）。</summary>
+		private static DateTime? ResolveSinceAnchor(string anchor) {
+			if (anchor != "reload") return null;
+			var stored = SessionState.GetString(DomainReloadBoundaryKey, "");
+			return DateTime.TryParse(stored, out var boundary) ? boundary : null;
 		}
 
 		/// <summary>

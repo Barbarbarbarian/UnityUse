@@ -18,11 +18,15 @@ namespace UnityUse.Usl
 
         private PointerEventData? _ped;
         private GameObject? _dragTarget;
+        // NU-132 B 层（uGUI 语义）：按下时经 GetEventHandler<IBeginDragHandler> 解析一次的
+        // 承接者——真实输入模块的 pointerDrag 正是此物（Slider/ScrollRect 的 handler 在父级，
+        // 射线命中的是 Background/Handle 子物体）。后续 drag/endDrag/up 全部派给它；
+        // 不逐步 ExecuteHierarchy 重冒泡（嵌套 handler 会重复派发，真实输入从不这样做）
+        private GameObject? _dragHandlerTarget;
         private readonly UslHoverTracker _hoverTracker = new();
         private bool _buttonHeld;
         // NU-132（A 层披露）：一段 drag 的派发响应记录——begin 是否被承接、move 发出/承接数。
-        // DragEnd 据此裁决"拖了个寂寞"（零承接 → 显式失败），不再 completed 假绿；
-        // 冒泡语义（把 move 派给父级 handler）是 B 层，另排 1.1
+        // DragEnd 据此裁决"拖了个寂寞"（零承接 → 显式失败），不再 completed 假绿
         private bool _dragBeginHandled;
         private int _dragMovesIssued;
         private int _dragMovesHandled;
@@ -109,6 +113,11 @@ namespace UnityUse.Usl
             ped.position = pos;
             ped.button = (PointerEventData.InputButton)button;
             _dragTarget = go;
+            // NU-132 B 层：一次解析承接者并派发全序列（见字段注释）；解析不到任何 handler 时
+            // 回退命中物自身——零承接披露（DragEnd）照常兜底
+            _dragHandlerTarget = ExecuteEvents.GetEventHandler<IBeginDragHandler>(go) ?? go;
+            ped.pointerDrag = _dragHandlerTarget;
+            ped.dragging = true;
             ResetDragCounters();
             _hoverTracker.Update(go, ped);
             if (ExecuteEvents.ExecuteHierarchy(go, ped, ExecuteEvents.pointerDownHandler) != null)
@@ -131,9 +140,10 @@ namespace UnityUse.Usl
             if (_dragTarget != null)
             {
                 // NU-132：计数只反映真实派发响应——此前的无条件 EventsDispatched++ 让
-                // "没有 handler 接收 move"的 drag 也逐次 +1，回执虚高还报 completed
+                // "没有 handler 接收 move"的 drag 也逐次 +1，回执虚高还报 completed。
+                // B 层：move 派给 begin 时解析的承接者（父级 handler 的 uGUI 标准形态）
                 _dragMovesIssued++;
-                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.dragHandler))
+                if (ExecuteEvents.Execute(_dragHandlerTarget ?? _dragTarget, ped, ExecuteEvents.dragHandler))
                 {
                     EventsDispatched++;
                     _dragMovesHandled++;
@@ -147,15 +157,18 @@ namespace UnityUse.Usl
             var ped = Ped();
             if (_dragTarget != null)
             {
-                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.endDragHandler))
+                var handler = _dragHandlerTarget ?? _dragTarget;
+                if (ExecuteEvents.Execute(handler, ped, ExecuteEvents.endDragHandler))
                     EventsDispatched++;
-                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.pointerUpHandler))
+                if (ExecuteEvents.Execute(handler, ped, ExecuteEvents.pointerUpHandler))
                     EventsDispatched++;
+                ped.dragging = false;
+                ped.pointerDrag = null;
 
-                // NU-132（A 层披露；B 层 1.1 再修冒泡语义）：move 零承接 = 拖拽未送达任何
-                // 处理器——此前照报 completed，agent 在假绿上继续搭积木。按"显式失败"上报
-                // （'?' 可容忍），文案按 begin 是否被承接区分根因：begin 走 ExecuteHierarchy
-                // 已能冒泡到父级 Slider，move 只打自身——正是 NU-132 实测形态
+                // NU-132：move 零承接 = 拖拽未送达任何处理器——此前照报 completed，agent
+                // 在假绿上继续搭积木。按"显式失败"上报（'?' 可容忍），文案按 begin 是否
+                // 被承接区分根因。B 层落地后 begin 被承接而 move 零承接只剩一种形态：
+                // 承接者只有 IBeginDragHandler 没有 IDragHandler（组件残缺）
                 if (_dragMovesIssued > 0 && _dragMovesHandled == 0)
                 {
                     var targetName = _dragTarget.name;
@@ -163,20 +176,20 @@ namespace UnityUse.Usl
                     var moves = _dragMovesIssued;
                     ResetDragCounters();
                     _dragTarget = null;
+                    _dragHandlerTarget = null;
                     return UslResult.Fail(
                         "drag delivered nowhere: " +
                         (beginHandled
-                            ? "a handler acknowledged the drag begin (likely on a parent)"
+                            ? "a handler acknowledged the drag begin but no IDragHandler responded to any " +
+                              $"of the {moves} move events (an IBeginDragHandler without IDragHandler on the " +
+                              "same component?)"
                             : $"no IBeginDragHandler on '{targetName}' or its parents") +
-                        $", but no dragHandler responded to any of the {moves} move events. The dispatch " +
-                        "backend delivers drag moves only to the raycast-hit object itself — parent-hosted " +
-                        "handlers (the uGUI Slider/ScrollRect standard pattern) never receive them. Drive the " +
-                        "handler from a UCMD script (ExecuteEvents.ExecuteHierarchy(ExecuteEvents." +
-                        "GetEventHandler<IBeginDragHandler>(go), ped, ExecuteEvents.dragHandler)) or use " +
-                        "click_ui for click semantics; append '?' to this drag line to tolerate.");
+                        " — no drag movement was delivered. Use click_ui for click semantics, " +
+                        "or append '?' to this drag line to tolerate.");
                 }
                 ResetDragCounters();
                 _dragTarget = null;
+                _dragHandlerTarget = null;
             }
             _buttonHeld = false;
             return UslResult.Ok();
@@ -266,9 +279,13 @@ namespace UnityUse.Usl
             var ped = Ped();
             if (_dragTarget != null)
             {
-                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.endDragHandler)) EventsDispatched++;
-                if (ExecuteEvents.Execute(_dragTarget, ped, ExecuteEvents.pointerUpHandler)) EventsDispatched++;
+                var handler = _dragHandlerTarget ?? _dragTarget;
+                if (ExecuteEvents.Execute(handler, ped, ExecuteEvents.endDragHandler)) EventsDispatched++;
+                if (ExecuteEvents.Execute(handler, ped, ExecuteEvents.pointerUpHandler)) EventsDispatched++;
+                ped.dragging = false;
+                ped.pointerDrag = null;
                 _dragTarget = null;
+                _dragHandlerTarget = null;
                 ResetDragCounters();   // NU-132：终态清理同样清账，防半途 drag 留脏计数
             }
             else

@@ -88,6 +88,14 @@ namespace UnityUse.ScriptExecutor.Models
         public ScriptError? error;
 
         /// <summary>
+        /// LLM 提示（NU-115 Player 通道）：静态预扫 + 运行期提示经 HintPipeline 策略后
+        /// 由 ScriptRunner 填充——此前 Player 的 execute 响应完全丢弃 hints。C# 宿主
+        ///（ScriptRunner 直调）同样可见。Editor 命令层（ScriptCommands）不经过此字段，
+        /// 它在自己的 ExecuteScriptResult 顶层组装 llm_hints。
+        /// </summary>
+        public List<LlmHint> llm_hints = new List<LlmHint>();
+
+        /// <summary>
         /// 总执行时间（毫秒）
         /// </summary>
         public double total_execution_time_ms;
@@ -181,10 +189,8 @@ namespace UnityUse.ScriptExecutor.Models
         /// </summary>
         public List<SlowStatementWarning> slow_statement_warnings = new List<SlowStatementWarning>();
 
-        /// <summary>
-        /// LLM 提示列表（常见错误模式警告）
-        /// </summary>
-        public List<LlmHint> llm_hints = new List<LlmHint>();
+        // data.llm_hints 已随 NU-115 拆除：恒空死通道（Editor 在响应顶层组装 llm_hints，
+        // Player 在 ScriptResult.llm_hints 携带）——线协议上消失的是"恒为空数组的字段"
 
         /// <summary>
         /// 脚本执行期间 Unity Console 产生的 Error/Exception 日志（如 PrefabUtility.SaveAsPrefabAsset
@@ -284,6 +290,13 @@ namespace UnityUse.ScriptExecutor.Models
         /// </summary>
         public Dictionary<string, VariableBindingKind> VariableBindingKinds { get; }
             = new Dictionary<string, VariableBindingKind>();
+
+        /// <summary>
+        /// 函数体边界（NU-122，CallUserFunction 压入时置位）：最近的函数边界界定
+        /// "本声明空间"——函数体（含嵌套块）与全局顶层及其他函数互为独立声明空间
+        ///（C# 方法局部 vs 字段同名可遮蔽）。见 IsVariableDeclaredInParentScopes。
+        /// </summary>
+        public bool IsFunctionScope { get; set; }
     }
 
     /// <summary>

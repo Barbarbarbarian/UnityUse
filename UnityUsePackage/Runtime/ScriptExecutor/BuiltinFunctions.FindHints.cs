@@ -18,7 +18,7 @@ namespace UnityUse.ScriptExecutor
     /// </summary>
     internal static partial class BuiltinFunctions
     {
-        internal const string HintFindObjectsDontSave = "FINDOBJECTS_DONTSAVE_HIDDEN";
+        internal const string HintFindObjectsDontSave = HintCodes.FindObjectsDontSaveHidden;
 
         private static bool IsSceneObjectFinder(Type type, string methodName) =>
             (type == typeof(UnityEngine.Object) || type == typeof(GameObject)) &&

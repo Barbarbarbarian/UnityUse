@@ -378,7 +378,7 @@
      },
      "since": {
       "default": null,
-      "description": "ISO 8601 timestamp (e.g. 2026-01-01T12:00:00.1234567+08:00); only logs after that instant are returned \u2014 the timestamp in the responses of async commands such as refresh_assets/run_tests/scan_test can be used directly; an invalid timestamp format returns an error instead of being silently ignored",
+      "description": "ISO 8601 timestamp (e.g. 2026-01-01T12:00:00.1234567+08:00), or the anchor 'reload' (Editor only): only logs after that instant are returned \u2014 the timestamp in the responses of async commands such as refresh_assets/run_tests/scan_test can be used directly, and 'reload' scopes to after the most recent domain boundary (editor start or last domain reload) with no timestamp bookkeeping; an invalid timestamp format returns an error instead of being silently ignored",
       "type": [
        "string",
        "null"

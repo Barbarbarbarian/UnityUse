@@ -12,11 +12,81 @@ it became a derived field), not official release dates.
 
 ### Fixed
 
+- English-only sweep, part 2: the IdePlugins READMEs (VSCode, JetBrains), the dsh-plugin README,
+  and the SKILL.md teaching example no longer carry Chinese lines - the remaining
+  user-visible surfaces that shipped mixed-language (NU-166)
+- `script_ref` / `usl_ref` / `workflow` section names with `..` segments (e.g. `script_ref ../workflow/overview`)
+  escaped the embedded-docs catalog and read arbitrary markdown off disk — the result depended on where
+  the binary lives. The disk fallback now serves only the nine known catalog keys; anything else is the
+  normal "Unknown section" error, matching the TS CLI (NU-178)
 - publish: single-platform runs merge checksum lines into the existing `SHA256SUMS` / `SHA256SUMS-skills` (same-version lines from earlier partial runs kept, older versions' lines dropped) instead of truncating the files to this run's platforms and losing the other archives' checksums
+- multi-character char literals (`'ab'`, `'<$'` - e.g. PPtr-style field names written as chars) failed with a bare `Unexpected token: '''`; they now fail with one targeted error naming the literal and suggesting a string literal, plus a `MULTI_CHAR_LITERAL` hint (C# rejects them too - CS1012) (NU-109)
+- `const`/`readonly` in declaration position (`const int cols = 30;`) now parse instead of failing - the keywords are absorbed and dropped like `public`/`static` (no compile-time constant or read-only semantics is introduced) (NU-107)
+- trailing commas in initializer element lists (`new string[] { "a", "b", }`, dictionary/collection/anonymous-object initializers, the `T[] x = { ... , }` shorthand) now parse like C# - the failure masqueraded as a multi-line issue, but the real gap was the trailing comma (multi-line without one has parsed since NU-90); argument lists still reject trailing commas, as C# does (NU-181)
+- a function body is now its own declaration space: a function local (or parameter) may share a name with a top-level variable and shadows it inside the function (C# method-local vs field) - previously the declaration conflicted with top-level variables and the error was order-dependent (calls before the top-level declaration ran fine, calls after it threw mid-execution leaving side effects behind); blocks inside the function and top-level blocks keep the old conflict rules (NU-122)
+- for-loop variable declarations accept the same type syntax as other declarations (`for (long i = 0; ...)`, dotted/generic/array types) instead of only `var`/`int`/`float` - declared-type binding applies, so `for (long i = 0; ...)` holds a real `Int64` (NU-113)
+- enum slots in `PropUtils.SetProperty`/`SetProperties` treat a numeric string as the member VALUE (same channel as an `int` argument), validated against the member values - a number that is also a valid member index selecting a DIFFERENT member logs/echoes a dual-interpretation warning, a number matching neither is rejected listing every member value (run3n: `m_ClearFlags` 2 meant SolidColor but landed Depth as an index) (NU-152)
+- unparseable values on numeric slots no longer leak a raw `FormatException` from `PropUtils.SetProperty`/`SetProperties` - Integer/Float/Boolean slots reject with an error naming the slot type and the value (numeric-string input like `"0"`/`"2.5"`/`"true"` remains accepted, and String slots still land any scalar as its string form, so a coerced `0` writes `"0"`) (NU-159)
+- the static `RAW_SERIALIZEDPROPERTY_WRITE` hint now states the verified rule instead of a misattribution: `intValue = 1` on a Boolean slot actually WRITES it (isolated live probing; the 261 console errors behind the old "Boolean rejects intValue" claim came from Float/Color/PPtr/vector slots) - integer-family setters (`intValue`/`boolValue`/`longValue` ...) land on Integer/Boolean/LayerMask/Enum/Character slots and cross-family writes are the silent rejections (an Enum slot rejects `floatValue`, a Float slot rejects `intValue`) (NU-111)
+- `new[] { ... }` infers its element type like C# (NU-108, **breaking**): same-type elements produce a typed array (`new[] { "a" }` is `string[]`, was always `object[]`), numeric mixes fold over the C# implicit table (`new[] { 1, 2.5 }` → `double[]`, `int`+`long` → `long[]`), and `null` adopts the reference element type (`new[] { "x", null }` → `string[]`). Heterogeneous elements keep the lenient `object[]` fallback (`new[] { 1, "a" }`; C# is CS0826 — likewise value-type+null, which C# rejects as CS0037), and `new T[] {...}` is unchanged. Breaking surface: overload selection, `params` packing, `string.Join` overload hits, and extension-method receiver checks now see the typed array — `xs.Select<string, int>(...)` on inferred `string[]` receivers resolves instead of tripping the receiver-mismatch error; heterogeneous arrays still get that named error (CSharpCompatibility §23)
+- type-probe false negatives on Unity's suffix-less attribute classes (NU-180): `findType` / `getType` / `canResolveType` now retry a name ending in `Attribute` once without the suffix — Unity names its attribute classes without the suffix (`SerializeField`, `HideInInspector`, `ContextMenu` are the actual class names, confirmed against the CoreModule index; the suffixed spelling does not exist and C# rejects it too), so the conventional C# habit stopped producing silent `null` reads as "type does not exist". A hit returns the real type (its printed name self-corrects the caller); a miss on both forms stays an honest miss. The retry lives in the diagnostic layer only — `typeof()` and script type resolution remain C#-strict
+- `capture_screenshot --view=game` receipts disclose post-processing (NU-146): the result carries `post_processing` (true/false/null) + `post_processing_note`. An Edit-mode Game-view screencapture reports `false` with the reason (the frame is fresh but the path skips URP post-processing on this Unity version — verify volume overrides in Play mode before concluding "no effect"); a Play-mode capture reports `true`; the manual_rt fallback reports the rendered camera's `renderPostProcessing` flag (read via reflection, null = no URP camera data). Previously an Edit-mode capture gave no signal that bloom/tonemapping/vignette were absent, sending post-effect tuning the wrong way
+- `run_usl` line-number fields share one coordinate system (NU-140, experimental): `total_lines` now counts physical lines (comments and blanks included — the same lines `current_line` and `parse_errors[].line` number), instead of counting only non-comment statements; and a parse-error receipt carries the physical `total_lines` instead of a constant 0. `current_line` can no longer exceed `total_lines`, and a failed parse's `line` no longer points into a file the receipt claims has zero lines
+
+### Added
+
+- UCMD scratch file writes: `writeText(path, text)` / `writeBytes(path, bytes)` — the script-side write channel, confined to `<project>/Temp/UnityUse` (Editor-only; ephemeral — wiped on editor restart; nothing under it is imported or compiled). Size-budgeted per write and per script via two new Control Panel "Execution Limits" fields (`Max Scratch Write` — the settings are guardrails; scripts that try to raise them are blocked); code/executable-bearing extensions, dotfiles, UNC/device/ADS path forms and junction/symlink paths are rejected; every successful write emits a `[UnityUse] scratch write` audit log line (queryable via `get_logs`). File-system rejection guidance now points scratch-sized needs at these builtins; durable/out-of-project writes remain host-side by design (NU-182)
+- `RAW_SERIALIZEDPROPERTY_TYPE_MISMATCH` runtime hint: a typed `SerializedProperty` value setter aimed at an incompatible slot (`floatValue` on an Enum, `intValue` on a Boolean, …) is attributed per write in `llm_hints` - property path, slot type, source line, attempt count, and an explicit "the value was NOT written". Unity's rejection itself is unchanged (a console error + no-op; the script still succeeds), so the response tells the agent exactly which writes did not land instead of leaving anonymous console error counts to guess from; the setter×slot rejection matrix is probed from live Unity and locked by a test, so an engine update that changes the behavior turns the lock red (NU-111)
+- Vector2/Vector3/Vector4 serialized slots accept component strings in `PropUtils.SetProperty`/`SetProperties` (`"x,y"`, `"x,y,z"`, `"x,y,z,w"` - the m_RaycastPadding/m_margin/m_maskOffset family), with arity/parse errors naming the expected form (NU-157)
+- `PropUtils.SetProperties` returns an echo result instead of a bare count: `result.count` (fields written, the old return) plus `result.fields` with per-field `path`/`requested`/`readBack`/`valueSet`/`warning` - a landed value that differs from the request is flagged in the same response instead of surfacing at external acceptance (NU-154, breaking for scripts that used the int return directly - read `result.count`)
+- `execute_*` responses disclose persistent assets modified through plain reflection (`DebugUtils.SetFieldValue`, reflection member-assignment fallback) with a `PERSISTENT_WRITE_NOT_DIRTIED` hint naming the objects - `AssetDatabase.SaveAssets()` silently skips objects that are not dirty, so these in-memory-only changes previously surfaced only at the next external check; PropUtils writes (SerializedObject, auto-dirtied) and scene objects are not flagged (NU-148)
+- `get_logs --since=reload` (Editor only): entries after the most recent domain boundary (editor start or the last domain reload) - the natural "what happened since the reload" question without timestamp bookkeeping; on the Player the anchor is a protocol error (no domain reloads there), and ISO-8601 `--since` values are unchanged (NU-84)
+- `llm_hints` gain a unified exit policy (NU-115): within one response, identical hints (same code + dedup key) merge into one entry with a `(xN in this response)` marker; across responses, a hint already reported earlier in the same Unity session (domain lifetime - the state lives in the package's memory and clears on domain reload; CLI/MCP/agent hold no state) comes back as a one-line short form (code kept, message/suggestion not repeated) - benchmark-measured, ~82% of hint bytes came from four cross-call repeated codes; hints are ordered diagnostic → result → notice and capped at 12 per response with an explicit `HINTS_TRUNCATED` entry
+- `LlmHint` carries structured `line`/`line2`/`category` fields (NU-115): `EXCEPTION_CAUGHT` positions (throw line, catch line) now travel as fields instead of being regex-extracted from the message text; `@param` preamble line remapping uses the fields
+- Player `execute_script`/`execute_code` responses carry `llm_hints` (NU-115): previously the Runtime side dropped them entirely - `ScriptRunner` callers get them on `ScriptResult.llm_hints` as well
 
 ### Changed
 
+- `run_usl` drag (dispatch backend, experimental) delivers the drag sequence to the handler that acknowledged the begin: drag/endDrag/up now target the `GetEventHandler<IBeginDragHandler>`-resolved receiver — the uGUI `pointerDrag` semantics, with `pointerDrag`/`dragging` set on the event data — so parent-hosted handlers (the uGUI Slider/ScrollRect standard pattern: handler on the parent component, raycast hits the Background/Handle child) actually receive the moves and the slider value changes; previously moves went only to the raycast-hit object itself and the drag failed with the explicit "drag delivered nowhere" disclosure. That failure remains for the one surviving shape: an IBeginDragHandler without IDragHandler on the same component (NU-132, experimental)
 - publish.ps1: removed the `-Version` parameter — `Directory.Build.props` is the only version source (the parameter renamed outputs while assemblies and packages carried the props version, a name-vs-content mismatch generator)
+- `ADDCOMPONENT_TMP_DEFAULT_FONT` is conditional in the Editor: it fires only when the project actually contains the TMP Essentials `LiberationSans SDF` asset AND the created component's font landed on the bundled no-space `LiberationSansSDF` variant (single-variant projects no longer see the hint); Player builds keep the unconditional static hint (NU-151)
+- hint code `HINT-GAMEOBJECT_FIND` renamed to `GAMEOBJECT_FIND` (earlier historical name: `GAMEOBJECT_FIND_INACTIVE`) - the naming now matches the uppercase-snake convention of every other code (NU-115)
+- every hint code is now defined exactly once in the `HintCodes` registry, enforced by a source-scan test (an uppercase-snake `code = "..."` literal outside the registry file fails the suite); parse-failure hint triggers (await/yield/async/named-args/unterminated-string/multi-char/array-generic) moved from the Editor command layer into `LlmHintChecker.ApplyParseFailureHints`, and the Player execute path applies the same targeted hints it previously lacked (NU-115)
+
+### Removed
+
+- `data.llm_hints` (the always-empty hint array nested inside `data` on execute responses) - hints live at the response top level on Editor and in the new Player channel; the nested copy had no writer (NU-115)
+- the `SYNTAX_DEGRADED` hint and the `CompilerNotes` channel behind it - dead since try/catch/throw gained real semantics (the notes had no producer, so the hint could never appear); "catch is no longer degraded" stays pinned by ExecutorTryCatchTests (NU-115)
+
+## [1.0.2] - 2026-12-15
+
+### Fixed
+
+- `pair` announcement: pairing by an exact pipe name (full name, `\\.\\pipe\\` form, or legacy
+  bare name) said "the only instance" even with several instances live, contradicting the
+  "N other instance(s) live" suffix on the same line - it now says "matched by pipe name" (NU-176)
+- `execute_*` `--args` with a lone quote character (`"` or `') crashed with an internal error
+  (quote-stripping went negative on a 1-char string); outer quotes are now only stripped when
+  actually paired, so the input lands in the normal "Invalid JSON for --args" usage error with
+  exit code 2 (NU-174)
+- Single-dash options accept `=value` (`-t=Button` is now equivalent to `-t Button`), matching
+  the documented usage that previously failed as "Unknown option" (NU-175)
+- `pair` accepts POSIX drive-letter paths - `/c/Users/...` (Git Bash) and `/mnt/c/...` (WSL)
+  now match the corresponding `C:\\...` project paths instead of resolving to `<current-drive>:\\c\\...`
+  and missing; non-drive first segments (`/usr/...`) are not converted (NU-163)
+- **`refresh_assets` self-heals packages the first compile round misses (NU-87)** - an embedded package
+  added or renamed under `Packages/` while the editor is running gets *registered* by the next
+  refresh, but that same refresh's compile does not include its assemblies: the completion summary
+  reads success and a `run_tests` right after goes green without the package's entire test assembly
+  (BioMed D20: 38/38 passed where 68 were expected). The refresh coordinator now reconciles
+  `Packages/` against the editor's compile set before completing - a package missing from the
+  compile set triggers one catch-up import+compile inside the same task (verified end-to-end:
+  assemblies 14 -> 16 in one refresh_assets task, probe dll written), and anything still missing is
+  disclosed in the completion verdict (`missing_packages` + note naming the run_tests false-green
+  risk) instead of a silent success
+- `get_logs` text mode reports Unity-side business failures (e.g. an invalid `--filter` regex)
+  on stderr with exit code 1 instead of printing "Logs (0 entries):" and exiting 0 - the same
+  conclusion as `--json` mode on the same response (NU-177)
 
 ## [1.0.1] - 2026-12-07
 

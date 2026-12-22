@@ -36,7 +36,9 @@ namespace UnityUse.Test.Editor
                 var c = go.AddComponent<Nu61BatchComponent>();
                 var written = UnityUse.Editor.PropUtils.SetProperties(
                     c, "count", 42, "rate", 2.75, "label", "batched");
-                Assert.AreEqual(3, written, "返回写入计数（确认面）");
+                Assert.AreEqual(3, written.count, "返回写入计数（确认面，NU-154 起为 result.count）");
+                Assert.AreEqual(3, written.fields.Count, "echo 逐字段回读（NU-154）");
+                Assert.IsTrue(written.fields[0].valueSet);
                 using var so = new UnityEditor.SerializedObject(c);
                 Assert.AreEqual(42, so.FindProperty("count").intValue);
                 Assert.AreEqual(2.75f, so.FindProperty("rate").floatValue, 1e-6f);

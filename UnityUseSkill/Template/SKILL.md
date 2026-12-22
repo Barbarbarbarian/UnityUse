@@ -2,7 +2,7 @@
 name: unity-use
 slug: unity-use
 displayName: UnityUse — Unity control for AI agents
-version: "1.0.1"
+version: "1.0.2"
 summary: Let AI agents drive Unity end-to-end — scenes, tests, screenshots, UI timing — via UCMD/USL scripts and a lean CLI.
 description: Control Unity Editor via the UnityUse CLI tool. Use immediately when users mention Unity, scene operations, GameObject manipulation, component modification, hierarchy inspection, script execution, or Unity workflow automation (creating/deleting objects, Transforms, components, batch operations, scene management).
 license: Apache-2.0
@@ -62,7 +62,7 @@ UnityUse version                 # CLI version + build commit + protocol version
 | `find_references <target_path>` | Find objects referencing a target (Editor only) |
 | `execute_script <path> [--context <path>] [--args <json>\|--args-file <f>] [--delete-on-success]` | Execute UCMD script file |
 | `execute_code --code '...' \| --code-b64 <b64>` | Execute inline UCMD code (1-3 line probes; same semantics as execute_script) |
-| `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer) |
+| `get_logs [--count=N] [--level=LEVEL] [--filter=regex] [--since=TIMESTAMP\|reload] [--exclude=regex]` | Get Unity Console logs (Runtime: ring buffer); `--since=reload` (Editor only) = after the most recent domain boundary (editor start / last domain reload) |
 | `await_log --filter=REGEX [--since=TS] [--timeout=SEC]` | Block until a log line matches (stub+marker consumer; 0=hit, 5=timeout retryable; pass the stub's --since for async markers) |
 | `refresh_assets` | Force asset refresh + recompile; returns `task_id` + PRE-REFRESH verdict. In Play it first waits for EnteredEditMode, then compiles, and does not resume Play. Completion carries the final post-state and play_mode_before/action/after, plus `script_compile.compiled_assemblies` — the assemblies this refresh actually rebuilt (a brand-new assembly compiled from unimported files is reported there, not as "nothing to compile") |
 | `status [--task-id ID \| --tasks]` | One-shot read-only instance snapshot, or query one Task / list active+recent Tasks (no request-id workflow). Editor section includes `package_version` — the version of the UnityUse package inside the project |
@@ -157,7 +157,7 @@ UnityUse execute_code 'var v = go.GetComponent<TMPro.TMP_Text>(); return v.text;
 # Multi-line / quotes / Unicode → --code-b64 (UTF-8 base64, no shell escaping). PowerShell:
 $code = @'
 var v = go.GetComponent<TMPro.TMP_Text>();
-log("角度: 45\u00B0");
+log("angle: 45\u00B0");
 '@
 UnityUse execute_code --code-b64 ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($code)))
 Get-Content -Raw probe.ucmd | UnityUse execute_stdin               # pipe form (no project copy needed)
@@ -211,6 +211,16 @@ jq '.result.data.return_value | length' result.json          # then filter / agg
 ```
 
 `page.ucmd` selects one page, e.g. `return source.Skip(0).Take(100).Select(x => x.name).ToList();` (next call: `Skip(100)`). Scripts cannot write files themselves (script IO is read-only by design), so this redirect is the sanctioned "dump to JSON file". To return more per call, ask the user to raise the limit.
+
+#### Reading an execute_* result (in this order)
+
+| Field | Meaning | Read it as |
+|---|---|---|
+| `success` + `errors[]` | The script's own outcome (parse/safety/runtime). Positions are caller-relative (`@param` preamble already remapped out). `success:false` = nothing after the failing statement ran, and **failures are not rolled back** — earlier side effects stand |
+| `data.unity_console_errors` | Unity-API failures the script didn't see: an API can LogError and return quietly (e.g. SaveAsPrefabAsset on a prefab with missing scripts). **A script can be `success:true` while Unity rejected the operation** — this field is where that surfaces |
+| `llm_hints[]` | Advisory signals, each `{code, message, suggestion, line?, line2?, category}` (`diagnostic`/`result`/`notice`, in that order). Repeats are compressed: identical hints within one response merge with an `(xN in this response)` marker, and a hint already reported earlier in the same Unity session (domain lifetime) comes back as a one-line short form — the `code` is always preserved, the full text was in the first report |
+
+`llm_hints` never changes `success`; treat diagnostics as likely causes to check before retrying, and `PERSISTENT_WRITE_NOT_DIRTIED` / `CONSOLE_WARNINGS`-style notices as follow-ups (SetDirty before SaveAssets; check get_logs for the real cause). For the authoritative trail, cross-check `get_logs` (`--since=<envelope timestamp>` or `--since=reload`) — hints summarize, logs are the source.
 
 ### 5. Verifications
 
@@ -398,7 +408,7 @@ Cross-frame commands (`refresh_assets`, `run_tests`, `scan_tests`, `play_mode`, 
 
 **run_tests default scope**: a bare `run_tests` (no filters) runs YOUR project's tests only — the tool package's own test assemblies are excluded, and the completion marker carries `note: "tool package tests excluded (N assemblies) — pass --include-tool-tests to include"`. Pass `--include-tool-tests` to run everything. Explicit `--assembly`/`--fixture`/`--test`/`--category` is taken as informed choice and never filtered. Also: `run_tests` refuses to start while the active scene has unsaved changes (Unity's runner would pop a BLOCKING save dialog) — save or discard first, e.g. `execute_script` with `EditorSceneManager.SaveOpenScenes()`.
 
-Compilation and entering Play mode trigger a **domain reload** (static state wiped). UnityUse survives it: pending intents persist (idempotent ones resume; non-replayable ones emit an abort marker — same marker name with `success:false`, e.g. `run_tests finished: {"success":false,"error":"aborted by domain reload"}`), and recent logs are rehydrated, so `--since` filtering works across the boundary. Your `--filter` always terminates: real result or abort marker. Never poll without a timeout.
+Compilation and entering Play mode trigger a **domain reload** (static state wiped). UnityUse survives it: pending intents persist (idempotent ones resume; non-replayable ones emit an abort marker — same marker name with `success:false`, e.g. `run_tests finished: {"success":false,"error":"aborted by domain reload"}`), and recent logs are rehydrated, so `--since` filtering works across the boundary — `get_logs --since=reload` scopes to everything after the most recent domain boundary with no timestamp bookkeeping. Your `--filter` always terminates: real result or abort marker. Never poll without a timeout.
 
 State files live under `.unityuse/` (both the CLI working directory and the project root) — paths and .gitignore guidance: [Conventions → File Paths](#conventions).
 
@@ -451,7 +461,7 @@ UnityUse also connects to **built Players**: add the `UnityUseRuntimeServer` com
 11. **Never use remembered wall-clock times as dll-freshness thresholds** — an agent's memory of its own edit/compile ordering is unreliable (real incident, 2026-10-31: the compile had already succeeded at 02:21:06, the agent's "I edited at 02:25" recollection was inverted, and 20 minutes went into proving a stall that wasn't there — each re-test with the same wrong threshold reinforced the wrong diagnosis). Read `script_compile` instead of reconstructing times: in the stub it is a PRE-REFRESH snapshot of assets already known to the compilation pipeline, so unimported additions/deletions can be invisible; the task completion carries the final post-state. Repeated `stale` after completed refreshes means edits keep landing mid-compile (`raced_assemblies`) or a compile is pending/failed — never stall evidence on its own; a content-identical edit clears after one compile even though the dll mtime does not move. Before declaring "pipeline stalled": verify the relation with the completion's `script_compile` first, then inspect the task phase, main-loop heartbeat, modal/import state, Play state, and assembly-reload locks
 12. **A newly added or renamed embedded package can dodge the first refresh entirely** — `refresh_assets` reports success (import/compile/reload all "completed") while the new package directory was never imported, and the immediately-following `run_tests` completes green with that package's test assembly MISSING from the count (real incident: 38/38 green while the renamed package's 30 tests were absent; a re-run after Unity finally discovered the directory scored 68/68). Discipline: wait for the `task completed id=<task_id>` marker — never treat `get_logs --level=error` emptiness as compile-passed evidence — and after package-level changes read the run result's `assemblies[]` per-assembly counts and compare totals against the previous run
 13. **Unfocused-editor captures of Update-submitted visuals can be missing or stale** — if the scene's rendering is submitted only from `MonoBehaviour.Update` (RenderPrimitives/RenderMesh), an unfocused editor can freeze the player loop entirely (frame counter stuck) so `capture_screenshot` returns success with the dynamic content absent or showing the last pre-freeze frame. Submit the draw immediately before capture (`execute_code` → the renderer's update call), prefer `--view=game` (its marker carries `backend=` + `frame_before`/`frame_after`; the scene-target marker now carries the same), and judge frame progress with two `Time.renderedFrameCount` reads — equal values mean a frozen loop, not a completed render. Also: an **Edit-mode Game-view capture may lack URP post-processing** (Bloom/tone mapping/vignette) while the same frame rendered directly to an RT and any Play-mode capture include it — the frame is fresh, just un-post-processed; verify visual post effects in Play mode, and never conclude "no effect" from an Edit-mode capture (a pixel-diff against the direct-render or Play-mode capture of the same state is the reliable check)
-14. **`run_usl` drag delivers drag moves only to the raycast-hit object itself** — uGUI's standard pattern hosts `IDragHandler` on a parent (Slider, ScrollRect, drag containers) while the hit object is a child Graphic; the dispatch backend's begin-drag bubbles to that parent (so `OnPointerDown` fires — a slider "jumps" to the click point), but the moves never reach it. A drag nobody answered now fails explicitly ("drag delivered nowhere …") instead of reporting `completed` with an inflated `events_dispatched`. To drive a parent-hosted handler, script it directly (`ExecuteEvents.ExecuteHierarchy(ExecuteEvents.GetEventHandler<IBeginDragHandler>(go), ped, ExecuteEvents.dragHandler)`) or use `click_ui` for click semantics; `?` on the drag line tolerates (experimental tier — parent bubbling is planned, not shipped)
+14. **`run_usl` drag (dispatch backend) follows uGUI `pointerDrag` semantics** — the drag/endDrag/up sequence goes to the handler resolved at begin time via `ExecuteEvents.GetEventHandler<IBeginDragHandler>` (the nearest `IBeginDragHandler` from the hit object up the parent chain, `pointerDrag`/`dragging` set on the event data): parent-hosted handlers (Slider, ScrollRect, drag containers — the uGUI standard pattern) receive the moves, and a child that hosts its own handler (a draggable slot inside a ScrollRect) wins over the parent, exactly as with a real mouse. A drag nobody answered still fails explicitly ("drag delivered nowhere …") instead of reporting `completed` with an inflated `events_dispatched` — after the bubbling fix the only surviving shape is an `IBeginDragHandler` without `IDragHandler` on the same component. Note the `--backend=auto` heuristic: a scene whose EventSystem runs `InputSystemUIInputModule` routes to the injected backend, not dispatch — pass `--backend=dispatch` to exercise this path (experimental tier)
 
 ## Unattended / Long-Running Work
 

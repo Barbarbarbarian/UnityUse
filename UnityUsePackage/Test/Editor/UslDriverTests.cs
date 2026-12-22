@@ -196,9 +196,13 @@ namespace UnityUse.Test.Editor
         [Test]
         public void Comments_BlankLines_TotalLines()
         {
+            // NU-140 口径统一：total_lines = 物理行（与 stmt.Line / 错误 line 同源），
+            // 注释与空行计入——current_line 永不超过 total_lines，进度读数不再矛盾
             var tl = ParseOk("// header\n\nmove 100,100\n// inline note\nclick A/B\n\n");
-            Assert.AreEqual(2, tl.TotalLines, "非空非注释行计数");
+            Assert.AreEqual(6, tl.TotalLines, "物理行数（末尾换行不算新行）");
             Assert.AreEqual(2, tl.Statements.Count);
+            foreach (var s in tl.Statements)
+                Assert.LessOrEqual(s.Line, tl.TotalLines, "语句物理行号必须落在 total_lines 内");
         }
 
         // ── 错误：全量收集 + 建议 ──

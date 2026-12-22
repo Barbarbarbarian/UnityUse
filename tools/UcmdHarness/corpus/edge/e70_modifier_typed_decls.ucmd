@@ -4,3 +4,7 @@ private UnityEngine.GameObject target;
 public static bool flag = true;
 internal List<int> counts;
 counter = counter + 1;
+const int cols = 30, rows = 9;
+readonly float baseScale = 0.5f;
+const List<string> names = new List<string>();
+cols = cols + rows;

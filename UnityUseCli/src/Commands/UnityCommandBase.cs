@@ -483,8 +483,10 @@ public abstract class UnityCommandBase : Command
     /// 拒绝等业务结果只有 message 没有 error 字段——此前落到通用 "command failed"，
     /// 真实原因要手动再查一次原始响应）；type 优先取 result.error_type（Unity 侧预检
     /// 拒绝的类型槽，如 dirty_scene）与 error.type，兜底 "unity"。
+    /// NU-177：protected——文本模式的业务失败检测（get_logs 等自定义渲染命令）与
+    /// --json 归一路径必须共用同一份三形态决策，两种模式对同一响应结论相反即契约违约。
     /// </summary>
-    private static bool DetectResponseFailure(JsonElement root, out string message, out string errorType)
+    protected static bool DetectResponseFailure(JsonElement root, out string message, out string errorType)
     {
         errorType = "unity";
         if (root.TryGetProperty("Error", out var legacy) && legacy.ValueKind == JsonValueKind.String)
@@ -981,12 +983,14 @@ public abstract class UnityCommandBase : Command
         argsJson = argsJson.Trim();
 
         // 1. Remove outer single quotes: '{"name":"Enemy"}' -> {"name":"Enemy"}
-        if (argsJson.StartsWith('\'') && argsJson.EndsWith('\''))
+        // NU-174：单字符引号（--args '"' / --args "'"）对同一字符 StartsWith/EndsWith 同时
+        // 成立，[1..^1] 会切出负长度崩溃——长度 < 2 不剥离，留给 JSON 解析报用法错误
+        if (argsJson.Length >= 2 && argsJson.StartsWith('\'') && argsJson.EndsWith('\''))
         {
             argsJson = argsJson[1..^1];
         }
         // 2. Remove outer double quotes: "{\"name\":\"Enemy\"}" -> {\"name\":\"Enemy\"}
-        else if (argsJson.StartsWith('"') && argsJson.EndsWith('"'))
+        else if (argsJson.Length >= 2 && argsJson.StartsWith('"') && argsJson.EndsWith('"'))
         {
             argsJson = argsJson[1..^1];
         }
@@ -1055,7 +1059,12 @@ public abstract class UnityCommandBase : Command
         {
             var arg = args[i];
 
-            if (arg.StartsWith("--", StringComparison.Ordinal))
+            // 选项 token：--xxx 与单横线 -x 同一套 =值拆分（NU-175：usage 明写 -t=<TypeName>，
+            // 此前单横线不拆 =，-t=Button 被当整个选项名报 Unknown option）。裸 "-" 与纯负数
+            // 不是选项——后者是常见的位置参数（负 InstanceId）
+            var isDoubleDash = arg.StartsWith("--", StringComparison.Ordinal);
+            var isSingleDash = !isDoubleDash && arg.Length > 1 && arg.StartsWith('-') && !IsNumber(arg);
+            if (isDoubleDash || isSingleDash)
             {
                 var eqIdx = arg.IndexOf('=');
                 var flagName = eqIdx >= 0 ? arg.Substring(0, eqIdx) : arg;
@@ -1109,35 +1118,6 @@ public abstract class UnityCommandBase : Command
                 else
                 {
                     WriteError($"Option {flagName} requires a value");
-                    return null;
-                }
-            }
-            else if (arg.StartsWith('-') && arg.Length > 1 && !IsNumber(arg))
-            {
-                if (!knownFlags.Contains(arg))
-                {
-                    WriteUnknownOption(arg, knownFlags);
-                    return null;
-                }
-
-                if (optionalNumericFlags?.Contains(arg) == true)
-                {
-                    if (i + 1 < args.Length && IsNumber(args[i + 1]))
-                        flags[arg] = args[++i];
-                    else
-                        flags[arg] = "";
-                }
-                else if (boolFlags.Contains(arg))
-                {
-                    flags[arg] = "true";
-                }
-                else if (i + 1 < args.Length && IsArgValue(args[i + 1]))
-                {
-                    flags[arg] = args[++i];
-                }
-                else
-                {
-                    WriteError($"Option {arg} requires a value");
                     return null;
                 }
             }

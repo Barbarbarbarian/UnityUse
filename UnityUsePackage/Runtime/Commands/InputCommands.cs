@@ -146,7 +146,8 @@ namespace UnityUse.Runtime.Commands
 
                     if (go != null)
                     {
-                        result.raycast_hit_target = ContainsInHierarchy(hits, go);
+                        // NU-132：命中链判定收敛进共享工具（与 USL 指针验证同款，原两份逐字节相同的实现）
+                        result.raycast_hit_target = UiHitChain.ContainsTarget(hits, go);
                         result.blocked = !result.raycast_hit_target;
                         if (result.blocked)
                         {
@@ -491,28 +492,6 @@ namespace UnityUse.Runtime.Commands
                 return false;
 
             return true;
-        }
-
-        /// <summary>射线命中列表中是否包含目标或其祖先（子物体命中视为命中目标链）。</summary>
-        private static bool ContainsInHierarchy(List<RaycastResult> hits, GameObject target)
-        {
-            foreach (var hit in hits)
-            {
-                var t = hit.gameObject.transform;
-                while (t != null)
-                {
-                    if (t.gameObject == target) return true;
-                    t = t.parent;
-                }
-                // 目标的子孙被命中也算（如 Button 内的 Text）
-                t = target.transform;
-                while (t != null)
-                {
-                    if (t.gameObject == hit.gameObject) return true;
-                    t = t.parent;
-                }
-            }
-            return false;
         }
 
         private static string GetPath(Transform t)

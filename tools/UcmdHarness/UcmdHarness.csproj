@@ -16,6 +16,10 @@
 
   <ItemGroup>
     <PackageReference Include="Antlr4.Runtime.Standard" Version="4.13.1" />
+    <!-- LlmHint 模型的 [Newtonsoft.Json.JsonIgnore]（NU-115）需要。Unity 侧由
+         com.unity.nuget.newtonsoft-json 提供；harness 逐字编译同一份包源码，故引真包
+         （只要类型存在，与 Unity 内嵌版本无行为耦合），不用 #if 分叉源文件。 -->
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 
   <!-- UCMD frontend sources, compiled directly from the Unity package.
@@ -31,6 +35,9 @@
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Antlr/Gen/*.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/Models/ScriptResult.cs" />
     <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/LlmHintChecker.cs" />
+    <!-- HintCodes 注册表在 HintPipeline.cs（NU-115）——LlmHintChecker 的发射点
+         引用常量，编译期即依赖此文件。 -->
+    <Compile Include="../../UnityUsePackage/Runtime/ScriptExecutor/HintPipeline.cs" />
   </ItemGroup>
 
 </Project>

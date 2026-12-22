@@ -19,12 +19,21 @@ namespace UnityUse.Test.Editor
 	/// <item>行号坐标：带 @param 的脚本，响应里的位置必须相对调用方传入的代码（参数注入前导
 	///   此前让 50 行的脚本报 Line 52）</item>
 	/// <item>未闭合字符串：行尾漏引号的形态此前被静默接受，现在报错并带定向提示</item>
+	/// <item>多字符 char 字面量：'<$' 此前报裸 Unexpected token，现在单条定向报错 + 提示</item>
 	/// <item>泛型实例方法：裸调用给定向文案 + 位置；ConvertAll&lt;T&gt;(lambda) 可用</item>
 	/// </list>
 	/// </summary>
 	[TestFixture]
 	public class ExecuteCodeDiagnosticsTests
 	{
+		// NU-115 会话级抑制：本 fixture 断言 hint 全文（EXCEPTION_CAUGHT 的 L2/L5 等）
+		// ——每个测试重置为"会话首次"，收尾恢复生产表
+		[SetUp]
+		public void ResetHintSession() => UnityUse.ScriptExecutor.HintPipeline.ResetSessionForTest();
+
+		[TearDown]
+		public void ClearHintSessionOverride() => UnityUse.ScriptExecutor.HintPipeline.ClearStateOverrideForTest();
+
 		// 测试程序集不引用 Newtonsoft——自带最小 JSON 字符串转义（\ " \n \r）
 		private static string JsonStr(string s) =>
 			"\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n").Replace("\r", "\\r") + "\"";
@@ -137,7 +146,8 @@ namespace UnityUse.Test.Editor
 				line_offset = 7,
 			};
 			result.data.slow_statement_warnings.Add(new SlowStatementWarning { line = 45, column = 1, statement = "s" });
-			result.llm_hints.Add(new LlmHint { code = "EXCEPTION_CAUGHT", message = "exception caught at L44 handled by catch at L47: layer L99 missing" });
+			result.llm_hints.Add(new LlmHint { code = "EXCEPTION_CAUGHT", line = 44, line2 = 47,
+				message = "exception caught at L44 handled by catch at L47: layer L99 missing" });
 			result.llm_hints.Add(new LlmHint { code = "OTHER", message = "L99 is not a script line" });
 
 			ScriptCommands.RemapLinesToSource(result, "a\nb\nc", 7);
@@ -149,9 +159,12 @@ namespace UnityUse.Test.Editor
 			Assert.IsNull(result.errors[1].code, "前导错误没有可展示的脚本上下文");
 			Assert.AreEqual(-1, result.errors[2].line, "无位置的报错保持原样");
 			Assert.AreEqual(38, result.data!.slow_statement_warnings[0].line);
+			// NU-115：位置是结构化字段（line/line2），换算按字段进行、文案按字段值重建
+			Assert.AreEqual(37, result.llm_hints[0].line);
+			Assert.AreEqual(40, result.llm_hints[0].line2);
 			Assert.AreEqual("exception caught at L37 handled by catch at L40: layer L99 missing", result.llm_hints[0].message,
-				"只换算冒号前的两处，异常消息正文里的 L99 不是行号");
-			Assert.AreEqual("L99 is not a script line", result.llm_hints[1].message, "非 EXCEPTION_CAUGHT 的提示文案不动");
+				"只换算两处行号引用，异常消息正文里的 L99 不是行号");
+			Assert.AreEqual("L99 is not a script line", result.llm_hints[1].message, "无位置字段的提示文案不动");
 			Assert.AreEqual(0, result.line_offset);
 		}
 
@@ -212,6 +225,24 @@ namespace UnityUse.Test.Editor
 			Assert.AreEqual(9, result.errors[0].column);
 			StringAssert.StartsWith("Unterminated string literal", result.errors[0].message);
 			Assert.AreEqual("UNTERMINATED_STRING", result.llm_hints[0].code);
+		}
+
+		// ── 多字符 char 字面量（NU-109）：词法层不可见形态的定向诊断 ──
+
+		[Test]
+		public void MultiCharLiteral_ParseFailure_TargetedHintInsertedFirst()
+		{
+			ExpectLog(LogType.Log, AuditLinePattern);
+			ExpectLog(LogType.Error, ScriptFailedPattern);
+			ExpectLog(LogType.Log, DumpedPattern);
+
+			// run3i S4 原形：PPtr 类字段名 '<$' 应写字符串。此前报裸 "Unexpected token: '''" 无提示
+			var result = ScriptCommands.ExecuteCode(ParamsJson("var c = '<$';\nreturn c;"));
+
+			Assert.IsFalse(result.success);
+			Assert.AreEqual(1, result.errors!.Count, "单条定向报错，不带动词法碎片引起的语法级联");
+			StringAssert.StartsWith("Character literal '<$' has 2 characters", result.errors[0].message);
+			Assert.AreEqual("MULTI_CHAR_LITERAL", result.llm_hints[0].code, "排最前：它是本次失败的直接原因");
 		}
 
 		// ── 数组泛型实参（NU-123）：解析失败的定向提示 + LINQ 误报抑制 ──

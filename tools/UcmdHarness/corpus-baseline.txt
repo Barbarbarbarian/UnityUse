@@ -78,7 +78,6 @@ root.Statements[1].Initializer.Line = Int32:5
 root.Statements[1].Initializer.Column = Int32:9
 root.Statements[1].Line = Int32:5
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -197,7 +196,6 @@ root.Statements[1].Initializer.Line = Int32:5
 root.Statements[1].Initializer.Column = Int32:9
 root.Statements[1].Line = Int32:5
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -257,7 +255,6 @@ root.Statements[2].Value.Line = Int32:9
 root.Statements[2].Value.Column = Int32:8
 root.Statements[2].Line = Int32:9
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -2184,7 +2181,6 @@ root.Statements[25].Value.Line = Int32:102
 root.Statements[25].Value.Column = Int32:8
 root.Statements[25].Line = Int32:102
 root.Statements[25].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -5159,7 +5155,6 @@ root.Statements[98].Value.Line = Int32:143
 root.Statements[98].Value.Column = Int32:8
 root.Statements[98].Line = Int32:143
 root.Statements[98].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -7130,7 +7125,6 @@ root.Statements[10].Value.Line = Int32:100
 root.Statements[10].Value.Column = Int32:8
 root.Statements[10].Line = Int32:100
 root.Statements[10].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -8969,7 +8963,6 @@ root.Statements[16].Value.Line = Int32:107
 root.Statements[16].Value.Column = Int32:8
 root.Statements[16].Line = Int32:107
 root.Statements[16].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -9638,7 +9631,6 @@ root.Statements[14].Value.Line = Int32:48
 root.Statements[14].Value.Column = Int32:8
 root.Statements[14].Line = Int32:48
 root.Statements[14].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -9818,7 +9810,6 @@ root.Statements[2].ElseBranch.Line = Int32:13
 root.Statements[2].ElseBranch.Column = Int32:8
 root.Statements[2].Line = Int32:9
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -9856,7 +9847,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -9894,7 +9884,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -9919,7 +9908,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -9976,7 +9964,6 @@ root.Statements[1].Initializer.Line = Int32:2
 root.Statements[1].Initializer.Column = Int32:9
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10050,7 +10037,6 @@ root.Statements[1].Initializer.Line = Int32:2
 root.Statements[1].Initializer.Column = Int32:21
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10117,7 +10103,6 @@ root.Statements[3].Initializer.Line = Int32:4
 root.Statements[3].Initializer.Column = Int32:10
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10208,7 +10193,6 @@ root.Statements[0].ElseBranch.Line = Int32:1
 root.Statements[0].ElseBranch.Column = Int32:22
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10237,7 +10221,6 @@ root.Statements[3].Initializer.Line = Int32:4
 root.Statements[3].Initializer.Column = Int32:9
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10312,7 +10295,6 @@ root.Statements[1].Body.Line = Int32:2
 root.Statements[1].Body.Column = Int32:48
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10349,7 +10331,6 @@ root.Statements[2].Initializer.Line = Int32:3
 root.Statements[2].Initializer.Column = Int32:33
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:25
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10504,7 +10485,6 @@ root.Statements[2].Body.Line = Int32:3
 root.Statements[2].Body.Column = Int32:10
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10602,7 +10582,6 @@ root.Statements[3].Initializer.Line = Int32:4
 root.Statements[3].Initializer.Column = Int32:9
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10641,7 +10620,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10805,7 +10783,6 @@ root.Statements[3].Value.Line = Int32:4
 root.Statements[3].Value.Column = Int32:1
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -10892,7 +10869,6 @@ root.Statements[3].Initializer.Line = Int32:4
 root.Statements[3].Initializer.Column = Int32:10
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -11049,7 +11025,6 @@ root.Statements[14].Initializer.Line = Int32:14
 root.Statements[14].Initializer.Column = Int32:10
 root.Statements[14].Line = Int32:14
 root.Statements[14].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -11276,7 +11251,6 @@ root.Statements[6].Value.Line = Int32:7
 root.Statements[6].Value.Column = Int32:69
 root.Statements[6].Line = Int32:7
 root.Statements[6].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -11433,7 +11407,6 @@ root.Statements[4].Body.Line = Int32:5
 root.Statements[4].Body.Column = Int32:27
 root.Statements[4].Line = Int32:5
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -11641,7 +11614,6 @@ root.Statements[6].Value.Line = Int32:7
 root.Statements[6].Value.Column = Int32:22
 root.Statements[6].Line = Int32:7
 root.Statements[6].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -11731,7 +11703,6 @@ root.Statements[2].Initializer.Line = Int32:3
 root.Statements[2].Initializer.Column = Int32:19
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -11797,7 +11768,6 @@ root.Statements[3].Expression.Line = Int32:4
 root.Statements[3].Expression.Column = Int32:3
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:3
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -11853,7 +11823,6 @@ root.Statements[1].Initializer.Line = Int32:2
 root.Statements[1].Initializer.Column = Int32:9
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -11889,7 +11858,6 @@ root.Statements[1].Initializer.Line = Int32:2
 root.Statements[1].Initializer.Column = Int32:15
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -11958,7 +11926,6 @@ root.Statements[2].ThenBranch.Column = Int32:12
 root.Statements[2].ElseBranch = null
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12032,7 +11999,6 @@ root.Statements[1].Initializer.Line = Int32:2
 root.Statements[1].Initializer.Column = Int32:25
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12066,7 +12032,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12082,7 +12047,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12128,7 +12092,6 @@ root.Statements[0].ThenBranch.Column = Int32:8
 root.Statements[0].ElseBranch = null
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12166,7 +12129,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:17
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12429,7 +12391,6 @@ root.Statements[22].Expression.Line = Int32:26
 root.Statements[22].Expression.Column = Int32:1
 root.Statements[22].Line = Int32:26
 root.Statements[22].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12613,7 +12574,6 @@ root.Statements[6].Value.Line = Int32:19
 root.Statements[6].Value.Column = Int32:8
 root.Statements[6].Line = Int32:19
 root.Statements[6].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12657,7 +12617,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:24
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12684,7 +12643,6 @@ root.Statements[1].Initializer.Line = Int32:2
 root.Statements[1].Initializer.Column = Int32:9
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12709,7 +12667,6 @@ root.Statements[0].CatchClauses[0].Line = Int32:1
 root.Statements[0].CatchClauses[0].Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12768,7 +12725,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:15
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:15
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12843,7 +12799,6 @@ root.Statements[2].Expression.Line = Int32:3
 root.Statements[2].Expression.Column = Int32:1
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12870,7 +12825,6 @@ root.Statements[1].Initializer.Line = Int32:2
 root.Statements[1].Initializer.Column = Int32:11
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:3
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12971,7 +12925,6 @@ root.Statements[0].CatchClauses[1].Line = Int32:1
 root.Statements[0].CatchClauses[1].Column = Int32:51
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -12992,7 +12945,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13043,7 +12995,6 @@ root.Statements[0].FinallyBlock.Column = Int32:27
 root.Statements[0].CatchClauses = List`1[0]
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13168,7 +13119,6 @@ root.Statements[0].CatchClauses[0].Line = Int32:3
 root.Statements[0].CatchClauses[0].Column = Int32:3
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13201,7 +13151,6 @@ root.Statements[0].CatchClauses[0].Line = Int32:1
 root.Statements[0].CatchClauses[0].Column = Int32:16
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13257,7 +13206,6 @@ root.Statements[0].CatchClauses[0].Line = Int32:1
 root.Statements[0].CatchClauses[0].Column = Int32:45
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13315,7 +13263,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:26
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13336,7 +13283,6 @@ root.Statements[1] : ThrowStatement
 root.Statements[1].Value = null
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13421,7 +13367,6 @@ root.Statements[2].Expression.Line = Int32:3
 root.Statements[2].Expression.Column = Int32:1
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13515,7 +13460,6 @@ root.Statements[2].Expression.Line = Int32:3
 root.Statements[2].Expression.Column = Int32:1
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13599,7 +13543,6 @@ root.Statements[2].Body.Line = Int32:3
 root.Statements[2].Body.Column = Int32:26
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13641,7 +13584,6 @@ root.Statements[3].Expression.Line = Int32:4
 root.Statements[3].Expression.Column = Int32:1
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13686,7 +13628,6 @@ root.Statements[3].Expression.Line = Int32:4
 root.Statements[3].Expression.Column = Int32:1
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13756,7 +13697,6 @@ root.Statements[4].Expression.Line = Int32:5
 root.Statements[4].Expression.Column = Int32:1
 root.Statements[4].Line = Int32:5
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13856,7 +13796,6 @@ root.Statements[2].Expression.Line = Int32:3
 root.Statements[2].Expression.Column = Int32:13
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:13
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -13972,7 +13911,6 @@ root.Statements[6].Expression.Line = Int32:7
 root.Statements[6].Expression.Column = Int32:1
 root.Statements[6].Line = Int32:7
 root.Statements[6].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -14024,7 +13962,6 @@ root.Statements[2].Expression.Line = Int32:3
 root.Statements[2].Expression.Column = Int32:1
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -14078,7 +14015,6 @@ root.Statements[4].Expression.Line = Int32:5
 root.Statements[4].Expression.Column = Int32:1
 root.Statements[4].Line = Int32:5
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -14153,7 +14089,6 @@ root.Statements[4].Expression.Line = Int32:5
 root.Statements[4].Expression.Column = Int32:1
 root.Statements[4].Line = Int32:5
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -14211,7 +14146,6 @@ root.Statements[1].Expression.Line = Int32:2
 root.Statements[1].Expression.Column = Int32:1
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -14348,7 +14282,6 @@ root.Statements[0].Sections[2].Line = Int32:9
 root.Statements[0].Sections[2].Column = Int32:5
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -14530,7 +14463,6 @@ root.Statements[2].Body.Line = Int32:6
 root.Statements[2].Body.Column = Int32:31
 root.Statements[2].Line = Int32:6
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -14612,7 +14544,6 @@ root.Statements[2].Sections[0].Line = Int32:3
 root.Statements[2].Sections[0].Column = Int32:18
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -14765,7 +14696,6 @@ root.Statements[5].Expression.Line = Int32:6
 root.Statements[5].Expression.Column = Int32:15
 root.Statements[5].Line = Int32:6
 root.Statements[5].Column = Int32:15
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -14903,7 +14833,6 @@ root.Statements[4].Expression.Line = Int32:5
 root.Statements[4].Expression.Column = Int32:10
 root.Statements[4].Line = Int32:5
 root.Statements[4].Column = Int32:10
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -15086,7 +15015,6 @@ root.Statements[3].Expression.Line = Int32:4
 root.Statements[3].Expression.Column = Int32:1
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -15150,7 +15078,6 @@ root.Statements[1].Body.Line = Int32:2
 root.Statements[1].Body.Column = Int32:4
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -15311,7 +15238,6 @@ root.Statements[11].Expression.Line = Int32:8
 root.Statements[11].Expression.Column = Int32:42
 root.Statements[11].Line = Int32:8
 root.Statements[11].Column = Int32:42
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -15420,7 +15346,6 @@ root.Statements[11].Expression.Line = Int32:7
 root.Statements[11].Expression.Column = Int32:16
 root.Statements[11].Line = Int32:7
 root.Statements[11].Column = Int32:16
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -15570,7 +15495,6 @@ root.Statements[4].Expression.Line = Int32:5
 root.Statements[4].Expression.Column = Int32:1
 root.Statements[4].Line = Int32:5
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -15723,7 +15647,6 @@ root.Statements[5].Initializer.Line = Int32:7
 root.Statements[5].Initializer.Column = Int32:9
 root.Statements[5].Line = Int32:7
 root.Statements[5].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -16005,7 +15928,6 @@ root.Statements[7].Initializer.Line = Int32:11
 root.Statements[7].Initializer.Column = Int32:11
 root.Statements[7].Line = Int32:11
 root.Statements[7].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -16108,7 +16030,6 @@ root.Statements[2].Value.Line = Int32:10
 root.Statements[2].Value.Column = Int32:8
 root.Statements[2].Line = Int32:10
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -16212,7 +16133,6 @@ root.Statements[0].Sections[1].Line = Int32:8
 root.Statements[0].Sections[1].Column = Int32:5
 root.Statements[0].Line = Int32:2
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -16263,7 +16183,6 @@ root.Statements[3].Expression.Line = Int32:5
 root.Statements[3].Expression.Column = Int32:1
 root.Statements[3].Line = Int32:5
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -16378,7 +16297,6 @@ root.Statements[3].Expression.Line = Int32:5
 root.Statements[3].Expression.Column = Int32:1
 root.Statements[3].Line = Int32:5
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -16413,7 +16331,6 @@ root.Statements[2].Initializer.Line = Int32:4
 root.Statements[2].Initializer.Column = Int32:24
 root.Statements[2].Line = Int32:4
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -16508,13 +16425,12 @@ root.Statements[3].Expression.Line = Int32:5
 root.Statements[3].Expression.Column = Int32:1
 root.Statements[3].Line = Int32:5
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
 ACCEPT corpus\edge\e70_modifier_typed_decls.ucmd
 root : Program
-root.Statements = List`1[5]
+root.Statements = List`1[9]
 root.Statements[0] : VarDeclaration
 root.Statements[0].Name = String:"counter"
 root.Statements[0].TypeName = String:"int"
@@ -16572,7 +16488,77 @@ root.Statements[4].Expression.Line = Int32:6
 root.Statements[4].Expression.Column = Int32:1
 root.Statements[4].Line = Int32:6
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
+root.Statements[5] : MultiVarDeclaration
+root.Statements[5].Declarations = List`1[2]
+root.Statements[5].Declarations[0] : VarDeclaration
+root.Statements[5].Declarations[0].Name = String:"cols"
+root.Statements[5].Declarations[0].TypeName = String:"int"
+root.Statements[5].Declarations[0].Initializer : LiteralExpression
+root.Statements[5].Declarations[0].Initializer.Value = Int32:30
+root.Statements[5].Declarations[0].Initializer.Type = LiteralType:Integer
+root.Statements[5].Declarations[0].Initializer.Line = Int32:7
+root.Statements[5].Declarations[0].Initializer.Column = Int32:18
+root.Statements[5].Declarations[0].Line = Int32:7
+root.Statements[5].Declarations[0].Column = Int32:1
+root.Statements[5].Declarations[1] : VarDeclaration
+root.Statements[5].Declarations[1].Name = String:"rows"
+root.Statements[5].Declarations[1].TypeName = String:"int"
+root.Statements[5].Declarations[1].Initializer : LiteralExpression
+root.Statements[5].Declarations[1].Initializer.Value = Int32:9
+root.Statements[5].Declarations[1].Initializer.Type = LiteralType:Integer
+root.Statements[5].Declarations[1].Initializer.Line = Int32:7
+root.Statements[5].Declarations[1].Initializer.Column = Int32:29
+root.Statements[5].Declarations[1].Line = Int32:7
+root.Statements[5].Declarations[1].Column = Int32:1
+root.Statements[5].Line = Int32:7
+root.Statements[5].Column = Int32:1
+root.Statements[6] : VarDeclaration
+root.Statements[6].Name = String:"baseScale"
+root.Statements[6].TypeName = String:"float"
+root.Statements[6].Initializer : LiteralExpression
+root.Statements[6].Initializer.Value = Single:0.5
+root.Statements[6].Initializer.Type = LiteralType:Float
+root.Statements[6].Initializer.Line = Int32:8
+root.Statements[6].Initializer.Column = Int32:28
+root.Statements[6].Line = Int32:8
+root.Statements[6].Column = Int32:1
+root.Statements[7] : VarDeclaration
+root.Statements[7].Name = String:"names"
+root.Statements[7].TypeName = String:"List<string>"
+root.Statements[7].Initializer : NewObjectExpression
+root.Statements[7].Initializer.TypeName = String:"List<string>"
+root.Statements[7].Initializer.Arguments = List`1[0]
+root.Statements[7].Initializer.Initializer = null
+root.Statements[7].Initializer.ObjectProperties = null
+root.Statements[7].Initializer.Line = Int32:9
+root.Statements[7].Initializer.Column = Int32:28
+root.Statements[7].Line = Int32:9
+root.Statements[7].Column = Int32:1
+root.Statements[8] : ExpressionStatement
+root.Statements[8].Expression : AssignmentExpression
+root.Statements[8].Expression.Target : IdentifierExpression
+root.Statements[8].Expression.Target.Name = String:"cols"
+root.Statements[8].Expression.Target.TypeArgument = null
+root.Statements[8].Expression.Target.Line = Int32:10
+root.Statements[8].Expression.Target.Column = Int32:1
+root.Statements[8].Expression.Value : BinaryExpression
+root.Statements[8].Expression.Value.Left : IdentifierExpression
+root.Statements[8].Expression.Value.Left.Name = String:"cols"
+root.Statements[8].Expression.Value.Left.TypeArgument = null
+root.Statements[8].Expression.Value.Left.Line = Int32:10
+root.Statements[8].Expression.Value.Left.Column = Int32:8
+root.Statements[8].Expression.Value.Operator = TokenType:Plus
+root.Statements[8].Expression.Value.Right : IdentifierExpression
+root.Statements[8].Expression.Value.Right.Name = String:"rows"
+root.Statements[8].Expression.Value.Right.TypeArgument = null
+root.Statements[8].Expression.Value.Right.Line = Int32:10
+root.Statements[8].Expression.Value.Right.Column = Int32:15
+root.Statements[8].Expression.Value.Line = Int32:10
+root.Statements[8].Expression.Value.Column = Int32:15
+root.Statements[8].Expression.Line = Int32:10
+root.Statements[8].Expression.Column = Int32:1
+root.Statements[8].Line = Int32:10
+root.Statements[8].Column = Int32:1
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -16698,7 +16684,6 @@ root.Statements[2].ThenBranch.Column = Int32:39
 root.Statements[2].ElseBranch = null
 root.Statements[2].Line = Int32:4
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -16944,7 +16929,6 @@ root.Statements[1].Sections[4].Line = Int32:8
 root.Statements[1].Sections[4].Column = Int32:5
 root.Statements[1].Line = Int32:3
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17040,7 +17024,6 @@ root.Statements[4].Initializer.Line = Int32:6
 root.Statements[4].Initializer.Column = Int32:12
 root.Statements[4].Line = Int32:6
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17114,7 +17097,6 @@ root.Statements[1].Block.Line = Int32:5
 root.Statements[1].Block.Column = Int32:38
 root.Statements[1].Line = Int32:5
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17247,7 +17229,6 @@ root.Statements[1].Initializer.Line = Int32:3
 root.Statements[1].Initializer.Column = Int32:17
 root.Statements[1].Line = Int32:3
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17345,7 +17326,6 @@ root.Statements[2].Initializer.Line = Int32:4
 root.Statements[2].Initializer.Column = Int32:12
 root.Statements[2].Line = Int32:4
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17565,7 +17545,6 @@ root.Statements[10].Body.Line = Int32:14
 root.Statements[10].Body.Column = Int32:22
 root.Statements[10].Line = Int32:14
 root.Statements[10].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17719,7 +17698,562 @@ root.Statements[4].Value.Line = Int32:10
 root.Statements[4].Value.Column = Int32:50
 root.Statements[4].Line = Int32:10
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
+root.Line = Int32:0
+root.Column = Int32:0
+
+ACCEPT corpus\edge\e79_for_typed_variants.ucmd
+root : Program
+root.Statements = List`1[12]
+root.Statements[0] : ForStatement
+root.Statements[0].Initializer : VarDeclaration
+root.Statements[0].Initializer.Name = String:"i"
+root.Statements[0].Initializer.TypeName = String:"long"
+root.Statements[0].Initializer.Initializer : LiteralExpression
+root.Statements[0].Initializer.Initializer.Value = Int32:0
+root.Statements[0].Initializer.Initializer.Type = LiteralType:Integer
+root.Statements[0].Initializer.Initializer.Line = Int32:2
+root.Statements[0].Initializer.Initializer.Column = Int32:15
+root.Statements[0].Initializer.Line = Int32:2
+root.Statements[0].Initializer.Column = Int32:6
+root.Statements[0].Condition : BinaryExpression
+root.Statements[0].Condition.Left : IdentifierExpression
+root.Statements[0].Condition.Left.Name = String:"i"
+root.Statements[0].Condition.Left.TypeArgument = null
+root.Statements[0].Condition.Left.Line = Int32:2
+root.Statements[0].Condition.Left.Column = Int32:18
+root.Statements[0].Condition.Operator = TokenType:Less
+root.Statements[0].Condition.Right : LiteralExpression
+root.Statements[0].Condition.Right.Value = Int32:3
+root.Statements[0].Condition.Right.Type = LiteralType:Integer
+root.Statements[0].Condition.Right.Line = Int32:2
+root.Statements[0].Condition.Right.Column = Int32:22
+root.Statements[0].Condition.Line = Int32:2
+root.Statements[0].Condition.Column = Int32:22
+root.Statements[0].Iterator : ExpressionStatement
+root.Statements[0].Iterator.Expression : IncrementExpression
+root.Statements[0].Iterator.Expression.Operand : IdentifierExpression
+root.Statements[0].Iterator.Expression.Operand.Name = String:"i"
+root.Statements[0].Iterator.Expression.Operand.TypeArgument = null
+root.Statements[0].Iterator.Expression.Operand.Line = Int32:2
+root.Statements[0].Iterator.Expression.Operand.Column = Int32:25
+root.Statements[0].Iterator.Expression.Operator = TokenType:PlusPlus
+root.Statements[0].Iterator.Expression.IsPrefix = Boolean:False
+root.Statements[0].Iterator.Expression.Line = Int32:2
+root.Statements[0].Iterator.Expression.Column = Int32:26
+root.Statements[0].Iterator.Line = Int32:2
+root.Statements[0].Iterator.Column = Int32:26
+root.Statements[0].Body : BlockStatement
+root.Statements[0].Body.Statements = List`1[1]
+root.Statements[0].Body.Statements[0] : ExpressionStatement
+root.Statements[0].Body.Statements[0].Expression : MethodCallExpression
+root.Statements[0].Body.Statements[0].Expression.Target = null
+root.Statements[0].Body.Statements[0].Expression.MethodName = String:"log"
+root.Statements[0].Body.Statements[0].Expression.TypeArgument = null
+root.Statements[0].Body.Statements[0].Expression.IsConditional = Boolean:False
+root.Statements[0].Body.Statements[0].Expression.Arguments = List`1[1]
+root.Statements[0].Body.Statements[0].Expression.Arguments[0] : IdentifierExpression
+root.Statements[0].Body.Statements[0].Expression.Arguments[0].Name = String:"i"
+root.Statements[0].Body.Statements[0].Expression.Arguments[0].TypeArgument = null
+root.Statements[0].Body.Statements[0].Expression.Arguments[0].Line = Int32:2
+root.Statements[0].Body.Statements[0].Expression.Arguments[0].Column = Int32:36
+root.Statements[0].Body.Statements[0].Expression.Line = Int32:2
+root.Statements[0].Body.Statements[0].Expression.Column = Int32:32
+root.Statements[0].Body.Statements[0].Line = Int32:2
+root.Statements[0].Body.Statements[0].Column = Int32:32
+root.Statements[0].Body.Line = Int32:2
+root.Statements[0].Body.Column = Int32:30
+root.Statements[0].Line = Int32:2
+root.Statements[0].Column = Int32:1
+root.Statements[1] : ForStatement
+root.Statements[1].Initializer : VarDeclaration
+root.Statements[1].Initializer.Name = String:"s"
+root.Statements[1].Initializer.TypeName = String:"short"
+root.Statements[1].Initializer.Initializer : LiteralExpression
+root.Statements[1].Initializer.Initializer.Value = Int32:0
+root.Statements[1].Initializer.Initializer.Type = LiteralType:Integer
+root.Statements[1].Initializer.Initializer.Line = Int32:3
+root.Statements[1].Initializer.Initializer.Column = Int32:16
+root.Statements[1].Initializer.Line = Int32:3
+root.Statements[1].Initializer.Column = Int32:6
+root.Statements[1].Condition : BinaryExpression
+root.Statements[1].Condition.Left : IdentifierExpression
+root.Statements[1].Condition.Left.Name = String:"s"
+root.Statements[1].Condition.Left.TypeArgument = null
+root.Statements[1].Condition.Left.Line = Int32:3
+root.Statements[1].Condition.Left.Column = Int32:19
+root.Statements[1].Condition.Operator = TokenType:Less
+root.Statements[1].Condition.Right : LiteralExpression
+root.Statements[1].Condition.Right.Value = Int32:5
+root.Statements[1].Condition.Right.Type = LiteralType:Integer
+root.Statements[1].Condition.Right.Line = Int32:3
+root.Statements[1].Condition.Right.Column = Int32:23
+root.Statements[1].Condition.Line = Int32:3
+root.Statements[1].Condition.Column = Int32:23
+root.Statements[1].Iterator : ExpressionStatement
+root.Statements[1].Iterator.Expression : IncrementExpression
+root.Statements[1].Iterator.Expression.Operand : IdentifierExpression
+root.Statements[1].Iterator.Expression.Operand.Name = String:"s"
+root.Statements[1].Iterator.Expression.Operand.TypeArgument = null
+root.Statements[1].Iterator.Expression.Operand.Line = Int32:3
+root.Statements[1].Iterator.Expression.Operand.Column = Int32:26
+root.Statements[1].Iterator.Expression.Operator = TokenType:PlusPlus
+root.Statements[1].Iterator.Expression.IsPrefix = Boolean:False
+root.Statements[1].Iterator.Expression.Line = Int32:3
+root.Statements[1].Iterator.Expression.Column = Int32:27
+root.Statements[1].Iterator.Line = Int32:3
+root.Statements[1].Iterator.Column = Int32:27
+root.Statements[1].Body : BlockStatement
+root.Statements[1].Body.Statements = List`1[1]
+root.Statements[1].Body.Statements[0] : ExpressionStatement
+root.Statements[1].Body.Statements[0].Expression : MethodCallExpression
+root.Statements[1].Body.Statements[0].Expression.Target = null
+root.Statements[1].Body.Statements[0].Expression.MethodName = String:"log"
+root.Statements[1].Body.Statements[0].Expression.TypeArgument = null
+root.Statements[1].Body.Statements[0].Expression.IsConditional = Boolean:False
+root.Statements[1].Body.Statements[0].Expression.Arguments = List`1[1]
+root.Statements[1].Body.Statements[0].Expression.Arguments[0] : IdentifierExpression
+root.Statements[1].Body.Statements[0].Expression.Arguments[0].Name = String:"s"
+root.Statements[1].Body.Statements[0].Expression.Arguments[0].TypeArgument = null
+root.Statements[1].Body.Statements[0].Expression.Arguments[0].Line = Int32:3
+root.Statements[1].Body.Statements[0].Expression.Arguments[0].Column = Int32:37
+root.Statements[1].Body.Statements[0].Expression.Line = Int32:3
+root.Statements[1].Body.Statements[0].Expression.Column = Int32:33
+root.Statements[1].Body.Statements[0].Line = Int32:3
+root.Statements[1].Body.Statements[0].Column = Int32:33
+root.Statements[1].Body.Line = Int32:3
+root.Statements[1].Body.Column = Int32:31
+root.Statements[1].Line = Int32:3
+root.Statements[1].Column = Int32:1
+root.Statements[2] : ForStatement
+root.Statements[2].Initializer : VarDeclaration
+root.Statements[2].Initializer.Name = String:"b"
+root.Statements[2].Initializer.TypeName = String:"byte"
+root.Statements[2].Initializer.Initializer : LiteralExpression
+root.Statements[2].Initializer.Initializer.Value = Int32:0
+root.Statements[2].Initializer.Initializer.Type = LiteralType:Integer
+root.Statements[2].Initializer.Initializer.Line = Int32:4
+root.Statements[2].Initializer.Initializer.Column = Int32:15
+root.Statements[2].Initializer.Line = Int32:4
+root.Statements[2].Initializer.Column = Int32:6
+root.Statements[2].Condition : BinaryExpression
+root.Statements[2].Condition.Left : IdentifierExpression
+root.Statements[2].Condition.Left.Name = String:"b"
+root.Statements[2].Condition.Left.TypeArgument = null
+root.Statements[2].Condition.Left.Line = Int32:4
+root.Statements[2].Condition.Left.Column = Int32:18
+root.Statements[2].Condition.Operator = TokenType:Less
+root.Statements[2].Condition.Right : LiteralExpression
+root.Statements[2].Condition.Right.Value = Int32:2
+root.Statements[2].Condition.Right.Type = LiteralType:Integer
+root.Statements[2].Condition.Right.Line = Int32:4
+root.Statements[2].Condition.Right.Column = Int32:22
+root.Statements[2].Condition.Line = Int32:4
+root.Statements[2].Condition.Column = Int32:22
+root.Statements[2].Iterator : ExpressionStatement
+root.Statements[2].Iterator.Expression : IncrementExpression
+root.Statements[2].Iterator.Expression.Operand : IdentifierExpression
+root.Statements[2].Iterator.Expression.Operand.Name = String:"b"
+root.Statements[2].Iterator.Expression.Operand.TypeArgument = null
+root.Statements[2].Iterator.Expression.Operand.Line = Int32:4
+root.Statements[2].Iterator.Expression.Operand.Column = Int32:25
+root.Statements[2].Iterator.Expression.Operator = TokenType:PlusPlus
+root.Statements[2].Iterator.Expression.IsPrefix = Boolean:False
+root.Statements[2].Iterator.Expression.Line = Int32:4
+root.Statements[2].Iterator.Expression.Column = Int32:26
+root.Statements[2].Iterator.Line = Int32:4
+root.Statements[2].Iterator.Column = Int32:26
+root.Statements[2].Body : BlockStatement
+root.Statements[2].Body.Statements = List`1[1]
+root.Statements[2].Body.Statements[0] : ExpressionStatement
+root.Statements[2].Body.Statements[0].Expression : MethodCallExpression
+root.Statements[2].Body.Statements[0].Expression.Target = null
+root.Statements[2].Body.Statements[0].Expression.MethodName = String:"log"
+root.Statements[2].Body.Statements[0].Expression.TypeArgument = null
+root.Statements[2].Body.Statements[0].Expression.IsConditional = Boolean:False
+root.Statements[2].Body.Statements[0].Expression.Arguments = List`1[1]
+root.Statements[2].Body.Statements[0].Expression.Arguments[0] : IdentifierExpression
+root.Statements[2].Body.Statements[0].Expression.Arguments[0].Name = String:"b"
+root.Statements[2].Body.Statements[0].Expression.Arguments[0].TypeArgument = null
+root.Statements[2].Body.Statements[0].Expression.Arguments[0].Line = Int32:4
+root.Statements[2].Body.Statements[0].Expression.Arguments[0].Column = Int32:36
+root.Statements[2].Body.Statements[0].Expression.Line = Int32:4
+root.Statements[2].Body.Statements[0].Expression.Column = Int32:32
+root.Statements[2].Body.Statements[0].Line = Int32:4
+root.Statements[2].Body.Statements[0].Column = Int32:32
+root.Statements[2].Body.Line = Int32:4
+root.Statements[2].Body.Column = Int32:30
+root.Statements[2].Line = Int32:4
+root.Statements[2].Column = Int32:1
+root.Statements[3] : ForStatement
+root.Statements[3].Initializer : VarDeclaration
+root.Statements[3].Initializer.Name = String:"d"
+root.Statements[3].Initializer.TypeName = String:"double"
+root.Statements[3].Initializer.Initializer : LiteralExpression
+root.Statements[3].Initializer.Initializer.Value = Double:0
+root.Statements[3].Initializer.Initializer.Type = LiteralType:Double
+root.Statements[3].Initializer.Initializer.Line = Int32:5
+root.Statements[3].Initializer.Initializer.Column = Int32:17
+root.Statements[3].Initializer.Line = Int32:5
+root.Statements[3].Initializer.Column = Int32:6
+root.Statements[3].Condition : BinaryExpression
+root.Statements[3].Condition.Left : IdentifierExpression
+root.Statements[3].Condition.Left.Name = String:"d"
+root.Statements[3].Condition.Left.TypeArgument = null
+root.Statements[3].Condition.Left.Line = Int32:5
+root.Statements[3].Condition.Left.Column = Int32:22
+root.Statements[3].Condition.Operator = TokenType:Less
+root.Statements[3].Condition.Right : LiteralExpression
+root.Statements[3].Condition.Right.Value = Double:1
+root.Statements[3].Condition.Right.Type = LiteralType:Double
+root.Statements[3].Condition.Right.Line = Int32:5
+root.Statements[3].Condition.Right.Column = Int32:26
+root.Statements[3].Condition.Line = Int32:5
+root.Statements[3].Condition.Column = Int32:26
+root.Statements[3].Iterator : ExpressionStatement
+root.Statements[3].Iterator.Expression : AssignmentExpression
+root.Statements[3].Iterator.Expression.Target : IdentifierExpression
+root.Statements[3].Iterator.Expression.Target.Name = String:"d"
+root.Statements[3].Iterator.Expression.Target.TypeArgument = null
+root.Statements[3].Iterator.Expression.Target.Line = Int32:5
+root.Statements[3].Iterator.Expression.Target.Column = Int32:31
+root.Statements[3].Iterator.Expression.Value : BinaryExpression
+root.Statements[3].Iterator.Expression.Value.Left : IdentifierExpression
+root.Statements[3].Iterator.Expression.Value.Left.Name = String:"d"
+root.Statements[3].Iterator.Expression.Value.Left.TypeArgument = null
+root.Statements[3].Iterator.Expression.Value.Left.Line = Int32:5
+root.Statements[3].Iterator.Expression.Value.Left.Column = Int32:35
+root.Statements[3].Iterator.Expression.Value.Operator = TokenType:Plus
+root.Statements[3].Iterator.Expression.Value.Right : LiteralExpression
+root.Statements[3].Iterator.Expression.Value.Right.Value = Double:0.5
+root.Statements[3].Iterator.Expression.Value.Right.Type = LiteralType:Double
+root.Statements[3].Iterator.Expression.Value.Right.Line = Int32:5
+root.Statements[3].Iterator.Expression.Value.Right.Column = Int32:39
+root.Statements[3].Iterator.Expression.Value.Line = Int32:5
+root.Statements[3].Iterator.Expression.Value.Column = Int32:39
+root.Statements[3].Iterator.Expression.Line = Int32:5
+root.Statements[3].Iterator.Expression.Column = Int32:31
+root.Statements[3].Iterator.Line = Int32:5
+root.Statements[3].Iterator.Column = Int32:31
+root.Statements[3].Body : BlockStatement
+root.Statements[3].Body.Statements = List`1[1]
+root.Statements[3].Body.Statements[0] : ExpressionStatement
+root.Statements[3].Body.Statements[0].Expression : MethodCallExpression
+root.Statements[3].Body.Statements[0].Expression.Target = null
+root.Statements[3].Body.Statements[0].Expression.MethodName = String:"log"
+root.Statements[3].Body.Statements[0].Expression.TypeArgument = null
+root.Statements[3].Body.Statements[0].Expression.IsConditional = Boolean:False
+root.Statements[3].Body.Statements[0].Expression.Arguments = List`1[1]
+root.Statements[3].Body.Statements[0].Expression.Arguments[0] : IdentifierExpression
+root.Statements[3].Body.Statements[0].Expression.Arguments[0].Name = String:"d"
+root.Statements[3].Body.Statements[0].Expression.Arguments[0].TypeArgument = null
+root.Statements[3].Body.Statements[0].Expression.Arguments[0].Line = Int32:5
+root.Statements[3].Body.Statements[0].Expression.Arguments[0].Column = Int32:50
+root.Statements[3].Body.Statements[0].Expression.Line = Int32:5
+root.Statements[3].Body.Statements[0].Expression.Column = Int32:46
+root.Statements[3].Body.Statements[0].Line = Int32:5
+root.Statements[3].Body.Statements[0].Column = Int32:46
+root.Statements[3].Body.Line = Int32:5
+root.Statements[3].Body.Column = Int32:44
+root.Statements[3].Line = Int32:5
+root.Statements[3].Column = Int32:1
+root.Statements[4] : ForStatement
+root.Statements[4].Initializer : VarDeclaration
+root.Statements[4].Initializer.Name = String:"go"
+root.Statements[4].Initializer.TypeName = String:"UnityEngine.GameObject"
+root.Statements[4].Initializer.Initializer : LiteralExpression
+root.Statements[4].Initializer.Initializer.Value = null
+root.Statements[4].Initializer.Initializer.Type = LiteralType:Null
+root.Statements[4].Initializer.Initializer.Line = Int32:6
+root.Statements[4].Initializer.Initializer.Column = Int32:34
+root.Statements[4].Initializer.Line = Int32:6
+root.Statements[4].Initializer.Column = Int32:6
+root.Statements[4].Condition : LiteralExpression
+root.Statements[4].Condition.Value = Boolean:False
+root.Statements[4].Condition.Type = LiteralType:Boolean
+root.Statements[4].Condition.Line = Int32:6
+root.Statements[4].Condition.Column = Int32:40
+root.Statements[4].Iterator = null
+root.Statements[4].Body : BlockStatement
+root.Statements[4].Body.Statements = List`1[1]
+root.Statements[4].Body.Statements[0] : BreakStatement
+root.Statements[4].Body.Statements[0].Line = Int32:6
+root.Statements[4].Body.Statements[0].Column = Int32:51
+root.Statements[4].Body.Line = Int32:6
+root.Statements[4].Body.Column = Int32:49
+root.Statements[4].Line = Int32:6
+root.Statements[4].Column = Int32:1
+root.Statements[5] : ForStatement
+root.Statements[5].Initializer : VarDeclaration
+root.Statements[5].Initializer.Name = String:"xs"
+root.Statements[5].Initializer.TypeName = String:"List<int>"
+root.Statements[5].Initializer.Initializer : NewObjectExpression
+root.Statements[5].Initializer.Initializer.TypeName = String:"List<int>"
+root.Statements[5].Initializer.Initializer.Arguments = List`1[0]
+root.Statements[5].Initializer.Initializer.Initializer = null
+root.Statements[5].Initializer.Initializer.ObjectProperties = null
+root.Statements[5].Initializer.Initializer.Line = Int32:7
+root.Statements[5].Initializer.Initializer.Column = Int32:21
+root.Statements[5].Initializer.Line = Int32:7
+root.Statements[5].Initializer.Column = Int32:6
+root.Statements[5].Condition : LiteralExpression
+root.Statements[5].Condition.Value = Boolean:False
+root.Statements[5].Condition.Type = LiteralType:Boolean
+root.Statements[5].Condition.Line = Int32:7
+root.Statements[5].Condition.Column = Int32:38
+root.Statements[5].Iterator = null
+root.Statements[5].Body : BlockStatement
+root.Statements[5].Body.Statements = List`1[1]
+root.Statements[5].Body.Statements[0] : BreakStatement
+root.Statements[5].Body.Statements[0].Line = Int32:7
+root.Statements[5].Body.Statements[0].Column = Int32:49
+root.Statements[5].Body.Line = Int32:7
+root.Statements[5].Body.Column = Int32:47
+root.Statements[5].Line = Int32:7
+root.Statements[5].Column = Int32:1
+root.Statements[6] : ForStatement
+root.Statements[6].Initializer : VarDeclaration
+root.Statements[6].Initializer.Name = String:"arr"
+root.Statements[6].Initializer.TypeName = String:"int[]"
+root.Statements[6].Initializer.Initializer : NewArrayExpression
+root.Statements[6].Initializer.Initializer.ElementTypeName = String:"int"
+root.Statements[6].Initializer.Initializer.SizeExpression : LiteralExpression
+root.Statements[6].Initializer.Initializer.SizeExpression.Value = Int32:3
+root.Statements[6].Initializer.Initializer.SizeExpression.Type = LiteralType:Integer
+root.Statements[6].Initializer.Initializer.SizeExpression.Line = Int32:8
+root.Statements[6].Initializer.Initializer.SizeExpression.Column = Int32:26
+root.Statements[6].Initializer.Initializer.Initializers = List`1[0]
+root.Statements[6].Initializer.Initializer.Line = Int32:8
+root.Statements[6].Initializer.Initializer.Column = Int32:18
+root.Statements[6].Initializer.Line = Int32:8
+root.Statements[6].Initializer.Column = Int32:6
+root.Statements[6].Condition : LiteralExpression
+root.Statements[6].Condition.Value = Boolean:False
+root.Statements[6].Condition.Type = LiteralType:Boolean
+root.Statements[6].Condition.Line = Int32:8
+root.Statements[6].Condition.Column = Int32:30
+root.Statements[6].Iterator = null
+root.Statements[6].Body : BlockStatement
+root.Statements[6].Body.Statements = List`1[1]
+root.Statements[6].Body.Statements[0] : BreakStatement
+root.Statements[6].Body.Statements[0].Line = Int32:8
+root.Statements[6].Body.Statements[0].Column = Int32:41
+root.Statements[6].Body.Line = Int32:8
+root.Statements[6].Body.Column = Int32:39
+root.Statements[6].Line = Int32:8
+root.Statements[6].Column = Int32:1
+root.Statements[7] : VarDeclaration
+root.Statements[7].Name = String:"n"
+root.Statements[7].TypeName = null
+root.Statements[7].Initializer : LiteralExpression
+root.Statements[7].Initializer.Value = Int32:5
+root.Statements[7].Initializer.Type = LiteralType:Integer
+root.Statements[7].Initializer.Line = Int32:10
+root.Statements[7].Initializer.Column = Int32:9
+root.Statements[7].Line = Int32:10
+root.Statements[7].Column = Int32:1
+root.Statements[8] : ForStatement
+root.Statements[8].Initializer : ExpressionStatement
+root.Statements[8].Initializer.Expression : AssignmentExpression
+root.Statements[8].Initializer.Expression.Target : IdentifierExpression
+root.Statements[8].Initializer.Expression.Target.Name = String:"n"
+root.Statements[8].Initializer.Expression.Target.TypeArgument = null
+root.Statements[8].Initializer.Expression.Target.Line = Int32:11
+root.Statements[8].Initializer.Expression.Target.Column = Int32:6
+root.Statements[8].Initializer.Expression.Value : LiteralExpression
+root.Statements[8].Initializer.Expression.Value.Value = Int32:0
+root.Statements[8].Initializer.Expression.Value.Type = LiteralType:Integer
+root.Statements[8].Initializer.Expression.Value.Line = Int32:11
+root.Statements[8].Initializer.Expression.Value.Column = Int32:10
+root.Statements[8].Initializer.Expression.Line = Int32:11
+root.Statements[8].Initializer.Expression.Column = Int32:6
+root.Statements[8].Initializer.Line = Int32:11
+root.Statements[8].Initializer.Column = Int32:6
+root.Statements[8].Condition : BinaryExpression
+root.Statements[8].Condition.Left : IdentifierExpression
+root.Statements[8].Condition.Left.Name = String:"n"
+root.Statements[8].Condition.Left.TypeArgument = null
+root.Statements[8].Condition.Left.Line = Int32:11
+root.Statements[8].Condition.Left.Column = Int32:13
+root.Statements[8].Condition.Operator = TokenType:Less
+root.Statements[8].Condition.Right : LiteralExpression
+root.Statements[8].Condition.Right.Value = Int32:2
+root.Statements[8].Condition.Right.Type = LiteralType:Integer
+root.Statements[8].Condition.Right.Line = Int32:11
+root.Statements[8].Condition.Right.Column = Int32:17
+root.Statements[8].Condition.Line = Int32:11
+root.Statements[8].Condition.Column = Int32:17
+root.Statements[8].Iterator : ExpressionStatement
+root.Statements[8].Iterator.Expression : IncrementExpression
+root.Statements[8].Iterator.Expression.Operand : IdentifierExpression
+root.Statements[8].Iterator.Expression.Operand.Name = String:"n"
+root.Statements[8].Iterator.Expression.Operand.TypeArgument = null
+root.Statements[8].Iterator.Expression.Operand.Line = Int32:11
+root.Statements[8].Iterator.Expression.Operand.Column = Int32:20
+root.Statements[8].Iterator.Expression.Operator = TokenType:PlusPlus
+root.Statements[8].Iterator.Expression.IsPrefix = Boolean:False
+root.Statements[8].Iterator.Expression.Line = Int32:11
+root.Statements[8].Iterator.Expression.Column = Int32:21
+root.Statements[8].Iterator.Line = Int32:11
+root.Statements[8].Iterator.Column = Int32:21
+root.Statements[8].Body : BlockStatement
+root.Statements[8].Body.Statements = List`1[1]
+root.Statements[8].Body.Statements[0] : ExpressionStatement
+root.Statements[8].Body.Statements[0].Expression : MethodCallExpression
+root.Statements[8].Body.Statements[0].Expression.Target = null
+root.Statements[8].Body.Statements[0].Expression.MethodName = String:"log"
+root.Statements[8].Body.Statements[0].Expression.TypeArgument = null
+root.Statements[8].Body.Statements[0].Expression.IsConditional = Boolean:False
+root.Statements[8].Body.Statements[0].Expression.Arguments = List`1[1]
+root.Statements[8].Body.Statements[0].Expression.Arguments[0] : IdentifierExpression
+root.Statements[8].Body.Statements[0].Expression.Arguments[0].Name = String:"n"
+root.Statements[8].Body.Statements[0].Expression.Arguments[0].TypeArgument = null
+root.Statements[8].Body.Statements[0].Expression.Arguments[0].Line = Int32:11
+root.Statements[8].Body.Statements[0].Expression.Arguments[0].Column = Int32:31
+root.Statements[8].Body.Statements[0].Expression.Line = Int32:11
+root.Statements[8].Body.Statements[0].Expression.Column = Int32:27
+root.Statements[8].Body.Statements[0].Line = Int32:11
+root.Statements[8].Body.Statements[0].Column = Int32:27
+root.Statements[8].Body.Line = Int32:11
+root.Statements[8].Body.Column = Int32:25
+root.Statements[8].Line = Int32:11
+root.Statements[8].Column = Int32:1
+root.Statements[9] : ForStatement
+root.Statements[9].Initializer : ExpressionStatement
+root.Statements[9].Initializer.Expression : AssignmentExpression
+root.Statements[9].Initializer.Expression.Target : IdentifierExpression
+root.Statements[9].Initializer.Expression.Target.Name = String:"n"
+root.Statements[9].Initializer.Expression.Target.TypeArgument = null
+root.Statements[9].Initializer.Expression.Target.Line = Int32:12
+root.Statements[9].Initializer.Expression.Target.Column = Int32:6
+root.Statements[9].Initializer.Expression.Value : LiteralExpression
+root.Statements[9].Initializer.Expression.Value.Value = Int32:0
+root.Statements[9].Initializer.Expression.Value.Type = LiteralType:Integer
+root.Statements[9].Initializer.Expression.Value.Line = Int32:12
+root.Statements[9].Initializer.Expression.Value.Column = Int32:10
+root.Statements[9].Initializer.Expression.Line = Int32:12
+root.Statements[9].Initializer.Expression.Column = Int32:6
+root.Statements[9].Initializer.Line = Int32:12
+root.Statements[9].Initializer.Column = Int32:6
+root.Statements[9].Condition : BinaryExpression
+root.Statements[9].Condition.Left : IdentifierExpression
+root.Statements[9].Condition.Left.Name = String:"n"
+root.Statements[9].Condition.Left.TypeArgument = null
+root.Statements[9].Condition.Left.Line = Int32:12
+root.Statements[9].Condition.Left.Column = Int32:13
+root.Statements[9].Condition.Operator = TokenType:Less
+root.Statements[9].Condition.Right : LiteralExpression
+root.Statements[9].Condition.Right.Value = Int32:1
+root.Statements[9].Condition.Right.Type = LiteralType:Integer
+root.Statements[9].Condition.Right.Line = Int32:12
+root.Statements[9].Condition.Right.Column = Int32:17
+root.Statements[9].Condition.Line = Int32:12
+root.Statements[9].Condition.Column = Int32:17
+root.Statements[9].Iterator : ExpressionStatement
+root.Statements[9].Iterator.Expression : IncrementExpression
+root.Statements[9].Iterator.Expression.Operand : IdentifierExpression
+root.Statements[9].Iterator.Expression.Operand.Name = String:"n"
+root.Statements[9].Iterator.Expression.Operand.TypeArgument = null
+root.Statements[9].Iterator.Expression.Operand.Line = Int32:12
+root.Statements[9].Iterator.Expression.Operand.Column = Int32:20
+root.Statements[9].Iterator.Expression.Operator = TokenType:PlusPlus
+root.Statements[9].Iterator.Expression.IsPrefix = Boolean:False
+root.Statements[9].Iterator.Expression.Line = Int32:12
+root.Statements[9].Iterator.Expression.Column = Int32:21
+root.Statements[9].Iterator.Line = Int32:12
+root.Statements[9].Iterator.Column = Int32:21
+root.Statements[9].Body : BlockStatement
+root.Statements[9].Body.Statements = List`1[1]
+root.Statements[9].Body.Statements[0] : BreakStatement
+root.Statements[9].Body.Statements[0].Line = Int32:12
+root.Statements[9].Body.Statements[0].Column = Int32:27
+root.Statements[9].Body.Line = Int32:12
+root.Statements[9].Body.Column = Int32:25
+root.Statements[9].Line = Int32:12
+root.Statements[9].Column = Int32:1
+root.Statements[10] : ForStatement
+root.Statements[10].Initializer : ExpressionStatement
+root.Statements[10].Initializer.Expression : AssignmentExpression
+root.Statements[10].Initializer.Expression.Target : IdentifierExpression
+root.Statements[10].Initializer.Expression.Target.Name = String:"n"
+root.Statements[10].Initializer.Expression.Target.TypeArgument = null
+root.Statements[10].Initializer.Expression.Target.Line = Int32:13
+root.Statements[10].Initializer.Expression.Target.Column = Int32:6
+root.Statements[10].Initializer.Expression.Value : LiteralExpression
+root.Statements[10].Initializer.Expression.Value.Value = Int32:0
+root.Statements[10].Initializer.Expression.Value.Type = LiteralType:Integer
+root.Statements[10].Initializer.Expression.Value.Line = Int32:13
+root.Statements[10].Initializer.Expression.Value.Column = Int32:10
+root.Statements[10].Initializer.Expression.Line = Int32:13
+root.Statements[10].Initializer.Expression.Column = Int32:6
+root.Statements[10].Initializer.Line = Int32:13
+root.Statements[10].Initializer.Column = Int32:6
+root.Statements[10].Condition : BinaryExpression
+root.Statements[10].Condition.Left : BinaryExpression
+root.Statements[10].Condition.Left.Left : IdentifierExpression
+root.Statements[10].Condition.Left.Left.Name = String:"n"
+root.Statements[10].Condition.Left.Left.TypeArgument = null
+root.Statements[10].Condition.Left.Left.Line = Int32:13
+root.Statements[10].Condition.Left.Left.Column = Int32:13
+root.Statements[10].Condition.Left.Operator = TokenType:Less
+root.Statements[10].Condition.Left.Right : LiteralExpression
+root.Statements[10].Condition.Left.Right.Value = Int32:2
+root.Statements[10].Condition.Left.Right.Type = LiteralType:Integer
+root.Statements[10].Condition.Left.Right.Line = Int32:13
+root.Statements[10].Condition.Left.Right.Column = Int32:17
+root.Statements[10].Condition.Left.Line = Int32:13
+root.Statements[10].Condition.Left.Column = Int32:17
+root.Statements[10].Condition.Operator = TokenType:AmpersandAmpersand
+root.Statements[10].Condition.Right : BinaryExpression
+root.Statements[10].Condition.Right.Left : IdentifierExpression
+root.Statements[10].Condition.Right.Left.Name = String:"n"
+root.Statements[10].Condition.Right.Left.TypeArgument = null
+root.Statements[10].Condition.Right.Left.Line = Int32:13
+root.Statements[10].Condition.Right.Left.Column = Int32:22
+root.Statements[10].Condition.Right.Operator = TokenType:GreaterEqual
+root.Statements[10].Condition.Right.Right : LiteralExpression
+root.Statements[10].Condition.Right.Right.Value = Int32:0
+root.Statements[10].Condition.Right.Right.Type = LiteralType:Integer
+root.Statements[10].Condition.Right.Right.Line = Int32:13
+root.Statements[10].Condition.Right.Right.Column = Int32:27
+root.Statements[10].Condition.Right.Line = Int32:13
+root.Statements[10].Condition.Right.Column = Int32:27
+root.Statements[10].Condition.Line = Int32:13
+root.Statements[10].Condition.Column = Int32:27
+root.Statements[10].Iterator : ExpressionStatement
+root.Statements[10].Iterator.Expression : IncrementExpression
+root.Statements[10].Iterator.Expression.Operand : IdentifierExpression
+root.Statements[10].Iterator.Expression.Operand.Name = String:"n"
+root.Statements[10].Iterator.Expression.Operand.TypeArgument = null
+root.Statements[10].Iterator.Expression.Operand.Line = Int32:13
+root.Statements[10].Iterator.Expression.Operand.Column = Int32:30
+root.Statements[10].Iterator.Expression.Operator = TokenType:PlusPlus
+root.Statements[10].Iterator.Expression.IsPrefix = Boolean:False
+root.Statements[10].Iterator.Expression.Line = Int32:13
+root.Statements[10].Iterator.Expression.Column = Int32:31
+root.Statements[10].Iterator.Line = Int32:13
+root.Statements[10].Iterator.Column = Int32:31
+root.Statements[10].Body : BlockStatement
+root.Statements[10].Body.Statements = List`1[1]
+root.Statements[10].Body.Statements[0] : BreakStatement
+root.Statements[10].Body.Statements[0].Line = Int32:13
+root.Statements[10].Body.Statements[0].Column = Int32:37
+root.Statements[10].Body.Line = Int32:13
+root.Statements[10].Body.Column = Int32:35
+root.Statements[10].Line = Int32:13
+root.Statements[10].Column = Int32:1
+root.Statements[11] : ForStatement
+root.Statements[11].Initializer = null
+root.Statements[11].Condition = null
+root.Statements[11].Iterator = null
+root.Statements[11].Body : BlockStatement
+root.Statements[11].Body.Statements = List`1[1]
+root.Statements[11].Body.Statements[0] : BreakStatement
+root.Statements[11].Body.Statements[0].Line = Int32:14
+root.Statements[11].Body.Statements[0].Column = Int32:12
+root.Statements[11].Body.Line = Int32:14
+root.Statements[11].Body.Column = Int32:10
+root.Statements[11].Line = Int32:14
+root.Statements[11].Column = Int32:1
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17809,7 +18343,442 @@ root.Statements[3].Value.Line = Int32:7
 root.Statements[3].Value.Column = Int32:30
 root.Statements[3].Line = Int32:7
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
+root.Line = Int32:0
+root.Column = Int32:0
+
+ACCEPT corpus\edge\e80_initializer_trailing_comma.ucmd
+root : Program
+root.Statements = List`1[12]
+root.Statements[0] : VarDeclaration
+root.Statements[0].Name = String:"scenes"
+root.Statements[0].TypeName = null
+root.Statements[0].Initializer : NewArrayExpression
+root.Statements[0].Initializer.ElementTypeName = String:"string"
+root.Statements[0].Initializer.SizeExpression = null
+root.Statements[0].Initializer.Initializers = List`1[3]
+root.Statements[0].Initializer.Initializers[0] : LiteralExpression
+root.Statements[0].Initializer.Initializers[0].Value = String:""
+root.Statements[0].Initializer.Initializers[0].Type = LiteralType:String
+root.Statements[0].Initializer.Initializers[0].Line = Int32:7
+root.Statements[0].Initializer.Initializers[0].Column = Int32:5
+root.Statements[0].Initializer.Initializers[1] : LiteralExpression
+root.Statements[0].Initializer.Initializers[1].Value = String:"Assets/Scenes/DoesNotExist.unity"
+root.Statements[0].Initializer.Initializers[1].Type = LiteralType:String
+root.Statements[0].Initializer.Initializers[1].Line = Int32:8
+root.Statements[0].Initializer.Initializers[1].Column = Int32:5
+root.Statements[0].Initializer.Initializers[2] : LiteralExpression
+root.Statements[0].Initializer.Initializers[2].Value = String:"Assets/Scenes/Garden/GardenScene.unity"
+root.Statements[0].Initializer.Initializers[2].Type = LiteralType:String
+root.Statements[0].Initializer.Initializers[2].Line = Int32:9
+root.Statements[0].Initializer.Initializers[2].Column = Int32:5
+root.Statements[0].Initializer.Line = Int32:6
+root.Statements[0].Initializer.Column = Int32:14
+root.Statements[0].Line = Int32:6
+root.Statements[0].Column = Int32:1
+root.Statements[1] : VarDeclaration
+root.Statements[1].Name = String:"singleLine"
+root.Statements[1].TypeName = null
+root.Statements[1].Initializer : NewArrayExpression
+root.Statements[1].Initializer.ElementTypeName = String:"int"
+root.Statements[1].Initializer.SizeExpression = null
+root.Statements[1].Initializer.Initializers = List`1[3]
+root.Statements[1].Initializer.Initializers[0] : LiteralExpression
+root.Statements[1].Initializer.Initializers[0].Value = Int32:1
+root.Statements[1].Initializer.Initializers[0].Type = LiteralType:Integer
+root.Statements[1].Initializer.Initializers[0].Line = Int32:11
+root.Statements[1].Initializer.Initializers[0].Column = Int32:30
+root.Statements[1].Initializer.Initializers[1] : LiteralExpression
+root.Statements[1].Initializer.Initializers[1].Value = Int32:2
+root.Statements[1].Initializer.Initializers[1].Type = LiteralType:Integer
+root.Statements[1].Initializer.Initializers[1].Line = Int32:11
+root.Statements[1].Initializer.Initializers[1].Column = Int32:33
+root.Statements[1].Initializer.Initializers[2] : LiteralExpression
+root.Statements[1].Initializer.Initializers[2].Value = Int32:3
+root.Statements[1].Initializer.Initializers[2].Type = LiteralType:Integer
+root.Statements[1].Initializer.Initializers[2].Line = Int32:11
+root.Statements[1].Initializer.Initializers[2].Column = Int32:36
+root.Statements[1].Initializer.Line = Int32:11
+root.Statements[1].Initializer.Column = Int32:18
+root.Statements[1].Line = Int32:11
+root.Statements[1].Column = Int32:1
+root.Statements[2] : VarDeclaration
+root.Statements[2].Name = String:"implicitForm"
+root.Statements[2].TypeName = null
+root.Statements[2].Initializer : ArrayLiteralExpression
+root.Statements[2].Initializer.Elements = List`1[2]
+root.Statements[2].Initializer.Elements[0] : LiteralExpression
+root.Statements[2].Initializer.Elements[0].Value = String:"one"
+root.Statements[2].Initializer.Elements[0].Type = LiteralType:String
+root.Statements[2].Initializer.Elements[0].Line = Int32:13
+root.Statements[2].Initializer.Elements[0].Column = Int32:5
+root.Statements[2].Initializer.Elements[1] : LiteralExpression
+root.Statements[2].Initializer.Elements[1].Value = String:"two"
+root.Statements[2].Initializer.Elements[1].Type = LiteralType:String
+root.Statements[2].Initializer.Elements[1].Line = Int32:14
+root.Statements[2].Initializer.Elements[1].Column = Int32:5
+root.Statements[2].Initializer.Line = Int32:12
+root.Statements[2].Initializer.Column = Int32:20
+root.Statements[2].Line = Int32:12
+root.Statements[2].Column = Int32:1
+root.Statements[3] : VarDeclaration
+root.Statements[3].Name = String:"lookup"
+root.Statements[3].TypeName = null
+root.Statements[3].Initializer : NewObjectExpression
+root.Statements[3].Initializer.TypeName = String:"Dictionary<string, int>"
+root.Statements[3].Initializer.Arguments = List`1[0]
+root.Statements[3].Initializer.Initializer = List`1[2]
+root.Statements[3].Initializer.Initializer[0] : ArrayLiteralExpression
+root.Statements[3].Initializer.Initializer[0].Elements = List`1[2]
+root.Statements[3].Initializer.Initializer[0].Elements[0] : LiteralExpression
+root.Statements[3].Initializer.Initializer[0].Elements[0].Value = String:"a"
+root.Statements[3].Initializer.Initializer[0].Elements[0].Type = LiteralType:String
+root.Statements[3].Initializer.Initializer[0].Elements[0].Line = Int32:17
+root.Statements[3].Initializer.Initializer[0].Elements[0].Column = Int32:7
+root.Statements[3].Initializer.Initializer[0].Elements[1] : LiteralExpression
+root.Statements[3].Initializer.Initializer[0].Elements[1].Value = Int32:1
+root.Statements[3].Initializer.Initializer[0].Elements[1].Type = LiteralType:Integer
+root.Statements[3].Initializer.Initializer[0].Elements[1].Line = Int32:17
+root.Statements[3].Initializer.Initializer[0].Elements[1].Column = Int32:12
+root.Statements[3].Initializer.Initializer[0].Line = Int32:17
+root.Statements[3].Initializer.Initializer[0].Column = Int32:5
+root.Statements[3].Initializer.Initializer[1] : ArrayLiteralExpression
+root.Statements[3].Initializer.Initializer[1].Elements = List`1[2]
+root.Statements[3].Initializer.Initializer[1].Elements[0] : LiteralExpression
+root.Statements[3].Initializer.Initializer[1].Elements[0].Value = String:"b"
+root.Statements[3].Initializer.Initializer[1].Elements[0].Type = LiteralType:String
+root.Statements[3].Initializer.Initializer[1].Elements[0].Line = Int32:18
+root.Statements[3].Initializer.Initializer[1].Elements[0].Column = Int32:7
+root.Statements[3].Initializer.Initializer[1].Elements[1] : LiteralExpression
+root.Statements[3].Initializer.Initializer[1].Elements[1].Value = Int32:2
+root.Statements[3].Initializer.Initializer[1].Elements[1].Type = LiteralType:Integer
+root.Statements[3].Initializer.Initializer[1].Elements[1].Line = Int32:18
+root.Statements[3].Initializer.Initializer[1].Elements[1].Column = Int32:12
+root.Statements[3].Initializer.Initializer[1].Line = Int32:18
+root.Statements[3].Initializer.Initializer[1].Column = Int32:5
+root.Statements[3].Initializer.ObjectProperties = null
+root.Statements[3].Initializer.Line = Int32:16
+root.Statements[3].Initializer.Column = Int32:14
+root.Statements[3].Line = Int32:16
+root.Statements[3].Column = Int32:1
+root.Statements[4] : VarDeclaration
+root.Statements[4].Name = String:"collection"
+root.Statements[4].TypeName = null
+root.Statements[4].Initializer : NewObjectExpression
+root.Statements[4].Initializer.TypeName = String:"List<int>"
+root.Statements[4].Initializer.Arguments = List`1[0]
+root.Statements[4].Initializer.Initializer = List`1[3]
+root.Statements[4].Initializer.Initializer[0] : LiteralExpression
+root.Statements[4].Initializer.Initializer[0].Value = Int32:1
+root.Statements[4].Initializer.Initializer[0].Type = LiteralType:Integer
+root.Statements[4].Initializer.Initializer[0].Line = Int32:20
+root.Statements[4].Initializer.Initializer[0].Column = Int32:34
+root.Statements[4].Initializer.Initializer[1] : LiteralExpression
+root.Statements[4].Initializer.Initializer[1].Value = Int32:2
+root.Statements[4].Initializer.Initializer[1].Type = LiteralType:Integer
+root.Statements[4].Initializer.Initializer[1].Line = Int32:20
+root.Statements[4].Initializer.Initializer[1].Column = Int32:37
+root.Statements[4].Initializer.Initializer[2] : LiteralExpression
+root.Statements[4].Initializer.Initializer[2].Value = Int32:3
+root.Statements[4].Initializer.Initializer[2].Type = LiteralType:Integer
+root.Statements[4].Initializer.Initializer[2].Line = Int32:20
+root.Statements[4].Initializer.Initializer[2].Column = Int32:40
+root.Statements[4].Initializer.ObjectProperties = null
+root.Statements[4].Initializer.Line = Int32:20
+root.Statements[4].Initializer.Column = Int32:18
+root.Statements[4].Line = Int32:20
+root.Statements[4].Column = Int32:1
+root.Statements[5] : VarDeclaration
+root.Statements[5].Name = String:"shorthand"
+root.Statements[5].TypeName = String:"int[]"
+root.Statements[5].Initializer : NewArrayExpression
+root.Statements[5].Initializer.ElementTypeName = String:"int"
+root.Statements[5].Initializer.SizeExpression = null
+root.Statements[5].Initializer.Initializers = List`1[2]
+root.Statements[5].Initializer.Initializers[0] : LiteralExpression
+root.Statements[5].Initializer.Initializers[0].Value = Int32:4
+root.Statements[5].Initializer.Initializers[0].Type = LiteralType:Integer
+root.Statements[5].Initializer.Initializers[0].Line = Int32:21
+root.Statements[5].Initializer.Initializers[0].Column = Int32:21
+root.Statements[5].Initializer.Initializers[1] : LiteralExpression
+root.Statements[5].Initializer.Initializers[1].Value = Int32:5
+root.Statements[5].Initializer.Initializers[1].Type = LiteralType:Integer
+root.Statements[5].Initializer.Initializers[1].Line = Int32:21
+root.Statements[5].Initializer.Initializers[1].Column = Int32:24
+root.Statements[5].Initializer.Line = Int32:21
+root.Statements[5].Initializer.Column = Int32:19
+root.Statements[5].Line = Int32:21
+root.Statements[5].Column = Int32:1
+root.Statements[6] : VarDeclaration
+root.Statements[6].Name = String:"obj"
+root.Statements[6].TypeName = null
+root.Statements[6].Initializer : NewObjectExpression
+root.Statements[6].Initializer.TypeName = String:"object"
+root.Statements[6].Initializer.Arguments = List`1[0]
+root.Statements[6].Initializer.Initializer = null
+root.Statements[6].Initializer.ObjectProperties = null
+root.Statements[6].Initializer.Line = Int32:22
+root.Statements[6].Initializer.Column = Int32:11
+root.Statements[6].Line = Int32:22
+root.Statements[6].Column = Int32:1
+root.Statements[7] : ExpressionStatement
+root.Statements[7].Expression : AssignmentExpression
+root.Statements[7].Expression.Target : IdentifierExpression
+root.Statements[7].Expression.Target.Name = String:"obj"
+root.Statements[7].Expression.Target.TypeArgument = null
+root.Statements[7].Expression.Target.Line = Int32:22
+root.Statements[7].Expression.Target.Column = Int32:25
+root.Statements[7].Expression.Value : IdentifierExpression
+root.Statements[7].Expression.Value.Name = String:"obj"
+root.Statements[7].Expression.Value.TypeArgument = null
+root.Statements[7].Expression.Value.Line = Int32:22
+root.Statements[7].Expression.Value.Column = Int32:31
+root.Statements[7].Expression.Line = Int32:22
+root.Statements[7].Expression.Column = Int32:25
+root.Statements[7].Line = Int32:22
+root.Statements[7].Column = Int32:25
+root.Statements[8] : VarDeclaration
+root.Statements[8].Name = String:"sum"
+root.Statements[8].TypeName = null
+root.Statements[8].Initializer : BinaryExpression
+root.Statements[8].Initializer.Left : BinaryExpression
+root.Statements[8].Initializer.Left.Left : BinaryExpression
+root.Statements[8].Initializer.Left.Left.Left : BinaryExpression
+root.Statements[8].Initializer.Left.Left.Left.Left : BinaryExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left : BinaryExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left : BinaryExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left : BinaryExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left : BinaryExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left : IndexerExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Target : IdentifierExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Target.Name = String:"singleLine"
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Target.TypeArgument = null
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Target.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Target.Column = Int32:11
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Index : LiteralExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Index.Value = Int32:0
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Index.Type = LiteralType:Integer
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Index.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Index.Column = Int32:22
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.IsConditional = Boolean:False
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Left.Column = Int32:11
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Operator = TokenType:Plus
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right : IndexerExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Target : IdentifierExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Target.Name = String:"singleLine"
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Target.TypeArgument = null
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Target.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Target.Column = Int32:27
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Index : LiteralExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Index.Value = Int32:1
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Index.Type = LiteralType:Integer
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Index.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Index.Column = Int32:38
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.IsConditional = Boolean:False
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Right.Column = Int32:27
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Left.Column = Int32:39
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Operator = TokenType:Plus
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right : IndexerExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Target : IdentifierExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Target.Name = String:"singleLine"
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Target.TypeArgument = null
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Target.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Target.Column = Int32:43
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Index : LiteralExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Index.Value = Int32:2
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Index.Type = LiteralType:Integer
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Index.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Index.Column = Int32:54
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.IsConditional = Boolean:False
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Right.Column = Int32:43
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Left.Column = Int32:55
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Operator = TokenType:Plus
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right : IndexerExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Target : IdentifierExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Target.Name = String:"shorthand"
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Target.TypeArgument = null
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Target.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Target.Column = Int32:59
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Index : LiteralExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Index.Value = Int32:0
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Index.Type = LiteralType:Integer
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Index.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Index.Column = Int32:69
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.IsConditional = Boolean:False
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Right.Column = Int32:59
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Left.Column = Int32:70
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Operator = TokenType:Plus
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right : IndexerExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Target : IdentifierExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Target.Name = String:"shorthand"
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Target.TypeArgument = null
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Target.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Target.Column = Int32:74
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Index : LiteralExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Index.Value = Int32:1
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Index.Type = LiteralType:Integer
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Index.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Index.Column = Int32:84
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.IsConditional = Boolean:False
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Right.Column = Int32:74
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Line = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Left.Left.Column = Int32:85
+root.Statements[8].Initializer.Left.Left.Left.Left.Operator = TokenType:Plus
+root.Statements[8].Initializer.Left.Left.Left.Left.Right : IndexerExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Target : IdentifierExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Target.Name = String:"collection"
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Target.TypeArgument = null
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Target.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Target.Column = Int32:7
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Index : LiteralExpression
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Index.Value = Int32:0
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Index.Type = LiteralType:Integer
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Index.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Index.Column = Int32:18
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.IsConditional = Boolean:False
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Left.Left.Right.Column = Int32:7
+root.Statements[8].Initializer.Left.Left.Left.Left.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Left.Left.Column = Int32:19
+root.Statements[8].Initializer.Left.Left.Left.Operator = TokenType:Plus
+root.Statements[8].Initializer.Left.Left.Left.Right : IndexerExpression
+root.Statements[8].Initializer.Left.Left.Left.Right.Target : IdentifierExpression
+root.Statements[8].Initializer.Left.Left.Left.Right.Target.Name = String:"collection"
+root.Statements[8].Initializer.Left.Left.Left.Right.Target.TypeArgument = null
+root.Statements[8].Initializer.Left.Left.Left.Right.Target.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Left.Right.Target.Column = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Right.Index : LiteralExpression
+root.Statements[8].Initializer.Left.Left.Left.Right.Index.Value = Int32:2
+root.Statements[8].Initializer.Left.Left.Left.Right.Index.Type = LiteralType:Integer
+root.Statements[8].Initializer.Left.Left.Left.Right.Index.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Left.Right.Index.Column = Int32:34
+root.Statements[8].Initializer.Left.Left.Left.Right.IsConditional = Boolean:False
+root.Statements[8].Initializer.Left.Left.Left.Right.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Left.Right.Column = Int32:23
+root.Statements[8].Initializer.Left.Left.Left.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Left.Column = Int32:35
+root.Statements[8].Initializer.Left.Left.Operator = TokenType:Plus
+root.Statements[8].Initializer.Left.Left.Right : MemberAccessExpression
+root.Statements[8].Initializer.Left.Left.Right.Target : IdentifierExpression
+root.Statements[8].Initializer.Left.Left.Right.Target.Name = String:"implicitForm"
+root.Statements[8].Initializer.Left.Left.Right.Target.TypeArgument = null
+root.Statements[8].Initializer.Left.Left.Right.Target.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Right.Target.Column = Int32:39
+root.Statements[8].Initializer.Left.Left.Right.MemberName = String:"Length"
+root.Statements[8].Initializer.Left.Left.Right.IsConditional = Boolean:False
+root.Statements[8].Initializer.Left.Left.Right.TypeArgument = null
+root.Statements[8].Initializer.Left.Left.Right.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Right.Column = Int32:39
+root.Statements[8].Initializer.Left.Left.Line = Int32:24
+root.Statements[8].Initializer.Left.Left.Column = Int32:52
+root.Statements[8].Initializer.Left.Operator = TokenType:Plus
+root.Statements[8].Initializer.Left.Right : MemberAccessExpression
+root.Statements[8].Initializer.Left.Right.Target : IdentifierExpression
+root.Statements[8].Initializer.Left.Right.Target.Name = String:"scenes"
+root.Statements[8].Initializer.Left.Right.Target.TypeArgument = null
+root.Statements[8].Initializer.Left.Right.Target.Line = Int32:24
+root.Statements[8].Initializer.Left.Right.Target.Column = Int32:61
+root.Statements[8].Initializer.Left.Right.MemberName = String:"Length"
+root.Statements[8].Initializer.Left.Right.IsConditional = Boolean:False
+root.Statements[8].Initializer.Left.Right.TypeArgument = null
+root.Statements[8].Initializer.Left.Right.Line = Int32:24
+root.Statements[8].Initializer.Left.Right.Column = Int32:61
+root.Statements[8].Initializer.Left.Line = Int32:24
+root.Statements[8].Initializer.Left.Column = Int32:68
+root.Statements[8].Initializer.Operator = TokenType:Plus
+root.Statements[8].Initializer.Right : IndexerExpression
+root.Statements[8].Initializer.Right.Target : IdentifierExpression
+root.Statements[8].Initializer.Right.Target.Name = String:"lookup"
+root.Statements[8].Initializer.Right.Target.TypeArgument = null
+root.Statements[8].Initializer.Right.Target.Line = Int32:24
+root.Statements[8].Initializer.Right.Target.Column = Int32:77
+root.Statements[8].Initializer.Right.Index : LiteralExpression
+root.Statements[8].Initializer.Right.Index.Value = String:"a"
+root.Statements[8].Initializer.Right.Index.Type = LiteralType:String
+root.Statements[8].Initializer.Right.Index.Line = Int32:24
+root.Statements[8].Initializer.Right.Index.Column = Int32:84
+root.Statements[8].Initializer.Right.IsConditional = Boolean:False
+root.Statements[8].Initializer.Right.Line = Int32:24
+root.Statements[8].Initializer.Right.Column = Int32:77
+root.Statements[8].Initializer.Line = Int32:24
+root.Statements[8].Initializer.Column = Int32:87
+root.Statements[8].Line = Int32:23
+root.Statements[8].Column = Int32:1
+root.Statements[9] : ExpressionStatement
+root.Statements[9].Expression : MethodCallExpression
+root.Statements[9].Expression.Target = null
+root.Statements[9].Expression.MethodName = String:"log"
+root.Statements[9].Expression.TypeArgument = null
+root.Statements[9].Expression.IsConditional = Boolean:False
+root.Statements[9].Expression.Arguments = List`1[1]
+root.Statements[9].Expression.Arguments[0] : BinaryExpression
+root.Statements[9].Expression.Arguments[0].Left : LiteralExpression
+root.Statements[9].Expression.Arguments[0].Left.Value = String:"trailing comma total "
+root.Statements[9].Expression.Arguments[0].Left.Type = LiteralType:String
+root.Statements[9].Expression.Arguments[0].Left.Line = Int32:25
+root.Statements[9].Expression.Arguments[0].Left.Column = Int32:5
+root.Statements[9].Expression.Arguments[0].Operator = TokenType:Plus
+root.Statements[9].Expression.Arguments[0].Right : IdentifierExpression
+root.Statements[9].Expression.Arguments[0].Right.Name = String:"sum"
+root.Statements[9].Expression.Arguments[0].Right.TypeArgument = null
+root.Statements[9].Expression.Arguments[0].Right.Line = Int32:25
+root.Statements[9].Expression.Arguments[0].Right.Column = Int32:31
+root.Statements[9].Expression.Arguments[0].Line = Int32:25
+root.Statements[9].Expression.Arguments[0].Column = Int32:31
+root.Statements[9].Expression.Line = Int32:25
+root.Statements[9].Expression.Column = Int32:1
+root.Statements[9].Line = Int32:25
+root.Statements[9].Column = Int32:1
+root.Statements[10] : VarDeclaration
+root.Statements[10].Name = String:"anon"
+root.Statements[10].TypeName = null
+root.Statements[10].Initializer : ObjectLiteralExpression
+root.Statements[10].Initializer.Properties = List`1[2]
+root.Statements[10].Initializer.Properties[0].Item1 = String:"Name"
+root.Statements[10].Initializer.Properties[0].Item2 : LiteralExpression
+root.Statements[10].Initializer.Properties[0].Item2.Value = String:"nu181"
+root.Statements[10].Initializer.Properties[0].Item2.Type = LiteralType:String
+root.Statements[10].Initializer.Properties[0].Item2.Line = Int32:26
+root.Statements[10].Initializer.Properties[0].Item2.Column = Int32:25
+root.Statements[10].Initializer.Properties[1].Item1 = String:"Score"
+root.Statements[10].Initializer.Properties[1].Item2 : LiteralExpression
+root.Statements[10].Initializer.Properties[1].Item2.Value = Int32:3
+root.Statements[10].Initializer.Properties[1].Item2.Type = LiteralType:Integer
+root.Statements[10].Initializer.Properties[1].Item2.Line = Int32:26
+root.Statements[10].Initializer.Properties[1].Item2.Column = Int32:42
+root.Statements[10].Initializer.Line = Int32:26
+root.Statements[10].Initializer.Column = Int32:12
+root.Statements[10].Line = Int32:26
+root.Statements[10].Column = Int32:1
+root.Statements[11] : ExpressionStatement
+root.Statements[11].Expression : MethodCallExpression
+root.Statements[11].Expression.Target = null
+root.Statements[11].Expression.MethodName = String:"log"
+root.Statements[11].Expression.TypeArgument = null
+root.Statements[11].Expression.IsConditional = Boolean:False
+root.Statements[11].Expression.Arguments = List`1[1]
+root.Statements[11].Expression.Arguments[0] : MemberAccessExpression
+root.Statements[11].Expression.Arguments[0].Target : IdentifierExpression
+root.Statements[11].Expression.Arguments[0].Target.Name = String:"anon"
+root.Statements[11].Expression.Arguments[0].Target.TypeArgument = null
+root.Statements[11].Expression.Arguments[0].Target.Line = Int32:27
+root.Statements[11].Expression.Arguments[0].Target.Column = Int32:5
+root.Statements[11].Expression.Arguments[0].MemberName = String:"Name"
+root.Statements[11].Expression.Arguments[0].IsConditional = Boolean:False
+root.Statements[11].Expression.Arguments[0].TypeArgument = null
+root.Statements[11].Expression.Arguments[0].Line = Int32:27
+root.Statements[11].Expression.Arguments[0].Column = Int32:5
+root.Statements[11].Expression.Line = Int32:27
+root.Statements[11].Expression.Column = Int32:1
+root.Statements[11].Line = Int32:27
+root.Statements[11].Column = Int32:1
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17828,7 +18797,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17869,7 +18837,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:4
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17885,7 +18852,6 @@ root.Statements[0].Value.Column = Int32:9
 root.Statements[0].Sections = List`1[0]
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -17993,7 +18959,6 @@ root.Statements[2].Value.Line = Int32:3
 root.Statements[2].Value.Column = Int32:8
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18102,7 +19067,6 @@ root.Statements[1].Value.Line = Int32:2
 root.Statements[1].Value.Column = Int32:8
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18144,7 +19108,6 @@ root.Statements[1].Value.Line = Int32:2
 root.Statements[1].Value.Column = Int32:8
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18388,7 +19351,6 @@ root.Statements[7].Value.Line = Int32:8
 root.Statements[7].Value.Column = Int32:21
 root.Statements[7].Line = Int32:8
 root.Statements[7].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18457,7 +19419,6 @@ root.Statements[1].Value.Line = Int32:2
 root.Statements[1].Value.Column = Int32:8
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18496,7 +19457,6 @@ root.Statements[2].Value.Line = Int32:3
 root.Statements[2].Value.Column = Int32:8
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18530,7 +19490,6 @@ root.Statements[1].Value.Line = Int32:2
 root.Statements[1].Value.Column = Int32:8
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18555,7 +19514,6 @@ root.Statements[1].Value.Line = Int32:2
 root.Statements[1].Value.Column = Int32:8
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18576,7 +19534,6 @@ root.Statements[0].Statements[0].Line = Int32:1
 root.Statements[0].Statements[0].Column = Int32:3
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18601,7 +19558,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18620,7 +19576,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18651,7 +19606,6 @@ root.Statements[0].Value.Line = Int32:1
 root.Statements[0].Value.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18690,7 +19644,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18708,7 +19661,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18725,7 +19677,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18755,7 +19706,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:54
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18778,7 +19728,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18799,7 +19748,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18831,7 +19779,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18855,7 +19802,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18882,7 +19828,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18895,7 +19840,6 @@ root.Statements[0].TypeName = String:"a<b>"
 root.Statements[0].Initializer = null
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18916,10 +19860,11 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
+REJECT corpus\negative\multi_char_literal.ucmd
+  error L1:9 Character literal '<$' has 2 characters — a char holds exactly one; use a string literal "<$" instead
 REJECT corpus\negative\newline_decl.ucmd
   error L2:1 Expected ';' (UCMD requires semicolons after statements — statement ends at line 1)
 ACCEPT corpus\negative\new_generic2.ucmd
@@ -18935,7 +19880,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18952,7 +19896,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -18978,7 +19921,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:6
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:6
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19007,7 +19949,6 @@ root.Statements[0].Value.Line = Int32:1
 root.Statements[0].Value.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19044,7 +19985,6 @@ root.Statements[2].Initializer.Line = Int32:3
 root.Statements[2].Initializer.Column = Int32:9
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19086,7 +20026,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:11
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:11
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19106,7 +20045,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:2
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:2
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19126,7 +20064,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:3
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:3
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19147,7 +20084,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19170,7 +20106,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19198,10 +20133,11 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:12
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:12
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
+REJECT corpus\negative\trailing_comma_args.ucmd
+  error L3:9 Unexpected token: ')'
 ACCEPT corpus\negative\unary_pos.ucmd
 root : Program
 root.Statements = List`1[1]
@@ -19238,7 +20174,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:17
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19322,7 +20257,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:23
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19341,7 +20275,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:14
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19370,7 +20303,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:28
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19410,7 +20342,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:20
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19450,7 +20381,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:23
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19473,7 +20403,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:41
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19493,7 +20422,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:34
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19510,7 +20438,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:17
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19533,7 +20460,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19559,7 +20485,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:46
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19602,7 +20527,6 @@ root.Statements[2].Initializer.Line = Int32:3
 root.Statements[2].Initializer.Column = Int32:15
 root.Statements[2].Line = Int32:3
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19724,7 +20648,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:17
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19786,7 +20709,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:14
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19872,7 +20794,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:13
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19887,7 +20808,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19920,7 +20840,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:9
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19948,7 +20867,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:12
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:12
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -19989,7 +20907,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:17
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:17
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20016,7 +20933,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20048,7 +20964,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20066,7 +20981,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20089,7 +21003,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20116,7 +21029,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20134,7 +21046,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20156,7 +21067,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20174,7 +21084,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20191,7 +21100,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20204,7 +21112,6 @@ root.Statements[0].TypeName = String:"Button"
 root.Statements[0].Initializer = null
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20221,7 +21128,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:18
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20245,7 +21151,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:18
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20262,7 +21167,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:14
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20279,7 +21183,6 @@ root.Statements[0].Initializer.Line = Int32:1
 root.Statements[0].Initializer.Column = Int32:12
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20302,7 +21205,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20341,7 +21243,6 @@ root.Statements[0].ElseBranch.Line = Int32:1
 root.Statements[0].ElseBranch.Column = Int32:23
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20392,7 +21293,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:30
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20413,7 +21313,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:29
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20434,7 +21333,6 @@ root.Statements[0].Body.Line = Int32:1
 root.Statements[0].Body.Column = Int32:40
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20454,7 +21352,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:3
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:3
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20474,7 +21371,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:2
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:2
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20503,7 +21399,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20517,7 +21412,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20559,7 +21453,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20614,7 +21507,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20686,7 +21578,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20702,7 +21593,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20712,7 +21602,6 @@ root.Statements = List`1[1]
 root.Statements[0] : ContinueStatement
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20722,7 +21611,6 @@ root.Statements = List`1[1]
 root.Statements[0] : BreakStatement
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20750,7 +21638,6 @@ root.Statements[0].ThenBranch.Column = Int32:12
 root.Statements[0].ElseBranch = null
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20779,7 +21666,6 @@ root.Statements[0].Value.Line = Int32:1
 root.Statements[0].Value.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20808,7 +21694,6 @@ root.Statements[0].Value.Line = Int32:1
 root.Statements[0].Value.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20827,7 +21712,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:8
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:8
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20858,7 +21742,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:44
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:44
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20886,7 +21769,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:16
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:16
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20900,7 +21782,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20926,7 +21807,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -20957,7 +21837,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21014,7 +21893,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21031,7 +21909,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21048,7 +21925,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21065,7 +21941,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21082,7 +21957,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21104,7 +21978,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21123,7 +21996,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21142,7 +22014,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21161,7 +22032,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21184,7 +22054,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21215,7 +22084,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21234,7 +22102,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21270,7 +22137,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:11
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:11
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21298,7 +22164,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:2
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:2
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21321,7 +22186,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:13
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:13
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21444,7 +22308,6 @@ root.Statements[3].Initializer.Line = Int32:4
 root.Statements[3].Initializer.Column = Int32:25
 root.Statements[3].Line = Int32:4
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21507,7 +22370,6 @@ root.Statements[1].Initializer.Line = Int32:3
 root.Statements[1].Initializer.Column = Int32:18
 root.Statements[1].Line = Int32:3
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21589,7 +22451,6 @@ root.Statements[2].Initializer.Line = Int32:4
 root.Statements[2].Initializer.Column = Int32:9
 root.Statements[2].Line = Int32:4
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21608,7 +22469,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:16
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:16
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21695,7 +22555,6 @@ root.Statements[4].Initializer.Line = Int32:6
 root.Statements[4].Initializer.Column = Int32:12
 root.Statements[4].Line = Int32:6
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21861,7 +22720,6 @@ root.Statements[2].Body.Line = Int32:6
 root.Statements[2].Body.Column = Int32:29
 root.Statements[2].Line = Int32:6
 root.Statements[2].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21977,7 +22835,6 @@ root.Statements[6].Initializer.Line = Int32:8
 root.Statements[6].Initializer.Column = Int32:9
 root.Statements[6].Line = Int32:8
 root.Statements[6].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -21995,7 +22852,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -22244,7 +23100,6 @@ root.Statements[6].Expression.Line = Int32:8
 root.Statements[6].Expression.Column = Int32:1
 root.Statements[6].Line = Int32:8
 root.Statements[6].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -22339,7 +23194,6 @@ root.Statements[3].Initializer.Line = Int32:10
 root.Statements[3].Initializer.Column = Int32:9
 root.Statements[3].Line = Int32:10
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -22365,7 +23219,6 @@ root.Statements[0].Initializer.Line = Int32:2
 root.Statements[0].Initializer.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -22383,7 +23236,6 @@ root.Statements[0].Expression.Line = Int32:1
 root.Statements[0].Expression.Column = Int32:1
 root.Statements[0].Line = Int32:1
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -22482,7 +23334,6 @@ root.Statements[1].Body.Line = Int32:11
 root.Statements[1].Body.Column = Int32:33
 root.Statements[1].Line = Int32:11
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -23347,7 +24198,6 @@ root.Statements[17].Expression.Line = Int32:54
 root.Statements[17].Expression.Column = Int32:1
 root.Statements[17].Line = Int32:54
 root.Statements[17].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -24121,7 +24971,6 @@ root.Statements[22].Expression.Line = Int32:36
 root.Statements[22].Expression.Column = Int32:1
 root.Statements[22].Line = Int32:36
 root.Statements[22].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -24312,7 +25161,6 @@ root.Statements[8].Expression.Line = Int32:10
 root.Statements[8].Expression.Column = Int32:1
 root.Statements[8].Line = Int32:10
 root.Statements[8].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -24799,7 +25647,6 @@ root.Statements[15].Expression.Line = Int32:40
 root.Statements[15].Expression.Column = Int32:1
 root.Statements[15].Line = Int32:40
 root.Statements[15].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -25119,7 +25966,6 @@ root.Statements[3].Expression.Line = Int32:32
 root.Statements[3].Expression.Column = Int32:1
 root.Statements[3].Line = Int32:32
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -25366,7 +26212,6 @@ root.Statements[13].Expression.Line = Int32:27
 root.Statements[13].Expression.Column = Int32:1
 root.Statements[13].Line = Int32:27
 root.Statements[13].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -25962,7 +26807,6 @@ root.Statements[3].Expression.Line = Int32:37
 root.Statements[3].Expression.Column = Int32:1
 root.Statements[3].Line = Int32:37
 root.Statements[3].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -26120,7 +26964,6 @@ root.Statements[6].Expression.Line = Int32:14
 root.Statements[6].Expression.Column = Int32:1
 root.Statements[6].Line = Int32:14
 root.Statements[6].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -26297,7 +27140,6 @@ root.Statements[7].Expression.Line = Int32:17
 root.Statements[7].Expression.Column = Int32:1
 root.Statements[7].Line = Int32:17
 root.Statements[7].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -26764,7 +27606,6 @@ root.Statements[18].Expression.Line = Int32:29
 root.Statements[18].Expression.Column = Int32:1
 root.Statements[18].Line = Int32:29
 root.Statements[18].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -27624,7 +28465,6 @@ root.Statements[26].Expression.Line = Int32:56
 root.Statements[26].Expression.Column = Int32:1
 root.Statements[26].Line = Int32:56
 root.Statements[26].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -27675,7 +28515,6 @@ root.Statements[1].Expression.Line = Int32:2
 root.Statements[1].Expression.Column = Int32:1
 root.Statements[1].Line = Int32:2
 root.Statements[1].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -27852,7 +28691,6 @@ root.Statements[4].Expression.Line = Int32:11
 root.Statements[4].Expression.Column = Int32:1
 root.Statements[4].Line = Int32:11
 root.Statements[4].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -28100,7 +28938,6 @@ root.Statements[5].Expression.Line = Int32:26
 root.Statements[5].Expression.Column = Int32:1
 root.Statements[5].Line = Int32:26
 root.Statements[5].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 
@@ -28123,7 +28960,6 @@ root.Statements[0].Initializer.Line = Int32:2
 root.Statements[0].Initializer.Column = Int32:9
 root.Statements[0].Line = Int32:2
 root.Statements[0].Column = Int32:1
-root.CompilerNotes = List`1[0]
 root.Line = Int32:0
 root.Column = Int32:0
 

@@ -850,6 +850,8 @@ namespace UnityUse.Runtime
                 // 键名与 Editor 端对齐(Editor 用 data):CLI/MCP 消费方只找 result.data,
                 // 此前 Runtime 用 result 会导致连到 Player 时输出/返回值静默不显示
                 data = result.result,
+                // NU-115：Player 侧 execute 响应此前完全丢弃 hints——与 Editor 对齐顶层携带
+                llm_hints = result.llm_hints,
                 errors = result.error != null ? new[]
                 {
                     new
@@ -980,6 +982,13 @@ namespace UnityUse.Runtime
         /// </summary>
         internal static class GetLogsCore
         {
+            /// <summary>
+            /// 锚名解析（NU-84）：Editor 侧注册（LogCommands 静态构造——"reload" → 最近一次
+            /// 域边界时间戳，SessionState 持久）；Player 不注册，锚名走定向错误（Player 无
+            /// 域重载概念，静默降级为不过滤会破坏轮询切分契约）。返回 null = 锚不可解析。
+            /// </summary>
+            internal static Func<string, DateTime?>? SinceAnchorResolver;
+
             public static bool TryPrepare(string? parametersJson,
                 out int count, out int requestedCount, out string level,
                 out DateTime sinceTime, out bool filterByTime,
@@ -1030,14 +1039,29 @@ namespace UnityUse.Runtime
                     catch (ArgumentException) { error = $"Invalid exclude regex pattern: {exclude}"; return false; }
                 }
 
-                // since：ISO 8601 时间戳。解析失败按协议错误返回——静默跳过时间过滤会让
+                // since：ISO 8601 时间戳，或锚名 "reload"（NU-84，Editor 专属——最近一次
+                // 域边界之后）。解析失败按协议错误返回——静默跳过时间过滤会让
                 // stub+marker 轮询方(run_tests/scan_test)拿到上一轮的同名 marker 当本轮结果
                 sinceTime = DateTime.MinValue;
                 filterByTime = !string.IsNullOrEmpty(since);
-                if (filterByTime && !DateTime.TryParse(since, out sinceTime))
+                if (filterByTime)
                 {
-                    error = $"Invalid since timestamp: '{since}' (expected ISO 8601, e.g. 2026-01-01T12:00:00.1234567+08:00)";
-                    return false;
+                    if (since == "reload")
+                    {
+                        var resolved = SinceAnchorResolver?.Invoke(since);
+                        if (resolved == null)
+                        {
+                            error = "since 'reload' anchor is Editor-only (the Player has no domain reloads) — " +
+                                    "pass an ISO 8601 timestamp instead";
+                            return false;
+                        }
+                        sinceTime = resolved.Value;
+                    }
+                    else if (!DateTime.TryParse(since, out sinceTime))
+                    {
+                        error = $"Invalid since timestamp: '{since}' (expected ISO 8601, e.g. 2026-01-01T12:00:00.1234567+08:00, or the anchor 'reload')";
+                        return false;
+                    }
                 }
                 return true;
             }

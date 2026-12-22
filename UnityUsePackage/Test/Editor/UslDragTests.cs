@@ -7,13 +7,13 @@ using UnityUse.Usl;
 namespace UnityUse.Test.Editor
 {
     /// <summary>
-    /// drag 动词调度测试（编辑模式，dispatch 后端，NU-132 A 层披露）：
+    /// drag 动词调度测试（编辑模式，dispatch 后端，NU-132 A 层披露 + B 层冒泡）：
     /// 1) handler 在目标上：begin/move/end 全部送达，events_dispatched 诚实计数（逐项核对，
     ///    锁死"无条件 +1"回归）；
     /// 2) 全链无 drag handler：DragEnd 显式失败（drag delivered nowhere）——不再 completed 假绿；
-    /// 3) handler 在父级（uGUI Slider/ScrollRect 标准形态）：begin 冒泡到父级、move 不冒泡 →
-    ///    同样显式失败并点名根因。B 层冒泡语义（move 派给 GetEventHandler 解析的父级 handler）
-    ///    1.1 落地后，用例 3 预期翻转为"父级收到 move"。
+    /// 3) handler 在父级（uGUI Slider/ScrollRect 标准形态）：begin 时经 GetEventHandler 解析
+    ///    承接者，move/end 全部送达父级（B 层，1.1.0）——completed 且父级 Moves 计数到位；
+    /// 4) 只有 IBeginDragHandler 没有 IDragHandler 的父级：仍显式失败并点名组件残缺。
     /// 路径口径：裸 IDENT 只按根对象解析（UslScrollTests 的 ScrollTarget 即根对象）；子物体
     /// 走 DragParent/DragChild 全路径。编辑模式验证器跳过射线（同款边界）。
     /// </summary>
@@ -38,6 +38,13 @@ namespace UnityUse.Test.Editor
             public int Begins, Moves;
             public void OnBeginDrag(PointerEventData eventData) => Begins++;
             public void OnDrag(PointerEventData eventData) => Moves++;
+        }
+
+        /// <summary>只有 begin 没有 drag 的残缺 handler：B 层落地后唯一残留的零承接形态。</summary>
+        private class BeginOnlyDrag : MonoBehaviour, IBeginDragHandler
+        {
+            public int Begins;
+            public void OnBeginDrag(PointerEventData eventData) => Begins++;
         }
 
         [TearDown]
@@ -92,20 +99,38 @@ namespace UnityUse.Test.Editor
         }
 
         [Test]
-        public void Drag_HandlerOnParent_BeginAcknowledged_MoveUndelivered_PointsAtRootCause()
+        public void Drag_HandlerOnParent_MovesDeliveredToParentHandler()
         {
             _parent = new GameObject("DragParent", typeof(ParentOnlyDrag));
             _child = new GameObject("DragChild", typeof(RectTransform));
             _child.transform.SetParent(_parent.transform);
             var rec = _parent.GetComponent<ParentOnlyDrag>();
+            var snap = RunToTerminal("drag DragParent/DragChild -> DragParent/DragChild over 3f", out var backend);
+
+            // B 层（1.1.0）：begin 时解析承接者（uGUI pointerDrag 语义），move/end 全部送达父级
+            Assert.AreEqual("completed", snap.status, snap.error?.message);
+            Assert.AreEqual(1, rec.Begins, "begin 冒泡到父级 handler");
+            Assert.AreEqual(3, rec.Moves, "move 派给 GetEventHandler 解析的父级承接者（Slider/ScrollRect 标准形态）");
+            // 计数不得因冒泡翻倍：hover-MoveTo=1 + beginDrag=1 + move×3 + 终态合成 exit=1 = 6
+            //（pointerDown/Up 无 handler=0；endDrag 由 ReleaseAllHeld 兜底派发但 ParentOnlyDrag
+            // 无 IEndDragHandler → 0——见 RunToTerminal 的 Tick 后 ReleaseAllHeld 路径）
+            Assert.AreEqual(6, backend.EventsDispatched, "冒泡修复不得让计数虚高一倍（逐项核对）");
+        }
+
+        [Test]
+        public void Drag_BeginOnlyHandlerOnParent_StillFailsNamingTheGap()
+        {
+            _parent = new GameObject("DragParent", typeof(BeginOnlyDrag));
+            _child = new GameObject("DragChild", typeof(RectTransform));
+            _child.transform.SetParent(_parent.transform);
+            var rec = _parent.GetComponent<BeginOnlyDrag>();
             var snap = RunToTerminal("drag DragParent/DragChild -> DragParent/DragChild over 2f", out _);
 
-            // B 层（1.1）落地前：move 只派发给子物体自身，父级 handler 收不到——但不得再报 completed
+            // B 层后唯一残留的零承接形态：承接了 begin 但组件缺 IDragHandler
             Assert.AreEqual("failed", snap.status);
-            StringAssert.Contains("acknowledged the drag begin (likely on a parent)", snap.error!.message,
-                "begin 已冒泡到父级、move 零承接——文案区分这一形态（NU-132 实测形态）");
-            Assert.AreEqual(1, rec.Begins, "begin 冒泡到父级（现状即如此）");
-            Assert.AreEqual(0, rec.Moves, "move 不冒泡（B 层待 1.1 修复）");
+            StringAssert.Contains("drag delivered nowhere", snap.error!.message);
+            StringAssert.Contains("no IDragHandler responded", snap.error.message);
+            Assert.AreEqual(1, rec.Begins);
         }
     }
 }

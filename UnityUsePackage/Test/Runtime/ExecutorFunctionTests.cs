@@ -371,6 +371,68 @@ Main2(3);
         }
 
         [Test]
+        public void Function_LocalShadowsTopLevelVariable_BothOrders_NoOrderDependentError()
+        {
+            // NU-122：函数局部与顶层变量同名。此前声明冲突检查逐层查到全局且在执行期
+            // 求值——顶层变量声明"之前"的调用正常、"之后"的调用才抛 already declared
+            //（顺序依赖 + 已执行副作用不回滚，atp2 现场留了 51 个物体）。现函数体是
+            // 独立声明空间：同名合法，局部在函数内遮蔽顶层（C# 方法局部 vs 字段）
+            var result = _testHelper.ExecuteScript(@"
+function int F() { var n = 1; return n; }
+var a = F();
+var n = 5;
+var b = F();
+return ""a="" + a + "" b="" + b + "" n="" + n;
+");
+            Assert.AreEqual("a=1 b=1 n=5", result);
+        }
+
+        [Test]
+        public void Function_LocalShadowsTopLevel_TypedDecl_ReadsInnermostFirst()
+        {
+            // 显式类型声明同口径 + 读取内层优先：函数内读写的是局部，顶层值不被触碰
+            var result = _testHelper.ExecuteScript(@"
+var path = ""global-path"";
+function string Store() {
+    var path = ""local-path"";
+    return path;
+}
+var got = Store();
+return got + ""|"" + path;
+");
+            Assert.AreEqual("local-path|global-path", result);
+        }
+
+        [Test]
+        public void Function_BodyBlock_StillConflictsWithFunctionLocal()
+        {
+            // 声明空间收缩只发生在函数边界，不发生在函数内的块边界：嵌套块与函数体
+            // 同一 C# 声明空间，同名仍报错（保持既有行为）
+            var ex = Assert.Throws<UnityUse.ScriptExecutor.ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(@"
+function int F() {
+    var x = 1;
+    if (true) { var x = 2; }
+    return x;
+}
+F();
+"));
+            StringAssert.Contains("outer scope", ex!.Message);
+        }
+
+        [Test]
+        public void TopLevelBlock_StillConflictsWithTopLevelVariable()
+        {
+            // 顶层块 vs 顶层变量：无函数边界介入，保持旧行为（不能隐藏）
+            var ex = Assert.Throws<UnityUse.ScriptExecutor.ScriptRuntimeException>(() =>
+                _testHelper.ExecuteScript(@"
+var n = 5;
+if (true) { var n = 1; }
+"));
+            StringAssert.Contains("outer scope", ex!.Message);
+        }
+
+        [Test]
         public void Function_CannotReadCallerLocals()
         {
             // 隔离语义的另一面：函数看不到调用者的局部变量（无动态作用域）。

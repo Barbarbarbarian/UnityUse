@@ -18,6 +18,9 @@ namespace UnityUse.ScriptExecutor
         // 键名必须保持 "UnityUse.Executor." 前缀：RuntimeTypeGuard.ThrowIfPrefsGuardrailWriteBlocked
         // 按前缀拦截脚本对护栏键的直写
         private const string KeyMaxReturnedSequenceLength = "UnityUse.Executor.MaxReturnedSequenceLength";
+        // scratch 写预算（NU-182 v1）——同样必须保持 "UnityUse.Executor." 前缀（键直写嗅探）
+        private const string KeyMaxScratchWriteBytes = "UnityUse.Executor.MaxScratchWriteBytes";
+        private const string KeyMaxScratchWriteBytesPerScript = "UnityUse.Executor.MaxScratchWriteBytesPerScript";
 
         #endregion
 
@@ -30,6 +33,9 @@ namespace UnityUse.ScriptExecutor
         public const int DefaultMaxObjectCreateCount = 512;
         public const int DefaultSlowStatementThresholdMs = 100;
         public const int DefaultMaxReturnedSequenceLength = ExecutionContext.DefaultMaxReturnedSequenceLength;
+        // 与 Runtime 侧 ExecutionContext 默认值保持同步（跨编译域无法合一，同 DefaultMaxObjectCreateCount 注）
+        public const int DefaultMaxScratchWriteBytes = ExecutionContext.DefaultMaxScratchWriteBytes;
+        public const int DefaultMaxScratchWriteBytesPerScript = ExecutionContext.DefaultMaxScratchWriteBytesPerScript;
 
         #endregion
 
@@ -72,6 +78,23 @@ namespace UnityUse.ScriptExecutor
             set => EditorPrefs.SetInt(KeyMaxReturnedSequenceLength, Math.Max(1, value));
         }
 
+        /// <summary>
+        /// scratch 文件写（writeText/writeBytes）的单次字节上限。护栏：脚本不得自抬
+        /// （RuntimeTypeGuard 封属性写 + EditorPrefs 键前缀嗅探）。
+        /// </summary>
+        public static int MaxScratchWriteBytes
+        {
+            get => Math.Max(1, EditorPrefs.GetInt(KeyMaxScratchWriteBytes, DefaultMaxScratchWriteBytes));
+            set => EditorPrefs.SetInt(KeyMaxScratchWriteBytes, Math.Max(1, value));
+        }
+
+        /// <summary>scratch 文件写的脚本累计字节上限（同上，护栏）。</summary>
+        public static int MaxScratchWriteBytesPerScript
+        {
+            get => Math.Max(1, EditorPrefs.GetInt(KeyMaxScratchWriteBytesPerScript, DefaultMaxScratchWriteBytesPerScript));
+            set => EditorPrefs.SetInt(KeyMaxScratchWriteBytesPerScript, Math.Max(1, value));
+        }
+
         #endregion
 
         #region 辅助方法
@@ -85,6 +108,8 @@ namespace UnityUse.ScriptExecutor
             MaxObjectCreateCount = DefaultMaxObjectCreateCount;
             SlowStatementThresholdMs = DefaultSlowStatementThresholdMs;
             MaxReturnedSequenceLength = DefaultMaxReturnedSequenceLength;
+            MaxScratchWriteBytes = DefaultMaxScratchWriteBytes;
+            MaxScratchWriteBytesPerScript = DefaultMaxScratchWriteBytesPerScript;
         }
 
         /// <summary>
@@ -98,6 +123,8 @@ namespace UnityUse.ScriptExecutor
             context.MaxObjectCreateCount = MaxObjectCreateCount;
             context.SlowStatementThresholdMs = SlowStatementThresholdMs;
             context.MaxReturnedSequenceLength = MaxReturnedSequenceLength;
+            context.MaxScratchWriteBytes = MaxScratchWriteBytes;
+            context.MaxScratchWriteBytesPerScript = MaxScratchWriteBytesPerScript;
         }
 
         #endregion

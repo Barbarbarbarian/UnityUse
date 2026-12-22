@@ -32,6 +32,11 @@ namespace UnityUse.Test.Editor
 		private readonly TestHelper _testHelper = new TestHelper();
 		private bool _additiveOpen;
 
+		// NU-115 会话级抑制：本 fixture 断言 PARTIAL_RESULTS 的全文（unsaved changes
+		// note）——suite 里更早的测试可能已发过同 code，让每个测试都是"会话首次"
+		[SetUp]
+		public void ResetHintSession() => UnityUse.ScriptExecutor.HintPipeline.ResetSessionForTest();
+
 		// 测试框架的 LogAssert 需要 log scope——AntlrTestRunner（headless 自定义 runner）无
 		// log scope 会抛 InvalidOperationException；防御性包裹，两边兼容（ExecutorConsistencyTests 同款）
 		private static void ExpectLog(LogType type, Regex pattern)
@@ -43,6 +48,8 @@ namespace UnityUse.Test.Editor
 		[TearDown]
 		public void TearDown()
 		{
+			// NU-115：恢复生产会话表（SetUp 注入的隔离表退役）
+			UnityUse.ScriptExecutor.HintPipeline.ClearStateOverrideForTest();
 			if (!_additiveOpen) return;
 			_additiveOpen = false;
 			// 关闭我们自己附加的无标题场景（附加在末尾；未被修改，CloseScene 不弹窗）

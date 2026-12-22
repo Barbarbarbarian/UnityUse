@@ -169,7 +169,7 @@ public class SceneTools : StatelessToolBase
         [Description("Log level filter (default all); 'error' matches everything Unity Console counts as errors — LogError, uncaught exceptions and failed assertions — so an empty error result means the Console red counter is truly zero")] LogLevelFilter level = LogLevelFilter.All,
         [Description("Regex filter (matched against message content, inclusive)")] string? filter = null,
         [Description("Regex exclusion (matching entries are not returned); use it to eliminate per-frame repeating noise logs like 'There are 2 audio listeners' so real errors are not pushed out of the ring buffer")] string? exclude = null,
-        [Description("ISO 8601 timestamp (e.g. 2026-01-01T12:00:00.1234567+08:00); only logs after that instant are returned — the timestamp in the responses of async commands such as refresh_assets/run_tests/scan_test can be used directly; an invalid timestamp format returns an error instead of being silently ignored")] string? since = null)
+        [Description("ISO 8601 timestamp (e.g. 2026-01-01T12:00:00.1234567+08:00), or the anchor 'reload' (Editor only): only logs after that instant are returned — the timestamp in the responses of async commands such as refresh_assets/run_tests/scan_test can be used directly, and 'reload' scopes to after the most recent domain boundary (editor start or last domain reload) with no timestamp bookkeeping; an invalid timestamp format returns an error instead of being silently ignored")] string? since = null)
     {
         Logger.Debug($"GetLogs called, count={count}, level={level}, filter={filter}, exclude={exclude}, since={since}");
 

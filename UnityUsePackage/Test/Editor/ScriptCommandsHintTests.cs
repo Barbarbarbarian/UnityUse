@@ -16,6 +16,14 @@ namespace UnityUse.Test.Editor {
 	/// </summary>
 	[TestFixture]
 	public class ScriptCommandsHintTests {
+		// NU-115 会话级抑制：本 fixture 多个测试断言同一 code（PARTIAL_RESULTS 等）的
+		// 全文/suggestion——每个测试重置为"会话首次"，收尾恢复生产表
+		[SetUp]
+		public void ResetHintSession() => UnityUse.ScriptExecutor.HintPipeline.ResetSessionForTest();
+
+		[TearDown]
+		public void ClearHintSessionOverride() => UnityUse.ScriptExecutor.HintPipeline.ClearStateOverrideForTest();
+
 		// 本套测试的脚本都是故意写错的：a51e363 起失败会落 Debug.LogError（get_logs 可见），
 		// 不 Expect 会被 Unity 测试框架按未处理日志判失败。
 		// LogScriptFailure 逐错误条目打日志：errorCount 个 Script failed 之后是文件形态的

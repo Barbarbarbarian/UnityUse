@@ -134,6 +134,14 @@ namespace UnityUse.ScriptExecutor
                     memberSet = PropUtils.TrySetProperty(unityObj, memberAccess.MemberName, value);
                 }
 #endif
+#if UNITY_EDITOR
+                // NU-111 运行期归因：SerializedProperty 不是 UnityEngine.Object，上面的
+                // SerializedObject 分支够不到，类型化 value setter 走下面的反射路径——Unity
+                // 对不兼容槽的拒收是「控制台报错 + 不写值」（不抛异常），hint 在写入前
+                // 比对槽型补上；写入本身照常执行（不改语义）
+                if (targetObj is UnityEditor.SerializedProperty serializedProperty)
+                    SerializedPropertyWriteAdvisor.AdviseOnWrite(serializedProperty, memberAccess, _context.RuntimeHints);
+#endif
                 if (!memberSet)
                     memberSet = ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
 

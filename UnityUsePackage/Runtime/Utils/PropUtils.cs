@@ -218,6 +218,31 @@ namespace UnityUse.Editor {
 		public static bool TrySetProperty(Object target, string propertyPath, object value)
 			=> SetPropertyCore(target, propertyPath, value, out _);
 
+		/// <summary>SetProperties 逐字段回读（NU-154）：Apply 后新 SerializedObject 读回的实际值。</summary>
+		public class SetPropertiesFieldEcho
+		{
+			/// <summary>解析后的 canonical propertyPath（数组元素路径含 .Array.data[i]）</summary>
+			public string path;
+			/// <summary>回读值与请求值等价（宽松数值/字符串双向等价，见 ValuesEquivalent）。
+			/// false = 写入通过但落了别的值（静默偏移家族的同一响应暴露面）。</summary>
+			public bool valueSet;
+			/// <summary>调用方传入的原始值</summary>
+			public object requested;
+			/// <summary>Apply 后的回读值</summary>
+			public object readBack;
+			/// <summary>写入成功但需要调用方知道的语义警告（enum 双解释等）；null = 无</summary>
+			public string warning;
+		}
+
+		/// <summary>SetProperties 的返回（NU-154，1.1.0 起）：echo 结果 + 兼容字段。</summary>
+		public class SetPropertiesResult
+		{
+			/// <summary>写入的字段数（旧返回值的确认面，保留为字段）</summary>
+			public int count;
+			/// <summary>逐字段回读；valueSet=false 的字段即本轮要修的对象</summary>
+			public List<SetPropertiesFieldEcho> fields = new List<SetPropertiesFieldEcho>();
+		}
+
 		/// <summary>
 		/// 批量写入多个序列化字段（params 形态：path/value 成对）。
 		/// NU-60-A（run3j-CLI S2 的结构性解）：每调用一趟 Apply 的 SetProperty 把 bulk
@@ -229,18 +254,21 @@ namespace UnityUse.Editor {
 		/// InvalidOperationException（点名第几对/路径/原因）——Apply 未发生，零部分
 		/// 写入。批量场景 agent 要的是一处报错一处修，不是 244 成 17 败的半张表；
 		/// 想要 best-effort 的人本就该逐字段调 SetProperty。
-		/// 返回写入的字段数（确认面）。UCMD 两种调用形态都通（binder 已支持 ParamArray
+		/// NU-154（run3n 复盘：静默跳过字段要到外部验收轮才暴露，rework 大头）：
+		/// 返回 SetPropertiesResult——Apply + Save 后用新 SerializedObject 逐字段回读，
+		/// valueSet 标记落值与请求是否等价，把 detect-verify-repair 从"外部验收往返"
+		/// 压缩到"同一响应零延迟"。UCMD 两种调用形态都通（binder 已支持 ParamArray
 		/// 打包，2026-11-20 活体实测）：变长平铺与预构建 object[]。
 		/// </summary>
 		/// <param name="target">目标对象（Component 或 ScriptableObject）</param>
 		/// <param name="pathValuePairs">path/value 成对参数：("m_Enabled", true, "m_Intensity", 2.5)</param>
-		public static int SetProperties(Object target, params object[] pathValuePairs)
+		public static SetPropertiesResult SetProperties(Object target, params object[] pathValuePairs)
 		{
 			if (pathValuePairs == null || pathValuePairs.Length == 0)
 				throw new System.InvalidOperationException("[PropUtils] SetProperties: no path/value pairs given — pass (\"fieldName\", value) pairs");
 			if (pathValuePairs.Length % 2 != 0)
 				throw new System.InvalidOperationException(
-					$"[PropUtils] SetProperties: expected path/value pairs, got {pathValuePairs.Length} arguments (odd count — the last path \"{pathValuePairs[pathValuePairs.Length - 1]}\" has no value)");
+					$"[PropUtils] SetProperties: expected path/value pairs, got {pathValuePairs.Length} arguments (odd count — the last path \"{pathValuePairs[pathValuePairs.Length - 1]}\") has no value)");
 
 			using var serializedObject = new SerializedObject(target);
 			var partOfPrefabInstance = PrefabUtility.IsPartOfPrefabInstance(target);
@@ -264,10 +292,12 @@ namespace UnityUse.Editor {
 			Undo.RecordObject(target, $"Set {pairs.Length} properties");
 
 			// 阶段二：写入（失败则抛、不 Apply——SerializedObject 未 Apply 的写入随
-			// dispose 丢弃，已写的对不落地：原子性的后半）
+			// dispose 丢弃，已写的对不落地：原子性的后半）。写入成功但带语义警告
+			//（enum 双解释等）的字段记下，进 echo 供响应侧看到
+			var warnings = new string[pairs.Length];
 			for (int i = 0; i < pairs.Length; i++)
 			{
-				if (!SetPropertyValue(pairs[i].prop, pathValuePairs[i * 2 + 1], out var error))
+				if (!SetPropertyValue(pairs[i].prop, pathValuePairs[i * 2 + 1], out var error, out warnings[i]))
 					throw new System.InvalidOperationException(
 						$"[PropUtils] SetProperties: pair {i + 1} ('{pairs[i].path}') failed: {error}");
 			}
@@ -280,7 +310,31 @@ namespace UnityUse.Editor {
 				foreach (var p in pairs)
 					ReportPrefabOverrideChange(target, p.resolvedPath, p.wasOverride);
 			}
-			return pairs.Length;
+
+			// 阶段三（NU-154）：Apply 后用新 SerializedObject 逐字段回读——与请求宽松
+			// 等价比较（数值/字符串双向），不等的字段即响应内可见的静默偏移
+			var result = new SetPropertiesResult { count = pairs.Length };
+			using (var readBack = new SerializedObject(target))
+			{
+				for (int i = 0; i < pairs.Length; i++)
+				{
+					// 2021 的 FindProperty 对消失路径返回 null（2022 返回 dummy）——null 回读
+					// 本身就是偏差信号（valueSet=false），不抛
+					var landedProp = readBack.FindProperty(pairs[i].resolvedPath);
+					var landed = landedProp != null ? GetPropertyValue(landedProp) : null;
+					if (warnings[i] != null)
+						Debug.LogWarning("[PropUtils] " + warnings[i]);
+					result.fields.Add(new SetPropertiesFieldEcho
+					{
+						path = pairs[i].resolvedPath,
+						requested = pathValuePairs[i * 2 + 1],
+						readBack = landed,
+						valueSet = ValuesEquivalent(pathValuePairs[i * 2 + 1], landed),
+						warning = warnings[i],
+					});
+				}
+			}
+			return result;
 		}
 
 		private static bool SetPropertyCore(Object target, string propertyPath, object value, out string error)
@@ -315,10 +369,12 @@ namespace UnityUse.Editor {
 			// Record 必须先于任何写入（包括 Generic 走 boxedValue 失败后的反射写路径），
 			// 否则 undo 快照到的是修改后的状态
 			Undo.RecordObject(target, $"Set {propertyPath}");
-			if (!SetPropertyValue(property, value, out error))
+			if (!SetPropertyValue(property, value, out error, out var semanticWarning))
 			{
 				return false;
 			}
+			if (semanticWarning != null)
+				Debug.LogWarning("[PropUtils] " + semanticWarning);
 
 			var applied = serializedObject.ApplyModifiedProperties();
 			if (applied)
@@ -453,7 +509,7 @@ namespace UnityUse.Editor {
 				var resolvedPath = property.propertyPath;
 				var wasOverride = partOfPrefabInstance && property.prefabOverride;
 
-				if (!SetPropertyValue(property, value, out _))
+				if (!SetPropertyValue(property, value, out _, out _))
 					return false;
 
 				Undo.RecordObject(target, $"Set {elementPath}");
@@ -520,9 +576,317 @@ namespace UnityUse.Editor {
 			return (int)(ulong)(object)value; // ulong
 		}
 
-		private static bool SetPropertyValue(SerializedProperty property, object value, out string error)
+		/// <summary>调测友好地描述输入值（字符串带引号、其他带类型名），长串截断。</summary>
+		private static string DescribeInput(object value)
+		{
+			if (value is string s)
+			{
+				if (s.Length > 40) s = s.Substring(0, 40) + "…";
+				return $"\"{s}\"";
+			}
+			return $"{value} ({value.GetType().Name})";
+		}
+
+		/// <summary>NU-159：Integer 槽的受控转换——数字串（"0"）是既有合法形态（上行保持），
+		/// 不可解析输入不再泄漏裸 FormatException，而是点名槽类型与值的定向报错。</summary>
+		private static bool TryConvertInt32(object value, out int result, out string error)
+		{
+			result = 0;
+			error = null;
+			try { result = ToInt32Value(value); return true; }
+			catch (System.FormatException)
+			{
+				error = $"{DescribeInput(value)} is not a whole number — pass an integer (2), a numeric string (\"2\"), or an enum value";
+				return false;
+			}
+			catch (System.OverflowException)
+			{
+				error = $"{DescribeInput(value)} is out of Int32 range";
+				return false;
+			}
+			catch (System.InvalidCastException)
+			{
+				error = $"{DescribeInput(value)} cannot be converted to a whole number — pass an integer (2) or a numeric string (\"2\")";
+				return false;
+			}
+		}
+
+		/// <summary>NU-159：Float 槽的受控转换（数字串是既有合法形态，保留）。</summary>
+		private static bool TryConvertSingle(object value, out float result, out string error)
+		{
+			result = 0f;
+			error = null;
+			try { result = System.Convert.ToSingle(value, System.Globalization.CultureInfo.InvariantCulture); return true; }
+			catch (System.FormatException)
+			{
+				error = $"{DescribeInput(value)} is not a number — pass a number (1.5) or a numeric string (\"1.5\")";
+				return false;
+			}
+			catch (System.OverflowException)
+			{
+				error = $"{DescribeInput(value)} is out of Float range";
+				return false;
+			}
+			catch (System.InvalidCastException)
+			{
+				error = $"{DescribeInput(value)} cannot be converted to a number";
+				return false;
+			}
+		}
+
+		/// <summary>NU-159：Boolean 槽的受控转换（"true"/"false" 串与 0/1 数值都是既有合法形态，保留）。</summary>
+		private static bool TryConvertBoolean(object value, out bool result, out string error)
+		{
+			result = false;
+			error = null;
+			try { result = System.Convert.ToBoolean(value); return true; }
+			catch (System.FormatException)
+			{
+				error = $"{DescribeInput(value)} is not a boolean — pass true/false, 1/0, \"true\", or \"false\"";
+				return false;
+			}
+			catch (System.InvalidCastException)
+			{
+				error = $"{DescribeInput(value)} cannot be converted to a boolean — pass true/false, 1/0, \"true\", or \"false\"";
+				return false;
+			}
+		}
+
+		/// <summary>纯数字串判定（可选负号）——数字串在 enum 槽按 VALUE 语义处理（NU-152），
+		/// 不再落进成员名匹配。</summary>
+		private static bool IsWholeNumberString(string s)
+		{
+			if (string.IsNullOrEmpty(s)) return false;
+			int start = s[0] == '-' ? 1 : 0;
+			if (start == s.Length) return false;
+			for (int i = start; i < s.Length; i++)
+				if (s[i] < '0' || s[i] > '9') return false;
+			return true;
+		}
+
+		/// <summary>装箱枚举 → long 原始值（复用 ToInt32Value 的底层拆箱策略——Mono 对
+		/// 装箱枚举的 IConvertible 转发不可靠，见 D5）。</summary>
+		private static long EnumToLong(object boxedEnum)
+		{
+			var underlying = System.Enum.GetUnderlyingType(boxedEnum.GetType());
+			if (underlying == typeof(int)) return (int)boxedEnum;
+			if (underlying == typeof(uint)) return unchecked((int)(uint)boxedEnum);
+			if (underlying == typeof(byte)) return (byte)boxedEnum;
+			if (underlying == typeof(sbyte)) return (sbyte)boxedEnum;
+			if (underlying == typeof(short)) return (short)boxedEnum;
+			if (underlying == typeof(ushort)) return (ushort)boxedEnum;
+			if (underlying == typeof(long)) return (long)boxedEnum;
+			return unchecked((long)(ulong)boxedEnum);
+		}
+
+		/// <summary>解析 enum 槽的 (成员名, 成员值) 表；反射不可得（嵌套路径/内置原生属性）返回 null。</summary>
+		private static (string[] names, long[] values)? TryResolveEnumMembers(SerializedProperty property)
+		{
+			try
+			{
+				if (!TryResolveFieldOwner(property, out _, out var field) || field == null) return null;
+				var enumType = field.FieldType;
+				if (!enumType.IsEnum) return null;
+				var names = System.Enum.GetNames(enumType);
+				var rawValues = System.Enum.GetValues(enumType);
+				var values = new long[rawValues.Length];
+				for (int i = 0; i < rawValues.Length; i++)
+					values[i] = EnumToLong(rawValues.GetValue(i));
+				return (names, values);
+			}
+			catch { return null; }
+		}
+
+		private static string FormatEnumMembers(string[] names, long[] values)
+		{
+			const int cap = 8;
+			var shown = System.Linq.Enumerable.Range(0, System.Math.Min(cap, names.Length))
+				.Select(i => $"{names[i]}={values[i]}");
+			var suffix = names.Length > cap ? $", (+{names.Length - cap} more)" : "";
+			return string.Join(", ", shown) + suffix;
+		}
+
+		/// <summary>
+		/// NU-152（run3n：Camera m_ClearFlags 期望 2 落成 3——裸 serialized 通道把数字当
+		/// 成员"序号"）：数字串在 enum 槽一律按 VALUE 写（与 int 实参同通道），写入前按
+		/// 成员值校验。值命中：写值；同一数字在序号空间另有所指时警告双解释。值不中而
+		/// 序号空间命中：仍按值写（语义自洽），警告给出序号解释与"想按序号选就传成员名"。
+		/// 两头不中：显式拒绝并枚举成员值。反射不可得：写值 + 无验证警告。
+		/// </summary>
+		private static bool TryWriteEnumNumericString(SerializedProperty property, long n, out string error, out string warning)
 		{
 			error = null;
+			warning = null;
+			var members = TryResolveEnumMembers(property);
+			if (members == null)
+			{
+				warning = $"enum slot '{property.propertyPath}': wrote {n} as the raw enum value (enum type not resolvable for member validation)";
+				property.intValue = unchecked((int)n);
+				return true;
+			}
+			var (names, values) = members.Value;
+			string valueName = null;
+			for (int i = 0; i < values.Length; i++)
+				if (values[i] == n) { valueName = names[i]; break; }
+			var serializedNames = property.enumNames;
+			var indexName = (n >= 0 && n < serializedNames.Length) ? serializedNames[n] : null;
+
+			if (valueName == null && indexName == null)
+			{
+				error = $"enum slot '{property.propertyPath}': {n} matches no member value and is out of index range " +
+				        $"(member values: {FormatEnumMembers(names, values)}). Numbers here are member VALUES, not positions — pass a member name or a valid value.";
+				return false;
+			}
+			if (valueName != null)
+			{
+				if (indexName != null && indexName != valueName)
+					warning = $"enum slot '{property.propertyPath}': {n} is the VALUE of member '{valueName}' but as an INDEX it would select '{indexName}' — " +
+					          $"wrote the value ('{valueName}'); to select by position pass the member name '{indexName}'";
+			}
+			else
+			{
+				warning = $"enum slot '{property.propertyPath}': {n} matches no member value (member values: {FormatEnumMembers(names, values)}) " +
+				          $"but as an INDEX it would select '{indexName}' — wrote {n} as the raw value; if you meant '{indexName}', pass the member name '{indexName}'";
+			}
+			property.intValue = unchecked((int)n);
+			return true;
+		}
+
+		/// <summary>NU-157：向量槽的分量字符串（"x,y" / "x,y,z" / "x,y,z,w"，InvariantCulture，
+		/// 允许分量间空白）——通用 writer 的统一向量形态。</summary>
+		private static bool TryParseVectorComponents(string text, int arity, out float[] components, out string error)
+		{
+			components = null;
+			if (text == null)
+			{
+				error = "value is null";
+				return false;
+			}
+			var form = arity == 2 ? "x,y" : arity == 3 ? "x,y,z" : "x,y,z,w";
+			var parts = text.Split(',');
+			if (parts.Length != arity)
+			{
+				error = $"expected {arity} comma-separated numbers (\"{form}\"), got {parts.Length} component(s) in {DescribeInput(text)}";
+				return false;
+			}
+			var result = new float[arity];
+			for (int i = 0; i < arity; i++)
+			{
+				if (!float.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float,
+					    System.Globalization.CultureInfo.InvariantCulture, out result[i]))
+				{
+					error = $"'{parts[i].Trim()}' is not a number — expected the form \"{form}\" (InvariantCulture)";
+					return false;
+				}
+			}
+			components = result;
+			error = null;
+			return true;
+		}
+
+		/// <summary>echo 等价判定的数值视图：基元数值/装箱枚举原始值/数字串 → double；其余 false。
+		/// bool 刻意不并入数值族（与 0/1 的等价由布尔分支单独处理）。</summary>
+		private static bool IsNumericLike(object v, out double d)
+		{
+			d = 0;
+			switch (v)
+			{
+				case bool: return false;
+				case char: return false;
+				case int i: d = i; return true;
+				case uint u: d = u; return true;
+				case short s: d = s; return true;
+				case ushort us: d = us; return true;
+				case byte b: d = b; return true;
+				case sbyte sb: d = sb; return true;
+				case long l: d = l; return true;
+				case ulong ul: d = ul; return true;
+				case float f: d = f; return true;
+				case double dd: d = dd; return true;
+				case decimal m: d = (double)m; return true;
+				case System.Enum e: d = EnumToLong(e); return true;
+				case string str:
+					return double.TryParse(str.Trim(), System.Globalization.NumberStyles.Float,
+						System.Globalization.CultureInfo.InvariantCulture, out d);
+				default: return false;
+			}
+		}
+
+		/// <summary>字符串请求值与落地值的等价（③ 字符串族）：串↔串、串↔枚举名/数字串、
+		/// 串↔向量分量串（NU-157 写入形态）、串↔颜色 "#RRGGBB"。</summary>
+		private static bool StringEquivalent(string s, object other)
+		{
+			switch (other)
+			{
+				case string os: return s == os;
+				case System.Enum e:
+					return s == e.ToString() ||
+					       (IsNumericLike(s, out var sv) && sv == EnumToLong(e));
+				case Vector2 v2:
+					return TryParseVectorComponents(s, 2, out var c2, out _) && c2[0] == v2.x && c2[1] == v2.y;
+				case Vector3 v3:
+					return TryParseVectorComponents(s, 3, out var c3, out _) && c3[0] == v3.x && c3[1] == v3.y && c3[2] == v3.z;
+				case Vector4 v4:
+					return TryParseVectorComponents(s, 4, out var c4, out _) && c4[0] == v4.x && c4[1] == v4.y && c4[2] == v4.z && c4[3] == v4.w;
+				case Color col:
+					return ColorUtility.TryParseHtmlString(s, out var pc) && pc == col;
+				default:
+					return false;
+			}
+		}
+
+		/// <summary>布尔视图（② 布尔族）：bool 本体、0/1 数值、"true"/"false"/"1"/"0" 串；
+		/// 其他形态 null（不参与布尔比较）。</summary>
+		private static bool? AsBoolLike(object v)
+		{
+			switch (v)
+			{
+				case bool b: return b;
+				case string s:
+					if (bool.TryParse(s.Trim(), out var pb)) return pb;
+					return IsNumericLike(s, out var sd) ? (bool?)(sd != 0) : null;
+				default:
+					return IsNumericLike(v, out var d) ? (bool?)(d != 0) : null;
+			}
+		}
+
+		/// <summary>
+		/// NU-154 echo 的宽松等价：数值族（含装箱枚举原始值与数字串——int 槽收 "0" 的
+		/// 上行、float 槽回读 float 的精度差都在此吸收）按 1e-6 相对容差比较；布尔与
+		/// 0/1/"true" 互认；字符串与枚举名/向量分量串/颜色串互认；其余走 typed Equals
+		///（Vector/Color/Rect/同实例 Object 引用）。
+		/// </summary>
+		private static bool ValuesEquivalent(object requested, object landed)
+		{
+			if (requested == null && landed == null) return true;
+			if (requested == null || landed == null) return false;
+
+			// ① 数值族（双向数字串在此消化，不再往后走字符串分支；bool 不并入数值族）
+			if (IsNumericLike(requested, out var da) && IsNumericLike(landed, out var db))
+			{
+				var scale = System.Math.Max(1.0, System.Math.Max(System.Math.Abs(da), System.Math.Abs(db)));
+				return System.Math.Abs(da - db) <= 1e-6 * scale;
+			}
+			// ② 布尔族：bool ↔ bool / 0/1 数值 / "true"/"false"/"1"/"0" 串（Convert.ToBoolean 的
+			//    宽容面在 echo 侧等价吸收：int 1 写 Boolean 槽落 true，不是偏差）
+			if (requested is bool || landed is bool)
+			{
+				var rb = AsBoolLike(requested);
+				var lb = AsBoolLike(landed);
+				return rb.HasValue && lb.HasValue && rb.Value == lb.Value;
+			}
+			// ③ 字符串族（非数字形态）：串↔串、串↔枚举名、串↔向量分量、串↔颜色
+			if (requested is string sr) return StringEquivalent(sr, landed);
+			if (landed is string sl) return StringEquivalent(sl, requested);
+			// ④ typed Equals 兜底（Vector/Color/Rect/同实例引用等）
+			return requested.Equals(landed);
+		}
+
+		private static bool SetPropertyValue(SerializedProperty property, object value, out string error, out string warning)
+		{
+			error = null;
+			warning = null;
+			string vecErr = null;   // 向量槽三分支共用（见 Vector2/3/4 case）
 			if (value == null)
 			{
 				if (property.propertyType == SerializedPropertyType.ObjectReference)
@@ -567,16 +931,40 @@ namespace UnityUse.Editor {
 			switch (property.propertyType)
 			{
 				case SerializedPropertyType.Integer:
-					property.intValue = ToInt32Value(value);
+				{
+					// NU-159：数值槽的字符串输入是合法形态（"0" == 0，int 槽收数字串的
+					// 既有上行保持），但不可解析的输入此前泄漏裸 FormatException——
+					// 现在 contextual 报错点名槽类型与值，让 runner 同轮自纠
+					if (!TryConvertInt32(value, out var intVal, out var intErr))
+					{
+						error = $"cannot write {DescribeInput(value)} to Integer slot '{property.propertyPath}': {intErr}";
+						return false;
+					}
+					property.intValue = intVal;
 					return true;
+				}
 
 				case SerializedPropertyType.Boolean:
-					property.boolValue = System.Convert.ToBoolean(value);
+				{
+					if (!TryConvertBoolean(value, out var boolVal, out var boolErr))
+					{
+						error = $"cannot write {DescribeInput(value)} to Boolean slot '{property.propertyPath}': {boolErr}";
+						return false;
+					}
+					property.boolValue = boolVal;
 					return true;
+				}
 
 				case SerializedPropertyType.Float:
-					property.floatValue = System.Convert.ToSingle(value);
+				{
+					if (!TryConvertSingle(value, out var floatVal, out var floatErr))
+					{
+						error = $"cannot write {DescribeInput(value)} to Float slot '{property.propertyPath}': {floatErr}";
+						return false;
+					}
+					property.floatValue = floatVal;
 					return true;
+				}
 
 				case SerializedPropertyType.String:
 					property.stringValue = value.ToString();
@@ -626,6 +1014,7 @@ namespace UnityUse.Editor {
 					return true;
 
 				case SerializedPropertyType.Enum:
+				{
 					// 2026-10-12 修复（评测 P1 静默失效）：一律写 intValue（枚举原始值）。
 					// 此前装箱枚举/int 走 enumValueIndex（enumNames 的"序号"）——含别名成员的枚举
 					// （LightType：Rectangle=3 与 [Obsolete]Area=3 同值）序号表非恒等，写错成员
@@ -639,6 +1028,17 @@ namespace UnityUse.Editor {
 					}
 					if (value is string enumName)
 					{
+						// NU-152（run3n：Camera m_ClearFlags 期望 2 落成 3——"2"被当成员序号）：
+						// 数字串是 VALUE 语义（与 int 实参同通道），不再落进名字匹配。按成员值
+						// 校验：值命中即写（序号另有他指时警告双解释）；值不中而序号空间命中时
+						// 警告并仍按值写（自洽语义，想按序号选就传成员名）；两头不中显式拒绝。
+						if (IsWholeNumberString(enumName))
+						{
+							var n = long.Parse(enumName, System.Globalization.CultureInfo.InvariantCulture);
+							if (!TryWriteEnumNumericString(property, n, out error, out warning))
+								return false;
+							return true;
+						}
 						// 名字写入仍按序号表匹配（名字本来就是给人读的序号键）
 						var index = System.Array.IndexOf(property.enumNames, enumName);
 						if (index >= 0)
@@ -653,12 +1053,23 @@ namespace UnityUse.Editor {
 					// Mono 对装箱枚举不可靠的 IConvertible 转发，2026-10-29 D5）
 					property.intValue = ToInt32Value(value);
 					return true;
+				}
 
 				case SerializedPropertyType.Vector2:
 					if (value is Vector2 v2)
 					{
 						property.vector2Value = v2;
 						return true;
+					}
+					if (value is string vs2 && TryParseVectorComponents(vs2, 2, out var c2, out vecErr))
+					{
+						property.vector2Value = new Vector2(c2[0], c2[1]);
+						return true;
+					}
+					if (value is string vs2Bad)
+					{
+						error = $"invalid Vector2 value for '{property.propertyPath}': {vecErr ?? $"expected 2 comma-separated numbers \"x,y\", got {DescribeInput(vs2Bad)}"}";
+						return false;
 					}
 					break;
 
@@ -668,13 +1079,36 @@ namespace UnityUse.Editor {
 						property.vector3Value = v3;
 						return true;
 					}
+					if (value is string vs3 && TryParseVectorComponents(vs3, 3, out var c3, out vecErr))
+					{
+						property.vector3Value = new Vector3(c3[0], c3[1], c3[2]);
+						return true;
+					}
+					if (value is string vs3Bad)
+					{
+						error = $"invalid Vector3 value for '{property.propertyPath}': {vecErr ?? $"expected 3 comma-separated numbers \"x,y,z\", got {DescribeInput(vs3Bad)}"}";
+						return false;
+					}
 					break;
 
 				case SerializedPropertyType.Vector4:
+					// NU-157（run3n：m_RaycastPadding/m_margin/m_maskOffset——Vector4 槽曾只能
+					// 走 typed 实例，通用 writer 传 "x,y,z,w" 串直接抛）：补齐与 Vector2/3 同
+					/// 权的分量字符串形态，通用 writer 不再为 4 分量单开 SerializedObject 旁路
 					if (value is Vector4 v4)
 					{
 						property.vector4Value = v4;
 						return true;
+					}
+					if (value is string vs4 && TryParseVectorComponents(vs4, 4, out var c4, out vecErr))
+					{
+						property.vector4Value = new Vector4(c4[0], c4[1], c4[2], c4[3]);
+						return true;
+					}
+					if (value is string vs4Bad)
+					{
+						error = $"invalid Vector4 value for '{property.propertyPath}': {vecErr ?? $"expected 4 comma-separated numbers \"x,y,z,w\", got {DescribeInput(vs4Bad)}"}";
+						return false;
 					}
 					break;
 
@@ -747,7 +1181,7 @@ namespace UnityUse.Editor {
 					// 数组/List 类型：boxedValue 不支持，需逐元素赋值
 					if (property.isArray && value is System.Collections.IList list)
 					{
-						return SetArrayValue(property, list, out error);
+						return SetArrayValue(property, list, out error, out warning);
 					}
 #if UNITY_2022_1_OR_NEWER
 					try
@@ -782,19 +1216,23 @@ namespace UnityUse.Editor {
 		/// <summary>
 		/// 逐元素赋值数组/List 到 SerializedProperty（替代 boxedValue 不支持的场景）
 		/// </summary>
-		private static bool SetArrayValue(SerializedProperty property, System.Collections.IList list, out string error)
+		private static bool SetArrayValue(SerializedProperty property, System.Collections.IList list, out string error, out string warning)
 		{
 			error = null;
+			warning = null;
 			property.ClearArray();
 			for (int i = 0; i < list.Count; i++)
 			{
+				// 先增长再取元素：arraySize++ 物化第 i 槽（原序，勿动）
 				property.arraySize++;
 				var element = property.GetArrayElementAtIndex(i);
-				if (!SetPropertyValue(element, list[i], out error))
+				if (!SetPropertyValue(element, list[i], out error, out var elementWarning))
 				{
 					error = $"SetArrayValue failed at index {i} for '{property.propertyPath}': {error}";
 					return false;
 				}
+				if (elementWarning != null)
+					warning = warning == null ? elementWarning : warning + " | " + elementWarning;
 			}
 			return true;
 		}

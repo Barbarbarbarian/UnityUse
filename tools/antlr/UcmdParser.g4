@@ -51,21 +51,62 @@ options { tokenVocab = UcmdLexer ; }
         return TokenStream.LA(2) != DOT;
     }
 
-    // Legacy for-header: var/int/float unconditionally commits to a variable
-    // declaration (even when a valid expression would follow, e.g. int.Parse()).
-    private bool IsForVarKeywordAhead()
+    // NU-113（2026-12）：for 初始化声明的路由守卫，取代旧的 IsForVarKeywordAhead
+    //（只认 VAR/INT/FLOAT——long/byte/自定义类型全落表达式备选再炸 Unexpected token）。
+    // 声明形态 = declaredVarType + 声明符 + ('='|';')。与 IsVarDeclTypeAhead 的差异：
+    // for 头没有 explicitTypeDeclaration 竞争规则，两段式（Foo f = ...）也要认；
+    // 泛型扫描的实参内白名单（类型形态 token）把比较表达式（a < b && c > d）挡在表达式路由。
+    private bool IsForVarDeclAhead()
     {
         int la = TokenStream.LA(1);
-        return la == VAR || la == INT || la == FLOAT;
+        if (la == VAR || la == INT || la == FLOAT || la == STRING_KW || la == BOOL) return true;
+        if (la != IDENTIFIER) return false;
+
+        // 点分前缀（System.String s = ...）
+        int k = 2;
+        while (TokenStream.LA(k) == DOT && TokenStream.LA(k + 1) == IDENTIFIER) k += 2;
+
+        // 数组后缀：TYPE ('[' ']')*
+        while (TokenStream.LA(k) == LBRACKET && TokenStream.LA(k + 1) == RBRACKET) k += 2;
+
+        // 泛型实参：'<' 平衡扫描 '>'；实参内只容忍类型形态 token
+        if (TokenStream.LA(k) == LESS)
+        {
+            int depth = 0;
+            bool closed = false;
+            for (int j = k; j < k + 200; j++)
+            {
+                int t = TokenStream.LA(j);
+                if (t == TokenConstants.EOF) return false;
+                if (t == LESS) { depth++; continue; }
+                if (t == GREATER)
+                {
+                    depth--;
+                    if (depth == 0) { k = j + 1; closed = true; break; }
+                    continue;
+                }
+                if (t != IDENTIFIER && t != INT && t != FLOAT && t != STRING_KW && t != BOOL && t != COMMA && t != DOT)
+                    return false;
+            }
+            if (!closed) return false;
+            // 泛型后再跟数组后缀的罕见形态（List<int>[] xs）按同规则吃掉
+            while (TokenStream.LA(k) == LBRACKET && TokenStream.LA(k + 1) == RBRACKET) k += 2;
+        }
+
+        // 声明符 + ('='|';')——';' 即 forInit 分隔符本身（forVarDecl 消费它）
+        return TokenStream.LA(k) == IDENTIFIER &&
+               (TokenStream.LA(k + 1) == EQUAL || TokenStream.LA(k + 1) == SEMI);
     }
 
     // 访问/静态修饰词吸收（2026-10，"支持但不鼓励"）：public/private/protected/internal/static
     // 在函数与类型化声明位被解析并丢弃——顶层函数本就全局、无类模型，丢弃无语义损失，
-    // 兼容 C# 肌肉记忆。语义/类模型词（async/virtual/override/abstract/partial/unsafe）
-    // 刻意不吸收：async 吸收等于静默改写意图（异步行为），类模型词暗示抄类成员代码。
+    // 兼容 C# 肌肉记忆。const/readonly（NU-107，2026-12）同样吸收：LLM 写脚本常量的高频
+    // 输出，吸收=按普通变量处理，不引入编译期常量/只读语义（与 static 同一口径）。
+    // 语义/类模型词（async/virtual/override/abstract/partial/unsafe）刻意不吸收：
+    // async 吸收等于静默改写意图（异步行为），类模型词暗示抄类成员代码。
     // 词本身保持合法标识符地位（var public = 5 不受影响）——仅位置吸收，不进关键字表
     private static readonly System.Collections.Generic.HashSet<string> AccessModifierTexts =
-        new System.Collections.Generic.HashSet<string> { "public", "private", "protected", "internal", "static" };
+        new System.Collections.Generic.HashSet<string> { "public", "private", "protected", "internal", "static", "const", "readonly" };
 
     private bool IsAccessModifierAt(int k)
     {
@@ -380,11 +421,14 @@ forStatement : FOR LPAREN forInit forCond forIter RPAREN controlFlowBody ;
 
 forInit
     : forVarDecl                                                                   # forVarDeclInit
-    | { !IsForVarKeywordAhead() }? expression (compoundAssignOp expression)? SEMI  # forExprInit
+    | { !IsForVarDeclAhead() }? expression (compoundAssignOp expression)? SEMI  # forExprInit
     | SEMI                                                                         # forEmptyInit
     ;
 
-forVarDecl : (VAR | INT | FLOAT) IDENTIFIER (EQUAL expression)? SEMI ;
+// NU-113（2026-12）：循环变量声明与普通声明同一套类型语法（declaredVarType——点分/
+// 泛型/数组后缀全形态），此前只认 VAR/INT/FLOAT。类型绑定走既有 TryBindToDeclaredType，
+// for (long i = 0; ...) 产出真正的 long；不可解析类型照常在运行期报 type not found。
+forVarDecl : declaredVarType IDENTIFIER (EQUAL expression)? SEMI ;
 
 // Legacy quirk (REMOVED 2026-10, strict semicolons): the second header
 // semicolon used to be optional. Now required, as in C#.
@@ -651,7 +695,11 @@ newExpression
 // objectProperty is listed BEFORE expression so '{ X = 1 }' prefers the property
 // reading over an assignment expression (C# resolves by member lookup at bind time;
 // we resolve at build time: any property element => object initializer).
-newInitializer : LBRACE (initializerElement (COMMA initializerElement)*)? RBRACE ;
+// 尾逗号（NU-181，2026-12）：C# 允许初始化器元素列表以 ',' 结尾（LLM 多行排版的常见
+// 收尾）；此前每个 ',' 都强制后随元素，"…,\n};" 报裸 Unexpected token——真正的坑是
+// 尾逗号不是跨行（多行无尾逗号自 NU-90 起就解析）。argumentList 刻意不加：C# 的
+// 实参列表不允许尾逗号。
+newInitializer : LBRACE (initializerElement (COMMA initializerElement)* COMMA?)? RBRACE ;
 
 initializerElement
     : LBRACE expressionList RBRACE   # pairInitializer
@@ -663,12 +711,15 @@ initializerElement
 // RELAXED (phase 2): nested generic args allowed (legacy rejected them in 'new').
 newTypeName : (builtinType | IDENTIFIER (DOT IDENTIFIER)*) genericParamArgs? ;
 
-objectPropertyList : objectProperty (COMMA objectProperty)* ;
+// 尾逗号同 NU-181：匿名对象初始化器也是初始化器列表，C# 允许 ',' 结尾
+objectPropertyList : objectProperty (COMMA objectProperty)* COMMA? ;
 // RELAXED (phase 2): ':' accepted as property separator in addition to '='
 // (legacy requires '=', but the docs example used ':').
 objectProperty : (IDENTIFIER | STRING) (EQUAL | COLON) expression ;
 
-expressionList : expression (COMMA expression)* ;
+// 尾逗号（NU-181）：本规则只出现在初始化器上下文（shorthand/隐式数组/newArray/字典
+// pair），C# 全部允许 ',' 结尾；argumentList 是独立规则、不受影响
+expressionList : expression (COMMA expression)* COMMA? ;
 
 // ============================ String interpolation ============================
 
