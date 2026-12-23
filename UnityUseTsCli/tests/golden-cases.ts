@@ -203,6 +203,11 @@ export const GOLDEN_CASES: readonly GoldenCase[] = [
   { id: 'scan-player', argv: ['scan', 'playerbuild'], unity: [PLAYER] },
   { id: 'scan-none', argv: ['scan', 'zzz-no-such-instance'] },
   { id: 'scan-none-json', argv: ['--json', 'scan', 'zzz-no-such-instance'] },
+  // NU-190 triage, other branch: the probe pinned to "a Unity process is live"
+  // (the rig pins it to '0' otherwise). The non-matching query keeps this
+  // deterministic on machines with real editors; pair / auto-pair reuse the same
+  // strings but their none-branches see real pipes, so they cannot be goldened.
+  { id: 'scan-none-unity-running', argv: ['scan', 'zzz-no-such-instance'], env: { UNITYUSE_TEST_UNITY_RUNNING: '1' } },
   { id: 'scan-unknown-option', argv: ['scan', '--verbos'] },
   { id: 'scan-bad-switch', argv: ['scan', '--verbose=maybe'] },
 

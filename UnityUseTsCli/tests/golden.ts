@@ -35,12 +35,17 @@ export interface GoldenRecord {
   readonly saved: string | null
 }
 
-const SCRUBBED = ['UNITYUSE_JSON', 'UNITYUSE_LOG_FILE', 'UNITYUSE_DEBUG'] as const
+const SCRUBBED = ['UNITYUSE_JSON', 'UNITYUSE_LOG_FILE', 'UNITYUSE_DEBUG', 'UNITYUSE_TEST_UNITY_RUNNING'] as const
 
 /** The process environment without this CLI's switches, plus the case's own. */
 export function cleanEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env }
   for (const name of SCRUBBED) delete env[name]
+  // NU-190: the no-instances triage text depends on whether a Unity process is
+  // live — pin the probe OFF unless a case opts in with '1', so goldens record
+  // identically on machines with and without a running editor (both engines
+  // honor the same variable)
+  env['UNITYUSE_TEST_UNITY_RUNNING'] = '0'
   return { ...env, ...extra }
 }
 

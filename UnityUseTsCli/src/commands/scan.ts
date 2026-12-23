@@ -3,6 +3,7 @@
 import { getBoolFlag, parseFlags } from '../args.ts'
 import { scanPipesEnriched } from '../connection/manager.ts'
 import { isRemote } from '../connection/types.ts'
+import { isUnityRunning, noInstancesMessage } from '../connection/unityPresence.ts'
 import type { UnityCommand } from './index.ts'
 import { writeJson } from './shared.ts'
 
@@ -46,7 +47,9 @@ export const scanCommand: UnityCommand = {
     }
 
     if (pipes.length === 0) {
-      ctx.out('No Unity instances found. Make sure Unity Editor is running.')
+      // NU-190: editor running with zero pipes != editor not running — triage the
+      // message instead of sending the agent to loop on editor checks
+      ctx.out(noInstancesMessage(isUnityRunning(ctx)))
       return
     }
 

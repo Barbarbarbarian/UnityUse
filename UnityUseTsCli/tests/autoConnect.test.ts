@@ -40,8 +40,13 @@ interface Scene {
   saved(): Record<string, unknown> | null
 }
 
-async function scene(instances: readonly FakeInstance[], run: (scene: Scene) => Promise<void>, json = false): Promise<void> {
-  const harness = await makeHarness({ json })
+async function scene(
+  instances: readonly FakeInstance[],
+  run: (scene: Scene) => Promise<void>,
+  json = false,
+  env: Readonly<Record<string, string>> = {},
+): Promise<void> {
+  const harness = await makeHarness({ json, env })
   const fake = await startFakeUnity(instances, harness.dir)
   const path = connectionPath(harness.ctx)
   try {
@@ -219,6 +224,35 @@ test('no instance at all', async () => {
     assert.equal(harness.ctx.exitCode, 3)
     assert.equal(saved(), null)
   })
+})
+
+// NU-190: same discovery outcome, opposite machine truth — a Unity process IS
+// live, so the error points at the package install instead of "start the editor"
+const UNITY_RUNNING = 'Unity Editor is running, but no UnityUse pipe was found — the UnityUse package is probably '
+  + 'not installed in the open project(s). Install the package (docs: '
+  + 'https://github.com/Barbarbarbarian/UnityUse#getting-started) and reopen/reload the project.'
+
+test('editor process live, zero pipes: the error points at the package install', async () => {
+  await scene([], async ({ harness, saved }) => {
+    assert.equal(await getConnected(harness.ctx, seeing([])), null)
+    assert.equal(harness.stderr(), `Error: ${UNITY_RUNNING}\n`)
+    assert.equal(harness.ctx.exitCode, 3)
+    assert.equal(saved(), null)
+  }, false, { UNITYUSE_TEST_UNITY_RUNNING: '1' })
+})
+
+test('editor process live behind a bypassed pairing: both facts in one error', async () => {
+  await scene([], async ({ harness, save, dir }) => {
+    save(pairing('unity_use_gonegame_00000000', join(dir, 'gonegame')))
+    assert.equal(await getConnected(harness.ctx, seeing([])), null)
+    assert.equal(harness.ctx.exitCode, 3)
+    const bypass = `saved connection 'unity_use_gonegame_00000000' points at project '${join(dir, 'gonegame')}' which is not live (closed or moved)`
+    assert.equal(
+      harness.stderr(),
+      `(${bypass}; falling back to auto-pairing — run 'pair <project-path-or-pipe-name>' to switch permanently)\n`
+        + `Error: ${bypass}; and no other local instance is live. ${UNITY_RUNNING}\n`,
+    )
+  }, false, { UNITYUSE_TEST_UNITY_RUNNING: '1' })
 })
 
 test('no instance at all, behind a bypassed pairing: both facts in one error', async () => {

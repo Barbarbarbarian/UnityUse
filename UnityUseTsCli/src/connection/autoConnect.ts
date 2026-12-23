@@ -28,6 +28,7 @@ import type { ConnectOutcome, LiveConnection } from './manager.ts'
 import { scanPipes, scanPipesEnriched } from './manager.ts'
 import { formatCandidates, resolvePairTarget, reresolveConfig } from './pairing.ts'
 import { samePath } from './pipeName.ts'
+import { isUnityRunning, noInstancesMessage } from './unityPresence.ts'
 import type { ConnectResult, PipeInfo } from './types.ts'
 import { isRemote } from './types.ts'
 
@@ -179,10 +180,14 @@ export async function getConnected(ctx: RunContext, options: ConnectOptions = {}
         )
         return null
       default:
+        // NU-190 triage: editor running with zero pipes -> point at the package
+        // install ('pair' would fail identically here); editor off -> old text
         writeError(
           ctx,
           `${savedBypass !== null ? `${savedBypass}; and no other local instance is live. ` : ''}`
-          + "No local Unity instances found. Run 'pair' command first.",
+          + (isUnityRunning(ctx)
+            ? noInstancesMessage(true)
+            : "No local Unity instances found. Run 'pair' command first."),
           'connection',
         )
         return null

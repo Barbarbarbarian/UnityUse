@@ -173,7 +173,8 @@ Examples:
         switch (target.Kind)
         {
             case PairTargetKind.None:
-                WriteError("No Unity instances found. Make sure Unity Editor is running.", "connection");
+                // NU-190：分诊换词（编辑器在跑但管道零个 → 指路装包，不再误指"编辑器没开"）
+                WriteError(UnityPresence.NoInstancesMessage(UnityPresence.IsUnityRunning()), "connection");
                 return;
             case PairTargetKind.NotFound:
                 WriteError($"No live instance matches '{arg}'. Live instance(s):\n{PairingPolicy.FormatCandidates(probed)}\n" +

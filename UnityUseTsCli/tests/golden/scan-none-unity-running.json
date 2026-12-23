@@ -1,0 +1,11 @@
+{
+  "id": "scan-none-unity-running",
+  "env": {
+    "UNITYUSE_TEST_UNITY_RUNNING": "1"
+  },
+  "exitCode": 0,
+  "stdout": "Unity Editor is running, but no UnityUse pipe was found — the UnityUse package is probably not installed in the open project(s). Install the package (docs: https://github.com/Barbarbarbarian/UnityUse#getting-started) and reopen/reload the project.\n",
+  "stderr": "",
+  "requests": [],
+  "saved": null
+}

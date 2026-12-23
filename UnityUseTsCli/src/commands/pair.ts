@@ -9,6 +9,7 @@ import { saveConnection } from '../connection/config.ts'
 import { connectPipe, connectTcp, scanPipesEnriched } from '../connection/manager.ts'
 import { formatCandidates, resolvePairTarget, splitHostPort } from '../connection/pairing.ts'
 import { isRemote } from '../connection/types.ts'
+import { isUnityRunning, noInstancesMessage } from '../connection/unityPresence.ts'
 import type { ConnectResult } from '../connection/types.ts'
 import type { UnityCommand } from './index.ts'
 import { isFilled, writeJson } from './shared.ts'
@@ -53,7 +54,9 @@ export const pairCommand: UnityCommand = {
 
     switch (target.kind) {
       case 'none':
-        writeError(ctx, 'No Unity instances found. Make sure Unity Editor is running.', 'connection')
+        // NU-190: triage the message (editor running with zero pipes -> point at
+        // the package install, not at "editor not running")
+        writeError(ctx, noInstancesMessage(isUnityRunning(ctx)), 'connection')
         return
       case 'not-found':
         writeError(

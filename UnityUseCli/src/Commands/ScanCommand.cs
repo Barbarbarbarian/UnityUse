@@ -1,4 +1,5 @@
 using UnityUse.Cli.CliFramework;
+using UnityUse.Cli.Services;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
@@ -85,7 +86,8 @@ Examples:
 
         if (pipes.Count == 0)
         {
-            Console.WriteLine("No Unity instances found. Make sure Unity Editor is running.");
+            // NU-190：编辑器在跑但管道零个 ≠ 编辑器没开——分诊换词，别把 agent 指去反复检查编辑器
+            Console.WriteLine(UnityPresence.NoInstancesMessage(UnityPresence.IsUnityRunning()));
             return;
         }
 

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { CLOSED_STDIN } from '../src/context.ts'
 import type { RunContext, StdinSource } from '../src/context.ts'
 
-const SCRUBBED = ['UNITYUSE_JSON', 'UNITYUSE_LOG_FILE', 'UNITYUSE_DEBUG'] as const
+const SCRUBBED = ['UNITYUSE_JSON', 'UNITYUSE_LOG_FILE', 'UNITYUSE_DEBUG', 'UNITYUSE_TEST_UNITY_RUNNING'] as const
 
 /** Bind a port to learn a free one, then release it: a "connection refused" target. */
 export async function reserveReleasedPort(): Promise<number> {
@@ -50,6 +50,9 @@ export async function makeHarness(options: HarnessOptions = {}): Promise<Harness
   const dir = mkdtempSync(join(tmpdir(), 'unityuse-test-'))
   const env: NodeJS.ProcessEnv = { ...process.env }
   for (const name of SCRUBBED) delete env[name]
+  // NU-190: pin the Unity-process probe off unless a test opts in, so the
+  // no-instances triage texts are machine-independent here too
+  env['UNITYUSE_TEST_UNITY_RUNNING'] = '0'
   Object.assign(env, options.env)
   let stdout = ''
   let stderr = ''

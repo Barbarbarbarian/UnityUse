@@ -182,9 +182,20 @@ public abstract class UnityCommandBase : Command
                         "Specify one: pair <project-path-or-pipe-name>\n" + PairingPolicy.FormatCandidates(probed), "connection");
                     return null;
                 default: // None（本地实例为零）
-                    WriteError(
-                        (savedBypass != null ? savedBypass + "; and no other local instance is live. " : "") +
-                        "No local Unity instances found. Run 'pair' command first.", "connection");
+                    // NU-190：分诊——编辑器在跑但管道零个时指路装包（pair 此时同样连不上，
+                    // 不再误导 "Run 'pair'"）；编辑器没开则保留旧文案与 pair 指引
+                    if (UnityPresence.IsUnityRunning())
+                    {
+                        WriteError(
+                            (savedBypass != null ? savedBypass + "; and no other local instance is live. " : "") +
+                            UnityPresence.NoInstancesMessage(true), "connection");
+                    }
+                    else
+                    {
+                        WriteError(
+                            (savedBypass != null ? savedBypass + "; and no other local instance is live. " : "") +
+                            "No local Unity instances found. Run 'pair' command first.", "connection");
+                    }
                     return null;
             }
         }
