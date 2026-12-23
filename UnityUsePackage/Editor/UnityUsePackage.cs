@@ -33,7 +33,10 @@ namespace UnityUse.Editor
             // 防止后台线程的异步管道回调在域卸载后访问已失效的托管对象
             AssemblyReloadEvents.beforeAssemblyReload += OnBeforeAssemblyReload;
 
-            Debug.Log($"{LogPrefix} Package initialized. Pipe: {service.PipeName}");
+            // NU-191：指路并入现有行尾，不加新行——init 日志每次域重载都打，独立一行会反复刷。
+            // 编辑器本地增强独立可用，Console 里这里是唯一告诉人类"此包可被 AI agent 驱动"的入口
+            Debug.Log($"{LogPrefix} Package initialized. Pipe: {service.PipeName} — install the CLI or MCP server " +
+                      $"to let AI agents drive this editor (docs: https://github.com/Barbarbarbarian/UnityUse#getting-started)");
         }
 
         private static void OnBeforeAssemblyReload()
