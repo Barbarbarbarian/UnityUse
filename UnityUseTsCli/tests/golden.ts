@@ -179,6 +179,9 @@ export function normalizeGolden(text: string, scope: NormalizeScope): string {
     .replace(/UnityUse (\S+) \(build (\S+)\)/g, 'UnityUse <VERSION> (build <BUILD>)')
     .replace(/"cli_version": "([^"]*)"/g, '"cli_version": "<VERSION>"')
     .replace(/"build": "([^"]*)"/g, '"build": "<BUILD>"')
+    // NU-192: which CLI build flagged the skew is no contract (the recorded C#
+    // engine and the replaying TS engine carry different build identities)
+    .replace(/version skew: CLI (\S+) vs package/g, 'version skew: CLI <VERSION> vs package')
     // An id the engine minted itself (await_log's synthesized document never reaches Unity)
     .replace(/"id": ?"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"/g, '"id":"<ID>"')
     // How long a wait took is no contract, only that it took within the budget

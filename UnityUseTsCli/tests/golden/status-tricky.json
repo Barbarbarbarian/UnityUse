@@ -2,7 +2,7 @@
   "id": "status-tricky",
   "env": {},
   "exitCode": 0,
-  "stdout": "== editor ==\nunity: 2022.3.62f3c1\nscene: 场景 \"一\" \\ \n\t😀\npipeline: URP & ' + ` <b>\nproject: D:\\Dev\\场景\npackage: link (junction/symlink) at Packages\\UnityUsePackage v1.0.1\n== play ==\npaused: False\n== compile ==\nstate: stale\nstale: Assembly-CSharp, 游戏.Editor\n== usl ==\n",
+  "stdout": "== editor ==\nunity: 2022.3.62f3c1\nscene: 场景 \"一\" \\ \n\t😀\npipeline: URP & ' + ` <b>\nproject: D:\\Dev\\场景\npackage: link (junction/symlink) at Packages\\UnityUsePackage v1.0.1\nversion skew: CLI <VERSION> vs package 1.0.1 — align by updating the older side (CLI: release page; package: UPM/archive)\n== play ==\npaused: False\n== compile ==\nstate: stale\nstale: Assembly-CSharp, 游戏.Editor\n== usl ==\n",
   "stderr": "提示：可复用的脚本是 <b>addons</b> & more 'quoted' `code` 😀\n",
   "requests": [
     {

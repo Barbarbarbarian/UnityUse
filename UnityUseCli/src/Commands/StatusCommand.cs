@@ -1,4 +1,5 @@
 using System.Text.Json;
+using UnityUse.Cli.CliFramework;
 using UnityUse.Core.Services;
 
 namespace UnityUse.Cli.Commands;
@@ -21,8 +22,9 @@ public class StatusCommand : UnityCommandBase
         usage: "status [--task-id ID | --tasks]",
         detailDescription: @"One-shot read-only snapshot of the connected Unity instance. Sections differ by platform:
 - Editor: identity (unity version / scene / render pipeline / project path / interaction
-  mode / run_in_background / package link + the UnityUse package version — compare it with
-  `version` to spot a CLI that is newer than the package in the project) + play (is_paused /
+  mode / run_in_background / package link + the UnityUse package version — a version-skew
+  line flags it when it differs from this CLI's version: align by updating the older side)
+  + play (is_paused /
   is_updating) + compile
   (the relational source-vs-dll mtime verdict refresh_assets carries — read it instead of
   hand-rolled wall-clock thresholds, see SKILL Top Gotcha #11) + usl.
@@ -82,6 +84,17 @@ Task IDs are the only agent-facing lifecycle handles; wire request IDs stay inte
 
             try
             {
+                // NU-192：真代差时在 --json 文档上补两字段（cli_version / version_skew）——
+                // 同版与不可比（Player、旧包缺 package_version）保持零新增输出
+                if (CliOptions.JsonMode)
+                {
+                    var injected = InjectVersionSkew(response);
+                    if (injected != null)
+                    {
+                        Console.WriteLine(injected);
+                        return;
+                    }
+                }
                 if (EmitRawJsonIfEnabled(response)) return;
                 if (ProcessResponse(response)) return;
 
@@ -102,6 +115,38 @@ Task IDs are the only agent-facing lifecycle handles; wire request IDs stay inte
                 Console.WriteLine(response);
             }
         });
+    }
+
+    /// <summary>
+    /// NU-192：--json 文档的代差补注。只在「成功响应 + 编辑器变体 + package_version 在场
+    /// 且与 CLI 版本不等」时触发：在根对象末尾追加 cli_version 与 version_skew 两个字段。
+    /// 同版 / 不可比（Player、旧包缺字段）→ 零新增（「同版零新增输出」对两种模式同构）。
+    /// 字符串拼接而非重序列化：原文档字节原样保留，TS 引擎做同一拼接即可逐字节一致；
+    /// 冒号后带空格的形态与 version 命令的输出一致（golden 归一化规则按该形态匹配）。
+    /// </summary>
+    private static string? InjectVersionSkew(string response)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(response);
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object) return null;
+            if (!root.TryGetProperty("success", out var ok) || ok.ValueKind != JsonValueKind.True) return null;
+            if (!root.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object) return null;
+            if (!result.TryGetProperty("editor", out var ed) || ed.ValueKind != JsonValueKind.Object) return null;
+            if (!ed.TryGetProperty("package_version", out var pv) || pv.ValueKind != JsonValueKind.String ||
+                pv.GetString() is not { Length: > 0 } pkg || pkg == CliFramework.CliVersion.Version)
+                return null;
+
+            var trimmed = response.TrimEnd();
+            if (!trimmed.EndsWith("}")) return null;
+            return trimmed[..^1] +
+                   $", \"cli_version\": \"{CliFramework.CliVersion.Version}\", \"version_skew\": true}}";
+        }
+        catch (JsonException)
+        {
+            return null; // 非常规信封：交给原样输出路径
+        }
     }
 
     private static void RenderStatus(JsonElement r)
@@ -152,6 +197,15 @@ Task IDs are the only agent-facing lifecycle handles; wire request IDs stay inte
                     ? $" v{pv.GetString()}" : "";
                 Console.WriteLine($"package: {(plink.GetBoolean() ? "link (junction/symlink)" : "plain import")}" +
                                   $"{(path != null ? $" at {path}" : "")}{pkgVersion}");
+                // NU-192：代差是行为怪异的第一嫌疑（新命令不存在、新 hint 不出现、协议行为
+                // 不一致）——agent 不会主动对数，并排展示之外主动比一次。只报「不等」，
+                // 不判方向（prerelease/build 元数据解析有坑，v1 裁决）
+                if (pv.ValueKind == JsonValueKind.String && pv.GetString() is { Length: > 0 } pkg &&
+                    pkg != CliFramework.CliVersion.Version)
+                {
+                    Console.WriteLine($"version skew: CLI {CliFramework.CliVersion.Version} vs package {pkg} — " +
+                                      "align by updating the older side (CLI: release page; package: UPM/archive)");
+                }
             }
         }
 

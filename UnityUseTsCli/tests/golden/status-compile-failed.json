@@ -2,7 +2,7 @@
   "id": "status-compile-failed",
   "env": {},
   "exitCode": 0,
-  "stdout": "== editor ==\nunity: 6000.0.30f1\npipeline: HDRP\nproject: D:\\Dev\\UnitySandbox\ninteraction_mode: default\nrun_in_background: False\nplaying: True\npackage: plain import at Packages/com.cybermaestro.unityuse v1.0.0\n== play ==\npaused: True\nupdating: True\n== compile ==\nstate: failed\n3 assemblies failed in the last compile round\nstale: Assembly-CSharp\nnever: New.Plugin\nfailed: Foo.Editor, Bar.Tests\nblocked (not compiled this round — upstream failed, fix the failed ones first): Baz.Editor\nfirst_error: Assets/Editor/Broken.cs(12,9): error CS1002: ; expected\ncompile_requested: True\ncompile_settling: True\n== usl ==\nunavailable: usl_status failed: Object disposed\n",
+  "stdout": "== editor ==\nunity: 6000.0.30f1\npipeline: HDRP\nproject: D:\\Dev\\UnitySandbox\ninteraction_mode: default\nrun_in_background: False\nplaying: True\npackage: plain import at Packages/com.cybermaestro.unityuse v1.0.0\nversion skew: CLI <VERSION> vs package 1.0.0 — align by updating the older side (CLI: release page; package: UPM/archive)\n== play ==\npaused: True\nupdating: True\n== compile ==\nstate: failed\n3 assemblies failed in the last compile round\nstale: Assembly-CSharp\nnever: New.Plugin\nfailed: Foo.Editor, Bar.Tests\nblocked (not compiled this round — upstream failed, fix the failed ones first): Baz.Editor\nfirst_error: Assets/Editor/Broken.cs(12,9): error CS1002: ; expected\ncompile_requested: True\ncompile_settling: True\n== usl ==\nunavailable: usl_status failed: Object disposed\n",
   "stderr": "",
   "requests": [
     {

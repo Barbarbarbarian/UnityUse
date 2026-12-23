@@ -9,6 +9,7 @@ import { getFlag, parseFlags } from '../args.ts'
 import { ExitNow, writeError } from '../context.ts'
 import type { RunContext } from '../context.ts'
 import { runWithConnection } from '../connection/autoConnect.ts'
+import { VERSION } from '../buildInfo.ts'
 import { formatDouble } from '../dotnetNumber.ts'
 import { emitRawJson, processResponse, stringProperty } from '../envelope.ts'
 import { JsonElement } from '../jsonElement.ts'
@@ -42,6 +43,16 @@ export const statusCommand: UnityCommand = {
       const response = await sendToUnity(ctx, connection, 'status', parameters)
       if (response === null) return
       try {
+        // NU-192: on a real skew, append cli_version / version_skew to the --json
+        // document — same version / not comparable keep zero new output (mirrors
+        // the C# engine, byte-identical via the same string splice)
+        if (ctx.jsonMode) {
+          const injected = injectVersionSkew(response)
+          if (injected !== null) {
+            ctx.out(injected)
+            return
+          }
+        }
         if (emitRawJson(ctx, response)) return
         if (processResponse(ctx, response)) return
 
@@ -55,6 +66,27 @@ export const statusCommand: UnityCommand = {
       }
     })
   },
+}
+
+/** NU-192: the --json skew annotation. Only on a successful editor response whose
+ * package_version differs from this CLI's VERSION: append cli_version and
+ * version_skew to the root object. Same splice as the C# engine (space after the
+ * colon — the golden normalization matches that shape); anything unexpected
+ * returns null and the response flows through the normal paths. */
+function injectVersionSkew(response: string): string | null {
+  try {
+    const root = JsonElement.parse(response)
+    if (root.get('success').kind !== 'true') return null
+    const pkg = root.get('result').get('editor').get('package_version')
+    if (pkg.kind !== 'string') return null
+    const value = pkg.getString()
+    if (value.length === 0 || value === VERSION) return null
+    const trimmed = response.trimEnd()
+    if (!trimmed.endsWith('}')) return null
+    return trimmed.slice(0, -1) + `, "cli_version": "${VERSION}", "version_skew": true}`
+  } catch {
+    return null
+  }
 }
 
 function renderStatus(ctx: RunContext, r: JsonElement): void {
@@ -102,6 +134,11 @@ function renderStatus(ctx: RunContext, r: JsonElement): void {
         `package: ${isLink.kind === 'true' ? 'link (junction/symlink)' : 'plain import'}`
         + `${path !== null ? ` at ${path}` : ''}${pkgVersion}`,
       )
+      // NU-192: skew is the first suspect behind "new command missing / new hint absent /
+      // protocol behaving differently" — agents do not diff numbers on their own
+      if (isFilled(version) && version !== VERSION) {
+        ctx.out(`version skew: CLI ${VERSION} vs package ${version} — align by updating the older side (CLI: release page; package: UPM/archive)`)
+      }
     }
   }
 
