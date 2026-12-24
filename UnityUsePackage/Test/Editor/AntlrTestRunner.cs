@@ -20,10 +20,13 @@ namespace UnityUse.Test.Editor
     /// </summary>
     public static class AntlrTestRunner
     {
-        /// <summary>同步运行 UnityMcp.Runtime.Tests + UnityMcp.Editor.Tests 中的全部 [Test]，返回汇总。</summary>
-        public static string RunRuntimeTests()
+        /// <summary>
+        /// 同步运行 UnityMcp.Runtime.Tests + UnityMcp.Editor.Tests 中的全部 [Test]，返回汇总。
+        /// fixtureFilter 非空时只跑全名包含该子串的夹具（连接中的编辑器里做定点回归用）。
+        /// </summary>
+        public static string RunRuntimeTests(string? fixtureFilter = null)
         {
-            return RunAllTests(out _, out _);
+            return RunAllTests(out _, out _, fixtureFilter);
         }
 
         /// <summary>
@@ -58,7 +61,7 @@ namespace UnityUse.Test.Editor
             UnityEditor.EditorApplication.Exit(failed > 0 ? 1 : 0);
         }
 
-        internal static string RunAllTests(out int passed, out int failed)
+        internal static string RunAllTests(out int passed, out int failed, string? fixtureFilter = null)
         {
             passed = 0;
             failed = 0;
@@ -70,7 +73,7 @@ namespace UnityUse.Test.Editor
                 var assembly = AppDomain.CurrentDomain.GetAssemblies()
                     .FirstOrDefault(a => a.GetName().Name == assemblyName);
                 if (assembly == null) continue;
-                RunAssembly(assembly, ref passed, ref failed, ref ignored, failures);
+                RunAssembly(assembly, ref passed, ref failed, ref ignored, failures, fixtureFilter);
             }
 
             var summary = $"finished passed={passed} failed={failed}";
@@ -90,11 +93,14 @@ namespace UnityUse.Test.Editor
             return null;
         }
 
-        private static void RunAssembly(Assembly assembly, ref int passed, ref int failed, ref int ignored, StringBuilder failures)
+        private static void RunAssembly(Assembly assembly, ref int passed, ref int failed, ref int ignored, StringBuilder failures,
+            string? fixtureFilter)
         {
             foreach (var type in assembly.GetTypes())
             {
                 if (!type.IsClass || type.IsAbstract) continue;
+                if (fixtureFilter != null &&
+                    type.FullName?.IndexOf(fixtureFilter, StringComparison.Ordinal) < 0) continue;
                 // NUnit 中 [TestFixture] 可选：任何含 [Test] 方法的具体类都视为 fixture
                 var testMethods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance)
                     .Where(m => m.GetCustomAttribute<NUnit.Framework.TestAttribute>() != null)
