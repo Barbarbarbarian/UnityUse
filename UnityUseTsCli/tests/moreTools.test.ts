@@ -24,8 +24,9 @@ import type { CliIo } from '../src/io.ts'
 import { JsonElement, JsonReadError } from '../src/jsonElement.ts'
 import { run } from '../src/run.ts'
 import { DOC_PRINTINGS, docPrintingText } from './docSections.ts'
+import { okFrame, startFakeUnity } from './fake-unity.ts'
 import { makeHarness } from './helpers.ts'
-import { okFrame } from './fake-unity.ts'
+import type { Harness } from './helpers.ts'
 
 // ── number parsing ─────────────────────────────────────────────────────────────
 
@@ -201,6 +202,57 @@ test('is the target remote: a TCP host that is not this machine', async () => {
   assert.equal(await connectionIsRemote({ ...connection, tcpHost: hostname() }), false)
   // an address that is not this machine's (TEST-NET-1, pure literal — no network lookup)
   assert.equal(await connectionIsRemote({ ...connection, tcpHost: '192.0.2.1' }), true)
+})
+
+// ── await_log ──────────────────────────────────────────────────────────────────
+
+/** The engine driven through a harness's streams, the way the entry point does it. */
+function driven(harness: Harness, argv: readonly string[]): Promise<number> {
+  const io: CliIo = { out: harness.ctx.out, write: harness.ctx.write, err: harness.ctx.err }
+  return run(argv, io, { cwd: harness.dir, env: harness.ctx.env, log: harness.ctx.log, stdin: harness.ctx.stdin })
+}
+
+async function until(read: () => boolean, what: string, budgetMs = 60_000): Promise<void> {
+  const limit = Date.now() + budgetMs
+  while (!read()) {
+    if (Date.now() > limit) throw new Error(`timed out waiting for ${what}`)
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+test('await_log: a connection failure inside the wait window leaves no exit code behind once the marker arrives', async () => {
+  // An Editor inside a reload window: the pipe is alive, nothing answers. It comes
+  // back while the wait is on — a transition no golden can stage, and the point of
+  // this test: the failed attempts report a typed, retryable connection failure,
+  // and that code must not outlive the wait once the marker is in.
+  const message = '[UnityUse] task completed id=play_mode_7c1e status=completed'
+  // projectIsRunDir: the command runs inside the instance's project, so the pair is
+  // unique even with a real Editor's pipe sitting next to it
+  const instance: { name: string; silent: boolean; projectIsRunDir: boolean; respond: Record<string, string> } = {
+    name: 'reloadinggame',
+    silent: true,
+    projectIsRunDir: true,
+    respond: { get_logs: okFrame({ success: true, logs: [{ timestamp: '2026-01-02T03:05:00.0000000+00:00', level: 'Log', message }], count: 1 }) },
+  }
+  const harness = await makeHarness()
+  const fake = await startFakeUnity([instance], harness.dir)
+  try {
+    const waiting = driven(harness, ['--json', 'await_log', '--filter', 'task completed id=play_mode_7c1e', '--since', '2026-01-02T03:04:05.6789012+00:00', '--timeout=30'])
+    await until(() => harness.stderrLines().some((line) => line.includes('instance resolution failed')), 'the failed first resolution')
+    assert.equal(fake.requests.filter((request) => request.command === 'get_logs').length, 0, 'nothing was asked yet: the editor was not answering')
+
+    instance.silent = false
+    const code = await waiting
+
+    assert.equal(code, 0, 'a wait that ends in a match is a success, whatever the earlier attempts reported')
+    const document = JSON.parse(harness.stdout()) as { success: boolean; result: { count: number; logs: { message: string }[] } }
+    assert.equal(document.success, true)
+    assert.equal(document.result.count, 1)
+    assert.equal(document.result.logs[0]!.message, message)
+  } finally {
+    await fake.close()
+    harness.close()
+  }
 })
 
 // ── the documentation ──────────────────────────────────────────────────────────

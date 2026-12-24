@@ -197,6 +197,11 @@ Examples:
                 matchedCount = matched.Count;
                 if (matched.Count > 0)
                 {
+                    // 等到了就是成功：首连/轮询窗口里的连接失败经 WriteError 留下过类型化退出码
+                    //（进入 Play 的域重载窗口里首连撞上"主循环不泵命令"是常态），不复位的话
+                    // stdout 是成功文档、进程却以 3（连接丢失，retryable）退出——按退出码分支的
+                    // 调用方会把一次成功的等待当成失败重试
+                    Environment.ExitCode = ExitCodes.Success;
                     PrintMatched(matched, sw.Elapsed.TotalMilliseconds, since, nextOccurrenceFloor);
                     return;
                 }

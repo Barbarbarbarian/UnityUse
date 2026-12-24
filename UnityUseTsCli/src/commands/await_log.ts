@@ -27,6 +27,7 @@ import type { LiveConnection } from '../connection/manager.ts'
 import { formatDouble, formatFixed, roundBankers } from '../dotnetNumber.ts'
 import { tryParseTimestamp } from '../dotnetText.ts'
 import { stringProperty, writeValueDefaultEncoded } from '../envelope.ts'
+import { EXIT_SUCCESS } from '../exitCodes.ts'
 import { JsonElement, JsonSyntaxError } from '../jsonElement.ts'
 import { logDebug } from '../logger.ts'
 import type { UnityCommand } from './index.ts'
@@ -161,6 +162,12 @@ async function awaitLog(
       firstPoll = false
       matchedCount = found.matched.length
       if (found.matched.length > 0) {
+        // A match is success: the connection failures inside the first-connect / poll window went
+        // through writeError and left a typed exit code behind (landing in the reload window when
+        // entering Play mode is the normal case). Without the reset, stdout carries the success
+        // document while the process exits 3 (connection lost, retryable) — a caller that branches
+        // on the exit code retries a wait that succeeded.
+        ctx.exitCode = EXIT_SUCCESS
         printMatched(ctx, found.matched, Date.now() - startedAt, since, nextOccurrenceFloor)
         return
       }
