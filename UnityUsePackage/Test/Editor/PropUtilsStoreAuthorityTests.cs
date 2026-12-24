@@ -46,6 +46,17 @@ namespace UnityUse.Test.Editor
             // 整数槽：给"setter 之后的序列化项失败"的批量用例当失败项（值不解析）
             public int count => m_Count;
 
+            // 值类型字段 + 返回自身/返回 struct 的方法：给"链根不是变量"的成员写入用例用
+            public Vector3 vec = new Vector3(1f, 2f, 3f);
+            public int selfCalls;
+
+            public StoreAuthorityDerived Self()
+            {
+                selfCalls++;
+                return this;
+            }
+
+            public Vector3 Vec() => vec;
         }
 
         [SetUp]
@@ -504,6 +515,200 @@ namespace UnityUse.Test.Editor
             finally
             {
                 Destroy("AuthorityExecTMP");
+            }
+        }
+
+        #endregion
+
+        #region obj.Prop.x = v：属性返回的 struct 不是变量
+
+        // 无参 [Test] ×2 而非 [TestCase]：headless 运行器只反射无参 [Test]（参数化用例会被无声丢弃）
+        private void AssertStructMemberThroughPropertyThrows(string statement)
+        {
+            try
+            {
+                var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                    "var go = new GameObject(\"AuthorityExecCS1612\", typeof(RectTransform));\n" +
+                    "var rt = go.GetComponent<RectTransform>();\n" +
+                    statement + "\n" +
+                    "return rt.localPosition.x;"));
+                StringAssert.Contains("CS1612", ex!.Message);
+                StringAssert.Contains("RectTransform.localPosition", ex.Message);
+                StringAssert.Contains("obj.localPosition", ex.Message, "给出整值替换写法");
+            }
+            finally
+            {
+                Destroy("AuthorityExecCS1612");
+            }
+        }
+
+        [Test]
+        public void Executor_StructMemberThroughProperty_ThrowsCS1612InsteadOfSilentNoOp()
+            => AssertStructMemberThroughPropertyThrows("rt.localPosition.x = 1f;");
+
+        [Test]
+        public void Executor_StructMemberThroughProperty_CompoundAssign_ThrowsCS1612Too()
+            => AssertStructMemberThroughPropertyThrows("rt.localPosition.x += 1f;");
+
+        [Test]
+        public void Executor_StructMemberThroughProperty_PlainTransformToo()
+        {
+            // 不是 RectTransform 特有：此前任何对象上 obj.Prop.x = v 都是对副本赋值后静默丢弃
+            try
+            {
+                var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                    "var t = new GameObject(\"AuthorityExecCS1612Plain\").transform;\n" +
+                    "t.localPosition.x = 1f;\n" +
+                    "return t.localPosition.x;"));
+                StringAssert.Contains("CS1612", ex!.Message);
+                StringAssert.Contains("Transform.localPosition", ex.Message);
+            }
+            finally
+            {
+                Destroy("AuthorityExecCS1612Plain");
+            }
+        }
+
+        [Test]
+        public void Executor_StructMemberThroughField_ReadModifiesWritesBack()
+        {
+            // 值类型字段是变量：C# 允许原地修改（d.publicVector.x = 42 合法），读-改-写回
+            try
+            {
+                var result = _testHelper.ExecuteScript(
+                    "var go = new GameObject(\"AuthorityExecField\");\n" +
+                    "var d = go.AddComponent(getType(\"UnityUse.Test.Dummies.DummyMonoBehaviour\"));\n" +
+                    "d.publicVector.x = 42f;\n" +
+                    "d.publicVector.z += 5f;\n" +
+                    "return d.publicVector.ToString(\"F1\");");
+                Assert.AreEqual("(42.0, 2.0, 8.0)", result);
+
+                var dummy = GameObject.Find("AuthorityExecField")!.GetComponent<Dummies.DummyMonoBehaviour>();
+                Assert.AreEqual(new Vector3(42f, 2f, 8f), dummy.publicVector, "序列化字段本身被写回");
+            }
+            finally
+            {
+                Destroy("AuthorityExecField");
+            }
+        }
+
+        [Test]
+        public void Executor_StructMemberThroughProperty_CallRootedChain_ThrowsCS1612()
+        {
+            // 链根是方法调用（agent 最常写的形态）：go.GetComponent<RectTransform>().localPosition.x = 1f
+            // 此前落到"整条求值后对副本赋值"，静默丢弃
+            try
+            {
+                var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                    "var go = new GameObject(\"AuthorityExecCallRoot\", typeof(RectTransform));\n" +
+                    "go.GetComponent<RectTransform>().localPosition.x = 1f;\n" +
+                    "return 0;"));
+                StringAssert.Contains("CS1612", ex!.Message);
+                StringAssert.Contains("RectTransform.localPosition", ex.Message);
+            }
+            finally
+            {
+                Destroy("AuthorityExecCallRoot");
+            }
+        }
+
+        [Test]
+        public void Executor_StructMemberThroughField_CallRootedChain_ReadModifiesWritesBack_EvaluatingRootOnce()
+        {
+            // 字段根 + 调用根 + 自增：读-改-写回；链根（宿主）只求值一次，副作用不翻倍
+            try
+            {
+                var result = _testHelper.ExecuteScript(
+                    "var go = new GameObject(\"AuthorityExecCallField\");\n" +
+                    "var d = go.AddComponent(getType(\"StoreAuthorityDerived\"));\n" +
+                    "d.Self().vec.x = 42f;\n" +
+                    "d.Self().vec.y += 5f;\n" +
+                    "d.vec.z++;\n" +
+                    "return d.vec.ToString(\"F0\") + \" calls=\" + d.selfCalls;");
+                Assert.AreEqual("(42, 7, 4) calls=2", result);
+            }
+            finally
+            {
+                Destroy("AuthorityExecCallField");
+            }
+        }
+
+        [Test]
+        public void Executor_StructMemberThroughProperty_Increment_ThrowsCS1612()
+        {
+            // 自增/自减走同一条路：此前 rt.localPosition.x++ 对副本自增后静默丢弃
+            try
+            {
+                var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                    "var go = new GameObject(\"AuthorityExecIncr\", typeof(RectTransform));\n" +
+                    "var rt = go.GetComponent<RectTransform>();\n" +
+                    "rt.localPosition.x++;\n" +
+                    "return 0;"));
+                StringAssert.Contains("CS1612", ex!.Message);
+                StringAssert.Contains("RectTransform.localPosition", ex.Message);
+            }
+            finally
+            {
+                Destroy("AuthorityExecIncr");
+            }
+        }
+
+        [Test]
+        public void Executor_ComputedStructRoot_MemberWrite_ThrowsCS1612()
+        {
+            // 链根本身就是计算出来的 struct（方法返回值 / 字典索引器的副本）：C# 都是 CS1612
+            try
+            {
+                var ex = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                    "var go = new GameObject(\"AuthorityExecStructRoot\");\n" +
+                    "var d = go.AddComponent(getType(\"StoreAuthorityDerived\"));\n" +
+                    "d.Vec().x = 9f;\n" +
+                    "return 0;"));
+                StringAssert.Contains("CS1612", ex!.Message);
+                StringAssert.Contains("Vector3", ex.Message);
+
+                var indexer = Assert.Throws<ScriptRuntimeException>(() => _testHelper.ExecuteScript(
+                    "var dict = new Dictionary<string, Vector3>();\n" +
+                    "dict[\"a\"] = Vector3.one;\n" +
+                    "dict[\"a\"].x = 5f;\n" +
+                    "return 0;"));
+                StringAssert.Contains("CS1612", indexer!.Message);
+            }
+            finally
+            {
+                Destroy("AuthorityExecStructRoot");
+            }
+        }
+
+        [Test]
+        public void Executor_StructVariable_MemberWrite_StillAssignsInPlace()
+        {
+            // 回归锁：链根是持有 struct 的变量时，成员写入照旧落到变量上
+            var result = _testHelper.ExecuteScript(
+                "var v = new Vector3(1f, 2f, 3f);\n" +
+                "v.x = 10f;\n" +
+                "v.y++;\n" +
+                "return v.ToString(\"F0\");");
+            Assert.AreEqual("(10, 3, 3)", result);
+        }
+
+        [Test]
+        public void Executor_ReferenceMemberChain_StillAssignsThroughChain()
+        {
+            // 回归锁：引用类型中间成员的链式赋值照旧（不是本次修复面）
+            try
+            {
+                var result = _testHelper.ExecuteScript(
+                    "var go = new GameObject(\"AuthorityExecChain\");\n" +
+                    "var child = new GameObject(\"AuthorityExecChainChild\");\n" +
+                    "child.transform.SetParent(go.transform, false);\n" +
+                    "child.transform.parent.name = \"AuthorityRenamed\";\n" +
+                    "return GameObject.Find(\"AuthorityRenamed\") != null;");
+                Assert.AreEqual(true, result);
+            }
+            finally
+            {
+                Destroy("AuthorityRenamed");
             }
         }
 

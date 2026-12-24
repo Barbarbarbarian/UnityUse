@@ -86,7 +86,7 @@ namespace UnityUse.ScriptExecutor
                     // 此前对元素副本 SetProperty 后静默丢弃；List<T> 索引器根保持 CS1612 报错）
                     if (TryAssignStructArrayElementMember(memberAccess, value, null))
                         break;
-                    AssignMemberToObject(EvaluateExpression(memberAccess.Target), memberAccess, value);
+                    AssignMemberChain(memberAccess, value, null);
                     break;
 
                 case IndexerExpression indexer:
@@ -106,7 +106,7 @@ namespace UnityUse.ScriptExecutor
         /// 成员写入（owner 已求值）。从 AssignValue 因子化:复合赋值/自增需要 owner 只求值一次,
         /// 写侧不再重复求值目标链。行为与原分支完全一致(静态成员/SerializedObject/反射三分诊断)。
         /// </summary>
-        private void AssignMemberToObject(object targetObj, MemberAccessExpression memberAccess, object value)
+        private void AssignMemberToObject(object? targetObj, MemberAccessExpression memberAccess, object value)
         {
             // 静态成员赋值：目标求值为类型引用（Type.StaticField = x /
             // Type.StaticProp = x）。此前会落入实例路径并静默失败。
@@ -510,14 +510,145 @@ namespace UnityUse.ScriptExecutor
                     // struct 数组元素根的复合赋值同样走原地改写（地址只求值一次）
                     if (TryAssignStructArrayElementMember(member, null, binary))
                         return true;
-                    var ownerObj = EvaluateExpression(member.Target);
-                    var current = ReadMemberWithOwner(ownerObj, member);
-                    var newValue = ComputeCompoundValue(current, binary);
-                    AssignMemberToObject(ownerObj, member, newValue);
+                    AssignMemberChain(member, null, current => ComputeCompoundValue(current, binary));
                     return true;
                 }
                 default:
                     return false;
+            }
+        }
+
+        /// <summary>
+        /// 成员链赋值 a.b.c = v（复合赋值 / 自增传 compute：由叶子成员的当前值算出要写入的新值，
+        /// 恰好调用一次）：从链根起逐级求值，链根只求值一次。途中遇到值类型成员（a.b 是 struct）就到了
+        /// C# 的分界线——再往里的 .c 改的是求值出来的副本：a.b 是变量（字段、数组元素……）→ C# 允许
+        /// 原地修改，这里读副本→改→整体写回；a.b 是属性（返回值）→ C# 是 CS1612 编译错，这里响亮报错
+        /// 并给整值替换写法。此前两种都落到"对副本 SetProperty 后静默丢弃"（rt.localPosition.x = 1f
+        /// 什么都不发生，任何对象、任何链根都一样），与 struct 数组元素那次修复是同款缺陷，List 根同款处理。
+        /// 只有不带"值根"的限定名链（Type.Member、NS.Type.Member、嵌套类型……：链底标识符不是
+        /// 变量/内置变量）才整条求值——那些链的类型解析只在整条表达式的求值里有，拆成"根标识符 +
+        /// 单个成员"去读会把 UnityEngine.SystemInfo 拆坏（见 <see cref="AssignMemberChainAsWhole"/>）。
+        /// 其余一切值根（变量、方法调用、索引器、new……）都逐级走：计算出来的值类型根
+        /// （方法/索引器返回的 struct）是临时副本，改它的成员只会改到副本——响亮报错。
+        /// </summary>
+        private void AssignMemberChain(MemberAccessExpression memberAccess, object? value, Func<object, object>? compute)
+        {
+            var root = memberAccess;
+            while (root.Target is MemberAccessExpression inner) root = inner;
+            var variableRoot = root.Target is IdentifierExpression rootIdentifier &&
+                (_context.ContainsVariable(rootIdentifier.Name) || _context.BuiltinVariables.ContainsKey(rootIdentifier.Name));
+            if (!variableRoot && root.Target is IdentifierExpression)
+            {
+                AssignMemberChainAsWhole(memberAccess, value, compute);
+                return;
+            }
+
+            // 成员节点自外（叶子）向内收集；收集完 current 是最内层成员节点，其 Target 即链根
+            var nodes = new List<MemberAccessExpression>();
+            var current = memberAccess;
+            while (current.Target is MemberAccessExpression inner)
+            {
+                nodes.Add(current);
+                current = inner;
+            }
+            nodes.Add(current);
+
+            var holder = EvaluateExpression(current.Target!);
+            if (!variableRoot && holder != null && holder.GetType().IsValueType)
+                ThrowStructCopyWrite(nodes[0], holder);
+            for (var depth = nodes.Count - 1; depth > 0; depth--)
+            {
+                var member = nodes[depth];
+                var child = ReadMemberWithOwner(holder, member);
+                if (child != null && child.GetType().IsValueType)
+                {
+                    AssignThroughStructMember(holder!, member, child, nodes.GetRange(0, depth), value, compute);
+                    return;
+                }
+                holder = child;
+            }
+
+            if (compute != null)
+                value = compute(ReadMemberWithOwner(holder, nodes[0]));
+            AssignMemberToObject(holder, nodes[0], value!);
+        }
+
+        /// <summary>
+        /// 原路径：目标表达式整条求值后赋值（只剩不带值根的限定名链）。引用类型的中间成员与逐级求值等价。
+        /// </summary>
+        private void AssignMemberChainAsWhole(MemberAccessExpression memberAccess, object? value, Func<object, object>? compute)
+        {
+            var owner = EvaluateExpression(memberAccess.Target);
+            if (compute != null)
+                value = compute(ReadMemberWithOwner(owner, memberAccess));
+            AssignMemberToObject(owner, memberAccess, value!);
+        }
+
+        /// <summary>
+        /// a.b 是值类型时的 a.b.c = v（remaining 是 b 之外剩余的外层链，含叶子；copy 是 a.b 求值出的副本）。
+        /// b 是属性 → CS1612；否则读-改-写回。
+        /// </summary>
+        private void AssignThroughStructMember(object owner, MemberAccessExpression member, object copy,
+            List<MemberAccessExpression> remaining, object? value, Func<object, object>? compute)
+        {
+            if (IsPropertyMember(owner, member.MemberName))
+            {
+                throw new ScriptRuntimeException(member.Line, member.Column,
+                    $"Cannot modify a member of '{copy.GetType().Name}' through property '{owner.GetType().Name}.{member.MemberName}' — " +
+                    "the property returns a COPY of the struct (C#: CS1612), so the write would be silently lost. " +
+                    $"Assign the whole value instead: var p = obj.{member.MemberName}; p.member = value; obj.{member.MemberName} = p;");
+            }
+
+            if (compute != null)
+            {
+                var oldVal = ReadMemberChainFromCopy(copy, remaining[^1], remaining.GetRange(0, remaining.Count - 1));
+                value = compute(oldVal);
+            }
+            var modified = ApplyMemberChainToStructCopy(copy, remaining[^1], remaining.GetRange(0, remaining.Count - 1), value!);
+            AssignMemberToObject(owner, member, modified);
+        }
+
+        /// <summary>计算出来的值类型根上的成员写入：改的是临时副本，按 CS1612 同款报错（不再静默丢弃）。</summary>
+        private static void ThrowStructCopyWrite(MemberAccessExpression member, object copy)
+        {
+            throw new ScriptRuntimeException(member.Line, member.Column,
+                $"Cannot modify a member of '{copy.GetType().Name}' — the target expression evaluates to a COPY of the struct "
+                + "(C#: CS1612), so the write would be silently lost. " +
+                "Read it into a variable, change it, then assign the whole value back to where it came from.");
+        }
+
+        /// <summary>
+        /// 成员在宿主上是属性（返回值，不是变量）——字段/字典槽等不算。静态根（Type.StaticProp.x、
+        /// 嵌套静态链 Type.A.B.x）按对应类型的静态成员查。
+        /// </summary>
+        private static bool IsPropertyMember(object owner, string memberName)
+        {
+            if (owner == null) return false;
+
+            Type type;
+            var flags = BindingFlags.Public | BindingFlags.Instance;
+            if (owner is TypeReference typeRef)
+            {
+                type = typeRef.Type;
+                flags = BindingFlags.Public | BindingFlags.Static;
+            }
+            else if (owner is StaticMemberReference staticRef)
+            {
+                // 这一段是类型还是静态成员要到求值时才知道：能确认是公共静态字段的才算变量
+                return staticRef.Type.GetField(memberName, BindingFlags.Public | BindingFlags.Static) == null;
+            }
+            else
+            {
+                type = owner.GetType();
+            }
+
+            try
+            {
+                return type.GetProperty(memberName, flags) != null;
+            }
+            catch (AmbiguousMatchException)
+            {
+                return true;
             }
         }
 

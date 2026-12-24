@@ -1103,11 +1103,17 @@ namespace UnityUse.ScriptExecutor
                 }
                 case MemberAccessExpression member:
                 {
-                    var ownerObj = EvaluateExpression(member.Target);
-                    var current = ReadMemberWithOwner(ownerObj, member);
-                    ThrowIfNotIncrementable(current, increment);
-                    var newValue = ComputeIncrementValue(current, increment.Operator);
-                    AssignMemberToObject(ownerObj, member, newValue);
+                    // 与赋值链同一条路（链根只求值一次）：值类型的中间成员（d.vec.z++）字段根读-改-写回、
+                    // 属性根按 CS1612 报错——此前对副本自增后静默丢弃。compute 恰好调用一次，借它带回
+                    // 叶子的旧值与新值
+                    object current = null!, newValue = null!;
+                    AssignMemberChain(member, null, leafCurrent =>
+                    {
+                        current = leafCurrent;
+                        ThrowIfNotIncrementable(current, increment);
+                        newValue = ComputeIncrementValue(current, increment.Operator);
+                        return newValue;
+                    });
                     return increment.IsPrefix ? newValue : current;
                 }
                 default:
