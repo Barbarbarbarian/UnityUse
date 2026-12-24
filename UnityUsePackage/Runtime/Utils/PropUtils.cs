@@ -194,6 +194,281 @@ namespace UnityUse.Editor {
 			return null;
 		}
 
+		// ── 名字猜测命中的权威存储校验 ──
+		// FindPropertyAuto 的第三级按 "m_" + 首字母大写猜字段（color → m_Color），只看字段名是否存在。
+		// 对内置组件的原生属性这成立（Rigidbody.mass ↔ m_Mass：原生侧从序列化数据同步属性），但同名
+		// 公共属性完全可以另有存储或派生逻辑——猜错时写入落到无人读取的字段上，读回的也是同一个错
+		// 字段，脚本既不报错也无法靠读回发现。实测两处：
+		//   · TMP_Text.color 重写后读写 m_fontColor 并置脏，名字猜测却命中基类 Graphic.m_Color；
+		//   · RectTransform.localPosition 的 x/y 由 m_AnchoredPosition 派生，写 m_LocalPosition 只剩 z。
+		// 裁决只降级不升级——"非权威"才是可证明的结论（RectTransform 锚点在原点时写什么 x/y 都与
+		// getter 一致，单次一致证明不了权威），所以缓存里只有非权威，其余每次都校验：
+		//   静态：属性与 m_ 字段都是托管成员、却声明在不同类型上——访问器被更派生的类型重新声明，以它为准；
+		//   动态：读时序列化值与 getter 不一致，或写后 getter 回读不等于请求值。
+		// 动态校验只对值类型槽做：引用类型的 getter 可能有副作用（MeshFilter.mesh 在编辑模式下会
+		// 实例化并泄漏网格，Unity 自己会报错），字符串/数组/内联类维持原行为。
+		// 读写两侧共用同一裁决，否则 a.b += v 这类"读再写"会读写异源。只有"猜"来的命中受管：
+		// 直接写字段名（m_Color）、或属性名恰好就是字段名的访问一律不变。
+		private static readonly HashSet<(System.Type, string)> NonAuthoritativeStores = new HashSet<(System.Type, string)>();
+		private static readonly HashSet<(System.Type, string)> StaticRuleChecked = new HashSet<(System.Type, string)>();
+		private static readonly object StoreVerdictLock = new object();
+
+		private static readonly HashSet<SerializedPropertyType> ValueSlotTypes = new HashSet<SerializedPropertyType>
+		{
+			SerializedPropertyType.Integer,
+			SerializedPropertyType.Boolean,
+			SerializedPropertyType.Float,
+			SerializedPropertyType.Color,
+			SerializedPropertyType.LayerMask,
+			SerializedPropertyType.Enum,
+			SerializedPropertyType.Vector2,
+			SerializedPropertyType.Vector3,
+			SerializedPropertyType.Vector4,
+			SerializedPropertyType.Rect,
+			SerializedPropertyType.Bounds,
+			SerializedPropertyType.Quaternion,
+			SerializedPropertyType.Vector2Int,
+			SerializedPropertyType.Vector3Int,
+			SerializedPropertyType.BoundsInt,
+		};
+
+		/// <summary>命中是否来自"按属性名猜 m_ 字段"（成员名本身不是那个字段名）。</summary>
+		private static bool IsNameGuess(string memberName, string resolvedPath)
+		{
+			if (memberName.Length == 0 || memberName == resolvedPath) return false;
+			if (memberName.StartsWith("m_", System.StringComparison.Ordinal)) return false;
+			return resolvedPath == "m_" + char.ToUpperInvariant(memberName[0]) + memberName.Substring(1);
+		}
+
+		/// <summary>
+		/// 名字猜测命中、且目标类型上有同名公共属性时返回它；writing 决定要求 setter 还是 getter。
+		/// 索引器不参与（无参属性才可能对应序列化字段）。
+		/// </summary>
+		private static System.Reflection.PropertyInfo FindGuessedProperty(Object target, string memberName, string resolvedPath, bool writing)
+		{
+			if (!IsNameGuess(memberName, resolvedPath)) return null;
+
+			const System.Reflection.BindingFlags flags =
+				System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance;
+			System.Reflection.PropertyInfo property;
+			try
+			{
+				property = target.GetType().GetProperty(memberName, flags);
+			}
+			catch (System.Reflection.AmbiguousMatchException)
+			{
+				// new 隐藏 / 显式接口实现：取派生度最高的声明（GetProperties 按派生→基类返回）
+				property = null;
+				foreach (var candidate in target.GetType().GetProperties(flags))
+				{
+					if (candidate.Name != memberName) continue;
+					property = candidate;
+					break;
+				}
+			}
+			if (property == null || property.GetIndexParameters().Length > 0) return null;
+			if (writing ? property.GetSetMethod() == null : property.GetGetMethod() == null) return null;
+			return property;
+		}
+
+		/// <summary>
+		/// 这次名字猜测命中是否必须改走运行时属性（已判定非权威，或值类型槽读出来与 getter 对不上）。
+		/// 新判定的非权威结论会记入缓存。
+		/// </summary>
+		private static bool UsesRuntimeProperty(Object target, System.Reflection.PropertyInfo property, SerializedProperty slot)
+		{
+			var type = target.GetType();
+			var key = (type, property.Name);
+			bool staticChecked;
+			lock (StoreVerdictLock)
+			{
+				if (NonAuthoritativeStores.Contains(key)) return true;
+				staticChecked = StaticRuleChecked.Contains(key);
+				StaticRuleChecked.Add(key);
+			}
+
+			if (!staticChecked && DeclaredAwayFromField(type, property, slot.propertyPath))
+			{
+				MarkNonAuthoritative(type, property.Name);
+				return true;
+			}
+
+			// 动态：值类型槽才拿 getter 比对（引用类型 getter 可能有副作用，见上）
+			if (!IsValueSlot(property, slot)) return false;
+			if (!TryReadRuntimeValue(target, property, out var runtimeValue)) return false;
+			if (StoreValuesEqual(GetPropertyValue(slot), runtimeValue)) return false;
+			MarkNonAuthoritative(type, property.Name);
+			return true;
+		}
+
+		private static bool IsValueSlot(System.Reflection.PropertyInfo property, SerializedProperty slot) =>
+			ValueSlotTypes.Contains(slot.propertyType) && property.PropertyType.IsValueType;
+
+		/// <summary>
+		/// 静态裁决（不发任何读写）：属性与 m_ 字段都是托管成员、却声明在不同类型上——
+		/// 访问器被更派生的类型重新声明（TMP_Text.color 之于 Graphic.m_Color），以访问器为准。
+		/// 原生序列化字段（Transform/Camera 等）托管侧不可见，这里判不了，交给动态校验。
+		/// </summary>
+		private static bool DeclaredAwayFromField(System.Type type, System.Reflection.PropertyInfo property, string fieldName)
+		{
+			var field = FindManagedField(type, fieldName);
+			return field != null && field.DeclaringType != property.DeclaringType;
+		}
+
+		private static System.Reflection.FieldInfo FindManagedField(System.Type type, string name)
+		{
+			const System.Reflection.BindingFlags flags =
+				System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public |
+				System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+			for (var t = type; t != null && t != typeof(object); t = t.BaseType)
+			{
+				var field = t.GetField(name, flags);
+				if (field != null) return field;
+			}
+			return null;
+		}
+
+		private static void MarkNonAuthoritative(System.Type type, string memberName)
+		{
+			lock (StoreVerdictLock)
+			{
+				NonAuthoritativeStores.Add((type, memberName));
+			}
+		}
+
+		/// <summary>
+		/// 存储比对（读时序列化值 vs getter、写后请求值 vs getter 回读）。先做表示归一：LayerMask 属性的
+		/// 序列化槽读回来是 int（GraphicRaycaster.blockingMask 实测）——同一个值的两种写法不算"字段不是
+		/// 它的存储"，否则读返回类型会无故从 int 变成 LayerMask。
+		/// </summary>
+		private static bool StoreValuesEqual(object serializedOrRequested, object runtimeValue)
+		{
+			if (serializedOrRequested is LayerMask requestedMask) serializedOrRequested = requestedMask.value;
+			if (runtimeValue is LayerMask runtimeMask) runtimeValue = runtimeMask.value;
+			return ValuesEquivalent(serializedOrRequested, runtimeValue);
+		}
+
+		/// <summary>读属性 getter。抛异常 = 判不了（保持序列化通道的既有行为），返回 false。</summary>
+		private static bool TryReadRuntimeValue(Object target, System.Reflection.PropertyInfo property, out object value)
+		{
+			value = null;
+			try
+			{
+				value = property.GetValue(target, null);
+				return true;
+			}
+			catch (System.Exception)
+			{
+				return false;
+			}
+		}
+
+		/// <summary>
+		/// 走属性自己的 setter——序列化字段不是它的存储时的唯一正确写法。与反射兜底同等的守卫与
+		/// 值转换，并补上反射路径没有的 Undo 记录与标脏（SerializedObject 优先的设计就是为了这两件事）。
+		/// 值转换失败返回 false（调用方照常落到反射兜底，由它给出"值类型不兼容"的完整诊断）；
+		/// setter 本身抛异常则上抛带真实异常消息的错误——不返回 false，否则调用方会把同一个 setter
+		/// 再调一次。
+		/// </summary>
+		private static bool SetThroughPropertySetter(Object target, System.Reflection.PropertyInfo property, string memberName, object value, out string error)
+		{
+			error = null;
+			UnityUse.ScriptExecutor.RuntimeTypeGuard.ThrowIfMemberWriteBlocked(target.GetType(), memberName);
+			if (value is System.Delegate)
+			{
+				throw new UnityUse.ScriptExecutor.ScriptRuntimeException(
+					UnityUse.ScriptExecutor.RuntimeTypeGuard.DelegateValueBlockedMessage("Storing into an object member",
+						"Event subscriptions would defer unchecked code past the script. Keep the value in a " +
+						"script variable if you only need to inspect it (f.Method)."));
+			}
+
+			object converted;
+			try
+			{
+				converted = UnityUse.ScriptExecutor.ReflectionHelper.ConvertValue(value, property.PropertyType);
+			}
+			catch (System.Exception)
+			{
+				error = $"value type incompatible with property '{memberName}' ({value?.GetType().Name ?? "null"} → {property.PropertyType.Name})";
+				return false;
+			}
+
+			// 一次赋值一条 Undo：调用方可能先做过试写（写后回读判负的那次），合并进同一组
+			Undo.IncrementCurrentGroup();
+			var undoGroup = Undo.GetCurrentGroup();
+			try
+			{
+				Undo.RecordObject(target, $"Set {memberName}");
+				property.GetSetMethod()!.Invoke(target, new[] { converted });
+				// 真实 setter 不经 SerializedObject 的自动标脏：不标的话 AssetDatabase.SaveAssets 会跳过
+				EditorUtility.SetDirty(target);
+				NotePlaySceneWriteIfNeeded(target);
+			}
+			catch (System.Exception ex)
+			{
+				var inner = ex is System.Reflection.TargetInvocationException tie && tie.InnerException != null
+					? tie.InnerException
+					: ex;
+				throw new UnityUse.ScriptExecutor.ScriptRuntimeException(
+					$"Failed to set '{memberName}' on {target.GetType().Name}: the property's setter threw " +
+					$"{inner.GetType().Name}: {inner.Message}. (The serialized field is not this property's storage, " +
+					"so the property's own setter was called.)");
+			}
+			finally
+			{
+				Undo.CollapseUndoOperations(undoGroup);
+			}
+			return true;
+		}
+
+		/// <summary>
+		/// 写后回读判负时，把试写进序列化字段的值还原——探针不留痕（否则基类上那个无人读取的字段
+		/// 会留着一次过期写入，prefab 实例上还会多出一条 override）。还原失败不改变结论：真实 setter
+		/// 照常写入，最坏是那个字段留着与请求值相同的旧状态。
+		/// </summary>
+		private static void RevertSerializedWrite(Object target, string propertyPath, object original, bool wasOverride)
+		{
+			try
+			{
+				using var serializedObject = new SerializedObject(target);
+				var property = serializedObject.FindProperty(propertyPath);
+				if (property == null || property.propertyPath != propertyPath) return;
+
+				if (PrefabUtility.IsPartOfPrefabInstance(target) && property.prefabOverride && !wasOverride)
+				{
+					// 试写新建了一条 prefab override：还原到源值并移除这条 override（Apply 不会自动移除）
+					PrefabUtility.RevertPropertyOverride(property, InteractionMode.AutomatedAction);
+					return;
+				}
+
+				if (!SetPropertyValue(property, original, out _, out _)) return;
+				serializedObject.ApplyModifiedPropertiesWithoutUndo();
+			}
+			catch (System.Exception)
+			{
+				// 见方法注释：还原是尽力而为
+			}
+		}
+
+		/// <summary>测试用：清空权威存储裁决缓存（各用例从"未判定"起步）。</summary>
+		internal static void ClearStoreVerdictsForTest()
+		{
+			lock (StoreVerdictLock)
+			{
+				NonAuthoritativeStores.Clear();
+				StaticRuleChecked.Clear();
+			}
+		}
+
+		/// <summary>测试用：某 (类型, 成员) 是否已判定为"序列化字段不是它的权威存储"。</summary>
+		internal static bool IsNonAuthoritativeForTest(System.Type type, string memberName)
+		{
+			lock (StoreVerdictLock)
+			{
+				return NonAuthoritativeStores.Contains((type, memberName));
+			}
+		}
+
 		/// <summary>
 		/// 设置对象的序列化属性值。支持 public 字段和 [SerializeField] 私有字段。
 		/// 失败时抛出 <see cref="System.InvalidOperationException"/>（消息说明原因与替代方案）——
@@ -273,8 +548,10 @@ namespace UnityUse.Editor {
 			using var serializedObject = new SerializedObject(target);
 			var partOfPrefabInstance = PrefabUtility.IsPartOfPrefabInstance(target);
 
-			// 阶段一：全量解析（失败在写入之前——原子性的前半）
-			var pairs = new (string path, SerializedProperty prop, string resolvedPath, bool wasOverride)[pathValuePairs.Length / 2];
+			// 阶段一：全量解析（失败在写入之前——原子性的前半）。名字猜测命中的项同时裁决
+			// 权威存储：已判定非权威、或值类型槽读出来与 getter 对不上的，改走属性自己的 setter
+			//（prop = null）；其余未判定的值类型槽记下原值，写后回读校验
+			var pairs = new BulkPair[pathValuePairs.Length / 2];
 			for (int i = 0; i < pairs.Length; i++)
 			{
 				var path = pathValuePairs[i * 2] as string;
@@ -285,56 +562,163 @@ namespace UnityUse.Editor {
 				if (property == null)
 					throw new System.InvalidOperationException(
 						$"[PropUtils] SetProperties: pair {i + 1} failed: {BuildNotFoundDiagnostic(target, path)}");
-				pairs[i] = (path, property, property.propertyPath, partOfPrefabInstance && property.prefabOverride);
-			}
-
-			// Record 必须先于任何写入（单条 Undo 记录覆盖整批）
-			Undo.RecordObject(target, $"Set {pairs.Length} properties");
-
-			// 阶段二：写入（失败则抛、不 Apply——SerializedObject 未 Apply 的写入随
-			// dispose 丢弃，已写的对不落地：原子性的后半）。写入成功但带语义警告
-			//（enum 双解释等）的字段记下，进 echo 供响应侧看到
-			var warnings = new string[pairs.Length];
-			for (int i = 0; i < pairs.Length; i++)
-			{
-				if (!SetPropertyValue(pairs[i].prop, pathValuePairs[i * 2 + 1], out var error, out warnings[i]))
-					throw new System.InvalidOperationException(
-						$"[PropUtils] SetProperties: pair {i + 1} ('{pairs[i].path}') failed: {error}");
-			}
-
-			var applied = serializedObject.ApplyModifiedProperties();
-			if (applied)
-				NotePlaySceneWriteIfNeeded(target);
-			if (applied && partOfPrefabInstance)
-			{
-				foreach (var p in pairs)
-					ReportPrefabOverrideChange(target, p.resolvedPath, p.wasOverride);
-			}
-
-			// 阶段三（NU-154）：Apply 后用新 SerializedObject 逐字段回读——与请求宽松
-			// 等价比较（数值/字符串双向），不等的字段即响应内可见的静默偏移
-			var result = new SetPropertiesResult { count = pairs.Length };
-			using (var readBack = new SerializedObject(target))
-			{
-				for (int i = 0; i < pairs.Length; i++)
+				var pair = new BulkPair
 				{
-					// 2021 的 FindProperty 对消失路径返回 null（2022 返回 dummy）——null 回读
-					// 本身就是偏差信号（valueSet=false），不抛
-					var landedProp = readBack.FindProperty(pairs[i].resolvedPath);
-					var landed = landedProp != null ? GetPropertyValue(landedProp) : null;
-					if (warnings[i] != null)
-						Debug.LogWarning("[PropUtils] " + warnings[i]);
-					result.fields.Add(new SetPropertiesFieldEcho
-					{
-						path = pairs[i].resolvedPath,
-						requested = pathValuePairs[i * 2 + 1],
-						readBack = landed,
-						valueSet = ValuesEquivalent(pathValuePairs[i * 2 + 1], landed),
-						warning = warnings[i],
-					});
+					path = path,
+					prop = property,
+					resolvedPath = property.propertyPath,
+					wasOverride = partOfPrefabInstance && property.prefabOverride,
+				};
+				var guessed = FindGuessedProperty(target, path, property.propertyPath, writing: true);
+				if (guessed != null && UsesRuntimeProperty(target, guessed, property))
+				{
+					pair.runtimeProperty = guessed;
+					pair.prop = null;
 				}
+				else if (guessed != null && IsValueSlot(guessed, property))
+				{
+					pair.runtimeProperty = guessed;
+					pair.original = GetPropertyValue(property);
+				}
+				pairs[i] = pair;
 			}
-			return result;
+
+			// 走属性 setter 的项与写后回读可能触发的还原各记一次 Undo：整批合并成一条
+			var undoGroup = -1;
+			if (System.Array.Exists(pairs, p => p.runtimeProperty != null))
+			{
+				Undo.IncrementCurrentGroup();
+				undoGroup = Undo.GetCurrentGroup();
+			}
+			var warnings = new string[pairs.Length];
+			try
+			{
+				// 阶段二：按参数顺序写入。相邻的序列化项成一批（单 Record、单 Apply——任一对失败则抛、
+				// 不 Apply，该批整体不落地）；走属性 setter 的项在它所处的位置执行，不越过参数顺序
+				//（否则会覆盖排在它后面的显式字段写入）。setter 无法在写入前校验：它失败时它前面的
+				// 批与 setter 已经落地，错误消息里如实说明
+				for (int i = 0; i < pairs.Length;)
+				{
+					if (pairs[i].prop == null)
+					{
+						InvokePairSetter(i);
+						i++;
+						continue;
+					}
+
+					var batchStart = i;
+					while (i < pairs.Length && pairs[i].prop != null) i++;
+
+					// 属性 setter / 还原是本 SerializedObject 之外的写入，快照会过期：每批落笔前刷新并重新取句柄
+					serializedObject.Update();
+					// Record 必须先于任何写入（单条 Undo 记录覆盖整批）
+					Undo.RecordObject(target, $"Set {i - batchStart} properties");
+					for (int j = batchStart; j < i; j++)
+					{
+						var slot = serializedObject.FindProperty(pairs[j].resolvedPath);
+						if (slot != null) pairs[j].prop = slot;
+						// 写入成功但带语义警告（enum 双解释等）的字段记下，进 echo 供响应侧看到
+						if (!SetPropertyValue(pairs[j].prop, pathValuePairs[j * 2 + 1], out var error, out warnings[j]))
+						{
+							// 本批没 Apply（整批不落地）；但前面若有已执行的批/属性 setter、后面还有不会
+							// 执行的项，就不再是"零写入"——与 setter 失败同一句话如实说明
+							var othersTouched = batchStart > 0 || i < pairs.Length;
+							throw new System.InvalidOperationException(
+								$"[PropUtils] SetProperties: pair {j + 1} ('{pairs[j].path}') failed: {error}" +
+								(othersTouched ? " Other pairs were already applied or will not be applied." : ""));
+						}
+					}
+
+					var applied = serializedObject.ApplyModifiedProperties();
+					if (applied)
+						NotePlaySceneWriteIfNeeded(target);
+					for (int j = batchStart; j < i; j++)
+					{
+						var p = pairs[j];
+						if (applied && partOfPrefabInstance)
+							ReportPrefabOverrideChange(target, p.resolvedPath, p.wasOverride);
+
+						// 写后回读：写进字段了、属性却不是请求值 = 字段不是它的存储。还原后走属性 setter
+						if (p.runtimeProperty == null ||
+						    !TryReadRuntimeValue(target, p.runtimeProperty, out var readBack) ||
+						    StoreValuesEqual(pathValuePairs[j * 2 + 1], readBack))
+							continue;
+						RevertSerializedWrite(target, p.resolvedPath, p.original, p.wasOverride);
+						MarkNonAuthoritative(target.GetType(), p.path);
+						p.prop = null;
+						InvokePairSetter(j);
+					}
+				}
+
+				void InvokePairSetter(int index)
+				{
+					var pair = pairs[index];
+					try
+					{
+						if (!SetThroughPropertySetter(target, pair.runtimeProperty, pair.path, pathValuePairs[index * 2 + 1], out var setterError))
+							throw new System.InvalidOperationException(setterError);
+					}
+					catch (System.Exception ex) when (ex is UnityUse.ScriptExecutor.ScriptRuntimeException ||
+					                                      ex is System.InvalidOperationException)
+					{
+						throw new System.InvalidOperationException(
+							$"[PropUtils] SetProperties: pair {index + 1} ('{pair.path}') failed: {ex.Message}" +
+							(pairs.Length > 1 ? " Other pairs were already applied or will not be applied." : ""), ex);
+					}
+				}
+
+				// 阶段三（NU-154）：Apply 后逐字段回读——与请求宽松等价比较（数值/字符串双向），
+				// 不等的字段即响应内可见的静默偏移
+				var result = new SetPropertiesResult { count = pairs.Length };
+				using (var readBack = new SerializedObject(target))
+				{
+					for (int i = 0; i < pairs.Length; i++)
+					{
+						var p = pairs[i];
+						object landed;
+						if (p.prop == null)
+						{
+							// 走了属性 setter：按属性回读（序列化字段不是它的存储，读字段没有意义）
+							TryReadRuntimeValue(target, p.runtimeProperty, out landed);
+						}
+						else
+						{
+							// 2021 的 FindProperty 对消失路径返回 null（2022 返回 dummy）——null 回读
+							// 本身就是偏差信号（valueSet=false），不抛
+							var landedProp = readBack.FindProperty(p.resolvedPath);
+							landed = landedProp != null ? GetPropertyValue(landedProp) : null;
+						}
+						if (warnings[i] != null)
+							Debug.LogWarning("[PropUtils] " + warnings[i]);
+						result.fields.Add(new SetPropertiesFieldEcho
+						{
+							path = p.prop == null ? p.path : p.resolvedPath,
+							requested = pathValuePairs[i * 2 + 1],
+							readBack = landed,
+							valueSet = ValuesEquivalent(pathValuePairs[i * 2 + 1], landed),
+							warning = warnings[i],
+						});
+					}
+				}
+				return result;
+			}
+			finally
+			{
+				if (undoGroup >= 0) Undo.CollapseUndoOperations(undoGroup);
+			}
+		}
+
+		/// <summary>SetProperties 的解析结果：prop 为 null 的对走属性自己的 setter。</summary>
+		private sealed class BulkPair
+		{
+			public string path = "";
+			public SerializedProperty prop;
+			public string resolvedPath = "";
+			public bool wasOverride;
+			/// <summary>名字猜测命中的同名公共可写属性；null = 这次命中不受权威存储校验管辖。</summary>
+			public System.Reflection.PropertyInfo runtimeProperty;
+			/// <summary>写后回读校验用的原值（仅未判定的值类型槽）。</summary>
+			public object original;
 		}
 
 		private static bool SetPropertyCore(Object target, string propertyPath, object value, out string error)
@@ -361,27 +745,58 @@ namespace UnityUse.Editor {
 				return false;
 			}
 
+			// 名字猜测命中 + 同名公共可写属性：序列化字段不一定就是它的存储。已判定非权威、或
+			// 值类型槽当前读出来与 getter 对不上（RectTransform 锚点不在原点时的 localPosition）
+			// → 直接走属性自己的 setter，不做试写
+			var guessed = FindGuessedProperty(target, propertyPath, property.propertyPath, writing: true);
+			if (guessed != null && UsesRuntimeProperty(target, guessed, property))
+				return SetThroughPropertySetter(target, guessed, propertyPath, value, out error);
+
+			// 未判定的值类型槽：写后用 getter 回读一次。锚点在原点的 RectTransform 写什么 x/y 都
+			// 与 m_LocalPosition 一致，只有真写一笔才知道字段算不算数
+			var verifyAfterWrite = guessed != null && IsValueSlot(guessed, property);
+
 			// prefab 实例：记录写入前的 override 状态，Apply 后对比并报告变化（见 ReportPrefabOverrideChange）
 			var partOfPrefabInstance = PrefabUtility.IsPartOfPrefabInstance(target);
 			var resolvedPath = property.propertyPath;
 			var wasOverride = partOfPrefabInstance && property.prefabOverride;
+			var original = verifyAfterWrite ? GetPropertyValue(property) : null;
 
-			// Record 必须先于任何写入（包括 Generic 走 boxedValue 失败后的反射写路径），
-			// 否则 undo 快照到的是修改后的状态
-			Undo.RecordObject(target, $"Set {propertyPath}");
-			if (!SetPropertyValue(property, value, out error, out var semanticWarning))
+			// 试写 + 可能的还原 + 真实 setter 合并成一条 Undo
+			if (verifyAfterWrite) Undo.IncrementCurrentGroup();
+			var undoGroup = verifyAfterWrite ? Undo.GetCurrentGroup() : -1;
+			try
 			{
-				return false;
-			}
-			if (semanticWarning != null)
-				Debug.LogWarning("[PropUtils] " + semanticWarning);
+				// Record 必须先于任何写入（包括 Generic 走 boxedValue 失败后的反射写路径），
+				// 否则 undo 快照到的是修改后的状态
+				Undo.RecordObject(target, $"Set {propertyPath}");
+				if (!SetPropertyValue(property, value, out error, out var semanticWarning))
+				{
+					return false;
+				}
+				if (semanticWarning != null)
+					Debug.LogWarning("[PropUtils] " + semanticWarning);
 
-			var applied = serializedObject.ApplyModifiedProperties();
-			if (applied)
-				NotePlaySceneWriteIfNeeded(target);
-			if (applied && partOfPrefabInstance)
-				ReportPrefabOverrideChange(target, resolvedPath, wasOverride);
-			return true;
+				var applied = serializedObject.ApplyModifiedProperties();
+				if (applied)
+					NotePlaySceneWriteIfNeeded(target);
+				if (applied && partOfPrefabInstance)
+					ReportPrefabOverrideChange(target, resolvedPath, wasOverride);
+
+				if (verifyAfterWrite && TryReadRuntimeValue(target, guessed!, out var readBack) &&
+				    !StoreValuesEqual(value, readBack))
+				{
+					// 写进字段了，属性却没变：字段不是它的存储。还原后走真实 setter
+					RevertSerializedWrite(target, resolvedPath, original, wasOverride);
+					MarkNonAuthoritative(target.GetType(), propertyPath);
+					return SetThroughPropertySetter(target, guessed!, propertyPath, value, out error);
+				}
+				return true;
+			}
+			finally
+			{
+				if (undoGroup >= 0) Undo.CollapseUndoOperations(undoGroup);
+			}
 		}
 
 		/// <summary>
@@ -424,6 +839,15 @@ namespace UnityUse.Editor {
 				using var serializedObject = new SerializedObject(target);
 				var property = FindPropertyAuto(serializedObject, propertyPath);
 				if (property == null)
+				{
+					value = null;
+					return false;
+				}
+
+				// 名字猜测命中 + 同名公共属性：序列化字段不一定是它的存储——读错字段正是这类缺陷
+				// "读回骗人"的那一半（TMP_Text.color 读 m_Color）。改走反射 getter
+				var guessed = FindGuessedProperty(target, propertyPath, property.propertyPath, writing: false);
+				if (guessed != null && UsesRuntimeProperty(target, guessed, property))
 				{
 					value = null;
 					return false;

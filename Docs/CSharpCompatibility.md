@@ -130,6 +130,8 @@ rigidbody.mass = 10;  // UCMD: 可访问序列化的私有字段
 
 **说明**：UCMD 对 Unity 对象的属性访问使用 `SerializedObject`，可以访问 `[SerializeField]` 标记的私有字段。
 
+**存储权威校验**：按名字找到的序列化字段，必须真的是该属性的存储，否则不用它。Unity 里有两类属性不满足——属性值由别的字段派生（`RectTransform.localPosition` 的 x/y 来自锚点，写 `m_LocalPosition` 只剩 z），或属性被子类重写后改读另一个字段（`TextMeshProUGUI.color` 读 `m_fontColor`，按名字却命中基类的 `m_Color`）。这类读写改走属性自己的 setter/getter（编辑模式下同样可撤销，并把对象标记为 dirty）。判定只降级不升级：属性与命中的托管字段不在同一个类型里声明 → 直接改走属性；同声明、但值类型槽"写进去、属性读出来却不是请求值" → 还原该次写入后改走属性。只是存储形态不同而值等价的槽（LayerMask、按整数存的枚举）仍走序列化通道。
+
 **反射不可用**：`GetField`/`GetProperty`/`SetValue`/`BindingFlags` 等反射调用会被拦截并报错（错误信息会直接给出替代写法）。请使用以下方式：
 
 ```ucmd
