@@ -131,8 +131,11 @@ namespace UnityUse.Editor.Utils
                 new { reason, mode, is_playing = IsPlaying, completion_source = completionSource },
                 reason, errorMessage);
             if (!first) return;
-            Debug.Log($"[UnityUse] play mode changed mode={mode} task_id={taskId} " +
-                      $"completion_source={completionSource}");
+            // 退出方向的完成发生在 EnteredEditMode 处理器里——正是退出 Play 的日志黑障窗口
+            // （Unity 此时不再派发 logMessageReceived），走送达校验的发射路径才能进日志环
+            UnityUse.Editor.Commands.LogCommands.LogCaptured(
+                $"[UnityUse] play mode changed mode={mode} task_id={taskId} " +
+                $"completion_source={completionSource}");
         }
     }
 }

@@ -93,7 +93,10 @@ namespace UnityUse.Editor.Utils
         {
             var mode = EditorApplication.isPlaying ? "play" : "edit";
             Write(mode);
-            Debug.Log($"{LogPrefix} play mode changed: {state} (mode={mode})");
+            // EnteredEditMode 这一行是 play_mode 的确认路径之一（get_logs --filter "play mode changed"），
+            // 而它正落在退出 Play 的日志黑障窗口里——走送达校验的发射路径
+            UnityUse.Editor.Commands.LogCommands.LogCaptured(
+                $"{LogPrefix} play mode changed: {state} (mode={mode})");
         }
     }
 }

@@ -72,6 +72,14 @@ namespace UnityUse.Runtime.Tasks
         /// <summary>Editor 程序集注入的 PAQ 清理钩子；Runtime 不设置。</summary>
         private static Action<string>? _completePendingIntent;
 
+        /// <summary>
+        /// Editor 程序集注入的任务日志发射器（Editor 的 LogCommands.LogCaptured：发完核对
+        /// 是否真进了日志环）；Runtime 不设置，直接 Debug.Log。任务标记（task completed id=…）
+        /// 是 agent await_log 的锚点，而退出 Play 的过渡窗口里 Unity 不派发日志回调——
+        /// 经发射器走直达路径，标记才不依赖事件派发。
+        /// </summary>
+        private static Action<string>? _logEmitter;
+
         static TaskRegistry()
         {
 #if UNITY_EDITOR
@@ -81,6 +89,14 @@ namespace UnityUse.Runtime.Tasks
         }
 
         public static void SetPendingIntentCompleter(Action<string>? completer) => _completePendingIntent = completer;
+
+        public static void SetLogEmitter(Action<string>? emitter) => _logEmitter = emitter;
+
+        private static void EmitLog(string message)
+        {
+            if (_logEmitter != null) _logEmitter(message);
+            else Debug.Log(message);
+        }
 
         private static bool IsSubprocess()
         {
@@ -112,7 +128,7 @@ namespace UnityUse.Runtime.Tasks
                 PersistLocked();
             }
 
-            Debug.Log($"{LogPrefix} task scheduled id={record.task_id} kind={kind}");
+            EmitLog($"{LogPrefix} task scheduled id={record.task_id} kind={kind}");
             return record.task_id;
         }
 
@@ -133,7 +149,7 @@ namespace UnityUse.Runtime.Tasks
             }
 
             if (emit)
-                Debug.Log($"{LogPrefix} task started id={record.task_id} kind={record.kind} attempt={record.attempt}");
+                EmitLog($"{LogPrefix} task started id={record.task_id} kind={record.kind} attempt={record.attempt}");
         }
 
         public static void SetPhase(string taskId, string phase)
@@ -151,7 +167,7 @@ namespace UnityUse.Runtime.Tasks
             }
 
             if (emit)
-                Debug.Log($"{LogPrefix} task phase id={record.task_id} kind={record.kind} phase={phase}");
+                EmitLog($"{LogPrefix} task phase id={record.task_id} kind={record.kind} phase={phase}");
         }
 
         /// <summary>写入唯一终态。重复或迟到完成不改变记录，也不重复发 marker。</summary>
@@ -191,7 +207,7 @@ namespace UnityUse.Runtime.Tasks
             {
                 NullValueHandling = NullValueHandling.Ignore,
             });
-            Debug.Log($"{LogPrefix} task completed id={record.task_id} kind={record.kind} status={record.status}: {json}");
+            EmitLog($"{LogPrefix} task completed id={record.task_id} kind={record.kind} status={record.status}: {json}");
             return true;
         }
 
@@ -323,6 +339,7 @@ namespace UnityUse.Runtime.Tasks
         public static string PersistKey => SessionStateKey;
         public static int Count { get { lock (_lock) return _tasks.Count; } }
         public static Func<DateTime>? UtcNowOverride;
+        public static Action<string>? LogEmitterForTest => _logEmitter;
         public static void RestoreForTest() => Restore();
         public static void ClearMemoryForTest() => ClearRecordsForTest(persist: false);
 
