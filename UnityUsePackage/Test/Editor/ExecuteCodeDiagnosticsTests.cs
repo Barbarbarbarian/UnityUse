@@ -354,10 +354,23 @@ namespace UnityUse.Test.Editor
 		public void CleanLedger_NoCompileHints()
 		{
 			ExpectLog(LogType.Log, AuditLinePattern);
-			var result = ScriptCommands.ExecuteCode(ParamsJson("return 1;"));
-			Assert.IsNull(result.llm_hints.FirstOrDefault(h => h.code == "COMPILE_FAILED"),
-				"台账干净时不加编译警告（无覆盖钩子，读真实台账）");
-			Assert.IsNull(result.llm_hints.FirstOrDefault(h => h.code == "STALE_SOURCES"));
+			// NU-205：真实台账的状态取决于宿主工程的编译史——git worktree 新检出（mtime 全新、
+			// 内容未变、Bee 不重编译）时台账如实报 stale，读真实台账的断言必败（同提交 5 轮
+			// 3 过 2 败）。测"干净台账不加 hint"就喂一份干净的覆盖判定，不赌宿主状态；
+			// 真实台账路径由活体编辑器的 refresh_assets 契约覆盖
+			UnityUse.Editor.Commands.SceneCommands.BuildVerdictOverrideForTest = () =>
+				new UnityUse.Editor.Utils.RefreshCompileNote.ScriptCompileVerdict
+				{
+					state = UnityUse.Editor.Utils.RefreshCompileNote.StateUpToDate,
+				};
+			try
+			{
+				var result = ScriptCommands.ExecuteCode(ParamsJson("return 1;"));
+				Assert.IsNull(result.llm_hints.FirstOrDefault(h => h.code == "COMPILE_FAILED"),
+					"台账干净时不加编译警告");
+				Assert.IsNull(result.llm_hints.FirstOrDefault(h => h.code == "STALE_SOURCES"));
+			}
+			finally { UnityUse.Editor.Commands.SceneCommands.BuildVerdictOverrideForTest = null; }
 		}
 
 		// ── 泛型实例方法（NU-92）──
