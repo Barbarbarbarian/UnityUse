@@ -130,6 +130,45 @@ test('an ancestor link is resolved: the project reached through it matches the r
   }
 })
 
+// NU-203, second shape: a link whose TARGET is itself spelled through a link —
+// any absolute link created under macOS /var or /tmp — still resolves to the
+// real spelling. Built anywhere: a directory under an ancestor link, linked
+// again through that ancestor. The other separator is checked THROUGH the
+// ancestor link on purpose: only that spelling makes a separator bug visible
+// on a machine whose temp root has no link on the way (Linux CI, Windows)
+test('a link whose target is spelled through an ancestor link, and the other separator, resolve to the real spelling', () => {
+  const real = mkdtempSync(join(cwd, 'unityuse-nested-link-'))
+  const link = `${real}-link`
+  const dir = join(real, 'proj')
+  const viaLink = join(link, 'proj')
+  const leafLink = `${viaLink}-link`
+  const isWindows = process.platform === 'win32'
+  // The other separator; the first character is left alone (on POSIX a leading
+  // backslash is not a root)
+  const spelled = (p: string): string => (isWindows ? p.replaceAll(sep, '/') : p[0] + p.slice(1).replaceAll(sep, '\\'))
+  try {
+    mkdirSync(dir, { recursive: true })
+    symlinkSync(real, link, isWindows ? 'junction' : 'dir')
+    symlinkSync(viaLink, leafLink, isWindows ? 'junction' : 'dir')
+    assert.ok(samePath(cwd, dir, leafLink), 'the leaf link, whose target goes through the ancestor link')
+    assert.ok(samePath(cwd, viaLink, leafLink), 'both sides through links')
+    assert.ok(pathContains(cwd, dir, join(leafLink, 'sub')), 'contains through both links')
+    assert.ok(samePath(cwd, spelled(viaLink), dir), 'the other separator, through the ancestor link')
+    assert.ok(pathContains(cwd, dir, spelled(join(viaLink, 'sub'))), 'the other separator, on a tail that does not exist yet')
+    assert.ok(pathContains(cwd, spelled(dir), join(leafLink, 'sub')), 'the other separator as the ancestor, the link as the descendant')
+  } finally {
+    // The links first (innermost first): a recursive delete must never walk into what they point at
+    for (const l of [leafLink, link]) {
+      try {
+        unlinkSync(l)
+      } catch {
+        // never created
+      }
+    }
+    rmSync(real, { recursive: true, force: true })
+  }
+})
+
 test('expandUserPath: ~ and ~/ to the user profile, anything else untouched', () => {
   assert.equal(expandUserPath('~'), homedir())
   assert.equal(expandUserPath('~/x'), join(homedir(), 'x'))

@@ -104,21 +104,40 @@ public static class PipeName
 
     private static string NormalizeRealPath(string path)
     {
-        var full = Path.GetFullPath(path);
         // NU-203：逐级解析路径上每一级目录的链接（含叶子）。只解析叶子（旧行为）在祖先
         // 是链接时（macOS /var、/tmp 本身是符号链接）会让同一位置的两种拼法
         // （/var/... vs /private/var/...）判不相等——cwd 识别实例、保存配置自愈全部失效。
+        // 分隔符要在走链接之前统一：比较形态 NormalizePath 本来就把两种分隔符看成同一种，
+        // 但 POSIX 上 '\' 不是分隔符——不先换掉就切不出层级，另一种分隔符的拼法解析不到
+        // 祖先链接，和它的原生拼法（解析到了）对不上。
         // 中途不可解析（不存在/权限/平台不支持）返回原路径，不劣于旧行为
-        try { full = ResolveAncestorLinks(full); }
+        var full = Path.GetFullPath(WithPlatformSeparators(path));
+        try { full = ResolveAncestorLinks(full, 0); }
         catch { /* 平台不支持：原样 */ }
         return NormalizePath(full);
     }
 
+    /// <summary>把另一种分隔符换成平台分隔符，供路径解析用。首字符不动——POSIX 上开头的 '\'
+    /// 不是根，换掉会把相对路径变成绝对路径。</summary>
+    private static string WithPlatformSeparators(string path)
+    {
+        if (Path.DirectorySeparatorChar == '\\') return path; // Windows：GetFullPath 本来两种都认
+        return path.Length > 1 ? path[0] + path.Substring(1).Replace('\\', '/') : path;
+    }
+
+    /// <summary>递归解析链接目标的层数兜底。</summary>
+    private const int MaxLinkDepth = 40;
+
     /// <summary>逐级解析路径上每一级目录的链接（含叶子）。解析到存在深度为止——
     /// 首个不存在的级之后的段原样续接（未存在的路径无链接可解，但已解析的前缀仍然有效：
-    /// pathContains 常见形态是"计划中的 cwd"，不能因目标尚不存在丢掉祖先解析）。</summary>
-    private static string ResolveAncestorLinks(string full)
+    /// pathContains 常见形态是"计划中的 cwd"，不能因目标尚不存在丢掉祖先解析）。
+    /// 链接的目标路径自己再走一遍逐级解析：<see cref="Directory.ResolveLinkTarget(string, bool)"/>
+    /// 只顺着"链接→链接"的链走，不解析目标路径里的祖先目录——macOS 上绝对链接的目标常写作
+    /// /var/...，而 /var 本身是链接，直接采用它的 FullName 会把已解析的前缀换回未解析的拼法。</summary>
+    private static string ResolveAncestorLinks(string full, int depth)
     {
+        // 目标路径经由自身拼写的链接会无限递归（/p/A → /p/A/s）：按层数兜底
+        if (depth > MaxLinkDepth) throw new IOException("too many levels of symbolic links");
         var root = Path.GetPathRoot(full)!;
         var segments = full.Substring(root.Length)
             .Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
@@ -128,21 +147,21 @@ public static class PipeName
         foreach (var segment in segments)
         {
             var candidate = Path.Combine(current, segment);
-            if (stillResolving)
+            if (!stillResolving)
             {
-                try
-                {
-                    var resolved = Directory.ResolveLinkTarget(candidate, returnFinalTarget: true);
-                    current = resolved?.FullName ?? candidate;
-                }
-                catch
-                {
-                    stillResolving = false;
-                    current = candidate;
-                }
+                current = candidate;
+                continue;
             }
-            else
+            try
             {
+                var target = Directory.ResolveLinkTarget(candidate, returnFinalTarget: true)?.FullName;
+                // 不是链接（null）：本级原样续接；是链接：目标路径逐级解析到底再续接
+                current = target == null ? candidate : ResolveAncestorLinks(target, depth + 1);
+            }
+            catch
+            {
+                // 不存在 / 不可解析：从这里起不再解析，段原样续接
+                stillResolving = false;
                 current = candidate;
             }
         }

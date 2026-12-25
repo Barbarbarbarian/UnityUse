@@ -9,7 +9,7 @@
 import { createHash } from 'node:crypto'
 import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, parse, resolve } from 'node:path'
+import { join, parse, resolve, sep } from 'node:path'
 
 export const PIPE_PREFIX = 'unity_use_'
 
@@ -90,7 +90,19 @@ export function pathContains(cwd: string, projectPath: string, dir: string): boo
  * symlinks): a path whose LEAF is not a link still needs /var resolved to
  * /private/var before two spellings of one place compare equal. */
 function normalizeRealPath(cwd: string, path: string): string {
-  return normalizePath(resolveLinksDeepest(resolve(cwd, path)))
+  return normalizePath(resolveLinksDeepest(resolve(cwd, withPlatformSeparators(path))))
+}
+
+/** The other separator spelled as this platform's, for resolution. Both are
+ * separators to normalizePath already, but that must be settled BEFORE the
+ * walk: on POSIX a backslash is an ordinary character, so a backslash-spelled
+ * path does not split into components, its existing ancestors never resolve,
+ * and the two spellings of one place disagree as soon as a real link is on
+ * the way (macOS /var). The first character is left alone — on POSIX a
+ * leading backslash is not a root and must not become one. */
+function withPlatformSeparators(path: string): string {
+  if (sep === '\\' || path.length < 2) return path // Windows: resolve() already reads both
+  return path[0] + path.slice(1).replaceAll('\\', '/')
 }
 
 /** realpath where it exists; otherwise the deepest existing ancestor resolved

@@ -95,6 +95,40 @@ finally
     try { if (Directory.Exists(nu203Real)) Directory.Delete(nu203Real, true); } catch { }
 }
 
+// ── NU-203 续：链接的目标路径自己也经由链接拼写（macOS 上任何以 /var/…、/tmp/… 拼写的绝对链接都是这个
+//    形状）也要解析到底。任意平台构造同一形状：祖先链接下的目录，再给它建一个目标经由祖先链接拼写的链接。
+//    另一种分隔符的拼法同样要走链接（POSIX 上 '\' 不是分隔符，先统一才切得出层级，否则只有原生拼法解析到
+//    祖先链接、两种拼法对不上）──
+var nu203bRoot = Path.Combine(Path.GetTempPath(), "nu203b-real-" + Guid.NewGuid().ToString("N")[..8]);
+var nu203bLink = nu203bRoot + "-link";                 // 祖先链接 → nu203bRoot
+var nu203bDirect = Path.Combine(nu203bRoot, "proj");
+var nu203bVia = Path.Combine(nu203bLink, "proj");      // 经由祖先链接的拼法
+var nu203bLeafLink = nu203bVia + "-link";              // 叶子链接，目标 = 经由祖先链接的拼法
+var nu203OtherSep = Path.DirectorySeparatorChar == '\\' ? '/' : '\\';
+// 另一种分隔符的拼法；首字符不动（POSIX 上开头的 '\' 不是根）
+string Spelled(string p) => Path.DirectorySeparatorChar == '\\'
+    ? p.Replace('\\', nu203OtherSep)
+    : p[0] + p.Substring(1).Replace('/', nu203OtherSep);
+try
+{
+    Directory.CreateDirectory(nu203bDirect);
+    Directory.CreateSymbolicLink(nu203bLink, nu203bRoot);
+    Directory.CreateSymbolicLink(nu203bLeafLink, nu203bVia);
+    Check(PipeName.SamePath(nu203bDirect, nu203bLeafLink), "SamePath 链接目标经由祖先链接拼写");
+    Check(PipeName.SamePath(nu203bVia, nu203bLeafLink), "SamePath 两侧都经由链接");
+    Check(PipeName.PathContains(nu203bDirect, Path.Combine(nu203bLeafLink, "sub")), "PathContains 链接目标经由祖先链接拼写");
+    Check(PipeName.SamePath(Spelled(nu203bVia), nu203bDirect), "SamePath 另一种分隔符拼法穿过祖先链接");
+    Check(PipeName.PathContains(nu203bDirect, Spelled(Path.Combine(nu203bVia, "sub"))), "PathContains 另一种分隔符拼法 + 未存在的尾巴");
+    Check(PipeName.PathContains(Spelled(nu203bDirect), Path.Combine(nu203bLeafLink, "sub")), "PathContains 另一种分隔符拼法为祖先 + 链接为后代");
+}
+catch (Exception) { Console.WriteLine("SKIP: NU-203 follow-up checks (symlink creation unsupported here)"); }
+finally
+{
+    try { if (Directory.Exists(nu203bLeafLink)) Directory.Delete(nu203bLeafLink); } catch { }
+    try { if (Directory.Exists(nu203bLink)) Directory.Delete(nu203bLink); } catch { }
+    try { if (Directory.Exists(nu203bRoot)) Directory.Delete(nu203bRoot, true); } catch { }
+}
+
 // ── 5. PairingPolicy.Resolve：host:port / 精确管道名 ──
 var probed2 = new List<PipeInfo>
 {
