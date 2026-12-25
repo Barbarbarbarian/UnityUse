@@ -30,11 +30,21 @@ namespace UnityUse.Editor
 			_seen.Clear();
 		}
 
-		/// <summary>结束窗口并返回本次捕获的持久对象（去重、按首次写入序）；重复消费返回空表。</summary>
+		/// <summary>结束窗口并返回本次捕获的持久对象（去重、按首次写入序）；重复消费返回空表。
+		/// 消费时按 IsDirty 过滤（NU-202）：到收尾时已标脏的对象会正常落盘，披露它们就是
+		/// 误报——NU-189 抱怨的自标脏 setter 形态、以及 NU-202 起反射兜底路径自带的
+		/// RecordObject+SetDirty，都在此消化。</summary>
 		internal static List<Object> Consume()
 		{
 			_capturing = false;
+#if UNITY_EDITOR
+			var snapshot = new List<Object>();
+			foreach (var obj in _written)
+				if (obj != null && !UnityEditor.EditorUtility.IsDirty(obj))
+					snapshot.Add(obj);
+#else
 			var snapshot = new List<Object>(_written);
+#endif
 			_written.Clear();
 			_seen.Clear();
 			return snapshot;

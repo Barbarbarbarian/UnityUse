@@ -143,7 +143,37 @@ namespace UnityUse.ScriptExecutor
                     SerializedPropertyWriteAdvisor.AdviseOnWrite(serializedProperty, memberAccess, _context.RuntimeHints);
 #endif
                 if (!memberSet)
-                    memberSet = ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
+                {
+#if UNITY_EDITOR
+                    // NU-202：反射兜底写入此前不记 Undo、不标脏（transform.position = v 不可撤销，
+                    // 与 CSharpCompatibility §3 的声明不符——上面的 SerializedObject 分支只覆盖
+                    // 序列化成员，无同名序列化字段的属性都落这里）。对 UnityEngine.Object 目标补
+                    // 一次赋值一条 Undo（IncrementCurrentGroup + RecordObject + Collapse，与
+                    // PropUtils 真实 setter 路径同款；快照无变更不产生空撤销项，失败路径无痕）
+                    // + 成功后 SetDirty（持久资产因此不再落入 NU-148 的"没标脏不会存"披露——
+                    // 消费端按 IsDirty 过滤兜住）；纯 C# 对象无 Undo 概念，照旧直写
+                    if (!Application.isPlaying && targetObj is UnityEngine.Object undoTarget)
+                    {
+                        UnityEditor.Undo.IncrementCurrentGroup();
+                        var undoGroup = UnityEditor.Undo.GetCurrentGroup();
+                        try
+                        {
+                            UnityEditor.Undo.RecordObject(undoTarget, $"Set {memberAccess.MemberName}");
+                            memberSet = ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
+                            if (memberSet)
+                                UnityEditor.EditorUtility.SetDirty(undoTarget);
+                        }
+                        finally
+                        {
+                            UnityEditor.Undo.CollapseUndoOperations(undoGroup);
+                        }
+                    }
+                    else
+#endif
+                    {
+                        memberSet = ReflectionHelper.SetProperty(targetObj, memberAccess.MemberName, value);
+                    }
+                }
 
                 if (!memberSet)
                 {

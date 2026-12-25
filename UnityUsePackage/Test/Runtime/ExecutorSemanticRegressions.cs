@@ -429,5 +429,29 @@ namespace UnityUse.Test
 			StringAssert.Contains("not found in dictionary", ex!.Message);
 			StringAssert.Contains("Existing keys", ex!.Message);
 		}
+
+		// ── NU-202：反射兜底写入记 Undo（与 CSharpCompatibility §3 声明对齐）──
+
+#if UNITY_EDITOR
+		[Test]
+		public void ReflectionFallbackWrite_RecordsUndoAndLands()
+		{
+			// transform.position 无同名序列化字段 → SerializedObject 分支够不到，走反射兜底。
+			// 此前该路径不记 Undo（票面：undo groups added=0）；现在 RecordObject + SetDirty
+			var r = _testHelper.ExecuteScript(
+				"var go = new GameObject(\"nu202\");\n" +
+				"var before = UnityEditor.Undo.GetCurrentGroup();\n" +
+				"go.transform.position = new Vector3(1f, 2f, 3f);\n" +
+				"var after = UnityEditor.Undo.GetCurrentGroup();\n" +
+				"var groups = after - before;\n" +
+				"var pos = go.transform.position;\n" +
+				"UnityEngine.Object.DestroyImmediate(go);\n" +
+				"return groups + \"|\" + pos.x + \",\" + pos.y + \",\" + pos.z;");
+			Assert.IsNotNull(r);
+			var parts = ((string)r!).Split('|');
+			Assert.GreaterOrEqual(int.Parse(parts[0]), 1, "反射兜底写入应注册 Undo 组（票面实测为 0）");
+			Assert.AreEqual("1,2,3", parts[1]);
+		}
+#endif
 	}
 }

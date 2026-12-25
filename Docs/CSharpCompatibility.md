@@ -107,7 +107,7 @@ go.transform.position = new Vector3(0, 0, 0);
 |------|-------------------|-----|
 | `Object.Destroy` | `Undo.DestroyObjectImmediate` | `Object.Destroy` |
 | `AddComponent<T>()` | `Undo.AddComponent` | `AddComponent` |
-| 属性赋值 | `Undo.RecordObject` + 赋值 | 直接赋值 |
+| 属性赋值 | `Undo.RecordObject` + 赋值（`UnityEngine.Object` 目标——序列化成员走 SerializedObject 通道，无同名序列化字段的属性走反射兜底，两条路都记录 Undo 并标脏；纯 C# 对象无 Undo 概念，直接赋值） | 直接赋值 |
 
 **C# 最佳实践**：
 ```csharp
