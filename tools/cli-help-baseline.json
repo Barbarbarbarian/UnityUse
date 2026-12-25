@@ -135,7 +135,7 @@
     {
       "name": "play_mode",
       "alias": "play",
-      "description": "Enter/exit Play mode (Editor only; triggers domain reload \u2014 pipe briefly disconnects)",
+      "description": "Enter/exit Play mode (Editor only; entering triggers a domain reload \u2014 pipe briefly disconnects; exiting does not)",
       "usage": "play_mode [--action=enter|exit|toggle]"
     },
     {

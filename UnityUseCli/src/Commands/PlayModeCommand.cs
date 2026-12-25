@@ -13,13 +13,14 @@ public class PlayModeCommand : UnityCommandBase
     public PlayModeCommand() : base(
         name: "play_mode",
         alias: "play",
-        description: "Enter/exit Play mode (Editor only; triggers domain reload — pipe briefly disconnects)",
+        description: "Enter/exit Play mode (Editor only; entering triggers a domain reload — pipe briefly disconnects; exiting does not)",
         usage: "play_mode [--action=enter|exit|toggle]",
         detailDescription: @"Switch Play mode in the Unity Editor.
 
 Semantics: 'respond first, switch next frame'. The command returns a stub immediately;
-the actual switch is scheduled via the pending-action queue. Both entering and exiting
-Play mode trigger a domain reload (the pipe disconnects briefly and reconnects).
+the actual switch is scheduled via the pending-action queue. Entering Play mode triggers
+a domain reload (the pipe disconnects briefly and reconnects); exiting does not
+(verified on Unity 2022.3 — the pipe stays up unless something else reloads the domain).
 
 Confirmation: the response carries a task_id that survives the reload it triggers — await
   await_log --since <response timestamp> --filter ""task completed id=<task_id>""
