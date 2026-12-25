@@ -105,12 +105,47 @@ public static class PipeName
     private static string NormalizeRealPath(string path)
     {
         var full = Path.GetFullPath(path);
-        try
-        {
-            var resolved = Directory.ResolveLinkTarget(full, returnFinalTarget: true);
-            if (resolved != null) full = resolved.FullName;
-        }
-        catch { /* 平台不支持/路径不存在：原样 */ }
+        // NU-203：逐级解析路径上每一级目录的链接（含叶子）。只解析叶子（旧行为）在祖先
+        // 是链接时（macOS /var、/tmp 本身是符号链接）会让同一位置的两种拼法
+        // （/var/... vs /private/var/...）判不相等——cwd 识别实例、保存配置自愈全部失效。
+        // 中途不可解析（不存在/权限/平台不支持）返回原路径，不劣于旧行为
+        try { full = ResolveAncestorLinks(full); }
+        catch { /* 平台不支持：原样 */ }
         return NormalizePath(full);
+    }
+
+    /// <summary>逐级解析路径上每一级目录的链接（含叶子）。解析到存在深度为止——
+    /// 首个不存在的级之后的段原样续接（未存在的路径无链接可解，但已解析的前缀仍然有效：
+    /// pathContains 常见形态是"计划中的 cwd"，不能因目标尚不存在丢掉祖先解析）。</summary>
+    private static string ResolveAncestorLinks(string full)
+    {
+        var root = Path.GetPathRoot(full)!;
+        var segments = full.Substring(root.Length)
+            .Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                StringSplitOptions.RemoveEmptyEntries);
+        var current = root;
+        var stillResolving = true;
+        foreach (var segment in segments)
+        {
+            var candidate = Path.Combine(current, segment);
+            if (stillResolving)
+            {
+                try
+                {
+                    var resolved = Directory.ResolveLinkTarget(candidate, returnFinalTarget: true);
+                    current = resolved?.FullName ?? candidate;
+                }
+                catch
+                {
+                    stillResolving = false;
+                    current = candidate;
+                }
+            }
+            else
+            {
+                current = candidate;
+            }
+        }
+        return current;
     }
 }

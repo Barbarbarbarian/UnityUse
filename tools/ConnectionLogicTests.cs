@@ -76,6 +76,25 @@ Check(!PipeName.PathContains("/a/b", "/a2/b"), "PathContains 兄弟目录不算"
 Check(!PipeName.PathContains("/a/b", "/x/y"), "PathContains 无关目录不算");
 Check(PipeName.PathContains("/a/b/", "/a/b/c/"), "PathContains 尾分隔符归一");
 
+// ── NU-203：祖先链接也要解析（macOS /var、/tmp 的同构验证；不可创建符号链接的环境跳过）──
+var nu203Real = Path.Combine(Path.GetTempPath(), "nu203-real-" + Guid.NewGuid().ToString("N")[..8]);
+var nu203Link = nu203Real + "-link";
+try
+{
+    Directory.CreateDirectory(Path.Combine(nu203Real, "proj"));
+    Directory.CreateSymbolicLink(nu203Link, nu203Real);
+    var throughLink = Path.Combine(nu203Link, "proj");
+    var direct = Path.Combine(nu203Real, "proj");
+    Check(PipeName.SamePath(direct, throughLink), "SamePath 穿过祖先链接");
+    Check(PipeName.PathContains(direct, Path.Combine(throughLink, "sub")), "PathContains 祖先链接为祖先");
+}
+catch (Exception) { Console.WriteLine("SKIP: NU-203 ancestor-link check (symlink creation unsupported here)"); }
+finally
+{
+    try { if (Directory.Exists(nu203Link)) Directory.Delete(nu203Link); } catch { }
+    try { if (Directory.Exists(nu203Real)) Directory.Delete(nu203Real, true); } catch { }
+}
+
 // ── 5. PairingPolicy.Resolve：host:port / 精确管道名 ──
 var probed2 = new List<PipeInfo>
 {
