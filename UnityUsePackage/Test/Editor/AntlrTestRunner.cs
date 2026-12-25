@@ -26,7 +26,18 @@ namespace UnityUse.Test.Editor
         /// </summary>
         public static string RunRuntimeTests(string? fixtureFilter = null)
         {
-            return RunAllTests(out _, out _, fixtureFilter);
+            // NU-198 套件密封：跑前记根对象集合，跑后销毁新增（用例建而不删的残留会
+            // 留在宿主场景——headless 宿主一次性无所谓，连接中的编辑器是记载用法）
+            var rootsBefore = SnapshotRootObjects();
+            SweepProbeFileResidue(0);
+            try
+            {
+                return RunAllTests(out _, out _, fixtureFilter);
+            }
+            finally
+            {
+                RunPostSuiteHygiene(rootsBefore, rearmDelayed: !UnityEngine.Application.isBatchMode);
+            }
         }
 
         /// <summary>
@@ -39,7 +50,20 @@ namespace UnityUse.Test.Editor
                 ?? Path.Combine(Directory.GetParent(UnityEngine.Application.dataPath)!.FullName,
                     "Temp", "unityuse-headless-results.txt");
 
-            var summary = RunAllTests(out var passed, out var failed);
+            var rootsBefore = SnapshotRootObjects();
+            SweepProbeFileResidue(0);
+            string summary;
+            int passed;
+            int failed;
+            try
+            {
+                summary = RunAllTests(out passed, out failed);
+            }
+            finally
+            {
+                // batchmode 随后 Exit，delayCall 不会再泵——只做同步清扫
+                RunPostSuiteHygiene(rootsBefore, rearmDelayed: false);
+            }
 
             try
             {
@@ -91,6 +115,66 @@ namespace UnityUse.Test.Editor
                     return arg.Substring(prefix.Length);
             }
             return null;
+        }
+
+        // ── NU-198 套件密封：宿主不留痕 ──
+
+        /// <summary>当前活动场景的根对象集合（场景无效返回空集——清扫退化为无害空转）。</summary>
+        private static System.Collections.Generic.HashSet<UnityEngine.GameObject> SnapshotRootObjects()
+        {
+            var set = new System.Collections.Generic.HashSet<UnityEngine.GameObject>();
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (!scene.IsValid()) return set;
+            foreach (var root in scene.GetRootGameObjects())
+                if (root != null) set.Add(root);
+            return set;
+        }
+
+        /// <summary>
+        /// 跑后清扫：销毁套件期间新增的根对象（四轮实测 5 → 273 根；用户一次保存就会把
+        /// 测试残留存进演示场景）。已知取舍：与套件并发同帧创建的宿主对象无法区分——
+        /// 套件运行中请勿同场景建模。清扫带一行审计日志。
+        /// </summary>
+        private static void RunPostSuiteHygiene(System.Collections.Generic.HashSet<UnityEngine.GameObject> rootsBefore, bool rearmDelayed)
+        {
+            var scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            if (scene.IsValid())
+            {
+                var swept = 0;
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    if (root == null || rootsBefore.Contains(root)) continue;
+                    UnityEngine.Object.DestroyImmediate(root);
+                    swept++;
+                }
+                if (swept > 0)
+                    UnityEngine.Debug.Log($"[AntlrTestRunner] suite hygiene: destroyed {swept} root object(s) created by tests and left behind");
+            }
+
+            // R7 探针残留（macOS 实测：CreateAssetWithContent 的落盘可以晚于用例 finally——
+            // 导入管线延迟落盘，一次包变更重编译后才出现）。同步清一遍 + delayCall 再清两轮
+            // 覆盖导入延迟；更晚（重编译期间）才落盘的由下一轮跑前清扫兜底
+            SweepProbeFileResidue(rearmDelayed ? 2 : 0);
+        }
+
+        /// <summary>删除 Assets/ 下的 r7 探针残留（文件 + meta + 已导入资产）。armed>0 时经 delayCall 再清 armed 轮。</summary>
+        private static void SweepProbeFileResidue(int rearm)
+        {
+            try
+            {
+                var assetPath = "Assets/r7_tmp_probe.txt";
+                if (UnityEditor.AssetDatabase.LoadMainAssetAtPath(assetPath) != null)
+                    UnityEditor.AssetDatabase.DeleteAsset(assetPath);
+                var dataDir = UnityEngine.Application.dataPath;
+                foreach (var f in Directory.GetFiles(dataDir, "r7_tmp_probe*.txt*"))
+                    File.Delete(f);
+            }
+            catch (Exception ex)
+            {
+                UnityEngine.Debug.LogWarning($"[AntlrTestRunner] probe residue sweep failed: {ex.Message}");
+            }
+            if (rearm > 0)
+                UnityEditor.EditorApplication.delayCall += () => SweepProbeFileResidue(rearm - 1);
         }
 
         private static void RunAssembly(Assembly assembly, ref int passed, ref int failed, ref int ignored, StringBuilder failures,
