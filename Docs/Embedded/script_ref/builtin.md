@@ -207,7 +207,7 @@ if (PropUtils.HasProperty(player, "specialAbility")) {
 
 `DebugUtils` is a runtime debugging utility class that uses reflection to reach an object's internal state (including private fields). Unlike `PropUtils`, this class works on any C# object, not limited to Unity.Object.
 
-> **Raw reflection writes to persistent assets are disclosed** (Editor): `DebugUtils.SetFieldValue` (and plain member assignment that falls back to reflection) bypasses the dirty-marking pipeline — `AssetDatabase.SaveAssets()` silently skips objects that are not dirty, so the change would live only in memory. When a script writes a persistent asset object this way, the `execute_*` response carries a `PERSISTENT_WRITE_NOT_DIRTIED` hint naming the objects; call `EditorUtility.SetDirty(obj)` on each before saving, or write through `PropUtils` (SerializedObject marks dirty automatically).
+> **Raw reflection writes to persistent assets are disclosed** (Editor): `DebugUtils.SetFieldValue` (and plain member assignment that falls back to reflection) bypasses the dirty-marking pipeline — `AssetDatabase.SaveAssets()` silently skips objects that are not dirty, so the change would live only in memory. When a script writes a persistent asset object this way and the change would stay in memory — the object is still not dirty when the script ends and the asset was not saved after the write — the `execute_*` response carries a `PERSISTENT_WRITE_NOT_DIRTIED` hint naming the objects; call `EditorUtility.SetDirty(obj)` on each before saving, or write through `PropUtils` (SerializedObject marks dirty automatically).
 
 | Method | Description |
 |------|------|
