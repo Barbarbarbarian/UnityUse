@@ -619,7 +619,21 @@ namespace UnityUse.ScriptExecutor
                     $"Method not found on type {type.FullName}: static {methodName}({sig})");
             }
 
-            var invokeResult = method.Invoke(null, args);
+            // NU-199：被调方法自身抛出的异常此前以裸 TargetInvocationException 透传——默认文案
+            // "Exception has been thrown by the target of an invocation" 把真实原因整个包掉
+            // （PropUtils 点名槽型的 InvalidOperationException 一律变成这句）。解包重抛内层
+            // （ExceptionDispatchInfo 保堆栈）：脚本 catch 到的是真异常本体；传进 .NET 方法的
+            // 脚本 lambda 若抛控制流信号，同一解包反而恢复其原语义（此前被包装物破坏）
+            object invokeResult;
+            try
+            {
+                invokeResult = method.Invoke(null, args);
+            }
+            catch (System.Reflection.TargetInvocationException tie) when (tie.InnerException != null)
+            {
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(tie.InnerException).Throw();
+                throw; // unreachable
+            }
 
             // GAMEOBJECT_FIND 的运行期触发点（2026-10-12 重构）：此前是源码静态预扫，
             // 脚本里只要"出现" GameObject.Find( 就挂提示——Find 全部命中也挂（评测三面

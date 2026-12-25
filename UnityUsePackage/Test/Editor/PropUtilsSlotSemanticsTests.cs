@@ -33,6 +33,7 @@ namespace UnityUse.Test.Editor
 			public Vector2 offset2;
 			public Vector3 offset3;
 			public Vector4 padding4;
+			public char marker = '*';
 			public Nu152Mode mode = Nu152Mode.Off;
 		}
 
@@ -241,6 +242,67 @@ namespace UnityUse.Test.Editor
 			// AddComponent("NuSlotComponent") 按类型名找测试组件——运行时程序集可见（同测试域）
 			Assert.IsNotNull(result, "NuSlotComponent 在 Runtime 测试域不可见则此测无效");
 			StringAssert.IsMatch(@"2\|True\|42\|True", (string)result!);
+		}
+
+		// ── NU-199：Character 槽 ──
+
+		[Test]
+		public void CharacterSlot_AcceptsChar_SingleCharString_Code()
+		{
+			var go = new GameObject("nuslot-c");
+			try
+			{
+				var c = go.AddComponent<NuSlotComponent>();
+				UnityUse.Editor.PropUtils.SetProperty(c, "marker", '#');    // char 本体
+				UnityUse.Editor.PropUtils.SetProperty(c, "marker", "@");    // 单字符字符串（票面形态）
+				UnityUse.Editor.PropUtils.SetProperty(c, "marker", 42);     // 整数字符码（读侧可比形态）
+				// 三连写完应是最后一次的值：42 == '*'。读侧 boxedValue 在 2022.3 装箱的是
+				// 字符码本体（int 形态，Enum 的 D17 同款），经 Convert 比较不依赖装箱形态
+				Assert.AreEqual(42, System.Convert.ToInt32(UnityUse.Editor.PropUtils.GetProperty(c, "marker")));
+				using var so = new SerializedObject(c);
+				Assert.AreEqual(42, so.FindProperty("marker").intValue);
+
+				UnityUse.Editor.PropUtils.SetProperty(c, "marker", "Z");
+				Assert.AreEqual((int)'Z', System.Convert.ToInt32(UnityUse.Editor.PropUtils.GetProperty(c, "marker")));
+			}
+			finally { Object.DestroyImmediate(go); }
+		}
+
+		[Test]
+		public void CharacterSlot_BadInput_NamesSlotType()
+		{
+			var go = new GameObject("nuslot-ce");
+			try
+			{
+				var c = go.AddComponent<NuSlotComponent>();
+				var ex = Assert.Throws<System.InvalidOperationException>(() =>
+					UnityUse.Editor.PropUtils.SetProperty(c, "marker", "ab"));
+				StringAssert.Contains("Character slot 'marker'", ex.Message);
+				StringAssert.Contains("single-character string", ex.Message);
+			}
+			finally { Object.DestroyImmediate(go); }
+		}
+
+		[Test]
+		public void StaticCall_ExceptionUnwrapped_NotBareTargetInvocation()
+		{
+			// NU-199 异常形态：脚本里的静态调用（PropUtils.SetProperty 一族）抛出真实异常，
+			// 不再以裸 TargetInvocationException 的 "target of an invocation" 文案透传
+			try
+			{
+				BuiltinFunctions.InvokeStaticMethod(
+					typeof(UnityUse.Editor.PropUtils), "SetProperty",
+					new object[] { null, "x", 1 }, null);
+				Assert.Fail("应抛出（target 为 null）");
+			}
+			catch (System.Reflection.TargetInvocationException)
+			{
+				Assert.Fail("裸 TargetInvocationException 逃逸——解包缺失（NU-199）");
+			}
+			catch (System.InvalidOperationException ex)
+			{
+				StringAssert.Contains("target is null", ex.Message);
+			}
 		}
 	}
 }

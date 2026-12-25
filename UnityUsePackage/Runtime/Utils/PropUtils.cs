@@ -1379,6 +1379,27 @@ namespace UnityUse.Editor {
 					return true;
 				}
 
+				case SerializedPropertyType.Character:
+				{
+					// NU-199：Character 槽（InputField.m_AsteriskChar 一族）曾落 default 拒收。
+					// intValue 是 Character 槽的原始值通道（NU-111 锁定矩阵：整数族 setter 落
+					// Character 槽）；读侧 GetPropertyValue 走 boxedValue，2022.3 实测装箱的是
+					// 字符码本体（int 形态——Enum 的 D17 同款），还原路径以 int 回写仍走本分派。
+					// 接受 char、单字符字符串与整数字符码
+					char charVal;
+					if (value is char c) charVal = c;
+					else if (value is string s && s.Length == 1) charVal = s[0];
+					else if (TryConvertInt32(value, out var code, out _) && code >= 0 && code <= 0xFFFF) charVal = (char)code;
+					else
+					{
+						error = $"cannot write {DescribeInput(value)} to Character slot '{property.propertyPath}': " +
+						        "expected a char, a single-character string, or a character code";
+						return false;
+					}
+					property.intValue = charVal;
+					return true;
+				}
+
 				case SerializedPropertyType.Float:
 				{
 					if (!TryConvertSingle(value, out var floatVal, out var floatErr))
@@ -1626,7 +1647,6 @@ namespace UnityUse.Editor {
 				case SerializedPropertyType.Gradient:
 				case SerializedPropertyType.ExposedReference:
 				case SerializedPropertyType.FixedBufferSize:
-				case SerializedPropertyType.Character:
 				case SerializedPropertyType.Hash128:
 				default:
 					error = $"SetProperty does not support property type: {property.propertyType} ('{property.propertyPath}')";
