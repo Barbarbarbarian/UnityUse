@@ -90,16 +90,22 @@ export function pathContains(cwd: string, projectPath: string, dir: string): boo
  * symlinks): a path whose LEAF is not a link still needs /var resolved to
  * /private/var before two spellings of one place compare equal. */
 function normalizeRealPath(cwd: string, path: string): string {
-  let full = resolve(cwd, path)
+  return normalizePath(resolveLinksDeepest(resolve(cwd, path)))
+}
+
+/** realpath where it exists; otherwise the deepest existing ancestor resolved
+ * with the missing tail joined verbatim — a planned directory must not lose
+ * ancestor resolution (pathContains regularly sees cwds about to be created).
+ * Works on RAW paths end to end: joining a resolved parent with the tail must
+ * not pass through any normalization first — normalizePath('/') is '' and
+ * would eat the root (caught by the either-separator goldens on POSIX, where
+ * parse() splits only on forward slashes). */
+function resolveLinksDeepest(full: string): string {
   try {
-    full = realpathSync(full)
+    return realpathSync(full)
   } catch {
-    // The path does not exist (yet): resolve the deepest existing ancestor and
-    // keep the tail verbatim — a planned cwd must not lose ancestor resolution
-    // (pathContains often sees directories that are about to be created)
     const parsed = parse(full)
-    const base = parsed.dir === full ? full : normalizeRealPath(cwd, parsed.dir)
-    full = join(base, parsed.base)
+    if (parsed.dir === full) return full // the root itself: nowhere deeper to go
+    return join(resolveLinksDeepest(parsed.dir), parsed.base)
   }
-  return normalizePath(full)
 }
