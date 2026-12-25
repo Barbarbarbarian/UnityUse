@@ -107,6 +107,29 @@ test('a link (junction, symlink) is followed: the project reached through it con
   }
 })
 
+// NU-203: an ANCESTOR link must resolve too — a path whose leaf is not a link still
+// compares equal to its through-the-link spelling (macOS /var, /tmp are such ancestors;
+// a junction as the parent plays the same shape on Windows)
+test('an ancestor link is resolved: the project reached through it matches the real spelling', () => {
+  const real = mkdtempSync(join(cwd, 'unityuse-ancestor-link-'))
+  const link = `${real}-link`
+  try {
+    mkdirSync(join(real, 'proj'), { recursive: true })
+    symlinkSync(real, link, process.platform === 'win32' ? 'junction' : 'dir')
+    const throughLink = join(link, 'proj')
+    const real_ = join(real, 'proj')
+    assert.ok(samePath(cwd, real_, throughLink), 'same place through the ancestor link')
+    assert.ok(pathContains(cwd, real_, join(throughLink, 'sub')), 'contains through the ancestor link')
+  } finally {
+    try {
+      unlinkSync(link)
+    } catch {
+      // never created
+    }
+    rmSync(real, { recursive: true, force: true })
+  }
+})
+
 test('expandUserPath: ~ and ~/ to the user profile, anything else untouched', () => {
   assert.equal(expandUserPath('~'), homedir())
   assert.equal(expandUserPath('~/x'), join(homedir(), 'x'))

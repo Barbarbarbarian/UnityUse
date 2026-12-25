@@ -7,9 +7,9 @@
  */
 
 import { createHash } from 'node:crypto'
-import { lstatSync, realpathSync } from 'node:fs'
+import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, parse, resolve } from 'node:path'
 
 export const PIPE_PREFIX = 'unity_use_'
 
@@ -84,14 +84,22 @@ export function pathContains(cwd: string, projectPath: string, dir: string): boo
   return target.startsWith(`${project}/`)
 }
 
-/** An absolute, normalized path, with a link (junction, symlink) followed to
- * its final target so the same project matches however it was reached. */
+/** An absolute, normalized path, with every link (junction, symlink) on the way
+ * — leaf OR ancestor — followed to its final target, so the same project matches
+ * however it was reached. The ancestor half matters on macOS (/var, /tmp are
+ * symlinks): a path whose LEAF is not a link still needs /var resolved to
+ * /private/var before two spellings of one place compare equal. */
 function normalizeRealPath(cwd: string, path: string): string {
   let full = resolve(cwd, path)
   try {
-    if (lstatSync(full).isSymbolicLink()) full = realpathSync(full)
+    full = realpathSync(full)
   } catch {
-    // not supported here, or the path does not exist: as is
+    // The path does not exist (yet): resolve the deepest existing ancestor and
+    // keep the tail verbatim — a planned cwd must not lose ancestor resolution
+    // (pathContains often sees directories that are about to be created)
+    const parsed = parse(full)
+    const base = parsed.dir === full ? full : normalizeRealPath(cwd, parsed.dir)
+    full = join(base, parsed.base)
   }
   return normalizePath(full)
 }
