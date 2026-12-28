@@ -8,7 +8,9 @@ History before 0.2.0 was reconstructed from the git log (project started 2026-03
 each version line (Directory.Build.props bumps, kept in lockstep with package.json before
 it became a derived field), not official release dates.
 
-## [1.1.0] - UNRELEASED
+## [Unreleased]
+
+## [1.1.0] - 2026-12-28
 
 ### Added
 
