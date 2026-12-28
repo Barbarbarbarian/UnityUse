@@ -1,9 +1,34 @@
 {
-  "name": "@unityuse/skill-cli",
-  "description": "UnityUse CLI, TypeScript edition — the UnityUse.exe command surface as one dependency-free Node bundle (the engine for skill platforms that reject binaries)",
+  "name": "unityuse",
+  "description": "Control Unity (Editor/Player) from AI agents and terminals — the UnityUse CLI command surface as one dependency-free Node bundle (Node 18+, runs under bun) for platforms that reject binaries",
   "version": "1.1.0",
-  "private": true,
   "type": "module",
+  "license": "Apache-2.0",
+  "keywords": [
+    "unity",
+    "unity3d",
+    "ai",
+    "agent",
+    "mcp",
+    "cli",
+    "editor",
+    "game-development"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Barbarbarbarian/UnityUse.git",
+    "directory": "UnityUseTsCli"
+  },
+  "homepage": "https://github.com/Barbarbarbarian/UnityUse#readme",
+  "bugs": {
+    "url": "https://github.com/Barbarbarbarian/UnityUse/issues"
+  },
+  "bin": {
+    "unityuse": "dist/UnityUse.mjs"
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsdown && node scripts/copy-references.mjs",
     "test": "node tests/all.ts",
@@ -16,6 +41,6 @@
     "typescript": "^5.9.3"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=18"
   }
 }
