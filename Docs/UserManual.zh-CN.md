@@ -131,6 +131,16 @@ DeepSeek Harness 用户可把发布包中的 `unityuse-client-plugin-dsh-<版本
 
 > **注意**：MCP 和 CLI Skill 方式二选一即可，无需同时安装；DeepSeek 插件与二者也不冲突。
 
+### 方式四：TypeScript 版 CLI（npm）
+
+同一套命令面也以零依赖 Node bundle 的形态发布在 npm——面向拒绝二进制文件的 harness 与 skill 平台：
+
+```sh
+npm install -g unityuse    # 或免安装直跑：npx unityuse <命令>
+```
+
+需要 Node 18+（或 bun），以及编辑器侧已装 Unity 包（上面的步骤一——npm 版只替换客户端可执行文件，Unity 包不可省略）。命令、参数、`--json` 契约与退出码与 .NET CLI 完全一致：对等性由「从 .NET 引擎录制的黄金用例在每次构建时重放」的 CI 门锁定。首次 `pair` 与 .NET CLI 相同——把连接写进 `<cwd>/.unityuse/connection`；`unityuse version` 的构建串以 `.ts` 结尾，两个引擎永不混淆。
+
 ### 验证安装
 
 在 Unity 中打开菜单 **Tools > UnityUse > Control Panel**，确认服务状态显示为运行中。

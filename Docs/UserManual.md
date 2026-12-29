@@ -132,6 +132,16 @@ DeepSeek Harness users can install `unityuse-client-plugin-dsh-<version>.tgz` fr
 
 > **Note**: MCP and CLI Skill are either/or — no need to install both; the DeepSeek plugin does not conflict with either.
 
+### Option 4: the TypeScript CLI (npm)
+
+The same command surface ships as a dependency-free Node bundle on npm — for harnesses and skill platforms that reject binaries:
+
+```sh
+npm install -g unityuse    # or: npx unityuse <command>
+```
+
+Requires Node 18+ (or bun) plus the Unity package installed editor-side (Step 1 above — the npm edition replaces only the client executable, never the Unity package). Commands, flags, `--json` contract and exit codes are identical to the .NET CLI: parity is CI-locked by golden cases recorded from the .NET engine and re-shot from every build. First `pair` saves the connection into `<cwd>/.unityuse/connection`, exactly like the .NET CLI; `unityuse version` prints a build string ending in `.ts` so the two engines are never confused.
+
 ### Verify the installation
 
 In Unity, open **Tools > UnityUse > Control Panel** and confirm the service status shows running.

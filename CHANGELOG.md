@@ -10,6 +10,8 @@ it became a derived field), not official release dates.
 
 ## [Unreleased]
 
+- the TypeScript engine published to npm as `unityuse` (`npm i -g unityuse` / `npx unityuse <command>`; engines node >=18, license Apache-2.0, `bin` → the dependency-free `dist/UnityUse.mjs` bundle; the tarball carries the same `references/` docs the engine reads)
+
 ## [1.1.0] - 2026-12-28
 
 ### Added

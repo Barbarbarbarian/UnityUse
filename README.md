@@ -38,7 +38,7 @@ UnityUse ships three harness integration surfaces (pick one): MCP, Skill/CLI, De
 | **Older Unity versions** | Unity 2022.3 (fully verified); Unity 2021.3 LTS (experimental). Legacy projects don't have to upgrade Unity to adopt it |
 | **Runtime Player support** (experimental) | Drives packaged Runtime Players, not just the Unity editor — live debugging and LAN remote control (experimental) |
 | **Cross-platform** | Windows (x64), macOS (x64 / ARM64), Linux (x64) |
-| **Zero external dependencies** | No uv, pip, npm, or any other package manager to install — works out of the box |
+| **Zero external dependencies** | No uv, pip, npm, or any other package manager to install — the release archives are self-contained and work out of the box (the one npm-distributed piece is the optional TypeScript CLI edition, see [The TypeScript CLI](#the-typescript-cli-edition)) |
 | **Multiple ways in** | Agent Skill, CLI, MCP, DeepSeek plugin (DSH) — pick one. Works with various harness products, avoiding vendor lock-in |
 | **Editor enhancements** | Hierarchy context menu, built-in Script Debugger, reusable Addon scripts — valuable without any AI attached |
 
@@ -156,6 +156,16 @@ Download a release from the [Releases](https://github.com/Barbarbarbarian/UnityU
 All three surfaces carry the `workflow` / `script_ref` / `usl_ref` self-serve documentation tools.
 
 > **Acceptance check**: in Unity, **Tools > UnityUse > Control Panel** should show the service running; then give the AI one instruction: "list the objects in the open Unity scene".
+
+### The TypeScript CLI
+
+The same CLI command surface also ships as a dependency-free Node bundle on npm — for skill platforms that reject binaries, or anywhere `npx` beats downloading an archive:
+
+```sh
+npm install -g unityuse    # or: npx unityuse <command>
+```
+
+Same commands, same flags, same `--json` contract and exit codes as the .NET CLI — parity is CI-locked by golden cases recorded from the .NET engine and re-shot from every build. `unityuse version` prints a build string ending in `.ts` so the two engines are never confused. Requires Node 18+ (or bun) and the Unity package installed editor-side; connection pairing behaves exactly like the .NET CLI. Development details live in [UnityUseTsCli/AGENTS.md](UnityUseTsCli/AGENTS.md).
 
 ## Use cases
 
