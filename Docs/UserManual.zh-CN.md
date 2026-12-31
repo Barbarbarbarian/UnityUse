@@ -85,7 +85,7 @@ UnityUse_<version>/<platform>/
 - Unity 2022.3（充分验证的主力版本）；Unity 2021.3 LTS 可用，属实验性支持
 - 操作系统：Windows 深度验证，macOS 实测可用，Linux 为实验性支持
 - macOS 注意：浏览器下载的归档带 GateKeeper 隔离标记——解压后执行一次 `xattr -dr com.apple.quarantine <解压目录>` 即可（或系统设置 → 隐私与安全性 → 仍要打开）
-- 无需安装 .NET Runtime——发布物是自包含的单文件可执行（仅从源码构建时需要 .NET 10.0 SDK）
+- 无需安装 .NET Runtime——发布物是自包含的单文件可执行（仅从源码构建时需要 .NET 10.0 SDK）；可选的 TypeScript 版 CLI（下方方式四）额外需要 Node 18+
 
 ### 步骤 1：安装 Unity Package
 

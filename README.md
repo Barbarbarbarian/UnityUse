@@ -112,7 +112,7 @@ flowchart LR
 - Unity 2022.3 (fully verified); Unity 2021.3 LTS works but is an experimental target (see [Experimental features](#experimental-features))
 - An AI harness that supports Skills / MCP (Claude Code, DeepSeek Harness, etc.)
 
-No .NET, Python, or Node runtime to install — the release artifacts are self-contained executables (only building from source needs the .NET 10 SDK and PowerShell; see [Development](#development)).
+No .NET, Python, or Node runtime to install — the release artifacts are self-contained executables (only building from source needs the .NET 10 SDK and PowerShell; see [Development](#development)). The optional TypeScript CLI edition below is the one path that does want Node — everything in Steps 1–3 does not.
 
 ### Step 1: download and unpack a release
 
